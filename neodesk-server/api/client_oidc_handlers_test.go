@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,9 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-// browserSignIns reads GET /api/login-options: the password entry first,
-// then the common-oidc list the stock client shows as buttons.
-func browserSignIns(t *testing.T, s *Server) []map[string]string {
+func readClientLoginOptions(t *testing.T, s *Server) []string {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/login-options", nil)
 	rec := httptest.NewRecorder()
@@ -25,6 +25,13 @@ func browserSignIns(t *testing.T, s *Server) []map[string]string {
 	if err := json.Unmarshal(rec.Body.Bytes(), &opts); err != nil {
 		t.Fatal(err)
 	}
+	return opts
+}
+
+// browserSignIns reads the ordered browser buttons from the enabled-password answer.
+func browserSignIns(t *testing.T, s *Server) []map[string]string {
+	t.Helper()
+	opts := readClientLoginOptions(t, s)
 	if len(opts) != 2 || opts[0] != "" || !strings.HasPrefix(opts[1], "common-oidc/") {
 		t.Fatalf("opts = %#v", opts)
 	}
@@ -46,6 +53,7 @@ func TestHandleClientLoginOptionsOIDC(t *testing.T) {
 			DisplayName: "Keycloak",
 		}),
 	}
+	s.SetConsoleAddress(func(string) string { return "https://console.example" })
 	list := browserSignIns(t, s)
 	if len(list) != 2 || list[0]["name"] != "NeoDesk" || list[0]["icon"] != neodeskMarkSVG || list[1]["name"] != "Keycloak" || list[1]["icon"] != "" {
 		t.Fatalf("list = %#v", list)
@@ -62,9 +70,55 @@ func TestHandleClientLoginOptionsOIDC(t *testing.T) {
 }
 
 func TestHandleClientLoginOptionsWithoutIdentityProvider(t *testing.T) {
-	list := browserSignIns(t, &Server{})
+	s := &Server{}
+	s.SetConsoleAddress(func(string) string { return "https://console.example" })
+	list := browserSignIns(t, s)
 	if len(list) != 1 || list[0]["name"] != "NeoDesk" {
 		t.Fatalf("list = %#v", list)
+	}
+}
+
+func TestClientLoginOptionsContract(t *testing.T) {
+	t.Setenv("PANEL_PUBLIC_URL", "")
+	t.Setenv("PUBLIC_URL", "")
+	data, err := os.ReadFile("testdata/client-login-options.golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden map[string][]string
+	if err := json.Unmarshal(data, &golden); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name             string
+		passwordOff      bool
+		consoleAvailable bool
+		providerEnabled  bool
+	}{
+		{name: "password_and_console", consoleAvailable: true},
+		{name: "password_off_with_console", passwordOff: true, consoleAvailable: true},
+		{name: "password_off_with_provider", passwordOff: true, providerEnabled: true},
+		{name: "password_off_without_browser", passwordOff: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			database := testSetupDB(t)
+			defer database.Close()
+			s := newClientLoginTestServer(database)
+			if tt.passwordOff {
+				if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.consoleAvailable {
+				s.SetConsoleAddress(func(string) string { return "https://console.example" })
+			}
+			if tt.providerEnabled {
+				s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{Enabled: true, ClientID: "cid", DisplayName: "Example SSO"})
+			}
+			if got := readClientLoginOptions(t, s); !slices.Equal(got, golden[tt.name]) {
+				t.Fatalf("login options = %#v, want %#v", got, golden[tt.name])
+			}
+		})
 	}
 }
 

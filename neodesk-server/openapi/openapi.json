@@ -92545,7 +92545,7 @@
    "get": {
     "operationId": "serverGetLoginOptions",
     "summary": "List the sign-in methods a desktop client offers",
-    "description": "The first entry, \"\", stands for the password sign-in. The second is \"common-oidc/\" followed by a JSON list of the browser sign-ins: [{\"name\": \"NeoDesk\", \"icon\": \"<svg ...>\"}], then the identity provider when single sign-on is on.",
+    "description": "An empty string offers the password form. An entry beginning with \"common-oidc/\" contains a JSON list of available browser sign-ins. The NeoDesk console comes first when its address is known, followed by the identity provider when enabled. When password sign-in is off and the list has a browser sign-in, the empty-string entry is omitted. When no browser sign-in is available the answer is [\"\"].",
     "tags": [
      "server client api"
     ],

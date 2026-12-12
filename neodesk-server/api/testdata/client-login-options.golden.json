@@ -1,0 +1,15 @@
+{
+  "password_and_console": [
+    "",
+    "common-oidc/[{\"name\":\"NeoDesk\",\"icon\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"10 10 44 44\\\" role=\\\"img\\\" aria-label=\\\"NeoDesk\\\"><title>NeoDesk</title><defs><clipPath id=\\\"ndk\\\"><circle cx=\\\"38\\\" cy=\\\"26\\\" r=\\\"16\\\"/></clipPath></defs><g><rect x=\\\"10\\\" y=\\\"22\\\" width=\\\"32\\\" height=\\\"32\\\" rx=\\\"10\\\" fill=\\\"#58a6ff\\\"/><circle cx=\\\"38\\\" cy=\\\"26\\\" r=\\\"16\\\" fill=\\\"#a3e635\\\"/><rect x=\\\"10\\\" y=\\\"22\\\" width=\\\"32\\\" height=\\\"32\\\" rx=\\\"10\\\" fill=\\\"#3fd0c4\\\" clip-path=\\\"url(#ndk)\\\"/></g></svg>\"}]"
+  ],
+  "password_off_with_console": [
+    "common-oidc/[{\"name\":\"NeoDesk\",\"icon\":\"<svg xmlns=\\\"http://www.w3.org/2000/svg\\\" viewBox=\\\"10 10 44 44\\\" role=\\\"img\\\" aria-label=\\\"NeoDesk\\\"><title>NeoDesk</title><defs><clipPath id=\\\"ndk\\\"><circle cx=\\\"38\\\" cy=\\\"26\\\" r=\\\"16\\\"/></clipPath></defs><g><rect x=\\\"10\\\" y=\\\"22\\\" width=\\\"32\\\" height=\\\"32\\\" rx=\\\"10\\\" fill=\\\"#58a6ff\\\"/><circle cx=\\\"38\\\" cy=\\\"26\\\" r=\\\"16\\\" fill=\\\"#a3e635\\\"/><rect x=\\\"10\\\" y=\\\"22\\\" width=\\\"32\\\" height=\\\"32\\\" rx=\\\"10\\\" fill=\\\"#3fd0c4\\\" clip-path=\\\"url(#ndk)\\\"/></g></svg>\"}]"
+  ],
+  "password_off_with_provider": [
+    "common-oidc/[{\"name\":\"Example SSO\"}]"
+  ],
+  "password_off_without_browser": [
+    ""
+  ]
+}

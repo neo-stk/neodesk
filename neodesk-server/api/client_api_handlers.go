@@ -478,31 +478,46 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 
 // handleClientLoginOptions returns available authentication methods.
 // GET /api/login-options
-// [""] is the password sign-in; the "common-oidc/<JSON list>" entry lists
-// the browser sign-ins, which the stock client shows as buttons.
+// An empty string offers the password form. The "common-oidc/<JSON list>"
+// entry lists the available browser sign-ins.
 func (s *Server) handleClientLoginOptions(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, []string{"", "common-oidc/" + s.clientBrowserSignIns()})
+	browser := s.clientBrowserSignIns(r)
+	if browser == "" {
+		writeJSON(w, http.StatusOK, []string{""})
+		return
+	}
+	options := []string{"common-oidc/" + browser}
+	if !s.passwordSignInOff() {
+		options = append([]string{""}, options...)
+	}
+	writeJSON(w, http.StatusOK, options)
 }
 
 // clientBrowserSignIns is the list of browser sign-ins in the common-oidc
-// entry of GET /api/login-options: the console sign-in "NeoDesk" with the
-// NeoDesk mark, then the outside identity provider when it is enabled.
+// entry of GET /api/login-options: the console sign-in "NeoDesk" when its
+// address is known, then the outside identity provider when it is enabled.
 // The stock client reads only the first common-oidc entry, so the
 // provider is in this list, not in an "oidc/<name>" entry of its own. A
 // provider named NeoDesk is listed as "NeoDesk SSO", since the op
 // "NeoDesk" is the console sign-in.
-func (s *Server) clientBrowserSignIns() string {
+func (s *Server) clientBrowserSignIns(r *http.Request) string {
 	type option struct {
 		Name string `json:"name"`
 		Icon string `json:"icon,omitempty"`
 	}
-	list := []option{{Name: consoleLoginOp, Icon: neodeskMarkSVG}}
+	var list []option
+	if s.consoleLoginBase(r) != "" {
+		list = append(list, option{Name: consoleLoginOp, Icon: neodeskMarkSVG})
+	}
 	if s.oidcProvider != nil && s.oidcProvider.IsEnabled() {
 		name := strings.TrimPrefix(s.oidcProvider.ClientLoginOptionToken(), "oidc/")
 		if name == consoleLoginOp {
 			name += " SSO"
 		}
 		list = append(list, option{Name: name})
+	}
+	if len(list) == 0 {
+		return ""
 	}
 	var b strings.Builder
 	enc := json.NewEncoder(&b)

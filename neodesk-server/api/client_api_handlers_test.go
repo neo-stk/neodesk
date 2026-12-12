@@ -134,6 +134,25 @@ func newClientLoginTestServer(database db.Database) *Server {
 	return srv
 }
 
+func TestHandleClientLoginExplainsWhyPasswordSignInIsOff(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	createClientLoginTestUser(t, database, "admin", "correct-password", false)
+	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+		t.Fatal(err)
+	}
+	s := newClientLoginTestServer(database)
+	s.SetConsoleAddress(func(string) string { return "https://console.example" })
+	rec, resp := postClientLogin(t, s, map[string]any{
+		"username": "admin", "password": "correct-password", "type": "account",
+		"id": "test", "uuid": "test",
+	})
+	const message = "Password sign-in is turned off on this server. Sign in with single sign-on or a passkey in the web console (Sign in with NeoDesk in the desktop app)."
+	if rec.Code != http.StatusForbidden || resp["code"] != "password_signin_off" || resp["error"] != message {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHandleClientLoginRejectsWrongPassword(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()
