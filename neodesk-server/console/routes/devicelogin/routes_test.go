@@ -16,7 +16,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -28,6 +30,56 @@ import (
 
 var users = map[string]int64{"erin": 11, "finn": 12}
 
+func TestConsolePortOmitsLoopbackSignInForRemoteClient(t *testing.T) {
+	trust, err := httpx.ParseTrustProxy("loopback")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newWorld(t, storetest.Migrated(t), func(c *consoleconfig.Config) {
+		c.TrustProxy = trust
+	})
+	if err := w.gdb.SetConfig(authn.PasswordSignInOffKey, "true"); err != nil {
+		t.Fatal(err)
+	}
+	w.api.SetConsoleAddress(func(host string) string {
+		if host == "" {
+			return ""
+		}
+		return "http://" + host + ":21114"
+	})
+	get := func(forwardedFor string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, w.front.URL+"/api/login-options", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "127.0.0.1:21114"
+		if forwardedFor != "" {
+			req.Header.Set("X-Forwarded-For", forwardedFor)
+		}
+		response, err := w.front.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return response.StatusCode, strings.TrimSpace(string(body))
+	}
+	const want = `{"methods":[],"reason":"password_signin_off"}`
+	if status, body := get("192.0.2.23"); status != http.StatusOK || body != want {
+		t.Fatalf("login options from remote: %d %s", status, body)
+	}
+	status, body := get("")
+	var options []string
+	if err := json.Unmarshal([]byte(body), &options); status != http.StatusOK || err != nil || len(options) != 1 ||
+		!strings.HasPrefix(options[0], `common-oidc/[{"name":"NeoDesk"`) {
+		t.Fatalf("login options from loopback: %d %s", status, body)
+	}
+}
+
 // world is a console with its API server on one database, the API's
 // listener as the desktop app reaches it, and a browser per account.
 type world struct {
@@ -38,7 +90,7 @@ type world struct {
 	api   *api.Server
 }
 
-func newWorld(t *testing.T, sdb *store.DB) *world {
+func newWorld(t *testing.T, sdb *store.DB, configure ...func(*consoleconfig.Config)) *world {
 	t.Helper()
 	t.Setenv("PANEL_PUBLIC_URL", "")
 	t.Setenv("PUBLIC_URL", "")
@@ -61,6 +113,9 @@ func newWorld(t *testing.T, sdb *store.DB) *world {
 		UploadsDir: filepath.Join(data, "uploads"), LangDir: filepath.Join("..", "..", "static", "files", "lang"),
 		WebUIDir: filepath.Join(data, "no-build"), DefaultLanguage: "en",
 		Getenv: func(key string) string { return env[key] },
+	}
+	for _, apply := range configure {
+		apply(ccfg)
 	}
 	s, err := console.New(ctx, console.Options{Config: ccfg, Store: sdb, API: apiSrv.InternalHandler()})
 	if err != nil {

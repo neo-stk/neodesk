@@ -9,7 +9,15 @@
   "password_off_with_provider": [
     "common-oidc/[{\"name\":\"Example SSO\"}]"
   ],
-  "password_off_without_browser": [
+  "password_off_without_browser": {
+    "methods": [],
+    "reason": "password_signin_off"
+  },
+  "password_off_with_loopback_console": {
+    "methods": [],
+    "reason": "password_signin_off"
+  },
+  "password_without_browser": [
     ""
   ]
 }

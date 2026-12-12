@@ -149,6 +149,9 @@ func (f *apiForward) serveInProcess(w http.ResponseWriter, r, out *http.Request,
 	u.Scheme, u.Host = "", ""
 	in := out.WithContext(r.Context())
 	in.URL, in.RequestURI, in.RemoteAddr, in.TLS = &u, u.RequestURI(), net.JoinHostPort(ip, "0"), r.TLS
+	if in.URL.Path == "/api/oidc/auth" {
+		in.Host = r.Host
+	}
 	if in.Body == nil {
 		in.Body = http.NoBody
 	}

@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -321,6 +322,33 @@ func wrongCode(t *testing.T, secret string) string {
 		}
 	}
 	return "333333"
+}
+
+func TestTheConsolePortRefusesTOTPAfterPasswordSignInIsDisabled(t *testing.T) {
+	db := storetest.Migrated(t)
+	w := world(t, db, nil)
+	setTOTP(t, w, db)
+	signIn := w.Do(replay.Request{Method: "POST", Path: "/api/login",
+		Body: replay.Text(`{"username":"e2e_viewer","password":"Rd-Test-1!x"}`)})
+	var pending struct {
+		Secret string `json:"secret"`
+	}
+	if err := json.Unmarshal([]byte(signIn.Body), &pending); err != nil || pending.Secret == "" {
+		t.Fatalf("no TOTP challenge: %d %s", signIn.Status, signIn.Body)
+	}
+	if err := storetest.GoServer(t, db).SetConfig(authn.PasswordSignInOffKey, "true"); err != nil {
+		t.Fatal(err)
+	}
+	got := w.Do(replay.Request{Method: "POST", Path: "/api/login",
+		Body: replay.Text(fmt.Sprintf(`{"tfaCode":%q,"secret":%q}`, currentCode(t, totpSecret), pending.Secret))})
+	var answer struct {
+		Code        string `json:"code"`
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.Unmarshal([]byte(got.Body), &answer); err != nil ||
+		got.Status != http.StatusForbidden || answer.Code != authn.FailurePasswordSignInOff || answer.AccessToken != "" {
+		t.Fatalf("TOTP answer: status %d, code %q, issued token %t", got.Status, answer.Code, answer.AccessToken != "")
+	}
 }
 
 // RUSTDESK_API_DISABLE_TOTP skips the second factor only together with its

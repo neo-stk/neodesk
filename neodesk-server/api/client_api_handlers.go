@@ -420,6 +420,10 @@ func (s *Server) handleClientLogin(w http.ResponseWriter, r *http.Request) {
 // handleClientTFAVerify completes the TOTP step for a RustDesk client login.
 func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode, secret string) {
 	sess := s.clientTFASessions.take(secret)
+	if s.passwordSignInOff() {
+		writePasswordSignInOff(w)
+		return
+	}
 	if sess == nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid or expired TFA session"})
 		return
@@ -481,14 +485,20 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 // An empty string offers the password form. The "common-oidc/<JSON list>"
 // entry lists the available browser sign-ins.
 func (s *Server) handleClientLoginOptions(w http.ResponseWriter, r *http.Request) {
-	browser := s.clientBrowserSignIns(r)
-	if browser == "" {
-		writeJSON(w, http.StatusOK, []string{""})
-		return
-	}
-	options := []string{"common-oidc/" + browser}
+	options := make([]string, 0, 2)
 	if !s.passwordSignInOff() {
-		options = append([]string{""}, options...)
+		options = append(options, "")
+	}
+	if browser := s.clientBrowserSignIns(r); browser != "" {
+		options = append(options, "common-oidc/"+browser)
+	}
+	if len(options) == 0 {
+		log.Print("[api] No client sign-in method is available. Turn password sign-in back on from the server with 'neodesk-server password-sign-in on'.")
+		writeJSON(w, http.StatusOK, struct {
+			Methods []string `json:"methods"`
+			Reason  string   `json:"reason"`
+		}{Methods: options, Reason: configPasswordSignInOff})
+		return
 	}
 	writeJSON(w, http.StatusOK, options)
 }

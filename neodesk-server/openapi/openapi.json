@@ -92545,7 +92545,7 @@
    "get": {
     "operationId": "serverGetLoginOptions",
     "summary": "List the sign-in methods a desktop client offers",
-    "description": "An empty string offers the password form. An entry beginning with \"common-oidc/\" contains a JSON list of available browser sign-ins. The NeoDesk console comes first when its address is known, followed by the identity provider when enabled. When password sign-in is off and the list has a browser sign-in, the empty-string entry is omitted. When no browser sign-in is available the answer is [\"\"].",
+    "description": "An empty string offers the password form. An entry beginning with \"common-oidc/\" contains a JSON list of available browser sign-ins. The NeoDesk console comes first when its address is known, followed by the identity provider when enabled. When password sign-in is off the empty-string entry is omitted. If that leaves no usable browser sign-in, the response is an object containing an empty methods array and the reason password_signin_off.",
     "tags": [
      "server client api"
     ],
@@ -92555,10 +92555,24 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
+         "oneOf": [
+          {
+           "type": "array",
+           "items": {"type": "string"}
+          },
+          {
+           "type": "object",
+           "required": ["methods", "reason"],
+           "properties": {
+            "methods": {"type": "array", "items": {"type": "string"}, "maxItems": 0},
+            "reason": {
+             "type": "string",
+             "const": "password_signin_off",
+             "description": "The server refuses passwords and has no usable browser sign-in to offer."
+            }
+           }
+          }
+         ]
         }
        }
       }

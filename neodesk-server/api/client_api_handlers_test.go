@@ -579,6 +579,37 @@ func TestDecodeClientAbPostBodyInvalidJSON(t *testing.T) {
 	}
 }
 
+func TestHandleClientLoginRefusesTOTPAfterPasswordSignInIsDisabled(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	createClientLoginTestUser(t, database, "admin", "correct-password", true)
+	srv := newClientLoginTestServer(database)
+	rec, challenge := postClientLogin(t, srv, map[string]any{
+		"username": "admin", "password": "correct-password", "type": "account", "id": "test", "uuid": "test",
+	})
+	secret, _ := challenge["secret"].(string)
+	if rec.Code != http.StatusOK || secret == "" {
+		t.Fatalf("no TOTP challenge: %d %#v", rec.Code, challenge)
+	}
+	user, err := database.GetUser("admin")
+	if err != nil || user == nil {
+		t.Fatalf("GetUser: %v", err)
+	}
+	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+		t.Fatal(err)
+	}
+	right, err := auth.ComputeTOTP(user.TOTPSecret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, response := postClientLogin(t, srv, map[string]any{
+		"tfaCode": right, "secret": secret, "type": "email_code", "id": "test", "uuid": "test",
+	})
+	if rec.Code != http.StatusForbidden || response["code"] != "password_signin_off" || response["access_token"] != nil {
+		t.Fatalf("TOTP answer: status %d, code %v, issued token %t", rec.Code, response["code"], response["access_token"] != nil)
+	}
+}
+
 // A wrong code in the app's code dialog can be typed again: the pending
 // sign-in stays until the right code, as in the web console, and ends
 // after tfaMaxWrongCodes wrong ones.
