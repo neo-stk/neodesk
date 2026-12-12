@@ -53,10 +53,12 @@ it runs with: isolation and screen lock need the privileged process
 roll-back. Desktops on Linux and macOS don't list
 `response_block_sessions_v1`: the signed-in person owns what would enforce
 it, so the server blocks on its side alone there (5.1). On Linux a system
-without nftables doesn't list `response_isolate_v1` (5.2). Not built yet
-(#977): isolation and screen lock on macOS, the message window on Linux
-and macOS, and isolation on a Linux desktop; those builds don't list the
-capability.
+without nftables doesn't list `response_isolate_v1` (5.2). On a Linux desktop
+the message window is zenity's, or kdialog's where zenity is missing, in
+the signed-in person's session; a desktop with neither doesn't list
+`response_message_v1`, and NeoDesk Headless never lists it. Not built yet
+(#977): isolation and screen lock on macOS, the message window on macOS,
+and isolation on a Linux desktop; those builds don't list the capability.
 
 What the server does for a device that lacks one:
 
