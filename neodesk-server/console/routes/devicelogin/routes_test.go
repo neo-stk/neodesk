@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,8 +19,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -68,16 +71,73 @@ func TestConsolePortOmitsLoopbackSignInForRemoteClient(t *testing.T) {
 		}
 		return response.StatusCode, strings.TrimSpace(string(body))
 	}
-	const want = `{"methods":[],"reason":"password_signin_off"}`
-	if status, body := get("192.0.2.23"); status != http.StatusOK || body != want {
-		t.Fatalf("login options from remote: %d %s", status, body)
+	golden, err := contract.LoadGolden(filepath.Join("testdata", "answers", "login-options-unavailable.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	status, body := get("")
+	want, ok := golden.For("signed-out")
+	if !ok {
+		t.Fatal("login options golden is missing the signed-out answer")
+	}
+	status, body := get("192.0.2.23")
+	got := contract.Answer{Status: status, Body: contract.Body{Kind: contract.BodyJSON, JSON: json.RawMessage(body)}}
+	if diff := contract.CompareAnswers(want, got); len(diff) != 0 {
+		t.Fatalf("login options from remote: %v", diff)
+	}
+	status, body = get("")
 	var options []string
 	if err := json.Unmarshal([]byte(body), &options); status != http.StatusOK || err != nil || len(options) != 1 ||
 		!strings.HasPrefix(options[0], `common-oidc/[{"name":"NeoDesk"`) {
 		t.Fatalf("login options from loopback: %d %s", status, body)
 	}
+}
+
+func TestClientAPIPortDiscoversAndStartsBrowserSignIn(t *testing.T) {
+	w := newWorld(t, storetest.Migrated(t))
+	if err := w.gdb.SetConfig(authn.PasswordSignInOffKey, "true"); err != nil {
+		t.Fatal(err)
+	}
+	w.api.SetConsoleAddress(func(host string) string {
+		if host == "" {
+			return ""
+		}
+		return "http://" + host + ":21114"
+	})
+	port := listen.NewClientAPI(listen.ClientAPIOptions{
+		Deps: &kit.Deps{}, Proxy: true, API: w.api.ListenerHandler(),
+		APIOrigin: &url.URL{Scheme: "http", Host: "127.0.0.1:21114"},
+	})
+	t.Cleanup(port.Stop)
+	request := func(method, path, body string) answer {
+		req := httptest.NewRequest(method, "http://desk.example:21121"+path, strings.NewReader(body))
+		req.RemoteAddr = "192.0.2.23:40000"
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Content-Length", strconv.Itoa(len(body)))
+		}
+		rec := httptest.NewRecorder()
+		port.Handler().ServeHTTP(rec, req)
+		return answer{status: rec.Code, body: strings.TrimSpace(rec.Body.String())}
+	}
+	t.Run("options", func(t *testing.T) {
+		res := request(http.MethodGet, "/api/login-options", "")
+		var options []string
+		if err := json.Unmarshal([]byte(res.body), &options); res.status != http.StatusOK || err != nil ||
+			len(options) != 1 || !strings.HasPrefix(options[0], `common-oidc/[{"name":"NeoDesk"`) {
+			t.Fatalf("login options: %d %s", res.status, res.body)
+		}
+	})
+	t.Run("start", func(t *testing.T) {
+		res := request(http.MethodPost, "/api/oidc/auth", `{"op":"NeoDesk","id":"123456789","uuid":"test-uuid"}`)
+		var start struct {
+			Code string
+			URL  string
+		}
+		if err := json.Unmarshal([]byte(res.body), &start); res.status != http.StatusOK || err != nil ||
+			start.Code == "" || !strings.HasPrefix(start.URL, "http://desk.example:21114/authorize-device/") {
+			t.Fatalf("start: %d %s", res.status, res.body)
+		}
+	})
 }
 
 // world is a console with its API server on one database, the API's

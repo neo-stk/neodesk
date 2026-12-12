@@ -486,19 +486,29 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 // entry lists the available browser sign-ins.
 func (s *Server) handleClientLoginOptions(w http.ResponseWriter, r *http.Request) {
 	options := make([]string, 0, 2)
-	if !s.passwordSignInOff() {
+	passwordOff := s.passwordSignInOff()
+	if !passwordOff {
 		options = append(options, "")
 	}
 	if browser := s.clientBrowserSignIns(r); browser != "" {
 		options = append(options, "common-oidc/"+browser)
 	}
 	if len(options) == 0 {
-		log.Print("[api] No client sign-in method is available. Turn password sign-in back on from the server with 'neodesk-server password-sign-in on'.")
+		if s.clientSignInUnavailable.CompareAndSwap(false, true) {
+			log.Print("[api] No client sign-in method is available. Turn password sign-in back on from the server with 'neodesk-server password-sign-in on'.")
+		}
 		writeJSON(w, http.StatusOK, struct {
 			Methods []string `json:"methods"`
 			Reason  string   `json:"reason"`
 		}{Methods: options, Reason: configPasswordSignInOff})
 		return
+	}
+	// A browser method inferred from a particular request's host does not
+	// clear the notice. Otherwise alternating hosts could keep logging it.
+	if s.clientSignInUnavailable.Load() && (!passwordOff ||
+		(s.oidcProvider != nil && s.oidcProvider.IsEnabled()) ||
+		s.consoleLoginBaseFor(clientSignInOrigin{}) != "") {
+		s.clientSignInUnavailable.Store(false)
 	}
 	writeJSON(w, http.StatusOK, options)
 }

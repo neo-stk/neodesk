@@ -419,6 +419,10 @@ func (s *Server) consoleLoginBase(r *http.Request) string {
 	if !ok {
 		origin = clientSignInOrigin{r.Host, s.remoteIP(r)}
 	}
+	return s.consoleLoginBaseFor(origin)
+}
+
+func (s *Server) consoleLoginBaseFor(origin clientSignInOrigin) string {
 	if s.db != nil {
 		if v, err := s.db.GetConfig("oidc.panel_url"); err == nil {
 			if base := strings.TrimRight(strings.TrimSpace(v), "/"); usableConsoleBase(base, origin.ip) {

@@ -149,7 +149,10 @@ func (f *apiForward) serveInProcess(w http.ResponseWriter, r, out *http.Request,
 	u.Scheme, u.Host = "", ""
 	in := out.WithContext(r.Context())
 	in.URL, in.RequestURI, in.RemoteAddr, in.TLS = &u, u.RequestURI(), net.JoinHostPort(ip, "0"), r.TLS
-	if in.URL.Path == "/api/oidc/auth" {
+	// Both discovery and start can use the host the app used to reach us
+	// to find the browser sign-in page when no console address is set.
+	switch in.URL.Path {
+	case "/api/login-options", "/api/oidc/auth":
 		in.Host = r.Host
 	}
 	if in.Body == nil {

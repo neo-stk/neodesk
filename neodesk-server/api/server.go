@@ -223,6 +223,9 @@ type Server struct {
 	// consoleLogins are the desktop sign-ins through the web console
 	// (console_device_login.go)
 	consoleLogins consoleLogins
+	// clientSignInUnavailable records whether the recovery notice was logged
+	// since sign-in last became available independent of the request's host.
+	clientSignInUnavailable atomic.Bool
 	// consoleAddress is where people reach the console in this process
 	// (SetConsoleAddress); nil without one
 	consoleAddressMu sync.RWMutex

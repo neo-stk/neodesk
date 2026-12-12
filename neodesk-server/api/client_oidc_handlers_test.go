@@ -107,6 +107,58 @@ func TestHandleClientLoginOptionsWithoutIdentityProvider(t *testing.T) {
 	}
 }
 
+func TestClientLoginOptionsLogsOnlyWhenMethodsBecomeUnavailable(t *testing.T) {
+	t.Setenv("PANEL_PUBLIC_URL", "")
+	t.Setenv("PUBLIC_URL", "")
+	database := testSetupDB(t)
+	defer database.Close()
+	s := newClientLoginTestServer(database)
+	s.SetConsoleAddress(func(host string) string {
+		if host == "" {
+			return ""
+		}
+		return "https://" + host
+	})
+	setPasswordOff := func(value string) {
+		t.Helper()
+		if err := database.SetConfig(configPasswordSignInOff, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	request := func(host string) {
+		req := httptest.NewRequest(http.MethodGet, "http://"+host+"/api/login-options", nil)
+		s.handleClientLoginOptions(httptest.NewRecorder(), req)
+	}
+	setPasswordOff("true")
+	const recovery = "neodesk-server password-sign-in on"
+	logged := captureLog(t, func() {
+		for range 3 {
+			request("127.0.0.1")
+			request("console.example")
+		}
+	})
+	if count := strings.Count(logged, recovery); count != 1 {
+		t.Fatalf("repeated requests logged %d recovery notices, want 1", count)
+	}
+	logged = captureLog(t, func() {
+		setPasswordOff("false")
+		request("127.0.0.1")
+		setPasswordOff("true")
+		request("127.0.0.1")
+		if err := database.SetConfig("oidc.panel_url", "https://console.example"); err != nil {
+			t.Fatal(err)
+		}
+		request("127.0.0.1")
+		if err := database.SetConfig("oidc.panel_url", ""); err != nil {
+			t.Fatal(err)
+		}
+		request("127.0.0.1")
+	})
+	if count := strings.Count(logged, recovery); count != 2 {
+		t.Fatalf("two returns to the unavailable state logged %d recovery notices, want 2", count)
+	}
+}
+
 func TestClientLoginOptionsContract(t *testing.T) {
 	t.Setenv("PANEL_PUBLIC_URL", "")
 	t.Setenv("PUBLIC_URL", "")

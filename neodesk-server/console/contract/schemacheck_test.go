@@ -342,14 +342,49 @@ func TestGoldenAnswersFollowTheirSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	problems := schemaProblems(t, filepath.Join("testdata", "golden"), raw, leftOutRoutes(t, commands))
-	// Answers the suite can't reach with data, recorded by the routes'
-	// own tests in the same form (imported Wazuh alerts need a Wazuh)
-	for _, dir := range []string{filepath.Join("..", "routes", "wazuh", "testdata", "answers")} {
-		problems = append(problems, schemaProblems(t, dir, raw, nil)...)
-	}
+	// The contract stack cannot record imported alerts without a Wazuh.
+	dir := filepath.Join("..", "routes", "wazuh", "testdata", "answers")
+	problems = append(problems, schemaProblems(t, dir, raw, nil)...)
 	if len(problems) > 0 {
 		t.Errorf("%d answers have members openapi.json doesn't describe:\n  %s", len(problems), strings.Join(problems, "\n  "))
 	}
+	t.Run("login options without a sign-in method", func(t *testing.T) {
+		// The console forwards this answer unchanged. OpenAPI describes it
+		// on the server API's /login-options path.
+		file := filepath.Join("..", "routes", "devicelogin", "testdata", "answers", "login-options-unavailable.json")
+		golden, err := LoadGolden(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, ok := golden.For("signed-out")
+		if !ok {
+			t.Fatal("login options golden is missing the signed-out answer")
+		}
+		var body map[string]any
+		if err := json.Unmarshal(answer.Body.JSON, &body); err != nil {
+			t.Fatal(err)
+		}
+		var spec openAPI
+		if err := json.Unmarshal(raw, &spec); err != nil {
+			t.Fatal(err)
+		}
+		var get struct {
+			Responses map[string]json.RawMessage `json:"responses"`
+		}
+		if err := json.Unmarshal(spec.Paths["/login-options"]["get"], &get); err != nil {
+			t.Fatal(err)
+		}
+		op := operation{responses: get.Responses}
+		for _, shape := range shapes(&spec, op.schemaOf(&spec, answer.Status)) {
+			if shape["type"] == "object" {
+				if problems := memberProblems(&spec, shape, body, ""); len(problems) > 0 {
+					t.Errorf("login options answer has members openapi.json doesn't describe: %v", problems)
+				}
+				return
+			}
+		}
+		t.Fatal("openapi.json is missing the login options object response")
+	})
 }
 
 // TestSchemaCheckFindsAnUndescribedMember: an answer with a member the
