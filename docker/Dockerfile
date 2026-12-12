@@ -77,7 +77,7 @@ FROM alpine:3.22
 LABEL maintainer="neodeskapp"
 LABEL description="NeoDesk — server and web console in one process"
 LABEL org.opencontainers.image.source="https://github.com/neodeskapp/neodesk"
-LABEL version="4.0.1-dev.7"
+LABEL version="4.0.1-dev.8"
 
 # Runtime packages (retry for transient DNS failures). sqlite stays for the
 # admin credential bootstrap, which counts users with the sqlite3 CLI.

@@ -66,7 +66,7 @@ FROM alpine:3.22
 LABEL maintainer="neodeskapp"
 LABEL description="NeoDesk Server - RustDesk-compatible signal + relay"
 LABEL org.opencontainers.image.source="https://github.com/neodeskapp/neodesk"
-LABEL version="4.0.1-dev.7"
+LABEL version="4.0.1-dev.8"
 
 RUN apk add --no-cache \
     ca-certificates \
