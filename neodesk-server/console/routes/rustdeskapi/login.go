@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -307,6 +308,13 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 		h.log.Error("RustDesk API TFA error:", err)
 		fail(w, r, http.StatusInternalServerError, msgServerError)
 	}
+	if off, err := h.d.Authn.PasswordSignInOff(ctx); err != nil {
+		serverError(err)
+		return
+	} else if off {
+		kit.JSON(w, r, http.StatusForbidden, collisionAnswer{Error: authn.PasswordSignInOffMessage, Code: authn.FailurePasswordSignInOff})
+		return
+	}
 	secret := member(body, "secret")
 	pending, ok, err := h.tfa.get(secret, h.now())
 	if err != nil {
@@ -485,15 +493,19 @@ func (h *handlers) currentUser(w http.ResponseWriter, r *http.Request) {
 }
 
 // loginOptions answers GET /api/login-options with the sign-in methods of
-// the API server, or [""] (password only) when it does not answer with a
-// list within five seconds.
+// the API server, or [""] (password only) when it does not answer within
+// five seconds.
 func (h *handlers) loginOptions(w http.ResponseWriter, r *http.Request) {
-	resp, err := h.d.GoAPI.Get(r.Context(), "/login-options", goapi.Timeout(5*time.Second))
+	ctx := api.WithClientSignInOrigin(r.Context(), r.Host, kit.ClientIP(r))
+	resp, err := h.d.GoAPI.Get(ctx, "/login-options", goapi.Timeout(5*time.Second))
 	if err != nil {
 		h.log.Warn("[API] login-options proxy failed:", err.Error())
-	} else if list, ok := resp.Data().([]any); ok {
-		kit.JSON(w, r, http.StatusOK, list)
-		return
+	} else {
+		switch data := resp.Data().(type) {
+		case []any, *goapi.Object:
+			kit.JSON(w, r, http.StatusOK, data)
+			return
+		}
 	}
 	kit.JSON(w, r, http.StatusOK, []string{""})
 }

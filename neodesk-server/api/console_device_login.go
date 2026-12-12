@@ -31,6 +31,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -371,9 +372,9 @@ func (s *Server) SetConsoleAddress(address func(host string) string) {
 	s.consoleAddressMu.Unlock()
 }
 
-// validConsoleBase reports whether base is an http or https URL with a
+// usableConsoleBase reports whether base is an http or https URL with a
 // host and nothing after its path.
-func validConsoleBase(base string) bool {
+func usableConsoleBase(base, clientIP string) bool {
 	if base == "" || strings.ContainsAny(base, " \t\r\n\x00") {
 		return false
 	}
@@ -381,16 +382,27 @@ func validConsoleBase(base string) bool {
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
 		return false
 	}
-	return u.Scheme == "http" || u.Scheme == "https"
+	return (u.Scheme == "http" || u.Scheme == "https") &&
+		(!isLoopbackHost(u.Hostname()) || isLoopbackHost(clientIP))
+}
+
+type clientSignInOrigin struct{ host, ip string }
+type clientSignInOriginKey struct{}
+
+// WithClientSignInOrigin keeps the console request's host and client address
+// for browser sign-in discovery across an in-process API call.
+func WithClientSignInOrigin(ctx context.Context, host, ip string) context.Context {
+	return context.WithValue(ctx, clientSignInOriginKey{}, clientSignInOrigin{host, ip})
 }
 
 // isLoopbackHost reports whether a host name or address is this machine.
 func isLoopbackHost(host string) bool {
+	host = strings.TrimSuffix(host, ".")
 	if strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
 		return true
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.Unmap().IsLoopback()
 }
 
 // consoleLoginBase is the console's address for the page of a request
@@ -403,14 +415,22 @@ func isLoopbackHost(host string) bool {
 // host name. A loopback host counts only for an app on this machine. ""
 // when no console runs here and nothing names one.
 func (s *Server) consoleLoginBase(r *http.Request) string {
+	origin, ok := r.Context().Value(clientSignInOriginKey{}).(clientSignInOrigin)
+	if !ok {
+		origin = clientSignInOrigin{r.Host, s.remoteIP(r)}
+	}
+	return s.consoleLoginBaseFor(origin)
+}
+
+func (s *Server) consoleLoginBaseFor(origin clientSignInOrigin) string {
 	if s.db != nil {
 		if v, err := s.db.GetConfig("oidc.panel_url"); err == nil {
-			if base := strings.TrimRight(strings.TrimSpace(v), "/"); validConsoleBase(base) {
+			if base := strings.TrimRight(strings.TrimSpace(v), "/"); usableConsoleBase(base, origin.ip) {
 				return base
 			}
 		}
 	}
-	if base := resolvePanelBaseURL(nil); base != "" {
+	if base := resolvePanelBaseURL(nil); usableConsoleBase(base, origin.ip) {
 		return base
 	}
 	s.consoleAddressMu.RLock()
@@ -419,16 +439,16 @@ func (s *Server) consoleLoginBase(r *http.Request) string {
 	if address == nil {
 		return ""
 	}
-	host := r.Host
+	host := origin.host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
 	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
-	if isLoopbackHost(host) && !isLoopbackHost(s.remoteIP(r)) {
+	if isLoopbackHost(host) && !isLoopbackHost(origin.ip) {
 		host = ""
 	}
 	base := strings.TrimRight(address(host), "/")
-	if !validConsoleBase(base) {
+	if !usableConsoleBase(base, origin.ip) {
 		return ""
 	}
 	return base

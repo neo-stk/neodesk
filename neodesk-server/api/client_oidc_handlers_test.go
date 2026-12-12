@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -11,9 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-// browserSignIns reads GET /api/login-options: the password entry first,
-// then the common-oidc list the stock client shows as buttons.
-func browserSignIns(t *testing.T, s *Server) []map[string]string {
+func readClientLoginOptions(t *testing.T, s *Server) []byte {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/login-options", nil)
 	rec := httptest.NewRecorder()
@@ -21,16 +21,27 @@ func browserSignIns(t *testing.T, s *Server) []map[string]string {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
+	return rec.Body.Bytes()
+}
+
+func browserSignIns(t *testing.T, s *Server, password bool) []map[string]string {
+	t.Helper()
 	var opts []string
-	if err := json.Unmarshal(rec.Body.Bytes(), &opts); err != nil {
+	if err := json.Unmarshal(readClientLoginOptions(t, s), &opts); err != nil {
 		t.Fatal(err)
 	}
-	if len(opts) != 2 || opts[0] != "" || !strings.HasPrefix(opts[1], "common-oidc/") {
+	if password {
+		if len(opts) < 1 || opts[0] != "" {
+			t.Fatalf("opts = %#v, want password first", opts)
+		}
+		opts = opts[1:]
+	}
+	if len(opts) != 1 || !strings.HasPrefix(opts[0], "common-oidc/") {
 		t.Fatalf("opts = %#v", opts)
 	}
 	var list []map[string]string
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(opts[1], "common-oidc/")), &list); err != nil {
-		t.Fatalf("the common-oidc list %q: %v", opts[1], err)
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(opts[0], "common-oidc/")), &list); err != nil {
+		t.Fatalf("the common-oidc list %q: %v", opts[0], err)
 	}
 	return list
 }
@@ -39,14 +50,18 @@ func browserSignIns(t *testing.T, s *Server) []map[string]string {
 // outside identity provider follows in the same list, because the stock
 // client reads only the first common-oidc entry.
 func TestHandleClientLoginOptionsOIDC(t *testing.T) {
-	s := &Server{
-		oidcProvider: auth.NewOIDCProvider(&auth.OIDCConfig{
-			Enabled:     true,
-			ClientID:    "cid",
-			DisplayName: "Keycloak",
-		}),
-	}
-	list := browserSignIns(t, s)
+	t.Setenv("PANEL_PUBLIC_URL", "")
+	t.Setenv("PUBLIC_URL", "")
+	database := testSetupDB(t)
+	defer database.Close()
+	s := newClientLoginTestServer(database)
+	s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{
+		Enabled:     true,
+		ClientID:    "cid",
+		DisplayName: "Keycloak",
+	})
+	s.SetConsoleAddress(func(string) string { return "https://console.example" })
+	list := browserSignIns(t, s, true)
 	if len(list) != 2 || list[0]["name"] != "NeoDesk" || list[0]["icon"] != neodeskMarkSVG || list[1]["name"] != "Keycloak" || list[1]["icon"] != "" {
 		t.Fatalf("list = %#v", list)
 	}
@@ -56,15 +71,141 @@ func TestHandleClientLoginOptionsOIDC(t *testing.T) {
 
 	// An identity provider called NeoDesk would take the console's op
 	s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{Enabled: true, ClientID: "cid", DisplayName: "NeoDesk"})
-	if list := browserSignIns(t, s); len(list) != 2 || list[1]["name"] != "NeoDesk SSO" {
+	if list := browserSignIns(t, s, true); len(list) != 2 || list[1]["name"] != "NeoDesk SSO" {
 		t.Fatalf("list with a provider called NeoDesk = %#v", list)
+	}
+	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+		t.Fatal(err)
+	}
+	s.SetConsoleAddress(nil)
+	if list := browserSignIns(t, s, false); len(list) != 1 || list[0]["name"] != "NeoDesk SSO" {
+		t.Fatalf("list with password off and only a provider = %#v", list)
 	}
 }
 
 func TestHandleClientLoginOptionsWithoutIdentityProvider(t *testing.T) {
-	list := browserSignIns(t, &Server{})
-	if len(list) != 1 || list[0]["name"] != "NeoDesk" {
+	t.Setenv("PANEL_PUBLIC_URL", "")
+	t.Setenv("PUBLIC_URL", "")
+	database := testSetupDB(t)
+	defer database.Close()
+	s := newClientLoginTestServer(database)
+	s.SetConsoleAddress(func(string) string { return "https://console.example" })
+	if list := browserSignIns(t, s, true); len(list) != 1 || list[0]["name"] != "NeoDesk" {
 		t.Fatalf("list = %#v", list)
+	}
+	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+		t.Fatal(err)
+	}
+	s.SetConsoleAddress(nil)
+	const want = `{"methods":[],"reason":"password_signin_off"}`
+	if got := strings.TrimSpace(string(readClientLoginOptions(t, s))); got != want {
+		t.Fatalf("without console: %s, want %s", got, want)
+	}
+	s.SetConsoleAddress(func(string) string { return "https://127.0.0.1:21114" })
+	if got := strings.TrimSpace(string(readClientLoginOptions(t, s))); got != want {
+		t.Fatalf("with loopback console: %s, want %s", got, want)
+	}
+}
+
+func TestClientLoginOptionsLogsOnlyWhenMethodsBecomeUnavailable(t *testing.T) {
+	t.Setenv("PANEL_PUBLIC_URL", "")
+	t.Setenv("PUBLIC_URL", "")
+	database := testSetupDB(t)
+	defer database.Close()
+	s := newClientLoginTestServer(database)
+	s.SetConsoleAddress(func(host string) string {
+		if host == "" {
+			return ""
+		}
+		return "https://" + host
+	})
+	setPasswordOff := func(value string) {
+		t.Helper()
+		if err := database.SetConfig(configPasswordSignInOff, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	request := func(host string) {
+		req := httptest.NewRequest(http.MethodGet, "http://"+host+"/api/login-options", nil)
+		s.handleClientLoginOptions(httptest.NewRecorder(), req)
+	}
+	setPasswordOff("true")
+	const recovery = "neodesk-server password-sign-in on"
+	logged := captureLog(t, func() {
+		for range 3 {
+			request("127.0.0.1")
+			request("console.example")
+		}
+	})
+	if count := strings.Count(logged, recovery); count != 1 {
+		t.Fatalf("repeated requests logged %d recovery notices, want 1", count)
+	}
+	logged = captureLog(t, func() {
+		setPasswordOff("false")
+		request("127.0.0.1")
+		setPasswordOff("true")
+		request("127.0.0.1")
+		if err := database.SetConfig("oidc.panel_url", "https://console.example"); err != nil {
+			t.Fatal(err)
+		}
+		request("127.0.0.1")
+		if err := database.SetConfig("oidc.panel_url", ""); err != nil {
+			t.Fatal(err)
+		}
+		request("127.0.0.1")
+	})
+	if count := strings.Count(logged, recovery); count != 2 {
+		t.Fatalf("two returns to the unavailable state logged %d recovery notices, want 2", count)
+	}
+}
+
+func TestClientLoginOptionsContract(t *testing.T) {
+	t.Setenv("PANEL_PUBLIC_URL", "")
+	t.Setenv("PUBLIC_URL", "")
+	data, err := os.ReadFile("testdata/client-login-options.golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden map[string]any
+	if err := json.Unmarshal(data, &golden); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name            string
+		passwordOff     bool
+		consoleURL      string
+		providerEnabled bool
+	}{
+		{name: "password_and_console", consoleURL: "https://console.example"},
+		{name: "password_off_with_console", passwordOff: true, consoleURL: "https://console.example"},
+		{name: "password_off_with_provider", passwordOff: true, providerEnabled: true},
+		{name: "password_off_without_browser", passwordOff: true},
+		{name: "password_off_with_loopback_console", passwordOff: true, consoleURL: "http://[::1]:21114"},
+		{name: "password_without_browser"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			database := testSetupDB(t)
+			defer database.Close()
+			s := newClientLoginTestServer(database)
+			if tt.passwordOff {
+				if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.consoleURL != "" {
+				s.SetConsoleAddress(func(string) string { return tt.consoleURL })
+			}
+			if tt.providerEnabled {
+				s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{Enabled: true, ClientID: "cid", DisplayName: "Example SSO"})
+			}
+			var got any
+			if err := json.Unmarshal(readClientLoginOptions(t, s), &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, golden[tt.name]) {
+				t.Fatalf("login options = %#v, want %#v", got, golden[tt.name])
+			}
+		})
 	}
 }
 

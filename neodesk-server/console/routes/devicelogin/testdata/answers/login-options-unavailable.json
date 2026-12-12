@@ -1,0 +1,21 @@
+{
+ "id": "rustdesk-api/login-options-unavailable",
+ "request": {
+  "method": "GET",
+  "path": "/api/login-options"
+ },
+ "recordings": 1,
+ "answers": [
+  {
+   "roles": ["signed-out"],
+   "status": 200,
+   "body": {
+    "kind": "json",
+    "json": {
+     "methods": [],
+     "reason": "password_signin_off"
+    }
+   }
+  }
+ ]
+}

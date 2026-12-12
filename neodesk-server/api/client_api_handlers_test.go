@@ -134,6 +134,25 @@ func newClientLoginTestServer(database db.Database) *Server {
 	return srv
 }
 
+func TestHandleClientLoginExplainsWhyPasswordSignInIsOff(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	createClientLoginTestUser(t, database, "admin", "correct-password", false)
+	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+		t.Fatal(err)
+	}
+	s := newClientLoginTestServer(database)
+	s.SetConsoleAddress(func(string) string { return "https://console.example" })
+	rec, resp := postClientLogin(t, s, map[string]any{
+		"username": "admin", "password": "correct-password", "type": "account",
+		"id": "test", "uuid": "test",
+	})
+	const message = "Password sign-in is turned off on this server. Sign in with single sign-on or a passkey in the web console (Sign in with NeoDesk in the desktop app)."
+	if rec.Code != http.StatusForbidden || resp["code"] != "password_signin_off" || resp["error"] != message {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHandleClientLoginRejectsWrongPassword(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()
@@ -557,6 +576,37 @@ func TestDecodeClientAbPostBodyInvalidJSON(t *testing.T) {
 	}
 	if err == io.EOF {
 		t.Fatal("expected syntax error, not EOF")
+	}
+}
+
+func TestHandleClientLoginRefusesTOTPAfterPasswordSignInIsDisabled(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	createClientLoginTestUser(t, database, "admin", "correct-password", true)
+	srv := newClientLoginTestServer(database)
+	rec, challenge := postClientLogin(t, srv, map[string]any{
+		"username": "admin", "password": "correct-password", "type": "account", "id": "test", "uuid": "test",
+	})
+	secret, _ := challenge["secret"].(string)
+	if rec.Code != http.StatusOK || secret == "" {
+		t.Fatalf("no TOTP challenge: %d %#v", rec.Code, challenge)
+	}
+	user, err := database.GetUser("admin")
+	if err != nil || user == nil {
+		t.Fatalf("GetUser: %v", err)
+	}
+	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
+		t.Fatal(err)
+	}
+	right, err := auth.ComputeTOTP(user.TOTPSecret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, response := postClientLogin(t, srv, map[string]any{
+		"tfaCode": right, "secret": secret, "type": "email_code", "id": "test", "uuid": "test",
+	})
+	if rec.Code != http.StatusForbidden || response["code"] != "password_signin_off" || response["access_token"] != nil {
+		t.Fatalf("TOTP answer: status %d, code %v, issued token %t", rec.Code, response["code"], response["access_token"] != nil)
 	}
 }
 
