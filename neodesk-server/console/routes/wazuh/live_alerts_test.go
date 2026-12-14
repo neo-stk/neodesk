@@ -274,18 +274,10 @@ func TestLiveAlerts(t *testing.T) {
 	for deadline := time.Now().Add(2 * time.Minute); len(tagged()) == 0 && time.Now().Before(deadline); time.Sleep(3 * time.Second) {
 		poll()
 	}
-	got := tagged()
-	if len(got) != 1 {
-		// Which side it was (#1086): what the manager wrote for this
-		// address (the day's files too, across midnight), and what
-		// NeoDesk imported for it under any rule
-		var imported []string
-		for _, al := range list("") {
-			if strings.Contains(string(al.Data), `"`+tag+`"`) {
-				imported = append(imported, fmt.Sprintf("rule %s level %d at %v", al.RuleID, al.Level, al.OccurredAt))
-			}
-		}
-		raised, err := liveDocker(t.Context(), nil, "exec", prefix+"-manager", "/var/ossec/framework/python/bin/python3", "-c", `
+	// What the manager wrote for this address, a line per alert (the
+	// day's files too, across midnight)
+	managerWrote := func() (string, error) {
+		out, err := liveDocker(t.Context(), nil, "exec", prefix+"-manager", "/var/ossec/framework/python/bin/python3", "-c", `
 import glob, json, os, sys
 tag, seen = sys.argv[1], set()
 for path in ["/var/ossec/logs/alerts/alerts.json"] + sorted(glob.glob("/var/ossec/logs/alerts/*/*/ossec-alerts-*.json")):
@@ -299,15 +291,34 @@ for path in ["/var/ossec/logs/alerts/alerts.json"] + sorted(glob.glob("/var/osse
             except ValueError:
                 continue
             print("rule", a.get("rule", {}).get("id"), "level", a.get("rule", {}).get("level"), "at", a.get("timestamp"), "in", path)
-`, tag)
+`, `"`+tag+`"`)
+		return string(out), err
+	}
+	got := tagged()
+	if len(got) != 1 {
+		// Which side it was (#1086): the manager's alerts, and what
+		// NeoDesk imported for the address under any rule
+		var imported []string
+		for _, al := range list("") {
+			if strings.Contains(string(al.Data), `"`+tag+`"`) {
+				imported = append(imported, fmt.Sprintf("rule %s level %d at %v", al.RuleID, al.Level, al.OccurredAt))
+			}
+		}
+		raised, err := managerWrote()
 		t.Logf("Wazuh's alerts for %s on the manager (%v):\n%s", tag, err, raised)
 		t.Logf("NeoDesk imported for %s: %v", tag, imported)
 		t.Fatalf("%d imported alerts of rule 5763 from %s", len(got), tag)
 	}
 	brute := got[0]
 	if brute.DeviceID != device || brute.AgentID != agentID || brute.Level != 10 || brute.AboutNeoDesk || brute.Manager == "" ||
-		brute.AlertID == "" || brute.Count != 1 || !brute.Live || !contains(brute.Groups, "sshd") {
+		brute.AlertID == "" || !brute.Live || !contains(brute.Groups, "sshd") {
 		t.Errorf("the imported alert: %+v", brute)
+	}
+	// The row counts the 5763 alerts the manager wrote for the address,
+	// so never more than those: more is one alert imported twice (#1178)
+	raised, err := managerWrote()
+	if wrote := int64(countRule(raised, "5763")); err != nil || brute.Count < 1 || brute.Count > wrote {
+		t.Errorf("the imported alert counts %d, the manager wrote %d alerts of rule 5763 for %s (%v):\n%s", brute.Count, wrote, tag, err, raised)
 	}
 	var dev core.AlertList
 	data(t, a.Do("GET", "/api/devices/"+device+"/wazuh/alerts?min_level=10", ""), &dev)
@@ -545,4 +556,15 @@ func liveInstallPack(t *testing.T, prefix string) {
 	// A restart of the manager (Wazuh before 4.13) takes up to half a
 	// minute until the API answers again
 	time.Sleep(5 * time.Second)
+}
+
+// countRule counts the lines of managerWrote's output that name the rule.
+func countRule(raised, rule string) int {
+	n := 0
+	for _, line := range strings.Split(raised, "\n") {
+		if strings.HasPrefix(line, "rule "+rule+" ") {
+			n++
+		}
+	}
+	return n
 }
