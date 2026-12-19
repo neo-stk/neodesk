@@ -5,6 +5,46 @@
 
 ---
 
+## [4.1.0] — 2026-12-19
+
+### Added
+- One-click installers for join invites: Windows PowerShell (`GET /join/{code}/install.ps1`), macOS DMG mount/install/detach, and Linux Companion `tar.gz` install with deb/rpm fallback.
+- Unauthenticated `download_url` (`/downloads/companion/<tag>/<name>`) on silent-install packages, enabling one-command silent Windows MSI rollout from the console.
+- Minimum client version checks with Wazuh on Windows as well (#1018).
+- `docker-compose.relay-node.yml` included in release artifacts and manifest (#851).
+
+### Changed
+- NeoDesk Companion is now the default client for join onboarding, public invite pages, and the Home setup widget, with per-OS/format fallback to NeoDesk Desktop and an explicit `?app=desktop` switcher.
+- Simplified console navigation and Add devices into 5 tabs: unified Quick setup (inline invite creation, live guide, one-click silent Windows MSI rollout, inline Companion release import, and `/portal` link) and combined Tokens & codes; moved Network tools to Support › Sessions, Automation & Fleet tasks to an Automation section, Scaling into Settings › Server, and added Settings › IoT.
+- Compacted the setup guide to show progress, the next incomplete step, and a collapsed disclosure for all steps.
+- Updated `README.md` and all 26 console locales, replacing "panel" wording with "console" across locales and the Wazuh audit catalogue (#1116) and correcting Vietnamese `nav.devices_add` to "Thêm thiết bị" (#1021).
+- Development builds are numbered as pre-releases of the next patch release (`X.Y.Z-dev.N`) so the in-app updater orders them before the release (#1108).
+
+### Fixed
+- Expose `blocked` on pending enrollments and unblock on approval with audit logging (#880).
+- Prefer `display_name` in remote viewer metadata (#1122).
+- Skip archive build and audit logging on `HEAD /api/settings/backup` (#1084).
+- Add a 60s negative cache on `core.FailNoExtension` in NeoPBX routes and keep `StateCache.Get` independent of caller cancellation (#948).
+- Ensure `action` and `wave` columns exist on `wazuh_agent_jobs` via idempotent migrations (#1132).
+- Reset the server attestation cache after settings or backup restores (#1082).
+- Return `503 database_busy` when SQLite is locked during onboard code operations, and check Wazuh alert cooldown read-only before starting a write transaction (#1128); keep quick support working while the database file is busy and avoid holding the writer in idle jobs (#1123).
+- Report installer status cleanly when PostgreSQL is configured and `psql` is absent (#850).
+- Document `.remote_target_vault_key` / `REMOTE_TARGET_VAULT_KEY` (#852) and add Windows PowerShell restore instructions (#869) in the backup recovery README.
+- Follow the console language for relative times even when the Formats locale differs (#966).
+- Sort quick-search device and user matches deterministically (#1099).
+- Offset the NeoPBX incoming call toast above bottom navigation (#945).
+- Map `remote`, `activity`, `security-audit`, and `server-management` access section labels (#1020).
+- Remove the redundant `actions` column and enable responsive wrapping on Activity (#1104).
+- Tighten responsive container queries, wrapping, and action alignment across Users, Security Audit, Billing, Inventory, Tickets, and Wazuh sections (#1119), plus laptop-width readability for Devices and Client setup (#1130).
+- Widen long status columns, wrap status/row notes cleanly inside virtualized rows, and tighten narrow toolbar layout on Devices (#1103, #1131).
+- Switch text and background colours together when changing the console theme (#1177).
+- Advertise the server's available sign-in methods (#1165).
+- Store duplicate device audit reports once (#914) and answer duplicates immediately past the waiter budget while clearing expired nonce slots.
+- Report when a port is held by another program on Windows instead of logging a permissions error (#867).
+- Document that Linux desktops show the response message window (#977).
+
+---
+
 ## [4.0.0] — 2026-12-11
 
 ### Changed
@@ -1032,3 +1072,4 @@ Second release candidate, and the first as NeoDesk.
 [4.0.0-rc.2]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.1...v4.0.0-rc.2
 [4.0.0-rc.3]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.2...v4.0.0-rc.3
 [4.0.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.3...v4.0.0
+[4.1.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.1-dev.11...v4.1.0
