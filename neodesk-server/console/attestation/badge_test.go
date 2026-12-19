@@ -290,3 +290,23 @@ func TestBuildPublicSummaryKeepsTheResultPrivate(t *testing.T) {
 		t.Errorf("summary of a tier that cannot be made text: %s", got)
 	}
 }
+
+func TestResetCacheInvalidatesBadgeConfig(t *testing.T) {
+	ctx := context.Background()
+	before := `{"badge_title":"Before Restore","tier_labels":{"iron":"Old"}}`
+	after := `{"badge_title":"After Restore","tier_labels":{"iron":"New"}}`
+	store := newMapSettings()
+	store.rows[BadgeConfigKey] = &before
+	svc := New(Options{Settings: store})
+	if got := svc.BadgeConfig(ctx); got.BadgeTitle != "Before Restore" || got.TierLabels[1] != "Old" {
+		t.Fatalf("initial BadgeConfig = %+v", got)
+	}
+	store.rows[BadgeConfigKey] = &after
+	if got := svc.BadgeConfig(ctx); got.BadgeTitle != "Before Restore" {
+		t.Fatalf("cached BadgeConfig changed without ResetCache: %+v", got)
+	}
+	svc.ResetCache()
+	if got := svc.BadgeConfig(ctx); got.BadgeTitle != "After Restore" || got.TierLabels[1] != "New" {
+		t.Fatalf("BadgeConfig after ResetCache = %+v, want After Restore/New", got)
+	}
+}

@@ -38,6 +38,8 @@ export interface RequestRow {
 	decided_by: string;
 	reason: string;
 	banned: boolean;
+	/** A pending Go enrollment whose ID was previously revoked/blocked */
+	blocked: boolean;
 	/** A waiting LAN request whose ID is already a device: that device */
 	existing: ExistingDevice | null;
 }
@@ -63,6 +65,7 @@ export function fromLan(item: LanRegistration): RequestRow {
 		decided_by: item.approved_by,
 		reason: item.rejected_reason,
 		banned: false,
+		blocked: false,
 		existing: st === 'pending' ? item.existing_device : null
 	};
 }
@@ -83,6 +86,7 @@ export function fromPending(item: PendingEnrollment): RequestRow {
 		decided_by: '',
 		reason: '',
 		banned: false,
+		blocked: item.blocked,
 		existing: null
 	};
 }
@@ -104,6 +108,7 @@ export function fromHistory(item: EnrollmentDecision): RequestRow {
 		decided_by: /^apikey:/.test(item.actor) ? '' : item.actor,
 		reason: '',
 		banned: item.banned,
+		blocked: false,
 		existing: null
 	};
 }

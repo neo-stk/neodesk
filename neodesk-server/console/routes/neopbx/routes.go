@@ -40,6 +40,7 @@ const Permission = "server.config"
 
 type extensionEntry struct {
 	id, number string
+	missing    bool
 	at         time.Time
 }
 
@@ -54,6 +55,11 @@ type handlers struct {
 
 // extensionFor is how long a person's extension is remembered.
 const extensionFor = 5 * time.Minute
+
+// missingExtensionFor is how long the absence of a person's extension is
+// remembered, so accounts without an extension do not walk NeoPBX's pages on
+// every console load.
+const missingExtensionFor = 60 * time.Second
 
 // Register adds the routes.
 func Register(d *kit.Deps) {
@@ -411,9 +417,18 @@ func (h *handlers) contacts(w http.ResponseWriter, r *http.Request) {
 // address (emailToMatch), and remembers it a while.
 func (h *handlers) extensionOf(ctx context.Context, c *core.Client, s core.Settings, account int64) (id, number string, err error) {
 	h.mu.Lock()
-	if e, ok := h.exts[account]; ok && time.Since(e.at) < extensionFor {
-		h.mu.Unlock()
-		return e.id, e.number, nil
+	if e, ok := h.exts[account]; ok {
+		ttl := extensionFor
+		if e.missing {
+			ttl = missingExtensionFor
+		}
+		if time.Since(e.at) < ttl {
+			h.mu.Unlock()
+			if e.missing {
+				return "", "", &core.Error{Code: core.FailNoExtension}
+			}
+			return e.id, e.number, nil
+		}
 	}
 	h.mu.Unlock()
 	explicit := s.Extensions[strconv.FormatInt(account, 10)]
@@ -431,6 +446,12 @@ func (h *handlers) extensionOf(ctx context.Context, c *core.Client, s core.Setti
 	}
 	id, number, err = c.ExtensionFor(ctx, explicit, email)
 	if err != nil {
+		var e *core.Error
+		if errors.As(err, &e) && e.Code == core.FailNoExtension {
+			h.mu.Lock()
+			h.exts[account] = extensionEntry{missing: true, at: time.Now()}
+			h.mu.Unlock()
+		}
 		return "", "", err
 	}
 	h.mu.Lock()

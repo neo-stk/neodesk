@@ -2,6 +2,7 @@ package neopbx
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sort"
 	"sync"
@@ -92,7 +93,9 @@ func NewStateCache(d time.Duration, now func() time.Time) *StateCache {
 }
 
 // Get answers the ringing calls, asking NeoPBX through c when the shared
-// answer is older than For or was for another server.
+// answer is older than For or was for another server. The fetch runs on a
+// bounded context independent of the caller's cancellation, and canceled
+// errors are never cached as the shared result.
 func (s *StateCache) Get(ctx context.Context, c *Client) ([]Ringing, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -100,9 +103,23 @@ func (s *StateCache) Get(ctx context.Context, c *Client) ([]Ringing, error) {
 	if s.key == c.Base && now.Sub(s.at) < s.For {
 		return s.calls, s.err
 	}
-	s.calls, s.err = c.Ringing(ctx)
+	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), Timeout)
+	defer cancel()
+	calls, err := c.Ringing(fetchCtx)
+	if isCanceled(err) {
+		return nil, err
+	}
+	s.calls, s.err = calls, err
 	s.key, s.at = c.Base, now
 	return s.calls, s.err
+}
+
+func isCanceled(err error) bool {
+	if errors.Is(err, context.Canceled) {
+		return true
+	}
+	var e *Error
+	return errors.As(err, &e) && errors.Is(e.Err, context.Canceled)
 }
 
 // Reset forgets the shared answer, after a change of the settings.

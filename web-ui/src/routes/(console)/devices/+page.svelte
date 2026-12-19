@@ -1362,14 +1362,14 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2) var(--space-3);
+		gap: var(--space-2);
 		min-width: 0;
-		margin-bottom: var(--space-3);
+		margin-bottom: var(--space-2);
 	}
 	.toolbar-search {
-		flex: 1 1 200px;
+		flex: 1 1 170px;
 		min-width: 0;
-		max-width: 360px;
+		max-width: 280px;
 	}
 	.status-filter {
 		min-width: 0;
@@ -1385,7 +1385,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
+		gap: var(--space-1) var(--space-2);
 		margin-inline-start: auto;
 	}
 	/* Folders start on the table's header line: "Folders" lines up with the column headings */
@@ -1551,7 +1551,19 @@
 			width: 8rem;
 		}
 		.devices-table.is-long :global(th.col-status) {
-			width: 7rem;
+			width: 9.5rem;
+		}
+		.devices-table.is-long :global(td.col-status) {
+			white-space: normal;
+			line-height: 1.15;
+		}
+		.devices-table.is-long :global(td.col-status .row-note) {
+			display: block;
+			margin-inline-start: 0;
+			font-size: var(--text-xs);
+		}
+		.devices-table.is-long :global(td.col-status .status) {
+			white-space: normal;
 		}
 		.devices-table.is-long :global(th.col-tags) {
 			width: 8.5rem;
@@ -1660,7 +1672,7 @@
 			width: 6.75rem;
 		}
 		.devices-table.is-long :global(th.col-status) {
-			width: 6rem;
+			width: 8.5rem;
 		}
 		.devices-table.is-long :global(th.col-tags) {
 			width: 5.5rem;
@@ -1827,6 +1839,13 @@
 				'toolbar toolbar'
 				'filters list';
 			column-gap: var(--space-4);
+		}
+		.toolbar-search {
+			flex: 1 1 150px;
+			max-width: 240px;
+		}
+		.toolbar-end {
+			margin-inline-start: 0;
 		}
 		.devices-filters :global(.filter-add) {
 			--control-pad-x-sm: var(--space-1);

@@ -88,7 +88,12 @@ func TestSilentInstallSetupNamesTheServerAndTheMSI(t *testing.T) {
 			t.Fatalf("setup: %d %s", got.Status, got.Body)
 		}
 		if answer.Release == nil || answer.Release.Tag != "support-v1.2.0" || len(answer.Release.Packages) != 1 ||
-			answer.Release.Packages[0] != (silentinstall.Package{Arch: "x86_64", Name: "neodesk-support-generic-windows-x86_64.msi", Size: int64(len(msiBytes))}) {
+			answer.Release.Packages[0] != (silentinstall.Package{
+				Arch:        "x86_64",
+				Name:        "neodesk-support-generic-windows-x86_64.msi",
+				Size:        int64(len(msiBytes)),
+				DownloadURL: "/downloads/companion/support-v1.2.0/neodesk-support-generic-windows-x86_64.msi",
+			}) {
 			t.Errorf("release = %+v, want the x64 MSI of support-v1.2.0", answer.Release)
 		}
 		if answer.Server.IDServer == "" {

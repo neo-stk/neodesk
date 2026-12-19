@@ -61,7 +61,7 @@
     "fleet": "Geplande taken",
     "scaling": "Relayservers",
     "cross_platform": "Platformondersteuning",
-    "tokens": "Toegangstokens",
+    "tokens": "Tokens en codes",
     "organizations": "Organisaties",
     "policies": "Beleid",
     "attestation": "Apparaatverificatie",
@@ -81,7 +81,7 @@
     "client_branding": "Huisstijl van de client-app",
     "companion": "NeoDesk Companion",
     "section_people": "Personen",
-    "section_rules": "Regels",
+    "section_rules": "Beleid en beveiliging",
     "section_support": "Ondersteuning",
     "section_server": "Server",
     "server_status": "Status",
@@ -89,7 +89,7 @@
     "server_backups": "Back-ups",
     "server_config_files": "Configuratiebestanden",
     "meshcentral": "MeshCentral",
-    "devices_add": "Installeren",
+    "devices_add": "Apparaten toevoegen",
     "registrations_waiting": "{count} wachtend",
     "recordings": "Opnames",
     "area_manage": "Beheren",
@@ -102,12 +102,15 @@
     "tab_companion": "Companion",
     "monitoring": "Monitoring",
     "reports_and_log": "Rapporten en logboek",
-    "look_and_brand": "Uiterlijk en merk",
+    "look_and_brand": "Weergave",
     "mail_and_notifications": "E-mail en meldingen",
-    "device_options": "Apparaatopties",
+    "device_options": "Apparaatstandaarden",
     "recording": "Opname",
-    "backup_and_updates": "Back-up en updates",
-    "log_forwarding": "Logboek doorsturen"
+    "backup_and_updates": "Back-ups en updates",
+    "log_forwarding": "Logboek doorsturen",
+    "section_automation": "Automatisering",
+    "integrations_and_mail": "Integraties en e-mail",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Inloggen",
@@ -387,7 +390,10 @@
     "widget_settings_title": "Widgetinstellingen",
     "widget_title": "Titel",
     "widget_title_hint": "Laat leeg voor de eigen naam van de widget.",
-    "widget_width": "Breedte"
+    "widget_width": "Breedte",
+    "companion_first_hint": "Installeer NeoDesk Companion op beheerde computers met een link met één klik, of start direct een sessie voor snelle hulp.",
+    "open_silent_rollout": "Stille Windows-uitrol",
+    "manual_rustdesk_setup": "Handmatige en RustDesk-instelling"
   },
   "devices": {
     "title": "Apparaten",
@@ -427,7 +433,7 @@
     "new_id": "Nieuw ID",
     "change_id_hint": "6-16 tekens, alleen letters, cijfers, koppeltekens en underscores",
     "change_id_stock_note": "NeoDesk Desktop en NeoDesk Companion nemen de nieuwe ID vanzelf over. Een standaard RustDesk-client houdt zijn oude ID tot de nieuwe er handmatig in is ingesteld.",
-    "change_id_online_warn": "Apparaat is online. Wijzig de ID bij voorkeur in de RustDesk-client. Een wijziging in het paneel behoudt de identiteit, maar de client moet de nieuwe ID overnemen.",
+    "change_id_online_warn": "Apparaat is online. Wijzig de ID bij voorkeur in de RustDesk-client. Een wijziging in de console behoudt de identiteit, maar de client moet de nieuwe ID overnemen.",
     "change_id_success": "Apparaat-ID succesvol gewijzigd",
     "id_length_error": "ID moet 6-16 tekens lang zijn",
     "id_format_error": "ID mag alleen letters, cijfers, koppeltekens en underscores bevatten",
@@ -952,7 +958,7 @@
     "oidc_client_id": "Client-ID",
     "oidc_client_secret": "Clientgeheim",
     "oidc_redirect_url": "Omleidings-URL (callback)",
-    "oidc_redirect_url_hint": "Moet exact overeenkomen met de IdP. Pad: /api/auth/oidc/callback (of /api/oidc/callback). Gebruik bij voorkeur de openbare panel-URL — de console proxyt de callback naar de Go-API. API-poorten (:21114 / :21121) werken ook.",
+    "oidc_redirect_url_hint": "Moet exact overeenkomen met de IdP. Pad: /api/auth/oidc/callback (of /api/oidc/callback). Gebruik bij voorkeur de openbare console-URL — de console proxyt de callback naar de Go-API. API-poorten (:21114 / :21121) werken ook.",
     "oidc_panel_url": "Consoleadres",
     "oidc_panel_url_hint": "URL die operators gebruiken om de webconsole te openen (poort 3375 of reverse-proxy-hostname). Vereist voor SSO-aanmelding wanneer de OIDC-callback op de Go API-poort draait.",
     "oidc_scopes": "Bereiken",
@@ -2953,7 +2959,7 @@
     "access_feature_hint_privacy_mode": "Vereist NeoDesk Desktop, NeoDesk Companion of RustDesk 1.4.7 of later op het apparaat.",
     "access_load_failed": "De toegang tot de console kon niet worden geladen.",
     "access_saved": "Toegang tot de console opgeslagen.",
-    "access_keep_own_write": "U kunt uw eigen schrijftoegang tot Personen niet weghalen: dan kunt u de paneeltoegang niet meer wijzigen.",
+    "access_keep_own_write": "U kunt uw eigen schrijftoegang tot Personen niet weghalen: dan kunt u de consoletoegang niet meer wijzigen.",
     "access_none": "Geen",
     "access_read": "Lezen",
     "access_write": "Volledig",
@@ -2969,7 +2975,7 @@
     "access_section_dashboard": "Dashboard",
     "access_section_devices": "Apparaten",
     "access_section_registrations": "Registraties",
-    "access_section_remote": "Externe toegang",
+    "access_section_remote": "Externe sessies",
     "access_section_users": "Gebruikers",
     "access_section_organizations": "Organisaties",
     "access_section_folders": "Mappen",
@@ -2980,7 +2986,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Vloot",
     "access_section_chat": "Chat",
-    "access_section_activity": "Activiteit",
+    "access_section_activity": "App-gebruik",
     "access_section_automation": "Automatisering",
     "access_section_files": "Bestandsoverdracht",
     "access_section_network": "Netwerk",
@@ -3494,7 +3500,9 @@
     "can_device_security_view": "Kan de beveiligingsgegevens van apparaten zien",
     "can_device_respond": "Kan sessies beëindigen, apparaten vergrendelen en berichten naar apparaten sturen",
     "can_device_isolate": "Kan apparaten van het netwerk isoleren",
-    "can_wazuh_manage": "Kan de Wazuh-verbindingen van zijn organisaties beheren"
+    "can_wazuh_manage": "Kan de Wazuh-verbindingen van zijn organisaties beheren",
+    "access_section_security_audit": "Auditlog en gebeurtenissen",
+    "access_section_server_management": "Serverstatus"
   },
   "folders": {
     "title": "Mappen",
@@ -5044,7 +5052,9 @@
     "field_tag_add_hint": "Voegt hem aangevinkt toe aan de lijst hierboven.",
     "field_reporting_how_often": "Hoe vaak het rapporteert",
     "approve_sheet_desc": "Het apparaat krijgt de serverinstellingen en kan verbinden. Naam, map, tags en groepen kunt u later wijzigen.",
-    "field_groups_hint": "Optioneel. Een groep bepaalt wie het apparaat kan zien en welke toegangsregels ervoor gelden."
+    "field_groups_hint": "Optioneel. Een groep bepaalt wie het apparaat kan zien en welke toegangsregels ervoor gelden.",
+    "blocked_mark": "Eerder geblokkeerd",
+    "blocked_hint": "Deze apparaat-ID was eerder ingetrokken of geblokkeerd. Goedkeuren heft de blokkering op."
   },
   "backup": {
     "stat_users": "Gebruikers",
@@ -8381,7 +8391,7 @@
     "enabled_label": "Ingeschakeld",
     "share_link": "Gast-desktoplink",
     "share_link_title": "Gast-desktoplink maken",
-    "share_link_hint": "Tijdelijke alleen-bekijken-link. Ontvangers kunnen remote desktop openen zonder panelaccount.",
+    "share_link_hint": "Tijdelijke alleen-bekijken-link. Ontvangers kunnen remote desktop openen zonder consoleaccount.",
     "share_ttl": "Geldig voor (minuten)",
     "share_url": "Deel-URL",
     "share_create": "Link maken",
@@ -8522,7 +8532,8 @@
         "title": "Een back-up maken",
         "hint": "Daarin zit de serversleutel. Zonder die sleutel moet elke computer opnieuw worden ingesteld. Een back-up onder Instellingen, Back-up en updates, Back-ups vinkt deze stap af, met de hand of volgens schema; back-ups van het installatiescript tellen niet."
       }
-    }
+    },
+    "show_all_steps": "Alle installatiestappen"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop en NeoDesk Companion gebruiken alles op deze pagina. Gewone RustDesk-clients krijgen alleen de bedrijfsnaam.",
@@ -8665,7 +8676,8 @@
     "release_facts": "geïmporteerd op {date}, {count} installatieprogramma's, handtekening gecontroleerd",
     "release_facts_undated": "{count} installatieprogramma's, handtekening gecontroleerd",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Nieuwste Companion-release geïmporteerd."
   },
   "pairing": {
     "title": "Koppelcode",
@@ -8789,7 +8801,10 @@
       "send": "Sturen",
       "sending": "Verzenden…",
       "mailed": "Verzonden naar {to}.",
-      "mail_failed": "Kon de e-mail niet verzenden. De link werkt nog wel."
+      "mail_failed": "Kon de e-mail niet verzenden. De link werkt nog wel.",
+      "commands_title": "Installatieopdracht op één regel",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS en Linux"
     },
     "public": {
       "join_title": "Hulp op afstand op deze computer instellen",
@@ -8854,7 +8869,10 @@
       "welcome_step_2": "Klik op Installeren.",
       "welcome_step_3": "Klaar: de support van {company} kan u vanaf nu helpen, en u ziet wanneer iemand verbinding maakt.",
       "mac_steps_title": "Op een Mac",
-      "link_from": "Link van {host}"
+      "link_from": "Link van {host}",
+      "install_command_disclosure": "Of installeer met één opdracht",
+      "switch_to_desktop": "De technicusapp nodig? Download NeoDesk Desktop",
+      "switch_to_companion": "Terugschakelen naar NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Het verzoek kon niet worden gelezen.",
@@ -8929,7 +8947,8 @@
     "no_release": "Uw beheerder heeft NeoDesk Companion nog niet beschikbaar gemaakt. Vraag of hij of zij de nieuwste versie in de console importeert en laad deze pagina daarna opnieuw.",
     "incomplete": "NeoDesk Companion is geïmporteerd, maar sommige bestanden ontbreken. Vraag uw beheerder om de nieuwste versie opnieuw te importeren.",
     "load_failed": "De installatieprogramma's konden niet worden geladen.",
-    "footer": "Na de installatie legt uw beheerder uit hoe u de Companion met deze server verbindt."
+    "footer": "Na de installatie legt uw beheerder uit hoe u de Companion met deze server verbindt.",
+    "self_service_title": "Zelfbediening downloadpagina"
   },
   "remote_viewer": {
     "mute": "Geluid dempen",
@@ -9313,11 +9332,16 @@
     "time_zone_auto": "Die van de browser ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Installatielinks",
+    "tab_invites": "Snelle installatie",
     "tab_manual": "Handmatig instellen",
     "invites_desc": "Nodig één computer uit met een link of een mail. De computer installeert NeoDesk en neemt deel aan deze server, met naam en in zijn map.",
     "invite_title": "Een computer uitnodigen",
-    "invite_note": "Computer toevoegen maakt een uitnodigingslink en toont de uitnodigingen die nog openstaan."
+    "invite_note": "Computer toevoegen maakt een uitnodigingslink en toont de uitnodigingen die nog openstaan.",
+    "tab_tokens": "Apparaattokens",
+    "tab_pairing": "Koppelcodes",
+    "tab_silent_install": "Stille Windows-uitrol",
+    "tokens_view_label": "Tokens en koppelcodes",
+    "pair_existing_companion": "Een al geïnstalleerde Companion koppelen"
   },
   "password_link": {
     "unusable": "Deze link werkt niet meer. Hij is al gebruikt of verlopen. Vraag om een nieuwe.",
@@ -10176,7 +10200,10 @@
       "server_error": "Er ging iets mis op de server. Probeer het opnieuw.",
       "token_full": "Alle computers die dit uitroltoken toestaat, hebben zich aangesloten. Verhoog de limiet onder Installeren, Toegangstokens of maak een nieuw token."
     },
-    "create_rollout": "Uitroltoken maken"
+    "create_rollout": "Uitroltoken maken",
+    "generate_rollout": "Uitrolcommando en installatieprogramma maken",
+    "import_latest": "Nieuwste Companion-release importeren",
+    "powershell_command": "PowerShell-opdracht voor stille installatie"
   },
   "quick_support_companion": {
     "title": "NeoDesk op de computer houden",
@@ -10346,7 +10373,7 @@
     "terminal_desc": "Een shell op deze server, als het account dat hij noemt",
     "invalid_user": "Typ een accountnaam zoals ops, zonder spaties.",
     "invite_name": "Server",
-    "add_tab": "Server",
+    "add_tab": "Servers",
     "password_asked": "Dit apparaat vraagt om zijn wachtwoord voor een shell.",
     "password_wrong": "Het apparaatwachtwoord klopt niet. Probeer het opnieuw.",
     "root_not_allowed": "Deze computer draait geen shell als root. Voeg hem opnieuw toe met --shell-user root om dat toe te staan.",

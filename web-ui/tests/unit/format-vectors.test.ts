@@ -28,6 +28,7 @@ import {
 	formatPercent,
 	formatTime
 } from '#lib/i18n/format.ts';
+import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 
 interface Vector {
@@ -69,7 +70,10 @@ const formatters: Record<string, (a: unknown[]) => string> = {
 	list: ([items]) => formatList(items as string[])
 };
 
-afterAll(() => setFormatPrefs({ formats: 'auto', clock: 'auto', timeZone: '' }));
+afterAll(() => {
+	setStrings('en', 'ltr', {});
+	setFormatPrefs({ formats: 'auto', clock: 'auto', timeZone: '' });
+});
 
 describe.skipIf(!sameData)(`intl-vectors.json (ICU ${meta.icu})`, () => {
 	// The long date is for mails and PDF heads only, millis (a duration
@@ -86,6 +90,7 @@ describe.skipIf(!sameData)(`intl-vectors.json (ICU ${meta.icu})`, () => {
 		const format = formatters[kind]!;
 		const wrong: string[] = [];
 		for (const v of vectors.filter((x) => x.f === kind)) {
+			setStrings(v.l, 'ltr', {});
 			setFormatPrefs({ formats: v.l, clock: v.c ?? 'auto', timeZone: v.z ?? 'UTC' });
 			const got = format(v.a);
 			if (got !== v.w)

@@ -67,7 +67,7 @@
     "fleet": "निर्धारित कार्य",
     "scaling": "रिले सर्वर",
     "cross_platform": "प्लैटफ़ॉर्म समर्थन",
-    "tokens": "डिवाइस टोकन",
+    "tokens": "टोकन और कोड",
     "organizations": "संगठनों",
     "policies": "नीतियों",
     "attestation": "डिवाइस सत्यापन",
@@ -87,7 +87,7 @@
     "client_branding": "क्लाइंट ऐप ब्रांडिंग",
     "companion": "NeoDesk Companion",
     "section_people": "लोग",
-    "section_rules": "नियम",
+    "section_rules": "नीतियाँ और सुरक्षा",
     "section_support": "सहायता",
     "section_server": "सर्वर",
     "server_status": "स्थिति",
@@ -95,7 +95,7 @@
     "server_backups": "बैकअप",
     "server_config_files": "कॉन्फ़िगरेशन फ़ाइलें",
     "meshcentral": "MeshCentral",
-    "devices_add": "इंस्टॉल",
+    "devices_add": "डिवाइस जोड़ें",
     "registrations_waiting": "{count} प्रतीक्षा में",
     "recordings": "रिकॉर्डिंग",
     "area_manage": "प्रबंधन",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "निगरानी",
     "reports_and_log": "रिपोर्ट और लॉग",
-    "look_and_brand": "रूप और ब्रांड",
+    "look_and_brand": "रूप-रंग",
     "mail_and_notifications": "मेल और सूचनाएँ",
-    "device_options": "डिवाइस विकल्प",
+    "device_options": "डिवाइस डिफ़ॉल्ट",
     "recording": "रिकॉर्डिंग",
     "backup_and_updates": "बैकअप और अपडेट",
-    "log_forwarding": "लॉग फ़ॉरवर्डिंग"
+    "log_forwarding": "लॉग फ़ॉरवर्डिंग",
+    "section_automation": "स्वचालन",
+    "integrations_and_mail": "एकीकरण और ईमेल",
+    "iot": "IoT"
   },
   "auth": {
     "login": "साइन इन करें",
@@ -393,7 +396,10 @@
     "widget_settings_title": "विजेट सेटिंग्स",
     "widget_title": "शीर्षक",
     "widget_title_hint": "विजेट का अपना नाम रखने के लिए खाली छोड़ें।",
-    "widget_width": "चौड़ाई"
+    "widget_width": "चौड़ाई",
+    "companion_first_hint": "एक-क्लिक इंस्टॉल लिंक से NeoDesk Companion इंस्टॉल करें, या तुरंत त्वरित सहायता सत्र शुरू करें।",
+    "open_silent_rollout": "साइलेंट Windows रोलआउट",
+    "manual_rustdesk_setup": "मैन्युअल और RustDesk सेटअप"
   },
   "devices": {
     "title": "उपकरण",
@@ -433,7 +439,7 @@
     "new_id": "नई ID",
     "change_id_hint": "केवल 6-16 अक्षर, अक्षर, संख्याएँ, डैश और अंडरस्कोर",
     "change_id_stock_note": "NeoDesk Desktop और NeoDesk Companion नई ID अपने आप ले लेते हैं। सामान्य RustDesk क्लाइंट अपनी पुरानी ID तब तक रखता है जब तक उसमें नई ID हाथ से न डाली जाए।",
-    "change_id_online_warn": "डिवाइस ऑनलाइन है। RustDesk क्लाइंट में ID बदलना बेहतर है। पैनल पर बदलाव पहचान बनाए रखता है, लेकिन क्लाइंट को नई ID अपनानी होगी।",
+    "change_id_online_warn": "डिवाइस ऑनलाइन है। RustDesk क्लाइंट में ID बदलना बेहतर है। कंसोल पर बदलाव पहचान बनाए रखता है, लेकिन क्लाइंट को नई ID अपनानी होगी।",
     "change_id_success": "डिवाइस आईडी सफलतापूर्वक बदल दी गई",
     "id_length_error": "आईडी 6-16 अक्षर लंबी होनी चाहिए",
     "id_format_error": "आईडी में केवल अक्षर, संख्याएं, डैश और अंडरस्कोर हो सकते हैं",
@@ -958,7 +964,7 @@
     "oidc_client_id": "ग्राहक आईडी",
     "oidc_client_secret": "ग्राहक रहस्य",
     "oidc_redirect_url": "URL को पुनर्निर्देशित करें (कॉलबैक)",
-    "oidc_redirect_url_hint": "IdP से बिल्कुल मेल खाना चाहिए। पथ: /api/auth/oidc/callback (या /api/oidc/callback)। पैनल का सार्वजनिक URL बेहतर है — कंसोल कॉलबैक को Go API तक पहुँचाता है। API पोर्ट (:21114 / :21121) भी काम करते हैं।",
+    "oidc_redirect_url_hint": "IdP से बिल्कुल मेल खाना चाहिए। पथ: /api/auth/oidc/callback (या /api/oidc/callback)। कंसोल का सार्वजनिक URL बेहतर है — कंसोल कॉलबैक को Go API तक पहुँचाता है। API पोर्ट (:21114 / :21121) भी काम करते हैं।",
     "oidc_panel_url": "कंसोल का पता",
     "oidc_panel_url_hint": "URL जिसका उपयोग ऑपरेटर वेब कंसोल खोलने के लिए करते हैं (पोर्ट 3375 या reverse-proxy होस्टनाम)। SSO लॉगिन के लिए आवश्यक जब OIDC callback Go API पोर्ट पर चलता है।",
     "oidc_scopes": "कार्यक्षेत्र",
@@ -2286,8 +2292,8 @@
     "action_totp_recovery_codes": "नए रिकवरी कोड बनाए गए",
     "action_totp_unavailable": "दो-चरणीय साइन-इन उपलब्ध नहीं",
     "action_two_factor_policy_changed": "दो-चरणीय साइन-इन की अनिवार्यता बदली गई",
-    "action_user_access_policy_updated": "पैनल पहुँच बदली गई",
-    "action_user_group_access_policy_updated": "उपयोगकर्ता समूह की पैनल पहुँच बदली गई",
+    "action_user_access_policy_updated": "कंसोल पहुँच बदली गई",
+    "action_user_group_access_policy_updated": "उपयोगकर्ता समूह की कंसोल पहुँच बदली गई",
     "action_user_group_created": "उपयोगकर्ता समूह बनाया गया",
     "action_user_group_deleted": "उपयोगकर्ता समूह हटाया गया",
     "action_user_group_updated": "उपयोगकर्ता समूह बदला गया",
@@ -2959,7 +2965,7 @@
     "access_feature_hint_privacy_mode": "उपकरण पर NeoDesk Desktop, NeoDesk Companion या RustDesk 1.4.7 या नया चाहिए।",
     "access_load_failed": "पैनल पहुँच लोड नहीं हो सकी।",
     "access_saved": "पैनल पहुँच सहेजी गई।",
-    "access_keep_own_write": "आप लोग पर अपनी लिखने की पहुँच नहीं हटा सकते: तब आप पैनल पहुँच नहीं बदल पाएँगे।",
+    "access_keep_own_write": "आप लोग पर अपनी लिखने की पहुँच नहीं हटा सकते: तब आप कंसोल पहुँच नहीं बदल पाएँगे।",
     "access_none": "कोई नहीं",
     "access_read": "पढ़ें",
     "access_write": "पूर्ण",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "डैशबोर्ड",
     "access_section_devices": "डिवाइस",
     "access_section_registrations": "पंजीकरण",
-    "access_section_remote": "रिमोट एक्सेस",
+    "access_section_remote": "रिमोट सत्र",
     "access_section_users": "उपयोगकर्ता",
     "access_section_organizations": "संगठन",
     "access_section_folders": "फ़ोल्डर",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "फ़्लीट",
     "access_section_chat": "चैट",
-    "access_section_activity": "गतिविधि",
+    "access_section_activity": "ऐप उपयोग",
     "access_section_automation": "स्वचालन",
     "access_section_files": "फ़ाइल स्थानांतरण",
     "access_section_network": "नेटवर्क",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "डिवाइस का सुरक्षा डेटा देख सकता है",
     "can_device_respond": "सत्र समाप्त कर सकता है, डिवाइस लॉक कर सकता है और उन्हें संदेश भेज सकता है",
     "can_device_isolate": "डिवाइस को नेटवर्क से अलग कर सकता है",
-    "can_wazuh_manage": "अपने संगठनों के Wazuh कनेक्शन प्रबंधित कर सकता है"
+    "can_wazuh_manage": "अपने संगठनों के Wazuh कनेक्शन प्रबंधित कर सकता है",
+    "access_section_security_audit": "ऑडिट लॉग और इवेंट",
+    "access_section_server_management": "सर्वर स्थिति"
   },
   "folders": {
     "title": "फ़ोल्डर",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "इसे ऊपर की सूची में चुना हुआ जोड़ता है।",
     "field_reporting_how_often": "यह कितनी बार रिपोर्ट करता है",
     "approve_sheet_desc": "डिवाइस को सर्वर सेटिंग्स मिलती हैं और वह कनेक्ट कर सकता है। नाम, फ़ोल्डर, टैग और समूह बाद में बदले जा सकते हैं।",
-    "field_groups_hint": "वैकल्पिक। समूह तय करता है कि डिवाइस कौन देख सकता है और उस पर कौन से एक्सेस नियम लागू होते हैं।"
+    "field_groups_hint": "वैकल्पिक। समूह तय करता है कि डिवाइस कौन देख सकता है और उस पर कौन से एक्सेस नियम लागू होते हैं।",
+    "blocked_mark": "पहले अवरुद्ध",
+    "blocked_hint": "यह डिवाइस आईडी पहले निरस्त या अवरुद्ध थी। अनुरोध स्वीकृत करने पर यह अनब्लॉक हो जाएगी।"
   },
   "backup": {
     "stat_users": "उपयोगकर्ता",
@@ -8387,7 +8397,7 @@
     "enabled_label": "सक्षम",
     "share_link": "अतिथि डेस्कटॉप लिंक",
     "share_link_title": "अतिथि डेस्कटॉप लिंक बनाएँ",
-    "share_link_hint": "समय-सीमित केवल-दृश्य लिंक। प्राप्तकर्ता पैनल खाते बिना रिमोट डेस्कटॉप खोल सकते हैं।",
+    "share_link_hint": "समय-सीमित केवल-दृश्य लिंक। प्राप्तकर्ता कंसोल खाते बिना रिमोट डेस्कटॉप खोल सकते हैं।",
     "share_ttl": "मान्य (मिनट)",
     "share_url": "साझा URL",
     "share_create": "लिंक बनाएँ",
@@ -8528,7 +8538,8 @@
         "title": "बैकअप बनाएँ",
         "hint": "इसमें सर्वर की कुंजी होती है। कुंजी के बिना हर कंप्यूटर को फिर से सेट करना पड़ता है। सेटिंग्स, बैकअप और अपडेट, बैकअप में हाथ से या शेड्यूल पर बना बैकअप इस चरण को पूरा करता है; इंस्टॉल स्क्रिप्ट के बैकअप नहीं गिने जाते।"
       }
-    }
+    },
+    "show_all_steps": "सेटअप के सभी चरण"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop और NeoDesk Companion इस पेज की हर चीज़ का उपयोग करते हैं। सामान्य RustDesk क्लाइंट को सिर्फ़ कंपनी का नाम मिलता है।",
@@ -8671,7 +8682,8 @@
     "release_facts": "{date} को इम्पोर्ट की गई, {count} इंस्टॉलर, हस्ताक्षर जाँचा गया",
     "release_facts_undated": "{count} इंस्टॉलर, हस्ताक्षर जाँचा गया",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "नवीनतम Companion रिलीज़ आयात हो गई।"
   },
   "pairing": {
     "title": "पेयरिंग कोड",
@@ -8795,7 +8807,10 @@
       "send": "भेजें",
       "sending": "भेजा जा रहा है…",
       "mailed": "{to} को भेजा गया।",
-      "mail_failed": "ईमेल नहीं भेजा जा सका। लिंक अब भी काम करता है।"
+      "mail_failed": "ईमेल नहीं भेजा जा सका। लिंक अब भी काम करता है।",
+      "commands_title": "एक-लाइन इंस्टॉल कमांड",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS और Linux"
     },
     "public": {
       "join_title": "इस कंप्यूटर पर रिमोट सहायता सेट करें",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "इंस्टॉल पर क्लिक करें।",
       "welcome_step_3": "हो गया: अब से {company} की सहायता टीम आपकी मदद कर सकती है, और कोई कनेक्ट करे तो आपको दिखता है।",
       "mac_steps_title": "Mac पर",
-      "link_from": "{host} से लिंक"
+      "link_from": "{host} से लिंक",
+      "install_command_disclosure": "या एक कमांड से इंस्टॉल करें",
+      "switch_to_desktop": "तकनीशियन ऐप चाहिए? NeoDesk Desktop डाउनलोड करें",
+      "switch_to_companion": "वापस NeoDesk Companion पर जाएँ"
     },
     "errors": {
       "invalid_body": "अनुरोध पढ़ा नहीं जा सका।",
@@ -8935,7 +8953,8 @@
     "no_release": "आपके व्यवस्थापक ने अभी तक NeoDesk Companion उपलब्ध नहीं कराया है। उनसे कंसोल में इसकी नवीनतम रिलीज़ इम्पोर्ट करने को कहें, फिर यह पेज दोबारा लोड करें।",
     "incomplete": "NeoDesk Companion इम्पोर्ट हो गया है, लेकिन उसकी कुछ फ़ाइलें गायब हैं। अपने व्यवस्थापक से नवीनतम रिलीज़ फिर से इम्पोर्ट करने को कहें।",
     "load_failed": "इंस्टॉलर लोड नहीं हो सके।",
-    "footer": "इंस्टॉल करने के बाद आपका व्यवस्थापक बताएगा कि Companion को इस सर्वर से कैसे जोड़ें।"
+    "footer": "इंस्टॉल करने के बाद आपका व्यवस्थापक बताएगा कि Companion को इस सर्वर से कैसे जोड़ें।",
+    "self_service_title": "स्व-सेवा डाउनलोड पृष्ठ"
   },
   "remote_viewer": {
     "mute": "आवाज़ बंद करें",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "ब्राउज़र का ({zone})"
   },
   "devices_add": {
-    "tab_invites": "इंस्टॉल लिंक",
+    "tab_invites": "त्वरित सेटअप",
     "tab_manual": "मैन्युअल सेटअप",
     "invites_desc": "एक कंप्यूटर को लिंक या मेल से आमंत्रित करें। कंप्यूटर NeoDesk सेट करता है और इस सर्वर से जुड़ता है, नाम सहित और अपने फ़ोल्डर में।",
     "invite_title": "कंप्यूटर आमंत्रित करें",
-    "invite_note": "कंप्यूटर जोड़ें एक आमंत्रण लिंक बनाता है और अभी खुले आमंत्रणों की सूची दिखाता है।"
+    "invite_note": "कंप्यूटर जोड़ें एक आमंत्रण लिंक बनाता है और अभी खुले आमंत्रणों की सूची दिखाता है।",
+    "tab_tokens": "डिवाइस टोकन",
+    "tab_pairing": "पेयरिंग कोड",
+    "tab_silent_install": "साइलेंट Windows रोलआउट",
+    "tokens_view_label": "टोकन और पेयरिंग कोड",
+    "pair_existing_companion": "पहले से इंस्टॉल Companion पेयर करें"
   },
   "password_link": {
     "unusable": "यह लिंक अब काम नहीं करता। इसका उपयोग हो चुका है या इसकी अवधि समाप्त हो गई है। नया लिंक माँगें।",
@@ -10182,7 +10206,10 @@
       "server_error": "सर्वर पर कुछ गड़बड़ हो गई। फिर से कोशिश करें।",
       "token_full": "इस रोलआउट टोकन से जितने कंप्यूटर जुड़ सकते थे, सब जुड़ चुके हैं। इंस्टॉल, डिवाइस टोकन में इसकी सीमा बढ़ाएँ या नया बनाएँ।"
     },
-    "create_rollout": "रोलआउट टोकन बनाएँ"
+    "create_rollout": "रोलआउट टोकन बनाएँ",
+    "generate_rollout": "रोलआउट कमांड और इंस्टॉलर बनाएँ",
+    "import_latest": "नवीनतम Companion रिलीज़ आयात करें",
+    "powershell_command": "PowerShell साइलेंट इंस्टॉल कमांड"
   },
   "quick_support_companion": {
     "title": "कंप्यूटर पर NeoDesk रखें",

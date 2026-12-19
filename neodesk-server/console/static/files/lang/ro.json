@@ -67,7 +67,7 @@
     "fleet": "Sarcini programate",
     "scaling": "Servere de releu",
     "cross_platform": "Suport pe platforme",
-    "tokens": "Jetoane de dispozitiv",
+    "tokens": "Tokenuri și coduri",
     "organizations": "Organizații",
     "policies": "Politici",
     "attestation": "Verificarea dispozitivelor",
@@ -87,7 +87,7 @@
     "client_branding": "Personalizarea aplicației client",
     "companion": "NeoDesk Companion",
     "section_people": "Persoane",
-    "section_rules": "Reguli",
+    "section_rules": "Politici și securitate",
     "section_support": "Asistență",
     "section_server": "Server",
     "server_status": "Stare",
@@ -95,7 +95,7 @@
     "server_backups": "Copii de rezervă",
     "server_config_files": "Fișiere de configurare",
     "meshcentral": "MeshCentral",
-    "devices_add": "Instalare",
+    "devices_add": "Adaugă dispozitive",
     "registrations_waiting": "{count} în așteptare",
     "recordings": "Înregistrări",
     "area_manage": "Administrare",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Monitorizare",
     "reports_and_log": "Rapoarte și jurnal",
-    "look_and_brand": "Aspect și marcă",
+    "look_and_brand": "Aspect",
     "mail_and_notifications": "E-mail și notificări",
-    "device_options": "Opțiuni dispozitive",
+    "device_options": "Setări implicite dispozitive",
     "recording": "Înregistrare",
-    "backup_and_updates": "Backup și actualizări",
-    "log_forwarding": "Redirecționare jurnale"
+    "backup_and_updates": "Backup-uri și actualizări",
+    "log_forwarding": "Redirecționare jurnale",
+    "section_automation": "Automatizare",
+    "integrations_and_mail": "Integrări și e-mail",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Conectare",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Setări widget",
     "widget_title": "Titlu",
     "widget_title_hint": "Lasă gol pentru numele propriu al widgetului.",
-    "widget_width": "Lățime"
+    "widget_width": "Lățime",
+    "companion_first_hint": "Instalează NeoDesk Companion pe computerele asistate printr-un link cu un clic sau pornește o sesiune de asistență rapidă.",
+    "open_silent_rollout": "Implementare silențioasă Windows",
+    "manual_rustdesk_setup": "Configurare manuală și RustDesk"
   },
   "devices": {
     "title": "Dispozitive",
@@ -433,7 +439,7 @@
     "new_id": "ID nou",
     "change_id_hint": "Numai 6-16 caractere, litere, cifre, liniuțe și caractere de subliniere",
     "change_id_stock_note": "NeoDesk Desktop și NeoDesk Companion preiau singure noul ID. Un client RustDesk standard își păstrează vechiul ID până când cel nou este setat manual în el.",
-    "change_id_online_warn": "Dispozitivul este online. Schimbați ID-ul preferabil în clientul RustDesk. Modificarea din panou păstrează identitatea, dar clientul trebuie să adopte noul ID.",
+    "change_id_online_warn": "Dispozitivul este online. Schimbați ID-ul preferabil în clientul RustDesk. Modificarea din consolă păstrează identitatea, dar clientul trebuie să adopte noul ID.",
     "change_id_success": "ID-ul dispozitivului a fost schimbat cu succes",
     "id_length_error": "ID-ul trebuie să aibă 6-16 caractere",
     "id_format_error": "ID-ul poate conține doar litere, cifre, liniuțe și liniuțe de subliniere",
@@ -960,7 +966,7 @@
     "oidc_client_id": "ID client",
     "oidc_client_secret": "Secretul clientului",
     "oidc_redirect_url": "Redirecționare URL (apel invers)",
-    "oidc_redirect_url_hint": "Trebuie să corespundă exact cu IdP. Cale: /api/auth/oidc/callback (sau /api/oidc/callback). Preferă URL-ul public al panoului — consola proxiază callback-ul către API Go. Porturile API (:21114 / :21121) funcționează și ele.",
+    "oidc_redirect_url_hint": "Trebuie să corespundă exact cu IdP. Cale: /api/auth/oidc/callback (sau /api/oidc/callback). Preferă URL-ul public al consolei — consola proxiază callback-ul către API Go. Porturile API (:21114 / :21121) funcționează și ele.",
     "oidc_panel_url": "Adresa consolei",
     "oidc_panel_url_hint": "URL folosit de operatori pentru a deschide consola web (port 3375 sau nume gazdă reverse proxy). Necesar pentru autentificarea SSO când callback-ul OIDC rulează pe portul API Go.",
     "oidc_scopes": "Domenii de aplicare",
@@ -2965,7 +2971,7 @@
     "access_feature_hint_privacy_mode": "Necesită NeoDesk Desktop, NeoDesk Companion sau RustDesk 1.4.7 ori mai nou pe dispozitiv.",
     "access_load_failed": "Accesul la consolă nu a putut fi încărcat.",
     "access_saved": "Accesul la consolă a fost salvat.",
-    "access_keep_own_write": "Nu vă puteți lua propriul acces de scriere la Persoane: nu ați mai putea modifica accesul la panou.",
+    "access_keep_own_write": "Nu vă puteți lua propriul acces de scriere la Persoane: nu ați mai putea modifica accesul la consolă.",
     "access_none": "Niciunul",
     "access_read": "Citire",
     "access_write": "Complet",
@@ -2981,7 +2987,7 @@
     "access_section_dashboard": "Panou",
     "access_section_devices": "Dispozitive",
     "access_section_registrations": "Înregistrări",
-    "access_section_remote": "Acces la distanță",
+    "access_section_remote": "Sesiuni la distanță",
     "access_section_users": "Utilizatori",
     "access_section_organizations": "Organizații",
     "access_section_folders": "Foldere",
@@ -2992,7 +2998,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Flotă",
     "access_section_chat": "Chat",
-    "access_section_activity": "Activitate",
+    "access_section_activity": "Utilizarea aplicațiilor",
     "access_section_automation": "Automatizare",
     "access_section_files": "Transfer de fișiere",
     "access_section_network": "Rețea",
@@ -3523,7 +3529,9 @@
     "can_device_security_view": "Poate vedea datele de securitate ale dispozitivelor",
     "can_device_respond": "Poate încheia sesiuni, bloca dispozitive și trimite mesaje către ele",
     "can_device_isolate": "Poate izola dispozitive de rețea",
-    "can_wazuh_manage": "Poate administra conexiunile Wazuh ale organizațiilor sale"
+    "can_wazuh_manage": "Poate administra conexiunile Wazuh ale organizațiilor sale",
+    "access_section_security_audit": "Jurnal de audit și evenimente",
+    "access_section_server_management": "Starea serverului"
   },
   "folders": {
     "title": "Foldere",
@@ -5085,7 +5093,9 @@
     "field_tag_add_hint": "O adaugă în lista de mai sus, bifată.",
     "field_reporting_how_often": "Cât de des raportează",
     "approve_sheet_desc": "Dispozitivul primește setările serverului și se poate conecta. Numele, dosarul, etichetele și grupurile pot fi schimbate ulterior.",
-    "field_groups_hint": "Opțional. Un grup stabilește cine poate vedea dispozitivul și ce reguli de acces i se aplică."
+    "field_groups_hint": "Opțional. Un grup stabilește cine poate vedea dispozitivul și ce reguli de acces i se aplică.",
+    "blocked_mark": "Blocat anterior",
+    "blocked_hint": "Acest ID de dispozitiv a fost revocat sau blocat anterior. Aprobarea cererii îl va debloca."
   },
   "backup": {
     "stat_users": "Utilizatori",
@@ -8435,7 +8445,7 @@
     "enabled_label": "Activat",
     "share_link": "Link desktop pentru invitat",
     "share_link_title": "Creează link desktop pentru invitat",
-    "share_link_hint": "Link doar vizualizare cu timp limitat. Destinatarii pot deschide desktopul remote fără cont în panou.",
+    "share_link_hint": "Link doar vizualizare cu timp limitat. Destinatarii pot deschide desktopul remote fără cont în consolă.",
     "share_ttl": "Valabil (minute)",
     "share_url": "URL de partajare",
     "share_create": "Creează link",
@@ -8576,7 +8586,8 @@
         "title": "Creați o copie de rezervă",
         "hint": "Conține cheia serverului. Fără cheie, fiecare computer trebuie configurat din nou. Pasul se bifează cu o copie de rezervă din Setări, Backup și actualizări, Copii de rezervă, manuală sau programată; copiile scriptului de instalare nu contează."
       }
-    }
+    },
+    "show_all_steps": "Toți pașii de configurare"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop și NeoDesk Companion folosesc tot ce este pe această pagină. Clienții RustDesk obișnuiți primesc doar numele firmei.",
@@ -8719,7 +8730,8 @@
     "release_facts": "importată pe {date}, programe de instalare: {count}, semnătură verificată",
     "release_facts_undated": "programe de instalare: {count}, semnătură verificată",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Cea mai recentă versiune Companion a fost importată."
   },
   "pairing": {
     "title": "Cod de asociere",
@@ -8843,7 +8855,10 @@
       "send": "Trimiteți",
       "sending": "Se trimite…",
       "mailed": "Trimis la {to}.",
-      "mail_failed": "E-mailul nu a putut fi trimis. Linkul funcționează în continuare."
+      "mail_failed": "E-mailul nu a putut fi trimis. Linkul funcționează în continuare.",
+      "commands_title": "Comandă de instalare pe o linie",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS și Linux"
     },
     "public": {
       "join_title": "Configurați asistența la distanță pe acest computer",
@@ -8908,7 +8923,10 @@
       "welcome_step_2": "Faceți clic pe Instalare.",
       "welcome_step_3": "Gata: asistența {company} vă poate ajuta de acum înainte, iar dvs. vedeți când se conectează cineva.",
       "mac_steps_title": "Pe un Mac",
-      "link_from": "Link de la {host}"
+      "link_from": "Link de la {host}",
+      "install_command_disclosure": "Sau instalează cu o singură comandă",
+      "switch_to_desktop": "Ai nevoie de aplicația tehnicianului? Descarcă NeoDesk Desktop",
+      "switch_to_companion": "Înapoi la NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Cererea nu a putut fi citită.",
@@ -8983,7 +9001,8 @@
     "no_release": "Administratorul dvs. nu a publicat încă NeoDesk Companion. Cereți-i să importe în consolă ultima versiune, apoi reîncărcați această pagină.",
     "incomplete": "NeoDesk Companion a fost importat, dar lipsesc unele dintre fișierele lui. Cereți administratorului să importe din nou ultima versiune.",
     "load_failed": "Nu s-au putut încărca programele de instalare.",
-    "footer": "După instalare, administratorul vă explică cum să conectați Companion la acest server."
+    "footer": "După instalare, administratorul vă explică cum să conectați Companion la acest server.",
+    "self_service_title": "Pagină de descărcare autoservire"
   },
   "remote_viewer": {
     "mute": "Oprește sunetul",
@@ -9369,11 +9388,16 @@
     "time_zone_auto": "Cel al browserului ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Linkuri de instalare",
+    "tab_invites": "Configurare rapidă",
     "tab_manual": "Configurare manuală",
     "invites_desc": "Invitați un computer cu un link sau un e-mail. Computerul instalează NeoDesk și se alătură acestui server, cu nume și în folderul său.",
     "invite_title": "Invitați un computer",
-    "invite_note": "Adăugați un computer creează un link de invitație și listează invitațiile încă deschise."
+    "invite_note": "Adăugați un computer creează un link de invitație și listează invitațiile încă deschise.",
+    "tab_tokens": "Tokenuri dispozitiv",
+    "tab_pairing": "Coduri de asociere",
+    "tab_silent_install": "Implementare silențioasă Windows",
+    "tokens_view_label": "Tokenuri și coduri de asociere",
+    "pair_existing_companion": "Asociază un Companion deja instalat"
   },
   "password_link": {
     "unusable": "Acest link nu mai funcționează. A fost deja folosit sau a expirat. Cereți unul nou.",
@@ -10234,7 +10258,10 @@
       "server_error": "Ceva nu a mers pe server. Încercați din nou.",
       "token_full": "S-au alăturat toate computerele permise de acest jeton de implementare. Măriți-i limita în Instalare, Jetoane de dispozitiv sau creați unul nou."
     },
-    "create_rollout": "Creați jeton de implementare"
+    "create_rollout": "Creați jeton de implementare",
+    "generate_rollout": "Generează comanda de implementare și instalatorul",
+    "import_latest": "Importă cea mai recentă versiune Companion",
+    "powershell_command": "Comandă de instalare silențioasă PowerShell"
   },
   "quick_support_companion": {
     "title": "Păstrați NeoDesk pe computer",
@@ -10404,7 +10431,7 @@
     "terminal_desc": "Un shell pe acest server, cu contul pe care îl indică",
     "invalid_user": "Introduceți un nume de cont, de exemplu ops, fără spații.",
     "invite_name": "Server",
-    "add_tab": "Server",
+    "add_tab": "Servere",
     "password_asked": "Acest dispozitiv cere parola sa pentru un shell.",
     "password_wrong": "Parola dispozitivului este greșită. Încercați din nou.",
     "root_not_allowed": "Acest computer nu rulează un shell ca root. Înrolați-l din nou cu --shell-user root pentru a permite.",

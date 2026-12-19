@@ -61,7 +61,7 @@
     "fleet": "Geplante Aufgaben",
     "scaling": "Relay-Server",
     "cross_platform": "Plattform-Unterstützung",
-    "tokens": "Gerätetokens",
+    "tokens": "Tokens und Codes",
     "organizations": "Organisationen",
     "policies": "Richtlinien",
     "attestation": "Geräteprüfung",
@@ -81,7 +81,7 @@
     "client_branding": "Branding der Client-App",
     "companion": "NeoDesk Companion",
     "section_people": "Personen",
-    "section_rules": "Regeln",
+    "section_rules": "Richtlinien und Sicherheit",
     "section_support": "Support",
     "section_server": "Server",
     "server_status": "Status",
@@ -89,7 +89,7 @@
     "server_backups": "Sicherungen",
     "server_config_files": "Konfigurationsdateien",
     "meshcentral": "MeshCentral",
-    "devices_add": "Installieren",
+    "devices_add": "Geräte hinzufügen",
     "registrations_waiting": "{count} warten",
     "recordings": "Aufzeichnungen",
     "area_manage": "Verwalten",
@@ -102,12 +102,15 @@
     "tab_companion": "Companion",
     "monitoring": "Überwachung",
     "reports_and_log": "Berichte und Protokoll",
-    "look_and_brand": "Erscheinungsbild und Marke",
+    "look_and_brand": "Erscheinungsbild",
     "mail_and_notifications": "E-Mail und Benachrichtigungen",
-    "device_options": "Geräteoptionen",
+    "device_options": "Gerätestandards",
     "recording": "Aufzeichnung",
-    "backup_and_updates": "Sicherung und Updates",
-    "log_forwarding": "Protokoll-Weiterleitung"
+    "backup_and_updates": "Sicherungen und Updates",
+    "log_forwarding": "Protokoll-Weiterleitung",
+    "section_automation": "Automatisierung",
+    "integrations_and_mail": "Integrationen und E-Mail",
+    "iot": "IoT-Geräte"
   },
   "auth": {
     "login": "Anmelden",
@@ -387,7 +390,10 @@
     "widget_settings_title": "Widget-Einstellungen",
     "widget_title": "Titel",
     "widget_title_hint": "Leer lassen für den eigenen Namen des Widgets.",
-    "widget_width": "Breite"
+    "widget_width": "Breite",
+    "companion_first_hint": "Installiere NeoDesk Companion per Ein-Klick-Link auf betreuten Computern oder starte sofort eine Schnelle-Hilfe-Sitzung.",
+    "open_silent_rollout": "Unbeaufsichtigte Windows-Verteilung",
+    "manual_rustdesk_setup": "Manuelle Einrichtung und RustDesk"
   },
   "devices": {
     "title": "Geräte",
@@ -427,7 +433,7 @@
     "new_id": "Neue ID",
     "change_id_hint": "6-16 Zeichen, nur Buchstaben, Zahlen, Bindestriche und Unterstriche",
     "change_id_stock_note": "NeoDesk Desktop und NeoDesk Companion übernehmen die neue ID von selbst. Ein normaler RustDesk-Client behält seine alte ID, bis die neue von Hand darin eingetragen wird.",
-    "change_id_online_warn": "Das Gerät ist online. Ändere die ID nach Möglichkeit im RustDesk-Client. Eine Änderung im Panel behält die Geräteidentität bei, der Client muss jedoch die neue ID übernehmen.",
+    "change_id_online_warn": "Das Gerät ist online. Ändere die ID nach Möglichkeit im RustDesk-Client. Eine Änderung in der Konsole behält die Geräteidentität bei, der Client muss jedoch die neue ID übernehmen.",
     "change_id_success": "Geräte-ID erfolgreich geändert",
     "id_length_error": "ID muss 6-16 Zeichen lang sein",
     "id_format_error": "ID darf nur Buchstaben, Zahlen, Bindestriche und Unterstriche enthalten",
@@ -952,7 +958,7 @@
     "oidc_client_id": "Client-ID",
     "oidc_client_secret": "Client-Secret",
     "oidc_redirect_url": "Weiterleitungs-URL (Callback)",
-    "oidc_redirect_url_hint": "Muss exakt mit dem IdP übereinstimmen. Pfad: /api/auth/oidc/callback (oder /api/oidc/callback). Bevorzugt die öffentliche Panel-URL — die Konsole proxyt den Callback zur Go-API. Auch API-Ports (:21114 / :21121) funktionieren.",
+    "oidc_redirect_url_hint": "Muss exakt mit dem IdP übereinstimmen. Pfad: /api/auth/oidc/callback (oder /api/oidc/callback). Bevorzugt die öffentliche Konsolen-URL — die Konsole proxyt den Callback zur Go-API. Auch API-Ports (:21114 / :21121) funktionieren.",
     "oidc_panel_url": "Konsolenadresse",
     "oidc_panel_url_hint": "URL, über die Operatoren die Web-Konsole öffnen (Port 3375 oder Reverse-Proxy-Hostname). Erforderlich für SSO-Anmeldung, wenn der OIDC-Callback auf dem Go-API-Port läuft.",
     "oidc_scopes": "Scopes",
@@ -2969,7 +2975,7 @@
     "access_section_dashboard": "Übersicht",
     "access_section_devices": "Geräte",
     "access_section_registrations": "Registrierungen",
-    "access_section_remote": "Fernzugriff",
+    "access_section_remote": "Fernwartungssitzungen",
     "access_section_users": "Benutzer",
     "access_section_organizations": "Organisationen",
     "access_section_folders": "Ordner",
@@ -2980,7 +2986,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Flotte",
     "access_section_chat": "Chat",
-    "access_section_activity": "Aktivität",
+    "access_section_activity": "App-Nutzung",
     "access_section_automation": "Automatisierung",
     "access_section_files": "Dateiübertragung",
     "access_section_network": "Netzwerk",
@@ -3494,7 +3500,9 @@
     "can_device_security_view": "Kann die Sicherheitsdaten von Geräten sehen",
     "can_device_respond": "Kann Sitzungen beenden, Geräte sperren und Nachrichten an Geräte senden",
     "can_device_isolate": "Kann Geräte vom Netzwerk isolieren",
-    "can_wazuh_manage": "Kann die Wazuh-Verbindungen seiner Organisationen verwalten"
+    "can_wazuh_manage": "Kann die Wazuh-Verbindungen seiner Organisationen verwalten",
+    "access_section_security_audit": "Prüfprotokoll und Ereignisse",
+    "access_section_server_management": "Serverstatus"
   },
   "folders": {
     "title": "Ordner",
@@ -5044,7 +5052,9 @@
     "field_tag_add_hint": "Fügt ihn der Liste oben hinzu, angehakt.",
     "field_reporting_how_often": "Wie oft es meldet",
     "approve_sheet_desc": "Das Gerät erhält die Servereinstellungen und kann sich verbinden. Name, Ordner, Tags und Gruppen lassen sich später ändern.",
-    "field_groups_hint": "Optional. Eine Gruppe legt fest, wer das Gerät sieht und welche Zugriffsregeln dafür gelten."
+    "field_groups_hint": "Optional. Eine Gruppe legt fest, wer das Gerät sieht und welche Zugriffsregeln dafür gelten.",
+    "blocked_mark": "Zuvor gesperrt",
+    "blocked_hint": "Diese Geräte-ID wurde zuvor widerrufen oder gesperrt. Durch Genehmigen wird sie entsperrt."
   },
   "backup": {
     "stat_users": "Benutzer",
@@ -8381,7 +8391,7 @@
     "enabled_label": "Aktiviert",
     "share_link": "Gast-Desktop-Link",
     "share_link_title": "Gast-Desktop-Link erstellen",
-    "share_link_hint": "Zeitlich begrenzter Nur-Ansicht-Link. Empfänger können Remote-Desktop ohne Panel-Account öffnen.",
+    "share_link_hint": "Zeitlich begrenzter Nur-Ansicht-Link. Empfänger können Remote-Desktop ohne Konsolenkonto öffnen.",
     "share_ttl": "Gültig für (Minuten)",
     "share_url": "Freigabe-URL",
     "share_create": "Link erstellen",
@@ -8522,7 +8532,8 @@
         "title": "Sicherung erstellen",
         "hint": "Sie enthält den Schlüssel des Servers. Ohne ihn muss jeder Computer neu eingerichtet werden. Eine Sicherung unter Einstellungen, Sicherung und Updates, Sicherungen hakt diesen Schritt ab, von Hand oder nach Zeitplan; Sicherungen des Installationsskripts zählen nicht."
       }
-    }
+    },
+    "show_all_steps": "Alle Einrichtungsschritte"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop und NeoDesk Companion nutzen alles auf dieser Seite. Normale RustDesk-Clients bekommen nur den Firmennamen.",
@@ -8665,7 +8676,8 @@
     "release_facts": "importiert am {date}, {count} Installationsprogramme, Signatur geprüft",
     "release_facts_undated": "{count} Installationsprogramme, Signatur geprüft",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Neueste Companion-Version importiert."
   },
   "pairing": {
     "title": "Kopplungscode",
@@ -8789,7 +8801,10 @@
       "send": "Senden",
       "sending": "Wird gesendet…",
       "mailed": "An {to} gesendet.",
-      "mail_failed": "E-Mail konnte nicht gesendet werden. Der Link funktioniert trotzdem."
+      "mail_failed": "E-Mail konnte nicht gesendet werden. Der Link funktioniert trotzdem.",
+      "commands_title": "Installationsbefehl (eine Zeile)",
+      "cmd_windows": "Windows-PowerShell",
+      "cmd_unix": "macOS und Linux"
     },
     "public": {
       "join_title": "Fernhilfe auf diesem Computer einrichten",
@@ -8854,7 +8869,10 @@
       "welcome_step_2": "Auf Installieren klicken.",
       "welcome_step_3": "Fertig: Der Support von {company} kann dir ab jetzt helfen, und du siehst, wenn sich jemand verbindet.",
       "mac_steps_title": "Auf einem Mac",
-      "link_from": "Link von {host}"
+      "link_from": "Link von {host}",
+      "install_command_disclosure": "Oder mit einem Befehl installieren",
+      "switch_to_desktop": "Techniker-App benötigt? NeoDesk Desktop herunterladen",
+      "switch_to_companion": "Zurück zu NeoDesk Companion wechseln"
     },
     "errors": {
       "invalid_body": "Die Anfrage konnte nicht gelesen werden.",
@@ -8929,7 +8947,8 @@
     "no_release": "Dein Administrator hat NeoDesk Companion noch nicht bereitgestellt. Bitte ihn, in der Konsole die neueste Version zu importieren, und lade diese Seite dann neu.",
     "incomplete": "NeoDesk Companion wurde importiert, aber einige Dateien fehlen. Bitte deinen Administrator, die neueste Version noch einmal zu importieren.",
     "load_failed": "Die Installationsprogramme konnten nicht geladen werden.",
-    "footer": "Nach der Installation erklärt dir dein Administrator, wie du den Companion mit diesem Server verbindest."
+    "footer": "Nach der Installation erklärt dir dein Administrator, wie du den Companion mit diesem Server verbindest.",
+    "self_service_title": "Downloadseite zur Selbstbedienung"
   },
   "remote_viewer": {
     "mute": "Ton aus",
@@ -9313,11 +9332,16 @@
     "time_zone_auto": "Die des Browsers ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Installationslinks",
+    "tab_invites": "Schnelleinrichtung",
     "tab_manual": "Manuelle Einrichtung",
     "invites_desc": "Lade einen Computer mit einem Link oder per E-Mail ein. Der Computer richtet NeoDesk ein und tritt diesem Server bei, mit Namen und in seinem Ordner.",
     "invite_title": "Einen Computer einladen",
-    "invite_note": "„Computer hinzufügen“ erstellt einen Einladungslink und zeigt die Einladungen, die noch offen sind."
+    "invite_note": "„Computer hinzufügen“ erstellt einen Einladungslink und zeigt die Einladungen, die noch offen sind.",
+    "tab_tokens": "Gerätetokens",
+    "tab_pairing": "Kopplungscodes",
+    "tab_silent_install": "Unbeaufsichtigte Windows-Verteilung",
+    "tokens_view_label": "Tokens und Kopplungscodes",
+    "pair_existing_companion": "Bereits installierten Companion koppeln"
   },
   "password_link": {
     "unusable": "Dieser Link funktioniert nicht mehr. Er wurde benutzt, ist abgelaufen, oder die Einladung wurde zurückgezogen. Bei einer Einladung frag die Person, die dich eingeladen hat, nach einer neuen. Für ein neues Passwort fordere einen neuen Link an.",
@@ -10176,7 +10200,10 @@
       "server_error": "Auf dem Server ist etwas schiefgegangen. Versuche es noch einmal.",
       "token_full": "Alle Computer, die dieses Rollout-Token erlaubt, sind beigetreten. Erhöhe die Grenze unter Installieren, Gerätetokens oder erstelle ein neues."
     },
-    "create_rollout": "Rollout-Token erstellen"
+    "create_rollout": "Rollout-Token erstellen",
+    "generate_rollout": "Verteilungsbefehl und Installer erstellen",
+    "import_latest": "Neueste Companion-Version importieren",
+    "powershell_command": "PowerShell-Befehl für stille Installation"
   },
   "quick_support_companion": {
     "title": "NeoDesk auf dem Computer behalten",

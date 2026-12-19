@@ -44,6 +44,7 @@ function dl(os: 'windows' | 'macos' | 'linux', arch: string, format: string) {
 function code(over: Partial<PublicCode> = {}): PublicCode {
 	return {
 		kind: 'join',
+		app: 'companion',
 		code: 'ABCD2345',
 		display_code: 'ABCD-2345',
 		expires_at: '2026-11-29T12:00:00Z',
@@ -60,6 +61,8 @@ function code(over: Partial<PublicCode> = {}): PublicCode {
 			dl('linux', 'x64', 'rpm')
 		],
 		install_command: "curl -fsSL 'https://desk.example.com/join/ABCD2345/install.sh' | sudo sh",
+		windows_install_command: '',
+		macos_install_command: '',
 		run_command: '',
 		deep_link: 'neodesk://join/desk.example.com/ABCD2345',
 		release_error: '',
@@ -255,6 +258,44 @@ describe('the invite page', () => {
 		render(CodePage, { code: 'ABCD2345', kind: 'join' });
 		expect(await screen.findByText('onboard.public.no_release')).toBeInTheDocument();
 		expect(screen.getByText('ABCD-2345')).toBeInTheDocument();
+	});
+
+	test('Windows join page offers a one-line PowerShell install command disclosure', async () => {
+		answer.body = {
+			success: true,
+			...code({
+				app: 'companion',
+				windows_install_command: "irm 'https://desk.example.com/join/ABCD2345/install.ps1' | iex"
+			})
+		};
+		render(CodePage, { code: 'ABCD2345', kind: 'join' });
+		expect(await screen.findByText('onboard.public.install_command_disclosure')).toBeInTheDocument();
+		expect(screen.getByText(/install\.ps1' \| iex/)).toBeInTheDocument();
+	});
+
+	test('macOS join page offers a one-line Terminal install command disclosure', async () => {
+		ua = MAC;
+		answer.body = {
+			success: true,
+			...code({
+				app: 'companion',
+				macos_install_command: "curl -fsSL 'https://desk.example.com/join/ABCD2345/install.sh' | sh"
+			})
+		};
+		render(CodePage, { code: 'ABCD2345', kind: 'join' });
+		expect(await screen.findByText('onboard.public.install_command_disclosure')).toBeInTheDocument();
+		expect(screen.getByText(/install\.sh' \| sh/)).toBeInTheDocument();
+	});
+
+	test('app-switch link inside Other systems requests ?app=desktop', async () => {
+		answer.body = { success: true, ...code({ app: 'companion' }) };
+		render(CodePage, { code: 'ABCD2345', kind: 'join' });
+		const switcher = await screen.findByRole('button', { name: 'onboard.public.switch_to_desktop' });
+		switcher.click();
+		await waitFor(() => {
+			const urls = vi.mocked(fetch).mock.calls.map(([u]) => String(u));
+			expect(urls.some((u) => u.includes('/api/onboard/public/ABCD2345?app=desktop'))).toBe(true);
+		});
 	});
 });
 

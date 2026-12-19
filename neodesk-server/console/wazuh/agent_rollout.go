@@ -316,7 +316,20 @@ func ensureRollout(ctx context.Context, db *store.DB) error {
 	}
 	// A removal carries the organization of its agent's device, as every
 	// row of this build does (design rule 7)
-	return ensureColumn(ctx, db, "wazuh_removals", "org_id", "TEXT")
+	if err := ensureColumn(ctx, db, "wazuh_removals", "org_id", "TEXT"); err != nil {
+		return err
+	}
+	// An install's action and rollout wave, added after wazuh_agent_jobs
+	// was first made (#1132)
+	for _, c := range []struct{ name, def string }{
+		{"action", "TEXT NOT NULL DEFAULT 'ensure'"},
+		{"wave", "BIGINT NOT NULL DEFAULT 0"},
+	} {
+		if err := ensureColumn(ctx, db, "wazuh_agent_jobs", c.name, c.def); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Errors of InstallAgent.

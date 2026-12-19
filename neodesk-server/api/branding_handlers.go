@@ -1382,6 +1382,7 @@ type pendingEnrollmentMeta struct {
 	PublicKey  string `json:"public_key"`
 	IP         string `json:"ip"`
 	CreatedAt  string `json:"created_at"`
+	Blocked    bool   `json:"blocked,omitempty"`
 }
 
 func parsePendingEnrollmentMeta(raw string) pendingEnrollmentMeta {
@@ -1669,6 +1670,11 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// If the ID was previously revoked/blocked, clear the blocklist entry so
+	// the approved device can register and come online immediately.
+	blockedWas := s.blockedReason(deviceID)
+	unblocked := blockedWas != "" && s.blocklist != nil && s.blocklist.UnblockID(deviceID)
+
 	// Store sync mode and display name
 	s.db.SetConfig("device_sync_mode_"+deviceID, syncMode)
 	if req.DisplayName != "" {
@@ -1712,9 +1718,16 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if s.auditLog != nil {
-		s.auditLog.Log("device_approved", s.eventActor(r), deviceID, map[string]string{
+		details := map[string]string{
 			"device_id": deviceID, "sync_mode": syncMode, "display_name": req.DisplayName, "tags": tags,
-		})
+		}
+		if unblocked {
+			s.auditLog.Log(audit.ActionBlocklistRemove, s.eventActor(r), deviceID, map[string]string{
+				"type": "id", "was": blockedWas, "reason": "enrollment_approved",
+			})
+			details["unblocked"] = blockedWas
+		}
+		s.auditLog.Log("device_approved", s.eventActor(r), deviceID, details)
 	}
 
 	// Emit event for real-time push
@@ -2204,6 +2217,11 @@ func (s *Server) listPendingDevices() []pendingDeviceInfo {
 	for _, cfg := range configs {
 		var info pendingDeviceInfo
 		if json.Unmarshal([]byte(cfg.Value), &info) == nil {
+			id := info.DeviceID
+			if id == "" {
+				id = strings.TrimPrefix(cfg.Key, pendingDevicePrefix)
+			}
+			info.Blocked = s.blockedReason(id) != ""
 			result = append(result, info)
 		}
 	}

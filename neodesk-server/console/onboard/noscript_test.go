@@ -85,5 +85,30 @@ func TestTheNoScriptBlockEscapes(t *testing.T) {
 	}
 }
 
+// TestNoScriptMentionsCompanionByDefault: real translated copy naming
+// NeoDesk Desktop renders as NeoDesk Companion by default, and stays
+// NeoDesk Desktop when App is "desktop".
+func TestNoScriptMentionsCompanionByDefault(t *testing.T) {
+	tr := func(key string, _ map[string]any) string {
+		if key == "onboard.public.welcome_step_1" {
+			return "Download and open NeoDesk Desktop."
+		}
+		if key == "onboard.public.command_hint_join" {
+			return "Installs NeoDesk Desktop."
+		}
+		return key
+	}
+	facts := noScriptFacts("Mozilla/5.0 (X11; Linux x86_64)")
+	companion := NoScriptJoin(tr, facts)
+	if !strings.Contains(companion, "Download and open NeoDesk Companion.") || !strings.Contains(companion, "Installs NeoDesk Companion.") || strings.Contains(companion, "NeoDesk Desktop") {
+		t.Errorf("default noscript should mention NeoDesk Companion:\n%s", companion)
+	}
+	facts.App = "desktop"
+	desktop := NoScriptJoin(tr, facts)
+	if !strings.Contains(desktop, "Download and open NeoDesk Desktop.") || !strings.Contains(desktop, "Installs NeoDesk Desktop.") {
+		t.Errorf("desktop noscript should mention NeoDesk Desktop:\n%s", desktop)
+	}
+}
+
 // unamp undoes the escaping of & in an attribute.
 func unamp(s string) string { return strings.ReplaceAll(s, "&amp;", "&") }

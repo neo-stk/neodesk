@@ -192,8 +192,7 @@
 			cell: sessionsCell,
 			align: 'num',
 			sortValue: (r) => r.session_count
-		},
-		{ id: 'actions', label: t('common.actions'), labelHidden: true, cell: actionsCell, align: 'actions' }
+		}
 	]);
 </script>
 
@@ -205,12 +204,6 @@
 		/>{/if}{/snippet}
 {#snippet idleCell(r: Row)}{#if r.idle_seconds > 0}{duration(r.idle_seconds)}{:else}<Empty />{/if}{/snippet}
 {#snippet sessionsCell(r: Row)}{formatNumber(r.session_count)}{/snippet}
-{#snippet actionsCell(r: Row)}<Button
-		size="sm"
-		aria-label={t('activity.details_for', { name: nameOf(r) || r.device_id })}
-		onclick={() => (openFor = { id: r.device_id, name: nameOf(r) || r.device_id })}
-		>{t('activity.details')}</Button
-	>{/snippet}
 
 {#if !allowed}
 	<NoAccess />
@@ -382,9 +375,17 @@
 		font-size: var(--text-sm);
 		font-weight: 400;
 	}
+	.reports {
+		container: activitytable / inline-size;
+	}
 	.reports :global(td.col-nowrap),
 	.reports :global(td.is-num) {
 		white-space: nowrap;
+	}
+	@container activitytable (max-width: 720px) {
+		.reports :global(td.col-nowrap) {
+			white-space: normal;
+		}
 	}
 	.line {
 		margin: 0;

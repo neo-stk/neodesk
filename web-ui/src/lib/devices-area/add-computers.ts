@@ -1,32 +1,25 @@
 /**
- * Devices › Add computers (/devices/add) without a DOM: its tabs, which
- * ones an account gets, and which one ?tab= opens. Each tab asks what its
- * page asked before it moved here (/tokens, /pairing, /agents, /keys).
- * The old tab ids agents and receiver lead to companion and silent-install
- * (lib/redirects.ts).
+ * Devices › Add devices (/devices/add) without a DOM: its 5 simplified
+ * tabs, which ones an account gets, and which one ?tab= opens.
+ * - invites ("Quick setup"): Companion install links + silent Windows rollout
+ * - tokens ("Tokens & codes"): device/rollout tokens + pairing codes
+ * - companion: release import, auto-import, versions, staged rollout
+ * - server: headless Linux / Windows Server
+ * - manual: RustDesk / Desktop manual setup, QR, diagram, API key
+ * Legacy tab ids (agents, receiver, silent-install, pairing) map cleanly.
  * Tested in tests/unit/devices-area/devices-add.test.ts.
  */
 
 import { isAdminRole } from '#lib/clients/companion.ts';
 
-export const ADD_TABS = [
-	'invites',
-	'tokens',
-	'pairing',
-	'companion',
-	'silent-install',
-	'server',
-	'manual'
-] as const;
+export const ADD_TABS = ['invites', 'tokens', 'companion', 'server', 'manual'] as const;
 export type AddTab = (typeof ADD_TABS)[number];
 
 /** The sentence under the page title for each tab */
 export const ADD_TAB_DESC: Readonly<Record<AddTab, string>> = {
 	invites: 'devices_add.invites_desc',
 	tokens: 'tokens.page_description',
-	pairing: 'pairing.subtitle',
 	companion: 'companion.page_description',
-	'silent-install': 'silent_install.page_description',
 	server: 'headless.add_description',
 	manual: 'keys.page_description'
 };
@@ -37,19 +30,15 @@ export interface AddTabContext {
 }
 
 const NEEDS: Readonly<Record<AddTab, (c: AddTabContext) => boolean>> = {
-	// Add a computer and its invites
-	invites: (c) => c.can('enrollment.approve'),
-	tokens: (c) => c.can('enrollment.manage'),
-	pairing: (c) => c.can('enrollment.approve'),
+	// Quick setup: install links (enrollment.approve) and silent rollout (enrollment.manage)
+	invites: (c) => c.can('enrollment.approve') || c.can('enrollment.manage'),
+	// Tokens & codes: device tokens (enrollment.manage) and pairing codes (enrollment.approve)
+	tokens: (c) => c.can('enrollment.manage') || c.can('enrollment.approve'),
 	// requireAdmin on the server
 	companion: (c) => isAdminRole(c.role),
-	// The download names a device token: what Device tokens asks
-	'silent-install': (c) => c.can('enrollment.manage'),
 	// A server without a desktop joins with an invite link (A282)
 	server: (c) => c.can('enrollment.approve'),
 	// The values a client needs, for the accounts that let computers join
-	// (the page's check in the server's navigation); Home's Client setup
-	// shows them to everyone
 	manual: (c) => c.can('enrollment.manage') || c.can('enrollment.approve')
 };
 
@@ -58,10 +47,15 @@ export function addTabs(ctx: AddTabContext): AddTab[] {
 	return ADD_TABS.filter((tab) => NEEDS[tab](ctx));
 }
 
-/** The tab ids before the app rename (2026-11-29) */
-const OLD_TABS: Readonly<Record<string, AddTab>> = { agents: 'companion', receiver: 'silent-install' };
+/** Legacy tab ids mapped to the simplified tabs */
+const OLD_TABS: Readonly<Record<string, AddTab>> = {
+	agents: 'companion',
+	receiver: 'invites',
+	'silent-install': 'invites',
+	pairing: 'tokens'
+};
 
-/** ?tab= as one of the account's tabs (any letter case, old ids too); anything else is the first */
+/** ?tab= as one of the account's tabs (any letter case, legacy ids too); anything else is the first */
 export function pickAddTab(raw: string | null | undefined, tabs: readonly AddTab[]): AddTab {
 	const lower = String(raw ?? '').toLowerCase();
 	const name = OLD_TABS[lower] ?? lower;

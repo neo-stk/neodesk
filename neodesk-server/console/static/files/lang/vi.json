@@ -67,7 +67,7 @@
     "fleet": "Tác vụ đã lên lịch",
     "scaling": "Máy chủ chuyển tiếp",
     "cross_platform": "Hỗ trợ nền tảng",
-    "tokens": "Mã thông báo thiết bị",
+    "tokens": "Token và mã",
     "organizations": "Tổ chức",
     "policies": "Chính sách",
     "attestation": "Xác minh thiết bị",
@@ -87,7 +87,7 @@
     "client_branding": "Thương hiệu ứng dụng khách",
     "companion": "NeoDesk Companion",
     "section_people": "Thành viên",
-    "section_rules": "Quy tắc",
+    "section_rules": "Chính sách và bảo mật",
     "section_support": "Hỗ trợ",
     "section_server": "Máy chủ",
     "server_status": "Trạng thái",
@@ -95,7 +95,7 @@
     "server_backups": "Bản sao lưu",
     "server_config_files": "Tệp cấu hình",
     "meshcentral": "MeshCentral",
-    "devices_add": "Cài đặt",
+    "devices_add": "Thêm thiết bị",
     "registrations_waiting": "{count} đang chờ",
     "recordings": "Bản ghi",
     "area_manage": "Quản lý",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Giám sát",
     "reports_and_log": "Báo cáo và nhật ký",
-    "look_and_brand": "Giao diện và thương hiệu",
+    "look_and_brand": "Giao diện",
     "mail_and_notifications": "Thư và thông báo",
-    "device_options": "Tùy chọn thiết bị",
+    "device_options": "Mặc định thiết bị",
     "recording": "Ghi hình",
     "backup_and_updates": "Sao lưu và cập nhật",
-    "log_forwarding": "Chuyển tiếp nhật ký"
+    "log_forwarding": "Chuyển tiếp nhật ký",
+    "section_automation": "Tự động hóa",
+    "integrations_and_mail": "Tích hợp và email",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Đăng nhập",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Cài đặt tiện ích",
     "widget_title": "Tiêu đề",
     "widget_title_hint": "Để trống để dùng tên riêng của tiện ích.",
-    "widget_width": "Chiều rộng"
+    "widget_width": "Chiều rộng",
+    "companion_first_hint": "Cài NeoDesk Companion lên máy tính cần hỗ trợ bằng liên kết một cú nhấp, hoặc bắt đầu phiên hỗ trợ nhanh ngay lập tức.",
+    "open_silent_rollout": "Triển khai im lặng Windows",
+    "manual_rustdesk_setup": "Thiết lập thủ công & RustDesk"
   },
   "devices": {
     "title": "Thiết bị",
@@ -433,7 +439,7 @@
     "new_id": "ID mới",
     "change_id_hint": "Chỉ 6-16 ký tự, chữ cái, số, dấu gạch ngang và dấu gạch dưới",
     "change_id_stock_note": "NeoDesk Desktop và NeoDesk Companion tự nhận ID mới. Máy khách RustDesk gốc giữ ID cũ cho đến khi ID mới được đặt thủ công trong đó.",
-    "change_id_online_warn": "Thiết bị đang trực tuyến. Nên đổi ID trong client RustDesk. Thay đổi trên panel giữ nguyên danh tính, nhưng client phải áp dụng ID mới.",
+    "change_id_online_warn": "Thiết bị đang trực tuyến. Nên đổi ID trong client RustDesk. Thay đổi trên console giữ nguyên danh tính, nhưng client phải áp dụng ID mới.",
     "change_id_success": "ID thiết bị đã được thay đổi thành công",
     "id_length_error": "ID phải dài 6-16 ký tự",
     "id_format_error": "ID chỉ có thể chứa chữ cái, số, dấu gạch ngang và dấu gạch dưới",
@@ -958,7 +964,7 @@
     "oidc_client_id": "ID khách hàng",
     "oidc_client_secret": "Bí mật khách hàng",
     "oidc_redirect_url": "Chuyển hướng URL (Gọi lại)",
-    "oidc_redirect_url_hint": "Phải khớp chính xác với IdP. Đường dẫn: /api/auth/oidc/callback (hoặc /api/oidc/callback). Nên dùng URL công khai của panel — console proxy callback tới Go API. Cổng API (:21114 / :21121) cũng được.",
+    "oidc_redirect_url_hint": "Phải khớp chính xác với IdP. Đường dẫn: /api/auth/oidc/callback (hoặc /api/oidc/callback). Nên dùng URL công khai của console — console proxy callback tới Go API. Cổng API (:21114 / :21121) cũng được.",
     "oidc_panel_url": "Địa chỉ bảng điều khiển",
     "oidc_panel_url_hint": "URL mà người vận hành dùng để mở bảng điều khiển web (cổng 3375 hoặc tên máy chủ reverse proxy). Bắt buộc cho đăng nhập SSO khi callback OIDC chạy trên cổng Go API.",
     "oidc_scopes": "Phạm vi",
@@ -2286,8 +2292,8 @@
     "action_totp_recovery_codes": "Đã tạo mã khôi phục mới",
     "action_totp_unavailable": "Đăng nhập hai bước không khả dụng",
     "action_two_factor_policy_changed": "Đã thay đổi yêu cầu đăng nhập hai bước",
-    "action_user_access_policy_updated": "Đã thay đổi quyền truy cập bảng điều khiển",
-    "action_user_group_access_policy_updated": "Đã thay đổi quyền truy cập bảng điều khiển của nhóm người dùng",
+    "action_user_access_policy_updated": "Đã thay đổi quyền truy cập console",
+    "action_user_group_access_policy_updated": "Đã thay đổi quyền truy cập console của nhóm người dùng",
     "action_user_group_created": "Đã tạo nhóm người dùng",
     "action_user_group_deleted": "Đã xóa nhóm người dùng",
     "action_user_group_updated": "Đã thay đổi nhóm người dùng",
@@ -2959,7 +2965,7 @@
     "access_feature_hint_privacy_mode": "Cần NeoDesk Desktop, NeoDesk Companion hoặc RustDesk 1.4.7 trở lên trên thiết bị.",
     "access_load_failed": "Không tải được quyền truy cập bảng điều khiển.",
     "access_saved": "Đã lưu quyền truy cập bảng điều khiển.",
-    "access_keep_own_write": "Bạn không thể tự bỏ quyền ghi của mình với Thành viên: khi đó bạn sẽ không đổi được quyền truy cập bảng điều khiển nữa.",
+    "access_keep_own_write": "Bạn không thể tự bỏ quyền ghi của mình với Thành viên: khi đó bạn sẽ không đổi được quyền truy cập console nữa.",
     "access_none": "Không",
     "access_read": "Đọc",
     "access_write": "Đầy đủ",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Bảng điều khiển",
     "access_section_devices": "Thiết bị",
     "access_section_registrations": "Đăng ký",
-    "access_section_remote": "Truy cập từ xa",
+    "access_section_remote": "Phiên từ xa",
     "access_section_users": "Người dùng",
     "access_section_organizations": "Tổ chức",
     "access_section_folders": "Thư mục",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Đội",
     "access_section_chat": "Trò chuyện",
-    "access_section_activity": "Hoạt động",
+    "access_section_activity": "Mức sử dụng ứng dụng",
     "access_section_automation": "Tự động hóa",
     "access_section_files": "Truyền tệp",
     "access_section_network": "Mạng",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "Có thể xem dữ liệu bảo mật của thiết bị",
     "can_device_respond": "Có thể kết thúc phiên, khóa thiết bị và gửi tin nhắn đến thiết bị",
     "can_device_isolate": "Có thể cô lập thiết bị khỏi mạng",
-    "can_wazuh_manage": "Có thể quản lý các kết nối Wazuh của tổ chức mình"
+    "can_wazuh_manage": "Có thể quản lý các kết nối Wazuh của tổ chức mình",
+    "access_section_security_audit": "Nhật ký kiểm tra và sự kiện",
+    "access_section_server_management": "Trạng thái máy chủ"
   },
   "folders": {
     "title": "Thư mục",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "Thêm vào danh sách phía trên, ở trạng thái đã chọn.",
     "field_reporting_how_often": "Tần suất báo cáo",
     "approve_sheet_desc": "Thiết bị nhận cài đặt máy chủ và có thể kết nối. Tên, thư mục, thẻ và nhóm có thể đổi sau.",
-    "field_groups_hint": "Tùy chọn. Nhóm quyết định ai thấy được thiết bị và quy tắc truy cập nào áp dụng cho nó."
+    "field_groups_hint": "Tùy chọn. Nhóm quyết định ai thấy được thiết bị và quy tắc truy cập nào áp dụng cho nó.",
+    "blocked_mark": "Đã từng bị chặn",
+    "blocked_hint": "ID thiết bị này trước đó đã bị thu hồi hoặc chặn. Phê duyệt yêu cầu sẽ bỏ chặn nó."
   },
   "backup": {
     "stat_users": "Người dùng",
@@ -8387,7 +8397,7 @@
     "enabled_label": "Bật",
     "share_link": "Liên kết desktop khách",
     "share_link_title": "Tạo liên kết desktop khách",
-    "share_link_hint": "Liên kết chỉ xem có thời hạn. Người nhận có thể mở desktop từ xa không cần tài khoản panel.",
+    "share_link_hint": "Liên kết chỉ xem có thời hạn. Người nhận có thể mở desktop từ xa không cần tài khoản console.",
     "share_ttl": "Hiệu lực (phút)",
     "share_url": "URL chia sẻ",
     "share_create": "Tạo liên kết",
@@ -8528,7 +8538,8 @@
         "title": "Tạo bản sao lưu",
         "hint": "Bản sao lưu chứa khóa của máy chủ. Không có khóa này, mọi máy tính đều phải thiết lập lại. Bước này được đánh dấu khi có bản sao lưu trong Cài đặt, Sao lưu và cập nhật, Bản sao lưu, làm thủ công hoặc theo lịch; bản sao lưu của script cài đặt không được tính."
       }
-    }
+    },
+    "show_all_steps": "Tất cả bước thiết lập"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop và NeoDesk Companion dùng mọi thứ trên trang này. Ứng dụng khách RustDesk gốc chỉ nhận tên công ty.",
@@ -8671,7 +8682,8 @@
     "release_facts": "đã nhập {date}, {count} bộ cài đặt, đã kiểm tra chữ ký",
     "release_facts_undated": "{count} bộ cài đặt, đã kiểm tra chữ ký",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Đã nhập bản phát hành Companion mới nhất."
   },
   "pairing": {
     "title": "Mã ghép nối",
@@ -8795,7 +8807,10 @@
       "send": "Gửi",
       "sending": "Đang gửi…",
       "mailed": "Đã gửi tới {to}.",
-      "mail_failed": "Không gửi được email. Liên kết vẫn hoạt động."
+      "mail_failed": "Không gửi được email. Liên kết vẫn hoạt động.",
+      "commands_title": "Lệnh cài đặt một dòng",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS và Linux"
     },
     "public": {
       "join_title": "Thiết lập hỗ trợ từ xa trên máy tính này",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "Nhấp vào Cài đặt.",
       "welcome_step_3": "Xong: từ giờ bộ phận hỗ trợ của {company} có thể giúp bạn, và bạn sẽ thấy khi có người kết nối.",
       "mac_steps_title": "Trên máy Mac",
-      "link_from": "Liên kết từ {host}"
+      "link_from": "Liên kết từ {host}",
+      "install_command_disclosure": "Hoặc cài đặt bằng một lệnh",
+      "switch_to_desktop": "Cần ứng dụng kỹ thuật viên? Tải NeoDesk Desktop",
+      "switch_to_companion": "Quay lại NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Không đọc được yêu cầu.",
@@ -8935,7 +8953,8 @@
     "no_release": "Quản trị viên chưa phát hành NeoDesk Companion. Hãy nhờ họ nhập bản phát hành mới nhất trong bảng điều khiển, rồi tải lại trang này.",
     "incomplete": "NeoDesk Companion đã được nhập nhưng thiếu một số tệp. Hãy nhờ quản trị viên nhập lại bản phát hành mới nhất.",
     "load_failed": "Không tải được danh sách bộ cài đặt.",
-    "footer": "Sau khi cài đặt, quản trị viên sẽ hướng dẫn bạn cách kết nối Companion với máy chủ này."
+    "footer": "Sau khi cài đặt, quản trị viên sẽ hướng dẫn bạn cách kết nối Companion với máy chủ này.",
+    "self_service_title": "Trang tải xuống tự phục vụ"
   },
   "remote_viewer": {
     "mute": "Tắt tiếng",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "Của trình duyệt ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Liên kết cài đặt",
+    "tab_invites": "Thiết lập nhanh",
     "tab_manual": "Thiết lập thủ công",
     "invites_desc": "Mời một máy tính bằng liên kết hoặc thư. Máy tính sẽ cài NeoDesk và tham gia máy chủ này, đã đặt tên và nằm trong thư mục của nó.",
     "invite_title": "Mời máy tính",
-    "invite_note": "Thêm máy tính tạo liên kết mời và liệt kê các lời mời còn mở."
+    "invite_note": "Thêm máy tính tạo liên kết mời và liệt kê các lời mời còn mở.",
+    "tab_tokens": "Token thiết bị",
+    "tab_pairing": "Mã ghép nối",
+    "tab_silent_install": "Triển khai im lặng Windows",
+    "tokens_view_label": "Token và mã ghép nối",
+    "pair_existing_companion": "Ghép nối Companion đã cài đặt"
   },
   "password_link": {
     "unusable": "Liên kết này không còn dùng được. Nó đã được dùng hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
@@ -10182,7 +10206,10 @@
       "server_error": "Đã xảy ra sự cố trên máy chủ. Hãy thử lại.",
       "token_full": "Tất cả máy tính mà mã triển khai này cho phép đã tham gia. Hãy tăng giới hạn trong Cài đặt, Mã thông báo thiết bị hoặc tạo mã mới."
     },
-    "create_rollout": "Tạo mã thông báo triển khai"
+    "create_rollout": "Tạo mã thông báo triển khai",
+    "generate_rollout": "Tạo lệnh triển khai và bộ cài đặt",
+    "import_latest": "Nhập bản phát hành Companion mới nhất",
+    "powershell_command": "Lệnh cài đặt im lặng PowerShell"
   },
   "quick_support_companion": {
     "title": "Giữ NeoDesk trên máy tính",

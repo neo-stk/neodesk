@@ -230,6 +230,15 @@ func (s *Service) RequestAbort() bool {
 	return true
 }
 
+// ResetCache clears the cached badge texts so the next call reads them
+// from the settings table again (for example after a restore replaces the
+// settings rows).
+func (s *Service) ResetCache() {
+	s.mu.Lock()
+	s.badge = nil
+	s.mu.Unlock()
+}
+
 // BadgeConfig is the badge texts (getBadgeConfig). The stored row is read
 // once; later calls answer what was read or saved last. A row that cannot
 // be read gives the default texts for that call, and the next call reads

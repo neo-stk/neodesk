@@ -79,6 +79,11 @@ func NewBackups(d *kit.Deps, serverDB string) *backup.Service {
 	}
 	o := FileOptions(cfg, serverDB)
 	o.Store, o.Branding, o.Groups, o.GoAPI, o.Avatars = d.Store, b, groups, api, pictures
+	o.ResetAttestation = func() {
+		if d.ResetAttestationCache != nil {
+			d.ResetAttestationCache()
+		}
+	}
 	o.Limits = archiveLimits(cfg.Getenv, d.Log.Child("SETTINGS").Warn)
 	return backup.New(o)
 }

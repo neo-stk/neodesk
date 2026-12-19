@@ -51,12 +51,14 @@ func (p Package) Ext() string { return "." + p.Format }
 
 // Packages are the packages of the client fork's releases
 // (scripts/collect_desktop_dist.sh in neodeskapp/neodesk-client),
-// in the order the public pages offer them. Invites hand out NeoDesk
-// Desktop; quick support hands out NeoDesk Companion where its release
-// has the package (companion.go), Desktop's otherwise. The Windows exe runs
-// without an install and installs itself; the app tells quick support
-// from an install by its file name. The Linux packages install, the
-// portable tar.gz runs from its folder.
+// in the order the public pages offer them. Both invites and quick
+// support hand out NeoDesk Companion where its release has the package
+// (companion.go), Desktop's otherwise; callers can also ask for Desktop
+// explicitly (AppDesktop). The Windows exe runs without an install and
+// installs itself; the app tells quick support from an install by its
+// file name. The Linux deb/rpm packages install; tar.gz is Companion's
+// dpkg-deb tree under root/ (or Desktop's portable folder for quick
+// support).
 var Packages = []Package{
 	{OS: "windows", Arch: "x64", Format: "exe", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("windows-x86_64", "exe")},
 	{OS: "windows", Arch: "arm64", Format: "exe", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("windows-aarch64", "exe")},
@@ -64,10 +66,10 @@ var Packages = []Package{
 	{OS: "macos", Arch: "x64", Format: "dmg", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("macos-x86_64", "dmg")},
 	{OS: "linux", Arch: "x64", Format: "deb", Kinds: []string{KindJoin}, asset: assetPattern("linux-x86_64", "deb")},
 	{OS: "linux", Arch: "x64", Format: "rpm", Kinds: []string{KindJoin}, asset: assetPattern("linux-x86_64", "rpm")},
-	{OS: "linux", Arch: "x64", Format: "tar.gz", Kinds: []string{KindSupport}, asset: assetPattern("linux-x86_64-portable", "tar.gz")},
+	{OS: "linux", Arch: "x64", Format: "tar.gz", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("linux-x86_64-portable", "tar.gz")},
 	{OS: "linux", Arch: "arm64", Format: "deb", Kinds: []string{KindJoin}, asset: assetPattern("linux-aarch64", "deb")},
 	{OS: "linux", Arch: "arm64", Format: "rpm", Kinds: []string{KindJoin}, asset: assetPattern("linux-aarch64", "rpm")},
-	{OS: "linux", Arch: "arm64", Format: "tar.gz", Kinds: []string{KindSupport}, asset: assetPattern("linux-aarch64-portable", "tar.gz")},
+	{OS: "linux", Arch: "arm64", Format: "tar.gz", Kinds: []string{KindJoin, KindSupport}, asset: assetPattern("linux-aarch64-portable", "tar.gz")},
 }
 
 // assetPattern matches neodesk-<version>-<platform>.<ext>.

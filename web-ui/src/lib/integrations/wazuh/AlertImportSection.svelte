@@ -279,7 +279,7 @@
 
 		<div class="buttons">
 			{#if current?.poll && stored.enabled}
-				<Button busy={polling} disabled={disabled || polling} onclick={pollNow}
+				<Button flush busy={polling} disabled={disabled || polling} onclick={pollNow}
 					>{t('wazuh_alerts.read_now')}</Button
 				>
 			{/if}
@@ -339,6 +339,7 @@
 	}
 	.settings,
 	.buttons {
+		--flush-start-gutter: calc(var(--control-pad-x) + 1px);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: start;

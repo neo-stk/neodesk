@@ -67,7 +67,7 @@
     "fleet": "Ütemezett feladatok",
     "scaling": "Továbbító szerverek",
     "cross_platform": "Platformtámogatás",
-    "tokens": "Eszköztokenek",
+    "tokens": "Tokenek és kódok",
     "organizations": "Szervezetek",
     "policies": "Irányelvek",
     "attestation": "Eszközellenőrzés",
@@ -87,7 +87,7 @@
     "client_branding": "Kliensalkalmazás arculata",
     "companion": "NeoDesk Companion",
     "section_people": "Személyek",
-    "section_rules": "Szabályok",
+    "section_rules": "Házirendek és biztonság",
     "section_support": "Támogatás",
     "section_server": "Szerver",
     "server_status": "Állapot",
@@ -95,7 +95,7 @@
     "server_backups": "Biztonsági mentések",
     "server_config_files": "Konfigurációs fájlok",
     "meshcentral": "MeshCentral",
-    "devices_add": "Telepítés",
+    "devices_add": "Eszközök hozzáadása",
     "registrations_waiting": "{count} várakozik",
     "recordings": "Felvételek",
     "area_manage": "Kezelés",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Megfigyelés",
     "reports_and_log": "Jelentések és napló",
-    "look_and_brand": "Megjelenés és márka",
+    "look_and_brand": "Megjelenés",
     "mail_and_notifications": "Levelezés és értesítések",
-    "device_options": "Eszközbeállítások",
+    "device_options": "Eszköz-alapértelmezések",
     "recording": "Felvétel",
-    "backup_and_updates": "Biztonsági mentés és frissítések",
-    "log_forwarding": "Naplótovábbítás"
+    "backup_and_updates": "Biztonsági mentések és frissítések",
+    "log_forwarding": "Naplótovábbítás",
+    "section_automation": "Automatizálás",
+    "integrations_and_mail": "Integrációk és e-mail",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Bejelentkezés",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Widget beállításai",
     "widget_title": "Cím",
     "widget_title_hint": "Hagyja üresen a widget saját nevéhez.",
-    "widget_width": "Szélesség"
+    "widget_width": "Szélesség",
+    "companion_first_hint": "Telepítse a NeoDesk Companiont egykattintásos hivatkozással, vagy indítson azonnali gyorstámogatási munkamenetet.",
+    "open_silent_rollout": "Csendes Windows telepítés",
+    "manual_rustdesk_setup": "Kézi és RustDesk beállítás"
   },
   "devices": {
     "title": "Eszközök",
@@ -433,7 +439,7 @@
     "new_id": "Új azonosító",
     "change_id_hint": "Csak 6-16 karakter, betűk, számok, kötőjelek és aláhúzásjelek",
     "change_id_stock_note": "A NeoDesk Desktop és a NeoDesk Companion magától átveszi az új azonosítót. Egy gyári RustDesk kliens megtartja a régi azonosítóját, amíg az újat kézzel be nem állítják benne.",
-    "change_id_online_warn": "Az eszköz online. Az ID-t inkább a RustDesk kliensben változtassa. A panelen történő módosítás megtartja az identitást, de a kliensnek át kell vennie az új ID-t.",
+    "change_id_online_warn": "Az eszköz online. Az ID-t inkább a RustDesk kliensben változtassa. A konzolon történő módosítás megtartja az identitást, de a kliensnek át kell vennie az új ID-t.",
     "change_id_success": "Az eszközazonosító sikeresen módosítva",
     "id_length_error": "Az azonosító 6-16 karakter hosszú lehet",
     "id_format_error": "Az azonosító csak betűket, számokat, kötőjeleket és aláhúzásjeleket tartalmazhat",
@@ -958,7 +964,7 @@
     "oidc_client_id": "Ügyfél-azonosító",
     "oidc_client_secret": "Ügyfél titka",
     "oidc_redirect_url": "URL átirányítása (visszahívás)",
-    "oidc_redirect_url_hint": "Pontosan meg kell egyeznie az IdP-vel. Útvonal: /api/auth/oidc/callback (vagy /api/oidc/callback). A panel nyilvános URL-jét részesítse előnyben — a konzol továbbítja a callbacket a Go API-hoz. Az API portok (:21114 / :21121) is működnek.",
+    "oidc_redirect_url_hint": "Pontosan meg kell egyeznie az IdP-vel. Útvonal: /api/auth/oidc/callback (vagy /api/oidc/callback). A konzol nyilvános URL-jét részesítse előnyben — a konzol továbbítja a callbacket a Go API-hoz. Az API portok (:21114 / :21121) is működnek.",
     "oidc_panel_url": "Konzol címe",
     "oidc_panel_url_hint": "URL, amelyen az operátorok megnyitják a webes konzolt (3375-es port vagy reverse proxy gazdagép). Szükséges az SSO bejelentkezéshez, ha az OIDC visszahívás a Go API porton fut.",
     "oidc_scopes": "Hatókör",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Irányítópult",
     "access_section_devices": "Eszközök",
     "access_section_registrations": "Regisztrációk",
-    "access_section_remote": "Távoli hozzáférés",
+    "access_section_remote": "Távoli munkamenetek",
     "access_section_users": "Felhasználók",
     "access_section_organizations": "Szervezetek",
     "access_section_folders": "Mappák",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Flotta",
     "access_section_chat": "Csevegés",
-    "access_section_activity": "Tevékenység",
+    "access_section_activity": "Alkalmazáshasználat",
     "access_section_automation": "Automatizálás",
     "access_section_files": "Fájlátvitel",
     "access_section_network": "Hálózat",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "Láthatja az eszközök biztonsági adatait",
     "can_device_respond": "Munkameneteket zárhat le, eszközöket zárolhat és üzenetet küldhet rájuk",
     "can_device_isolate": "Eszközöket választhat le a hálózatról",
-    "can_wazuh_manage": "Kezelheti a szervezetei Wazuh-kapcsolatait"
+    "can_wazuh_manage": "Kezelheti a szervezetei Wazuh-kapcsolatait",
+    "access_section_security_audit": "Auditnapló és események",
+    "access_section_server_management": "Szerver állapota"
   },
   "folders": {
     "title": "Mappák",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "Bejelölve hozzáadja a fenti listához.",
     "field_reporting_how_often": "Milyen gyakran jelent",
     "approve_sheet_desc": "Az eszköz megkapja a szerverbeállításokat, és csatlakozhat. A név, a mappa, a címkék és a csoportok később módosíthatók.",
-    "field_groups_hint": "Nem kötelező. A csoport határozza meg, ki láthatja az eszközt, és milyen hozzáférési szabályok vonatkoznak rá."
+    "field_groups_hint": "Nem kötelező. A csoport határozza meg, ki láthatja az eszközt, és milyen hozzáférési szabályok vonatkoznak rá.",
+    "blocked_mark": "Korábban blokkolva",
+    "blocked_hint": "Ezt az eszközazonosítót korábban visszavonták vagy blokkolták. A jóváhagyás feloldja."
   },
   "backup": {
     "stat_users": "Felhasználók",
@@ -8387,7 +8397,7 @@
     "enabled_label": "Engedélyezve",
     "share_link": "Vendég asztali link",
     "share_link_title": "Vendég asztali link létrehozása",
-    "share_link_hint": "Időkorlátos csak-megtekintés link. A címzettek panel fiók nélkül nyithatják a távoli asztalt.",
+    "share_link_hint": "Időkorlátos csak-megtekintés link. A címzettek konzol fiók nélkül nyithatják a távoli asztalt.",
     "share_ttl": "Érvényes (perc)",
     "share_url": "Megosztási URL",
     "share_create": "Link létrehozása",
@@ -8528,7 +8538,8 @@
         "title": "Biztonsági mentés készítése",
         "hint": "Ez tartalmazza a szerver kulcsát. A kulcs nélkül minden számítógépet újra be kell állítani. Ezt a lépést a Beállítások, Biztonsági mentés és frissítések, Biztonsági mentések alatt készült mentés teljesíti, kézzel vagy ütemezve; a telepítőszkript mentései nem számítanak."
       }
-    }
+    },
+    "show_all_steps": "Minden beállítási lépés"
   },
   "client_branding": {
     "hint": "A NeoDesk Desktop és a NeoDesk Companion az oldal minden beállítását használja. A sima RustDesk-kliensek csak a cégnevet kapják meg.",
@@ -8671,7 +8682,8 @@
     "release_facts": "importálva: {date}, {count} telepítő, aláírás ellenőrizve",
     "release_facts_undated": "{count} telepítő, aláírás ellenőrizve",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "A legújabb Companion-kiadás importálva."
   },
   "pairing": {
     "title": "Párosítási kód",
@@ -8795,7 +8807,10 @@
       "send": "Küldés",
       "sending": "Küldés…",
       "mailed": "Elküldve ide: {to}.",
-      "mail_failed": "Nem sikerült elküldeni az e-mailt. A link továbbra is működik."
+      "mail_failed": "Nem sikerült elküldeni az e-mailt. A link továbbra is működik.",
+      "commands_title": "Egysoros telepítési parancs",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS és Linux"
     },
     "public": {
       "join_title": "Távoli támogatás beállítása ezen a számítógépen",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "Kattintson a Telepítés gombra.",
       "welcome_step_3": "Kész: a(z) {company} ügyfélszolgálata mostantól segíthet Önnek, és látja, ha valaki csatlakozik.",
       "mac_steps_title": "Macen",
-      "link_from": "Link innen: {host}"
+      "link_from": "Link innen: {host}",
+      "install_command_disclosure": "Vagy telepítés egyetlen paranccsal",
+      "switch_to_desktop": "A technikusi alkalmazás kell? NeoDesk Desktop letöltése",
+      "switch_to_companion": "Visszaváltás a NeoDesk Companionre"
     },
     "errors": {
       "invalid_body": "A kérés nem olvasható.",
@@ -8935,7 +8953,8 @@
     "no_release": "A rendszergazda még nem tette közzé a NeoDesk Companiont. Kérje meg, hogy importálja a konzolban a legújabb verziót, majd töltse újra ezt az oldalt.",
     "incomplete": "A NeoDesk Companion importálva lett, de néhány fájlja hiányzik. Kérje meg a rendszergazdát, hogy importálja újra a legújabb verziót.",
     "load_failed": "Nem sikerült betölteni a telepítőket.",
-    "footer": "A telepítés után a rendszergazda elmondja, hogyan csatlakoztassa a Companiont ehhez a szerverhez."
+    "footer": "A telepítés után a rendszergazda elmondja, hogyan csatlakoztassa a Companiont ehhez a szerverhez.",
+    "self_service_title": "Önkiszolgáló letöltési oldal"
   },
   "remote_viewer": {
     "mute": "Hang némítása",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "A böngészőé ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Telepítési linkek",
+    "tab_invites": "Gyorsbeállítás",
     "tab_manual": "Kézi beállítás",
     "invites_desc": "Hívjon meg egy számítógépet linkkel vagy levéllel. A számítógép beállítja a NeoDesket, és elnevezve, a mappájában csatlakozik ehhez a szerverhez.",
     "invite_title": "Számítógép meghívása",
-    "invite_note": "A Számítógép hozzáadása meghívó linket hoz létre, és felsorolja a még nyitott meghívókat."
+    "invite_note": "A Számítógép hozzáadása meghívó linket hoz létre, és felsorolja a még nyitott meghívókat.",
+    "tab_tokens": "Eszköztokenek",
+    "tab_pairing": "Párosítási kódok",
+    "tab_silent_install": "Csendes Windows telepítés",
+    "tokens_view_label": "Tokenek és párosítási kódok",
+    "pair_existing_companion": "Már telepített Companion párosítása"
   },
   "password_link": {
     "unusable": "Ez a link már nem működik. Már felhasználták, vagy lejárt. Kérjen újat.",
@@ -10182,7 +10206,10 @@
       "server_error": "Hiba történt a szerveren. Próbálja újra.",
       "token_full": "Ennek a telepítési tokennek minden engedélyezett számítógépe csatlakozott. Emelje a korlátját a(z) Telepítés, Eszköztokenek alatt, vagy hozzon létre újat."
     },
-    "create_rollout": "Telepítési token létrehozása"
+    "create_rollout": "Telepítési token létrehozása",
+    "generate_rollout": "Telepítési parancs és telepítő létrehozása",
+    "import_latest": "Legújabb Companion-kiadás importálása",
+    "powershell_command": "PowerShell csendes telepítési parancs"
   },
   "quick_support_companion": {
     "title": "A NeoDesk megtartása a számítógépen",
@@ -10352,7 +10379,7 @@
     "terminal_desc": "Parancssor ezen a szerveren, az általa megadott fiókkal",
     "invalid_user": "Írjon be egy fióknevet, például ops, szóközök nélkül.",
     "invite_name": "Szerver",
-    "add_tab": "Szerver",
+    "add_tab": "Szerverek",
     "password_asked": "Ez az eszköz a jelszavát kéri a parancssorhoz.",
     "password_wrong": "Az eszköz jelszava hibás. Próbálja újra.",
     "root_not_allowed": "Ez a számítógép nem futtat parancssort root-ként. Csatlakoztassa újra a --shell-user root kapcsolóval az engedélyezéshez.",

@@ -48,7 +48,8 @@ export function pageKey(
 	if (first === 'devices' && second === 'add') {
 		if (!tab) return 'devices-add';
 		if (tab === 'agents') return 'devices-add:companion';
-		if (tab === 'receiver') return 'devices-add:silent-install';
+		if (tab === 'receiver' || tab === 'silent-install') return 'devices-add:invites';
+		if (tab === 'pairing') return 'devices-add:tokens';
 		return `devices-add:${tab}`;
 	}
 	if (first === 'help-requests' && second === 'feedback') return 'quick-support-feedback';

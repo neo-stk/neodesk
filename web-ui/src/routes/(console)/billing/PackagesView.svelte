@@ -234,7 +234,7 @@
 			id: 'validity',
 			label: t('commercialization.contracts.validity'),
 			cell: cValidity,
-			class: 'col-nowrap'
+			class: 'col-nowrap col-validity'
 		},
 		{
 			id: 'actions',
@@ -525,7 +525,7 @@
 	}
 	.usage {
 		display: block;
-		min-width: 180px;
+		min-width: 120px;
 	}
 	/* The bar above the numbers */
 	.usage :global(.meter) {
@@ -535,15 +535,31 @@
 	.usage :global(.meter-bar) {
 		flex-basis: 100%;
 	}
+	.packages-table {
+		container: pkgtable / inline-size;
+	}
+	.contracts-table {
+		container: contractstable / inline-size;
+	}
 	.packages-table :global(td.col-name),
 	.packages-table :global(th.col-name) {
-		min-width: 200px;
+		min-width: 140px;
 	}
 	.packages-table :global(th.col-overage) {
 		white-space: normal;
 	}
 	.contracts-table :global(td.col-nowrap) {
 		white-space: nowrap;
+	}
+	@container pkgtable (max-width: 860px) {
+		.packages-table :global(:is(th, td):is(.col-company, .col-overage)) {
+			display: none;
+		}
+	}
+	@container contractstable (max-width: 860px) {
+		.contracts-table :global(:is(th, td).col-validity) {
+			display: none;
+		}
 	}
 	.explain {
 		margin: 0;

@@ -16,7 +16,7 @@ import {
 
 const admin = adminNav as NavArea[];
 const viewer = viewerNav as NavArea[];
-/** An account that manages joining and approves nothing: Install with Device tokens, Silent install and Manual setup */
+/** An account that manages joining and approves nothing: Install with Quick setup, Tokens & codes and Manual setup */
 const joinManager: NavArea[] = admin
 	.filter((a) => a.id === 'manage')
 	.map((a) => ({
@@ -25,9 +25,9 @@ const joinManager: NavArea[] = admin
 			.filter((e) => e.id === 'install')
 			.map((e) => ({
 				...e,
-				href: '/devices/add?tab=tokens',
+				href: '/devices/add?tab=invites',
 				tabs: e.tabs.filter((t) =>
-					['devices-add:tokens', 'devices-add:silent-install', 'devices-add:manual'].includes(t.page)
+					['devices-add:invites', 'devices-add:tokens', 'devices-add:manual'].includes(t.page)
 				)
 			}))
 	}));
@@ -35,7 +35,7 @@ const joinManager: NavArea[] = admin
 describe('pageKey (all current routes and redirecting old addresses)', () => {
 	test.each([
 		['/', '', 'dashboard'],
-		['/', '?activateAgent=1', 'devices-add:pairing'],
+		['/', '?activateAgent=1', 'devices-add:tokens'],
 		['/devices', '?open=900100001', 'devices'],
 		['/devices/900100001', '', 'devices'],
 		['/registrations', '', 'registrations'],
@@ -52,16 +52,16 @@ describe('pageKey (all current routes and redirecting old addresses)', () => {
 		['/devices/add', '', 'devices-add'],
 		['/devices/add', '?tab=invites', 'devices-add:invites'],
 		['/devices/add', '?tab=tokens', 'devices-add:tokens'],
-		['/devices/add', '?tab=pairing', 'devices-add:pairing'],
+		['/devices/add', '?tab=pairing', 'devices-add:tokens'],
 		['/devices/add', '?tab=companion', 'devices-add:companion'],
 		['/devices/add', '?tab=agents', 'devices-add:companion'],
-		['/devices/add', '?tab=silent-install', 'devices-add:silent-install'],
-		['/devices/add', '?tab=receiver', 'devices-add:silent-install'],
+		['/devices/add', '?tab=silent-install', 'devices-add:invites'],
+		['/devices/add', '?tab=receiver', 'devices-add:invites'],
 		['/devices/add', '?tab=server', 'devices-add:server'],
 		['/devices/add', '?tab=manual', 'devices-add:manual'],
 		['/keys', '', 'devices-add:manual'],
 		['/tokens', '', 'devices-add:tokens'],
-		['/pairing', '', 'devices-add:pairing'],
+		['/pairing', '', 'devices-add:tokens'],
 		['/agents', '', 'devices-add:companion'],
 		['/generator', '', 'devices-add:companion'],
 		// People, rules, monitoring
@@ -193,16 +193,16 @@ describe('kitNav and kitMatch', () => {
 		const a = at(admin, '/devices/add');
 		expect([a.area?.id, a.entry?.id, a.tab?.id]).toEqual(['manage', 'install', 'devices-add:invites']);
 		const m = at(joinManager, '/devices/add');
-		expect([m.area?.id, m.entry?.id, m.tab?.id]).toEqual(['manage', 'install', 'devices-add:tokens']);
+		expect([m.area?.id, m.entry?.id, m.tab?.id]).toEqual(['manage', 'install', 'devices-add:invites']);
 	});
 
 	test('an Install tab the account lacks marks its first tab, as the page opens it', () => {
-		const m = at(joinManager, '/devices/add', '?tab=invites');
+		const m = at(joinManager, '/devices/add', '?tab=server');
 		expect(m.entry?.id).toBe('install');
-		expect(m.tab?.id).toBe('devices-add:tokens');
+		expect(m.tab?.id).toBe('devices-add:invites');
 		expect(m.head).toBe(true);
 		// An admin has the tab: it stays the open one
-		expect(at(admin, '/devices/add', '?tab=invites').tab?.id).toBe('devices-add:invites');
+		expect(at(admin, '/devices/add', '?tab=server').tab?.id).toBe('devices-add:server');
 	});
 
 	test('an old address that redirects finds its new place at once', () => {
@@ -211,7 +211,7 @@ describe('kitNav and kitMatch', () => {
 	});
 
 	test('single-tab entries whose tab matches the entry name show no entry head', () => {
-		for (const path of ['/', '/chat', '/scaling', '/settings?tab=recordings']) {
+		for (const path of ['/', '/chat']) {
 			const [p = '', q = ''] = path.split('?');
 			const m = at(admin, p, q);
 			expect(m.entry).not.toBeNull();

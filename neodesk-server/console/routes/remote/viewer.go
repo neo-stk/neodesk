@@ -210,7 +210,11 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 		CSRFToken:    kit.CSRFToken(r),
 	}
 	if device != nil {
-		name := orValue(device.Get("display_name"), device.Get("hostname"))
+		var peerDisplayName any
+		if peer != nil {
+			peerDisplayName = peer.Get("display_name")
+		}
+		name := orValue(orValue(device.Get("display_name"), peerDisplayName), device.Get("hostname"))
 		if !goapi.Truthy(name) {
 			name = ""
 			if target {
@@ -218,6 +222,8 @@ func (h *handlers) viewer(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		answer.Device = viewerDevice{Name: name, Platform: orValue(device.Get("platform"), orValue(device.Get("os"), ""))}
+	} else if peer != nil && goapi.Truthy(peer.Get("display_name")) {
+		answer.Device.Name = peer.Get("display_name")
 	}
 	if user := kit.User(r); user != nil {
 		// The computer shows this name to the person who accepts

@@ -258,7 +258,10 @@ func TestJoinFlow(t *testing.T) {
 			t.Fatalf("public: %d %s", page.status, page.body)
 		}
 		p := page.json(t)
-		if str(p, "kind") != "join" || !strings.Contains(str(p, "install_command"), "/join/"+code+"/install.sh") || str(p, "publisher") != "Rath & Blume GbR" {
+		if str(p, "kind") != "join" || str(p, "app") != "companion" || !strings.Contains(str(p, "install_command"), "/join/"+code+"/install.sh") ||
+			str(p, "windows_install_command") != "irm '"+w.front.URL+"/join/"+code+"/install.ps1' | iex" ||
+			str(p, "macos_install_command") != "curl -fsSL '"+w.front.URL+"/join/"+code+"/install.sh' | sh" ||
+			str(p, "publisher") != "Rath & Blume GbR" {
 			t.Fatalf("public %v", p)
 		}
 		// The address a client asks for with the code alone (L340)
@@ -266,7 +269,7 @@ func TestJoinFlow(t *testing.T) {
 			t.Errorf("server address %q, want %q", str(p, "server", "address"), w.front.URL)
 		}
 		downloads, _ := p["downloads"].([]any)
-		if len(downloads) != 2 {
+		if len(downloads) != 3 {
 			t.Fatalf("downloads %v", downloads)
 		}
 		exe := downloads[0].(map[string]any)
@@ -279,8 +282,39 @@ func TestJoinFlow(t *testing.T) {
 			t.Fatalf("download: %d %q %v", dl.status, dl.body, dl.header)
 		}
 		script := visitor.do(http.MethodGet, "/join/"+code+"/install.sh", "")
-		if script.status != http.StatusOK || !strings.Contains(script.body, "CODE='"+code+"'") {
+		if script.status != http.StatusOK || !strings.Contains(script.body, "CODE='"+code+"'") || !strings.Contains(script.body, "APP='companion'") {
 			t.Fatalf("install.sh: %d %s", script.status, script.body)
+		}
+		psScript := visitor.do(http.MethodGet, "/join/"+code+"/install.ps1", "")
+		if psScript.status != http.StatusOK || !strings.Contains(psScript.body, "$fileName = '"+file+"'") || !strings.Contains(psScript.body, "Start-Process -FilePath $out") {
+			t.Fatalf("install.ps1: %d %s", psScript.status, psScript.body)
+		}
+		desktopPage := visitor.do(http.MethodGet, "/api/onboard/public/"+code+"?app=desktop", "").json(t)
+		if str(desktopPage, "app") != "desktop" ||
+			!strings.Contains(str(desktopPage, "install_command"), "/install.sh?app=desktop") ||
+			!strings.Contains(str(desktopPage, "windows_install_command"), "/install.ps1?app=desktop") ||
+			!strings.Contains(str(desktopPage, "macos_install_command"), "/install.sh?app=desktop") {
+			t.Fatalf("desktop public: %v", desktopPage)
+		}
+		desktopDownloads, _ := desktopPage["downloads"].([]any)
+		if len(desktopDownloads) == 0 || !strings.Contains(str(desktopDownloads[0].(map[string]any), "url"), "app=desktop") {
+			t.Fatalf("desktop downloads: %v", desktopDownloads)
+		}
+		if res := visitor.do(http.MethodGet, "/join/"+code+"/install.sh?app=desktop", ""); res.status != http.StatusOK || !strings.Contains(res.body, "APP='desktop'") {
+			t.Fatalf("desktop install.sh: %d %s", res.status, res.body)
+		}
+		if res := visitor.do(http.MethodGet, "/join/"+code+"/install.ps1?app=desktop", ""); res.status != http.StatusOK || !strings.Contains(res.body, "format=exe&app=desktop") {
+			t.Fatalf("desktop install.ps1: %d %s", res.status, res.body)
+		}
+		for _, bad := range []string{
+			"/api/onboard/public/" + code + "?app=bogus",
+			"/api/onboard/public/" + code + "/download?os=windows&arch=x64&format=exe&app=bogus",
+			"/join/" + code + "/install.sh?app=bogus",
+			"/join/" + code + "/install.ps1?app=bogus",
+		} {
+			if res := visitor.do(http.MethodGet, bad, ""); res.status != http.StatusBadRequest {
+				t.Errorf("%s: %d %s, want 400", bad, res.status, res.body)
+			}
 		}
 
 		client := w.app()
@@ -315,6 +349,9 @@ func TestJoinFlow(t *testing.T) {
 		}
 		if res := visitor.do(http.MethodGet, "/join/"+code+"/install.sh", ""); res.status != http.StatusNotFound {
 			t.Errorf("install.sh after use: %d", res.status)
+		}
+		if res := visitor.do(http.MethodGet, "/join/"+code+"/install.ps1", ""); res.status != http.StatusNotFound {
+			t.Errorf("install.ps1 after use: %d", res.status)
 		}
 	})
 }
@@ -382,7 +419,7 @@ func TestQuickSupportFlow(t *testing.T) {
 		}
 
 		page := w.app().do(http.MethodGet, "/api/onboard/public/"+code, "")
-		if p := page.json(t); str(p, "kind") != "support" || str(p, "supporter") != "Olga Operator" || !strings.Contains(str(p, "run_command"), "/s/"+code+"/run.sh") {
+		if p := page.json(t); str(p, "kind") != "support" || str(p, "app") != "companion" || str(p, "supporter") != "Olga Operator" || !strings.Contains(str(p, "run_command"), "/s/"+code+"/run.sh") {
 			t.Fatalf("public %v", p)
 		}
 		if res := w.app().do(http.MethodPost, "/api/onboard/join", `{"code":"`+code+`","device_id":"123456789"}`); res.status != http.StatusNotFound {

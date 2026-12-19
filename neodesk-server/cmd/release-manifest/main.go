@@ -161,6 +161,7 @@ func run(args []string, getenv func(string) string, out io.Writer) error {
 var installerFiles = []string{
 	"install.sh", "neodesk.sh", "neodesk.ps1", "neodesk-docker.sh",
 	"docker-compose.single.yml", "docker-compose.quick.single.yml", "docker-compose.quick.single.macvlan.yml",
+	"docker-compose.relay-node.yml",
 }
 
 // releaseFiles are the installer files and source archives in dir.

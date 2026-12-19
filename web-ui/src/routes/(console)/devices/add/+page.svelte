@@ -1,19 +1,13 @@
 <!--
-  Devices › Add computers (/devices/add): every way a computer gets into
-  this console, as tabs, each for the accounts that may use it
+  Devices › Add devices (/devices/add): 5 simplified tabs
   (lib/devices-area/add-computers.ts):
-  - Invites and install links (enrollment.approve; nd-onboard fills it)
-  - Device tokens (enrollment.manage; /tokens before)
-  - Pairing codes (enrollment.approve; /pairing before); ?pair=1 opens
-    Pair with code at once (/?activateAgent=1 leads here)
-  - NeoDesk Companion (the admin roles; /agents, /generator and ?tab=agents
-    before)
-  - Silent install (enrollment.manage; ?tab=receiver before): installs the
-    Companion without anyone clicking through it
-  - Manual setup (every account; /keys, Client setup, before)
-  The old addresses lead here (lib/redirects.ts). ?tab= follows the open
-  tab; a tab the account doesn't have opens the first one it has. The Add
-  a computer button stays on All devices.
+  - invites ("Quick setup"): install links + silent Windows rollout
+  - tokens ("Tokens & codes"): device/rollout tokens + pairing codes
+  - companion: release import, auto-import, versions, staged rollout
+  - server: headless Linux / Windows Server
+  - manual: manual RustDesk setup, QR, diagram, API key
+  Legacy query parameters (?tab=silent-install, ?tab=receiver,
+  ?tab=pairing, ?tab=agents, ?pair=1) map to the right card or sub-view.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -21,20 +15,21 @@
 	import { replaceState } from '$app/navigation';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { ADD_TAB_DESC, addTabs, pickAddTab, type AddTab } from '#lib/devices-area/add-computers.ts';
-	import DeviceTokens from '#lib/devices-area/add/DeviceTokens.svelte';
 	import Invites from '#lib/devices-area/add/Invites.svelte';
 	import ManualSetup from '#lib/devices-area/add/ManualSetup.svelte';
-	import PairingCodes from '#lib/devices-area/add/PairingCodes.svelte';
+	import TokensAndCodes from '#lib/devices-area/add/TokensAndCodes.svelte';
 	import Companion from '#lib/devices-area/add/Companion.svelte';
-	import SilentInstall from '#lib/devices-area/add/SilentInstall.svelte';
 	import HeadlessServer from '#lib/devices-area/add/HeadlessServer.svelte';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { can, session } from '#lib/state/session.svelte.ts';
 
 	const tabs = $derived(addTabs({ can, role: session.user?.role }));
-	let tab = $state<AddTab>(untrack(() => pickAddTab(page.url.searchParams.get('tab'), tabs)));
-	/** ?pair=1: Pair with code opens once, when the page opens on Pairing codes */
+	const initialRaw = untrack(() => (page.url.searchParams.get('tab') ?? '').toLowerCase());
+	let tab = $state<AddTab>(untrack(() => pickAddTab(initialRaw, tabs)));
+	/** ?pair=1: Pair with code opens once on Tokens & codes */
 	const pair = untrack(() => page.url.searchParams.get('pair') === '1');
+	const initialPairing = initialRaw === 'pairing' || pair;
+	const focusSilent = initialRaw === 'silent-install' || initialRaw === 'receiver';
 	const title = $derived(t('nav.devices_add'));
 
 	function writeUrl() {
@@ -69,15 +64,11 @@
 
 		{#key tab}
 			{#if tab === 'invites'}
-				<Invites />
+				<Invites {focusSilent} />
 			{:else if tab === 'tokens'}
-				<DeviceTokens />
-			{:else if tab === 'pairing'}
-				<PairingCodes {pair} />
+				<TokensAndCodes initialView={initialPairing ? 'pairing' : 'tokens'} {pair} />
 			{:else if tab === 'companion'}
 				<Companion />
-			{:else if tab === 'silent-install'}
-				<SilentInstall />
 			{:else if tab === 'server'}
 				<HeadlessServer />
 			{:else}

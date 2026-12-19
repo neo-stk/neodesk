@@ -67,7 +67,7 @@
     "fleet": "Planlagte opgaver",
     "scaling": "Relæservere",
     "cross_platform": "Platformsunderstøttelse",
-    "tokens": "Enhedstokens",
+    "tokens": "Tokens og koder",
     "organizations": "Organisationer",
     "policies": "Politikker",
     "attestation": "Enhedsverificering",
@@ -87,7 +87,7 @@
     "client_branding": "Branding af klientappen",
     "companion": "NeoDesk Companion",
     "section_people": "Personer",
-    "section_rules": "Regler",
+    "section_rules": "Politikker og sikkerhed",
     "section_support": "Support",
     "section_server": "Server",
     "server_status": "Status",
@@ -95,7 +95,7 @@
     "server_backups": "Sikkerhedskopier",
     "server_config_files": "Konfigurationsfiler",
     "meshcentral": "MeshCentral",
-    "devices_add": "Installer",
+    "devices_add": "Tilføj enheder",
     "registrations_waiting": "{count} venter",
     "recordings": "Optagelser",
     "area_manage": "Administrer",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Overvågning",
     "reports_and_log": "Rapporter og log",
-    "look_and_brand": "Udseende og brand",
+    "look_and_brand": "Udseende",
     "mail_and_notifications": "Mail og notifikationer",
-    "device_options": "Enhedsindstillinger",
+    "device_options": "Enhedsstandarder",
     "recording": "Optagelse",
-    "backup_and_updates": "Sikkerhedskopi og opdateringer",
-    "log_forwarding": "Logvideresendelse"
+    "backup_and_updates": "Sikkerhedskopier og opdateringer",
+    "log_forwarding": "Logvideresendelse",
+    "section_automation": "Automatisering",
+    "integrations_and_mail": "Integrationer og mail",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Log ind",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Widgetindstillinger",
     "widget_title": "Titel",
     "widget_title_hint": "Lad feltet være tomt for at bruge widgetens eget navn.",
-    "widget_width": "Bredde"
+    "widget_width": "Bredde",
+    "companion_first_hint": "Installér NeoDesk Companion på computere, du supporterer, med et et-kliks-link, eller start en hurtig supportsession.",
+    "open_silent_rollout": "Stille Windows-udrulning",
+    "manual_rustdesk_setup": "Manuel opsætning og RustDesk"
   },
   "devices": {
     "title": "Enheder",
@@ -433,7 +439,7 @@
     "new_id": "Nyt ID",
     "change_id_hint": "Kun 6-16 tegn, bogstaver, tal, bindestreger og understregninger",
     "change_id_stock_note": "NeoDesk Desktop og NeoDesk Companion overtager selv det nye ID. En almindelig RustDesk-klient beholder sit gamle ID, indtil det nye indstilles i den manuelt.",
-    "change_id_online_warn": "Enheden er online. Skift ID helst i RustDesk-klienten. Ændring i panelet bevarer identiteten, men klienten skal overtage det nye ID.",
+    "change_id_online_warn": "Enheden er online. Skift ID helst i RustDesk-klienten. Ændring i konsollen bevarer identiteten, men klienten skal overtage det nye ID.",
     "change_id_success": "Enheds-id blev ændret",
     "id_length_error": "ID skal være på 6-16 tegn",
     "id_format_error": "ID kan kun indeholde bogstaver, tal, bindestreger og understregninger",
@@ -958,7 +964,7 @@
     "oidc_client_id": "Klient-id",
     "oidc_client_secret": "Klientens hemmelighed",
     "oidc_redirect_url": "Omdiriger URL (tilbagekald)",
-    "oidc_redirect_url_hint": "Skal matche IdP nøjagtigt. Sti: /api/auth/oidc/callback (eller /api/oidc/callback). Foretræk panelets offentlige URL — konsollen proxyer callback til Go-API. API-porte (:21114 / :21121) virker også.",
+    "oidc_redirect_url_hint": "Skal matche IdP nøjagtigt. Sti: /api/auth/oidc/callback (eller /api/oidc/callback). Foretræk konsollens offentlige URL — konsollen proxyer callback til Go-API. API-porte (:21114 / :21121) virker også.",
     "oidc_panel_url": "Konsollens adresse",
     "oidc_panel_url_hint": "URL operatører bruger til at åbne webkonsollen (port 3375 eller reverse-proxy-værtsnavn). Påkrævet til SSO-login, når OIDC-callback kører på Go API-porten.",
     "oidc_scopes": "Omfang",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Oversigt",
     "access_section_devices": "Enheder",
     "access_section_registrations": "Registreringer",
-    "access_section_remote": "Fjernadgang",
+    "access_section_remote": "Fjernsessioner",
     "access_section_users": "Brugere",
     "access_section_organizations": "Organisationer",
     "access_section_folders": "Mapper",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Flåde",
     "access_section_chat": "Chat",
-    "access_section_activity": "Aktivitet",
+    "access_section_activity": "App-brug",
     "access_section_automation": "Automatisering",
     "access_section_files": "Filoverførsel",
     "access_section_network": "Netværk",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "Kan se enheders sikkerhedsdata",
     "can_device_respond": "Kan afslutte sessioner, låse enheder og sende beskeder til dem",
     "can_device_isolate": "Kan isolere enheder fra netværket",
-    "can_wazuh_manage": "Kan administrere Wazuh-forbindelserne i sine organisationer"
+    "can_wazuh_manage": "Kan administrere Wazuh-forbindelserne i sine organisationer",
+    "access_section_security_audit": "Revisionslog og hændelser",
+    "access_section_server_management": "Serverstatus"
   },
   "folders": {
     "title": "Mapper",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "Tilføjer det til listen ovenfor, afkrydset.",
     "field_reporting_how_often": "Hvor ofte den rapporterer",
     "approve_sheet_desc": "Enheden får serverindstillingerne og kan oprette forbindelse. Navn, mappe, tags og grupper kan ændres senere.",
-    "field_groups_hint": "Valgfrit. En gruppe bestemmer, hvem der kan se enheden, og hvilke adgangsregler der gælder for den."
+    "field_groups_hint": "Valgfrit. En gruppe bestemmer, hvem der kan se enheden, og hvilke adgangsregler der gælder for den.",
+    "blocked_mark": "Tidligere blokeret",
+    "blocked_hint": "Dette enheds-id blev tidligere tilbagekaldt eller blokeret. Godkendelse fjerner blokeringen."
   },
   "backup": {
     "stat_users": "Brugere",
@@ -8387,7 +8397,7 @@
     "enabled_label": "Aktiveret",
     "share_link": "Gæst-desktoplink",
     "share_link_title": "Opret gæst-desktoplink",
-    "share_link_hint": "Tidsbegrænset kun-visning-link. Modtagere kan åbne fjernskrivebord uden panelkonto.",
+    "share_link_hint": "Tidsbegrænset kun-visning-link. Modtagere kan åbne fjernskrivebord uden konsolkonto.",
     "share_ttl": "Gyldig i (minutter)",
     "share_url": "Delings-URL",
     "share_create": "Opret link",
@@ -8528,7 +8538,8 @@
         "title": "Opret en sikkerhedskopi",
         "hint": "Den indeholder serverens nøgle. Uden nøglen skal hver computer sættes op igen. En sikkerhedskopi under Indstillinger, Sikkerhedskopi og opdateringer, Sikkerhedskopier afkrydser dette trin, manuelt eller efter tidsplan; installationsscriptets sikkerhedskopier tæller ikke."
       }
-    }
+    },
+    "show_all_steps": "Alle opsætningstrin"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop og NeoDesk Companion bruger alt på denne side. Almindelige RustDesk-klienter får kun firmanavnet.",
@@ -8671,7 +8682,8 @@
     "release_facts": "importeret {date}, {count} installationsprogrammer, signatur tjekket",
     "release_facts_undated": "{count} installationsprogrammer, signatur tjekket",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Seneste Companion-udgivelse er importeret."
   },
   "pairing": {
     "title": "Parringskode",
@@ -8795,7 +8807,10 @@
       "send": "Send",
       "sending": "Sender…",
       "mailed": "Sendt til {to}.",
-      "mail_failed": "E-mailen kunne ikke sendes. Linket virker stadig."
+      "mail_failed": "E-mailen kunne ikke sendes. Linket virker stadig.",
+      "commands_title": "Enlinjes installationskommando",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS og Linux"
     },
     "public": {
       "join_title": "Opsæt fjernsupport på denne computer",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "Klik på Installér.",
       "welcome_step_3": "Færdig: supporten hos {company} kan hjælpe dig fra nu af, og du kan se, når nogen opretter forbindelse.",
       "mac_steps_title": "På en Mac",
-      "link_from": "Link fra {host}"
+      "link_from": "Link fra {host}",
+      "install_command_disclosure": "Eller installér med én kommando",
+      "switch_to_desktop": "Brug for teknikerappen? Hent NeoDesk Desktop",
+      "switch_to_companion": "Skift tilbage til NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Anmodningen kunne ikke læses.",
@@ -8935,7 +8953,8 @@
     "no_release": "Din administrator har ikke gjort NeoDesk Companion tilgængelig endnu. Bed vedkommende om at importere den seneste version i konsollen, og genindlæs så denne side.",
     "incomplete": "NeoDesk Companion er importeret, men nogle af filerne mangler. Bed din administrator om at importere den seneste version igen.",
     "load_failed": "Kunne ikke indlæse installationsprogrammerne.",
-    "footer": "Efter installationen forklarer din administrator, hvordan du forbinder Companion til denne server."
+    "footer": "Efter installationen forklarer din administrator, hvordan du forbinder Companion til denne server.",
+    "self_service_title": "Selvbetjent downloadside"
   },
   "remote_viewer": {
     "mute": "Slå lyden fra",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "Browserens ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Installationslinks",
+    "tab_invites": "Hurtig opsætning",
     "tab_manual": "Manuel opsætning",
     "invites_desc": "Invitér én computer med et link eller en mail. Computeren installerer NeoDesk og tilslutter sig denne server, navngivet og i sin mappe.",
     "invite_title": "Invitér en computer",
-    "invite_note": "Tilføj en computer laver et invitationslink og viser de invitationer, der stadig er åbne."
+    "invite_note": "Tilføj en computer laver et invitationslink og viser de invitationer, der stadig er åbne.",
+    "tab_tokens": "Enhedstokens",
+    "tab_pairing": "Parringskoder",
+    "tab_silent_install": "Stille Windows-udrulning",
+    "tokens_view_label": "Tokens og parringskoder",
+    "pair_existing_companion": "Par en allerede installeret Companion"
   },
   "password_link": {
     "unusable": "Dette link virker ikke længere. Det er allerede brugt, eller det er udløbet. Bed om et nyt.",
@@ -10182,7 +10206,10 @@
       "server_error": "Der gik noget galt på serveren. Prøv igen.",
       "token_full": "Alle de computere, dette udrulningstoken tillader, har tilsluttet sig. Hæv grænsen under Installer, Enhedstokens eller opret et nyt."
     },
-    "create_rollout": "Opret udrulningstoken"
+    "create_rollout": "Opret udrulningstoken",
+    "generate_rollout": "Generér udrulningskommando og installationsprogram",
+    "import_latest": "Importér seneste Companion-udgivelse",
+    "powershell_command": "PowerShell-kommando til stille installation"
   },
   "quick_support_companion": {
     "title": "Behold NeoDesk på computeren",
@@ -10352,7 +10379,7 @@
     "terminal_desc": "En shell på denne server, som den konto den angiver",
     "invalid_user": "Skriv et kontonavn som ops, uden mellemrum.",
     "invite_name": "Server",
-    "add_tab": "Server",
+    "add_tab": "Servere",
     "password_asked": "Denne enhed beder om sin adgangskode til en shell.",
     "password_wrong": "Enhedens adgangskode er forkert. Prøv igen.",
     "root_not_allowed": "Denne computer kører ikke en shell som root. Tilmeld den igen med --shell-user root for at tillade det.",

@@ -116,7 +116,7 @@ describe('settingEntries', () => {
 		expect(entries.find((e) => e.id === 'public-server-id')?.href).toBe('/settings#public-server-id');
 		// Backups live under Backup and updates
 		const scheduled = entries.find((e) => e.id === 'scheduled-backup-enabled');
-		expect(scheduled?.where).toBe('Backup and updates, Backups, Scheduled backups');
+		expect(scheduled?.where).toBe('Backups & updates, Backups, Scheduled backups');
 		expect(scheduled?.href).toBe('/server/backups#scheduled-backup-enabled');
 		expect(entries.find((e) => e.id === 'backup-retention-input')).toMatchObject({
 			label: 'Keep update backups',
@@ -131,13 +131,17 @@ describe('settingEntries', () => {
 		const menuPlace = menuPlaces(navAdmin as NavArea[]);
 		const entries = settingEntries({ t: tOf(en), can: everyone, admin: true, superAdmin: true, menuPlace });
 		// Joining rules sit under Manage, Install, not under Settings
-		expect(entries.find((e) => e.place === 'joining')?.where).toBe('Manage › Install › Joining rules');
+		expect(entries.find((e) => e.place === 'joining')?.where).toBe(
+			'Settings › Device defaults › Joining rules'
+		);
 		expect(entries.find((e) => e.id === 'ldap-host')?.where).toBe('Settings › Sign-in › Directory');
 		expect(entries.find((e) => e.id === 'scheduled-backup-enabled')?.where).toBe(
-			'Settings › Backup and updates › Backups › Scheduled backups'
+			'Settings › Backups & updates › Backups › Scheduled backups'
 		);
 		// An entry with one tab of the same name is said once
-		expect(entries.find((e) => e.place === 'recordings')?.where).toMatch(/^Settings › Recording(?: › |$)/);
+		expect(entries.find((e) => e.place === 'recordings')?.where).toMatch(
+			/^Settings › Device defaults › Recording(?: › |$)/
+		);
 		// Your account is not in the menu: its old place stays
 		expect(entries.find((e) => e.id === 'new-password')?.where).not.toContain('›');
 	});
@@ -209,7 +213,10 @@ describe('settingEntries', () => {
 		const sound = find('sound', admin);
 		expect(sound.map((r) => r.href)).toContain('/policies#pol-features-allow-audio');
 		const audio = admin.find((e) => e.id === 'pol-features-allow-audio');
-		expect(audio).toMatchObject({ label: 'Allow sound from the device', where: 'Rules, Policies, Features' });
+		expect(audio).toMatchObject({
+			label: 'Allow sound from the device',
+			where: 'Policies & security, Policies, Features'
+		});
 		expect(find('audio', admin).length).toBeGreaterThan(0);
 		expect(find('ton', settingEntries({ t: tOf(de), can: viewer, admin: true })).length).toBeGreaterThan(0);
 		// Not for an operator, even with every permission

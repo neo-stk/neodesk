@@ -39,20 +39,36 @@ type publicDownload struct {
 // publicAnswer is GET /api/onboard/public/{code}: what the pages /join/
 // and /s/ show.
 type publicAnswer struct {
-	Success        bool             `json:"success"`
-	Kind           string           `json:"kind"`
-	Code           string           `json:"code"`
-	DisplayCode    string           `json:"display_code"`
-	ExpiresAt      string           `json:"expires_at"`
-	Server         publicServer     `json:"server"`
-	Publisher      string           `json:"publisher"`
-	Supporter      string           `json:"supporter"`
-	Company        string           `json:"company"`
-	Downloads      []publicDownload `json:"downloads"`
-	InstallCommand string           `json:"install_command,omitempty"`
-	RunCommand     string           `json:"run_command,omitempty"`
-	DeepLink       string           `json:"deep_link"`
-	ReleaseError   string           `json:"release_error,omitempty"`
+	Success               bool             `json:"success"`
+	Kind                  string           `json:"kind"`
+	App                   string           `json:"app"`
+	Code                  string           `json:"code"`
+	DisplayCode           string           `json:"display_code"`
+	ExpiresAt             string           `json:"expires_at"`
+	Server                publicServer     `json:"server"`
+	Publisher             string           `json:"publisher"`
+	Supporter             string           `json:"supporter"`
+	Company               string           `json:"company"`
+	Downloads             []publicDownload `json:"downloads"`
+	InstallCommand        string           `json:"install_command,omitempty"`
+	WindowsInstallCommand string           `json:"windows_install_command,omitempty"`
+	MacOSInstallCommand   string           `json:"macos_install_command,omitempty"`
+	RunCommand            string           `json:"run_command,omitempty"`
+	DeepLink              string           `json:"deep_link"`
+	ReleaseError          string           `json:"release_error,omitempty"`
+}
+
+// parseApp reads the optional ?app= query parameter: empty or "companion"
+// selects NeoDesk Companion (the default); "desktop" selects NeoDesk Desktop.
+func parseApp(r *http.Request) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(r.URL.Query().Get("app"))) {
+	case "", clientrelease.AppCompanion:
+		return clientrelease.AppCompanion, true
+	case clientrelease.AppDesktop:
+		return clientrelease.AppDesktop, true
+	default:
+		return "", false
+	}
 }
 
 // lookupPublic reads the code of the path and answers the one refusal
@@ -81,27 +97,41 @@ func (h *handlers) publicCode(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	app, ok := parseApp(r)
+	if !ok {
+		fail(w, r, http.StatusBadRequest, "invalid_app")
+		return
+	}
 	c := h.consoleOf(r)
 	out := publicAnswer{
-		Success: true, Kind: rec.Kind, Code: code, DisplayCode: onboard.Display(code), ExpiresAt: rec.ExpiresAt,
+		Success: true, Kind: rec.Kind, App: app, Code: code, DisplayCode: onboard.Display(code), ExpiresAt: rec.ExpiresAt,
 		Server:    publicServer{Name: h.serverName(), Host: c.Host, HTTPS: c.HTTPS, Address: c.Base()},
 		Publisher: clientrelease.Publisher, Downloads: []publicDownload{},
 		DeepLink: c.DeepLink(rec.Kind, code),
 	}
-	offers, err := h.releases.Offers(r.Context(), rec.Kind)
+	offers, err := h.releases.OffersForApp(r.Context(), rec.Kind, app)
 	if err != nil {
 		out.ReleaseError = clientrelease.ErrUnavailable.Error()
 	}
 	for _, o := range offers {
 		q := url.Values{"os": {o.OS}, "arch": {o.Arch}, "format": {o.Format}}
+		if app == clientrelease.AppDesktop {
+			q.Set("app", clientrelease.AppDesktop)
+		}
 		out.Downloads = append(out.Downloads, publicDownload{
 			OS: o.OS, Arch: o.Arch, Format: o.Format, Version: o.Version, Size: o.Size,
 			File: c.FileName(rec.Kind, code, o.Ext()),
 			URL:  "/api/onboard/public/" + code + "/download?" + q.Encode(),
 		})
 	}
+	scriptQuery := ""
+	if app == clientrelease.AppDesktop {
+		scriptQuery = "?app=desktop"
+	}
 	if rec.Kind == onboard.KindJoin {
-		out.InstallCommand = "curl -fsSL '" + c.Base() + "/join/" + code + "/install.sh' | sudo sh"
+		out.InstallCommand = "curl -fsSL '" + c.Base() + "/join/" + code + "/install.sh" + scriptQuery + "' | sudo sh"
+		out.WindowsInstallCommand = "irm '" + c.Base() + "/join/" + code + "/install.ps1" + scriptQuery + "' | iex"
+		out.MacOSInstallCommand = "curl -fsSL '" + c.Base() + "/join/" + code + "/install.sh" + scriptQuery + "' | sh"
 	} else {
 		out.RunCommand = "curl -fsSL '" + c.Base() + "/s/" + code + "/run.sh' | sh"
 	}
@@ -180,8 +210,13 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	app, ok := parseApp(r)
+	if !ok {
+		fail(w, r, http.StatusBadRequest, "invalid_app")
+		return
+	}
 	q := r.URL.Query()
-	f, offer, err := h.releases.Open(r.Context(), rec.Kind, q.Get("os"), q.Get("arch"), q.Get("format"))
+	f, offer, err := h.releases.OpenForApp(r.Context(), rec.Kind, app, q.Get("os"), q.Get("arch"), q.Get("format"))
 	switch {
 	case errors.Is(err, clientrelease.ErrNoPackage):
 		kit.JSON(w, r, http.StatusNotFound, refusal{Error: "no_package"})
@@ -236,10 +271,54 @@ func (h *handlers) script(w http.ResponseWriter, r *http.Request, kind string, b
 	_, _ = w.Write([]byte(build(h.consoleOf(r).Base(), code)))
 }
 
+// scriptBadRequest answers 400 plain text for an invalid ?app= parameter on
+// a script route.
+func scriptBadRequest(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusBadRequest)
+	_, _ = w.Write([]byte("Invalid app parameter.\n"))
+}
+
 // installScript answers GET /join/{code}/install.sh: the script that
-// installs the client package and joins this server with the code.
+// installs the client package on Linux or macOS and joins this server with
+// the code.
 func (h *handlers) installScript(w http.ResponseWriter, r *http.Request) {
-	h.script(w, r, onboard.KindJoin, onboard.InstallScript)
+	app, ok := parseApp(r)
+	if !ok {
+		scriptBadRequest(w)
+		return
+	}
+	h.script(w, r, onboard.KindJoin, func(base, code string) string {
+		return onboard.InstallScriptForApp(base, code, app)
+	})
+}
+
+// windowsInstallScript answers GET /join/{code}/install.ps1: the PowerShell
+// script that downloads and launches the Windows setup exe for the code.
+func (h *handlers) windowsInstallScript(w http.ResponseWriter, r *http.Request) {
+	app, ok := parseApp(r)
+	if !ok {
+		scriptBadRequest(w)
+		return
+	}
+	code := onboard.Normalize(r.PathValue("code"))
+	if !onboard.ValidFormat(code) {
+		scriptGone(w)
+		return
+	}
+	rec, err := h.codes.Lookup(r.Context(), code)
+	if err != nil || rec.Kind != onboard.KindJoin {
+		if err != nil && !errors.Is(err, onboard.ErrUnusable) {
+			h.log.Error("Look up code:", err)
+		}
+		scriptGone(w)
+		return
+	}
+	c := h.consoleOf(r)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(onboard.WindowsInstallScript(c.Base(), code, c.FileHost(), app)))
 }
 
 // runScript answers GET /s/{code}/run.sh: the script that starts quick

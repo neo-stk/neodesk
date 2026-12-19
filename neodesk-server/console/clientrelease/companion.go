@@ -14,17 +14,24 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 )
 
-// Quick support hands out NeoDesk Companion: started without being
-// installed it runs the quick support session, and the person can keep it
-// installed afterwards. Its packages come from the Companion's releases
+// Invites (join codes) and quick support both hand out NeoDesk Companion
+// by default: started without being installed it runs the quick support
+// session, and for invites (or when kept afterwards) it installs and joins
+// the server. Its packages come from the Companion's releases
 // of the client fork (tag companion-v<version>, support-v<version> before
 // the rename), whose manifest.json lists every file with its SHA-256 and
 // is signed with the key the console's Companion release import checks
 // (manifest.sig; NEODESK_COMPANION_RELEASE_PUBLIC_KEY, else the built-in
 // one). A system the Companion's release has no package for gets the
 // package of NeoDesk Desktop's release, as before, and so does every
-// system while no Companion release can be used. Invites (join codes)
-// hand out Desktop.
+// system while no Companion release can be used. Callers can pass
+// AppDesktop to request NeoDesk Desktop directly.
+
+// App tracks accepted by OffersForApp and OpenForApp.
+const (
+	AppCompanion = "companion"
+	AppDesktop   = "desktop"
+)
 
 // track is one line of releases the cache follows: Desktop's, checked
 // with SHA256SUMS and its signature, or the Companion's, checked with its
@@ -63,10 +70,10 @@ type manifestAsset struct {
 	Format   string `json:"format"`
 }
 
-// supportPackage is the quick support package for a system, a processor
-// and the file's extension: the Windows exe, the macOS dmg and the Linux
-// tar.gz. Other files (MSI, zip, the macOS tar.gz) are none.
-func supportPackage(osName, arch, ext string) (Package, bool) {
+// companionPkg is the Companion package for a code kind, system, processor
+// and file extension: the Windows exe, the macOS dmg and the Linux tar.gz.
+// Other files (MSI, zip, the macOS tar.gz) are none.
+func companionPkg(kind, osName, arch, ext string) (Package, bool) {
 	switch osName {
 	case "win", "windows":
 		osName = "windows"
@@ -85,7 +92,7 @@ func supportPackage(osName, arch, ext string) (Package, bool) {
 	if format == "" {
 		return Package{}, false
 	}
-	return FindPackage(KindSupport, osName, arch, format)
+	return FindPackage(kind, osName, arch, format)
 }
 
 // extOf is a file name's extension as the packages name it.
@@ -99,22 +106,22 @@ func extOf(name string) string {
 	return ""
 }
 
-// matchCompanionAsset returns the quick support package a file of a
-// Companion release is, by the manifest's platform and arch where it has
-// them (with the file's extension, since the manifest calls the zip and
-// both tar.gz "portable"), else by the file's name. Its version is the
-// release tag's.
+// matchCompanionAsset returns the package a file of a Companion release is
+// (shared by join and support for windows/exe, macos/dmg and linux/tar.gz),
+// by the manifest's platform and arch where it has them (with the file's
+// extension, since the manifest calls the zip and both tar.gz "portable"),
+// else by the file's name. Its version is the release tag's.
 func matchCompanionAsset(name, tag string, manifest map[string]manifestAsset) (Package, string, bool) {
 	ext := extOf(name)
 	if m, ok := manifest[name]; ok && m.Platform != "" && m.Arch != "" {
 		if m.Format != "" && m.Format != "portable" && m.Format != ext {
 			return Package{}, "", false
 		}
-		p, ok := supportPackage(m.Platform, m.Arch, ext)
+		p, ok := companionPkg(KindSupport, m.Platform, m.Arch, ext)
 		return p, companionVersion(tag), ok
 	}
 	if m := genericName.FindStringSubmatch(name); m != nil {
-		p, ok := supportPackage(m[1], m[2], m[3])
+		p, ok := companionPkg(KindSupport, m[1], m[2], m[3])
 		return p, companionVersion(tag), ok
 	}
 	if m := versionName.FindStringSubmatch(name); m != nil {
@@ -122,7 +129,7 @@ func matchCompanionAsset(name, tag string, manifest map[string]manifestAsset) (P
 		if osName == "" {
 			osName = "windows"
 		}
-		p, ok := supportPackage(osName, m[2], m[3])
+		p, ok := companionPkg(KindSupport, osName, m[2], m[3])
 		return p, companionVersion(tag), ok
 	}
 	return Package{}, "", false
@@ -164,8 +171,8 @@ const EnvCompanionTag = "NEODESK_COMPANION_RELEASE_TAG"
 // releases that is no draft and no pre-release and whose tag names a
 // Companion release. A server whose Desktop release is pinned
 // (NEODESK_CLIENT_RELEASE_TAG) and whose Companion release is not hands
-// out the pinned Desktop packages for quick support too, and asks GitHub
-// for no Companion release.
+// out the pinned Desktop packages instead, and asks GitHub for no
+// Companion release.
 func (s *Service) readCompanionRelease(ctx context.Context, repo string) ([]byte, error) {
 	if tag := strings.TrimSpace(s.opts.Getenv(EnvCompanionTag)); tag != "" {
 		return s.get(ctx, s.opts.APIBase+"/repos/"+repo+"/releases/tags/"+url.PathEscape(tag), maxMetadata, true)
@@ -243,9 +250,9 @@ func (s *Service) checkedTrackRelease(tag string, meta, sig []byte) (*release, e
 	return s.checkedRelease(tag, meta, sig, true)
 }
 
-// supportOffers are the quick support packages: the Companion's where its
-// release has one, Desktop's for the other systems.
-func (s *Service) supportOffers(ctx context.Context) ([]Offer, error) {
+// companionOffers are the packages for kind preferring the Companion's
+// release where it has one, falling back to Desktop's for the others.
+func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, error) {
 	companion, cErr := s.companion.release(ctx)
 	desktop, dErr := s.release(ctx)
 	if cErr != nil && dErr != nil {
@@ -253,7 +260,7 @@ func (s *Service) supportOffers(ctx context.Context) ([]Offer, error) {
 	}
 	var out []Offer
 	for _, p := range Packages {
-		if !p.For(KindSupport) {
+		if !p.For(kind) {
 			continue
 		}
 		if companion != nil {
@@ -271,8 +278,8 @@ func (s *Service) supportOffers(ctx context.Context) ([]Offer, error) {
 	return out, nil
 }
 
-// companionPackage is the Companion's copy of a quick support package,
-// "" when its release has none for that system or can't be used.
+// companionPackage is the Companion's copy of a package, "" when its
+// release has none for that system or can't be used.
 func (s *Service) companionPackage(ctx context.Context, pkg Package) (string, Offer, bool) {
 	rel, err := s.companion.release(ctx)
 	if err != nil {

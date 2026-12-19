@@ -34,6 +34,8 @@ type NoScriptFacts struct {
 	// InstallCommand is the Linux command line; DeepLink opens an
 	// installed NeoDesk with the code (macOS).
 	InstallCommand, DeepLink string
+	// App is "companion" (or "" default) or "desktop".
+	App string
 }
 
 // systemOf is the system and processor a browser names: windows, macos or
@@ -101,6 +103,15 @@ const noScriptStyle = `.nd-ns{box-sizing:border-box;max-width:40rem;margin:0 aut
 func NoScriptJoin(t Translate, f NoScriptFacts) string {
 	e := html.EscapeString
 	vars := map[string]any{"server": f.Server, "company": f.Server, "address": f.Address}
+	// Translate and brand for Companion by default while keeping existing
+	// translation keys intact when lang files are not modified.
+	tr := func(key string) string {
+		s := t(key, vars)
+		if f.App != "desktop" {
+			s = strings.ReplaceAll(s, "NeoDesk Desktop", "NeoDesk Companion")
+		}
+		return e(s)
+	}
 	system, arch := systemOf(f.UserAgent)
 	main := mainDownload(f, system, arch)
 
@@ -111,17 +122,17 @@ func NoScriptJoin(t Translate, f NoScriptFacts) string {
 		}
 	}
 	w(`<noscript><style>`, noScriptStyle, `</style><main class="nd-ns">`)
-	w(`<h1>`, e(t("onboard.public.join_title", vars)), `</h1>`)
-	w(`<p>`, e(t("onboard.public.join_lead", vars)), `</p>`)
+	w(`<h1>`, tr("onboard.public.join_title"), `</h1>`)
+	w(`<p>`, tr("onboard.public.join_lead"), `</p>`)
 	w(`<ol>`)
 	for i := 1; i <= 3; i++ {
-		w(`<li>`, e(t("onboard.public.welcome_step_"+string(rune('0'+i)), vars)), `</li>`)
+		w(`<li>`, tr("onboard.public.welcome_step_"+string(rune('0'+i))), `</li>`)
 	}
 	w(`</ol>`)
 
 	switch {
 	case system == "linux" && f.InstallCommand != "":
-		w(`<p>`, e(t("onboard.public.command_hint_join", vars)), `</p><pre>`, e(f.InstallCommand), `</pre>`)
+		w(`<p>`, tr("onboard.public.command_hint_join"), `</p><pre>`, e(f.InstallCommand), `</pre>`)
 	case main != nil:
 		label := "onboard.public.download_join"
 		if system == "windows" {
@@ -129,23 +140,23 @@ func NoScriptJoin(t Translate, f NoScriptFacts) string {
 		} else if system == "macos" {
 			label = "onboard.public.download_join_macos"
 		}
-		w(`<p><a class="main" href="`, e(main.URL), `" download="`, e(main.File), `">`, e(t(label, vars)), `</a></p>`)
+		w(`<p><a class="main" href="`, e(main.URL), `" download="`, e(main.File), `">`, tr(label), `</a></p>`)
 		w(`<p class="muted">`, e(main.File), `</p>`)
 		if system == "windows" {
 			key := "onboard.public.join_steps_windows_3"
 			if main.Format == "msi" {
 				key = "onboard.public.join_steps_windows_msi_3"
 			}
-			w(`<p class="muted">`, e(t(key, vars)), `</p>`)
+			w(`<p class="muted">`, tr(key), `</p>`)
 		}
 		if system == "macos" {
-			w(`<h2>`, e(t("onboard.public.mac_steps_title", vars)), `</h2><ol>`)
+			w(`<h2>`, tr("onboard.public.mac_steps_title"), `</h2><ol>`)
 			for i := 1; i <= 4; i++ {
-				w(`<li>`, e(t("onboard.public.join_steps_macos_"+string(rune('0'+i)), vars)), `</li>`)
+				w(`<li>`, tr("onboard.public.join_steps_macos_"+string(rune('0'+i))), `</li>`)
 			}
 			w(`</ol>`)
 			if f.DeepLink != "" {
-				w(`<p><a href="`, e(f.DeepLink), `">`, e(t("onboard.public.open_app", vars)), `</a></p>`)
+				w(`<p><a href="`, e(f.DeepLink), `">`, tr("onboard.public.open_app"), `</a></p>`)
 			}
 		}
 	}
@@ -157,16 +168,16 @@ func NoScriptJoin(t Translate, f NoScriptFacts) string {
 		}
 	}
 	if len(others) > 0 {
-		w(`<h2>`, e(t("onboard.public.other_systems", vars)), `</h2><ul>`)
+		w(`<h2>`, tr("onboard.public.other_systems"), `</h2><ul>`)
 		for _, d := range others {
 			w(`<li><a href="`, e(d.URL), `" download="`, e(d.File), `">`, e(downloadName(t, d)), `</a></li>`)
 		}
 		w(`</ul>`)
 	}
-	w(`<h2>`, e(t("onboard.public.code_hint_join", vars)), `</h2>`)
+	w(`<h2>`, tr("onboard.public.code_hint_join"), `</h2>`)
 	w(`<p class="code" dir="ltr">`, e(f.DisplayCode), `</p>`)
 	if f.Address != "" {
-		w(`<p class="muted">`, e(t("onboard.public.server_address", vars)), `</p>`)
+		w(`<p class="muted">`, tr("onboard.public.server_address"), `</p>`)
 	}
 	w(`</main></noscript>`)
 	return b.String()

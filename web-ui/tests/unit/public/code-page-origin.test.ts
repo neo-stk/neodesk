@@ -34,6 +34,7 @@ const en = JSON.parse(
 function code(over: Partial<PublicCode> = {}): PublicCode {
 	return {
 		kind: 'support',
+		app: 'companion',
 		code: 'ABCD2345',
 		display_code: 'ABCD-2345',
 		expires_at: '2026-11-29T12:00:00Z',
@@ -58,6 +59,8 @@ function code(over: Partial<PublicCode> = {}): PublicCode {
 			}
 		],
 		install_command: '',
+		windows_install_command: '',
+		macos_install_command: '',
 		run_command: '',
 		deep_link: 'neodesk://support/help.fernhill.example:8443/ABCD2345',
 		release_error: '',

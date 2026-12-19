@@ -53,7 +53,7 @@ func runInstallScript(t *testing.T, manager, installed, offered string) string {
 		}
 	}
 	stub("id", `echo 0`)
-	stub("uname", `echo x86_64`)
+	stub("uname", `if [ "${1:-}" = -s ]; then echo Linux; else echo x86_64; fi`)
 	stub("curl", `while [ $# -gt 1 ]; do [ "$1" = -o ] && : > "$2"; shift; done`)
 	stub("neodesk", `echo "neodesk $*" >> "$LOG"`)
 	// A package manager that installs what it is told, and refuses a
@@ -113,6 +113,197 @@ func TestTheInviteInstallsTheOfferedPackageWhateverIsThere(t *testing.T) {
 		} {
 			runInstallScript(t, manager, c.installed, c.offered)
 		}
+	}
+}
+
+func TestInstallScriptCompanionLinuxAndDesktopFallback(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	tarTool, err := exec.LookPath("tar")
+	if err != nil {
+		t.Skip("no tar")
+	}
+	t.Run("companion tar.gz installs under root", func(t *testing.T) {
+		dir := t.TempDir()
+		bin, pkg, fakeRoot := filepath.Join(dir, "bin"), filepath.Join(dir, "pkg"), filepath.Join(dir, "fakeroot")
+		logFile := filepath.Join(dir, "log")
+		for _, d := range []string{bin, filepath.Join(pkg, "root", "usr", "bin"), fakeRoot} {
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(pkg, "root", "usr", "bin", "neodesk"), []byte("bin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		archive := filepath.Join(dir, "companion.tar.gz")
+		if out, err := exec.Command(tarTool, "-czf", archive, "-C", pkg, ".").CombinedOutput(); err != nil {
+			t.Fatalf("tar: %v %s", err, out)
+		}
+		for _, tool := range []string{"mktemp", "chmod", "rm", "mkdir", "tar", "gzip", "cp"} {
+			path, err := exec.LookPath(tool)
+			if err != nil {
+				t.Skip("no " + tool)
+			}
+			if tool == "cp" {
+				// Record cp -a ... / without writing to the real root filesystem.
+				body := "#!/bin/sh\necho \"cp $*\" >> '" + logFile + "'\n"
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte(body), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
+			if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stub := func(name, body string) {
+			if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		realCP, _ := exec.LookPath("cp")
+		stub("id", `echo 0`)
+		stub("uname", `if [ "${1:-}" = -s ]; then echo Linux; else echo aarch64; fi`)
+		stub("curl", `out=""
+url=""
+while [ $# -gt 0 ]; do
+	if [ "$1" = -o ]; then out="$2"; shift 2; continue; fi
+	url="$1"
+	shift
+done
+echo "curl $url" >> '`+logFile+`'
+"`+realCP+`" '`+archive+`' "$out"`)
+		stub("systemctl", `echo "systemctl $*" >> '`+logFile+`'`)
+		stub("neodesk", `echo "neodesk $*" >> '`+logFile+`'`)
+		stub("apt-get", `echo "apt-get $*" >> '`+logFile+`'`)
+
+		cmd := exec.Command(sh, "-c", InstallScript("https://desk.example.com", "ABCD2345"))
+		cmd.Env = []string{"PATH=" + bin, "HOME=" + dir}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("install companion linux: %v\n%s", err, out)
+		}
+		logBytes, _ := os.ReadFile(logFile)
+		log := string(logBytes)
+		for _, want := range []string{
+			"curl https://desk.example.com/api/onboard/public/ABCD2345/download?os=linux&arch=arm64&format=tar.gz",
+			"/extract/root/. /",
+			"systemctl daemon-reload",
+			"systemctl enable --now neodesk.service",
+			"neodesk --join https://desk.example.com/join/ABCD2345",
+		} {
+			if !strings.Contains(log, want) {
+				t.Errorf("missing %q in log:\n%s", want, log)
+			}
+		}
+		if strings.Contains(log, "apt-get") {
+			t.Errorf("apt-get should not run when Companion tar.gz succeeded:\n%s", log)
+		}
+	})
+
+	t.Run("desktop skips tar.gz and appends app=desktop", func(t *testing.T) {
+		dir := t.TempDir()
+		bin := filepath.Join(dir, "bin")
+		logFile := filepath.Join(dir, "log")
+		if err := os.Mkdir(bin, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, tool := range []string{"mktemp", "chmod", "rm"} {
+			path, err := exec.LookPath(tool)
+			if err != nil {
+				t.Skip("no " + tool)
+			}
+			if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stub := func(name, body string) {
+			if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stub("id", `echo 0`)
+		stub("uname", `if [ "${1:-}" = -s ]; then echo Linux; else echo x86_64; fi`)
+		stub("curl", `out=""
+url=""
+while [ $# -gt 0 ]; do
+	if [ "$1" = -o ]; then out="$2"; shift 2; continue; fi
+	url="$1"
+	shift
+done
+echo "curl $url" >> '`+logFile+`'
+: > "$out"`)
+		stub("apt-get", `echo "apt-get $*" >> '`+logFile+`'`)
+		stub("neodesk", `echo "neodesk $*" >> '`+logFile+`'`)
+
+		cmd := exec.Command(sh, "-c", InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop"))
+		cmd.Env = []string{"PATH=" + bin, "HOME=" + dir}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("install desktop linux: %v\n%s", err, out)
+		}
+		logBytes, _ := os.ReadFile(logFile)
+		log := string(logBytes)
+		if !strings.Contains(log, "os=linux&arch=x64&format=deb&app=desktop") || strings.Contains(log, "format=tar.gz") {
+			t.Errorf("unexpected desktop linux log:\n%s", log)
+		}
+	})
+}
+
+func TestInstallScriptMacOS(t *testing.T) {
+	script := InstallScript("https://desk.example.com", "ABCD2345")
+	for _, want := range []string{
+		"Darwin)",
+		"os=macos&arch=$arch&format=dmg$APP_QUERY",
+		`hdiutil attach -nobrowse -quiet -mountpoint "$mnt" "$dmg"`,
+		"NeoDesk Companion.app",
+		"NeoDesk.app",
+		`/Applications/$bundle`,
+		`hdiutil detach -quiet "$mnt"`,
+		`"$bin" --join "$BASE/join/$CODE"`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("macOS script lacks %q", want)
+		}
+	}
+	desktop := InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop")
+	if !strings.Contains(desktop, "APP='desktop'") || !strings.Contains(desktop, "APP_QUERY='&app=desktop'") {
+		t.Errorf("desktop script lacks desktop app query")
+	}
+}
+
+func TestWindowsInstallScript(t *testing.T) {
+	ps := WindowsInstallScript("https://desk.example.com", "abcd-2345", "desk.example.com", "")
+	for _, want := range []string{
+		"$ErrorActionPreference = 'Stop'",
+		"[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture",
+		"$env:PROCESSOR_ARCHITECTURE",
+		"$base = 'https://desk.example.com'",
+		"$code = 'ABCD2345'",
+		"$fileName = 'NeoDesk-Setup-desk.example.com-ABCD2345.exe'",
+		"$url = \"$base/api/onboard/public/$code/download?os=windows&arch=$arch&format=exe\"",
+		"Join-Path $env:TEMP $fileName",
+		"Start-Process -FilePath $out",
+	} {
+		if !strings.Contains(ps, want) {
+			t.Errorf("windows script lacks %q:\n%s", want, ps)
+		}
+	}
+	desktop := WindowsInstallScript("https://desk.example.com", "ABCD2345", "", "desktop")
+	for _, want := range []string{
+		"$fileName = 'NeoDesk-Setup-ABCD2345.exe'",
+		"format=exe&app=desktop",
+	} {
+		if !strings.Contains(desktop, want) {
+			t.Errorf("windows desktop script lacks %q:\n%s", want, desktop)
+		}
+	}
+	escaped := WindowsInstallScript("https://it's.example.com", "ABCD2345", "it's.example.com", "")
+	if !strings.Contains(escaped, "$base = 'https://it''s.example.com'") {
+		t.Errorf("single quote not escaped:\n%s", escaped)
 	}
 }
 

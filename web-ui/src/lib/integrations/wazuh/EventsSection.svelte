@@ -313,6 +313,7 @@
 
 	<div class="commands">
 		<Button
+			flush
 			busy={command === 'send' || (target.last_loopback?.state === 'pending' && !testError && !pollExpired)}
 			disabled={target.state === 'disabled' ||
 				target.last_loopback?.state === 'pending' ||
@@ -380,6 +381,7 @@
 		color: var(--text-muted);
 	}
 	.commands {
+		--flush-start-gutter: calc(var(--control-pad-x) + 1px);
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);

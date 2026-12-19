@@ -61,7 +61,7 @@
     "fleet": "スケジュールされたタスク",
     "scaling": "リレーサーバー",
     "cross_platform": "プラットフォーム対応",
-    "tokens": "デバイストークン",
+    "tokens": "トークンとコード",
     "organizations": "組織",
     "policies": "ポリシー",
     "attestation": "デバイス検証",
@@ -81,7 +81,7 @@
     "client_branding": "クライアントアプリのブランド",
     "companion": "NeoDesk Companion",
     "section_people": "メンバー",
-    "section_rules": "ルール",
+    "section_rules": "ポリシーとセキュリティ",
     "section_support": "サポート",
     "section_server": "サーバー",
     "server_status": "ステータス",
@@ -89,7 +89,7 @@
     "server_backups": "バックアップ",
     "server_config_files": "設定ファイル",
     "meshcentral": "MeshCentral",
-    "devices_add": "インストール",
+    "devices_add": "デバイスを追加",
     "registrations_waiting": "{count} 件待機中",
     "recordings": "録画",
     "area_manage": "管理",
@@ -102,12 +102,15 @@
     "tab_companion": "Companion",
     "monitoring": "監視",
     "reports_and_log": "レポートとログ",
-    "look_and_brand": "外観とブランド",
+    "look_and_brand": "外観",
     "mail_and_notifications": "メールと通知",
-    "device_options": "デバイスオプション",
+    "device_options": "デバイスの既定値",
     "recording": "録画",
     "backup_and_updates": "バックアップと更新",
-    "log_forwarding": "ログ転送"
+    "log_forwarding": "ログ転送",
+    "section_automation": "自動化",
+    "integrations_and_mail": "連携とメール",
+    "iot": "IoT"
   },
   "auth": {
     "login": "サインイン",
@@ -387,7 +390,10 @@
     "widget_settings_title": "ウィジェットの設定",
     "widget_title": "タイトル",
     "widget_title_hint": "空欄にするとウィジェット本来の名前を使います。",
-    "widget_width": "幅"
+    "widget_width": "幅",
+    "companion_first_hint": "ワンクリックのインストールリンクで NeoDesk Companion を導入するか、すぐにクイックサポートを開始できます。",
+    "open_silent_rollout": "サイレント Windows 展開",
+    "manual_rustdesk_setup": "手動設定・RustDesk"
   },
   "devices": {
     "title": "デバイス",
@@ -427,7 +433,7 @@
     "new_id": "新しい ID",
     "change_id_hint": "6 ～ 16 文字、文字、数字、ダッシュ、アンダースコアのみ",
     "change_id_stock_note": "NeoDesk Desktop と NeoDesk Companion は新しい ID を自動で引き継ぎます。標準の RustDesk クライアントは、新しい ID を手動で設定するまで古い ID のままです。",
-    "change_id_online_warn": "デバイスはオンラインです。可能であれば RustDesk クライアントで ID を変更してください。パネルでの変更は同一性を維持しますが、クライアントが新しい ID を採用する必要があります。",
+    "change_id_online_warn": "デバイスはオンラインです。可能であれば RustDesk クライアントで ID を変更してください。コンソールでの変更は同一性を維持しますが、クライアントが新しい ID を採用する必要があります。",
     "change_id_success": "デバイスIDが正常に変更されました",
     "id_length_error": "ID の長さは 6 ～ 16 文字である必要があります",
     "id_format_error": "ID には文字、数字、ダッシュ、アンダースコアのみを含めることができます",
@@ -952,7 +958,7 @@
     "oidc_client_id": "クライアントID",
     "oidc_client_secret": "クライアントシークレット",
     "oidc_redirect_url": "URL リダイレクト (コールバック)",
-    "oidc_redirect_url_hint": "IdP の設定と完全一致が必要です。パスは /api/auth/oidc/callback（または /api/oidc/callback）。パネルの公開 URL を推奨 — コンソールがコールバックを Go API に転送します。API ポート（:21114 / :21121）も利用できます。",
+    "oidc_redirect_url_hint": "IdP の設定と完全一致が必要です。パスは /api/auth/oidc/callback（または /api/oidc/callback）。コンソールの公開 URL を推奨 — コンソールがコールバックを Go API に転送します。API ポート（:21114 / :21121）も利用できます。",
     "oidc_panel_url": "コンソールのアドレス",
     "oidc_panel_url_hint": "オペレーターが Web コンソールを開く URL（ポート 3375 またはリバースプロキシのホスト名）。OIDC コールバックが Go API ポートで動作する場合の SSO ログインに必要です。",
     "oidc_scopes": "スコープ",
@@ -2280,8 +2286,8 @@
     "action_totp_recovery_codes": "新しいリカバリーコードを作成",
     "action_totp_unavailable": "2 段階サインインが利用不可",
     "action_two_factor_policy_changed": "2 段階サインインの必須設定を変更",
-    "action_user_access_policy_updated": "パネルへのアクセスを変更",
-    "action_user_group_access_policy_updated": "ユーザーグループのパネルへのアクセスを変更",
+    "action_user_access_policy_updated": "コンソールへのアクセスを変更",
+    "action_user_group_access_policy_updated": "ユーザーグループのコンソールへのアクセスを変更",
     "action_user_group_created": "ユーザーグループを作成",
     "action_user_group_deleted": "ユーザーグループを削除",
     "action_user_group_updated": "ユーザーグループを変更",
@@ -2953,7 +2959,7 @@
     "access_feature_hint_privacy_mode": "デバイスに NeoDesk Desktop、NeoDesk Companion、または RustDesk 1.4.7 以降が必要です。",
     "access_load_failed": "パネルへのアクセスを読み込めませんでした。",
     "access_saved": "パネルへのアクセスを保存しました。",
-    "access_keep_own_write": "メンバーへの自分の書き込みアクセスは外せません。外すとパネルアクセスを変更できなくなります。",
+    "access_keep_own_write": "メンバーへの自分の書き込みアクセスは外せません。外すとコンソールアクセスを変更できなくなります。",
     "access_none": "なし",
     "access_read": "読み取り",
     "access_write": "フル",
@@ -2969,7 +2975,7 @@
     "access_section_dashboard": "ダッシュボード",
     "access_section_devices": "デバイス",
     "access_section_registrations": "登録",
-    "access_section_remote": "リモートアクセス",
+    "access_section_remote": "リモートセッション",
     "access_section_users": "ユーザー",
     "access_section_organizations": "組織",
     "access_section_folders": "フォルダー",
@@ -2980,7 +2986,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "フリート",
     "access_section_chat": "チャット",
-    "access_section_activity": "アクティビティ",
+    "access_section_activity": "アプリ使用状況",
     "access_section_automation": "自動化",
     "access_section_files": "ファイル転送",
     "access_section_network": "ネットワーク",
@@ -3494,7 +3500,9 @@
     "can_device_security_view": "デバイスのセキュリティデータを表示できる",
     "can_device_respond": "セッションの終了、デバイスのロック、デバイスへのメッセージ送信ができる",
     "can_device_isolate": "デバイスをネットワークから隔離できる",
-    "can_wazuh_manage": "自分の組織の Wazuh 接続を管理できる"
+    "can_wazuh_manage": "自分の組織の Wazuh 接続を管理できる",
+    "access_section_security_audit": "監査ログとイベント",
+    "access_section_server_management": "サーバーステータス"
   },
   "folders": {
     "title": "フォルダー",
@@ -5044,7 +5052,9 @@
     "field_tag_add_hint": "チェックした状態で上の一覧に追加します。",
     "field_reporting_how_often": "報告の頻度",
     "approve_sheet_desc": "デバイスはサーバー設定を受け取り、接続できるようになります。名前、フォルダー、タグ、グループは後で変更できます。",
-    "field_groups_hint": "任意。グループによって、デバイスを見られる人と適用されるアクセスルールが決まります。"
+    "field_groups_hint": "任意。グループによって、デバイスを見られる人と適用されるアクセスルールが決まります。",
+    "blocked_mark": "以前にブロック済み",
+    "blocked_hint": "このデバイス ID は以前に失効またはブロックされていました。承認するとブロックが解除されます。"
   },
   "backup": {
     "stat_users": "ユーザー",
@@ -8381,7 +8391,7 @@
     "enabled_label": "有効",
     "share_link": "ゲストデスクトップリンク",
     "share_link_title": "ゲストデスクトップリンクを作成",
-    "share_link_hint": "期限付きの閲覧専用リンク。パネルアカウントなしでリモートデスクトップを開けます。",
+    "share_link_hint": "期限付きの閲覧専用リンク。コンソールアカウントなしでリモートデスクトップを開けます。",
     "share_ttl": "有効期間（分）",
     "share_url": "共有 URL",
     "share_create": "リンクを作成",
@@ -8522,7 +8532,8 @@
         "title": "バックアップを作成",
         "hint": "バックアップにはサーバーの鍵が含まれます。鍵がないと、すべてのコンピューターをセットアップし直す必要があります。この手順は「設定」、「バックアップと更新」、「バックアップ」で手動またはスケジュールで作成したバックアップで完了します。インストールスクリプトのバックアップは数えません。"
       }
-    }
+    },
+    "show_all_steps": "すべてのセットアップ手順"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop と NeoDesk Companion は、このページのすべての設定を使います。通常の RustDesk クライアントには会社名だけが届きます。",
@@ -8665,7 +8676,8 @@
     "release_facts": "{date} にインポート、インストーラー {count} 件、署名確認済み",
     "release_facts_undated": "インストーラー {count} 件、署名確認済み",
     "auto_check_line": "{date}、{result}",
-    "auto_import_line": "{version}、{date}"
+    "auto_import_line": "{version}、{date}",
+    "imported": "最新の Companion リリースをインポートしました。"
   },
   "pairing": {
     "title": "ペアリングコード",
@@ -8789,7 +8801,10 @@
       "send": "送信",
       "sending": "送信しています…",
       "mailed": "{to} に送信しました。",
-      "mail_failed": "メールを送信できませんでした。リンクは引き続き使えます。"
+      "mail_failed": "メールを送信できませんでした。リンクは引き続き使えます。",
+      "commands_title": "1行インストールコマンド",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS・Linux"
     },
     "public": {
       "join_title": "このコンピューターでリモートサポートを設定",
@@ -8854,7 +8869,10 @@
       "welcome_step_2": "[インストール] をクリックします。",
       "welcome_step_3": "完了: これからは {company} のサポートが対応でき、誰かが接続したときはあなたにもわかります。",
       "mac_steps_title": "Mac の場合",
-      "link_from": "{host} からのリンク"
+      "link_from": "{host} からのリンク",
+      "install_command_disclosure": "または1つのコマンドでインストール",
+      "switch_to_desktop": "技術者用アプリが必要ですか？NeoDesk Desktop をダウンロード",
+      "switch_to_companion": "NeoDesk Companion に戻す"
     },
     "errors": {
       "invalid_body": "リクエストを読み取れませんでした。",
@@ -8929,7 +8947,8 @@
     "no_release": "管理者がまだ NeoDesk Companion を公開していません。コンソールで最新バージョンをインポートするよう管理者に依頼し、このページを再読み込みしてください。",
     "incomplete": "NeoDesk Companion はインポートされましたが、一部のファイルが足りません。最新バージョンをもう一度インポートするよう管理者に依頼してください。",
     "load_failed": "インストーラーを読み込めませんでした。",
-    "footer": "インストール後、Companion をこのサーバーに接続する方法は管理者が案内します。"
+    "footer": "インストール後、Companion をこのサーバーに接続する方法は管理者が案内します。",
+    "self_service_title": "セルフサービスダウンロードページ"
   },
   "remote_viewer": {
     "mute": "消音",
@@ -9313,11 +9332,16 @@
     "time_zone_auto": "ブラウザーのタイムゾーン（{zone}）"
   },
   "devices_add": {
-    "tab_invites": "インストールリンク",
+    "tab_invites": "クイックセットアップ",
     "tab_manual": "手動セットアップ",
     "invites_desc": "リンクまたはメールで 1 台のコンピューターを招待します。コンピューターは NeoDesk を設定してこのサーバーに参加し、名前が付いて指定のフォルダーに入ります。",
     "invite_title": "コンピューターを招待",
-    "invite_note": "「コンピューターを追加」で招待リンクを作成し、未使用の招待を一覧表示します。"
+    "invite_note": "「コンピューターを追加」で招待リンクを作成し、未使用の招待を一覧表示します。",
+    "tab_tokens": "デバイストークン",
+    "tab_pairing": "ペアリングコード",
+    "tab_silent_install": "サイレント Windows 展開",
+    "tokens_view_label": "トークンとペアリングコード",
+    "pair_existing_companion": "インストール済みの Companion をペアリング"
   },
   "password_link": {
     "unusable": "このリンクはもう使えません。すでに使用されたか、期限が切れています。新しいリンクを依頼してください。",
@@ -10176,7 +10200,10 @@
       "server_error": "サーバーで問題が発生しました。もう一度お試しください。",
       "token_full": "この展開用トークンで許可されたコンピューターはすべて参加済みです。「インストール」、「デバイストークン」で上限を上げるか、新しいトークンを作成してください。"
     },
-    "create_rollout": "展開用トークンを作成"
+    "create_rollout": "展開用トークンを作成",
+    "generate_rollout": "展開コマンドとインストーラーを生成",
+    "import_latest": "最新の Companion リリースをインポート",
+    "powershell_command": "PowerShell サイレントインストールコマンド"
   },
   "quick_support_companion": {
     "title": "コンピューターに NeoDesk を残す",

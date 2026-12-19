@@ -18,7 +18,12 @@ const Str = v.optional(
 export const SilentInstallServer = v.object({ id_server: Str, key: Str, api_server: Str });
 export type SilentInstallServer = v.InferOutput<typeof SilentInstallServer>;
 
-export const SilentInstallPackage = v.object({ arch: v.string(), name: v.string(), size_bytes: v.number() });
+export const SilentInstallPackage = v.object({
+	arch: v.string(),
+	name: v.string(),
+	size_bytes: v.number(),
+	download_url: v.optional(Str, '')
+});
 export type SilentInstallPackage = v.InferOutput<typeof SilentInstallPackage>;
 
 export const SilentInstallSetup = v.object({

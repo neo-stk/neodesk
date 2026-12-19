@@ -68,7 +68,7 @@
     "fleet": "المهام المجدولة",
     "scaling": "خوادم الترحيل",
     "cross_platform": "دعم الأنظمة",
-    "tokens": "رموز الجهاز",
+    "tokens": "الرموز والأكواد",
     "organizations": "المنظمات",
     "policies": "السياسات",
     "attestation": "التحقق من الأجهزة",
@@ -88,7 +88,7 @@
     "client_branding": "علامة تطبيق العميل",
     "companion": "NeoDesk Companion",
     "section_people": "الأشخاص",
-    "section_rules": "القواعد",
+    "section_rules": "السياسات والأمان",
     "section_support": "الدعم",
     "section_server": "الخادم",
     "server_status": "الحالة",
@@ -96,7 +96,7 @@
     "server_backups": "النسخ الاحتياطية",
     "server_config_files": "ملفات الإعداد",
     "meshcentral": "MeshCentral",
-    "devices_add": "التثبيت",
+    "devices_add": "إضافة أجهزة",
     "registrations_waiting": "{count} بانتظار الموافقة",
     "recordings": "التسجيلات",
     "area_manage": "الإدارة",
@@ -109,12 +109,15 @@
     "tab_companion": "Companion",
     "monitoring": "المراقبة",
     "reports_and_log": "التقارير والسجل",
-    "look_and_brand": "المظهر والعلامة التجارية",
+    "look_and_brand": "المظهر",
     "mail_and_notifications": "البريد والإشعارات",
-    "device_options": "خيارات الأجهزة",
+    "device_options": "إعدادات الأجهزة الافتراضية",
     "recording": "التسجيل",
     "backup_and_updates": "النسخ الاحتياطي والتحديثات",
-    "log_forwarding": "إعادة توجيه السجل"
+    "log_forwarding": "إعادة توجيه السجل",
+    "section_automation": "الأتمتة",
+    "integrations_and_mail": "التكاملات والبريد",
+    "iot": "إنترنت الأشياء"
   },
   "auth": {
     "login": "تسجيل الدخول",
@@ -394,7 +397,10 @@
     "widget_settings_title": "إعدادات الأداة",
     "widget_title": "العنوان",
     "widget_title_hint": "اتركه فارغًا لاستخدام اسم الأداة نفسها.",
-    "widget_width": "العرض"
+    "widget_width": "العرض",
+    "companion_first_hint": "ثبّت NeoDesk Companion على أجهزة العملاء عبر رابط بنقرة واحدة، أو ابدأ جلسة دعم سريع فورية.",
+    "open_silent_rollout": "تثبيت صامت لنظام Windows",
+    "manual_rustdesk_setup": "الإعداد اليدوي وإعداد RustDesk"
   },
   "devices": {
     "title": "الأجهزة",
@@ -434,7 +440,7 @@
     "new_id": "المعرّف الجديد",
     "change_id_hint": "6-16 حرفًا وأحرفًا وأرقامًا وشرطات وشرطات سفلية فقط",
     "change_id_stock_note": "يعتمد NeoDesk Desktop وNeoDesk Companion المعرّف الجديد تلقائيًا. أما عميل RustDesk الأصلي فيحتفظ بمعرّفه القديم حتى يُضبط فيه المعرّف الجديد يدويًا.",
-    "change_id_online_warn": "الجهاز متصل. يُفضّل تغيير المعرّف في عميل RustDesk. يحافظ التغيير من اللوحة على هوية الجهاز، لكن يجب على العميل اعتماد المعرّف الجديد.",
+    "change_id_online_warn": "الجهاز متصل. يُفضّل تغيير المعرّف في عميل RustDesk. يحافظ التغيير من وحدة التحكم على هوية الجهاز، لكن يجب على العميل اعتماد المعرّف الجديد.",
     "change_id_success": "تم تغيير معرف الجهاز بنجاح",
     "id_length_error": "يجب أن يتراوح طول المعرف من 6 إلى 16 حرفًا",
     "id_format_error": "يمكن أن يحتوي المعرف فقط على أحرف وأرقام وشرطات وشرطات سفلية",
@@ -965,7 +971,7 @@
     "oidc_client_id": "معرف العميل",
     "oidc_client_secret": "سر العميل",
     "oidc_redirect_url": "إعادة توجيه URL (رد الاتصال)",
-    "oidc_redirect_url_hint": "يجب أن يطابق IdP تمامًا. المسار: /api/auth/oidc/callback (أو /api/oidc/callback). يُفضَّل عنوان اللوحة العام — تمرّر الواجهة الاستدعاء إلى واجهة Go. تعمل أيضًا منافذ API (:21114 / :21121).",
+    "oidc_redirect_url_hint": "يجب أن يطابق IdP تمامًا. المسار: /api/auth/oidc/callback (أو /api/oidc/callback). يُفضَّل عنوان وحدة التحكم العام — تمرّر وحدة التحكم الاستدعاء إلى واجهة Go. تعمل أيضًا منافذ API (:21114 / :21121).",
     "oidc_panel_url": "عنوان وحدة التحكم",
     "oidc_panel_url_hint": "عنوان URL الذي يستخدمه المشغّلون لفتح وحدة التحكم (المنفذ 3375 أو اسم مضيف وكيل عكسي). مطلوب لتسجيل الدخول عبر SSO عندما يعمل رد الاتصال OIDC على منفذ Go API.",
     "oidc_scopes": "النطاقات",
@@ -2293,8 +2299,8 @@
     "action_totp_recovery_codes": "تم إنشاء رموز استرداد جديدة",
     "action_totp_unavailable": "تسجيل الدخول بخطوتين غير متاح",
     "action_two_factor_policy_changed": "تم تغيير إلزامية تسجيل الدخول بخطوتين",
-    "action_user_access_policy_updated": "تم تغيير الوصول إلى اللوحة",
-    "action_user_group_access_policy_updated": "تم تغيير وصول مجموعة مستخدمين إلى اللوحة",
+    "action_user_access_policy_updated": "تم تغيير الوصول إلى وحدة التحكم",
+    "action_user_group_access_policy_updated": "تم تغيير وصول مجموعة مستخدمين إلى وحدة التحكم",
     "action_user_group_created": "تم إنشاء مجموعة مستخدمين",
     "action_user_group_deleted": "تم حذف مجموعة مستخدمين",
     "action_user_group_updated": "تم تغيير مجموعة مستخدمين",
@@ -2978,7 +2984,7 @@
     "access_feature_hint_privacy_mode": "يحتاج إلى NeoDesk Desktop أو NeoDesk Companion أو RustDesk 1.4.7 أو أحدث على الجهاز.",
     "access_load_failed": "تعذر تحميل الوصول إلى اللوحة.",
     "access_saved": "تم حفظ الوصول إلى اللوحة.",
-    "access_keep_own_write": "لا يمكنك إزالة صلاحية الكتابة الخاصة بك في الأشخاص: لن تتمكن بعدها من تغيير الوصول إلى اللوحة.",
+    "access_keep_own_write": "لا يمكنك إزالة صلاحية الكتابة الخاصة بك في الأشخاص: لن تتمكن بعدها من تغيير الوصول إلى وحدة التحكم.",
     "access_none": "لا شيء",
     "access_read": "قراءة",
     "access_write": "كامل",
@@ -2994,7 +3000,7 @@
     "access_section_dashboard": "لوحة التحكم",
     "access_section_devices": "الأجهزة",
     "access_section_registrations": "التسجيلات",
-    "access_section_remote": "الوصول عن بُعد",
+    "access_section_remote": "الجلسات البعيدة",
     "access_section_users": "المستخدمون",
     "access_section_organizations": "المؤسسات",
     "access_section_folders": "المجلدات",
@@ -3005,7 +3011,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "الأسطول",
     "access_section_chat": "الدردشة",
-    "access_section_activity": "النشاط",
+    "access_section_activity": "استخدام التطبيقات",
     "access_section_automation": "الأتمتة",
     "access_section_files": "نقل الملفات",
     "access_section_network": "الشبكة",
@@ -3587,7 +3593,9 @@
     "can_device_security_view": "يمكنه رؤية بيانات أمان الأجهزة",
     "can_device_respond": "يمكنه إنهاء الجلسات وقفل الأجهزة وإرسال رسائل إليها",
     "can_device_isolate": "يمكنه عزل الأجهزة عن الشبكة",
-    "can_wazuh_manage": "يمكنه إدارة اتصالات Wazuh الخاصة بمؤسساته"
+    "can_wazuh_manage": "يمكنه إدارة اتصالات Wazuh الخاصة بمؤسساته",
+    "access_section_security_audit": "سجل التدقيق والأحداث",
+    "access_section_server_management": "حالة الخادم"
   },
   "folders": {
     "title": "المجلدات",
@@ -5173,7 +5181,9 @@
     "field_tag_add_hint": "يضيفه إلى القائمة أعلاه محددًا.",
     "field_reporting_how_often": "عدد مرات الإبلاغ",
     "approve_sheet_desc": "يحصل الجهاز على إعدادات الخادم ويمكنه الاتصال. يمكن تغيير الاسم والمجلد والوسوم والمجموعات لاحقًا.",
-    "field_groups_hint": "اختياري. تحدد المجموعة من يمكنه رؤية الجهاز وقواعد الوصول التي تنطبق عليه."
+    "field_groups_hint": "اختياري. تحدد المجموعة من يمكنه رؤية الجهاز وقواعد الوصول التي تنطبق عليه.",
+    "blocked_mark": "محظور سابقًا",
+    "blocked_hint": "تم إلغاء معرّف الجهاز هذا أو حظره سابقًا. ستؤدي الموافقة على الطلب إلى إلغاء حظره."
   },
   "backup": {
     "stat_users": "المستخدمون",
@@ -8549,7 +8559,7 @@
     "enabled_label": "مفعّل",
     "share_link": "رابط سطح مكتب للضيف",
     "share_link_title": "إنشاء رابط سطح مكتب للضيف",
-    "share_link_hint": "رابط للعرض فقط لفترة محدودة. يمكن للمستلمين فتح سطح المكتب البعيد دون حساب في اللوحة.",
+    "share_link_hint": "رابط للعرض فقط لفترة محدودة. يمكن للمستلمين فتح سطح المكتب البعيد دون حساب في وحدة التحكم.",
     "share_ttl": "صالح لمدة (دقائق)",
     "share_url": "رابط المشاركة",
     "share_create": "إنشاء رابط",
@@ -8690,7 +8700,8 @@
         "title": "إنشاء نسخة احتياطية",
         "hint": "تحتوي على مفتاح الخادم. بدون المفتاح يجب إعداد كل كمبيوتر من جديد. تكتمل هذه الخطوة بنسخة احتياطية من إعدادات، النسخ الاحتياطي والتحديثات، النسخ الاحتياطية، يدويًا أو وفق جدول؛ أما نسخ سكربت التثبيت فلا تُحتسب."
       }
-    }
+    },
+    "show_all_steps": "جميع خطوات الإعداد"
   },
   "client_branding": {
     "hint": "يستخدم NeoDesk Desktop وNeoDesk Companion كل ما في هذه الصفحة. أما عملاء RustDesk العاديون فيحصلون على اسم الشركة فقط.",
@@ -8833,7 +8844,8 @@
     "release_facts": "استُورد في {date}، {count} برامج تثبيت، تم التحقق من التوقيع",
     "release_facts_undated": "{count} برامج تثبيت، تم التحقق من التوقيع",
     "auto_check_line": "{date}، {result}",
-    "auto_import_line": "{version}، {date}"
+    "auto_import_line": "{version}، {date}",
+    "imported": "تم استيراد أحدث إصدار من Companion."
   },
   "pairing": {
     "title": "رمز الاقتران",
@@ -8957,7 +8969,10 @@
       "send": "إرسال",
       "sending": "جارٍ الإرسال…",
       "mailed": "أُرسل إلى {to}.",
-      "mail_failed": "تعذّر إرسال البريد الإلكتروني. لا يزال الرابط يعمل."
+      "mail_failed": "تعذّر إرسال البريد الإلكتروني. لا يزال الرابط يعمل.",
+      "commands_title": "أمر التثبيت بسطر واحد",
+      "cmd_windows": "ويندوز (PowerShell)",
+      "cmd_unix": "macOS وLinux"
     },
     "public": {
       "join_title": "إعداد الدعم عن بُعد على هذا الكمبيوتر",
@@ -9022,7 +9037,10 @@
       "welcome_step_2": "انقر على تثبيت.",
       "welcome_step_3": "تم: يمكن لفريق دعم {company} مساعدتك من الآن، وسترى عندما يتصل أحد.",
       "mac_steps_title": "على جهاز Mac",
-      "link_from": "رابط من {host}"
+      "link_from": "رابط من {host}",
+      "install_command_disclosure": "أو التثبيت بأمر واحد",
+      "switch_to_desktop": "هل تحتاج تطبيق الفني؟ نزّل NeoDesk Desktop",
+      "switch_to_companion": "العودة إلى NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "تعذّرت قراءة الطلب.",
@@ -9097,7 +9115,8 @@
     "no_release": "لم ينشر المسؤول NeoDesk Companion بعد. اطلب منه استيراد أحدث إصدار منه في وحدة التحكم، ثم أعد تحميل هذه الصفحة.",
     "incomplete": "تم استيراد NeoDesk Companion لكن بعض ملفاته مفقودة. اطلب من المسؤول استيراد أحدث إصدار مرة أخرى.",
     "load_failed": "تعذّر تحميل برامج التثبيت.",
-    "footer": "بعد التثبيت، سيخبرك المسؤول بكيفية ربط Companion بهذا الخادم."
+    "footer": "بعد التثبيت، سيخبرك المسؤول بكيفية ربط Companion بهذا الخادم.",
+    "self_service_title": "صفحة التنزيل الذاتي"
   },
   "remote_viewer": {
     "mute": "كتم الصوت",
@@ -9487,11 +9506,16 @@
     "time_zone_auto": "منطقة المتصفح ({zone})"
   },
   "devices_add": {
-    "tab_invites": "روابط التثبيت",
+    "tab_invites": "إعداد سريع",
     "tab_manual": "الإعداد اليدوي",
     "invites_desc": "ادعُ كمبيوترًا واحدًا برابط أو رسالة. يُعدّ الكمبيوتر NeoDesk وينضم إلى هذا الخادم، مسمّى وفي مجلده.",
     "invite_title": "دعوة كمبيوتر",
-    "invite_note": "ينشئ إضافة كمبيوتر رابط دعوة ويعرض الدعوات التي لا تزال مفتوحة."
+    "invite_note": "ينشئ إضافة كمبيوتر رابط دعوة ويعرض الدعوات التي لا تزال مفتوحة.",
+    "tab_tokens": "رموز الأجهزة",
+    "tab_pairing": "رموز الإقران",
+    "tab_silent_install": "تثبيت صامت لنظام Windows",
+    "tokens_view_label": "الرموز وأكواد الإقران",
+    "pair_existing_companion": "إقران تطبيق Companion مثبت مسبقًا"
   },
   "password_link": {
     "unusable": "لم يعد هذا الرابط يعمل. فقد استُخدم من قبل أو انتهت صلاحيته. اطلب رابطًا جديدًا.",
@@ -10357,7 +10381,10 @@
       "server_error": "حدث خطأ في الخادم. حاول مرة أخرى.",
       "token_full": "انضمت كل الأجهزة التي يسمح بها رمز النشر هذا. ارفع حده في التثبيت، رموز الجهاز أو أنشئ رمزًا جديدًا."
     },
-    "create_rollout": "إنشاء رمز نشر"
+    "create_rollout": "إنشاء رمز نشر",
+    "generate_rollout": "إنشاء أمر النشر والمثبّت",
+    "import_latest": "استيراد أحدث إصدار من Companion",
+    "powershell_command": "أمر التثبيت الصامت عبر PowerShell"
   },
   "quick_support_companion": {
     "title": "إبقاء NeoDesk على الكمبيوتر",
@@ -10527,7 +10554,7 @@
     "terminal_desc": "واجهة أوامر على هذا الخادم بالحساب الذي يحدده",
     "invalid_user": "اكتب اسم حساب مثل ops بدون مسافات.",
     "invite_name": "خادم",
-    "add_tab": "خادم",
+    "add_tab": "الخوادم",
     "password_asked": "يطلب هذا الجهاز كلمة مروره لفتح واجهة أوامر.",
     "password_wrong": "كلمة مرور الجهاز خاطئة. حاول مرة أخرى.",
     "root_not_allowed": "لا يشغّل هذا الكمبيوتر واجهة أوامر باسم root. أضفه مرة أخرى باستخدام ‎--shell-user root‎ للسماح بذلك.",

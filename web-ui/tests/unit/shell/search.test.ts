@@ -50,7 +50,7 @@ describe('pages', () => {
 		expect(titles('join requests')).toEqual(['Waiting to join']);
 		expect(titles('fleet')).toEqual(['Scheduled tasks']);
 		expect(searchAll('join requests', { pages })[0]?.sub).toBe('Support › Devices');
-		expect(searchAll('fleet', { pages })[0]?.sub).toBe('Manage › Rules');
+		expect(searchAll('fleet', { pages })[0]?.sub).toBe('Manage › Automation');
 		expect(searchAll('systemd', { pages })[0]?.sub).toBe('Settings › Server');
 		expect(searchAll('backup schedule', { pages }).map((r) => r.title)).toEqual(['Backups']);
 	});
@@ -103,6 +103,28 @@ describe('devices, people, settings and things to do', () => {
 		const { findRecords } = await import('#lib/shell/frame-sources.ts');
 		expect((await findRecords('example viewer', 8)).items).toEqual([
 			expect.objectContaining({ title: 'demo_viewer', href: '/users?search=demo_viewer' })
+		]);
+	});
+
+	test('devices and people are sorted alphabetically by title', async () => {
+		const { findRecords, resetSearchLists } = await import('#lib/shell/frame-sources.ts');
+		listDevices.mockResolvedValueOnce([
+			{ id: '200', hostname: 'zeta-pc', online: true },
+			{ id: '100', hostname: 'Alpha-PC', online: true },
+			{ id: '050', hostname: 'alpha-pc', online: false }
+		]);
+		listUsersForSearch.mockResolvedValueOnce([
+			{ username: 'zoe', email: 'z@example.com', role: 'viewer' },
+			{ username: 'alice', email: 'a@example.com', role: 'viewer' }
+		]);
+		resetSearchLists();
+		const res = await findRecords('', 8);
+		expect(res.items.map((r) => r.title + (r.code ? `:${r.code}` : ''))).toEqual([
+			'alpha-pc:050',
+			'Alpha-PC:100',
+			'zeta-pc:200',
+			'alice',
+			'zoe'
 		]);
 	});
 

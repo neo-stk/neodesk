@@ -139,7 +139,7 @@
 		{ id: 'time', label: t('security_audit.col_time'), cell: timeCell, class: 'col-time' },
 		{ id: 'action', label: t('security_audit.col_action'), cell: actionCell },
 		{ id: 'actor', label: t('security_audit.col_actor'), cell: actorCell },
-		{ id: 'target', label: t('security_audit.col_target'), cell: targetCell },
+		{ id: 'target', label: t('security_audit.col_target'), cell: targetCell, class: 'col-target' },
 		{ id: 'details', label: t('security_audit.col_details'), cell: detailsCell, class: 'col-details' }
 	]);
 </script>
@@ -225,11 +225,25 @@
 		gap: var(--space-2);
 		color: var(--text-muted);
 	}
+	.log-table {
+		container: eventstable / inline-size;
+	}
 	.log-table :global(td.col-time) {
 		white-space: nowrap;
 	}
 	.log-table :global(td.col-details) {
-		min-width: 16rem;
+		min-width: 10rem;
 		max-width: 36rem;
+		overflow-wrap: anywhere;
+	}
+	@container eventstable (max-width: 1040px) {
+		.log-table :global(td.col-time) {
+			white-space: normal;
+		}
+	}
+	@container eventstable (max-width: 820px) {
+		.log-table :global(:is(th, td).col-target) {
+			display: none;
+		}
 	}
 </style>

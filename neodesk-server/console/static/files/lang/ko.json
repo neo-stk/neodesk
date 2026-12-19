@@ -61,7 +61,7 @@
     "fleet": "예약된 작업",
     "scaling": "릴레이 서버",
     "cross_platform": "플랫폼 지원",
-    "tokens": "장치 토큰",
+    "tokens": "토큰 및 코드",
     "organizations": "조직",
     "policies": "정책",
     "attestation": "장치 확인",
@@ -81,7 +81,7 @@
     "client_branding": "클라이언트 앱 브랜딩",
     "companion": "NeoDesk Companion",
     "section_people": "구성원",
-    "section_rules": "규칙",
+    "section_rules": "정책 및 보안",
     "section_support": "지원",
     "section_server": "서버",
     "server_status": "상태",
@@ -89,7 +89,7 @@
     "server_backups": "백업",
     "server_config_files": "구성 파일",
     "meshcentral": "MeshCentral",
-    "devices_add": "설치",
+    "devices_add": "기기 추가",
     "registrations_waiting": "{count}개 대기 중",
     "recordings": "녹화",
     "area_manage": "관리",
@@ -102,12 +102,15 @@
     "tab_companion": "Companion",
     "monitoring": "모니터링",
     "reports_and_log": "보고서 및 로그",
-    "look_and_brand": "외관 및 브랜드",
+    "look_and_brand": "모양",
     "mail_and_notifications": "메일 및 알림",
-    "device_options": "장치 옵션",
+    "device_options": "기기 기본값",
     "recording": "녹화",
     "backup_and_updates": "백업 및 업데이트",
-    "log_forwarding": "로그 전달"
+    "log_forwarding": "로그 전달",
+    "section_automation": "자동화",
+    "integrations_and_mail": "연동 및 메일",
+    "iot": "IoT"
   },
   "auth": {
     "login": "로그인",
@@ -387,7 +390,10 @@
     "widget_settings_title": "위젯 설정",
     "widget_title": "제목",
     "widget_title_hint": "비워 두면 위젯의 기본 이름을 사용합니다.",
-    "widget_width": "너비"
+    "widget_width": "너비",
+    "companion_first_hint": "원클릭 설치 링크로 지원할 컴퓨터에 NeoDesk Companion을 설치하거나 즉시 빠른 지원 세션을 시작하세요.",
+    "open_silent_rollout": "무인 Windows 배포",
+    "manual_rustdesk_setup": "수동 및 RustDesk 설정"
   },
   "devices": {
     "title": "장치",
@@ -427,7 +433,7 @@
     "new_id": "새 ID",
     "change_id_hint": "6~16자, 문자, 숫자, 대시, 밑줄만 가능",
     "change_id_stock_note": "NeoDesk Desktop과 NeoDesk Companion은 새 ID를 자동으로 적용합니다. 기본 RustDesk 클라이언트는 새 ID를 직접 설정할 때까지 이전 ID를 유지합니다.",
-    "change_id_online_warn": "기기가 온라인 상태입니다. 가능하면 RustDesk 클라이언트에서 ID를 변경하세요. 패널 변경은 동일성을 유지하지만 클라이언트가 새 ID를 채택해야 합니다.",
+    "change_id_online_warn": "기기가 온라인 상태입니다. 가능하면 RustDesk 클라이언트에서 ID를 변경하세요. 콘솔 변경은 동일성을 유지하지만 클라이언트가 새 ID를 채택해야 합니다.",
     "change_id_success": "기기 ID가 성공적으로 변경되었습니다.",
     "id_length_error": "ID는 6~16자여야 합니다.",
     "id_format_error": "ID에는 문자, 숫자, 대시, 밑줄만 포함할 수 있습니다.",
@@ -952,7 +958,7 @@
     "oidc_client_id": "클라이언트 ID",
     "oidc_client_secret": "클라이언트 비밀번호",
     "oidc_redirect_url": "리디렉션 URL(콜백)",
-    "oidc_redirect_url_hint": "IdP 설정과 정확히 일치해야 합니다. 경로: /api/auth/oidc/callback (또는 /api/oidc/callback). 패널 공개 URL을 권장합니다 — 콘솔이 콜백을 Go API로 프록시합니다. API 포트(:21114 / :21121)도 가능합니다.",
+    "oidc_redirect_url_hint": "IdP 설정과 정확히 일치해야 합니다. 경로: /api/auth/oidc/callback (또는 /api/oidc/callback). 콘솔 공개 URL을 권장합니다 — 콘솔이 콜백을 Go API로 프록시합니다. API 포트(:21114 / :21121)도 가능합니다.",
     "oidc_panel_url": "콘솔 주소",
     "oidc_panel_url_hint": "운영자가 웹 콘솔을 여는 URL(포트 3375 또는 리버스 프록시 호스트명). OIDC 콜백이 Go API 포트에서 실행될 때 SSO 로그인에 필요합니다.",
     "oidc_scopes": "범위",
@@ -2280,8 +2286,8 @@
     "action_totp_recovery_codes": "새 복구 코드 생성됨",
     "action_totp_unavailable": "2단계 로그인 사용 불가",
     "action_two_factor_policy_changed": "2단계 로그인 필수 여부 변경됨",
-    "action_user_access_policy_updated": "패널 접근 변경됨",
-    "action_user_group_access_policy_updated": "사용자 그룹의 패널 접근 변경됨",
+    "action_user_access_policy_updated": "콘솔 접근 변경됨",
+    "action_user_group_access_policy_updated": "사용자 그룹의 콘솔 접근 변경됨",
     "action_user_group_created": "사용자 그룹 생성됨",
     "action_user_group_deleted": "사용자 그룹 삭제됨",
     "action_user_group_updated": "사용자 그룹 변경됨",
@@ -2953,7 +2959,7 @@
     "access_feature_hint_privacy_mode": "장치에 NeoDesk Desktop, NeoDesk Companion 또는 RustDesk 1.4.7 이상이 필요합니다.",
     "access_load_failed": "패널 접근을 불러오지 못했습니다.",
     "access_saved": "패널 접근을 저장했습니다.",
-    "access_keep_own_write": "구성원에 대한 본인의 쓰기 권한은 없앨 수 없습니다. 없애면 패널 접근 권한을 더 이상 바꿀 수 없습니다.",
+    "access_keep_own_write": "구성원에 대한 본인의 쓰기 권한은 없앨 수 없습니다. 없애면 콘솔 접근 권한을 더 이상 바꿀 수 없습니다.",
     "access_none": "없음",
     "access_read": "읽기",
     "access_write": "전체",
@@ -2969,7 +2975,7 @@
     "access_section_dashboard": "대시보드",
     "access_section_devices": "기기",
     "access_section_registrations": "등록",
-    "access_section_remote": "원격 액세스",
+    "access_section_remote": "원격 세션",
     "access_section_users": "사용자",
     "access_section_organizations": "조직",
     "access_section_folders": "폴더",
@@ -2980,7 +2986,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "플릿",
     "access_section_chat": "채팅",
-    "access_section_activity": "활동",
+    "access_section_activity": "앱 사용량",
     "access_section_automation": "자동화",
     "access_section_files": "파일 전송",
     "access_section_network": "네트워크",
@@ -3494,7 +3500,9 @@
     "can_device_security_view": "기기의 보안 데이터를 볼 수 있음",
     "can_device_respond": "세션을 종료하고 장치를 잠그고 장치에 메시지를 보낼 수 있음",
     "can_device_isolate": "장치를 네트워크에서 격리할 수 있음",
-    "can_wazuh_manage": "소속 조직의 Wazuh 연결을 관리할 수 있음"
+    "can_wazuh_manage": "소속 조직의 Wazuh 연결을 관리할 수 있음",
+    "access_section_security_audit": "감사 로그 및 이벤트",
+    "access_section_server_management": "서버 상태"
   },
   "folders": {
     "title": "폴더",
@@ -5044,7 +5052,9 @@
     "field_tag_add_hint": "위 목록에 선택된 상태로 추가합니다.",
     "field_reporting_how_often": "보고 빈도",
     "approve_sheet_desc": "장치가 서버 설정을 받아 연결할 수 있게 됩니다. 이름, 폴더, 태그, 그룹은 나중에 바꿀 수 있습니다.",
-    "field_groups_hint": "선택 사항입니다. 그룹에 따라 장치를 볼 수 있는 사람과 적용되는 접근 규칙이 정해집니다."
+    "field_groups_hint": "선택 사항입니다. 그룹에 따라 장치를 볼 수 있는 사람과 적용되는 접근 규칙이 정해집니다.",
+    "blocked_mark": "이전에 차단됨",
+    "blocked_hint": "이 기기 ID는 이전에 해지되거나 차단되었습니다. 이 요청을 승인하면 차단이 해제됩니다."
   },
   "backup": {
     "stat_users": "사용자",
@@ -8381,7 +8391,7 @@
     "enabled_label": "사용",
     "share_link": "게스트 데스크톱 링크",
     "share_link_title": "게스트 데스크톱 링크 생성",
-    "share_link_hint": "시간 제한 읽기 전용 링크. 패널 계정 없이 원격 데스크톱을 열 수 있습니다.",
+    "share_link_hint": "시간 제한 읽기 전용 링크. 콘솔 계정 없이 원격 데스크톱을 열 수 있습니다.",
     "share_ttl": "유효 시간(분)",
     "share_url": "공유 URL",
     "share_create": "링크 생성",
@@ -8522,7 +8532,8 @@
         "title": "백업 만들기",
         "hint": "백업에는 서버 키가 들어 있습니다. 키가 없으면 모든 컴퓨터를 다시 설정해야 합니다. 설정, 백업 및 업데이트, 백업에서 직접 또는 예약으로 만든 백업이 있으면 이 단계가 완료됩니다. 설치 스크립트의 백업은 포함되지 않습니다."
       }
-    }
+    },
+    "show_all_steps": "모든 설정 단계"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop과 NeoDesk Companion은 이 페이지의 모든 설정을 사용합니다. 일반 RustDesk 클라이언트는 회사 이름만 받습니다.",
@@ -8665,7 +8676,8 @@
     "release_facts": "{date}에 가져옴, 설치 프로그램 {count}개, 서명 확인됨",
     "release_facts_undated": "설치 프로그램 {count}개, 서명 확인됨",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "최신 Companion 릴리스를 가져왔습니다."
   },
   "pairing": {
     "title": "페어링 코드",
@@ -8789,7 +8801,10 @@
       "send": "보내기",
       "sending": "보내는 중…",
       "mailed": "{to}(으)로 보냈습니다.",
-      "mail_failed": "이메일을 보내지 못했습니다. 링크는 계속 작동합니다."
+      "mail_failed": "이메일을 보내지 못했습니다. 링크는 계속 작동합니다.",
+      "commands_title": "한 줄 설치 명령",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS 및 Linux"
     },
     "public": {
       "join_title": "이 컴퓨터에서 원격 지원 설정",
@@ -8854,7 +8869,10 @@
       "welcome_step_2": "설치를 클릭하세요.",
       "welcome_step_3": "완료: 이제부터 {company} 지원팀이 도와드릴 수 있으며, 누군가 연결하면 알 수 있습니다.",
       "mac_steps_title": "Mac에서",
-      "link_from": "{host}에서 보낸 링크"
+      "link_from": "{host}에서 보낸 링크",
+      "install_command_disclosure": "또는 명령 한 줄로 설치",
+      "switch_to_desktop": "기술자 앱이 필요하신가요? NeoDesk Desktop 다운로드",
+      "switch_to_companion": "NeoDesk Companion으로 돌아가기"
     },
     "errors": {
       "invalid_body": "요청을 읽을 수 없습니다.",
@@ -8929,7 +8947,8 @@
     "no_release": "관리자가 아직 NeoDesk Companion을 게시하지 않았습니다. 콘솔에서 최신 버전을 가져와 달라고 관리자에게 요청한 뒤 이 페이지를 새로 고치세요.",
     "incomplete": "NeoDesk Companion을 가져왔지만 일부 파일이 없습니다. 최신 버전을 다시 가져와 달라고 관리자에게 요청하세요.",
     "load_failed": "설치 프로그램을 불러오지 못했습니다.",
-    "footer": "설치가 끝나면 관리자가 Companion을 이 서버에 연결하는 방법을 알려 드립니다."
+    "footer": "설치가 끝나면 관리자가 Companion을 이 서버에 연결하는 방법을 알려 드립니다.",
+    "self_service_title": "셀프 서비스 다운로드 페이지"
   },
   "remote_viewer": {
     "mute": "소리 끄기",
@@ -9313,11 +9332,16 @@
     "time_zone_auto": "브라우저 시간대({zone})"
   },
   "devices_add": {
-    "tab_invites": "설치 링크",
+    "tab_invites": "빠른 설정",
     "tab_manual": "수동 설정",
     "invites_desc": "링크나 메일로 컴퓨터 한 대를 초대합니다. 컴퓨터는 NeoDesk를 설정하고 이 서버에 들어오며, 이름이 붙고 해당 폴더에 들어갑니다.",
     "invite_title": "컴퓨터 초대",
-    "invite_note": "컴퓨터 추가는 초대 링크를 만들고 아직 열린 초대를 나열합니다."
+    "invite_note": "컴퓨터 추가는 초대 링크를 만들고 아직 열린 초대를 나열합니다.",
+    "tab_tokens": "기기 토큰",
+    "tab_pairing": "페어링 코드",
+    "tab_silent_install": "무인 Windows 배포",
+    "tokens_view_label": "토큰 및 페어링 코드",
+    "pair_existing_companion": "이미 설치된 Companion 페어링"
   },
   "password_link": {
     "unusable": "이 링크는 더 이상 사용할 수 없습니다. 이미 사용되었거나 만료되었습니다. 새 링크를 요청하세요.",
@@ -10176,7 +10200,10 @@
       "server_error": "서버에 문제가 생겼습니다. 다시 시도하세요.",
       "token_full": "이 배포 토큰이 허용하는 컴퓨터가 모두 참여했습니다. 설치, 장치 토큰에서 한도를 늘리거나 새 토큰을 만드세요."
     },
-    "create_rollout": "배포 토큰 만들기"
+    "create_rollout": "배포 토큰 만들기",
+    "generate_rollout": "배포 명령 및 설치 프로그램 생성",
+    "import_latest": "최신 Companion 릴리스 가져오기",
+    "powershell_command": "PowerShell 무인 설치 명령"
   },
   "quick_support_companion": {
     "title": "컴퓨터에 NeoDesk 유지",

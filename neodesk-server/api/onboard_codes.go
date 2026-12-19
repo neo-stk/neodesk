@@ -745,6 +745,10 @@ func (s *Server) handleOnboardRedeem(w http.ResponseWriter, r *http.Request) {
 	if record.UsesLeft <= 0 {
 		s.deletePairingRecord(hash)
 	} else if err := s.storePairingRecord(hash, record); err != nil {
+		if sqliteuri.IsBusy(err) {
+			onboardFail(w, http.StatusServiceUnavailable, "database_busy")
+			return
+		}
 		onboardFail(w, http.StatusInternalServerError, "store_failed")
 		return
 	}

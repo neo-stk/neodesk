@@ -67,7 +67,7 @@
     "fleet": "Заплановані завдання",
     "scaling": "Ретрансляційні сервери",
     "cross_platform": "Підтримка платформ",
-    "tokens": "Жетони пристроїв",
+    "tokens": "Токени й коди",
     "organizations": "організації",
     "policies": "політики",
     "attestation": "Перевірка пристроїв",
@@ -87,7 +87,7 @@
     "client_branding": "Брендування клієнтського застосунку",
     "companion": "NeoDesk Companion",
     "section_people": "Люди",
-    "section_rules": "Правила",
+    "section_rules": "Політики й безпека",
     "section_support": "Підтримка",
     "section_server": "Сервер",
     "server_status": "Стан",
@@ -95,7 +95,7 @@
     "server_backups": "Резервні копії",
     "server_config_files": "Файли конфігурації",
     "meshcentral": "MeshCentral",
-    "devices_add": "Встановлення",
+    "devices_add": "Додати пристрої",
     "registrations_waiting": "Очікують: {count}",
     "recordings": "Записи",
     "area_manage": "Керування",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Моніторинг",
     "reports_and_log": "Звіти та журнал",
-    "look_and_brand": "Вигляд і бренд",
+    "look_and_brand": "Вигляд",
     "mail_and_notifications": "Пошта та сповіщення",
-    "device_options": "Параметри пристроїв",
+    "device_options": "Типові налаштування пристроїв",
     "recording": "Запис",
-    "backup_and_updates": "Резервне копіювання та оновлення",
-    "log_forwarding": "Пересилання журналів"
+    "backup_and_updates": "Резервні копії та оновлення",
+    "log_forwarding": "Пересилання журналів",
+    "section_automation": "Автоматизація",
+    "integrations_and_mail": "Інтеграції та пошта",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Увійти",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Налаштування віджета",
     "widget_title": "Заголовок",
     "widget_title_hint": "Залиште порожнім, щоб використовувати власну назву віджета.",
-    "widget_width": "Ширина"
+    "widget_width": "Ширина",
+    "companion_first_hint": "Встановіть NeoDesk Companion на підтримувані комп'ютери за посиланням в один клік або почніть сеанс швидкої підтримки.",
+    "open_silent_rollout": "Тихе розгортання Windows",
+    "manual_rustdesk_setup": "Ручне налаштування та RustDesk"
   },
   "devices": {
     "title": "Пристрої",
@@ -433,7 +439,7 @@
     "new_id": "Новий ID",
     "change_id_hint": "6-16 символів, лише літери, цифри, тире та підкреслення",
     "change_id_stock_note": "NeoDesk Desktop і NeoDesk Companion переходять на новий ID самі. Звичайний клієнт RustDesk зберігає старий ID, доки новий не введуть у ньому вручну.",
-    "change_id_online_warn": "Пристрій онлайн. Краще змінювати ID у клієнті RustDesk. Зміна в панелі зберігає ідентичність, але клієнт має прийняти новий ID.",
+    "change_id_online_warn": "Пристрій онлайн. Краще змінювати ID у клієнті RustDesk. Зміна в консолі зберігає ідентичність, але клієнт має прийняти новий ID.",
     "change_id_success": "Ідентифікатор пристрою успішно змінено",
     "id_length_error": "ID має містити 6-16 символів",
     "id_format_error": "ID може містити лише літери, цифри, тире та підкреслення",
@@ -964,7 +970,7 @@
     "oidc_client_id": "ID клієнта",
     "oidc_client_secret": "Секрет клієнта",
     "oidc_redirect_url": "Перенаправлення URL (Зворотний дзвінок)",
-    "oidc_redirect_url_hint": "Має точно збігатися з IdP. Шлях: /api/auth/oidc/callback (або /api/oidc/callback). Краще публічний URL панелі — консоль проксує callback до Go API. Порти API (:21114 / :21121) також працюють.",
+    "oidc_redirect_url_hint": "Має точно збігатися з IdP. Шлях: /api/auth/oidc/callback (або /api/oidc/callback). Краще публічний URL консолі — консоль проксує callback до Go API. Порти API (:21114 / :21121) також працюють.",
     "oidc_panel_url": "Адреса консолі",
     "oidc_panel_url_hint": "URL, який оператори використовують для відкриття веб-консолі (порт 3375 або ім'я хоста reverse proxy). Потрібен для SSO-входу, коли OIDC callback працює на порту Go API.",
     "oidc_scopes": "Області застосування",
@@ -2292,8 +2298,8 @@
     "action_totp_recovery_codes": "Створено нові коди відновлення",
     "action_totp_unavailable": "Двоетапний вхід недоступний",
     "action_two_factor_policy_changed": "Вимогу двоетапного входу змінено",
-    "action_user_access_policy_updated": "Доступ до панелі змінено",
-    "action_user_group_access_policy_updated": "Доступ до панелі для групи користувачів змінено",
+    "action_user_access_policy_updated": "Доступ до консолі змінено",
+    "action_user_group_access_policy_updated": "Доступ до консолі для групи користувачів змінено",
     "action_user_group_created": "Групу користувачів створено",
     "action_user_group_deleted": "Групу користувачів видалено",
     "action_user_group_updated": "Групу користувачів змінено",
@@ -2973,7 +2979,7 @@
     "access_feature_hint_privacy_mode": "Потрібен NeoDesk Desktop, NeoDesk Companion або RustDesk 1.4.7 чи новіший на пристрої.",
     "access_load_failed": "Не вдалося завантажити доступ до панелі.",
     "access_saved": "Доступ до панелі збережено.",
-    "access_keep_own_write": "Ви не можете забрати власний доступ на запис до розділу «Люди»: тоді ви більше не зможете змінювати доступ до панелі.",
+    "access_keep_own_write": "Ви не можете забрати власний доступ на запис до розділу «Люди»: тоді ви більше не зможете змінювати доступ до консолі.",
     "access_none": "Немає",
     "access_read": "Читання",
     "access_write": "Повний",
@@ -2989,7 +2995,7 @@
     "access_section_dashboard": "Панель",
     "access_section_devices": "Пристрої",
     "access_section_registrations": "Реєстрації",
-    "access_section_remote": "Віддалений доступ",
+    "access_section_remote": "Віддалені сеанси",
     "access_section_users": "Користувачі",
     "access_section_organizations": "Організації",
     "access_section_folders": "Теки",
@@ -3000,7 +3006,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Флот",
     "access_section_chat": "Чат",
-    "access_section_activity": "Активність",
+    "access_section_activity": "Використання програм",
     "access_section_automation": "Автоматизація",
     "access_section_files": "Передавання файлів",
     "access_section_network": "Мережа",
@@ -3565,7 +3571,9 @@
     "can_device_security_view": "Може бачити дані безпеки пристроїв",
     "can_device_respond": "Може завершувати сеанси, блокувати пристрої та надсилати на них повідомлення",
     "can_device_isolate": "Може ізолювати пристрої від мережі",
-    "can_wazuh_manage": "Може керувати підключеннями до Wazuh своїх організацій"
+    "can_wazuh_manage": "Може керувати підключеннями до Wazuh своїх організацій",
+    "access_section_security_audit": "Журнал аудиту та події",
+    "access_section_server_management": "Стан сервера"
   },
   "folders": {
     "title": "Папки",
@@ -5143,7 +5151,9 @@
     "field_tag_add_hint": "Додає його до списку вище позначеним.",
     "field_reporting_how_often": "Як часто звітує",
     "approve_sheet_desc": "Пристрій отримає налаштування сервера й зможе підключатися. Назву, теку, теги й групи можна змінити пізніше.",
-    "field_groups_hint": "Необов'язково. Група визначає, хто бачить пристрій і які правила доступу до нього застосовуються."
+    "field_groups_hint": "Необов'язково. Група визначає, хто бачить пристрій і які правила доступу до нього застосовуються.",
+    "blocked_mark": "Раніше заблоковано",
+    "blocked_hint": "Цей ID пристрою раніше було відкликано або заблоковано. Схвалення запиту розблокує його."
   },
   "backup": {
     "stat_users": "Користувачі",
@@ -8507,7 +8517,7 @@
     "enabled_label": "Увімкнено",
     "share_link": "Посилання на гостьовий робочий стіл",
     "share_link_title": "Створити гостьове посилання",
-    "share_link_hint": "Посилання лише для перегляду з обмеженим часом. Одержувачі можуть відкрити віддалений стіл без облікового запису панелі.",
+    "share_link_hint": "Посилання лише для перегляду з обмеженим часом. Одержувачі можуть відкрити віддалений стіл без облікового запису консолі.",
     "share_ttl": "Дійсне (хвилини)",
     "share_url": "URL для спільного доступу",
     "share_create": "Створити посилання",
@@ -8648,7 +8658,8 @@
         "title": "Створити резервну копію",
         "hint": "Вона містить ключ сервера. Без ключа кожен комп'ютер доведеться налаштовувати знову. Цей крок позначає резервна копія в Налаштування, Резервне копіювання та оновлення, Резервні копії, вручну або за розкладом; копії скрипту встановлення не враховуються."
       }
-    }
+    },
+    "show_all_steps": "Усі кроки налаштування"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop і NeoDesk Companion використовують усе з цієї сторінки. Звичайні клієнти RustDesk отримують лише назву компанії.",
@@ -8791,7 +8802,8 @@
     "release_facts": "імпортовано {date}, інсталятори: {count}, підпис перевірено",
     "release_facts_undated": "інсталятори: {count}, підпис перевірено",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Останній випуск Companion імпортовано."
   },
   "pairing": {
     "title": "Код сполучення",
@@ -8915,7 +8927,10 @@
       "send": "Надіслати",
       "sending": "Надсилання…",
       "mailed": "Надіслано на {to}.",
-      "mail_failed": "Не вдалося надіслати лист. Посилання все одно діє."
+      "mail_failed": "Не вдалося надіслати лист. Посилання все одно діє.",
+      "commands_title": "Однорядкова команда встановлення",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS і Linux"
     },
     "public": {
       "join_title": "Налаштуйте віддалену підтримку на цьому комп'ютері",
@@ -8980,7 +8995,10 @@
       "welcome_step_2": "Натисніть «Встановити».",
       "welcome_step_3": "Готово: підтримка {company} тепер може вам допомагати, а ви бачите, коли хтось підключається.",
       "mac_steps_title": "На Mac",
-      "link_from": "Посилання з {host}"
+      "link_from": "Посилання з {host}",
+      "install_command_disclosure": "Або встановити однією командою",
+      "switch_to_desktop": "Потрібен застосунок техніка? Завантажте NeoDesk Desktop",
+      "switch_to_companion": "Повернутися до NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Не вдалося прочитати запит.",
@@ -9055,7 +9073,8 @@
     "no_release": "Ваш адміністратор ще не опублікував застосунок NeoDesk Companion. Попросіть його імпортувати в консолі останню версію, а потім оновіть цю сторінку.",
     "incomplete": "Застосунок NeoDesk Companion імпортовано, але деяких його файлів бракує. Попросіть адміністратора ще раз імпортувати останню версію.",
     "load_failed": "Не вдалося завантажити інсталятори.",
-    "footer": "Після встановлення адміністратор пояснить вам, як підключити застосунок Companion до цього сервера."
+    "footer": "Після встановлення адміністратор пояснить вам, як підключити застосунок Companion до цього сервера.",
+    "self_service_title": "Сторінка самостійного завантаження"
   },
   "remote_viewer": {
     "mute": "Вимкнути звук",
@@ -9444,11 +9463,16 @@
     "time_zone_auto": "Пояс браузера ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Посилання для встановлення",
+    "tab_invites": "Швидке налаштування",
     "tab_manual": "Ручне налаштування",
     "invites_desc": "Запросіть один комп'ютер посиланням або листом. Комп'ютер встановлює NeoDesk і приєднується до цього сервера, з назвою й у своїй папці.",
     "invite_title": "Запросити комп'ютер",
-    "invite_note": "Додати комп'ютер створює посилання-запрошення й показує запрошення, які ще відкриті."
+    "invite_note": "Додати комп'ютер створює посилання-запрошення й показує запрошення, які ще відкриті.",
+    "tab_tokens": "Токени пристроїв",
+    "tab_pairing": "Коди сполучення",
+    "tab_silent_install": "Тихе розгортання Windows",
+    "tokens_view_label": "Токени й коди сполучення",
+    "pair_existing_companion": "Сполучити вже встановлений Companion"
   },
   "password_link": {
     "unusable": "Це посилання більше не діє. Його вже використали або воно закінчилося. Попросіть нове.",
@@ -10312,7 +10336,10 @@
       "server_error": "На сервері щось пішло не так. Спробуйте ще раз.",
       "token_full": "Приєдналися всі комп’ютери, які дозволяє цей жетон розгортання. Збільште його ліміт у розділі Встановлення, Жетони пристроїв або створіть новий."
     },
-    "create_rollout": "Створити жетон розгортання"
+    "create_rollout": "Створити жетон розгортання",
+    "generate_rollout": "Створити команду розгортання та інсталятор",
+    "import_latest": "Імпортувати останній випуск Companion",
+    "powershell_command": "Команда тихого встановлення PowerShell"
   },
   "quick_support_companion": {
     "title": "Залишити NeoDesk на комп'ютері",
@@ -10482,7 +10509,7 @@
     "terminal_desc": "Оболонка на цьому сервері від облікового запису, який він вказує",
     "invalid_user": "Введіть ім'я облікового запису, наприклад ops, без пробілів.",
     "invite_name": "Сервер",
-    "add_tab": "Сервер",
+    "add_tab": "Сервери",
     "password_asked": "Цей пристрій просить свій пароль для оболонки.",
     "password_wrong": "Пароль пристрою неправильний. Спробуйте ще раз.",
     "root_not_allowed": "Цей комп'ютер не запускає оболонку від root. Приєднайте його знову з --shell-user root, щоб дозволити.",

@@ -33,7 +33,6 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
-	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
@@ -284,6 +283,8 @@
 			{/if}
 			<CodeResult
 				link={made.link}
+				code={made.code}
+				commandBase={status?.console.base || ''}
 				displayCode={made.display_code}
 				https={status?.console.https ?? made.link.startsWith('https:')}
 				mail={status?.mail ?? false}
@@ -306,7 +307,7 @@
 						{#snippet children(f)}<Select {...f} options={folderOptions} bind:value={folder} />{/snippet}
 					</Field>
 				{/if}
-				<FormSection title={t('onboard.invite.section')}>
+				<Disclosure title={t('onboard.invite.section')} level={3}>
 					{#if status?.mail}
 						<Field label={t('onboard.invite.email')} hint={t('onboard.invite.email_hint')}>
 							{#snippet children(f)}
@@ -320,7 +321,7 @@
 					<Field label={t('onboard.invite.uses')}>
 						{#snippet children(f)}<Select {...f} options={usesOptions} bind:value={uses} />{/snippet}
 					</Field>
-				</FormSection>
+				</Disclosure>
 				<p class="hint">{t('onboard.invite.note')}</p>
 				<button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
 			</form>

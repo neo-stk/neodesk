@@ -33,16 +33,28 @@ func (h *handlers) joinPage(w http.ResponseWriter, r *http.Request) {
 
 // noScriptJoin is the <noscript> block of the invite page for code.
 func (h *handlers) noScriptJoin(r *http.Request, code string) string {
+	app, ok := parseApp(r)
+	if !ok {
+		app = clientrelease.AppCompanion
+	}
+	scriptQuery := ""
+	if app == clientrelease.AppDesktop {
+		scriptQuery = "?app=desktop"
+	}
 	c := h.consoleOf(r)
 	facts := onboard.NoScriptFacts{
 		Server: h.serverName(), Address: c.Base(), DisplayCode: onboard.Display(code),
 		UserAgent:      r.UserAgent(),
-		InstallCommand: "curl -fsSL '" + c.Base() + "/join/" + code + "/install.sh' | sudo sh",
+		InstallCommand: "curl -fsSL '" + c.Base() + "/join/" + code + "/install.sh" + scriptQuery + "' | sudo sh",
 		DeepLink:       c.DeepLink(onboard.KindJoin, code),
+		App:            app,
 	}
-	if offers, err := h.pageOffers(r.Context(), onboard.KindJoin); err == nil {
+	if offers, err := h.pageOffers(r.Context(), onboard.KindJoin, app); err == nil {
 		for _, o := range offers {
 			q := url.Values{"os": {o.OS}, "arch": {o.Arch}, "format": {o.Format}}
+			if app == clientrelease.AppDesktop {
+				q.Set("app", clientrelease.AppDesktop)
+			}
 			facts.Downloads = append(facts.Downloads, onboard.NoScriptDownload{
 				OS: o.OS, Arch: o.Arch, Format: o.Format,
 				URL:  "/api/onboard/public/" + code + "/download?" + q.Encode(),
@@ -65,15 +77,15 @@ var pageOfferWait = 3 * time.Second
 // errReleaseSlow is a release that did not come within pageOfferWait.
 var errReleaseSlow = errors.New("the client release did not come in time")
 
-// pageOffers is releases.Offers for a page, given up after pageOfferWait.
-func (h *handlers) pageOffers(ctx context.Context, kind string) ([]clientrelease.Offer, error) {
+// pageOffers is releases.OffersForApp for a page, given up after pageOfferWait.
+func (h *handlers) pageOffers(ctx context.Context, kind, app string) ([]clientrelease.Offer, error) {
 	type result struct {
 		offers []clientrelease.Offer
 		err    error
 	}
 	done := make(chan result, 1)
 	go func() {
-		offers, err := h.releases.Offers(context.WithoutCancel(ctx), kind)
+		offers, err := h.releases.OffersForApp(context.WithoutCancel(ctx), kind, app)
 		done <- result{offers, err}
 	}()
 	timer := time.NewTimer(pageOfferWait)

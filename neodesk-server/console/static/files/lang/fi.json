@@ -67,7 +67,7 @@
     "fleet": "Ajastetut tehtävät",
     "scaling": "Välityspalvelimet",
     "cross_platform": "Alustatuki",
-    "tokens": "Laitteen tunnukset",
+    "tokens": "Tunnisteet ja koodit",
     "organizations": "Organisaatiot",
     "policies": "Käytännöt",
     "attestation": "Laitteen vahvistus",
@@ -87,7 +87,7 @@
     "client_branding": "Asiakassovelluksen brändäys",
     "companion": "NeoDesk Companion",
     "section_people": "Henkilöt",
-    "section_rules": "Säännöt",
+    "section_rules": "Käytännöt ja tietoturva",
     "section_support": "Tuki",
     "section_server": "Palvelin",
     "server_status": "Tila",
@@ -95,7 +95,7 @@
     "server_backups": "Varmuuskopiot",
     "server_config_files": "Määritystiedostot",
     "meshcentral": "MeshCentral",
-    "devices_add": "Asenna",
+    "devices_add": "Lisää laitteita",
     "registrations_waiting": "{count} odottaa",
     "recordings": "Tallenteet",
     "area_manage": "Hallinta",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Valvonta",
     "reports_and_log": "Raportit ja loki",
-    "look_and_brand": "Ulkoasu ja brändi",
+    "look_and_brand": "Ulkoasu",
     "mail_and_notifications": "Sähköposti ja ilmoitukset",
-    "device_options": "Laiteasetukset",
+    "device_options": "Laitteiden oletukset",
     "recording": "Tallennus",
     "backup_and_updates": "Varmuuskopiot ja päivitykset",
-    "log_forwarding": "Lokien edelleenlähetys"
+    "log_forwarding": "Lokien edelleenlähetys",
+    "section_automation": "Automaatio",
+    "integrations_and_mail": "Integraatiot ja sähköposti",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Kirjaudu sisään",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Widgetin asetukset",
     "widget_title": "Otsikko",
     "widget_title_hint": "Jätä tyhjäksi, niin widget käyttää omaa nimeään.",
-    "widget_width": "Leveys"
+    "widget_width": "Leveys",
+    "companion_first_hint": "Asenna NeoDesk Companion tuettaville tietokoneille yhdellä linkillä tai aloita välitön pikatuki-istunto.",
+    "open_silent_rollout": "Hiljainen Windows-käyttöönotto",
+    "manual_rustdesk_setup": "Manuaalinen ja RustDesk-asetus"
   },
   "devices": {
     "title": "Laitteet",
@@ -433,7 +439,7 @@
     "new_id": "Uusi tunnus",
     "change_id_hint": "Vain 6-16 merkkiä, kirjaimia, numeroita, väliviivoja ja alaviivoja",
     "change_id_stock_note": "NeoDesk Desktop ja NeoDesk Companion ottavat uuden tunnuksen käyttöön itse. Tavallinen RustDesk-asiakas pitää vanhan tunnuksensa, kunnes uusi asetetaan siihen käsin.",
-    "change_id_online_warn": "Laite on online-tilassa. Muuta ID mieluiten RustDesk-asiakkaassa. Paneelimuutos säilyttää identiteetin, mutta asiakkaan on otettava uusi ID käyttöön.",
+    "change_id_online_warn": "Laite on online-tilassa. Muuta ID mieluiten RustDesk-asiakkaassa. Muutos konsolissa säilyttää identiteetin, mutta asiakkaan on otettava uusi ID käyttöön.",
     "change_id_success": "Laitetunnus vaihdettiin onnistuneesti",
     "id_length_error": "ID:n tulee olla 6-16 merkkiä pitkä",
     "id_format_error": "Tunnus voi sisältää vain kirjaimia, numeroita, väliviivoja ja alaviivoja",
@@ -958,7 +964,7 @@
     "oidc_client_id": "Asiakastunnus",
     "oidc_client_secret": "Asiakkaan salaisuus",
     "oidc_redirect_url": "Uudelleenohjaus URL (takaisinsoitto)",
-    "oidc_redirect_url_hint": "On vastattava IdP:tä täsmälleen. Polku: /api/auth/oidc/callback (tai /api/oidc/callback). Suosi paneelin julkista URL:ia — konsoli välittää callbackin Go-API:lle. Myös API-portit (:21114 / :21121) toimivat.",
+    "oidc_redirect_url_hint": "On vastattava IdP:tä täsmälleen. Polku: /api/auth/oidc/callback (tai /api/oidc/callback). Suosi konsolin julkista URL:ia — konsoli välittää callbackin Go-API:lle. Myös API-portit (:21114 / :21121) toimivat.",
     "oidc_panel_url": "Konsolin osoite",
     "oidc_panel_url_hint": "URL-osoite, jolla operaattorit avaavat web-konsolin (portti 3375 tai käänteisen välityspalvelimen isäntänimi). Pakollinen SSO-kirjautumiselle, kun OIDC-callback toimii Go API -portissa.",
     "oidc_scopes": "Soveltamisalat",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Kojelauta",
     "access_section_devices": "Laitteet",
     "access_section_registrations": "Rekisteröinnit",
-    "access_section_remote": "Etäkäyttö",
+    "access_section_remote": "Etäistunnot",
     "access_section_users": "Käyttäjät",
     "access_section_organizations": "Organisaatiot",
     "access_section_folders": "Kansiot",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Laivasto",
     "access_section_chat": "Keskustelu",
-    "access_section_activity": "Toiminta",
+    "access_section_activity": "Sovellusten käyttö",
     "access_section_automation": "Automaatio",
     "access_section_files": "Tiedostonsiirto",
     "access_section_network": "Verkko",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "Voi nähdä laitteiden tietoturvatiedot",
     "can_device_respond": "Voi lopettaa istuntoja, lukita laitteita ja lähettää niihin viestejä",
     "can_device_isolate": "Voi eristää laitteita verkosta",
-    "can_wazuh_manage": "Voi hallita organisaatioidensa Wazuh-yhteyksiä"
+    "can_wazuh_manage": "Voi hallita organisaatioidensa Wazuh-yhteyksiä",
+    "access_section_security_audit": "Tarkastusloki ja tapahtumat",
+    "access_section_server_management": "Palvelimen tila"
   },
   "folders": {
     "title": "Kansiot",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "Lisää sen yllä olevaan luetteloon valittuna.",
     "field_reporting_how_often": "Kuinka usein se raportoi",
     "approve_sheet_desc": "Laite saa palvelimen asetukset ja voi muodostaa yhteyden. Nimeä, kansiota, tunnisteita ja ryhmiä voi muuttaa myöhemmin.",
-    "field_groups_hint": "Valinnainen. Ryhmä määrää, kuka laitteen näkee ja mitkä käyttösäännöt siihen pätevät."
+    "field_groups_hint": "Valinnainen. Ryhmä määrää, kuka laitteen näkee ja mitkä käyttösäännöt siihen pätevät.",
+    "blocked_mark": "Aiemmin estetty",
+    "blocked_hint": "Tämä laitetunnus oli aiemmin peruttu tai estetty. Pyynnön hyväksyminen poistaa eston."
   },
   "backup": {
     "stat_users": "Käyttäjät",
@@ -8387,7 +8397,7 @@
     "enabled_label": "Käytössä",
     "share_link": "Vieras työpöytälinkki",
     "share_link_title": "Luo vieras työpöytälinkki",
-    "share_link_hint": "Aikarajoitettu vain-katselu-linkki. Vastaanottajat voivat avata etätyöpöydän ilman paneelitiliä.",
+    "share_link_hint": "Aikarajoitettu vain-katselu-linkki. Vastaanottajat voivat avata etätyöpöydän ilman konsolitiliä.",
     "share_ttl": "Voimassa (minuuttia)",
     "share_url": "Jakamis-URL",
     "share_create": "Luo linkki",
@@ -8528,7 +8538,8 @@
         "title": "Tee varmuuskopio",
         "hint": "Se sisältää palvelimen avaimen. Ilman avainta jokainen tietokone on määritettävä uudelleen. Vaihe merkitään tehdyksi varmuuskopiosta kohdassa Asetukset, Varmuuskopiot ja päivitykset, Varmuuskopiot, käsin tai ajastettuna; asennusskriptin varmuuskopioita ei lasketa."
       }
-    }
+    },
+    "show_all_steps": "Kaikki asennusvaiheet"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop ja NeoDesk Companion käyttävät kaikkea tällä sivulla. Tavalliset RustDesk-asiakasohjelmat saavat vain yrityksen nimen.",
@@ -8671,7 +8682,8 @@
     "release_facts": "tuotu {date}, asennusohjelmia: {count}, allekirjoitus tarkistettu",
     "release_facts_undated": "asennusohjelmia: {count}, allekirjoitus tarkistettu",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Uusin Companion-julkaisu tuotu."
   },
   "pairing": {
     "title": "Pariliitoskoodi",
@@ -8795,7 +8807,10 @@
       "send": "Lähetä",
       "sending": "Lähetetään…",
       "mailed": "Lähetetty osoitteeseen {to}.",
-      "mail_failed": "Sähköpostia ei voitu lähettää. Linkki toimii silti."
+      "mail_failed": "Sähköpostia ei voitu lähettää. Linkki toimii silti.",
+      "commands_title": "Yhden rivin asennuskomento",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS ja Linux"
     },
     "public": {
       "join_title": "Ota etätuki käyttöön tällä tietokoneella",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "Napsauta Asenna.",
       "welcome_step_3": "Valmis: yrityksen {company} tuki voi auttaa sinua tästä lähtien, ja näet, kun joku muodostaa yhteyden.",
       "mac_steps_title": "Macilla",
-      "link_from": "Linkki osoitteesta {host}"
+      "link_from": "Linkki osoitteesta {host}",
+      "install_command_disclosure": "Tai asenna yhdellä komennolla",
+      "switch_to_desktop": "Tarvitsetko tukisovelluksen? Lataa NeoDesk Desktop",
+      "switch_to_companion": "Vaihda takaisin NeoDesk Companion -sovellukseen"
     },
     "errors": {
       "invalid_body": "Pyyntöä ei voitu lukea.",
@@ -8935,7 +8953,8 @@
     "no_release": "Järjestelmänvalvoja ei ole vielä julkaissut NeoDesk Companion -sovellusta. Pyydä häntä tuomaan uusin versio konsolissa ja lataa sitten tämä sivu uudelleen.",
     "incomplete": "NeoDesk Companion on tuotu, mutta osa sen tiedostoista puuttuu. Pyydä järjestelmänvalvojaa tuomaan uusin versio uudelleen.",
     "load_failed": "Asennusohjelmia ei voitu ladata.",
-    "footer": "Asennuksen jälkeen järjestelmänvalvoja kertoo, miten yhdistät Companion-sovelluksen tähän palvelimeen."
+    "footer": "Asennuksen jälkeen järjestelmänvalvoja kertoo, miten yhdistät Companion-sovelluksen tähän palvelimeen.",
+    "self_service_title": "Itsepalvelulataussivu"
   },
   "remote_viewer": {
     "mute": "Mykistä ääni",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "Selaimen ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Asennuslinkit",
+    "tab_invites": "Pika-asetus",
     "tab_manual": "Manuaalinen asennus",
     "invites_desc": "Kutsu yksi tietokone linkillä tai sähköpostilla. Tietokone asentaa NeoDeskin ja liittyy tälle palvelimelle nimettynä ja kansiossaan.",
     "invite_title": "Kutsu tietokone",
-    "invite_note": "Lisää tietokone luo kutsulinkin ja näyttää vielä avoinna olevat kutsut."
+    "invite_note": "Lisää tietokone luo kutsulinkin ja näyttää vielä avoinna olevat kutsut.",
+    "tab_tokens": "Laitetunnisteet",
+    "tab_pairing": "Pariliitoskoodit",
+    "tab_silent_install": "Hiljainen Windows-käyttöönotto",
+    "tokens_view_label": "Tunnisteet ja pariliitoskoodit",
+    "pair_existing_companion": "Yhdistä jo asennettu Companion"
   },
   "password_link": {
     "unusable": "Tämä linkki ei enää toimi. Se on jo käytetty tai se on vanhentunut. Pyydä uusi.",
@@ -10182,7 +10206,10 @@
       "server_error": "Palvelimella meni jokin pieleen. Yritä uudelleen.",
       "token_full": "Kaikki tämän käyttöönottotunnuksen sallimat tietokoneet ovat liittyneet. Nosta rajaa Asenna, Laitteen tunnukset -sivulla tai luo uusi."
     },
-    "create_rollout": "Luo käyttöönottotunnus"
+    "create_rollout": "Luo käyttöönottotunnus",
+    "generate_rollout": "Luo käyttöönottokomento ja asennin",
+    "import_latest": "Tuo uusin Companion-julkaisu",
+    "powershell_command": "PowerShellin hiljainen asennuskomento"
   },
   "quick_support_companion": {
     "title": "Säilytä NeoDesk tietokoneella",
@@ -10352,7 +10379,7 @@
     "terminal_desc": "Komentotulkki tällä palvelimella sen ilmoittamalla tilillä",
     "invalid_user": "Kirjoita tilin nimi, esimerkiksi ops, ilman välilyöntejä.",
     "invite_name": "Palvelin",
-    "add_tab": "Palvelin",
+    "add_tab": "Palvelimet",
     "password_asked": "Tämä laite pyytää salasanaansa komentotulkkia varten.",
     "password_wrong": "Laitteen salasana on väärä. Yritä uudelleen.",
     "root_not_allowed": "Tämä tietokone ei aja komentotulkkia root-käyttäjänä. Liitä se uudelleen valinnalla --shell-user root salliaksesi sen.",

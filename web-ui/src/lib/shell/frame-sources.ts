@@ -127,13 +127,13 @@ export async function findRecords(
 ): Promise<{ items: SearchRecord[]; total: number }> {
 	const ws = words(q);
 	const { devices, users } = await loadLists();
-	const found: SearchRecord[] = [];
+	const deviceHits: SearchRecord[] = [];
 	for (const d of devices) {
 		const tags = Array.isArray(d.tags) ? d.tags.join(' ') : (d.tags ?? '');
 		if (!matches([d.id, d.hostname, d.display_name, d.alias, d.username, d.platform, d.os, tags, d.note], ws))
 			continue;
 		const state = d.banned ? 'banned' : d.online ? 'online' : 'offline';
-		found.push({
+		deviceHits.push({
 			title: d.display_name || d.hostname || d.id,
 			code: d.id,
 			sub: [d.platform || d.os || '', t(STATE_KEY[state])].filter(Boolean).join(', '),
@@ -141,15 +141,22 @@ export async function findRecords(
 			icon: ICONS.connect
 		});
 	}
+	deviceHits.sort(
+		(a, b) =>
+			a.title.toLowerCase().localeCompare(b.title.toLowerCase()) || (a.code ?? '').localeCompare(b.code ?? '')
+	);
+	const userHits: SearchRecord[] = [];
 	for (const u of users) {
 		if (!matches([u.username, u.email, u.role], ws)) continue;
-		found.push({
+		userHits.push({
 			title: u.username,
 			sub: [u.email, u.role].filter(Boolean).join(', '),
 			href: `/users?search=${encodeURIComponent(u.username)}`,
 			icon: ICONS.user
 		});
 	}
+	userHits.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
+	const found = [...deviceHits, ...userHits];
 	return { items: found.slice(0, limit), total: found.length };
 }
 

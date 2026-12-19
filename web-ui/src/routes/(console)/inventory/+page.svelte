@@ -404,10 +404,10 @@
 		container: invtable / inline-size;
 	}
 	.inventory-table :global(:is(th, td).col-memory) {
-		min-width: 160px;
+		min-width: 120px;
 	}
 	.inventory-table :global(:is(th, td).col-device) {
-		min-width: 10rem;
+		min-width: 8rem;
 	}
 	.inventory-table :global(td.col-updated) {
 		color: var(--text-muted);
@@ -418,6 +418,14 @@
 		.inventory-table :global(.col-disks),
 		.inventory-table :global(.col-cpu) {
 			display: none;
+		}
+	}
+	@container invtable (max-width: 760px) {
+		.inventory-table :global(.col-updated) {
+			display: none;
+		}
+		.device-name {
+			white-space: normal;
 		}
 	}
 	/* Phone: name, ID and system on the start side, memory and age below */

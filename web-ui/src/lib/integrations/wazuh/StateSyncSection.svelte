@@ -124,7 +124,7 @@
 					{/if}
 					{#if kind === 'sca' && connection.sync.sca && (state.state === 'available' || state.state === 'awaiting_sync' || state.state === 'error') && canWrite('server.config')}
 						<div class="buttons">
-							<Button size="sm" onclick={readNow} disabled={disabled || reading} busy={reading}
+							<Button size="sm" flush onclick={readNow} disabled={disabled || reading} busy={reading}
 								>{t('wazuh_state.read_now')}</Button
 							>
 						</div>
@@ -169,6 +169,7 @@
 	}
 	.buttons,
 	dl {
+		--flush-start-gutter: calc(var(--control-pad-x-sm) + 1px);
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2) var(--space-4);

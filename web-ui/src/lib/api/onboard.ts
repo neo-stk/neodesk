@@ -300,8 +300,12 @@ export const PublicCode = v.object({
 	publisher: Text,
 	supporter: Text,
 	company: Text,
+	/** Which app the server answered with: 'companion' (default) or 'desktop' */
+	app: v.optional(Text, ''),
 	downloads: v.optional(v.array(PublicDownload), []),
 	install_command: Text,
+	windows_install_command: v.optional(Text, ''),
+	macos_install_command: v.optional(Text, ''),
 	run_command: Text,
 	deep_link: Text,
 	release_error: Text
@@ -309,8 +313,13 @@ export const PublicCode = v.object({
 export type PublicCode = v.InferOutput<typeof PublicCode>;
 
 /** The page data of a code; an ApiError with status 404 for any code that cannot be used */
-export function getPublicCode(code: string, signal?: AbortSignal): Promise<PublicCode> {
-	return api(PublicCode, `/api/onboard/public/${enc(code)}`, { signal, allowAnonymous: true });
+export function getPublicCode(
+	code: string,
+	signal?: AbortSignal,
+	app?: 'companion' | 'desktop'
+): Promise<PublicCode> {
+	const query = app === 'desktop' ? '?app=desktop' : '';
+	return api(PublicCode, `/api/onboard/public/${enc(code)}${query}`, { signal, allowAnonymous: true });
 }
 
 export const PublicState = v.object({

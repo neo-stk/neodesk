@@ -67,7 +67,7 @@
     "fleet": "Tugas terjadwal",
     "scaling": "Server relai",
     "cross_platform": "Dukungan platform",
-    "tokens": "Token Perangkat",
+    "tokens": "Token & kode",
     "organizations": "Organisasi",
     "policies": "Kebijakan",
     "attestation": "Verifikasi perangkat",
@@ -87,7 +87,7 @@
     "client_branding": "Branding aplikasi klien",
     "companion": "NeoDesk Companion",
     "section_people": "Orang",
-    "section_rules": "Aturan",
+    "section_rules": "Kebijakan & keamanan",
     "section_support": "Dukungan",
     "section_server": "Server",
     "server_status": "Status",
@@ -95,7 +95,7 @@
     "server_backups": "Cadangan",
     "server_config_files": "Berkas konfigurasi",
     "meshcentral": "MeshCentral",
-    "devices_add": "Pasang",
+    "devices_add": "Tambah perangkat",
     "registrations_waiting": "{count} menunggu",
     "recordings": "Rekaman",
     "area_manage": "Kelola",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Pemantauan",
     "reports_and_log": "Laporan dan log",
-    "look_and_brand": "Tampilan dan merek",
+    "look_and_brand": "Tampilan",
     "mail_and_notifications": "Email dan notifikasi",
-    "device_options": "Opsi perangkat",
+    "device_options": "Default perangkat",
     "recording": "Perekaman",
-    "backup_and_updates": "Cadangan dan pembaruan",
-    "log_forwarding": "Penerusan log"
+    "backup_and_updates": "Cadangan & pembaruan",
+    "log_forwarding": "Penerusan log",
+    "section_automation": "Otomatisasi",
+    "integrations_and_mail": "Integrasi & email",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Masuk",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Pengaturan widget",
     "widget_title": "Judul",
     "widget_title_hint": "Biarkan kosong untuk memakai nama widget itu sendiri.",
-    "widget_width": "Lebar"
+    "widget_width": "Lebar",
+    "companion_first_hint": "Pasang NeoDesk Companion pada komputer yang Anda dukung memakai tautan satu klik, atau mulai sesi dukungan cepat.",
+    "open_silent_rollout": "Pemasangan senyap Windows",
+    "manual_rustdesk_setup": "Penyiapan manual & RustDesk"
   },
   "devices": {
     "title": "Perangkat",
@@ -433,7 +439,7 @@
     "new_id": "ID baru",
     "change_id_hint": "6-16 karakter, huruf, angka, tanda hubung, dan garis bawah saja",
     "change_id_stock_note": "NeoDesk Desktop dan NeoDesk Companion memakai ID baru dengan sendirinya. Klien RustDesk standar tetap memakai ID lamanya sampai ID baru diatur secara manual di dalamnya.",
-    "change_id_online_warn": "Perangkat sedang online. Ubah ID di klien RustDesk jika memungkinkan. Perubahan panel mempertahankan identitas, tetapi klien harus mengadopsi ID baru.",
+    "change_id_online_warn": "Perangkat sedang online. Ubah ID di klien RustDesk jika memungkinkan. Perubahan di konsol mempertahankan identitas, tetapi klien harus mengadopsi ID baru.",
     "change_id_success": "ID Perangkat berhasil diubah",
     "id_length_error": "Panjang ID harus 6-16 karakter",
     "id_format_error": "ID hanya boleh berisi huruf, angka, tanda hubung, dan garis bawah",
@@ -958,7 +964,7 @@
     "oidc_client_id": "ID Klien",
     "oidc_client_secret": "Rahasia Klien",
     "oidc_redirect_url": "Pengalihan URL (Panggilan Balik)",
-    "oidc_redirect_url_hint": "Harus sama persis dengan IdP. Path: /api/auth/oidc/callback (atau /api/oidc/callback). Lebih baik URL publik panel — konsol mem-proxy callback ke API Go. Port API (:21114 / :21121) juga berfungsi.",
+    "oidc_redirect_url_hint": "Harus sama persis dengan IdP. Path: /api/auth/oidc/callback (atau /api/oidc/callback). Lebih baik URL publik konsol — konsol mem-proxy callback ke API Go. Port API (:21114 / :21121) juga berfungsi.",
     "oidc_panel_url": "Alamat konsol",
     "oidc_panel_url_hint": "URL yang digunakan operator untuk membuka konsol web (port 3375 atau hostname reverse proxy). Diperlukan untuk login SSO saat callback OIDC berjalan di port Go API.",
     "oidc_scopes": "Lingkup",
@@ -2286,8 +2292,8 @@
     "action_totp_recovery_codes": "Kode pemulihan baru dibuat",
     "action_totp_unavailable": "Masuk dua langkah tidak tersedia",
     "action_two_factor_policy_changed": "Kewajiban masuk dua langkah diubah",
-    "action_user_access_policy_updated": "Akses panel diubah",
-    "action_user_group_access_policy_updated": "Akses panel grup pengguna diubah",
+    "action_user_access_policy_updated": "Akses konsol diubah",
+    "action_user_group_access_policy_updated": "Akses konsol grup pengguna diubah",
     "action_user_group_created": "Grup pengguna dibuat",
     "action_user_group_deleted": "Grup pengguna dihapus",
     "action_user_group_updated": "Grup pengguna diubah",
@@ -2959,7 +2965,7 @@
     "access_feature_hint_privacy_mode": "Memerlukan NeoDesk Desktop, NeoDesk Companion, atau RustDesk 1.4.7 atau lebih baru di perangkat.",
     "access_load_failed": "Akses panel tidak dapat dimuat.",
     "access_saved": "Akses panel disimpan.",
-    "access_keep_own_write": "Anda tidak bisa mencabut akses tulis Anda sendiri ke Orang: Anda tidak akan bisa lagi mengubah akses panel.",
+    "access_keep_own_write": "Anda tidak bisa mencabut akses tulis Anda sendiri ke Orang: Anda tidak akan bisa lagi mengubah akses konsol.",
     "access_none": "Tidak ada",
     "access_read": "Baca",
     "access_write": "Penuh",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Dasbor",
     "access_section_devices": "Perangkat",
     "access_section_registrations": "Pendaftaran",
-    "access_section_remote": "Akses jarak jauh",
+    "access_section_remote": "Sesi jarak jauh",
     "access_section_users": "Pengguna",
     "access_section_organizations": "Organisasi",
     "access_section_folders": "Folder",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Armada",
     "access_section_chat": "Obrolan",
-    "access_section_activity": "Aktivitas",
+    "access_section_activity": "Penggunaan aplikasi",
     "access_section_automation": "Otomasi",
     "access_section_files": "Transfer file",
     "access_section_network": "Jaringan",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "Dapat melihat data keamanan perangkat",
     "can_device_respond": "Dapat mengakhiri sesi, mengunci perangkat, dan mengirim pesan ke perangkat",
     "can_device_isolate": "Dapat mengisolasi perangkat dari jaringan",
-    "can_wazuh_manage": "Dapat mengelola koneksi Wazuh milik organisasinya"
+    "can_wazuh_manage": "Dapat mengelola koneksi Wazuh milik organisasinya",
+    "access_section_security_audit": "Log audit dan peristiwa",
+    "access_section_server_management": "Status server"
   },
   "folders": {
     "title": "Folder",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "Menambahkannya ke daftar di atas, dalam keadaan dicentang.",
     "field_reporting_how_often": "Seberapa sering melapor",
     "approve_sheet_desc": "Perangkat mendapat pengaturan server dan dapat terhubung. Nama, folder, tag, dan grup dapat diubah nanti.",
-    "field_groups_hint": "Opsional. Grup menentukan siapa yang dapat melihat perangkat dan aturan akses mana yang berlaku."
+    "field_groups_hint": "Opsional. Grup menentukan siapa yang dapat melihat perangkat dan aturan akses mana yang berlaku.",
+    "blocked_mark": "Sebelumnya diblokir",
+    "blocked_hint": "ID perangkat ini sebelumnya dicabut atau diblokir. Menyetujui permintaan ini akan membuka blokirnya."
   },
   "backup": {
     "stat_users": "Pengguna",
@@ -8387,7 +8397,7 @@
     "enabled_label": "Diaktifkan",
     "share_link": "Tautan desktop tamu",
     "share_link_title": "Buat tautan desktop tamu",
-    "share_link_hint": "Tautan hanya-lihat berbatas waktu. Penerima dapat membuka desktop jarak jauh tanpa akun panel.",
+    "share_link_hint": "Tautan hanya-lihat berbatas waktu. Penerima dapat membuka desktop jarak jauh tanpa akun konsol.",
     "share_ttl": "Berlaku (menit)",
     "share_url": "URL berbagi",
     "share_create": "Buat tautan",
@@ -8528,7 +8538,8 @@
         "title": "Buat cadangan",
         "hint": "Cadangan menyimpan kunci server. Tanpa kunci itu, setiap komputer harus disiapkan ulang. Langkah ini tercentang oleh cadangan di Pengaturan, Cadangan dan pembaruan, Cadangan, manual atau terjadwal; cadangan dari skrip instalasi tidak dihitung."
       }
-    }
+    },
+    "show_all_steps": "Semua langkah penyiapan"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop dan NeoDesk Companion memakai semua yang ada di halaman ini. Klien RustDesk biasa hanya mendapat nama perusahaan.",
@@ -8671,7 +8682,8 @@
     "release_facts": "diimpor {date}, {count} penginstal, tanda tangan diperiksa",
     "release_facts_undated": "{count} penginstal, tanda tangan diperiksa",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Rilis Companion terbaru diimpor."
   },
   "pairing": {
     "title": "Kode pemasangan",
@@ -8795,7 +8807,10 @@
       "send": "Kirim",
       "sending": "Mengirim…",
       "mailed": "Dikirim ke {to}.",
-      "mail_failed": "Email tidak dapat dikirim. Tautan masih berfungsi."
+      "mail_failed": "Email tidak dapat dikirim. Tautan masih berfungsi.",
+      "commands_title": "Perintah instal satu baris",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS & Linux"
     },
     "public": {
       "join_title": "Siapkan dukungan jarak jauh di komputer ini",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "Klik Instal.",
       "welcome_step_3": "Selesai: mulai sekarang dukungan {company} dapat membantu Anda, dan Anda melihat saat seseorang terhubung.",
       "mac_steps_title": "Di Mac",
-      "link_from": "Tautan dari {host}"
+      "link_from": "Tautan dari {host}",
+      "install_command_disclosure": "Atau pasang dengan satu perintah",
+      "switch_to_desktop": "Butuh aplikasi teknisi? Unduh NeoDesk Desktop",
+      "switch_to_companion": "Kembali ke NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Permintaan tidak dapat dibaca.",
@@ -8935,7 +8953,8 @@
     "no_release": "Administrator Anda belum menyediakan NeoDesk Companion. Minta mereka mengimpor versi terbarunya di konsol, lalu muat ulang halaman ini.",
     "incomplete": "NeoDesk Companion sudah diimpor, tetapi beberapa filenya hilang. Minta administrator Anda mengimpor versi terbaru sekali lagi.",
     "load_failed": "Tidak bisa memuat penginstal.",
-    "footer": "Setelah instalasi, administrator Anda akan menjelaskan cara menghubungkan Companion ke server ini."
+    "footer": "Setelah instalasi, administrator Anda akan menjelaskan cara menghubungkan Companion ke server ini.",
+    "self_service_title": "Halaman unduhan mandiri"
   },
   "remote_viewer": {
     "mute": "Bisukan suara",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "Milik browser ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Tautan pemasangan",
+    "tab_invites": "Penyiapan cepat",
     "tab_manual": "Penyiapan manual",
     "invites_desc": "Undang satu komputer dengan tautan atau email. Komputer memasang NeoDesk dan bergabung ke server ini, sudah bernama dan berada di foldernya.",
     "invite_title": "Undang komputer",
-    "invite_note": "Tambah komputer membuat tautan undangan dan menampilkan undangan yang masih terbuka."
+    "invite_note": "Tambah komputer membuat tautan undangan dan menampilkan undangan yang masih terbuka.",
+    "tab_tokens": "Token perangkat",
+    "tab_pairing": "Kode pemasangan",
+    "tab_silent_install": "Pemasangan senyap Windows",
+    "tokens_view_label": "Token dan kode pemasangan",
+    "pair_existing_companion": "Pasangkan Companion yang sudah terpasang"
   },
   "password_link": {
     "unusable": "Tautan ini sudah tidak berfungsi. Tautan sudah dipakai atau kedaluwarsa. Minta tautan baru.",
@@ -10182,7 +10206,10 @@
       "server_error": "Terjadi masalah di server. Coba lagi.",
       "token_full": "Semua komputer yang diizinkan token peluncuran ini sudah bergabung. Naikkan batasnya di Pasang, Token Perangkat atau buat yang baru."
     },
-    "create_rollout": "Buat token peluncuran"
+    "create_rollout": "Buat token peluncuran",
+    "generate_rollout": "Buat perintah penerapan & penginstal",
+    "import_latest": "Impor rilis Companion terbaru",
+    "powershell_command": "Perintah instalasi senyap PowerShell"
   },
   "quick_support_companion": {
     "title": "Pertahankan NeoDesk di komputer",

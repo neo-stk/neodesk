@@ -45,7 +45,7 @@ const lan = (over: Partial<Parameters<typeof fromLan>[0]> = {}) =>
 		...over
 	});
 
-const pending = (id: string, created = '2026-11-08T09:00:00Z') =>
+const pending = (id: string, created = '2026-11-08T09:00:00Z', blocked = false) =>
 	fromPending({
 		device_id: id,
 		hostname: `h-${id}`,
@@ -53,7 +53,8 @@ const pending = (id: string, created = '2026-11-08T09:00:00Z') =>
 		version: '',
 		ip: '10.1.1.1',
 		ip_address: '',
-		created_at: created
+		created_at: created,
+		blocked
 	});
 
 const decision = (id: string, status: string, decided: string, actor = 'anna') =>
@@ -97,6 +98,8 @@ describe('rows from the two queues', () => {
 		expect(lan({ existing_device: device, status: 'approved' }).existing).toBeNull();
 		expect(lan().existing).toBeNull();
 		expect(pending('900200001').existing).toBeNull();
+		expect(pending('900200002', '2026-11-08T09:00:00Z', true).blocked).toBe(true);
+		expect(pending('900200003').blocked).toBe(false);
 	});
 
 	test('the Go server records its API key, not a person: no "by" then', () => {

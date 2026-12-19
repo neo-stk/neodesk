@@ -43,6 +43,9 @@ func Register(d *kit.Deps) {
 
 // RegisterWith adds the group's routes for a service the caller made.
 func RegisterWith(d *kit.Deps, svc *attestation.Service) {
+	if svc != nil {
+		d.ResetAttestationCache = svc.ResetCache
+	}
 	h := &handlers{
 		svc: svc,
 		log: d.Log.Child("ServerAttestation"),

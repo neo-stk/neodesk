@@ -67,7 +67,7 @@
     "fleet": "Schemalagda uppgifter",
     "scaling": "Reläservrar",
     "cross_platform": "Plattformsstöd",
-    "tokens": "Enhetstokens",
+    "tokens": "Token och koder",
     "organizations": "Organisationer",
     "policies": "Policyer",
     "attestation": "Enhetsverifiering",
@@ -87,7 +87,7 @@
     "client_branding": "Varumärke för klientappen",
     "companion": "NeoDesk Companion",
     "section_people": "Personer",
-    "section_rules": "Regler",
+    "section_rules": "Policyer och säkerhet",
     "section_support": "Support",
     "section_server": "Server",
     "server_status": "Status",
@@ -95,7 +95,7 @@
     "server_backups": "Säkerhetskopior",
     "server_config_files": "Konfigurationsfiler",
     "meshcentral": "MeshCentral",
-    "devices_add": "Installera",
+    "devices_add": "Lägg till enheter",
     "registrations_waiting": "{count} väntar",
     "recordings": "Inspelningar",
     "area_manage": "Hantera",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "Övervakning",
     "reports_and_log": "Rapporter och logg",
-    "look_and_brand": "Utseende och varumärke",
+    "look_and_brand": "Utseende",
     "mail_and_notifications": "E-post och aviseringar",
-    "device_options": "Enhetsalternativ",
+    "device_options": "Enhetsstandarder",
     "recording": "Inspelning",
-    "backup_and_updates": "Säkerhetskopiering och uppdateringar",
-    "log_forwarding": "Loggvidarebefordran"
+    "backup_and_updates": "Säkerhetskopior och uppdateringar",
+    "log_forwarding": "Loggvidarebefordran",
+    "section_automation": "Automatisering",
+    "integrations_and_mail": "Integrationer och e-post",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Logga in",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Widgetinställningar",
     "widget_title": "Titel",
     "widget_title_hint": "Lämna tomt för widgetens eget namn.",
-    "widget_width": "Bredd"
+    "widget_width": "Bredd",
+    "companion_first_hint": "Installera NeoDesk Companion på datorer du stöder med en enklickslänk eller starta en snabb supportsSession.",
+    "open_silent_rollout": "Tyst Windows-utrullning",
+    "manual_rustdesk_setup": "Manuell och RustDesk-inställning"
   },
   "devices": {
     "title": "Enheter",
@@ -433,7 +439,7 @@
     "new_id": "Nytt ID",
     "change_id_hint": "Endast 6-16 tecken, bokstäver, siffror, bindestreck och understreck",
     "change_id_stock_note": "NeoDesk Desktop och NeoDesk Companion tar själva över det nya ID:t. En vanlig RustDesk-klient behåller sitt gamla ID tills det nya anges i den för hand.",
-    "change_id_online_warn": "Enheten är online. Byt ID helst i RustDesk-klienten. Ändring i panelen behåller identiteten, men klienten måste anta det nya ID:t.",
+    "change_id_online_warn": "Enheten är online. Byt ID helst i RustDesk-klienten. Ändring i konsolen behåller identiteten, men klienten måste anta det nya ID:t.",
     "change_id_success": "Enhets-ID har ändrats",
     "id_length_error": "ID måste vara 6-16 tecken långt",
     "id_format_error": "ID kan bara innehålla bokstäver, siffror, bindestreck och understreck",
@@ -958,7 +964,7 @@
     "oidc_client_id": "Klient-ID",
     "oidc_client_secret": "Klienthemlighet",
     "oidc_redirect_url": "Omdirigera URL (återuppringning)",
-    "oidc_redirect_url_hint": "Måste matcha IdP exakt. Sökväg: /api/auth/oidc/callback (eller /api/oidc/callback). Föredra panelens publika URL — konsolen proxar callback till Go-API. API-portar (:21114 / :21121) fungerar också.",
+    "oidc_redirect_url_hint": "Måste matcha IdP exakt. Sökväg: /api/auth/oidc/callback (eller /api/oidc/callback). Föredra konsolens publika URL — konsolen proxar callback till Go-API. API-portar (:21114 / :21121) fungerar också.",
     "oidc_panel_url": "Konsolens adress",
     "oidc_panel_url_hint": "URL som operatörer använder för att öppna webbkonsolen (port 3375 eller reverse-proxy-värdnamn). Krävs för SSO-inloggning när OIDC-callback körs på Go API-porten.",
     "oidc_scopes": "Omfattningar",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Översikt",
     "access_section_devices": "Enheter",
     "access_section_registrations": "Registreringar",
-    "access_section_remote": "Fjärråtkomst",
+    "access_section_remote": "Fjärrsessioner",
     "access_section_users": "Användare",
     "access_section_organizations": "Organisationer",
     "access_section_folders": "Mappar",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Flotta",
     "access_section_chat": "Chatt",
-    "access_section_activity": "Aktivitet",
+    "access_section_activity": "Appanvändning",
     "access_section_automation": "Automatisering",
     "access_section_files": "Filöverföring",
     "access_section_network": "Nätverk",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "Kan se enheters säkerhetsdata",
     "can_device_respond": "Kan avsluta sessioner, låsa enheter och skicka meddelanden till dem",
     "can_device_isolate": "Kan isolera enheter från nätverket",
-    "can_wazuh_manage": "Kan hantera Wazuh-anslutningarna i sina organisationer"
+    "can_wazuh_manage": "Kan hantera Wazuh-anslutningarna i sina organisationer",
+    "access_section_security_audit": "Granskningslogg och händelser",
+    "access_section_server_management": "Serverstatus"
   },
   "folders": {
     "title": "Mappar",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "Lägger till den i listan ovan, markerad.",
     "field_reporting_how_often": "Hur ofta den rapporterar",
     "approve_sheet_desc": "Enheten får serverinställningarna och kan ansluta. Namn, mapp, taggar och grupper kan ändras senare.",
-    "field_groups_hint": "Valfritt. En grupp avgör vem som kan se enheten och vilka åtkomstregler som gäller för den."
+    "field_groups_hint": "Valfritt. En grupp avgör vem som kan se enheten och vilka åtkomstregler som gäller för den.",
+    "blocked_mark": "Tidigare blockerad",
+    "blocked_hint": "Detta enhets-ID har tidigare återkallats eller blockerats. Godkännande tar bort blockeringen."
   },
   "backup": {
     "stat_users": "Användare",
@@ -8387,7 +8397,7 @@
     "enabled_label": "Aktiverad",
     "share_link": "Gäst skrivbordslänk",
     "share_link_title": "Skapa gäst skrivbordslänk",
-    "share_link_hint": "Tidsbegränsad endast-visning-länk. Mottagare kan öppna fjärrskrivbord utan panelkonto.",
+    "share_link_hint": "Tidsbegränsad endast-visning-länk. Mottagare kan öppna fjärrskrivbord utan konsolkonto.",
     "share_ttl": "Giltig i (minuter)",
     "share_url": "Delnings-URL",
     "share_create": "Skapa länk",
@@ -8528,7 +8538,8 @@
         "title": "Skapa en säkerhetskopia",
         "hint": "Den innehåller serverns nyckel. Utan nyckeln måste varje dator konfigureras igen. En säkerhetskopia under Inställningar, Säkerhetskopiering och uppdateringar, Säkerhetskopior bockar av steget, för hand eller enligt schema; installationsskriptets säkerhetskopior räknas inte."
       }
-    }
+    },
+    "show_all_steps": "Alla inställningssteg"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop och NeoDesk Companion använder allt på den här sidan. Vanliga RustDesk-klienter får bara företagsnamnet.",
@@ -8671,7 +8682,8 @@
     "release_facts": "importerad {date}, {count} installationsprogram, signatur kontrollerad",
     "release_facts_undated": "{count} installationsprogram, signatur kontrollerad",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Senaste Companion-versionen importerades."
   },
   "pairing": {
     "title": "Parkopplingskod",
@@ -8795,7 +8807,10 @@
       "send": "Skicka",
       "sending": "Skickar…",
       "mailed": "Skickat till {to}.",
-      "mail_failed": "Det gick inte att skicka mejlet. Länken fungerar fortfarande."
+      "mail_failed": "Det gick inte att skicka mejlet. Länken fungerar fortfarande.",
+      "commands_title": "Enrads installationskommando",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS och Linux"
     },
     "public": {
       "join_title": "Konfigurera fjärrsupport på den här datorn",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "Klicka på Installera.",
       "welcome_step_3": "Klart: supporten hos {company} kan hjälpa dig från och med nu, och du ser när någon ansluter.",
       "mac_steps_title": "På en Mac",
-      "link_from": "Länk från {host}"
+      "link_from": "Länk från {host}",
+      "install_command_disclosure": "Eller installera med ett kommando",
+      "switch_to_desktop": "Behöver du teknikerappen? Ladda ner NeoDesk Desktop",
+      "switch_to_companion": "Byt tillbaka till NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Förfrågan kunde inte läsas.",
@@ -8935,7 +8953,8 @@
     "no_release": "Din administratör har inte gjort NeoDesk Companion tillgänglig än. Be administratören importera den senaste versionen i konsolen och ladda sedan om den här sidan.",
     "incomplete": "NeoDesk Companion har importerats, men några av dess filer saknas. Be din administratör att importera den senaste versionen igen.",
     "load_failed": "Det gick inte att läsa in installationsprogrammen.",
-    "footer": "Efter installationen förklarar din administratör hur du ansluter Companion till den här servern."
+    "footer": "Efter installationen förklarar din administratör hur du ansluter Companion till den här servern.",
+    "self_service_title": "Självbetjäningssida för nedladdning"
   },
   "remote_viewer": {
     "mute": "Stäng av ljud",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "Webbläsarens ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Installationslänkar",
+    "tab_invites": "Snabbkonfiguration",
     "tab_manual": "Manuell konfiguration",
     "invites_desc": "Bjud in en dator med en länk eller ett mejl. Datorn installerar NeoDesk och ansluter till den här servern, namngiven och i sin mapp.",
     "invite_title": "Bjud in en dator",
-    "invite_note": "Lägg till en dator skapar en inbjudningslänk och listar inbjudningarna som fortfarande är öppna."
+    "invite_note": "Lägg till en dator skapar en inbjudningslänk och listar inbjudningarna som fortfarande är öppna.",
+    "tab_tokens": "Enhetstoken",
+    "tab_pairing": "Parkopplingskoder",
+    "tab_silent_install": "Tyst Windows-utrullning",
+    "tokens_view_label": "Token och parkopplingskoder",
+    "pair_existing_companion": "Parkoppla en redan installerad Companion"
   },
   "password_link": {
     "unusable": "Den här länken fungerar inte längre. Den har redan använts eller gått ut. Be om en ny.",
@@ -10182,7 +10206,10 @@
       "server_error": "Något gick fel på servern. Försök igen.",
       "token_full": "Alla datorer som den här utrullningstoken tillåter har anslutit. Höj gränsen under Installera, Enhetstokens eller skapa en ny."
     },
-    "create_rollout": "Skapa utrullningstoken"
+    "create_rollout": "Skapa utrullningstoken",
+    "generate_rollout": "Skapa utrullningskommando och installationsprogram",
+    "import_latest": "Importera senaste Companion-versionen",
+    "powershell_command": "PowerShell-kommando för tyst installation"
   },
   "quick_support_companion": {
     "title": "Behåll NeoDesk på datorn",
@@ -10352,7 +10379,7 @@
     "terminal_desc": "Ett skal på den här servern, som det konto den anger",
     "invalid_user": "Skriv ett kontonamn som ops, utan mellanslag.",
     "invite_name": "Server",
-    "add_tab": "Server",
+    "add_tab": "Servrar",
     "password_asked": "Den här enheten ber om sitt lösenord för ett skal.",
     "password_wrong": "Enhetens lösenord är fel. Försök igen.",
     "root_not_allowed": "Den här datorn kör inte ett skal som root. Anslut den igen med --shell-user root för att tillåta det.",

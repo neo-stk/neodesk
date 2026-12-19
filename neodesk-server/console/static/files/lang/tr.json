@@ -67,7 +67,7 @@
     "fleet": "Zamanlanmış görevler",
     "scaling": "Aktarma sunucuları",
     "cross_platform": "Platform desteği",
-    "tokens": "Cihaz Jetonları",
+    "tokens": "Belirteçler ve kodlar",
     "organizations": "Organizasyonlar",
     "policies": "Politikalar",
     "attestation": "Cihaz doğrulama",
@@ -87,7 +87,7 @@
     "client_branding": "İstemci uygulaması markası",
     "companion": "NeoDesk Companion",
     "section_people": "Kişiler",
-    "section_rules": "Kurallar",
+    "section_rules": "İlkeler ve güvenlik",
     "section_support": "Destek",
     "section_server": "Sunucu",
     "server_status": "Durum",
@@ -95,7 +95,7 @@
     "server_backups": "Yedekler",
     "server_config_files": "Yapılandırma dosyaları",
     "meshcentral": "MeshCentral",
-    "devices_add": "Kurulum",
+    "devices_add": "Cihaz ekle",
     "registrations_waiting": "{count} bekliyor",
     "recordings": "Kayıtlar",
     "area_manage": "Yönet",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "İzleme",
     "reports_and_log": "Raporlar ve günlük",
-    "look_and_brand": "Görünüm ve marka",
+    "look_and_brand": "Görünüm",
     "mail_and_notifications": "E-posta ve bildirimler",
-    "device_options": "Cihaz seçenekleri",
+    "device_options": "Cihaz varsayılanları",
     "recording": "Kayıt",
-    "backup_and_updates": "Yedekleme ve güncellemeler",
-    "log_forwarding": "Günlük yönlendirme"
+    "backup_and_updates": "Yedekler ve güncellemeler",
+    "log_forwarding": "Günlük yönlendirme",
+    "section_automation": "Otomasyon",
+    "integrations_and_mail": "Entegrasyonlar ve e-posta",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Oturum aç",
@@ -393,7 +396,10 @@
     "widget_settings_title": "Widget ayarları",
     "widget_title": "Başlık",
     "widget_title_hint": "Widget'ın kendi adı için boş bırakın.",
-    "widget_width": "Genişlik"
+    "widget_width": "Genişlik",
+    "companion_first_hint": "Destek verdiğiniz bilgisayarlara tek tıkla kurulum bağlantısıyla NeoDesk Companion kurun veya anında hızlı destek oturumu başlatın.",
+    "open_silent_rollout": "Sessiz Windows dağıtımı",
+    "manual_rustdesk_setup": "El ile ve RustDesk kurulumu"
   },
   "devices": {
     "title": "Cihazlar",
@@ -433,7 +439,7 @@
     "new_id": "Yeni ID",
     "change_id_hint": "Yalnızca 6-16 karakter, harf, rakam, tire ve alt çizgi",
     "change_id_stock_note": "NeoDesk Desktop ve NeoDesk Companion yeni ID'yi kendiliğinden alır. Standart bir RustDesk istemcisi, yeni ID elle girilene kadar eski ID'sini korur.",
-    "change_id_online_warn": "Cihaz çevrimiçi. Mümkünse ID'yi RustDesk istemcisinde değiştirin. Panel değişikliği kimliği korur, ancak istemci yeni ID'yi benimsemelidir.",
+    "change_id_online_warn": "Cihaz çevrimiçi. Mümkünse ID'yi RustDesk istemcisinde değiştirin. Konsol değişikliği kimliği korur, ancak istemci yeni ID'yi benimsemelidir.",
     "change_id_success": "Cihaz kimliği başarıyla değiştirildi",
     "id_length_error": "Kimlik 6-16 karakter uzunluğunda olmalıdır",
     "id_format_error": "Kimlik yalnızca harf, rakam, tire ve alt çizgi içerebilir",
@@ -958,7 +964,7 @@
     "oidc_client_id": "Müşteri Kimliği",
     "oidc_client_secret": "Müşteri Sırrı",
     "oidc_redirect_url": "URL'yi yönlendir (Geri arama)",
-    "oidc_redirect_url_hint": "IdP ile tam eşleşmelidir. Yol: /api/auth/oidc/callback (veya /api/oidc/callback). Panel genel URL'sini tercih edin — konsol callback'i Go API'ye iletir. API portları (:21114 / :21121) de çalışır.",
+    "oidc_redirect_url_hint": "IdP ile tam eşleşmelidir. Yol: /api/auth/oidc/callback (veya /api/oidc/callback). Konsol genel URL'sini tercih edin — konsol callback'i Go API'ye iletir. API portları (:21114 / :21121) de çalışır.",
     "oidc_panel_url": "Konsol adresi",
     "oidc_panel_url_hint": "Operatörlerin web konsolunu açmak için kullandığı URL (3375 portu veya reverse proxy ana bilgisayar adı). OIDC geri araması Go API portunda çalıştığında SSO girişi için gereklidir.",
     "oidc_scopes": "Kapsamlar",
@@ -2286,8 +2292,8 @@
     "action_totp_recovery_codes": "Yeni kurtarma kodları oluşturuldu",
     "action_totp_unavailable": "İki adımlı oturum açma kullanılamıyor",
     "action_two_factor_policy_changed": "İki adımlı oturum açma zorunluluğu değiştirildi",
-    "action_user_access_policy_updated": "Panel erişimi değiştirildi",
-    "action_user_group_access_policy_updated": "Bir kullanıcı grubunun panel erişimi değiştirildi",
+    "action_user_access_policy_updated": "Konsol erişimi değiştirildi",
+    "action_user_group_access_policy_updated": "Bir kullanıcı grubunun konsol erişimi değiştirildi",
     "action_user_group_created": "Kullanıcı grubu oluşturuldu",
     "action_user_group_deleted": "Kullanıcı grubu silindi",
     "action_user_group_updated": "Kullanıcı grubu değiştirildi",
@@ -2959,7 +2965,7 @@
     "access_feature_hint_privacy_mode": "Cihazda NeoDesk Desktop, NeoDesk Companion veya RustDesk 1.4.7 ya da üstü gerekir.",
     "access_load_failed": "Panel erişimi yüklenemedi.",
     "access_saved": "Panel erişimi kaydedildi.",
-    "access_keep_own_write": "Kişiler için kendi yazma erişiminizi kaldıramazsınız: aksi halde panel erişimini artık değiştiremezsiniz.",
+    "access_keep_own_write": "Kişiler için kendi yazma erişiminizi kaldıramazsınız: aksi halde konsol erişimini artık değiştiremezsiniz.",
     "access_none": "Yok",
     "access_read": "Okuma",
     "access_write": "Tam",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Pano",
     "access_section_devices": "Cihazlar",
     "access_section_registrations": "Kayıtlar",
-    "access_section_remote": "Uzaktan erişim",
+    "access_section_remote": "Uzak oturumlar",
     "access_section_users": "Kullanıcılar",
     "access_section_organizations": "Kuruluşlar",
     "access_section_folders": "Klasörler",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Filo",
     "access_section_chat": "Sohbet",
-    "access_section_activity": "Etkinlik",
+    "access_section_activity": "Uygulama kullanımı",
     "access_section_automation": "Otomasyon",
     "access_section_files": "Dosya aktarımı",
     "access_section_network": "Ağ",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "Cihazların güvenlik verilerini görebilir",
     "can_device_respond": "Oturumları sonlandırabilir, cihazları kilitleyebilir ve cihazlara mesaj gönderebilir",
     "can_device_isolate": "Cihazları ağdan yalıtabilir",
-    "can_wazuh_manage": "Kendi kuruluşlarının Wazuh bağlantılarını yönetebilir"
+    "can_wazuh_manage": "Kendi kuruluşlarının Wazuh bağlantılarını yönetebilir",
+    "access_section_security_audit": "Denetim günlüğü ve olaylar",
+    "access_section_server_management": "Sunucu durumu"
   },
   "folders": {
     "title": "Klasörler",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "Yukarıdaki listeye işaretli olarak ekler.",
     "field_reporting_how_often": "Ne sıklıkla rapor verir",
     "approve_sheet_desc": "Cihaz sunucu ayarlarını alır ve bağlanabilir. Ad, klasör, etiketler ve gruplar daha sonra değiştirilebilir.",
-    "field_groups_hint": "İsteğe bağlı. Grup, cihazı kimin görebileceğini ve hangi erişim kurallarının uygulanacağını belirler."
+    "field_groups_hint": "İsteğe bağlı. Grup, cihazı kimin görebileceğini ve hangi erişim kurallarının uygulanacağını belirler.",
+    "blocked_mark": "Önceden engellenmiş",
+    "blocked_hint": "Bu cihaz kimliği daha önce iptal edilmiş veya engellenmişti. Bu isteği onaylamak engeli kaldırır."
   },
   "backup": {
     "stat_users": "Kullanıcılar",
@@ -8387,7 +8397,7 @@
     "enabled_label": "Etkin",
     "share_link": "Misafir masaüstü bağlantısı",
     "share_link_title": "Misafir masaüstü bağlantısı oluştur",
-    "share_link_hint": "Süre sınırlı yalnızca görüntüleme bağlantısı. Alıcılar panel hesabı olmadan uzak masaüstünü açabilir.",
+    "share_link_hint": "Süre sınırlı yalnızca görüntüleme bağlantısı. Alıcılar konsol hesabı olmadan uzak masaüstünü açabilir.",
     "share_ttl": "Geçerlilik (dakika)",
     "share_url": "Paylaşım URL",
     "share_create": "Bağlantı oluştur",
@@ -8528,7 +8538,8 @@
         "title": "Yedek oluştur",
         "hint": "Sunucunun anahtarını içerir. Anahtar olmadan her bilgisayarın yeniden kurulması gerekir. Bu adımı Ayarlar, Yedekleme ve güncellemeler, Yedekler altında elle ya da zamanlanmış olarak alınan bir yedek tamamlar; kurulum betiğinin yedekleri sayılmaz."
       }
-    }
+    },
+    "show_all_steps": "Tüm kurulum adımları"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop ve NeoDesk Companion bu sayfadaki her şeyi kullanır. Standart RustDesk istemcileri yalnızca şirket adını alır.",
@@ -8671,7 +8682,8 @@
     "release_facts": "{date} tarihinde içe aktarıldı, {count} yükleyici, imza kontrol edildi",
     "release_facts_undated": "{count} yükleyici, imza kontrol edildi",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "En son Companion sürümü içe aktarıldı."
   },
   "pairing": {
     "title": "Eşleştirme kodu",
@@ -8795,7 +8807,10 @@
       "send": "Gönder",
       "sending": "Gönderiliyor…",
       "mailed": "{to} adresine gönderildi.",
-      "mail_failed": "E-posta gönderilemedi. Bağlantı hâlâ çalışıyor."
+      "mail_failed": "E-posta gönderilemedi. Bağlantı hâlâ çalışıyor.",
+      "commands_title": "Tek satırlık kurulum komutu",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS ve Linux"
     },
     "public": {
       "join_title": "Bu bilgisayarda uzaktan desteği kurun",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "Yükle'ye tıklayın.",
       "welcome_step_3": "Tamam: {company} desteği artık size yardımcı olabilir ve biri bağlandığında bunu görürsünüz.",
       "mac_steps_title": "Mac'te",
-      "link_from": "{host} adresinden bağlantı"
+      "link_from": "{host} adresinden bağlantı",
+      "install_command_disclosure": "Veya tek komutla kur",
+      "switch_to_desktop": "Teknisyen uygulaması mı gerekiyor? NeoDesk Desktop indir",
+      "switch_to_companion": "NeoDesk Companion'a geri dön"
     },
     "errors": {
       "invalid_body": "İstek okunamadı.",
@@ -8935,7 +8953,8 @@
     "no_release": "Yöneticiniz NeoDesk Companion'ı henüz yayımlamadı. Konsolda en son sürümü içe aktarmasını isteyin, ardından bu sayfayı yeniden yükleyin.",
     "incomplete": "NeoDesk Companion içe aktarıldı ancak bazı dosyaları eksik. Yöneticinizden en son sürümü yeniden içe aktarmasını isteyin.",
     "load_failed": "Yükleyiciler yüklenemedi.",
-    "footer": "Kurulumdan sonra yöneticiniz Companion'ı bu sunucuya nasıl bağlayacağınızı size anlatır."
+    "footer": "Kurulumdan sonra yöneticiniz Companion'ı bu sunucuya nasıl bağlayacağınızı size anlatır.",
+    "self_service_title": "Self servis indirme sayfası"
   },
   "remote_viewer": {
     "mute": "Sesi kapat",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "Tarayıcınınki ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Kurulum bağlantıları",
+    "tab_invites": "Hızlı kurulum",
     "tab_manual": "Elle kurulum",
     "invites_desc": "Bir bilgisayarı bağlantı veya e-postayla davet edin. Bilgisayar NeoDesk'i kurar ve bu sunucuya adlandırılmış ve klasöründe olarak katılır.",
     "invite_title": "Bilgisayar davet et",
-    "invite_note": "Bilgisayar ekle bir davet bağlantısı oluşturur ve hâlâ açık olan davetleri listeler."
+    "invite_note": "Bilgisayar ekle bir davet bağlantısı oluşturur ve hâlâ açık olan davetleri listeler.",
+    "tab_tokens": "Cihaz belirteçleri",
+    "tab_pairing": "Eşleştirme kodları",
+    "tab_silent_install": "Sessiz Windows dağıtımı",
+    "tokens_view_label": "Belirteçler ve eşleştirme kodları",
+    "pair_existing_companion": "Zaten yüklü bir Companion eşleştir"
   },
   "password_link": {
     "unusable": "Bu bağlantı artık çalışmıyor. Zaten kullanıldı ya da süresi doldu. Yeni bir bağlantı isteyin.",
@@ -10182,7 +10206,10 @@
       "server_error": "Sunucuda bir sorun oluştu. Yeniden deneyin.",
       "token_full": "Bu dağıtım jetonunun izin verdiği tüm bilgisayarlar katıldı. Sınırını Kurulum, Cihaz Jetonları altında yükseltin veya yeni bir jeton oluşturun."
     },
-    "create_rollout": "Dağıtım jetonu oluştur"
+    "create_rollout": "Dağıtım jetonu oluştur",
+    "generate_rollout": "Dağıtım komutu ve yükleyici oluştur",
+    "import_latest": "En son Companion sürümünü içe aktar",
+    "powershell_command": "PowerShell sessiz kurulum komutu"
   },
   "quick_support_companion": {
     "title": "NeoDesk'i bilgisayarda tut",
@@ -10352,7 +10379,7 @@
     "terminal_desc": "Bu sunucuda, belirttiği hesapla bir kabuk",
     "invalid_user": "ops gibi boşluksuz bir hesap adı yazın.",
     "invite_name": "Sunucu",
-    "add_tab": "Sunucu",
+    "add_tab": "Sunucular",
     "password_asked": "Bu cihaz bir kabuk için parolasını istiyor.",
     "password_wrong": "Cihaz parolası yanlış. Tekrar deneyin.",
     "root_not_allowed": "Bu bilgisayar root olarak kabuk çalıştırmıyor. İzin vermek için --shell-user root ile yeniden katın.",

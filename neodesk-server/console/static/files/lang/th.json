@@ -67,7 +67,7 @@
     "fleet": "งานที่กำหนดเวลาไว้",
     "scaling": "เซิร์ฟเวอร์รีเลย์",
     "cross_platform": "การรองรับแพลตฟอร์ม",
-    "tokens": "โทเค็นอุปกรณ์",
+    "tokens": "โทเค็นและรหัส",
     "organizations": "องค์กรต่างๆ",
     "policies": "นโยบาย",
     "attestation": "การยืนยันอุปกรณ์",
@@ -87,7 +87,7 @@
     "client_branding": "แบรนด์ของแอปไคลเอนต์",
     "companion": "NeoDesk Companion",
     "section_people": "บุคคล",
-    "section_rules": "กฎ",
+    "section_rules": "นโยบายและความปลอดภัย",
     "section_support": "การช่วยเหลือ",
     "section_server": "เซิร์ฟเวอร์",
     "server_status": "สถานะ",
@@ -95,7 +95,7 @@
     "server_backups": "ข้อมูลสำรอง",
     "server_config_files": "ไฟล์การกำหนดค่า",
     "meshcentral": "MeshCentral",
-    "devices_add": "ติดตั้ง",
+    "devices_add": "เพิ่มอุปกรณ์",
     "registrations_waiting": "รอ {count} รายการ",
     "recordings": "การบันทึก",
     "area_manage": "จัดการ",
@@ -108,12 +108,15 @@
     "tab_companion": "Companion",
     "monitoring": "การติดตาม",
     "reports_and_log": "รายงานและบันทึก",
-    "look_and_brand": "รูปลักษณ์และแบรนด์",
+    "look_and_brand": "รูปลักษณ์",
     "mail_and_notifications": "อีเมลและการแจ้งเตือน",
-    "device_options": "ตัวเลือกอุปกรณ์",
+    "device_options": "ค่าเริ่มต้นอุปกรณ์",
     "recording": "การบันทึก",
     "backup_and_updates": "การสำรองข้อมูลและการอัปเดต",
-    "log_forwarding": "การส่งต่อบันทึก"
+    "log_forwarding": "การส่งต่อบันทึก",
+    "section_automation": "การทำงานอัตโนมัติ",
+    "integrations_and_mail": "การเชื่อมต่อและอีเมล",
+    "iot": "IoT"
   },
   "auth": {
     "login": "ลงชื่อเข้าใช้",
@@ -393,7 +396,10 @@
     "widget_settings_title": "การตั้งค่าวิดเจ็ต",
     "widget_title": "ชื่อ",
     "widget_title_hint": "เว้นว่างไว้เพื่อใช้ชื่อของวิดเจ็ตเอง",
-    "widget_width": "ความกว้าง"
+    "widget_width": "ความกว้าง",
+    "companion_first_hint": "ติดตั้ง NeoDesk Companion บนเครื่องที่ดูแลด้วยลิงก์คลิกเดียว หรือเริ่มเซสชันช่วยเหลือด่วนทันที",
+    "open_silent_rollout": "ติดตั้ง Windows แบบเงียบ",
+    "manual_rustdesk_setup": "ตั้งค่าด้วยตนเองและ RustDesk"
   },
   "devices": {
     "title": "อุปกรณ์",
@@ -433,7 +439,7 @@
     "new_id": "ID ใหม่",
     "change_id_hint": "อักขระ 6-16 ตัว ตัวอักษร ตัวเลข ขีดกลาง และขีดล่างเท่านั้น",
     "change_id_stock_note": "NeoDesk Desktop และ NeoDesk Companion จะใช้ ID ใหม่เอง ส่วนไคลเอนต์ RustDesk ทั่วไปจะใช้ ID เดิมต่อไปจนกว่าจะตั้ง ID ใหม่ในไคลเอนต์ด้วยตนเอง",
-    "change_id_online_warn": "อุปกรณ์ออนไลน์ ควรเปลี่ยน ID ในไคลเอนต์ RustDesk การเปลี่ยนในแผงควบคุมยังคงตัวตนเดิม แต่ไคลเอนต์ต้องใช้ ID ใหม่",
+    "change_id_online_warn": "อุปกรณ์ออนไลน์ ควรเปลี่ยน ID ในไคลเอนต์ RustDesk การเปลี่ยนในคอนโซลยังคงตัวตนเดิม แต่ไคลเอนต์ต้องใช้ ID ใหม่",
     "change_id_success": "เปลี่ยนรหัสอุปกรณ์เรียบร้อยแล้ว",
     "id_length_error": "รหัสต้องมีความยาว 6-16 ตัวอักษร",
     "id_format_error": "รหัสมีได้เฉพาะตัวอักษร ตัวเลข ขีดกลาง และขีดล่างเท่านั้น",
@@ -958,7 +964,7 @@
     "oidc_client_id": "รหัสไคลเอนต์",
     "oidc_client_secret": "รหัสลับไคลเอนต์",
     "oidc_redirect_url": "URL เปลี่ยนเส้นทาง (callback)",
-    "oidc_redirect_url_hint": "ต้องตรงกับ IdP ทุกประการ เส้นทาง: /api/auth/oidc/callback (หรือ /api/oidc/callback) แนะนำ URL สาธารณะของแผง — คอนโซลจะพร็อกซี callback ไปยัง Go API พอร์ต API (:21114 / :21121) ก็ใช้ได้",
+    "oidc_redirect_url_hint": "ต้องตรงกับ IdP ทุกประการ เส้นทาง: /api/auth/oidc/callback (หรือ /api/oidc/callback) แนะนำ URL สาธารณะของคอนโซล — คอนโซลจะพร็อกซี callback ไปยัง Go API พอร์ต API (:21114 / :21121) ก็ใช้ได้",
     "oidc_panel_url": "ที่อยู่คอนโซล",
     "oidc_panel_url_hint": "URL ที่ผู้ดำเนินการใช้เปิดคอนโซลเว็บ (พอร์ต 3375 หรือชื่อโฮสต์ reverse proxy) จำเป็นสำหรับการเข้าสู่ระบบ SSO เมื่อ OIDC callback ทำงานบนพอร์ต Go API",
     "oidc_scopes": "ขอบเขต",
@@ -2286,8 +2292,8 @@
     "action_totp_recovery_codes": "สร้างรหัสกู้คืนชุดใหม่แล้ว",
     "action_totp_unavailable": "การลงชื่อเข้าใช้แบบสองขั้นตอนใช้ไม่ได้",
     "action_two_factor_policy_changed": "เปลี่ยนข้อกำหนดการลงชื่อเข้าใช้แบบสองขั้นตอนแล้ว",
-    "action_user_access_policy_updated": "เปลี่ยนสิทธิ์เข้าถึงแผงควบคุมแล้ว",
-    "action_user_group_access_policy_updated": "เปลี่ยนสิทธิ์เข้าถึงแผงควบคุมของกลุ่มผู้ใช้แล้ว",
+    "action_user_access_policy_updated": "เปลี่ยนสิทธิ์เข้าถึงคอนโซลแล้ว",
+    "action_user_group_access_policy_updated": "เปลี่ยนสิทธิ์เข้าถึงคอนโซลของกลุ่มผู้ใช้แล้ว",
     "action_user_group_created": "สร้างกลุ่มผู้ใช้แล้ว",
     "action_user_group_deleted": "ลบกลุ่มผู้ใช้แล้ว",
     "action_user_group_updated": "เปลี่ยนกลุ่มผู้ใช้แล้ว",
@@ -2959,7 +2965,7 @@
     "access_feature_hint_privacy_mode": "ต้องมี NeoDesk Desktop, NeoDesk Companion หรือ RustDesk 1.4.7 ขึ้นไปบนอุปกรณ์",
     "access_load_failed": "โหลดสิทธิ์เข้าถึงแผงควบคุมไม่ได้",
     "access_saved": "บันทึกสิทธิ์เข้าถึงแผงควบคุมแล้ว",
-    "access_keep_own_write": "คุณเอาสิทธิ์เขียนของตัวเองในบุคคลออกไม่ได้ เพราะจะเปลี่ยนสิทธิ์เข้าถึงแผงควบคุมไม่ได้อีก",
+    "access_keep_own_write": "คุณเอาสิทธิ์เขียนของตัวเองในบุคคลออกไม่ได้ เพราะจะเปลี่ยนสิทธิ์เข้าถึงคอนโซลไม่ได้อีก",
     "access_none": "ไม่มี",
     "access_read": "อ่าน",
     "access_write": "เต็ม",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "แดชบอร์ด",
     "access_section_devices": "อุปกรณ์",
     "access_section_registrations": "การลงทะเบียน",
-    "access_section_remote": "การเข้าถึงระยะไกล",
+    "access_section_remote": "เซสชันระยะไกล",
     "access_section_users": "ผู้ใช้",
     "access_section_organizations": "องค์กร",
     "access_section_folders": "โฟลเดอร์",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "ฝูงบิน",
     "access_section_chat": "แชท",
-    "access_section_activity": "กิจกรรม",
+    "access_section_activity": "การใช้งานแอป",
     "access_section_automation": "ระบบอัตโนมัติ",
     "access_section_files": "การถ่ายโอนไฟล์",
     "access_section_network": "เครือข่าย",
@@ -3500,7 +3506,9 @@
     "can_device_security_view": "ดูข้อมูลความปลอดภัยของอุปกรณ์ได้",
     "can_device_respond": "สามารถยุติเซสชัน ล็อกอุปกรณ์ และส่งข้อความไปยังอุปกรณ์ได้",
     "can_device_isolate": "สามารถแยกอุปกรณ์ออกจากเครือข่ายได้",
-    "can_wazuh_manage": "จัดการการเชื่อมต่อ Wazuh ขององค์กรตนเองได้"
+    "can_wazuh_manage": "จัดการการเชื่อมต่อ Wazuh ขององค์กรตนเองได้",
+    "access_section_security_audit": "บันทึกการตรวจสอบและเหตุการณ์",
+    "access_section_server_management": "สถานะเซิร์ฟเวอร์"
   },
   "folders": {
     "title": "โฟลเดอร์",
@@ -5050,7 +5058,9 @@
     "field_tag_add_hint": "เพิ่มลงในรายการด้านบนและเลือกไว้",
     "field_reporting_how_often": "ความถี่ในการรายงาน",
     "approve_sheet_desc": "อุปกรณ์จะได้รับการตั้งค่าเซิร์ฟเวอร์และเชื่อมต่อได้ ชื่อ โฟลเดอร์ แท็ก และกลุ่มเปลี่ยนภายหลังได้",
-    "field_groups_hint": "ไม่บังคับ กลุ่มจะกำหนดว่าใครเห็นอุปกรณ์ได้และกฎการเข้าถึงใดที่ใช้กับอุปกรณ์"
+    "field_groups_hint": "ไม่บังคับ กลุ่มจะกำหนดว่าใครเห็นอุปกรณ์ได้และกฎการเข้าถึงใดที่ใช้กับอุปกรณ์",
+    "blocked_mark": "ถูกบล็อกก่อนหน้านี้",
+    "blocked_hint": "ID อุปกรณ์นี้เคยถูกเพิกถอนหรือบล็อก การอนุมัติคำขอนี้จะปลดบล็อก"
   },
   "backup": {
     "stat_users": "ผู้ใช้",
@@ -8387,7 +8397,7 @@
     "enabled_label": "เปิดใช้",
     "share_link": "ลิงก์เดสก์ท็อปสำหรับผู้เยี่ยมชม",
     "share_link_title": "สร้างลิงก์เดสก์ท็อปสำหรับผู้เยี่ยมชม",
-    "share_link_hint": "ลิงก์ดูอย่างเดียวมีเวลาจำกัด ผู้รับสามารถเปิดเดสก์ท็อประยะไกลโดยไม่ต้องมีบัญชีแผงควบคุม",
+    "share_link_hint": "ลิงก์ดูอย่างเดียวมีเวลาจำกัด ผู้รับสามารถเปิดเดสก์ท็อประยะไกลโดยไม่ต้องมีบัญชีคอนโซล",
     "share_ttl": "ใช้ได้ (นาที)",
     "share_url": "URL แชร์",
     "share_create": "สร้างลิงก์",
@@ -8528,7 +8538,8 @@
         "title": "สร้างข้อมูลสำรอง",
         "hint": "ข้อมูลสำรองมีคีย์ของเซิร์ฟเวอร์ หากไม่มีคีย์ คอมพิวเตอร์ทุกเครื่องต้องตั้งค่าใหม่ ขั้นตอนนี้จะเสร็จเมื่อมีข้อมูลสำรองจาก การตั้งค่า, การสำรองข้อมูลและการอัปเดต, ข้อมูลสำรอง ทั้งแบบทำเองหรือตามกำหนดเวลา ข้อมูลสำรองจากสคริปต์ติดตั้งไม่นับ"
       }
-    }
+    },
+    "show_all_steps": "ขั้นตอนการตั้งค่าทั้งหมด"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop และ NeoDesk Companion ใช้ทุกอย่างในหน้านี้ ไคลเอนต์ RustDesk ทั่วไปได้รับเฉพาะชื่อบริษัท",
@@ -8671,7 +8682,8 @@
     "release_facts": "นำเข้าเมื่อ {date}, ตัวติดตั้ง {count} รายการ, ตรวจสอบลายเซ็นแล้ว",
     "release_facts_undated": "ตัวติดตั้ง {count} รายการ, ตรวจสอบลายเซ็นแล้ว",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "นำเข้า Companion รุ่นล่าสุดแล้ว"
   },
   "pairing": {
     "title": "รหัสจับคู่",
@@ -8795,7 +8807,10 @@
       "send": "ส่ง",
       "sending": "กำลังส่ง…",
       "mailed": "ส่งถึง {to} แล้ว",
-      "mail_failed": "ส่งอีเมลไม่ได้ ลิงก์ยังใช้ได้อยู่"
+      "mail_failed": "ส่งอีเมลไม่ได้ ลิงก์ยังใช้ได้อยู่",
+      "commands_title": "คำสั่งติดตั้งบรรทัดเดียว",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS และ Linux"
     },
     "public": {
       "join_title": "ตั้งค่าการสนับสนุนระยะไกลบนคอมพิวเตอร์เครื่องนี้",
@@ -8860,7 +8875,10 @@
       "welcome_step_2": "คลิก ติดตั้ง",
       "welcome_step_3": "เสร็จแล้ว: ฝ่ายซัพพอร์ตของ {company} ช่วยเหลือคุณได้ตั้งแต่นี้ไป และคุณจะเห็นเมื่อมีคนเชื่อมต่อ",
       "mac_steps_title": "บน Mac",
-      "link_from": "ลิงก์จาก {host}"
+      "link_from": "ลิงก์จาก {host}",
+      "install_command_disclosure": "หรือติดตั้งด้วยคำสั่งเดียว",
+      "switch_to_desktop": "ต้องการแอปช่างเทคนิคหรือไม่? ดาวน์โหลด NeoDesk Desktop",
+      "switch_to_companion": "สลับกลับไปที่ NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "อ่านคำขอไม่ได้",
@@ -8935,7 +8953,8 @@
     "no_release": "ผู้ดูแลระบบยังไม่ได้เผยแพร่ NeoDesk Companion ขอให้ผู้ดูแลระบบนำเข้ารุ่นล่าสุดในคอนโซล แล้วโหลดหน้านี้ใหม่",
     "incomplete": "นำเข้า NeoDesk Companion แล้ว แต่ไฟล์บางส่วนหายไป ขอให้ผู้ดูแลระบบนำเข้ารุ่นล่าสุดอีกครั้ง",
     "load_failed": "โหลดตัวติดตั้งไม่ได้",
-    "footer": "หลังติดตั้ง ผู้ดูแลระบบจะบอกวิธีเชื่อมต่อ Companion กับเซิร์ฟเวอร์นี้"
+    "footer": "หลังติดตั้ง ผู้ดูแลระบบจะบอกวิธีเชื่อมต่อ Companion กับเซิร์ฟเวอร์นี้",
+    "self_service_title": "หน้าดาวน์โหลดด้วยตนเอง"
   },
   "remote_viewer": {
     "mute": "ปิดเสียง",
@@ -9319,11 +9338,16 @@
     "time_zone_auto": "ของเบราว์เซอร์ ({zone})"
   },
   "devices_add": {
-    "tab_invites": "ลิงก์ติดตั้ง",
+    "tab_invites": "ตั้งค่าด่วน",
     "tab_manual": "ตั้งค่าด้วยตนเอง",
     "invites_desc": "เชิญคอมพิวเตอร์หนึ่งเครื่องด้วยลิงก์หรืออีเมล คอมพิวเตอร์จะตั้งค่า NeoDesk และเข้าร่วมเซิร์ฟเวอร์นี้ โดยมีชื่อและอยู่ในโฟลเดอร์แล้ว",
     "invite_title": "เชิญคอมพิวเตอร์",
-    "invite_note": "เพิ่มคอมพิวเตอร์จะสร้างลิงก์เชิญและแสดงคำเชิญที่ยังเปิดอยู่"
+    "invite_note": "เพิ่มคอมพิวเตอร์จะสร้างลิงก์เชิญและแสดงคำเชิญที่ยังเปิดอยู่",
+    "tab_tokens": "โทเค็นอุปกรณ์",
+    "tab_pairing": "รหัสจับคู่",
+    "tab_silent_install": "ติดตั้ง Windows แบบเงียบ",
+    "tokens_view_label": "โทเค็นและรหัสจับคู่",
+    "pair_existing_companion": "จับคู่ Companion ที่ติดตั้งแล้ว"
   },
   "password_link": {
     "unusable": "ลิงก์นี้ใช้ไม่ได้แล้ว อาจถูกใช้ไปแล้วหรือหมดอายุ ขอลิงก์ใหม่",
@@ -10182,7 +10206,10 @@
       "server_error": "เกิดปัญหาที่เซิร์ฟเวอร์ ลองอีกครั้ง",
       "token_full": "คอมพิวเตอร์ทุกเครื่องที่โทเค็นนี้อนุญาตเข้าร่วมแล้ว เพิ่มขีดจำกัดใน ติดตั้ง, โทเค็นอุปกรณ์ หรือสร้างโทเค็นใหม่"
     },
-    "create_rollout": "สร้างโทเค็นสำหรับการติดตั้งจำนวนมาก"
+    "create_rollout": "สร้างโทเค็นสำหรับการติดตั้งจำนวนมาก",
+    "generate_rollout": "สร้างคำสั่งติดตั้งและตัวติดตั้ง",
+    "import_latest": "นำเข้า Companion รุ่นล่าสุด",
+    "powershell_command": "คำสั่งติดตั้งแบบเงียบด้วย PowerShell"
   },
   "quick_support_companion": {
     "title": "เก็บ NeoDesk ไว้บนคอมพิวเตอร์",

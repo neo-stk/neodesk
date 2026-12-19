@@ -277,6 +277,11 @@
 			/>
 		</div>
 	{/if}
+	{#if pending && row.blocked}
+		<div class="existing">
+			<Notice tone="warning" message={t('registrations.blocked_hint')} />
+		</div>
+	{/if}
 
 	{#if pending && canApprove && !blocked}
 		<form id={form.id} class="approve-form" onsubmit={form.onsubmit} novalidate aria-busy={!ready}>

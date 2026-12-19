@@ -245,6 +245,9 @@ type Deps struct {
 	// DeviceFields keeps the fields admins define for devices and their
 	// values.
 	DeviceFields *devicefields.Service
+	// ResetAttestationCache clears the server attestation badge cache
+	// after a restore replaces settings (#1082).
+	ResetAttestationCache func()
 }
 
 // At returns the same Deps with both route tables mounted at prefix, for

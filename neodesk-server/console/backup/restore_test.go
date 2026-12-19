@@ -770,3 +770,55 @@ func TestFullBackupLeavesOutTheDeviceSecretsKey(t *testing.T) {
 		}
 	}
 }
+
+// TestRestoreResetsAttestationCache verifies that restoring settings from
+// either a full backup or a settings snapshot invokes ResetAttestation (#1082).
+func TestRestoreResetsAttestationCache(t *testing.T) {
+	dialects(t, func(t *testing.T, dialect string) {
+		ctx := context.Background()
+		in := newInstall(t, dialect)
+		in.seed(t)
+		s := in.snapshotService(t)
+		resets := 0
+		s.o.ResetAttestation = func() { resets++ }
+
+		// Full backup containing only settings triggers ResetAttestation.
+		dump, err := CreateTarGz([]Entry{
+			{Name: "manifest.json", Data: []byte(`{"_format":"neodesk-full-backup","_version":2}`)},
+			{Name: "console/data.json", Data: []byte(`{"tables":{"settings":[{"key":"server_attestation_badge_config","value":"{}"}]}}`)},
+		}, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res, err := s.RestoreFullBackup(ctx, dump, RestoreOptions{Database: true}); err != nil || len(res.Warnings) != 0 {
+			t.Fatalf("full restore: %+v %v", res, err)
+		}
+		if resets != 1 {
+			t.Fatalf("resets after full restore = %d, want 1", resets)
+		}
+
+		// Restoring a table other than settings does not trigger ResetAttestation.
+		otherDump, err := CreateTarGz([]Entry{
+			{Name: "manifest.json", Data: []byte(`{"_format":"neodesk-full-backup","_version":2}`)},
+			{Name: "console/data.json", Data: []byte(`{"tables":{"user_avatars":[]}}`)},
+		}, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res, err := s.RestoreFullBackup(ctx, otherDump, RestoreOptions{Database: true}); err != nil || len(res.Warnings) != 0 {
+			t.Fatalf("other full restore: %+v %v", res, err)
+		}
+		if resets != 1 {
+			t.Fatalf("resets after non-settings restore = %d, want 1", resets)
+		}
+
+		// Snapshot restore of settings triggers ResetAttestation.
+		snapshot := parsedJSON(t, `{"_format":"neodesk-backup","_version":2,"console":{"settings":{"server_attestation_badge_config":"{}"}}}`)
+		if res := s.RestoreBackup(ctx, snapshot, SnapshotOptions{Settings: true}); !slices.Contains(res.Restored, "settings") {
+			t.Fatalf("snapshot restore: %+v", res)
+		}
+		if resets != 2 {
+			t.Fatalf("resets after snapshot restore = %d, want 2", resets)
+		}
+	})
+}

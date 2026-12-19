@@ -65,7 +65,7 @@
     "fleet": "排程工作",
     "scaling": "中繼伺服器",
     "cross_platform": "平台支援",
-    "tokens": "設備令牌",
+    "tokens": "權杖與代碼",
     "organizations": "組織",
     "policies": "策略",
     "attestation": "裝置驗證",
@@ -85,7 +85,7 @@
     "client_branding": "用戶端 App 品牌",
     "companion": "NeoDesk Companion",
     "section_people": "人員",
-    "section_rules": "規則",
+    "section_rules": "原則與安全性",
     "section_support": "支援",
     "section_server": "伺服器",
     "server_status": "狀態",
@@ -93,7 +93,7 @@
     "server_backups": "備份",
     "server_config_files": "設定檔",
     "meshcentral": "MeshCentral",
-    "devices_add": "安裝",
+    "devices_add": "新增裝置",
     "registrations_waiting": "{count} 個待處理",
     "recordings": "錄製",
     "area_manage": "管理",
@@ -106,12 +106,15 @@
     "tab_companion": "Companion",
     "monitoring": "監控",
     "reports_and_log": "報表與記錄",
-    "look_and_brand": "外觀與品牌",
+    "look_and_brand": "外觀",
     "mail_and_notifications": "郵件與通知",
-    "device_options": "裝置選項",
+    "device_options": "裝置預設值",
     "recording": "錄製",
     "backup_and_updates": "備份與更新",
-    "log_forwarding": "記錄轉送"
+    "log_forwarding": "記錄轉送",
+    "section_automation": "自動化",
+    "integrations_and_mail": "整合與郵件",
+    "iot": "物聯網"
   },
   "auth": {
     "login": "登錄",
@@ -391,7 +394,10 @@
     "widget_settings_title": "小組件設定",
     "widget_title": "標題",
     "widget_title_hint": "留空則使用小組件本身的名稱。",
-    "widget_width": "寬度"
+    "widget_width": "寬度",
+    "companion_first_hint": "使用一鍵安裝連結在受支援電腦上安裝 NeoDesk Companion，或立即開始快速支援工作階段。",
+    "open_silent_rollout": "Windows 靜默部署",
+    "manual_rustdesk_setup": "手動與 RustDesk 設定"
   },
   "devices": {
     "title": "設備",
@@ -432,7 +438,7 @@
     "new_id": "新 ID",
     "change_id_hint": "6-16 個字符，僅限字母、數字、短橫線和下劃線",
     "change_id_stock_note": "NeoDesk Desktop 和 NeoDesk Companion 會自動採用新 ID。原版 RustDesk 用戶端會保留舊 ID，直到在其中手動設定新 ID。",
-    "change_id_online_warn": "裝置在線。請優先在 RustDesk 用戶端中變更 ID。在面板中變更會保留裝置身分，但用戶端必須採用新 ID 才能保持連線。",
+    "change_id_online_warn": "裝置在線。請優先在 RustDesk 用戶端中變更 ID。在主控台中變更會保留裝置身分，但用戶端必須採用新 ID 才能保持連線。",
     "change_id_success": "設備 ID 更改成功",
     "id_length_error": "ID 必須爲 6-16 個字符",
     "id_format_error": "ID 只能包含字母、數字、短橫線和下劃線",
@@ -989,7 +995,7 @@
     "oidc_client_id": "客戶端 ID",
     "oidc_client_secret": "客戶端密鑰",
     "oidc_redirect_url": "重定向 URL (回調)",
-    "oidc_redirect_url_hint": "必須與 IdP 設定完全一致。路徑：/api/auth/oidc/callback（或 /api/oidc/callback）。建議使用面板公開 URL——主控台會將回呼代理至 Go API。亦可使用 API 連接埠（:21114 / :21121）。",
+    "oidc_redirect_url_hint": "必須與 IdP 設定完全一致。路徑：/api/auth/oidc/callback（或 /api/oidc/callback）。建議使用主控台公開 URL——主控台會將回呼代理至 Go API。亦可使用 API 連接埠（:21114 / :21121）。",
     "oidc_panel_url": "主控台位址",
     "oidc_panel_url_hint": "操作員用於開啟 Web 控制台的 URL（連接埠 3375 或反向代理主機名稱）。當 OIDC 回呼在 Go API 連接埠上執行時，SSO 登入需要此設定。",
     "oidc_scopes": "作用域",
@@ -2284,8 +2290,8 @@
     "action_totp_recovery_codes": "已產生新的復原碼",
     "action_totp_unavailable": "兩步驟登入無法使用",
     "action_two_factor_policy_changed": "兩步驟登入要求已變更",
-    "action_user_access_policy_updated": "面板存取權限已變更",
-    "action_user_group_access_policy_updated": "使用者群組的面板存取權限已變更",
+    "action_user_access_policy_updated": "主控台存取權限已變更",
+    "action_user_group_access_policy_updated": "使用者群組的主控台存取權限已變更",
     "action_user_group_created": "使用者群組已建立",
     "action_user_group_deleted": "使用者群組已刪除",
     "action_user_group_updated": "使用者群組已變更",
@@ -2974,7 +2980,7 @@
     "access_feature_hint_privacy_mode": "裝置上需要 NeoDesk Desktop、NeoDesk Companion 或 RustDesk 1.4.7 以上版本。",
     "access_load_failed": "無法載入面板存取權限。",
     "access_saved": "已儲存面板存取權限。",
-    "access_keep_own_write": "不能取消您自己對「人員」的寫入權限，否則您將無法再變更面板存取權限。",
+    "access_keep_own_write": "不能取消您自己對「人員」的寫入權限，否則您將無法再變更主控台存取權限。",
     "access_none": "無",
     "access_read": "讀取",
     "access_write": "完整",
@@ -2990,7 +2996,7 @@
     "access_section_dashboard": "儀表板",
     "access_section_devices": "裝置",
     "access_section_registrations": "註冊",
-    "access_section_remote": "遠端存取",
+    "access_section_remote": "遠端工作階段",
     "access_section_users": "使用者",
     "access_section_organizations": "組織",
     "access_section_folders": "資料夾",
@@ -3001,7 +3007,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "機群",
     "access_section_chat": "聊天",
-    "access_section_activity": "活動",
+    "access_section_activity": "應用程式使用情況",
     "access_section_automation": "自動化",
     "access_section_files": "檔案傳輸",
     "access_section_network": "網路",
@@ -3515,7 +3521,9 @@
     "can_device_security_view": "可以檢視裝置的安全資料",
     "can_device_respond": "可以結束工作階段、鎖定裝置並向裝置傳送訊息",
     "can_device_isolate": "可以將裝置與網路隔離",
-    "can_wazuh_manage": "可以管理所屬組織的 Wazuh 連線"
+    "can_wazuh_manage": "可以管理所屬組織的 Wazuh 連線",
+    "access_section_security_audit": "稽核記錄與事件",
+    "access_section_server_management": "伺服器狀態"
   },
   "folders": {
     "title": "資料夾",
@@ -5065,7 +5073,9 @@
     "field_tag_add_hint": "加入上方清單並勾選。",
     "field_reporting_how_often": "回報頻率",
     "approve_sheet_desc": "裝置會取得伺服器設定並可連線。名稱、資料夾、標籤和群組之後都能變更。",
-    "field_groups_hint": "選填。群組決定誰能看到此裝置，以及套用哪些存取規則。"
+    "field_groups_hint": "選填。群組決定誰能看到此裝置，以及套用哪些存取規則。",
+    "blocked_mark": "先前已封鎖",
+    "blocked_hint": "此裝置 ID 先前已被撤銷或封鎖。核准此請求將解除封鎖。"
   },
   "backup": {
     "stat_users": "用戶",
@@ -8385,7 +8395,7 @@
     "enabled_label": "已啟用",
     "share_link": "訪客桌面連結",
     "share_link_title": "建立訪客桌面連結",
-    "share_link_hint": "限時僅檢視連結。接收方可無需面板帳戶開啟遠端桌面。",
+    "share_link_hint": "限時僅檢視連結。接收方可無需主控台帳戶開啟遠端桌面。",
     "share_ttl": "有效期限（分鐘）",
     "share_url": "分享 URL",
     "share_create": "建立連結",
@@ -8526,7 +8536,8 @@
         "title": "建立備份",
         "hint": "備份包含伺服器金鑰。沒有此金鑰，每台電腦都必須重新設定。在「設置」、「備份與更新」、「備份」中手動或依排程建立的備份會完成此步驟；安裝指令碼的備份不算。"
       }
-    }
+    },
+    "show_all_steps": "所有設定步驟"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop 和 NeoDesk Companion 會使用此頁面上的所有內容。一般 RustDesk 用戶端只會收到公司名稱。",
@@ -8669,7 +8680,8 @@
     "release_facts": "匯入於 {date}，{count} 個安裝程式，簽章已檢查",
     "release_facts_undated": "{count} 個安裝程式，簽章已檢查",
     "auto_check_line": "{date}，{result}",
-    "auto_import_line": "{version}，{date}"
+    "auto_import_line": "{version}，{date}",
+    "imported": "已匯入最新 Companion 版本。"
   },
   "pairing": {
     "title": "配對碼",
@@ -8793,7 +8805,10 @@
       "send": "傳送",
       "sending": "正在傳送…",
       "mailed": "已寄送至 {to}。",
-      "mail_failed": "無法寄送電子郵件。連結仍然有效。"
+      "mail_failed": "無法寄送電子郵件。連結仍然有效。",
+      "commands_title": "單行安裝指令",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS 與 Linux"
     },
     "public": {
       "join_title": "在這台電腦上設定遠端支援",
@@ -8858,7 +8873,10 @@
       "welcome_step_2": "按一下「安裝」。",
       "welcome_step_3": "完成：從現在起，{company} 的支援人員可以協助您，有人連線時您也能看到。",
       "mac_steps_title": "在 Mac 上",
-      "link_from": "來自 {host} 的連結"
+      "link_from": "來自 {host} 的連結",
+      "install_command_disclosure": "或使用單一指令安裝",
+      "switch_to_desktop": "需要技術人員應用程式？下載 NeoDesk Desktop",
+      "switch_to_companion": "切換回 NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "無法讀取請求。",
@@ -8933,7 +8951,8 @@
     "no_release": "您的管理員還沒有發布 NeoDesk Companion。請管理員在主控台中匯入最新版本，然後重新載入此頁面。",
     "incomplete": "NeoDesk Companion 已匯入，但缺少部分檔案。請管理員重新匯入最新版本。",
     "load_failed": "無法載入安裝程式。",
-    "footer": "安裝完成後，管理員會告訴您如何將 Companion 連線到此伺服器。"
+    "footer": "安裝完成後，管理員會告訴您如何將 Companion 連線到此伺服器。",
+    "self_service_title": "自助下載頁面"
   },
   "remote_viewer": {
     "mute": "靜音",
@@ -9317,11 +9336,16 @@
     "time_zone_auto": "瀏覽器的時區（{zone}）"
   },
   "devices_add": {
-    "tab_invites": "安裝連結",
+    "tab_invites": "快速設定",
     "tab_manual": "手動設定",
     "invites_desc": "透過連結或郵件邀請一台電腦。該電腦會設定 NeoDesk 並加入此伺服器，帶有名稱並位於其資料夾中。",
     "invite_title": "邀請電腦",
-    "invite_note": "「新增電腦」會建立邀請連結，並列出仍未使用的邀請。"
+    "invite_note": "「新增電腦」會建立邀請連結，並列出仍未使用的邀請。",
+    "tab_tokens": "裝置權杖",
+    "tab_pairing": "配對碼",
+    "tab_silent_install": "Windows 靜默部署",
+    "tokens_view_label": "權杖與配對碼",
+    "pair_existing_companion": "配對已安裝的 Companion"
   },
   "password_link": {
     "unusable": "此連結已失效。它已被使用或已過期。請索取新的連結。",
@@ -10180,7 +10204,10 @@
       "server_error": "伺服器發生錯誤。請再試一次。",
       "token_full": "此大量部署令牌允許的電腦都已加入。請在「安裝」、「設備令牌」中提高上限，或建立新令牌。"
     },
-    "create_rollout": "建立大量部署令牌"
+    "create_rollout": "建立大量部署令牌",
+    "generate_rollout": "產生部署指令與安裝程式",
+    "import_latest": "匯入最新 Companion 版本",
+    "powershell_command": "PowerShell 靜默安裝指令"
   },
   "quick_support_companion": {
     "title": "在電腦上保留 NeoDesk",

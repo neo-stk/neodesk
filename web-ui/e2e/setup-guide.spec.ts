@@ -92,7 +92,15 @@ const guide = (page: Page) =>
 	page.getByRole('region', { name: /Set up this server|Diesen Server einrichten/ });
 const step = (page: Page, id: string) => guide(page).locator(`li[data-step="${id}"]`);
 
+async function expandGuide(page: Page): Promise<void> {
+	const details = guide(page).locator('details');
+	if ((await details.count()) && (await details.getAttribute('open')) === null) {
+		await details.locator('summary').click();
+	}
+}
+
 async function expectDone(page: Page, id: string): Promise<void> {
+	await expandGuide(page);
 	// The guide asks again when the overview opens; the server decides
 	await expect(step(page, id)).toHaveClass(/is-done/, { timeout: 15_000 });
 	await expect(step(page, id).locator('.guide-mark')).toHaveText('check_circle');
@@ -100,6 +108,7 @@ async function expectDone(page: Page, id: string): Promise<void> {
 
 /** Follows a step to its page, checks the way back is there, does fn there, and goes back */
 async function viaStep(page: Page, id: string, path: RegExp, fn: () => Promise<void>): Promise<void> {
+	await expandGuide(page);
 	await step(page, id).getByRole('link').click();
 	await expect(page).toHaveURL(path);
 	await expect(page).toHaveURL(new RegExp(`guide=${id}`));
@@ -337,6 +346,7 @@ for (const size of VIEWS) {
 				expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 					size.width
 				);
+				await expandGuide(page);
 				for (const box of await guide(page)
 					.locator('.guide-row')
 					.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height)))

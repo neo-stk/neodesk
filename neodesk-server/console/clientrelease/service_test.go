@@ -194,7 +194,7 @@ func TestSignedReleaseIsOfferedAndEachPackageDownloadedOnce(t *testing.T) {
 	for _, o := range join {
 		got = append(got, o.OS+"/"+o.Arch+"/"+o.Format+"@"+o.Version)
 	}
-	want := "windows/x64/exe@1.4.6-dev.3 macos/arm64/dmg@1.4.6-dev.3 linux/x64/deb@1.4.6-dev.3 linux/arm64/rpm@1.4.6-dev.3"
+	want := "windows/x64/exe@1.4.6-dev.3 macos/arm64/dmg@1.4.6-dev.3 linux/x64/deb@1.4.6-dev.3 linux/x64/tar.gz@1.4.6-dev.3 linux/arm64/rpm@1.4.6-dev.3"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("join offers %v, want %s", got, want)
 	}
@@ -215,8 +215,12 @@ func TestSignedReleaseIsOfferedAndEachPackageDownloadedOnce(t *testing.T) {
 	if n := gh.hitsOf("/download/neodesk-1.4.6-dev.3-windows-x86_64.exe"); n != 1 {
 		t.Fatalf("the package was downloaded %d times", n)
 	}
-	if _, _, err := s.Open(ctx, KindJoin, "linux", "x64", "tar.gz"); !errors.Is(err, ErrNoPackage) {
-		t.Fatalf("a support package for a join code: %v", err)
+	f, tarOffer, err := s.Open(ctx, KindJoin, "linux", "x64", "tar.gz")
+	if err != nil {
+		t.Fatalf("linux tar.gz for a join code: %v", err)
+	}
+	if text := readAll(t, f); text != "portable tar" || tarOffer.Version != "1.4.6-dev.3" {
+		t.Fatalf("join tar.gz package %q %+v", text, tarOffer)
 	}
 	if st := s.Status(ctx); !st.Verified || st.Tag != "1.4.6-dev.3" || st.Source != "github" || st.Error != "" {
 		t.Fatalf("status %+v", st)

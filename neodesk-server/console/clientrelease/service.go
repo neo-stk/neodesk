@@ -1,6 +1,7 @@
 // Package clientrelease keeps the official client packages that join and
-// support codes hand out: NeoDesk Desktop for invites, NeoDesk Companion
-// for quick support (companion.go). The server takes them from the releases of the
+// support codes hand out: NeoDesk Companion by default (companion.go),
+// falling back to NeoDesk Desktop (or Desktop directly when AppDesktop is
+// requested). The server takes them from the releases of the
 // client fork (NEODESK_CLIENT_REPO, neodeskapp/neodesk-client
 // when unset; NEODESK_CLIENT_RELEASE_TAG picks a release, else the
 // latest, else the newest pre-release while the fork has no stable
@@ -232,11 +233,18 @@ func (s *Service) checkURL(u *url.URL) error {
 }
 
 // Offers returns the packages of the current release for codes of the
-// kind, in the order of Packages: for support codes the Companion's where
-// its release has them.
+// kind, in the order of Packages, preferring NeoDesk Companion where its
+// release has them and falling back to Desktop otherwise.
 func (s *Service) Offers(ctx context.Context, kind string) ([]Offer, error) {
-	if kind == KindSupport && s.companion != nil {
-		return s.supportOffers(ctx)
+	return s.OffersForApp(ctx, kind, "")
+}
+
+// OffersForApp returns the packages for codes of the kind and app track
+// (AppCompanion or "" to prefer NeoDesk Companion with Desktop fallback;
+// AppDesktop to serve NeoDesk Desktop directly).
+func (s *Service) OffersForApp(ctx context.Context, kind, app string) ([]Offer, error) {
+	if app != AppDesktop && (kind == KindSupport || kind == KindJoin) && s.companion != nil {
+		return s.companionOffers(ctx, kind)
 	}
 	rel, err := s.release(ctx)
 	if err != nil {
@@ -275,13 +283,20 @@ func (s *Service) Status(ctx context.Context) Status {
 }
 
 // Open returns the package file for the kind and system, checked, and
-// what it is. The caller closes the file.
+// what it is, preferring NeoDesk Companion where its release has it.
+// The caller closes the file.
 func (s *Service) Open(ctx context.Context, kind, osName, arch, format string) (*os.File, Offer, error) {
+	return s.OpenForApp(ctx, kind, "", osName, arch, format)
+}
+
+// OpenForApp returns the package file for the kind, app track, and
+// system, checked, and what it is. The caller closes the file.
+func (s *Service) OpenForApp(ctx context.Context, kind, app, osName, arch, format string) (*os.File, Offer, error) {
 	pkg, ok := FindPackage(kind, osName, arch, format)
 	if !ok {
 		return nil, Offer{}, ErrNoPackage
 	}
-	if kind == KindSupport && s.companion != nil {
+	if app != AppDesktop && (kind == KindSupport || kind == KindJoin) && s.companion != nil {
 		if path, offer, ok := s.companionPackage(ctx, pkg); ok {
 			f, err := os.Open(path)
 			if err != nil {

@@ -581,6 +581,17 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 	message := WazuhMessage(name, a)
 	sent := decision.Hold == nil && !decision.Quiet
 	db := e.opts.DB
+	// A recent alert for the same rule, device (or agent) and Wazuh rule is
+	// found on a read connection first so an alert in its cooldown leaves
+	// the console's write lock alone (#1128). The transaction below checks
+	// again so concurrent writers still serialize.
+	if recent, err := e.recentWazuh(ctx, db, db.Pick, rule, a, cooldown, decision.Hold != nil); err == nil && recent != "" {
+		var nowAt string
+		if err := db.QueryRow(ctx, db.Pick(`SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
+			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&nowAt); err == nil {
+			return false, max(msBetween(recent, nowAt), 0), nil
+		}
+	}
 	var triggeredAt string
 	err = db.InTx(ctx, func(tx *store.Tx) error {
 		lockOn := a.DeviceID
@@ -596,7 +607,7 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 			`SELECT to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`)).Scan(&triggeredAt); err != nil {
 			return fmt.Errorf("read the database's time: %w", err)
 		}
-		recent, err := e.recentWazuh(ctx, tx, rule, a, cooldown, decision.Hold != nil)
+		recent, err := e.recentWazuh(ctx, tx, tx.Pick, rule, a, cooldown, decision.Hold != nil)
 		if err != nil {
 			return err
 		}
@@ -863,8 +874,8 @@ const brakeBy = "brake"
 // seconds, by the database's clock. Alerts a window held count only for
 // alerts a window holds. It answers the latest such alert's time, ""
 // when there is none.
-func (e *Engine) recentWazuh(ctx context.Context, tx *store.Tx, rule Rule, a WazuhAlert, cooldown float64, held bool) (string, error) {
-	recent := tx.Pick(`datetime(triggered_at) > datetime('now', '-' || ? || ' seconds')`, `triggered_at > NOW() - INTERVAL '1 second' * ?`)
+func (e *Engine) recentWazuh(ctx context.Context, q store.Querier, pick func(sqlite, postgres string) string, rule Rule, a WazuhAlert, cooldown float64, held bool) (string, error) {
+	recent := pick(`datetime(triggered_at) > datetime('now', '-' || ? || ' seconds')`, `triggered_at > NOW() - INTERVAL '1 second' * ?`)
 	ruleID := int64(rule.ID.ToNumber())
 	var query string
 	var args []any
@@ -885,7 +896,7 @@ func (e *Engine) recentWazuh(ctx context.Context, tx *store.Tx, rule Rule, a Waz
 		args = []any{ruleID, len(prefix), prefix, int64(cooldown)}
 	}
 	var at any
-	err := tx.QueryRow(ctx, query, args...).Scan(&at)
+	err := q.QueryRow(ctx, query, args...).Scan(&at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}

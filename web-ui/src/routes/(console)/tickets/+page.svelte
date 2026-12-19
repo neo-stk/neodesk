@@ -621,7 +621,7 @@
 		}
 	}
 	/* Narrow: priority and assignee move under the title */
-	@container tickets (max-width: 600px) {
+	@container tickets (max-width: 740px) {
 		.tickets-table :global(:is(th, td):is(.col-id, .col-priority, .col-assignee, .col-created)) {
 			display: none;
 		}

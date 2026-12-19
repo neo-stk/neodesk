@@ -27,8 +27,19 @@ func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 // download answers GET /api/settings/backup with the full backup as a
 // .tar.gz file, or with ?format=json the settings snapshot.
 func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
+	format, _ := jsreq.Query(r, "format").(string)
+	if r.Method == http.MethodHead {
+		contentType := "application/gzip"
+		if format == "json" {
+			contentType = "application/json; charset=utf-8"
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	ctx := r.Context()
-	if format, _ := jsreq.Query(r, "format").(string); format == "json" {
+	if format == "json" {
 		snapshot, err := h.backups.CreateBackup(ctx)
 		if err != nil {
 			h.log.Error("Backup download error:", err)

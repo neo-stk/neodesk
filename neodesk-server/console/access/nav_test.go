@@ -61,25 +61,24 @@ func tabsFor(role string) map[string]bool {
 func TestNavBySeededRole(t *testing.T) {
 	fullTree := []string{
 		"support/home:dashboard",
-		"support/devices:devices,registrations,address-books,sites,toolkit",
+		"support/devices:devices,registrations,address-books,sites",
 		"support/requests:help-requests,tickets,quick-support-feedback",
 		"support/chat:chat",
-		"support/sessions:remote,recordings",
-		"manage/install:devices-add:invites,devices-add:tokens,devices-add:pairing,devices-add:companion,devices-add:silent-install,devices-add:server,devices-add:manual,settings:joining",
+		"support/sessions:remote,recordings,toolkit",
+		"manage/install:devices-add:invites,devices-add:tokens,devices-add:companion,devices-add:server,devices-add:manual",
 		"manage/people:users,organizations,permissions",
-		"manage/rules:policies,automation,resource-control,dataguard,attestation,fleet",
+		"manage/rules:policies,resource-control,dataguard,attestation",
+		"manage/automation:automation,fleet",
 		"manage/monitoring:inventory,network,security-checks,activity",
 		"manage/reports:reports,security-audit:audit,security-audit:events",
 		"manage/billing:billing:packages,billing:sessions,billing:reports",
-		"settings/server:settings:general,settings:time,server-management:overview",
-		"settings/relays:scaling",
+		"settings/server:settings:general,settings:time,server-management:overview,scaling",
 		"settings/signin:settings:auth,settings:ldap,settings:sso",
 		"settings/brand:settings:brand,settings:branding,languages",
-		"settings/mail:settings:email,settings:integrations,settings:quicksupport",
-		"settings/device-options:settings:device-fields,cdap,cdap-studio",
-		"settings/recording:settings:recordings",
+		"settings/device-options:settings:joining,settings:quicksupport,settings:recordings,settings:device-fields",
+		"settings/integrations:settings:email,settings:integrations,settings:wazuh,settings:meshcentral,security-audit:forwarding",
 		"settings/backup:server-backups,server-updates,server-config-files,server-attestation",
-		"settings/integrations:settings:meshcentral,settings:wazuh,security-audit:forwarding",
+		"settings/iot:cdap,cdap-studio",
 	}
 	wantByRole := map[string][]string{
 		"super_admin": fullTree,
@@ -88,43 +87,43 @@ func TestNavBySeededRole(t *testing.T) {
 			"support/home:dashboard",
 			"support/devices:devices,address-books,sites",
 			"support/requests:help-requests,tickets",
-			"manage/install:devices-add:tokens,devices-add:companion,devices-add:silent-install,devices-add:manual,settings:joining",
+			"manage/install:devices-add:invites,devices-add:tokens,devices-add:companion,devices-add:manual",
 			"manage/people:users",
-			"manage/rules:policies,automation,resource-control,dataguard,attestation",
+			"manage/rules:policies,resource-control,dataguard,attestation",
+			"manage/automation:automation",
 			"manage/monitoring:inventory,network,security-checks,activity",
 			"manage/reports:reports,security-audit:audit,security-audit:events",
-			"settings/server:settings:general,settings:time,server-management:overview",
-			"settings/relays:scaling",
+			"settings/server:settings:general,settings:time,server-management:overview,scaling",
 			"settings/signin:settings:auth,settings:ldap,settings:sso",
 			"settings/brand:settings:brand,settings:branding,languages",
-			"settings/mail:settings:email,settings:integrations,settings:quicksupport",
-			"settings/recording:settings:recordings",
+			"settings/device-options:settings:joining,settings:quicksupport,settings:recordings",
+			"settings/integrations:settings:email,settings:integrations,settings:wazuh,settings:meshcentral,security-audit:forwarding",
 			"settings/backup:server-backups,server-updates,server-config-files,server-attestation",
-			"settings/integrations:settings:meshcentral,settings:wazuh,security-audit:forwarding",
 		},
 		"global_admin": {
 			"support/home:dashboard",
-			"support/devices:devices,registrations,address-books,sites,toolkit",
+			"support/devices:devices,registrations,address-books,sites",
 			"support/requests:help-requests,tickets,quick-support-feedback",
 			"support/chat:chat",
-			"support/sessions:remote,recordings",
-			"manage/install:devices-add:invites,devices-add:tokens,devices-add:pairing,devices-add:companion,devices-add:silent-install,devices-add:server,devices-add:manual",
+			"support/sessions:remote,recordings,toolkit",
+			"manage/install:devices-add:invites,devices-add:tokens,devices-add:companion,devices-add:server,devices-add:manual",
 			"manage/people:users,organizations",
-			"manage/rules:policies,attestation,fleet",
+			"manage/rules:policies,attestation",
+			"manage/automation:fleet",
 			"manage/monitoring:inventory,network,security-checks,activity",
 			"manage/reports:reports,security-audit:audit,security-audit:events",
 			"manage/billing:billing:packages,billing:sessions,billing:reports",
 			"settings/server:settings:general",
 			"settings/brand:settings:brand,settings:branding",
-			"settings/device-options:settings:device-fields,cdap,cdap-studio",
-			"settings/recording:settings:recordings",
+			"settings/device-options:settings:recordings,settings:device-fields",
+			"settings/iot:cdap,cdap-studio",
 		},
 		"operator": {
 			"support/home:dashboard",
-			"support/devices:devices,address-books,sites,toolkit",
+			"support/devices:devices,address-books,sites",
 			"support/requests:help-requests,tickets,quick-support-feedback",
 			"support/chat:chat",
-			"support/sessions:remote",
+			"support/sessions:remote,toolkit",
 		},
 		"viewer": {
 			"support/home:dashboard",
@@ -191,19 +190,16 @@ var (
 // joins is Add computers' own check: the accounts that let computers join.
 var joins = perm("enrollment.approve", "enrollment.manage")
 
-// oldPages is main's navigation as data: 52 pages, with Add computers (7
-// tabs, lib/devices-area/add-computers.ts), the audit log (3 tabs) and
-// Billing (3 tabs) by tab.
+// oldPages is main's navigation as data: 61 pages and tabs after Quick setup
+// merges invites + silent install and Tokens & codes merges device tokens + pairing codes.
 var oldPages = []oldPage{
 	// Devices
 	always.named("dashboard"),
 	perm("device.view").named("devices"),
 	perm("enrollment.approve").named("registrations"),
-	perm("enrollment.approve").and(joins).named("devices-add:invites"),
-	perm("enrollment.manage").and(joins).named("devices-add:tokens"),
-	perm("enrollment.approve").and(joins).named("devices-add:pairing"),
+	joins.named("devices-add:invites"),
+	joins.named("devices-add:tokens"),
 	adminRole.and(joins).named("devices-add:companion"),
-	perm("enrollment.manage").and(joins).named("devices-add:silent-install"),
 	perm("enrollment.approve").and(joins).named("devices-add:server"),
 	joins.named("devices-add:manual"),
 	perm("device.connect").named("remote"),
@@ -367,8 +363,8 @@ func diffPages(got, want map[string]bool) (missing, extra []string) {
 // Every seeded role reaches through the three areas exactly the pages it
 // reached through the old navigation, apart from the four menu exceptions.
 func TestNavMatchesOldPagesPerRole(t *testing.T) {
-	if len(oldPages) != 63 {
-		t.Fatalf("%d old pages and tabs, want 52 pages with Add computers, the audit log and Billing by tab, and Wazuh", len(oldPages))
+	if len(oldPages) != 61 {
+		t.Fatalf("%d old pages and tabs, want 61 pages and tabs after merging invites+silent-install and tokens+pairing", len(oldPages))
 	}
 	roles := []string{"super_admin", "admin", "server_admin", "global_admin", "operator", "viewer", "guest_issuer", "pro"}
 	for _, role := range roles {
@@ -571,15 +567,16 @@ func TestNavActiveSelection(t *testing.T) {
 		{"devices", "", "support", "devices", "devices"},
 		{"registrations", "", "support", "devices", "registrations"},
 		{"devices-add", "", "manage", "install", "devices-add:invites"},
-		{"devices-add", "pairing", "manage", "install", "devices-add:pairing"},
+		{"devices-add", "pairing", "manage", "install", "devices-add:tokens"},
 		{"devices-add", "agents", "manage", "install", "devices-add:companion"},
-		{"devices-add", "receiver", "manage", "install", "devices-add:silent-install"},
+		{"devices-add", "receiver", "manage", "install", "devices-add:invites"},
+		{"devices-add", "silent-install", "manage", "install", "devices-add:invites"},
 		{"keys", "", "manage", "install", "devices-add:manual"},
 		{"tokens", "", "manage", "install", "devices-add:tokens"},
-		{"pairing", "", "manage", "install", "devices-add:pairing"},
+		{"pairing", "", "manage", "install", "devices-add:tokens"},
 		{"agents", "", "manage", "install", "devices-add:companion"},
 		{"generator", "", "manage", "install", "devices-add:companion"},
-		{"settings", "joining", "manage", "install", "settings:joining"},
+		{"settings", "joining", "settings", "device-options", "settings:joining"},
 		{"security-audit", "", "manage", "reports", "security-audit:audit"},
 		{"security-audit", "events", "manage", "reports", "security-audit:events"},
 		{"security-audit", "forwarding", "settings", "integrations", "security-audit:forwarding"},
@@ -616,13 +613,13 @@ func TestNavActiveSelection(t *testing.T) {
 	}
 
 	// Bare /devices/add for an account that manages joining but approves
-	// nothing marks its first tab, Device tokens.
+	// nothing marks its first tab, Quick setup (which includes silent install).
 	manager := BuildNav(NavInput{
 		Can: func(p string) bool { return p == "enrollment.manage" }, Role: "custom",
 		CurrentPage: "devices-add",
 	})
-	if manager.ActiveTab == nil || manager.ActiveTab.Page != "devices-add:tokens" {
-		t.Errorf("enrollment.manage bare /devices/add active = %+v, want devices-add:tokens", manager.ActiveTab)
+	if manager.ActiveTab == nil || manager.ActiveTab.Page != "devices-add:invites" {
+		t.Errorf("enrollment.manage bare /devices/add active = %+v, want devices-add:invites", manager.ActiveTab)
 	}
 	// A technician lets no computer join: no Install, nothing active there
 	op := BuildNav(NavInput{

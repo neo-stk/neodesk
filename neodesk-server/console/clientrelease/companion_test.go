@@ -125,10 +125,10 @@ func openText(t *testing.T, s *Service, kind, osName, arch, format string) strin
 	return readAll(t, f)
 }
 
-// Quick support hands out NeoDesk Companion where its release has the
-// package, under the names since the rename and the ones before, and
-// Desktop's package for a system it has none for; invites hand out
-// Desktop.
+// Both quick support and invites hand out NeoDesk Companion where its
+// release has the package, under the names since the rename and the ones
+// before, and Desktop's package for a system it has none for. Callers
+// passing AppDesktop get NeoDesk Desktop directly.
 func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 	for _, c := range []struct{ tag, sku, prefix string }{
 		{"companion-v0.0.13", "neodesk-companion", "neodesk-companion-generic-"},
@@ -166,12 +166,36 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 			if got := openText(t, s, KindSupport, "macos", "arm64", "dmg"); got != "desktop dmg" {
 				t.Errorf("quick support package for macOS: %q, want Desktop's while the Companion has no dmg", got)
 			}
-			if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "desktop exe" {
-				t.Errorf("invite package for Windows: %q, want Desktop's", got)
+			if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "companion exe" {
+				t.Errorf("invite package for Windows: %q, want the Companion's", got)
+			}
+			if got := openText(t, s, KindJoin, "linux", "x64", "tar.gz"); got != "companion tar" {
+				t.Errorf("invite package for Linux tar.gz: %q, want the Companion's", got)
+			}
+			if got := openText(t, s, KindJoin, "macos", "arm64", "dmg"); got != "desktop dmg" {
+				t.Errorf("invite package for macOS: %q, want Desktop's while the Companion has no dmg", got)
+			}
+			if got := openText(t, s, KindJoin, "linux", "x64", "deb"); got != "desktop deb" {
+				t.Errorf("invite package for Linux deb: %q, want Desktop's", got)
 			}
 			join, _ := s.Offers(context.Background(), KindJoin)
-			if got := offerList(join); got != "windows/x64/exe@1.5.0 macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0" {
-				t.Errorf("join offers %s", got)
+			wantJoin := "windows/x64/exe@" + version + " macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@" + version
+			if got := offerList(join); got != wantJoin {
+				t.Errorf("join offers %s, want %s", got, wantJoin)
+			}
+			desktopJoin, err := s.OffersForApp(context.Background(), KindJoin, AppDesktop)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, want := offerList(desktopJoin), "windows/x64/exe@1.5.0 macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@1.5.0"; got != want {
+				t.Errorf("desktop join offers %s, want %s", got, want)
+			}
+			f, _, err := s.OpenForApp(context.Background(), KindJoin, AppDesktop, "windows", "x64", "exe")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := readAll(t, f); got != "desktop exe" {
+				t.Errorf("desktop invite package for Windows: %q, want Desktop's", got)
 			}
 		})
 	}
@@ -199,6 +223,9 @@ func TestQuickSupportWithoutAUsableCompanionRelease(t *testing.T) {
 	if got := openText(t, s, KindSupport, "windows", "x64", "exe"); got != "desktop exe" {
 		t.Errorf("quick support package: %q, want Desktop's", got)
 	}
+	if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "desktop exe" {
+		t.Errorf("invite package: %q, want Desktop's", got)
+	}
 	if g.hits["/download/neodesk-companion-generic-windows-x86_64.exe"] != 0 {
 		t.Error("a package of a release that does not verify was downloaded")
 	}
@@ -225,6 +252,9 @@ func TestPinnedReleasesForQuickSupport(t *testing.T) {
 	s := companionService(t, g, dPub, cPub, map[string]string{EnvTag: "desktop-v1.5.0"})
 	if got := openText(t, s, KindSupport, "windows", "x64", "exe"); got != "desktop exe" {
 		t.Errorf("Desktop pinned: %q, want Desktop's", got)
+	}
+	if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "desktop exe" {
+		t.Errorf("Desktop pinned join: %q, want Desktop's", got)
 	}
 	if n := g.hits["/repos/neodeskapp/neodesk-client/releases"]; n != 0 {
 		t.Errorf("the release list was asked %d times with Desktop pinned", n)
@@ -326,6 +356,50 @@ func TestQuickSupportFromACompanionRelease(t *testing.T) {
 		if got := openText(t, s, KindSupport, c[0], c[1], c[2]); got != c[3] {
 			t.Errorf("%s/%s/%s: %q, want %q", c[0], c[1], c[2], got, c[3])
 		}
+		if got := openText(t, s, KindJoin, c[0], c[1], c[2]); got != c[3] {
+			t.Errorf("join %s/%s/%s: %q, want %q", c[0], c[1], c[2], got, c[3])
+		}
+	}
+	join, err := s.Offers(context.Background(), KindJoin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := offerList(join), "windows/x64/exe@0.0.13 windows/arm64/exe@0.0.13 macos/arm64/dmg@0.0.13 linux/x64/deb@1.5.0 linux/x64/tar.gz@0.0.13"; got != want {
+		t.Fatalf("join offers %s, want %s", got, want)
+	}
+	f, _, err := s.OpenForApp(context.Background(), KindJoin, AppDesktop, "macos", "arm64", "dmg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readAll(t, f); got != "desktop dmg" {
+		t.Errorf("join desktop macos dmg: %q, want desktop dmg", got)
+	}
+}
+
+// A local NEODESK_CLIENT_RELEASE_DIR holding only Desktop files falls back
+// cleanly for KindJoin when Companion is requested by default.
+func TestJoinFallsBackToDesktopInLocalFolder(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string]string{
+		"neodesk-1.5.0-windows-x86_64.exe":           "desktop exe",
+		"neodesk-1.5.0-linux-x86_64.deb":             "desktop deb",
+		"neodesk-1.5.0-linux-x86_64-portable.tar.gz": "desktop tar",
+	} {
+		if err := os.WriteFile(dir+"/"+name, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := map[string]string{EnvLocalDir: dir}
+	s := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return env[k] }})
+	offers, err := s.OffersForApp(context.Background(), KindJoin, AppCompanion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := offerList(offers), "windows/x64/exe@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@1.5.0"; got != want {
+		t.Fatalf("local join offers %s, want %s", got, want)
+	}
+	if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "desktop exe" {
+		t.Errorf("local join exe: %q, want desktop exe", got)
 	}
 }
 

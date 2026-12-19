@@ -71,7 +71,8 @@ export const PendingEnrollment = v.object({
 	version: Text,
 	ip: Text,
 	ip_address: Text,
-	created_at: Text
+	created_at: Text,
+	blocked: Bool
 });
 export type PendingEnrollment = v.InferOutput<typeof PendingEnrollment>;
 

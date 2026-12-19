@@ -219,9 +219,24 @@
 
 	const columns = $derived<Column<BillingSession>[]>([
 		{ id: 'device', label: t('commercialization.sessions.device'), cell: deviceCell, class: 'col-nowrap' },
-		{ id: 'operator', label: t('commercialization.sessions.operator'), cell: operatorCell },
-		{ id: 'started', label: t('commercialization.sessions.started'), cell: startedCell, class: 'col-nowrap' },
-		{ id: 'ended', label: t('commercialization.sessions.ended'), cell: endedCell, class: 'col-nowrap' },
+		{
+			id: 'operator',
+			label: t('commercialization.sessions.operator'),
+			cell: operatorCell,
+			class: 'col-operator'
+		},
+		{
+			id: 'started',
+			label: t('commercialization.sessions.started'),
+			cell: startedCell,
+			class: 'col-nowrap col-started'
+		},
+		{
+			id: 'ended',
+			label: t('commercialization.sessions.ended'),
+			cell: endedCell,
+			class: 'col-nowrap col-ended'
+		},
 		{
 			id: 'billed',
 			label: t('commercialization.ui.billed_time'),
@@ -563,13 +578,30 @@
 	.count {
 		min-height: 1.5em;
 	}
+	.sessions-table {
+		container: sessionstable / inline-size;
+	}
 	.sessions-table :global(td.col-nowrap) {
 		white-space: nowrap;
 	}
 	/* Long work report summaries wrap instead of widening the table */
 	.sessions-table :global(td.col-report) {
-		min-width: 160px;
-		max-width: 420px;
+		min-width: 110px;
+		max-width: 300px;
+		overflow-wrap: anywhere;
+	}
+	@container sessionstable (max-width: 1080px) {
+		.sessions-table :global(:is(th, td).col-ended) {
+			display: none;
+		}
+		.sessions-table :global(td.col-started) {
+			white-space: normal;
+		}
+	}
+	@container sessionstable (max-width: 820px) {
+		.sessions-table :global(:is(th, td):is(.col-operator, .col-report)) {
+			display: none;
+		}
 	}
 	/* A running session's billed time is a short sentence: it may wrap */
 	.sessions-table :global(td.col-billed .value-empty) {

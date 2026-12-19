@@ -414,6 +414,8 @@
 					? t('registrations.existing_hint', { name: existingName(r.existing) })
 					: t('registrations.existing_hidden')}
 			/></span
+		>{/if}{#if r.blocked && r.status === 'pending' && !decided.has(r.key)}<span class="existing-mark"
+			><Tag label={t('registrations.blocked_mark')} title={t('registrations.blocked_hint')} /></span
 		>{/if}{/snippet}
 
 {#snippet platformCell(r: RequestRow)}<Platform platform={r.platform} />{#if r.version}{@const [pre, post] =

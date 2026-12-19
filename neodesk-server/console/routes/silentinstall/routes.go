@@ -24,6 +24,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -83,9 +84,10 @@ func (h *handlers) serverOf(r *http.Request) Server {
 
 // Package is an MSI of the release.
 type Package struct {
-	Arch string `json:"arch"`
-	Name string `json:"name"`
-	Size int64  `json:"size_bytes"`
+	Arch        string `json:"arch"`
+	Name        string `json:"name"`
+	Size        int64  `json:"size_bytes"`
+	DownloadURL string `json:"download_url"`
 }
 
 // Release is the release the MSI comes from.
@@ -125,7 +127,12 @@ func (h *handlers) msiOf() *Release {
 			if err != nil {
 				continue
 			}
-			out.Packages = append(out.Packages, Package{Arch: arch, Name: name, Size: info.Size()})
+			out.Packages = append(out.Packages, Package{
+				Arch:        arch,
+				Name:        name,
+				Size:        info.Size(),
+				DownloadURL: "/downloads/companion/" + url.PathEscape(latest.Tag) + "/" + url.PathEscape(name),
+			})
 			break
 		}
 	}

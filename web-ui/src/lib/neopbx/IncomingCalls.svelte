@@ -88,7 +88,7 @@
 <style>
 	.incoming {
 		position: fixed;
-		inset-block-end: var(--space-4);
+		inset-block-end: calc(var(--bottom-nav-h, 0px) + var(--space-4));
 		inset-inline-end: var(--space-4);
 		z-index: 60;
 		display: grid;

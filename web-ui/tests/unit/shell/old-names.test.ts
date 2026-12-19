@@ -74,9 +74,9 @@ const OLD_NAMES: [string, string[]][] = [
 	// The tabs of the pages the new menu splits
 	['Invites and install links', ['devices-add:invites']],
 	['Device tokens', ['devices-add:tokens']],
-	['Pairing codes', ['devices-add:pairing']],
+	['Pairing codes', ['devices-add:tokens']],
 	['NeoDesk Companion', ['devices-add:companion']],
-	['Silent install', ['devices-add:silent-install']],
+	['Silent install', ['devices-add:invites']],
 	['Server', ['devices-add:server', 'settings:general']],
 	['Manual setup', ['devices-add:manual']],
 	['Server events', ['security-audit:events']],

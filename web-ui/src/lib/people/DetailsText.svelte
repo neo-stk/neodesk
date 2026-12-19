@@ -33,7 +33,7 @@
 	});
 </script>
 
-{#if !text}<Empty />{:else if !long}{text}{:else}<span
+{#if !text}<Empty />{:else if !long}<span class="details">{text}</span>{:else}<span
 		bind:this={el}
 		class={['details', !open && 'is-clamped']}>{text}</span
 	>{#if cut || open}<Button variant="link" size="sm" aria-expanded={open} onclick={() => (open = !open)}

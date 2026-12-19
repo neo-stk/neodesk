@@ -70,10 +70,17 @@
 	/** How often the page of a support link asks whether quick support took it */
 	const POLL_MS = 5000;
 
-	async function load() {
+	/** Which app variant a join link shows: NeoDesk Companion by default, or ?app=desktop */
+	let app = $state<'companion' | 'desktop'>(
+		typeof location !== 'undefined' && new URLSearchParams(location.search).get('app') === 'desktop'
+			? 'desktop'
+			: 'companion'
+	);
+
+	async function load(selectedApp: 'companion' | 'desktop' = app) {
 		phase = 'loading';
 		try {
-			const out = await getPublicCode(code);
+			const out = await getPublicCode(code, undefined, selectedApp === 'desktop' ? 'desktop' : undefined);
 			if (out.kind !== kind) {
 				phase = 'gone';
 				return;
@@ -84,6 +91,19 @@
 		} catch (err) {
 			phase = err instanceof ApiError && err.status === 404 ? 'gone' : 'failed';
 		}
+	}
+
+	function switchApp(next: 'companion' | 'desktop') {
+		app = next;
+		try {
+			const url = new URL(location.href);
+			if (next === 'desktop') url.searchParams.set('app', 'desktop');
+			else url.searchParams.delete('app');
+			history.replaceState(history.state, '', url.toString());
+		} catch {
+			/* ignore */
+		}
+		void load(next);
 	}
 
 	onMount(() => void load());
@@ -202,6 +222,12 @@
 	 * support link opens a Quick Support that was kept installed, or a
 	 * NeoDesk, in the box; the app asks before anyone connects.
 	 */
+	const oneLineCommand = $derived.by(() => {
+		if (!data || data.kind !== 'join' || !mine) return '';
+		if (mine.platform === 'windows') return data.windows_install_command || '';
+		if (mine.platform === 'macos') return data.macos_install_command || data.install_command || '';
+		return '';
+	});
 	const macOpen = $derived(
 		!!data &&
 			main.kind === 'download' &&
@@ -395,6 +421,15 @@
 				</div>
 			{/if}
 
+			{#if oneLineCommand && mine && !taken && !data.release_error}
+				<Disclosure title={t('onboard.public.install_command_disclosure')} level={2}>
+					<div class="command-disclosure">
+						<p class="prompt-note">{t('onboard.public.command_hint_join', vars)}</p>
+						<CodeBlock code={oneLineCommand} title={t('onboard.public.command_title')} />
+					</div>
+				</Disclosure>
+			{/if}
+
 			{#if others.length && mine && !taken}
 				<Disclosure title={t('onboard.public.other_systems')} level={2}>
 					<RowList label={t('onboard.public.other_systems')}>
@@ -407,6 +442,19 @@
 							</ListRow>
 						{/each}
 					</RowList>
+					{#if data.kind === 'join'}
+						<p class="app-switch">
+							{#if app === 'desktop' || data.app === 'desktop'}
+								<Button variant="link" size="sm" onclick={() => switchApp('companion')}>
+									{t('onboard.public.switch_to_companion')}
+								</Button>
+							{:else}
+								<Button variant="link" size="sm" onclick={() => switchApp('desktop')}>
+									{t('onboard.public.switch_to_desktop')}
+								</Button>
+							{/if}
+						</p>
+					{/if}
 				</Disclosure>
 			{/if}
 
@@ -598,6 +646,15 @@
 	}
 	.prompt-note {
 		max-width: 48rem;
+	}
+	.command-disclosure {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+	.app-switch {
+		margin: var(--space-3) 0 0;
 	}
 
 	.phone,

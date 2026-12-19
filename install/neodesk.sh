@@ -2705,6 +2705,7 @@ detect_installation() {
     CONSOLE_RUNNING=false
     BINARIES_OK=false
     DATABASE_OK=false
+    DATABASE_UNCHECKED=false
     CONSOLE_TYPE="none"
     
     # Check paths
@@ -2726,8 +2727,14 @@ detect_installation() {
             local pg_uri
             pg_uri=$(env_database_url "$CONSOLE_PATH/.env")
             if [ -n "$pg_uri" ]; then
-                if PGCONNECT_TIMEOUT=3 psql "$pg_uri" -c "SELECT 1" &>/dev/null 2>&1; then
-                    DATABASE_OK=true
+                if command -v psql >/dev/null 2>&1; then
+                    if PGCONNECT_TIMEOUT=3 psql "$pg_uri" -c "SELECT 1" &>/dev/null 2>&1; then
+                        DATABASE_OK=true
+                    fi
+                else
+                    # PostgreSQL is configured, but psql is not installed locally
+                    # to check connectivity directly (#850).
+                    DATABASE_UNCHECKED=true
                 fi
             fi
         else
@@ -2746,7 +2753,7 @@ detect_installation() {
             CONSOLE_TYPE="nodejs"
         fi
 
-        if [ "$CONSOLE_TYPE" != "none" ] && [ "$BINARIES_OK" = true ] && [ "$DATABASE_OK" = true ]; then
+        if [ "$CONSOLE_TYPE" != "none" ] && [ "$BINARIES_OK" = true ] && { [ "$DATABASE_OK" = true ] || [ "$DATABASE_UNCHECKED" = true ]; }; then
             INSTALL_STATUS="complete"
         fi
     fi
@@ -3145,6 +3152,8 @@ print_status() {
     
     if [ "$DATABASE_OK" = true ]; then
         echo -e "  Database:  ${GREEN}✓ OK${NC}"
+    elif [ "$DATABASE_UNCHECKED" = true ]; then
+        echo -e "  Database:  ${YELLOW}! PostgreSQL configured (psql not installed — unchecked)${NC}"
     else
         echo -e "  Database:  ${RED}✗ Not found${NC}"
     fi

@@ -66,8 +66,8 @@ export function setupNeoDeskKit(): void {
 			}
 		],
 		icons: OWN_ICONS,
-		// Relative times and durations as the server writes them (humanize): in the Formats locale
-		wordsInFormatsLocale: true,
+		// Relative times and durations follow the chosen console language
+		wordsInFormatsLocale: false,
 		nav: () => kitNav(session.nav),
 		matchNav: (nav, path, search) => kitMatch(nav, path, search),
 		areaOrder: ['support', 'manage', 'settings'],

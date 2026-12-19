@@ -57,14 +57,6 @@
 						"keywords": "sites offices locations relay nodes networks",
 						"external": false,
 						"count_id": null
-					},
-					{
-						"page": "toolkit",
-						"href": "/toolkit",
-						"text": "Network tools",
-						"keywords": "network tools toolkit ping dns port ssl diagnostics",
-						"external": false,
-						"count_id": null
 					}
 				]
 			},
@@ -137,6 +129,14 @@
 						"keywords": "recordings session recording video playback replay audit",
 						"external": false,
 						"count_id": null
+					},
+					{
+						"page": "toolkit",
+						"href": "/toolkit",
+						"text": "Network tools",
+						"keywords": "network tools toolkit ping dns port ssl diagnostics",
+						"external": false,
+						"count_id": null
 					}
 				]
 			}
@@ -149,31 +149,23 @@
 		"entries": [
 			{
 				"id": "install",
-				"text": "Install",
+				"text": "Add devices",
 				"href": "/devices/add?tab=invites",
 				"count_id": null,
 				"tabs": [
 					{
 						"page": "devices-add:invites",
 						"href": "/devices/add?tab=invites",
-						"text": "Install links",
-						"keywords": "install links invites and install links add computers join",
+						"text": "Quick setup",
+						"keywords": "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join",
 						"external": false,
 						"count_id": null
 					},
 					{
 						"page": "devices-add:tokens",
 						"href": "/devices/add?tab=tokens",
-						"text": "Device tokens",
-						"keywords": "device tokens tokens enrollment mode install add computers",
-						"external": false,
-						"count_id": null
-					},
-					{
-						"page": "devices-add:pairing",
-						"href": "/devices/add?tab=pairing",
-						"text": "Pairing codes",
-						"keywords": "pairing codes pairing code install add computers",
+						"text": "Tokens \u0026 codes",
+						"keywords": "tokens and codes device tokens pairing codes enrollment mode install add computers",
 						"external": false,
 						"count_id": null
 					},
@@ -186,17 +178,9 @@
 						"count_id": null
 					},
 					{
-						"page": "devices-add:silent-install",
-						"href": "/devices/add?tab=silent-install",
-						"text": "Silent install",
-						"keywords": "silent install receiver unattended msi deploy install",
-						"external": false,
-						"count_id": null
-					},
-					{
 						"page": "devices-add:server",
 						"href": "/devices/add?tab=server",
-						"text": "Server",
+						"text": "Servers",
 						"keywords": "server headless linux cli install",
 						"external": false,
 						"count_id": null
@@ -206,14 +190,6 @@
 						"href": "/devices/add?tab=manual",
 						"text": "Manual setup",
 						"keywords": "manual setup keys public key qr client setup rustdesk config install add computers",
-						"external": false,
-						"count_id": null
-					},
-					{
-						"page": "settings:joining",
-						"href": "/settings?tab=joining",
-						"text": "Joining rules",
-						"keywords": "joining rules join joining enrollment approval visibility availability history",
 						"external": false,
 						"count_id": null
 					}
@@ -253,7 +229,7 @@
 			},
 			{
 				"id": "rules",
-				"text": "Rules",
+				"text": "Policies \u0026 security",
 				"href": "/policies",
 				"count_id": null,
 				"tabs": [
@@ -262,14 +238,6 @@
 						"href": "/policies",
 						"text": "Policies",
 						"keywords": "policies rules",
-						"external": false,
-						"count_id": null
-					},
-					{
-						"page": "automation",
-						"href": "/automation",
-						"text": "Alerts and automation",
-						"keywords": "alerts and automation automation alerts commands rules maintenance",
 						"external": false,
 						"count_id": null
 					},
@@ -294,6 +262,22 @@
 						"href": "/attestation",
 						"text": "Device verification",
 						"keywords": "device verification device identity attestation fingerprint hardware identity",
+						"external": false,
+						"count_id": null
+					}
+				]
+			},
+			{
+				"id": "automation",
+				"text": "Automation",
+				"href": "/automation",
+				"count_id": null,
+				"tabs": [
+					{
+						"page": "automation",
+						"href": "/automation",
+						"text": "Alerts and automation",
+						"keywords": "alerts and automation automation alerts commands rules maintenance",
 						"external": false,
 						"count_id": null
 					},
@@ -447,15 +431,7 @@
 						"keywords": "status server status server management health cpu memory uptime files services systemd",
 						"external": false,
 						"count_id": null
-					}
-				]
-			},
-			{
-				"id": "relays",
-				"text": "Relay servers",
-				"href": "/scaling",
-				"count_id": null,
-				"tabs": [
+					},
 					{
 						"page": "scaling",
 						"href": "/scaling",
@@ -500,7 +476,7 @@
 			},
 			{
 				"id": "brand",
-				"text": "Look and brand",
+				"text": "Appearance",
 				"href": "/settings?tab=brand",
 				"count_id": null,
 				"tabs": [
@@ -531,8 +507,48 @@
 				]
 			},
 			{
-				"id": "mail",
-				"text": "Mail and notifications",
+				"id": "device-options",
+				"text": "Device defaults",
+				"href": "/settings?tab=joining",
+				"count_id": null,
+				"tabs": [
+					{
+						"page": "settings:joining",
+						"href": "/settings?tab=joining",
+						"text": "Joining rules",
+						"keywords": "joining rules join joining enrollment approval visibility availability history",
+						"external": false,
+						"count_id": null
+					},
+					{
+						"page": "settings:quicksupport",
+						"href": "/settings?tab=quicksupport",
+						"text": "Quick support form",
+						"keywords": "quick support form quick support feedback form questions survey",
+						"external": false,
+						"count_id": null
+					},
+					{
+						"page": "settings:recordings",
+						"href": "/settings?tab=recordings",
+						"text": "Recording",
+						"keywords": "recording recordings storage s3 retention encryption rules",
+						"external": false,
+						"count_id": null
+					},
+					{
+						"page": "settings:device-fields",
+						"href": "/settings?tab=device-fields",
+						"text": "Device fields",
+						"keywords": "device fields custom fields customer contract warranty asset inventory tags",
+						"external": false,
+						"count_id": null
+					}
+				]
+			},
+			{
+				"id": "integrations",
+				"text": "Integrations \u0026 mail",
 				"href": "/settings?tab=email",
 				"count_id": null,
 				"tabs": [
@@ -553,58 +569,26 @@
 						"count_id": null
 					},
 					{
-						"page": "settings:quicksupport",
-						"href": "/settings?tab=quicksupport",
-						"text": "Quick support form",
-						"keywords": "quick support form quick support feedback form questions survey",
-						"external": false,
-						"count_id": null
-					}
-				]
-			},
-			{
-				"id": "device-options",
-				"text": "Device options",
-				"href": "/settings?tab=device-fields",
-				"count_id": null,
-				"tabs": [
-					{
-						"page": "settings:device-fields",
-						"href": "/settings?tab=device-fields",
-						"text": "Device fields",
-						"keywords": "device fields custom fields customer contract warranty asset inventory tags",
+						"page": "settings:wazuh",
+						"href": "/settings/wazuh",
+						"text": "Wazuh",
+						"keywords": "wazuh agents alerts security siem",
 						"external": false,
 						"count_id": null
 					},
 					{
-						"page": "cdap",
-						"href": "/cdap",
-						"text": "IoT devices",
-						"keywords": "iot devices cdap iot scada sensors gateway",
+						"page": "settings:meshcentral",
+						"href": "/settings?tab=meshcentral",
+						"text": "MeshCentral",
+						"keywords": "meshcentral mesh meshagent",
 						"external": false,
 						"count_id": null
 					},
 					{
-						"page": "cdap-studio",
-						"href": "/cdap-studio",
-						"text": "Flow builder",
-						"keywords": "flow builder sdk studio flows widgets",
-						"external": false,
-						"count_id": null
-					}
-				]
-			},
-			{
-				"id": "recording",
-				"text": "Recording",
-				"href": "/settings?tab=recordings",
-				"count_id": null,
-				"tabs": [
-					{
-						"page": "settings:recordings",
-						"href": "/settings?tab=recordings",
-						"text": "Recording",
-						"keywords": "recording recordings storage s3 retention encryption rules",
+						"page": "security-audit:forwarding",
+						"href": "/security-audit?tab=forwarding",
+						"text": "Log forwarding",
+						"keywords": "log forwarding forwarding siem syslog retention hash chain verify",
 						"external": false,
 						"count_id": null
 					}
@@ -612,7 +596,7 @@
 			},
 			{
 				"id": "backup",
-				"text": "Backup and updates",
+				"text": "Backups \u0026 updates",
 				"href": "/server/backups",
 				"count_id": null,
 				"tabs": [
@@ -651,32 +635,24 @@
 				]
 			},
 			{
-				"id": "integrations",
-				"text": "Integrations",
-				"href": "/settings?tab=meshcentral",
+				"id": "iot",
+				"text": "IoT",
+				"href": "/cdap",
 				"count_id": null,
 				"tabs": [
 					{
-						"page": "settings:meshcentral",
-						"href": "/settings?tab=meshcentral",
-						"text": "MeshCentral",
-						"keywords": "meshcentral mesh meshagent",
+						"page": "cdap",
+						"href": "/cdap",
+						"text": "IoT devices",
+						"keywords": "iot devices cdap iot scada sensors gateway",
 						"external": false,
 						"count_id": null
 					},
 					{
-						"page": "settings:wazuh",
-						"href": "/settings/wazuh",
-						"text": "Wazuh",
-						"keywords": "wazuh agents alerts security siem",
-						"external": false,
-						"count_id": null
-					},
-					{
-						"page": "security-audit:forwarding",
-						"href": "/security-audit?tab=forwarding",
-						"text": "Log forwarding",
-						"keywords": "log forwarding forwarding siem syslog retention hash chain verify",
+						"page": "cdap-studio",
+						"href": "/cdap-studio",
+						"text": "Flow builder",
+						"keywords": "flow builder sdk studio flows widgets",
 						"external": false,
 						"count_id": null
 					}

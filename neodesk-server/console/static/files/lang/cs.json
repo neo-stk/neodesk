@@ -61,7 +61,7 @@
     "fleet": "Plánované úlohy",
     "scaling": "Přenosové servery",
     "cross_platform": "Podpora platforem",
-    "tokens": "Tokeny zařízení",
+    "tokens": "Tokeny a kódy",
     "organizations": "Organizace",
     "policies": "Politiky",
     "attestation": "Ověření zařízení",
@@ -81,7 +81,7 @@
     "client_branding": "Vzhled klientské aplikace",
     "companion": "NeoDesk Companion",
     "section_people": "Lidé",
-    "section_rules": "Pravidla",
+    "section_rules": "Zásady a zabezpečení",
     "section_support": "Podpora",
     "section_server": "Server",
     "server_status": "Stav",
@@ -89,7 +89,7 @@
     "server_backups": "Zálohy",
     "server_config_files": "Konfigurační soubory",
     "meshcentral": "MeshCentral",
-    "devices_add": "Instalace",
+    "devices_add": "Přidat zařízení",
     "registrations_waiting": "Čeká: {count}",
     "recordings": "Nahrávky",
     "area_manage": "Správa",
@@ -102,12 +102,15 @@
     "tab_companion": "Companion",
     "monitoring": "Monitorování",
     "reports_and_log": "Přehledy a protokol",
-    "look_and_brand": "Vzhled a značka",
+    "look_and_brand": "Vzhled",
     "mail_and_notifications": "E-mail a oznámení",
-    "device_options": "Možnosti zařízení",
+    "device_options": "Výchozí nastavení zařízení",
     "recording": "Nahrávání",
     "backup_and_updates": "Zálohy a aktualizace",
-    "log_forwarding": "Přeposílání protokolů"
+    "log_forwarding": "Přeposílání protokolů",
+    "section_automation": "Automatizace",
+    "integrations_and_mail": "Integrace a pošta",
+    "iot": "IoT"
   },
   "auth": {
     "login": "Přihlášení",
@@ -387,7 +390,10 @@
     "widget_settings_title": "Nastavení widgetu",
     "widget_title": "Název",
     "widget_title_hint": "Ponechte prázdné pro vlastní název widgetu.",
-    "widget_width": "Šířka"
+    "widget_width": "Šířka",
+    "companion_first_hint": "Nainstalujte NeoDesk Companion na spravované počítače jedním odkazem nebo spusťte okamžitou rychlou podporu.",
+    "open_silent_rollout": "Tichá instalace pro Windows",
+    "manual_rustdesk_setup": "Ruční nastavení a RustDesk"
   },
   "devices": {
     "title": "Zařízení",
@@ -427,7 +433,7 @@
     "new_id": "Nové ID",
     "change_id_hint": "6-16 znaků, pouze písmena, číslice, pomlčky a podtržítka",
     "change_id_stock_note": "NeoDesk Desktop a NeoDesk Companion převezmou nové ID samy. Běžný klient RustDesk si ponechá staré ID, dokud v něm nové nenastavíte ručně.",
-    "change_id_online_warn": "Zařízení je online. ID raději měňte v klientu RustDesk. Změna v panelu zachová identitu, ale klient musí přijmout nové ID.",
+    "change_id_online_warn": "Zařízení je online. ID raději měňte v klientu RustDesk. Změna v konzoli zachová identitu, ale klient musí přijmout nové ID.",
     "change_id_success": "ID zařízení úspěšně změněno",
     "id_length_error": "ID musí mít 6-16 znaků",
     "id_format_error": "ID může obsahovat pouze písmena, číslice, pomlčky a podtržítka",
@@ -954,7 +960,7 @@
     "oidc_client_id": "ID klienta",
     "oidc_client_secret": "Tajný klíč klienta",
     "oidc_redirect_url": "Adresa URL přesměrování (callback)",
-    "oidc_redirect_url_hint": "Musí přesně odpovídat IdP. Cesta: /api/auth/oidc/callback (nebo /api/oidc/callback). Preferujte veřejnou URL panelu — konzole proxuje callback na Go API. Fungují i porty API (:21114 / :21121).",
+    "oidc_redirect_url_hint": "Musí přesně odpovídat IdP. Cesta: /api/auth/oidc/callback (nebo /api/oidc/callback). Preferujte veřejnou URL konzole — konzole proxuje callback na Go API. Fungují i porty API (:21114 / :21121).",
     "oidc_panel_url": "Adresa konzole",
     "oidc_panel_url_hint": "URL, kterou operátoři používají pro otevření webové konzole (port 3375 nebo hostname reverse proxy). Vyžadováno pro SSO přihlášení, když OIDC callback běží na Go API portu.",
     "oidc_scopes": "Rozsahy",
@@ -2975,7 +2981,7 @@
     "access_section_dashboard": "Přehled",
     "access_section_devices": "Zařízení",
     "access_section_registrations": "Registrace",
-    "access_section_remote": "Vzdálený přístup",
+    "access_section_remote": "Vzdálené relace",
     "access_section_users": "Uživatelé",
     "access_section_organizations": "Organizace",
     "access_section_folders": "Složky",
@@ -2986,7 +2992,7 @@
     "access_section_cdap": "CDAP",
     "access_section_fleet": "Flotila",
     "access_section_chat": "Chat",
-    "access_section_activity": "Aktivita",
+    "access_section_activity": "Využití aplikací",
     "access_section_automation": "Automatizace",
     "access_section_files": "Přenos souborů",
     "access_section_network": "Síť",
@@ -3517,7 +3523,9 @@
     "can_device_security_view": "Může vidět bezpečnostní data zařízení",
     "can_device_respond": "Může ukončovat relace, zamykat zařízení a posílat na ně zprávy",
     "can_device_isolate": "Může izolovat zařízení od sítě",
-    "can_wazuh_manage": "Může spravovat připojení k Wazuh svých organizací"
+    "can_wazuh_manage": "Může spravovat připojení k Wazuh svých organizací",
+    "access_section_security_audit": "Protokol auditu a události",
+    "access_section_server_management": "Stav serveru"
   },
   "folders": {
     "title": "Složky",
@@ -5079,7 +5087,9 @@
     "field_tag_add_hint": "Přidá ho do seznamu výše jako zaškrtnutý.",
     "field_reporting_how_often": "Jak často hlásí",
     "approve_sheet_desc": "Zařízení dostane nastavení serveru a může se připojit. Název, složku, štítky a skupiny lze změnit později.",
-    "field_groups_hint": "Volitelné. Skupina určuje, kdo zařízení uvidí a která pravidla přístupu na něj platí."
+    "field_groups_hint": "Volitelné. Skupina určuje, kdo zařízení uvidí a která pravidla přístupu na něj platí.",
+    "blocked_mark": "Dříve zablokováno",
+    "blocked_hint": "Toto ID zařízení bylo dříve odvoláno nebo zablokováno. Schválením požadavku se odblokuje."
   },
   "backup": {
     "stat_users": "Uživatelé",
@@ -8429,7 +8439,7 @@
     "enabled_label": "Zapnuto",
     "share_link": "Odkaz pro hosta na plochu",
     "share_link_title": "Vytvořit odkaz pro hosta",
-    "share_link_hint": "Časově omezený odkaz pouze pro prohlížení. Příjemci mohou otevřít plochu bez účtu v panelu.",
+    "share_link_hint": "Časově omezený odkaz pouze pro prohlížení. Příjemci mohou otevřít plochu bez účtu v konzoli.",
     "share_ttl": "Platnost (minuty)",
     "share_url": "URL sdílení",
     "share_create": "Vytvořit odkaz",
@@ -8570,7 +8580,8 @@
         "title": "Vytvořit zálohu",
         "hint": "Obsahuje klíč serveru. Bez klíče se musí každý počítač nastavit znovu. Tento krok splní záloha v části Nastavení, Zálohy a aktualizace, Zálohy, ručně nebo podle plánu; zálohy instalačního skriptu se nepočítají."
       }
-    }
+    },
+    "show_all_steps": "Všechny kroky nastavení"
   },
   "client_branding": {
     "hint": "NeoDesk Desktop a NeoDesk Companion používají vše na této stránce. Běžní klienti RustDesk dostanou jen název firmy.",
@@ -8713,7 +8724,8 @@
     "release_facts": "importováno {date}, instalátory: {count}, podpis zkontrolován",
     "release_facts_undated": "instalátory: {count}, podpis zkontrolován",
     "auto_check_line": "{date}, {result}",
-    "auto_import_line": "{version}, {date}"
+    "auto_import_line": "{version}, {date}",
+    "imported": "Nejnovější verze Companion byla importována."
   },
   "pairing": {
     "title": "Párovací kód",
@@ -8837,7 +8849,10 @@
       "send": "Odeslat",
       "sending": "Odesílání…",
       "mailed": "Odesláno na {to}.",
-      "mail_failed": "E-mail se nepodařilo odeslat. Odkaz stále funguje."
+      "mail_failed": "E-mail se nepodařilo odeslat. Odkaz stále funguje.",
+      "commands_title": "Jednořádkový instalační příkaz",
+      "cmd_windows": "Windows (PowerShell)",
+      "cmd_unix": "macOS a Linux"
     },
     "public": {
       "join_title": "Nastavte na tomto počítači vzdálenou podporu",
@@ -8902,7 +8917,10 @@
       "welcome_step_2": "Klikněte na Instalovat.",
       "welcome_step_3": "Hotovo: podpora společnosti {company} vám od teď může pomáhat a uvidíte, když se někdo připojí.",
       "mac_steps_title": "Na Macu",
-      "link_from": "Odkaz od {host}"
+      "link_from": "Odkaz od {host}",
+      "install_command_disclosure": "Nebo nainstalovat jedním příkazem",
+      "switch_to_desktop": "Potřebujete aplikaci pro techniky? Stáhněte NeoDesk Desktop",
+      "switch_to_companion": "Přepnout zpět na NeoDesk Companion"
     },
     "errors": {
       "invalid_body": "Požadavek se nepodařilo přečíst.",
@@ -8977,7 +8995,8 @@
     "no_release": "Váš administrátor aplikaci NeoDesk Companion ještě nezveřejnil. Požádejte ho, aby v konzoli importoval její nejnovější verzi, a potom tuto stránku načtěte znovu.",
     "incomplete": "Aplikace NeoDesk Companion byla importována, ale některé její soubory chybí. Požádejte administrátora, aby nejnovější verzi importoval znovu.",
     "load_failed": "Instalátory se nepodařilo načíst.",
-    "footer": "Po instalaci vám administrátor vysvětlí, jak aplikaci Companion připojit k tomuto serveru."
+    "footer": "Po instalaci vám administrátor vysvětlí, jak aplikaci Companion připojit k tomuto serveru.",
+    "self_service_title": "Samoobslužná stránka stahování"
   },
   "remote_viewer": {
     "mute": "Vypnout zvuk",
@@ -9363,11 +9382,16 @@
     "time_zone_auto": "Pásmo prohlížeče ({zone})"
   },
   "devices_add": {
-    "tab_invites": "Instalační odkazy",
+    "tab_invites": "Rychlé nastavení",
     "tab_manual": "Ruční nastavení",
     "invites_desc": "Pozvěte jeden počítač odkazem nebo e-mailem. Počítač si nastaví NeoDesk a připojí se k tomuto serveru, pojmenovaný a ve své složce.",
     "invite_title": "Pozvat počítač",
-    "invite_note": "Přidat počítač vytvoří odkaz s pozvánkou a vypíše pozvánky, které jsou ještě otevřené."
+    "invite_note": "Přidat počítač vytvoří odkaz s pozvánkou a vypíše pozvánky, které jsou ještě otevřené.",
+    "tab_tokens": "Tokeny zařízení",
+    "tab_pairing": "Párovací kódy",
+    "tab_silent_install": "Tichá instalace pro Windows",
+    "tokens_view_label": "Tokeny a párovací kódy",
+    "pair_existing_companion": "Spárovat již nainstalovaný Companion"
   },
   "password_link": {
     "unusable": "Tento odkaz už nefunguje. Byl už použit nebo vypršel. Požádejte o nový.",
@@ -10228,7 +10252,10 @@
       "server_error": "Na serveru se něco pokazilo. Zkuste to znovu.",
       "token_full": "Připojily se už všechny počítače, které tento token pro hromadné nasazení povoluje. Zvyšte jeho limit v části Instalace, Tokeny zařízení nebo vytvořte nový."
     },
-    "create_rollout": "Vytvořit token pro hromadné nasazení"
+    "create_rollout": "Vytvořit token pro hromadné nasazení",
+    "generate_rollout": "Vygenerovat příkaz nasazení a instalátor",
+    "import_latest": "Importovat nejnovější verzi Companion",
+    "powershell_command": "Příkaz tiché instalace v PowerShellu"
   },
   "quick_support_companion": {
     "title": "Ponechat NeoDesk na počítači",
@@ -10398,7 +10425,7 @@
     "terminal_desc": "Shell na tomto serveru pod účtem, který uvádí",
     "invalid_user": "Zadejte název účtu, například ops, bez mezer.",
     "invite_name": "Server",
-    "add_tab": "Server",
+    "add_tab": "Servery",
     "password_asked": "Toto zařízení žádá pro shell své heslo.",
     "password_wrong": "Heslo zařízení je špatné. Zkuste to znovu.",
     "root_not_allowed": "Tento počítač nespouští shell jako root. Připojte ho znovu s --shell-user root, abyste to povolili.",

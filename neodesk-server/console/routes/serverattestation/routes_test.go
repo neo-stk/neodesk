@@ -217,3 +217,26 @@ func TestBadgeConfigRefusesTheNamesFromBefore400(t *testing.T) {
 		t.Errorf("a refused save stored a text: %s", got.Body)
 	}
 }
+
+func TestResetAttestationCacheWired(t *testing.T) {
+	w := routetest.New(t, routetest.Options{})
+	if w.Server.Deps().ResetAttestationCache == nil {
+		t.Fatal("serverattestation.Register did not wire Deps.ResetAttestationCache")
+	}
+	admin := w.As("admin")
+	if got := admin.Do(http.MethodPut, "/api/server-attestation/badge-config", `{"badge_title":"Before"}`); got.Status != http.StatusOK {
+		t.Fatalf("PUT = %d %s", got.Status, got.Body)
+	}
+	// Simulate a restore replacing the settings row behind the cache.
+	if _, err := w.DB.Exec(context.Background(), `UPDATE settings SET value = ? WHERE key = 'server_attestation_badge_config'`,
+		`{"badge_title":"After","tier_labels":{"bronze":"","iron":"","platinum":"","titanium":"","obsidian":""}}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := admin.Do(http.MethodGet, "/api/server-attestation/badge-config", ""); !strings.Contains(got.Body, `"badge_title":"Before"`) {
+		t.Fatalf("expected cached title before reset, got %s", got.Body)
+	}
+	w.Server.Deps().ResetAttestationCache()
+	if got := admin.Do(http.MethodGet, "/api/server-attestation/badge-config", ""); !strings.Contains(got.Body, `"badge_title":"After"`) {
+		t.Fatalf("expected restored title after reset, got %s", got.Body)
+	}
+}

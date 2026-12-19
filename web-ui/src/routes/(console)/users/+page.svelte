@@ -564,9 +564,15 @@
 			sortValue: (u) => u.username.toLowerCase(),
 			class: 'col-name',
 			// Room for a name and its state lines, which wrap
-			minWidth: '17rem'
+			minWidth: '12rem'
 		},
-		{ id: 'email', label: t('users.email'), cell: emailCell, sortValue: (u) => u.email.toLowerCase() },
+		{
+			id: 'email',
+			label: t('users.email'),
+			cell: emailCell,
+			sortValue: (u) => u.email.toLowerCase(),
+			class: 'col-email'
+		},
 		{
 			id: 'role',
 			label: t('users.role'),
@@ -598,14 +604,15 @@
 			sortValue: (u) =>
 				u.two_factor_state === 'on' || u.totp_enabled ? 2 : u.two_factor_state === 'required' ? 1 : 0,
 			/* "Required, not set up" wraps rather than run under the row menu */
-			minWidth: '8rem'
+			minWidth: '8rem',
+			class: 'col-two-factor'
 		},
 		{
 			id: 'last_login',
 			label: t('users.last_login'),
 			cell: lastCell,
 			sortValue: (u) => u.last_login ?? '',
-			class: 'col-nowrap'
+			class: 'col-nowrap col-last-login'
 		},
 		{
 			id: 'created',
@@ -1209,6 +1216,17 @@
 	}
 	@container userstable (max-width: 1099px) {
 		.users-table :global(:is(th, td).col-orgs) {
+			display: none;
+		}
+		.users-table :global(td.col-email) {
+			overflow-wrap: anywhere;
+		}
+		.users-table :global(td.col-last-login) {
+			white-space: normal;
+		}
+	}
+	@container userstable (max-width: 820px) {
+		.users-table :global(:is(th, td):is(.col-two-factor, .col-email)) {
 			display: none;
 		}
 	}

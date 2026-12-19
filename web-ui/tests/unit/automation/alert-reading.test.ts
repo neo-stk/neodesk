@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, test } from 'vitest';
 import { readingText } from '../../../src/lib/automation/reading.ts';
+import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 
 const DE: Record<string, string> = {
@@ -22,7 +23,10 @@ const t = (key: string, params?: Record<string, string | number>) => {
 	return text.replace(/\{(\w+)\}/g, (m, name: string) => String(params?.[name] ?? m));
 };
 
-afterEach(() => setFormatPrefs({ formats: 'auto' }));
+afterEach(() => {
+	setStrings('en', 'ltr', {});
+	setFormatPrefs({ formats: 'auto' });
+});
 
 describe('the reading of an alert', () => {
 	test('a measure: its name, the value and the threshold in the reader’s numbers', () => {
@@ -38,6 +42,7 @@ describe('the reading of an alert', () => {
 
 	// The same words as the alert mail's ("33 Tg.", humanize on the server)
 	test('a date field: the date and the days in the reader’s formats', () => {
+		setStrings('de', 'ltr', {});
 		setFormatPrefs({ formats: 'de-DE' });
 		const r = { kind: 'date', field: 'Garantieende', date: '2027-01-05', days: 60 };
 		expect(readingText({ ...r, left: 33 }, t)).toBe('Garantieende: 05.01.2027 (noch 33 Tg.)');

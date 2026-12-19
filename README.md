@@ -12,7 +12,7 @@
   <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/dark/license.svg"><img alt="License: AGPL-3.0" src="docs/assets/badges/light/license.svg"></picture></a>
   <a href="neodesk-server"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/dark/go.svg"><img alt="Go 1.26" src="docs/assets/badges/light/go.svg"></picture></a>
   <a href="web-ui"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/dark/svelte.svg"><img alt="Svelte 5" src="docs/assets/badges/light/svelte.svg"></picture></a>
-  <a href="#connect-a-rustdesk-client"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/dark/rustdesk.svg"><img alt="RustDesk compatible" src="docs/assets/badges/light/rustdesk.svg"></picture></a>
+  <a href="#install-neodesk-companion"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badges/dark/rustdesk.svg"><img alt="RustDesk compatible" src="docs/assets/badges/light/rustdesk.svg"></picture></a>
 </p>
 
 NeoDesk is a remote desktop server you run yourself. It speaks the RustDesk
@@ -38,21 +38,24 @@ RustDesk's own server is two programs, hbbs and hbbr. NeoDesk does both jobs
 in one Go binary, and the same binary answers the client API and serves the web
 console. It stores its data in SQLite, or in PostgreSQL if you prefer.
 
-## Works with the RustDesk client
+## NeoDesk Companion first (and RustDesk compatible)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/client-dark.png">
-  <img src="docs/assets/readme/client-light.png" alt="The console's client setup panel: ID server, relay server, API server and key, each with a copy button." width="100%">
+  <img src="docs/assets/readme/client-light.png" alt="The console's client setup panel: one-click install links, Quick support, silent Windows rollout, and manual RustDesk configuration." width="100%">
 </picture>
 
-The stock RustDesk client works as it is. It needs four values in its network
-settings: the ID server, the relay server, the API server and the key. The
-console's overview page shows all four with a copy button, and **Show QR** puts
-them in one code for a phone. [NeoDesk Desktop](https://github.com/neodeskapp/neodesk-client/releases),
-a RustDesk client of our own for Windows, macOS and Linux, makes joining easier:
-it joins from an invite link, without typing any of the four. NeoDesk Companion
-is the app for computers that get help: it runs a quick support session without
-being installed, and installed it keeps the computer reachable.
+[NeoDesk Companion](https://github.com/neodeskapp/neodesk-client/releases) is the
+default app for computers you support: send an invite link for one-click setup on
+Windows, macOS or Linux, start a Quick support session with no install, or deploy
+silently across Windows with a single PowerShell command or MSI zip. A
+self-service download page is also available at `/portal`.
+
+[NeoDesk Desktop](https://github.com/neodeskapp/neodesk-client/releases) is the
+optional app for technicians (choose **Need the technician app? Download NeoDesk
+Desktop** on any invite page or pass `?app=desktop`). The stock RustDesk client
+also works as-is using the four values collapsed under **Manual & RustDesk setup**
+on the console's Home page (**Copy all** and **Show QR** included).
 
 ## Every device in one list
 
@@ -160,21 +163,33 @@ scripts is disabled, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy By
 first; that lasts until you close the window. See
 [Install on Windows](https://neode.sk/docs/getting-started/windows).
 
-## Connect a RustDesk client
+## Install NeoDesk Companion
+
+1. Open **Manage › Add devices › Quick setup** in the console (or click **Add a
+   computer** on **Home**).
+2. Create an install link and share it with the person, or copy the one-line
+   command shown for **Windows (PowerShell)** or **macOS & Linux**. Invite pages
+   install **NeoDesk Companion** by default.
+3. For unattended Windows fleets, use **Silent Windows rollout** on the same tab
+   to generate a rollout token, copy the one-line PowerShell MSI command, or
+   download the MSI zip installer.
+
+For already-installed apps, use **Tokens & codes** to pair with a short code or
+manage enrollment tokens. Users can also download NeoDesk Companion directly from
+`/portal`.
+
+### Connect a stock RustDesk client (manual)
 
 1. Install the [RustDesk client](https://rustdesk.com) on the device.
-2. In the console, open **Home**. The **Client setup** card shows the ID
-   server, relay server, API server and key for the address under **Client
-   server address**.
-3. Copy them into the client's network settings, in the ID/Relay server
-   section. **Copy all** copies them together, and **Show QR** is for phones.
-   The API server can stay empty: the client then calls port 21114 of the
-   ID server, which every install answers with the client API.
+2. On **Home**, expand **Manual & RustDesk setup** in the **Client setup** card
+   to copy the ID server, relay server, API server and key (**Copy all** or
+   **Show QR** for phones).
+3. Enter those values in RustDesk's network settings (ID/Relay server). The API
+   server can stay empty: the client then calls port 21114 of the ID server.
 
-The device then waits under **Devices**, **Waiting to join** until someone approves
-it, as every new install starts in the Managed join mode. To join many
-computers by script instead, RustDesk 1.5 or newer takes a device token:
-`rustdesk --deploy --token <device token>`. See
+The device waits under **Devices › Waiting to join** until approved (Managed
+mode is the default). To join many computers by script instead, RustDesk 1.5 or
+newer takes a device token: `rustdesk --deploy --token <device token>`. See
 [Connect a RustDesk client](https://neode.sk/docs/getting-started/connect-a-client).
 
 ## Ports

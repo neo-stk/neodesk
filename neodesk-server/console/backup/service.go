@@ -69,8 +69,9 @@ type Options struct {
 	Store    *store.DB
 	Branding Branding
 	Groups   Groups
-	GoAPI    GoServer
-	Avatars  Avatars
+	GoAPI            GoServer
+	Avatars          Avatars
+	ResetAttestation func()
 
 	// DataDir is DATA_DIR: .session_secret and uploads/ are below it.
 	DataDir string
@@ -553,6 +554,18 @@ func recoveryReadme(m Manifest) string {
 		"With PostgreSQL the dump in console/data.json goes back only through",
 		"the console's Restore.",
 		"",
+		"On Windows (PowerShell, run as Administrator):",
+		"  Stop-Service NeoDeskServer",
+		"  New-Item -ItemType Directory -Force restore | Out-Null",
+		"  tar -xzf <backup>.tar.gz -C restore",
+		"  Copy each part from restore\\ back into <keysPath> (default C:\\NeoDesk)",
+		"  and <dataDir> (default C:\\NeoDeskConsole\\data), matching the paths",
+		"  above (e.g. restore\\goserver\\* -> C:\\NeoDesk\\, restore\\console\\uploads\\*",
+		"  -> C:\\NeoDeskConsole\\data\\uploads\\), and restore\\console\\.env ->",
+		"  C:\\NeoDeskConsole\\.env. On SQLite, copy restore\\goserver\\db_v2.sqlite3",
+		"  to C:\\NeoDesk\\db_v2.sqlite3 (DB_PATH).",
+		"  Start-Service NeoDeskServer",
+		"",
 		"Not in this archive, copy them from the old server too:",
 		"     .device_vault_key        -> <keysPath>/.device_vault_key; without it",
 		"                                 saved sign-in details and device passwords",
@@ -562,6 +575,12 @@ func recoveryReadme(m Manifest) string {
 		"                                 signing secrets, tokens, passwords)",
 		"                                 can't be opened and have to be entered",
 		"                                 again",
+		"     .remote_target_vault_key -> <keysPath>/.remote_target_vault_key; on",
+		"                                 Docker this is",
+		"                                 /opt/neodesk/data/.remote_target_vault_key",
+		"                                 (or set REMOTE_TARGET_VAULT_KEY in the",
+		"                                 environment/.env). Without it saved",
+		"                                 remote target credentials can't be opened",
 		"     <archive>-recordings/    -> recordings/ and recordings.key beside",
 		"                                 DB_PATH (<dataDir> on PostgreSQL), when",
 		"                                 neodesk-server backup",
@@ -829,6 +848,9 @@ func (s *Service) importDump(ctx context.Context, dump any, keep func(string) bo
 	if slices.Contains(r.Restored, "users") || slices.Contains(r.Restored, "user_avatars") {
 		s.forgetPictures()
 	}
+	if slices.Contains(r.Restored, "settings") {
+		s.forgetAttestation()
+	}
 	if consoleTables > 0 || !server {
 		res.Restored = append(res.Restored, fmt.Sprintf("database (%d tables)", consoleTables))
 	}
@@ -930,6 +952,14 @@ func tlsEntries(p paths) []fileEntry {
 func (s *Service) forgetPictures() {
 	if s.o.Avatars != nil {
 		s.o.Avatars.ResetCache()
+	}
+}
+
+// forgetAttestation clears the cached server attestation badge texts
+// after a restore replaced the settings table (#1082).
+func (s *Service) forgetAttestation() {
+	if s.o.ResetAttestation != nil {
+		s.o.ResetAttestation()
 	}
 }
 

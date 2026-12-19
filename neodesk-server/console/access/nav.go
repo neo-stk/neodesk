@@ -131,8 +131,6 @@ var NavAreas = []NavArea{
 			// Sites are per organization, so every account that sees devices
 			// reads its organizations' sites (routes/sites)
 			navTab("sites", "sites offices locations relay nodes networks", "/sites", "nav.sites", withPermission("device.view")),
-			// A technician's tools sit with the devices (console menus M9)
-			navTab("toolkit", "network tools toolkit ping dns port ssl diagnostics", "/toolkit", "nav.toolkit", withPermission("device.connect")),
 		}},
 		{ID: "requests", Label: "nav.requests", Tabs: []NavTab{
 			navTab("help-requests", "help requests support requests", "/help-requests", "nav.help_requests", withPermission("device.view")),
@@ -146,22 +144,20 @@ var NavAreas = []NavArea{
 			navTab("remote", "open now remote sessions web client browser remote control sessions", "/remote/sessions", "nav.sessions_open", withPermission("device.connect")),
 			// Session recordings kept on the server (routes/recordings)
 			navTab("recordings", "recordings session recording video playback replay audit", "/recordings", "nav.recordings", withPermission("recording.view")),
+			// A technician's tools sit with sessions in Support
+			navTab("toolkit", "network tools toolkit ping dns port ssl diagnostics", "/toolkit", "nav.toolkit", withPermission("device.connect")),
 		}},
 	}},
 	{ID: "manage", Label: "nav.area_manage", Icon: "tune", Entries: []NavEntry{
 		{ID: "install", Label: "nav.devices_add", Tabs: []NavTab{
-			// Every way a computer gets in, as tabs of /devices/add, plus
-			// Joining rules (/settings?tab=joining). The page asks
-			// enrollment.approve or enrollment.manage, each tab its own check
-			// as well (web-ui lib/devices-area/add-computers.ts).
-			navTab("devices-add:invites", "install links invites and install links add computers join", "/devices/add?tab=invites", "devices_add.tab_invites", withPermission("enrollment.approve")),
-			navTab("devices-add:tokens", "device tokens tokens enrollment mode install add computers", "/devices/add?tab=tokens", "nav.tokens", withPermission("enrollment.manage"), alsoActiveFor("tokens")),
-			navTab("devices-add:pairing", "pairing codes pairing code install add computers", "/devices/add?tab=pairing", "nav.pairing", withPermission("enrollment.approve"), alsoActiveFor("pairing")),
+			// Every way a computer gets in, simplified into 5 tabs of
+			// /devices/add: Quick setup merges invites + silent install,
+			// Tokens & codes merges device tokens + pairing codes.
+			navTab("devices-add:invites", "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join", "/devices/add?tab=invites", "devices_add.tab_invites", withPermission("enrollment.approve", "enrollment.manage"), alsoActiveFor("devices-add:silent-install", "devices-add:receiver")),
+			navTab("devices-add:tokens", "tokens and codes device tokens pairing codes enrollment mode install add computers", "/devices/add?tab=tokens", "nav.tokens", withPermission("enrollment.manage", "enrollment.approve"), alsoActiveFor("tokens", "pairing", "devices-add:pairing")),
 			navTab("devices-add:companion", "companion neodesk companion agents installers generator install add computers", "/devices/add?tab=companion", "nav.tab_companion", withRule(navAdminRole), andAlso(withPermission("enrollment.approve", "enrollment.manage")), alsoActiveFor("agents", "generator", "devices-add:agents")),
-			navTab("devices-add:silent-install", "silent install receiver unattended msi deploy install", "/devices/add?tab=silent-install", "silent_install.tab", withPermission("enrollment.manage"), alsoActiveFor("devices-add:receiver")),
 			navTab("devices-add:server", "server headless linux cli install", "/devices/add?tab=server", "headless.add_tab", withPermission("enrollment.approve")),
 			navTab("devices-add:manual", "manual setup keys public key qr client setup rustdesk config install add computers", "/devices/add?tab=manual", "devices_add.tab_manual", withPermission("enrollment.approve", "enrollment.manage"), alsoActiveFor("keys")),
-			navTab("settings:joining", "joining rules join joining enrollment approval visibility availability history", "/settings?tab=joining", "settings.enrollment_title", withPermission("server.config")),
 		}},
 		{ID: "people", Label: "nav.section_people", Tabs: []NavTab{
 			navTab("users", "people users accounts operators", "/users", "nav.users", withPermission("user.view")),
@@ -170,10 +166,12 @@ var NavAreas = []NavArea{
 		}},
 		{ID: "rules", Label: "nav.section_rules", Tabs: []NavTab{
 			navTab("policies", "policies rules", "/policies", "nav.policies", withRule(navAdminRole)),
-			navTab("automation", "alerts and automation automation alerts commands rules maintenance", "/automation", "nav.automation", withPermission("server.config")),
 			navTab("resource-control", "usb and drives usb and drive access resource control drives disks", "/resource-control", "nav.resource_control", withPermission("server.config")),
 			navTab("dataguard", "data protection data loss prevention dataguard dlp data loss", "/dataguard", "nav.dataguard", withPermission("server.config")),
 			navTab("attestation", "device verification device identity attestation fingerprint hardware identity", "/attestation", "nav.attestation", withRule(navAdminRole)),
+		}},
+		{ID: "automation", Label: "nav.section_automation", Tabs: []NavTab{
+			navTab("automation", "alerts and automation automation alerts commands rules maintenance", "/automation", "nav.automation", withPermission("server.config")),
 			navTab("fleet", "scheduled tasks fleet tasks bulk tasks workflows compliance", "/fleet", "nav.fleet", withPermission("org.manage_devices")),
 		}},
 		{ID: "monitoring", Label: "nav.monitoring", Tabs: []NavTab{
@@ -203,8 +201,6 @@ var NavAreas = []NavArea{
 			navTab("settings:general", "general settings relay address public endpoints connection strategy prometheus metrics", "/settings", "settings.tab_general", withPermissionOrAdminRole("server.config")),
 			navTab("settings:time", "time time zone timezone ntp clock", "/settings?tab=time", "settings.tab_time", withPermission("server.config")),
 			navTab("server-management:overview", "status server status server management health cpu memory uptime files services systemd", "/server-management", "nav.server_status", withPermission("server.config"), alsoActiveFor("server-management:files", "server-management:services")),
-		}},
-		{ID: "relays", Label: "nav.scaling", Tabs: []NavTab{
 			navTab("scaling", "relay servers scaling relays", "/scaling", "nav.scaling", withPermission("server.config")),
 		}},
 		{ID: "signin", Label: "settings.tab_auth", Tabs: []NavTab{
@@ -219,20 +215,22 @@ var NavAreas = []NavArea{
 			navTab("settings:branding", "appearance theme colours colors fonts dark mode", "/settings?tab=branding", "settings.tab_branding", withPermission("server.config", "branding.edit")),
 			navTab("languages", "translations languages i18n", "/languages", "nav.languages", withPermission("server.config")),
 		}},
-		{ID: "mail", Label: "nav.mail_and_notifications", Tabs: []NavTab{
+		{ID: "device-options", Label: "nav.device_options", Tabs: []NavTab{
+			navTab("settings:joining", "joining rules join joining enrollment approval visibility availability history", "/settings?tab=joining", "settings.enrollment_title", withPermission("server.config")),
+			navTab("settings:quicksupport", "quick support form quick support feedback form questions survey", "/settings?tab=quicksupport", "settings.tab_quicksupport", withPermission("server.config")),
+			navTab("settings:recordings", "recording recordings storage s3 retention encryption rules", "/settings?tab=recordings", "nav.recording", withPermission("server.config", "recording.manage")),
+			navTab("settings:device-fields", "device fields custom fields customer contract warranty asset inventory tags", "/settings?tab=device-fields", "customfields.tab_title", withAdminOrConfigAndPermission("device.fields_edit")),
+		}},
+		{ID: "integrations", Label: "nav.integrations_and_mail", Tabs: []NavTab{
 			navTab("settings:email", "email smtp mail", "/settings?tab=email", "settings.tab_email", withPermission("server.config")),
 			// wazuh.manage opens Integrations with the Wazuh part alone, and
 			// the Wazuh pages, for an organization's connections
 			navTab("settings:integrations", "notification channels integrations webhooks slack teams discord ntfy gotify pushover events neopbx", "/settings?tab=integrations", "channels.ui.title", withPermission("server.config", "wazuh.manage")),
-			navTab("settings:quicksupport", "quick support form quick support feedback form questions survey", "/settings?tab=quicksupport", "settings.tab_quicksupport", withPermission("server.config")),
-		}},
-		{ID: "device-options", Label: "nav.device_options", Tabs: []NavTab{
-			navTab("settings:device-fields", "device fields custom fields customer contract warranty asset inventory tags", "/settings?tab=device-fields", "customfields.tab_title", withAdminOrConfigAndPermission("device.fields_edit")),
-			navTab("cdap", "iot devices cdap iot scada sensors gateway", "/cdap", "nav.cdap", withPermission("cdap.view")),
-			navTab("cdap-studio", "flow builder sdk studio flows widgets", "/cdap-studio", "nav.sdk_studio", withPermission("cdap.command")),
-		}},
-		{ID: "recording", Label: "nav.recording", Tabs: []NavTab{
-			navTab("settings:recordings", "recording recordings storage s3 retention encryption rules", "/settings?tab=recordings", "nav.recording", withPermission("server.config", "recording.manage")),
+			navTab("settings:wazuh", "wazuh agents alerts security siem", "/settings/wazuh", "wazuh.title", withPermission("server.config", "wazuh.manage"), alsoActiveFor("settings:wazuh:alerts")),
+			navTab("settings:meshcentral", "meshcentral mesh meshagent", "/settings?tab=meshcentral", "nav.meshcentral", withPermission("server.config")),
+			// The audit log page asks audit.view; only server.config changes
+			// the forwarding (see the head of this file)
+			navTab("security-audit:forwarding", "log forwarding forwarding siem syslog retention hash chain verify", "/security-audit?tab=forwarding", "nav.log_forwarding", withAllPermissions("audit.view", "server.config")),
 		}},
 		{ID: "backup", Label: "nav.backup_and_updates", Tabs: []NavTab{
 			navTab("server-backups", "backups backup restore schedule", "/server/backups", "nav.server_backups", withPermission("server.config")),
@@ -240,12 +238,9 @@ var NavAreas = []NavArea{
 			navTab("server-config-files", "configuration files advanced configuration config files env restart", "/server/config-files", "nav.server_config_files", withPermission("server.config")),
 			navTab("server-attestation", "capacity test server attestation benchmark load test badge", "/server-attestation", "nav.server_attestation", withPermission("server.attestation")),
 		}},
-		{ID: "integrations", Label: "integrations.title", Tabs: []NavTab{
-			navTab("settings:meshcentral", "meshcentral mesh meshagent", "/settings?tab=meshcentral", "nav.meshcentral", withPermission("server.config")),
-			navTab("settings:wazuh", "wazuh agents alerts security siem", "/settings/wazuh", "wazuh.title", withPermission("server.config", "wazuh.manage"), alsoActiveFor("settings:wazuh:alerts")),
-			// The audit log page asks audit.view; only server.config changes
-			// the forwarding (see the head of this file)
-			navTab("security-audit:forwarding", "log forwarding forwarding siem syslog retention hash chain verify", "/security-audit?tab=forwarding", "nav.log_forwarding", withAllPermissions("audit.view", "server.config")),
+		{ID: "iot", Label: "nav.iot", Tabs: []NavTab{
+			navTab("cdap", "iot devices cdap iot scada sensors gateway", "/cdap", "nav.cdap", withPermission("cdap.view")),
+			navTab("cdap-studio", "flow builder sdk studio flows widgets", "/cdap-studio", "nav.sdk_studio", withPermission("cdap.command")),
 		}},
 	}},
 }
@@ -359,8 +354,10 @@ func NavPageKey(currentPage, currentTab string) string {
 			return "devices-add"
 		case "agents":
 			return "devices-add:companion"
-		case "receiver":
-			return "devices-add:silent-install"
+		case "receiver", "silent-install":
+			return "devices-add:invites"
+		case "pairing":
+			return "devices-add:tokens"
 		default:
 			return "devices-add:" + currentTab
 		}

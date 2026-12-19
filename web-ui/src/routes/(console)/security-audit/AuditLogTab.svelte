@@ -209,9 +209,9 @@
 		{ id: 'time', label: t('security_audit.col_time'), cell: timeCell, class: 'col-time' },
 		{ id: 'who', label: t('security_audit.col_who'), cell: whoCell, class: 'col-who' },
 		{ id: 'action', label: t('security_audit.col_action'), cell: actionCell },
-		{ id: 'device', label: t('security_audit.col_device'), cell: deviceCell },
+		{ id: 'device', label: t('security_audit.col_device'), cell: deviceCell, class: 'col-device' },
 		{ id: 'details', label: t('security_audit.col_details'), cell: detailsCell, class: 'col-details' },
-		{ id: 'ip', label: t('security_audit.col_ip'), cell: ipCell }
+		{ id: 'ip', label: t('security_audit.col_ip'), cell: ipCell, class: 'col-ip' }
 	]);
 </script>
 
@@ -334,12 +334,29 @@
 	.count {
 		min-height: 1.5em;
 	}
+	.log-table {
+		container: audittable / inline-size;
+	}
 	.log-table :global(td.col-time) {
 		white-space: nowrap;
 	}
 	.log-table :global(td.col-details) {
-		min-width: 16rem;
+		min-width: 10rem;
 		max-width: 36rem;
+		overflow-wrap: anywhere;
+	}
+	@container audittable (max-width: 1040px) {
+		.log-table :global(:is(th, td).col-ip) {
+			display: none;
+		}
+		.log-table :global(td.col-time) {
+			white-space: normal;
+		}
+	}
+	@container audittable (max-width: 780px) {
+		.log-table :global(:is(th, td).col-device) {
+			display: none;
+		}
 	}
 	/* The link to the recording on a line of its own, under the details */
 	.rec-link {

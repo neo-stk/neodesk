@@ -10,11 +10,14 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import CodeBlock from '#lib/ui/CodeBlock.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import QR from '#lib/ui/QR.svelte';
+	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
 	import ValueField from '#lib/ui/ValueField.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
 
@@ -22,6 +25,10 @@
 		link: string;
 		/** "Invite link" or "Session link" */
 		linkLabel?: string;
+		/** Raw join code (when provided with showCode, shows copyable one-line install commands) */
+		code?: string;
+		/** Console origin for install commands (defaults to origin of link) */
+		commandBase?: string;
 		displayCode: string;
 		/** The console is on HTTPS */
 		https: boolean;
@@ -41,6 +48,8 @@
 	let {
 		link,
 		linkLabel = t('onboard.result.link'),
+		code = '',
+		commandBase = '',
 		displayCode,
 		https,
 		mail,
@@ -50,6 +59,28 @@
 		showCode = true,
 		onmail
 	}: Props = $props();
+
+	let cmdOs = $state<'windows' | 'unix'>('windows');
+	const base = $derived.by(() => {
+		if (commandBase) return commandBase.replace(/\/+$/, '');
+		try {
+			return new URL(link).origin;
+		} catch {
+			return '';
+		}
+	});
+	const winCommand = $derived(
+		showCode && code && base ? `irm '${base}/join/${encodeURIComponent(code)}/install.ps1' | iex` : ''
+	);
+	const unixCommand = $derived(
+		showCode && code && base
+			? `curl -fsSL '${base}/join/${encodeURIComponent(code)}/install.sh' | sudo sh`
+			: ''
+	);
+	const cmdOptions = $derived([
+		{ value: 'windows' as const, label: t('onboard.result.cmd_windows') },
+		{ value: 'unix' as const, label: t('onboard.result.cmd_unix') }
+	]);
 
 	const uid = $props.id();
 	let to = $state('');
@@ -125,6 +156,17 @@
 			<p class="hint">{t('onboard.result.code_hint')}</p>
 		</div>
 	{/if}
+	{#if winCommand || unixCommand}
+		<Disclosure title={t('onboard.result.commands_title')} level={3}>
+			<div class="commands">
+				<SegmentedFilter label={t('onboard.result.commands_title')} options={cmdOptions} bind:value={cmdOs} />
+				<CodeBlock
+					code={cmdOs === 'windows' ? winCommand : unixCommand}
+					title={cmdOs === 'windows' ? t('onboard.result.cmd_windows') : t('onboard.result.cmd_unix')}
+				/>
+			</div>
+		</Disclosure>
+	{/if}
 	<figure class="qr">
 		<QR text={link} label={t('onboard.result.qr')} size={128} />
 		<figcaption class="hint">{t('onboard.result.qr_caption')}</figcaption>
@@ -183,5 +225,15 @@
 		flex: 1 1 14rem;
 		min-width: 0;
 		margin-bottom: 0;
+	}
+	.commands {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+	.commands :global(.code-block) {
+		white-space: pre-wrap;
+		word-break: break-all;
 	}
 </style>

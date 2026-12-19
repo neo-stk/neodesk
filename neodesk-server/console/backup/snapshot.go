@@ -253,6 +253,7 @@ func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions
 			res.Warnings = append(res.Warnings, "Settings restore failed: "+driverMessage(err))
 		} else {
 			res.Restored = append(res.Restored, "settings")
+			s.forgetAttestation()
 			s.migrateRestored(ctx, &res)
 		}
 	} else {
