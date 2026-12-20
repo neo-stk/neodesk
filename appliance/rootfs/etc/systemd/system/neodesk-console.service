@@ -1,0 +1,23 @@
+# NeoDesk VM appliance interactive console menu on tty1 (replaces getty@tty1, no shell).
+[Unit]
+Description=NeoDesk console screen
+After=systemd-user-sessions.service neodesk-appliance-boot.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/neodesk-appliance/neodesk-console
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+Environment=TERM=linux
+Environment=LANG=C.UTF-8
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

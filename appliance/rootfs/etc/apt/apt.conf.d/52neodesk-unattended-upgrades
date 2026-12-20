@@ -1,0 +1,9 @@
+// NeoDesk VM appliance: install Debian security updates daily during the
+// configured update window. Automatic reboot is controlled separately by
+// neodesk-appliance-os-restart.timer.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";

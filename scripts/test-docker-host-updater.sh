@@ -1,0 +1,193 @@
+#!/bin/bash
+# Unit tests for neodesk-docker.sh host updater (run-update-request, rollback,
+# symlink safety, version validation, auto-rollback on health failure).
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPT="$ROOT/install/neodesk-docker.sh"
+
+PASS=0
+FAIL=0
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+ok_test() { PASS=$((PASS + 1)); printf 'PASS: %s\n' "$1"; }
+fail_test() { FAIL=$((FAIL + 1)); printf 'FAIL: %s (%s)\n' "$1" "$2" >&2; }
+
+# 1. Compose files bind-mount host-updater and never mount docker.sock on the neodesk service.
+for f in "$ROOT/install/docker-compose.quick.single.yml" "$ROOT/install/docker-compose.quick.single.macvlan.yml"; do
+    neodesk_block=$(awk '/^  neodesk:/{flag=1} /^  [a-z]/ && !/^  neodesk:/{flag=0} flag && !/^[[:space:]]*#/' "$f")
+    if printf '%s\n' "$neodesk_block" | grep -q ':/app/data/host-updater' && ! printf '%s\n' "$neodesk_block" | grep -q 'docker\.sock'; then
+        ok_test "compose $(basename "$f") mounts host-updater without docker.sock"
+    else
+        fail_test "compose $(basename "$f")" "missing host-updater mount or contains docker.sock"
+    fi
+done
+
+# Helper to run a test subshell with neodesk-docker.sh sourced and docker/compose stubbed.
+run_case() {
+    local name="$1" body="$2"
+    local dir="$TMP/$name"
+    mkdir -p "$dir/install/updater" "$dir/backups"
+    printf 'NEODESK_IMAGE_TAG=4.1.0\n' > "$dir/install/.env"
+    printf 'services:\n  neodesk:\n    image: ghcr.io/neodeskapp/neodesk:4.1.0\n' > "$dir/install/docker-compose.yml"
+    if bash -Eeuo pipefail -c "
+        export NEODESK_DOCKER_SOURCED=1
+        export NEODESK_DIR='$dir/install'
+        source '$SCRIPT'
+        $body
+    "; then
+        ok_test "$name"
+    else
+        fail_test "$name" "assertion failed"
+    fi
+}
+
+# 2. Symlink request.json is refused and removed.
+run_case "symlink-request-refused" '
+    target="$NEODESK_DIR/outside.json"
+    printf "{\"action\":\"install\",\"version\":\"4.2.0\"}\n" > "$target"
+    ln -s "$target" "$NEODESK_DIR/updater/request.json"
+    if ( do_run_update_request ) 2>/dev/null; then
+        echo "expected failure on symlink request.json" >&2
+        exit 1
+    fi
+    [ ! -L "$NEODESK_DIR/updater/request.json" ]
+    [ -f "$target" ]
+'
+
+# 3. Symlink updater dir is refused.
+run_case "symlink-dir-refused" '
+    rm -rf "$NEODESK_DIR/updater"
+    mkdir -p "$NEODESK_DIR/real-updater"
+    ln -s "$NEODESK_DIR/real-updater" "$NEODESK_DIR/updater"
+    if ( do_run_update_request ) 2>/dev/null; then
+        echo "expected failure on symlink updater dir" >&2
+        exit 1
+    fi
+'
+
+# 4. Oversized request.json (> 4096 bytes) is refused and removed.
+run_case "oversized-request-refused" '
+    python3 -c "print(\"{\\\"action\\\":\\\"install\\\",\\\"pad\\\":\\\"\" + \"a\"*5000 + \"\\\"}\")" > "$NEODESK_DIR/updater/request.json"
+    if ( do_run_update_request ) 2>/dev/null; then
+        echo "expected failure on oversized request" >&2
+        exit 1
+    fi
+    [ ! -f "$NEODESK_DIR/updater/request.json" ]
+    grep -q "\"outcome\":\"failed\"" "$NEODESK_DIR/updater/result.json"
+'
+
+# 5. Version validation rejects bad strings and dev on stable channel, accepts semver and dev on dev channel.
+run_case "version-validation" '
+    validate_update_version "4.2.0"
+    validate_update_version "4.2.0-rc.1"
+    ! validate_update_version "latest"
+    ! validate_update_version "4.2.0;id"
+    ! validate_update_version "../evil"
+    ! validate_update_version "dev"
+    printf "UPDATE_GITHUB_BRANCH=dev\n" >> "$NEODESK_DIR/.env"
+    validate_update_version "dev"
+'
+
+# 6. Bad version in request.json writes failed result and deletes request.json.
+run_case "bad-version-request-refused" '
+    server_version() { echo "neodesk-server 4.1.0"; }
+    printf "{\"action\":\"install\",\"version\":\"4.2.0;rm -rf /\"}\n" > "$NEODESK_DIR/updater/request.json"
+    if do_run_update_request 2>/dev/null; then
+        echo "expected failure on bad version" >&2
+        exit 1
+    fi
+    [ ! -f "$NEODESK_DIR/updater/request.json" ]
+    grep -q "\"outcome\":\"failed\"" "$NEODESK_DIR/updater/result.json"
+'
+
+# 7. Successful install updates helper.json previous_version, writes result.json updated, cleans progress.json.
+run_case "install-success" '
+    STEPS_LOG="$NEODESK_DIR/steps.log"
+    server_version() { echo "neodesk-server 4.1.0"; }
+    keep_settings() { local d="$NEODESK_DIR/before"; mkdir -p "$d"; cp "$NEODESK_DIR/.env" "$d/"; cp "$NEODESK_DIR/docker-compose.yml" "$d/"; echo "$d"; }
+    container_image_id() { echo "sha256:oldimg"; }
+    docker() { echo "ghcr.io/neodeskapp/neodesk:4.1.0"; }
+    write_settings() { printf "NEODESK_IMAGE_TAG=%s\n" "$NEODESK_IMAGE_TAG_SET" > "$NEODESK_DIR/.env"; }
+    write_compose_file() { return 0; }
+    pull_image() { echo "pull:$SKIP_VERIFY:$NEODESK_IMAGE_TAG_SET" >> "$STEPS_LOG"; }
+    set_data_path() { return 0; }
+    image_id() { echo "sha256:newimg"; }
+    compose() { echo "compose:$*" >> "$STEPS_LOG"; }
+    compose_quiet() { echo "compose_quiet:$*" >> "$STEPS_LOG"; }
+    backup_volumes() { local b="$NEODESK_DIR/backups/pre.tar.gz"; mkdir -p "$(dirname "$b")"; touch "$b"; echo "$b"; }
+    wait_healthy() { return 0; }
+    remember_applied() { return 0; }
+
+    printf "{\"action\":\"install\",\"version\":\"4.2.0\"}\n" > "$NEODESK_DIR/updater/request.json"
+    do_run_update_request
+    [ ! -f "$NEODESK_DIR/updater/request.json" ]
+    [ ! -f "$NEODESK_DIR/updater/progress.json" ]
+    grep -q "pull:false:4.2.0" "$STEPS_LOG"
+    grep -q "\"outcome\":\"updated\"" "$NEODESK_DIR/updater/result.json"
+    grep -q "\"previous_version\":\"4.1.0\"" "$NEODESK_DIR/updater/helper.json"
+'
+
+# 8. Failed health check triggers automatic rollback and writes outcome rolled_back.
+run_case "install-health-fail-auto-rollback" '
+    RESTORED_FILE="$NEODESK_DIR/restored.log"
+    server_version() { echo "neodesk-server 4.1.0"; }
+    keep_settings() { local d="$NEODESK_DIR/before"; mkdir -p "$d"; cp "$NEODESK_DIR/.env" "$d/"; cp "$NEODESK_DIR/docker-compose.yml" "$d/"; echo "$d"; }
+    container_image_id() { echo "sha256:oldimg"; }
+    docker() { echo "docker:$*" >> "$RESTORED_FILE"; echo "ghcr.io/neodeskapp/neodesk:4.1.0"; }
+    write_settings() { printf "NEODESK_IMAGE_TAG=%s\n" "$NEODESK_IMAGE_TAG_SET" > "$NEODESK_DIR/.env"; }
+    write_compose_file() { return 0; }
+    pull_image() { return 0; }
+    set_data_path() { return 0; }
+    image_id() { echo "sha256:newimg"; }
+    compose() { return 0; }
+    compose_quiet() { return 0; }
+    backup_volumes() { local b="$NEODESK_DIR/backups/pre.tar.gz"; mkdir -p "$(dirname "$b")"; touch "$b"; echo "$b"; }
+    restore_volumes() { echo "restored:$1" >> "$RESTORED_FILE"; }
+    HEALTH_CALLS=0
+    wait_healthy() { HEALTH_CALLS=$((HEALTH_CALLS + 1)); [ "$HEALTH_CALLS" -gt 1 ]; }
+
+    printf "{\"action\":\"install\",\"version\":\"4.2.0\"}\n" > "$NEODESK_DIR/updater/request.json"
+    if do_run_update_request 2>/dev/null; then
+        echo "expected non-zero exit on rollback" >&2
+        exit 1
+    fi
+    [ ! -f "$NEODESK_DIR/updater/progress.json" ]
+    grep -q "NEODESK_IMAGE_TAG=4.1.0" "$NEODESK_DIR/.env"
+    grep -q "restored:" "$RESTORED_FILE"
+    grep -q "\"outcome\":\"rolled_back\"" "$NEODESK_DIR/updater/result.json"
+'
+
+# 9. go_back restores previous version and writes outcome went_back.
+run_case "go-back-success" '
+    RESTORED_FILE="$NEODESK_DIR/restored.log"
+    require_install() { return 0; }
+    server_version() { echo "neodesk-server 4.2.0"; }
+    compose() { return 0; }
+    compose_quiet() { return 0; }
+    docker() { echo "docker:$*" >> "$RESTORED_FILE"; }
+    restore_volumes() { echo "restored:$1" >> "$RESTORED_FILE"; }
+    wait_healthy() { return 0; }
+    remember_applied() { return 0; }
+    setup_host_updater() { write_helper_json; }
+
+    before="$NEODESK_DIR/before"
+    mkdir -p "$before" "$NEODESK_DIR/backups"
+    printf "NEODESK_IMAGE_TAG=4.1.0\n" > "$before/.env"
+    cp "$NEODESK_DIR/docker-compose.yml" "$before/"
+    touch "$NEODESK_DIR/backups/pre.tar.gz"
+    save_rollback_state "4.1.0" "sha256:oldimg" "ghcr.io/neodeskapp/neodesk:4.1.0" "$NEODESK_DIR/backups/pre.tar.gz" "$before"
+    printf "NEODESK_IMAGE_TAG=4.2.0\n" > "$NEODESK_DIR/.env"
+
+    printf "{\"action\":\"go_back\"}\n" > "$NEODESK_DIR/updater/request.json"
+    do_run_update_request
+    [ ! -f "$NEODESK_DIR/updater/progress.json" ]
+    grep -q "NEODESK_IMAGE_TAG=4.1.0" "$NEODESK_DIR/.env"
+    grep -q "restored:" "$RESTORED_FILE"
+    grep -q "\"outcome\":\"went_back\"" "$NEODESK_DIR/updater/result.json"
+    grep -q "\"previous_version\":\"\"" "$NEODESK_DIR/updater/helper.json"
+'
+
+printf 'Docker host-updater tests: %d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" -eq 0 ]

@@ -1,0 +1,9 @@
+# Runs one verified appliance update or Go back request as root.
+[Unit]
+Description=NeoDesk appliance update runner
+
+[Service]
+Type=oneshot
+Environment=NEODESK_ENV_FILE=/etc/neodesk/neodesk.env
+ExecStart=/opt/neodesk/neodesk-server appliance update
+TimeoutStartSec=25min

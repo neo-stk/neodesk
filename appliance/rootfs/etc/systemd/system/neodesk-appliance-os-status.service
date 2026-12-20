@@ -1,0 +1,9 @@
+# Periodically records OS security updates, reboot flag, and clock sync status.
+[Unit]
+Description=NeoDesk appliance OS update status check
+
+[Service]
+Type=oneshot
+Environment=NEODESK_ENV_FILE=/etc/neodesk/neodesk.env
+ExecStart=/opt/neodesk/neodesk-server appliance os-status
+TimeoutStartSec=5min

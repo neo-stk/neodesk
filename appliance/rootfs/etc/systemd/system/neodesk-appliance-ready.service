@@ -1,0 +1,15 @@
+# NeoDesk VM appliance readiness task: waits for neodesk-server to answer,
+# displays the first-run setup code on console prompts while setup is needed,
+# or removes the setup code once initial setup has completed.
+[Unit]
+Description=NeoDesk appliance readiness check
+After=neodesk-server.service
+Wants=neodesk-server.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/neodesk-appliance/neodesk-appliance ready
+
+[Install]
+WantedBy=multi-user.target

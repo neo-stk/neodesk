@@ -1,0 +1,9 @@
+# Applies OS security update window settings as root and refreshes OS status.
+[Unit]
+Description=NeoDesk appliance OS update settings
+
+[Service]
+Type=oneshot
+Environment=NEODESK_ENV_FILE=/etc/neodesk/neodesk.env
+ExecStart=/opt/neodesk/neodesk-server appliance os-apply
+TimeoutStartSec=5min

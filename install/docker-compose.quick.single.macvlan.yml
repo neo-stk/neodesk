@@ -45,6 +45,9 @@ services:
     volumes:
       - neodesk-data:${NEODESK_DATA_PATH:-/opt/neodesk/data}
       - console-data:/app/data
+      # Host updater dropbox (no /var/run/docker.sock in the container):
+      # neodesk-docker-update.path watches request.json on the host.
+      - ${NEODESK_UPDATER_DIR:-./updater}:/app/data/host-updater
       # The command line's sign-in (docker compose exec neodesk neodesk
       # login, as root), so it survives an update
       - cli-signin:/root/.config/neodesk

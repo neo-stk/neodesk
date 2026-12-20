@@ -1,0 +1,9 @@
+# Applies an SSH enable/disable request as root.
+[Unit]
+Description=NeoDesk appliance SSH configuration
+
+[Service]
+Type=oneshot
+Environment=NEODESK_ENV_FILE=/etc/neodesk/neodesk.env
+ExecStart=/opt/neodesk/neodesk-server appliance ssh
+TimeoutStartSec=2min

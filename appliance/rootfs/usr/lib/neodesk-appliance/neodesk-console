@@ -1,0 +1,154 @@
+#!/bin/bash
+#
+# Interactive NeoDesk VM appliance console screen on tty1 (no shell).
+# Shows HTTPS URLs, first-run setup code, service state, time zone, host name,
+# SSH state, and opens a whiptail menu on Enter for Network, Time zone,
+# New password for an account, Switch SSH off, Restart, and Shut down.
+
+set -u
+trap '' INT QUIT TSTP
+
+AGENT=/usr/lib/neodesk-appliance/neodesk-appliance
+TITLE="NeoDesk"
+# shellcheck source=appliance/rootfs/usr/lib/neodesk-appliance/texts.sh
+. /usr/lib/neodesk-appliance/texts.sh
+
+version() {
+	/opt/neodesk/neodesk-server -version 2>/dev/null | awk 'NR==1 { print $2 }'
+}
+
+unit_state() {
+	if systemctl is-active --quiet "$1" 2>/dev/null; then
+		t running "running"
+	else
+		t not_running "not running"
+	fi
+}
+
+box() {
+	local kind=$1
+	shift
+	whiptail --ok-button "$(t button_ok "OK")" --cancel-button "$(t button_cancel "Cancel")" \
+		--yes-button "$(t button_yes "Yes")" --no-button "$(t button_no "No")" "--$kind" "$@"
+}
+
+screen() {
+	local addresses code
+	load_texts
+	addresses=$("$AGENT" address 2>/dev/null)
+	code=$("$AGENT" setup-code 2>/dev/null)
+	clear
+	printf '\n  NeoDesk %s\n\n' "$(version)"
+	if [ -n "$addresses" ]; then
+		printf '  %s\n\n' "$(t open "Open NeoDesk in a browser:")"
+		while read -r a; do
+			printf '    %s\n' "$a"
+		done <<<"$addresses"
+	else
+		printf '  %s\n' "$(t no_address "This machine has no network address yet.")"
+		printf '  %s\n' "$(t no_address_hint "Press Enter and choose Network to set one.")"
+	fi
+	if [ -n "$code" ]; then
+		printf '\n  %s  %s\n' "$(t setup_code "Setup code for the first admin:")" "$code"
+	fi
+	printf '\n  %s\n' "$(t status "Server: {server}" server="$(unit_state neodesk-server.service)")"
+	printf '  %s\n' "$(t zone_host "Time zone: {zone}    Host name: {host}" \
+		zone="$("$AGENT" timezone show 2>/dev/null)" host="$(hostname)")"
+	if [ "$("$AGENT" ssh show 2>/dev/null)" = on ]; then
+		printf '  %s\n' "$(t ssh_on "SSH is on for the account admin.")"
+	fi
+	printf '\n  %s\n' "$(t press_enter "Press Enter for the menu.")"
+}
+
+message() {
+	box msgbox "$TITLE" "$1" 12 70
+}
+
+network_menu() {
+	local choice current addr gw dns out title
+	title="$TITLE: $(t menu_network "Network")"
+	current=$("$AGENT" network show 2>/dev/null | sed 's/^/  /')
+	choice=$(box menu "$title" "$(t network_now "Now:")\n$current" 18 70 3 \
+		dhcp "$(t network_dhcp "Get the address by DHCP")" \
+		static "$(t network_static "Set a fixed address")" \
+		back "$(t back "Back")" 3>&1 1>&2 2>&3) || return
+	case "$choice" in
+	dhcp)
+		if out=$("$AGENT" network dhcp 2>&1); then
+			message "$(t network_dhcp_done "The network asks for its address by DHCP.")"
+		else
+			message "$out"
+		fi
+		;;
+	static)
+		title="$TITLE: $(t static_title "Fixed address")"
+		addr=$(box inputbox "$title" "$(t static_address "Address with prefix length, such as 192.168.1.20/24")" 10 70 3>&1 1>&2 2>&3) || return
+		gw=$(box inputbox "$title" "$(t static_gateway "Gateway, such as 192.168.1.1")" 10 70 3>&1 1>&2 2>&3) || return
+		dns=$(box inputbox "$title" "$(t static_dns "DNS servers, separated by commas")" 10 70 "$gw" 3>&1 1>&2 2>&3) || return
+		if out=$("$AGENT" network static "$addr" "$gw" "$dns" 2>&1); then
+			message "$(t static_done "The network uses {address} now." address="$addr")"
+		else
+			message "$out"
+		fi
+		;;
+	esac
+}
+
+timezone_menu() {
+	local zone out
+	zone=$(box inputbox "$TITLE: $(t menu_timezone "Time zone")" "$(t timezone_ask "Time zone, such as Europe/Berlin. The update window follows it.")" 10 70 \
+		"$("$AGENT" timezone show 2>/dev/null)" 3>&1 1>&2 2>&3) || return
+	if out=$("$AGENT" timezone set "$zone" 2>&1); then
+		message "$(t timezone_done "The time zone is {zone} now." zone="$zone")"
+	else
+		message "$out"
+	fi
+}
+
+password_menu() {
+	local user pw
+	user=$(box inputbox "$TITLE: $(t password_title "New password")" "$(t password_ask "User name of the account that gets a new password. Its sessions end.")" 10 70 admin 3>&1 1>&2 2>&3) || return
+	if pw=$("$AGENT" new-password "$user" 2>&1); then
+		message "$(t password_done "The new password of {user}:\n\n    {password}\n\nSign in with it and change it at once. It is shown only here." user="$user" password="$pw")"
+	else
+		message "$pw"
+	fi
+}
+
+ssh_off() {
+	local out
+	box yesno "$TITLE" "$(t ssh_off_ask "Switch SSH off? Its open sessions end. The console switches it on again.")" 9 60 || return
+	if out=$("$AGENT" ssh off 2>&1); then
+		message "$(t ssh_off_done "SSH is off.")"
+	else
+		message "$out"
+	fi
+}
+
+menu() {
+	local choice entries=(
+		network "$(t menu_network "Network")"
+		timezone "$(t menu_timezone "Time zone")"
+		password "$(t menu_password "New password for an account")"
+		ssh "$(t menu_ssh_off "Switch SSH off")"
+		restart "$(t menu_restart "Restart")"
+		shutdown "$(t menu_shutdown "Shut down")"
+		back "$(t back "Back")"
+	)
+	choice=$(box menu "$TITLE" "" 17 60 $((${#entries[@]} / 2)) "${entries[@]}" 3>&1 1>&2 2>&3) || return
+	case "$choice" in
+	network) network_menu ;;
+	timezone) timezone_menu ;;
+	password) password_menu ;;
+	ssh) ssh_off ;;
+	restart) box yesno "$TITLE" "$(t restart_ask "Restart now? Active sessions end.")" 8 60 && systemctl reboot ;;
+	shutdown) box yesno "$TITLE" "$(t shutdown_ask "Shut down now? Active sessions end, and NeoDesk stays off until the VM is started.")" 9 60 && systemctl poweroff ;;
+	esac
+}
+
+while true; do
+	screen
+	if read -r -s -t 30 _; then
+		menu
+	fi
+done

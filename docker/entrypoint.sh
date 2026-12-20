@@ -43,9 +43,12 @@ for arg do
     set -- "$@" "$(on_data_path "$arg")"
 done
 
-# Ensure data directories exist and have correct permissions
+# Ensure data directories exist and have correct permissions.
+# Skip /app/data/host-updater (host-managed bind mount for browser updates).
 mkdir -p "$DATA_PATH" /app/data 2>/dev/null || true
-chown -R neodesk:neodesk "$DATA_PATH" /app/data 2>/dev/null || true
+chown -R neodesk:neodesk "$DATA_PATH" 2>/dev/null || true
+chown neodesk:neodesk /app/data 2>/dev/null || true
+find /app/data -mindepth 1 -maxdepth 1 ! -name host-updater -exec chown -R neodesk:neodesk {} + 2>/dev/null || true
 
 # The command line's sign-in (the volume neodesk-cli): root's alone. A
 # volume Docker made empty for an image without the folder, or a host

@@ -1,0 +1,361 @@
+#!/bin/bash
+#
+# NeoDesk VM appliance root tasks. Called by systemd units and neodesk-console:
+#
+#   neodesk-appliance boot                grow root fs, ensure per-VM secrets/certs & setup code
+#   neodesk-appliance ready               wait for server, update /etc/issue with setup code
+#   neodesk-appliance address             HTTPS URLs to open NeoDesk on, one per line
+#   neodesk-appliance setup-code          first-run code while no user exists
+#   neodesk-appliance network show|dhcp
+#   neodesk-appliance network static ADDRESS/PREFIX GATEWAY DNS[,DNS]
+#   neodesk-appliance timezone show|set ZONE
+#   neodesk-appliance new-password USER   random password for USER, printed once
+#   neodesk-appliance ssh show|off        report SSH state (on/off); switch it off
+
+set -Eeuo pipefail
+
+ROOT=${NEODESK_APPLIANCE_ROOT:-}
+NETWORK_FILE=$ROOT/etc/systemd/network/10-neodesk.network
+ENV_FILE=$ROOT/etc/neodesk/neodesk.env
+SETUP_CODE=$ROOT/etc/neodesk/setup-code
+SETUP_DONE=$ROOT/var/lib/neodesk-appliance/setup-done
+UPDATE_PROGRESS=$ROOT/opt/NeoDeskConsole/data/updates/appliance-progress.json
+SSL_DIR=$ROOT/opt/neodesk/ssl
+API_KEY_FILE=$ROOT/opt/neodesk/.api_key
+SERVER=${NEODESK_APPLIANCE_SERVER:-https://127.0.0.1}
+SERVER_USER=neodesk
+SSH_KEYS=$ROOT/etc/ssh/neodesk-authorized-keys/admin
+SERVER_BIN=${NEODESK_APPLIANCE_SERVER_BIN:-/opt/neodesk/neodesk-server}
+CODE_ALPHABET=ACDEFGHJKMNPQRTUVWXY34679
+
+die() {
+	printf 'neodesk-appliance: %s\n' "$*" >&2
+	exit 1
+}
+
+# shellcheck source=appliance/rootfs/usr/lib/neodesk-appliance/texts.sh
+. "$(dirname "$(readlink -f "$0")")/texts.sh"
+
+refuse() {
+	load_texts
+	die "$(t "$@")"
+}
+
+usage() {
+	sed -n '3,14s/^# \{0,1\}//p' "$0"
+	exit 2
+}
+
+# ---- At every boot ----
+
+grow_root() {
+	local src name disk part out
+	[ -z "$ROOT" ] || return 0
+	src=$(findmnt -n -o SOURCE /) || return 0
+	name=$(basename "$(readlink -f "$src")")
+	[ -r "/sys/class/block/$name/partition" ] || return 0
+	part=$(cat "/sys/class/block/$name/partition")
+	disk=/dev/$(lsblk -n -o PKNAME "/dev/$name" | head -n 1)
+	if out=$(growpart "$disk" "$part" 2>&1); then
+		echo "Grew $disk partition $part: $out"
+		resize2fs "/dev/$name"
+	fi
+}
+
+random_code() {
+	local code="" byte n=${#CODE_ALPHABET}
+	while [ ${#code} -lt 8 ]; do
+		byte=$(od -An -N1 -tu1 /dev/urandom | tr -d ' ')
+		[ "$byte" -lt $((256 / n * n)) ] || continue
+		code+=${CODE_ALPHABET:byte%n:1}
+	done
+	printf '%s-%s\n' "${code:0:4}" "${code:4:4}"
+}
+
+ensure_env_secret() {
+	local key=$1 val
+	[ -f "$ENV_FILE" ] || return 0
+	val=$(sed -n "s/^${key}=//p" "$ENV_FILE" | head -n 1)
+	[ -z "$val" ] || return 0
+	val=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+	if grep -q "^${key}=" "$ENV_FILE"; then
+		sed -i "s|^${key}=.*|${key}=${val}|" "$ENV_FILE"
+	else
+		printf '%s=%s\n' "$key" "$val" >>"$ENV_FILE"
+	fi
+	chown "root:$SERVER_USER" "$ENV_FILE" 2>/dev/null || true
+	chmod 0640 "$ENV_FILE"
+}
+
+ensure_tls_and_keys() {
+	install -d -m 0750 "$SSL_DIR"
+	if [ ! -f "$SSL_DIR/neodesk.crt" ] || [ ! -f "$SSL_DIR/neodesk.key" ]; then
+		if [ -x "$SERVER_BIN" ] && [ -z "$ROOT" ]; then
+			"$SERVER_BIN" cert --out "$SSL_DIR" --host "$(hostname 2>/dev/null || echo neodesk)" --host localhost --host 127.0.0.1 >/dev/null
+		fi
+	fi
+	chown -R "$SERVER_USER:$SERVER_USER" "$SSL_DIR" 2>/dev/null || true
+	[ ! -f "$SSL_DIR/neodesk.key" ] || chmod 0600 "$SSL_DIR/neodesk.key"
+
+	if [ ! -s "$API_KEY_FILE" ]; then
+		install -d -m 2770 "$(dirname "$API_KEY_FILE")"
+		(umask 077 && od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$API_KEY_FILE")
+		chown "$SERVER_USER:$SERVER_USER" "$API_KEY_FILE" 2>/dev/null || true
+		chmod 0600 "$API_KEY_FILE"
+	fi
+
+	ensure_env_secret SESSION_SECRET
+	ensure_env_secret REMOTE_TARGET_VAULT_KEY
+}
+
+setup_needed() {
+	local state
+	state=$(curl -fsSk --max-time 5 "$SERVER/api/setup/status" 2>/dev/null) || return 0
+	case "$state" in
+	*'"setup_needed":false'*) return 1 ;;
+	esac
+	return 0
+}
+
+make_setup_code() {
+	[ ! -f "$SETUP_CODE" ] || return 0
+	[ ! -f "$SETUP_DONE" ] || return 0
+	install -d -m 0755 "$(dirname "$SETUP_CODE")"
+	(
+		umask 077
+		random_code >"$SETUP_CODE.tmp"
+	)
+	chown "root:$SERVER_USER" "$SETUP_CODE.tmp" 2>/dev/null || true
+	chmod 0640 "$SETUP_CODE.tmp"
+	mv "$SETUP_CODE.tmp" "$SETUP_CODE"
+}
+
+write_issue() {
+	local f=$ROOT/etc/issue.d/neodesk.issue
+	install -d -m 0755 "$(dirname "$f")"
+	{
+		printf '\nNeoDesk: open https://\\4 in a browser.\n'
+		if [ "$1" = true ] && [ -f "$SETUP_CODE" ]; then
+			printf 'Setup code for the first admin: %s\n' "$(cat "$SETUP_CODE")"
+		fi
+		printf '\n'
+	} >"$f.tmp"
+	mv "$f.tmp" "$f"
+	[ -n "$ROOT" ] || agetty --reload 2>/dev/null || true
+}
+
+finish_setup() {
+	install -d -m 0700 "$(dirname "$SETUP_DONE")"
+	rm -f "$SETUP_CODE"
+	: >"$SETUP_DONE"
+	write_issue false
+}
+
+cmd_boot() {
+	grow_root || echo "The root file system was not grown." >&2
+	rm -f "$UPDATE_PROGRESS"
+	ensure_tls_and_keys
+	make_setup_code
+	write_issue false
+}
+
+cmd_ready() {
+	for _ in $(seq 1 120); do
+		curl -fsSk --max-time 5 "$SERVER/api/setup/status" >/dev/null 2>&1 && break
+		sleep 1
+	done
+	if setup_needed; then
+		write_issue true
+	else
+		finish_setup
+	fi
+}
+
+# ---- Console screen info ----
+
+cmd_address() {
+	local a
+	while read -r a; do
+		printf 'https://%s\n' "${a%/*}"
+	done < <(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}')
+	while read -r a; do
+		printf 'https://[%s]\n' "${a%/*}"
+	done < <(ip -6 -o addr show scope global -dadfailed -tentative 2>/dev/null | awk '{print $4}')
+}
+
+cmd_setup_code() {
+	if setup_needed; then
+		[ ! -f "$SETUP_CODE" ] || cat "$SETUP_CODE"
+	else
+		[ ! -f "$SETUP_CODE" ] || finish_setup
+	fi
+}
+
+# ---- Network ----
+
+valid_ipv4() {
+	local IFS=. part parts
+	[[ $1 =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
+	read -r -a parts <<<"$1"
+	for part in "${parts[@]}"; do
+		[ "$((10#$part))" -le 255 ] || return 1
+	done
+}
+
+valid_ipv6() {
+	[[ $1 =~ ^[0-9A-Fa-f:]{2,39}$ && $1 == *:* ]]
+}
+
+valid_address() {
+	valid_ipv4 "$1" || valid_ipv6 "$1"
+}
+
+valid_cidr() {
+	local addr=${1%/*} prefix=${1##*/}
+	[[ $1 == */* && $prefix =~ ^[0-9]{1,3}$ ]] || return 1
+	if valid_ipv4 "$addr"; then
+		[ "$prefix" -ge 1 ] && [ "$prefix" -le 32 ]
+	elif valid_ipv6 "$addr"; then
+		[ "$prefix" -ge 1 ] && [ "$prefix" -le 128 ]
+	else
+		return 1
+	fi
+}
+
+network_header() {
+	printf '%s\n' "# Written by the NeoDesk appliance. The console screen's Network menu writes it again." \
+		"[Match]" "Type=ether" "Name=en* eth*" ""
+}
+
+apply_network() {
+	[ -z "$ROOT" ] || return 0
+	local links
+	networkctl reload
+	mapfile -t links < <(networkctl list --no-legend 2>/dev/null | awk '$3 == "ether" {print $2}')
+	[ ${#links[@]} -eq 0 ] || networkctl reconfigure "${links[@]}" 2>/dev/null || true
+}
+
+write_network() {
+	install -d -m 0755 "$(dirname "$NETWORK_FILE")"
+	cat >"$NETWORK_FILE.tmp"
+	chmod 0644 "$NETWORK_FILE.tmp"
+	mv "$NETWORK_FILE.tmp" "$NETWORK_FILE"
+	apply_network
+}
+
+cmd_network() {
+	case "${1:-show}" in
+	show)
+		if grep -q '^DHCP=yes' "$NETWORK_FILE" 2>/dev/null; then
+			echo "mode dhcp"
+		else
+			echo "mode static"
+			sed -n 's/^Address=/address /p; s/^Gateway=/gateway /p; s/^DNS=/dns /p' "$NETWORK_FILE"
+		fi
+		;;
+	dhcp)
+		{
+			network_header
+			printf '%s\n' "[Network]" "DHCP=yes" "IPv6AcceptRA=yes" "LinkLocalAddressing=ipv6"
+		} | write_network
+		;;
+	static)
+		[ $# -eq 4 ] || die "usage: network static ADDRESS/PREFIX GATEWAY DNS[,DNS]"
+		local cidr=$2 gw=$3 dns=$4 d list=()
+		valid_cidr "$cidr" || refuse error_address "{value} is no address with a prefix length, such as 192.168.1.20/24." value="$cidr"
+		valid_address "$gw" || refuse error_ip "{value} is no IP address." value="$gw"
+		IFS=, read -r -a list <<<"${dns// /}"
+		[ ${#list[@]} -gt 0 ] || refuse error_dns "Name at least one DNS server."
+		for d in "${list[@]}"; do
+			valid_address "$d" || refuse error_ip "{value} is no IP address." value="$d"
+		done
+		{
+			network_header
+			printf '%s\n' "[Network]" "Address=$cidr" "Gateway=$gw"
+			for d in "${list[@]}"; do
+				printf 'DNS=%s\n' "$d"
+			done
+			printf '%s\n' "IPv6AcceptRA=yes" "LinkLocalAddressing=ipv6"
+		} | write_network
+		;;
+	*) usage ;;
+	esac
+}
+
+# ---- Time zone ----
+
+cmd_timezone() {
+	case "${1:-show}" in
+	show)
+		if [ -z "$ROOT" ]; then
+			timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || echo UTC
+		else
+			cat "$ROOT/etc/timezone" 2>/dev/null || echo UTC
+		fi
+		;;
+	set)
+		[ $# -eq 2 ] || die "usage: timezone set ZONE"
+		local zone=$2
+		[[ $zone =~ ^[A-Za-z0-9_+.-]+(/[A-Za-z0-9_+.-]+){0,2}$ && $zone != *..* ]] ||
+			refuse error_zone "{value} is no time zone name, such as Europe/Berlin." value="$zone"
+		[ -f "$ROOT/usr/share/zoneinfo/$zone" ] ||
+			refuse error_zone_unknown "{value} is no time zone this system knows." value="$zone"
+		timedatectl set-timezone "$zone"
+		;;
+	*) usage ;;
+	esac
+}
+
+# ---- Account password reset ----
+
+cmd_new_password() {
+	[ $# -eq 1 ] || die "usage: new-password USER"
+	local user=$1 pw
+	[[ $user =~ ^[A-Za-z0-9._@-]{1,64}$ ]] || refuse error_user "{value} is no user name." value="$user"
+	# Meets password rules: upper, lower, digit, symbol, 16+ chars.
+	pw="Nd!$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')9A"
+	if ! printf '%s\n' "$pw" | NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" reset-password "$user" >/dev/null 2>&1; then
+		refuse error_password "The server did not set a new password for {user}." user="$user"
+	fi
+	printf '%s\n' "$pw"
+}
+
+# ---- SSH ----
+
+cmd_ssh() {
+	case "${1:-show}" in
+	show)
+		if [ -s "$SSH_KEYS" ] && systemctl is-active --quiet ssh.service 2>/dev/null; then
+			echo on
+		else
+			echo off
+		fi
+		;;
+	off)
+		if [ -z "$ROOT" ]; then
+			if ! NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" appliance ssh-off >/dev/null 2>&1; then
+				refuse error_ssh_off "SSH did not switch off; the journal of this machine says why."
+			fi
+		else
+			rm -f "$SSH_KEYS"
+			systemctl disable --now ssh.service 2>/dev/null || true
+		fi
+		;;
+	*) usage ;;
+	esac
+}
+
+cmd=${1:-}
+[ -n "$cmd" ] || usage
+shift
+case "$cmd" in
+boot) cmd_boot "$@" ;;
+ready) cmd_ready "$@" ;;
+address) cmd_address "$@" ;;
+setup-code) cmd_setup_code "$@" ;;
+network) cmd_network "$@" ;;
+timezone) cmd_timezone "$@" ;;
+new-password) cmd_new_password "$@" ;;
+ssh) cmd_ssh "$@" ;;
+*) usage ;;
+esac

@@ -1,0 +1,9 @@
+# Watches for OS security update window changes written by the web console.
+[Unit]
+Description=NeoDesk appliance OS update settings watcher
+
+[Path]
+PathExists=/opt/NeoDeskConsole/data/updates/os-request.json
+
+[Install]
+WantedBy=multi-user.target
