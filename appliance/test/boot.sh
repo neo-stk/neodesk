@@ -204,7 +204,7 @@ pass "root filesystem grew to ${root_gb}G"
 c=$(req_json PUT /api/settings/updates/appliance/os '{"window_start_hours":5,"window_hours":4,"restart":false}')
 [ "$c" = 202 ] || fail "OS update settings answered $c: $(cat "$work/answer")"
 wait_for "systemd apt-daily-upgrade window updated to 05:00" 45 \
-	run_ssh "$work/good_key" admin "grep -q 'OnCalendar=\*-\*-\* 05:00' /etc/systemd/system/apt-daily-upgrade.timer.d/neodesk-window.conf"
+	run_ssh "$work/good_key" admin "grep -q 'OnCalendar=\*-\*-\* 05:00' /etc/systemd/system/apt-daily-upgrade.timer.d/zz-neodesk-window-set.conf"
 pass "OS security update window applied to systemd drop-in"
 
 # Disable SSH again and verify port closes

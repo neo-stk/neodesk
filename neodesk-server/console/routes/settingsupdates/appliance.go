@@ -213,12 +213,12 @@ func (h *handlers) requireApplianceStepUp(w http.ResponseWriter, r *http.Request
 	}
 	user := kit.User(r)
 	if user == nil {
-		kit.FailCode(w, r, http.StatusUnauthorized, kit.T(r, "errors.unauthorized", nil), "unauthorized")
+		kit.FailCode(w, r, http.StatusUnauthorized, kit.T(r, "errors.no_permission", nil), "unauthorized")
 		return nil, false
 	}
 	acct, err := h.d.Authn.UserByID(r.Context(), user.ID)
 	if err != nil || acct == nil {
-		kit.FailCode(w, r, http.StatusUnauthorized, kit.T(r, "errors.unauthorized", nil), "unauthorized")
+		kit.FailCode(w, r, http.StatusUnauthorized, kit.T(r, "errors.no_permission", nil), "unauthorized")
 		return nil, false
 	}
 	var password, code string
@@ -268,7 +268,7 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 	appliance := h.isAppliance()
 	dockerHelper := !appliance && h.d.Updater != nil && h.d.Updater.DockerHelperReady()
 	if !appliance && !dockerHelper {
-		kit.FailCode(w, r, http.StatusConflict, "Appliance or Docker host updater is not active on this server", "appliance_not_active")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.no_method", nil), "appliance_not_active")
 		return
 	}
 	if _, ok := h.requireApplianceStepUp(w, r, false); !ok {
@@ -298,7 +298,7 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 
 	dir := h.dataDir()
 	if updater.ApplianceRequestWaits(dir) || updater.ReadApplianceProgress(dir) != nil {
-		kit.FailCode(w, r, http.StatusConflict, "An appliance update is already in progress", "update_in_progress")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.install_still_running", nil), "update_in_progress")
 		return
 	}
 	tag := ""
@@ -316,7 +316,7 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 		tag = rel.Tag
 	}
 	if updater.CompareVersions(target, h.currentVersion()) <= 0 {
-		kit.FailCode(w, r, http.StatusConflict, fmt.Sprintf("Version %s is not newer than %s", target, h.currentVersion()), "not_newer")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.up_to_date", nil), "not_newer")
 		return
 	}
 	req := updater.ApplianceRequest{
@@ -328,7 +328,7 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := updater.WriteApplianceRequest(dir, req); err != nil {
 		h.log.Error("Write appliance install request:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, "Failed to queue appliance update")
+		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.install_failed", nil))
 		return
 	}
 	_ = h.d.LogAction(r, "system_update", "Requested appliance update to "+target)
@@ -339,7 +339,7 @@ func (h *handlers) installAppliance(w http.ResponseWriter, r *http.Request) {
 // (Content-Type: application/x-tar or application/octet-stream).
 func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 	if !h.isAppliance() {
-		kit.FailCode(w, r, http.StatusConflict, "Offline bundle upload is only available on the VM appliance", "appliance_not_active")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.no_method", nil), "appliance_not_active")
 		return
 	}
 	if _, ok := h.requireApplianceStepUp(w, r, true); !ok {
@@ -347,12 +347,12 @@ func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 	}
 	dir := h.dataDir()
 	if updater.ApplianceRequestWaits(dir) || updater.ReadApplianceProgress(dir) != nil {
-		kit.FailCode(w, r, http.StatusConflict, "An appliance update is already in progress", "update_in_progress")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.install_still_running", nil), "update_in_progress")
 		return
 	}
 	ct := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
 	if ct != "" && ct != "application/x-tar" && ct != "application/octet-stream" {
-		kit.FailCode(w, r, http.StatusUnsupportedMediaType, "Expected application/x-tar bundle upload", "unsupported_media_type")
+		kit.FailCode(w, r, http.StatusUnsupportedMediaType, kit.T(r, "updates.appliance.upload_failed", nil), "unsupported_media_type")
 		return
 	}
 
@@ -374,7 +374,7 @@ func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if updater.CompareVersions(m.Version, h.currentVersion()) <= 0 {
-		kit.FailCode(w, r, http.StatusConflict, fmt.Sprintf("Uploaded bundle %s is not newer than %s", m.Version, h.currentVersion()), "not_newer")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.up_to_date", nil), "not_newer")
 		return
 	}
 	req := updater.ApplianceRequest{
@@ -386,7 +386,7 @@ func (h *handlers) uploadAppliance(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := updater.WriteApplianceRequest(dir, req); err != nil {
 		h.log.Error("Write appliance upload request:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, "Failed to queue uploaded update")
+		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.appliance.upload_failed", nil))
 		return
 	}
 	_ = h.d.LogAction(r, "system_update", "Uploaded signed appliance bundle "+m.Version)
@@ -399,7 +399,7 @@ func (h *handlers) goBackAppliance(w http.ResponseWriter, r *http.Request) {
 	appliance := h.isAppliance()
 	dockerHelper := !appliance && h.d.Updater != nil && h.d.Updater.DockerHelperReady()
 	if !appliance && !dockerHelper {
-		kit.FailCode(w, r, http.StatusConflict, "Go back is only available on the VM appliance or Docker host updater", "appliance_not_active")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.no_method", nil), "appliance_not_active")
 		return
 	}
 	if _, ok := h.requireApplianceStepUp(w, r, false); !ok {
@@ -419,12 +419,12 @@ func (h *handlers) goBackAppliance(w http.ResponseWriter, r *http.Request) {
 
 	dir := h.dataDir()
 	if updater.ApplianceRequestWaits(dir) || updater.ReadApplianceProgress(dir) != nil {
-		kit.FailCode(w, r, http.StatusConflict, "An appliance update is already in progress", "update_in_progress")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.install_still_running", nil), "update_in_progress")
 		return
 	}
 	rb := updater.ReadApplianceRollback(dir)
 	if rb == nil || rb.PreviousVersion == "" {
-		kit.FailCode(w, r, http.StatusConflict, "No previous version snapshot is available", "no_rollback")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.appliance.go_back_failed", nil), "no_rollback")
 		return
 	}
 	req := updater.ApplianceRequest{
@@ -434,7 +434,7 @@ func (h *handlers) goBackAppliance(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := updater.WriteApplianceRequest(dir, req); err != nil {
 		h.log.Error("Write appliance go-back request:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, "Failed to queue go-back request")
+		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.appliance.go_back_failed", nil))
 		return
 	}
 	_ = h.d.LogAction(r, "system_restore", "Requested appliance rollback to "+rb.PreviousVersion)
@@ -444,7 +444,7 @@ func (h *handlers) goBackAppliance(w http.ResponseWriter, r *http.Request) {
 // putApplianceSSH answers PUT /api/settings/updates/appliance/ssh.
 func (h *handlers) putApplianceSSH(w http.ResponseWriter, r *http.Request) {
 	if !h.isAppliance() {
-		kit.FailCode(w, r, http.StatusConflict, "SSH management is only available on the VM appliance", "appliance_not_active")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.no_method", nil), "appliance_not_active")
 		return
 	}
 	var in struct {
@@ -452,11 +452,11 @@ func (h *handlers) putApplianceSSH(w http.ResponseWriter, r *http.Request) {
 		Keys    string `json:"keys"`
 	}
 	if err := kit.Bind(r, &in); err != nil {
-		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "errors.invalid_request", nil), "invalid_request")
+		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "errors.invalid_response", nil), "invalid_request")
 		return
 	}
 	if in.Enabled && admintoken.FromRequest(r) != nil {
-		kit.FailCode(w, r, http.StatusForbidden, "Enabling SSH requires a browser session", "ssh_needs_console")
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.no_permission", nil), "ssh_needs_console")
 		return
 	}
 	if _, ok := h.requireApplianceStepUp(w, r, false); !ok {
@@ -475,7 +475,7 @@ func (h *handlers) putApplianceSSH(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil || len(lines) == 0 {
-			kit.FailCode(w, r, http.StatusUnprocessableEntity, "At least one SSH public key is required", "ssh_key_needed")
+			kit.FailCode(w, r, http.StatusUnprocessableEntity, kit.T(r, "updates.appliance.ssh_keys_hint", nil), "ssh_key_needed")
 			return
 		}
 		req.Keys = lines
@@ -483,7 +483,7 @@ func (h *handlers) putApplianceSSH(w http.ResponseWriter, r *http.Request) {
 	dir := h.dataDir()
 	if err := updater.WriteSSHRequest(dir, req); err != nil {
 		h.log.Error("Write SSH request:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, "Failed to queue SSH configuration change")
+		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.appliance.ssh_save_failed", nil))
 		return
 	}
 	if in.Enabled {
@@ -497,7 +497,7 @@ func (h *handlers) putApplianceSSH(w http.ResponseWriter, r *http.Request) {
 // putApplianceOS answers PUT /api/settings/updates/appliance/os.
 func (h *handlers) putApplianceOS(w http.ResponseWriter, r *http.Request) {
 	if !h.isAppliance() {
-		kit.FailCode(w, r, http.StatusConflict, "OS update settings are only available on the VM appliance", "appliance_not_active")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.no_method", nil), "appliance_not_active")
 		return
 	}
 	var in struct {
@@ -506,7 +506,7 @@ func (h *handlers) putApplianceOS(w http.ResponseWriter, r *http.Request) {
 		Restart     *bool `json:"restart"`
 	}
 	if err := kit.Bind(r, &in); err != nil {
-		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "errors.invalid_request", nil), "invalid_request")
+		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "errors.invalid_response", nil), "invalid_request")
 		return
 	}
 	dir := h.dataDir()
@@ -531,7 +531,7 @@ func (h *handlers) putApplianceOS(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := updater.WriteOSRequest(dir, req); err != nil {
 		h.log.Error("Write OS settings request:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, "Failed to save OS update window")
+		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "updates.appliance.os_save_failed", nil))
 		return
 	}
 	_ = h.d.LogAction(r, "appliance_os_window", fmt.Sprintf("Set OS update window to %02d:00 for %dh (auto-restart: %t)", next.WindowStart, next.WindowHours, next.Restart))
@@ -541,7 +541,7 @@ func (h *handlers) putApplianceOS(w http.ResponseWriter, r *http.Request) {
 // restartApplianceOS answers POST /api/settings/updates/appliance/os/restart.
 func (h *handlers) restartApplianceOS(w http.ResponseWriter, r *http.Request) {
 	if !h.isAppliance() {
-		kit.FailCode(w, r, http.StatusConflict, "OS restart is only available on the VM appliance", "appliance_not_active")
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "updates.no_method", nil), "appliance_not_active")
 		return
 	}
 	if _, ok := h.requireApplianceStepUp(w, r, false); !ok {
@@ -554,7 +554,7 @@ func (h *handlers) restartApplianceOS(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := updater.WriteOSRestartRequest(dir, req); err != nil {
 		h.log.Error("Write OS restart request:", err)
-		kit.Fail(w, r, http.StatusInternalServerError, "Failed to request VM restart")
+		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
 		return
 	}
 	_ = h.d.LogAction(r, "appliance_os_restart", "Requested VM restart for OS updates")

@@ -69,7 +69,7 @@ func (h *handlers) completeSetup(w http.ResponseWriter, r *http.Request) {
 		SetupCode string `json:"setup_code"`
 	}
 	if err := kit.Bind(r, &in); err != nil {
-		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "errors.invalid_request", nil), "invalid_request")
+		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "errors.invalid_response", nil), "invalid_request")
 		return
 	}
 
