@@ -47,7 +47,9 @@ export const LoginPage = v.object({
 		v.object({ tier: v.string(), brand: v.string(), badge_title: v.string(), tier_label: v.string() })
 	),
 	/** The server turned "Remember me" off (SESSION_REMEMBER_MAX_AGE=0); absent while it is on */
-	remember_me_off: v.optional(v.boolean())
+	remember_me_off: v.optional(v.boolean()),
+	/** First-run VM appliance setup needed (no accounts yet and setup code file configured) */
+	setup_needed: v.optional(v.boolean())
 });
 export type LoginPage = v.InferOutput<typeof LoginPage>;
 export type LoginBranding = LoginPage['branding'];
@@ -156,4 +158,25 @@ export function getOidcStatus(signal?: AbortSignal): Promise<OidcStatus> {
 /** The browser goes here to sign in with the identity provider (a page, not a fetch) */
 export function oidcStartUrl(returnPath: string | null): string {
 	return '/api/auth/oidc/authorize' + (returnPath ? '?return_url=' + encodeURIComponent(returnPath) : '');
+}
+
+/** POST /api/setup: create the first administrator on a fresh VM appliance */
+export const SetupResult = v.looseObject({
+	success: v.literal(true),
+	user: v.optional(
+		v.looseObject({
+			id: v.number(),
+			username: v.string(),
+			role: v.string()
+		})
+	)
+});
+export type SetupResult = v.InferOutput<typeof SetupResult>;
+
+export function completeSetup(body: {
+	username: string;
+	password: string;
+	setup_code: string;
+}): Promise<SetupResult> {
+	return api(SetupResult, '/api/setup', { method: 'POST', body, allowAnonymous: true });
 }

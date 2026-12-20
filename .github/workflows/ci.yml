@@ -62,6 +62,7 @@ jobs:
       tests: ${{ steps.parts.outputs.tests }}
       wazuh: ${{ steps.parts.outputs.wazuh }}
       wazuh_versions: ${{ steps.parts.outputs.wazuh_versions }}
+      vm_image: ${{ steps.parts.outputs.vm_image }}
     steps:
       # Only the list of Wazuh versions the Wazuh job runs against
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -150,6 +151,7 @@ jobs:
           # and the container scripts and versions.
           wazuh=$(part '^(neodesk-server/console/(routes/)?wazuh/|neodesk-server/console/(wazuh_alerts|maintenance_start|server)\.go$|neodesk-server/console/alerts/(wazuh|wazuh_work|engine)\.go$|neodesk-server/console/routes/automation/(wazuh|alerts|snooze)\.go$|neodesk-server/console/routes/tickets/(alerts|events)\.go$|neodesk-server/console/maintenance/snooze\.go$|neodesk-server/console/auditlog/(refs|chain)\.go$|neodesk-server/console/integrations/(guard|secrets|ordered|syslog|audit|webhook|service)\.go$|\.github/test-wazuh/)')
           wazuh_versions=$(grep -Ev '^(#|$)' .github/test-wazuh/versions.txt | jq -R . | jq -sc .)
+          vm_image=$(part '^(appliance/|install/neodesk\.sh$|neodesk-server/console/updater/|neodesk-server/subcommands_appliance\.go$|neodesk-server/subcommands_texts\.go$|\.github/workflows/vm-.*\.yml$|\.github/actions/vm-image/)')
           build=false
           if [ "$go" = true ] || [ "$web" = true ] || [ "$console" = true ]; then build=true; fi
 
@@ -174,6 +176,7 @@ jobs:
             echo "contrib=$contrib"; echo "monitoring_metrics=$monitoring_metrics"; echo "source_archive=$source_archive"
             echo "wazuh_pack=$wazuh_pack"; echo "contrib_checks=$contrib_checks"; echo "contrib_required=$contrib_required"
             echo "tests=$tests"; echo "wazuh=$wazuh"; echo "wazuh_versions=$wazuh_versions"
+            echo "vm_image=$vm_image"
           } | tee -a "$GITHUB_OUTPUT"
 
   # Secrets, path fingerprints, ports in the docs, language parity, the
@@ -236,6 +239,12 @@ jobs:
 
       - name: Check that the Go protobuf code is what the .proto files generate
         run: bash scripts/gen-proto.sh --check
+
+      - name: Test VM appliance root scripts and release helpers
+        run: bash appliance/test/unit.sh
+
+      - name: Test Docker Compose host updater script
+        run: bash scripts/test-docker-host-updater.sh
 
       # The workflows read .node-version; a Dockerfile can't, so its
       # default has to match
@@ -1242,10 +1251,15 @@ jobs:
       - name: Build from the archive without git
         run: bash scripts/check-source-archive.sh "$RUNNER_TEMP"/dist/neodesk-*-source.tar.gz
 
+  vm-image:
+    needs: changes
+    if: needs.changes.outputs.vm_image == 'true'
+    uses: ./.github/workflows/vm-image.yml
+
   # Green when every part that ran passed; parts the change did not touch
   # are skipped and count as passed
   passed:
-    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-cache, shared-state, web, build, contract, e2e, e2e-fresh, cdap, contrib, wazuh, wazuh-cluster, source-archive]
+    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-cache, shared-state, web, build, contract, e2e, e2e-fresh, cdap, contrib, wazuh, wazuh-cluster, source-archive, vm-image]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

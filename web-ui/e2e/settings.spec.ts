@@ -100,7 +100,7 @@ for (const role of ROLES) {
 			await expectNoAxeViolations(page);
 
 			await page.goto(`${UI}/settings?tab=branding`);
-			await title(page, config || branding, 'Look and brand', 'Appearance');
+			await title(page, config || branding, 'Appearance', 'Appearance');
 			await expect(page.locator('#branding-theme')).toBeVisible();
 			// The form is one disabled fieldset without branding.edit; Playwright reads
 			// that on the controls inside it, not on the fieldset itself
@@ -118,7 +118,7 @@ for (const role of ROLES) {
 			await expectNoAxeViolations(page);
 
 			await page.goto(`${UI}/settings?tab=brand`);
-			await title(page, config || branding, 'Look and brand', 'Branding');
+			await title(page, config || branding, 'Appearance', 'Branding');
 			const name = page.locator('#brand-name-control');
 			if (branding) await expect(name).toBeEnabled();
 			else await expect(name).toBeDisabled();
@@ -144,8 +144,8 @@ for (const role of ROLES) {
 			for (const [tab, entry, heading, id] of [
 				['ldap', 'Sign-in', 'Directory', '#ldap-form'],
 				['sso', 'Sign-in', 'Single sign-on', '#oidc-form'],
-				['joining', 'Install', 'Joining rules', '#enrollment-settings-section'],
-				['meshcentral', 'Integrations', 'MeshCentral', '#mesh-settings-panel']
+				['joining', 'Device defaults', 'Joining rules', '#enrollment-settings-section'],
+				['meshcentral', 'Integrations & mail', 'MeshCentral', '#mesh-settings-panel']
 			] as const) {
 				await page.goto(`${UI}/settings?tab=${tab}`);
 				await title(page, config, entry, heading);
@@ -284,7 +284,7 @@ test.describe('settings links and search (admin)', () => {
 	test('old #<tab> and #server links become ?tab=; an unknown tab is General', async ({ page }) => {
 		await page.goto(`${UI}/settings#branding`);
 		await expect(page).toHaveURL(new RegExp(`${UI}/settings\\?tab=branding$`));
-		await expectPlace(page, 'Look and brand', 'Appearance');
+		await expectPlace(page, 'Appearance', 'Appearance');
 		await page.goto(`${UI}/settings?tab=auth#server`);
 		await expect(page).toHaveURL(new RegExp(`${UI}/settings$`));
 		await page.goto(`${UI}/settings?tab=nonsense`);

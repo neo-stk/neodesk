@@ -1,0 +1,9 @@
+# Watches for appliance update or rollback requests written by the web console.
+[Unit]
+Description=NeoDesk appliance update request watcher
+
+[Path]
+PathExists=/opt/NeoDeskConsole/data/updates/appliance-request.json
+
+[Install]
+WantedBy=multi-user.target

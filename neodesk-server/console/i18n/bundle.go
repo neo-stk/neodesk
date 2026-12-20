@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -518,6 +519,13 @@ func (b *Bundle) Translate(lang, key string, vars Vars) string {
 // T is Translate, for the console's handlers (kit.T).
 func (b *Bundle) T(lang, key string, vars Vars) string {
 	return b.Translate(lang, key, vars)
+}
+
+// Keys returns the sorted list of leaf translation keys in language code.
+func (b *Bundle) Keys(code string) []string {
+	keys := allKeys(b.Translations(code), "")
+	slices.Sort(keys)
+	return keys
 }
 
 func lookup(root any, key string) any {

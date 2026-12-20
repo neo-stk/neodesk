@@ -2557,6 +2557,37 @@ test_older_binary_updates_through_the_installer() (
     rm -rf "$TEST_DIR"
 )
 
+test_appliance_auto_detect_console_path() (
+    load
+    fake_current_binary
+    local etc_dir="$TEST_DIR/etc-neodesk"
+    mkdir -p "$etc_dir" "$RUSTDESK_PATH/ssl"
+    : > "$RUSTDESK_PATH/ssl/neodesk.crt"
+    : > "$RUSTDESK_PATH/ssl/neodesk.key"
+    cat > "$etc_dir/neodesk.env" <<EOF
+HTTPS_ENABLED=true
+HTTPS_PORT=443
+CONSOLE_PORT=80
+CONSOLE_DIR=$CONSOLE_PATH
+SSL_CERT_PATH=$RUSTDESK_PATH/ssl/neodesk.crt
+SSL_KEY_PATH=$RUSTDESK_PATH/ssl/neodesk.key
+EOF
+    ln -sf "$etc_dir/neodesk.env" "$CONSOLE_PATH/.env"
+    cat > "$SERVER_UNIT" <<EOF
+[Service]
+Environment=NEODESK_ENV_FILE=$etc_dir/neodesk.env
+Environment=NEODESK_SUPERVISOR=systemd
+ExecStart=$RUSTDESK_PATH/neodesk-server -mode all
+EOF
+    local expected_console="$CONSOLE_PATH"
+    CONSOLE_PATH=""
+    COMMON_CONSOLE_PATHS=("$expected_console")
+    auto_detect_paths
+    [ "$CONSOLE_PATH" = "$expected_console" ] || fail "appliance CONSOLE_PATH detected as '$CONSOLE_PATH', want '$expected_console'"
+    [ "$(console_health_url)" = "https://127.0.0.1:443/health" ] || fail "appliance console_health_url: $(console_health_url)"
+    rm -rf "$TEST_DIR"
+)
+
 test_unit_environment
 test_exec_args
 test_write_server_unit
@@ -2623,4 +2654,5 @@ test_port_taken_by_another_program
 test_release_signature
 test_download_checks_the_signature
 test_older_binary_updates_through_the_installer
+test_appliance_auto_detect_console_path
 echo "Go installer unit checks passed"

@@ -514,3 +514,8 @@
 | 117745 | 8 | `audit.entry` | `wazuh_active_response_requested` | `neodesk`, `neodesk_response`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
 | 117746 | 10 | `audit.entry` | `address_banned_by_rule` | `neodesk`, `neodesk_response`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
 | 117747 | 10 | `audit.entry` | `token_revoke_proposed` | `neodesk`, `neodesk_response`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117748 | 7 | `audit.entry` | `appliance_os_restart` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117749 | 5 | `audit.entry` | `appliance_os_window` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117750 | 5 | `audit.entry` | `appliance_ssh_off` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117751 | 8 | `audit.entry` | `appliance_ssh_on` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
+| 117752 | 7 | `audit.entry` | `setup_completed` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.a.1`, `nist_800_53_AC.2`, `tsc_CC6.2` | – |

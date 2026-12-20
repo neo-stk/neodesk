@@ -1,0 +1,9 @@
+# Written by the NeoDesk appliance. The console screen's Network menu writes it again.
+[Match]
+Type=ether
+Name=en* eth*
+
+[Network]
+DHCP=yes
+IPv6AcceptRA=yes
+LinkLocalAddressing=ipv6

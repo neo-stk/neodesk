@@ -1,0 +1,157 @@
+# Builds the NeoDesk VM appliance with a throwaway Ed25519 signing key (no
+# RELEASE_SIGNING_KEY secret needed), verifies all 4 formats + contents + boot,
+# and tests offline bundle update, automatic rollback on a broken bundle, and Go back.
+name: VM image
+
+on:
+  workflow_call:
+    inputs:
+      keep-qcow2:
+        description: Upload the built qcow2 as a workflow artifact
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      keep-qcow2:
+        description: Upload the built qcow2 as a workflow artifact
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  vm-image:
+    name: build, boot and update VM image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          submodules: true
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: neodesk-server/go.mod
+          cache-dependency-path: neodesk-server/go.sum
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Build web console
+        working-directory: web-ui
+        run: |
+          npx -y npm@11.6.2 ci --no-audit --no-fund
+          npm run build
+
+      - name: Embed web console into Go server
+        working-directory: neodesk-server
+        run: go run ./cmd/embed-webui -from ../web-ui/build
+
+      - name: Generate throwaway signing key and compute versions
+        id: meta
+        working-directory: neodesk-server
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/release-manifest" ./cmd/release-manifest
+          "$RUNNER_TEMP/release-manifest" keygen -out "$RUNNER_TEMP/key"
+          v=$(tr -d '[:space:]' < ../VERSION)
+          # Strip any prerelease suffix before bumping patch for the update test
+          base=${v%%-*}
+          next="${base%.*}.$(( ${base##*.} + 1 ))"
+          {
+            echo "version=$v"
+            echo "next=$next"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build current and next binaries with throwaway release key
+        working-directory: neodesk-server
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+          VERSION: ${{ steps.meta.outputs.version }}
+          NEXT: ${{ steps.meta.outputs.next }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
+          DATE: ${{ steps.meta.outputs.date }}
+        run: |
+          set -euo pipefail
+          pubkey=$(tr -d '[:space:]' < "$RUNNER_TEMP/key/release-key.pub")
+          mkdir -p ../dist ../dist-next ../dist-broken
+
+          cur_bin="neodesk-server-${VERSION}-linux-amd64"
+          go build -trimpath \
+            -ldflags "-s -w -X main.Version=${VERSION} -X main.Commit=${COMMIT} -X main.BuildDate=${DATE} -X github.com/neodeskapp/neodesk/neodesk-server/console/updater.extraReleaseKey=${pubkey}" \
+            -o "../dist/${cur_bin}" .
+          (cd ../dist && sha256sum "${cur_bin}" > "${cur_bin}.sha256")
+
+          next_bin="neodesk-server-${NEXT}-linux-amd64"
+          go build -trimpath \
+            -ldflags "-s -w -X main.Version=${NEXT} -X main.Commit=${COMMIT} -X main.BuildDate=${DATE} -X github.com/neodeskapp/neodesk/neodesk-server/console/updater.extraReleaseKey=${pubkey}" \
+            -o "../dist-next/${next_bin}" .
+          (cd ../dist-next && sha256sum "${next_bin}" > "${next_bin}.sha256")
+
+          cat > "../dist-broken/${next_bin}" <<EOF
+          #!/bin/sh
+          # upgrade-env --from FILE
+          if [ "\$1" = "-version" ]; then
+            echo "neodesk-server ${NEXT} (built ${DATE}, commit broken)"
+            exit 0
+          fi
+          exit 1
+          EOF
+          chmod 0755 "../dist-broken/${next_bin}"
+          (cd ../dist-broken && sha256sum "${next_bin}" > "${next_bin}.sha256")
+
+      - name: Pack and sign good.tar and broken.tar bundles
+        env:
+          COMMIT: ${{ steps.meta.outputs.commit }}
+        run: |
+          set -euo pipefail
+          export NEODESK_RELEASE_SIGNING_KEY
+          NEODESK_RELEASE_SIGNING_KEY=$(cat "$RUNNER_TEMP/key/release-signing-key.pem")
+          appliance/bundle.sh --from dist-next --release-manifest "$RUNNER_TEMP/release-manifest" --out "$RUNNER_TEMP/good.tar" --commit "$COMMIT"
+          appliance/bundle.sh --from dist-broken --release-manifest "$RUNNER_TEMP/release-manifest" --out "$RUNNER_TEMP/broken.tar" --commit "$COMMIT"
+          rm -rf "$RUNNER_TEMP/key" dist-next dist-broken
+          ls -lh "$RUNNER_TEMP"/*.tar
+
+      - uses: ./.github/actions/vm-image
+        with:
+          from: dist
+          out: vm-out
+          version: ${{ steps.meta.outputs.version }}
+
+      - name: Test broken auto-rollback, good update, and Go back in QEMU/KVM
+        run: |
+          appliance/test/update.sh \
+            "vm-out/neodesk-${{ steps.meta.outputs.version }}-amd64.qcow2" \
+            "${{ steps.meta.outputs.version }}" \
+            "${{ steps.meta.outputs.next }}" \
+            "$RUNNER_TEMP/good.tar" \
+            "$RUNNER_TEMP/broken.tar"
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vm-image-logs
+          path: vm-out/*.log
+          retention-days: 7
+
+      - name: Upload qcow2 when requested
+        if: inputs.keep-qcow2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vm-image-qcow2
+          path: |
+            vm-out/*.qcow2
+            vm-out/*.packages.txt
+            vm-out/SHA256SUMS
+          retention-days: 3
+          compression-level: 0

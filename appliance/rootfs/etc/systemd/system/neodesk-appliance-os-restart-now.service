@@ -1,0 +1,9 @@
+# Performs an immediate VM restart requested through the web console.
+[Unit]
+Description=NeoDesk appliance immediate OS restart
+
+[Service]
+Type=oneshot
+Environment=NEODESK_ENV_FILE=/etc/neodesk/neodesk.env
+ExecStart=/opt/neodesk/neodesk-server appliance os-restart --now
+TimeoutStartSec=2min

@@ -10483,6 +10483,43 @@
    "exec": true
   },
   {
+   "name": "updates appliance",
+   "summary": "Show the VM appliance or Docker host updater status, disk space, SSH and OS security updates.",
+   "route": "GET /api/settings/updates/appliance",
+   "permission": "server.config"
+  },
+  {
+   "name": "updates appliance-os",
+   "summary": "Change the VM appliance's nightly OS security update window and auto-restart setting.",
+   "route": "PUT /api/settings/updates/appliance/os",
+   "flags": [
+    {
+     "name": "window-start-hours",
+     "in": "body",
+     "type": "int",
+     "help": "hour of day (0-23) in the VM's time zone when the update window starts",
+     "field": "window_start_hours",
+     "required": true
+    },
+    {
+     "name": "window-hours",
+     "in": "body",
+     "type": "int",
+     "help": "window length in hours (1-8)",
+     "field": "window_hours",
+     "required": true
+    },
+    {
+     "name": "restart",
+     "in": "body",
+     "type": "bool",
+     "help": "automatically restart the VM during the window when an OS update requires a reboot",
+     "field": "restart"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
    "name": "updates backup-delete",
    "summary": "Delete a backup taken before an update.",
    "route": "DELETE /api/settings/updates/backups/{name}",
@@ -14824,6 +14861,10 @@
    "reason": "Used by the person who got a link or the device that joins with it, not by an admin."
   },
   {
+   "route": "GET /join/{code}/install.ps1",
+   "reason": "Used by the person who got a link or the device that joins with it, not by an admin."
+  },
+  {
    "route": "GET /logout",
    "reason": "Signing in and out, second factors, passwords and sessions happen in the browser; API tokens cannot use them."
   },
@@ -15690,6 +15731,38 @@
   {
    "route": "PUT /api/ab/tag/update/{guid}",
    "reason": "The RustDesk client API: desktop clients call it with their own sign-in."
+  },
+  {
+   "route": "GET /api/health",
+   "reason": "Health probe alias for GET /health; use neodesk server health instead."
+  },
+  {
+   "route": "GET /api/setup/status",
+   "reason": "First-run VM appliance setup happens in the browser before any account or API token exists."
+  },
+  {
+   "route": "POST /api/setup",
+   "reason": "First-run VM appliance setup happens in the browser with the VM screen setup code before any API token exists."
+  },
+  {
+   "route": "POST /api/settings/updates/appliance/install",
+   "reason": "Starts a VM appliance update in a browser session after confirming the signed-in admin's password or second factor."
+  },
+  {
+   "route": "POST /api/settings/updates/appliance/upload",
+   "reason": "Uploads a signed offline VM appliance tar bundle in a browser session after confirming the signed-in admin's password."
+  },
+  {
+   "route": "POST /api/settings/updates/appliance/go-back",
+   "reason": "Rolls back the VM appliance or Docker Compose install in a browser session after confirming the signed-in admin's password."
+  },
+  {
+   "route": "PUT /api/settings/updates/appliance/ssh",
+   "reason": "Switches VM appliance SSH access on or off in a browser session after confirming the signed-in admin's password."
+  },
+  {
+   "route": "POST /api/settings/updates/appliance/os/restart",
+   "reason": "Restarts the VM appliance in a browser session after confirming the signed-in admin's password."
   }
  ]
 }

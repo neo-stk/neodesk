@@ -640,3 +640,8 @@
 745	audit_action	wazuh_active_response_requested
 746	audit_action	address_banned_by_rule
 747	audit_action	token_revoke_proposed
+748	audit_action	appliance_os_restart
+749	audit_action	appliance_os_window
+750	audit_action	appliance_ssh_off
+751	audit_action	appliance_ssh_on
+752	audit_action	setup_completed

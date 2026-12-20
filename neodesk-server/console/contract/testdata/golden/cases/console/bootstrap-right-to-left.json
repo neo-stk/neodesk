@@ -679,7 +679,7 @@
       ],
       "code": "ar",
       "dir": "rtl",
-      "strings_url": "/api/console/strings/ar?v=9aec7400407e315c"
+      "strings_url": "/api/console/strings/ar?v=abfc4cd7e45ae642"
      },
      "nav": [
       {
@@ -1610,7 +1610,7 @@
       ],
       "code": "ar",
       "dir": "rtl",
-      "strings_url": "/api/console/strings/ar?v=9aec7400407e315c"
+      "strings_url": "/api/console/strings/ar?v=abfc4cd7e45ae642"
      },
      "nav": [
       {
@@ -1667,14 +1667,6 @@
            "keywords": "sites offices locations relay nodes networks",
            "page": "sites",
            "text": "المواقع"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/toolkit",
-           "keywords": "network tools toolkit ping dns port ssl diagnostics",
-           "page": "toolkit",
-           "text": "أدوات الشبكة"
           }
          ],
          "text": "الأجهزة"
@@ -1747,6 +1739,14 @@
            "keywords": "recordings session recording video playback replay audit",
            "page": "recordings",
            "text": "التسجيلات"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/toolkit",
+           "keywords": "network tools toolkit ping dns port ssl diagnostics",
+           "page": "toolkit",
+           "text": "أدوات الشبكة"
           }
          ],
          "text": "الجلسات"
@@ -1767,25 +1767,17 @@
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=invites",
-           "keywords": "install links invites and install links add computers join",
+           "keywords": "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join",
            "page": "devices-add:invites",
-           "text": "روابط التثبيت"
+           "text": "إعداد سريع"
           },
           {
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=tokens",
-           "keywords": "device tokens tokens enrollment mode install add computers",
+           "keywords": "tokens and codes device tokens pairing codes enrollment mode install add computers",
            "page": "devices-add:tokens",
-           "text": "رموز الجهاز"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/devices/add?tab=pairing",
-           "keywords": "pairing codes pairing code install add computers",
-           "page": "devices-add:pairing",
-           "text": "رموز الإقران"
+           "text": "الرموز والأكواد"
           },
           {
            "count_id": null,
@@ -1798,18 +1790,10 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/devices/add?tab=silent-install",
-           "keywords": "silent install receiver unattended msi deploy install",
-           "page": "devices-add:silent-install",
-           "text": "تثبيت صامت"
-          },
-          {
-           "count_id": null,
-           "external": false,
            "href": "/devices/add?tab=server",
            "keywords": "server headless linux cli install",
            "page": "devices-add:server",
-           "text": "خادم"
+           "text": "الخوادم"
           },
           {
            "count_id": null,
@@ -1818,17 +1802,9 @@
            "keywords": "manual setup keys public key qr client setup rustdesk config install add computers",
            "page": "devices-add:manual",
            "text": "الإعداد اليدوي"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=joining",
-           "keywords": "joining rules join joining enrollment approval visibility availability history",
-           "page": "settings:joining",
-           "text": "قواعد الانضمام"
           }
          ],
-         "text": "التثبيت"
+         "text": "إضافة أجهزة"
         },
         {
          "count_id": null,
@@ -1878,14 +1854,6 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/automation",
-           "keywords": "alerts and automation automation alerts commands rules maintenance",
-           "page": "automation",
-           "text": "التنبيهات والأتمتة"
-          },
-          {
-           "count_id": null,
-           "external": false,
            "href": "/resource-control",
            "keywords": "usb and drives usb and drive access resource control drives disks",
            "page": "resource-control",
@@ -1906,6 +1874,22 @@
            "keywords": "device verification device identity attestation fingerprint hardware identity",
            "page": "attestation",
            "text": "التحقق من الأجهزة"
+          }
+         ],
+         "text": "السياسات والأمان"
+        },
+        {
+         "count_id": null,
+         "href": "/automation",
+         "id": "automation",
+         "tabs": [
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/automation",
+           "keywords": "alerts and automation automation alerts commands rules maintenance",
+           "page": "automation",
+           "text": "التنبيهات والأتمتة"
           },
           {
            "count_id": null,
@@ -1916,7 +1900,7 @@
            "text": "المهام المجدولة"
           }
          ],
-         "text": "القواعد"
+         "text": "الأتمتة"
         },
         {
          "count_id": null,
@@ -2057,15 +2041,7 @@
            "keywords": "status server status server management health cpu memory uptime files services systemd",
            "page": "server-management:overview",
            "text": "الحالة"
-          }
-         ],
-         "text": "الخادم"
-        },
-        {
-         "count_id": null,
-         "href": "/scaling",
-         "id": "relays",
-         "tabs": [
+          },
           {
            "count_id": null,
            "external": false,
@@ -2075,7 +2051,7 @@
            "text": "خوادم الترحيل"
           }
          ],
-         "text": "خوادم الترحيل"
+         "text": "الخادم"
         },
         {
          "count_id": null,
@@ -2139,12 +2115,52 @@
            "text": "الترجمات"
           }
          ],
-         "text": "المظهر والعلامة التجارية"
+         "text": "المظهر"
+        },
+        {
+         "count_id": null,
+         "href": "/settings?tab=joining",
+         "id": "device-options",
+         "tabs": [
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=joining",
+           "keywords": "joining rules join joining enrollment approval visibility availability history",
+           "page": "settings:joining",
+           "text": "قواعد الانضمام"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=quicksupport",
+           "keywords": "quick support form quick support feedback form questions survey",
+           "page": "settings:quicksupport",
+           "text": "نموذج الدعم السريع"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=recordings",
+           "keywords": "recording recordings storage s3 retention encryption rules",
+           "page": "settings:recordings",
+           "text": "التسجيل"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=device-fields",
+           "keywords": "device fields custom fields customer contract warranty asset inventory tags",
+           "page": "settings:device-fields",
+           "text": "حقول الأجهزة"
+          }
+         ],
+         "text": "إعدادات الأجهزة الافتراضية"
         },
         {
          "count_id": null,
          "href": "/settings?tab=email",
-         "id": "mail",
+         "id": "integrations",
          "tabs": [
           {
            "count_id": null,
@@ -2165,61 +2181,29 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/settings?tab=quicksupport",
-           "keywords": "quick support form quick support feedback form questions survey",
-           "page": "settings:quicksupport",
-           "text": "نموذج الدعم السريع"
-          }
-         ],
-         "text": "البريد والإشعارات"
-        },
-        {
-         "count_id": null,
-         "href": "/settings?tab=device-fields",
-         "id": "device-options",
-         "tabs": [
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=device-fields",
-           "keywords": "device fields custom fields customer contract warranty asset inventory tags",
-           "page": "settings:device-fields",
-           "text": "حقول الأجهزة"
+           "href": "/settings/wazuh",
+           "keywords": "wazuh agents alerts security siem",
+           "page": "settings:wazuh",
+           "text": "Wazuh"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/cdap",
-           "keywords": "iot devices cdap iot scada sensors gateway",
-           "page": "cdap",
-           "text": "أجهزة إنترنت الأشياء"
+           "href": "/settings?tab=meshcentral",
+           "keywords": "meshcentral mesh meshagent",
+           "page": "settings:meshcentral",
+           "text": "MeshCentral"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/cdap-studio",
-           "keywords": "flow builder sdk studio flows widgets",
-           "page": "cdap-studio",
-           "text": "محرر التدفقات"
+           "href": "/security-audit?tab=forwarding",
+           "keywords": "log forwarding forwarding siem syslog retention hash chain verify",
+           "page": "security-audit:forwarding",
+           "text": "إعادة توجيه السجل"
           }
          ],
-         "text": "خيارات الأجهزة"
-        },
-        {
-         "count_id": null,
-         "href": "/settings?tab=recordings",
-         "id": "recording",
-         "tabs": [
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=recordings",
-           "keywords": "recording recordings storage s3 retention encryption rules",
-           "page": "settings:recordings",
-           "text": "التسجيل"
-          }
-         ],
-         "text": "التسجيل"
+         "text": "التكاملات والبريد"
         },
         {
          "count_id": null,
@@ -2263,35 +2247,27 @@
         },
         {
          "count_id": null,
-         "href": "/settings?tab=meshcentral",
-         "id": "integrations",
+         "href": "/cdap",
+         "id": "iot",
          "tabs": [
           {
            "count_id": null,
            "external": false,
-           "href": "/settings?tab=meshcentral",
-           "keywords": "meshcentral mesh meshagent",
-           "page": "settings:meshcentral",
-           "text": "MeshCentral"
+           "href": "/cdap",
+           "keywords": "iot devices cdap iot scada sensors gateway",
+           "page": "cdap",
+           "text": "أجهزة إنترنت الأشياء"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/settings/wazuh",
-           "keywords": "wazuh agents alerts security siem",
-           "page": "settings:wazuh",
-           "text": "Wazuh"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/security-audit?tab=forwarding",
-           "keywords": "log forwarding forwarding siem syslog retention hash chain verify",
-           "page": "security-audit:forwarding",
-           "text": "إعادة توجيه السجل"
+           "href": "/cdap-studio",
+           "keywords": "flow builder sdk studio flows widgets",
+           "page": "cdap-studio",
+           "text": "محرر التدفقات"
           }
          ],
-         "text": "التكاملات"
+         "text": "إنترنت الأشياء"
         }
        ],
        "icon": "settings",

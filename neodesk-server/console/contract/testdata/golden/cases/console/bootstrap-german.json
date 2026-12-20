@@ -679,7 +679,7 @@
       ],
       "code": "de",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/de?v=3ad48c3d74cdc592"
+      "strings_url": "/api/console/strings/de?v=0f45ff8f646e25ab"
      },
      "nav": [
       {
@@ -1610,7 +1610,7 @@
       ],
       "code": "de",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/de?v=3ad48c3d74cdc592"
+      "strings_url": "/api/console/strings/de?v=0f45ff8f646e25ab"
      },
      "nav": [
       {
@@ -1659,14 +1659,6 @@
            "keywords": "sites offices locations relay nodes networks",
            "page": "sites",
            "text": "Standorte"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/toolkit",
-           "keywords": "network tools toolkit ping dns port ssl diagnostics",
-           "page": "toolkit",
-           "text": "Netzwerk-Tools"
           }
          ],
          "text": "Geräte"
@@ -1731,6 +1723,14 @@
            "keywords": "open now remote sessions web client browser remote control sessions",
            "page": "remote",
            "text": "Aktuell offen"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/toolkit",
+           "keywords": "network tools toolkit ping dns port ssl diagnostics",
+           "page": "toolkit",
+           "text": "Netzwerk-Tools"
           }
          ],
          "text": "Sitzungen"
@@ -2502,7 +2502,7 @@
       ],
       "code": "de",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/de?v=3ad48c3d74cdc592"
+      "strings_url": "/api/console/strings/de?v=0f45ff8f646e25ab"
      },
      "nav": [
       {
@@ -2559,14 +2559,6 @@
            "keywords": "sites offices locations relay nodes networks",
            "page": "sites",
            "text": "Standorte"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/toolkit",
-           "keywords": "network tools toolkit ping dns port ssl diagnostics",
-           "page": "toolkit",
-           "text": "Netzwerk-Tools"
           }
          ],
          "text": "Geräte"
@@ -2639,6 +2631,14 @@
            "keywords": "recordings session recording video playback replay audit",
            "page": "recordings",
            "text": "Aufzeichnungen"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/toolkit",
+           "keywords": "network tools toolkit ping dns port ssl diagnostics",
+           "page": "toolkit",
+           "text": "Netzwerk-Tools"
           }
          ],
          "text": "Sitzungen"
@@ -2659,25 +2659,17 @@
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=invites",
-           "keywords": "install links invites and install links add computers join",
+           "keywords": "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join",
            "page": "devices-add:invites",
-           "text": "Installationslinks"
+           "text": "Schnelleinrichtung"
           },
           {
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=tokens",
-           "keywords": "device tokens tokens enrollment mode install add computers",
+           "keywords": "tokens and codes device tokens pairing codes enrollment mode install add computers",
            "page": "devices-add:tokens",
-           "text": "Gerätetokens"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/devices/add?tab=pairing",
-           "keywords": "pairing codes pairing code install add computers",
-           "page": "devices-add:pairing",
-           "text": "Kopplungscodes"
+           "text": "Tokens und Codes"
           },
           {
            "count_id": null,
@@ -2686,14 +2678,6 @@
            "keywords": "companion neodesk companion agents installers generator install add computers",
            "page": "devices-add:companion",
            "text": "Companion"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/devices/add?tab=silent-install",
-           "keywords": "silent install receiver unattended msi deploy install",
-           "page": "devices-add:silent-install",
-           "text": "Stille Installation"
           },
           {
            "count_id": null,
@@ -2712,7 +2696,7 @@
            "text": "Manuelle Einrichtung"
           }
          ],
-         "text": "Installieren"
+         "text": "Geräte hinzufügen"
         },
         {
          "count_id": null,
@@ -2758,7 +2742,15 @@
            "keywords": "device verification device identity attestation fingerprint hardware identity",
            "page": "attestation",
            "text": "Geräteprüfung"
-          },
+          }
+         ],
+         "text": "Richtlinien und Sicherheit"
+        },
+        {
+         "count_id": null,
+         "href": "/fleet",
+         "id": "automation",
+         "tabs": [
           {
            "count_id": null,
            "external": false,
@@ -2768,7 +2760,7 @@
            "text": "Geplante Aufgaben"
           }
          ],
-         "text": "Regeln"
+         "text": "Automatisierung"
         },
         {
          "count_id": null,
@@ -2919,13 +2911,21 @@
            "text": "Darstellung"
           }
          ],
-         "text": "Erscheinungsbild und Marke"
+         "text": "Erscheinungsbild"
         },
         {
          "count_id": null,
-         "href": "/settings?tab=device-fields",
+         "href": "/settings?tab=recordings",
          "id": "device-options",
          "tabs": [
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=recordings",
+           "keywords": "recording recordings storage s3 retention encryption rules",
+           "page": "settings:recordings",
+           "text": "Aufzeichnung"
+          },
           {
            "count_id": null,
            "external": false,
@@ -2933,7 +2933,15 @@
            "keywords": "device fields custom fields customer contract warranty asset inventory tags",
            "page": "settings:device-fields",
            "text": "Gerätefelder"
-          },
+          }
+         ],
+         "text": "Gerätestandards"
+        },
+        {
+         "count_id": null,
+         "href": "/cdap",
+         "id": "iot",
+         "tabs": [
           {
            "count_id": null,
            "external": false,
@@ -2951,23 +2959,7 @@
            "text": "Ablauf-Editor"
           }
          ],
-         "text": "Geräteoptionen"
-        },
-        {
-         "count_id": null,
-         "href": "/settings?tab=recordings",
-         "id": "recording",
-         "tabs": [
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=recordings",
-           "keywords": "recording recordings storage s3 retention encryption rules",
-           "page": "settings:recordings",
-           "text": "Aufzeichnung"
-          }
-         ],
-         "text": "Aufzeichnung"
+         "text": "IoT-Geräte"
         }
        ],
        "icon": "settings",
@@ -3778,7 +3770,7 @@
       ],
       "code": "de",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/de?v=3ad48c3d74cdc592"
+      "strings_url": "/api/console/strings/de?v=0f45ff8f646e25ab"
      },
      "nav": [
       {
@@ -3835,14 +3827,6 @@
            "keywords": "sites offices locations relay nodes networks",
            "page": "sites",
            "text": "Standorte"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/toolkit",
-           "keywords": "network tools toolkit ping dns port ssl diagnostics",
-           "page": "toolkit",
-           "text": "Netzwerk-Tools"
           }
          ],
          "text": "Geräte"
@@ -3915,6 +3899,14 @@
            "keywords": "recordings session recording video playback replay audit",
            "page": "recordings",
            "text": "Aufzeichnungen"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/toolkit",
+           "keywords": "network tools toolkit ping dns port ssl diagnostics",
+           "page": "toolkit",
+           "text": "Netzwerk-Tools"
           }
          ],
          "text": "Sitzungen"
@@ -3935,25 +3927,17 @@
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=invites",
-           "keywords": "install links invites and install links add computers join",
+           "keywords": "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join",
            "page": "devices-add:invites",
-           "text": "Installationslinks"
+           "text": "Schnelleinrichtung"
           },
           {
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=tokens",
-           "keywords": "device tokens tokens enrollment mode install add computers",
+           "keywords": "tokens and codes device tokens pairing codes enrollment mode install add computers",
            "page": "devices-add:tokens",
-           "text": "Gerätetokens"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/devices/add?tab=pairing",
-           "keywords": "pairing codes pairing code install add computers",
-           "page": "devices-add:pairing",
-           "text": "Kopplungscodes"
+           "text": "Tokens und Codes"
           },
           {
            "count_id": null,
@@ -3962,14 +3946,6 @@
            "keywords": "companion neodesk companion agents installers generator install add computers",
            "page": "devices-add:companion",
            "text": "Companion"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/devices/add?tab=silent-install",
-           "keywords": "silent install receiver unattended msi deploy install",
-           "page": "devices-add:silent-install",
-           "text": "Stille Installation"
           },
           {
            "count_id": null,
@@ -3986,17 +3962,9 @@
            "keywords": "manual setup keys public key qr client setup rustdesk config install add computers",
            "page": "devices-add:manual",
            "text": "Manuelle Einrichtung"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=joining",
-           "keywords": "joining rules join joining enrollment approval visibility availability history",
-           "page": "settings:joining",
-           "text": "Beitrittsregeln"
           }
          ],
-         "text": "Installieren"
+         "text": "Geräte hinzufügen"
         },
         {
          "count_id": null,
@@ -4046,14 +4014,6 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/automation",
-           "keywords": "alerts and automation automation alerts commands rules maintenance",
-           "page": "automation",
-           "text": "Warnungen und Automatisierung"
-          },
-          {
-           "count_id": null,
-           "external": false,
            "href": "/resource-control",
            "keywords": "usb and drives usb and drive access resource control drives disks",
            "page": "resource-control",
@@ -4074,6 +4034,22 @@
            "keywords": "device verification device identity attestation fingerprint hardware identity",
            "page": "attestation",
            "text": "Geräteprüfung"
+          }
+         ],
+         "text": "Richtlinien und Sicherheit"
+        },
+        {
+         "count_id": null,
+         "href": "/automation",
+         "id": "automation",
+         "tabs": [
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/automation",
+           "keywords": "alerts and automation automation alerts commands rules maintenance",
+           "page": "automation",
+           "text": "Warnungen und Automatisierung"
           },
           {
            "count_id": null,
@@ -4084,7 +4060,7 @@
            "text": "Geplante Aufgaben"
           }
          ],
-         "text": "Regeln"
+         "text": "Automatisierung"
         },
         {
          "count_id": null,
@@ -4225,15 +4201,7 @@
            "keywords": "status server status server management health cpu memory uptime files services systemd",
            "page": "server-management:overview",
            "text": "Status"
-          }
-         ],
-         "text": "Server"
-        },
-        {
-         "count_id": null,
-         "href": "/scaling",
-         "id": "relays",
-         "tabs": [
+          },
           {
            "count_id": null,
            "external": false,
@@ -4243,7 +4211,7 @@
            "text": "Relay-Server"
           }
          ],
-         "text": "Relay-Server"
+         "text": "Server"
         },
         {
          "count_id": null,
@@ -4307,12 +4275,52 @@
            "text": "Übersetzungen"
           }
          ],
-         "text": "Erscheinungsbild und Marke"
+         "text": "Erscheinungsbild"
+        },
+        {
+         "count_id": null,
+         "href": "/settings?tab=joining",
+         "id": "device-options",
+         "tabs": [
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=joining",
+           "keywords": "joining rules join joining enrollment approval visibility availability history",
+           "page": "settings:joining",
+           "text": "Beitrittsregeln"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=quicksupport",
+           "keywords": "quick support form quick support feedback form questions survey",
+           "page": "settings:quicksupport",
+           "text": "Schnellhilfe-Formular"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=recordings",
+           "keywords": "recording recordings storage s3 retention encryption rules",
+           "page": "settings:recordings",
+           "text": "Aufzeichnung"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=device-fields",
+           "keywords": "device fields custom fields customer contract warranty asset inventory tags",
+           "page": "settings:device-fields",
+           "text": "Gerätefelder"
+          }
+         ],
+         "text": "Gerätestandards"
         },
         {
          "count_id": null,
          "href": "/settings?tab=email",
-         "id": "mail",
+         "id": "integrations",
          "tabs": [
           {
            "count_id": null,
@@ -4333,61 +4341,29 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/settings?tab=quicksupport",
-           "keywords": "quick support form quick support feedback form questions survey",
-           "page": "settings:quicksupport",
-           "text": "Schnellhilfe-Formular"
-          }
-         ],
-         "text": "E-Mail und Benachrichtigungen"
-        },
-        {
-         "count_id": null,
-         "href": "/settings?tab=device-fields",
-         "id": "device-options",
-         "tabs": [
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=device-fields",
-           "keywords": "device fields custom fields customer contract warranty asset inventory tags",
-           "page": "settings:device-fields",
-           "text": "Gerätefelder"
+           "href": "/settings/wazuh",
+           "keywords": "wazuh agents alerts security siem",
+           "page": "settings:wazuh",
+           "text": "Wazuh"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/cdap",
-           "keywords": "iot devices cdap iot scada sensors gateway",
-           "page": "cdap",
-           "text": "IoT-Geräte"
+           "href": "/settings?tab=meshcentral",
+           "keywords": "meshcentral mesh meshagent",
+           "page": "settings:meshcentral",
+           "text": "MeshCentral"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/cdap-studio",
-           "keywords": "flow builder sdk studio flows widgets",
-           "page": "cdap-studio",
-           "text": "Ablauf-Editor"
+           "href": "/security-audit?tab=forwarding",
+           "keywords": "log forwarding forwarding siem syslog retention hash chain verify",
+           "page": "security-audit:forwarding",
+           "text": "Protokoll-Weiterleitung"
           }
          ],
-         "text": "Geräteoptionen"
-        },
-        {
-         "count_id": null,
-         "href": "/settings?tab=recordings",
-         "id": "recording",
-         "tabs": [
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=recordings",
-           "keywords": "recording recordings storage s3 retention encryption rules",
-           "page": "settings:recordings",
-           "text": "Aufzeichnung"
-          }
-         ],
-         "text": "Aufzeichnung"
+         "text": "Integrationen und E-Mail"
         },
         {
          "count_id": null,
@@ -4427,39 +4403,31 @@
            "text": "Kapazitätstest"
           }
          ],
-         "text": "Sicherung und Updates"
+         "text": "Sicherungen und Updates"
         },
         {
          "count_id": null,
-         "href": "/settings?tab=meshcentral",
-         "id": "integrations",
+         "href": "/cdap",
+         "id": "iot",
          "tabs": [
           {
            "count_id": null,
            "external": false,
-           "href": "/settings?tab=meshcentral",
-           "keywords": "meshcentral mesh meshagent",
-           "page": "settings:meshcentral",
-           "text": "MeshCentral"
+           "href": "/cdap",
+           "keywords": "iot devices cdap iot scada sensors gateway",
+           "page": "cdap",
+           "text": "IoT-Geräte"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/settings/wazuh",
-           "keywords": "wazuh agents alerts security siem",
-           "page": "settings:wazuh",
-           "text": "Wazuh"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/security-audit?tab=forwarding",
-           "keywords": "log forwarding forwarding siem syslog retention hash chain verify",
-           "page": "security-audit:forwarding",
-           "text": "Protokoll-Weiterleitung"
+           "href": "/cdap-studio",
+           "keywords": "flow builder sdk studio flows widgets",
+           "page": "cdap-studio",
+           "text": "Ablauf-Editor"
           }
          ],
-         "text": "Integrationen"
+         "text": "IoT-Geräte"
         }
        ],
        "icon": "settings",

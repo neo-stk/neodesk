@@ -218,6 +218,10 @@ Commands:
   update           Update the install: back up the data, pull the image,
                    start it, and go back to the old image when the new
                    container does not get healthy
+  rollback         Go back to the previous image and pre-update backup
+  run-update-request
+                   Process one browser update or rollback request from
+                   <folder>/updater/request.json (called by systemd)
   status           Containers, health, version and the addresses for clients
   logs             Follow the container's log
   backup           Back up the data volumes into <folder>/backups
@@ -323,7 +327,7 @@ EOF
 parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            install|update|status|logs|backup|reset-password|postgres|uninstall|menu)
+            install|update|rollback|run-update-request|status|logs|backup|reset-password|postgres|uninstall|menu)
                 [ -z "$COMMAND" ] || die "Two commands given: $COMMAND and $1" "Run one at a time."
                 COMMAND="$1" ;;
             --dir) [ $# -ge 2 ] || die "--dir needs a folder"; NEODESK_DIR="$2"; shift ;;
@@ -1884,6 +1888,7 @@ do_install() {
             "Follow it: cd $NEODESK_DIR && docker compose logs -f neodesk"
     fi
     remember_applied
+    setup_host_updater
     ok "NeoDesk runs ($((SECONDS - started))s)"
     wait_certificate
     update_manager_copy
@@ -1913,6 +1918,8 @@ do_update() {
     fi
     old_image=$(container_image_id)
     old_ref=$(docker container inspect -f '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || true)
+    local old_version
+    old_version=$(server_version_number)
     write_settings
     write_compose_file
     pull_image
@@ -1924,6 +1931,7 @@ do_update() {
     if [ -z "$IMPORT_KEYS" ] && [ -n "$old_image" ] && [ "$old_image" = "$new_image" ] && container_running; then
         if [ "$applied" = "$(settings_fingerprint)" ] && [ "$TRAEFIK_ACTION" != on ] && [ "$TRAEFIK_RECREATE" != true ] && wait_healthy; then
             rm -rf "$before"
+            setup_host_updater
             ok "NeoDesk is up to date: $(server_version)"
             update_manager_copy
             print_summary
@@ -1948,8 +1956,10 @@ do_update() {
     step "Starting $(image_ref)"
     compose_quiet up -d --remove-orphans || true
     if wait_healthy; then
+        save_rollback_state "$old_version" "$old_image" "$old_ref" "$backup" "$before"
         rm -rf "$before"
         remember_applied
+        setup_host_updater
         ok "Updated: $(server_version)"
         renew_traefik
         [ "$TRAEFIK_ACTION" != on ] && [ "$TRAEFIK_RECREATE" != true ] || wait_certificate
@@ -2215,6 +2225,7 @@ do_reset_password() {
 
 do_uninstall() {
     require_install
+    remove_host_updater
     local answer file
     if [ "$PURGE" = true ]; then
         if [ "$ASSUME_YES" != true ]; then
@@ -2456,11 +2467,397 @@ do_postgres() {
     print_summary
 }
 
+#===============================================================================
+# Host updater for browser updates & Go back (no docker.sock in container)
+#===============================================================================
+
+HOST_UPDATER_SYSTEMD_DIR="${NEODESK_SYSTEMD_DIR:-/etc/systemd/system}"
+HOST_UPDATER_UNIT="neodesk-docker-update"
+
+updater_dir() { printf '%s/updater\n' "$NEODESK_DIR"; }
+rollback_state_dir() { printf '%s/.rollback\n' "$NEODESK_DIR"; }
+
+# server_version_number: bare version string from the running server (e.g. 4.1.0), empty when unknown.
+server_version_number() {
+    local raw
+    raw=$(server_version 2>/dev/null || true)
+    printf '%s\n' "$raw" | awk 'NR==1 { for (i=1; i<=NF; i++) if ($i ~ /^v?[0-9]+\.[0-9]+\.[0-9]+/) { sub(/^v/, "", $i); print $i; exit } }'
+}
+
+updater_puid() {
+    local v
+    v=$(env_get PUID)
+    [[ "$v" =~ ^[0-9]+$ ]] && printf '%s\n' "$v" || printf '10001\n'
+}
+
+updater_pgid() {
+    local v
+    v=$(env_get PGID)
+    [[ "$v" =~ ^[0-9]+$ ]] && printf '%s\n' "$v" || printf '10001\n'
+}
+
+# refuse_symlink PATH: fails if PATH itself is a symbolic link.
+refuse_symlink() {
+    [ ! -L "$1" ]
+}
+
+# json_escape TEXT: escapes backslashes, double quotes and control chars for a JSON string value.
+json_escape() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+
+# write_updater_json NAME CONTENT: atomically writes CONTENT to <updater_dir>/NAME
+# (mode 0644, symlink-safe).
+write_updater_json() {
+    local name="$1" content="$2" dir target tmp
+    dir=$(updater_dir)
+    refuse_symlink "$dir" || return 1
+    [ -d "$dir" ] || return 1
+    target="$dir/$name"
+    refuse_symlink "$target" || return 1
+    tmp="$dir/.${name}.tmp.$$"
+    rm -f "$tmp"
+    (umask 022 && printf '%s\n' "$content" > "$tmp") || { rm -f "$tmp"; return 1; }
+    refuse_symlink "$target" || { rm -f "$tmp"; return 1; }
+    chmod 0644 "$tmp" 2>/dev/null || true
+    mv -f "$tmp" "$target"
+}
+
+read_previous_version() {
+    local f
+    f="$(rollback_state_dir)/previous_version"
+    [ -f "$f" ] && refuse_symlink "$f" && head -n 1 "$f" | tr -cd '0-9A-Za-z._-' || true
+}
+
+write_helper_json() {
+    local prev
+    prev=$(read_previous_version)
+    write_updater_json "helper.json" \
+        "{\"enabled\":true,\"previous_version\":\"$(json_escape "$prev")\"}"
+}
+
+write_progress_json() {
+    local action="$1" version="$2" step_name="$3" started_at="$4" now_iso
+    now_iso=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    write_updater_json "progress.json" \
+        "{\"action\":\"$(json_escape "$action")\",\"version\":\"$(json_escape "$version")\",\"step\":\"$(json_escape "$step_name")\",\"started_at\":\"$(json_escape "$started_at")\",\"at\":\"$(json_escape "$now_iso")\"}"
+}
+
+write_result_json() {
+    local from_v="$1" to_v="$2" outcome="$3" err_msg="${4:-}" now_iso
+    now_iso=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    write_updater_json "result.json" \
+        "{\"from\":\"$(json_escape "$from_v")\",\"to\":\"$(json_escape "$to_v")\",\"outcome\":\"$(json_escape "$outcome")\",\"at\":\"$(json_escape "$now_iso")\",\"error\":\"$(json_escape "$err_msg")\"}"
+}
+
+# setup_host_updater: prepares <NEODESK_DIR>/updater for UID/GID 10001 (or PUID/PGID),
+# writes helper.json, and installs systemd path+service units when systemd is active.
+setup_host_updater() {
+    local dir puid pgid
+    dir=$(updater_dir)
+    if [ -L "$dir" ]; then
+        warn "Refusing to use symlink $dir for host updater."
+        return 0
+    fi
+    mkdir -p "$dir"
+    puid=$(updater_puid)
+    pgid=$(updater_pgid)
+    if [ "$(id -u)" -eq 0 ]; then
+        chown "root:${pgid}" "$dir" 2>/dev/null || chown "${puid}:${pgid}" "$dir" 2>/dev/null || true
+        chmod 1770 "$dir" 2>/dev/null || true
+    fi
+
+    if [ "$(id -u)" -eq 0 ] && [ -d /run/systemd/system ] && [ -w "$HOST_UPDATER_SYSTEMD_DIR" ] && command -v systemctl >/dev/null 2>&1; then
+        local mgr="$NEODESK_DIR/neodesk-docker.sh"
+        cat > "$HOST_UPDATER_SYSTEMD_DIR/${HOST_UPDATER_UNIT}.path" <<UNIT
+[Unit]
+Description=Watch NeoDesk Docker browser update requests
+
+[Path]
+PathExists=${dir}/request.json
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+        cat > "$HOST_UPDATER_SYSTEMD_DIR/${HOST_UPDATER_UNIT}.service" <<UNIT
+[Unit]
+Description=Run NeoDesk Docker browser update request
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=20min
+ExecStart=/bin/bash ${mgr} run-update-request --dir ${NEODESK_DIR}
+NoNewPrivileges=yes
+UNIT
+        chmod 0644 "$HOST_UPDATER_SYSTEMD_DIR/${HOST_UPDATER_UNIT}.path" "$HOST_UPDATER_SYSTEMD_DIR/${HOST_UPDATER_UNIT}.service"
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        if systemctl enable --now "${HOST_UPDATER_UNIT}.path" >/dev/null 2>&1; then
+            write_helper_json || true
+        fi
+    fi
+}
+
+remove_host_updater() {
+    if [ "$(id -u)" -eq 0 ] && [ -w "$HOST_UPDATER_SYSTEMD_DIR" ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl disable --now "${HOST_UPDATER_UNIT}.path" >/dev/null 2>&1 || true
+        systemctl stop "${HOST_UPDATER_UNIT}.service" >/dev/null 2>&1 || true
+        rm -f "$HOST_UPDATER_SYSTEMD_DIR/${HOST_UPDATER_UNIT}.path" "$HOST_UPDATER_SYSTEMD_DIR/${HOST_UPDATER_UNIT}.service"
+        systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+    local dir
+    dir=$(updater_dir)
+    if [ -d "$dir" ] && refuse_symlink "$dir"; then
+        rm -f "$dir/helper.json" "$dir/progress.json" "$dir/request.json"
+    fi
+}
+
+# save_rollback_state OLD_VERSION OLD_IMAGE OLD_REF BACKUP_FILE BEFORE_DIR
+save_rollback_state() {
+    local old_v="$1" old_img="$2" old_ref="$3" backup_file="$4" before_dir="$5"
+    local rdir
+    rdir=$(rollback_state_dir)
+    refuse_symlink "$rdir" || return 1
+    mkdir -p "$rdir"
+    chmod 0700 "$rdir" 2>/dev/null || true
+    printf '%s\n' "$old_v" > "$rdir/previous_version"
+    printf '%s\n' "$old_img" > "$rdir/previous_image_id"
+    printf '%s\n' "$old_ref" > "$rdir/previous_image_ref"
+    printf '%s\n' "$backup_file" > "$rdir/backup_file"
+    [ -f "$before_dir/.env" ] && cp -a "$before_dir/.env" "$rdir/.env" || rm -f "$rdir/.env"
+    [ -f "$before_dir/docker-compose.yml" ] && cp -a "$before_dir/docker-compose.yml" "$rdir/docker-compose.yml" || rm -f "$rdir/docker-compose.yml"
+}
+
+clear_rollback_state() {
+    local rdir
+    rdir=$(rollback_state_dir)
+    refuse_symlink "$rdir" || return 0
+    rm -rf "$rdir"
+}
+
+# validate_update_version VERSION: allows strict semver, or "dev" only when update channel is development.
+validate_update_version() {
+    local ver="$1"
+    if [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+        return 0
+    fi
+    if [ "$ver" = "dev" ]; then
+        local ch
+        ch=$(env_get UPDATE_GITHUB_BRANCH)
+        [ "$ch" = "dev" ] || [ "$ch" = "development" ] && return 0
+    fi
+    return 1
+}
+
+# parse_request_field FILE KEY: safely reads a flat string field from a small JSON object without eval/source.
+parse_request_field() {
+    local file="$1" key="$2"
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$file" "$key" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict):
+        sys.exit(1)
+    v = data.get(sys.argv[2], "")
+    if v is None:
+        v = ""
+    if not isinstance(v, str):
+        sys.exit(1)
+    if "\n" in v or "\r" in v or "\0" in v:
+        sys.exit(1)
+    sys.stdout.write(v)
+except Exception:
+    sys.exit(1)
+PY
+        return $?
+    fi
+    # Fallback pure awk extractor for flat JSON strings when python3 is unavailable.
+    awk -v k="$key" '
+    BEGIN { RS="\0" }
+    {
+        pat = "\"" k "\"[[:space:]]*:[[:space:]]*\"([^\"]*)\""
+        if (match($0, pat, m)) {
+            printf "%s", m[1]
+            exit 0
+        }
+        exit 0
+    }' "$file"
+}
+
+do_rollback() {
+    require_install
+    local rdir
+    rdir=$(rollback_state_dir)
+    if [ ! -d "$rdir" ] || ! refuse_symlink "$rdir"; then
+        die "No rollback snapshot is stored for $NEODESK_DIR."
+    fi
+    local prev_v prev_img prev_ref backup_file
+    prev_v=$(read_previous_version)
+    prev_img=$([ -f "$rdir/previous_image_id" ] && refuse_symlink "$rdir/previous_image_id" && head -n 1 "$rdir/previous_image_id" || true)
+    prev_ref=$([ -f "$rdir/previous_image_ref" ] && refuse_symlink "$rdir/previous_image_ref" && head -n 1 "$rdir/previous_image_ref" || true)
+    backup_file=$([ -f "$rdir/backup_file" ] && refuse_symlink "$rdir/backup_file" && head -n 1 "$rdir/backup_file" || true)
+
+    if [ -z "$prev_img" ] && [ -z "$prev_v" ]; then
+        die "Rollback metadata in $rdir is incomplete."
+    fi
+    if [ "$ASSUME_YES" != true ]; then
+        confirm "Go back to NeoDesk ${prev_v:-previous} and restore the pre-update backup?" \
+            || die "Rollback cancelled."
+    fi
+
+    step "Stopping NeoDesk for rollback"
+    compose stop -t 30 neodesk >/dev/null 2>&1 || true
+
+    [ -f "$rdir/.env" ] && refuse_symlink "$rdir/.env" && cp -a "$rdir/.env" "$(env_file)"
+    [ -f "$rdir/docker-compose.yml" ] && refuse_symlink "$rdir/docker-compose.yml" && cp -a "$rdir/docker-compose.yml" "$(compose_file)"
+
+    if [ -n "$prev_img" ] && [ -n "$prev_ref" ] && [ "${prev_ref#sha256:}" = "$prev_ref" ]; then
+        docker tag "$prev_img" "$prev_ref" 2>/dev/null || true
+    fi
+
+    if [ -n "$backup_file" ] && [ -f "$backup_file" ] && refuse_symlink "$backup_file"; then
+        step "Restoring volumes from $backup_file"
+        restore_volumes "$backup_file"
+    fi
+
+    step "Starting previous NeoDesk image"
+    compose_quiet up -d --force-recreate neodesk || die "docker compose up failed during rollback."
+    if ! wait_healthy; then
+        local log
+        log=$(save_failed_log)
+        die "NeoDesk did not get healthy after rollback." "Its log is in $log"
+    fi
+    clear_rollback_state
+    remember_applied
+    setup_host_updater
+    ok "Rolled back to $(server_version)"
+}
+
+do_run_update_request() {
+    local dir req size action ver started_at cur_v
+    dir=$(updater_dir)
+    if ! refuse_symlink "$dir" || [ ! -d "$dir" ]; then
+        die "Host updater folder $dir is missing or a symlink."
+    fi
+    req="$dir/request.json"
+    if [ -L "$req" ]; then
+        rm -f "$req" 2>/dev/null || true
+        die "Refusing symlink $req."
+    fi
+    if [ ! -f "$req" ]; then
+        return 0
+    fi
+    size=$(wc -c < "$req" 2>/dev/null || printf '99999')
+    if [ "$size" -gt 4096 ]; then
+        rm -f "$req"
+        write_result_json "" "" "failed" "Update request exceeded 4096 bytes." || true
+        die "Update request $req exceeded 4096 bytes."
+    fi
+
+    action=$(parse_request_field "$req" "action" || true)
+    ver=$(parse_request_field "$req" "version" || true)
+    # Remove request immediately so a crash or restart cannot trigger a loop.
+    rm -f "$req"
+
+    started_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    cur_v=$(server_version_number)
+
+    case "$action" in
+        install)
+            if ! validate_update_version "$ver"; then
+                write_result_json "$cur_v" "$ver" "failed" "Refused invalid update version: $ver" || true
+                return 1
+            fi
+            # Enforce release signature verification for browser-triggered updates.
+            SKIP_VERIFY=false
+            NEODESK_IMAGE_TAG_SET="$ver"
+            write_progress_json "install" "$ver" "download" "$started_at" || true
+            local before old_image old_ref new_image backup
+            before=$(keep_settings)
+            old_image=$(container_image_id)
+            old_ref=$(docker container inspect -f '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || true)
+            if ! write_settings || ! write_compose_file || ! pull_image; then
+                put_settings_back "$before"
+                rm -rf "$before"
+                rm -f "$dir/progress.json"
+                write_result_json "$cur_v" "$ver" "failed" "Could not fetch or verify release $ver." || true
+                return 1
+            fi
+            set_data_path
+            new_image=$(image_id "$(image_ref)")
+            write_progress_json "install" "$ver" "backup" "$started_at" || true
+            compose stop -t 30 neodesk >/dev/null 2>&1 || true
+            backup=$(backup_volumes "$before") || {
+                put_settings_back "$before"
+                rm -rf "$before"
+                compose_quiet up -d neodesk >/dev/null 2>&1 || true
+                rm -f "$dir/progress.json"
+                write_result_json "$cur_v" "$ver" "failed" "Backup failed before update." || true
+                return 1
+            }
+            write_progress_json "install" "$ver" "install" "$started_at" || true
+            compose_quiet up -d --remove-orphans || true
+            if wait_healthy; then
+                save_rollback_state "$cur_v" "$old_image" "$old_ref" "$backup" "$before"
+                rm -rf "$before"
+                remember_applied
+                write_helper_json || true
+                rm -f "$dir/progress.json"
+                write_result_json "$cur_v" "$ver" "updated" "" || true
+                return 0
+            fi
+            # Health check failed: auto-rollback to previous image and backup.
+            put_settings_back "$before"
+            rm -rf "$before"
+            if [ -n "$old_image" ] && [ -n "$old_ref" ] && [ "${old_ref#sha256:}" = "$old_ref" ]; then
+                docker tag "$old_image" "$old_ref" 2>/dev/null || true
+            fi
+            compose stop -t 10 neodesk >/dev/null 2>&1 || true
+            restore_volumes "$backup" >/dev/null 2>&1 || true
+            compose_quiet up -d --force-recreate neodesk || true
+            wait_healthy >/dev/null 2>&1 || true
+            rm -f "$dir/progress.json"
+            write_result_json "$cur_v" "$ver" "rolled_back" "New container failed health check and was rolled back." || true
+            return 1
+            ;;
+        go_back)
+            local prev_v
+            prev_v=$(read_previous_version)
+            write_progress_json "go_back" "$prev_v" "go_back" "$started_at" || true
+            ASSUME_YES=true
+            if ( do_rollback ); then
+                rm -f "$dir/progress.json"
+                write_result_json "$cur_v" "$prev_v" "went_back" "" || true
+                return 0
+            else
+                rm -f "$dir/progress.json"
+                write_result_json "$cur_v" "$prev_v" "failed" "Rollback failed." || true
+                return 1
+            fi
+            ;;
+        *)
+            write_result_json "$cur_v" "" "failed" "Unknown update action: $action" || true
+            return 1
+            ;;
+    esac
+}
+
 main() {
     parse_args "$@"
     case "$COMMAND" in install|update|menu) print_header ;; esac
     case "$COMMAND" in
         install|update) do_install ;;
+        rollback) do_rollback ;;
+        run-update-request) do_run_update_request ;;
         status) do_status ;;
         logs) do_logs ;;
         backup) do_backup ;;

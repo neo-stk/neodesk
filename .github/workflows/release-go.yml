@@ -26,6 +26,9 @@ on:
       - 'neodesk-server/**'
       - 'web-ui/**'
       - 'install/**'
+      - 'appliance/**'
+      - '.github/actions/vm-image/**'
+      - '.github/workflows/vm-*.yml'
       - '.github/workflows/release-go.yml'
   workflow_dispatch:
     inputs:
@@ -181,8 +184,23 @@ jobs:
           path: dist/${{ matrix.name }}
           retention-days: 3
 
+  # Tagged v* releases build and test the VM appliance images and update path;
+  # dev builds on main pushes skip VM image builds so dev releases stay fast.
+  vm-image:
+    needs: plan
+    if: needs.plan.outputs.tag != 'dev'
+    uses: ./.github/workflows/vm-image.yml
+
+  vm-release:
+    needs: [plan, build]
+    if: needs.plan.outputs.tag != 'dev'
+    uses: ./.github/workflows/vm-release.yml
+    with:
+      binary-from: artifact
+
   publish:
-    needs: [plan, build, source]
+    needs: [plan, build, source, vm-image, vm-release]
+    if: ${{ always() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.source.result == 'success' && (needs.vm-image.result == 'success' || needs.vm-image.result == 'skipped') && (needs.vm-release.result == 'success' || needs.vm-release.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -206,6 +224,37 @@ jobs:
           path: dist
       - name: The installers and compose files
         run: cp install/install.sh install/neodesk.sh install/neodesk.ps1 install/neodesk-docker.sh install/docker-compose*.yml dist/
+      - name: Download release VM images
+        if: needs.plan.outputs.tag != 'dev'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: vm-release
+          path: vm-release
+      - name: Verify VM release images and sign appliance bundle
+        if: needs.plan.outputs.tag != 'dev'
+        env:
+          SUMS: ${{ needs.vm-release.outputs.sums }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          NEODESK_RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          PUBLIC_KEY: ${{ vars.NEODESK_RELEASE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          appliance/release-check.sh vm-release dist/neodesk-server-linux-amd64
+          (cd "${SERVER_DIR}" && go build -o "$RUNNER_TEMP/release-manifest" ./cmd/release-manifest)
+          bundle="dist/neodesk-appliance-${VERSION}-linux-amd64.tar"
+          appliance/bundle.sh --from vm-release/layout --release-manifest "$RUNNER_TEMP/release-manifest" \
+            --out "$bundle" --commit "${GITHUB_SHA}"
+          vargs=(-file "$bundle" -arch amd64)
+          [ -n "${PUBLIC_KEY}" ] && vargs+=(-key "${PUBLIC_KEY}")
+          "$RUNNER_TEMP/release-manifest" bundle-verify "${vargs[@]}"
+          for ext in qcow2 ova vhdx.zip raw.xz packages.txt; do
+            cp "vm-release/neodesk-${VERSION}-amd64.${ext}" dist/
+          done
+          too_big=$(find dist -maxdepth 1 -type f -size +2147483647c)
+          if [ -n "$too_big" ]; then
+            printf '::error::%s exceeds GitHub Release 2 GiB asset limit\n' $too_big
+            exit 1
+          fi
       - name: Manifest, signature and checksums
         working-directory: ${{ env.SERVER_DIR }}
         env:
@@ -238,6 +287,12 @@ jobs:
           set -euo pipefail
           files=(dist/neodesk-server-* dist/manifest.json dist/SHA256SUMS "dist/neodesk-${VERSION}-source.tar.gz"
                  dist/install.sh dist/neodesk.sh dist/neodesk.ps1 dist/neodesk-docker.sh dist/docker-compose*.yml)
+          if [ "${TAG}" != dev ]; then
+            files+=("dist/neodesk-appliance-${VERSION}-linux-amd64.tar")
+            for ext in qcow2 ova vhdx.zip raw.xz packages.txt; do
+              files+=("dist/neodesk-${VERSION}-amd64.${ext}")
+            done
+          fi
           [ -f dist/manifest.sig ] && files+=(dist/manifest.sig)
           [ -f dist/SHA256SUMS.sig ] && files+=(dist/SHA256SUMS.sig)
           # A new release is made as a draft with all its files and published

@@ -226,6 +226,7 @@ type Preflight struct {
 	Release         *ReleaseFacts `json:"release,omitempty"`
 	Supervisor      *string       `json:"supervisor"`
 	DockerImageMode bool          `json:"dockerImageMode,omitempty"`
+	DockerHelper    bool          `json:"dockerHelper,omitempty"`
 	DockerUpdate    *DockerUpdate `json:"dockerUpdate,omitempty"`
 }
 
@@ -252,9 +253,40 @@ func (s *Service) Preflight(ctx context.Context, remoteSHA string) Preflight {
 	out := Preflight{Issues: []string{}, Warnings: []string{}, Go: goFacts(), RemoteSHA: nullable(remoteSHA), Supervisor: nullable(Supervisor(s.getenv))}
 	if s.ImageMode() {
 		docker := s.DockerInstructions()
-		out.Issues = append(out.Issues, `Docker image deployment — use "`+s.DockerHint()+`" instead of in-app install`)
-		out.DockerImageMode, out.DockerUpdate = true, &docker
-		out.Capabilities = nil
+		if !s.DockerHelperReady() {
+			out.Issues = append(out.Issues, `Docker image deployment — use "`+s.DockerHint()+`" instead of in-app install`)
+			out.DockerImageMode, out.DockerUpdate = true, &docker
+			out.Capabilities = nil
+			return out
+		}
+		out.DockerImageMode, out.DockerHelper, out.DockerUpdate = true, true, &docker
+		helperDir := DockerHelperDir(s.opts.DataDir)
+		if writable(helperDir) != nil {
+			out.Issues = append(out.Issues, "Host updater directory is not writable: "+helperDir)
+		}
+		if st := s.DockerHelperStatus(); st != nil && (st.Progress != nil || st.RequestWaiting) {
+			out.Issues = append(out.Issues, "An update is already in progress")
+		}
+		rel, err := s.lookupRelease(ctx, "", false)
+		if err != nil {
+			out.Issues = append(out.Issues, "Cannot reach GitHub API: "+err.Error())
+		} else {
+			facts := &ReleaseFacts{Tag: rel.Tag, Version: rel.Manifest.Version, SHA: rel.Manifest.SHA, Signature: rel.Trust}
+			if rel.Asset != nil {
+				facts.Asset = rel.Asset.Path
+			}
+			switch {
+			case !rel.Trust.OK:
+				out.Issues = append(out.Issues, rel.Trust.Reason)
+			case !rel.Trust.Verified:
+				out.Warnings = append(out.Warnings, rel.Trust.Reason)
+			}
+			if CompareVersions(rel.Manifest.Version, s.opts.Version) < 0 {
+				out.Issues = append(out.Issues, "Release "+rel.Manifest.Version+" is older than the running version "+s.opts.Version)
+			}
+			out.Release = facts
+		}
+		out.Ready = len(out.Issues) == 0
 		return out
 	}
 	out.CanBuildServer = true

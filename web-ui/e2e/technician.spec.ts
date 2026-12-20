@@ -12,18 +12,18 @@ import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from './fixtures.ts';
 import { UI } from './roles.ts';
 
-/** Support: Home; Devices with Network tools last; Requests; Chat; Sessions */
+/** Support: Home; Devices; Requests; Chat; Sessions with Network tools last */
 const SUPPORT_MENU = [
 	'dashboard',
 	'devices',
 	'address-books',
 	'sites',
-	'toolkit',
 	'help-requests',
 	'tickets',
 	'quick-support-feedback',
 	'chat',
-	'remote'
+	'remote',
+	'toolkit'
 ];
 
 const SUPPORT_PAGES = [

@@ -1,0 +1,5 @@
+#cloud-config
+# Runs provision.sh from the CIDATA seed disk once during image build,
+# sends its output to ttyS1 for build.sh, and powers off cleanly.
+runcmd:
+  - [sh, -c, "mkdir -p /mnt/seed && mount -o ro /dev/disk/by-label/CIDATA /mnt/seed && bash /mnt/seed/payload/appliance/provision.sh /mnt/seed/payload >/dev/ttyS1 2>&1; systemctl poweroff"]

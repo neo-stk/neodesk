@@ -148,6 +148,7 @@ test.describe('Home', () => {
 		});
 		await page.goto(`${UI}/`);
 		const setup = widget(page, 'Client setup');
+		await setup.locator('details summary').click();
 		for (const address of [relay, api]) {
 			const value = setup.locator('code').filter({ hasText: address });
 			await expect(value).toHaveText(address);

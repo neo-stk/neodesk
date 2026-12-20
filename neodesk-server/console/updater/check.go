@@ -177,6 +177,7 @@ type CheckResult struct {
 	GithubRepo           string               `json:"githubRepo"`
 	DeploymentMode       string               `json:"deploymentMode"`
 	DockerImageMode      bool                 `json:"dockerImageMode,omitempty"`
+	DockerHelper         bool                 `json:"dockerHelper,omitempty"`
 	ImageSHA             *string              `json:"imageSHA,omitempty"`
 	DockerUpdate         *DockerUpdate        `json:"dockerUpdate,omitempty"`
 	InAppUpdateSupported *bool                `json:"inAppUpdateSupported,omitempty"`
@@ -255,6 +256,12 @@ func (s *Service) withDeployment(out *CheckResult) {
 		docker.Images = []string{"ghcr.io/" + strings.ToLower(s.Owner()) + "/neodesk:" + out.LatestVersion}
 	}
 	out.DeploymentMode, out.DockerImageMode, out.ImageSHA = "docker-image", true, nullable(s.opts.Commit)
+	if s.DockerHelperReady() {
+		yes := true
+		out.DockerHelper = true
+		out.DockerUpdate, out.InAppUpdateSupported = &docker, &yes
+		return
+	}
 	out.DockerUpdate, out.InAppUpdateSupported = &docker, &no
 }
 

@@ -12,11 +12,18 @@ package updater
 // console serves are checked against the same keys (clientrelease.Keys).
 var releaseKeys = []string{"iwissiXvSjeFFsG8SdKEZq11uAtRLWCrD7Ky1vfY2n4="}
 
+// extraReleaseKey may be set via -ldflags -X in CI tests (vm-image.yml) to
+// trust a throwaway signing key without modifying source files.
+var extraReleaseKey string
+
 // CompiledKeys returns the keys compiled into the binary.
 func CompiledKeys() Keys {
 	var keys Keys
 	for _, text := range releaseKeys {
 		keys = append(keys, ParseKeys(text)...)
+	}
+	if extraReleaseKey != "" {
+		keys = append(keys, ParseKeys(extraReleaseKey)...)
 	}
 	return keys
 }

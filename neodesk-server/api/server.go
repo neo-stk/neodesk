@@ -1019,6 +1019,9 @@ func (s *Server) routePattern(r *http.Request) string {
 // Start launches the HTTP API server.
 func (s *Server) Start(ctx context.Context) error {
 	addr := config.ListenAddr(s.cfg.APIPort)
+	if s.cfg.APIHost != "" {
+		addr = net.JoinHostPort(s.cfg.APIHost, strconv.Itoa(s.cfg.APIPort))
+	}
 	s.httpSrv = &http.Server{
 		Addr:        addr,
 		Handler:     s.metrics.HTTP().MiddlewareWithLookup(s.outsideGate(s.ListenerHandler()), s.routePattern),

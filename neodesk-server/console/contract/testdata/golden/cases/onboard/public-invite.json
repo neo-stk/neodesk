@@ -48,6 +48,7 @@
    "body": {
     "kind": "json",
     "json": {
+     "app": "companion",
      "code": "{secret:invite_code}",
      "company": "NeoDesk",
      "deep_link": "neodesk://join/<host>/{secret:invite_code}?http=1",
@@ -56,6 +57,7 @@
      "expires_at": "<volatile>",
      "install_command": "curl -fsSL '<base>/join/{secret:invite_code}/install.sh' | sudo sh",
      "kind": "join",
+     "macos_install_command": "curl -fsSL '<base>/join/{secret:invite_code}/install.sh' | sh",
      "publisher": "Rath & Blume GbR",
      "release_error": "release_unavailable",
      "server": {
@@ -65,7 +67,8 @@
       "name": "NeoDesk"
      },
      "success": true,
-     "supporter": "e2e_admin"
+     "supporter": "e2e_admin",
+     "windows_install_command": "irm '<base>/join/{secret:invite_code}/install.ps1' | iex"
     }
    }
   }

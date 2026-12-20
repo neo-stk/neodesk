@@ -1,0 +1,9 @@
+# Watches for immediate VM restart requests written by the web console.
+[Unit]
+Description=NeoDesk appliance immediate OS restart watcher
+
+[Path]
+PathExists=/opt/NeoDeskConsole/data/updates/os-restart-request.json
+
+[Install]
+WantedBy=multi-user.target

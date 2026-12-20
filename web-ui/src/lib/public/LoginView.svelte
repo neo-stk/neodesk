@@ -38,6 +38,7 @@
 	import { getSamlStatus, samlStartUrl, type SamlStatus } from '#lib/api/saml.ts';
 	import {
 		changeRequiredPassword,
+		completeSetup,
 		enableRequiredTotp,
 		getLoginPage,
 		getOidcStatus,
@@ -99,6 +100,13 @@
 	const mode = $derived(compact ? 'classic' : page.branding.login_promo_mode);
 
 	let step = $state<'password' | 'totp' | 'change' | 'setup' | 'passkey-setup' | 'codes'>('password');
+	/** First-run VM appliance setup fields */
+	let setupUsername = $state('admin');
+	let setupPassword = $state('');
+	let setupConfirm = $state('');
+	const SETUP_CODE_FORMAT = 'XXXX-XXXX';
+	let setupCode = $state('');
+	let setupCodeInput = $state<HTMLInputElement | null>(null);
 	/** The browser can use passkeys on this page */
 	const canPasskey = passkeysSupported();
 	/** What the account can give as its second factor; servers before passkeys name none */
@@ -162,6 +170,10 @@
 
 	onMount(() => {
 		if (query.oidcError) error = oidcErrorText(query.oidcError);
+		if (page.setup_needed) {
+			setupCodeInput?.focus();
+			return;
+		}
 		// The old page's autofocus: the username first, the password when the link filled the name
 		(username ? passwordInput : usernameInput)?.focus();
 		if (compact) return;
@@ -191,6 +203,46 @@
 	function done(redirect: string | undefined) {
 		// The server checked ?return= too; the page follows only a path it also accepts
 		go(safeReturnPath(redirect) ?? query.returnPath ?? '/');
+	}
+
+	async function submitFirstRunSetup(e: SubmitEvent) {
+		e.preventDefault();
+		if (busy) return;
+		error = '';
+		const name = setupUsername.trim();
+		const codeVal = setupCode.trim();
+		if (!name) {
+			error = t('setup.invalid_username');
+			return;
+		}
+		if (!setupPassword) {
+			error = tf('auth.enter_password', 'Enter your password.');
+			return;
+		}
+		if (setupPassword !== setupConfirm) {
+			error = t('setup.password_mismatch');
+			return;
+		}
+		if (!codeVal) {
+			error = t('setup.invalid_code');
+			setupCodeInput?.focus();
+			return;
+		}
+		busy = true;
+		try {
+			await completeSetup({ username: name, password: setupPassword, setup_code: codeVal });
+			const res = await signIn({
+				username: name,
+				password: setupPassword,
+				client_fingerprint: fingerprint,
+				...(query.returnPath ? { return: query.returnPath } : {})
+			});
+			busy = false;
+			await nextStep(res);
+		} catch (err) {
+			busy = false;
+			error = signInErrorText(err, 'setup.failed');
+		}
 	}
 
 	async function submitPassword(e: SubmitEvent) {
@@ -493,9 +545,15 @@
 			<LoginBrand branding={page.branding} appName={page.app_name} />
 
 			<h1 class="login-title">
-				{compact ? t('auth.login_title') : page.branding.login_title || t('auth.login_title')}
+				{#if page.setup_needed}
+					{t('setup.title')}
+				{:else}
+					{compact ? t('auth.login_title') : page.branding.login_title || t('auth.login_title')}
+				{/if}
 			</h1>
-			{#if !compact && page.branding.login_subtitle}
+			{#if page.setup_needed}
+				<p class="login-subtitle">{t('setup.intro')}</p>
+			{:else if !compact && page.branding.login_subtitle}
 				<p class="login-subtitle">{page.branding.login_subtitle}</p>
 			{:else if host}
 				<!-- Which server this is, for people who sign in to more than one -->
@@ -527,6 +585,55 @@
 				<p class="login-leaving" role="status">
 					{tf('auth.sso_redirecting', 'Opening the sign-in of your organisation…')}
 				</p>
+			{:else if page.setup_needed}
+				<form class="login-form" novalidate onsubmit={submitFirstRunSetup}>
+					<Field label={t('setup.code')} hint={t('setup.code_hint')} id="setup-code">
+						{#snippet children(f)}
+							<Input
+								{...f}
+								name="setup_code"
+								autocomplete="off"
+								autocapitalize="characters"
+								spellcheck="false"
+								placeholder={SETUP_CODE_FORMAT}
+								required
+								bind:value={setupCode}
+								bind:element={setupCodeInput}
+							/>
+						{/snippet}
+					</Field>
+					<Field label={t('auth.username')} id="setup-username">
+						{#snippet children(f)}
+							<Input
+								{...f}
+								name="username"
+								autocomplete="username"
+								autocapitalize="none"
+								spellcheck="false"
+								required
+								bind:value={setupUsername}
+							/>
+						{/snippet}
+					</Field>
+					<PasswordField
+						label={t('auth.password')}
+						hint={t('users.password_hint')}
+						bind:value={setupPassword}
+					/>
+					<Field label={t('setup.confirm_password')} id="setup-confirm-password">
+						{#snippet children(f)}
+							<Input
+								{...f}
+								type="password"
+								name="confirm_password"
+								autocomplete="new-password"
+								required
+								bind:value={setupConfirm}
+							/>
+						{/snippet}
+					</Field>
+					<Button type="submit" variant="primary" block {busy}>{t('setup.save')}</Button>
+				</form>
 			{:else if step === 'password'}
 				{#if !passwordOn}
 					<Notice class="login-notice" message={t('auth.saml_password_signin_off')} />

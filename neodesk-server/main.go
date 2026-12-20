@@ -607,9 +607,13 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	}
 	jwtManager := auth.NewJWTManager(jwtSecret, time.Duration(jwtExpiry)*time.Hour)
 
-	// Create initial admin user if no users exist
+	// Create initial admin user if no users exist, unless first-run setup
+	// is configured via NEODESK_SETUP_CODE_FILE and no explicit admin
+	// password was supplied.
 	userCount, _ := database.UserCount()
-	if userCount == 0 {
+	setupCodeFile := strings.TrimSpace(os.Getenv("NEODESK_SETUP_CODE_FILE"))
+	explicitAdminPass := initialAdminPassword(cfg.InitAdminPass) != "" || strings.TrimSpace(os.Getenv("DEFAULT_ADMIN_PASSWORD")) != ""
+	if userCount == 0 && (setupCodeFile == "" || explicitAdminPass) {
 		adminUser := cfg.InitAdminUser
 		if adminUser == "" {
 			adminUser = "admin"

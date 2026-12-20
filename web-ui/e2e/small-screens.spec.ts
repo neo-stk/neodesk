@@ -230,6 +230,7 @@ test.describe('the copied toast', () => {
 	test('at 360 a menu opened while it shows is above it', async ({ page }) => {
 		await page.setViewportSize({ width: 360, height: 640 });
 		await open(page, '/', 'en');
+		await page.locator('main .client-setup details summary').click();
 		await page.locator('main').getByRole('button', { name: 'Copy all' }).click();
 		await expect(page.locator('.toast')).toBeVisible();
 		// Where the small-screen pass had it: low on the screen, so the menu opens towards the toast
@@ -246,6 +247,7 @@ test.describe('the copied toast', () => {
 		test(`at ${size.width} it does not cover the sheet it was copied from`, async ({ page }) => {
 			await page.setViewportSize(size);
 			await open(page, '/', 'en');
+			await page.locator('main .client-setup details summary').click();
 			await page.locator('main').getByRole('button', { name: 'More', exact: true }).click();
 			await page.getByRole('menuitem', { name: /Windows install script/ }).click();
 			const sheet = page.getByRole('dialog');

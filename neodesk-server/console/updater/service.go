@@ -53,6 +53,9 @@ type Options struct {
 	Version, Commit string
 	// Docker is set inside a container (DOCKER=true or /.dockerenv).
 	Docker bool
+	// Appliance is set on the NeoDesk VM appliance (NEODESK_APPLIANCE=true
+	// or /etc/neodesk/appliance).
+	Appliance bool
 	// Getenv reads UPDATE_GITHUB_OWNER (neodeskapp), UPDATE_GITHUB_REPO
 	// (neodesk), UPDATE_GITHUB_BRANCH (main), UPDATE_GITHUB_TOKEN or
 	// GITHUB_TOKEN, UPDATE_GITHUB_CACHE_MS (120000), UPDATE_MIN_FREE_MB
@@ -493,3 +496,15 @@ func (s *Service) LastResult(ctx context.Context) any {
 
 // PublicKeysConfigured reports whether a manifest signature is checked.
 func (s *Service) PublicKeysConfigured() bool { return len(s.keys()) > 0 }
+
+// Appliance reports whether this install runs on the NeoDesk VM appliance.
+func (s *Service) Appliance() bool { return s.opts.Appliance }
+
+// TrustedKeys returns the compiled-in and configured release public keys.
+func (s *Service) TrustedKeys() Keys { return s.keys() }
+
+// DataDir returns the configured console data directory.
+func (s *Service) DataDir() string { return s.opts.DataDir }
+
+// Version returns the running server version.
+func (s *Service) Version() string { return s.opts.Version }

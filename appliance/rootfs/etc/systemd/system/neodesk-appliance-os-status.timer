@@ -1,0 +1,10 @@
+# Refreshes OS security update status 2 minutes after boot and every 15 minutes.
+[Unit]
+Description=NeoDesk appliance OS update status timer
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

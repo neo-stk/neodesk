@@ -556,4 +556,9 @@ var auditRows = []def{
 	row(745, "wazuh_active_response_requested", Response, 8, tChange, "Wazuh active response run on a device's agent"),
 	row(746, "address_banned_by_rule", Response, 10, tChange, "Address banned, or a ban proposed, by the rule on many failed sign-ins").anonymous(),
 	row(747, "token_revoke_proposed", Response, 10, tChange, "Revoking an API token proposed after many deleted or banned devices").anonymous(),
+	row(748, "appliance_os_restart", Admin, 7, tConfig, "VM appliance restart requested from the console"),
+	row(749, "appliance_os_window", Admin, 5, tConfig, "VM appliance operating system update window changed"),
+	row(750, "appliance_ssh_off", Admin, 5, tConfig, "VM appliance SSH access switched off"),
+	row(751, "appliance_ssh_on", Admin, 8, tConfig, "VM appliance SSH access switched on"),
+	row(752, "setup_completed", SignIn, 7, tAccount, "First VM appliance administrator created"),
 }

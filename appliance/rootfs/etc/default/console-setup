@@ -1,0 +1,7 @@
+# NeoDesk VM appliance console font supporting Latin, Cyrillic and Greek.
+ACTIVE_CONSOLES="/dev/tty[1-6]"
+CHARMAP="UTF-8"
+CODESET="Uni2"
+FONTFACE="Fixed"
+FONTSIZE="8x16"
+VIDEOMODE=

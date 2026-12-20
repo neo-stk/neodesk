@@ -93,7 +93,7 @@ for (const role of ROLES) {
 			await expect(page.locator('.show-api-key')).toHaveCount(perms.includes('*') ? 1 : 0);
 			// Next steps: each link needs its page's permission
 			const next = page.locator('[aria-labelledby="keys-next-title"]');
-			await expect(next.getByRole('link', { name: 'Device tokens' })).toHaveCount(
+			await expect(next.getByRole('link', { name: 'Tokens & codes' })).toHaveCount(
 				has(perms, 'enrollment.manage') ? 1 : 0
 			);
 			await expect(next.getByRole('link', { name: 'Pairing codes' })).toHaveCount(
@@ -172,7 +172,7 @@ for (const role of ROLES) {
 			const perms = await permissions(page);
 			// Technicians and viewers have no tab of Settings
 			if (!has(perms, 'branding.edit') && !has(perms, 'server.config')) return expectNoAccess(page);
-			await expectPlace(page, 'Look and brand', 'Branding');
+			await expectPlace(page, 'Appearance', 'Branding');
 			if (!has(perms, 'branding.edit')) {
 				await expect(page.locator('#client-app')).toHaveCount(0);
 				return;

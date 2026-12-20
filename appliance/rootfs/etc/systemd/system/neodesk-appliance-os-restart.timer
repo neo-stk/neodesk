@@ -1,0 +1,10 @@
+# Checks every 5 minutes whether a scheduled OS update reboot should run.
+[Unit]
+Description=NeoDesk appliance OS update restart timer
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

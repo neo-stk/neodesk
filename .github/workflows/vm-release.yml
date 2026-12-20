@@ -1,0 +1,133 @@
+# Builds the four release VM image formats (qcow2, ova, vhdx.zip, raw.xz) plus
+# packages.txt from the release's neodesk-server-linux-amd64 binary with zero
+# secrets, verifies every format and boots the qcow2, enforces the 2 GiB GitHub
+# Release asset limit, and outputs exact SHA-256 sums for publish verification.
+name: VM release images
+
+on:
+  workflow_call:
+    inputs:
+      binary-from:
+        description: artifact (from release-go build job) or build (from checkout)
+        type: string
+        default: artifact
+    outputs:
+      sums:
+        description: SHA-256 checksums of every file in the vm-release artifact
+        value: ${{ jobs.vm-release.outputs.sums }}
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vm-release:
+    name: build and verify release VM images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          submodules: true
+
+      - name: Read version metadata
+        id: meta
+        run: |
+          {
+            echo "version=$(tr -d '[:space:]' < VERSION)"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download release server binary artifact
+        if: inputs.binary-from == 'artifact'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: neodesk-server-linux-amd64
+          path: release-bin
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        if: inputs.binary-from != 'artifact'
+        with:
+          go-version-file: neodesk-server/go.mod
+          cache-dependency-path: neodesk-server/go.sum
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: inputs.binary-from != 'artifact'
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Build server binary from checkout (manual run)
+        if: inputs.binary-from != 'artifact'
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+          VERSION: ${{ steps.meta.outputs.version }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
+          DATE: ${{ steps.meta.outputs.date }}
+        run: |
+          set -euo pipefail
+          (cd web-ui && npx -y npm@11.6.2 ci --no-audit --no-fund && npm run build)
+          (cd neodesk-server && go run ./cmd/embed-webui -from ../web-ui/build)
+          mkdir -p release-bin
+          (cd neodesk-server && go build -trimpath \
+            -ldflags "-s -w -X main.Version=${VERSION} -X main.Commit=${COMMIT} -X main.BuildDate=${DATE}" \
+            -o ../release-bin/neodesk-server-linux-amd64 .)
+
+      - name: Prepare release --from layout
+        run: |
+          chmod 0755 release-bin/neodesk-server-linux-amd64
+          appliance/release-dist.sh release-bin/neodesk-server-linux-amd64 vm-dist
+
+      - uses: ./.github/actions/vm-image
+        with:
+          from: vm-dist
+          out: vm-out
+          version: ${{ steps.meta.outputs.version }}
+
+      - name: Zip VHDX, verify byte-for-byte, check 2 GiB cap and emit sums
+        id: sums
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p vm-release
+          for f in qcow2 raw.xz ova packages.txt; do
+            mv "vm-out/neodesk-$VERSION-amd64.$f" vm-release/
+          done
+          (cd vm-out && zip -q -X -6 "../vm-release/neodesk-$VERSION-amd64.vhdx.zip" "neodesk-$VERSION-amd64.vhdx")
+          unzip -tq "vm-release/neodesk-$VERSION-amd64.vhdx.zip"
+          [ "$(unzip -p "vm-release/neodesk-$VERSION-amd64.vhdx.zip" | sha256sum)" = "$(sha256sum < "vm-out/neodesk-$VERSION-amd64.vhdx")" ]
+          cp -R vm-dist vm-release/layout
+          ls -lh vm-out/*.vhdx
+          (cd vm-release && find . -type f -printf '%s\t%p\n' | sort -k2)
+          too_big=$(find vm-release -type f -size +2147483647c)
+          if [ -n "$too_big" ]; then
+            printf '::error::%s is 2 GiB or more, exceeding GitHub Release asset limit\n' $too_big
+            exit 1
+          fi
+          sums=$(cd vm-release && find . -type f | sort | xargs sha256sum)
+          printf '%s\n' "$sums"
+          { echo "sums<<SUMS_END"; printf '%s\n' "$sums"; echo "SUMS_END"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vm-release
+          path: vm-release
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vm-release-logs
+          path: vm-out/*.log
+          retention-days: 7

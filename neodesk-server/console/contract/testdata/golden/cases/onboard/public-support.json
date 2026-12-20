@@ -48,6 +48,7 @@
    "body": {
     "kind": "json",
     "json": {
+     "app": "companion",
      "code": "{secret:support_code}",
      "company": "NeoDesk",
      "deep_link": "neodesk://support/<host>/{secret:support_code}?http=1",

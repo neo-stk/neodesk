@@ -1,0 +1,9 @@
+# Reboots the VM during the configured update window when OS security updates require it.
+[Unit]
+Description=NeoDesk appliance scheduled OS update restart
+
+[Service]
+Type=oneshot
+Environment=NEODESK_ENV_FILE=/etc/neodesk/neodesk.env
+ExecStart=/opt/neodesk/neodesk-server appliance os-restart
+TimeoutStartSec=2min

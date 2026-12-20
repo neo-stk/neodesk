@@ -185,6 +185,14 @@ RESET_TWO_FACTOR=false
 # Where the server binary comes from: a file (--binary), a build of this
 # checkout (--from-source), else the release of the update channel.
 SERVER_BINARY_FILE="${SERVER_BINARY_FILE:-}"
+# --from DIR: offline install or update from a local folder holding
+# neodesk-server-VERSION-linux-<arch> and its .sha256 file (no network).
+FROM_DIR="${FROM_DIR:-}"
+# --no-setup: do not generate an initial admin password (first-run setup code handles it).
+NO_SETUP=false
+# --appliance: VM appliance mode (HTTPS 443 + HTTP 80 redirect, CAP_NET_BIND_SERVICE,
+# GO_API_HOST=127.0.0.1, no plain 3375, first-run setup code).
+APPLIANCE_MODE=false
 # --release: the release the --binary file is of (find_binary_release)
 BINARY_RELEASE_GIVEN=""
 FROM_SOURCE=false
@@ -293,6 +301,24 @@ while [[ $# -gt 0 ]]; do
             FROM_SOURCE=true
             shift
             ;;
+        --from)
+            if [ $# -lt 2 ] || [ ! -d "$2" ]; then
+                echo "ERROR: --from needs a directory holding neodesk-server and its .sha256"
+                exit 1
+            fi
+            FROM_DIR="$(cd "$2" && pwd)"
+            shift 2
+            ;;
+        --no-setup)
+            NO_SETUP=true
+            shift
+            ;;
+        --appliance)
+            APPLIANCE_MODE=true
+            AUTO_MODE=true
+            NO_SETUP=true
+            shift
+            ;;
         --node)
             NODE_MODE=true
             shift
@@ -374,6 +400,10 @@ while [[ $# -gt 0 ]]; do
             echo "                   it, a repository with no stable release yet installs 'dev'"
             echo "  --from-source    Build neodesk-server from this checkout (needs Go, and"
             echo "                   Node.js unless web-ui/build exists)"
+            echo "  --from DIR       Offline install/update from DIR containing neodesk-server-*"
+            echo "                   and its .sha256 file (no network access)"
+            echo "  --no-setup       Skip initial admin password creation"
+            echo "  --appliance      VM appliance mode (HTTPS 443 + HTTP 80 redirect, no plain 3375)"
             echo "  --uninstall      Stop and remove the service, after a backup; the data stays,"
             echo "                   and the end lists what is left on the machine"
             echo "  --purge          With --uninstall, also remove the data, keys and the commands"
@@ -722,7 +752,12 @@ repair_management_permissions() {
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
         chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+        else
+            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        fi
     fi
     if [ -d "$RUSTDESK_PATH" ]; then
         set_server_folder_permissions
@@ -1654,6 +1689,7 @@ set_panel_http_port() {
 
 _upsert_env_line() {
     local file="$1" key="$2" value="$3"
+    [ -L "$file" ] && file="$(readlink -f "$file")"
     [ -f "$file" ] || touch "$file"
     if grep -q "^${key}=" "$file" 2>/dev/null; then
         sed -i "s|^${key}=.*|${key}=${value}|" "$file"
@@ -1664,6 +1700,7 @@ _upsert_env_line() {
 
 _remove_env_line() {
     local file="$1" key="$2"
+    [ -L "$file" ] && file="$(readlink -f "$file")"
     [ -f "$file" ] && sed -i "/^${key}=/d" "$file"
 }
 
@@ -2809,6 +2846,10 @@ merge_console_env() {
     local fresh_install="${1:-false}"
     local ssl_dir="$RUSTDESK_PATH/ssl"
     local env_file="$CONSOLE_PATH/.env"
+    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+        mkdir -p /etc/neodesk
+        env_file="/etc/neodesk/neodesk.env"
+    fi
     local db_type="sqlite"
     local database_url=""
     local admin_password="${ADMIN_PASSWORD:-}"
@@ -2832,21 +2873,27 @@ merge_console_env() {
     fi
 
     if [ "$fresh_install" = "true" ]; then
-        if [ -z "$admin_password" ]; then
+        if [ "$NO_SETUP" = true ]; then
+            admin_password=""
+        elif [ -z "$admin_password" ]; then
             admin_password=$(openssl rand -hex 16)
         fi
-        session_secret=$(openssl rand -hex 32)
+        if [ "$APPLIANCE_MODE" = true ]; then
+            session_secret=""
+        else
+            session_secret=$(openssl rand -hex 32)
+        fi
     else
         session_secret=$(env_file_value "$env_file" SESSION_SECRET)
-        if [ -z "$admin_password" ]; then
+        if [ "$NO_SETUP" != true ] && [ -z "$admin_password" ]; then
             admin_password=$(env_file_value "$env_file" DEFAULT_ADMIN_PASSWORD)
         fi
-        if [ -z "$session_secret" ]; then
+        if [ "$APPLIANCE_MODE" != true ] && [ -z "$session_secret" ]; then
             session_secret=$(openssl rand -hex 32)
         fi
     fi
     remote_target_vault_key=$(env_file_value "$env_file" REMOTE_TARGET_VAULT_KEY)
-    if [ -z "$remote_target_vault_key" ]; then
+    if [ "$APPLIANCE_MODE" != true ] && [ -z "$remote_target_vault_key" ]; then
         remote_target_vault_key=$(openssl rand -hex 32)
     fi
 
@@ -2888,7 +2935,7 @@ merge_console_env() {
     fi
     # The server makes the first admin before the console starts, and the
     # console keeps an admin it did not make: both take the same password
-    if [ "$fresh_install" = "true" ] && ! grep -q '^INIT_ADMIN_PASS=' "$env_file"; then
+    if [ "$fresh_install" = "true" ] && [ "$NO_SETUP" != true ] && ! grep -q '^INIT_ADMIN_PASS=' "$env_file"; then
         printf 'INIT_ADMIN_PASS=%s\n' "$admin_password" >> "$env_file"
     fi
     # A new install starts in Managed: new clients wait for approval. This
@@ -2906,7 +2953,12 @@ merge_console_env() {
     # A fresh file has no older version to keep
     [ "$fresh_install" = "true" ] && rm -f "$env_file.pre-go"
 
-    chmod 600 "$env_file" 2>/dev/null || true
+    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+        chown root:"$SERVICE_USER" "$env_file" 2>/dev/null || true
+        chmod 640 "$env_file" 2>/dev/null || true
+    else
+        chmod 600 "$env_file" 2>/dev/null || true
+    fi
     if [ "$fresh_install" = "true" ]; then
         print_info "Created .env configuration file (fresh install)"
     else
@@ -2978,13 +3030,24 @@ auto_detect_paths() {
         fi
     fi
 
-    # The server's unit names the console's env file
+    # The server's unit names the console's env file (only treat its parent as
+    # CONSOLE_PATH when the file is named .env; appliance installs keep the
+    # config at /etc/neodesk/neodesk.env with /opt/NeoDeskConsole/.env linked to it).
     if [ -z "$CONSOLE_PATH" ] && is_go_only_install; then
         local env_from_unit
         env_from_unit=$(unit_env_value "$SERVER_UNIT" NEODESK_ENV_FILE)
         if [ -n "$env_from_unit" ] && [ -f "$env_from_unit" ]; then
-            CONSOLE_PATH=$(dirname "$env_from_unit")
-            print_success "Detected the console folder: $CONSOLE_PATH"
+            if [ "$(basename "$env_from_unit")" = ".env" ]; then
+                CONSOLE_PATH=$(dirname "$env_from_unit")
+                print_success "Detected the console folder: $CONSOLE_PATH"
+            else
+                local dir_from_env
+                dir_from_env=$(env_file_value "$env_from_unit" CONSOLE_DIR)
+                if [ -n "$dir_from_env" ] && [ -d "$dir_from_env" ] && [ -f "$dir_from_env/.env" ]; then
+                    CONSOLE_PATH="$dir_from_env"
+                    print_success "Detected the console folder: $CONSOLE_PATH"
+                fi
+            fi
         fi
     fi
 
@@ -3847,6 +3910,10 @@ apt_update() {
 }
 
 install_dependencies() {
+    if [ -n "$FROM_DIR" ] && command -v sqlite3 >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1; then
+        print_info "Offline install: required system tools are already installed"
+        return 0
+    fi
     print_step "Installing dependencies..."
     
     # The server is one static binary; the installer needs only these
@@ -4747,7 +4814,36 @@ build_server_from_source() {
 obtain_server_binary() {
     STAGED_SERVER_DIR=$(mktemp -d /tmp/neodesk-server.XXXXXX)
     STAGED_SERVER_BINARY="$STAGED_SERVER_DIR/neodesk-server"
-    if [ -n "$SERVER_BINARY_FILE" ]; then
+    if [ -n "$FROM_DIR" ]; then
+        local arch_name="${ARCH:-$(uname -m)}" cand="" sum_file="" want_sum got_sum
+        case "$arch_name" in
+            x86_64|amd64) arch_name="amd64" ;;
+            aarch64|arm64) arch_name="arm64" ;;
+        esac
+        for f in "$FROM_DIR"/neodesk-server-*-linux-"$arch_name" "$FROM_DIR"/neodesk-server-linux-"$arch_name"; do
+            if [ -f "$f" ]; then
+                cand="$f"
+                break
+            fi
+        done
+        if [ -z "$cand" ]; then
+            print_error "No neodesk-server binary for linux-$arch_name found in $FROM_DIR"
+            return 1
+        fi
+        sum_file="${cand}.sha256"
+        if [ ! -f "$sum_file" ]; then
+            print_error "Missing SHA-256 checksum file $sum_file"
+            return 1
+        fi
+        want_sum=$(awk '{print $1; exit}' "$sum_file")
+        got_sum=$(sha256sum "$cand" | awk '{print $1}')
+        if [ -z "$want_sum" ] || [ "$want_sum" != "$got_sum" ]; then
+            print_error "SHA-256 mismatch for $cand (expected $want_sum, got $got_sum)"
+            return 1
+        fi
+        print_info "Using verified offline binary $cand"
+        cp "$cand" "$STAGED_SERVER_BINARY" || return 1
+    elif [ -n "$SERVER_BINARY_FILE" ]; then
         print_info "Using the binary $SERVER_BINARY_FILE"
         cp "$SERVER_BINARY_FILE" "$STAGED_SERVER_BINARY" || return 1
     elif [ "$FROM_SOURCE" = true ]; then
@@ -4881,18 +4977,40 @@ setup_console_home() {
     fi
     FRESH_CONSOLE_ENV="$is_fresh"
     if [ "$is_fresh" = true ]; then
-        if [ -z "$ADMIN_PASSWORD" ]; then
+        if [ "$NO_SETUP" = true ]; then
+            ADMIN_PASSWORD=""
+        elif [ -z "$ADMIN_PASSWORD" ]; then
             ADMIN_PASSWORD=$(openssl rand -hex 16)
         else
             print_info "Using custom admin password from ADMIN_PASSWORD env var"
         fi
-        touch "$CONSOLE_PATH/data/.force_password_update"
+        [ "$NO_SETUP" = true ] || touch "$CONSOLE_PATH/data/.force_password_update"
     else
         print_info "Keeping the existing .env and accounts"
         ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
     fi
 
     merge_console_env "$is_fresh" || return 1
+    if [ "$APPLIANCE_MODE" = true ]; then
+        local app_env="/etc/neodesk/neodesk.env"
+        _upsert_env_line "$app_env" HOST 0.0.0.0
+        _upsert_env_line "$app_env" HTTPS_ENABLED true
+        _upsert_env_line "$app_env" HTTPS_PORT 443
+        _upsert_env_line "$app_env" CONSOLE_PORT 80
+        _upsert_env_line "$app_env" HTTP_REDIRECT_HTTPS true
+        _upsert_env_line "$app_env" GO_API_HOST 127.0.0.1
+        _upsert_env_line "$app_env" NEODESK_APPLIANCE true
+        _upsert_env_line "$app_env" NEODESK_SETUP_CODE_FILE /etc/neodesk/setup-code
+        _upsert_env_line "$app_env" CONSOLE_DIR "$CONSOLE_PATH"
+        _upsert_env_line "$app_env" SSL_CERT_PATH "$RUSTDESK_PATH/ssl/neodesk.crt"
+        _upsert_env_line "$app_env" SSL_KEY_PATH "$RUSTDESK_PATH/ssl/neodesk.key"
+        _upsert_env_line "$app_env" DEFAULT_ADMIN_PASSWORD ""
+        _upsert_env_line "$app_env" SESSION_SECRET ""
+        _upsert_env_line "$app_env" REMOTE_TARGET_VAULT_KEY ""
+        chown root:"$SERVICE_USER" "$app_env" 2>/dev/null || true
+        chmod 640 "$app_env" 2>/dev/null || true
+        ln -sf "$app_env" "$CONSOLE_PATH/.env"
+    fi
     if [ "$MINIMAL_MODE" = true ]; then
         _upsert_env_line "$CONSOLE_PATH/.env" CONSOLE_PORT 0
         print_info "Minimal installation: the web console stays off (CONSOLE_PORT=0)"
@@ -4918,7 +5036,12 @@ CREDEOF
     own_by_service_user "$CONSOLE_PATH"
     chmod 750 "$CONSOLE_PATH"
     chmod 700 "$CONSOLE_PATH/data"
-    chmod 600 "$CONSOLE_PATH/.env"
+    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+        chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+        chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+    else
+        chmod 600 "$CONSOLE_PATH/.env"
+    fi
     if [ -f "$CONSOLE_PATH/data/.admin_credentials" ]; then
         chown root:root "$CONSOLE_PATH/data/.admin_credentials"
         chmod 600 "$CONSOLE_PATH/data/.admin_credentials"
@@ -5053,6 +5176,7 @@ generate_ssl_certificates() {
         # HTTPS for the web console (5443, a redirect on its HTTP port) and
         # the client API port
         local env_file="$CONSOLE_PATH/.env"
+        [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
         if [ -f "$env_file" ]; then
             sed -i "s|^HTTPS_ENABLED=.*|HTTPS_ENABLED=true|" "$env_file"
             sed -i "s|^SSL_CERT_PATH=.*|SSL_CERT_PATH=$ssl_dir/neodesk.crt|" "$env_file"
@@ -5393,9 +5517,12 @@ console_uses_privileged_port() {
 # update or a restore from the panel). The description names no version:
 # the console's updater replaces the binary without writing the unit.
 write_server_unit() {
-    local args="$1" extra_env="${2:-}" bind_cap=""
-    if console_uses_privileged_port; then
+    local args="$1" extra_env="${2:-}" bind_cap="" env_target="$CONSOLE_PATH/.env"
+    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ] || console_uses_privileged_port; then
         bind_cap="AmbientCapabilities=CAP_NET_BIND_SERVICE"
+    fi
+    if [ "$APPLIANCE_MODE" = true ] && [ -f /etc/neodesk/neodesk.env ]; then
+        env_target="/etc/neodesk/neodesk.env"
     fi
     # Lines of the template that stay empty are left out
     cat << EOF | grep -v '^__EMPTY__$' > "$SERVER_UNIT"
@@ -5410,7 +5537,7 @@ Type=simple
 User=$SERVICE_USER
 Group=$SERVICE_USER
 WorkingDirectory=$RUSTDESK_PATH
-Environment=NEODESK_ENV_FILE=$CONSOLE_PATH/.env
+Environment=NEODESK_ENV_FILE=$env_target
 Environment=NEODESK_SUPERVISOR=systemd
 Environment=GO_API_PORT=${GO_API_PORT:-21114}
 Environment=MESH_ENABLED=Y
@@ -5543,24 +5670,31 @@ setup_services() {
 
     # Relay address: RELAY_SERVERS, else the address the install had, else
     # the mode (auto = public IP, local = LAN IP), asked for in an
-    # interactive run
-    local server_ip relay_mode="$RELAY_MODE" kept_relay=""
-    if [ -z "${RELAY_SERVERS:-}" ] && [ "${RELAY_MODE_SET:-}" != true ]; then
-        kept_relay=$(kept_relay_address)
-        if [ -n "$kept_relay" ]; then
-            RELAY_SERVERS="$kept_relay"
-            print_info "Keeping the relay address the install had: $kept_relay (another: --relay-servers ADDRESS or --relay-mode)"
+    # interactive run. Appliance images skip host-IP detection so no build
+    # machine address is baked into neodesk-server.service.
+    local server_ip="" relay_mode="$RELAY_MODE" kept_relay="" relay_arg=""
+    if [ "$APPLIANCE_MODE" = true ]; then
+        resolve_connection_mode_env
+        print_info "Appliance mode: skipping build-host relay IP detection"
+    else
+        if [ -z "${RELAY_SERVERS:-}" ] && [ "${RELAY_MODE_SET:-}" != true ]; then
+            kept_relay=$(kept_relay_address)
+            if [ -n "$kept_relay" ]; then
+                RELAY_SERVERS="$kept_relay"
+                print_info "Keeping the relay address the install had: $kept_relay (another: --relay-servers ADDRESS or --relay-mode)"
+            fi
         fi
-    fi
-    ask_relay_address
+        ask_relay_address
 
-    server_ip=$(resolve_relay_ip)
-    resolve_connection_mode_env
-    [ -n "${RELAY_SERVERS:-}" ] && relay_mode=fixed
-    [ -n "$kept_relay" ] && relay_mode=kept
-    print_info "Relay server IP: $server_ip (mode: $relay_mode)"
-    set_panel_public_host "${SSL_DOMAIN:-$server_ip}"
-    [ -f "$CONSOLE_PATH/.env" ] && _upsert_env_line "$CONSOLE_PATH/.env" RELAY_SERVERS "$server_ip"
+        server_ip=$(resolve_relay_ip)
+        resolve_connection_mode_env
+        [ -n "${RELAY_SERVERS:-}" ] && relay_mode=fixed
+        [ -n "$kept_relay" ] && relay_mode=kept
+        print_info "Relay server IP: $server_ip (mode: $relay_mode)"
+        set_panel_public_host "${SSL_DOMAIN:-$server_ip}"
+        [ -f "$CONSOLE_PATH/.env" ] && _upsert_env_line "$CONSOLE_PATH/.env" RELAY_SERVERS "$server_ip"
+        relay_arg=" -relay-servers $server_ip"
+    fi
 
     local signal_rate_limit="${SIGNAL_RATE_LIMIT_PER_IP:-20}"
     if ! [[ "$signal_rate_limit" =~ ^[0-9]+$ ]]; then
@@ -5582,7 +5716,7 @@ setup_services() {
         chmod 600 "$RUSTDESK_PATH/.api_key"
     fi
 
-    write_server_unit "-mode all -relay-servers $server_ip -key-file $RUSTDESK_PATH/id_ed25519 -api-port ${GO_API_PORT:-21114} -signal-rate-limit-per-ip $signal_rate_limit$tls_arg" \
+    write_server_unit "-mode all${relay_arg} -key-file $RUSTDESK_PATH/id_ed25519 -api-port ${GO_API_PORT:-21114} -signal-rate-limit-per-ip $signal_rate_limit$tls_arg" \
         "$CONNECTION_MODE_ENV_BLOCK"
     write_offsite_units
     remove_retired_units
@@ -5775,7 +5909,7 @@ update_go_install() {
     # An installed binary without verify-release is older than the release
     # key, and its updater would take a release without checking the
     # signature: this installer downloads and checks the release itself
-    if [ -n "$SERVER_BINARY_FILE" ] || [ "$FROM_SOURCE" = true ] || [ -n "${RELEASE_BASE_URL:-}" ] \
+    if [ -n "$FROM_DIR" ] || [ -n "$SERVER_BINARY_FILE" ] || [ "$FROM_SOURCE" = true ] || [ -n "${RELEASE_BASE_URL:-}" ] \
         || ! binary_verifies_releases "$bin"; then
         obtain_server_binary || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
         if [ "$(file_sum "$STAGED_SERVER_BINARY")" != "$before" ]; then
@@ -5883,7 +6017,7 @@ credentials_box() {
 # console's .env. The server makes the admin at its first start from
 # DEFAULT_ADMIN_PASSWORD.
 create_admin_user() {
-    if [ "${FRESH_CONSOLE_ENV:-false}" != true ]; then
+    if [ "$NO_SETUP" = true ] || [ "${FRESH_CONSOLE_ENV:-false}" != true ]; then
         return 0
     fi
     local admin_password="${ADMIN_PASSWORD:-}"
@@ -5987,6 +6121,7 @@ print_install_summary() {
 forget_first_admin_password() {
     local f
     for f in "$CONSOLE_PATH/.env" "$CONSOLE_PATH"/.env.pre-go*; do
+        [ -L "$f" ] && f="$(readlink -f "$f")"
         [ -f "$f" ] || continue
         if grep -q '^DEFAULT_ADMIN_PASSWORD=.' "$f" || grep -q '^INIT_ADMIN_PASS=' "$f"; then
             sed -i -e 's/^DEFAULT_ADMIN_PASSWORD=.*/DEFAULT_ADMIN_PASSWORD=/' -e '/^INIT_ADMIN_PASS=/d' "$f"
@@ -6093,9 +6228,11 @@ do_install() {
 
     setup_services
 
-    # Configure firewall rules
-    print_step "Configuring firewall rules..."
-    configure_firewall_rules
+    # Configure firewall rules (skipped in VM appliance build/image)
+    if [ "$APPLIANCE_MODE" != true ] && [ ! -f /etc/neodesk/appliance ]; then
+        print_step "Configuring firewall rules..."
+        configure_firewall_rules
+    fi
 
     local install_ok=true
     if ! start_services; then
@@ -6173,6 +6310,7 @@ read_update_github_branch_from_env() {
 write_update_github_branch_to_env() {
     local branch="$1"
     local env_file="${CONSOLE_PATH:-}/.env"
+    [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
     if [ -z "$CONSOLE_PATH" ]; then
         print_error "Console path unknown — cannot save update channel"
         return 1
@@ -6291,7 +6429,7 @@ running_as_installed_manager() {
 # release, or the release cannot be reached. Exits 1 when the release
 # refuses the file or its neodesk.sh.
 hand_over_update() {
-    [ "${NEODESK_HANDED_OVER:-}" != 1 ] && [ "$FROM_SOURCE" != true ] && [ "$SKIP_VERIFY" != true ] \
+    [ "${NEODESK_HANDED_OVER:-}" != 1 ] && [ -z "$FROM_DIR" ] && [ "$FROM_SOURCE" != true ] && [ "$SKIP_VERIFY" != true ] \
         && running_as_installed_manager || return 0
     local base label tag dir code expected found=0
     if [ -n "$SERVER_BINARY_FILE" ]; then
@@ -6601,7 +6739,12 @@ repair_permissions() {
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
         chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+        else
+            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        fi
     fi
     set_server_folder_permissions
     repair_https_stuck_state yes

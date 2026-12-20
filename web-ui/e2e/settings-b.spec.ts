@@ -218,8 +218,8 @@ test.describe('system settings tasks', () => {
 	test('backups: both retention counts on one page; old addresses lead here', async ({ page }) => {
 		await page.goto(`${UI}/settings?tab=backup#scheduled-backup-retention`);
 		await expect(page).toHaveURL(/\/server\/backups#scheduled-backup-retention$/, START);
-		await expect(page.getByRole('heading', { level: 1, name: 'Backup and updates' })).toBeVisible(START);
-		await expectPlace(page, 'Backup and updates', 'Backups');
+		await expect(page.getByRole('heading', { level: 1, name: 'Backups & updates' })).toBeVisible(START);
+		await expectPlace(page, 'Backups & updates', 'Backups');
 		await expect(page.getByRole('heading', { name: 'Before updates' })).toBeVisible(START);
 		// "Keep all" is a switch with the number beside it, not 0
 		const keep = page.getByRole('group', { name: 'Keep update backups' });
@@ -242,8 +242,8 @@ test.describe('system settings tasks', () => {
 		await expect(page.locator('#update-remote-version')).toBeVisible(START);
 		await page.goto(`${UI}/settings?tab=advanced`);
 		await expect(page).toHaveURL(/\/server\/config-files$/, START);
-		await expect(page.getByRole('heading', { level: 1, name: 'Backup and updates' })).toBeVisible(START);
-		await expectPlace(page, 'Backup and updates', 'Configuration files');
+		await expect(page.getByRole('heading', { level: 1, name: 'Backups & updates' })).toBeVisible(START);
+		await expectPlace(page, 'Backups & updates', 'Configuration files');
 		await expectNoAxeViolations(page);
 	});
 

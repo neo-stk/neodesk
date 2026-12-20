@@ -66,6 +66,9 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	if err != nil {
 		return nil, fmt.Errorf("console configuration: %w", err)
 	}
+	if Version != "" && Version != "dev" {
+		ccfg.Version = Version
+	}
 	if ccfg.Port == 0 {
 		return func() {}, nil
 	}

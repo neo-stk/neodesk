@@ -129,6 +129,11 @@ type Settings struct {
 	// the signal server's admin. DOCKER_ADMIN_BOOTSTRAP_WAIT_MS, 30 s, at
 	// least 1 s.
 	DockerAdminBootstrapWait time.Duration
+	// SetupCodeFile is the path of the one-time first-run setup code
+	// (NEODESK_SETUP_CODE_FILE). When set and no users exist and
+	// DefaultAdminPassword is empty, EnsureDefaultAdmin skips creating a
+	// default admin so the browser setup flow creates the first admin.
+	SetupCodeFile string
 }
 
 // SettingsFromEnv reads the settings the way the console read them from
@@ -150,6 +155,7 @@ func SettingsFromEnv(getenv func(string) string, dataDir, keysPath string) Setti
 		AuthDBPath:           getenv("AUTH_DB_PATH"),
 		Docker:               getenv("DOCKER"),
 		SQLiteAuthDBMode:     getenv("SQLITE_AUTH_DB_MODE"),
+		SetupCodeFile:        strings.TrimSpace(getenv("NEODESK_SETUP_CODE_FILE")),
 	}
 	switch database := envvar.DatabaseFrom(getenv); {
 	case database.Postgres:
@@ -267,6 +273,9 @@ type Service struct {
 	zone *time.Location
 
 	mu sync.Mutex
+	// setupMu serializes first-run admin setup so concurrent POST /api/setup
+	// requests cannot create more than one initial admin account.
+	setupMu sync.Mutex
 	// forceUsed is set once ForcePasswordUpdate has had its one effect.
 	forceUsed bool
 	// kv holds per account the steps of the codes that signed it in

@@ -1,0 +1,9 @@
+# Watches for SSH enable/disable requests written by the web console.
+[Unit]
+Description=NeoDesk appliance SSH request watcher
+
+[Path]
+PathExists=/opt/NeoDeskConsole/data/updates/ssh-request.json
+
+[Install]
+WantedBy=multi-user.target

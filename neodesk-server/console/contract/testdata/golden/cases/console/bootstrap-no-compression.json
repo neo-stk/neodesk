@@ -711,7 +711,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=af6624caebb85ad5"
+      "strings_url": "/api/console/strings/en?v=8508ae658fbc48db"
      },
      "nav": [
       {
@@ -1640,7 +1640,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=af6624caebb85ad5"
+      "strings_url": "/api/console/strings/en?v=8508ae658fbc48db"
      },
      "nav": [
       {
@@ -1697,14 +1697,6 @@
            "keywords": "sites offices locations relay nodes networks",
            "page": "sites",
            "text": "Sites"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/toolkit",
-           "keywords": "network tools toolkit ping dns port ssl diagnostics",
-           "page": "toolkit",
-           "text": "Network tools"
           }
          ],
          "text": "Devices"
@@ -1777,6 +1769,14 @@
            "keywords": "recordings session recording video playback replay audit",
            "page": "recordings",
            "text": "Recordings"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/toolkit",
+           "keywords": "network tools toolkit ping dns port ssl diagnostics",
+           "page": "toolkit",
+           "text": "Network tools"
           }
          ],
          "text": "Sessions"
@@ -1797,25 +1797,17 @@
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=invites",
-           "keywords": "install links invites and install links add computers join",
+           "keywords": "quick setup invites and install links install links invites silent install receiver unattended msi deploy add computers join",
            "page": "devices-add:invites",
-           "text": "Install links"
+           "text": "Quick setup"
           },
           {
            "count_id": null,
            "external": false,
            "href": "/devices/add?tab=tokens",
-           "keywords": "device tokens tokens enrollment mode install add computers",
+           "keywords": "tokens and codes device tokens pairing codes enrollment mode install add computers",
            "page": "devices-add:tokens",
-           "text": "Device tokens"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/devices/add?tab=pairing",
-           "keywords": "pairing codes pairing code install add computers",
-           "page": "devices-add:pairing",
-           "text": "Pairing codes"
+           "text": "Tokens & codes"
           },
           {
            "count_id": null,
@@ -1828,18 +1820,10 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/devices/add?tab=silent-install",
-           "keywords": "silent install receiver unattended msi deploy install",
-           "page": "devices-add:silent-install",
-           "text": "Silent install"
-          },
-          {
-           "count_id": null,
-           "external": false,
            "href": "/devices/add?tab=server",
            "keywords": "server headless linux cli install",
            "page": "devices-add:server",
-           "text": "Server"
+           "text": "Servers"
           },
           {
            "count_id": null,
@@ -1848,17 +1832,9 @@
            "keywords": "manual setup keys public key qr client setup rustdesk config install add computers",
            "page": "devices-add:manual",
            "text": "Manual setup"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=joining",
-           "keywords": "joining rules join joining enrollment approval visibility availability history",
-           "page": "settings:joining",
-           "text": "Joining rules"
           }
          ],
-         "text": "Install"
+         "text": "Add devices"
         },
         {
          "count_id": null,
@@ -1908,14 +1884,6 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/automation",
-           "keywords": "alerts and automation automation alerts commands rules maintenance",
-           "page": "automation",
-           "text": "Alerts and automation"
-          },
-          {
-           "count_id": null,
-           "external": false,
            "href": "/resource-control",
            "keywords": "usb and drives usb and drive access resource control drives disks",
            "page": "resource-control",
@@ -1936,6 +1904,22 @@
            "keywords": "device verification device identity attestation fingerprint hardware identity",
            "page": "attestation",
            "text": "Device verification"
+          }
+         ],
+         "text": "Policies & security"
+        },
+        {
+         "count_id": null,
+         "href": "/automation",
+         "id": "automation",
+         "tabs": [
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/automation",
+           "keywords": "alerts and automation automation alerts commands rules maintenance",
+           "page": "automation",
+           "text": "Alerts and automation"
           },
           {
            "count_id": null,
@@ -1946,7 +1930,7 @@
            "text": "Scheduled tasks"
           }
          ],
-         "text": "Rules"
+         "text": "Automation"
         },
         {
          "count_id": null,
@@ -2087,15 +2071,7 @@
            "keywords": "status server status server management health cpu memory uptime files services systemd",
            "page": "server-management:overview",
            "text": "Status"
-          }
-         ],
-         "text": "Server"
-        },
-        {
-         "count_id": null,
-         "href": "/scaling",
-         "id": "relays",
-         "tabs": [
+          },
           {
            "count_id": null,
            "external": false,
@@ -2105,7 +2081,7 @@
            "text": "Relay servers"
           }
          ],
-         "text": "Relay servers"
+         "text": "Server"
         },
         {
          "count_id": null,
@@ -2169,12 +2145,52 @@
            "text": "Translations"
           }
          ],
-         "text": "Look and brand"
+         "text": "Appearance"
+        },
+        {
+         "count_id": null,
+         "href": "/settings?tab=joining",
+         "id": "device-options",
+         "tabs": [
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=joining",
+           "keywords": "joining rules join joining enrollment approval visibility availability history",
+           "page": "settings:joining",
+           "text": "Joining rules"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=quicksupport",
+           "keywords": "quick support form quick support feedback form questions survey",
+           "page": "settings:quicksupport",
+           "text": "Quick support form"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=recordings",
+           "keywords": "recording recordings storage s3 retention encryption rules",
+           "page": "settings:recordings",
+           "text": "Recording"
+          },
+          {
+           "count_id": null,
+           "external": false,
+           "href": "/settings?tab=device-fields",
+           "keywords": "device fields custom fields customer contract warranty asset inventory tags",
+           "page": "settings:device-fields",
+           "text": "Device fields"
+          }
+         ],
+         "text": "Device defaults"
         },
         {
          "count_id": null,
          "href": "/settings?tab=email",
-         "id": "mail",
+         "id": "integrations",
          "tabs": [
           {
            "count_id": null,
@@ -2195,61 +2211,29 @@
           {
            "count_id": null,
            "external": false,
-           "href": "/settings?tab=quicksupport",
-           "keywords": "quick support form quick support feedback form questions survey",
-           "page": "settings:quicksupport",
-           "text": "Quick support form"
-          }
-         ],
-         "text": "Mail and notifications"
-        },
-        {
-         "count_id": null,
-         "href": "/settings?tab=device-fields",
-         "id": "device-options",
-         "tabs": [
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=device-fields",
-           "keywords": "device fields custom fields customer contract warranty asset inventory tags",
-           "page": "settings:device-fields",
-           "text": "Device fields"
+           "href": "/settings/wazuh",
+           "keywords": "wazuh agents alerts security siem",
+           "page": "settings:wazuh",
+           "text": "Wazuh"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/cdap",
-           "keywords": "iot devices cdap iot scada sensors gateway",
-           "page": "cdap",
-           "text": "IoT devices"
+           "href": "/settings?tab=meshcentral",
+           "keywords": "meshcentral mesh meshagent",
+           "page": "settings:meshcentral",
+           "text": "MeshCentral"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/cdap-studio",
-           "keywords": "flow builder sdk studio flows widgets",
-           "page": "cdap-studio",
-           "text": "Flow builder"
+           "href": "/security-audit?tab=forwarding",
+           "keywords": "log forwarding forwarding siem syslog retention hash chain verify",
+           "page": "security-audit:forwarding",
+           "text": "Log forwarding"
           }
          ],
-         "text": "Device options"
-        },
-        {
-         "count_id": null,
-         "href": "/settings?tab=recordings",
-         "id": "recording",
-         "tabs": [
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/settings?tab=recordings",
-           "keywords": "recording recordings storage s3 retention encryption rules",
-           "page": "settings:recordings",
-           "text": "Recording"
-          }
-         ],
-         "text": "Recording"
+         "text": "Integrations & mail"
         },
         {
          "count_id": null,
@@ -2289,39 +2273,31 @@
            "text": "Capacity test"
           }
          ],
-         "text": "Backup and updates"
+         "text": "Backups & updates"
         },
         {
          "count_id": null,
-         "href": "/settings?tab=meshcentral",
-         "id": "integrations",
+         "href": "/cdap",
+         "id": "iot",
          "tabs": [
           {
            "count_id": null,
            "external": false,
-           "href": "/settings?tab=meshcentral",
-           "keywords": "meshcentral mesh meshagent",
-           "page": "settings:meshcentral",
-           "text": "MeshCentral"
+           "href": "/cdap",
+           "keywords": "iot devices cdap iot scada sensors gateway",
+           "page": "cdap",
+           "text": "IoT devices"
           },
           {
            "count_id": null,
            "external": false,
-           "href": "/settings/wazuh",
-           "keywords": "wazuh agents alerts security siem",
-           "page": "settings:wazuh",
-           "text": "Wazuh"
-          },
-          {
-           "count_id": null,
-           "external": false,
-           "href": "/security-audit?tab=forwarding",
-           "keywords": "log forwarding forwarding siem syslog retention hash chain verify",
-           "page": "security-audit:forwarding",
-           "text": "Log forwarding"
+           "href": "/cdap-studio",
+           "keywords": "flow builder sdk studio flows widgets",
+           "page": "cdap-studio",
+           "text": "Flow builder"
           }
          ],
-         "text": "Integrations"
+         "text": "IoT"
         }
        ],
        "icon": "settings",

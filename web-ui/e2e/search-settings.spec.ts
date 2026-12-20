@@ -47,10 +47,15 @@ test.describe('as an admin', () => {
 		for (const [query, name, place, url] of [
 			['waiting to join', 'Waiting to join', 'Support › Devices', /\/registrations$/],
 			['join requests', 'Waiting to join', 'Support › Devices', /\/registrations$/],
-			['scheduled tasks', 'Scheduled tasks', 'Manage › Rules', /\/fleet$/],
-			['fleet', 'Scheduled tasks', 'Manage › Rules', /\/fleet$/],
-			['add computers', 'Install links', 'Manage › Install', /\/devices\/add\?tab=invites$/],
-			['log forwarding', 'Log forwarding', 'Settings › Integrations', /\/security-audit\?tab=forwarding$/]
+			['scheduled tasks', 'Scheduled tasks', 'Manage › Automation', /\/fleet$/],
+			['fleet', 'Scheduled tasks', 'Manage › Automation', /\/fleet$/],
+			['add computers', 'Quick setup', 'Manage › Add devices', /\/devices\/add\?tab=invites$/],
+			[
+				'log forwarding',
+				'Log forwarding',
+				'Settings › Integrations & mail',
+				/\/security-audit\?tab=forwarding$/
+			]
 		] as const) {
 			const box = await openSearch(page);
 			await box.fill(query);

@@ -24,7 +24,7 @@ func TestSaveKeepsTheSaversWriteToUsers(t *testing.T) {
 		exec(t, w.DB, "INSERT INTO user_groups (guid, name) VALUES ('mine', 'Mine'), ('others', 'Others')")
 		exec(t, w.DB, "INSERT INTO user_group_members (user_group_id, user_id) SELECT id, 4 FROM user_groups WHERE guid = 'mine'")
 		exec(t, w.DB, "INSERT INTO user_group_members (user_group_id, user_id) SELECT id, 5 FROM user_groups WHERE guid = 'others'")
-		refused := `{"success":false,"error":"You can't take away your own write access to People: you could no longer change panel access."}`
+		refused := `{"success":false,"error":"You can't take away your own write access to People: you could no longer change console access."}`
 		global := w.As("global_admin")
 		for _, c := range []struct{ path, body string }{
 			{"/api/panel/access/users/4", `{"sections":[{"resource_key":"users","access_level":"read"}]}`},

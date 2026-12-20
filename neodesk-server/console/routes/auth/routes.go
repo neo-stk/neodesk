@@ -101,6 +101,8 @@ func Register(d *kit.Deps) {
 	r.Post("/api/auth/totp/required/enable", h.requiredEnable, d.Limits.TOTPVerify.Middleware, h.allowedNetwork("second factor set-up", answerJSON))
 	r.Post("/api/auth/password/required", h.requiredPassword, d.Limits.TOTPVerify.Middleware, h.allowedNetwork("password change", answerJSON))
 	r.Get("/api/auth/login-page", h.loginPage)
+	r.Get("/api/setup/status", h.setupStatus)
+	r.Post("/api/setup", h.completeSetup, d.Limits.Login.Middleware)
 	r.Post("/api/auth/password-link/lookup", h.passwordLinkLookup, passwordLinkLimit(d)...)
 	r.Post("/api/auth/password-link/redeem", h.passwordLinkRedeem, passwordLinkLimit(d)...)
 	r.Post("/api/auth/email-change/lookup", h.emailChangeLookup, passwordLinkLimit(d)...)

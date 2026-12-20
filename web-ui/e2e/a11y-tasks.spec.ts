@@ -59,19 +59,11 @@ test.describe('keyboard only', () => {
 	test('add a computer with an invite', async ({ page }) => {
 		await page.goto(`${UI}/devices/add`);
 		const main = page.locator('#main-content');
-		await tabTo(page, main.locator('.page-tabs').getByRole('link', { name: 'Install links' }));
-		await tabTo(page, main.getByRole('button', { name: 'Add a computer' }));
-		await page.keyboard.press('Enter');
-		const dialog = page.getByRole('dialog').first();
-		await expect(dialog).toBeVisible();
-		await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
-		// The dialog's main action, reached with Tab
-		const create = dialog.getByRole('button', { name: /create|add|make/i }).last();
-		await tabTo(page, create);
+		await tabTo(page, main.locator('.page-tabs').getByRole('link', { name: 'Quick setup' }));
+		await tabTo(page, main.getByRole('button', { name: 'Create invite' }));
 		await page.keyboard.press('Enter');
 		// The invite is there as text to copy, with a named copy button
 		await expect(page.getByRole('button', { name: /copy/i }).first()).toBeVisible({ timeout: 15_000 });
-		await page.keyboard.press('Escape');
 	});
 
 	test('answer a help request', async ({ page }) => {

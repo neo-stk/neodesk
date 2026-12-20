@@ -167,7 +167,7 @@ test.describe('the invite page', () => {
 				await expect(
 					p.getByRole('heading', { level: 1, name: 'Set up remote support on this computer' })
 				).toBeVisible();
-				for (const step of ['Download and open NeoDesk Desktop.', 'Click Install.'])
+				for (const step of ['Download and open NeoDesk Companion.', 'Click Install.'])
 					await expect(p.getByText(step, { exact: true })).toBeVisible();
 				await expect(p.locator('.nd-ns .code')).toHaveText(code.slice(0, 4) + '-' + code.slice(4));
 				expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

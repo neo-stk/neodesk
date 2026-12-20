@@ -35,7 +35,7 @@ var setupFlags = []string{
 	"--auto", "-a", "--skip-verify", "--minimal", "--uninstall", "--purge",
 	"--check-permissions", "--check-capabilities", "--repair-permissions", "--set-config",
 	"--nodejs", "--flask", "--update", "--reset-password", "--reset-two-factor",
-	"--binary", "--release", "--from-source", "--channel", "--postgresql", "--postgres",
+	"--binary", "--release", "--from-source", "--from", "--no-setup", "--appliance", "--channel", "--postgresql", "--postgres",
 	"--relay-mode", "--relay-servers", "--relay", "--protocol", "--pg-uri",
 	"--node",
 }

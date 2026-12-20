@@ -90,8 +90,8 @@ test.describe('back up the server every night and keep 14 copies', () => {
 
 	test.beforeEach(async ({ page }) => {
 		await page.goto(`${UI}/server/backups`);
-		await expect(page.getByRole('heading', { level: 1, name: 'Backup and updates' })).toBeVisible(START);
-		await expectPlace(page, 'Backup and updates', 'Backups');
+		await expect(page.getByRole('heading', { level: 1, name: 'Backups & updates' })).toBeVisible(START);
+		await expectPlace(page, 'Backups & updates', 'Backups');
 		before = (await schedule(page)).schedule;
 		// Start from a schedule that is off, as on a new server
 		expect(await putSchedule(page, { ...before, enabled: false, time_of_day: '' })).toBe(200);

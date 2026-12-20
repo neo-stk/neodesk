@@ -1,0 +1,16 @@
+# NeoDesk VM appliance boot task: grows root filesystem, clears stale update
+# progress, creates per-VM secrets/certs/API key and first-run setup code.
+[Unit]
+Description=NeoDesk appliance boot preparation
+DefaultDependencies=no
+After=local-fs.target
+Before=neodesk-server.service ssh.service sysinit.target
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/neodesk-appliance/neodesk-appliance boot
+
+[Install]
+WantedBy=sysinit.target

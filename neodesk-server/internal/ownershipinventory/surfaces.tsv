@@ -190,8 +190,6 @@ console-early	PUT /api/ab/tag/update/{guid}	console/routes/rustdeskapi/routes.go
 console-early	PUT /api/strategies/{guid}/status	console/routes/rustdeskapi/routes.go	tenant-resource
 console-http	DELETE /api/address-books/{guid}	console/routes/addressbooks/routes.go	tenant-resource
 console-http	DELETE /api/auth/passkeys/{id}	console/routes/auth/routes.go	identity
-console-http	GET /api/automation/response	console/routes/automation/routes.go	tenant-resource
-console-http	PUT /api/automation/response/fence	console/routes/automation/routes.go	tenant-resource
 console-http	DELETE /api/automation/rules/{id}	console/routes/automation/routes.go	tenant-resource
 console-http	DELETE /api/automation/rules/{id}/mute	console/routes/automation/routes.go	tenant-resource
 console-http	DELETE /api/automation/rules/{id}/pause	console/routes/automation/routes.go	tenant-resource
@@ -312,6 +310,7 @@ console-http	GET /api/auth/verify	console/routes/auth/routes.go	identity
 console-http	GET /api/automation/alerts	console/routes/automation/routes.go	tenant-resource
 console-http	GET /api/automation/commands	console/routes/automation/routes.go	tenant-resource
 console-http	GET /api/automation/commands/{id}	console/routes/automation/routes.go	tenant-resource
+console-http	GET /api/automation/response	console/routes/automation/routes.go	tenant-resource
 console-http	GET /api/automation/rules	console/routes/automation/routes.go	tenant-resource
 console-http	GET /api/automation/rules/{id}	console/routes/automation/routes.go	tenant-resource
 console-http	GET /api/automation/rules/{id}/quiet-hours	console/routes/automation/routes.go	tenant-resource
@@ -389,11 +388,10 @@ console-http	GET /api/devices/{id}/services	console/routes/devices/routes.go	dev
 console-http	GET /api/devices/{id}/shell	console/routes/devices/routes.go	device
 console-http	GET /api/devices/{id}/signin	console/routes/devices/routes.go	device
 console-http	GET /api/devices/{id}/wazuh	console/routes/wazuh/agents.go	device
+console-http	GET /api/devices/{id}/wazuh/active-response	console/routes/wazuh/active_response.go	device
 console-http	GET /api/devices/{id}/wazuh/alerts	console/routes/wazuh/alerts.go	device
 console-http	GET /api/devices/{id}/wazuh/inventory/{kind}	console/routes/wazuh/state.go	device
 console-http	GET /api/devices/{id}/wazuh/sca/{policy}/checks	console/routes/wazuh/state.go	device
-console-http	GET /api/devices/{id}/wazuh/active-response	console/routes/wazuh/active_response.go	device
-console-http	POST /api/devices/{id}/wazuh/active-response	console/routes/wazuh/active_response.go	device
 console-http	GET /api/devices/{id}/wazuh/vulnerabilities	console/routes/wazuh/state.go	device
 console-http	GET /api/docker/containers	console/routes/system/routes.go	platform
 console-http	GET /api/enrollment/history	console/routes/registration/routes.go	history
@@ -413,6 +411,7 @@ console-http	GET /api/generator/platforms	console/routes/generator/routes.go	ten
 console-http	GET /api/guest/access-links	console/routes/guest/routes.go	credential
 console-http	GET /api/guest/access-links/peers	console/routes/guest/routes.go	credential
 console-http	GET /api/guest/access-links/validate	console/routes/guest/routes.go	credential
+console-http	GET /api/health	console/routes/health/routes.go	public
 console-http	GET /api/help/requests	console/routes/registration/routes.go	tenant-resource
 console-http	GET /api/i18n/languages	console/routes/i18n/routes.go	public
 console-http	GET /api/i18n/translations/{code}	console/routes/i18n/routes.go	public
@@ -446,10 +445,9 @@ console-http	GET /api/integrations/wazuh/connections/{id}/events/deliveries	cons
 console-http	GET /api/integrations/wazuh/connections/{id}/events/deliveries/{deliveryId}	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/fields	console/routes/wazuh/agents.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/pack	console/routes/wazuh/routes.go	tenant-resource
-console-http	GET /api/integrations/wazuh/connections/{id}/sca-policy	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/rollout	console/routes/wazuh/rollout.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/rollout/devices	console/routes/wazuh/rollout.go	tenant-resource
-console-http	POST /api/integrations/wazuh/connections/{id}/rollout/dry-run	console/routes/wazuh/rollout.go	tenant-resource
+console-http	GET /api/integrations/wazuh/connections/{id}/sca-policy	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/suggestions	console/routes/wazuh/agents.go	tenant-resource
 console-http	GET /api/integrations/wazuh/most-vulnerable	console/routes/wazuh/state.go	device
 console-http	GET /api/integrations/wazuh/roles	console/routes/wazuh/routes.go	tenant-resource
@@ -717,6 +715,7 @@ console-http	GET /api/settings/server-info	console/routes/settings/routes.go	pla
 console-http	GET /api/settings/server-key-check	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/themes	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/two-factor	console/routes/settings/routes.go	tenant-resource
+console-http	GET /api/settings/updates/appliance	console/routes/settingsupdates/routes.go	platform
 console-http	GET /api/settings/updates/backups	console/routes/settingsupdates/routes.go	platform-file
 console-http	GET /api/settings/updates/changes	console/routes/settingsupdates/routes.go	platform
 console-http	GET /api/settings/updates/channel	console/routes/settingsupdates/routes.go	platform
@@ -727,6 +726,7 @@ console-http	GET /api/settings/updates/preflight	console/routes/settingsupdates/
 console-http	GET /api/settings/updates/server-binary/status	console/routes/settingsupdates/routes.go	platform
 console-http	GET /api/settings/updates/server-info	console/routes/settingsupdates/routes.go	platform
 console-http	GET /api/setup-guide	console/routes/setupguide/routes.go	platform
+console-http	GET /api/setup/status	console/routes/auth/routes.go	public
 console-http	GET /api/sites	console/routes/sites/routes.go	tenant-resource
 console-http	GET /api/sites/reachability	console/routes/sites/routes.go	tenant-resource
 console-http	GET /api/speed-test	console/routes/system/routes.go	tenant-resource
@@ -781,6 +781,7 @@ console-http	GET /downloads/generic-agent/{tag}/{name}	console/routes/phase45/ro
 console-http	GET /generator	console/routes/generator/routes.go	tenant-resource
 console-http	GET /health	console/routes/health/routes.go	public
 console-http	GET /join/{code}	console/routes/onboard/routes.go	credential
+console-http	GET /join/{code}/install.ps1	console/routes/onboard/routes.go	credential
 console-http	GET /join/{code}/install.sh	console/routes/onboard/routes.go	credential
 console-http	GET /logout	console/routes/auth/routes.go	identity
 console-http	GET /register-status	console/routes/registration/routes.go	credential
@@ -922,6 +923,7 @@ console-http	POST /api/devices/{id}/telemetry/refresh	console/routes/devices/rou
 console-http	POST /api/devices/{id}/terminal/execute	console/routes/devices/routes.go	transport
 console-http	POST /api/devices/{id}/unban	console/routes/devices/routes.go	device
 console-http	POST /api/devices/{id}/unblock	console/routes/devices/routes.go	device
+console-http	POST /api/devices/{id}/wazuh/active-response	console/routes/wazuh/active_response.go	device
 console-http	POST /api/devices/{id}/wazuh/agent	console/routes/wazuh/agents.go	device
 console-http	POST /api/devices/{id}/wazuh/agent/manage	console/routes/wazuh/agents.go	device
 console-http	POST /api/devices/{id}/wazuh/agent/remove	console/routes/wazuh/agents.go	device
@@ -966,6 +968,7 @@ console-http	POST /api/integrations/wazuh/connections/{id}/events/test	console/r
 console-http	POST /api/integrations/wazuh/connections/{id}/fields	console/routes/wazuh/agents.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/pack/install	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/pack/uninstall	console/routes/wazuh/routes.go	tenant-resource
+console-http	POST /api/integrations/wazuh/connections/{id}/rollout/dry-run	console/routes/wazuh/rollout.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/rollout/resume	console/routes/wazuh/rollout.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/sca/read	console/routes/wazuh/agents.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/setup	console/routes/wazuh/routes.go	tenant-resource
@@ -1126,12 +1129,17 @@ console-http	POST /api/settings/restart/complete	console/routes/settings/routes.
 console-http	POST /api/settings/restart/confirm	console/routes/settings/routes.go	tenant-resource
 console-http	POST /api/settings/restore	console/routes/settingsbackup/routes.go	tenant-resource
 console-http	POST /api/settings/themes/{id}/apply	console/routes/settings/routes.go	tenant-resource
+console-http	POST /api/settings/updates/appliance/go-back	console/routes/settingsupdates/routes.go	platform
+console-http	POST /api/settings/updates/appliance/install	console/routes/settingsupdates/routes.go	platform
+console-http	POST /api/settings/updates/appliance/os/restart	console/routes/settingsupdates/routes.go	platform
+console-http	POST /api/settings/updates/appliance/upload	console/routes/settingsupdates/routes.go	platform
 console-http	POST /api/settings/updates/backups/prune	console/routes/settingsupdates/routes.go	platform-file
 console-http	POST /api/settings/updates/channel	console/routes/settingsupdates/routes.go	platform
 console-http	POST /api/settings/updates/install	console/routes/settingsupdates/routes.go	platform
 console-http	POST /api/settings/updates/install-go	console/routes/settingsupdates/routes.go	platform
 console-http	POST /api/settings/updates/restore	console/routes/settingsupdates/routes.go	platform
 console-http	POST /api/settings/updates/server-binary/rebuild	console/routes/settingsupdates/routes.go	platform
+console-http	POST /api/setup	console/routes/auth/routes.go	identity
 console-http	POST /api/setup-guide/hide	console/routes/setupguide/routes.go	platform
 console-http	POST /api/setup-guide/show	console/routes/setupguide/routes.go	platform
 console-http	POST /api/sites	console/routes/sites/routes.go	tenant-resource
@@ -1199,6 +1207,7 @@ console-http	POST /scim/v2/Groups	console/routes/scim/routes.go	tenant-resource
 console-http	POST /scim/v2/Users	console/routes/scim/routes.go	tenant-resource
 console-http	PUT /api/accessibility	console/routes/accessibility/routes.go	tenant-resource
 console-http	PUT /api/address-books/{guid}/members	console/routes/addressbooks/routes.go	tenant-resource
+console-http	PUT /api/automation/response/fence	console/routes/automation/routes.go	tenant-resource
 console-http	PUT /api/automation/rules/{id}/quiet-hours	console/routes/automation/routes.go	tenant-resource
 console-http	PUT /api/automation/smtp	console/routes/automation/routes.go	tenant-resource
 console-http	PUT /api/cdap-studio/flows/{id}	console/routes/cdapstudio/routes.go	tenant-resource
@@ -1293,6 +1302,8 @@ console-http	PUT /api/settings/saml	console/routes/settings/routes.go	tenant-res
 console-http	PUT /api/settings/security-notices	console/routes/settings/routes.go	tenant-resource
 console-http	PUT /api/settings/server-key-check	console/routes/settings/routes.go	platform
 console-http	PUT /api/settings/two-factor	console/routes/settings/routes.go	tenant-resource
+console-http	PUT /api/settings/updates/appliance/os	console/routes/settingsupdates/routes.go	platform
+console-http	PUT /api/settings/updates/appliance/ssh	console/routes/settingsupdates/routes.go	platform
 console-http	PUT /api/sites/{id}/networks	console/routes/sites/routes.go	tenant-resource
 console-http	PUT /api/support/companion-offer	console/routes/onboard/routes.go	tenant-resource
 console-http	PUT /api/support/feedback/form	console/routes/onboard/routes.go	tenant-resource
@@ -1867,15 +1878,15 @@ table	agent_templates	console/store	tenant-resource
 table	alert_history	console/store	tenant-resource
 table	alert_rule_fields	console/store	tenant-resource
 table	alert_rule_wazuh	console/store	tenant-resource
-table	alert_work	console/store	tenant-job
 table	alert_rules	console/store	tenant-resource
+table	alert_work	console/store	tenant-job
 table	api_keys	db/sqlite	credential
 table	audit_alarms	console/store	history
 table	audit_chain	console/auditlog/chain	history
-table	audit_refs	console/auditlog/chain	history
 table	audit_connections	console/store	history
 table	audit_files	console/store	history
 table	audit_log	console/store	history
+table	audit_refs	console/auditlog/chain	history
 table	billing_contracts	db/billing_minor_units	tenant-resource
 table	billing_packages	db/billing_minor_units	tenant-resource
 table	billing_period_totals	db/billing_minor_units	history
@@ -1915,9 +1926,9 @@ table	device_inventory	console/store	device
 table	device_password_policies	db/device_passwords	device
 table	device_passwords	db/device_passwords	device
 table	device_response_actions	db/response	device
-table	device_response_state	db/response	device
-table	device_response_auto	db/response	device
 table	device_response_addresses	db/response	device
+table	device_response_auto	db/response	device
+table	device_response_state	db/response	device
 table	device_sealed_signin	db/sqlite	device
 table	device_signin	db/sqlite	device
 table	device_telemetry	console/store	device
@@ -2003,7 +2014,23 @@ table	sites	db/sites	tenant-resource
 table	strategies	console/store	tenant-resource
 table	strategy_assignments	console/store	device
 table	studio_flows	console/store	tenant-resource
+table	tenant_device_owners	db/tenant_schema	device
 table	tenant_devices	console/store	legacy
+table	tenant_group_assignments	db/tenant_schema	identity
+table	tenant_group_roles	db/tenant_schema	identity
+table	tenant_groups	db/tenant_schema	identity
+table	tenant_history_owners	db/tenant_schema	history
+table	tenant_legacy_tenants	db/tenant_schema	legacy
+table	tenant_memberships	db/tenant_schema	identity
+table	tenant_migration_records	db/tenant_schema	history
+table	tenant_organizations	db/tenant_schema	organization
+table	tenant_ownership_migration	db/tenant_schema	platform
+table	tenant_platform_grants	db/tenant_schema	platform
+table	tenant_principal_sources	db/tenant_schema	identity
+table	tenant_principals	db/tenant_schema	identity
+table	tenant_role_assignments	db/tenant_schema	identity
+table	tenant_role_permissions	db/tenant_schema	identity
+table	tenant_roles	db/tenant_schema	identity
 table	tenant_users	console/store	legacy
 table	tenants	console/store	legacy
 table	ticket_attachments	console/store	tenant-file
@@ -2016,6 +2043,24 @@ table	user_groups	console/store	identity
 table	user_peer_grants	console/store	identity
 table	user_preferences	console/store	identity
 table	users	console/store	identity
+table	wazuh_adoptions	console/wazuh/agent_actions	tenant-resource
+table	wazuh_agent_jobs	console/wazuh/agent_rollout	tenant-resource
+table	wazuh_agents	console/wazuh/agents_store	tenant-resource
+table	wazuh_alert_keys	console/wazuh/alerts_store	tenant-resource
+table	wazuh_alerts	console/wazuh/alerts_store	tenant-resource
+table	wazuh_connections	console/wazuh/store	tenant-resource
+table	wazuh_cursors	console/wazuh/alerts_store	tenant-resource
+table	wazuh_device_state	console/wazuh/device_state	tenant-resource
+table	wazuh_enrolments	console/wazuh/agent_rollout	tenant-resource
+table	wazuh_link_suggestions	console/wazuh/agents_store	tenant-resource
+table	wazuh_pack_lease	console/wazuh/store	cluster
+table	wazuh_policy_files	console/wazuh/sca_policy_results	platform
+table	wazuh_registrations	console/wazuh/agent_rollout	tenant-resource
+table	wazuh_removals	console/wazuh/agent_rollout	tenant-resource
+table	wazuh_rollout_devices	console/wazuh/rollout	tenant-resource
+table	wazuh_rollouts	console/wazuh/rollout	tenant-resource
+table	wazuh_syncs	console/wazuh/agents_store	tenant-resource
+table	wazuh_upgrades	console/wazuh/upgrades	tenant-resource
 topic	CDAP device command replies and update status	cdap/handler	tenant-resource
 topic	Console device status, chat and audit broadcasts	console/statuspush	cluster
 topic	Valkey events	cluster/eventlink	cluster
@@ -2115,37 +2160,3 @@ worker	Peer registry and connection housekeeping	signal/server	platform-job
 worker	Registry and Valkey replica heartbeats	cluster_start	platform-job
 worker	Restic off-site backups and verification	offsite_cmd	platform-job
 worker	Site relay audit buffer and reconnect	relaynode/hub	platform-job
-table	tenant_device_owners	db/tenant_schema	device
-table	tenant_group_assignments	db/tenant_schema	identity
-table	tenant_group_roles	db/tenant_schema	identity
-table	tenant_groups	db/tenant_schema	identity
-table	tenant_legacy_tenants	db/tenant_schema	legacy
-table	tenant_memberships	db/tenant_schema	identity
-table	tenant_migration_records	db/tenant_schema	history
-table	tenant_organizations	db/tenant_schema	organization
-table	tenant_ownership_migration	db/tenant_schema	platform
-table	tenant_platform_grants	db/tenant_schema	platform
-table	tenant_principal_sources	db/tenant_schema	identity
-table	tenant_principals	db/tenant_schema	identity
-table	tenant_role_assignments	db/tenant_schema	identity
-table	tenant_role_permissions	db/tenant_schema	identity
-table	tenant_roles	db/tenant_schema	identity
-table	tenant_history_owners	db/tenant_schema	history
-table	wazuh_adoptions	console/wazuh/agent_actions	tenant-resource
-table	wazuh_agents	console/wazuh/agents_store	tenant-resource
-table	wazuh_agent_jobs	console/wazuh/agent_rollout	tenant-resource
-table	wazuh_alert_keys	console/wazuh/alerts_store	tenant-resource
-table	wazuh_alerts	console/wazuh/alerts_store	tenant-resource
-table	wazuh_connections	console/wazuh/store	tenant-resource
-table	wazuh_cursors	console/wazuh/alerts_store	tenant-resource
-table	wazuh_device_state	console/wazuh/device_state	tenant-resource
-table	wazuh_enrolments	console/wazuh/agent_rollout	tenant-resource
-table	wazuh_link_suggestions	console/wazuh/agents_store	tenant-resource
-table	wazuh_pack_lease	console/wazuh/store	cluster
-table	wazuh_policy_files	console/wazuh/sca_policy_results	platform
-table	wazuh_registrations	console/wazuh/agent_rollout	tenant-resource
-table	wazuh_removals	console/wazuh/agent_rollout	tenant-resource
-table	wazuh_rollout_devices	console/wazuh/rollout	tenant-resource
-table	wazuh_rollouts	console/wazuh/rollout	tenant-resource
-table	wazuh_syncs	console/wazuh/agents_store	tenant-resource
-table	wazuh_upgrades	console/wazuh/upgrades	tenant-resource
