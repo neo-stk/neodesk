@@ -92,6 +92,63 @@ const Seconds = v.optional(
 	null
 );
 
+export const ApplianceHealth = v.looseObject({
+	disk: v.optional(
+		v.nullable(
+			v.looseObject({
+				status: Str,
+				free_bytes: Count,
+				total_bytes: Count
+			})
+		),
+		null
+	),
+	update: v.optional(
+		v.nullable(
+			v.looseObject({
+				status: Str,
+				available_version: Str,
+				last_outcome: Str,
+				step: Str
+			})
+		),
+		null
+	),
+	os_updates: v.optional(
+		v.nullable(
+			v.looseObject({
+				status: Str,
+				security_updates: Count,
+				updates: Count,
+				restart_needed: Flag,
+				clock_synced: Flag
+			})
+		),
+		null
+	),
+	ssh: v.optional(
+		v.nullable(
+			v.looseObject({
+				enabled: Flag,
+				key_count: Count
+			})
+		),
+		null
+	),
+	tls: v.optional(
+		v.nullable(
+			v.looseObject({
+				status: Str,
+				self_signed: Flag,
+				expires_at: v.optional(v.nullable(v.string()), null),
+				days_remaining: v.optional(v.nullable(v.number()), null)
+			})
+		),
+		null
+	)
+});
+export type ApplianceHealth = v.InferOutput<typeof ApplianceHealth>;
+
 export const ServerStatus = v.looseObject({
 	wazuh_agent_sync: v.optional(v.boolean()),
 	wazuh_vulnerability_sync: v.optional(v.boolean()),
@@ -109,7 +166,8 @@ export const ServerStatus = v.looseObject({
 	ws_signal_port: Port,
 	ws_relay_port: Port,
 	client_api_port: Port,
-	console_port: Port
+	console_port: Port,
+	appliance_health: v.optional(v.nullable(ApplianceHealth), null)
 });
 export type ServerStatus = v.InferOutput<typeof ServerStatus>;
 

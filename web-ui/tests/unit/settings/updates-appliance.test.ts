@@ -1,0 +1,198 @@
+/**
+ * Server > Updates in Docker Compose host-updater mode vs raw Docker mode
+ * vs VM appliance mode.
+ */
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { ApplianceView, UpdateCheck } from '../../../src/lib/api/settings-system.ts';
+
+const mocks = vi.hoisted(() => ({
+	appliance: null as ApplianceView | null,
+	check: null as UpdateCheck | null,
+	installCalled: [] as Array<[string, boolean]>
+}));
+
+vi.mock('#lib/api/settings-system.ts', async (orig) => ({
+	...(await orig<typeof import('../../../src/lib/api/settings-system.ts')>()),
+	getServerBinaryStatus: vi.fn(async () => ({
+		stale: false,
+		docker_mode: false,
+		detail: '',
+		cli_outdated: false
+	})),
+	getApplianceState: vi.fn(async () => {
+		if (!mocks.appliance) throw new Error('not appliance');
+		return mocks.appliance;
+	}),
+	checkForUpdates: vi.fn(async () => {
+		if (!mocks.check) throw new Error('no check');
+		return mocks.check;
+	}),
+	getUpdateChanges: vi.fn(async () => ({ commits: [], grouped: {}, total_files: 0 })),
+	getUpdatePreflight: vi.fn(async () => ({
+		ready: true,
+		docker_helper: !!mocks.check?.docker_helper,
+		issues: [],
+		warnings: []
+	})),
+	installUpdate: vi.fn(async (sha: string, backup: boolean) => {
+		mocks.installCalled.push([sha, backup]);
+		return {
+			applied: [],
+			failed: [],
+			removed: [],
+			services_failed: [],
+			needs_console_restart: false,
+			console_restart_blocked: null,
+			agentRebuildQueued: false,
+			agentRebuildDeferred: false,
+			agentRebuildRemoteSHA: '',
+			host_updater_requested: true
+		};
+	})
+}));
+
+import UpdatesTab from '../../../src/lib/settings/tabs/UpdatesTab.svelte';
+import { session } from '../../../src/lib/state/session.svelte.ts';
+
+function baseCheck(over: Partial<UpdateCheck> = {}): UpdateCheck {
+	return {
+		local_version: '4.1.0',
+		latest_version: '4.2.0',
+		remote_sha: '2222222222222222222222222222222222222222',
+		update_available: true,
+		baseline_established: false,
+		commits_behind: 1,
+		latest_message: 'NeoDesk 4.2.0',
+		latest_committed_at: '2026-12-20T00:00:00Z',
+		docker_sha_unknown: false,
+		deployment_mode: 'docker-image',
+		docker_image_mode: true,
+		docker_helper: false,
+		docker_update: {
+			commands: ['docker compose pull', 'docker compose up -d'],
+			images: ['ghcr.io/neodeskapp/neodesk:4.2.0']
+		},
+		...over
+	};
+}
+
+beforeEach(() => {
+	session.isSuperAdmin = true;
+	mocks.appliance = null;
+	mocks.check = null;
+	mocks.installCalled = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(
+			async () =>
+				new Response('{"success":false}', { status: 404, headers: { 'Content-Type': 'application/json' } })
+		)
+	);
+});
+
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+	session.isSuperAdmin = false;
+});
+
+describe('UpdatesTab in Docker helper, raw Docker, and VM appliance modes', () => {
+	test('raw Docker without helper shows host CLI commands and hides browser install', async () => {
+		mocks.appliance = {
+			appliance: false,
+			docker_helper: false,
+			version: '4.1.0',
+			can_upload: false,
+			request_waiting: false,
+			previous_version: '',
+			progress: null,
+			last_result: null,
+			disk: null,
+			step_up: null
+		};
+		mocks.check = baseCheck({ docker_helper: false });
+
+		render(UpdatesTab);
+		await userEvent.click(screen.getByRole('button', { name: 'updates.check_now' }));
+
+		await waitFor(() => expect(screen.getByText('settings.updates_tab.docker_title')).toBeInTheDocument());
+		expect(screen.queryByRole('button', { name: 'updates.install' })).toBeNull();
+	});
+
+	test('Docker Compose with host updater enables browser install and shows Go back', async () => {
+		mocks.appliance = {
+			appliance: false,
+			docker_helper: true,
+			version: '4.1.0',
+			can_upload: false,
+			request_waiting: false,
+			previous_version: '4.0.0',
+			progress: null,
+			last_result: null,
+			disk: null,
+			step_up: { password: true, code: false, passkey: false, app: false }
+		};
+		mocks.check = baseCheck({ docker_helper: true });
+
+		render(UpdatesTab);
+		await waitFor(() =>
+			expect(screen.getByText('updates.appliance.docker_helper_hint')).toBeInTheDocument()
+		);
+		expect(screen.getByRole('button', { name: /updates\.appliance\.go_back/ })).toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole('button', { name: 'updates.check_now' }));
+		await waitFor(() => expect(screen.getByRole('button', { name: 'updates.install' })).toBeInTheDocument());
+		expect(screen.queryByText('settings.updates_tab.docker_title')).toBeNull();
+	});
+
+	test('VM appliance shows upload, SSH, and OS security update sections', async () => {
+		mocks.appliance = {
+			appliance: true,
+			docker_helper: false,
+			version: '4.1.0',
+			can_upload: true,
+			request_waiting: false,
+			previous_version: '4.0.0',
+			progress: null,
+			last_result: null,
+			disk: { free_bytes: 10 * 1024 ** 3, total_bytes: 32 * 1024 ** 3, status: 'ok' },
+			ssh: {
+				available: true,
+				enabled: false,
+				user: 'admin',
+				keys: [],
+				waiting: false,
+				changed_at: null,
+				changed_by: '',
+				error: ''
+			},
+			os: {
+				available: true,
+				settings: { window_start_hours: 3, window_hours: 3, restart: true },
+				status: {
+					at: '2026-12-20T00:00:00Z',
+					updates: 2,
+					security_updates: 1,
+					security_since: null,
+					last_run: null,
+					restart_needed: true,
+					restart_packages: ['linux-image-amd64'],
+					restart_since: null,
+					clock_synced: true,
+					read_error: ''
+				},
+				waiting: false,
+				restart_waiting: false
+			},
+			step_up: { password: true, code: false, passkey: false, app: false }
+		};
+
+		render(UpdatesTab);
+		await waitFor(() => expect(screen.getByText('updates.appliance.ssh_title')).toBeInTheDocument());
+		expect(screen.getByText('updates.appliance.os_title')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'updates.appliance.upload' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'updates.appliance.os_restart_now' })).toBeInTheDocument();
+	});
+});

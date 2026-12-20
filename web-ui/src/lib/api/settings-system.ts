@@ -8,7 +8,7 @@
 
 import { dayKey } from '#lib/i18n/format.ts';
 import * as v from 'valibot';
-import { ApiError, BoolLike, NumLike, Text, api, clientMessages, wrapped } from './client.ts';
+import { ApiError, BoolLike, NumLike, Text, api, clientMessages, getCsrfToken, wrapped } from './client.ts';
 import { RestartItem } from './restart.ts';
 
 const Any = v.unknown();
@@ -238,6 +238,7 @@ export function rebuildServerBinary() {
 
 export const UpdateCheck = v.looseObject({
 	local_version: Text,
+	latest_version: Text,
 	remote_sha: NullableText,
 	update_available: BoolLike,
 	baseline_established: BoolLike,
@@ -247,6 +248,7 @@ export const UpdateCheck = v.looseObject({
 	docker_sha_unknown: BoolLike,
 	deployment_mode: Text,
 	docker_image_mode: BoolLike,
+	docker_helper: BoolLike,
 	docker_update: v.optional(
 		v.nullable(
 			v.looseObject({
@@ -279,6 +281,7 @@ export function getUpdateChanges(sha: string) {
 const CapabilityCheck = v.looseObject({ id: Text, ready: v.optional(v.boolean()), error: Text });
 export const Preflight = v.looseObject({
 	ready: v.optional(v.nullable(v.boolean()), true),
+	docker_helper: BoolLike,
 	issues: v.optional(v.array(v.string()), []),
 	warnings: v.optional(v.array(v.string()), []),
 	capabilities: v.optional(
@@ -344,7 +347,8 @@ export const InstallResult = v.looseObject({
 	agentRebuildBundles: v.optional(v.unknown()),
 	agentSourcesStaged: v.optional(v.unknown()),
 	agentSourcePaths: v.optional(v.unknown()),
-	agentRebuildRemoteSHA: Text
+	agentRebuildRemoteSHA: Text,
+	host_updater_requested: BoolLike
 });
 export type InstallResult = v.InferOutput<typeof InstallResult>;
 
@@ -666,4 +670,177 @@ export function saveConfigFile(id: string, content: string) {
 /** Request text for a failure; a 403 already reads as a sentence */
 export function errorText(err: unknown, fallback: string): string {
 	return err instanceof Error && err.message ? err.message : fallback;
+}
+
+// ── VM Appliance & Docker host updater ──
+
+export const StepUpNeeds = v.looseObject({
+	password: BoolLike,
+	code: BoolLike,
+	passkey: BoolLike,
+	app: BoolLike
+});
+export type StepUpNeeds = v.InferOutput<typeof StepUpNeeds>;
+
+export const ApplianceProgress = v.looseObject({
+	action: Text,
+	version: Text,
+	step: Text,
+	started_at: NullableText,
+	at: NullableText
+});
+export type ApplianceProgress = v.InferOutput<typeof ApplianceProgress>;
+
+export const ApplianceResult = v.looseObject({
+	from: Text,
+	to: Text,
+	outcome: Text,
+	at: NullableText,
+	error: Text
+});
+export type ApplianceResult = v.InferOutput<typeof ApplianceResult>;
+
+export const ApplianceDisk = v.looseObject({
+	free_bytes: Num,
+	total_bytes: Num,
+	status: Text
+});
+
+export const ApplianceSSHKey = v.looseObject({
+	type: Text,
+	fingerprint: Text,
+	comment: Text
+});
+
+export const ApplianceSSH = v.looseObject({
+	available: BoolLike,
+	enabled: BoolLike,
+	user: Text,
+	keys: v.optional(v.array(ApplianceSSHKey), []),
+	waiting: BoolLike,
+	changed_at: NullableText,
+	changed_by: Text,
+	error: Text
+});
+export type ApplianceSSH = v.InferOutput<typeof ApplianceSSH>;
+
+export const ApplianceOSSettings = v.looseObject({
+	window_start_hours: Num,
+	window_hours: v.optional(NumLike, 3),
+	restart: BoolLike
+});
+
+export const ApplianceOSStatus = v.looseObject({
+	at: NullableText,
+	updates: Num,
+	security_updates: Num,
+	security_since: NullableText,
+	last_run: NullableText,
+	restart_needed: BoolLike,
+	restart_packages: v.optional(v.array(v.string()), []),
+	restart_since: NullableText,
+	clock_synced: BoolLike,
+	read_error: Text
+});
+
+export const ApplianceOS = v.looseObject({
+	available: BoolLike,
+	settings: v.optional(ApplianceOSSettings, { window_start_hours: 3, window_hours: 3, restart: true }),
+	status: v.optional(v.nullable(ApplianceOSStatus), null),
+	waiting: BoolLike,
+	restart_waiting: BoolLike
+});
+export type ApplianceOS = v.InferOutput<typeof ApplianceOS>;
+
+export const ApplianceView = v.looseObject({
+	appliance: BoolLike,
+	docker_helper: BoolLike,
+	version: Text,
+	can_upload: BoolLike,
+	request_waiting: BoolLike,
+	previous_version: Text,
+	progress: v.optional(v.nullable(ApplianceProgress), null),
+	last_result: v.optional(v.nullable(ApplianceResult), null),
+	disk: v.optional(v.nullable(ApplianceDisk), null),
+	ssh: v.optional(ApplianceSSH),
+	os: v.optional(ApplianceOS),
+	step_up: v.optional(v.nullable(StepUpNeeds), null)
+});
+export type ApplianceView = v.InferOutput<typeof ApplianceView>;
+
+export interface StepUpProof {
+	password?: string;
+	code?: string;
+}
+
+export function getApplianceState(signal?: AbortSignal) {
+	return api(wrapped(ApplianceView), '/api/settings/updates/appliance', { signal });
+}
+
+export function installApplianceUpdate(version: string, proof: StepUpProof) {
+	return api(wrapped(ApplianceView), '/api/settings/updates/appliance/install', {
+		method: 'POST',
+		body: { version, ...proof }
+	});
+}
+
+export function goBackAppliance(proof: StepUpProof) {
+	return api(wrapped(ApplianceView), '/api/settings/updates/appliance/go-back', {
+		method: 'POST',
+		body: proof
+	});
+}
+
+export function saveApplianceSSH(enabled: boolean, keys: string, proof: StepUpProof) {
+	return api(wrapped(ApplianceView), '/api/settings/updates/appliance/ssh', {
+		method: 'PUT',
+		body: { enabled, keys, ...proof }
+	});
+}
+
+export function saveApplianceOS(settings: { window_start_hours: number; window_hours: number; restart: boolean }) {
+	return api(wrapped(ApplianceView), '/api/settings/updates/appliance/os', {
+		method: 'PUT',
+		body: settings
+	});
+}
+
+export function restartApplianceOS(proof: StepUpProof) {
+	return api(wrapped(ApplianceView), '/api/settings/updates/appliance/os/restart', {
+		method: 'POST',
+		body: proof
+	});
+}
+
+export async function uploadApplianceBundle(file: File, proof: StepUpProof): Promise<ApplianceView> {
+	const headers: Record<string, string> = {
+		'Content-Type': 'application/x-tar',
+		'X-CSRF-Token': getCsrfToken()
+	};
+	if (proof.password) headers['X-Confirm-Password'] = proof.password;
+	if (proof.code) headers['X-Confirm-Code'] = proof.code;
+	let res: Response;
+	try {
+		res = await fetch('/api/settings/updates/appliance/upload', {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers,
+			body: file
+		});
+	} catch {
+		throw new ApiError(clientMessages.network, 0);
+	}
+	const body = await res.json().catch(() => null);
+	if (!res.ok) {
+		const msg =
+			body && typeof body === 'object' && typeof (body as { error?: unknown }).error === 'string'
+				? (body as { error: string }).error
+				: clientMessages.failed.replace('{status}', String(res.status));
+		const code =
+			body && typeof body === 'object' && typeof (body as { code?: unknown }).code === 'string'
+				? (body as { code: string }).code
+				: undefined;
+		throw new ApiError(msg, res.status, code ? { code } : undefined);
+	}
+	return v.parse(wrapped(ApplianceView), body);
 }

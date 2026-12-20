@@ -15,6 +15,7 @@
 	import {
 		checkForUpdates,
 		errorText,
+		getApplianceState,
 		getConsoleStatus,
 		getInstallStatus,
 		getLastUpdateResult,
@@ -26,6 +27,7 @@
 		installUpdate,
 		rebuildServerBinary,
 		setUpdateChannel,
+		type ApplianceView,
 		type Changes,
 		type Channel,
 		type LastResult,
@@ -35,6 +37,9 @@
 	} from '#lib/api/settings-system.ts';
 	import { formatNumber, formatTime } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import ApplianceOs from '#lib/settings-b/ApplianceOs.svelte';
+	import ApplianceSsh from '#lib/settings-b/ApplianceSsh.svelte';
+	import ApplianceUpdates from '#lib/settings-b/ApplianceUpdates.svelte';
 	import { InstallRun } from '#lib/settings-b/install.svelte.ts';
 	import TabCols from '#lib/settings-b/TabCols.svelte';
 	import UpdateInstall from '#lib/settings-b/UpdateInstall.svelte';
@@ -50,6 +55,7 @@
 		goVersionNumber,
 		hasServerUpdate,
 		installBlocked,
+		isDockerHelper,
 		isDockerMode,
 		preflightNotice,
 		preflightWarningKey,
@@ -95,9 +101,13 @@
 	let preflight = $state.raw<Preflight | null>(null);
 	let serverInfo = $state.raw<ServerInfo | null>(null);
 	let serverInfoFailed = $state(false);
+	let appliance = $state.raw<ApplianceView | null>(null);
 
-	const docker = $derived(isDockerMode(check));
+	const isAppliance = $derived(!!appliance?.appliance);
+	const dockerHelper = $derived(!!appliance?.docker_helper || isDockerHelper(check));
+	const docker = $derived(!dockerHelper && isDockerMode(check));
 	const remoteSha = $derived(phase === 'available' ? (check?.remote_sha ?? null) : null);
+	const availableVersion = $derived(phase === 'available' ? check?.latest_version || null : null);
 	const serverPart = $derived(hasServerUpdate(changes));
 	const notice = $derived(preflightNotice(preflight));
 	const blocked = $derived(installBlocked(preflight));
@@ -280,6 +290,14 @@
 		}
 	}
 
+	async function loadAppliance() {
+		try {
+			appliance = await getApplianceState();
+		} catch {
+			appliance = null;
+		}
+	}
+
 	async function loadLastResult() {
 		try {
 			const r = await getLastUpdateResult();
@@ -323,6 +341,12 @@
 	function startInstall() {
 		confirmInstall = null;
 		if (!remoteSha) return;
+		if (dockerHelper) {
+			void installUpdate(remoteSha, create_backup)
+				.then(() => loadAppliance())
+				.catch((err) => toast.error(errorText(err, t('updates.install_failed'))));
+			return;
+		}
 		const r = new InstallRun({
 			install: installUpdate,
 			status: getInstallStatus,
@@ -355,10 +379,12 @@
 		void loadChannel();
 		void loadBinaryStatus();
 		void loadLastResult();
+		void loadAppliance();
 		return onRefresh(() => {
 			void loadChannel();
 			void loadBinaryStatus();
 			void loadLastResult();
+			void loadAppliance();
 		});
 	});
 
@@ -534,6 +560,13 @@
 								<CodeBlock code="sudo neodesk-setup --update" />
 							</div>
 						{/if}
+						{#if appliance && (appliance.appliance || appliance.docker_helper)}
+							<ApplianceUpdates
+								{appliance}
+								{availableVersion}
+								onupdated={(next) => (appliance = next)}
+							/>
+						{/if}
 						{#if last_result}
 							<Notice tone="danger">
 								<p>
@@ -550,6 +583,10 @@
 							</Notice>
 						{/if}
 					</section>
+					{#if appliance?.appliance}
+						<ApplianceSsh {appliance} onupdated={(next) => (appliance = next)} />
+						<ApplianceOs {appliance} onupdated={(next) => (appliance = next)} />
+					{/if}
 
 					{#if phase === 'available'}
 						<section class="section" id="update-details-section" aria-labelledby="update-available-heading">
@@ -622,9 +659,11 @@
 								{/if}
 							{/if}
 							<div class="form-column stack">
-								<!-- Docker installs update on the host: no install, backup or restart here (BUGS L407) -->
+								<!-- Docker installs without the host updater update on the host (BUGS L407) -->
 								{#if docker}
 									<p class="hint">{t('settings.updates_tab.docker_install_note')}</p>
+								{:else if isAppliance}
+									<!-- VM appliance installs go through ApplianceUpdates with signed tar bundle + step-up -->
 								{:else}
 									<Checkbox
 										id="update-backup-toggle"

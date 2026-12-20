@@ -30,11 +30,17 @@ export function channelSourceKey(channel: Pick<Channel, 'channel'>): string {
 		: 'settings.updates_tab.channel_source_stable';
 }
 
-/** Docker image installs update on the host, not from the page */
+/** Docker image installs without the host updater update on the host, not from the page */
 export function isDockerMode(
-	check: Pick<UpdateCheck, 'deployment_mode' | 'docker_image_mode'> | null
+	check: Pick<UpdateCheck, 'deployment_mode' | 'docker_image_mode' | 'docker_helper'> | null
 ): boolean {
-	return !!check && (check.deployment_mode === 'docker-image' || !!check.docker_image_mode);
+	if (!check || check.docker_helper) return false;
+	return check.deployment_mode === 'docker-image' || !!check.docker_image_mode;
+}
+
+/** Docker Compose install wired to the host updater service (no docker.sock in container) */
+export function isDockerHelper(check: Pick<UpdateCheck, 'docker_helper'> | null): boolean {
+	return !!check?.docker_helper;
 }
 
 /** What a check found */
