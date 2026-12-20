@@ -752,7 +752,12 @@ repair_management_permissions() {
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
         chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+        else
+            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        fi
     fi
     if [ -d "$RUSTDESK_PATH" ]; then
         set_server_folder_permissions
@@ -3025,13 +3030,24 @@ auto_detect_paths() {
         fi
     fi
 
-    # The server's unit names the console's env file
+    # The server's unit names the console's env file (only treat its parent as
+    # CONSOLE_PATH when the file is named .env; appliance installs keep the
+    # config at /etc/neodesk/neodesk.env with /opt/NeoDeskConsole/.env linked to it).
     if [ -z "$CONSOLE_PATH" ] && is_go_only_install; then
         local env_from_unit
         env_from_unit=$(unit_env_value "$SERVER_UNIT" NEODESK_ENV_FILE)
         if [ -n "$env_from_unit" ] && [ -f "$env_from_unit" ]; then
-            CONSOLE_PATH=$(dirname "$env_from_unit")
-            print_success "Detected the console folder: $CONSOLE_PATH"
+            if [ "$(basename "$env_from_unit")" = ".env" ]; then
+                CONSOLE_PATH=$(dirname "$env_from_unit")
+                print_success "Detected the console folder: $CONSOLE_PATH"
+            else
+                local dir_from_env
+                dir_from_env=$(env_file_value "$env_from_unit" CONSOLE_DIR)
+                if [ -n "$dir_from_env" ] && [ -d "$dir_from_env" ] && [ -f "$dir_from_env/.env" ]; then
+                    CONSOLE_PATH="$dir_from_env"
+                    print_success "Detected the console folder: $CONSOLE_PATH"
+                fi
+            fi
         fi
     fi
 
@@ -4985,6 +5001,7 @@ setup_console_home() {
         _upsert_env_line "$app_env" GO_API_HOST 127.0.0.1
         _upsert_env_line "$app_env" NEODESK_APPLIANCE true
         _upsert_env_line "$app_env" NEODESK_SETUP_CODE_FILE /etc/neodesk/setup-code
+        _upsert_env_line "$app_env" CONSOLE_DIR "$CONSOLE_PATH"
         _upsert_env_line "$app_env" SSL_CERT_PATH "$RUSTDESK_PATH/ssl/neodesk.crt"
         _upsert_env_line "$app_env" SSL_KEY_PATH "$RUSTDESK_PATH/ssl/neodesk.key"
         _upsert_env_line "$app_env" DEFAULT_ADMIN_PASSWORD ""
@@ -5653,24 +5670,31 @@ setup_services() {
 
     # Relay address: RELAY_SERVERS, else the address the install had, else
     # the mode (auto = public IP, local = LAN IP), asked for in an
-    # interactive run
-    local server_ip relay_mode="$RELAY_MODE" kept_relay=""
-    if [ -z "${RELAY_SERVERS:-}" ] && [ "${RELAY_MODE_SET:-}" != true ]; then
-        kept_relay=$(kept_relay_address)
-        if [ -n "$kept_relay" ]; then
-            RELAY_SERVERS="$kept_relay"
-            print_info "Keeping the relay address the install had: $kept_relay (another: --relay-servers ADDRESS or --relay-mode)"
+    # interactive run. Appliance images skip host-IP detection so no build
+    # machine address is baked into neodesk-server.service.
+    local server_ip="" relay_mode="$RELAY_MODE" kept_relay="" relay_arg=""
+    if [ "$APPLIANCE_MODE" = true ]; then
+        resolve_connection_mode_env
+        print_info "Appliance mode: skipping build-host relay IP detection"
+    else
+        if [ -z "${RELAY_SERVERS:-}" ] && [ "${RELAY_MODE_SET:-}" != true ]; then
+            kept_relay=$(kept_relay_address)
+            if [ -n "$kept_relay" ]; then
+                RELAY_SERVERS="$kept_relay"
+                print_info "Keeping the relay address the install had: $kept_relay (another: --relay-servers ADDRESS or --relay-mode)"
+            fi
         fi
-    fi
-    ask_relay_address
+        ask_relay_address
 
-    server_ip=$(resolve_relay_ip)
-    resolve_connection_mode_env
-    [ -n "${RELAY_SERVERS:-}" ] && relay_mode=fixed
-    [ -n "$kept_relay" ] && relay_mode=kept
-    print_info "Relay server IP: $server_ip (mode: $relay_mode)"
-    set_panel_public_host "${SSL_DOMAIN:-$server_ip}"
-    [ -f "$CONSOLE_PATH/.env" ] && _upsert_env_line "$CONSOLE_PATH/.env" RELAY_SERVERS "$server_ip"
+        server_ip=$(resolve_relay_ip)
+        resolve_connection_mode_env
+        [ -n "${RELAY_SERVERS:-}" ] && relay_mode=fixed
+        [ -n "$kept_relay" ] && relay_mode=kept
+        print_info "Relay server IP: $server_ip (mode: $relay_mode)"
+        set_panel_public_host "${SSL_DOMAIN:-$server_ip}"
+        [ -f "$CONSOLE_PATH/.env" ] && _upsert_env_line "$CONSOLE_PATH/.env" RELAY_SERVERS "$server_ip"
+        relay_arg=" -relay-servers $server_ip"
+    fi
 
     local signal_rate_limit="${SIGNAL_RATE_LIMIT_PER_IP:-20}"
     if ! [[ "$signal_rate_limit" =~ ^[0-9]+$ ]]; then
@@ -5692,7 +5716,7 @@ setup_services() {
         chmod 600 "$RUSTDESK_PATH/.api_key"
     fi
 
-    write_server_unit "-mode all -relay-servers $server_ip -key-file $RUSTDESK_PATH/id_ed25519 -api-port ${GO_API_PORT:-21114} -signal-rate-limit-per-ip $signal_rate_limit$tls_arg" \
+    write_server_unit "-mode all${relay_arg} -key-file $RUSTDESK_PATH/id_ed25519 -api-port ${GO_API_PORT:-21114} -signal-rate-limit-per-ip $signal_rate_limit$tls_arg" \
         "$CONNECTION_MODE_ENV_BLOCK"
     write_offsite_units
     remove_retired_units
@@ -6097,6 +6121,7 @@ print_install_summary() {
 forget_first_admin_password() {
     local f
     for f in "$CONSOLE_PATH/.env" "$CONSOLE_PATH"/.env.pre-go*; do
+        [ -L "$f" ] && f="$(readlink -f "$f")"
         [ -f "$f" ] || continue
         if grep -q '^DEFAULT_ADMIN_PASSWORD=.' "$f" || grep -q '^INIT_ADMIN_PASS=' "$f"; then
             sed -i -e 's/^DEFAULT_ADMIN_PASSWORD=.*/DEFAULT_ADMIN_PASSWORD=/' -e '/^INIT_ADMIN_PASS=/d' "$f"
@@ -6714,7 +6739,12 @@ repair_permissions() {
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
         chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+        else
+            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+        fi
     fi
     set_server_folder_permissions
     repair_https_stuck_state yes

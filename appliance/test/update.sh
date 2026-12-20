@@ -116,6 +116,7 @@ sign_in
 pass "admin signs in with same password after rollback"
 
 step "Uploading good bundle ($new) and watching live progress"
+prev_at=$(sed -n 's/.*"at":"\([^"]*\)".*/\1/p' <<<"$(appliance_view 2>/dev/null || true)")
 c=$(upload "$good")
 [ "$c" = 202 ] || fail "good upload answered $c: $(cat "$work/answer")"
 started=$(date +%s)
@@ -124,8 +125,16 @@ while ! runs "$new"; do
 	if s=$(appliance_view 2>/dev/null); then
 		st=$(sed -n 's/.*"step":"\([a-z_]*\)".*/\1/p' <<<"$s")
 		[ -z "$st" ] || [[ " $seen " == *" $st "* ]] || seen+=" $st"
+		if [[ "$s" != *'"progress":{'* ]]; then
+			cur_at=$(sed -n 's/.*"at":"\([^"]*\)".*/\1/p' <<<"$s")
+			if [ -n "$cur_at" ] && [ "$cur_at" != "$prev_at" ]; then
+				if [[ "$s" == *'"outcome":"rolled_back"'* ]] || [[ "$s" == *'"outcome":"failed"'* ]]; then
+					fail "$new update ended early after $(($(date +%s) - started))s (steps seen:$seen): $s"
+				fi
+			fi
+		fi
 	fi
-	[ $(($(date +%s) - started)) -lt 900 ] || fail "$new did not answer within 15m; steps seen:$seen"
+	[ $(($(date +%s) - started)) -lt 900 ] || fail "$new did not answer within 15m; steps seen:$seen; last view: $(appliance_view 2>/dev/null || true)"
 	kill -0 "$pid" 2>/dev/null || fail "VM stopped"
 	sleep 1
 done
