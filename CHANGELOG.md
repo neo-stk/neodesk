@@ -5,6 +5,18 @@
 
 ---
 
+## [4.2.0] — 2026-12-20
+
+### Added
+- Pre-built Debian 13 VM appliance images in four formats (`qcow2` for Proxmox/KVM, `ova` for VMware/VirtualBox, `vhdx.zip` for Hyper-V, and `raw.xz`) alongside a signed update bundle (`neodesk-appliance-4.2.0-linux-amd64.tar`) and package manifest (#987, #1181).
+- Multilingual no-shell `tty1` console menu for the VM appliance, HTTPS-only port 443 setup with nginx, SSH toggle with public keys, nightly Debian security update window, Admin Home health checks, and one-click updates with automatic rollback and Go back (#987, #1181).
+- Safe one-click browser updates and Go back for Docker Compose installs via host systemd units without mounting `/var/run/docker.sock`, plus CLI rollback (`neodesk-docker.sh rollback --yes`) (#1181).
+
+### Fixed
+- Propagate binary `ldflags` version into the console configuration and detect the appliance console folder while preserving environment file permissions on update (#1181).
+
+---
+
 ## [4.1.0] — 2026-12-19
 
 ### Added
@@ -1073,3 +1085,4 @@ Second release candidate, and the first as NeoDesk.
 [4.0.0-rc.3]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.2...v4.0.0-rc.3
 [4.0.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.3...v4.0.0
 [4.1.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.1-dev.11...v4.1.0
+[4.2.0]: https://github.com/neodeskapp/neodesk/compare/v4.1.0...v4.2.0
