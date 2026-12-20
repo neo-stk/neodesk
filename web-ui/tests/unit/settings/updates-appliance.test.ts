@@ -137,9 +137,7 @@ describe('UpdatesTab in Docker helper, raw Docker, and VM appliance modes', () =
 		mocks.check = baseCheck({ docker_helper: true });
 
 		render(UpdatesTab);
-		await waitFor(() =>
-			expect(screen.getByText('updates.appliance.docker_helper_hint')).toBeInTheDocument()
-		);
+		await waitFor(() => expect(screen.getByText('updates.appliance.docker_helper_hint')).toBeInTheDocument());
 		expect(screen.getByRole('button', { name: /updates\.appliance\.go_back/ })).toBeInTheDocument();
 
 		await userEvent.click(screen.getByRole('button', { name: 'updates.check_now' }));

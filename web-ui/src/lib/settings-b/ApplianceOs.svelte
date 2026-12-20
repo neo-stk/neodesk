@@ -211,7 +211,13 @@
 			/>
 
 			<div class="settings-inline-controls">
-				<Button id="appliance-os-save-btn" type="submit" variant="primary" busy={saving} disabled={!dirty || saving}>
+				<Button
+					id="appliance-os-save-btn"
+					type="submit"
+					variant="primary"
+					busy={saving}
+					disabled={!dirty || saving}
+				>
 					{t('updates.appliance.os_save')}
 				</Button>
 				{#if os.status?.restart_needed}
@@ -234,7 +240,10 @@
 {/if}
 
 {#if askRestart}
-	<Dialog title={t('updates.appliance.os_restart_now_title')} onclose={() => !restarting && (askRestart = false)}>
+	<Dialog
+		title={t('updates.appliance.os_restart_now_title')}
+		onclose={() => !restarting && (askRestart = false)}
+	>
 		<form id="appliance-os-restart-form" class="dialog-form" onsubmit={submitRestart}>
 			<p>{t('updates.appliance.os_restart_now_message')}</p>
 			{#if restartError}

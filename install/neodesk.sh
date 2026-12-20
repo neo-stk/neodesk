@@ -1684,6 +1684,7 @@ set_panel_http_port() {
 
 _upsert_env_line() {
     local file="$1" key="$2" value="$3"
+    [ -L "$file" ] && file="$(readlink -f "$file")"
     [ -f "$file" ] || touch "$file"
     if grep -q "^${key}=" "$file" 2>/dev/null; then
         sed -i "s|^${key}=.*|${key}=${value}|" "$file"
@@ -1694,6 +1695,7 @@ _upsert_env_line() {
 
 _remove_env_line() {
     local file="$1" key="$2"
+    [ -L "$file" ] && file="$(readlink -f "$file")"
     [ -f "$file" ] && sed -i "/^${key}=/d" "$file"
 }
 
@@ -4975,6 +4977,7 @@ setup_console_home() {
     merge_console_env "$is_fresh" || return 1
     if [ "$APPLIANCE_MODE" = true ]; then
         local app_env="/etc/neodesk/neodesk.env"
+        _upsert_env_line "$app_env" HOST 0.0.0.0
         _upsert_env_line "$app_env" HTTPS_ENABLED true
         _upsert_env_line "$app_env" HTTPS_PORT 443
         _upsert_env_line "$app_env" CONSOLE_PORT 80
@@ -5016,7 +5019,12 @@ CREDEOF
     own_by_service_user "$CONSOLE_PATH"
     chmod 750 "$CONSOLE_PATH"
     chmod 700 "$CONSOLE_PATH/data"
-    chmod 600 "$CONSOLE_PATH/.env"
+    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+        chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+        chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+    else
+        chmod 600 "$CONSOLE_PATH/.env"
+    fi
     if [ -f "$CONSOLE_PATH/data/.admin_credentials" ]; then
         chown root:root "$CONSOLE_PATH/data/.admin_credentials"
         chmod 600 "$CONSOLE_PATH/data/.admin_credentials"
@@ -5151,6 +5159,7 @@ generate_ssl_certificates() {
         # HTTPS for the web console (5443, a redirect on its HTTP port) and
         # the client API port
         local env_file="$CONSOLE_PATH/.env"
+        [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
         if [ -f "$env_file" ]; then
             sed -i "s|^HTTPS_ENABLED=.*|HTTPS_ENABLED=true|" "$env_file"
             sed -i "s|^SSL_CERT_PATH=.*|SSL_CERT_PATH=$ssl_dir/neodesk.crt|" "$env_file"
@@ -6276,6 +6285,7 @@ read_update_github_branch_from_env() {
 write_update_github_branch_to_env() {
     local branch="$1"
     local env_file="${CONSOLE_PATH:-}/.env"
+    [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
     if [ -z "$CONSOLE_PATH" ]; then
         print_error "Console path unknown — cannot save update channel"
         return 1

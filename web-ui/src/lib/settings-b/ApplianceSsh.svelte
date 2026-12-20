@@ -32,6 +32,8 @@
 	const needsPassword = $derived(appliance.step_up?.password !== false);
 	const needsCode = $derived(!!appliance.step_up?.code);
 
+	const SSH_KEY_EXAMPLE = 'ssh-ed25519 AAAAC3Nza… you@laptop';
+
 	let keys = $state('');
 	let busy = $state(false);
 	let pendingEnable = $state<boolean | null>(null);
@@ -78,7 +80,9 @@
 </script>
 
 {#snippet stateText()}
-	{ssh?.enabled ? t('updates.appliance.ssh_on_for', { user: ssh.user || 'admin' }) : t('updates.appliance.ssh_off')}
+	{ssh?.enabled
+		? t('updates.appliance.ssh_on_for', { user: ssh.user || 'admin' })
+		: t('updates.appliance.ssh_off')}
 {/snippet}
 {#snippet keyList()}
 	<span class="key-list">
@@ -123,7 +127,7 @@
 						rows={3}
 						spellcheck={false}
 						autocomplete="off"
-						placeholder="ssh-ed25519 AAAAC3Nza… you@laptop"
+						placeholder={SSH_KEY_EXAMPLE}
 						bind:value={keys}
 					/>
 				{/snippet}

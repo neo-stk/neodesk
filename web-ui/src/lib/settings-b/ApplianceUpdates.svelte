@@ -59,7 +59,13 @@
 			getApplianceState()
 				.then((next) => {
 					onupdated(next);
-					if (next.version && startVersion && next.version !== startVersion && !next.progress && !next.request_waiting) {
+					if (
+						next.version &&
+						startVersion &&
+						next.version !== startVersion &&
+						!next.progress &&
+						!next.request_waiting
+					) {
 						location.reload();
 					}
 				})
@@ -126,7 +132,10 @@
 	);
 
 	function openDialog(
-		action: { kind: 'install'; version: string } | { kind: 'go_back'; version: string } | { kind: 'upload'; file: File }
+		action:
+			| { kind: 'install'; version: string }
+			| { kind: 'go_back'; version: string }
+			| { kind: 'upload'; file: File }
 	) {
 		confirmPassword = '';
 		confirmCode = '';
@@ -251,11 +260,7 @@
 					class="sr-only"
 					onchange={onPickFile}
 				/>
-				<Button
-					id="appliance-upload-btn"
-					disabled={inProgress || busy}
-					onclick={() => uploadInput?.click()}
-				>
+				<Button id="appliance-upload-btn" disabled={inProgress || busy} onclick={() => uploadInput?.click()}>
 					{t('updates.appliance.upload')}
 				</Button>
 			{/if}
@@ -279,9 +284,7 @@
 			? t('updates.appliance.go_back_message', { version: pendingAction.version })
 			: t('updates.appliance.install_message')}
 	{@const submitLabel =
-		pendingAction.kind === 'go_back'
-			? t('updates.appliance.go_back_confirm')
-			: t('updates.install')}
+		pendingAction.kind === 'go_back' ? t('updates.appliance.go_back_confirm') : t('updates.install')}
 	<Dialog {title} onclose={() => !busy && (pendingAction = null)}>
 		<form id="appliance-confirm-form" class="dialog-form" onsubmit={submitDialog}>
 			<p>{message}</p>

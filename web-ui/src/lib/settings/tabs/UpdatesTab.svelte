@@ -561,11 +561,7 @@
 							</div>
 						{/if}
 						{#if appliance && (appliance.appliance || appliance.docker_helper)}
-							<ApplianceUpdates
-								{appliance}
-								{availableVersion}
-								onupdated={(next) => (appliance = next)}
-							/>
+							<ApplianceUpdates {appliance} {availableVersion} onupdated={(next) => (appliance = next)} />
 						{/if}
 						{#if last_result}
 							<Notice tone="danger">

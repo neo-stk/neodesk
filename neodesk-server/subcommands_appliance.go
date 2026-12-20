@@ -285,12 +285,13 @@ func restoreApplianceRollbackSnapshot(ctx context.Context, cfg *consoleconfig.Co
 					_ = copyFileExact(snapDB+suffix, meta.DBPath+suffix, 0o640)
 				}
 			}
-			// Preserve ownership of the restored DB files for the neodesk user.
-			if dirInfo, err := os.Stat(filepath.Dir(meta.DBPath)); err == nil {
-				_ = exec.CommandContext(ctx, "chown", "--reference="+filepath.Dir(meta.DBPath), meta.DBPath).Run()
-				_ = dirInfo
+			// Preserve ownership of all restored SQLite files for the neodesk user.
+			for _, suffix := range []string{"", "-wal", "-shm"} {
+				p := meta.DBPath + suffix
+				if _, err := os.Stat(p); err == nil {
+					_ = exec.CommandContext(ctx, "chown", "neodesk:neodesk", p).Run()
+				}
 			}
-			_ = exec.CommandContext(ctx, "chown", "-R", "neodesk:neodesk", meta.DBPath).Run()
 		}
 	}
 

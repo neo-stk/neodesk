@@ -798,7 +798,11 @@ export function saveApplianceSSH(enabled: boolean, keys: string, proof: StepUpPr
 	});
 }
 
-export function saveApplianceOS(settings: { window_start_hours: number; window_hours: number; restart: boolean }) {
+export function saveApplianceOS(settings: {
+	window_start_hours: number;
+	window_hours: number;
+	restart: boolean;
+}) {
 	return api(wrapped(ApplianceView), '/api/settings/updates/appliance/os', {
 		method: 'PUT',
 		body: settings

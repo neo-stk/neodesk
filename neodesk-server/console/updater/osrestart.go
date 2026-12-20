@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
 const (
@@ -53,7 +55,7 @@ func (a OSAccess) RestartIfDue(ctx context.Context, ownDir, dataDir string) (Res
 	}
 	loc := a.Loc
 	if loc == nil {
-		loc = time.Local
+		loc = serverzone.Location()
 	}
 	if !s.InWindow(a.now().In(loc)) {
 		return "a restart is needed and waits for the update window", nil

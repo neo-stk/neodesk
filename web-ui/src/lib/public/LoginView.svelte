@@ -104,6 +104,7 @@
 	let setupUsername = $state('admin');
 	let setupPassword = $state('');
 	let setupConfirm = $state('');
+	const SETUP_CODE_FORMAT = 'XXXX-XXXX';
 	let setupCode = $state('');
 	let setupCodeInput = $state<HTMLInputElement | null>(null);
 	/** The browser can use passkeys on this page */
@@ -594,7 +595,7 @@
 								autocomplete="off"
 								autocapitalize="characters"
 								spellcheck="false"
-								placeholder="XXXX-XXXX-XXXX"
+								placeholder={SETUP_CODE_FORMAT}
 								required
 								bind:value={setupCode}
 								bind:element={setupCodeInput}
