@@ -13,33 +13,30 @@ const tabs = entryTabs;
 test.describe('as a super admin', () => {
 	test.use({ role: 'super_admin' });
 
-	test('one entry under Manage, eight tabs, the Add a computer button stays on All devices', async ({
+	test('one entry under Manage, five tabs, the Add a computer button stays on All devices', async ({
 		page
 	}) => {
 		await page.goto(`${UI}/devices`);
 		await expect(page.locator('main').getByRole('button', { name: 'Add a computer' })).toBeVisible();
 		await page.locator('.rail').getByRole('link', { name: 'Manage' }).click();
 		const nav = page.locator('.area-nav');
-		await expect(nav.getByRole('link', { name: 'Install' })).toHaveAttribute(
+		await expect(nav.getByRole('link', { name: 'Add devices' })).toHaveAttribute(
 			'href',
 			/\/devices\/add\?tab=invites$/
 		);
 		for (const gone of ['/keys', '/tokens', '/pairing', '/agents', '/?activateAgent=1'])
 			await expect(nav.locator(`a[href$="${gone}"]`), gone).toHaveCount(0);
 
-		await nav.getByRole('link', { name: 'Install' }).click();
-		await expectPlace(page, 'Install', 'Install links');
+		await nav.getByRole('link', { name: 'Add devices' }).click();
+		await expectPlace(page, 'Add devices', 'Quick setup');
 		await expect(tabs(page)).toHaveText([
-			'Install links',
-			'Device tokens',
-			'Pairing codes',
+			'Quick setup',
+			'Tokens & codes',
 			'Companion',
-			'Silent install',
-			'Server',
-			'Manual setup',
-			'Joining rules'
+			'Servers',
+			'Manual setup'
 		]);
-		await tabs(page).filter({ hasText: 'Device tokens' }).click();
+		await tabs(page).filter({ hasText: 'Tokens & codes' }).click();
 		await expect(page).toHaveURL(/\/devices\/add\?tab=tokens$/);
 		await expect(page.locator('.tokens-page')).toBeVisible();
 	});
@@ -59,22 +56,45 @@ test.describe('as a super admin', () => {
 	});
 
 	test('Silent install: the command appears once a token is entered', async ({ page }) => {
+		await page.route('**/api/panel/companion/setup', async (route) => {
+			const response = await route.fetch();
+			const body = (await response.json()) as { server: Record<string, string>; release: unknown };
+			await route.fulfill({
+				response,
+				json: {
+					...body,
+					release: body.release ?? {
+						tag: 'v1.0.0',
+						packages: [
+							{
+								arch: 'x86_64',
+								name: 'neodesk-companion-x86_64.msi',
+								size_bytes: 1024,
+								download_url: 'https://example.invalid/neodesk-companion-x86_64.msi'
+							}
+						]
+					}
+				}
+			});
+		});
 		await page.goto(`${UI}/devices/add?tab=silent-install`);
-		await expect(page.locator('.silent-install-page')).toBeVisible();
-		await expect(page.locator('.silent-install-props')).toContainText('SERVER');
-		await page.locator('.silent-install-token').fill('0123456789abcdef0123456789abcdef');
-		await expect(page.locator('.silent-install-props')).toContainText('TOKEN');
+		const silent = page.locator('#silent-install');
+		await expect(silent).toBeVisible();
+		await silent.locator('details summary').click();
+		await expect(silent.locator('.silent-install-props')).toContainText('SERVER');
+		await silent.getByLabel('Token').fill('0123456789abcdef0123456789abcdef');
+		await expect(silent.locator('.silent-install-props')).toContainText('TOKEN');
 	});
 
 	test('the old addresses open their tab', async ({ page }) => {
 		for (const [from, tab, body] of [
 			['/keys', 'manual', '.keys-page'],
 			['/tokens', 'tokens', '.tokens-page'],
-			['/pairing', 'pairing', '.pairing-page'],
+			['/pairing', 'tokens', '.pairing-page'],
 			['/agents', 'companion', '.companion-page'],
 			['/generator', 'companion', '.companion-page'],
 			['/devices/add?tab=agents', 'companion', '.companion-page'],
-			['/devices/add?tab=receiver', 'silent-install', '.silent-install-page']
+			['/devices/add?tab=receiver', 'invites', '#silent-install']
 		] as const) {
 			await page.goto(`${UI}${from}`);
 			await expect(page, from).toHaveURL(new RegExp(`/devices/add\\?tab=${tab}$`));
@@ -82,11 +102,11 @@ test.describe('as a super admin', () => {
 		}
 	});
 
-	test('Enter a pairing code opens Pair with code on the Pairing codes tab', async ({ page }) => {
+	test('Enter a pairing code opens Pair with code on the Tokens & codes tab', async ({ page }) => {
 		await page.goto(`${UI}/?activateAgent=1`);
-		await expect(page).toHaveURL(/\/devices\/add\?tab=pairing/);
+		await expect(page).toHaveURL(/\/devices\/add\?tab=tokens/);
 		await expect(page.getByRole('dialog', { name: 'Pairing code' })).toBeVisible();
-		await expect(tabs(page).filter({ hasText: 'Pairing codes' })).toHaveAttribute('aria-current', 'page');
+		await expect(tabs(page).filter({ hasText: 'Tokens & codes' })).toHaveAttribute('aria-current', 'page');
 	});
 });
 

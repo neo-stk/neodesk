@@ -48,6 +48,8 @@ for (const role of ROLES) {
 			// Devices are found with the top bar's search; the page has none of its own
 			await expect(main(page).getByRole('search')).toHaveCount(0);
 			await expect(page.locator('.devices-now')).toHaveCount(can('device.view') ? 1 : 0);
+			// Open the collapsed Manual & RustDesk setup section to check its actions and links
+			await main(page).locator('.client-setup details summary').click();
 			// The Companion pairs with a one-time code; the QR scanner opens from that dialog
 			await expect(main(page).getByRole('button', { name: 'Pair with code' })).toHaveCount(
 				can('enrollment.approve') ? 1 : 0
@@ -120,7 +122,7 @@ for (const role of ROLES) {
 				return;
 			}
 			// The tab title starts with the unread chat count when there is one (A242)
-			await expect(page).toHaveTitle(/^(\(\d+\) )?Pairing codes - Install - /);
+			await expect(page).toHaveTitle(/^(\(\d+\) )?Tokens & codes - Add devices - /);
 			await expect(dialog).toBeVisible();
 			// The client address is filled in; the label is optional
 			await expect(dialog.getByLabel('Server address')).not.toHaveValue('');

@@ -37,9 +37,9 @@
    "body": {
     "kind": "bytes",
     "type": "text/x-shellscript",
-    "length": 2054,
-    "sha256": "76ecf2590f7fdd1eae175958df896424ff39eff072b0018cd85abeec7dd1ecf2",
-    "head": "#!/bin/sh\n# Installs NeoDesk and joins it to <base> with an invite.\n# The script works as long as the invite does.\nset -eu\n\nBASE='<base>'\nCODE='{secret:invite_code}'\n\nif [ \"$(id -u)\" != \"0\" ]; then\n\techo \"Run this as root: curl -fsSL '$BASE/join/$CODE/install.sh' | sudo sh\" >&2\n\texit 1\nfi\n\ncase \"$(u"
+    "length": 4507,
+    "sha256": "0726c35c8aae34ab13848be4d1d7bdf3602487dd954986458a3923bcda359ab8",
+    "head": "#!/bin/sh\n# Installs NeoDesk and joins it to <base> with an invite.\n# The script works as long as the invite does.\nset -eu\n\nBASE='<base>'\nCODE='{secret:invite_code}'\nAPP='companion'\nAPP_QUERY=''\n\nos_name=$(uname -s)\ncase \"$os_name\" in\n\tDarwin)\n\t\tcase \"$(uname -m)\" in\n\tx86_64 | amd64) arch=x64 ;;\n\taa"
    }
   }
  ]

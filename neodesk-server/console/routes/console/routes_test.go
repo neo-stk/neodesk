@@ -664,15 +664,17 @@ func TestBootstrapNavUnderPolicy(t *testing.T) {
 				}{href: e.Href, tabs: tabs}
 			}
 		}
-		// Chat and Sessions lost all their tabs for operator so those entries disappear.
-		for _, gone := range []string{"support/chat", "support/sessions"} {
-			if _, ok := entries[gone]; ok {
-				t.Errorf("%s should be hidden when its section is none", gone)
-			}
+		// Chat lost all its tabs for operator so that entry disappears.
+		if _, ok := entries["support/chat"]; ok {
+			t.Errorf("support/chat should be hidden when its section is none")
 		}
-		// Devices lost All devices, so its href shifts to Address books; Network tools stays its last tab
-		if dev, ok := entries["support/devices"]; !ok || dev.href != "/address-books" || strings.Join(dev.tabs, ",") != "address-books,sites,toolkit" {
-			t.Errorf("support/devices = %+v, want href /address-books and tabs address-books,sites,toolkit", dev)
+		// Sessions lost Remote sessions, so its href shifts to Network tools.
+		if sess, ok := entries["support/sessions"]; !ok || sess.href != "/toolkit" || strings.Join(sess.tabs, ",") != "toolkit" {
+			t.Errorf("support/sessions = %+v, want href /toolkit and tabs toolkit", sess)
+		}
+		// Devices lost All devices, so its href shifts to Address books.
+		if dev, ok := entries["support/devices"]; !ok || dev.href != "/address-books" || strings.Join(dev.tabs, ",") != "address-books,sites" {
+			t.Errorf("support/devices = %+v, want href /address-books and tabs address-books,sites", dev)
 		}
 	})
 }

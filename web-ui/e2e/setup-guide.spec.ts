@@ -93,6 +93,7 @@ const guide = (page: Page) =>
 const step = (page: Page, id: string) => guide(page).locator(`li[data-step="${id}"]`);
 
 async function expandGuide(page: Page): Promise<void> {
+	await expect(guide(page)).toBeVisible({ timeout: 20_000 });
 	const details = guide(page).locator('details');
 	if ((await details.count()) && (await details.getAttribute('open')) === null) {
 		await details.locator('summary').click();
