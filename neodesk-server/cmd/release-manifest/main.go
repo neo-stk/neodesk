@@ -31,6 +31,7 @@ package main
 
 import (
 	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
@@ -56,6 +57,12 @@ var reBinary = regexp.MustCompile(`^neodesk-server-([a-z0-9]+)-([a-z0-9]+)(\.exe
 // reSource is the source archive of scripts/source-archive.sh.
 var reSource = regexp.MustCompile(`^neodesk-[0-9][0-9A-Za-z.+-]*-source\.tar\.gz$`)
 
+// reVMImage matches the VM appliance image formats and package list.
+var reVMImage = regexp.MustCompile(`^neodesk-[0-9][0-9A-Za-z.+-]*-amd64\.(qcow2|raw\.xz|ova|vhdx\.zip|packages\.txt)$`)
+
+// reApplianceBundle matches signed VM appliance update bundles.
+var reApplianceBundle = regexp.MustCompile(`^neodesk-appliance-[0-9][0-9A-Za-z.+-]*-linux-(amd64|arm64)\.tar$`)
+
 func main() {
 	if err := run(os.Args[1:], os.Getenv, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "release-manifest:", err)
@@ -64,6 +71,18 @@ func main() {
 }
 
 func run(args []string, getenv func(string) string, out io.Writer) error {
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		switch args[0] {
+		case "keygen":
+			return runKeygen(args[1:], out)
+		case "bundle":
+			return runBundle(args[1:], getenv, out)
+		case "bundle-verify":
+			return runBundleVerify(args[1:], out)
+		default:
+			return fmt.Errorf("unknown subcommand %q (expected keygen, bundle, or bundle-verify)", args[0])
+		}
+	}
 	fs := flag.NewFlagSet("release-manifest", flag.ContinueOnError)
 	dir := fs.String("dir", "dist", "folder with the binaries; the files are written there")
 	version := fs.String("version", "", "version of the release, X.Y.Z")
@@ -177,8 +196,12 @@ func releaseFiles(dir string) ([]string, error) {
 		return nil, err
 	}
 	for _, e := range entries {
-		if reSource.MatchString(e.Name()) && e.Type().IsRegular() {
-			names = append(names, e.Name())
+		if !e.Type().IsRegular() {
+			continue
+		}
+		name := e.Name()
+		if reSource.MatchString(name) || reVMImage.MatchString(name) || reApplianceBundle.MatchString(name) {
+			names = append(names, name)
 		}
 	}
 	return names, nil
@@ -332,5 +355,131 @@ func checkRelease(dir, owner, repo, branch, keys string, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "release %s (%s) of %s/%s: %d binaries match, signature: %s\n", m.Version, m.SHA[:7], owner, repo, len(m.Files),
 		map[bool]string{true: "verified", false: "not verified (" + trust.Code + ")"}[trust.Verified])
+	return nil
+}
+
+// runKeygen writes a fresh Ed25519 signing key pair to -out:
+// release-signing-key.pem (PKCS#8 PEM, mode 0600) and release-key.pub (raw
+// 32-byte base64, matching updater.CompiledKeys).
+func runKeygen(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("keygen", flag.ContinueOnError)
+	outDir := fs.String("out", "", "folder for release-signing-key.pem and release-key.pub")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *outDir == "" {
+		return errors.New("-out is required")
+	}
+	if err := os.MkdirAll(*outDir, 0o700); err != nil {
+		return err
+	}
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return err
+	}
+	privPEM, err := updater.PrivateKeyPEM(priv)
+	if err != nil {
+		return err
+	}
+	pubText := updater.PublicKeyBase64(pub) + "\n"
+	keyPath := filepath.Join(*outDir, "release-signing-key.pem")
+	f, err := os.OpenFile(keyPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(privPEM); err != nil {
+		f.Close()
+		_ = os.Remove(keyPath)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(keyPath)
+		return err
+	}
+	pubPath := filepath.Join(*outDir, "release-key.pub")
+	if err := os.WriteFile(pubPath, []byte(pubText), 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "%s\n", strings.TrimSpace(pubText))
+	return nil
+}
+
+// runBundle packs and signs an appliance bundle from -dir into -out using
+// NEODESK_RELEASE_SIGNING_KEY (or RELEASE_SIGNING_KEY as fallback).
+func runBundle(args []string, getenv func(string) string, out io.Writer) error {
+	fs := flag.NewFlagSet("bundle", flag.ContinueOnError)
+	dir := fs.String("dir", "", "staged folder containing install/, dist/, appliance/")
+	version := fs.String("version", "", "release version, e.g. 4.1.0")
+	commit := fs.String("commit", "", "git commit SHA")
+	arch := fs.String("arch", "amd64", "target architecture: amd64 or arm64")
+	outFile := fs.String("out", "", "output tar file path")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *dir == "" || *version == "" || *outFile == "" {
+		return errors.New("-dir, -version, and -out are required")
+	}
+	if *arch != "amd64" && *arch != "arm64" {
+		return fmt.Errorf("-arch %q must be amd64 or arm64", *arch)
+	}
+	rawKey := strings.TrimSpace(getenv("NEODESK_RELEASE_SIGNING_KEY"))
+	if rawKey == "" {
+		rawKey = strings.TrimSpace(getenv("RELEASE_SIGNING_KEY"))
+	}
+	if rawKey == "" {
+		return errors.New("NEODESK_RELEASE_SIGNING_KEY is empty: refusing to build an unsigned bundle")
+	}
+	key, err := privateKey(rawKey)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(*outFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	m := updater.BundleManifestData{
+		Version:   *version,
+		Commit:    *commit,
+		Arch:      *arch,
+		CreatedAt: time.Now().UTC().Truncate(time.Second),
+	}
+	err = updater.WriteBundle(f, *dir, m, key)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		_ = os.Remove(*outFile)
+		return err
+	}
+	fmt.Fprintf(out, "wrote %s (%s, %s)\n", *outFile, *version, *arch)
+	return nil
+}
+
+// runBundleVerify checks a signed appliance bundle's signature, manifest, and
+// member hashes against -key (path or base64 public key) or updater.CompiledKeys.
+func runBundleVerify(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("bundle-verify", flag.ContinueOnError)
+	file := fs.String("file", "", "bundle tar file to verify")
+	arch := fs.String("arch", "", "expected architecture (optional)")
+	keyArg := fs.String("key", "", "public key file or base64 key (default: compiled release keys)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *file == "" {
+		return errors.New("-file is required")
+	}
+	keys := updater.CompiledKeys()
+	if strings.TrimSpace(*keyArg) != "" {
+		raw := strings.TrimSpace(*keyArg)
+		if data, err := os.ReadFile(raw); err == nil {
+			raw = string(data)
+		}
+		keys = updater.ParseKeys(raw)
+	}
+	m, err := updater.CheckBundle(*file, keys, *arch)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "verified %s %s (%s): %d files\n", m.Product, m.Version, m.Arch, len(m.Files))
 	return nil
 }

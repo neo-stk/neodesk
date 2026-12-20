@@ -536,6 +536,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Version:    opts.Version,
 		Commit:     opts.Commit,
 		Docker:     cfg.Docker,
+		Appliance:  cfg.Appliance,
 		Getenv:     getenv,
 		DataBackup: backups,
 		Setting:    readSetting(opts.Store),

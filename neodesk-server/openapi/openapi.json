@@ -64083,6 +64083,262 @@
     "x-command": "neodesk branding theme-apply"
    }
   },
+  "/api/settings/updates/appliance": {
+   "get": {
+    "operationId": "updatesAppliance",
+    "summary": "Show the VM appliance or Docker host updater status",
+    "description": "Reports whether this install is a VM appliance or Docker host-updater deployment, along with live update progress, last outcome, rollback version, disk space, SSH access and OS security update status.",
+    "tags": [
+     "updates"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": []
+     }
+    ],
+    "x-permission": "server.config",
+    "x-command": "neodesk updates appliance"
+   }
+  },
+  "/api/settings/updates/appliance/go-back": {
+   "post": {
+    "operationId": "updatesApplianceGoBack",
+    "summary": "Roll back the VM appliance or Docker Compose install to the previous version",
+    "description": "Requests a rollback to the previous version and pre-update backup. Requires password or second-factor confirmation in a browser session.",
+    "tags": [
+     "updates"
+    ],
+    "responses": {
+     "202": {
+      "description": "Accepted"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "security": [
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config"
+   }
+  },
+  "/api/settings/updates/appliance/install": {
+   "post": {
+    "operationId": "updatesApplianceInstall",
+    "summary": "Install an online update on the VM appliance",
+    "description": "Queues a signed appliance bundle update for the host update service. Requires password or second-factor confirmation in a browser session.",
+    "tags": [
+     "updates"
+    ],
+    "responses": {
+     "202": {
+      "description": "Accepted"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "security": [
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config"
+   }
+  },
+  "/api/settings/updates/appliance/os": {
+   "put": {
+    "operationId": "updatesApplianceOs",
+    "summary": "Configure the VM appliance's nightly OS security update window",
+    "description": "Sets the nightly window start hour (0-23), duration in hours (1-8) and whether to restart automatically when an OS update needs a reboot.",
+    "tags": [
+     "updates"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "window_start_hours": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23
+         },
+         "window_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+         },
+         "restart": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "window_start_hours",
+         "window_hours"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Accepted"
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config",
+    "x-command": "neodesk updates appliance-os"
+   }
+  },
+  "/api/settings/updates/appliance/os/restart": {
+   "post": {
+    "operationId": "updatesApplianceOsRestart",
+    "summary": "Restart the VM appliance now",
+    "description": "Requests an immediate reboot of the VM appliance. Requires password or second-factor confirmation in a browser session.",
+    "tags": [
+     "updates"
+    ],
+    "responses": {
+     "202": {
+      "description": "Accepted"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "security": [
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config"
+   }
+  },
+  "/api/settings/updates/appliance/ssh": {
+   "put": {
+    "operationId": "updatesApplianceSsh",
+    "summary": "Enable or disable VM appliance SSH access and manage authorized keys",
+    "description": "Enables or disables SSH for the admin account and replaces its authorized_keys list. Requires password or second-factor confirmation in a browser session.",
+    "tags": [
+     "updates"
+    ],
+    "responses": {
+     "202": {
+      "description": "Accepted"
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "security": [
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config"
+   }
+  },
+  "/api/settings/updates/appliance/upload": {
+   "post": {
+    "operationId": "updatesApplianceUpload",
+    "summary": "Upload a signed offline VM appliance update bundle",
+    "description": "Verifies and stages an uploaded neodesk-appliance-VERSION-linux-amd64.tar bundle for installation by the host update service. Requires password or second-factor confirmation headers in a browser session.",
+    "tags": [
+     "updates"
+    ],
+    "responses": {
+     "202": {
+      "description": "Accepted"
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "security": [
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config"
+   }
+  },
   "/api/settings/updates/backups": {
    "get": {
     "operationId": "updatesBackups",

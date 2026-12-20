@@ -236,6 +236,10 @@ func (s *Service) EnsureDefaultAdmin(ctx context.Context) (created bool, err err
 	if exist {
 		return false, s.reviewExistingAdmin(ctx, username, password, force)
 	}
+	if s.set.SetupCodeFile != "" && password == "" {
+		s.log.Info("[AUTH] First-run setup code configured — waiting for browser setup to create the first admin")
+		return false, nil
+	}
 
 	known := password != ""
 	// credentialsPath is where a made-up password was written.

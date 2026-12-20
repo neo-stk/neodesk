@@ -92,6 +92,14 @@ var subcommands = map[string]subcommand{
 		usage: wazuhUsage,
 		run:   runWazuh,
 	},
+	"texts": {
+		usage: textsUsage,
+		run:   runTexts,
+	},
+	"appliance": {
+		usage: applianceUsage,
+		run:   runAppliance,
+	},
 	"migrate": {
 		usage: "migrate -mode sqlite2pg|pg2sqlite|rust2go|backup -src X [-dst Y] [-overwrite]   move or back up the database",
 		run: func(args []string, _ io.Reader, stdout, stderr io.Writer) int {

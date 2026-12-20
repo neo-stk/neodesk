@@ -33,6 +33,9 @@ type loginPageAnswer struct {
 	// RememberOff hides "Remember me" when SESSION_REMEMBER_MAX_AGE=0
 	// turned it off; left out while it is on.
 	RememberOff bool `json:"remember_me_off,omitempty"`
+	// SetupNeeded is true only on a fresh VM appliance where
+	// NEODESK_SETUP_CODE_FILE is set and no user account exists yet.
+	SetupNeeded bool `json:"setup_needed,omitempty"`
 }
 
 // loginPage answers GET /api/auth/login-page: what the sign-in page shows
@@ -50,6 +53,10 @@ func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	desktop, _ := kit.Cookie(r, "neodesk_desktop_mode")
 	user := kit.User(r)
+	setupNeeded := false
+	if h.authn != nil {
+		setupNeeded, _ = h.authn.SetupNeeded(ctx)
+	}
 	answer := loginPageAnswer{
 		Success:     true,
 		CSRFToken:   kit.CSRFToken(r),
@@ -61,6 +68,7 @@ func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 		Languages:   languages,
 		Attestation: badge,
 		RememberOff: h.d.Sessions.Policy().RememberMs == 0,
+		SetupNeeded: setupNeeded,
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	kit.JSON(w, r, http.StatusOK, answer)

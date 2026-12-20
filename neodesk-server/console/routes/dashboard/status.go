@@ -41,6 +41,9 @@ type statusData struct {
 	// WazuhAlertImport: an enabled connection imports alerts; said to
 	// accounts with device.security_view or server.config
 	WazuhAlertImport bool `json:"wazuh_alert_import,omitempty"`
+	// ApplianceHealth is populated only on VM appliance installs for admins
+	// with server.config so non-appliance responses stay unchanged.
+	ApplianceHealth *ApplianceHealth `json:"appliance_health,omitempty"`
 }
 
 // serverStatus answers GET /api/server/status: whether the API, the
@@ -91,10 +94,15 @@ func (h *handlers) serverStatus(w http.ResponseWriter, r *http.Request) {
 			wazuhAgentSync, _ = h.d.Wazuh.AgentSyncAvailable(r.Context())
 		}
 	}
+	var applianceHealth *ApplianceHealth
+	if cfg.Appliance && kit.HasPermission(r, "server.config") {
+		applianceHealth = h.applianceHealth(cfg)
+	}
 	kit.OK(w, r, statusData{
 		WazuhAgentSync:         wazuhAgentSync,
 		WazuhVulnerabilitySync: wazuhVulnerabilitySync,
 		WazuhAlertImport:       wazuhAlertImport,
+		ApplianceHealth:        applianceHealth,
 		Backend:                "neodesk",
 		UptimeSeconds:          int64(h.now().Sub(h.started) / time.Second),
 		Hbbs:                   api,

@@ -98,6 +98,8 @@ func (s *Server) loadCertificates() error {
 	if cfg.HTTPS {
 		if cert != nil {
 			s.net.cert = cert
+		} else if cfg.Appliance {
+			return fmt.Errorf("HTTPS is required on the VM appliance, but SSL certificates (%s, %s) were not found", cfg.CertFile, cfg.KeyFile)
 		} else {
 			logging.Logf("console", "WARN: HTTPS enabled but certificates not found/invalid")
 			logging.Logf("console", "WARN: Falling back to HTTP mode")
@@ -180,7 +182,7 @@ func (s *Server) openListeners(ctx context.Context) error {
 		configured := s.deps.ServerInfo.ReadPanelPublicHostValue()
 		host, source := listen.RedirectHost(configured, cfg.Host)
 		plain := listen.PublicHostPage(httpsPort)
-		if source != "fallback" {
+		if source != "fallback" || cfg.Appliance {
 			plain = listen.Redirect(host, httpsPort)
 		}
 		redirect, err := s.serve(ctx, plainPort, "HTTP redirect", plain, nil)
@@ -188,7 +190,7 @@ func (s *Server) openListeners(ctx context.Context) error {
 			return err
 		}
 		s.net.redirectAddr = redirect
-		if _, port, err := net.SplitHostPort(redirect); err == nil && source == "fallback" {
+		if _, port, err := net.SplitHostPort(redirect); err == nil && source == "fallback" && !cfg.Appliance {
 			bound, _ := strconv.Atoi(port)
 			warn("%s", listen.PublicHostWarning(configured, bound))
 		}

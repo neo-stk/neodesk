@@ -32,9 +32,10 @@ const (
 // Config holds all server configuration.
 type Config struct {
 	// Network
-	SignalPort int // UDP+TCP signal port (default 21116)
-	RelayPort  int // TCP relay port (default 21117)
-	APIPort    int // HTTP API / RustDesk client-API port (default 21114, signal_port-2)
+	SignalPort int    // UDP+TCP signal port (default 21116)
+	RelayPort  int    // TCP relay port (default 21117)
+	APIPort    int    // HTTP API / RustDesk client-API port (default 21114, signal_port-2)
+	APIHost    string // Bind host for the HTTP API port (GO_API_HOST; empty listens on all interfaces)
 
 	// Mode
 	Mode string // "all"; the start refuses every other mode
@@ -481,6 +482,9 @@ func (c *Config) LoadEnv() {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.APIPort = n
 		}
+	}
+	if v := strings.TrimSpace(os.Getenv("GO_API_HOST")); v != "" {
+		c.APIHost = v
 	}
 	if v := os.Getenv("MODE"); v != "" {
 		c.Mode = strings.ToLower(v)

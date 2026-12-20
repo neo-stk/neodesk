@@ -67,6 +67,7 @@ var notAPlace = []struct{ key, name, reason string }{
 	{"dashboard.widget.client_setup", "Client setup", "the Client setup card in the list of cards for Home"},
 	{"nav.server_management", "Server management", "a section name of the panel access editor, which keeps its own groups (#1020)"},
 	{"users.access_section_server-management", "Server management", "a section name of the panel access editor, which keeps its own groups (#1020)"},
+	{"users.access_section_server_management", "Server status", "a section name of the panel access editor"},
 	{"nav.security_audit", "Security and audit", "a section name of the panel access editor, which keeps its own groups (#1020)"},
 }
 

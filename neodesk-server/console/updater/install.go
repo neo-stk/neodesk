@@ -97,7 +97,30 @@ func (s *Service) Install(ctx context.Context, o InstallOptions) (any, error) {
 		return nil, errors.New("In-app updates are off when several instances share the installation. Upgrade the release instead: " + s.DockerHint())
 	}
 	if s.ImageMode() {
-		return nil, errors.New("In-app updates are disabled in Docker image deployments. Update containers instead: " + s.DockerHint())
+		if !s.DockerHelperReady() {
+			return nil, errors.New("In-app updates are disabled in Docker image deployments. Update containers instead: " + s.DockerHint())
+		}
+		if s.opts.Commit == "" {
+			return nil, errNoBaseline
+		}
+		rel, err := s.lookupRelease(ctx, "", true)
+		if err != nil {
+			return nil, err
+		}
+		if !shaMatches(o.SHA, rel.Manifest.SHA) {
+			return nil, &RequestError{Status: 409, Message: "The newest release of the update channel is now " + prefix7(rel.Manifest.SHA) + "; check for updates again"}
+		}
+		if shaMatches(s.opts.Commit, rel.Manifest.SHA) {
+			return &NoChange{Applied: []string{}, Message: "No files to update"}, nil
+		}
+		if !rel.Trust.OK {
+			return nil, errors.New(rel.Trust.Reason)
+		}
+		target := rel.Manifest.Version
+		if s.Branch() == BranchDevelopment && rel.Tag == "dev" {
+			target = "dev"
+		}
+		return s.RequestDockerInstall(ctx, target, "")
 	}
 	if !s.busy.CompareAndSwap(false, true) {
 		return nil, ErrBusy

@@ -67,6 +67,13 @@ func Register(d *kit.Deps) {
 	r.Post("/api/settings/updates/restore", h.restore, d.RequireAuth, server)
 	r.Delete("/api/settings/updates/backups/{name}", h.deleteBackup, d.RequireAuth, server)
 	r.Post("/api/settings/updates/backups/prune", h.pruneBackups, d.RequireAuth, server)
+	r.Get("/api/settings/updates/appliance", h.getAppliance, d.RequireAuth, server)
+	r.Post("/api/settings/updates/appliance/install", h.installAppliance, d.RequireAuth, server)
+	r.Post("/api/settings/updates/appliance/upload", h.uploadAppliance, d.RequireAuth, server)
+	r.Post("/api/settings/updates/appliance/go-back", h.goBackAppliance, d.RequireAuth, server)
+	r.Put("/api/settings/updates/appliance/ssh", h.putApplianceSSH, d.RequireAuth, server)
+	r.Put("/api/settings/updates/appliance/os", h.putApplianceOS, d.RequireAuth, server)
+	r.Post("/api/settings/updates/appliance/os/restart", h.restartApplianceOS, d.RequireAuth, server)
 }
 
 // rollbackEnv undoes a saved managed configuration for the restart

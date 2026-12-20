@@ -49,6 +49,16 @@ type Config struct {
 	// DOCKER is on. It moves the default folders.
 	Docker bool
 
+	// Appliance says this install is the NeoDesk VM appliance
+	// (NEODESK_APPLIANCE=true, NEODESK_INSTALL_KIND=appliance, or the
+	// marker file /etc/neodesk/appliance).
+	Appliance bool
+	// SetupCodeFile is the path of the one-time setup code shown on the VM
+	// console screen (NEODESK_SETUP_CODE_FILE). When set and no users exist
+	// yet, the server does not create a default admin automatically; the
+	// browser setup page creates the first admin after checking the code.
+	SetupCodeFile string
+
 	// ConsoleDir is the folder that holds the console's state: its .env
 	// and data/ (CONSOLE_DIR, else the first usual place that has a .env
 	// or the language files of a Node console install, else the first
@@ -345,6 +355,8 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	cfg.SMTPRequireTLS = envvar.SwitchOr(getenv("SMTP_REQUIRE_TLS"), true)
 
 	cfg.DefaultLanguage = orDefault(getenv("DEFAULT_LANGUAGE"), "en")
+	cfg.SetupCodeFile = strings.TrimSpace(getenv("NEODESK_SETUP_CODE_FILE"))
+	cfg.Appliance = resolveAppliance(getenv, p)
 	cfg.DeviceScopeDefault = strings.ToLower(orDefault(getenv("DEVICE_SCOPE_DEFAULT"), "open"))
 	cfg.PanelGroupingNode = strings.ToLower(jsTrim(getenv("BACKEND_PANEL_GROUPING"))) == "node"
 	secret := getenv("PANEL_TRUST_SECRET")
@@ -613,4 +625,19 @@ func jsTrim(s string) string {
 		}
 		return r >= 0x2000 && r <= 0x200A
 	})
+}
+
+const applianceMarkerPath = "/etc/neodesk/appliance"
+
+func resolveAppliance(getenv func(string) string, p probe) bool {
+	switch strings.ToLower(strings.TrimSpace(getenv("NEODESK_APPLIANCE"))) {
+	case "true", "1", "yes", "on":
+		return true
+	case "false", "0", "no", "off":
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(getenv("NEODESK_INSTALL_KIND")), "appliance") {
+		return true
+	}
+	return !p.windows && p.exists(applianceMarkerPath)
 }

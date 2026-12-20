@@ -139,7 +139,7 @@ type dockerRefusal struct {
 // supervisor, ends the process two seconds after the answer.
 func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	u := h.d.Updater
-	if u.ImageMode() {
+	if u.ImageMode() && !u.DockerHelperReady() {
 		send(w, r, http.StatusBadRequest, dockerRefusal{
 			Error:           "In-app updates are disabled in Docker image deployments. Run: " + u.DockerHint(),
 			DockerImageMode: true, DockerUpdate: u.DockerInstructions(),

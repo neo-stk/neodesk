@@ -62,7 +62,7 @@ var sameInLanguage = map[string]map[string]bool{
 		database transport camera code passkeys adapter agent amber app auto client companions monitoring
 		compliance computer computers console container cluster dashboard dashboards debounce desktop
 		direct downloads feedback gateway images indigo label link machine mailbox media metrics
-		node passkey printer protocol scan score services hotfixes slug subnet tag team teams test titanium
+		node passkey printer protocol scan score servers services hotfixes slug subnet tag team teams test titanium
 		toolkit tooltip updates uptime violet workflow workflows`),
 	"sv": wordSet(`status system version text type processor filter support info export format adapter
 		agent app container cyan disk gateway indigo information live media obsidian operator
