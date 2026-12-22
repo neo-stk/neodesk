@@ -56,7 +56,7 @@ type Options struct {
 	// Appliance is set on the NeoDesk VM appliance (NEODESK_APPLIANCE=true
 	// or /etc/neodesk/appliance).
 	Appliance bool
-	// Getenv reads UPDATE_GITHUB_OWNER (neodeskapp), UPDATE_GITHUB_REPO
+	// Getenv reads UPDATE_GITHUB_OWNER (neo-stk), UPDATE_GITHUB_REPO
 	// (neodesk), UPDATE_GITHUB_BRANCH (main), UPDATE_GITHUB_TOKEN or
 	// GITHUB_TOKEN, UPDATE_GITHUB_CACHE_MS (120000), UPDATE_MIN_FREE_MB
 	// (512), UPDATE_MANIFEST_PUBLIC_KEY, UPDATE_REQUIRE_SIGNED_MANIFEST,
@@ -224,9 +224,25 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
+// defaultOwner is the GitHub organization of the releases. formerOwner is
+// its name before it was renamed: settings and the manifests of releases
+// up to 4.2.0 name it, and GitHub answers with links of the new name.
+const (
+	defaultOwner = "neo-stk"
+	formerOwner  = "neodeskapp"
+)
+
+// currentOwner is owner, with the organization's former name replaced.
+func currentOwner(owner string) string {
+	if strings.EqualFold(owner, formerOwner) {
+		return defaultOwner
+	}
+	return owner
+}
+
 // Owner and Repo are the repository releases come from.
 func (s *Service) Owner() string {
-	return firstNonEmpty(s.getenv("UPDATE_GITHUB_OWNER"), "neodeskapp")
+	return currentOwner(firstNonEmpty(s.getenv("UPDATE_GITHUB_OWNER"), defaultOwner))
 }
 
 // Repo is the repository's name.
@@ -296,13 +312,18 @@ type DockerUpdate struct {
 	Layout        string            `json:"layout"`
 }
 
+// image is the published image's name without a tag.
+func (s *Service) image() string {
+	return "ghcr.io/" + strings.ToLower(s.Owner()) + "/neodesk"
+}
+
 // DockerInstructions are the commands and the image for a Docker install.
 // A Docker install with the console runs the one image
 // ghcr.io/<owner>/neodesk, whatever NEODESK_DOCKER_LAYOUT says: the
 // split images are not published.
 func (s *Service) DockerInstructions() DockerUpdate {
 	tag := firstNonEmpty(strings.TrimSpace(s.getenv("NEODESK_IMAGE_TAG")), "latest")
-	owner := strings.ToLower(s.Owner())
+	image := s.image() + ":" + tag
 	if s.opts.Kubernetes {
 		return DockerUpdate{
 			ChannelNote:   "Panel “Update channel” does not change the image. Set image.tag in the Helm values, then upgrade the release.",
@@ -311,7 +332,7 @@ func (s *Service) DockerInstructions() DockerUpdate {
 			UpdateChannel: ChannelOf(s.Branch()),
 			Summary:       "Upgrade the Helm release with the new image tag; Kubernetes replaces the pods one at a time.",
 			Commands:      []string{"helm upgrade neodesk deploy/helm/neodesk --reuse-values --set image.tag=<version>"},
-			Images:        []string{"ghcr.io/" + owner + "/neodesk:" + tag},
+			Images:        []string{image},
 			ComposeHint:   "",
 			Layout:        "kubernetes",
 		}
@@ -323,7 +344,7 @@ func (s *Service) DockerInstructions() DockerUpdate {
 		UpdateChannel: ChannelOf(s.Branch()),
 		Summary:       "Pull and recreate the official all-in-one container image.",
 		Commands:      []string{"docker compose pull", "docker compose up -d"},
-		Images:        []string{"ghcr.io/" + owner + "/neodesk:" + tag},
+		Images:        []string{image},
 		ComposeHint:   "docker-compose.quick.single.yml",
 		Layout:        "single",
 	}

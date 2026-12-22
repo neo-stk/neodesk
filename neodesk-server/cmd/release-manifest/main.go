@@ -88,7 +88,7 @@ func run(args []string, getenv func(string) string, out io.Writer) error {
 	version := fs.String("version", "", "version of the release, X.Y.Z")
 	commit := fs.String("commit", "", "commit the binaries were built from, 40 hex digits")
 	branch := fs.String("branch", "main", "branch of the channel: main (stable) or dev (development)")
-	owner := fs.String("owner", "neodeskapp", "GitHub owner the release is published under")
+	owner := fs.String("owner", "neo-stk", "GitHub owner the release is published under")
 	repo := fs.String("repo", "neodesk", "GitHub repository the release is published in")
 	minRollback := fs.String("min-rollback", "", "oldest version this release can be rolled back to (optional)")
 	created := fs.String("created", "", "time of the release, RFC 3339 (default: now)")

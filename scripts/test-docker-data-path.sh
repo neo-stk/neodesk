@@ -29,7 +29,9 @@ OLD_TAG=3.6.0-rc.4
 # files there any more.
 OLD_RAW_BASE="https://raw.githubusercontent.com/neodeskapp/neodesk/v${OLD_TAG}"
 OLD_MANAGER_URL="$OLD_RAW_BASE/neodesk-docker.sh"
-IMAGE=ghcr.io/neodeskapp/neodesk
+IMAGE=ghcr.io/neo-stk/neodesk
+# The image's name in $OLD_TAG's files, which ghcr.io refuses now
+OLD_IMAGE=ghcr.io/neodeskapp/neodesk
 export NO_COLOR=1 NEODESK_HEALTH_TIMEOUT="${NEODESK_HEALTH_TIMEOUT:-240}"
 
 fail() {
@@ -96,7 +98,10 @@ docker run --rm --entrypoint sh "$IMAGE:local" -c 'test ! -e /opt/rustdesk && te
 
 echo "== an install of $OLD_TAG with data"
 curl -fsSL --retry 3 -o "$WORK/old-docker.sh" "$OLD_MANAGER_URL" || fail "could not download $OLD_MANAGER_URL"
-NEODESK_RAW_BASE="$OLD_RAW_BASE" bash "$WORK/old-docker.sh" install --dir "$DIR" --tag "$OLD_TAG" --relay 127.0.0.1 --yes --no-install-docker \
+docker pull -q "$IMAGE:$OLD_TAG" >/dev/null || fail "could not pull $IMAGE:$OLD_TAG"
+docker tag "$IMAGE:$OLD_TAG" "$OLD_IMAGE:$OLD_TAG"
+docker tag "$IMAGE:local" "$OLD_IMAGE:local"
+NEODESK_RAW_BASE="$OLD_RAW_BASE" bash "$WORK/old-docker.sh" install --dir "$DIR" --tag "$OLD_TAG" --relay 127.0.0.1 --yes --no-install-docker --no-pull \
     > "$WORK/old-install.log" 2>&1 || fail "the install of $OLD_TAG failed: $(tail -n 30 "$WORK/old-install.log")"
 [ "$(data_mount)" = /opt/rustdesk ] || fail "$OLD_TAG mounts its data at $(data_mount)"
 key=$(in_container 'cat /opt/rustdesk/id_ed25519.pub') || fail "$OLD_TAG has no public key"

@@ -30,7 +30,7 @@
 # Admin password:
 #   docker compose exec neodesk neodesk-show-admin-credentials
 #
-# Image: ghcr.io/neodeskapp/neodesk with the tag "latest", the newest
+# Image: ghcr.io/neo-stk/neodesk with the tag "latest", the newest
 # release. Update: docker compose pull && docker compose up -d
 # Pin a release: NEODESK_IMAGE_TAG=<version> in .env. An image of
 # 3.6.0-rc.4 or older keeps its data in /opt/rustdesk: pinned to one, also
@@ -39,7 +39,7 @@
 
 services:
   neodesk:
-    image: ghcr.io/neodeskapp/neodesk:${NEODESK_IMAGE_TAG:-latest}
+    image: ghcr.io/neo-stk/neodesk:${NEODESK_IMAGE_TAG:-latest}
     container_name: neodesk
     hostname: neodesk
     volumes:

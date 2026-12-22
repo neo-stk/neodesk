@@ -111,7 +111,7 @@ docker() {
                 *State.Running*) if [ -f "$TEST_DIR/running" ]; then printf 'true\n'; else printf 'false\n'; fi ;;
                 *working_dir*) cat "$TEST_DIR/dir" 2>/dev/null || printf '%s\n' "$NEODESK_DIR" ;;
                 *config-hash*) printf 'oldhash\n' ;;
-                *Config.Image*) printf 'ghcr.io/neodeskapp/neodesk:latest\n' ;;
+                *Config.Image*) printf 'ghcr.io/neo-stk/neodesk:latest\n' ;;
                 *Image*) cat "$TEST_DIR/current-image" ;;
             esac
             return 0 ;;
@@ -260,6 +260,41 @@ test_no_release_image_runs_dev() (
     rm -rf "$TEST_DIR"
 )
 
+# ghcr.io refuses an expired login also for the public image: that is not
+# a missing image, and the way out is to remove the login.
+test_refused_login_is_said() (
+    load
+    local out
+    if out=$(mgr 'docker() {
+            if [ "$1 ${2:-}" = "compose pull" ]; then echo "error from registry: denied" >&2; return 1; fi
+            command_docker "$@"
+        }
+        COMMAND=install; do_install' 2>&1); then fail "an install with a refused download went on"; fi
+    printf '%s' "$out" | grep -q 'docker logout ghcr.io' || fail "a refused login is not said: $out"
+    if printf '%s' "$out" | grep -q 'was not found'; then fail "a refused login is called a missing image: $out"; fi
+    rm -rf "$TEST_DIR"
+)
+
+# Compose files of releases up to 4.2.0 name the image under the old
+# organization, which ghcr.io refuses: image lines get the new name, also
+# in a file changed by hand and the override; everything else stays.
+test_old_image_name_moves() (
+    load
+    mkdir -p "$NEODESK_DIR"
+    local old='    image: ghcr.io/neodeskapp/neodesk:${NEODESK_IMAGE_TAG:-latest}'
+    local new='    image: ghcr.io/neo-stk/neodesk:${NEODESK_IMAGE_TAG:-latest}'
+    printf 'services:\n  neodesk:\n%s\n    # mine\n' "$old" > "$NEODESK_DIR/docker-compose.yml"
+    printf 'other\n' > "$NEODESK_DIR/.compose.sha256"
+    printf 'services:\n  neodesk:\n    image: "ghcr.io/neodeskapp/neodesk:4.1.0"\n  x:\n    image: ghcr.io/neodeskapp/neodesk-server:1\n' \
+        > "$NEODESK_DIR/docker-compose.override.yml"
+    mgr write_compose_file >/dev/null 2>&1 || fail "the compose file was not written"
+    grep -qxF "$new" "$NEODESK_DIR/docker-compose.yml" || fail "a compose file changed by hand keeps the old image: $(cat "$NEODESK_DIR/docker-compose.yml")"
+    grep -q '# mine' "$NEODESK_DIR/docker-compose.yml" || fail "a compose file changed by hand was replaced"
+    grep -qF 'image: "ghcr.io/neo-stk/neodesk:4.1.0"' "$NEODESK_DIR/docker-compose.override.yml" || fail "the override keeps the old image"
+    grep -qF 'ghcr.io/neodeskapp/neodesk-server:1' "$NEODESK_DIR/docker-compose.override.yml" || fail "another image was renamed"
+    rm -rf "$TEST_DIR"
+)
+
 # An update backs the volumes up, with the container stopped, before the
 # new container starts; when the new image does not get healthy, the
 # previous one runs again.
@@ -309,7 +344,7 @@ test_update_backs_up_the_files_from_before() (
                     printf "sha256:new\n" > "$TEST_DIR/pulled"
                     return 0 ;;
                 "container inspect")
-                    case "$*" in *Config.Image*) printf "ghcr.io/neodeskapp/neodesk:3.6.0-rc.3\n"; return 0 ;; esac ;;
+                    case "$*" in *Config.Image*) printf "ghcr.io/neo-stk/neodesk:3.6.0-rc.3\n"; return 0 ;; esac ;;
             esac
             command_docker "$@"
         }
@@ -323,7 +358,7 @@ test_update_backs_up_the_files_from_before() (
         || fail "the backup's .env is not the one from before the update: $(grep IMAGE_TAG "$backup")"
     cmp -s "${backup%.env}.docker-compose.yml" "$TEST_DIR/compose-before" \
         || fail "the backup's docker-compose.yml is not the one from before the update"
-    grep -qx 'tag sha256:old ghcr.io/neodeskapp/neodesk:3.6.0-rc.3' "$CALLS" \
+    grep -qx 'tag sha256:old ghcr.io/neo-stk/neodesk:3.6.0-rc.3' "$CALLS" \
         || fail "the previous image did not get its own tag back: $(grep '^tag' "$CALLS")"
     if grep -q '^tag .*3\.6\.0-rc\.4' "$CALLS"; then fail "the previous image was tagged as the new release: $(grep '^tag' "$CALLS")"; fi
     cmp -s "$NEODESK_DIR/.env" "$TEST_DIR/env-before" \
@@ -1684,6 +1719,8 @@ test_build_brings_the_kit() (
 test_fresh_install
 test_build_brings_the_kit
 test_no_release_image_runs_dev
+test_refused_login_is_said
+test_old_image_name_moves
 test_update_goes_back_when_unhealthy
 test_update_backs_up_the_files_from_before
 test_data_volume_at_the_neodesk_path

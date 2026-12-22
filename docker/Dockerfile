@@ -4,7 +4,7 @@
 # neodesk-server serves the signal and relay server, the API and the web
 # console (DECISIONS A32). The web app is built into the binary.
 #
-# Published as ghcr.io/neodeskapp/neodesk (install/docker-compose.quick.single.yml
+# Published as ghcr.io/neo-stk/neodesk (install/docker-compose.quick.single.yml
 # runs it). Build it from a checkout instead, from the repository's root:
 #   docker build -f docker/Dockerfile -t neodesk:local .
 #   docker compose -f install/docker-compose.single.yml up -d

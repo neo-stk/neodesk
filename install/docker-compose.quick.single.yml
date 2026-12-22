@@ -22,7 +22,7 @@
 #   docker compose up -d
 #   docker compose exec neodesk neodesk-show-admin-credentials
 #
-# Image: ghcr.io/neodeskapp/neodesk with the tag "latest", the newest
+# Image: ghcr.io/neo-stk/neodesk with the tag "latest", the newest
 # release. Update to the newest release:
 #   docker compose pull && docker compose up -d
 # Pin a release instead: put NEODESK_IMAGE_TAG=<version> (for example
@@ -76,7 +76,7 @@
 
 services:
   neodesk:
-    image: ghcr.io/neodeskapp/neodesk:${NEODESK_IMAGE_TAG:-latest}
+    image: ghcr.io/neo-stk/neodesk:${NEODESK_IMAGE_TAG:-latest}
     container_name: neodesk
     hostname: neodesk
     ports:

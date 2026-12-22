@@ -102,7 +102,7 @@ Which one to pick:
 ### Docker
 
 One container runs the server and the web console from the published image
-`ghcr.io/neodeskapp/neodesk`. The script sets it up in
+`ghcr.io/neo-stk/neodesk`. The script sets it up in
 `/opt/neodesk/docker`, installs Docker when it is missing, and prints the
 admin password at the end:
 

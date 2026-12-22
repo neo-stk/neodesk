@@ -76,7 +76,7 @@ services:
   relay-node:
     # The server-only image (the console is off in it): the same binary,
     # amd64 and arm64
-    image: ghcr.io/neodeskapp/neodesk-server:${NEODESK_IMAGE_TAG:-latest}
+    image: ghcr.io/neo-stk/neodesk-server:${NEODESK_IMAGE_TAG:-latest}
     container_name: neodesk-relay-node
     hostname: neodesk-relay-node
     command: ["/usr/local/bin/neodesk-server", "node"]

@@ -8,7 +8,7 @@
 #
 #   NEODESK_IMAGE_TAG=local bash scripts/test-docker-cli-signin.sh
 #
-# The image ghcr.io/neodeskapp/neodesk:$NEODESK_IMAGE_TAG has to be there
+# The image ghcr.io/neo-stk/neodesk:$NEODESK_IMAGE_TAG has to be there
 # (scripts/build-test-image.sh). It runs install/docker-compose.quick.single.yml
 # with its container and volume names; NEODESK_TEST_OVERRIDE names a
 # compose file read after it, for other names and ports on a machine that
@@ -110,7 +110,7 @@ archive=$(NEODESK_DOCKER_SOURCED=1 NEODESK_DIR="$WORK/install" bash -c '
 [ -s "$archive" ] || fail "no backup archive: $archive"
 # The archive's files belong to the container's users, so a container
 # unpacks and searches it
-found=$(docker run --rm --entrypoint sh -v "$(dirname "$archive"):/in:ro" "ghcr.io/neodeskapp/neodesk:$NEODESK_IMAGE_TAG" -c '
+found=$(docker run --rm --entrypoint sh -v "$(dirname "$archive"):/in:ro" "ghcr.io/neo-stk/neodesk:$NEODESK_IMAGE_TAG" -c '
     mkdir /tmp/r && tar xzf "/in/$1" -C /tmp/r || exit 2
     [ -f /tmp/r/neodesk/db_v2.sqlite3 ] || exit 3
     find /tmp/r -name config.json -path "*neodesk*" -print

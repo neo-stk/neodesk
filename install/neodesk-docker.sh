@@ -4,7 +4,7 @@
 #   NeoDesk Console Manager v4.2.0 (Docker)
 #
 #   Installs, updates and removes NeoDesk on Docker: one container that
-#   runs the published image ghcr.io/neodeskapp/neodesk (signal,
+#   runs the published image ghcr.io/neo-stk/neodesk (signal,
 #   relay, API and the web console), with docker-compose.yml and .env in
 #   one folder (/opt/neodesk/docker).
 #
@@ -32,7 +32,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || pwd)
 # Settings: flags win over these variables, which win over the defaults
 NEODESK_DIR="${NEODESK_DIR:-/opt/neodesk/docker}"
 # The image the compose file runs (a mirror goes into docker-compose.override.yml)
-NEODESK_IMAGE="ghcr.io/neodeskapp/neodesk"
+NEODESK_IMAGE="ghcr.io/neo-stk/neodesk"
+# The image's name in the files of releases up to 4.2.0. ghcr.io refuses
+# it: GitHub does not redirect images when an organization is renamed.
+OLD_IMAGE="ghcr.io/neodeskapp/neodesk"
 NEODESK_IMAGE_TAG_SET="${NEODESK_IMAGE_TAG:-}"
 # The repository whose releases the compose file and this manager come
 # from. RELEASE_BASE_URL names a release folder instead; NEODESK_BRANCH or
@@ -845,7 +848,15 @@ fetch_compose_file() {
                 "Check the internet connection, or run the script from a checkout of the repository." ;;
         esac
     fi
-    grep -q 'ghcr.io/neodeskapp/neodesk' "$1" || die "The downloaded compose file is not NeoDesk's ($from)"
+    use_current_image_name "$1"
+    grep -qF "$NEODESK_IMAGE" "$1" || die "The downloaded compose file is not NeoDesk's ($from)"
+}
+
+# use_current_image_name FILE: the image lines of the compose file FILE
+# that name OLD_IMAGE name NEODESK_IMAGE; the tag and the rest stay
+use_current_image_name() {
+    [ -f "$1" ] && grep -qE "^[[:space:]]*image:.*${OLD_IMAGE}[:@\"'[:space:]]" "$1" || return 0
+    sed -i -E "/^[[:space:]]*image:/s#${OLD_IMAGE}([:@\"'[:space:]])#${NEODESK_IMAGE}\\1#" "$1" || die "Could not rewrite $1"
 }
 
 # note_console_port_move MOVED: after the update of an install that ran on
@@ -912,6 +923,7 @@ write_compose_file() {
     record="$NEODESK_DIR/.compose.sha256"
     new="$dest.new.$$"
     fetch_compose_file "$new"
+    use_current_image_name "$NEODESK_DIR/docker-compose.override.yml"
     if [ -f "$dest" ]; then
         if [ -f "$record" ] && [ "$(sha_of "$dest")" != "$(cat "$record")" ]; then
             if cmp -s "$dest" "$new"; then
@@ -920,6 +932,7 @@ write_compose_file() {
                 mv "$new" "$dest.new"
                 warn "docker-compose.yml was changed by hand, so it stays. The release's file is $dest.new."
                 warn "Keep your own changes in docker-compose.override.yml next to it; Docker Compose reads it as well."
+                use_current_image_name "$dest"
             fi
             return 0
         fi
@@ -1270,7 +1283,15 @@ pull_image() {
         out=$(compose pull --quiet neodesk 2>&1) || ok=false
     fi
     if [ "$ok" = false ]; then
-        if printf '%s' "$out" | grep -qiE 'manifest unknown|not found|denied|unauthorized'; then
+        # The image is public, so a refusal is about the login Docker sends:
+        # ghcr.io refuses an expired or wrong one also for public images
+        if printf '%s' "$out" | grep -qiE 'denied|unauthorized|forbidden'; then
+            printf '%s\n' "$out" >&2
+            die "ghcr.io refused the download of $(image_ref) (output above)." \
+                "The image needs no login. An expired login saved in Docker causes this: remove it, then run this again:" \
+                "  $([ "$(id -u)" != 0 ] || printf 'sudo ')docker logout ghcr.io"
+        fi
+        if printf '%s' "$out" | grep -qiE 'manifest unknown|not found'; then
             die "The image $(image_ref) was not found on ghcr.io." \
                 "Check the tag (--tag, NEODESK_IMAGE_TAG in $(env_file)); latest is the newest release." \
                 "Or build it from a checkout of the repository: sudo bash <checkout>/install/neodesk-docker.sh --build"

@@ -72,7 +72,7 @@ function baseCheck(over: Partial<UpdateCheck> = {}): UpdateCheck {
 		docker_helper: false,
 		docker_update: {
 			commands: ['docker compose pull', 'docker compose up -d'],
-			images: ['ghcr.io/neodeskapp/neodesk:4.2.0']
+			images: ['ghcr.io/neo-stk/neodesk:4.2.0']
 		},
 		...over
 	};

@@ -107,7 +107,7 @@ func ParseManifest(data []byte, rules ManifestRules) (*Manifest, error) {
 		return nil, refuseManifest("min_rollback_version %q is not X.Y.Z", m.MinRollbackVersion)
 	case !reCommit.MatchString(m.SHA):
 		return nil, refuseManifest("sha is not a commit of 40 hex digits")
-	case !reOwnerRepo.MatchString(m.Owner) || !strings.EqualFold(m.Owner, rules.Owner):
+	case !reOwnerRepo.MatchString(m.Owner) || !strings.EqualFold(currentOwner(m.Owner), currentOwner(rules.Owner)):
 		return nil, refuseManifest("owner %q is not %s", m.Owner, rules.Owner)
 	case !reOwnerRepo.MatchString(m.Repo) || !strings.EqualFold(m.Repo, rules.Repo):
 		return nil, refuseManifest("repo %q is not %s", m.Repo, rules.Repo)

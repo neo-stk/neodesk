@@ -8,7 +8,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/neodeskapp/neodesk
+  repository: ghcr.io/neo-stk/neodesk
   # "latest" is the newest release, "dev" the newest development build.
   tag: latest
   pullPolicy: IfNotPresent

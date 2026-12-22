@@ -497,7 +497,7 @@ jobs:
         if: ${{ inputs.image_tag }}
         run: |
           set -euo pipefail
-          image="ghcr.io/neodeskapp/neodesk:$NEODESK_IMAGE_TAG"
+          image="ghcr.io/neo-stk/neodesk:$NEODESK_IMAGE_TAG"
           docker pull -q "$image"
           revision=$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
           [ -n "$revision" ] || { echo "$image names no revision"; exit 1; }
@@ -551,7 +551,7 @@ jobs:
         if: ${{ inputs.image_tag }}
         run: |
           set -euo pipefail
-          image="ghcr.io/neodeskapp/neodesk:$NEODESK_IMAGE_TAG"
+          image="ghcr.io/neo-stk/neodesk:$NEODESK_IMAGE_TAG"
           docker pull -q "$image"
           revision=$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
           [ -n "$revision" ] || { echo "$image names no revision"; exit 1; }
