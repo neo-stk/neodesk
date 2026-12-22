@@ -138,43 +138,95 @@ afterEach(() => {
 });
 
 describe('Add a computer', () => {
-	test('creates the invite with the choices and shows the link once', async () => {
-		routes['POST /api/onboard/invites'] = () => ({
-			status: 201,
+	const invite = {
+		id: '0123456789abcdef',
+		name: '',
+		folder_id: null,
+		folder_name: '',
+		email: '',
+		created_by: 'e2e_admin',
+		created_at: '2026-11-22T12:00:00Z',
+		expires_at: '2999-11-29T12:00:00Z',
+		max_uses: 1000,
+		uses_left: 1000
+	};
+	const made = {
+		success: true,
+		invite,
+		code: 'ABCD2345',
+		display_code: 'ABCD-2345',
+		link: 'https://desk.example.com/join/ABCD2345',
+		deep_link: 'neodesk://join/desk.example.com/ABCD2345',
+		mailed: false
+	};
+	const download = '/api/onboard/public/ABCD2345/download?arch=x64&format=exe&os=windows';
+
+	beforeEach(() => {
+		sessionStorage.clear();
+		routes['POST /api/onboard/invites'] = () => ({ status: 201, body: made });
+		routes['GET /api/onboard/invites/0123456789abcdef'] = () => ({
+			body: { success: true, invite, devices: [], refused: null }
+		});
+		routes['GET /api/onboard/public/ABCD2345'] = () => ({
 			body: {
 				success: true,
-				invite: {
-					id: '0123456789abcdef',
-					name: 'Front desk',
-					folder_id: 7,
-					folder_name: 'Office',
-					email: '',
-					created_by: 'e2e_admin',
-					created_at: '2026-11-22T12:00:00Z',
-					expires_at: '2026-11-29T12:00:00Z',
-					max_uses: 1,
-					uses_left: 1
-				},
+				kind: 'join',
+				app: 'companion',
 				code: 'ABCD2345',
 				display_code: 'ABCD-2345',
-				link: 'https://desk.example.com/join/ABCD2345',
-				deep_link: 'neodesk://join/desk.example.com/ABCD2345',
-				mailed: false
+				expires_at: invite.expires_at,
+				server: { name: 'Desk', host: 'desk.example.com', https: true, address: 'https://desk.example.com' },
+				publisher: 'NeoDesk',
+				supporter: 'Ana',
+				company: 'Desk',
+				downloads: [
+					{
+						os: 'windows',
+						arch: 'x64',
+						format: 'exe',
+						version: '1.0.1',
+						size_bytes: 0,
+						file: 'NeoDesk-Companion-desk.example.com-ABCD2345.exe',
+						url: download
+					}
+				],
+				deep_link: made.deep_link
 			}
 		});
+	});
+
+	test('opens with the Companion download and the link, without a form in front', async () => {
 		render(AddComputerDialog, {
 			folders: [{ id: 7, name: 'Office', color: '', icon: '' }],
 			onclose: () => {}
 		});
-		const user = userEvent.setup();
-		await user.type(screen.getByLabelText('onboard.invite.name'), 'Front desk');
-		await user.selectOptions(screen.getByLabelText('onboard.invite.folder'), '7');
-		await user.click(screen.getByRole('button', { name: 'onboard.invite.create' }));
-		expect(await screen.findByText('ABCD-2345')).toBeInTheDocument();
-		const post = calls.find((c) => c.method === 'POST' && c.path === '/api/onboard/invites');
-		expect(post?.body).toEqual({ name: 'Front desk', folder_id: 7, lifetime_hours: 168, uses: 1 });
+		expect(await screen.findByText(made.link)).toBeInTheDocument();
+		// Works 7 days on any number of computers
+		const posts = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/onboard/invites');
+		expect(posts().map((c) => c.body)).toEqual([{ lifetime_hours: 168, uses: 1000 }]);
+		const link = await screen.findByRole('link', { name: 'download.download' });
+		expect(link).toHaveAttribute('href', download);
 		// Mail is set up: the form to send it is there
 		expect(screen.getByRole('button', { name: 'onboard.result.send' })).toBeInTheDocument();
+
+		// Another folder makes the invite for it and revokes the one nobody used
+		await userEvent.setup().selectOptions(screen.getByLabelText('onboard.invite.folder'), '7');
+		await waitFor(() => expect(posts()).toHaveLength(2));
+		expect(posts()[1]?.body).toEqual({ folder_id: 7, lifetime_hours: 168, uses: 1000 });
+		await waitFor(() =>
+			expect(
+				calls.some((c) => c.method === 'DELETE' && c.path === '/api/onboard/invites/0123456789abcdef')
+			).toBe(true)
+		);
+	});
+
+	test('opening the sheet again shows the same invite instead of making another', async () => {
+		const first = render(AddComputerDialog, { folders: [], onclose: () => {} });
+		expect(await screen.findByText(made.link)).toBeInTheDocument();
+		first.unmount();
+		render(AddComputerDialog, { folders: [], onclose: () => {} });
+		expect(await screen.findByText(made.link)).toBeInTheDocument();
+		expect(calls.filter((c) => c.method === 'POST' && c.path === '/api/onboard/invites')).toHaveLength(1);
 	});
 });
 

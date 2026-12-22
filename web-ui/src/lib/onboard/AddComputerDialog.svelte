@@ -1,11 +1,13 @@
 <!--
-  "Add a computer" (Devices, enrollment.approve), a side sheet as
-  launch/design/DESIGN.md draws it: an invite link that sets up NeoDesk
-  on a computer and joins it to this server, approved, named and in its
-  folder. Every field is optional: a name, a folder, an address to send
-  the link to (only with mail set up), how long it works (7 days) and how
-  often (once). Create invite shows the link once (CodeResult); the open
-  invites are listed below with Revoke.
+  "Add a computer" (Devices, enrollment.approve), a side sheet. It opens
+  with the download ready: NeoDesk Companion for this computer, which
+  already knows this server, and the link to send to someone else. Nobody
+  fills in a form first. The invite behind it works 7 days on any number
+  of computers, which join approved. A folder is the only choice shown;
+  how long and how often it works and sending it by mail are under
+  Options, and changing a choice makes a new invite. The sheet keeps its
+  invite for the browser tab (invite.ts), so opening it again shows the
+  same download. The open invites are listed below with Revoke.
 
   The sheet then follows the join (guide.ts): it says it is still waiting,
   offers Approve new key for a computer that came back with another key,
@@ -19,31 +21,42 @@
 		createInvite,
 		getInvite,
 		getOnboardStatus,
+		getPublicCode,
 		listInvites,
 		mailInvite,
 		revokeInvite,
 		type Invite,
 		type InviteDetail,
 		type NewInvite,
-		type OnboardStatus
+		type OnboardStatus,
+		type PublicCode
 	} from '#lib/api/onboard.ts';
 	import { approveNewKey } from '#lib/devices/actions.svelte.ts';
-	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
+	import OsIcon from '#lib/devices/OsIcon.svelte';
+	import { formatBytes, formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { link } from '#lib/nav.ts';
+	import { detectComputer } from '#lib/public/detect.ts';
+	import { downloadTitle, mainAction, otherDownloads } from '#lib/public/onboard.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import CodeBlock from '#lib/ui/CodeBlock.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
+	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
+	import SegmentedFilter from '#lib/ui/SegmentedFilter.svelte';
 	import Select, { type SelectOption } from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
+	import States from '#lib/ui/States.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import ValueField from '#lib/ui/ValueField.svelte';
 	import { poll } from '#lib/state/live.ts';
-	import CodeResult from './CodeResult.svelte';
+	import { ICONS } from '#lib/util/icons.ts';
 	import { deviceLabel, FOLLOW_MS, nextDevice } from './guide.ts';
-	import { inviteBody, LIFETIMES, UNLIMITED_USES, USES } from './invite.ts';
+	import { inviteBody, keepInvite, keptInvite, LIFETIMES, UNLIMITED_USES, USES } from './invite.ts';
 	import JoinGuide from './JoinGuide.svelte';
 
 	interface Props {
@@ -53,18 +66,27 @@
 
 	let { folders, onclose }: Props = $props();
 
-	const uid = $props.id();
-	const formId = `${uid}-form`;
+	const mine = detectComputer(navigator.userAgent);
 
 	let open = $state(true);
-	let name = $state('');
 	let folder = $state<number>(0);
-	let email = $state('');
 	let hours = $state<number>(168);
-	let uses = $state<number>(1);
+	let uses = $state<number>(UNLIMITED_USES);
+	/** Until the first invite is there or failed */
+	let starting = $state(true);
 	let creating = $state(false);
 	let error = $state('');
 	let made = $state<NewInvite | null>(null);
+	/** What the invite's page offers: the downloads and the commands */
+	let offer = $state<PublicCode | null>(null);
+	let offerFailed = $state(false);
+	let cmdOs = $state<'windows' | 'unix'>('windows');
+	let to = $state('');
+	let sending = $state(false);
+	let mailStatus = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({
+		message: '',
+		tone: 'neutral'
+	});
 	let status = $state<OnboardStatus | null>(null);
 	let invites = $state.raw<Invite[]>([]);
 	let revoking = $state('');
@@ -135,11 +157,50 @@
 		}
 	}
 
+	/** Show an invite: its choices, its downloads, and keep it for the tab */
+	function show(next: NewInvite) {
+		made = next;
+		detail = null;
+		walked = new Set();
+		finished = null;
+		keyApproved = '';
+		folder = next.invite.folder_id ?? 0;
+		uses = next.invite.max_uses || UNLIMITED_USES;
+		mailStatus = { message: '', tone: 'neutral' };
+		keepInvite(next);
+		offer = null;
+		offerFailed = false;
+		const code = next.code;
+		void getPublicCode(code)
+			.then((out) => {
+				if (made?.code === code) offer = out;
+			})
+			.catch(() => {
+				if (made?.code === code) offerFailed = true;
+			});
+	}
+
+	/** The tab's invite if the server still takes it */
+	async function stillOpen(kept: NewInvite | null): Promise<NewInvite | null> {
+		if (!kept) return null;
+		try {
+			const now = await getInvite(kept.invite.id);
+			return now.invite.uses_left > 0 ? { ...kept, invite: now.invite } : null;
+		} catch {
+			return null;
+		}
+	}
+
 	onMount(() => {
 		void getOnboardStatus()
 			.then((s) => (status = s))
 			.catch(() => {});
 		void refreshInvites();
+		void stillOpen(keptInvite()).then(async (kept) => {
+			if (kept) show(kept);
+			else await create();
+			starting = false;
+		});
 	});
 
 	function why(err: unknown): string {
@@ -147,24 +208,46 @@
 		return t('onboard.invite.create_failed');
 	}
 
-	async function create(e?: SubmitEvent) {
-		e?.preventDefault();
+	/** Make the invite for the choices; the one it replaces is revoked unless a computer joined with it */
+	async function create() {
 		if (creating) return;
 		creating = true;
 		error = '';
+		const old = made && !detail?.devices.length ? made.invite.id : '';
 		try {
-			made = await createInvite(inviteBody({ name, folder, email: status?.mail ? email : '', hours, uses }));
+			show(await createInvite(inviteBody({ name: '', folder, email: '', hours, uses })));
+			if (old) await revokeInvite(old).catch(() => {});
 			void refreshInvites();
 		} catch (err) {
 			error = why(err);
+			// The choices show the invite that is still there
+			if (made) {
+				folder = made.invite.folder_id ?? 0;
+				uses = made.invite.max_uses;
+			}
 		} finally {
 			creating = false;
 		}
 	}
 
-	async function mail(to: string) {
-		if (!made) return;
-		await mailInvite(made.invite.id, made.code, to);
+	async function mail(e: SubmitEvent) {
+		e.preventDefault();
+		const address = to.trim();
+		if (!made || !address || sending) return;
+		sending = true;
+		mailStatus = { message: t('onboard.result.sending'), tone: 'neutral' };
+		try {
+			await mailInvite(made.invite.id, made.code, address);
+			mailStatus = { message: t('onboard.result.mailed', { to: address }), tone: 'ok' };
+		} catch (err) {
+			const code = err instanceof ApiError ? err.code : null;
+			mailStatus = {
+				message: code ? t(`onboard.errors.${code}`) : t('onboard.result.mail_failed'),
+				tone: 'error'
+			};
+		} finally {
+			sending = false;
+		}
 	}
 
 	async function revoke(inv: Invite) {
@@ -172,7 +255,10 @@
 		try {
 			await revokeInvite(inv.id);
 			invites = invites.filter((i) => i.id !== inv.id);
-			if (made?.invite.id === inv.id) made = null;
+			if (made?.invite.id === inv.id) {
+				made = null;
+				keepInvite(null);
+			}
 			toast.success(t('onboard.invite.revoked'));
 		} catch (err) {
 			toast.error(why(err));
@@ -181,51 +267,44 @@
 		}
 	}
 
-	function another() {
-		made = null;
-		detail = null;
-		walked = new Set();
-		finished = null;
-		keyApproved = '';
-		name = '';
-		email = '';
-	}
-
 	function close() {
 		open = false;
 		onclose();
 	}
 
-	const resultTitle = $derived.by(() => {
+	const joinedTitle = $derived.by(() => {
 		if (guiding) return t('onboard.guide.joined_title', { name: deviceLabel(guiding) });
 		if (finished) return t('onboard.guide.joined_title', { name: finished.name });
-		return made?.invite.name
-			? t('onboard.invite.result_title_named', { name: made.invite.name })
-			: t('onboard.invite.result_title');
+		return '';
 	});
-	const waitingLine = $derived.by(() => {
-		if (!made || detail?.devices.length) return '';
-		const date = formatDateTime(made.invite.expires_at);
-		return made.invite.name
-			? t('onboard.guide.waiting_named', { name: made.invite.name, date })
-			: t('onboard.guide.waiting', { date });
-	});
-	const resultText = $derived.by(() => {
-		if (!made) return '';
-		const date = formatDateTime(made.invite.expires_at);
-		if (made.invite.max_uses === 1) return t('onboard.invite.result_once', { date });
-		if (made.invite.max_uses >= UNLIMITED_USES) return t('onboard.invite.result_unlimited', { date });
-		return t('onboard.invite.result_many', { count: formatNumber(made.invite.max_uses), date });
-	});
-	const resultNote = $derived.by(() => {
-		if (!made?.invite.name) return t('onboard.invite.result_note');
-		if (made.invite.folder_name)
-			return t('onboard.invite.result_note_folder', {
-				name: made.invite.name,
-				folder: made.invite.folder_name
-			});
-		return t('onboard.invite.result_note_named', { name: made.invite.name });
-	});
+	const waitingLine = $derived(
+		made && !detail?.devices.length
+			? t('onboard.guide.waiting', { date: formatDateTime(made.invite.expires_at) })
+			: ''
+	);
+
+	/** This computer's download, or on Linux its command; the other systems' downloads below */
+	const main = $derived(offer ? mainAction(offer, mine) : { kind: 'none' as const });
+	const others = $derived(offer ? otherDownloads(offer, main) : []);
+	const archWords = $derived({ apple: t('onboard.public.mac_apple'), intel: t('onboard.public.mac_intel') });
+	const fileLine = $derived(
+		main.kind !== 'download'
+			? ''
+			: main.download.size_bytes
+				? t('onboard.public.file_line', {
+						file: main.download.file,
+						size: formatBytes(main.download.size_bytes)
+					})
+				: main.download.file
+	);
+	const command = $derived(
+		cmdOs === 'windows' ? (offer?.windows_install_command ?? '') : (offer?.install_command ?? '')
+	);
+	const cmdOptions = $derived([
+		{ value: 'windows' as const, label: t('onboard.result.cmd_windows') },
+		{ value: 'unix' as const, label: t('onboard.result.cmd_unix') }
+	]);
+	const insecure = $derived(!!made && !(status?.console.https ?? made.link.startsWith('https:')));
 	const usesLine = (inv: Invite) =>
 		inv.max_uses > 1 && inv.max_uses < UNLIMITED_USES
 			? t('onboard.invite.uses_left', {
@@ -237,14 +316,8 @@
 
 <Sheet
 	bind:open
-	title={made ? resultTitle : t('onboard.invite.title')}
-	subtitle={guiding
-		? t('onboard.guide.joined_lead')
-		: made && !finished
-			? resultText
-			: made
-				? ''
-				: t('onboard.invite.subtitle')}
+	title={joinedTitle || t('onboard.invite.title')}
+	subtitle={guiding ? t('onboard.guide.joined_lead') : ''}
 	status={error}
 	statusTone={error ? 'error' : 'neutral'}
 	{onclose}
@@ -258,14 +331,24 @@
 					: t('onboard.guide.finished_plain')}
 			</p>
 		{/snippet}
-		{#if made && guiding}
+		{#snippet row(d: PublicCode['downloads'][number])}
+			<ListRow title={downloadTitle(d, archWords)}>
+				{#snippet start()}<OsIcon platform={d.os} />{/snippet}
+				{#snippet end()}
+					<Button size="sm" href={d.url} download={d.file}>{t('download.download')}</Button>
+				{/snippet}
+			</ListRow>
+		{/snippet}
+		{#if starting}
+			<States kind="loading" />
+		{:else if made && guiding}
 			{#key guiding.id}
 				<JoinGuide device={guiding} {folders} onfinish={(r) => walkedThrough(guiding.id, r)} />
 			{/key}
 		{:else if made && finished && !usesLeft}
 			{@render finishedLines(finished)}
 		{:else if made}
-			<!-- An invite for more computers keeps its link after the first one joined -->
+			<!-- An invite for more computers keeps its download after the first one joined -->
 			{#if finished}{@render finishedLines(finished)}{/if}
 			{#if refused && refused.reason === 'key_changed'}
 				<Notice tone="warning" title={t('onboard.guide.key_changed')}>
@@ -281,50 +364,120 @@
 			{:else if refused}
 				<Notice tone="warning" message={t('onboard.guide.refused', { id: refused.device_id })} />
 			{/if}
-			<CodeResult
-				link={made.link}
-				code={made.code}
-				commandBase={status?.console.base || ''}
-				displayCode={made.display_code}
-				https={status?.console.https ?? made.link.startsWith('https:')}
-				mail={status?.mail ?? false}
-				email={made.invite.email}
-				mailed={made.mailed}
-				mailError={made.mail_error}
-				onmail={mail}
-			/>
-			<p class="hint">{resultNote}</p>
-			{#if waitingLine}<p class="waiting" role="status">{waitingLine}</p>{/if}
-		{:else}
-			<form id={formId} onsubmit={create} novalidate>
-				<Field label={t('onboard.invite.name')} hint={t('onboard.invite.name_hint')}>
+			{#if insecure}<Notice tone="warning" message={t('onboard.result.insecure')} />{/if}
+
+			{#if offer?.release_error || (offer && !offer.downloads.length)}
+				<Notice tone="warning">
+					{t('silent_install.no_release')}
+					<a href={link('/devices/add?tab=companion')}>{t('nav.companion')}</a>
+				</Notice>
+			{:else if offerFailed}
+				<Notice tone="warning" message={t('onboard.public.load_failed')} />
+			{:else if !offer}
+				<States kind="loading" lines={1} />
+			{:else if main.kind === 'download'}
+				<div class="main-action">
+					<Button
+						variant="primary"
+						icon={ICONS.download}
+						href={main.download.url}
+						download={main.download.file}>{t('onboard.public.download_support')}</Button
+					>
+					<p class="hint" dir="ltr">{fileLine}</p>
+				</div>
+			{:else if main.kind === 'command'}
+				<CodeBlock code={main.command} title={t('onboard.public.command_title')} />
+			{:else}
+				<RowList label={t('onboard.public.download_support')}>
+					{#each others as d (d.url)}{@render row(d)}{/each}
+				</RowList>
+			{/if}
+
+			<div class="block">
+				<p class="label">{t('onboard.result.link')}</p>
+				<ValueField value={made.link} label={t('onboard.result.link')} />
+			</div>
+			{#if folders.length}
+				<Field label={t('onboard.invite.folder')}>
 					{#snippet children(f)}
-						<Input {...f} width="medium" maxlength={64} autocomplete="off" bind:value={name} />
+						<Select
+							{...f}
+							options={folderOptions}
+							disabled={creating}
+							bind:value={folder}
+							onchange={() => void create()}
+						/>
 					{/snippet}
 				</Field>
-				{#if folders.length}
-					<Field label={t('onboard.invite.folder')}>
-						{#snippet children(f)}<Select {...f} options={folderOptions} bind:value={folder} />{/snippet}
-					</Field>
-				{/if}
-				<Disclosure title={t('onboard.invite.section')} level={3}>
-					{#if status?.mail}
-						<Field label={t('onboard.invite.email')} hint={t('onboard.invite.email_hint')}>
+			{/if}
+			{#if waitingLine}<p class="hint" role="status">{waitingLine}</p>{/if}
+
+			{#if offer && main.kind !== 'none' && others.length}
+				<Disclosure title={t('onboard.public.other_systems')} level={3}>
+					<RowList label={t('onboard.public.other_systems')}>
+						{#each others as d (d.url)}{@render row(d)}{/each}
+					</RowList>
+				</Disclosure>
+			{/if}
+			{#if offer?.downloads.length && (offer.windows_install_command || offer.install_command)}
+				<Disclosure title={t('onboard.result.commands_title')} level={3}>
+					<div class="commands">
+						<SegmentedFilter
+							label={t('onboard.result.commands_title')}
+							options={cmdOptions}
+							bind:value={cmdOs}
+						/>
+						<CodeBlock
+							code={command}
+							title={t(cmdOs === 'windows' ? 'onboard.result.cmd_windows' : 'onboard.result.cmd_unix')}
+						/>
+					</div>
+				</Disclosure>
+			{/if}
+			<Disclosure title={t('toolkit.options')} level={3}>
+				<Field label={t('onboard.invite.lifetime')}>
+					{#snippet children(f)}
+						<Select
+							{...f}
+							options={lifetimeOptions}
+							disabled={creating}
+							bind:value={hours}
+							onchange={() => void create()}
+						/>
+					{/snippet}
+				</Field>
+				<Field label={t('onboard.invite.uses')}>
+					{#snippet children(f)}
+						<Select
+							{...f}
+							options={usesOptions}
+							disabled={creating}
+							bind:value={uses}
+							onchange={() => void create()}
+						/>
+					{/snippet}
+				</Field>
+				{#if status?.mail}
+					<form class="mail-form" onsubmit={mail} novalidate>
+						<Field label={t('onboard.result.mail_to')}>
 							{#snippet children(f)}
-								<Input {...f} type="email" width="host" autocomplete="off" bind:value={email} />
+								<Input {...f} type="email" width="host" autocomplete="off" bind:value={to} />
 							{/snippet}
 						</Field>
-					{/if}
-					<Field label={t('onboard.invite.lifetime')}>
-						{#snippet children(f)}<Select {...f} options={lifetimeOptions} bind:value={hours} />{/snippet}
-					</Field>
-					<Field label={t('onboard.invite.uses')}>
-						{#snippet children(f)}<Select {...f} options={usesOptions} bind:value={uses} />{/snippet}
-					</Field>
-				</Disclosure>
-				<p class="hint">{t('onboard.invite.note')}</p>
-				<button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
-			</form>
+						<Button type="submit" icon={ICONS.send} busy={sending} disabled={!to.trim()}
+							>{t('onboard.result.send')}</Button
+						>
+					</form>
+					<FormStatus message={mailStatus.message} tone={mailStatus.tone} />
+				{/if}
+			</Disclosure>
+		{:else}
+			<!-- The invite was revoked here, or could not be made -->
+			<div>
+				<Button variant="primary" busy={creating} onclick={() => void create()}
+					>{t('onboard.invite.create')}</Button
+				>
+			</div>
 		{/if}
 
 		{#if invites.length}
@@ -332,7 +485,7 @@
 				<RowList label={t('onboard.invite.open_title')}>
 					{#each invites as inv (inv.id)}
 						<ListRow
-							title={inv.name || inv.email || t('onboard.invite.unnamed')}
+							title={inv.name || inv.email || inv.created_by || t('onboard.invite.unnamed')}
 							sub={[
 								inv.folder_name,
 								t('onboard.invite.until', { date: formatDateTime(inv.expires_at) }),
@@ -358,14 +511,11 @@
 	{#snippet footer()}
 		{#if made && guiding}
 			<!-- The guide has its own Back, Skip and Next -->
-		{:else if made}
-			<Button onclick={another}>{t('onboard.invite.another')}</Button>
-			<Button variant="primary" onclick={close}>{t('onboard.invite.done')}</Button>
 		{:else}
-			<Button class="sheet-footer-start" onclick={close}>{t('actions.cancel')}</Button>
-			<Button variant="primary" type="submit" form={formId} busy={creating}
-				>{t('onboard.invite.create')}</Button
-			>
+			{#if made && finished && !usesLeft}
+				<Button busy={creating} onclick={() => void create()}>{t('onboard.invite.another')}</Button>
+			{/if}
+			<Button variant="primary" onclick={close}>{t('onboard.invite.done')}</Button>
 		{/if}
 	{/snippet}
 </Sheet>
@@ -376,14 +526,48 @@
 		flex-direction: column;
 		gap: var(--space-4);
 	}
+	.main-action,
+	.block,
+	.commands {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+	.main-action {
+		align-items: flex-start;
+	}
 	.hint,
-	.finished,
-	.waiting {
+	.label,
+	.finished {
 		margin: 0;
 		color: var(--text-muted);
+	}
+	.label {
+		font-size: var(--text-sm);
 	}
 	.finished {
 		color: var(--text);
 		font-weight: 600;
+	}
+	.add-computer :global(.os-icon) {
+		width: 20px;
+		height: 20px;
+	}
+	.commands :global(.code-block) {
+		white-space: pre-wrap;
+		word-break: break-all;
+	}
+	/* The address field takes the row; Send sits at its end */
+	.mail-form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--space-2) var(--space-3);
+	}
+	.mail-form :global(.form-group) {
+		flex: 1 1 14rem;
+		min-width: 0;
+		margin-bottom: 0;
 	}
 </style>
