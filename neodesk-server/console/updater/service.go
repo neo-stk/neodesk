@@ -56,7 +56,7 @@ type Options struct {
 	// Appliance is set on the NeoDesk VM appliance (NEODESK_APPLIANCE=true
 	// or /etc/neodesk/appliance).
 	Appliance bool
-	// Getenv reads UPDATE_GITHUB_OWNER (neodeskapp), UPDATE_GITHUB_REPO
+	// Getenv reads UPDATE_GITHUB_OWNER (neo-stk), UPDATE_GITHUB_REPO
 	// (neodesk), UPDATE_GITHUB_BRANCH (main), UPDATE_GITHUB_TOKEN or
 	// GITHUB_TOKEN, UPDATE_GITHUB_CACHE_MS (120000), UPDATE_MIN_FREE_MB
 	// (512), UPDATE_MANIFEST_PUBLIC_KEY, UPDATE_REQUIRE_SIGNED_MANIFEST,
@@ -224,9 +224,25 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
+// defaultOwner is the GitHub organization of the releases. formerOwner is
+// its name before it was renamed: settings and the manifests of releases
+// up to 4.2.0 name it, and GitHub answers with links of the new name.
+const (
+	defaultOwner = "neo-stk"
+	formerOwner  = "neodeskapp"
+)
+
+// currentOwner is owner, with the organization's former name replaced.
+func currentOwner(owner string) string {
+	if strings.EqualFold(owner, formerOwner) {
+		return defaultOwner
+	}
+	return owner
+}
+
 // Owner and Repo are the repository releases come from.
 func (s *Service) Owner() string {
-	return firstNonEmpty(s.getenv("UPDATE_GITHUB_OWNER"), "neodeskapp")
+	return currentOwner(firstNonEmpty(s.getenv("UPDATE_GITHUB_OWNER"), defaultOwner))
 }
 
 // Repo is the repository's name.
@@ -296,15 +312,9 @@ type DockerUpdate struct {
 	Layout        string            `json:"layout"`
 }
 
-// image is the published image's name without a tag. ghcr.io does not
-// redirect a renamed organization, so the images of neodeskapp, the owner
-// releases are signed for, are named under neo-stk.
+// image is the published image's name without a tag.
 func (s *Service) image() string {
-	owner := strings.ToLower(s.Owner())
-	if owner == "neodeskapp" {
-		owner = "neo-stk"
-	}
-	return "ghcr.io/" + owner + "/neodesk"
+	return "ghcr.io/" + strings.ToLower(s.Owner()) + "/neodesk"
 }
 
 // DockerInstructions are the commands and the image for a Docker install.

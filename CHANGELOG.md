@@ -3,6 +3,7 @@
 ### Fixed
 - Docker and Kubernetes installs pull the image from `ghcr.io/neo-stk/neodesk`: ghcr.io refuses the old name `ghcr.io/neodeskapp/neodesk`. `neodesk-docker.sh` changes the name in existing compose files (#1182).
 - `neodesk-docker.sh` says when ghcr.io refuses an expired Docker login, instead of calling the image missing (#1182).
+- The update check and in-app updates work again: they refused the download links of the renamed GitHub organization `neo-stk` (#1182).
 
 ---
 

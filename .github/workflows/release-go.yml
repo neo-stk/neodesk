@@ -255,13 +255,6 @@ jobs:
             printf '::error::%s exceeds GitHub Release 2 GiB asset limit\n' $too_big
             exit 1
           fi
-      # Installed servers accept only a manifest of the owner they were built
-      # with, neodeskapp, the organization's name before it became neo-stk
-      - name: Owner of the signed manifest
-        run: |
-          owner="${GITHUB_REPOSITORY_OWNER}"
-          [ "$owner" != neo-stk ] || owner=neodeskapp
-          echo "MANIFEST_OWNER=${owner}" >> "$GITHUB_ENV"
       - name: Manifest, signature and checksums
         working-directory: ${{ env.SERVER_DIR }}
         env:
@@ -270,7 +263,7 @@ jobs:
         run: |
           set -euo pipefail
           args=(-dir ../dist -version "${{ needs.plan.outputs.version }}" -commit "${GITHUB_SHA}"
-                -branch "${{ needs.plan.outputs.branch }}" -owner "${MANIFEST_OWNER}"
+                -branch "${{ needs.plan.outputs.branch }}" -owner "${GITHUB_REPOSITORY_OWNER}"
                 -repo "${GITHUB_REPOSITORY#*/}" -created "${{ needs.plan.outputs.created }}")
           if [ -n "${PUBLIC_KEY}" ]; then args+=(-verify-key "${PUBLIC_KEY}"); fi
           go run ./cmd/release-manifest "${args[@]}"
@@ -283,7 +276,7 @@ jobs:
           sha256sum -c SHA256SUMS
           cd "../${SERVER_DIR}"
           go run ./cmd/release-manifest -check -dir ../dist -branch "${{ needs.plan.outputs.branch }}" \
-            -owner "${MANIFEST_OWNER}" -repo "${GITHUB_REPOSITORY#*/}" -verify-key "${PUBLIC_KEY}"
+            -owner "${GITHUB_REPOSITORY_OWNER}" -repo "${GITHUB_REPOSITORY#*/}" -verify-key "${PUBLIC_KEY}"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

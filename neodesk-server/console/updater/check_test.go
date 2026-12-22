@@ -107,7 +107,7 @@ func TestCheckFindsTheRelease(t *testing.T) {
 	if !got.UpdateAvailable || got.RemoteSHA != newCommit || *got.LocalSHA != oldCommit || got.LocalVersion != "3.5.0" ||
 		got.LatestVersion != "3.6.0" || got.ReleaseTag != "v3.6.0" || got.CommitsBehind != 3 || got.LatestMessage != "NeoDesk 3.6.0" ||
 		got.LatestDate.String() != "2026-11-18T10:00:00.000Z" || got.LatestAuthor != "neodeskapp" || got.DeploymentMode != "native" ||
-		got.UpdateChannel != "stable" || got.GithubBranch != "main" || got.GithubOwner != "neodeskapp" || got.GithubRepo != "neodesk" {
+		got.UpdateChannel != "stable" || got.GithubBranch != "main" || got.GithubOwner != "neo-stk" || got.GithubRepo != "neodesk" {
 		t.Errorf("check %+v", got)
 	}
 	// docs/ is not counted; the renamed web app file and the installer
@@ -202,7 +202,7 @@ func TestCheckCases(t *testing.T) {
 		in := newInstall(t)
 		rel := newTestRelease("3.6.0", newCommit, BranchStable)
 		in.gh.serve(rel)
-		in.gh.on("GET https://api.github.com/repos/neodeskapp/neodesk/compare/"+oldCommit+"..."+newCommit, func(*http.Request) *http.Response {
+		in.gh.on("GET https://api.github.com/repos/neo-stk/neodesk/compare/"+oldCommit+"..."+newCommit, func(*http.Request) *http.Response {
 			return respond(404, "No common ancestor", nil)
 		})
 		got, err := in.svc.Check(context.Background())
@@ -227,6 +227,19 @@ func TestCheckCases(t *testing.T) {
 			t.Errorf("%+v %v", got, err)
 		}
 	})
+	// GitHub answers for the organization's former name with links of the
+	// new one, and manifests up to 4.2.0 are signed for the former name
+	t.Run("renamed organization", func(t *testing.T) {
+		in := newInstall(t)
+		in.env["UPDATE_GITHUB_OWNER"] = "neodeskapp"
+		rel := newTestRelease("3.6.0", newCommit, BranchStable)
+		rel.manifest.Owner = "neodeskapp"
+		in.gh.serve(rel)
+		got, err := in.svc.Check(context.Background())
+		if err != nil || !got.UpdateAvailable || got.GithubOwner != "neo-stk" {
+			t.Errorf("%+v %v", got, err)
+		}
+	})
 	t.Run("docker image", func(t *testing.T) {
 		in := newInstall(t, func(o *Options) { o.Docker = true; o.Commit = "" })
 		in.env["NEODESK_DOCKER_LAYOUT"] = "single"
@@ -241,7 +254,7 @@ func TestCheckCases(t *testing.T) {
 		in := newInstall(t)
 		in.env["UPDATE_GITHUB_TOKEN"] = "x"
 		in.svc = New(in.opts)
-		in.gh.on("GET https://api.github.com/repos/neodeskapp/neodesk/releases/latest", func(*http.Request) *http.Response {
+		in.gh.on("GET https://api.github.com/repos/neo-stk/neodesk/releases/latest", func(*http.Request) *http.Response {
 			return respond(429, "slow down", http.Header{"X-Ratelimit-Remaining": {"0"}, "X-Ratelimit-Reset": {"1795000000"}})
 		})
 		_, err := in.svc.Check(context.Background())
@@ -315,7 +328,7 @@ func TestChannel(t *testing.T) {
 	if err := os.WriteFile(in.opts.EnvFile, []byte("PORT=5000\r\nUPDATE_GITHUB_BRANCH=main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := mustJSON(t, in.svc.Channel()); got != `{"channel":"stable","branch":"main","label":"Stable","owner":"neodeskapp","repo":"neodesk"}` {
+	if got := mustJSON(t, in.svc.Channel()); got != `{"channel":"stable","branch":"main","label":"Stable","owner":"neo-stk","repo":"neodesk"}` {
 		t.Errorf("channel %s", got)
 	}
 	switched, err := in.svc.SetChannel("development")

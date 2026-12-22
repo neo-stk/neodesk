@@ -591,10 +591,10 @@ function Test-ReleasesComeFromTheFork {
     if ($defaults.Count -lt 2) { Fail "the installer sets no repository for releases ($($defaults.Count) lines)" }
     foreach ($a in $defaults) { . ([scriptblock]::Create($a.Extent.Text)) }
     $base = Get-ReleaseBaseUrl
-    if ($base -ne 'https://github.com/neodeskapp/neodesk/releases/latest/download') { Fail "the stable channel downloads from $base" }
+    if ($base -ne 'https://github.com/neo-stk/neodesk/releases/latest/download') { Fail "the stable channel downloads from $base" }
     $script:UPDATE_GITHUB_BRANCH = 'dev'
     $base = Get-ReleaseBaseUrl
-    if ($base -ne 'https://github.com/neodeskapp/neodesk/releases/download/dev') { Fail "the development channel downloads from $base" }
+    if ($base -ne 'https://github.com/neo-stk/neodesk/releases/download/dev') { Fail "the development channel downloads from $base" }
     $script:UPDATE_GITHUB_BRANCH = 'main'
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
 }
@@ -935,8 +935,8 @@ function Test-InstallerComesFromTheRelease {
 
     foreach ($case in @(
             @{ Folder = 'https://example.test/releases/x'; Branch = 'main'; From = 'https://example.test/releases/x'; What = 'the folder this run installed from' },
-            @{ Folder = ''; Branch = 'main'; From = 'https://github.com/neodeskapp/neodesk/releases/download/v3.6.0-rc.5'; What = "the installed binary's release" },
-            @{ Folder = ''; Branch = 'dev'; From = 'https://github.com/neodeskapp/neodesk/releases/download/dev'; What = 'the development channel' })) {
+            @{ Folder = ''; Branch = 'main'; From = 'https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.5'; What = "the installed binary's release" },
+            @{ Folder = ''; Branch = 'dev'; From = 'https://github.com/neo-stk/neodesk/releases/download/dev'; What = 'the development channel' })) {
         Set-Content -Path $copy -Value $installed
         $script:RELEASE_FOLDER_USED = $case.Folder
         $script:UPDATE_GITHUB_BRANCH = $case.Branch
@@ -1095,7 +1095,7 @@ function Test-CommandLineOnThePath {
 # in .env stays.
 function Test-UpdateAsksTheFork {
     $dir = New-TestInstall
-    $script:UPDATE_GITHUB_OWNER, $script:UPDATE_GITHUB_REPO = 'neodeskapp', 'neodesk'
+    $script:UPDATE_GITHUB_OWNER, $script:UPDATE_GITHUB_REPO = 'neo-stk', 'neodesk'
     $script:UPDATE_GITHUB_OWNER_GIVEN, $script:UPDATE_GITHUB_REPO_GIVEN = '', ''
     function script:Invoke-ServerCommand { param([string[]]$Arguments, $InputText, $Binary) $script:seenRepo = "$env:UPDATE_GITHUB_OWNER/$env:UPDATE_GITHUB_REPO"; return 1 }
     function script:Do-BackupSilent { }
@@ -1106,7 +1106,7 @@ function Test-UpdateAsksTheFork {
     $envFile = Join-Path $script:CONSOLE_PATH '.env'
     Set-Content -Path $envFile -Value @('SESSION_SECRET=kept')
     Update-GoInstall *> $null
-    if ($script:seenRepo -ne 'neodeskapp/neodesk') { Fail "neodesk-server update ran for $($script:seenRepo)" }
+    if ($script:seenRepo -ne 'neo-stk/neodesk') { Fail "neodesk-server update ran for $($script:seenRepo)" }
     Set-Content -Path $envFile -Value @('UPDATE_GITHUB_OWNER=acme', 'UPDATE_GITHUB_REPO=desk')
     Update-GoInstall *> $null
     if ($script:seenRepo -ne 'acme/desk') { Fail "the repository of .env lost to the default: $($script:seenRepo)" }
@@ -1379,20 +1379,20 @@ function Test-NoStableReleaseTakesTheNewestPrerelease {
     $script:latest = $null
     function Invoke-RestMethod {
         param($Uri, $Headers, [switch]$UseBasicParsing, $ErrorAction)
-        if ($Uri -eq 'https://api.github.com/repos/neodeskapp/neodesk/releases/latest') {
+        if ($Uri -eq 'https://api.github.com/repos/neo-stk/neodesk/releases/latest') {
             if ($script:latest) { return $script:latest }
             throw [System.Net.WebException]::new('The remote server returned an error: (404) Not Found.')
         }
-        if ($Uri -ne 'https://api.github.com/repos/neodeskapp/neodesk/releases?per_page=50') { throw "unexpected $Uri" }
+        if ($Uri -ne 'https://api.github.com/repos/neo-stk/neodesk/releases?per_page=50') { throw "unexpected $Uri" }
         return $script:releases
     }
     function Invoke-WebRequest {
         param($Uri, $OutFile, [switch]$UseBasicParsing, $ErrorAction)
-        if ($Uri -like 'https://github.com/neodeskapp/neodesk/releases/latest/*') { throw [System.Net.WebException]::new('The underlying connection was closed: The connection was closed unexpectedly.') }
-        if ($Uri -notlike 'https://github.com/neodeskapp/neodesk/releases/download/v3.6.0-rc.2/*' -and $Uri -notlike 'https://github.com/neodeskapp/neodesk/releases/download/v3.6.0/*') { throw [System.Net.WebException]::new('The remote server returned an error: (404) Not Found.') }
+        if ($Uri -like 'https://github.com/neo-stk/neodesk/releases/latest/*') { throw [System.Net.WebException]::new('The underlying connection was closed: The connection was closed unexpectedly.') }
+        if ($Uri -notlike 'https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.2/*' -and $Uri -notlike 'https://github.com/neo-stk/neodesk/releases/download/v3.6.0/*') { throw [System.Net.WebException]::new('The remote server returned an error: (404) Not Found.') }
         Copy-Item -Path (Join-Path $rel (($Uri -split '/')[-1])) -Destination $OutFile -Force
     }
-    $script:UPDATE_GITHUB_OWNER, $script:UPDATE_GITHUB_REPO = 'neodeskapp', 'neodesk'
+    $script:UPDATE_GITHUB_OWNER, $script:UPDATE_GITHUB_REPO = 'neo-stk', 'neodesk'
     $script:SKIP_VERIFY = $true
     foreach ($given in @('', 'main')) {
         $stage = Join-Path $dir "stage-$given"
@@ -1944,7 +1944,7 @@ function Test-BinaryFileIsChecked {
         param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)
         $script:downloads += "$Uri"
         if ($script:offline) { throw [System.Net.WebException]::new('The remote name could not be resolved: github.com') }
-        $prefix = 'https://github.com/neodeskapp/neodesk/releases/download/v4.0.0-rc.1/'
+        $prefix = 'https://github.com/neo-stk/neodesk/releases/download/v4.0.0-rc.1/'
         $from = Join-Path $rel ("$Uri".Substring([Math]::Min($prefix.Length, "$Uri".Length)))
         if (-not "$Uri".StartsWith($prefix) -or -not (Test-Path $from)) { throw [System.Net.WebException]::new('The remote server returned an error: (404) Not Found.') }
         Copy-Item -Path $from -Destination $OutFile -Force
@@ -1957,7 +1957,7 @@ function Test-BinaryFileIsChecked {
         Write-Output 'verified'
         $global:LASTEXITCODE = 0
     }
-    $script:UPDATE_GITHUB_OWNER = 'neodeskapp'
+    $script:UPDATE_GITHUB_OWNER = 'neo-stk'
     $script:UPDATE_GITHUB_REPO = 'neodesk'
     $script:SKIP_VERIFY = $false
     $script:refuse = $false
@@ -1965,7 +1965,7 @@ function Test-BinaryFileIsChecked {
     $script:downloads = @()
     $out = (Test-BinaryFileOfRelease -Path $given -Version '4.0.0-rc.1' 6>&1 | Out-String -Width 4096)
     if ($out -notmatch '(?m)True\s*$') { Fail "a binary of the release was refused: $out" }
-    if ($script:downloads -notcontains 'https://github.com/neodeskapp/neodesk/releases/download/v4.0.0-rc.1/SHA256SUMS') { Fail "the release's SHA256SUMS was not read: $($script:downloads -join ' ')" }
+    if ($script:downloads -notcontains 'https://github.com/neo-stk/neodesk/releases/download/v4.0.0-rc.1/SHA256SUMS') { Fail "the release's SHA256SUMS was not read: $($script:downloads -join ' ')" }
     if ($script:verifyArgs[0] -ne 'verify-release' -or $script:verifyArgs[1] -ne '--sums' -or $script:verifyArgs -notcontains '--name' -or $script:verifyArgs -notcontains 'neodesk-server-windows-amd64.exe') { Fail "verify-release ran as: $($script:verifyArgs -join ' ')" }
     if ($out -notmatch 'matches neodesk-server-windows-amd64\.exe of the release v4\.0\.0-rc\.1' -or $out -notmatch 'checked by the installed neodesk-server') { Fail "the check is not named: $out" }
 
@@ -1990,7 +1990,7 @@ function Test-BinaryFileIsChecked {
     $script:SKIP_VERIFY = $false
 
     $out = (Test-BinaryFileOfRelease -Path $given -Version '4.0.24' 6>&1 | Out-String -Width 4096)
-    if ($out -notmatch '(?m)True\s*$' -or $out -notmatch 'not checked against a release: 4\.0\.24 is not a release of neodeskapp/neodesk' -or $out -notmatch 'Get-FileHash') { Fail "a build without a release: $out" }
+    if ($out -notmatch '(?m)True\s*$' -or $out -notmatch 'not checked against a release: 4\.0\.24 is not a release of neo-stk/neodesk' -or $out -notmatch 'Get-FileHash') { Fail "a build without a release: $out" }
     $script:offline = $true
     $out = (Test-BinaryFileOfRelease -Path $given -Version '4.0.0-rc.1' 6>&1 | Out-String -Width 4096)
     if ($out -notmatch '(?m)True\s*$' -or $out -notmatch 'could not be read') { Fail "offline: $out" }
@@ -2038,7 +2038,7 @@ function Test-BinaryIsLookedUpBeforeItRuns {
     function Invoke-WebRequest {
         param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)
         Add-Content -Path $script:events -Value "GET $Uri"
-        $prefix = 'https://github.com/neodeskapp/neodesk/releases/download/'
+        $prefix = 'https://github.com/neo-stk/neodesk/releases/download/'
         $from = Join-Path $rel ("$Uri".Substring([Math]::Min($prefix.Length, "$Uri".Length)))
         if (-not "$Uri".StartsWith($prefix) -or -not (Test-Path $from)) { throw [System.Net.WebException]::new('The remote server returned an error: (404) Not Found.') }
         Copy-Item -Path $from -Destination $OutFile -Force
@@ -2057,7 +2057,7 @@ function Test-BinaryIsLookedUpBeforeItRuns {
     # The installed binary: verify-release writes the check down
     Set-Content -Path (Join-Path $dir 'installed.exe') -Value "#!/bin/sh`necho SIGNATURE `"`$@`" >> '$($script:events)'`nexit `${VERIFY_RC:-0}"
     chmod +x (Join-Path $dir 'installed.exe')
-    $script:UPDATE_GITHUB_OWNER = 'neodeskapp'
+    $script:UPDATE_GITHUB_OWNER = 'neo-stk'
     $script:UPDATE_GITHUB_REPO = 'neodesk'
     $script:UPDATE_GITHUB_BRANCH = 'main'
     $script:BINARY_FILE = $given
@@ -2156,7 +2156,7 @@ exit 7
     function Invoke-WebRequest {
         param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)
         Add-Content -Path $script:events -Value "GET $Uri"
-        $prefix = 'https://github.com/neodeskapp/neodesk/releases/download/'
+        $prefix = 'https://github.com/neo-stk/neodesk/releases/download/'
         $from = Join-Path $rel ("$Uri".Substring([Math]::Min($prefix.Length, "$Uri".Length)))
         if (-not "$Uri".StartsWith($prefix) -or -not (Test-Path $from)) { throw [System.Net.WebException]::new('The remote server returned an error: (404) Not Found.') }
         Copy-Item -Path $from -Destination $OutFile -Force
@@ -2171,7 +2171,7 @@ exit 7
     $copy = Join-Path $script:RUSTDESK_PATH 'neodesk.ps1'
     Copy-Item -Path $installer -Destination $copy
     $env:ND_TEST_EVENTS = $script:events
-    $script:UPDATE_GITHUB_OWNER = 'neodeskapp'
+    $script:UPDATE_GITHUB_OWNER = 'neo-stk'
     $script:UPDATE_GITHUB_REPO = 'neodesk'
     $script:UPDATE_GITHUB_BRANCH = 'main'
     $script:SKIP_VERIFY = $false

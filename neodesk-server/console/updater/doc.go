@@ -17,7 +17,7 @@
 //
 //	{"schema_version": 1, "product": "neodesk-server", "version": "3.6.0",
 //	 "channel": "stable", "created": "<RFC 3339>", "min_rollback_version": "3.5.0",
-//	 "owner": "neodeskapp", "repo": "neodesk", "branch": "main", "sha": "<commit>",
+//	 "owner": "neo-stk", "repo": "neodesk", "branch": "main", "sha": "<commit>",
 //	 "files": [{"path": "neodesk-server-linux-amd64", "sha256": "<hex>", "size": 41234567,
 //	            "os": "linux", "arch": "amd64"}, ...]}
 //

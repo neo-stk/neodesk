@@ -531,11 +531,11 @@ test_releases_come_from_the_fork() (
     load
     local base
     base=$(release_base_url)
-    [ "$base" = "https://github.com/neodeskapp/neodesk/releases/latest/download" ] \
+    [ "$base" = "https://github.com/neo-stk/neodesk/releases/latest/download" ] \
         || fail "the stable channel downloads from $base"
     UPDATE_GITHUB_BRANCH=dev
     base=$(release_base_url)
-    [ "$base" = "https://github.com/neodeskapp/neodesk/releases/download/dev" ] \
+    [ "$base" = "https://github.com/neo-stk/neodesk/releases/download/dev" ] \
         || fail "the development channel downloads from $base"
     write_server_unit "-mode all" ""
     grep -qx "Documentation=https://github.com/neodeskapp/neodesk" "$SERVER_UNIT" \
@@ -683,9 +683,9 @@ test_installer_comes_from_the_release() (
     }
     NEODESK_SELF=""
     UPDATE_GITHUB_BRANCH=main
-    from https://github.com/neodeskapp/neodesk/releases/download/v3.6.0-rc.5 "the installed binary's release"
+    from https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.5 "the installed binary's release"
     UPDATE_GITHUB_BRANCH=dev
-    from https://github.com/neodeskapp/neodesk/releases/download/dev "the development channel"
+    from https://github.com/neo-stk/neodesk/releases/download/dev "the development channel"
     RELEASE_FOLDER_USED=https://example.test/releases/x
     from https://example.test/releases/x "the folder this run installed from"
     unset RELEASE_FOLDER_USED
@@ -1235,7 +1235,7 @@ test_no_stable_release_installs_the_newest_prerelease() (
         local a prev="" dest="" url="${!#}"
         for a in "$@"; do [ "$prev" = -o ] && dest="$a"; prev="$a"; done
         case "$url" in
-            https://api.github.com/repos/neodeskapp/neodesk/releases?per_page=50)
+            https://api.github.com/repos/neo-stk/neodesk/releases?per_page=50)
                 printf '[\n  {\n    "url": "x",\n    "author": {"login": "bot"},\n    "tag_name": "dev",\n    "draft": false,\n    "prerelease": true,\n    "assets": [{"name": "manifest.json"}]\n  },\n'
                 printf '  {"tag_name": "v3.7.0-rc.1", "draft": true, "prerelease": true, "assets": []},\n'
                 printf '  {"tag_name": "v3.6.0-rc.2", "name": "NeoDesk 3.6.0-rc.2", "draft": false, "prerelease": true, "assets": []},\n'
@@ -1583,11 +1583,11 @@ test_binary_file_is_checked() (
         done
         echo "$url" >> "$TEST_DIR/curl.log"
         [ -z "${OFFLINE:-}" ] || { printf '000'; return 6; }
-        local path="${url#https://github.com/neodeskapp/neodesk/releases/download/}"
+        local path="${url#https://github.com/neo-stk/neodesk/releases/download/}"
         if [ -f "$rel/$path" ]; then cp "$rel/$path" "$dest"; printf '200'; else printf '404'; fi
     }
     verify_release_list() { echo "SIGNATURE $2 $(basename "$(ls "$1"/SHA256SUMS.sig)")" >> "$TEST_DIR/verify.log"; return "${SIGNATURE_RC:-0}"; }
-    UPDATE_GITHUB_OWNER=neodeskapp
+    UPDATE_GITHUB_OWNER=neo-stk
     UPDATE_GITHUB_REPO=neodesk
     SERVER_BINARY_FILE="$bin"
     SKIP_VERIFY=false
@@ -1656,7 +1656,7 @@ test_binary_is_looked_up_before_it_runs() (
         echo "GET $url" >> "$events"
         case "$url" in
             */releases/latest)
-                [ "$format" = '%{redirect_url}' ] && printf 'https://github.com/neodeskapp/neodesk/releases/tag/v3.6.0'
+                [ "$format" = '%{redirect_url}' ] && printf 'https://github.com/neo-stk/neodesk/releases/tag/v3.6.0'
                 return 0
                 ;;
             https://api.github.com/*)
@@ -1671,12 +1671,12 @@ test_binary_is_looked_up_before_it_runs() (
                 return 0
                 ;;
         esac
-        local path="${url#https://github.com/neodeskapp/neodesk/releases/download/}"
+        local path="${url#https://github.com/neo-stk/neodesk/releases/download/}"
         if [ -f "$rel/$path" ]; then cp "$rel/$path" "$dest"; printf '200'; else printf '404'; fi
     }
     printf '[{"tag_name":"v4.0.0-rc.2","draft":false,"prerelease":true},{"tag_name":"v9.9.9","draft":true,"prerelease":false},{"tag_name":"v3.7.0-rc.1","draft":false,"prerelease":true},{"tag_name":"v3.6.0","draft":false,"prerelease":false}]' > "$rel/api.json"
     verify_release_list() { echo "SIGNATURE $(basename "$1") $2" >> "$events"; return "${SIGNATURE_RC:-0}"; }
-    UPDATE_GITHUB_OWNER=neodeskapp
+    UPDATE_GITHUB_OWNER=neo-stk
     UPDATE_GITHUB_REPO=neodesk
     UPDATE_GITHUB_BRANCH=main
     SERVER_BINARY_FILE="$bin"
@@ -1807,13 +1807,13 @@ echo "RELEASE INSTALLER $* HANDED=$NEODESK_HANDED_OVER HINT=$NEODESK_BINARY_RELE
         done
         echo "GET $url" >> "$TEST_DIR/fetched"
         case "$url" in
-            */releases/latest) [ "$format" = '%{redirect_url}' ] && printf 'https://github.com/neodeskapp/neodesk/releases/tag/v4.1.0'; return 0 ;;
+            */releases/latest) [ "$format" = '%{redirect_url}' ] && printf 'https://github.com/neo-stk/neodesk/releases/tag/v4.1.0'; return 0 ;;
             https://api.github.com/*) printf '[{"tag_name":"v4.1.0","draft":false},{"tag_name":"v4.0.0-rc.2","draft":false}]' > "$dest"; printf '200'; return 0 ;;
         esac
-        local path="${url#https://github.com/neodeskapp/neodesk/releases/download/}"
+        local path="${url#https://github.com/neo-stk/neodesk/releases/download/}"
         if [ -f "$rel/$path" ]; then cp "$rel/$path" "$dest"; printf '200'; else printf '404'; fi
     }
-    UPDATE_GITHUB_OWNER=neodeskapp
+    UPDATE_GITHUB_OWNER=neo-stk
     UPDATE_GITHUB_REPO=neodesk
     UPDATE_GITHUB_BRANCH=main
     VERSION=4.0.0-rc.1
@@ -2150,7 +2150,7 @@ test_update_asks_the_fork() (
     server_cmd() { printf '%s/%s\n' "${UPDATE_GITHUB_OWNER:-}" "${UPDATE_GITHUB_REPO:-}" > "$TEST_DIR/seen"; return 1; }
     printf 'SESSION_SECRET=kept\n' > "$CONSOLE_PATH/.env"
     update_go_install >/dev/null 2>&1 || true
-    [ "$(cat "$TEST_DIR/seen" 2>/dev/null)" = neodeskapp/neodesk ] \
+    [ "$(cat "$TEST_DIR/seen" 2>/dev/null)" = neo-stk/neodesk ] \
         || fail "neodesk-server update ran for $(cat "$TEST_DIR/seen" 2>/dev/null || echo 'no repository')"
     printf 'UPDATE_GITHUB_OWNER=acme\nUPDATE_GITHUB_REPO=desk\n' > "$CONSOLE_PATH/.env"
     update_go_install >/dev/null 2>&1 || true

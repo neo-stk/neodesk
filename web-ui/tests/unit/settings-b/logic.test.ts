@@ -256,7 +256,7 @@ describe('updates', () => {
 	});
 
 	test('the repository of the channel, the project when the server names none', () => {
-		expect(channelRepo({ owner: '', repo: '' })).toBe('neodeskapp/neodesk');
+		expect(channelRepo({ owner: '', repo: '' })).toBe('neo-stk/neodesk');
 		expect(channelRepo({ owner: 'acme', repo: 'desk' })).toBe('acme/desk');
 	});
 

@@ -6277,7 +6277,7 @@ do_install() {
 # A repository given to the installer wins over .env, and .env over these
 UPDATE_GITHUB_OWNER_GIVEN="${UPDATE_GITHUB_OWNER:-}"
 UPDATE_GITHUB_REPO_GIVEN="${UPDATE_GITHUB_REPO:-}"
-UPDATE_GITHUB_OWNER="${UPDATE_GITHUB_OWNER:-neodeskapp}"
+UPDATE_GITHUB_OWNER="${UPDATE_GITHUB_OWNER:-neo-stk}"
 UPDATE_GITHUB_REPO="${UPDATE_GITHUB_REPO:-neodesk}"
 # A channel given to the installer (--channel, or install.sh's --channel)
 # wins over .env and is written into it. UPDATE_GITHUB_BRANCH holds the

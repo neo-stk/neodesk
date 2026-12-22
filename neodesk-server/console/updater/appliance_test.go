@@ -285,7 +285,7 @@ func TestDockerHelperModeVsRawDocker(t *testing.T) {
 	rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		switch {
 		case strings.HasSuffix(req.URL.Path, "/releases/latest"):
-			body := `{"tag_name":"v4.2.0","name":"v4.2.0","published_at":"2026-12-20T00:00:00Z","author":{"login":"ci"},"assets":[{"name":"manifest.json","browser_download_url":"https://github.com/neodeskapp/neodesk/releases/download/v4.2.0/manifest.json","size":10},{"name":"manifest.sig","browser_download_url":"https://github.com/neodeskapp/neodesk/releases/download/v4.2.0/manifest.sig","size":10},{"name":"neodesk-server-linux-amd64","browser_download_url":"https://github.com/neodeskapp/neodesk/releases/download/v4.2.0/neodesk-server-linux-amd64","size":100}]}`
+			body := `{"tag_name":"v4.2.0","name":"v4.2.0","published_at":"2026-12-20T00:00:00Z","author":{"login":"ci"},"assets":[{"name":"manifest.json","browser_download_url":"https://github.com/neo-stk/neodesk/releases/download/v4.2.0/manifest.json","size":10},{"name":"manifest.sig","browser_download_url":"https://github.com/neo-stk/neodesk/releases/download/v4.2.0/manifest.sig","size":10},{"name":"neodesk-server-linux-amd64","browser_download_url":"https://github.com/neo-stk/neodesk/releases/download/v4.2.0/neodesk-server-linux-amd64","size":100}]}`
 			return jsonResp(200, body), nil
 		case strings.HasSuffix(req.URL.Path, "manifest.json"):
 			return jsonResp(200, string(manifestBytes)), nil
