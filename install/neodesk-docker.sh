@@ -855,8 +855,8 @@ fetch_compose_file() {
 # use_current_image_name FILE: the image lines of the compose file FILE
 # that name OLD_IMAGE name NEODESK_IMAGE; the tag and the rest stay
 use_current_image_name() {
-    [ -f "$1" ] && grep -qE "^[[:space:]]*image:.*$OLD_IMAGE[:@\"'[:space:]]" "$1" || return 0
-    sed -i -E "/^[[:space:]]*image:/s#$OLD_IMAGE([:@\"'[:space:]])#$NEODESK_IMAGE\\1#" "$1" || die "Could not rewrite $1"
+    [ -f "$1" ] && grep -qE "^[[:space:]]*image:.*${OLD_IMAGE}[:@\"'[:space:]]" "$1" || return 0
+    sed -i -E "/^[[:space:]]*image:/s#${OLD_IMAGE}([:@\"'[:space:]])#${NEODESK_IMAGE}\\1#" "$1" || die "Could not rewrite $1"
 }
 
 # note_console_port_move MOVED: after the update of an install that ran on
