@@ -18,7 +18,7 @@ func TestDockerInstructionsNameTheOneImage(t *testing.T) {
 		}
 		in.env["NEODESK_IMAGE_TAG"] = "3.6.0-rc.1"
 		got := New(in.opts).DockerInstructions()
-		if want := []string{"ghcr.io/neodeskapp/neodesk:3.6.0-rc.1"}; !reflect.DeepEqual(got.Images, want) {
+		if want := []string{"ghcr.io/neo-stk/neodesk:3.6.0-rc.1"}; !reflect.DeepEqual(got.Images, want) {
 			t.Errorf("layout %q: images %q, want %q", layout, got.Images, want)
 		}
 		if got.ComposeHint != "docker-compose.quick.single.yml" || got.Layout != "single" {

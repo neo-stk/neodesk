@@ -233,7 +233,7 @@ func TestCheckCases(t *testing.T) {
 		in.gh.serve(newTestRelease("3.6.0", newCommit, BranchStable))
 		got, err := in.svc.Check(context.Background())
 		if err != nil || !got.DockerShaUnknown || !got.DockerImageMode || got.DeploymentMode != "docker-image" ||
-			got.DockerUpdate == nil || got.DockerUpdate.Images[0] != "ghcr.io/neodeskapp/neodesk:latest" || *got.InAppUpdateSupported {
+			got.DockerUpdate == nil || got.DockerUpdate.Images[0] != "ghcr.io/neo-stk/neodesk:latest" || *got.InAppUpdateSupported {
 			t.Errorf("%+v %v", got, err)
 		}
 	})

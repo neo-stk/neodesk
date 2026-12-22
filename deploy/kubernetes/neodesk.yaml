@@ -129,7 +129,7 @@ spec:
       terminationGracePeriodSeconds: 50
       containers:
         - name: neodesk
-          image: "ghcr.io/neodeskapp/neodesk:latest"
+          image: "ghcr.io/neo-stk/neodesk:latest"
           imagePullPolicy: IfNotPresent
           env:
             - name: POD_NAME

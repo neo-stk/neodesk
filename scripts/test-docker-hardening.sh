@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE_TAG="${NEODESK_IMAGE_TAG:-dev}"
-IMAGE="${NEODESK_HARDENING_IMAGE:-ghcr.io/neodeskapp/neodesk:${IMAGE_TAG}}"
+IMAGE="${NEODESK_HARDENING_IMAGE:-ghcr.io/neo-stk/neodesk:${IMAGE_TAG}}"
 PROJECT="neodesk-hardening-$RANDOM"
 TEST_DIR="$(mktemp -d)"
 OVERRIDE_FILE="$TEST_DIR/compose.override.yml"

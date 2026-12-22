@@ -296,13 +296,24 @@ type DockerUpdate struct {
 	Layout        string            `json:"layout"`
 }
 
+// image is the published image's name without a tag. ghcr.io does not
+// redirect a renamed organization, so the images of neodeskapp, the owner
+// releases are signed for, are named under neo-stk.
+func (s *Service) image() string {
+	owner := strings.ToLower(s.Owner())
+	if owner == "neodeskapp" {
+		owner = "neo-stk"
+	}
+	return "ghcr.io/" + owner + "/neodesk"
+}
+
 // DockerInstructions are the commands and the image for a Docker install.
 // A Docker install with the console runs the one image
 // ghcr.io/<owner>/neodesk, whatever NEODESK_DOCKER_LAYOUT says: the
 // split images are not published.
 func (s *Service) DockerInstructions() DockerUpdate {
 	tag := firstNonEmpty(strings.TrimSpace(s.getenv("NEODESK_IMAGE_TAG")), "latest")
-	owner := strings.ToLower(s.Owner())
+	image := s.image() + ":" + tag
 	if s.opts.Kubernetes {
 		return DockerUpdate{
 			ChannelNote:   "Panel “Update channel” does not change the image. Set image.tag in the Helm values, then upgrade the release.",
@@ -311,7 +322,7 @@ func (s *Service) DockerInstructions() DockerUpdate {
 			UpdateChannel: ChannelOf(s.Branch()),
 			Summary:       "Upgrade the Helm release with the new image tag; Kubernetes replaces the pods one at a time.",
 			Commands:      []string{"helm upgrade neodesk deploy/helm/neodesk --reuse-values --set image.tag=<version>"},
-			Images:        []string{"ghcr.io/" + owner + "/neodesk:" + tag},
+			Images:        []string{image},
 			ComposeHint:   "",
 			Layout:        "kubernetes",
 		}
@@ -323,7 +334,7 @@ func (s *Service) DockerInstructions() DockerUpdate {
 		UpdateChannel: ChannelOf(s.Branch()),
 		Summary:       "Pull and recreate the official all-in-one container image.",
 		Commands:      []string{"docker compose pull", "docker compose up -d"},
-		Images:        []string{"ghcr.io/" + owner + "/neodesk:" + tag},
+		Images:        []string{image},
 		ComposeHint:   "docker-compose.quick.single.yml",
 		Layout:        "single",
 	}

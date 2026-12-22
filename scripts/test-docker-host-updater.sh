@@ -30,7 +30,7 @@ run_case() {
     local dir="$TMP/$name"
     mkdir -p "$dir/install/updater" "$dir/backups"
     printf 'NEODESK_IMAGE_TAG=4.1.0\n' > "$dir/install/.env"
-    printf 'services:\n  neodesk:\n    image: ghcr.io/neodeskapp/neodesk:4.1.0\n' > "$dir/install/docker-compose.yml"
+    printf 'services:\n  neodesk:\n    image: ghcr.io/neo-stk/neodesk:4.1.0\n' > "$dir/install/docker-compose.yml"
     if bash -Eeuo pipefail -c "
         export NEODESK_DOCKER_SOURCED=1
         export NEODESK_DIR='$dir/install'
@@ -108,7 +108,7 @@ run_case "install-success" '
     server_version() { echo "neodesk-server 4.1.0"; }
     keep_settings() { local d="$NEODESK_DIR/before"; mkdir -p "$d"; cp "$NEODESK_DIR/.env" "$d/"; cp "$NEODESK_DIR/docker-compose.yml" "$d/"; echo "$d"; }
     container_image_id() { echo "sha256:oldimg"; }
-    docker() { echo "ghcr.io/neodeskapp/neodesk:4.1.0"; }
+    docker() { echo "ghcr.io/neo-stk/neodesk:4.1.0"; }
     write_settings() { printf "NEODESK_IMAGE_TAG=%s\n" "$NEODESK_IMAGE_TAG_SET" > "$NEODESK_DIR/.env"; }
     write_compose_file() { return 0; }
     pull_image() { echo "pull:$SKIP_VERIFY:$NEODESK_IMAGE_TAG_SET" >> "$STEPS_LOG"; }
@@ -135,7 +135,7 @@ run_case "install-health-fail-auto-rollback" '
     server_version() { echo "neodesk-server 4.1.0"; }
     keep_settings() { local d="$NEODESK_DIR/before"; mkdir -p "$d"; cp "$NEODESK_DIR/.env" "$d/"; cp "$NEODESK_DIR/docker-compose.yml" "$d/"; echo "$d"; }
     container_image_id() { echo "sha256:oldimg"; }
-    docker() { echo "docker:$*" >> "$RESTORED_FILE"; echo "ghcr.io/neodeskapp/neodesk:4.1.0"; }
+    docker() { echo "docker:$*" >> "$RESTORED_FILE"; echo "ghcr.io/neo-stk/neodesk:4.1.0"; }
     write_settings() { printf "NEODESK_IMAGE_TAG=%s\n" "$NEODESK_IMAGE_TAG_SET" > "$NEODESK_DIR/.env"; }
     write_compose_file() { return 0; }
     pull_image() { return 0; }
@@ -177,7 +177,7 @@ run_case "go-back-success" '
     printf "NEODESK_IMAGE_TAG=4.1.0\n" > "$before/.env"
     cp "$NEODESK_DIR/docker-compose.yml" "$before/"
     touch "$NEODESK_DIR/backups/pre.tar.gz"
-    save_rollback_state "4.1.0" "sha256:oldimg" "ghcr.io/neodeskapp/neodesk:4.1.0" "$NEODESK_DIR/backups/pre.tar.gz" "$before"
+    save_rollback_state "4.1.0" "sha256:oldimg" "ghcr.io/neo-stk/neodesk:4.1.0" "$NEODESK_DIR/backups/pre.tar.gz" "$before"
     printf "NEODESK_IMAGE_TAG=4.2.0\n" > "$NEODESK_DIR/.env"
 
     printf "{\"action\":\"go_back\"}\n" > "$NEODESK_DIR/updater/request.json"

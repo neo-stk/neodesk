@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Docker image of this checkout for the installer tests, as
-# ghcr.io/neodeskapp/neodesk:<tag> (default: local), so the compose files
+# ghcr.io/neo-stk/neodesk:<tag> (default: local), so the compose files
 # of this checkout run the image they belong to:
 #
 #   bash scripts/build-test-image.sh [tag]
@@ -11,7 +11,7 @@
 set -euo pipefail
 
 SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="ghcr.io/neodeskapp/neodesk:${1:-local}"
+IMAGE="ghcr.io/neo-stk/neodesk:${1:-local}"
 
 fail() {
     printf 'FAIL: %s\n' "$*" >&2

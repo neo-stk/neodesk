@@ -253,7 +253,7 @@ func (s *Service) withDeployment(out *CheckResult) {
 	if tag := docker.CurrentTag; tag != "latest" && tag != "dev" && versionTag.MatchString(out.LatestVersion) &&
 		tag != out.LatestVersion && CompareVersions(out.LatestVersion, s.opts.Version) > 0 {
 		docker.Commands = append([]string{"sed -i 's/^NEODESK_IMAGE_TAG=.*/NEODESK_IMAGE_TAG=" + out.LatestVersion + "/' .env"}, docker.Commands...)
-		docker.Images = []string{"ghcr.io/" + strings.ToLower(s.Owner()) + "/neodesk:" + out.LatestVersion}
+		docker.Images = []string{s.image() + ":" + out.LatestVersion}
 	}
 	out.DeploymentMode, out.DockerImageMode, out.ImageSHA = "docker-image", true, nullable(s.opts.Commit)
 	if s.DockerHelperReady() {
