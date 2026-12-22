@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Changed
+- _(none yet)_
+
+---
+
+## [4.2.1] — 2026-12-22
+
 ### Fixed
 - Docker and Kubernetes installs pull the image from `ghcr.io/neo-stk/neodesk`: ghcr.io refuses the old name `ghcr.io/neodeskapp/neodesk`. `neodesk-docker.sh` changes the name in existing compose files (#1182).
 - `neodesk-docker.sh` says when ghcr.io refuses an expired Docker login, instead of calling the image missing (#1182).
@@ -1088,3 +1095,4 @@ Second release candidate, and the first as NeoDesk.
 [4.0.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.3...v4.0.0
 [4.1.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.1-dev.11...v4.1.0
 [4.2.0]: https://github.com/neodeskapp/neodesk/compare/v4.1.0...v4.2.0
+[4.2.1]: https://github.com/neo-stk/neodesk/compare/v4.2.0...v4.2.1
