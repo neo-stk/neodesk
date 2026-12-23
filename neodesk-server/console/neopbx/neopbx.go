@@ -8,9 +8,8 @@
 //   - Click to call: the console asks NeoPBX's call control API to make a
 //     call for the signed-in person's extension (Client.Call).
 //   - An incoming call: the console reads NeoPBX's live call state
-//     (Client.Ringing, shared by every person for a few seconds); the
-//     person of the extension a call rings at sees the caller and their
-//     computers.
+//     (StateCache, shared by every person for a few seconds); the person
+//     whose phones a call rings at sees the caller and their computers.
 //
 // The settings (the server's address and an API token of NeoPBX, sealed
 // with the integrations' box and bound to the address's host) are one
