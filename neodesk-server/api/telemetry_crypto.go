@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
 	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
 )
 
@@ -34,6 +36,10 @@ type telemetryEnvelope struct {
 	Nonce              string `json:"nonce"`
 	Ciphertext         string `json:"ciphertext"`
 	Signature          string `json:"signature"`
+	// Format 2 has these in place of the two keys and the nonce
+	// (telemetry_hybrid.go)
+	KEMCiphertext string `json:"kem_ciphertext,omitempty"`
+	ResponseKey   string `json:"response_key,omitempty"`
 }
 
 // errTelemetryKeyUnknown is the error for an envelope the device signed that
@@ -55,8 +61,11 @@ type openedTelemetryEnvelope struct {
 
 // telemetryReply is how to seal the answer to a request.
 type telemetryReply struct {
-	// PublicKey is the app's key the answer is sealed to.
+	// PublicKey is the app's key the answer is sealed to in format 1.
 	PublicKey [32]byte
+	// HybridKey is the one in format 2, made for this request; nil means
+	// format 1.
+	HybridKey []byte
 	// ServerKeyID is the server key the request was sealed to. The answer
 	// names it again: an app refuses an answer that names another key than
 	// the one it holds, also when the server has a newer one.
@@ -99,6 +108,9 @@ func (s *Server) openTelemetryKeys() {
 		log.Printf("[telemetry] heartbeat keys: %v (trying again every %s)", err, telemetrykeys.Tick)
 	}
 	s.telemetryKeys = ring
+	if s.hybridKeys, err = telemetrykeys.OpenHybrid(s.db, sealer); err != nil {
+		log.Printf("[telemetry] hybrid heartbeat keys: %v (trying again every %s)", err, telemetrykeys.Tick)
+	}
 	s.noteKeyFile(time.Now())
 }
 
@@ -119,8 +131,10 @@ func (s *Server) startTelemetryKeyRotation() {
 			case <-s.telemetryKeysStop:
 				return
 			case <-ticker.C:
-				if err := s.telemetryKeys.Refresh(); err != nil {
-					log.Printf("[telemetry] renewing the heartbeat keys: %v", err)
+				for _, ring := range []*telemetrykeys.Ring{s.telemetryKeys, s.hybridKeys} {
+					if err := ring.Refresh(); err != nil {
+						log.Printf("[telemetry] renewing the heartbeat keys: %v", err)
+					}
 				}
 				s.noteKeyFile(time.Now())
 			}
@@ -153,7 +167,9 @@ func telemetryKeySigningMessage(version int, keyID, publicKey string) []byte {
 	return []byte(fmt.Sprintf("%d|%s|%s", version, keyID, publicKey))
 }
 
-func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage) (*openedTelemetryEnvelope, error) {
+// openTelemetryEnvelope opens a heartbeat or API request the device sealed.
+// call is what it was sent as, which format 2 is bound to.
+func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, call sealedCall) (*openedTelemetryEnvelope, error) {
 	if s.telemetryKeys == nil {
 		return nil, fmt.Errorf("telemetry encryption is not initialized")
 	}
@@ -164,48 +180,52 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage) (*o
 	if envelope.DeviceID != deviceID {
 		return nil, fmt.Errorf("telemetry envelope identity mismatch")
 	}
-	if envelope.Version != 1 {
+	var message, box []byte
+	var parts [][]byte
+	switch envelope.Version {
+	case 1:
+		message = telemetrySigningMessage(envelope)
+	case 2:
+		var ok bool
+		if parts, box, ok = requestParts(envelope, call); !ok {
+			return nil, fmt.Errorf("invalid telemetry envelope of format 2")
+		}
+		message = hybrid.Frame(telemetry2Request+signedSuffix, append(slices.Clone(parts), box)...)
+	default:
 		// A newer format, from an app that still has the key of a newer
 		// server: this one's key tells it which format to use
 		return nil, fmt.Errorf("%w: envelope version %d", errTelemetryKeyUnknown, envelope.Version)
-	}
-	ephemeralBytes, err := base64.StdEncoding.DecodeString(envelope.EphemeralPublicKey)
-	if err != nil || len(ephemeralBytes) != 32 {
-		return nil, fmt.Errorf("invalid telemetry ephemeral key")
-	}
-	nonceBytes, err := base64.StdEncoding.DecodeString(envelope.Nonce)
-	if err != nil || len(nonceBytes) != 24 {
-		return nil, fmt.Errorf("invalid telemetry nonce")
-	}
-	ciphertext, err := base64.StdEncoding.DecodeString(envelope.Ciphertext)
-	if err != nil || len(ciphertext) < secretbox.Overhead {
-		return nil, fmt.Errorf("invalid telemetry ciphertext")
 	}
 	signature, err := base64.StdEncoding.DecodeString(envelope.Signature)
 	if err != nil || len(signature) != ed25519.SignatureSize {
 		return nil, fmt.Errorf("invalid telemetry signature")
 	}
-
 	peer, err := s.db.GetPeer(deviceID)
 	if err != nil || peer == nil || len(peer.PK) != ed25519.PublicKeySize ||
-		!ed25519.Verify(ed25519.PublicKey(peer.PK), telemetrySigningMessage(envelope), signature) {
+		!ed25519.Verify(ed25519.PublicKey(peer.PK), message, signature) {
 		return nil, fmt.Errorf("telemetry signature verification failed")
 	}
 
-	serverKey, ok := s.telemetryKeys.Find(envelope.ServerKeyID)
+	ring := s.telemetryKeys
+	if envelope.Version == 2 {
+		ring = s.hybridKeys
+	}
+	serverKey, ok := ring.Find(envelope.ServerKeyID)
 	if !ok {
 		return nil, errTelemetryKeyUnknown
 	}
-
-	var ephemeralPublic [32]byte
-	copy(ephemeralPublic[:], ephemeralBytes)
-	var nonce [24]byte
-	copy(nonce[:], nonceBytes)
-	var shared [32]byte
-	box.Precompute(&shared, &ephemeralPublic, &serverKey.Private)
-	plaintext, ok := secretbox.Open(nil, ciphertext, &nonce, &shared)
-	if !ok || len(plaintext) > telemetryMaxPayloadBytes {
-		return nil, fmt.Errorf("telemetry decryption failed")
+	var plaintext []byte
+	var reply *telemetryReply
+	if envelope.Version == 2 {
+		plaintext, reply, err = openHybridRequest(serverKey, parts, box)
+	} else {
+		plaintext, reply, err = openFirstEnvelope(serverKey, envelope)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(plaintext) > telemetryMaxPayloadBytes {
+		return nil, fmt.Errorf("telemetry payload too large")
 	}
 
 	telemetrySequenceMu.Lock()
@@ -229,20 +249,43 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage) (*o
 	if !json.Valid(plaintext) {
 		return nil, fmt.Errorf("decrypted telemetry is not JSON")
 	}
-	var reply *telemetryReply
-	if envelope.ResponsePublicKey != "" {
-		responseBytes, err := base64.StdEncoding.DecodeString(envelope.ResponsePublicKey)
-		if err != nil || len(responseBytes) != 32 {
-			return nil, fmt.Errorf("invalid telemetry response key")
-		}
-		reply = &telemetryReply{ServerKeyID: serverKey.ID}
-		copy(reply.PublicKey[:], responseBytes)
-	}
 	return &openedTelemetryEnvelope{
 		Payload:         json.RawMessage(plaintext),
 		Reply:           reply,
 		DevicePublicKey: peer.PK,
 	}, nil
+}
+
+// openFirstEnvelope opens format 1: X25519 with a one-time key of the app,
+// answered under a key of the app that lasts.
+func openFirstEnvelope(serverKey telemetrykeys.Key, envelope telemetryEnvelope) ([]byte, *telemetryReply, error) {
+	ephemeralBytes, err := base64.StdEncoding.DecodeString(envelope.EphemeralPublicKey)
+	if err != nil || len(ephemeralBytes) != 32 {
+		return nil, nil, fmt.Errorf("invalid telemetry ephemeral key")
+	}
+	nonceBytes, err := base64.StdEncoding.DecodeString(envelope.Nonce)
+	if err != nil || len(nonceBytes) != 24 {
+		return nil, nil, fmt.Errorf("invalid telemetry nonce")
+	}
+	ciphertext, err := base64.StdEncoding.DecodeString(envelope.Ciphertext)
+	if err != nil || len(ciphertext) < secretbox.Overhead {
+		return nil, nil, fmt.Errorf("invalid telemetry ciphertext")
+	}
+	var reply *telemetryReply
+	if envelope.ResponsePublicKey != "" {
+		responseBytes, err := base64.StdEncoding.DecodeString(envelope.ResponsePublicKey)
+		if err != nil || len(responseBytes) != 32 {
+			return nil, nil, fmt.Errorf("invalid telemetry response key")
+		}
+		reply = &telemetryReply{ServerKeyID: serverKey.ID, PublicKey: [32]byte(responseBytes)}
+	}
+	var shared [32]byte
+	box.Precompute(&shared, (*[32]byte)(ephemeralBytes), &serverKey.Private)
+	plaintext, ok := secretbox.Open(nil, ciphertext, (*[24]byte)(nonceBytes), &shared)
+	if !ok {
+		return nil, nil, fmt.Errorf("telemetry decryption failed")
+	}
+	return plaintext, reply, nil
 }
 
 func (s *Server) sealTelemetryResponse(deviceID string, response any, reply telemetryReply) (map[string]any, error) {
@@ -252,6 +295,9 @@ func (s *Server) sealTelemetryResponse(deviceID string, response any, reply tele
 	plaintext, err := json.Marshal(response)
 	if err != nil {
 		return nil, fmt.Errorf("marshal telemetry response: %w", err)
+	}
+	if reply.HybridKey != nil {
+		return s.sealHybridAnswer(deviceID, plaintext, reply)
 	}
 	ephemeralPublic, ephemeralPrivate, err := box.GenerateKey(cryptoRand.Reader)
 	if err != nil {
@@ -283,7 +329,7 @@ func (s *Server) sealTelemetryResponse(deviceID string, response any, reply tele
 	}, nil
 }
 
-func (s *Server) handleTelemetryKey(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleTelemetryKey(w http.ResponseWriter, r *http.Request) {
 	var key telemetrykeys.Key
 	ok := false
 	if s.telemetryKeys != nil {
@@ -293,14 +339,21 @@ func (s *Server) handleTelemetryKey(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "telemetry_key_unavailable"})
 		return
 	}
-	keyID := key.ID
-	publicKey := base64.StdEncoding.EncodeToString(key.Public[:])
-	message := telemetryKeySigningMessage(1, keyID, publicKey)
-	signed := append(ed25519.Sign(s.keyPair.PrivateKey, message), message...)
-	writeJSON(w, http.StatusOK, map[string]any{
+	public := key.Public
+	hybridKey, hasHybrid := s.hybridKeys.Current()
+	if hasHybrid {
+		public[31] |= hybridMarkerBit
+	}
+	publicKey := base64.StdEncoding.EncodeToString(public[:])
+	message := telemetryKeySigningMessage(1, key.ID, publicKey)
+	answer := map[string]any{
 		"version":    1,
-		"key_id":     keyID,
+		"key_id":     key.ID,
 		"public_key": publicKey,
-		"signature":  base64.StdEncoding.EncodeToString(signed),
-	})
+		"signature":  base64.StdEncoding.EncodeToString(append(ed25519.Sign(s.keyPair.PrivateKey, message), message...)),
+	}
+	if hasHybrid {
+		s.addHybridKey(answer, hybridKey, public[:], r.URL.Query().Get("nonce"))
+	}
+	writeJSON(w, http.StatusOK, answer)
 }

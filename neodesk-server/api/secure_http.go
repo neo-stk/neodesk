@@ -63,7 +63,7 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 			// neodesk_envelope object used by heartbeat responses.
 			envelopeRaw = wrapped.NeoDeskEnvelope
 		}
-		opened, err := s.openTelemetryEnvelope(deviceID, envelopeRaw)
+		opened, err := s.openTelemetryEnvelope(deviceID, envelopeRaw, callOf(r))
 		if err != nil {
 			sealedRejections.rejected("secure HTTP", deviceID, err)
 			answer := map[string]any{"error": "secure_envelope_rejected"}

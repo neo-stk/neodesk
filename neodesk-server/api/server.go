@@ -167,6 +167,7 @@ type Server struct {
 	keyPair          *crypto.KeyPair // Ed25519 keypair for signing
 	// telemetryKeys are the X25519 keys of sealed heartbeats and requests
 	telemetryKeys         *telemetrykeys.Ring
+	hybridKeys            *telemetrykeys.Ring // those of format 2
 	telemetryKeysStop     chan struct{}
 	telemetryKeysStopOnce sync.Once
 	cdapGw                *cdap.Gateway        // CDAP gateway (nil if CDAP disabled)
