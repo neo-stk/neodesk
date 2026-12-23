@@ -2,7 +2,7 @@
 // support codes hand out: NeoDesk Companion by default (companion.go),
 // falling back to NeoDesk Desktop (or Desktop directly when AppDesktop is
 // requested). The server takes them from the releases of the
-// client fork (NEODESK_CLIENT_REPO, neodeskapp/neodesk-client
+// client fork (NEODESK_CLIENT_REPO, neo-stk/neodesk-client
 // when unset; NEODESK_CLIENT_RELEASE_TAG picks a release, else the
 // latest, else the newest pre-release while the fork has no stable
 // release), checks the release's SHA256SUMS against its ed25519 signature
@@ -36,11 +36,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 )
 
 // DefaultRepo is the client fork.
-const DefaultRepo = "neodeskapp/neodesk-client"
+const DefaultRepo = "neo-stk/neodesk-client"
 
 // The settings the service reads.
 const (
@@ -99,6 +100,8 @@ type Options struct {
 // Offer is a package of the current release.
 type Offer struct {
 	Package
+	// App is the app the package installs: AppCompanion or AppDesktop.
+	App     string `json:"app"`
 	Version string `json:"version"`
 	Size    int64  `json:"size_bytes"`
 }
@@ -208,12 +211,12 @@ func newTrackService(opts Options, tr *track) *Service {
 func (s *Service) Repo() string {
 	if s.track == companionTrack {
 		if repo := strings.TrimSpace(s.companionSettings().Repo); repo != "" {
-			return repo
+			return companionreleases.CurrentRepo(repo)
 		}
 		return DefaultRepo
 	}
 	if repo := strings.TrimSpace(s.opts.Getenv(EnvRepo)); repo != "" {
-		return repo
+		return companionreleases.CurrentRepo(repo)
 	}
 	return DefaultRepo
 }
@@ -253,7 +256,7 @@ func (s *Service) OffersForApp(ctx context.Context, kind, app string) ([]Offer, 
 	var out []Offer
 	for _, p := range Packages {
 		if a, ok := rel.assets[p.key()]; ok && p.For(kind) {
-			out = append(out, Offer{Package: p, Version: a.version, Size: a.size})
+			out = append(out, Offer{Package: p, App: AppDesktop, Version: a.version, Size: a.size})
 		}
 	}
 	return out, nil
@@ -321,7 +324,7 @@ func (s *Service) OpenForApp(ctx context.Context, kind, app, osName, arch, forma
 	if err != nil {
 		return nil, Offer{}, fmt.Errorf("open package: %w", err)
 	}
-	return f, Offer{Package: pkg, Version: a.version, Size: a.size}, nil
+	return f, Offer{Package: pkg, App: AppDesktop, Version: a.version, Size: a.size}, nil
 }
 
 // release returns the release in use, looking at the source when the last

@@ -28,7 +28,7 @@ import (
 // device's report, as reported. A cancelled install removes its
 // registration from Wazuh again (older_than=0s: Wazuh keeps agents
 // younger than seven days otherwise). The device itself is the client
-// harness's part (neodeskapp/neodesk-client-test).
+// harness's part (neo-stk/neodesk-client-test).
 func TestLiveAgentInstall(t *testing.T) {
 	env := liveWazuh(t)
 	version, ok := core.ParseVersion(env["WAZUH_VERSION"])
@@ -289,9 +289,19 @@ func TestLiveAgentInstall(t *testing.T) {
 
 	// Deleted again, as NeoDesk's removal will
 	wz.api("DELETE", "/agents?agents_list="+agentID+"&status=all&older_than=0s", nil)
-	_ = json.Unmarshal(wz.api("GET", "/agents?name="+name+"&select=id", nil), &listed)
-	if len(listed.Data.Items) != 0 {
-		t.Errorf("the agent is still there: %+v", listed.Data.Items)
+	// The agents list is read from a database Wazuh brings up to date some
+	// time after the removal's answer (4.10.5, seen in CI)
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(2 * time.Second) {
+		listed.Data.Items = nil
+		if err := json.Unmarshal(wz.api("GET", "/agents?name="+name+"&select=id", nil), &listed); err != nil {
+			t.Fatal(err)
+		}
+		if len(listed.Data.Items) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the agent is still there: %+v", listed.Data.Items)
+		}
 	}
 	agentID = ""
 

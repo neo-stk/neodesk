@@ -479,3 +479,36 @@ func TestPostgresPackagesHoldTheOnesThatOpenPostgres(t *testing.T) {
 		}
 	}
 }
+
+// A part that hangs is named with the test it is in (#961).
+func TestOutputNamesWhatStillRuns(t *testing.T) {
+	var buf bytes.Buffer
+	o := newTestOutput(&buf, "example.com/m")
+	begin := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
+	o.running[0] = runningPart{part: shardPart{pkg: "./hangs"}, begin: begin}
+	o.running[1] = runningPart{part: shardPart{pkg: "./building"}, begin: begin.Add(time.Minute)}
+	o.running[2] = runningPart{part: shardPart{pkg: "./young"}, begin: begin.Add(4 * time.Minute)}
+	o.read(strings.NewReader(`{"Time":"2026-12-07T08:01:00Z","Action":"run","Package":"example.com/m/hangs","Test":"TestDone"}
+{"Time":"2026-12-07T08:01:01Z","Action":"pass","Package":"example.com/m/hangs","Test":"TestDone","Elapsed":1}
+{"Time":"2026-12-07T08:01:30Z","Action":"run","Package":"example.com/m/hangs","Test":"TestWaits"}
+{"Time":"2026-12-07T08:02:00Z","Action":"run","Package":"example.com/m/hangs","Test":"TestWaits/forever"}
+`))
+	o.report(begin.Add(5*time.Minute), 2*time.Minute)
+	want := "still running after 5m0s: ./hangs, in TestWaits/forever 3m0s\n" +
+		"still running after 4m0s: ./building\n"
+	if got := buf.String(); got != want {
+		t.Errorf("report:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A part never gets more than what is left of the shard's time, and a late
+// one still gets a minute.
+func TestTimeoutFlagIsWhatIsLeft(t *testing.T) {
+	for elapsed, want := range map[time.Duration]string{
+		0: "-timeout=24m0s", 10 * time.Minute: "-timeout=14m0s", 25 * time.Minute: "-timeout=1m0s",
+	} {
+		if got := timeoutFlag(24*time.Minute, elapsed); got != want {
+			t.Errorf("after %v: %s, want %s", elapsed, got, want)
+		}
+	}
+}

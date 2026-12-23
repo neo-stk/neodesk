@@ -1,0 +1,53 @@
+name: Playwright's browsers
+description: >-
+  Installs Chromium and Firefox for the e2e tests with their system packages,
+  both from the Actions cache when it has them. web-ui's npm packages must be
+  installed.
+runs:
+  using: composite
+  steps:
+    - name: Name the caches
+      id: key
+      shell: bash
+      working-directory: web-ui
+      run: |
+        version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+        echo "browsers=playwright-$RUNNER_OS-$version-chromium-firefox" >> "$GITHUB_OUTPUT"
+        echo "packages=playwright-debs-$ImageOS-$version-" >> "$GITHUB_OUTPUT"
+        echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: browsers
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.key.outputs.browsers }}
+
+    # What the runner image lacks changes with the image. The packages of an
+    # earlier image mostly still fit; install.sh finds out
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: packages
+      with:
+        path: ~/.cache/playwright-debs
+        key: ${{ steps.key.outputs.packages }}${{ steps.key.outputs.image }}
+        restore-keys: ${{ steps.key.outputs.packages }}
+
+    - name: Install the browsers
+      id: install
+      shell: bash
+      working-directory: web-ui
+      env:
+        BROWSERS_CACHED: ${{ steps.browsers.outputs.cache-hit }}
+      run: bash ../.github/actions/browsers/install.sh
+
+    # Saved before the tests run: after a failed test the job would save nothing
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: steps.browsers.outputs.cache-hit != 'true'
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.browsers.outputs.cache-primary-key }}
+
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: steps.install.outputs.downloaded == 'true'
+      with:
+        path: ~/.cache/playwright-debs
+        key: ${{ steps.packages.outputs.cache-primary-key }}

@@ -125,11 +125,11 @@ func TestReleaseFilesIncludesVMAssetsOnlyInSumsNotManifest(t *testing.T) {
 	// Sanity-check manifest JSON parsing rejects VM asset names as binaries (confirming separation is required).
 	m := updater.Manifest{
 		SchemaVersion: 1, Product: updater.Product, Version: "4.2.0", Channel: "stable",
-		Owner: "neodeskapp", Repo: "neodesk", Branch: "main", SHA: strings.Repeat("b", 40),
+		Owner: "neo-stk", Repo: "neodesk", Branch: "main", SHA: strings.Repeat("b", 40),
 		Files: []updater.ManifestFile{{Path: "neodesk-4.2.0-amd64.qcow2", SHA256: strings.Repeat("a", 64), Size: 4}},
 	}
 	raw, _ := json.Marshal(m)
-	if _, err := updater.ParseManifest(raw, updater.ManifestRules{Owner: "neodeskapp", Repo: "neodesk", Branch: "main"}); err == nil {
+	if _, err := updater.ParseManifest(raw, updater.ManifestRules{Owner: "neo-stk", Repo: "neodesk", Branch: "main"}); err == nil {
 		t.Fatal("expected ParseManifest to reject non-binary VM asset in manifest.json Files")
 	}
 }

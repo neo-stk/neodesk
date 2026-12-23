@@ -25,7 +25,7 @@ Try it without installing anything: the [demo](https://demo.neode.sk) is a conso
 with the devices and people of a made-up company. Its sign-in page shows the demo account.
 
 Getting help: ask on the [NeoDesk Discord](https://discord.gg/nwERSawufr) or in
-[GitHub Discussions](https://github.com/neodeskapp/neodesk/discussions).
+[GitHub Discussions](https://github.com/neo-stk/neodesk/discussions).
 
 ## One binary on your server
 
@@ -45,13 +45,13 @@ console. It stores its data in SQLite, or in PostgreSQL if you prefer.
   <img src="docs/assets/readme/client-light.png" alt="The console's client setup panel: one-click install links, Quick support, silent Windows rollout, and manual RustDesk configuration." width="100%">
 </picture>
 
-[NeoDesk Companion](https://github.com/neodeskapp/neodesk-client/releases) is the
+[NeoDesk Companion](https://github.com/neo-stk/neodesk-client/releases) is the
 default app for computers you support: send an invite link for one-click setup on
 Windows, macOS or Linux, start a Quick support session with no install, or deploy
 silently across Windows with a single PowerShell command or MSI zip. A
 self-service download page is also available at `/portal`.
 
-[NeoDesk Desktop](https://github.com/neodeskapp/neodesk-client/releases) is the
+[NeoDesk Desktop](https://github.com/neo-stk/neodesk-client/releases) is the
 optional app for technicians (choose **Need the technician app? Download NeoDesk
 Desktop** on any invite page or pass `?app=desktop`). The stock RustDesk client
 also works as-is using the four values collapsed under **Manual & RustDesk setup**
@@ -87,7 +87,7 @@ there. Around that, the console has what a team needs to share a server:
 
 The [documentation](https://neode.sk/docs) has each way step by step.
 The addresses on neode.sk lead to the installers of the newest release.
-Every [release](https://github.com/neodeskapp/neodesk/releases) has them
+Every [release](https://github.com/neo-stk/neodesk/releases) has them
 attached too, for installing one version.
 
 Which one to pick:
@@ -247,6 +247,6 @@ Everything is on [neode.sk/docs](https://neode.sk/docs):
 
 ## License
 
-[AGPL-3.0](LICENSE). Copyright, the legal notice and the component licenses are in [NOTICE.md](NOTICE.md). Enterprise features that need a license key are in this repository under the same license; the name and logo are covered by the [trademark policy](TRADEMARKS.md). Contributors sign a [Contributor License Agreement](https://github.com/neodeskapp/.github/blob/main/CONTRIBUTING.md#contributor-license-agreement).
+[AGPL-3.0](LICENSE). Copyright, the legal notice and the component licenses are in [NOTICE.md](NOTICE.md). Enterprise features that need a license key are in this repository under the same license; the name and logo are covered by the [trademark policy](TRADEMARKS.md). Contributors sign a [Contributor License Agreement](https://github.com/neo-stk/.github/blob/main/CONTRIBUTING.md#contributor-license-agreement).
 
 NeoDesk is created and maintained with the assistance of AI tools.

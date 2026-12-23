@@ -161,7 +161,7 @@ func TestAuditConnTakesTheClientsFields(t *testing.T) {
 // A body that is JSON null is a record without a host, not a crash.
 // A client posts a report again with the same nonce when the answer to
 // the first post got lost; the listener stores it once and answers the
-// retry as stored (neodeskapp/neodesk#914).
+// retry as stored (neo-stk/neodesk#914).
 func TestAuditRetriesAreStoredOnce(t *testing.T) {
 	cfg, cleanup := startTestServer(t, 19908, func(database db.Database) {
 		if err := database.UpsertPeer(&db.Peer{ID: "900100003", UUID: "686f73742d75756964"}); err != nil {

@@ -1,7 +1,8 @@
 <!--
   "Add a computer" (Devices, enrollment.approve), a side sheet. It opens
-  with the download ready: NeoDesk Companion for this computer, which
-  already knows this server, and the link to send to someone else. Nobody
+  with the download ready: NeoDesk Companion for this computer (NeoDesk
+  Desktop where the Companion has no package), which already knows this
+  server, and the link to send to someone else. Nobody
   fills in a form first. The invite behind it works 7 days on any number
   of computers, which join approved. A folder is the only choice shown;
   how long and how often it works and sending it by mail are under
@@ -37,7 +38,14 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { detectComputer } from '#lib/public/detect.ts';
-	import { downloadTitle, mainAction, otherDownloads } from '#lib/public/onboard.ts';
+	import {
+		APP_NAMES,
+		downloadLabel,
+		downloadTitle,
+		mainAction,
+		otherDownloads,
+		pageApp
+	} from '#lib/public/onboard.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -285,6 +293,8 @@
 
 	/** This computer's download, or on Linux its command; the other systems' downloads below */
 	const main = $derived(offer ? mainAction(offer, mine) : { kind: 'none' as const });
+	/** The app the main download or command installs; a download of the other app says so */
+	const named = $derived(offer ? pageApp(offer, main, mine) : 'companion');
 	const others = $derived(offer ? otherDownloads(offer, main) : []);
 	const archWords = $derived({ apple: t('onboard.public.mac_apple'), intel: t('onboard.public.mac_intel') });
 	const fileLine = $derived(
@@ -332,7 +342,7 @@
 			</p>
 		{/snippet}
 		{#snippet row(d: PublicCode['downloads'][number])}
-			<ListRow title={downloadTitle(d, archWords)}>
+			<ListRow title={downloadTitle(d, archWords)} sub={d.app === named ? '' : APP_NAMES[d.app]}>
 				{#snippet start()}<OsIcon platform={d.os} />{/snippet}
 				{#snippet end()}
 					<Button size="sm" href={d.url} download={d.file}>{t('download.download')}</Button>
@@ -381,14 +391,14 @@
 						variant="primary"
 						icon={ICONS.download}
 						href={main.download.url}
-						download={main.download.file}>{t('onboard.public.download_support')}</Button
+						download={main.download.file}>{t(downloadLabel(named))}</Button
 					>
 					<p class="hint" dir="ltr">{fileLine}</p>
 				</div>
 			{:else if main.kind === 'command'}
 				<CodeBlock code={main.command} title={t('onboard.public.command_title')} />
 			{:else}
-				<RowList label={t('onboard.public.download_support')}>
+				<RowList label={t(downloadLabel(named))}>
 					{#each others as d (d.url)}{@render row(d)}{/each}
 				</RowList>
 			{/if}

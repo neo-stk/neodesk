@@ -1,5 +1,5 @@
 /**
- * NeoDesk hands its data to the shared UI kit (web-ui/kit, neodeskapp/ui):
+ * NeoDesk hands its data to the shared UI kit (web-ui/kit, neo-stk/ui):
  * the signed-in person, the navigation the server sent (as the kit's nav
  * model, found by page key), NeoDesk's links, the counts beside entries
  * and tabs, the account menu's own items, and what saving a language, a

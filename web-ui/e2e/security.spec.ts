@@ -1,3 +1,4 @@
+import net from 'node:net';
 import { test, expect } from './fixtures.ts';
 import { UI } from './roles.ts';
 
@@ -42,4 +43,23 @@ test.describe('security headers and CSRF', () => {
 		});
 		expect(status).toBe(403);
 	});
+});
+
+test('the error of a failed API request holds no session cookie and no CSRF token', async ({ page }) => {
+	// Takes the request and never answers
+	const silent = net.createServer(() => undefined);
+	await new Promise<void>((done) => silent.listen(0, '127.0.0.1', done));
+	const { port } = silent.address() as net.AddressInfo;
+	const error = await page.request
+		.post(`http://127.0.0.1:${port}/`, {
+			headers: { Cookie: 'nd.sid=synthetic-session', 'X-CSRF-Token': 'synthetic-csrf', Accept: 'text/plain' },
+			timeout: 500
+		})
+		.then(
+			() => null,
+			(e: Error) => `${e.message}\n${e.stack}`
+		);
+	silent.close();
+	expect(error).toContain('accept: text/plain');
+	expect(error).not.toContain('synthetic');
 });

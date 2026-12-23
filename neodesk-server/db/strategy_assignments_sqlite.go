@@ -377,7 +377,7 @@ const guidTakenQuery = `
 // match, or "" when there is none or only the uuid matches and two devices
 // have it. The uuid is the computer's, and NeoDesk Desktop and the
 // Companion on one computer are two devices with the same one
-// (neodeskapp/neodesk#616).
+// (neo-stk/neodesk#616).
 func peerOfReference(rows *sql.Rows) (string, error) {
 	defer rows.Close()
 	var ids []string

@@ -515,7 +515,7 @@ func TestTheEnvEditorKeepsHostOnlyKeys(t *testing.T) {
 func TestTheBuildSettingsKeepHostOnlyKeys(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "build.env")
 	s, _ := testService(t, map[string]string{"NEODESK_BUILD_ENV_FILE": file})
-	const before = "NEODESK_CLIENT_REPO=neodeskapp/neodesk-client\nNEODESK_GITHUB_TOKEN=host-token\n"
+	const before = "NEODESK_CLIENT_REPO=neo-stk/neodesk-client\nNEODESK_GITHUB_TOKEN=host-token\n"
 	if err := os.WriteFile(file, []byte(before), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -524,7 +524,7 @@ func TestTheBuildSettingsKeepHostOnlyKeys(t *testing.T) {
 		before + "NEODESK_CLIENT_BUILD_COMMAND = sh -c 'id'\n",
 		before + "  NEODESK_CLIENT_BUILD_COMMAND\t=sh -c 'id'\r\n",
 		"NEODESK_GITHUB_TOKEN = other-token\n" + before,
-		"NEODESK_CLIENT_REPO=neodeskapp/neodesk-client\n",
+		"NEODESK_CLIENT_REPO=neo-stk/neodesk-client\n",
 		before + "NEODESK_CUSTOM_CLIENT_SIGNING_SEED=chosen\n",
 	} {
 		if _, err := s.WriteFile("build-env", content); !errors.Is(err, ErrHostOnlyKey) {

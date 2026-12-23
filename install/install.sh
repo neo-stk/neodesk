@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-NEODESK_REPO="${NEODESK_REPO:-neodeskapp/neodesk}"
+NEODESK_REPO="${NEODESK_REPO:-neo-stk/neodesk}"
 # Where the managers this installer runs come from (neodesk.sh for a
 # native install, neodesk-docker.sh for Docker), the first that applies:
 # RELEASE_BASE_URL, a release folder; a git branch (--branch /
