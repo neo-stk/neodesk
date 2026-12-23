@@ -32,7 +32,7 @@ func (r wazuhRaiser) RaiseWazuh(ctx context.Context, list []wazuh.ImportedAlert)
 		out = append(out, alerts.WazuhAlert{RowID: a.RowID, Feed: a.Feed, ConnectionID: a.ConnectionID, ConnectionName: a.ConnectionName,
 			Manager: a.Manager, AlertID: a.AlertID, TimeMS: a.TimeMS, AgentID: a.AgentID, AgentName: a.AgentName, DeviceID: a.DeviceID, DeviceName: a.DeviceName,
 			OrgID: a.OrgID, Level: a.Level, RuleID: a.RuleID, Description: a.Description, Groups: a.Groups, MITRE: a.MITRE,
-			AboutNeoDesk: a.AboutNeoDesk, ServerConnection: a.ServerConnection})
+			AboutNeoDesk: a.AboutNeoDesk, ServerConnection: a.ServerConnection, Late: a.Late})
 	}
 	n, held, err := r.s.deps.Alerts.RaiseWazuhHeld(ctx, out)
 	var rows map[int64]wazuh.HeldBack

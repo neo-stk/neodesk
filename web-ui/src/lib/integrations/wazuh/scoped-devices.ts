@@ -1,7 +1,8 @@
 import { listDevices } from '#lib/api/devices.ts';
 import { listOrgDevices } from '#lib/api/orgs.ts';
-import { listAgents, type Connection } from '#lib/api/wazuh.ts';
+import type { Connection } from '#lib/api/wazuh.ts';
 
+/** Whether the account may pick one of a connection's devices for an agent (listScopedDevices) */
 export function canListScopedDevices(
 	connection: Pick<Connection, 'scope'>,
 	can: (permission: string) => boolean
@@ -22,14 +23,4 @@ export async function listScopedDevices(connection: Connection, signal: AbortSig
 			device.device_type !== 'quick_support' &&
 			(!memberIds || memberIds.has(device.id))
 	);
-}
-
-export async function linkedDeviceIds(id: string, signal: AbortSignal): Promise<Set<string>> {
-	const ids = new Set<string>();
-	for (let offset = 0; ;) {
-		const page = await listAgents(id, { linked: 'yes', offset, limit: 500 }, signal);
-		for (const agent of page.agents) ids.add(agent.device_id);
-		offset += page.agents.length;
-		if (offset >= page.total_count || !page.agents.length) return ids;
-	}
 }

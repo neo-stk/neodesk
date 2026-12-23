@@ -89,9 +89,11 @@ const wazuhReportFresh = 26 * time.Hour
 // wazuhRemoveWithDevice notes the agents NeoDesk manages on a deleted
 // device ($1) for removal from Wazuh, on the connections whose rollout
 // isn't off, removes an agent with its device and had the device in its
-// scope at its last run: the agents NeoDesk registered for it, that it
+// scope at its last run, or had left it alone only because it never
+// confirmed a removal: the agents NeoDesk registered for it, that it
 // reported with NeoDesk's key since $2 (wazuhReportFresh ago), or that a
-// person had NeoDesk manage there. The console's worker deletes each only
+// person had NeoDesk manage there while the device had the install it has
+// now (the adoption's device_key starts with it). The console's worker deletes each only
 // when Wazuh still shows that registration on the same manager.
 const wazuhRemoveWithDevice = `INSERT INTO wazuh_removals (connection_id, agent_id, registered_ms, agent_name, conn_gen, manager, device_id,
 		org_id, reason, manual, created_ms)
@@ -100,12 +102,14 @@ const wazuhRemoveWithDevice = `INSERT INTO wazuh_removals (connection_id, agent_
 	FROM wazuh_agents a JOIN wazuh_connections c ON c.id = a.connection_id JOIN wazuh_rollouts r ON r.connection_id = a.connection_id
 	WHERE a.device_id = $1 AND a.gone_ms = 0 AND r.remove_on_delete = 1 AND r.state <> 'off'
 		AND EXISTS (SELECT 1 FROM wazuh_rollout_devices rd WHERE rd.connection_id = a.connection_id AND rd.device_id = $1
-			AND rd.state <> 'not_in_scope')
+			AND (rd.state <> 'not_in_scope' OR rd.reason = 'removal_failed'))
 		AND (a.registered_device_id = $1
 			OR (a.reported_device_id = $1 AND EXISTS (SELECT 1 FROM device_telemetry_snapshots t WHERE t.device_id = $1
 				AND t.kind = 'wazuh_agent' AND t.received_at >= $2))
 			OR EXISTS (SELECT 1 FROM wazuh_adoptions d WHERE d.connection_id = a.connection_id AND d.agent_id = a.agent_id
-				AND d.registered_ms = a.registered_ms AND d.device_id = $1 AND d.pending = 0))
+				AND d.registered_ms = a.registered_ms AND d.device_id = $1 AND d.pending = 0
+				AND EXISTS (SELECT 1 FROM peers p WHERE p.id = $1
+					AND substr(d.device_key, 1, length(COALESCE(p.uuid, '')) + 1) = COALESCE(p.uuid, '') || '|')))
 	ON CONFLICT DO NOTHING`
 
 // wazuhDeviceDeleted are the statements for a deleted device ($1 its id).
@@ -119,7 +123,7 @@ var wazuhDeviceDeleted = append(wazuhJobsEnd("device_deleted", `device_id = $1`)
 	`UPDATE wazuh_agents SET reported_device_id = '', rev = rev + 1 WHERE reported_device_id = $1`,
 	`DELETE FROM wazuh_link_suggestions WHERE device_id = $1`,
 	`DELETE FROM wazuh_registrations WHERE device_id = $1`,
-	`DELETE FROM wazuh_alerts WHERE device_id = $1`,
+	`DELETE FROM wazuh_alerts WHERE ` + hasDevice + `device_id = $1`,
 }...)
 
 // wazuhDeviceRenamed are the statements for a changed id ($1 the new id,
@@ -139,7 +143,7 @@ var wazuhDeviceRenamed = append(wazuhJobsEnd("device_changed", `device_id = $2 A
 	`UPDATE wazuh_agents SET label_device_id = $1, rev = rev + 1 WHERE label_device_id = $2`,
 	`DELETE FROM wazuh_link_suggestions WHERE device_id = $1`,
 	`UPDATE wazuh_link_suggestions SET device_id = $1 WHERE device_id = $2`,
-	`UPDATE wazuh_alerts SET device_id = $1 WHERE device_id = $2`,
+	`UPDATE wazuh_alerts SET device_id = $1 WHERE ` + hasDevice + `device_id = $2`,
 }...)
 
 // wazuhKeptValues are the values of the device fields Wazuh connections
@@ -153,9 +157,13 @@ const wazuhKeptValues = `DELETE FROM device_field_values WHERE field_id IN (SELE
 // organizations' connections and of server-wide ones (the row's
 // org_scope).
 const (
-	wazuhOrgAlerts    = `org_scope = 1 AND `
-	wazuhServerAlerts = `org_scope = 0 AND `
+	wazuhOrgAlerts    = `org_scope = 1 AND ` + hasDevice
+	wazuhServerAlerts = `org_scope = 0 AND ` + hasDevice
 )
+
+// hasDevice is the condition of the partial index on a device's imported
+// alerts: a statement that doesn't name it reads every alert there is.
+const hasDevice = `device_id <> '' AND `
 
 // wazuhMovedRows end what a moved device's rows of the old organization
 // still hold ($1 selects the devices): its place in the rollouts (the next
@@ -223,7 +231,7 @@ var wazuhDeviceLeftOrg = append([]string{
 	`DELETE FROM device_field_values WHERE device_id = $1 AND field_id IN (SELECT id FROM device_field_defs
 		WHERE kept_by IN (SELECT 'wazuh:' || id FROM wazuh_connections WHERE org_id = $2))`,
 	`DELETE FROM wazuh_link_suggestions WHERE state = 'open' AND ` + wazuhLeftOrgConn,
-	`DELETE FROM wazuh_alerts WHERE ` + wazuhLeftOrgConn,
+	`DELETE FROM wazuh_alerts WHERE ` + hasDevice + wazuhLeftOrgConn,
 }, append(wazuhMovedRows(wazuhLeftOrgConn), wazuhJobsEnd("device_moved", wazuhLeftOrgConn)...)...)
 
 // sqliteWazuh runs statements in a SQLite transaction; a missing table

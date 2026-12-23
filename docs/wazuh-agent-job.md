@@ -66,7 +66,7 @@ device signed; a heartbeat without one gets no commands. Instead of
 | `manager.protocol` | `tcp` (default) or `udp`. |
 | `manager.version` | The manager's version, `X.Y.Z`. The client installs no package above it. |
 | `packages` | 1 to 8 entries; the client takes the first whose `os`, `arch` and `format` fit this device. |
-| `packages[].os` | `linux` or `windows`; `macos` is accepted in the job and kept for the macOS part, which no client runs yet (no client there lists the capability, so the server sends it nothing). The server names no macOS package of Wazuh 4.10.5: the checksums Wazuh publishes for them don't match the files it serves. |
+| `packages[].os` | `linux` or `windows`; `macos` is accepted in the job and kept for the macOS part, which no client runs yet (no client there lists the capability, so the server sends it nothing). The server names no macOS and no rpm package of Wazuh 4.10.5: the checksums Wazuh publishes for them don't match the files it serves. |
 | `packages[].arch` | `x86_64`, `aarch64` or `any`. |
 | `packages[].format` | `deb` or `rpm` (`msi` for Windows, `pkg` for macOS: Wazuh's `intel64` package as `x86_64`, its `arm64` as `aarch64`). Linux takes `deb` where dpkg is the package manager, else `rpm`. |
 | `packages[].version` | `X.Y.Z`, never above `manager.version`. |

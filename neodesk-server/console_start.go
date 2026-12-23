@@ -434,7 +434,11 @@ func (j wazuhAgentJobs) RunAnswered(deviceID string, run api.WazuhAgentRun) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		j.w.RunAnswered(ctx, deviceID, run.RunID, run.Status, run.Result)
+		status := run.Status
+		if run.NotPickedUp {
+			status = wazuh.RunNotPickedUp
+		}
+		j.w.RunAnswered(ctx, deviceID, run.RunID, status, run.Result)
 	}()
 }
 

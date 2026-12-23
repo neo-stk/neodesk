@@ -1156,7 +1156,7 @@ jobs:
     if: needs.changes.outputs.wazuh == 'true'
     name: Wazuh cluster ${{ matrix.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -1179,7 +1179,7 @@ jobs:
         env:
           NEODESK_WAZUH_ENV: ${{ runner.temp }}/wazuh/env
           NEODESK_WAZUH_REQUIRED: '1'
-        run: go test -tags wazuhtesthooks ./console/routes/wazuh/ -run '^TestLivePackCluster$' -count=1 -v -timeout 10m
+        run: go test -tags wazuhtesthooks ./console/routes/wazuh/ -run '^TestLivePackCluster$' -count=1 -v -timeout 15m
 
       - name: Wazuh's logs
         if: failure()

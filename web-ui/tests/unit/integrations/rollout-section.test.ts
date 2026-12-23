@@ -2,7 +2,7 @@
  * The rollout block's confirmations: a save that does more to devices
  * dry-runs that change first and opens the dialog only with its numbers;
  * the buttons stay busy meanwhile, so a second click opens no second
- * dialog; a failed dry run opens none and saves nothing.
+ * dialog; a dry run that cannot count asks with the reason instead.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -115,11 +115,23 @@ describe('switching the rollout on', () => {
 		expect(api.dryRun).toHaveBeenCalledTimes(1);
 	});
 
-	test('a dry run that fails opens no dialog and saves nothing', async () => {
+	test('a dry run that cannot count asks all the same, with why', async () => {
 		api.dryRun.mockResolvedValue({ ...plan, error: 'wazuh_failed' });
+		dialogs.confirm.mockResolvedValueOnce(true);
 		open();
 		await fireEvent.click(await screen.findByRole('button', { name: 'wazuh_rollout.switch_on' }));
-		await waitFor(() => expect(screen.getByText('wazuh_rollout.error_wazuh_failed')).toBeTruthy());
+		await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
+		expect(dialogs.confirm).toHaveBeenCalledTimes(1);
+		expect(dialogs.confirm.mock.calls[0]?.[0]).toMatchObject({
+			message: expect.stringContaining('wazuh_rollout.confirm_uncounted')
+		});
+	});
+
+	test('what the server refuses opens no dialog and saves nothing', async () => {
+		api.dryRun.mockResolvedValue({ ...plan, error: 'agents_sync_off' });
+		open();
+		await fireEvent.click(await screen.findByRole('button', { name: 'wazuh_rollout.switch_on' }));
+		await waitFor(() => expect(screen.getByText('wazuh_rollout.error_agents_sync_off')).toBeTruthy());
 		expect(dialogs.confirm).not.toHaveBeenCalled();
 		expect(api.update).not.toHaveBeenCalled();
 	});

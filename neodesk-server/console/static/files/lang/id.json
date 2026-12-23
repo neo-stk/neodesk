@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "Jendela pemeliharaan dapat berlangsung paling lama 31 hari",
     "window_not_running": "Jendela pemeliharaan tidak sedang berjalan",
     "you_cannot_add_one_these_people": "Kamu tidak bisa menambahkan salah satu dari orang-orang ini",
-    "you_cannot_write_person": "Kamu tidak bisa mengirim pesan ke orang tersebut"
+    "you_cannot_write_person": "Kamu tidak bisa mengirim pesan ke orang tersebut",
+    "wazuh_pack_nothing_waits": "Tidak ada perubahan paket konten yang menunggu dimuat di klaster."
   },
   "api_tokens": {
     "access": "Akses",
@@ -12620,7 +12621,8 @@
     "unlink_help": "Tautan dihapus. NeoDesk berhenti menyarankan pasangan ini dan menolak bukti yang sama dari perangkat atau NeoDesk sampai buktinya berubah. Kolom Wazuh yang dikelola untuk perangkat ini dikosongkan paling lambat pada sinkronisasi berikutnya.",
     "unlink_named": "Putuskan tautan {agent}",
     "unlink_title": "Putuskan tautan {name} dari perangkatnya?",
-    "unlinked": "Tidak tertaut"
+    "unlinked": "Tidak tertaut",
+    "preset_outdated": "Agen Wazuh usang"
   },
   "wazuh_alerts": {
     "about_neodesk": "Tentang peristiwa NeoDesk",
@@ -12788,7 +12790,6 @@
     "needs_setup": "Gunakan lagi “Buat pengguna Wazuh” pada koneksi ini: NeoDesk memerlukan izin di Wazuh untuk berkas paket yang lebih baru.",
     "restored": "NeoDesk telah memulihkan berkas aturan dan dekoder sebelumnya.",
     "run_details": "Rincian operasi paket",
-    "script_docs": "Petunjuk pemasangan dengan skrip",
     "stage_baseline": "Memeriksa konfigurasi saat ini",
     "stage_declare": "Memeriksa deklarasi daftar",
     "stage_load": "Memuat aturan yang diubah",
@@ -12807,7 +12808,7 @@
     "stage_waiting": "Sedang menunggu",
     "stage_waiting_for_you": "Menunggu tindakan Anda",
     "stage_warnings": "Memeriksa peringatan manajer",
-    "state_cluster": "Pasang paket secara manual pada simpul utama klaster Wazuh.",
+    "state_cluster": "File sudah ada di klaster Wazuh. Muat ulang atau mulai ulang setiap node untuk memuat perubahan.",
     "state_failed": "Operasi paket gagal.",
     "state_installed": "Paket versi {version} terpasang.",
     "state_not_installed": "Paket belum terpasang.",
@@ -12819,7 +12820,13 @@
     "state_running": "Operasi paket sedang berlangsung.",
     "state_unchanged": "Paket versi {version} sudah terpasang.",
     "state_update_available": "Versi {version} terpasang. Versi {shipped} tersedia.",
-    "title": "Paket konten Wazuh"
+    "title": "Paket konten Wazuh",
+    "confirm_load_cluster": "Setelah perubahan, muat ulang atau mulai ulang sendiri setiap node klaster untuk memuatnya.",
+    "node_loaded": "Sudah dimuat",
+    "node_waiting": "Belum dimulai ulang",
+    "node_unknown": "Status tidak diketahui",
+    "confirm_loaded": "Semua node sudah memuatnya",
+    "declare_lists_node": "Tambahkan baris ini ke bagian ruleset di /var/ossec/etc/ossec.conf pada {node}, mulai ulang node, lalu pasang lagi."
   },
   "wazuh_policy": {
     "download": "Unduh kebijakan",
@@ -12933,11 +12940,11 @@
     "error_account_gone": "Tidak ada yang akan berjalan: akun yang menjalankan peluncuran sudah tidak ada.",
     "error_account_no_fleet": "Tidak ada yang akan berjalan: akun yang menjalankan peluncuran tidak boleh mengelola perangkat.",
     "error_account_no_reach": "Tidak ada yang akan berjalan: akun yang menjalankan peluncuran bukan anggota organisasi koneksi tersebut.",
-    "error_agents_sync_off": "Jalan terakhir tidak melakukan apa pun: sinkronisasi agen koneksi mati.",
-    "error_connection_off": "Jalan terakhir tidak melakukan apa pun: koneksi mati.",
-    "error_no_fleet": "Jalan terakhir tidak melakukan apa pun: server ini tidak bisa mengirim tugas ke perangkat.",
-    "error_version_above_manager": "Jalan terakhir tidak melakukan apa pun: versinya lebih baru dari versi manajer.",
-    "error_wazuh_failed": "Jalan terakhir tidak melakukan apa pun: Wazuh tidak dapat dihubungi.",
+    "error_agents_sync_off": "Tidak ada perangkat yang mendapat tugas: sinkronisasi agen koneksi mati.",
+    "error_connection_off": "Tidak ada perangkat yang mendapat tugas: koneksi mati.",
+    "error_no_fleet": "Tidak ada perangkat yang mendapat tugas: server ini tidak bisa mengirim tugas ke perangkat.",
+    "error_version_above_manager": "Tidak ada perangkat yang mendapat tugas: versinya lebih baru dari versi manajer.",
+    "error_wazuh_failed": "Tidak ada perangkat yang mendapat tugas: Wazuh tidak dapat dihubungi.",
     "filter": "Peluncuran agen",
     "groups": "Grup Wazuh",
     "groups_hint": "Agen baru masuk ke grup ini, dipisahkan koma. Setiap grup harus ada di Wazuh.",
@@ -13009,7 +13016,8 @@
     "version_hint": "Kosong: versi manajer. Tidak pernah lebih baru dari versi manajer.",
     "wait_backoff": "Menunggu setelah pemasangan gagal, sampai {time}.",
     "wait_offline": "Menunggu perangkat online.",
-    "wait_slots": "Menunggu slot kosong: 50 tugas agen berjalan sekaligus."
+    "wait_slots": "Menunggu slot kosong: 50 tugas agen berjalan sekaligus.",
+    "confirm_uncounted": "{scope}. {reason} Perubahan berlaku setelah hal itu teratasi."
   },
   "wazuh_state": {
     "apply_filters": "Terapkan filter",

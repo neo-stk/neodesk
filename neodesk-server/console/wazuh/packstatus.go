@@ -25,16 +25,17 @@ type PackStatus struct {
 	Run     *PackRun `json:"run"`
 	Running bool     `json:"running"`
 	// Cluster: the connection's last test found that Wazuh runs as a
-	// cluster. NeoDesk doesn't install the pack there yet: the admin
-	// installs it by hand, with contrib/wazuh/install.sh on the master.
+	// cluster. A change goes to its master, and every node loads it when
+	// the admin reloads or restarts it.
 	Cluster bool `json:"cluster"`
 	// Interrupted: the run stopped half way, or could not put the files of
 	// before back. NeoDesk's job puts them back within a minute or two of
 	// the run's lease running out, and keeps trying; the run's to_restore
 	// says what to do by hand meanwhile.
 	Interrupted bool `json:"interrupted"`
-	// Restart is a change written to Wazuh before 4.13 that loads when the
-	// admin restarts the manager; null when none waits.
+	// Restart is a change that loads when the admin restarts the manager
+	// (Wazuh before 4.13) or loads it on every node of a cluster; null when
+	// none waits.
 	Restart *RestartView `json:"restart"`
 	// Reload says how the connection's Wazuh loads changed rules, by the
 	// version its last test found: reload, restart, or unknown.
@@ -58,14 +59,17 @@ type ShippedPack struct {
 
 // InstalledView is the installed pack as the routes answer it.
 type InstalledView struct {
-	Version     int             `json:"version"`
-	SHA256      string          `json:"sha256"`
-	Base        int             `json:"base_rule_id"`
-	Files       []PackFile      `json:"files"`
-	Partial     []string        `json:"partial"`
-	Missing     []string        `json:"missing_lists"`
-	InstalledAt httpx.MilliTime `json:"installed_at"`
-	InstalledBy string          `json:"installed_by"`
+	Version int        `json:"version"`
+	SHA256  string     `json:"sha256"`
+	Base    int        `json:"base_rule_id"`
+	Files   []PackFile `json:"files"`
+	Partial []string   `json:"partial"`
+	Missing []string   `json:"missing_lists"`
+	// WorkersMissing are the lists workers of a cluster don't declare:
+	// they skip the rules that need them
+	WorkersMissing []NodeLists     `json:"workers_missing_lists"`
+	InstalledAt    httpx.MilliTime `json:"installed_at"`
+	InstalledBy    string          `json:"installed_by"`
 }
 
 // RestartView is a change that waits for the admin's restart.
@@ -77,6 +81,9 @@ type RestartView struct {
 	// Loaded is loaded once analysisd started after the change's last
 	// write, waiting before, unknown when its start can't be read.
 	Loaded string `json:"loaded"`
+	// Nodes are the nodes of a cluster with the same for each; empty for a
+	// single manager
+	Nodes []NodeLoaded `json:"nodes"`
 }
 
 // ManagerFile is a file under one of the pack's names on the manager.
@@ -98,8 +105,8 @@ func leaseHolder(ctx context.Context, db *store.DB) string {
 
 // PackStatus reads a connection's pack state. With live it also reads the
 // files under the pack's names from Wazuh (one request each) and says
-// whose they are. A change that waits for a restart costs one request:
-// analysisd's start time. Once the restart is confirmed, later reads
+// whose they are. A change that waits for a restart costs one request,
+// analysisd's start time, on a cluster one per node. Once the restart is confirmed, later reads
 // use the saved state without calling the manager again.
 func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackStatus, error) {
 	c, err := loadConnection(ctx, s.o.DB, id)
@@ -154,6 +161,9 @@ func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackSt
 		if st.Installed.Partial == nil {
 			st.Installed.Partial = []string{}
 		}
+		if st.Installed.WorkersMissing = in.WorkersMissing; st.Installed.WorkersMissing == nil {
+			st.Installed.WorkersMissing = []NodeLists{}
+		}
 		if st.Installed.Missing == nil {
 			st.Installed.Missing = []string{}
 		}
@@ -167,24 +177,17 @@ func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackSt
 		return cl, err
 	}
 	if w := c.Pack.Restart; w != nil {
-		st.Restart = &RestartView{Operation: w.Operation, RunID: w.RunID, LastWriteAt: httpx.MilliTime(w.LastWriteMS), Command: w.Command, Loaded: "unknown"}
+		st.Restart = &RestartView{Operation: w.Operation, RunID: w.RunID, LastWriteAt: httpx.MilliTime(w.LastWriteMS), Command: w.Command, Loaded: "unknown", Nodes: []NodeLoaded{}}
 		if cl, err := client(); err == nil {
 			// A manager that doesn't answer leaves it unknown; the page
 			// asks again
 			rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			loaded, err := loadedSince(rctx, cl, w.LastWriteMS)
+			st.Restart.Loaded, st.Restart.Nodes = changeLoaded(rctx, cl, w)
 			cancel()
-			switch {
-			case err != nil:
-			case loaded:
-				st.Restart.Loaded = "loaded"
-				if !packInWork(c) {
-					if err := s.clearLoadedRestart(ctx, c); err != nil {
-						return nil, err
-					}
+			if st.Restart.Loaded == "loaded" && !packInWork(c) {
+				if err := s.clearLoadedRestart(ctx, c); err != nil {
+					return nil, err
 				}
-			default:
-				st.Restart.Loaded = "waiting"
 			}
 		}
 	}

@@ -93,9 +93,10 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 	}
 	h.log.Info("Alert #" + r.PathValue("id") + " acknowledged by " + username)
 	// an alert raised from Wazuh keeps its source: the audit entry and the
-	// event of its acknowledgment never go back to a Wazuh target
+	// event of its acknowledgment never go back to a Wazuh target. One
+	// whose source can't be read counts as raised from Wazuh
 	var source sql.NullString
-	if err := h.db.QueryRow(r.Context(), `SELECT source FROM alert_history WHERE id = ?`, id.ToString()).Scan(&source); err == nil && source.String == integrations.SourceWazuh {
+	if err := h.db.QueryRow(r.Context(), `SELECT source FROM alert_history WHERE id = ?`, id.ToString()).Scan(&source); err != nil || source.String == integrations.SourceWazuh {
 		r = r.WithContext(auditlog.WithSource(r.Context(), integrations.SourceWazuh))
 	}
 	if changed {

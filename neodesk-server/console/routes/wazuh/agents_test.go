@@ -436,7 +436,7 @@ func TestKeptFieldRoutes(t *testing.T) {
 		} `json:"fields"`
 	}
 	data(t, admin.Do("POST", conn+"/fields", "{}"), &kept)
-	if !kept.Kept || len(kept.Fields) != 2 || kept.Fields[0].Key != "wazuh_agent" || kept.Fields[0].KeptBy != "wazuh:"+id {
+	if !kept.Kept || len(kept.Fields) != 3 || kept.Fields[0].Key != "wazuh_agent" || kept.Fields[0].KeptBy != "wazuh:"+id {
 		t.Fatalf("kept: %+v", kept)
 	}
 	list := admin.Do("GET", "/api/device-fields", "")
@@ -477,12 +477,12 @@ func TestSelectedWazuhFieldsDiscloseDeviceViewAccess(t *testing.T) {
 	}
 	var defaults core.FieldsView
 	data(t, admin.Do("POST", path, "{}"), &defaults)
-	if len(defaults.Fields) != 2 || len(defaults.DeviceViewKeys) != 0 {
+	if len(defaults.Fields) != 3 || len(defaults.DeviceViewKeys) != 0 {
 		t.Fatalf("default take-up: %+v", defaults)
 	}
 	var selected core.FieldsView
 	data(t, admin.Do("POST", path, `{"keys":["wazuh_sca_score","wazuh_serial_number","wazuh_critical_vulnerabilities","wazuh_high_vulnerabilities"]}`), &selected)
-	if len(selected.Fields) != 6 || strings.Join(selected.DeviceViewKeys, ",") != "wazuh_critical_vulnerabilities,wazuh_high_vulnerabilities,wazuh_sca_score,wazuh_serial_number" {
+	if len(selected.Fields) != 7 || strings.Join(selected.DeviceViewKeys, ",") != "wazuh_critical_vulnerabilities,wazuh_high_vulnerabilities,wazuh_sca_score,wazuh_serial_number" {
 		t.Fatalf("selected fields disclosure: %+v", selected)
 	}
 }

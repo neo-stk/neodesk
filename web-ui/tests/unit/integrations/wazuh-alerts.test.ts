@@ -29,6 +29,7 @@ import {
 	wazuhRulePart,
 	wazuhRuleValues
 } from '#lib/integrations/wazuh/alerts.ts';
+import { wazuhAlertHref } from '#lib/integrations/wazuh/agents.ts';
 import { ruleBody, ruleValues } from '#lib/rules/automation.ts';
 
 const server = path.resolve(__dirname, '../../../../neodesk-server');
@@ -81,7 +82,10 @@ describe('Wazuh alert import', () => {
 			.filter((f) => f.startsWith('alerts') && f.endsWith('.go') && !f.endsWith('_test.go'))
 			.map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))
 			.join('\n');
-		const sets = [...go.matchAll(/\bout\.State(?:, out\.\w+)* = ([^\n]+)/g)].map((m) => (m[1] ?? '').trim());
+		const reader = go.match(/func \(s \*Service\) readerState\([\s\S]*?\n}\n/)?.[0] ?? '';
+		const sets = [...reader.matchAll(/\breturn ([^\n]+)/g)]
+			.map((m) => (m[1] ?? '').trim())
+			.filter((rhs) => rhs !== '"", "", err');
 		expect(sets.filter((rhs) => !/^"[a-z_]+"/.test(rhs))).toEqual([]);
 		const fromGo = sets.map((rhs) => rhs.match(/^"([a-z_]+)"/)?.[1] ?? '');
 		expect(fromGo.length).toBeGreaterThan(10);
@@ -102,6 +106,29 @@ describe('Wazuh alert import', () => {
 			'no_agents',
 			'no_group'
 		]);
+	});
+
+	it('links an alert to the dashboard in the form the dashboard check opens', () => {
+		const alert = {
+			dashboard_url: 'https://wazuh.example.org/',
+			alert_id: '1798031768.12',
+			manager: 'master-node',
+			occurred_at: Date.UTC(2026, 11, 23, 13, 16, 8, 581)
+		};
+		const form = fs.readFileSync(path.join(server, '../contrib/wazuh/dashboards/alert-link.txt'), 'utf8');
+		const values: Record<string, string> = {
+			dashboard: 'https://wazuh.example.org',
+			alert_id: alert.alert_id,
+			manager: alert.manager,
+			from: '2026-12-23T13:15:08.581Z',
+			to: '2026-12-23T13:17:08.581Z'
+		};
+		expect(decodeURIComponent(wazuhAlertHref(alert))).toBe(
+			form.trim().replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? '')
+		);
+		expect(wazuhAlertHref({ ...alert, dashboard_url: '' })).toBe('');
+		expect(wazuhAlertHref({ ...alert, alert_id: '' })).toBe('');
+		expect(wazuhAlertHref({ ...alert, dashboard_url: 'javascript:alert(1)' })).toBe('');
 	});
 
 	it('knows every raise state the server answers, each in words', () => {

@@ -264,7 +264,7 @@ func (h *handlers) deviceAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range list.Alerts {
 		if named, _ := rows(list.Alerts[i].ConnectionID); !named {
-			list.Alerts[i].ConnectionName, list.Alerts[i].ConnectionID = "", ""
+			list.Alerts[i].ConnectionName, list.Alerts[i].ConnectionID, list.Alerts[i].DashboardURL = "", "", ""
 		}
 	}
 	kit.OK(w, r, list)
@@ -306,9 +306,7 @@ func (h *handlers) alertLevels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	scope, err := h.d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {
-		return h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
-	})
+	scope, err := h.deviceScope(r)
 	if h.refused(w, r, err) {
 		return
 	}

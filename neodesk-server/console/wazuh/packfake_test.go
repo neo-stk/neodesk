@@ -62,6 +62,10 @@ type manager struct {
 	// single manager; a cluster has master and worker)
 	declared map[string][]string
 	cluster  bool
+	// syncAfter is how many questions the worker still answers that it
+	// doesn't have the master's files; workerStarted its analysisd's start
+	syncAfter     int
+	workerStarted time.Time
 	// started is analysisd's start; the admin's restart moves it on
 	started time.Time
 	// audit is the audit log of the service of the test
@@ -76,7 +80,7 @@ type manager struct {
 func newManager(t *testing.T, version string) *manager {
 	m := &manager{t: t, version: version, files: map[string][]byte{}, loaded: map[string][]byte{}, siteRules: map[int]int{},
 		vectors: map[string]pack.Vector{}, base: catalogue.DefaultBase, sessions: map[string]map[string][]byte{},
-		declared: map[string][]string{}, limit: map[string]int{}, started: time.Now().Add(-time.Hour), audit: &auditLog{}}
+		declared: map[string][]string{}, limit: map[string]int{}, started: time.Now().Add(-time.Hour), workerStarted: time.Now().Add(-time.Hour), audit: &auditLog{}}
 	// The admin declared the shipped pack's lists, as the README asks
 	shippedLists := []string{"audit-keys"}
 	for _, l := range catalogue.Lists() {
@@ -190,9 +194,9 @@ func (m *manager) handle(w http.ResponseWriter, r *http.Request, body []byte) bo
 			m.json(w, 200, items([]any{map[string]any{"node": "master", "cluster": "wazuh"}}, nil))
 			return true
 		case "GET /cluster/configuration/validation":
-			key = "GET /manager/configuration/validation"
-		case "PUT /cluster/analysisd/reload":
-			key = "PUT /manager/analysisd/reload"
+			if r.URL.Query().Get("nodes_list") == "master" {
+				key = "GET /manager/configuration/validation"
+			}
 		}
 	}
 	if key == "GET /" {
@@ -279,7 +283,17 @@ func (m *manager) handle(w http.ResponseWriter, r *http.Request, body []byte) bo
 	case "GET /manager/configuration":
 		m.json(w, 200, items([]any{map[string]any{"ruleset": map[string]any{"list": listPaths(m.declared[""])}}}, nil))
 	case "GET /cluster/nodes":
-		m.json(w, 200, items([]any{map[string]any{"name": "master"}, map[string]any{"name": "worker"}}, nil))
+		m.json(w, 200, items([]any{map[string]any{"name": "worker", "type": "worker"}, map[string]any{"name": "master", "type": "master"}}, nil))
+	case "GET /cluster/ruleset/synchronization":
+		synced := m.syncAfter <= 0
+		m.syncAfter--
+		m.json(w, 200, items([]any{map[string]any{"name": "master", "synced": true}, map[string]any{"name": "worker", "synced": synced}}, nil))
+	case "GET /cluster/master/daemons/stats", "GET /cluster/worker/daemons/stats":
+		at := m.started
+		if key == "GET /cluster/worker/daemons/stats" {
+			at = m.workerStarted
+		}
+		m.json(w, 200, items([]any{map[string]any{"name": "wazuh-analysisd", "uptime": at.UTC().Format(time.RFC3339)}}, nil))
 	case "GET /manager/daemons/stats":
 		m.json(w, 200, items([]any{map[string]any{"name": "wazuh-analysisd", "uptime": m.started.UTC().Format(time.RFC3339)}}, nil))
 	case "GET /rules":

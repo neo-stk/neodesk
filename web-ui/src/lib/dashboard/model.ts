@@ -313,7 +313,7 @@ function allowedKind(
 ): boolean {
 	return (
 		(!kind.needs || can(kind.needs)) &&
-		(kind.type !== 'wazuh-coverage' || (wazuhAvailable && can('server.config'))) &&
+		(kind.type !== 'wazuh-coverage' || wazuhAvailable) &&
 		(kind.type !== 'wazuh-vulnerable' || vulnerabilitiesAvailable) &&
 		(kind.type !== 'wazuh-alerts' || alertsAvailable)
 	);

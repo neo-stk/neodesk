@@ -430,14 +430,8 @@ func (s *Service) Coverage(ctx context.Context, connID string) (*Coverage, error
 	// Devices; the table may be missing on a console without the signal
 	// server's schema, which counts as no devices
 	cond, condArgs := scopeCondition(c)
-	// A link counts while it fits: for a connection of the server the
-	// row's organization is the device's now
-	// (a connection of the server fits every device while the row's
-	// organization is none or still one of the device's, W98)
-	fitsSQL := "1 = 1"
-	if c.Scope == ScopeServer {
-		fitsSQL = "(COALESCE(a.org_id, '') = '' OR EXISTS (SELECT 1 FROM org_devices oc WHERE oc.device_id = p.id AND oc.org_id = a.org_id))"
-	}
+	// A link counts while it fits
+	fitsSQL := linkFitsSQL(c)
 	orgExpr, args := deviceOrg, []any{}
 	if c.Scope == ScopeOrganization {
 		orgExpr, args = `CAST(? AS TEXT)`, append(args, c.OrgID)

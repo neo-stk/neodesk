@@ -309,6 +309,9 @@ type v4 struct {
 	// admin marks a client that signs in with an admin login: a 401 ends
 	// its work instead of signing in again with the admin's password
 	admin bool
+	// node, when set, is the cluster node whose configuration, validation
+	// and analysisd the client reads (v4_cluster.go)
+	node string
 }
 
 // credentials are the users a client signs in with. rev changes with
@@ -2323,8 +2326,12 @@ func validationItems(env *envelope) (ok []struct{ Status, Msg string }, failed [
 // Validate checks the manager's configuration. Only an answer that names
 // the manager as OK and nothing failed is a pass.
 func (c *v4) Validate(ctx context.Context) (*Validation, error) {
+	path, q := "/manager/configuration/validation", url.Values(nil)
+	if c.node != "" {
+		path, q = "/cluster/configuration/validation", url.Values{"nodes_list": {c.node}}
+	}
 	// A failed validation comes as a failed item with "error" 1: an answer
-	env, err := c.call(ctx, http.MethodGet, "/manager/configuration/validation", nil, nil, true)
+	env, err := c.call(ctx, http.MethodGet, path, q, nil, true)
 	var re *RequestError
 	if err != nil && (env == nil || !errors.As(err, &re) || re.Kind != KindFailed) {
 		return nil, err
@@ -2456,7 +2463,7 @@ func (c *v4) CloseLogtest(ctx context.Context, token string) error {
 // without the folder, by ListName.
 func (c *v4) DeclaredLists(ctx context.Context) ([]string, error) {
 	q := url.Values{"section": {"ruleset"}, "field": {"list"}}
-	env, err := c.call(ctx, http.MethodGet, "/manager/configuration", q, nil, false)
+	env, err := c.call(ctx, http.MethodGet, c.managerPath("configuration"), q, nil, false)
 	if err != nil {
 		return nil, err
 	}
@@ -2483,7 +2490,7 @@ func (c *v4) DeclaredLists(ctx context.Context) ([]string, error) {
 // AnalysisdStarted reads when analysisd started, as Wazuh writes it: a
 // restart shows as a new value.
 func (c *v4) AnalysisdStarted(ctx context.Context) (string, error) {
-	env, err := c.call(ctx, http.MethodGet, "/manager/daemons/stats", url.Values{"daemons_list": {"wazuh-analysisd"}}, nil, false)
+	env, err := c.call(ctx, http.MethodGet, c.managerPath("daemons/stats"), url.Values{"daemons_list": {"wazuh-analysisd"}}, nil, false)
 	if err != nil {
 		return "", err
 	}
