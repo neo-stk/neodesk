@@ -37,7 +37,7 @@
   </rule>
 
   <rule id="117902" level="7" frequency="10" timeframe="600">
-    <if_sid>117323, 117324, 117326, 117327, 117368, 117507, 117508</if_sid>
+    <if_sid>117323, 117324, 117326, 117327, 117368</if_sid>
     <if_matched_group>neodesk_device_removal</if_matched_group>
     <same_field>neodesk.actor.id</same_field>
     <same_field>neodesk.server.instance</same_field>

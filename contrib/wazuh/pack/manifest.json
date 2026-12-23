@@ -1,7 +1,7 @@
 {
   "name": "neodesk-wazuh-content-pack",
   "version": 32,
-  "sha256": "231bb138be59049c7e372131fefed2dff38412657fc64b54ac7a5e7d78ccc542",
+  "sha256": "bbadd69dd5cf07dba975c2be5b73950df2db22e019352f00addef691a8240c29",
   "event_schema": 1,
   "wazuh": {
     "min": "4.10.0",
@@ -33,15 +33,15 @@
       "name": "0011-neodesk_rules.xml",
       "kind": "rules",
       "dir": "etc/rules",
-      "sha256": "d6edc1c72e665343771836239a3a78717d65f95586aff24d7943cd8a06ea600b",
-      "size": 194947
+      "sha256": "beadd08a34efb52e157f1bb0672389ace30d6b582908a0f436dd8aa291556b02",
+      "size": 193021
     },
     {
       "name": "0012-neodesk_correlation.xml",
       "kind": "correlation",
       "dir": "etc/rules",
-      "sha256": "4ad9d2031877e8c1a8b3c5534944b9d97f7732201700a234c9afa4a8f2cf7d46",
-      "size": 4254,
+      "sha256": "7e76956f9d9369aedb10344f3293605abd5b271ee1940c6616c2078d1437bac0",
+      "size": 4238,
       "needs_lists": [
         "neodesk-critical-devices",
         "neodesk-work-hours"
@@ -95,8 +95,8 @@
     {
       "name": "neodesk_vectors.jsonl",
       "kind": "vectors",
-      "sha256": "34c487830c164433a89591235ad1ac6f434f1f5d646b143cae4024f14ba88213",
-      "size": 2644647
+      "sha256": "d3228f02f8a160d437984a999ce35d896b8b4395129def2b61a7fbf403e60e85",
+      "size": 2642529
     },
     {
       "name": "neodesk_sequences.jsonl",

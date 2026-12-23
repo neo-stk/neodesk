@@ -811,14 +811,14 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^apikey_created\z</field>
     <description>NeoDesk: API key created</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117242" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^apikey_revoked\z</field>
     <description>NeoDesk: API key revoked</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117243" level="5">
@@ -846,14 +846,14 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^auth_login\z</field>
     <description>NeoDesk: Signed in to the signal server</description>
-    <group>neodesk_signin,neodesk_audit_chain,pci_dss_10.2.5,gdpr_IV_32.2,hipaa_164.312.b,hipaa_164.312.d,nist_800_53_AU.2,tsc_CC6.1,</group>
+    <group>neodesk_signin,pci_dss_10.2.5,gdpr_IV_32.2,hipaa_164.312.b,hipaa_164.312.d,nist_800_53_AU.2,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117247" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^auth_login_failed\z</field>
     <description>NeoDesk: Sign-in to the signal server failed</description>
-    <group>neodesk_signin,neodesk_audit_chain,pci_dss_10.2.4,hipaa_164.308.a.5.ii.C,hipaa_164.312.b,nist_800_53_AC.7,tsc_CC6.1,tsc_CC7.2,</group>
+    <group>neodesk_signin,pci_dss_10.2.4,hipaa_164.308.a.5.ii.C,hipaa_164.312.b,nist_800_53_AC.7,tsc_CC6.1,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117248" level="3">
@@ -909,14 +909,14 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^blocklist_add\z</field>
     <description>NeoDesk: Added to the blocklist</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117257" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^blocklist_remove\z</field>
     <description>NeoDesk: Removed from the blocklist</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117258" level="3">
@@ -993,154 +993,154 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^branding_updated\z</field>
     <description>NeoDesk: Appearance changed through the signal server</description>
-    <group>neodesk_admin,neodesk_audit_chain,</group>
+    <group>neodesk_admin,</group>
   </rule>
 
   <rule id="117269" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_audio_ended\z</field>
     <description>NeoDesk: Agent audio ended</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117270" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_audio_started\z</field>
     <description>NeoDesk: Agent audio started</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117271" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_auth_failed\z</field>
     <description>NeoDesk: Agent sign-in failed</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.4,hipaa_164.308.a.5.ii.C,hipaa_164.312.b,nist_800_53_AC.7,tsc_CC6.1,tsc_CC7.2,</group>
+    <group>neodesk_device,pci_dss_10.2.4,hipaa_164.308.a.5.ii.C,hipaa_164.312.b,nist_800_53_AC.7,tsc_CC6.1,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117272" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_auth_ratelimited\z</field>
     <description>NeoDesk: Agent sign-in rate limited</description>
-    <group>neodesk_security,neodesk_audit_chain,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
+    <group>neodesk_security,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117273" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_auth_success\z</field>
     <description>NeoDesk: Agent signed in</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,gdpr_IV_32.2,hipaa_164.312.b,hipaa_164.312.d,nist_800_53_AU.2,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,gdpr_IV_32.2,hipaa_164.312.b,hipaa_164.312.d,nist_800_53_AU.2,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117274" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_command_response\z</field>
     <description>NeoDesk: Agent command answered</description>
-    <group>neodesk_fleet,neodesk_audit_chain,</group>
+    <group>neodesk_fleet,</group>
   </rule>
 
   <rule id="117275" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_command_sent\z</field>
     <description>NeoDesk: Agent command sent</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117276" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_delegation_created\z</field>
     <description>NeoDesk: Agent access delegated</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117277" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_delegation_revoked\z</field>
     <description>NeoDesk: Agent access delegation revoked</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117278" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_desktop_ended\z</field>
     <description>NeoDesk: Agent desktop session ended</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117279" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_desktop_started\z</field>
     <description>NeoDesk: Agent desktop session started</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117280" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_file_ended\z</field>
     <description>NeoDesk: Agent file browser closed</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117281" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_file_started\z</field>
     <description>NeoDesk: Agent file browser opened</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117282" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_register\z</field>
     <description>NeoDesk: Agent registered</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117283" level="7">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_register_refused\z</field>
     <description>NeoDesk: Agent registration refused: the device id is registered to another owner</description>
-    <group>neodesk_security,neodesk_audit_chain,pci_dss_10.2.4,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
+    <group>neodesk_security,pci_dss_10.2.4,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117284" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_revoke\z</field>
     <description>NeoDesk: Agent access revoked</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117285" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_terminal_ended\z</field>
     <description>NeoDesk: Agent terminal closed</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117286" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_terminal_started\z</field>
     <description>NeoDesk: Agent terminal opened</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117287" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_unregister\z</field>
     <description>NeoDesk: Agent unregistered</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117288" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_video_ended\z</field>
     <description>NeoDesk: Agent video ended</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117289" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^cdap_video_started\z</field>
     <description>NeoDesk: Agent video started</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117290" level="3">
@@ -1161,7 +1161,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^chat_message\z</field>
     <description>NeoDesk: Chat message sent</description>
-    <group>neodesk_support,neodesk_audit_chain,</group>
+    <group>neodesk_support,</group>
   </rule>
 
   <rule id="117293" level="3">
@@ -1231,7 +1231,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^clipboard_sync\z</field>
     <description>NeoDesk: Clipboard synced with an agent</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117303" level="3">
@@ -1266,7 +1266,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^config_changed\z</field>
     <description>NeoDesk: Server configuration changed</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117308" level="3">
@@ -1287,14 +1287,14 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^connection_allowed\z</field>
     <description>NeoDesk: Connection allowed</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117311" level="6">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^connection_config_changed\z</field>
     <description>NeoDesk: Connection settings changed</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117313" level="7">
@@ -1364,7 +1364,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^device_approved\z</field>
     <description>NeoDesk: Device approved</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117323" level="5">
@@ -1490,7 +1490,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^device_key_replaced\z</field>
     <description>NeoDesk: Device key replaced</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117341" level="6">
@@ -1588,14 +1588,14 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^device_pending\z</field>
     <description>NeoDesk: Device waiting for approval</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117355" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^device_rejected\z</field>
     <description>NeoDesk: Device rejected</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117356" level="5">
@@ -1700,7 +1700,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^disc_drive_used\z</field>
     <description>NeoDesk: Disc drive used</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.310.d.1,nist_800_53_MP.7,tsc_CC6.7,</group>
+    <group>neodesk_device,hipaa_164.310.d.1,nist_800_53_MP.7,tsc_CC6.7,</group>
   </rule>
 
   <rule id="117371" level="3">
@@ -1735,7 +1735,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^enrollment_mode_changed\z</field>
     <description>NeoDesk: Enrollment mode changed</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117377" level="3">
@@ -1791,56 +1791,56 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_resource_changed\z</field>
     <description>NeoDesk: Fleet resource changed</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117385" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_scan_requested\z</field>
     <description>NeoDesk: Compliance scan requested</description>
-    <group>neodesk_fleet,neodesk_audit_chain,</group>
+    <group>neodesk_fleet,</group>
   </rule>
 
   <rule id="117386" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_task_cancelled\z</field>
     <description>NeoDesk: Fleet task run cancelled</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117387" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_task_changed\z</field>
     <description>NeoDesk: Fleet task changed</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117388" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_task_created\z</field>
     <description>NeoDesk: Fleet task created</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117389" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_task_deleted\z</field>
     <description>NeoDesk: Fleet task deleted</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117390" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_task_retried\z</field>
     <description>NeoDesk: Fleet task run again</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117392" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^fleet_workflow_run\z</field>
     <description>NeoDesk: Workflow run</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117393" level="3">
@@ -1917,14 +1917,14 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^guest_session_closed\z</field>
     <description>NeoDesk: Guest session closed</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117404" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^guest_session_opened\z</field>
     <description>NeoDesk: Guest session opened</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117405" level="3">
@@ -1966,7 +1966,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^help_request_created\z</field>
     <description>NeoDesk: Help request created</description>
-    <group>neodesk_support,neodesk_audit_chain,</group>
+    <group>neodesk_support,</group>
   </rule>
 
   <rule id="117411" level="3">
@@ -2329,21 +2329,21 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^onboard_code_created\z</field>
     <description>NeoDesk: Onboarding code created</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117465" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^onboard_code_redeemed\z</field>
     <description>NeoDesk: Onboarding code used</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117466" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^onboard_code_revoked\z</field>
     <description>NeoDesk: Onboarding code revoked</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117467" level="10">
@@ -2455,28 +2455,28 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^org_peer_credential_clear\z</field>
     <description>NeoDesk: Device password removed</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117483" level="6">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^org_peer_credential_fetch\z</field>
     <description>NeoDesk: Device password read</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117484" level="6">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^org_peer_credential_set\z</field>
     <description>NeoDesk: Device password set</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117485" level="6">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^org_policy_changed\z</field>
     <description>NeoDesk: Organization policy changed</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117486" level="3">
@@ -2511,7 +2511,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^pairing_code_redeemed\z</field>
     <description>NeoDesk: Pairing code used</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117491" level="5">
@@ -2630,63 +2630,63 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_banned\z</field>
     <description>NeoDesk: Device banned</description>
-    <group>neodesk_device,neodesk_device_removal,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117508" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_deleted\z</field>
     <description>NeoDesk: Device deleted</description>
-    <group>neodesk_device,neodesk_device_removal,neodesk_audit_chain,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117509" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_id_changed\z</field>
     <description>NeoDesk: Device ID changed</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117510" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_registration_rejected\z</field>
     <description>NeoDesk: Device registration rejected (a banned device also raises security.banned_device)</description>
-    <group>neodesk_security,neodesk_audit_chain,pci_dss_10.2.4,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
+    <group>neodesk_security,pci_dss_10.2.4,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117511" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_restored\z</field>
     <description>NeoDesk: Device restored</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.7,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117512" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_revoked\z</field>
     <description>NeoDesk: Device access revoked</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117513" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_tags_updated\z</field>
     <description>NeoDesk: Device tags changed</description>
-    <group>neodesk_device,neodesk_audit_chain,</group>
+    <group>neodesk_device,</group>
   </rule>
 
   <rule id="117514" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_unbanned\z</field>
     <description>NeoDesk: Device unbanned</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117515" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^peer_updated\z</field>
     <description>NeoDesk: Device changed</description>
-    <group>neodesk_device,neodesk_audit_chain,nist_800_53_CM.8,tsc_CC6.1,</group>
+    <group>neodesk_device,nist_800_53_CM.8,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117516" level="6">
@@ -2756,7 +2756,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^quick_support_device_removed\z</field>
     <description>NeoDesk: Quick support device removed</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117526" level="3">
@@ -2931,63 +2931,63 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.address_refused\z</field>
     <description>NeoDesk: Relay node address refused</description>
-    <group>neodesk_security,neodesk_audit_chain,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
+    <group>neodesk_security,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117551" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.auth_failed\z</field>
     <description>NeoDesk: Relay node refused: its credentials are wrong</description>
-    <group>neodesk_security,neodesk_audit_chain,pci_dss_10.2.4,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
+    <group>neodesk_security,pci_dss_10.2.4,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117552" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.enrolled\z</field>
     <description>NeoDesk: Relay node joined</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117553" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.forward_refused\z</field>
     <description>NeoDesk: Relay node forwarded connection refused</description>
-    <group>neodesk_security,neodesk_audit_chain,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
+    <group>neodesk_security,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117554" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.forwards\z</field>
     <description>NeoDesk: Relay node forwarded connections counted</description>
-    <group>neodesk_admin,neodesk_audit_chain,</group>
+    <group>neodesk_admin,</group>
   </rule>
 
   <rule id="117555" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.legs\z</field>
     <description>NeoDesk: Relay node site to site connections counted</description>
-    <group>neodesk_admin,neodesk_audit_chain,</group>
+    <group>neodesk_admin,</group>
   </rule>
 
   <rule id="117556" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.revoked\z</field>
     <description>NeoDesk: Relay node told it was revoked</description>
-    <group>neodesk_admin,neodesk_audit_chain,</group>
+    <group>neodesk_admin,</group>
   </rule>
 
   <rule id="117557" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.tickets\z</field>
     <description>NeoDesk: Relay node sessions counted</description>
-    <group>neodesk_admin,neodesk_audit_chain,</group>
+    <group>neodesk_admin,</group>
   </rule>
 
   <rule id="117558" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^relay_node\.unknown_session\z</field>
     <description>NeoDesk: Relay node session report ignored</description>
-    <group>neodesk_security,neodesk_audit_chain,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
+    <group>neodesk_security,hipaa_164.312.b,nist_800_53_SI.4,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117559" level="3">
@@ -3029,42 +3029,42 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^remote_target_certificate_trusted\z</field>
     <description>NeoDesk: Remote target certificate trusted</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117565" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^remote_target_created\z</field>
     <description>NeoDesk: Remote target created</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117566" level="6">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^remote_target_credential_cleared\z</field>
     <description>NeoDesk: Remote target password removed</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117567" level="6">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^remote_target_credential_set\z</field>
     <description>NeoDesk: Remote target password set</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117568" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^remote_target_deleted\z</field>
     <description>NeoDesk: Remote target deleted</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117569" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^remote_target_updated\z</field>
     <description>NeoDesk: Remote target changed</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
+    <group>neodesk_device,hipaa_164.312.a.1,nist_800_53_AC.3,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117570" level="4">
@@ -3232,7 +3232,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^server_start\z</field>
     <description>NeoDesk: Server started</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.6,hipaa_164.312.b,tsc_CC7.2,</group>
+    <group>neodesk_admin,pci_dss_10.2.6,hipaa_164.312.b,tsc_CC7.2,</group>
   </rule>
 
   <rule id="117595" level="3">
@@ -3484,21 +3484,21 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^support_session_grant_issued\z</field>
     <description>NeoDesk: Support session access granted</description>
-    <group>neodesk_session,neodesk_audit_chain,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
+    <group>neodesk_session,gdpr_IV_32.2,hipaa_164.312.b,nist_800_53_AC.17,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117632" level="4">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^sysinfo_error\z</field>
     <description>NeoDesk: System information could not be read</description>
-    <group>neodesk_device,neodesk_audit_chain,</group>
+    <group>neodesk_device,</group>
   </rule>
 
   <rule id="117633" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^sysinfo_updated\z</field>
     <description>NeoDesk: System information updated</description>
-    <group>neodesk_device,neodesk_audit_chain,</group>
+    <group>neodesk_device,</group>
   </rule>
 
   <rule id="117634" level="6">
@@ -3519,21 +3519,21 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^telemetry_command_queued\z</field>
     <description>NeoDesk: Telemetry command queued</description>
-    <group>neodesk_fleet,neodesk_audit_chain,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_fleet,pci_dss_10.2.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117637" level="3">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^telemetry_command_result\z</field>
     <description>NeoDesk: Telemetry command result</description>
-    <group>neodesk_fleet,neodesk_audit_chain,</group>
+    <group>neodesk_fleet,</group>
   </rule>
 
   <rule id="117638" level="4">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^telemetry_snapshot_error\z</field>
     <description>NeoDesk: Telemetry error</description>
-    <group>neodesk_device,neodesk_audit_chain,</group>
+    <group>neodesk_device,</group>
   </rule>
 
   <rule id="117639" level="3">
@@ -3673,21 +3673,21 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^timesync_config_changed\z</field>
     <description>NeoDesk: Time settings changed</description>
-    <group>neodesk_admin,neodesk_audit_chain,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
+    <group>neodesk_admin,pci_dss_10.2.2,gdpr_IV_32.2,nist_800_53_CM.3,tsc_CC8.1,</group>
   </rule>
 
   <rule id="117659" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^token_bound\z</field>
     <description>NeoDesk: Device token bound</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117660" level="5">
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^token_revoked\z</field>
     <description>NeoDesk: Device token revoked</description>
-    <group>neodesk_device,neodesk_audit_chain,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
+    <group>neodesk_device,pci_dss_10.2.5,hipaa_164.312.d,nist_800_53_IA.5,tsc_CC6.1,</group>
   </rule>
 
   <rule id="117661" level="7">
@@ -3785,7 +3785,7 @@
     <if_sid>117069</if_sid>
     <field name="neodesk.audit.action" type="pcre2">^usb_storage_plugged_in\z</field>
     <description>NeoDesk: USB drive plugged in</description>
-    <group>neodesk_device,neodesk_audit_chain,hipaa_164.310.d.1,nist_800_53_MP.7,tsc_CC6.7,</group>
+    <group>neodesk_device,hipaa_164.310.d.1,nist_800_53_MP.7,tsc_CC6.7,</group>
   </rule>
 
   <rule id="117675" level="6">
