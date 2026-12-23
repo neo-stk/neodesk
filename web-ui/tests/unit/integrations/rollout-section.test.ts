@@ -122,7 +122,9 @@ describe('switching the rollout on', () => {
 		await fireEvent.click(await screen.findByRole('button', { name: 'wazuh_rollout.switch_on' }));
 		await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
 		expect(dialogs.confirm).toHaveBeenCalledTimes(1);
-		expect(dialogs.confirm.mock.calls[0]![0].message).toContain('wazuh_rollout.confirm_uncounted');
+		expect(dialogs.confirm.mock.calls[0]?.[0]).toMatchObject({
+			message: expect.stringContaining('wazuh_rollout.confirm_uncounted')
+		});
 	});
 
 	test('what the server refuses opens no dialog and saves nothing', async () => {
