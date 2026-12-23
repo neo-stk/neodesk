@@ -315,7 +315,13 @@
 	let rolloutAvailable = $state(false);
 	const rolloutInURL = urlParams.get('wazuhRollout');
 	let rolloutFilter = $state<RolloutState | ''>(rolloutStates.find((state) => state === rolloutInURL) ?? '');
+	/** The one connection whose rollout the filter reads: a link from its page counts only that one */
+	let rolloutConnection = $state(untrack(() => (rolloutFilter && urlParams.get('wazuhConnection')) || ''));
 	const activeRollout = $derived(rolloutAvailable ? rolloutFilter : '');
+	function filterRollout(state: RolloutState | '') {
+		rolloutFilter = state;
+		rolloutConnection = '';
+	}
 	let wazuhCriticalAvailable = $state(false);
 	const availablePresets = $derived(
 		wazuhAgentPresets.filter((preset) =>
@@ -377,7 +383,10 @@
 		filterByFields(filterDevices(devices, filters, groups, textOf), fieldConds, fieldDefs).filter(
 			(device) =>
 				(!activeWazuhPreset || device.wazuh_agent_presets?.includes(activeWazuhPreset)) &&
-				(!activeRollout || device.wazuh_rollout_state === activeRollout)
+				(!activeRollout ||
+					(rolloutConnection
+						? device.wazuh_rollout_states?.[rolloutConnection]
+						: device.wazuh_rollout_state) === activeRollout)
 		)
 	);
 	/** The field filters wait for the fields, so the list doesn't show everything first */
@@ -457,6 +466,8 @@
 		else next.searchParams.delete('wazuhAgent');
 		if (rolloutFilter) next.searchParams.set('wazuhRollout', rolloutFilter);
 		else next.searchParams.delete('wazuhRollout');
+		if (rolloutConnection) next.searchParams.set('wazuhConnection', rolloutConnection);
+		else next.searchParams.delete('wazuhConnection');
 		untrack(() => {
 			if (next.href === location.href) return;
 			/* eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own URL */
@@ -1074,13 +1085,12 @@
 						label={activeRollout ? t(`wazuh_rollout.state_${activeRollout}`) : t('wazuh_rollout.filter')}
 						align="end"
 					>
-						{#if rolloutFilter}<MenuItem onselect={() => (rolloutFilter = '')}
-								>{t('wazuh_agents.all')}</MenuItem
+						{#if rolloutFilter}<MenuItem onselect={() => filterRollout('')}>{t('wazuh_agents.all')}</MenuItem
 							>{/if}
 						{#each rolloutStates as state (state)}
 							<MenuItem
 								icon={rolloutFilter === state ? 'check' : undefined}
-								onselect={() => (rolloutFilter = state)}>{t(`wazuh_rollout.state_${state}`)}</MenuItem
+								onselect={() => filterRollout(state)}>{t(`wazuh_rollout.state_${state}`)}</MenuItem
 							>
 						{/each}
 					</MenuButton>

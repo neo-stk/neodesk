@@ -748,14 +748,21 @@ func (s *Service) RolloutDevices(ctx context.Context, connID, state string, offs
 	return out, err
 }
 
-// DeviceRolloutStates are a device's states in the rollouts that select
-// it, by connection, as their last runs saw them (the devices list's
-// filter).
+// DeviceRollouts is a device in the rollouts that select it.
+type DeviceRollouts struct {
+	// State is the one that needs the most attention
+	State string
+	// ByConnection is its state in each rollout, by connection
+	ByConnection map[string]string
+}
+
+// DeviceRolloutStates are the devices' states in the rollouts that select
+// them, as their last runs saw them (the devices list's filter).
 //
 // connections, when not nil, are the only rollouts' connections that
 // count: the ones whose rows the account reads.
-func (s *Service) DeviceRolloutStates(ctx context.Context, ids []string, connections []string) (map[string]string, error) {
-	out := map[string]string{}
+func (s *Service) DeviceRolloutStates(ctx context.Context, ids []string, connections []string) (map[string]DeviceRollouts, error) {
+	out := map[string]DeviceRollouts{}
 	read := map[string]bool{}
 	for _, id := range connections {
 		read[id] = true
@@ -776,11 +783,15 @@ func (s *Service) DeviceRolloutStates(ctx context.Context, ids []string, connect
 			if connections != nil && !read[conn] {
 				continue
 			}
-			// A device several rollouts select shows the state that needs
-			// the most attention
-			if rolloutRank(st) > rolloutRank(out[id]) {
-				out[id] = st
+			d := out[id]
+			if d.ByConnection == nil {
+				d.ByConnection = map[string]string{}
 			}
+			d.ByConnection[conn] = st
+			if rolloutRank(st) > rolloutRank(d.State) {
+				d.State = st
+			}
+			out[id] = d
 		}
 		return rows.Err()
 	})

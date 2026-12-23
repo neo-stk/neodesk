@@ -12939,11 +12939,11 @@
     "error_account_gone": "Tidak ada yang akan berjalan: akun yang menjalankan peluncuran sudah tidak ada.",
     "error_account_no_fleet": "Tidak ada yang akan berjalan: akun yang menjalankan peluncuran tidak boleh mengelola perangkat.",
     "error_account_no_reach": "Tidak ada yang akan berjalan: akun yang menjalankan peluncuran bukan anggota organisasi koneksi tersebut.",
-    "error_agents_sync_off": "Jalan terakhir tidak melakukan apa pun: sinkronisasi agen koneksi mati.",
-    "error_connection_off": "Jalan terakhir tidak melakukan apa pun: koneksi mati.",
-    "error_no_fleet": "Jalan terakhir tidak melakukan apa pun: server ini tidak bisa mengirim tugas ke perangkat.",
-    "error_version_above_manager": "Jalan terakhir tidak melakukan apa pun: versinya lebih baru dari versi manajer.",
-    "error_wazuh_failed": "Jalan terakhir tidak melakukan apa pun: Wazuh tidak dapat dihubungi.",
+    "error_agents_sync_off": "Tidak ada perangkat yang mendapat tugas: sinkronisasi agen koneksi mati.",
+    "error_connection_off": "Tidak ada perangkat yang mendapat tugas: koneksi mati.",
+    "error_no_fleet": "Tidak ada perangkat yang mendapat tugas: server ini tidak bisa mengirim tugas ke perangkat.",
+    "error_version_above_manager": "Tidak ada perangkat yang mendapat tugas: versinya lebih baru dari versi manajer.",
+    "error_wazuh_failed": "Tidak ada perangkat yang mendapat tugas: Wazuh tidak dapat dihubungi.",
     "filter": "Peluncuran agen",
     "groups": "Grup Wazuh",
     "groups_hint": "Agen baru masuk ke grup ini, dipisahkan koma. Setiap grup harus ada di Wazuh.",
@@ -13015,7 +13015,8 @@
     "version_hint": "Kosong: versi manajer. Tidak pernah lebih baru dari versi manajer.",
     "wait_backoff": "Menunggu setelah pemasangan gagal, sampai {time}.",
     "wait_offline": "Menunggu perangkat online.",
-    "wait_slots": "Menunggu slot kosong: 50 tugas agen berjalan sekaligus."
+    "wait_slots": "Menunggu slot kosong: 50 tugas agen berjalan sekaligus.",
+    "confirm_uncounted": "{scope}. {reason} Perubahan berlaku setelah hal itu teratasi."
   },
   "wazuh_state": {
     "apply_filters": "Terapkan filter",

@@ -12933,11 +12933,11 @@
     "error_account_gone": "不会运行任何内容：运行部署所用的账户已不存在。",
     "error_account_no_fleet": "不会运行任何内容：运行部署所用的账户不能管理设备。",
     "error_account_no_reach": "不会运行任何内容：运行部署所用的账户不是此连接所属组织的成员。",
-    "error_agents_sync_off": "上次运行什么也没做：该连接的代理同步已关闭。",
-    "error_connection_off": "上次运行什么也没做：连接已关闭。",
-    "error_no_fleet": "上次运行什么也没做：此服务器无法向设备发送任务。",
-    "error_version_above_manager": "上次运行什么也没做：版本比管理器新。",
-    "error_wazuh_failed": "上次运行什么也没做：无法连接 Wazuh。",
+    "error_agents_sync_off": "没有设备会收到任务：该连接的代理同步已关闭。",
+    "error_connection_off": "没有设备会收到任务：连接已关闭。",
+    "error_no_fleet": "没有设备会收到任务：此服务器无法向设备发送任务。",
+    "error_version_above_manager": "没有设备会收到任务：版本比管理器新。",
+    "error_wazuh_failed": "没有设备会收到任务：无法连接 Wazuh。",
     "filter": "代理部署",
     "groups": "Wazuh 组",
     "groups_hint": "新代理会加入这些组，用逗号分隔。每个组都必须已在 Wazuh 中存在。",
@@ -13009,7 +13009,8 @@
     "version_hint": "留空：管理器的版本。不会比管理器新。",
     "wait_backoff": "安装失败后，等待至 {time}。",
     "wait_offline": "正在等待设备上线。",
-    "wait_slots": "正在等待空位：每次运行 50 个代理任务。"
+    "wait_slots": "正在等待空位：每次运行 50 个代理任务。",
+    "confirm_uncounted": "{scope}。{reason}解决后更改即生效。"
   },
   "wazuh_state": {
     "apply_filters": "应用筛选条件",

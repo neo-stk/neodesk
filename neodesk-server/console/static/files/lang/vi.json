@@ -12939,11 +12939,11 @@
     "error_account_gone": "Sẽ không có gì chạy: tài khoản dùng để chạy việc triển khai không còn tồn tại.",
     "error_account_no_fleet": "Sẽ không có gì chạy: tài khoản dùng để chạy việc triển khai không được quản lý thiết bị.",
     "error_account_no_reach": "Sẽ không có gì chạy: tài khoản dùng để chạy việc triển khai không phải là thành viên của tổ chức của kết nối.",
-    "error_agents_sync_off": "Lần chạy gần nhất không làm gì: đồng bộ agent của kết nối đang tắt.",
-    "error_connection_off": "Lần chạy gần nhất không làm gì: kết nối đang tắt.",
-    "error_no_fleet": "Lần chạy gần nhất không làm gì: máy chủ này không thể gửi tác vụ đến thiết bị.",
-    "error_version_above_manager": "Lần chạy gần nhất không làm gì: phiên bản mới hơn của manager.",
-    "error_wazuh_failed": "Lần chạy gần nhất không làm gì: không kết nối được với Wazuh.",
+    "error_agents_sync_off": "Không thiết bị nào nhận tác vụ: đồng bộ agent của kết nối đang tắt.",
+    "error_connection_off": "Không thiết bị nào nhận tác vụ: kết nối đang tắt.",
+    "error_no_fleet": "Không thiết bị nào nhận tác vụ: máy chủ này không thể gửi tác vụ đến thiết bị.",
+    "error_version_above_manager": "Không thiết bị nào nhận tác vụ: phiên bản mới hơn của manager.",
+    "error_wazuh_failed": "Không thiết bị nào nhận tác vụ: không kết nối được với Wazuh.",
     "filter": "Triển khai agent",
     "groups": "Nhóm Wazuh",
     "groups_hint": "Agent mới vào các nhóm này, phân cách bằng dấu phẩy. Mỗi nhóm phải có sẵn trong Wazuh.",
@@ -13015,7 +13015,8 @@
     "version_hint": "Để trống: phiên bản của manager. Không bao giờ mới hơn của manager.",
     "wait_backoff": "Đang chờ sau một lần cài đặt thất bại, tới {time}.",
     "wait_offline": "Đang chờ thiết bị trực tuyến.",
-    "wait_slots": "Đang chờ chỗ trống: mỗi lúc có 50 công việc agent chạy."
+    "wait_slots": "Đang chờ chỗ trống: mỗi lúc có 50 công việc agent chạy.",
+    "confirm_uncounted": "{scope}. {reason} Thay đổi có hiệu lực khi việc này được khắc phục."
   },
   "wazuh_state": {
     "apply_filters": "Áp dụng bộ lọc",

@@ -12939,11 +12939,11 @@
     "error_account_gone": "Inget skulle köras: kontot som utrullningen körs som finns inte längre.",
     "error_account_no_fleet": "Inget skulle köras: kontot som utrullningen körs som får inte hantera enheter.",
     "error_account_no_reach": "Inget skulle köras: kontot som utrullningen körs som är inte medlem i anslutningens organisation.",
-    "error_agents_sync_off": "Senaste körningen gjorde ingenting: anslutningens agentsynkronisering är avstängd.",
-    "error_connection_off": "Senaste körningen gjorde ingenting: anslutningen är avstängd.",
-    "error_no_fleet": "Senaste körningen gjorde ingenting: den här servern kan inte skicka uppgifter till enheter.",
-    "error_version_above_manager": "Senaste körningen gjorde ingenting: versionen är nyare än managerns.",
-    "error_wazuh_failed": "Senaste körningen gjorde ingenting: Wazuh gick inte att nå.",
+    "error_agents_sync_off": "Ingen enhet får en uppgift: anslutningens agentsynkronisering är avstängd.",
+    "error_connection_off": "Ingen enhet får en uppgift: anslutningen är avstängd.",
+    "error_no_fleet": "Ingen enhet får en uppgift: den här servern kan inte skicka uppgifter till enheter.",
+    "error_version_above_manager": "Ingen enhet får en uppgift: versionen är nyare än managerns.",
+    "error_wazuh_failed": "Ingen enhet får en uppgift: Wazuh gick inte att nå.",
     "filter": "Utrullning av agent",
     "groups": "Wazuh-grupper",
     "groups_hint": "Nya agenter läggs i de här grupperna, åtskilda med kommatecken. Varje grupp måste finnas i Wazuh.",
@@ -13015,7 +13015,8 @@
     "version_hint": "Tomt: managerns version. Aldrig nyare än managerns.",
     "wait_backoff": "Väntar efter en misslyckad installation, till {time}.",
     "wait_offline": "Väntar på att enheten ska bli online.",
-    "wait_slots": "Väntar på en ledig plats: 50 agentjobb körs i taget."
+    "wait_slots": "Väntar på en ledig plats: 50 agentjobb körs i taget.",
+    "confirm_uncounted": "{scope}. {reason} Ändringen gäller när det är löst."
   },
   "wazuh_state": {
     "apply_filters": "Använd filter",

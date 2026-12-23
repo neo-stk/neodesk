@@ -13006,11 +13006,11 @@
     "error_account_gone": "Nic by neběželo: účet, pod kterým zavádění běží, už neexistuje.",
     "error_account_no_fleet": "Nic by neběželo: účet, pod kterým zavádění běží, nesmí spravovat zařízení.",
     "error_account_no_reach": "Nic by neběželo: účet, pod kterým zavádění běží, není členem organizace připojení.",
-    "error_agents_sync_off": "Poslední běh nic neudělal: synchronizace agentů tohoto připojení je vypnutá.",
-    "error_connection_off": "Poslední běh nic neudělal: připojení je vypnuté.",
-    "error_no_fleet": "Poslední běh nic neudělal: tento server neumí posílat úlohy zařízením.",
-    "error_version_above_manager": "Poslední běh nic neudělal: verze je novější než verze manažera.",
-    "error_wazuh_failed": "Poslední běh nic neudělal: Wazuh nebyl dostupný.",
+    "error_agents_sync_off": "Žádné zařízení nedostane úkol: synchronizace agentů tohoto připojení je vypnutá.",
+    "error_connection_off": "Žádné zařízení nedostane úkol: připojení je vypnuté.",
+    "error_no_fleet": "Žádné zařízení nedostane úkol: tento server neumí posílat úlohy zařízením.",
+    "error_version_above_manager": "Žádné zařízení nedostane úkol: verze je novější než verze manažera.",
+    "error_wazuh_failed": "Žádné zařízení nedostane úkol: Wazuh nebyl dostupný.",
     "filter": "Zavádění agenta",
     "groups": "Skupiny Wazuh",
     "groups_hint": "Noví agenti se přidají do těchto skupin, oddělených čárkami. Každá skupina musí ve Wazuh existovat.",
@@ -13082,7 +13082,8 @@
     "version_hint": "Prázdné: verze manažera. Nikdy novější než verze manažera.",
     "wait_backoff": "Čeká po neúspěšné instalaci, do {time}.",
     "wait_offline": "Čeká, až bude zařízení online.",
-    "wait_slots": "Čeká na volné místo: najednou běží 50 úloh agenta."
+    "wait_slots": "Čeká na volné místo: najednou běží 50 úloh agenta.",
+    "confirm_uncounted": "{scope}. {reason} Změna se projeví, až se to vyřeší."
   },
   "wazuh_state": {
     "apply_filters": "Použít filtry",

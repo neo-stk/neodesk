@@ -89,9 +89,11 @@ const wazuhReportFresh = 26 * time.Hour
 // wazuhRemoveWithDevice notes the agents NeoDesk manages on a deleted
 // device ($1) for removal from Wazuh, on the connections whose rollout
 // isn't off, removes an agent with its device and had the device in its
-// scope at its last run: the agents NeoDesk registered for it, that it
+// scope at its last run, or had left it alone only because it never
+// confirmed a removal: the agents NeoDesk registered for it, that it
 // reported with NeoDesk's key since $2 (wazuhReportFresh ago), or that a
-// person had NeoDesk manage there. The console's worker deletes each only
+// person had NeoDesk manage there while the device had the install it has
+// now (the adoption's device_key starts with it). The console's worker deletes each only
 // when Wazuh still shows that registration on the same manager.
 const wazuhRemoveWithDevice = `INSERT INTO wazuh_removals (connection_id, agent_id, registered_ms, agent_name, conn_gen, manager, device_id,
 		org_id, reason, manual, created_ms)
@@ -100,12 +102,14 @@ const wazuhRemoveWithDevice = `INSERT INTO wazuh_removals (connection_id, agent_
 	FROM wazuh_agents a JOIN wazuh_connections c ON c.id = a.connection_id JOIN wazuh_rollouts r ON r.connection_id = a.connection_id
 	WHERE a.device_id = $1 AND a.gone_ms = 0 AND r.remove_on_delete = 1 AND r.state <> 'off'
 		AND EXISTS (SELECT 1 FROM wazuh_rollout_devices rd WHERE rd.connection_id = a.connection_id AND rd.device_id = $1
-			AND rd.state <> 'not_in_scope')
+			AND (rd.state <> 'not_in_scope' OR rd.reason = 'removal_failed'))
 		AND (a.registered_device_id = $1
 			OR (a.reported_device_id = $1 AND EXISTS (SELECT 1 FROM device_telemetry_snapshots t WHERE t.device_id = $1
 				AND t.kind = 'wazuh_agent' AND t.received_at >= $2))
 			OR EXISTS (SELECT 1 FROM wazuh_adoptions d WHERE d.connection_id = a.connection_id AND d.agent_id = a.agent_id
-				AND d.registered_ms = a.registered_ms AND d.device_id = $1 AND d.pending = 0))
+				AND d.registered_ms = a.registered_ms AND d.device_id = $1 AND d.pending = 0
+				AND EXISTS (SELECT 1 FROM peers p WHERE p.id = $1
+					AND substr(d.device_key, 1, length(COALESCE(p.uuid, '')) + 1) = COALESCE(p.uuid, '') || '|')))
 	ON CONFLICT DO NOTHING`
 
 // wazuhDeviceDeleted are the statements for a deleted device ($1 its id).

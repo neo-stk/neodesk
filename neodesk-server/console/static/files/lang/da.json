@@ -12939,11 +12939,11 @@
     "error_account_gone": "Intet ville køre: kontoen, som udrulningen kører som, findes ikke længere.",
     "error_account_no_fleet": "Intet ville køre: kontoen, som udrulningen kører som, må ikke administrere enheder.",
     "error_account_no_reach": "Intet ville køre: kontoen, som udrulningen kører som, er ikke medlem af forbindelsens organisation.",
-    "error_agents_sync_off": "Seneste kørsel gjorde intet: forbindelsens agentsynkronisering er slået fra.",
-    "error_connection_off": "Seneste kørsel gjorde intet: forbindelsen er slået fra.",
-    "error_no_fleet": "Seneste kørsel gjorde intet: denne server kan ikke sende opgaver til enheder.",
-    "error_version_above_manager": "Seneste kørsel gjorde intet: versionen er nyere end managerens.",
-    "error_wazuh_failed": "Seneste kørsel gjorde intet: Wazuh kunne ikke nås.",
+    "error_agents_sync_off": "Ingen enhed får en opgave: forbindelsens agentsynkronisering er slået fra.",
+    "error_connection_off": "Ingen enhed får en opgave: forbindelsen er slået fra.",
+    "error_no_fleet": "Ingen enhed får en opgave: denne server kan ikke sende opgaver til enheder.",
+    "error_version_above_manager": "Ingen enhed får en opgave: versionen er nyere end managerens.",
+    "error_wazuh_failed": "Ingen enhed får en opgave: Wazuh kunne ikke nås.",
     "filter": "Udrulning af agent",
     "groups": "Wazuh-grupper",
     "groups_hint": "Nye agenter kommer i disse grupper, adskilt med kommaer. Hver gruppe skal findes i Wazuh.",
@@ -13015,7 +13015,8 @@
     "version_hint": "Tom: managerens version. Aldrig nyere end managerens.",
     "wait_backoff": "Venter efter en mislykket installation, indtil {time}.",
     "wait_offline": "Venter på, at enheden kommer online.",
-    "wait_slots": "Venter på en ledig plads: 50 agentjob kører ad gangen."
+    "wait_slots": "Venter på en ledig plads: 50 agentjob kører ad gangen.",
+    "confirm_uncounted": "{scope}. {reason} Ændringen gælder, når det er løst."
   },
   "wazuh_state": {
     "apply_filters": "Anvend filtre",

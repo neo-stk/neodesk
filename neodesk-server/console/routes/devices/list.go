@@ -144,7 +144,8 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		}
 		for i, device := range devices {
 			if st, ok := states[ids[i]]; ok {
-				device.Set("wazuh_rollout_state", st)
+				device.Set("wazuh_rollout_state", st.State)
+				device.Set("wazuh_rollout_states", st.ByConnection)
 				rollout = true
 			}
 		}

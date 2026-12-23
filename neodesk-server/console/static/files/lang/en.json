@@ -12933,11 +12933,11 @@
         "error_account_gone": "Nothing would run: the account the rollout runs as no longer exists.",
         "error_account_no_fleet": "Nothing would run: the account the rollout runs as can't manage devices.",
         "error_account_no_reach": "Nothing would run: the account the rollout runs as is not a member of the connection's organization.",
-        "error_agents_sync_off": "The last run did nothing: the connection's agent sync is off.",
-        "error_connection_off": "The last run did nothing: the connection is off.",
-        "error_no_fleet": "The last run did nothing: this server can't send tasks to devices.",
-        "error_version_above_manager": "The last run did nothing: the version is newer than the manager's.",
-        "error_wazuh_failed": "The last run did nothing: Wazuh couldn't be reached.",
+        "error_agents_sync_off": "No device gets a task: the connection's agent sync is off.",
+        "error_connection_off": "No device gets a task: the connection is off.",
+        "error_no_fleet": "No device gets a task: this server can't send tasks to devices.",
+        "error_version_above_manager": "No device gets a task: the version is newer than the manager's.",
+        "error_wazuh_failed": "No device gets a task: Wazuh couldn't be reached.",
         "filter": "Agent rollout",
         "groups": "Wazuh groups",
         "groups_hint": "New agents join these groups, separated by commas. Each group must exist in Wazuh.",
@@ -13009,7 +13009,8 @@
         "version_hint": "Empty: the manager's version. Never newer than the manager's.",
         "wait_backoff": "Waits after a failed install, until {time}.",
         "wait_offline": "Waits for the device to come online.",
-        "wait_slots": "Waits for a free slot: 50 agent jobs run at a time."
+        "wait_slots": "Waits for a free slot: 50 agent jobs run at a time.",
+        "confirm_uncounted": "{scope}. {reason} The change applies once that is fixed."
     },
     "wazuh_state": {
         "apply_filters": "Apply filters",

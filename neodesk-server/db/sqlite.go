@@ -1325,13 +1325,14 @@ func (s *SQLiteDB) HardDeletePeer(id string) error {
 	}
 	defer tx.Rollback()
 
+	// Before the row goes: what NeoDesk manages there is told by its install
+	if err := sqliteWazuh(tx, wazuhDeviceDeleted, id, time.Now().UTC().Add(-wazuhReportFresh).Format("2006-01-02 15:04:05")); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`DELETE FROM peers WHERE id = ?`, id); err != nil {
 		return err
 	}
 	if err := sqliteEndDeviceTokens(tx, id); err != nil {
-		return err
-	}
-	if err := sqliteWazuh(tx, wazuhDeviceDeleted, id, time.Now().UTC().Add(-wazuhReportFresh).Format("2006-01-02 15:04:05")); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(

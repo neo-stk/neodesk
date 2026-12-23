@@ -13070,11 +13070,11 @@
     "error_account_gone": "Nic by się nie uruchomiło: konto, na którym działa wdrażanie, już nie istnieje.",
     "error_account_no_fleet": "Nic by się nie uruchomiło: konto, na którym działa wdrażanie, nie może zarządzać urządzeniami.",
     "error_account_no_reach": "Nic by się nie uruchomiło: konto, na którym działa wdrażanie, nie jest członkiem organizacji połączenia.",
-    "error_agents_sync_off": "Ostatnie uruchomienie nic nie zrobiło: synchronizacja agentów tego połączenia jest wyłączona.",
-    "error_connection_off": "Ostatnie uruchomienie nic nie zrobiło: połączenie jest wyłączone.",
-    "error_no_fleet": "Ostatnie uruchomienie nic nie zrobiło: ten serwer nie może wysyłać zadań do urządzeń.",
-    "error_version_above_manager": "Ostatnie uruchomienie nic nie zrobiło: wersja jest nowsza niż wersja menedżera.",
-    "error_wazuh_failed": "Ostatnie uruchomienie nic nie zrobiło: Wazuh był nieosiągalny.",
+    "error_agents_sync_off": "Żadne urządzenie nie dostaje zadania: synchronizacja agentów tego połączenia jest wyłączona.",
+    "error_connection_off": "Żadne urządzenie nie dostaje zadania: połączenie jest wyłączone.",
+    "error_no_fleet": "Żadne urządzenie nie dostaje zadania: ten serwer nie może wysyłać zadań do urządzeń.",
+    "error_version_above_manager": "Żadne urządzenie nie dostaje zadania: wersja jest nowsza niż wersja menedżera.",
+    "error_wazuh_failed": "Żadne urządzenie nie dostaje zadania: Wazuh był nieosiągalny.",
     "filter": "Wdrażanie agenta",
     "groups": "Grupy Wazuh",
     "groups_hint": "Nowe agenty trafiają do tych grup, oddzielonych przecinkami. Każda grupa musi istnieć w Wazuh.",
@@ -13146,7 +13146,8 @@
     "version_hint": "Puste: wersja menedżera. Nigdy nowsza niż wersja menedżera.",
     "wait_backoff": "Czeka po nieudanej instalacji, do {time}.",
     "wait_offline": "Czeka, aż urządzenie będzie online.",
-    "wait_slots": "Czeka na wolne miejsce: naraz działa 50 zadań agenta."
+    "wait_slots": "Czeka na wolne miejsce: naraz działa 50 zadań agenta.",
+    "confirm_uncounted": "{scope}. {reason} Zmiana zacznie działać, gdy to zostanie naprawione."
   },
   "wazuh_state": {
     "apply_filters": "Zastosuj filtry",

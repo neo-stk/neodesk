@@ -12939,11 +12939,11 @@
     "error_account_gone": "Ingenting ville kjøre: kontoen utrullingen kjører som, finnes ikke lenger.",
     "error_account_no_fleet": "Ingenting ville kjøre: kontoen utrullingen kjører som, kan ikke administrere enheter.",
     "error_account_no_reach": "Ingenting ville kjøre: kontoen utrullingen kjører som, er ikke medlem av tilkoblingens organisasjon.",
-    "error_agents_sync_off": "Siste kjøring gjorde ingenting: agentsynkroniseringen for tilkoblingen er slått av.",
-    "error_connection_off": "Siste kjøring gjorde ingenting: tilkoblingen er slått av.",
-    "error_no_fleet": "Siste kjøring gjorde ingenting: denne serveren kan ikke sende oppgaver til enheter.",
-    "error_version_above_manager": "Siste kjøring gjorde ingenting: versjonen er nyere enn managerens.",
-    "error_wazuh_failed": "Siste kjøring gjorde ingenting: Wazuh kunne ikke nås.",
+    "error_agents_sync_off": "Ingen enhet får en oppgave: agentsynkroniseringen for tilkoblingen er slått av.",
+    "error_connection_off": "Ingen enhet får en oppgave: tilkoblingen er slått av.",
+    "error_no_fleet": "Ingen enhet får en oppgave: denne serveren kan ikke sende oppgaver til enheter.",
+    "error_version_above_manager": "Ingen enhet får en oppgave: versjonen er nyere enn managerens.",
+    "error_wazuh_failed": "Ingen enhet får en oppgave: Wazuh kunne ikke nås.",
     "filter": "Utrulling av agent",
     "groups": "Wazuh-grupper",
     "groups_hint": "Nye agenter legges i disse gruppene, skilt med komma. Hver gruppe må finnes i Wazuh.",
@@ -13015,7 +13015,8 @@
     "version_hint": "Tom: managerens versjon. Aldri nyere enn managerens.",
     "wait_backoff": "Venter etter en mislykket installasjon, til {time}.",
     "wait_offline": "Venter på at enheten kommer på nett.",
-    "wait_slots": "Venter på en ledig plass: 50 agentjobber kjører om gangen."
+    "wait_slots": "Venter på en ledig plass: 50 agentjobber kjører om gangen.",
+    "confirm_uncounted": "{scope}. {reason} Endringen gjelder når det er løst."
   },
   "wazuh_state": {
     "apply_filters": "Bruk filtre",

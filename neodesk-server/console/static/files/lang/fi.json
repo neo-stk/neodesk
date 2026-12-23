@@ -12939,11 +12939,11 @@
     "error_account_gone": "Mitään ei ajettaisi: tiliä, jona käyttöönotto toimii, ei ole enää olemassa.",
     "error_account_no_fleet": "Mitään ei ajettaisi: tili, jona käyttöönotto toimii, ei saa hallita laitteita.",
     "error_account_no_reach": "Mitään ei ajettaisi: tili, jona käyttöönotto toimii, ei ole yhteyden organisaation jäsen.",
-    "error_agents_sync_off": "Viimeisin ajo ei tehnyt mitään: yhteyden agenttien synkronointi on pois päältä.",
-    "error_connection_off": "Viimeisin ajo ei tehnyt mitään: yhteys on pois päältä.",
-    "error_no_fleet": "Viimeisin ajo ei tehnyt mitään: tämä palvelin ei voi lähettää tehtäviä laitteille.",
-    "error_version_above_manager": "Viimeisin ajo ei tehnyt mitään: versio on uudempi kuin managerin.",
-    "error_wazuh_failed": "Viimeisin ajo ei tehnyt mitään: Wazuhiin ei saatu yhteyttä.",
+    "error_agents_sync_off": "Mikään laite ei saa tehtävää: yhteyden agenttien synkronointi on pois päältä.",
+    "error_connection_off": "Mikään laite ei saa tehtävää: yhteys on pois päältä.",
+    "error_no_fleet": "Mikään laite ei saa tehtävää: tämä palvelin ei voi lähettää tehtäviä laitteille.",
+    "error_version_above_manager": "Mikään laite ei saa tehtävää: versio on uudempi kuin managerin.",
+    "error_wazuh_failed": "Mikään laite ei saa tehtävää: Wazuhiin ei saatu yhteyttä.",
     "filter": "Agentin käyttöönotto",
     "groups": "Wazuh-ryhmät",
     "groups_hint": "Uudet agentit liitetään näihin ryhmiin, pilkuilla erotettuina. Jokaisen ryhmän on oltava Wazuhissa.",
@@ -13015,7 +13015,8 @@
     "version_hint": "Tyhjä: managerin versio. Ei koskaan uudempi kuin managerin.",
     "wait_backoff": "Odottaa epäonnistuneen asennuksen jälkeen {time} asti.",
     "wait_offline": "Odottaa, että laite tulee verkkoon.",
-    "wait_slots": "Odottaa vapaata paikkaa: 50 agenttitehtävää on käynnissä kerrallaan."
+    "wait_slots": "Odottaa vapaata paikkaa: 50 agenttitehtävää on käynnissä kerrallaan.",
+    "confirm_uncounted": "{scope}. {reason} Muutos tulee voimaan, kun tämä on korjattu."
   },
   "wazuh_state": {
     "apply_filters": "Käytä suodattimia",
