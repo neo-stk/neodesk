@@ -323,7 +323,8 @@ func (s *Service) queueSession(ctx context.Context, r sessionRow, to int64, evs 
 	return err == nil, err
 }
 
-// PokeSessions says a session started or ended, so the feed looks soon.
+// PokeSessions says a session or a fleet task's run started or ended, so
+// the feeds look soon.
 func (s *Service) PokeSessions() {
 	if s == nil {
 		return
@@ -334,21 +335,27 @@ func (s *Service) PokeSessions() {
 	}
 }
 
-// RunSessionFeed runs ForwardSessions while held reports true (nil:
-// always), every two seconds and when poked, until ctx ends.
+// RunSessionFeed runs ForwardSessions and ForwardFleetEvents while held
+// reports true (nil: always), every two seconds and when poked, until ctx
+// ends.
 func (s *Service) RunSessionFeed(ctx context.Context, held func() bool) {
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {
 		if held == nil || held() {
-			for {
-				n, err := s.ForwardSessions(ctx)
-				if err != nil {
-					s.logError("Forwarding the remote sessions:", err)
-					break
-				}
-				if n < sessionBatch {
-					break
+			for _, feed := range []struct {
+				what string
+				pass func(context.Context) (int, error)
+			}{{"the remote sessions", s.ForwardSessions}, {"the fleet tasks' runs", s.ForwardFleetEvents}} {
+				for {
+					n, err := feed.pass(ctx)
+					if err != nil {
+						s.logError("Forwarding "+feed.what+":", err)
+						break
+					}
+					if n < sessionBatch {
+						break
+					}
 				}
 			}
 		}

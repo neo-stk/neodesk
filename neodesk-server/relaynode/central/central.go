@@ -57,6 +57,9 @@ type Glue struct {
 	legsRefused atomic.Pointer[func(nodeID, reason string, n int64)]
 	refusedMu   sync.Mutex
 	lastRefused map[string]map[string]int64
+	// connRefused hears of the client connections nodes refused
+	// (OnConnectionRefused)
+	connRefused atomic.Pointer[func(nodeID, addr, reason string, n int64)]
 }
 
 // OnSessionEnded names who hears that a node ended a session, as the
@@ -315,6 +318,41 @@ func (g *Glue) OnLegsRefused(fn func(nodeID, reason string, n int64)) {
 		return
 	}
 	g.legsRefused.Store(&fn)
+}
+
+// connReasons are the reasons a node's relay refuses a client connection
+// for (relay.Server.SetRefusalReporter); a report with another is not
+// taken.
+var connReasons = map[string]bool{"no_server_key": true, "connection_limit": true, "unknown_session": true}
+
+// NodeRefused hands the client connections a node's relay refused to
+// OnConnectionRefused. The address and the count are the node's own word,
+// like its leg counts (NodeStats): only a known reason, an address that is
+// one and a plausible count are taken.
+func (g *Glue) NodeRefused(nodeID, addr, reason string, n int64) {
+	fn := g.connRefused.Load()
+	if fn == nil || !connReasons[reason] || n < 1 || n > maxLegRefusalsPerReport {
+		return
+	}
+	if addr != "" {
+		ip := net.ParseIP(addr)
+		if ip == nil {
+			return
+		}
+		addr = ip.String()
+	}
+	(*fn)(nodeID, addr, reason, n)
+}
+
+// OnConnectionRefused names who hears of the client connections a relay
+// node refused: the node, the address ("" when the node kept none), the
+// central relay's word for the reason and how many; nil for nobody.
+func (g *Glue) OnConnectionRefused(fn func(nodeID, addr, reason string, n int64)) {
+	if fn == nil {
+		g.connRefused.Store(nil)
+		return
+	}
+	g.connRefused.Store(&fn)
 }
 
 // ---- signal.SiteRouter ----

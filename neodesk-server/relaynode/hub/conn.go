@@ -248,9 +248,35 @@ func (nc *nodeConn) handle(f wire.Frame) {
 		if le, ok := h.cfg.Events.(LegEvents); ok {
 			le.NodeLegFailed(nc.nodeID, peer)
 		}
+	case wire.TypeRefused:
+		var m wire.Refused
+		if f.Decode(&m) != nil || !h.mayReportRefusal(nc.nodeID, h.cfg.Now()) {
+			return
+		}
+		if re, ok := h.cfg.Events.(RefusalEvents); ok {
+			re.NodeRefused(nc.nodeID, m.Addr, m.Reason, m.Count)
+		}
 	default:
 		// types of newer nodes
 	}
+}
+
+// maxRefusalReports is how many refusal reports a node may send a minute:
+// twice what a node sends, so only one that ignores its own bound loses
+// any.
+const maxRefusalReports = 60
+
+// mayReportRefusal counts a refusal report of the node. The count is the
+// node's, not the connection's, so connecting again doesn't start it over.
+func (h *Hub) mayReportRefusal(nodeID string, now time.Time) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := h.state(nodeID)
+	if now.Sub(n.refusalWindow) >= time.Minute {
+		n.refusalWindow, n.refusalReports = now, 0
+	}
+	n.refusalReports++
+	return n.refusalReports <= maxRefusalReports
 }
 
 // foreignSession logs and audits a started or ended report for a uuid the

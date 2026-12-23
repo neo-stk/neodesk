@@ -35,7 +35,8 @@ test('full screen: a browser without Keyboard Lock says which shortcuts stay wit
 	expect(lock).toBe(browserName === 'chromium' ? 'function' : 'undefined');
 	await page.getByRole('button', { name: /^Full screen/ }).click();
 	await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-	const note = page.getByText('This browser keeps some shortcuts for itself');
+	// The toast; its text is also in the live region screen readers hear
+	const note = page.locator('.toast').getByText('This browser keeps some shortcuts for itself');
 	if (browserName === 'firefox') await expect(note).toBeVisible();
 	else {
 		await page.waitForTimeout(500);

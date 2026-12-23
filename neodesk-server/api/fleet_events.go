@@ -342,3 +342,20 @@ func (s *Server) pruneLimitedRuns() {
 		log.Printf("[fleet] pruning the rows of limited event runs: %v", err)
 	}
 }
+
+// fleetEventsKept is how long a stored fleet event waits for a console:
+// one that runs takes it within seconds.
+const fleetEventsKept = 7 * 24 * time.Hour
+
+// pruneFleetEvents deletes the fleet events nobody took, at most once an
+// hour.
+func (s *Server) pruneFleetEvents() {
+	now := s.now()
+	last := s.fleet.eventsPruned.Load()
+	if last != 0 && now.Sub(time.Unix(0, last)) < time.Hour || !s.fleet.eventsPruned.CompareAndSwap(last, now.UnixNano()) {
+		return
+	}
+	if _, err := s.db.Fleet().DeleteFleetEvents(now.Add(-fleetEventsKept)); err != nil {
+		log.Printf("[fleet] pruning the stored events: %v", err)
+	}
+}

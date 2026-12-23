@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 ### Added
+- A relay node reports the client connections it refuses with their address and the reason, as the server's own relay does. They go out as `security.relay_refused` with `reported_by` `node` (#888). Relay nodes need this version too.
 - Owners and admins of an organization define its device fields on the organization's page (Manage, People, Organizations, **Device fields**). They need **Edit device fields**, which technicians have; fields of the whole server and of other organizations stay with the server's admins (#983).
 
 ### Changed

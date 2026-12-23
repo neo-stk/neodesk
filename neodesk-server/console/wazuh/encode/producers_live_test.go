@@ -119,7 +119,7 @@ func TestProducersMatchTheFixtures(t *testing.T) {
 		wfa[k] = v
 	}
 	publish(events.EventWorkflowAlert, wfa)
-	// what devices report, what the signal server refused, fleet runs
+	// what devices report, what the signal server refused
 	publish(events.EventFileTransfer, map[string]string{"host_id": "123456789", "peer_id": "987654321", "peer_name": "OPS-PC",
 		"ip": "198.51.100.7", "direction": "download", "path": `C:\Users\olga\Documents`, "file_name": "report.xlsx",
 		"file_count": "3", "size": "5120"})
@@ -127,17 +127,26 @@ func TestProducersMatchTheFixtures(t *testing.T) {
 		"alarm": "ip_not_allowed", "alarm_type": "0", "details": `{"ip":"203.0.113.9"}`})
 	publish(events.EventSessionRefused, map[string]string{"target_id": "123456789", "initiator_id": "987654321", "ip": "198.51.100.7",
 		"reason": "initiator_feature_off", "feature": "file_transfer", "suppressed": "0"})
-	publish(events.EventFleetTaskStarted, map[string]string{"task_id": "7", "task": "Disk check", "type": "script", "org_id": "3",
-		"batch": "2", "started_by": "olga", "script_sha256": strings.Repeat("ef", 32), "device_count": "12", "skipped_count": "1"})
-	publish(events.EventFleetRunFinished, map[string]string{"task_id": "7", "task": "Disk check", "type": "script", "org_id": "3",
-		"batch": "2", "device_id": "123456789", "run_id": "41", "attempt": "1", "status": "failed", "exit_code": "2",
-		"script_sha256": strings.Repeat("ef", 32)})
 	// the security events the signal server and the relay publish
 	for kind, reason := range map[string]string{"address_blocked": "ip_blocked", "banned_device": "banned", "key_mismatch": "uuid_mismatch"} {
 		publish(events.EventSecurity, map[string]string{"kind": kind, "ip": "203.0.113.9", "device_id": "123456789", "reason": reason})
 	}
 	publish(events.EventSecurity, map[string]string{"kind": "relay_refused", "reason": "node_no_ticket", "node_id": "node-fra-1",
 		"count": "4", "reported_by": "node"})
+	queuedEvents(t, db, 16)
+	// the fleet feed: what the API server stores with a task's runs
+	stored := func(ty events.EventType, data map[string]string) {
+		raw, _ := json.Marshal(data)
+		exec(`INSERT INTO fleet_run_events (type, data, created_at) VALUES ('` + string(ty) + `', '` + string(raw) + `', '2026-12-05T10:15:00.123Z')`)
+	}
+	stored(events.EventFleetTaskStarted, map[string]string{"task_id": "7", "task": "Disk check", "type": "script", "org_id": "3",
+		"batch": "2", "started_by": "olga", "script_sha256": strings.Repeat("ef", 32), "device_count": "12", "skipped_count": "1"})
+	stored(events.EventFleetRunFinished, map[string]string{"task_id": "7", "task": "Disk check", "type": "script", "org_id": "3",
+		"batch": "2", "device_id": "123456789", "run_id": "41", "attempt": "1", "status": "failed", "exit_code": "2",
+		"script_sha256": strings.Repeat("ef", 32)})
+	if _, err := s.ForwardFleetEvents(ctx); err != nil {
+		t.Fatal(err)
+	}
 	queuedEvents(t, db, 18)
 	// the session feed: a relayed session of 21 minutes from the session
 	// table, with its recording

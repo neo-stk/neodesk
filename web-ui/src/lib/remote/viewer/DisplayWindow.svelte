@@ -206,6 +206,7 @@
 	.zoom :global([aria-pressed='true']) {
 		border-color: var(--accent);
 		background: var(--accent-tint);
+		color: var(--text);
 	}
 	/* The letterbox around the picture stays black, as in the viewer */
 	.screen {

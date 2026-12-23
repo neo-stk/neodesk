@@ -101,6 +101,13 @@ type LegEvents interface {
 	NodeLegFailed(nodeID, peerKey string)
 }
 
+// RefusalEvents is optional on Events: the node's relay refused n client
+// connections from addr ("" when the node kept no address). It is the
+// node's own claim; the receiver checks the reason, the address and n.
+type RefusalEvents interface {
+	NodeRefused(nodeID, addr, reason string, n int64)
+}
+
 // Auditor records security events: enrollment, failed authentication,
 // ticket pushes in aggregate, revocation. Fields never hold secrets.
 type Auditor interface {
