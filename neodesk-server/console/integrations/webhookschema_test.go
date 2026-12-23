@@ -86,6 +86,13 @@ func webhookCases(t *testing.T, s *Service) map[Type][]Event {
 			WaitingS: 3720, Key: "k2"}, 0)},
 		SecurityDeviceTokenRefused: {securityEventOf(Security{Type: SecurityDeviceTokenRefused, Address: "203.0.113.9", Count: 10, Reason: "limit_reached"}, 0),
 			securityEventOf(summaryOf(Security{Type: SecurityDeviceTokenRefused, Reason: "limit_reached"}, true), 5)},
+		SecurityRaisedRoleUsed: {securityEventOf(Security{Type: SecurityRaisedRoleUsed, UserID: 7, Username: "olga", FromRole: "viewer", ToRole: "admin",
+			Reason: "server.config", Key: "k3"}, 0)},
+		SecuritySessionSweep: {securityEventOf(Security{Type: SecuritySessionSweep, UserID: 7, Username: "olga", Count: 20, Minutes: 15,
+			Reason: "many_devices", Key: "k4"}, 0)},
+		SecurityFirstFleetTask: {securityEventOf(Security{Type: SecurityFirstFleetTask, UserID: 7, Username: "olga", Count: 40, TaskID: "7", Task: "Disk check",
+			Reason: "first_task", Key: "k5"}, 0)},
+		SecurityAuditChainBroken: {securityEventOf(Security{Type: SecurityAuditChainBroken, Seq: 4711, Reason: "went_back", Key: "k6"}, 0)},
 	} {
 		cases[ty] = evs
 	}

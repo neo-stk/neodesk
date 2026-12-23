@@ -517,7 +517,8 @@
     "window_not_running": "Okno neběží",
     "you_cannot_add_one_these_people": "Jednu z těchto osob nemůžeš přidat",
     "you_cannot_write_person": "Této osobě nemůžeš psát",
-    "wazuh_pack_nothing_waits": "Na načtení v clusteru nečeká žádná změna balíčku obsahu."
+    "wazuh_pack_nothing_waits": "Na načtení v clusteru nečeká žádná změna balíčku obsahu.",
+    "detection_threshold_range": "{field} není celé číslo v povoleném rozsahu."
   },
   "api_tokens": {
     "access": "Přístup",
@@ -1344,7 +1345,8 @@
     "value_too_late": "dotaz přišel pozdě",
     "value_via_console": "webová konzole",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Role v organizaci změněna"
+    "action_org_member_role_changed": "Role v organizaci změněna",
+    "action_security_detections_changed": "Prahy neobvyklé aktivity změněny"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",
@@ -1501,7 +1503,17 @@
     "testing": "Testování…",
     "tls_server_name": "Název v certifikátu",
     "tls_server_name_hint": "Název, který musí obsahovat certifikát příjemce. Pokud je prázdné: hostitel.",
-    "udp_note": "UDP nepozná, zda zpráva dorazila."
+    "udp_note": "UDP nepozná, zda zpráva dorazila.",
+    "detections_title": "Neobvyklá aktivita",
+    "detections_note": "NeoDesk dá vědět správcům a integracím, když se něco z toho stane. 0 položku vypne.",
+    "detections_role": "Účet použije právě zvýšenou roli do",
+    "detections_sweep": "Účet otevře relace k",
+    "detections_sweep_minutes": "Minuty, během kterých se zařízení počítají",
+    "detections_fleet": "První úloha účtu jde alespoň na",
+    "detections_chain": "Každý den kontrolovat řetězec hashů auditního protokolu",
+    "unit_minutes": "min",
+    "unit_devices": "zařízení",
+    "unit_devices_within": "zařízením během"
   },
   "auth": {
     "account_disabled": "Tento účet je zakázaný. Obraťte se na správce.",
@@ -2309,7 +2321,11 @@
       "ticket_created": "Nový tiket č. {id}: {subject}",
       "unknown_device": "Neznámé zařízení",
       "workflow_alert": "Upozornění pracovního postupu: {subject}",
-      "workflow_message": "Zpráva z pracovního postupu {subject}"
+      "workflow_message": "Zpráva z pracovního postupu {subject}",
+      "security_audit_chain_broken": "Řetězec hashů auditního protokolu je porušený",
+      "security_raised_role_used": "{subject}: použita právě zvýšená role",
+      "security_session_sweep": "{subject}: otevřeny relace k mnoha zařízením",
+      "security_first_fleet_task": "První úloha od {subject} šla na mnoho zařízení"
     },
     "notify": {
       "chat_hint": "Každý zaškrtnutý kanál dostane zprávu, když člověk čeká nastavené minuty na odpověď, ve stejnou chvíli jako e-mail.",
@@ -5929,7 +5945,10 @@
       "turn_off": "Odkaz níže vypne všechny e-maily s upozorněním na tuto adresu, včetně těchto bezpečnostních upozornění.",
       "turn_off_nolink": "Tyto e-maily dostává každý účet správce, který má e-mailovou adresu.",
       "why_admin": "Tento e-mail dostáváte, protože jste správcem serveru {server}.",
-      "why_alert": "Tento e-mail dostáváte, protože je to adresa pro upozornění v nastavení e-mailu."
+      "why_alert": "Tento e-mail dostáváte, protože je to adresa pro upozornění v nastavení e-mailu.",
+      "detections_heading": "Neobvyklá aktivita",
+      "detections_subject": "Neobvyklá aktivita na {server}",
+      "detections_lead": "Pokud nevíte, proč se to stalo, zeptejte se osoby, které účet patří, a podívejte se do auditního protokolu."
     },
     "support": {
       "button": "Zahájit relaci podpory",
@@ -9061,7 +9080,9 @@
     "more": "a dalších {count}",
     "rule_failed_signin": "Opakovaná neúspěšná přihlášení",
     "rule_join_request": "Žádosti o připojení",
-    "rule_new_device": "Nová zařízení"
+    "rule_new_device": "Nová zařízení",
+    "rule_detection": "Neobvyklá aktivita",
+    "message_detection": "Neobvyklá aktivita ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Všechny události",
@@ -13355,6 +13376,10 @@
     "test_title": "Test: {name}",
     "title": "Webhooky",
     "url": "Adresa",
-    "url_hint": "Kam události půjdou, například https://hooks.example.com/neodesk. Adresy ve vaší síti fungují; adresy loopback a cloudových metadat se odmítají."
+    "url_hint": "Kam události půjdou, například https://hooks.example.com/neodesk. Adresy ve vaší síti fungují; adresy loopback a cloudových metadat se odmítají.",
+    "event_security_raised_role_used": "Použita právě zvýšená role",
+    "event_security_session_sweep": "Relace k mnoha zařízením v krátké době",
+    "event_security_first_fleet_task": "První úloha na mnoha zařízeních",
+    "event_security_audit_chain_broken": "Řetězec hashů auditního protokolu je porušený"
   }
 }

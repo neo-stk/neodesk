@@ -53,7 +53,7 @@ var auditKinds = map[string][]string{
 		"recovery_codes_"),
 	"settings": prefixes("settings", "setting_", "config", "theme_", "branding_", "backup_", "restore",
 		"server_", "update", "smtp", "commercialization_", "billing_", "key_", "token_", "policy",
-		"audit_retention", "integration_", "wazuh_", "oidc_", "audit_verified", "audit_chain_broken", "response_fence_"),
+		"audit_retention", "security_detections", "integration_", "wazuh_", "oidc_", "audit_verified", "audit_chain_broken", "response_fence_"),
 }
 
 func prefixes(starts ...string) []string {

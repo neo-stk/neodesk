@@ -523,7 +523,8 @@
     "window_not_running": "ช่วงเวลานี้ไม่ได้ทำงานอยู่",
     "you_cannot_add_one_these_people": "คุณเพิ่มบางคนในรายชื่อนี้ไม่ได้",
     "you_cannot_write_person": "คุณส่งข้อความถึงผู้ใช้นั้นไม่ได้",
-    "wazuh_pack_nothing_waits": "ไม่มีการเปลี่ยนแปลงของแพ็กเนื้อหาที่รอโหลดบนคลัสเตอร์"
+    "wazuh_pack_nothing_waits": "ไม่มีการเปลี่ยนแปลงของแพ็กเนื้อหาที่รอโหลดบนคลัสเตอร์",
+    "detection_threshold_range": "{field} ไม่ใช่จำนวนเต็มในช่วงที่กำหนด"
   },
   "api_tokens": {
     "access": "การเข้าถึง",
@@ -1342,7 +1343,8 @@
     "value_too_late": "ถามช้าเกินไป",
     "value_via_console": "เว็บคอนโซล",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "เปลี่ยนบทบาทในองค์กรแล้ว"
+    "action_org_member_role_changed": "เปลี่ยนบทบาทในองค์กรแล้ว",
+    "action_security_detections_changed": "เปลี่ยนเกณฑ์กิจกรรมที่ผิดปกติแล้ว"
   },
   "auditforward": {
     "action_failed": "ดำเนินการไม่สำเร็จ: {reason}",
@@ -1499,7 +1501,17 @@
     "testing": "กำลังทดสอบ…",
     "tls_server_name": "ชื่อในใบรับรอง",
     "tls_server_name_hint": "ชื่อที่ใบรับรองของผู้รับต้องมี เว้นว่างไว้เพื่อใช้โฮสต์",
-    "udp_note": "UDP บอกไม่ได้ว่าข้อความถึงผู้รับหรือไม่"
+    "udp_note": "UDP บอกไม่ได้ว่าข้อความถึงผู้รับหรือไม่",
+    "detections_title": "กิจกรรมที่ผิดปกติ",
+    "detections_note": "NeoDesk จะแจ้งผู้ดูแลระบบและการเชื่อมต่อเมื่อเกิดเหตุการณ์เหล่านี้ ค่า 0 คือปิด",
+    "detections_role": "บัญชีใช้บทบาทที่เพิ่งได้รับการยกระดับภายใน",
+    "detections_sweep": "บัญชีเปิดเซสชันไปยัง",
+    "detections_sweep_minutes": "จำนวนนาทีที่ใช้นับอุปกรณ์",
+    "detections_fleet": "งานแรกของบัญชีส่งไปยังอย่างน้อย",
+    "detections_chain": "ตรวจสอบห่วงโซ่แฮชของบันทึกการตรวจสอบทุกวัน",
+    "unit_minutes": "นาที",
+    "unit_devices": "อุปกรณ์",
+    "unit_devices_within": "อุปกรณ์ภายใน"
   },
   "auth": {
     "account_disabled": "บัญชีนี้ถูกปิดใช้งาน โปรดติดต่อผู้ดูแลระบบ",
@@ -2304,7 +2316,11 @@
       "ticket_created": "ตั๋วใหม่ #{id}: {subject}",
       "unknown_device": "อุปกรณ์ที่ไม่รู้จัก",
       "workflow_alert": "การแจ้งเตือนจากเวิร์กโฟลว์: {subject}",
-      "workflow_message": "ข้อความจากเวิร์กโฟลว์ {subject}"
+      "workflow_message": "ข้อความจากเวิร์กโฟลว์ {subject}",
+      "security_audit_chain_broken": "ห่วงโซ่แฮชของบันทึกการตรวจสอบเสียหาย",
+      "security_raised_role_used": "{subject} ใช้บทบาทที่เพิ่งยกระดับ",
+      "security_session_sweep": "{subject} เปิดเซสชันไปยังอุปกรณ์จำนวนมาก",
+      "security_first_fleet_task": "งานแรกของ {subject} ส่งไปยังอุปกรณ์จำนวนมาก"
     },
     "notify": {
       "chat_hint": "ทุกช่องที่เลือกจะได้รับข้อความเมื่อมีคนรอคำตอบครบตามนาทีที่ตั้งไว้ พร้อมกับอีเมล",
@@ -5910,7 +5926,10 @@
       "turn_off": "ลิงก์ด้านล่างจะปิดอีเมลแจ้งเตือนทั้งหมดที่ส่งถึงที่อยู่นี้ รวมถึงการแจ้งเตือนด้านความปลอดภัยเหล่านี้",
       "turn_off_nolink": "บัญชีผู้ดูแลระบบทุกบัญชีที่มีที่อยู่อีเมลจะได้รับอีเมลเหล่านี้",
       "why_admin": "คุณได้รับอีเมลนี้เพราะคุณเป็นผู้ดูแลระบบของ {server}",
-      "why_alert": "คุณได้รับอีเมลนี้เพราะนี่คือที่อยู่สำหรับการแจ้งเตือนในการตั้งค่าอีเมล"
+      "why_alert": "คุณได้รับอีเมลนี้เพราะนี่คือที่อยู่สำหรับการแจ้งเตือนในการตั้งค่าอีเมล",
+      "detections_heading": "กิจกรรมที่ผิดปกติ",
+      "detections_subject": "กิจกรรมที่ผิดปกติบน {server}",
+      "detections_lead": "หากคุณไม่ทราบสาเหตุ ให้ถามเจ้าของบัญชีและดูบันทึกการตรวจสอบ"
     },
     "support": {
       "button": "เริ่มเซสชันช่วยเหลือ",
@@ -9026,7 +9045,9 @@
     "more": "และอีก {count} รายการ",
     "rule_failed_signin": "การลงชื่อเข้าใช้ล้มเหลวซ้ำๆ",
     "rule_join_request": "คำขอเข้าร่วม",
-    "rule_new_device": "อุปกรณ์ใหม่"
+    "rule_new_device": "อุปกรณ์ใหม่",
+    "rule_detection": "กิจกรรมที่ผิดปกติ",
+    "message_detection": "กิจกรรมที่ผิดปกติ ({count}): {list}"
   },
   "security_audit": {
     "all_events": "เหตุการณ์ทั้งหมด",
@@ -13287,6 +13308,10 @@
     "test_title": "การทดสอบ {name}",
     "title": "Webhook",
     "url": "ที่อยู่",
-    "url_hint": "ที่อยู่ปลายทางของเหตุการณ์ เช่น https://hooks.example.com/neodesk ที่อยู่ในเครือข่ายของคุณใช้ได้ แต่ที่อยู่ลูปแบ็กและเมตาดาต้าของคลาวด์จะถูกปฏิเสธ"
+    "url_hint": "ที่อยู่ปลายทางของเหตุการณ์ เช่น https://hooks.example.com/neodesk ที่อยู่ในเครือข่ายของคุณใช้ได้ แต่ที่อยู่ลูปแบ็กและเมตาดาต้าของคลาวด์จะถูกปฏิเสธ",
+    "event_security_raised_role_used": "ใช้บทบาทที่เพิ่งยกระดับ",
+    "event_security_session_sweep": "เซสชันไปยังอุปกรณ์จำนวนมากในเวลาสั้น ๆ",
+    "event_security_first_fleet_task": "งานแรกบนอุปกรณ์จำนวนมาก",
+    "event_security_audit_chain_broken": "ห่วงโซ่แฮชของบันทึกการตรวจสอบเสียหาย"
   }
 }

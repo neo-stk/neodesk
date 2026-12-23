@@ -517,7 +517,8 @@
     "window_not_running": "La finestra non è in corso",
     "you_cannot_add_one_these_people": "Non puoi aggiungere una di queste persone",
     "you_cannot_write_person": "Non puoi scrivere a questa persona",
-    "wazuh_pack_nothing_waits": "Nessuna modifica del pacchetto di contenuti attende di essere caricata su un cluster."
+    "wazuh_pack_nothing_waits": "Nessuna modifica del pacchetto di contenuti attende di essere caricata su un cluster.",
+    "detection_threshold_range": "{field} non è un numero intero compreso nel suo intervallo."
   },
   "api_tokens": {
     "access": "Accesso",
@@ -1336,7 +1337,8 @@
     "value_too_late": "richiesta troppo tardiva",
     "value_via_console": "la console web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Ruolo nell'organizzazione modificato"
+    "action_org_member_role_changed": "Ruolo nell'organizzazione modificato",
+    "action_security_detections_changed": "Soglie delle attività insolite modificate"
   },
   "auditforward": {
     "action_failed": "Non ha funzionato: {reason}",
@@ -1493,7 +1495,17 @@
     "testing": "Prova in corso…",
     "tls_server_name": "Nome del certificato",
     "tls_server_name_hint": "Il nome che il certificato del ricevitore deve riportare. Vuoto: l'host.",
-    "udp_note": "Con UDP non si può sapere se un messaggio è arrivato."
+    "udp_note": "Con UDP non si può sapere se un messaggio è arrivato.",
+    "detections_title": "Attività insolite",
+    "detections_note": "NeoDesk avvisa gli amministratori e le integrazioni quando succede una di queste cose. 0 la disattiva.",
+    "detections_role": "Un account usa un ruolo appena elevato entro",
+    "detections_sweep": "Un account apre sessioni verso",
+    "detections_sweep_minutes": "Minuti in cui vengono contati i dispositivi",
+    "detections_fleet": "La prima attività di un account va ad almeno",
+    "detections_chain": "Controllare ogni giorno la catena di hash del registro di controllo",
+    "unit_minutes": "minuti",
+    "unit_devices": "dispositivi",
+    "unit_devices_within": "dispositivi entro"
   },
   "auth": {
     "account_disabled": "Questo account è disattivato. Rivolgiti a un amministratore.",
@@ -2298,7 +2310,11 @@
       "ticket_created": "Nuovo ticket n. {id}: {subject}",
       "unknown_device": "Un dispositivo sconosciuto",
       "workflow_alert": "Avviso del flusso di lavoro: {subject}",
-      "workflow_message": "Messaggio dal flusso di lavoro {subject}"
+      "workflow_message": "Messaggio dal flusso di lavoro {subject}",
+      "security_audit_chain_broken": "La catena di hash del registro di controllo è interrotta",
+      "security_raised_role_used": "{subject} ha usato un ruolo appena elevato",
+      "security_session_sweep": "{subject} ha aperto sessioni verso molti dispositivi",
+      "security_first_fleet_task": "La prima attività di {subject} è andata a molti dispositivi"
     },
     "notify": {
       "chat_hint": "Ogni canale spuntato riceve un messaggio quando una persona ha atteso una risposta per i minuti impostati, insieme all’email.",
@@ -5904,7 +5920,10 @@
       "turn_off": "Il link qui sotto disattiva tutte le email di avviso a questo indirizzo, compresi questi avvisi di sicurezza.",
       "turn_off_nolink": "Ogni account amministratore con un indirizzo email riceve queste email.",
       "why_admin": "Ricevi questa email perché sei amministratore di {server}.",
-      "why_alert": "Ricevi questa email perché questo è l'indirizzo per gli avvisi nelle impostazioni email."
+      "why_alert": "Ricevi questa email perché questo è l'indirizzo per gli avvisi nelle impostazioni email.",
+      "detections_heading": "Attività insolite",
+      "detections_subject": "Attività insolite su {server}",
+      "detections_lead": "Se non sai perché è successo, chiedi alla persona a cui appartiene l’account e guarda il registro di controllo."
     },
     "support": {
       "button": "Avvia la sessione di assistenza",
@@ -9020,7 +9039,9 @@
     "more": "e altri {count}",
     "rule_failed_signin": "Accessi non riusciti ripetuti",
     "rule_join_request": "Richieste di adesione",
-    "rule_new_device": "Nuovi dispositivi"
+    "rule_new_device": "Nuovi dispositivi",
+    "rule_detection": "Attività insolite",
+    "message_detection": "Attività insolite ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Tutti gli eventi",
@@ -13281,6 +13302,10 @@
     "test_title": "Prova di {name}",
     "title": "Webhook",
     "url": "Indirizzo",
-    "url_hint": "Dove vanno gli eventi, per esempio https://hooks.example.com/neodesk. Gli indirizzi della tua rete funzionano; quelli di loopback e dei metadati cloud vengono rifiutati."
+    "url_hint": "Dove vanno gli eventi, per esempio https://hooks.example.com/neodesk. Gli indirizzi della tua rete funzionano; quelli di loopback e dei metadati cloud vengono rifiutati.",
+    "event_security_raised_role_used": "Ruolo appena elevato usato",
+    "event_security_session_sweep": "Sessioni verso molti dispositivi in poco tempo",
+    "event_security_first_fleet_task": "Prima attività su molti dispositivi",
+    "event_security_audit_chain_broken": "La catena di hash del registro di controllo è interrotta"
   }
 }

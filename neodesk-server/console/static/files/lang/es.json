@@ -517,7 +517,8 @@
     "window_not_running": "La ventana no está en curso",
     "you_cannot_add_one_these_people": "No puedes añadir a una de estas personas",
     "you_cannot_write_person": "No puedes escribir a esa persona",
-    "wazuh_pack_nothing_waits": "Ningún cambio del paquete de contenido espera a cargarse en un clúster."
+    "wazuh_pack_nothing_waits": "Ningún cambio del paquete de contenido espera a cargarse en un clúster.",
+    "detection_threshold_range": "{field} no es un número entero dentro de su rango."
   },
   "api_tokens": {
     "access": "Acceso",
@@ -1336,7 +1337,8 @@
     "value_too_late": "preguntado demasiado tarde",
     "value_via_console": "la consola web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Rol en la organización cambiado"
+    "action_org_member_role_changed": "Rol en la organización cambiado",
+    "action_security_detections_changed": "Umbrales de actividad inusual cambiados"
   },
   "auditforward": {
     "action_failed": "No funcionó: {reason}",
@@ -1493,7 +1495,17 @@
     "testing": "Probando…",
     "tls_server_name": "Nombre del certificado",
     "tls_server_name_hint": "El nombre que debe llevar el certificado del receptor. Vacío: el host.",
-    "udp_note": "UDP no puede saber si un mensaje llegó."
+    "udp_note": "UDP no puede saber si un mensaje llegó.",
+    "detections_title": "Actividad inusual",
+    "detections_note": "NeoDesk avisa a los administradores y a las integraciones cuando ocurre algo de esto. 0 lo desactiva.",
+    "detections_role": "Una cuenta usa un rol recién ampliado en menos de",
+    "detections_sweep": "Una cuenta abre sesiones con",
+    "detections_sweep_minutes": "Minutos en los que se cuentan los dispositivos",
+    "detections_fleet": "La primera tarea de una cuenta va a al menos",
+    "detections_chain": "Comprobar cada día la cadena de hash del registro de auditoría",
+    "unit_minutes": "minutos",
+    "unit_devices": "dispositivos",
+    "unit_devices_within": "dispositivos en"
   },
   "auth": {
     "account_disabled": "Esta cuenta está desactivada. Consulte a un administrador.",
@@ -2298,7 +2310,11 @@
       "ticket_created": "Nuevo ticket n.º {id}: {subject}",
       "unknown_device": "Un dispositivo desconocido",
       "workflow_alert": "Alerta del flujo de trabajo: {subject}",
-      "workflow_message": "Mensaje del flujo de trabajo {subject}"
+      "workflow_message": "Mensaje del flujo de trabajo {subject}",
+      "security_audit_chain_broken": "La cadena de hash del registro de auditoría está rota",
+      "security_raised_role_used": "{subject} usó un rol recién ampliado",
+      "security_session_sweep": "{subject} abrió sesiones con muchos dispositivos",
+      "security_first_fleet_task": "La primera tarea de {subject} fue a muchos dispositivos"
     },
     "notify": {
       "chat_hint": "Cada canal marcado recibe un mensaje cuando una persona ha esperado los minutos fijados una respuesta, a la vez que el correo.",
@@ -5904,7 +5920,10 @@
       "turn_off": "El enlace de abajo desactiva todos los correos de alerta a esta dirección, incluidas estas alertas de seguridad.",
       "turn_off_nolink": "Todas las cuentas de administrador con una dirección de correo reciben estos correos.",
       "why_admin": "Recibe este correo porque es administrador de {server}.",
-      "why_alert": "Recibe este correo porque esta es la dirección de alertas en los ajustes de correo."
+      "why_alert": "Recibe este correo porque esta es la dirección de alertas en los ajustes de correo.",
+      "detections_heading": "Actividad inusual",
+      "detections_subject": "Actividad inusual en {server}",
+      "detections_lead": "Si no sabe por qué ha ocurrido, pregunte a la persona de la cuenta y revise el registro de auditoría."
     },
     "support": {
       "button": "Iniciar la sesión de asistencia",
@@ -9020,7 +9039,9 @@
     "more": "y {count} más",
     "rule_failed_signin": "Inicios de sesión fallidos repetidos",
     "rule_join_request": "Solicitudes de unión",
-    "rule_new_device": "Dispositivos nuevos"
+    "rule_new_device": "Dispositivos nuevos",
+    "rule_detection": "Actividad inusual",
+    "message_detection": "Actividad inusual ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Todos los eventos",
@@ -13281,6 +13302,10 @@
     "test_title": "Prueba de {name}",
     "title": "Webhooks",
     "url": "Dirección",
-    "url_hint": "A dónde van los eventos, por ejemplo https://hooks.example.com/neodesk. Las direcciones de tu red funcionan; se rechazan las de loopback y de metadatos de la nube."
+    "url_hint": "A dónde van los eventos, por ejemplo https://hooks.example.com/neodesk. Las direcciones de tu red funcionan; se rechazan las de loopback y de metadatos de la nube.",
+    "event_security_raised_role_used": "Rol recién ampliado usado",
+    "event_security_session_sweep": "Sesiones con muchos dispositivos en poco tiempo",
+    "event_security_first_fleet_task": "Primera tarea en muchos dispositivos",
+    "event_security_audit_chain_broken": "La cadena de hash del registro de auditoría está rota"
   }
 }

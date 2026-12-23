@@ -523,7 +523,8 @@
     "window_not_running": "Fereastra nu este activă",
     "you_cannot_add_one_these_people": "Nu poți adăuga una dintre aceste persoane",
     "you_cannot_write_person": "Nu poți scrie acestei persoane",
-    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster."
+    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster.",
+    "detection_threshold_range": "{field} nu este un număr întreg din intervalul permis."
   },
   "api_tokens": {
     "access": "Acces",
@@ -1350,7 +1351,8 @@
     "value_too_late": "întrebare prea târzie",
     "value_via_console": "consola web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Rol în organizație modificat"
+    "action_org_member_role_changed": "Rol în organizație modificat",
+    "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -1507,7 +1509,17 @@
     "testing": "Se testează…",
     "tls_server_name": "Nume certificat",
     "tls_server_name_hint": "Numele pe care trebuie să-l poarte certificatul receptorului. Gol: gazda.",
-    "udp_note": "UDP nu poate ști dacă un mesaj a ajuns."
+    "udp_note": "UDP nu poate ști dacă un mesaj a ajuns.",
+    "detections_title": "Activitate neobișnuită",
+    "detections_note": "NeoDesk anunță administratorii și integrările când se întâmplă ceva din acestea. 0 dezactivează opțiunea.",
+    "detections_role": "Un cont folosește un rol abia ridicat în mai puțin de",
+    "detections_sweep": "Un cont deschide sesiuni către",
+    "detections_sweep_minutes": "Minutele în care sunt numărate dispozitivele",
+    "detections_fleet": "Prima sarcină a unui cont merge la cel puțin",
+    "detections_chain": "Verificați zilnic lanțul de hash al jurnalului de audit",
+    "unit_minutes": "minute",
+    "unit_devices": "dispozitive",
+    "unit_devices_within": "dispozitive în"
   },
   "auth": {
     "account_disabled": "Acest cont este dezactivat. Contactați un administrator.",
@@ -2315,7 +2327,11 @@
       "ticket_created": "Tichet nou nr. {id}: {subject}",
       "unknown_device": "Un dispozitiv necunoscut",
       "workflow_alert": "Alertă din fluxul de lucru: {subject}",
-      "workflow_message": "Mesaj din fluxul de lucru {subject}"
+      "workflow_message": "Mesaj din fluxul de lucru {subject}",
+      "security_audit_chain_broken": "Lanțul de hash al jurnalului de audit este rupt",
+      "security_raised_role_used": "{subject} a folosit un rol abia ridicat",
+      "security_session_sweep": "{subject} a deschis sesiuni către multe dispozitive",
+      "security_first_fleet_task": "Prima sarcină a lui {subject} a mers la multe dispozitive"
     },
     "notify": {
       "chat_hint": "Fiecare canal bifat primește un mesaj când o persoană a așteptat un răspuns minutele setate, odată cu e-mailul.",
@@ -5935,7 +5951,10 @@
       "turn_off": "Linkul de mai jos oprește toate e-mailurile de alertă către această adresă, inclusiv aceste alerte de securitate.",
       "turn_off_nolink": "Aceste e-mailuri ajung la fiecare cont de administrator care are o adresă de e-mail.",
       "why_admin": "Primiți acest e-mail pentru că sunteți administrator al {server}.",
-      "why_alert": "Primiți acest e-mail pentru că aceasta este adresa de alertă din setările de e-mail."
+      "why_alert": "Primiți acest e-mail pentru că aceasta este adresa de alertă din setările de e-mail.",
+      "detections_heading": "Activitate neobișnuită",
+      "detections_subject": "Activitate neobișnuită pe {server}",
+      "detections_lead": "Dacă nu știți de ce s-a întâmplat, întrebați persoana căreia îi aparține contul și consultați jurnalul de audit."
     },
     "support": {
       "button": "Porniți sesiunea de asistență",
@@ -9067,7 +9086,9 @@
     "more": "și încă {count}",
     "rule_failed_signin": "Autentificări eșuate repetate",
     "rule_join_request": "Cereri de alăturare",
-    "rule_new_device": "Dispozitive noi"
+    "rule_new_device": "Dispozitive noi",
+    "rule_detection": "Activitate neobișnuită",
+    "message_detection": "Activitate neobișnuită ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Toate evenimentele",
@@ -13362,6 +13383,10 @@
     "test_title": "Test: {name}",
     "title": "Webhookuri",
     "url": "Adresă",
-    "url_hint": "Unde ajung evenimentele, de exemplu https://hooks.example.com/neodesk. Adresele din rețeaua dvs. funcționează; adresele loopback și de metadate cloud sunt refuzate."
+    "url_hint": "Unde ajung evenimentele, de exemplu https://hooks.example.com/neodesk. Adresele din rețeaua dvs. funcționează; adresele loopback și de metadate cloud sunt refuzate.",
+    "event_security_raised_role_used": "Rol abia ridicat folosit",
+    "event_security_session_sweep": "Sesiuni către multe dispozitive în scurt timp",
+    "event_security_first_fleet_task": "Prima sarcină pe multe dispozitive",
+    "event_security_audit_chain_broken": "Lanțul de hash al jurnalului de audit este rupt"
   }
 }

@@ -287,6 +287,10 @@ func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 		}
 		if queued {
 			n++
+			if r.reported == db.SessionReportedNone && s.o.OnSession != nil {
+				user, _ := s.sessionData(ctx, r)["username"].(string)
+				s.o.OnSession(ctx, user, r.host, r.started)
+			}
 		}
 	}
 	if n > 0 {

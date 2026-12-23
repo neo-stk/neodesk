@@ -517,7 +517,8 @@
         "window_not_running": "The window is not running",
         "you_cannot_add_one_these_people": "You can't add one of these people",
         "you_cannot_write_person": "You can't write to that person",
-        "wazuh_pack_nothing_waits": "No change of the content pack waits to be loaded on a cluster."
+        "wazuh_pack_nothing_waits": "No change of the content pack waits to be loaded on a cluster.",
+        "detection_threshold_range": "{field} is not a whole number in its range."
     },
     "api_tokens": {
         "access": "Access",
@@ -1336,7 +1337,8 @@
         "value_too_late": "asked too late",
         "value_via_console": "the web console",
         "value_via_desktop": "NeoDesk Desktop",
-        "action_org_member_role_changed": "Organization role changed"
+        "action_org_member_role_changed": "Organization role changed",
+        "action_security_detections_changed": "Thresholds for unusual activity changed"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",
@@ -1493,7 +1495,17 @@
         "testing": "Testing…",
         "tls_server_name": "Certificate name",
         "tls_server_name_hint": "The name the receiver's certificate must carry. Empty: the host.",
-        "udp_note": "UDP can't tell whether a message arrived."
+        "udp_note": "UDP can't tell whether a message arrived.",
+        "detections_title": "Unusual activity",
+        "detections_note": "NeoDesk tells the admins and the integrations when one of these happens. 0 switches it off.",
+        "detections_role": "An account uses a newly raised role within",
+        "detections_sweep": "An account opens sessions to",
+        "detections_sweep_minutes": "Minutes the devices are counted in",
+        "detections_fleet": "An account's first task goes to at least",
+        "detections_chain": "Check the audit log's hash chain every day",
+        "unit_minutes": "minutes",
+        "unit_devices": "devices",
+        "unit_devices_within": "devices within"
     },
     "auth": {
         "account_disabled": "This account is disabled. Ask an administrator.",
@@ -2298,7 +2310,11 @@
             "ticket_created": "New ticket #{id}: {subject}",
             "unknown_device": "An unknown device",
             "workflow_alert": "Workflow alert: {subject}",
-            "workflow_message": "Message from the workflow {subject}"
+            "workflow_message": "Message from the workflow {subject}",
+            "security_audit_chain_broken": "The audit log's hash chain is broken",
+            "security_raised_role_used": "{subject} used a newly raised role",
+            "security_session_sweep": "{subject} opened sessions to many devices",
+            "security_first_fleet_task": "The first task of {subject} went to many devices"
         },
         "notify": {
             "chat_hint": "Each ticked channel gets a message when a person has waited the set minutes for an answer, at the same time as the mail.",
@@ -5904,7 +5920,10 @@
             "turn_off": "The link below turns off every alert mail to this address, these security alerts included.",
             "turn_off_nolink": "Every admin account with an email address gets these mails.",
             "why_admin": "You get this mail because you are an admin of {server}.",
-            "why_alert": "You get this mail because this is the alert address in the mail settings."
+            "why_alert": "You get this mail because this is the alert address in the mail settings.",
+            "detections_heading": "Unusual activity",
+            "detections_subject": "Unusual activity on {server}",
+            "detections_lead": "If you don't know why this happened, ask the person behind the account and look at the audit log under Reports and log."
         },
         "support": {
             "button": "Start the support session",
@@ -9020,7 +9039,9 @@
         "more": "and {count} more",
         "rule_failed_signin": "Repeated failed sign-ins",
         "rule_join_request": "Join requests",
-        "rule_new_device": "New devices"
+        "rule_new_device": "New devices",
+        "rule_detection": "Unusual activity",
+        "message_detection": "Unusual activity ({count}): {list}"
     },
     "security_audit": {
         "all_events": "All events",
@@ -13281,6 +13302,10 @@
         "test_title": "Test of {name}",
         "title": "Webhooks",
         "url": "Address",
-        "url_hint": "Where the events go, such as https://hooks.example.com/neodesk. Addresses on your network work; loopback and cloud metadata addresses are refused."
+        "url_hint": "Where the events go, such as https://hooks.example.com/neodesk. Addresses on your network work; loopback and cloud metadata addresses are refused.",
+        "event_security_raised_role_used": "Newly raised role used",
+        "event_security_session_sweep": "Sessions to many devices in a short time",
+        "event_security_first_fleet_task": "First task on many devices",
+        "event_security_audit_chain_broken": "The audit log's hash chain is broken"
     }
 }

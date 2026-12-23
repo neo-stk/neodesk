@@ -523,7 +523,8 @@
     "window_not_running": "Pencere çalışmıyor",
     "you_cannot_add_one_these_people": "Bu kişilerden birini ekleyemezsin",
     "you_cannot_write_person": "Bu kişiye yazamazsın",
-    "wazuh_pack_nothing_waits": "Bir kümede yüklenmeyi bekleyen içerik paketi değişikliği yok."
+    "wazuh_pack_nothing_waits": "Bir kümede yüklenmeyi bekleyen içerik paketi değişikliği yok.",
+    "detection_threshold_range": "{field}, aralığında bir tam sayı değil."
   },
   "api_tokens": {
     "access": "Erişim",
@@ -1342,7 +1343,8 @@
     "value_too_late": "çok geç soruldu",
     "value_via_console": "web konsolu",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Kuruluş rolü değiştirildi"
+    "action_org_member_role_changed": "Kuruluş rolü değiştirildi",
+    "action_security_detections_changed": "Olağan dışı etkinlik eşikleri değiştirildi"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",
@@ -1499,7 +1501,17 @@
     "testing": "Test ediliyor…",
     "tls_server_name": "Sertifika adı",
     "tls_server_name_hint": "Alıcının sertifikasında bulunması gereken ad. Boş: ana bilgisayar.",
-    "udp_note": "UDP, bir mesajın ulaşıp ulaşmadığını bilemez."
+    "udp_note": "UDP, bir mesajın ulaşıp ulaşmadığını bilemez.",
+    "detections_title": "Olağan dışı etkinlik",
+    "detections_note": "NeoDesk, bunlardan biri olduğunda yöneticilere ve entegrasyonlara haber verir. 0 kapatır.",
+    "detections_role": "Bir hesap yeni yükseltilen rolünü şu süre içinde kullanırsa",
+    "detections_sweep": "Bir hesap şu kadar cihaza oturum açarsa",
+    "detections_sweep_minutes": "Cihazların sayıldığı dakika",
+    "detections_fleet": "Bir hesabın ilk görevi en az şu kadar cihaza giderse",
+    "detections_chain": "Denetim günlüğünün karma zincirini her gün denetle",
+    "unit_minutes": "dakika",
+    "unit_devices": "cihaz",
+    "unit_devices_within": "cihaz, süre:"
   },
   "auth": {
     "account_disabled": "Bu hesap devre dışı. Bir yöneticiye başvurun.",
@@ -2304,7 +2316,11 @@
       "ticket_created": "Yeni talep #{id}: {subject}",
       "unknown_device": "Bilinmeyen bir cihaz",
       "workflow_alert": "İş akışı uyarısı: {subject}",
-      "workflow_message": "{subject} iş akışından mesaj"
+      "workflow_message": "{subject} iş akışından mesaj",
+      "security_audit_chain_broken": "Denetim günlüğünün karma zinciri bozuk",
+      "security_raised_role_used": "{subject} yeni yükseltilen rolünü kullandı",
+      "security_session_sweep": "{subject} çok sayıda cihaza oturum açtı",
+      "security_first_fleet_task": "{subject} hesabının ilk görevi çok sayıda cihaza gitti"
     },
     "notify": {
       "chat_hint": "Biri ayarlanan dakika kadar yanıt beklediğinde, işaretli her kanal e-postayla aynı anda bir mesaj alır.",
@@ -5910,7 +5926,10 @@
       "turn_off": "Aşağıdaki bağlantı, bu güvenlik uyarıları dahil, bu adrese giden tüm uyarı e-postalarını kapatır.",
       "turn_off_nolink": "E-posta adresi olan her yönetici hesabı bu e-postaları alır.",
       "why_admin": "Bu e-postayı {server} yöneticisi olduğunuz için alıyorsunuz.",
-      "why_alert": "Bu e-postayı bu adres e-posta ayarlarındaki uyarı adresi olduğu için alıyorsunuz."
+      "why_alert": "Bu e-postayı bu adres e-posta ayarlarındaki uyarı adresi olduğu için alıyorsunuz.",
+      "detections_heading": "Olağan dışı etkinlik",
+      "detections_subject": "{server} üzerinde olağan dışı etkinlik",
+      "detections_lead": "Bunun neden olduğunu bilmiyorsanız hesabın sahibine sorun ve denetim günlüğüne bakın."
     },
     "support": {
       "button": "Destek oturumunu başlat",
@@ -9026,7 +9045,9 @@
     "more": "ve {count} tane daha",
     "rule_failed_signin": "Tekrarlanan başarısız oturum açmalar",
     "rule_join_request": "Katılma istekleri",
-    "rule_new_device": "Yeni cihazlar"
+    "rule_new_device": "Yeni cihazlar",
+    "rule_detection": "Olağan dışı etkinlik",
+    "message_detection": "Olağan dışı etkinlik ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Tüm olaylar",
@@ -13287,6 +13308,10 @@
     "test_title": "{name} testi",
     "title": "Webhook'lar",
     "url": "Adres",
-    "url_hint": "Olayların gideceği yer, örneğin https://hooks.example.com/neodesk. Ağınızdaki adresler çalışır; loopback ve bulut meta veri adresleri reddedilir."
+    "url_hint": "Olayların gideceği yer, örneğin https://hooks.example.com/neodesk. Ağınızdaki adresler çalışır; loopback ve bulut meta veri adresleri reddedilir.",
+    "event_security_raised_role_used": "Yeni yükseltilen rol kullanıldı",
+    "event_security_session_sweep": "Kısa sürede çok sayıda cihaza oturum",
+    "event_security_first_fleet_task": "Çok sayıda cihazda ilk görevi",
+    "event_security_audit_chain_broken": "Denetim günlüğünün karma zinciri bozuk"
   }
 }

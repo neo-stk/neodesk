@@ -247,6 +247,15 @@ func (s *Service) account(ctx context.Context, id int64) (name, provider string)
 	return n.String, strings.ToLower(strings.TrimSpace(p.String))
 }
 
+// accountID is the id of the account with a user name, 0 for none.
+func (s *Service) accountID(ctx context.Context, name string) int64 {
+	var id int64
+	if name == "" || s.o.DB == nil || s.o.DB.QueryRow(ctx, `SELECT id FROM users WHERE username = ?`, name).Scan(&id) != nil {
+		return 0
+	}
+	return id
+}
+
 // AuditSubscriber is a sink with audit subscriptions outside the
 // integration_targets table.
 type AuditSubscriber interface {

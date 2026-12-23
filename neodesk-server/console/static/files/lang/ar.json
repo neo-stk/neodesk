@@ -524,7 +524,8 @@
     "window_not_running": "نافذة الصيانة غير نشطة",
     "you_cannot_add_one_these_people": "لا يمكنك إضافة أحد هؤلاء الأشخاص",
     "you_cannot_write_person": "لا يمكنك مراسلة هذا الشخص",
-    "wazuh_pack_nothing_waits": "لا يوجد تغيير في حزمة المحتوى ينتظر التحميل على عنقود."
+    "wazuh_pack_nothing_waits": "لا يوجد تغيير في حزمة المحتوى ينتظر التحميل على عنقود.",
+    "detection_threshold_range": "{field} ليس عددًا صحيحًا ضمن نطاقه."
   },
   "api_tokens": {
     "access": "الوصول",
@@ -1367,7 +1368,8 @@
     "value_too_late": "طُلب متأخرًا",
     "value_via_console": "وحدة تحكم الويب",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "تم تغيير الدور في المؤسسة"
+    "action_org_member_role_changed": "تم تغيير الدور في المؤسسة",
+    "action_security_detections_changed": "تم تغيير حدود النشاط غير المعتاد"
   },
   "auditforward": {
     "action_failed": "لم تنجح العملية: {reason}",
@@ -1524,7 +1526,17 @@
     "testing": "جارٍ الاختبار…",
     "tls_server_name": "اسم الشهادة",
     "tls_server_name_hint": "الاسم الذي يجب أن تحمله شهادة المستقبِل. فارغ: المضيف.",
-    "udp_note": "لا يستطيع UDP معرفة ما إذا وصلت الرسالة."
+    "udp_note": "لا يستطيع UDP معرفة ما إذا وصلت الرسالة.",
+    "detections_title": "نشاط غير معتاد",
+    "detections_note": "يُبلغ NeoDesk المسؤولين وعمليات التكامل عند حدوث أحد هذه الأمور. القيمة 0 توقفه.",
+    "detections_role": "يستخدم حساب دورًا رُفع حديثًا خلال",
+    "detections_sweep": "يفتح حساب جلسات إلى",
+    "detections_sweep_minutes": "الدقائق التي تُعدّ خلالها الأجهزة",
+    "detections_fleet": "تصل أول مهمة لحساب إلى ما لا يقل عن",
+    "detections_chain": "فحص سلسلة التجزئة لسجل التدقيق كل يوم",
+    "unit_minutes": "دقيقة",
+    "unit_devices": "جهازًا",
+    "unit_devices_within": "جهازًا خلال"
   },
   "auth": {
     "account_disabled": "هذا الحساب معطّل. تواصل مع المسؤول.",
@@ -2338,7 +2350,11 @@
       "ticket_created": "تذكرة جديدة رقم {id}: {subject}",
       "unknown_device": "جهاز غير معروف",
       "workflow_alert": "تنبيه من سير العمل: {subject}",
-      "workflow_message": "رسالة من سير العمل {subject}"
+      "workflow_message": "رسالة من سير العمل {subject}",
+      "security_audit_chain_broken": "سلسلة التجزئة لسجل التدقيق مكسورة",
+      "security_raised_role_used": "استخدم {subject} دورًا رُفع حديثًا",
+      "security_session_sweep": "فتح {subject} جلسات إلى أجهزة كثيرة",
+      "security_first_fleet_task": "وصلت أول مهمة من {subject} إلى أجهزة كثيرة"
     },
     "notify": {
       "chat_hint": "تتلقى كل قناة محددة رسالة عندما ينتظر شخص الدقائق المحددة دون رد، في وقت البريد نفسه.",
@@ -5986,7 +6002,10 @@
       "turn_off": "يوقف الرابط أدناه كل رسائل التنبيه إلى هذا العنوان، بما فيها هذه التنبيهات الأمنية.",
       "turn_off_nolink": "تصل هذه الرسائل إلى كل حساب مسؤول له عنوان بريد إلكتروني.",
       "why_admin": "تصلك هذه الرسالة لأنك مسؤول في {server}.",
-      "why_alert": "تصلك هذه الرسالة لأن هذا هو عنوان التنبيهات في إعدادات البريد."
+      "why_alert": "تصلك هذه الرسالة لأن هذا هو عنوان التنبيهات في إعدادات البريد.",
+      "detections_heading": "نشاط غير معتاد",
+      "detections_subject": "نشاط غير معتاد على {server}",
+      "detections_lead": "إذا كنت لا تعرف سبب حدوث ذلك، فاسأل صاحب الحساب وراجع سجل التدقيق."
     },
     "support": {
       "button": "بدء جلسة الدعم",
@@ -9151,7 +9170,9 @@
     "more": "و{count} أخرى",
     "rule_failed_signin": "تسجيلات دخول فاشلة متكررة",
     "rule_join_request": "طلبات الانضمام",
-    "rule_new_device": "أجهزة جديدة"
+    "rule_new_device": "أجهزة جديدة",
+    "rule_detection": "نشاط غير معتاد",
+    "message_detection": "نشاط غير معتاد ({count}): {list}"
   },
   "security_audit": {
     "all_events": "كل الأحداث",
@@ -13531,6 +13552,10 @@
     "test_title": "اختبار {name}",
     "title": "Webhooks",
     "url": "العنوان",
-    "url_hint": "المكان الذي تذهب إليه الأحداث، مثل https://hooks.example.com/neodesk. تعمل العناوين على شبكتك، وتُرفض عناوين loopback وعناوين بيانات التعريف السحابية."
+    "url_hint": "المكان الذي تذهب إليه الأحداث، مثل https://hooks.example.com/neodesk. تعمل العناوين على شبكتك، وتُرفض عناوين loopback وعناوين بيانات التعريف السحابية.",
+    "event_security_raised_role_used": "استُخدم دور رُفع حديثًا",
+    "event_security_session_sweep": "جلسات إلى أجهزة كثيرة في وقت قصير",
+    "event_security_first_fleet_task": "أول مهمة على أجهزة كثيرة",
+    "event_security_audit_chain_broken": "سلسلة التجزئة لسجل التدقيق مكسورة"
   }
 }

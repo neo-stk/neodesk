@@ -646,3 +646,8 @@
 751	audit_action	appliance_ssh_on
 752	audit_action	setup_completed
 753	audit_action	org_member_role_changed
+108	event	security.raised_role_used
+109	event	security.session_sweep
+110	event	security.first_fleet_task
+111	event	security.audit_chain_broken
+754	audit_action	security_detections_changed

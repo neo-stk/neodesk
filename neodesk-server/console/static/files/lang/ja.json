@@ -517,7 +517,8 @@
     "window_not_running": "この期間は実行中ではありません",
     "you_cannot_add_one_these_people": "このうちの一人を追加できません",
     "you_cannot_write_person": "このユーザーにはメッセージを送れません",
-    "wazuh_pack_nothing_waits": "クラスターでの読み込みを待っているコンテンツパックの変更はありません。"
+    "wazuh_pack_nothing_waits": "クラスターでの読み込みを待っているコンテンツパックの変更はありません。",
+    "detection_threshold_range": "{field} は範囲内の整数ではありません。"
   },
   "api_tokens": {
     "access": "アクセス",
@@ -1336,7 +1337,8 @@
     "value_too_late": "確認が遅すぎた",
     "value_via_console": "Web コンソール",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "組織での役割を変更"
+    "action_org_member_role_changed": "組織での役割を変更",
+    "action_security_detections_changed": "通常と異なる操作のしきい値を変更"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",
@@ -1493,7 +1495,17 @@
     "testing": "テストしています…",
     "tls_server_name": "証明書の名前",
     "tls_server_name_hint": "受信側の証明書に含まれている必要がある名前です。空欄の場合はホストを使います。",
-    "udp_note": "UDP では、メッセージが届いたかどうかを確認できません。"
+    "udp_note": "UDP では、メッセージが届いたかどうかを確認できません。",
+    "detections_title": "通常と異なる操作",
+    "detections_note": "これらのいずれかが起きると、NeoDesk が管理者と連携先に知らせます。0 で無効になります。",
+    "detections_role": "アカウントが引き上げられたばかりのロールを使うまでの時間",
+    "detections_sweep": "アカウントがセッションを開いたデバイスの数",
+    "detections_sweep_minutes": "デバイスを数える時間(分)",
+    "detections_fleet": "アカウントの最初のタスクの対象デバイス数(以上)",
+    "detections_chain": "監査ログのハッシュチェーンを毎日確認する",
+    "unit_minutes": "分",
+    "unit_devices": "台",
+    "unit_devices_within": "台、時間:"
   },
   "auth": {
     "account_disabled": "このアカウントは無効になっています。管理者に連絡してください。",
@@ -2298,7 +2310,11 @@
       "ticket_created": "新しいチケット #{id}: {subject}",
       "unknown_device": "不明なデバイス",
       "workflow_alert": "ワークフローのアラート: {subject}",
-      "workflow_message": "ワークフロー {subject} からのメッセージ"
+      "workflow_message": "ワークフロー {subject} からのメッセージ",
+      "security_audit_chain_broken": "監査ログのハッシュチェーンが壊れています",
+      "security_raised_role_used": "{subject} が引き上げ直後のロールを使いました",
+      "security_session_sweep": "{subject} が多数のデバイスへのセッションを開きました",
+      "security_first_fleet_task": "{subject} の最初のタスクが多数のデバイスに送られました"
     },
     "notify": {
       "chat_hint": "設定した時間だけ返事を待っている人がいると、チェックしたチャンネルにメールと同時にメッセージが届きます。",
@@ -5904,7 +5920,10 @@
       "turn_off": "下のリンクで、このアドレス宛てのアラートメールを、これらのセキュリティアラートも含めてすべて停止できます。",
       "turn_off_nolink": "メールアドレスを持つすべての管理者アカウントに、このメールが届きます。",
       "why_admin": "あなたが {server} の管理者であるため、このメールが届いています。",
-      "why_alert": "このアドレスがメール設定のアラート用アドレスであるため、このメールが届いています。"
+      "why_alert": "このアドレスがメール設定のアラート用アドレスであるため、このメールが届いています。",
+      "detections_heading": "通常と異なる操作",
+      "detections_subject": "{server} で通常と異なる操作",
+      "detections_lead": "心当たりがない場合は、アカウントの持ち主に確認し、監査ログを見てください。"
     },
     "support": {
       "button": "サポートセッションを開始",
@@ -9020,7 +9039,9 @@
     "more": "ほか {count} 件",
     "rule_failed_signin": "サインインの失敗の繰り返し",
     "rule_join_request": "参加リクエスト",
-    "rule_new_device": "新しいデバイス"
+    "rule_new_device": "新しいデバイス",
+    "rule_detection": "通常と異なる操作",
+    "message_detection": "通常と異なる操作 ({count}): {list}"
   },
   "security_audit": {
     "all_events": "すべてのイベント",
@@ -13281,6 +13302,10 @@
     "test_title": "{name} のテスト",
     "title": "Webhook",
     "url": "アドレス",
-    "url_hint": "https://hooks.example.com/neodesk のような、イベントの送信先です。ネットワーク内のアドレスも使えますが、ループバックとクラウドメタデータのアドレスは拒否されます。"
+    "url_hint": "https://hooks.example.com/neodesk のような、イベントの送信先です。ネットワーク内のアドレスも使えますが、ループバックとクラウドメタデータのアドレスは拒否されます。",
+    "event_security_raised_role_used": "引き上げ直後のロールを使用",
+    "event_security_session_sweep": "短時間に多数のデバイスへのセッション",
+    "event_security_first_fleet_task": "多数のデバイスへの最初のタスク",
+    "event_security_audit_chain_broken": "監査ログのハッシュチェーンが壊れています"
   }
 }

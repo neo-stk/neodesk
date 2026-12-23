@@ -10,6 +10,8 @@ import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 
 const DE: Record<string, string> = {
 	'security_alerts.message_new_device': 'Neue Geräte ({count}): {list}',
+	'security_alerts.message_detection': 'Ungewöhnliche Aktivitäten ({count}): {list}',
+	'channels.msg.security_session_sweep': '{subject} hat Sitzungen zu vielen Geräten geöffnet',
 	'security_alerts.more': 'und {count} weitere',
 	'security_alerts.rule_new_device': 'Neue Geräte',
 	'automation.type_cpu_usage': 'CPU-Auslastung (%)',
@@ -36,6 +38,9 @@ describe('the reading of an alert', () => {
 		const r = { kind: 'security', about: 'new_device', count: 3, items: ['PC-07 (123456789)', '987654321'] };
 		expect(readingText(r, t)).toBe('Neue Geräte (3): PC-07 (123456789), 987654321 und 1 weitere');
 		expect(readingText({ ...r, count: 2 }, t)).toBe('Neue Geräte (2): PC-07 (123456789), 987654321');
+		expect(
+			readingText({ kind: 'security', about: 'detection', count: 1, items: ['session_sweep:olga'] }, t)
+		).toBe('Ungewöhnliche Aktivitäten (1): olga hat Sitzungen zu vielen Geräten geöffnet');
 		expect(builtInRuleName('security_new_device', t)).toBe('Neue Geräte');
 		expect(builtInRuleName('cpu_usage', t)).toBe('');
 	});
