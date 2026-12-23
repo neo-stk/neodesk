@@ -62,26 +62,10 @@ func CopySQLiteTo(ctx context.Context, db *store.DB, path string) error {
 	if err := db.CopySQLiteTo(ctx, path); err != nil {
 		return fmt.Errorf("copy the database: %w", err)
 	}
-	if err := emptyPrivateTable(ctx, path); err != nil {
-		return fmt.Errorf("copy the database: leave out %s: %w", gosrvdb.PrivateTable, err)
+	if err := gosrvdb.EmptyPrivateTable(ctx, path); err != nil {
+		return fmt.Errorf("copy the database: %w", err)
 	}
 	return nil
-}
-
-func emptyPrivateTable(ctx context.Context, path string) error {
-	handle, err := sql.Open("sqlite", sqliteuri.File(path, "_pragma=journal_mode(DELETE)&_pragma=secure_delete(1)"))
-	if err != nil {
-		return err
-	}
-	defer handle.Close()
-	var exists bool
-	if err := handle.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?)`, gosrvdb.PrivateTable).Scan(&exists); err != nil || !exists {
-		return err
-	}
-	if _, err := handle.ExecContext(ctx, `DELETE FROM `+gosrvdb.PrivateTable); err != nil {
-		return err
-	}
-	return handle.Close()
 }
 
 // sqliteHeader starts every SQLite database file.

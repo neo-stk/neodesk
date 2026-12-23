@@ -2009,6 +2009,7 @@ table	security_alert_items	console/securityalerts/securityalerts	tenant-resource
 table	server_config	console/allowfrom/allowfrom	platform
 table	server_events	db/server_events	history
 table	server_instances	db/server_instances	platform
+table	server_private	db/server_private	platform
 table	settings	console/store	platform
 table	shared_address_book_members	db/shared_address_books	tenant-resource
 table	shared_address_books	db/shared_address_books	tenant-resource
