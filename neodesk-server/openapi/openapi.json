@@ -26468,7 +26468,7 @@
    "get": {
     "operationId": "wazuhPackStatus",
     "summary": "Show a connection's content pack",
-    "description": "The pack this server ships, the one the connection's Wazuh runs as NeoDesk installed it, whether the shipped one is newer, the run in work or the last one with its stages, a run that stopped half way, and a change that waits for the admin's restart (one request to Wazuh reads whether analysisd started since). With live=true it also reads the files under the pack's names from Wazuh (one request each) and says whose each is.",
+    "description": "The pack this server ships, the one the connection's Wazuh runs as NeoDesk installed it, whether the shipped one is newer, the run in work or the last one with its stages, a run that stopped half way, and a change that waits for the admin's restart (one request to Wazuh reads whether analysisd started since). With live=true it also reads the files under the pack's names from Wazuh (one request each) and says whose each is; it gives up when Wazuh doesn't answer one within 10 seconds.",
     "tags": [
      "wazuh"
     ],
@@ -26543,6 +26543,16 @@
      },
      "500": {
       "description": "Something failed on the server (the text of errors.server_error)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "With live=true: Wazuh refused or didn't answer (code wazuh_failed), with NeoDesk's own words for why",
       "content": {
        "application/json": {
         "schema": {

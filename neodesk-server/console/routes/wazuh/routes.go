@@ -524,7 +524,7 @@ func (h *handlers) packStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, err := s.PackStatus(r.Context(), c.ID, r.URL.Query().Get("live") == "true")
-	if h.refused(w, r, err) {
+	if h.wazuhFailed(w, r, err) || h.refused(w, r, err) {
 		return
 	}
 	kit.OK(w, r, st)
