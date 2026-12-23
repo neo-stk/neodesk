@@ -2256,6 +2256,25 @@ exit 7
     Remove-Item -Recurse -Force $dir
 }
 
+# #868: the installer names its download in the Windows folder for removal,
+# but not after a hand-over, which deletes that copy itself.
+function Test-NoRemovalHintAfterAHandOver {
+    New-TestInstall | Out-Null
+    $download = Join-Path (New-TestInstall) 'neodesk.ps1'
+    Copy-Item -Path $installer -Destination $download
+    function Split-Path { 'C:\Windows\SystemTemp\neodesk-setup-1' }
+    $savedWindir = $env:windir
+    $env:windir = 'C:\Windows'
+    $script:SELF_PATH = $download
+    $own = (Install-ManagerScript 6>&1 | Out-String -Width 4096)
+    $env:NEODESK_HANDED_OVER = '1'
+    $handed = (Install-ManagerScript 6>&1 | Out-String -Width 4096)
+    $env:NEODESK_HANDED_OVER = $null
+    $env:windir = $savedWindir
+    if (-not $own.Contains('is no longer needed')) { Fail "a download in the Windows folder is not named for removal: $own" }
+    if ($handed.Contains('is no longer needed') -or -not $handed.Contains('Manage this install with')) { Fail "an update handed over names a file that is deleted already: $handed" }
+}
+
 # #735: the installer names the version it installs (the binary's), also
 # when it is not the installer's own.
 function Test-InstallerNamesTheVersionItInstalls {
@@ -2368,6 +2387,7 @@ Test-FirewallCheckReadsTheRulesOnce
 Test-BinaryFileIsChecked
 Test-BinaryIsLookedUpBeforeItRuns
 Test-UpdateHandsOverToTheReleasesInstaller
+Test-NoRemovalHintAfterAHandOver
 Test-InstallerNamesTheVersionItInstalls
 Test-PostgresPasswordIsNotShown
 Test-HelpDownloadsAndWording
