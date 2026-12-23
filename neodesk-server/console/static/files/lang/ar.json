@@ -1366,7 +1366,8 @@
     "value_support": "الدعم",
     "value_too_late": "طُلب متأخرًا",
     "value_via_console": "وحدة تحكم الويب",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "تم تغيير الدور في المؤسسة"
   },
   "auditforward": {
     "action_failed": "لم تنجح العملية: {reason}",
@@ -3528,7 +3529,8 @@
     "type_text_hint": "سطر واحد، {max} حرفًا على الأكثر.",
     "type_yesno": "نعم/لا",
     "type_yesno_hint": "نعم أو لا.",
-    "values_saved": "تم حفظ قيم الحقول."
+    "values_saved": "تم حفظ قيم الحقول.",
+    "err_restricted_change": "لا يمكن تغيير نوع هذا الحقل أو قائمته أو فتحه للجميع إلا بحساب يرى حقول الأجهزة المقيدة."
   },
   "dashboard": {
     "activate_companion_camera_denied": "تم رفض الوصول إلى الكاميرا.",
@@ -7104,7 +7106,14 @@
     "users_count_other#few": "{count} مستخدمين",
     "users_count_other#many": "{count} مستخدمًا",
     "users_count_other#two": "مستخدمان",
-    "value": "القيمة"
+    "value": "القيمة",
+    "make_admin": "تعيين كمسؤول للمؤسسة",
+    "make_admin_message": "سيتمكن {name} بعد ذلك من تحديد حقول الأجهزة لهذه المؤسسة وقراءة دعواتها عبر واجهة API للخادم.",
+    "remove_admin": "إزالة من المسؤولين",
+    "admin_added": "{name} الآن مسؤول في المؤسسة.",
+    "admin_removed": "لم يعد {name} مسؤولاً في المؤسسة.",
+    "admin_tag": "مسؤول المؤسسة",
+    "admin_failed": "تعذر التغيير."
   },
   "pagination": {
     "label": "الصفحات",

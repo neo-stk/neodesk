@@ -1341,7 +1341,8 @@
     "value_support": "tuki",
     "value_too_late": "kysytty liian myöhään",
     "value_via_console": "verkkokonsoli",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Organisaatiorooli vaihdettu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -3470,7 +3471,8 @@
     "type_text_hint": "Yksi rivi, enintään {max} merkkiä.",
     "type_yesno": "Kyllä/ei",
     "type_yesno_hint": "Kyllä tai ei.",
-    "values_saved": "Kenttien arvot tallennettu."
+    "values_saved": "Kenttien arvot tallennettu.",
+    "err_restricted_change": "Vain tili, joka näkee rajoitetut laitekentät, voi muuttaa tämän kentän tyyppiä tai luetteloa tai avata sen kaikille."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Kameran käyttö estettiin.",
@@ -6995,7 +6997,14 @@
     "users": "Käyttäjät",
     "users_count_one": "{count} käyttäjä",
     "users_count_other": "{count} käyttäjää",
-    "value": "Arvo"
+    "value": "Arvo",
+    "make_admin": "Tee organisaation ylläpitäjäksi",
+    "make_admin_message": "{name} voi sen jälkeen määrittää tämän organisaation laitekentät ja lukea sen kutsut palvelimen API:n kautta.",
+    "remove_admin": "Poista ylläpitäjän rooli",
+    "admin_added": "{name} on nyt organisaation ylläpitäjä.",
+    "admin_removed": "{name} ei ole enää organisaation ylläpitäjä.",
+    "admin_tag": "Organisaation ylläpitäjä",
+    "admin_failed": "Muuttaminen ei onnistunut."
   },
   "pagination": {
     "label": "Sivut",

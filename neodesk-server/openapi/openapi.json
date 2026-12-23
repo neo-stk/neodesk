@@ -26468,7 +26468,7 @@
    "get": {
     "operationId": "wazuhPackStatus",
     "summary": "Show a connection's content pack",
-    "description": "The pack this server ships, the one the connection's Wazuh runs as NeoDesk installed it, whether the shipped one is newer, the run in work or the last one with its stages, a run that stopped half way, and a change that waits for the admin's restart (one request to Wazuh reads whether analysisd started since). With live=true it also reads the files under the pack's names from Wazuh (one request each) and says whose each is.",
+    "description": "The pack this server ships, the one the connection's Wazuh runs as NeoDesk installed it, whether the shipped one is newer, the run in work or the last one with its stages, a run that stopped half way, and a change that waits for the admin's restart (one request to Wazuh reads whether analysisd started since). With live=true it also reads the files under the pack's names from Wazuh (one request each) and says whose each is; it gives up when Wazuh doesn't answer one within 10 seconds.",
     "tags": [
      "wazuh"
     ],
@@ -26543,6 +26543,16 @@
      },
      "500": {
       "description": "Something failed on the server (the text of errors.server_error)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "With live=true: Wazuh refused or didn't answer (code wazuh_failed), with NeoDesk's own words for why",
       "content": {
        "application/json": {
         "schema": {
@@ -40723,6 +40733,124 @@
     "x-permission": "org.manage_users",
     "x-command": "neodesk organizations member-remove",
     "x-destructive": true
+   }
+  },
+  "/api/panel/org/{id}/members/{user_id}/role": {
+   "put": {
+    "operationId": "organizationsMemberRole",
+    "summary": "Make a member of an organization its admin, or a plain member again",
+    "description": "Only a member that is a console account can be an admin of the organization; a client sign-in of the organization can't. An admin defines the organization's device fields with device.fields_edit and reads its invitations through the server API, nothing more. An owner of an earlier version is an admin already and stays one. Writes org_member_role_changed to the audit log when the role changed. The console passes the call on to the server API with its own key and answers what it said, errors as {\"error\": \"...\"}.",
+    "tags": [
+     "organizations"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The organization's id (a UUID)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "description": "The console account's id, a whole number",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "type": "string",
+          "description": "admin, or user for a plain member",
+          "enum": [
+           "admin",
+           "user"
+          ]
+         }
+        },
+        "required": [
+         "role"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The member as it is now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/OrganizationUser"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "changed": {
+             "type": "boolean",
+             "description": "false when the member had the role already"
+            }
+           },
+           "required": [
+            "changed"
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The id is no whole number (\"invalid user_id\") or has characters a path can't take, or the role is neither admin nor user",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "description": "The account is not a member of the organization, or the organization is not one of the caller's",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "org.manage_users",
+    "x-command": "neodesk organizations member-role"
    }
   },
   "/api/panel/org/{id}/peer-credentials": {
@@ -97020,7 +97148,7 @@
    "delete": {
     "operationId": "serverDeleteOrgIdMembersUserId",
     "summary": "Take a console account out of an organization",
-    "description": "Besides super admins and global admins only an owner or admin of the organization may do this. Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\").",
+    "description": "Only super admins and global admins may do this here; the console's route asks org.manage_users.",
     "tags": [
      "server organizations"
     ],
@@ -97067,6 +97195,142 @@
      },
      "404": {
       "description": "The account is not a member of the organization",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     }
+    },
+    "x-permission": "org.manage_users",
+    "security": [
+     {
+      "serverApiKey": []
+     },
+     {
+      "serverSignIn": []
+     }
+    ]
+   }
+  },
+  "/org/{id}/members/{user_id}/role": {
+   "servers": [
+    {
+     "url": "{scheme}://{host}:21114/api",
+     "description": "The server API",
+     "variables": {
+      "scheme": {
+       "default": "http",
+       "enum": [
+        "http",
+        "https"
+       ]
+      },
+      "host": {
+       "default": "localhost",
+       "description": "The server's address; 21121 in place of 21114 in Docker"
+      }
+     }
+    }
+   ],
+   "put": {
+    "operationId": "serverPutOrgIdMembersUserIdRole",
+    "summary": "Make a member of an organization its admin, or a plain member again",
+    "description": "Only a member that is a console account can be an admin of the organization; a client sign-in of the organization can't. An admin defines the organization's device fields with device.fields_edit and reads its invitations through the server API, nothing more. An owner of an earlier version is an admin already and stays one. Writes org_member_role_changed to the audit log when the role changed. Super admins and global admins reach every organization; anyone else only one they are a member of (403 \"Not a member of this organization\"). An organization sign-in is refused.",
+    "tags": [
+     "server organizations"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The organization's id (a UUID)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "user_id",
+      "in": "path",
+      "required": true,
+      "description": "The console account's id, a whole number",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "type": "string",
+          "description": "admin, or user for a plain member",
+          "enum": [
+           "admin",
+           "user"
+          ]
+         }
+        },
+        "required": [
+         "role"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The member as it is now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "allOf": [
+          {
+           "$ref": "#/components/schemas/OrganizationUser"
+          },
+          {
+           "type": "object",
+           "properties": {
+            "changed": {
+             "type": "boolean",
+             "description": "false when the member had the role already"
+            }
+           },
+           "required": [
+            "changed"
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/ServerBadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/ServerUnauthorized"
+     },
+     "403": {
+      "description": "The role lacks the permission, or the caller is not a member of the organization",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The organization is not there, or the account is not a member of it",
       "content": {
        "application/json": {
         "schema": {
@@ -97928,7 +98192,7 @@
     "operationId": "serverGetOrgIdUsers",
     "x-permission": "user.view and org.manage_users",
     "summary": "List an organization's users",
-    "description": "The sign-ins of the organization and the console accounts linked to it, by username. A member whose organization role is user sees only itself. Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\"). An organization sign-in is refused.",
+    "description": "The sign-ins of the organization and the console accounts linked to it, by username. A member sees only itself, whatever its organization role. Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\"). An organization sign-in is refused.",
     "tags": [
      "server organizations"
     ],
@@ -111534,7 +111798,7 @@
    "patch": {
     "operationId": "deviceFieldsChange",
     "summary": "Change a device field",
-    "description": "The accounts that may add a field in its place may change it. Only an account with device.fields_restricted takes restricted off a field. A new type, one value instead of several, or a value taken off a choice list must fit every stored value; otherwise nothing changes. A renamed choice is renamed on every device. Writes device_field_changed to the audit log.",
+    "description": "The accounts that may add a field in its place may change it. Only an account with device.fields_restricted takes restricted off a field, or changes the type or the list of a restricted one (403 device_field_restricted_change). A new type, one value instead of several, or a value taken off a choice list must fit every stored value; otherwise nothing changes. A renamed choice is renamed on every device. Writes device_field_changed to the audit log.",
     "tags": [
      "device-fields"
     ],

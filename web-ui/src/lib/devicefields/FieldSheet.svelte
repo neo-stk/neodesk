@@ -57,6 +57,8 @@
 
 	const before = untrack(() => field);
 	const creating = !before;
+	/** A restricted field of an account that doesn't see its values: its type, list and restriction stay */
+	const closed = !!before?.restricted && !untrack(() => canOpen);
 
 	/** The server's refusal codes, by the input they are about */
 	const REFUSED: Record<string, keyof FieldDraft> = {
@@ -242,11 +244,11 @@
 			width="medium"
 		>
 			{#snippet children(f)}
-				<Select {...f} options={typeOptions} bind:value={form.values.type} />
+				<Select {...f} options={typeOptions} disabled={closed} bind:value={form.values.type} />
 			{/snippet}
 		</Field>
 
-		{#if v.type === 'choice'}
+		{#if v.type === 'choice' && !closed}
 			<FormSection title={tf('customfields.choices', 'Values of the list')}>
 				<ChoiceEditor
 					id="device-field-choices"
@@ -316,7 +318,7 @@
 					'customfields.restricted_hint',
 					'Only accounts with the permission to see restricted device fields see the field and its values, such as a contract price. The audit log says only that a value changed.'
 				)}
-				disabled={!!before?.restricted && !canOpen}
+				disabled={closed}
 				bind:checked={form.values.restricted}
 			/>
 			<Checkbox

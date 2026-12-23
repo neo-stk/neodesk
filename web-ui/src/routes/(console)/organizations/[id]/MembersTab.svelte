@@ -3,19 +3,28 @@
   lists and every action need org.manage_users (the members list also
   user.view); without, the tab says the role cannot see them. An account
   that exists only in the organization (no server account behind it) is
-  a sign-in for the NeoDesk client and carries a tag that says so.
+  a sign-in for the NeoDesk client and carries a tag that says so. A server
+  account can be made an admin of the organization in its row menu, and
+  carries a tag then; owner is the same role in rows of earlier versions.
   An invitation makes such a sign-in: the dialog shows its link once, the
   list shows when it ends and when it was used, and an open one can be
   revoked.
 -->
 <script lang="ts">
-	import { removeOrgUser, revokeInvitation, type OrgInvitation, type OrgUser } from '#lib/api/orgs.ts';
+	import {
+		removeOrgUser,
+		revokeInvitation,
+		setOrgMemberRole,
+		type OrgInvitation,
+		type OrgUser
+	} from '#lib/api/orgs.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { invitationState } from '#lib/people/orgs.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuDivider from '#lib/ui/MenuDivider.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Table from '#lib/ui/Table.svelte';
@@ -65,6 +74,30 @@
 			toast.error(
 				`${t('organizations.invitation_revoke_failed')} ${err instanceof Error ? err.message : ''}`.trim()
 			);
+		}
+	}
+
+	const isAdmin = (m: OrgUser) => !!m.server_user_id && (m.role === 'admin' || m.role === 'owner');
+
+	async function setAdmin(m: OrgUser, admin: boolean) {
+		if (!m.server_user_id) return;
+		if (
+			admin &&
+			!(await confirm({
+				title: t('organizations.make_admin'),
+				message: t('organizations.make_admin_message', { name: m.username }),
+				confirmLabel: t('organizations.make_admin')
+			}))
+		)
+			return;
+		try {
+			await setOrgMemberRole(orgId, m.server_user_id, admin ? 'admin' : 'user');
+			toast.success(
+				t(admin ? 'organizations.admin_added' : 'organizations.admin_removed', { name: m.username })
+			);
+			onmembers();
+		} catch (err) {
+			toast.error(`${t('organizations.admin_failed')} ${err instanceof Error ? err.message : ''}`.trim());
 		}
 	}
 
@@ -136,7 +169,8 @@
 		user={m.server_user_id ? { id: m.server_user_id, username: m.username } : m.username}
 		avatar
 	/>{#if !m.server_user_id}
-		<Tag label={t('organizations.client_signin')} />{/if}{#if m.display_name}<span class="cell-sub"
+		<Tag label={t('organizations.client_signin')} />{:else if isAdmin(m)}
+		<Tag label={t('organizations.admin_tag')} />{/if}{#if m.display_name}<span class="cell-sub"
 			>{m.display_name}</span
 		>{/if}{/snippet}
 {#snippet emailCell(m: OrgUser)}{#if m.email}{m.email}{:else}<Empty />{/if}{/snippet}
@@ -145,6 +179,12 @@
 		kebab
 		label={t('organizations.actions_for', { name: m.username })}
 	>
+		{#if m.server_user_id}
+			<MenuItem class="act-admin" icon={ICONS.access_policy} onselect={() => void setAdmin(m, !isAdmin(m))}
+				>{t(isAdmin(m) ? 'organizations.remove_admin' : 'organizations.make_admin')}</MenuItem
+			>
+			<MenuDivider />
+		{/if}
 		<MenuItem class="act-remove" icon={ICONS.unlink} danger onselect={() => void remove(m)}
 			>{t('organizations.remove_from_org')}</MenuItem
 		>

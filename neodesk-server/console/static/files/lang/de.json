@@ -1335,7 +1335,8 @@
     "value_support": "Support",
     "value_too_late": "zu spät gefragt",
     "value_via_console": "die Webkonsole",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Organisationsrolle geändert"
   },
   "auditforward": {
     "action_failed": "Das hat nicht geklappt: {reason}",
@@ -3464,7 +3465,8 @@
     "type_text_hint": "Eine Zeile, höchstens {max} Zeichen.",
     "type_yesno": "Ja/Nein",
     "type_yesno_hint": "Ja oder Nein.",
-    "values_saved": "Feldwerte gespeichert."
+    "values_saved": "Feldwerte gespeichert.",
+    "err_restricted_change": "Nur ein Konto, das eingeschränkte Gerätefelder sieht, kann Typ und Liste dieses Felds ändern oder es für alle öffnen."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Kamerazugriff wurde verweigert.",
@@ -6989,7 +6991,14 @@
     "users": "Benutzer",
     "users_count_one": "{count} Benutzer",
     "users_count_other": "{count} Benutzer",
-    "value": "Wert"
+    "value": "Wert",
+    "make_admin": "Zum Organisationsadmin machen",
+    "make_admin_message": "{name} kann dann die Gerätefelder dieser Organisation festlegen und ihre Einladungen über die Server-API lesen.",
+    "remove_admin": "Als Admin entfernen",
+    "admin_added": "{name} ist jetzt Organisationsadmin.",
+    "admin_removed": "{name} ist kein Organisationsadmin mehr.",
+    "admin_tag": "Organisationsadmin",
+    "admin_failed": "Ändern nicht möglich."
   },
   "pagination": {
     "label": "Seiten",

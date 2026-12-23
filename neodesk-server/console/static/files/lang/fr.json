@@ -1335,7 +1335,8 @@
     "value_support": "assistance",
     "value_too_late": "demande trop tardive",
     "value_via_console": "la console web",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Rôle dans l'organisation modifié"
   },
   "auditforward": {
     "action_failed": "Cela n'a pas fonctionné : {reason}",
@@ -3464,7 +3465,8 @@
     "type_text_hint": "Une ligne, {max} caractères au maximum.",
     "type_yesno": "Oui/non",
     "type_yesno_hint": "Oui ou non.",
-    "values_saved": "Valeurs des champs enregistrées."
+    "values_saved": "Valeurs des champs enregistrées.",
+    "err_restricted_change": "Seul un compte qui voit les champs d'appareil restreints peut changer le type ou la liste de ce champ, ou l'ouvrir à tous."
   },
   "dashboard": {
     "activate_companion_camera_denied": "L’accès à la caméra a été refusé.",
@@ -6993,7 +6995,14 @@
     "users": "Utilisateurs",
     "users_count_one": "{count} utilisateur",
     "users_count_other": "{count} utilisateurs",
-    "value": "Valeur"
+    "value": "Valeur",
+    "make_admin": "Nommer admin de l'organisation",
+    "make_admin_message": "{name} pourra alors définir les champs d'appareil de cette organisation et lire ses invitations via l'API du serveur.",
+    "remove_admin": "Retirer le rôle d'admin",
+    "admin_added": "{name} est maintenant admin de l'organisation.",
+    "admin_removed": "{name} n'est plus admin de l'organisation.",
+    "admin_tag": "Admin de l'organisation",
+    "admin_failed": "Modification impossible."
   },
   "pagination": {
     "label": "Pages",

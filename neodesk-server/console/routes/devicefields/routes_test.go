@@ -267,16 +267,38 @@ func TestOrganizationAdminsDefineTheirOwnFields(t *testing.T) {
 
 // An organization's admin without "See restricted device fields" sees a
 // restricted field's definition, never its values: they can't open the
-// field to read them.
+// field to read them, nor try types and lists, whose refusal counts the
+// values that don't fit. An account that sees the values can.
 func TestOrganizationAdminsKeepRestrictedFieldsClosed(t *testing.T) {
 	w := newWorld(t, nil)
 	price := createField(t, w.As("super_admin"), `{"key":"price","label":"Price","type":"number","org_id":"acme","restricted":true}`)
 	operator := w.As("operator")
 	path := "/api/device-fields/" + itoa(price.ID)
-	if got := operator.Do("PATCH", path, `{"restricted":false}`); got.Status != 403 {
-		t.Fatalf("opens a restricted field: %d %s", got.Status, got.Body)
+	mustDo(t, w.As("super_admin"), 200, "PUT", "/api/devices/PC1/fields", `{"values":{"price":120}}`)
+	tier := createField(t, w.As("super_admin"), `{"key":"tier","label":"Tier","type":"choice","org_id":"acme","restricted":true,"choices":[{"label":"Gold"},{"label":"Silver"}]}`)
+	mustDo(t, w.As("super_admin"), 200, "PUT", "/api/devices/PC1/fields", `{"values":{"tier":"Gold"}}`)
+	list := "/api/device-fields/" + itoa(tier.ID)
+	for _, c := range [][2]string{
+		{path, `{"restricted":false}`},
+		{path, `{"type":"choice","choices":[{"label":"120"}]}`},
+		{path, `{"type":"date"}`},
+		{path, `{"type":"text"}`},
+		{list, `{"choices":[{"id":1,"label":"Gold"}]}`},
+		{list, `{"choices":[{"id":2,"label":"Silver"}]}`},
+		{list, `{"choices":[{"id":1,"label":"Gold"},{"id":2,"label":"Silver"},{"label":"Bronze"}]}`},
+		{list, `{"multiple":true}`},
+	} {
+		got := operator.Do("PATCH", c[0], c[1])
+		if a := read(t, got); got.Status != 403 || a.Code != "device_field_restricted_change" || a.Count != 0 {
+			t.Errorf("%s: %d %s, want 403 without a count", c[1], got.Status, got.Body)
+		}
 	}
-	mustDo(t, operator, 200, "PATCH", path, `{"label":"Contract price","restricted":true}`)
+	// What the form sends along unchanged is no change
+	mustDo(t, operator, 200, "PATCH", path, `{"label":"Contract price","type":"number","restricted":true}`)
+	mustDo(t, operator, 200, "PATCH", list, `{"label":"Level","type":"choice","multiple":false,"choices":[{"id":1,"label":"Gold"},{"id":2,"label":"Silver"}]}`)
+	if got := w.As("super_admin").Do("PATCH", list, `{"choices":[{"id":2,"label":"Silver"}]}`); got.Status != 409 || read(t, got).Count != 1 {
+		t.Errorf("an account that sees the values: %d %s, want 409 with the count", got.Status, got.Body)
+	}
 }
 
 // A type change that doesn't fit the stored values is refused with their

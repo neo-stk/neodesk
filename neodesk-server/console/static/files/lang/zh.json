@@ -1335,7 +1335,8 @@
     "value_support": "支持",
     "value_too_late": "询问太晚",
     "value_via_console": "网页控制台",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "组织角色已更改"
   },
   "auditforward": {
     "action_failed": "操作失败：{reason}",
@@ -3464,7 +3465,8 @@
     "type_text_hint": "单行，最多 {max} 个字符。",
     "type_yesno": "是/否",
     "type_yesno_hint": "是或否。",
-    "values_saved": "已保存字段值。"
+    "values_saved": "已保存字段值。",
+    "err_restricted_change": "只有能看到受限设备字段的账号才能更改此字段的类型或列表，或向所有人开放。"
   },
   "dashboard": {
     "activate_companion_camera_denied": "摄像头权限被拒绝。",
@@ -6989,7 +6991,14 @@
     "users": "用户",
     "users_count_one": "{count} 个用户",
     "users_count_other": "{count} 个用户",
-    "value": "值"
+    "value": "值",
+    "make_admin": "设为组织管理员",
+    "make_admin_message": "{name} 之后可以定义此组织的设备字段，并通过服务器 API 读取其邀请。",
+    "remove_admin": "取消管理员",
+    "admin_added": "{name} 现在是组织管理员。",
+    "admin_removed": "{name} 不再是组织管理员。",
+    "admin_tag": "组织管理员",
+    "admin_failed": "无法更改。"
   },
   "pagination": {
     "label": "页面",

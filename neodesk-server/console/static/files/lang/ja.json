@@ -1335,7 +1335,8 @@
     "value_support": "サポート",
     "value_too_late": "確認が遅すぎた",
     "value_via_console": "Web コンソール",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "組織での役割を変更"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",
@@ -3464,7 +3465,8 @@
     "type_text_hint": "1行、最大{max}文字です。",
     "type_yesno": "はい/いいえ",
     "type_yesno_hint": "はいまたはいいえです。",
-    "values_saved": "フィールドの値を保存しました。"
+    "values_saved": "フィールドの値を保存しました。",
+    "err_restricted_change": "このフィールドの種類やリストの変更、全員への公開は、制限付きデバイスフィールドを見られるアカウントだけが行えます。"
   },
   "dashboard": {
     "activate_companion_camera_denied": "カメラへのアクセスが拒否されました。",
@@ -6989,7 +6991,14 @@
     "users": "ユーザー",
     "users_count_one": "ユーザー {count} 人",
     "users_count_other": "ユーザー {count} 人",
-    "value": "値"
+    "value": "値",
+    "make_admin": "組織の管理者にする",
+    "make_admin_message": "{name} は、この組織のデバイスフィールドを定義し、サーバー API でその招待を読めるようになります。",
+    "remove_admin": "管理者から外す",
+    "admin_added": "{name} は組織の管理者になりました。",
+    "admin_removed": "{name} は組織の管理者ではなくなりました。",
+    "admin_tag": "組織の管理者",
+    "admin_failed": "変更できませんでした。"
   },
   "pagination": {
     "label": "ページ",

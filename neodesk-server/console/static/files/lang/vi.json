@@ -1341,7 +1341,8 @@
     "value_support": "hỗ trợ",
     "value_too_late": "hỏi quá muộn",
     "value_via_console": "bảng điều khiển web",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Đã thay đổi vai trò trong tổ chức"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",
@@ -3470,7 +3471,8 @@
     "type_text_hint": "Một dòng, tối đa {max} ký tự.",
     "type_yesno": "Có/không",
     "type_yesno_hint": "Có hoặc không.",
-    "values_saved": "Đã lưu giá trị trường."
+    "values_saved": "Đã lưu giá trị trường.",
+    "err_restricted_change": "Chỉ tài khoản thấy các trường thiết bị bị hạn chế mới có thể đổi kiểu hoặc danh sách của trường này, hoặc mở nó cho mọi người."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Quyền truy cập camera bị từ chối.",
@@ -6995,7 +6997,14 @@
     "users": "Người dùng",
     "users_count_one": "{count} người dùng",
     "users_count_other": "{count} người dùng",
-    "value": "Giá trị"
+    "value": "Giá trị",
+    "make_admin": "Đặt làm quản trị viên tổ chức",
+    "make_admin_message": "Sau đó {name} có thể định nghĩa các trường thiết bị của tổ chức này và đọc lời mời của tổ chức qua API máy chủ.",
+    "remove_admin": "Gỡ quyền quản trị viên",
+    "admin_added": "{name} hiện là quản trị viên tổ chức.",
+    "admin_removed": "{name} không còn là quản trị viên tổ chức.",
+    "admin_tag": "Quản trị viên tổ chức",
+    "admin_failed": "Không thể thay đổi."
   },
   "pagination": {
     "label": "Trang",

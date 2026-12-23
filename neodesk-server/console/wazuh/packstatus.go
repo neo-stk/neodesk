@@ -103,9 +103,14 @@ func leaseHolder(ctx context.Context, db *store.DB) string {
 	return token
 }
 
+// liveRead is how long the live status waits for each of the pack's files.
+// Someone waits for the answer, so a manager that doesn't answer gets less
+// time than in the background.
+const liveRead = 10 * time.Second
+
 // PackStatus reads a connection's pack state. With live it also reads the
 // files under the pack's names from Wazuh (one request each) and says
-// whose they are. A change that waits for a restart costs one request,
+// whose they are; the first one it can't read is a *RequestError. A change that waits for a restart costs one request,
 // analysisd's start time, on a cluster one per node. Once the restart is confirmed, later reads
 // use the saved state without calling the manager again.
 func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackStatus, error) {
@@ -202,7 +207,9 @@ func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackSt
 			if !ok {
 				continue
 			}
-			data, found, err := cl.ReadFile(ctx, kind, f.Name)
+			lctx, cancel := context.WithTimeout(ctx, s.liveRead)
+			data, found, err := cl.ReadFile(lctx, kind, f.Name)
+			cancel()
 			if err != nil {
 				return nil, err
 			}

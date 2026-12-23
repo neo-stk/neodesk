@@ -1357,7 +1357,8 @@
     "value_support": "підтримка",
     "value_too_late": "запит надійшов запізно",
     "value_via_console": "вебконсоль",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Роль в організації змінено"
   },
   "auditforward": {
     "action_failed": "Не вдалося: {reason}",
@@ -3508,7 +3509,8 @@
     "type_text_hint": "Один рядок, щонайбільше {max} символів.",
     "type_yesno": "Так/ні",
     "type_yesno_hint": "Так або ні.",
-    "values_saved": "Значення полів збережено."
+    "values_saved": "Значення полів збережено.",
+    "err_restricted_change": "Змінити тип або список цього поля чи відкрити його для всіх може лише обліковий запис, який бачить обмежені поля пристроїв."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Доступ до камери заборонено.",
@@ -7074,7 +7076,14 @@
     "users_count_other": "Користувачів: {count}",
     "users_count_other#few": "{count} користувачі",
     "users_count_other#many": "{count} користувачів",
-    "value": "Значення"
+    "value": "Значення",
+    "make_admin": "Призначити адміністратором організації",
+    "make_admin_message": "{name} зможе визначати поля пристроїв цієї організації та читати її запрошення через API сервера.",
+    "remove_admin": "Прибрати з адміністраторів",
+    "admin_added": "{name} тепер адміністратор організації.",
+    "admin_removed": "{name} більше не адміністратор організації.",
+    "admin_tag": "Адміністратор організації",
+    "admin_failed": "Не вдалося змінити."
   },
   "pagination": {
     "label": "Сторінки",

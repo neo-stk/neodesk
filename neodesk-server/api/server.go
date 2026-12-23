@@ -230,6 +230,11 @@ type Server struct {
 	// (SetConsoleAddress); nil without one
 	consoleAddressMu sync.RWMutex
 	consoleAddress   func(host string) string
+	// consoleSignIn reports whether the console's page has a way to sign in
+	// without a password (SetConsoleSignIn); nil without a console
+	consoleSignIn func(ctx context.Context) bool
+	// providerAvailableFn stands in for OIDCProvider.Available in tests
+	providerAvailableFn func() bool
 	// signinLiveFn stands in for the relay's live sessions in tests
 	signinLiveFn func(uuid string) (relay.LivePair, bool)
 	httpSrv      *http.Server
@@ -633,6 +638,7 @@ func (s *Server) routes() *http.ServeMux {
 	// User-Org Linking
 	mux.HandleFunc("GET /api/org/{id}/available-users", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", s.handleListAvailableUsers)))
 	mux.HandleFunc("POST /api/org/{id}/members", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", s.handleLinkUserToOrg)))
+	mux.HandleFunc("PUT /api/org/{id}/members/{userId}/role", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", refuseOrgSignIn(s.handleSetOrgMemberRole))))
 	mux.HandleFunc("DELETE /api/org/{id}/members/{userId}", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", s.handleUnlinkUserFromOrg)))
 
 	// Organization Policies (stored as org_settings with policy_ prefix)

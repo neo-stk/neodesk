@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -60,6 +63,7 @@ func TestHandleClientLoginOptionsOIDC(t *testing.T) {
 		ClientID:    "cid",
 		DisplayName: "Keycloak",
 	})
+	s.providerAvailableFn = func() bool { return true }
 	s.SetConsoleAddress(func(string) string { return "https://console.example" })
 	list := browserSignIns(t, s, true)
 	if len(list) != 2 || list[0]["name"] != "NeoDesk" || list[0]["icon"] != neodeskMarkSVG || list[1]["name"] != "Keycloak" || list[1]["icon"] != "" {
@@ -80,6 +84,51 @@ func TestHandleClientLoginOptionsOIDC(t *testing.T) {
 	s.SetConsoleAddress(nil)
 	if list := browserSignIns(t, s, false); len(list) != 1 || list[0]["name"] != "NeoDesk SSO" {
 		t.Fatalf("list with password off and only a provider = %#v", list)
+	}
+}
+
+// A button that leads nowhere is not offered, and the password form does not
+// take its place while password sign-in is off.
+func TestClientLoginOptionsOfferOnlyWhatCanWork(t *testing.T) {
+	t.Setenv("PANEL_PUBLIC_URL", "")
+	t.Setenv("PUBLIC_URL", "")
+	database := testSetupDB(t)
+	defer database.Close()
+	s := newClientLoginTestServer(database)
+	s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{Enabled: true, ClientID: "cid", DisplayName: "Keycloak"})
+	s.SetConsoleAddress(func(string) string { return "https://console.example" })
+	var provider, console bool
+	s.providerAvailableFn = func() bool { return provider }
+	s.SetConsoleSignIn(func(context.Context) bool { return console })
+	for _, tc := range []struct {
+		passwordOff, provider, console bool
+		want                           string
+	}{
+		{false, false, false, "password NeoDesk"},
+		{false, true, false, "password NeoDesk Keycloak"},
+		{true, false, false, "password_signin_off"},
+		{true, false, true, "NeoDesk"},
+		{true, true, false, "NeoDesk Keycloak"},
+	} {
+		provider, console = tc.provider, tc.console
+		if err := database.SetConfig(configPasswordSignInOff, strconv.FormatBool(tc.passwordOff)); err != nil {
+			t.Fatal(err)
+		}
+		var none struct{ Methods, Reason any }
+		var got []string
+		if raw := readClientLoginOptions(t, s); json.Unmarshal(raw, &none) == nil {
+			got = append(got, fmt.Sprint(none.Reason))
+		} else {
+			if !tc.passwordOff {
+				got = append(got, "password")
+			}
+			for _, e := range browserSignIns(t, s, !tc.passwordOff) {
+				got = append(got, e["name"])
+			}
+		}
+		if strings.Join(got, " ") != tc.want {
+			t.Errorf("%+v: offered %q", tc, got)
+		}
 	}
 }
 
@@ -197,6 +246,7 @@ func TestClientLoginOptionsContract(t *testing.T) {
 			}
 			if tt.providerEnabled {
 				s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{Enabled: true, ClientID: "cid", DisplayName: "Example SSO"})
+				s.providerAvailableFn = func() bool { return true }
 			}
 			var got any
 			if err := json.Unmarshal(readClientLoginOptions(t, s), &got); err != nil {

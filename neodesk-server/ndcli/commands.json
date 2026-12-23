@@ -6309,6 +6309,39 @@
    "destructive": true
   },
   {
+   "name": "organizations member-role",
+   "summary": "Make a member of an organization its admin, or a plain member again.",
+   "route": "PUT /api/panel/org/{id}/members/{user_id}/role",
+   "args": [
+    {
+     "name": "id",
+     "help": "The ID"
+    },
+    {
+     "name": "user_id",
+     "help": "The user id"
+    }
+   ],
+   "permission": "org.manage_users",
+   "flags": [
+    {
+     "name": "role",
+     "in": "body",
+     "type": "string",
+     "required": true,
+     "help": "admin, or user for a plain member",
+     "enum": [
+      "admin",
+      "user"
+     ]
+    }
+   ],
+   "description": "Only for members that are console accounts. An organization's admin defines its device fields and reads its invitations through the server API.",
+   "examples": [
+    "neodesk organizations member-role 7b0c2f4e-1d7a-4c55-9a51-0c4f5a1a2b3c 5 --role admin"
+   ]
+  },
+  {
    "name": "organizations settings",
    "summary": "Show an organization's settings.",
    "route": "GET /api/panel/org/{id}/settings",

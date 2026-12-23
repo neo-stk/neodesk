@@ -1335,7 +1335,8 @@
     "value_support": "suporte",
     "value_too_late": "pedido tarde demais",
     "value_via_console": "a consola web",
-    "value_via_desktop": "o NeoDesk Desktop"
+    "value_via_desktop": "o NeoDesk Desktop",
+    "action_org_member_role_changed": "Função na organização alterada"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",
@@ -3464,7 +3465,8 @@
     "type_text_hint": "Uma linha, no máximo {max} caracteres.",
     "type_yesno": "Sim/não",
     "type_yesno_hint": "Sim ou não.",
-    "values_saved": "Valores dos campos salvos."
+    "values_saved": "Valores dos campos salvos.",
+    "err_restricted_change": "Só uma conta que vê os campos de dispositivo restritos pode alterar o tipo ou a lista deste campo, ou abri-lo a todos."
   },
   "dashboard": {
     "activate_companion_camera_denied": "O acesso à câmara foi recusado.",
@@ -6989,7 +6991,14 @@
     "users": "Usuários",
     "users_count_one": "{count} usuário",
     "users_count_other": "{count} usuários",
-    "value": "Valor"
+    "value": "Valor",
+    "make_admin": "Tornar administrador da organização",
+    "make_admin_message": "{name} poderá definir os campos de dispositivo desta organização e ler os convites dela pela API do servidor.",
+    "remove_admin": "Remover como administrador",
+    "admin_added": "{name} agora é administrador da organização.",
+    "admin_removed": "{name} não é mais administrador da organização.",
+    "admin_tag": "Administrador da organização",
+    "admin_failed": "Não foi possível alterar."
   },
   "pagination": {
     "label": "Páginas",

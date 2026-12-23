@@ -731,15 +731,24 @@ func (h *handlers) agentAction(action string) http.HandlerFunc {
 	}
 }
 
+// wazuhFailed answers a request Wazuh refused or didn't answer, with why;
+// false when err is none.
+func (h *handlers) wazuhFailed(w http.ResponseWriter, r *http.Request, err error) bool {
+	var re *core.RequestError
+	if !errors.As(err, &re) {
+		return false
+	}
+	kit.FailCode(w, r, http.StatusBadGateway, kit.T(r, "api_errors.wazuh_agent_request_failed", kit.Vars("reason", re.Error())), "wazuh_failed")
+	return true
+}
+
 // agentJobRefused answers the refusals of the agent's upgrade and
 // removal; false when err is none of them.
 func (h *handlers) agentJobRefused(w http.ResponseWriter, r *http.Request, err error) bool {
-	var re *core.RequestError
 	switch {
 	case err == nil:
 		return false
-	case errors.As(err, &re):
-		kit.FailCode(w, r, http.StatusBadGateway, kit.T(r, "api_errors.wazuh_agent_request_failed", kit.Vars("reason", re.Error())), "wazuh_failed")
+	case h.wazuhFailed(w, r, err):
 	case errors.Is(err, core.ErrNoManagedAgent):
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_agent_not_managed_here", nil), "agent_not_managed")
 	case errors.Is(err, core.ErrAgentNotActive):

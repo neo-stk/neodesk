@@ -1341,7 +1341,8 @@
     "value_support": "támogatás",
     "value_too_late": "túl későn kérdezett",
     "value_via_console": "a webkonzol",
-    "value_via_desktop": "a NeoDesk Desktop"
+    "value_via_desktop": "a NeoDesk Desktop",
+    "action_org_member_role_changed": "Szervezeti szerep módosítva"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",
@@ -3470,7 +3471,8 @@
     "type_text_hint": "Egy sor, legfeljebb {max} karakter.",
     "type_yesno": "Igen/nem",
     "type_yesno_hint": "Igen vagy nem.",
-    "values_saved": "Mezőértékek mentve."
+    "values_saved": "Mezőértékek mentve.",
+    "err_restricted_change": "Csak olyan fiók módosíthatja a mező típusát vagy listáját, illetve nyithatja meg mindenkinek, amely látja a korlátozott eszközmezőket."
   },
   "dashboard": {
     "activate_companion_camera_denied": "A kameraengedély megtagadva.",
@@ -6995,7 +6997,14 @@
     "users": "Felhasználók",
     "users_count_one": "{count} felhasználó",
     "users_count_other": "{count} felhasználó",
-    "value": "Érték"
+    "value": "Érték",
+    "make_admin": "Legyen szervezeti rendszergazda",
+    "make_admin_message": "{name} ezután meghatározhatja a szervezet eszközmezőit, és a szerver API-n keresztül olvashatja a meghívóit.",
+    "remove_admin": "Rendszergazdai szerep elvétele",
+    "admin_added": "{name} mostantól szervezeti rendszergazda.",
+    "admin_removed": "{name} már nem szervezeti rendszergazda.",
+    "admin_tag": "Szervezeti rendszergazda",
+    "admin_failed": "Nem sikerült módosítani."
   },
   "pagination": {
     "label": "Oldalak",
