@@ -595,7 +595,7 @@ export class RDFileConnection {
 			this._fail(checked.error);
 			return;
 		}
-		const tooOld = kxBelowMinimum(checked.kxVersion, this._minKxVersion);
+		const tooOld = kxBelowMinimum(checked.offered, this._minKxVersion);
 		if (tooOld) {
 			this._fail(tooOld);
 			return;
@@ -603,7 +603,7 @@ export class RDFileConnection {
 
 		this.crypto.generateKeyPair();
 		this.crypto.generateSymmetricKey();
-		this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion);
+		this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion, checked.hybrid);
 		this._completeKeyExchange();
 
 		// Unattended / no-password peers may send loginResponse without Hash
@@ -620,7 +620,12 @@ export class RDFileConnection {
 		const peerPk = this.crypto.peerPk;
 		if (!peerPk) return;
 		const keyMsg = this.crypto.createSymmetricKeyMsg(peerPk);
-		const pkMsg = this.proto.buildPublicKey(keyMsg.asymmetricValue, keyMsg.symmetricValue, keyMsg.kxVersion);
+		const pkMsg = this.proto.buildPublicKey(
+			keyMsg.asymmetricValue,
+			keyMsg.symmetricValue,
+			keyMsg.kxVersion,
+			keyMsg.ndKemCt
+		);
 		this._sendPeerMessageRaw(pkMsg);
 		this.crypto.enabled = true;
 		this.crypto._sendSeq = 0;

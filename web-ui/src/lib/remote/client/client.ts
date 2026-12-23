@@ -1389,7 +1389,7 @@ export class RDSession {
 		}
 		this._emit('log', 'Peer identified: ' + this.deviceId);
 		this._emit('log', 'Peer identity verified (Ed25519)');
-		const tooOld = kxBelowMinimum(checked.kxVersion, this._connectionParams?.min_kx_version ?? 0);
+		const tooOld = kxBelowMinimum(checked.offered, this._connectionParams?.min_kx_version ?? 0);
 		if (tooOld) {
 			this._handleError(new ReasonError('device_kx_too_old', tooOld));
 			return;
@@ -1397,7 +1397,7 @@ export class RDSession {
 
 		this.crypto.generateKeyPair();
 		this.crypto.generateSymmetricKey();
-		this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion);
+		this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion, checked.hybrid);
 		this._completeKeyExchange();
 	}
 
@@ -1411,11 +1411,14 @@ export class RDSession {
 		const peerPk = this.crypto.peerPk;
 		if (!peerPk) return;
 		const keyMsg = this.crypto.createSymmetricKeyMsg(peerPk);
-		this._debugRelay(
-			`[RDSession] Completing key exchange: sealed=${keyMsg.symmetricValue.length} bytes, version ${keyMsg.kxVersion}`
-		);
+		this._debugRelay(`[RDSession] Completing key exchange: version ${this.crypto.kxVersion}`);
 
-		const pkMsg = this.proto.buildPublicKey(keyMsg.asymmetricValue, keyMsg.symmetricValue, keyMsg.kxVersion);
+		const pkMsg = this.proto.buildPublicKey(
+			keyMsg.asymmetricValue,
+			keyMsg.symmetricValue,
+			keyMsg.kxVersion,
+			keyMsg.ndKemCt
+		);
 		this._sendPeerMessage(pkMsg);
 
 		// Enable outgoing encryption (counters start at 0)

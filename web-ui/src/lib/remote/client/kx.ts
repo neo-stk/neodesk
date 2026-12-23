@@ -11,17 +11,56 @@
  *
  * The device offers its newest version in IdPk.kx_version, inside its signed
  * identity; the viewer, as controller, picks the highest both speak and says
- * so in PublicKey.kx_version. A later version (a hybrid post-quantum exchange)
- * gets the next number and a case in splitSessionKeys.
+ * so in PublicKey.kx_version.
+ *
+ * Version 2 is NeoDesk's hybrid exchange (docs/hybrid-encryption.md): the
+ * device signs a key made for the connection (IdPk.nd_kem_pk), and the viewer
+ * answers with the ciphertext (PublicKey.nd_kem_ct) and nothing else. It never
+ * travels as a number, which RustDesk may give to something else; the number 2
+ * stands for it in the server's minimum.
  */
 
 import { blake2b } from '@noble/hashes/blake2.js';
+import { HYBRID_PUBLIC_KEY_SIZE, hybridEncapsulate, hybridKey } from './hybrid.ts';
 
 export const KX_VERSION_LATEST = 1;
 
 /** The version to run against a device that advertised `advertised`: the highest both speak */
 export function kxVersionFor(advertised: number): number {
 	return Math.min(advertised >>> 0, KX_VERSION_LATEST);
+}
+
+/** The number of the hybrid exchange in the server's minimum */
+export const KX_VERSION_HYBRID = 2;
+
+/**
+ * The version a device offers with what it signed: its version number and its
+ * hybrid key. Throws on a hybrid key of another length, which ends the
+ * connection.
+ */
+export function kxOffered(kxVersion: number, kemPk: Uint8Array): number {
+	if (kemPk.length === 0) return kxVersionFor(kxVersion);
+	if (kemPk.length === HYBRID_PUBLIC_KEY_SIZE) return KX_VERSION_HYBRID;
+	throw new Error(`the device's hybrid key has ${kemPk.length} bytes`);
+}
+
+/**
+ * The viewer's side of version 2: the nd_kem_ct to send for the key the device
+ * signed, and the session's keys. `signedBytes` is what the device's signature
+ * covers, as it was received.
+ */
+export function kx2Initiate(
+	kemPk: Uint8Array,
+	signedBytes: Uint8Array,
+	random?: Uint8Array
+): KxSessionKeys & { ciphertext: Uint8Array } {
+	const { ciphertext, secret } = hybridEncapsulate(kemPk, random);
+	const parts = [signedBytes, ciphertext, le32(KX_VERSION_HYBRID)];
+	return {
+		ciphertext,
+		send: hybridKey(secret, 'neodesk kx2 initiator', parts),
+		recv: hybridKey(secret, 'neodesk kx2 responder', parts)
+	};
 }
 
 /**

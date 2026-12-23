@@ -4,9 +4,10 @@
  * (draft-connolly-cfrg-xwing-kem). The shared secret stays unknown to an
  * attacker who can break one of the two.
  *
- * neodesk-server/crypto/hybrid does the same in Go and hbb_common in Rust; the
- * three share the vectors in neodesk-server/crypto/hybrid/testdata. The viewer
- * only ever sends to a device's key, so there is no private key here.
+ * docs/hybrid-encryption.md is the contract. neodesk-server/crypto/hybrid does
+ * the same in Go and hbb_common in Rust; the three share the vectors in
+ * neodesk-server/crypto/hybrid/testdata. The viewer only ever sends to a
+ * device's key, so there is no private key here.
  */
 import { blake2b } from '@noble/hashes/blake2.js';
 import { sha3_256 } from '@noble/hashes/sha3.js';
@@ -48,6 +49,7 @@ export function hybridEncapsulate(
 	const ephemeral = random.slice(32);
 	const sent = nacl.scalarMult.base(ephemeral);
 	const agreed = nacl.scalarMult(ephemeral, theirs);
+	if (agreed.every((b) => b === 0)) throw new Error('the hybrid key is none');
 	const secret = sha3_256(concat([kem.sharedSecret, agreed, sent, theirs, XWING_LABEL]));
 	return { ciphertext: concat([kem.cipherText, sent]), secret };
 }

@@ -8,7 +8,13 @@ import path from 'node:path';
 import nacl from 'tweetnacl';
 import { describe, expect, test } from 'vitest';
 import { RDCrypto } from '../../../src/lib/remote/client/crypto.ts';
-import { KX_VERSION_LATEST, kxVersionFor, splitSessionKeys } from '../../../src/lib/remote/client/kx.ts';
+import {
+	kx2Initiate,
+	KX_VERSION_LATEST,
+	kxOffered,
+	kxVersionFor,
+	splitSessionKeys
+} from '../../../src/lib/remote/client/kx.ts';
 
 type Frame = { seq: number; plain: string; sealed: string };
 type Split = {
@@ -177,4 +183,33 @@ describe('version negotiation', () => {
 		const b = splitSessionKeys(new Uint8Array(32).fill(1), false, { ...base, advertised: 2 });
 		expect(hex(a.send)).not.toBe(hex(b.recv));
 	});
+});
+
+test('version 2 against the contract, and offered by the key and not by a number', () => {
+	const v = JSON.parse(
+		readFileSync(
+			path.resolve(__dirname, '../../../../neodesk-server/crypto/hybrid/testdata/hybrid_vectors.json'),
+			'utf8'
+		)
+	);
+	const [device] = v.kem;
+	const { signed_payload } = v.messages.session;
+	const keys = kx2Initiate(
+		unhex(device.public_key),
+		unhex(signed_payload),
+		unhex(device.encapsulation_random)
+	);
+	expect(hex(keys.ciphertext)).toBe(v.messages.session.nd_kem_ct);
+	for (const frame of v.frames) {
+		const nonce = new Uint8Array(24);
+		nonce[0] = frame.count;
+		const key = frame.side === 'initiator' ? keys.send : keys.recv;
+		expect(hex(nacl.secretbox(unhex(frame.plain), nonce, key))).toBe(frame.sealed);
+	}
+	expect(v.frames.length).toBe(3);
+
+	const none = new Uint8Array(0);
+	expect([0, 1, 2, 7].map((n) => kxOffered(n, none))).toEqual([0, 1, 1, 1]);
+	expect(kxOffered(1, unhex(device.public_key))).toBe(2);
+	expect(() => kxOffered(1, new Uint8Array(32))).toThrow();
 });
