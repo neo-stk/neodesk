@@ -16,16 +16,15 @@ var failed = regexp.MustCompile(`(^|_)(failed|refused|denied|rejected|blocked|ba
 // server writes it, which their rules catch.
 const NewerAction = "action_of_a_newer_server"
 
-// serverEventsType is the event type of the samples of rows that only
-// server events have, until the queue sends them (plan A2). Those rows
-// make no vector.
+// serverEventsType is the event type of the samples of the server events'
+// rows that nothing sends (Row.Type ""). Those rows make no vector.
 const serverEventsType = "server_events"
 
 // Sample is a row's event as its producer sends it, one line of JSON in
 // the field table's form, filled with made-up values: an event type as
 // the event queue builds it, an action of the audit log as the audit
 // feed sends it (with its place in the hash chain), an action of the
-// server events with its action and details only; an event of the device
+// server events as their feed sends it, without that place; an event of the device
 // audit file as the app's own sample line. The content pack's
 // tests send it to Wazuh and expect the row's rule.
 func Sample(r Row) []byte {
@@ -79,6 +78,10 @@ func Sample(r Row) []byte {
 		ev["type"] = serverEventsType
 		nd["actor"] = map[string]any{"kind": "system", "ip": "198.51.100.7"}
 		nd["audit"] = map[string]any{"action": r.Key, "details": "node_id=n1"}
+		nd["link"] = "https://desk.example.com/security-audit?tab=events"
+	case r.Kind == AuditAction && r.Feeds[0] == ServerEvents:
+		nd["actor"] = map[string]any{"id": "7", "name": "olga", "kind": "account"}
+		nd["audit"] = map[string]any{"action": r.Key, "details": "actor=olga; target=node-1"}
 		nd["link"] = "https://desk.example.com/security-audit?tab=events"
 	case r.Kind == AuditAction:
 		// One shape of what the audit feed sends for the action: an acting

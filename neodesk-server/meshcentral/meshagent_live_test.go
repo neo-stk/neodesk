@@ -3,8 +3,8 @@
 package meshcentral
 
 import (
-	"fmt"
-	"math/rand"
+	"context"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,68 +13,70 @@ import (
 	"time"
 )
 
-// TestMeshAgentLiveConnect runs an unmodified MeshCentral meshagent binary against the gateway.
+// TestMeshAgentLiveConnect runs an unmodified MeshCentral agent with the
+// settings file the gateway writes: it asks to be enrolled and, approved,
+// signs in.
 func TestMeshAgentLiveConnect(t *testing.T) {
-	gw, srv := newTestGateway(t)
-
-	binPath := os.Getenv("MESHAGENT_BIN")
-	if binPath == "" {
-		dir := t.TempDir()
-		binPath = filepath.Join(dir, "meshagent_x86-64")
-		if err := downloadMeshAgentLinux64(binPath); err != nil {
-			t.Fatal(err)
-		}
+	gw, plain := newTestGateway(t)
+	// Over TLS, as a server that knows its certificate: the agent's hash of
+	// the certificate it saw is part of the sign-in
+	srv := httptest.NewTLSServer(plain.Config.Handler)
+	defer srv.Close()
+	if !gw.SetWebCert(srv.Certificate().Raw) {
+		t.Fatal("the gateway doesn't take the server's certificate")
 	}
-
-	mshDir := t.TempDir()
-	meshHex := make([]byte, 32)
-	rand.Read(meshHex)
-	meshID := "0x" + fmt.Sprintf("%x", meshHex)
+	queue := &recordedQueue{}
+	gw.SetEnrollmentQueue(queue)
+	meshID, err := NewMeshIDHex()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := gw.SaveGroups([]MeshGroup{{ID: "default", Name: "NeoDeskInterop", MeshID: meshID}}); err != nil {
 		t.Fatal(err)
 	}
-	msh := fmt.Sprintf("MeshName=NeoDeskInterop\nMeshType=2\nMeshID=%s\nServerID=%s\nMeshServer=%s\nMeshServerNoSSL=1\n",
-		meshID,
-		gw.creds.ServerID,
-		strings.Replace(srv.URL, "http://", "ws://", 1)+"/agent.ashx",
-	)
 
-	agentBin := filepath.Join(mshDir, "meshagent")
-	if err := copyFile(binPath, agentBin); err != nil {
+	// The agent reads the settings file named after it, next to it
+	dir := t.TempDir()
+	agent := filepath.Join(dir, "meshagent")
+	if own := os.Getenv("MESHAGENT_BIN"); own != "" {
+		err = copyFile(own, agent)
+	} else {
+		err = downloadMeshAgentLinux64(agent)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
-	mshPath := filepath.Join(mshDir, "meshagent.msh")
-	if err := os.WriteFile(mshPath, []byte(msh), 0600); err != nil {
+	msh := gw.BuildMSH("NeoDeskInterop", meshID, strings.Replace(srv.URL, "https://", "wss://", 1)+"/agent.ashx")
+	if err := os.WriteFile(filepath.Join(dir, "meshagent.msh"), []byte(msh), 0600); err != nil {
 		t.Fatal(err)
 	}
-	logPath := filepath.Join(mshDir, "meshagent.log")
 
-	cmd := exec.Command(agentBin, "-meshSettingsFile="+mshPath, "-logfile="+logPath)
-	cmd.Dir = mshDir
+	ctx, stop := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer stop()
+	// connect: stay in the foreground instead of asking to be installed
+	cmd := exec.CommandContext(ctx, agent, "connect")
+	cmd.Dir = dir
+	var out strings.Builder
+	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if cmd.Process != nil {
-			cmd.Process.Kill()
-		}
-	})
+	ended := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(ended) }()
+	defer func() { stop(); <-ended }()
 
-	deadline := time.Now().Add(120 * time.Second)
-	for gw.ActiveAgentCount() == 0 && time.Now().Before(deadline) {
-		time.Sleep(500 * time.Millisecond)
-	}
-	if gw.ActiveAgentCount() != 1 {
-		// One retry after brief pause (CI download/network flake)
-		time.Sleep(3 * time.Second)
-		for gw.ActiveAgentCount() == 0 && time.Now().Before(deadline) {
-			time.Sleep(500 * time.Millisecond)
+	wait := func(what string, done func() bool) {
+		t.Helper()
+		for !done() {
+			select {
+			case <-ended:
+				t.Fatalf("the agent ended before %s:\n%s", what, out.String())
+			case <-time.After(200 * time.Millisecond):
+			}
 		}
 	}
-	if gw.ActiveAgentCount() != 1 {
-		if data, err := os.ReadFile(logPath); err == nil && len(data) > 0 {
-			t.Logf("meshagent log:\n%s", string(data))
-		}
-		t.Fatalf("live meshagent did not register within timeout (count=%d)", gw.ActiveAgentCount())
-	}
+	wait("it asked to be enrolled", func() bool { return len(queue.taken()) > 0 })
+	req := queue.taken()[0]
+	approveAgent(t, gw, req.NodeID)
+	wait("it signed in", func() bool { _, in := gw.agents.Load(req.DeviceID); return in })
 }

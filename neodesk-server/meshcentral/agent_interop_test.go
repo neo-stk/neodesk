@@ -5,6 +5,7 @@ import (
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
 	"encoding/binary"
@@ -174,7 +175,18 @@ func TestAgentHandshakeInterop(t *testing.T) {
 	resp1 := readWSBinaryCmd(ctx, conn, cmdAuthRequest)
 	serverNonce := append([]byte(nil), resp1[50:98]...)
 
-	_ = readWSBinaryCmd(ctx, conn, cmdAuthVerify)
+	// The server signs the agent's nonce too, as MeshCentral does; an agent
+	// that doesn't find it there says nothing more
+	proof := readWSBinaryCmd(ctx, conn, cmdAuthVerify)
+	certEnd := 4 + int(binary.BigEndian.Uint16(proof[2:4]))
+	serverCert, err := x509.ParseCertificate(proof[4:certEnd])
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := sha512.Sum384(append(append(append([]byte(nil), webHash...), agentNonce...), serverNonce...))
+	if err := rsa.VerifyPKCS1v15(serverCert.PublicKey.(*rsa.PublicKey), crypto.SHA384, signed[:], proof[certEnd:]); err != nil {
+		t.Fatalf("the server's signature: %v", err)
+	}
 
 	sig := signAgent(agentKey, webHash, serverNonce, agentNonce)
 	agentVerify := make([]byte, 4+len(agentCert)+len(sig))
@@ -240,9 +252,15 @@ func TestAgentHandshakeInterop(t *testing.T) {
 	}
 }
 
+// The agent MeshCentral ships for 64-bit Linux, from the release of
+// Ylianst/MeshAgent that MeshCentral's agents/agent-defaults.json names.
+const (
+	meshAgentURL    = "https://github.com/Ylianst/MeshAgent/releases/download/legacy-1.2.6/meshagent_x86-64"
+	meshAgentSHA256 = "891da8d32d0fbfec933b7ca5aa64b27650c05531a772f993601f20ae7c2c0a3b"
+)
+
 func downloadMeshAgentLinux64(dest string) error {
-	url := "https://raw.githubusercontent.com/Ylianst/MeshCentral/master/agents/meshagent_x86-64"
-	resp, err := http.Get(url)
+	resp, err := http.Get(meshAgentURL)
 	if err != nil {
 		return err
 	}
@@ -250,14 +268,14 @@ func downloadMeshAgentLinux64(dest string) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download meshagent: status %d", resp.StatusCode)
 	}
-	data, err := io.ReadAll(resp.Body)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(dest, data, 0700); err != nil {
-		return err
+	if sum := fmt.Sprintf("%x", sha256.Sum256(data)); sum != meshAgentSHA256 {
+		return fmt.Errorf("download meshagent: SHA-256 %s, want %s", sum, meshAgentSHA256)
 	}
-	return nil
+	return os.WriteFile(dest, data, 0700)
 }
 
 func copyFile(src, dst string) error {

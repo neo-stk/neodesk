@@ -21,11 +21,14 @@ type sessionCallerAnswer struct {
 }
 
 // sessionCaller answers POST /api/nd/session/caller with the body
-// {session, secret}: a NeoDesk app let a relayed caller in with the
-// device's password (the one the console stored, or one typed) and asks
-// who it is, to name the person in its connection bar instead of
-// "Someone unknown" (#673). Unlike /api/nd/unattended/caller it lets
-// nobody in and checks no rule: the caller is in already. The server
+// {session, secret, prompt}: a NeoDesk app let a relayed caller in with
+// the device's password (the one the console stored, or one typed) and
+// asks who it is, to name the person in its connection bar instead of
+// "Someone unknown" (#673). With prompt the caller isn't in yet: the app
+// is about to ask the person at the computer for Allow and names who
+// asks (#1184), so the account also needs Connect to devices and has to
+// see the device (no_permission). Unlike /api/nd/unattended/caller it
+// lets nobody in and checks no rule. The server
 // names the account that opened the live relay session to the token's
 // device from the browser viewer of a console session or NeoDesk Desktop
 // signed in to NeoDesk, over HTTPS, in the session's first minute, once
@@ -39,6 +42,7 @@ func (h *handlers) sessionCaller(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Session string `json:"session"`
 		Secret  string `json:"secret"`
+		Prompt  bool   `json:"prompt"`
 	}
 	if err := kit.Bind(r, &body); err != nil {
 		appFail(w, r, http.StatusBadRequest, "invalid_body", "")
@@ -81,6 +85,18 @@ func (h *handlers) sessionCaller(w http.ResponseWriter, r *http.Request) {
 	if acct == nil || acct.Disabled.True() {
 		notConfirmed("no_account")
 		return
+	}
+	if body.Prompt {
+		may, err := h.mayConnect(ctx, account, acct.Username, acct.Role.String, device)
+		if err != nil {
+			h.log.Error("Session caller permission:", err)
+			appFail(w, r, http.StatusInternalServerError, "server_error", "")
+			return
+		}
+		if !may {
+			notConfirmed("no_permission")
+			return
+		}
 	}
 	kit.JSON(w, r, http.StatusOK, sessionCallerAnswer{
 		Success: true, Confirmed: true, DeviceID: device, Session: relaySession,

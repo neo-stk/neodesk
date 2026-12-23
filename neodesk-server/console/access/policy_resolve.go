@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 )
 
 // PolicyUser is the account a policy is resolved for.
@@ -50,6 +52,33 @@ func (s *Service) roleCeiling(ctx context.Context, role string) (map[string]Leve
 	return ceilingFor(permissions), nil
 }
 
+// accountCeiling is roleCeiling for an account: an owner or admin of an
+// organization whose role holds device.fields_edit reads the Organizations
+// section whatever its role gives there, because it defines the device
+// fields on its organization's page. The section's routes still ask their
+// own permissions, and a stored row can lower the level as for any section.
+func (s *Service) accountCeiling(ctx context.Context, user PolicyUser) (map[string]Level, error) {
+	ceiling, err := s.roleCeiling(ctx, user.Role)
+	if err != nil || user.ID == 0 || user.Role == "" || ceiling["organizations"] != LevelNone {
+		return ceiling, err
+	}
+	edits, err := s.RoleHasEffectivePermission(ctx, user.Role, devicefields.PermEdit)
+	if err != nil {
+		return nil, err
+	}
+	if edits && s.data.managesOrganization(ctx, user.ID) {
+		ceiling["organizations"] = LevelRead
+	}
+	return ceiling, nil
+}
+
+// managesOrganization reports whether the account is an owner or admin of
+// an organization.
+func (s *Service) managesOrganization(ctx context.Context, userID int64) bool {
+	_, managed := devicefields.Memberships(ctx, s.db, userID, "")
+	return len(managed) > 0
+}
+
 // subjectCeiling returns the ceiling an account's saved policy is capped
 // at: its role's (an id that names no account counts as a viewer); a role
 // the server does not know reaches none anywhere.
@@ -58,11 +87,10 @@ func (s *Service) subjectCeiling(ctx context.Context, subjectID string) (map[str
 	if err != nil {
 		return nil, err
 	}
-	role := ""
-	if user != nil {
-		role = user.Role
+	if user == nil {
+		user = &PolicyUser{}
 	}
-	ceiling, err := s.roleCeiling(ctx, role)
+	ceiling, err := s.accountCeiling(ctx, *user)
 	var unknown *RoleError
 	if errors.As(err, &unknown) && unknown.Status == http.StatusBadRequest {
 		return ceilingFor(PermissionSet{}), nil
@@ -246,7 +274,7 @@ func (s *Service) resolveForUser(ctx context.Context, user PolicyUser, without s
 	if user.ID == 0 {
 		return nil, &StatusError{Status: 404, Message: "User not found"}
 	}
-	ceiling, err := s.roleCeiling(ctx, user.Role)
+	ceiling, err := s.accountCeiling(ctx, user)
 	if err != nil {
 		return nil, err
 	}

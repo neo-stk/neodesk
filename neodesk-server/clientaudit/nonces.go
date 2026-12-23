@@ -2,17 +2,26 @@ package clientaudit
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"log"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 )
 
 // The client gives every report a nonce and posts it again, with the same
 // nonce, after a transport error, a 5xx or a 2xx with an error body (its
 // post_audit_async, for at most two minutes). When the first post was
 // stored but its answer got lost, the retry must not store the report a
-// second time (#914). Nonces remembers the nonces of the reports a
-// listener takes; each listener keeps one.
+// second time (#914). Nonces remembers the nonces of the reports taken.
+// The API server and the console of one process share one, and the
+// instances of an installation share what they remember through the KV
+// (Share), so a retry is dropped wherever it lands (#1137).
 //
 // A nonce is first claimed (pending) while its report is written, and
 // committed once the write succeeded; only a committed nonce answers a
@@ -36,6 +45,19 @@ const NonceWait = 5 * time.Second
 // the limit holds only while more than maxNonces reports arrive within
 // NonceWindow.
 const maxNonces = 100_000
+
+// pendingFor is how long the shared store holds a nonce whose report is
+// being written. An instance that stops in the middle leaves it; a retry
+// after that stores the report.
+const pendingFor = time.Minute
+
+// sharedEvery is how often a retry looks whether another instance has
+// written its report.
+const sharedEvery = 200 * time.Millisecond
+
+// storedValue marks a nonce in the shared store whose report is stored; a
+// pending one has its claim's own token.
+const storedValue = "stored"
 
 // maxNonceWaiters bounds the requests that wait for another request's
 // claim at once; past it a duplicate gets the retryable answer at once
@@ -81,6 +103,8 @@ type Nonces struct {
 	// most maxWaiters
 	waiting    int
 	maxWaiters int
+	// kv is the store the instances share, nil for one instance
+	kv cluster.KV
 }
 
 // NewNonces returns an empty memory.
@@ -88,16 +112,28 @@ func NewNonces() *Nonces {
 	return &Nonces{seen: map[string]*nonceEntry{}, now: time.Now, wait: NonceWait, max: maxNonces, maxWaiters: maxNonceWaiters}
 }
 
+// Share makes the memory one with those of the other instances that use
+// kv; nil keeps it to this process. Call it before the server serves.
+func (n *Nonces) Share(kv cluster.KV) { n.kv = kv }
+
 // Claim is one request's hold on a nonce. The zero Claim holds nothing:
 // Commit and Release do nothing.
 type Claim struct {
 	n   *Nonces
 	key string
 	id  uint64
+	// token is the claim's value in the shared store, "" when it holds
+	// nothing there
+	token string
 }
 
 func nonceKey(path, hostID, nonce string) string {
 	return path + "\x00" + hostID + "\x00" + nonce
+}
+
+func sharedKey(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return "audit:nonce:" + hex.EncodeToString(sum[:])
 }
 
 // expire drops the committed nonces older than NonceWindow. It visits only
@@ -120,11 +156,59 @@ func (n *Nonces) expire(now time.Time) {
 
 // Claim takes the nonce of a report `path` from `hostID` before it is
 // written. Take comes with a Claim to Commit after the write and Release
-// otherwise (a deferred Release after Commit does nothing).
+// otherwise (a deferred Release after Commit does nothing). A shared store
+// that doesn't answer refuses no report: the claim then holds in this
+// process only.
 func (n *Nonces) Claim(ctx context.Context, path, hostID, nonce string) (Claim, Outcome) {
 	if n == nil {
 		return Claim{}, Take
 	}
+	c, outcome := n.claimHere(ctx, path, hostID, nonce)
+	if n.kv == nil || c.n == nil {
+		return c, outcome
+	}
+	switch outcome = n.claimShared(ctx, &c); outcome {
+	case Stored:
+		c.commitHere()
+		return Claim{}, Stored
+	case Busy:
+		c.releaseHere()
+		return Claim{}, Busy
+	}
+	return c, Take
+}
+
+// claimShared takes the nonce c holds here in the shared store too.
+func (n *Nonces) claimShared(ctx context.Context, c *Claim) Outcome {
+	token := uuid.NewString()
+	until := time.Now().Add(n.wait)
+	for {
+		current, set, err := n.kv.SetNX(ctx, sharedKey(c.key), token, pendingFor)
+		switch {
+		case ctx.Err() != nil:
+			// The store may have taken it without telling
+			_ = n.kv.DelIf(context.WithoutCancel(ctx), sharedKey(c.key), token)
+			return Busy
+		case err != nil:
+			return Take
+		case set:
+			c.token = token
+			return Take
+		case current == storedValue:
+			return Stored
+		case time.Now().After(until):
+			return Busy
+		}
+		select {
+		case <-ctx.Done():
+			return Busy
+		case <-time.After(sharedEvery):
+		}
+	}
+}
+
+// claimHere is Claim within this process.
+func (n *Nonces) claimHere(ctx context.Context, path, hostID, nonce string) (Claim, Outcome) {
 	nonce = strings.TrimSpace(nonce)
 	if nonce == "" || len(nonce) > 128 {
 		return Claim{}, Take
@@ -181,8 +265,18 @@ func (n *Nonces) Claim(ctx context.Context, path, hostID, nonce string) (Claim, 
 	}
 }
 
-// Commit marks the claimed nonce as stored, from now on for NonceWindow.
+// Commit marks the claimed nonce as stored, from now on for NonceWindow,
+// here and in the shared store.
 func (c Claim) Commit() {
+	if c.token != "" {
+		if err := c.n.kv.Set(context.Background(), sharedKey(c.key), storedValue, NonceWindow); err != nil {
+			log.Printf("[audit] the shared store doesn't know that a device's report is stored; a retry on another instance after a minute stores it again: %v", err)
+		}
+	}
+	c.commitHere()
+}
+
+func (c Claim) commitHere() {
 	if c.n == nil {
 		return
 	}
@@ -201,6 +295,14 @@ func (c Claim) Commit() {
 // Release gives up a claim whose report was not stored, so a retry stores
 // it. It removes only this claim, and only while it is pending.
 func (c Claim) Release() {
+	if c.token != "" {
+		// Its token is gone from the store once the report is committed
+		_ = c.n.kv.DelIf(context.Background(), sharedKey(c.key), c.token)
+	}
+	c.releaseHere()
+}
+
+func (c Claim) releaseHere() {
 	if c.n == nil {
 		return
 	}

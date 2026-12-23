@@ -227,6 +227,31 @@ func TestUnknownAuditActionGoesOut(t *testing.T) {
 	}
 }
 
+// An action of the server events, as their feed sends it, has no place in
+// the hash chain, reaches its own rule and has the sample's fields (#973).
+func TestAServerEventReachesItsRule(t *testing.T) {
+	user, details := int64(7), "actor=olga; target=node-1"
+	ev := auditEvent(integrations.AuditEntry, "blocklist_add", true, false, nil)
+	ev.Data["audit"] = integrations.AuditData{ID: 3, Log: integrations.ServerEventsLog, Action: "blocklist_add", Details: &details,
+		CreatedAt: "2026-12-05T10:15:00.123000Z", UserID: &user, Username: "olga"}
+	b := mustEncode(t, queued(t, ev), input())
+	row, _ := catalogue.Lookup(catalogue.AuditAction, "blocklist_add")
+	if got, err := catalogue.Reach(b); err != nil || got != row.Offset {
+		t.Errorf("reaches %d (%v), want %d", got, err, row.Offset)
+	}
+	v, sample := leaves(t, b), leaves(t, catalogue.Sample(row))
+	for p := range sample {
+		if _, ok := v[p]; !ok {
+			t.Errorf("the line lacks %s", p)
+		}
+	}
+	for p := range v {
+		if _, ok := sample[p]; !ok {
+			t.Errorf("the sample lacks %s", p)
+		}
+	}
+}
+
 // Severity: the alert's own where the event has one, the rule's level
 // otherwise; an acknowledgement stays at its level.
 func TestSeverity(t *testing.T) {

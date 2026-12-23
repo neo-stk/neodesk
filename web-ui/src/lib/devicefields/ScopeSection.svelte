@@ -1,6 +1,6 @@
 <!--
-  The fields of one scope under Settings › Device fields: the server's, or
-  one organization's. Each field in its order with its name, key, type and
+  The fields of one scope: the server's or one organization's under
+  Settings › Device fields, or the organization's on its own page. Each field in its order with its name, key, type and
   rules; Move up and Move down save the order at once, Change opens the
   editor (FieldSheet), Delete asks first and names how many devices have a
   value of the field (GET /api/device-fields/{id} counts them). A scope
@@ -36,6 +36,8 @@
 		/** '' for the server's fields */
 		orgId: string;
 		title: string;
+		/** The scope's name in the editor's title, when the section's title is another */
+		scopeName?: string;
 		description: string;
 		list: FieldList;
 		keeperNames?: Record<string, string>;
@@ -46,7 +48,18 @@
 		more?: Snippet;
 	}
 
-	let { id, orgId, title, description, list, keeperNames = {}, onchange, onreload, more }: Props = $props();
+	let {
+		id,
+		orgId,
+		title,
+		scopeName = title,
+		description,
+		list,
+		keeperNames = {},
+		onchange,
+		onreload,
+		more
+	}: Props = $props();
 
 	const fields = $derived(list.fields.filter((f) => f.org_id === orgId));
 	const full = $derived(fields.length >= list.limits.fields);
@@ -236,7 +249,8 @@
 	<FieldSheet
 		field={editing.field}
 		{orgId}
-		scopeName={title}
+		{scopeName}
+		canOpen={list.seesRestricted}
 		limits={list.limits}
 		taken={takenKeys(list.fields, orgId)}
 		onclose={() => (editing = null)}

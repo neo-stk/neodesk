@@ -39080,7 +39080,7 @@
    "get": {
     "operationId": "organizationsList",
     "summary": "List organizations",
-    "description": "Lists every organization: the console calls the server API with its own key, so the account does not have to be a member. The console passes the call on to the server API with its own key and answers what it said, errors as {\"error\": \"...\"}.",
+    "description": "Lists the organizations the account reaches: every one for the server-level roles, its own for the rest. An owner or admin of an organization who has device.fields_edit but not user.view gets the ones they manage, without their settings. The console passes the call on to the server API with its own key and answers what it said, errors as {\"error\": \"...\"}.",
     "tags": [
      "organizations"
     ],
@@ -110625,6 +110625,13 @@
             "can_manage_server": {
              "type": "boolean"
             },
+            "managed_orgs": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Organizations whose fields the account defines as their owner or admin"
+            },
             "sees_restricted": {
              "type": "boolean"
             },
@@ -110683,7 +110690,7 @@
    "post": {
     "operationId": "deviceFieldsCreate",
     "summary": "Add a device field for the whole server or one organization",
-    "description": "At most 50 fields for the server and 50 per organization. Server fields need a server-level role; an organization's owners and admins add its fields. Writes device_field_created to the audit log.",
+    "description": "At most 50 fields for the server and 50 per organization. The server's fields need an admin role or server.config beside device.fields_edit; an organization's owners and admins add its fields with device.fields_edit alone. Writes device_field_created to the audit log.",
     "tags": [
      "device-fields"
     ],
@@ -111230,7 +111237,7 @@
    "patch": {
     "operationId": "deviceFieldsChange",
     "summary": "Change a device field",
-    "description": "A new type, one value instead of several, or a value taken off a choice list must fit every stored value; otherwise nothing changes. A renamed choice is renamed on every device. Writes device_field_changed to the audit log.",
+    "description": "The accounts that may add a field in its place may change it. Only an account with device.fields_restricted takes restricted off a field. A new type, one value instead of several, or a value taken off a choice list must fit every stored value; otherwise nothing changes. A renamed choice is renamed on every device. Writes device_field_changed to the audit log.",
     "tags": [
      "device-fields"
     ],
