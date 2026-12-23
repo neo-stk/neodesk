@@ -78,8 +78,14 @@ func TestAuthorizerOnBackfilledOwnership(t *testing.T) {
 			check("held device in "+org, in(op, org), tenant.Request{OrganizationID: org, Permission: "device.view", DeviceID: "held-device"}, tenant.ErrDenied)
 		}
 		check("proof for another organization", in(op, "org-a"), tenant.Request{OrganizationID: "org-b", Permission: tenant.PermOrgView}, tenant.ErrDenied)
-		check("organization role in its own organization", in(op, "org-b"), tenant.Request{OrganizationID: "org-b", Permission: "org.manage_users"}, nil)
-		check("organization role elsewhere", in(op, "org-a"), tenant.Request{OrganizationID: "org-a", Permission: "org.manage_users"}, tenant.ErrDenied)
+		// op is an admin of org-b: that role gives no permission of its own, in
+		// org-b or elsewhere, and op keeps what its installation role gives there
+		for _, org := range []string{"org-a", "org-b"} {
+			for _, permission := range []string{"org.manage_users", "user.view"} {
+				check("organization admin asks "+permission+" in "+org, in(op, org), tenant.Request{OrganizationID: org, Permission: permission}, tenant.ErrDenied)
+			}
+		}
+		check("installation role of an organization admin", in(op, "org-b"), tenant.Request{OrganizationID: "org-b", Permission: "device.connect", DeviceID: "b-device"}, nil)
 		check("permission the role lacks", in(viewer, "org-a"), tenant.Request{OrganizationID: "org-a", Permission: "device.connect", DeviceID: "a-device"}, tenant.ErrDenied)
 		check("no membership", in(viewer, "org-b"), tenant.Request{OrganizationID: "org-b", Permission: tenant.PermOrgView}, tenant.ErrDenied)
 		check("platform permission through a tenant role", in(boss, "org-a"), tenant.Request{OrganizationID: "org-a", Permission: "server.config"}, tenant.ErrDenied)
