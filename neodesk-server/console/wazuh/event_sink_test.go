@@ -390,6 +390,57 @@ func TestEventOrganizationAndFields(t *testing.T) {
 	})
 }
 
+// Each organization's connection gets the events of a device that is in
+// both organizations, and its line names its own.
+func TestADeviceInTwoOrganizationsReachesBothConnections(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		s := testService(t, db)
+		s.o.DataDir = t.TempDir()
+		t.Cleanup(s.closeEventFile)
+		ctx := t.Context()
+		q := eventQueue(t, s)
+		if _, err := db.Exec(ctx, `INSERT INTO organizations (id, name, slug) VALUES ('acme', 'Acme', 'acme'), ('other', 'Other', 'other')`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO org_devices (org_id, device_id) VALUES ('other', 'B'), ('acme', 'B')`); err != nil {
+			t.Fatal(err)
+		}
+		udp, err := net.ListenPacket("udp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer udp.Close()
+		for org, in := range map[string]EventInput{
+			"acme":  {Enabled: ptr(true), Mode: ptr(ModeSyslog), SyslogAddress: ptr("udp://" + udp.LocalAddr().String())},
+			"other": {Enabled: ptr(true)},
+		} {
+			c, err := s.Create(ctx, Input{Name: ptr(org), Scope: ptr(ScopeOrganization), OrgID: ptr(org), APIURL: ptr("https://manager.example")}, "test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			setEvents(t, s, c.ID, in)
+		}
+		q.Emit(ctx, integrations.Event{Type: integrations.DeviceOnline, Device: &integrations.Device{ID: "B"}})
+		q.Step(ctx, nil, nil)
+		lines := readEventFile(t, s.o.DataDir)
+		if len(lines) != 1 {
+			t.Fatalf("the connection of Other wrote %v", lines)
+		}
+		if org := checkedFields(t, lines[0])["org"]; !reflect.DeepEqual(org, map[string]any{"id": "other", "name": "Other"}) {
+			t.Errorf("the line of Other names %v", org)
+		}
+		_ = udp.SetReadDeadline(time.Now().Add(10 * time.Second))
+		buf := make([]byte, 64<<10)
+		n, _, err := udp.ReadFrom(buf)
+		if err != nil {
+			t.Fatal("the connection of Acme sent nothing:", err)
+		}
+		if msg := string(buf[:n]); !strings.Contains(msg, `"org":{"id":"acme","name":"Acme"}`) || strings.Contains(msg, "ther") {
+			t.Errorf("the message of Acme: %s", msg)
+		}
+	})
+}
+
 func TestEventAPIBoundsTheEchoedBatchSize(t *testing.T) {
 	s := testService(t, nil)
 	f := newFake(t)
