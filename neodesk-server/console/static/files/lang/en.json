@@ -12611,7 +12611,8 @@
         "unlink_help": "The link ends. NeoDesk stops suggesting this pair and refuses the same proof from the device or NeoDesk until the proof changes. The device’s kept Wazuh fields are cleared by the next sync.",
         "unlink_named": "Unlink {agent}",
         "unlink_title": "Unlink {name} from its device?",
-        "unlinked": "Unlinked"
+        "unlinked": "Unlinked",
+        "preset_outdated": "Wazuh agent outdated"
     },
     "wazuh_alerts": {
         "about_neodesk": "About NeoDesk events",

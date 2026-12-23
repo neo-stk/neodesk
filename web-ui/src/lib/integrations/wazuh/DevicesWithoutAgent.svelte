@@ -1,35 +1,33 @@
+<!--
+  The devices of a connection that no Wazuh agent is linked to, a page at
+  a time from the server (devices-without-agent; device.view).
+-->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Device } from '#lib/api/devices.ts';
-	import type { Connection } from '#lib/api/wazuh.ts';
-	import { deviceName } from '#lib/devices/model.ts';
+	import { listDevicesWithoutAgent, type Connection, type DevicesWithoutAgent } from '#lib/api/wazuh.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import Table from '#lib/ui/Table.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import AgentPager from './AgentPager.svelte';
 	import { agentPageSize } from './agents.ts';
-	import { linkedDeviceIds, listScopedDevices } from './scoped-devices.ts';
+
+	type Row = DevicesWithoutAgent['devices'][number];
 
 	let { connection }: { connection: Connection } = $props();
-	let devices = $state.raw<Device[]>();
+	let list = $state.raw<DevicesWithoutAgent>();
 	let error = $state('');
 	let offset = $state(0);
 	let reload = $state(0);
-	const rows = $derived(devices?.slice(offset, offset + agentPageSize) ?? []);
-	const columns = $derived<Column<Device>[]>([
+	const columns = $derived<Column<Row>[]>([
 		{ id: 'name', label: t('wazuh_agents.device'), cell: name, primary: true }
 	]);
 
-	async function load(conn: Connection, signal: AbortSignal) {
+	async function load(id: string, from: number, signal: AbortSignal) {
 		error = '';
 		try {
-			const [rows, linked] = await Promise.all([
-				listScopedDevices(conn, signal),
-				linkedDeviceIds(conn.id, signal)
-			]);
-			if (signal.aborted) return;
-			devices = rows.filter((row) => !linked.has(row.id));
+			const page = await listDevicesWithoutAgent(id, { offset: from, limit: agentPageSize }, signal);
+			if (!signal.aborted) list = page;
 		} catch (err) {
 			if (!signal.aborted) error = err instanceof Error ? err.message : t('errors.server_error');
 		}
@@ -37,32 +35,33 @@
 
 	$effect(() => {
 		void reload;
-		const conn = connection;
+		const id = connection.id;
+		const from = offset;
 		const request = new AbortController();
-		untrack(() => void load(conn, request.signal));
+		untrack(() => void load(id, from, request.signal));
 		return () => request.abort();
 	});
 </script>
 
-{#snippet name(row: Device)}
-	<a href={link(`/devices?open=${encodeURIComponent(row.id)}`)}>{deviceName(row) || row.id}</a>
-	{#if deviceName(row)}
-		<code>{row.id}</code>{/if}
+{#snippet name(row: Row)}
+	<a href={link(`/devices?open=${encodeURIComponent(row.device_id)}`)}>{row.device_name || row.device_id}</a>
+	{#if row.device_name}
+		<code>{row.device_id}</code>{/if}
 {/snippet}
 
 <Table
-	{rows}
+	rows={list?.devices ?? []}
 	{columns}
-	key={(row) => row.id}
+	key={(row) => row.device_id}
 	label={t('wazuh_agents.coverage_without_agent')}
-	loading={!devices && !error}
+	loading={!list && !error}
 	error={error || null}
 	onretry={() => (reload += 1)}
 	emptyText={t('wazuh_agents.devices_empty')}
 />
 <AgentPager
 	{offset}
-	count={rows.length}
-	total={devices?.length ?? 0}
+	count={list?.devices.length ?? 0}
+	total={list?.total_count ?? 0}
 	onpage={(direction) => (offset += direction * agentPageSize)}
 />

@@ -29,13 +29,13 @@ describe('Wazuh agents', () => {
 		expect(panelTabs({ ...device, soft_deleted: true }, canRead, false, true)).not.toContain('security');
 	});
 
-	it('offers the coverage widget only with sync and both route permissions', () => {
+	it('offers the coverage widget with the agent sync on to accounts that see security data', () => {
 		const board = defaultBoard('Overview');
 		const hasWidget = (permissions: (permission: string) => boolean, available: boolean) =>
 			addable(board, permissions, available).some((kind) => kind.type === 'wazuh-coverage');
 		expect(hasWidget(() => true, true)).toBe(true);
 		expect(hasWidget(() => true, false)).toBe(false);
-		expect(hasWidget(canRead, true)).toBe(false);
+		expect(hasWidget(canRead, true)).toBe(true);
 		expect(hasWidget((permission) => permission === 'server.config', true)).toBe(false);
 	});
 

@@ -12690,7 +12690,8 @@
     "unlink_help": "Asocierea se elimină. NeoDesk nu mai sugerează această pereche și refuză aceeași dovadă de la dispozitiv sau de la NeoDesk până când dovada se schimbă. Câmpurile Wazuh menținute pentru dispozitiv se golesc cel târziu la următoarea sincronizare.",
     "unlink_named": "Eliminați asocierea pentru {agent}",
     "unlink_title": "Deconectați {name} de la dispozitivul său?",
-    "unlinked": "Deconectat"
+    "unlinked": "Deconectat",
+    "preset_outdated": "Agent Wazuh învechit"
   },
   "wazuh_alerts": {
     "about_neodesk": "Despre evenimente NeoDesk",

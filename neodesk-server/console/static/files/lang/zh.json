@@ -12611,7 +12611,8 @@
     "unlink_help": "关联将被解除。NeoDesk 不再建议这一组合，并拒绝设备或 NeoDesk 提交的同一证据，直至证据发生变化。该设备上由连接维护的 Wazuh 字段最迟会在下次同步时清除。",
     "unlink_named": "解除 {agent} 的关联",
     "unlink_title": "取消 {name} 与其设备的链接？",
-    "unlinked": "未链接"
+    "unlinked": "未链接",
+    "preset_outdated": "Wazuh 代理版本过旧"
   },
   "wazuh_alerts": {
     "about_neodesk": "关于 NeoDesk 事件",

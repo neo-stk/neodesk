@@ -71,12 +71,12 @@ describe('Wazuh device state', () => {
 
 	it('maps selected device fields and discloses only newly added fields the server names', () => {
 		expect(fieldChanges([], ['agents'], visible)).toEqual({
-			add: ['wazuh_agent', 'wazuh_agent_version'],
+			add: ['wazuh_agent', 'wazuh_agent_version', 'wazuh_agent_outdated'],
 			release: [],
 			disclosed: []
 		});
 		expect(fieldChanges(['wazuh_agent', 'wazuh_sca_score'], ['agents', 'sca', 'serial'], visible)).toEqual({
-			add: ['wazuh_agent_version', 'wazuh_serial_number'],
+			add: ['wazuh_agent_version', 'wazuh_agent_outdated', 'wazuh_serial_number'],
 			release: [],
 			disclosed: ['wazuh_serial_number']
 		});

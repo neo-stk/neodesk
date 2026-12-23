@@ -3,6 +3,7 @@ import {
 	type AgentCoverage,
 	type AgentFilters,
 	type Connection,
+	type DeviceCoverage,
 	listConnections,
 	type SuggestionOutcome,
 	type SuggestionPair
@@ -73,6 +74,16 @@ export function coverageItems(c: AgentCoverage) {
 }
 
 export type CoverageItem = keyof ReturnType<typeof coverageItems>;
+
+/** The counts the coverage widget shows of the devices an account may see */
+export function deviceCounts(c: DeviceCoverage): Partial<Record<CoverageItem, number>> {
+	return {
+		linked: c.linked_count,
+		without_agent: c.without_agent_count,
+		disconnected: c.disconnected_count,
+		outdated: c.outdated_count
+	};
+}
 
 /**
  * A count sentence split at its number, so a widget can set the number

@@ -12617,7 +12617,8 @@
     "unlink_help": "Koblingen fjernes. NeoDesk slutter å foreslå dette paret og avviser det samme beviset fra enheten eller NeoDesk til beviset endres. Enhetens vedlikeholdte Wazuh-felt tømmes senest ved neste synkronisering.",
     "unlink_named": "Fjern koblingen til {agent}",
     "unlink_title": "Vil du fjerne koblingen til {name} fra enheten?",
-    "unlinked": "Ikke koblet"
+    "unlinked": "Ikke koblet",
+    "preset_outdated": "Wazuh-agent utdatert"
   },
   "wazuh_alerts": {
     "about_neodesk": "Om NeoDesk-hendelser",

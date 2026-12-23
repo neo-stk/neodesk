@@ -12684,7 +12684,8 @@
     "unlink_help": "Propojení se zruší. NeoDesk přestane tuto dvojici navrhovat a odmítne stejný doklad o propojení od zařízení nebo NeoDesku, dokud se nezmění. Pole Wazuh spravovaná pro zařízení se vyprázdní nejpozději při příští synchronizaci.",
     "unlink_named": "Zrušit propojení agenta {agent}",
     "unlink_title": "Odpojit {name} od jeho zařízení?",
-    "unlinked": "Odpojeno"
+    "unlinked": "Odpojeno",
+    "preset_outdated": "Agent Wazuh zastaralý"
   },
   "wazuh_alerts": {
     "about_neodesk": "O událostech NeoDesk",

@@ -12611,7 +12611,8 @@
     "unlink_help": "El vínculo se elimina. NeoDesk deja de sugerir este par y rechaza la misma prueba del dispositivo o de NeoDesk hasta que cambie. Los campos de Wazuh mantenidos para el dispositivo se vacían como tarde en la próxima sincronización.",
     "unlink_named": "Desvincular {agent}",
     "unlink_title": "¿Desvincular {name} de su dispositivo?",
-    "unlinked": "Desvinculado"
+    "unlinked": "Desvinculado",
+    "preset_outdated": "Agente de Wazuh desactualizado"
   },
   "wazuh_alerts": {
     "about_neodesk": "Sobre eventos de NeoDesk",

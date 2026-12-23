@@ -12617,7 +12617,8 @@
     "unlink_help": "Linkitys poistetaan. NeoDesk ei enää ehdota tätä paria ja hylkää saman laitteelta tai NeoDeskiltä saadun vahvistustiedon, kunnes tieto muuttuu. Laitteen ylläpidetyt Wazuh-kentät tyhjennetään viimeistään seuraavassa synkronoinnissa.",
     "unlink_named": "Poista agentin {agent} linkitys",
     "unlink_title": "Poistetaanko {name}:n linkitys laitteestaan?",
-    "unlinked": "Ei linkitetty"
+    "unlinked": "Ei linkitetty",
+    "preset_outdated": "Wazuh-agentti vanhentunut"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk-tapahtumista",

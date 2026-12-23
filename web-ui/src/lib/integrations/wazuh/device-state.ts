@@ -63,7 +63,7 @@ export function inventoryCounts(
 }
 
 export const fieldChoices = {
-	agents: ['wazuh_agent', 'wazuh_agent_version'],
+	agents: ['wazuh_agent', 'wazuh_agent_version', 'wazuh_agent_outdated'],
 	critical: ['wazuh_critical_vulnerabilities'],
 	high: ['wazuh_high_vulnerabilities'],
 	sca: ['wazuh_sca_score'],
@@ -104,6 +104,7 @@ export function fieldChanges(
 export const fieldLabelKeys: Record<string, string> = {
 	wazuh_agent: 'wazuh_agents.agent',
 	wazuh_agent_version: 'wazuh_state.field_agent_version',
+	wazuh_agent_outdated: 'wazuh_agents.preset_outdated',
 	wazuh_critical_vulnerabilities: 'wazuh_state.field_critical',
 	wazuh_high_vulnerabilities: 'wazuh_state.field_high',
 	wazuh_sca_score: 'wazuh_state.field_sca',

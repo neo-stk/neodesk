@@ -440,6 +440,7 @@ console-http	GET /api/integrations/wazuh/connections/{id}/agents	console/routes/
 console-http	GET /api/integrations/wazuh/connections/{id}/agents/{agent}	console/routes/wazuh/agents.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/alert-import	console/routes/wazuh/alerts.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/coverage	console/routes/wazuh/agents.go	tenant-resource
+console-http	GET /api/integrations/wazuh/connections/{id}/devices-without-agent	console/routes/wazuh/agents.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/events	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/events/deliveries	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/events/deliveries/{deliveryId}	console/routes/wazuh/routes.go	tenant-resource
@@ -449,6 +450,7 @@ console-http	GET /api/integrations/wazuh/connections/{id}/rollout	console/routes
 console-http	GET /api/integrations/wazuh/connections/{id}/rollout/devices	console/routes/wazuh/rollout.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/sca-policy	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/suggestions	console/routes/wazuh/agents.go	tenant-resource
+console-http	GET /api/integrations/wazuh/coverage	console/routes/wazuh/agents.go	device
 console-http	GET /api/integrations/wazuh/most-vulnerable	console/routes/wazuh/state.go	device
 console-http	GET /api/integrations/wazuh/roles	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/inventory	console/routes/inventory/routes.go	device

@@ -112,6 +112,7 @@ export function problemText(p: DraftProblem | undefined, limits: Limits): string
 const wazuhLabels: Record<string, [string, string]> = {
 	wazuh_agent: ['Wazuh agent', 'wazuh_agents.agent'],
 	wazuh_agent_version: ['Wazuh agent version', 'wazuh_agents.field_agent_version'],
+	wazuh_agent_outdated: ['Wazuh agent outdated', 'wazuh_agents.preset_outdated'],
 	wazuh_critical_vulnerabilities: ['Critical vulnerabilities', 'wazuh_agents.field_critical_vulnerabilities'],
 	wazuh_high_vulnerabilities: ['High vulnerabilities', 'wazuh_agents.field_high_vulnerabilities'],
 	wazuh_sca_score: ['SCA score', 'wazuh_agents.field_sca_score'],

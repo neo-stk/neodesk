@@ -10088,6 +10088,10 @@
              "type": "boolean",
              "description": "True when the account can use the Wazuh agent list presets."
             },
+            "wazuh_outdated_preset": {
+             "type": "boolean",
+             "description": "True when the account can use the preset for outdated agents: an active connection keeps the field wazuh_agent_outdated."
+            },
             "wazuh_rollout": {
              "type": "boolean",
              "description": "Some device carries wazuh_rollout_state: the list can be filtered by it"
@@ -24055,6 +24059,138 @@
     ],
     "x-permission": "server.config or wazuh.manage",
     "x-command": "neodesk wazuh coverage"
+   }
+  },
+  "/api/integrations/wazuh/connections/{id}/devices-without-agent": {
+   "get": {
+    "operationId": "wazuhDevicesWithoutAgent",
+    "summary": "List the devices without an agent",
+    "description": "The devices the connection sees that no agent of it is linked to, by name, a page at a time. Only devices the account may see.",
+    "tags": [
+     "wazuh"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The connection's ID (see wazuh list)",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "search",
+      "in": "query",
+      "description": "Only devices whose ID or name contains this",
+      "schema": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "description": "Skip this many",
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "description": "How many, at most 500",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 500,
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/WazuhDevicesWithoutAgent"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A value of the query is not valid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "description": "There is no such connection",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "Something failed on the server (the text of errors.server_error)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Wazuh connections are not available on this server",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config or wazuh.manage, and device.view",
+    "x-command": "neodesk wazuh devices-without-agent"
    }
   },
   "/api/integrations/wazuh/connections/{id}/rollout": {
@@ -113228,6 +113364,79 @@
     "x-command": "neodesk wazuh most-vulnerable"
    }
   },
+  "/api/integrations/wazuh/coverage": {
+   "get": {
+    "operationId": "wazuhDeviceCoverage",
+    "summary": "Count devices by their Wazuh agent",
+    "description": "Counts the devices the account may see that a connection with the agent sync on serves: with an agent, without one, with a disconnected agent and with one older than its manager. A device several connections serve counts once. The counts are up to a minute old.",
+    "tags": [
+     "wazuh"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "Standard success answer",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/WazuhDeviceCoverage"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "The read failed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Wazuh connections are unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "device.security_view",
+    "x-command": "neodesk wazuh device-coverage"
+   }
+  },
   "/api/integrations/wazuh/alert-levels": {
    "get": {
     "operationId": "wazuhAlertLevels",
@@ -122120,6 +122329,7 @@
        "enum": [
         "no_agent",
         "disconnected",
+        "outdated",
         "critical"
        ]
       },
@@ -132297,6 +132507,81 @@
      "medium_count",
      "high_count",
      "critical_count"
+    ]
+   },
+   "WazuhDeviceCoverage": {
+    "type": "object",
+    "properties": {
+     "device_count": {
+      "type": "integer",
+      "description": "Devices the connections see, of those the account may see"
+     },
+     "linked_count": {
+      "type": "integer",
+      "description": "Of them, devices with a linked agent"
+     },
+     "without_agent_count": {
+      "type": "integer",
+      "description": "Devices no agent is linked to"
+     },
+     "disconnected_count": {
+      "type": "integer",
+      "description": "Devices whose agent is disconnected"
+     },
+     "outdated_count": {
+      "type": "integer",
+      "description": "Devices whose agent is older than its manager"
+     }
+    },
+    "required": [
+     "device_count",
+     "linked_count",
+     "without_agent_count",
+     "disconnected_count",
+     "outdated_count"
+    ]
+   },
+   "WazuhDevicesWithoutAgent": {
+    "type": "object",
+    "properties": {
+     "devices": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "device_id": {
+         "type": "string",
+         "description": "The device's ID"
+        },
+        "device_name": {
+         "type": "string",
+         "description": "Its name, or its host name; empty when it has none"
+        }
+       },
+       "required": [
+        "device_id",
+        "device_name"
+       ]
+      }
+     },
+     "total_count": {
+      "type": "integer",
+      "description": "How many devices match"
+     },
+     "offset": {
+      "type": "integer",
+      "description": "How many were skipped"
+     },
+     "limit": {
+      "type": "integer",
+      "description": "The page's size"
+     }
+    },
+    "required": [
+     "devices",
+     "total_count",
+     "offset",
+     "limit"
     ]
    },
    "WazuhAlertLevels": {
