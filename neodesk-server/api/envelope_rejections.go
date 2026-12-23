@@ -30,6 +30,7 @@ type envelopeRejections struct {
 }
 
 type envelopeRejection struct {
+	first   time.Time
 	logged  time.Time
 	left    int
 	total   int
@@ -57,7 +58,7 @@ func (l *envelopeRejections) rejected(kind, deviceID string, err error) {
 	d := l.devices[key]
 	if d == nil {
 		l.prune(now)
-		d = &envelopeRejection{}
+		d = &envelopeRejection{first: now}
 		l.devices[key] = d
 	}
 	d.total++
@@ -74,6 +75,17 @@ func (l *envelopeRejections) rejected(kind, deviceID string, err error) {
 	}
 	d.logged = now
 	d.left = 0
+}
+
+// span is the run of rejected envelopes of kind from deviceID since one last
+// opened.
+func (l *envelopeRejections) span(kind, deviceID string) span {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if d := l.devices[kind+"|"+deviceID]; d != nil {
+		return span{first: d.first, last: d.touched}
+	}
+	return span{}
 }
 
 // opened ends the count of deviceID's envelopes of kind once one opened,

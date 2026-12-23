@@ -4038,7 +4038,11 @@
     "usage_summary": "{count} pomiarów od {start} do {end}. Procesor od {cpu_min} do {cpu_max}, pamięć od {memory_min} do {memory_max}, dysk od {disk_min} do {disk_max}.",
     "user_hint": "Widoczne na liście. Urządzenie zastępuje tę wartość, gdy zgłosi, kto jest zalogowany.",
     "vendor": "Producent",
-    "version": "Wersja klienta"
+    "version": "Wersja klienta",
+    "stalled_title": "Brak raportów od {when}",
+    "stalled_rejected": "Komputer jest online, ale serwer nie może otworzyć jego raportów. Dzieje się tak, gdy przywrócono go do starszego stanu, na przykład z obrazu. Usuń tu urządzenie i pozwól mu dołączyć ponownie.",
+    "stalled_unsealed": "Komputer jest online, ale aplikacja na nim nie mogła pobrać klucza tego serwera i zgłasza tylko, że jest włączony. Sprawdź, czy proxy przed serwerem przepuszcza /api/telemetry/key, a potem uruchom ponownie NeoDesk na komputerze.",
+    "stalled_missing": "Komputer jest online, ale nie dociera żaden raport. Łączy się z serwerem ID, ale nie z API serwera. Sprawdź serwer API w jego ustawieniach i czy zapora nie blokuje tego adresu."
   },
   "device_response": {
     "allow": "Zezwól na nowe sesje",

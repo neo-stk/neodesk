@@ -3996,7 +3996,11 @@
     "usage_summary": "從 {start} 到 {end} 共 {count} 筆資料。CPU 介於 {cpu_min} 到 {cpu_max}，記憶體介於 {memory_min} 到 {memory_max}，磁碟介於 {disk_min} 到 {disk_max}。",
     "user_hint": "顯示在清單中。裝置回報登入的使用者時會取代此值。",
     "vendor": "製造商",
-    "version": "客戶端版本"
+    "version": "客戶端版本",
+    "stalled_title": "自 {when} 起沒有回報",
+    "stalled_rejected": "電腦在線上，但伺服器無法開啟它的回報內容。當電腦被還原到較舊的狀態（例如透過映像檔）時會發生這種情況。請在此刪除該裝置，然後讓它重新加入。",
+    "stalled_unsealed": "電腦在線上，但其中的應用程式無法取得此伺服器的金鑰，只能回報電腦已開機。請檢查伺服器前方的 Proxy 是否放行 /api/telemetry/key，然後在電腦上重新啟動 NeoDesk。",
+    "stalled_missing": "電腦在線上，但沒有收到任何回報。它能連線到 ID 伺服器，但連線不到伺服器的 API。請檢查其設定中的 API 伺服器，並確認沒有防火牆封鎖該位址。"
   },
   "device_response": {
     "allow": "允許新的工作階段",

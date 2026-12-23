@@ -200,6 +200,9 @@ type Server struct {
 	deviceVault *devicevault.Vault
 	// signinUses are the sessions that used their saved sign-in
 	signinUses signinUses
+	// unsealed are the devices whose heartbeats came without an envelope
+	// lately (reports_stalled.go)
+	unsealed unsealedHeartbeats
 	// devicePasswords are the hook and scheduler of device passwords set
 	// from the console (device_passwords.go)
 	devicePasswords devicePasswordState

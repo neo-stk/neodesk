@@ -3996,7 +3996,11 @@
     "usage_summary": "{count} mesures du {start} au {end}. Processeur entre {cpu_min} et {cpu_max}, mémoire entre {memory_min} et {memory_max}, disque entre {disk_min} et {disk_max}.",
     "user_hint": "Affiché dans la liste. L'appareil le remplace lorsqu'il signale qui est connecté.",
     "vendor": "Fabricant",
-    "version": "Version"
+    "version": "Version",
+    "stalled_title": "Aucun rapport depuis {when}",
+    "stalled_rejected": "L'ordinateur est en ligne, mais le serveur ne peut pas ouvrir ses rapports. Cela arrive quand il a été ramené à un état antérieur, par exemple à partir d'une image. Supprimez l'appareil ici et laissez-le rejoindre à nouveau.",
+    "stalled_unsealed": "L'ordinateur est en ligne, mais son application n'a pas pu obtenir la clé de ce serveur et signale seulement qu'il est allumé. Vérifiez qu'un proxy devant le serveur laisse passer /api/telemetry/key, puis redémarrez NeoDesk sur l'ordinateur.",
+    "stalled_missing": "L'ordinateur est en ligne, mais aucun rapport n'arrive. Il atteint le serveur ID, mais pas l'API du serveur. Vérifiez le serveur API dans ses paramètres et qu'aucun pare-feu ne bloque cette adresse."
   },
   "device_response": {
     "allow": "Autoriser les nouvelles sessions",

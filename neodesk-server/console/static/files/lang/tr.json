@@ -4002,7 +4002,11 @@
     "usage_summary": "{start} ile {end} arasında {count} ölçüm. CPU {cpu_min} ile {cpu_max}, bellek {memory_min} ile {memory_max}, disk {disk_min} ile {disk_max} arasında.",
     "user_hint": "Listede gösterilir. Cihaz, kimin oturum açtığını bildirdiğinde bunu değiştirir.",
     "vendor": "Üretici",
-    "version": "İstemci sürümü"
+    "version": "İstemci sürümü",
+    "stalled_title": "{when} tarihinden beri rapor yok",
+    "stalled_rejected": "Bilgisayar çevrimiçi, ancak sunucu raporlarını açamıyor. Bu, bilgisayar örneğin bir imajdan eski bir duruma döndürüldüğünde olur. Cihazı burada sil ve yeniden katılmasını sağla.",
+    "stalled_unsealed": "Bilgisayar çevrimiçi, ancak üzerindeki uygulama bu sunucunun anahtarını alamadı ve yalnızca açık olduğunu bildiriyor. Sunucunun önündeki bir proxy'nin /api/telemetry/key yolunu geçirdiğini kontrol et, sonra bilgisayarda NeoDesk'i yeniden başlat.",
+    "stalled_missing": "Bilgisayar çevrimiçi, ancak hiç rapor gelmiyor. Kimlik sunucusuna ulaşıyor, sunucunun API'sine ulaşamıyor. Ayarlarındaki API sunucusunu ve bir güvenlik duvarının bu adresi engellemediğini kontrol et."
   },
   "device_response": {
     "allow": "Yeni oturumlara izin ver",

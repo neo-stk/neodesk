@@ -4017,7 +4017,11 @@
     "usage_summary": "{count} měření od {start} do {end}. CPU mezi {cpu_min} a {cpu_max}, paměť mezi {memory_min} a {memory_max}, disk mezi {disk_min} a {disk_max}.",
     "user_hint": "Zobrazuje se v seznamu. Zařízení hodnotu nahradí, jakmile ohlásí, kdo je přihlášen.",
     "vendor": "Výrobce",
-    "version": "Verze klienta"
+    "version": "Verze klienta",
+    "stalled_title": "Žádná hlášení od {when}",
+    "stalled_rejected": "Počítač je online, ale server nedokáže otevřít jeho hlášení. Stává se to, když byl vrácen do staršího stavu, například z obrazu disku. Smažte zde zařízení a nechte ho znovu připojit.",
+    "stalled_unsealed": "Počítač je online, ale aplikace na něm nezískala klíč tohoto serveru a hlásí jen, že je zapnutý. Zkontrolujte, že proxy před serverem propouští /api/telemetry/key, a restartujte NeoDesk na počítači.",
+    "stalled_missing": "Počítač je online, ale žádné hlášení nepřichází. Dosáhne na ID server, ale ne na API serveru. Zkontrolujte API server v jeho nastavení a že tuto adresu neblokuje firewall."
   },
   "device_response": {
     "allow": "Povolit nové relace",

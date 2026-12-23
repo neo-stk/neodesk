@@ -315,6 +315,11 @@ func (s *Server) handleGetPeerTelemetry(w http.ResponseWriter, r *http.Request) 
 	if reason := s.fleetRestriction(deviceID); reason != "" {
 		out["fleet_restriction"] = reason
 	}
+	if !peerPaused(peer) {
+		if stalled := s.reportsStalledOf(deviceID, time.Now()); stalled != nil {
+			out["reports_stalled"] = stalled
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 

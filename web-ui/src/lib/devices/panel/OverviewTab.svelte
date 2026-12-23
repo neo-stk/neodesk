@@ -32,6 +32,7 @@
 		banLine,
 		connectionModeOf,
 		fleetRestrictionOf,
+		reportsStalled,
 		identityOf,
 		liveLoad,
 		USAGE_SOURCE_TEXT,
@@ -60,6 +61,7 @@
 	const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 	const identity = $derived(identityOf(device));
 	const load = $derived(liveLoad(device));
+	const stalled = $derived(reportsStalled(device));
 	const conn = $derived(connectionModeOf(device, can));
 	const ban = $derived(banLine(device));
 	const sysVersion = $derived(text((device.sysinfo as Record<string, unknown> | null | undefined)?.version));
@@ -274,6 +276,35 @@
 				'device_detail.key_refused_line',
 				'This computer came back with a new key, so the server does not accept it and no session reaches it. A reinstall or a reset makes a new key. Send it an invite and approve the new key here, or delete the device.'
 			)}
+		</p>
+	</Notice>
+{/if}
+
+{#if stalled}
+	<Notice
+		tone="warning"
+		title={tf('device_detail.stalled_title', 'No reports since {when}', {
+			when: formatDateTime(stalled.since)
+		})}
+		role="note"
+	>
+		<p>
+			{#if stalled.reason === 'rejected'}
+				{tf(
+					'device_detail.stalled_rejected',
+					"The computer is online, but the server can't open its reports. That happens when it was set back to an older state, such as from an image. Delete the device here and let it join again."
+				)}
+			{:else if stalled.reason === 'unsealed'}
+				{tf(
+					'device_detail.stalled_unsealed',
+					"The computer is online, but the app on it couldn't get this server's key, so it only says that it is on. Check that a proxy in front of the server lets /api/telemetry/key through, then restart NeoDesk on the computer."
+				)}
+			{:else}
+				{tf(
+					'device_detail.stalled_missing',
+					"The computer is online, but no report arrives. It reaches the ID server and not the server's API. Check the API server in its settings, and that no firewall blocks that address."
+				)}
+			{/if}
 		</p>
 	</Notice>
 {/if}

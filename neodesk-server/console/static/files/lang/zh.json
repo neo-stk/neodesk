@@ -3996,7 +3996,11 @@
     "usage_summary": "从 {start} 到 {end} 共 {count} 个数据点。CPU 在 {cpu_min} 到 {cpu_max} 之间，内存在 {memory_min} 到 {memory_max} 之间，磁盘在 {disk_min} 到 {disk_max} 之间。",
     "user_hint": "显示在列表中。设备报告已登录的用户时会替换此值。",
     "vendor": "制造商",
-    "version": "客户端版本"
+    "version": "客户端版本",
+    "stalled_title": "自 {when} 起没有上报",
+    "stalled_rejected": "计算机在线，但服务器无法打开它的上报内容。当计算机被恢复到较旧的状态（例如通过映像）时会出现这种情况。请在此删除该设备，然后让它重新加入。",
+    "stalled_unsealed": "计算机在线，但其中的应用无法获取此服务器的密钥，只能报告计算机已开机。请检查服务器前面的代理是否放行 /api/telemetry/key，然后在计算机上重启 NeoDesk。",
+    "stalled_missing": "计算机在线，但没有收到任何上报。它能连接 ID 服务器，但连接不到服务器的 API。请检查其设置中的 API 服务器，并确认没有防火墙阻止该地址。"
   },
   "device_response": {
     "allow": "允许新会话",

@@ -4002,7 +4002,11 @@
     "usage_summary": "{count} sampel dari {start} sampai {end}. CPU antara {cpu_min} dan {cpu_max}, memori antara {memory_min} dan {memory_max}, disk antara {disk_min} dan {disk_max}.",
     "user_hint": "Ditampilkan di daftar. Perangkat menggantinya saat melaporkan siapa yang masuk.",
     "vendor": "Produsen",
-    "version": "Versi klien"
+    "version": "Versi klien",
+    "stalled_title": "Tidak ada laporan sejak {when}",
+    "stalled_rejected": "Komputer online, tetapi server tidak bisa membuka laporannya. Itu terjadi jika komputer dikembalikan ke keadaan lama, misalnya dari image. Hapus perangkat di sini dan biarkan bergabung lagi.",
+    "stalled_unsealed": "Komputer online, tetapi aplikasinya tidak bisa mendapatkan kunci server ini dan hanya melapor bahwa komputer menyala. Periksa apakah proxy di depan server meneruskan /api/telemetry/key, lalu mulai ulang NeoDesk di komputer.",
+    "stalled_missing": "Komputer online, tetapi tidak ada laporan yang tiba. Komputer mencapai server ID, tetapi tidak API server. Periksa server API di setelannya dan pastikan tidak ada firewall yang memblokir alamat itu."
   },
   "device_response": {
     "allow": "Izinkan sesi baru",
