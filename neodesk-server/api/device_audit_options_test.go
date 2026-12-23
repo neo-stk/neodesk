@@ -84,13 +84,14 @@ func options(pairs ...string) map[string]string {
 	return out
 }
 
-// An access rule's two audit file options reach Windows and NeoDesk
-// Headless on Linux, and never macOS, NeoDesk Desktop or the Companion on
-// Linux, or a device whose system the server doesn't know (#925); they
-// leave the rule's other options to the strategy.
-func TestAuditFileOptionsAreHeldBackFromUntestedPlatforms(t *testing.T) {
+// An access rule's two audit file options reach every app that writes the
+// file: on Windows, macOS and Linux, and not a phone or a device whose
+// system the server doesn't know. They leave the rule's other options to
+// the strategy.
+func TestAuditFileOptionsReachEveryDesktopSystem(t *testing.T) {
 	srv, peers := auditServer(t, false)
-	want := map[string]bool{"windows": true, "linux-head": true}
+	peers["phone"] = &db.Peer{ID: "AUDPHN01", OS: "Android 16", DeviceType: "neodesk"}
+	want := map[string]bool{"windows": true, "linux-head": true, "linux-desktop": true, "linux-companion": true, "macos": true}
 	for name, p := range peers {
 		strategy := options(optionAuditFile, "Y", optionAuditFileNames, "N", "enable-audio", "Y")
 		got := srv.deviceAuditOptions(p.ID, p, strategy)
@@ -109,27 +110,23 @@ func TestAuditFileOptionsAreHeldBackFromUntestedPlatforms(t *testing.T) {
 
 // A device whose agent NeoDesk registered gets nd-audit-file Y only while
 // the connection's switch is on, and never the file names; a rule's own
-// value wins, also its N; the held-back platforms get nothing.
+// value wins, also its N.
 func TestAuditFileFollowsTheConnectionSwitch(t *testing.T) {
 	srv, peers := auditServer(t, false)
-	win, mac := peers["windows"], peers["macos"]
+	win := peers["windows"]
 	if got := srv.deviceAuditOptions(win.ID, win, map[string]string{}); len(got) != 0 {
 		t.Fatalf("switch off (the default): got %v", got)
 	}
 
 	srv, peers = auditServer(t, true)
-	win, mac = peers["windows"], peers["macos"]
-	head := peers["linux-head"]
-	for _, p := range []*db.Peer{win, head} {
+	win = peers["windows"]
+	for _, p := range []*db.Peer{win, peers["linux-head"], peers["linux-desktop"], peers["macos"]} {
 		if got := srv.deviceAuditOptions(p.ID, p, map[string]string{}); !reflect.DeepEqual(got, options(optionAuditFile, "Y")) {
 			t.Errorf("%s with the switch on: got %v", p.ID, got)
 		}
 	}
 	if got := srv.deviceAuditOptions(win.ID, win, options(optionAuditFile, "N")); !reflect.DeepEqual(got, options(optionAuditFile, "N")) {
 		t.Errorf("a rule's N: got %v", got)
-	}
-	if got := srv.deviceAuditOptions(mac.ID, mac, map[string]string{}); len(got) != 0 {
-		t.Errorf("macOS with the switch on: got %v", got)
 	}
 	other := &db.Peer{ID: "AUDWIN99", OS: "Windows 11", DeviceType: "neodesk"}
 	if got := srv.deviceAuditOptions(other.ID, other, map[string]string{}); len(got) != 0 {

@@ -149,3 +149,9 @@ They run in this order, after the path list (a 404 or 405 is not counted)
 and before the JSON rule and the body limit. The body of a heartbeat,
 sysinfo call or audit post is read before them, to find the device; a body that is too
 large or broken names no device and is answered after them as before.
+
+A heartbeat with an envelope (`neodesk_envelope`) may have 700,000 bytes,
+which carries the 512,000 bytes of telemetry and results the server takes;
+one without has 8192. Of a longer one the first 8192 bytes name the device,
+and the rest is read after the limiters. At most 32 of these are in memory at
+once, 8 of one address; one more gets 503 `{"error":"Too many large requests"}`.
