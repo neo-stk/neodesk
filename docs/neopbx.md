@@ -49,8 +49,10 @@ NeoPBX go through the integrations' address guard and follow no redirect, so the
 reaches another host.
 
 The token at NeoPBX needs `extension.view` and `account.view` (to find a person's extension),
-`call.control` (to call) and `call.view` (to read the ringing calls), in the departments of the
-people who use the link.
+`call.control` (to call), `call.view` and `device.view` (to read the ringing calls and whose phones
+ring) and `queue.view` (to see which agent a queue rings), in the departments of the people who use
+the link. Without `device.view` only calls sent straight to an extension show, without `queue.view`
+the calls of a queue don't.
 
 ## Who calls from which extension
 
@@ -112,8 +114,13 @@ start calls through this console.
 
 ## Incoming calls
 
-`GET /api/integrations/neopbx/incoming` answers the calls that ring at the person's extension now,
-read from NeoPBX's live call state (`GET /api/call-control/state`). The console reads it at most
+`GET /api/integrations/neopbx/incoming` answers the calls that ring at the person's phones now, read
+from NeoPBX's live call state (`GET /api/call-control/state`): the ringing devices of a call, by the
+extension each belongs to, or the extension the call was sent to. So a call to a ring group, a voice
+menu or a call flow shows too. A call that starts at the person's own extension (click to call rings
+their phone first) does not. The state names no phones for a call that waits in a queue; while one
+waits, the console reads the queues with ringing agents (`GET /api/queues`,
+`GET /api/queues/{id}/live`) and matches their callers by number. The console reads it at most
 every two seconds for everyone and shares the answer. The web app asks once whether the link is on
 for the person (`/me`) and then every three seconds while the tab is shown. The people of a call
 come only for an account with `user.view` and `device.view`.

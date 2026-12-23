@@ -632,7 +632,7 @@ func (h *handlers) incoming(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), core.Timeout)
 	defer cancel()
-	_, ext, err := h.extensionOf(ctx, c, s, kit.UserID(r))
+	extID, ext, err := h.extensionOf(ctx, c, s, kit.UserID(r))
 	if err != nil {
 		refused(w, r, err)
 		return
@@ -644,7 +644,7 @@ func (h *handlers) incoming(w http.ResponseWriter, r *http.Request) {
 	}
 	mayLook := kit.HasPermission(r, "user.view") && kit.HasPermission(r, "device.view")
 	out := []incomingCall{}
-	for _, call := range core.At(calls, ext) {
+	for _, call := range core.At(calls, extID, ext) {
 		in := incomingCall{CallID: call.CallID, Number: call.Number, Name: call.Name, StartedAt: call.StartedAt, People: []contact{}}
 		if mayLook && core.ValidE164(call.Number) {
 			people, err := core.PeopleByPhone(r.Context(), h.d.Store, call.Number)

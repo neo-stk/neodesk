@@ -85,6 +85,13 @@ func TestSecurityEventsAreCappedPerTypeReasonAndAddress(t *testing.T) {
 				t.Errorf("the refusals of node %s were held back", node)
 			}
 		}
+		// what nodes say of an address holds back neither each other nor
+		// what this server saw of it
+		for _, node := range []string{"n1", "n2", ""} {
+			if ok, _ := s.EmitSecurity(ctx, Security{Type: SecurityRelayRefused, Address: "192.0.2.77", NodeID: node, Reason: "unknown_session"}); !ok {
+				t.Errorf("the refusal of 192.0.2.77 by node %q was held back", node)
+			}
+		}
 		// the next window: the key's next event says how many were left out
 		c.add(SecurityWindow)
 		if !emit(SecurityKeyMismatch, "198.51.100.7", "uuid_mismatch") {
@@ -123,17 +130,45 @@ func TestSecurityEventsAreCappedPerTypeReasonAndAddress(t *testing.T) {
 		for i := 0; i < SecurityBudget+100; i++ {
 			emit(SecurityRelayRefused, "10.0."+strconv.Itoa(i/250)+"."+strconv.Itoa(i%250), "unknown_session")
 		}
-		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+2 {
-			t.Errorf("%d addresses queued %d, want the budget of %d", SecurityBudget+100, n-2, SecurityBudget)
+		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+5 {
+			t.Errorf("%d addresses queued %d, want the budget of %d", SecurityBudget+100, n-5, SecurityBudget)
 		}
 		// the ones left out by the budget go out as summaries later, within
 		// the next window's budget
 		c.add(SecurityWindow)
 		s.FlushSecurity(ctx, false)
-		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+102 {
-			t.Errorf("after the summaries %d, want %d", n-2, SecurityBudget+100)
+		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+105 {
+			t.Errorf("after the summaries %d, want %d", n-5, SecurityBudget+100)
 		}
 	})
+}
+
+// TestLeftOutReportsKeepTheirCount: a relay node's report stands for as
+// many refused connections as it counts, also when the cap leaves it out;
+// a report a moment early must not turn thousands into one (#888).
+func TestLeftOutReportsKeepTheirCount(t *testing.T) {
+	c := &securityCap{}
+	now := time.Now()
+	report := func(at time.Duration, count int64) (bool, int) {
+		return c.note(Security{Type: SecurityRelayRefused, Address: "203.0.113.9", NodeID: "n1", Reason: "unknown_session", Count: count}, now.Add(at))
+	}
+	total := 0
+	for _, r := range []struct {
+		at    time.Duration
+		count int64
+	}{{0, 1}, {SecurityWindow - 5*time.Millisecond, 5000}, {2 * SecurityWindow, 5000}} {
+		if ok, suppressed := report(r.at, r.count); ok {
+			total += int(r.count) + suppressed
+		}
+	}
+	if total != 10001 {
+		t.Errorf("1, 5000 and 5000 refusals came out as %d", total)
+	}
+	// left out with nothing after it: the summary has the count
+	report(2*SecurityWindow+time.Second, 700)
+	if due, _ := c.due(now.Add(4*SecurityWindow), false); len(due) != 1 || due[0].count != 700 {
+		t.Errorf("the summary: %+v, want 700", due)
+	}
 }
 
 // TestOneShotSecurityEventsAreNotCapped: a new device and a waiting join

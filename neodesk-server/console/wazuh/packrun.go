@@ -90,9 +90,11 @@ type packRun struct {
 	start time.Time
 	info  Info
 	// nodes are the nodes of a cluster, the master first; none for a
-	// single manager. synced: every node had the files at lastWrite.
-	nodes  []ClusterNode
-	synced bool
+	// single manager. synced: every node had the files at the end of the
+	// run; started is when analysisd had started on each then.
+	nodes   []ClusterNode
+	synced  bool
+	started map[string]string
 	// confirmed is when the lease was last confirmed, by this process's
 	// clock (taken before the confirming write was sent)
 	mu        sync.Mutex

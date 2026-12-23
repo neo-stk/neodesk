@@ -95,9 +95,10 @@ jobs:
           title="Wazuh 5 release candidate check"
           marker='<!-- neodesk:wazuh-next-check -->'
           body="$RUNNER_TEMP/wazuh-next.md"
-          # only an issue this workflow's own account opened
-          found=$(gh issue list --state all --author app/github-actions --limit 1000 --json number,state,body \
-            --jq "map(select(.body | contains(\"$marker\"))) | sort_by(.number) | first | select(. != null) | \"\(.number) \(.state)\"")
+          # only an issue this workflow's own account opened: gh finds none
+          # with --author app/github-actions, so the answer is filtered
+          found=$(gh issue list --state all --search "\"$title\" in:title" --limit 100 --json number,state,body,author \
+            --jq "map(select(.author.login == \"app/github-actions\" and (.body | contains(\"$marker\")))) | sort_by(.number) | first | select(. != null) | \"\(.number) \(.state)\"")
           if [ -z "$found" ]; then
             gh issue create --title "$title" --body-file "$body"
             exit 0
