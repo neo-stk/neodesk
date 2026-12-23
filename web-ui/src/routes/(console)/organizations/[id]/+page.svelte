@@ -1,8 +1,10 @@
 <!--
   One organization (/organizations/:id). Tabs: Members (people and
   invitations), Devices (assigned devices and linked groups), Address book
-  (contacts shared with members) and Settings (stored connection settings,
-  every stored value, delete). The side column has its details and what
+  (contacts shared with members), Device fields (the fields only its
+  devices have, for the accounts that define them) and Settings (stored
+  connection settings, every stored value, delete). An owner or admin of
+  the organization without user.view gets Device fields alone. The side column has its details and what
   belongs to it elsewhere (policies, support packages).
 
   Each list asks only when the role may read it: members need user.view and
@@ -11,7 +13,7 @@
   address book), org.delete, org.manage_users (people, invitations),
   org.manage_devices (devices), device.edit (a new device group).
 
-  URL: #users, #devices, #address-book, #settings keep the open tab;
+  URL: #users, #devices, #address-book, #device-fields, #settings keep the open tab;
   #invitations and #device-groups open the tab they are on.
 -->
 <script lang="ts">
@@ -36,6 +38,7 @@
 		type OrgUserGroup,
 		type Organization
 	} from '#lib/api/orgs.ts';
+	import { definesFieldsOf, listFields, type FieldList } from '#lib/api/deviceFields.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import OrgDialog from '#lib/people/OrgDialog.svelte';
@@ -54,6 +57,7 @@
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import { ICONS } from '#lib/util/icons.ts';
 	import AddressBookTab from './AddressBookTab.svelte';
+	import DeviceFieldsTab from './DeviceFieldsTab.svelte';
 	import DevicesTab from './DevicesTab.svelte';
 	import MembersTab from './MembersTab.svelte';
 	import SettingsTab from './SettingsTab.svelte';
@@ -62,7 +66,9 @@
 
 	const canEdit = can('org.edit');
 	const canUsers = can('org.manage_users');
-	const canReadMembers = canUsers && can('user.view');
+	const canView = can('user.view');
+	const canReadMembers = canUsers && canView;
+	const canFields = can('device.view') && can('device.fields_edit');
 	/** /policies/<id> lets in the administrator roles (requireAdmin in routes/policies.routes.js) */
 	const canPolicies = ['super_admin', 'admin', 'global_admin', 'server_admin'].includes(
 		session.user?.role ?? ''
@@ -70,13 +76,14 @@
 
 	/* ── Tabs in the hash ── */
 
-	const TABS = ['users', 'devices', 'address-book', 'settings'] as const;
+	const TABS = ['users', 'devices', 'address-book', 'device-fields', 'settings'] as const;
 	type Tab = (typeof TABS)[number];
 	const ALIASES: Record<string, Tab> = { invitations: 'users', 'device-groups': 'devices' };
 
 	function tabFromHash(hash: string): Tab {
 		const h = hash.replace(/^#/, '');
 		const name = ALIASES[h] ?? h;
+		if (!canView) return 'device-fields';
 		return (TABS as readonly string[]).includes(name) ? (name as Tab) : 'users';
 	}
 
@@ -133,6 +140,8 @@
 	let userGroups = $state.raw<OrgUserGroup[]>([]);
 	let groupsError = $state<string | null>(null);
 	let contracts = $state.raw<Contract[]>([]);
+	let fields = $state.raw<FieldList | null>(null);
+	let fieldsError = $state<string | null>(null);
 
 	const failed = (err: unknown) =>
 		err instanceof ApiError && err.status === 403
@@ -204,9 +213,21 @@
 		}
 	}
 
+	async function loadFields() {
+		if (!canFields) return;
+		try {
+			fields = await listFields();
+			fieldsError = null;
+		} catch (err) {
+			fieldsError = failed(err);
+		}
+	}
+
 	async function loadAll() {
 		const ok = await loadHeader();
 		if (!ok) return;
+		void loadFields();
+		if (!canView) return;
 		// Everything at once: the devices table waits for the members only for their names
 		void loadMembers();
 		void loadInvitations();
@@ -249,14 +270,28 @@
 
 	let editing = $state(false);
 
+	const definesFields = $derived(!!fields && definesFieldsOf(fields, orgId));
+
 	const tabs = $derived([
 		{ id: 'users', label: t('organizations.users') },
 		{ id: 'devices', label: t('organizations.devices') },
 		{ id: 'address-book', label: t('organizations.address_book') },
+		...(definesFields ? [{ id: 'device-fields', label: t('customfields.tab_title') }] : []),
 		{ id: 'settings', label: t('organizations.settings') }
 	]);
 </script>
 
+{#snippet fieldsPanel(o: Organization)}
+	{#if fields && definesFields}
+		<DeviceFieldsTab org={o} list={fields} onchange={(l) => (fields = l)} onreload={loadFields} />
+	{:else if fields || !canFields}
+		<States message={t('organizations.no_permission')} />
+	{:else if fieldsError}
+		<States kind="error" message={fieldsError} onretry={() => void loadFields()} />
+	{:else}
+		<States kind="loading" />
+	{/if}
+{/snippet}
 {#snippet slugValue()}<ValueCopy value={org?.slug} copy={false} />{/snippet}
 {#snippet createdValue()}<Time value={org?.created_at} relative={false} kind="date" />{/snippet}
 {#snippet idValue()}<ValueCopy value={orgId} label={t('organizations.org_id')} />{/snippet}
@@ -270,11 +305,13 @@
 				>
 			</div>
 		{/if}
-		<p class="page-description">{t('organizations.detail_description')}</p>
+		{#if canView}<p class="page-description">{t('organizations.detail_description')}</p>{/if}
 	</div>
-	<ReadOnlyHint
-		writes={['org.edit', 'org.delete', 'org.manage_users', 'org.manage_devices', 'device.edit']}
-	/>
+	{#if canView}
+		<ReadOnlyHint
+			writes={['org.edit', 'org.delete', 'org.manage_users', 'org.manage_devices', 'device.edit']}
+		/>
+	{/if}
 
 	{#if headerError}
 		<States kind="error" message={headerError} onretry={() => void loadAll()} />
@@ -284,45 +321,52 @@
 		{@const o = org}
 		<div class="page-cols">
 			<div class="page-main">
-				<Tabs {tabs} value={tab} label={t('organizations.detail')} onchange={pickTab}>
-					{#snippet children(current)}
-						<!-- A tab opened once stays mounted (hidden), so unsaved edits survive a look at another tab -->
-						<div class="tab-panel" hidden={current !== 'users'}>
-							<MembersTab
-								{orgId}
-								{members}
-								{membersError}
-								{invitations}
-								{invitationsError}
-								onmembers={() => void loadMembers()}
-								oninvitations={() => void loadInvitations()}
-							/>
-						</div>
-						{#if opened.has('devices')}
-							<div class="tab-panel" hidden={current !== 'devices'}>
-								<DevicesTab
-									org={o}
-									{devices}
-									{devicesError}
+				{#if !canView}
+					{@render fieldsPanel(o)}
+				{:else}
+					<Tabs {tabs} value={tab} label={t('organizations.detail')} onchange={pickTab}>
+						{#snippet children(current)}
+							<!-- A tab opened once stays mounted (hidden), so unsaved edits survive a look at another tab -->
+							<div class="tab-panel" hidden={current !== 'users'}>
+								<MembersTab
+									{orgId}
 									{members}
-									{deviceGroups}
-									{userGroups}
-									{groupsError}
-									ondevices={() => void loadDevices()}
-									ongroups={() => void loadGroups()}
+									{membersError}
+									{invitations}
+									{invitationsError}
+									onmembers={() => void loadMembers()}
+									oninvitations={() => void loadInvitations()}
 								/>
 							</div>
-						{/if}
-						{#if opened.has('address-book')}
-							<div class="tab-panel" hidden={current !== 'address-book'}><AddressBookTab {orgId} /></div>
-						{/if}
-						{#if opened.has('settings')}
-							<div class="tab-panel" hidden={current !== 'settings'}>
-								<SettingsTab org={o} {canPolicies} />
-							</div>
-						{/if}
-					{/snippet}
-				</Tabs>
+							{#if opened.has('devices')}
+								<div class="tab-panel" hidden={current !== 'devices'}>
+									<DevicesTab
+										org={o}
+										{devices}
+										{devicesError}
+										{members}
+										{deviceGroups}
+										{userGroups}
+										{groupsError}
+										ondevices={() => void loadDevices()}
+										ongroups={() => void loadGroups()}
+									/>
+								</div>
+							{/if}
+							{#if opened.has('address-book')}
+								<div class="tab-panel" hidden={current !== 'address-book'}><AddressBookTab {orgId} /></div>
+							{/if}
+							{#if opened.has('device-fields')}
+								<div class="tab-panel" hidden={current !== 'device-fields'}>{@render fieldsPanel(o)}</div>
+							{/if}
+							{#if opened.has('settings')}
+								<div class="tab-panel" hidden={current !== 'settings'}>
+									<SettingsTab org={o} {canPolicies} />
+								</div>
+							{/if}
+						{/snippet}
+					</Tabs>
+				{/if}
 			</div>
 
 			<aside class="page-side" aria-labelledby="org-details-title">

@@ -45,7 +45,7 @@ func (s *SQLiteDB) InsertAuditConnection(a *AuditConnection) error {
 
 // report is what an audit record says about its connection session.
 func (a *AuditConnection) report() ConnectionReport {
-	return ConnectionReport{HostID: a.HostID, Action: a.Action, SessionID: a.SessionID, ConnID: a.ConnID,
+	return ConnectionReport{HostID: a.HostID, PeerID: a.PeerID, Action: a.Action, SessionID: a.SessionID, ConnID: a.ConnID,
 		AuditRef: a.AuditRef, PrimaryAuth: a.PrimaryAuth}
 }
 

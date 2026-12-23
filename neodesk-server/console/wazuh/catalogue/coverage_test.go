@@ -2,6 +2,7 @@ package catalogue_test
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -231,6 +232,29 @@ func TestFeedsAndHistoryFollowTheCode(t *testing.T) {
 				t.Errorf("audit action %s: no write names an acting account: %v; the row says %v (mark it .anonymous())", r.Key, anonymous, r.Anonymous)
 			}
 		}
+	}
+}
+
+// Every audit action some code writes has a way to Wazuh: a feed sends it
+// and its rule hangs under what the feed sends, or an event type carries
+// it, and the server events feed leaves out exactly those.
+func TestEveryAuditActionReachesTheForwarder(t *testing.T) {
+	carried := map[string]integrations.Type{}
+	for _, r := range catalogue.Rows() {
+		if r.Kind != catalogue.AuditAction || r.Historical {
+			continue
+		}
+		if r.CarriedBy != "" {
+			carried[r.Key] = integrations.Type(r.CarriedBy)
+			continue
+		}
+		p, ok := catalogue.Lookup(catalogue.Event, r.Type)
+		if !ok || p.Offset != r.Parent {
+			t.Errorf("audit action %s: type %q, parent %d: no feed sends it to a rule", r.Key, r.Type, r.Parent)
+		}
+	}
+	if !maps.Equal(carried, integrations.CarriedServerEvents) {
+		t.Errorf("the rows are carried by %v, the server events feed leaves out %v", carried, integrations.CarriedServerEvents)
 	}
 }
 

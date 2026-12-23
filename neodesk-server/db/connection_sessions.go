@@ -101,7 +101,9 @@ func SameAttempt(started time.Time, rowRelay, connected, relay string, now time.
 // ConnectionReport is what a device's report of a connection (POST
 // /api/audit/conn) says about its session, as both listeners read it.
 type ConnectionReport struct {
-	HostID    string
+	HostID string
+	// PeerID is the controller as it named itself to the device.
+	PeerID    string
 	Action    string
 	SessionID string
 	// ConnID is the device's own id of the connection; AuditRef the
@@ -118,10 +120,13 @@ type ConnectionReport struct {
 // Unattended values of a connection session (unattended): yes when the
 // server vouched for the caller or the device's report says nobody had to
 // let it in (the permanent password), no when the report says a person
-// did (a click, a switch of sides), "" when nothing says.
+// did (a click, a switch of sides), unknown when the device let it in and
+// nothing says how, "" while nothing says that the device let it in: a
+// session that stops at the device's password prompt keeps "".
 const (
-	UnattendedYes = "yes"
-	UnattendedNo  = "no"
+	UnattendedYes     = "yes"
+	UnattendedNo      = "no"
+	UnattendedUnknown = "unknown"
 )
 
 // unattendedOf is what PrimaryAuth says, "" for nothing.
@@ -134,6 +139,20 @@ func unattendedOf(primaryAuth int) string {
 	}
 	return ""
 }
+
+// letsIn reports whether a report says that the device let the caller in.
+// A device reports a connection three times: "new" when it is made, one
+// without an action (stored as "connect") once the caller is let in, and
+// "close".
+func (r ConnectionReport) letsIn() bool { return r.Action != "new" && r.Action != "close" }
+
+// webViewerPeer is the controller of the browser viewer's sessions as
+// signal records it; webViewerLogin starts the ID the viewer gives the
+// device.
+const (
+	webViewerPeer  = "panel-web-remote"
+	webViewerLogin = "neodesk-web-"
+)
 
 // SessionExec runs a statement with "?" placeholders and returns how many
 // rows it changed.
@@ -157,8 +176,11 @@ func SessionStamp(postgres bool, t time.Time) any {
 //     open row of the device bound to the same connection id is from
 //     before the device restarted (it counts its connections from one
 //     again) and ends as host_offline;
-//   - the report of how the device let it in sets unattended on the
-//     bound row unless something said so before;
+//   - the report that the device let it in sets unattended (how, or
+//     unknown) on the bound row unless something said so before, also
+//     when its relay closed first and nothing was sent about it yet. A
+//     device that binds nothing (an older client) marks the newest open
+//     attempt of the controller as let in;
 //   - a close ends the row its reference names, or else the open row
 //     bound to its connection id. When the report has a reference, or a
 //     row was ever bound to its connection id, nothing else is looked at:
@@ -186,9 +208,8 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 			}
 		}
 	}
-	if u := unattendedOf(r.PrimaryAuth); u != "" && conn != "" {
-		if _, err := exec(`UPDATE peer_connection_sessions SET unattended = ? WHERE host_id = ? AND device_conn_id = ? AND ended_at IS NULL AND unattended = ''`,
-			u, r.HostID, conn); err != nil {
+	if r.letsIn() {
+		if err := markLetIn(exec, query, r, conn); err != nil {
 			return err
 		}
 	}
@@ -226,6 +247,37 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 	_, err = exec(`UPDATE peer_connection_sessions SET ended_at = ?, end_reason = ?, `+endReported+`
 		WHERE ended_at IS NULL AND id = (SELECT s.id `+closeCandidatesFrom+`)`,
 		stamp, SessionEndClosed, r.HostID, r.SessionID, r.HostID)
+	return err
+}
+
+func markLetIn(exec SessionExec, query SessionQuery, r ConnectionReport, conn string) error {
+	if conn != "" {
+		bound, err := query(`SELECT COUNT(*) FROM peer_connection_sessions WHERE host_id = ? AND device_conn_id = ?`, r.HostID, conn)
+		if err != nil {
+			return err
+		}
+		if bound > 0 {
+			how := unattendedOf(r.PrimaryAuth)
+			if how == "" {
+				how = UnattendedUnknown
+			}
+			_, err := exec(`UPDATE peer_connection_sessions SET unattended = ?
+				WHERE id = (SELECT MAX(id) FROM peer_connection_sessions WHERE host_id = ? AND device_conn_id = ?)
+				AND unattended = '' AND (ended_at IS NULL OR reported = 0)`, how, r.HostID, conn)
+			return err
+		}
+	}
+	peer := r.PeerID
+	if strings.HasPrefix(peer, webViewerLogin) {
+		peer = webViewerPeer
+	}
+	if peer == "" {
+		return nil
+	}
+	_, err := exec(`UPDATE peer_connection_sessions SET unattended = ?
+		WHERE id = (SELECT MAX(id) FROM peer_connection_sessions
+			WHERE host_id = ? AND peer_id = ? AND device_conn_id = '' AND unattended = '' AND ended_at IS NULL)`,
+		UnattendedUnknown, r.HostID, peer)
 	return err
 }
 

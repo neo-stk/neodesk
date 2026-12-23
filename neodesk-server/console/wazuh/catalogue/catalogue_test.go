@@ -199,9 +199,13 @@ func TestRowsAreWellFormed(t *testing.T) {
 			if strings.HasPrefix(r.Type, "signin.") && r.Category != SignIn {
 				t.Errorf("%s: a sign-in step of category %s", what, r.Category)
 			}
-		default:
+		case r.CarriedBy != "" || r.Historical:
 			if r.Type != "" || r.Parent != NoParent {
-				t.Errorf("%s: only in server events, but type %q and parent %d", what, r.Type, r.Parent)
+				t.Errorf("%s: nothing sends it from the server events, but type %q and parent %d", what, r.Type, r.Parent)
+			}
+		default:
+			if r.Type != auditEntry || r.Parent == NoParent {
+				t.Errorf("%s: the server events feed sends it, but type %q and parent %d", what, r.Type, r.Parent)
 			}
 		}
 	}

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
@@ -150,6 +151,10 @@ type Options struct {
 	// pending second steps of the client API and the nonces of device
 	// proofs. nil keeps them in memory, as a lone server does.
 	KV cluster.KV
+	// AuditNonces is the memory of the devices' session reports taken, the
+	// API server's own (api.Server.AuditNonces), so a retry that reaches
+	// the other listener isn't stored twice. nil keeps one of its own.
+	AuditNonces *clientaudit.Nonces
 	// Data is the server's database, for what the console reads and writes
 	// there without a store of its own: sites and relay nodes
 	// (kit.Deps.Sites). nil leaves those routes without data.
@@ -409,6 +414,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Leases:        opts.Leases,
 		Clustered:     opts.Clustered,
 		KV:            kvOrMemory(opts.KV),
+		AuditNonces:   opts.AuditNonces,
 		ClientSession: opts.ClientSession,
 		Sites:         sitedata.New(opts.Data),
 		AddressBooks:  addressbooks.New(opts.Data).WithVault(opts.DeviceVault),

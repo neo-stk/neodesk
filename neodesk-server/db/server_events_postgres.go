@@ -7,7 +7,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// AddServerEvents stores events in one transaction.
+// AddServerEvents stores events in one transaction. The writers of several
+// instances take turns, so events are committed in the order of their ids
+// and a reader that remembers the last id it read misses none.
 func (pg *PostgresDB) AddServerEvents(events []*ServerEvent) error {
 	if len(events) == 0 {
 		return nil
@@ -24,6 +26,9 @@ func (pg *PostgresDB) AddServerEvents(events []*ServerEvent) error {
 		return fmt.Errorf("db: add server events: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('server_events', 0))`); err != nil {
+		return fmt.Errorf("db: add server events: %w", err)
+	}
 	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 		return fmt.Errorf("db: add server events: %w", err)
 	}
