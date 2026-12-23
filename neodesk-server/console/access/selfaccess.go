@@ -15,7 +15,7 @@ func (s *Service) KeepsUsersWrite(ctx context.Context, user PolicyUser, subjectT
 	if IsSuperAdminRole(user.Role) {
 		return true, nil
 	}
-	ceiling, err := s.roleCeiling(ctx, user.Role)
+	ceiling, err := s.accountCeiling(ctx, user)
 	if err != nil {
 		return false, err
 	}

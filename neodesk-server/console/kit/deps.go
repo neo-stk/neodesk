@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 
@@ -179,6 +180,10 @@ type Deps struct {
 	// instance. nil when the console runs alone: each group then keeps
 	// its own in memory.
 	KV cluster.KV
+	// AuditNonces is the memory of the devices' session reports taken, the
+	// API server's own (api.Server.AuditNonces), so a retry that reaches
+	// the other listener isn't stored twice. nil keeps one of its own.
+	AuditNonces *clientaudit.Nonces
 	// Sockets is the registry of the console's websockets: a service adds
 	// a socket path with d.Sockets.Handle (package console/ws). An upgrade
 	// to a path nobody registered passes the request pipeline like a plain

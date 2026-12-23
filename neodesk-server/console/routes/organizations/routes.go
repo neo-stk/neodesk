@@ -7,7 +7,9 @@
 //
 // Most routes pass the request on to the API server and answer with what
 // it said. Reading needs user.view, which the roles of the pages that read
-// organizations have (DECISIONS A39); the devices with a stored password
+// organizations have (DECISIONS A39). An owner or admin of an organization
+// who defines its device fields reads that organization's name without it
+// (list.go), for the page they are on; the devices with a stored password
 // need org.manage_devices, and writing the permission the route names.
 package organizations
 
@@ -26,6 +28,7 @@ type handlers struct {
 	groups  *devicegroups.Service
 	backend *goapi.Backend
 	log     *kit.Logger
+	d       *kit.Deps
 	// store holds the memberships the list keeps to (list.go)
 	store *store.DB
 	// logAction writes the audit log (kit.Deps.LogAction); nil writes
@@ -35,7 +38,7 @@ type handlers struct {
 
 // Register adds the group's routes.
 func Register(d *kit.Deps) {
-	h := &handlers{api: d.GoAPI, groups: d.DeviceGroups, backend: d.Backend, log: d.Log, store: d.Store}
+	h := &handlers{api: d.GoAPI, groups: d.DeviceGroups, backend: d.Backend, log: d.Log, store: d.Store, d: d}
 	if d.Audit != nil {
 		h.logAction = d.LogAction
 	}
@@ -46,9 +49,9 @@ func Register(d *kit.Deps) {
 	member := kit.Middleware(h.memberOnly)
 
 	// Organizations
-	r.Get("/api/panel/org", h.list, auth, can("user.view"))
+	r.Get("/api/panel/org", h.list, auth, h.orReadsOwn(can("user.view")))
 	r.Post("/api/panel/org", h.create, auth, can("org.create"))
-	r.Get("/api/panel/org/{id}", h.pass("GET", orgPath(""), false), auth, can("user.view"), member)
+	r.Get("/api/panel/org/{id}", h.show, auth, h.orReadsOwn(can("user.view")), member)
 	r.Put("/api/panel/org/{id}", h.update, auth, can("org.edit"), member)
 	r.Delete("/api/panel/org/{id}", h.remove, auth, can("org.delete"), member)
 

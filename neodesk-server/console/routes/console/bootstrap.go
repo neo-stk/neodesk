@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	devicefieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
@@ -113,6 +114,7 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 		Can:          c.HasPermission,
 		IsSuperAdmin: superAdmin,
 		Role:         user.Role,
+		OrgFields:    definesOrgFields(h.d, r),
 		T:            func(key string) string { return kit.T(r, key, nil) },
 		Allows:       access.PageAllowed(c.Policy),
 	})
@@ -171,6 +173,13 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	kit.JSON(w, r, http.StatusOK, answer)
+}
+
+// definesOrgFields reports whether the account defines the device fields of
+// an organization as its owner or admin.
+func definesOrgFields(d *kit.Deps, r *http.Request) bool {
+	v := devicefieldroutes.ViewerOf(d, r)
+	return v.Edit && len(v.ManagedOrgs) > 0
 }
 
 // sessionFlag is !!req.session[key].

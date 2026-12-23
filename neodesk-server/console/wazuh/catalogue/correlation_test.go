@@ -3,6 +3,7 @@ package catalogue
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"unicode"
@@ -190,7 +191,8 @@ func TestCorrelationRowsAreWellFormed(t *testing.T) {
 // children of a rule highest level first and, of the same level, the one
 // loaded first, so a row's own action rule of the same or a higher level
 // would take every event before the correlation rule unless the
-// correlation rule also hangs on it.
+// correlation rule also hangs on it. A row a Chained ref leaves out is
+// meant to: its events are none of the rule's.
 func TestCorrelationRulesAreReachable(t *testing.T) {
 	for _, c := range Correlations() {
 		if !c.Active() {
@@ -202,7 +204,8 @@ func TestCorrelationRulesAreReachable(t *testing.T) {
 			on[p] = true
 		}
 		for _, r := range Rows() {
-			if on[r.Parent] && !on[r.Offset] && r.Level >= c.Level {
+			leftOut := slices.ContainsFunc(c.On, func(ref Ref) bool { return ref.Children && !ref.takes(r) })
+			if on[r.Parent] && !on[r.Offset] && !leftOut && r.Level >= c.Level {
 				t.Errorf("%s (level %d) hangs on %d, whose child %s %s has level %d and takes its events first",
 					c.Key, c.Level, r.Parent, r.Kind, r.Key, r.Level)
 			}

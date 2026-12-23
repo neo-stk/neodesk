@@ -30,9 +30,12 @@ type Viewer struct {
 	Edit bool
 	// ManageServer defines the fields of the whole server and of every
 	// organization: an account with device.fields_edit and an admin role
-	// or server.config, the one rule of the routes and of Settings ›
-	// Device fields. Organization owners outside it define none.
+	// or server.config, as Settings › Device fields asks.
 	ManageServer bool
+	// ManagedOrgs are the organizations where the account is an owner or
+	// an admin (org_users.role): with device.fields_edit it defines the
+	// fields of these, and no others.
+	ManagedOrgs map[string]bool
 }
 
 // System sees and may do everything: the server's own jobs (alerts,
@@ -57,20 +60,17 @@ func (v *Viewer) Sees(f *Field) bool {
 }
 
 // Manages reports whether the viewer may define fields of the
-// organization orgID ("" for the whole server): the server's and every
-// organization's fields are defined by the same accounts.
+// organization orgID ("" for the whole server). Every route that creates,
+// changes, orders or deletes a definition asks it.
 func (v *Viewer) Manages(orgID string) bool {
-	return v.ManagesAny()
-}
-
-// ManagesAny reports whether the viewer may define any field.
-func (v *Viewer) ManagesAny() bool {
-	return v != nil && v.Edit && v.ManageServer
+	if v == nil || !v.Edit {
+		return false
+	}
+	return v.ManageServer || orgID != "" && v.ManagedOrgs[orgID]
 }
 
 // Memberships reads the organizations an account is a member of, and
-// those where it is an owner or an admin (which define nothing of
-// fields), from org_users: the rows linked
+// those where it is an owner or an admin, from org_users: the rows linked
 // to the account (server_user_id), and on a database whose org_users has
 // no such column the rows with its username. A database without
 // org_users (the console's own tests) gives none.
