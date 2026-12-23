@@ -1942,6 +1942,7 @@ table	email_notification_log	console/store	tenant-resource
 table	fleet_compliance	db/fleet	tenant-resource
 table	fleet_device_resources	db/fleet	tenant-resource
 table	fleet_resources	db/fleet	tenant-resource
+table	fleet_run_events	db/fleet	tenant-job
 table	fleet_task_runs	db/fleet	tenant-job
 table	fleet_tasks	db/fleet	tenant-resource
 table	fleet_workflow_runs	db/fleet	tenant-job
