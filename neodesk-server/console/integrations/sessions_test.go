@@ -269,11 +269,14 @@ func TestSessionsAreConnections(t *testing.T) {
 		}).SetConnectionSessionRelayVia("relay-late", "central"); err != nil {
 			t.Fatal(err)
 		}
-		// the device confirms the connection
+		// the device confirms the connection and lets it in
 		report(t, gdb, db.AuditConnection{HostID: "111111111", Action: "new", SessionID: "41", ConnID: "3", AuditRef: refOf(t, sdb, first)})
+		report(t, gdb, db.AuditConnection{HostID: "111111111", PeerID: "222222222", Action: "connect", SessionID: "41", ConnID: "3", PrimaryAuth: 2})
 		// a second connection of the pair while the first is open
 		second := startSession(t, gdb, &db.PeerConnectionSession{HostID: "111111111", PeerID: "222222222", PeerIP: "198.51.100.7",
 			Transport: "punch_hole", ConnKind: db.ConnKindOf(1)})
+		report(t, gdb, db.AuditConnection{HostID: "111111111", Action: "new", SessionID: "42", ConnID: "4", AuditRef: refOf(t, sdb, second)})
+		report(t, gdb, db.AuditConnection{HostID: "111111111", PeerID: "222222222", Action: "connect", SessionID: "42", ConnID: "4"})
 		if second == first {
 			t.Fatal("the second connection was merged into the first")
 		}
@@ -421,7 +424,7 @@ func TestTheSessionFeedReadsOnlyWhatWaits(t *testing.T) {
 		if sdb.IsPostgres() {
 			t.Skip("the plan is checked on SQLite")
 		}
-		rows, err := sdb.Query(context.Background(), `EXPLAIN QUERY PLAN `+sessionDueSQL, sessionStamp(sdb, base), sessionBatch)
+		rows, err := sdb.Query(context.Background(), `EXPLAIN QUERY PLAN `+sessionDueSQL, sessionStamp(sdb, base), sessionStamp(sdb, base), sessionBatch)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -473,5 +476,72 @@ func TestShellSessionsAreUnattended(t *testing.T) {
 		at(t, sdb, id, 0, -1)
 		forwardSessions(t, s)
 		wantData(t, queued(t, sdb)["session.started:"+id], sessionFields(id, "", "", "", "root-helper", "request_relay", "terminal", "", "yes", ""))
+	})
+}
+
+// TestAttemptsNobodyLetInAreNoSessions: a viewer that stops at the
+// device's password prompt sends no event, neither while it waits nor
+// when it ends (#956); once the device says it let the caller in, the
+// start goes out, however long the prompt took; also when that report
+// comes after the relay closed. An older device, whose reports name no
+// attempt, is matched by the controller. The attempts leave the feed.
+func TestAttemptsNobodyLetInAreNoSessions(t *testing.T) {
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		c := &clock{t: time.Now()}
+		s := newService(t, sdb, c, &audit{})
+		web := func(host, relay string) string {
+			return startSession(t, gdb, &db.PeerConnectionSession{HostID: host, PeerID: webRemotePeer, PeerName: "Web Remote",
+				Username: "olga", Transport: "request_relay", RelayUUID: relay})
+		}
+		arrive := func(host, conn, id string) {
+			report(t, gdb, db.AuditConnection{HostID: host, Action: "new", SessionID: "0", ConnID: conn, AuditRef: refOf(t, sdb, id)})
+		}
+		letIn := func(host, conn string) {
+			report(t, gdb, db.AuditConnection{HostID: host, PeerID: "neodesk-web-abc", Action: "connect", SessionID: "8", ConnID: conn})
+		}
+		closed := web("111111111", "r1") // closed at the prompt
+		arrive("111111111", "1", closed)
+		waiting := web("222222222", "r2") // still at the prompt, let in later
+		arrive("222222222", "1", waiting)
+		late := web("333333333", "r3") // its relay closes before the report arrives
+		arrive("333333333", "1", late)
+		older := web("444444444", "r4") // an older device: no reference, no connection id
+		report(t, gdb, db.AuditConnection{HostID: "444444444", Action: "new", SessionID: "0"})
+		abandoned := web("555555555", "r5") // no report ever says it was let in
+		arrive("555555555", "1", abandoned)
+		want := func(when string, keys ...string) {
+			t.Helper()
+			forwardSessions(t, s)
+			got := queued(t, sdb)
+			for _, k := range keys {
+				if _, ok := got[k]; !ok {
+					t.Errorf("%s: no %s in %v", when, k, keysOf(got))
+				}
+			}
+			if len(got) != len(keys) {
+				t.Errorf("%s: queued %v, want %v", when, keysOf(got), keys)
+			}
+		}
+		c.t = c.t.Add(30 * time.Second)
+		want("while they wait at the prompt")
+
+		report(t, gdb, db.AuditConnection{HostID: "111111111", Action: "close", SessionID: "8", ConnID: "1"})
+		letIn("222222222", "1")
+		letIn("444444444", "")
+		for _, relay := range []string{"r3", "r5"} {
+			if err := gdb.EndPeerConnectionSessionByRelay(relay); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want("after some were let in", "session.started:"+waiting, "session.started:"+older)
+		letIn("333333333", "1")
+		sent := []string{"session.started:" + waiting, "session.started:" + older, "session.started:" + late, "session.ended:" + late}
+		want("after the late report", sent...)
+		c.t = c.t.Add(SessionLate + time.Minute)
+		want("after the wait", sent...)
+		var left int
+		if err := sdb.QueryRow(context.Background(), `SELECT COUNT(*) FROM peer_connection_sessions WHERE reported = 0`).Scan(&left); err != nil || left != 0 {
+			t.Errorf("%d attempts still wait in the feed (%v)", left, err)
+		}
 	})
 }
