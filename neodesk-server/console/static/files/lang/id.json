@@ -4464,7 +4464,7 @@
     "strategy_assign_saved": "Cakupan aturan disimpan",
     "strategy_assign_title": "Terapkan aturan {name} ke",
     "strategy_assign_users": "Pengguna",
-    "strategy_audit_file_hint": "Nama file dalam transfer adalah data pribadi. Perangkat macOS dan perangkat Linux selain NeoDesk Headless belum menerima kedua pengaturan file audit ini.",
+    "strategy_audit_file_hint": "Nama file dalam transfer adalah data pribadi.",
     "strategy_audit_file_names_forbidden": "Hanya orang dengan izin “Mengubah pengaturan server” yang dapat mengubah “Nama file dalam file audit perangkat”.",
     "strategy_audit_file_names_needs": "Hanya orang dengan izin “Mengubah pengaturan server” yang dapat mengubah “Nama file dalam file audit perangkat”: pengaturan ini menentukan data pribadi apa yang ditulis perangkat.",
     "strategy_col_assigned": "Diterapkan ke",
@@ -4875,6 +4875,11 @@
       "todo": "Sambungkan ulang. Jika terus gagal, salin detailnya dan kirim ke administrator.",
       "what": "Tidak dapat terhubung ke {name}.",
       "why": "Penyebabnya tidak diketahui. Detail di bawah menunjukkan apa yang dilihat browser ini."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} memerlukan aplikasi NeoDesk terkini.",
+      "why": "Server ini hanya mengizinkan sesi yang juga terlindungi dari komputer kuantum. Aplikasi NeoDesk lama dan RustDesk tidak bisa melakukannya.",
+      "todo": "Pasang aplikasi NeoDesk terkini di {name}, lalu hubungkan lagi."
     }
   },
   "file_transfer": {
@@ -9937,7 +9942,7 @@
       "col_seen": "Terakhir terlihat",
       "col_version": "Pertukaran kunci",
       "effect": "Berlaku untuk koneksi berikutnya. Sesi yang terbuka tetap berjalan.",
-      "min_help": "Aplikasi yang hanya mengenal versi lama tidak bisa terhubung ke server ini, dan browser serta aplikasi NeoDesk menolak sesi dengannya.",
+      "min_help": "Browser dan aplikasi NeoDesk menolak sesi dengan aplikasi yang hanya mengenal versi lama. Server menolak aplikasi seperti itu pada koneksi terenkripsinya, tetapi tidak pada koneksi tanpa enkripsi.",
       "min_label": "Versi tertua yang diizinkan",
       "note": "Cara tertua menyiapkan enkripsi sesi yang masih boleh dipakai aplikasi. Mulai versi 1, setiap arah sesi punya kuncinya sendiri.",
       "old_count": "Perangkat yang terakhir terhubung dengan versi lebih lama dari {version}: {count}.",
@@ -9946,7 +9951,9 @@
       "v0_desc": "Juga aplikasi dari sebelum versi 1, seperti NeoDesk Desktop 1.6.0-rc.3 dan RustDesk sebelum 1.5.0.",
       "v0_title": "Versi 0, semua aplikasi",
       "v1_desc": "Satu kunci untuk setiap arah sesi. Aplikasi NeoDesk terbaru dan RustDesk 1.5.0 ke atas memilikinya.",
-      "version_title": "Versi {version}"
+      "version_title": "Versi {version}",
+      "v2_desc": "Juga melindungi sesi yang direkam dari komputer kuantum di masa depan. Memerlukan NeoDesk Desktop {desktop} atau NeoDesk Companion {companion}, atau yang lebih baru. RustDesk tidak memilikinya.",
+      "v2_back": "Sebelum kembali ke versi server yang lebih lama, atur ini ke versi 1 dan tunggu sampai komputer Anda melapor. Jika tidak, komputer menolak sesi dari server lama."
     },
     "language": "Bahasa",
     "ldap": {
@@ -12499,7 +12506,7 @@
     "all": "Semua",
     "api_change_title": "Ubah alamat API Wazuh?",
     "audit_file": "File audit di perangkat dengan agen yang dikelola NeoDesk",
-    "audit_file_help": "NeoDesk di perangkat ini menulis peristiwanya sendiri ke file yang dibaca agen, kecuali aturan akses menonaktifkannya. Perangkat macOS dan perangkat Linux selain NeoDesk Headless belum mendapatkannya.",
+    "audit_file_help": "NeoDesk di perangkat ini menulis peristiwanya sendiri ke file yang dibaca agen, kecuali aturan akses menonaktifkannya.",
     "batch_confirm": "{count} tautan dikonfirmasi",
     "batch_confirm_one": "{count} tautan dikonfirmasi",
     "batch_reject": "{count} saran ditolak",

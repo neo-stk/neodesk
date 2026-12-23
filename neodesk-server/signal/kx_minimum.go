@@ -17,6 +17,17 @@ import (
 // gets it; its own refusal of an old device is device_too_old.
 const refuseAppTooOld = "This server needs a newer app. Update the app and try again."
 
+// refuseNeedsNeoDesk is the answer at minimum 2, which no RustDesk app
+// meets: updating it would not help.
+const refuseNeedsNeoDesk = "This server needs a current NeoDesk app. RustDesk apps can't be used with it."
+
+func (s *Server) kxRefusalText() string {
+	if s.cfg.MinKxVersion() >= crypto.KxVersion2 {
+		return refuseNeedsNeoDesk
+	}
+	return refuseAppTooOld
+}
+
 // SetKxBook sets where the key exchange version each identified device
 // ran on its secure channel is noted; nil notes nothing.
 func (s *Server) SetKxBook(b *kxseen.Book) {
@@ -64,12 +75,12 @@ func (s *Server) kxRefusal(msg *pb.RendezvousMessage, sc *crypto.SecureTCPConn, 
 			Union: &pb.RendezvousMessage_PunchHoleResponse{
 				PunchHoleResponse: &pb.PunchHoleResponse{
 					Failure:      pb.PunchHoleResponse_OFFLINE,
-					OtherFailure: refuseAppTooOld,
+					OtherFailure: s.kxRefusalText(),
 				},
 			},
 		}
 	case msg.GetRequestRelay() != nil:
-		refusal := relayRefusedResponse(refuseAppTooOld, "")
+		refusal := relayRefusedResponse(s.kxRefusalText(), "")
 		refusal.GetRelayResponse().Uuid = msg.GetRequestRelay().GetUuid()
 		return refusal
 	}

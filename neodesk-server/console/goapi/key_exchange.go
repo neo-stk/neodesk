@@ -5,17 +5,19 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 )
 
 // KeyExchange is the answer of GET and PUT /api/key-exchange: the oldest
-// key exchange version the server accepts, the newest it speaks, the
-// devices that last ran or reported an older one than the newest, and how
+// key exchange version the server accepts, the newest it takes as that, the
+// oldest apps that run version 2 when that is one to choose, the devices that last ran or reported an older one than the newest, and how
 // many devices it has not seen run or report any.
 type KeyExchange struct {
 	MinVersion         int                 `json:"min_version"`
 	NewestVersion      int                 `json:"newest_version"`
 	OldDevices         []KeyExchangeDevice `json:"old_devices"`
 	UnseenDevicesCount int                 `json:"unseen_devices_count"`
+	Version2Apps       *crypto.KxApps      `json:"version_2_apps,omitempty"`
 }
 
 // KeyExchangeDevice is one device of KeyExchange.OldDevices.

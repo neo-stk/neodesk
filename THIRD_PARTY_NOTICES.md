@@ -136,6 +136,9 @@ its license, and the resolved versions are in `web-ui/package-lock.json`.
 - qrcode-generator, copyright Kazuhiko Arase
 - protobuf.js (`protobufjs` and its `@protobufjs/*` parts), BSD-3-Clause,
   copyright Daniel Wirtz (the remote desktop viewer's RustDesk messages)
+- noble-post-quantum and noble-hashes (`@noble/post-quantum`, `@noble/hashes`
+  and the `@noble/curves` parts they use), copyright Paul Miller (the remote
+  desktop viewer's quantum-safe key exchange)
 - JMuxer, MIT, copyright Samir Das (the remote desktop viewer's H.264
   playback without WebCodecs)
 

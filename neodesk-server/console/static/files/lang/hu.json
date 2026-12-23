@@ -4464,7 +4464,7 @@
     "strategy_assign_saved": "Mentve, hogy hol érvényes a szabály",
     "strategy_assign_title": "A(z) {name} szabály alkalmazása erre:",
     "strategy_assign_users": "Felhasználók",
-    "strategy_audit_file_hint": "Az átvitt fájlok nevei személyes adatok. A macOS-es eszközök és a NeoDesk Headlesstől eltérő linuxos eszközök még nem kapják meg a naplófájl két beállítását.",
+    "strategy_audit_file_hint": "Az átvitt fájlok nevei személyes adatok.",
     "strategy_audit_file_names_forbidden": "A(z) „Fájlnevek az eszköz naplófájljában” beállítást csak a(z) „Szerverbeállítások módosítása” jogosultsággal rendelkezők módosíthatják.",
     "strategy_audit_file_names_needs": "A(z) „Fájlnevek az eszköz naplófájljában” beállítást csak a(z) „Szerverbeállítások módosítása” jogosultsággal rendelkezők módosíthatják: ez dönti el, milyen személyes adatokat írnak az eszközök.",
     "strategy_col_assigned": "Alkalmazva erre",
@@ -4875,6 +4875,11 @@
       "todo": "Csatlakozzon újra. Ha továbbra sem sikerül, másolja ki a részleteket, és küldje el egy rendszergazdának.",
       "what": "Nem sikerült csatlakozni ehhez: {name}.",
       "why": "Az ok ismeretlen. Az alábbi részletek mutatják, mit látott ez a böngésző."
+    },
+    "device_needs_neodesk": {
+      "what": "{name}: aktuális NeoDesk-alkalmazás szükséges.",
+      "why": "Ez a kiszolgáló csak olyan munkameneteket enged, amelyek a kvantumszámítógépektől is védettek. A régebbi NeoDesk-alkalmazások és a RustDesk erre nem képesek.",
+      "todo": "Telepítsd az aktuális NeoDesk-alkalmazást a(z) {name} gépre, majd csatlakozz újra."
     }
   },
   "file_transfer": {
@@ -9937,7 +9942,7 @@
       "col_seen": "Utoljára látva",
       "col_version": "Kulcscsere",
       "effect": "A következő kapcsolatra érvényes. A nyitott munkamenetek maradnak.",
-      "min_help": "A csak régebbi verziókat ismerő alkalmazások nem csatlakozhatnak ehhez a kiszolgálóhoz, a böngésző és a NeoDesk-alkalmazások pedig elutasítják a velük való munkameneteket.",
+      "min_help": "A böngésző és a NeoDesk-alkalmazások elutasítják a munkameneteket azokkal az alkalmazásokkal, amelyek csak régebbi verziókat ismernek. A kiszolgáló a titkosított kapcsolatán elutasítja az ilyen alkalmazásokat, titkosítás nélküli kapcsolaton viszont nem.",
       "min_label": "Legrégebbi engedélyezett verzió",
       "note": "A munkamenet titkosításának legrégebbi beállítási módja, amelyet az alkalmazások még használhatnak. Az 1-es verziótól a munkamenet minden irányának saját kulcsa van.",
       "old_count": "Eszközök, amelyek legutóbb {version}-nál régebbi verzióval csatlakoztak: {count}.",
@@ -9946,7 +9951,9 @@
       "v0_desc": "Az 1-es verzió előtti alkalmazások is, például a NeoDesk Desktop 1.6.0-rc.3 és az 1.5.0 előtti RustDesk.",
       "v0_title": "0-s verzió, minden alkalmazás",
       "v1_desc": "Külön kulcs a munkamenet minden irányához. A jelenlegi NeoDesk-alkalmazások és az 1.5.0-s és újabb RustDesk ismerik.",
-      "version_title": "{version}-s verzió"
+      "version_title": "{version}-s verzió",
+      "v2_desc": "A rögzített munkameneteket a jövő kvantumszámítógépeitől is védi. NeoDesk Desktop {desktop} vagy NeoDesk Companion {companion}, illetve újabb szükséges hozzá. A RustDesk nem ismeri.",
+      "v2_back": "Mielőtt visszatérsz egy régebbi kiszolgálóverzióra, állítsd ezt 1-es verzióra, és várd meg, amíg a számítógépeid jelentkeznek. Különben elutasítják a régebbi kiszolgáló munkameneteit."
     },
     "language": "Nyelv",
     "ldap": {
@@ -12499,7 +12506,7 @@
     "all": "Összes",
     "api_change_title": "Módosítja a Wazuh API-címét?",
     "audit_file": "Naplófájl azokon az eszközökön, amelyek ügynökét a NeoDesk kezeli",
-    "audit_file_help": "Ezeken az eszközökön a NeoDesk a saját eseményeit egy fájlba írja, amelyet az ügynök olvas, hacsak egy hozzáférési szabály ki nem kapcsolja. A macOS-es eszközök és a NeoDesk Headlesstől eltérő linuxos eszközök ezt még nem kapják meg.",
+    "audit_file_help": "Ezeken az eszközökön a NeoDesk a saját eseményeit egy fájlba írja, amelyet az ügynök olvas, hacsak egy hozzáférési szabály ki nem kapcsolja.",
     "batch_confirm": "{count} összekapcsolás megerősítve",
     "batch_confirm_one": "{count} összekapcsolás megerősítve",
     "batch_reject": "{count} javaslat elutasítva",

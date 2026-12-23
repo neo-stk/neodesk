@@ -4458,7 +4458,7 @@
     "strategy_assign_saved": "ルールの適用先を保存しました",
     "strategy_assign_title": "ルール {name} の適用先",
     "strategy_assign_users": "ユーザー",
-    "strategy_audit_file_hint": "転送されるファイルの名前は個人データです。macOS のデバイスと、NeoDesk Headless 以外の Linux のデバイスには、監査ファイルの 2 つの設定はまだ送られません。",
+    "strategy_audit_file_hint": "転送されるファイルの名前は個人データです。",
     "strategy_audit_file_names_forbidden": "「デバイス監査ファイル内のファイル名」を変更できるのは「サーバー設定の変更」の権限を持つユーザーだけです。",
     "strategy_audit_file_names_needs": "「デバイス監査ファイル内のファイル名」を変更できるのは「サーバー設定の変更」の権限を持つユーザーだけです。この設定は、デバイスが書き込む個人データを決めます。",
     "strategy_col_assigned": "適用先",
@@ -4869,6 +4869,11 @@
       "todo": "再接続してください。失敗が続く場合は、詳細をコピーして管理者に送ってください。",
       "what": "{name} に接続できませんでした。",
       "why": "原因は不明です。下の詳細に、このブラウザーで確認できた内容が表示されます。"
+    },
+    "device_needs_neodesk": {
+      "what": "{name} には最新の NeoDesk アプリが必要です。",
+      "why": "このサーバーは、量子コンピューターからも保護されたセッションだけを許可します。古い NeoDesk アプリと RustDesk は対応していません。",
+      "todo": "{name} に最新の NeoDesk アプリをインストールしてから、もう一度接続してください。"
     }
   },
   "file_transfer": {
@@ -9931,7 +9936,7 @@
       "col_seen": "最終確認",
       "col_version": "鍵交換",
       "effect": "次の接続から適用されます。開いているセッションはそのままです。",
-      "min_help": "古いバージョンしか知らないアプリはこのサーバーに接続できず、ブラウザーと NeoDesk アプリもそれらとのセッションを拒否します。",
+      "min_help": "ブラウザーと NeoDesk アプリは、古いバージョンしか知らないアプリとのセッションを拒否します。サーバーは暗号化された接続ではそうしたアプリを拒否しますが、暗号化なしの接続では拒否しません。",
       "min_label": "許可する最も古いバージョン",
       "note": "アプリがまだ使える、セッションの暗号化を設定する最も古い方式です。バージョン 1 以降は、セッションの方向ごとに別の鍵を使います。",
       "old_count": "最後の接続でバージョン {version} より古いバージョンを使ったデバイス: {count}。",
@@ -9940,7 +9945,9 @@
       "v0_desc": "バージョン 1 より前のアプリも含みます（NeoDesk Desktop 1.6.0-rc.3、1.5.0 より前の RustDesk など）。",
       "v0_title": "バージョン 0（すべてのアプリ）",
       "v1_desc": "セッションの方向ごとに 1 つの鍵を使います。現在の NeoDesk アプリと RustDesk 1.5.0 以降が対応しています。",
-      "version_title": "バージョン {version}"
+      "version_title": "バージョン {version}",
+      "v2_desc": "記録されたセッションを将来の量子コンピューターからも守ります。NeoDesk Desktop {desktop} または NeoDesk Companion {companion} 以降が必要です。RustDesk は対応していません。",
+      "v2_back": "古いバージョンのサーバーに戻す前に、ここをバージョン 1 にして、コンピューターからの報告が届くまで待ってください。そうしないと、古いサーバーのセッションが拒否されます。"
     },
     "language": "言語",
     "ldap": {
@@ -12493,7 +12500,7 @@
     "all": "すべて",
     "api_change_title": "Wazuh API のアドレスを変更しますか？",
     "audit_file": "NeoDesk がエージェントを管理しているデバイスの監査ファイル",
-    "audit_file_help": "これらのデバイスの NeoDesk は、アクセス ルールで無効にしない限り、自身のイベントをエージェントが読み取るファイルに書き込みます。macOS のデバイスと、NeoDesk Headless 以外の Linux のデバイスにはまだ適用されません。",
+    "audit_file_help": "これらのデバイスの NeoDesk は、アクセス ルールで無効にしない限り、自身のイベントをエージェントが読み取るファイルに書き込みます。",
     "batch_confirm": "{count} 件のリンクを確認しました",
     "batch_confirm_one": "{count} 件のリンクを確認しました",
     "batch_reject": "{count} 件の提案を却下しました",

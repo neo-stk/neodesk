@@ -4458,7 +4458,7 @@
         "strategy_assign_saved": "Saved where the rule applies",
         "strategy_assign_title": "Apply rule {name} to",
         "strategy_assign_users": "Users",
-        "strategy_audit_file_hint": "File names in transfers are personal data. macOS devices and Linux devices other than NeoDesk Headless don't get the two audit file settings yet.",
+        "strategy_audit_file_hint": "File names in transfers are personal data.",
         "strategy_audit_file_names_forbidden": "Only people with the permission “Change server settings” can change “File names in the device audit file”.",
         "strategy_audit_file_names_needs": "Only people with the permission “Change server settings” can change “File names in the device audit file”: it decides which personal data the devices write.",
         "strategy_col_assigned": "Applied to",
@@ -4869,6 +4869,11 @@
             "todo": "Reconnect. If it keeps failing, copy the details and send them to an administrator.",
             "what": "Could not connect to {name}.",
             "why": "The cause is not known. The details below show what this browser saw."
+        },
+        "device_needs_neodesk": {
+            "what": "{name} needs a current NeoDesk app.",
+            "why": "This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that.",
+            "todo": "Install the current NeoDesk app on {name}, then reconnect."
         }
     },
     "file_transfer": {
@@ -9931,7 +9936,7 @@
             "col_seen": "Last seen",
             "col_version": "Key exchange",
             "effect": "Applies to the next connection. Sessions that are open stay.",
-            "min_help": "Apps that know only older versions can't connect to this server, and the browser and the NeoDesk apps refuse sessions with them.",
+            "min_help": "The browser and the NeoDesk apps refuse sessions with apps that know only older versions. The server turns such apps away on its encrypted connection, but not on one without encryption.",
             "min_label": "Oldest version allowed",
             "note": "The oldest way of setting up a session's encryption that apps may still use. From version 1 on, each direction of a session has its own key.",
             "old_count": "Devices that last connected with a version older than {version}: {count}.",
@@ -9940,7 +9945,9 @@
             "v0_desc": "Also apps from before version 1, such as NeoDesk Desktop 1.6.0-rc.3 and RustDesk before 1.5.0.",
             "v0_title": "Version 0, every app",
             "v1_desc": "One key for each direction of a session. Current NeoDesk apps and RustDesk 1.5.0 and newer have it.",
-            "version_title": "Version {version}"
+            "version_title": "Version {version}",
+            "v2_desc": "Also protects recorded sessions from future quantum computers. Needs NeoDesk Desktop {desktop} or NeoDesk Companion {companion}, or newer. RustDesk doesn't have it.",
+            "v2_back": "Before you go back to an older server version, set this to version 1 and wait until your computers have checked in. Otherwise they refuse the older server's sessions."
         },
         "language": "Language",
         "ldap": {
@@ -12493,7 +12500,7 @@
         "all": "All",
         "api_change_title": "Change the Wazuh API address?",
         "audit_file": "Device audit file on devices with an agent NeoDesk manages",
-        "audit_file_help": "NeoDesk on these devices writes its own events to a file the agent reads, unless an access rule switches it off. macOS devices and Linux devices other than NeoDesk Headless don't get it yet.",
+        "audit_file_help": "NeoDesk on these devices writes its own events to a file the agent reads, unless an access rule switches it off.",
         "batch_confirm": "{count} links confirmed",
         "batch_confirm_one": "{count} link confirmed",
         "batch_reject": "{count} suggestions rejected",

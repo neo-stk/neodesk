@@ -4464,7 +4464,7 @@
     "strategy_assign_saved": "Đã lưu phạm vi áp dụng quy tắc",
     "strategy_assign_title": "Áp dụng quy tắc {name} cho",
     "strategy_assign_users": "Người dùng",
-    "strategy_audit_file_hint": "Tên tệp trong các lần truyền là dữ liệu cá nhân. Thiết bị macOS và thiết bị Linux không phải NeoDesk Headless chưa nhận được hai cài đặt của tệp kiểm tra.",
+    "strategy_audit_file_hint": "Tên tệp trong các lần truyền là dữ liệu cá nhân.",
     "strategy_audit_file_names_forbidden": "Chỉ người có quyền “Thay đổi cài đặt máy chủ” mới thay đổi được “Tên tệp trong tệp kiểm tra của thiết bị”.",
     "strategy_audit_file_names_needs": "Chỉ người có quyền “Thay đổi cài đặt máy chủ” mới thay đổi được “Tên tệp trong tệp kiểm tra của thiết bị”: cài đặt này quyết định thiết bị ghi những dữ liệu cá nhân nào.",
     "strategy_col_assigned": "Áp dụng cho",
@@ -4875,6 +4875,11 @@
       "todo": "Hãy kết nối lại. Nếu vẫn thất bại, hãy sao chép chi tiết và gửi cho quản trị viên.",
       "what": "Không kết nối được tới {name}.",
       "why": "Không rõ nguyên nhân. Chi tiết bên dưới cho thấy trình duyệt này đã thấy gì."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} cần ứng dụng NeoDesk hiện tại.",
+      "why": "Máy chủ này chỉ cho phép các phiên cũng được bảo vệ trước máy tính lượng tử. Ứng dụng NeoDesk cũ và RustDesk không làm được điều đó.",
+      "todo": "Cài ứng dụng NeoDesk hiện tại trên {name}, rồi kết nối lại."
     }
   },
   "file_transfer": {
@@ -9937,7 +9942,7 @@
       "col_seen": "Thấy lần cuối",
       "col_version": "Trao đổi khóa",
       "effect": "Áp dụng cho kết nối tiếp theo. Các phiên đang mở vẫn giữ nguyên.",
-      "min_help": "Ứng dụng chỉ biết các phiên bản cũ hơn không thể kết nối với máy chủ này, và trình duyệt cùng các ứng dụng NeoDesk từ chối phiên với chúng.",
+      "min_help": "Trình duyệt và các ứng dụng NeoDesk từ chối phiên với những ứng dụng chỉ biết các phiên bản cũ hơn. Máy chủ từ chối các ứng dụng đó trên kết nối được mã hóa, nhưng không từ chối trên kết nối không mã hóa.",
       "min_label": "Phiên bản cũ nhất được phép",
       "note": "Cách cũ nhất để thiết lập mã hóa phiên mà ứng dụng vẫn được dùng. Từ phiên bản 1, mỗi chiều của phiên có khóa riêng.",
       "old_count": "Thiết bị kết nối lần cuối bằng phiên bản cũ hơn {version}: {count}.",
@@ -9946,7 +9951,9 @@
       "v0_desc": "Cả các ứng dụng trước phiên bản 1, như NeoDesk Desktop 1.6.0-rc.3 và RustDesk trước 1.5.0.",
       "v0_title": "Phiên bản 0, mọi ứng dụng",
       "v1_desc": "Mỗi chiều của phiên có một khóa. Các ứng dụng NeoDesk hiện tại và RustDesk 1.5.0 trở lên có tính năng này.",
-      "version_title": "Phiên bản {version}"
+      "version_title": "Phiên bản {version}",
+      "v2_desc": "Cũng bảo vệ các phiên bị ghi lại trước máy tính lượng tử trong tương lai. Cần NeoDesk Desktop {desktop} hoặc NeoDesk Companion {companion}, hoặc mới hơn. RustDesk không có.",
+      "v2_back": "Trước khi quay lại phiên bản máy chủ cũ hơn, hãy đặt mục này thành phiên bản 1 và đợi các máy tính của bạn báo cáo. Nếu không, chúng sẽ từ chối phiên của máy chủ cũ."
     },
     "language": "Ngôn ngữ",
     "ldap": {
@@ -12499,7 +12506,7 @@
     "all": "Tất cả",
     "api_change_title": "Đổi địa chỉ API Wazuh?",
     "audit_file": "Tệp kiểm tra trên các thiết bị có tác nhân do NeoDesk quản lý",
-    "audit_file_help": "NeoDesk trên các thiết bị này ghi các sự kiện của chính nó vào một tệp mà tác nhân đọc, trừ khi một quy tắc truy cập tắt tính năng này. Thiết bị macOS và thiết bị Linux không phải NeoDesk Headless chưa nhận được tính năng này.",
+    "audit_file_help": "NeoDesk trên các thiết bị này ghi các sự kiện của chính nó vào một tệp mà tác nhân đọc, trừ khi một quy tắc truy cập tắt tính năng này.",
     "batch_confirm": "{count} liên kết đã xác nhận",
     "batch_confirm_one": "{count} liên kết đã xác nhận",
     "batch_reject": "{count} đề xuất đã từ chối",

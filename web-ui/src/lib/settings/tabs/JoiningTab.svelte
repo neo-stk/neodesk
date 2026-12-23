@@ -244,8 +244,8 @@
 
 	/** The versions to choose from: 0 up to the newest the server speaks */
 	const kxVersions = $derived(Array.from({ length: (kx?.newest_version ?? 1) + 1 }, (_, i) => i));
-	/** The version the list compares with: the one chosen, or the newest while every app is allowed */
-	const kxTarget = $derived(Number(v.min_kx) > 0 ? Number(v.min_kx) : (kx?.newest_version ?? 1));
+	/** The version the list compares with: the one chosen, or 1 while every app is allowed */
+	const kxTarget = $derived(Math.max(Number(v.min_kx), 1));
 	/** The devices the target shuts out */
 	const kxShutOut = $derived((kx?.old_devices ?? []).filter((d) => d.kx_version < kxTarget));
 
@@ -415,7 +415,7 @@
 					label={tf('settings.key_exchange.min_label', 'Oldest version allowed')}
 					help={tf(
 						'settings.key_exchange.min_help',
-						"Apps that know only older versions can't connect to this server, and the browser and the NeoDesk apps refuse sessions with them."
+						'The browser and the NeoDesk apps refuse sessions with apps that know only older versions. The server turns such apps away on its encrypted connection, but not on one without encryption.'
 					)}
 					group
 					changed={draft.isChanged('min_kx')}
@@ -442,12 +442,29 @@
 														'settings.key_exchange.v1_desc',
 														'One key for each direction of a session. Current NeoDesk apps and RustDesk 1.5.0 and newer have it.'
 													)
-												: ''
+												: n === 2
+													? tf(
+															'settings.key_exchange.v2_desc',
+															"Also protects recorded sessions from future quantum computers. Needs NeoDesk Desktop {desktop} or NeoDesk Companion {companion}, or newer. RustDesk doesn't have it.",
+															{
+																desktop: kx?.version_2_apps?.desktop ?? '',
+																companion: kx?.version_2_apps?.companion ?? ''
+															}
+														)
+													: ''
 								}))}
 							/>
 						</div>
 					{/snippet}
 				</SettingRow>
+				{#if Number(v.min_kx) >= 2}
+					<p class="kx-line" id="key-exchange-back">
+						{tf(
+							'settings.key_exchange.v2_back',
+							"Before you go back to an older server version, set this to version 1 and wait until your computers have checked in. Otherwise they refuse the older server's sessions."
+						)}
+					</p>
+				{/if}
 				{#if kx}
 					<div class="kx-devices" id="key-exchange-devices">
 						<p class="kx-line" id="key-exchange-shut-out">

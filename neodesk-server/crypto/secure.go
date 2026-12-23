@@ -18,8 +18,12 @@
 //     version, which is 0.
 //  5. Server decrypts symmetric key using NaCl box
 //  6. All subsequent messages encrypted with NaCl secretbox: under the one
-//     key both ways at version 0, under one derived key per direction at
-//     version 1
+//     key both ways at version 0, under one derived key per direction from
+//     version 1 on
+//
+// KxParams also offers version 2 with a hybrid key (kx2.go). A client that
+// knows it sends KeyExchange{nd_kem_ct} in step 4 and nothing else, and there
+// is no symmetric key to decrypt.
 //
 // Backward compatible: if client sends a non-KeyExchange message (old client),
 // the server processes it directly without encryption.
@@ -41,6 +45,7 @@ import (
 	"golang.org/x/crypto/nacl/secretbox"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
 )
@@ -236,18 +241,23 @@ func NegotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey) (*HandshakeRes
 	if err != nil {
 		return nil, fmt.Errorf("secure: generate connection key: %w", err)
 	}
-	return negotiateSecureTCP(conn, edPriv, curvePub, curvePriv, KxVersionLatest)
+	kem, err := hybrid.GenerateKey()
+	if err != nil {
+		return nil, fmt.Errorf("secure: generate connection key: %w", err)
+	}
+	return negotiateSecureTCP(conn, edPriv, curvePub, curvePriv, kxWireLatest, kem)
 }
 
 // negotiateSecureTCP is NegotiateSecureTCP with the connection's ephemeral
-// key pair and the advertised version given, so tests can replay fixed
-// handshakes and play a server from before versions.
-func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curvePriv [32]byte, advertised uint32) (*HandshakeResult, error) {
+// key pairs and the advertised version given, so tests can replay fixed
+// handshakes and play a server from before versions. Without kem it doesn't
+// offer version 2.
+func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curvePriv [32]byte, advertised uint32, kem *hybrid.PrivateKey) (*HandshakeResult, error) {
 
 	// Step 1: Send Ed25519-signed Curve25519 public key as KeyExchange.
 	// RustDesk clients expect libsodium crypto_sign combined format:
 	// [64-byte Ed25519 signature][32-byte Curve25519 pubkey] = 96 bytes.
-	keMsg, sentPub, err := serverKeyExchange(edPriv, curvePub, advertised)
+	keMsg, sentPub, err := serverKeyExchange(edPriv, curvePub, advertised, kem)
 	if err != nil {
 		return nil, err
 	}
@@ -269,8 +279,26 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 	if ke := resp.GetKeyExchange(); ke != nil {
 		// New client completing secure handshake
 		keys := ke.GetKeys()
-		log.Printf("[signal] client KeyExchange from %s: keys=%d version=%d signedParams=%d bytes",
-			conn.RemoteAddr(), len(keys), ke.GetVersion(), len(ke.GetSignedParams()))
+		log.Printf("[signal] client KeyExchange from %s: keys=%d version=%d signedParams=%d kem=%d bytes",
+			conn.RemoteAddr(), len(keys), ke.GetVersion(), len(ke.GetSignedParams()), len(ke.GetNdKemCt()))
+		if ct := ke.GetNdKemCt(); len(ct) > 0 {
+			if kem == nil || len(keys) > 0 || ke.GetVersion() != 0 || len(ke.GetSignedParams()) > 0 {
+				return nil, fmt.Errorf("secure: client mixes key exchange version 2 with another, or it was not offered")
+			}
+			secret, err := kem.Decapsulate(ct)
+			if err != nil {
+				return nil, fmt.Errorf("secure: %w", err)
+			}
+			sendKey, recvKey, err := Kx2SessionKeys(secret, false, signedBytes(keMsg.GetKeyExchange().GetSignedParams()), ct)
+			if err != nil {
+				return nil, fmt.Errorf("secure: %w", err)
+			}
+			log.Printf("[signal] Secure TCP established with %s (key exchange version %d)", conn.RemoteAddr(), KxVersion2)
+			return &HandshakeResult{
+				Secure:     true,
+				SecureConn: &SecureTCPConn{conn: conn, sendKey: sendKey, recvKey: recvKey, version: KxVersion2},
+			}, nil
+		}
 		if len(keys) < 2 {
 			return nil, fmt.Errorf("secure: KeyExchange from client has %d keys (expected ≥2)", len(keys))
 		}
@@ -351,7 +379,7 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 //
 // At version 0 it is the message of a server from before versions: the key
 // without the marker and nothing else.
-func serverKeyExchange(edPriv ed25519.PrivateKey, curvePub [32]byte, advertised uint32) (*pb.RendezvousMessage, [32]byte, error) {
+func serverKeyExchange(edPriv ed25519.PrivateKey, curvePub [32]byte, advertised uint32, kem *hybrid.PrivateKey) (*pb.RendezvousMessage, [32]byte, error) {
 	sentPub := curvePub
 	if advertised == KxVersion0 {
 		return &pb.RendezvousMessage{
@@ -367,7 +395,11 @@ func serverKeyExchange(edPriv ed25519.PrivateKey, curvePub [32]byte, advertised 
 	signedPubKey = append(signedPubKey, ed25519.Sign(edPriv, sentPub[:])...) // first 64 bytes: signature
 	signedPubKey = append(signedPubKey, sentPub[:]...)                       // last 32 bytes: pubkey
 
-	params, err := proto.Marshal(&pb.KxParams{Pk: sentPub[:], Version: advertised})
+	kxParams := &pb.KxParams{Pk: sentPub[:], Version: advertised}
+	if kem != nil {
+		kxParams.NdKemPk = kem.PublicKey()
+	}
+	params, err := proto.Marshal(kxParams)
 	if err != nil {
 		return nil, sentPub, fmt.Errorf("secure: marshal KxParams: %w", err)
 	}

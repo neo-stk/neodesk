@@ -16,14 +16,47 @@ import (
 //
 // The version travels in KeyExchange.version (signal server and client),
 // IdPk.kx_version (inside the device's signed identity) and
-// PublicKey.kx_version (the controller's pick). A later version, such as a
-// hybrid post-quantum exchange, gets the next number here and a case in
-// SplitSessionKeys' callers; the transcript already carries both numbers.
+// PublicKey.kx_version (the controller's pick).
+//
+// Version 2 is NeoDesk's hybrid exchange (kx2.go). It never travels as a
+// number: the fields nd_kem_pk and nd_kem_ct are what offers and runs it, so
+// RustDesk can number its next version as it likes. The number 2 stands for it
+// in the minimum an admin sets and in what the apps report.
 const (
-	KxVersion0      uint32 = 0
-	KxVersion1      uint32 = 1
-	KxVersionLatest uint32 = KxVersion1
+	KxVersion0 uint32 = 0
+	KxVersion1 uint32 = 1
+	KxVersion2 uint32 = 2
+	// KxVersionLatest is the newest version this server runs.
+	KxVersionLatest uint32 = KxVersion2
+	// kxWireLatest is the newest one with a number on the wire.
+	kxWireLatest uint32 = KxVersion1
 )
+
+// The first released version of each app that runs version 2, such as
+// "1.7.0". Fill them in when the apps are released: until both are there an
+// admin can't require version 2, which no installed app could meet.
+const (
+	kx2DesktopVersion   = ""
+	kx2CompanionVersion = ""
+)
+
+// KxApps are the app versions an exchange version needs at least.
+type KxApps struct {
+	Desktop   string `json:"desktop"`
+	Companion string `json:"companion"`
+}
+
+// Kx2Apps are those of version 2. A variable for the tests only.
+var Kx2Apps = KxApps{Desktop: kx2DesktopVersion, Companion: kx2CompanionVersion}
+
+// KxNewestMinimum is the newest version an admin can require: the newest one
+// whose apps are released.
+func KxNewestMinimum() uint32 {
+	if Kx2Apps.Desktop == "" || Kx2Apps.Companion == "" {
+		return KxVersion1
+	}
+	return KxVersion2
+}
 
 // KxParamsDomain prefixes what the server signs as KxParams. The server's
 // key also signs its ephemeral key and IdPk records, and a protobuf carries no
@@ -44,13 +77,10 @@ const (
 	kxSplitResponder = byte(2)
 )
 
-// KxVersionFor is the version to run against a peer that advertised
+// KxVersionFor is the version to run against a peer that advertised the number
 // advertised: the highest both sides speak.
 func KxVersionFor(advertised uint32) uint32 {
-	if advertised < KxVersionLatest {
-		return advertised
-	}
-	return KxVersionLatest
+	return min(advertised, kxWireLatest)
 }
 
 // KxTranscript is what both sides saw during the key exchange, each from its

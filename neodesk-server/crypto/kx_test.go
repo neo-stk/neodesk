@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"golang.org/x/crypto/curve25519"
 	"golang.org/x/crypto/nacl/box"
@@ -129,8 +130,8 @@ func buildKxVectors(t *testing.T) kxVectors {
 	serverSK := fill(0x55)
 	serverPK, _ := curve25519.X25519(serverSK, curve25519.Basepoint)
 	h.ServerEphemeralSK = hex.EncodeToString(serverSK)
-	h.Advertised = KxVersionLatest
-	msg, sent, err := serverKeyExchange(edPriv, key32(serverPK), h.Advertised)
+	h.Advertised = kxWireLatest
+	msg, sent, err := serverKeyExchange(edPriv, key32(serverPK), h.Advertised, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +263,7 @@ func TestSplitSessionKeysRefusesUnknownVersions(t *testing.T) {
 }
 
 func TestKxVersionFor(t *testing.T) {
-	for adv, want := range map[uint32]uint32{0: 0, 1: 1, 7: KxVersionLatest} {
+	for adv, want := range map[uint32]uint32{0: 0, 1: 1, 2: 1, 7: 1} {
 		if got := KxVersionFor(adv); got != want {
 			t.Errorf("KxVersionFor(%d) = %d, want %d", adv, got, want)
 		}
@@ -292,7 +293,7 @@ func TestSecureTCPReplaysTheHandshakeVector(t *testing.T) {
 	defer client.Close()
 	done := make(chan *HandshakeResult, 1)
 	go func() {
-		r, err := negotiateSecureTCP(server, edPriv, key32(pkb), sk, KxVersionLatest)
+		r, err := negotiateSecureTCP(server, edPriv, key32(pkb), sk, kxWireLatest, nil)
 		if err != nil {
 			t.Error(err)
 		}
@@ -400,6 +401,14 @@ func runKxSession(t *testing.T, c *kxClient, advertised uint32) (*HandshakeResul
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	pk, sk, _ := GenerateEphemeralX25519()
+	// A server that offers version 2; clients that don't know it ignore it
+	kem, err := hybrid.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if advertised == KxVersion0 {
+		kem = nil
+	}
 	server, client := net.Pipe()
 	t.Cleanup(func() { server.Close(); client.Close() })
 	type res struct {
@@ -408,7 +417,7 @@ func runKxSession(t *testing.T, c *kxClient, advertised uint32) (*HandshakeResul
 	}
 	done := make(chan res, 1)
 	go func() {
-		r, err := negotiateSecureTCP(server, priv, pk, sk, advertised)
+		r, err := negotiateSecureTCP(server, priv, pk, sk, advertised, kem)
 		done <- res{r, err}
 	}()
 	if err := c.handshake(t, client, pub); err != nil {
@@ -438,7 +447,7 @@ func exchange(t *testing.T, c *kxClient, sc *SecureTCPConn, client net.Conn) boo
 
 func TestSecureTCPVersion1BothWays(t *testing.T) {
 	c := &kxClient{}
-	r, err, client := runKxSession(t, c, KxVersionLatest)
+	r, err, client := runKxSession(t, c, kxWireLatest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -458,7 +467,7 @@ func TestSecureTCPVersion1BothWays(t *testing.T) {
 func TestSecureTCPVersion0ClientStillConnects(t *testing.T) {
 	zero := uint32(0)
 	c := &kxClient{force: &zero}
-	r, err, client := runKxSession(t, c, KxVersionLatest)
+	r, err, client := runKxSession(t, c, kxWireLatest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,7 +497,7 @@ func TestSecureTCPVersion0ServerStillWorks(t *testing.T) {
 
 func TestSecureTCPRefusesAPickAboveTheOffer(t *testing.T) {
 	two := uint32(2)
-	_, err, _ := runKxSession(t, &kxClient{force: &two}, KxVersionLatest)
+	_, err, _ := runKxSession(t, &kxClient{force: &two}, kxWireLatest)
 	if err == nil || !strings.Contains(err.Error(), "picked key exchange version 2") {
 		t.Fatalf("a pick of 2 was not refused: %v", err)
 	}
@@ -497,7 +506,7 @@ func TestSecureTCPRefusesAPickAboveTheOffer(t *testing.T) {
 func TestSecureTCPMarksAndSignsItsVersion(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	pk, sk, _ := GenerateEphemeralX25519()
-	msg, sent, err := serverKeyExchange(priv, pk, KxVersionLatest)
+	msg, sent, err := serverKeyExchange(priv, pk, kxWireLatest, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

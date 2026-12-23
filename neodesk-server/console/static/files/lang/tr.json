@@ -4464,7 +4464,7 @@
     "strategy_assign_saved": "Kuralın nerede geçerli olduğu kaydedildi",
     "strategy_assign_title": "{name} kuralını uygula",
     "strategy_assign_users": "Kullanıcılar",
-    "strategy_audit_file_hint": "Aktarımlardaki dosya adları kişisel veridir. macOS cihazları ve NeoDesk Headless dışındaki Linux cihazları denetim dosyasının iki ayarını henüz almaz.",
+    "strategy_audit_file_hint": "Aktarımlardaki dosya adları kişisel veridir.",
     "strategy_audit_file_names_forbidden": "“Cihaz denetim dosyasında dosya adları” ayarını yalnızca “Sunucu ayarlarını değiştirme” iznine sahip kişiler değiştirebilir.",
     "strategy_audit_file_names_needs": "“Cihaz denetim dosyasında dosya adları” ayarını yalnızca “Sunucu ayarlarını değiştirme” iznine sahip kişiler değiştirebilir: cihazların hangi kişisel verileri yazacağını belirler.",
     "strategy_col_assigned": "Uygulandığı yer",
@@ -4875,6 +4875,11 @@
       "todo": "Yeniden bağlanın. Başarısız olmaya devam ederse ayrıntıları kopyalayıp bir yöneticiye gönderin.",
       "what": "{name} ile bağlanılamadı.",
       "why": "Nedeni bilinmiyor. Aşağıdaki ayrıntılar bu tarayıcının ne gördüğünü gösterir."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} için güncel bir NeoDesk uygulaması gerekiyor.",
+      "why": "Bu sunucu yalnızca kuantum bilgisayarlara karşı da korunan oturumlara izin veriyor. Eski NeoDesk uygulamaları ve RustDesk bunu yapamaz.",
+      "todo": "{name} üzerine güncel NeoDesk uygulamasını kur, sonra yeniden bağlan."
     }
   },
   "file_transfer": {
@@ -9937,7 +9942,7 @@
       "col_seen": "Son görülme",
       "col_version": "Anahtar değişimi",
       "effect": "Bir sonraki bağlantı için geçerlidir. Açık oturumlar kalır.",
-      "min_help": "Yalnızca eski sürümleri bilen uygulamalar bu sunucuya bağlanamaz; tarayıcı ve NeoDesk uygulamaları da onlarla oturumları reddeder.",
+      "min_help": "Tarayıcı ve NeoDesk uygulamaları, yalnızca eski sürümleri bilen uygulamalarla oturumları reddeder. Sunucu bu uygulamaları şifreli bağlantısında geri çevirir, şifresiz bağlantıda çevirmez.",
       "min_label": "İzin verilen en eski sürüm",
       "note": "Uygulamaların hâlâ kullanabileceği en eski oturum şifrelemesi kurma yöntemi. Sürüm 1'den itibaren oturumun her yönünün kendi anahtarı vardır.",
       "old_count": "En son {version} sürümünden eski bir sürümle bağlanan cihazlar: {count}.",
@@ -9946,7 +9951,9 @@
       "v0_desc": "Sürüm 1'den önceki uygulamalar da, örneğin NeoDesk Desktop 1.6.0-rc.3 ve 1.5.0'dan önceki RustDesk.",
       "v0_title": "Sürüm 0, her uygulama",
       "v1_desc": "Oturumun her yönü için bir anahtar. Güncel NeoDesk uygulamaları ve RustDesk 1.5.0 ve sonrası bunu destekler.",
-      "version_title": "Sürüm {version}"
+      "version_title": "Sürüm {version}",
+      "v2_desc": "Kaydedilen oturumları gelecekteki kuantum bilgisayarlara karşı da korur. NeoDesk Desktop {desktop} veya NeoDesk Companion {companion} ya da daha yenisi gerekir. RustDesk'te yoktur.",
+      "v2_back": "Daha eski bir sunucu sürümüne dönmeden önce burada sürüm 1'i seç ve bilgisayarların bildirimde bulunana kadar bekle. Aksi hâlde eski sunucunun oturumlarını reddederler."
     },
     "language": "Dil",
     "ldap": {
@@ -12499,7 +12506,7 @@
     "all": "Tümü",
     "api_change_title": "Wazuh API adresi değiştirilsin mi?",
     "audit_file": "NeoDesk'in ajanını yönettiği cihazlarda denetim dosyası",
-    "audit_file_help": "Bu cihazlarda NeoDesk, bir erişim kuralı kapatmadığı sürece kendi olaylarını ajanın okuduğu bir dosyaya yazar. macOS cihazları ve NeoDesk Headless dışındaki Linux cihazları bunu henüz almaz.",
+    "audit_file_help": "Bu cihazlarda NeoDesk, bir erişim kuralı kapatmadığı sürece kendi olaylarını ajanın okuduğu bir dosyaya yazar.",
     "batch_confirm": "{count} bağlantı onaylandı",
     "batch_confirm_one": "{count} bağlantı onaylandı",
     "batch_reject": "{count} öneri reddedildi",

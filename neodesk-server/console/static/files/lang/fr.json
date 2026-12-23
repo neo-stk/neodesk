@@ -4458,7 +4458,7 @@
     "strategy_assign_saved": "Application de la règle enregistrée",
     "strategy_assign_title": "Appliquer la règle {name} à",
     "strategy_assign_users": "Utilisateurs",
-    "strategy_audit_file_hint": "Les noms des fichiers transférés sont des données personnelles. Les appareils macOS et les appareils Linux autres que NeoDesk Headless ne reçoivent pas encore les deux réglages du fichier d'audit.",
+    "strategy_audit_file_hint": "Les noms des fichiers transférés sont des données personnelles.",
     "strategy_audit_file_names_forbidden": "Seules les personnes ayant l'autorisation « Modifier les paramètres du serveur » peuvent modifier « Noms de fichiers dans le fichier d'audit de l'appareil ».",
     "strategy_audit_file_names_needs": "Seules les personnes ayant l'autorisation « Modifier les paramètres du serveur » peuvent modifier « Noms de fichiers dans le fichier d'audit de l'appareil » : ce réglage décide des données personnelles que les appareils écrivent.",
     "strategy_col_assigned": "Appliquée à",
@@ -4869,6 +4869,11 @@
       "todo": "Reconnectez-vous. Si l'échec persiste, copiez les détails et envoyez-les à un administrateur.",
       "what": "Impossible de se connecter à {name}.",
       "why": "La cause n'est pas connue. Les détails ci-dessous montrent ce que ce navigateur a vu."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} a besoin d'une application NeoDesk à jour.",
+      "why": "Ce serveur n'autorise que les sessions protégées aussi contre les ordinateurs quantiques. Les anciennes applications NeoDesk et RustDesk ne le peuvent pas.",
+      "todo": "Installez l'application NeoDesk actuelle sur {name}, puis reconnectez-vous."
     }
   },
   "file_transfer": {
@@ -9935,7 +9940,7 @@
       "col_seen": "Vu pour la dernière fois",
       "col_version": "Échange de clés",
       "effect": "S'applique à la prochaine connexion. Les sessions ouvertes restent.",
-      "min_help": "Les applications qui ne connaissent que des versions plus anciennes ne peuvent pas se connecter à ce serveur, et le navigateur et les applications NeoDesk refusent les sessions avec elles.",
+      "min_help": "Le navigateur et les applications NeoDesk refusent les sessions avec les applications qui ne connaissent que des versions plus anciennes. Le serveur les refuse sur sa connexion chiffrée, mais pas sur une connexion sans chiffrement.",
       "min_label": "Version la plus ancienne autorisée",
       "note": "La plus ancienne façon de mettre en place le chiffrement d'une session que les applications peuvent encore utiliser. À partir de la version 1, chaque sens d'une session a sa propre clé.",
       "old_count": "Appareils dont la dernière connexion utilisait une version antérieure à {version} : {count}.",
@@ -9944,7 +9949,9 @@
       "v0_desc": "Aussi les applications d'avant la version 1, comme NeoDesk Desktop 1.6.0-rc.3 et RustDesk avant 1.5.0.",
       "v0_title": "Version 0, toutes les applications",
       "v1_desc": "Une clé pour chaque sens d'une session. Les applications NeoDesk actuelles et RustDesk 1.5.0 et plus récent l'ont.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Protège aussi les sessions enregistrées contre les futurs ordinateurs quantiques. Nécessite NeoDesk Desktop {desktop} ou NeoDesk Companion {companion}, ou plus récent. RustDesk ne l'a pas.",
+      "v2_back": "Avant de revenir à une version plus ancienne du serveur, choisissez ici la version 1 et attendez que vos ordinateurs se soient signalés. Sinon, ils refusent les sessions de l'ancien serveur."
     },
     "language": "Langue",
     "ldap": {
@@ -12497,7 +12504,7 @@
     "all": "Tous",
     "api_change_title": "Changer l’adresse de l’API Wazuh ?",
     "audit_file": "Fichier d'audit sur les appareils dont NeoDesk gère l'agent",
-    "audit_file_help": "Sur ces appareils, NeoDesk écrit ses propres événements dans un fichier que l'agent lit, sauf si une règle d'accès le désactive. Les appareils macOS et les appareils Linux autres que NeoDesk Headless ne le reçoivent pas encore.",
+    "audit_file_help": "Sur ces appareils, NeoDesk écrit ses propres événements dans un fichier que l'agent lit, sauf si une règle d'accès le désactive.",
     "batch_confirm": "{count} associations confirmées",
     "batch_confirm_one": "{count} association confirmée",
     "batch_reject": "{count} suggestions rejetées",

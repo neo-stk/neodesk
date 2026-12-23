@@ -4464,7 +4464,7 @@
     "strategy_assign_saved": "Lagret hvor regelen gjelder",
     "strategy_assign_title": "Bruk regelen {name} på",
     "strategy_assign_users": "Brukere",
-    "strategy_audit_file_hint": "Filnavn i overføringer er personopplysninger. macOS-enheter og Linux-enheter som ikke er NeoDesk Headless, får ikke de to innstillingene for revisjonsfilen ennå.",
+    "strategy_audit_file_hint": "Filnavn i overføringer er personopplysninger.",
     "strategy_audit_file_names_forbidden": "Bare personer med tillatelsen «Endre serverinnstillinger» kan endre «Filnavn i enhetens revisjonsfil».",
     "strategy_audit_file_names_needs": "Bare personer med tillatelsen «Endre serverinnstillinger» kan endre «Filnavn i enhetens revisjonsfil»: den avgjør hvilke personopplysninger enhetene skriver.",
     "strategy_col_assigned": "Brukt på",
@@ -4875,6 +4875,11 @@
       "todo": "Koble til igjen. Hvis det fortsetter å mislykkes, kopier detaljene og send dem til en administrator.",
       "what": "Kunne ikke koble til {name}.",
       "why": "Årsaken er ukjent. Detaljene nedenfor viser hva denne nettleseren så."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} trenger en oppdatert NeoDesk-app.",
+      "why": "Denne serveren tillater bare økter som også er beskyttet mot kvantedatamaskiner. Eldre NeoDesk-apper og RustDesk kan ikke det.",
+      "todo": "Installer den nyeste NeoDesk-appen på {name}, og koble til på nytt."
     }
   },
   "file_transfer": {
@@ -9937,7 +9942,7 @@
       "col_seen": "Sist sett",
       "col_version": "Nøkkelutveksling",
       "effect": "Gjelder neste tilkobling. Åpne økter blir værende.",
-      "min_help": "Apper som bare kjenner eldre versjoner, kan ikke koble til denne serveren, og nettleseren og NeoDesk-appene avviser økter med dem.",
+      "min_help": "Nettleseren og NeoDesk-appene avviser økter med apper som bare kjenner eldre versjoner. Serveren avviser slike apper på den krypterte forbindelsen sin, men ikke på en uten kryptering.",
       "min_label": "Eldste tillatte versjon",
       "note": "Den eldste måten å sette opp krypteringen av en økt på som apper fortsatt får bruke. Fra versjon 1 har hver retning i en økt sin egen nøkkel.",
       "old_count": "Enheter som sist koblet til med en versjon eldre enn {version}: {count}.",
@@ -9946,7 +9951,9 @@
       "v0_desc": "Også apper fra før versjon 1, for eksempel NeoDesk Desktop 1.6.0-rc.3 og RustDesk før 1.5.0.",
       "v0_title": "Versjon 0, alle apper",
       "v1_desc": "Én nøkkel for hver retning i en økt. Nåværende NeoDesk-apper og RustDesk 1.5.0 og nyere har den.",
-      "version_title": "Versjon {version}"
+      "version_title": "Versjon {version}",
+      "v2_desc": "Beskytter også opptatte økter mot fremtidige kvantedatamaskiner. Krever NeoDesk Desktop {desktop} eller NeoDesk Companion {companion}, eller nyere. RustDesk har det ikke.",
+      "v2_back": "Før du går tilbake til en eldre serverversjon, velg versjon 1 her og vent til datamaskinene dine har meldt seg. Ellers avviser de øktene fra den eldre serveren."
     },
     "language": "Språk",
     "ldap": {
@@ -12499,7 +12506,7 @@
     "all": "Alle",
     "api_change_title": "Endre adressen til Wazuh-API-et?",
     "audit_file": "Revisjonsfil på enheter med en agent som NeoDesk administrerer",
-    "audit_file_help": "NeoDesk skriver på disse enhetene sine egne hendelser til en fil som agenten leser, med mindre en tilgangsregel slår det av. macOS-enheter og Linux-enheter som ikke er NeoDesk Headless, får det ikke ennå.",
+    "audit_file_help": "NeoDesk skriver på disse enhetene sine egne hendelser til en fil som agenten leser, med mindre en tilgangsregel slår det av.",
     "batch_confirm": "{count} koblinger bekreftet",
     "batch_confirm_one": "{count} kobling bekreftet",
     "batch_reject": "{count} forslag avvist",

@@ -4458,7 +4458,7 @@
     "strategy_assign_saved": "Applicazione della regola salvata",
     "strategy_assign_title": "Applica la regola {name} a",
     "strategy_assign_users": "Utenti",
-    "strategy_audit_file_hint": "I nomi dei file trasferiti sono dati personali. I dispositivi macOS e i dispositivi Linux diversi da NeoDesk Headless non ricevono ancora le due impostazioni del file di audit.",
+    "strategy_audit_file_hint": "I nomi dei file trasferiti sono dati personali.",
     "strategy_audit_file_names_forbidden": "Solo chi ha l'autorizzazione «Cambiare le impostazioni del server» può cambiare «Nomi dei file nel file di audit del dispositivo».",
     "strategy_audit_file_names_needs": "Solo chi ha l'autorizzazione «Cambiare le impostazioni del server» può cambiare «Nomi dei file nel file di audit del dispositivo»: decide quali dati personali scrivono i dispositivi.",
     "strategy_col_assigned": "Applicata a",
@@ -4869,6 +4869,11 @@
       "todo": "Ricollegati. Se continua a non funzionare, copia i dettagli e inviali a un amministratore.",
       "what": "Impossibile collegarsi a {name}.",
       "why": "La causa non è nota. I dettagli qui sotto mostrano cosa ha visto questo browser."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} ha bisogno di un'app NeoDesk attuale.",
+      "why": "Questo server consente solo sessioni protette anche dai computer quantistici. Le app NeoDesk più vecchie e RustDesk non possono farlo.",
+      "todo": "Installa l'app NeoDesk attuale su {name}, poi riconnettiti."
     }
   },
   "file_transfer": {
@@ -9931,7 +9936,7 @@
       "col_seen": "Visto l'ultima volta",
       "col_version": "Scambio di chiavi",
       "effect": "Si applica alla prossima connessione. Le sessioni aperte restano.",
-      "min_help": "Le app che conoscono solo versioni più vecchie non possono connettersi a questo server, e il browser e le app NeoDesk rifiutano le sessioni con loro.",
+      "min_help": "Il browser e le app NeoDesk rifiutano le sessioni con le app che conoscono solo versioni più vecchie. Il server le respinge sulla sua connessione crittografata, ma non su una senza crittografia.",
       "min_label": "Versione più vecchia consentita",
       "note": "Il modo più vecchio di impostare la crittografia di una sessione che le app possono ancora usare. Dalla versione 1 ogni direzione di una sessione ha la sua chiave.",
       "old_count": "Dispositivi che si sono connessi l'ultima volta con una versione precedente alla {version}: {count}.",
@@ -9940,7 +9945,9 @@
       "v0_desc": "Anche le app precedenti alla versione 1, come NeoDesk Desktop 1.6.0-rc.3 e RustDesk prima della 1.5.0.",
       "v0_title": "Versione 0, tutte le app",
       "v1_desc": "Una chiave per ogni direzione di una sessione. Ce l'hanno le app NeoDesk attuali e RustDesk 1.5.0 e successivi.",
-      "version_title": "Versione {version}"
+      "version_title": "Versione {version}",
+      "v2_desc": "Protegge anche le sessioni registrate dai futuri computer quantistici. Serve NeoDesk Desktop {desktop} o NeoDesk Companion {companion}, o più recente. RustDesk non lo ha.",
+      "v2_back": "Prima di tornare a una versione precedente del server, imposta qui la versione 1 e aspetta che i tuoi computer si siano collegati. Altrimenti rifiutano le sessioni del server precedente."
     },
     "language": "Lingua",
     "ldap": {
@@ -12493,7 +12500,7 @@
     "all": "Tutti",
     "api_change_title": "Modificare l’indirizzo dell’API Wazuh?",
     "audit_file": "File di audit sui dispositivi con un agente gestito da NeoDesk",
-    "audit_file_help": "Su questi dispositivi NeoDesk scrive i propri eventi in un file che l'agente legge, a meno che una regola di accesso non lo disattivi. I dispositivi macOS e i dispositivi Linux diversi da NeoDesk Headless non lo ricevono ancora.",
+    "audit_file_help": "Su questi dispositivi NeoDesk scrive i propri eventi in un file che l'agente legge, a meno che una regola di accesso non lo disattivi.",
     "batch_confirm": "{count} collegamenti confermati",
     "batch_confirm_one": "{count} collegamento confermato",
     "batch_reject": "{count} suggerimenti rifiutati",

@@ -4458,7 +4458,7 @@
     "strategy_assign_saved": "Se ha guardado dónde se aplica la regla",
     "strategy_assign_title": "Aplicar la regla {name} a",
     "strategy_assign_users": "Usuarios",
-    "strategy_audit_file_hint": "Los nombres de los archivos transferidos son datos personales. Los dispositivos macOS y los dispositivos Linux que no son NeoDesk Headless aún no reciben los dos ajustes del archivo de auditoría.",
+    "strategy_audit_file_hint": "Los nombres de los archivos transferidos son datos personales.",
     "strategy_audit_file_names_forbidden": "Solo quien tiene el permiso «Cambiar los ajustes del servidor» puede cambiar «Nombres de archivo en el archivo de auditoría del dispositivo».",
     "strategy_audit_file_names_needs": "Solo quien tiene el permiso «Cambiar los ajustes del servidor» puede cambiar «Nombres de archivo en el archivo de auditoría del dispositivo»: decide qué datos personales escriben los dispositivos.",
     "strategy_col_assigned": "Aplicada a",
@@ -4869,6 +4869,11 @@
       "todo": "Vuelva a conectarse. Si sigue fallando, copie los detalles y envíeselos a un administrador.",
       "what": "No se pudo conectar con {name}.",
       "why": "No se conoce la causa. Los detalles de abajo muestran lo que vio este navegador."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} necesita una app de NeoDesk actual.",
+      "why": "Este servidor solo permite sesiones protegidas también frente a ordenadores cuánticos. Las apps antiguas de NeoDesk y RustDesk no pueden hacerlo.",
+      "todo": "Instala la app actual de NeoDesk en {name} y vuelve a conectar."
     }
   },
   "file_transfer": {
@@ -9931,7 +9936,7 @@
       "col_seen": "Visto por última vez",
       "col_version": "Intercambio de claves",
       "effect": "Se aplica a la próxima conexión. Las sesiones abiertas se mantienen.",
-      "min_help": "Las apps que solo conocen versiones anteriores no pueden conectarse a este servidor, y el navegador y las apps de NeoDesk rechazan las sesiones con ellas.",
+      "min_help": "El navegador y las apps de NeoDesk rechazan las sesiones con apps que solo conocen versiones anteriores. El servidor rechaza esas apps en su conexión cifrada, pero no en una sin cifrar.",
       "min_label": "Versión más antigua permitida",
       "note": "La forma más antigua de configurar el cifrado de una sesión que las apps aún pueden usar. Desde la versión 1, cada dirección de una sesión tiene su propia clave.",
       "old_count": "Dispositivos que se conectaron por última vez con una versión anterior a la {version}: {count}.",
@@ -9940,7 +9945,9 @@
       "v0_desc": "También apps anteriores a la versión 1, como NeoDesk Desktop 1.6.0-rc.3 y RustDesk anterior a 1.5.0.",
       "v0_title": "Versión 0, todas las apps",
       "v1_desc": "Una clave para cada dirección de una sesión. La tienen las apps actuales de NeoDesk y RustDesk 1.5.0 y posteriores.",
-      "version_title": "Versión {version}"
+      "version_title": "Versión {version}",
+      "v2_desc": "También protege las sesiones grabadas frente a futuros ordenadores cuánticos. Requiere NeoDesk Desktop {desktop} o NeoDesk Companion {companion}, o una versión más reciente. RustDesk no lo tiene.",
+      "v2_back": "Antes de volver a una versión anterior del servidor, elige aquí la versión 1 y espera a que tus ordenadores se hayan comunicado. Si no, rechazan las sesiones del servidor anterior."
     },
     "language": "Idioma",
     "ldap": {
@@ -12493,7 +12500,7 @@
     "all": "Todos",
     "api_change_title": "¿Cambiar la dirección de la API de Wazuh?",
     "audit_file": "Archivo de auditoría en dispositivos con un agente que gestiona NeoDesk",
-    "audit_file_help": "En estos dispositivos, NeoDesk escribe sus propios eventos en un archivo que lee el agente, salvo que una regla de acceso lo desactive. Los dispositivos macOS y los dispositivos Linux que no son NeoDesk Headless aún no lo reciben.",
+    "audit_file_help": "En estos dispositivos, NeoDesk escribe sus propios eventos en un archivo que lee el agente, salvo que una regla de acceso lo desactive.",
     "batch_confirm": "{count} vínculos confirmados",
     "batch_confirm_one": "{count} vínculo confirmado",
     "batch_reject": "{count} sugerencias rechazadas",

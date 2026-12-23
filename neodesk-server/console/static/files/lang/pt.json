@@ -4458,7 +4458,7 @@
     "strategy_assign_saved": "Onde a regra se aplica foi salvo",
     "strategy_assign_title": "Aplicar a regra {name} a",
     "strategy_assign_users": "Usuários",
-    "strategy_audit_file_hint": "Os nomes dos ficheiros transferidos são dados pessoais. Os dispositivos macOS e os dispositivos Linux que não sejam NeoDesk Headless ainda não recebem as duas definições do ficheiro de auditoria.",
+    "strategy_audit_file_hint": "Os nomes dos ficheiros transferidos são dados pessoais.",
     "strategy_audit_file_names_forbidden": "Só quem tem a permissão «Alterar as definições do servidor» pode alterar «Nomes de ficheiros no ficheiro de auditoria do dispositivo».",
     "strategy_audit_file_names_needs": "Só quem tem a permissão «Alterar as definições do servidor» pode alterar «Nomes de ficheiros no ficheiro de auditoria do dispositivo»: decide que dados pessoais os dispositivos escrevem.",
     "strategy_col_assigned": "Aplicada a",
@@ -4869,6 +4869,11 @@
       "todo": "Volte a ligar-se. Se continuar a falhar, copie os detalhes e envie-os a um administrador.",
       "what": "Não foi possível ligar a {name}.",
       "why": "A causa não é conhecida. Os detalhes abaixo mostram o que este navegador viu."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} precisa de uma app NeoDesk atual.",
+      "why": "Este servidor só permite sessões protegidas também contra computadores quânticos. As apps NeoDesk mais antigas e o RustDesk não conseguem fazê-lo.",
+      "todo": "Instala a app NeoDesk atual em {name} e volta a ligar."
     }
   },
   "file_transfer": {
@@ -9931,7 +9936,7 @@
       "col_seen": "Visto pela última vez",
       "col_version": "Troca de chaves",
       "effect": "Aplica-se à próxima conexão. As sessões abertas ficam.",
-      "min_help": "As apps que só conhecem versões anteriores não podem ligar-se a este servidor, e o navegador e as apps NeoDesk recusam sessões com elas.",
+      "min_help": "O navegador e as apps NeoDesk recusam sessões com apps que só conhecem versões anteriores. O servidor recusa essas apps na sua ligação encriptada, mas não numa sem encriptação.",
       "min_label": "Versão mais antiga permitida",
       "note": "A forma mais antiga de configurar a encriptação de uma sessão que as apps ainda podem usar. A partir da versão 1, cada sentido de uma sessão tem a sua própria chave.",
       "old_count": "Dispositivos que se ligaram pela última vez com uma versão anterior à {version}: {count}.",
@@ -9940,7 +9945,9 @@
       "v0_desc": "Também apps anteriores à versão 1, como o NeoDesk Desktop 1.6.0-rc.3 e o RustDesk anterior a 1.5.0.",
       "v0_title": "Versão 0, todas as apps",
       "v1_desc": "Uma chave para cada sentido de uma sessão. As apps NeoDesk atuais e o RustDesk 1.5.0 e mais recentes têm-na.",
-      "version_title": "Versão {version}"
+      "version_title": "Versão {version}",
+      "v2_desc": "Protege também as sessões gravadas contra futuros computadores quânticos. Requer o NeoDesk Desktop {desktop} ou o NeoDesk Companion {companion}, ou mais recente. O RustDesk não o tem.",
+      "v2_back": "Antes de voltar a uma versão anterior do servidor, escolhe aqui a versão 1 e espera até os teus computadores comunicarem. Caso contrário, recusam as sessões do servidor anterior."
     },
     "language": "Idioma",
     "ldap": {
@@ -12493,7 +12500,7 @@
     "all": "Todos",
     "api_change_title": "Alterar o endereço da API Wazuh?",
     "audit_file": "Ficheiro de auditoria nos dispositivos com um agente gerido pelo NeoDesk",
-    "audit_file_help": "Nestes dispositivos, o NeoDesk escreve os próprios eventos num ficheiro que o agente lê, a menos que uma regra de acesso o desative. Os dispositivos macOS e os dispositivos Linux que não sejam NeoDesk Headless ainda não o recebem.",
+    "audit_file_help": "Nestes dispositivos, o NeoDesk escreve os próprios eventos num ficheiro que o agente lê, a menos que uma regra de acesso o desative.",
     "batch_confirm": "{count} associações confirmadas",
     "batch_confirm_one": "{count} associação confirmada",
     "batch_reject": "{count} sugestões rejeitadas",
