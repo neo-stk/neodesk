@@ -51,7 +51,64 @@ func liveWazuh(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	env["CA"] = string(ca)
+	if stuckIn != "" {
+		if why := managerStuck(env); why != "" {
+			t.Fatalf("Wazuh is stuck, not NeoDesk: %s, as after %s", why, stuckIn)
+		}
+		stuckIn = ""
+	}
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		if why := managerStuck(env); why != "" {
+			stuckIn = t.Name()
+			t.Logf("Wazuh is stuck, not NeoDesk: %s", why)
+		} else {
+			t.Log("Wazuh itself answers its admin: the failure is NeoDesk's or the test's")
+		}
+	})
 	return env
+}
+
+// stuckIn is the live test after which Wazuh no longer answered its own
+// admin; "" while it does.
+var stuckIn string
+
+// managerStuck asks Wazuh for its agents as its admin, without NeoDesk,
+// and says what went wrong; "" when it answers. The agents come from
+// Wazuh's database, which can hang while its API still takes requests
+// (seen on 4.10.5 right after agents and groups were deleted).
+func managerStuck(env map[string]string) string {
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM([]byte(env["CA"]))
+	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}}
+	defer client.CloseIdleConnections()
+	ask := func(method, path string, auth func(*http.Request)) (string, string) {
+		req, err := http.NewRequest(method, env["WAZUH_API_URL"]+path, nil)
+		if err != nil {
+			return "", err.Error()
+		}
+		auth(req)
+		res, err := client.Do(req)
+		if err != nil {
+			return "", fmt.Sprintf("%s %s got no answer in %s", method, path, client.Timeout)
+		}
+		defer res.Body.Close()
+		out, err := io.ReadAll(res.Body)
+		if err != nil || res.StatusCode != http.StatusOK {
+			return "", fmt.Sprintf("%s %s answered %d", method, path, res.StatusCode)
+		}
+		return string(out), ""
+	}
+	token, why := ask("POST", "/security/user/authenticate?raw=true", func(r *http.Request) {
+		r.SetBasicAuth(env["WAZUH_API_ADMIN_USER"], env["WAZUH_API_ADMIN_PASSWORD"])
+	})
+	if why == "" {
+		_, why = ask("GET", "/agents?limit=1", func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) })
+	}
+	return why
 }
 
 // admin talks to Wazuh as its admin, outside NeoDesk: what a person does

@@ -521,7 +521,8 @@
     "window_not_running": "Vinduet er ikke aktivt",
     "you_cannot_add_one_these_people": "Du kan ikke legge til en av disse personene",
     "you_cannot_write_person": "Du kan ikke skrive til den personen",
-    "wazuh_pack_nothing_waits": "Ingen endring av innholdspakken venter på å bli lastet på en klynge."
+    "wazuh_pack_nothing_waits": "Ingen endring av innholdspakken venter på å bli lastet på en klynge.",
+    "detection_threshold_range": "{field} er ikke et heltall innenfor området sitt."
   },
   "api_tokens": {
     "access": "Tilgang",
@@ -1340,7 +1341,8 @@
     "value_too_late": "spurt for sent",
     "value_via_console": "nettkonsollen",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisasjonsrolle endret"
+    "action_org_member_role_changed": "Organisasjonsrolle endret",
+    "action_security_detections_changed": "Terskler for uvanlig aktivitet endret"
   },
   "auditforward": {
     "action_failed": "Det gikk ikke: {reason}",
@@ -1497,7 +1499,17 @@
     "testing": "Tester…",
     "tls_server_name": "Sertifikatnavn",
     "tls_server_name_hint": "Navnet mottakerens sertifikat må ha. Tom: verten.",
-    "udp_note": "Med UDP går det ikke an å vite om en melding kom fram."
+    "udp_note": "Med UDP går det ikke an å vite om en melding kom fram.",
+    "detections_title": "Uvanlig aktivitet",
+    "detections_note": "NeoDesk varsler administratorene og integrasjonene når noe av dette skjer. 0 slår det av.",
+    "detections_role": "En konto bruker en nylig hevet rolle innen",
+    "detections_sweep": "En konto åpner økter til",
+    "detections_sweep_minutes": "Minutter enhetene telles over",
+    "detections_fleet": "En kontos første oppgave går til minst",
+    "detections_chain": "Kontroller hashkjeden i revisjonsloggen hver dag",
+    "unit_minutes": "minutter",
+    "unit_devices": "enheter",
+    "unit_devices_within": "enheter innen"
   },
   "auth": {
     "account_disabled": "Denne kontoen er deaktivert. Kontakt en administrator.",
@@ -2302,7 +2314,11 @@
       "ticket_created": "Ny sak nr. {id}: {subject}",
       "unknown_device": "En ukjent enhet",
       "workflow_alert": "Varsel fra arbeidsflyt: {subject}",
-      "workflow_message": "Melding fra arbeidsflyten {subject}"
+      "workflow_message": "Melding fra arbeidsflyten {subject}",
+      "security_audit_chain_broken": "Hashkjeden i revisjonsloggen er brutt",
+      "security_raised_role_used": "{subject} brukte en nylig hevet rolle",
+      "security_session_sweep": "{subject} åpnet økter til mange enheter",
+      "security_first_fleet_task": "Den første oppgaven fra {subject} gikk til mange enheter"
     },
     "notify": {
       "chat_hint": "Hver avkrysset kanal får en melding når en person har ventet de angitte minuttene på svar, samtidig med e-posten.",
@@ -5908,7 +5924,10 @@
       "turn_off": "Lenken nedenfor slår av all varsel-e-post til denne adressen, også disse sikkerhetsvarslene.",
       "turn_off_nolink": "Alle administratorkontoer med en e-postadresse får disse e-postene.",
       "why_admin": "Du får denne e-posten fordi du er administrator for {server}.",
-      "why_alert": "Du får denne e-posten fordi dette er varseladressen i e-postinnstillingene."
+      "why_alert": "Du får denne e-posten fordi dette er varseladressen i e-postinnstillingene.",
+      "detections_heading": "Uvanlig aktivitet",
+      "detections_subject": "Uvanlig aktivitet på {server}",
+      "detections_lead": "Hvis du ikke vet hvorfor dette skjedde, spør personen bak kontoen og se i revisjonsloggen."
     },
     "support": {
       "button": "Start hjelpeøkten",
@@ -9016,7 +9035,9 @@
     "more": "og {count} til",
     "rule_failed_signin": "Gjentatte mislykkede pålogginger",
     "rule_join_request": "Forespørsler om å bli med",
-    "rule_new_device": "Nye enheter"
+    "rule_new_device": "Nye enheter",
+    "rule_detection": "Uvanlig aktivitet",
+    "message_detection": "Uvanlig aktivitet ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Alle hendelser",
@@ -13276,6 +13297,10 @@
     "test_title": "Test av {name}",
     "title": "Webhooker",
     "url": "Adresse",
-    "url_hint": "Hvor hendelsene sendes, for eksempel https://hooks.example.com/neodesk. Adresser på nettverket ditt virker; loopback- og skymetadata-adresser avvises."
+    "url_hint": "Hvor hendelsene sendes, for eksempel https://hooks.example.com/neodesk. Adresser på nettverket ditt virker; loopback- og skymetadata-adresser avvises.",
+    "event_security_raised_role_used": "Nylig hevet rolle brukt",
+    "event_security_session_sweep": "Økter til mange enheter på kort tid",
+    "event_security_first_fleet_task": "Første oppgave på mange enheter",
+    "event_security_audit_chain_broken": "Hashkjeden i revisjonsloggen er brutt"
   }
 }

@@ -90,6 +90,10 @@ var english = map[string]string{
 	"channels.msg.security_new_device":           "New device: {device}",
 	"channels.msg.security_join_request_waiting": "{device} waits under Devices, Waiting to join",
 	"channels.msg.security_device_token_refused": "Device tokens refused repeatedly",
+	"channels.msg.security_raised_role_used":     "{subject} used a newly raised role",
+	"channels.msg.security_session_sweep":        "{subject} opened sessions to many devices",
+	"channels.msg.security_first_fleet_task":     "The first task of {subject} went to many devices",
+	"channels.msg.security_audit_chain_broken":   "The audit log's hash chain is broken",
 	"channels.msg.quick_support_feedback":        "Quick support feedback for {subject}",
 	"channels.msg.chat_waiting":                  "Someone is waiting in the chat",
 	"channels.msg.workflow_alert":                "Workflow alert: {subject}",
@@ -217,6 +221,10 @@ var titles = map[integrations.Type]string{
 	integrations.SecurityNewDevice:          "security_new_device",
 	integrations.SecurityJoinRequestWaiting: "security_join_request_waiting",
 	integrations.SecurityDeviceTokenRefused: "security_device_token_refused",
+	integrations.SecurityRaisedRoleUsed:     "security_raised_role_used",
+	integrations.SecuritySessionSweep:       "security_session_sweep",
+	integrations.SecurityFirstFleetTask:     "security_first_fleet_task",
+	integrations.SecurityAuditChainBroken:   "security_audit_chain_broken",
 }
 
 // HasTitle reports whether an event type has a message of its own.
@@ -419,6 +427,10 @@ func (o Options) Compose(t *integrations.Target, p integrations.Payload) Message
 	case integrations.SecurityAddressBlocked, integrations.SecurityBannedDevice, integrations.SecurityKeyMismatch, integrations.SecurityRateLimited, integrations.SecurityRelayRefused, integrations.SecurityNewDevice, integrations.SecurityJoinRequestWaiting, integrations.SecurityDeviceTokenRefused:
 		deviceFact()
 		fact("address", str(data["from_ip"]))
+		m.Text = str(data["reason"])
+	case integrations.SecuritySessionSweep, integrations.SecurityFirstFleetTask:
+		fact("devices", count(reader, data["device_count"]))
+	case integrations.SecurityRaisedRoleUsed, integrations.SecurityAuditChainBroken:
 		m.Text = str(data["reason"])
 	case integrations.QuickSupportFeedback:
 		fact("from", str(data["name"]))

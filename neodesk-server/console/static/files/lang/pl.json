@@ -515,7 +515,8 @@
     "window_not_running": "Okno nie jest aktywne",
     "you_cannot_add_one_these_people": "Nie możesz dodać jednej z tych osób",
     "you_cannot_write_person": "Nie możesz pisać do tej osoby",
-    "wazuh_pack_nothing_waits": "Żadna zmiana pakietu treści nie czeka na wczytanie w klastrze."
+    "wazuh_pack_nothing_waits": "Żadna zmiana pakietu treści nie czeka na wczytanie w klastrze.",
+    "detection_threshold_range": "{field} nie jest liczbą całkowitą z dozwolonego zakresu."
   },
   "api_tokens": {
     "access": "Dostęp",
@@ -1350,7 +1351,8 @@
     "value_too_late": "zapytano za późno",
     "value_via_console": "konsola internetowa",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Zmieniono rolę w organizacji"
+    "action_org_member_role_changed": "Zmieniono rolę w organizacji",
+    "action_security_detections_changed": "Zmieniono progi nietypowej aktywności"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",
@@ -1507,7 +1509,17 @@
     "testing": "Testowanie…",
     "tls_server_name": "Nazwa w certyfikacie",
     "tls_server_name_hint": "Nazwa, którą musi zawierać certyfikat odbiorcy. Jeśli puste: host.",
-    "udp_note": "UDP nie potrafi stwierdzić, czy wiadomość dotarła."
+    "udp_note": "UDP nie potrafi stwierdzić, czy wiadomość dotarła.",
+    "detections_title": "Nietypowa aktywność",
+    "detections_note": "NeoDesk powiadamia administratorów i integracje, gdy coś z tego się zdarzy. 0 wyłącza daną pozycję.",
+    "detections_role": "Konto używa świeżo podniesionej roli w ciągu",
+    "detections_sweep": "Konto otwiera sesje do",
+    "detections_sweep_minutes": "Minuty, w których liczone są urządzenia",
+    "detections_fleet": "Pierwsze zadanie konta trafia do co najmniej",
+    "detections_chain": "Codziennie sprawdzaj łańcuch skrótów dziennika audytu",
+    "unit_minutes": "min",
+    "unit_devices": "urządzeń",
+    "unit_devices_within": "urządzeń w ciągu"
   },
   "auth": {
     "account_disabled": "To konto jest wyłączone. Skontaktuj się z administratorem.",
@@ -2318,7 +2330,11 @@
       "ticket_created": "Nowe zgłoszenie nr {id}: {subject}",
       "unknown_device": "Nieznane urządzenie",
       "workflow_alert": "Alert przepływu pracy: {subject}",
-      "workflow_message": "Wiadomość z przepływu pracy {subject}"
+      "workflow_message": "Wiadomość z przepływu pracy {subject}",
+      "security_audit_chain_broken": "Łańcuch skrótów dziennika audytu jest przerwany",
+      "security_raised_role_used": "{subject}: użyto świeżo podniesionej roli",
+      "security_session_sweep": "{subject}: otwarto sesje do wielu urządzeń",
+      "security_first_fleet_task": "Pierwsze zadanie od {subject} trafiło do wielu urządzeń"
     },
     "notify": {
       "chat_hint": "Każdy zaznaczony kanał dostaje wiadomość, gdy ktoś czeka na odpowiedź ustawioną liczbę minut, w tym samym czasie co e-mail.",
@@ -5952,7 +5968,10 @@
       "turn_off": "Link poniżej wyłącza wszystkie wiadomości z alertami na ten adres, także te alerty bezpieczeństwa.",
       "turn_off_nolink": "Te wiadomości dostaje każde konto administratora z adresem e-mail.",
       "why_admin": "Dostajesz tę wiadomość, bo jesteś administratorem {server}.",
-      "why_alert": "Dostajesz tę wiadomość, bo to adres alertów w ustawieniach e-mail."
+      "why_alert": "Dostajesz tę wiadomość, bo to adres alertów w ustawieniach e-mail.",
+      "detections_heading": "Nietypowa aktywność",
+      "detections_subject": "Nietypowa aktywność na {server}",
+      "detections_lead": "Jeśli nie wiesz, dlaczego to się stało, zapytaj osobę, do której należy konto, i sprawdź dziennik audytu."
     },
     "support": {
       "button": "Rozpocznij sesję pomocy",
@@ -9092,7 +9111,9 @@
     "more": "i {count} więcej",
     "rule_failed_signin": "Powtarzające się nieudane logowania",
     "rule_join_request": "Prośby o dołączenie",
-    "rule_new_device": "Nowe urządzenia"
+    "rule_new_device": "Nowe urządzenia",
+    "rule_detection": "Nietypowa aktywność",
+    "message_detection": "Nietypowa aktywność ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Wszystkie zdarzenia",
@@ -13409,6 +13430,10 @@
     "test_title": "Test: {name}",
     "title": "Webhooki",
     "url": "Adres",
-    "url_hint": "Dokąd trafiają zdarzenia, np. https://hooks.example.com/neodesk. Adresy w Twojej sieci działają; adresy loopback i metadanych chmury są odrzucane."
+    "url_hint": "Dokąd trafiają zdarzenia, np. https://hooks.example.com/neodesk. Adresy w Twojej sieci działają; adresy loopback i metadanych chmury są odrzucane.",
+    "event_security_raised_role_used": "Użyto świeżo podniesionej roli",
+    "event_security_session_sweep": "Sesje do wielu urządzeń w krótkim czasie",
+    "event_security_first_fleet_task": "Pierwsze zadanie na wielu urządzeniach",
+    "event_security_audit_chain_broken": "Łańcuch skrótów dziennika audytu jest przerwany"
   }
 }

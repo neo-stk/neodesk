@@ -521,7 +521,8 @@
     "window_not_running": "Az időablak nem fut",
     "you_cannot_add_one_these_people": "Az egyik személyt nem adhatod hozzá",
     "you_cannot_write_person": "Ennek a személynek nem írhatsz",
-    "wazuh_pack_nothing_waits": "A tartalomcsomagnak nincs fürtön betöltésre váró módosítása."
+    "wazuh_pack_nothing_waits": "A tartalomcsomagnak nincs fürtön betöltésre váró módosítása.",
+    "detection_threshold_range": "A(z) {field} nem a tartományába eső egész szám."
   },
   "api_tokens": {
     "access": "Hozzáférés",
@@ -1340,7 +1341,8 @@
     "value_too_late": "túl későn kérdezett",
     "value_via_console": "a webkonzol",
     "value_via_desktop": "a NeoDesk Desktop",
-    "action_org_member_role_changed": "Szervezeti szerep módosítva"
+    "action_org_member_role_changed": "Szervezeti szerep módosítva",
+    "action_security_detections_changed": "A szokatlan tevékenység küszöbértékei módosultak"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",
@@ -1497,7 +1499,17 @@
     "testing": "Tesztelés…",
     "tls_server_name": "Tanúsítványban szereplő név",
     "tls_server_name_hint": "A név, amelynek a fogadó tanúsítványában szerepelnie kell. Ha üres: a gazdagép.",
-    "udp_note": "UDP-n nem derül ki, hogy az üzenet megérkezett-e."
+    "udp_note": "UDP-n nem derül ki, hogy az üzenet megérkezett-e.",
+    "detections_title": "Szokatlan tevékenység",
+    "detections_note": "A NeoDesk értesíti a rendszergazdákat és az integrációkat, ha ezek egyike megtörténik. A 0 kikapcsolja.",
+    "detections_role": "Egy fiók ennyi időn belül használja a frissen kapott magasabb szerepkört",
+    "detections_sweep": "Egy fiók ennyi eszközre nyit munkamenetet",
+    "detections_sweep_minutes": "Percek, amelyek alatt az eszközöket számoljuk",
+    "detections_fleet": "Egy fiók első feladata legalább ennyi eszközre megy",
+    "detections_chain": "Az auditnapló hash-láncának napi ellenőrzése",
+    "unit_minutes": "perc",
+    "unit_devices": "eszköz",
+    "unit_devices_within": "eszköz ennyi idő alatt:"
   },
   "auth": {
     "account_disabled": "Ez a fiók le van tiltva. Forduljon egy rendszergazdához.",
@@ -2302,7 +2314,11 @@
       "ticket_created": "Új jegy (#{id}): {subject}",
       "unknown_device": "Ismeretlen eszköz",
       "workflow_alert": "Munkafolyamat-riasztás: {subject}",
-      "workflow_message": "Üzenet a munkafolyamatból: {subject}"
+      "workflow_message": "Üzenet a munkafolyamatból: {subject}",
+      "security_audit_chain_broken": "Az auditnapló hash-lánca megszakadt",
+      "security_raised_role_used": "{subject} frissen kapott magasabb szerepkört használt",
+      "security_session_sweep": "{subject} sok eszközre nyitott munkamenetet",
+      "security_first_fleet_task": "{subject} első feladata sok eszközre ment"
     },
     "notify": {
       "chat_hint": "Minden bejelölt csatorna üzenetet kap, amikor valaki a beállított percig várt válaszra, a levéllel egy időben.",
@@ -5908,7 +5924,10 @@
       "turn_off": "Az alábbi link kikapcsolja az összes riasztási levelet erre a címre, ezeket a biztonsági riasztásokat is.",
       "turn_off_nolink": "Ezeket a leveleket minden e-mail-címmel rendelkező rendszergazdai fiók megkapja.",
       "why_admin": "Azért kapja ezt a levelet, mert Ön a(z) {server} rendszergazdája.",
-      "why_alert": "Azért kapja ezt a levelet, mert ez a riasztási cím a levelezési beállításokban."
+      "why_alert": "Azért kapja ezt a levelet, mert ez a riasztási cím a levelezési beállításokban.",
+      "detections_heading": "Szokatlan tevékenység",
+      "detections_subject": "Szokatlan tevékenység itt: {server}",
+      "detections_lead": "Ha nem tudja, miért történt, kérdezze meg a fiók tulajdonosát, és nézze meg az auditnaplót."
     },
     "support": {
       "button": "Segítségnyújtás indítása",
@@ -9016,7 +9035,9 @@
     "more": "és további {count}",
     "rule_failed_signin": "Ismételt sikertelen bejelentkezések",
     "rule_join_request": "Csatlakozási kérelmek",
-    "rule_new_device": "Új eszközök"
+    "rule_new_device": "Új eszközök",
+    "rule_detection": "Szokatlan tevékenység",
+    "message_detection": "Szokatlan tevékenység ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Minden esemény",
@@ -13276,6 +13297,10 @@
     "test_title": "Teszt: {name}",
     "title": "Webhookok",
     "url": "Cím",
-    "url_hint": "Ahová az események mennek, például https://hooks.example.com/neodesk. A saját hálózatán lévő címek működnek; a loopback és a felhőmetaadat-címeket a szerver elutasítja."
+    "url_hint": "Ahová az események mennek, például https://hooks.example.com/neodesk. A saját hálózatán lévő címek működnek; a loopback és a felhőmetaadat-címeket a szerver elutasítja.",
+    "event_security_raised_role_used": "Frissen kapott magasabb szerepkör használva",
+    "event_security_session_sweep": "Munkamenetek sok eszközre rövid idő alatt",
+    "event_security_first_fleet_task": "Első feladat sok eszközön",
+    "event_security_audit_chain_broken": "Az auditnapló hash-lánca megszakadt"
   }
 }

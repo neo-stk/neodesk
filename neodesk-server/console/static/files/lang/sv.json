@@ -521,7 +521,8 @@
     "window_not_running": "Fönstret är inte aktivt",
     "you_cannot_add_one_these_people": "Du kan inte lägga till en av de här personerna",
     "you_cannot_write_person": "Du kan inte skriva till den personen",
-    "wazuh_pack_nothing_waits": "Ingen ändring av innehållspaketet väntar på att laddas i ett kluster."
+    "wazuh_pack_nothing_waits": "Ingen ändring av innehållspaketet väntar på att laddas i ett kluster.",
+    "detection_threshold_range": "{field} är inte ett heltal inom sitt intervall."
   },
   "api_tokens": {
     "access": "Åtkomst",
@@ -1340,7 +1341,8 @@
     "value_too_late": "frågade för sent",
     "value_via_console": "webbkonsolen",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisationsroll ändrad"
+    "action_org_member_role_changed": "Organisationsroll ändrad",
+    "action_security_detections_changed": "Tröskelvärden för ovanlig aktivitet ändrade"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",
@@ -1497,7 +1499,17 @@
     "testing": "Testar…",
     "tls_server_name": "Certifikatnamn",
     "tls_server_name_hint": "Namnet som mottagarens certifikat måste ha. Tomt: värden.",
-    "udp_note": "Med UDP går det inte att veta om ett meddelande kom fram."
+    "udp_note": "Med UDP går det inte att veta om ett meddelande kom fram.",
+    "detections_title": "Ovanlig aktivitet",
+    "detections_note": "NeoDesk meddelar administratörerna och integrationerna när något av detta händer. 0 stänger av det.",
+    "detections_role": "Ett konto använder en nyss höjd roll inom",
+    "detections_sweep": "Ett konto öppnar sessioner till",
+    "detections_sweep_minutes": "Minuter som enheterna räknas under",
+    "detections_fleet": "Ett kontos första uppgift går till minst",
+    "detections_chain": "Kontrollera granskningsloggens hashkedja varje dag",
+    "unit_minutes": "minuter",
+    "unit_devices": "enheter",
+    "unit_devices_within": "enheter inom"
   },
   "auth": {
     "account_disabled": "Det här kontot är inaktiverat. Kontakta en administratör.",
@@ -2302,7 +2314,11 @@
       "ticket_created": "Nytt ärende nr {id}: {subject}",
       "unknown_device": "En okänd enhet",
       "workflow_alert": "Larm från arbetsflöde: {subject}",
-      "workflow_message": "Meddelande från arbetsflödet {subject}"
+      "workflow_message": "Meddelande från arbetsflödet {subject}",
+      "security_audit_chain_broken": "Granskningsloggens hashkedja är bruten",
+      "security_raised_role_used": "{subject} använde en nyss höjd roll",
+      "security_session_sweep": "{subject} öppnade sessioner till många enheter",
+      "security_first_fleet_task": "Den första uppgiften från {subject} gick till många enheter"
     },
     "notify": {
       "chat_hint": "Varje markerad kanal får ett meddelande när någon har väntat de inställda minuterna på svar, samtidigt som e-posten.",
@@ -5908,7 +5924,10 @@
       "turn_off": "Länken nedan stänger av alla larmmejl till den här adressen, även de här säkerhetslarmen.",
       "turn_off_nolink": "Alla administratörskonton med en e-postadress får de här mejlen.",
       "why_admin": "Du får det här mejlet eftersom du är administratör för {server}.",
-      "why_alert": "Du får det här mejlet eftersom det här är larmadressen i e-postinställningarna."
+      "why_alert": "Du får det här mejlet eftersom det här är larmadressen i e-postinställningarna.",
+      "detections_heading": "Ovanlig aktivitet",
+      "detections_subject": "Ovanlig aktivitet på {server}",
+      "detections_lead": "Om du inte vet varför det hände, fråga personen bakom kontot och titta i granskningsloggen."
     },
     "support": {
       "button": "Starta supportsessionen",
@@ -9016,7 +9035,9 @@
     "more": "och {count} till",
     "rule_failed_signin": "Upprepade misslyckade inloggningar",
     "rule_join_request": "Anslutningsförfrågningar",
-    "rule_new_device": "Nya enheter"
+    "rule_new_device": "Nya enheter",
+    "rule_detection": "Ovanlig aktivitet",
+    "message_detection": "Ovanlig aktivitet ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Alla händelser",
@@ -13276,6 +13297,10 @@
     "test_title": "Test av {name}",
     "title": "Webhooks",
     "url": "Adress",
-    "url_hint": "Dit händelserna skickas, till exempel https://hooks.example.com/neodesk. Adresser i ditt nätverk fungerar; loopback- och molnmetadataadresser nekas."
+    "url_hint": "Dit händelserna skickas, till exempel https://hooks.example.com/neodesk. Adresser i ditt nätverk fungerar; loopback- och molnmetadataadresser nekas.",
+    "event_security_raised_role_used": "Nyss höjd roll använd",
+    "event_security_session_sweep": "Sessioner till många enheter på kort tid",
+    "event_security_first_fleet_task": "Första uppgiften på många enheter",
+    "event_security_audit_chain_broken": "Granskningsloggens hashkedja är bruten"
   }
 }

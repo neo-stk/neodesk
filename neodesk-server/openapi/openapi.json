@@ -1665,7 +1665,7 @@
                "string",
                "null"
               ],
-              "description": "The rule's condition type; security_new_device, security_join_request and security_failed_signin are the built-in rules"
+              "description": "The rule's condition type; security_new_device, security_join_request, security_failed_signin and security_detection are the built-in rules"
              },
              "device_id": {
               "type": [
@@ -1722,7 +1722,7 @@
              },
              "reading": {
               "type": "object",
-              "description": "What the rule saw, for writing it in the reader's language: kind metric (metric, op, value, threshold) date (field, date, empty for a restricted field, left, days), wazuh (wazuh_rule, level, device, description) or security (about: new_device, join_request or failed_signin, count, and items, the first of them by name). Left out for an alert without one, such as one written before readings were kept"
+              "description": "What the rule saw, for writing it in the reader's language: kind metric (metric, op, value, threshold) date (field, date, empty for a restricted field, left, days), wazuh (wazuh_rule, level, device, description) or security (about: new_device, join_request, failed_signin or detection, count, and items, the first of them by name; of a detection what was detected and the account, such as session_sweep:olga). Left out for an alert without one, such as one written before readings were kept"
              },
              "source": {
               "type": "string",
@@ -20938,6 +20938,10 @@
                "security.new_device",
                "security.join_request_waiting",
                "security.device_token_refused",
+               "security.raised_role_used",
+               "security.session_sweep",
+               "security.first_fleet_task",
+               "security.audit_chain_broken",
                "alert.summary",
                "maintenance.started",
                "maintenance.ended"
@@ -55717,6 +55721,157 @@
     },
     "x-permission": "audit.view",
     "x-command": "neodesk audit search"
+   }
+  },
+  "/api/settings/audit/detections": {
+   "get": {
+    "operationId": "securityDetections",
+    "summary": "Show when NeoDesk tells of something unusual",
+    "description": "The thresholds of what NeoDesk detects itself: a raised role used at once, sessions to many devices in a short time, a first fleet task on many devices and a broken audit log. Each goes to the integrations as a security event and to the admins as a security alert.",
+    "tags": [
+     "audit"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/SecurityDetections"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "x-permission": "audit.view",
+    "x-command": "neodesk audit detections"
+   },
+   "put": {
+    "operationId": "securityDetectionsSet",
+    "summary": "Set when NeoDesk tells of something unusual",
+    "description": "Thresholds that aren't given stay. 0 minutes or devices switches a detection off, except the minutes of a sweep. A change is logged in the audit log.",
+    "tags": [
+     "audit"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "raised_role_minutes": {
+          "type": "integer",
+          "description": "An account that uses a permission this many minutes after its role was raised to have it is told; 0 switches it off",
+          "minimum": 0,
+          "maximum": 1440
+         },
+         "sweep_device_count": {
+          "type": "integer",
+          "description": "An account that opens sessions to this many different devices within sweep_minutes is told; 0 switches it off",
+          "minimum": 0,
+          "maximum": 10000
+         },
+         "sweep_minutes": {
+          "type": "integer",
+          "description": "The minutes a sweep's devices are counted in",
+          "minimum": 1,
+          "maximum": 1440
+         },
+         "first_fleet_task_device_count": {
+          "type": "integer",
+          "description": "An account whose first fleet task goes to at least this many devices is told; 0 switches it off",
+          "minimum": 0,
+          "maximum": 10000
+         },
+         "audit_chain": {
+          "type": "boolean",
+          "description": "Check the audit log's hash chain every day, and every hour that the log didn't go backwards"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The thresholds as saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/SecurityDetections"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A threshold is not a whole number in its range (code invalid_threshold)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "Something failed on the server",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config",
+    "x-command": "neodesk audit detections-set"
    }
   },
   "/api/settings/audit/export": {
@@ -116121,6 +116276,182 @@
     }
    }
   },
+  "security.raised_role_used": {
+   "post": {
+    "operationId": "webhookSecurityRaisedRoleUsed",
+    "summary": "An account used a permission its role was raised to minutes before",
+    "tags": [
+     "integrations"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/WebhookPayload"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "event": {
+            "type": "object",
+            "properties": {
+             "type": {
+              "const": "security.raised_role_used"
+             },
+             "data": {
+              "$ref": "#/components/schemas/WebhookSecurityRaisedRoleUsedData"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Delivered; any other answer is retried"
+     }
+    }
+   }
+  },
+  "security.session_sweep": {
+   "post": {
+    "operationId": "webhookSecuritySessionSweep",
+    "summary": "An account opened sessions to many different devices in a short time",
+    "tags": [
+     "integrations"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/WebhookPayload"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "event": {
+            "type": "object",
+            "properties": {
+             "type": {
+              "const": "security.session_sweep"
+             },
+             "data": {
+              "$ref": "#/components/schemas/WebhookSecuritySessionSweepData"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Delivered; any other answer is retried"
+     }
+    }
+   }
+  },
+  "security.first_fleet_task": {
+   "post": {
+    "operationId": "webhookSecurityFirstFleetTask",
+    "summary": "An account's first fleet task went to many devices",
+    "tags": [
+     "integrations"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/WebhookPayload"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "event": {
+            "type": "object",
+            "properties": {
+             "type": {
+              "const": "security.first_fleet_task"
+             },
+             "data": {
+              "$ref": "#/components/schemas/WebhookSecurityFirstFleetTaskData"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Delivered; any other answer is retried"
+     }
+    }
+   }
+  },
+  "security.audit_chain_broken": {
+   "post": {
+    "operationId": "webhookSecurityAuditChainBroken",
+    "summary": "The audit log's hash chain is broken, or the log went backwards",
+    "tags": [
+     "integrations"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "allOf": [
+         {
+          "$ref": "#/components/schemas/WebhookPayload"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "event": {
+            "type": "object",
+            "properties": {
+             "type": {
+              "const": "security.audit_chain_broken"
+             },
+             "data": {
+              "$ref": "#/components/schemas/WebhookSecurityAuditChainBrokenData"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "2XX": {
+      "description": "Delivered; any other answer is retried"
+     }
+    }
+   }
+  },
   "audit.entry": {
    "post": {
     "operationId": "webhookAuditEntry",
@@ -116992,6 +117323,10 @@
       "type": "string",
       "description": "Who started the run: an account's name, or the scheduler or a workflow."
      },
+     "started_by_id": {
+      "type": "integer",
+      "description": "Id of the account that started the run; left out for the scheduler and a workflow."
+     },
      "script_sha256": {
       "type": "string",
       "description": "SHA-256 of the script the run sends, hex; empty for a task without one."
@@ -117395,6 +117730,141 @@
      "from_ip",
      "reason",
      "claimed_id"
+    ]
+   },
+   "WebhookSecurityRaisedRoleUsedData": {
+    "type": "object",
+    "description": "data of security.raised_role_used.",
+    "properties": {
+     "user_id": {
+      "type": "integer",
+      "description": "Id of the account."
+     },
+     "username": {
+      "type": "string",
+      "description": "Its user name."
+     },
+     "reason": {
+      "type": "string",
+      "description": "The permission it used, which its role before the raise didn't have."
+     },
+     "from_role": {
+      "type": "string",
+      "description": "The role before the raise."
+     },
+     "to_role": {
+      "type": "string",
+      "description": "The role it was raised to."
+     }
+    },
+    "required": [
+     "user_id",
+     "username",
+     "reason",
+     "from_role",
+     "to_role"
+    ]
+   },
+   "WebhookSecuritySessionSweepData": {
+    "type": "object",
+    "description": "data of security.session_sweep.",
+    "properties": {
+     "user_id": {
+      "type": "integer",
+      "description": "Id of the account."
+     },
+     "username": {
+      "type": "string",
+      "description": "Its user name."
+     },
+     "reason": {
+      "type": "string",
+      "description": "Always many_devices.",
+      "enum": [
+       "many_devices"
+      ]
+     },
+     "device_count": {
+      "type": "integer",
+      "description": "Different devices it opened sessions to within minutes."
+     },
+     "minutes": {
+      "type": "integer",
+      "description": "The minutes the devices were counted in, a setting."
+     }
+    },
+    "required": [
+     "user_id",
+     "username",
+     "reason",
+     "device_count",
+     "minutes"
+    ]
+   },
+   "WebhookSecurityFirstFleetTaskData": {
+    "type": "object",
+    "description": "data of security.first_fleet_task.",
+    "properties": {
+     "user_id": {
+      "type": "integer",
+      "description": "Id of the account."
+     },
+     "username": {
+      "type": "string",
+      "description": "Its user name."
+     },
+     "reason": {
+      "type": "string",
+      "description": "Always first_task.",
+      "enum": [
+       "first_task"
+      ]
+     },
+     "device_count": {
+      "type": "integer",
+      "description": "Devices the task started on."
+     },
+     "task_id": {
+      "type": "string",
+      "description": "Id of the fleet task."
+     },
+     "task": {
+      "type": "string",
+      "description": "Name of the task."
+     }
+    },
+    "required": [
+     "user_id",
+     "username",
+     "reason",
+     "device_count",
+     "task_id",
+     "task"
+    ]
+   },
+   "WebhookSecurityAuditChainBrokenData": {
+    "type": "object",
+    "description": "data of security.audit_chain_broken.",
+    "properties": {
+     "reason": {
+      "type": "string",
+      "description": "How it is broken: went_back (entries at the end are gone), changed (an entry was changed), missing_before (an entry before it was removed or changed), out_of_order, account_changed (an entry names another account than it was written with).",
+      "enum": [
+       "went_back",
+       "changed",
+       "missing_before",
+       "out_of_order",
+       "account_changed"
+      ]
+     },
+     "seq": {
+      "type": "integer",
+      "description": "Chain number of the first entry that doesn't fit; for went_back the number the log ends with now."
+     }
+    },
+    "required": [
+     "reason",
+     "seq"
     ]
    },
    "WebhookAuditEntryData": {
@@ -128576,6 +129046,10 @@
         "security.new_device",
         "security.join_request_waiting",
         "security.device_token_refused",
+        "security.raised_role_used",
+        "security.session_sweep",
+        "security.first_fleet_task",
+        "security.audit_chain_broken",
         "alert.summary",
         "maintenance.started",
         "maintenance.ended"
@@ -129692,6 +130166,102 @@
      "days",
      "default_days",
      "max_days"
+    ]
+   },
+   "SecurityDetectionThresholds": {
+    "type": "object",
+    "description": "When NeoDesk tells of something unusual.",
+    "properties": {
+     "raised_role_minutes": {
+      "type": "integer",
+      "description": "An account that uses a permission this many minutes after its role was raised to have it is told; 0 switches it off",
+      "minimum": 0,
+      "maximum": 1440
+     },
+     "sweep_device_count": {
+      "type": "integer",
+      "description": "An account that opens sessions to this many different devices within sweep_minutes is told; 0 switches it off",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     "sweep_minutes": {
+      "type": "integer",
+      "description": "The minutes a sweep's devices are counted in",
+      "minimum": 1,
+      "maximum": 1440
+     },
+     "first_fleet_task_device_count": {
+      "type": "integer",
+      "description": "An account whose first fleet task goes to at least this many devices is told; 0 switches it off",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     "audit_chain": {
+      "type": "boolean",
+      "description": "Check the audit log's hash chain every day, and every hour that the log didn't go backwards"
+     }
+    },
+    "required": [
+     "raised_role_minutes",
+     "sweep_device_count",
+     "sweep_minutes",
+     "first_fleet_task_device_count",
+     "audit_chain"
+    ]
+   },
+   "SecurityDetections": {
+    "type": "object",
+    "description": "The thresholds of the security detections, and the ones of a server nobody changed.",
+    "properties": {
+     "raised_role_minutes": {
+      "type": "integer",
+      "description": "An account that uses a permission this many minutes after its role was raised to have it is told; 0 switches it off",
+      "minimum": 0,
+      "maximum": 1440
+     },
+     "sweep_device_count": {
+      "type": "integer",
+      "description": "An account that opens sessions to this many different devices within sweep_minutes is told; 0 switches it off",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     "sweep_minutes": {
+      "type": "integer",
+      "description": "The minutes a sweep's devices are counted in",
+      "minimum": 1,
+      "maximum": 1440
+     },
+     "first_fleet_task_device_count": {
+      "type": "integer",
+      "description": "An account whose first fleet task goes to at least this many devices is told; 0 switches it off",
+      "minimum": 0,
+      "maximum": 10000
+     },
+     "audit_chain": {
+      "type": "boolean",
+      "description": "Check the audit log's hash chain every day, and every hour that the log didn't go backwards"
+     },
+     "defaults": {
+      "$ref": "#/components/schemas/SecurityDetectionThresholds"
+     },
+     "max_minutes": {
+      "type": "integer",
+      "description": "The most minutes that can be set: 1440"
+     },
+     "max_devices": {
+      "type": "integer",
+      "description": "The most devices that can be set: 10000"
+     }
+    },
+    "required": [
+     "raised_role_minutes",
+     "sweep_device_count",
+     "sweep_minutes",
+     "first_fleet_task_device_count",
+     "audit_chain",
+     "defaults",
+     "max_minutes",
+     "max_devices"
     ]
    },
    "AuditChainLink": {

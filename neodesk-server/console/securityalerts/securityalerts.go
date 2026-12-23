@@ -1,7 +1,8 @@
-// Package securityalerts raises the console's three security alerts: new
+// Package securityalerts raises the console's four security alerts: new
 // devices registered with the server, devices waiting under Join requests,
-// and repeated failed sign-ins. They are on for every installation and
-// have no settings.
+// repeated failed sign-ins, and what NeoDesk detected itself (package
+// detections, whose thresholds are settings). They are on for every
+// installation and have no settings of their own.
 //
 // What happens is noted as an item (a row of security_alert_items): a new
 // device by the sweep, which looks at the devices registered in the last
@@ -57,10 +58,13 @@ const (
 	KindNewDevice    = "new_device"
 	KindJoinRequest  = "join_request"
 	KindFailedSignIn = "failed_signin"
+	// KindDetection is a detection of package detections; the item's
+	// Label is the account, its Detail what was detected (DetectionItem).
+	KindDetection = "detection"
 )
 
 // Kinds are the kinds of security alert.
-var Kinds = []string{KindNewDevice, KindJoinRequest, KindFailedSignIn}
+var Kinds = []string{KindNewDevice, KindJoinRequest, KindFailedSignIn, KindDetection}
 
 // The timing of the digests.
 const (
@@ -682,6 +686,7 @@ var RuleTypes = map[string]string{
 	KindNewDevice:    alerts.RuleTypeNewDevice,
 	KindJoinRequest:  alerts.RuleTypeJoinRequest,
 	KindFailedSignIn: alerts.RuleTypeFailedSignIn,
+	KindDetection:    alerts.RuleTypeDetection,
 }
 
 // severities are the severities of the kinds' alerts.
@@ -689,6 +694,7 @@ var severities = map[string]string{
 	KindNewDevice:    "info",
 	KindJoinRequest:  "warning",
 	KindFailedSignIn: "warning",
+	KindDetection:    "warning",
 }
 
 // texts returns the default language's texts; without any, keys.
@@ -717,6 +723,10 @@ func (s *Service) writeAlert(ctx context.Context, tx *store.Tx, kind string, ite
 	// The Alerts tab writes it in the reader's language from this
 	reading := alertreading.SecurityReading{About: kind, Count: len(items)}
 	for _, it := range items[:min(len(items), MaxListed)] {
+		if kind == KindDetection {
+			reading.Items = append(reading.Items, alertreading.Detection(it.Detail, it.Label))
+			continue
+		}
 		reading.Items = append(reading.Items, itemText(it))
 	}
 	_, err = alerts.CreateAlert(ctx, tx, alerts.NewAlert{
@@ -761,6 +771,9 @@ func listText(t brandmail.Translate, kind string, items []Item) string {
 	parts := make([]string, len(shown))
 	for i, it := range shown {
 		parts[i] = itemText(it)
+		if kind == KindDetection {
+			parts[i] = detectionText(t, it)
+		}
 	}
 	text := strings.Join(parts, ", ")
 	if more := len(items) - len(shown); more > 0 {
@@ -779,4 +792,14 @@ func itemText(it Item) string {
 		return it.Label
 	}
 	return it.Label + " (" + it.Detail + ")"
+}
+
+// DetectionItem is the item of a detection.
+func DetectionItem(sec integrations.Security) Item {
+	return Item{Key: sec.Key, Label: sec.Username, Detail: strings.TrimPrefix(string(sec.Type), "security."), At: sec.At}
+}
+
+// detectionText is a detection in words, in the reader's language.
+func detectionText(t brandmail.Translate, it Item) string {
+	return t("channels.msg.security_"+it.Detail, map[string]any{"subject": it.Label})
 }

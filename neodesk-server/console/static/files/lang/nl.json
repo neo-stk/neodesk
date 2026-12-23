@@ -515,7 +515,8 @@
     "window_not_running": "Het venster is niet actief",
     "you_cannot_add_one_these_people": "Je kunt een van deze personen niet toevoegen",
     "you_cannot_write_person": "Je kunt die persoon geen bericht sturen",
-    "wazuh_pack_nothing_waits": "Er wacht geen wijziging van het contentpakket om op een cluster te worden geladen."
+    "wazuh_pack_nothing_waits": "Er wacht geen wijziging van het contentpakket om op een cluster te worden geladen.",
+    "detection_threshold_range": "{field} is geen geheel getal binnen het bereik."
   },
   "api_tokens": {
     "access": "Toegang",
@@ -1334,7 +1335,8 @@
     "value_too_late": "te laat gevraagd",
     "value_via_console": "de webconsole",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisatierol gewijzigd"
+    "action_org_member_role_changed": "Organisatierol gewijzigd",
+    "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",
@@ -1491,7 +1493,17 @@
     "testing": "Testen…",
     "tls_server_name": "Certificaatnaam",
     "tls_server_name_hint": "De naam die het certificaat van de ontvanger moet bevatten. Leeg: de host.",
-    "udp_note": "Bij UDP is niet te zien of een bericht is aangekomen."
+    "udp_note": "Bij UDP is niet te zien of een bericht is aangekomen.",
+    "detections_title": "Ongebruikelijke activiteit",
+    "detections_note": "NeoDesk meldt het aan de beheerders en de integraties als een van deze dingen gebeurt. 0 schakelt het uit.",
+    "detections_role": "Een account gebruikt een net verhoogde rol binnen",
+    "detections_sweep": "Een account opent sessies naar",
+    "detections_sweep_minutes": "Minuten waarin de apparaten worden geteld",
+    "detections_fleet": "De eerste taak van een account gaat naar minstens",
+    "detections_chain": "De hashketen van het auditlogboek elke dag controleren",
+    "unit_minutes": "minuten",
+    "unit_devices": "apparaten",
+    "unit_devices_within": "apparaten binnen"
   },
   "auth": {
     "account_disabled": "Dit account is uitgeschakeld. Neem contact op met een beheerder.",
@@ -2296,7 +2308,11 @@
       "ticket_created": "Nieuw ticket #{id}: {subject}",
       "unknown_device": "Een onbekend apparaat",
       "workflow_alert": "Workflowmelding: {subject}",
-      "workflow_message": "Bericht van de workflow {subject}"
+      "workflow_message": "Bericht van de workflow {subject}",
+      "security_audit_chain_broken": "De hashketen van het auditlogboek is verbroken",
+      "security_raised_role_used": "{subject} heeft een net verhoogde rol gebruikt",
+      "security_session_sweep": "{subject} heeft sessies naar veel apparaten geopend",
+      "security_first_fleet_task": "De eerste taak van {subject} ging naar veel apparaten"
     },
     "notify": {
       "chat_hint": "Elk aangevinkt kanaal krijgt een bericht als iemand de ingestelde minuten op een antwoord heeft gewacht, tegelijk met de mail.",
@@ -5902,7 +5918,10 @@
       "turn_off": "Met de link hieronder zet u alle waarschuwingsmails aan dit adres uit, ook deze beveiligingswaarschuwingen.",
       "turn_off_nolink": "Elk beheerdersaccount met een e-mailadres krijgt deze mails.",
       "why_admin": "U krijgt deze mail omdat u beheerder van {server} bent.",
-      "why_alert": "U krijgt deze mail omdat dit het waarschuwingsadres in de mailinstellingen is."
+      "why_alert": "U krijgt deze mail omdat dit het waarschuwingsadres in de mailinstellingen is.",
+      "detections_heading": "Ongebruikelijke activiteit",
+      "detections_subject": "Ongebruikelijke activiteit op {server}",
+      "detections_lead": "Weet u niet waarom dit is gebeurd, vraag het dan aan de persoon achter het account en bekijk het auditlogboek."
     },
     "support": {
       "button": "Hulpsessie starten",
@@ -9010,7 +9029,9 @@
     "more": "en nog {count}",
     "rule_failed_signin": "Herhaalde mislukte aanmeldingen",
     "rule_join_request": "Deelnameverzoeken",
-    "rule_new_device": "Nieuwe apparaten"
+    "rule_new_device": "Nieuwe apparaten",
+    "rule_detection": "Ongebruikelijke activiteit",
+    "message_detection": "Ongebruikelijke activiteit ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Alle gebeurtenissen",
@@ -13270,6 +13291,10 @@
     "test_title": "Test van {name}",
     "title": "Webhooks",
     "url": "Adres",
-    "url_hint": "Waar de gebeurtenissen naartoe gaan, zoals https://hooks.example.com/neodesk. Adressen in uw netwerk werken; loopback- en cloudmetadata-adressen worden geweigerd."
+    "url_hint": "Waar de gebeurtenissen naartoe gaan, zoals https://hooks.example.com/neodesk. Adressen in uw netwerk werken; loopback- en cloudmetadata-adressen worden geweigerd.",
+    "event_security_raised_role_used": "Net verhoogde rol gebruikt",
+    "event_security_session_sweep": "Sessies naar veel apparaten in korte tijd",
+    "event_security_first_fleet_task": "Eerste taak op veel apparaten",
+    "event_security_audit_chain_broken": "De hashketen van het auditlogboek is verbroken"
   }
 }

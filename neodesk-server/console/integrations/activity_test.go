@@ -3,6 +3,7 @@ package integrations
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -41,6 +42,10 @@ func TestActivityEventsAsTheQueueHoldsThem(t *testing.T) {
 	each(t, func(t *testing.T, sdb *store.DB) {
 		ctx := context.Background()
 		s := newService(t, sdb, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
+		var started []string
+		s.o.OnFleetTask = func(_ context.Context, by, id, task string, devices int64) {
+			started = append(started, fmt.Sprintf("%s %s %s %d", by, id, task, devices))
+		}
 		for _, ev := range []events.Event{
 			{Type: events.EventFileTransfer, Data: map[string]string{"host_id": "111111111", "peer_id": "222222222", "peer_name": "OPS-PC",
 				"ip": "198.51.100.7", "direction": "upload", "path": `C:\Users\ann`, "file_name": "report.xlsx", "file_count": "3", "size": "5120"}},
@@ -83,6 +88,9 @@ func TestActivityEventsAsTheQueueHoldsThem(t *testing.T) {
 			"reason": "initiator_feature_off", "feature": "file_transfer", "suppressed": 4})
 		check(FleetTaskStarted, "", "org-a", "Disk", map[string]any{"task_id": "7", "task": "Disk", "type": "script", "batch": "2",
 			"started_by": "alice", "script_sha256": "abc123", "device_count": 2, "skipped_count": 1})
+		if len(started) != 1 || started[0] != "alice 7 Disk 2" {
+			t.Errorf("the detections were told %q", started)
+		}
 		check(FleetRunFinished, "111111111", "org-a", "Disk", map[string]any{"task_id": "7", "task": "Disk", "type": "script", "batch": "2",
 			"run_id": "41", "attempt": 1, "status": "failed", "exit_code": 2, "script_sha256": "abc123"})
 

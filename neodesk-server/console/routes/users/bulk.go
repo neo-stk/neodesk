@@ -314,7 +314,11 @@ func (h *handlers) bulkRole(w http.ResponseWriter, r *http.Request) {
 			if err := h.endSessions(r, user.ID.V, false); err != nil {
 				return err
 			}
-			return h.d.LogAccountAction(r, user.ID.V, "user_role_changed", "Changed the role of user "+user.username()+" from "+from+" to "+to)
+			if err := h.d.LogAccountAction(r, user.ID.V, "user_role_changed", "Changed the role of user "+user.username()+" from "+from+" to "+to); err != nil {
+				return err
+			}
+			h.roleChanged(r.Context(), user.ID.V, user.username(), from, to)
+			return nil
 		},
 	})
 }

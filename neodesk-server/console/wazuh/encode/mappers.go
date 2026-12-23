@@ -57,6 +57,10 @@ var mappers = map[integrations.Type]mapper{
 	integrations.SecurityNewDevice:          security,
 	integrations.SecurityJoinRequestWaiting: security,
 	integrations.SecurityDeviceTokenRefused: security,
+	integrations.SecurityRaisedRoleUsed:     detection,
+	integrations.SecuritySessionSweep:       detection,
+	integrations.SecurityFirstFleetTask:     detection,
+	integrations.SecurityAuditChainBroken:   detection,
 
 	integrations.QuickSupportFeedback: quickSupportFeedback,
 	integrations.ChatWaiting:          chatWaiting,
@@ -378,7 +382,39 @@ func fleetTask(e *event) error {
 		}
 	}
 	e.actor(e.text("started_by"))
+	return e.accountID("started_by_id")
+}
+
+// accountID writes the id of the account that acted.
+func (e *event) accountID(key string) error {
+	n, ok, err := number(e.get(key))
+	if err != nil || !ok || n < 1 {
+		return err
+	}
+	e.l.str("neodesk.actor.id", strconv.FormatInt(n, 10))
 	return nil
+}
+
+// detection: what NeoDesk detected itself (integrations/security.go,
+// detectionEventOf): the account it is about as the actor, the permission
+// used or the kind of break, how many devices, the first fleet task, and
+// where the audit log's chain is broken.
+func detection(e *event) error {
+	e.actor(e.text("username"))
+	if err := e.accountID("user_id"); err != nil {
+		return err
+	}
+	e.l.str("neodesk.event.reason", e.text("reason"))
+	e.l.str("neodesk.task.id", e.text("task_id"))
+	e.l.str("neodesk.task.name", e.text("task"))
+	devices := "neodesk.security.count"
+	if e.text("task_id") != "" {
+		devices = "neodesk.task.device_count"
+	}
+	if err := e.count(devices, 0, "device_count"); err != nil {
+		return err
+	}
+	return e.count("neodesk.audit.seq", 0, "seq")
 }
 
 // security: what the server refused or noticed (integrations/security.go,

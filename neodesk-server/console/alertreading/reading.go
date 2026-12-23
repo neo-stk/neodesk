@@ -137,19 +137,36 @@ func (r WazuhReading) Text(say func(key string, pairs ...string) string, reader 
 }
 
 // SecurityReading is what a security alert of the console was about: new
-// devices, join requests or failed sign-ins (About, as in the language
-// file's keys), how many, and the names of the first ones.
+// devices, join requests, failed sign-ins or NeoDesk's own detections
+// (About, as in the language file's keys), how many, and the names of the
+// first ones. Of a detection the item is Detection's.
 type SecurityReading struct {
 	About string
 	Count int
 	Items []string
 }
 
+// AboutDetection is the About of NeoDesk's own detections.
+const AboutDetection = "detection"
+
+// Detection is the item of a detection: what was detected
+// ("session_sweep") and the account, "" for none. Text writes it out in
+// the reader's language.
+func Detection(what, account string) string { return what + ":" + account }
+
 // Text writes the reading with say (as Reading.Text) and the reader's
 // number format: "New devices (3): PC-07 (123456789), PC-08 (987654321) and
 // 1 more". ok is false for a language without the text.
 func (r SecurityReading) Text(say func(key string, pairs ...string) string, reader humanize.Reader) (text string, ok bool) {
-	list := strings.Join(r.Items, ", ")
+	items := r.Items
+	if r.About == AboutDetection {
+		items = make([]string, len(r.Items))
+		for i, it := range r.Items {
+			what, account, _ := strings.Cut(it, ":")
+			items[i] = say("channels.msg.security_"+what, "subject", account)
+		}
+	}
+	list := strings.Join(items, ", ")
 	if more := r.Count - len(r.Items); more > 0 {
 		list += " " + say("security_alerts.more", "count", reader.Number(float64(more), 0))
 	}

@@ -521,7 +521,8 @@
     "window_not_running": "मेंटेनेंस विंडो चालू नहीं है",
     "you_cannot_add_one_these_people": "आप इनमें से एक व्यक्ति को नहीं जोड़ सकते",
     "you_cannot_write_person": "आप उस व्यक्ति को संदेश नहीं भेज सकते",
-    "wazuh_pack_nothing_waits": "कंटेंट पैक का कोई बदलाव क्लस्टर पर लोड होने की प्रतीक्षा में नहीं है।"
+    "wazuh_pack_nothing_waits": "कंटेंट पैक का कोई बदलाव क्लस्टर पर लोड होने की प्रतीक्षा में नहीं है।",
+    "detection_threshold_range": "{field} अपनी सीमा के भीतर की पूर्ण संख्या नहीं है।"
   },
   "api_tokens": {
     "access": "पहुँच",
@@ -1340,7 +1341,8 @@
     "value_too_late": "बहुत देर से पूछा गया",
     "value_via_console": "वेब कंसोल",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "संगठन में भूमिका बदली गई"
+    "action_org_member_role_changed": "संगठन में भूमिका बदली गई",
+    "action_security_detections_changed": "असामान्य गतिविधि की सीमाएँ बदली गईं"
   },
   "auditforward": {
     "action_failed": "यह नहीं हो सका: {reason}",
@@ -1497,7 +1499,17 @@
     "testing": "परीक्षण हो रहा है…",
     "tls_server_name": "प्रमाणपत्र का नाम",
     "tls_server_name_hint": "वह नाम जो रिसीवर के प्रमाणपत्र में होना चाहिए। खाली: होस्ट।",
-    "udp_note": "UDP यह नहीं बता सकता कि संदेश पहुँचा या नहीं।"
+    "udp_note": "UDP यह नहीं बता सकता कि संदेश पहुँचा या नहीं।",
+    "detections_title": "असामान्य गतिविधि",
+    "detections_note": "इनमें से कुछ होने पर NeoDesk एडमिन और इंटीग्रेशन को बताता है। 0 इसे बंद कर देता है।",
+    "detections_role": "कोई खाता नई बढ़ाई गई भूमिका का उपयोग इतने समय में करता है",
+    "detections_sweep": "कोई खाता इतने डिवाइस पर सत्र खोलता है",
+    "detections_sweep_minutes": "वे मिनट जिनमें डिवाइस गिने जाते हैं",
+    "detections_fleet": "किसी खाते का पहला कार्य कम से कम इतने डिवाइस पर जाता है",
+    "detections_chain": "ऑडिट लॉग की हैश चेन हर दिन जाँचें",
+    "unit_minutes": "मिनट",
+    "unit_devices": "डिवाइस",
+    "unit_devices_within": "डिवाइस, इतने समय में:"
   },
   "auth": {
     "account_disabled": "यह खाता अक्षम है। किसी व्यवस्थापक से संपर्क करें।",
@@ -2302,7 +2314,11 @@
       "ticket_created": "नया टिकट #{id}: {subject}",
       "unknown_device": "एक अज्ञात डिवाइस",
       "workflow_alert": "वर्कफ़्लो अलर्ट: {subject}",
-      "workflow_message": "वर्कफ़्लो {subject} से संदेश"
+      "workflow_message": "वर्कफ़्लो {subject} से संदेश",
+      "security_audit_chain_broken": "ऑडिट लॉग की हैश चेन टूटी हुई है",
+      "security_raised_role_used": "{subject} ने नई बढ़ाई गई भूमिका का उपयोग किया",
+      "security_session_sweep": "{subject} ने कई डिवाइस पर सत्र खोले",
+      "security_first_fleet_task": "{subject} का पहला कार्य कई डिवाइस पर गया"
     },
     "notify": {
       "chat_hint": "जब कोई व्यक्ति उत्तर के लिए तय मिनट प्रतीक्षा कर चुका हो, तो हर चुना गया चैनल ईमेल के साथ ही एक संदेश पाता है।",
@@ -5908,7 +5924,10 @@
       "turn_off": "नीचे दिया लिंक इस पते पर आने वाले सभी अलर्ट मेल बंद कर देता है, इन सुरक्षा अलर्ट समेत।",
       "turn_off_nolink": "ईमेल पते वाले हर व्यवस्थापक खाते को ये मेल मिलते हैं।",
       "why_admin": "आपको यह मेल इसलिए मिला क्योंकि आप {server} के व्यवस्थापक हैं।",
-      "why_alert": "आपको यह मेल इसलिए मिला क्योंकि यह मेल सेटिंग्स में अलर्ट पता है।"
+      "why_alert": "आपको यह मेल इसलिए मिला क्योंकि यह मेल सेटिंग्स में अलर्ट पता है।",
+      "detections_heading": "असामान्य गतिविधि",
+      "detections_subject": "{server} पर असामान्य गतिविधि",
+      "detections_lead": "अगर आपको नहीं पता कि ऐसा क्यों हुआ, तो खाते के मालिक से पूछें और ऑडिट लॉग देखें।"
     },
     "support": {
       "button": "सहायता सत्र शुरू करें",
@@ -9016,7 +9035,9 @@
     "more": "और {count} अन्य",
     "rule_failed_signin": "बार-बार विफल साइन इन",
     "rule_join_request": "जुड़ने के अनुरोध",
-    "rule_new_device": "नए उपकरण"
+    "rule_new_device": "नए उपकरण",
+    "rule_detection": "असामान्य गतिविधि",
+    "message_detection": "असामान्य गतिविधि ({count}): {list}"
   },
   "security_audit": {
     "all_events": "सभी इवेंट",
@@ -13276,6 +13297,10 @@
     "test_title": "{name} का टेस्ट",
     "title": "Webhooks",
     "url": "पता",
-    "url_hint": "इवेंट कहाँ जाते हैं (जैसे https://hooks.example.com/neodesk)। आपके नेटवर्क के पते काम करते हैं; loopback और क्लाउड मेटाडेटा पते अस्वीकार किए जाते हैं।"
+    "url_hint": "इवेंट कहाँ जाते हैं (जैसे https://hooks.example.com/neodesk)। आपके नेटवर्क के पते काम करते हैं; loopback और क्लाउड मेटाडेटा पते अस्वीकार किए जाते हैं।",
+    "event_security_raised_role_used": "नई बढ़ाई गई भूमिका का उपयोग हुआ",
+    "event_security_session_sweep": "कम समय में कई डिवाइस पर सत्र",
+    "event_security_first_fleet_task": "कई डिवाइस पर पहला कार्य",
+    "event_security_audit_chain_broken": "ऑडिट लॉग की हैश चेन टूटी हुई है"
   }
 }
