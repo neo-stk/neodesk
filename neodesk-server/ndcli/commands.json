@@ -12964,7 +12964,7 @@
      "name": "pbx-token",
      "in": "body",
      "type": "string",
-     "help": "an API token of NeoPBX with extension.view, account.view, call.view and call.control",
+     "help": "an API token of NeoPBX with extension.view, account.view, call.view, device.view, queue.view and call.control",
      "secret": true,
      "field": "token"
     },
