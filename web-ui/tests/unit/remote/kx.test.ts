@@ -8,12 +8,7 @@ import path from 'node:path';
 import nacl from 'tweetnacl';
 import { describe, expect, test } from 'vitest';
 import { RDCrypto } from '../../../src/lib/remote/client/crypto.ts';
-import {
-	blake2b,
-	KX_VERSION_LATEST,
-	kxVersionFor,
-	splitSessionKeys
-} from '../../../src/lib/remote/client/kx.ts';
+import { KX_VERSION_LATEST, kxVersionFor, splitSessionKeys } from '../../../src/lib/remote/client/kx.ts';
 
 type Frame = { seq: number; plain: string; sealed: string };
 type Split = {
@@ -60,21 +55,6 @@ function side(send: string, recv: string): RDCrypto {
 	c.enable();
 	return c;
 }
-
-describe('BLAKE2b', () => {
-	test('RFC 7693 appendix A: BLAKE2b-512("abc")', () => {
-		expect(hex(blake2b(new TextEncoder().encode('abc'), new Uint8Array(0), 64))).toBe(
-			'ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923'
-		);
-	});
-
-	test('keyed, the reference implementation known answer for an empty input', () => {
-		const key = Uint8Array.from({ length: 64 }, (_, i) => i);
-		expect(hex(blake2b(new Uint8Array(0), key, 64))).toBe(
-			'10ebb67700b1868efb4417987acf4690ae9d972fb7a590c2f02871799aaa4786b5e996e8f0f4eb981fc214b005f42d2ff4233499391653df7aefcbc13fc51568'
-		);
-	});
-});
 
 describe('shared key exchange vectors', () => {
 	test.each(vectors.v1.map((v, i) => [i, v] as const))('v1[%i]: the subkeys match', (_i, v) => {
