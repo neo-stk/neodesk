@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -82,6 +83,33 @@ func TestBuiltInRoleNav(t *testing.T) {
 		if got := roleNavPages(t, role); got != sortedWords(want) {
 			t.Errorf("%s:\n got  %s\n want %s", role, got, want)
 		}
+	}
+}
+
+// An owner or admin of an organization who defines its device fields gets
+// the Organizations page without user.view (#983); a stored row that closes
+// the section keeps it closed.
+func TestOrganizationManagersSeeOrganizations(t *testing.T) {
+	sees := func(manages bool, permissions []string, rows ...SectionRow) bool {
+		s := fakeService(&fakeData{manages: manages, sections: map[string][]SectionRow{"user:7": rows}}, &fakeRoles{permissions: map[string][]string{"operator": permissions}})
+		policy, err := s.ResolveForUser(context.Background(), PolicyUser{ID: 7, Role: "operator"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.Contains(navPages(BuildNav(NavInput{Role: "operator", OrgFields: manages, Allows: PageAllowed(policy)})), "organizations")
+	}
+	edit := []string{"device.view", "device.fields_edit"}
+	if !sees(true, edit) {
+		t.Error("an organization's admin doesn't see Organizations")
+	}
+	if sees(false, edit) {
+		t.Error("a technician who manages no organization sees Organizations")
+	}
+	if sees(true, []string{"device.view"}) {
+		t.Error("an organization's admin without device.fields_edit sees Organizations")
+	}
+	if sees(true, edit, SectionRow{ResourceKey: "organizations", AccessLevel: "none"}) {
+		t.Error("a row that closes Organizations doesn't close it")
 	}
 }
 
