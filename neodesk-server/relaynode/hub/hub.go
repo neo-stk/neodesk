@@ -92,6 +92,10 @@ type nodeState struct {
 	// node is revoked; fwdCounts its forwards since the last audit
 	forwards  map[net.Conn]struct{}
 	fwdCounts forwardCounts
+	// refusalWindow and refusalReports bound the node's refusal reports
+	// over all its connections (mayReportRefusal)
+	refusalWindow  time.Time
+	refusalReports int
 }
 
 type ticket struct {

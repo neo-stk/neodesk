@@ -62,6 +62,8 @@ type Agent struct {
 	legs    *legListener // nil while the leg listener is off
 	fwd     *forwarder   // nil while forwarding is off
 
+	refusals *refusals
+
 	upTotal, downTotal atomic.Int64
 }
 
@@ -106,6 +108,7 @@ func New(cfg Config) (*Agent, error) {
 		statePath: filepath.Join(cfg.DataDir, StateFileName),
 		reg:       relay.NewAuthorizationRegistry(),
 		pending:   make(map[string]pendingTicket),
+		refusals:  newRefusals(),
 	}
 	a.gate = newGate(a, a.reg)
 	st, err := loadState(a.statePath)
@@ -189,6 +192,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		srv.SetConnLimiter(ratelimit.NewConnLimiterFromInt(cfg.RelayMaxConnsIP))
 		srv.SetSessionLimiter(ratelimit.NewConnLimiterFromInt(cfg.RelayMaxConnsIP))
 	}
+	srv.SetRefusalReporter(a.refusals.note)
 	srv.SetSessionReporter(relay.SessionReporterFuncs{
 		Started: a.SessionStarted,
 		Ended: func(uuid string, st relay.SessionStats) {
@@ -324,6 +328,7 @@ func (a *Agent) session(ctx context.Context) (welcomed bool, err error) {
 	done := make(chan struct{})
 	defer close(done)
 	go a.statsLoop(c, done)
+	go a.reportRefusals(c, done)
 	_ = a.sendStats(c)
 	for {
 		f, err := c.Read(a.cfg.IdleTimeout)
