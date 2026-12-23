@@ -1658,13 +1658,24 @@
                "string",
                "null"
               ],
-              "description": "The name of the alert's rule"
+              "description": "The name of the alert's rule; for a built-in rule in the console's default language"
+             },
+             "rule_type": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "The rule's condition type; security_new_device, security_join_request and security_failed_signin are the built-in rules"
              },
              "device_id": {
               "type": [
                "string",
                "null"
               ]
+             },
+             "device_name": {
+              "type": "string",
+              "description": "The device's name now: its display name, else its host name. Left out for an alert without a device and a device without a name"
              },
              "severity": {
               "type": [
@@ -1711,7 +1722,7 @@
              },
              "reading": {
               "type": "object",
-              "description": "What the rule saw, for writing it in the reader's language: kind metric (metric, op, value, threshold) or date (field, date, empty for a restricted field, left, days). Left out for an alert without one, such as one written before readings were kept"
+              "description": "What the rule saw, for writing it in the reader's language: kind metric (metric, op, value, threshold) date (field, date, empty for a restricted field, left, days), wazuh (wazuh_rule, level, device, description) or security (about: new_device, join_request or failed_signin, count, and items, the first of them by name). Left out for an alert without one, such as one written before readings were kept"
              },
              "source": {
               "type": "string",
@@ -127206,6 +127217,10 @@
        "null"
       ],
       "description": "The device the ticket is about; empty or null for none"
+     },
+     "device_name": {
+      "type": "string",
+      "description": "The device's name now: its display name, else its host name; only in the list and a ticket's own answer, left out for none"
      },
      "created_by": {
       "type": "string",

@@ -33,6 +33,7 @@ function ticket(id: number, extra: Partial<Ticket> = {}): Ticket {
 		status: 'open',
 		priority: 'medium',
 		category: 'general',
+		device_name: '',
 		device_id: '',
 		created_by: 'admin',
 		assigned_to: '',
