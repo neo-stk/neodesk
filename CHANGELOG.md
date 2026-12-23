@@ -1093,6 +1093,6 @@ Second release candidate, and the first as NeoDesk.
 [4.0.0-rc.2]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.1...v4.0.0-rc.2
 [4.0.0-rc.3]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.2...v4.0.0-rc.3
 [4.0.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.3...v4.0.0
-[4.1.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.1-dev.11...v4.1.0
+[4.1.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.0...v4.1.0
 [4.2.0]: https://github.com/neodeskapp/neodesk/compare/v4.1.0...v4.2.0
 [4.2.1]: https://github.com/neo-stk/neodesk/compare/v4.2.0...v4.2.1

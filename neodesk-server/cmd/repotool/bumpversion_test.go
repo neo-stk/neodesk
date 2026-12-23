@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,7 +25,7 @@ func versionTree(v string) map[string]string {
 		"neodesk-server/VERSION":                         v + "\n",
 		"neodesk-server/internal/productversion/VERSION": v + "\n",
 		"CHANGELOG.md": "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n## [" + v + "] — 2026-11-21\n\n- x\n\n" +
-			"[" + v + "]: https://github.com/neodeskapp/neodesk/compare/v3.5.269...v" + v + "\n",
+			"[" + v + "]: https://github.com/neo-stk/neodesk/compare/v3.5.269...v" + v + "\n",
 	}
 }
 
@@ -122,8 +123,8 @@ func TestBumpVersionReleaseOpensItsSection(t *testing.T) {
 		"  - CHANGELOG.md\n", "")
 	want := "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" +
 		"## [3.5.271] — 2026-11-22\n\n### Changed\n- _(none yet)_\n\n---\n\n## [3.5.270] — 2026-11-21\n\n- x\n\n" +
-		"[3.5.270]: https://github.com/neodeskapp/neodesk/compare/v3.5.269...v3.5.270\n" +
-		"[3.5.271]: https://github.com/neodeskapp/neodesk/compare/v3.5.270...v3.5.271\n"
+		"[3.5.270]: https://github.com/neo-stk/neodesk/compare/v3.5.269...v3.5.270\n" +
+		"[3.5.271]: https://github.com/neo-stk/neodesk/compare/v3.5.270...v3.5.271\n"
 	if got := readTree(t, root)["CHANGELOG.md"]; got != want {
 		t.Errorf("changelog:\n%q\nwant:\n%q", got, want)
 	}
@@ -221,7 +222,7 @@ func TestBumpVersionReleaseCandidate(t *testing.T) {
 		}
 	}
 	if !strings.Contains(got["CHANGELOG.md"], "## [3.6.0-rc.1] — 2026-11-22") ||
-		!strings.HasSuffix(got["CHANGELOG.md"], "[3.6.0-rc.1]: https://github.com/neodeskapp/neodesk/compare/v3.5.272...v3.6.0-rc.1\n") {
+		!strings.HasSuffix(got["CHANGELOG.md"], "[3.6.0-rc.1]: https://github.com/neo-stk/neodesk/compare/v3.5.272...v3.6.0-rc.1\n") {
 		t.Errorf("changelog:\n%s", got["CHANGELOG.md"])
 	}
 	runBump(root, nil, "--verify").want(t, 0, "All Tier 1/2 version files match VERSION (3.6.0-rc.1).\n", "")
@@ -241,7 +242,7 @@ func TestBumpVersionChangelog(t *testing.T) {
 		"no unreleased section": {
 			"# Changelog\n\n## [3.5.270] — 2026-11-21\n- x\n\n\n  \n",
 			"## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n## [3.5.271] — 2026-11-22\n\n### Changed\n- Version bump to 3.5.271.\n\n---\n\n# Changelog\n\n## [3.5.270] — 2026-11-21\n- x\n" +
-				"[3.5.271]: https://github.com/neodeskapp/neodesk/compare/v3.5.270...v3.5.271\n",
+				"[3.5.271]: https://github.com/neo-stk/neodesk/compare/v3.5.270...v3.5.271\n",
 		},
 		"the section exists": {
 			"## [Unreleased]\n\n## [3.5.271] — 2026-11-22\n",
@@ -334,5 +335,36 @@ func TestBumpVersionDevelopmentBuilds(t *testing.T) {
 	}
 	if r := runBump(root, nil, "--patch"); r.code != 0 || !strings.HasPrefix(r.stdout, "Version 4.0.1 → 4.0.2-dev.1\n") {
 		t.Fatalf("--patch after 4.0.1: %+v", r)
+	}
+}
+
+// A release's compare link starts at the release before it, not at the
+// development build main is at, which has no tag (#1106).
+func TestBumpVersionComparesWithTheLastRelease(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, versionTree("4.0.0-rc.3"))
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-qm", "release")
+	git("tag", "v4.0.0-rc.3")
+	git("tag", "client-9.9.9")
+	if r := runBump(root, nil, "--patch"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	git("commit", "-qam", "development build")
+	if r := runBump(root, nil, "--set", "4.0.0"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	want := "\n[4.0.0]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.3...v4.0.0\n"
+	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, want) {
+		t.Errorf("changelog:\n%s\nwant it to end with %s", got, want)
 	}
 }
