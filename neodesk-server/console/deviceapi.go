@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
 )
 
 // The NeoDesk apps' calls to the server's API that arrive at the console's
@@ -81,9 +82,9 @@ var sealedAuditPaths = map[string]bool{
 }
 
 // sealedHeartbeatPeek is the most of a heartbeat's body the console reads
-// to look for neodesk_envelope: the client API's limit for a heartbeat. A
-// longer body stays with the console.
-const sealedHeartbeatPeek = 8 << 10
+// to look for neodesk_envelope. Of a longer one these first bytes say
+// whether there is one; the client API reads the rest and has the limits.
+const sealedHeartbeatPeek = heartbeatsize.Plain
 
 // newDeviceAPI builds the handler the console's port hands those calls to:
 // a client API in proxy mode, without routes of its own, that passes them
@@ -151,8 +152,12 @@ func sealedHeartbeat(r *http.Request) bool {
 	}
 	head, err := io.ReadAll(io.LimitReader(r.Body, sealedHeartbeatPeek+1))
 	r.Body = readBack{Reader: io.MultiReader(bytes.NewReader(head), r.Body), Closer: r.Body}
-	if err != nil || len(head) > sealedHeartbeatPeek {
+	if err != nil {
 		return false
+	}
+	if len(head) > sealedHeartbeatPeek {
+		_, _, sealed := heartbeatsize.Head(head)
+		return sealed
 	}
 	var top map[string]json.RawMessage
 	if json.Unmarshal(head, &top) != nil {

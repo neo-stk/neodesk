@@ -565,7 +565,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 
 	switch v, err := api.ApplyMinKxVersion(cfg, database); {
 	case err != nil:
-		log.Printf("WARN: Failed to read the minimum key exchange version: %v (every key exchange version is accepted)", err)
+		log.Printf("WARN: Minimum key exchange version: %v", err)
 	case v > 0:
 		log.Printf("Minimum key exchange version: %d. Apps that know only older versions are refused", v)
 	}

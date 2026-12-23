@@ -53,7 +53,7 @@
 #   TRUST_PROXY=1                  the client's address comes from Traefik
 #   PANEL_PUBLIC_URL=https://console.example.com   the address in mails
 # Optional: LETSENCRYPT_CA_SERVER (Let's Encrypt's staging server for
-# tests), TRAEFIK_IMAGE_TAG (v3.3). Ports 80 (the certificate's HTTP
+# tests), TRAEFIK_IMAGE_TAG (v3.8). Ports 80 (the certificate's HTTP
 # challenge, then a redirect) and 443 must reach this server. After a
 # change of NEODESK_DOMAIN, docker compose up -d makes the Traefik
 # container again with the new name. Switching between the staging and the
@@ -287,7 +287,7 @@ services:
   # The routing comes from traefik-dynamic below, so Traefik needs no
   # Docker socket.
   traefik:
-    image: traefik:${TRAEFIK_IMAGE_TAG:-v3.3}
+    image: traefik:${TRAEFIK_IMAGE_TAG:-v3.8}
     container_name: neodesk-traefik
     profiles:
       - traefik

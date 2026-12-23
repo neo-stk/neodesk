@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -74,6 +75,8 @@ func TestDeviceCallsOnTheConsolePort(t *testing.T) {
 		{http.MethodPost, "/api/pairing/redeem", `{"code":"123456"}`, nil},
 		{http.MethodGet, "/api/branding", "", nil},
 		{http.MethodPost, "/api/heartbeat", sealed, nil},
+		// with the output of a script
+		{http.MethodPost, "/api/heartbeat", `{"id":"900100001","neodesk_envelope":{"v":1,"box":"` + strings.Repeat("x", 300_000) + `"},"uuid":"dXVpZA=="}`, nil},
 		{http.MethodPost, "/api/audit/conn", `{"neodesk_envelope":{"v":1}}`, []string{"X-NeoDesk-Envelope", "1", "X-NeoDesk-Device", "900100001"}},
 		{http.MethodPost, "/api/audit/alarm", `{"neodesk_envelope":{"v":1}}`, []string{"X-NeoDesk-Envelope", "1"}},
 	} {
@@ -102,6 +105,7 @@ func TestDeviceCallsOnTheConsolePort(t *testing.T) {
 		{http.MethodPost, "/api/heartbeat", `{"id":"900100001","uuid":"u","cpu":5}`, nil},
 		{http.MethodPost, "/api/heartbeat", `{"id":"900100001","neodesk_envelope":null}`, nil},
 		{http.MethodPost, "/api/heartbeat", `not json`, nil},
+		{http.MethodPost, "/api/heartbeat", `{"id":"900100001","note":"` + strings.Repeat("x", 9000) + `"}`, nil},
 		{http.MethodPost, "/api/audit/conn", `{"host_id":"900100001","conn_type":0}`, nil},
 		{http.MethodPost, "/api/sysinfo", `{"id":"900100001"}`, []string{"X-NeoDesk-Envelope", "1"}},
 		{http.MethodGet, "/api/devices/register", "", nil},

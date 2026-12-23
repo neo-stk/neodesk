@@ -220,6 +220,48 @@ func TestOwnAddressBookThroughTheEntryAPI(t *testing.T) {
 	}
 }
 
+// The apps pick an entry's icon by the platform's name and draw Windows for
+// any other text. So the name goes out, never the reported system's text,
+// also when an app saved that text from an earlier answer.
+func TestAddressBookNamesThePlatformTheAppsKnow(t *testing.T) {
+	srv, database, _ := sharedABFixture(t)
+	want := map[string]string{}
+	var entries []string
+	for i, c := range []struct{ reported, saved, want string }{
+		{"ubuntu / Linux 24.04 Ubuntu", "", "Linux"},
+		{"ubuntu / Linux 24.04 Ubuntu", "ubuntu / Linux 24.04 Ubuntu", "Linux"},
+		{"macos / macOS 15.1 Sequoia", "", "Mac OS"},
+		{"android / Android 14", "", "Android"},
+		{"windows / Windows 11 Pro", "", "Windows"},
+		{"Windows Server 2022", "", "Windows"},
+		{"ubuntu / Linux 24.04 Ubuntu", "Mac OS", "Mac OS"},
+	} {
+		id := fmt.Sprintf("PLATFORM%d", i)
+		if err := database.UpsertPeer(&db.Peer{ID: id, UUID: id, OS: c.reported}); err != nil {
+			t.Fatal(err)
+		}
+		want[id] = c.want
+		entries = append(entries, fmt.Sprintf(`{"id":%q,"platform":%q}`, id, c.saved))
+	}
+	if err := database.SaveAddressBook("ab_rw", "legacy", `{"peers":[`+strings.Join(entries, ",")+`]}`); err != nil {
+		t.Fatal(err)
+	}
+	_, body := abAs(t, srv, "ab_rw", auth.RoleOperator, http.MethodPost, "/api/ab/personal", "")
+	var personal struct{ GUID string }
+	if json.Unmarshal([]byte(body), &personal) != nil || personal.GUID == "" {
+		t.Fatalf("own book probe: %s", body)
+	}
+	list := abListAs(t, srv, "ab_rw", auth.RoleOperator, "/api/ab/peers?ab="+personal.GUID)
+	if list.Total != len(want) {
+		t.Fatalf("%d entries, want %d", list.Total, len(want))
+	}
+	for _, e := range list.Data {
+		if id, _ := e["id"].(string); e["platform"] != want[id] {
+			t.Errorf("%s: platform %q, want %q", id, e["platform"], want[id])
+		}
+	}
+}
+
 // A device's system information with RustDesk's preset address book
 // options puts it into the named shared book only while the book lets
 // devices add themselves; otherwise the preset is ignored (#487).

@@ -5,6 +5,8 @@
   remote session. It asks whether the link is on for the person once, and
   then reads the ringing calls every three seconds while the tab is shown.
   A dismissed call stays away; a call that stops ringing goes by itself.
+  The notice keeps its place, so nobody misses Connect: messages
+  (ToastHost) show above it meanwhile.
 -->
 <script lang="ts">
 	import { neoPBXMe, incomingNeoPBXCalls, type NeoPBXIncomingCall } from '#lib/api/neopbx.ts';
@@ -44,10 +46,25 @@
 	});
 
 	const shown = $derived(visibleCalls(calls, dismissed));
+
+	/** Tells the messages, which hang off <body> outside this component, how much room the notice takes */
+	function makeRoom(node: HTMLElement) {
+		const body = document.body;
+		const measure = () => body.style.setProperty('--incoming-calls-h', `${node.offsetHeight}px`);
+		measure();
+		body.dataset.incomingCalls = '';
+		const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+		ro?.observe(node);
+		return () => {
+			ro?.disconnect();
+			delete body.dataset.incomingCalls;
+			body.style.removeProperty('--incoming-calls-h');
+		};
+	}
 </script>
 
 {#if shown.length}
-	<section class="incoming" aria-label={t('neopbx.incoming_label')} aria-live="polite">
+	<section class="incoming" {@attach makeRoom} aria-label={t('neopbx.incoming_label')} aria-live="polite">
 		{#each shown as call (call.call_id)}
 			<div class="call" role="group" aria-label={t('neopbx.incoming_from', { name: callerName(call) })}>
 				<div class="head">
@@ -94,6 +111,12 @@
 		display: grid;
 		gap: var(--space-2);
 		width: min(26rem, calc(100vw - 2 * var(--space-4)));
+		/* Many computers scroll, so the messages above stay on the screen */
+		max-height: 60dvh;
+		overflow-y: auto;
+	}
+	:global(body[data-incoming-calls] > .toast-container[data-layer-live]) {
+		bottom: calc(var(--incoming-calls-h) + var(--bottom-nav-h, 0px) + var(--space-4) + var(--space-2));
 	}
 	.call {
 		background: var(--bg-float);
