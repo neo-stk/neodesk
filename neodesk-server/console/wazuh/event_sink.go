@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,9 +51,17 @@ func (k *eventSink) Targets(ctx context.Context, ev integrations.Event) ([]strin
 	s := k.wazuh
 	// The enabled column lets this query stay cheap on installations
 	// without a target and avoids reading connection credentials.
+	orgs := ev.Organizations()
+	if len(orgs) == 0 {
+		orgs = []string{""}
+	}
+	args := make([]any, len(orgs))
+	for i, org := range orgs {
+		args[i] = org
+	}
 	rows, err := s.o.DB.Query(ctx, `SELECT id, scope, COALESCE(org_id, ''), event_settings FROM wazuh_connections
 		WHERE event_enabled = 1 AND enabled = 1
-		AND (scope = 'server' OR (org_id <> '' AND org_id = ?))`, ev.OrganizationID)
+		AND (scope = 'server' OR (org_id <> '' AND org_id IN (?`+strings.Repeat(", ?", len(orgs)-1)+`)))`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -177,6 +186,10 @@ func (k *eventSink) send(ctx context.Context, c *Connection, st EventSettings, e
 				return []integrations.Attempt{{Skipped: true, Err: "the heartbeat expired while waiting for delivery"}}
 			}
 			break
+		}
+		if c.Scope == ScopeOrganization {
+			// Of a device in several organizations the connection's own
+			ev = ev.ForOrganization(c.OrgID)
 		}
 		if c.Scope == ScopeOrganization && (ev.OrganizationID != c.OrgID || !OrganizationReceives(ev)) {
 			if len(lines) == 0 {
