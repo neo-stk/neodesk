@@ -298,20 +298,33 @@ func TestLivePackCluster(t *testing.T) {
 		if id := packAlert(t, workerEnv, addr); id == 117063 {
 			t.Fatal("the worker ran the pack's rules before anyone loaded them")
 		}
-		// NeoDesk sees each node's restart
-		restartByAdmin(t, workerEnv, worker)
-		data(t, a.Do("GET", path+"/pack", ""), &st)
-		if st.Restart == nil || st.Restart.Nodes[0].Loaded != "waiting" || st.Restart.Nodes[1].Loaded != "loaded" {
-			t.Fatalf("after the worker's restart: %+v", st.Restart)
+		// NeoDesk sees each node's restart. For a second or so after one the
+		// master doesn't know the worker (error 1730): "unknown" may come
+		// first, nothing else
+		nodesLoaded := func(what, onMaster, onWorker string) {
+			t.Helper()
+			for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(time.Second) {
+				st = liveStatus{}
+				data(t, a.Do("GET", path+"/pack", ""), &st)
+				if st.Restart == nil || len(st.Restart.Nodes) != 2 {
+					t.Fatalf("%s: %+v", what, st.Restart)
+				}
+				m, w := st.Restart.Nodes[0].Loaded, st.Restart.Nodes[1].Loaded
+				if m == onMaster && w == onWorker {
+					return
+				}
+				if m != onMaster && m != "unknown" || w != onWorker && w != "unknown" || time.Now().After(deadline) {
+					t.Fatalf("%s: %+v", what, st.Restart)
+				}
+			}
 		}
+		restartByAdmin(t, workerEnv, worker)
+		nodesLoaded("after the worker's restart", "waiting", "loaded")
 		if id := packAlert(t, workerEnv, addr); id != 117063 {
 			t.Fatalf("the worker raised rule %d for a session's start after its restart, want 117063", id)
 		}
 		restartByAdmin(t, env, master)
-		data(t, a.Do("GET", path+"/pack", ""), &st)
-		if st.Restart == nil || st.Restart.Loaded != "loaded" {
-			t.Fatalf("after both restarts: %+v", st.Restart)
-		}
+		nodesLoaded("after both restarts", "loaded", "loaded")
 		st = liveStatus{}
 		data(t, a.Do("GET", path+"/pack", ""), &st)
 		if st.Restart != nil {
