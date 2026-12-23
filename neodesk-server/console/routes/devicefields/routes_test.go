@@ -207,36 +207,76 @@ func TestOrganizationFields(t *testing.T) {
 	if got := operator.Do("PUT", "/api/devices/PC2/fields", `{"values":{"acme_site":"Hamburg"}}`); got.Status != 400 {
 		t.Fatalf("Acme's field set on PC2: %d %s", got.Status, got.Body)
 	}
-	// Defining fields is for device.fields_edit with an admin role or
-	// server.config: the Acme admin, a technician, defines none, not even
-	// Acme's, and changes, orders and deletes none (round 2, finding 2)
-	for _, body := range []string{
-		`{"key":"acme_room","label":"Room","type":"text","org_id":"acme"}`,
-		`{"key":"room","label":"Room","type":"text"}`,
-		`{"key":"globex_room","label":"Room","type":"text","org_id":"globex"}`,
-	} {
-		if got := operator.Do("POST", "/api/device-fields", body); got.Status != 403 {
-			t.Fatalf("operator defines %s: %d %s", body, got.Status, got.Body)
-		}
-	}
-	room := createField(t, w.As("super_admin"), `{"key":"acme_room","label":"Room","type":"text","org_id":"acme"}`)
-	for _, c := range [][3]string{
-		{"PATCH", "/api/device-fields/" + itoa(room.ID), `{"label":"Office"}`},
-		{"DELETE", "/api/device-fields/" + itoa(room.ID), ""},
-		{"PUT", "/api/device-fields/order", `{"ids":[` + itoa(room.ID) + `]}`},
-	} {
-		if got := operator.Do(c[0], c[1], c[2]); got.Status != 403 && got.Status != 404 {
-			t.Fatalf("operator %s %s: %d %s", c[0], c[1], got.Status, got.Body)
-		}
-	}
-	if got := mustDo(t, operator, 200, "GET", "/api/device-fields", ""); strings.Contains(string(got.Data), `"can_manage": true`) || strings.Contains(string(got.Data), `"can_manage":true`) || strings.Contains(string(got.Data), `"can_manage_server":true`) {
-		t.Fatalf("operator may manage a field: %s", got.Data)
-	}
+	createField(t, w.As("super_admin"), `{"key":"acme_room","label":"Room","type":"text","org_id":"acme"}`)
 	// Bulk on an Acme field skips devices outside Acme
 	got := mustDo(t, operator, 200, "POST", "/api/device-fields/bulk", `{"devices":["PC1","PC2"],"key":"acme_room","value":"2.14"}`)
 	if !strings.Contains(string(got.Data), `"changed":1`) || !strings.Contains(string(got.Data), `"skipped":["PC2"]`) {
 		t.Fatalf("bulk: %s", got.Data)
 	}
+}
+
+// The owners and admins of an organization define its fields (#983): the
+// Acme admin, a technician, creates, changes, orders and deletes Acme's.
+// Everything else stays closed to them: Globex's fields, also as a plain
+// member there, and the server's.
+func TestOrganizationAdminsDefineTheirOwnFields(t *testing.T) {
+	w := newWorld(t, nil)
+	admin, operator := w.As("super_admin"), w.As("operator")
+	if _, err := w.DB.Exec(context.Background(), `INSERT INTO org_users (id, org_id, username, password_hash, role, server_user_id) VALUES ('u3', 'globex', 'e2e_operator', 'x', 'user', 5)`); err != nil {
+		t.Fatal(err)
+	}
+	server := createField(t, admin, `{"key":"customer","label":"Customer","type":"text"}`)
+	globex := createField(t, admin, `{"key":"desk","label":"Desk","type":"text","org_id":"globex"}`)
+
+	for _, role := range []string{"admin", "owner"} {
+		if _, err := w.DB.Exec(context.Background(), `UPDATE org_users SET role = ? WHERE id = 'u1'`, role); err != nil {
+			t.Fatal(err)
+		}
+		room := createField(t, operator, `{"key":"room","label":"Room","type":"text","org_id":"acme"}`)
+		floor := createField(t, operator, `{"key":"floor","label":"Floor","type":"text","org_id":"acme"}`)
+		mustDo(t, operator, 200, "PATCH", "/api/device-fields/"+itoa(room.ID), `{"label":"Office"}`)
+		list := mustDo(t, operator, 200, "PUT", "/api/device-fields/order", `{"org_id":"acme","ids":[`+itoa(floor.ID)+`,`+itoa(room.ID)+`]}`)
+		if ks := strings.Join(keys(t, list.Data), ","); ks != "customer,floor,room,desk" {
+			t.Fatalf("%s: order %s", role, ks)
+		}
+		if !strings.Contains(string(list.Data), `"can_manage_server":false`) || !strings.Contains(string(list.Data), `"managed_orgs":["acme"]`) {
+			t.Fatalf("%s: %s", role, list.Data)
+		}
+		for _, f := range []fieldOut{room, floor} {
+			mustDo(t, operator, 200, "DELETE", "/api/device-fields/"+itoa(f.ID), "")
+		}
+	}
+
+	for _, c := range [][3]string{
+		{"POST", "/api/device-fields", `{"key":"x","label":"X","type":"text"}`},
+		{"POST", "/api/device-fields", `{"key":"x","label":"X","type":"text","org_id":"globex"}`},
+		{"PATCH", "/api/device-fields/" + itoa(server.ID), `{"label":"X"}`},
+		{"PATCH", "/api/device-fields/" + itoa(globex.ID), `{"label":"X"}`},
+		{"PUT", "/api/device-fields/order", `{"ids":[` + itoa(server.ID) + `]}`},
+		{"PUT", "/api/device-fields/order", `{"org_id":"globex","ids":[` + itoa(globex.ID) + `]}`},
+		{"DELETE", "/api/device-fields/" + itoa(server.ID) + "?confirm=true", ""},
+		{"DELETE", "/api/device-fields/" + itoa(globex.ID) + "?confirm=true", ""},
+		{"GET", "/api/device-fields/tag-conversion", ""},
+		{"POST", "/api/device-fields/tag-conversion", `{"fields":[{"name":"room"}]}`},
+	} {
+		if got := operator.Do(c[0], c[1], c[2]); got.Status != 403 || read(t, got).Code != "device_field_forbidden" {
+			t.Errorf("Acme's owner %s %s %s: %d %s", c[0], c[1], c[2], got.Status, got.Body)
+		}
+	}
+}
+
+// An organization's admin without "See restricted device fields" sees a
+// restricted field's definition, never its values: they can't open the
+// field to read them.
+func TestOrganizationAdminsKeepRestrictedFieldsClosed(t *testing.T) {
+	w := newWorld(t, nil)
+	price := createField(t, w.As("super_admin"), `{"key":"price","label":"Price","type":"number","org_id":"acme","restricted":true}`)
+	operator := w.As("operator")
+	path := "/api/device-fields/" + itoa(price.ID)
+	if got := operator.Do("PATCH", path, `{"restricted":false}`); got.Status != 403 {
+		t.Fatalf("opens a restricted field: %d %s", got.Status, got.Body)
+	}
+	mustDo(t, operator, 200, "PATCH", path, `{"label":"Contract price","restricted":true}`)
 }
 
 // A type change that doesn't fit the stored values is refused with their

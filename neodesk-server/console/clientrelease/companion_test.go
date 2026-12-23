@@ -43,9 +43,9 @@ func newCompanionGitHub(t *testing.T, desktop map[string][]byte, companionTag st
 	g.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		g.hits[r.URL.Path]++
 		switch {
-		case r.URL.Path == "/repos/neodeskapp/neodesk-client/releases/latest", r.URL.Path == "/repos/neodeskapp/neodesk-client/releases/tags/desktop-v1.5.0":
+		case r.URL.Path == "/repos/neo-stk/neodesk-client/releases/latest", r.URL.Path == "/repos/neo-stk/neodesk-client/releases/tags/desktop-v1.5.0":
 			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": "desktop-v1.5.0", "assets": assets(desktop)})
-		case r.URL.Path == "/repos/neodeskapp/neodesk-client/releases":
+		case r.URL.Path == "/repos/neo-stk/neodesk-client/releases":
 			_ = json.NewEncoder(w).Encode([]map[string]any{
 				{"tag_name": "companion-v0.0.99", "draft": true, "prerelease": false, "assets": []any{}},
 				{"tag_name": "companion-v0.0.98", "draft": false, "prerelease": true, "assets": []any{}},
@@ -183,6 +183,16 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 			if got := offerList(join); got != wantJoin {
 				t.Errorf("join offers %s, want %s", got, wantJoin)
 			}
+			// Each offer names the app its file installs
+			for _, o := range join {
+				want := AppDesktop
+				if o.Version == version {
+					want = AppCompanion
+				}
+				if o.App != want {
+					t.Errorf("join offer %s names %q, want %q", o.key(), o.App, want)
+				}
+			}
 			desktopJoin, err := s.OffersForApp(context.Background(), KindJoin, AppDesktop)
 			if err != nil {
 				t.Fatal(err)
@@ -256,7 +266,7 @@ func TestPinnedReleasesForQuickSupport(t *testing.T) {
 	if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "desktop exe" {
 		t.Errorf("Desktop pinned join: %q, want Desktop's", got)
 	}
-	if n := g.hits["/repos/neodeskapp/neodesk-client/releases"]; n != 0 {
+	if n := g.hits["/repos/neo-stk/neodesk-client/releases"]; n != 0 {
 		t.Errorf("the release list was asked %d times with Desktop pinned", n)
 	}
 }

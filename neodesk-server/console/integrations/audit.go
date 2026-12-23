@@ -131,9 +131,13 @@ func signInOf(action, details, provider string) SignIn {
 
 // AuditData is an audit entry in an event's data ("audit").
 type AuditData struct {
-	ID             int64   `json:"id"`
-	Seq            int64   `json:"seq"`
-	Hash           string  `json:"hash"`
+	ID int64 `json:"id"`
+	// Log is "server_events" for an entry of the server's own events
+	// (serverevents.go), which has no Seq and no hashes; left out for the
+	// audit log's.
+	Log            string  `json:"log,omitempty"`
+	Seq            int64   `json:"seq,omitempty"`
+	Hash           string  `json:"hash,omitempty"`
 	PrevHash       string  `json:"prev_hash"`
 	Action         string  `json:"action"`
 	Details        *string `json:"details"`
@@ -333,13 +337,7 @@ func (s *Service) ForwardAudit(ctx context.Context) (int, error) {
 		// nobody wants them: move the cursor on now and then only, so the
 		// feed doesn't take SQLite's write lock after every entry; a new
 		// target gets at most idleAdvance of entries from before it
-		s.mu.Lock()
-		due := s.o.Now().Sub(s.idleAdvanced) >= idleAdvance
-		if due {
-			s.idleAdvanced = s.o.Now()
-		}
-		s.mu.Unlock()
-		if !due {
+		if !s.idleDue(&s.idleAdvanced) {
 			return 0, nil
 		}
 	}
@@ -364,6 +362,18 @@ func (s *Service) ForwardAudit(ctx context.Context) (int, error) {
 	return int(last - pos), nil
 }
 
+// idleDue reports whether a feed nobody wants moves its cursor now: at
+// most every idleAdvance, counted in last.
+func (s *Service) idleDue(last *time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.o.Now().Sub(*last) < idleAdvance {
+		return false
+	}
+	*last = s.o.Now()
+	return true
+}
+
 // PokeAudit says a new audit entry was written, so the feed looks at once.
 func (s *Service) PokeAudit() {
 	if s == nil {
@@ -375,21 +385,27 @@ func (s *Service) PokeAudit() {
 	}
 }
 
-// RunAuditFeed runs ForwardAudit while held reports true (nil: always),
-// after every new entry and every few seconds, until ctx ends.
+// RunAuditFeed runs ForwardAudit and ForwardServerEvents while held reports
+// true (nil: always), after every new entry of the audit log and every few
+// seconds, until ctx ends.
 func (s *Service) RunAuditFeed(ctx context.Context, held func() bool) {
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	for {
 		if held == nil || held() {
-			for {
-				n, err := s.ForwardAudit(ctx)
-				if err != nil {
-					s.logError("Forwarding the audit log:", err)
-					break
-				}
-				if n < auditBatch {
-					break
+			for _, feed := range []struct {
+				what string
+				pass func(context.Context) (int, error)
+			}{{"the audit log", s.ForwardAudit}, {"the server events", s.ForwardServerEvents}} {
+				for {
+					n, err := feed.pass(ctx)
+					if err != nil {
+						s.logError("Forwarding "+feed.what+":", err)
+						break
+					}
+					if n < auditBatch {
+						break
+					}
 				}
 			}
 		}

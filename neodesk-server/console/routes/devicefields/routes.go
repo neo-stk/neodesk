@@ -20,9 +20,9 @@
 // Reading needs device.view, setting values device.fields_edit. Defining
 // fields, the server's and every organization's, needs device.fields_edit
 // together with an admin role or server.config, as Settings › Device
-// options › Device fields asks; organization owners outside that define none. Restricted
-// fields are left
-// out for accounts without device.fields_restricted, and an
+// options › Device fields asks. The owners and admins of an organization
+// define that organization's fields with device.fields_edit alone
+// (devicefields.Viewer.Manages). Restricted fields are left out for accounts without device.fields_restricted, and an
 // organization's fields for accounts outside it, everywhere: a filter by
 // such a field is refused like one by a key that doesn't exist.
 package devicefields
@@ -30,7 +30,9 @@ package devicefields
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,7 +116,13 @@ func fillViewer(ctx context.Context, d *kit.Deps, v *devicefields.Viewer, user *
 	// sees: every organization's fields for the admin roles only
 	v.ManageServer = v.Edit && (admin || has(auth.PermServerConfig))
 	v.AllOrgs = admin
-	v.Orgs, _ = devicefields.Memberships(ctx, d.Store, user.ID, user.Username)
+	var managed map[string]bool
+	v.Orgs, managed = devicefields.Memberships(ctx, d.Store, user.ID, user.Username)
+	// An API token with fewer permissions than its account defines no
+	// fields, as for the admin roles
+	if trusted {
+		v.ManagedOrgs = managed
+	}
 }
 
 // refuse answers an error (Refuse).
@@ -162,9 +170,11 @@ type fieldAnswer struct {
 type listAnswer struct {
 	Fields []fieldAnswer `json:"fields"`
 	// CanEdit sets values; CanManageServer defines the server's fields and
-	// every organization's.
+	// every organization's; ManagedOrgs are the organizations whose fields
+	// the account defines as their owner or admin.
 	CanEdit         bool     `json:"can_edit"`
 	CanManageServer bool     `json:"can_manage_server"`
+	ManagedOrgs     []string `json:"managed_orgs"`
 	SeesRestricted  bool     `json:"sees_restricted"`
 	Limits          limits   `json:"limits"`
 	Types           []string `json:"types"`
@@ -205,10 +215,15 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	devicefields.SortFields(all)
 	out := listAnswer{
-		Fields: []fieldAnswer{}, CanEdit: v.Edit, CanManageServer: v.Manages(""),
+		Fields: []fieldAnswer{}, CanEdit: v.Edit, CanManageServer: v.Manages(""), ManagedOrgs: []string{},
 		SeesRestricted: v.Restricted, Types: devicefields.Types,
 		Limits: limits{devicefields.MaxFields, devicefields.MaxKey, devicefields.MaxLabel, devicefields.MaxHelp,
 			devicefields.MaxText, devicefields.MaxValue, devicefields.MaxChoices, devicefields.MaxConditions},
+	}
+	for _, org := range slices.Sorted(maps.Keys(v.ManagedOrgs)) {
+		if v.Manages(org) {
+			out.ManagedOrgs = append(out.ManagedOrgs, org)
+		}
 	}
 	for _, f := range shown(all, v) {
 		out.Fields = append(out.Fields, fieldAnswer{Field: f, CanManage: v.Manages(f.OrgID)})
@@ -336,6 +351,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	in, err := readField(r)
 	if err != nil {
 		h.refuse(w, r, err)
+		return
+	}
+	// Opening a restricted field shows its values to everyone with
+	// device.view: only an account that sees them may do that
+	if f.Restricted && !v.Restricted && in.Restricted != nil && !*in.Restricted {
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
 		return
 	}
 	change, err := h.fields.Update(r.Context(), f.ID, in)

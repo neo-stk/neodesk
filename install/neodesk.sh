@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.2.2-dev.1
+#   NeoDesk Console Manager v4.2.2-dev.2
 #   All-in-One Interactive Tool for Linux
 #
 #   Features:
@@ -39,7 +39,7 @@
 set -e
 
 # Version
-VERSION="4.2.2-dev.1"
+VERSION="4.2.2-dev.2"
 # Bump when installer control-flow changes must apply mid-session after Update.
 NEODESK_SH_REVISION="20261125-console-port-3375-309"
 # Where people ask for help: the NeoDesk Discord
@@ -5528,7 +5528,7 @@ write_server_unit() {
     cat << EOF | grep -v '^__EMPTY__$' > "$SERVER_UNIT"
 [Unit]
 Description=NeoDesk server and web console
-Documentation=https://github.com/neodeskapp/neodesk
+Documentation=https://github.com/neo-stk/neodesk
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -7290,7 +7290,7 @@ do_install_build_toolchain() {
     echo -e "${WHITE}${BOLD}══════════ COMPANION BUILD TOOLCHAIN (OPTIONAL / DEV) ══════════${NC}"
     echo ""
     echo "  Production: use NeoDesk Companion › Import latest release"
-    echo "  (signed NeoDesk Companion releases from neodeskapp/neodesk-client)."
+    echo "  (signed NeoDesk Companion releases from neo-stk/neodesk-client)."
     echo "  This host does NOT need Flutter/Cargo for that path."
     echo ""
     echo "  This menu is for maintainers who set"
@@ -9259,7 +9259,7 @@ write_node_unit() {
     cat > "$NODE_UNIT" << EOF
 [Unit]
 Description=NeoDesk relay node
-Documentation=https://github.com/neodeskapp/neodesk
+Documentation=https://github.com/neo-stk/neodesk
 After=network-online.target
 Wants=network-online.target
 

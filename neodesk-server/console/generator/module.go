@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 )
 
@@ -26,7 +27,7 @@ import (
 const (
 	moduleID          = "neodesk-companion-generator"
 	oldModuleID       = "neodesk-support-generator"
-	defaultClientRepo = "neodeskapp/neodesk-client"
+	defaultClientRepo = companionreleases.DefaultRepo
 	signingSeedName   = "custom-client-signing.seed"
 )
 

@@ -9,7 +9,7 @@ import (
 
 // TestTwoAppsOnOneComputer: NeoDesk Desktop and the Companion on one
 // computer are two devices with IDs of their own and the computer's uuid
-// (neodeskapp/neodesk#616). The uuid names neither of them: a lookup by it
+// (neo-stk/neodesk#616). The uuid names neither of them: a lookup by it
 // finds no device, and a sign-in in one app makes nobody the owner of the
 // other.
 func TestTwoAppsOnOneComputer(t *testing.T) {

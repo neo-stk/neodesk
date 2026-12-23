@@ -276,6 +276,7 @@ func AlertsLink() string          { return "/automation" }
 func WorkflowsLink() string       { return "/fleet?tab=builder" }
 func FleetLink() string           { return "/fleet" }
 func AuditLink() string           { return "/security-audit" }
+func ServerEventsLink() string    { return "/security-audit?tab=events" }
 func MaintenanceLink() string     { return "/automation?tab=maintenance" }
 
 // IntegrationsLink is the Integrations tab of the settings.

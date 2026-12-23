@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-NEODESK_REPO="${NEODESK_REPO:-neodeskapp/neodesk}"
+NEODESK_REPO="${NEODESK_REPO:-neo-stk/neodesk}"
 # Where the managers this installer runs come from (neodesk.sh for a
 # native install, neodesk-docker.sh for Docker), the first that applies:
 # RELEASE_BASE_URL, a release folder; a git branch (--branch /
@@ -36,7 +36,7 @@ RELEASE_CHANNEL=""
 # An image tag given (--version, NEODESK_VERSION) pins it; without one
 # the install runs latest, the newest release (DECISIONS A163)
 NEODESK_VERSION_GIVEN="${NEODESK_VERSION:-}"
-NEODESK_VERSION="${NEODESK_VERSION:-4.2.2-dev.1}"
+NEODESK_VERSION="${NEODESK_VERSION:-4.2.2-dev.2}"
 NEODESK_RAW_BASE="${NEODESK_RAW_BASE:-${NEODESK_BRANCH:+https://raw.githubusercontent.com/${NEODESK_REPO}/${NEODESK_BRANCH}/install}}"
 # The folder this installer runs from, when it is a file (not piped)
 INSTALLER_FOLDER=""

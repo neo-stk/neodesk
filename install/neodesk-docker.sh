@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.2.2-dev.1 (Docker)
+#   NeoDesk Console Manager v4.2.2-dev.2 (Docker)
 #
 #   Installs, updates and removes NeoDesk on Docker: one container that
 #   runs the published image ghcr.io/neo-stk/neodesk (signal,
@@ -20,7 +20,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="4.2.2-dev.1"
+VERSION="4.2.2-dev.2"
 # Where people ask for help: the NeoDesk Discord
 NEODESK_HELP_URL="https://discord.gg/nwERSawufr"
 # The console's host port when .env names none: 3375 since 3.6.0-rc.5
@@ -40,7 +40,7 @@ NEODESK_IMAGE_TAG_SET="${NEODESK_IMAGE_TAG:-}"
 # The repository whose releases the compose file and this manager come
 # from. RELEASE_BASE_URL names a release folder instead; NEODESK_BRANCH or
 # NEODESK_RAW_BASE take a branch's files (for development).
-NEODESK_REPO="${NEODESK_REPO:-neodeskapp/neodesk}"
+NEODESK_REPO="${NEODESK_REPO:-neo-stk/neodesk}"
 # The release key (DECISIONS A152): the public half of the ed25519 key
 # that signs each release's SHA256SUMS (SHA256SUMS.sig) and manifest; the
 # same key as in neodesk.sh and install.sh.
@@ -1373,7 +1373,7 @@ build_image() {
     checkout=$(cd "$SCRIPT_DIR/.." 2>/dev/null && pwd)
     [ -f "$checkout/docker/Dockerfile" ] && [ -d "$checkout/neodesk-server" ] \
         || die "--build needs a checkout of the repository, with this script in its install/ folder." \
-            "git clone --recurse-submodules https://github.com/neodeskapp/neodesk.git && sudo bash neodesk/install/neodesk-docker.sh --build"
+            "git clone --recurse-submodules https://github.com/neo-stk/neodesk.git && sudo bash neodesk/install/neodesk-docker.sh --build"
     # The console is built with the shared UI kit, the submodule web-ui/kit.
     # A clone without --recurse-submodules lacks it, one updated with git
     # pull can hold an older one, and the image's build has no git to fetch
@@ -1386,7 +1386,7 @@ build_image() {
     fi
     [ -f "$checkout/web-ui/kit/package.json" ] \
         || die "$checkout has no shared UI kit (web-ui/kit), which the console is built with." \
-            "Clone the repository with it: git clone --recurse-submodules https://github.com/neodeskapp/neodesk.git"
+            "Clone the repository with it: git clone --recurse-submodules https://github.com/neo-stk/neodesk.git"
     NEODESK_IMAGE_TAG_SET="local"
     env_set NEODESK_IMAGE_TAG local
     step "Building $(image_ref) from $checkout (several minutes)"

@@ -8,5 +8,5 @@ Debian GNU/Linux 13
 NeoDesk, in /opt/neodesk
   Server, web console, CLI, and native installer under the GNU Affero
   General Public License version 3 (AGPL-3.0). Source code for each version
-  is tagged vVERSION at https://github.com/neodeskapp/neodesk.
+  is tagged vVERSION at https://github.com/neo-stk/neodesk.
   Run `/opt/neodesk/neodesk-server -version` to print the installed version.

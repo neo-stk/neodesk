@@ -11,7 +11,7 @@ export const BRAND_GUIDE_URL = 'https://neode.sk/brand';
 export const DISCORD_URL = 'https://discord.gg/nwERSawufr';
 
 /** The source code and the issue tracker */
-export const REPO_URL = 'https://github.com/neodeskapp/neodesk';
+export const REPO_URL = 'https://github.com/neo-stk/neodesk';
 
 /** The documentation on the website */
 export const DOCS_URL = 'https://neode.sk/docs';

@@ -1,7 +1,7 @@
 # Companion protocol for quick support
 
 What NeoDesk Companion sends to the console and what it gets
-back. The client (neodeskapp/neodesk-client, `src/onboard/support.rs` and
+back. The client (neo-stk/neodesk-client, `src/onboard/support.rs` and
 `src/onboard/caller.rs`) and this package keep to this file.
 
 ## Routes
@@ -464,6 +464,18 @@ has none, as in the quick support answer. Refused:
 {"success":false,"error":"not_vouched","reason":"outside_schedule"}
 ```
 
+A refusal by the rule (the last row of the table) comes after every check
+of the account, so it also names the caller, for the prompt that asks the
+person for Allow. It vouches for nobody:
+
+```
+409
+{"success":false,"error":"not_vouched","reason":"outside_schedule",
+ "confirmed":true,"device_id":"523456781","session":"<relay uuid>",
+ "helper":"Olga Operator","helper_username":"olga","helper_avatar"?,
+ "via":"console"}
+```
+
 The audit log, each entry about the account (`target_user_id`), with the
 account as the actor when it still exists:
 
@@ -513,6 +525,13 @@ nobody in; the caller is in already.
 
 On 409 the app keeps calling the caller unknown. No audit entry: the use
 of the stored password is in the log already.
+
+An app that is about to ask the person at the computer for Allow asks the
+same question with `"prompt": true` in the body, when its rule can't let
+the caller in without Allow (`ask_always`, unattended access off, outside
+the schedule). The caller isn't in yet, so the account also needs Connect
+to devices and has to see the device; otherwise the answer is `409` with
+reason `no_permission`.
 
 ## Shell and file callers (A281 to A284)
 

@@ -77,13 +77,17 @@ func Register(d *kit.Deps) {
 		totpBypass:  isTrue("RUSTDESK_API_DISABLE_TOTP") && isTrue("RUSTDESK_API_DISABLE_TOTP_ACKNOWLEDGED"),
 		auditFromGo: d.Config == nil || !d.Config.APIEnabled,
 		sysinfoLog:  &logThrottle{},
-		nonces:      clientaudit.NewNonces(),
+		nonces:      d.AuditNonces,
 		metrics:     &metricLimit{},
 		log:         log,
 		ab:          d.Log.Child("API:AB"),
 		peersLog:    d.Log.Child("API:PEERS"),
 		groupLog:    d.Log.Child("API:DEVICE-GROUP"),
 		strategyLog: d.Log.Child("API:STRATEGIES"),
+	}
+	if h.nonces == nil {
+		h.nonces = clientaudit.NewNonces()
+		h.nonces.Share(d.KV)
 	}
 	if isTrue("RUSTDESK_API_DISABLE_TOTP") {
 		if !h.totpBypass {

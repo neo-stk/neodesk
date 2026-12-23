@@ -31,7 +31,6 @@ const CONSOLE_ROUTES = [
 	'/fleet',
 	'/help-requests',
 	'/inventory',
-	'/kit',
 	'/languages',
 	'/network',
 	'/organizations',

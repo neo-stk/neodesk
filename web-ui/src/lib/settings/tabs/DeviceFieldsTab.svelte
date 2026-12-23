@@ -10,6 +10,9 @@
     2. One per organization        the organizations with fields, and those
                                    added with "Fields for an organization"
 
+  An organization's owners and admins define its fields on its own page
+  (organizations/[id]/DeviceFieldsTab.svelte).
+
   The server's section also turns tags written name:value into fields
   (TagConversionSheet). Organization names come from the organization list
   (GET /api/panel/org); without it the ID shows. Someone who may set values

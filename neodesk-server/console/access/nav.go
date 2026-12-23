@@ -26,6 +26,7 @@ const (
 	navAllPermissions                         // every one of the tab's permissions
 	navPermissionOrAdmin                      // one of the tab's permissions, or an admin role
 	navAdminOrConfigPermission                // an admin role or server.config, with one of the tab's permissions
+	navPermissionOrOrgFields                  // one of the tab's permissions, or an account that defines an organization's device fields
 )
 
 // NavTab is one page (or one tab of a page) inside a navigation entry.
@@ -74,6 +75,13 @@ func withPermission(permissions ...string) func(*NavTab) {
 // accounts with one of the permissions.
 func withPermissionOrAdminRole(permissions ...string) func(*NavTab) {
 	return func(t *NavTab) { t.rule, t.permissions = navPermissionOrAdmin, permissions }
+}
+
+// withPermissionOrOrgFields lets in the owners and admins of an organization
+// who define its device fields, besides the accounts with one of the
+// permissions.
+func withPermissionOrOrgFields(permissions ...string) func(*NavTab) {
+	return func(t *NavTab) { t.rule, t.permissions = navPermissionOrOrgFields, permissions }
 }
 
 // withAdminOrConfigAndPermission lets in the accounts that have one of the
@@ -161,7 +169,7 @@ var NavAreas = []NavArea{
 		}},
 		{ID: "people", Label: "nav.section_people", Tabs: []NavTab{
 			navTab("users", "people users accounts operators", "/users", "nav.users", withPermission("user.view")),
-			navTab("organizations", "organizations tenants customers", "/organizations", "nav.organizations", withPermission("org.create", "org.edit", "org.manage_users")),
+			navTab("organizations", "organizations tenants customers", "/organizations", "nav.organizations", withPermissionOrOrgFields("org.create", "org.edit", "org.manage_users")),
 			navTab("permissions", "roles roles and permissions rights access", "/permissions", "nav.permissions", withRule(navSuperAdmin)),
 		}},
 		{ID: "rules", Label: "nav.section_rules", Tabs: []NavTab{
@@ -251,6 +259,9 @@ type NavInput struct {
 	Can          func(permission string) bool
 	IsSuperAdmin bool
 	Role         string
+	// OrgFields: the account defines the device fields of an organization
+	// as its owner or admin.
+	OrgFields bool
 	// T translates a key; nil leaves keys as they are.
 	T func(key string) string
 	// CurrentPage and CurrentTab mark the active area, entry and tab.
@@ -308,6 +319,8 @@ func (t NavTab) visible(in NavInput) bool {
 		return IsAdminRole(in.Role) || t.anyPermission(in)
 	case navAdminOrConfigPermission:
 		return (IsAdminRole(in.Role) || in.Can != nil && in.Can("server.config")) && t.anyPermission(in)
+	case navPermissionOrOrgFields:
+		return in.OrgFields || t.anyPermission(in)
 	case navAdminRole:
 		return IsAdminRole(in.Role)
 	case navRoleOrSuper:
