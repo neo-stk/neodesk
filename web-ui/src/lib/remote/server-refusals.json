@@ -11,5 +11,6 @@
 	"The terminal is turned off for your account on this server": "feature_off",
 	"The person did not allow this in their quick support session": "consent_scope",
 	"This server needs a newer app. Update the app and try again.": "client_too_old",
+	"This server needs a current NeoDesk app. RustDesk apps can't be used with it.": "device_needs_neodesk",
 	"New sessions to this computer are blocked by its administrator": "sessions_blocked"
 }

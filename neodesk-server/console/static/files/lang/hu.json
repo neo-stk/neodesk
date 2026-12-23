@@ -4873,6 +4873,11 @@
       "todo": "Csatlakozzon újra. Ha továbbra sem sikerül, másolja ki a részleteket, és küldje el egy rendszergazdának.",
       "what": "Nem sikerült csatlakozni ehhez: {name}.",
       "why": "Az ok ismeretlen. Az alábbi részletek mutatják, mit látott ez a böngésző."
+    },
+    "device_needs_neodesk": {
+      "what": "{name}: aktuális NeoDesk-alkalmazás szükséges.",
+      "why": "Ez a kiszolgáló csak olyan munkameneteket enged, amelyek a kvantumszámítógépektől is védettek. A régebbi NeoDesk-alkalmazások és a RustDesk erre nem képesek.",
+      "todo": "Telepítsd az aktuális NeoDesk-alkalmazást a(z) {name} gépre, majd csatlakozz újra."
     }
   },
   "file_transfer": {
@@ -9935,7 +9940,7 @@
       "col_seen": "Utoljára látva",
       "col_version": "Kulcscsere",
       "effect": "A következő kapcsolatra érvényes. A nyitott munkamenetek maradnak.",
-      "min_help": "A csak régebbi verziókat ismerő alkalmazások nem csatlakozhatnak ehhez a kiszolgálóhoz, a böngésző és a NeoDesk-alkalmazások pedig elutasítják a velük való munkameneteket.",
+      "min_help": "A böngésző és a NeoDesk-alkalmazások elutasítják a munkameneteket azokkal az alkalmazásokkal, amelyek csak régebbi verziókat ismernek. A kiszolgáló a titkosított kapcsolatán elutasítja az ilyen alkalmazásokat, titkosítás nélküli kapcsolaton viszont nem.",
       "min_label": "Legrégebbi engedélyezett verzió",
       "note": "A munkamenet titkosításának legrégebbi beállítási módja, amelyet az alkalmazások még használhatnak. Az 1-es verziótól a munkamenet minden irányának saját kulcsa van.",
       "old_count": "Eszközök, amelyek legutóbb {version}-nál régebbi verzióval csatlakoztak: {count}.",
@@ -9945,7 +9950,7 @@
       "v0_title": "0-s verzió, minden alkalmazás",
       "v1_desc": "Külön kulcs a munkamenet minden irányához. A jelenlegi NeoDesk-alkalmazások és az 1.5.0-s és újabb RustDesk ismerik.",
       "version_title": "{version}-s verzió",
-      "v2_desc": "A rögzített munkameneteket a jövő kvantumszámítógépeitől is védi. Csak az aktuális NeoDesk-alkalmazások ismerik, a RustDesk nem.",
+      "v2_desc": "A rögzített munkameneteket a jövő kvantumszámítógépeitől is védi. NeoDesk Desktop {desktop} vagy NeoDesk Companion {companion}, illetve újabb szükséges hozzá. A RustDesk nem ismeri.",
       "v2_back": "Mielőtt visszatérsz egy régebbi kiszolgálóverzióra, állítsd ezt 1-es verzióra, és várd meg, amíg a számítógépeid jelentkeznek. Különben elutasítják a régebbi kiszolgáló munkameneteit."
     },
     "language": "Nyelv",

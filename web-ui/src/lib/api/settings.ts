@@ -501,6 +501,8 @@ export type KeyExchangeDevice = v.InferOutput<typeof KeyExchangeDevice>;
 export const KeyExchange = v.looseObject({
 	min_version: v.optional(v.number(), 0),
 	newest_version: v.optional(v.number(), 1),
+	/** The oldest apps that run version 2, once it can be chosen */
+	version_2_apps: v.optional(v.looseObject({ desktop: v.string(), companion: v.string() })),
 	old_devices: v.optional(v.array(KeyExchangeDevice), []),
 	unseen_devices_count: v.optional(v.number(), 0)
 });

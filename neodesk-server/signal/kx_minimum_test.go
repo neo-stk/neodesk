@@ -137,7 +137,13 @@ func TestTheMinimumKeyExchangeVersionRefusesOlderApps(t *testing.T) {
 		{min: 1, client: 1, refused: false},
 		{min: 0, client: 0, refused: false},
 		{min: 0, client: 1, refused: false},
+		// No RustDesk app gets to version 2 by an update
+		{min: 2, client: 1, refused: true},
 	} {
+		text := refuseAppTooOld
+		if tc.min == 2 {
+			text = refuseNeedsNeoDesk
+		}
 		t.Run("min "+strconv.Itoa(int(tc.min))+" app "+strconv.Itoa(int(tc.client)), func(t *testing.T) {
 			srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
 			srv.cfg.SetMinKxVersion(tc.min)
@@ -149,7 +155,7 @@ func TestTheMinimumKeyExchangeVersionRefusesOlderApps(t *testing.T) {
 			if ph == nil {
 				t.Fatal("no PunchHoleResponse")
 			}
-			if got := ph.GetOtherFailure() == refuseAppTooOld; got != tc.refused {
+			if got := ph.GetOtherFailure() == text; got != tc.refused {
 				t.Fatalf("punch hole answer %v, refused %v, want %v", ph, got, tc.refused)
 			}
 
@@ -159,7 +165,7 @@ func TestTheMinimumKeyExchangeVersionRefusesOlderApps(t *testing.T) {
 			if rr == nil {
 				t.Fatal("no RelayResponse")
 			}
-			if got := rr.GetRefuseReason() == refuseAppTooOld; got != tc.refused {
+			if got := rr.GetRefuseReason() == text; got != tc.refused {
 				t.Fatalf("relay answer %v, refused %v, want %v", rr, got, tc.refused)
 			}
 			if tc.refused && rr.GetUuid() != "kx-relay-uuid" {

@@ -282,7 +282,7 @@ func negotiateSecureTCP(conn net.Conn, edPriv ed25519.PrivateKey, curvePub, curv
 		log.Printf("[signal] client KeyExchange from %s: keys=%d version=%d signedParams=%d kem=%d bytes",
 			conn.RemoteAddr(), len(keys), ke.GetVersion(), len(ke.GetSignedParams()), len(ke.GetNdKemCt()))
 		if ct := ke.GetNdKemCt(); len(ct) > 0 {
-			if kem == nil || len(keys) > 0 || ke.GetVersion() != 0 {
+			if kem == nil || len(keys) > 0 || ke.GetVersion() != 0 || len(ke.GetSignedParams()) > 0 {
 				return nil, fmt.Errorf("secure: client mixes key exchange version 2 with another, or it was not offered")
 			}
 			secret, err := kem.Decapsulate(ct)

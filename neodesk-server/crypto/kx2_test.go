@@ -89,6 +89,7 @@ func TestSecureTCPVersion2ChangedOnTheWay(t *testing.T) {
 		"another length":     func(k *pb.KeyExchange) { k.NdKemCt = k.NdKemCt[1:] },
 		"both kinds of key":  func(k *pb.KeyExchange) { k.Keys = [][]byte{fill(1), fill(2)} },
 		"a version number":   func(k *pb.KeyExchange) { k.Version = 1 },
+		"signed params":      func(k *pb.KeyExchange) { k.SignedParams = []byte{1} },
 		"neither kind of it": func(k *pb.KeyExchange) { k.NdKemCt = nil },
 	} {
 		if _, _, err, _ := runKx2(t, change); err == nil || !strings.Contains(err.Error(), "secure:") {

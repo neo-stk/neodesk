@@ -258,6 +258,45 @@ describe('device identity and encryption (main session)', () => {
 		expect(t.errors[0]).toMatch(/^Handshake failed: /);
 	});
 
+	const badKeys: [string, (key: Uint8Array) => void][] = [
+		['an ML-KEM coefficient out of range', (key) => key.fill(0xff, 0, 3)],
+		['an X25519 key of zeros', (key) => key.fill(0, 1184)]
+	];
+	test.each(badKeys)('a signed hybrid key with %s ends the connection for good', async (_name, spoil) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const t = await relayClient();
+		const kemPk = ml_kem768_x25519.keygen().publicKey.slice();
+		spoil(kemPk);
+		const d = device(t.c.proto, { kxVersion: 1, kemPk });
+		trust(t, d);
+		t.c._handleRelayMessage(d.signedIdFrame);
+		expect(t.sent).toEqual([]);
+		expect(t.errors).toHaveLength(1);
+		expect(t.errors[0]).toMatch(/^Handshake failed: the key exchange/);
+		expect(t.c.state).toBe('error');
+		// The same device can't fall back to version 1 on this connection
+		const older = device(t.c.proto, { kxVersion: 1 });
+		trust(t, older);
+		t.c._handleRelayMessage(older.signedIdFrame);
+		expect(t.sent).toEqual([]);
+	});
+
+	test.each(badKeys)('a file session fails at once on a signed hybrid key with %s', async (_name, spoil) => {
+		const t = await relayClient();
+		const c = new RDFileConnection({ deviceId: '900100012', proto: t.c.proto });
+		const kemPk = ml_kem768_x25519.keygen().publicKey.slice();
+		spoil(kemPk);
+		const d = device(t.c.proto, { kxVersion: 1, kemPk });
+		const sent: Uint8Array[] = [];
+		c.conn.sendRelay = (data: Uint8Array) => sent.push(data);
+		c.opts.serverPubKey = d.serverPubKey;
+		c._peerSignedPk = d.relayPk;
+		const failed = new Promise<Error>((_resolve, reject) => (c._loginReject = reject));
+		c._handleSignedId(t.c.proto.decodeMessage(d.signedIdFrame).signedId!);
+		await expect(failed).rejects.toThrow(/^Handshake failed: the key exchange/);
+		expect(sent).toEqual([]);
+	});
+
 	test('a device from before versions keeps the old scheme and the PublicKey bytes it always got', async () => {
 		const t = await relayClient();
 		const d = device(t.c.proto);
@@ -295,9 +334,10 @@ describe('device identity and encryption (main session)', () => {
 			// Nothing goes to the device: no session key, no password
 			expect(t.sent).toEqual([]);
 			expect(t.errors).toEqual([
-				`The device offers key exchange version ${offered}; this server accepts version ${min} and newer`
+				`The device offers key exchange version ${offered}; this server accepts version ${min} and newer` +
+					(min === 2 ? ", which needs a current NeoDesk app. RustDesk can't be used with it" : '')
 			]);
-			expect(reasons).toEqual(['device_kx_too_old']);
+			expect(reasons).toEqual([min === 2 ? 'device_needs_neodesk' : 'device_kx_too_old']);
 			expect(t.c.state).toBe('error');
 			return;
 		}

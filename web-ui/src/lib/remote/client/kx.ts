@@ -73,8 +73,13 @@ export function kxBelowMinimum(offered: number, minimum: number): string {
 	const have = offered >>> 0;
 	const min = minimum >>> 0;
 	if (have >= min) return '';
-	return `The device offers key exchange version ${have}; this server accepts version ${min} and newer`;
+	const needs =
+		min >= KX_VERSION_HYBRID ? ", which needs a current NeoDesk app. RustDesk can't be used with it" : '';
+	return `The device offers key exchange version ${have}; this server accepts version ${min} and newer${needs}`;
 }
+
+/** Starts the error of an exchange that broke on the device's key */
+export const KX_FAILED = 'Handshake failed: the key exchange with the device did not work: ';
 
 /** What both sides saw during the key exchange, each from its own side of the wire */
 export interface KxTranscript {

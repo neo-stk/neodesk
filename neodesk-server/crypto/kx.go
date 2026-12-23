@@ -32,6 +32,32 @@ const (
 	kxWireLatest uint32 = KxVersion1
 )
 
+// The first released version of each app that runs version 2, such as
+// "1.7.0". Fill them in when the apps are released: until both are there an
+// admin can't require version 2, which no installed app could meet.
+const (
+	kx2DesktopVersion   = ""
+	kx2CompanionVersion = ""
+)
+
+// KxApps are the app versions an exchange version needs at least.
+type KxApps struct {
+	Desktop   string `json:"desktop"`
+	Companion string `json:"companion"`
+}
+
+// Kx2Apps are those of version 2. A variable for the tests only.
+var Kx2Apps = KxApps{Desktop: kx2DesktopVersion, Companion: kx2CompanionVersion}
+
+// KxNewestMinimum is the newest version an admin can require: the newest one
+// whose apps are released.
+func KxNewestMinimum() uint32 {
+	if Kx2Apps.Desktop == "" || Kx2Apps.Companion == "" {
+		return KxVersion1
+	}
+	return KxVersion2
+}
+
 // KxParamsDomain prefixes what the server signs as KxParams. The server's
 // key also signs its ephemeral key and IdPk records, and a protobuf carries no
 // type of its own, so the prefix keeps them apart (hbb_common

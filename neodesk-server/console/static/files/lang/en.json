@@ -4867,6 +4867,11 @@
             "todo": "Reconnect. If it keeps failing, copy the details and send them to an administrator.",
             "what": "Could not connect to {name}.",
             "why": "The cause is not known. The details below show what this browser saw."
+        },
+        "device_needs_neodesk": {
+            "what": "{name} needs a current NeoDesk app.",
+            "why": "This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that.",
+            "todo": "Install the current NeoDesk app on {name}, then reconnect."
         }
     },
     "file_transfer": {
@@ -9929,7 +9934,7 @@
             "col_seen": "Last seen",
             "col_version": "Key exchange",
             "effect": "Applies to the next connection. Sessions that are open stay.",
-            "min_help": "Apps that know only older versions can't connect to this server, and the browser and the NeoDesk apps refuse sessions with them.",
+            "min_help": "The browser and the NeoDesk apps refuse sessions with apps that know only older versions. The server turns such apps away on its encrypted connection, but not on one without encryption.",
             "min_label": "Oldest version allowed",
             "note": "The oldest way of setting up a session's encryption that apps may still use. From version 1 on, each direction of a session has its own key.",
             "old_count": "Devices that last connected with a version older than {version}: {count}.",
@@ -9939,7 +9944,7 @@
             "v0_title": "Version 0, every app",
             "v1_desc": "One key for each direction of a session. Current NeoDesk apps and RustDesk 1.5.0 and newer have it.",
             "version_title": "Version {version}",
-            "v2_desc": "Also protects recorded sessions from future quantum computers. Only current NeoDesk apps have it, RustDesk doesn't.",
+            "v2_desc": "Also protects recorded sessions from future quantum computers. Needs NeoDesk Desktop {desktop} or NeoDesk Companion {companion}, or newer. RustDesk doesn't have it.",
             "v2_back": "Before you go back to an older server version, set this to version 1 and wait until your computers have checked in. Otherwise they refuse the older server's sessions."
         },
         "language": "Language",

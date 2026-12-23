@@ -4867,6 +4867,11 @@
       "todo": "Maak opnieuw verbinding. Als het blijft mislukken, kopieer dan de details en stuur ze naar een beheerder.",
       "what": "Kon geen verbinding maken met {name}.",
       "why": "De oorzaak is niet bekend. De details hieronder tonen wat deze browser zag."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} heeft een actuele NeoDesk-app nodig.",
+      "why": "Deze server staat alleen sessies toe die ook tegen kwantumcomputers beschermd zijn. Oudere NeoDesk-apps en RustDesk kunnen dat niet.",
+      "todo": "Installeer de actuele NeoDesk-app op {name} en maak dan opnieuw verbinding."
     }
   },
   "file_transfer": {
@@ -9929,7 +9934,7 @@
       "col_seen": "Laatst gezien",
       "col_version": "Sleuteluitwisseling",
       "effect": "Geldt voor de volgende verbinding. Open sessies blijven.",
-      "min_help": "Apps die alleen oudere versies kennen, kunnen geen verbinding maken met deze server, en de browser en de NeoDesk-apps weigeren sessies met hen.",
+      "min_help": "De browser en de NeoDesk-apps weigeren sessies met apps die alleen oudere versies kennen. De server weigert zulke apps op zijn versleutelde verbinding, maar niet op een verbinding zonder versleuteling.",
       "min_label": "Oudste toegestane versie",
       "note": "De oudste manier om de versleuteling van een sessie op te zetten die apps nog mogen gebruiken. Vanaf versie 1 heeft elke richting van een sessie een eigen sleutel.",
       "old_count": "Apparaten die het laatst verbonden met een versie ouder dan {version}: {count}.",
@@ -9939,7 +9944,7 @@
       "v0_title": "Versie 0, elke app",
       "v1_desc": "Eén sleutel voor elke richting van een sessie. Huidige NeoDesk-apps en RustDesk 1.5.0 en nieuwer hebben die.",
       "version_title": "Versie {version}",
-      "v2_desc": "Beschermt opgenomen sessies ook tegen toekomstige kwantumcomputers. Alleen actuele NeoDesk-apps hebben dit, RustDesk niet.",
+      "v2_desc": "Beschermt opgenomen sessies ook tegen toekomstige kwantumcomputers. Vereist NeoDesk Desktop {desktop} of NeoDesk Companion {companion}, of nieuwer. RustDesk heeft dit niet.",
       "v2_back": "Zet dit op versie 1 en wacht tot je computers zich hebben gemeld voordat je teruggaat naar een oudere serverversie. Anders weigeren ze sessies van de oudere server."
     },
     "language": "Taal",

@@ -59,7 +59,7 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 	book.Note("KXGONE001", 0, kxseen.SourceSignal)
 
 	status, answer := keyExchangeCall(t, srv, http.MethodGet, "")
-	if status != http.StatusOK || answer.MinVersion != 0 || answer.NewestVersion != 2 {
+	if status != http.StatusOK || answer.MinVersion != 0 || answer.NewestVersion != 1 || answer.Version2Apps != nil {
 		t.Fatalf("GET = %d %+v", status, answer)
 	}
 	var ids []string
@@ -79,7 +79,7 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 		t.Errorf("unseen %d, want 1", answer.UnseenDevicesCount)
 	}
 
-	for _, bad := range []string{`{}`, `{"min_version":3}`, `{"min_version":-1}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `not json`} {
+	for _, bad := range []string{`{}`, `{"min_version":2}`, `{"min_version":-1}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `not json`} {
 		if status, _ := keyExchangeCall(t, srv, http.MethodPut, bad); status != http.StatusBadRequest {
 			t.Errorf("PUT %s = %d, want 400", bad, status)
 		}
@@ -103,6 +103,44 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 
 	if status, answer = keyExchangeCall(t, srv, http.MethodPut, `{"min_version":0}`); status != http.StatusOK || answer.MinVersion != 0 || cfg.MinKxVersion() != 0 {
 		t.Errorf("PUT 0 = %d %+v", status, answer)
+	}
+}
+
+// Version 2 can be required once both apps that have it are released, and the
+// devices on version 1 are listed from then on.
+func TestVersion2NeedsReleasedApps(t *testing.T) {
+	database := testSetupDB(t)
+	t.Cleanup(func() { database.Close() })
+	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+	book := kxseen.New(database)
+	srv.SetKxBook(book)
+	if err := database.UpsertPeer(&db.Peer{ID: "KXONE0001"}); err != nil {
+		t.Fatal(err)
+	}
+	book.Note("KXONE0001", 1, kxseen.SourceApp)
+	before := crypto.Kx2Apps
+	t.Cleanup(func() { crypto.Kx2Apps = before })
+	for _, c := range []struct {
+		apps   crypto.KxApps
+		status int
+		listed int
+	}{
+		{crypto.KxApps{}, http.StatusBadRequest, 0},
+		{crypto.KxApps{Desktop: "9.1.0"}, http.StatusBadRequest, 0},
+		{crypto.KxApps{Companion: "9.2.0"}, http.StatusBadRequest, 0},
+		{crypto.KxApps{Desktop: "9.1.0", Companion: "9.2.0"}, http.StatusOK, 1},
+	} {
+		crypto.Kx2Apps = c.apps
+		_, answer := keyExchangeCall(t, srv, http.MethodGet, "")
+		if len(answer.OldDevices) != c.listed {
+			t.Errorf("%+v: %d devices listed, want %d", c.apps, len(answer.OldDevices), c.listed)
+		}
+		if named := answer.Version2Apps != nil && *answer.Version2Apps == c.apps; named != (c.status == http.StatusOK) {
+			t.Errorf("%+v: the answer names %+v", c.apps, answer.Version2Apps)
+		}
+		if status, _ := keyExchangeCall(t, srv, http.MethodPut, `{"min_version":2}`); status != c.status {
+			t.Errorf("%+v: requiring version 2 answers %d, want %d", c.apps, status, c.status)
+		}
 	}
 }
 

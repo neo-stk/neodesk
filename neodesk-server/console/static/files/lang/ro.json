@@ -4896,6 +4896,11 @@
       "todo": "Reconectați-vă. Dacă eșuează în continuare, copiați detaliile și trimiteți-le unui administrator.",
       "what": "Nu s-a putut face conexiunea la {name}.",
       "why": "Cauza nu este cunoscută. Detaliile de mai jos arată ce a văzut acest browser."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} are nevoie de o aplicație NeoDesk actuală.",
+      "why": "Acest server permite doar sesiuni protejate și de calculatoarele cuantice. Aplicațiile NeoDesk mai vechi și RustDesk nu pot face asta.",
+      "todo": "Instalează aplicația NeoDesk actuală pe {name}, apoi reconectează-te."
     }
   },
   "file_transfer": {
@@ -9976,7 +9981,7 @@
       "col_seen": "Văzut ultima dată",
       "col_version": "Schimb de chei",
       "effect": "Se aplică următoarei conexiuni. Sesiunile deschise rămân.",
-      "min_help": "Aplicațiile care cunosc doar versiuni mai vechi nu se pot conecta la acest server, iar browserul și aplicațiile NeoDesk refuză sesiunile cu ele.",
+      "min_help": "Browserul și aplicațiile NeoDesk refuză sesiunile cu aplicații care cunosc doar versiuni mai vechi. Serverul refuză astfel de aplicații pe conexiunea lui criptată, dar nu pe una fără criptare.",
       "min_label": "Cea mai veche versiune permisă",
       "note": "Cel mai vechi mod de configurare a criptării unei sesiuni pe care aplicațiile îl mai pot folosi. Începând cu versiunea 1, fiecare sens al unei sesiuni are propria cheie.",
       "old_count": "Dispozitive care s-au conectat ultima dată cu o versiune mai veche decât {version}: {count}.",
@@ -9986,7 +9991,7 @@
       "v0_title": "Versiunea 0, orice aplicație",
       "v1_desc": "O cheie pentru fiecare sens al unei sesiuni. O au aplicațiile NeoDesk actuale și RustDesk 1.5.0 și mai nou.",
       "version_title": "Versiunea {version}",
-      "v2_desc": "Protejează și sesiunile înregistrate de viitoarele calculatoare cuantice. Îl au doar aplicațiile NeoDesk actuale, RustDesk nu.",
+      "v2_desc": "Protejează și sesiunile înregistrate de viitoarele calculatoare cuantice. Necesită NeoDesk Desktop {desktop} sau NeoDesk Companion {companion}, ori mai nou. RustDesk nu îl are.",
       "v2_back": "Înainte să revii la o versiune mai veche a serverului, alege aici versiunea 1 și așteaptă până când computerele tale s-au anunțat. Altfel refuză sesiunile serverului mai vechi."
     },
     "language": "Limba",

@@ -4873,6 +4873,11 @@
       "todo": "Koble til igjen. Hvis det fortsetter å mislykkes, kopier detaljene og send dem til en administrator.",
       "what": "Kunne ikke koble til {name}.",
       "why": "Årsaken er ukjent. Detaljene nedenfor viser hva denne nettleseren så."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} trenger en oppdatert NeoDesk-app.",
+      "why": "Denne serveren tillater bare økter som også er beskyttet mot kvantedatamaskiner. Eldre NeoDesk-apper og RustDesk kan ikke det.",
+      "todo": "Installer den nyeste NeoDesk-appen på {name}, og koble til på nytt."
     }
   },
   "file_transfer": {
@@ -9935,7 +9940,7 @@
       "col_seen": "Sist sett",
       "col_version": "Nøkkelutveksling",
       "effect": "Gjelder neste tilkobling. Åpne økter blir værende.",
-      "min_help": "Apper som bare kjenner eldre versjoner, kan ikke koble til denne serveren, og nettleseren og NeoDesk-appene avviser økter med dem.",
+      "min_help": "Nettleseren og NeoDesk-appene avviser økter med apper som bare kjenner eldre versjoner. Serveren avviser slike apper på den krypterte forbindelsen sin, men ikke på en uten kryptering.",
       "min_label": "Eldste tillatte versjon",
       "note": "Den eldste måten å sette opp krypteringen av en økt på som apper fortsatt får bruke. Fra versjon 1 har hver retning i en økt sin egen nøkkel.",
       "old_count": "Enheter som sist koblet til med en versjon eldre enn {version}: {count}.",
@@ -9945,7 +9950,7 @@
       "v0_title": "Versjon 0, alle apper",
       "v1_desc": "Én nøkkel for hver retning i en økt. Nåværende NeoDesk-apper og RustDesk 1.5.0 og nyere har den.",
       "version_title": "Versjon {version}",
-      "v2_desc": "Beskytter også opptatte økter mot fremtidige kvantedatamaskiner. Bare nåværende NeoDesk-apper har det, ikke RustDesk.",
+      "v2_desc": "Beskytter også opptatte økter mot fremtidige kvantedatamaskiner. Krever NeoDesk Desktop {desktop} eller NeoDesk Companion {companion}, eller nyere. RustDesk har det ikke.",
       "v2_back": "Før du går tilbake til en eldre serverversjon, velg versjon 1 her og vent til datamaskinene dine har meldt seg. Ellers avviser de øktene fra den eldre serveren."
     },
     "language": "Språk",
