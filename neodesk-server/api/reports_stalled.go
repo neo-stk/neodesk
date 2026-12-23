@@ -16,7 +16,8 @@ import (
 
 const (
 	// reportsStalledAfter is how old the last sealed heartbeat of an online
-	// computer has to be. It sends one at least every minute.
+	// computer has to be. It seals one every 60 to 90 seconds and says only
+	// who it is in between.
 	reportsStalledAfter = 15 * time.Minute
 	// reportsStalledFor is how long the reason has to last, so one that comes
 	// up after a day off isn't marked in its first minutes.
@@ -47,8 +48,9 @@ func (s span) lasts(now time.Time) bool {
 	return !s.last.IsZero() && now.Sub(s.first) >= reportsStalledFor && now.Sub(s.last) < reportsStalledFor
 }
 
-// unsealedHeartbeats notes the devices that sealed their heartbeats before and
-// send plain ones now. The zero value is ready to use.
+// unsealedHeartbeats notes how long a device that sealed heartbeats before has
+// sent only plain ones. Each sealed one starts over. The zero value is ready to
+// use.
 type unsealedHeartbeats struct {
 	mu    sync.Mutex
 	spans map[string]span
