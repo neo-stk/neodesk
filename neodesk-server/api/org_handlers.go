@@ -452,17 +452,32 @@ func (s *Server) handleListOrgUsers(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{"users": users})
 }
 
-// PUT /api/org/{id}/users/{uid}
-func (s *Server) handleUpdateOrgUser(w http.ResponseWriter, r *http.Request) {
+// orgUserOfPath is the user of the path's organization that the path
+// names; it answers 404 and gives nil when the organization has no such
+// user.
+func (s *Server) orgUserOfPath(w http.ResponseWriter, r *http.Request) *db.OrgUser {
 	uid := r.PathValue("uid")
 	if uid == "" {
 		http.Error(w, `{"error":"user id required"}`, http.StatusBadRequest)
-		return
+		return nil
 	}
-
 	user, err := s.db.GetOrgUser(uid)
-	if err != nil || user == nil {
+	if err != nil {
+		log.Printf("[org] GetOrgUser error: %v", err)
+		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+		return nil
+	}
+	if user == nil || user.OrgID != r.PathValue("id") {
 		http.Error(w, `{"error":"user not found"}`, http.StatusNotFound)
+		return nil
+	}
+	return user
+}
+
+// PUT /api/org/{id}/users/{uid}
+func (s *Server) handleUpdateOrgUser(w http.ResponseWriter, r *http.Request) {
+	user := s.orgUserOfPath(w, r)
+	if user == nil {
 		return
 	}
 
@@ -509,13 +524,12 @@ func (s *Server) handleUpdateOrgUser(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/org/{id}/users/{uid}
 func (s *Server) handleDeleteOrgUser(w http.ResponseWriter, r *http.Request) {
-	uid := r.PathValue("uid")
-	if uid == "" {
-		http.Error(w, `{"error":"user id required"}`, http.StatusBadRequest)
+	user := s.orgUserOfPath(w, r)
+	if user == nil {
 		return
 	}
 
-	if err := s.db.DeleteOrgUser(uid); err != nil {
+	if err := s.db.DeleteOrgUser(user.ID); err != nil {
 		log.Printf("[org] DeleteOrgUser error: %v", err)
 		http.Error(w, `{"error":"failed to delete user"}`, http.StatusInternalServerError)
 		return
