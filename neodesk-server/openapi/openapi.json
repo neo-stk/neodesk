@@ -41062,6 +41062,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "description": "The organization has no user with this id",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "security": [
@@ -97849,6 +97859,16 @@
      },
      "403": {
       "description": "The role lacks the permission, or the caller is not a member of the organization",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The organization has no user with this id",
       "content": {
        "application/json": {
         "schema": {
