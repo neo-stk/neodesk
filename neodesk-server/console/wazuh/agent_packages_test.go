@@ -32,7 +32,7 @@ func gzipped(text string) []byte {
 	return b.Bytes()
 }
 
-// aptIndexFor is an apt index with the stanzas of two versions of the
+// aptIndexFor is an apt index with the stanzas of three versions of the
 // agent and another package, for the architecture in url.
 func aptIndexFor(url string) string {
 	arch := "amd64"
@@ -40,7 +40,7 @@ func aptIndexFor(url string) string {
 		arch = "arm64"
 	}
 	var b strings.Builder
-	for _, v := range []string{"4.10.5", "4.14.11"} {
+	for _, v := range []string{"4.10.5", "4.13.1", "4.14.11"} {
 		file := "wazuh-agent_" + v + "-1_" + arch + ".deb"
 		b.WriteString("Package: wazuh-agent\nVersion: " + v + "-1\nArchitecture: " + arch + "\nFilename: pool/main/w/wazuh-agent/" + file +
 			"\nSize: 13673850\nSHA256: 00\nSHA512: " + testHash(file) + "\nDescription: x\n\n")
@@ -58,11 +58,11 @@ func aptIndexFor(url string) string {
 func TestAgentPackagesCarryTheHashTheServerRead(t *testing.T) {
 	s := testService(t, nil)
 	var fetches atomic.Int32
-	stale := strings.Repeat("0", 128) + "  wazuh-agent_4.10.5-1_amd64.deb"
+	stale := strings.Repeat("0", 128) + "  wazuh-agent_4.13.1-1_amd64.deb"
 	inner := fakePackageFiles(map[string]string{
-		"4.10.5/wazuh-agent_4.10.5-1_amd64.deb.sha512":   stale,
-		"4.10.5/wazuh-agent-4.10.5-1.aarch64.rpm.sha512": "",
-		"4.10.5/wazuh-agent-4.10.5-1.x86_64.rpm.sha512":  testHash("wazuh-agent-4.10.5-1.x86_64.rpm") + "  some-other-file.rpm",
+		"4.13.1/wazuh-agent_4.13.1-1_amd64.deb.sha512":   stale,
+		"4.13.1/wazuh-agent-4.13.1-1.aarch64.rpm.sha512": "",
+		"4.13.1/wazuh-agent-4.13.1-1.x86_64.rpm.sha512":  testHash("wazuh-agent-4.13.1-1.x86_64.rpm") + "  some-other-file.rpm",
 	})
 	s.fetchPackageFile = func(ctx context.Context, url string, max int64) ([]byte, error) {
 		fetches.Add(1)
@@ -72,7 +72,7 @@ func TestAgentPackagesCarryTheHashTheServerRead(t *testing.T) {
 		return inner(ctx, url, max)
 	}
 	ctx := t.Context()
-	linux, err := s.AgentPackages(ctx, Version{4, 10, 5}, "linux")
+	linux, err := s.AgentPackages(ctx, Version{4, 13, 1}, "linux")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,29 +80,29 @@ func TestAgentPackagesCarryTheHashTheServerRead(t *testing.T) {
 	for _, p := range linux {
 		byFile[p.URL[strings.LastIndex(p.URL, "/")+1:]] = p
 	}
-	deb := byFile["wazuh-agent_4.10.5-1_amd64.deb"]
-	if deb.SHA512 != testHash("wazuh-agent_4.10.5-1_amd64.deb") || deb.Size != 13673850 || deb.Arch != "x86_64" ||
-		deb.URL != packagesBase+"apt/pool/main/w/wazuh-agent/wazuh-agent_4.10.5-1_amd64.deb" {
+	deb := byFile["wazuh-agent_4.13.1-1_amd64.deb"]
+	if deb.SHA512 != testHash("wazuh-agent_4.13.1-1_amd64.deb") || deb.Size != 13673850 || deb.Arch != "x86_64" ||
+		deb.URL != packagesBase+"apt/pool/main/w/wazuh-agent/wazuh-agent_4.13.1-1_amd64.deb" {
 		t.Errorf("deb %+v", deb)
 	}
-	if p := byFile["wazuh-agent_4.10.5-1_arm64.deb"]; p.Arch != "aarch64" || p.SHA512 != testHash("wazuh-agent_4.10.5-1_arm64.deb") {
+	if p := byFile["wazuh-agent_4.13.1-1_arm64.deb"]; p.Arch != "aarch64" || p.SHA512 != testHash("wazuh-agent_4.13.1-1_arm64.deb") {
 		t.Errorf("arm64 deb %+v", p)
 	}
-	if _, ok := byFile["wazuh-agent-4.10.5-1.aarch64.rpm"]; ok {
+	if _, ok := byFile["wazuh-agent-4.13.1-1.aarch64.rpm"]; ok {
 		t.Error("a package without a checksum is named")
 	}
-	if _, ok := byFile["wazuh-agent-4.10.5-1.x86_64.rpm"]; ok {
+	if _, ok := byFile["wazuh-agent-4.13.1-1.x86_64.rpm"]; ok {
 		t.Error("a checksum file for another file is taken")
 	}
 	if len(linux) != 2 {
 		t.Errorf("%d linux packages", len(linux))
 	}
-	win, err := s.AgentPackages(ctx, Version{4, 10, 5}, "windows")
-	if err != nil || len(win) != 1 || win[0].Format != "msi" || win[0].Arch != "any" || win[0].SHA512 != testHash("wazuh-agent-4.10.5-1.msi") {
+	win, err := s.AgentPackages(ctx, Version{4, 13, 1}, "windows")
+	if err != nil || len(win) != 1 || win[0].Format != "msi" || win[0].Arch != "any" || win[0].SHA512 != testHash("wazuh-agent-4.13.1-1.msi") {
 		t.Fatalf("windows %+v %v", win, err)
 	}
 	before := fetches.Load()
-	if _, err := s.AgentPackages(ctx, Version{4, 10, 5}, "linux"); err != nil || fetches.Load() != before {
+	if _, err := s.AgentPackages(ctx, Version{4, 13, 1}, "linux"); err != nil || fetches.Load() != before {
 		t.Errorf("the list was read again (%d fetches)", fetches.Load()-before)
 	}
 	// macOS has its pkg for both architectures (the table carries it
@@ -115,6 +115,11 @@ func TestAgentPackagesCarryTheHashTheServerRead(t *testing.T) {
 	}
 	if mac, err := s.AgentPackages(ctx, Version{4, 10, 5}, "macos"); !errors.Is(err, ErrNoAgentPackage) {
 		t.Errorf("macos 4.10.5 %+v %v", mac, err)
+	}
+	// Neither do those of its rpm packages; its deb is in the apt index
+	old, err := s.AgentPackages(ctx, Version{4, 10, 5}, "linux")
+	if err != nil || len(old) != 2 || old[0].Format != "deb" || old[1].Format != "deb" {
+		t.Errorf("linux 4.10.5 %+v %v", old, err)
 	}
 	if _, err := s.AgentPackages(ctx, Version{4, 10, 5}, "freebsd"); !errors.Is(err, ErrNoAgentPackage) {
 		t.Errorf("freebsd: %v", err)
@@ -326,8 +331,10 @@ func TestTheTableNamesTheMSIOfWazuhsChecksumFiles(t *testing.T) {
 					}
 				}
 			}
-			if rpms != 2 {
-				t.Errorf("%d rpm packages", rpms)
+			// Those of 4.10.5 don't match the files (unmatchedPackages)
+			wantRPMs := map[Version]int{{4, 14, 11}: 2, {4, 10, 5}: 0}[version]
+			if rpms != wantRPMs {
+				t.Errorf("%d rpm packages, want %d", rpms, wantRPMs)
 			}
 		})
 	}

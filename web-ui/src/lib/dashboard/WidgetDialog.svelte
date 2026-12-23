@@ -63,10 +63,12 @@
 	);
 	let connectionFailed = $state(false);
 	let connectionsLoaded = $state(false);
+	/** The coverage widget shows one connection to accounts with the server settings, else the devices they may see */
+	const picksConnection = start.type === 'wazuh-coverage' && can('server.config');
 	const availableConnection = $derived(coverageConnection(connections, selectedConnection));
 
 	$effect(() => {
-		if (start.type !== 'wazuh-coverage' || !can('device.security_view') || !can('server.config')) return;
+		if (!picksConnection || !can('device.security_view')) return;
 		const request = new AbortController();
 		void activeAgentConnections(request.signal).then(
 			(rows) => {
@@ -104,7 +106,7 @@
 		tried = true;
 		if (linkErrors.some(Boolean)) return;
 		const change: Partial<Omit<Widget, 'id'>> = { size, title: kind?.untitled ? '' : title };
-		if (widget.type === 'wazuh-coverage') {
+		if (picksConnection) {
 			if (!availableConnection) return;
 			change.config = { connection: availableConnection.id };
 		}
@@ -145,7 +147,7 @@
 			</Field>
 		{/if}
 
-		{#if widget.type === 'wazuh-coverage'}
+		{#if picksConnection}
 			{#if connections.length}
 				<Field label={t('wazuh_agents.connection')}>
 					{#snippet children(f)}
@@ -241,8 +243,7 @@
 			variant="primary"
 			type="submit"
 			form="widget-settings"
-			disabled={widget.type === 'wazuh-coverage' && !availableConnection}
-			>{tf('dashboard.apply', 'Apply')}</Button
+			disabled={picksConnection && !availableConnection}>{tf('dashboard.apply', 'Apply')}</Button
 		>
 	{/snippet}
 </Dialog>

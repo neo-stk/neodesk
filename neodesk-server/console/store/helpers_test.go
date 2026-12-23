@@ -288,6 +288,8 @@ var laterColumns = []laterColumn{
 		`type=text notnull=true default=''::text identity="" generated=""`, "", "", "actions TEXT NOT NULL DEFAULT '[]'"},
 	{"remote_commands", "fleet_task_id", "type=INTEGER notnull=0 default=NULL pk=0", "fleet_task_id INTEGER DEFAULT NULL",
 		`type=integer notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"alert_history", "occurred_at", "type=TEXT notnull=0 default=NULL pk=0", "occurred_at TEXT DEFAULT NULL",
+		`type=timestamp with time zone notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", "ticket_id INTEGER DEFAULT NULL"},
 }
 
 // withLaterRows is a snapshot's rows as Migrate leaves them: every row of

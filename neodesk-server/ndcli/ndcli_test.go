@@ -757,7 +757,7 @@ func TestACommandFollowsWorkItStarted(t *testing.T) {
 	if last := f.reqs[len(f.reqs)-1]; last.Method != http.MethodGet || last.URL.Path != "/api/integrations/wazuh/connections/wzc_1/pack" {
 		t.Errorf("polled %s %s", last.Method, last.URL.Path)
 	}
-	for _, result := range []string{"failed", "refused", "cluster"} {
+	for _, result := range []string{"failed", "refused"} {
 		states, polls = []string{working, done(result)}, 0
 		if code, _, stderr := runCLI(t, env, "", "wazuh", "pack-install", "wzc_1"); code != ExitFailed || !strings.Contains(stderr, result) {
 			t.Errorf("%s: exit %d: %s", result, code, stderr)

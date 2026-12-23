@@ -131,7 +131,7 @@ func (r *packRun) restore() bool {
 		r.rec.ToRestore = append(r.rec.ToRestore, "fix what keeps the configuration from loading (the manager's log says what); NeoDesk checks again every minute")
 		return false
 	}
-	if r.reloaded && r.cl.CanReload(r.info.Version) {
+	if r.reloaded && !r.onCluster() && r.cl.CanReload(r.info.Version) {
 		mctx, mcancel, err := r.mutation()
 		if err == nil {
 			_, err = r.cl.Reload(mctx)

@@ -378,6 +378,8 @@ var routeCases = map[string]string{
 	"GET /api/integrations/wazuh/connections/{id}/agents/{agent}":                 "connection",
 	"GET /api/integrations/wazuh/connections/{id}/alert-import":                   "connection",
 	"GET /api/integrations/wazuh/connections/{id}/coverage":                       "connection",
+	"GET /api/integrations/wazuh/connections/{id}/devices-without-agent":          "connection",
+	"GET /api/integrations/wazuh/coverage":                                        "list",
 	"GET /api/integrations/wazuh/connections/{id}/events":                         "connection",
 	"GET /api/integrations/wazuh/connections/{id}/events/deliveries":              "connection",
 	"GET /api/integrations/wazuh/connections/{id}/events/deliveries/{deliveryId}": "connection",
@@ -403,6 +405,7 @@ var routeCases = map[string]string{
 	"POST /api/integrations/wazuh/connections/{id}/events/test":                   "connection",
 	"POST /api/integrations/wazuh/connections/{id}/fields":                        "connection",
 	"POST /api/integrations/wazuh/connections/{id}/pack/install":                  "connection",
+	"POST /api/integrations/wazuh/connections/{id}/pack/loaded":                   "connection",
 	"POST /api/integrations/wazuh/connections/{id}/pack/uninstall":                "connection",
 	"POST /api/integrations/wazuh/connections/{id}/rollout/dry-run":               "connection",
 	"POST /api/integrations/wazuh/connections/{id}/rollout/resume":                "connection",
@@ -420,6 +423,7 @@ var routeCases = map[string]string{
 var globalRoutes = []string{
 	"GET /api/integrations/wazuh/connections", "POST /api/integrations/wazuh/connections",
 	"GET /api/integrations/wazuh/alerts", "GET /api/integrations/wazuh/alert-levels",
+	"GET /api/integrations/wazuh/coverage",
 	"GET /api/integrations/wazuh/most-vulnerable", "GET /api/integrations/wazuh/roles",
 }
 
@@ -624,6 +628,15 @@ func (o *orgWorld) checkLists(t *testing.T) {
 	data(t, o.superAdmin.Do("GET", "/api/integrations/wazuh/alert-levels", ""), &levels)
 	if levels.LastDay.High != 3 {
 		t.Errorf("the server admin counts %+v, want the three linked alerts", levels.LastDay)
+	}
+
+	// Each device once, over the connections the account reads
+	var coverage core.DeviceCoverage
+	data(t, o.adminA.Do("GET", "/api/integrations/wazuh/coverage", ""), &coverage)
+	var all core.DeviceCoverage
+	data(t, o.superAdmin.Do("GET", "/api/integrations/wazuh/coverage", ""), &all)
+	if coverage != (core.DeviceCoverage{Devices: 1, Linked: 1}) || all != (core.DeviceCoverage{Devices: 3, Linked: 3}) {
+		t.Errorf("coverage of Acme's admin %+v, of the server admin %+v", coverage, all)
 	}
 
 	var vulnerable struct {

@@ -377,26 +377,83 @@ func TestPartialWhileListsAreNotDeclared(t *testing.T) {
 	}
 }
 
-// A manager that runs as a cluster is refused by install and removal
-// with a result of its own, before anything is written. The status of a
-// cluster's connection says the pack is installed by hand there.
-func TestAClusterIsRefused(t *testing.T) {
-	_, m, s, c := packWorld(t, "4.14.11")
-	m.cluster = true
-	for _, op := range []string{OpInstall, OpUninstall} {
-		run := runPack(t, s, c.ID, op)
-		if run.Result != PackCluster || !strings.Contains(run.Error, "install.sh") || connOf(t, s, c.ID).PackSnapshot != "" {
-			t.Fatalf("%s:%s", op, dump(run))
-		}
-	}
-	if reloads, writes := m.counts(); reloads != 0 || writes != 0 {
-		t.Errorf("reloads %d writes %d", reloads, writes)
-	}
-	if _, err := s.o.DB.Exec(t.Context(), `UPDATE wazuh_connections SET cluster_name = 'wazuh' WHERE id = ?`, c.ID); err != nil {
-		t.Fatal(err)
-	}
-	if st, _ := s.PackStatus(t.Context(), c.ID, false); !st.Cluster {
-		t.Error("the status doesn't say the pack goes on by hand")
+// On a cluster the files go to the master, the run waits until the
+// worker has them and reloads nothing. The change then waits for every
+// node: a restarted node counts as loaded, and an admin can confirm the
+// rest. A worker that doesn't declare a list is named with it. A removal
+// goes the same way.
+func TestThePackOnACluster(t *testing.T) {
+	for _, version := range []string{"4.14.11", "4.10.5"} {
+		t.Run(version, func(t *testing.T) {
+			_, m, s, c := packWorld(t, version)
+			m.cluster, m.syncAfter, s.syncWait = true, 2, 10*time.Millisecond
+			m.declared["worker"] = []string{"audit-keys"}
+			run := install(t, s, c.ID)
+			if run.Result != PackRestartNeeded || run.RestartCommand != RestartCommand || m.file("rules", pack.RulesFile) == nil {
+				t.Fatalf("install:%s", dump(run))
+			}
+			if reloads, _ := m.counts(); reloads != 0 {
+				t.Errorf("%d reloads on a cluster", reloads)
+			}
+			// The worker didn't have the files in time: a start proves nothing
+			m.workerStarted, m.started = time.Now().Add(time.Hour), time.Now().Add(time.Hour)
+			st, err := s.PackStatus(t.Context(), c.ID, false)
+			if err != nil || st.Restart == nil || st.Restart.Loaded != "unknown" || len(st.Restart.Nodes) != 2 || !st.Restart.Nodes[0].Master {
+				t.Fatalf("not synchronized: %+v %v", st.Restart, err)
+			}
+			if in := st.Installed; in == nil || len(in.Missing) != 0 || len(in.WorkersMissing) != 1 || in.WorkersMissing[0].Node != "worker" ||
+				!slices.Contains(in.WorkersMissing[0].Lists, catalogue.ListCriticalDevices) {
+				t.Fatalf("the worker's missing lists: %+v", st.Installed)
+			}
+			if _, err := s.ConfirmPackLoaded(t.Context(), c.ID); err != nil {
+				t.Fatal(err)
+			}
+			if st, _ := s.PackStatus(t.Context(), c.ID, false); st.Restart != nil {
+				t.Errorf("still waits after the confirmation: %+v", st.Restart)
+			}
+			if _, err := s.ConfirmPackLoaded(t.Context(), c.ID); !errors.Is(err, ErrNothingToLoad) {
+				t.Errorf("confirmed twice: %v", err)
+			}
+
+			// The removal, with the worker synchronized: the nodes load it one
+			// after the other
+			m.syncAfter, s.syncWait = 1, time.Minute
+			m.started, m.workerStarted = time.Now().Add(-time.Hour), time.Now().Add(-time.Hour)
+			run = runPack(t, s, c.ID, OpUninstall)
+			if run.Result != PackRestartNeeded || m.file("rules", pack.RulesFile) != nil {
+				t.Fatalf("removal:%s", dump(run))
+			}
+			want := func(what, all, master, worker string) {
+				t.Helper()
+				st, err := s.PackStatus(t.Context(), c.ID, false)
+				if err != nil || st.Restart == nil || st.Restart.Loaded != all || st.Restart.Nodes[0] != (NodeLoaded{"master", true, master}) ||
+					st.Restart.Nodes[1] != (NodeLoaded{"worker", false, worker}) {
+					t.Errorf("%s: %+v %v", what, st.Restart, err)
+				}
+			}
+			want("after the removal", "waiting", "waiting", "waiting")
+			m.started = time.Now().Add(time.Hour)
+			want("the master restarted", "waiting", "loaded", "waiting")
+			m.workerStarted = time.Now().Add(time.Hour)
+			want("both restarted", "loaded", "loaded", "loaded")
+			if st, _ := s.PackStatus(t.Context(), c.ID, false); st.Restart != nil || st.Installed != nil {
+				t.Errorf("still waits after the restarts: %+v %+v", st.Restart, st.Installed)
+			}
+
+			// The nodes' clocks aren't NeoDesk's. The worker's is an hour
+			// ahead and it restarted before it had the files, the master's
+			// is a day behind
+			m.syncAfter = 1
+			m.workerStarted, m.started = time.Now().Add(time.Hour), time.Now().Add(-25*time.Hour)
+			if run = install(t, s, c.ID); run.Result != PackRestartNeeded {
+				t.Fatalf("install again:%s", dump(run))
+			}
+			want("no node restarted since", "waiting", "waiting", "waiting")
+			m.started = m.started.Add(time.Hour)
+			want("the master restarted, by its own clock", "waiting", "loaded", "waiting")
+			m.workerStarted = m.workerStarted.Add(time.Minute)
+			want("the worker restarted with the files", "loaded", "loaded", "loaded")
+		})
 	}
 }
 

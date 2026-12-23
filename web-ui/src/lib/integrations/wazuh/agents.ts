@@ -3,10 +3,12 @@ import {
 	type AgentCoverage,
 	type AgentFilters,
 	type Connection,
+	type DeviceCoverage,
 	listConnections,
 	type SuggestionOutcome,
 	type SuggestionPair
 } from '#lib/api/wazuh.ts';
+import type { ImportedAlert } from '#lib/api/wazuh-alerts.ts';
 
 export const agentPageSize = 50;
 
@@ -73,6 +75,16 @@ export function coverageItems(c: AgentCoverage) {
 }
 
 export type CoverageItem = keyof ReturnType<typeof coverageItems>;
+
+/** The counts the coverage widget shows of the devices an account may see */
+export function deviceCounts(c: DeviceCoverage): Partial<Record<CoverageItem, number>> {
+	return {
+		linked: c.linked_count,
+		without_agent: c.without_agent_count,
+		disconnected: c.disconnected_count,
+		outdated: c.outdated_count
+	};
+}
 
 /**
  * A count sentence split at its number, so a widget can set the number
@@ -146,15 +158,45 @@ export function applySuggestionOutcomes<T extends SuggestionPair>(
 	return { rows: rows.filter((row) => !finished.has(pairKey(row))), failures, completed: finished.size };
 }
 
-export function wazuhDashboardHref(address: string, agentID: string): string {
+/** A page of the Wazuh dashboard at address, '' for an address NeoDesk doesn't link to */
+function dashboardPage(address: string, app: string, hash: string): string {
 	try {
 		const url = new URL(address);
 		if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return '';
-		url.pathname = `${url.pathname.replace(/\/app\/[^/]+\/?$/, '').replace(/\/$/, '')}/app/endpoints-summary`;
+		url.pathname = `${url.pathname.replace(/\/app\/[^/]+\/?$/, '').replace(/\/$/, '')}/app/${app}`;
 		url.search = '';
-		url.hash = `/agents?tab=welcome&agent=${encodeURIComponent(agentID)}`;
+		url.hash = hash;
 		return url.href;
 	} catch {
 		return '';
 	}
+}
+
+export function wazuhDashboardHref(address: string, agentID: string): string {
+	return dashboardPage(
+		address,
+		'endpoints-summary',
+		`/agents?tab=welcome&agent=${encodeURIComponent(agentID)}`
+	);
+}
+
+/**
+ * The dashboard's Discover with one alert: Wazuh's id of it on the manager
+ * that raised it, in the two minutes around its time. The form is the one
+ * contrib/wazuh/dashboards/alert-link.txt holds, which the dashboard check
+ * opens on every Wazuh version NeoDesk supports.
+ */
+export function wazuhAlertHref(
+	alert: Pick<ImportedAlert, 'dashboard_url' | 'alert_id' | 'manager' | 'occurred_at'>
+): string {
+	if (!alert.dashboard_url || !/^[0-9.]+$/.test(alert.alert_id) || !alert.occurred_at) return '';
+	const at = (ms: number) => new Date(alert.occurred_at + ms).toISOString();
+	const manager = /^[\w.-]+$/.test(alert.manager) ? ` and manager.name:"${alert.manager}"` : '';
+	const parts = {
+		_a: `(discover:(columns:!(_source),isDirty:!f,sort:!()),metadata:(indexPattern:'wazuh-alerts-*',view:discover))`,
+		_g: `(filters:!(),refreshInterval:(pause:!t,value:0),time:(from:'${at(-60_000)}',to:'${at(60_000)}'))`,
+		_q: `(filters:!(),query:(language:kuery,query:'id:"${alert.alert_id}"${manager}'))`
+	};
+	const query = Object.entries(parts).map(([name, value]) => `${name}=${encodeURIComponent(value)}`);
+	return dashboardPage(alert.dashboard_url, 'data-explorer/discover', `?${query.join('&')}`);
 }

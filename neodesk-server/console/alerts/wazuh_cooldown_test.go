@@ -2,8 +2,10 @@ package alerts
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // On the first real server a failed login's alert (5710, level 5) raised
@@ -103,6 +105,41 @@ func TestWazuhCooldownKeyDoesNotMatchAManagerNamedLikeARule(t *testing.T) {
 		login.RuleID = "5710"
 		if n := w.raise(login); n != 1 {
 			t.Fatalf("Wazuh rule 5710 after an alert of manager r5710 raised %d, want 1", n)
+		}
+	})
+}
+
+// An alert the reader found late raises with its cooldown counted from
+// when it happened: an alert that just arrived for the same device or
+// agent still raises. A second late find stays quiet, and one that
+// happened minutes ago holds the next alert back like any other.
+func TestWazuhCooldownOfALateFindCountsFromItsOwnTime(t *testing.T) {
+	eachWazuhWorld(t, func(t *testing.T, w *wazuhWorld) {
+		w.rule(WazuhRule{MinLevel: 5, Unlinked: true}, map[string]any{"cooldown_secs": 900})
+		for i, device := range []string{"100000001", ""} {
+			at := func(id string, ago time.Duration, late bool) WazuhAlert {
+				a := wazuhAlert(strconv.Itoa(i)+"."+id, device, 10)
+				a.TimeMS, a.Late = time.Now().Add(-ago).UnixMilli(), late
+				return a
+			}
+			if n := w.raise(at("1", 50*time.Minute, true)); n != 1 {
+				t.Fatalf("device %q: the late find raised %d", device, n)
+			}
+			if n := w.raise(at("2", 40*time.Minute, true)); n != 0 {
+				t.Errorf("device %q: a second late find raised %d", device, n)
+			}
+			if n := w.raise(at("3", 0, false)); n != 1 {
+				t.Errorf("device %q: an alert that just arrived raised %d after a late find", device, n)
+			}
+			if n := w.raise(at("4", 0, false)); n != 0 {
+				t.Errorf("device %q: the next alert within the cooldown raised %d", device, n)
+			}
+		}
+		recent := wazuhAlert("9.1", "100000002", 10)
+		recent.TimeMS, recent.Late = time.Now().Add(-5*time.Minute).UnixMilli(), true
+		next := wazuhAlert("9.2", "100000002", 10)
+		if n := w.raise(recent, next); n != 1 {
+			t.Errorf("a late find of five minutes ago and an alert now raised %d, want 1", n)
 		}
 	})
 }

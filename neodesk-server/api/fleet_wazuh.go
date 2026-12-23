@@ -45,8 +45,10 @@ type WazuhAgentRun struct {
 	// Status is the run's state after the answer (db.FleetRun*), Answer
 	// the device's status ("running", "ok", "error", ...)
 	Status string
-	Answer string
-	Result json.RawMessage
+	// NotPickedUp: the run timed out before the device ever started it
+	NotPickedUp bool
+	Answer      string
+	Result      json.RawMessage
 }
 
 // WazuhAgentJobs is what the console's Wazuh service gives the fleet.
@@ -335,7 +337,8 @@ func (s *Server) wazuhRunAnswered(deviceID string, run *db.FleetRun, answer stri
 		}
 	}()
 	jobs.RunAnswered(deviceID, WazuhAgentRun{RunID: run.ID, TaskID: run.TaskID, Status: run.Status, Answer: answer,
-		Result: append(json.RawMessage(nil), raw...)})
+		NotPickedUp: run.Status == db.FleetRunTimeout && run.StartedAt.IsZero(),
+		Result:      append(json.RawMessage(nil), raw...)})
 }
 
 // wazuhAgentTaskRefusal is the answer to a change, a run or a retry of a

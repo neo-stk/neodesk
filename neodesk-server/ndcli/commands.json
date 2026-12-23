@@ -13377,7 +13377,7 @@
      "help": "The connection's ID (see wazuh list)"
     }
    ],
-   "description": "The rule and decoder files under the pack's names are NeoDesk's: an update replaces them and edits in them are lost; a file of such a name without the pack's header stops the run. A list is created only where the manager has none, and never changed or removed. A rule file that uses a list the manager doesn't declare is left out and the run ends partial with the <list> lines to add to ossec.conf; install again after adding them. Before anything changes NeoDesk keeps the files it replaces; it uploads, reads the files back, validates, runs a spot check through logtest and only then reloads analysisd. A failure puts the files of before back. Wazuh before 4.13 loads changed rules only when the admin restarts the manager: the run then ends restart_needed with the command, and NeoDesk never restarts a manager. A manager that runs as a cluster is refused (result cluster): install the pack there with contrib/wazuh/install.sh on the master. The command exits with a failure when the run ends failed, refused or cluster, or stops half way. The rule ids start at the connection's pack_base_rule_id (wazuh update <id> -F pack_base_rule_id=101000).",
+   "description": "The rule and decoder files under the pack's names are NeoDesk's: an update replaces them and edits in them are lost; a file of such a name without the pack's header stops the run. A list is created only where the manager has none, and never changed or removed. A rule file that uses a list the manager doesn't declare is left out and the run ends partial with the <list> lines to add to ossec.conf; install again after adding them. Before anything changes NeoDesk keeps the files it replaces; it uploads, reads the files back, validates, runs a spot check through logtest and only then reloads analysisd. A failure puts the files of before back. Wazuh before 4.13 loads changed rules only when the admin restarts the manager: the run then ends restart_needed with the command, and NeoDesk never restarts a manager. On a cluster the files go to the master and the run ends restart_needed: reload or restart every node, and confirm a reload with wazuh pack-loaded. The command exits with a failure when the run ends failed or refused, or stops half way. The rule ids start at the connection's pack_base_rule_id (wazuh update <id> -F pack_base_rule_id=101000).",
    "permission": "server.config or wazuh.manage",
    "follow": {
     "route": "GET /api/integrations/wazuh/connections/{id}/pack",
@@ -13386,11 +13386,23 @@
     "interrupted": "data.interrupted",
     "failures": [
      "failed",
-     "refused",
-     "cluster"
+     "refused"
     ],
     "seconds": 180
    }
+  },
+  {
+   "name": "wazuh pack-loaded",
+   "summary": "Confirm that every node of a Wazuh cluster loaded the content pack's change after you reloaded them.",
+   "route": "POST /api/integrations/wazuh/connections/{id}/pack/loaded",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection's ID (see wazuh list)"
+    }
+   ],
+   "description": "NeoDesk sees a node's restart by itself. Wazuh doesn't report whether a reload of analysisd worked, so this takes your word for it.",
+   "permission": "server.config or wazuh.manage"
   },
   {
    "name": "wazuh pack-uninstall",
@@ -13410,8 +13422,7 @@
     "interrupted": "data.interrupted",
     "failures": [
      "failed",
-     "refused",
-     "cluster"
+     "refused"
     ],
     "seconds": 120
    }
@@ -13711,6 +13722,43 @@
    "permission": "server.config or wazuh.manage"
   },
   {
+   "name": "wazuh devices-without-agent",
+   "summary": "List the devices of a connection that no agent is linked to.",
+   "route": "GET /api/integrations/wazuh/connections/{id}/devices-without-agent",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection's ID (see wazuh list)"
+    }
+   ],
+   "flags": [
+    {
+     "name": "search",
+     "in": "query",
+     "type": "string",
+     "help": "only devices whose ID or name contains this"
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "type": "int",
+     "help": "skip this many"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "type": "int",
+     "help": "how many, at most 500 (default 50)"
+    }
+   ],
+   "rows": "data.devices",
+   "columns": [
+    "device_id",
+    "device_name"
+   ],
+   "permission": "server.config or wazuh.manage, and device.view"
+  },
+  {
    "name": "wazuh rollout",
    "summary": "Show a connection's agent rollout: its settings, its state, why it stopped and its devices counted by state.",
    "route": "GET /api/integrations/wazuh/connections/{id}/rollout",
@@ -13976,9 +14024,15 @@
      "name": "keys",
      "in": "body",
      "type": "json",
-     "help": "a JSON array of field keys to keep, or omit to keep agent state and version"
+     "help": "a JSON array of field keys to keep, or omit to keep the agent's state, version and whether it is outdated"
     }
    ]
+  },
+  {
+   "name": "wazuh device-coverage",
+   "summary": "Count the devices you may see with a Wazuh agent, without one, and with a disconnected or outdated one.",
+   "route": "GET /api/integrations/wazuh/coverage",
+   "permission": "device.security_view"
   },
   {
    "name": "wazuh alert-levels",

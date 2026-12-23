@@ -516,7 +516,8 @@
     "window_last_at_most_31_days": "Une fenêtre peut durer au maximum 31 jours",
     "window_not_running": "La fenêtre n'est pas en cours",
     "you_cannot_add_one_these_people": "Vous ne pouvez pas ajouter l'une de ces personnes",
-    "you_cannot_write_person": "Vous ne pouvez pas écrire à cette personne"
+    "you_cannot_write_person": "Vous ne pouvez pas écrire à cette personne",
+    "wazuh_pack_nothing_waits": "Aucune modification du pack de contenu n'attend d'être chargée sur un cluster."
   },
   "api_tokens": {
     "access": "Accès",
@@ -12629,7 +12630,8 @@
     "unlink_help": "Le lien est supprimé. NeoDesk cesse de suggérer cette paire et refuse la même preuve de l’appareil ou de NeoDesk jusqu’à ce qu’elle change. Les champs Wazuh tenus à jour pour l’appareil sont vidés au plus tard à la prochaine synchronisation.",
     "unlink_named": "Dissocier {agent}",
     "unlink_title": "Dissocier {name} de son appareil ?",
-    "unlinked": "Sans lien"
+    "unlinked": "Sans lien",
+    "preset_outdated": "Agent Wazuh obsolète"
   },
   "wazuh_alerts": {
     "about_neodesk": "Sur des événements NeoDesk",
@@ -12797,7 +12799,6 @@
     "needs_setup": "Utilisez à nouveau « Créer des utilisateurs Wazuh » pour cette connexion : NeoDesk a besoin d'autorisations dans Wazuh pour les nouveaux fichiers du pack.",
     "restored": "NeoDesk a restauré les fichiers de règles et de décodeurs précédents.",
     "run_details": "Détails de l’opération sur le pack",
-    "script_docs": "Instructions d’installation avec le script",
     "stage_baseline": "Vérification de la configuration actuelle",
     "stage_declare": "Vérification des déclarations de listes",
     "stage_load": "Chargement des règles modifiées",
@@ -12816,7 +12817,7 @@
     "stage_waiting": "En attente",
     "stage_waiting_for_you": "En attente de votre intervention",
     "stage_warnings": "Vérification des avertissements du gestionnaire",
-    "state_cluster": "Installez le pack manuellement sur le nœud maître du cluster Wazuh.",
+    "state_cluster": "Les fichiers sont sur le cluster Wazuh. Rechargez ou redémarrez chaque nœud pour charger la modification.",
     "state_failed": "L’opération sur le pack a échoué.",
     "state_installed": "La version {version} du pack est installée.",
     "state_not_installed": "Le pack n’est pas installé.",
@@ -12828,7 +12829,13 @@
     "state_running": "Une opération sur le pack est en cours.",
     "state_unchanged": "La version {version} du pack est déjà installée.",
     "state_update_available": "La version {version} est installée. La version {shipped} est disponible.",
-    "title": "Pack de contenu Wazuh"
+    "title": "Pack de contenu Wazuh",
+    "confirm_load_cluster": "Après la modification, rechargez ou redémarrez vous-même chaque nœud du cluster pour la charger.",
+    "node_loaded": "Chargé",
+    "node_waiting": "Pas encore redémarré",
+    "node_unknown": "État inconnu",
+    "confirm_loaded": "Tous les nœuds l'ont chargée",
+    "declare_lists_node": "Ajoutez ces lignes à la section ruleset de /var/ossec/etc/ossec.conf sur {node}, redémarrez le nœud, puis réinstallez."
   },
   "wazuh_policy": {
     "download": "Télécharger la politique",
@@ -12942,11 +12949,11 @@
     "error_account_gone": "Rien ne s'exécuterait : le compte sous lequel le déploiement s'exécute n'existe plus.",
     "error_account_no_fleet": "Rien ne s'exécuterait : le compte sous lequel le déploiement s'exécute ne peut pas gérer d'appareils.",
     "error_account_no_reach": "Rien ne s'exécuterait : le compte sous lequel le déploiement s'exécute n'est pas membre de l'organisation de la connexion.",
-    "error_agents_sync_off": "La dernière exécution n'a rien fait : la synchronisation des agents de la connexion est désactivée.",
-    "error_connection_off": "La dernière exécution n'a rien fait : la connexion est désactivée.",
-    "error_no_fleet": "La dernière exécution n'a rien fait : ce serveur ne peut pas envoyer de tâches aux appareils.",
-    "error_version_above_manager": "La dernière exécution n'a rien fait : la version est plus récente que celle du gestionnaire.",
-    "error_wazuh_failed": "La dernière exécution n'a rien fait : Wazuh était injoignable.",
+    "error_agents_sync_off": "Aucun appareil ne reçoit de tâche : la synchronisation des agents de la connexion est désactivée.",
+    "error_connection_off": "Aucun appareil ne reçoit de tâche : la connexion est désactivée.",
+    "error_no_fleet": "Aucun appareil ne reçoit de tâche : ce serveur ne peut pas envoyer de tâches aux appareils.",
+    "error_version_above_manager": "Aucun appareil ne reçoit de tâche : la version est plus récente que celle du gestionnaire.",
+    "error_wazuh_failed": "Aucun appareil ne reçoit de tâche : Wazuh était injoignable.",
     "filter": "Déploiement de l'agent",
     "groups": "Groupes Wazuh",
     "groups_hint": "Les nouveaux agents rejoignent ces groupes, séparés par des virgules. Chaque groupe doit exister dans Wazuh.",
@@ -13018,7 +13025,8 @@
     "version_hint": "Vide : la version du gestionnaire. Jamais plus récente que celle du gestionnaire.",
     "wait_backoff": "Attend après une installation échouée, jusqu'au {time}.",
     "wait_offline": "Attend que l'appareil soit en ligne.",
-    "wait_slots": "Attend une place libre : 50 tâches d'agent s'exécutent à la fois."
+    "wait_slots": "Attend une place libre : 50 tâches d'agent s'exécutent à la fois.",
+    "confirm_uncounted": "{scope}. {reason} La modification s'applique dès que c'est résolu."
   },
   "wazuh_state": {
     "apply_filters": "Appliquer les filtres",

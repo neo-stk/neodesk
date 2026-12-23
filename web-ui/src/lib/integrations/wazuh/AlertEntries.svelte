@@ -4,7 +4,8 @@
   ids, how often it repeated, and whether NeoDesk raised an alert from it.
   With `wide`, also the connection, the agent and the device (a button
   that opens the device's Security tab; "no device" for an unlinked agent).
-  A row opens its details, with the alert's data as text. Everything from
+  A row opens its details, with the alert's data as text and a link to the
+  alert in the Wazuh dashboard when the connection has its address. Everything from
   Wazuh is shown as text; long values wrap, or are cut with the full value
   in the title.
 -->
@@ -15,6 +16,7 @@
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Time from '#lib/ui/Time.svelte';
+	import { wazuhAlertHref } from './agents.ts';
 	import { dataText, levelBand, raiseText, ruleNameText } from './alerts.ts';
 
 	let { alerts, wide = false }: { alerts: ImportedAlert[]; wide?: boolean } = $props();
@@ -24,6 +26,7 @@
 	{#each alerts as alert (alert.id)}
 		{@const band = levelBand(alert.level)}
 		{@const data = dataText(alert.data)}
+		{@const dashboard = wazuhAlertHref(alert)}
 		<li>
 			<details>
 				<summary>
@@ -129,6 +132,9 @@
 						<dd class="clip" title={alert.alert_id}>{alert.alert_id || '—'}</dd>
 					</div>
 				</dl>
+				{#if dashboard}<a class="dashboard" href={dashboard} target="_blank" rel="noopener noreferrer"
+						>{t('wazuh_agents.open_dashboard')}</a
+					>{/if}
 				{#if data}
 					<h5>{t('wazuh_alerts.data')}</h5>
 					<pre>{data}</pre>
@@ -205,6 +211,10 @@
 	}
 	.range {
 		display: block;
+	}
+	.dashboard {
+		display: inline-block;
+		margin-block-start: var(--space-2);
 	}
 	h5 {
 		margin: var(--space-2) 0 var(--space-1);

@@ -31,27 +31,32 @@ export const packTones = {
 	running: 'waiting',
 	restart: 'waiting',
 	restore: 'danger',
-	cluster: 'neutral',
+	cluster: 'waiting',
 	refused: 'warning',
 	failed: 'danger'
 } as const;
 
 type PackState = keyof typeof packTones;
-export type PackAction = 'install' | 'update' | 'install_again' | 'remove' | 'docs';
+export type PackAction = 'install' | 'update' | 'install_again' | 'remove';
+
+/** The lines that declare lists in a manager's ossec.conf */
+export function declarations(lists: readonly string[]): string {
+	return lists.map((name) => `<list>etc/lists/${name}</list>`).join('\n');
+}
 
 export function packView(status: PackStatus) {
 	const { installed, run, restart } = status;
 	const result = run?.result;
-	const listLines = installed?.missing_lists.map((name) => `<list>etc/lists/${name}</list>`).join('\n') ?? '';
+	const listLines = declarations(installed?.missing_lists ?? []);
 	const view = (state: PackState, action: PackAction | null) => ({ state, action, listLines });
 
 	if (status.running) return view('running', null);
 	if (status.interrupted) return view('restore', null);
-	if (status.cluster || result === 'cluster') return view('cluster', 'docs');
-	if (restart && restart.loaded !== 'loaded') return view('restart', null);
+	if (restart && restart.loaded !== 'loaded') return view(restart.nodes.length ? 'cluster' : 'restart', null);
 	if (result === 'failed' || result === 'refused')
 		return view(result, installed ? 'install_again' : 'install');
-	if (listLines || installed?.partial.length) return view('partial', 'install_again');
+	if (listLines || installed?.partial.length || installed?.workers_missing_lists.length)
+		return view('partial', 'install_again');
 	if (status.update_available) return view('update_available', 'update');
 	if (installed) return view(result === 'unchanged' ? 'unchanged' : 'installed', 'remove');
 	if (

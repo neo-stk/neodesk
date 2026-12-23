@@ -58,18 +58,19 @@ func TestKeptFieldsAreWrittenByTheSyncAndRefusedToPeople(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !view.Kept || len(view.Fields) != 2 || view.Fields[0].Key != FieldAgent || view.Fields[1].Key != FieldAgentVersion ||
+		if !view.Kept || len(view.Fields) != 3 || view.Fields[0].Key != FieldAgent || view.Fields[1].Key != FieldAgentVersion ||
+			view.Fields[2].Key != FieldAgentOutdated ||
 			view.Fields[0].KeptBy != keeperOf(c.ID) || view.Fields[0].OrgID != "" || view.Fields[0].Help != keptHelp ||
 			strings.Contains(view.Fields[0].Help, c.Name) {
 			t.Fatalf("kept fields: %+v", view)
 		}
-		want := "100000001 wazuh_agent=Active,100000001 wazuh_agent_version=4.14.11,100000002 wazuh_agent=Disconnected," +
-			"100000002 wazuh_agent_version=4.10.5,100000003 wazuh_agent=No agent"
+		want := "100000001 wazuh_agent=Active,100000001 wazuh_agent_outdated=false,100000001 wazuh_agent_version=4.14.11," +
+			"100000002 wazuh_agent=Disconnected,100000002 wazuh_agent_outdated=true,100000002 wazuh_agent_version=4.10.5,100000003 wazuh_agent=No agent"
 		if got := strings.Join(keptValuesText(t, df, c.ID), ","); got != want {
 			t.Errorf("values:\n got  %s\n want %s", got, want)
 		}
 		// Asking again takes them up, nothing doubles
-		if again, err := fl.s.KeepFields(ctx, c.ID); err != nil || len(again.Fields) != 2 {
+		if again, err := fl.s.KeepFields(ctx, c.ID); err != nil || len(again.Fields) != 3 {
 			t.Errorf("keep again: %+v %v", again, err)
 		}
 		agent := view.Fields[0]
@@ -113,7 +114,11 @@ func keptValuesText(t *testing.T, df *devicefields.Service, connID string) []str
 	for dev, byKey := range vals {
 		for _, f := range fields {
 			if v, ok := byKey[f.Key]; ok && v != nil {
-				out = append(out, dev+" "+f.Key+"="+choiceText(v))
+				text := choiceText(v)
+				if yes, ok := v.(bool); ok {
+					text = strconv.FormatBool(yes)
+				}
+				out = append(out, dev+" "+f.Key+"="+text)
 			}
 		}
 	}
@@ -165,7 +170,7 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 		}
 		fl.now = fl.now.Add(AgentSyncEvery)
 		fl.sync(c)
-		if got := strings.Join(keptValuesText(t, df, c.ID), ","); got != "100000001 wazuh_agent=Active,100000001 wazuh_agent_version=4.14.11" {
+		if got := strings.Join(keptValuesText(t, df, c.ID), ","); got != "100000001 wazuh_agent=Active,100000001 wazuh_agent_outdated=false,100000001 wazuh_agent_version=4.14.11" {
 			t.Errorf("values after switching on: %s", got)
 		}
 		// Unlink: No agent at once
@@ -177,7 +182,7 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 		}
 		// Release: values gone, mark off, a person may delete
 		fields, _ := df.KeptFields(ctx, keeperOf(c.ID))
-		if n, err := fl.s.ReleaseFields(ctx, c.ID); err != nil || n != 2 {
+		if n, err := fl.s.ReleaseFields(ctx, c.ID); err != nil || n != 3 {
 			t.Fatalf("release: %d %v", n, err)
 		}
 		if v, _ := fl.s.Fields(ctx, c.ID); v.Kept {
@@ -225,7 +230,7 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 			t.Fatal(err)
 		}
 		view, err := fl.s.KeepFields(ctx, acme.ID)
-		if err != nil || len(view.Fields) != 2 || view.Fields[0].OrgID != "acme" {
+		if err != nil || len(view.Fields) != 3 || view.Fields[0].OrgID != "acme" {
 			t.Fatalf("organization's fields: %+v %v", view, err)
 		}
 		if got := keptValuesText(t, df, acme.ID); len(got) == 0 {

@@ -171,12 +171,13 @@ func New(opts Options) *Service {
 	channelEnv := managedconfig.New(managedconfig.Options{EnvFile: opts.EnvFile, Now: opts.Now, PID: opts.PID})
 	s := &Service{opts: opts, files: dataFiles{dir: opts.DataDir, now: opts.Now}, log: opts.Logger, managed: managed, channelEnv: channelEnv}
 	s.gh = &githubClient{
-		transport: opts.Transport,
-		userAgent: "NeoDesk-Console/" + opts.Version,
-		token:     firstNonEmpty(opts.Getenv("UPDATE_GITHUB_TOKEN"), opts.Getenv("GITHUB_TOKEN")),
-		cacheTTL:  cacheTTL(opts.Getenv("UPDATE_GITHUB_CACHE_MS")),
-		now:       opts.Now,
-		cache:     map[string]cached{},
+		transport:  opts.Transport,
+		smallFiles: smallFilesTimeout,
+		userAgent:  "NeoDesk-Console/" + opts.Version,
+		token:      firstNonEmpty(opts.Getenv("UPDATE_GITHUB_TOKEN"), opts.Getenv("GITHUB_TOKEN")),
+		cacheTTL:   cacheTTL(opts.Getenv("UPDATE_GITHUB_CACHE_MS")),
+		now:        opts.Now,
+		cache:      map[string]cached{},
 	}
 	return s
 }

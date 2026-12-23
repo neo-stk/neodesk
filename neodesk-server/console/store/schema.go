@@ -320,6 +320,9 @@ func sqliteSteps() []step {
 		"actions_by", "TEXT NOT NULL DEFAULT ''",
 	)...)
 	s = append(s, commandsThroughFleet("INTEGER DEFAULT NULL")...)
+	// When an alert happened that was found late: its rule's cooldown
+	// counts from then
+	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TEXT DEFAULT NULL")...)
 	return s
 }
 
@@ -441,6 +444,9 @@ func postgresSteps() []step {
 		"actions_by", "TEXT NOT NULL DEFAULT ''",
 	)...)
 	s = append(s, commandsThroughFleet("INTEGER DEFAULT NULL")...)
+	// When an alert happened that was found late: its rule's cooldown
+	// counts from then
+	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TIMESTAMPTZ DEFAULT NULL")...)
 	return s
 }
 

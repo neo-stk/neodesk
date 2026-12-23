@@ -89,6 +89,12 @@ type packRun struct {
 	stop  context.CancelFunc
 	start time.Time
 	info  Info
+	// nodes are the nodes of a cluster, the master first; none for a
+	// single manager. synced: every node had the files at the end of the
+	// run; started is when analysisd had started on each then.
+	nodes   []ClusterNode
+	synced  bool
+	started map[string]string
 	// confirmed is when the lease was last confirmed, by this process's
 	// clock (taken before the confirming write was sent)
 	mu        sync.Mutex
@@ -130,7 +136,8 @@ func (r *packRun) failLog(id, subject, msg string, err error) {
 	st.Message += " The reason is in the manager's log (/var/ossec/logs/ossec.log)."
 }
 
-// readInfo reads the version and whether Wazuh runs as a cluster. A
+// readInfo reads the version and whether Wazuh runs as a cluster, whose
+// master the run then works on (packcluster.go). A
 // version NeoDesk doesn't support (Wazuh 5) ends the run here, after the
 // API's root and before anything else is asked or written.
 func (r *packRun) readInfo() bool {
@@ -148,29 +155,15 @@ func (r *packRun) readInfo() bool {
 		return false
 	}
 	r.info = info
-	return true
-}
-
-// onCluster ends a run on a manager that runs as a cluster: NeoDesk
-// doesn't install the pack on a cluster yet (a worker only queues a
-// reload, and lists are declared per node); the admin installs it with
-// install.sh on the master. It reports whether it ended the run.
-func (r *packRun) onCluster() bool {
-	if !r.info.Cluster.Running {
-		return false
-	}
-	msg := "Wazuh runs as a cluster here, and NeoDesk doesn't install the content pack on a cluster yet. Install it on the master with contrib/wazuh/install.sh."
-	r.add(PackStage{ID: PackStageVersion, State: StateFailed, Message: msg})
-	r.rec.Error = msg
-	r.finish(PackCluster, r.c.Pack)
-	return true
+	return !info.Cluster.Running || r.readCluster()
 }
 
 // reloadAllowed checks, from Wazuh 4.13 on, that the connection's user
 // may reload analysisd (manager:restart, which the role has only from
-// 4.13 on), and ends the run refused when it may not.
+// 4.13 on), and ends the run refused when it may not. On a cluster the
+// run reloads nothing.
 func (r *packRun) reloadAllowed() bool {
-	if !r.cl.CanReload(r.info.Version) {
+	if r.onCluster() || !r.cl.CanReload(r.info.Version) {
 		return true
 	}
 	need := Permission{Action: "manager:restart", Resource: "*:*:*"}

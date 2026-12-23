@@ -522,7 +522,8 @@
     "window_last_at_most_31_days": "Et vindue kan højst vare 31 dage",
     "window_not_running": "Vinduet er ikke aktivt",
     "you_cannot_add_one_these_people": "Du kan ikke tilføje en af disse personer",
-    "you_cannot_write_person": "Du kan ikke skrive til den person"
+    "you_cannot_write_person": "Du kan ikke skrive til den person",
+    "wazuh_pack_nothing_waits": "Ingen ændring af indholdspakken venter på at blive indlæst på en klynge."
   },
   "api_tokens": {
     "access": "Adgang",
@@ -12631,7 +12632,8 @@
     "unlink_help": "Tilknytningen fjernes. NeoDesk foreslår ikke længere dette par og afviser samme bevis fra enheden eller NeoDesk, indtil beviset ændrer sig. Enhedens vedligeholdte Wazuh-felter tømmes senest ved næste synkronisering.",
     "unlink_named": "Fjern tilknytning for {agent}",
     "unlink_title": "Vil du fjerne linket til {name} fra dens enhed?",
-    "unlinked": "Ikke forbundet"
+    "unlinked": "Ikke forbundet",
+    "preset_outdated": "Wazuh-agent forældet"
   },
   "wazuh_alerts": {
     "about_neodesk": "Om NeoDesk-hændelser",
@@ -12799,7 +12801,6 @@
     "needs_setup": "Brug »Opret Wazuh-brugere« igen for denne forbindelse: NeoDesk skal have tilladelser i Wazuh til pakkens nyere filer.",
     "restored": "NeoDesk gendannede de tidligere regel- og dekoderfiler.",
     "run_details": "Oplysninger om pakkehandlingen",
-    "script_docs": "Vejledning til installation med scriptet",
     "stage_baseline": "Kontrollerer den nuværende konfiguration",
     "stage_declare": "Kontrollerer listedeklarationer",
     "stage_load": "Indlæser ændrede regler",
@@ -12818,7 +12819,7 @@
     "stage_waiting": "På vent",
     "stage_waiting_for_you": "Afventer din handling",
     "stage_warnings": "Kontrollerer managerens advarsler",
-    "state_cluster": "Installér pakken manuelt på hovednoden i Wazuh-klyngen.",
+    "state_cluster": "Filerne er på Wazuh-klyngen. Genindlæs eller genstart hver node for at indlæse ændringen.",
     "state_failed": "Pakkehandlingen mislykkedes.",
     "state_installed": "Pakkeversion {version} er installeret.",
     "state_not_installed": "Pakken er ikke installeret.",
@@ -12830,7 +12831,13 @@
     "state_running": "En pakkehandling er i gang.",
     "state_unchanged": "Pakkeversion {version} er allerede installeret.",
     "state_update_available": "Version {version} er installeret. Version {shipped} er tilgængelig.",
-    "title": "Indholdspakke til Wazuh"
+    "title": "Indholdspakke til Wazuh",
+    "confirm_load_cluster": "Genindlæs eller genstart selv hver node i klyngen efter ændringen for at indlæse den.",
+    "node_loaded": "Indlæst",
+    "node_waiting": "Endnu ikke genstartet",
+    "node_unknown": "Status ukendt",
+    "confirm_loaded": "Alle noder har indlæst den",
+    "declare_lists_node": "Føj disse linjer til ruleset-afsnittet i /var/ossec/etc/ossec.conf på {node}, genstart noden, og installer igen."
   },
   "wazuh_policy": {
     "download": "Hent politik",
@@ -12944,11 +12951,11 @@
     "error_account_gone": "Intet ville køre: kontoen, som udrulningen kører som, findes ikke længere.",
     "error_account_no_fleet": "Intet ville køre: kontoen, som udrulningen kører som, må ikke administrere enheder.",
     "error_account_no_reach": "Intet ville køre: kontoen, som udrulningen kører som, er ikke medlem af forbindelsens organisation.",
-    "error_agents_sync_off": "Seneste kørsel gjorde intet: forbindelsens agentsynkronisering er slået fra.",
-    "error_connection_off": "Seneste kørsel gjorde intet: forbindelsen er slået fra.",
-    "error_no_fleet": "Seneste kørsel gjorde intet: denne server kan ikke sende opgaver til enheder.",
-    "error_version_above_manager": "Seneste kørsel gjorde intet: versionen er nyere end managerens.",
-    "error_wazuh_failed": "Seneste kørsel gjorde intet: Wazuh kunne ikke nås.",
+    "error_agents_sync_off": "Ingen enhed får en opgave: forbindelsens agentsynkronisering er slået fra.",
+    "error_connection_off": "Ingen enhed får en opgave: forbindelsen er slået fra.",
+    "error_no_fleet": "Ingen enhed får en opgave: denne server kan ikke sende opgaver til enheder.",
+    "error_version_above_manager": "Ingen enhed får en opgave: versionen er nyere end managerens.",
+    "error_wazuh_failed": "Ingen enhed får en opgave: Wazuh kunne ikke nås.",
     "filter": "Udrulning af agent",
     "groups": "Wazuh-grupper",
     "groups_hint": "Nye agenter kommer i disse grupper, adskilt med kommaer. Hver gruppe skal findes i Wazuh.",
@@ -13020,7 +13027,8 @@
     "version_hint": "Tom: managerens version. Aldrig nyere end managerens.",
     "wait_backoff": "Venter efter en mislykket installation, indtil {time}.",
     "wait_offline": "Venter på, at enheden kommer online.",
-    "wait_slots": "Venter på en ledig plads: 50 agentjob kører ad gangen."
+    "wait_slots": "Venter på en ledig plads: 50 agentjob kører ad gangen.",
+    "confirm_uncounted": "{scope}. {reason} Ændringen gælder, når det er løst."
   },
   "wazuh_state": {
     "apply_filters": "Anvend filtre",

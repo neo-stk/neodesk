@@ -633,7 +633,10 @@ def main():
     verify_correlation_scope(imported)
     validate_panels(indexer, imported, [heartbeat, *rows], refreshed)
     check_broken_ndjson(ndjson)
-    verify_browser(imported, dashboard, start, end)
+    alert = indexer.request(f"/{PATTERN}/_search", method="POST", body={
+        "size": 1, "query": ALERT_GROUP, "_source": ["id", "timestamp", "manager.name"], "sort": [{"timestamp": "asc"}],
+    })["hits"]["hits"][0]["_source"]
+    verify_browser(imported, dashboard, start, end, alert=alert)
 
     # Updating changes the recent panels from search to visualization.
     # Older saved searches can still be in the tenant when removing the pack.

@@ -137,6 +137,10 @@ func (s *Service) lookupRelease(ctx context.Context, tag string, bypassCache boo
 		return releaseFile{owner: owner, repo: repo, tag: gr.TagName, name: name}
 	}
 
+	// Both files are small and someone waits for the check: a download that
+	// trickles ends too, not only a silent one
+	ctx, cancel := context.WithTimeoutCause(ctx, s.gh.smallFiles, errSlow)
+	defer cancel()
 	manifestAsset, ok := assets["manifest.json"]
 	if !ok {
 		return nil, errNoManifest

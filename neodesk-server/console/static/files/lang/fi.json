@@ -522,7 +522,8 @@
     "window_last_at_most_31_days": "Ikkuna voi kestää enintään 31 päivää",
     "window_not_running": "Ikkuna ei ole käynnissä",
     "you_cannot_add_one_these_people": "Et voi lisätä yhtä näistä henkilöistä",
-    "you_cannot_write_person": "Et voi kirjoittaa tälle henkilölle"
+    "you_cannot_write_person": "Et voi kirjoittaa tälle henkilölle",
+    "wazuh_pack_nothing_waits": "Mikään sisältöpaketin muutos ei odota lataamista klusterissa."
   },
   "api_tokens": {
     "access": "Käyttö",
@@ -12631,7 +12632,8 @@
     "unlink_help": "Linkitys poistetaan. NeoDesk ei enää ehdota tätä paria ja hylkää saman laitteelta tai NeoDeskiltä saadun vahvistustiedon, kunnes tieto muuttuu. Laitteen ylläpidetyt Wazuh-kentät tyhjennetään viimeistään seuraavassa synkronoinnissa.",
     "unlink_named": "Poista agentin {agent} linkitys",
     "unlink_title": "Poistetaanko {name}:n linkitys laitteestaan?",
-    "unlinked": "Ei linkitetty"
+    "unlinked": "Ei linkitetty",
+    "preset_outdated": "Wazuh-agentti vanhentunut"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk-tapahtumista",
@@ -12799,7 +12801,6 @@
     "needs_setup": "Käytä toimintoa ”Luo Wazuh-käyttäjiä” uudelleen tälle yhteydelle: NeoDesk tarvitsee Wazuhissa oikeudet paketin uudempiin tiedostoihin.",
     "restored": "NeoDesk palautti aiemmat sääntö- ja dekooderitiedostot.",
     "run_details": "Pakettitoiminnon tiedot",
-    "script_docs": "Ohjeet asennuskomentosarjan käyttöön",
     "stage_baseline": "Tarkistetaan nykyisiä asetuksia",
     "stage_declare": "Tarkistetaan luettelomäärityksiä",
     "stage_load": "Ladataan muuttuneita sääntöjä",
@@ -12818,7 +12819,7 @@
     "stage_waiting": "Odottaa",
     "stage_waiting_for_you": "Odotetaan toimiasi",
     "stage_warnings": "Tarkistetaan hallintapalvelimen varoituksia",
-    "state_cluster": "Asenna paketti käsin Wazuh-klusterin pääsolmussa.",
+    "state_cluster": "Tiedostot ovat Wazuh-klusterissa. Lataa muutos lataamalla uudelleen tai käynnistämällä uudelleen jokainen solmu.",
     "state_failed": "Pakettitoiminto epäonnistui.",
     "state_installed": "Paketin versio {version} on asennettu.",
     "state_not_installed": "Pakettia ei ole asennettu.",
@@ -12830,7 +12831,13 @@
     "state_running": "Pakettitoiminto on käynnissä.",
     "state_unchanged": "Paketin versio {version} on jo asennettu.",
     "state_update_available": "Versio {version} on asennettu. Versio {shipped} on saatavilla.",
-    "title": "Wazuhin sisältöpaketti"
+    "title": "Wazuhin sisältöpaketti",
+    "confirm_load_cluster": "Lataa tai käynnistä muutoksen jälkeen itse uudelleen klusterin jokainen solmu, jotta muutos latautuu.",
+    "node_loaded": "Ladattu",
+    "node_waiting": "Ei vielä käynnistetty uudelleen",
+    "node_unknown": "Tila tuntematon",
+    "confirm_loaded": "Kaikki solmut ovat ladanneet sen",
+    "declare_lists_node": "Lisää nämä rivit tiedoston /var/ossec/etc/ossec.conf ruleset-osioon solmussa {node}, käynnistä solmu uudelleen ja asenna uudelleen."
   },
   "wazuh_policy": {
     "download": "Lataa käytäntö",
@@ -12944,11 +12951,11 @@
     "error_account_gone": "Mitään ei ajettaisi: tiliä, jona käyttöönotto toimii, ei ole enää olemassa.",
     "error_account_no_fleet": "Mitään ei ajettaisi: tili, jona käyttöönotto toimii, ei saa hallita laitteita.",
     "error_account_no_reach": "Mitään ei ajettaisi: tili, jona käyttöönotto toimii, ei ole yhteyden organisaation jäsen.",
-    "error_agents_sync_off": "Viimeisin ajo ei tehnyt mitään: yhteyden agenttien synkronointi on pois päältä.",
-    "error_connection_off": "Viimeisin ajo ei tehnyt mitään: yhteys on pois päältä.",
-    "error_no_fleet": "Viimeisin ajo ei tehnyt mitään: tämä palvelin ei voi lähettää tehtäviä laitteille.",
-    "error_version_above_manager": "Viimeisin ajo ei tehnyt mitään: versio on uudempi kuin managerin.",
-    "error_wazuh_failed": "Viimeisin ajo ei tehnyt mitään: Wazuhiin ei saatu yhteyttä.",
+    "error_agents_sync_off": "Mikään laite ei saa tehtävää: yhteyden agenttien synkronointi on pois päältä.",
+    "error_connection_off": "Mikään laite ei saa tehtävää: yhteys on pois päältä.",
+    "error_no_fleet": "Mikään laite ei saa tehtävää: tämä palvelin ei voi lähettää tehtäviä laitteille.",
+    "error_version_above_manager": "Mikään laite ei saa tehtävää: versio on uudempi kuin managerin.",
+    "error_wazuh_failed": "Mikään laite ei saa tehtävää: Wazuhiin ei saatu yhteyttä.",
     "filter": "Agentin käyttöönotto",
     "groups": "Wazuh-ryhmät",
     "groups_hint": "Uudet agentit liitetään näihin ryhmiin, pilkuilla erotettuina. Jokaisen ryhmän on oltava Wazuhissa.",
@@ -13020,7 +13027,8 @@
     "version_hint": "Tyhjä: managerin versio. Ei koskaan uudempi kuin managerin.",
     "wait_backoff": "Odottaa epäonnistuneen asennuksen jälkeen {time} asti.",
     "wait_offline": "Odottaa, että laite tulee verkkoon.",
-    "wait_slots": "Odottaa vapaata paikkaa: 50 agenttitehtävää on käynnissä kerrallaan."
+    "wait_slots": "Odottaa vapaata paikkaa: 50 agenttitehtävää on käynnissä kerrallaan.",
+    "confirm_uncounted": "{scope}. {reason} Muutos tulee voimaan, kun tämä on korjattu."
   },
   "wazuh_state": {
     "apply_filters": "Käytä suodattimia",
