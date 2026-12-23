@@ -81,6 +81,8 @@
      "data": {
       "allowed_operators": "",
       "org_id": "",
+      "org_mode": "",
+      "org_operators": [],
       "password_set": false,
       "peer_id": "900100018",
       "schedule_days": "",

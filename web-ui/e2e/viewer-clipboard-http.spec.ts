@@ -11,6 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
+import { pasteIntoField } from './clipboard.ts';
 import { UI } from './roles.ts';
 
 const MOCK_DEVICE = '900100012';
@@ -37,21 +38,6 @@ async function streaming(page: Page): Promise<boolean> {
 	await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1`);
 	await expect(page.locator('.session-panel.streaming')).toBeVisible({ timeout: 60_000 });
 	return !(await page.evaluate(() => isSecureContext));
-}
-
-/** This computer's clipboard as a paste into a text field shows it (the page can't read it on HTTP) */
-async function pasteIntoField(page: Page): Promise<string> {
-	await page.evaluate(() => {
-		const field = document.createElement('textarea');
-		field.id = 'paste-probe';
-		field.setAttribute('aria-label', 'paste probe');
-		document.body.append(field);
-		field.focus();
-	});
-	await page.keyboard.press('Control+KeyV');
-	const value = await page.locator('#paste-probe').inputValue();
-	await page.evaluate(() => document.getElementById('paste-probe')?.remove());
-	return value;
 }
 
 /** Puts text on this computer's clipboard the way a person would: select and Ctrl+C in a field */
@@ -100,10 +86,9 @@ test('plain HTTP: what the device copies after Ctrl+C here lands on this compute
 	});
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('Control+KeyC');
-	await expect(page.locator('[data-clipboard]')).toHaveAttribute('data-clipboard', 'on');
-	// The copy reached this computer within the key press's time (no "Copy here" waiting)
+	// The copy reached this computer within the key press's time: no "Copy here" waits in the bar
 	await page.waitForTimeout(400);
-	await expect(page.locator('[data-clipboard]')).toHaveAttribute('data-clipboard', 'on');
+	await expect(page.locator('[data-clipboard]')).toHaveCount(0);
 	expect(await pasteIntoField(page)).toBe('copied on the device over http');
 });
 
@@ -127,6 +112,6 @@ test('plain HTTP: a copy on the device the browser refuses to write waits, and C
 	await expect(button).toContainText('Copy here');
 	await page.evaluate(() => ((window as unknown as { refuseCopy: boolean }).refuseCopy = false));
 	await button.click();
-	await expect(button).toHaveAttribute('data-clipboard', 'on');
+	await expect(button).toHaveCount(0);
 	expect(await pasteIntoField(page)).toBe('copied later');
 });

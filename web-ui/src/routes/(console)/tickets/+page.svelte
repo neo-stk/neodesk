@@ -252,7 +252,7 @@
 			id: 'device',
 			label: t('tickets.device'),
 			cell: deviceCell,
-			sortValue: (x) => x.device_id,
+			sortValue: (x) => x.device_name || x.device_id,
 			class: 'col-device'
 		},
 		{
@@ -347,9 +347,10 @@
 
 {#snippet deviceCell(x: Ticket)}{#if x.device_id}{#if canOpenDevice}<Button
 				variant="link"
-				class="mono ticket-device"
-				onclick={() => openDevice(x.device_id)}>{x.device_id}</Button
-			>{:else}<span class="mono">{x.device_id}</span>{/if}{/if}{/snippet}
+				class="ticket-device{x.device_name ? '' : ' mono'}"
+				onclick={() => openDevice(x.device_id)}>{x.device_name || x.device_id}</Button
+			>{:else if x.device_name}{x.device_name}{:else}<span class="mono">{x.device_id}</span
+			>{/if}{#if x.device_name}<span class="cell-sub mono">{x.device_id}</span>{/if}{/if}{/snippet}
 
 {#snippet createdCell(x: Ticket)}{#if createdIsOld(x.created_at)}<Time
 			value={x.created_at}

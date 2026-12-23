@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
@@ -117,7 +118,7 @@ func (s *Server) handleClearOrgPeerCredential(w http.ResponseWriter, r *http.Req
 	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 }
 
-// GET /api/peers/{id}/connect-password: whether the device's organization
+// GET /api/peers/{id}/connect-password: whether an organization of the device
 // stored a connect password, and which organization; never the password.
 // The browser viewer signs in with the server's answer to the device's
 // question (connect_password_answer.go), and RustDesk desktop clients get
@@ -134,40 +135,42 @@ func (s *Server) handleGetPeerConnectPassword(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	orgID, err := s.db.GetDeviceOrgID(peerID)
+	orgIDs, err := s.db.DeviceOrgIDs(peerID)
 	if err != nil {
-		log.Printf("[org] GetDeviceOrgID error: %v", err)
-		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+		writeInternalError(w, err, "DeviceOrgIDs")
 		return
 	}
-	if orgID == "" {
+	if len(orgIDs) == 0 {
 		writeJSON(w, http.StatusNotFound, map[string]any{"password_set": false})
 		return
 	}
 
-	// Membership: the caller must belong to the device's organization,
-	// unless its role sees every organization and every device.
+	// Membership: the caller must belong to one of the device's
+	// organizations, unless its role sees every organization and every
+	// device, and learns only of its own organizations' passwords.
 	if !auth.IsServerLevel(role) {
-		allowed := false
-		for _, id := range s.resolveUserOrgIDsForAB(r) {
-			if id == orgID {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
+		own := s.resolveUserOrgIDsForAB(r)
+		orgIDs = slices.DeleteFunc(orgIDs, func(id string) bool { return !slices.Contains(own, id) })
+		if len(orgIDs) == 0 {
 			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
 			return
 		}
 	}
 
-	row, err := s.db.GetOrgPeerCredential(orgID, peerID)
-	if err != nil {
-		log.Printf("[org] GetOrgPeerCredential error: %v", err)
-		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
-		return
+	orgID := ""
+	for _, id := range orgIDs {
+		row, err := s.db.GetOrgPeerCredential(id, peerID)
+		if err != nil {
+			log.Printf("[org] GetOrgPeerCredential error: %v", err)
+			http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+			return
+		}
+		if row != nil && row.Ciphertext != "" {
+			orgID = id
+			break
+		}
 	}
-	if row == nil || row.Ciphertext == "" {
+	if orgID == "" {
 		writeJSON(w, http.StatusNotFound, map[string]any{"password_set": false})
 		return
 	}

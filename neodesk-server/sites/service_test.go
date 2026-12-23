@@ -22,10 +22,13 @@ type testStore struct {
 	folders map[string]int64
 }
 
-func (t *testStore) GetDeviceOrgID(id string) (string, error) {
+func (t *testStore) DeviceOrgIDs(id string) ([]string, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.orgs[id], nil
+	if t.orgs[id] == "" {
+		return nil, nil
+	}
+	return strings.Split(t.orgs[id], ","), nil
 }
 
 func (t *testStore) ListPanelDeviceFolderAssignments() (map[string]int64, error) {
@@ -688,5 +691,24 @@ func TestNodeForAddrAnswersOnlyWithThePairsOwnNodes(t *testing.T) {
 	}
 	if n, _, _, ok := f.svc.NodeForAddr("A1", lan1, "B2", lan2, shared); ok {
 		t.Fatalf("pair across organizations got node %s", n.ID)
+	}
+}
+
+// A device in several organizations is routed over the sites of the one it
+// shares with the other peer, and may be pinned to a site of any of them.
+func TestSiteRouteOverTheSharedOrganization(t *testing.T) {
+	f := newFixture(t)
+	s1 := f.site("org1", "one", "")
+	s2 := f.site("org2", "two", "", netSpec{"10.0.0.0/8", private})
+	f.node(s1.ID, "10.0.0.5:21117", "")
+	n2 := f.node(s2.ID, "10.0.0.6:21117", "")
+	f.device("A", "org1,org2")
+	f.device("B", "org2")
+	r := f.svc.Route("A", net.ParseIP("10.0.0.10"), "B", net.ParseIP("10.0.0.11"))
+	if r.Kind != Same || r.A.ID != n2.ID {
+		t.Errorf("route %+v; want the node of the organization both are in", r)
+	}
+	if err := f.svc.SetPin(db.SitePinDevice, "A", s2.ID); err != nil {
+		t.Errorf("pin to a site of its second organization: %v", err)
 	}
 }

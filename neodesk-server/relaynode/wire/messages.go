@@ -19,6 +19,7 @@ const (
 	TypePing      = "ping"       // C
 	TypePong      = "pong"       // N
 	TypeWake      = "wake"       // C, answered with ack
+	TypeRefused   = "refused"    // N
 )
 
 // Features a node names in its hello: what it can do beyond the protocol
@@ -248,6 +249,19 @@ type LegFailed struct {
 }
 
 func (LegFailed) Type() string { return TypeLegFailed }
+
+// Refused says the node's relay refused client connections from Addr:
+// Count of them since its last report about the address and the reason
+// (relay.SetRefusalReporter). Addr is "" for the ones past the addresses
+// the node keeps apart. The node bounds how many it sends. Central of an
+// older release ignores it.
+type Refused struct {
+	Addr   string `json:"addr,omitempty"`
+	Reason string `json:"reason"`
+	Count  int64  `json:"count"`
+}
+
+func (Refused) Type() string { return TypeRefused }
 
 // Ping asks for a Pong.
 type Ping struct{}

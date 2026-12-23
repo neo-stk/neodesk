@@ -291,8 +291,10 @@ const (
 	// SecurityRateLimited: an address went past the registration limit.
 	SecurityRateLimited = "rate_limited"
 	// SecurityRelayRefused: the relay refused a leg (reason no_server_key,
-	// connection_limit, unknown_session), or a relay node refused legs
-	// from other nodes (reason node_<wire reason>, data node_id, count and
-	// reported_by "node", no address: nodes count them without one).
+	// connection_limit, unknown_session). For a relay node, with data
+	// node_id, count and reported_by "node": a client connection it
+	// refused, for the same reasons and with the address, or legs from
+	// other nodes (reason node_<wire reason>, no address: nodes count
+	// these without one).
 	SecurityRelayRefused = "relay_refused"
 )

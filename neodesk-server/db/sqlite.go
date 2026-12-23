@@ -30,9 +30,11 @@ type SQLiteDB struct {
 	addressBooksByUserID atomic.Bool
 }
 
-// OpenSQLite opens or creates a SQLite database at the given path.
+// OpenSQLite opens or creates a SQLite database at the given path. Commits
+// don't wait for the disk (synchronous NORMAL), like the console's on the
+// same file.
 func OpenSQLite(path string) (*SQLiteDB, error) {
-	dsn := sqliteuri.File(path, "_journal_mode=WAL&_busy_timeout="+sqliteuri.BusyTimeout+"&_foreign_keys=ON&_txlock=immediate")
+	dsn := sqliteuri.File(path, "_journal_mode=WAL&_synchronous=NORMAL&_busy_timeout="+sqliteuri.BusyTimeout+"&_foreign_keys=ON&_txlock=immediate")
 	sqlDB, err := openSQLiteDB(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("db: failed to open SQLite %q: %w", path, err)
@@ -802,6 +804,8 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"fleet_workflow_runs", "event_id", `ALTER TABLE fleet_workflow_runs ADD COLUMN event_id TEXT NOT NULL DEFAULT ''`},
 		// shared address books: devices may add themselves (#487)
 		{"shared_address_books", "self_join", `ALTER TABLE shared_address_books ADD COLUMN self_join INTEGER NOT NULL DEFAULT 0`},
+		// help requests: every organization the device was in (#1026)
+		{"help_requests", "org_ids", `ALTER TABLE help_requests ADD COLUMN org_ids TEXT NOT NULL DEFAULT ''`},
 	}
 
 	for _, m := range columnMigrations {

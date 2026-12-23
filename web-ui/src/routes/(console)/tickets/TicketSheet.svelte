@@ -358,11 +358,13 @@
 <!-- The person at the computer, who opened the ticket or wrote in it from the app -->
 {#snippet atComputer(reporter: string)}<span class="at-computer">{computerName(reporter)}</span>{/snippet}
 
-{#snippet deviceValue(deviceId: string)}{#if !deviceId}<Empty />{:else if canOpenDevice}<Button
+{#snippet deviceValue(deviceId: string, name: string)}{@const text = name
+		? `${name} (${deviceId})`
+		: deviceId}{#if !deviceId}<Empty />{:else if canOpenDevice}<Button
 			variant="link"
-			class="mono ticket-device"
-			onclick={() => openDeviceFromSheet(deviceId)}>{deviceId}</Button
-		>{:else}<span class="mono">{deviceId}</span>{/if}{/snippet}
+			class="ticket-device{name ? '' : ' mono'}"
+			onclick={() => openDeviceFromSheet(deviceId)}>{text}</Button
+		>{:else}<span class={{ mono: !name }}>{text}</span>{/if}{/snippet}
 
 <Sheet {title} wide class="ticket-sheet" bind:element={sheetEl} {status} statusTone={statusKind} {onclose}>
 	{#snippet body()}
@@ -403,7 +405,7 @@
 						/>
 					</dd>
 					<dt>{t('tickets.device')}</dt>
-					<dd>{@render deviceValue(ticket.device_id)}</dd>
+					<dd>{@render deviceValue(ticket.device_id, ticket.device_name)}</dd>
 					{#if ticket.device_id && deviceValues.length}
 						<dt>{tf('customfields.device_fields', 'Device fields')}</dt>
 						<dd><FieldValues values={deviceValues} /></dd>

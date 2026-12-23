@@ -73,7 +73,11 @@ test('sessions stay connected on other pages and come back as they were', async 
 	// Mark the screen: the same element must come back, not a new connection
 	await screen(page).evaluate((el) => el.setAttribute('data-probe', 'kept'));
 	await openMenu(page);
-	await page.locator('.nav-drawer').getByRole('link', { name: 'Devices', exact: true }).click();
+	// The entry's name also says how many devices wait for approval
+	await page
+		.locator('.nav-drawer')
+		.getByRole('link', { name: /^Devices/ })
+		.click();
 	await expect(page).toHaveURL(/\/devices/);
 	await expect(viewer(page)).toBeHidden();
 	const strip = page.getByRole('navigation', { name: 'Open sessions' });
@@ -149,9 +153,13 @@ test('the remote screen keeps the console shortcuts, and F8 gives the keyboard b
 
 test('Open in new tab moves the session to the standalone viewer', async ({ page, context }) => {
 	await openSession(page, A);
+	await page
+		.getByRole('group', { name: 'Session controls' })
+		.getByRole('button', { name: 'More', exact: true })
+		.click();
 	const [tab] = await Promise.all([
 		context.waitForEvent('page'),
-		page.getByRole('button', { name: 'Open in new tab' }).click()
+		page.getByRole('menuitem', { name: 'Open in new tab' }).click()
 	]);
 	await expect(tab).toHaveURL(new RegExp(`/remote/${A}\\?standalone=1`));
 	await expect(tab.locator('.session-panel')).toBeVisible({ timeout: 60_000 });

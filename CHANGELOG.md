@@ -1,7 +1,11 @@
 ## [Unreleased]
 
 ### Added
+- A relay node reports the client connections it refuses with their address and the reason, as the server's own relay does. They go out as `security.relay_refused` with `reported_by` `node` (#888). Relay nodes need this version too.
 - Owners and admins of an organization define its device fields on the organization's page (Manage, People, Organizations, **Device fields**). They need **Edit device fields**, which technicians have; fields of the whole server and of other organizations stay with the server's admins (#983).
+
+### Changed
+- On SQLite, saves no longer wait for the disk while they block other saves, so a slow disk doesn't freeze the console. A power cut can lose the last seconds of saves but never damages the database (#1127).
 
 ---
 
@@ -1093,6 +1097,6 @@ Second release candidate, and the first as NeoDesk.
 [4.0.0-rc.2]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.1...v4.0.0-rc.2
 [4.0.0-rc.3]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.2...v4.0.0-rc.3
 [4.0.0]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.3...v4.0.0
-[4.1.0]: https://github.com/neo-stk/neodesk/compare/v4.0.1-dev.11...v4.1.0
+[4.1.0]: https://github.com/neo-stk/neodesk/compare/v4.0.0...v4.1.0
 [4.2.0]: https://github.com/neo-stk/neodesk/compare/v4.1.0...v4.2.0
 [4.2.1]: https://github.com/neo-stk/neodesk/compare/v4.2.0...v4.2.1

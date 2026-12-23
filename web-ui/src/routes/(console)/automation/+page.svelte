@@ -60,7 +60,7 @@
 		stateTone
 	} from '#lib/maintenance/model.ts';
 	import { recipientSummary } from '#lib/channels/model.ts';
-	import { readingText } from '#lib/automation/reading.ts';
+	import { builtInRuleName, readingText } from '#lib/automation/reading.ts';
 	import { ruleDescriptionText, ruleNameText } from '#lib/integrations/wazuh/alerts.ts';
 	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t, pluralKey, tn } from '#lib/i18n/i18n.svelte.ts';
@@ -303,9 +303,12 @@
 		void loadRules();
 	}
 
+	/** The name of an alert's rule; a built-in one's in the reader's language */
+	const alertRuleName = (a: Alert) => builtInRuleName(a.rule_type, t) || ruleNameText(a.rule_name);
+
 	function askMute(a: Alert) {
 		if (!a.rule_id || !a.device_id) return;
-		const name = ruleNameText(a.rule_name) || a.rule_id;
+		const name = alertRuleName(a) || a.rule_id;
 		snoozeAsk = {
 			question: snoozeQuestion('mute', t, { rule: name, device: a.device_id }),
 			rule: { id: a.rule_id, name },
@@ -483,7 +486,12 @@
 			class: 'col-time'
 		},
 		{ id: 'rule', label: t('automation.rule_name'), cell: alertRuleCell, sortValue: (a) => a.rule_name },
-		{ id: 'device', label: t('automation.device'), cell: alertDeviceCell, sortValue: (a) => a.device_id },
+		{
+			id: 'device',
+			label: t('automation.device'),
+			cell: alertDeviceCell,
+			sortValue: (a) => a.device_name || a.device_id
+		},
 		{ id: 'details', label: t('automation.details'), cell: alertDetailsCell, class: 'col-details' },
 		{
 			id: 'severity',
@@ -752,9 +760,11 @@
 
 <!-- Alerts -->
 {#snippet alertTimeCell(a: Alert)}<Time value={a.triggered_at} />{/snippet}
-{#snippet alertRuleCell(a: Alert)}{#if a.rule_name}{ruleNameText(a.rule_name)}{:else}<Empty />{/if}{/snippet}
-{#snippet alertDeviceCell(a: Alert)}{#if a.device_id}<ValueCopy value={a.device_id} />{:else}<Empty
+{#snippet alertRuleCell(a: Alert)}{@const name = alertRuleName(a)}{#if name}{name}{:else}<Empty
 		/>{/if}{/snippet}
+{#snippet alertDeviceCell(a: Alert)}{#if a.device_id && a.device_name}{a.device_name}<span class="cell-sub"
+			><ValueCopy value={a.device_id} /></span
+		>{:else if a.device_id}<ValueCopy value={a.device_id} />{:else}<Empty />{/if}{/snippet}
 {#snippet alertDetailsCell(a: Alert)}{@const reading = readingText(
 		a.reading,
 		t
@@ -784,7 +794,7 @@
 			onclick={() => void ack(a)}>{t('automation.acknowledge')}</Button
 		>{/if}{#if canEdit && a.rule_id && a.device_id}<MenuButton
 			kebab
-			label={t('maintenance.alert_actions', { name: ruleNameText(a.rule_name) || a.rule_id })}
+			label={t('maintenance.alert_actions', { name: alertRuleName(a) || a.rule_id })}
 			bind:open={
 				() => alertMenuFor === a.id,
 				(v) => (alertMenuFor = v ? a.id : alertMenuFor === a.id ? null : alertMenuFor)

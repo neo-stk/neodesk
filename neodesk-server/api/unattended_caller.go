@@ -107,15 +107,15 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 		refuse("no_account", 0)
 		return
 	}
-	orgID, err := s.db.GetDeviceOrgID(device)
-	if err != nil && !db.IsNoRows(err) {
-		log.Printf("[unattended] organization of %s: %v", device, err)
+	orgIDs, err := s.db.DeviceOrgIDs(device)
+	if err != nil {
+		log.Printf("[unattended] organizations of %s: %v", device, err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
 	// An organization policy that can't be read, or has another shape than
 	// the policy check stores, refuses: guessing could let everyone in
-	policies, err := s.orgPoliciesOf(orgID)
+	policies, err := s.policiesOfDevice(device, orgIDs)
 	if err != nil {
 		log.Printf("[unattended] organization policy of %s: %v", device, err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})

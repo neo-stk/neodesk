@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -197,11 +198,14 @@ func (s *Service) SetPin(kind, ref, siteID string) error {
 			return err
 		}
 		if kind == db.SitePinDevice {
-			org, err := s.db.GetDeviceOrgID(ref)
+			orgs, err := s.db.DeviceOrgIDs(ref)
 			if err != nil {
 				return err
 			}
-			if org != site.OrgID {
+			if len(orgs) == 0 {
+				orgs = []string{""}
+			}
+			if !slices.Contains(orgs, site.OrgID) {
 				return ErrOtherOrg
 			}
 		}

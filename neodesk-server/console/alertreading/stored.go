@@ -10,7 +10,8 @@ import (
 // JSON), so the summary mail of quiet hours and the Alerts tab can write
 // it in their reader's language later: kind "metric" with the measure,
 // comparison, value and threshold, or kind "date" with the field, the date
-// ("" for a restricted field), the days left and the rule's window.
+// ("" for a restricted field), the days left and the rule's window. The
+// kinds "wazuh" and "security" are described at their fields.
 type Stored struct {
 	Kind      string   `json:"kind"`
 	Metric    string   `json:"metric,omitempty"`
@@ -27,6 +28,17 @@ type Stored struct {
 	Level       *int   `json:"level,omitempty"`
 	Device      string `json:"device,omitempty"`
 	Description string `json:"description,omitempty"`
+	// Kind "security": what a security alert was about (new_device,
+	// join_request, failed_signin), how many there were and the first of
+	// them by name
+	About string   `json:"about,omitempty"`
+	Count *int     `json:"count,omitempty"`
+	Items []string `json:"items,omitempty"`
+}
+
+// Store is the security reading as alert_history keeps it.
+func (r SecurityReading) Store() string {
+	return encode(Stored{Kind: "security", About: r.About, Count: &r.Count, Items: r.Items})
 }
 
 // Store is the Wazuh reading as alert_history keeps it; "" for none.
@@ -93,6 +105,11 @@ func TextOf(stored string, say func(key string, pairs ...string) string, reader 
 			return "", false
 		}
 		return WazuhReading{Rule: s.WazuhRule, Level: *s.Level, Device: s.Device, Description: s.Description}.Text(say, reader)
+	case "security":
+		if s.About == "" || s.Count == nil {
+			return "", false
+		}
+		return SecurityReading{About: s.About, Count: *s.Count, Items: s.Items}.Text(say, reader)
 	}
 	return "", false
 }

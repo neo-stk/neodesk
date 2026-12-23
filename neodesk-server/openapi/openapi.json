@@ -1658,13 +1658,24 @@
                "string",
                "null"
               ],
-              "description": "The name of the alert's rule"
+              "description": "The name of the alert's rule; for a built-in rule in the console's default language"
+             },
+             "rule_type": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "description": "The rule's condition type; security_new_device, security_join_request and security_failed_signin are the built-in rules"
              },
              "device_id": {
               "type": [
                "string",
                "null"
               ]
+             },
+             "device_name": {
+              "type": "string",
+              "description": "The device's name now: its display name, else its host name. Left out for an alert without a device and a device without a name"
              },
              "severity": {
               "type": [
@@ -1711,7 +1722,7 @@
              },
              "reading": {
               "type": "object",
-              "description": "What the rule saw, for writing it in the reader's language: kind metric (metric, op, value, threshold) or date (field, date, empty for a restricted field, left, days). Left out for an alert without one, such as one written before readings were kept"
+              "description": "What the rule saw, for writing it in the reader's language: kind metric (metric, op, value, threshold) date (field, date, empty for a restricted field, left, days), wazuh (wazuh_rule, level, device, description) or security (about: new_device, join_request or failed_signin, count, and items, the first of them by name). Left out for an alert without one, such as one written before readings were kept"
              },
              "source": {
               "type": "string",
@@ -10500,7 +10511,14 @@
                  "description": "Only on servers with sites: how its site was found"
                 },
                 "site_org": {
-                 "description": "Only on servers with sites: its organization"
+                 "description": "Only on servers with sites: its organization, the first of several"
+                },
+                "site_orgs": {
+                 "type": "array",
+                 "items": {
+                  "type": "string"
+                 },
+                 "description": "Only on servers with sites: every organization it is in, one empty text for none; only their sites take its pin"
                 },
                 "via_node": {
                  "type": [
@@ -111658,7 +111676,7 @@
       }
      },
      "409": {
-      "description": "The device can't take the agent now; code: connection_off, os_unsupported, client_too_old, agent_not_managed, busy (an install waits or runs), manager_version_unknown, agent_name_taken, no_package, device_restricted, invalid_device_id (the connection doesn't see the device)",
+      "description": "The device can't take the agent now; code: connection_off, os_unsupported, client_too_old, agent_not_managed, busy (an install waits or runs), manager_version_unknown, agent_name_taken, no_package, device_restricted, invalid_device_id (the connection doesn't see the device); NeoDesk doesn't work with the manager's Wazuh version (code version_unsupported)",
       "content": {
        "application/json": {
         "schema": {
@@ -111814,7 +111832,7 @@
       }
      },
      "409": {
-      "description": "The connection is off (code connection_off); the device has no agent NeoDesk manages on the connection (code agent_not_managed); the agent is not connected (code agent_not_connected); it has the version wanted already (code up_to_date); Wazuh still works on its last upgrade (code busy)",
+      "description": "The connection is off (code connection_off); the device has no agent NeoDesk manages on the connection (code agent_not_managed); the agent is not connected (code agent_not_connected); it has the version wanted already (code up_to_date); Wazuh still works on its last upgrade (code busy); NeoDesk doesn't work with the manager's Wazuh version (code version_unsupported)",
       "content": {
        "application/json": {
         "schema": {
@@ -112126,7 +112144,7 @@
       }
      },
      "409": {
-      "description": "The connection is off (code connection_off); no agent is linked to the device (code no_linked_agent); NeoDesk manages it already (code managed_already); the device doesn't report the linked agent (code agent_not_reported); its NeoDesk client can't take the action (code client_too_old); its system has no agent package (code os_unsupported); it takes no fleet task (code device_restricted); a job of the device still waits or runs (code busy)",
+      "description": "The connection is off (code connection_off); no agent is linked to the device (code no_linked_agent); NeoDesk manages it already (code managed_already); the device doesn't report the linked agent (code agent_not_reported); its NeoDesk client can't take the action (code client_too_old); its system has no agent package (code os_unsupported); it takes no fleet task (code device_restricted); a job of the device still waits or runs (code busy); NeoDesk doesn't work with the manager's Wazuh version (code version_unsupported)",
       "content": {
        "application/json": {
         "schema": {
@@ -116604,11 +116622,11 @@
     "properties": {
      "from_ip": {
       "type": "string",
-      "description": "Address it came from; empty when none is known (a new device, a join request, a relay node's refusals, device tokens counted over many addresses)."
+      "description": "Address it came from; empty when none is known (a new device, a join request, a relay node's refusals of other nodes, device tokens counted over many addresses)."
      },
      "reason": {
       "type": "string",
-      "description": "More in a word. The central relay: no_server_key (a leg without the server's key), connection_limit, unknown_session. A relay node, for legs from other nodes, counted without the address: node_no_ticket, node_wrong_key, node_rate_limited, node_handshake, node_bad_frame. A summary of events the cap left out keeps their reason. Empty on the one summary of counts past the keys the cap tells apart, which can mix reasons.",
+      "description": "More in a word. The central relay, and a relay node for a client's connection: no_server_key (a leg without the server's key), connection_limit, unknown_session. A relay node, for legs from other nodes, counted without the address: node_no_ticket, node_wrong_key, node_rate_limited, node_handshake, node_bad_frame. A summary of events the cap left out keeps their reason. Empty on the one summary of counts past the keys the cap tells apart, which can mix reasons.",
       "enum": [
        "no_server_key",
        "connection_limit",
@@ -116627,11 +116645,11 @@
      },
      "count": {
       "type": "integer",
-      "description": "For a relay node's refusals: how many legs the node refused since its last report; left out for the central relay."
+      "description": "For a relay node's refusals: how many connections the node refused since its last report; left out for the central relay."
      },
      "suppressed": {
       "type": "integer",
-      "description": "Events of the same type, reason and address (an IPv6 address by its /64, a relay node by its ID) left out since the last one, by this server process; on a summary how many it sums up; left out when none were."
+      "description": "Events of the same type, reason and address (an IPv6 address by its /64, a relay node by its ID) left out since the last one, by this server process; on a summary how many it sums up; left out when none were. An event with a count adds that many."
      },
      "summary": {
       "type": "string",
@@ -116744,7 +116762,7 @@
      },
      "suppressed": {
       "type": "integer",
-      "description": "Events of the same type, reason and address (an IPv6 address by its /64, a relay node by its ID) left out since the last one, by this server process; on a summary how many it sums up; left out when none were."
+      "description": "Events of the same type, reason and address (an IPv6 address by its /64, a relay node by its ID) left out since the last one, by this server process; on a summary how many it sums up; left out when none were. An event with a count adds that many."
      },
      "summary": {
       "type": "string",
@@ -117695,7 +117713,21 @@
      },
      "org_id": {
       "type": "string",
-      "description": "The device's organization, empty for none"
+      "description": "The device's organization, empty for none; the first by id of several"
+     },
+     "org_mode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The connection mode its organizations' policies set, the strictest of several: ask_always, attended or unattended, empty for none, null when a policy can't be read or the account may not read the policies of all of them"
+     },
+     "org_operators": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The accounts its organizations' policies let connect without someone accepting, those every list names; empty for no such rule and when org_mode is null"
      },
      "unattended_access": {
       "type": "string",
@@ -127221,6 +127253,10 @@
        "null"
       ],
       "description": "The device the ticket is about; empty or null for none"
+     },
+     "device_name": {
+      "type": "string",
+      "description": "The device's name now: its display name, else its host name; only in the list and a ticket's own answer, left out for none"
      },
      "created_by": {
       "type": "string",

@@ -14,11 +14,13 @@ package recordings
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
@@ -174,7 +176,7 @@ func (h *handlers) refuse(w http.ResponseWriter, r *http.Request, err error) {
 // the rules need; ok false when it answered already.
 type target struct {
 	id, name, org string
-	groups        []string
+	orgs, groups  []string
 	object        *goapi.Object
 }
 
@@ -212,6 +214,15 @@ func (h *handlers) targetOf(ctx context.Context, id string, device *goapi.Object
 		t.org = device.Str("org_id")
 		if t.org == "" && !strings.HasPrefix(id, "rt_") {
 			t.org = h.orgOf(ctx, id)
+		}
+		// Its recordings are filed under the first; the rules of the
+		// others count too
+		for org := range devicefields.DeviceOrgs(ctx, h.d.Store, []string{id})[id] {
+			t.orgs = append(t.orgs, org)
+		}
+		slices.Sort(t.orgs)
+		if len(t.orgs) == 0 && t.org != "" {
+			t.orgs = []string{t.org}
 		}
 		for _, key := range []string{"display_name", "hostname", "name"} {
 			if v := device.Str(key); v != "" {
@@ -252,7 +263,7 @@ func (h *handlers) orgOf(ctx context.Context, id string) string {
 // switch "Allow session recording" (features.allow_recording) off wins:
 // the device's sessions are not recorded, whatever the rules say.
 func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved, bool, error) {
-	res, err := h.rec.Resolve(ctx, recordings.Target{DeviceID: t.id, OrgID: t.org, Groups: t.groups})
+	res, err := h.rec.Resolve(ctx, recordings.Target{DeviceID: t.id, OrgIDs: t.orgs, Groups: t.groups})
 	if err != nil {
 		return res, false, err
 	}

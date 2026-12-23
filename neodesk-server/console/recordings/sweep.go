@@ -67,7 +67,7 @@ func (s *Service) Sweep(ctx context.Context) (SweepResult, error) {
 		return out, err
 	}
 	for _, org := range orgs {
-		days := ResolveRules(rules, Target{OrgID: org}).RetentionDays
+		days := ResolveRules(rules, Target{OrgIDs: []string{org}}).RetentionDays
 		if days <= 0 {
 			continue
 		}
