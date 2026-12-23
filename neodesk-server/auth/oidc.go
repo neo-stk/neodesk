@@ -213,7 +213,18 @@ type OIDCProvider struct {
 	client   *http.Client
 	stop     chan struct{}
 	stopOnce sync.Once
+
+	// The last look at whether the provider answers (Available)
+	checkMu     sync.Mutex
+	checkedAt   time.Time
+	checking    bool
+	unreachable bool
+	// probe stands in for the request of a look in tests
+	probe func(ctx context.Context, url string) (status int, err error)
 }
+
+// oidcCheckInterval is how long a look at the provider counts.
+const oidcCheckInterval = time.Minute
 
 // NewOIDCProvider creates a new OIDC provider with the given configuration.
 // It keeps its sign-ins in progress in memory until SetKV.
@@ -292,6 +303,70 @@ func (p *OIDCProvider) IsEnabled() bool {
 	return p.config != nil && p.config.Enabled && p.config.ClientID != ""
 }
 
+// Available reports whether a sign-in through the provider can work: it is
+// enabled, its addresses are known and it answered when this server last
+// looked. It never waits for the provider: the last look counts until the
+// next one, in the background, is done. A browser that reaches a provider
+// this server can't reach doesn't help, since the server exchanges the code.
+func (p *OIDCProvider) Available() bool {
+	if p == nil || !p.IsEnabled() || p.getAuthEndpoint() == "" || p.getTokenEndpoint() == "" {
+		return false
+	}
+	p.checkMu.Lock()
+	defer p.checkMu.Unlock()
+	if !p.checking && (p.checkedAt.IsZero() || p.now().Sub(p.checkedAt) >= oidcCheckInterval) {
+		p.checking = true
+		go p.check()
+	}
+	return !p.unreachable
+}
+
+// check asks the provider's token address for any answer. A gateway's 502,
+// 503 or 504 in front of it is none.
+func (p *OIDCProvider) check() {
+	cfg := p.GetConfig()
+	address := p.getTokenEndpoint()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	probe := p.probe
+	if probe == nil {
+		probe = p.probeAddress
+	}
+	status, err := probe(ctx, address)
+	unreachable := err != nil ||
+		status == http.StatusBadGateway || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
+
+	p.checkMu.Lock()
+	defer p.checkMu.Unlock()
+	p.checking = false
+	if p.GetConfig() != cfg {
+		// Saved again meanwhile: the next Available looks at the new one
+		return
+	}
+	p.checkedAt = p.now()
+	if unreachable != p.unreachable {
+		p.unreachable = unreachable
+		if unreachable {
+			log.Printf("[OIDC] %s doesn't answer (status %d, %v). Desktop sign-in doesn't offer it until it does.", address, status, err)
+		} else {
+			log.Printf("[OIDC] %s answers again", address)
+		}
+	}
+}
+
+func (p *OIDCProvider) probeAddress(ctx context.Context, address string) (int, error) {
+	policy, err := newOIDCFetchPolicy(p.GetConfig().AllowedPrivateCIDRs)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := fetchValidatedHTTPGetWithPolicy(ctx, p.client, address, policy)
+	if err != nil {
+		return 0, err
+	}
+	resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
 // GetConfig returns a copy of the current OIDC config (thread-safe).
 func (p *OIDCProvider) GetConfig() OIDCConfig {
 	p.mu.RLock()
@@ -308,6 +383,9 @@ func (p *OIDCProvider) UpdateConfig(cfg *OIDCConfig) {
 	p.config = cfg
 	p.discovery = nil
 	p.mu.Unlock()
+	p.checkMu.Lock()
+	p.checkedAt, p.unreachable = time.Time{}, false
+	p.checkMu.Unlock()
 	if cfg.Enabled && cfg.AutoDiscovery && cfg.IssuerURL != "" {
 		go p.discover()
 	}
