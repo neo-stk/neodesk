@@ -230,6 +230,11 @@ type Server struct {
 	// (SetConsoleAddress); nil without one
 	consoleAddressMu sync.RWMutex
 	consoleAddress   func(host string) string
+	// consoleSignIn reports whether the console's page has a way to sign in
+	// without a password (SetConsoleSignIn); nil without a console
+	consoleSignIn func(ctx context.Context) bool
+	// providerAvailableFn stands in for OIDCProvider.Available in tests
+	providerAvailableFn func() bool
 	// signinLiveFn stands in for the relay's live sessions in tests
 	signinLiveFn func(uuid string) (relay.LivePair, bool)
 	httpSrv      *http.Server
