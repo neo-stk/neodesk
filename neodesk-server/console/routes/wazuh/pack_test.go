@@ -200,6 +200,15 @@ func TestThePackRoutes(t *testing.T) {
 		t.Errorf("manager files: %+v", st.ManagerFiles)
 	}
 
+	// A manager that is gone: why, not "Server error"
+	gone := packWazuh(t, false, nil)
+	id = connect(gone)
+	gone.Close()
+	if res := a.Do("GET", base+"/"+id+"/pack?live=true", ""); res.Status != http.StatusBadGateway ||
+		!strings.Contains(res.Body, `"wazuh_failed"`) || !strings.Contains(res.Body, "the connection was refused") {
+		t.Errorf("live, the manager gone: %d %s", res.Status, res.Body)
+	}
+
 	// An upload Wazuh refuses: failed and put back, Wazuh's error number
 	// and none of its words
 	id = connect(packWazuh(t, false, nil))
