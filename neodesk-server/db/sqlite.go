@@ -30,9 +30,11 @@ type SQLiteDB struct {
 	addressBooksByUserID atomic.Bool
 }
 
-// OpenSQLite opens or creates a SQLite database at the given path.
+// OpenSQLite opens or creates a SQLite database at the given path. Commits
+// don't wait for the disk (synchronous NORMAL), like the console's on the
+// same file.
 func OpenSQLite(path string) (*SQLiteDB, error) {
-	dsn := sqliteuri.File(path, "_journal_mode=WAL&_busy_timeout="+sqliteuri.BusyTimeout+"&_foreign_keys=ON&_txlock=immediate")
+	dsn := sqliteuri.File(path, "_journal_mode=WAL&_synchronous=NORMAL&_busy_timeout="+sqliteuri.BusyTimeout+"&_foreign_keys=ON&_txlock=immediate")
 	sqlDB, err := openSQLiteDB(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("db: failed to open SQLite %q: %w", path, err)
