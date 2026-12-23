@@ -1,0 +1,202 @@
+# Hybrid encryption
+
+How NeoDesk combines X25519 with ML-KEM-768, so traffic recorded today stays closed to someone who can break X25519 later. It covers remote sessions and the signal channel ([#729](https://github.com/neo-stk/neodesk/issues/729)), packets sealed for a device ([#730](https://github.com/neo-stk/neodesk/issues/730)) and heartbeats and API requests ([#731](https://github.com/neo-stk/neodesk/issues/731)). The server (`neodesk-server/crypto/hybrid`), the apps (hbb_common `src/hybrid.rs`) and the web viewer (`web-ui/src/lib/remote/client/hybrid.ts`) keep to this text. `neodesk-server/crypto/hybrid/testdata/hybrid_vectors.json` holds values for every layout below and one whole message of each kind; the copies in the other repositories are the same bytes.
+
+Every signature here is Ed25519. Someone who can forge one while a connection is made is out of scope until [#733](https://github.com/neo-stk/neodesk/issues/733).
+
+## The key exchange
+
+X-Wing, draft-connolly-cfrg-xwing-kem-10, which HPKE calls MLKEM768-X25519:
+
+    secret = SHA3-256(ss_mlkem || ss_x25519 || ct_x25519 || pk_x25519 || 5c 2e 2f 2f 5e 5c)
+
+| | Bytes | |
+|---|---|---|
+| Public key | 1216 | ML-KEM-768 encapsulation key (1184), X25519 key (32) |
+| Ciphertext | 1120 | ML-KEM-768 ciphertext (1088), X25519 key (32) |
+| Secret | 32 | |
+
+The X25519 key in it is never one that another version or purpose uses. Refused, each with an error: any other length, an ML-KEM key with a coefficient out of range (FIPS 203, 7.2), and an X25519 result of 32 zero bytes, which the draft allows.
+
+A changed ciphertext is no error. It gives another secret, so the data sealed under it doesn't open. Whoever finds that closes the connection or drops the message. Nobody tries again with a lower version.
+
+## Frames, keys and signatures
+
+A *frame* of a label and parts is the length of the label, the label, and then for each part its length and the part. Lengths are 32 bits little-endian. Numbers are 8 bytes little-endian (`u64`) or 4 (`u32`), IDs and other text are UTF-8, everything else is the raw bytes, never base64 or hex. In JSON, base64 is the standard alphabet with padding.
+
+- A **key** is BLAKE2b-256, keyed with the secret, over a frame.
+- A **signature** is Ed25519 over a frame, 64 bytes, detached.
+- A **box** is XSalsa20-Poly1305 (`crypto_secretbox`, tag first) under a key. Where the text gives no nonce it is 24 zero bytes: the key comes from a new ciphertext each time and seals one message.
+
+No two uses have the same label.
+
+## Sessions and the signal channel: version 2
+
+New protobuf fields, in NeoDesk's own range:
+
+| Message | Field |
+|---|---|
+| `IdPk`, `KxParams` | `bytes nd_kem_pk = 1001` |
+| `PublicKey`, `KeyExchange` | `bytes nd_kem_ct = 1001` |
+
+`kx_version`, `version` and everything else keep the values and rules of version 1. RustDesk owns those numbers, and whatever it calls 2 one day must not be taken for this. So neither side reads version 2 from a number:
+
+- A peer **offers** 2 when its signed message has an `nd_kem_pk` of 1216 bytes, else what its `kx_version` says, at most 1. An `nd_kem_pk` of another length ends the connection.
+- A connection **runs** 2 when the initiator sent an `nd_kem_ct`, else what it picked, at most 1. Without encryption it runs 0.
+
+A NeoDesk app reports the newest version it speaks in the `kx_version` of its sealed heartbeat, and there version 2 is the number 2.
+
+The minimum an admin sets (**Oldest key exchange**, `min_kx_version`) is compared with these two and with nothing else, in the server, the apps and the viewer. It is 0 by default. Minimum 1 keeps doing what it does today; 2 is new:
+
+| Connection | Minimum 1 | Minimum 2 |
+|---|---|---|
+| Session between two computers, direct or relayed | both sides refuse version 0 | both refuse 0 and 1 |
+| Session with a RustDesk app | from RustDesk 1.5.0 on | refused |
+| Session without encryption: direct IP access, or a controller that has no key for the device | refused, it runs 0. An installed NeoDesk app refuses it at minimum 0 too | refused |
+| Session of the web viewer | the viewer refuses a device that offers 0 | refuses 0 and 1 |
+| App to ID server over TCP, with the exchange | the server refuses requests over version 0, the app refuses nothing | the server refuses 0 and 1, the app refuses nothing |
+| App to ID server without the exchange: plain TCP, WebSocket, UDP | let in | let in |
+| The console's own connection to the ID server for the viewer | let in | let in |
+| Heartbeats and API requests | nothing changes | the app takes format 2 only, the server still opens format 1, which old apps need to get their update |
+| RDP, VNC, MeshCentral and CDAP devices | nothing changes | nothing changes |
+
+An app never refuses the ID server for its version, so a server put back to an older one stays reachable. Sessions and heartbeats are strict at 2, so before that step back the admin sets the minimum to 1 and waits until the computers have reported. The console says so next to the setting, and the documentation too.
+
+The exchange:
+
+1. The responder (the device in a session, the server on the signal channel) makes a new key pair for the connection and puts the public key into `nd_kem_pk` of the message it signs. It keeps sending everything version 1 needs.
+2. An initiator that knows version 2 and finds an `nd_kem_pk` checks the signature as in version 1, makes the ciphertext and sends it as `nd_kem_ct`. It leaves `asymmetric_value`, `symmetric_value`, `kx_version`, `keys` and `version` empty.
+3. The responder looks at `nd_kem_ct` first. With it, the other fields must be empty and the length must be 1120, or the connection ends. Without it, the rules of versions 0 and 1 apply, and then the minimum.
+
+The two keys, one per direction:
+
+| Label | Parts |
+|---|---|
+| `neodesk kx2 initiator` | signed bytes, `nd_kem_ct`, `u32` 2 |
+| `neodesk kx2 responder` | the same |
+
+*Signed bytes* are what the responder's signature covers, as received and not encoded again: for a session `SignedId.id` without its first 64 bytes, for the signal channel `KeyExchange.signed_params` without its first 64 bytes, so with the `rdkx-params` in front.
+
+The initiator seals with the first key and the responder with the second. Frames are numbered and sealed as in version 1: each direction counts from 1, and the nonce is the `u64` count and 16 zero bytes.
+
+**Peers that don't know version 2** ignore the new fields and run version 0 or 1 as before.
+
+**Between two peers that know it** nobody can take `nd_kem_pk` out of a session's identity without breaking the signature. An initiator that sees one never sends the version 1 key, so there is nothing to turn into a version 1 answer.
+
+**What this doesn't cover:**
+
+- On the signal channel a server's signed offer from before its update has no `nd_kem_pk` and carries no time. Someone who sits in between now can present such an offer, and the app runs version 1. With a quantum computer they could later read what went over that connection: who connected to whom, and tokens that have long expired. No setting stops that in the app, because reaching the server counts more. Sessions have no such gap as long as the device's old connection keys are gone.
+- WebSocket signal connections run no key exchange of their own. Over `wss://` TLS protects them, over `ws://` nothing does. The apps use `ws://` when the server is given as an IP address or its API address is not HTTPS.
+- Messages over UDP and direct IP sessions are not encrypted.
+
+## Heartbeats and API requests: format 2
+
+### The server's key
+
+`GET /api/telemetry/key?nonce=<32 random bytes, base64url without padding>`. An older server ignores the nonce. The answer has the fields of format 1 and these:
+
+| Field | |
+|---|---|
+| `kem_public_key` | base64, 1216 bytes |
+| `kem_signature` | base64, the server key's signature over the frame `neodesk telemetry2 key`, nonce, X25519 key (32 bytes, as in `public_key`), hybrid key (1216 bytes) |
+
+Without a valid nonce in the request both are left out. A server that has a hybrid key sets bit 255 of the X25519 key in `public_key`, always. X25519 ignores the bit and the signature of format 1 covers it. `key_id` stays what it is in format 1: the first 16 hex digits of SHA-256 of the X25519 key without that bit.
+
+The server keeps its hybrid keys like the ones of format 1, sealed with `.device_vault_key` and in no backup, but in a row of their own that an older version doesn't touch. They are renewed on the same schedule.
+
+The app makes a new nonce for each request, keeps the key for an hour and then:
+
+- An answer with a valid `kem_signature` over its nonce: it uses format 2 and remembers the time.
+- An answer with bit 255 set and no valid `kem_signature`: it refuses the answer.
+- Any other signed key: it is refused for 24 hours after the last valid `kem_signature` of this server (the server key in the app's settings), and always while the minimum in force is 2. Else the app uses format 1.
+- HTTP 404: the server has no key, as RustDesk Server Pro, unless this server signed one, in either format, within the last 24 hours. Then it is refused.
+- Anything else, such as another status or an answer that can't be read, is no answer. It never counts as a server without a key.
+
+With a refused answer, or none, the app has no key. It sends no API request that would have to be sealed, and of its heartbeat only the ID and the UUID, over HTTPS too. That keeps the computer online. It asks for the key again with the next heartbeat.
+
+The 24 hours count by the wall clock; a stored time in the future counts as none. A server put back to an older version loses sealed heartbeats for a day at most. At minimum 2 it loses them until the server is new again, so the minimum comes down to 1 first. Someone in between who drops the answers can bring that day about as well, but gains nothing readable from it.
+
+### Request
+
+A sealed API request keeps its method, path and headers. `X-NeoDesk-Envelope` is `1` for both formats, `X-NeoDesk-Device` the device ID, and the body `{"neodesk_envelope": {...}}`. A heartbeat has the envelope next to `id` and `uuid`, with `id` first.
+
+| Field | |
+|---|---|
+| `version` | 2 |
+| `device_id`, `sequence` | as in format 1. Both formats share one sequence per device |
+| `server_key_id` | SHA-256 of the 1216-byte key, 64 lower-case hex digits |
+| `kem_ciphertext` | base64, 1120 bytes, for the server's key |
+| `response_key` | base64, 1216 bytes, a key made for this request |
+| `ciphertext` | base64, the box |
+| `signature` | base64, the device key's signature |
+
+- Key: `neodesk telemetry2 request`, device ID, `u64` sequence, server key hash (32 bytes), method, path, authorization hash (32 bytes), `kem_ciphertext`, `response_key`
+- Signature: `neodesk telemetry2 request signed`, the same parts, then the box
+
+*Method* is in capitals. *Path* is what follows the server's address in the app's request, from `/api/` to the end of the query, as it is sent and without decoding: `/api/peers?current=1&pageSize=100`. The server takes it as it arrives. *Authorization hash* is SHA-256 of the value of the `Authorization` header, of no bytes when there is none. A heartbeat has the parts `POST`, `/api/heartbeat` and the hash of no bytes. So a sealed request runs only as the call it was made for, with the account it was made with.
+
+The server checks the signature first, then the sequence as in format 1. The app forgets the private half of `response_key` with the answer.
+
+### Answer
+
+`version` 2, `device_id`, `sequence` (the server's, in nanoseconds), `server_key_id` (the request's), `kem_ciphertext` (for `response_key`), `ciphertext`, `signature`. The content is the same as in format 1, for an API request with the status and body inside.
+
+- Key: `neodesk telemetry2 answer`, device ID, `u64` sequence, server key hash, `kem_ciphertext`, `response_key`
+- Signature, the server key's: `neodesk telemetry2 answer signed`, the same parts, then the box
+
+The app doesn't compare the answer's `sequence` with earlier ones. `response_key` opens one answer only, and a server clock that once ran ahead must not block the later ones.
+
+An app that sent format 2 takes an answer in format 2 only, and commands only from inside it. Every other answer means that the request was not delivered, as at a server put back to an older version or during an update of several servers. The app then forgets the server's key and fetches it again:
+
+- A heartbeat's content goes out again with the next one, results of commands included.
+- An API request has failed. The app repeats it once when the answer says `"telemetry_key_unknown": true`, because the server didn't run it then.
+
+A server answers with that field, unsealed, when it doesn't have the key or doesn't know the format. The app fetches the key on it at most once a minute.
+
+The update check a macOS root process makes through the device process stays on format 1: during an update the two can be different versions, and it holds nothing secret.
+
+### Sizes
+
+An empty request of format 2 has 3.5 kB, its answer 1.7 kB. The body limits of the client API port and the console's port have to allow for that before a server publishes its first hybrid key:
+
+| Request | Limit |
+|---|---|
+| Heartbeat with an envelope | 700,000 bytes, enough for 512,000 bytes of telemetry in either format |
+| Any other request with `X-NeoDesk-Envelope: 1` | the path's own limit, times 4/3, plus 4096 bytes, rounded up |
+| Requests without an envelope | as before |
+
+With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 6827 bytes, `/api/audit/file` 9558, and `GET /api/peers` 5462.
+
+### What stays open
+
+- An app that has not had an answer of this server for 24 hours can be given one from before the server's update.
+- Neither format seals the `Authorization` header, nor the calls for signing in, enrollment, system information and the address book. Over `http://` they can be read. Use HTTPS.
+
+## Packets for a device: format 2
+
+Saved sign-ins and device passwords.
+
+### The device's key
+
+The device makes one hybrid key pair and names it in every sealed heartbeat, by its hash: `"packet_key": {"format": 2, "sha256": "<64 hex digits of the 1216 bytes>"}`. When the server doesn't have that key it says so in its sealed answer, `"packet_key_wanted": true`, and the device's next heartbeat has the key as well: `"public_key": "<base64>"`. The server takes it when its hash is the one named. Only a heartbeat with a valid signature counts.
+
+- The server stores the key together with the Ed25519 key that signed that heartbeat, and uses it only while that is the device's key. A device registered again under the same ID starts without one.
+- The latest verified heartbeat decides. One without `packet_key` removes the stored key, one with another hash makes it unused, and the device gets format 1 until the server has the right one.
+- The server writes the key when it changes and not with every heartbeat.
+
+The device stores `01 || ML-KEM-768 decapsulation key (2400) || X25519 key (32)` where its Ed25519 secret key is. The first byte is the format of this storage. The ML-KEM key is the expanded one of FIPS 203, since the apps' library can't read a seed; its public half is bytes 1152 to 2335 of it, and SHA3-256 of that is bytes 2336 to 2367. When the app loads the key it checks that hash, and then encapsulates to the public key once and decapsulates with the private one, because the hash says nothing about the private half. When anything is wrong it makes a new pair.
+
+### The packet
+
+`kem_ciphertext (1120) || box`. The plaintext is the JSON of format 1 with `"v": 2`.
+
+- Saved sign-in: `neodesk packet2 signin`, device ID, the device's Ed25519 key (32), its hybrid key (1216), `kem_ciphertext`
+- Device password: `neodesk packet2 password`, the same parts
+
+Nothing in the bytes tells format 2 from format 1, so the way there does. The viewer asks the server for a saved sign-in with `"packet_formats": [1, 2]`, and the answer says `"packet_format": 2` or 1. A viewer that names no formats, such as a tab left open during an update, gets format 1. Format 2 goes to the device as the plugin request `nd.signin2`, answered with `nd.signin_result` as before. The heartbeat's answer names it: `"device_password": {"format": 2, "packet": "<base64>"}`. The checks of the plaintext are those of format 1.
+
+## Libraries
+
+- Server: `crypto/mlkem`, `crypto/ecdh` and `crypto/sha3` of Go's standard library.
+- Apps: aws-lc-rs. Its ML-KEM is mlkem-native, whose C code is proven memory-safe and whose x86-64 and AArch64 assembly is proven correct and constant-time. The apps use the library for TLS as well. The alternatives, RustCrypto's `ml-kem` and the `hpke` crate on top of it, have no outside audit.
+- Web viewer: `@noble/post-quantum`, 9 kB gzipped together with its hashes. It has no outside audit and promises no constant time. The viewer only makes ciphertexts, with random values it uses once. `mlkem` is as large and has no audit either.
