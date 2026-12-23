@@ -228,7 +228,7 @@ func (s *Server) StartEventWorkflows(ev WorkflowEvent) (WorkflowEventResult, err
 		// An organization's workflow starts on its own devices' alerts
 		// only, also when the device is in others too; an alert from
 		// another system (Source) stays with the organization it names
-		if wf.OrgID != "" && ev.OrgID != wf.OrgID && (ev.Source != "" || !slices.Contains(orgs, wf.OrgID)) {
+		if wf.OrgID != "" && ev.OrgID != wf.OrgID && (ev.Source != "" || ev.OrgID == "" || !slices.Contains(orgs, wf.OrgID)) {
 			continue
 		}
 		g, err := parseWorkflow(json.RawMessage(wf.Nodes), json.RawMessage(wf.Connections))

@@ -350,7 +350,6 @@ func (s *SQLiteDB) migrateSchema() error {
 			device_id TEXT NOT NULL,
 			hostname TEXT DEFAULT '',
 			org_id TEXT DEFAULT '',
-			org_ids TEXT NOT NULL DEFAULT '',
 			message TEXT DEFAULT '',
 			status TEXT DEFAULT 'pending',
 			handled_by TEXT DEFAULT '',

@@ -361,7 +361,6 @@ func (pg *PostgresDB) Migrate() error {
 			device_id  TEXT NOT NULL,
 			hostname   TEXT NOT NULL DEFAULT '',
 			org_id     TEXT NOT NULL DEFAULT '',
-			org_ids    TEXT NOT NULL DEFAULT '',
 			message    TEXT NOT NULL DEFAULT '',
 			status     TEXT NOT NULL DEFAULT 'pending',
 			handled_by TEXT NOT NULL DEFAULT '',
