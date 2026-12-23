@@ -236,13 +236,15 @@ command to run (`systemctl restart wazuh-manager`).
 `neodesk wazuh pack <connection>` shows the change as loaded once
 analysisd started after it.
 
-On Wazuh clusters, run `install.sh` on the master. The NeoDesk installer
-returns `cluster` before writing any files. On Wazuh 4.10.5 and 4.14.11,
-cluster synchronization reports whether custom files agree on disk and logtest
-uses the master's rules even when called through the worker's API.
-Wazuh 4.14.11 acknowledges a worker reload as soon as it queues the
-request. NeoDesk needs a way to confirm which rules each worker loaded
-before it can report a cluster install as complete ([#916](https://github.com/neo-stk/neodesk/issues/916)).
+On a Wazuh cluster NeoDesk puts the files on the master, waits until the
+workers have them and ends the run with `restart_needed`. Reload analysisd
+(4.13 and later) or restart the manager on every node. NeoDesk sees a
+node's restart by itself. Wazuh acknowledges a worker's reload when it
+queues the request, the worker reloads up to about ten seconds later, and
+Wazuh never says which rules a node runs. So wait a little and confirm a
+reload with `neodesk wazuh pack-loaded <connection>` or on the connection's
+page. Each node needs the `<list>` lines in its own `ossec.conf`; NeoDesk
+names the workers that lack one. `install.sh` on the master works too.
 
 | Who | What it changes on the manager |
 |---|---|

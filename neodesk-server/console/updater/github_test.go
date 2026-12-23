@@ -183,3 +183,36 @@ func TestDownloadLimitWithoutLength(t *testing.T) {
 		t.Errorf("at the limit: %d %v", n, err)
 	}
 }
+
+// tricklingBody sends a byte every few milliseconds and never ends.
+type tricklingBody struct{ ctx context.Context }
+
+func (b tricklingBody) Read(p []byte) (int, error) {
+	select {
+	case <-b.ctx.Done():
+		return 0, b.ctx.Err()
+	case <-time.After(5 * time.Millisecond):
+		p[0] = ' '
+		return 1, nil
+	}
+}
+
+func (tricklingBody) Close() error { return nil }
+
+// A manifest that comes a byte at a time never counts as silent; the check
+// ends all the same and says why (#1216).
+func TestAManifestThatTricklesEndsTheCheck(t *testing.T) {
+	in := newInstall(t)
+	in.gh.serve(newTestRelease("3.6.0", newCommit, BranchStable))
+	in.gh.on("GET https://github.com/neo-stk/neodesk/releases/download/v3.6.0/manifest.json", func(r *http.Request) *http.Response {
+		res := respond(200, "", nil)
+		res.Body, res.ContentLength = tricklingBody{r.Context()}, -1
+		return res
+	})
+	in.svc.gh.smallFiles = 50 * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if _, err := in.svc.Check(ctx); err == nil || !strings.Contains(err.Error(), "too slow") {
+		t.Errorf("check: %v", err)
+	}
+}

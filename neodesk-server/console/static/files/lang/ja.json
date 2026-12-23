@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "期間は最長 31 日までです",
     "window_not_running": "この期間は実行中ではありません",
     "you_cannot_add_one_these_people": "このうちの一人を追加できません",
-    "you_cannot_write_person": "このユーザーにはメッセージを送れません"
+    "you_cannot_write_person": "このユーザーにはメッセージを送れません",
+    "wazuh_pack_nothing_waits": "クラスターでの読み込みを待っているコンテンツパックの変更はありません。"
   },
   "api_tokens": {
     "access": "アクセス",
@@ -12623,7 +12624,8 @@
     "unlink_help": "リンクが解除されます。NeoDesk はこの組み合わせの提案を取りやめ、デバイスまたは NeoDesk から同じ証拠が届いても、証拠が変わるまで受け付けません。デバイスの管理対象 Wazuh フィールドは次回の同期までにクリアされます。",
     "unlink_named": "{agent} のリンクを解除",
     "unlink_title": "デバイスから {name} のリンクを解除しますか?",
-    "unlinked": "リンクされていません"
+    "unlinked": "リンクされていません",
+    "preset_outdated": "Wazuh エージェントが古い"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk のイベントに関するもの",
@@ -12791,7 +12793,6 @@
     "needs_setup": "この接続で「Wazuh ユーザーの作成」をもう一度使ってください。パックの新しいファイルのために、NeoDesk には Wazuh での権限が必要です。",
     "restored": "NeoDesk は以前のルールとデコーダーのファイルを復元しました。",
     "run_details": "パック処理の詳細",
-    "script_docs": "スクリプトを使用したインストール手順",
     "stage_baseline": "現在の設定を確認しています",
     "stage_declare": "リストの宣言を確認しています",
     "stage_load": "変更したルールを読み込んでいます",
@@ -12810,7 +12811,7 @@
     "stage_waiting": "待機中",
     "stage_waiting_for_you": "対応を待っています",
     "stage_warnings": "マネージャーの警告を確認しています",
-    "state_cluster": "Wazuh クラスターのマスターノードでパックを手動でインストールしてください。",
+    "state_cluster": "ファイルは Wazuh クラスターにあります。変更を読み込むには、すべてのノードを再読み込みまたは再起動してください。",
     "state_failed": "パックの処理に失敗しました。",
     "state_installed": "パックのバージョン {version} がインストールされています。",
     "state_not_installed": "パックはインストールされていません。",
@@ -12822,7 +12823,13 @@
     "state_running": "パックの処理を実行中です。",
     "state_unchanged": "パックのバージョン {version} はすでにインストールされています。",
     "state_update_available": "バージョン {version} がインストールされています。バージョン {shipped} が利用可能です。",
-    "title": "Wazuh コンテンツパック"
+    "title": "Wazuh コンテンツパック",
+    "confirm_load_cluster": "変更後、読み込むにはクラスターのすべてのノードを自分で再読み込みまたは再起動してください。",
+    "node_loaded": "読み込み済み",
+    "node_waiting": "まだ再起動していません",
+    "node_unknown": "状態不明",
+    "confirm_loaded": "すべてのノードが読み込みました",
+    "declare_lists_node": "{node} の /var/ossec/etc/ossec.conf の ruleset セクションにこれらの行を追加し、ノードを再起動してからもう一度インストールしてください。"
   },
   "wazuh_policy": {
     "download": "ポリシーをダウンロード",
@@ -12936,11 +12943,11 @@
     "error_account_gone": "何も実行されません: 展開の実行アカウントはもう存在しません。",
     "error_account_no_fleet": "何も実行されません: 展開の実行アカウントはデバイスを管理できません。",
     "error_account_no_reach": "何も実行されません: 展開の実行アカウントは接続の組織のメンバーではありません。",
-    "error_agents_sync_off": "前回の実行では何もしませんでした: 接続のエージェント同期がオフです。",
-    "error_connection_off": "前回の実行では何もしませんでした: 接続がオフです。",
-    "error_no_fleet": "前回の実行では何もしませんでした: このサーバーはデバイスにタスクを送れません。",
-    "error_version_above_manager": "前回の実行では何もしませんでした: バージョンがマネージャーより新しいです。",
-    "error_wazuh_failed": "前回の実行では何もしませんでした: Wazuh に接続できませんでした。",
+    "error_agents_sync_off": "どのデバイスにもタスクは送られません: 接続のエージェント同期がオフです。",
+    "error_connection_off": "どのデバイスにもタスクは送られません: 接続がオフです。",
+    "error_no_fleet": "どのデバイスにもタスクは送られません: このサーバーはデバイスにタスクを送れません。",
+    "error_version_above_manager": "どのデバイスにもタスクは送られません: バージョンがマネージャーより新しいです。",
+    "error_wazuh_failed": "どのデバイスにもタスクは送られません: Wazuh に接続できませんでした。",
     "filter": "エージェントの展開",
     "groups": "Wazuh グループ",
     "groups_hint": "新しいエージェントはこれらのグループに入ります。カンマで区切ります。各グループは Wazuh に存在している必要があります。",
@@ -13012,7 +13019,8 @@
     "version_hint": "空欄: マネージャーのバージョン。マネージャーより新しくはなりません。",
     "wait_backoff": "インストールに失敗したため、{time} まで待っています。",
     "wait_offline": "デバイスがオンラインになるのを待っています。",
-    "wait_slots": "空きを待っています: エージェントのジョブは同時に 50 件まで実行されます。"
+    "wait_slots": "空きを待っています: エージェントのジョブは同時に 50 件まで実行されます。",
+    "confirm_uncounted": "{scope}。{reason} これが解決すると変更が適用されます。"
   },
   "wazuh_state": {
     "apply_filters": "フィルターを適用",

@@ -220,8 +220,25 @@ func TestWazuhAgentRunEndsReachTheService(t *testing.T) {
 	jobs.mu.Lock()
 	got := append([]WazuhAgentRun(nil), jobs.answered...)
 	jobs.mu.Unlock()
-	if len(got) != 1 || got[0].RunID != runID || got[0].Status != db.FleetRunCancelled || got[0].Answer != "" {
+	if len(got) != 1 || got[0].RunID != runID || got[0].Status != db.FleetRunCancelled || got[0].Answer != "" || got[0].NotPickedUp {
 		t.Fatalf("after the cancel: %+v", got)
+	}
+	// A run whose device slept through its day is told apart from one the
+	// device started and never finished
+	_, runID, err = srv.QueueWazuhAgentTask("", "org-a", "PEERAAA1", "Install the Wazuh agent", json.RawMessage(wazuhTestJob))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := commandsNamed(t, srv.db, "PEERAAA1", fleetRunCommand)[0]
+	if err := srv.db.MarkTelemetryCommandRunning("PEERAAA1", command.ID, time.Now().Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	srv.sweepStaleFleetRuns()
+	jobs.mu.Lock()
+	got = append([]WazuhAgentRun(nil), jobs.answered...)
+	jobs.mu.Unlock()
+	if len(got) != 2 || got[1].RunID != runID || got[1].Status != db.FleetRunTimeout || !got[1].NotPickedUp {
+		t.Fatalf("after the timeout: %+v", got)
 	}
 	taskID, runID, err = srv.QueueWazuhAgentTask("", "org-a", "PEERBBB2", "Install the Wazuh agent", json.RawMessage(wazuhTestJob))
 	if err != nil {

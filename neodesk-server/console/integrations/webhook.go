@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -247,7 +246,17 @@ func (e *endpoints) Deliver(ctx context.Context, d *Delivery, ev Event) Attempt 
 	if e.s.sourcedOutOfScope(ctx, t, ev) {
 		return Attempt{Err: errSourcedOutOfScope, Final: true}
 	}
-	return e.s.send(ctx, t, d.ID, ev)
+	return e.s.send(ctx, t, d.ID, t.copyOf(ev))
+}
+
+// copyOf is the event as t gets it: a target of an organization reads
+// that organization only, also of a device that is in others too, and no
+// target reads that there are others.
+func (t *Target) copyOf(ev Event) Event {
+	if t.ScopeType == ScopeOrganization {
+		return ev.ForOrganization(t.ScopeID)
+	}
+	return ev.ForOrganization("")
 }
 
 // errAuditOutOfScope ends a delivery of an audit entry or sign-in to a
@@ -269,20 +278,21 @@ const errSourcedOutOfScope = "the event's device or organization no longer fits 
 // sourcedOutOfScope reports whether ev, an event from another system's
 // data (Source set), no longer fits t's scope as the delivery goes out:
 // the scope is read as it is now (the target's, and the organization of
-// the event's device, read again), and an event whose device moved to
-// another organization since it was queued goes to no scoped target. A
-// target of the whole console takes it.
+// the event's device, read again), and an event whose device left the
+// organization the event names since it was queued goes to no scoped
+// target. A target of the whole console takes it.
 func (s *Service) sourcedOutOfScope(ctx context.Context, t *Target, ev Event) bool {
 	if ev.Source == "" || t.ScopeType == ScopeAll {
 		return false
 	}
 	now := ev
 	if ev.Device != nil && ev.Device.ID != "" {
-		var org sql.NullString
-		err := s.o.DB.QueryRow(ctx, `SELECT MIN(org_id) FROM org_devices WHERE device_id = ?`, ev.Device.ID).Scan(&org)
+		var all, named int
+		err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(CASE WHEN org_id = ? THEN 1 ELSE 0 END), 0) FROM org_devices WHERE device_id = ?`,
+			ev.OrganizationID, ev.Device.ID).Scan(&all, &named)
 		switch {
 		case err == nil:
-			if org.String != ev.OrganizationID {
+			if ev.OrganizationID == "" && all > 0 || ev.OrganizationID != "" && named == 0 {
 				return true
 			}
 		case !missingTable(err):

@@ -331,6 +331,7 @@ and does not have the column. Existing rows get the column's default.
 | `add alert_rule_wazuh.actions` | `TEXT NOT NULL DEFAULT '[]'` | same | after `create alert_work` | after `create alert_work` | not in Node: the response actions a Wazuh alert rule takes on the alert's device, a JSON list |
 | `add alert_rule_wazuh.actions_by` | `TEXT NOT NULL DEFAULT ''` | same | after `alert_rule_wazuh.actions` | after `alert_rule_wazuh.actions` | not in Node: the account that saved the rule's actions last, whose permissions are checked at each raise |
 | `add remote_commands.fleet_task_id` | `INTEGER DEFAULT NULL` | same | last step | last step | not in Node: the fleet task a command of Alerts and automation went to its device as (#856); NULL for the commands from before, which waited for a route no client called |
+| `add alert_history.occurred_at` | `TEXT DEFAULT NULL` | `TIMESTAMPTZ DEFAULT NULL` | last step | last step | not in Node: when an alert from Wazuh happened that the reader found late, so its rule's cooldown counts from then; NULL for everything else |
 
 `users.disabled` marks an account that may not sign in and whose tokens are
 refused; the row and its history stay. Every account that is there when the

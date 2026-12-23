@@ -117,6 +117,8 @@ const alert = v.object({
 	id: count,
 	connection_id: text,
 	connection_name: text,
+	/** The connection's dashboard address, '' for none */
+	dashboard_url: v.optional(text, ''),
 	manager: text,
 	alert_id: text,
 	occurred_at: TimeMsOr0,

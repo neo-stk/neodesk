@@ -29,9 +29,9 @@ export HBBS_API_URL=http://127.0.0.1:21121/api NEODESK_API_URL=http://127.0.0.1:
 export ENCRYPTED_ONLY=1 SIGNAL_PORT=21116 SIGNAL_RATE_LIMIT_PER_IP=0 HOST=0.0.0.0 API_HOST=0.0.0.0
 export NTP_SERVERS=pool.ntp.org BILLING_MAX_CLOCK_SKEW_MS=2000 BILLING_REQUIRE_SYNCED_CLOCK=0 BILLING_TRUST_OS_NTP=Y
 export AGENT_BUILD_WORKER=off
-# No client release: the goldens of Add a computer expect none, and a
-# release of the client fork would otherwise reach the instance. GitHub
-# answers 404 for this tag, so the console says release_unavailable.
+# No client release: the goldens of Add a computer expect none. The stand-in
+# for GitHub answers 404 for this tag, so the console says
+# release_unavailable.
 export NEODESK_CLIENT_RELEASE_TAG=contract-no-release
 # No Companion release either: the console would import the newest one
 # from GitHub a minute after it starts, and the goldens expect none
@@ -81,6 +81,16 @@ trap stop TERM INT
 echo "127.0.0.1 pool.ntp.org" >> /etc/hosts
 /usr/local/bin/devseed ntp >"$LOGS/ntp.log" 2>&1 &
 pids+=($!)
+
+# GitHub's names point at this instance too: devseed answers the update
+# check with one release, so no suite waits for GitHub (#1216). The server
+# trusts the certificate devseed makes for this instance.
+echo "127.0.0.1 api.github.com github.com" >> /etc/hosts
+/usr/local/bin/devseed github --cert /tmp/github.pem >"$LOGS/github.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 1 100); do [ -s /tmp/github.pem ] && break; sleep 0.1; done
+[ -s /tmp/github.pem ] || { echo "[instance] the stand-in for GitHub did not start"; cat "$LOGS/github.log"; exit 1; }
+cat /tmp/github.pem >> /etc/ssl/certs/ca-certificates.crt
 
 (cd /opt/rustdesk && CONSOLE_PORT=5000 exec /usr/local/bin/neodesk-server -mode all -api-port 21121 -key-file /opt/rustdesk/id_ed25519) >"$LOGS/go.log" 2>&1 &
 pids+=($!)

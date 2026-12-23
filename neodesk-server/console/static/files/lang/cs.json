@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Okno může trvat nejvýše 31 dní",
     "window_not_running": "Okno neběží",
     "you_cannot_add_one_these_people": "Jednu z těchto osob nemůžeš přidat",
-    "you_cannot_write_person": "Této osobě nemůžeš psát"
+    "you_cannot_write_person": "Této osobě nemůžeš psát",
+    "wazuh_pack_nothing_waits": "Na načtení v clusteru nečeká žádná změna balíčku obsahu."
   },
   "api_tokens": {
     "access": "Přístup",
@@ -12696,7 +12697,8 @@
     "unlink_help": "Propojení se zruší. NeoDesk přestane tuto dvojici navrhovat a odmítne stejný doklad o propojení od zařízení nebo NeoDesku, dokud se nezmění. Pole Wazuh spravovaná pro zařízení se vyprázdní nejpozději při příští synchronizaci.",
     "unlink_named": "Zrušit propojení agenta {agent}",
     "unlink_title": "Odpojit {name} od jeho zařízení?",
-    "unlinked": "Odpojeno"
+    "unlinked": "Odpojeno",
+    "preset_outdated": "Agent Wazuh zastaralý"
   },
   "wazuh_alerts": {
     "about_neodesk": "O událostech NeoDesk",
@@ -12864,7 +12866,6 @@
     "needs_setup": "U tohoto připojení znovu použijte „Vytvořte uživatele Wazuh“: NeoDesk potřebuje ve Wazuhu oprávnění k novějším souborům balíčku.",
     "restored": "NeoDesk obnovil předchozí soubory pravidel a dekodérů.",
     "run_details": "Podrobnosti o operaci s balíčkem",
-    "script_docs": "Pokyny k instalaci pomocí skriptu",
     "stage_baseline": "Kontrola současné konfigurace",
     "stage_declare": "Kontrola deklarací seznamů",
     "stage_load": "Načítání změněných pravidel",
@@ -12883,7 +12884,7 @@
     "stage_waiting": "Čeká",
     "stage_waiting_for_you": "Čeká na váš zásah",
     "stage_warnings": "Kontrola upozornění správce",
-    "state_cluster": "Nainstalujte balíček ručně na hlavním uzlu clusteru Wazuh.",
+    "state_cluster": "Soubory jsou v clusteru Wazuh. Znovu načti nebo restartuj každý uzel, aby se změna načetla.",
     "state_failed": "Operace s balíčkem se nezdařila.",
     "state_installed": "Je nainstalována verze balíčku {version}.",
     "state_not_installed": "Balíček není nainstalovaný.",
@@ -12895,7 +12896,13 @@
     "state_running": "Probíhá operace s balíčkem.",
     "state_unchanged": "Verze balíčku {version} je už nainstalována.",
     "state_update_available": "Verze {version} je nainstalovaná. Je dostupná verze {shipped}.",
-    "title": "Balíček obsahu pro Wazuh"
+    "title": "Balíček obsahu pro Wazuh",
+    "confirm_load_cluster": "Po změně sám znovu načti nebo restartuj každý uzel clusteru, aby se načetla.",
+    "node_loaded": "Načteno",
+    "node_waiting": "Zatím nerestartováno",
+    "node_unknown": "Stav neznámý",
+    "confirm_loaded": "Všechny uzly změnu načetly",
+    "declare_lists_node": "Přidej tyto řádky do sekce ruleset v /var/ossec/etc/ossec.conf na {node}, restartuj uzel a nainstaluj znovu."
   },
   "wazuh_policy": {
     "download": "Stáhnout zásadu",
@@ -13009,11 +13016,11 @@
     "error_account_gone": "Nic by neběželo: účet, pod kterým zavádění běží, už neexistuje.",
     "error_account_no_fleet": "Nic by neběželo: účet, pod kterým zavádění běží, nesmí spravovat zařízení.",
     "error_account_no_reach": "Nic by neběželo: účet, pod kterým zavádění běží, není členem organizace připojení.",
-    "error_agents_sync_off": "Poslední běh nic neudělal: synchronizace agentů tohoto připojení je vypnutá.",
-    "error_connection_off": "Poslední běh nic neudělal: připojení je vypnuté.",
-    "error_no_fleet": "Poslední běh nic neudělal: tento server neumí posílat úlohy zařízením.",
-    "error_version_above_manager": "Poslední běh nic neudělal: verze je novější než verze manažera.",
-    "error_wazuh_failed": "Poslední běh nic neudělal: Wazuh nebyl dostupný.",
+    "error_agents_sync_off": "Žádné zařízení nedostane úkol: synchronizace agentů tohoto připojení je vypnutá.",
+    "error_connection_off": "Žádné zařízení nedostane úkol: připojení je vypnuté.",
+    "error_no_fleet": "Žádné zařízení nedostane úkol: tento server neumí posílat úlohy zařízením.",
+    "error_version_above_manager": "Žádné zařízení nedostane úkol: verze je novější než verze manažera.",
+    "error_wazuh_failed": "Žádné zařízení nedostane úkol: Wazuh nebyl dostupný.",
     "filter": "Zavádění agenta",
     "groups": "Skupiny Wazuh",
     "groups_hint": "Noví agenti se přidají do těchto skupin, oddělených čárkami. Každá skupina musí ve Wazuh existovat.",
@@ -13085,7 +13092,8 @@
     "version_hint": "Prázdné: verze manažera. Nikdy novější než verze manažera.",
     "wait_backoff": "Čeká po neúspěšné instalaci, do {time}.",
     "wait_offline": "Čeká, až bude zařízení online.",
-    "wait_slots": "Čeká na volné místo: najednou běží 50 úloh agenta."
+    "wait_slots": "Čeká na volné místo: najednou běží 50 úloh agenta.",
+    "confirm_uncounted": "{scope}. {reason} Změna se projeví, až se to vyřeší."
   },
   "wazuh_state": {
     "apply_filters": "Použít filtry",

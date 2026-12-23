@@ -514,7 +514,8 @@
         "window_last_at_most_31_days": "A window can last at most 31 days",
         "window_not_running": "The window is not running",
         "you_cannot_add_one_these_people": "You can't add one of these people",
-        "you_cannot_write_person": "You can't write to that person"
+        "you_cannot_write_person": "You can't write to that person",
+        "wazuh_pack_nothing_waits": "No change of the content pack waits to be loaded on a cluster."
     },
     "api_tokens": {
         "access": "Access",
@@ -12623,7 +12624,8 @@
         "unlink_help": "The link ends. NeoDesk stops suggesting this pair and refuses the same proof from the device or NeoDesk until the proof changes. The device’s kept Wazuh fields are cleared by the next sync.",
         "unlink_named": "Unlink {agent}",
         "unlink_title": "Unlink {name} from its device?",
-        "unlinked": "Unlinked"
+        "unlinked": "Unlinked",
+        "preset_outdated": "Wazuh agent outdated"
     },
     "wazuh_alerts": {
         "about_neodesk": "About NeoDesk events",
@@ -12791,7 +12793,6 @@
         "needs_setup": "Use “Create Wazuh users” on this connection again: NeoDesk needs permissions in Wazuh for the pack's newer files.",
         "restored": "NeoDesk restored the previous rule and decoder files.",
         "run_details": "Pack operation details",
-        "script_docs": "Script installation instructions",
         "stage_baseline": "Checking the current configuration",
         "stage_declare": "Checking list declarations",
         "stage_load": "Loading the changed rules",
@@ -12810,7 +12811,7 @@
         "stage_waiting": "Waiting",
         "stage_waiting_for_you": "Waiting for you",
         "stage_warnings": "Checking the manager’s warnings",
-        "state_cluster": "Install the pack by hand on the Wazuh cluster master.",
+        "state_cluster": "The files are on the Wazuh cluster. Reload or restart every node to load the change.",
         "state_failed": "The pack operation failed.",
         "state_installed": "Pack version {version} is installed.",
         "state_not_installed": "The pack is not installed.",
@@ -12822,7 +12823,13 @@
         "state_running": "A pack operation is in progress.",
         "state_unchanged": "Pack version {version} is already installed.",
         "state_update_available": "Version {version} is installed. Version {shipped} is available.",
-        "title": "Wazuh content pack"
+        "title": "Wazuh content pack",
+        "confirm_load_cluster": "After the change, reload or restart every node of the cluster yourself to load it.",
+        "node_loaded": "Loaded",
+        "node_waiting": "Not restarted yet",
+        "node_unknown": "State unknown",
+        "confirm_loaded": "Every node has loaded it",
+        "declare_lists_node": "Add these lines to the ruleset section of /var/ossec/etc/ossec.conf on {node}, restart the node, then install again."
     },
     "wazuh_policy": {
         "download": "Download policy",
@@ -12936,11 +12943,11 @@
         "error_account_gone": "Nothing would run: the account the rollout runs as no longer exists.",
         "error_account_no_fleet": "Nothing would run: the account the rollout runs as can't manage devices.",
         "error_account_no_reach": "Nothing would run: the account the rollout runs as is not a member of the connection's organization.",
-        "error_agents_sync_off": "The last run did nothing: the connection's agent sync is off.",
-        "error_connection_off": "The last run did nothing: the connection is off.",
-        "error_no_fleet": "The last run did nothing: this server can't send tasks to devices.",
-        "error_version_above_manager": "The last run did nothing: the version is newer than the manager's.",
-        "error_wazuh_failed": "The last run did nothing: Wazuh couldn't be reached.",
+        "error_agents_sync_off": "No device gets a task: the connection's agent sync is off.",
+        "error_connection_off": "No device gets a task: the connection is off.",
+        "error_no_fleet": "No device gets a task: this server can't send tasks to devices.",
+        "error_version_above_manager": "No device gets a task: the version is newer than the manager's.",
+        "error_wazuh_failed": "No device gets a task: Wazuh couldn't be reached.",
         "filter": "Agent rollout",
         "groups": "Wazuh groups",
         "groups_hint": "New agents join these groups, separated by commas. Each group must exist in Wazuh.",
@@ -13012,7 +13019,8 @@
         "version_hint": "Empty: the manager's version. Never newer than the manager's.",
         "wait_backoff": "Waits after a failed install, until {time}.",
         "wait_offline": "Waits for the device to come online.",
-        "wait_slots": "Waits for a free slot: 50 agent jobs run at a time."
+        "wait_slots": "Waits for a free slot: 50 agent jobs run at a time.",
+        "confirm_uncounted": "{scope}. {reason} The change applies once that is fixed."
     },
     "wazuh_state": {
         "apply_filters": "Apply filters",

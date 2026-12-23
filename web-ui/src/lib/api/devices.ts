@@ -36,7 +36,7 @@ export const DeviceGroupRow = v.looseObject({
 });
 export type DeviceGroupRow = v.InferOutput<typeof DeviceGroupRow>;
 
-export const wazuhAgentPresets = ['no_agent', 'disconnected', 'critical'] as const;
+export const wazuhAgentPresets = ['no_agent', 'disconnected', 'outdated', 'critical'] as const;
 export type WazuhAgentPreset = (typeof wazuhAgentPresets)[number];
 
 export const Device = v.looseObject({
@@ -100,7 +100,9 @@ export const Device = v.looseObject({
 	fields: v.optional(v.nullable(v.record(v.string(), v.unknown()))),
 	wazuh_agent_presets: v.optional(v.array(v.picklist(wazuhAgentPresets))),
 	/** Its state in the Wazuh agent rollouts that select it; only for accounts that see security data */
-	wazuh_rollout_state: v.optional(v.string())
+	wazuh_rollout_state: v.optional(v.string()),
+	/** Its state in each of them, by connection */
+	wazuh_rollout_states: v.optional(v.record(v.string(), v.string()))
 });
 export type Device = v.InferOutput<typeof Device>;
 
@@ -123,6 +125,7 @@ export const DeviceList = wrapped(
 		devices: v.array(v.pipe(Device, v.transform(listedDevice))),
 		total: v.optional(v.number()),
 		wazuh_agent_presets: v.optional(v.boolean()),
+		wazuh_outdated_preset: v.optional(v.boolean()),
 		wazuh_critical_preset: v.optional(v.boolean()),
 		/** Some device carries wazuh_rollout_state */
 		wazuh_rollout: v.optional(v.boolean())

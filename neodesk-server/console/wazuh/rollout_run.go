@@ -118,7 +118,7 @@ var retryNextRun = map[string]bool{"busy": true, CodeRegistrationPending: true}
 // someone else manages, not a device that didn't come online, not a
 // person's cancel.
 func failureCounts(code string) bool {
-	return backoffCounts(code) && code != "not_picked_up" && code != "cancelled"
+	return backoffCounts(code) && code != RunNotPickedUp && code != "cancelled"
 }
 
 // notQueueable are the refusals of a device the install can't serve at
@@ -390,11 +390,12 @@ func (s *Service) RunRollouts(ctx context.Context) {
 }
 
 // RolloutsDue runs each running rollout whose last run is RolloutEvery or
-// longer ago.
+// longer ago. A last run in the future was written by a clock that ran
+// ahead: it holds nothing back.
 func (s *Service) RolloutsDue(ctx context.Context) {
 	now := s.o.Now().UnixMilli()
-	rows, err := s.o.DB.Query(ctx, `SELECT connection_id FROM wazuh_rollouts WHERE state = ? AND last_run_ms <= ? ORDER BY connection_id`,
-		RolloutRunning, now-RolloutEvery.Milliseconds())
+	rows, err := s.o.DB.Query(ctx, `SELECT connection_id FROM wazuh_rollouts WHERE state = ? AND (last_run_ms <= ? OR last_run_ms > ?)
+		ORDER BY connection_id`, RolloutRunning, now-RolloutEvery.Milliseconds(), now)
 	if err != nil {
 		return
 	}
@@ -622,23 +623,23 @@ func (s *Service) planRollout(ctx context.Context, c *Connection, r *Rollout, dr
 		targets = append(targets, upgradeTarget{agent: byDevice[v.DeviceID].Agent, device: v.DeviceID, orgID: v.OrgID})
 	}
 	if !dry && len(targets) > 0 {
-		failed, err := s.upgradeAgents(ctx, c, cl, want, targets, "", r.wave)
+		ended, err := s.upgradeAgents(ctx, c, cl, want, targets, "", r.wave)
 		for _, i := range order {
 			v := &verdicts[i]
 			if v.Action != "upgrade" {
 				continue
 			}
-			code, refused := failed[v.AgentID]
+			code, done := ended[v.AgentID]
 			switch {
-			case err != nil && !refused:
+			case err != nil && !done:
 				v.Reason = "wazuh_failed"
-			case refused:
+			case code != "":
 				v.State, v.Reason = AgentFailed, code
 			default:
 				v.State, v.Reason = AgentInstalling, "upgrade"
 			}
 			for q := range plan.Queue {
-				if plan.Queue[q].DeviceID == v.DeviceID && refused {
+				if plan.Queue[q].DeviceID == v.DeviceID && code != "" {
 					plan.Queue[q].Code = code
 				}
 			}

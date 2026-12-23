@@ -26,14 +26,13 @@ import (
 // Wazuh's checksum files (4.x/checksums/wazuh/<version>/<file>.sha512),
 // for the deb packages from Wazuh's apt index
 // (4.x/apt/dists/stable/main/binary-<arch>/Packages.gz), which is what
-// apt itself checks a package against. Measured on 2026-12-06: the
-// checksum files of the 4.10.5 deb (amd64) and rpm (x86_64) don't match
-// the packages Wazuh serves since it uploaded them again on 2026-11-25;
-// the apt index matches the deb. The checksum files of the 4.10.5 macOS
-// packages (intel64, arm64) don't match the files Wazuh serves either
-// (measured on 2026-12-08), and macOS has no index to read instead: those
-// two are left out of the table (unmatchedPackages), so a Mac on a 4.10.5
-// manager is told there is no package rather than failing its download.
+// apt itself checks a package against. The checksum files of the 4.10.5
+// rpm and macOS packages don't match the files Wazuh serves since it
+// uploaded them again (measured on 2026-12-23), and there is no other
+// SHA-512 to read: Wazuh's yum index has a SHA-256 only, macOS has no
+// index. Those four are left out of the table (unmatchedPackages), so a
+// device that needs one on a 4.10.5 manager is told there is no package
+// rather than failing its download. The apt index matches the deb.
 // A package whose hash the server could not read is not named, and the
 // device can't install that version.
 //
@@ -92,7 +91,8 @@ type packageFile struct {
 
 // unmatchedPackages are the files whose checksum file on packages.wazuh.com
 // doesn't match the file Wazuh serves, with no other source of a hash.
-var unmatchedPackages = map[string]bool{"wazuh-agent-4.10.5-1.intel64.pkg": true, "wazuh-agent-4.10.5-1.arm64.pkg": true}
+var unmatchedPackages = map[string]bool{"wazuh-agent-4.10.5-1.intel64.pkg": true, "wazuh-agent-4.10.5-1.arm64.pkg": true,
+	"wazuh-agent-4.10.5-1.x86_64.rpm": true, "wazuh-agent-4.10.5-1.aarch64.rpm": true}
 
 // packageFiles are the agent packages of version v NeoDesk installs: the
 // MSI for Windows (32-bit, for both architectures), the pkg for macOS on

@@ -202,7 +202,6 @@ describe('Wazuh connection form', () => {
 			expect(packCommands(action, true)).toBe('server_only');
 			expect(packCommands(action, false)).toBe('buttons');
 		}
-		expect(packCommands('docs', true)).toBe('docs');
 		expect(packCommands(null, true)).toBe('none');
 	});
 

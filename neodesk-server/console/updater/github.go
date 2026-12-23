@@ -25,6 +25,9 @@ const (
 	apiTimeout = 15 * time.Second
 	// idleTimeout ends a download that has been silent this long.
 	idleTimeout = 30 * time.Second
+	// smallFilesTimeout limits the download of a release's manifest and
+	// signature together.
+	smallFilesTimeout = 30 * time.Second
 	// maxAPIBytes caps an answer of the API.
 	maxAPIBytes = 8 << 20
 )
@@ -70,6 +73,8 @@ type githubClient struct {
 	token     string
 	cacheTTL  time.Duration
 	now       func() time.Time
+	// smallFiles is smallFilesTimeout; tests shorten it.
+	smallFiles time.Duration
 
 	mu    sync.Mutex
 	cache map[string]cached
@@ -196,8 +201,8 @@ func (g *githubClient) download(ctx context.Context, address string, want releas
 	for redirects := 0; ; redirects++ {
 		res, err := g.send(ctx, target, "application/octet-stream", false)
 		if err != nil {
-			if cause := context.Cause(ctx); errors.Is(cause, errIdle) {
-				return 0, fmt.Errorf("download %s: %w", want.name, errIdle)
+			if cause := context.Cause(ctx); errors.Is(cause, errIdle) || errors.Is(cause, errSlow) {
+				return 0, fmt.Errorf("download %s: %w", want.name, cause)
 			}
 			return 0, fmt.Errorf("download %s: %w", want.name, err)
 		}
@@ -225,8 +230,8 @@ func (g *githubClient) download(ctx context.Context, address string, want releas
 		defer timer.Stop()
 		n, err := copyLimited(w, res.Body, limit, func() { timer.Reset(idleTimeout) })
 		if err != nil {
-			if cause := context.Cause(ctx); errors.Is(cause, errIdle) {
-				return n, fmt.Errorf("download %s: %w", want.name, errIdle)
+			if cause := context.Cause(ctx); errors.Is(cause, errIdle) || errors.Is(cause, errSlow) {
+				return n, fmt.Errorf("download %s: %w", want.name, cause)
 			}
 			return n, fmt.Errorf("download %s: %w", want.name, err)
 		}
@@ -235,6 +240,9 @@ func (g *githubClient) download(ctx context.Context, address string, want releas
 }
 
 var errIdle = errors.New("no data for 30 seconds")
+
+// errSlow ends the download of a small file that takes too long.
+var errSlow = errors.New("GitHub is too slow, try again later")
 
 // errTooLarge is a download longer than its limit.
 var errTooLarge = errors.New("larger than allowed")
