@@ -84,7 +84,7 @@ func newReleaseFiles(t *testing.T) releaseFiles {
 	}
 	release, err := json.Marshal(map[string]any{
 		"tag_name": "v3.6.0", "name": "NeoDesk 3.6.0", "draft": false, "prerelease": false,
-		"published_at": "2026-11-18T10:00:00Z", "author": map[string]string{"login": "neodeskapp"}, "assets": assets,
+		"published_at": "2026-11-18T10:00:00Z", "author": map[string]string{"login": "neo-stk"}, "assets": assets,
 	})
 	if err != nil {
 		t.Fatal(err)

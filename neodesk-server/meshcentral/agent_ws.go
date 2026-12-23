@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -187,12 +188,10 @@ func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []by
 		ac.agentNonce = append([]byte(nil), data[50:98]...)
 
 		webHash := ac.webHash
-		if g := ac.gw.webHash; len(g) == sha384Size {
-			// validate agent saw our web cert when we have one
-			if !bytesEqual(webHash, g) {
-				log.Printf("[mesh] agent web cert hash mismatch from %s", ac.clientIP)
-				return fmt.Errorf("bad web cert hash")
-			}
+		// validate agent saw our web cert when we have one
+		if known := ac.gw.webHashes; len(known) > 0 && !slices.ContainsFunc(known, func(h []byte) bool { return bytesEqual(webHash, h) }) {
+			log.Printf("[mesh] agent web cert hash mismatch from %s", ac.clientIP)
+			return fmt.Errorf("bad web cert hash")
 		}
 
 		ac.serverNonce = make([]byte, sha384Size)
@@ -209,8 +208,8 @@ func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []by
 			return err
 		}
 
-		// AuthVerify: cmd2 + certLen + cert + signature(serverHash+serverNonce)
-		sig, err := ac.gw.creds.SignServerAuth(webHash, ac.serverNonce)
+		// AuthVerify: cmd2 + certLen + cert + signature(serverHash+agentNonce+serverNonce)
+		sig, err := ac.gw.creds.SignServerAuth(webHash, ac.agentNonce, ac.serverNonce)
 		if err != nil {
 			return err
 		}

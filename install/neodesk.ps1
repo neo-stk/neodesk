@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    NeoDesk Console Manager v4.2.2-dev.1 - All-in-One Interactive Tool for Windows
+    NeoDesk Console Manager v4.2.2-dev.2 - All-in-One Interactive Tool for Windows
 
 .DESCRIPTION
     Features:
@@ -237,7 +237,7 @@ $script:BOUND_PARAMETERS = @{} + $PSBoundParameters
 # Configuration
 #===============================================================================
 
-$script:VERSION = "4.2.2-dev.1"
+$script:VERSION = "4.2.2-dev.2"
 # Where people ask for help: the NeoDesk Discord
 $script:HELP_URL = "https://discord.gg/nwERSawufr"
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -515,7 +515,7 @@ function Print-Header {
         Write-Host ''
     }
     Write-Status '[!]' warning 'Windows support is experimental.'
-    Write-Host '    Linux is the main platform. Report problems at https://github.com/neodeskapp/neodesk/issues'
+    Write-Host '    Linux is the main platform. Report problems at https://github.com/neo-stk/neodesk/issues'
     Write-Host ''
 }
 
@@ -3148,8 +3148,9 @@ function Install-ManagerScript {
         }
         Print-Info "Manage this install with: $(Get-ManagerCommand)"
         # An elevated PowerShell starts in System32, where a download
-        # with a bare file name lands
-        if ($script:SELF_PATH -and $env:windir -and (Split-Path -Parent $script:SELF_PATH) -like "$env:windir\*") {
+        # with a bare file name lands. An update handed over runs from a folder
+        # that Invoke-UpdateHandOver deletes itself.
+        if ($env:NEODESK_HANDED_OVER -ne "1" -and $script:SELF_PATH -and $env:windir -and (Split-Path -Parent $script:SELF_PATH) -like "$env:windir\*") {
             Print-Info "The downloaded $($script:SELF_PATH) is no longer needed: Remove-Item '$($script:SELF_PATH)'"
         }
     } catch {

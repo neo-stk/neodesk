@@ -362,6 +362,9 @@ func (r *packRun) canMutate() bool {
 	r.mu.Lock()
 	since := time.Since(r.confirmed)
 	r.mu.Unlock()
+	if hook := r.s.pausedFor; hook != nil {
+		since += hook()
+	}
 	return since+r.t.request <= r.t.lease
 }
 

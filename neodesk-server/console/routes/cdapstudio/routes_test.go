@@ -381,6 +381,31 @@ func TestGuards(t *testing.T) {
 	})
 }
 
+// Flows changed in the same instant keep one order in the list: the one
+// made last first on SQLite, by id on PostgreSQL (#903).
+func TestFlowsOfOneInstantKeepTheirOrder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		for _, id := range []string{"b", "c", "a"} {
+			if _, err := db.Exec(ctx, `INSERT INTO studio_flows (id, name, flow_json, created_by, created_at, updated_at)
+				VALUES (?, ?, '{}', 'alice', '2026-11-10T08:00:01.000Z', '2026-11-10T08:00:01.000Z')`, id, "flow "+id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		flows, err := listFlows(ctx, db, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, f := range flows {
+			got += string(f.ID)
+		}
+		if want := db.Pick("acb", "abc"); got != want {
+			t.Errorf("order %q, want %q", got, want)
+		}
+	})
+}
+
 // A row is stored the way the old console stored it: times as ISO text
 // on SQLite, the version counted up by every change, the status only
 // changed by deploy.

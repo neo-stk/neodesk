@@ -143,6 +143,34 @@ func TestSecurityEventsAreCappedPerTypeReasonAndAddress(t *testing.T) {
 	})
 }
 
+// TestLeftOutReportsKeepTheirCount: a relay node's report stands for as
+// many refused connections as it counts, also when the cap leaves it out;
+// a report a moment early must not turn thousands into one (#888).
+func TestLeftOutReportsKeepTheirCount(t *testing.T) {
+	c := &securityCap{}
+	now := time.Now()
+	report := func(at time.Duration, count int64) (bool, int) {
+		return c.note(Security{Type: SecurityRelayRefused, Address: "203.0.113.9", NodeID: "n1", Reason: "unknown_session", Count: count}, now.Add(at))
+	}
+	total := 0
+	for _, r := range []struct {
+		at    time.Duration
+		count int64
+	}{{0, 1}, {SecurityWindow - 5*time.Millisecond, 5000}, {2 * SecurityWindow, 5000}} {
+		if ok, suppressed := report(r.at, r.count); ok {
+			total += int(r.count) + suppressed
+		}
+	}
+	if total != 10001 {
+		t.Errorf("1, 5000 and 5000 refusals came out as %d", total)
+	}
+	// left out with nothing after it: the summary has the count
+	report(2*SecurityWindow+time.Second, 700)
+	if due, _ := c.due(now.Add(4*SecurityWindow), false); len(due) != 1 || due[0].count != 700 {
+		t.Errorf("the summary: %+v, want 700", due)
+	}
+}
+
 // TestOneShotSecurityEventsAreNotCapped: a new device and a waiting join
 // request go out each time, also past the budget, and once per key.
 func TestOneShotSecurityEventsAreNotCapped(t *testing.T) {

@@ -84,7 +84,6 @@ const PUBLIC: Record<string, string> = {
 
 /** Pages this test leaves to others, and why */
 const SKIPPED: Record<string, string> = {
-	'/(console)/kit': 'developer page, 404 in a build',
 	'/(console)/cdap/devices/[id]': 'needs a CDAP device; devices-area-cdap.spec.ts checks it with axe',
 	'/(console)/organizations/[id]': 'needs an organization id; people.spec.ts checks it with axe',
 	'/(console)/remote/session/[deviceId]':

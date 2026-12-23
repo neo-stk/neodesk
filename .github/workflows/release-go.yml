@@ -95,7 +95,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:

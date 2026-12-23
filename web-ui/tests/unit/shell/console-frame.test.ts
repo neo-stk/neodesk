@@ -125,7 +125,7 @@ describe("the rail and the entry list show the server's navigation", () => {
 		session.appVersion = '4.0.0';
 		const view = await open('/devices');
 		const powered = screen.getByRole('link', { name: 'branding.powered_by NeoDesk' });
-		expect(powered).toHaveAttribute('href', 'https://github.com/neodeskapp/neodesk');
+		expect(powered).toHaveAttribute('href', 'https://github.com/neo-stk/neodesk');
 		expect(powered).toHaveAttribute('target', '_blank');
 		expect(view.container.querySelector('.area-nav .powered-version')).toHaveTextContent('4.0.0');
 		cleanup();

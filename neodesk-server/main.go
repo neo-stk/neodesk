@@ -967,8 +967,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 			}
 			if webCertPath != "" {
 				if certBytes, readErr := os.ReadFile(webCertPath); readErr == nil {
-					if h := meshcentral.WebCertHash(certBytes); len(h) > 0 {
-						meshGw.SetWebCertHash(h)
+					if meshGw.SetWebCert(certBytes) {
 						log.Printf("[mesh] web cert hash loaded from %s", webCertPath)
 					} else {
 						log.Printf("[mesh] warning: could not parse web cert at %s — web hash validation skipped", webCertPath)

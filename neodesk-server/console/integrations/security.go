@@ -158,7 +158,8 @@ func summaryOf(sec Security, overflow bool) Security {
 }
 
 // note counts an event and reports whether to queue it, with how many of
-// its key were left out since the last one queued.
+// its key were left out since the last one queued. An event that stands for
+// several (a relay node's report of refused connections) counts as many.
 func (c *securityCap) note(sec Security, now time.Time) (ok bool, suppressed int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -183,7 +184,7 @@ func (c *securityCap) note(sec Security, now time.Time) (ok bool, suppressed int
 		}
 	}
 	if w != nil && now.Sub(w.start) < SecurityWindow {
-		w.suppressed++
+		w.suppressed += sec.times()
 		return false, 0
 	}
 	if overflow || c.queued >= SecurityBudget {
@@ -192,7 +193,7 @@ func (c *securityCap) note(sec Security, now time.Time) (ok bool, suppressed int
 			w = &capWindow{start: now, tmpl: summaryOf(sec, overflow)}
 			c.byKey[key] = w
 		}
-		w.suppressed++
+		w.suppressed += sec.times()
 		return false, 0
 	}
 	c.queued++
@@ -295,6 +296,11 @@ type Security struct {
 
 	// summary marks the summary of a key whose events were left out
 	summary bool
+}
+
+// times is how many occurrences the event stands for.
+func (sec Security) times() int {
+	return int(max(sec.Count, 1))
 }
 
 // EmitSecurity queues a security event and reports whether it went into

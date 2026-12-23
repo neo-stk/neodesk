@@ -20,11 +20,6 @@ type nodeConn struct {
 	mu   sync.Mutex
 	acks map[uint64]chan wire.Ack
 
-	// refusalWindow and refusalReports bound the refusal reports
-	// (mayReportRefusal)
-	refusalWindow  time.Time
-	refusalReports int
-
 	// welcomed closes once the welcome went out. The connection counts as
 	// online from just before, so a node that opens a forward as soon as
 	// it reads the welcome finds itself online; frames for it wait here,
@@ -255,7 +250,7 @@ func (nc *nodeConn) handle(f wire.Frame) {
 		}
 	case wire.TypeRefused:
 		var m wire.Refused
-		if f.Decode(&m) != nil || !nc.mayReportRefusal(h.cfg.Now()) {
+		if f.Decode(&m) != nil || !h.mayReportRefusal(nc.nodeID, h.cfg.Now()) {
 			return
 		}
 		if re, ok := h.cfg.Events.(RefusalEvents); ok {
@@ -266,18 +261,22 @@ func (nc *nodeConn) handle(f wire.Frame) {
 	}
 }
 
-// maxRefusalReports is how many refusal reports a node's connection may
-// send a minute: twice what a node sends, so only a node that ignores its
-// own bound loses any.
+// maxRefusalReports is how many refusal reports a node may send a minute:
+// twice what a node sends, so only one that ignores its own bound loses
+// any.
 const maxRefusalReports = 60
 
-// mayReportRefusal counts a refusal report; only run calls it.
-func (nc *nodeConn) mayReportRefusal(now time.Time) bool {
-	if now.Sub(nc.refusalWindow) >= time.Minute {
-		nc.refusalWindow, nc.refusalReports = now, 0
+// mayReportRefusal counts a refusal report of the node. The count is the
+// node's, not the connection's, so connecting again doesn't start it over.
+func (h *Hub) mayReportRefusal(nodeID string, now time.Time) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n := h.state(nodeID)
+	if now.Sub(n.refusalWindow) >= time.Minute {
+		n.refusalWindow, n.refusalReports = now, 0
 	}
-	nc.refusalReports++
-	return nc.refusalReports <= maxRefusalReports
+	n.refusalReports++
+	return n.refusalReports <= maxRefusalReports
 }
 
 // foreignSession logs and audits a started or ended report for a uuid the

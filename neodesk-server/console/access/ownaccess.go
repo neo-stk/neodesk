@@ -20,7 +20,7 @@ func (s *Service) WidensOwn(ctx context.Context, user PolicyUser, subjectType, s
 	if err != nil {
 		return false, err
 	}
-	ceiling, err := s.roleCeiling(ctx, user.Role)
+	ceiling, err := s.accountCeiling(ctx, user)
 	if err != nil {
 		return false, err
 	}

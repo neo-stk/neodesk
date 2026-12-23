@@ -190,7 +190,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -274,7 +274,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -371,7 +371,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -436,7 +436,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { expectNoAxeViolations } from './fixtures.ts';
 import { UI } from './roles.ts';
+import { keepHeadersPrivate } from './private-requests.ts';
 
 /**
  * The setup guide on a fresh install, the way its first admin meets it:
@@ -133,6 +134,7 @@ function pageErrors(page: Page): string[] {
 test.beforeAll(async ({ browser, baseURL }) => {
 	firstPassword = fs.readFileSync(ADMIN_FILE, 'utf8').trim();
 	admin = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1440, height: 900 } });
+	keepHeadersPrivate(admin.request);
 });
 
 test.afterAll(async () => {

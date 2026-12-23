@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -468,4 +469,70 @@ func TestANodeIsOnlineWhenItReadsTheWelcome(t *testing.T) {
 	if !h.Online(w.NodeID) {
 		t.Fatal("the node is not online when it reads its welcome")
 	}
+}
+
+// refusalRecorder counts the refusal reports the hub hands on.
+type refusalRecorder struct {
+	*fakestore.Recorder
+	n atomic.Int64
+}
+
+func (r *refusalRecorder) NodeRefused(string, string, string, int64) { r.n.Add(1) }
+
+// TestRefusalReportsAreBoundedPerNode: a node that connects again doesn't
+// get a new allowance of refusal reports, and one node's reports leave
+// another's alone (#888).
+func TestRefusalReportsAreBoundedPerNode(t *testing.T) {
+	st := fakestore.New()
+	rec := &refusalRecorder{Recorder: fakestore.NewRecorder()}
+	now := time.Now()
+	h, pin := startHub(t, st, func(c *hub.Config) { c.Events, c.Now = rec, func() time.Time { return now } })
+	_, key, _ := ed25519.GenerateKey(rand.Reader)
+	cert, err := wire.SelfSignedCert(key, "test node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.AddToken("tok-a", "site-1")
+	id := ""
+	send := func(c *wire.Conn, n int) {
+		t.Helper()
+		for range n {
+			if err := c.Write(wire.Refused{Addr: "203.0.113.9", Reason: "unknown_session", Count: 1}, time.Second); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The hub reads in order: once it has the stats, it has the reports
+		if err := c.Write(wire.Stats{Active: n}, time.Second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		tc, err := tls.Dial("tcp", h.Addr().String(), wire.ClientTLS(cert, pin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := wire.NewConn(tc)
+		m := wire.Hello{NodeID: id, Version: "test"}
+		if id == "" {
+			m.Token = "tok-a"
+		}
+		f := hello(t, c, m)
+		var w wire.Welcome
+		if f.Type != wire.TypeWelcome || f.Decode(&w) != nil {
+			t.Fatalf("got %s %s, want welcome", f.Type, f.Body)
+		}
+		id = w.NodeID
+		send(c, 50)
+		if _, err := rec.Wait("stats", 3*time.Second); err != nil {
+			t.Fatal(err)
+		}
+		c.Close()
+		waitFor(t, func() bool { return !h.Online(id) })
+	}
+	if n := rec.n.Load(); n != 60 {
+		t.Fatalf("150 reports over three connections: %d taken, want 60", n)
+	}
+	other, _ := enrolled(t, h, st, pin, "tok-b")
+	send(other, 10)
+	waitFor(t, func() bool { return rec.n.Load() == 70 })
 }

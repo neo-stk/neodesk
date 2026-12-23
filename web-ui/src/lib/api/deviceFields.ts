@@ -80,6 +80,7 @@ const ListAnswer = v.object({
 	fields: v.array(FieldDef),
 	can_edit: v.boolean(),
 	can_manage_server: v.boolean(),
+	managed_orgs: v.optional(v.array(v.string()), []),
 	sees_restricted: v.optional(v.boolean(), false),
 	limits: v.looseObject(Limits.entries)
 });
@@ -88,6 +89,8 @@ export interface FieldList {
 	fields: FieldDef[];
 	canEdit: boolean;
 	canManageServer: boolean;
+	/** Organizations whose fields the account defines as their owner or admin */
+	managedOrgs: string[];
 	seesRestricted: boolean;
 	limits: Limits;
 }
@@ -97,10 +100,15 @@ function toList(a: v.InferOutput<typeof ListAnswer>): FieldList {
 		fields: a.fields.map(fixChoices),
 		canEdit: a.can_edit,
 		canManageServer: a.can_manage_server,
+		managedOrgs: a.managed_orgs,
 		seesRestricted: a.sees_restricted,
 		limits: { ...LIMITS, ...a.limits }
 	};
 }
+
+/** Whether the account defines the organization's fields, as the server's Viewer.Manages decides */
+export const definesFieldsOf = (list: FieldList, orgId: string): boolean =>
+	list.canManageServer || list.managedOrgs.includes(orgId);
 
 export async function listFields(signal?: AbortSignal): Promise<FieldList> {
 	return toList(await api(wrapped(ListAnswer), '/api/device-fields', { signal }));

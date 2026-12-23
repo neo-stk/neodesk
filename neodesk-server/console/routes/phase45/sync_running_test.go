@@ -70,7 +70,7 @@ func slowRelease(t *testing.T) (companionreleases.Options, *trickle) {
 	slow := &trickle{open: make(chan struct{}), asked: make(chan struct{}), body: bytes.NewReader(files["agent-windows.zip"])}
 	var listed []any
 	for name := range files {
-		listed = append(listed, map[string]any{"name": name, "browser_download_url": "https://github.com/neodeskapp/neodesk-client/releases/download/companion-v1.0.0/" + name})
+		listed = append(listed, map[string]any{"name": name, "browser_download_url": "https://github.com/neo-stk/neodesk-client/releases/download/companion-v1.0.0/" + name})
 	}
 	list, _ := json.Marshal([]any{map[string]any{"tag_name": "companion-v1.0.0", "assets": listed}})
 	transport := roundTrip(func(r *http.Request) (*http.Response, error) {

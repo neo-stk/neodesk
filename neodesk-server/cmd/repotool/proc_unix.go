@@ -11,6 +11,16 @@ import (
 // terminate asks a process to end, as Node's child.kill() does.
 func terminate(p *os.Process) error { return p.Signal(syscall.SIGTERM) }
 
+// ownGroup starts cmd in a process group of its own, so a signal reaches
+// what it starts too (go test's test binary).
+func ownGroup(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} }
+
+// quitGroup has the Go programs of a process's group print their stacks
+// and end.
+func quitGroup(p *os.Process) error { return syscall.Kill(-p.Pid, syscall.SIGQUIT) }
+
+func killGroup(p *os.Process) error { return syscall.Kill(-p.Pid, syscall.SIGKILL) }
+
 // signalNames are the names Node gives the signals a process ends by.
 var signalNames = map[syscall.Signal]string{
 	syscall.SIGHUP: "SIGHUP", syscall.SIGINT: "SIGINT", syscall.SIGQUIT: "SIGQUIT",

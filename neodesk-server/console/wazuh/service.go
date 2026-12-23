@@ -89,12 +89,14 @@ type Service struct {
 	// fails that many terminal writes; loseTerminalAnswer makes that many
 	// go through and report an error; beforeMutation runs before each
 	// change of the manager; renewFails makes renewals of the lease fail
-	// while it answers true.
+	// while it answers true; pausedFor is how much longer ago than the
+	// clock says a run's lease was confirmed, as after a pause.
 	crashAt            string
 	failTerminal       int
 	loseTerminalAnswer int
 	beforeMutation     func()
 	renewFails         func() bool
+	pausedFor          func() time.Duration
 	// beforeSettingsWrite runs in Update between reading the row and
 	// writing it (tests)
 	beforeSettingsWrite func()
@@ -827,10 +829,21 @@ func (s *Service) Create(ctx context.Context, in Input, by string) (*Connection,
 	return c, nil
 }
 
-// Update changes a connection and answers the changed fields' names. It
-// is refused while a setup works on the connection, and when the row
-// changed between reading and writing (ErrChanged).
-func (s *Service) Update(ctx context.Context, id string, in Input) (*Connection, []string, error) {
+// Update changes a connection and answers the changed fields' names. A
+// setup that works on the connection is waited for a moment and then
+// refuses it (saving).
+func (s *Service) Update(ctx context.Context, id string, in Input) (c *Connection, changed []string, err error) {
+	err = s.saving(ctx, id, func() error {
+		c, changed, err = s.update(ctx, id, in)
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return c, changed, nil
+}
+
+func (s *Service) update(ctx context.Context, id string, in Input) (*Connection, []string, error) {
 	c, err := loadConnection(ctx, s.o.DB, id)
 	if err != nil {
 		return nil, nil, err
@@ -955,11 +968,6 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (*Connection,
 		return nil
 	})
 	if err != nil {
-		if errors.Is(err, ErrChanged) {
-			if now, lerr := loadConnection(ctx, s.o.DB, id); lerr == nil && packInWork(now) {
-				return nil, nil, ErrPackInWork
-			}
-		}
 		return nil, nil, err
 	}
 	s.stateCache.invalidate(c.ID)

@@ -40,7 +40,7 @@ OLD=/usr/local/sbin/neodesk
 BIN=/opt/neodesk/neodesk-server
 BACKUPS=/opt/neodesk-backups
 OLD_BACKUPS=/opt/rustdesk-backups
-OLD_MANAGER_URL=https://raw.githubusercontent.com/neodeskapp/neodesk/v3.6.0-rc.4/neodesk.sh
+OLD_MANAGER_URL=https://raw.githubusercontent.com/neo-stk/neodesk/v3.6.0-rc.4/neodesk.sh
 # A user without root, for the command line
 TEST_USER=neodesk-cli-test
 

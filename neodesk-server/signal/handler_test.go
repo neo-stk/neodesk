@@ -2916,7 +2916,7 @@ func TestPunchHoleToAPausedComputerSaysPaused(t *testing.T) {
 
 // TestResolveRegistrationPeerIDAfterTheCompanionMoved: the Companion moved
 // its device off the ID it shared with NeoDesk Desktop on one computer
-// (neodeskapp/neodesk#616). Desktop registers that ID with its own key and
+// (neo-stk/neodesk#616). Desktop registers that ID with its own key and
 // the computer's uuid: it takes the ID as a device of its own instead of
 // being steered to the Companion's device. The Companion itself, with its
 // key, still goes to its new ID, and a panel rename still keeps another
