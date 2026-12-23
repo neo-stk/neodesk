@@ -265,13 +265,13 @@ func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, er
 		}
 		if companion != nil {
 			if a, ok := companion.assets[p.key()]; ok {
-				out = append(out, Offer{Package: p, Version: a.version, Size: a.size})
+				out = append(out, Offer{Package: p, App: AppCompanion, Version: a.version, Size: a.size})
 				continue
 			}
 		}
 		if desktop != nil {
 			if a, ok := desktop.assets[p.key()]; ok {
-				out = append(out, Offer{Package: p, Version: a.version, Size: a.size})
+				out = append(out, Offer{Package: p, App: AppDesktop, Version: a.version, Size: a.size})
 			}
 		}
 	}
@@ -293,5 +293,5 @@ func (s *Service) companionPackage(ctx context.Context, pkg Package) (string, Of
 	if err != nil {
 		return "", Offer{}, false
 	}
-	return path, Offer{Package: pkg, Version: a.version, Size: a.size}, true
+	return path, Offer{Package: pkg, App: AppCompanion, Version: a.version, Size: a.size}, true
 }

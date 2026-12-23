@@ -147,7 +147,7 @@ func TestImportIfDue(t *testing.T) {
 	}
 
 	// GitHub fails: the error is kept, the last import stays
-	delete(f.gh.answers, "https://api.github.com/repos/neodeskapp/neodesk-client/releases?per_page=30")
+	delete(f.gh.answers, "https://api.github.com/repos/neo-stk/neodesk-client/releases?per_page=30")
 	_, state, err = s.ImportIfDue(ctx)
 	if err == nil || state.LastResult != ResultFailed || state.LastError == "" || state.LastImport != "support-v2.0.0" {
 		t.Errorf("failed look: %+v, %v", state, err)

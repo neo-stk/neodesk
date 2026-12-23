@@ -280,6 +280,8 @@ export async function mailSession(id: string, code: string, to: string): Promise
 /* ── The public pages ── */
 
 export const PublicDownload = v.object({
+	/** The app the package installs: 'companion' or 'desktop' */
+	app: v.optional(v.picklist(['companion', 'desktop']), 'companion'),
 	os: v.picklist(['windows', 'macos', 'linux']),
 	arch: Text,
 	format: Text,
@@ -300,7 +302,7 @@ export const PublicCode = v.object({
 	publisher: Text,
 	supporter: Text,
 	company: Text,
-	/** Which app the server answered with: 'companion' (default) or 'desktop' */
+	/** Which app was asked for: 'companion' (default) or 'desktop'. Each download names the one it installs */
 	app: v.optional(Text, ''),
 	downloads: v.optional(v.array(PublicDownload), []),
 	install_command: Text,

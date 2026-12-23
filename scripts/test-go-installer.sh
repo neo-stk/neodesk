@@ -538,7 +538,7 @@ test_releases_come_from_the_fork() (
     [ "$base" = "https://github.com/neo-stk/neodesk/releases/download/dev" ] \
         || fail "the development channel downloads from $base"
     write_server_unit "-mode all" ""
-    grep -qx "Documentation=https://github.com/neodeskapp/neodesk" "$SERVER_UNIT" \
+    grep -qx "Documentation=https://github.com/neo-stk/neodesk" "$SERVER_UNIT" \
         || fail "the unit's documentation link: $(grep '^Documentation=' "$SERVER_UNIT")"
     rm -rf "$TEST_DIR"
 )
@@ -1192,7 +1192,7 @@ test_release_workflow_takes_the_notes_file() (
         }
         export -f gh
         for tag in v3.6.0-rc.2 v3.6.0-rc.1; do
-            TAG=$tag VERSION=${tag#v} PRERELEASE=true RUNNER_TEMP="$dir/tmp" GITHUB_REPOSITORY=neodeskapp/neodesk \
+            TAG=$tag VERSION=${tag#v} PRERELEASE=true RUNNER_TEMP="$dir/tmp" GITHUB_REPOSITORY=neo-stk/neodesk \
                 GITHUB_SHA=0123456789abcdef0123456789abcdef01234567 bash -c "$publish" || exit 1
         done
     ) || fail "the release steps failed"
@@ -1206,7 +1206,7 @@ test_release_workflow_takes_the_notes_file() (
     # #765: every release's notes say how to check its downloads, the signature too
     grep -qF '`sha256sum -c --ignore-missing SHA256SUMS`' "$dir/gh.notes" && grep -qF 'https://neode.sk/docs/getting-started/linux#check-a-download' "$dir/gh.notes" \
         || fail "the notes do not say how to check the downloads: $(cat "$dir/gh.notes")"
-    grep -q 'https://github.com/neodeskapp/neodesk/compare/v3.6.0-rc.1...v3.6.0-rc.2' "$dir/gh.notes" || fail "the notes lack the compare link: $(cat "$dir/gh.notes")"
+    grep -q 'https://github.com/neo-stk/neodesk/compare/v3.6.0-rc.1...v3.6.0-rc.2' "$dir/gh.notes" || fail "the notes lack the compare link: $(cat "$dir/gh.notes")"
     # W113: the source archive with the shared UI kit is a release file, and
     # the notes tell packagers about it
     grep -q -- "^release create v3.6.0-rc.2 .*dist/neodesk-3.6.0-rc.2-source.tar.gz " "$dir/gh" \
@@ -2368,7 +2368,7 @@ write_release() {
   "version": "3.6.0",
   "channel": "$channel",
   "created": "2026-11-22T10:00:00Z",
-  "owner": "neodeskapp",
+  "owner": "neo-stk",
   "repo": "neodesk",
   "branch": "$branch",
   "sha": "$RELEASE_COMMIT",
@@ -2399,7 +2399,7 @@ sign_release() {
     local dir="$1" amd arm
     amd=$(sha256sum "$dir/neodesk-server-linux-amd64" | cut -d' ' -f1)
     arm=$(sha256sum "$dir/neodesk-server-linux-arm64" | cut -d' ' -f1)
-    printf 'neodesk-update-manifest-v1\nowner=neodeskapp\nrepo=neodesk\nbranch=%s\nsha=%s\nfiles=2\n%s  neodesk-server-linux-amd64\n%s  neodesk-server-linux-arm64\n' \
+    printf 'neodesk-update-manifest-v1\nowner=neo-stk\nrepo=neodesk\nbranch=%s\nsha=%s\nfiles=2\n%s  neodesk-server-linux-amd64\n%s  neodesk-server-linux-arm64\n' \
         "$3" "$RELEASE_COMMIT" "$amd" "$arm" > "$dir/.payload"
     openssl pkeyutl -sign -inkey "$2" -rawin -in "$dir/.payload" -out "$dir/.sig" 2>/dev/null || fail "openssl could not sign"
     { base64 -w0 "$dir/.sig"; echo; } > "$dir/manifest.sig"

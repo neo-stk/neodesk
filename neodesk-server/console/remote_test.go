@@ -131,8 +131,15 @@ func TestRemoteRoutesSeeTheSocketsSessions(t *testing.T) {
 	}
 	defer c.Drop()
 	admin := w.agent().signIn("admin")
+	// The dial returns with the upgrade's answer; the relay registers the
+	// session a moment later
+	const want = `{"sessions":["dev-remote-1"]}`
 	got := admin.get("/api/remote/sessions", "Accept", "application/json")
-	if got.status != http.StatusOK || strings.TrimSpace(got.body) != `{"sessions":["dev-remote-1"]}` {
+	for deadline := time.Now().Add(10 * time.Second); strings.TrimSpace(got.body) != want && time.Now().Before(deadline); {
+		time.Sleep(100 * time.Millisecond)
+		got = admin.get("/api/remote/sessions", "Accept", "application/json")
+	}
+	if got.status != http.StatusOK || strings.TrimSpace(got.body) != want {
 		t.Errorf("sessions: %d %s", got.status, got.body)
 	}
 	state := admin.get("/api/remote/session/dev-remote-1", "Accept", "application/json")

@@ -653,7 +653,7 @@ func (s *clientStore) resolvePeerAssignmentKey(ctx context.Context, ref string) 
 		return guid, nil
 	}
 	// Its uuid, unless another device has it too: another app on the same
-	// computer (neodeskapp/neodesk#616)
+	// computer (neo-stk/neodesk#616)
 	free := false
 	if utf16Len(uuid) == 36 && strings.Count(uuid, "-") == 4 {
 		if free, err = store.GUIDFreeFor(ctx, s.db, id, uuid); err != nil {

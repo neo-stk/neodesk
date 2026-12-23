@@ -185,7 +185,7 @@ func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // A client posts a report again with the same nonce when the answer to the
 // first post got lost; the console's listener stores it once and answers
-// the retry as stored (neodeskapp/neodesk#914).
+// the retry as stored (neo-stk/neodesk#914).
 func TestReportRetriesAreStoredOnce(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)

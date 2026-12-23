@@ -105,8 +105,7 @@ for (const page of ['/', '/devices', '/settings']) {
 /**
  * Every page an admin can open, from the build's route list: the console, the
  * studio and the remote address book, with optional parameters left out.
- * Pages that need a parameter, the sign-in pages and the developer kit are
- * not in it.
+ * Pages that need a parameter and the sign-in pages are not in it.
  */
 function signedInPages(): string[] {
 	const file = path.join(BUILD, 'routes.json');
@@ -116,7 +115,7 @@ function signedInPages(): string[] {
 		.map((r) => r.id)
 		.filter((id) => /^\/\((console|studio|remote)\)/.test(id))
 		.map((id) => id.replace(/^\/\([^)]+\)/, '').replace(/\/\[\[[^\]]+\]\]/g, '') || '/')
-		.filter((p) => !p.includes('[') && !['/kit', '/remote/guest', '/remote/login'].includes(p));
+		.filter((p) => !p.includes('[') && !['/remote/guest', '/remote/login'].includes(p));
 }
 
 for (const page of signedInPages()) {

@@ -1048,7 +1048,7 @@ Second release candidate, and the first as NeoDesk.
 
 ### Changed
 - The project is called NeoDesk. The repository is
-  github.com/neodeskapp/neodesk, the client github.com/neodeskapp/neodesk-client,
+  github.com/neo-stk/neodesk, the client github.com/neo-stk/neodesk-client,
   and the documentation is on neode.sk.
 - Names for admins:
   - Installers: `neodesk.sh`, `neodesk.ps1` and `neodesk-docker.sh`.
@@ -1081,18 +1081,18 @@ Second release candidate, and the first as NeoDesk.
 
 ---
 
-[3.6.0-rc.2]: https://github.com/neodeskapp/neodesk/releases/tag/v3.6.0-rc.2
-[3.6.0-rc.3]: https://github.com/neodeskapp/neodesk/compare/v3.6.0-rc.2...v3.6.0-rc.3
-[3.6.0-rc.4]: https://github.com/neodeskapp/neodesk/compare/v3.6.0-rc.3...v3.6.0-rc.4
-[3.6.0-rc.5]: https://github.com/neodeskapp/neodesk/compare/v3.6.0-rc.4...v3.6.0-rc.5
-[3.6.0-rc.6]: https://github.com/neodeskapp/neodesk/compare/v3.6.0-rc.5...v3.6.0-rc.6
-[3.6.0-rc.7]: https://github.com/neodeskapp/neodesk/compare/v3.6.0-rc.6...v3.6.0-rc.7
-[3.6.0]: https://github.com/neodeskapp/neodesk/compare/v3.6.0-rc.7...v3.6.0
-[3.7.0-rc.1]: https://github.com/neodeskapp/neodesk/compare/v3.6.0...v3.7.0-rc.1
-[4.0.0-rc.1]: https://github.com/neodeskapp/neodesk/compare/v3.7.0-rc.1...v4.0.0-rc.1
-[4.0.0-rc.2]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.1...v4.0.0-rc.2
-[4.0.0-rc.3]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.2...v4.0.0-rc.3
-[4.0.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.0-rc.3...v4.0.0
-[4.1.0]: https://github.com/neodeskapp/neodesk/compare/v4.0.1-dev.11...v4.1.0
-[4.2.0]: https://github.com/neodeskapp/neodesk/compare/v4.1.0...v4.2.0
+[3.6.0-rc.2]: https://github.com/neo-stk/neodesk/releases/tag/v3.6.0-rc.2
+[3.6.0-rc.3]: https://github.com/neo-stk/neodesk/compare/v3.6.0-rc.2...v3.6.0-rc.3
+[3.6.0-rc.4]: https://github.com/neo-stk/neodesk/compare/v3.6.0-rc.3...v3.6.0-rc.4
+[3.6.0-rc.5]: https://github.com/neo-stk/neodesk/compare/v3.6.0-rc.4...v3.6.0-rc.5
+[3.6.0-rc.6]: https://github.com/neo-stk/neodesk/compare/v3.6.0-rc.5...v3.6.0-rc.6
+[3.6.0-rc.7]: https://github.com/neo-stk/neodesk/compare/v3.6.0-rc.6...v3.6.0-rc.7
+[3.6.0]: https://github.com/neo-stk/neodesk/compare/v3.6.0-rc.7...v3.6.0
+[3.7.0-rc.1]: https://github.com/neo-stk/neodesk/compare/v3.6.0...v3.7.0-rc.1
+[4.0.0-rc.1]: https://github.com/neo-stk/neodesk/compare/v3.7.0-rc.1...v4.0.0-rc.1
+[4.0.0-rc.2]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.1...v4.0.0-rc.2
+[4.0.0-rc.3]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.2...v4.0.0-rc.3
+[4.0.0]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.3...v4.0.0
+[4.1.0]: https://github.com/neo-stk/neodesk/compare/v4.0.1-dev.11...v4.1.0
+[4.2.0]: https://github.com/neo-stk/neodesk/compare/v4.1.0...v4.2.0
 [4.2.1]: https://github.com/neo-stk/neodesk/compare/v4.2.0...v4.2.1

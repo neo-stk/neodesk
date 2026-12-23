@@ -50,7 +50,7 @@ func ApplyActiveSessionOwner(database Database, peerID, peerUUID string) {
 	if sess == nil && peerUUID != "" {
 		// A sign-in found by the computer's uuid alone belongs to this
 		// device only when it names no other ID: NeoDesk Desktop and the
-		// Companion on one computer share the uuid (neodeskapp/neodesk#616)
+		// Companion on one computer share the uuid (neo-stk/neodesk#616)
 		sess, err = database.GetActiveClientSessionByClient("", peerUUID)
 		if err != nil || (sess != nil && peerID != "" && strings.TrimSpace(sess.ClientID) != "" && strings.TrimSpace(sess.ClientID) != peerID) {
 			return
@@ -69,7 +69,7 @@ func ApplyActiveSessionOwner(database Database, peerID, peerUUID string) {
 // resolvePeerForClient finds the device of a sign-in: by its ID, or by the
 // computer's uuid when the sign-in names no ID. A sign-in of an ID the
 // server doesn't know yet finds none; another app on the same computer has
-// the uuid too (neodeskapp/neodesk#616).
+// the uuid too (neo-stk/neodesk#616).
 func resolvePeerForClient(database Database, clientID, clientUUID string) (*Peer, error) {
 	if clientID != "" {
 		return database.GetPeer(clientID)

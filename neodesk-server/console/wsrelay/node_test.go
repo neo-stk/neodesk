@@ -642,6 +642,51 @@ func (p *player) quiet(n int) {
 	}
 }
 
+// await waits until every channel has seen at least the events the oracle
+// noted in the step, and the bytes of its data entries: a dial, a refusal
+// or a close can take longer than quiet's pause on a loaded machine. An
+// event that never comes fails the step's comparison after the bound.
+func (p *player) await(want []relayEvent) {
+	events, received := map[string]int{}, map[string]int{}
+	for _, e := range want {
+		events[e.channel()]++
+		if e.TCP != "" && e.Data != nil {
+			received[e.channel()] += dataLength(e.Data)
+		}
+	}
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		seen, bytes := map[string]int{}, map[string]int{}
+		p.mu.Lock()
+		for i := range p.events {
+			e := &p.events[i]
+			seen[e.channel()]++
+			bytes[e.channel()] += len(e.received)
+		}
+		p.mu.Unlock()
+		all := true
+		for channel, n := range events {
+			all = all && seen[channel] >= n && bytes[channel] >= received[channel]
+		}
+		if all {
+			return
+		}
+	}
+}
+
+// dataLength is the number of bytes behind a payload as showBinary shows it.
+func dataLength(shown json.RawMessage) int {
+	var long struct {
+		Length int `json:"length"`
+	}
+	if json.Unmarshal(shown, &long) == nil {
+		return long.Length
+	}
+	var text string
+	_ = json.Unmarshal(shown, &text)
+	b, _ := base64.StdEncoding.DecodeString(text)
+	return len(b)
+}
+
 func (p *player) take() []relayEvent {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -751,6 +796,7 @@ func TestNodeScenarios(t *testing.T) {
 				case st.Call == "invalidate":
 					result = fmt.Sprint(svc.InvalidateGuestGrant(st.Args[0]))
 				}
+				p.await(want)
 				if st.Repeat > 1<<20 {
 					// Megabytes take seconds through the race detector.
 					p.quiet(800)

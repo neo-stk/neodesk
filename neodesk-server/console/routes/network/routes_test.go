@@ -195,19 +195,29 @@ func (w *world) checks() int {
 	return n
 }
 
-// settle waits until the monitor's poll has stored its last check.
+// settle waits until the poll of a monitor just started has stored its
+// last check. The poll begins some time after the start's answer.
 func (w *world) settle() {
 	w.t.Helper()
-	last, since := w.checks(), time.Now()
-	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); {
-		time.Sleep(20 * time.Millisecond)
-		if n := w.checks(); n != last {
-			last, since = n, time.Now()
-		} else if time.Since(since) > 400*time.Millisecond && !w.monitor.PollInFlight() {
+	first := w.checks()
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if w.checks() > first && !w.monitor.PollInFlight() {
 			return
 		}
 	}
 	w.t.Fatal("the monitor's poll does not come to an end")
+}
+
+// pollEnded waits until no poll is under way. A poll that began before the
+// monitor was stopped still finishes, and would check the targets the next
+// steps make. After a stop no other poll begins.
+func (w *world) pollEnded() {
+	w.t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); w.monitor.PollInFlight(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			w.t.Fatal("the stopped monitor's poll does not come to an end")
+		}
+	}
 }
 
 // step is one line of testdata/routes.<database>.json: a request to the
@@ -579,6 +589,9 @@ func TestNodeSteps(t *testing.T) {
 				continue
 			}
 			rec := w.do(as, s.Method, s.Path, s.Body, s.BodyType)
+			if !w.monitor.Running() {
+				w.pollEnded()
+			}
 			if problem, ok := refusedTargets[s.Name]; ok {
 				if want := `{"error":"` + problem + `"}`; rec.Code != http.StatusBadRequest || rec.Body.String() != want {
 					t.Errorf("%s: %d %s, want 400 %s", s.Name, rec.Code, rec.Body.String(), want)

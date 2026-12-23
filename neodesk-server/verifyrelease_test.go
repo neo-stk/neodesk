@@ -27,7 +27,7 @@ func TestVerifyReleaseCommand(t *testing.T) {
 	binary := []byte("a new neodesk-server")
 	sum := sha256.Sum256(binary)
 	m := updater.Manifest{SchemaVersion: 1, Product: updater.Product, Version: "3.6.0", Channel: "stable", Created: "2026-11-22T10:00:00Z",
-		Owner: "neodeskapp", Repo: "neodesk", Branch: "main", SHA: strings.Repeat("c", 40),
+		Owner: "neo-stk", Repo: "neodesk", Branch: "main", SHA: strings.Repeat("c", 40),
 		Files: []updater.ManifestFile{{Path: "neodesk-server-linux-amd64", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(binary))}}}
 	text, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
