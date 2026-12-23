@@ -14,7 +14,7 @@ import (
 func TestKeyExchangeSetting(t *testing.T) {
 	s := newSite(t, nil, nil, nil)
 	admin := s.As("admin")
-	answer := `{"min_version":0,"newest_version":1,"old_devices":[{"id":"OLD1","name":"old-pc","platform":"Windows","app_version":"1.6.0-rc.3","kx_version":0,"source":"signal","seen_at":"2026-12-04T10:00:00Z","last_online_at":null}],"unseen_devices_count":2}`
+	answer := `{"min_version":0,"newest_version":2,"old_devices":[{"id":"OLD1","name":"old-pc","platform":"Windows","app_version":"1.6.0-rc.3","kx_version":0,"source":"signal","seen_at":"2026-12-04T10:00:00Z","last_online_at":null}],"unseen_devices_count":2}`
 	s.API.On("GET /api/key-exchange", http.StatusOK, answer)
 	res := admin.Do("GET", "/api/settings/key-exchange", "")
 	if res.Status != http.StatusOK || !strings.Contains(res.Body, `"min_version":0`) || !strings.Contains(res.Body, `"id":"OLD1"`) ||
@@ -23,7 +23,7 @@ func TestKeyExchangeSetting(t *testing.T) {
 		t.Errorf("get: %d %s", res.Status, res.Body)
 	}
 	s.API.Calls()
-	for _, body := range []string{`{}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `{"min_version":-1}`, `{"min_version":2}`, `{"min_version":true}`} {
+	for _, body := range []string{`{}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `{"min_version":-1}`, `{"min_version":3}`, `{"min_version":true}`} {
 		if res := admin.Do("PUT", "/api/settings/key-exchange", body); res.Status != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", body, res.Status, res.Body)
 		}

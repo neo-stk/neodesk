@@ -52,7 +52,7 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 		}
 	}
 	book.Note("KXOLD0001", 0, kxseen.SourceSignal)
-	book.Note("KXNEW0001", 1, kxseen.SourceApp)
+	book.Note("KXNEW0001", 2, kxseen.SourceApp)
 	book.Note("KXSTOCK01", 0, kxseen.SourceSignal)
 	// A device the console no longer has is not listed
 	book.Note("KXGONE001", 0, kxseen.SourceSignal)
@@ -78,7 +78,7 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 		t.Errorf("unseen %d, want 1", answer.UnseenDevicesCount)
 	}
 
-	for _, bad := range []string{`{}`, `{"min_version":2}`, `{"min_version":-1}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `not json`} {
+	for _, bad := range []string{`{}`, `{"min_version":3}`, `{"min_version":-1}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `not json`} {
 		if status, _ := keyExchangeCall(t, srv, http.MethodPut, bad); status != http.StatusBadRequest {
 			t.Errorf("PUT %s = %d, want 400", bad, status)
 		}

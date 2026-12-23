@@ -1252,8 +1252,11 @@ type IdPk struct {
 	Pk              []byte                 `protobuf:"bytes,2,opt,name=pk,proto3" json:"pk,omitempty"`
 	DtlsFingerprint string                 `protobuf:"bytes,3,opt,name=dtls_fingerprint,json=dtlsFingerprint,proto3" json:"dtls_fingerprint,omitempty"`
 	KxVersion       uint32                 `protobuf:"varint,4,opt,name=kx_version,json=kxVersion,proto3" json:"kx_version,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// NeoDesk: the signer's hybrid key for this connection, which offers key
+	// exchange version 2 (docs/hybrid-encryption.md)
+	NdKemPk       []byte `protobuf:"bytes,1001,opt,name=nd_kem_pk,json=ndKemPk,proto3" json:"nd_kem_pk,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *IdPk) Reset() {
@@ -1312,6 +1315,13 @@ func (x *IdPk) GetKxVersion() uint32 {
 		return x.KxVersion
 	}
 	return 0
+}
+
+func (x *IdPk) GetNdKemPk() []byte {
+	if x != nil {
+		return x.NdKemPk
+	}
+	return nil
 }
 
 type DisplayInfo struct {
@@ -5583,7 +5593,10 @@ type PublicKey struct {
 	// The key exchange version the controller picked, the highest both sides
 	// speak (IdPk.kx_version is what the device offered). Absent (0) means the
 	// original scheme.
-	KxVersion     uint32 `protobuf:"varint,3,opt,name=kx_version,json=kxVersion,proto3" json:"kx_version,omitempty"`
+	KxVersion uint32 `protobuf:"varint,3,opt,name=kx_version,json=kxVersion,proto3" json:"kx_version,omitempty"`
+	// NeoDesk: the ciphertext for IdPk.nd_kem_pk, which runs version 2. The
+	// fields above are empty then
+	NdKemCt       []byte `protobuf:"bytes,1001,opt,name=nd_kem_ct,json=ndKemCt,proto3" json:"nd_kem_ct,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5637,6 +5650,13 @@ func (x *PublicKey) GetKxVersion() uint32 {
 		return x.KxVersion
 	}
 	return 0
+}
+
+func (x *PublicKey) GetNdKemCt() []byte {
+	if x != nil {
+		return x.NdKemCt
+	}
+	return nil
 }
 
 type SignedId struct {
@@ -9115,13 +9135,14 @@ const file_message_proto_rawDesc = "" +
 	"\x04vp8s\x18\f \x01(\v2\x17.hbb.EncodedVideoFramesH\x00R\x04vp8s\x12-\n" +
 	"\x04av1s\x18\r \x01(\v2\x17.hbb.EncodedVideoFramesH\x00R\x04av1s\x12\x18\n" +
 	"\adisplay\x18\x0e \x01(\x05R\adisplayB\a\n" +
-	"\x05union\"p\n" +
+	"\x05union\"\x8d\x01\n" +
 	"\x04IdPk\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x0e\n" +
 	"\x02pk\x18\x02 \x01(\fR\x02pk\x12)\n" +
 	"\x10dtls_fingerprint\x18\x03 \x01(\tR\x0fdtlsFingerprint\x12\x1d\n" +
 	"\n" +
-	"kx_version\x18\x04 \x01(\rR\tkxVersion\"\x84\x02\n" +
+	"kx_version\x18\x04 \x01(\rR\tkxVersion\x12\x1b\n" +
+	"\tnd_kem_pk\x18\xe9\a \x01(\fR\andKemPk\"\x84\x02\n" +
 	"\vDisplayInfo\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x11R\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x11R\x01y\x12\x14\n" +
@@ -9478,12 +9499,13 @@ const file_message_proto_rawDesc = "" +
 	"fromClient\x12\x1d\n" +
 	"\n" +
 	"last_delay\x18\x03 \x01(\rR\tlastDelay\x12%\n" +
-	"\x0etarget_bitrate\x18\x04 \x01(\rR\rtargetBitrate\"~\n" +
+	"\x0etarget_bitrate\x18\x04 \x01(\rR\rtargetBitrate\"\x9b\x01\n" +
 	"\tPublicKey\x12)\n" +
 	"\x10asymmetric_value\x18\x01 \x01(\fR\x0fasymmetricValue\x12'\n" +
 	"\x0fsymmetric_value\x18\x02 \x01(\fR\x0esymmetricValue\x12\x1d\n" +
 	"\n" +
-	"kx_version\x18\x03 \x01(\rR\tkxVersion\"\x1a\n" +
+	"kx_version\x18\x03 \x01(\rR\tkxVersion\x12\x1b\n" +
+	"\tnd_kem_ct\x18\xe9\a \x01(\fR\andKemCt\"\x1a\n" +
 	"\bSignedId\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\"J\n" +
 	"\vAudioFormat\x12\x1f\n" +
