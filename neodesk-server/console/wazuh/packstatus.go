@@ -169,7 +169,9 @@ func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackSt
 	if w := c.Pack.Restart; w != nil {
 		st.Restart = &RestartView{Operation: w.Operation, RunID: w.RunID, LastWriteAt: httpx.MilliTime(w.LastWriteMS), Command: w.Command, Loaded: "unknown"}
 		if cl, err := client(); err == nil {
-			rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			// A manager that doesn't answer leaves it unknown; the page
+			// asks again
+			rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			loaded, err := loadedSince(rctx, cl, w.LastWriteMS)
 			cancel()
 			switch {

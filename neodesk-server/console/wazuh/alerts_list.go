@@ -192,10 +192,21 @@ func rereadLag(now int64, cur *cursor) float64 {
 // UpdateAlertImport changes a connection's import and answers the
 // changed fields. Switching it on needs an indexer login, on an
 // organization's connection also the agents sync, and starts a new feed:
-// from now, or BackfillHours back; only alerts from now on raise. It is
-// refused while a setup works on the connection and when the row changed
-// meanwhile.
-func (s *Service) UpdateAlertImport(ctx context.Context, id string, in AlertImportInput) (*Connection, []string, error) {
+// from now, or BackfillHours back; only alerts from now on raise. A
+// setup that works on the connection is waited for a moment and then
+// refuses it (saving).
+func (s *Service) UpdateAlertImport(ctx context.Context, id string, in AlertImportInput) (c *Connection, changed []string, err error) {
+	err = s.saving(ctx, id, func() error {
+		c, changed, err = s.updateAlertImport(ctx, id, in)
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return c, changed, nil
+}
+
+func (s *Service) updateAlertImport(ctx context.Context, id string, in AlertImportInput) (*Connection, []string, error) {
 	c, err := loadConnection(ctx, s.o.DB, id)
 	if err != nil {
 		return nil, nil, err

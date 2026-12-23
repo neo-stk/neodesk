@@ -184,7 +184,22 @@ func (s *Service) EventTargetOf(ctx context.Context, c *Connection) (EventTarget
 
 // UpdateEventTarget applies the changed fields under the connection's
 // revision. Queued rows retain their identity and use the new mode.
-func (s *Service) UpdateEventTarget(ctx context.Context, c *Connection, in EventInput) (EventTarget, bool, error) {
+func (s *Service) UpdateEventTarget(ctx context.Context, c *Connection, in EventInput) (view EventTarget, changed bool, err error) {
+	err = s.saving(ctx, c.ID, func() error {
+		now, err := loadConnection(ctx, s.o.DB, c.ID)
+		if err != nil {
+			return err
+		}
+		view, changed, err = s.updateEventTarget(ctx, now, in)
+		return err
+	})
+	if err != nil {
+		return EventTarget{}, false, err
+	}
+	return view, changed, nil
+}
+
+func (s *Service) updateEventTarget(ctx context.Context, c *Connection, in EventInput) (EventTarget, bool, error) {
 	if s.orgMissing(ctx, c) {
 		return EventTarget{}, false, errOrgGone
 	}
