@@ -483,7 +483,9 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 // handleClientLoginOptions returns available authentication methods.
 // GET /api/login-options
 // An empty string offers the password form. The "common-oidc/<JSON list>"
-// entry lists the available browser sign-ins.
+// entry lists the browser sign-ins that can work now. The password form is
+// never a fallback: with password sign-in off and no browser sign-in the
+// answer has no method and says why.
 func (s *Server) handleClientLoginOptions(w http.ResponseWriter, r *http.Request) {
 	options := make([]string, 0, 2)
 	passwordOff := s.passwordSignInOff()
@@ -505,9 +507,8 @@ func (s *Server) handleClientLoginOptions(w http.ResponseWriter, r *http.Request
 	}
 	// A browser method inferred from a particular request's host does not
 	// clear the notice. Otherwise alternating hosts could keep logging it.
-	if s.clientSignInUnavailable.Load() && (!passwordOff ||
-		(s.oidcProvider != nil && s.oidcProvider.IsEnabled()) ||
-		s.consoleLoginBaseFor(clientSignInOrigin{}) != "") {
+	if s.clientSignInUnavailable.Load() && (!passwordOff || s.providerAvailable() ||
+		(s.consoleLoginBaseFor(clientSignInOrigin{}) != "" && s.consoleCanSignIn(r.Context()))) {
 		s.clientSignInUnavailable.Store(false)
 	}
 	writeJSON(w, http.StatusOK, options)
@@ -515,7 +516,8 @@ func (s *Server) handleClientLoginOptions(w http.ResponseWriter, r *http.Request
 
 // clientBrowserSignIns is the list of browser sign-ins in the common-oidc
 // entry of GET /api/login-options: the console sign-in "NeoDesk" when its
-// address is known, then the outside identity provider when it is enabled.
+// address is known and its page has a way to sign in, then the outside
+// identity provider when it is enabled and answers.
 // The stock client reads only the first common-oidc entry, so the
 // provider is in this list, not in an "oidc/<name>" entry of its own. A
 // provider named NeoDesk is listed as "NeoDesk SSO", since the op
@@ -526,10 +528,10 @@ func (s *Server) clientBrowserSignIns(r *http.Request) string {
 		Icon string `json:"icon,omitempty"`
 	}
 	var list []option
-	if s.consoleLoginBase(r) != "" {
+	if s.consoleLoginBase(r) != "" && s.consoleCanSignIn(r.Context()) {
 		list = append(list, option{Name: consoleLoginOp, Icon: neodeskMarkSVG})
 	}
-	if s.oidcProvider != nil && s.oidcProvider.IsEnabled() {
+	if s.providerAvailable() {
 		name := strings.TrimPrefix(s.oidcProvider.ClientLoginOptionToken(), "oidc/")
 		if name == consoleLoginOp {
 			name += " SSO"
