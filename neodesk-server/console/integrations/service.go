@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math/rand/v2"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -335,9 +336,17 @@ func (s *Service) prepare(ctx context.Context, ev Event) Event {
 		}
 		// an audit entry or sign-in belongs to the organization its sealed
 		// reference names, or to none: never to the device's organization
-		// of today
-		if ev.OrganizationID == "" && !IsAuditType(ev.Type) {
-			ev.OrganizationID = s.deviceOrg(ctx, ev.Device.ID)
+		// of today. Any other event about a device belongs to all of the
+		// device's organizations, except where it names one: a run of an
+		// organization's fleet task, what came from a Wazuh connection
+		if ev.OrganizationID == "" && !IsAuditType(ev.Type) || ev.Type == HelpRequestOpened {
+			orgs := s.deviceOrgs(ctx, ev.Device.ID)
+			if ev.OrganizationID == "" && len(orgs) > 0 {
+				ev.OrganizationID = orgs[0]
+			}
+			if ev.Source == "" {
+				ev.otherOrgs = slices.DeleteFunc(orgs, func(org string) bool { return org == ev.OrganizationID })
+			}
 		}
 	}
 	if ev.Link != "" && strings.HasPrefix(ev.Link, "/") {
@@ -384,17 +393,34 @@ func (s *Service) deviceName(ctx context.Context, id string) string {
 	return name.String
 }
 
+// deviceOrg is the first of a device's organizations by ID, "" for none.
 func (s *Service) deviceOrg(ctx context.Context, id string) string {
-	var org string
-	if err := s.o.DB.QueryRow(ctx, `SELECT org_id FROM org_devices WHERE device_id = ? ORDER BY org_id LIMIT 1`, id).Scan(&org); err != nil {
-		return ""
+	if orgs := s.deviceOrgs(ctx, id); len(orgs) > 0 {
+		return orgs[0]
 	}
-	return org
+	return ""
+}
+
+// deviceOrgs are a device's organizations, ordered by ID.
+func (s *Service) deviceOrgs(ctx context.Context, id string) []string {
+	rows, err := s.o.DB.Query(ctx, `SELECT org_id FROM org_devices WHERE device_id = ? ORDER BY org_id`, id)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var org string
+		if rows.Scan(&org) == nil && org != "" {
+			out = append(out, org)
+		}
+	}
+	return out
 }
 
 // InScope reports whether an event falls in a target's scope: every event
 // for a target without one; for an organization the events of that
-// organization; for a device group the events about a device in it.
+// organization, among them those of a device that is in others too; for a device group the events about a device in it.
 // Events that can't be placed don't reach a scoped target. Audit and
 // sign-in events reach only targets without a scope, also when the entry
 // names a device or an organization.
@@ -406,7 +432,7 @@ func (s *Service) InScope(ctx context.Context, scopeType, scopeID string, ev Eve
 	case ScopeAll:
 		return true
 	case ScopeOrganization:
-		return scopeID != "" && ev.OrganizationID == scopeID
+		return ev.In(scopeID)
 	case ScopeDeviceGroup:
 		if ev.Device == nil || ev.Device.ID == "" || scopeID == "" {
 			return false
@@ -784,7 +810,8 @@ func (s *Service) Delivery(ctx context.Context, id string) (*Delivery, Event, er
 	}
 	// the event as its target would get it now: the queue keeps a file
 	// transfer's names, a target that doesn't send them (or is gone)
-	// doesn't show them
+	// doesn't show them, and an organization's target reads its own
+	// organization
 	t, err := loadTarget(ctx, s.o.DB, d.TargetID)
 	if errors.Is(err, ErrNotFound) {
 		t, err = &Target{}, nil
@@ -792,7 +819,7 @@ func (s *Service) Delivery(ctx context.Context, id string) (*Delivery, Event, er
 	if err != nil {
 		return d, Event{}, err
 	}
-	return d, fileNamesFor(t, ev), nil
+	return d, fileNamesFor(t, t.copyOf(ev)), nil
 }
 
 // Prune deletes deliveries that ended more than 30 days ago and the events
