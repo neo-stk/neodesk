@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -62,10 +63,11 @@ var (
 )
 
 // NormalizeRepo checks a repository name: owner/name, and one of
-// NEODESK_CLIENT_ALLOWED_REPOS (default neodeskapp/neodesk-client).
-// value is the request's value as it came; nil or "" take the setting.
+// NEODESK_CLIENT_ALLOWED_REPOS (default neo-stk/neodesk-client).
+// value is the request's value as it came; nil or "" take the setting. The
+// client repository's former name counts as its current one.
 func (s *Service) NormalizeRepo(value any) (string, error) {
-	repo := jsTrim(jsString(or(or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo)))
+	repo := companionreleases.CurrentRepo(jsTrim(jsString(or(or(value, s.getenv("NEODESK_CLIENT_REPO")), defaultClientRepo))))
 	if !repoPattern.MatchString(repo) {
 		return "", codeError("neodesk_client_repo_invalid")
 	}
@@ -74,7 +76,7 @@ func (s *Service) NormalizeRepo(value any) (string, error) {
 		allowedText = defaultClientRepo
 	}
 	for _, entry := range strings.Split(allowedText, ",") {
-		if e := jsTrim(entry); e != "" && e == repo {
+		if e := companionreleases.CurrentRepo(jsTrim(entry)); e != "" && e == repo {
 			return repo, nil
 		}
 	}
@@ -877,7 +879,7 @@ const (
 // passed (input request_id). A workflow from before that input refuses
 // it (422) and gets the dispatch without it; its run is then the first
 // one at the client commit, started since the dispatch, that no other
-// build of this console took (neodeskapp/neodesk#847).
+// build of this console took (neo-stk/neodesk#847).
 func (s *Service) runGithubActionsBuild(ctx context.Context, request *goapi.Object, requestPath, outputDir string) (BuildResult, error) {
 	state, err := s.BuilderState()
 	if err != nil {

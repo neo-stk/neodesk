@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -17,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -40,7 +42,7 @@ const (
 // keeps the times of this run for the next layout.
 //
 //	test-shards plan  --set NAME --shards N [--split-over S] [--packages P,... | --postgres] [-- go test flags]
-//	test-shards run   --set NAME --shards N --shard K [--split-over S] [--packages P,... | --postgres] [--times-out FILE] -- go test flags
+//	test-shards run   --set NAME --shards N --shard K [--split-over S] [--packages P,... | --postgres] [--times-out FILE] [--time-limit D] -- go test flags
 //
 // --postgres takes the packages whose tests run on PostgreSQL too: test
 // files that use storetest.Postgres, PostgresEnv or Each (EachMigrated,
@@ -61,8 +63,13 @@ const (
 // run starts one go test -json per package or part in --dir (default
 // neodesk-server), the longest first and one per CPU at a time,
 // prints the results of the packages and the output of failed tests, and
-// writes the times of this run to --times-out. merge adds such files up
-// into a times file.
+// writes the times of this run to --times-out. Every two minutes it names
+// the parts that take longer than that and the tests they are in. With
+// --time-limit, go test's own timeout ends a hung test when the shard has
+// run that long (each part gets the time that is left, builds not
+// counted), so its name and stack are printed. On SIGINT or SIGTERM it
+// names what is still running, prints what those tests wrote and has Go
+// print their stacks. merge adds such files up into a times file.
 func testShards(root string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, "usage: repotool test-shards plan|run|merge [flags]")
@@ -396,6 +403,7 @@ type shardFlags struct {
 	times, set, dir, packages, timesOut string
 	shards, shard                       int
 	splitOver                           float64
+	timeLimit                           time.Duration
 	postgres                            bool
 	goFlags                             []string
 }
@@ -413,6 +421,7 @@ func parseShardFlags(action string, args []string, stderr io.Writer) (*shardFlag
 	fs.IntVar(&f.shards, "shards", 0, "the number of shards")
 	fs.IntVar(&f.shard, "shard", 0, "the shard to run, from 1")
 	fs.Float64Var(&f.splitOver, "split-over", 0, "cut a package or test that takes longer than this many seconds")
+	fs.DurationVar(&f.timeLimit, "time-limit", 0, "end the tests still running when the shard has run this long")
 	if err := fs.Parse(args); err != nil {
 		return nil, false
 	}
@@ -612,6 +621,22 @@ func inPool(n, slots int, do func(i int)) {
 	wg.Wait()
 }
 
+// How often runShard names the parts that run for longer than that, the
+// least time a part gets under --time-limit, and how long the parts have to
+// print their stacks after a signal (GitHub kills the step ten seconds
+// after the first one).
+const (
+	reportEvery  = 2 * time.Minute
+	leastTimeout = time.Minute
+	stackTime    = 5 * time.Second
+)
+
+// timeoutFlag is go test's -timeout for a part that starts elapsed into a
+// shard with the limit.
+func timeoutFlag(limit, elapsed time.Duration) string {
+	return "-timeout=" + max(limit-elapsed, leastTimeout).Round(time.Second).String()
+}
+
 // runShard runs the go test calls of a shard, longest first and one test
 // binary per CPU at a time, as go test runs the packages of one call.
 func runShard(dir string, f *shardFlags, parts []shardPart, stdout, stderr io.Writer) int {
@@ -623,25 +648,63 @@ func runShard(dir string, f *shardFlags, parts []shardPart, stdout, stderr io.Wr
 	}
 	out := newTestOutput(stdout, strings.TrimSpace(module))
 	out.annotate = os.Getenv("GITHUB_ACTIONS") == "true"
+	begin := time.Now()
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
+	done := make(chan struct{})
 	failed := make([]bool, len(runs))
-	inPool(len(runs), runtime.NumCPU(), func(i int) {
-		cmd := exec.Command("go", runs[i]...)
-		cmd.Dir = dir
-		cmd.Stderr = stderr
-		pipe, err := cmd.StdoutPipe()
-		if err == nil {
-			err = cmd.Start()
+	go func() {
+		defer close(done)
+		inPool(len(runs), runtime.NumCPU(), func(i int) {
+			args := runs[i]
+			if f.timeLimit > 0 {
+				last := len(args) - 1
+				args = append(append([]string{}, args[:last]...), timeoutFlag(f.timeLimit, time.Since(begin)), args[last])
+			}
+			cmd := exec.Command("go", args...)
+			cmd.Dir = dir
+			cmd.Stderr = stderr
+			ownGroup(cmd)
+			pipe, err := cmd.StdoutPipe()
+			if err == nil {
+				err = out.start(i, parts[i], cmd)
+			}
+			if errors.Is(err, errStopped) {
+				failed[i] = true
+				return
+			}
+			if err != nil {
+				fmt.Fprintf(stderr, "test-shards run: go %s: %v\n", strings.Join(args, " "), err)
+				failed[i] = true
+				return
+			}
+			out.read(pipe)
+			if err := cmd.Wait(); err != nil {
+				failed[i] = true
+			}
+			out.end(i)
+		})
+	}()
+	tick := time.NewTicker(reportEvery)
+	defer tick.Stop()
+	for running := true; running; {
+		select {
+		case <-done:
+			running = false
+		case now := <-tick.C:
+			out.report(now, reportEvery)
+		case sig := <-signals:
+			fmt.Fprintf(stdout, "\ntest-shards: stopped by a signal (%v)\n", sig)
+			out.stop()
+			select {
+			case <-done:
+			case <-time.After(stackTime):
+				out.kill()
+			}
+			return 1
 		}
-		if err != nil {
-			fmt.Fprintf(stderr, "test-shards run: go %s: %v\n", strings.Join(runs[i], " "), err)
-			failed[i] = true
-			return
-		}
-		out.read(pipe)
-		if err := cmd.Wait(); err != nil {
-			failed[i] = true
-		}
-	})
+	}
 	code := out.summary()
 	for _, bad := range failed {
 		if bad {
@@ -684,10 +747,122 @@ type testOutput struct {
 	broken []string
 	// annotate marks failed tests for GitHub Actions as well
 	annotate bool
+	// running are the parts whose go test runs, by their place in the
+	// shard; open is when each test that hasn't ended began, by package
+	// and test.
+	running map[int]runningPart
+	open    map[string]time.Time
+	stopped bool
+}
+
+type runningPart struct {
+	part  shardPart
+	begin time.Time
+	cmd   *exec.Cmd
+}
+
+// errStopped is a part that doesn't start because the shard was stopped.
+var errStopped = errors.New("the shard was stopped")
+
+// start starts a part's go test and keeps it as running.
+func (o *testOutput) start(i int, p shardPart, cmd *exec.Cmd) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.stopped {
+		return errStopped
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	o.running[i] = runningPart{part: p, begin: time.Now(), cmd: cmd}
+	return nil
+}
+
+func (o *testOutput) end(i int) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.running, i)
+}
+
+// report names the parts that have run for longer than over at now, each
+// with the tests it is in.
+func (o *testOutput) report(now time.Time, over time.Duration) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.reportLocked(now, over)
+}
+
+func (o *testOutput) reportLocked(now time.Time, over time.Duration) {
+	var parts []int
+	for i, r := range o.running {
+		if now.Sub(r.begin) >= over {
+			parts = append(parts, i)
+		}
+	}
+	sort.Ints(parts)
+	for _, i := range parts {
+		r := o.running[i]
+		line := "still running after " + now.Sub(r.begin).Round(time.Second).String() + ": " + r.part.pkg
+		if l := r.part.label(); l != "" {
+			line += " (" + l + ")"
+		}
+		var tests []string
+		for _, t := range leafTests(o.openTests(r.part.pkg)) {
+			tests = append(tests, t+" "+now.Sub(o.open[r.part.pkg+" "+t]).Round(time.Second).String())
+		}
+		if len(tests) > 0 {
+			line += ", in " + strings.Join(tests, ", ")
+		}
+		fmt.Fprintln(o.w, line)
+	}
+}
+
+// openTests are the tests of a package that began and haven't ended.
+func (o *testOutput) openTests(pkg string) []string {
+	var tests []string
+	for key := range o.open {
+		if test, ok := strings.CutPrefix(key, pkg+" "); ok {
+			tests = append(tests, test)
+		}
+	}
+	sort.Strings(tests)
+	return tests
+}
+
+// stop names every running part, prints what its open tests wrote so far
+// and asks Go for their stacks. No other part starts.
+func (o *testOutput) stop() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.stopped = true
+	o.reportLocked(time.Now(), 0)
+	keys := make([]string, 0, len(o.held))
+	for key := range o.held {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		for _, l := range o.held[key] {
+			fmt.Fprint(o.w, l)
+		}
+		delete(o.held, key)
+	}
+	for _, r := range o.running {
+		_ = quitGroup(r.cmd.Process)
+	}
+}
+
+func (o *testOutput) kill() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for _, r := range o.running {
+		_ = killGroup(r.cmd.Process)
+	}
 }
 
 func newTestOutput(w io.Writer, module string) *testOutput {
-	return &testOutput{w: w, module: module, held: map[string][]string{}, times: map[string]*pkgTime{}}
+	return &testOutput{w: w, module: module, held: map[string][]string{}, times: map[string]*pkgTime{},
+		running: map[int]runningPart{}, open: map[string]time.Time{}}
 }
 
 func (o *testOutput) read(r io.Reader) {
@@ -713,7 +888,10 @@ func (o *testOutput) line(b []byte) {
 		return
 	}
 	key := e.Package + " " + e.Test
+	open := o.short(e.Package) + " " + e.Test
 	switch {
+	case e.Action == "run":
+		o.open[open] = e.Time
 	case e.Action == "build-output":
 		fmt.Fprint(o.w, e.Output)
 	case e.Action == "output" && e.Test == "":
@@ -730,24 +908,28 @@ func (o *testOutput) line(b []byte) {
 			o.failed = append(o.failed, o.short(e.Package)+" "+e.Test)
 		}
 		delete(o.held, key)
+		delete(o.open, open)
 		o.testTime(e)
 	case e.Test == "" && (e.Action == "pass" || e.Action == "fail"):
 		pkg := o.short(e.Package)
 		o.pkgTime(pkg).Seconds += e.Elapsed
+		for _, t := range o.openTests(pkg) {
+			delete(o.open, pkg+" "+t)
+		}
 		if e.Action == "pass" {
 			o.passed++
 			return
 		}
 		// Tests that never ended: the package panicked or timed out
 		prefix := e.Package + " "
-		var open []string
+		var unended []string
 		for k := range o.held {
 			if strings.HasPrefix(k, prefix) {
-				open = append(open, k)
+				unended = append(unended, k)
 			}
 		}
-		sort.Strings(open)
-		for _, k := range open {
+		sort.Strings(unended)
+		for _, k := range unended {
 			for _, l := range o.held[k] {
 				fmt.Fprint(o.w, l)
 			}

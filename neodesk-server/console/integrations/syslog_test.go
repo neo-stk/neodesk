@@ -34,7 +34,9 @@ type syslogListener struct {
 	pc   net.PacketConn
 	mu   sync.Mutex
 	msgs []string
-	addr string
+	// conns are the messages of each connection, in its order
+	conns [][]string
+	addr  string
 }
 
 func listenSyslog(t *testing.T, network string, cfg *tls.Config, addr string) *syslogListener {
@@ -86,6 +88,16 @@ func listenSyslog(t *testing.T, network string, cfg *tls.Config, addr string) *s
 // serve reads octet-counted frames: "LEN SP MSG".
 func (l *syslogListener) serve(c net.Conn) {
 	defer c.Close()
+	l.mu.Lock()
+	n := len(l.conns)
+	l.conns = append(l.conns, nil)
+	l.mu.Unlock()
+	add := func(m string) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.msgs = append(l.msgs, m)
+		l.conns[n] = append(l.conns[n], m)
+	}
 	r := bufio.NewReader(c)
 	for {
 		head, err := r.ReadString(' ')
@@ -94,14 +106,14 @@ func (l *syslogListener) serve(c net.Conn) {
 		}
 		n, err := strconv.Atoi(strings.TrimSpace(head))
 		if err != nil {
-			l.add("BAD FRAME " + head)
+			add("BAD FRAME " + head)
 			return
 		}
 		buf := make([]byte, n)
 		if _, err := io.ReadFull(r, buf); err != nil {
 			return
 		}
-		l.add(string(buf))
+		add(string(buf))
 	}
 }
 
@@ -286,11 +298,53 @@ func TestSyslogTargetThatWasDownGetsWhatItMissedInOrder(t *testing.T) {
 	})
 }
 
+// watchedSyslog is an instance's syslog sink that notes, in a log two
+// instances share, the entries of each batch as its sending starts and
+// whether another batch was still going out.
+type watchedSyslog struct {
+	*syslogSink
+	log *sentLog
+}
+
+type sentLog struct {
+	mu       sync.Mutex
+	sending  int
+	overlaps int
+	entries  []string
+}
+
+func (k *watchedSyslog) SendOrdered(ctx context.Context, id string, evs []Event, ds []*Delivery) []Attempt {
+	k.log.mu.Lock()
+	k.log.sending++
+	if k.log.sending > 1 {
+		k.log.overlaps++
+	}
+	for _, ev := range evs {
+		k.log.entries = append(k.log.entries, ev.ID)
+	}
+	k.log.mu.Unlock()
+	defer func() {
+		k.log.mu.Lock()
+		k.log.sending--
+		k.log.mu.Unlock()
+	}()
+	return k.syslogSink.SendOrdered(ctx, id, evs, ds)
+}
+
+// Two instances share a target: one sends at a time, each entry once and in
+// the order of the log. Each has a connection of its own, and a receiver
+// can read what came later on one before what came earlier on the other, so
+// the order over both is checked where they send, and at the receiver the
+// order on each connection.
 func TestTwoInstancesSendEverySyslogEntryOnceAndInOrder(t *testing.T) {
 	eachAudited(t, func(t *testing.T, db *store.DB, log *auditlog.Log) {
 		ctx := context.Background()
 		c := &clock{t: time.Unix(1_800_000_000, 0)}
 		a, b := newService(t, db, c, &audit{}), newService(t, db, c, &audit{})
+		sent := &sentLog{}
+		for _, s := range []*Service{a, b} {
+			s.AddSink(&watchedSyslog{syslogSink: &syslogSink{s: s}, log: sent})
+		}
 		forward(t, a)
 		l := listenSyslog(t, "tcp", nil, "")
 		syslogTarget(t, a, "tcp://"+l.addr, nil, AuditEntry)
@@ -321,11 +375,49 @@ func TestTwoInstancesSendEverySyslogEntryOnceAndInOrder(t *testing.T) {
 		if len(msgs) != 60 {
 			t.Fatalf("%d messages for 60 entries", len(msgs))
 		}
-		for i, m := range msgs {
+		// entry is the number of the audit entry a message carries
+		entries := map[string]int{}
+		entry := func(m string) int {
 			var pl Payload
 			_ = json.Unmarshal([]byte(parse5424(t, m).body), &pl)
-			if d := auditOf(t, pl.Event).Details; d == nil || *d != "entry "+strconv.Itoa(i) {
-				t.Fatalf("message %d is %v", i, d)
+			d := auditOf(t, pl.Event).Details
+			if d == nil {
+				t.Fatalf("no audit entry: %s", m)
+			}
+			n, err := strconv.Atoi(strings.TrimPrefix(*d, "entry "))
+			if err != nil {
+				t.Fatalf("audit entry %q", *d)
+			}
+			entries[pl.Event.ID] = n
+			return n
+		}
+		l.mu.Lock()
+		conns := l.conns
+		l.mu.Unlock()
+		for c, got := range conns {
+			last := -1
+			for i, m := range got {
+				n := entry(m)
+				if n <= last {
+					t.Fatalf("connection %d: message %d is entry %d after entry %d", c, i, n, last)
+				}
+				last = n
+			}
+		}
+		if len(entries) != 60 {
+			t.Fatalf("%d of 60 entries arrived", len(entries))
+		}
+		sent.mu.Lock()
+		defer sent.mu.Unlock()
+		if sent.overlaps > 0 {
+			t.Fatalf("%d batches went out while another one did", sent.overlaps)
+		}
+		if len(sent.entries) != 60 {
+			t.Fatalf("the instances sent %d entries, want 60", len(sent.entries))
+		}
+		for i, id := range sent.entries {
+			if entries[id] != i {
+				t.Fatalf("sent as number %d: entry %d", i, entries[id])
 			}
 		}
 	})

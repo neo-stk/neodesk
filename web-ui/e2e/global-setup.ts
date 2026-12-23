@@ -1,5 +1,6 @@
 import { chromium, type Browser, type FullConfig } from '@playwright/test';
 import fs from 'node:fs';
+import { keepHeadersPrivate } from './private-requests.ts';
 import { ROLES, authFile, type Role } from './roles.ts';
 
 /**
@@ -25,6 +26,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 	const available: Role[] = [];
 	for (const [role, username] of Object.entries(ROLES) as [Role, string][]) {
 		const ctx = await browser.newContext({ baseURL });
+		keepHeadersPrivate(ctx.request);
 		const page = await ctx.newPage();
 		// Reuse a still valid session
 		if (fs.existsSync(authFile(role))) {

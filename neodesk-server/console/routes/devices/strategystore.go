@@ -181,7 +181,7 @@ func resolvePeerAssignmentKey(ctx context.Context, db *store.DB, key string, wri
 		return guid, nil
 	}
 	// Its uuid, unless another device has it too: another app on the same
-	// computer (neodeskapp/neodesk#616)
+	// computer (neo-stk/neodesk#616)
 	free := false
 	if isUUID(uuid) {
 		if free, err = store.GUIDFreeFor(ctx, db, id, uuid); err != nil {

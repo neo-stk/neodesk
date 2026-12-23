@@ -57,3 +57,25 @@ func TestRenamedStateKeepsTheNewName(t *testing.T) {
 		t.Errorf("state %s", got)
 	}
 }
+
+// A server set up before the GitHub organization was renamed names the
+// client repository's former name in its state and its settings. Both keep
+// working, next to a new default for the other one.
+func TestFormerClientRepoStaysAllowed(t *testing.T) {
+	const former, current = "neodeskapp/neodesk-client", "neo-stk/neodesk-client"
+	for _, env := range [][]string{
+		nil,
+		{"NEODESK_CLIENT_REPO=" + current, "NEODESK_CLIENT_ALLOWED_REPOS=" + former},
+		{"NEODESK_CLIENT_REPO=" + former, "NEODESK_CLIENT_ALLOWED_REPOS=" + current},
+	} {
+		s := New(Options{DataDir: t.TempDir(), Env: func() []string { return env }})
+		for _, value := range []any{nil, former, current} {
+			if got, err := s.NormalizeRepo(value); err != nil || got != current {
+				t.Errorf("%v: repository %v is %q, %v; want %s", env, value, got, err, current)
+			}
+		}
+		if _, err := s.NormalizeRepo("neodeskapp/other"); err == nil {
+			t.Errorf("%v: another repository of the former organization is allowed", env)
+		}
+	}
+}

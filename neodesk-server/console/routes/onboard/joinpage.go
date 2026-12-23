@@ -56,7 +56,7 @@ func (h *handlers) noScriptJoin(r *http.Request, code string) string {
 				q.Set("app", clientrelease.AppDesktop)
 			}
 			facts.Downloads = append(facts.Downloads, onboard.NoScriptDownload{
-				OS: o.OS, Arch: o.Arch, Format: o.Format,
+				App: o.App, OS: o.OS, Arch: o.Arch, Format: o.Format,
 				URL:  "/api/onboard/public/" + code + "/download?" + q.Encode(),
 				File: c.FileName(onboard.KindJoin, code, o.Ext()),
 			})

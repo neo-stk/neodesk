@@ -39,7 +39,7 @@ import (
 const (
 	// DefaultRepo is the GitHub repository releases come from: the
 	// client fork, which the invites download from too.
-	DefaultRepo = "neodeskapp/neodesk-client"
+	DefaultRepo = "neo-stk/neodesk-client"
 	// DefaultPublicKey is the public half of the key the client fork's
 	// release workflow signs manifests with, in base64.
 	DefaultPublicKey = "q/rt2VD4w5uQuSMp4C02Q+dHKfICxbEvsDPHYFPqV34="
@@ -205,7 +205,20 @@ func (s *Service) repo() string {
 	if s.opts.Repo == "" {
 		return DefaultRepo
 	}
-	return strings.TrimSpace(s.opts.Repo)
+	return CurrentRepo(strings.TrimSpace(s.opts.Repo))
+}
+
+// formerRepo is DefaultRepo's name before the GitHub organization was
+// renamed. Settings and the builder's state of servers up to 4.2.1 name it.
+const formerRepo = "neodeskapp/neodesk-client"
+
+// CurrentRepo is repo, with the client repository's former name replaced:
+// it only works as long as GitHub redirects it.
+func CurrentRepo(repo string) string {
+	if strings.EqualFold(repo, formerRepo) {
+		return DefaultRepo
+	}
+	return repo
 }
 
 func (s *Service) publicKey() string {

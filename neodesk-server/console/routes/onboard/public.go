@@ -25,8 +25,11 @@ type publicServer struct {
 	Address string `json:"address"`
 }
 
-// publicDownload is one package the page offers.
+// publicDownload is one package the page offers. App is the app it
+// installs, "companion" or "desktop": a system the Companion's release has
+// no package for gets Desktop's.
 type publicDownload struct {
+	App     string `json:"app"`
 	OS      string `json:"os"`
 	Arch    string `json:"arch"`
 	Format  string `json:"format"`
@@ -119,7 +122,7 @@ func (h *handlers) publicCode(w http.ResponseWriter, r *http.Request) {
 			q.Set("app", clientrelease.AppDesktop)
 		}
 		out.Downloads = append(out.Downloads, publicDownload{
-			OS: o.OS, Arch: o.Arch, Format: o.Format, Version: o.Version, Size: o.Size,
+			App: o.App, OS: o.OS, Arch: o.Arch, Format: o.Format, Version: o.Version, Size: o.Size,
 			File: c.FileName(rec.Kind, code, o.Ext()),
 			URL:  "/api/onboard/public/" + code + "/download?" + q.Encode(),
 		})

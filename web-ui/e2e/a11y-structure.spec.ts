@@ -36,14 +36,6 @@ test.describe('page structure', () => {
 		});
 	}
 
-	test('an address the console has no page for says so in its title', async ({ page }) => {
-		await page.goto(`${UI}/kit`);
-		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-		await expect(page).toHaveTitle(/^(\(\d+\) )?.+ - /);
-		const h1 = (await page.getByRole('heading', { level: 1 }).textContent())!.trim();
-		expect(await page.title()).toContain(h1);
-	});
-
 	test('settings pages reflow at 320 px without scrolling sideways (1.4.10)', async ({ page }) => {
 		await page.setViewportSize({ width: 320, height: 640 });
 		for (const tab of ['general', 'auth', 'joining', 'branding', 'brand', 'email', 'time']) {
@@ -65,6 +57,18 @@ test.describe('page structure', () => {
 		await expect(skip).toHaveAttribute('href', '#main-content');
 		await page.keyboard.press('Enter');
 		await expect(page.locator('#main-content')).toBeFocused();
+	});
+});
+
+test.describe('an unknown address', () => {
+	// The server answers it with 404
+	test.use({ allowProblems: [/(http|status of) 404/] });
+	test('says so in its title', async ({ page }) => {
+		await page.goto(`${UI}/no-such-page`);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await expect(page).toHaveTitle(/^(\(\d+\) )?.+ - /);
+		const h1 = (await page.getByRole('heading', { level: 1 }).textContent())!.trim();
+		expect(await page.title()).toContain(h1);
 	});
 });
 

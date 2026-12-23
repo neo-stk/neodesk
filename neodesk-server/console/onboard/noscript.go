@@ -15,6 +15,8 @@ import (
 
 // NoScriptDownload is one package of the client release.
 type NoScriptDownload struct {
+	// App is the app the package installs, "companion" or "desktop".
+	App              string
 	OS, Arch, Format string
 	// URL is the download address with the page's code; File the name the
 	// package is saved under.
@@ -34,7 +36,8 @@ type NoScriptFacts struct {
 	// InstallCommand is the Linux command line; DeepLink opens an
 	// installed NeoDesk with the code (macOS).
 	InstallCommand, DeepLink string
-	// App is "companion" (or "" default) or "desktop".
+	// App is the app the page was asked for, "companion" (also "") or
+	// "desktop". The texts name the app of the download the page offers.
 	App string
 }
 
@@ -77,6 +80,42 @@ func mainDownload(f NoScriptFacts, system, arch string) *NoScriptDownload {
 	return fallback
 }
 
+// pageApp is the app the page's texts name: the one its main download
+// installs, on Linux the one the install command does (it takes the
+// Companion's tar.gz where there is one, else Desktop's deb or rpm), and
+// without either the one the page was asked for.
+func pageApp(f NoScriptFacts, main *NoScriptDownload, system, arch string) string {
+	if system == "linux" {
+		app := ""
+		for _, d := range f.Downloads {
+			if d.OS != "linux" || d.Arch != arch {
+				continue
+			}
+			if d.App == "companion" {
+				return d.App
+			}
+			app = d.App
+		}
+		if app != "" {
+			return app
+		}
+	} else if main != nil && main.App != "" {
+		return main.App
+	}
+	if f.App == "desktop" {
+		return f.App
+	}
+	return "companion"
+}
+
+// appName is the product name of an app.
+func appName(app string) string {
+	if app == "desktop" {
+		return "NeoDesk Desktop"
+	}
+	return "NeoDesk Companion"
+}
+
 // downloadName is how the list names a package: "Windows x64", "macOS
 // Apple chip", "Linux x64 (rpm)".
 func downloadName(t Translate, d NoScriptDownload) string {
@@ -103,17 +142,17 @@ const noScriptStyle = `.nd-ns{box-sizing:border-box;max-width:40rem;margin:0 aut
 func NoScriptJoin(t Translate, f NoScriptFacts) string {
 	e := html.EscapeString
 	vars := map[string]any{"server": f.Server, "company": f.Server, "address": f.Address}
-	// Translate and brand for Companion by default while keeping existing
-	// translation keys intact when lang files are not modified.
-	tr := func(key string) string {
-		s := t(key, vars)
-		if f.App != "desktop" {
-			s = strings.ReplaceAll(s, "NeoDesk Desktop", "NeoDesk Companion")
-		}
-		return e(s)
-	}
+	tr := func(key string) string { return e(t(key, vars)) }
 	system, arch := systemOf(f.UserAgent)
 	main := mainDownload(f, system, arch)
+	app := pageApp(f, main, system, arch)
+	// A text that names the app has a second key for NeoDesk Desktop.
+	trApp := func(key string) string {
+		if app == "desktop" {
+			key += "_desktop"
+		}
+		return tr(key)
+	}
 
 	var b strings.Builder
 	w := func(s ...string) {
@@ -126,19 +165,22 @@ func NoScriptJoin(t Translate, f NoScriptFacts) string {
 	w(`<p>`, tr("onboard.public.join_lead"), `</p>`)
 	w(`<ol>`)
 	for i := 1; i <= 3; i++ {
-		w(`<li>`, tr("onboard.public.welcome_step_"+string(rune('0'+i))), `</li>`)
+		key := "onboard.public.welcome_step_" + string(rune('0'+i))
+		if i == 1 {
+			w(`<li>`, trApp(key), `</li>`)
+		} else {
+			w(`<li>`, tr(key), `</li>`)
+		}
 	}
 	w(`</ol>`)
 
 	switch {
 	case system == "linux" && f.InstallCommand != "":
-		w(`<p>`, tr("onboard.public.command_hint_join"), `</p><pre>`, e(f.InstallCommand), `</pre>`)
+		w(`<p>`, trApp("onboard.public.command_hint_join"), `</p><pre>`, e(f.InstallCommand), `</pre>`)
 	case main != nil:
-		label := "onboard.public.download_join"
-		if system == "windows" {
-			label = "onboard.public.download_join_windows"
-		} else if system == "macos" {
-			label = "onboard.public.download_join_macos"
+		label := "onboard.public.download_support"
+		if app == "desktop" {
+			label = "onboard.public.download_join"
 		}
 		w(`<p><a class="main" href="`, e(main.URL), `" download="`, e(main.File), `">`, tr(label), `</a></p>`)
 		w(`<p class="muted">`, e(main.File), `</p>`)
@@ -147,16 +189,16 @@ func NoScriptJoin(t Translate, f NoScriptFacts) string {
 			if main.Format == "msi" {
 				key = "onboard.public.join_steps_windows_msi_3"
 			}
-			w(`<p class="muted">`, tr(key), `</p>`)
+			w(`<p class="muted">`, trApp(key), `</p>`)
 		}
 		if system == "macos" {
 			w(`<h2>`, tr("onboard.public.mac_steps_title"), `</h2><ol>`)
 			for i := 1; i <= 4; i++ {
-				w(`<li>`, tr("onboard.public.join_steps_macos_"+string(rune('0'+i))), `</li>`)
+				w(`<li>`, trApp("onboard.public.join_steps_macos_"+string(rune('0'+i))), `</li>`)
 			}
 			w(`</ol>`)
 			if f.DeepLink != "" {
-				w(`<p><a href="`, e(f.DeepLink), `">`, tr("onboard.public.open_app"), `</a></p>`)
+				w(`<p><a href="`, e(f.DeepLink), `">`, trApp("onboard.public.open_app"), `</a></p>`)
 			}
 		}
 	}
@@ -170,11 +212,15 @@ func NoScriptJoin(t Translate, f NoScriptFacts) string {
 	if len(others) > 0 {
 		w(`<h2>`, tr("onboard.public.other_systems"), `</h2><ul>`)
 		for _, d := range others {
-			w(`<li><a href="`, e(d.URL), `" download="`, e(d.File), `">`, e(downloadName(t, d)), `</a></li>`)
+			w(`<li><a href="`, e(d.URL), `" download="`, e(d.File), `">`, e(downloadName(t, d)), `</a>`)
+			if d.App != "" && d.App != app {
+				w(` <span class="muted">`, appName(d.App), `</span>`)
+			}
+			w(`</li>`)
 		}
 		w(`</ul>`)
 	}
-	w(`<h2>`, tr("onboard.public.code_hint_join"), `</h2>`)
+	w(`<h2>`, trApp("onboard.public.code_hint_join"), `</h2>`)
 	w(`<p class="code" dir="ltr">`, e(f.DisplayCode), `</p>`)
 	if f.Address != "" {
 		w(`<p class="muted">`, tr("onboard.public.server_address"), `</p>`)

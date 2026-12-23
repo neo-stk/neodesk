@@ -8,19 +8,18 @@
  * nothing.
  */
 import type { APIResponse, Page, Route } from '@playwright/test';
-import { expect, expectNoAxeViolations, safeRequestFetch, test } from './fixtures.ts';
+import { expect, expectNoAxeViolations, test } from './fixtures.ts';
 import { authFile, UI } from './roles.ts';
 
 const base = '/api/integrations/wazuh/connections';
 
 async function api(page: Page) {
-	const boot = await safeRequestFetch(page, '/api/console/bootstrap', {
+	const boot = await page.request.fetch('/api/console/bootstrap', {
 		headers: { Accept: 'application/json' }
 	});
 	const { csrf_token: csrfToken } = (await boot.json()) as { csrf_token: string };
 	const headers = { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-	return (method: string, url: string, data?: object) =>
-		safeRequestFetch(page, url, { method, headers, data });
+	return (method: string, url: string, data?: object) => page.request.fetch(url, { method, headers, data });
 }
 
 async function data<T>(response: APIResponse): Promise<T> {
@@ -532,7 +531,7 @@ test('says what the first real run showed in English in German, and reads the im
 		.context()
 		.addCookies([{ name: 'neodesk_lang', value: 'de', domain: new URL(baseURL!).hostname, path: '/' }]);
 	await page.addInitScript(() => localStorage.setItem('neodesk_lang', 'de'));
-	const strings = await safeRequestFetch(page, '/api/console/strings/de');
+	const strings = await page.request.fetch('/api/console/strings/de');
 	const words = (await strings.json()) as Record<string, Record<string, string>>;
 	const w = (key: string) => {
 		const [section, label] = key.split('.') as [string, string];
