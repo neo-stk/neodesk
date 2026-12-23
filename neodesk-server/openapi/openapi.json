@@ -111647,7 +111647,7 @@
       }
      },
      "409": {
-      "description": "The device can't take the agent now; code: connection_off, os_unsupported, client_too_old, agent_not_managed, busy (an install waits or runs), manager_version_unknown, agent_name_taken, no_package, device_restricted, invalid_device_id (the connection doesn't see the device)",
+      "description": "The device can't take the agent now; code: connection_off, os_unsupported, client_too_old, agent_not_managed, busy (an install waits or runs), manager_version_unknown, agent_name_taken, no_package, device_restricted, invalid_device_id (the connection doesn't see the device); NeoDesk doesn't work with the manager's Wazuh version (code version_unsupported)",
       "content": {
        "application/json": {
         "schema": {
@@ -111803,7 +111803,7 @@
       }
      },
      "409": {
-      "description": "The connection is off (code connection_off); the device has no agent NeoDesk manages on the connection (code agent_not_managed); the agent is not connected (code agent_not_connected); it has the version wanted already (code up_to_date); Wazuh still works on its last upgrade (code busy)",
+      "description": "The connection is off (code connection_off); the device has no agent NeoDesk manages on the connection (code agent_not_managed); the agent is not connected (code agent_not_connected); it has the version wanted already (code up_to_date); Wazuh still works on its last upgrade (code busy); NeoDesk doesn't work with the manager's Wazuh version (code version_unsupported)",
       "content": {
        "application/json": {
         "schema": {
@@ -112115,7 +112115,7 @@
       }
      },
      "409": {
-      "description": "The connection is off (code connection_off); no agent is linked to the device (code no_linked_agent); NeoDesk manages it already (code managed_already); the device doesn't report the linked agent (code agent_not_reported); its NeoDesk client can't take the action (code client_too_old); its system has no agent package (code os_unsupported); it takes no fleet task (code device_restricted); a job of the device still waits or runs (code busy)",
+      "description": "The connection is off (code connection_off); no agent is linked to the device (code no_linked_agent); NeoDesk manages it already (code managed_already); the device doesn't report the linked agent (code agent_not_reported); its NeoDesk client can't take the action (code client_too_old); its system has no agent package (code os_unsupported); it takes no fleet task (code device_restricted); a job of the device still waits or runs (code busy); NeoDesk doesn't work with the manager's Wazuh version (code version_unsupported)",
       "content": {
        "application/json": {
         "schema": {
