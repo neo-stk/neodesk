@@ -52,7 +52,7 @@
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
-	import Field from '#lib/ui/Field.svelte';
+	import Field, { type FieldControl } from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
@@ -516,7 +516,7 @@
 						label={t('auditforward.detections_chain')}
 						bind:checked={detectionsForm.values.chain}
 					/>
-					<SaveBar form={detectionsForm} />
+					<SaveBar form={detectionsForm} label={t('actions.save')} />
 				</form>
 			{/if}
 		</section>
@@ -546,12 +546,12 @@
 </div>
 
 {#snippet number(
-	attrs: Record<string, unknown>,
+	control: Partial<FieldControl> & { 'aria-label'?: string },
 	field: 'role' | 'sweep' | 'within' | 'fleet',
 	max: number | undefined,
 	min = 0
 )}<Input
-		{...attrs}
+		{...control}
 		width="short"
 		type="number"
 		inputmode="numeric"
