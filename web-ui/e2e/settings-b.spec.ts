@@ -209,7 +209,8 @@ test.describe('system settings tasks', () => {
 		await expect(page.locator('#update-remote-version')).toContainText('Not checked yet', START);
 		await page.locator('#update-check-btn').click();
 		await expect(page.locator('#update-status-badge')).toBeVisible({ timeout: 30000 });
-		await expect(page.locator('#update-remote-version')).not.toContainText('Not checked yet');
+		// The instance's stand-in for GitHub has this release (devseed github)
+		await expect(page.locator('#update-remote-version')).toContainText('99.0.0');
 		// The backups made before updates are with the other backups now
 		await expect(page.locator('#backup-retention-input')).toHaveCount(0);
 		await expectNoAxeViolations(page);
