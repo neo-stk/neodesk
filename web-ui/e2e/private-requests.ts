@@ -16,7 +16,7 @@ export function keepHeadersPrivate(context: APIRequestContext): void {
 	if (guarded.has(proto)) return;
 	guarded.add(proto);
 	const fetch = proto.fetch;
-	proto.fetch = async function (this: APIRequestContext, ...args) {
+	proto.fetch = async function (this: APIRequestContext, ...args: Parameters<typeof fetch>) {
 		try {
 			return await fetch.apply(this, args);
 		} catch (error) {
@@ -29,5 +29,5 @@ export function keepHeadersPrivate(context: APIRequestContext): void {
 					.join('\n')
 			);
 		}
-	};
+	} as APIRequestContext['fetch'];
 }
