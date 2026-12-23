@@ -3148,8 +3148,9 @@ function Install-ManagerScript {
         }
         Print-Info "Manage this install with: $(Get-ManagerCommand)"
         # An elevated PowerShell starts in System32, where a download
-        # with a bare file name lands
-        if ($script:SELF_PATH -and $env:windir -and (Split-Path -Parent $script:SELF_PATH) -like "$env:windir\*") {
+        # with a bare file name lands. An update handed over runs from a folder
+        # that Invoke-UpdateHandOver deletes itself.
+        if ($env:NEODESK_HANDED_OVER -ne "1" -and $script:SELF_PATH -and $env:windir -and (Split-Path -Parent $script:SELF_PATH) -like "$env:windir\*") {
             Print-Info "The downloaded $($script:SELF_PATH) is no longer needed: Remove-Item '$($script:SELF_PATH)'"
         }
     } catch {
