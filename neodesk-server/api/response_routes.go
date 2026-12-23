@@ -162,7 +162,9 @@ func (s *Server) responseCapabilities(deviceID string) map[string]any {
 func reportedBefore(reportAt, since string) bool {
 	at, err := time.Parse(time.RFC3339Nano, reportAt)
 	from, ferr := time.Parse(time.RFC3339Nano, since)
-	return err != nil || ferr != nil || at.Before(from)
+	// The report's time has milliseconds (responseTime), the state's more: a
+	// report within the same millisecond isn't from before it
+	return err != nil || ferr != nil || at.Before(from.Truncate(time.Millisecond))
 }
 
 // isolationView is how the console shows an isolation: "isolated" once

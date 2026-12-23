@@ -89,6 +89,19 @@ func TestConfirmedIsolationStaysIsolatedInTheView(t *testing.T) {
 	}
 }
 
+// The report's time is stored with milliseconds, the isolation's start with
+// nanoseconds: a report in the same millisecond counts as after it.
+func TestAReportInTheSameMillisecondIsNotBefore(t *testing.T) {
+	since := "2026-12-23T16:31:22.123456789Z"
+	for report, before := range map[string]bool{
+		"2026-12-23T16:31:22.123Z": false, "2026-12-23T16:31:22.124Z": false, "2026-12-23T16:31:22.122Z": true, "": true,
+	} {
+		if got := reportedBefore(report, since); got != before {
+			t.Errorf("report at %q before %s: %v, want %v", report, since, got, before)
+		}
+	}
+}
+
 // The view carries the version of the allow list the server would send
 // now, which the console compares with the version the device reports.
 func TestResponseViewCarriesTheAllowVersion(t *testing.T) {
