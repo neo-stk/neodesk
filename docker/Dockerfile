@@ -50,6 +50,8 @@ COPY neodesk-server/go.mod neodesk-server/go.sum ./
 RUN go mod download
 
 COPY neodesk-server/ .
+# The binary carries it, with those of the Go modules (cmd/embed-webui)
+COPY LICENSE /LICENSE
 
 # The embed step copies the web app build into the module before go build
 # (DECISIONS A25), as the release binaries are built

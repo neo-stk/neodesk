@@ -5,6 +5,9 @@
 //	go run ./cmd/embed-webui              # from ../web-ui/build
 //	go run ./cmd/embed-webui -from DIR    # from another build
 //
+// It puts NeoDesk's own license and those of the Go modules into the web
+// app's licenses.txt (licenses.go), so the binary carries them.
+//
 // It copies the web app's build into console/webui/dist, replacing what
 // dist holds (git ignores it, except the placeholder that lets go build
 // work without this step), and records the modification time of every
@@ -41,6 +44,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "embed-webui: %v\n", err)
 		os.Exit(1)
 	}
+	modules, err := addLicenses(*to, ".")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "embed-webui: %v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("embed-webui: the licenses of %d Go modules in %s\n", modules, filepath.Join(*to, "licenses.txt"))
 }
 
 func run(from, to, static string) error {
