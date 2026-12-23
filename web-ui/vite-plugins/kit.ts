@@ -37,8 +37,10 @@ export function ensureKit(dir: string = KIT_DIR): void {
 		return;
 	}
 	const pinned = /^160000 ([0-9a-f]{40}) /.exec(git(parent, 'ls-files', '--stage', '--', name) ?? '')?.[1];
-	// No pin (no git checkout), or a kit folder that is no checkout of its own
-	if (!pinned || git(dir, 'rev-parse', '--show-toplevel') !== fs.realpathSync(dir)) return;
+	// No pin (no git checkout), or a kit folder that is no checkout of its own.
+	// Both paths go through realpath: on Windows git prints C:/, Node C:\
+	const top = git(dir, 'rev-parse', '--show-toplevel');
+	if (!pinned || !top || fs.realpathSync(top) !== fs.realpathSync(dir)) return;
 	const have = git(dir, 'rev-parse', 'HEAD');
 	if (have === pinned) return;
 	const stop = (why: string) =>
