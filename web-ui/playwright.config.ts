@@ -20,6 +20,7 @@ export default defineConfig({
 	grepInvert: process.env.PERF ? undefined : /@perf/,
 	reporter: [['list'], ['json', { outputFile: 'test-results/e2e.json' }]],
 	globalSetup: './e2e/global-setup.ts',
+	globalTeardown: './e2e/global-teardown.ts',
 	use: {
 		baseURL: process.env.ND_URL ?? 'http://host.docker.internal:5000',
 		trace: 'retain-on-failure',
