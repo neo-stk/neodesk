@@ -17,7 +17,7 @@ src="${work}/${name}"
 fail() { echo "check-source-archive.sh: $*" >&2; exit 1; }
 [ -f "${src}/web-ui/kit/package.json" ] || fail "the archive has no web-ui/kit"
 [ -f "${src}/SOURCE_COMMITS" ] || fail "the archive has no SOURCE_COMMITS"
-grep -q '^neodeskapp/ui [0-9a-f]\{40\} web-ui/kit$' "${src}/SOURCE_COMMITS" || fail "SOURCE_COMMITS names no kit commit"
+grep -q '^neo-stk/ui [0-9a-f]\{40\} web-ui/kit$' "${src}/SOURCE_COMMITS" || fail "SOURCE_COMMITS names no kit commit"
 [ ! -e "${src}/.git" ] || fail "the archive holds a .git"
 
 dockerfile="${src}/docker/Dockerfile"

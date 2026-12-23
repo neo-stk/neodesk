@@ -2,7 +2,7 @@
 // support codes hand out: NeoDesk Companion by default (companion.go),
 // falling back to NeoDesk Desktop (or Desktop directly when AppDesktop is
 // requested). The server takes them from the releases of the
-// client fork (NEODESK_CLIENT_REPO, neodeskapp/neodesk-client
+// client fork (NEODESK_CLIENT_REPO, neo-stk/neodesk-client
 // when unset; NEODESK_CLIENT_RELEASE_TAG picks a release, else the
 // latest, else the newest pre-release while the fork has no stable
 // release), checks the release's SHA256SUMS against its ed25519 signature
@@ -36,11 +36,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 )
 
 // DefaultRepo is the client fork.
-const DefaultRepo = "neodeskapp/neodesk-client"
+const DefaultRepo = "neo-stk/neodesk-client"
 
 // The settings the service reads.
 const (
@@ -210,12 +211,12 @@ func newTrackService(opts Options, tr *track) *Service {
 func (s *Service) Repo() string {
 	if s.track == companionTrack {
 		if repo := strings.TrimSpace(s.companionSettings().Repo); repo != "" {
-			return repo
+			return companionreleases.CurrentRepo(repo)
 		}
 		return DefaultRepo
 	}
 	if repo := strings.TrimSpace(s.opts.Getenv(EnvRepo)); repo != "" {
-		return repo
+		return companionreleases.CurrentRepo(repo)
 	}
 	return DefaultRepo
 }

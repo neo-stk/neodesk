@@ -1,4 +1,4 @@
-# The command-line options of NeoDesk Desktop, from neodeskapp/neodesk-client 976649198295b549389d856a8906612e19abdc9b
+# The command-line options of NeoDesk Desktop, from neo-stk/neodesk-client 976649198295b549389d856a8906612e19abdc9b
 # (src/core_main.rs, src/onboard/mod.rs, flutter/lib/main.dart). Written by scripts/client-options.sh.
 --after-install
 --assign

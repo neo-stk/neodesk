@@ -179,7 +179,7 @@ func TestEmbeddedBuildOfMainHasNoManifest(t *testing.T) {
 func releaseSync(t *testing.T, commits map[string]string) (*fakeGitHub, *fakeRunner) {
 	gh := &fakeGitHub{answer: func(r *http.Request) *http.Response {
 		for ref, sha := range commits {
-			if r.URL.Opaque == "//api.github.com/repos/neodeskapp/neodesk-client/commits/"+ref {
+			if r.URL.Opaque == "//api.github.com/repos/neo-stk/neodesk-client/commits/"+ref {
 				return reply(200, []byte(`{"sha":"`+sha+`"}`))
 			}
 		}

@@ -515,7 +515,7 @@ function Print-Header {
         Write-Host ''
     }
     Write-Status '[!]' warning 'Windows support is experimental.'
-    Write-Host '    Linux is the main platform. Report problems at https://github.com/neodeskapp/neodesk/issues'
+    Write-Host '    Linux is the main platform. Report problems at https://github.com/neo-stk/neodesk/issues'
     Write-Host ''
 }
 

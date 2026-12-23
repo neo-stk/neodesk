@@ -1279,7 +1279,7 @@ function Test-ReleaseSignatureOnWindows {
     Set-Content -Path (Join-Path $rel $asset) -Value 'the new server'
     $sum = (Get-FileHash -Path (Join-Path $rel $asset) -Algorithm SHA256).Hash.ToLower()
     Set-Content -Path (Join-Path $rel 'SHA256SUMS') -Value "$sum  $asset"
-    Set-Content -Path (Join-Path $rel 'manifest.json') -Value @('{', '  "owner": "neodeskapp",', '  "branch": "main",', '  "files": []', '}')
+    Set-Content -Path (Join-Path $rel 'manifest.json') -Value @('{', '  "owner": "neo-stk",', '  "branch": "main",', '  "files": []', '}')
     Set-Content -Path (Join-Path $rel 'manifest.sig') -Value 'c2lnbmF0dXJl'
     function Invoke-WebRequest {
         param($Uri, $OutFile, [switch]$UseBasicParsing, $ErrorAction)
