@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
+	"slices"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -135,7 +136,10 @@ type Event struct {
 	Type       Type       `json:"type"`
 	OccurredAt httpx.Time `json:"occurred_at"`
 	// OrganizationID is the organization the event belongs to, when it is
-	// known; the device's organization is looked up when it is empty.
+	// known; the device's organizations are looked up when it is empty. Of
+	// a device in several it is the first by ID, and otherOrgs has the
+	// rest: a target of an organization gets a copy that names only that
+	// one (ForOrganization).
 	OrganizationID string  `json:"organization_id,omitempty"`
 	Device         *Device `json:"device,omitempty"`
 	// Subject is what the event is about in a few words, for the
@@ -154,6 +158,10 @@ type Event struct {
 	// Key, when set, makes Emit keep only the first event with this key
 	// (a session row the signal server reports twice).
 	Key string `json:"-"`
+
+	// otherOrgs are the further organizations of the event's device. The
+	// queue keeps them; no delivery has them.
+	otherOrgs []string
 
 	// rawData is data as the queue stored it, for ExactData.
 	rawData json.RawMessage
@@ -258,11 +266,50 @@ type ServerRef struct {
 	URL  string `json:"url,omitempty"`
 }
 
-func (e Event) marshal() ([]byte, error) { return json.Marshal(e) }
+// In reports whether the event belongs to an organization.
+func (e Event) In(org string) bool {
+	return org != "" && (e.OrganizationID == org || slices.Contains(e.otherOrgs, org))
+}
+
+// Organizations are the organizations the event belongs to.
+func (e Event) Organizations() []string {
+	if e.OrganizationID == "" {
+		return nil
+	}
+	return append([]string{e.OrganizationID}, e.otherOrgs...)
+}
+
+// ForOrganization is the copy of the event for an organization's target:
+// it names that organization and no other. An event that isn't in the
+// organization keeps the one it names.
+func (e Event) ForOrganization(org string) Event {
+	if e.In(org) {
+		e.OrganizationID = org
+	}
+	e.otherOrgs = nil
+	return e
+}
+
+// queuedOrgs is what the queue keeps next to an event's own members.
+type queuedOrgs struct {
+	OtherOrgs []string `json:"other_organization_ids,omitempty"`
+}
+
+func (e Event) marshal() ([]byte, error) {
+	return json.Marshal(struct {
+		Event
+		queuedOrgs
+	}{e, queuedOrgs{e.otherOrgs}})
+}
 
 func unmarshalEvent(b []byte) (Event, error) {
 	var e Event
-	err := json.Unmarshal(b, &e)
+	if err := json.Unmarshal(b, &e); err != nil {
+		return e, err
+	}
+	var q queuedOrgs
+	err := json.Unmarshal(b, &q)
+	e.otherOrgs = q.OtherOrgs
 	return e, err
 }
 

@@ -29,6 +29,10 @@ type fakePBX struct {
 	ringing bool
 	// paths are the paths NeoPBX was asked for, in order
 	paths []string
+	// state, when set, is the whole live state; queues are the queues as
+	// NeoPBX lists them and queueLive the live view of queue 5. Without
+	// queues the token may not read them.
+	state, queues, queueLive string
 	// redirect, when set, answers every request with 302 to it
 	redirect string
 }
@@ -64,7 +68,17 @@ func newFakePBX(t *testing.T) *fakePBX {
 			_ = json.NewDecoder(r.Body).Decode(&b)
 			f.calls = append(f.calls, b)
 			ok(http.StatusCreated, `{"id":"c-1"}`)
+		case "GET /api/queues", "GET /api/queues/5/live":
+			if f.queues == "" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			ok(200, map[bool]string{true: f.queueLive, false: f.queues}[strings.HasSuffix(r.URL.Path, "/live")])
 		case "GET /api/call-control/state":
+			if f.state != "" {
+				ok(200, f.state)
+				return
+			}
 			calls := `[]`
 			if f.ringing {
 				calls = `[{"id":"c-9","state":"ringing","direction":"inbound","from":{"extension":"","name":"","number":"+493023125700"},` +
@@ -391,6 +405,57 @@ func TestAnIncomingCallShowsTheCallerAndTheirComputers(t *testing.T) {
 	}
 	if p := page.Items[0].People; len(p) != 1 || p[0].Name != "Nora Vogel" || len(p[0].Devices) != 2 {
 		t.Errorf("the caller %+v", p)
+	}
+}
+
+// TestAnIncomingCallShowsWhereverThePhonesRing: a call to a ring group, a
+// menu, a call flow or a queue names no extension it was sent to (#947).
+// The admin's extension is 200 (id 3) with the devices 31 and 32.
+func TestAnIncomingCallShowsWhereverThePhonesRing(t *testing.T) {
+	const outside = `"from":{"extension_id":"","extension":"","number":"+493023125700"},"started_at":"2026-12-06T10:00:00.000Z"`
+	const devices = `"devices":[{"id":"31","extension_id":"3"},{"id":"32","extension_id":"3"},{"id":"41","extension_id":"4"}]`
+	state := func(calls string) string { return `{"connected":true,"calls":[` + calls + `],` + devices + `}` }
+	const queues = `{"items":[{"id":"4","live":{"waiting":1,"agents":{"ringing":0}}},{"id":"5","live":{"waiting":2,"agents":{"ringing":1}}},{"id":"6","live":null}],"total":3}`
+	queued := state(`{"id":"c-1","state":"routing","direction":"inbound","to":{"number":"+493023125000"},"ringing_device_ids":[],"from":{"number":"+493023125799"},"started_at":"2026-12-06T09:59:00.000Z"},` +
+		`{"id":"c-2","state":"routing","direction":"inbound","to":{"number":"+493023125000"},"ringing_device_ids":[],` + outside + `}`)
+	live := func(ext string) string {
+		return `{"callers":[{"number":"+493023125799","ringing_extension_ids":[]},{"number":"+493023125700","ringing_extension_ids":["` + ext + `"]}]}`
+	}
+	for _, c := range []struct {
+		name, state, queues, queueLive, want string
+	}{
+		{name: "ring group", want: "c-1",
+			state: state(`{"id":"c-1","state":"ringing","direction":"inbound","to":{"extension":"","number":"+493023125000"},"ringing_device_ids":["41","32"],` + outside + `}`)},
+		{name: "someone else's phone",
+			state: state(`{"id":"c-1","state":"ringing","direction":"inbound","to":{"extension":"","number":"+493023125000"},"ringing_device_ids":["41"],` + outside + `}`)},
+		{name: "one's own click to call",
+			state: state(`{"id":"c-1","state":"ringing","direction":"internal","from":{"extension_id":"3","extension":"200"},"to":{"number":"+493023125700"},"ringing_device_ids":["31"],"started_at":"2026-12-06T10:00:00.000Z"}`)},
+		{name: "queue", want: "c-2", state: queued, queues: queues, queueLive: live("3")},
+		{name: "queue ringing another agent", state: queued, queues: queues, queueLive: live("4")},
+		{name: "queue without queue.view", state: queued},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, f := world(t)
+			link(t, w, f, `,"match_email":true`)
+			f.set(func(f *fakePBX) { f.state, f.queues, f.queueLive = c.state, c.queues, c.queueLive })
+			var page struct {
+				Items []struct {
+					CallID string `json:"call_id"`
+					Number string `json:"number"`
+				} `json:"items"`
+			}
+			decode(t, w.As("admin").Do("GET", base+"/incoming", ""), &page)
+			got := ""
+			for _, it := range page.Items {
+				got += it.CallID
+				if it.Number != "+493023125700" {
+					t.Errorf("number %q", it.Number)
+				}
+			}
+			if got != c.want {
+				t.Errorf("calls %q, want %q", got, c.want)
+			}
+		})
 	}
 }
 
