@@ -264,14 +264,23 @@ type FleetStore interface {
 	// returns it.
 	RefreshFleetTaskStatus(id int64) (string, error)
 
-	CreateFleetRun(r *FleetRun) error
+	// StartFleetRuns stores the runs of a batch and its start's event,
+	// all or none.
+	StartFleetRuns(runs []*FleetRun, started *FleetEvent) error
 	UpdateFleetRun(r *FleetRun) error
+	// FailFleetRun is UpdateFleetRun for an attempt that ends before its
+	// device hears of it, with the event of its end.
+	FailFleetRun(r *FleetRun, ended *FleetEvent) error
 	// ProgressFleetRun writes a "running" answer of the run's command:
 	// only while the run is open and still on that command and attempt,
 	// and reports whether it did.
 	ProgressFleetRun(r *FleetRun) (bool, error)
-	// FinishFleetRun ends an open run (FinishFleetRun of fleetStore).
-	FinishFleetRun(r *FleetRun) (bool, error)
+	// FinishFleetRun ends an open run (FinishFleetRun of fleetStore) and
+	// stores the event of its end with it.
+	FinishFleetRun(r *FleetRun, ended *FleetEvent) (bool, error)
+	// DeleteFleetEvents deletes the events stored before a time that
+	// nobody took (a server without a console), and answers how many.
+	DeleteFleetEvents(before time.Time) (int64, error)
 	GetFleetRunByCommand(deviceID string, commandID int64) (*FleetRun, error)
 	// ListFleetRuns are the device runs of one run of the task (batch 0:
 	// the last one), in device order.
@@ -391,6 +400,13 @@ func fleetSchema(serial, bigint string) []string {
 			task_type TEXT NOT NULL DEFAULT '',
 			script_sha256 TEXT NOT NULL DEFAULT ''
 		)`,
+		// The events of runs until the integrations take them (FleetEvent)
+		`CREATE TABLE IF NOT EXISTS fleet_run_events (
+			id ` + serial + `,
+			type TEXT NOT NULL,
+			data TEXT NOT NULL DEFAULT '{}',
+			created_at TEXT NOT NULL DEFAULT ''
+		)`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_task_runs_task ON fleet_task_runs(task_id, batch)`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_task_runs_command ON fleet_task_runs(device_id, command_id)`,
 		`CREATE TABLE IF NOT EXISTS fleet_workflows (
@@ -436,6 +452,8 @@ func fleetSchema(serial, bigint string) []string {
 // fleetBackend runs the store's statements on one engine. Statements are
 // written with ? placeholders.
 type fleetBackend interface {
+	// tx runs fn in one transaction: all of its statements or none.
+	tx(fn func(b fleetBackend) error) error
 	exec(query string, args ...any) (int64, error)
 	insert(query string, args ...any) (int64, error) // query ends in RETURNING id
 	each(query string, args []any, row func(scan func(dest ...any) error) error) error
@@ -488,7 +506,88 @@ func (sqliteFleet) openCommand() string {
 	return `c.status IN ('pending', 'running') AND (c.expires_at = '' OR c.expires_at > datetime('now'))`
 }
 
+func (b sqliteFleet) tx(fn func(fleetBackend) error) error {
+	b.s.mu.Lock()
+	defer b.s.mu.Unlock()
+	tx, err := b.s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(sqliteFleetTx{sqliteFleet: b, sql: tx}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// sqliteFleetTx is sqliteFleet within a transaction, which holds the lock.
+type sqliteFleetTx struct {
+	sqliteFleet
+	sql *sql.Tx
+}
+
+func (b sqliteFleetTx) exec(query string, args ...any) (int64, error) {
+	res, err := b.sql.Exec(query, args...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+func (b sqliteFleetTx) insert(query string, args ...any) (int64, error) {
+	var id int64
+	err := b.sql.QueryRow(query, args...).Scan(&id)
+	return id, err
+}
+
+func (b sqliteFleetTx) each(string, []any, func(func(dest ...any) error) error) error {
+	return errFleetTxReads
+}
+
+func (b sqliteFleetTx) tx(fn func(fleetBackend) error) error { return fn(b) }
+
+// errFleetTxReads refuses a list read in a transaction: none needs one.
+var errFleetTxReads = errors.New("fleet: no list is read in a transaction")
+
 type pgFleet struct{ pg *PostgresDB }
+
+func (b pgFleet) tx(fn func(fleetBackend) error) error {
+	tx, err := b.pg.pool.Begin(b.pg.ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(b.pg.ctx) }()
+	if err := fn(pgFleetTx{pgFleet: b, pgx: tx}); err != nil {
+		return err
+	}
+	return tx.Commit(b.pg.ctx)
+}
+
+// pgFleetTx is pgFleet within a transaction.
+type pgFleetTx struct {
+	pgFleet
+	pgx pgx.Tx
+}
+
+func (b pgFleetTx) exec(query string, args ...any) (int64, error) {
+	tag, err := b.pgx.Exec(b.pg.ctx, rebind(query), args...)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+func (b pgFleetTx) insert(query string, args ...any) (int64, error) {
+	var id int64
+	err := b.pgx.QueryRow(b.pg.ctx, rebind(query), args...).Scan(&id)
+	return id, err
+}
+
+func (b pgFleetTx) each(string, []any, func(func(dest ...any) error) error) error {
+	return errFleetTxReads
+}
+
+func (b pgFleetTx) tx(fn func(fleetBackend) error) error { return fn(b) }
 
 // rebind turns ? placeholders into $1, $2, ...
 func rebind(query string) string {
@@ -948,7 +1047,49 @@ func cutOutput(output string) string {
 	return cut
 }
 
-func (f *fleetStore) CreateFleetRun(r *FleetRun) error {
+// FleetEvent is what the integrations hear of a fleet task's runs: a
+// batch started (events.EventFleetTaskStarted), an attempt ended
+// (events.EventFleetRunFinished), with the bus event's data. It is stored
+// in fleet_run_events in the transaction that changes the runs, so none is
+// lost when the server stops and none is told that didn't happen; the
+// integrations' feed deletes it as it queues it. Its id orders a batch's
+// start before its ends.
+type FleetEvent struct {
+	Type string
+	Data map[string]string
+}
+
+func (f *fleetStore) addEvent(b fleetBackend, e *FleetEvent) error {
+	if e == nil {
+		return nil
+	}
+	data, err := json.Marshal(e.Data)
+	if err != nil {
+		return err
+	}
+	_, err = b.exec(`INSERT INTO fleet_run_events (type, data, created_at) VALUES (?, ?, ?)`, e.Type, string(data), f.now().UTC().Format(time.RFC3339Nano))
+	return err
+}
+
+func (f *fleetStore) DeleteFleetEvents(before time.Time) (int64, error) {
+	return f.b.exec(`DELETE FROM fleet_run_events WHERE created_at < ?`, before.UTC().Format(time.RFC3339Nano))
+}
+
+func (f *fleetStore) StartFleetRuns(runs []*FleetRun, started *FleetEvent) error {
+	return f.b.tx(func(b fleetBackend) error {
+		if err := f.addEvent(b, started); err != nil {
+			return err
+		}
+		for _, r := range runs {
+			if err := f.createRun(b, r); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (f *fleetStore) createRun(b fleetBackend, r *FleetRun) error {
 	now := f.stamp()
 	r.CreatedAt, r.UpdatedAt = httpx.StoredTime(now), httpx.StoredTime(now)
 	if r.Status == "" {
@@ -958,7 +1099,7 @@ func (f *fleetStore) CreateFleetRun(r *FleetRun) error {
 		r.Attempt = 1
 	}
 	r.Output = cutOutput(r.Output)
-	id, err := f.b.insert(`INSERT INTO fleet_task_runs (task_id, batch, device_id, command_id, attempt, status, exit_code, output,
+	id, err := b.insert(`INSERT INTO fleet_task_runs (task_id, batch, device_id, command_id, attempt, status, exit_code, output,
 			started_at, finished_at, created_at, updated_at, task_type, script_sha256)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		r.TaskID, int64(r.Batch), r.DeviceID, r.CommandID, int64(r.Attempt), r.Status, exitArg(r.ExitCode), r.Output,
@@ -967,10 +1108,21 @@ func (f *fleetStore) CreateFleetRun(r *FleetRun) error {
 	return err
 }
 
-func (f *fleetStore) UpdateFleetRun(r *FleetRun) error {
+func (f *fleetStore) UpdateFleetRun(r *FleetRun) error { return f.updateRun(f.b, r) }
+
+func (f *fleetStore) FailFleetRun(r *FleetRun, ended *FleetEvent) error {
+	return f.b.tx(func(b fleetBackend) error {
+		if err := f.updateRun(b, r); err != nil {
+			return err
+		}
+		return f.addEvent(b, ended)
+	})
+}
+
+func (f *fleetStore) updateRun(b fleetBackend, r *FleetRun) error {
 	r.UpdatedAt = httpx.StoredTime(f.stamp())
 	r.Output = cutOutput(r.Output)
-	n, err := f.b.exec(`UPDATE fleet_task_runs SET command_id = ?, attempt = ?, status = ?, exit_code = ?, output = ?,
+	n, err := b.exec(`UPDATE fleet_task_runs SET command_id = ?, attempt = ?, status = ?, exit_code = ?, output = ?,
 			started_at = ?, finished_at = ?, updated_at = ?, task_type = ?, script_sha256 = ? WHERE id = ?`,
 		r.CommandID, int64(r.Attempt), r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt),
 		rfc3339Text(r.UpdatedAt), r.TaskType, r.ScriptSHA256, r.ID)
@@ -995,11 +1147,22 @@ func (f *fleetStore) ProgressFleetRun(r *FleetRun) (bool, error) {
 
 // FinishFleetRun writes a run's end only while the run is open (pending or
 // running) and reports whether it did: of an answer, a timeout and a
-// cancel that race, one ends the run and the others change nothing.
-func (f *fleetStore) FinishFleetRun(r *FleetRun) (bool, error) {
+// cancel that race, one ends the run and stores its event, and the others
+// change nothing.
+func (f *fleetStore) FinishFleetRun(r *FleetRun, ended *FleetEvent) (done bool, err error) {
 	r.UpdatedAt = httpx.StoredTime(f.stamp())
 	r.Output = cutOutput(r.Output)
-	n, err := f.b.exec(`UPDATE fleet_task_runs SET status = ?, exit_code = ?, output = ?, started_at = ?, finished_at = ?, updated_at = ?
+	err = f.b.tx(func(b fleetBackend) error {
+		if done, err = f.finishRun(b, r); err != nil || !done {
+			return err
+		}
+		return f.addEvent(b, ended)
+	})
+	return done && err == nil, err
+}
+
+func (f *fleetStore) finishRun(b fleetBackend, r *FleetRun) (bool, error) {
+	n, err := b.exec(`UPDATE fleet_task_runs SET status = ?, exit_code = ?, output = ?, started_at = ?, finished_at = ?, updated_at = ?
 		WHERE id = ? AND attempt = ? AND status IN (?, ?)`,
 		r.Status, exitArg(r.ExitCode), r.Output, rfc3339Text(r.StartedAt), rfc3339Text(r.FinishedAt), rfc3339Text(r.UpdatedAt),
 		r.ID, int64(r.Attempt), FleetRunPending, FleetRunRunning)

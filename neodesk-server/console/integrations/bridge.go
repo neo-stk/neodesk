@@ -44,6 +44,13 @@ func (s *Service) Bridge(ctx context.Context, bus *events.Bus) {
 			if ev.Remote {
 				continue
 			}
+			switch ev.Type {
+			case events.EventFleetTaskStarted, events.EventFleetRunFinished:
+				// the server stored it with the run's change: the feed
+				// takes it from there (fleet.go)
+				s.PokeSessions()
+				continue
+			}
 			if out, ok := s.translate(ctx, ev); ok {
 				s.Emit(ctx, out)
 			}

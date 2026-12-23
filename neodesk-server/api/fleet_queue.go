@@ -55,7 +55,9 @@ type fleetState struct {
 	permission atomic.Pointer[FleetPermission]
 	// limitedPruned is when the rows of limited event runs were last pruned
 	limitedPruned atomic.Int64
-	mu            sync.Mutex // one change of runs at a time
+	// eventsPruned is the same for the stored events nobody took
+	eventsPruned atomic.Int64
+	mu           sync.Mutex // one change of runs at a time
 	// synced is when a heartbeat last checked a device's resources
 	syncMu sync.Mutex
 	synced map[string]time.Time
@@ -159,9 +161,13 @@ func (s *Server) queueFleetRun(actor string, task *db.FleetTask, run *db.FleetRu
 	} else {
 		run.Status, run.CommandID, run.Output = db.FleetRunPending, id, ""
 	}
-	if uerr := s.db.Fleet().UpdateFleetRun(run); uerr != nil && err == nil {
-		err = uerr
+	if err != nil {
+		if uerr := s.db.Fleet().FailFleetRun(run, fleetFinishedEvent(task, run)); uerr != nil {
+			log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, uerr)
+		}
+		return err
 	}
+	err = s.db.Fleet().UpdateFleetRun(run)
 	return err
 }
 
@@ -177,7 +183,7 @@ func (s *Server) fleetQueueFailed(task *db.FleetTask, run *db.FleetRun) {
 // code, output, times) and says so on the bus, once: an answer, a timeout
 // and a cancel that race end it once, and the others report false.
 func (s *Server) finishFleetRun(task *db.FleetTask, run *db.FleetRun) bool {
-	ended, err := s.db.Fleet().FinishFleetRun(run)
+	ended, err := s.db.Fleet().FinishFleetRun(run, fleetFinishedEvent(task, run))
 	if err != nil {
 		log.Printf("[fleet] run %d of %s: %v", run.ID, run.DeviceID, err)
 		return false
@@ -273,13 +279,11 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 	var failed []*db.FleetRun
 	s.fleet.mu.Lock()
 	defer s.fleet.mu.Unlock()
+	var rows []*db.FleetRun
 	for _, device := range outside {
 		skipped = append(skipped, device)
-		run := &db.FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, Attempt: 1, Status: db.FleetRunSkipped,
-			Output: "Not run: " + reason + ".", FinishedAt: httpx.TimeOf(time.Now())}
-		if err := fleet.CreateFleetRun(run); err != nil {
-			return queued, skipped, err
-		}
+		rows = append(rows, &db.FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, Attempt: 1, Status: db.FleetRunSkipped,
+			Output: "Not run: " + reason + ".", FinishedAt: httpx.TimeOf(time.Now())})
 	}
 	var planned []*db.FleetRun
 	for _, device := range devices {
@@ -288,14 +292,15 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 			continue
 		}
 		run := &db.FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, Attempt: 1}
-		if err := fleet.CreateFleetRun(run); err != nil {
-			return queued, skipped, err
-		}
-		planned = append(planned, run)
+		planned, rows = append(planned, run), append(rows, run)
 	}
-	// the start goes out before any device can see a command of the run,
-	// so no end comes before it
-	s.publishFleetStarted(actor, task, len(planned), len(skipped))
+	// the start is stored with the runs, before any device can see a
+	// command of them, so no end comes before it
+	started := fleetStartedEvent(actor, task, len(planned), len(skipped))
+	if err := fleet.StartFleetRuns(rows, started); err != nil {
+		return queued, skipped, err
+	}
+	s.publishFleet(started)
 	for _, run := range planned {
 		if err := s.queueFleetRun(actor, task, run); err == nil {
 			queued++
@@ -321,25 +326,31 @@ func scriptSHA256(script string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// publishFleetStarted tells the bus a run of the task started on queued
-// devices, skipped left out.
-func (s *Server) publishFleetStarted(actor string, task *db.FleetTask, queued, skipped int) {
-	if s.eventBus == nil {
-		return
+// publishFleet tells the bus of a stored fleet event: the integrations'
+// feed then takes it from the table at once.
+func (s *Server) publishFleet(e *db.FleetEvent) {
+	if s.eventBus != nil && e != nil {
+		s.eventBus.Publish(eventsModule.Event{Type: eventsModule.EventType(e.Type), Data: e.Data})
 	}
-	s.eventBus.Publish(eventsModule.Event{Type: eventsModule.EventFleetTaskStarted, Data: map[string]string{
+}
+
+// fleetStartedEvent says a run of the task started on queued devices,
+// skipped left out.
+func fleetStartedEvent(actor string, task *db.FleetTask, queued, skipped int) *db.FleetEvent {
+	return &db.FleetEvent{Type: string(eventsModule.EventFleetTaskStarted), Data: map[string]string{
 		"task_id": strconv.FormatInt(task.ID, 10), "task": task.Name, "type": task.Type, "org_id": task.OrgID,
 		"batch": strconv.Itoa(task.Batch), "started_by": actor, "script_sha256": scriptSHA256(task.Script),
 		"device_count": strconv.Itoa(queued), "skipped_count": strconv.Itoa(skipped),
-	}})
+	}}
 }
 
-// publishFleetFinished tells the bus a run ended on its device. A nil
-// task names no task.
 func (s *Server) publishFleetFinished(task *db.FleetTask, run *db.FleetRun) {
-	if s.eventBus == nil || run == nil {
-		return
-	}
+	s.publishFleet(fleetFinishedEvent(task, run))
+}
+
+// fleetFinishedEvent says an attempt of a run ended on its device. A nil
+// task names no task.
+func fleetFinishedEvent(task *db.FleetTask, run *db.FleetRun) *db.FleetEvent {
 	data := map[string]string{
 		"run_id": strconv.FormatInt(run.ID, 10), "device_id": run.DeviceID, "attempt": strconv.Itoa(run.Attempt),
 		"status": run.Status, "batch": strconv.Itoa(run.Batch), "task_id": strconv.FormatInt(run.TaskID, 10), "exit_code": "",
@@ -353,7 +364,7 @@ func (s *Server) publishFleetFinished(task *db.FleetTask, run *db.FleetRun) {
 	if task != nil {
 		data["task"], data["org_id"] = task.Name, task.OrgID
 	}
-	s.eventBus.Publish(eventsModule.Event{Type: eventsModule.EventFleetRunFinished, Data: data})
+	return &db.FleetEvent{Type: string(eventsModule.EventFleetRunFinished), Data: data}
 }
 
 // retryFleetRun queues a failed run again as its next attempt.
@@ -862,6 +873,7 @@ func (s *Server) fleetTick(now time.Time) {
 		s.runDueFleetTasks(now)
 	}
 	s.sweepStaleFleetRuns()
+	s.pruneFleetEvents()
 	s.sweepResponse(now)
 	if !waits {
 		s.runScheduledWorkflows(now)
