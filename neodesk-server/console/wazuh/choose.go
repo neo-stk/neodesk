@@ -86,3 +86,25 @@ func newestClient() Client { return &v4{} }
 // clientForVersion is a client of no connection for version v, for what
 // depends only on the version.
 func clientForVersion(v Version) Client { return chooseClient(v, &v4{}) }
+
+// UnsupportedVersionError is a request refused before anything was sent to
+// a Wazuh version NeoDesk doesn't work with.
+type UnsupportedVersionError struct {
+	// Version is what the manager runs, Min the oldest one NeoDesk works
+	// with; TooOld says that Version is older, else it is newer.
+	Version, Min Version
+	TooOld       bool
+	why          string
+}
+
+func (e *UnsupportedVersionError) Error() string { return "wazuh: " + e.why }
+
+// versionRefusal is why a client doesn't work with the manager's version,
+// nil when it does.
+func versionRefusal(cl Client, v Version) error {
+	why := cl.Supported(v)
+	if why == "" {
+		return nil
+	}
+	return &UnsupportedVersionError{Version: v, Min: v4Min, TooOld: v4Min.AtLeast(v), why: why}
+}

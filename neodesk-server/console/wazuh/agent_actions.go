@@ -254,8 +254,8 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 		if err != nil || info.Version.IsZero() {
 			return fail("wazuh_failed", ErrManagerVersionUnset)
 		}
-		if why := cl.Supported(info.Version); why != "" {
-			return fail("wazuh_failed", errors.New("wazuh: "+why))
+		if err := versionRefusal(cl, info.Version); err != nil {
+			return fail("wazuh_failed", err)
 		}
 		job.Manager = &agentManager{Address: address, Port: port, Protocol: "tcp", Version: info.Version.String()}
 		if action == ActionUpgrade {

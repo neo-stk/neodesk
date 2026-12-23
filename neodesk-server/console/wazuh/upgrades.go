@@ -279,8 +279,8 @@ func (s *Service) UpgradeAgent(ctx context.Context, req UpgradeRequest) (*AgentJ
 	if err != nil {
 		return nil, err
 	}
-	if why := cl.Supported(info.Version); why != "" {
-		return nil, &RequestError{Target: TargetAPI, Kind: KindFailed, Message: why}
+	if err := versionRefusal(cl, info.Version); err != nil {
+		return nil, err
 	}
 	want := info.Version
 	r, err := loadRollout(ctx, s.o.DB, c)
