@@ -114,16 +114,22 @@ test('Ctrl+C on the device puts its text on this computer clipboard', async ({ p
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('Control+KeyC');
 	await expect.poll(() => readLocal(page)).toBe('copied on the device');
-	await expect(page.locator('[data-clipboard]')).toHaveAttribute('data-clipboard', 'on');
+	// Nothing waits to be taken: the bar shows the clipboard only when it needs a click or is off
+	await expect(page.locator('[data-clipboard]')).toHaveCount(0);
 });
 
-test('the toolbar turns the clipboard off: nothing goes over then, and on again', async ({ page }) => {
+test('Settings turns the clipboard off: nothing goes over then, and the bar turns it on again', async ({
+	page
+}) => {
 	test.skip(!(await streaming(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 	const button = page.locator('[data-clipboard]');
-	await expect(button).toHaveAttribute('data-clipboard', 'on');
-	await expect(button).toHaveAttribute('aria-pressed', 'true');
-	await button.click();
+	await expect(button).toHaveCount(0);
+	const controls = page.getByRole('group', { name: 'Session controls' });
+	await controls.getByRole('button', { name: 'Settings', exact: true }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'Disable clipboard' }).click();
+	await page.keyboard.press('Escape');
 	await expect(button).toHaveAttribute('data-clipboard', 'off');
+	await expect(button).toHaveAttribute('aria-pressed', 'false');
 	await writeLocal(page, 'must stay here');
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('Control+KeyV');
@@ -131,7 +137,7 @@ test('the toolbar turns the clipboard off: nothing goes over then, and on again'
 	await expect.poll(async () => (await device(page)).pasted).toEqual(['']);
 	expect((await device(page)).clipboard).toBeUndefined();
 	await button.click();
-	await expect(button).toHaveAttribute('data-clipboard', 'on');
+	await expect(button).toHaveCount(0);
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('Control+KeyV');
 	await expect.poll(async () => (await device(page)).pasted).toEqual(['', 'must stay here']);

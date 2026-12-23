@@ -100,10 +100,9 @@ test('plain HTTP: what the device copies after Ctrl+C here lands on this compute
 	});
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('Control+KeyC');
-	await expect(page.locator('[data-clipboard]')).toHaveAttribute('data-clipboard', 'on');
-	// The copy reached this computer within the key press's time (no "Copy here" waiting)
+	// The copy reached this computer within the key press's time: no "Copy here" waits in the bar
 	await page.waitForTimeout(400);
-	await expect(page.locator('[data-clipboard]')).toHaveAttribute('data-clipboard', 'on');
+	await expect(page.locator('[data-clipboard]')).toHaveCount(0);
 	expect(await pasteIntoField(page)).toBe('copied on the device over http');
 });
 
@@ -127,6 +126,6 @@ test('plain HTTP: a copy on the device the browser refuses to write waits, and C
 	await expect(button).toContainText('Copy here');
 	await page.evaluate(() => ((window as unknown as { refuseCopy: boolean }).refuseCopy = false));
 	await button.click();
-	await expect(button).toHaveAttribute('data-clipboard', 'on');
+	await expect(button).toHaveCount(0);
 	expect(await pasteIntoField(page)).toBe('copied later');
 });
