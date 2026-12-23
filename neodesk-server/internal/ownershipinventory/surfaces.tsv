@@ -2087,7 +2087,6 @@ web-page	(console)/fleet	web-ui/src/routes	tenant-resource
 web-page	(console)/help-requests	web-ui/src/routes	tenant-resource
 web-page	(console)/help-requests/feedback	web-ui/src/routes	tenant-resource
 web-page	(console)/inventory	web-ui/src/routes	tenant-resource
-web-page	(console)/kit	web-ui/src/routes	tenant-resource
 web-page	(console)/languages	web-ui/src/routes	tenant-resource
 web-page	(console)/network	web-ui/src/routes	tenant-resource
 web-page	(console)/organizations	web-ui/src/routes	organization
