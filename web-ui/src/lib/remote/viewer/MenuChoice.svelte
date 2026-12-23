@@ -4,7 +4,7 @@
   (menuitem), so several viewer settings can be changed in one go, as in
   the old Display and Screens menus. The shared MenuItem's radio closes its
   menu on select. hint: a line under the label that says what the choice
-  does (the item's description, not part of its name). expanded: an action
+  does (the item's description; aria-hidden keeps it out of the name). expanded: an action
   that shows or hides more choices (aria-expanded).
 -->
 <script lang="ts">
@@ -49,16 +49,16 @@
 	{disabled}
 	{title}
 	aria-expanded={expanded}
-	aria-labelledby={hint ? `${uid}-label` : undefined}
 	aria-describedby={hint ? `${uid}-hint` : undefined}
 	onclick={() => {
 		if (!disabled) onselect();
 	}}
 >
 	{#if icon}<Icon name={icon} class="lead" />{/if}{#if hint}<span class="choice-text"
-			><span class="menu-item-label" id="{uid}-label">{@render children()}</span><span
+			><span class="menu-item-label">{@render children()}</span><span
 				class="choice-hint"
-				id="{uid}-hint">{hint}</span
+				id="{uid}-hint"
+				aria-hidden="true">{hint}</span
 			></span
 		>{:else}<span class="menu-item-label">{@render children()}</span>{/if}
 	{#if kind !== 'action'}<Icon name="check" class={checked ? 'tick' : 'tick is-off'} />{/if}
