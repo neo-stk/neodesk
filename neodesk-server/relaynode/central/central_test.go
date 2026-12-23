@@ -86,3 +86,26 @@ func TestNodeRefusalsReachTheHookOnce(t *testing.T) {
 		t.Fatalf("the hook heard %v, want %s", got, want)
 	}
 }
+
+// TestNodeConnectionRefusalsAreChecked: a node's report of a refused
+// client connection is its own word, so only a known reason, an address
+// that is one and a plausible count reach who listens.
+func TestNodeConnectionRefusalsAreChecked(t *testing.T) {
+	g := &Glue{}
+	g.NodeRefused("n1", "203.0.113.9", "unknown_session", 1) // nobody listens
+	var got []string
+	g.OnConnectionRefused(func(node, addr, reason string, n int64) {
+		got = append(got, fmt.Sprintf("%s %s %s %d", node, addr, reason, n))
+	})
+	g.NodeRefused("n1", "203.0.113.9", "unknown_session", 3)
+	g.NodeRefused("n1", "2001:DB8:0::1", "connection_limit", 1)
+	g.NodeRefused("n1", "", "unknown_session", 12)
+	g.NodeRefused("n1", "<b>evil</b>", "unknown_session", 1)
+	g.NodeRefused("n1", "203.0.113.9", "made_up", 1)
+	g.NodeRefused("n1", "203.0.113.9", "unknown_session", 0)
+	g.NodeRefused("n1", "203.0.113.9", "unknown_session", maxLegRefusalsPerReport+1)
+	want := "n1 203.0.113.9 unknown_session 3,n1 2001:db8::1 connection_limit 1,n1  unknown_session 12"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("the hook heard %q, want %q", strings.Join(got, ","), want)
+	}
+}

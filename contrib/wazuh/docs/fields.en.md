@@ -112,7 +112,7 @@
 | `data.neodesk.file.count` | Integer | `keyword` | Number of files transferred. The size is their combined size when the device listed every file. | `session.file_transfer`, `client.file_transfer` |
 | `data.neodesk.security.claimed_id` | String | `keyword` | Device ID from the request that the server could not verify. | `security.address_blocked`, `security.banned_device`, `security.key_mismatch`, `security.rate_limited`, `security.join_request_waiting` |
 | `data.neodesk.security.count` | Integer | `keyword` | How often it happened where it is counted, such as device tokens refused in the window. | `security.relay_refused`, `security.device_token_refused` |
-| `data.neodesk.security.node_id` | String | `keyword` | Relay node that refused connections from other nodes. Its counts omit addresses. | `security.relay_refused` |
+| `data.neodesk.security.node_id` | String | `keyword` | Relay node that refused the connection. For connections from other nodes the address is left out. | `security.relay_refused` |
 | `data.neodesk.security.waiting_s` | Integer | `keyword` | How long a join request has waited, in seconds. | `security.join_request_waiting` |
 | `data.neodesk.change.setting` | String | `keyword` | Device audit file: the setting of the device that changed. | `client.unattended_changed`, `client.server_changed`, `client.audit_changed`, `client.response.released` |
 | `data.neodesk.change.action` | String | `keyword` | Device audit file: whether the setting was set, changed or removed. | `client.unattended_changed`, `client.server_changed`, `client.audit_changed`, `client.response.released` |

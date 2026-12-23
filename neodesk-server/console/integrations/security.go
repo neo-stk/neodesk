@@ -125,6 +125,10 @@ func capAddress(address string) string {
 func capKey(sec Security) string {
 	who := capAddress(sec.Address)
 	switch {
+	case who != "" && sec.NodeID != "":
+		// a node's word about an address never holds back what this server
+		// saw of it, nor another node's
+		who += "@node:" + sec.NodeID
 	case who != "":
 	case sec.NodeID != "":
 		who = "node:" + sec.NodeID

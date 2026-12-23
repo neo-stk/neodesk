@@ -1,7 +1,7 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Added
+- A relay node reports the client connections it refuses with their address and the reason, as the server's own relay does. They go out as `security.relay_refused` with `reported_by` `node` (#888). Relay nodes need this version too.
 
 ---
 

@@ -303,7 +303,7 @@ var fields = []Field{
 	{Path: "neodesk.security.count", Type: Number,
 		Description: "How often it happened where it is counted, such as device tokens refused in the window."},
 	{Path: "neodesk.security.node_id", Type: String,
-		Description: "The relay node that refused legs from other nodes (security.relay_refused); nodes count them without the address."},
+		Description: "The relay node that refused a connection (security.relay_refused): a client's, with its address, or one from another node, counted without the address."},
 	{Path: "neodesk.security.waiting_s", Type: Number,
 		Description: "How long a join request has waited, in seconds."},
 

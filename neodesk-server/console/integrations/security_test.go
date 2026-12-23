@@ -85,6 +85,13 @@ func TestSecurityEventsAreCappedPerTypeReasonAndAddress(t *testing.T) {
 				t.Errorf("the refusals of node %s were held back", node)
 			}
 		}
+		// what nodes say of an address holds back neither each other nor
+		// what this server saw of it
+		for _, node := range []string{"n1", "n2", ""} {
+			if ok, _ := s.EmitSecurity(ctx, Security{Type: SecurityRelayRefused, Address: "192.0.2.77", NodeID: node, Reason: "unknown_session"}); !ok {
+				t.Errorf("the refusal of 192.0.2.77 by node %q was held back", node)
+			}
+		}
 		// the next window: the key's next event says how many were left out
 		c.add(SecurityWindow)
 		if !emit(SecurityKeyMismatch, "198.51.100.7", "uuid_mismatch") {
@@ -123,15 +130,15 @@ func TestSecurityEventsAreCappedPerTypeReasonAndAddress(t *testing.T) {
 		for i := 0; i < SecurityBudget+100; i++ {
 			emit(SecurityRelayRefused, "10.0."+strconv.Itoa(i/250)+"."+strconv.Itoa(i%250), "unknown_session")
 		}
-		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+2 {
-			t.Errorf("%d addresses queued %d, want the budget of %d", SecurityBudget+100, n-2, SecurityBudget)
+		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+5 {
+			t.Errorf("%d addresses queued %d, want the budget of %d", SecurityBudget+100, n-5, SecurityBudget)
 		}
 		// the ones left out by the budget go out as summaries later, within
 		// the next window's budget
 		c.add(SecurityWindow)
 		s.FlushSecurity(ctx, false)
-		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+102 {
-			t.Errorf("after the summaries %d, want %d", n-2, SecurityBudget+100)
+		if n := countType(t, sdb, SecurityRelayRefused); n != SecurityBudget+105 {
+			t.Errorf("after the summaries %d, want %d", n-5, SecurityBudget+100)
 		}
 	})
 }

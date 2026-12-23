@@ -116593,11 +116593,11 @@
     "properties": {
      "from_ip": {
       "type": "string",
-      "description": "Address it came from; empty when none is known (a new device, a join request, a relay node's refusals, device tokens counted over many addresses)."
+      "description": "Address it came from; empty when none is known (a new device, a join request, a relay node's refusals of other nodes, device tokens counted over many addresses)."
      },
      "reason": {
       "type": "string",
-      "description": "More in a word. The central relay: no_server_key (a leg without the server's key), connection_limit, unknown_session. A relay node, for legs from other nodes, counted without the address: node_no_ticket, node_wrong_key, node_rate_limited, node_handshake, node_bad_frame. A summary of events the cap left out keeps their reason. Empty on the one summary of counts past the keys the cap tells apart, which can mix reasons.",
+      "description": "More in a word. The central relay, and a relay node for a client's connection: no_server_key (a leg without the server's key), connection_limit, unknown_session. A relay node, for legs from other nodes, counted without the address: node_no_ticket, node_wrong_key, node_rate_limited, node_handshake, node_bad_frame. A summary of events the cap left out keeps their reason. Empty on the one summary of counts past the keys the cap tells apart, which can mix reasons.",
       "enum": [
        "no_server_key",
        "connection_limit",
@@ -116616,7 +116616,7 @@
      },
      "count": {
       "type": "integer",
-      "description": "For a relay node's refusals: how many legs the node refused since its last report; left out for the central relay."
+      "description": "For a relay node's refusals: how many connections the node refused since its last report; left out for the central relay."
      },
      "suppressed": {
       "type": "integer",

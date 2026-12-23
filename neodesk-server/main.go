@@ -869,6 +869,13 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 					"reported_by": "node",
 				}})
 			})
+			// the client connections it refused, with the address
+			relayNodes.OnConnectionRefused(func(nodeID, addr, reason string, n int64) {
+				sig.EventBus().Publish(events.Event{Type: events.EventSecurity, Data: map[string]string{
+					"kind": events.SecurityRelayRefused, "ip": addr, "reason": reason, "node_id": nodeID, "count": strconv.FormatInt(n, 10),
+					"reported_by": "node",
+				}})
+			})
 		}
 		// Short-lived sign-in state (2FA steps, OIDC, sign-in codes, nonces)
 		// is shared when several pods serve the installation
