@@ -13,14 +13,8 @@ pw="$PWD/node_modules/.bin/playwright"
 
 [ "${BROWSERS_CACHED:-}" = true ] || timeout "$limit" "$pw" install chromium firefox
 
-# The packages Playwright names for this system; empty when its output
-# changed, and then apt decides
-packages=$("$pw" install-deps --dry-run chromium firefox | sed -n 's/.*--no-install-recommends \([^"]*\).*/\1/p')
-
 installed() {
-    [ -n "$packages" ] || return 1
-    # shellcheck disable=SC2086 # a list of names
-    ! dpkg-query -W -f '${db:Status-Status}\n' $packages 2>&1 | grep -qvx installed
+    "$pw" install-deps --dry-run chromium firefox 2>/dev/null | grep -qF 'All system dependencies are installed'
 }
 
 if installed; then
@@ -28,7 +22,7 @@ if installed; then
     exit 0
 fi
 if compgen -G "$debs/*.deb" >/dev/null; then
-    if sudo timeout "$limit" apt-get install -y --no-download --no-install-recommends "$debs"/*.deb && installed; then
+    if sudo timeout "$limit" apt-get install -y --no-install-recommends "$debs"/*.deb && installed; then
         echo "The system packages came from the cache"
         exit 0
     fi
