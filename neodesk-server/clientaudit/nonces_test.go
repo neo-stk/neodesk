@@ -2,8 +2,11 @@ package clientaudit
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 )
 
 func testNonces(now *time.Time) *Nonces {
@@ -230,4 +233,52 @@ func TestExpiredQueueSlotsKeepNoKey(t *testing.T) {
 			t.Errorf("slot %d still holds %q", i, backing[i].key)
 		}
 	}
+}
+
+// Two instances that share a store take a report once between them
+// (#1137): a retry on the second waits for the first's write and is then
+// answered as stored, and a failed write lets it through. A store that is
+// gone refuses nothing.
+func TestInstancesShareTheirNonces(t *testing.T) {
+	ctx := context.Background()
+	kv := cluster.NewMemKV()
+	a, b := NewNonces(), NewNonces()
+	a.Share(kv)
+	b.Share(kv)
+	b.wait = 300 * time.Millisecond
+
+	first, got := a.Claim(ctx, "conn", "900100001", "s1")
+	if got != Take {
+		t.Fatalf("the first post: %v", got)
+	}
+	if _, got := b.Claim(ctx, "conn", "900100001", "s1"); got != Busy {
+		t.Fatalf("its retry elsewhere during the write: %v, want Busy", got)
+	}
+	first.Commit()
+	first.Release()
+	for range 2 {
+		if _, got := b.Claim(ctx, "conn", "900100001", "s1"); got != Stored {
+			t.Fatalf("its retry elsewhere: %v, want Stored", got)
+		}
+	}
+	failed, _ := a.Claim(ctx, "conn", "900100001", "s2")
+	failed.Release()
+	if _, got := b.Claim(ctx, "conn", "900100001", "s2"); got != Take {
+		t.Fatalf("the retry of a report whose write failed: %v, want Take", got)
+	}
+	a.Share(brokenKV{kv})
+	if c, got := a.Claim(ctx, "conn", "900100001", "s3"); got != Take {
+		t.Fatalf("without the store: %v, want Take", got)
+	} else {
+		c.Commit()
+	}
+	if _, got := a.Claim(ctx, "conn", "900100001", "s3"); got != Stored {
+		t.Fatalf("its retry on the same instance: %v, want Stored", got)
+	}
+}
+
+type brokenKV struct{ cluster.KV }
+
+func (brokenKV) SetNX(context.Context, string, string, time.Duration) (string, bool, error) {
+	return "", false, errors.New("no answer")
 }
