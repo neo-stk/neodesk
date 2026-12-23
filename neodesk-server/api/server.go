@@ -633,6 +633,7 @@ func (s *Server) routes() *http.ServeMux {
 	// User-Org Linking
 	mux.HandleFunc("GET /api/org/{id}/available-users", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", s.handleListAvailableUsers)))
 	mux.HandleFunc("POST /api/org/{id}/members", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", s.handleLinkUserToOrg)))
+	mux.HandleFunc("PUT /api/org/{id}/members/{userId}/role", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", refuseOrgSignIn(s.handleSetOrgMemberRole))))
 	mux.HandleFunc("DELETE /api/org/{id}/members/{userId}", s.requirePermission(auth.PermOrgManageUsers, s.requireOrgMembership("id", s.handleUnlinkUserFromOrg)))
 
 	// Organization Policies (stored as org_settings with policy_ prefix)

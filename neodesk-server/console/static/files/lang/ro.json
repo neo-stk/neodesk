@@ -1346,7 +1346,8 @@
     "value_support": "asistență",
     "value_too_late": "întrebare prea târzie",
     "value_via_console": "consola web",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Rol în organizație modificat"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -3486,7 +3487,8 @@
     "type_text_hint": "Un rând, cel mult {max} caractere.",
     "type_yesno": "Da/nu",
     "type_yesno_hint": "Da sau nu.",
-    "values_saved": "Valorile câmpurilor au fost salvate."
+    "values_saved": "Valorile câmpurilor au fost salvate.",
+    "err_restricted_change": "Doar un cont care vede câmpurile de dispozitiv restricționate poate schimba tipul sau lista acestui câmp ori îl poate deschide tuturor."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Accesul la cameră a fost refuzat.",
@@ -7020,7 +7022,14 @@
     "users_count_one": "{count} utilizator",
     "users_count_other": "Utilizatori: {count}",
     "users_count_other#few": "{count} utilizatori",
-    "value": "Valoare"
+    "value": "Valoare",
+    "make_admin": "Desemnează ca administrator al organizației",
+    "make_admin_message": "{name} va putea defini câmpurile de dispozitiv ale acestei organizații și va putea citi invitațiile ei prin API-ul serverului.",
+    "remove_admin": "Elimină ca administrator",
+    "admin_added": "{name} este acum administrator al organizației.",
+    "admin_removed": "{name} nu mai este administrator al organizației.",
+    "admin_tag": "Administrator al organizației",
+    "admin_failed": "Nu s-a putut modifica."
   },
   "pagination": {
     "label": "Pagini",

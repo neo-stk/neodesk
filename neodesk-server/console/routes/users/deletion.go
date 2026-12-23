@@ -295,9 +295,11 @@ func (h *handlers) handOver(r *http.Request, from, to *account) (handedOver, err
 			}
 		}
 	}
-	// Organization memberships, for a caller who manages them
+	// Organization memberships, for a caller who manages them. The new
+	// member is a plain one: nobody becomes an organization's admin by a
+	// handover
 	if kit.Access(r).HasPermission(auth.PermOrgManageUsers) {
-		res, err := db.Exec(ctx, `UPDATE org_users SET server_user_id = ?, username = ? WHERE server_user_id = ?
+		res, err := db.Exec(ctx, `UPDATE org_users SET server_user_id = ?, username = ?, role = 'user' WHERE server_user_id = ?
 			AND org_id NOT IN (SELECT org_id FROM org_users WHERE server_user_id = ? OR username = ?)`,
 			to.ID.V, to.username(), from.ID.V, to.ID.V, to.username())
 		if err != nil && !missingTable.MatchString(err.Error()) {

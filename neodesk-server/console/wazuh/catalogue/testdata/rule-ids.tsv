@@ -645,3 +645,4 @@
 750	audit_action	appliance_ssh_off
 751	audit_action	appliance_ssh_on
 752	audit_action	setup_completed
+753	audit_action	org_member_role_changed

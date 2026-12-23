@@ -682,6 +682,22 @@ func (s *SQLiteDB) UnlinkUserFromOrg(orgID string, serverUserID int64) error {
 	return nil
 }
 
+// SetOrgMemberRole changes the organization role of a linked server user.
+func (s *SQLiteDB) SetOrgMemberRole(orgID string, serverUserID int64, role string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	result, err := s.db.Exec(
+		`UPDATE org_users SET role = ? WHERE org_id = ? AND server_user_id = ? AND server_user_id > 0 AND role <> ?`,
+		role, orgID, serverUserID, role,
+	)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
+}
+
 // ListUsersNotInOrg returns server-level users not yet linked to the organization.
 func (s *SQLiteDB) ListUsersNotInOrg(orgID string) ([]*User, error) {
 	s.mu.RLock()

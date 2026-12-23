@@ -496,10 +496,13 @@ func (p *AccessPolicy) SavedByAdmin() bool {
 	return p != nil && !p.UpdatedAt.IsZero()
 }
 
-// Organization roles as rows hold them. The routes give every new account,
-// membership and invitation OrgRoleUser; the other roles are in rows
-// stored earlier, where they still widen what an organization sign-in
-// reads (the member list, the invitations).
+// Organization roles as rows hold them. Every new account, membership and
+// invitation gets OrgRoleUser; a member that is a server account can be
+// made OrgRoleAdmin (SetOrgMemberRole), and OrgRoleOwner and
+// OrgRoleOperator are in rows stored earlier. An owner or admin defines
+// the organization's device fields (console/devicefields) and reads its
+// invitations (api requireOrgManager), and nothing else: the role gives
+// no other right, here or in the console.
 const (
 	OrgRoleOwner    = "owner"
 	OrgRoleAdmin    = "admin"
@@ -891,6 +894,10 @@ type Database interface {
 	// Org User Linking
 	LinkUserToOrg(orgID string, userID int64, role string) (*OrgUser, error)
 	UnlinkUserFromOrg(orgID string, serverUserID int64) error
+	// SetOrgMemberRole gives a member that is a server account the role and
+	// reports whether that changed it; false with no error also for one
+	// that is no member.
+	SetOrgMemberRole(orgID string, serverUserID int64, role string) (bool, error)
 	ListUsersNotInOrg(orgID string) ([]*User, error)
 	ListUserOrganizations(userID int64) ([]*Organization, error)
 

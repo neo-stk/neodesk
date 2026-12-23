@@ -64,6 +64,7 @@ func Register(d *kit.Deps) {
 	// Console accounts as members
 	r.Get("/api/panel/org/{id}/available-users", h.pass("GET", orgPath("/available-users"), false), auth, can("org.manage_users"), member)
 	r.Post("/api/panel/org/{id}/members", h.addMember, auth, can("org.manage_users"), member)
+	r.Put("/api/panel/org/{id}/members/{userId}/role", h.setMemberRole, auth, can("org.manage_users"), member)
 	r.Delete("/api/panel/org/{id}/members/{userId}", h.removeMember, auth, can("org.manage_users"), member)
 
 	// Invitations, and the two routes of the page that redeems one

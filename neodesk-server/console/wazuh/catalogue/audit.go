@@ -561,4 +561,5 @@ var auditRows = []def{
 	row(750, "appliance_ssh_off", Admin, 5, tConfig, "VM appliance SSH access switched off"),
 	row(751, "appliance_ssh_on", Admin, 8, tConfig, "VM appliance SSH access switched on"),
 	row(752, "setup_completed", SignIn, 7, tAccount, "First VM appliance administrator created"),
+	row(753, "org_member_role_changed", Admin, 7, tPrivilege, "Organization role changed").bothFeeds(),
 }

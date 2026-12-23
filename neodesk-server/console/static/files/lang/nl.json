@@ -1332,7 +1332,8 @@
     "value_support": "ondersteuning",
     "value_too_late": "te laat gevraagd",
     "value_via_console": "de webconsole",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Organisatierol gewijzigd"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",
@@ -3461,7 +3462,8 @@
     "type_text_hint": "Eén regel, maximaal {max} tekens.",
     "type_yesno": "Ja/nee",
     "type_yesno_hint": "Ja of nee.",
-    "values_saved": "Veldwaarden opgeslagen."
+    "values_saved": "Veldwaarden opgeslagen.",
+    "err_restricted_change": "Alleen een account dat beperkte apparaatvelden ziet, kan het type of de lijst van dit veld wijzigen of het voor iedereen openen."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Cameratoegang geweigerd.",
@@ -6978,7 +6980,14 @@
     "users": "Gebruikers",
     "users_count_one": "{count} gebruiker",
     "users_count_other": "{count} gebruikers",
-    "value": "Waarde"
+    "value": "Waarde",
+    "make_admin": "Organisatiebeheerder maken",
+    "make_admin_message": "{name} kan dan de apparaatvelden van deze organisatie vastleggen en de uitnodigingen lezen via de server-API.",
+    "remove_admin": "Verwijderen als beheerder",
+    "admin_added": "{name} is nu organisatiebeheerder.",
+    "admin_removed": "{name} is geen organisatiebeheerder meer.",
+    "admin_tag": "Organisatiebeheerder",
+    "admin_failed": "Wijzigen is niet gelukt."
   },
   "pagination": {
     "label": "Pagina's",

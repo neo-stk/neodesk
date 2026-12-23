@@ -1338,7 +1338,8 @@
     "value_support": "सहायता",
     "value_too_late": "बहुत देर से पूछा गया",
     "value_via_console": "वेब कंसोल",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "संगठन में भूमिका बदली गई"
   },
   "auditforward": {
     "action_failed": "यह नहीं हो सका: {reason}",
@@ -3467,7 +3468,8 @@
     "type_text_hint": "एक पंक्ति, अधिकतम {max} वर्ण।",
     "type_yesno": "हाँ/नहीं",
     "type_yesno_hint": "हाँ या नहीं।",
-    "values_saved": "फ़ील्ड मान सहेजे गए।"
+    "values_saved": "फ़ील्ड मान सहेजे गए।",
+    "err_restricted_change": "केवल वही खाता इस फ़ील्ड का प्रकार या सूची बदल सकता है या इसे सबके लिए खोल सकता है, जो प्रतिबंधित डिवाइस फ़ील्ड देखता है।"
   },
   "dashboard": {
     "activate_companion_camera_denied": "कैमरा अनुमति अस्वीकार की गई।",
@@ -6984,7 +6986,14 @@
     "users": "उपयोगकर्ता",
     "users_count_one": "{count} उपयोगकर्ता",
     "users_count_other": "{count} उपयोगकर्ता",
-    "value": "मान"
+    "value": "मान",
+    "make_admin": "संगठन व्यवस्थापक बनाएँ",
+    "make_admin_message": "{name} इसके बाद इस संगठन के डिवाइस फ़ील्ड तय कर सकेंगे और सर्वर API से इसके आमंत्रण पढ़ सकेंगे।",
+    "remove_admin": "व्यवस्थापक पद से हटाएँ",
+    "admin_added": "{name} अब संगठन व्यवस्थापक हैं।",
+    "admin_removed": "{name} अब संगठन व्यवस्थापक नहीं हैं।",
+    "admin_tag": "संगठन व्यवस्थापक",
+    "admin_failed": "बदला नहीं जा सका।"
   },
   "pagination": {
     "label": "पृष्ठ",
