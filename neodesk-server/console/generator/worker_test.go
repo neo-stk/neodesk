@@ -286,7 +286,7 @@ func reply(status int, body []byte, headers ...string) *http.Response {
 func TestSyncSource(t *testing.T) {
 	commit := strings.Repeat("c", 40)
 	gh := &fakeGitHub{answer: func(r *http.Request) *http.Response {
-		if r.URL.Opaque == "//api.github.com/repos/neodeskapp/neodesk-client/commits/main" {
+		if r.URL.Opaque == "//api.github.com/repos/neo-stk/neodesk-client/commits/main" {
 			return reply(200, []byte(`{"sha":"`+commit+`"}`))
 		}
 		return nil
@@ -315,7 +315,7 @@ func TestSyncSource(t *testing.T) {
 		t.Fatalf("sync: %+v %v", result, err)
 	}
 	want := [][]string{
-		{"clone", "--filter=blob:none", "--no-tags", "--no-checkout", "https://github.com/neodeskapp/neodesk-client.git"},
+		{"clone", "--filter=blob:none", "--no-tags", "--no-checkout", "https://github.com/neo-stk/neodesk-client.git"},
 		{"-C", "", "checkout", "--detach", commit},
 		{"-C", "", "submodule", "update", "--init", "--recursive"},
 	}
@@ -353,7 +353,7 @@ func TestSyncSource(t *testing.T) {
 func TestGithubActionsBuildDispatchesMain(t *testing.T) {
 	var dispatched []byte
 	gh := &fakeGitHub{answer: func(r *http.Request) *http.Response {
-		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.String(), "/repos/neodeskapp/neodesk-client/actions/workflows/companion-build.yml/dispatches") {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.String(), "/repos/neo-stk/neodesk-client/actions/workflows/companion-build.yml/dispatches") {
 			dispatched, _ = io.ReadAll(r.Body)
 			return reply(204, nil)
 		}
@@ -429,7 +429,7 @@ func TestGithubActionsBuildOfAnOlderClient(t *testing.T) {
 
 // TestGithubActionsBuildTakesItsOwnRun has each build wait for the run of
 // its own dispatch: two builds at one client commit took each other's run
-// and one failed without its artifact (neodeskapp/neodesk#847). A
+// and one failed without its artifact (neo-stk/neodesk#847). A
 // workflow with the request_id input names its run after it; with one
 // from before, a build passes over a run another build of this console
 // took.

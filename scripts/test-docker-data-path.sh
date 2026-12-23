@@ -27,7 +27,7 @@ OLD_TAG=3.6.0-rc.4
 # from its own tag: its manager fetches the compose file from
 # NEODESK_RAW_BASE, which is main's root unless set, and main has no
 # files there any more.
-OLD_RAW_BASE="https://raw.githubusercontent.com/neodeskapp/neodesk/v${OLD_TAG}"
+OLD_RAW_BASE="https://raw.githubusercontent.com/neo-stk/neodesk/v${OLD_TAG}"
 OLD_MANAGER_URL="$OLD_RAW_BASE/neodesk-docker.sh"
 IMAGE=ghcr.io/neo-stk/neodesk
 # The image's name in $OLD_TAG's files, which ghcr.io refuses now

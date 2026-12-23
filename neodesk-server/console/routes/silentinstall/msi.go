@@ -8,7 +8,7 @@ import (
 )
 
 // Properties are the MSI properties of a silent install. Their names are
-// a contract with the client's MSI (res/msi in neodeskapp/neodesk-client):
+// a contract with the client's MSI (res/msi in neo-stk/neodesk-client):
 //
 //	SERVER  ID server, host[:port]           required for a silent install
 //	KEY     the server's public key          required for a silent install

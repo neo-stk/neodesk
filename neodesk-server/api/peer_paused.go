@@ -11,7 +11,7 @@ import (
 // session and leaves the signal server, but its app still talks to the
 // API. Instead of its usual heartbeat it sends a paused one, signed and
 // without telemetry, every heartbeat interval, and the device list shows
-// it as paused instead of offline (neodeskapp/neodesk#433). An app sends
+// it as paused instead of offline (neo-stk/neodesk#433). An app sends
 // paused heartbeats only to a server whose sealed heartbeat answer said
 // pause_report: an older server would take them for a sign of life.
 

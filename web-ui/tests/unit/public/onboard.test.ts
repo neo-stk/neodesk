@@ -12,7 +12,13 @@ import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { PublicCode } from '../../../src/lib/api/onboard.ts';
 import { detectComputer } from '../../../src/lib/public/detect.ts';
-import { isInsecure, mainAction, otherDownloads, stepKeys } from '../../../src/lib/public/onboard.ts';
+import {
+	isInsecure,
+	mainAction,
+	otherDownloads,
+	pageApp,
+	stepKeys
+} from '../../../src/lib/public/onboard.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 
@@ -29,8 +35,14 @@ const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 S
 const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130';
 const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15';
 
-function dl(os: 'windows' | 'macos' | 'linux', arch: string, format: string) {
+function dl(
+	os: 'windows' | 'macos' | 'linux',
+	arch: string,
+	format: string,
+	app: 'companion' | 'desktop' = 'companion'
+) {
 	return {
+		app,
 		os,
 		arch,
 		format,
@@ -107,6 +119,26 @@ describe('the main action for this computer', () => {
 		});
 	});
 
+	test('the texts name the app the download or the command installs', () => {
+		const named = (c: PublicCode, agent: string) =>
+			pageApp(c, mainAction(c, detectComputer(agent)), detectComputer(agent));
+		const mixed = code({
+			downloads: [
+				dl('windows', 'x64', 'exe'),
+				dl('macos', 'arm64', 'dmg', 'desktop'),
+				dl('linux', 'x64', 'deb', 'desktop'),
+				dl('linux', 'x64', 'tar.gz')
+			]
+		});
+		expect(named(mixed, WIN)).toBe('companion');
+		expect(named(mixed, MAC)).toBe('desktop');
+		// The install script takes the Companion's tar.gz before the deb
+		expect(named(mixed, LINUX)).toBe('companion');
+		expect(named(code({ downloads: [dl('linux', 'x64', 'deb', 'desktop')] }), LINUX)).toBe('desktop');
+		expect(named(mixed, PHONE)).toBe('companion');
+		expect(named(code({ app: 'desktop', downloads: [] }), WIN)).toBe('desktop');
+	});
+
 	test('a phone gets no main action', () => {
 		expect(mainAction(code(), detectComputer(PHONE))).toEqual({ kind: 'none' });
 	});
@@ -181,7 +213,7 @@ afterEach(() => {
 describe('the invite page', () => {
 	test('one big download for Windows with the publisher line and the short code', async () => {
 		render(CodePage, { code: 'ABCD2345', kind: 'join' });
-		const button = await screen.findByRole('link', { name: 'onboard.public.download_join_windows' });
+		const button = await screen.findByRole('link', { name: 'onboard.public.download_support' });
 		expect(button.getAttribute('href')).toBe(
 			'/api/onboard/public/ABCD2345/download?os=windows&arch=x64&format=exe'
 		);
@@ -195,7 +227,7 @@ describe('the invite page', () => {
 		ua = LINUX;
 		render(CodePage, { code: 'ABCD2345', kind: 'join' });
 		expect(await screen.findByText(/install\.sh' \| sudo sh/)).toBeInTheDocument();
-		expect(screen.queryByRole('link', { name: /onboard\.public\.download_join/ })).toBeNull();
+		expect(screen.queryByRole('link', { name: /onboard\.public\.download_(join|support)/ })).toBeNull();
 	});
 
 	test('a console on plain HTTP warns', async () => {
@@ -273,6 +305,19 @@ describe('the invite page', () => {
 		expect(screen.getByText(/install\.ps1' \| iex/)).toBeInTheDocument();
 	});
 
+	test('a system without a Companion package gets the Desktop button and steps', async () => {
+		answer.body = {
+			success: true,
+			...code({ downloads: [dl('windows', 'x64', 'exe', 'desktop'), dl('macos', 'arm64', 'dmg')] })
+		};
+		render(CodePage, { props: { code: 'ABCD2345', kind: 'join' } });
+		expect(await screen.findByRole('link', { name: 'onboard.public.download_join' })).toBeInTheDocument();
+		expect(screen.getByText('onboard.public.welcome_step_1_desktop')).toBeInTheDocument();
+		expect(screen.getByText('onboard.public.join_steps_windows_3_desktop')).toBeInTheDocument();
+		// The Mac's file is the other app, so its row says which
+		expect(screen.getByText(/^NeoDesk Companion, NeoDesk-Setup-/)).toBeInTheDocument();
+	});
+
 	test('macOS join page offers a one-line Terminal install command disclosure', async () => {
 		ua = MAC;
 		answer.body = {
@@ -316,14 +361,14 @@ describe('the welcome page of an invite', () => {
 		expect(steps).toEqual(welcome);
 		// Windows' permission prompt stays explained, below the download
 		expect(screen.getByText('onboard.public.join_steps_windows_3')).toBeInTheDocument();
-		expect(screen.getByRole('link', { name: 'onboard.public.download_join_windows' })).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'onboard.public.download_support' })).toBeInTheDocument();
 		expect(screen.getByText('onboard.public.other_systems')).toBeInTheDocument();
 	});
 
 	test('a Mac gets the three steps and its own steps below the download', async () => {
 		ua = MAC;
 		render(CodePage, { code: 'ABCD2345', kind: 'join' });
-		await screen.findByRole('link', { name: 'onboard.public.download_join_macos' });
+		await screen.findByRole('link', { name: 'onboard.public.download_support' });
 		expect([...document.querySelectorAll('.welcome-steps li')].map((li) => li.textContent?.trim())).toEqual(
 			welcome
 		);

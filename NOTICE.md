@@ -18,8 +18,8 @@ AGPL-3.0. The modifications started in November 2026.
 
 The NeoDesk authors hold the copyright in the modifications. Contributors keep
 the copyright in what they contribute and sign the
-[Contributor License Agreement](https://github.com/neodeskapp/cla/blob/main/CLA.md);
-see the [contributing guide](https://github.com/neodeskapp/.github/blob/main/CONTRIBUTING.md#contributor-license-agreement).
+[Contributor License Agreement](https://github.com/neo-stk/cla/blob/main/CLA.md);
+see the [contributing guide](https://github.com/neo-stk/.github/blob/main/CONTRIBUTING.md#contributor-license-agreement).
 
 ---
 

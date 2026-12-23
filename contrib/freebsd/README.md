@@ -29,10 +29,10 @@ Go must satisfy `neodesk-server/go.mod` (see its toolchain line). Node.js 22.17 
 
 ## Build
 
-The web app in `web-ui/` is built first and then embedded into the binary. It is built with the shared UI kit, the submodule `web-ui/kit` ([neodeskapp/ui](https://github.com/neodeskapp/ui)), so clone with it.
+The web app in `web-ui/` is built first and then embedded into the binary. It is built with the shared UI kit, the submodule `web-ui/kit` ([neo-stk/ui](https://github.com/neo-stk/ui)), so clone with it.
 
 ```sh
-git clone --recurse-submodules https://github.com/neodeskapp/neodesk.git
+git clone --recurse-submodules https://github.com/neo-stk/neodesk.git
 cd neodesk/web-ui
 npx -y npm@11.6.2 ci --no-audit --no-fund   # npm 10 can't resolve its dependencies
 npm run build

@@ -32,7 +32,7 @@ import (
 // name, which the device's report shows the rollout.
 //
 // What it checks, with where the client keeps each value (read in
-// neodeskapp/neodesk-client and hbb_common on 2026-12-08):
+// neo-stk/neodesk-client and hbb_common on 2026-12-08):
 //
 //   - The ID server and the key are this installation's. NeoDesk Desktop
 //     keeps them in its options file <app>2.toml ([options]

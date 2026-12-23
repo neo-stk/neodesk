@@ -63,9 +63,9 @@ RUN version="${NEODESK_PRODUCT_VERSION:-$(tr -d '[:space:]' < VERSION)}" && \
 # ---- Runtime stage ----
 FROM alpine:3.22
 
-LABEL maintainer="neodeskapp"
+LABEL maintainer="neo-stk"
 LABEL description="NeoDesk Server - RustDesk-compatible signal + relay"
-LABEL org.opencontainers.image.source="https://github.com/neodeskapp/neodesk"
+LABEL org.opencontainers.image.source="https://github.com/neo-stk/neodesk"
 LABEL version="4.2.2-dev.1"
 
 RUN apk add --no-cache \

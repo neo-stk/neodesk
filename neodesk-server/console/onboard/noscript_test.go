@@ -85,28 +85,43 @@ func TestTheNoScriptBlockEscapes(t *testing.T) {
 	}
 }
 
-// TestNoScriptMentionsCompanionByDefault: real translated copy naming
-// NeoDesk Desktop renders as NeoDesk Companion by default, and stays
-// NeoDesk Desktop when App is "desktop".
-func TestNoScriptMentionsCompanionByDefault(t *testing.T) {
-	tr := func(key string, _ map[string]any) string {
-		if key == "onboard.public.welcome_step_1" {
-			return "Download and open NeoDesk Desktop."
+// TestNoScriptNamesTheAppItHandsOut: the texts and the button name the app
+// the page's download installs, also when a system gets Desktop's package
+// for lack of a Companion one, and a list entry of the other app says so.
+func TestNoScriptNamesTheAppItHandsOut(t *testing.T) {
+	const win, linuxUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Mozilla/5.0 (X11; Linux x86_64)"
+	const companionButton, desktopButton = ">onboard.public.download_support</a>", ">onboard.public.download_join</a>"
+	page := func(ua, asked string, appOf func(d NoScriptDownload) string) string {
+		facts := noScriptFacts(ua)
+		facts.App = asked
+		for i := range facts.Downloads {
+			facts.Downloads[i].App = appOf(facts.Downloads[i])
 		}
-		if key == "onboard.public.command_hint_join" {
-			return "Installs NeoDesk Desktop."
+		return NoScriptJoin(keysOnly, facts)
+	}
+	only := func(app string) func(NoScriptDownload) string { return func(NoScriptDownload) string { return app } }
+	desktopFor := func(os string) func(NoScriptDownload) string {
+		return func(d NoScriptDownload) string {
+			if d.OS == os {
+				return "desktop"
+			}
+			return "companion"
 		}
-		return key
 	}
-	facts := noScriptFacts("Mozilla/5.0 (X11; Linux x86_64)")
-	companion := NoScriptJoin(tr, facts)
-	if !strings.Contains(companion, "Download and open NeoDesk Companion.") || !strings.Contains(companion, "Installs NeoDesk Companion.") || strings.Contains(companion, "NeoDesk Desktop") {
-		t.Errorf("default noscript should mention NeoDesk Companion:\n%s", companion)
-	}
-	facts.App = "desktop"
-	desktop := NoScriptJoin(tr, facts)
-	if !strings.Contains(desktop, "Download and open NeoDesk Desktop.") || !strings.Contains(desktop, "Installs NeoDesk Desktop.") {
-		t.Errorf("desktop noscript should mention NeoDesk Desktop:\n%s", desktop)
+	for _, tc := range []struct {
+		name, block string
+		desktop     bool
+		has         string
+	}{
+		{"companion", page(win, "companion", only("companion")), false, companionButton},
+		{"asked for desktop", page(win, "desktop", only("desktop")), true, desktopButton},
+		{"no companion for windows", page(win, "companion", desktopFor("windows")), true, desktopButton},
+		{"other systems from desktop", page(win, "companion", desktopFor("macos")), false, `<span class="muted">NeoDesk Desktop</span>`},
+		{"linux command installs the deb", page(linuxUA, "companion", desktopFor("linux")), true, "onboard.public.command_hint_join_desktop"},
+	} {
+		if strings.Contains(tc.block, "onboard.public.welcome_step_1_desktop") != tc.desktop || !strings.Contains(tc.block, tc.has) {
+			t.Errorf("%s: desktop wording %v or %s missing:\n%s", tc.name, tc.desktop, tc.has, tc.block)
+		}
 	}
 }
 

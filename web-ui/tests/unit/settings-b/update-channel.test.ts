@@ -14,7 +14,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/settings-system.ts')>()),
-	getUpdateChannel: vi.fn(async () => ({ channel: 'stable', owner: 'neodeskapp', repo: 'neodesk' })),
+	getUpdateChannel: vi.fn(async () => ({ channel: 'stable', owner: 'neo-stk', repo: 'neodesk' })),
 	setUpdateChannel: vi.fn(async () => ({ branch: 'dev', previous_branch: 'main' })),
 	getServerBinaryStatus: vi.fn(async () => ({ docker_mode: false, stale: false })),
 	getLastUpdateResult: vi.fn(async () => null),
@@ -63,7 +63,7 @@ async function pickDevelopment() {
 
 test('the channel in force is said under the choice only while another one is picked', async () => {
 	await pickDevelopment();
-	expect(screen.getByText(/Now: Stable\. Releases of neodeskapp\/neodesk on GitHub\./)).toBeTruthy();
+	expect(screen.getByText(/Now: Stable\. Releases of neo-stk\/neodesk on GitHub\./)).toBeTruthy();
 });
 
 test('with the saved channel picked, the choice has no line repeating it', async () => {

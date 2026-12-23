@@ -7,8 +7,8 @@ The contract between the NeoDesk server and the NeoDesk client for the five
 response actions: end running sessions, block new sessions,
 lock the screen, message the user, isolate from the network. It also covers
 the nudge over the signal connection. The server side is in
-neodeskapp/neodesk; the client side in neodeskapp/hbb_common (the nudge
-message) and neodeskapp/neodesk-client. This file is the whole contract: a
+neo-stk/neodesk; the client side in neo-stk/hbb_common (the nudge
+message) and neo-stk/neodesk-client. This file is the whole contract: a
 client built from it alone must work with the server.
 
 Version 7, 2026-12-07.

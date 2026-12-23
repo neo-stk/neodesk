@@ -768,19 +768,19 @@ test_install_sh_uses_the_fork() (
     set --
     # shellcheck disable=SC1091
     source "$SCRIPT_ROOT/install/install.sh"
-    [ "$NEODESK_REPO" = neodeskapp/neodesk ] || fail "install.sh downloads from $NEODESK_REPO"
+    [ "$NEODESK_REPO" = neo-stk/neodesk ] || fail "install.sh downloads from $NEODESK_REPO"
     [ -z "$NEODESK_RAW_BASE" ] || fail "install.sh takes a branch's files without --branch: $NEODESK_RAW_BASE"
     local own
     own=$(sed -n 's/^NEODESK_VERSION="${NEODESK_VERSION:-\(.*\)}"$/\1/p' "$SCRIPT_ROOT/install/install.sh")
-    [ "$(release_base)" = "https://github.com/neodeskapp/neodesk/releases/download/v$own" ] \
+    [ "$(release_base)" = "https://github.com/neo-stk/neodesk/releases/download/v$own" ] \
         || fail "install.sh takes the files of $(release_base), not of its own release v$own"
     NEODESK_VERSION=dev
-    [ "$(release_base)" = https://github.com/neodeskapp/neodesk/releases/download/dev ] || fail "--version dev takes $(release_base)"
+    [ "$(release_base)" = https://github.com/neo-stk/neodesk/releases/download/dev ] || fail "--version dev takes $(release_base)"
     (
         set -- --branch feature-x
         # shellcheck disable=SC1091
         source "$SCRIPT_ROOT/install/install.sh"
-        [ "$NEODESK_RAW_BASE" = https://raw.githubusercontent.com/neodeskapp/neodesk/feature-x/install ] \
+        [ "$NEODESK_RAW_BASE" = https://raw.githubusercontent.com/neo-stk/neodesk/feature-x/install ] \
             || fail "--branch takes $NEODESK_RAW_BASE"
     )
     local docker_base
@@ -792,13 +792,13 @@ test_install_sh_uses_the_fork() (
         source "$SCRIPT_ROOT/install/neodesk-docker.sh"
         printf '%s|%s\n' "$NEODESK_RAW_BASE" "$(release_base)"
     )
-    [ "$docker_base" = "|https://github.com/neodeskapp/neodesk/releases/download/v3.6.0-rc.5" ] \
+    [ "$docker_base" = "|https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.5" ] \
         || fail "neodesk-docker.sh takes its files from $docker_base"
     local hits
     hits=$(cd "$SCRIPT_ROOT" && grep -nE 'raw\.githubusercontent\.com/[^ "]*/(main|\$\{?INSTALLER_REF|\$\(\$script:INSTALLER_REF)|INSTALLER_REF' \
         install/install.sh install/neodesk.sh install/neodesk.ps1 install/neodesk-docker.sh || true)
     [ -z "$hits" ] || fail "an installer fetches main's raw files: $hits"
-    hits=$(cd "$SCRIPT_ROOT" && grep -nE 'raw\.githubusercontent\.com/(neodeskapp/neodesk/dev/|UNITRONIX/BetterDesk/)|github\.com/neodeskapp/neodesk/(blob|tree)/dev/' \
+    hits=$(cd "$SCRIPT_ROOT" && grep -nE 'raw\.githubusercontent\.com/((neo-stk|neodeskapp)/neodesk/dev/|UNITRONIX/BetterDesk/)|github\.com/(neo-stk|neodeskapp)/neodesk/(blob|tree)/dev/' \
         install/install.sh install/neodesk.sh install/neodesk.ps1 install/neodesk-docker.sh install/docker-compose*.yml README.md || true)
     [ -z "$hits" ] || fail "one-liners name a branch without the current installers: $hits"
 )
@@ -809,10 +809,10 @@ test_install_sh_uses_the_fork() (
 # and the installers' help name them, never main's raw files.
 test_public_addresses() (
     local hits
-    hits=$(cd "$SCRIPT_ROOT" && grep -nE 'raw\.githubusercontent\.com/neodeskapp/neodesk/main/' \
+    hits=$(cd "$SCRIPT_ROOT" && grep -nE 'raw\.githubusercontent\.com/(neo-stk|neodeskapp)/neodesk/main/' \
         README.md install/docker-compose*.yml .github/workflows/docker-publish.yml || true)
     [ -z "$hits" ] || fail "the docs name main's raw files: $hits"
-    hits=$(cd "$SCRIPT_ROOT" && grep -nE '^#.*raw\.githubusercontent\.com/neodeskapp/neodesk/main/|echo .*raw\.githubusercontent\.com/neodeskapp/neodesk/main/' \
+    hits=$(cd "$SCRIPT_ROOT" && grep -nE '^#.*raw\.githubusercontent\.com/(neo-stk|neodeskapp)/neodesk/main/|echo .*raw\.githubusercontent\.com/(neo-stk|neodeskapp)/neodesk/main/' \
         install/*.sh || true)
     [ -z "$hits" ] || fail "the installers' help names main's raw files: $hits"
     local want

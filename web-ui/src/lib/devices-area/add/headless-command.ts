@@ -128,4 +128,4 @@ export const WINDOWS_INSTALL_COMMANDS: readonly InstallCommand[] = [
 ];
 
 /** Where the packages are */
-export const RELEASES_URL = 'https://github.com/neodeskapp/neodesk-client/releases';
+export const RELEASES_URL = 'https://github.com/neo-stk/neodesk-client/releases';

@@ -89,7 +89,7 @@ func TestAssignmentKeys(t *testing.T) {
 
 // TestAssignmentKeysOfTwoAppsOnOneComputer: NeoDesk Desktop and the
 // Companion on one computer are two devices with the computer's uuid
-// (neodeskapp/neodesk#616). Neither takes the uuid as the key of its
+// (neo-stk/neodesk#616). Neither takes the uuid as the key of its
 // assignments, so a strategy assigned to one never reaches the other, and
 // the uuid alone names neither of them.
 func TestAssignmentKeysOfTwoAppsOnOneComputer(t *testing.T) {

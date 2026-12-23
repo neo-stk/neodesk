@@ -6,7 +6,7 @@ version: 0.1.0
 appVersion: "3.6.0"
 home: https://neode.sk
 sources:
-  - https://github.com/neodeskapp/neodesk
+  - https://github.com/neo-stk/neodesk
 keywords:
   - remote-desktop
   - rustdesk

@@ -1,5 +1,5 @@
 import type { APIResponse, Browser, Page } from '@playwright/test';
-import { expect, expectNoAxeViolations, safeRequestFetch, test } from './fixtures.ts';
+import { expect, expectNoAxeViolations, test } from './fixtures.ts';
 import { UI } from './roles.ts';
 import { ownAddresses } from './sinks.ts';
 import { wazuhFixture } from './wazuh-fixture.ts';
@@ -20,14 +20,14 @@ test.use({ role: 'super_admin' });
 const base = '/api/integrations/wazuh/connections';
 
 async function api(page: Page) {
-	const boot = await safeRequestFetch(page, '/api/console/bootstrap', {
+	const boot = await page.request.fetch('/api/console/bootstrap', {
 		headers: { Accept: 'application/json' }
 	});
 	const { csrf_token: csrfToken } = (await boot.json()) as { csrf_token: string };
 	const headers = { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
 	// A keep-alive connection the console closed after 5 s of quiet: send again (ECONNRESET)
 	return (method: string, url: string, data?: object) =>
-		safeRequestFetch(page, url, { method, headers, data, maxRetries: 1, timeout: 30_000 });
+		page.request.fetch(url, { method, headers, data, maxRetries: 1, timeout: 30_000 });
 }
 
 /** The answer's data; the panel's own routes answer without the envelope */

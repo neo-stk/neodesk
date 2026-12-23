@@ -1,5 +1,5 @@
 // Package neopbx links the console to a NeoPBX phone system
-// (neodeskapp/neopbx). The two products stay separate and neither needs
+// (neo-stk/neopbx). The two products stay separate and neither needs
 // the other; the link is built from generic parts on both sides:
 //
 //   - NeoPBX's lookup provider "NeoDesk" asks this console who a phone
