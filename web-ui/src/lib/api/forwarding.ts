@@ -47,12 +47,12 @@ export const Detections = v.looseObject({ ...Thresholds, max_minutes: Int, max_d
 export type Detections = v.InferOutput<typeof Detections>;
 
 export function getDetections(signal?: AbortSignal): Promise<Detections> {
-	return api(wrapped(Detections), '/api/settings/security/detections', { signal });
+	return api(wrapped(Detections), '/api/settings/audit/detections', { signal });
 }
 
 /** 400 invalid_threshold for a number outside its range */
 export function setDetections(body: Pick<Detections, keyof typeof Thresholds>): Promise<Detections> {
-	return api(wrapped(Detections), '/api/settings/security/detections', { method: 'PUT', body });
+	return api(wrapped(Detections), '/api/settings/audit/detections', { method: 'PUT', body });
 }
 
 /* ── Hash chain ── */

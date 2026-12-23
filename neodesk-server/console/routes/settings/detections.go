@@ -22,12 +22,12 @@ func detectionsOf(s detections.Settings) detectionsAnswer {
 	return detectionsAnswer{Settings: s, Defaults: detections.Defaults, MaxMinutes: detections.MaxMinutes, MaxDevices: detections.MaxDevices}
 }
 
-// getDetections answers GET /api/settings/security/detections.
+// getDetections answers GET /api/settings/audit/detections.
 func (g *general) getDetections(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, detectionsOf(detections.SettingsOf(r.Context(), g.d.Store)))
 }
 
-// setDetections answers PUT /api/settings/security/detections with the
+// setDetections answers PUT /api/settings/audit/detections with the
 // thresholds to change; the others stay.
 func (g *general) setDetections(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)

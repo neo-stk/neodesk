@@ -16,7 +16,7 @@ func TestTheThresholdsOfTheDetections(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		s := chainedSite(t, db, routetest.Overrides{"global_admin": {"server.config": false, "audit.view": true}})
 		admin, reader := s.As("super_admin"), s.As("global_admin")
-		const path = "/api/settings/security/detections"
+		const path = "/api/settings/audit/detections"
 		thresholds := `"raised_role_minutes":15,"sweep_device_count":20,"sweep_minutes":15,"first_fleet_task_device_count":25,"audit_chain":true`
 		if res := reader.Do(http.MethodGet, path, ""); res.Status != http.StatusOK ||
 			res.Body != `{"success":true,"data":{`+thresholds+`,"defaults":{`+thresholds+`},"max_minutes":1440,"max_devices":10000}}` {

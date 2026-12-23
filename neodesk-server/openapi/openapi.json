@@ -55723,6 +55723,157 @@
     "x-command": "neodesk audit search"
    }
   },
+  "/api/settings/audit/detections": {
+   "get": {
+    "operationId": "securityDetections",
+    "summary": "Show when NeoDesk tells of something unusual",
+    "description": "The thresholds of what NeoDesk detects itself: a raised role used at once, sessions to many devices in a short time, a first fleet task on many devices and a broken audit log. Each goes to the integrations as a security event and to the admins as a security alert.",
+    "tags": [
+     "audit"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/SecurityDetections"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "x-permission": "audit.view",
+    "x-command": "neodesk audit detections"
+   },
+   "put": {
+    "operationId": "securityDetectionsSet",
+    "summary": "Set when NeoDesk tells of something unusual",
+    "description": "Thresholds that aren't given stay. 0 minutes or devices switches a detection off, except the minutes of a sweep. A change is logged in the audit log.",
+    "tags": [
+     "audit"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "raised_role_minutes": {
+          "type": "integer",
+          "description": "An account that uses a permission this many minutes after its role was raised to have it is told; 0 switches it off",
+          "minimum": 0,
+          "maximum": 1440
+         },
+         "sweep_device_count": {
+          "type": "integer",
+          "description": "An account that opens sessions to this many different devices within sweep_minutes is told; 0 switches it off",
+          "minimum": 0,
+          "maximum": 10000
+         },
+         "sweep_minutes": {
+          "type": "integer",
+          "description": "The minutes a sweep's devices are counted in",
+          "minimum": 1,
+          "maximum": 1440
+         },
+         "first_fleet_task_device_count": {
+          "type": "integer",
+          "description": "An account whose first fleet task goes to at least this many devices is told; 0 switches it off",
+          "minimum": 0,
+          "maximum": 10000
+         },
+         "audit_chain": {
+          "type": "boolean",
+          "description": "Check the audit log's hash chain every day, and every hour that the log didn't go backwards"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The thresholds as saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/SecurityDetections"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A threshold is not a whole number in its range (code invalid_threshold)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "Something failed on the server",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config",
+    "x-command": "neodesk audit detections-set"
+   }
+  },
   "/api/settings/audit/export": {
    "get": {
     "operationId": "auditExport",
@@ -64122,157 +64273,6 @@
     ],
     "x-permission": "server.config",
     "x-command": "neodesk settings security-notices-set"
-   }
-  },
-  "/api/settings/security/detections": {
-   "get": {
-    "operationId": "securityDetections",
-    "summary": "Show when NeoDesk tells of something unusual",
-    "description": "The thresholds of what NeoDesk detects itself: a raised role used at once, sessions to many devices in a short time, a first fleet task on many devices and a broken audit log. Each goes to the integrations as a security event and to the admins as a security alert.",
-    "tags": [
-     "audit"
-    ],
-    "responses": {
-     "200": {
-      "description": "Done",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "success": {
-           "const": true
-          },
-          "data": {
-           "$ref": "#/components/schemas/SecurityDetections"
-          }
-         },
-         "required": [
-          "success",
-          "data"
-         ]
-        }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/ConsoleUnauthorized"
-     },
-     "403": {
-      "$ref": "#/components/responses/ConsoleForbidden"
-     }
-    },
-    "x-permission": "audit.view",
-    "x-command": "neodesk audit detections"
-   },
-   "put": {
-    "operationId": "securityDetectionsSet",
-    "summary": "Set when NeoDesk tells of something unusual",
-    "description": "Thresholds that aren't given stay. 0 minutes or devices switches a detection off, except the minutes of a sweep. A change is logged in the audit log.",
-    "tags": [
-     "audit"
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "type": "object",
-        "properties": {
-         "raised_role_minutes": {
-          "type": "integer",
-          "description": "An account that uses a permission this many minutes after its role was raised to have it is told; 0 switches it off",
-          "minimum": 0,
-          "maximum": 1440
-         },
-         "sweep_device_count": {
-          "type": "integer",
-          "description": "An account that opens sessions to this many different devices within sweep_minutes is told; 0 switches it off",
-          "minimum": 0,
-          "maximum": 10000
-         },
-         "sweep_minutes": {
-          "type": "integer",
-          "description": "The minutes a sweep's devices are counted in",
-          "minimum": 1,
-          "maximum": 1440
-         },
-         "first_fleet_task_device_count": {
-          "type": "integer",
-          "description": "An account whose first fleet task goes to at least this many devices is told; 0 switches it off",
-          "minimum": 0,
-          "maximum": 10000
-         },
-         "audit_chain": {
-          "type": "boolean",
-          "description": "Check the audit log's hash chain every day, and every hour that the log didn't go backwards"
-         }
-        }
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "The thresholds as saved",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "object",
-         "properties": {
-          "success": {
-           "const": true
-          },
-          "data": {
-           "$ref": "#/components/schemas/SecurityDetections"
-          }
-         },
-         "required": [
-          "success",
-          "data"
-         ]
-        }
-       }
-      }
-     },
-     "400": {
-      "description": "A threshold is not a whole number in its range (code invalid_threshold)",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ConsoleError"
-        }
-       }
-      }
-     },
-     "401": {
-      "$ref": "#/components/responses/ConsoleUnauthorized"
-     },
-     "403": {
-      "$ref": "#/components/responses/ConsoleForbidden"
-     },
-     "500": {
-      "description": "Something failed on the server",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ConsoleError"
-        }
-       }
-      }
-     }
-    },
-    "security": [
-     {
-      "apiToken": []
-     },
-     {
-      "consoleSession": [],
-      "csrfToken": []
-     }
-    ],
-    "x-permission": "server.config",
-    "x-command": "neodesk audit detections-set"
    }
   },
   "/api/settings/server-info": {

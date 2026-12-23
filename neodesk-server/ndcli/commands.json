@@ -583,14 +583,14 @@
    "name": "audit detections",
    "summary": "Show when NeoDesk tells of something unusual.",
    "description": "The thresholds of what NeoDesk detects itself: a raised role used at once, sessions to many devices in a short time, a first fleet task on many devices and a broken audit log.",
-   "route": "GET /api/settings/security/detections",
+   "route": "GET /api/settings/audit/detections",
    "permission": "audit.view"
   },
   {
    "name": "audit detections-set",
    "summary": "Set when NeoDesk tells of something unusual.",
    "description": "Thresholds that aren't given stay. 0 minutes or devices switches a detection off, except --sweep-minutes.",
-   "route": "PUT /api/settings/security/detections",
+   "route": "PUT /api/settings/audit/detections",
    "flags": [
     {
      "name": "raised-role-minutes",

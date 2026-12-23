@@ -670,6 +670,7 @@ console-http	GET /api/settings/advanced/files	console/routes/settings/routes.go	
 console-http	GET /api/settings/advanced/files/{id}	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/appearance	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/audit	console/routes/settings/routes.go	history
+console-http	GET /api/settings/audit/detections	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/audit/export	console/routes/settings/routes.go	history
 console-http	GET /api/settings/audit/retention	console/routes/settings/routes.go	history
 console-http	GET /api/settings/audit/search	console/routes/settings/routes.go	history
@@ -713,7 +714,6 @@ console-http	GET /api/settings/restart/pending	console/routes/settings/routes.go
 console-http	GET /api/settings/saml	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/saml/test	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/security-notices	console/routes/settings/routes.go	tenant-resource
-console-http	GET /api/settings/security/detections	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/server-info	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/server-key-check	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/themes	console/routes/settings/routes.go	tenant-resource
@@ -1283,6 +1283,7 @@ console-http	PUT /api/remote-targets/{id}/credentials	console/routes/devices/rou
 console-http	PUT /api/reports/saved/{id}/schedule	console/routes/reports/routes.go	tenant-resource
 console-http	PUT /api/server-attestation/badge-config	console/routes/serverattestation/routes.go	platform
 console-http	PUT /api/settings/advanced/files/{id}	console/routes/settings/routes.go	platform
+console-http	PUT /api/settings/audit/detections	console/routes/settings/routes.go	platform
 console-http	PUT /api/settings/audit/retention	console/routes/settings/routes.go	history
 console-http	PUT /api/settings/backup/retention	console/routes/settingsbackup/routes.go	platform-file
 console-http	PUT /api/settings/backup/schedule	console/routes/settingsbackup/routes.go	platform-file
@@ -1305,7 +1306,6 @@ console-http	PUT /api/settings/password-signin	console/routes/settings/routes.go
 console-http	PUT /api/settings/public-endpoints	console/routes/settings/routes.go	tenant-resource
 console-http	PUT /api/settings/saml	console/routes/settings/routes.go	tenant-resource
 console-http	PUT /api/settings/security-notices	console/routes/settings/routes.go	tenant-resource
-console-http	PUT /api/settings/security/detections	console/routes/settings/routes.go	platform
 console-http	PUT /api/settings/server-key-check	console/routes/settings/routes.go	platform
 console-http	PUT /api/settings/two-factor	console/routes/settings/routes.go	tenant-resource
 console-http	PUT /api/settings/updates/appliance/os	console/routes/settingsupdates/routes.go	platform

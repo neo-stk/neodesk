@@ -10,7 +10,7 @@
   left out without it); a broken chain names the first
   entry that doesn't fit (the audit log's search can't find an entry by
   its id, so the entry is named, not linked). Unusual activity
-  (server.config only): /api/settings/security/detections. SIEM targets (server.config
+  (server.config only): /api/settings/audit/detections. SIEM targets (server.config
   only): /api/integrations/targets?kind=syslog, edited in a side sheet,
   their delivery log in another.
 
