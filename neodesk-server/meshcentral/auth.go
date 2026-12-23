@@ -6,6 +6,8 @@ import (
 	"crypto/rsa"
 	"crypto/sha512"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -77,17 +79,20 @@ func credentialsFromKey(key *rsa.PrivateKey, savePath string) (*AgentCredentials
 	if err != nil {
 		return nil, fmt.Errorf("mesh: create cert: %w", err)
 	}
-	pubDER, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	cert, err := x509.ParseCertificate(certDER)
 	if err != nil {
 		return nil, err
 	}
-	hash := sha512.Sum384(pubDER)
+	hash, err := keyHash(cert)
+	if err != nil {
+		return nil, err
+	}
 	serverIDHex := strings.ToUpper(fmt.Sprintf("%x", hash))
 	cred := &AgentCredentials{
 		PrivateKey:  key,
 		CertDER:     certDER,
 		ServerID:    serverIDHex,
-		ServerIDBin: hash[:],
+		ServerIDBin: hash,
 	}
 	if savePath != "" {
 		if err := saveAgentKey(savePath, key); err != nil {
@@ -111,10 +116,50 @@ func saveAgentKey(path string, key *rsa.PrivateKey) error {
 	return os.WriteFile(path, pemBytes, 0600)
 }
 
-// WebCertHash returns SHA-384 (48 bytes) of a TLS certificate's SPKI public key.
+// keyHash is SHA-384 of a certificate's public key as MeshCentral and its
+// agents take it (OpenSSL's X509_pubkey_digest): of the key itself, without
+// the SPKI structure around it that names its algorithm.
+func keyHash(cert *x509.Certificate) ([]byte, error) {
+	var spki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		Key       asn1.BitString
+	}
+	if _, err := asn1.Unmarshal(cert.RawSubjectPublicKeyInfo, &spki); err != nil {
+		return nil, fmt.Errorf("mesh: read public key: %w", err)
+	}
+	h := sha512.Sum384(spki.Key.RightAlign())
+	return h[:], nil
+}
+
+// WebCertHash returns SHA-384 (48 bytes) of a TLS certificate's public key (keyHash).
 // Accepts PEM (first CERTIFICATE block, e.g. fullchain.pem) or raw DER.
 // Returns nil if the input is empty or cannot be parsed as an X.509 certificate.
 func WebCertHash(certBytes []byte) []byte {
+	cert := webCert(certBytes)
+	if cert == nil {
+		return nil
+	}
+	h, err := keyHash(cert)
+	if err != nil {
+		return nil
+	}
+	return h
+}
+
+// WebCertFullHash is SHA-384 of the whole certificate, which today's agents
+// send for the web certificate they see; older ones send WebCertHash.
+func WebCertFullHash(certBytes []byte) []byte {
+	cert := webCert(certBytes)
+	if cert == nil {
+		return nil
+	}
+	h := sha512.Sum384(cert.Raw)
+	return h[:]
+}
+
+// webCert reads the first certificate of a PEM file, or a DER one; nil for
+// anything else.
+func webCert(certBytes []byte) *x509.Certificate {
 	if len(certBytes) == 0 {
 		return nil
 	}
@@ -135,18 +180,17 @@ func WebCertHash(certBytes []byte) []byte {
 	if err != nil {
 		return nil
 	}
-	pubDER, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
-	if err != nil {
-		return nil
-	}
-	h := sha512.Sum384(pubDER)
-	return h[:]
+	return cert
 }
 
-// SignServerAuth signs serverHash+serverNonce for MeshCommand AuthVerify response.
-func (c *AgentCredentials) SignServerAuth(serverHash, serverNonce []byte) ([]byte, error) {
-	data := make([]byte, 0, len(serverHash)+len(serverNonce))
+// SignServerAuth signs serverHash+agentNonce+serverNonce for the MeshCommand
+// AuthVerify answer. The agent checks it over its own nonce, so an answer
+// recorded from another connection is worth nothing, and stays silent when
+// it doesn't fit.
+func (c *AgentCredentials) SignServerAuth(serverHash, agentNonce, serverNonce []byte) ([]byte, error) {
+	data := make([]byte, 0, len(serverHash)+len(agentNonce)+len(serverNonce))
 	data = append(data, serverHash...)
+	data = append(data, agentNonce...)
 	data = append(data, serverNonce...)
 	sum := sha512.Sum384(data)
 	sig, err := rsa.SignPKCS1v15(rand.Reader, c.PrivateKey, crypto.SHA384, sum[:])
