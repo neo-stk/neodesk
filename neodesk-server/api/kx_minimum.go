@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"sort"
@@ -161,14 +162,17 @@ func (s *Server) handleSetKeyExchange(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, answer)
 }
 
-// ApplyMinKxVersion reads the stored minimum key exchange version into
-// cfg at start. No row, or one the server can't read or doesn't speak,
-// leaves 0, which accepts every client, and says why.
+// ApplyMinKxVersion reads the stored minimum key exchange version into cfg,
+// at the start and on a reload. No row is 0, which accepts every client. A
+// value this server doesn't speak, as a newer version leaves it before a
+// step back, is its newest version: an admin who refused old clients must
+// not get them back by it, nor the apps a minimum of 0. The error says so
+// and the row stays, so the newer version finds its value again. When the
+// row can't be read, cfg keeps what it has.
 func ApplyMinKxVersion(cfg *config.Config, store interface{ GetConfig(string) (string, error) }) (uint32, error) {
 	raw, err := store.GetConfig(config.MinKxVersionKey)
 	if err != nil {
-		cfg.SetMinKxVersion(0)
-		return 0, err
+		return cfg.MinKxVersion(), err
 	}
 	if raw == "" {
 		cfg.SetMinKxVersion(0)
@@ -176,15 +180,15 @@ func ApplyMinKxVersion(cfg *config.Config, store interface{ GetConfig(string) (s
 	}
 	v, err := strconv.ParseUint(raw, 10, 32)
 	if err != nil || v > uint64(crypto.KxVersionLatest) {
-		cfg.SetMinKxVersion(0)
-		return 0, &badMinKxVersion{raw: raw}
+		cfg.SetMinKxVersion(crypto.KxVersionLatest)
+		return crypto.KxVersionLatest, &unknownMinKxVersion{raw: raw}
 	}
 	cfg.SetMinKxVersion(uint32(v))
 	return uint32(v), nil
 }
 
-type badMinKxVersion struct{ raw string }
+type unknownMinKxVersion struct{ raw string }
 
-func (e *badMinKxVersion) Error() string {
-	return "stored minimum key exchange version " + strconv.Quote(e.raw) + " is not one this server speaks"
+func (e *unknownMinKxVersion) Error() string {
+	return fmt.Sprintf("the stored value %q is not a version this server speaks, its newest one, %d, is the minimum", e.raw, crypto.KxVersionLatest)
 }
