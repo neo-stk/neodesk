@@ -824,6 +824,26 @@ func (s *Server) syncAddressBookTagsToPeers(r *http.Request, abType, data string
 	}
 }
 
+// clientPlatform returns the platform name RustDesk clients know a device's
+// operating system by. The address book's icon depends on exactly these
+// names: a client draws Windows for every other text, also for the
+// "ubuntu / Linux 24.04 Ubuntu" a computer reports as its system. Empty when
+// the text names none of them.
+func clientPlatform(os string) string {
+	first, _, _ := strings.Cut(os, " / ")
+	switch first = strings.ToLower(strings.TrimSpace(first)); {
+	case strings.HasPrefix(first, "windows"):
+		return "Windows"
+	case first == "macos", strings.HasPrefix(first, "mac os"), first == "darwin":
+		return "Mac OS"
+	case strings.HasPrefix(first, "android"):
+		return "Android"
+	case strings.Contains(strings.ToLower(os), "linux"):
+		return "Linux"
+	}
+	return ""
+}
+
 // mergeAdminTagsIntoAB merges admin-set tags from the peers table into the
 // address book data.  For each peer in the AB that also exists in the peers
 // table with non-empty tags, the admin tags are added to the peer's tag list.
@@ -951,9 +971,12 @@ func (s *Server) mergeAdminTagsIntoAB(data string) string {
 					modified = true
 				}
 			}
-			if _, hasPlatform := p["platform"]; !hasPlatform || p["platform"] == "" {
-				if info.OS != "" {
-					p["platform"] = info.OS
+			// A client may have saved the reported text of an earlier answer
+			// ("ubuntu / Linux 24.04 Ubuntu"): that is replaced as well
+			saved, _ := p["platform"].(string)
+			if saved == "" || strings.Contains(saved, " / ") {
+				if platform := clientPlatform(info.OS); platform != "" && platform != saved {
+					p["platform"] = platform
 					modified = true
 				}
 			}
