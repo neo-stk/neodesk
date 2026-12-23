@@ -1,16 +1,14 @@
 package devicevault
 
 import (
-	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/json"
 	"io"
 
 	"golang.org/x/crypto/nacl/box"
 )
 
-// Device password set from the console, wire format 1. The server keeps
+// Device password set from the console, wire format 1 (format 2: packet2.go). The server keeps
 // the password sealed with the key file (SealDevicePassword) and hands
 // the device only what it needs to check a login: the salted hash. Server
 // and client keep to this text:
@@ -118,13 +116,10 @@ func SealPassword(edPub []byte, p PasswordPacket, rnd io.Reader) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(p); err != nil {
+	plain, err := packetJSON(p)
+	if err != nil {
 		return nil, err
 	}
-	plain := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 	if rnd == nil {
 		rnd = rand.Reader
 	}

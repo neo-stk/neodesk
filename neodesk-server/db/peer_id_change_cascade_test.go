@@ -54,10 +54,22 @@ func TestChangePeerIDMovesAccessAndGroups(t *testing.T) {
 			}
 		}
 
+		// The hybrid key moves over one a former device left under the new ID
+		for id, value := range map[string]string{oldID: "moving", newID: "stale"} {
+			if err := database.SetConfig("device_packet_key_"+id, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+
 		if err := database.ChangePeerID(oldID, newID, "client"); err != nil {
 			t.Fatalf("ChangePeerID: %v", err)
 		}
 
+		for id, want := range map[string]string{oldID: "", newID: "moving"} {
+			if got, err := database.GetConfig("device_packet_key_" + id); err != nil || got != want {
+				t.Errorf("packet key of %s: %q, %v; want %q", id, got, err, want)
+			}
+		}
 		if members, err := store.ListDeviceGroupPeerIDs(group.GUID); err != nil || strings.Join(members, ",") != newID {
 			t.Errorf("group members %q, %v; want %s", members, err, newID)
 		}

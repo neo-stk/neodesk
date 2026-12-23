@@ -10,7 +10,7 @@ import (
 var deviceKeys = []string{
 	"device_public_key_", "device_key_request_", "device_key_refused_", "device_totp_secret_",
 	"device_display_name_", "device_sync_mode_", "device_bundle_id_", "cdap_manifest_",
-	"mesh_group_id_", "quick_support_device_", "telemetry_seq_",
+	"mesh_group_id_", "quick_support_device_", "telemetry_seq_", "device_packet_key_",
 }
 
 // deviceRows are the tables with a row per device that a new install
