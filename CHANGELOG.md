@@ -1,7 +1,7 @@
 ## [Unreleased]
 
 ### Changed
-- _(none yet)_
+- On SQLite, saves no longer wait for the disk while they block other saves, so a slow disk doesn't freeze the console. A power cut can lose the last seconds of saves but never damages the database (#1127).
 
 ---
 
