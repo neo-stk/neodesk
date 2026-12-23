@@ -12613,6 +12613,7 @@
       "present": "In der Liste",
       "preset_disconnected": "Wazuh-Agent getrennt",
       "preset_no_agent": "Kein Wazuh-Agent",
+      "preset_outdated": "Wazuh-Agent veraltet",
       "preset_unavailable": "Der Wazuh-Filter ist nicht verfügbar. Die Geräte werden ohne ihn angezeigt.",
       "previous": "Vorherige Seite",
       "reason": "Grund für den Vorschlag",

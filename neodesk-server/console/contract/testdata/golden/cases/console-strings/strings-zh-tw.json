@@ -12614,6 +12614,7 @@
       "present": "在清單中",
       "preset_disconnected": "Wazuh 代理程式已中斷連線",
       "preset_no_agent": "沒有 Wazuh 代理程式",
+      "preset_outdated": "Wazuh 代理程式版本過舊",
       "preset_unavailable": "Wazuh 篩選器無法使用。目前的裝置清單未套用這個篩選器。",
       "previous": "上一頁",
       "reason": "為什麼建議這樣做",
