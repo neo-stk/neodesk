@@ -1,15 +1,20 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // PrivateTable holds what the server makes itself and can make again: the
 // keys of sealed heartbeats (package telemetrykeys). The console's backup, the
-// off-site one and the installers' for Linux and Windows leave its rows out,
+// off-site one, the one of neodesk-server migrate and the installers' for Linux
+// and Windows leave its rows out,
 // so a key that was replaced and dropped is not kept for years in an archive,
 // and a restored server starts with new keys. The Docker installer's backup
 // has them on SQLite: it copies the data volume as it is, with the key file
@@ -20,6 +25,28 @@ const serverPrivate = `CREATE TABLE IF NOT EXISTS server_private (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
 )`
+
+// EmptyPrivateTable takes the rows of PrivateTable out of the SQLite file at
+// path, a copy that becomes a backup, and leaves none of their bytes in a free
+// part of the file. A file without the table stays as it is.
+func EmptyPrivateTable(ctx context.Context, path string) error {
+	handle, err := sql.Open("sqlite", sqliteuri.File(path, "_pragma=journal_mode(DELETE)&_pragma=secure_delete(1)"))
+	if err != nil {
+		return err
+	}
+	defer handle.Close()
+	var exists bool
+	if err := handle.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?)`, PrivateTable).Scan(&exists); err != nil {
+		return fmt.Errorf("look for %s: %w", PrivateTable, err)
+	}
+	if !exists {
+		return nil
+	}
+	if _, err := handle.ExecContext(ctx, `DELETE FROM `+PrivateTable); err != nil {
+		return fmt.Errorf("leave out %s: %w", PrivateTable, err)
+	}
+	return handle.Close()
+}
 
 func (s *SQLiteDB) GetPrivate(key string) (string, error) {
 	s.mu.RLock()
