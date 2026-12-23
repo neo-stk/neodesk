@@ -1784,6 +1784,7 @@ job	mDNS announcement	console/server	platform-job
 job	mail intake	console/server	tenant-job
 job	maintenance windows	console/server	tenant-job
 job	nd-relay session cleanup	console/server	tenant-job
+job	neopbx events	console/routes/neopbx/routes	platform-job
 job	network monitor	console/routes/network/routes	tenant-job
 job	network monitor state	console/routes/network/routes	tenant-job
 job	onboard sweep	console/routes/onboard/routes	tenant-job

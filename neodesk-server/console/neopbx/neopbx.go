@@ -7,9 +7,10 @@
 //     their computers, each with a link that opens a remote session here.
 //   - Click to call: the console asks NeoPBX's call control API to make a
 //     call for the signed-in person's extension (Client.Call).
-//   - An incoming call: the console reads NeoPBX's live call state
-//     (StateCache, shared by every person for a few seconds); the person
-//     whose phones a call rings at sees the caller and their computers.
+//   - An incoming call: the console follows NeoPBX's events socket, or
+//     reads its live call state every few seconds without one (StateCache);
+//     the person whose phones a call rings at sees the caller and their
+//     computers.
 //
 // The settings (the server's address and an API token of NeoPBX, sealed
 // with the integrations' box and bound to the address's host) are one

@@ -114,14 +114,24 @@ start calls through this console.
 
 ## Incoming calls
 
-`GET /api/integrations/neopbx/incoming` answers the calls that ring at the person's phones now, read
-from NeoPBX's live call state (`GET /api/call-control/state`): the ringing devices of a call, by the
-extension each belongs to, or the extension the call was sent to. So a call to a ring group, a voice
-menu or a call flow shows too. A call that starts at the person's own extension (click to call rings
-their phone first) does not. The state names no phones for a call that waits in a queue; while one
-waits, the console reads the queues with ringing agents (`GET /api/queues`,
-`GET /api/queues/{id}/live`) and matches their callers by number. The console reads it at most
-every two seconds for everyone and shares the answer. The web app asks once whether the link is on
+`GET /api/integrations/neopbx/incoming` answers the calls that ring at the person's phones now: the
+ringing devices of a call, by the extension each belongs to, or the extension the call was sent to.
+So a call to a ring group, a voice menu or a call flow shows too. A call that starts at the person's
+own extension (click to call rings their phone first) does not.
+
+The calls come from NeoPBX's events socket (`GET /ws/api-events`, opened with the link's token
+through the same address guard). The console opens it when someone asks for their calls and closes
+it two minutes after the last one asked. It reads the live state (`GET /api/call-control/state`) once
+the socket is open, again when NeoPBX says it left events out, and every minute. Without the socket
+(an older NeoPBX, a dropped connection) it reads that state at most every two seconds for everyone
+and shares the answer. It tries the socket again after 5 seconds, then at growing intervals up to ten
+minutes, and at once after a save of the settings.
+
+Neither names the phones for a call that waits in a queue. While one waits, the console asks at most
+every two seconds for the queues with ringing agents (`GET /api/queues`,
+`GET /api/queues/{id}/live`) and matches their callers by number.
+
+The web app asks once whether the link is on
 for the person (`/me`) and then every three seconds while the tab is shown. The people of a call
 come only for an account with `user.view` and `device.view`.
 
@@ -148,4 +158,3 @@ console's contacts route. A test with both real servers is open (neo-stk/neopbx#
   numbers yet, and organization users have no phone number field. Click to call works through
   the API and the command line.
 - Setting extensions per account in the web app: `neodesk neopbx set --data` sets them.
-- Incoming calls through NeoPBX's webhooks or its events socket instead of reading the state.
