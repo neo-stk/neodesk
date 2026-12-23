@@ -9944,7 +9944,9 @@
       "v0_desc": "Även appar från före version 1, till exempel NeoDesk Desktop 1.6.0-rc.3 och RustDesk före 1.5.0.",
       "v0_title": "Version 0, alla appar",
       "v1_desc": "En nyckel för varje riktning i en session. Aktuella NeoDesk-appar och RustDesk 1.5.0 och senare har den.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Skyddar även inspelade sessioner mot framtida kvantdatorer. Bara aktuella NeoDesk-appar har det, inte RustDesk.",
+      "v2_back": "Innan du går tillbaka till en äldre serverversion ställer du in version 1 här och väntar tills dina datorer har hört av sig. Annars nekar de den äldre serverns sessioner."
     },
     "language": "Språk",
     "ldap": {

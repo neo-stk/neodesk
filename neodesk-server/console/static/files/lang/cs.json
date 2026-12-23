@@ -9979,7 +9979,9 @@
       "v0_desc": "Také aplikace z doby před verzí 1, například NeoDesk Desktop 1.6.0-rc.3 a RustDesk před 1.5.0.",
       "v0_title": "Verze 0, každá aplikace",
       "v1_desc": "Jeden klíč pro každý směr relace. Mají ho aktuální aplikace NeoDesk a RustDesk 1.5.0 a novější.",
-      "version_title": "Verze {version}"
+      "version_title": "Verze {version}",
+      "v2_desc": "Chrání i zaznamenané relace před budoucími kvantovými počítači. Mají ji jen aktuální aplikace NeoDesk, RustDesk ne.",
+      "v2_back": "Než se vrátíte ke starší verzi serveru, nastavte zde verzi 1 a počkejte, až se vaše počítače ohlásí. Jinak budou relace staršího serveru odmítat."
     },
     "language": "Jazyk",
     "ldap": {

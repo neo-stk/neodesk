@@ -9944,7 +9944,9 @@
       "v0_desc": "Også apper fra før versjon 1, for eksempel NeoDesk Desktop 1.6.0-rc.3 og RustDesk før 1.5.0.",
       "v0_title": "Versjon 0, alle apper",
       "v1_desc": "Én nøkkel for hver retning i en økt. Nåværende NeoDesk-apper og RustDesk 1.5.0 og nyere har den.",
-      "version_title": "Versjon {version}"
+      "version_title": "Versjon {version}",
+      "v2_desc": "Beskytter også opptatte økter mot fremtidige kvantedatamaskiner. Bare nåværende NeoDesk-apper har det, ikke RustDesk.",
+      "v2_back": "Før du går tilbake til en eldre serverversjon, velg versjon 1 her og vent til datamaskinene dine har meldt seg. Ellers avviser de øktene fra den eldre serveren."
     },
     "language": "Språk",
     "ldap": {

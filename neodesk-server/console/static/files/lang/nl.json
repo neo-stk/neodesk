@@ -9938,7 +9938,9 @@
       "v0_desc": "Ook apps van vóór versie 1, zoals NeoDesk Desktop 1.6.0-rc.3 en RustDesk vóór 1.5.0.",
       "v0_title": "Versie 0, elke app",
       "v1_desc": "Eén sleutel voor elke richting van een sessie. Huidige NeoDesk-apps en RustDesk 1.5.0 en nieuwer hebben die.",
-      "version_title": "Versie {version}"
+      "version_title": "Versie {version}",
+      "v2_desc": "Beschermt opgenomen sessies ook tegen toekomstige kwantumcomputers. Alleen actuele NeoDesk-apps hebben dit, RustDesk niet.",
+      "v2_back": "Zet dit op versie 1 en wacht tot je computers zich hebben gemeld voordat je teruggaat naar een oudere serverversie. Anders weigeren ze sessies van de oudere server."
     },
     "language": "Taal",
     "ldap": {

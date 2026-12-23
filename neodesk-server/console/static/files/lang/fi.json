@@ -9944,7 +9944,9 @@
       "v0_desc": "Myös versiota 1 vanhemmat sovellukset, kuten NeoDesk Desktop 1.6.0-rc.3 ja RustDesk ennen versiota 1.5.0.",
       "v0_title": "Versio 0, kaikki sovellukset",
       "v1_desc": "Oma avain istunnon kummallekin suunnalle. Nykyisissä NeoDesk-sovelluksissa ja RustDeskin versiossa 1.5.0 ja uudemmissa se on.",
-      "version_title": "Versio {version}"
+      "version_title": "Versio {version}",
+      "v2_desc": "Suojaa myös tallennetut istunnot tulevilta kvanttitietokoneilta. Vain nykyisissä NeoDesk-sovelluksissa on se, RustDeskissä ei.",
+      "v2_back": "Ennen kuin palaat vanhempaan palvelinversioon, valitse tähän versio 1 ja odota, että tietokoneesi ovat ottaneet yhteyttä. Muuten ne hylkäävät vanhemman palvelimen istunnot."
     },
     "language": "Kieli",
     "ldap": {

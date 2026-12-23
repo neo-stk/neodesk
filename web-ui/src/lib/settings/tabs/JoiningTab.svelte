@@ -442,12 +442,25 @@
 														'settings.key_exchange.v1_desc',
 														'One key for each direction of a session. Current NeoDesk apps and RustDesk 1.5.0 and newer have it.'
 													)
-												: ''
+												: n === 2
+													? tf(
+															'settings.key_exchange.v2_desc',
+															"Also protects recorded sessions from future quantum computers. Only current NeoDesk apps have it, RustDesk doesn't."
+														)
+													: ''
 								}))}
 							/>
 						</div>
 					{/snippet}
 				</SettingRow>
+				{#if Number(v.min_kx) >= 2}
+					<p class="kx-line" id="key-exchange-back">
+						{tf(
+							'settings.key_exchange.v2_back',
+							"Before you go back to an older server version, set this to version 1 and wait until your computers have checked in. Otherwise they refuse the older server's sessions."
+						)}
+					</p>
+				{/if}
 				{#if kx}
 					<div class="kx-devices" id="key-exchange-devices">
 						<p class="kx-line" id="key-exchange-shut-out">

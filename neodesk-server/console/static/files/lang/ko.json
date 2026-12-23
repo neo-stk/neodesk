@@ -9938,7 +9938,9 @@
       "v0_desc": "버전 1 이전의 앱도 포함합니다(예: NeoDesk Desktop 1.6.0-rc.3, 1.5.0 이전의 RustDesk).",
       "v0_title": "버전 0, 모든 앱",
       "v1_desc": "세션의 방향마다 키가 하나씩 있습니다. 현재 NeoDesk 앱과 RustDesk 1.5.0 이상이 지원합니다.",
-      "version_title": "버전 {version}"
+      "version_title": "버전 {version}",
+      "v2_desc": "기록된 세션을 미래의 양자 컴퓨터로부터도 보호합니다. 현재 NeoDesk 앱만 지원하며 RustDesk는 지원하지 않습니다.",
+      "v2_back": "이전 버전의 서버로 돌아가기 전에 여기를 버전 1로 설정하고 컴퓨터가 보고할 때까지 기다리세요. 그러지 않으면 이전 서버의 세션을 거부합니다."
     },
     "language": "언어",
     "ldap": {

@@ -9944,7 +9944,9 @@
       "v0_desc": "Sürüm 1'den önceki uygulamalar da, örneğin NeoDesk Desktop 1.6.0-rc.3 ve 1.5.0'dan önceki RustDesk.",
       "v0_title": "Sürüm 0, her uygulama",
       "v1_desc": "Oturumun her yönü için bir anahtar. Güncel NeoDesk uygulamaları ve RustDesk 1.5.0 ve sonrası bunu destekler.",
-      "version_title": "Sürüm {version}"
+      "version_title": "Sürüm {version}",
+      "v2_desc": "Kaydedilen oturumları gelecekteki kuantum bilgisayarlara karşı da korur. Yalnızca güncel NeoDesk uygulamalarında vardır, RustDesk'te yoktur.",
+      "v2_back": "Daha eski bir sunucu sürümüne dönmeden önce burada sürüm 1'i seç ve bilgisayarların bildirimde bulunana kadar bekle. Aksi hâlde eski sunucunun oturumlarını reddederler."
     },
     "language": "Dil",
     "ldap": {

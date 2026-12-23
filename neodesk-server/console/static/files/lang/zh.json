@@ -9938,7 +9938,9 @@
       "v0_desc": "也包括版本 1 之前的应用，例如 NeoDesk Desktop 1.6.0-rc.3 和 1.5.0 之前的 RustDesk。",
       "v0_title": "版本 0，所有应用",
       "v1_desc": "会话的每个方向各用一个密钥。当前的 NeoDesk 应用和 RustDesk 1.5.0 及更新版本支持。",
-      "version_title": "版本 {version}"
+      "version_title": "版本 {version}",
+      "v2_desc": "还能保护被录下的会话免受未来量子计算机的威胁。只有当前的 NeoDesk 应用支持，RustDesk 不支持。",
+      "v2_back": "在退回较旧的服务器版本之前，请将此项设为版本 1，并等待您的计算机完成上报。否则它们会拒绝旧服务器的会话。"
     },
     "language": "语言",
     "ldap": {

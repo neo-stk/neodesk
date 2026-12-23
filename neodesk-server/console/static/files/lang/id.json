@@ -9944,7 +9944,9 @@
       "v0_desc": "Juga aplikasi dari sebelum versi 1, seperti NeoDesk Desktop 1.6.0-rc.3 dan RustDesk sebelum 1.5.0.",
       "v0_title": "Versi 0, semua aplikasi",
       "v1_desc": "Satu kunci untuk setiap arah sesi. Aplikasi NeoDesk terbaru dan RustDesk 1.5.0 ke atas memilikinya.",
-      "version_title": "Versi {version}"
+      "version_title": "Versi {version}",
+      "v2_desc": "Juga melindungi sesi yang direkam dari komputer kuantum di masa depan. Hanya aplikasi NeoDesk terkini yang memilikinya, RustDesk tidak.",
+      "v2_back": "Sebelum kembali ke versi server yang lebih lama, atur ini ke versi 1 dan tunggu sampai komputer Anda melapor. Jika tidak, komputer menolak sesi dari server lama."
     },
     "language": "Bahasa",
     "ldap": {

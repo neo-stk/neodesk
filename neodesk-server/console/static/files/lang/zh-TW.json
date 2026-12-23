@@ -9942,7 +9942,9 @@
       "v0_desc": "也包括版本 1 之前的應用程式，例如 NeoDesk Desktop 1.6.0-rc.3 和 1.5.0 之前的 RustDesk。",
       "v0_title": "版本 0，所有應用程式",
       "v1_desc": "工作階段的每個方向各用一把金鑰。目前的 NeoDesk 應用程式和 RustDesk 1.5.0 及更新版本支援。",
-      "version_title": "版本 {version}"
+      "version_title": "版本 {version}",
+      "v2_desc": "也能保護被錄下的工作階段免受未來量子電腦的威脅。只有目前的 NeoDesk 應用程式支援，RustDesk 不支援。",
+      "v2_back": "在退回較舊的伺服器版本之前，請將此項設為版本 1，並等待您的電腦完成回報。否則它們會拒絕舊伺服器的工作階段。"
     },
     "language": "語言",
     "ldap": {

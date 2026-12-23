@@ -9938,7 +9938,9 @@
       "v0_desc": "También apps anteriores a la versión 1, como NeoDesk Desktop 1.6.0-rc.3 y RustDesk anterior a 1.5.0.",
       "v0_title": "Versión 0, todas las apps",
       "v1_desc": "Una clave para cada dirección de una sesión. La tienen las apps actuales de NeoDesk y RustDesk 1.5.0 y posteriores.",
-      "version_title": "Versión {version}"
+      "version_title": "Versión {version}",
+      "v2_desc": "También protege las sesiones grabadas frente a futuros ordenadores cuánticos. Solo lo tienen las apps actuales de NeoDesk, RustDesk no.",
+      "v2_back": "Antes de volver a una versión anterior del servidor, elige aquí la versión 1 y espera a que tus ordenadores se hayan comunicado. Si no, rechazan las sesiones del servidor anterior."
     },
     "language": "Idioma",
     "ldap": {

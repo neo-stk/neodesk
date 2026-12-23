@@ -9938,7 +9938,9 @@
       "v0_desc": "Auch Apps von vor Version 1, etwa NeoDesk Desktop 1.6.0-rc.3 und RustDesk vor 1.5.0.",
       "v0_title": "Version 0, jede App",
       "v1_desc": "Ein Schlüssel für jede Richtung einer Sitzung. Aktuelle NeoDesk-Apps und RustDesk ab 1.5.0 haben ihn.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Schützt aufgezeichnete Sitzungen auch vor künftigen Quantencomputern. Nur aktuelle NeoDesk-Apps haben ihn, RustDesk nicht.",
+      "v2_back": "Bevor du zu einer älteren Serverversion zurückgehst, stelle hier Version 1 ein und warte, bis sich deine Computer gemeldet haben. Sonst lehnen sie Sitzungen über den älteren Server ab."
     },
     "language": "Sprache",
     "ldap": {

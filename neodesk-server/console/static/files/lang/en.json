@@ -9938,7 +9938,9 @@
             "v0_desc": "Also apps from before version 1, such as NeoDesk Desktop 1.6.0-rc.3 and RustDesk before 1.5.0.",
             "v0_title": "Version 0, every app",
             "v1_desc": "One key for each direction of a session. Current NeoDesk apps and RustDesk 1.5.0 and newer have it.",
-            "version_title": "Version {version}"
+            "version_title": "Version {version}",
+            "v2_desc": "Also protects recorded sessions from future quantum computers. Only current NeoDesk apps have it, RustDesk doesn't.",
+            "v2_back": "Before you go back to an older server version, set this to version 1 and wait until your computers have checked in. Otherwise they refuse the older server's sessions."
         },
         "language": "Language",
         "ldap": {
