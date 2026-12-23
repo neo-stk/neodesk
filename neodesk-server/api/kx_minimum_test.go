@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -105,9 +106,9 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 	}
 }
 
-// A stored value the server doesn't speak accepts every version at start
-// and says so, instead of refusing every app.
-func TestAStoredMinimumTheServerDoesntSpeakIsNotApplied(t *testing.T) {
+// A server set back to an older version finds a minimum it doesn't know. It
+// takes its own newest one, refuses what that refuses, and leaves the row.
+func TestAStoredMinimumTheServerDoesntSpeakIsItsNewestVersion(t *testing.T) {
 	database := testSetupDB(t)
 	t.Cleanup(func() { database.Close() })
 	for _, raw := range []string{"7", "one", "-1"} {
@@ -115,10 +116,19 @@ func TestAStoredMinimumTheServerDoesntSpeakIsNotApplied(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg := config.DefaultConfig()
-		cfg.SetMinKxVersion(1)
-		if v, err := ApplyMinKxVersion(cfg, database); err == nil || v != 0 || cfg.MinKxVersion() != 0 {
-			t.Errorf("%q: %d, %v", raw, v, err)
+		if v, err := ApplyMinKxVersion(cfg, database); err == nil || v != crypto.KxVersionLatest || cfg.MinKxVersion() != v {
+			t.Errorf("%q: %d in force, %v", raw, v, err)
 		}
+		if stored, _ := database.GetConfig(config.MinKxVersionKey); stored != raw {
+			t.Errorf("the stored value %q became %q", raw, stored)
+		}
+	}
+	// A reload that can't read the row
+	cfg := config.DefaultConfig()
+	cfg.SetMinKxVersion(1)
+	database.Close()
+	if v, err := ApplyMinKxVersion(cfg, database); err == nil || v != 1 || cfg.MinKxVersion() != 1 {
+		t.Errorf("a failed read left %d in force, %v", cfg.MinKxVersion(), err)
 	}
 }
 
