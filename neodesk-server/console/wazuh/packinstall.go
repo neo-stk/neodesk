@@ -259,7 +259,7 @@ func (r *packRun) load(before map[string]int) (ok, restart bool) {
 // run that wrote on Wazuh before 4.13.
 func (r *packRun) pendingRestart() *PendingRestart {
 	return &PendingRestart{Operation: r.rec.Operation, RunID: r.rec.ID, LastWriteMS: r.lastWrite.UnixMilli(), Command: RestartCommand,
-		Nodes: r.nodes, Synced: r.synced}
+		Nodes: r.nodes, Synced: r.synced, Started: r.started}
 }
 
 // loadedSince reports whether analysisd started after ms (a restart since

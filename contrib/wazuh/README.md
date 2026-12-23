@@ -240,7 +240,8 @@ On a Wazuh cluster NeoDesk puts the files on the master, waits until the
 workers have them and ends the run with `restart_needed`. Reload analysisd
 (4.13 and later) or restart the manager on every node. NeoDesk sees a
 node's restart by itself. Wazuh acknowledges a worker's reload when it
-queues the request and never says which rules a node runs, so confirm a
+queues the request, the worker reloads up to about ten seconds later, and
+Wazuh never says which rules a node runs. So wait a little and confirm a
 reload with `neodesk wazuh pack-loaded <connection>` or on the connection's
 page. Each node needs the `<list>` lines in its own `ossec.conf`; NeoDesk
 names the workers that lack one. `install.sh` on the master works too.

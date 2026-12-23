@@ -439,6 +439,20 @@ func TestThePackOnACluster(t *testing.T) {
 			if st, _ := s.PackStatus(t.Context(), c.ID, false); st.Restart != nil || st.Installed != nil {
 				t.Errorf("still waits after the restarts: %+v %+v", st.Restart, st.Installed)
 			}
+
+			// The nodes' clocks aren't NeoDesk's. The worker's is an hour
+			// ahead and it restarted before it had the files, the master's
+			// is a day behind
+			m.syncAfter = 1
+			m.workerStarted, m.started = time.Now().Add(time.Hour), time.Now().Add(-25*time.Hour)
+			if run = install(t, s, c.ID); run.Result != PackRestartNeeded {
+				t.Fatalf("install again:%s", dump(run))
+			}
+			want("no node restarted since", "waiting", "waiting", "waiting")
+			m.started = m.started.Add(time.Hour)
+			want("the master restarted, by its own clock", "waiting", "loaded", "waiting")
+			m.workerStarted = m.workerStarted.Add(time.Minute)
+			want("the worker restarted with the files", "loaded", "loaded", "loaded")
 		})
 	}
 }

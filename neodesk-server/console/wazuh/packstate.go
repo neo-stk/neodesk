@@ -59,8 +59,9 @@ type PackFile struct {
 }
 
 // PendingRestart is a change that waits for the admin to restart the
-// manager, or to load it on every node of a cluster: which run wrote it and when its last write was. The status
-// shows it loaded once analysisd started after that.
+// manager, or to load it on every node of a cluster: which run wrote it
+// and when its last write was. The status shows it loaded once analysisd
+// started after that (changeLoaded).
 type PendingRestart struct {
 	Operation   string `json:"operation"`
 	RunID       string `json:"run_id"`
@@ -68,9 +69,11 @@ type PendingRestart struct {
 	Command     string `json:"command"`
 	// Nodes are the nodes of a cluster, the master first: each loads the
 	// change when the admin reloads or restarts it. Synced: they all had
-	// the files at LastWriteMS.
-	Nodes  []ClusterNode `json:"nodes,omitempty"`
-	Synced bool          `json:"synced,omitempty"`
+	// the files when the run ended. Started is when analysisd had started
+	// on each node then, as Wazuh writes it.
+	Nodes   []ClusterNode     `json:"nodes,omitempty"`
+	Synced  bool              `json:"synced,omitempty"`
+	Started map[string]string `json:"started,omitempty"`
 }
 
 // The operations of the installer.
