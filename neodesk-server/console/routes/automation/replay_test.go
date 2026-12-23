@@ -3,6 +3,7 @@ package automation_test
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,6 +45,9 @@ import (
 //     an address that does not decode is 400, as the old console's catch-all
 //     page route answered.
 //
+// The alert history also names each alert's rule type (#985), which is
+// taken out before the comparison.
+//
 // The steps the bug fixes change are listed in panelFixes
 // (fixed_test.go). One fix changes a whole kind of answer: on SQLite a
 // new rule or command is answered with the stored row, where Node
@@ -56,7 +60,7 @@ import (
 func TestNodeAnswers(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
-		guarded, elsewhere, slashes, undecoded, created := 0, 0, 0, 0, 0
+		guarded, elsewhere, slashes, undecoded, created, typed := 0, 0, 0, 0, 0, 0
 		defer panelFixes.Unused(t, db)
 		rec := replay.Load(t, db, "node")
 		if db.IsPostgres() {
@@ -79,6 +83,12 @@ func TestNodeAnswers(t *testing.T) {
 		}
 		w.Run(rec, panelFixes.Check(w, func(t *testing.T, step replay.Step, got replay.Answer) bool {
 			switch {
+			case step.Status == 200 && got.Status == 200 && alertListStep(step):
+				typed++
+				if have := withoutRuleType(t, step, got.Body); have != replay.Normalize(step.Answer) {
+					t.Errorf("%s: %s\n   node: %s\n     go: %s", step.Name, step.Path, step.Answer, got.Body)
+				}
+				return true
 			case !db.IsPostgres() && step.Method == "POST" && step.Status == 201 && got.Status == 201:
 				created++
 				answersTheRow(t, w, step, got)
@@ -118,6 +128,9 @@ func TestNodeAnswers(t *testing.T) {
 		if elsewhere != 137 || slashes != 1 || undecoded != 1 {
 			t.Errorf("%d answers were compared by status only, %d had two slashes and %d an id that is no text, want 137, 1 and 1", elsewhere, slashes, undecoded)
 		}
+		if typed == 0 {
+			t.Error("no alert list was compared")
+		}
 		want := createdOnSQLite
 		if db.IsPostgres() {
 			want = 0
@@ -126,6 +139,27 @@ func TestNodeAnswers(t *testing.T) {
 			t.Errorf("%d new rules were answered with the stored row, want %d", created, want)
 		}
 	})
+}
+
+// alertListStep reports whether a step reads the alert history.
+func alertListStep(step replay.Step) bool {
+	path, _, _ := strings.Cut(strings.ToLower(step.Path), "?")
+	return step.Method == "GET" && strings.TrimSuffix(path, "/") == "/api/automation/alerts"
+}
+
+// ruleTypeMember is the rule_type of an alert, which follows its rule_name.
+var ruleTypeMember = regexp.MustCompile(`("rule_name":(?:null|"(?:[^"\\]|\\.)*")),"rule_type":(null|"[a-z_]+")`)
+
+// withoutRuleType is an alert list without what the console adds to
+// Node's: each alert's rule_type, null exactly when its rule is gone.
+func withoutRuleType(t *testing.T, step replay.Step, body string) string {
+	t.Helper()
+	for _, m := range ruleTypeMember.FindAllStringSubmatch(body, -1) {
+		if (m[1] == `"rule_name":null`) != (m[2] == "null") {
+			t.Errorf("%s: an alert has %s with the type %s", step.Name, m[1], m[2])
+		}
+	}
+	return replay.Normalize(ruleTypeMember.ReplaceAllString(body, "$1"))
 }
 
 // commandStep reports whether a step of the recording is a request of

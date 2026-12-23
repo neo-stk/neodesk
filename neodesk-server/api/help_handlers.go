@@ -81,13 +81,9 @@ func (s *Server) handleCreateHelpRequest(w http.ResponseWriter, r *http.Request)
 		body.Message = body.Message[:2048]
 	}
 
-	orgID, _ := s.db.GetDeviceOrgID(body.DeviceID)
-	req := &db.HelpRequest{
-		DeviceID: body.DeviceID,
-		Hostname: body.Hostname,
-		OrgID:    orgID,
-		Message:  body.Message,
-		Status:   db.HelpStatusPending,
+	req := &db.HelpRequest{Hostname: body.Hostname, Message: body.Message, Status: db.HelpStatusPending}
+	if err := req.SetDevice(s.db, body.DeviceID); err != nil {
+		log.Printf("[help] organizations of %s: %v", body.DeviceID, err)
 	}
 	id, err := s.db.CreateHelpRequest(req)
 	if err != nil {
@@ -149,13 +145,9 @@ func (s *Server) handleDeviceSelfHelpRequest(w http.ResponseWriter, r *http.Requ
 		message = message[:2048]
 	}
 
-	orgID, _ := s.db.GetDeviceOrgID(body.DeviceID)
-	req := &db.HelpRequest{
-		DeviceID: body.DeviceID,
-		Hostname: body.Hostname,
-		OrgID:    orgID,
-		Message:  message,
-		Status:   db.HelpStatusPending,
+	req := &db.HelpRequest{Hostname: body.Hostname, Message: message, Status: db.HelpStatusPending}
+	if err := req.SetDevice(s.db, body.DeviceID); err != nil {
+		log.Printf("[help] organizations of %s: %v", body.DeviceID, err)
 	}
 	id, err := s.db.CreateHelpRequest(req)
 	if err != nil {
@@ -307,11 +299,12 @@ func parseHelpRequestID(w http.ResponseWriter, r *http.Request, prefix string) (
 }
 
 // helpRequestInScope returns true if the caller may access the given request.
-// Global users (empty org) may access anything; org users only their org.
+// Global users (empty org) may access anything; org users only requests of
+// devices that were in their organization.
 func helpRequestInScope(r *http.Request, req *db.HelpRequest) bool {
 	orgID := getOrgIDFromCtx(r)
 	if orgID == "" {
 		return true
 	}
-	return req.OrgID == orgID
+	return req.InOrg(orgID)
 }

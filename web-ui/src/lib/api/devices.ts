@@ -177,8 +177,8 @@ export const DeviceDetail = v.looseObject({
 	/** The site the device is pinned to, and where its site comes from ("pin", "folder", "network", "") */
 	site_pin: v.optional(v.nullable(SiteRef)),
 	site_source: v.optional(Str),
-	/** The device's organization ("" for none): only its sites take the device's pin */
-	site_org: v.optional(Str),
+	/** The device's organizations ([""] for none): only their sites take the device's pin */
+	site_orgs: v.optional(v.array(Str)),
 	/** The relay node the device reaches the server through (a site without internet access), null for none */
 	via_node: v.optional(v.nullable(SiteRef)),
 	key_request: v.optional(v.nullable(KeyRequest)),
@@ -416,6 +416,10 @@ export async function bulkDelete(ids: string[]): Promise<number> {
 export const AccessPolicy = v.looseObject({
 	/** The device's organization, "" for none */
 	org_id: Str,
+	/** The connection mode its organizations set, "" for none; null when it can't be read */
+	org_mode: v.optional(v.nullable(v.string())),
+	/** The accounts its organizations let in without asking, [] for no rule */
+	org_operators: v.optional(v.array(v.string())),
 	/** The server's decision for NeoDesk Desktop: "on", "off", "none", "" when it can't be read */
 	unattended_access: Str,
 	unattended_enabled: BoolLike,

@@ -29,6 +29,8 @@ export interface Ticket {
 	category: string;
 	/** '' when the ticket is not about one device */
 	device_id: string;
+	/** The device's name now, '' for none (only in the list and a ticket's own answer) */
+	device_name: string;
 	created_by: string;
 	/** '' when nobody has it */
 	assigned_to: string;
@@ -81,6 +83,7 @@ const TicketEntries = {
 	priority: Text,
 	category: Text,
 	device_id: Text,
+	device_name: Text,
 	created_by: Text,
 	assigned_to: Text,
 	sla_due_at: Text,
@@ -104,6 +107,7 @@ function clean(o: RawTicket): Ticket {
 		priority: s(o.priority),
 		category: s(o.category),
 		device_id: s(o.device_id),
+		device_name: s(o.device_name),
 		created_by: s(o.created_by),
 		assigned_to: s(o.assigned_to),
 		sla_due_at: s(o.sla_due_at),

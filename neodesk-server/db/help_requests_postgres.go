@@ -3,8 +3,6 @@ package db
 import (
 	"strings"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // ── Help Requests ─────────────────────────────────────────────────────
@@ -18,9 +16,9 @@ func (pg *PostgresDB) CreateHelpRequest(r *HelpRequest) (int64, error) {
 
 	var id int64
 	err := pg.pool.QueryRow(pg.ctx,
-		`INSERT INTO help_requests (device_id, hostname, org_id, message, status, handled_by)
-		 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		r.DeviceID, r.Hostname, r.OrgID, r.Message, status, r.HandledBy,
+		`INSERT INTO help_requests (device_id, hostname, org_id, org_ids, message, status, handled_by)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		r.DeviceID, r.Hostname, r.OrgID, orgList(r.OrgIDs), r.Message, status, r.HandledBy,
 	).Scan(&id)
 	return id, err
 }
@@ -28,13 +26,15 @@ func (pg *PostgresDB) CreateHelpRequest(r *HelpRequest) (int64, error) {
 // GetHelpRequest returns a single help request by ID.
 func (pg *PostgresDB) GetHelpRequest(id int64) (*HelpRequest, error) {
 	var r HelpRequest
+	var orgs string
 	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT id, device_id, hostname, org_id, message, status, handled_by, created_at, updated_at
+		`SELECT id, device_id, hostname, org_id, org_ids, message, status, handled_by, created_at, updated_at
 		 FROM help_requests WHERE id = $1`, id,
-	).Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &r.Message, &r.Status, &r.HandledBy, &r.CreatedAt, &r.UpdatedAt)
+	).Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &orgs, &r.Message, &r.Status, &r.HandledBy, &r.CreatedAt, &r.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
+	r.OrgIDs = orgsOfList(orgs)
 	return &r, nil
 }
 
@@ -61,12 +61,12 @@ func (pg *PostgresDB) ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest
 		idx++
 	}
 	if filter.OrgID != "" {
-		conds = append(conds, "org_id = $"+itoa(idx))
-		args = append(args, filter.OrgID)
-		idx++
+		conds = append(conds, "(org_id = $"+itoa(idx)+" OR strpos(org_ids, $"+itoa(idx+1)+") > 0)")
+		args = append(args, filter.OrgID, orgList([]string{filter.OrgID}))
+		idx += 2
 	}
 
-	query := `SELECT id, device_id, hostname, org_id, message, status, handled_by, created_at, updated_at
+	query := `SELECT id, device_id, hostname, org_id, org_ids, message, status, handled_by, created_at, updated_at
 		 FROM help_requests`
 	if len(conds) > 0 {
 		query += " WHERE " + strings.Join(conds, " AND ")
@@ -83,9 +83,11 @@ func (pg *PostgresDB) ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest
 	var reqs []*HelpRequest
 	for rows.Next() {
 		var r HelpRequest
-		if err := rows.Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &r.Message, &r.Status, &r.HandledBy, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		var orgs string
+		if err := rows.Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &orgs, &r.Message, &r.Status, &r.HandledBy, &r.CreatedAt, &r.UpdatedAt); err != nil {
 			return nil, err
 		}
+		r.OrgIDs = orgsOfList(orgs)
 		reqs = append(reqs, &r)
 	}
 	return reqs, rows.Err()
@@ -115,17 +117,17 @@ func (pg *PostgresDB) PruneHelpRequests(maxAge time.Duration) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-// GetDeviceOrgID returns the organization ID a device belongs to, or "".
-func (pg *PostgresDB) GetDeviceOrgID(deviceID string) (string, error) {
-	var orgID string
-	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT org_id FROM org_devices WHERE device_id = $1 LIMIT 1`, deviceID,
-	).Scan(&orgID)
-	if err == pgx.ErrNoRows {
-		return "", nil
-	}
+// DeviceOrgIDs returns the organizations a device is in, by id.
+func (pg *PostgresDB) DeviceOrgIDs(deviceID string) ([]string, error) {
+	rows, err := pg.pool.Query(pg.ctx, `SELECT org_id FROM org_devices WHERE device_id = $1 ORDER BY org_id`, deviceID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return orgID, nil
+	defer rows.Close()
+	return devpwStrings(rows)
+}
+
+// GetDeviceOrgID returns the organization a device is labelled with.
+func (pg *PostgresDB) GetDeviceOrgID(deviceID string) (string, error) {
+	return firstOrg(pg.DeviceOrgIDs(deviceID))
 }

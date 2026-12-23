@@ -3,8 +3,8 @@
 ### Added
 - Owners and admins of an organization define its device fields on the organization's page (Manage, People, Organizations, **Device fields**). They need **Edit device fields**, which technicians have; fields of the whole server and of other organizations stay with the server's admins (#983).
 
-### Fixed
-- Syslog targets get entries in the right order also when the server prepares several at once (#1227).
+### Changed
+- On SQLite, saves no longer wait for the disk while they block other saves, so a slow disk doesn't freeze the console. A power cut can lose the last seconds of saves but never damages the database (#1127).
 
 ---
 

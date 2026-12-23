@@ -90,7 +90,8 @@ func TestAgentWritesWaitOnWazuh5(t *testing.T) {
 		b.s.clientFor = func(*Connection) (Client, error) { return wazuh5Agents{b.f}, nil }
 
 		_, err := b.s.UpgradeAgent(ctx, UpgradeRequest{ConnectionID: b.c.ID, DeviceID: dev(1), Account: "admin"})
-		if err == nil || !strings.Contains(err.Error(), "Wazuh 5.0.0 is not supported yet") {
+		var refused *UnsupportedVersionError
+		if !errors.As(err, &refused) || refused.Version.String() != "5.0.0" || refused.TooOld || !strings.Contains(err.Error(), "Wazuh 5.0.0 is not supported yet") {
 			t.Errorf("upgrade on Wazuh 5: %v", err)
 		}
 		b.f.mu.Lock()

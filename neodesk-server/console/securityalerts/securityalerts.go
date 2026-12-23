@@ -43,6 +43,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/alertreading"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
@@ -713,10 +714,16 @@ func (s *Service) writeAlert(ctx context.Context, tx *store.Tx, kind string, ite
 		return err
 	}
 	message := t("security_alerts.message_"+kind, map[string]any{"count": len(items), "list": listText(t, kind, items)})
+	// The Alerts tab writes it in the reader's language from this
+	reading := alertreading.SecurityReading{About: kind, Count: len(items)}
+	for _, it := range items[:min(len(items), MaxListed)] {
+		reading.Items = append(reading.Items, itemText(it))
+	}
 	_, err = alerts.CreateAlert(ctx, tx, alerts.NewAlert{
 		RuleID:      jsbind.Number(float64(ruleID)),
 		Severity:    jsbind.String(severities[kind]),
 		Message:     jsbind.String(message),
+		Reading:     reading.Store(),
 		TriggeredAt: jsbind.String(now.UTC().Format("2006-01-02T15:04:05.000Z")),
 	})
 	return err

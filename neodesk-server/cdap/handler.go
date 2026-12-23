@@ -408,15 +408,10 @@ func (g *Gateway) handleHelpRequest(ctx context.Context, dc *DeviceConn, msg *Me
 		hostname = dc.Manifest.Device.Name
 	}
 
-	// Stamp the org the device belongs to (for operator data-scoping).
-	orgID, _ := g.db.GetDeviceOrgID(dc.ID)
-
-	req := &db.HelpRequest{
-		DeviceID: dc.ID,
-		Hostname: hostname,
-		OrgID:    orgID,
-		Message:  message,
-		Status:   db.HelpStatusPending,
+	req := &db.HelpRequest{Hostname: hostname, Message: message, Status: db.HelpStatusPending}
+	// The organizations of the device, whose operators see the request
+	if err := req.SetDevice(g.db, dc.ID); err != nil {
+		log.Printf("[cdap] %s: organizations of the device: %v", dc.ID, err)
 	}
 	id, err := g.db.CreateHelpRequest(req)
 	if err != nil {
@@ -428,7 +423,7 @@ func (g *Gateway) handleHelpRequest(ctx context.Context, dc *DeviceConn, msg *Me
 
 	g.auditAction(string(audit.ActionHelpRequestCreated), dc.ID, map[string]string{
 		"request_id": fmt.Sprintf("%d", id),
-		"org_id":     orgID,
+		"org_id":     req.OrgID,
 	})
 
 	if g.eventBus != nil {
@@ -438,7 +433,7 @@ func (g *Gateway) handleHelpRequest(ctx context.Context, dc *DeviceConn, msg *Me
 				"id":        fmt.Sprintf("%d", id),
 				"device_id": dc.ID,
 				"hostname":  hostname,
-				"org_id":    orgID,
+				"org_id":    req.OrgID,
 				"message":   message,
 				"status":    db.HelpStatusPending,
 			},

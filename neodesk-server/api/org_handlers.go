@@ -46,6 +46,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/policy"
+	"github.com/neodeskapp/neodesk/neodesk-server/policy/unattended"
 )
 
 var slugRegexp = regexp.MustCompile(`^[a-z0-9][a-z0-9\-]{1,62}[a-z0-9]$`)
@@ -1093,7 +1095,9 @@ func (s *Server) handleGetPolicyAudit(w http.ResponseWriter, r *http.Request) {
 //
 // SECURITY (audit M8, 2026-11-13): the org is derived from the device, not the
 // URL, so `requireOrgMembership` cannot be used directly. An org-scoped caller
-// must only see policies for devices in its own organisation.
+// must only see policies for devices in its own organisation. A device in
+// several gets the policy they make together (policy.Merge), and a member of
+// any of them may read it.
 func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 	if deviceID == "" {
@@ -1101,14 +1105,26 @@ func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orgID, _ := s.db.GetDeviceOrgID(deviceID)
-	if !s.canReadDeviceOrg(r, orgID) {
+	orgIDs, err := s.db.DeviceOrgIDs(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "DeviceOrgIDs")
+		return
+	}
+	// The answer names an organization the caller may read
+	orgID, allowed := "", len(orgIDs) == 0
+	for _, id := range orgIDs {
+		if s.canReadDeviceOrg(r, id) {
+			orgID, allowed = id, true
+			break
+		}
+	}
+	if !allowed {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "device is outside your organization"})
 		return
 	}
 	// A group that can't be read or parsed is left out here, as before; the
 	// unattended caller check refuses instead (orgPoliciesOf's error)
-	orgPolicies, _ := s.orgPoliciesOf(orgID)
+	orgPolicies, _ := s.policiesOfDevice(deviceID, orgIDs)
 	shell := shellPolicyOf(orgPolicies)
 	withDeviceDefaults(orgPolicies)
 	// A device without a desktop applies the shell block (A283); a
@@ -1157,6 +1173,50 @@ func (s *Server) orgPoliciesOf(orgID string) (map[string]interface{}, error) {
 		orgPolicies[category] = parsed
 	}
 	return orgPolicies, errors.Join(problems...)
+}
+
+// policiesOfOrgs are the policies in force on a device of these
+// organizations: the strictest of each setting (policy.Merge). The error is
+// orgPoliciesOf's, of any of them. The device's unattended access is up to
+// policiesOfDevice.
+func (s *Server) policiesOfOrgs(orgIDs []string) (map[string]interface{}, error) {
+	merged, _, err := s.mergedPolicies(orgIDs)
+	return merged, err
+}
+
+// policiesOfDevice are policiesOfOrgs with the device's own say on
+// unattended access: when one organization sets the mode unattended and
+// another none, an administrator's access policy that switches it off for
+// the device wins (mode attended), as in unattendedAccessWire.
+func (s *Server) policiesOfDevice(deviceID string, orgIDs []string) (map[string]interface{}, error) {
+	merged, leavesMode, err := s.mergedPolicies(orgIDs)
+	connection, _ := merged["connection"].(map[string]interface{})
+	mode, _ := connection["mode"].(string)
+	if !leavesMode || strings.TrimSpace(mode) != unattended.ModeUnattended {
+		return merged, err
+	}
+	access, accessErr := s.db.GetAccessPolicy(deviceID)
+	switch {
+	case accessErr != nil && !db.IsNoRows(accessErr):
+		err = errors.Join(err, fmt.Errorf("read access policy: %w", accessErr))
+	case accessErr != nil || !access.SavedByAdmin() || access.UnattendedEnabled:
+		return merged, err
+	}
+	connection["mode"] = unattended.ModeAttended
+	return merged, err
+}
+
+// mergedPolicies also reports whether one of the organizations sets no
+// connection mode.
+func (s *Server) mergedPolicies(orgIDs []string) (merged map[string]interface{}, leavesMode bool, err error) {
+	var policies []map[string]any
+	var problems []error
+	for _, id := range orgIDs {
+		p, err := s.orgPoliciesOf(id)
+		policies, problems = append(policies, p), append(problems, err)
+	}
+	leavesMode = policy.LeavesMode(policies)
+	return policy.Merge(policies), leavesMode, errors.Join(problems...)
 }
 
 // withDeviceDefaults fills in the settings a device must not have to

@@ -9,7 +9,7 @@ import (
 // ContractResolver resolves the effective billing contract for a device.
 type ContractResolver interface {
 	GetActiveBillingContract(targetType, targetKey string) (*db.BillingContract, error)
-	GetDeviceOrgID(deviceID string) (string, error)
+	DeviceOrgIDs(deviceID string) ([]string, error)
 }
 
 // PanelContext supplies device-group membership for resolution.
@@ -20,7 +20,9 @@ type PanelContext interface {
 
 // ResolveContractForDevice picks the most specific contract in force
 // (active or suspended, see db.Database.GetActiveBillingContract):
-// device (legacy) > device_group > org.
+// device (legacy) > device_group > org. Of a device's organizations the
+// first by id with an active contract counts, a suspended contract only
+// when none is active.
 // Folder contracts are ignored (packages attach only to groups).
 func ResolveContractForDevice(resolver ContractResolver, panel PanelContext, deviceID string) (*db.BillingContract, error) {
 	if resolver == nil || deviceID == "" {
@@ -48,14 +50,27 @@ func ResolveContractForDevice(resolver ContractResolver, panel PanelContext, dev
 		}
 	}
 
-	orgID, err := resolver.GetDeviceOrgID(deviceID)
+	orgIDs, err := resolver.DeviceOrgIDs(deviceID)
 	if err != nil {
 		return nil, err
 	}
-	if orgID == "" {
-		return nil, nil
+	var suspended *db.BillingContract
+	for _, orgID := range orgIDs {
+		c, err := resolver.GetActiveBillingContract(db.BillingTargetOrg, orgID)
+		if err != nil {
+			return nil, err
+		}
+		if c == nil {
+			continue
+		}
+		if c.Status != ContractSuspended {
+			return c, nil
+		}
+		if suspended == nil {
+			suspended = c
+		}
 	}
-	return resolver.GetActiveBillingContract(db.BillingTargetOrg, orgID)
+	return suspended, nil
 }
 
 // NormalizeContractTarget maps legacy org_id bodies to target_type/target_key.

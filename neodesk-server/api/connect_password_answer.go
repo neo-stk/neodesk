@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
@@ -23,8 +24,8 @@ func (s *Server) connectAnswerRoutes(mux *http.ServeMux) {
 }
 
 // orgConnectPassword finds the device password an organization stored for
-// peerID that the caller may use: the one of the device's organization for
-// its members, else the one of an organization whose address book the
+// peerID that the caller may use: the one of an organization the device is
+// in, for its members, else the one of an organization whose address book the
 // caller gets (a member with the shared address book on). A role that sees
 // every organization may use any organization's. It returns the password,
 // the organization and whether one was found.
@@ -38,15 +39,17 @@ func (s *Server) orgConnectPassword(r *http.Request, peerID string) (string, str
 	for _, orgID := range s.resolveUserOrgIDsForAB(r) {
 		member[orgID] = true
 	}
-	deviceOrg, err := s.db.GetDeviceOrgID(peerID)
+	deviceOrgs, err := s.db.DeviceOrgIDs(peerID)
 	if err != nil {
 		return "", "", false, err
 	}
-	if deviceOrg != "" && (serverLevel || member[deviceOrg]) {
-		candidates = append(candidates, deviceOrg)
+	for _, orgID := range deviceOrgs {
+		if serverLevel || member[orgID] {
+			candidates = append(candidates, orgID)
+		}
 	}
 	for _, orgID := range s.resolveUserOrgIDsForAB(r) {
-		if orgID != deviceOrg && s.orgSharedAddressBookEnabled(orgID) {
+		if !slices.Contains(deviceOrgs, orgID) && s.orgSharedAddressBookEnabled(orgID) {
 			candidates = append(candidates, orgID)
 		}
 	}
@@ -56,7 +59,7 @@ func (s *Server) orgConnectPassword(r *http.Request, peerID string) (string, str
 			return "", "", false, err
 		}
 		for _, org := range orgs {
-			if org != nil && org.ID != deviceOrg && !member[org.ID] && s.orgSharedAddressBookEnabled(org.ID) {
+			if org != nil && !slices.Contains(deviceOrgs, org.ID) && !member[org.ID] && s.orgSharedAddressBookEnabled(org.ID) {
 				candidates = append(candidates, org.ID)
 			}
 		}

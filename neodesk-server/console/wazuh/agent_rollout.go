@@ -752,8 +752,8 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 	if v.IsZero() {
 		return fail("wazuh_failed", ErrManagerVersionUnset)
 	}
-	if why := cl.Supported(v); why != "" {
-		return fail("wazuh_failed", errors.New("wazuh: "+why))
+	if err := versionRefusal(cl, v); err != nil {
+		return fail("wazuh_failed", err)
 	}
 	// The agent is never newer than its manager: Wazuh refuses it (4.7)
 	want := v
@@ -793,7 +793,7 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 	if d.OrgID != "" {
 		job.Labels["neodesk.org"] = labelValue(d.OrgID)
 	}
-	job.SCAPolicy = s.devicePolicy(ctx, c, d.ID, d.OrgID, osText)
+	job.SCAPolicy = s.devicePolicy(ctx, c, d.ID, d.Orgs, osText)
 	raw, err := json.Marshal(job)
 	if err != nil {
 		return fail("queue_failed", err)
