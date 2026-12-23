@@ -3657,7 +3657,9 @@
     "widget_settings_title": "Widget ayarları",
     "widget_title": "Başlık",
     "widget_title_hint": "Widget'ın kendi adı için boş bırakın.",
-    "widget_width": "Genişlik"
+    "widget_width": "Genişlik",
+    "key_file_unreadable": "Sunucu .device_vault_key anahtar dosyasını okuyamıyor. Dosyayı ve izinlerini kontrol edin, ardından sunucuyu yeniden başlatın.",
+    "key_file_differs": "Bu kurulumun sunucularında farklı .device_vault_key dosyaları var. Her dosyanın bir kopyasını saklayın, kayıtlı parolalarınızı açan dosyayı tüm sunuculara koyun ve onları yeniden başlatın."
   },
   "dataguard": {
     "action": "İşlem",

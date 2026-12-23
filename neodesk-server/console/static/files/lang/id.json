@@ -3657,7 +3657,9 @@
     "widget_settings_title": "Pengaturan widget",
     "widget_title": "Judul",
     "widget_title_hint": "Biarkan kosong untuk memakai nama widget itu sendiri.",
-    "widget_width": "Lebar"
+    "widget_width": "Lebar",
+    "key_file_unreadable": "Server tidak dapat membaca berkas kunci .device_vault_key. Periksa berkas dan izinnya, lalu mulai ulang server.",
+    "key_file_differs": "Server-server instalasi ini memiliki berkas .device_vault_key yang berbeda. Simpan salinan setiap berkas, lalu taruh berkas yang membuka kata sandi tersimpan di semua server dan mulai ulang semuanya."
   },
   "dataguard": {
     "action": "Tindakan",

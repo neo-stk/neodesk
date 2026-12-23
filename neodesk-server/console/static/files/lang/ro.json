@@ -3676,7 +3676,9 @@
     "widget_settings_title": "Setări widget",
     "widget_title": "Titlu",
     "widget_title_hint": "Lasă gol pentru numele propriu al widgetului.",
-    "widget_width": "Lățime"
+    "widget_width": "Lățime",
+    "key_file_unreadable": "Serverul nu poate citi fișierul cu cheia .device_vault_key. Verificați fișierul și permisiunile lui, apoi reporniți serverul.",
+    "key_file_differs": "Serverele acestei instalări au fișiere .device_vault_key diferite. Păstrați o copie a fiecărui fișier, puneți-l pe cel care deschide parolele salvate pe toate serverele și reporniți-le."
   },
   "dataguard": {
     "action": "Acțiune",

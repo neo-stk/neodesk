@@ -3657,7 +3657,9 @@
     "widget_settings_title": "Widgetindstillinger",
     "widget_title": "Titel",
     "widget_title_hint": "Lad feltet være tomt for at bruge widgetens eget navn.",
-    "widget_width": "Bredde"
+    "widget_width": "Bredde",
+    "key_file_unreadable": "Serveren kan ikke læse sin nøglefil .device_vault_key. Kontrollér filen og dens rettigheder, og genstart serveren.",
+    "key_file_differs": "Serverne i denne installation har forskellige .device_vault_key-filer. Gem en kopi af hver fil, læg den, der åbner dine gemte adgangskoder, på alle servere, og genstart dem."
   },
   "dataguard": {
     "action": "Handling",

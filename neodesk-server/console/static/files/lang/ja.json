@@ -3651,7 +3651,9 @@
     "widget_settings_title": "ウィジェットの設定",
     "widget_title": "タイトル",
     "widget_title_hint": "空欄にするとウィジェット本来の名前を使います。",
-    "widget_width": "幅"
+    "widget_width": "幅",
+    "key_file_unreadable": "サーバーが鍵ファイル .device_vault_key を読み取れません。ファイルと権限を確認し、サーバーを再起動してください。",
+    "key_file_differs": "このインストールのサーバーごとに .device_vault_key ファイルが異なります。各ファイルのコピーを保管し、保存済みパスワードを開けるファイルをすべてのサーバーに置いて再起動してください。"
   },
   "dataguard": {
     "action": "動作",

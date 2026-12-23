@@ -3657,7 +3657,9 @@
     "widget_settings_title": "Widgetinställningar",
     "widget_title": "Titel",
     "widget_title_hint": "Lämna tomt för widgetens eget namn.",
-    "widget_width": "Bredd"
+    "widget_width": "Bredd",
+    "key_file_unreadable": "Servern kan inte läsa sin nyckelfil .device_vault_key. Kontrollera filen och dess behörigheter och starta om servern.",
+    "key_file_differs": "Servrarna i den här installationen har olika .device_vault_key-filer. Spara en kopia av varje fil, lägg den som öppnar dina sparade lösenord på alla servrar och starta om dem."
   },
   "dataguard": {
     "action": "Åtgärd",

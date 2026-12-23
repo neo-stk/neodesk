@@ -3670,7 +3670,9 @@
     "widget_settings_title": "Nastavení widgetu",
     "widget_title": "Název",
     "widget_title_hint": "Ponechte prázdné pro vlastní název widgetu.",
-    "widget_width": "Šířka"
+    "widget_width": "Šířka",
+    "key_file_unreadable": "Server nemůže přečíst soubor s klíčem .device_vault_key. Zkontrolujte soubor a jeho oprávnění a restartujte server.",
+    "key_file_differs": "Servery této instalace mají různé soubory .device_vault_key. Uschovejte si kopii každého souboru, ten, který otevře uložená hesla, dejte na všechny servery a restartujte je."
   },
   "dataguard": {
     "action": "Akce",

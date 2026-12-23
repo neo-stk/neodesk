@@ -3657,7 +3657,9 @@
     "widget_settings_title": "Widgetin asetukset",
     "widget_title": "Otsikko",
     "widget_title_hint": "Jätä tyhjäksi, niin widget käyttää omaa nimeään.",
-    "widget_width": "Leveys"
+    "widget_width": "Leveys",
+    "key_file_unreadable": "Palvelin ei voi lukea avaintiedostoaan .device_vault_key. Tarkista tiedosto ja sen oikeudet ja käynnistä palvelin uudelleen.",
+    "key_file_differs": "Tämän asennuksen palvelimilla on eri .device_vault_key-tiedostot. Säilytä kopio jokaisesta tiedostosta, laita tallennetut salasanasi avaava tiedosto kaikille palvelimille ja käynnistä ne uudelleen."
   },
   "dataguard": {
     "action": "Toiminto",

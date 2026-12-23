@@ -738,6 +738,13 @@ type Database interface {
 	// stops waiting when ctx ends.
 	DeleteConfigKeys(ctx context.Context, keys []string) error
 
+	// What no backup holds (server_private.go)
+	GetPrivate(key string) (string, error)
+	// InsertPrivate adds an entry unless the key has one, and says whether
+	// it did.
+	InsertPrivate(key, value string) (bool, error)
+	CompareAndSwapPrivate(key, expected, replacement string) (bool, error)
+
 	// Users
 	CreateUser(u *User) error
 	GetUser(username string) (*User, error)

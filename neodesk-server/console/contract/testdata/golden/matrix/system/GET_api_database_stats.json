@@ -698,6 +698,10 @@
       },
       {
        "count": 0,
+       "name": "server_private"
+      },
+      {
+       "count": 0,
        "name": "settings"
       },
       {

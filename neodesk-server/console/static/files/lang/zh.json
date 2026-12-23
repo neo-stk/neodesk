@@ -3651,7 +3651,9 @@
     "widget_settings_title": "小组件设置",
     "widget_title": "标题",
     "widget_title_hint": "留空则使用小组件自己的名称。",
-    "widget_width": "宽度"
+    "widget_width": "宽度",
+    "key_file_unreadable": "服务器无法读取密钥文件 .device_vault_key。请检查该文件及其权限，然后重启服务器。",
+    "key_file_differs": "此安装的各服务器使用了不同的 .device_vault_key 文件。请保留每个文件的副本，然后将能打开已保存密码的那个文件放到所有服务器上并重启它们。"
   },
   "dataguard": {
     "action": "操作",

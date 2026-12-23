@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // The logical dump of the database (console/data.json of a full backup):
@@ -75,7 +76,7 @@ func dumpAllTables(ctx context.Context, db store.Querier) ([]byte, error) {
 	out.WriteString(`{"_engine":"` + engine + `","tables":{`)
 	first := true
 	for _, name := range names {
-		if !isSafeIdent(name) {
+		if !isSafeIdent(name) || name == gosrvdb.PrivateTable {
 			continue
 		}
 		rows, err := dumpTableAlone(ctx, db, name)

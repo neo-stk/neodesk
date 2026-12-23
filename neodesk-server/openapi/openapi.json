@@ -54834,6 +54834,14 @@
              "type": "boolean",
              "description": "Present and true when an active connection imports Wazuh alerts. Only supplied with device.security_view or server.config."
             },
+            "key_file_problem": {
+             "type": "string",
+             "enum": [
+              "unreadable",
+              "differs"
+             ],
+             "description": "What is wrong with the server's .device_vault_key: unreadable, or differs when another running server of the installation has another one. Left out while nothing is wrong. Only supplied with server.config."
+            },
             "wazuh_agent_sync": {
              "type": "boolean",
              "description": "Present and true when the account can read connection coverage and a Wazuh connection syncs agents."
@@ -60923,6 +60931,14 @@
               },
               "clock_synced": {
                "type": "boolean"
+              },
+              "key_file_problem": {
+               "type": "string",
+               "enum": [
+                "unreadable",
+                "differs"
+               ],
+               "description": "What is wrong with the server's .device_vault_key: unreadable, or differs when another running server of the installation has another one. Left out while nothing is wrong."
               },
               "connection": {
                "type": "object",
@@ -67722,6 +67738,14 @@
               },
               "clock_synced": {
                "type": "boolean"
+              },
+              "key_file_problem": {
+               "type": "string",
+               "enum": [
+                "unreadable",
+                "differs"
+               ],
+               "description": "What is wrong with the server's .device_vault_key: unreadable, or differs when another running server of the installation has another one. Left out while nothing is wrong."
               },
               "connection": {
                "type": "object",
@@ -92222,6 +92246,14 @@
           },
           "clock_synced": {
            "type": "boolean"
+          },
+          "key_file_problem": {
+           "type": "string",
+           "enum": [
+            "unreadable",
+            "differs"
+           ],
+           "description": "What is wrong with the server's .device_vault_key: unreadable, or differs when another running server of the installation has another one. Left out while nothing is wrong."
           },
           "connection": {
            "type": "object",

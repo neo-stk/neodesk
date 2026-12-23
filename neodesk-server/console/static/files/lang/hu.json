@@ -3657,7 +3657,9 @@
     "widget_settings_title": "Widget beállításai",
     "widget_title": "Cím",
     "widget_title_hint": "Hagyja üresen a widget saját nevéhez.",
-    "widget_width": "Szélesség"
+    "widget_width": "Szélesség",
+    "key_file_unreadable": "A szerver nem tudja olvasni a .device_vault_key kulcsfájlt. Ellenőrizze a fájlt és a jogosultságait, majd indítsa újra a szervert.",
+    "key_file_differs": "A telepítés szerverei eltérő .device_vault_key fájlokat használnak. Őrizzen meg egy másolatot minden fájlról, tegye a mentett jelszavakat megnyitó fájlt minden szerverre, és indítsa újra őket."
   },
   "dataguard": {
     "action": "Művelet",

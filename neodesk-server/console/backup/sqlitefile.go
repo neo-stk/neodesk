@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
@@ -54,11 +55,33 @@ func copySQLite(ctx context.Context, db *store.DB) ([]byte, error) {
 
 // CopySQLiteTo writes a consistent SQLite snapshot to a new file, beside
 // the console's writes (store.DB.CopySQLiteTo).
+//
+// The copy has no rows in gosrvdb.PrivateTable, nor their bytes in a free
+// part of the file.
 func CopySQLiteTo(ctx context.Context, db *store.DB, path string) error {
 	if err := db.CopySQLiteTo(ctx, path); err != nil {
 		return fmt.Errorf("copy the database: %w", err)
 	}
+	if err := emptyPrivateTable(ctx, path); err != nil {
+		return fmt.Errorf("copy the database: leave out %s: %w", gosrvdb.PrivateTable, err)
+	}
 	return nil
+}
+
+func emptyPrivateTable(ctx context.Context, path string) error {
+	handle, err := sql.Open("sqlite", sqliteuri.File(path, "_pragma=journal_mode(DELETE)&_pragma=secure_delete(1)"))
+	if err != nil {
+		return err
+	}
+	defer handle.Close()
+	var exists bool
+	if err := handle.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?)`, gosrvdb.PrivateTable).Scan(&exists); err != nil || !exists {
+		return err
+	}
+	if _, err := handle.ExecContext(ctx, `DELETE FROM `+gosrvdb.PrivateTable); err != nil {
+		return err
+	}
+	return handle.Close()
 }
 
 // sqliteHeader starts every SQLite database file.

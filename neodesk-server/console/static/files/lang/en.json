@@ -3651,7 +3651,9 @@
         "widget_settings_title": "Widget settings",
         "widget_title": "Title",
         "widget_title_hint": "Leave empty for the widget’s own name.",
-        "widget_width": "Width"
+        "widget_width": "Width",
+        "key_file_unreadable": "The server can't read its key file .device_vault_key. Check the file and its permissions, then restart the server.",
+        "key_file_differs": "The servers of this installation have different .device_vault_key files. Keep a copy of each file, then put the one that opens your saved passwords on all servers and restart them."
     },
     "dataguard": {
         "action": "Action",
