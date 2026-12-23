@@ -11,6 +11,7 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
+import { pasteIntoField } from './clipboard.ts';
 import { UI } from './roles.ts';
 
 const MOCK_DEVICE = '900100012';
@@ -37,21 +38,6 @@ async function streaming(page: Page): Promise<boolean> {
 	await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1`);
 	await expect(page.locator('.session-panel.streaming')).toBeVisible({ timeout: 60_000 });
 	return !(await page.evaluate(() => isSecureContext));
-}
-
-/** This computer's clipboard as a paste into a text field shows it (the page can't read it on HTTP) */
-async function pasteIntoField(page: Page): Promise<string> {
-	await page.evaluate(() => {
-		const field = document.createElement('textarea');
-		field.id = 'paste-probe';
-		field.setAttribute('aria-label', 'paste probe');
-		document.body.append(field);
-		field.focus();
-	});
-	await page.keyboard.press('Control+KeyV');
-	const value = await page.locator('#paste-probe').inputValue();
-	await page.evaluate(() => document.getElementById('paste-probe')?.remove());
-	return value;
 }
 
 /** Puts text on this computer's clipboard the way a person would: select and Ctrl+C in a field */
