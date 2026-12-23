@@ -26,7 +26,7 @@ func TestTheInviteSaysWhoInvitesAndUntilWhen(t *testing.T) {
 	if m.Subject != "Linus Rath invites you to set up remote support" {
 		t.Errorf("subject %q", m.Subject)
 	}
-	if m.Lead != "Linus Rath from Acme Desk invited you to install NeoDesk Desktop on your computer, so Acme Desk can help you on it when you ask." {
+	if m.Lead != "Linus Rath from Acme Desk invited you to install NeoDesk Companion on your computer, so Acme Desk can help you on it when you ask." {
 		t.Errorf("lead %q", m.Lead)
 	}
 	if m.Steps[2] != "Done. Acme Desk can help you when you ask, and you always see when someone connects." {

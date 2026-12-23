@@ -99,6 +99,8 @@ type Options struct {
 // Offer is a package of the current release.
 type Offer struct {
 	Package
+	// App is the app the package installs: AppCompanion or AppDesktop.
+	App     string `json:"app"`
 	Version string `json:"version"`
 	Size    int64  `json:"size_bytes"`
 }
@@ -253,7 +255,7 @@ func (s *Service) OffersForApp(ctx context.Context, kind, app string) ([]Offer, 
 	var out []Offer
 	for _, p := range Packages {
 		if a, ok := rel.assets[p.key()]; ok && p.For(kind) {
-			out = append(out, Offer{Package: p, Version: a.version, Size: a.size})
+			out = append(out, Offer{Package: p, App: AppDesktop, Version: a.version, Size: a.size})
 		}
 	}
 	return out, nil
@@ -321,7 +323,7 @@ func (s *Service) OpenForApp(ctx context.Context, kind, app, osName, arch, forma
 	if err != nil {
 		return nil, Offer{}, fmt.Errorf("open package: %w", err)
 	}
-	return f, Offer{Package: pkg, Version: a.version, Size: a.size}, nil
+	return f, Offer{Package: pkg, App: AppDesktop, Version: a.version, Size: a.size}, nil
 }
 
 // release returns the release in use, looking at the source when the last
