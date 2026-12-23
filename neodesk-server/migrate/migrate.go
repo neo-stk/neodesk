@@ -42,6 +42,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -578,7 +579,8 @@ func sqliteSchemaStatements() []string {
 // createBackup writes a backup of the SQLite database at srcPath next to it,
 // named with a timestamp. The backup is one self-contained file made with
 // VACUUM INTO, a consistent snapshot even while a server writes to the
-// source and its -wal. It holds password hashes and secrets, so it gets
+// source and its -wal, without the rows no backup holds (db.PrivateTable).
+// It holds password hashes and secrets, so it gets
 // the source's mode with everything beyond 0600 taken away. An existing
 // file of the same name is never overwritten, and when a step fails the
 // partial backup is removed.
@@ -632,6 +634,9 @@ func writeBackup(srcPath, backupPath string, perm os.FileMode) error {
 	}
 	if err != nil {
 		return fmt.Errorf("vacuum into: %w", err)
+	}
+	if err := serverdb.EmptyPrivateTable(context.Background(), backupPath); err != nil {
+		return err
 	}
 
 	// VACUUM INTO does not sync the file it wrote.

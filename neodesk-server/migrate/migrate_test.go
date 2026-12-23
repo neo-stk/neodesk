@@ -177,6 +177,35 @@ func TestBackupOfLiveDatabaseIsOneConsistentFile(t *testing.T) {
 	}
 }
 
+// The sealed heartbeat keys stay in the database only, so a replaced one is
+// gone for good. The source keeps them.
+func TestBackupLeavesThePrivateRowsOut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db_v2.sqlite3")
+	execSQLite(t, path,
+		"CREATE TABLE server_config (key TEXT PRIMARY KEY, value TEXT)", "INSERT INTO server_config VALUES ('a', 'b')",
+		"CREATE TABLE server_private (key TEXT PRIMARY KEY, value TEXT NOT NULL)", "INSERT INTO server_private VALUES ('telemetry_keys', 'sealed-private-key')")
+	bp, err := createBackup(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := countRows(t, bp, "server_private"); n != 0 {
+		t.Errorf("the backup holds %d private rows", n)
+	}
+	if n := countRows(t, bp, "server_config"); n != 1 {
+		t.Errorf("the backup holds %d of 1 setting", n)
+	}
+	data, err := os.ReadFile(bp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte("sealed-private-key")) {
+		t.Error("the backup file still has the bytes of a private row")
+	}
+	if n := countRows(t, path, "server_private"); n != 1 {
+		t.Errorf("the source holds %d of 1 private row", n)
+	}
+}
+
 func TestBackupsInTheSameSecondKeepEachOther(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "db_v2.sqlite3")
 	execSQLite(t, path, "CREATE TABLE peers (id TEXT)")
