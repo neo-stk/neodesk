@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -329,6 +330,58 @@ func (k *watchedSyslog) SendOrdered(ctx context.Context, id string, evs []Event,
 		k.log.mu.Unlock()
 	}()
 	return k.syslogSink.SendOrdered(ctx, id, evs, ds)
+}
+
+// Another instance still routes an older event: the newer one, ready first,
+// waits for it, or the target would get them the wrong way round (#1227).
+func TestSyslogWaitsForAnOlderEventThatIsStillRouted(t *testing.T) {
+	eachAudited(t, func(t *testing.T, db *store.DB, log *auditlog.Log) {
+		ctx := context.Background()
+		c := &clock{t: time.Unix(1_800_000_000, 0)}
+		s := newService(t, db, c, &audit{})
+		sent := &sentLog{}
+		s.AddSink(&watchedSyslog{syslogSink: &syslogSink{s: s}, log: sent})
+		forward(t, s)
+		l := listenSyslog(t, "tcp", nil, "")
+		syslogTarget(t, s, "tcp://"+l.addr, nil, AuditEntry)
+		for i := range 3 {
+			if err := log.Write(ctx, 0, "test_action", "entry "+strconv.Itoa(i), ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		forward(t, s)
+		rows, err := db.Query(ctx, `SELECT id FROM integration_events ORDER BY id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		rows.Close()
+		if len(ids) != 3 {
+			t.Fatalf("%d events, want 3", len(ids))
+		}
+		if _, err := db.Exec(ctx, `UPDATE integration_events SET state = 1, claimed_ms = ? WHERE id = ?`, ms(c.now()), ids[1]); err != nil {
+			t.Fatal(err)
+		}
+		step(s)
+		step(s)
+		if want := ids[:1]; !slices.Equal(sent.entries, want) {
+			t.Fatalf("sent %q while the second is routed, want %q", sent.entries, want)
+		}
+		if _, err := db.Exec(ctx, `UPDATE integration_events SET state = 0 WHERE id = ?`, ids[1]); err != nil {
+			t.Fatal(err)
+		}
+		step(s)
+		if !slices.Equal(sent.entries, ids) {
+			t.Fatalf("sent %q, want %q", sent.entries, ids)
+		}
+	})
 }
 
 // Two instances share a target: one sends at a time, each entry once and in

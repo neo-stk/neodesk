@@ -110,6 +110,9 @@ type world struct {
 	cookies map[string]string
 	// pinged are the arguments the ping command was called with.
 	pinged []string
+	// before is how many checks were stored when the monitor was last
+	// started (settle).
+	before int
 }
 
 func newWorld(t *testing.T, db *store.DB, table names) *world {
@@ -158,6 +161,9 @@ func newWorldDialing(t *testing.T, db *store.DB, table names, dialer netmonitor.
 // for a request without a body; contentType "" means JSON.
 func (w *world) do(as, method, target string, body *string, contentType string) *httptest.ResponseRecorder {
 	w.t.Helper()
+	if method == "POST" && target == "/api/network/monitor/start" {
+		w.before = w.checks()
+	}
 	if as != "" && w.cookies[as] == "" {
 		rec := httptest.NewRecorder()
 		w.handler.ServeHTTP(rec, httptest.NewRequest("GET", "/signin/"+as, nil))
@@ -196,12 +202,12 @@ func (w *world) checks() int {
 }
 
 // settle waits until the poll of a monitor just started has stored its
-// last check. The poll begins some time after the start's answer.
+// last check. The poll begins some time after the start's answer, and can
+// be over before this is called.
 func (w *world) settle() {
 	w.t.Helper()
-	first := w.checks()
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		if w.checks() > first && !w.monitor.PollInFlight() {
+		if w.checks() > w.before && !w.monitor.PollInFlight() {
 			return
 		}
 	}
