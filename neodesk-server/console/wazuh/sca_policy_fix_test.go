@@ -41,9 +41,12 @@ func TestTheUnattendedCheckFollowsTheServersDecision(t *testing.T) {
 		{"unattended", true, nil, "true"},
 		{"", false, &on, "false"},
 	} {
-		if got := state(unattendedOf(c.mode, c.known, c.row)); got != c.want {
+		if got := state(unattendedOf([]orgModeOf{{c.mode, c.known}}, c.row)); got != c.want {
 			t.Errorf("mode %q (known %v), row %s: %s, want %s", c.mode, c.known, state(c.row), got, c.want)
 		}
+	}
+	if got := state(unattendedOf([]orgModeOf{{"unattended", true}, {"ask_always", true}}, &on)); got != "false" {
+		t.Errorf("two organizations, one asks always: %s, want false", got)
 	}
 	// The organization's mode as the server stores it, and the row, decide
 	// whether a Desktop device's policy has the unattended check
@@ -57,7 +60,7 @@ func TestTheUnattendedCheckFollowsTheServersDecision(t *testing.T) {
 			t.Fatal(err)
 		}
 		hasCheck := func() bool {
-			p := b.s.devicePolicy(t.Context(), c, dev(1), "acme", "Ubuntu 24.04")
+			p := b.s.devicePolicy(t.Context(), c, dev(1), []string{"acme"}, "Ubuntu 24.04")
 			return p != nil && strings.Contains(p.Content, fmt.Sprintf("id: %d", checkUnattended))
 		}
 		if hasCheck() {

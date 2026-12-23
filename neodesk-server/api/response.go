@@ -1349,8 +1349,7 @@ func wireStoredTime(stored string) string {
 
 // deviceOrgs are the organizations a device is in, by id.
 func (s *Server) deviceOrgs(deviceID string) ([]string, error) {
-	m, err := s.db.DeviceMembershipsOf(deviceID)
-	return m.OrgIDs, err
+	return s.db.DeviceOrgIDs(deviceID)
 }
 
 // deviceLabelOrg is the organization a response row carries as its label:

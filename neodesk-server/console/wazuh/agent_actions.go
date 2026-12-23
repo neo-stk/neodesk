@@ -276,7 +276,7 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 			if d.OrgID != "" {
 				job.Labels["neodesk.org"] = labelValue(d.OrgID)
 			}
-			job.SCAPolicy = s.devicePolicy(ctx, c, d.ID, d.OrgID, osText)
+			job.SCAPolicy = s.devicePolicy(ctx, c, d.ID, d.Orgs, osText)
 		}
 	}
 	raw, err := json.Marshal(job)

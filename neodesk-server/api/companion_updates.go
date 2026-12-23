@@ -101,7 +101,7 @@ const (
 	optionUpdateChannel   = "update-channel"
 )
 
-// updatePolicyOptions turns the update policy of the device's organization
+// updatePolicyOptions turns the update policy of the device's organizations
 // into those options: Install updates automatically into
 // allow-auto-update, Update channel Stable or Beta into update-channel.
 // The channel Development builds has no counterpart in the apps and is left
@@ -112,11 +112,11 @@ func (s *Server) updatePolicyOptions(deviceID string) map[string]string {
 	if s == nil || s.db == nil {
 		return out
 	}
-	orgID, err := s.db.GetDeviceOrgID(deviceID)
-	if err != nil || orgID == "" {
+	orgIDs, err := s.db.DeviceOrgIDs(deviceID)
+	if err != nil || len(orgIDs) == 0 {
 		return out
 	}
-	policies, _ := s.orgPoliciesOf(orgID)
+	policies, _ := s.policiesOfOrgs(orgIDs)
 	update, _ := policies["update"].(map[string]interface{})
 	if auto, ok := update["auto_update"].(bool); ok {
 		if auto {

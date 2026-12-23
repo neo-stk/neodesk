@@ -960,9 +960,9 @@ func (s *Service) rolloutFacts(ctx context.Context, c *Connection, r *Rollout, a
 	if err != nil {
 		return nil, err
 	}
-	orgIDs := make([]string, len(facts))
+	orgIDs := make([][]string, len(facts))
 	for i := range facts {
-		orgIDs[i] = facts[i].OrgID
+		orgIDs[i] = facts[i].Orgs
 	}
 	policies, policyKnown := s.policyNames(ctx, c, ids, orgIDs, osTexts, fleet)
 	for i := range facts {

@@ -1,7 +1,6 @@
 package db
 
 import (
-	"database/sql"
 	"strings"
 	"time"
 
@@ -23,9 +22,9 @@ func (s *SQLiteDB) CreateHelpRequest(r *HelpRequest) (int64, error) {
 	}
 
 	result, err := s.db.Exec(
-		`INSERT INTO help_requests (device_id, hostname, org_id, message, status, handled_by)
-		 VALUES (?, ?, ?, ?, ?, ?)`,
-		r.DeviceID, r.Hostname, r.OrgID, r.Message, status, r.HandledBy,
+		`INSERT INTO help_requests (device_id, hostname, org_id, org_ids, message, status, handled_by)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		r.DeviceID, r.Hostname, r.OrgID, orgList(r.OrgIDs), r.Message, status, r.HandledBy,
 	)
 	if err != nil {
 		return 0, err
@@ -39,14 +38,15 @@ func (s *SQLiteDB) GetHelpRequest(id int64) (*HelpRequest, error) {
 	defer s.mu.RUnlock()
 
 	var r HelpRequest
-	var createdAt, updatedAt string
+	var orgs, createdAt, updatedAt string
 	err := s.db.QueryRow(
-		`SELECT id, device_id, hostname, org_id, message, status, handled_by, created_at, updated_at
+		`SELECT id, device_id, hostname, org_id, org_ids, message, status, handled_by, created_at, updated_at
 		 FROM help_requests WHERE id = ?`, id,
-	).Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &r.Message, &r.Status, &r.HandledBy, &createdAt, &updatedAt)
+	).Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &orgs, &r.Message, &r.Status, &r.HandledBy, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err
 	}
+	r.OrgIDs = orgsOfList(orgs)
 	r.CreatedAt = httpx.StoredTime(createdAt)
 	r.UpdatedAt = httpx.StoredTime(updatedAt)
 	return &r, nil
@@ -75,11 +75,11 @@ func (s *SQLiteDB) ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest, e
 		args = append(args, filter.DeviceID)
 	}
 	if filter.OrgID != "" {
-		conds = append(conds, "org_id = ?")
-		args = append(args, filter.OrgID)
+		conds = append(conds, "(org_id = ? OR instr(org_ids, ?) > 0)")
+		args = append(args, filter.OrgID, orgList([]string{filter.OrgID}))
 	}
 
-	query := `SELECT id, device_id, hostname, org_id, message, status, handled_by, created_at, updated_at
+	query := `SELECT id, device_id, hostname, org_id, org_ids, message, status, handled_by, created_at, updated_at
 		 FROM help_requests`
 	if len(conds) > 0 {
 		query += " WHERE " + strings.Join(conds, " AND ")
@@ -96,10 +96,11 @@ func (s *SQLiteDB) ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest, e
 	var reqs []*HelpRequest
 	for rows.Next() {
 		var r HelpRequest
-		var createdAt, updatedAt string
-		if err := rows.Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &r.Message, &r.Status, &r.HandledBy, &createdAt, &updatedAt); err != nil {
+		var orgs, createdAt, updatedAt string
+		if err := rows.Scan(&r.ID, &r.DeviceID, &r.Hostname, &r.OrgID, &orgs, &r.Message, &r.Status, &r.HandledBy, &createdAt, &updatedAt); err != nil {
 			return nil, err
 		}
+		r.OrgIDs = orgsOfList(orgs)
 		r.CreatedAt = httpx.StoredTime(createdAt)
 		r.UpdatedAt = httpx.StoredTime(updatedAt)
 		reqs = append(reqs, &r)
@@ -137,20 +138,20 @@ func (s *SQLiteDB) PruneHelpRequests(maxAge time.Duration) (int64, error) {
 	return result.RowsAffected()
 }
 
-// GetDeviceOrgID returns the organization ID a device belongs to, or "".
-func (s *SQLiteDB) GetDeviceOrgID(deviceID string) (string, error) {
+// DeviceOrgIDs returns the organizations a device is in, by id.
+func (s *SQLiteDB) DeviceOrgIDs(deviceID string) ([]string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	var orgID string
-	err := s.db.QueryRow(
-		`SELECT org_id FROM org_devices WHERE device_id = ? LIMIT 1`, deviceID,
-	).Scan(&orgID)
-	if err == sql.ErrNoRows {
-		return "", nil
-	}
+	rows, err := s.db.Query(`SELECT org_id FROM org_devices WHERE device_id = ? ORDER BY org_id`, deviceID)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return orgID, nil
+	defer rows.Close()
+	return devpwStrings(rows)
+}
+
+// GetDeviceOrgID returns the organization a device is labelled with.
+func (s *SQLiteDB) GetDeviceOrgID(deviceID string) (string, error) {
+	return firstOrg(s.DeviceOrgIDs(deviceID))
 }

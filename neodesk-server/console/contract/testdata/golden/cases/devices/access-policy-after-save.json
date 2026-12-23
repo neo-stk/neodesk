@@ -78,6 +78,8 @@
      "data": {
       "allowed_operators": "",
       "org_id": "",
+      "org_mode": "",
+      "org_operators": [],
       "password_set": false,
       "peer_id": "900100018",
       "schedule_days": "",
@@ -135,6 +137,8 @@
      "data": {
       "allowed_operators": "e2e_admin",
       "org_id": "",
+      "org_mode": "",
+      "org_operators": [],
       "password_set": false,
       "peer_id": "900100018",
       "schedule_enabled": false,
@@ -188,6 +192,8 @@
      "data": {
       "allowed_operators": "e2e_admin",
       "org_id": "",
+      "org_mode": "",
+      "org_operators": [],
       "password_set": false,
       "peer_id": "900100018",
       "schedule_enabled": false,
@@ -241,6 +247,8 @@
      "data": {
       "allowed_operators": "e2e_admin",
       "org_id": "",
+      "org_mode": "",
+      "org_operators": [],
       "password_set": false,
       "peer_id": "900100018",
       "schedule_enabled": false,
