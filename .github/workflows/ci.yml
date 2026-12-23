@@ -853,6 +853,8 @@ jobs:
         env:
           UPDATE_GITHUB_TOKEN: ${{ github.token }}
           SESSION_MAX_PER_USER: ''
+          # The viewer's specs connect to the mock device and skip without it
+          ND_DEV_MOCK_REMOTE: '1'
         run: bash .github/test-stack/up.sh start e2e "$RUNNER_TEMP/bin"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7

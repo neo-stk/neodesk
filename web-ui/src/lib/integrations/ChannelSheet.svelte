@@ -370,5 +370,6 @@
 	.picks :global(button[aria-pressed='true']) {
 		border-color: var(--accent);
 		background: var(--accent-tint);
+		color: var(--text);
 	}
 </style>

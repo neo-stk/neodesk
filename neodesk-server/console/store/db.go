@@ -57,10 +57,11 @@ const sqliteReaders = 4
 // OpenSQLite opens the SQLite file at path, next to the connection the
 // signal and API servers use. WAL mode lets the readers run beside the
 // writer; a statement that finds the file locked by the other process
-// waits up to five seconds. Commits are synced to disk (synchronous FULL,
-// SQLite's default), as the console's writes always were.
+// waits up to five seconds. Commits reach the disk at the next checkpoint
+// (synchronous NORMAL), not while they hold the write lock: a power cut can
+// lose the last seconds of writes, but never damages the file.
 func OpenSQLite(path string) (*DB, error) {
-	base := sqliteuri.File(path, "_pragma=journal_mode(WAL)&_pragma=busy_timeout("+sqliteuri.BusyTimeout+")&_pragma=foreign_keys(ON)")
+	base := sqliteuri.File(path, "_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout("+sqliteuri.BusyTimeout+")&_pragma=foreign_keys(ON)")
 	write, err := openSQLiteHandle(base+"&_txlock=immediate", 1)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %q: %w", path, err)

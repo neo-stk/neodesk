@@ -112,7 +112,7 @@
 | `data.neodesk.file.count` | Ganzzahl | `keyword` | Anzahl der übertragenen Dateien. file.size enthält dann die Gesamtgröße, sofern das Gerät alle Dateien aufgelistet hat. | `session.file_transfer`, `client.file_transfer` |
 | `data.neodesk.security.claimed_id` | Text | `keyword` | Geräte-ID aus der Anfrage, deren Zuordnung der Server nicht bestätigt hat. | `security.address_blocked`, `security.banned_device`, `security.key_mismatch`, `security.rate_limited`, `security.join_request_waiting` |
 | `data.neodesk.security.count` | Ganzzahl | `keyword` | Anzahl der Vorkommnisse im jeweiligen Zählfenster. | `security.relay_refused`, `security.device_token_refused` |
-| `data.neodesk.security.node_id` | Text | `keyword` | Relay-Knoten, der Verbindungen anderer Knoten abgelehnt hat. | `security.relay_refused` |
+| `data.neodesk.security.node_id` | Text | `keyword` | Relay-Knoten, der die Verbindung abgelehnt hat. Bei Verbindungen anderer Knoten fehlt die Adresse. | `security.relay_refused` |
 | `data.neodesk.security.waiting_s` | Ganzzahl | `keyword` | Wartezeit der Beitrittsanfrage in Sekunden. | `security.join_request_waiting` |
 | `data.neodesk.change.setting` | Text | `keyword` | Audit-Datei des Geräts: die Einstellung des Geräts, die sich geändert hat. | `client.unattended_changed`, `client.server_changed`, `client.audit_changed`, `client.response.released` |
 | `data.neodesk.change.action` | Text | `keyword` | Audit-Datei des Geräts: ob die Einstellung gesetzt, geändert oder entfernt wurde. | `client.unattended_changed`, `client.server_changed`, `client.audit_changed`, `client.response.released` |

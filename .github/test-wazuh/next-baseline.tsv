@@ -1,4 +1,4 @@
-# Wazuh 5.0.0-rc2, the API answers 5.0.0
+# Wazuh 5.0.0, the API answers 5.0.0
 v4	Login	answers	POST /security/user/authenticate 200
 v4	Info	answers	GET / 200; GET /cluster/status 200: version 5.0.0, cluster known false, running false
 v4	OwnPermissions	answers	GET /security/users/me/policies 200: 34 actions
@@ -11,19 +11,20 @@ v4	IndexerLogin	answers	GET /_plugins/_security/authinfo 200
 v4	IndexerHealth	answers	GET /_cluster/health 200: 1 node
 v4	FindEvent	answers	POST /wazuh-alerts-*/_search 200
 v4	ReadIndex alerts	answers	GET /wazuh-alerts-*,wazuh-alerts-4.x-neodesk-access-check/_search 200: readable true, indices false
-v4	ReadIndex vulnerabilities	answers	GET /wazuh-states-vulnerabilities-*,wazuh-states-vulnerabilities-neodesk-access-check/_search 200: readable true, indices false
+v4	ReadIndex vulnerabilities	answers	GET /wazuh-states-vulnerabilities-*,wazuh-states-vulnerabilities-neodesk-access-check/_search 200: readable true, indices true
 v4	ReadIndex inventory	answers	GET /wazuh-states-inventory-*,wazuh-states-inventory-neodesk-access-check/_search 200: readable true
 v4	Alerts	answers	POST /wazuh-alerts-*/_search 200
-v4	VulnerabilitySummary	differs	POST /wazuh-states-vulnerabilities-*/_search 200: no matching state index exists in Wazuh
+v4	VulnerabilitySummary	answers	POST /wazuh-states-vulnerabilities-*/_search 200
 v4	SCASummary	gone	GET /sca/001 404 (Not Found)
-v4	InventorySummary	differs	POST /_msearch 200: no matching state index exists in Wazuh
-v4	StateList packages	answers	POST /wazuh-states-inventory-packages-*/_search 200: index_missing
-v4	StateList vulnerabilities	answers	POST /wazuh-states-vulnerabilities-*/_search 200: index_missing
+v4	InventorySummary	answers	POST /_msearch 200
+v4	StateList packages	answers	POST /wazuh-states-inventory-packages-*/_search 200: available
+v4	StateList vulnerabilities	answers	POST /wazuh-states-vulnerabilities-*/_search 200: available
 v4	ReadFile	gone	GET /rules/files/local_rules.xml 404 (Not Found)
 v4	Validate	gone	GET /manager/configuration/validation 404 (Not Found)
 v4	DeclaredLists	gone	GET /manager/configuration 404 (Not Found)
 v4	AnalysisdStarted	gone	GET /manager/daemons/stats 404 (Not Found)
 v4	RuleParents	gone	GET /rules 404 (Not Found)
+v4	ActiveResponseCommands	gone	GET /manager/configuration 404 (Not Found)
 v5	Login	answers	POST /security/user/authenticate 200
 v5	Info	answers	GET / 200: version 5.0.0, cluster known false, running false
 v5	OwnPermissions	refused by v5	no request
@@ -49,3 +50,4 @@ v5	Validate	refused by v5	no request
 v5	DeclaredLists	refused by v5	no request
 v5	AnalysisdStarted	refused by v5	no request
 v5	RuleParents	refused by v5	no request
+v5	ActiveResponseCommands	refused by v5	no request

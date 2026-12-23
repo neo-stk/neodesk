@@ -454,6 +454,10 @@
       },
       {
        "count": 0,
+       "name": "fleet_run_events"
+      },
+      {
+       "count": 0,
        "name": "fleet_task_runs"
       },
       {

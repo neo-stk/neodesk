@@ -122,8 +122,8 @@ type Claim struct {
 	n   *Nonces
 	key string
 	id  uint64
-	// token is the claim's value in the shared store, "" when it holds
-	// nothing there
+	// token is the claim's value in the shared store, or the one it may
+	// have there when the store didn't answer; "" without one
 	token string
 }
 
@@ -190,6 +190,9 @@ func (n *Nonces) claimShared(ctx context.Context, c *Claim) Outcome {
 			_ = n.kv.DelIf(context.WithoutCancel(ctx), sharedKey(c.key), token)
 			return Busy
 		case err != nil:
+			// The store may have taken it without telling: Commit marks
+			// the report stored there and Release clears it
+			c.token = token
 			return Take
 		case set:
 			c.token = token

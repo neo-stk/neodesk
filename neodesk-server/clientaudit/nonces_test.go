@@ -282,3 +282,36 @@ type brokenKV struct{ cluster.KV }
 func (brokenKV) SetNX(context.Context, string, string, time.Duration) (string, bool, error) {
 	return "", false, errors.New("no answer")
 }
+
+// deafKV stores a claim, but its answer doesn't arrive.
+type deafKV struct{ cluster.KV }
+
+func (k deafKV) SetNX(ctx context.Context, key, value string, ttl time.Duration) (string, bool, error) {
+	_, _, _ = k.KV.SetNX(ctx, key, value, ttl)
+	return "", false, errors.New("i/o timeout")
+}
+
+// TestAClaimTheStoreKeptWithoutAnswering: the store took the claim, but the
+// answer timed out. The report counts as stored for the other instances
+// once it is written, and a claim given up is free again.
+func TestAClaimTheStoreKeptWithoutAnswering(t *testing.T) {
+	ctx := context.Background()
+	kv := cluster.NewMemKV()
+	a, b := NewNonces(), NewNonces()
+	b.wait = 0
+	a.Share(deafKV{kv})
+	b.Share(kv)
+	c, outcome := a.Claim(ctx, "/api/audit/conn", "D1", "written")
+	if outcome != Take {
+		t.Fatalf("a claim without an answer: %v, want Take", outcome)
+	}
+	c.Commit()
+	if _, outcome = b.Claim(ctx, "/api/audit/conn", "D1", "written"); outcome != Stored {
+		t.Errorf("a retry on another instance: %v, want Stored", outcome)
+	}
+	c, _ = a.Claim(ctx, "/api/audit/conn", "D1", "given up")
+	c.Release()
+	if _, outcome = b.Claim(ctx, "/api/audit/conn", "D1", "given up"); outcome != Take {
+		t.Errorf("a retry of a report that was not written: %v, want Take", outcome)
+	}
+}

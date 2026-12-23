@@ -510,6 +510,10 @@
 	.sub {
 		margin-top: var(--space-5);
 	}
+	/* A note moves up to its heading; a second one stays below the first */
+	.sub .section-note + .section-note {
+		margin-top: var(--space-1);
+	}
 	.sub h3 {
 		margin: 0 0 var(--space-1);
 		font-size: var(--text-md, 1rem);

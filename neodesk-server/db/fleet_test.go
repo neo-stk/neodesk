@@ -129,7 +129,7 @@ func TestFleetTasksStore(t *testing.T) {
 		runs := map[string]*FleetRun{}
 		for i, device := range []string{"dev1", "dev2"} {
 			r := &FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, CommandID: int64(100 + i)}
-			if err := fleet.CreateFleetRun(r); err != nil {
+			if err := fleet.StartFleetRuns([]*FleetRun{r}, nil); err != nil {
 				t.Fatal(err)
 			}
 			runs[device] = r
@@ -230,7 +230,7 @@ func TestFleetRunsGoStale(t *testing.T) {
 			t.Fatal(err)
 		}
 		for device, command := range map[string]int64{"d1": live, "d2": expired, "d3": closed, "d4": 999999} {
-			if err := fleet.CreateFleetRun(&FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, CommandID: command}); err != nil {
+			if err := fleet.StartFleetRuns([]*FleetRun{{TaskID: task.ID, Batch: batch, DeviceID: device, CommandID: command}}, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

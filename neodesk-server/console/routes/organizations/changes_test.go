@@ -86,6 +86,13 @@ func TestChangesAreAudited(t *testing.T) {
 	admin.Do("DELETE", "/api/panel/org/o2", ``)
 	admin.Do("POST", "/api/panel/org/o2/devices", `{"device_id":"900100009"}`)
 	admin.Do("DELETE", "/api/panel/org/o2/members/5", ``)
+	api.On("PUT /api/org/o2/users/u7", http.StatusNotFound, `{"error":"user not found"}`)
+	api.On("DELETE /api/org/o2/users/u7", http.StatusNotFound, `{"error":"user not found"}`)
+	for _, method := range []string{"PUT", "DELETE"} {
+		if got := admin.Do(method, "/api/panel/org/o2/users/u7", `{"display_name":"x"}`); got.Status != http.StatusNotFound {
+			t.Errorf("%s an account the organization doesn't have: %d %s, want 404", method, got.Status, got.Body)
+		}
+	}
 	if rows := w.AuditRows()[before:]; len(rows) != 0 {
 		t.Errorf("refused changes were audited: %q", rows)
 	}
