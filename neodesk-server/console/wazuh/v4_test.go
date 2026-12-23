@@ -337,6 +337,12 @@ func TestV4AgentLabelsAndANeverConnectedAgent(t *testing.T) {
 	if _, err := c.AgentLabels(ctx, "001"); !errors.Is(err, ErrAgentNotActive) {
 		t.Errorf("not connected: %v", err)
 	}
+	// Wazuh lists an agent that vanished as active for some minutes more
+	// (this answer is from 4.10.5): one such agent must not fail the sync
+	f.routes["GET /agents/003/config/agent/labels"] = "agent_labels_unreachable"
+	if _, err := c.AgentLabels(ctx, "003"); !errors.Is(err, ErrAgentNotActive) {
+		t.Errorf("active but out of reach: %v", err)
+	}
 	if _, err := c.AgentLabels(ctx, "../security"); err == nil || f.count("GET /security") != 0 {
 		t.Errorf("an id Wazuh doesn't give reached Wazuh: %v", err)
 	}

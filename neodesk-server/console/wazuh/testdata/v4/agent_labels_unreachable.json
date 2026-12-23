@@ -1,0 +1,13 @@
+{
+ "status": 400,
+ "body": {
+  "title": "Bad Request",
+  "detail": "Unable to connect with component. The component might be disabled.: agent:labels",
+  "dapi_errors": {
+   "node01": {
+    "error": "Unable to connect with component. The component might be disabled.: agent:labels"
+   }
+  },
+  "error": 1117
+ }
+}
