@@ -84,6 +84,9 @@ type Service struct {
 	runs sync.WaitGroup
 	// timing are the installer's clocks (packTiming)
 	timing packTiming
+	// syncWait is how long a pack run waits for a cluster's workers to have
+	// the files; tests lower it
+	syncWait time.Duration
 	// In tests: crashAt stops a run at that point as NeoDesk's end would
 	// (nothing more written, the lease left to run out); failTerminal
 	// fails that many terminal writes; loseTerminalAnswer makes that many
@@ -154,7 +157,7 @@ func New(o Options) *Service {
 	if o.Guard == nil {
 		o.Guard = func() *integrations.Guard { return integrations.DefaultGuard }
 	}
-	s := &Service{o: o, metrics: newMetrics(), buckets: map[string]*bucket{}, packs: map[int]*pack.Pack{}, timing: defaultPackTiming}
+	s := &Service{o: o, metrics: newMetrics(), buckets: map[string]*bucket{}, packs: map[int]*pack.Pack{}, timing: defaultPackTiming, syncWait: syncWait}
 	s.file.group, s.file.groupErr = parseFileGroup(o.FileGroup)
 	s.tokens = newTokenCache(o.Now)
 	s.metrics.waiting = s.waiting

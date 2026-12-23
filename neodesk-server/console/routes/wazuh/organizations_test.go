@@ -403,6 +403,7 @@ var routeCases = map[string]string{
 	"POST /api/integrations/wazuh/connections/{id}/events/test":                   "connection",
 	"POST /api/integrations/wazuh/connections/{id}/fields":                        "connection",
 	"POST /api/integrations/wazuh/connections/{id}/pack/install":                  "connection",
+	"POST /api/integrations/wazuh/connections/{id}/pack/loaded":                   "connection",
 	"POST /api/integrations/wazuh/connections/{id}/pack/uninstall":                "connection",
 	"POST /api/integrations/wazuh/connections/{id}/rollout/dry-run":               "connection",
 	"POST /api/integrations/wazuh/connections/{id}/rollout/resume":                "connection",

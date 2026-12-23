@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "窗口最长持续 31 天",
     "window_not_running": "该窗口未在运行",
     "you_cannot_add_one_these_people": "你无法添加其中的某个人",
-    "you_cannot_write_person": "你无法给该用户发消息"
+    "you_cannot_write_person": "你无法给该用户发消息",
+    "wazuh_pack_nothing_waits": "没有内容包更改等待在集群上加载。"
   },
   "api_tokens": {
     "access": "访问",
@@ -12782,7 +12783,6 @@
     "needs_setup": "请对此连接再次使用“创建 Wazuh 用户”：NeoDesk 需要在 Wazuh 中获得针对规则包较新文件的权限。",
     "restored": "NeoDesk 已恢复之前的规则和解码器文件。",
     "run_details": "内容包操作详情",
-    "script_docs": "使用脚本安装的说明",
     "stage_baseline": "正在检查当前配置",
     "stage_declare": "正在检查列表声明",
     "stage_load": "正在加载更改后的规则",
@@ -12801,7 +12801,7 @@
     "stage_waiting": "等待中",
     "stage_waiting_for_you": "正在等待您处理",
     "stage_warnings": "正在检查管理器警告",
-    "state_cluster": "请在 Wazuh 集群的主节点上手动安装内容包。",
+    "state_cluster": "文件已在 Wazuh 集群上。请重新加载或重启每个节点以加载更改。",
     "state_failed": "内容包操作失败。",
     "state_installed": "已安装内容包 {version} 版。",
     "state_not_installed": "尚未安装内容包。",
@@ -12813,7 +12813,13 @@
     "state_running": "正在处理内容包。",
     "state_unchanged": "内容包 {version} 版已安装，无需更改。",
     "state_update_available": "已安装 {version} 版。{shipped} 版已可用。",
-    "title": "Wazuh 内容包"
+    "title": "Wazuh 内容包",
+    "confirm_load_cluster": "更改后，请自行重新加载或重启集群的每个节点以加载更改。",
+    "node_loaded": "已加载",
+    "node_waiting": "尚未重启",
+    "node_unknown": "状态未知",
+    "confirm_loaded": "所有节点都已加载",
+    "declare_lists_node": "将这些行添加到 {node} 上 /var/ossec/etc/ossec.conf 的 ruleset 部分，重启该节点，然后重新安装。"
   },
   "wazuh_policy": {
     "download": "下载策略",

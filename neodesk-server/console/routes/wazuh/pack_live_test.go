@@ -89,12 +89,14 @@ type liveStatus struct {
 	Running     bool     `json:"running"`
 	Interrupted bool     `json:"interrupted"`
 	Restart     *struct {
-		Loaded  string `json:"loaded"`
-		Command string `json:"command"`
+		Loaded  string            `json:"loaded"`
+		Command string            `json:"command"`
+		Nodes   []core.NodeLoaded `json:"nodes"`
 	} `json:"restart"`
 	Installed *struct {
-		Partial []string `json:"partial"`
-		Missing []string `json:"missing_lists"`
+		Partial []string         `json:"partial"`
+		Missing []string         `json:"missing_lists"`
+		Workers []core.NodeLists `json:"workers_missing_lists"`
 	} `json:"installed"`
 }
 

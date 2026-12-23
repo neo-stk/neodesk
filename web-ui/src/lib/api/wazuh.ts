@@ -58,7 +58,6 @@ const packRun = v.object({
 		'restart_needed',
 		'removed',
 		'refused',
-		'cluster',
 		'failed'
 	]),
 	stages: v.array(packStage),
@@ -75,6 +74,7 @@ const packRun = v.object({
 	),
 	error: text
 });
+const packLoaded = v.picklist(['waiting', 'loaded', 'unknown']);
 const packStatus = v.object({
 	shipped: v.object({ version: v.number(), files: texts }),
 	installed: v.nullable(
@@ -83,6 +83,8 @@ const packStatus = v.object({
 			files: v.array(v.object({ name: text, kind: text })),
 			partial: texts,
 			missing_lists: texts,
+			// Lists workers of a cluster don't declare
+			workers_missing_lists: v.optional(v.array(v.object({ node: text, lists: texts })), []),
 			installed_at: TimeMsOr0,
 			installed_by: text
 		})
@@ -95,8 +97,10 @@ const packStatus = v.object({
 	restart: v.nullable(
 		v.object({
 			operation: packOperation,
-			loaded: v.picklist(['waiting', 'loaded', 'unknown']),
-			command: text
+			loaded: packLoaded,
+			command: text,
+			// The nodes of a cluster, the master first; none for a single manager
+			nodes: v.optional(v.array(v.object({ node: text, loaded: packLoaded })), [])
 		})
 	),
 	update_available: flag
@@ -340,6 +344,11 @@ export function getPackStatus(id: string, signal?: AbortSignal) {
 }
 export function startPack(id: string, operation: v.InferOutput<typeof packOperation>, signal?: AbortSignal) {
 	return api(wrapped(packRun), `${connectionPath(id)}/pack/${operation}`, { method: 'POST', signal });
+}
+
+/** An admin's word that every node of a cluster loaded the change that waits */
+export function confirmPackLoaded(id: string, signal?: AbortSignal) {
+	return api(wrapped(packStatus), `${connectionPath(id)}/pack/loaded`, { method: 'POST', signal });
 }
 
 export const agentStates = ['active', 'disconnected', 'pending', 'never_connected'] as const;

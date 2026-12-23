@@ -967,6 +967,7 @@ console-http	POST /api/integrations/wazuh/connections/{id}/alert-import/poll	con
 console-http	POST /api/integrations/wazuh/connections/{id}/events/test	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/fields	console/routes/wazuh/agents.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/pack/install	console/routes/wazuh/routes.go	tenant-resource
+console-http	POST /api/integrations/wazuh/connections/{id}/pack/loaded	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/pack/uninstall	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/rollout/dry-run	console/routes/wazuh/rollout.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/rollout/resume	console/routes/wazuh/rollout.go	tenant-resource

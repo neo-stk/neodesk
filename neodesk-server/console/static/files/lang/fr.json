@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Une fenêtre peut durer au maximum 31 jours",
     "window_not_running": "La fenêtre n'est pas en cours",
     "you_cannot_add_one_these_people": "Vous ne pouvez pas ajouter l'une de ces personnes",
-    "you_cannot_write_person": "Vous ne pouvez pas écrire à cette personne"
+    "you_cannot_write_person": "Vous ne pouvez pas écrire à cette personne",
+    "wazuh_pack_nothing_waits": "Aucune modification du pack de contenu n'attend d'être chargée sur un cluster."
   },
   "api_tokens": {
     "access": "Accès",
@@ -12786,7 +12787,6 @@
     "needs_setup": "Utilisez à nouveau « Créer des utilisateurs Wazuh » pour cette connexion : NeoDesk a besoin d'autorisations dans Wazuh pour les nouveaux fichiers du pack.",
     "restored": "NeoDesk a restauré les fichiers de règles et de décodeurs précédents.",
     "run_details": "Détails de l’opération sur le pack",
-    "script_docs": "Instructions d’installation avec le script",
     "stage_baseline": "Vérification de la configuration actuelle",
     "stage_declare": "Vérification des déclarations de listes",
     "stage_load": "Chargement des règles modifiées",
@@ -12805,7 +12805,7 @@
     "stage_waiting": "En attente",
     "stage_waiting_for_you": "En attente de votre intervention",
     "stage_warnings": "Vérification des avertissements du gestionnaire",
-    "state_cluster": "Installez le pack manuellement sur le nœud maître du cluster Wazuh.",
+    "state_cluster": "Les fichiers sont sur le cluster Wazuh. Rechargez ou redémarrez chaque nœud pour charger la modification.",
     "state_failed": "L’opération sur le pack a échoué.",
     "state_installed": "La version {version} du pack est installée.",
     "state_not_installed": "Le pack n’est pas installé.",
@@ -12817,7 +12817,13 @@
     "state_running": "Une opération sur le pack est en cours.",
     "state_unchanged": "La version {version} du pack est déjà installée.",
     "state_update_available": "La version {version} est installée. La version {shipped} est disponible.",
-    "title": "Pack de contenu Wazuh"
+    "title": "Pack de contenu Wazuh",
+    "confirm_load_cluster": "Après la modification, rechargez ou redémarrez vous-même chaque nœud du cluster pour la charger.",
+    "node_loaded": "Chargé",
+    "node_waiting": "Pas encore redémarré",
+    "node_unknown": "État inconnu",
+    "confirm_loaded": "Tous les nœuds l'ont chargée",
+    "declare_lists_node": "Ajoutez ces lignes à la section ruleset de /var/ossec/etc/ossec.conf sur {node}, redémarrez le nœud, puis réinstallez."
   },
   "wazuh_policy": {
     "download": "Télécharger la politique",

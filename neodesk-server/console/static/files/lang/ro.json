@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "O fereastră poate dura cel mult 31 de zile",
     "window_not_running": "Fereastra nu este activă",
     "you_cannot_add_one_these_people": "Nu poți adăuga una dintre aceste persoane",
-    "you_cannot_write_person": "Nu poți scrie acestei persoane"
+    "you_cannot_write_person": "Nu poți scrie acestei persoane",
+    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster."
   },
   "api_tokens": {
     "access": "Acces",
@@ -12862,7 +12863,6 @@
     "needs_setup": "Folosiți din nou „Creează utilizatori Wazuh” pentru această conexiune: NeoDesk are nevoie de permisiuni în Wazuh pentru fișierele mai noi ale pachetului.",
     "restored": "NeoDesk a restaurat fișierele anterioare de reguli și decodoare.",
     "run_details": "Detaliile operațiunii asupra pachetului",
-    "script_docs": "Instrucțiuni de instalare cu scriptul",
     "stage_baseline": "Se verifică configurația curentă",
     "stage_declare": "Se verifică declarațiile listelor",
     "stage_load": "Se încarcă regulile modificate",
@@ -12881,7 +12881,7 @@
     "stage_waiting": "În așteptare",
     "stage_waiting_for_you": "Se așteaptă intervenția dumneavoastră",
     "stage_warnings": "Se verifică avertismentele managerului",
-    "state_cluster": "Instalați manual pachetul pe nodul principal al clusterului Wazuh.",
+    "state_cluster": "Fișierele sunt pe clusterul Wazuh. Reîncarcă sau repornește fiecare nod pentru a încărca modificarea.",
     "state_failed": "Operațiunea asupra pachetului a eșuat.",
     "state_installed": "Versiunea {version} a pachetului este instalată.",
     "state_not_installed": "Pachetul nu este instalat.",
@@ -12893,7 +12893,13 @@
     "state_running": "O operațiune asupra pachetului este în curs.",
     "state_unchanged": "Versiunea {version} a pachetului este deja instalată.",
     "state_update_available": "Versiunea {version} este instalată. Versiunea {shipped} este disponibilă.",
-    "title": "Pachet de conținut Wazuh"
+    "title": "Pachet de conținut Wazuh",
+    "confirm_load_cluster": "După modificare, reîncarcă sau repornește chiar tu fiecare nod al clusterului pentru a o încărca.",
+    "node_loaded": "Încărcat",
+    "node_waiting": "Încă nerepornit",
+    "node_unknown": "Stare necunoscută",
+    "confirm_loaded": "Toate nodurile au încărcat-o",
+    "declare_lists_node": "Adaugă aceste linii în secțiunea ruleset din /var/ossec/etc/ossec.conf pe {node}, repornește nodul, apoi instalează din nou."
   },
   "wazuh_policy": {
     "download": "Descarcă politica",

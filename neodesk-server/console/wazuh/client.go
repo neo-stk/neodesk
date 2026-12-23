@@ -113,7 +113,7 @@ type Client interface {
 	// none.
 	DeleteFile(ctx context.Context, kind FileKind, name string) (found bool, err error)
 	// Validate checks the manager's configuration and ruleset as they are
-	// on disk. The installer doesn't work on a cluster yet (#916).
+	// on disk (on a cluster: packcluster.go).
 	Validate(ctx context.Context) (*Validation, error)
 	// CanReload reports whether version v loads changed rules without a
 	// restart of the manager.

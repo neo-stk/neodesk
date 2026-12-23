@@ -25,8 +25,9 @@ import (
 type PackState struct {
 	Installed *InstalledPack `json:"installed,omitempty"`
 	// Restart is a change NeoDesk wrote that the manager loads only when
-	// someone restarts it (Wazuh before 4.13). NeoDesk never restarts a
-	// manager.
+	// someone restarts it (Wazuh before 4.13), or that every node of a
+	// cluster loads when someone reloads or restarts it. NeoDesk never
+	// restarts a manager.
 	Restart *PendingRestart `json:"restart,omitempty"`
 }
 
@@ -37,14 +38,16 @@ func (p PackState) IsEmpty() bool { return p.Installed == nil && p.Restart == ni
 // files NeoDesk wrote by name, the files left out until their lists are
 // declared, and when and by whom.
 type InstalledPack struct {
-	Version     int        `json:"version"`
-	SHA256      string     `json:"sha256"`
-	Base        int        `json:"base"`
-	Files       []PackFile `json:"files"`
-	Partial     []string   `json:"partial,omitempty"`
-	Missing     []string   `json:"missing_lists,omitempty"`
-	InstalledMS int64      `json:"installed_ms"`
-	InstalledBy string     `json:"installed_by"`
+	Version int        `json:"version"`
+	SHA256  string     `json:"sha256"`
+	Base    int        `json:"base"`
+	Files   []PackFile `json:"files"`
+	Partial []string   `json:"partial,omitempty"`
+	Missing []string   `json:"missing_lists,omitempty"`
+	// WorkersMissing are the lists workers of a cluster don't declare
+	WorkersMissing []NodeLists `json:"workers_missing_lists,omitempty"`
+	InstalledMS    int64       `json:"installed_ms"`
+	InstalledBy    string      `json:"installed_by"`
 }
 
 // PackFile is one file of the pack on the manager. NeoDesk owns the rule
@@ -56,13 +59,18 @@ type PackFile struct {
 }
 
 // PendingRestart is a change that waits for the admin to restart the
-// manager: which run wrote it and when its last write was. The status
+// manager, or to load it on every node of a cluster: which run wrote it and when its last write was. The status
 // shows it loaded once analysisd started after that.
 type PendingRestart struct {
 	Operation   string `json:"operation"`
 	RunID       string `json:"run_id"`
 	LastWriteMS int64  `json:"last_write_ms"`
 	Command     string `json:"command"`
+	// Nodes are the nodes of a cluster, the master first: each loads the
+	// change when the admin reloads or restarts it. Synced: they all had
+	// the files at LastWriteMS.
+	Nodes  []ClusterNode `json:"nodes,omitempty"`
+	Synced bool          `json:"synced,omitempty"`
 }
 
 // The operations of the installer.
@@ -88,7 +96,8 @@ const (
 	// The manager had the pack's files already; the check ran.
 	PackUnchanged = "unchanged"
 	// The files are on the manager and checked; the manager loads them
-	// when the admin restarts it (Wazuh before 4.13).
+	// when the admin restarts it (Wazuh before 4.13), each node of a cluster
+	// when the admin reloads or restarts it.
 	PackRestartNeeded = "restart_needed"
 	// The pack's rule and decoder files are gone and analysisd reloaded.
 	PackRemoved = "removed"
@@ -99,9 +108,6 @@ const (
 	PackRefused = "refused"
 	// A step failed; Restored says whether the files of before are back.
 	PackFailed = "failed"
-	// Wazuh runs as a cluster here: NeoDesk doesn't install the pack on a
-	// cluster yet, the admin installs it with install.sh on the master.
-	PackCluster = "cluster"
 )
 
 // RunActor is who started a run: kept with the run so that its audit

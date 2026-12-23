@@ -514,7 +514,8 @@
         "window_last_at_most_31_days": "A window can last at most 31 days",
         "window_not_running": "The window is not running",
         "you_cannot_add_one_these_people": "You can't add one of these people",
-        "you_cannot_write_person": "You can't write to that person"
+        "you_cannot_write_person": "You can't write to that person",
+        "wazuh_pack_nothing_waits": "No change of the content pack waits to be loaded on a cluster."
     },
     "api_tokens": {
         "access": "Access",
@@ -12782,7 +12783,6 @@
         "needs_setup": "Use “Create Wazuh users” on this connection again: NeoDesk needs permissions in Wazuh for the pack's newer files.",
         "restored": "NeoDesk restored the previous rule and decoder files.",
         "run_details": "Pack operation details",
-        "script_docs": "Script installation instructions",
         "stage_baseline": "Checking the current configuration",
         "stage_declare": "Checking list declarations",
         "stage_load": "Loading the changed rules",
@@ -12801,7 +12801,7 @@
         "stage_waiting": "Waiting",
         "stage_waiting_for_you": "Waiting for you",
         "stage_warnings": "Checking the manager’s warnings",
-        "state_cluster": "Install the pack by hand on the Wazuh cluster master.",
+        "state_cluster": "The files are on the Wazuh cluster. Reload or restart every node to load the change.",
         "state_failed": "The pack operation failed.",
         "state_installed": "Pack version {version} is installed.",
         "state_not_installed": "The pack is not installed.",
@@ -12813,7 +12813,13 @@
         "state_running": "A pack operation is in progress.",
         "state_unchanged": "Pack version {version} is already installed.",
         "state_update_available": "Version {version} is installed. Version {shipped} is available.",
-        "title": "Wazuh content pack"
+        "title": "Wazuh content pack",
+        "confirm_load_cluster": "After the change, reload or restart every node of the cluster yourself to load it.",
+        "node_loaded": "Loaded",
+        "node_waiting": "Not restarted yet",
+        "node_unknown": "State unknown",
+        "confirm_loaded": "Every node has loaded it",
+        "declare_lists_node": "Add these lines to the ruleset section of /var/ossec/etc/ossec.conf on {node}, restart the node, then install again."
     },
     "wazuh_policy": {
         "download": "Download policy",

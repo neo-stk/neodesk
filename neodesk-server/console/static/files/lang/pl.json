@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Okno może trwać najwyżej 31 dni",
     "window_not_running": "Okno nie jest aktywne",
     "you_cannot_add_one_these_people": "Nie możesz dodać jednej z tych osób",
-    "you_cannot_write_person": "Nie możesz pisać do tej osoby"
+    "you_cannot_write_person": "Nie możesz pisać do tej osoby",
+    "wazuh_pack_nothing_waits": "Żadna zmiana pakietu treści nie czeka na wczytanie w klastrze."
   },
   "api_tokens": {
     "access": "Dostęp",
@@ -12919,7 +12920,6 @@
     "needs_setup": "Użyj ponownie „Utwórz użytkowników Wazuh” dla tego połączenia: NeoDesk potrzebuje w Wazuh uprawnień do nowszych plików pakietu.",
     "restored": "NeoDesk przywrócił poprzednie pliki reguł i dekoderów.",
     "run_details": "Szczegóły operacji na pakiecie",
-    "script_docs": "Instrukcja instalacji za pomocą skryptu",
     "stage_baseline": "Sprawdzanie bieżącej konfiguracji",
     "stage_declare": "Sprawdzanie deklaracji list",
     "stage_load": "Wczytywanie zmienionych reguł",
@@ -12938,7 +12938,7 @@
     "stage_waiting": "Oczekiwanie",
     "stage_waiting_for_you": "Oczekiwanie na Twoje działanie",
     "stage_warnings": "Sprawdzanie ostrzeżeń menedżera",
-    "state_cluster": "Zainstaluj pakiet ręcznie na głównym węźle klastra Wazuh.",
+    "state_cluster": "Pliki są w klastrze Wazuh. Przeładuj lub uruchom ponownie każdy węzeł, aby wczytać zmianę.",
     "state_failed": "Operacja na pakiecie nie powiodła się.",
     "state_installed": "Zainstalowano pakiet w wersji {version}.",
     "state_not_installed": "Pakiet nie jest zainstalowany.",
@@ -12950,7 +12950,13 @@
     "state_running": "Trwa operacja na pakiecie.",
     "state_unchanged": "Pakiet w wersji {version} jest już zainstalowany.",
     "state_update_available": "Zainstalowano wersję {version}. Dostępna jest wersja {shipped}.",
-    "title": "Pakiet zawartości Wazuh"
+    "title": "Pakiet zawartości Wazuh",
+    "confirm_load_cluster": "Po zmianie samodzielnie przeładuj lub uruchom ponownie każdy węzeł klastra, aby ją wczytać.",
+    "node_loaded": "Wczytano",
+    "node_waiting": "Jeszcze nie uruchomiono ponownie",
+    "node_unknown": "Stan nieznany",
+    "confirm_loaded": "Wszystkie węzły ją wczytały",
+    "declare_lists_node": "Dodaj te wiersze do sekcji ruleset w /var/ossec/etc/ossec.conf na {node}, uruchom węzeł ponownie i zainstaluj jeszcze raz."
   },
   "wazuh_policy": {
     "download": "Pobierz zasady",

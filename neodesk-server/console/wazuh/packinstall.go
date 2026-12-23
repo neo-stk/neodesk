@@ -218,9 +218,14 @@ func (r *packRun) validate(with string) bool {
 // load has analysisd run the files on disk: a reload from Wazuh 4.13 on,
 // judged by its answer (Wazuh answers error 1914 when it fails) and the
 // warnings it gives. Before 4.13 the run ends restart_needed: the admin
-// restarts the manager. It reports whether the reload went well, and
+// restarts the manager. On a cluster it ends so on every version
+// (loadOnCluster). It reports whether the reload went well, and
 // restart when the change waits for the admin.
 func (r *packRun) load(before map[string]int) (ok, restart bool) {
+	if r.onCluster() {
+		r.loadOnCluster()
+		return true, true
+	}
 	if !r.cl.CanReload(r.info.Version) {
 		r.out.restartNeeded = true
 		r.add(PackStage{ID: PackStageLoad, State: StateWaiting, Message: fmt.Sprintf(
@@ -253,12 +258,13 @@ func (r *packRun) load(before map[string]int) (ok, restart bool) {
 // pendingRestart is the state's change that waits for a restart after a
 // run that wrote on Wazuh before 4.13.
 func (r *packRun) pendingRestart() *PendingRestart {
-	return &PendingRestart{Operation: r.rec.Operation, RunID: r.rec.ID, LastWriteMS: r.lastWrite.UnixMilli(), Command: RestartCommand}
+	return &PendingRestart{Operation: r.rec.Operation, RunID: r.rec.ID, LastWriteMS: r.lastWrite.UnixMilli(), Command: RestartCommand,
+		Nodes: r.nodes, Synced: r.synced}
 }
 
 // loadedSince reports whether analysisd started after ms (a restart since
 // the change was written), by its start time.
-func loadedSince(ctx context.Context, cl Client, ms int64) (bool, error) {
+func loadedSince(ctx context.Context, cl *v4, ms int64) (bool, error) {
 	started, err := cl.AnalysisdStarted(ctx)
 	if err != nil {
 		return false, err
@@ -348,11 +354,8 @@ func (r *packRun) installTargets(p *pack.Pack) ([]*packTarget, bool) {
 	return targets, true
 }
 
-// declared checks which of the lists the pack's rules use the manager
-// declares. A rule file that uses an undeclared list is left out, and one
-// the manager has already stays as it is; the stage names the lines the
-// admin adds. It answers the files left out and the lists missing.
-func (r *packRun) declared(targets []*packTarget) (left, missing []string, ok bool) {
+// listsNeeded are the lists the pack's rules use, sorted.
+func listsNeeded(targets []*packTarget) []string {
 	var need []string
 	for _, t := range targets {
 		for _, n := range t.needs {
@@ -361,10 +364,18 @@ func (r *packRun) declared(targets []*packTarget) (left, missing []string, ok bo
 			}
 		}
 	}
+	sort.Strings(need)
+	return need
+}
+
+// declared checks which of need, the lists the pack's rules use, the manager
+// declares. A rule file that uses an undeclared list is left out, and one
+// the manager has already stays as it is; the stage names the lines the
+// admin adds. It answers the files left out and the lists missing.
+func (r *packRun) declared(targets []*packTarget, need []string) (left, missing []string, ok bool) {
 	if len(need) == 0 {
 		return nil, nil, true
 	}
-	sort.Strings(need)
 	r.at(PackStageDeclare)
 	lists, err := r.cl.DeclaredLists(r.ctx)
 	if err != nil {
@@ -449,9 +460,6 @@ func (r *packRun) install() {
 		r.finish(PackFailed, r.c.Pack)
 		return
 	}
-	if r.onCluster() {
-		return
-	}
 	v := r.info.Version
 	minV, _ := ParseVersion(pack.MinWazuh)
 	below, _ := ParseVersion(pack.BelowWazuh)
@@ -488,7 +496,10 @@ func (r *packRun) install() {
 		return
 	}
 	how := "reloads changed rules without a restart"
-	if !r.cl.CanReload(v) {
+	switch {
+	case r.onCluster():
+		how = "runs as a cluster, whose nodes each load changed rules when the admin reloads or restarts them"
+	case !r.cl.CanReload(v):
 		how = "loads changed rules only when the admin restarts the manager"
 	}
 	r.add(PackStage{ID: PackStageVersion, State: StateOK, Message: fmt.Sprintf("Wazuh %s takes pack version %d; it %s.", v, p.Version, how)})
@@ -502,13 +513,15 @@ func (r *packRun) install() {
 		r.refuse("")
 		return
 	}
-	left, missing, ok := r.declared(targets)
+	need := listsNeeded(targets)
+	left, missing, ok := r.declared(targets, need)
 	if !ok {
 		r.finish(PackFailed, r.c.Pack)
 		return
 	}
+	workers := r.workersDeclare(need)
 	sortTargets(targets, false)
-	target := &InstalledPack{Version: p.Version, SHA256: p.SHA256, Base: p.Base, Partial: left, Missing: missing}
+	target := &InstalledPack{Version: p.Version, SHA256: p.SHA256, Base: p.Base, Partial: left, Missing: missing, WorkersMissing: workers}
 	files := false
 	for _, t := range targets {
 		switch {
@@ -613,7 +626,7 @@ func (r *packRun) install() {
 		// A change of before that waits for a restart still waits, until
 		// analysisd started after it
 		if w := state.Restart; w != nil {
-			if loaded, err := loadedSince(r.ctx, r.cl, w.LastWriteMS); err == nil && loaded {
+			if loaded, _ := changeLoaded(r.ctx, r.cl, w); loaded == "loaded" {
 				state.Restart = nil
 			} else {
 				r.out.restartNeeded = true
@@ -648,9 +661,6 @@ func (r *packRun) install() {
 func (r *packRun) uninstall() {
 	if !r.readInfo() {
 		r.finish(PackFailed, r.c.Pack)
-		return
-	}
-	if r.onCluster() {
 		return
 	}
 	r.add(PackStage{ID: PackStageVersion, State: StateOK, Message: "Wazuh " + r.info.Version.String() + "."})

@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/catalogue"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh/pack"
 )
 
@@ -77,9 +78,12 @@ func clusterRead(t *testing.T, a *admin, method, path string) []clusterItem {
 	return answer.Data.Items
 }
 
-// TestLivePackCluster checks the reason NeoDesk refuses cluster writes.
-// A fixture with both APIs up can report matching files and successful
-// validation while the worker is running a different set of rules.
+// TestLivePackCluster installs and removes the pack on a cluster, and
+// checks why a run ends there with the change waiting for every node: a
+// fixture with both APIs up can report matching files and successful
+// validation while the worker is running a different set of rules. The
+// connection goes to the master's API on 4.13 and later, to the worker's
+// before.
 func TestLivePackCluster(t *testing.T) {
 	env := liveWazuh(t)
 	if env["WAZUH_WORKER_CONTAINER"] == "" {
@@ -108,7 +112,11 @@ func TestLivePackCluster(t *testing.T) {
 	deps := w.Server.Deps()
 	svc := deps.Wazuh
 	a := w.As("admin")
-	body, _ := json.Marshal(map[string]any{"name": "Wazuh cluster", "api_url": env["WAZUH_API_URL"], "ca_certs": env["CA"]})
+	apiURL := env["WAZUH_WORKER_API_URL"]
+	if hot {
+		apiURL = env["WAZUH_API_URL"]
+	}
+	body, _ := json.Marshal(map[string]any{"name": "Wazuh cluster", "api_url": apiURL, "ca_certs": env["CA"]})
 	var made struct {
 		ID string `json:"id"`
 	}
@@ -122,36 +130,6 @@ func TestLivePackCluster(t *testing.T) {
 	}
 	// The API can briefly retain the old grants after setup.
 	time.Sleep(5 * time.Second)
-	t.Run("installer refuses cluster writes", func(t *testing.T) {
-		for _, op := range []string{"install", "uninstall"} {
-			res := a.Do("POST", path+"/pack/"+op, "{}")
-			var started struct {
-				Data liveRun `json:"data"`
-			}
-			if res.Status != http.StatusAccepted || json.Unmarshal([]byte(res.Body), &started) != nil || started.Data.ID == "" {
-				t.Fatalf("%s: could not start a run (HTTP %d)", op, res.Status)
-			}
-			deadline := time.Now().Add(45 * time.Second)
-			for {
-				var st liveStatus
-				data(t, a.Do("GET", path+"/pack", ""), &st)
-				if st.Run != nil && st.Run.ID == started.Data.ID && !st.Running && st.Run.AuditWritten {
-					expect(t, op, *st.Run, core.PackCluster, map[string]string{core.PackStageVersion: core.StateFailed}, false)
-					if st.Installed != nil || st.Interrupted || !strings.Contains(st.Run.Error, "install.sh") {
-						t.Fatalf("%s: wrong cluster refusal status", op)
-					}
-					break
-				}
-				if time.Now().After(deadline) {
-					t.Fatalf("%s: cluster run didn't end", op)
-				}
-				time.Sleep(250 * time.Millisecond)
-			}
-		}
-	})
-	if t.Failed() {
-		return
-	}
 	conn, err := svc.Connection(t.Context(), made.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -273,6 +251,124 @@ func TestLivePackCluster(t *testing.T) {
 		t.Fatal("logtest matched the removed rule")
 	}
 	waitClusterAlert(t, workerEnv, nil, addr, "plain", 117063)
+
+	t.Run("the pack", func(t *testing.T) {
+		// The master declares every list of the pack, the worker one
+		var rest []string
+		for _, l := range catalogue.Lists() {
+			if l.Name != clusterList {
+				rest = append(rest, l.Name)
+			}
+		}
+		declare(t, env, rest, false)
+		restartByAdmin(t, env, master)
+		restartByAdmin(t, workerEnv, worker)
+		narrow.token = ""
+		run := func(op string) (st liveStatus) {
+			t.Helper()
+			res := a.Do("POST", path+"/pack/"+op, "{}")
+			var started struct {
+				Data liveRun `json:"data"`
+			}
+			if res.Status != http.StatusAccepted || json.Unmarshal([]byte(res.Body), &started) != nil {
+				t.Fatalf("%s: could not start a run: %d %s", op, res.Status, res.Body)
+			}
+			for deadline := time.Now().Add(4 * time.Minute); ; time.Sleep(500 * time.Millisecond) {
+				st = liveStatus{}
+				data(t, a.Do("GET", path+"/pack", ""), &st)
+				if st.Run != nil && st.Run.ID == started.Data.ID && !st.Running && st.Run.AuditWritten {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("%s: the run didn't end", op)
+				}
+			}
+			t.Logf("%s: %s, %d requests, %.1f s", op, st.Run.Result, st.Run.Requests, st.Run.Seconds)
+			if st.Run.Result != core.PackRestartNeeded || st.Restart == nil || st.Restart.Loaded != "waiting" || len(st.Restart.Nodes) != 2 ||
+				st.Restart.Nodes[0].Node != masterNode || !st.Restart.Nodes[0].Master || st.Restart.Nodes[1].Node != workerNode {
+				t.Fatalf("%s: %+v\n%s\nwaits: %+v", op, st.Run.Error, st.Run.lines(), st.Restart)
+			}
+			return st
+		}
+		st := run("install")
+		if st.Installed == nil || len(st.Installed.Partial) != 0 || len(st.Installed.Workers) != 1 || st.Installed.Workers[0].Node != workerNode ||
+			slices.Contains(st.Installed.Workers[0].Lists, clusterList) || len(st.Installed.Workers[0].Lists) == 0 {
+			t.Fatalf("installed: %+v", st.Installed)
+		}
+		if id := packAlert(t, workerEnv, addr); id == 117063 {
+			t.Fatal("the worker ran the pack's rules before anyone loaded them")
+		}
+		// NeoDesk sees each node's restart
+		restartByAdmin(t, workerEnv, worker)
+		data(t, a.Do("GET", path+"/pack", ""), &st)
+		if st.Restart == nil || st.Restart.Nodes[0].Loaded != "waiting" || st.Restart.Nodes[1].Loaded != "loaded" {
+			t.Fatalf("after the worker's restart: %+v", st.Restart)
+		}
+		if id := packAlert(t, workerEnv, addr); id != 117063 {
+			t.Fatalf("the worker raised rule %d for a session's start after its restart, want 117063", id)
+		}
+		restartByAdmin(t, env, master)
+		data(t, a.Do("GET", path+"/pack", ""), &st)
+		if st.Restart == nil || st.Restart.Loaded != "loaded" {
+			t.Fatalf("after both restarts: %+v", st.Restart)
+		}
+		st = liveStatus{}
+		data(t, a.Do("GET", path+"/pack", ""), &st)
+		if st.Restart != nil {
+			t.Fatalf("the change still waits: %+v", st.Restart)
+		}
+		narrow.token = ""
+		run("uninstall")
+		if hot {
+			// A reload shows nowhere: the admin says so
+			clusterRead(t, master, "PUT", "/cluster/analysisd/reload"+nodes)
+			time.Sleep(5 * time.Second)
+			st = liveStatus{}
+			data(t, a.Do("GET", path+"/pack", ""), &st)
+			if st.Restart == nil || st.Restart.Loaded != "waiting" {
+				t.Fatalf("after a reload: %+v", st.Restart)
+			}
+		} else {
+			restartByAdmin(t, env, master)
+			restartByAdmin(t, workerEnv, worker)
+		}
+		if id := packAlert(t, workerEnv, addr); id == 117063 {
+			t.Fatal("the worker still runs the pack's rules after the removal was loaded")
+		}
+		if hot {
+			st = liveStatus{}
+			data(t, a.Do("POST", path+"/pack/loaded", "{}"), &st)
+			if st.Restart != nil {
+				t.Fatalf("after the confirmation: %+v", st.Restart)
+			}
+		}
+	})
+}
+
+// packAlert sends the start of a session to the worker's syslog input and
+// answers the rule of the worker's alert, 0 for none within 20 seconds.
+func packAlert(t *testing.T, env map[string]string, addr string) int {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); ; {
+		var b [8]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			t.Fatal(err)
+		}
+		mark := hex.EncodeToString(b[:])
+		c, err := net.DialTimeout("tcp", addr, 5*time.Second)
+		if err != nil {
+			t.Fatal("could not connect to the worker's syslog input")
+		}
+		_, err = fmt.Fprintf(c, `<134>%s neodesk-host neodesk: {"integration":"neodesk","neodesk":{"schema":1,"event":{"id":"%s","type":"session.started","category":"session","action":"session_started"}}}`+"\n",
+			time.Now().Format(time.Stamp), mark)
+		c.Close()
+		if err != nil {
+			t.Fatal("could not send the event to the worker")
+		}
+		if id := clusterAlert(t, env, mark, 3*time.Second); id != 0 || time.Now().After(deadline) {
+			return id
+		}
+	}
 }
 
 func waitClusterDisk(t *testing.T, env map[string]string, present bool) {

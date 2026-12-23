@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { getPackStatus, startPack, type PackStatus } from '#lib/api/wazuh.ts';
+	import { confirmPackLoaded, getPackStatus, startPack, type PackStatus } from '#lib/api/wazuh.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
-	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
@@ -12,8 +12,8 @@
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import CopyBlock from './CopyBlock.svelte';
-	import { wazuhDocsHref } from './docs.ts';
 	import {
+		declarations,
 		packFiles,
 		packSectionID,
 		packStageIds,
@@ -37,17 +37,17 @@
 	let readError = $state('');
 	let actionError = $state('');
 	let sending = $state(false);
-	let confirm = $state<Exclude<PackAction, 'docs'> | null>(null);
+	let confirm = $state<PackAction | null>(null);
 	let poll: ReturnType<typeof watchPack> | undefined;
 	let pageLifetime: AbortController | undefined;
 
+	const nodeTones = { loaded: 'good', waiting: 'waiting', unknown: 'neutral' } as const;
 	const view = $derived(status && packView(status));
 	const run = $derived(status?.run);
 	const commands = $derived(packCommands(view?.action, serverOnly));
 	const canChange = $derived(!disabled && !sending && !readError && commands === 'buttons');
 	const removing = $derived(confirm === 'remove');
 	const canConfirm = $derived(canChange && (removing ? !!status?.installed : view?.action === confirm));
-	const docs = $derived(wazuhDocsHref('install-with-the-script', i18n.lang));
 	const currentStage = $derived(packStageIds.find((stage) => stage === run?.stage));
 	const restored = $derived(
 		run?.stages.filter((stage) => stage.id === 'restore' && stage.state === 'ok' && stage.subject) ?? []
@@ -103,6 +103,22 @@
 			}
 		}
 	}
+
+	/** The admin says that every node of the cluster loaded the change */
+	async function loaded() {
+		if (!pageLifetime || sending) return;
+		const signal = pageLifetime.signal;
+		actionError = '';
+		sending = true;
+		try {
+			const next = await confirmPackLoaded(id, signal);
+			if (!signal.aborted) status = next;
+		} catch (error) {
+			if (!signal.aborted) actionError = error instanceof Error ? error.message : t('errors.server_error');
+		} finally {
+			if (!signal.aborted) sending = false;
+		}
+	}
 </script>
 
 <FormSection title={t('wazuh_pack.title')} id={packSectionID}>
@@ -135,8 +151,25 @@
 				</dl>
 			{/if}
 		{/if}
-		{#if view.state === 'cluster'}
-			<div><CopyBlock value="sudo bash install.sh" label={t('wazuh_pack.command')} /></div>
+		{#if view.state === 'cluster' && status.restart}
+			<ul class="nodes">
+				{#each status.restart.nodes as node (node.node)}
+					<li>
+						<code translate="no">{node.node}</code>
+						<Status tone={nodeTones[node.loaded]} label={t(`wazuh_pack.node_${node.loaded}`)} />
+					</li>
+				{/each}
+			</ul>
+			<div><CopyBlock value={status.restart.command} label={t('wazuh_pack.command')} /></div>
+			{#if serverOnly}
+				<p class="note">{t('api_errors.wazuh_pack_server_only')}</p>
+			{:else}
+				<div class="commands confirm">
+					<Button flush disabled={disabled || sending} busy={sending} onclick={loaded}
+						>{t('wazuh_pack.confirm_loaded')}</Button
+					>
+				</div>
+			{/if}
 		{:else if view.state === 'restart' && status.restart}
 			<div><CopyBlock value={status.restart.command} label={t('wazuh_pack.command')} /></div>
 		{/if}
@@ -145,6 +178,14 @@
 				<p>{t('wazuh_pack.declare_lists')}</p>
 				<CopyBlock value={view.listLines} label={t('wazuh_pack.list_lines')} />
 			</div>
+		{/if}
+		{#if !status.running}
+			{#each status.installed?.workers_missing_lists ?? [] as worker (worker.node)}
+				<div>
+					<p>{t('wazuh_pack.declare_lists_node', { node: worker.node })}</p>
+					<CopyBlock value={declarations(worker.lists)} label={t('wazuh_pack.list_lines')} />
+				</div>
+			{/each}
 		{/if}
 
 		{#if run?.left_out.length && !status.running}
@@ -194,9 +235,7 @@
 			{/if}
 		{/if}
 
-		{#if commands === 'docs'}
-			<div><a href={docs} target="_blank" rel="noopener noreferrer">{t('wazuh_pack.script_docs')}</a></div>
-		{:else if commands === 'server_only'}
+		{#if commands === 'server_only'}
 			<p class="note">{t('api_errors.wazuh_pack_server_only')}</p>
 		{:else if commands === 'buttons'}
 			<div class="commands">
@@ -205,7 +244,7 @@
 					disabled={!canChange}
 					busy={sending}
 					onclick={() => {
-						if (view?.action && view.action !== 'docs') confirm = view.action;
+						if (view?.action) confirm = view.action;
 					}}>{t(`wazuh_pack.action_${view.action}`)}</Button
 				>
 				{#if status.installed && view.action !== 'remove'}
@@ -247,7 +286,7 @@
 			{#each packFiles(status, removing) as file (file)}<li><code>{file}</code></li>{/each}
 		</ul>
 		{#if !removing && status.update_available}<p>{t('wazuh_pack.confirm_retired_files')}</p>{/if}
-		<p>{t(`wazuh_pack.confirm_load_${status.reload}`)}</p>
+		<p>{t(`wazuh_pack.confirm_load_${status.cluster ? 'cluster' : status.reload}`)}</p>
 		{#snippet footer()}
 			<Button data-autofocus onclick={() => (confirm = null)}>{t('actions.cancel')}</Button>
 			<Button variant={removing ? 'danger' : 'primary'} disabled={!canConfirm} onclick={submit}
@@ -281,6 +320,9 @@
 		margin-top: var(--space-2);
 	}
 	dl,
+	.confirm {
+		--flush-start-gutter: calc(var(--control-pad-x) + 1px);
+	}
 	.commands {
 		display: flex;
 		flex-wrap: wrap;
@@ -290,6 +332,18 @@
 	.stages p,
 	.stage {
 		color: var(--text-muted);
+	}
+	.nodes {
+		display: grid;
+		gap: var(--space-1);
+		padding: 0;
+		list-style: none;
+	}
+	.nodes li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-3);
 	}
 	.stages {
 		padding-inline-start: var(--space-5);

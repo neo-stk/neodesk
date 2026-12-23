@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Okno může trvat nejvýše 31 dní",
     "window_not_running": "Okno neběží",
     "you_cannot_add_one_these_people": "Jednu z těchto osob nemůžeš přidat",
-    "you_cannot_write_person": "Této osobě nemůžeš psát"
+    "you_cannot_write_person": "Této osobě nemůžeš psát",
+    "wazuh_pack_nothing_waits": "Na načtení v clusteru nečeká žádná změna balíčku obsahu."
   },
   "api_tokens": {
     "access": "Přístup",
@@ -12855,7 +12856,6 @@
     "needs_setup": "U tohoto připojení znovu použijte „Vytvořte uživatele Wazuh“: NeoDesk potřebuje ve Wazuhu oprávnění k novějším souborům balíčku.",
     "restored": "NeoDesk obnovil předchozí soubory pravidel a dekodérů.",
     "run_details": "Podrobnosti o operaci s balíčkem",
-    "script_docs": "Pokyny k instalaci pomocí skriptu",
     "stage_baseline": "Kontrola současné konfigurace",
     "stage_declare": "Kontrola deklarací seznamů",
     "stage_load": "Načítání změněných pravidel",
@@ -12874,7 +12874,7 @@
     "stage_waiting": "Čeká",
     "stage_waiting_for_you": "Čeká na váš zásah",
     "stage_warnings": "Kontrola upozornění správce",
-    "state_cluster": "Nainstalujte balíček ručně na hlavním uzlu clusteru Wazuh.",
+    "state_cluster": "Soubory jsou v clusteru Wazuh. Znovu načti nebo restartuj každý uzel, aby se změna načetla.",
     "state_failed": "Operace s balíčkem se nezdařila.",
     "state_installed": "Je nainstalována verze balíčku {version}.",
     "state_not_installed": "Balíček není nainstalovaný.",
@@ -12886,7 +12886,13 @@
     "state_running": "Probíhá operace s balíčkem.",
     "state_unchanged": "Verze balíčku {version} je už nainstalována.",
     "state_update_available": "Verze {version} je nainstalovaná. Je dostupná verze {shipped}.",
-    "title": "Balíček obsahu pro Wazuh"
+    "title": "Balíček obsahu pro Wazuh",
+    "confirm_load_cluster": "Po změně sám znovu načti nebo restartuj každý uzel clusteru, aby se načetla.",
+    "node_loaded": "Načteno",
+    "node_waiting": "Zatím nerestartováno",
+    "node_unknown": "Stav neznámý",
+    "confirm_loaded": "Všechny uzly změnu načetly",
+    "declare_lists_node": "Přidej tyto řádky do sekce ruleset v /var/ossec/etc/ossec.conf na {node}, restartuj uzel a nainstaluj znovu."
   },
   "wazuh_policy": {
     "download": "Stáhnout zásadu",

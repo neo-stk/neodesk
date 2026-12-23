@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Een venster kan maximaal 31 dagen duren",
     "window_not_running": "Het venster is niet actief",
     "you_cannot_add_one_these_people": "Je kunt een van deze personen niet toevoegen",
-    "you_cannot_write_person": "Je kunt die persoon geen bericht sturen"
+    "you_cannot_write_person": "Je kunt die persoon geen bericht sturen",
+    "wazuh_pack_nothing_waits": "Er wacht geen wijziging van het contentpakket om op een cluster te worden geladen."
   },
   "api_tokens": {
     "access": "Toegang",
@@ -12782,7 +12783,6 @@
     "needs_setup": "Gebruik „Maak Wazuh-gebruikers aan” opnieuw voor deze verbinding: NeoDesk heeft in Wazuh rechten nodig voor de nieuwere bestanden van het pakket.",
     "restored": "NeoDesk heeft de vorige regel- en decoderbestanden hersteld.",
     "run_details": "Details van de pakketbewerking",
-    "script_docs": "Installatie-instructies voor het script",
     "stage_baseline": "Huidige configuratie controleren",
     "stage_declare": "Lijstdeclaraties controleren",
     "stage_load": "Gewijzigde regels laden",
@@ -12801,7 +12801,7 @@
     "stage_waiting": "In afwachting",
     "stage_waiting_for_you": "Wacht op uw actie",
     "stage_warnings": "Waarschuwingen van de manager controleren",
-    "state_cluster": "Installeer het pakket handmatig op het hoofdknooppunt van het Wazuh-cluster.",
+    "state_cluster": "De bestanden staan op het Wazuh-cluster. Herlaad of herstart elke node om de wijziging te laden.",
     "state_failed": "De pakketbewerking is mislukt.",
     "state_installed": "Pakketversie {version} is geïnstalleerd.",
     "state_not_installed": "Het pakket is niet geïnstalleerd.",
@@ -12813,7 +12813,13 @@
     "state_running": "Er loopt een pakketbewerking.",
     "state_unchanged": "Pakketversie {version} is al geïnstalleerd.",
     "state_update_available": "Versie {version} is geïnstalleerd. Versie {shipped} is beschikbaar.",
-    "title": "Wazuh-inhoudspakket"
+    "title": "Wazuh-inhoudspakket",
+    "confirm_load_cluster": "Herlaad of herstart na de wijziging zelf elke node van het cluster om die te laden.",
+    "node_loaded": "Geladen",
+    "node_waiting": "Nog niet herstart",
+    "node_unknown": "Status onbekend",
+    "confirm_loaded": "Alle nodes hebben die geladen",
+    "declare_lists_node": "Voeg deze regels toe aan de sectie ruleset van /var/ossec/etc/ossec.conf op {node}, herstart de node en installeer opnieuw."
   },
   "wazuh_policy": {
     "download": "Beleid downloaden",

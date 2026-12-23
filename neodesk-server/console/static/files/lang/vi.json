@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "Khung bảo trì kéo dài tối đa 31 ngày",
     "window_not_running": "Khung bảo trì không đang chạy",
     "you_cannot_add_one_these_people": "Bạn không thể thêm một trong những người này",
-    "you_cannot_write_person": "Bạn không thể nhắn tin cho người đó"
+    "you_cannot_write_person": "Bạn không thể nhắn tin cho người đó",
+    "wazuh_pack_nothing_waits": "Không có thay đổi nào của gói nội dung đang chờ nạp trên cụm."
   },
   "api_tokens": {
     "access": "Quyền truy cập",
@@ -12788,7 +12789,6 @@
     "needs_setup": "Hãy dùng lại “Tạo người dùng Wazuh” cho kết nối này: NeoDesk cần quyền trong Wazuh cho các tệp mới hơn của gói.",
     "restored": "NeoDesk đã khôi phục các tệp quy tắc và bộ giải mã trước đó.",
     "run_details": "Chi tiết thao tác với gói",
-    "script_docs": "Hướng dẫn cài đặt bằng tập lệnh",
     "stage_baseline": "Đang kiểm tra cấu hình hiện tại",
     "stage_declare": "Đang kiểm tra khai báo danh sách",
     "stage_load": "Đang nạp quy tắc đã thay đổi",
@@ -12807,7 +12807,7 @@
     "stage_waiting": "Đang chờ",
     "stage_waiting_for_you": "Đang chờ bạn xử lý",
     "stage_warnings": "Đang kiểm tra cảnh báo của trình quản lý",
-    "state_cluster": "Cài đặt gói thủ công trên nút chính của cụm Wazuh.",
+    "state_cluster": "Các tệp đã có trên cụm Wazuh. Tải lại hoặc khởi động lại từng nút để nạp thay đổi.",
     "state_failed": "Thao tác với gói thất bại.",
     "state_installed": "Đã cài đặt gói phiên bản {version}.",
     "state_not_installed": "Gói chưa được cài đặt.",
@@ -12819,7 +12819,13 @@
     "state_running": "Đang thực hiện thao tác với gói.",
     "state_unchanged": "Gói phiên bản {version} đã được cài đặt từ trước.",
     "state_update_available": "Đã cài đặt phiên bản {version}. Đã có phiên bản {shipped}.",
-    "title": "Gói nội dung Wazuh"
+    "title": "Gói nội dung Wazuh",
+    "confirm_load_cluster": "Sau khi thay đổi, hãy tự tải lại hoặc khởi động lại từng nút của cụm để nạp.",
+    "node_loaded": "Đã nạp",
+    "node_waiting": "Chưa khởi động lại",
+    "node_unknown": "Không rõ trạng thái",
+    "confirm_loaded": "Tất cả các nút đã nạp",
+    "declare_lists_node": "Thêm các dòng này vào phần ruleset của /var/ossec/etc/ossec.conf trên {node}, khởi động lại nút rồi cài đặt lại."
   },
   "wazuh_policy": {
     "download": "Tải chính sách",

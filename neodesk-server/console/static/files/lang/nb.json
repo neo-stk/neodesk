@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "Et vindu kan vare maks 31 dager",
     "window_not_running": "Vinduet er ikke aktivt",
     "you_cannot_add_one_these_people": "Du kan ikke legge til en av disse personene",
-    "you_cannot_write_person": "Du kan ikke skrive til den personen"
+    "you_cannot_write_person": "Du kan ikke skrive til den personen",
+    "wazuh_pack_nothing_waits": "Ingen endring av innholdspakken venter på å bli lastet på en klynge."
   },
   "api_tokens": {
     "access": "Tilgang",
@@ -12788,7 +12789,6 @@
     "needs_setup": "Bruk «Opprett Wazuh-brukere» igjen for denne tilkoblingen: NeoDesk trenger tillatelser i Wazuh for pakkens nyere filer.",
     "restored": "NeoDesk gjenopprettet de forrige regel- og dekoderfilene.",
     "run_details": "Detaljer om pakkeoperasjonen",
-    "script_docs": "Veiledning for installasjon med skriptet",
     "stage_baseline": "Kontrollerer gjeldende konfigurasjon",
     "stage_declare": "Kontrollerer listedeklarasjonene",
     "stage_load": "Laster inn endrede regler",
@@ -12807,7 +12807,7 @@
     "stage_waiting": "Venter",
     "stage_waiting_for_you": "Venter på handling fra deg",
     "stage_warnings": "Kontrollerer managerens advarsler",
-    "state_cluster": "Installer pakken manuelt på hovednoden i Wazuh-klyngen.",
+    "state_cluster": "Filene er på Wazuh-klyngen. Last inn på nytt eller start hver node på nytt for å laste endringen.",
     "state_failed": "Pakkeoperasjonen mislyktes.",
     "state_installed": "Pakkeversjon {version} er installert.",
     "state_not_installed": "Pakken er ikke installert.",
@@ -12819,7 +12819,13 @@
     "state_running": "En pakkeoperasjon pågår.",
     "state_unchanged": "Pakkeversjon {version} er allerede installert.",
     "state_update_available": "Versjon {version} er installert. Versjon {shipped} er tilgjengelig.",
-    "title": "Innholdspakke for Wazuh"
+    "title": "Innholdspakke for Wazuh",
+    "confirm_load_cluster": "Etter endringen må du selv laste inn eller starte hver node i klyngen på nytt for å laste den.",
+    "node_loaded": "Lastet",
+    "node_waiting": "Ikke startet på nytt ennå",
+    "node_unknown": "Status ukjent",
+    "confirm_loaded": "Alle noder har lastet den",
+    "declare_lists_node": "Legg disse linjene til i ruleset-delen av /var/ossec/etc/ossec.conf på {node}, start noden på nytt, og installer igjen."
   },
   "wazuh_policy": {
     "download": "Last ned policy",

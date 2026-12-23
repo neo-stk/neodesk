@@ -44,8 +44,7 @@ export function offersEventMode(mode: string, current: string, onlyServer: boole
 export function packCommands(
 	action: string | null | undefined,
 	onlyServer: boolean
-): 'docs' | 'server_only' | 'buttons' | 'none' {
+): 'server_only' | 'buttons' | 'none' {
 	if (!action) return 'none';
-	if (action === 'docs') return 'docs';
 	return onlyServer ? 'server_only' : 'buttons';
 }

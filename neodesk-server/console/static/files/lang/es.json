@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Una ventana puede durar como máximo 31 días",
     "window_not_running": "La ventana no está en curso",
     "you_cannot_add_one_these_people": "No puedes añadir a una de estas personas",
-    "you_cannot_write_person": "No puedes escribir a esa persona"
+    "you_cannot_write_person": "No puedes escribir a esa persona",
+    "wazuh_pack_nothing_waits": "Ningún cambio del paquete de contenido espera a cargarse en un clúster."
   },
   "api_tokens": {
     "access": "Acceso",
@@ -12782,7 +12783,6 @@
     "needs_setup": "Vuelva a usar «Crea usuarios de Wazuh» en esta conexión: NeoDesk necesita permisos en Wazuh para los archivos más recientes del paquete.",
     "restored": "NeoDesk ha restaurado los archivos anteriores de reglas y decodificadores.",
     "run_details": "Detalles de la operación del paquete",
-    "script_docs": "Instrucciones para instalar con el script",
     "stage_baseline": "Comprobando la configuración actual",
     "stage_declare": "Comprobando las declaraciones de listas",
     "stage_load": "Cargando las reglas modificadas",
@@ -12801,7 +12801,7 @@
     "stage_waiting": "En espera",
     "stage_waiting_for_you": "A la espera de su intervención",
     "stage_warnings": "Comprobando los avisos del gestor",
-    "state_cluster": "Instale el paquete manualmente en el nodo maestro del clúster de Wazuh.",
+    "state_cluster": "Los archivos están en el clúster de Wazuh. Recarga o reinicia cada nodo para cargar el cambio.",
     "state_failed": "La operación del paquete ha fallado.",
     "state_installed": "La versión {version} del paquete está instalada.",
     "state_not_installed": "El paquete no está instalado.",
@@ -12813,7 +12813,13 @@
     "state_running": "Hay una operación del paquete en curso.",
     "state_unchanged": "La versión {version} del paquete ya está instalada.",
     "state_update_available": "La versión {version} está instalada. La versión {shipped} está disponible.",
-    "title": "Paquete de contenido de Wazuh"
+    "title": "Paquete de contenido de Wazuh",
+    "confirm_load_cluster": "Después del cambio, recarga o reinicia tú mismo cada nodo del clúster para cargarlo.",
+    "node_loaded": "Cargado",
+    "node_waiting": "Aún sin reiniciar",
+    "node_unknown": "Estado desconocido",
+    "confirm_loaded": "Todos los nodos lo han cargado",
+    "declare_lists_node": "Añade estas líneas a la sección ruleset de /var/ossec/etc/ossec.conf en {node}, reinicia el nodo e instala de nuevo."
   },
   "wazuh_policy": {
     "download": "Descargar política",
