@@ -250,7 +250,7 @@ func (f *releaseFixture) serve() *github {
 	}
 	var assets []any
 	for name, body := range f.files {
-		page := "https://github.com/neodeskapp/neodesk-client/releases/download/" + tag + "/" + name
+		page := "https://github.com/neo-stk/neodesk-client/releases/download/" + tag + "/" + name
 		file := "https://objects.githubusercontent.com/files/" + name
 		g.answers[page] = reply(http.StatusFound, nil, "Location", file)
 		g.answers[file] = reply(http.StatusOK, body)
@@ -265,7 +265,7 @@ func (f *releaseFixture) serve() *github {
 		}
 	}
 	list, _ := json.Marshal(append(append([]any{}, others...), map[string]any{"tag_name": tag, "assets": assets}))
-	g.answers["https://api.github.com/repos/neodeskapp/neodesk-client/releases?per_page=30"] = reply(http.StatusOK, list)
+	g.answers["https://api.github.com/repos/neo-stk/neodesk-client/releases?per_page=30"] = reply(http.StatusOK, list)
 	f.gh = g
 	return g
 }
@@ -311,7 +311,7 @@ func TestImportLatest(t *testing.T) {
 		t.Errorf("ListCached after the import: %+v", got)
 	}
 	first := f.gh.requests[0]
-	if first != "GET https://api.github.com/repos/neodeskapp/neodesk-client/releases?per_page=30 UA=NeoDesk-Console-Companion-Releases Accept=application/vnd.github+json" {
+	if first != "GET https://api.github.com/repos/neo-stk/neodesk-client/releases?per_page=30 UA=NeoDesk-Console-Companion-Releases Accept=application/vnd.github+json" {
 		t.Errorf("first request: %s", first)
 	}
 	for _, r := range f.gh.requests[1:] {
@@ -377,7 +377,7 @@ func TestImportRefusals(t *testing.T) {
 }
 
 func TestRequestsToGitHub(t *testing.T) {
-	list := "https://api.github.com/repos/neodeskapp/neodesk-client/releases?per_page=30"
+	list := "https://api.github.com/repos/neo-stk/neodesk-client/releases?per_page=30"
 	for _, c := range []struct {
 		name   string
 		answer func() *http.Response

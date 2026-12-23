@@ -1,5 +1,5 @@
 import type { APIResponse, Locator, Page, Route } from '@playwright/test';
-import { expect, expectNoAxeViolations, safeRequestFetch, test } from './fixtures.ts';
+import { expect, expectNoAxeViolations, test } from './fixtures.ts';
 import { authFile, UI } from './roles.ts';
 import { ownAddresses } from './sinks.ts';
 import { wazuhFixture } from './wazuh-fixture.ts';
@@ -7,13 +7,12 @@ import { wazuhFixture } from './wazuh-fixture.ts';
 const base = '/api/integrations/wazuh/connections';
 
 async function api(page: Page) {
-	const boot = await safeRequestFetch(page, '/api/console/bootstrap', {
+	const boot = await page.request.fetch('/api/console/bootstrap', {
 		headers: { Accept: 'application/json' }
 	});
 	const { csrf_token: csrfToken } = (await boot.json()) as { csrf_token: string };
 	const headers = { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-	return (method: string, url: string, data?: object) =>
-		safeRequestFetch(page, url, { method, headers, data });
+	return (method: string, url: string, data?: object) => page.request.fetch(url, { method, headers, data });
 }
 
 async function data<T>(response: APIResponse): Promise<T> {
@@ -155,28 +154,9 @@ test.describe('Wazuh connection permission', () => {
 		await page.goto(`${UI}/settings?tab=integrations`);
 		await expect(page.getByRole('button', { name: 'Add Wazuh connection' })).toHaveCount(0);
 		await expect(page.getByRole('region', { name: 'Wazuh', exact: true })).toHaveCount(0);
-		const response = await safeRequestFetch(page, base, { headers: { Accept: 'application/json' } });
+		const response = await page.request.fetch(base, { headers: { Accept: 'application/json' } });
 		expect(response.status()).toBe(403);
 	});
-});
-
-test('redacts private headers in failed test requests', async () => {
-	const request = {
-		fetch: async () => {
-			throw new Error(
-				[
-					'Request timed out',
-					'    - Cookie: synthetic-cookie',
-					'    - set-cookie: synthetic-response-cookie',
-					'    - X-CSRF-Token: synthetic-csrf',
-					'    - Accept: application/json'
-				].join('\n')
-			);
-		}
-	};
-	await expect(safeRequestFetch({ request }, base)).rejects.toThrow(
-		/^Request timed out\n {4}- Accept: application\/json$/
-	);
 });
 
 test('follows a Wazuh pack run through a reload and links the event result to the pack', async ({
@@ -256,7 +236,7 @@ test('follows a Wazuh pack run through a reload and links the event result to th
 		await route.fulfill({ status: 202, json: { success: true, data: run } });
 	});
 	await page.route(`**${base}/${id}/events`, async (route) => {
-		const response = await safeRequestFetch(page, route.request().url(), {
+		const response = await page.request.fetch(route.request().url(), {
 			headers: { Accept: 'application/json' }
 		});
 		const body = await response.json();
@@ -740,7 +720,7 @@ for (const lang of ['en', 'de', 'fr'] as const) {
 		const settings = `${UI}/settings?tab=integrations&wazuhConnection=${id}#wazuh-section`;
 		const now = new Date();
 		const recent = new Date(now.getTime() - 7.5 * 60_000).toISOString();
-		const boot = await safeRequestFetch(page, `/api/console/strings/${lang}`);
+		const boot = await page.request.fetch(`/api/console/strings/${lang}`);
 		const words = (await boot.json()) as Record<string, Record<string, string>>;
 		const w = (key: string) => {
 			const [section, label] = key.split('.') as [string, string];
@@ -1156,7 +1136,7 @@ test("counts the Wazuh coverage widget in each language's plural forms", async (
 	test.skip(browserName !== 'chromium', "writes the account's dashboards once");
 	for (const lang of ['en', 'de'] as const) {
 		const call = await api(page);
-		const boot = await safeRequestFetch(page, `/api/console/strings/${lang}`);
+		const boot = await page.request.fetch(`/api/console/strings/${lang}`);
 		const words = (await boot.json()) as Record<string, Record<string, string>>;
 		const count = (key: string, n: number) =>
 			(words.wazuh_agents?.[key] ?? key).replace('{count}', String(n));

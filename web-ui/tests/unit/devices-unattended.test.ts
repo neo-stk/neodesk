@@ -222,7 +222,7 @@ describe('the sentence on the device page', () => {
 		expect(accessFromAnswer({})).toEqual(access({ unattended_enabled: false }));
 	});
 
-	// neodeskapp/neodesk#1017: NeoDesk Desktop shows the server's decision
+	// neo-stk/neodesk#1017: NeoDesk Desktop shows the server's decision
 	test('a Desktop device names whether it takes its permanent password', () => {
 		expect(isDesktopDevice({ device_type: 'neodesk' })).toBe(true);
 		expect(isDesktopDevice({ device_type: 'neodesk', remote_target: true })).toBe(false);

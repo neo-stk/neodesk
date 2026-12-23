@@ -1180,7 +1180,7 @@ func (s *SQLiteDB) GetPeersByIDs(ids []string) (map[string]*Peer, error) {
 // GetPeerByUUID returns the device with the uuid that is not deleted, or
 // nil if there is none or more than one. The uuid is the computer's: NeoDesk
 // Desktop and the Companion on one computer are two devices with the same
-// one (neodeskapp/neodesk#616), and it names neither.
+// one (neo-stk/neodesk#616), and it names neither.
 func (s *SQLiteDB) GetPeerByUUID(uuid string) (*Peer, error) {
 	s.mu.RLock()
 	rows, err := s.db.Query(`SELECT id FROM peers WHERE uuid = ? AND (soft_deleted IS NULL OR soft_deleted = 0) LIMIT 2`, uuid)

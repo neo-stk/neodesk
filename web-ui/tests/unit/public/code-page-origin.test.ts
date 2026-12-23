@@ -49,6 +49,7 @@ function code(over: Partial<PublicCode> = {}): PublicCode {
 		company: 'support.microsoft.com',
 		downloads: [
 			{
+				app: 'companion',
 				os: 'windows',
 				arch: 'x64',
 				format: 'exe',

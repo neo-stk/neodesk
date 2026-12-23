@@ -89,12 +89,14 @@ type Service struct {
 	// fails that many terminal writes; loseTerminalAnswer makes that many
 	// go through and report an error; beforeMutation runs before each
 	// change of the manager; renewFails makes renewals of the lease fail
-	// while it answers true.
+	// while it answers true; pausedFor is how much longer ago than the
+	// clock says a run's lease was confirmed, as after a pause.
 	crashAt            string
 	failTerminal       int
 	loseTerminalAnswer int
 	beforeMutation     func()
 	renewFails         func() bool
+	pausedFor          func() time.Duration
 	// beforeSettingsWrite runs in Update between reading the row and
 	// writing it (tests)
 	beforeSettingsWrite func()

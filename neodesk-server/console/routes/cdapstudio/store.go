@@ -51,8 +51,10 @@ type listedFlow struct {
 }
 
 // listFlows returns the flows without their JSON, the one changed last
-// first. owner limits the list to the flows of one account; nil lists
-// all.
+// first. Of flows changed in the same instant the one made last comes
+// first (SQLite; its times have milliseconds), or the lower id
+// (PostgreSQL), so the order never changes between two reads. owner limits
+// the list to the flows of one account; nil lists all.
 func listFlows(ctx context.Context, db *store.DB, owner *string) ([]listedFlow, error) {
 	query := "SELECT id, name, description, status, version, created_by, created_at, updated_at FROM studio_flows"
 	var args []any
@@ -60,7 +62,7 @@ func listFlows(ctx context.Context, db *store.DB, owner *string) ([]listedFlow, 
 		query += " WHERE created_by = ?"
 		args = append(args, *owner)
 	}
-	rows, err := store.Select(ctx, db, query+" ORDER BY updated_at DESC", args...)
+	rows, err := store.Select(ctx, db, query+db.Pick(" ORDER BY updated_at DESC, rowid DESC", " ORDER BY updated_at DESC, id"), args...)
 	if err != nil {
 		return nil, fmt.Errorf("list flows: %w", err)
 	}

@@ -25,7 +25,7 @@ func releaseDir(t *testing.T) string {
 
 func args(dir string) []string {
 	return []string{"-dir", dir, "-version", "3.6.0", "-commit", strings.Repeat("d", 40), "-branch", "main",
-		"-owner", "neodeskapp", "-repo", "neodesk", "-created", "2026-11-22T10:00:00Z"}
+		"-owner", "neo-stk", "-repo", "neodesk", "-created", "2026-11-22T10:00:00Z"}
 }
 
 // TestReleaseNeedsTheReleaseKey: with the release key compiled into the

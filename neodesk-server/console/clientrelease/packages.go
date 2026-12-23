@@ -50,7 +50,7 @@ func (p Package) For(kind string) bool {
 func (p Package) Ext() string { return "." + p.Format }
 
 // Packages are the packages of the client fork's releases
-// (scripts/collect_desktop_dist.sh in neodeskapp/neodesk-client),
+// (scripts/collect_desktop_dist.sh in neo-stk/neodesk-client),
 // in the order the public pages offer them. Both invites and quick
 // support hand out NeoDesk Companion where its release has the package
 // (companion.go), Desktop's otherwise; callers can also ask for Desktop

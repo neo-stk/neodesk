@@ -49,7 +49,7 @@ func (s *Server) resolveRegistrationPeerID(id, clientHost string, uuid, pk []byt
 	// Another key than the successor's is another device. NeoDesk Desktop
 	// and the Companion on one computer send the same uuid: once the
 	// Companion moved its device off the ID they shared (a client ID
-	// change, neodeskapp/neodesk#616), Desktop takes that ID as a device of
+	// change, neo-stk/neodesk#616), Desktop takes that ID as a device of
 	// its own. An ID the panel renamed stays closed to other keys.
 	if len(pk) > 0 && len(successor.PK) > 0 && !bytes.Equal(successor.PK, pk) {
 		if s.movedByTheDevice(id) {
