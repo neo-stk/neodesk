@@ -25,7 +25,7 @@ type pick func(a, b any) (v any, ok bool)
 // is the stricter one.
 var strictest = map[string]map[string]pick{
 	"connection": {
-		"mode":                         firstOf("ask_always", "attended", "unattended"),
+		"mode":                         connectionMode,
 		"max_session_duration_minutes": shorter,
 		"idle_lock_timeout_minutes":    shorter,
 		"wallpaper":                    firstOf("hide_always", "hide_during_session", "show"),
@@ -166,6 +166,40 @@ func firstOf(order ...string) pick {
 		}
 		return x, ok1 && ok2
 	}
+}
+
+// connectionMode takes ask_always before attended before unattended. A mode
+// this server doesn't know counts as attended, as the unattended access
+// rule reads it, and an empty one is none.
+func connectionMode(a, b any) (any, bool) {
+	rank := func(s string) int {
+		switch strings.TrimSpace(s) {
+		case "ask_always":
+			return 0
+		case "unattended":
+			return 2
+		case "":
+			return 3
+		}
+		return 1
+	}
+	x, ok1 := a.(string)
+	y, ok2 := b.(string)
+	if rank(y) < rank(x) {
+		return y, ok1 && ok2
+	}
+	return x, ok1 && ok2
+}
+
+// LeavesMode reports whether one of the organizations with these policies
+// sets no connection mode, which leaves unattended access to the device's
+// own access policy.
+func LeavesMode(policies []map[string]any) bool {
+	return slices.ContainsFunc(policies, func(p map[string]any) bool {
+		connection, isObject := p["connection"].(map[string]any)
+		mode, isText := connection["mode"].(string)
+		return p["connection"] == nil || isObject && (connection["mode"] == nil || isText && strings.TrimSpace(mode) == "")
+	})
 }
 
 func larger(a, b any) (any, bool) {

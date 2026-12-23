@@ -2895,6 +2895,23 @@ func sendWOLPacket(macStr string) error {
 // Access Policy Handlers (Unattended Access Management)
 // ============================================================
 
+// canReadPoliciesOf reports whether GET /api/org/{id}/policy answers the
+// caller for each of these organizations; true for none.
+func (s *Server) canReadPoliciesOf(r *http.Request, orgIDs []string) bool {
+	if len(orgIDs) == 0 {
+		return true
+	}
+	if !auth.IsServerLevel(getRoleFromCtx(r)) {
+		return false
+	}
+	for _, id := range orgIDs {
+		if !s.canReadDeviceOrg(r, id) {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
@@ -2905,11 +2922,12 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	// The device's organization, "" for none, and the connection mode and
 	// operators its organizations set together: the console says from them
 	// what the Companion does. The mode is null when a policy can't be read
+	// and for an account that doesn't read the policies of all of them
 	orgID, _ := s.db.GetDeviceOrgID(id)
 	var orgMode *string
 	orgOperators := []string{}
-	if orgIDs, err := s.db.DeviceOrgIDs(id); err == nil {
-		if policies, err := s.policiesOfOrgs(orgIDs); err == nil {
+	if orgIDs, err := s.db.DeviceOrgIDs(id); err == nil && s.canReadPoliciesOf(r, orgIDs) {
+		if policies, err := s.policiesOfDevice(id, orgIDs); err == nil {
 			if mode, operators, err := unattended.OrgInputs(policies); err == nil {
 				orgMode, orgOperators = &mode, nonNil(operators)
 			}

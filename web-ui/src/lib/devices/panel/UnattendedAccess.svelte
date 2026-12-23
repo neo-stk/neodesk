@@ -11,8 +11,6 @@
 <script lang="ts">
 	import { getAccessPolicy } from '#lib/api/devices.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { isAdminRole } from '#lib/rules/access.ts';
-	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import { editAccessPolicy, may } from '../actions.svelte.ts';
 	import type { PanelDevice } from '../panel-logic.ts';
@@ -38,7 +36,7 @@
 			}
 			// The organizations' rule decides first; without it the sentence
 			// could be wrong, so none shows
-			if (policy.org_id && (typeof policy.org_mode !== 'string' || !isAdminRole(session.user?.role))) return;
+			if (policy.org_id && typeof policy.org_mode !== 'string') return;
 			if (!ctrl.signal.aborted)
 				sentence = companionSentence(
 					policy.org_mode || null,

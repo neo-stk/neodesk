@@ -117705,14 +117705,14 @@
        "string",
        "null"
       ],
-      "description": "The connection mode its organizations' policies set, the strictest of several: ask_always, attended or unattended, empty for none, null when a policy can't be read"
+      "description": "The connection mode its organizations' policies set, the strictest of several: ask_always, attended or unattended, empty for none, null when a policy can't be read or the account may not read the policies of all of them"
      },
      "org_operators": {
       "type": "array",
       "items": {
        "type": "string"
       },
-      "description": "The accounts its organizations' policies let connect without someone accepting, those every list names; empty for no such rule"
+      "description": "The accounts its organizations' policies let connect without someone accepting, those every list names; empty for no such rule and when org_mode is null"
      },
      "unattended_access": {
       "type": "string",
