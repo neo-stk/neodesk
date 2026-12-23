@@ -10500,7 +10500,14 @@
                  "description": "Only on servers with sites: how its site was found"
                 },
                 "site_org": {
-                 "description": "Only on servers with sites: its organization"
+                 "description": "Only on servers with sites: its organization, the first of several"
+                },
+                "site_orgs": {
+                 "type": "array",
+                 "items": {
+                  "type": "string"
+                 },
+                 "description": "Only on servers with sites: every organization it is in, one empty text for none; only their sites take its pin"
                 },
                 "via_node": {
                  "type": [
@@ -117684,7 +117691,21 @@
      },
      "org_id": {
       "type": "string",
-      "description": "The device's organization, empty for none"
+      "description": "The device's organization, empty for none; the first by id of several"
+     },
+     "org_mode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The connection mode its organizations' policies set, the strictest of several: ask_always, attended or unattended, empty for none, null when a policy can't be read"
+     },
+     "org_operators": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The accounts its organizations' policies let connect without someone accepting, those every list names; empty for no such rule"
      },
      "unattended_access": {
       "type": "string",

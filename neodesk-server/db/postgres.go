@@ -361,6 +361,7 @@ func (pg *PostgresDB) Migrate() error {
 			device_id  TEXT NOT NULL,
 			hostname   TEXT NOT NULL DEFAULT '',
 			org_id     TEXT NOT NULL DEFAULT '',
+			org_ids    TEXT NOT NULL DEFAULT '',
 			message    TEXT NOT NULL DEFAULT '',
 			status     TEXT NOT NULL DEFAULT 'pending',
 			handled_by TEXT NOT NULL DEFAULT '',
@@ -892,6 +893,8 @@ func (pg *PostgresDB) Migrate() error {
 		`CREATE INDEX IF NOT EXISTS idx_fleet_workflow_runs_device ON fleet_workflow_runs(workflow_id, trigger_id, device_id, created_at) WHERE event_id <> ''`,
 		// shared address books: devices may add themselves (#487)
 		`ALTER TABLE shared_address_books ADD COLUMN IF NOT EXISTS self_join BOOLEAN NOT NULL DEFAULT FALSE`,
+		// help requests: every organization the device was in (#1026)
+		`ALTER TABLE help_requests ADD COLUMN IF NOT EXISTS org_ids TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE peer_metrics ALTER COLUMN cpu_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN memory_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN disk_usage DROP NOT NULL`,

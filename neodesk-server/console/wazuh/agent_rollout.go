@@ -793,7 +793,7 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 	if d.OrgID != "" {
 		job.Labels["neodesk.org"] = labelValue(d.OrgID)
 	}
-	job.SCAPolicy = s.devicePolicy(ctx, c, d.ID, d.OrgID, osText)
+	job.SCAPolicy = s.devicePolicy(ctx, c, d.ID, d.Orgs, osText)
 	raw, err := json.Marshal(job)
 	if err != nil {
 		return fail("queue_failed", err)

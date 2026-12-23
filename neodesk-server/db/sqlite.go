@@ -350,6 +350,7 @@ func (s *SQLiteDB) migrateSchema() error {
 			device_id TEXT NOT NULL,
 			hostname TEXT DEFAULT '',
 			org_id TEXT DEFAULT '',
+			org_ids TEXT NOT NULL DEFAULT '',
 			message TEXT DEFAULT '',
 			status TEXT DEFAULT 'pending',
 			handled_by TEXT DEFAULT '',
@@ -802,6 +803,8 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"fleet_workflow_runs", "event_id", `ALTER TABLE fleet_workflow_runs ADD COLUMN event_id TEXT NOT NULL DEFAULT ''`},
 		// shared address books: devices may add themselves (#487)
 		{"shared_address_books", "self_join", `ALTER TABLE shared_address_books ADD COLUMN self_join INTEGER NOT NULL DEFAULT 0`},
+		// help requests: every organization the device was in (#1026)
+		{"help_requests", "org_ids", `ALTER TABLE help_requests ADD COLUMN org_ids TEXT NOT NULL DEFAULT ''`},
 	}
 
 	for _, m := range columnMigrations {

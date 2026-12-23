@@ -373,6 +373,7 @@ func TestResolveRules(t *testing.T) {
 	rules := []Rule{
 		{Scope: ScopeServer, Mode: ModeOff, RetentionDays: d(30)},
 		{Scope: ScopeOrg, ScopeID: "acme", Mode: ModeOnRequest, RetentionDays: d(0)},
+		{Scope: ScopeOrg, ScopeID: "strict", Mode: ModeAlways},
 		{Scope: ScopeGroup, ScopeID: "g1", Mode: ModeOff},
 		{Scope: ScopeGroup, ScopeID: "g2", Mode: ModeAlways},
 		{Scope: ScopeDevice, ScopeID: "dev", Mode: ModeOff},
@@ -382,9 +383,10 @@ func TestResolveRules(t *testing.T) {
 		want Resolved
 	}{
 		{Target{DeviceID: "x"}, Resolved{Mode: ModeOff, Source: ScopeServer, RetentionDays: 30}},
-		{Target{DeviceID: "x", OrgID: "acme"}, Resolved{Mode: ModeOnRequest, Source: ScopeOrg, SourceID: "acme", RetentionDays: 0}},
-		{Target{DeviceID: "x", OrgID: "acme", Groups: []string{"g1", "g2"}}, Resolved{Mode: ModeAlways, Source: ScopeGroup, SourceID: "g2", RetentionDays: 0}},
-		{Target{DeviceID: "dev", OrgID: "acme", Groups: []string{"g2"}}, Resolved{Mode: ModeOff, Source: ScopeDevice, SourceID: "dev", RetentionDays: 0}},
+		{Target{DeviceID: "x", OrgIDs: []string{"acme"}}, Resolved{Mode: ModeOnRequest, Source: ScopeOrg, SourceID: "acme", RetentionDays: 0}},
+		{Target{DeviceID: "x", OrgIDs: []string{"acme", "strict"}}, Resolved{Mode: ModeAlways, Source: ScopeOrg, SourceID: "strict", RetentionDays: 0}},
+		{Target{DeviceID: "x", OrgIDs: []string{"acme"}, Groups: []string{"g1", "g2"}}, Resolved{Mode: ModeAlways, Source: ScopeGroup, SourceID: "g2", RetentionDays: 0}},
+		{Target{DeviceID: "dev", OrgIDs: []string{"acme"}, Groups: []string{"g2"}}, Resolved{Mode: ModeOff, Source: ScopeDevice, SourceID: "dev", RetentionDays: 0}},
 	}
 	for _, tc := range cases {
 		if got := ResolveRules(rules, tc.t); got != tc.want {
@@ -454,15 +456,15 @@ func TestResolveWatermark(t *testing.T) {
 		want bool
 	}{
 		{"the server's", Target{DeviceID: "x"}, true},
-		{"the organization's over the server's", Target{DeviceID: "x", OrgID: "acme"}, false},
-		{"an organization rule without one leaves the server's", Target{DeviceID: "x", OrgID: "plain"}, true},
-		{"a group's over the organization's", Target{DeviceID: "x", OrgID: "acme", Groups: []string{"g-on"}}, true},
-		{"on wins over off among groups", Target{DeviceID: "x", OrgID: "acme", Groups: []string{"g-off", "g-on"}}, true},
+		{"the organization's over the server's", Target{DeviceID: "x", OrgIDs: []string{"acme"}}, false},
+		{"an organization rule without one leaves the server's", Target{DeviceID: "x", OrgIDs: []string{"plain"}}, true},
+		{"a group's over the organization's", Target{DeviceID: "x", OrgIDs: []string{"acme"}, Groups: []string{"g-on"}}, true},
+		{"on wins over off among groups", Target{DeviceID: "x", OrgIDs: []string{"acme"}, Groups: []string{"g-off", "g-on"}}, true},
 		{"on wins over off in either order", Target{DeviceID: "x", Groups: []string{"g-on", "g-off"}}, true},
 		{"a group off alone", Target{DeviceID: "x", Groups: []string{"g-off"}}, false},
-		{"a group rule without one leaves the wider", Target{DeviceID: "x", OrgID: "acme", Groups: []string{"g-mode"}}, false},
+		{"a group rule without one leaves the wider", Target{DeviceID: "x", OrgIDs: []string{"acme"}, Groups: []string{"g-mode"}}, false},
 		{"the device's over its groups'", Target{DeviceID: "dev-off", Groups: []string{"g-on"}}, false},
-		{"a device rule without one leaves its groups'", Target{DeviceID: "dev-mode", OrgID: "acme", Groups: []string{"g-on"}}, true},
+		{"a device rule without one leaves its groups'", Target{DeviceID: "dev-mode", OrgIDs: []string{"acme"}, Groups: []string{"g-on"}}, true},
 	}
 	for _, tc := range cases {
 		if got := ResolveRules(rules, tc.t).Watermark; got != tc.want {

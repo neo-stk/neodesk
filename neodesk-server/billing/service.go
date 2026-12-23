@@ -115,10 +115,16 @@ func (s *Service) SetPanelSyncStore(panel PanelContext) {
 	s.panel = panel
 }
 
+// resolveContract is the contract a session on the device is billed to and
+// the organization the session is recorded for: the contract's own, else
+// the device's first.
 func (s *Service) resolveContract(deviceID string) (*db.BillingContract, string, error) {
 	contract, err := ResolveContractForDevice(s.db, s.panel, deviceID)
 	if err != nil {
 		return nil, "", err
+	}
+	if contract != nil && contract.TargetType == db.BillingTargetOrg {
+		return contract, contract.TargetKey, nil
 	}
 	orgID, err := s.db.GetDeviceOrgID(deviceID)
 	if err != nil {

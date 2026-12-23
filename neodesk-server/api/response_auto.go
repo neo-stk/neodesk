@@ -227,7 +227,7 @@ func (s *Server) autoAccountProblem(r *http.Request, account, perm, device strin
 func (s *Server) RunAutoResponse(a AutoResponse) AutoResult {
 	entry := &db.ResponseAutoEntry{DeviceID: a.DeviceID, Kind: a.Kind, Source: a.Source, SourceName: a.SourceName,
 		Account: a.Account, Alert: a.Alert}
-	entry.OrgID, _ = s.db.GetDeviceOrgID(a.DeviceID)
+	entry.OrgID = s.deviceLabelOrg(a.DeviceID)
 	finish := func(outcome, reason string) AutoResult {
 		entry.Outcome, entry.Reason = outcome, reason
 		s.logAutoResponse(entry)
@@ -522,7 +522,7 @@ func (s *Server) RunAutoWazuhAR(a AutoResponse, command string, fields map[strin
 	a.Kind = wazuhARKind + ":" + command
 	entry := &db.ResponseAutoEntry{DeviceID: a.DeviceID, Kind: a.Kind, Source: a.Source, SourceName: a.SourceName,
 		Account: a.Account, Alert: a.Alert}
-	entry.OrgID, _ = s.db.GetDeviceOrgID(a.DeviceID)
+	entry.OrgID = s.deviceLabelOrg(a.DeviceID)
 	finish := func(outcome, reason string) AutoResult {
 		entry.Outcome, entry.Reason = outcome, reason
 		var err error

@@ -10,7 +10,7 @@ import (
 
 type mockResolver struct {
 	byTarget map[string]*db.BillingContract
-	orgID    string
+	orgIDs   []string
 }
 
 func (m *mockResolver) GetActiveBillingContract(targetType, targetKey string) (*db.BillingContract, error) {
@@ -20,8 +20,8 @@ func (m *mockResolver) GetActiveBillingContract(targetType, targetKey string) (*
 	return m.byTarget[targetType+":"+targetKey], nil
 }
 
-func (m *mockResolver) GetDeviceOrgID(deviceID string) (string, error) {
-	return m.orgID, nil
+func (m *mockResolver) DeviceOrgIDs(deviceID string) ([]string, error) {
+	return m.orgIDs, nil
 }
 
 type mockPanel struct {
@@ -39,7 +39,7 @@ func TestResolveContractForDevicePriority(t *testing.T) {
 	orgContract := &db.BillingContract{ID: "c-org", TargetType: db.BillingTargetOrg}
 
 	resolver := &mockResolver{
-		orgID: "org-1",
+		orgIDs: []string{"org-0", "org-1"},
 		byTarget: map[string]*db.BillingContract{
 			"device:dev1":           deviceContract,
 			"folder:5":              folderContract,

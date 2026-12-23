@@ -546,15 +546,41 @@ func productOf(sku string) string {
 // device's access policy row. nil when neither says anything (no mode,
 // no row): the policy then has no unattended check. An organization
 // policy that can't be read is off, as the server refuses then.
-func unattendedOf(mode string, modeKnown bool, row *bool) *bool {
+// Of a device's several organizations the strictest answer counts, as in
+// its heartbeat.
+func unattendedOf(modes []orgModeOf, row *bool) *bool {
 	off, on := false, true
-	switch unattended.DeviceAccess(mode, modeKnown, row) {
+	answers := make([]string, 0, len(modes))
+	for _, m := range modes {
+		answers = append(answers, unattended.DeviceAccess(m.mode, m.known, row))
+	}
+	switch unattended.Strictest(answers) {
 	case unattended.AccessOn:
 		return &on
 	case unattended.AccessOff:
 		return &off
 	}
 	return nil
+}
+
+// orgModeOf is what orgMode answers.
+type orgModeOf struct {
+	mode  string
+	known bool
+}
+
+// orgModes are the connection modes of a device's organizations, one ""
+// for a device in none.
+func (s *Service) orgModes(ctx context.Context, orgIDs []string) []orgModeOf {
+	if len(orgIDs) == 0 {
+		return []orgModeOf{{known: true}}
+	}
+	out := make([]orgModeOf, 0, len(orgIDs))
+	for _, id := range orgIDs {
+		mode, known := s.orgMode(ctx, id)
+		out = append(out, orgModeOf{mode, known})
+	}
+	return out
 }
 
 // orgMode is an organization's connection mode as the unattended rule
@@ -606,13 +632,12 @@ func (s *Service) accessRow(ctx context.Context, deviceID string) *bool {
 // nil when the connection's switch is off, the device's system or
 // product has none, or nothing of this installation fits a check. A
 // single device's job carries the policy as it is at that moment.
-func (s *Service) devicePolicy(ctx context.Context, c *Connection, deviceID, orgID, osText string) *ClientPolicy {
+func (s *Service) devicePolicy(ctx context.Context, c *Connection, deviceID string, orgIDs []string, osText string) *ClientPolicy {
 	if !c.SCAPolicy {
 		return nil
 	}
 	f := s.deviceFacts(deviceID)
-	mode, known := s.orgMode(ctx, orgID)
-	t := PolicyTarget{OS: osFamily(osText), Product: productOf(f.Product), Unattended: unattendedOf(mode, known, s.accessRow(ctx, deviceID)),
+	t := PolicyTarget{OS: osFamily(osText), Product: productOf(f.Product), Unattended: unattendedOf(s.orgModes(ctx, orgIDs), s.accessRow(ctx, deviceID)),
 		Format: linuxFormat(osText), InstallFile: f.Companion}
 	p, err := GeneratePolicy(s.clientServers(ctx), c.ClientMinVersion, t)
 	if err != nil {
@@ -680,7 +705,7 @@ func policyDiffers(f rolloutFacts) bool {
 // generated per kind of device. known is false when the switch is on but
 // this installation's ID server or key can't be read now: then no
 // device is judged by its policy this run (W93).
-func (s *Service) policyNames(ctx context.Context, c *Connection, ids, orgIDs, osTexts []string, fleet map[string]FleetFacts) (map[string]string, bool) {
+func (s *Service) policyNames(ctx context.Context, c *Connection, ids []string, orgIDs [][]string, osTexts []string, fleet map[string]FleetFacts) (map[string]string, bool) {
 	out := map[string]string{}
 	if !c.SCAPolicy || len(ids) == 0 {
 		return out, true
@@ -706,24 +731,21 @@ func (s *Service) policyNames(ctx context.Context, c *Connection, ids, orgIDs, o
 		}
 		return nil
 	})
-	type mode struct {
-		mode  string
-		known bool
-	}
-	modes := map[string]mode{}
+	modes := map[string][]orgModeOf{}
 	names := map[string]string{}
 	for i, id := range ids {
-		m, ok := modes[orgIDs[i]]
+		orgKey := strings.Join(orgIDs[i], "\x00")
+		m, ok := modes[orgKey]
 		if !ok {
-			m.mode, m.known = s.orgMode(ctx, orgIDs[i])
-			modes[orgIDs[i]] = m
+			m = s.orgModes(ctx, orgIDs[i])
+			modes[orgKey] = m
 		}
 		var row *bool
 		if on, ok := access[id]; ok {
 			row = &on
 		}
 		t := PolicyTarget{OS: osFamily(osTexts[i]), Product: productOf(fleet[id].Product), Format: linuxFormat(osTexts[i]),
-			Unattended: unattendedOf(m.mode, m.known, row), InstallFile: fleet[id].Companion}
+			Unattended: unattendedOf(m, row), InstallFile: fleet[id].Companion}
 		key := fmt.Sprintf("%s|%s|%s|%v|%v", t.OS, t.Product, t.Format, t.InstallFile, t.Unattended != nil)
 		if t.Unattended != nil {
 			key += fmt.Sprint(*t.Unattended)

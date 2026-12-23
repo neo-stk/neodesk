@@ -46,6 +46,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/policy"
 )
 
 var slugRegexp = regexp.MustCompile(`^[a-z0-9][a-z0-9\-]{1,62}[a-z0-9]$`)
@@ -1093,7 +1094,9 @@ func (s *Server) handleGetPolicyAudit(w http.ResponseWriter, r *http.Request) {
 //
 // SECURITY (audit M8, 2026-11-13): the org is derived from the device, not the
 // URL, so `requireOrgMembership` cannot be used directly. An org-scoped caller
-// must only see policies for devices in its own organisation.
+// must only see policies for devices in its own organisation. A device in
+// several gets the policy they make together (policy.Merge), and a member of
+// any of them may read it.
 func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 	if deviceID == "" {
@@ -1101,14 +1104,26 @@ func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orgID, _ := s.db.GetDeviceOrgID(deviceID)
-	if !s.canReadDeviceOrg(r, orgID) {
+	orgIDs, err := s.db.DeviceOrgIDs(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "DeviceOrgIDs")
+		return
+	}
+	// The answer names an organization the caller may read
+	orgID, allowed := "", len(orgIDs) == 0
+	for _, id := range orgIDs {
+		if s.canReadDeviceOrg(r, id) {
+			orgID, allowed = id, true
+			break
+		}
+	}
+	if !allowed {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "device is outside your organization"})
 		return
 	}
 	// A group that can't be read or parsed is left out here, as before; the
 	// unattended caller check refuses instead (orgPoliciesOf's error)
-	orgPolicies, _ := s.orgPoliciesOf(orgID)
+	orgPolicies, _ := s.policiesOfOrgs(orgIDs)
 	shell := shellPolicyOf(orgPolicies)
 	withDeviceDefaults(orgPolicies)
 	// A device without a desktop applies the shell block (A283); a
@@ -1157,6 +1172,19 @@ func (s *Server) orgPoliciesOf(orgID string) (map[string]interface{}, error) {
 		orgPolicies[category] = parsed
 	}
 	return orgPolicies, errors.Join(problems...)
+}
+
+// policiesOfOrgs are the policies in force on a device of these
+// organizations: the strictest of each setting (policy.Merge). The error is
+// orgPoliciesOf's, of any of them.
+func (s *Server) policiesOfOrgs(orgIDs []string) (map[string]interface{}, error) {
+	var policies []map[string]any
+	var problems []error
+	for _, id := range orgIDs {
+		p, err := s.orgPoliciesOf(id)
+		policies, problems = append(policies, p), append(problems, err)
+	}
+	return policy.Merge(policies), errors.Join(problems...)
 }
 
 // withDeviceDefaults fills in the settings a device must not have to
