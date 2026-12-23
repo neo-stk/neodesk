@@ -1339,7 +1339,8 @@
     "value_support": "støtte",
     "value_too_late": "spurt for sent",
     "value_via_console": "nettkonsollen",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Organisasjonsrolle endret"
   },
   "auditforward": {
     "action_failed": "Det gikk ikke: {reason}",
@@ -3468,7 +3469,8 @@
     "type_text_hint": "Én linje, høyst {max} tegn.",
     "type_yesno": "Ja/nei",
     "type_yesno_hint": "Ja eller nei.",
-    "values_saved": "Feltverdiene er lagret."
+    "values_saved": "Feltverdiene er lagret.",
+    "err_restricted_change": "Bare en konto som ser begrensede enhetsfelt, kan endre typen eller listen til dette feltet, eller åpne det for alle."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Kameratilgang ble avslått.",
@@ -6985,7 +6987,14 @@
     "users": "Brukere",
     "users_count_one": "{count} bruker",
     "users_count_other": "{count} brukere",
-    "value": "Verdi"
+    "value": "Verdi",
+    "make_admin": "Gjør til organisasjonsadministrator",
+    "make_admin_message": "{name} kan da definere enhetsfeltene til organisasjonen og lese invitasjonene via server-API-et.",
+    "remove_admin": "Fjern som administrator",
+    "admin_added": "{name} er nå organisasjonsadministrator.",
+    "admin_removed": "{name} er ikke lenger organisasjonsadministrator.",
+    "admin_tag": "Organisasjonsadministrator",
+    "admin_failed": "Kunne ikke endres."
   },
   "pagination": {
     "label": "Sider",

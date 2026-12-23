@@ -353,12 +353,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, err)
 		return
 	}
-	// Opening a restricted field shows its values to everyone with
-	// device.view: only an account that sees them may do that
-	if f.Restricted && !v.Restricted && in.Restricted != nil && !*in.Restricted {
-		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
-		return
-	}
+	in.Unseen = !v.Restricted
 	change, err := h.fields.Update(r.Context(), f.ID, in)
 	if err != nil {
 		h.refuse(w, r, err)

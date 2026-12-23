@@ -1333,7 +1333,8 @@
     "value_support": "支援",
     "value_too_late": "詢問太晚",
     "value_via_console": "網頁主控台",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "組織角色已變更"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -3462,7 +3463,8 @@
     "type_text_hint": "單行，最多 {max} 個字元。",
     "type_yesno": "是/否",
     "type_yesno_hint": "是或否。",
-    "values_saved": "已儲存欄位值。"
+    "values_saved": "已儲存欄位值。",
+    "err_restricted_change": "只有能看到受限裝置欄位的帳戶才能變更此欄位的類型或清單，或向所有人開放。"
   },
   "dashboard": {
     "activate_companion_camera_denied": "相機權限遭拒。",
@@ -6983,7 +6985,14 @@
     "users": "使用者",
     "users_count_one": "{count} 位使用者",
     "users_count_other": "{count} 位使用者",
-    "value": "值"
+    "value": "值",
+    "make_admin": "設為組織管理員",
+    "make_admin_message": "{name} 之後可以定義此組織的裝置欄位，並透過伺服器 API 讀取其邀請。",
+    "remove_admin": "取消管理員",
+    "admin_added": "{name} 現在是組織管理員。",
+    "admin_removed": "{name} 不再是組織管理員。",
+    "admin_tag": "組織管理員",
+    "admin_failed": "無法變更。"
   },
   "pagination": {
     "label": "頁面",

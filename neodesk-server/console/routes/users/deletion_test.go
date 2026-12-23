@@ -91,7 +91,13 @@ func deleteWithHandOver(t *testing.T, w *routetest.World) {
 		}
 	}
 
+	exec(t, w, `CREATE TABLE IF NOT EXISTS org_users (id TEXT PRIMARY KEY, org_id TEXT NOT NULL, username TEXT NOT NULL,
+		password_hash TEXT NOT NULL DEFAULT '', role TEXT DEFAULT 'user', server_user_id INTEGER DEFAULT 0)`)
+	exec(t, w, `INSERT INTO org_users (id, org_id, username, password_hash, role, server_user_id) VALUES ('ou-1', 'o1', 'e2e_operator', '', 'admin', 5)`)
 	expect(t, "delete", admin.Do("DELETE", "/api/users/5?handover_to=6", ""), 200, `{"success":true}`)
+	if role := text(t, w, `SELECT role FROM org_users WHERE org_id = 'o1' AND server_user_id = 6`); role != "user" {
+		t.Errorf("the organization role after the handover: %q, want a plain member", role)
+	}
 	if owner := text(t, w, `SELECT CAST(user_id AS TEXT) FROM admin_tokens WHERE public_id = ?`, token); owner != "6" {
 		t.Errorf("the token's owner: %s", owner)
 	}

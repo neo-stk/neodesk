@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -159,6 +160,10 @@ type Input struct {
 	Personal   *bool          `json:"personal"`
 	Multiple   *bool          `json:"multiple"`
 	Choices    *[]ChoiceInput `json:"choices"`
+	// Unseen says the account making the change doesn't see restricted
+	// fields' values: it changes nothing of a restricted field that shows
+	// them or tells something about them (tellsValues)
+	Unseen bool `json:"-"`
 }
 
 // apply puts the members of in that are set on f and checks the result.
@@ -391,6 +396,9 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (*Change, erro
 		if err := in.apply(&after); err != nil {
 			return err
 		}
+		if in.Unseen && before.Restricted && tellsValues(before, &after) {
+			return refuse(http.StatusForbidden, "restricted_change", "Only an account that sees restricted device fields can change this field's type or list, or open it to everyone")
+		}
 		// The default goes through the new type: kept when it fits, else
 		// refused unless a new one is given
 		if in.HasDefault {
@@ -524,6 +532,13 @@ func convertPresets(ctx context.Context, tx *store.Tx, before, after *Field) err
 		}
 	}
 	return nil
+}
+
+// tellsValues reports whether a change of a restricted field gives its
+// values away: opening it shows them, and another type or list is refused
+// with how many of them don't fit, so trying lists would find them out.
+func tellsValues(before, after *Field) bool {
+	return !after.Restricted || before.Type != after.Type || before.Multiple != after.Multiple || !slices.Equal(before.Choices, after.Choices)
 }
 
 // needsCheck reports whether a change of a field can make stored values

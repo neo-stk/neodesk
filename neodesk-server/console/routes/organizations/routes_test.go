@@ -460,6 +460,36 @@ func TestOrganizationManagersReadTheirOwnName(t *testing.T) {
 	})
 }
 
+// Making a member an organization's admin needs org.manage_users and an
+// organization of the caller's: without the permission 403, in another
+// organization 404, and nothing reaches the API server (#983).
+func TestMemberRoleKeepsToTheAccountsOrganizations(t *testing.T) {
+	put := func(w *routetest.World, org string) routetest.Answer {
+		return w.As("operator").Do("PUT", "/api/panel/org/"+org+"/members/7/role", `{"role":"admin"}`)
+	}
+	api := routetest.NewAPI()
+	w := routetest.New(t, routetest.Options{API: api})
+	memberOf(t, w.DB, "o1")
+	if got := put(w, "o1"); got.Status != 403 {
+		t.Errorf("without org.manage_users: %d %s", got.Status, got.Body)
+	}
+	calls(t, "without org.manage_users", api)
+
+	// org.manage_devices is the section's write level, as for every change here
+	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
+	api = routetest.NewAPI()
+	w = routetest.New(t, routetest.Options{API: api, Roles: routetest.Overrides{"operator": {"org.manage_users": true}}})
+	memberOf(t, w.DB, "o1")
+	api.On("PUT /api/org/o1/members/7/role", 200, `{"username":"bob","role":"admin","changed":true}`)
+	api.On("GET /api/org/o1", 200, `{"id":"o1","name":"One"}`)
+	if got := put(w, "o1"); got.Status != 200 {
+		t.Errorf("in its own organization: %d %s", got.Status, got.Body)
+	}
+	api.Calls()
+	want(t, "in another organization", put(w, "o2"), 404, `{"error":"not found"}`)
+	calls(t, "in another organization", api)
+}
+
 // memberOf makes the operator (account 5) a member of org, as the
 // single-organization routes need (#529): org_users where the database
 // lacks it, and the organization where the table is there.

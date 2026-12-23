@@ -1209,6 +1209,7 @@ console-http	POST /register-request	console/routes/registration/routes.go	creden
 console-http	POST /scim/v2/Groups	console/routes/scim/routes.go	tenant-resource
 console-http	POST /scim/v2/Users	console/routes/scim/routes.go	tenant-resource
 console-http	PUT /api/accessibility	console/routes/accessibility/routes.go	tenant-resource
+console-http	PUT /api/panel/org/{id}/members/{userId}/role	console/routes/organizations/routes.go	organization
 console-http	PUT /api/address-books/{guid}/members	console/routes/addressbooks/routes.go	tenant-resource
 console-http	PUT /api/automation/response/fence	console/routes/automation/routes.go	tenant-resource
 console-http	PUT /api/automation/rules/{id}/quiet-hours	console/routes/automation/routes.go	tenant-resource
@@ -1641,6 +1642,7 @@ direct-http	POST /api/org/login	api/org_handlers	organization
 direct-http	POST /api/org/{id}/devices	api/org_handlers	organization
 direct-http	POST /api/org/{id}/invite	api/org_handlers	organization
 direct-http	POST /api/org/{id}/members	api/org_handlers	organization
+direct-http	PUT /api/org/{id}/members/{userId}/role	api/org_handlers	organization
 direct-http	POST /api/org/{id}/users	api/org_handlers	organization
 direct-http	POST /api/pairing/codes	api/pairing_handlers	credential
 direct-http	POST /api/pairing/config	api/pairing_handlers	credential

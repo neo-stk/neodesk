@@ -1333,7 +1333,8 @@
     "value_support": "assistenza",
     "value_too_late": "richiesta troppo tardiva",
     "value_via_console": "la console web",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Ruolo nell'organizzazione modificato"
   },
   "auditforward": {
     "action_failed": "Non ha funzionato: {reason}",
@@ -3462,7 +3463,8 @@
     "type_text_hint": "Una riga, massimo {max} caratteri.",
     "type_yesno": "Sì/no",
     "type_yesno_hint": "Sì o no.",
-    "values_saved": "Valori dei campi salvati."
+    "values_saved": "Valori dei campi salvati.",
+    "err_restricted_change": "Solo un account che vede i campi dispositivo riservati può cambiare il tipo o l'elenco di questo campo, o aprirlo a tutti."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Accesso alla fotocamera negato.",
@@ -6979,7 +6981,14 @@
     "users": "Utenti",
     "users_count_one": "{count} utente",
     "users_count_other": "{count} utenti",
-    "value": "Valore"
+    "value": "Valore",
+    "make_admin": "Rendi amministratore dell'organizzazione",
+    "make_admin_message": "{name} potrà definire i campi dispositivo di questa organizzazione e leggerne gli inviti tramite l'API del server.",
+    "remove_admin": "Rimuovi come amministratore",
+    "admin_added": "{name} ora è amministratore dell'organizzazione.",
+    "admin_removed": "{name} non è più amministratore dell'organizzazione.",
+    "admin_tag": "Amministratore dell'organizzazione",
+    "admin_failed": "Modifica non riuscita."
   },
   "pagination": {
     "label": "Pagine",

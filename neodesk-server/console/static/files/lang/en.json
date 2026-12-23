@@ -1333,7 +1333,8 @@
         "value_support": "support",
         "value_too_late": "asked too late",
         "value_via_console": "the web console",
-        "value_via_desktop": "NeoDesk Desktop"
+        "value_via_desktop": "NeoDesk Desktop",
+        "action_org_member_role_changed": "Organization role changed"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",
@@ -3462,7 +3463,8 @@
         "type_text_hint": "One line, at most {max} characters.",
         "type_yesno": "Yes/no",
         "type_yesno_hint": "Yes or no.",
-        "values_saved": "Field values saved."
+        "values_saved": "Field values saved.",
+        "err_restricted_change": "Only an account that sees restricted device fields can change this field's type or list, or open it to everyone."
     },
     "dashboard": {
         "activate_companion_camera_denied": "Camera permission was denied.",
@@ -6979,7 +6981,14 @@
         "users": "Users",
         "users_count_one": "{count} user",
         "users_count_other": "{count} users",
-        "value": "Value"
+        "value": "Value",
+        "make_admin": "Make organization admin",
+        "make_admin_message": "{name} can then define this organization's device fields and read its invitations through the server API.",
+        "remove_admin": "Remove as admin",
+        "admin_added": "{name} is an organization admin now.",
+        "admin_removed": "{name} is no longer an organization admin.",
+        "admin_tag": "Organization admin",
+        "admin_failed": "Could not change it."
     },
     "pagination": {
         "label": "Pages",

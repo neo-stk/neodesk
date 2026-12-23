@@ -1341,7 +1341,8 @@
     "value_support": "podpora",
     "value_too_late": "dotaz přišel pozdě",
     "value_via_console": "webová konzole",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Role v organizaci změněna"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",
@@ -3481,7 +3482,8 @@
     "type_text_hint": "Jeden řádek, nejvýše {max} znaků.",
     "type_yesno": "Ano/ne",
     "type_yesno_hint": "Ano nebo ne.",
-    "values_saved": "Hodnoty polí uloženy."
+    "values_saved": "Hodnoty polí uloženy.",
+    "err_restricted_change": "Typ nebo seznam tohoto pole může změnit, nebo je zpřístupnit všem, jen účet, který vidí omezená pole zařízení."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Přístup ke kameře byl zamítnut.",
@@ -7015,7 +7017,14 @@
     "users_count_one": "{count} uživatel",
     "users_count_other": "Počet uživatelů: {count}",
     "users_count_other#few": "{count} uživatelé",
-    "value": "Hodnota"
+    "value": "Hodnota",
+    "make_admin": "Nastavit jako správce organizace",
+    "make_admin_message": "{name} pak může definovat pole zařízení této organizace a číst její pozvánky přes API serveru.",
+    "remove_admin": "Odebrat jako správce",
+    "admin_added": "{name} je nyní správcem organizace.",
+    "admin_removed": "{name} už není správcem organizace.",
+    "admin_tag": "Správce organizace",
+    "admin_failed": "Změna se nezdařila."
   },
   "pagination": {
     "label": "Stránky",

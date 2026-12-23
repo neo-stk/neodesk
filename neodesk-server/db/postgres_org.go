@@ -541,6 +541,18 @@ func (pg *PostgresDB) UnlinkUserFromOrg(orgID string, serverUserID int64) error 
 	return nil
 }
 
+// SetOrgMemberRole changes the organization role of a linked server user.
+func (pg *PostgresDB) SetOrgMemberRole(orgID string, serverUserID int64, role string) (bool, error) {
+	result, err := pg.pool.Exec(pg.ctx,
+		`UPDATE org_users SET role = $1 WHERE org_id = $2 AND server_user_id = $3 AND server_user_id > 0 AND role <> $1`,
+		role, orgID, serverUserID,
+	)
+	if err != nil {
+		return false, err
+	}
+	return result.RowsAffected() > 0, nil
+}
+
 // ListUsersNotInOrg returns server-level users not yet linked to the organization.
 func (pg *PostgresDB) ListUsersNotInOrg(orgID string) ([]*User, error) {
 	rows, err := pg.pool.Query(pg.ctx,

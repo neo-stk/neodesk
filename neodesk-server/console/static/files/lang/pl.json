@@ -1349,7 +1349,8 @@
     "value_support": "wsparcie",
     "value_too_late": "zapytano za późno",
     "value_via_console": "konsola internetowa",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Zmieniono rolę w organizacji"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",
@@ -3500,7 +3501,8 @@
     "type_text_hint": "Jeden wiersz, maksymalnie {max} znaków.",
     "type_yesno": "Tak/nie",
     "type_yesno_hint": "Tak lub nie.",
-    "values_saved": "Zapisano wartości pól."
+    "values_saved": "Zapisano wartości pól.",
+    "err_restricted_change": "Tylko konto, które widzi zastrzeżone pola urządzeń, może zmienić typ lub listę tego pola albo udostępnić je wszystkim."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Odmówiono dostępu do kamery.",
@@ -7051,7 +7053,14 @@
     "users_count_other": "Liczba użytkowników: {count}",
     "users_count_other#few": "{count} użytkownicy",
     "users_count_other#many": "{count} użytkowników",
-    "value": "Wartość"
+    "value": "Wartość",
+    "make_admin": "Ustaw jako administratora organizacji",
+    "make_admin_message": "{name} będzie mieć prawo definiować pola urządzeń tej organizacji i odczytywać jej zaproszenia przez API serwera.",
+    "remove_admin": "Usuń z administratorów",
+    "admin_added": "{name} jest teraz administratorem organizacji.",
+    "admin_removed": "{name} nie jest już administratorem organizacji.",
+    "admin_tag": "Administrator organizacji",
+    "admin_failed": "Nie udało się zmienić."
   },
   "pagination": {
     "label": "Strony",

@@ -1339,7 +1339,8 @@
     "value_support": "destek",
     "value_too_late": "çok geç soruldu",
     "value_via_console": "web konsolu",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Kuruluş rolü değiştirildi"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",
@@ -3468,7 +3469,8 @@
     "type_text_hint": "Tek satır, en fazla {max} karakter.",
     "type_yesno": "Evet/hayır",
     "type_yesno_hint": "Evet veya hayır.",
-    "values_saved": "Alan değerleri kaydedildi."
+    "values_saved": "Alan değerleri kaydedildi.",
+    "err_restricted_change": "Bu alanın türünü veya listesini yalnızca kısıtlı cihaz alanlarını gören bir hesap değiştirebilir ya da alanı herkese açabilir."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Kamera izni reddedildi.",
@@ -6985,7 +6987,14 @@
     "users": "Kullanıcılar",
     "users_count_one": "{count} kullanıcı",
     "users_count_other": "{count} kullanıcı",
-    "value": "Değer"
+    "value": "Değer",
+    "make_admin": "Kuruluş yöneticisi yap",
+    "make_admin_message": "{name} bundan sonra bu kuruluşun cihaz alanlarını tanımlayabilir ve davetlerini sunucu API'si üzerinden okuyabilir.",
+    "remove_admin": "Yöneticilikten çıkar",
+    "admin_added": "{name} artık kuruluş yöneticisi.",
+    "admin_removed": "{name} artık kuruluş yöneticisi değil.",
+    "admin_tag": "Kuruluş yöneticisi",
+    "admin_failed": "Değiştirilemedi."
   },
   "pagination": {
     "label": "Sayfalar",

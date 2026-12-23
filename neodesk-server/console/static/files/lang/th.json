@@ -1339,7 +1339,8 @@
     "value_support": "ความช่วยเหลือ",
     "value_too_late": "ถามช้าเกินไป",
     "value_via_console": "เว็บคอนโซล",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "เปลี่ยนบทบาทในองค์กรแล้ว"
   },
   "auditforward": {
     "action_failed": "ดำเนินการไม่สำเร็จ: {reason}",
@@ -3468,7 +3469,8 @@
     "type_text_hint": "บรรทัดเดียว ไม่เกิน {max} ตัวอักษร",
     "type_yesno": "ใช่/ไม่ใช่",
     "type_yesno_hint": "ใช่หรือไม่ใช่",
-    "values_saved": "บันทึกค่าฟิลด์แล้ว"
+    "values_saved": "บันทึกค่าฟิลด์แล้ว",
+    "err_restricted_change": "เฉพาะบัญชีที่เห็นฟิลด์อุปกรณ์แบบจำกัดเท่านั้นที่เปลี่ยนชนิดหรือรายการของฟิลด์นี้ หรือเปิดให้ทุกคนเห็นได้"
   },
   "dashboard": {
     "activate_companion_camera_denied": "การเข้าถึงกล้องถูกปฏิเสธ",
@@ -6985,7 +6987,14 @@
     "users": "ผู้ใช้",
     "users_count_one": "ผู้ใช้ {count} คน",
     "users_count_other": "ผู้ใช้ {count} คน",
-    "value": "ค่า"
+    "value": "ค่า",
+    "make_admin": "ตั้งเป็นผู้ดูแลองค์กร",
+    "make_admin_message": "{name} จะกำหนดฟิลด์อุปกรณ์ขององค์กรนี้และอ่านคำเชิญขององค์กรผ่าน API ของเซิร์ฟเวอร์ได้",
+    "remove_admin": "ถอดจากผู้ดูแล",
+    "admin_added": "{name} เป็นผู้ดูแลองค์กรแล้ว",
+    "admin_removed": "{name} ไม่ได้เป็นผู้ดูแลองค์กรแล้ว",
+    "admin_tag": "ผู้ดูแลองค์กร",
+    "admin_failed": "เปลี่ยนไม่ได้"
   },
   "pagination": {
     "label": "หน้า",

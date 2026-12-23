@@ -1339,7 +1339,8 @@
     "value_support": "support",
     "value_too_late": "frågade för sent",
     "value_via_console": "webbkonsolen",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Organisationsroll ändrad"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",
@@ -3468,7 +3469,8 @@
     "type_text_hint": "En rad, högst {max} tecken.",
     "type_yesno": "Ja/nej",
     "type_yesno_hint": "Ja eller nej.",
-    "values_saved": "Fältvärdena har sparats."
+    "values_saved": "Fältvärdena har sparats.",
+    "err_restricted_change": "Bara ett konto som ser begränsade enhetsfält kan ändra fältets typ eller lista, eller öppna det för alla."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Kameraåtkomst nekades.",
@@ -6985,7 +6987,14 @@
     "users": "Användare",
     "users_count_one": "{count} användare",
     "users_count_other": "{count} användare",
-    "value": "Värde"
+    "value": "Värde",
+    "make_admin": "Gör till organisationsadministratör",
+    "make_admin_message": "{name} kan då definiera organisationens enhetsfält och läsa dess inbjudningar via server-API:et.",
+    "remove_admin": "Ta bort som administratör",
+    "admin_added": "{name} är nu organisationsadministratör.",
+    "admin_removed": "{name} är inte längre organisationsadministratör.",
+    "admin_tag": "Organisationsadministratör",
+    "admin_failed": "Det gick inte att ändra."
   },
   "pagination": {
     "label": "Sidor",
