@@ -73,6 +73,9 @@ func (h *handlers) eventDelivery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.refused(w, r, err) {
+		if c.Scope == core.ScopeOrganization {
+			ev = ev.ForOrganization(c.OrgID)
+		}
 		kit.OK(w, r, map[string]any{"delivery": d, "event": ev})
 	}
 }

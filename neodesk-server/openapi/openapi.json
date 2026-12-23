@@ -116325,7 +116325,7 @@
      },
      "organization_id": {
       "type": "string",
-      "description": "Organization the event belongs to, when known."
+      "description": "Organization the event belongs to, when known. A device can be in several: a target of one organization reads that one, any other target the first by ID."
      },
      "device": {
       "type": "object",
@@ -128460,7 +128460,7 @@
      },
      "organization_id": {
       "type": "string",
-      "description": "ID of the organization the event belongs to, when known."
+      "description": "ID of the organization the event belongs to, when known. A device can be in several: a target of one organization reads that one, any other target the first by ID."
      },
      "device": {
       "type": "object",
