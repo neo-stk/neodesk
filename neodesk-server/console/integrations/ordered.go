@@ -176,13 +176,10 @@ func (s *Service) sendOrdered(ctx context.Context, k OrderedSink, target string)
 		WHERE id = ? AND status = 'pending' AND next_ms <= ? AND locked_until_ms < ?
 		AND NOT EXISTS (SELECT 1 FROM integration_deliveries earlier WHERE earlier.sink = ?
 			AND earlier.target_id = ? AND earlier.status = 'pending' AND earlier.event_id < ?)`
-	args := []any{until, lock, head.ID, now, now, k.Name(), target, head.EventID}
-	if keepPending {
-		// Workers fan out events concurrently. Wait until older events
-		// have all been routed before delivering this one.
-		query += ` AND NOT EXISTS (SELECT 1 FROM integration_events WHERE state IN (0, 1) AND id < ?)`
-		args = append(args, head.EventID)
-	}
+	// Workers fan out events concurrently. Wait until older events have
+	// all been routed before delivering this one.
+	query += ` AND NOT EXISTS (SELECT 1 FROM integration_events WHERE state IN (0, 1) AND id < ?)`
+	args := []any{until, lock, head.ID, now, now, k.Name(), target, head.EventID, head.EventID}
 	res, err := s.o.DB.Exec(ctx, query, args...)
 	if err != nil {
 		s.logError("Locking an ordered delivery:", err)
@@ -198,10 +195,8 @@ func (s *Service) sendOrdered(ctx context.Context, k OrderedSink, target string)
 			WHERE sink = ? AND target_id = ? AND status = 'pending' AND event_id > ?
 			AND (locked_until_ms >= ? OR next_ms > ?)), 'z')`
 	args = []any{until, lock, k.Name(), target, head.EventID, k.Name(), target, head.EventID, now, now}
-	if keepPending {
-		tail += ` AND event_id < COALESCE((SELECT MIN(id) FROM integration_events WHERE state IN (0, 1)), 'z')`
-	}
-	tail += ` ORDER BY event_id, id LIMIT ?`
+	tail += ` AND event_id < COALESCE((SELECT MIN(id) FROM integration_events WHERE state IN (0, 1)), 'z')
+		ORDER BY event_id, id LIMIT ?`
 	args = append(args, orderedBatch-1, now)
 	if _, err := s.o.DB.Exec(ctx, `UPDATE integration_deliveries SET locked_until_ms = ?, locked_by = ?
 		WHERE id IN (`+tail+`) AND status = 'pending' AND locked_until_ms < ?`, args...); err != nil {
