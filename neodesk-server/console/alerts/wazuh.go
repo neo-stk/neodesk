@@ -291,6 +291,9 @@ type WazuhAlert struct {
 	Groups       []string
 	MITRE        []string
 	AboutNeoDesk bool
+	// Late is an alert a sweep found: the indexer took it in after the
+	// reader had passed its time
+	Late bool
 }
 
 // where names where the alert happened: the device by its name with its
@@ -623,9 +626,15 @@ func (e *Engine) raiseWazuh(ctx context.Context, rule Rule, wr *WazuhRule, a Waz
 			org = a.OrgID
 		}
 		var id int64
-		err = tx.QueryRow(ctx, `INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at, source, external_id, org_id, reading)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (rule_id, external_id) WHERE external_id IS NOT NULL DO NOTHING RETURNING id`,
-			ruleID, device, sev, message, triggeredAt, SourceWazuh, a.ExternalID(), org, a.Reading().Store()).Scan(&id)
+		// The cooldown of a late find counts from when it happened, so it
+		// holds back no alert that just arrived
+		var occurred any
+		if a.Late {
+			occurred = time.UnixMilli(a.TimeMS).UTC().Format("2006-01-02T15:04:05.000Z")
+		}
+		err = tx.QueryRow(ctx, `INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at, source, external_id, org_id, reading,
+			occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (rule_id, external_id) WHERE external_id IS NOT NULL DO NOTHING RETURNING id`,
+			ruleID, device, sev, message, triggeredAt, SourceWazuh, a.ExternalID(), org, a.Reading().Store(), occurred).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -872,10 +881,16 @@ const brakeBy = "brake"
 // recentWazuh is the cooldown: an alert of the rule for the same Wazuh
 // rule on the device (or, without one, on the agent) within cooldown
 // seconds, by the database's clock. Alerts a window held count only for
-// alerts a window holds. It answers the latest such alert's time, ""
-// when there is none.
+// alerts a window holds. An alert that was found late counts from when it
+// happened, except for another late find: a sweep raises one of them per
+// cooldown. It answers the latest such alert's time, "" when there is
+// none.
 func (e *Engine) recentWazuh(ctx context.Context, q store.Querier, pick func(sqlite, postgres string) string, rule Rule, a WazuhAlert, cooldown float64, held bool) (string, error) {
-	recent := pick(`datetime(triggered_at) > datetime('now', '-' || ? || ' seconds')`, `triggered_at > NOW() - INTERVAL '1 second' * ?`)
+	since := `COALESCE(occurred_at, triggered_at)`
+	if a.Late {
+		since = `triggered_at`
+	}
+	recent := pick(`datetime(`+since+`) > datetime('now', '-' || ? || ' seconds')`, since+` > NOW() - INTERVAL '1 second' * ?`)
 	ruleID := int64(rule.ID.ToNumber())
 	var query string
 	var args []any
@@ -886,13 +901,13 @@ func (e *Engine) recentWazuh(ctx context.Context, q store.Querier, pick func(sql
 		}
 		// The connection and agent may differ for one device; the Wazuh
 		// rule sits between two bars that nothing else in the key has
-		query = `SELECT triggered_at FROM alert_history WHERE rule_id = ? AND device_id = ? AND source = 'wazuh'
-			AND external_id LIKE ? AND ` + recent + marks + ` ORDER BY triggered_at DESC LIMIT 1`
+		query = `SELECT ` + since + ` FROM alert_history WHERE rule_id = ? AND device_id = ? AND source = 'wazuh'
+			AND external_id LIKE ? AND ` + recent + marks + ` ORDER BY 1 DESC LIMIT 1`
 		args = []any{ruleID, a.DeviceID, "wazuh|%|" + ruleMark + a.RuleID + "|%", int64(cooldown)}
 	} else {
 		prefix := a.ruleKey()
-		query = `SELECT triggered_at FROM alert_history WHERE rule_id = ? AND device_id IS NULL AND source = 'wazuh'
-			AND substr(external_id, 1, ?) = ? AND ` + recent + ` ORDER BY triggered_at DESC LIMIT 1`
+		query = `SELECT ` + since + ` FROM alert_history WHERE rule_id = ? AND device_id IS NULL AND source = 'wazuh'
+			AND substr(external_id, 1, ?) = ? AND ` + recent + ` ORDER BY 1 DESC LIMIT 1`
 		args = []any{ruleID, len(prefix), prefix, int64(cooldown)}
 	}
 	var at any

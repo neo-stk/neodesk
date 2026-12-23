@@ -481,7 +481,8 @@ func TestDeletingADeviceRemovesItsAgentsWhenTheRolloutSaysSo(t *testing.T) {
 		for _, c := range [][2]string{{"wazuh_connections", "inventory_gen BIGINT NOT NULL DEFAULT 1"},
 			{"wazuh_connections", "cluster_name TEXT NOT NULL DEFAULT ''"}, {"wazuh_agents", "name TEXT NOT NULL DEFAULT ''"},
 			{"wazuh_agents", "registered_ms BIGINT NOT NULL DEFAULT 0"}, {"wazuh_agents", "gone_ms BIGINT NOT NULL DEFAULT 0"},
-			{"wazuh_rollouts", "state TEXT NOT NULL DEFAULT 'running'"}, {"wazuh_adoptions", "registered_ms BIGINT NOT NULL DEFAULT 0"}, {"wazuh_adoptions", "pending INTEGER NOT NULL DEFAULT 0"}} {
+			{"wazuh_rollouts", "state TEXT NOT NULL DEFAULT 'running'"}, {"wazuh_adoptions", "registered_ms BIGINT NOT NULL DEFAULT 0"}, {"wazuh_adoptions", "pending INTEGER NOT NULL DEFAULT 0"},
+			{"wazuh_adoptions", "device_key TEXT NOT NULL DEFAULT ''"}, {"wazuh_rollout_devices", "reason TEXT NOT NULL DEFAULT ''"}} {
 			if pg {
 				wazuhExec(t, database, `ALTER TABLE `+c[0]+` ADD COLUMN IF NOT EXISTS `+c[1])
 			} else if _, err := database.(*SQLiteDB).db.Exec(`ALTER TABLE ` + c[0] + ` ADD COLUMN ` + c[1]); err != nil &&
@@ -507,7 +508,7 @@ func TestDeletingADeviceRemovesItsAgentsWhenTheRolloutSaysSo(t *testing.T) {
 			}
 			wazuhExec(t, database, `INSERT INTO device_telemetry_snapshots (device_id, kind, payload, received_at) VALUES ($1, 'wazuh_agent', '{}', `+at+`)`, d)
 		}
-		for _, n := range []string{"1", "2", "3", "4", "5", "6", "7", "8"} {
+		for _, n := range []string{"1", "2", "3", "4", "5", "6", "7", "8", "a", "b"} {
 			if err := database.UpsertPeer(&Peer{ID: dev(n), UUID: "u" + dev(n)}); err != nil {
 				t.Fatal(err)
 			}
@@ -517,14 +518,19 @@ func TestDeletingADeviceRemovesItsAgentsWhenTheRolloutSaysSo(t *testing.T) {
 		inScope(on, dev("1"), "connected")
 		agent(on, "102", dev("2"), "", "")
 		inScope(on, dev("2"), "connected")
-		wazuhExec(t, database, `INSERT INTO wazuh_adoptions (connection_id, agent_id, device_id, registered_ms) VALUES ($1, '102', $2, 1700),
-			($1, '104', $3, 1700)`, on, dev("2"), dev("4"))
+		wazuhExec(t, database, `INSERT INTO wazuh_adoptions (connection_id, agent_id, device_id, registered_ms, device_key) VALUES ($1, '102', $2, 1700, $4),
+			($1, '104', $3, 1700, '')`, on, dev("2"), dev("4"), "u"+dev("2")+"|2026-12-01")
+		// Noted too: a device that never confirmed the agent's removal
+		agent(on, "110", dev("a"), dev("a"), "")
+		inScope(on, dev("a"), "not_in_scope")
+		wazuhExec(t, database, `UPDATE wazuh_rollout_devices SET reason = 'removal_failed' WHERE device_id = $1`, dev("a"))
 		agent(on, "107", dev("7"), "", dev("7"))
 		inScope(on, dev("7"), "connected")
 		report(dev("7"), 1)
 		// Not noted: a rollout that doesn't remove agents, a rollout that
 		// is off, a person's link to an agent NeoDesk doesn't manage, a
-		// device outside the rollout's scope, a report of 30 hours ago
+		// device outside the rollout's scope, a report of 30 hours ago, an
+		// adoption by an earlier install of the device
 		agent(off, "201", dev("1"), dev("1"), "")
 		inScope(off, dev("1"), "connected")
 		agent(idle, "301", dev("1"), dev("1"), "")
@@ -537,14 +543,22 @@ func TestDeletingADeviceRemovesItsAgentsWhenTheRolloutSaysSo(t *testing.T) {
 		agent(on, "108", dev("8"), "", dev("8"))
 		inScope(on, dev("8"), "connected")
 		report(dev("8"), 30)
-		for _, n := range []string{"1", "2", "3", "5", "6", "7", "8"} {
+		agent(on, "111", dev("b"), "", "")
+		inScope(on, dev("b"), "connected")
+		wazuhExec(t, database, `INSERT INTO wazuh_adoptions (connection_id, agent_id, device_id, registered_ms, device_key)
+			VALUES ($1, '111', $2, 1700, $3)`, on, dev("b"), "earlier-u"+dev("b")+"|2026-12-01")
+		// One of them for good: the adoption is read before the row goes
+		if err := database.HardDeletePeer(dev("2")); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []string{"1", "3", "5", "6", "7", "8", "a", "b"} {
 			if err := database.DeletePeer(dev(n)); err != nil {
 				t.Fatal(err)
 			}
 		}
 		noted := wazuhRow(t, database, `SELECT COALESCE(STRING_AGG(agent_id || ':' || conn_gen || ':' || manager || ':' || agent_name || ':' || manual, ','), '')
 			FROM (SELECT * FROM wazuh_removals WHERE connection_id IN ($1, $2, $3) AND reason = 'device_deleted' ORDER BY agent_id) r`, on, off, idle)
-		if noted != "101:4:cluster-a:n101:0,102:4:cluster-a:n102:0,107:4:cluster-a:n107:0" {
+		if noted != "101:4:cluster-a:n101:0,102:4:cluster-a:n102:0,107:4:cluster-a:n107:0,110:4:cluster-a:n110:0" {
 			t.Errorf("noted for removal: %q", noted)
 		}
 		if got := wazuhRow(t, database, `SELECT CAST(COUNT(*) AS TEXT) FROM wazuh_adoptions WHERE device_id = $1`, dev("2")); got != "0" {
@@ -789,4 +803,52 @@ func TestLeavingOneOrganizationEndsItsRolloutRows(t *testing.T) {
 			t.Errorf("rows of the organization the device stays in: %s", got)
 		}
 	})
+}
+
+// The lifecycle statements on the imported alerts go through the index on
+// a device's alerts, on a server that holds 200,000 of them per
+// connection: the index is partial, so a statement must name its
+// condition.
+func TestLifecycleOfImportedAlertsUsesTheirIndex(t *testing.T) {
+	database := newTestDB(t)
+	for _, q := range []string{
+		`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
+		`CREATE TABLE IF NOT EXISTS wazuh_alerts (id INTEGER PRIMARY KEY, connection_id TEXT NOT NULL, last_ms INTEGER NOT NULL,
+			device_id TEXT NOT NULL DEFAULT '', org_id TEXT, org_scope INTEGER NOT NULL DEFAULT 0)`,
+		`CREATE INDEX IF NOT EXISTS idx_wazuh_alerts_device ON wazuh_alerts(device_id, last_ms) WHERE device_id <> ''`,
+	} {
+		if _, err := database.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checked := 0
+	for _, list := range [][]string{wazuhDeviceDeleted, wazuhDeviceRenamed, wazuhDeviceMoved, wazuhOrgDevicesMoved, wazuhDeviceFirstOrg, wazuhDeviceLeftOrg} {
+		for _, q := range list {
+			if !strings.HasPrefix(q, "DELETE FROM wazuh_alerts") && !strings.HasPrefix(q, "UPDATE wazuh_alerts") {
+				continue
+			}
+			checked++
+			args := []any{"a", "b"}[:usedParams(q)]
+			rows, err := database.db.Query(`EXPLAIN QUERY PLAN `+sqlitePlaceholders(q), args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan := ""
+			for rows.Next() {
+				var id, parent, unused int
+				var detail string
+				if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+					t.Fatal(err)
+				}
+				plan += detail + "; "
+			}
+			rows.Close()
+			if !strings.Contains(plan, "idx_wazuh_alerts_device") {
+				t.Errorf("%s\n  reads every alert: %s", q, plan)
+			}
+		}
+	}
+	if checked != 8 {
+		t.Errorf("%d statements on wazuh_alerts, want 8", checked)
+	}
 }

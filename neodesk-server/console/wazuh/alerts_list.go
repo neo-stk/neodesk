@@ -123,40 +123,11 @@ func (s *Service) AlertImportOf(ctx context.Context, c *Connection) (*AlertImpor
 	}
 	out.Pending = int64(n)
 	current := cur != nil && cur.Feed == feed
-	block, err := s.readBlock(ctx, c)
-	if err != nil {
+	if out.State, out.Reason, err = s.readerState(ctx, c, st, sync, cur, current, out.Pending); err != nil {
 		return nil, err
 	}
-	switch {
-	case !c.Sync.Alerts || !c.Enabled:
-		out.State = "off"
-	case !hasIndexerLogin(c):
-		out.State, out.Reason = "no_indexer", noIndexerForAlerts
-	case c.Scope == ScopeOrganization && !c.Sync.Agents:
-		out.State, out.Reason = "no_agents", noAgentsForAlerts
-	case c.Scope == ScopeOrganization && c.AgentGroup == "" && !c.WholeManager:
-		out.State, out.Reason = "no_group", noGroupForAlerts
-	case block == noManagerName:
-		out.State, out.Reason = "no_manager", block
-	case block == noAgentSync:
-		out.State, out.Reason = "waiting_agents", block
-	case !current || sync.LastRunMS == 0:
-		out.State = "waiting"
-	case cur.Stalled != "":
-		out.State, out.Reason, out.StalledSince = "stalled", cur.Stalled, httpx.MilliTime(cur.StalledMS)
-	case out.Pending >= int64(maxPendingAlerts):
-		out.State, out.Reason = "raising", "More alerts wait for the alert rules than the reader lets wait; it reads again once they are raised."
-	case sync.Error != "":
-		out.State, out.Reason = "failing", sync.Error
-	case rereadLag(s.o.Now().UnixMilli(), cur) > float64(st.ReachMinutes*60):
-		out.State, out.Reason = "rereading", "The sweep that rereads for alerts the indexer took in late runs longer than the reach: what comes late is read, with that delay."
-		if !sync.Complete {
-			out.Reason += " The reader is also behind with new alerts."
-		}
-	case !sync.Complete:
-		out.State, out.Reason = "behind", "The indexer has more alerts than the reader's share of the request budget reads in one poll; it catches up when they slow down."
-	default:
-		out.State = "ok"
+	if out.State == "stalled" {
+		out.StalledSince = httpx.MilliTime(cur.StalledMS)
 	}
 	if current {
 		out.StartAt, out.LiveAt, out.ReadUpToAt = httpx.MilliTime(cur.StartMS), httpx.MilliTime(cur.LiveMS), httpx.MilliTime(cur.Pos.TimeMS)
@@ -176,6 +147,85 @@ func (s *Service) AlertImportOf(ctx context.Context, c *Connection) (*AlertImpor
 		out.AlertWork = work
 	}
 	return out, nil
+}
+
+// ReaderStates are the states readerState answers.
+var ReaderStates = []string{"off", "no_indexer", "no_agents", "no_group", "no_manager", "waiting_agents", "waiting", "ok", "behind",
+	"rereading", "raising", "stalled", "failing"}
+
+// readerState is the state of a connection's alert reader (AlertImport's
+// State and Reason) from its settings, its last poll, its cursor (current:
+// of the current feed) and how many rows wait for the rules.
+func (s *Service) readerState(ctx context.Context, c *Connection, st AlertSettings, sync SyncState, cur *cursor, current bool, pending int64) (state, reason string, err error) {
+	switch {
+	case !c.Sync.Alerts || !c.Enabled:
+		return "off", "", nil
+	case !hasIndexerLogin(c):
+		return "no_indexer", noIndexerForAlerts, nil
+	case c.Scope == ScopeOrganization && !c.Sync.Agents:
+		return "no_agents", noAgentsForAlerts, nil
+	case c.Scope == ScopeOrganization && c.AgentGroup == "" && !c.WholeManager:
+		return "no_group", noGroupForAlerts, nil
+	}
+	block, err := s.readBlock(ctx, c)
+	if err != nil {
+		return "", "", err
+	}
+	switch {
+	case block == noManagerName:
+		return "no_manager", block, nil
+	case block == noAgentSync:
+		return "waiting_agents", block, nil
+	case !current || sync.LastRunMS == 0:
+		return "waiting", "", nil
+	case cur.Stalled != "":
+		return "stalled", cur.Stalled, nil
+	case pending >= int64(maxPendingAlerts):
+		return "raising", "More alerts wait for the alert rules than the reader lets wait; it reads again once they are raised.", nil
+	case sync.Error != "":
+		return "failing", sync.Error, nil
+	case rereadLag(s.o.Now().UnixMilli(), cur) > float64(st.ReachMinutes*60):
+		reason = "The sweep that rereads for alerts the indexer took in late runs longer than the reach: what comes late is read, with that delay."
+		if !sync.Complete {
+			reason += " The reader is also behind with new alerts."
+		}
+		return "rereading", reason, nil
+	case !sync.Complete:
+		return "behind", "The indexer has more alerts than the reader's share of the request budget reads in one poll; it catches up when they slow down.", nil
+	}
+	return "ok", "", nil
+}
+
+// readerStates are the reader's state of every connection, for the
+// metrics; a connection whose state can't be read is left out.
+func (s *Service) readerStates(ctx context.Context) map[string]string {
+	conns, err := listConnections(ctx, s.o.DB)
+	if err != nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, c := range conns {
+		st, feed, err := s.alertSettings(ctx, s.o.DB, c.ID)
+		if err != nil {
+			continue
+		}
+		sync, err := s.SyncStateOf(ctx, c.ID, SyncAlerts)
+		if err != nil {
+			continue
+		}
+		cur, err := loadCursor(ctx, s.o.DB, c.ID)
+		if err != nil {
+			continue
+		}
+		pending, err := pendingAlerts(ctx, s.o.DB, c.ID)
+		if err != nil {
+			continue
+		}
+		if state, _, err := s.readerState(ctx, c, st, sync, cur, cur != nil && cur.Feed == feed, int64(pending)); err == nil {
+			out[c.ID] = state
+		}
+	}
+	return out
 }
 
 var shapeNames = map[AlertShape]string{AlertFull: "full", AlertLight: "light", AlertKeyOnly: "key_only"}
@@ -308,32 +358,34 @@ const MaxAlertList = 200
 
 // AlertView is an imported alert as the routes answer it.
 type AlertView struct {
-	ID             int64           `json:"id"`
-	ConnectionID   string          `json:"connection_id"`
-	ConnectionName string          `json:"connection_name"`
-	Manager        string          `json:"manager"`
-	AlertID        string          `json:"alert_id"`
-	OccurredAt     httpx.MilliTime `json:"occurred_at"`
-	FirstAt        httpx.MilliTime `json:"first_at"`
-	LastAt         httpx.MilliTime `json:"last_at"`
-	Count          int64           `json:"alert_count"`
-	ImportedAt     httpx.MilliTime `json:"imported_at"`
-	Live           bool            `json:"live"`
-	Late           bool            `json:"late"`
-	CurrentFeed    bool            `json:"current_feed"`
-	AgentID        string          `json:"agent_id"`
-	AgentName      string          `json:"agent_name"`
-	DeviceID       string          `json:"device_id"`
-	OrgID          string          `json:"org_id"`
-	Level          int             `json:"level"`
-	RuleID         string          `json:"rule_id"`
-	Description    string          `json:"description"`
-	Groups         []string        `json:"groups"`
-	MITRE          []string        `json:"mitre_ids"`
-	Data           json.RawMessage `json:"data"`
-	AboutNeoDesk   bool            `json:"about_neodesk"`
-	OwnEvent       bool            `json:"own_event"`
-	HiddenCount    int             `json:"hidden_count"`
+	ID             int64  `json:"id"`
+	ConnectionID   string `json:"connection_id"`
+	ConnectionName string `json:"connection_name"`
+	// DashboardURL is the connection's dashboard address, "" for none
+	DashboardURL string          `json:"dashboard_url"`
+	Manager      string          `json:"manager"`
+	AlertID      string          `json:"alert_id"`
+	OccurredAt   httpx.MilliTime `json:"occurred_at"`
+	FirstAt      httpx.MilliTime `json:"first_at"`
+	LastAt       httpx.MilliTime `json:"last_at"`
+	Count        int64           `json:"alert_count"`
+	ImportedAt   httpx.MilliTime `json:"imported_at"`
+	Live         bool            `json:"live"`
+	Late         bool            `json:"late"`
+	CurrentFeed  bool            `json:"current_feed"`
+	AgentID      string          `json:"agent_id"`
+	AgentName    string          `json:"agent_name"`
+	DeviceID     string          `json:"device_id"`
+	OrgID        string          `json:"org_id"`
+	Level        int             `json:"level"`
+	RuleID       string          `json:"rule_id"`
+	Description  string          `json:"description"`
+	Groups       []string        `json:"groups"`
+	MITRE        []string        `json:"mitre_ids"`
+	Data         json.RawMessage `json:"data"`
+	AboutNeoDesk bool            `json:"about_neodesk"`
+	OwnEvent     bool            `json:"own_event"`
+	HiddenCount  int             `json:"hidden_count"`
 	// RaiseState is none, pending, done, unfit or expired.
 	RaiseState string `json:"raise_state"`
 	// HeldBack names the rule whose cooldown held the row back, null when
@@ -399,7 +451,7 @@ func (s *Service) Alerts(ctx context.Context, f AlertFilter) (*AlertList, error)
 		add(`a.connection_id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, ids...)
 	}
 	if f.DeviceID != "" {
-		add(`a.device_id = ?`, f.DeviceID)
+		add(`a.device_id = ? AND a.device_id <> ''`, f.DeviceID)
 	}
 	if f.MinLevel > 0 {
 		add(`a.level >= ?`, f.MinLevel)
@@ -438,20 +490,21 @@ func (s *Service) Alerts(ctx context.Context, f AlertFilter) (*AlertList, error)
 		return nil, err
 	}
 	cols := "a." + strings.ReplaceAll(strings.ReplaceAll(alertColumns, "\n\t", " "), ", ", ", a.")
-	rows, err := s.o.DB.Query(ctx, `SELECT `+cols+`, c.name, c.alert_feed`+from+` ORDER BY a.last_ms DESC, a.id DESC LIMIT ? OFFSET ?`,
+	rows, err := s.o.DB.Query(ctx, `SELECT `+cols+`, c.name, c.dashboard_url, c.alert_feed`+from+` ORDER BY a.last_ms DESC, a.id DESC LIMIT ? OFFSET ?`,
 		append(args, f.Limit, f.Offset)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var name string
+		var name, dashboard string
 		var feed int64
-		a, err := scanAlert(extraScanner{rows, []any{&name, &feed}})
+		a, err := scanAlert(extraScanner{rows, []any{&name, &dashboard, &feed}})
 		if err != nil {
 			return nil, err
 		}
 		v := alertView(a, name)
+		v.DashboardURL = dashboard
 		v.CurrentFeed = a.Feed == feed
 		out.Alerts = append(out.Alerts, v)
 	}

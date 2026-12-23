@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/tenant"
 )
 
@@ -165,7 +164,7 @@ func makeBackfillPlan(p *ownershipPreview, state tenantOwnershipState, review ow
 			}
 			if f.Disposition == ownershipDirect {
 				role := orgRoles[f.ID]
-				member(f, f.OrganizationID, principal, organizationRolePrefix+role, organizationPermissions(role))
+				member(f, f.OrganizationID, principal, organizationRolePrefix+role, nil)
 				if linked != "" {
 					installationRole(f, f.OrganizationID, principal, linked)
 				}
@@ -275,20 +274,6 @@ func legacyRoleHolds(role, permission string, overrides map[string]map[string]bo
 		return granted
 	}
 	return auth.RoleHasPermission(role, permission)
-}
-
-// organizationPermissions are what an organization role adds today: owners
-// and admins manage the members and invitations, operators read the member
-// list. Device rights come from the installation role.
-func organizationPermissions(role string) []string {
-	switch role {
-	case db.OrgRoleOwner, db.OrgRoleAdmin:
-		return []string{auth.PermUserView, auth.PermOrgManageUsers}
-	case db.OrgRoleOperator:
-		return []string{auth.PermUserView}
-	default:
-		return nil
-	}
 }
 
 func checkReviewer(accounts map[string]backfillAccount, id string) error {

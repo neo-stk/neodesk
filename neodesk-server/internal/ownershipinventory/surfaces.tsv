@@ -440,6 +440,7 @@ console-http	GET /api/integrations/wazuh/connections/{id}/agents	console/routes/
 console-http	GET /api/integrations/wazuh/connections/{id}/agents/{agent}	console/routes/wazuh/agents.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/alert-import	console/routes/wazuh/alerts.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/coverage	console/routes/wazuh/agents.go	tenant-resource
+console-http	GET /api/integrations/wazuh/connections/{id}/devices-without-agent	console/routes/wazuh/agents.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/events	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/events/deliveries	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/events/deliveries/{deliveryId}	console/routes/wazuh/routes.go	tenant-resource
@@ -449,6 +450,7 @@ console-http	GET /api/integrations/wazuh/connections/{id}/rollout	console/routes
 console-http	GET /api/integrations/wazuh/connections/{id}/rollout/devices	console/routes/wazuh/rollout.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/sca-policy	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections/{id}/suggestions	console/routes/wazuh/agents.go	tenant-resource
+console-http	GET /api/integrations/wazuh/coverage	console/routes/wazuh/agents.go	device
 console-http	GET /api/integrations/wazuh/most-vulnerable	console/routes/wazuh/state.go	device
 console-http	GET /api/integrations/wazuh/roles	console/routes/wazuh/routes.go	tenant-resource
 console-http	GET /api/inventory	console/routes/inventory/routes.go	device
@@ -968,6 +970,7 @@ console-http	POST /api/integrations/wazuh/connections/{id}/alert-import/poll	con
 console-http	POST /api/integrations/wazuh/connections/{id}/events/test	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/fields	console/routes/wazuh/agents.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/pack/install	console/routes/wazuh/routes.go	tenant-resource
+console-http	POST /api/integrations/wazuh/connections/{id}/pack/loaded	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/pack/uninstall	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/rollout/dry-run	console/routes/wazuh/rollout.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/rollout/resume	console/routes/wazuh/rollout.go	tenant-resource
@@ -1207,6 +1210,7 @@ console-http	POST /register-request	console/routes/registration/routes.go	creden
 console-http	POST /scim/v2/Groups	console/routes/scim/routes.go	tenant-resource
 console-http	POST /scim/v2/Users	console/routes/scim/routes.go	tenant-resource
 console-http	PUT /api/accessibility	console/routes/accessibility/routes.go	tenant-resource
+console-http	PUT /api/panel/org/{id}/members/{userId}/role	console/routes/organizations/routes.go	organization
 console-http	PUT /api/address-books/{guid}/members	console/routes/addressbooks/routes.go	tenant-resource
 console-http	PUT /api/automation/response/fence	console/routes/automation/routes.go	tenant-resource
 console-http	PUT /api/automation/rules/{id}/quiet-hours	console/routes/automation/routes.go	tenant-resource
@@ -1640,6 +1644,7 @@ direct-http	POST /api/org/login	api/org_handlers	organization
 direct-http	POST /api/org/{id}/devices	api/org_handlers	organization
 direct-http	POST /api/org/{id}/invite	api/org_handlers	organization
 direct-http	POST /api/org/{id}/members	api/org_handlers	organization
+direct-http	PUT /api/org/{id}/members/{userId}/role	api/org_handlers	organization
 direct-http	POST /api/org/{id}/users	api/org_handlers	organization
 direct-http	POST /api/pairing/codes	api/pairing_handlers	credential
 direct-http	POST /api/pairing/config	api/pairing_handlers	credential

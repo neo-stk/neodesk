@@ -216,6 +216,28 @@ func Count(ctx context.Context, db *store.DB, userID int64) (int, error) {
 	return n, nil
 }
 
+// PasswordlessAccounts returns the accounts with a passkey that signs in
+// without a password.
+func (s *Store) PasswordlessAccounts(ctx context.Context) ([]int64, error) {
+	rows, err := s.db.Query(ctx, `SELECT DISTINCT user_id FROM passkey_credentials WHERE passwordless <> 0`)
+	if missingTable(s.db, err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("passkeys: passwordless accounts: %w", err)
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // Counts returns the number of passkeys of every account that has one.
 func (s *Store) Counts(ctx context.Context) (map[int64]int, error) {
 	out := map[int64]int{}

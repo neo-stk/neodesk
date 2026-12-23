@@ -123,12 +123,28 @@
 			error = err instanceof Error ? err.message : t('errors.server_error');
 			return false;
 		}
-		if (p.error) {
-			error = t(`wazuh_rollout.error_${p.error}`);
+		const removal = body.remove_on_delete === true && !rollout?.remove_on_delete;
+		const title = t(`wazuh_rollout.confirm_${ask}_title`);
+		const confirmLabel = ask === 'on' ? t('wazuh_rollout.switch_on') : t('actions.save');
+		const danger = ask === 'remove_on_delete' || removal;
+		// The one the server refuses
+		if (ask === 'on' && p.error === 'agents_sync_off') {
+			error = t('wazuh_rollout.error_agents_sync_off');
 			return false;
 		}
+		// No numbers now (Wazuh doesn't answer, the connection is off): the
+		// server takes the change all the same
+		if (p.error)
+			return confirm({
+				title,
+				message: t('wazuh_rollout.confirm_uncounted', {
+					scope: scopeText(body),
+					reason: t(`wazuh_rollout.error_${p.error}`)
+				}),
+				confirmLabel,
+				danger
+			});
 		const n = planNumbers(p);
-		const removal = body.remove_on_delete === true && !rollout?.remove_on_delete;
 		const removalText = t('wazuh_rollout.confirm_remove_on_delete', { count: formatNumber(n.inScope) });
 		let message =
 			ask === 'remove_on_delete'
@@ -141,7 +157,7 @@
 		if (n.outOfScope > 0)
 			message += ' ' + t('wazuh_rollout.confirm_out_of_scope', { count: formatNumber(n.outOfScope) });
 		return confirm({
-			title: t(`wazuh_rollout.confirm_${ask}_title`),
+			title,
 			message,
 			items: n.reasons.map((r) =>
 				t('wazuh_rollout.reason_count', {
@@ -150,8 +166,8 @@
 				})
 			),
 			after: removal && ask !== 'remove_on_delete' ? removalText : undefined,
-			confirmLabel: ask === 'on' ? t('wazuh_rollout.switch_on') : t('actions.save'),
-			danger: ask === 'remove_on_delete' || removal
+			confirmLabel,
+			danger
 		});
 	}
 
@@ -210,7 +226,10 @@
 		{ value: 'group' as const, label: t('wazuh_rollout.scope_group') }
 	]);
 	const counted = $derived(rolloutStates.filter((state) => (rollout?.counts[state] ?? 0) > 0));
-	const devicesHref = (state: string) => link(`/devices?wazuhRollout=${encodeURIComponent(state)}`);
+	const devicesHref = (state: string) =>
+		link(
+			`/devices?wazuhRollout=${encodeURIComponent(state)}&wazuhConnection=${encodeURIComponent(connection.id)}`
+		);
 </script>
 
 <FormSection title={t('wazuh_rollout.title')} id="wazuh-rollout">
@@ -245,7 +264,7 @@
 				</div>
 			{/if}
 		{/if}
-		{#if counted.length}
+		{#if counted.length && rollout.state !== 'off'}
 			<ul class="counts">
 				{#each counted as state (state)}
 					<li>

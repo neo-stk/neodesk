@@ -11,9 +11,10 @@ import (
 )
 
 // Device fields a connection keeps (B6). On request a connection makes
-// two device fields and writes them after every agent sync, as the
+// three device fields and writes them after every agent sync, as the
 // server: Wazuh agent (a choice: Active, Disconnected, Pending, Never
-// connected, No agent) and Wazuh agent version (text). They belong to the
+// connected, No agent), Wazuh agent version (text) and Wazuh agent
+// outdated (yes for an agent older than its manager). They belong to the
 // connection's scope: fields of the server for a connection of the
 // server, of the organization for one of an organization. Each carries
 // the mark kept_by "wazuh:<connection id>": while the connection keeps
@@ -41,8 +42,9 @@ import (
 
 // Keys of the kept fields.
 const (
-	FieldAgent        = "wazuh_agent"
-	FieldAgentVersion = "wazuh_agent_version"
+	FieldAgent         = "wazuh_agent"
+	FieldAgentVersion  = "wazuh_agent_version"
+	FieldAgentOutdated = "wazuh_agent_outdated"
 )
 
 // Choices of the Wazuh agent field, by agent state; NoAgent for a device
@@ -56,7 +58,7 @@ var agentChoices = []struct{ state, label string }{
 }
 
 // KeptFields are the keys of the fields a connection keeps.
-var KeptFields = []string{FieldAgent, FieldAgentVersion, FieldCriticalVulnerabilities, FieldHighVulnerabilities, FieldSCAScore, FieldSerialNumber}
+var KeptFields = []string{FieldAgent, FieldAgentVersion, FieldAgentOutdated, FieldCriticalVulnerabilities, FieldHighVulnerabilities, FieldSCAScore, FieldSerialNumber}
 
 const keeperPrefix = "wazuh:"
 
@@ -96,7 +98,7 @@ type FieldsView struct {
 func (s *Service) ActivePresetFields(ctx context.Context, visible []*devicefields.Field, agentPresets bool) ([]*devicefields.Field, error) {
 	var candidates []*devicefields.Field
 	for _, f := range visible {
-		if (f.Key == FieldCriticalVulnerabilities || (agentPresets && f.Key == FieldAgent)) && strings.HasPrefix(f.KeptBy, keeperPrefix) {
+		if (f.Key == FieldCriticalVulnerabilities || (agentPresets && (f.Key == FieldAgent || f.Key == FieldAgentOutdated))) && strings.HasPrefix(f.KeptBy, keeperPrefix) {
 			candidates = append(candidates, f)
 		}
 	}
@@ -121,7 +123,7 @@ func (s *Service) ActivePresetFields(ctx context.Context, visible []*devicefield
 	}
 	var fields []*devicefields.Field
 	for _, f := range candidates {
-		if vulnerabilities, ok := active[f.KeptBy]; ok && (f.Key == FieldAgent || vulnerabilities) {
+		if vulnerabilities, ok := active[f.KeptBy]; ok && (f.Key != FieldCriticalVulnerabilities || vulnerabilities) {
 			fields = append(fields, f)
 		}
 	}
@@ -162,7 +164,7 @@ func (s *Service) KeepFields(ctx context.Context, connID string) (*FieldsView, e
 }
 
 // KeepSelectedFields takes up a set of keys atomically. An omitted
-// selection keeps the two original agent fields for existing callers.
+// selection keeps the agent's fields.
 func (s *Service) KeepSelectedFields(ctx context.Context, connID string, keys []string) (*FieldsView, error) {
 	return s.EditKeptFields(ctx, connID, keys, nil, nil)
 }
@@ -177,7 +179,7 @@ func (s *Service) EditKeptFields(ctx context.Context, connID string, keys, relea
 		return nil, ErrNoFields
 	}
 	if keys == nil && expected == nil {
-		keys = []string{FieldAgent, FieldAgentVersion}
+		keys = []string{FieldAgent, FieldAgentVersion, FieldAgentOutdated}
 	}
 	if len(keys)+len(release) == 0 || len(keys)+len(release) > len(KeptFields) || (len(release) > 0 && expected == nil) {
 		return nil, invalid("keys", "Select one or more Wazuh device fields.")
@@ -188,7 +190,7 @@ func (s *Service) EditKeptFields(ctx context.Context, connID string, keys, relea
 		}
 	}
 	org := c.OrgID
-	specs := []devicefields.Input{agentFieldInput(org, keptHelp), versionFieldInput(org, keptHelp),
+	specs := []devicefields.Input{agentFieldInput(org, keptHelp), versionFieldInput(org, keptHelp), outdatedFieldInput(org, keptHelp),
 		keptStateInput(org, FieldCriticalVulnerabilities, "Critical vulnerabilities", devicefields.TypeNumber),
 		keptStateInput(org, FieldHighVulnerabilities, "High vulnerabilities", devicefields.TypeNumber),
 		keptStateInput(org, FieldSCAScore, "SCA score", devicefields.TypeNumber),
@@ -302,6 +304,11 @@ func versionFieldInput(org, help string) devicefields.Input {
 		Type: ptrTo(devicefields.TypeText), Help: ptrTo(help)}
 }
 
+func outdatedFieldInput(org, help string) devicefields.Input {
+	return devicefields.Input{OrgID: ptrTo(org), Key: ptrTo(FieldAgentOutdated), Label: ptrTo("Wazuh agent outdated"),
+		Type: ptrTo(devicefields.TypeYesNo), Help: ptrTo(help)}
+}
+
 // ReleaseFields stops keeping a connection's fields: their values are
 // cleared and the mark taken off, the definitions stay. It answers how
 // many fields were released.
@@ -340,7 +347,8 @@ type linkSeen struct {
 }
 
 // writeFields writes the kept fields of every device the connection
-// sees: its linked agent's state and version, or No agent, as the keeper
+// sees: its linked agent's state, version and whether it is older than the
+// manager, or No agent, as the keeper
 // (devicefields.WriteKept). The write holds only while the connection is
 // still the keeper with the agent sync on: a release, a switch-off or an
 // orphaned organization that commits first wins, and the write changes
@@ -385,6 +393,7 @@ func (s *Service) writeFields(ctx context.Context, c *Connection, run *syncRun) 
 			byDevice[a.DeviceID] = a
 		}
 	}
+	managerNum := s.managerVersion(ctx, c)
 	var sets []devicefields.Set
 	for _, f := range fields {
 		for id := range devices {
@@ -407,6 +416,10 @@ func (s *Service) writeFields(ctx context.Context, c *Connection, run *syncRun) 
 			case FieldAgentVersion:
 				if a != nil {
 					v = a.Version
+				}
+			case FieldAgentOutdated:
+				if a != nil && a.VersionNum > 0 && managerNum > 0 {
+					v = a.VersionNum < managerNum
 				}
 			default:
 				continue

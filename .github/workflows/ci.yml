@@ -845,13 +845,10 @@ jobs:
           name: test-server
           path: ${{ runner.temp }}/bin
 
-      # The update check asks GitHub; with the job's token it is not
-      # refused for the runner address's rate limit. The e2e instance keeps
-      # the product's default of several sessions per account (an empty
+      # The e2e instance keeps the product's default of several sessions per account (an empty
       # SESSION_MAX_PER_USER): sessions.spec.ts signs one account in twice
       - name: Start a test instance
         env:
-          UPDATE_GITHUB_TOKEN: ${{ github.token }}
           SESSION_MAX_PER_USER: ''
           # The viewer's specs connect to the mock device and skip without it
           ND_DEV_MOCK_REMOTE: '1'
@@ -1159,7 +1156,7 @@ jobs:
     if: needs.changes.outputs.wazuh == 'true'
     name: Wazuh cluster ${{ matrix.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -1182,7 +1179,7 @@ jobs:
         env:
           NEODESK_WAZUH_ENV: ${{ runner.temp }}/wazuh/env
           NEODESK_WAZUH_REQUIRED: '1'
-        run: go test -tags wazuhtesthooks ./console/routes/wazuh/ -run '^TestLivePackCluster$' -count=1 -v -timeout 10m
+        run: go test -tags wazuhtesthooks ./console/routes/wazuh/ -run '^TestLivePackCluster$' -count=1 -v -timeout 15m
 
       - name: Wazuh's logs
         if: failure()

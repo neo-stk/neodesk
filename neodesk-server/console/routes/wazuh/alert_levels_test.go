@@ -126,10 +126,22 @@ func TestAlertCountsByLevelFollowTheDeviceScope(t *testing.T) {
 		t.Errorf("operator without device.security_view: %d %s", res.Status, res.Body)
 	}
 
+	if _, err := w.DB.Exec(context.Background(), `UPDATE wazuh_connections SET dashboard_url = 'https://wazuh.example.org' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
 	var list core.AlertList
 	data(t, viewer.Do("GET", "/api/devices/PC3/wazuh/alerts?connection_id="+id, ""), &list)
 	if list.Total != 4 {
 		t.Errorf("the device's alerts of its connection: %d", list.Total)
+	}
+	for _, a := range list.Alerts {
+		if a.ConnectionID != "" || a.ConnectionName != "" || a.DashboardURL != "" {
+			t.Fatalf("an alert names the server's connection to an organization's account: %+v", a)
+		}
+	}
+	data(t, admin.Do("GET", "/api/devices/PC3/wazuh/alerts", ""), &list)
+	if len(list.Alerts) == 0 || list.Alerts[0].DashboardURL != "https://wazuh.example.org" {
+		t.Errorf("the server admin's alerts carry no dashboard address: %+v", list.Alerts)
 	}
 	data(t, viewer.Do("GET", "/api/devices/PC3/wazuh/alerts?connection_id=other", ""), &list)
 	if list.Total != 0 {

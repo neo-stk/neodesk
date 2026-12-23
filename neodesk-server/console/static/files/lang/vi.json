@@ -521,6 +521,7 @@
     "window_not_running": "Khung bảo trì không đang chạy",
     "you_cannot_add_one_these_people": "Bạn không thể thêm một trong những người này",
     "you_cannot_write_person": "Bạn không thể nhắn tin cho người đó",
+    "wazuh_pack_nothing_waits": "Không có thay đổi nào của gói nội dung đang chờ nạp trên cụm.",
     "detection_threshold_range": "{field} không phải là số nguyên trong phạm vi cho phép."
   },
   "api_tokens": {
@@ -1340,6 +1341,7 @@
     "value_too_late": "hỏi quá muộn",
     "value_via_console": "bảng điều khiển web",
     "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Đã thay đổi vai trò trong tổ chức",
     "action_security_detections_changed": "Đã thay đổi ngưỡng hoạt động bất thường"
   },
   "auditforward": {
@@ -3483,7 +3485,8 @@
     "type_text_hint": "Một dòng, tối đa {max} ký tự.",
     "type_yesno": "Có/không",
     "type_yesno_hint": "Có hoặc không.",
-    "values_saved": "Đã lưu giá trị trường."
+    "values_saved": "Đã lưu giá trị trường.",
+    "err_restricted_change": "Chỉ tài khoản thấy các trường thiết bị bị hạn chế mới có thể đổi kiểu hoặc danh sách của trường này, hoặc mở nó cho mọi người."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Quyền truy cập camera bị từ chối.",
@@ -7003,7 +7006,14 @@
     "users": "Người dùng",
     "users_count_one": "{count} người dùng",
     "users_count_other": "{count} người dùng",
-    "value": "Giá trị"
+    "value": "Giá trị",
+    "make_admin": "Đặt làm quản trị viên tổ chức",
+    "make_admin_message": "Sau đó {name} có thể định nghĩa các trường thiết bị của tổ chức này và đọc lời mời của tổ chức qua API máy chủ.",
+    "remove_admin": "Gỡ quyền quản trị viên",
+    "admin_added": "{name} hiện là quản trị viên tổ chức.",
+    "admin_removed": "{name} không còn là quản trị viên tổ chức.",
+    "admin_tag": "Quản trị viên tổ chức",
+    "admin_failed": "Không thể thay đổi."
   },
   "pagination": {
     "label": "Trang",
@@ -12641,7 +12651,8 @@
     "unlink_help": "Liên kết bị gỡ bỏ. NeoDesk ngừng đề xuất cặp này và từ chối đúng bằng chứng đó do thiết bị hoặc NeoDesk cung cấp cho đến khi bằng chứng thay đổi. Các trường Wazuh được duy trì cho thiết bị sẽ được xóa giá trị muộn nhất vào lần đồng bộ tiếp theo.",
     "unlink_named": "Gỡ liên kết của {agent}",
     "unlink_title": "Hủy liên kết {name} khỏi thiết bị của nó?",
-    "unlinked": "Không liên kết"
+    "unlinked": "Không liên kết",
+    "preset_outdated": "Tác nhân Wazuh lỗi thời"
   },
   "wazuh_alerts": {
     "about_neodesk": "Về sự kiện NeoDesk",
@@ -12809,7 +12820,6 @@
     "needs_setup": "Hãy dùng lại “Tạo người dùng Wazuh” cho kết nối này: NeoDesk cần quyền trong Wazuh cho các tệp mới hơn của gói.",
     "restored": "NeoDesk đã khôi phục các tệp quy tắc và bộ giải mã trước đó.",
     "run_details": "Chi tiết thao tác với gói",
-    "script_docs": "Hướng dẫn cài đặt bằng tập lệnh",
     "stage_baseline": "Đang kiểm tra cấu hình hiện tại",
     "stage_declare": "Đang kiểm tra khai báo danh sách",
     "stage_load": "Đang nạp quy tắc đã thay đổi",
@@ -12828,7 +12838,7 @@
     "stage_waiting": "Đang chờ",
     "stage_waiting_for_you": "Đang chờ bạn xử lý",
     "stage_warnings": "Đang kiểm tra cảnh báo của trình quản lý",
-    "state_cluster": "Cài đặt gói thủ công trên nút chính của cụm Wazuh.",
+    "state_cluster": "Các tệp đã có trên cụm Wazuh. Tải lại hoặc khởi động lại từng nút để nạp thay đổi.",
     "state_failed": "Thao tác với gói thất bại.",
     "state_installed": "Đã cài đặt gói phiên bản {version}.",
     "state_not_installed": "Gói chưa được cài đặt.",
@@ -12840,7 +12850,13 @@
     "state_running": "Đang thực hiện thao tác với gói.",
     "state_unchanged": "Gói phiên bản {version} đã được cài đặt từ trước.",
     "state_update_available": "Đã cài đặt phiên bản {version}. Đã có phiên bản {shipped}.",
-    "title": "Gói nội dung Wazuh"
+    "title": "Gói nội dung Wazuh",
+    "confirm_load_cluster": "Sau khi thay đổi, hãy tự tải lại hoặc khởi động lại từng nút của cụm để nạp.",
+    "node_loaded": "Đã nạp",
+    "node_waiting": "Chưa khởi động lại",
+    "node_unknown": "Không rõ trạng thái",
+    "confirm_loaded": "Tất cả các nút đã nạp",
+    "declare_lists_node": "Thêm các dòng này vào phần ruleset của /var/ossec/etc/ossec.conf trên {node}, khởi động lại nút rồi cài đặt lại."
   },
   "wazuh_policy": {
     "download": "Tải chính sách",
@@ -12954,11 +12970,11 @@
     "error_account_gone": "Sẽ không có gì chạy: tài khoản dùng để chạy việc triển khai không còn tồn tại.",
     "error_account_no_fleet": "Sẽ không có gì chạy: tài khoản dùng để chạy việc triển khai không được quản lý thiết bị.",
     "error_account_no_reach": "Sẽ không có gì chạy: tài khoản dùng để chạy việc triển khai không phải là thành viên của tổ chức của kết nối.",
-    "error_agents_sync_off": "Lần chạy gần nhất không làm gì: đồng bộ agent của kết nối đang tắt.",
-    "error_connection_off": "Lần chạy gần nhất không làm gì: kết nối đang tắt.",
-    "error_no_fleet": "Lần chạy gần nhất không làm gì: máy chủ này không thể gửi tác vụ đến thiết bị.",
-    "error_version_above_manager": "Lần chạy gần nhất không làm gì: phiên bản mới hơn của manager.",
-    "error_wazuh_failed": "Lần chạy gần nhất không làm gì: không kết nối được với Wazuh.",
+    "error_agents_sync_off": "Không thiết bị nào nhận tác vụ: đồng bộ agent của kết nối đang tắt.",
+    "error_connection_off": "Không thiết bị nào nhận tác vụ: kết nối đang tắt.",
+    "error_no_fleet": "Không thiết bị nào nhận tác vụ: máy chủ này không thể gửi tác vụ đến thiết bị.",
+    "error_version_above_manager": "Không thiết bị nào nhận tác vụ: phiên bản mới hơn của manager.",
+    "error_wazuh_failed": "Không thiết bị nào nhận tác vụ: không kết nối được với Wazuh.",
     "filter": "Triển khai agent",
     "groups": "Nhóm Wazuh",
     "groups_hint": "Agent mới vào các nhóm này, phân cách bằng dấu phẩy. Mỗi nhóm phải có sẵn trong Wazuh.",
@@ -13030,7 +13046,8 @@
     "version_hint": "Để trống: phiên bản của manager. Không bao giờ mới hơn của manager.",
     "wait_backoff": "Đang chờ sau một lần cài đặt thất bại, tới {time}.",
     "wait_offline": "Đang chờ thiết bị trực tuyến.",
-    "wait_slots": "Đang chờ chỗ trống: mỗi lúc có 50 công việc agent chạy."
+    "wait_slots": "Đang chờ chỗ trống: mỗi lúc có 50 công việc agent chạy.",
+    "confirm_uncounted": "{scope}. {reason} Thay đổi có hiệu lực khi việc này được khắc phục."
   },
   "wazuh_state": {
     "apply_filters": "Áp dụng bộ lọc",

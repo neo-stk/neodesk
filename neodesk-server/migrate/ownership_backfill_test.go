@@ -93,8 +93,8 @@ func TestOwnershipBackfillResumeAndReconcile(t *testing.T) {
 		assert(`SELECT disposition FROM tenant_history_owners WHERE source = 'audit_log'`, "hold")
 		assert(`SELECT CAST(COUNT(*) AS TEXT) FROM tenant_history_owners WHERE owner_org_id IS NOT NULL`, "0")
 		// The operator keeps its installation rights in both organizations it
-		// belongs to; its organization admin role adds member management in
-		// org-b only, and no tenant role holds a platform operation
+		// belongs to; its organization admin role in org-b adds no
+		// permission, and no tenant role holds a platform operation
 		roles := func(org string) string {
 			t.Helper()
 			rows, err := sdb.Query(ctx, `SELECT a.role_id FROM tenant_role_assignments a
@@ -120,7 +120,7 @@ func TestOwnershipBackfillResumeAndReconcile(t *testing.T) {
 			t.Errorf("operator roles in org-b: %s", got)
 		}
 		assert(`SELECT CAST(COUNT(*) AS TEXT) FROM tenant_role_permissions WHERE role_id = 'legacy-installation:operator' AND permission = 'device.connect'`, "2")
-		assert(`SELECT CAST(COUNT(*) AS TEXT) FROM tenant_role_permissions WHERE role_id = 'legacy-organization:admin' AND permission = 'org.manage_users'`, "1")
+		assert(`SELECT CAST(COUNT(*) AS TEXT) FROM tenant_role_permissions WHERE role_id = 'legacy-organization:admin' AND permission <> 'org.view'`, "0")
 		assert(`SELECT CAST(COUNT(*) AS TEXT) FROM tenant_role_permissions WHERE permission IN ('server.config', 'org.create', 'metrics.view')`, "0")
 
 		exec(`INSERT INTO peers (id) VALUES ('since-preview')`)

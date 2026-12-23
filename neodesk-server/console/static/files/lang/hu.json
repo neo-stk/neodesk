@@ -521,6 +521,7 @@
     "window_not_running": "Az időablak nem fut",
     "you_cannot_add_one_these_people": "Az egyik személyt nem adhatod hozzá",
     "you_cannot_write_person": "Ennek a személynek nem írhatsz",
+    "wazuh_pack_nothing_waits": "A tartalomcsomagnak nincs fürtön betöltésre váró módosítása.",
     "detection_threshold_range": "A(z) {field} nem a tartományába eső egész szám."
   },
   "api_tokens": {
@@ -1340,6 +1341,7 @@
     "value_too_late": "túl későn kérdezett",
     "value_via_console": "a webkonzol",
     "value_via_desktop": "a NeoDesk Desktop",
+    "action_org_member_role_changed": "Szervezeti szerep módosítva",
     "action_security_detections_changed": "A szokatlan tevékenység küszöbértékei módosultak"
   },
   "auditforward": {
@@ -3483,7 +3485,8 @@
     "type_text_hint": "Egy sor, legfeljebb {max} karakter.",
     "type_yesno": "Igen/nem",
     "type_yesno_hint": "Igen vagy nem.",
-    "values_saved": "Mezőértékek mentve."
+    "values_saved": "Mezőértékek mentve.",
+    "err_restricted_change": "Csak olyan fiók módosíthatja a mező típusát vagy listáját, illetve nyithatja meg mindenkinek, amely látja a korlátozott eszközmezőket."
   },
   "dashboard": {
     "activate_companion_camera_denied": "A kameraengedély megtagadva.",
@@ -7003,7 +7006,14 @@
     "users": "Felhasználók",
     "users_count_one": "{count} felhasználó",
     "users_count_other": "{count} felhasználó",
-    "value": "Érték"
+    "value": "Érték",
+    "make_admin": "Legyen szervezeti rendszergazda",
+    "make_admin_message": "{name} ezután meghatározhatja a szervezet eszközmezőit, és a szerver API-n keresztül olvashatja a meghívóit.",
+    "remove_admin": "Rendszergazdai szerep elvétele",
+    "admin_added": "{name} mostantól szervezeti rendszergazda.",
+    "admin_removed": "{name} már nem szervezeti rendszergazda.",
+    "admin_tag": "Szervezeti rendszergazda",
+    "admin_failed": "Nem sikerült módosítani."
   },
   "pagination": {
     "label": "Oldalak",
@@ -12641,7 +12651,8 @@
     "unlink_help": "A kapcsolat megszűnik. A NeoDesk többé nem javasolja ezt a párost, és elutasítja az eszköztől vagy a NeoDesktől származó ugyanazon igazolást, amíg az meg nem változik. Az eszköz karbantartott Wazuh-mezői legkésőbb a következő szinkronizáláskor kiürülnek.",
     "unlink_named": "{agent} társításának megszüntetése",
     "unlink_title": "Leválasztja a {name}-t az eszközről?",
-    "unlinked": "Nincs összekapcsolva"
+    "unlinked": "Nincs összekapcsolva",
+    "preset_outdated": "A Wazuh-ügynök elavult"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk-eseményekről",
@@ -12809,7 +12820,6 @@
     "needs_setup": "Használja újra a(z) „Hozz létre Wazuh-felhasználókat” lehetőséget ennél a kapcsolatnál: a NeoDesknek jogosultságokra van szüksége a Wazuhban a csomag újabb fájljaihoz.",
     "restored": "A NeoDesk visszaállította a korábbi szabály- és dekóderfájlokat.",
     "run_details": "A csomagművelet részletei",
-    "script_docs": "Útmutató a szkriptes telepítéshez",
     "stage_baseline": "A jelenlegi konfiguráció ellenőrzése",
     "stage_declare": "Listadeklarációk ellenőrzése",
     "stage_load": "A módosított szabályok betöltése",
@@ -12828,7 +12838,7 @@
     "stage_waiting": "Várakozás",
     "stage_waiting_for_you": "Az Ön beavatkozására vár",
     "stage_warnings": "A kezelő figyelmeztetéseinek ellenőrzése",
-    "state_cluster": "Telepítse a csomagot kézzel a Wazuh-fürt elsődleges csomópontján.",
+    "state_cluster": "A fájlok a Wazuh-fürtön vannak. A módosítás betöltéséhez töltsd újra vagy indítsd újra az összes csomópontot.",
     "state_failed": "A csomagművelet sikertelen.",
     "state_installed": "A csomag telepített verziója {version}.",
     "state_not_installed": "A csomag nincs telepítve.",
@@ -12840,7 +12850,13 @@
     "state_running": "Csomagművelet van folyamatban.",
     "state_unchanged": "A csomag {version} verziója már telepítve van.",
     "state_update_available": "A telepített verzió száma {version}. A(z) {shipped} verzió elérhető.",
-    "title": "Wazuh-tartalomcsomag"
+    "title": "Wazuh-tartalomcsomag",
+    "confirm_load_cluster": "A módosítás után te magad töltsd újra vagy indítsd újra a fürt összes csomópontját, hogy betöltsék.",
+    "node_loaded": "Betöltve",
+    "node_waiting": "Még nem indult újra",
+    "node_unknown": "Állapot ismeretlen",
+    "confirm_loaded": "Minden csomópont betöltötte",
+    "declare_lists_node": "Add hozzá ezeket a sorokat a /var/ossec/etc/ossec.conf ruleset szakaszához itt: {node}, indítsd újra a csomópontot, majd telepítsd újra."
   },
   "wazuh_policy": {
     "download": "Szabályzat letöltése",
@@ -12954,11 +12970,11 @@
     "error_account_gone": "Semmi sem futna: a fiók, amellyel a telepítési terv fut, már nem létezik.",
     "error_account_no_fleet": "Semmi sem futna: a fiók, amellyel a telepítési terv fut, nem kezelhet eszközöket.",
     "error_account_no_reach": "Semmi sem futna: a fiók, amellyel a telepítési terv fut, nem tagja a kapcsolat szervezetének.",
-    "error_agents_sync_off": "Az utolsó futás nem csinált semmit: a kapcsolat ügynök-szinkronizálása ki van kapcsolva.",
-    "error_connection_off": "Az utolsó futás nem csinált semmit: a kapcsolat ki van kapcsolva.",
-    "error_no_fleet": "Az utolsó futás nem csinált semmit: ez a szerver nem tud feladatokat küldeni az eszközöknek.",
-    "error_version_above_manager": "Az utolsó futás nem csinált semmit: a verzió újabb a kezelőénél.",
-    "error_wazuh_failed": "Az utolsó futás nem csinált semmit: a Wazuh nem volt elérhető.",
+    "error_agents_sync_off": "Egyetlen eszköz sem kap feladatot: a kapcsolat ügynök-szinkronizálása ki van kapcsolva.",
+    "error_connection_off": "Egyetlen eszköz sem kap feladatot: a kapcsolat ki van kapcsolva.",
+    "error_no_fleet": "Egyetlen eszköz sem kap feladatot: ez a szerver nem tud feladatokat küldeni az eszközöknek.",
+    "error_version_above_manager": "Egyetlen eszköz sem kap feladatot: a verzió újabb a kezelőénél.",
+    "error_wazuh_failed": "Egyetlen eszköz sem kap feladatot: a Wazuh nem volt elérhető.",
     "filter": "Ügynök telepítése",
     "groups": "Wazuh-csoportok",
     "groups_hint": "Az új ügynökök ezekbe a csoportokba kerülnek, vesszővel elválasztva. Minden csoportnak léteznie kell a Wazuhban.",
@@ -13030,7 +13046,8 @@
     "version_hint": "Üres: a kezelő verziója. Soha nem újabb a kezelőénél.",
     "wait_backoff": "Egy sikertelen telepítés után vár eddig: {time}.",
     "wait_offline": "Vár, amíg az eszköz online lesz.",
-    "wait_slots": "Szabad helyre vár: egyszerre 50 ügynökfeladat fut."
+    "wait_slots": "Szabad helyre vár: egyszerre 50 ügynökfeladat fut.",
+    "confirm_uncounted": "{scope}. {reason} A módosítás akkor lép életbe, amikor ez megoldódott."
   },
   "wazuh_state": {
     "apply_filters": "Szűrők alkalmazása",

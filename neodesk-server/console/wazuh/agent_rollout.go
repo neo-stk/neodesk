@@ -1326,7 +1326,7 @@ func (s *Service) Enrolment(ctx context.Context, deviceID string, runID int64, r
 		return nil, EnrolmentWithdraw
 	}
 	if expires <= s.o.Now().UnixMilli() {
-		s.endJob(ctx, j.ConnectionID, deviceID, j.Ref, "not_picked_up", "The device did not take the task within a day.")
+		s.endJob(ctx, j.ConnectionID, deviceID, j.Ref, RunNotPickedUp, notPickedUpText)
 		return nil, EnrolmentWithdraw
 	}
 	key, err := s.o.Box.Open(sealKind, j.ConnectionID+"/"+deviceID, "enrolment_key", sealed)
@@ -1610,9 +1610,15 @@ var resultCodes = map[string]bool{"invalid_job": true, "unsupported_action": tru
 	"not_elevated": true, "unsupported_os": true, "file_changed": true, "block_changed": true, "rollback_failed": true, "unsupported_type": true, "support_agent_restricted": true, "interrupted": true,
 	"result_lost": true, "uninstall_failed": true, "agent_missing": true, "busy": true}
 
+// RunNotPickedUp is RunAnswered's status of a run that timed out before
+// its device started it: a device that sleeps, not a failed install.
+const RunNotPickedUp = "not_picked_up"
+
+const notPickedUpText = "The device did not take the task within a day."
+
 // RunAnswered takes a device's answer to its wazuh_agent run and the
 // run's end by a cancel or a timeout. status is the run's state after it
-// (db.FleetRun*). A success that names the agent and the fingerprint of
+// (db.FleetRun*, or RunNotPickedUp). A success that names the agent and the fingerprint of
 // the key NeoDesk issued confirms it: the key goes and the job is
 // installed. Every other end ends the job.
 func (s *Service) RunAnswered(ctx context.Context, deviceID string, runID int64, status string, result json.RawMessage) {
@@ -1642,6 +1648,8 @@ func (s *Service) RunAnswered(ctx context.Context, deviceID string, runID int64,
 		switch {
 		case status == "cancelled":
 			code, message = "cancelled", "The task was cancelled."
+		case status == RunNotPickedUp:
+			code, message = RunNotPickedUp, notPickedUpText
 		case status == "timeout":
 			code, message = "timeout", "The device did not finish the task in time."
 		case code == "":
@@ -1779,9 +1787,9 @@ func (s *Service) sweepJobs(ctx context.Context) {
 		case j.queueing() && now-j.RequestedMS >= queueLimit.Milliseconds():
 			s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, "queue_failed", "")
 		case now-j.RequestedMS >= jobCutoff.Milliseconds():
-			s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, "not_picked_up", "The device did not take the task within a day.")
+			s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, RunNotPickedUp, notPickedUpText)
 		case j.State == AgentInstalling && expires != 0 && expires <= now:
-			s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, "not_picked_up", "The device did not take the task within a day.")
+			s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, RunNotPickedUp, notPickedUpText)
 		default:
 			if problem := s.bindingProblem(ctx, j, nil); problem != "" {
 				s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, problem, "")

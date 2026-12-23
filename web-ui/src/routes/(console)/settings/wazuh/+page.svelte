@@ -8,7 +8,6 @@
 	import DevicesWithoutAgent from '#lib/integrations/wazuh/DevicesWithoutAgent.svelte';
 	import SuggestionsReview from '#lib/integrations/wazuh/SuggestionsReview.svelte';
 	import { agentFilters, agentsHref, agentSyncOn } from '#lib/integrations/wazuh/agents.ts';
-	import { canListScopedDevices } from '#lib/integrations/wazuh/scoped-devices.ts';
 	import { link } from '#lib/nav.ts';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -35,9 +34,7 @@
 	const choices = $derived(
 		wanted
 			? connections
-			: connections?.filter(
-					(item) => agentSyncOn(item) && (view !== 'devices' || canListScopedDevices(item, can))
-				)
+			: connections?.filter((item) => agentSyncOn(item) && (view !== 'devices' || can('device.view')))
 	);
 	const connection = $derived(wanted ? choices?.find((item) => item.id === wanted) : choices?.[0]);
 	const pageTitle = $derived(t('wazuh_agents.agents'));
@@ -109,7 +106,7 @@
 					aria-current={view === 'suggestions' && !device ? 'page' : undefined}
 					>{t('wazuh_agents.suggestions')}</a
 				>
-				{#if canListScopedDevices(connection, can)}<a
+				{#if can('device.view')}<a
 						href={link(agentsHref(connection.id, { view: 'devices' }))}
 						aria-current={view === 'devices' ? 'page' : undefined}
 						>{t('wazuh_agents.coverage_without_agent')}</a
@@ -119,7 +116,7 @@
 			{#key page.url.search}
 				{#if view === 'suggestions'}<SuggestionsReview {connection} {device} />
 				{:else if view === 'devices'}
-					{#if canListScopedDevices(connection, can)}<DevicesWithoutAgent {connection} />{:else}<States
+					{#if can('device.view')}<DevicesWithoutAgent {connection} />{:else}<States
 							message={t('errors.forbidden')}
 						/>{/if}
 				{:else}<AgentsList {connection} filters={agentFilters(params)} />{/if}

@@ -44,6 +44,8 @@ var v4Holders = map[string]string{
 	"packrun.go Service.newRun":           "same",
 	"packrecover.go Service.recoverRun":   "the recovery's run starts with readInfo too (TestPackRecoveryNeverWritesToWazuh5)",
 	"packstatus.go Service.PackStatus":    "reads only: whether the manager loaded the pack's files since its last write",
+	"packcluster.go changeLoaded":         "reads only: when each node's analysisd started, for a change a run wrote on Wazuh 4",
+	"packinstall.go loadedSince":          "same, for a single manager",
 	"event_sink.go Service.writeEventAPI": "refuses through eventAPIReason (Supported) before POST /events (TestEventWriterNeverPostsToWazuh5)",
 	"v5.go v5":                            "v5 signs in and reads the API's root through the base",
 }

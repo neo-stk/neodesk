@@ -180,6 +180,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	if mail := srv.Deps().Mail; mail != nil {
 		apiSrv.SetConsoleAddress(mail.PanelBaseURLFor)
 	}
+	apiSrv.SetConsoleSignIn(srv.SignInWithoutPassword)
 	// Fleet tasks and workflows run within the device scope of their
 	// account (#382); the scheduler waited for this
 	apiSrv.SetFleetScope(srv.FleetScope)
@@ -249,6 +250,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 			w.SetARProtected(nil)
 		}
 		apiSrv.SetConsoleAddress(nil)
+		apiSrv.SetConsoleSignIn(nil)
 		apiSrv.SetRelayEnded(nil)
 		apiSrv.SetDevicePasswordEvents(nil)
 		apiSrv.SetResponseAudit(nil)
@@ -434,7 +436,11 @@ func (j wazuhAgentJobs) RunAnswered(deviceID string, run api.WazuhAgentRun) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		j.w.RunAnswered(ctx, deviceID, run.RunID, run.Status, run.Result)
+		status := run.Status
+		if run.NotPickedUp {
+			status = wazuh.RunNotPickedUp
+		}
+		j.w.RunAnswered(ctx, deviceID, run.RunID, status, run.Result)
 	}()
 }
 

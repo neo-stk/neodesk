@@ -90,6 +90,26 @@ func (h *handlers) addMember(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// setMemberRole answers PUT /api/panel/org/{id}/members/{userId}/role with
+// {role: "admin" | "user"}: a member that is a console account becomes an
+// admin of the organization, or a plain member again. A member that had the
+// role already is not in the audit log.
+func (h *handlers) setMemberRole(w http.ResponseWriter, r *http.Request) {
+	target, err := orgItemPath("/members/", "userId", "userId")(r)
+	if err != nil {
+		invalid(w, r, err)
+		return
+	}
+	answer, ok := h.write(w, r, http.MethodPut, target+"/role", true)
+	if o, isObject := answer.(*goapi.Object); ok && isObject && o.Bool("changed") {
+		what := " is no longer an organization admin"
+		if o.Str("role") == "admin" {
+			what = " made an organization admin"
+		}
+		h.audit(r, "org_member_role_changed", "Organization "+h.named(r)+": account "+accountLabel(answer, r.PathValue("userId"))+what)
+	}
+}
+
 // saveSetting answers PUT /api/panel/org/{id}/settings with {key, value}.
 // The entry names the setting, not its value.
 func (h *handlers) saveSetting(w http.ResponseWriter, r *http.Request) {

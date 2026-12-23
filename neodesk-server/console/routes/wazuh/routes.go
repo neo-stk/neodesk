@@ -18,6 +18,7 @@
 //	GET    /api/integrations/wazuh/connections/{id}/pack           the content pack: shipped, installed, the run in work or the last one; ?live=true reads the files on the manager
 //	POST   /api/integrations/wazuh/connections/{id}/pack/install   start an install or update of the pack: 202 with the run
 //	POST   /api/integrations/wazuh/connections/{id}/pack/uninstall start the removal of the pack's rule and decoder files: 202 with the run
+//	POST   /api/integrations/wazuh/connections/{id}/pack/loaded    confirm that every node of a cluster loaded the change that waits
 //	GET    /api/integrations/wazuh/connections/{id}/sca-policy     the NeoDesk client's configuration-check policy as YAML, ?os=windows|linux&product=neodesk-desktop|neodesk-companion|neodesk-headless
 //
 // A run works in the server: its POST answers at once with the run's id,
@@ -81,6 +82,7 @@ func Register(d *kit.Deps) {
 	r.Get(base+"/{id}/pack", h.packStatus, d.RequireAuth, perm)
 	r.Post(base+"/{id}/pack/install", h.packInstall, d.RequireAuth, perm)
 	r.Post(base+"/{id}/pack/uninstall", h.packUninstall, d.RequireAuth, perm)
+	r.Post(base+"/{id}/pack/loaded", h.packLoaded, d.RequireAuth, perm)
 	r.Get(base+"/{id}/sca-policy", h.scaPolicy, d.RequireAuth, perm)
 	registerAgents(d, h)
 	registerState(d, h)
@@ -522,7 +524,7 @@ func (h *handlers) packStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, err := s.PackStatus(r.Context(), c.ID, r.URL.Query().Get("live") == "true")
-	if h.refused(w, r, err) {
+	if h.wazuhFailed(w, r, err) || h.refused(w, r, err) {
 		return
 	}
 	kit.OK(w, r, st)
@@ -608,6 +610,34 @@ func (h *handlers) packUninstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.JSON(w, r, http.StatusAccepted, map[string]any{"success": true, "data": run})
+}
+
+// packLoaded takes the admin's word that every node of a cluster loaded
+// the change that waits, and answers the pack's status.
+func (h *handlers) packLoaded(w http.ResponseWriter, r *http.Request) {
+	s, c, ok := h.connection(w, r)
+	if !ok || !h.noFields(w, r) || !h.mayChangeManager(w, r, s, c) {
+		return
+	}
+	change, err := s.ConfirmPackLoaded(r.Context(), c.ID)
+	if errors.Is(err, core.ErrNothingToLoad) {
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_pack_nothing_waits", nil), "pack_nothing_waits")
+		return
+	}
+	if h.refused(w, r, err) {
+		return
+	}
+	details := core.Label(c) + ": every node of the cluster loaded the change of run " + change.RunID + ", confirmed by hand"
+	if change.Operation == core.OpUninstall {
+		_ = h.d.LogAction(withConnRefs(r, c, ""), "wazuh_pack_uninstalled", details)
+	} else {
+		_ = h.d.LogAction(withConnRefs(r, c, ""), "wazuh_pack_installed", details)
+	}
+	st, err := s.PackStatus(r.Context(), c.ID, false)
+	if h.refused(w, r, err) {
+		return
+	}
+	kit.OK(w, r, st)
 }
 
 // sharedText answers a stored one-manager refusal in the request's

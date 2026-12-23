@@ -521,6 +521,7 @@
     "window_not_running": "Vinduet er ikke aktivt",
     "you_cannot_add_one_these_people": "Du kan ikke legge til en av disse personene",
     "you_cannot_write_person": "Du kan ikke skrive til den personen",
+    "wazuh_pack_nothing_waits": "Ingen endring av innholdspakken venter på å bli lastet på en klynge.",
     "detection_threshold_range": "{field} er ikke et heltall innenfor området sitt."
   },
   "api_tokens": {
@@ -1340,6 +1341,7 @@
     "value_too_late": "spurt for sent",
     "value_via_console": "nettkonsollen",
     "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Organisasjonsrolle endret",
     "action_security_detections_changed": "Terskler for uvanlig aktivitet endret"
   },
   "auditforward": {
@@ -3483,7 +3485,8 @@
     "type_text_hint": "Én linje, høyst {max} tegn.",
     "type_yesno": "Ja/nei",
     "type_yesno_hint": "Ja eller nei.",
-    "values_saved": "Feltverdiene er lagret."
+    "values_saved": "Feltverdiene er lagret.",
+    "err_restricted_change": "Bare en konto som ser begrensede enhetsfelt, kan endre typen eller listen til dette feltet, eller åpne det for alle."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Kameratilgang ble avslått.",
@@ -7003,7 +7006,14 @@
     "users": "Brukere",
     "users_count_one": "{count} bruker",
     "users_count_other": "{count} brukere",
-    "value": "Verdi"
+    "value": "Verdi",
+    "make_admin": "Gjør til organisasjonsadministrator",
+    "make_admin_message": "{name} kan da definere enhetsfeltene til organisasjonen og lese invitasjonene via server-API-et.",
+    "remove_admin": "Fjern som administrator",
+    "admin_added": "{name} er nå organisasjonsadministrator.",
+    "admin_removed": "{name} er ikke lenger organisasjonsadministrator.",
+    "admin_tag": "Organisasjonsadministrator",
+    "admin_failed": "Kunne ikke endres."
   },
   "pagination": {
     "label": "Sider",
@@ -12641,7 +12651,8 @@
     "unlink_help": "Koblingen fjernes. NeoDesk slutter å foreslå dette paret og avviser det samme beviset fra enheten eller NeoDesk til beviset endres. Enhetens vedlikeholdte Wazuh-felt tømmes senest ved neste synkronisering.",
     "unlink_named": "Fjern koblingen til {agent}",
     "unlink_title": "Vil du fjerne koblingen til {name} fra enheten?",
-    "unlinked": "Ikke koblet"
+    "unlinked": "Ikke koblet",
+    "preset_outdated": "Wazuh-agent utdatert"
   },
   "wazuh_alerts": {
     "about_neodesk": "Om NeoDesk-hendelser",
@@ -12809,7 +12820,6 @@
     "needs_setup": "Bruk «Opprett Wazuh-brukere» igjen for denne tilkoblingen: NeoDesk trenger tillatelser i Wazuh for pakkens nyere filer.",
     "restored": "NeoDesk gjenopprettet de forrige regel- og dekoderfilene.",
     "run_details": "Detaljer om pakkeoperasjonen",
-    "script_docs": "Veiledning for installasjon med skriptet",
     "stage_baseline": "Kontrollerer gjeldende konfigurasjon",
     "stage_declare": "Kontrollerer listedeklarasjonene",
     "stage_load": "Laster inn endrede regler",
@@ -12828,7 +12838,7 @@
     "stage_waiting": "Venter",
     "stage_waiting_for_you": "Venter på handling fra deg",
     "stage_warnings": "Kontrollerer managerens advarsler",
-    "state_cluster": "Installer pakken manuelt på hovednoden i Wazuh-klyngen.",
+    "state_cluster": "Filene er på Wazuh-klyngen. Last inn på nytt eller start hver node på nytt for å laste endringen.",
     "state_failed": "Pakkeoperasjonen mislyktes.",
     "state_installed": "Pakkeversjon {version} er installert.",
     "state_not_installed": "Pakken er ikke installert.",
@@ -12840,7 +12850,13 @@
     "state_running": "En pakkeoperasjon pågår.",
     "state_unchanged": "Pakkeversjon {version} er allerede installert.",
     "state_update_available": "Versjon {version} er installert. Versjon {shipped} er tilgjengelig.",
-    "title": "Innholdspakke for Wazuh"
+    "title": "Innholdspakke for Wazuh",
+    "confirm_load_cluster": "Etter endringen må du selv laste inn eller starte hver node i klyngen på nytt for å laste den.",
+    "node_loaded": "Lastet",
+    "node_waiting": "Ikke startet på nytt ennå",
+    "node_unknown": "Status ukjent",
+    "confirm_loaded": "Alle noder har lastet den",
+    "declare_lists_node": "Legg disse linjene til i ruleset-delen av /var/ossec/etc/ossec.conf på {node}, start noden på nytt, og installer igjen."
   },
   "wazuh_policy": {
     "download": "Last ned policy",
@@ -12954,11 +12970,11 @@
     "error_account_gone": "Ingenting ville kjøre: kontoen utrullingen kjører som, finnes ikke lenger.",
     "error_account_no_fleet": "Ingenting ville kjøre: kontoen utrullingen kjører som, kan ikke administrere enheter.",
     "error_account_no_reach": "Ingenting ville kjøre: kontoen utrullingen kjører som, er ikke medlem av tilkoblingens organisasjon.",
-    "error_agents_sync_off": "Siste kjøring gjorde ingenting: agentsynkroniseringen for tilkoblingen er slått av.",
-    "error_connection_off": "Siste kjøring gjorde ingenting: tilkoblingen er slått av.",
-    "error_no_fleet": "Siste kjøring gjorde ingenting: denne serveren kan ikke sende oppgaver til enheter.",
-    "error_version_above_manager": "Siste kjøring gjorde ingenting: versjonen er nyere enn managerens.",
-    "error_wazuh_failed": "Siste kjøring gjorde ingenting: Wazuh kunne ikke nås.",
+    "error_agents_sync_off": "Ingen enhet får en oppgave: agentsynkroniseringen for tilkoblingen er slått av.",
+    "error_connection_off": "Ingen enhet får en oppgave: tilkoblingen er slått av.",
+    "error_no_fleet": "Ingen enhet får en oppgave: denne serveren kan ikke sende oppgaver til enheter.",
+    "error_version_above_manager": "Ingen enhet får en oppgave: versjonen er nyere enn managerens.",
+    "error_wazuh_failed": "Ingen enhet får en oppgave: Wazuh kunne ikke nås.",
     "filter": "Utrulling av agent",
     "groups": "Wazuh-grupper",
     "groups_hint": "Nye agenter legges i disse gruppene, skilt med komma. Hver gruppe må finnes i Wazuh.",
@@ -13030,7 +13046,8 @@
     "version_hint": "Tom: managerens versjon. Aldri nyere enn managerens.",
     "wait_backoff": "Venter etter en mislykket installasjon, til {time}.",
     "wait_offline": "Venter på at enheten kommer på nett.",
-    "wait_slots": "Venter på en ledig plass: 50 agentjobber kjører om gangen."
+    "wait_slots": "Venter på en ledig plass: 50 agentjobber kjører om gangen.",
+    "confirm_uncounted": "{scope}. {reason} Endringen gjelder når det er løst."
   },
   "wazuh_state": {
     "apply_filters": "Bruk filtre",

@@ -515,6 +515,7 @@
     "window_not_running": "Het venster is niet actief",
     "you_cannot_add_one_these_people": "Je kunt een van deze personen niet toevoegen",
     "you_cannot_write_person": "Je kunt die persoon geen bericht sturen",
+    "wazuh_pack_nothing_waits": "Er wacht geen wijziging van het contentpakket om op een cluster te worden geladen.",
     "detection_threshold_range": "{field} is geen geheel getal binnen het bereik."
   },
   "api_tokens": {
@@ -1334,6 +1335,7 @@
     "value_too_late": "te laat gevraagd",
     "value_via_console": "de webconsole",
     "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Organisatierol gewijzigd",
     "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd"
   },
   "auditforward": {
@@ -3477,7 +3479,8 @@
     "type_text_hint": "Eén regel, maximaal {max} tekens.",
     "type_yesno": "Ja/nee",
     "type_yesno_hint": "Ja of nee.",
-    "values_saved": "Veldwaarden opgeslagen."
+    "values_saved": "Veldwaarden opgeslagen.",
+    "err_restricted_change": "Alleen een account dat beperkte apparaatvelden ziet, kan het type of de lijst van dit veld wijzigen of het voor iedereen openen."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Cameratoegang geweigerd.",
@@ -6997,7 +7000,14 @@
     "users": "Gebruikers",
     "users_count_one": "{count} gebruiker",
     "users_count_other": "{count} gebruikers",
-    "value": "Waarde"
+    "value": "Waarde",
+    "make_admin": "Organisatiebeheerder maken",
+    "make_admin_message": "{name} kan dan de apparaatvelden van deze organisatie vastleggen en de uitnodigingen lezen via de server-API.",
+    "remove_admin": "Verwijderen als beheerder",
+    "admin_added": "{name} is nu organisatiebeheerder.",
+    "admin_removed": "{name} is geen organisatiebeheerder meer.",
+    "admin_tag": "Organisatiebeheerder",
+    "admin_failed": "Wijzigen is niet gelukt."
   },
   "pagination": {
     "label": "Pagina's",
@@ -12635,7 +12645,8 @@
     "unlink_help": "De koppeling wordt verbroken. NeoDesk stelt dit paar niet meer voor en weigert hetzelfde bewijs van het apparaat of NeoDesk totdat het bewijs verandert. De bijgehouden Wazuh-velden van het apparaat worden uiterlijk bij de volgende synchronisatie leeggemaakt.",
     "unlink_named": "{agent} ontkoppelen",
     "unlink_title": "{name} ontkoppelen van zijn apparaat?",
-    "unlinked": "Ontkoppeld"
+    "unlinked": "Ontkoppeld",
+    "preset_outdated": "Wazuh-agent verouderd"
   },
   "wazuh_alerts": {
     "about_neodesk": "Over NeoDesk-gebeurtenissen",
@@ -12803,7 +12814,6 @@
     "needs_setup": "Gebruik „Maak Wazuh-gebruikers aan” opnieuw voor deze verbinding: NeoDesk heeft in Wazuh rechten nodig voor de nieuwere bestanden van het pakket.",
     "restored": "NeoDesk heeft de vorige regel- en decoderbestanden hersteld.",
     "run_details": "Details van de pakketbewerking",
-    "script_docs": "Installatie-instructies voor het script",
     "stage_baseline": "Huidige configuratie controleren",
     "stage_declare": "Lijstdeclaraties controleren",
     "stage_load": "Gewijzigde regels laden",
@@ -12822,7 +12832,7 @@
     "stage_waiting": "In afwachting",
     "stage_waiting_for_you": "Wacht op uw actie",
     "stage_warnings": "Waarschuwingen van de manager controleren",
-    "state_cluster": "Installeer het pakket handmatig op het hoofdknooppunt van het Wazuh-cluster.",
+    "state_cluster": "De bestanden staan op het Wazuh-cluster. Herlaad of herstart elke node om de wijziging te laden.",
     "state_failed": "De pakketbewerking is mislukt.",
     "state_installed": "Pakketversie {version} is geïnstalleerd.",
     "state_not_installed": "Het pakket is niet geïnstalleerd.",
@@ -12834,7 +12844,13 @@
     "state_running": "Er loopt een pakketbewerking.",
     "state_unchanged": "Pakketversie {version} is al geïnstalleerd.",
     "state_update_available": "Versie {version} is geïnstalleerd. Versie {shipped} is beschikbaar.",
-    "title": "Wazuh-inhoudspakket"
+    "title": "Wazuh-inhoudspakket",
+    "confirm_load_cluster": "Herlaad of herstart na de wijziging zelf elke node van het cluster om die te laden.",
+    "node_loaded": "Geladen",
+    "node_waiting": "Nog niet herstart",
+    "node_unknown": "Status onbekend",
+    "confirm_loaded": "Alle nodes hebben die geladen",
+    "declare_lists_node": "Voeg deze regels toe aan de sectie ruleset van /var/ossec/etc/ossec.conf op {node}, herstart de node en installeer opnieuw."
   },
   "wazuh_policy": {
     "download": "Beleid downloaden",
@@ -12948,11 +12964,11 @@
     "error_account_gone": "Er zou niets draaien: het account waaronder de uitrol draait, bestaat niet meer.",
     "error_account_no_fleet": "Er zou niets draaien: het account waaronder de uitrol draait, mag geen apparaten beheren.",
     "error_account_no_reach": "Er zou niets draaien: het account waaronder de uitrol draait, is geen lid van de organisatie van de verbinding.",
-    "error_agents_sync_off": "De laatste ronde deed niets: de synchronisatie van agents van de verbinding staat uit.",
-    "error_connection_off": "De laatste ronde deed niets: de verbinding staat uit.",
-    "error_no_fleet": "De laatste ronde deed niets: deze server kan geen taken naar apparaten sturen.",
-    "error_version_above_manager": "De laatste ronde deed niets: de versie is nieuwer dan die van de manager.",
-    "error_wazuh_failed": "De laatste ronde deed niets: Wazuh was niet bereikbaar.",
+    "error_agents_sync_off": "Geen apparaat krijgt een taak: de synchronisatie van agents van de verbinding staat uit.",
+    "error_connection_off": "Geen apparaat krijgt een taak: de verbinding staat uit.",
+    "error_no_fleet": "Geen apparaat krijgt een taak: deze server kan geen taken naar apparaten sturen.",
+    "error_version_above_manager": "Geen apparaat krijgt een taak: de versie is nieuwer dan die van de manager.",
+    "error_wazuh_failed": "Geen apparaat krijgt een taak: Wazuh was niet bereikbaar.",
     "filter": "Uitrol van de agent",
     "groups": "Wazuh-groepen",
     "groups_hint": "Nieuwe agents komen in deze groepen, gescheiden door komma's. Elke groep moet in Wazuh bestaan.",
@@ -13024,7 +13040,8 @@
     "version_hint": "Leeg: de versie van de manager. Nooit nieuwer dan die van de manager.",
     "wait_backoff": "Wacht na een mislukte installatie, tot {time}.",
     "wait_offline": "Wacht tot het apparaat online is.",
-    "wait_slots": "Wacht op een vrije plek: er lopen 50 agenttaken tegelijk."
+    "wait_slots": "Wacht op een vrije plek: er lopen 50 agenttaken tegelijk.",
+    "confirm_uncounted": "{scope}. {reason} De wijziging geldt zodra dat is opgelost."
   },
   "wazuh_state": {
     "apply_filters": "Filters toepassen",

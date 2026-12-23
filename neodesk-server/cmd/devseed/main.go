@@ -77,6 +77,11 @@
 // server's NTP name at the instance and runs it, so the time check never
 // needs an NTP server on the internet. --listen sets the address (default
 // 127.0.0.1:123).
+//
+// github: the test stack's stand-in for GitHub, with one release for the
+// update check. The stack points GitHub's names at the instance and trusts
+// the certificate it writes to --cert. --listen sets the address (default
+// 127.0.0.1:443).
 package main
 
 import (
@@ -115,6 +120,7 @@ const usage = `usage: devseed <command> [flags]
   heartbeats     keep the demo's online devices online
   accounts       one account per role and two device tokens
   ntp            the test stack's stand-in NTP server (--listen, default 127.0.0.1:123)
+  github         the test stack's stand-in for GitHub (--cert file, --listen, default 127.0.0.1:443)
 
 "go doc ./cmd/devseed" describes each command and its flags.`
 
@@ -135,6 +141,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, out, er
 		return runAccounts(ctx, rest, getenv, out)
 	case "ntp":
 		return runNTP(ctx, rest, out)
+	case "github":
+		return runGitHub(ctx, rest, out)
 	case "help", "-h", "--help":
 		fmt.Fprintln(out, usage)
 		return nil

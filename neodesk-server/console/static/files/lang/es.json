@@ -515,6 +515,7 @@
     "window_not_running": "La ventana no está en curso",
     "you_cannot_add_one_these_people": "No puedes añadir a una de estas personas",
     "you_cannot_write_person": "No puedes escribir a esa persona",
+    "wazuh_pack_nothing_waits": "Ningún cambio del paquete de contenido espera a cargarse en un clúster.",
     "detection_threshold_range": "{field} no es un número entero dentro de su rango."
   },
   "api_tokens": {
@@ -1334,6 +1335,7 @@
     "value_too_late": "preguntado demasiado tarde",
     "value_via_console": "la consola web",
     "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Rol en la organización cambiado",
     "action_security_detections_changed": "Umbrales de actividad inusual cambiados"
   },
   "auditforward": {
@@ -3477,7 +3479,8 @@
     "type_text_hint": "Una línea, como máximo {max} caracteres.",
     "type_yesno": "Sí/no",
     "type_yesno_hint": "Sí o no.",
-    "values_saved": "Valores de los campos guardados."
+    "values_saved": "Valores de los campos guardados.",
+    "err_restricted_change": "Solo una cuenta que ve los campos de dispositivo restringidos puede cambiar el tipo o la lista de este campo, o abrirlo a todos."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Se denegó el permiso de cámara.",
@@ -6997,7 +7000,14 @@
     "users": "Usuarios",
     "users_count_one": "{count} usuario",
     "users_count_other": "{count} usuarios",
-    "value": "Valor"
+    "value": "Valor",
+    "make_admin": "Nombrar administrador de la organización",
+    "make_admin_message": "{name} podrá definir los campos de dispositivo de esta organización y leer sus invitaciones a través de la API del servidor.",
+    "remove_admin": "Quitar como administrador",
+    "admin_added": "{name} ahora es administrador de la organización.",
+    "admin_removed": "{name} ya no es administrador de la organización.",
+    "admin_tag": "Administrador de la organización",
+    "admin_failed": "No se pudo cambiar."
   },
   "pagination": {
     "label": "Páginas",
@@ -12635,7 +12645,8 @@
     "unlink_help": "El vínculo se elimina. NeoDesk deja de sugerir este par y rechaza la misma prueba del dispositivo o de NeoDesk hasta que cambie. Los campos de Wazuh mantenidos para el dispositivo se vacían como tarde en la próxima sincronización.",
     "unlink_named": "Desvincular {agent}",
     "unlink_title": "¿Desvincular {name} de su dispositivo?",
-    "unlinked": "Desvinculado"
+    "unlinked": "Desvinculado",
+    "preset_outdated": "Agente de Wazuh desactualizado"
   },
   "wazuh_alerts": {
     "about_neodesk": "Sobre eventos de NeoDesk",
@@ -12803,7 +12814,6 @@
     "needs_setup": "Vuelva a usar «Crea usuarios de Wazuh» en esta conexión: NeoDesk necesita permisos en Wazuh para los archivos más recientes del paquete.",
     "restored": "NeoDesk ha restaurado los archivos anteriores de reglas y decodificadores.",
     "run_details": "Detalles de la operación del paquete",
-    "script_docs": "Instrucciones para instalar con el script",
     "stage_baseline": "Comprobando la configuración actual",
     "stage_declare": "Comprobando las declaraciones de listas",
     "stage_load": "Cargando las reglas modificadas",
@@ -12822,7 +12832,7 @@
     "stage_waiting": "En espera",
     "stage_waiting_for_you": "A la espera de su intervención",
     "stage_warnings": "Comprobando los avisos del gestor",
-    "state_cluster": "Instale el paquete manualmente en el nodo maestro del clúster de Wazuh.",
+    "state_cluster": "Los archivos están en el clúster de Wazuh. Recarga o reinicia cada nodo para cargar el cambio.",
     "state_failed": "La operación del paquete ha fallado.",
     "state_installed": "La versión {version} del paquete está instalada.",
     "state_not_installed": "El paquete no está instalado.",
@@ -12834,7 +12844,13 @@
     "state_running": "Hay una operación del paquete en curso.",
     "state_unchanged": "La versión {version} del paquete ya está instalada.",
     "state_update_available": "La versión {version} está instalada. La versión {shipped} está disponible.",
-    "title": "Paquete de contenido de Wazuh"
+    "title": "Paquete de contenido de Wazuh",
+    "confirm_load_cluster": "Después del cambio, recarga o reinicia tú mismo cada nodo del clúster para cargarlo.",
+    "node_loaded": "Cargado",
+    "node_waiting": "Aún sin reiniciar",
+    "node_unknown": "Estado desconocido",
+    "confirm_loaded": "Todos los nodos lo han cargado",
+    "declare_lists_node": "Añade estas líneas a la sección ruleset de /var/ossec/etc/ossec.conf en {node}, reinicia el nodo e instala de nuevo."
   },
   "wazuh_policy": {
     "download": "Descargar política",
@@ -12948,11 +12964,11 @@
     "error_account_gone": "No se ejecutaría nada: la cuenta con la que se ejecuta el despliegue ya no existe.",
     "error_account_no_fleet": "No se ejecutaría nada: la cuenta con la que se ejecuta el despliegue no puede gestionar dispositivos.",
     "error_account_no_reach": "No se ejecutaría nada: la cuenta con la que se ejecuta el despliegue no es miembro de la organización de la conexión.",
-    "error_agents_sync_off": "La última ejecución no hizo nada: la sincronización de agentes de la conexión está desactivada.",
-    "error_connection_off": "La última ejecución no hizo nada: la conexión está desactivada.",
-    "error_no_fleet": "La última ejecución no hizo nada: este servidor no puede enviar tareas a los dispositivos.",
-    "error_version_above_manager": "La última ejecución no hizo nada: la versión es más reciente que la del gestor.",
-    "error_wazuh_failed": "La última ejecución no hizo nada: no se pudo conectar con Wazuh.",
+    "error_agents_sync_off": "Ningún dispositivo recibe una tarea: la sincronización de agentes de la conexión está desactivada.",
+    "error_connection_off": "Ningún dispositivo recibe una tarea: la conexión está desactivada.",
+    "error_no_fleet": "Ningún dispositivo recibe una tarea: este servidor no puede enviar tareas a los dispositivos.",
+    "error_version_above_manager": "Ningún dispositivo recibe una tarea: la versión es más reciente que la del gestor.",
+    "error_wazuh_failed": "Ningún dispositivo recibe una tarea: no se pudo conectar con Wazuh.",
     "filter": "Despliegue del agente",
     "groups": "Grupos de Wazuh",
     "groups_hint": "Los agentes nuevos entran en estos grupos, separados por comas. Cada grupo debe existir en Wazuh.",
@@ -13024,7 +13040,8 @@
     "version_hint": "Vacío: la versión del gestor. Nunca más reciente que la del gestor.",
     "wait_backoff": "Espera tras una instalación fallida, hasta {time}.",
     "wait_offline": "Espera a que el dispositivo esté en línea.",
-    "wait_slots": "Espera un hueco libre: se ejecutan 50 tareas de agente a la vez."
+    "wait_slots": "Espera un hueco libre: se ejecutan 50 tareas de agente a la vez.",
+    "confirm_uncounted": "{scope}. {reason} El cambio se aplica en cuanto eso se resuelva."
   },
   "wazuh_state": {
     "apply_filters": "Aplicar filtros",

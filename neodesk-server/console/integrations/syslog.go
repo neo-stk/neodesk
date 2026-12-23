@@ -320,7 +320,7 @@ func (k *syslogSink) DeliverBatch(ctx context.Context, targetID string, ds []*De
 		if k.s.sourcedOutOfScope(ctx, t, ev) {
 			return i, Attempt{Err: errSourcedOutOfScope, Final: true}
 		}
-		msg, err := syslogMessage(ctx, k.s, t, st, ds[i].ID, ev)
+		msg, err := syslogMessage(ctx, k.s, t, st, ds[i].ID, t.copyOf(ev))
 		if err != nil {
 			return i, Attempt{Err: err.Error(), Final: true}
 		}

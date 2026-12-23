@@ -7,15 +7,17 @@ const installed = {
 	files: [],
 	partial: [],
 	missing_lists: [],
+	workers_missing_lists: [],
 	installed_at: 1,
 	installed_by: 'admin'
 };
 const partial = { ...installed, partial: ['correlation.xml'], missing_lists: ['neodesk-work-hours'] };
 const restart = {
-	operation: 'install',
-	loaded: 'waiting',
-	command: 'systemctl restart wazuh-manager'
-} as const;
+	operation: 'install' as const,
+	loaded: 'waiting' as const,
+	command: 'systemctl restart wazuh-manager',
+	nodes: []
+} satisfies PackStatus['restart'];
 
 function status(
 	changes: Partial<PackStatus> = {},
@@ -101,8 +103,35 @@ describe('Wazuh pack state', () => {
 		['removed', status({}, 'removed'), 'removed', 'install'],
 		['running', status({ running: true, installed: partial, cluster: true, restart }), 'running', null],
 		['interrupted', status({ interrupted: true, installed: partial }, 'failed'), 'restore', null],
-		['cluster from test', status({ cluster: true }), 'cluster', 'docs'],
-		['cluster from run', status({}, 'cluster'), 'cluster', 'docs'],
+		['cluster without the pack', status({ cluster: true }), 'not_installed', 'install'],
+		[
+			'cluster whose nodes have the files',
+			status({
+				installed,
+				cluster: true,
+				restart: {
+					...restart,
+					nodes: [
+						{ node: 'master', loaded: 'loaded' },
+						{ node: 'worker', loaded: 'waiting' }
+					]
+				}
+			}),
+			'cluster',
+			null
+		],
+		[
+			'cluster with the pack loaded',
+			status({ installed, cluster: true }, 'installed'),
+			'installed',
+			'remove'
+		],
+		[
+			'worker without a list',
+			status({ installed: { ...installed, workers_missing_lists: [{ node: 'worker', lists: ['x'] }] } }),
+			'partial',
+			'install_again'
+		],
 		['refused', status({}, 'refused'), 'refused', 'install'],
 		['failed without pending restore', status({ installed }, 'failed'), 'failed', 'install_again'],
 		[

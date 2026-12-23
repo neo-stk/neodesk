@@ -35,6 +35,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -432,37 +433,51 @@ func (s *Server) handleListOrgUsers(w http.ResponseWriter, r *http.Request) {
 		users = []*db.OrgUser{}
 	}
 
-	// Org User scope: can only see themselves.
+	// A member sees only itself here, whatever its organization role
 	callerRole := getRoleFromCtx(r)
 	if !auth.IsSuperAdminRole(callerRole) && callerRole != auth.RoleGlobalAdmin {
-		callerOrgUser := s.callerOrgUser(r, orgID)
-		if callerOrgUser != nil && callerOrgUser.Role == db.OrgRoleUser {
-			filtered := []*db.OrgUser{}
+		filtered := []*db.OrgUser{}
+		if caller := s.callerOrgUser(r, orgID); caller != nil {
 			for _, u := range users {
-				if u.ID == callerOrgUser.ID {
+				if u.ID == caller.ID {
 					filtered = append(filtered, u)
 					break
 				}
 			}
-			users = filtered
 		}
+		users = filtered
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"users": users})
 }
 
-// PUT /api/org/{id}/users/{uid}
-func (s *Server) handleUpdateOrgUser(w http.ResponseWriter, r *http.Request) {
+// orgUserOfPath is the user of the path's organization that the path
+// names; it answers 404 and gives nil when the organization has no such
+// user.
+func (s *Server) orgUserOfPath(w http.ResponseWriter, r *http.Request) *db.OrgUser {
 	uid := r.PathValue("uid")
 	if uid == "" {
 		http.Error(w, `{"error":"user id required"}`, http.StatusBadRequest)
-		return
+		return nil
 	}
-
 	user, err := s.db.GetOrgUser(uid)
-	if err != nil || user == nil {
+	if err != nil {
+		log.Printf("[org] GetOrgUser error: %v", err)
+		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+		return nil
+	}
+	if user == nil || user.OrgID != r.PathValue("id") {
 		http.Error(w, `{"error":"user not found"}`, http.StatusNotFound)
+		return nil
+	}
+	return user
+}
+
+// PUT /api/org/{id}/users/{uid}
+func (s *Server) handleUpdateOrgUser(w http.ResponseWriter, r *http.Request) {
+	user := s.orgUserOfPath(w, r)
+	if user == nil {
 		return
 	}
 
@@ -509,13 +524,12 @@ func (s *Server) handleUpdateOrgUser(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /api/org/{id}/users/{uid}
 func (s *Server) handleDeleteOrgUser(w http.ResponseWriter, r *http.Request) {
-	uid := r.PathValue("uid")
-	if uid == "" {
-		http.Error(w, `{"error":"user id required"}`, http.StatusBadRequest)
+	user := s.orgUserOfPath(w, r)
+	if user == nil {
 		return
 	}
 
-	if err := s.db.DeleteOrgUser(uid); err != nil {
+	if err := s.db.DeleteOrgUser(user.ID); err != nil {
 		log.Printf("[org] DeleteOrgUser error: %v", err)
 		http.Error(w, `{"error":"failed to delete user"}`, http.StatusInternalServerError)
 		return
@@ -1318,20 +1332,12 @@ func (s *Server) handleUnlinkUserFromOrg(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	// Check authority: super/global admin can always unlink
+	// Only super admins and global admins unlink here, and the console for
+	// the accounts it checked itself; an organization role doesn't
 	callerRole := getRoleFromCtx(r)
-
 	if !auth.IsSuperAdminRole(callerRole) && callerRole != auth.RoleGlobalAdmin {
-		callerOrgUser := s.callerOrgUser(r, orgID)
-		if callerOrgUser == nil {
-			http.Error(w, `{"error":"you are not a member of this organization"}`, http.StatusForbidden)
-			return
-		}
-		// Only owner/admin can unlink
-		if callerOrgUser.Role != db.OrgRoleOwner && callerOrgUser.Role != db.OrgRoleAdmin {
-			http.Error(w, `{"error":"insufficient permissions to unlink users"}`, http.StatusForbidden)
-			return
-		}
+		http.Error(w, `{"error":"insufficient permissions to unlink users"}`, http.StatusForbidden)
+		return
 	}
 
 	if err := s.db.UnlinkUserFromOrg(orgID, userID); err != nil {
@@ -1353,6 +1359,66 @@ func (s *Server) handleUnlinkUserFromOrg(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// PUT /api/org/{id}/members/{userId}/role {"role": "admin" | "user"}
+// Makes a member that is a server account an admin of the organization, or
+// takes that away again. A client sign-in of the organization
+// (server_user_id 0) has no user id and can't get the role. An owner of an
+// earlier version is an admin already and stays one.
+func (s *Server) handleSetOrgMemberRole(w http.ResponseWriter, r *http.Request) {
+	orgID := r.PathValue("id")
+	if !s.orgFound(w, orgID) {
+		return
+	}
+	userID, err := strconv.ParseInt(r.PathValue("userId"), 10, 64)
+	if err != nil || userID <= 0 {
+		http.Error(w, `{"error":"invalid user_id"}`, http.StatusBadRequest)
+		return
+	}
+	var body struct {
+		Role string `json:"role"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
+		return
+	}
+	if body.Role != db.OrgRoleAdmin && body.Role != db.OrgRoleUser {
+		http.Error(w, `{"error":"role must be admin or user"}`, http.StatusBadRequest)
+		return
+	}
+	member, err := s.db.GetOrgUserByServerUserID(orgID, userID)
+	if err != nil {
+		log.Printf("[org] GetOrgUserByServerUserID error: %v", err)
+		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
+		return
+	}
+	if member == nil {
+		http.Error(w, `{"error":"user not linked to this organization"}`, http.StatusNotFound)
+		return
+	}
+	changed := false
+	if body.Role != db.OrgRoleAdmin || member.Role != db.OrgRoleOwner {
+		if changed, err = s.db.SetOrgMemberRole(orgID, userID, body.Role); err != nil {
+			log.Printf("[org] SetOrgMemberRole error: %v", err)
+			http.Error(w, `{"error":"failed to change the role"}`, http.StatusInternalServerError)
+			return
+		}
+		member.Role = body.Role
+	}
+	if changed && s.auditLog != nil {
+		s.auditLog.Log("org_member_role_changed", s.eventActor(r), orgID, map[string]string{
+			"org_id":   orgID,
+			"user_id":  strconv.FormatInt(userID, 10),
+			"username": member.Username,
+			"role":     member.Role,
+		})
+	}
+	writeJSON(w, http.StatusOK, struct {
+		*db.OrgUser
+		// Changed is false when the member had the role already
+		Changed bool `json:"changed"`
+	}{member, changed})
 }
 
 // GET /api/org/{id}/available-users

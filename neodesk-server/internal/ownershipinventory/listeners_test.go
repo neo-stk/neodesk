@@ -24,7 +24,8 @@ func TestListenerInventory(t *testing.T) {
 			return err
 		}
 		if entry.IsDir() {
-			if entry.Name() == "testdata" || entry.Name() == "storetest" {
+			// devseed fills and serves test instances, no server has it
+			if entry.Name() == "testdata" || entry.Name() == "storetest" || entry.Name() == "devseed" {
 				return filepath.SkipDir
 			}
 			return nil

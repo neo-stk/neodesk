@@ -82,6 +82,9 @@ var (
 		"Time since the alert poller of a connection last read everything the indexer had", []string{"connection"}, nil)
 	alertRereadLagDesc = prometheus.NewDesc("neodesk_wazuh_alert_reread_lag_seconds",
 		"How long the sweep that rereads a connection's alerts for those the indexer took in late has been running; 0 between sweeps. Above the reach, what comes late is read with that delay", []string{"connection"}, nil)
+	alertReaderDesc = prometheus.NewDesc("neodesk_wazuh_alert_reader_state",
+		"1 for the state a connection's alert reader is in, 0 for the others (off, no_indexer, no_agents, no_group, no_manager, waiting_agents, waiting, ok, behind, rereading, raising, stalled, failing)",
+		[]string{"connection", "state"}, nil)
 )
 
 // alertStat counts what the alert polls of a connection did in this
@@ -291,6 +294,7 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- alertPollErrorsDesc
 	ch <- alertLagDesc
 	ch <- alertRereadLagDesc
+	ch <- alertReaderDesc
 }
 
 // Collect implements prometheus.Collector.
@@ -399,6 +403,15 @@ func (c *Collector) collectAlertLag(ch chan<- prometheus.Metric) {
 	for _, l := range c.service.alertLags(ctx) {
 		ch <- prometheus.MustNewConstMetric(alertLagDesc, prometheus.GaugeValue, l.seconds, l.connection)
 		ch <- prometheus.MustNewConstMetric(alertRereadLagDesc, prometheus.GaugeValue, l.reread, l.connection)
+	}
+	for id, now := range c.service.readerStates(ctx) {
+		for _, state := range ReaderStates {
+			value := 0.0
+			if state == now {
+				value = 1
+			}
+			ch <- prometheus.MustNewConstMetric(alertReaderDesc, prometheus.GaugeValue, value, id, state)
+		}
 	}
 }
 

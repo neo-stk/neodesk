@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -1485,6 +1487,59 @@ func TestServerAlertTrustsOnlyItsOwnTransport(t *testing.T) {
 			if ok, why := af.s.OwnTransport(t.Context(), got[i]); ok != (want == "") || why != want {
 				t.Errorf("alert %d: %v %q, want %q", i, ok, why, want)
 			}
+		}
+	})
+}
+
+// The metric of the reader's state names the state the connection page
+// shows, one state at a time.
+func TestAlertReaderStateMetric(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		af := newAlertFleet(t, db, ScopeServer, "")
+		now := func() string {
+			t.Helper()
+			reg := prometheus.NewRegistry()
+			reg.MustRegister(af.s.Collector())
+			families, err := reg.Gather()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var on []string
+			for _, f := range families {
+				if f.GetName() != "neodesk_wazuh_alert_reader_state" {
+					continue
+				}
+				if len(f.GetMetric()) != len(ReaderStates) {
+					t.Errorf("%d states, want %d", len(f.GetMetric()), len(ReaderStates))
+				}
+				for _, m := range f.GetMetric() {
+					if m.GetGauge().GetValue() == 1 {
+						for _, l := range m.GetLabel() {
+							if l.GetName() == "state" {
+								on = append(on, l.GetValue())
+							}
+						}
+					}
+				}
+			}
+			return strings.Join(on, ",")
+		}
+		if got := now(); got != "off" {
+			t.Errorf("before the switch-on: %q", got)
+		}
+		af.switchOn(0)
+		if got := now(); got != "waiting" {
+			t.Errorf("before the first poll: %q", got)
+		}
+		af.poll()
+		if got, shown := now(), af.state().State; got != shown || got != "ok" {
+			t.Errorf("after a poll: %q, the page shows %q", got, shown)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE wazuh_cursors SET stalled_reason = 'x', stalled_ms = 1`); err != nil {
+			t.Fatal(err)
+		}
+		if got := now(); got != "stalled" {
+			t.Errorf("stalled: %q", got)
 		}
 	})
 }

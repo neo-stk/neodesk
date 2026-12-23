@@ -521,6 +521,7 @@
     "window_not_running": "Pencere çalışmıyor",
     "you_cannot_add_one_these_people": "Bu kişilerden birini ekleyemezsin",
     "you_cannot_write_person": "Bu kişiye yazamazsın",
+    "wazuh_pack_nothing_waits": "Bir kümede yüklenmeyi bekleyen içerik paketi değişikliği yok.",
     "detection_threshold_range": "{field}, aralığında bir tam sayı değil."
   },
   "api_tokens": {
@@ -1340,6 +1341,7 @@
     "value_too_late": "çok geç soruldu",
     "value_via_console": "web konsolu",
     "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Kuruluş rolü değiştirildi",
     "action_security_detections_changed": "Olağan dışı etkinlik eşikleri değiştirildi"
   },
   "auditforward": {
@@ -3483,7 +3485,8 @@
     "type_text_hint": "Tek satır, en fazla {max} karakter.",
     "type_yesno": "Evet/hayır",
     "type_yesno_hint": "Evet veya hayır.",
-    "values_saved": "Alan değerleri kaydedildi."
+    "values_saved": "Alan değerleri kaydedildi.",
+    "err_restricted_change": "Bu alanın türünü veya listesini yalnızca kısıtlı cihaz alanlarını gören bir hesap değiştirebilir ya da alanı herkese açabilir."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Kamera izni reddedildi.",
@@ -7003,7 +7006,14 @@
     "users": "Kullanıcılar",
     "users_count_one": "{count} kullanıcı",
     "users_count_other": "{count} kullanıcı",
-    "value": "Değer"
+    "value": "Değer",
+    "make_admin": "Kuruluş yöneticisi yap",
+    "make_admin_message": "{name} bundan sonra bu kuruluşun cihaz alanlarını tanımlayabilir ve davetlerini sunucu API'si üzerinden okuyabilir.",
+    "remove_admin": "Yöneticilikten çıkar",
+    "admin_added": "{name} artık kuruluş yöneticisi.",
+    "admin_removed": "{name} artık kuruluş yöneticisi değil.",
+    "admin_tag": "Kuruluş yöneticisi",
+    "admin_failed": "Değiştirilemedi."
   },
   "pagination": {
     "label": "Sayfalar",
@@ -12641,7 +12651,8 @@
     "unlink_help": "Bağlantı kaldırılır. NeoDesk bu ikiliyi artık önermez ve cihazın veya NeoDesk’in sunduğu aynı kanıtı, kanıt değişene kadar reddeder. Cihazın güncel tutulan Wazuh alanları en geç bir sonraki eşitlemede boşaltılır.",
     "unlink_named": "{agent} ajanının bağlantısını kaldır",
     "unlink_title": "{name}'in aygıtıyla bağlantısı kaldırılsın mı?",
-    "unlinked": "Bağlantısız"
+    "unlinked": "Bağlantısız",
+    "preset_outdated": "Wazuh ajanı eski"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk olayları hakkında",
@@ -12809,7 +12820,6 @@
     "needs_setup": "Bu bağlantıda “Wazuh kullanıcıları oluşturun” seçeneğini yeniden kullanın: NeoDesk'in paketin yeni dosyaları için Wazuh'ta izinlere ihtiyacı var.",
     "restored": "NeoDesk önceki kural ve kod çözücü dosyalarını geri yükledi.",
     "run_details": "Paket işleminin ayrıntıları",
-    "script_docs": "Betikle yükleme talimatları",
     "stage_baseline": "Mevcut yapılandırma denetleniyor",
     "stage_declare": "Liste bildirimleri denetleniyor",
     "stage_load": "Değişen kurallar yükleniyor",
@@ -12828,7 +12838,7 @@
     "stage_waiting": "Bekliyor",
     "stage_waiting_for_you": "İşlem yapmanız bekleniyor",
     "stage_warnings": "Yönetici uyarıları denetleniyor",
-    "state_cluster": "Paketi Wazuh kümesinin ana düğümünde elle yükleyin.",
+    "state_cluster": "Dosyalar Wazuh kümesinde. Değişikliği yüklemek için her düğümü yeniden yükleyin veya yeniden başlatın.",
     "state_failed": "Paket işlemi başarısız oldu.",
     "state_installed": "Paketin {version} sürümü yüklü.",
     "state_not_installed": "Paket yüklü değil.",
@@ -12840,7 +12850,13 @@
     "state_running": "Paket işlemi sürüyor.",
     "state_unchanged": "Paketin {version} sürümü zaten yüklü.",
     "state_update_available": "{version} sürümü yüklü. {shipped} sürümü kullanılabilir.",
-    "title": "Wazuh içerik paketi"
+    "title": "Wazuh içerik paketi",
+    "confirm_load_cluster": "Değişiklikten sonra yüklemek için kümenin her düğümünü kendiniz yeniden yükleyin veya yeniden başlatın.",
+    "node_loaded": "Yüklendi",
+    "node_waiting": "Henüz yeniden başlatılmadı",
+    "node_unknown": "Durum bilinmiyor",
+    "confirm_loaded": "Tüm düğümler yükledi",
+    "declare_lists_node": "Bu satırları {node} üzerindeki /var/ossec/etc/ossec.conf dosyasının ruleset bölümüne ekleyin, düğümü yeniden başlatın ve tekrar kurun."
   },
   "wazuh_policy": {
     "download": "İlkeyi indir",
@@ -12954,11 +12970,11 @@
     "error_account_gone": "Hiçbir şey çalışmazdı: dağıtımın çalıştığı hesap artık yok.",
     "error_account_no_fleet": "Hiçbir şey çalışmazdı: dağıtımın çalıştığı hesap cihaz yönetemiyor.",
     "error_account_no_reach": "Hiçbir şey çalışmazdı: dağıtımın çalıştığı hesap bağlantının kuruluşunun üyesi değil.",
-    "error_agents_sync_off": "Son çalışma hiçbir şey yapmadı: bağlantının ajan eşitlemesi kapalı.",
-    "error_connection_off": "Son çalışma hiçbir şey yapmadı: bağlantı kapalı.",
-    "error_no_fleet": "Son çalışma hiçbir şey yapmadı: bu sunucu cihazlara görev gönderemiyor.",
-    "error_version_above_manager": "Son çalışma hiçbir şey yapmadı: sürüm yöneticinin sürümünden yeni.",
-    "error_wazuh_failed": "Son çalışma hiçbir şey yapmadı: Wazuh'a ulaşılamadı.",
+    "error_agents_sync_off": "Hiçbir cihaz görev almaz: bağlantının ajan eşitlemesi kapalı.",
+    "error_connection_off": "Hiçbir cihaz görev almaz: bağlantı kapalı.",
+    "error_no_fleet": "Hiçbir cihaz görev almaz: bu sunucu cihazlara görev gönderemiyor.",
+    "error_version_above_manager": "Hiçbir cihaz görev almaz: sürüm yöneticinin sürümünden yeni.",
+    "error_wazuh_failed": "Hiçbir cihaz görev almaz: Wazuh'a ulaşılamadı.",
     "filter": "Ajan dağıtımı",
     "groups": "Wazuh grupları",
     "groups_hint": "Yeni ajanlar virgülle ayrılmış bu gruplara katılır. Her grup Wazuh'ta bulunmalıdır.",
@@ -13030,7 +13046,8 @@
     "version_hint": "Boş: yöneticinin sürümü. Asla yöneticininkinden yeni değil.",
     "wait_backoff": "Başarısız bir kurulumdan sonra {time} zamanına kadar bekliyor.",
     "wait_offline": "Cihazın çevrimiçi olmasını bekliyor.",
-    "wait_slots": "Boş bir yer bekliyor: aynı anda 50 ajan işi çalışır."
+    "wait_slots": "Boş bir yer bekliyor: aynı anda 50 ajan işi çalışır.",
+    "confirm_uncounted": "{scope}. {reason} Bu giderildiğinde değişiklik geçerli olur."
   },
   "wazuh_state": {
     "apply_filters": "Filtreleri uygula",

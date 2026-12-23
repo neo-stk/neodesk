@@ -22,7 +22,6 @@
 	import Switch from '#lib/ui/Switch.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { agentsHref, agentSyncOn, coverageHref, coverageItems, type CoverageItem } from './agents.ts';
-	import { canListScopedDevices } from './scoped-devices.ts';
 	import { wazuhReach } from './reach.svelte.ts';
 	import Time from '#lib/ui/Time.svelte';
 	import {
@@ -273,7 +272,7 @@
 					counts[metric]
 				)}
 				<li>
-					{#if metric !== 'without_agent' || canListScopedDevices(saved, can)}
+					{#if metric !== 'without_agent' || can('device.view')}
 						<a href={link(coverageHref(saved.id, metric))}>{count}</a>
 					{:else}{count}{/if}
 				</li>

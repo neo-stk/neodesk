@@ -349,7 +349,38 @@ def verify_installation_filter(page):
     expect(other).to_have_count(0, timeout=10000)
 
 
-def verify_browser(objects, dashboard, start, end, *, heartbeat_instance=None):
+def alert_link(base, alert_id, manager, start, end):
+    """The console's link to one alert (web-ui, integrations/wazuh/agents.ts):
+    alert-link.txt holds its form, and the console's own test compares the two."""
+    link = Path(__file__).with_name("alert-link.txt").read_text().strip()
+    for name, value in {"dashboard": base, "alert_id": alert_id, "manager": manager, "from": start, "to": end}.items():
+        link = link.replace("{" + name + "}", value)
+    page, query = link.split("?", 1)
+    parts = [part.split("=", 1) for part in query.split("&")]
+    return page + "?" + "&".join(f"{name}={quote(value, safe='')}" for name, value in parts)
+
+
+def verify_alert_link(context, base, alert):
+    """Open the console's link to an alert: Discover shows that one alert, and
+    none for an id Wazuh doesn't have."""
+    at = datetime.fromisoformat(alert["timestamp"]).astimezone(timezone.utc)
+    around = [(at + timedelta(minutes=m)).isoformat(timespec="milliseconds").replace("+00:00", "Z") for m in (-1, 1)]
+    for alert_id, hits in ((alert["id"], "1"), ("1.1", None)):
+        page = context.new_page()
+        try:
+            page.goto(alert_link(base, alert_id, alert["manager"]["name"], *around),
+                      wait_until="domcontentloaded", timeout=60000)
+            if hits:
+                expect(page.locator('[data-test-subj="discoverQueryHits"]')).to_have_text(hits, timeout=60000)
+                expect(page.locator("body")).to_contain_text(alert_id, timeout=10000)
+            else:
+                expect(page.locator('[data-test-subj="discoverNoResults"]')).to_be_visible(timeout=60000)
+        finally:
+            page.close()
+    print("  Chromium opened an alert through the console's link", flush=True)
+
+
+def verify_browser(objects, dashboard, start, end, *, heartbeat_instance=None, alert=None):
     base = os.environ["WAZUH_DASHBOARD_URL"]
     time_range = sample_window(start, end)
     output = os.environ.get("WZ_DASH_SCREENSHOTS")
@@ -373,6 +404,8 @@ def verify_browser(objects, dashboard, start, end, *, heartbeat_instance=None):
             })
             if not login.ok:
                 raise RuntimeError(f"browser dashboard login returned HTTP {login.status}")
+            if alert and theme == "light":
+                verify_alert_link(context, base, alert)
             for obj in objects.values():
                 if obj["type"] != "dashboard":
                     continue

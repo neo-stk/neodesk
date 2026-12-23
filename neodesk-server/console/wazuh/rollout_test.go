@@ -356,6 +356,33 @@ func TestRolloutStopsAWaveAboveATenth(t *testing.T) {
 	})
 }
 
+// Devices that slept through the day of their task don't stop a rollout;
+// devices that took it and never finished do.
+func TestRolloutGoesOnWhenDevicesSleep(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		b := newRolloutBench(t, db, 3)
+		b.on(RolloutInput{})
+		b.run()
+		for i := 1; i <= 3; i++ {
+			b.s.RunAnswered(t.Context(), dev(i), b.job(dev(i)).RunID, RunNotPickedUp, nil)
+		}
+		if j := b.job(dev(1)); j.State != AgentFailed || j.Code != RunNotPickedUp {
+			t.Fatalf("a sleeping device's job: %s %s", j.State, j.Code)
+		}
+		if plan := b.run(); plan.Stopped != nil {
+			t.Fatalf("sleeping devices stopped it: %+v", plan.Stopped)
+		}
+		b.now = b.now.Add(24 * time.Hour)
+		b.run()
+		for i := 1; i <= 3; i++ {
+			b.s.RunAnswered(t.Context(), dev(i), b.job(dev(i)).RunID, "timeout", nil)
+		}
+		if plan := b.run(); plan.Stopped == nil || plan.Stopped.Code != "timeout" {
+			t.Fatalf("three timeouts didn't stop it: %+v", plan)
+		}
+	})
+}
+
 // After a resume the devices that failed before are retries: failing
 // again they don't stop the rollout, while the devices new to it count.
 func TestRolloutRetriesAfterAResumeDontStopItAgain(t *testing.T) {
@@ -850,6 +877,12 @@ func TestRolloutRunsOnceUnderTheLeaseAndItsClaim(t *testing.T) {
 		b.s.RolloutsDue(t.Context())
 		if len(b.ro.jobs) != 3 {
 			t.Errorf("ran again within its quarter hour: %d jobs", len(b.ro.jobs))
+		}
+		// A last run an hour ahead (the clock was set back) holds it no hour
+		b.exec(`UPDATE wazuh_rollouts SET last_run_ms = ? WHERE connection_id = ?`, b.now.Add(time.Hour).UnixMilli(), b.c.ID)
+		b.s.RolloutsDue(t.Context())
+		if len(b.ro.jobs) != 4 {
+			t.Errorf("a last run in the future held the rollout: %d jobs", len(b.ro.jobs))
 		}
 	})
 }

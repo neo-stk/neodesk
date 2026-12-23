@@ -372,6 +372,38 @@ func (s *Server) SetConsoleAddress(address func(host string) string) {
 	s.consoleAddressMu.Unlock()
 }
 
+// SetConsoleSignIn tells the server how to ask the console in this process
+// whether its sign-in page offers more than the password form and the
+// provider of auth.OIDCProvider: passkeys or SAML. nil when no console runs
+// here.
+func (s *Server) SetConsoleSignIn(usable func(ctx context.Context) bool) {
+	s.consoleAddressMu.Lock()
+	s.consoleSignIn = usable
+	s.consoleAddressMu.Unlock()
+}
+
+// consoleCanSignIn reports whether a person can sign in on the console's
+// page. While password sign-in is off, that takes single sign-on or a
+// passkey. A console in another process isn't asked and counts as usable.
+func (s *Server) consoleCanSignIn(ctx context.Context) bool {
+	if !s.passwordSignInOff() || s.providerAvailable() {
+		return true
+	}
+	s.consoleAddressMu.RLock()
+	usable := s.consoleSignIn
+	s.consoleAddressMu.RUnlock()
+	return usable == nil || usable(ctx)
+}
+
+// providerAvailable reports whether the outside identity provider can sign
+// a person in now.
+func (s *Server) providerAvailable() bool {
+	if s.providerAvailableFn != nil {
+		return s.providerAvailableFn()
+	}
+	return s.oidcProvider.Available()
+}
+
 // usableConsoleBase reports whether base is an http or https URL with a
 // host and nothing after its path.
 func usableConsoleBase(base, clientIP string) bool {

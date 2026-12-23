@@ -113,6 +113,11 @@ export function addOrgMember(id: string, userId: number) {
 	return api(Any, `${base(id)}/members`, { method: 'POST', body: { user_id: userId } });
 }
 
+/** Make a member that is a server account an admin of the organization, or a plain member again. Needs org.manage_users */
+export function setOrgMemberRole(id: string, userId: number, role: 'admin' | 'user') {
+	return api(Any, `${base(id)}/members/${userId}/role`, { method: 'PUT', body: { role } });
+}
+
 /* ── Invitations ── */
 
 /**

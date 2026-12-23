@@ -24,6 +24,9 @@ func TestChangesAreAudited(t *testing.T) {
 	api.On("PUT /api/org/o1/users/u7", http.StatusOK, `{"id":"u7","username":"alice"}`)
 	api.On("DELETE /api/org/o1/users/u7", http.StatusNoContent, ``)
 	api.On("POST /api/org/o1/members", http.StatusCreated, `{"user_id":5,"username":"bob"}`)
+	api.On("PUT /api/org/o1/members/5/role", http.StatusOK, `{"server_user_id":5,"username":"bob","role":"admin","changed":true}`)
+	api.On("PUT /api/org/o1/members/6/role", http.StatusOK, `{"server_user_id":6,"username":"eve","role":"user","changed":true}`)
+	api.On("PUT /api/org/o1/members/7/role", http.StatusOK, `{"server_user_id":7,"username":"mia","role":"admin","changed":false}`)
 	api.On("DELETE /api/org/o1/members/5", http.StatusNoContent, ``)
 	api.On("POST /api/org/o1/devices", http.StatusCreated, ``)
 	api.On("DELETE /api/org/o1/devices/900100001", http.StatusNoContent, ``)
@@ -37,6 +40,9 @@ func TestChangesAreAudited(t *testing.T) {
 		{"PUT", "/api/panel/org/o1/users/u7", `{"email":"a@example.invalid","password":"Other-123456"}`},
 		{"DELETE", "/api/panel/org/o1/users/u7", ``},
 		{"POST", "/api/panel/org/o1/members", `{"user_id":5}`},
+		{"PUT", "/api/panel/org/o1/members/5/role", `{"role":"admin"}`},
+		{"PUT", "/api/panel/org/o1/members/6/role", `{"role":"user"}`},
+		{"PUT", "/api/panel/org/o1/members/7/role", `{"role":"admin"}`},
 		{"DELETE", "/api/panel/org/o1/members/5", ``},
 		{"POST", "/api/panel/org/o1/devices", `{"device_id":" 900100001 "}`},
 		{"DELETE", "/api/panel/org/o1/devices/900100001", ``},
@@ -62,6 +68,8 @@ func TestChangesAreAudited(t *testing.T) {
 		"org_account_changed|Organization Acme Ltd (o1): account alice changed (email, password)",
 		"org_account_deleted|Organization Acme Ltd (o1): account u7 deleted",
 		"org_user_linked|Organization Acme Ltd (o1): account bob added",
+		"org_member_role_changed|Organization Acme Ltd (o1): account bob made an organization admin",
+		"org_member_role_changed|Organization Acme Ltd (o1): account eve is no longer an organization admin",
 		"org_user_unlinked|Organization Acme Ltd (o1): account 5 removed",
 		"org_device_assigned|Organization Acme Ltd (o1): device 900100001 assigned",
 		"org_device_unassigned|Organization Acme Ltd (o1): device 900100001 removed",
@@ -86,6 +94,13 @@ func TestChangesAreAudited(t *testing.T) {
 	admin.Do("DELETE", "/api/panel/org/o2", ``)
 	admin.Do("POST", "/api/panel/org/o2/devices", `{"device_id":"900100009"}`)
 	admin.Do("DELETE", "/api/panel/org/o2/members/5", ``)
+	api.On("PUT /api/org/o2/users/u7", http.StatusNotFound, `{"error":"user not found"}`)
+	api.On("DELETE /api/org/o2/users/u7", http.StatusNotFound, `{"error":"user not found"}`)
+	for _, method := range []string{"PUT", "DELETE"} {
+		if got := admin.Do(method, "/api/panel/org/o2/users/u7", `{"display_name":"x"}`); got.Status != http.StatusNotFound {
+			t.Errorf("%s an account the organization doesn't have: %d %s, want 404", method, got.Status, got.Body)
+		}
+	}
 	if rows := w.AuditRows()[before:]; len(rows) != 0 {
 		t.Errorf("refused changes were audited: %q", rows)
 	}

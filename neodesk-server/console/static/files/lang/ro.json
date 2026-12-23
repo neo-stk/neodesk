@@ -521,6 +521,7 @@
     "window_not_running": "Fereastra nu este activă",
     "you_cannot_add_one_these_people": "Nu poți adăuga una dintre aceste persoane",
     "you_cannot_write_person": "Nu poți scrie acestei persoane",
+    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster.",
     "detection_threshold_range": "{field} nu este un număr întreg din intervalul permis."
   },
   "api_tokens": {
@@ -1348,6 +1349,7 @@
     "value_too_late": "întrebare prea târzie",
     "value_via_console": "consola web",
     "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "Rol în organizație modificat",
     "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate"
   },
   "auditforward": {
@@ -3502,7 +3504,8 @@
     "type_text_hint": "Un rând, cel mult {max} caractere.",
     "type_yesno": "Da/nu",
     "type_yesno_hint": "Da sau nu.",
-    "values_saved": "Valorile câmpurilor au fost salvate."
+    "values_saved": "Valorile câmpurilor au fost salvate.",
+    "err_restricted_change": "Doar un cont care vede câmpurile de dispozitiv restricționate poate schimba tipul sau lista acestui câmp ori îl poate deschide tuturor."
   },
   "dashboard": {
     "activate_companion_camera_denied": "Accesul la cameră a fost refuzat.",
@@ -7039,7 +7042,14 @@
     "users_count_one": "{count} utilizator",
     "users_count_other": "Utilizatori: {count}",
     "users_count_other#few": "{count} utilizatori",
-    "value": "Valoare"
+    "value": "Valoare",
+    "make_admin": "Desemnează ca administrator al organizației",
+    "make_admin_message": "{name} va putea defini câmpurile de dispozitiv ale acestei organizații și va putea citi invitațiile ei prin API-ul serverului.",
+    "remove_admin": "Elimină ca administrator",
+    "admin_added": "{name} este acum administrator al organizației.",
+    "admin_removed": "{name} nu mai este administrator al organizației.",
+    "admin_tag": "Administrator al organizației",
+    "admin_failed": "Nu s-a putut modifica."
   },
   "pagination": {
     "label": "Pagini",
@@ -12714,7 +12724,8 @@
     "unlink_help": "Asocierea se elimină. NeoDesk nu mai sugerează această pereche și refuză aceeași dovadă de la dispozitiv sau de la NeoDesk până când dovada se schimbă. Câmpurile Wazuh menținute pentru dispozitiv se golesc cel târziu la următoarea sincronizare.",
     "unlink_named": "Eliminați asocierea pentru {agent}",
     "unlink_title": "Deconectați {name} de la dispozitivul său?",
-    "unlinked": "Deconectat"
+    "unlinked": "Deconectat",
+    "preset_outdated": "Agent Wazuh învechit"
   },
   "wazuh_alerts": {
     "about_neodesk": "Despre evenimente NeoDesk",
@@ -12883,7 +12894,6 @@
     "needs_setup": "Folosiți din nou „Creează utilizatori Wazuh” pentru această conexiune: NeoDesk are nevoie de permisiuni în Wazuh pentru fișierele mai noi ale pachetului.",
     "restored": "NeoDesk a restaurat fișierele anterioare de reguli și decodoare.",
     "run_details": "Detaliile operațiunii asupra pachetului",
-    "script_docs": "Instrucțiuni de instalare cu scriptul",
     "stage_baseline": "Se verifică configurația curentă",
     "stage_declare": "Se verifică declarațiile listelor",
     "stage_load": "Se încarcă regulile modificate",
@@ -12902,7 +12912,7 @@
     "stage_waiting": "În așteptare",
     "stage_waiting_for_you": "Se așteaptă intervenția dumneavoastră",
     "stage_warnings": "Se verifică avertismentele managerului",
-    "state_cluster": "Instalați manual pachetul pe nodul principal al clusterului Wazuh.",
+    "state_cluster": "Fișierele sunt pe clusterul Wazuh. Reîncarcă sau repornește fiecare nod pentru a încărca modificarea.",
     "state_failed": "Operațiunea asupra pachetului a eșuat.",
     "state_installed": "Versiunea {version} a pachetului este instalată.",
     "state_not_installed": "Pachetul nu este instalat.",
@@ -12914,7 +12924,13 @@
     "state_running": "O operațiune asupra pachetului este în curs.",
     "state_unchanged": "Versiunea {version} a pachetului este deja instalată.",
     "state_update_available": "Versiunea {version} este instalată. Versiunea {shipped} este disponibilă.",
-    "title": "Pachet de conținut Wazuh"
+    "title": "Pachet de conținut Wazuh",
+    "confirm_load_cluster": "După modificare, reîncarcă sau repornește chiar tu fiecare nod al clusterului pentru a o încărca.",
+    "node_loaded": "Încărcat",
+    "node_waiting": "Încă nerepornit",
+    "node_unknown": "Stare necunoscută",
+    "confirm_loaded": "Toate nodurile au încărcat-o",
+    "declare_lists_node": "Adaugă aceste linii în secțiunea ruleset din /var/ossec/etc/ossec.conf pe {node}, repornește nodul, apoi instalează din nou."
   },
   "wazuh_policy": {
     "download": "Descarcă politica",
@@ -13028,11 +13044,11 @@
     "error_account_gone": "Nu ar rula nimic: contul sub care rulează implementarea nu mai există.",
     "error_account_no_fleet": "Nu ar rula nimic: contul sub care rulează implementarea nu poate administra dispozitive.",
     "error_account_no_reach": "Nu ar rula nimic: contul sub care rulează implementarea nu este membru al organizației conexiunii.",
-    "error_agents_sync_off": "Ultima rulare nu a făcut nimic: sincronizarea agenților conexiunii este dezactivată.",
-    "error_connection_off": "Ultima rulare nu a făcut nimic: conexiunea este dezactivată.",
-    "error_no_fleet": "Ultima rulare nu a făcut nimic: acest server nu poate trimite sarcini dispozitivelor.",
-    "error_version_above_manager": "Ultima rulare nu a făcut nimic: versiunea este mai nouă decât cea a managerului.",
-    "error_wazuh_failed": "Ultima rulare nu a făcut nimic: Wazuh nu a putut fi contactat.",
+    "error_agents_sync_off": "Niciun dispozitiv nu primește o sarcină: sincronizarea agenților conexiunii este dezactivată.",
+    "error_connection_off": "Niciun dispozitiv nu primește o sarcină: conexiunea este dezactivată.",
+    "error_no_fleet": "Niciun dispozitiv nu primește o sarcină: acest server nu poate trimite sarcini dispozitivelor.",
+    "error_version_above_manager": "Niciun dispozitiv nu primește o sarcină: versiunea este mai nouă decât cea a managerului.",
+    "error_wazuh_failed": "Niciun dispozitiv nu primește o sarcină: Wazuh nu a putut fi contactat.",
     "filter": "Implementarea agentului",
     "groups": "Grupuri Wazuh",
     "groups_hint": "Agenții noi intră în aceste grupuri, separate prin virgule. Fiecare grup trebuie să existe în Wazuh.",
@@ -13104,7 +13120,8 @@
     "version_hint": "Gol: versiunea managerului. Niciodată mai nouă decât cea a managerului.",
     "wait_backoff": "Așteaptă după o instalare eșuată, până la {time}.",
     "wait_offline": "Așteaptă ca dispozitivul să fie online.",
-    "wait_slots": "Așteaptă un loc liber: rulează câte 50 de sarcini de agent odată."
+    "wait_slots": "Așteaptă un loc liber: rulează câte 50 de sarcini de agent odată.",
+    "confirm_uncounted": "{scope}. {reason} Modificarea se aplică după ce problema este rezolvată."
   },
   "wazuh_state": {
     "apply_filters": "Aplicați filtrele",

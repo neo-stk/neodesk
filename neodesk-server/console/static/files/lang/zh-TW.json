@@ -515,6 +515,7 @@
     "window_not_running": "該時段未在執行",
     "you_cannot_add_one_these_people": "你無法新增其中的某個人",
     "you_cannot_write_person": "你無法傳訊息給該使用者",
+    "wazuh_pack_nothing_waits": "沒有內容套件變更等待在叢集上載入。",
     "detection_threshold_range": "{field} 不是允許範圍內的整數。"
   },
   "api_tokens": {
@@ -1334,6 +1335,7 @@
     "value_too_late": "詢問太晚",
     "value_via_console": "網頁主控台",
     "value_via_desktop": "NeoDesk Desktop",
+    "action_org_member_role_changed": "組織角色已變更",
     "action_security_detections_changed": "異常活動閾值已變更"
   },
   "auditforward": {
@@ -3477,7 +3479,8 @@
     "type_text_hint": "單行，最多 {max} 個字元。",
     "type_yesno": "是/否",
     "type_yesno_hint": "是或否。",
-    "values_saved": "已儲存欄位值。"
+    "values_saved": "已儲存欄位值。",
+    "err_restricted_change": "只有能看到受限裝置欄位的帳戶才能變更此欄位的類型或清單，或向所有人開放。"
   },
   "dashboard": {
     "activate_companion_camera_denied": "相機權限遭拒。",
@@ -7001,7 +7004,14 @@
     "users": "使用者",
     "users_count_one": "{count} 位使用者",
     "users_count_other": "{count} 位使用者",
-    "value": "值"
+    "value": "值",
+    "make_admin": "設為組織管理員",
+    "make_admin_message": "{name} 之後可以定義此組織的裝置欄位，並透過伺服器 API 讀取其邀請。",
+    "remove_admin": "取消管理員",
+    "admin_added": "{name} 現在是組織管理員。",
+    "admin_removed": "{name} 不再是組織管理員。",
+    "admin_tag": "組織管理員",
+    "admin_failed": "無法變更。"
   },
   "pagination": {
     "label": "頁面",
@@ -12639,7 +12649,8 @@
     "unlink_help": "連結將被解除。NeoDesk 不再建議這個配對，並拒絕裝置或 NeoDesk 提供的同一份證據，直到證據有變更。該裝置由連線維護的 Wazuh 欄位最晚會在下次同步時清空。",
     "unlink_named": "解除 {agent} 的連結",
     "unlink_title": "取消 {name} 與其裝置的連結？",
-    "unlinked": "未鏈接"
+    "unlinked": "未鏈接",
+    "preset_outdated": "Wazuh 代理程式版本過舊"
   },
   "wazuh_alerts": {
     "about_neodesk": "關於 NeoDesk 事件",
@@ -12807,7 +12818,6 @@
     "needs_setup": "請對此連線再次使用「建立 Wazuh 使用者」：NeoDesk 需要在 Wazuh 中取得規則包較新檔案的權限。",
     "restored": "NeoDesk 已還原先前的規則和解碼器檔案。",
     "run_details": "內容套件作業詳細資料",
-    "script_docs": "使用指令碼安裝的說明",
     "stage_baseline": "正在檢查目前設定",
     "stage_declare": "正在檢查清單宣告",
     "stage_load": "正在載入已變更的規則",
@@ -12826,7 +12836,7 @@
     "stage_waiting": "等候中",
     "stage_waiting_for_you": "正在等待您處理",
     "stage_warnings": "正在檢查管理器警告",
-    "state_cluster": "請在 Wazuh 叢集的主節點上手動安裝內容套件。",
+    "state_cluster": "檔案已在 Wazuh 叢集上。請重新載入或重新啟動每個節點以載入變更。",
     "state_failed": "內容套件作業失敗。",
     "state_installed": "已安裝內容套件 {version} 版。",
     "state_not_installed": "尚未安裝內容套件。",
@@ -12838,7 +12848,13 @@
     "state_running": "正在執行內容套件作業。",
     "state_unchanged": "內容套件 {version} 版已安裝，無須變更。",
     "state_update_available": "已安裝 {version} 版。{shipped} 版已可用。",
-    "title": "Wazuh 內容套件"
+    "title": "Wazuh 內容套件",
+    "confirm_load_cluster": "變更後，請自行重新載入或重新啟動叢集的每個節點以載入變更。",
+    "node_loaded": "已載入",
+    "node_waiting": "尚未重新啟動",
+    "node_unknown": "狀態不明",
+    "confirm_loaded": "所有節點都已載入",
+    "declare_lists_node": "將這些行加入 {node} 上 /var/ossec/etc/ossec.conf 的 ruleset 區段，重新啟動該節點，然後重新安裝。"
   },
   "wazuh_policy": {
     "download": "下載原則",
@@ -12952,11 +12968,11 @@
     "error_account_gone": "不會執行任何內容：執行部署所用的帳戶已不存在。",
     "error_account_no_fleet": "不會執行任何內容：執行部署所用的帳戶不能管理裝置。",
     "error_account_no_reach": "不會執行任何內容：執行部署所用的帳戶不是此連線所屬組織的成員。",
-    "error_agents_sync_off": "上次執行沒有做任何事：此連線的代理程式同步已關閉。",
-    "error_connection_off": "上次執行沒有做任何事：連線已關閉。",
-    "error_no_fleet": "上次執行沒有做任何事：此伺服器無法向裝置傳送工作。",
-    "error_version_above_manager": "上次執行沒有做任何事：版本比管理器新。",
-    "error_wazuh_failed": "上次執行沒有做任何事：無法連線到 Wazuh。",
+    "error_agents_sync_off": "沒有裝置會收到工作：此連線的代理程式同步已關閉。",
+    "error_connection_off": "沒有裝置會收到工作：連線已關閉。",
+    "error_no_fleet": "沒有裝置會收到工作：此伺服器無法向裝置傳送工作。",
+    "error_version_above_manager": "沒有裝置會收到工作：版本比管理器新。",
+    "error_wazuh_failed": "沒有裝置會收到工作：無法連線到 Wazuh。",
     "filter": "代理程式部署",
     "groups": "Wazuh 群組",
     "groups_hint": "新的代理程式會加入這些群組，以逗號分隔。每個群組都必須已在 Wazuh 中存在。",
@@ -13028,7 +13044,8 @@
     "version_hint": "留空：管理器的版本。不會比管理器新。",
     "wait_backoff": "安裝失敗後，等待至 {time}。",
     "wait_offline": "正在等待裝置上線。",
-    "wait_slots": "正在等待空位：每次執行 50 個代理程式工作。"
+    "wait_slots": "正在等待空位：每次執行 50 個代理程式工作。",
+    "confirm_uncounted": "{scope}。{reason}解決後變更即生效。"
   },
   "wazuh_state": {
     "apply_filters": "套用篩選條件",
