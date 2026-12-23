@@ -44,6 +44,8 @@
 		orgId: string;
 		/** The scope's name, for the title */
 		scopeName: string;
+		/** Whether the account sees restricted fields: only then it can open one */
+		canOpen?: boolean;
 		limits: Limits;
 		/** Keys a new field of the scope can't take */
 		taken: ReadonlySet<string>;
@@ -51,7 +53,7 @@
 		onsaved: (field: FieldDef, created: boolean) => void;
 	}
 
-	let { field, orgId, scopeName, limits, taken, onclose, onsaved }: Props = $props();
+	let { field, orgId, scopeName, canOpen = true, limits, taken, onclose, onsaved }: Props = $props();
 
 	const before = untrack(() => field);
 	const creating = !before;
@@ -314,6 +316,7 @@
 					'customfields.restricted_hint',
 					'Only accounts with the permission to see restricted device fields see the field and its values, such as a contract price. The audit log says only that a value changed.'
 				)}
+				disabled={!!before?.restricted && !canOpen}
 				bind:checked={form.values.restricted}
 			/>
 			<Checkbox

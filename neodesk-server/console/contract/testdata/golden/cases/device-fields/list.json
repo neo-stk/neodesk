@@ -133,6 +133,7 @@
        "text": 200,
        "value": 2000
       },
+      "managed_orgs": [],
       "sees_restricted": false,
       "types": [
        "text",
@@ -225,6 +226,7 @@
        "text": 200,
        "value": 2000
       },
+      "managed_orgs": [],
       "sees_restricted": false,
       "types": [
        "text",
@@ -337,6 +339,7 @@
        "text": 200,
        "value": 2000
       },
+      "managed_orgs": [],
       "sees_restricted": true,
       "types": [
        "text",

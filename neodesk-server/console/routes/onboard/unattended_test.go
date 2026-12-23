@@ -235,7 +235,22 @@ func TestUnattendedCallerRefusesEachCheck(t *testing.T) {
 		if c.initiator != "" {
 			liveRelay(t, session, c.initiator, target, c.account, c.console)
 		}
-		refusedWith(t, c.name, rc.ask(session, c.https), c.reason)
+		res := rc.ask(session, c.https)
+		refusedWith(t, c.name, res, c.reason)
+		// Only a refusal by the rule names the caller for the Allow prompt
+		// (#1184): every other one names nobody
+		got := res.json(t)
+		switch c.reason {
+		case "ask_always", "not_enabled", "outside_schedule", "operator_not_allowed":
+			if got["confirmed"] != true || str(got, "helper") != "Olga Operator" || str(got, "helper_username") != "e2e_operator" ||
+				str(got, "via") != "console" || str(got, "device_id") != c.device || str(got, "session") != session || got["vouched"] != nil {
+				t.Errorf("%s: %s, want the caller named and nobody vouched for", c.name, res.body)
+			}
+		default:
+			if got["confirmed"] != nil || got["helper"] != nil {
+				t.Errorf("%s names somebody: %s", c.name, res.body)
+			}
+		}
 	}
 	// A refusal with an account goes to the audit log, about the account
 	for account, want := range map[int64]int{5: 5, 6: 1, 20: 1, 21: 1} {

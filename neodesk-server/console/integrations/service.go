@@ -142,11 +142,13 @@ type Service struct {
 	// idleAdvanced is when the audit feed last moved its cursor with no
 	// target wanting the entries
 	idleAdvanced time.Time
-	mu           sync.RWMutex
-	sinks        map[string]Sink
-	order        []string
-	routes       []Router
-	jitter       func() float64
+	// idleServerEvents is the same for the server events feed
+	idleServerEvents time.Time
+	mu               sync.RWMutex
+	sinks            map[string]Sink
+	order            []string
+	routes           []Router
+	jitter           func() float64
 }
 
 // New makes the service. Call Ensure on the database first.
