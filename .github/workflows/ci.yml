@@ -421,7 +421,7 @@ jobs:
   # Each shard uploads the times it measured (test-times-*). To refresh
   # the file from a green nightly run and a green pull request run:
   #
-  #   gh run download <run id> -R neodeskapp/neodesk -p 'test-times-*' -D /tmp/times
+  #   gh run download <run id> -R neo-stk/neodesk -p 'test-times-*' -D /tmp/times
   #   cd neodesk-server
   #   go run ./cmd/repotool test-shards merge --out ../.github/test-times.json /tmp/times/*/test-times.json
   #   go run ./cmd/repotool test-shards plan --set go-race-postgres --shards 12 --split-over 240
@@ -514,13 +514,19 @@ jobs:
           PACKAGES: ${{ matrix.packages }}
           POSTGRES: ${{ matrix.postgres || false }}
           RACE: ${{ needs.changes.outputs.race }}
+          # Go ends a hung test by then and prints its stack, before the
+          # job's own limit ends the job without a word
+          TIME_LIMIT: ${{ needs.changes.outputs.full == 'true' && '34m' || '24m' }}
         run: |
           args=(--set "$SET" --shards "$SHARDS" --shard "$SHARD" --split-over 240 --times-out "$RUNNER_TEMP/test-times.json")
           [ -z "$PACKAGES" ] || args+=(--packages "$PACKAGES")
           # Pull requests run on PostgreSQL the packages whose tests have a
           # PostgreSQL side, in four shards (the nightly run takes them all)
           [ "$POSTGRES" != true ] || args+=(--postgres)
-          go run ./cmd/repotool test-shards run "${args[@]}" -- $RACE -count=1 -timeout 25m
+          # exec: a signal to the step reaches the shard runner, which then
+          # names the tests still running
+          go build -o "$RUNNER_TEMP/repotool" ./cmd/repotool
+          exec "$RUNNER_TEMP/repotool" test-shards run "${args[@]}" --time-limit "$TIME_LIMIT" -- $RACE -count=1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
@@ -608,7 +614,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -645,7 +651,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -832,7 +838,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -860,45 +866,12 @@ jobs:
 
       - name: Install dependencies
         working-directory: web-ui
-        run: |
-          npx -y npm@11.6.2 ci --no-audit --no-fund
-          echo "PLAYWRIGHT=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_ENV"
-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT }}-chromium-firefox
+        run: npx -y npm@11.6.2 ci --no-audit --no-fund
 
       # The sign-in of the global setup uses Chromium, so every shard needs both
-      # The system packages come from the runner's Ubuntu mirror, which
-      # once stalled for 22 minutes (#605). Each try gets TRY_LIMIT, the
-      # second without the Azure mirror. timeout runs as root, so it can
-      # stop the apt-get it started.
       - name: Install the browsers
-        working-directory: web-ui
+        uses: ./.github/actions/browsers
         timeout-minutes: 10
-        env:
-          CACHED: ${{ steps.browsers.outputs.cache-hit }}
-          TRY_LIMIT: 4m
-        run: |
-          pw="$PWD/node_modules/.bin/playwright"
-          [ "$CACHED" = true ] || timeout "$TRY_LIMIT" "$pw" install chromium firefox
-          for try in 1 2; do
-            sudo env "PATH=$PATH" timeout "$TRY_LIMIT" "$pw" install-deps chromium firefox && exit 0
-            echo "::warning::installing the browsers' system packages failed or took longer than $TRY_LIMIT (try $try)"
-            sudo dpkg --configure -a || true
-            sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt 2>/dev/null || true
-            sudo sed -i 's|//azure\.archive\.ubuntu\.com|//archive.ubuntu.com|g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
-          done
-          exit 1
-
-      # Saved before the tests run: after a failed test the job would save nothing
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.browsers.outputs.cache-hit != 'true'
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ steps.browsers.outputs.cache-primary-key }}
 
       - name: Wait for the test instance
         run: bash .github/test-stack/up.sh wait e2e
@@ -940,7 +913,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -963,24 +936,9 @@ jobs:
         working-directory: web-ui
         run: npx -y npm@11.6.2 ci --no-audit --no-fund
 
-      # As in the e2e job: a stalled mirror gets one more try without it
-      - name: Install the browser
-        working-directory: web-ui
+      - name: Install the browsers
+        uses: ./.github/actions/browsers
         timeout-minutes: 10
-        env:
-          BROWSER: ${{ matrix.browser }}
-          TRY_LIMIT: 4m
-        run: |
-          pw="$PWD/node_modules/.bin/playwright"
-          timeout "$TRY_LIMIT" "$pw" install "$BROWSER"
-          for try in 1 2; do
-            sudo env "PATH=$PATH" timeout "$TRY_LIMIT" "$pw" install-deps "$BROWSER" && exit 0
-            echo "::warning::installing the browser's system packages failed or took longer than $TRY_LIMIT (try $try)"
-            sudo dpkg --configure -a || true
-            sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt 2>/dev/null || true
-            sudo sed -i 's|//azure\.archive\.ubuntu\.com|//archive.ubuntu.com|g' /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
-          done
-          exit 1
 
       - name: Wait for the test instance
         run: bash .github/test-stack/up.sh wait fresh

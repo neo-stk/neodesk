@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <CommunityApplications>
-  <Profile>NeoDesk is a self-hosted server for RustDesk and NeoDesk remote desktop clients, with a web console. This repository is the server's source; its Unraid template is in unraid/. Help and bug reports: GitHub issues of neodeskapp/neodesk.</Profile>
-  <Icon>https://raw.githubusercontent.com/neodeskapp/neodesk/main/unraid/neodesk.png</Icon>
+  <Profile>NeoDesk is a self-hosted server for RustDesk and NeoDesk remote desktop clients, with a web console. This repository is the server's source; its Unraid template is in unraid/. Help and bug reports: GitHub issues of neo-stk/neodesk.</Profile>
+  <Icon>https://raw.githubusercontent.com/neo-stk/neodesk/main/unraid/neodesk.png</Icon>
   <WebPage>https://neode.sk</WebPage>
 </CommunityApplications>

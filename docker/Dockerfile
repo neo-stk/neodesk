@@ -74,9 +74,9 @@ RUN version="${NEODESK_PRODUCT_VERSION:-$(tr -d '[:space:]' < VERSION)}" && \
 # ============= Runtime =============
 FROM alpine:3.22
 
-LABEL maintainer="neodeskapp"
+LABEL maintainer="neo-stk"
 LABEL description="NeoDesk — server and web console in one process"
-LABEL org.opencontainers.image.source="https://github.com/neodeskapp/neodesk"
+LABEL org.opencontainers.image.source="https://github.com/neo-stk/neodesk"
 LABEL version="4.2.2-dev.1"
 
 # Runtime packages (retry for transient DNS failures). sqlite stays for the

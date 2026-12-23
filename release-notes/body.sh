@@ -8,7 +8,7 @@ set -euo pipefail
 tag=$1
 dir=$(dirname "$0")
 prev=${2:-$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${tag}^" 2>/dev/null || true)}
-repo="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-neodeskapp/neodesk}"
+repo="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-neo-stk/neodesk}"
 
 cat "${dir}/${tag}.md"
 printf '\n**Check the downloads:** in the folder with the files, `sha256sum -c --ignore-missing SHA256SUMS`, and the signature of `SHA256SUMS` as in [Check a download yourself](https://neode.sk/docs/getting-started/linux#check-a-download).\n'

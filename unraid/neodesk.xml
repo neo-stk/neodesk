@@ -7,7 +7,7 @@
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/neodeskapp/neodesk/issues</Support>
+  <Support>https://github.com/neo-stk/neodesk/issues</Support>
   <Project>https://neode.sk</Project>
   <ReadMe>https://neode.sk/docs/getting-started/docker</ReadMe>
   <Overview>
@@ -21,8 +21,8 @@ Clients trust the server's key pair in the data folder. If you delete it, every 
   </Overview>
   <Category>Network:Management Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:3375]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/neodeskapp/neodesk/main/unraid/neodesk.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/neodeskapp/neodesk/main/unraid/neodesk.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/neo-stk/neodesk/main/unraid/neodesk.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/neo-stk/neodesk/main/unraid/neodesk.png</Icon>
   <ExtraParams>--restart=unless-stopped --security-opt=no-new-privileges:true --cap-drop=ALL --cap-add=SETUID --cap-add=SETGID --cap-add=CHOWN --cap-add=FOWNER --cap-add=KILL</ExtraParams>
   <PostArgs/>
   <DonateText/>

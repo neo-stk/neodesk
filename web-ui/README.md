@@ -56,12 +56,12 @@ Imports inside the app use `#lib/...` with the file extension
 The components (`#lib/ui/...`), the styles (`#lib/styles/...`), the i18n
 runtime and formats, and the console's frame (rail, entry list, top bars,
 the phone layout, search, the bell, the account menu, Help) are
-neodeskapp/ui, which NeoPBX uses too. It is the git submodule `web-ui/kit`,
+neo-stk/ui, which NeoPBX uses too. It is the git submodule `web-ui/kit`,
 pinned to a commit. The `imports` map in `package.json` sends the import
 paths into it, so they read as before; `node kit/scripts/imports.mjs`
 says when the map misses a kit file, and `--write` fixes it.
 
-- A component, token or frame change goes into neodeskapp/ui first, with
+- A component, token or frame change goes into neo-stk/ui first, with
   its test and playground page. Then a pull request here moves the
   submodule (Dependabot opens one each day the kit has changed).
 - A checkout without the submodule gets it at the first `npm run dev`,

@@ -54,7 +54,7 @@ func newFakeGitHub(t *testing.T, files map[string][]byte) *fakeGitHub {
 		f.mu.Lock()
 		f.hits[r.URL.Path]++
 		f.mu.Unlock()
-		if r.URL.Path == "/repos/neodeskapp/neodesk-client/releases/latest" {
+		if r.URL.Path == "/repos/neo-stk/neodesk-client/releases/latest" {
 			if f.latestTag != "" {
 				_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": f.latestTag, "assets": []map[string]any{}})
 				return
@@ -66,7 +66,7 @@ func newFakeGitHub(t *testing.T, files map[string][]byte) *fakeGitHub {
 			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": "1.4.6-dev.3", "assets": assets()})
 			return
 		}
-		if r.URL.Path == "/repos/neodeskapp/neodesk-client/releases" && f.prereleases != nil {
+		if r.URL.Path == "/repos/neo-stk/neodesk-client/releases" && f.prereleases != nil {
 			list := []map[string]any{}
 			for _, p := range f.prereleases {
 				entry := map[string]any{"assets": []map[string]any{}}

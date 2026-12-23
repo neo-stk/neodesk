@@ -394,7 +394,7 @@ func (b versionBump) updateChangelog(old, next string, dryRun bool) (bool, error
 	// The compare link points at the repository the workflow runs in
 	repository := b.getenv("GITHUB_REPOSITORY")
 	if repository == "" {
-		repository = "neodeskapp/neodesk"
+		repository = "neo-stk/neodesk"
 	}
 	if !strings.Contains(content, "["+next+"]:") {
 		content = strings.TrimRightFunc(content, isJSSpace) + "\n[" + next + "]: https://github.com/" + repository + "/compare/v" + old + "...v" + next + "\n"

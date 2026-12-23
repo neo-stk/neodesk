@@ -21,7 +21,7 @@ manifests with the matching source revision as an SBOM.
 ## NeoDesk Desktop and NeoDesk Companion
 
 The NeoDesk apps are not in this repository. They are built in
-[neodeskapp/neodesk-client](https://github.com/neodeskapp/neodesk-client)
+[neo-stk/neodesk-client](https://github.com/neo-stk/neodesk-client)
 under AGPL-3.0, and their dependency manifests and notices are there. The
 server hands out their release packages for join and support codes
 (`neodesk-server/console/clientrelease`): it downloads them from that

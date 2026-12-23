@@ -35,7 +35,7 @@ TITLE = "# NeoDesk-Wazuh Integration"
 JSON_LOCATION = "/var/lib/neodesk/wazuh/neodesk.json"
 SYSLOG_HEADER = "Dec  5 10:15:00 desk-01 "
 SYSLOG_LOCATION = "198.51.100.10"
-REPO_URL = "https://github.com/neodeskapp/neodesk"
+REPO_URL = "https://github.com/neo-stk/neodesk"
 CONTRIB_URL = REPO_URL + "/tree/main/contrib/wazuh"
 README_URL = REPO_URL + "/blob/main/contrib/wazuh/README.md"
 
@@ -530,9 +530,9 @@ def readme(m, rules, files, row_count, seq_count, untested, versions, sample_rul
     w("  lists and dashboards are generated from NeoDesk's event catalogue and were")
     w("  written from scratch; no other ruleset was adapted. The endpoint rules refer")
     w("  to Wazuh's own rules by id only.")
-    w("* Adapted by: the NeoDesk maintainers (GitHub: neodeskapp).")
+    w("* Adapted by: the NeoDesk maintainers (GitHub: neo-stk).")
     w("* Tested versions: Wazuh manager %s; NeoDesk content pack version %d." % (tested, v))
-    w("* Maintainer: the NeoDesk maintainers (GitHub: neodeskapp). Issues: <%s/issues>." % REPO_URL)
+    w("* Maintainer: the NeoDesk maintainers (GitHub: neo-stk). Issues: <%s/issues>." % REPO_URL)
     w("* Support boundary: vendor-maintained, provided as is. Changes are made in")
     w("  NeoDesk's repository; this folder is regenerated from it for each pack version.")
     return "\n".join(out) + "\n"

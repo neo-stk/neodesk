@@ -39,14 +39,17 @@
 	import { detectComputer } from './detect.ts';
 	import { neodeskInstalled } from './marker.ts';
 	import {
+		APP_NAMES,
+		appKey,
 		downloadLabel,
 		downloadTitle,
 		isInsecure,
 		mailMyself,
 		mainAction,
 		otherDownloads,
+		pageApp,
 		stepKeys,
-		WELCOME_STEPS
+		welcomeSteps
 	} from './onboard.ts';
 
 	interface Props {
@@ -140,6 +143,8 @@
 
 	const main = $derived(data ? mainAction(data, mine) : { kind: 'none' as const });
 	const others = $derived(data ? otherDownloads(data, main) : []);
+	/** The app the texts name: the one the main download or command installs */
+	const named = $derived(data ? pageApp(data, main, mine) : app);
 	const insecure = $derived(!!data && isInsecure(data, location.protocol));
 	const server = $derived(data ? data.company || data.server.name : '');
 	const vars = $derived({
@@ -155,17 +160,17 @@
 		if (!data || main.kind !== 'download') return [];
 		// On Windows the three steps say it all but the permission prompt
 		if (welcome && mine?.platform === 'windows') return [];
-		return stepKeys(data.kind, mine?.platform ?? null, main.download.format).map((k) => t(k, vars));
+		return stepKeys(data.kind, mine?.platform ?? null, main.download.format, named).map((k) => t(k, vars));
 	});
 	const windowsPrompt = $derived(
 		welcome && main.kind === 'download' && mine?.platform === 'windows'
-			? t(stepKeys('join', 'windows', main.download.format)[2] ?? '', vars)
+			? t(stepKeys('join', 'windows', main.download.format, named)[2] ?? '', vars)
 			: ''
 	);
 	const taken = $derived(linkState !== 'waiting');
 	const stateText = $derived(taken ? t(`onboard.public.state_${linkState}`, vars) : '');
 	const openLabel = $derived(
-		data?.kind === 'join' ? 'onboard.public.open_app' : 'onboard.public.open_in_companion'
+		data?.kind === 'join' ? appKey('onboard.public.open_app', named) : 'onboard.public.open_in_companion'
 	);
 	/** NeoDesk is there: open the link in it first, the download second */
 	const openFirst = $derived(installed && main.kind === 'download' && !!data?.deep_link);
@@ -183,7 +188,10 @@
 	});
 	const lead = $derived.by(() => {
 		if (!data) return '';
-		if (!mine) return t(`onboard.public.phone_lead_${data.kind}`, vars);
+		if (!mine)
+			return data.kind === 'join'
+				? t(appKey('onboard.public.phone_lead_join', named), vars)
+				: t('onboard.public.phone_lead_support', vars);
 		if (openFirst) return t('onboard.public.installed_note');
 		return data.kind === 'join' ? t('onboard.public.join_lead', vars) : t('onboard.public.support_lead');
 	});
@@ -348,13 +356,17 @@
 								icon={ICONS.download}
 								href={main.download.url}
 								download={main.download.file}
-								class="main-download">{t(downloadLabel(data.kind, mine.platform))}</Button
+								class="main-download">{t(downloadLabel(named))}</Button
 							>
 							<p class="file">{fileLine}</p>
 						</div>
 					{:else if main.kind === 'command'}
 						<div class="main-action command">
-							<p>{t(`onboard.public.command_hint_${data.kind}`, vars)}</p>
+							<p>
+								{data.kind === 'join'
+									? t(appKey('onboard.public.command_hint_join', named), vars)
+									: t('onboard.public.command_hint_support', vars)}
+							</p>
 							<CodeBlock code={main.command} title={t('onboard.public.command_title')} />
 						</div>
 					{/if}
@@ -380,7 +392,7 @@
 				<!-- The steps are about the download -->
 			{:else}
 				{#if welcome}{@render stepList(
-						WELCOME_STEPS.map((key) => t(key, vars)),
+						welcomeSteps(named).map((key) => t(key, vars)),
 						'welcome-steps'
 					)}{/if}
 				{#if windowsPrompt}<p class="prompt-note">{windowsPrompt}</p>{/if}
@@ -390,7 +402,7 @@
 				{#if steps.length}{@render stepList(steps, 'system-step-list')}{/if}
 				{#if macOpen}
 					<div class="open-app">
-						<Button href={data.deep_link} class="open-neodesk">{t('onboard.public.open_app')}</Button>
+						<Button href={data.deep_link} class="open-neodesk">{t(openLabel)}</Button>
 					</div>
 				{/if}
 			{/if}
@@ -398,7 +410,11 @@
 			{#if mine && !taken}
 				<div class="short-code">
 					<div class="short-code-text">
-						<p>{t(`onboard.public.code_hint_${data.kind}`)}</p>
+						<p>
+							{data.kind === 'join'
+								? t(appKey('onboard.public.code_hint_join', named))
+								: t('onboard.public.code_hint_support')}
+						</p>
 						<p class="code">{@render copyable(data.display_code, codeCopier)}</p>
 						{#if data.kind === 'join' && data.server.address}
 							{@const [before, after = ''] = t('onboard.public.server_address', { address: MARK }).split(
@@ -411,11 +427,7 @@
 					</div>
 					{#if data.deep_link && !macOpen && !openFirst}
 						<div class="open-app">
-							<Button href={data.deep_link} class="open-neodesk"
-								>{t(
-									data.kind === 'join' ? 'onboard.public.open_app' : 'onboard.public.open_in_companion'
-								)}</Button
-							>
+							<Button href={data.deep_link} class="open-neodesk">{t(openLabel)}</Button>
 						</div>
 					{/if}
 				</div>
@@ -424,7 +436,7 @@
 			{#if oneLineCommand && mine && !taken && !data.release_error}
 				<Disclosure title={t('onboard.public.install_command_disclosure')} level={2}>
 					<div class="command-disclosure">
-						<p class="prompt-note">{t('onboard.public.command_hint_join', vars)}</p>
+						<p class="prompt-note">{t(appKey('onboard.public.command_hint_join', named), vars)}</p>
 						<CodeBlock code={oneLineCommand} title={t('onboard.public.command_title')} />
 					</div>
 				</Disclosure>
@@ -434,7 +446,10 @@
 				<Disclosure title={t('onboard.public.other_systems')} level={2}>
 					<RowList label={t('onboard.public.other_systems')}>
 						{#each others as d (d.url)}
-							<ListRow title={downloadTitle(d, archWords)} sub={d.file}>
+							<ListRow
+								title={downloadTitle(d, archWords)}
+								sub={d.app === named ? d.file : `${APP_NAMES[d.app]}, ${d.file}`}
+							>
 								{#snippet start()}<OsIcon platform={d.os} />{/snippet}
 								{#snippet end()}<Button href={d.url} download={d.file} size="sm"
 										>{t('download.download')}</Button
