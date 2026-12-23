@@ -58,7 +58,7 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 	book.Note("KXGONE001", 0, kxseen.SourceSignal)
 
 	status, answer := keyExchangeCall(t, srv, http.MethodGet, "")
-	if status != http.StatusOK || answer.MinVersion != 0 || answer.NewestVersion != 1 {
+	if status != http.StatusOK || answer.MinVersion != 0 || answer.NewestVersion != 2 {
 		t.Fatalf("GET = %d %+v", status, answer)
 	}
 	var ids []string
