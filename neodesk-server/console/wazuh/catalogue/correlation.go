@@ -20,7 +20,17 @@ type Ref struct {
 	Kind     Kind
 	Key      string
 	Children bool
+	// Chained takes only children with a place in the audit log's hash
+	// chain, not the entries of the server events.
+	Chained bool
 }
+
+// takes reports whether a ref with Children takes c, a child of its row.
+func (ref Ref) takes(c Row) bool { return !ref.Chained || c.chained() }
+
+// chained reports whether the row's events have a place in the audit
+// log's hash chain: all but the actions only the server events have.
+func (r Row) chained() bool { return r.Kind != AuditAction || r.Feeds[0] != ServerEvents }
 
 func ev(key string) Ref     { return Ref{Kind: Event, Key: key} }
 func evTree(key string) Ref { return Ref{Kind: Event, Key: key, Children: true} }
@@ -379,7 +389,7 @@ var correlationRows = []CorrelationRow{
 			{"time frame", fmt.Sprint(removedDevicesWindow, " s"), "an account removing many devices at once"},
 		},
 		Catches: "One account (or API token) deleting or banning devices one after another on one NeoDesk server.",
-		Misses:  "A bulk delete is one audit entry and counts once, whatever number of devices it removed (its own rule raises it). Removals by several accounts are counted per account.",
+		Misses:  "A bulk delete is one audit entry and counts once, whatever number of devices it removed (its own rule raises it). Removals by several accounts are counted per account. Devices deleted or banned straight at the API server (peer_deleted, peer_banned) don't count: a removal in the console writes those entries too and would count twice.",
 	},
 	{
 		Offset: 903, Key: "fleet.large_task_by_new_account", Category: Fleet, Level: 12,
@@ -576,8 +586,8 @@ const nonEmpty = `^.+\z`
 
 var (
 	signInFailures = []Ref{evTree("signin.failed"), evTree("signin.blocked"), evTree("signin.locked_out"), evTree("signin.second_factor_failed")}
-	removals       = acts("device_deleted", "devices_bulk_deleted", "device_banned", "device_delete", "device_ban", "peer_deleted", "peer_banned")
-	auditChain     = []Ref{evTree("audit.entry"), evTree("signin.succeeded"), evTree("signin.failed"), evTree("signin.blocked"),
+	removals       = acts("device_deleted", "devices_bulk_deleted", "device_banned", "device_delete", "device_ban")
+	auditChain     = []Ref{{Kind: Event, Key: auditEntry, Children: true, Chained: true}, evTree("signin.succeeded"), evTree("signin.failed"), evTree("signin.blocked"),
 		evTree("signin.locked_out"), evTree("signin.second_factor_required"), evTree("signin.second_factor_failed")}
 )
 
@@ -605,7 +615,7 @@ func Resolve(refs []Ref) (offsets []int, missing []Ref) {
 		add(r.Offset)
 		if ref.Children {
 			for _, c := range all {
-				if c.Parent == r.Offset {
+				if c.Parent == r.Offset && ref.takes(c) {
 					add(c.Offset)
 				}
 			}
@@ -692,18 +702,19 @@ func addCountGroups(rows []Row) {
 		for _, ref := range c.Counts {
 			counted[string(ref.Kind)+" "+ref.Key] = true
 		}
-		parents := map[int]bool{}
+		parents := map[int]Ref{}
 		for _, r := range rows {
 			if counted[string(r.Kind)+" "+r.Key] {
 				for _, ref := range c.Counts {
 					if ref.Kind == r.Kind && ref.Key == r.Key && ref.Children {
-						parents[r.Offset] = true
+						parents[r.Offset] = ref
 					}
 				}
 			}
 		}
 		for i, r := range rows {
-			if !counted[string(r.Kind)+" "+r.Key] && !parents[r.Parent] {
+			ref, child := parents[r.Parent]
+			if !counted[string(r.Kind)+" "+r.Key] && !(child && ref.takes(r)) {
 				continue
 			}
 			if !contains(r.Groups, c.CountGroup) {
