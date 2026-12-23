@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"net"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,6 +144,9 @@ func TestTheMinimumKeyExchangeVersionRefusesOlderApps(t *testing.T) {
 		text := refuseAppTooOld
 		if tc.min == 2 {
 			text = refuseNeedsNeoDesk
+		}
+		if !strings.Contains(text, "not allowed") {
+			t.Errorf("%q: the apps would try again and again", text)
 		}
 		t.Run("min "+strconv.Itoa(int(tc.min))+" app "+strconv.Itoa(int(tc.client)), func(t *testing.T) {
 			srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)

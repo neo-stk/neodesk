@@ -13,13 +13,14 @@ import (
 // exchange version is below the server's minimum (Settings, Joining,
 // Oldest key exchange). It goes out as other_failure and refuse_reason,
 // which the apps show as they are, so a person with an old app reads
-// why. The console's viewer never runs the secure channel and so never
+// why. "not allowed" keeps NeoDesk's and RustDesk's apps from trying again
+// by themselves. The console's viewer never runs the secure channel and so never
 // gets it; its own refusal of an old device is device_too_old.
-const refuseAppTooOld = "This server needs a newer app. Update the app and try again."
+const refuseAppTooOld = "This server needs a newer app, older ones are not allowed. Update the app and try again."
 
 // refuseNeedsNeoDesk is the answer at minimum 2, which no RustDesk app
 // meets: updating it would not help.
-const refuseNeedsNeoDesk = "This server needs a current NeoDesk app. RustDesk apps can't be used with it."
+const refuseNeedsNeoDesk = "This server needs a current NeoDesk app. RustDesk and older NeoDesk apps are not allowed."
 
 func (s *Server) kxRefusalText() string {
 	if s.cfg.MinKxVersion() >= crypto.KxVersion2 {
