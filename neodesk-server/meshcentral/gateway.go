@@ -35,7 +35,7 @@ type Gateway struct {
 	cookies   *CookieCodec
 	creds     *AgentCredentials
 	assets    *CoreAssets
-	webHash   []byte // SHA-384 of TLS web cert (48 bytes)
+	webHashes [][]byte // what agents may send for the TLS web cert (SetWebCert)
 
 	agents sync.Map // peerID -> *AgentConn
 	// presence tells the other instances which agents this one holds;
@@ -105,11 +105,15 @@ func (g *Gateway) SetJWTManager(jm *auth.JWTManager) { g.jwt = jm }
 // SetVersion sets build version for logs.
 func (g *Gateway) SetVersion(v string) { g.version = v }
 
-// SetWebCertHash sets SHA-384 hash of the public TLS certificate (48 bytes).
-func (g *Gateway) SetWebCertHash(hash []byte) {
-	if len(hash) == sha384Size {
-		g.webHash = append([]byte(nil), hash...)
+// SetWebCert sets the public TLS certificate agents see (PEM or DER): an
+// agent that saw another one is refused. False when it holds none.
+func (g *Gateway) SetWebCert(certBytes []byte) bool {
+	key, full := WebCertHash(certBytes), WebCertFullHash(certBytes)
+	if key == nil || full == nil {
+		return false
 	}
+	g.webHashes = [][]byte{key, full}
+	return true
 }
 
 // ServerID returns hex ServerID for .msh files.

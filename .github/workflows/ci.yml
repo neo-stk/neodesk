@@ -347,7 +347,6 @@ jobs:
         run: go test ./meshcentral/... -count=1 -timeout 5m
 
       - name: Mesh interop (live MeshAgent binary)
-        continue-on-error: true
         run: go test -tags=meshagent_live ./meshcentral/... -run TestMeshAgentLiveConnect -count=1 -timeout 10m
 
   # The state several server instances share (relay tickets, leases,
