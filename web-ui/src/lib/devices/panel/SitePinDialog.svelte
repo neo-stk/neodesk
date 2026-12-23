@@ -1,7 +1,7 @@
 <!--
   Pin a device to a site, or take its pin away so its folder or its
   address decide again. One question, so a small centred dialog. The sites
-  are the ones the account sees of the device's organization, since the
+  are the ones the account sees of the device's organizations, since the
   server refuses a site of another organization.
 -->
 <script lang="ts">
@@ -23,12 +23,12 @@
 		deviceName: string;
 		/** The site the device is pinned to now, "" for none */
 		pinned: string;
-		/** The device's organization, "" for none; undefined from a server that doesn't say */
-		org?: string;
+		/** The device's organizations, [""] for none; undefined from a server that doesn't say */
+		orgs?: string[];
 		onclose: () => void;
 	}
 
-	let { deviceId, deviceName, pinned, org, onclose }: Props = $props();
+	let { deviceId, deviceName, pinned, orgs, onclose }: Props = $props();
 
 	let sites = $state.raw<Site[] | null>(null);
 	let loadError = $state<string | null>(null);
@@ -49,7 +49,7 @@
 		{ value: '', label: t('sites.pin_none') },
 		/* The current pin stays listed even when it is a site of another organization */
 		...(sites ?? [])
-			.filter((s) => org === undefined || s.org_id === org || s.id === pinned)
+			.filter((s) => orgs === undefined || orgs.includes(s.org_id) || s.id === pinned)
 			.map((s) => ({ value: s.id, label: s.org_name ? `${s.name} (${s.org_name})` : s.name }))
 	]);
 

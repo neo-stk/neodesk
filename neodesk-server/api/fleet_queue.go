@@ -589,13 +589,27 @@ func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.Flee
 	return true
 }
 
+// fleetResourcesOfDevice are the resources of every organization the device
+// is in, by organization and id.
+func (s *Server) fleetResourcesOfDevice(deviceID string) ([]*db.FleetResource, error) {
+	orgIDs, err := s.db.DeviceOrgIDs(deviceID)
+	if err != nil {
+		return nil, err
+	}
+	var out []*db.FleetResource
+	for _, orgID := range orgIDs {
+		resources, err := s.db.Fleet().ListFleetResources(orgID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, resources...)
+	}
+	return out, nil
+}
+
 // syncFleetOrg sends every device of the organization whose resource list
 // changed its new list. It returns how many it queued.
 func (s *Server) syncFleetOrg(actor, orgID string) int {
-	resources, err := s.db.Fleet().ListFleetResources(orgID)
-	if err != nil {
-		return 0
-	}
 	devices, err := s.db.ListOrgDevices(orgID)
 	if err != nil {
 		return 0
@@ -603,6 +617,10 @@ func (s *Server) syncFleetOrg(actor, orgID string) int {
 	groups := &fleetGroups{s: s}
 	queued := 0
 	for _, d := range devices {
+		resources, err := s.fleetResourcesOfDevice(d.DeviceID)
+		if err != nil {
+			continue
+		}
 		if s.syncFleetResources(actor, d.DeviceID, resources, groups) {
 			queued++
 		}
@@ -623,10 +641,10 @@ func (s *Server) fleetHeartbeat(deviceID string) {
 	s.fleet.synced[deviceID] = time.Now()
 	s.fleet.syncMu.Unlock()
 
-	orgID, _ := s.db.GetDeviceOrgID(deviceID)
-	var resources []*db.FleetResource
-	if orgID != "" {
-		resources, _ = s.db.Fleet().ListFleetResources(orgID)
+	resources, err := s.fleetResourcesOfDevice(deviceID)
+	if err != nil {
+		// Not known is not none: the device keeps what it has
+		return
 	}
 	if len(resources) == 0 {
 		// Nothing to get: only a device that applied a list before needs

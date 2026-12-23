@@ -354,6 +354,7 @@ type HelpRequest struct {
 	DeviceID  string     `json:"device_id"`
 	Hostname  string     `json:"hostname,omitempty"`
 	OrgID     string     `json:"org_id,omitempty"`
+	OrgIDs    []string   `json:"-"` // every organization the device was in when it asked
 	Message   string     `json:"message"`
 	Status    string     `json:"status"`
 	HandledBy string     `json:"handled_by,omitempty"` // operator that acked/resolved
@@ -861,7 +862,13 @@ type Database interface {
 	ListHelpRequests(filter HelpRequestFilter) ([]*HelpRequest, error)
 	UpdateHelpRequestStatus(id int64, status, handledBy string) error
 	PruneHelpRequests(maxAge time.Duration) (int64, error) // Delete requests older than maxAge
-	GetDeviceOrgID(deviceID string) (string, error)        // "" if device has no org
+
+	// DeviceOrgIDs are all organizations of a device, by id. A caller that
+	// decides access or an action takes these.
+	DeviceOrgIDs(deviceID string) ([]string, error)
+	// GetDeviceOrgID is the first of DeviceOrgIDs, "" for none: a label
+	// for a row or a view, never a decision.
+	GetDeviceOrgID(deviceID string) (string, error)
 
 	// Organizations
 	CreateOrganization(o *Organization) error

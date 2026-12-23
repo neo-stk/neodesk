@@ -23,7 +23,8 @@ import (
 //   - the other peer at no site or a site without online nodes: Same on
 //     the forwarding node when the other peer's address is public;
 //   - anything else, a forwarding node that is offline, revoked or of
-//     another organization, and peers of two organizations: None.
+//     another organization, and peers without an organization in common:
+//     None.
 //
 // The site of a forwarded peer is its node's site, and it always dials
 // the node's LAN address.
@@ -35,24 +36,30 @@ func (s *Service) RouteForwarded(initiatorID string, initiatorAddr net.IP, initi
 	if snap == nil {
 		return NodeRoute{}
 	}
-	iOrg, ok1 := s.orgOf(initiatorID)
-	tOrg, ok2 := s.orgOf(targetID)
-	if !ok1 || !ok2 || iOrg != tOrg {
-		return NodeRoute{}
-	}
 	s.mu.Lock()
 	live := s.liveness
 	s.mu.Unlock()
 	if live == nil {
 		return NodeRoute{}
 	}
-	x, xok := forwardingNode(snap, live, initiatorNode, iOrg, initiatorID)
-	y, yok := forwardingNode(snap, live, targetNode, tOrg, targetID)
+	for _, org := range s.sharedOrgs(initiatorID, targetID) {
+		if r := s.routeForwardedIn(snap, live, org, initiatorID, initiatorAddr, initiatorNode, targetID, targetAddr, targetNode); r.Kind != None {
+			return r
+		}
+	}
+	return NodeRoute{}
+}
+
+// routeForwardedIn is RouteForwarded over the sites and nodes of one
+// organization both peers are in.
+func (s *Service) routeForwardedIn(snap *snapshot, live NodeLiveness, org, initiatorID string, initiatorAddr net.IP, initiatorNode, targetID string, targetAddr net.IP, targetNode string) NodeRoute {
+	x, xok := forwardingNode(snap, live, initiatorNode, org, initiatorID)
+	y, yok := forwardingNode(snap, live, targetNode, org, targetID)
 	if !xok || !yok {
 		return NodeRoute{}
 	}
-	iSite, iInside, iPrivate := s.forwardedSite(snap, x, initiatorID, iOrg, initiatorAddr)
-	tSite, tInside, tPrivate := s.forwardedSite(snap, y, targetID, tOrg, targetAddr)
+	iSite, iInside, iPrivate := s.forwardedSite(snap, x, initiatorID, org, initiatorAddr)
+	tSite, tInside, tPrivate := s.forwardedSite(snap, y, targetID, org, targetAddr)
 
 	if iSite != nil && tSite != nil && iSite.ID == tSite.ID {
 		n := x
@@ -132,7 +139,7 @@ func (s *Service) forwardedSite(snap *snapshot, node *db.RelayNode, deviceID, or
 	if node != nil {
 		return snap.sites[node.SiteID], true, true
 	}
-	site = s.resolve(snap, deviceID, org, addr)
+	site = s.resolve(snap, deviceID, []string{org}, addr)
 	if site != nil {
 		inside = insideSite(snap, site.ID, addr)
 	}

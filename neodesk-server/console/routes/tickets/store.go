@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicenames"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -26,13 +27,16 @@ type ticket struct {
 	Priority    store.NullString `json:"priority"`
 	Category    store.NullString `json:"category"`
 	DeviceID    store.NullString `json:"device_id"`
-	CreatedBy   string           `json:"created_by"`
-	AssignedTo  store.NullString `json:"assigned_to"`
-	SLADueAt    store.Time       `json:"sla_due_at"`
-	ResolvedAt  store.Time       `json:"resolved_at"`
-	ClosedAt    store.Time       `json:"closed_at"`
-	CreatedAt   store.Time       `json:"created_at"`
-	UpdatedAt   store.Time       `json:"updated_at"`
+	// DeviceName is the device's name now, "" (left out) for none; the
+	// list and the ticket's own answer fill it (nameDevices).
+	DeviceName string           `json:"device_name,omitempty"`
+	CreatedBy  string           `json:"created_by"`
+	AssignedTo store.NullString `json:"assigned_to"`
+	SLADueAt   store.Time       `json:"sla_due_at"`
+	ResolvedAt store.Time       `json:"resolved_at"`
+	ClosedAt   store.Time       `json:"closed_at"`
+	CreatedAt  store.Time       `json:"created_at"`
+	UpdatedAt  store.Time       `json:"updated_at"`
 	// Source is who opened the ticket: "staff" or "device" (the app on
 	// the computer); Reporter the name of the person at the computer.
 	// They come last, after what the Node console answered (schema.go).
@@ -51,6 +55,18 @@ const ticketColumns = "id, title, description, status, priority, category, devic
 func (t *ticket) dest() []any {
 	return []any{&t.ID, &t.Title, &t.Description, &t.Status, &t.Priority, &t.Category, &t.DeviceID, &t.CreatedBy, &t.AssignedTo,
 		&t.SLADueAt, &t.ResolvedAt, &t.ClosedAt, &t.CreatedAt, &t.UpdatedAt, &t.Source, &t.Reporter, &t.DeviceRead, &t.RequesterEmail}
+}
+
+// nameDevices fills in the names of the tickets' devices.
+func nameDevices(ctx context.Context, db *store.DB, tickets ...*ticket) {
+	ids := make([]string, 0, len(tickets))
+	for _, t := range tickets {
+		ids = append(ids, t.DeviceID.String)
+	}
+	names := devicenames.Of(ctx, db, ids)
+	for _, t := range tickets {
+		t.DeviceName = names[t.DeviceID.String]
+	}
 }
 
 // fromDevice reports whether the app on the computer opened the ticket.

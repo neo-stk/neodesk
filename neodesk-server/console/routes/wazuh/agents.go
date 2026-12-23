@@ -665,9 +665,12 @@ func (h *handlers) agentAction(action string) http.HandlerFunc {
 // agentJobRefused answers the refusals of the agent's upgrade and
 // removal; false when err is none of them.
 func (h *handlers) agentJobRefused(w http.ResponseWriter, r *http.Request, err error) bool {
+	var re *core.RequestError
 	switch {
 	case err == nil:
 		return false
+	case errors.As(err, &re):
+		kit.FailCode(w, r, http.StatusBadGateway, kit.T(r, "api_errors.wazuh_agent_request_failed", kit.Vars("reason", re.Error())), "wazuh_failed")
 	case errors.Is(err, core.ErrNoManagedAgent):
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.wazuh_agent_not_managed_here", nil), "agent_not_managed")
 	case errors.Is(err, core.ErrAgentNotActive):
@@ -688,14 +691,23 @@ func (h *handlers) agentJobRefused(w http.ResponseWriter, r *http.Request, err e
 	return true
 }
 
-// installRefused answers the refusals of InstallAgent; false when err is
+// installRefused answers the refusals of InstallAgent and of a Wazuh
+// version NeoDesk doesn't work with; false when err is
 // none of them.
 func (h *handlers) installRefused(w http.ResponseWriter, r *http.Request, err error) bool {
 	var restricted *core.DeviceRestrictedError
 	var re *core.RequestError
+	var version *core.UnsupportedVersionError
 	switch {
 	case err == nil:
 		return false
+	case errors.As(err, &version):
+		key := "api_errors.wazuh_version_unsupported"
+		if version.TooOld {
+			key = "api_errors.wazuh_version_too_old"
+		}
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, key, kit.Vars("version", version.Version.String(),
+			"major", strconv.Itoa(version.Min.Major), "min", version.Min.String())), "version_unsupported")
 	case errors.Is(err, core.ErrNoFleet):
 		kit.Fail(w, r, http.StatusServiceUnavailable, kit.T(r, "api_errors.integrations_not_available_server", nil))
 	case errors.Is(err, core.ErrConnectionOff):

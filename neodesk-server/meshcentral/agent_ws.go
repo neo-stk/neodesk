@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"slices"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -189,7 +188,7 @@ func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []by
 
 		webHash := ac.webHash
 		// validate agent saw our web cert when we have one
-		if known := ac.gw.webHashes; len(known) > 0 && !slices.ContainsFunc(known, func(h []byte) bool { return bytesEqual(webHash, h) }) {
+		if !ac.gw.knowsWebCert(webHash) {
 			log.Printf("[mesh] agent web cert hash mismatch from %s", ac.clientIP)
 			return fmt.Errorf("bad web cert hash")
 		}

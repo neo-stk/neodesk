@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -95,7 +96,7 @@ type fleetTargets struct {
 	Skipped []string
 	// SkipReasons records why each device was skipped.
 	SkipReasons map[string]string
-	// Orgs are the organizations of the devices ("" for a device without one).
+	// Orgs are the organizations every one of the devices is in.
 	Orgs map[string]bool
 }
 
@@ -319,7 +320,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 			return nil, &fleetTargetError{status: http.StatusInternalServerError, message: "Could not read the devices"}
 		}
 	}
-	out := &fleetTargets{Orgs: map[string]bool{}}
+	out := &fleetTargets{}
 	seen := map[string]bool{}
 	var restricted []string
 	reasons := make(map[string][]string)
@@ -334,8 +335,11 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 			}
 			continue
 		}
-		org, _ := s.db.GetDeviceOrgID(p.id)
-		if opt.org != "" && org != opt.org {
+		orgs, err := s.db.DeviceOrgIDs(p.id)
+		if err != nil {
+			return nil, &fleetTargetError{status: http.StatusInternalServerError, message: "Could not read the devices"}
+		}
+		if opt.org != "" && !slices.Contains(orgs, opt.org) {
 			continue
 		}
 		if !opt.keepCompanions {
@@ -354,7 +358,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 			}
 		}
 		out.Devices = append(out.Devices, p.id)
-		out.Orgs[org] = true
+		out.keepOrgs(orgs)
 	}
 	if len(unknown) > 0 {
 		return nil, &fleetTargetError{status: http.StatusBadRequest,
@@ -388,7 +392,24 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 	return out, nil
 }
 
-// singleOrg is the one organization all devices are in, else "".
+// keepOrgs narrows Orgs to the organizations the next device is in too.
+func (t *fleetTargets) keepOrgs(orgs []string) {
+	if t.Orgs == nil {
+		t.Orgs = map[string]bool{}
+		for _, org := range orgs {
+			t.Orgs[org] = true
+		}
+		return
+	}
+	for org := range t.Orgs {
+		if !slices.Contains(orgs, org) {
+			delete(t.Orgs, org)
+		}
+	}
+}
+
+// singleOrg is the one organization all devices are in, "" when there is
+// none or more than one.
 func (t *fleetTargets) singleOrg() string {
 	if len(t.Orgs) != 1 {
 		return ""

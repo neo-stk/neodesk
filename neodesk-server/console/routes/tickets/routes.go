@@ -289,6 +289,11 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "List error", err)
 		return
 	}
+	all := make([]*ticket, len(tickets))
+	for i := range tickets {
+		all[i] = &tickets[i]
+	}
+	nameDevices(r.Context(), h.db, all...)
 	kit.JSON(w, r, http.StatusOK, ticketList{Tickets: tickets, Total: len(tickets)})
 }
 
@@ -511,6 +516,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Detail error", err)
 		return
 	}
+	nameDevices(r.Context(), h.db, t)
 	kit.JSON(w, r, http.StatusOK, ticketDetail{ticket: *t, Comments: visible(r, comments), Attachments: attachments})
 }
 

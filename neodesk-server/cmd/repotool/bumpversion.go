@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -366,6 +367,21 @@ func (b versionBump) apply(next string, release, dryRun bool) (string, []string,
 	return old, changed, nil
 }
 
+// releaseBefore is the tag of the release before HEAD, where a release's
+// compare link starts: the version in VERSION is mostly a development
+// build's, which has no tag. Without a release tag (or without git) it is
+// the tag old would have.
+func (b versionBump) releaseBefore(old string) string {
+	cmd := exec.Command("git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "HEAD")
+	cmd.Dir = b.root
+	if out, err := cmd.Output(); err == nil {
+		if tag := strings.TrimSpace(string(out)); tag != "" {
+			return tag
+		}
+	}
+	return "v" + old
+}
+
 // updateChangelog turns the Unreleased section into the new version's
 // (or adds one), adds its compare link at the end and opens a new
 // Unreleased section. A changelog that has the version's section already
@@ -397,7 +413,7 @@ func (b versionBump) updateChangelog(old, next string, dryRun bool) (bool, error
 		repository = "neo-stk/neodesk"
 	}
 	if !strings.Contains(content, "["+next+"]:") {
-		content = strings.TrimRightFunc(content, isJSSpace) + "\n[" + next + "]: https://github.com/" + repository + "/compare/v" + old + "...v" + next + "\n"
+		content = strings.TrimRightFunc(content, isJSSpace) + "\n[" + next + "]: https://github.com/" + repository + "/compare/" + b.releaseBefore(old) + "...v" + next + "\n"
 	}
 	content = "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" + content
 	if !dryRun {

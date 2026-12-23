@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -60,8 +61,8 @@ type Service struct {
 }
 
 type orgEntry struct {
-	org string
-	at  time.Time
+	orgs []string
+	at   time.Time
 }
 
 // New returns a Service on the database. No node is online until
@@ -207,24 +208,45 @@ func (s *Service) snapshot() *snapshot {
 	return snap
 }
 
-// orgOf returns the organization of a device; false when it can't be read.
-func (s *Service) orgOf(deviceID string) (string, bool) {
+// orgsOf returns the organizations of a device, {""} for one in none;
+// false when they can't be read.
+func (s *Service) orgsOf(deviceID string) ([]string, bool) {
 	now := s.now()
 	s.mu.Lock()
 	e, ok := s.orgs[deviceID]
 	s.mu.Unlock()
 	if ok && now.Sub(e.at) < deviceCacheTTL {
-		return e.org, true
+		return e.orgs, true
 	}
-	org, err := s.db.GetDeviceOrgID(deviceID)
+	orgs, err := s.db.DeviceOrgIDs(deviceID)
 	if err != nil {
-		log.Printf("[sites] organization of device %s: %v", deviceID, err)
-		return "", false
+		log.Printf("[sites] organizations of device %s: %v", deviceID, err)
+		return nil, false
+	}
+	if len(orgs) == 0 {
+		orgs = []string{""}
 	}
 	s.mu.Lock()
-	s.orgs[deviceID] = orgEntry{org: org, at: now}
+	s.orgs[deviceID] = orgEntry{orgs: orgs, at: now}
 	s.mu.Unlock()
-	return org, true
+	return orgs, true
+}
+
+// sharedOrgs are the organizations both peers are in, {""} for two in
+// none: only a site of one of these relays between them.
+func (s *Service) sharedOrgs(initiatorID, targetID string) []string {
+	a, ok1 := s.orgsOf(initiatorID)
+	b, ok2 := s.orgsOf(targetID)
+	if !ok1 || !ok2 {
+		return nil
+	}
+	var out []string
+	for _, org := range a {
+		if slices.Contains(b, org) {
+			out = append(out, org)
+		}
+	}
+	return out
 }
 
 // folderOf returns the folder of a device; false when it is in none.
@@ -259,17 +281,17 @@ func (s *Service) folderOf(deviceID string) (int64, bool) {
 // for none: its own pin, else the pin of its folder, else the site whose
 // network holds addr (a private address in private networks only, a public
 // one in public networks only; the most specific network wins, ties go to
-// the oldest site). Only sites of the device's organization count.
+// the oldest site). Only sites of the device's organizations count.
 func (s *Service) DeviceSite(deviceID string, addr net.IP) *db.Site {
 	snap := s.snapshot()
 	if snap == nil {
 		return nil
 	}
-	org, ok := s.orgOf(deviceID)
+	orgs, ok := s.orgsOf(deviceID)
 	if !ok {
 		return nil
 	}
-	site := s.resolve(snap, deviceID, org, addr)
+	site := s.resolve(snap, deviceID, orgs, addr)
 	if site == nil {
 		return nil
 	}
@@ -277,12 +299,12 @@ func (s *Service) DeviceSite(deviceID string, addr net.IP) *db.Site {
 	return &out
 }
 
-func (s *Service) resolve(snap *snapshot, deviceID, org string, addr net.IP) *db.Site {
-	if site := s.pinned(snap, db.SitePinDevice, deviceID, org); site != nil {
+func (s *Service) resolve(snap *snapshot, deviceID string, orgs []string, addr net.IP) *db.Site {
+	if site := s.pinned(snap, db.SitePinDevice, deviceID, orgs); site != nil {
 		return site
 	}
 	if folder, ok := s.folderOf(deviceID); ok {
-		if site := s.pinned(snap, db.SitePinFolder, strconv.FormatInt(folder, 10), org); site != nil {
+		if site := s.pinned(snap, db.SitePinFolder, strconv.FormatInt(folder, 10), orgs); site != nil {
 			return site
 		}
 	}
@@ -296,7 +318,7 @@ func (s *Service) resolve(snap *snapshot, deviceID, org string, addr net.IP) *db
 	var best *siteNet
 	for i := range snap.nets {
 		n := &snap.nets[i]
-		if n.kind != kind || n.site.OrgID != org || !n.net.Contains(addr) {
+		if n.kind != kind || !slices.Contains(orgs, n.site.OrgID) || !n.net.Contains(addr) {
 			continue
 		}
 		if best == nil || n.ones > best.ones ||
@@ -310,8 +332,8 @@ func (s *Service) resolve(snap *snapshot, deviceID, org string, addr net.IP) *db
 	return best.site
 }
 
-// pinned returns the site of a pin when it is a site of org.
-func (s *Service) pinned(snap *snapshot, kind, ref, org string) *db.Site {
+// pinned returns the site of a pin when it is a site of one of orgs.
+func (s *Service) pinned(snap *snapshot, kind, ref string, orgs []string) *db.Site {
 	siteID := snap.pins[[2]string{kind, ref}]
 	if siteID == "" {
 		return nil
@@ -320,10 +342,10 @@ func (s *Service) pinned(snap *snapshot, kind, ref, org string) *db.Site {
 	if site == nil {
 		return nil
 	}
-	if site.OrgID != org {
-		key := kind + "\x00" + ref + "\x00" + siteID + "\x00" + org
+	if !slices.Contains(orgs, site.OrgID) {
+		key := kind + "\x00" + ref + "\x00" + siteID + "\x00" + strings.Join(orgs, ",")
 		if _, logged := s.warned.LoadOrStore(key, true); !logged {
-			log.Printf("[sites] %s %s is pinned to site %s of another organization; pin ignored", kind, ref, siteID)
+			log.Printf("[sites] %s %s is pinned to site %s, which is not of organization %q; pin ignored there", kind, ref, siteID, strings.Join(orgs, ","))
 		}
 		return nil
 	}
@@ -380,7 +402,9 @@ type NodeRoute struct {
 //     same rule as above, and a node of the other site at its public
 //     address when its own address is public. A Pair carries that node as
 //     its Fallback.
-//   - Anything else, and always for peers of different organizations: None.
+//   - Anything else, and always for peers without an organization in
+//     common: None. Peers with several in common get the first route one of
+//     them gives.
 func (s *Service) Route(initiatorID string, initiatorAddr net.IP, targetID string, targetAddr net.IP) NodeRoute {
 	if initiatorID == "" || targetID == "" {
 		return NodeRoute{}
@@ -389,13 +413,18 @@ func (s *Service) Route(initiatorID string, initiatorAddr net.IP, targetID strin
 	if snap == nil {
 		return NodeRoute{}
 	}
-	iOrg, ok1 := s.orgOf(initiatorID)
-	tOrg, ok2 := s.orgOf(targetID)
-	if !ok1 || !ok2 || iOrg != tOrg {
-		return NodeRoute{}
+	for _, org := range s.sharedOrgs(initiatorID, targetID) {
+		if r := s.routeIn(snap, org, initiatorID, initiatorAddr, targetID, targetAddr); r.Kind != None {
+			return r
+		}
 	}
-	iSite := s.resolve(snap, initiatorID, iOrg, initiatorAddr)
-	tSite := s.resolve(snap, targetID, tOrg, targetAddr)
+	return NodeRoute{}
+}
+
+// routeIn is Route over the sites of one organization both peers are in.
+func (s *Service) routeIn(snap *snapshot, org, initiatorID string, initiatorAddr net.IP, targetID string, targetAddr net.IP) NodeRoute {
+	iSite := s.resolve(snap, initiatorID, []string{org}, initiatorAddr)
+	tSite := s.resolve(snap, targetID, []string{org}, targetAddr)
 	if iSite == nil || tSite == nil {
 		return NodeRoute{}
 	}
@@ -498,13 +527,19 @@ func (s *Service) NodeForAddr(initiatorID string, initiatorIP net.IP, targetID s
 	if snap == nil {
 		return nil, "", "", false
 	}
-	iOrg, ok1 := s.orgOf(initiatorID)
-	tOrg, ok2 := s.orgOf(targetID)
-	if !ok1 || !ok2 || iOrg != tOrg {
-		return nil, "", "", false
+	for _, org := range s.sharedOrgs(initiatorID, targetID) {
+		if node, ia, ta, ok := s.nodeForAddrIn(snap, org, initiatorID, initiatorIP, targetID, targetIP, addr); ok {
+			return node, ia, ta, true
+		}
 	}
-	iSite := s.resolve(snap, initiatorID, iOrg, initiatorIP)
-	tSite := s.resolve(snap, targetID, tOrg, targetIP)
+	return nil, "", "", false
+}
+
+// nodeForAddrIn is NodeForAddr over the sites of one organization both
+// peers are in.
+func (s *Service) nodeForAddrIn(snap *snapshot, org, initiatorID string, initiatorIP net.IP, targetID string, targetIP net.IP, addr string) (node *db.RelayNode, initiatorAddr, targetAddr string, ok bool) {
+	iSite := s.resolve(snap, initiatorID, []string{org}, initiatorIP)
+	tSite := s.resolve(snap, targetID, []string{org}, targetIP)
 	if iSite == nil || tSite == nil {
 		return nil, "", "", false
 	}

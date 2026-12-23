@@ -959,15 +959,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 				webCertPath = cfg.TLSCertFile
 			}
 			if webCertPath != "" {
-				if certBytes, readErr := os.ReadFile(webCertPath); readErr == nil {
-					if meshGw.SetWebCert(certBytes) {
-						log.Printf("[mesh] web cert hash loaded from %s", webCertPath)
-					} else {
-						log.Printf("[mesh] warning: could not parse web cert at %s — web hash validation skipped", webCertPath)
-					}
-				} else {
-					log.Printf("[mesh] warning: cannot read web cert %s: %v — web hash validation skipped", webCertPath, readErr)
-				}
+				meshGw.SetWebCertFile(webCertPath)
 			}
 			apiSrv.SetMeshGateway(meshGw)
 		}

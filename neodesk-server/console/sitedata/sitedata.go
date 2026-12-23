@@ -192,17 +192,17 @@ type Placement struct {
 	// ViaNode is the relay node the device reaches the server through
 	// (a site without internet access), nil when it reaches it directly.
 	ViaNode *SiteRef `json:"via_node"`
-	// Org is the device's organization, "" for none: only sites of this
-	// organization take its pin.
-	Org string `json:"org"`
+	// Orgs are the device's organizations, {""} for none: only their sites
+	// take its pin.
+	Orgs []string `json:"orgs"`
 }
 
 // PlacementOf says where a device is and why. folderID is the device's
 // folder, 0 for none.
 func (s *Service) PlacementOf(deviceID, ip string, folderID int64) Placement {
-	out := Placement{Site: s.DeviceSite(deviceID, ip), ViaNode: s.viaNode(deviceID)}
-	if org, err := s.db.GetDeviceOrgID(deviceID); err == nil {
-		out.Org = org
+	out := Placement{Site: s.DeviceSite(deviceID, ip), ViaNode: s.viaNode(deviceID), Orgs: []string{""}}
+	if orgs, err := s.db.DeviceOrgIDs(deviceID); err == nil && len(orgs) > 0 {
+		out.Orgs = orgs
 	}
 	if id, err := s.db.GetSitePin(db.SitePinDevice, deviceID); err == nil && id != "" {
 		if site, err := s.db.GetSite(id); err == nil && site != nil {

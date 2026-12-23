@@ -2895,6 +2895,23 @@ func sendWOLPacket(macStr string) error {
 // Access Policy Handlers (Unattended Access Management)
 // ============================================================
 
+// canReadPoliciesOf reports whether GET /api/org/{id}/policy answers the
+// caller for each of these organizations; true for none.
+func (s *Server) canReadPoliciesOf(r *http.Request, orgIDs []string) bool {
+	if len(orgIDs) == 0 {
+		return true
+	}
+	if !auth.IsServerLevel(getRoleFromCtx(r)) {
+		return false
+	}
+	for _, id := range orgIDs {
+		if !s.canReadDeviceOrg(r, id) {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
@@ -2902,10 +2919,20 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The device's organization, "" for none: the console reads the
-	// organization's connection mode and operators from it to say what
-	// the Companion does
+	// The device's organization, "" for none, and the connection mode and
+	// operators its organizations set together: the console says from them
+	// what the Companion does. The mode is null when a policy can't be read
+	// and for an account that doesn't read the policies of all of them
 	orgID, _ := s.db.GetDeviceOrgID(id)
+	var orgMode *string
+	orgOperators := []string{}
+	if orgIDs, err := s.db.DeviceOrgIDs(id); err == nil && s.canReadPoliciesOf(r, orgIDs) {
+		if policies, err := s.policiesOfDevice(id, orgIDs); err == nil {
+			if mode, operators, err := unattended.OrgInputs(policies); err == nil {
+				orgMode, orgOperators = &mode, nonNil(operators)
+			}
+		}
+	}
 	// What the device's sealed heartbeat says about unattended access
 	// (#1017): "on", "off", "none", or "" when it can't be read now. The
 	// console shows it for NeoDesk Desktop, whose permanent password it
@@ -2920,6 +2947,8 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"peer_id":             id,
 			"org_id":              orgID,
+			"org_mode":            orgMode,
+			"org_operators":       orgOperators,
 			"unattended_access":   access,
 			"unattended_enabled":  false,
 			"password_set":        false,
@@ -2937,9 +2966,11 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, struct {
 		*db.AccessPolicy
-		OrgID            string `json:"org_id"`
-		UnattendedAccess string `json:"unattended_access"`
-	}{policy, orgID, access})
+		OrgID            string   `json:"org_id"`
+		OrgMode          *string  `json:"org_mode"`
+		OrgOperators     []string `json:"org_operators"`
+		UnattendedAccess string   `json:"unattended_access"`
+	}{policy, orgID, orgMode, orgOperators, access})
 }
 
 func (s *Server) handleSaveAccessPolicy(w http.ResponseWriter, r *http.Request) {

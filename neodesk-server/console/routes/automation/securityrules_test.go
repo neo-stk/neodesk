@@ -34,5 +34,16 @@ func TestSecurityAlertRowsAreNoRules(t *testing.T) {
 		if got.Status != 200 || !strings.Contains(got.Body, `"rule_name":"New devices"`) || !strings.Contains(got.Body, "PC-1 (123456789)") {
 			t.Errorf("alerts list: %d %.400s", got.Status, got.Body)
 		}
+		// The rule's type and the device's name are what the page needs to
+		// show both in the reader's words (#985)
+		w.Exec("CREATE TABLE IF NOT EXISTS peers (id TEXT PRIMARY KEY, hostname TEXT, display_name TEXT)", nil)
+		w.Exec("INSERT INTO peers (id, hostname, display_name) VALUES ('523280558', 'ndlab-linux', '')", nil)
+		w.Exec("INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at) VALUES (1, '523280558', 'info', 'x', '2026-11-29T11:00:00.000Z')", nil)
+		w.Exec("INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at) VALUES (1, '999999999', 'info', 'x', '2026-11-29T12:00:00.000Z')", nil)
+		got = w.Do(replay.Request{Role: "admin", Path: "/api/automation/alerts"})
+		if !strings.Contains(got.Body, `"rule_type":"security_new_device"`) || strings.Count(got.Body, `"device_name":`) != 1 ||
+			!strings.Contains(got.Body, `"device_name":"ndlab-linux"`) {
+			t.Errorf("alerts list with devices: %.900s", got.Body)
+		}
 	})
 }

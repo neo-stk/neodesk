@@ -487,19 +487,19 @@ describe('pinning to a site', () => {
 	}
 
 	test("only the device's organization's sites are offered", async () => {
-		expect(await offered(baseDevice({ site: null, site_source: '', site_org: 'org-north' }))).toEqual([
+		expect(await offered(baseDevice({ site: null, site_source: '', site_orgs: ['org-north'] }))).toEqual([
 			's-north'
 		]);
 	});
 
 	test('a device without an organization gets the sites without one', async () => {
-		expect(await offered(baseDevice({ site: null, site_source: '', site_org: '' }))).toEqual(['s-free']);
+		expect(await offered(baseDevice({ site: null, site_source: '', site_orgs: [''] }))).toEqual(['s-free']);
 	});
 
 	test("the current pin stays listed even at another organization's site", async () => {
 		const pin = { id: 's-south', name: 'South office' };
 		expect(
-			await offered(baseDevice({ site: null, site_pin: pin, site_source: '', site_org: 'org-north' }))
+			await offered(baseDevice({ site: null, site_pin: pin, site_source: '', site_orgs: ['org-north'] }))
 		).toEqual(['s-north', 's-south']);
 	});
 

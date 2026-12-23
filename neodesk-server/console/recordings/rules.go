@@ -165,11 +165,11 @@ func (s *Service) DeleteRule(ctx context.Context, scope, scopeID string) error {
 	return nil
 }
 
-// Target is a device as the rules see it: its ID, its organization and
+// Target is a device as the rules see it: its ID, its organizations and
 // the GUIDs of its device groups.
 type Target struct {
 	DeviceID string
-	OrgID    string
+	OrgIDs   []string
 	Groups   []string
 }
 
@@ -190,16 +190,17 @@ type Resolved struct {
 	Watermark bool `json:"watermark"`
 }
 
-// strictness orders the modes: where a device is in several groups with
-// different modes, the strictest one counts.
+// strictness orders the modes: where a device is in several groups or
+// organizations with different modes, the strictest one counts.
 var strictness = map[string]int{ModeOff: 0, ModeOnRequest: 1, ModeAlways: 2}
 
 // Resolve is the rule in force for a device: the device's own rule, else
-// the strictest of its groups' rules, else its organization's, else the
-// server's, else DefaultMode. The retention is the organization's, else
-// the server's, else DefaultRetentionDays. The watermark is resolved on
-// its own the same way: the device's, else its groups' (on wins over
-// off), else the organization's, else the server's, else off.
+// the strictest of its groups' rules, else the strictest of its
+// organizations', else the server's, else DefaultMode. The retention is
+// that of the first organization, which its recordings are filed under,
+// else the server's, else DefaultRetentionDays. The watermark is resolved
+// on its own the same way: the device's, else its groups', else its
+// organizations' (on wins over off), else the server's, else off.
 func (s *Service) Resolve(ctx context.Context, t Target) (Resolved, error) {
 	rules, err := s.Rules(ctx)
 	if err != nil {
@@ -223,8 +224,8 @@ func ResolveRules(rules []Rule, t Target) Resolved {
 	if r := find(ScopeServer, ""); r != nil && r.RetentionDays != nil {
 		out.RetentionDays = *r.RetentionDays
 	}
-	if t.OrgID != "" {
-		if r := find(ScopeOrg, t.OrgID); r != nil && r.RetentionDays != nil {
+	if len(t.OrgIDs) > 0 {
+		if r := find(ScopeOrg, t.OrgIDs[0]); r != nil && r.RetentionDays != nil {
 			out.RetentionDays = *r.RetentionDays
 		}
 	}
@@ -232,23 +233,22 @@ func ResolveRules(rules []Rule, t Target) Resolved {
 		out.Mode, out.Source, out.SourceID = r.Mode, ScopeDevice, t.DeviceID
 		return out
 	}
-	var group *Rule
-	for _, g := range t.Groups {
-		if r := find(ScopeGroup, g); r != nil && r.Mode != "" {
-			if group == nil || strictness[r.Mode] > strictness[group.Mode] {
-				group = r
+	strictestOf := func(scope string, ids []string) *Rule {
+		var out *Rule
+		for _, id := range ids {
+			if r := find(scope, id); r != nil && r.Mode != "" && (out == nil || strictness[r.Mode] > strictness[out.Mode]) {
+				out = r
 			}
 		}
+		return out
 	}
-	if group != nil {
+	if group := strictestOf(ScopeGroup, t.Groups); group != nil {
 		out.Mode, out.Source, out.SourceID = group.Mode, ScopeGroup, group.ScopeID
 		return out
 	}
-	if t.OrgID != "" {
-		if r := find(ScopeOrg, t.OrgID); r != nil && r.Mode != "" {
-			out.Mode, out.Source, out.SourceID = r.Mode, ScopeOrg, t.OrgID
-			return out
-		}
+	if org := strictestOf(ScopeOrg, t.OrgIDs); org != nil {
+		out.Mode, out.Source, out.SourceID = org.Mode, ScopeOrg, org.ScopeID
+		return out
 	}
 	if r := find(ScopeServer, ""); r != nil && r.Mode != "" {
 		out.Mode, out.Source = r.Mode, ScopeServer
@@ -257,24 +257,24 @@ func ResolveRules(rules []Rule, t Target) Resolved {
 }
 
 // watermarkOf is the watermark in force for a device: the device's rule,
-// else its groups' (on wins over off), else its organization's, else the
+// else its groups', else its organizations' (on wins over off), else the
 // server's, else off.
 func watermarkOf(rules []Rule, t Target, find func(scope, id string) *Rule) bool {
 	if r := find(ScopeDevice, t.DeviceID); t.DeviceID != "" && r != nil && r.Watermark != "" {
 		return r.Watermark == WatermarkOn
 	}
-	group := ""
-	for _, g := range t.Groups {
-		if r := find(ScopeGroup, g); r != nil && r.Watermark != "" && group != WatermarkOn {
-			group = r.Watermark
+	for _, of := range []struct {
+		scope string
+		ids   []string
+	}{{ScopeGroup, t.Groups}, {ScopeOrg, t.OrgIDs}} {
+		mark := ""
+		for _, id := range of.ids {
+			if r := find(of.scope, id); r != nil && r.Watermark != "" && mark != WatermarkOn {
+				mark = r.Watermark
+			}
 		}
-	}
-	if group != "" {
-		return group == WatermarkOn
-	}
-	if t.OrgID != "" {
-		if r := find(ScopeOrg, t.OrgID); r != nil && r.Watermark != "" {
-			return r.Watermark == WatermarkOn
+		if mark != "" {
+			return mark == WatermarkOn
 		}
 	}
 	if r := find(ScopeServer, ""); r != nil && r.Watermark != "" {

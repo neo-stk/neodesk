@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -334,5 +335,36 @@ func TestBumpVersionDevelopmentBuilds(t *testing.T) {
 	}
 	if r := runBump(root, nil, "--patch"); r.code != 0 || !strings.HasPrefix(r.stdout, "Version 4.0.1 → 4.0.2-dev.1\n") {
 		t.Fatalf("--patch after 4.0.1: %+v", r)
+	}
+}
+
+// A release's compare link starts at the release before it, not at the
+// development build main is at, which has no tag (#1106).
+func TestBumpVersionComparesWithTheLastRelease(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, versionTree("4.0.0-rc.3"))
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}, args...)...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-qm", "release")
+	git("tag", "v4.0.0-rc.3")
+	git("tag", "client-9.9.9")
+	if r := runBump(root, nil, "--patch"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	git("commit", "-qam", "development build")
+	if r := runBump(root, nil, "--set", "4.0.0"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	want := "\n[4.0.0]: https://github.com/neo-stk/neodesk/compare/v4.0.0-rc.3...v4.0.0\n"
+	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, want) {
+		t.Errorf("changelog:\n%s\nwant it to end with %s", got, want)
 	}
 }
