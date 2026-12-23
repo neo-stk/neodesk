@@ -104,6 +104,10 @@ type Options struct {
 	// passes its clients' requests to it, each with the client's address.
 	// nil sends them to the API's address over a connection.
 	APIListener http.Handler
+	// Sealed opens the API requests the apps seal for the handler it gets
+	// and seals its answers (api.Server.SealedRequests). nil leaves them
+	// as they come.
+	Sealed func(next http.Handler) http.Handler
 	// Events is the server's event bus. nil turns the event stream of
 	// GoAPI off.
 	Events *events.Bus
@@ -203,6 +207,8 @@ type Server struct {
 	authImport authimport.Options
 	// apiListener is Options.APIListener, for the client API port
 	apiListener http.Handler
+	// sealed is Options.Sealed, for step 3 of the pipeline
+	sealed func(next http.Handler) http.Handler
 	// apiClientIP is Options.ClientIP
 	apiClientIP func(r *http.Request) string
 	// tokens are the API tokens (package admintoken); tokenRefusals keeps
@@ -243,7 +249,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	if getenv == nil {
 		getenv = func(string) string { return "" }
 	}
-	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, apiClientIP: opts.ClientIP}
+	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, sealed: opts.Sealed, apiClientIP: opts.ClientIP}
 	// lease is the Held check of one job, for the services that take one
 	lease := func(name string) func() bool {
 		return func() bool { return opts.Leases == nil || opts.Leases.Held(name) }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 )
 
 const secureHTTPEnvelopeHeader = "X-NeoDesk-Envelope"
@@ -37,6 +38,14 @@ func (w *secureHTTPResponseWriter) Write(data []byte) (int, error) {
 		w.status = http.StatusOK
 	}
 	return w.body.Write(data)
+}
+
+// SealedRequests opens the API requests the apps seal and seals next's answers
+// to them. The console wraps its pipeline in it: an app whose API address is
+// the console's port signs in there, with a token only the console knows, and
+// the server's API has the keys. Every other request passes as it is.
+func (s *Server) SealedRequests(next http.Handler) http.Handler {
+	return s.secureEnvelopeMiddleware(next)
 }
 
 func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
@@ -80,6 +89,8 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 		}
 		sealedRejections.opened("secure HTTP", deviceID)
 		r.Body = io.NopCloser(bytes.NewReader(opened.Payload))
+		r.ContentLength = int64(len(opened.Payload))
+		r.Header.Set("Content-Length", strconv.Itoa(len(opened.Payload)))
 
 		capture := &secureHTTPResponseWriter{header: make(http.Header)}
 		next.ServeHTTP(capture, r)

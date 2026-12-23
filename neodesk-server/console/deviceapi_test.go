@@ -6,12 +6,15 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
@@ -125,6 +128,45 @@ func TestDeviceCallsOnTheConsolePort(t *testing.T) {
 	got := w.agent().do(http.MethodPost, "/api/heartbeat", `{"id":"900100001","uuid":"u"}`, "Content-Type", "application/json")
 	if got.status != http.StatusOK || got.json(t)["modified_at"] == nil {
 		t.Errorf("plain heartbeat: %d %s, want the console's answer", got.status, got.body)
+	}
+}
+
+// TestSealedCallsOnTheConsolePort: the requests an app seals and the console
+// answers itself reach its routes opened, and the whole answer goes back
+// through what sealed it. Pages and other requests pass by it.
+func TestSealedCallsOnTheConsolePort(t *testing.T) {
+	const content = `{"opened":true}`
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("X-NeoDesk-Envelope") != "1" {
+					next.ServeHTTP(rw, r)
+					return
+				}
+				r.Body = io.NopCloser(strings.NewReader(content))
+				r.ContentLength = int64(len(content))
+				rec := httptest.NewRecorder()
+				next.ServeHTTP(rec, r)
+				_, _ = fmt.Fprintf(rw, "sealed %d %s", rec.Code, rec.Body)
+			})
+		}
+	}})
+	w.s.Early().Post("/api/echo", func(rw http.ResponseWriter, r *http.Request) {
+		kit.JSON(rw, r, http.StatusOK, map[string]any{"opened": middleware.Body(r).Has("opened")})
+	})
+	sealed := []string{"Content-Type", "application/json", "X-NeoDesk-Envelope", "1"}
+	if got := w.agent().do(http.MethodPost, "/api/echo", `{"neodesk_envelope":{}}`, sealed...); got.body != `sealed 200 {"opened":true}` {
+		t.Errorf("a sealed call: %d %s", got.status, got.body)
+	}
+	if got := w.agent().do(http.MethodPost, "/api/echo", `{"neodesk_envelope":{}}`, sealed[:2]...); got.body != `{"opened":false}` {
+		t.Errorf("a call that is not sealed: %d %s", got.status, got.body)
+	}
+	// The console's own checks stay in front of its routes
+	if got := w.agent().do(http.MethodGet, "/api/users", "", sealed...); !strings.HasPrefix(got.body, "sealed 401 ") {
+		t.Errorf("without a sign-in: %d %s", got.status, got.body)
+	}
+	if got := w.agent().do(http.MethodGet, "/page/probe", "", sealed...); strings.HasPrefix(got.body, "sealed") {
+		t.Errorf("a page was sealed: %s", got.body)
 	}
 }
 
