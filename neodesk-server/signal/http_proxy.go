@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -82,6 +83,11 @@ func (s *Server) handleHTTPProxyRequest(req *pb.HttpProxyRequest, raddr net.Addr
 			continue
 		}
 		r.Header.Add(name, e.GetValue())
+	}
+	// The length the client's own header may not set. Without it the client
+	// API passes a GET on without its body, which a sealed one has.
+	if n := len(req.GetBody()); n > 0 {
+		r.Header.Set("Content-Length", strconv.Itoa(n))
 	}
 	w := &proxyRecorder{header: http.Header{}}
 	(*h).ServeHTTP(w, r)

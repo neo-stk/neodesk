@@ -135916,7 +135916,7 @@
      },
      "audit_file": {
       "type": "boolean",
-      "description": "Devices whose Wazuh agent NeoDesk registered through this connection write the device audit file the agent reads (nd-audit-file), unless an access rule sets it; not on macOS or Linux other than NeoDesk Headless yet. Off by default"
+      "description": "Devices whose Wazuh agent NeoDesk registered through this connection write the device audit file the agent reads (nd-audit-file), unless an access rule sets it. Off by default"
      },
      "pack_base_rule_id": {
       "type": "integer",
@@ -136073,7 +136073,7 @@
      },
      "audit_file": {
       "type": "boolean",
-      "description": "Devices whose Wazuh agent NeoDesk registered through this connection write the device audit file the agent reads (nd-audit-file), unless an access rule sets it; not on macOS or Linux other than NeoDesk Headless yet. Off by default"
+      "description": "Devices whose Wazuh agent NeoDesk registered through this connection write the device audit file the agent reads (nd-audit-file), unless an access rule sets it. Off by default"
      },
      "pack_base_rule_id": {
       "type": "integer",

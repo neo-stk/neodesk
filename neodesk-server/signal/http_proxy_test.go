@@ -80,6 +80,24 @@ func TestHttpProxyRequestServedByTheAPI(t *testing.T) {
 	}
 }
 
+// TestHttpProxyRequestKeepsTheBodyOfAGet: the client API port passes a GET
+// on without its body unless the request states a length, and a sealed GET
+// has its envelope there. The client's own Content-Length doesn't count.
+func TestHttpProxyRequestKeepsTheBodyOfAGet(t *testing.T) {
+	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
+	var length []string
+	srv.SetAPIProxy(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { length = r.Header["Content-Length"] }))
+	from := udpAddr("203.0.113.10", 52001)
+	srv.handleMessage(httpProxyMessage("GET", "/api/peers", []byte(`{"neodesk_envelope":{}}`), &pb.HeaderEntry{Name: "Content-Length", Value: "2"}), from)
+	if len(length) != 1 || length[0] != "23" {
+		t.Errorf("Content-Length = %q, want 23", length)
+	}
+	srv.handleMessage(httpProxyMessage("GET", "/api/peers", nil), from)
+	if len(length) != 0 {
+		t.Errorf("Content-Length = %q for a request without a body", length)
+	}
+}
+
 // TestHttpProxyRequestOnlyForTheServersAPI: nothing but this server's
 // /api/ paths is answered, and nothing reaches another host.
 func TestHttpProxyRequestOnlyForTheServersAPI(t *testing.T) {
