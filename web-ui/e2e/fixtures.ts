@@ -57,7 +57,7 @@ export const test = base.extend<{ problems: Problems; role: Role; allowProblems:
 			});
 			await use(problems);
 			// A request a spec's route still answers when the test ends fails nothing
-			await page.unrouteAll({ behavior: 'ignoreErrors' });
+			if (!page.isClosed()) await page.unrouteAll({ behavior: 'ignoreErrors' });
 			const left = problems.list.filter((p) => !problems.allow.some((re) => re.test(p)));
 			expect(left, 'console errors, CSP violations or failed requests').toEqual([]);
 		},
