@@ -790,3 +790,51 @@ func TestLeavingOneOrganizationEndsItsRolloutRows(t *testing.T) {
 		}
 	})
 }
+
+// The lifecycle statements on the imported alerts go through the index on
+// a device's alerts, on a server that holds 200,000 of them per
+// connection: the index is partial, so a statement must name its
+// condition.
+func TestLifecycleOfImportedAlertsUsesTheirIndex(t *testing.T) {
+	database := newTestDB(t)
+	for _, q := range []string{
+		`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
+		`CREATE TABLE IF NOT EXISTS wazuh_alerts (id INTEGER PRIMARY KEY, connection_id TEXT NOT NULL, last_ms INTEGER NOT NULL,
+			device_id TEXT NOT NULL DEFAULT '', org_id TEXT, org_scope INTEGER NOT NULL DEFAULT 0)`,
+		`CREATE INDEX IF NOT EXISTS idx_wazuh_alerts_device ON wazuh_alerts(device_id, last_ms) WHERE device_id <> ''`,
+	} {
+		if _, err := database.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checked := 0
+	for _, list := range [][]string{wazuhDeviceDeleted, wazuhDeviceRenamed, wazuhDeviceMoved, wazuhOrgDevicesMoved, wazuhDeviceFirstOrg, wazuhDeviceLeftOrg} {
+		for _, q := range list {
+			if !strings.HasPrefix(q, "DELETE FROM wazuh_alerts") && !strings.HasPrefix(q, "UPDATE wazuh_alerts") {
+				continue
+			}
+			checked++
+			args := []any{"a", "b"}[:usedParams(q)]
+			rows, err := database.db.Query(`EXPLAIN QUERY PLAN `+sqlitePlaceholders(q), args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan := ""
+			for rows.Next() {
+				var id, parent, unused int
+				var detail string
+				if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+					t.Fatal(err)
+				}
+				plan += detail + "; "
+			}
+			rows.Close()
+			if !strings.Contains(plan, "idx_wazuh_alerts_device") {
+				t.Errorf("%s\n  reads every alert: %s", q, plan)
+			}
+		}
+	}
+	if checked != 8 {
+		t.Errorf("%d statements on wazuh_alerts, want 8", checked)
+	}
+}

@@ -119,7 +119,7 @@ var wazuhDeviceDeleted = append(wazuhJobsEnd("device_deleted", `device_id = $1`)
 	`UPDATE wazuh_agents SET reported_device_id = '', rev = rev + 1 WHERE reported_device_id = $1`,
 	`DELETE FROM wazuh_link_suggestions WHERE device_id = $1`,
 	`DELETE FROM wazuh_registrations WHERE device_id = $1`,
-	`DELETE FROM wazuh_alerts WHERE device_id = $1`,
+	`DELETE FROM wazuh_alerts WHERE ` + hasDevice + `device_id = $1`,
 }...)
 
 // wazuhDeviceRenamed are the statements for a changed id ($1 the new id,
@@ -139,7 +139,7 @@ var wazuhDeviceRenamed = append(wazuhJobsEnd("device_changed", `device_id = $2 A
 	`UPDATE wazuh_agents SET label_device_id = $1, rev = rev + 1 WHERE label_device_id = $2`,
 	`DELETE FROM wazuh_link_suggestions WHERE device_id = $1`,
 	`UPDATE wazuh_link_suggestions SET device_id = $1 WHERE device_id = $2`,
-	`UPDATE wazuh_alerts SET device_id = $1 WHERE device_id = $2`,
+	`UPDATE wazuh_alerts SET device_id = $1 WHERE ` + hasDevice + `device_id = $2`,
 }...)
 
 // wazuhKeptValues are the values of the device fields Wazuh connections
@@ -153,9 +153,13 @@ const wazuhKeptValues = `DELETE FROM device_field_values WHERE field_id IN (SELE
 // organizations' connections and of server-wide ones (the row's
 // org_scope).
 const (
-	wazuhOrgAlerts    = `org_scope = 1 AND `
-	wazuhServerAlerts = `org_scope = 0 AND `
+	wazuhOrgAlerts    = `org_scope = 1 AND ` + hasDevice
+	wazuhServerAlerts = `org_scope = 0 AND ` + hasDevice
 )
+
+// hasDevice is the condition of the partial index on a device's imported
+// alerts: a statement that doesn't name it reads every alert there is.
+const hasDevice = `device_id <> '' AND `
 
 // wazuhMovedRows end what a moved device's rows of the old organization
 // still hold ($1 selects the devices): its place in the rollouts (the next
@@ -223,7 +227,7 @@ var wazuhDeviceLeftOrg = append([]string{
 	`DELETE FROM device_field_values WHERE device_id = $1 AND field_id IN (SELECT id FROM device_field_defs
 		WHERE kept_by IN (SELECT 'wazuh:' || id FROM wazuh_connections WHERE org_id = $2))`,
 	`DELETE FROM wazuh_link_suggestions WHERE state = 'open' AND ` + wazuhLeftOrgConn,
-	`DELETE FROM wazuh_alerts WHERE ` + wazuhLeftOrgConn,
+	`DELETE FROM wazuh_alerts WHERE ` + hasDevice + wazuhLeftOrgConn,
 }, append(wazuhMovedRows(wazuhLeftOrgConn), wazuhJobsEnd("device_moved", wazuhLeftOrgConn)...)...)
 
 // sqliteWazuh runs statements in a SQLite transaction; a missing table
