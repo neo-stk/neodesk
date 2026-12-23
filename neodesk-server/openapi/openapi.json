@@ -41080,6 +41080,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "description": "The organization has no user with this id",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "security": [
@@ -97878,6 +97888,16 @@
         }
        }
       }
+     },
+     "404": {
+      "description": "The organization has no user with this id",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "org.manage_users",
@@ -115970,7 +115990,7 @@
      },
      "organization_id": {
       "type": "string",
-      "description": "Organization the event belongs to, when known."
+      "description": "Organization the event belongs to, when known. A device can be in several: a target of one organization reads that one, any other target the first by ID."
      },
      "device": {
       "type": "object",
@@ -128101,7 +128121,7 @@
      },
      "organization_id": {
       "type": "string",
-      "description": "ID of the organization the event belongs to, when known."
+      "description": "ID of the organization the event belongs to, when known. A device can be in several: a target of one organization reads that one, any other target the first by ID."
      },
      "device": {
       "type": "object",
