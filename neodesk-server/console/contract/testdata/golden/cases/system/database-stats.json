@@ -686,6 +686,10 @@
       },
       {
        "count": 0,
+       "name": "security_detection_marks"
+      },
+      {
+       "count": 0,
        "name": "server_config"
       },
       {

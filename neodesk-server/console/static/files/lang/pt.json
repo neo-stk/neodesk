@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Uma janela pode durar no máximo 31 dias",
     "window_not_running": "A janela não está em andamento",
     "you_cannot_add_one_these_people": "Você não pode adicionar uma dessas pessoas",
-    "you_cannot_write_person": "Você não pode escrever para essa pessoa"
+    "you_cannot_write_person": "Você não pode escrever para essa pessoa",
+    "detection_threshold_range": "{field} não é um número inteiro dentro do intervalo permitido."
   },
   "api_tokens": {
     "access": "Acesso",
@@ -1332,7 +1333,8 @@
     "value_support": "suporte",
     "value_too_late": "pedido tarde demais",
     "value_via_console": "a consola web",
-    "value_via_desktop": "o NeoDesk Desktop"
+    "value_via_desktop": "o NeoDesk Desktop",
+    "action_security_detections_changed": "Limites de atividade incomum alterados"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",
@@ -1489,7 +1491,17 @@
     "testing": "A testar…",
     "tls_server_name": "Nome do certificado",
     "tls_server_name_hint": "O nome que o certificado do recetor tem de ter. Vazio: o host.",
-    "udp_note": "O UDP não consegue saber se uma mensagem chegou."
+    "udp_note": "O UDP não consegue saber se uma mensagem chegou.",
+    "detections_title": "Atividade incomum",
+    "detections_note": "O NeoDesk avisa os administradores e as integrações quando algo disto acontece. 0 desativa.",
+    "detections_role": "Uma conta usa uma função recém-elevada em até",
+    "detections_sweep": "Uma conta abre sessões em",
+    "detections_sweep_minutes": "Minutos em que os dispositivos são contados",
+    "detections_fleet": "A primeira tarefa de uma conta vai para pelo menos",
+    "detections_chain": "Verificar todos os dias a cadeia de hash do registo de auditoria",
+    "unit_minutes": "minutos",
+    "unit_devices": "dispositivos",
+    "unit_devices_within": "dispositivos em"
   },
   "auth": {
     "account_disabled": "Esta conta está desativada. Fale com um administrador.",
@@ -2294,7 +2306,11 @@
       "ticket_created": "Novo ticket n.º {id}: {subject}",
       "unknown_device": "Um dispositivo desconhecido",
       "workflow_alert": "Alerta do fluxo de trabalho: {subject}",
-      "workflow_message": "Mensagem do fluxo de trabalho {subject}"
+      "workflow_message": "Mensagem do fluxo de trabalho {subject}",
+      "security_audit_chain_broken": "A cadeia de hash do registo de auditoria está quebrada",
+      "security_raised_role_used": "{subject} usou uma função recém-elevada",
+      "security_session_sweep": "{subject} abriu sessões em muitos dispositivos",
+      "security_first_fleet_task": "A primeira tarefa de {subject} foi para muitos dispositivos"
     },
     "notify": {
       "chat_hint": "Cada canal marcado recebe uma mensagem quando uma pessoa esperou os minutos definidos por uma resposta, junto com o e-mail.",
@@ -5899,7 +5915,10 @@
       "turn_off": "A ligação abaixo desativa todos os e-mails de alerta para este endereço, incluindo estes alertas de segurança.",
       "turn_off_nolink": "Todas as contas de administrador com endereço de e-mail recebem estes e-mails.",
       "why_admin": "Recebe este e-mail porque é administrador de {server}.",
-      "why_alert": "Recebe este e-mail porque este é o endereço de alertas nas definições de e-mail."
+      "why_alert": "Recebe este e-mail porque este é o endereço de alertas nas definições de e-mail.",
+      "detections_heading": "Atividade incomum",
+      "detections_subject": "Atividade incomum em {server}",
+      "detections_lead": "Se não souber porque isto aconteceu, pergunte à pessoa da conta e veja o registo de auditoria."
     },
     "support": {
       "button": "Iniciar a sessão de assistência",
@@ -9000,7 +9019,9 @@
     "more": "e mais {count}",
     "rule_failed_signin": "Inícios de sessão falhados repetidos",
     "rule_join_request": "Pedidos de adesão",
-    "rule_new_device": "Dispositivos novos"
+    "rule_new_device": "Dispositivos novos",
+    "rule_detection": "Atividade incomum",
+    "message_detection": "Atividade incomum ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Todos os eventos",
@@ -13253,6 +13274,10 @@
     "test_title": "Teste de {name}",
     "title": "Webhooks",
     "url": "Endereço",
-    "url_hint": "Para onde vão os eventos, por exemplo https://hooks.example.com/neodesk. Endereços da sua rede funcionam; os de loopback e de metadados de nuvem são recusados."
+    "url_hint": "Para onde vão os eventos, por exemplo https://hooks.example.com/neodesk. Endereços da sua rede funcionam; os de loopback e de metadados de nuvem são recusados.",
+    "event_security_raised_role_used": "Função recém-elevada usada",
+    "event_security_session_sweep": "Sessões em muitos dispositivos em pouco tempo",
+    "event_security_first_fleet_task": "Primeira tarefa em muitos dispositivos",
+    "event_security_audit_chain_broken": "A cadeia de hash do registo de auditoria está quebrada"
   }
 }

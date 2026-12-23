@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/detections"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
@@ -63,6 +64,7 @@ var steps = []step{
 	{"account lifecycle", lifecycle.Ensure},
 	{"time zones", people.Ensure},
 	{"security alerts", securityalerts.Ensure},
+	{"security detections", detections.Ensure},
 	{"API tokens", admintoken.EnsureSchema},
 	// the SMTP settings' members under their names since 4.0.0
 	{"mail settings names", mail.EnsureNames},

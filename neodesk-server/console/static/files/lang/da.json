@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "Et vindue kan højst vare 31 dage",
     "window_not_running": "Vinduet er ikke aktivt",
     "you_cannot_add_one_these_people": "Du kan ikke tilføje en af disse personer",
-    "you_cannot_write_person": "Du kan ikke skrive til den person"
+    "you_cannot_write_person": "Du kan ikke skrive til den person",
+    "detection_threshold_range": "{field} er ikke et helt tal i sit interval."
   },
   "api_tokens": {
     "access": "Adgang",
@@ -1338,7 +1339,8 @@
     "value_support": "support",
     "value_too_late": "spurgt for sent",
     "value_via_console": "webkonsollen",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_security_detections_changed": "Tærskler for usædvanlig aktivitet ændret"
   },
   "auditforward": {
     "action_failed": "Det lykkedes ikke: {reason}",
@@ -1495,7 +1497,17 @@
     "testing": "Tester…",
     "tls_server_name": "Certifikatnavn",
     "tls_server_name_hint": "Det navn, modtagerens certifikat skal have. Tom: værten.",
-    "udp_note": "Med UDP kan man ikke se, om en besked kom frem."
+    "udp_note": "Med UDP kan man ikke se, om en besked kom frem.",
+    "detections_title": "Usædvanlig aktivitet",
+    "detections_note": "NeoDesk giver administratorerne og integrationerne besked, når noget af dette sker. 0 slår det fra.",
+    "detections_role": "En konto bruger en netop hævet rolle inden for",
+    "detections_sweep": "En konto åbner sessioner til",
+    "detections_sweep_minutes": "Minutter, hvor enhederne tælles",
+    "detections_fleet": "En kontos første opgave går til mindst",
+    "detections_chain": "Kontrollér revisionsloggens hashkæde hver dag",
+    "unit_minutes": "minutter",
+    "unit_devices": "enheder",
+    "unit_devices_within": "enheder inden for"
   },
   "auth": {
     "account_disabled": "Denne konto er deaktiveret. Kontakt en administrator.",
@@ -2300,7 +2312,11 @@
       "ticket_created": "Ny sag nr. {id}: {subject}",
       "unknown_device": "En ukendt enhed",
       "workflow_alert": "Workflow-alarm: {subject}",
-      "workflow_message": "Besked fra workflowet {subject}"
+      "workflow_message": "Besked fra workflowet {subject}",
+      "security_audit_chain_broken": "Revisionsloggens hashkæde er brudt",
+      "security_raised_role_used": "{subject} brugte en netop hævet rolle",
+      "security_session_sweep": "{subject} åbnede sessioner til mange enheder",
+      "security_first_fleet_task": "Den første opgave fra {subject} gik til mange enheder"
     },
     "notify": {
       "chat_hint": "Hver markeret kanal får en besked, når en person har ventet de angivne minutter på svar, samtidig med mailen.",
@@ -5905,7 +5921,10 @@
       "turn_off": "Linket herunder slår alle advarselsmails til denne adresse fra, også disse sikkerhedsadvarsler.",
       "turn_off_nolink": "Alle administratorkonti med en mailadresse får disse mails.",
       "why_admin": "Du får denne mail, fordi du er administrator af {server}.",
-      "why_alert": "Du får denne mail, fordi dette er advarselsadressen i mailindstillingerne."
+      "why_alert": "Du får denne mail, fordi dette er advarselsadressen i mailindstillingerne.",
+      "detections_heading": "Usædvanlig aktivitet",
+      "detections_subject": "Usædvanlig aktivitet på {server}",
+      "detections_lead": "Hvis du ikke ved, hvorfor det skete, så spørg personen bag kontoen og se i revisionsloggen."
     },
     "support": {
       "button": "Start supportsessionen",
@@ -9006,7 +9025,9 @@
     "more": "og {count} mere",
     "rule_failed_signin": "Gentagne mislykkede logins",
     "rule_join_request": "Anmodninger om tilslutning",
-    "rule_new_device": "Nye enheder"
+    "rule_new_device": "Nye enheder",
+    "rule_detection": "Usædvanlig aktivitet",
+    "message_detection": "Usædvanlig aktivitet ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Alle hændelser",
@@ -13259,6 +13280,10 @@
     "test_title": "Test af {name}",
     "title": "Webhooks",
     "url": "Adresse",
-    "url_hint": "Hvor hændelserne sendes hen, f.eks. https://hooks.example.com/neodesk. Adresser på dit netværk virker; loopback- og cloudmetadata-adresser afvises."
+    "url_hint": "Hvor hændelserne sendes hen, f.eks. https://hooks.example.com/neodesk. Adresser på dit netværk virker; loopback- og cloudmetadata-adresser afvises.",
+    "event_security_raised_role_used": "Netop hævet rolle brugt",
+    "event_security_session_sweep": "Sessioner til mange enheder på kort tid",
+    "event_security_first_fleet_task": "Første opgave på mange enheder",
+    "event_security_audit_chain_broken": "Revisionsloggens hashkæde er brudt"
   }
 }

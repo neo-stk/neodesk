@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "窗口最长持续 31 天",
     "window_not_running": "该窗口未在运行",
     "you_cannot_add_one_these_people": "你无法添加其中的某个人",
-    "you_cannot_write_person": "你无法给该用户发消息"
+    "you_cannot_write_person": "你无法给该用户发消息",
+    "detection_threshold_range": "{field} 不是允许范围内的整数。"
   },
   "api_tokens": {
     "access": "访问",
@@ -1332,7 +1333,8 @@
     "value_support": "支持",
     "value_too_late": "询问太晚",
     "value_via_console": "网页控制台",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_security_detections_changed": "异常活动阈值已更改"
   },
   "auditforward": {
     "action_failed": "操作失败：{reason}",
@@ -1489,7 +1491,17 @@
     "testing": "正在测试…",
     "tls_server_name": "证书名称",
     "tls_server_name_hint": "接收方证书中必须包含的名称。留空则使用主机。",
-    "udp_note": "UDP 无法判断消息是否送达。"
+    "udp_note": "UDP 无法判断消息是否送达。",
+    "detections_title": "异常活动",
+    "detections_note": "发生以下任一情况时，NeoDesk 会通知管理员和集成。设为 0 即关闭。",
+    "detections_role": "账户在角色提升后多久内使用新权限",
+    "detections_sweep": "账户打开会话的设备数",
+    "detections_sweep_minutes": "统计设备的分钟数",
+    "detections_fleet": "账户的首个任务至少发往",
+    "detections_chain": "每天检查审计日志的哈希链",
+    "unit_minutes": "分钟",
+    "unit_devices": "台设备",
+    "unit_devices_within": "台，时间："
   },
   "auth": {
     "account_disabled": "此账户已停用。请联系管理员。",
@@ -2294,7 +2306,11 @@
       "ticket_created": "新工单 #{id}：{subject}",
       "unknown_device": "未知设备",
       "workflow_alert": "工作流警报：{subject}",
-      "workflow_message": "来自工作流 {subject} 的消息"
+      "workflow_message": "来自工作流 {subject} 的消息",
+      "security_audit_chain_broken": "审计日志的哈希链已断裂",
+      "security_raised_role_used": "{subject} 使用了刚提升的角色",
+      "security_session_sweep": "{subject} 打开了到大量设备的会话",
+      "security_first_fleet_task": "{subject} 的首个任务发往了大量设备"
     },
     "notify": {
       "chat_hint": "有人等待回复达到设定的分钟数时，每个勾选的渠道会与邮件同时收到一条消息。",
@@ -5899,7 +5915,10 @@
       "turn_off": "下面的链接会关闭发往这个地址的所有警报邮件，包括这些安全警报。",
       "turn_off_nolink": "每个设有电子邮件地址的管理员账户都会收到这些邮件。",
       "why_admin": "您收到这封邮件，是因为您是 {server} 的管理员。",
-      "why_alert": "您收到这封邮件，是因为这是邮件设置中的警报地址。"
+      "why_alert": "您收到这封邮件，是因为这是邮件设置中的警报地址。",
+      "detections_heading": "异常活动",
+      "detections_subject": "{server} 上的异常活动",
+      "detections_lead": "如果您不清楚原因，请询问账户所有者并查看审计日志。"
     },
     "support": {
       "button": "开始协助会话",
@@ -9000,7 +9019,9 @@
     "more": "以及另外 {count} 项",
     "rule_failed_signin": "多次登录失败",
     "rule_join_request": "加入请求",
-    "rule_new_device": "新设备"
+    "rule_new_device": "新设备",
+    "rule_detection": "异常活动",
+    "message_detection": "异常活动 ({count}): {list}"
   },
   "security_audit": {
     "all_events": "全部事件",
@@ -13253,6 +13274,10 @@
     "test_title": "{name} 的测试",
     "title": "Webhook",
     "url": "地址",
-    "url_hint": "事件的发送地址。可以使用您网络中的地址，但环回地址和云元数据地址会被拒绝。示例：https://hooks.example.com/neodesk"
+    "url_hint": "事件的发送地址。可以使用您网络中的地址，但环回地址和云元数据地址会被拒绝。示例：https://hooks.example.com/neodesk",
+    "event_security_raised_role_used": "使用了刚提升的角色",
+    "event_security_session_sweep": "短时间内连接大量设备",
+    "event_security_first_fleet_task": "首个任务发往大量设备",
+    "event_security_audit_chain_broken": "审计日志的哈希链已断裂"
   }
 }

@@ -49,6 +49,8 @@ func Register(d *kit.Deps) {
 	r.Get("/api/settings/audit/export", g.auditExport, d.RequireAuth, d.RequirePermission("audit.view"))
 	r.Get("/api/settings/audit/retention", g.getAuditRetention, d.RequireAuth, d.RequirePermission("audit.view"))
 	r.Put("/api/settings/audit/retention", g.setAuditRetention, d.RequireAuth, server)
+	r.Get("/api/settings/security/detections", g.getDetections, d.RequireAuth, d.RequirePermission("audit.view"))
+	r.Put("/api/settings/security/detections", g.setDetections, d.RequireAuth, server)
 	// Checking the hash chain reads the audit log and has its own
 	// permission, which the admin roles hold; read access to the security
 	// audit section is enough for it

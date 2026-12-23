@@ -711,6 +711,7 @@ console-http	GET /api/settings/restart/pending	console/routes/settings/routes.go
 console-http	GET /api/settings/saml	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/saml/test	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/security-notices	console/routes/settings/routes.go	tenant-resource
+console-http	GET /api/settings/security/detections	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/server-info	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/server-key-check	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/themes	console/routes/settings/routes.go	tenant-resource
@@ -1300,6 +1301,7 @@ console-http	PUT /api/settings/password-signin	console/routes/settings/routes.go
 console-http	PUT /api/settings/public-endpoints	console/routes/settings/routes.go	tenant-resource
 console-http	PUT /api/settings/saml	console/routes/settings/routes.go	tenant-resource
 console-http	PUT /api/settings/security-notices	console/routes/settings/routes.go	tenant-resource
+console-http	PUT /api/settings/security/detections	console/routes/settings/routes.go	platform
 console-http	PUT /api/settings/server-key-check	console/routes/settings/routes.go	platform
 console-http	PUT /api/settings/two-factor	console/routes/settings/routes.go	tenant-resource
 console-http	PUT /api/settings/updates/appliance/os	console/routes/settingsupdates/routes.go	platform
@@ -1794,6 +1796,7 @@ job	report schedules	console/routes/reports/routes	tenant-job
 job	restart notices	console/server	tenant-job
 job	scheduled backups	console/routes/settingsbackup/routes	platform-job
 job	security alerts	console/server	tenant-job
+job	security detections	console/server	platform
 job	server attestation runs	console/routes/serverattestation/routes	platform-job
 job	session cleanup	console/server	platform-job
 job	session events	console/server	tenant-job
@@ -2001,6 +2004,7 @@ table	saved_reports	console/store	tenant-resource
 table	scim_groups	console/scim/scim	identity
 table	scim_users	console/scim/scim	identity
 table	security_alert_items	console/securityalerts/securityalerts	tenant-resource
+table	security_detection_marks	console/detections/detections	platform
 table	server_config	console/allowfrom/allowfrom	platform
 table	server_events	db/server_events	history
 table	server_instances	db/server_instances	platform

@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "Khung bảo trì kéo dài tối đa 31 ngày",
     "window_not_running": "Khung bảo trì không đang chạy",
     "you_cannot_add_one_these_people": "Bạn không thể thêm một trong những người này",
-    "you_cannot_write_person": "Bạn không thể nhắn tin cho người đó"
+    "you_cannot_write_person": "Bạn không thể nhắn tin cho người đó",
+    "detection_threshold_range": "{field} không phải là số nguyên trong phạm vi cho phép."
   },
   "api_tokens": {
     "access": "Quyền truy cập",
@@ -1338,7 +1339,8 @@
     "value_support": "hỗ trợ",
     "value_too_late": "hỏi quá muộn",
     "value_via_console": "bảng điều khiển web",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_security_detections_changed": "Đã thay đổi ngưỡng hoạt động bất thường"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",
@@ -1495,7 +1497,17 @@
     "testing": "Đang gửi thử…",
     "tls_server_name": "Tên chứng chỉ",
     "tls_server_name_hint": "Tên mà chứng chỉ của bên nhận phải mang. Để trống: host.",
-    "udp_note": "UDP không thể biết tin nhắn đã đến hay chưa."
+    "udp_note": "UDP không thể biết tin nhắn đã đến hay chưa.",
+    "detections_title": "Hoạt động bất thường",
+    "detections_note": "NeoDesk báo cho quản trị viên và các tích hợp khi một trong những điều này xảy ra. 0 sẽ tắt mục đó.",
+    "detections_role": "Một tài khoản dùng vai trò vừa được nâng trong vòng",
+    "detections_sweep": "Một tài khoản mở phiên tới",
+    "detections_sweep_minutes": "Số phút dùng để đếm thiết bị",
+    "detections_fleet": "Tác vụ đầu tiên của một tài khoản tới ít nhất",
+    "detections_chain": "Kiểm tra chuỗi băm của nhật ký kiểm tra mỗi ngày",
+    "unit_minutes": "phút",
+    "unit_devices": "thiết bị",
+    "unit_devices_within": "thiết bị trong vòng"
   },
   "auth": {
     "account_disabled": "Tài khoản này đã bị vô hiệu hóa. Hãy liên hệ quản trị viên.",
@@ -2300,7 +2312,11 @@
       "ticket_created": "Phiếu mới #{id}: {subject}",
       "unknown_device": "Một thiết bị không xác định",
       "workflow_alert": "Cảnh báo quy trình: {subject}",
-      "workflow_message": "Tin nhắn từ quy trình {subject}"
+      "workflow_message": "Tin nhắn từ quy trình {subject}",
+      "security_audit_chain_broken": "Chuỗi băm của nhật ký kiểm tra bị đứt",
+      "security_raised_role_used": "{subject} đã dùng vai trò vừa được nâng",
+      "security_session_sweep": "{subject} đã mở phiên tới nhiều thiết bị",
+      "security_first_fleet_task": "Tác vụ đầu tiên của {subject} đã tới nhiều thiết bị"
     },
     "notify": {
       "chat_hint": "Mỗi kênh được chọn nhận một tin nhắn khi có người đã chờ trả lời đủ số phút đã đặt, cùng lúc với email.",
@@ -5905,7 +5921,10 @@
       "turn_off": "Liên kết bên dưới tắt mọi email cảnh báo tới địa chỉ này, kể cả các cảnh báo bảo mật này.",
       "turn_off_nolink": "Mọi tài khoản quản trị viên có địa chỉ email đều nhận các email này.",
       "why_admin": "Bạn nhận email này vì bạn là quản trị viên của {server}.",
-      "why_alert": "Bạn nhận email này vì đây là địa chỉ cảnh báo trong cài đặt email."
+      "why_alert": "Bạn nhận email này vì đây là địa chỉ cảnh báo trong cài đặt email.",
+      "detections_heading": "Hoạt động bất thường",
+      "detections_subject": "Hoạt động bất thường trên {server}",
+      "detections_lead": "Nếu bạn không biết vì sao điều này xảy ra, hãy hỏi chủ tài khoản và xem nhật ký kiểm tra."
     },
     "support": {
       "button": "Bắt đầu phiên hỗ trợ",
@@ -9006,7 +9025,9 @@
     "more": "và {count} mục khác",
     "rule_failed_signin": "Đăng nhập thất bại lặp lại",
     "rule_join_request": "Yêu cầu tham gia",
-    "rule_new_device": "Thiết bị mới"
+    "rule_new_device": "Thiết bị mới",
+    "rule_detection": "Hoạt động bất thường",
+    "message_detection": "Hoạt động bất thường ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Tất cả sự kiện",
@@ -13259,6 +13280,10 @@
     "test_title": "Thử {name}",
     "title": "Webhook",
     "url": "Địa chỉ",
-    "url_hint": "Nơi các sự kiện được gửi tới, ví dụ https://hooks.example.com/neodesk. Địa chỉ trong mạng của bạn vẫn dùng được; địa chỉ loopback và metadata đám mây bị từ chối."
+    "url_hint": "Nơi các sự kiện được gửi tới, ví dụ https://hooks.example.com/neodesk. Địa chỉ trong mạng của bạn vẫn dùng được; địa chỉ loopback và metadata đám mây bị từ chối.",
+    "event_security_raised_role_used": "Vai trò vừa nâng đã được dùng",
+    "event_security_session_sweep": "Phiên tới nhiều thiết bị trong thời gian ngắn",
+    "event_security_first_fleet_task": "Tác vụ đầu tiên trên nhiều thiết bị",
+    "event_security_audit_chain_broken": "Chuỗi băm của nhật ký kiểm tra bị đứt"
   }
 }

@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "Ikkuna voi kestää enintään 31 päivää",
     "window_not_running": "Ikkuna ei ole käynnissä",
     "you_cannot_add_one_these_people": "Et voi lisätä yhtä näistä henkilöistä",
-    "you_cannot_write_person": "Et voi kirjoittaa tälle henkilölle"
+    "you_cannot_write_person": "Et voi kirjoittaa tälle henkilölle",
+    "detection_threshold_range": "{field} ei ole sallitulla välillä oleva kokonaisluku."
   },
   "api_tokens": {
     "access": "Käyttö",
@@ -1338,7 +1339,8 @@
     "value_support": "tuki",
     "value_too_late": "kysytty liian myöhään",
     "value_via_console": "verkkokonsoli",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_security_detections_changed": "Epätavallisen toiminnan raja-arvot muutettu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -1495,7 +1497,17 @@
     "testing": "Testataan…",
     "tls_server_name": "Varmenteen nimi",
     "tls_server_name_hint": "Nimi, joka vastaanottajan varmenteessa on oltava. Jos tyhjä: isäntä.",
-    "udp_note": "UDP ei kerro, tuliko viesti perille."
+    "udp_note": "UDP ei kerro, tuliko viesti perille.",
+    "detections_title": "Epätavallinen toiminta",
+    "detections_note": "NeoDesk kertoo ylläpitäjille ja integraatioille, kun jokin näistä tapahtuu. 0 poistaa sen käytöstä.",
+    "detections_role": "Tili käyttää juuri korotettua roolia ajassa",
+    "detections_sweep": "Tili avaa istuntoja näin moneen laitteeseen",
+    "detections_sweep_minutes": "Minuutit, joiden ajalta laitteet lasketaan",
+    "detections_fleet": "Tilin ensimmäinen tehtävä menee vähintään näin moneen laitteeseen",
+    "detections_chain": "Tarkista tarkastuslokin tiivisteketju joka päivä",
+    "unit_minutes": "minuuttia",
+    "unit_devices": "laitetta",
+    "unit_devices_within": "laitetta ajassa"
   },
   "auth": {
     "account_disabled": "Tämä tili on poistettu käytöstä. Ota yhteyttä ylläpitäjään.",
@@ -2300,7 +2312,11 @@
       "ticket_created": "Uusi tiketti nro {id}: {subject}",
       "unknown_device": "Tuntematon laite",
       "workflow_alert": "Työnkulun hälytys: {subject}",
-      "workflow_message": "Viesti työnkulusta {subject}"
+      "workflow_message": "Viesti työnkulusta {subject}",
+      "security_audit_chain_broken": "Valvontalokin tiivisteketju on rikki",
+      "security_raised_role_used": "{subject} käytti juuri korotettua roolia",
+      "security_session_sweep": "{subject} avasi istuntoja moneen laitteeseen",
+      "security_first_fleet_task": "Käyttäjän {subject} ensimmäinen tehtävä meni moneen laitteeseen"
     },
     "notify": {
       "chat_hint": "Jokainen valittu kanava saa viestin, kun henkilö on odottanut vastausta asetetut minuutit, samaan aikaan kuin sähköposti.",
@@ -5905,7 +5921,10 @@
       "turn_off": "Alla oleva linkki lopettaa kaikki hälytysviestit tähän osoitteeseen, myös nämä turvallisuushälytykset.",
       "turn_off_nolink": "Nämä viestit saa jokainen ylläpitäjän tili, jolla on sähköpostiosoite.",
       "why_admin": "Saat tämän viestin, koska olet palvelimen {server} ylläpitäjä.",
-      "why_alert": "Saat tämän viestin, koska tämä on sähköpostiasetusten hälytysosoite."
+      "why_alert": "Saat tämän viestin, koska tämä on sähköpostiasetusten hälytysosoite.",
+      "detections_heading": "Epätavallinen toiminta",
+      "detections_subject": "Epätavallista toimintaa palvelimella {server}",
+      "detections_lead": "Jos et tiedä, miksi näin kävi, kysy tilin omistajalta ja katso tarkastuslokia."
     },
     "support": {
       "button": "Aloita tukiistunto",
@@ -9006,7 +9025,9 @@
     "more": "ja {count} muuta",
     "rule_failed_signin": "Toistuvia epäonnistuneita kirjautumisia",
     "rule_join_request": "Liittymispyynnöt",
-    "rule_new_device": "Uudet laitteet"
+    "rule_new_device": "Uudet laitteet",
+    "rule_detection": "Epätavallinen toiminta",
+    "message_detection": "Epätavallinen toiminta ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Kaikki tapahtumat",
@@ -13259,6 +13280,10 @@
     "test_title": "Testi: {name}",
     "title": "Webhookit",
     "url": "Osoite",
-    "url_hint": "Minne tapahtumat lähetetään, esimerkiksi https://hooks.example.com/neodesk. Oman verkkosi osoitteet toimivat; loopback- ja pilven metatieto-osoitteet hylätään."
+    "url_hint": "Minne tapahtumat lähetetään, esimerkiksi https://hooks.example.com/neodesk. Oman verkkosi osoitteet toimivat; loopback- ja pilven metatieto-osoitteet hylätään.",
+    "event_security_raised_role_used": "Juuri korotettua roolia käytetty",
+    "event_security_session_sweep": "Istuntoja moneen laitteeseen lyhyessä ajassa",
+    "event_security_first_fleet_task": "Ensimmäinen tehtävä monella laitteella",
+    "event_security_audit_chain_broken": "Valvontalokin tiivisteketju on rikki"
   }
 }

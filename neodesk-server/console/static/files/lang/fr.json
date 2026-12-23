@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "Une fenêtre peut durer au maximum 31 jours",
     "window_not_running": "La fenêtre n'est pas en cours",
     "you_cannot_add_one_these_people": "Vous ne pouvez pas ajouter l'une de ces personnes",
-    "you_cannot_write_person": "Vous ne pouvez pas écrire à cette personne"
+    "you_cannot_write_person": "Vous ne pouvez pas écrire à cette personne",
+    "detection_threshold_range": "{field} n'est pas un nombre entier dans la plage autorisée."
   },
   "api_tokens": {
     "access": "Accès",
@@ -1332,7 +1333,8 @@
     "value_support": "assistance",
     "value_too_late": "demande trop tardive",
     "value_via_console": "la console web",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_security_detections_changed": "Seuils d'activité inhabituelle modifiés"
   },
   "auditforward": {
     "action_failed": "Cela n'a pas fonctionné : {reason}",
@@ -1489,7 +1491,17 @@
     "testing": "Test en cours…",
     "tls_server_name": "Nom du certificat",
     "tls_server_name_hint": "Le nom que le certificat du destinataire doit porter. Vide : l'hôte.",
-    "udp_note": "UDP ne peut pas savoir si un message est arrivé."
+    "udp_note": "UDP ne peut pas savoir si un message est arrivé.",
+    "detections_title": "Activité inhabituelle",
+    "detections_note": "NeoDesk prévient les administrateurs et les intégrations quand l'un de ces cas se produit. 0 le désactive.",
+    "detections_role": "Un compte utilise un rôle tout juste élevé dans un délai de",
+    "detections_sweep": "Un compte ouvre des sessions vers",
+    "detections_sweep_minutes": "Minutes pendant lesquelles les appareils sont comptés",
+    "detections_fleet": "La première tâche d'un compte vise au moins",
+    "detections_chain": "Vérifier chaque jour la chaîne de hachage du journal d'audit",
+    "unit_minutes": "minutes",
+    "unit_devices": "appareils",
+    "unit_devices_within": "appareils en"
   },
   "auth": {
     "account_disabled": "Ce compte est désactivé. Contactez un administrateur.",
@@ -2294,7 +2306,11 @@
       "ticket_created": "Nouveau ticket n° {id} : {subject}",
       "unknown_device": "Un appareil inconnu",
       "workflow_alert": "Alerte du workflow : {subject}",
-      "workflow_message": "Message du workflow {subject}"
+      "workflow_message": "Message du workflow {subject}",
+      "security_audit_chain_broken": "La chaîne de hachage du journal d'audit est rompue",
+      "security_raised_role_used": "{subject} a utilisé un rôle tout juste élevé",
+      "security_session_sweep": "{subject} a ouvert des sessions vers de nombreux appareils",
+      "security_first_fleet_task": "La première tâche de {subject} a visé de nombreux appareils"
     },
     "notify": {
       "chat_hint": "Chaque canal coché reçoit un message quand une personne a attendu une réponse pendant les minutes définies, en même temps que l’e-mail.",
@@ -5899,7 +5915,10 @@
       "turn_off": "Le lien ci-dessous désactive tous les e-mails d'alerte vers cette adresse, y compris ces alertes de sécurité.",
       "turn_off_nolink": "Tous les comptes administrateur dotés d'une adresse e-mail reçoivent ces e-mails.",
       "why_admin": "Vous recevez cet e-mail parce que vous êtes administrateur de {server}.",
-      "why_alert": "Vous recevez cet e-mail parce que c'est l'adresse d'alerte dans les paramètres e-mail."
+      "why_alert": "Vous recevez cet e-mail parce que c'est l'adresse d'alerte dans les paramètres e-mail.",
+      "detections_heading": "Activité inhabituelle",
+      "detections_subject": "Activité inhabituelle sur {server}",
+      "detections_lead": "Si vous ne savez pas pourquoi cela s'est produit, demandez à la personne à qui appartient le compte et consultez le journal d'audit."
     },
     "support": {
       "button": "Démarrer la session d'assistance",
@@ -9004,7 +9023,9 @@
     "more": "et {count} autres",
     "rule_failed_signin": "Connexions échouées à répétition",
     "rule_join_request": "Demandes d'adhésion",
-    "rule_new_device": "Nouveaux appareils"
+    "rule_new_device": "Nouveaux appareils",
+    "rule_detection": "Activité inhabituelle",
+    "message_detection": "Activité inhabituelle ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Tous les événements",
@@ -13257,6 +13278,10 @@
     "test_title": "Test de {name}",
     "title": "Webhooks",
     "url": "Adresse",
-    "url_hint": "Où vont les événements, par exemple https://hooks.example.com/neodesk. Les adresses de votre réseau fonctionnent ; les adresses de bouclage et de métadonnées cloud sont refusées."
+    "url_hint": "Où vont les événements, par exemple https://hooks.example.com/neodesk. Les adresses de votre réseau fonctionnent ; les adresses de bouclage et de métadonnées cloud sont refusées.",
+    "event_security_raised_role_used": "Rôle tout juste élevé utilisé",
+    "event_security_session_sweep": "Sessions vers de nombreux appareils en peu de temps",
+    "event_security_first_fleet_task": "Première tâche sur de nombreux appareils",
+    "event_security_audit_chain_broken": "La chaîne de hachage du journal d'audit est rompue"
   }
 }

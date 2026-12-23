@@ -148,6 +148,15 @@ func (s *Service) translate(ctx context.Context, ev events.Event) (Event, bool) 
 			"started_by": d["started_by"], "script_sha256": d["script_sha256"]}
 		setNumber(data, "device_count", d["device_count"])
 		setNumber(data, "skipped_count", d["skipped_count"])
+		// The account that started it by its id: a name can change hands.
+		// A schedule's run names its owner and is started by nobody
+		if id := s.accountID(ctx, d["started_by"]); id != 0 {
+			data["started_by_id"] = id
+		}
+		if s.o.OnFleetTask != nil {
+			devices, _ := data["device_count"].(int64)
+			s.o.OnFleetTask(ctx, d["started_by"], d["task_id"], d["task"], devices)
+		}
 		out.Data = data
 		out.Key = "fleet.task_started:" + d["task_id"] + ":" + d["batch"]
 		return out, true

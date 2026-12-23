@@ -182,6 +182,7 @@ func boards() []board {
 	securityTypes := oneOf(eventType,
 		"security.address_blocked", "security.banned_device", "security.key_mismatch", "security.rate_limited",
 		"security.relay_refused", "security.new_device", "security.join_request_waiting", "security.device_token_refused",
+		"security.raised_role_used", "security.session_sweep", "security.first_fleet_task", "security.audit_chain_broken",
 	)
 	securityReports := []condition{securityTypes, missing(summary)}
 	correlationBuckets, correlations := correlationSeries("")
@@ -329,6 +330,10 @@ func boards() []board {
 					seriesLabel{"security.new_device", "New device"},
 					seriesLabel{"security.join_request_waiting", "Waiting join"},
 					seriesLabel{"security.device_token_refused", "Token refused"},
+					seriesLabel{"security.raised_role_used", "Raised role used"},
+					seriesLabel{"security.session_sweep", "Session sweep"},
+					seriesLabel{"security.first_fleet_task", "First fleet task"},
+					seriesLabel{"security.audit_chain_broken", "Audit chain broken"},
 				)}, filters: securityReports,
 			},
 			{

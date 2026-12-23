@@ -57,7 +57,14 @@ const EVENTS: Readonly<Record<string, () => string>> = {
 	'security.join_request_waiting': () =>
 		tf('webhooks.event_security_join_request_waiting', 'Join request waiting'),
 	'security.device_token_refused': () =>
-		tf('webhooks.event_security_device_token_refused', 'Device tokens refused repeatedly')
+		tf('webhooks.event_security_device_token_refused', 'Device tokens refused repeatedly'),
+	'security.raised_role_used': () => tf('webhooks.event_security_raised_role_used', 'Newly raised role used'),
+	'security.session_sweep': () =>
+		tf('webhooks.event_security_session_sweep', 'Sessions to many devices in a short time'),
+	'security.first_fleet_task': () =>
+		tf('webhooks.event_security_first_fleet_task', 'First task on many devices'),
+	'security.audit_chain_broken': () =>
+		tf('webhooks.event_security_audit_chain_broken', "The audit log's hash chain is broken")
 };
 
 const GROUPS: Readonly<Record<string, () => string>> = {

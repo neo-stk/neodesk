@@ -520,7 +520,8 @@
     "window_last_at_most_31_days": "Jendela pemeliharaan dapat berlangsung paling lama 31 hari",
     "window_not_running": "Jendela pemeliharaan tidak sedang berjalan",
     "you_cannot_add_one_these_people": "Kamu tidak bisa menambahkan salah satu dari orang-orang ini",
-    "you_cannot_write_person": "Kamu tidak bisa mengirim pesan ke orang tersebut"
+    "you_cannot_write_person": "Kamu tidak bisa mengirim pesan ke orang tersebut",
+    "detection_threshold_range": "{field} bukan bilangan bulat dalam rentangnya."
   },
   "api_tokens": {
     "access": "Akses",
@@ -1338,7 +1339,8 @@
     "value_support": "dukungan",
     "value_too_late": "ditanyakan terlambat",
     "value_via_console": "konsol web",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_security_detections_changed": "Ambang aktivitas tidak biasa diubah"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",
@@ -1495,7 +1497,17 @@
     "testing": "Menguji…",
     "tls_server_name": "Nama sertifikat",
     "tls_server_name_hint": "Nama yang harus ada di sertifikat penerima. Kosong: host.",
-    "udp_note": "UDP tidak dapat mengetahui apakah pesan sampai."
+    "udp_note": "UDP tidak dapat mengetahui apakah pesan sampai.",
+    "detections_title": "Aktivitas tidak biasa",
+    "detections_note": "NeoDesk memberi tahu admin dan integrasi saat salah satu hal ini terjadi. 0 menonaktifkannya.",
+    "detections_role": "Akun memakai peran yang baru dinaikkan dalam",
+    "detections_sweep": "Akun membuka sesi ke",
+    "detections_sweep_minutes": "Menit untuk menghitung perangkat",
+    "detections_fleet": "Tugas pertama sebuah akun dikirim ke paling sedikit",
+    "detections_chain": "Periksa rantai hash log audit setiap hari",
+    "unit_minutes": "menit",
+    "unit_devices": "perangkat",
+    "unit_devices_within": "perangkat dalam"
   },
   "auth": {
     "account_disabled": "Akun ini dinonaktifkan. Hubungi administrator.",
@@ -2300,7 +2312,11 @@
       "ticket_created": "Tiket baru #{id}: {subject}",
       "unknown_device": "Perangkat tidak dikenal",
       "workflow_alert": "Peringatan alur kerja: {subject}",
-      "workflow_message": "Pesan dari alur kerja {subject}"
+      "workflow_message": "Pesan dari alur kerja {subject}",
+      "security_audit_chain_broken": "Rantai hash log audit rusak",
+      "security_raised_role_used": "{subject} memakai peran yang baru dinaikkan",
+      "security_session_sweep": "{subject} membuka sesi ke banyak perangkat",
+      "security_first_fleet_task": "Tugas pertama {subject} dikirim ke banyak perangkat"
     },
     "notify": {
       "chat_hint": "Setiap saluran yang dicentang mendapat pesan saat seseorang sudah menunggu jawaban selama menit yang diatur, bersamaan dengan email.",
@@ -5905,7 +5921,10 @@
       "turn_off": "Tautan di bawah mematikan semua email peringatan ke alamat ini, termasuk peringatan keamanan ini.",
       "turn_off_nolink": "Setiap akun administrator yang punya alamat email menerima email ini.",
       "why_admin": "Anda menerima email ini karena Anda administrator {server}.",
-      "why_alert": "Anda menerima email ini karena ini adalah alamat peringatan di pengaturan email."
+      "why_alert": "Anda menerima email ini karena ini adalah alamat peringatan di pengaturan email.",
+      "detections_heading": "Aktivitas tidak biasa",
+      "detections_subject": "Aktivitas tidak biasa di {server}",
+      "detections_lead": "Jika Anda tidak tahu mengapa ini terjadi, tanyakan kepada pemilik akun dan lihat log audit."
     },
     "support": {
       "button": "Mulai sesi dukungan",
@@ -9006,7 +9025,9 @@
     "more": "dan {count} lainnya",
     "rule_failed_signin": "Gagal masuk berulang",
     "rule_join_request": "Permintaan bergabung",
-    "rule_new_device": "Perangkat baru"
+    "rule_new_device": "Perangkat baru",
+    "rule_detection": "Aktivitas tidak biasa",
+    "message_detection": "Aktivitas tidak biasa ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Semua peristiwa",
@@ -13259,6 +13280,10 @@
     "test_title": "Uji {name}",
     "title": "Webhook",
     "url": "Alamat",
-    "url_hint": "Tujuan peristiwa, misalnya https://hooks.example.com/neodesk. Alamat di jaringan Anda bisa dipakai; alamat loopback dan metadata cloud ditolak."
+    "url_hint": "Tujuan peristiwa, misalnya https://hooks.example.com/neodesk. Alamat di jaringan Anda bisa dipakai; alamat loopback dan metadata cloud ditolak.",
+    "event_security_raised_role_used": "Peran yang baru dinaikkan dipakai",
+    "event_security_session_sweep": "Sesi ke banyak perangkat dalam waktu singkat",
+    "event_security_first_fleet_task": "Tugas pertama di banyak perangkat",
+    "event_security_audit_chain_broken": "Rantai hash log audit rusak"
   }
 }

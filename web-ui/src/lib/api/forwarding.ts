@@ -2,7 +2,8 @@
  * Audit log forwarding (Security audit › Forwarding): how long the audit
  * log and the server events are kept and the check of the audit log's
  * hash chain (routes/settings/auditchain.go; reading needs audit.view,
- * saving the retention server.config), and the syslog targets that send
+ * saving the retention server.config), when NeoDesk tells of something
+ * unusual (routes/settings/detections.go), and the syslog targets that send
  * the audit log to a SIEM (routes/integrations, server.config).
  */
 
@@ -30,6 +31,28 @@ export function getRetention(signal?: AbortSignal): Promise<Retention> {
 /** 400 invalid_days for a number outside 0 to max_days */
 export function setRetention(days: number): Promise<Retention> {
 	return api(wrapped(Retention), '/api/settings/audit/retention', { method: 'PUT', body: { days } });
+}
+
+/* ── Detections ── */
+
+const Thresholds = {
+	raised_role_minutes: Int,
+	sweep_device_count: Int,
+	sweep_minutes: Int,
+	first_fleet_task_device_count: Int,
+	audit_chain: v.optional(v.boolean(), false)
+};
+
+export const Detections = v.looseObject({ ...Thresholds, max_minutes: Int, max_devices: Int });
+export type Detections = v.InferOutput<typeof Detections>;
+
+export function getDetections(signal?: AbortSignal): Promise<Detections> {
+	return api(wrapped(Detections), '/api/settings/security/detections', { signal });
+}
+
+/** 400 invalid_threshold for a number outside its range */
+export function setDetections(body: Pick<Detections, keyof typeof Thresholds>): Promise<Detections> {
+	return api(wrapped(Detections), '/api/settings/security/detections', { method: 'PUT', body });
 }
 
 /* ── Hash chain ── */

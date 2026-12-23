@@ -514,7 +514,8 @@
     "window_last_at_most_31_days": "時段最長持續 31 天",
     "window_not_running": "該時段未在執行",
     "you_cannot_add_one_these_people": "你無法新增其中的某個人",
-    "you_cannot_write_person": "你無法傳訊息給該使用者"
+    "you_cannot_write_person": "你無法傳訊息給該使用者",
+    "detection_threshold_range": "{field} 不是允許範圍內的整數。"
   },
   "api_tokens": {
     "access": "存取",
@@ -1332,7 +1333,8 @@
     "value_support": "支援",
     "value_too_late": "詢問太晚",
     "value_via_console": "網頁主控台",
-    "value_via_desktop": "NeoDesk Desktop"
+    "value_via_desktop": "NeoDesk Desktop",
+    "action_security_detections_changed": "異常活動閾值已變更"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -1489,7 +1491,17 @@
     "testing": "正在測試…",
     "tls_server_name": "憑證名稱",
     "tls_server_name_hint": "接收端憑證中必須包含的名稱。留空則使用主機。",
-    "udp_note": "UDP 無法得知訊息是否送達。"
+    "udp_note": "UDP 無法得知訊息是否送達。",
+    "detections_title": "異常活動",
+    "detections_note": "發生以下任一情況時，NeoDesk 會通知管理員和整合。設為 0 即關閉。",
+    "detections_role": "帳戶在角色提升後多久內使用新權限",
+    "detections_sweep": "帳戶開啟工作階段的裝置數",
+    "detections_sweep_minutes": "統計裝置的分鐘數",
+    "detections_fleet": "帳戶的首個工作至少發往",
+    "detections_chain": "每天檢查稽核記錄的雜湊鏈",
+    "unit_minutes": "分鐘",
+    "unit_devices": "台裝置",
+    "unit_devices_within": "台，時間："
   },
   "auth": {
     "account_disabled": "此帳戶已停用。請聯絡管理員。",
@@ -2294,7 +2306,11 @@
       "ticket_created": "新工單 #{id}：{subject}",
       "unknown_device": "未知的裝置",
       "workflow_alert": "工作流程警示：{subject}",
-      "workflow_message": "來自工作流程 {subject} 的訊息"
+      "workflow_message": "來自工作流程 {subject} 的訊息",
+      "security_audit_chain_broken": "稽核記錄的雜湊鏈已中斷",
+      "security_raised_role_used": "{subject} 使用了剛提升的角色",
+      "security_session_sweep": "{subject} 開啟了到大量裝置的工作階段",
+      "security_first_fleet_task": "{subject} 的首個工作發往了大量裝置"
     },
     "notify": {
       "chat_hint": "有人等待回覆達設定的分鐘數時，每個勾選的頻道會與郵件同時收到一則訊息。",
@@ -5899,7 +5915,10 @@
       "turn_off": "下方的連結會關閉寄到這個地址的所有警示郵件，包括這些安全警示。",
       "turn_off_nolink": "每個設有電子郵件地址的管理員帳戶都會收到這些郵件。",
       "why_admin": "您收到這封郵件，是因為您是 {server} 的管理員。",
-      "why_alert": "您收到這封郵件，是因為這是郵件設定中的警示地址。"
+      "why_alert": "您收到這封郵件，是因為這是郵件設定中的警示地址。",
+      "detections_heading": "異常活動",
+      "detections_subject": "{server} 上的異常活動",
+      "detections_lead": "如果您不清楚原因，請詢問帳戶擁有者並查看稽核記錄。"
     },
     "support": {
       "button": "開始協助工作階段",
@@ -9004,7 +9023,9 @@
     "more": "以及另外 {count} 項",
     "rule_failed_signin": "多次登入失敗",
     "rule_join_request": "加入請求",
-    "rule_new_device": "新設備"
+    "rule_new_device": "新設備",
+    "rule_detection": "異常活動",
+    "message_detection": "異常活動 ({count}): {list}"
   },
   "security_audit": {
     "all_events": "所有事件",
@@ -13257,6 +13278,10 @@
     "test_title": "{name} 的測試",
     "title": "Webhook",
     "url": "位址",
-    "url_hint": "事件的傳送位址。可以使用您網路中的位址，但回送位址和雲端中繼資料位址會被拒絕。範例：https://hooks.example.com/neodesk"
+    "url_hint": "事件的傳送位址。可以使用您網路中的位址，但回送位址和雲端中繼資料位址會被拒絕。範例：https://hooks.example.com/neodesk",
+    "event_security_raised_role_used": "使用了剛提升的角色",
+    "event_security_session_sweep": "短時間內連線大量裝置",
+    "event_security_first_fleet_task": "首個工作發往大量裝置",
+    "event_security_audit_chain_broken": "稽核記錄的雜湊鏈已中斷"
   }
 }

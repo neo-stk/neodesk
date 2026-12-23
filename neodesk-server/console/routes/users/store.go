@@ -132,6 +132,13 @@ func updateRole(ctx context.Context, db *store.DB, id int64, role string) error 
 	return nil
 }
 
+// roleChanged tells the security detections of a changed role.
+func (h *handlers) roleChanged(ctx context.Context, id int64, name, from, to string) {
+	if h.d.RoleChanged != nil {
+		h.d.RoleChanged(ctx, id, name, from, to)
+	}
+}
+
 // updatePasswordHash writes an account's password hash (updateUserPassword).
 func updatePasswordHash(ctx context.Context, db *store.DB, id int64, hash string) error {
 	if _, err := db.Exec(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
