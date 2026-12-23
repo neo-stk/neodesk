@@ -1,6 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
+import { keepHeadersPrivate } from './private-requests.ts';
 import { authFile, type Role } from './roles.ts';
 
 /**
@@ -22,6 +23,7 @@ export const test = base.extend<{ problems: Problems; role: Role; allowProblems:
 	},
 	problems: [
 		async ({ page, allowProblems }, use) => {
+			keepHeadersPrivate(page.request);
 			const problems: Problems = { list: [], allow: allowProblems };
 			await page.addInitScript(() => {
 				document.addEventListener('securitypolicyviolation', (e) => {
@@ -62,25 +64,6 @@ export const test = base.extend<{ problems: Problems; role: Role; allowProblems:
 });
 
 export { expect };
-
-/** Playwright includes private request headers in network errors. */
-export async function safeRequestFetch(
-	page: { request: Pick<Page['request'], 'fetch'> },
-	...args: Parameters<Page['request']['fetch']>
-) {
-	try {
-		return await page.request.fetch(...args);
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		// eslint-disable-next-line preserve-caught-error -- The original error and stack contain private headers.
-		throw new Error(
-			message
-				.split(/\r?\n/)
-				.filter((line) => !/\b(?:cookie|set-cookie|x-csrf-token):/i.test(line))
-				.join('\n')
-		);
-	}
-}
 
 /** The shell's row of tabs under the entry's title */
 export const entryTabs = (page: Page) => page.locator('.page-tabs').getByRole('link');
