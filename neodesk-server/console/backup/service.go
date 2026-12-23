@@ -590,7 +590,8 @@ func recoveryReadme(m Manifest) string {
 		"the database: leave it out.",
 		"",
 		"Start the server again. Clients keep trusting it because the Ed25519 key",
-		"is the same.",
+		"is the same. It makes a new key for sealed heartbeats, which no backup",
+		"holds, and the apps pick it up within an hour.",
 		"",
 	}, "\n")
 }
@@ -894,6 +895,8 @@ var serverTables = map[string]bool{
 	"device_passwords": true, "device_password_policies": true,
 	// What devices may use (resource control)
 	"resource_policies": true,
+	// Never in a dump (gosrvdb.PrivateTable)
+	"server_private": true,
 	// Shared address books with their members; their entries' passwords
 	// are sealed with the device vault key file too
 	"shared_address_books": true, "shared_address_book_members": true,

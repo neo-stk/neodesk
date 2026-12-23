@@ -3669,7 +3669,9 @@
     "widget_settings_title": "Definições do widget",
     "widget_title": "Título",
     "widget_title_hint": "Deixe vazio para usar o nome do próprio widget.",
-    "widget_width": "Largura"
+    "widget_width": "Largura",
+    "key_file_unreadable": "O servidor não consegue ler o ficheiro de chave .device_vault_key. Verifique o ficheiro e as permissões e reinicie o servidor.",
+    "key_file_differs": "Os servidores desta instalação têm ficheiros .device_vault_key diferentes. Guarde uma cópia de cada ficheiro, coloque o que abre as palavras-passe guardadas em todos os servidores e reinicie-os."
   },
   "dataguard": {
     "action": "Ação",

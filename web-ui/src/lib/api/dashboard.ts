@@ -167,7 +167,9 @@ export const ServerStatus = v.looseObject({
 	ws_relay_port: Port,
 	client_api_port: Port,
 	console_port: Port,
-	appliance_health: v.optional(v.nullable(ApplianceHealth), null)
+	appliance_health: v.optional(v.nullable(ApplianceHealth), null),
+	/** What is wrong with the server's .device_vault_key (said with server.config) */
+	key_file_problem: v.optional(v.picklist(['unreadable', 'differs']))
 });
 export type ServerStatus = v.InferOutput<typeof ServerStatus>;
 
