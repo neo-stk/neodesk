@@ -3,6 +3,9 @@
 ### Added
 - Owners and admins of an organization define its device fields on the organization's page (Manage, People, Organizations, **Device fields**). They need **Edit device fields**, which technicians have; fields of the whole server and of other organizations stay with the server's admins (#983).
 
+### Fixed
+- Syslog targets get entries in the right order also when the server prepares several at once (#1227).
+
 ---
 
 ## [4.2.1] — 2026-12-22
