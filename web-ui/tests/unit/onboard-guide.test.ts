@@ -31,7 +31,7 @@ const invite = {
 	email: '',
 	created_by: 'e2e_admin',
 	created_at: '2026-11-25T12:00:00Z',
-	expires_at: '2026-12-01T12:00:00Z',
+	expires_at: '2999-12-01T12:00:00Z',
 	max_uses: 1,
 	uses_left: 1
 };
@@ -94,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	sessionStorage.clear();
 	session.isSuperAdmin = false;
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
@@ -102,8 +103,8 @@ afterEach(() => {
 async function makeInvite() {
 	render(AddComputerDialog, { folders: [{ id: 7, name: 'Sales', color: '', icon: '' }], onclose: () => {} });
 	const user = userEvent.setup();
-	await user.click(screen.getByRole('button', { name: 'onboard.invite.create' }));
-	expect(await screen.findByText('ABCD-2345')).toBeInTheDocument();
+	// The sheet makes its invite as it opens
+	expect(await screen.findByText('https://desk.example.com/join/ABCD2345')).toBeInTheDocument();
 	return user;
 }
 
@@ -112,7 +113,7 @@ describe('the guided first join', () => {
 		const opened: string[] = [];
 		vi.spyOn(go, 'tab').mockImplementation((url: string) => void opened.push(url));
 		const user = await makeInvite();
-		expect(await screen.findByText('onboard.guide.waiting_named')).toBeInTheDocument();
+		expect(await screen.findByText('onboard.guide.waiting')).toBeInTheDocument();
 
 		joined = [anna];
 		expect(

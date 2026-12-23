@@ -74,18 +74,18 @@ test.describe('Add a computer, guided', () => {
 				await page.emulateMedia({ colorScheme: look });
 				await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
 				await page.goto(`${UI}/devices`);
-				await page.getByRole('button', { name: 'Add a computer' }).first().click();
-				const sheet = page.getByRole('dialog', { name: 'Add a computer' });
-				await expect(sheet).toBeVisible();
-				await sheet.getByLabel('Name', { exact: true }).fill("Anna's laptop");
+				// The sheet makes its invite as it opens: the download and the link are there at once
 				const made = page.waitForResponse(
 					(r) => r.url().endsWith('/api/onboard/invites') && r.request().method() === 'POST'
 				);
-				await sheet.getByRole('button', { name: 'Create invite' }).click();
+				await page.getByRole('button', { name: 'Add a computer' }).first().click();
+				const sheet = page.getByRole('dialog', { name: 'Add a computer' });
+				await expect(sheet).toBeVisible();
 				const invite = await (await made).json();
 				const dialog = page.getByRole('dialog');
+				await expect(dialog.getByText(invite.link, { exact: true })).toBeVisible();
 				await expect(
-					dialog.getByText(/^Still waiting for Anna's laptop\. The link works until /)
+					dialog.getByText(/^Still waiting for the computer\. The link works until /)
 				).toBeVisible();
 				await shot(page, '30-sheet-waiting');
 
@@ -102,14 +102,14 @@ test.describe('Add a computer, guided', () => {
 				});
 				expect(joined.status(), await joined.text()).toBe(200);
 				try {
-					await expect(dialog.getByRole('heading', { name: "Anna's laptop joined" })).toBeVisible({
+					await expect(dialog.getByRole('heading', { name: 'anna-pc joined' })).toBeVisible({
 						timeout: 15_000
 					});
 					await expect(dialog.getByText('Step 1 of 4')).toBeVisible();
 					await shot(page, '31-sheet-name');
 
 					const name = dialog.getByLabel('Name', { exact: true });
-					await expect(name).toHaveValue("Anna's laptop");
+					await expect(name).toHaveValue('anna-pc');
 					await name.fill('Anna PC');
 					await dialog.getByRole('button', { name: 'Next' }).click();
 

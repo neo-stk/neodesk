@@ -217,13 +217,12 @@ test('each step leads to its place and back, and the server ticks it', async ({ 
 	await expect(step(page, 'https')).not.toHaveClass(/is-done/);
 
 	// Add your first computer opens Add a computer right on the overview
-	await step(page, 'computer').getByRole('button').click();
-	const sheet = page.getByRole('dialog', { name: 'Add a computer' });
-	await expect(sheet).toBeVisible();
 	const made = page.waitForResponse(
 		(r) => r.url().endsWith('/api/onboard/invites') && r.request().method() === 'POST'
 	);
-	await sheet.getByRole('button', { name: 'Create invite' }).click();
+	await step(page, 'computer').getByRole('button').click();
+	const sheet = page.getByRole('dialog', { name: 'Add a computer' });
+	await expect(sheet).toBeVisible();
 	const invite = await (await made).json();
 	// The computer runs the installer, which joins it with the invite's code
 	const joined = await request.post(`${baseURL}/api/onboard/join`, {
