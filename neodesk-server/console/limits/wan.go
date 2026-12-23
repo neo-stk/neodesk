@@ -197,6 +197,11 @@ var wanBodyLimits = map[string]int64{
 
 const wanDefaultBodyLimit = 1024
 
+// sealedLimit is the limit of a request in an envelope whose content may have
+// limit bytes (docs/hybrid-encryption.md, Sizes): in base64 a third more, and
+// the two keys and the signature beside it.
+func sealedLimit(limit int64) int64 { return (limit*4+2)/3 + 4096 }
+
 // largeBodies bounds the heartbeats above heartbeatsize.Plain that are in
 // memory at once. Whoever sends one proves nothing before it was read whole
 // and its signature checked, so an address gets wanLargePerAddress of the
@@ -378,7 +383,8 @@ type wanMessage struct {
 //     post names one, else per address.
 //  6. POST needs the media type application/json (any letter case) in
 //     its Content-Type, or it gets 415; a recording upload carries bytes.
-//  7. The body limit: 1024 bytes, or the path's own. A heartbeat with an
+//  7. The body limit: 1024 bytes, or the path's own, and for a request in an
+//     envelope what its content needs (sealedLimit). A heartbeat with an
 //     envelope may have heartbeatsize.Sealed bytes; those above
 //     heartbeatsize.Plain are read after the limiters, and a few at once
 //     (largeBodies), or the request gets 503. A larger body gets
@@ -468,6 +474,9 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			}
 			if !ok {
 				limit = wanDefaultBodyLimit
+			}
+			if p != "/api/heartbeat" && r.Header.Get("X-NeoDesk-Envelope") == "1" {
+				limit = sealedLimit(limit)
 			}
 			// A body that names the device is read before the limiters
 			// count; its errors are answered after them, as for any body
