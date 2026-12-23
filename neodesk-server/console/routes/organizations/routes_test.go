@@ -427,6 +427,39 @@ func TestListKeepsToTheAccountsOrganizations(t *testing.T) {
 	})
 }
 
+// An organization's owner or admin who defines its device fields reads its
+// name for the page they are on, without user.view (#983): no other
+// organization, also not one it is a plain member of, no stored settings,
+// and nothing else of its own.
+func TestOrganizationManagersReadTheirOwnName(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		api := routetest.NewAPI()
+		w := routetest.New(t, routetest.Options{API: api, DB: db})
+		exec(t, db, `INSERT INTO organizations (id, name, slug) VALUES ('o1', 'One', 'one'), ('o2', 'Two', 'two')`)
+		exec(t, db, `INSERT INTO org_users (id, org_id, username, password_hash, role, server_user_id) VALUES ('ou-1', 'o1', 'e2e_operator', '', 'admin', 5), ('ou-2', 'o2', 'e2e_operator', '', 'user', 5)`)
+		api.On("GET /api/org", 200, `{"organizations":[{"id":"o1","name":"One","settings":"{}"},{"id":"o2","name":"Two"}]}`)
+		api.On("GET /api/org/o1", 200, `{"id":"o1","name":"One","settings":"{}"}`)
+		api.On("GET /api/org/o2", 200, `{"id":"o2","name":"Two"}`)
+		operator := w.As("operator")
+		want(t, "the admin's list", operator.Do("GET", "/api/panel/org", ""), 200, `{"organizations":[{"id":"o1","name":"One"}]}`)
+		want(t, "the admin's organization", operator.Do("GET", "/api/panel/org/o1", ""), 200, `{"id":"o1","name":"One"}`)
+		want(t, "one it is a member of", operator.Do("GET", "/api/panel/org/o2", ""), 404, `{"error":"not found"}`)
+		for _, path := range []string{"/users", "/devices", "/settings", "/address-book", "/invitations", "/peer-credentials"} {
+			if got := operator.Do("GET", "/api/panel/org/o1"+path, ""); got.Status != 403 {
+				t.Errorf("GET %s: %d %s", path, got.Status, got.Body)
+			}
+		}
+		if got := operator.Do("PUT", "/api/panel/org/o1", `{"name":"X"}`); got.Status != 403 {
+			t.Errorf("rename: %d %s", got.Status, got.Body)
+		}
+		exec(t, db, `UPDATE org_users SET role = 'user' WHERE id = 'ou-1'`)
+		if got := operator.Do("GET", "/api/panel/org", ""); got.Status != 403 {
+			t.Errorf("list as a plain member: %d %s", got.Status, got.Body)
+		}
+	})
+}
+
 // memberOf makes the operator (account 5) a member of org, as the
 // single-organization routes need (#529): org_users where the database
 // lacks it, and the organization where the table is there.

@@ -65,3 +65,26 @@ func TestSessionCallerNamesTheAccount(t *testing.T) {
 		}
 	})
 }
+
+// TestSessionCallerForTheAllowPrompt: before the person at the computer
+// allows a caller, the server names only an account that may connect to
+// the device (#1184).
+func TestSessionCallerForTheAllowPrompt(t *testing.T) {
+	sdb := storetest.Migrated(t)
+	w := newWorld(t, sdb)
+	rc := w.newReceiver(t, "623456784")
+	ask := func(session string) answer {
+		body := strings.TrimSuffix(callerBody(session), "}") + `,"prompt":true}`
+		return w.app().do(http.MethodPost, "/api/nd/session/caller", body,
+			"Authorization", "Bearer "+rc.token, "X-Device-Id", rc.device, "X-Forwarded-Proto", "https")
+	}
+	may, mayNot := "prompt-may-"+t.Name(), "prompt-may-not-"+t.Name()
+	liveRelay(t, may, "panel-web-remote", rc.device, 5, "console-1")
+	liveRelay(t, mayNot, "panel-web-remote", rc.device, 6, "console-6")
+	if res := ask(may); res.status != http.StatusOK || str(res.json(t), "helper") != "Olga Operator" {
+		t.Errorf("an account that may connect: %d %s", res.status, res.body)
+	}
+	if res := ask(mayNot); res.status != http.StatusConflict || str(res.json(t), "reason") != "no_permission" {
+		t.Errorf("an account without Connect to devices: %d %s, want 409 no_permission", res.status, res.body)
+	}
+}

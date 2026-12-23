@@ -122,7 +122,7 @@ func TestClosesNeverFallThroughABinding(t *testing.T) {
 // TestTwoWebClientsAtOnceAreTwoSessions: two console accounts opening the
 // web client to one device at the same time get an attempt and a reference
 // each, and the second doesn't end the first; the events name the account
-// and no controller ID.
+// as the operator (#956) and no controller ID.
 func TestTwoWebClientsAtOnceAreTwoSessions(t *testing.T) {
 	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
 		olga := startSession(t, gdb, &db.PeerConnectionSession{HostID: "111111111", PeerID: webRemotePeer, PeerName: "Web Remote", Username: "olga", Transport: "punch_hole"})
@@ -143,7 +143,7 @@ func TestTwoWebClientsAtOnceAreTwoSessions(t *testing.T) {
 		got := queued(t, sdb)
 		for id, user := range map[string]string{olga: "olga", piet: "piet", old: ""} {
 			ev := got["session.started:"+id]
-			if ev.Data["from_id"] != "" || ev.Data["username"] != user || ev.Data["from_name"] != "Web Remote" {
+			if ev.Data["from_id"] != "" || ev.Data["username"] != user || ev.Data["from_name"] != user {
 				t.Errorf("session %s: %v, want no controller ID and the account %q", id, ev.Data, user)
 			}
 		}

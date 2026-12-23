@@ -153,7 +153,7 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 	if f, ok := number(member(body, "primary_auth")); ok && f == math.Trunc(f) && math.Abs(f) < 1<<31 {
 		primaryAuth = int(f)
 	}
-	report := db.ConnectionReport{HostID: host, Action: action, SessionID: sessionID,
+	report := db.ConnectionReport{HostID: host, PeerID: sanitize(peerID, maxIDLen), Action: action, SessionID: sessionID,
 		ConnID: sessionIDText(member(body, "conn_id")), AuditRef: sanitize(or(member(body, "conn_audit_ref"), ""), 64),
 		PrimaryAuth: primaryAuth}
 	args, err := h.store.args(8,

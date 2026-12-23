@@ -673,6 +673,7 @@ func TestTheSetupSealsFirstAndSavesEachStep(t *testing.T) {
 // One setup per connection at a time, also across instances: the claim
 // is in the row. While it holds, changes and deletes are refused.
 func TestOneSetupAtATime(t *testing.T) {
+	withVar(t, &saveWait, 50*time.Millisecond)
 	f, _, s := setupWorld(t)
 	c := connectFor(t, s, f)
 	if err := claimSetup(t.Context(), s.o.DB, c.ID, "other", time.Minute); err != nil {

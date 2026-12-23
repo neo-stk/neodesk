@@ -73,6 +73,7 @@ type reader interface {
 	DeviceGroupMembers(ctx context.Context, guid string) ([]string, error)
 	UserPeerGrants(ctx context.Context, userID int64) ([]string, error)
 	setting(ctx context.Context, key string) (string, error)
+	managesOrganization(ctx context.Context, userID int64) bool
 }
 
 // EffectivePermissions returns the effective permissions of a role: the

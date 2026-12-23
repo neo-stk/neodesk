@@ -51,9 +51,10 @@ const (
 	// sends its entries as audit.entry or signin.* events, with their
 	// place in the hash chain.
 	AuditLog Feed = "audit_log"
-	// ServerEvents is the signal server's server_events table. Nothing
-	// sends it to integrations yet; the event types that will (plan A2)
-	// set Type and Parent of these rows.
+	// ServerEvents is the signal server's server_events table. The server
+	// events feed sends its rows as audit.entry, without a place in the
+	// hash chain; an action another event type sends (Row.CarriedBy) is
+	// left out.
 	ServerEvents Feed = "server_events"
 )
 
@@ -209,8 +210,9 @@ type Row struct {
 	Key  string
 	Kind Kind
 	// Type is the event type the row's events go out as: Key for an event
-	// type, audit.entry or a signin.* type for an action of the audit
-	// log, "" for an action that only server events have.
+	// type, audit.entry or a signin.* type for an audit action, "" for one
+	// of the server events that nothing sends: another event type carries
+	// it, or no code writes it any more.
 	Type     string
 	Category Category
 	// Level is the Wazuh rule level: 3 for routine work, 5 to 8 for
@@ -429,8 +431,12 @@ func (d def) row(k Kind, types map[string]Row) Row {
 			r.Feeds = []Feed{AuditLog}
 		}
 		r.Parent = NoParent
-		if r.Feeds[0] == AuditLog {
+		switch {
+		case r.Feeds[0] == AuditLog:
 			r.Type = auditType(d.key)
+			r.Parent = types[r.Type].Offset
+		case !d.historical && d.carried == "":
+			r.Type = auditEntry
 			r.Parent = types[r.Type].Offset
 		}
 		r.Match = []Predicate{{Field: "neodesk.audit.action", Value: d.key}}

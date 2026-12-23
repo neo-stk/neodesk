@@ -46,6 +46,20 @@ import (
 // made of the session's id and times (sessionEventID), so a session's end
 // sorts after its start whichever instance queued which.
 
+// A session starts when the device lets the caller in, not when the
+// caller asks: the device reports it (db.ConnectionReport), or the server
+// vouched for the caller itself. An attempt that ends before that, such as
+// a viewer closed at the device's password prompt, sends nothing. A device
+// that reports nothing at all about an attempt (it knows no API address)
+// can't say either way: its attempts count as sessions once they settled,
+// so none goes missing.
+
+// SessionLate is how long after its end an attempt still waits for the
+// report that it was let in: a device repeats a report it couldn't deliver
+// for two minutes. The device's own report of the end comes after that
+// report, so nothing is waited for then.
+const SessionLate = 2 * time.Minute
+
 // SessionSettle is how long after its first report a session's start
 // waits for the relay.
 const SessionSettle = 10 * time.Second
@@ -72,7 +86,7 @@ const SessionUnknown = "unknown"
 // console's web client: as the controller's ID, and as the account of rows
 // from before the console account was recorded. Neither leaves the server:
 // from_id is empty for the web client and username the console account
-// that opened it.
+// that opened it, also as the operator's name (from_name).
 const (
 	webRemotePeer = "panel-web-remote"
 	webRemoteUser = "web_remote"
@@ -86,6 +100,7 @@ type sessionRow struct {
 	kind, connKind, endReason          string
 	unattended, deviceConn             string
 	reported                           int64
+	counts                             int64 // 1: a session, 0: an attempt nobody let in
 	started                            time.Time
 	ended                              *time.Time
 }
@@ -117,17 +132,18 @@ func (s *Service) sessionData(ctx context.Context, r sessionRow) map[string]any 
 	if unattended != db.UnattendedYes && unattended != db.UnattendedNo {
 		unattended = SessionUnknown
 	}
-	from, user := r.peer, r.user
+	from, name, user := r.peer, r.peerName, r.user
 	if strings.EqualFold(from, webRemotePeer) {
 		from = ""
 		if user == webRemoteUser {
 			user = ""
 		}
+		name = user
 	}
 	return map[string]any{
 		"session_id":   strconv.FormatInt(r.id, 10),
 		"from_id":      from,
-		"from_name":    r.peerName,
+		"from_name":    name,
 		"from_ip":      r.peerIP,
 		"username":     user,
 		"transport":    r.transport,
@@ -194,19 +210,28 @@ func (s *Service) sessionEndEvent(ctx context.Context, r sessionRow) Event {
 const sessionColumns = `id, host_id, peer_id, peer_name, peer_ip, username, transport, relay_uuid, relay_via,
 	kind, conn_kind, end_reason, unattended, device_conn_id, reported, started_at, ended_at`
 
+// sessionCounts is 1 for a session the device let in, or one it says
+// nothing about (see above).
+const sessionCounts = `(unattended <> '' OR (device_conn_id = '' AND NOT EXISTS (
+	SELECT 1 FROM audit_connections a WHERE a.host_id = peer_connection_sessions.host_id AND a.created_at >= peer_connection_sessions.started_at)))`
+
 // sessionDueSQL finds the sessions with an event to send: a start whose
-// session settled or ended, an end. Its first condition is the one of the
+// session settled or ended, an end; and the attempts that ended without
+// being let in, which leave the feed. Its arguments are the times of
+// SessionSettle and SessionLate and the limit. Its first condition is the one of the
 // partial index idx_peer_conn_sess_due and its order the index's, so it
 // only reads what waits, oldest first.
-const sessionDueSQL = `SELECT ` + sessionColumns + ` FROM peer_connection_sessions
-	WHERE reported < 2 AND ((reported = 0 AND (ended_at IS NOT NULL OR started_at <= ?)) OR (reported = 1 AND ended_at IS NOT NULL))
+const sessionDueSQL = `SELECT ` + sessionColumns + `, CASE WHEN ` + sessionCounts + ` THEN 1 ELSE 0 END FROM peer_connection_sessions
+	WHERE reported < 2 AND ((reported = 0 AND (ended_at IS NOT NULL OR started_at <= ?)
+			AND (` + sessionCounts + ` OR (ended_at IS NOT NULL AND (end_reason = '` + db.SessionEndClosed + `' OR ended_at <= ?))))
+		OR (reported = 1 AND ended_at IS NOT NULL))
 	ORDER BY reported, started_at LIMIT ?`
 
 // ForwardSessions queues the starts and ends of the sessions that are due
 // and returns how many sessions it went through.
 func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
-	cutoff := s.o.Now().Add(-SessionSettle)
-	rows, err := s.o.DB.Query(ctx, sessionDueSQL, db.SessionStamp(s.o.DB.IsPostgres(), cutoff), sessionBatch)
+	ago := func(d time.Duration) any { return db.SessionStamp(s.o.DB.IsPostgres(), s.o.Now().Add(-d)) }
+	rows, err := s.o.DB.Query(ctx, sessionDueSQL, ago(SessionSettle), ago(SessionLate), sessionBatch)
 	if err != nil {
 		if missingTable(err) {
 			return 0, nil // the signal server hasn't run on this database
@@ -218,7 +243,7 @@ func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 		var r sessionRow
 		var started, ended any
 		if err := rows.Scan(&r.id, &r.host, &r.peer, &r.peerName, &r.peerIP, &r.user, &r.transport, &r.relayUUID, &r.relayVia,
-			&r.kind, &r.connKind, &r.endReason, &r.unattended, &r.deviceConn, &r.reported, &started, &ended); err != nil {
+			&r.kind, &r.connKind, &r.endReason, &r.unattended, &r.deviceConn, &r.reported, &started, &ended, &r.counts); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -241,6 +266,12 @@ func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 	for _, r := range due {
 		var evs []Event
 		to := r.reported
+		if r.reported == db.SessionReportedNone && r.counts == 0 {
+			if _, err := s.queueSession(ctx, r, db.SessionReportedAll, nil); err != nil {
+				return n, err
+			}
+			continue
+		}
 		if r.reported == db.SessionReportedNone {
 			evs, to = append(evs, s.prepare(ctx, s.sessionStartEvent(ctx, r))), db.SessionReportedStart
 		}

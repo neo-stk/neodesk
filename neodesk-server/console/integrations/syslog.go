@@ -708,7 +708,9 @@ func cefLine(ev Event, version string, severity int) string {
 		if a.Details != nil {
 			add("msg", *a.Details)
 		}
-		custom("cn1", "chainSeq", strconv.FormatInt(a.Seq, 10))
+		if a.Seq > 0 {
+			custom("cn1", "chainSeq", strconv.FormatInt(a.Seq, 10))
+		}
 		custom("cs1", "entryHash", a.Hash)
 		custom("cs2", "prevHash", a.PrevHash)
 	}

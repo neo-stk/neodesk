@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 )
 
@@ -87,11 +88,17 @@ func (s *Server) enrollmentNonceKeys() *onceKeys {
 	return s.enrollmentNonces
 }
 
+// AuditNonces is the memory of the devices' session reports taken; the
+// console's own listener uses the same, so a retry that reaches the other
+// port is dropped too.
+func (s *Server) AuditNonces() *clientaudit.Nonces { return s.auditNonces }
+
 // SetSharedKV makes the short-lived stores of the server use kv, which
 // the instances of an installation share: the pending second steps of
 // the client sign-in, the single sign-on starts and codes, the desktop
 // sign-ins through the console, the uses of saved sign-ins and of quick
-// support callers, and the nonces of signed requests. A flow that starts
+// support callers, and the nonces of signed requests and of the devices'
+// session reports. A flow that starts
 // on one instance can then finish on another, and a value used once on
 // one instance is refused on all. nil keeps each store in memory. Call it
 // before Start.
@@ -118,6 +125,9 @@ func (s *Server) SetSharedKV(kv cluster.KV) {
 	s.panelNonces.setKV(kv)
 	s.mgmtNonces.setKV(kv)
 	s.enrollmentNonces.setKV(kv)
+	if s.auditNonces != nil {
+		s.auditNonces.Share(kv)
+	}
 	if s.oidcProvider != nil {
 		s.oidcProvider.SetKV(kv)
 	}
