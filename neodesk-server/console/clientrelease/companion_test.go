@@ -183,6 +183,16 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 			if got := offerList(join); got != wantJoin {
 				t.Errorf("join offers %s, want %s", got, wantJoin)
 			}
+			// Each offer names the app its file installs
+			for _, o := range join {
+				want := AppDesktop
+				if o.Version == version {
+					want = AppCompanion
+				}
+				if o.App != want {
+					t.Errorf("join offer %s names %q, want %q", o.key(), o.App, want)
+				}
+			}
 			desktopJoin, err := s.OffersForApp(context.Background(), KindJoin, AppDesktop)
 			if err != nil {
 				t.Fatal(err)

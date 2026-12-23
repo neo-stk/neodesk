@@ -45,7 +45,7 @@ func (c Console) MailLink(kind, code string) string {
 }
 
 // BuildMail writes the mail of a code. An invite is the welcome mail:
-// who invited the person, one button (Set up NeoDesk Desktop), the three steps,
+// who invited the person, one button (Set up NeoDesk Companion), the three steps,
 // until when it works and the code for a NeoDesk that is already
 // installed. A quick support mail says who wants to help and what to do,
 // with one button. Replies go to the person who sent it. The keys are

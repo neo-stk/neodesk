@@ -56,14 +56,16 @@ export function isInsecure(code: PublicCode, protocol: string): boolean {
 export function stepKeys(
 	kind: PublicCode['kind'],
 	platform: ThisComputer['platform'] | null,
-	format?: string
+	format?: string,
+	app: App = 'companion'
 ): string[] {
 	const count = platform === 'windows' ? 3 : platform === 'macos' ? 4 : 0;
 	const prefix = kind === 'join' ? 'onboard.public.join_steps_' : 'onboard.public.support_steps_';
 	return Array.from({ length: count }, (_, i) => {
-		if (kind === 'join' && platform === 'windows' && format === 'msi' && i === 2)
-			return `${prefix}windows_msi_3`;
-		return `${prefix}${platform}_${i + 1}`;
+		if (kind !== 'join') return `${prefix}${platform}_${i + 1}`;
+		if (platform === 'macos') return appKey(`${prefix}macos_${i + 1}`, app);
+		if (i < 2) return `${prefix}windows_${i + 1}`;
+		return appKey(`${prefix}windows_${format === 'msi' ? 'msi_' : ''}3`, app);
 	});
 }
 
@@ -71,18 +73,44 @@ export function stepKeys(
  * The three steps of an invite, as the welcome mail has them: download and
  * open NeoDesk, click Install, done.
  */
-export const WELCOME_STEPS = [
-	'onboard.public.welcome_step_1',
-	'onboard.public.welcome_step_2',
-	'onboard.public.welcome_step_3'
-] as const;
+export function welcomeSteps(app: App): string[] {
+	return [
+		appKey('onboard.public.welcome_step_1', app),
+		'onboard.public.welcome_step_2',
+		'onboard.public.welcome_step_3'
+	];
+}
 
-/** The label of the main download button */
-export function downloadLabel(kind: PublicCode['kind'], platform: ThisComputer['platform'] | null): string {
-	if (kind === 'support') return 'onboard.public.download_support';
-	if (platform === 'windows') return 'onboard.public.download_join_windows';
-	if (platform === 'macos') return 'onboard.public.download_join_macos';
-	return 'onboard.public.download_join';
+export type App = PublicDownload['app'];
+
+/** An app's product name, the same in every language */
+export const APP_NAMES: Record<App, string> = {
+	companion: 'NeoDesk Companion',
+	desktop: 'NeoDesk Desktop'
+};
+
+/**
+ * The app the page's texts name: the one the main download installs. The
+ * Linux command of an invite takes the Companion's tar.gz where there is
+ * one, else Desktop's deb or rpm. Without a main action it is the app the
+ * page was asked for.
+ */
+export function pageApp(code: PublicCode, main: MainAction, mine: ThisComputer | null): App {
+	if (main.kind === 'download') return main.download.app;
+	const linux = code.downloads.filter((d) => d.os === 'linux' && d.arch === (mine?.arch ?? 'x64'));
+	if (main.kind === 'command' && linux.length)
+		return linux.some((d) => d.app === 'companion') ? 'companion' : 'desktop';
+	return code.app === 'desktop' ? 'desktop' : 'companion';
+}
+
+/** The key of an invite text that names the app: NeoDesk Desktop has its own */
+export function appKey(key: string, app: App): string {
+	return app === 'desktop' ? `${key}_desktop` : key;
+}
+
+/** The label of the main download button: it names the app the file installs */
+export function downloadLabel(app: App): string {
+	return app === 'desktop' ? 'onboard.public.download_join' : 'onboard.public.download_support';
 }
 
 /** A mailto: link that sends this page's address to oneself */
