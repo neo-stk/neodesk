@@ -661,9 +661,9 @@ curl() {
     done
     printf '%s\n' "$url" >> "$DIR/fetched"
     case "$url" in
-        https://github.com/neodeskapp/neodesk/releases/latest)
+        https://github.com/neo-stk/neodesk/releases/latest)
             [ "$format" = '%{redirect_url}' ] || return 22
-            if [ -n "${LATEST:-}" ]; then printf 'https://github.com/neodeskapp/neodesk/releases/tag/%s' "$LATEST"; else printf 'https://github.com/neodeskapp/neodesk/releases'; fi
+            if [ -n "${LATEST:-}" ]; then printf 'https://github.com/neo-stk/neodesk/releases/tag/%s' "$LATEST"; else printf 'https://github.com/neo-stk/neodesk/releases'; fi
             ;;
         https://api.github.com/*)
             if [ -n "${LIMITED:-}" ]; then
@@ -712,7 +712,7 @@ curl() {
         # where releases/latest redirects to: the stable release, or the
         # release list while there is none
         */releases/latest)
-            if [ -n "${NO_STABLE:-}" ]; then printf 'https://github.com/neodeskapp/neodesk/releases'; else printf 'https://github.com/neodeskapp/neodesk/releases/tag/v3.6.0'; fi ;;
+            if [ -n "${NO_STABLE:-}" ]; then printf 'https://github.com/neo-stk/neodesk/releases'; else printf 'https://github.com/neo-stk/neodesk/releases/tag/v3.6.0'; fi ;;
         */releases\?per_page=*)
             printf '[{"tag_name": "dev", "draft": false}, {"tag_name": "v4.0.0-rc.1", "draft": false}, {"tag_name": "v3.6.0", "draft": false}]' ;;
         *) return 22 ;;
@@ -725,7 +725,7 @@ GH
         NEODESK_IMAGE_TAG_SET=4.0.0-rc.1; release_tag
         NO_STABLE=1; NEODESK_IMAGE_TAG_SET=latest; release_tag" 2>&1)
     [ "$out" = "v3.6.0
-https://github.com/neodeskapp/neodesk/releases/download/v3.6.0
+https://github.com/neo-stk/neodesk/releases/download/v3.6.0
 v4.0.0-rc.1
 v4.0.0-rc.1" ] || fail "the releases of the image tags: $out"
     out=$( (
@@ -738,7 +738,7 @@ v4.0.0-rc.1" ] || fail "the releases of the image tags: $out"
         NEODESK_VERSION=latest
         release_base
     ) 2>&1)
-    [ "$out" = https://github.com/neodeskapp/neodesk/releases/download/v3.6.0 ] || fail "install.sh --version latest takes: $out"
+    [ "$out" = https://github.com/neo-stk/neodesk/releases/download/v3.6.0 ] || fail "install.sh --version latest takes: $out"
     rm -rf "$TEST_DIR"
 )
 
@@ -1315,9 +1315,9 @@ curl() {
     case "$url" in
         https://api.github.com/*)
             printf '[{"tag_name": "dev", "draft": false}, {"tag_name": "v3.6.0-rc.6", "draft": true}, {"tag_name": "v3.6.0-rc.5", "draft": false}]' ;;
-        https://raw.githubusercontent.com/neodeskapp/neodesk/v3.6.0-rc.4/docker-compose.quick.single.yml)
+        https://raw.githubusercontent.com/neo-stk/neodesk/v3.6.0-rc.4/docker-compose.quick.single.yml)
             cp "$RELEASE/docker-compose.quick.single.yml" "$dest" ;;
-        https://github.com/neodeskapp/neodesk/releases/download/v3.6.0-rc.5/*|https://github.com/neodeskapp/neodesk/releases/download/dev/*)
+        https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.5/*|https://github.com/neo-stk/neodesk/releases/download/dev/*)
             [ -f "$RELEASE/${url##*/}" ] || return 22
             cp "$RELEASE/${url##*/}" "$dest" ;;
         *) return 22 ;;
@@ -1333,14 +1333,14 @@ RUN
         run "$1" 'fetch_compose_file "$DIR/compose.yml"' || fail "the compose file of $1: $(cat "$dir/out")"
         cmp -s "$dir/compose.yml" "$rel/docker-compose.quick.single.yml" || fail "the compose file of $1 is not the release's"
         grep -qxF "$2" "$dir/fetched" || fail "the compose file of $1 did not come from $2: $(tr '\n' ' ' < "$dir/fetched")"
-        if grep -q 'githubusercontent.com/neodeskapp/neodesk/main' "$dir/fetched"; then fail "a raw file of main was fetched for $1"; fi
+        if grep -q 'githubusercontent.com/neo-stk/neodesk/main' "$dir/fetched"; then fail "a raw file of main was fetched for $1"; fi
     }
-    local releases=https://github.com/neodeskapp/neodesk/releases/download
+    local releases=https://github.com/neo-stk/neodesk/releases/download
     from 3.6.0-rc.5 "$releases/v3.6.0-rc.5/docker-compose.quick.single.yml"
     grep -qxF "$releases/v3.6.0-rc.5/SHA256SUMS" "$dir/fetched" || fail "the compose file was not checked against the release's SHA256SUMS"
     from latest "$releases/v3.6.0-rc.5/docker-compose.quick.single.yml"
     from dev "$releases/dev/docker-compose.quick.single.yml"
-    from 3.6.0-rc.4 https://raw.githubusercontent.com/neodeskapp/neodesk/v3.6.0-rc.4/docker-compose.quick.single.yml
+    from 3.6.0-rc.4 https://raw.githubusercontent.com/neo-stk/neodesk/v3.6.0-rc.4/docker-compose.quick.single.yml
     if run local 'fetch_compose_file "$DIR/compose.yml"'; then fail "a local image found a release's compose file"; fi
 
     # The manager's own copy follows the release
@@ -1430,7 +1430,7 @@ test_install_sh_takes_the_release_files() (
                 printf '%s\n' "$url" >> "$dir/fetched"
                 case "$url" in
                     https://api.github.com/*) printf '[{"tag_name": "dev", "draft": false}, {"tag_name": "v3.6.0-rc.5", "draft": false}]' ;;
-                    https://github.com/neodeskapp/neodesk/releases/download/v3.6.0-rc.5/*)
+                    https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.5/*)
                         [ -f "$rel/${url##*/}" ] || return 22
                         cp "$rel/${url##*/}" "$dest" ;;
                     *) return 22 ;;
@@ -1441,7 +1441,7 @@ test_install_sh_takes_the_release_files() (
     }
     fetch --version 3.6.0-rc.5 || fail "the manager of --version 3.6.0-rc.5: $(cat "$dir/out")"
     cmp -s "$dir/manager.sh" "$rel/neodesk-docker.sh" || fail "the manager is not the release's"
-    grep -qx https://github.com/neodeskapp/neodesk/releases/download/v3.6.0-rc.5/SHA256SUMS "$dir/fetched" \
+    grep -qx https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.5/SHA256SUMS "$dir/fetched" \
         || fail "the manager was not checked against the release's SHA256SUMS: $(tr '\n' ' ' < "$dir/fetched")"
     if grep -q githubusercontent "$dir/fetched"; then fail "a raw file was fetched: $(tr '\n' ' ' < "$dir/fetched")"; fi
     OWN=3.6.0-rc.5 fetch || fail "the manager of install.sh's own release: $(cat "$dir/out")"
@@ -1710,7 +1710,7 @@ test_build_brings_the_kit() (
     # no git, no kit
     mkdir -p "$plain" && cp -r "$clone/docker" "$clone/neodesk-server" "$clone/install" "$plain/"
     if out=$(build "$plain" 2>&1); then fail "--build without git and kit went on: $out"; fi
-    printf '%s' "$out" | grep -qF 'git clone --recurse-submodules https://github.com/neodeskapp/neodesk.git' \
+    printf '%s' "$out" | grep -qF 'git clone --recurse-submodules https://github.com/neo-stk/neodesk.git' \
         || fail "the error does not say how to clone with the kit: $out"
     [ ! -s "$TEST_DIR/build" ] || fail "docker build ran without the kit: $(cat "$TEST_DIR/build")"
     rm -rf "$TEST_DIR"

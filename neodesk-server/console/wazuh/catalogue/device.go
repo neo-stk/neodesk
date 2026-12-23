@@ -10,7 +10,7 @@ import (
 // deviceEventsJSON is the NeoDesk app's own description of the device
 // audit file: every event the app writes there, the fields it may write
 // and a sample line each. Its source is src/audit/device-events.json in
-// neodeskapp/hbb_common, the library the app's writer lives in;
+// neo-stk/hbb_common, the library the app's writer lives in;
 // device-events.sh copies it here. TestDeviceRowsFollowTheApp fails when
 // this copy and the catalogue disagree.
 //

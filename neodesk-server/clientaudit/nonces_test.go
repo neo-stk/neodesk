@@ -14,7 +14,7 @@ func testNonces(now *time.Time) *Nonces {
 }
 
 // A client's retry of a report this listener stored is answered without
-// being stored again (neodeskapp/neodesk#914); a failed store lets the
+// being stored again (neo-stk/neodesk#914); a failed store lets the
 // retry through, and a report without a nonce is always taken.
 func TestARetriedReportIsTakenOnce(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)

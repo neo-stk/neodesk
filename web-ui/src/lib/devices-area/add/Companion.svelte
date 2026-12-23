@@ -46,7 +46,7 @@
 	import Version from '#lib/ui/Version.svelte';
 	import CompanionRollout from './CompanionRollout.svelte';
 
-	const GITHUB_RELEASES = 'https://github.com/neodeskapp/neodesk-client/releases';
+	const GITHUB_RELEASES = 'https://github.com/neo-stk/neodesk-client/releases';
 	const allowed = isAdminRole(session.user?.role);
 	const canImport = can('enrollment.manage');
 

@@ -421,7 +421,7 @@ jobs:
   # Each shard uploads the times it measured (test-times-*). To refresh
   # the file from a green nightly run and a green pull request run:
   #
-  #   gh run download <run id> -R neodeskapp/neodesk -p 'test-times-*' -D /tmp/times
+  #   gh run download <run id> -R neo-stk/neodesk -p 'test-times-*' -D /tmp/times
   #   cd neodesk-server
   #   go run ./cmd/repotool test-shards merge --out ../.github/test-times.json /tmp/times/*/test-times.json
   #   go run ./cmd/repotool test-shards plan --set go-race-postgres --shards 12 --split-over 240
@@ -608,7 +608,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -645,7 +645,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -832,7 +832,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -938,7 +938,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # The shared UI kit (web-ui/kit, neodeskapp/ui) the console is built with
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
           submodules: true
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

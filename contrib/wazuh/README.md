@@ -59,7 +59,7 @@ go test ./cmd/wazuhdocs
 ```
 
 Copy the six Markdown fragments from `contrib/wazuh/docs/` to
-`content/wazuh-reference/` in neodeskapp/website. The English and German
+`content/wazuh-reference/` in neo-stk/website. The English and German
 pages use them at build time.
 
 ## The folder for wazuh/integrations
@@ -242,7 +242,7 @@ cluster synchronization reports whether custom files agree on disk and logtest
 uses the master's rules even when called through the worker's API.
 Wazuh 4.14.11 acknowledges a worker reload as soon as it queues the
 request. NeoDesk needs a way to confirm which rules each worker loaded
-before it can report a cluster install as complete ([#916](https://github.com/neodeskapp/neodesk/issues/916)).
+before it can report a cluster install as complete ([#916](https://github.com/neo-stk/neodesk/issues/916)).
 
 | Who | What it changes on the manager |
 |---|---|

@@ -36,4 +36,4 @@
 
 - [ ] Contributions and design/reporting sources are credited accurately.
 - [ ] If code was directly reused, author/licence attribution is preserved.
-- [ ] Every author of the commits has signed the [Contributor License Agreement](https://github.com/neodeskapp/cla/blob/main/CLA.md), or will when the bot asks.
+- [ ] Every author of the commits has signed the [Contributor License Agreement](https://github.com/neo-stk/cla/blob/main/CLA.md), or will when the bot asks.

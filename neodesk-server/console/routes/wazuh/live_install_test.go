@@ -28,7 +28,7 @@ import (
 // device's report, as reported. A cancelled install removes its
 // registration from Wazuh again (older_than=0s: Wazuh keeps agents
 // younger than seven days otherwise). The device itself is the client
-// harness's part (neodeskapp/neodesk-client-test).
+// harness's part (neo-stk/neodesk-client-test).
 func TestLiveAgentInstall(t *testing.T) {
 	env := liveWazuh(t)
 	version, ok := core.ParseVersion(env["WAZUH_VERSION"])

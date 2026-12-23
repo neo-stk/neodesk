@@ -1,6 +1,6 @@
 # The NeoPBX link
 
-NeoPBX is a self-hosted phone system (neodeskapp/neopbx). NeoDesk and NeoPBX stay separate
+NeoPBX is a self-hosted phone system (neo-stk/neopbx). NeoDesk and NeoPBX stay separate
 products and neither needs the other. The link between them is built from generic parts on
 both sides:
 
@@ -133,7 +133,7 @@ shared between them but the identity provider.
 
 `console/routes/neopbx/routes_test.go` runs the routes against a fake NeoPBX (users, extensions,
 the call route and the live state). NeoPBX's tests run its lookup provider against a fake of this
-console's contacts route. A test with both real servers is open (neodeskapp/neopbx#597).
+console's contacts route. A test with both real servers is open (neo-stk/neopbx#597).
 
 ## Not built yet
 
