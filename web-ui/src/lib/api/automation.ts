@@ -244,7 +244,11 @@ export const Alert = v.looseObject({
 	id: Id,
 	rule_id: NullableText,
 	rule_name: Str,
+	/** The rule's condition type; a built-in rule's names it in the reader's language */
+	rule_type: Str,
 	device_id: Str,
+	/** The device's name now, '' for none */
+	device_name: Str,
 	severity: Str,
 	message: Str,
 	measured_value: Num,

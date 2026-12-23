@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicenames"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -327,7 +328,8 @@ type alertFilter struct {
 }
 
 // listAlerts returns the alert history with the name of each alert's
-// rule, the alert triggered last first. An alert that was not sent gets
+// rule and its type (rule_type, the condition type) and the name of its
+// device, the alert triggered last first. An alert that was not sent gets
 // held_by and held_window_id (the maintenance window that held it) or
 // quiet: true (recorded in its rule's quiet hours).
 func listAlerts(ctx context.Context, db *store.DB, filter alertFilter) ([]record, error) {
@@ -338,7 +340,24 @@ func listAlerts(ctx context.Context, db *store.DB, filter alertFilter) ([]record
 	for i := range alerts {
 		alerts[i] = withoutNullSource(withReading(alerts[i]))
 	}
-	return withMarks(ctx, db, alerts)
+	return withMarks(ctx, db, withDeviceNames(ctx, db, alerts))
+}
+
+// withDeviceNames gives an alert about a device the server has a name for
+// device_name.
+func withDeviceNames(ctx context.Context, db *store.DB, alerts []record) []record {
+	ids := make([]string, len(alerts))
+	for i, a := range alerts {
+		ids[i] = a.text("device_id")
+	}
+	names := devicenames.Of(ctx, db, ids)
+	for i, a := range alerts {
+		if name := names[ids[i]]; name != "" {
+			alerts[i] = record{columns: append(append([]string(nil), a.columns...), "device_name"),
+				values: append(append([]any(nil), a.values...), jsonText(name))}
+		}
+	}
+	return alerts
 }
 
 // withReading gives the column reading (alertreading.Stored, JSON text)
@@ -390,7 +409,7 @@ const heldAlerts = "SELECT alert_id FROM maintenance_alert_marks WHERE kind = 'w
 
 func listAlertRows(ctx context.Context, db *store.DB, filter alertFilter) ([]record, error) {
 	var q query
-	q.add("SELECT h.*, r.name as rule_name FROM alert_history h LEFT JOIN alert_rules r ON h.rule_id = r.id WHERE 1=1")
+	q.add("SELECT h.*, r.name as rule_name, r.condition_type as rule_type FROM alert_history h LEFT JOIN alert_rules r ON h.rule_id = r.id WHERE 1=1")
 	if filter.DeviceID != "" {
 		q.add(" AND h.device_id = ?", jsbind.String(filter.DeviceID))
 	}

@@ -4,11 +4,14 @@
  * reading shows its stored message.
  */
 import { afterEach, describe, expect, test } from 'vitest';
-import { readingText } from '../../../src/lib/automation/reading.ts';
+import { builtInRuleName, readingText } from '../../../src/lib/automation/reading.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 
 const DE: Record<string, string> = {
+	'security_alerts.message_new_device': 'Neue Geräte ({count}): {list}',
+	'security_alerts.more': 'und {count} weitere',
+	'security_alerts.rule_new_device': 'Neue Geräte',
 	'automation.type_cpu_usage': 'CPU-Auslastung (%)',
 	'automation.reading_gt': '{metric}: {value}, über {threshold}',
 	'automation.reading_date_ahead': '{field}: {date} (noch {days})',
@@ -29,6 +32,14 @@ afterEach(() => {
 });
 
 describe('the reading of an alert', () => {
+	test('a built-in alert and its rule: in the reader’s language, with what the list leaves out', () => {
+		const r = { kind: 'security', about: 'new_device', count: 3, items: ['PC-07 (123456789)', '987654321'] };
+		expect(readingText(r, t)).toBe('Neue Geräte (3): PC-07 (123456789), 987654321 und 1 weitere');
+		expect(readingText({ ...r, count: 2 }, t)).toBe('Neue Geräte (2): PC-07 (123456789), 987654321');
+		expect(builtInRuleName('security_new_device', t)).toBe('Neue Geräte');
+		expect(builtInRuleName('cpu_usage', t)).toBe('');
+	});
+
 	test('a measure: its name, the value and the threshold in the reader’s numbers', () => {
 		setFormatPrefs({ formats: 'de-DE' });
 		expect(

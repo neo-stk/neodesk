@@ -135,3 +135,28 @@ func (r WazuhReading) Text(say func(key string, pairs ...string) string, reader 
 	}
 	return text, true
 }
+
+// SecurityReading is what a security alert of the console was about: new
+// devices, join requests or failed sign-ins (About, as in the language
+// file's keys), how many, and the names of the first ones.
+type SecurityReading struct {
+	About string
+	Count int
+	Items []string
+}
+
+// Text writes the reading with say (as Reading.Text) and the reader's
+// number format: "New devices (3): PC-07 (123456789), PC-08 (987654321) and
+// 1 more". ok is false for a language without the text.
+func (r SecurityReading) Text(say func(key string, pairs ...string) string, reader humanize.Reader) (text string, ok bool) {
+	list := strings.Join(r.Items, ", ")
+	if more := r.Count - len(r.Items); more > 0 {
+		list += " " + say("security_alerts.more", "count", reader.Number(float64(more), 0))
+	}
+	key := "security_alerts.message_" + r.About
+	text = say(key, "count", reader.Number(float64(r.Count), 0), "list", list)
+	if text == "" || text == key {
+		return "", false
+	}
+	return text, true
+}

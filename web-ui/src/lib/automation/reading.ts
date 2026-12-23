@@ -24,6 +24,23 @@ export interface AlertReading {
 	level?: number;
 	device?: string;
 	description?: string;
+	/** Kind "security": what a built-in alert was about, how many there were, the first of them by name */
+	about?: string;
+	count?: number;
+	items?: string[];
+}
+
+/** The built-in rules of the security alerts (alerts.SecurityRuleTypes on the server), by what they are about */
+const SECURITY_RULES: Record<string, string> = {
+	security_new_device: 'new_device',
+	security_join_request: 'join_request',
+	security_failed_signin: 'failed_signin'
+};
+
+/** The name of an alert's built-in rule in the reader's language; '' for a rule people made */
+export function builtInRuleName(ruleType: string, t: T): string {
+	const about = SECURITY_RULES[ruleType];
+	return about ? say(t, `security_alerts.rule_${about}`) : '';
 }
 
 const OPS: Record<string, string> = {
@@ -98,6 +115,14 @@ export function readingText(stored: unknown, t: T): string {
 			description: reading.description ?? ''
 		};
 		return say(t, reading.device ? 'wazuh_alerts.reading' : 'wazuh_alerts.reading_no_device', params);
+	}
+	if (reading.kind === 'security') {
+		if (!reading.about || !num(reading.count)) return '';
+		const items = reading.items ?? [];
+		let list = items.join(', ');
+		if (reading.count > items.length)
+			list += ' ' + say(t, 'security_alerts.more', { count: formatNumber(reading.count - items.length) });
+		return say(t, `security_alerts.message_${reading.about}`, { count: formatNumber(reading.count), list });
 	}
 	return '';
 }
