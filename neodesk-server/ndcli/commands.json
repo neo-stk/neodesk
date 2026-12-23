@@ -11726,11 +11726,11 @@
     }
    ],
    "permission": "user.view",
-   "description": "The same account the users list has, with its display name, language, time zone, the invite that waits, the permissions its role holds in effect and whether it can use Team chat."
+   "description": "The same account the users list has, with its display name, phone number, language, time zone, the invite that waits, the permissions its role holds in effect and whether it can use Team chat."
   },
   {
    "name": "users set-profile",
-   "summary": "Set an account's first and last name, which make its display name, its time zone, Formats and Clock.",
+   "summary": "Set an account's first and last name, which make its display name, its phone number, time zone, Formats and Clock.",
    "route": "PUT /api/users/{id}/profile",
    "args": [
     {
@@ -11752,6 +11752,13 @@
      "type": "string",
      "help": "last name; \"\" takes it away",
      "field": "last_name"
+    },
+    {
+     "name": "phone",
+     "in": "body",
+     "type": "string",
+     "help": "phone number such as \"+49 30 23125700\"; \"\" takes it away",
+     "field": "phone"
     },
     {
      "name": "time-zone",

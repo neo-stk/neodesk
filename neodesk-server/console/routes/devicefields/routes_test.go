@@ -259,7 +259,7 @@ func TestOrganizationAdminsDefineTheirOwnFields(t *testing.T) {
 		{"GET", "/api/device-fields/tag-conversion", ""},
 		{"POST", "/api/device-fields/tag-conversion", `{"fields":[{"name":"room"}]}`},
 	} {
-		if got := operator.Do(c[0], c[1], c[2]); got.Status != 403 || read(t, got).Code != "device_field_forbidden" {
+		if got := operator.Do(c[0], c[1], c[2]); got.Status != 403 || read(t, got).Code != "device_field_forbidden" || strings.Contains(got.Body, "this device") {
 			t.Errorf("Acme's owner %s %s %s: %d %s", c[0], c[1], c[2], got.Status, got.Body)
 		}
 	}

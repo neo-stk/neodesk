@@ -1,6 +1,6 @@
 <!--
   The user's page › Edit profile: first and last name, which make the
-  display name, the time zone the console and mails give the person times
+  display name, the phone number, the time zone the console and mails give the person times
   in, and how dates, times and numbers read for them (Formats, Clock; a
   centred dialog; PUT /api/users/{id}/profile, user.edit). For an
   LDAP or single sign-on account it says that the directory or the
@@ -50,6 +50,7 @@
 		initial: untrack(() => ({
 			first: user.first_name,
 			last: user.last_name,
+			phone: user.phone,
 			zone: user.time_zone,
 			formats: user.formats || 'auto',
 			clock: user.clock || 'auto'
@@ -58,6 +59,7 @@
 			const saved = await saveUserProfile(user.id, {
 				first_name: v.first.trim(),
 				last_name: v.last.trim(),
+				phone: v.phone.trim(),
 				time_zone: v.zone,
 				formats: v.formats,
 				clock: v.clock
@@ -90,6 +92,19 @@
 			</Field>
 		</div>
 		<p class="form-hint">{t('users.display_name_hint', { username: user.username })}</p>
+		<Field label={t('users.phone')}>
+			{#snippet children(f)}
+				<Input
+					{...f}
+					type="tel"
+					width="medium"
+					maxlength={200}
+					autocomplete="off"
+					placeholder="+49 30 23125700"
+					bind:value={form.values.phone}
+				/>
+			{/snippet}
+		</Field>
 		<Field label={t('users.time_zone')} hint={t('users.time_zone_hint')}>
 			{#snippet children(f)}
 				<Select {...f} width="medium" options={zones} bind:value={form.values.zone} />
