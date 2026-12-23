@@ -151,6 +151,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	answer(w, r, http.StatusOK, devicesAnswer{Success: true, Data: deviceList{Devices: devices, Total: len(devices), WazuhAgentPresets: wazuhPresets.agents,
+		WazuhOutdatedPreset: wazuhPresets.outdated,
 		WazuhCriticalPreset: wazuhPresets.critical, WazuhRollout: rollout}})
 }
 
@@ -218,7 +219,7 @@ func (h *handlers) withFields(r *http.Request, v *devicefields.Viewer, devices [
 }
 
 type presetAvailability struct {
-	agents, critical bool
+	agents, outdated, critical bool
 }
 
 // wazuhPresets projects shortcuts from stored values of active kept fields.
@@ -237,6 +238,7 @@ func (h *handlers) wazuhPresets(r *http.Request, visible []*devicefields.Field, 
 	for _, field := range fields {
 		defs[field.ID] = field
 		available.agents = available.agents || field.Key == wazuh.FieldAgent
+		available.outdated = available.outdated || field.Key == wazuh.FieldAgentOutdated
 		available.critical = available.critical || field.Key == wazuh.FieldCriticalVulnerabilities
 	}
 	for _, d := range devices {
@@ -254,6 +256,10 @@ func (h *handlers) wazuhPresets(r *http.Request, visible []*devicefields.Field, 
 				}
 				continue
 			}
+			if field.Key == wazuh.FieldAgentOutdated {
+				seen["outdated"] = seen["outdated"] || parsed == true
+				continue
+			}
 			switch parsed {
 			case "No agent":
 				match = "no_agent"
@@ -265,7 +271,7 @@ func (h *handlers) wazuhPresets(r *http.Request, visible []*devicefields.Field, 
 			}
 		}
 		var matches []string
-		for _, preset := range []string{"no_agent", "disconnected", "critical"} {
+		for _, preset := range []string{"no_agent", "disconnected", "outdated", "critical"} {
 			if seen[preset] {
 				matches = append(matches, preset)
 			}
@@ -286,6 +292,7 @@ type deviceList struct {
 	Devices             []*goapi.Object `json:"devices"`
 	Total               int             `json:"total"`
 	WazuhAgentPresets   bool            `json:"wazuh_agent_presets,omitempty"`
+	WazuhOutdatedPreset bool            `json:"wazuh_outdated_preset,omitempty"`
 	WazuhCriticalPreset bool            `json:"wazuh_critical_preset,omitempty"`
 	// WazuhRollout: some device carries wazuh_rollout_state
 	WazuhRollout bool `json:"wazuh_rollout,omitempty"`

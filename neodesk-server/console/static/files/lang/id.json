@@ -12621,7 +12621,8 @@
     "unlink_help": "Tautan dihapus. NeoDesk berhenti menyarankan pasangan ini dan menolak bukti yang sama dari perangkat atau NeoDesk sampai buktinya berubah. Kolom Wazuh yang dikelola untuk perangkat ini dikosongkan paling lambat pada sinkronisasi berikutnya.",
     "unlink_named": "Putuskan tautan {agent}",
     "unlink_title": "Putuskan tautan {name} dari perangkatnya?",
-    "unlinked": "Tidak tertaut"
+    "unlinked": "Tidak tertaut",
+    "preset_outdated": "Agen Wazuh usang"
   },
   "wazuh_alerts": {
     "about_neodesk": "Tentang peristiwa NeoDesk",

@@ -12619,7 +12619,8 @@
     "unlink_help": "Le lien est supprimé. NeoDesk cesse de suggérer cette paire et refuse la même preuve de l’appareil ou de NeoDesk jusqu’à ce qu’elle change. Les champs Wazuh tenus à jour pour l’appareil sont vidés au plus tard à la prochaine synchronisation.",
     "unlink_named": "Dissocier {agent}",
     "unlink_title": "Dissocier {name} de son appareil ?",
-    "unlinked": "Sans lien"
+    "unlinked": "Sans lien",
+    "preset_outdated": "Agent Wazuh obsolète"
   },
   "wazuh_alerts": {
     "about_neodesk": "Sur des événements NeoDesk",

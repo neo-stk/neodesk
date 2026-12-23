@@ -12621,7 +12621,8 @@
     "unlink_help": "Bağlantı kaldırılır. NeoDesk bu ikiliyi artık önermez ve cihazın veya NeoDesk’in sunduğu aynı kanıtı, kanıt değişene kadar reddeder. Cihazın güncel tutulan Wazuh alanları en geç bir sonraki eşitlemede boşaltılır.",
     "unlink_named": "{agent} ajanının bağlantısını kaldır",
     "unlink_title": "{name}'in aygıtıyla bağlantısı kaldırılsın mı?",
-    "unlinked": "Bağlantısız"
+    "unlinked": "Bağlantısız",
+    "preset_outdated": "Wazuh ajanı eski"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk olayları hakkında",

@@ -12615,7 +12615,8 @@
     "unlink_help": "Die Verknüpfung wird aufgehoben. NeoDesk schlägt dieses Paar nicht mehr vor und lehnt denselben Nachweis vom Gerät oder von NeoDesk ab, bis er sich ändert. Die gepflegten Wazuh-Felder des Geräts werden spätestens bei der nächsten Synchronisierung geleert.",
     "unlink_named": "Verknüpfung von {agent} aufheben",
     "unlink_title": "{name} von seinem Gerät trennen?",
-    "unlinked": "Nicht verknüpft"
+    "unlinked": "Nicht verknüpft",
+    "preset_outdated": "Wazuh-Agent veraltet"
   },
   "wazuh_alerts": {
     "about_neodesk": "Zu NeoDesk-Ereignissen",

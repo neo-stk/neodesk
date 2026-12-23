@@ -13715,6 +13715,43 @@
    "permission": "server.config or wazuh.manage"
   },
   {
+   "name": "wazuh devices-without-agent",
+   "summary": "List the devices of a connection that no agent is linked to.",
+   "route": "GET /api/integrations/wazuh/connections/{id}/devices-without-agent",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection's ID (see wazuh list)"
+    }
+   ],
+   "flags": [
+    {
+     "name": "search",
+     "in": "query",
+     "type": "string",
+     "help": "only devices whose ID or name contains this"
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "type": "int",
+     "help": "skip this many"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "type": "int",
+     "help": "how many, at most 500 (default 50)"
+    }
+   ],
+   "rows": "data.devices",
+   "columns": [
+    "device_id",
+    "device_name"
+   ],
+   "permission": "server.config or wazuh.manage, and device.view"
+  },
+  {
    "name": "wazuh rollout",
    "summary": "Show a connection's agent rollout: its settings, its state, why it stopped and its devices counted by state.",
    "route": "GET /api/integrations/wazuh/connections/{id}/rollout",
@@ -13980,9 +14017,15 @@
      "name": "keys",
      "in": "body",
      "type": "json",
-     "help": "a JSON array of field keys to keep, or omit to keep agent state and version"
+     "help": "a JSON array of field keys to keep, or omit to keep the agent's state, version and whether it is outdated"
     }
    ]
+  },
+  {
+   "name": "wazuh device-coverage",
+   "summary": "Count the devices you may see with a Wazuh agent, without one, and with a disconnected or outdated one.",
+   "route": "GET /api/integrations/wazuh/coverage",
+   "permission": "device.security_view"
   },
   {
    "name": "wazuh alert-levels",

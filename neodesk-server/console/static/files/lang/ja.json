@@ -12615,7 +12615,8 @@
     "unlink_help": "リンクが解除されます。NeoDesk はこの組み合わせの提案を取りやめ、デバイスまたは NeoDesk から同じ証拠が届いても、証拠が変わるまで受け付けません。デバイスの管理対象 Wazuh フィールドは次回の同期までにクリアされます。",
     "unlink_named": "{agent} のリンクを解除",
     "unlink_title": "デバイスから {name} のリンクを解除しますか?",
-    "unlinked": "リンクされていません"
+    "unlinked": "リンクされていません",
+    "preset_outdated": "Wazuh エージェントが古い"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk のイベントに関するもの",

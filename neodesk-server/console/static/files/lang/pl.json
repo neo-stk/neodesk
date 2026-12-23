@@ -12752,7 +12752,8 @@
     "unlink_help": "Powiązanie zostanie usunięte. NeoDesk przestanie sugerować tę parę i będzie odrzucać to samo potwierdzenie z urządzenia lub NeoDesk, dopóki dowód się nie zmieni. Utrzymywane pola Wazuh urządzenia zostaną wyczyszczone najpóźniej podczas następnej synchronizacji.",
     "unlink_named": "Usuń powiązanie agenta {agent}",
     "unlink_title": "Odłączyć {name} od jego urządzenia?",
-    "unlinked": "Odłączony"
+    "unlinked": "Odłączony",
+    "preset_outdated": "Agent Wazuh nieaktualny"
   },
   "wazuh_alerts": {
     "about_neodesk": "O zdarzeniach NeoDesk",

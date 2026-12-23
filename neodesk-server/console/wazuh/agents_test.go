@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -890,6 +891,50 @@ func TestCoverageNumbers(t *testing.T) {
 		}
 		if n := byOrg[""]; n.Devices != 1 || n.DevicesWithoutAgent != 1 || n.Agents != 4 || n.AgentsWithoutDevice != 3 || n.NeverConnected != 1 || n.Pending != 1 {
 			t.Errorf("no organization: %+v", n)
+		}
+		// The same devices counted for an account, all and Acme's
+		if got, err := fl.s.DeviceCoverageOf(t.Context(), nil, false, nil); err != nil ||
+			*got != (DeviceCoverage{Devices: 5, Linked: 3, WithoutAgent: 2, Disconnected: 1, Outdated: 2}) {
+			t.Errorf("devices by agent: %+v %v", got, err)
+		}
+		acme := []string{"100000001", "100000002", "100000003"}
+		if got, err := fl.s.DeviceCoverageOf(t.Context(), acme, true, []string{c.ID}); err != nil ||
+			*got != (DeviceCoverage{Devices: 3, Linked: 2, WithoutAgent: 1, Outdated: 1}) {
+			t.Errorf("Acme's devices by agent: %+v %v", got, err)
+		}
+		if got, err := fl.s.DeviceCoverageOf(t.Context(), acme, true, []string{}); err != nil || *got != (DeviceCoverage{}) {
+			t.Errorf("an account that reads no connection counts %+v %v", got, err)
+		}
+		// The devices without an agent, a page at a time
+		without := func(search string, offset, limit int, devices []string) string {
+			t.Helper()
+			list, err := fl.s.DevicesWithoutAgent(t.Context(), c.ID, search, offset, limit, devices, devices != nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := strconv.Itoa(list.Total)
+			for _, d := range list.Devices {
+				out += " " + d.DeviceID + "=" + d.DeviceName
+			}
+			return out
+		}
+		for _, c := range []struct {
+			search        string
+			offset, limit int
+			devices       []string
+			want          string
+		}{
+			{"", 0, 50, nil, "2 100000003=acme-3 100000005=loose-1"},
+			{"", 1, 1, nil, "2 100000005=loose-1"},
+			{"LOOSE", 0, 50, nil, "1 100000005=loose-1"},
+			{"%", 0, 50, nil, "0"},
+			{"", 0, 50, acme, "1 100000003=acme-3"},
+			{"", 1, 50, acme, "1"},
+			{"", 0, 50, []string{}, "0"},
+		} {
+			if got := without(c.search, c.offset, c.limit, c.devices); got != c.want {
+				t.Errorf("without an agent, %+v: %s", c, got)
+			}
 		}
 		if list, _ := fl.s.Agents(t.Context(), c.ID, AgentFilter{Outdated: "yes"}); list.Total != 2 {
 			t.Errorf("outdated=yes: %+v", list)

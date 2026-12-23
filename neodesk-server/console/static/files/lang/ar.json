@@ -12859,7 +12859,8 @@
     "unlink_help": "يُزال الربط. يتوقف NeoDesk عن اقتراح هذا الزوج ويرفض الدليل نفسه من الجهاز أو من NeoDesk إلى أن يتغير الدليل. تُفرغ حقول Wazuh التي تجري صيانتها لهذا الجهاز بحلول المزامنة التالية.",
     "unlink_named": "ألغِ ربط الوكيل {agent}",
     "unlink_title": "قم بإلغاء ربط {name} من جهازه؟",
-    "unlinked": "غير مرتبط"
+    "unlinked": "غير مرتبط",
+    "preset_outdated": "وكيل Wazuh قديم"
   },
   "wazuh_alerts": {
     "about_neodesk": "عن أحداث NeoDesk",

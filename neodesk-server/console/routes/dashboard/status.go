@@ -90,9 +90,7 @@ func (h *handlers) serverStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.d.Wazuh != nil && kit.HasPermission(r, "device.security_view") {
 		wazuhVulnerabilitySync, _ = h.d.Wazuh.VulnerabilitySyncAvailable(r.Context())
-		if kit.HasPermission(r, "server.config") {
-			wazuhAgentSync, _ = h.d.Wazuh.AgentSyncAvailable(r.Context())
-		}
+		wazuhAgentSync, _ = h.d.Wazuh.AgentSyncAvailable(r.Context())
 	}
 	var applianceHealth *ApplianceHealth
 	if cfg.Appliance && kit.HasPermission(r, "server.config") {

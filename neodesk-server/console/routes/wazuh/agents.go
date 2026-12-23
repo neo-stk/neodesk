@@ -16,6 +16,8 @@ package wazuh
 //	POST   /api/integrations/wazuh/connections/{id}/sync                   run the agent sync now
 //	POST   /api/integrations/wazuh/connections/{id}/sca/read               read every linked agent's configuration checks again, the first ones now
 //	GET    /api/integrations/wazuh/connections/{id}/coverage
+//	GET    /api/integrations/wazuh/connections/{id}/devices-without-agent  ?search=&offset=&limit=
+//	GET    /api/integrations/wazuh/coverage                                the devices the account may see, counted by their agent
 //	GET    /api/integrations/wazuh/connections/{id}/fields                 the device fields the connection keeps
 //	POST   /api/integrations/wazuh/connections/{id}/fields                 make them, or take them up again, and write them
 //	DELETE /api/integrations/wazuh/connections/{id}/fields                 stop keeping them: values cleared, definitions stay
@@ -42,7 +44,9 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	core "github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
 )
@@ -67,6 +71,8 @@ func registerAgents(d *kit.Deps, h *handlers) {
 	r.Post(base+"/sync", h.sync, d.RequireAuth, perm)
 	r.Post(base+"/sca/read", h.readSCA, d.RequireAuth, perm)
 	r.Get(base+"/coverage", h.coverage, d.RequireAuth, perm)
+	r.Get(base+"/devices-without-agent", h.devicesWithoutAgent, d.RequireAuth, perm, d.RequirePermission(auth.PermDeviceView))
+	r.Get("/api/integrations/wazuh/coverage", h.deviceCoverage, d.RequireAuth, d.RequirePermission(SecurityViewPermission))
 	r.Get(base+"/fields", h.fields, d.RequireAuth, perm)
 	r.Post(base+"/fields", h.keepFields, d.RequireAuth, perm)
 	r.Delete(base+"/fields", h.releaseFields, d.RequireAuth, perm)
@@ -417,6 +423,69 @@ func (h *handlers) coverage(w http.ResponseWriter, r *http.Request) {
 	}
 	cov.LastSyncError = sharedText(r, cov.LastSyncError)
 	kit.OK(w, r, cov)
+}
+
+// devicesWithoutAgent lists the devices of a connection no agent is
+// linked to, of those the account may see.
+func (h *handlers) devicesWithoutAgent(w http.ResponseWriter, r *http.Request) {
+	s, c, ok := h.connection(w, r)
+	if !ok {
+		return
+	}
+	search := r.URL.Query().Get("search")
+	if len(search) > 200 {
+		h.badQuery(w, r, "search")
+		return
+	}
+	offset, okOffset := queryInt(r, "offset", 0, 0, 1<<30)
+	limit, okLimit := queryInt(r, "limit", 50, 1, core.MaxAgentList)
+	if !okOffset || !okLimit {
+		h.badQuery(w, r, "limit")
+		return
+	}
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return
+	}
+	var ids []string
+	if !scope.Unlimited() {
+		ids = scope.IDs()
+	}
+	list, err := s.DevicesWithoutAgent(r.Context(), c.ID, search, offset, limit, ids, !scope.Unlimited())
+	if h.refused(w, r, err) {
+		return
+	}
+	kit.OK(w, r, list)
+}
+
+// deviceCoverage counts the devices the account may see by their Wazuh
+// agent, over the connections it reads, for the dashboard.
+func (h *handlers) deviceCoverage(w http.ResponseWriter, r *http.Request) {
+	s, ok := h.svc(w, r)
+	if !ok {
+		return
+	}
+	scope, err := h.deviceScope(r)
+	if h.refused(w, r, err) {
+		return
+	}
+	ids, limited, connections, err := h.reachedDevices(r, scope, SecurityViewPermission)
+	if h.refused(w, r, err) {
+		return
+	}
+	counts, err := s.DeviceCoverageOf(r.Context(), ids, limited, connections)
+	if h.refused(w, r, err) {
+		return
+	}
+	kit.OK(w, r, counts)
+}
+
+// deviceScope is the devices the account may see.
+func (h *handlers) deviceScope(r *http.Request) (*access.DeviceScope, error) {
+	ctx := r.Context()
+	return h.d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {
+		return h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
+	})
 }
 
 // device answers the agents linked to a device. The device scope check

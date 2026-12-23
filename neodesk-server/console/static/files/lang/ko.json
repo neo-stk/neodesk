@@ -12615,7 +12615,8 @@
     "unlink_help": "연결이 해제됩니다. NeoDesk는 이 조합을 더 이상 추천하지 않으며, 장치나 NeoDesk가 제출한 동일한 증거는 변경될 때까지 거부합니다. 장치의 관리되는 Wazuh 필드는 늦어도 다음 동기화 때 비워집니다.",
     "unlink_named": "{agent} 연결 해제",
     "unlink_title": "기기에서 {name}의 연결을 해제하시겠습니까?",
-    "unlinked": "연결 해제됨"
+    "unlinked": "연결 해제됨",
+    "preset_outdated": "Wazuh 에이전트 구버전"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk 이벤트 관련",

@@ -12621,7 +12621,8 @@
     "unlink_help": "Liên kết bị gỡ bỏ. NeoDesk ngừng đề xuất cặp này và từ chối đúng bằng chứng đó do thiết bị hoặc NeoDesk cung cấp cho đến khi bằng chứng thay đổi. Các trường Wazuh được duy trì cho thiết bị sẽ được xóa giá trị muộn nhất vào lần đồng bộ tiếp theo.",
     "unlink_named": "Gỡ liên kết của {agent}",
     "unlink_title": "Hủy liên kết {name} khỏi thiết bị của nó?",
-    "unlinked": "Không liên kết"
+    "unlinked": "Không liên kết",
+    "preset_outdated": "Tác nhân Wazuh lỗi thời"
   },
   "wazuh_alerts": {
     "about_neodesk": "Về sự kiện NeoDesk",

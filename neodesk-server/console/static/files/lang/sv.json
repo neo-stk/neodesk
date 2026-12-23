@@ -12621,7 +12621,8 @@
     "unlink_help": "Länken tas bort. NeoDesk slutar föreslå paret och avvisar samma underlag från enheten eller NeoDesk tills underlaget ändras. Enhetens Wazuh-fält töms senast vid nästa synkronisering.",
     "unlink_named": "Ta bort länken för {agent}",
     "unlink_title": "Ta bort länken till {name} från enheten?",
-    "unlinked": "Olänkad"
+    "unlinked": "Olänkad",
+    "preset_outdated": "Wazuh-agent inaktuell"
   },
   "wazuh_alerts": {
     "about_neodesk": "Om NeoDesk-händelser",

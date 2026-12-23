@@ -594,6 +594,32 @@ export function listAgents(
 export function getAgentCoverage(id: string, signal?: AbortSignal) {
 	return api(wrapped(coverage), `${connectionPath(id)}/coverage`, { signal });
 }
+const deviceCoverage = v.object({
+	device_count: count,
+	linked_count: count,
+	without_agent_count: count,
+	disconnected_count: count,
+	outdated_count: count
+});
+export type DeviceCoverage = v.InferOutput<typeof deviceCoverage>;
+/** The devices the account may see by their agent, over the connections it reads (device.security_view) */
+export function getDeviceCoverage(signal?: AbortSignal) {
+	return api(wrapped(deviceCoverage), '/api/integrations/wazuh/coverage', { signal });
+}
+const devicesWithoutAgent = v.object({
+	devices: v.array(v.object({ device_id: text, device_name: text })),
+	total_count: count,
+	offset: count,
+	limit: count
+});
+export type DevicesWithoutAgent = v.InferOutput<typeof devicesWithoutAgent>;
+export function listDevicesWithoutAgent(
+	id: string,
+	query: { search?: string; offset?: number; limit?: number },
+	signal?: AbortSignal
+) {
+	return api(wrapped(devicesWithoutAgent), `${connectionPath(id)}/devices-without-agent`, { query, signal });
+}
 export function syncAgents(id: string) {
 	return api(wrapped(v.object({ complete: flag, error: text })), `${connectionPath(id)}/sync`, {
 		method: 'POST'

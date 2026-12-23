@@ -12621,7 +12621,8 @@
     "unlink_help": "A kapcsolat megszűnik. A NeoDesk többé nem javasolja ezt a párost, és elutasítja az eszköztől vagy a NeoDesktől származó ugyanazon igazolást, amíg az meg nem változik. Az eszköz karbantartott Wazuh-mezői legkésőbb a következő szinkronizáláskor kiürülnek.",
     "unlink_named": "{agent} társításának megszüntetése",
     "unlink_title": "Leválasztja a {name}-t az eszközről?",
-    "unlinked": "Nincs összekapcsolva"
+    "unlinked": "Nincs összekapcsolva",
+    "preset_outdated": "A Wazuh-ügynök elavult"
   },
   "wazuh_alerts": {
     "about_neodesk": "NeoDesk-eseményekről",

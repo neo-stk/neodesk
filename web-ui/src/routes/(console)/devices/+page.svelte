@@ -179,6 +179,7 @@
 			performance.mark('devices:data');
 			devices = list.devices;
 			wazuhPresetAvailable = !!list.wazuh_agent_presets;
+			wazuhOutdatedAvailable = !!list.wazuh_outdated_preset;
 			wazuhCriticalAvailable = !!list.wazuh_critical_preset;
 			rolloutAvailable = !!list.wazuh_rollout;
 			loadError = null;
@@ -322,12 +323,15 @@
 		rolloutFilter = state;
 		rolloutConnection = '';
 	}
+	let wazuhOutdatedAvailable = $state(false);
 	let wazuhCriticalAvailable = $state(false);
-	const availablePresets = $derived(
-		wazuhAgentPresets.filter((preset) =>
-			preset === 'critical' ? wazuhCriticalAvailable : wazuhPresetAvailable
-		)
-	);
+	const presetAvailable = $derived<Record<WazuhAgentPreset, boolean>>({
+		no_agent: wazuhPresetAvailable,
+		disconnected: wazuhPresetAvailable,
+		outdated: wazuhOutdatedAvailable,
+		critical: wazuhCriticalAvailable
+	});
+	const availablePresets = $derived(wazuhAgentPresets.filter((preset) => presetAvailable[preset]));
 	const presetLabel = (preset: WazuhAgentPreset) =>
 		t(preset === 'critical' ? 'wazuh_state.field_critical' : `wazuh_agents.preset_${preset}`);
 	const presetInURL = urlParams.get('wazuhAgent');

@@ -12615,7 +12615,8 @@
     "unlink_help": "De koppeling wordt verbroken. NeoDesk stelt dit paar niet meer voor en weigert hetzelfde bewijs van het apparaat of NeoDesk totdat het bewijs verandert. De bijgehouden Wazuh-velden van het apparaat worden uiterlijk bij de volgende synchronisatie leeggemaakt.",
     "unlink_named": "{agent} ontkoppelen",
     "unlink_title": "{name} ontkoppelen van zijn apparaat?",
-    "unlinked": "Ontkoppeld"
+    "unlinked": "Ontkoppeld",
+    "preset_outdated": "Wazuh-agent verouderd"
   },
   "wazuh_alerts": {
     "about_neodesk": "Over NeoDesk-gebeurtenissen",
