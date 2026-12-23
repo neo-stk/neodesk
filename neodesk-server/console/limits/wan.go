@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/heartbeatsize"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
@@ -170,7 +171,7 @@ func wanAddressBookPath(p string) (string, bool) {
 // paths have wanDefaultBodyLimit.
 var wanBodyLimits = map[string]int64{
 	"/api/login":          4096,
-	"/api/heartbeat":      8192,
+	"/api/heartbeat":      heartbeatsize.Plain, // more with an envelope, see largeBodies
 	"/api/oidc/auth":      4096,
 	"/api/sysinfo":        8192,
 	"/api/sysinfo_ver":    512,
@@ -195,6 +196,41 @@ var wanBodyLimits = map[string]int64{
 }
 
 const wanDefaultBodyLimit = 1024
+
+// largeBodies bounds the heartbeats above heartbeatsize.Plain that are in
+// memory at once. Whoever sends one proves nothing before it was read whole
+// and its signature checked, so an address gets wanLargePerAddress of the
+// wanLargeBodies places, and one more is answered 503. The apps send again
+// what the server did not take.
+type largeBodies struct {
+	mu    sync.Mutex
+	total int
+	by    map[string]int
+}
+
+const (
+	wanLargeBodies     = 32
+	wanLargePerAddress = 8
+)
+
+// take takes a place for address; done gives it back.
+func (l *largeBodies) take(address string) (done func(), ok bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.total >= wanLargeBodies || l.by[address] >= wanLargePerAddress {
+		return nil, false
+	}
+	l.total++
+	l.by[address]++
+	return func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.total--
+		if l.by[address]--; l.by[address] == 0 {
+			delete(l.by, address)
+		}
+	}, true
+}
 
 // wanRecordUpload is where the apps upload the recordings they make:
 // ?type=new, part, tail, remove or unrecorded, a part's bytes as
@@ -268,10 +304,10 @@ func wanDeviceKey(r *http.Request, p string, body []byte) string {
 			UUID any `json:"uuid"`
 		}
 		if json.Unmarshal(body, &named) == nil {
-			for _, v := range []any{named.ID, named.UUID} {
-				if id, ok := v.(string); ok && id != "" && len(id) <= wanDeviceIDMaxSize && reWANDeviceID.MatchString(id) {
-					return "device|" + id
-				}
+			id, _ := named.ID.(string)
+			uuid, _ := named.UUID.(string)
+			if key := wanNamedDevice(id, uuid); key != "" {
+				return key
 			}
 		}
 	}
@@ -280,6 +316,16 @@ func wanDeviceKey(r *http.Request, p string, body []byte) string {
 		if token := strings.TrimSpace(auth[7:]); token != "" {
 			sum := sha256.Sum256([]byte(token))
 			return "token|" + hex.EncodeToString(sum[:16])
+		}
+	}
+	return ""
+}
+
+// wanNamedDevice is the key of a device by the names its body gives.
+func wanNamedDevice(id, uuid string) string {
+	for _, name := range []string{id, uuid} {
+		if name != "" && len(name) <= wanDeviceIDMaxSize && reWANDeviceID.MatchString(name) {
+			return "device|" + name
 		}
 	}
 	return ""
@@ -332,7 +378,10 @@ type wanMessage struct {
 //     post names one, else per address.
 //  6. POST needs the media type application/json (any letter case) in
 //     its Content-Type, or it gets 415; a recording upload carries bytes.
-//  7. The body limit: 1024 bytes, or the path's own. A larger body gets
+//  7. The body limit: 1024 bytes, or the path's own. A heartbeat with an
+//     envelope may have heartbeatsize.Sealed bytes; those above
+//     heartbeatsize.Plain are read after the limiters, and a few at once
+//     (largeBodies), or the request gets 503. A larger body gets
 //     413 and the connection is closed. The body is read here and handed
 //     on whole. A body that stops before its end gets 408 when the
 //     listener's read deadline passed, 400 otherwise.
@@ -405,6 +454,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			return p != "/api/login" && p != "/api/logout"
 		}})
 
+	large := &largeBodies{by: map[string]int{}}
 	return func(next http.Handler) http.Handler {
 		inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			p := httpx.RawPath(r)
@@ -432,7 +482,15 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			if read && err == nil && int64(len(body)) <= limit {
 				whole = body
 			}
-			if named := wanDeviceKey(r, p, whole); named != "" {
+			named := wanDeviceKey(r, p, whole)
+			sealed := false
+			if p == "/api/heartbeat" && read && err == nil && whole == nil {
+				var id, uuid string
+				if id, uuid, sealed = heartbeatsize.Head(body); sealed {
+					named = wanNamedDevice(id, uuid)
+				}
+			}
+			if named != "" {
 				r = r.WithContext(context.WithValue(r.Context(), wanDevice{}, named))
 			}
 			for _, l := range []*Limiter{global, companionUpdates, ceiling, perDevice, addressBook, signInPoll, audit, login} {
@@ -443,6 +501,19 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			if r.Method == http.MethodPost && !isJSON(r.Header.Get("Content-Type")) && !isRecordUpload(r) {
 				httpx.WriteJSON(w, r, http.StatusUnsupportedMediaType, wanMessage{"Content-Type must be application/json"})
 				return
+			}
+			if sealed {
+				done, ok := large.take(key(r))
+				if !ok {
+					w.Header().Set("Connection", "close")
+					httpx.WriteJSON(w, r, http.StatusServiceUnavailable, wanMessage{"Too many large requests"})
+					return
+				}
+				defer done()
+				limit = heartbeatsize.Sealed
+				var rest []byte
+				rest, err = io.ReadAll(io.LimitReader(r.Body, limit+1-int64(len(body))))
+				body = append(body, rest...)
 			}
 			if !read {
 				body, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
