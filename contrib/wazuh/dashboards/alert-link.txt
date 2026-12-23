@@ -1,0 +1,1 @@
+{dashboard}/app/data-explorer/discover#?_a=(discover:(columns:!(_source),isDirty:!f,sort:!()),metadata:(indexPattern:'wazuh-alerts-*',view:discover))&_g=(filters:!(),refreshInterval:(pause:!t,value:0),time:(from:'{from}',to:'{to}'))&_q=(filters:!(),query:(language:kuery,query:'id:"{alert_id}" and manager.name:"{manager}"'))

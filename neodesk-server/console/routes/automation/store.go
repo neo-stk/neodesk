@@ -386,17 +386,21 @@ func withReading(a record) record {
 	return a
 }
 
-// withoutNullSource leaves out source, external_id, org_id and ticket_id
-// of an alert that has none (an alert of NeoDesk's own rules), so its
-// answer is what it was before the columns came. An alert raised from
+// withoutNullSource leaves out source, external_id, org_id, ticket_id and
+// occurred_at of an alert that has none (an alert of NeoDesk's own rules),
+// so its answer is what it was before the columns came. An alert raised from
 // Wazuh carries them: source "wazuh", the Wazuh alert's id, the
-// organization and the ticket its rule opened.
+// organization, the ticket its rule opened and, for one that reached
+// NeoDesk late, when it happened.
 func withoutNullSource(a record) record {
 	out := record{}
 	for i, column := range a.columns {
-		if column == "source" || column == "external_id" || column == "org_id" || column == "ticket_id" {
-			if cell, ok := a.values[i].(*jsbind.Cell); ok && cell.Value().IsNull() {
-				continue
+		switch column {
+		case "source", "external_id", "org_id", "ticket_id", "occurred_at":
+			if value, ok := a.values[i].(json.Marshaler); ok {
+				if text, err := value.MarshalJSON(); err == nil && string(text) == "null" {
+					continue
+				}
 			}
 		}
 		out.columns = append(out.columns, column)

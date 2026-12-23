@@ -124,6 +124,8 @@ type ImportedAlert struct {
 	Groups           []string
 	MITRE            []string
 	AboutNeoDesk     bool
+	// Late is an alert a sweep found, after the main walk passed its time
+	Late bool
 }
 
 // AlertRaiser is what decides on imported alerts: the alert rules.
@@ -1006,7 +1008,7 @@ func (s *Service) raisePending(ctx context.Context, c *Connection, feed int64) (
 			}
 			out = append(out, ImportedAlert{RowID: a.ID, Feed: a.Feed, ConnectionID: c.ID, ConnectionName: c.Name, ServerConnection: c.Scope == ScopeServer, Manager: a.Manager, AlertID: a.AlertID,
 				TimeMS: a.TimeMS, AgentID: a.AgentID, AgentName: a.AgentName, DeviceID: a.DeviceID, DeviceName: s.deviceName(ctx, a.DeviceID), OrgID: org, Level: a.Level,
-				RuleID: a.RuleID, Description: a.Description, Groups: a.Groups, MITRE: a.MITRE, AboutNeoDesk: a.AboutNeoDesk})
+				RuleID: a.RuleID, Description: a.Description, Groups: a.Groups, MITRE: a.MITRE, AboutNeoDesk: a.AboutNeoDesk, Late: a.Late})
 			fit = append(fit, id)
 		}
 		if len(bad) > 0 {

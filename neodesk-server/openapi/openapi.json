@@ -1739,6 +1739,11 @@
              "ticket_id": {
               "type": "integer",
               "description": "The ticket the alert's rule opened for it (a Wazuh alert rule with open_ticket), one per alert and rule. Left out when there is none"
+             },
+             "occurred_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When an alert happened that reached NeoDesk late: its rule's cooldown counts from then. Left out for every other alert"
              }
             }
            }
@@ -134440,6 +134445,10 @@
      "connection_name": {
       "type": "string",
       "description": "The connection's name"
+     },
+     "dashboard_url": {
+      "type": "string",
+      "description": "The connection's dashboard address, empty when it has none"
      },
      "manager": {
       "type": "string",

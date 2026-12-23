@@ -264,7 +264,7 @@ func (h *handlers) deviceAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 	for i := range list.Alerts {
 		if named, _ := rows(list.Alerts[i].ConnectionID); !named {
-			list.Alerts[i].ConnectionName, list.Alerts[i].ConnectionID = "", ""
+			list.Alerts[i].ConnectionName, list.Alerts[i].ConnectionID, list.Alerts[i].DashboardURL = "", "", ""
 		}
 	}
 	kit.OK(w, r, list)
