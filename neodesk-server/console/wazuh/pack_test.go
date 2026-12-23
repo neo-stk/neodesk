@@ -1260,37 +1260,48 @@ func TestTheLeaseFencesByTime(t *testing.T) {
 	}
 }
 
-// fast are clocks a test can wait out.
-var fast = packTiming{lease: 1500 * time.Millisecond, renew: 100 * time.Millisecond, renewTimeout: 100 * time.Millisecond,
-	request: 400 * time.Millisecond, margin: 300 * time.Millisecond, work: time.Minute, tail: 10 * time.Second}
-
 // A run that can't confirm its lease (renewals fail, the process pauses)
 // sends nothing more once its last confirmation is too old: another
 // instance's recovery job puts the files back, and the stale run doesn't
-// change them afterwards.
+// change them afterwards. The pause is a step of both clocks, the
+// database's (the lease's end) and the run's own, so no machine is too slow
+// for it.
 func TestAStaleRunSendsNothingAfterRecovery(t *testing.T) {
 	_, m, a, c := packWorld(t, "4.14.11")
 	b := New(a.o)
-	a.timing, b.timing = fast, fast
 	m.set("rules", pack.RulesFile, older(t))
-	var calls atomic.Int32
+	var calls, paused atomic.Int64
 	var stale atomic.Bool
-	paused, release := make(chan struct{}), make(chan struct{})
+	stopped, release := make(chan struct{}), make(chan struct{})
 	a.renewFails = stale.Load
+	a.pausedFor = func() time.Duration { return time.Duration(paused.Load()) }
 	a.beforeMutation = func() {
 		// The first change of a rule file: from here the renewals fail and
 		// the process pauses past its lease
 		if calls.Add(1) == 7 {
 			stale.Store(true)
-			close(paused)
+			close(stopped)
 			<-release
 		}
 	}
 	if _, err := a.StartPackInstall(t.Context(), c.ID, olga); err != nil {
 		t.Fatal(err)
 	}
-	<-paused
-	time.Sleep(fast.lease + fast.margin + 200*time.Millisecond)
+	<-stopped
+	pause := func(d time.Duration) {
+		t.Helper()
+		paused.Add(int64(d))
+		if _, err := a.o.DB.Exec(t.Context(), `UPDATE wazuh_pack_lease SET until_ms = until_ms - ?`, d.Milliseconds()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The lease ran out, its margin didn't: the job leaves the run alone
+	pause(a.timing.lease + time.Second)
+	b.RecoverPackRuns(t.Context())
+	if record(t, b, c.ID).Recovered {
+		t.Fatal("the job took the lease within its margin")
+	}
+	pause(a.timing.margin)
 	b.RecoverPackRuns(t.Context())
 	if !record(t, b, c.ID).Recovered || !bytes.Equal(m.file("rules", pack.RulesFile), older(t)) {
 		t.Fatalf("the job didn't put the files back:%s", dump(record(t, b, c.ID)))
@@ -1313,7 +1324,9 @@ func TestAStaleRunSendsNothingAfterRecovery(t *testing.T) {
 func TestALeftSnapshotBlocksEveryConnection(t *testing.T) {
 	f, m, a, c := packWorld(t, "4.14.11")
 	b := New(a.o)
-	a.timing, b.timing = fast, fast
+	// A request that hangs ends after two seconds; the lease is the long
+	// one, so a slow machine doesn't end the run before its restore
+	a.timing.request, a.timing.tail = 2*time.Second, 10*time.Second
 	m.set("rules", pack.RulesFile, older(t))
 	m.failReload = 1
 	var calls atomic.Int32
