@@ -12924,11 +12924,11 @@
     "error_account_gone": "No se ejecutaría nada: la cuenta con la que se ejecuta el despliegue ya no existe.",
     "error_account_no_fleet": "No se ejecutaría nada: la cuenta con la que se ejecuta el despliegue no puede gestionar dispositivos.",
     "error_account_no_reach": "No se ejecutaría nada: la cuenta con la que se ejecuta el despliegue no es miembro de la organización de la conexión.",
-    "error_agents_sync_off": "La última ejecución no hizo nada: la sincronización de agentes de la conexión está desactivada.",
-    "error_connection_off": "La última ejecución no hizo nada: la conexión está desactivada.",
-    "error_no_fleet": "La última ejecución no hizo nada: este servidor no puede enviar tareas a los dispositivos.",
-    "error_version_above_manager": "La última ejecución no hizo nada: la versión es más reciente que la del gestor.",
-    "error_wazuh_failed": "La última ejecución no hizo nada: no se pudo conectar con Wazuh.",
+    "error_agents_sync_off": "Ningún dispositivo recibe una tarea: la sincronización de agentes de la conexión está desactivada.",
+    "error_connection_off": "Ningún dispositivo recibe una tarea: la conexión está desactivada.",
+    "error_no_fleet": "Ningún dispositivo recibe una tarea: este servidor no puede enviar tareas a los dispositivos.",
+    "error_version_above_manager": "Ningún dispositivo recibe una tarea: la versión es más reciente que la del gestor.",
+    "error_wazuh_failed": "Ningún dispositivo recibe una tarea: no se pudo conectar con Wazuh.",
     "filter": "Despliegue del agente",
     "groups": "Grupos de Wazuh",
     "groups_hint": "Los agentes nuevos entran en estos grupos, separados por comas. Cada grupo debe existir en Wazuh.",
@@ -13000,7 +13000,8 @@
     "version_hint": "Vacío: la versión del gestor. Nunca más reciente que la del gestor.",
     "wait_backoff": "Espera tras una instalación fallida, hasta {time}.",
     "wait_offline": "Espera a que el dispositivo esté en línea.",
-    "wait_slots": "Espera un hueco libre: se ejecutan 50 tareas de agente a la vez."
+    "wait_slots": "Espera un hueco libre: se ejecutan 50 tareas de agente a la vez.",
+    "confirm_uncounted": "{scope}. {reason} El cambio se aplica en cuanto eso se resuelva."
   },
   "wazuh_state": {
     "apply_filters": "Aplicar filtros",

@@ -100,7 +100,9 @@ export const Device = v.looseObject({
 	fields: v.optional(v.nullable(v.record(v.string(), v.unknown()))),
 	wazuh_agent_presets: v.optional(v.array(v.picklist(wazuhAgentPresets))),
 	/** Its state in the Wazuh agent rollouts that select it; only for accounts that see security data */
-	wazuh_rollout_state: v.optional(v.string())
+	wazuh_rollout_state: v.optional(v.string()),
+	/** Its state in each of them, by connection */
+	wazuh_rollout_states: v.optional(v.record(v.string(), v.string()))
 });
 export type Device = v.InferOutput<typeof Device>;
 

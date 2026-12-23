@@ -12924,11 +12924,11 @@
     "error_account_gone": "Nichts würde laufen: Das Konto, unter dem die Verteilung läuft, gibt es nicht mehr.",
     "error_account_no_fleet": "Nichts würde laufen: Das Konto, unter dem die Verteilung läuft, darf keine Geräte verwalten.",
     "error_account_no_reach": "Nichts würde laufen: Das Konto, unter dem die Verteilung läuft, ist kein Mitglied der Organisation der Verbindung.",
-    "error_agents_sync_off": "Der letzte Lauf hat nichts getan: Der Abgleich der Agenten dieser Verbindung ist aus.",
-    "error_connection_off": "Der letzte Lauf hat nichts getan: Die Verbindung ist aus.",
-    "error_no_fleet": "Der letzte Lauf hat nichts getan: Dieser Server kann Geräten keine Aufgaben schicken.",
-    "error_version_above_manager": "Der letzte Lauf hat nichts getan: Die Version ist neuer als die des Managers.",
-    "error_wazuh_failed": "Der letzte Lauf hat nichts getan: Wazuh war nicht erreichbar.",
+    "error_agents_sync_off": "Kein Gerät bekommt eine Aufgabe: Der Abgleich der Agenten dieser Verbindung ist aus.",
+    "error_connection_off": "Kein Gerät bekommt eine Aufgabe: Die Verbindung ist aus.",
+    "error_no_fleet": "Kein Gerät bekommt eine Aufgabe: Dieser Server kann Geräten keine Aufgaben schicken.",
+    "error_version_above_manager": "Kein Gerät bekommt eine Aufgabe: Die Version ist neuer als die des Managers.",
+    "error_wazuh_failed": "Kein Gerät bekommt eine Aufgabe: Wazuh war nicht erreichbar.",
     "filter": "Verteilung des Agenten",
     "groups": "Wazuh-Gruppen",
     "groups_hint": "Neue Agenten kommen in diese Gruppen, durch Kommas getrennt. Jede Gruppe muss in Wazuh vorhanden sein.",
@@ -13000,7 +13000,8 @@
     "version_hint": "Leer: die Version des Managers. Nie neuer als die des Managers.",
     "wait_backoff": "Wartet nach einer fehlgeschlagenen Installation bis {time}.",
     "wait_offline": "Wartet, bis das Gerät online ist.",
-    "wait_slots": "Wartet auf einen freien Platz: 50 Agentenaufträge laufen gleichzeitig."
+    "wait_slots": "Wartet auf einen freien Platz: 50 Agentenaufträge laufen gleichzeitig.",
+    "confirm_uncounted": "{scope}. {reason} Die Änderung wirkt, sobald das behoben ist."
   },
   "wazuh_state": {
     "apply_filters": "Filter anwenden",

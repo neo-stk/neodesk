@@ -13004,11 +13004,11 @@
     "error_account_gone": "Nu ar rula nimic: contul sub care rulează implementarea nu mai există.",
     "error_account_no_fleet": "Nu ar rula nimic: contul sub care rulează implementarea nu poate administra dispozitive.",
     "error_account_no_reach": "Nu ar rula nimic: contul sub care rulează implementarea nu este membru al organizației conexiunii.",
-    "error_agents_sync_off": "Ultima rulare nu a făcut nimic: sincronizarea agenților conexiunii este dezactivată.",
-    "error_connection_off": "Ultima rulare nu a făcut nimic: conexiunea este dezactivată.",
-    "error_no_fleet": "Ultima rulare nu a făcut nimic: acest server nu poate trimite sarcini dispozitivelor.",
-    "error_version_above_manager": "Ultima rulare nu a făcut nimic: versiunea este mai nouă decât cea a managerului.",
-    "error_wazuh_failed": "Ultima rulare nu a făcut nimic: Wazuh nu a putut fi contactat.",
+    "error_agents_sync_off": "Niciun dispozitiv nu primește o sarcină: sincronizarea agenților conexiunii este dezactivată.",
+    "error_connection_off": "Niciun dispozitiv nu primește o sarcină: conexiunea este dezactivată.",
+    "error_no_fleet": "Niciun dispozitiv nu primește o sarcină: acest server nu poate trimite sarcini dispozitivelor.",
+    "error_version_above_manager": "Niciun dispozitiv nu primește o sarcină: versiunea este mai nouă decât cea a managerului.",
+    "error_wazuh_failed": "Niciun dispozitiv nu primește o sarcină: Wazuh nu a putut fi contactat.",
     "filter": "Implementarea agentului",
     "groups": "Grupuri Wazuh",
     "groups_hint": "Agenții noi intră în aceste grupuri, separate prin virgule. Fiecare grup trebuie să existe în Wazuh.",
@@ -13080,7 +13080,8 @@
     "version_hint": "Gol: versiunea managerului. Niciodată mai nouă decât cea a managerului.",
     "wait_backoff": "Așteaptă după o instalare eșuată, până la {time}.",
     "wait_offline": "Așteaptă ca dispozitivul să fie online.",
-    "wait_slots": "Așteaptă un loc liber: rulează câte 50 de sarcini de agent odată."
+    "wait_slots": "Așteaptă un loc liber: rulează câte 50 de sarcini de agent odată.",
+    "confirm_uncounted": "{scope}. {reason} Modificarea se aplică după ce problema este rezolvată."
   },
   "wazuh_state": {
     "apply_filters": "Aplicați filtrele",

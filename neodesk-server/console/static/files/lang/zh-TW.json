@@ -12928,11 +12928,11 @@
     "error_account_gone": "不會執行任何內容：執行部署所用的帳戶已不存在。",
     "error_account_no_fleet": "不會執行任何內容：執行部署所用的帳戶不能管理裝置。",
     "error_account_no_reach": "不會執行任何內容：執行部署所用的帳戶不是此連線所屬組織的成員。",
-    "error_agents_sync_off": "上次執行沒有做任何事：此連線的代理程式同步已關閉。",
-    "error_connection_off": "上次執行沒有做任何事：連線已關閉。",
-    "error_no_fleet": "上次執行沒有做任何事：此伺服器無法向裝置傳送工作。",
-    "error_version_above_manager": "上次執行沒有做任何事：版本比管理器新。",
-    "error_wazuh_failed": "上次執行沒有做任何事：無法連線到 Wazuh。",
+    "error_agents_sync_off": "沒有裝置會收到工作：此連線的代理程式同步已關閉。",
+    "error_connection_off": "沒有裝置會收到工作：連線已關閉。",
+    "error_no_fleet": "沒有裝置會收到工作：此伺服器無法向裝置傳送工作。",
+    "error_version_above_manager": "沒有裝置會收到工作：版本比管理器新。",
+    "error_wazuh_failed": "沒有裝置會收到工作：無法連線到 Wazuh。",
     "filter": "代理程式部署",
     "groups": "Wazuh 群組",
     "groups_hint": "新的代理程式會加入這些群組，以逗號分隔。每個群組都必須已在 Wazuh 中存在。",
@@ -13004,7 +13004,8 @@
     "version_hint": "留空：管理器的版本。不會比管理器新。",
     "wait_backoff": "安裝失敗後，等待至 {time}。",
     "wait_offline": "正在等待裝置上線。",
-    "wait_slots": "正在等待空位：每次執行 50 個代理程式工作。"
+    "wait_slots": "正在等待空位：每次執行 50 個代理程式工作。",
+    "confirm_uncounted": "{scope}。{reason}解決後變更即生效。"
   },
   "wazuh_state": {
     "apply_filters": "套用篩選條件",

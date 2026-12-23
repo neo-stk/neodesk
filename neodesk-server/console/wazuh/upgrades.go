@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -144,18 +145,19 @@ type upgradeTarget struct {
 // and records each: a task Wazuh made is queued, an agent it refused is
 // failed with Wazuh's number. Each agent is read again first: one that is
 // no longer linked to its device, or no longer managed by NeoDesk
-// through it, is not asked for (agent_not_managed). It answers the code
-// of each agent that failed at once (by agent id), and writes one audit
-// entry per batch.
+// through it, is not asked for (agent_not_managed). It answers how each
+// agent it got to ended, by agent id: "" for one Wazuh took, else the
+// code. After an error the agents of the batches it didn't get to are
+// missing. It writes one audit entry per batch.
 func (s *Service) upgradeAgents(ctx context.Context, c *Connection, cl Client, version Version, targets []upgradeTarget, by string, wave int64) (map[string]string, error) {
-	failed := map[string]string{}
+	ended := map[string]string{}
 	s.expireReports(ctx, c.ID)
 	kept := targets[:0:0]
 	for _, t := range targets {
 		if s.stillManaged(ctx, c, t) {
 			kept = append(kept, t)
 		} else {
-			failed[t.agent.AgentID] = "agent_not_managed"
+			ended[t.agent.AgentID] = "agent_not_managed"
 		}
 	}
 	targets = kept
@@ -168,7 +170,7 @@ func (s *Service) upgradeAgents(ctx context.Context, c *Connection, cl Client, v
 		}
 		tasks, err := cl.UpgradeAgents(ctx, ids, version)
 		if err != nil {
-			return failed, err
+			return ended, err
 		}
 		byAgent := map[string]UpgradeTask{}
 		for _, t := range tasks {
@@ -176,6 +178,7 @@ func (s *Service) upgradeAgents(ctx context.Context, c *Connection, cl Client, v
 		}
 		now := s.o.Now().UnixMilli()
 		var took []string
+		codes := map[string]string{}
 		err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 			for _, t := range batch {
 				task, ok := byAgent[t.agent.AgentID]
@@ -188,9 +191,7 @@ func (s *Service) upgradeAgents(ctx context.Context, c *Connection, cl Client, v
 				default:
 					took = append(took, t.agent.AgentID)
 				}
-				if state == UpgradeFailed {
-					failed[t.agent.AgentID] = code
-				}
+				codes[t.agent.AgentID] = code
 				// Asking for the same version again counts the tries
 				tries := 1
 				var before int
@@ -213,8 +214,9 @@ func (s *Service) upgradeAgents(ctx context.Context, c *Connection, cl Client, v
 			return nil
 		})
 		if err != nil {
-			return failed, err
+			return ended, err
 		}
+		maps.Copy(ended, codes)
 		if s.o.Audit != nil && by == "" {
 			details := fmt.Sprintf("%s: upgrade of %d agents to %s asked of Wazuh (%s)", Label(c), len(batch), version, strings.Join(ids, ", "))
 			if len(took) < len(batch) {
@@ -223,7 +225,7 @@ func (s *Service) upgradeAgents(ctx context.Context, c *Connection, cl Client, v
 			s.o.Audit(ConnectionRefs(ctx, c, ""), "wazuh_agent_upgrade_requested", details)
 		}
 	}
-	return failed, nil
+	return ended, nil
 }
 
 func plainVersion(v string) string { return strings.TrimPrefix(strings.TrimPrefix(v, "Wazuh "), "v") }
@@ -293,11 +295,11 @@ func (s *Service) UpgradeAgent(ctx context.Context, req UpgradeRequest) (*AgentJ
 	if v, ok := ParseVersion(a.Version); ok && v.AtLeast(want) {
 		return nil, ErrAgentUpToDate
 	}
-	failed, err := s.upgradeAgents(ctx, c, cl, want, []upgradeTarget{{agent: a, device: d.ID, orgID: d.OrgID}}, req.Account, 0)
+	ended, err := s.upgradeAgents(ctx, c, cl, want, []upgradeTarget{{agent: a, device: d.ID, orgID: d.OrgID}}, req.Account, 0)
 	if err != nil {
 		return nil, err
 	}
-	if code := failed[a.AgentID]; code != "" {
+	if code := ended[a.AgentID]; code != "" {
 		s.auditUpgrade(ctx, c, &upgradeRow{AgentID: a.AgentID, DeviceID: d.ID, ToVersion: want.String(), State: UpgradeFailed, Code: code})
 	}
 	return s.jobView(ctx, c, d.ID)

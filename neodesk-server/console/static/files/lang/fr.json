@@ -12928,11 +12928,11 @@
     "error_account_gone": "Rien ne s'exécuterait : le compte sous lequel le déploiement s'exécute n'existe plus.",
     "error_account_no_fleet": "Rien ne s'exécuterait : le compte sous lequel le déploiement s'exécute ne peut pas gérer d'appareils.",
     "error_account_no_reach": "Rien ne s'exécuterait : le compte sous lequel le déploiement s'exécute n'est pas membre de l'organisation de la connexion.",
-    "error_agents_sync_off": "La dernière exécution n'a rien fait : la synchronisation des agents de la connexion est désactivée.",
-    "error_connection_off": "La dernière exécution n'a rien fait : la connexion est désactivée.",
-    "error_no_fleet": "La dernière exécution n'a rien fait : ce serveur ne peut pas envoyer de tâches aux appareils.",
-    "error_version_above_manager": "La dernière exécution n'a rien fait : la version est plus récente que celle du gestionnaire.",
-    "error_wazuh_failed": "La dernière exécution n'a rien fait : Wazuh était injoignable.",
+    "error_agents_sync_off": "Aucun appareil ne reçoit de tâche : la synchronisation des agents de la connexion est désactivée.",
+    "error_connection_off": "Aucun appareil ne reçoit de tâche : la connexion est désactivée.",
+    "error_no_fleet": "Aucun appareil ne reçoit de tâche : ce serveur ne peut pas envoyer de tâches aux appareils.",
+    "error_version_above_manager": "Aucun appareil ne reçoit de tâche : la version est plus récente que celle du gestionnaire.",
+    "error_wazuh_failed": "Aucun appareil ne reçoit de tâche : Wazuh était injoignable.",
     "filter": "Déploiement de l'agent",
     "groups": "Groupes Wazuh",
     "groups_hint": "Les nouveaux agents rejoignent ces groupes, séparés par des virgules. Chaque groupe doit exister dans Wazuh.",
@@ -13004,7 +13004,8 @@
     "version_hint": "Vide : la version du gestionnaire. Jamais plus récente que celle du gestionnaire.",
     "wait_backoff": "Attend après une installation échouée, jusqu'au {time}.",
     "wait_offline": "Attend que l'appareil soit en ligne.",
-    "wait_slots": "Attend une place libre : 50 tâches d'agent s'exécutent à la fois."
+    "wait_slots": "Attend une place libre : 50 tâches d'agent s'exécutent à la fois.",
+    "confirm_uncounted": "{scope}. {reason} La modification s'applique dès que c'est résolu."
   },
   "wazuh_state": {
     "apply_filters": "Appliquer les filtres",

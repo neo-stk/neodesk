@@ -12930,11 +12930,11 @@
     "error_account_gone": "Semmi sem futna: a fiók, amellyel a telepítési terv fut, már nem létezik.",
     "error_account_no_fleet": "Semmi sem futna: a fiók, amellyel a telepítési terv fut, nem kezelhet eszközöket.",
     "error_account_no_reach": "Semmi sem futna: a fiók, amellyel a telepítési terv fut, nem tagja a kapcsolat szervezetének.",
-    "error_agents_sync_off": "Az utolsó futás nem csinált semmit: a kapcsolat ügynök-szinkronizálása ki van kapcsolva.",
-    "error_connection_off": "Az utolsó futás nem csinált semmit: a kapcsolat ki van kapcsolva.",
-    "error_no_fleet": "Az utolsó futás nem csinált semmit: ez a szerver nem tud feladatokat küldeni az eszközöknek.",
-    "error_version_above_manager": "Az utolsó futás nem csinált semmit: a verzió újabb a kezelőénél.",
-    "error_wazuh_failed": "Az utolsó futás nem csinált semmit: a Wazuh nem volt elérhető.",
+    "error_agents_sync_off": "Egyetlen eszköz sem kap feladatot: a kapcsolat ügynök-szinkronizálása ki van kapcsolva.",
+    "error_connection_off": "Egyetlen eszköz sem kap feladatot: a kapcsolat ki van kapcsolva.",
+    "error_no_fleet": "Egyetlen eszköz sem kap feladatot: ez a szerver nem tud feladatokat küldeni az eszközöknek.",
+    "error_version_above_manager": "Egyetlen eszköz sem kap feladatot: a verzió újabb a kezelőénél.",
+    "error_wazuh_failed": "Egyetlen eszköz sem kap feladatot: a Wazuh nem volt elérhető.",
     "filter": "Ügynök telepítése",
     "groups": "Wazuh-csoportok",
     "groups_hint": "Az új ügynökök ezekbe a csoportokba kerülnek, vesszővel elválasztva. Minden csoportnak léteznie kell a Wazuhban.",
@@ -13006,7 +13006,8 @@
     "version_hint": "Üres: a kezelő verziója. Soha nem újabb a kezelőénél.",
     "wait_backoff": "Egy sikertelen telepítés után vár eddig: {time}.",
     "wait_offline": "Vár, amíg az eszköz online lesz.",
-    "wait_slots": "Szabad helyre vár: egyszerre 50 ügynökfeladat fut."
+    "wait_slots": "Szabad helyre vár: egyszerre 50 ügynökfeladat fut.",
+    "confirm_uncounted": "{scope}. {reason} A módosítás akkor lép életbe, amikor ez megoldódott."
   },
   "wazuh_state": {
     "apply_filters": "Szűrők alkalmazása",

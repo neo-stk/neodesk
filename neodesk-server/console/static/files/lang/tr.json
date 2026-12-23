@@ -12930,11 +12930,11 @@
     "error_account_gone": "Hiçbir şey çalışmazdı: dağıtımın çalıştığı hesap artık yok.",
     "error_account_no_fleet": "Hiçbir şey çalışmazdı: dağıtımın çalıştığı hesap cihaz yönetemiyor.",
     "error_account_no_reach": "Hiçbir şey çalışmazdı: dağıtımın çalıştığı hesap bağlantının kuruluşunun üyesi değil.",
-    "error_agents_sync_off": "Son çalışma hiçbir şey yapmadı: bağlantının ajan eşitlemesi kapalı.",
-    "error_connection_off": "Son çalışma hiçbir şey yapmadı: bağlantı kapalı.",
-    "error_no_fleet": "Son çalışma hiçbir şey yapmadı: bu sunucu cihazlara görev gönderemiyor.",
-    "error_version_above_manager": "Son çalışma hiçbir şey yapmadı: sürüm yöneticinin sürümünden yeni.",
-    "error_wazuh_failed": "Son çalışma hiçbir şey yapmadı: Wazuh'a ulaşılamadı.",
+    "error_agents_sync_off": "Hiçbir cihaz görev almaz: bağlantının ajan eşitlemesi kapalı.",
+    "error_connection_off": "Hiçbir cihaz görev almaz: bağlantı kapalı.",
+    "error_no_fleet": "Hiçbir cihaz görev almaz: bu sunucu cihazlara görev gönderemiyor.",
+    "error_version_above_manager": "Hiçbir cihaz görev almaz: sürüm yöneticinin sürümünden yeni.",
+    "error_wazuh_failed": "Hiçbir cihaz görev almaz: Wazuh'a ulaşılamadı.",
     "filter": "Ajan dağıtımı",
     "groups": "Wazuh grupları",
     "groups_hint": "Yeni ajanlar virgülle ayrılmış bu gruplara katılır. Her grup Wazuh'ta bulunmalıdır.",
@@ -13006,7 +13006,8 @@
     "version_hint": "Boş: yöneticinin sürümü. Asla yöneticininkinden yeni değil.",
     "wait_backoff": "Başarısız bir kurulumdan sonra {time} zamanına kadar bekliyor.",
     "wait_offline": "Cihazın çevrimiçi olmasını bekliyor.",
-    "wait_slots": "Boş bir yer bekliyor: aynı anda 50 ajan işi çalışır."
+    "wait_slots": "Boş bir yer bekliyor: aynı anda 50 ajan işi çalışır.",
+    "confirm_uncounted": "{scope}. {reason} Bu giderildiğinde değişiklik geçerli olur."
   },
   "wazuh_state": {
     "apply_filters": "Filtreleri uygula",

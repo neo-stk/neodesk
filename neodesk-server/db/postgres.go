@@ -1231,13 +1231,14 @@ func (pg *PostgresDB) HardDeletePeer(id string) error {
 	}
 	defer tx.Rollback(pg.ctx)
 
+	// Before the row goes: what NeoDesk manages there is told by its install
+	if err := pgWazuh(pg.ctx, tx, wazuhDeviceDeleted, id, time.Now().Add(-wazuhReportFresh)); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(pg.ctx, `DELETE FROM peers WHERE id = $1`, id); err != nil {
 		return err
 	}
 	if err := pgEndDeviceTokens(pg.ctx, tx, id); err != nil {
-		return err
-	}
-	if err := pgWazuh(pg.ctx, tx, wazuhDeviceDeleted, id, time.Now().Add(-wazuhReportFresh)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(pg.ctx,

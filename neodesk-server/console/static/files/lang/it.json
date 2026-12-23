@@ -12924,11 +12924,11 @@
     "error_account_gone": "Non verrebbe eseguito nulla: l'account con cui viene eseguita la distribuzione non esiste più.",
     "error_account_no_fleet": "Non verrebbe eseguito nulla: l'account con cui viene eseguita la distribuzione non può gestire dispositivi.",
     "error_account_no_reach": "Non verrebbe eseguito nulla: l'account con cui viene eseguita la distribuzione non è membro dell'organizzazione della connessione.",
-    "error_agents_sync_off": "L'ultima esecuzione non ha fatto nulla: la sincronizzazione degli agenti della connessione è disattivata.",
-    "error_connection_off": "L'ultima esecuzione non ha fatto nulla: la connessione è disattivata.",
-    "error_no_fleet": "L'ultima esecuzione non ha fatto nulla: questo server non può inviare attività ai dispositivi.",
-    "error_version_above_manager": "L'ultima esecuzione non ha fatto nulla: la versione è più recente di quella del manager.",
-    "error_wazuh_failed": "L'ultima esecuzione non ha fatto nulla: Wazuh non era raggiungibile.",
+    "error_agents_sync_off": "Nessun dispositivo riceve un'attività: la sincronizzazione degli agenti della connessione è disattivata.",
+    "error_connection_off": "Nessun dispositivo riceve un'attività: la connessione è disattivata.",
+    "error_no_fleet": "Nessun dispositivo riceve un'attività: questo server non può inviare attività ai dispositivi.",
+    "error_version_above_manager": "Nessun dispositivo riceve un'attività: la versione è più recente di quella del manager.",
+    "error_wazuh_failed": "Nessun dispositivo riceve un'attività: Wazuh non era raggiungibile.",
     "filter": "Distribuzione dell'agente",
     "groups": "Gruppi Wazuh",
     "groups_hint": "I nuovi agenti entrano in questi gruppi, separati da virgole. Ogni gruppo deve esistere in Wazuh.",
@@ -13000,7 +13000,8 @@
     "version_hint": "Vuoto: la versione del manager. Mai più recente di quella del manager.",
     "wait_backoff": "Attende dopo un'installazione non riuscita, fino a {time}.",
     "wait_offline": "Attende che il dispositivo sia online.",
-    "wait_slots": "Attende un posto libero: vengono eseguite 50 attività dell'agente alla volta."
+    "wait_slots": "Attende un posto libero: vengono eseguite 50 attività dell'agente alla volta.",
+    "confirm_uncounted": "{scope}. {reason} La modifica si applica quando il problema è risolto."
   },
   "wazuh_state": {
     "apply_filters": "Applica filtri",

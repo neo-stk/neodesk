@@ -12924,11 +12924,11 @@
     "error_account_gone": "Er zou niets draaien: het account waaronder de uitrol draait, bestaat niet meer.",
     "error_account_no_fleet": "Er zou niets draaien: het account waaronder de uitrol draait, mag geen apparaten beheren.",
     "error_account_no_reach": "Er zou niets draaien: het account waaronder de uitrol draait, is geen lid van de organisatie van de verbinding.",
-    "error_agents_sync_off": "De laatste ronde deed niets: de synchronisatie van agents van de verbinding staat uit.",
-    "error_connection_off": "De laatste ronde deed niets: de verbinding staat uit.",
-    "error_no_fleet": "De laatste ronde deed niets: deze server kan geen taken naar apparaten sturen.",
-    "error_version_above_manager": "De laatste ronde deed niets: de versie is nieuwer dan die van de manager.",
-    "error_wazuh_failed": "De laatste ronde deed niets: Wazuh was niet bereikbaar.",
+    "error_agents_sync_off": "Geen apparaat krijgt een taak: de synchronisatie van agents van de verbinding staat uit.",
+    "error_connection_off": "Geen apparaat krijgt een taak: de verbinding staat uit.",
+    "error_no_fleet": "Geen apparaat krijgt een taak: deze server kan geen taken naar apparaten sturen.",
+    "error_version_above_manager": "Geen apparaat krijgt een taak: de versie is nieuwer dan die van de manager.",
+    "error_wazuh_failed": "Geen apparaat krijgt een taak: Wazuh was niet bereikbaar.",
     "filter": "Uitrol van de agent",
     "groups": "Wazuh-groepen",
     "groups_hint": "Nieuwe agents komen in deze groepen, gescheiden door komma's. Elke groep moet in Wazuh bestaan.",
@@ -13000,7 +13000,8 @@
     "version_hint": "Leeg: de versie van de manager. Nooit nieuwer dan die van de manager.",
     "wait_backoff": "Wacht na een mislukte installatie, tot {time}.",
     "wait_offline": "Wacht tot het apparaat online is.",
-    "wait_slots": "Wacht op een vrije plek: er lopen 50 agenttaken tegelijk."
+    "wait_slots": "Wacht op een vrije plek: er lopen 50 agenttaken tegelijk.",
+    "confirm_uncounted": "{scope}. {reason} De wijziging geldt zodra dat is opgelost."
   },
   "wazuh_state": {
     "apply_filters": "Filters toepassen",

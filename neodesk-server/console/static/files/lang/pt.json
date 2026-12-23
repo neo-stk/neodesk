@@ -12924,11 +12924,11 @@
     "error_account_gone": "Nada seria executado: a conta com que a implementação é executada não existe mais.",
     "error_account_no_fleet": "Nada seria executado: a conta com que a implementação é executada não pode gerenciar dispositivos.",
     "error_account_no_reach": "Nada seria executado: a conta com que a implementação é executada não é membro da organização da conexão.",
-    "error_agents_sync_off": "A última execução não fez nada: a sincronização de agentes da ligação está desativada.",
-    "error_connection_off": "A última execução não fez nada: a ligação está desativada.",
-    "error_no_fleet": "A última execução não fez nada: este servidor não consegue enviar tarefas para os dispositivos.",
-    "error_version_above_manager": "A última execução não fez nada: a versão é mais recente do que a do gestor.",
-    "error_wazuh_failed": "A última execução não fez nada: não foi possível contactar o Wazuh.",
+    "error_agents_sync_off": "Nenhum dispositivo recebe uma tarefa: a sincronização de agentes da ligação está desativada.",
+    "error_connection_off": "Nenhum dispositivo recebe uma tarefa: a ligação está desativada.",
+    "error_no_fleet": "Nenhum dispositivo recebe uma tarefa: este servidor não consegue enviar tarefas para os dispositivos.",
+    "error_version_above_manager": "Nenhum dispositivo recebe uma tarefa: a versão é mais recente do que a do gestor.",
+    "error_wazuh_failed": "Nenhum dispositivo recebe uma tarefa: não foi possível contactar o Wazuh.",
     "filter": "Implementação do agente",
     "groups": "Grupos do Wazuh",
     "groups_hint": "Os novos agentes entram nestes grupos, separados por vírgulas. Cada grupo tem de existir no Wazuh.",
@@ -13000,7 +13000,8 @@
     "version_hint": "Vazio: a versão do gestor. Nunca mais recente do que a do gestor.",
     "wait_backoff": "Aguarda após uma instalação que falhou, até {time}.",
     "wait_offline": "Aguarda o dispositivo ficar online.",
-    "wait_slots": "Aguarda uma vaga livre: 50 tarefas de agente são executadas de cada vez."
+    "wait_slots": "Aguarda uma vaga livre: 50 tarefas de agente são executadas de cada vez.",
+    "confirm_uncounted": "{scope}. {reason} A alteração aplica-se assim que isso estiver resolvido."
   },
   "wazuh_state": {
     "apply_filters": "Aplicar filtros",

@@ -122140,6 +122140,13 @@
        "removing"
       ],
       "description": "The device's state in the Wazuh agent rollouts that are switched on and select it, as their last runs saw it (the one that needs the most attention when several do); only for accounts with device.security_view, left out otherwise"
+     },
+     "wazuh_rollout_states": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "The same state in each of those rollouts, by the ID of its Wazuh connection"
      }
     }
    },
