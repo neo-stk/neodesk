@@ -32,6 +32,27 @@
 		return word === key ? s : word;
 	};
 
+	// Why the device refused a change, by the code it reports (the client's
+	// telemetry.rs process_connection_mode_command) or the server found
+	// (mode_mismatch). A code without words here shows as it is.
+	const REFUSED = new Map([
+		['command_expired_or_not_yet_valid', 'device_detail.connection_mode_refused_clock'],
+		['target_mismatch', 'device_detail.connection_mode_refused_changed'],
+		['stale_revision', 'device_detail.connection_mode_refused_older'],
+		['revision_conflict', 'device_detail.connection_mode_refused_older'],
+		['mode_mismatch', 'device_detail.connection_mode_refused_mismatch'],
+		['unsupported_mode', 'device_detail.connection_mode_refused_unreadable'],
+		['duplicate_command_id', 'device_detail.connection_mode_refused_unreadable'],
+		['invalid_command_id', 'device_detail.connection_mode_refused_unreadable'],
+		['invalid_revision', 'device_detail.connection_mode_refused_unreadable'],
+		['invalid_issued_at', 'device_detail.connection_mode_refused_unreadable'],
+		['invalid_expires_at', 'device_detail.connection_mode_refused_unreadable']
+	]);
+	const refusalText = (code: string) => {
+		const key = REFUSED.get(code);
+		return key ? t(key) : code;
+	};
+
 	// Starts at the requested (or effective) mode; the person picks from there
 	let mode = $state<ConnectionMode>(
 		untrack(() => ((view.desired || view.effective) === 'incoming-only' ? 'incoming-only' : 'normal'))
@@ -56,6 +77,11 @@
 	}
 </script>
 
+{#snippet statusValue()}
+	{statusLabel(view.status)}
+	{#if view.rejection}<span class="dp-refusal">{refusalText(view.rejection)}</span>{/if}
+{/snippet}
+
 <PanelSection title={t('device_detail.connection_mode_title')}>
 	{#if view.locked}
 		<p class="dp-hint">{t('device_detail.connection_mode_support_locked')}</p>
@@ -64,10 +90,7 @@
 			items={[
 				{ label: t('device_detail.connection_mode_effective'), value: modeLabel(view.effective) },
 				{ label: t('device_detail.connection_mode_desired'), value: modeLabel(view.desired) },
-				{ label: t('device_detail.connection_mode_status'), value: statusLabel(view.status) },
-				...(view.rejection
-					? [{ label: t('device_detail.connection_mode_status_rejected'), value: view.rejection }]
-					: [])
+				{ label: t('device_detail.connection_mode_status'), value: statusValue }
 			]}
 		/>
 		{#if view.canChange}
@@ -104,6 +127,10 @@
 		margin: 0;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.dp-refusal {
+		display: block;
+		color: var(--text-muted);
 	}
 	.dp-conn-form {
 		display: block;
