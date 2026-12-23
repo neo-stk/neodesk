@@ -30,11 +30,8 @@ case "$cmd" in
         # as in the local stack. The image is the base of the local stack's
         # (Debian with Node): the server terminal's answers name its first
         # account, node.
-        # UPDATE_GITHUB_TOKEN, when the step sets it, goes into the instance
-        # by name: the update check then asks GitHub with the job's token
-        # instead of the runner address's 60 requests an hour
         docker run -d --name "ndgo-$name" --hostname "ndgo-$name" --network ndgo \
-            ${UPDATE_GITHUB_TOKEN:+-e UPDATE_GITHUB_TOKEN} ${STACK_SEED:+-e STACK_SEED} ${SESSION_MAX_PER_USER+-e SESSION_MAX_PER_USER} \
+            ${STACK_SEED:+-e STACK_SEED} ${SESSION_MAX_PER_USER+-e SESSION_MAX_PER_USER} \
             -v "$GITHUB_WORKSPACE:/repo" --tmpfs /repo/web-nodejs:exec,mode=0755 \
             -v "$dir/secrets:/stack/secrets" -v "$dir/logs:/stack/logs" \
             -v "$bin/neodesk-server:/usr/local/bin/neodesk-server:ro" \
