@@ -1,7 +1,7 @@
 ## [Unreleased]
 
-### Changed
-- _(none yet)_
+### Added
+- Owners and admins of an organization define its device fields on the organization's page (Manage, People, Organizations, **Device fields**). They need **Edit device fields**, which technicians have; fields of the whole server and of other organizations stay with the server's admins (#983).
 
 ---
 

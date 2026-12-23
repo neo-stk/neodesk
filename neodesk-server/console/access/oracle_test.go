@@ -655,6 +655,7 @@ type fakeData struct {
 	members      map[string][]string
 	grants       []string
 	settingValue string
+	manages      bool
 	failing      string
 }
 
@@ -698,6 +699,8 @@ func (f *fakeData) UserPeerGrants(context.Context, int64) ([]string, error) {
 	}
 	return f.grants, nil
 }
+
+func (f *fakeData) managesOrganization(context.Context, int64) bool { return f.manages }
 
 func (f *fakeData) setting(context.Context, string) (string, error) {
 	if f.failing == "setting" {

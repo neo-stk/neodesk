@@ -40,8 +40,10 @@
 	const canCreate = can('org.create');
 	const canEdit = can('org.edit');
 	const canDelete = can('org.delete');
+	/** Without it an organization's owner or admin sees the name of their own, for its device fields */
+	const canView = can('user.view');
 	/** The members list needs both */
-	const canCountUsers = can('user.view') && can('org.manage_users');
+	const canCountUsers = canView && can('org.manage_users');
 
 	let orgs = $state.raw<Organization[]>([]);
 	let loaded = $state(false);
@@ -64,6 +66,7 @@
 			loadError = null;
 			loaded = true;
 			counts.clear();
+			if (!canView) return;
 			for (const o of list.slice(COUNT_LIMIT)) counts.set(o.id, { users: null, devices: null });
 			void eachLimited(list.slice(0, COUNT_LIMIT), 4, async (o) => {
 				if (ctrl.signal.aborted) return;
@@ -140,13 +143,17 @@
 					}
 				]
 			: []),
-		{
-			id: 'devices',
-			label: t('organizations.devices'),
-			cell: devicesCell,
-			align: 'num',
-			sortValue: (o) => counts.get(o.id)?.devices ?? null
-		},
+		...(canView
+			? [
+					{
+						id: 'devices',
+						label: t('organizations.devices'),
+						cell: devicesCell,
+						align: 'num' as const,
+						sortValue: (o: Organization) => counts.get(o.id)?.devices ?? null
+					}
+				]
+			: []),
 		{
 			id: 'created',
 			label: t('organizations.created'),
@@ -212,7 +219,7 @@
 		{/if}
 		<p class="page-description">{t('organizations.page_description')}</p>
 	</div>
-	<ReadOnlyHint writes={['org.create', 'org.edit', 'org.delete']} />
+	{#if canView}<ReadOnlyHint writes={['org.create', 'org.edit', 'org.delete']} />{/if}
 
 	<section class="section" aria-labelledby="org-list-title">
 		<h2 id="org-list-title" class="sr-only">{t('nav.organizations')}</h2>
