@@ -3,12 +3,13 @@ package meshcentral
 import (
 	"crypto/sha512"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 )
 
-//go:embed assets/neocore.js
+//go:embed assets/neocore.js assets/win-virtual-terminal.js
 var embeddedAssets embed.FS
 
 // CoreAssets holds NeoCore (AGPL) pushed to MeshAgent after handshake.
@@ -25,12 +26,31 @@ func LoadCoreAssets(version string, assetsDir string) (*CoreAssets, error) {
 	if err != nil {
 		return nil, fmt.Errorf("meshcore: %w", err)
 	}
+	core, err = withWindowsTerminal(core)
+	if err != nil {
+		return nil, err
+	}
 	h := sha512.Sum384(coreImage(core))
 	return &CoreAssets{
 		CoreModule:     core,
 		CoreModuleHash: h[:],
 		Version:        version,
 	}, nil
+}
+
+// withWindowsTerminal adds the module behind a terminal on Windows to the
+// core: agents don't bring it, MeshCentral's server sends it with its core
+// too. It comes last, so the core's own first line stays its first.
+func withWindowsTerminal(core []byte) ([]byte, error) {
+	module, err := embeddedAssets.ReadFile("assets/win-virtual-terminal.js")
+	if err != nil {
+		return nil, fmt.Errorf("meshcore: %w", err)
+	}
+	text, err := json.Marshal(string(module))
+	if err != nil {
+		return nil, fmt.Errorf("meshcore: %w", err)
+	}
+	return fmt.Appendf(core, "\nif (process.platform === 'win32') { addModule('win-virtual-terminal', %s); }\n", text), nil
 }
 
 func readAsset(path, embedName string) ([]byte, error) {
