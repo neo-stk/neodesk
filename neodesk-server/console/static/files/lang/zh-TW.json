@@ -289,6 +289,8 @@
     "custom_role_limit": "一台伺服器最多可有 {count} 個自訂角色",
     "custom_roles_not_available": "自訂角色無法使用",
     "delivery_not_found": "找不到傳送紀錄。",
+    "device_field_forbidden": "你無權定義這些欄位。",
+    "device_field_values_forbidden": "你無權設定裝置欄位的值。",
     "device_id_mismatch": "裝置 ID 不符",
     "domain_required": "需要網域",
     "enabled_must_boolean": "enabled 必須是布林值",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "NeoPBX 的 API 權杖缺少所需的權限。",
     "neopbx_forbidden_people": "查詢人員還需要檢視帳號的權限。",
     "neopbx_incomplete": "只有在有位址和 API 權杖時才能開啟連結。",
-    "neopbx_no_extension": "NeoPBX 沒有你帳號的分機。請管理員用 neodesk neopbx set 或 API 設定。",
+    "neopbx_no_extension": "NeoPBX 沒有你帳號的分機。請管理員在 NeoPBX 設定中新增。",
     "neopbx_number": "請輸入電話號碼，例如 +49 30 23125700。",
     "neopbx_off": "NeoPBX 連結已關閉。",
     "neopbx_query": "請提供 E.164 格式的 number= 或 2 到 100 個字元的 q=。",
@@ -515,7 +517,8 @@
     "window_not_running": "該時段未在執行",
     "you_cannot_add_one_these_people": "你無法新增其中的某個人",
     "you_cannot_write_person": "你無法傳訊息給該使用者",
-    "wazuh_pack_nothing_waits": "沒有內容套件變更等待在叢集上載入。"
+    "wazuh_pack_nothing_waits": "沒有內容套件變更等待在叢集上載入。",
+    "detection_threshold_range": "{field} 不是允許範圍內的整數。"
   },
   "api_tokens": {
     "access": "存取",
@@ -1334,7 +1337,8 @@
     "value_too_late": "詢問太晚",
     "value_via_console": "網頁主控台",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "組織角色已變更"
+    "action_org_member_role_changed": "組織角色已變更",
+    "action_security_detections_changed": "異常活動閾值已變更"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -1491,7 +1495,17 @@
     "testing": "正在測試…",
     "tls_server_name": "憑證名稱",
     "tls_server_name_hint": "接收端憑證中必須包含的名稱。留空則使用主機。",
-    "udp_note": "UDP 無法得知訊息是否送達。"
+    "udp_note": "UDP 無法得知訊息是否送達。",
+    "detections_title": "異常活動",
+    "detections_note": "發生以下任一情況時，NeoDesk 會通知管理員和整合。設為 0 即關閉。",
+    "detections_role": "帳戶在角色提升後多久內使用新權限",
+    "detections_sweep": "帳戶開啟工作階段的裝置數",
+    "detections_sweep_minutes": "統計裝置的分鐘數",
+    "detections_fleet": "帳戶的首個工作至少發往",
+    "detections_chain": "每天檢查稽核記錄的雜湊鏈",
+    "unit_minutes": "分鐘",
+    "unit_devices": "台裝置",
+    "unit_devices_within": "台，時間："
   },
   "auth": {
     "account_disabled": "此帳戶已停用。請聯絡管理員。",
@@ -2053,9 +2067,9 @@
     "logo_image_too_large": "圖片過大。最大允許 {size}。",
     "logo_image_upload": "上傳圖片",
     "logo_image_url": "圖片路徑 / URL",
-    "logo_image_url_hint": "上傳文件時自動填充，或手動輸入 URL / 路徑。",
+    "logo_image_url_hint": "上傳檔案時自動填入。也可以輸入這台伺服器上以 / 開頭的位址，例如 /uploads/logo.png。",
     "logo_svg_code": "SVG 代碼",
-    "logo_svg_hint": "在此粘貼您的 SVG 標記。支持包含路徑和樣式的完整 <svg> 元素。",
+    "logo_svg_hint": "貼上 .svg 檔案的程式碼。不允許包含指令碼、指向其他位址的連結和內嵌圖片。",
     "logo_text": "標誌文字",
     "logo_text_accent": "強調文字",
     "logo_text_accent_hint": "標誌下方的文字（例如產品名稱或標語）",
@@ -2296,7 +2310,11 @@
       "ticket_created": "新工單 #{id}：{subject}",
       "unknown_device": "未知的裝置",
       "workflow_alert": "工作流程警示：{subject}",
-      "workflow_message": "來自工作流程 {subject} 的訊息"
+      "workflow_message": "來自工作流程 {subject} 的訊息",
+      "security_audit_chain_broken": "稽核記錄的雜湊鏈已中斷",
+      "security_raised_role_used": "{subject} 使用了剛提升的角色",
+      "security_session_sweep": "{subject} 開啟了到大量裝置的工作階段",
+      "security_first_fleet_task": "{subject} 的首個工作發往了大量裝置"
     },
     "notify": {
       "chat_hint": "有人等待回覆達設定的分鐘數時，每個勾選的頻道會與郵件同時收到一則訊息。",
@@ -3651,7 +3669,9 @@
     "widget_settings_title": "小組件設定",
     "widget_title": "標題",
     "widget_title_hint": "留空則使用小組件本身的名稱。",
-    "widget_width": "寬度"
+    "widget_width": "寬度",
+    "key_file_unreadable": "伺服器無法讀取金鑰檔案 .device_vault_key。請檢查該檔案及其權限，然後重新啟動伺服器。",
+    "key_file_differs": "此安裝的各伺服器使用了不同的 .device_vault_key 檔案。請保留每個檔案的副本，然後將能開啟已儲存密碼的那個檔案放到所有伺服器上並重新啟動它們。"
   },
   "dataguard": {
     "action": "動作",
@@ -5907,7 +5927,10 @@
       "turn_off": "下方的連結會關閉寄到這個地址的所有警示郵件，包括這些安全警示。",
       "turn_off_nolink": "每個設有電子郵件地址的管理員帳戶都會收到這些郵件。",
       "why_admin": "您收到這封郵件，是因為您是 {server} 的管理員。",
-      "why_alert": "您收到這封郵件，是因為這是郵件設定中的警示地址。"
+      "why_alert": "您收到這封郵件，是因為這是郵件設定中的警示地址。",
+      "detections_heading": "異常活動",
+      "detections_subject": "{server} 上的異常活動",
+      "detections_lead": "如果您不清楚原因，請詢問帳戶擁有者並查看稽核記錄。"
     },
     "support": {
       "button": "開始協助工作階段",
@@ -6398,9 +6421,13 @@
     "users": "人員"
   },
   "neopbx": {
+    "account_unknown": "帳號 {id}",
     "address": "位址",
     "address_hint": "NeoPBX 主控台的位址，例如 https://pbx.example.com。",
     "address_invalid": "請輸入以 https:// 或 http:// 開頭的位址。",
+    "call": "撥打",
+    "call_number": "撥打 {number}",
+    "call_started": "你的電話正在響鈴。接聽後將撥打 {number}。",
     "change": "變更",
     "change_title": "變更 NeoPBX 連結",
     "connect": "連線",
@@ -6409,10 +6436,14 @@
     "dismiss": "隱藏此來電",
     "enabled": "連結已開啟",
     "enabled_hint": "關閉後會保留設定；沒有人能透過 NeoPBX 撥號或看到來電。",
+    "extension_add": "新增帳號",
+    "extension_invalid": "分機號碼為 1 至 15 位數字。",
+    "extension_of": "{name} 的分機",
+    "extensions": "分機",
     "failure": {
       "bad_answer": "無法讀取 NeoPBX 的回應。",
       "forbidden": "NeoPBX 的 API 權杖缺少所需的權限。",
-      "no_extension": "NeoPBX 沒有你帳號的分機。請管理員用 neodesk neopbx set 或 API 設定。",
+      "no_extension": "NeoPBX 沒有你帳號的分機。請管理員在 NeoPBX 設定中新增。",
       "off": "NeoPBX 連結已關閉。",
       "refused": "NeoPBX 拒絕了此通話。請檢查號碼。",
       "server_failed": "NeoPBX 發生錯誤。請稍後再試。",
@@ -6432,7 +6463,7 @@
     "online": "在線",
     "saved": "已儲存 NeoPBX 連結。",
     "section_description": "NeoPBX 電話系統會向此主控台查詢來電者並顯示其電腦；這裡的人員透過 NeoPBX 撥號，並能看到誰來電。",
-    "sheet_description": "請在 NeoPBX 建立具有 extension.view、account.view、call.view 和 call.control 的 API 權杖。NeoPBX 的查詢提供者 NeoDesk 需要此主控台唯讀且具有 device.view 和 user.view 的權杖。",
+    "sheet_description": "請在 NeoPBX 建立具有 extension.view、account.view、call.view、device.view、queue.view 和 call.control 的 API 權杖。NeoPBX 的查詢提供者 NeoDesk 需要此主控台唯讀且具有 device.view 和 user.view 的權杖。",
     "state": "狀態",
     "test": "測試",
     "test_ok": "NeoPBX 在 {ms} 毫秒內回應並接受權杖。",
@@ -7691,7 +7722,6 @@
   },
   "recordings": {
     "add_rule": "新增或變更規則",
-    "add_rule_help": "同一組織、群組或裝置的規則會取代現有規則。保留期限針對整個伺服器和組織設定。",
     "cant_play": "無法載入此錄製。",
     "cant_start": "此工作階段必須錄製，但錄製無法開始。",
     "cap": "大小上限",
@@ -7803,8 +7833,8 @@
     "rule_saved": "規則已儲存。它適用於從現在開始的工作階段。",
     "rule_scope": "對象",
     "rules_default": "無規則時：{mode}，保留 {days} 天。",
-    "rules_desc": "關閉：不錄製任何工作階段。依需求：連線的人可以錄製。一律：錄製每個工作階段，錄製無法開始時工作階段不會開始。裝置遵循自己的規則，否則遵循其群組中最嚴格的規則，否則遵循其組織的規則，否則遵循整個伺服器的規則。",
-    "rules_effect": "適用於從現在開始的工作階段。組織原則或電腦上關閉「允許錄製工作階段」時仍以其為準。",
+    "rules_desc": "依需求：連線的人可以錄製。一律：錄製每個工作階段，錄製無法開始時工作階段不會開始。",
+    "rules_effect": "適用於從現在開始的工作階段。",
     "rules_list": "規則",
     "rules_title": "錄製對象",
     "s3_access_key": "存取金鑰",
@@ -7852,10 +7882,11 @@
     "watch": "觀看錄製",
     "watermark": "浮水印",
     "watermark_guest": "訪客",
-    "watermark_help": "浮水印開啟：瀏覽器中的 NeoDesk Viewer 會在畫面上和錄影中顯示連線者的名稱、時間和裝置 ID，且無法隱藏。裝置依照自己的規則，否則依照其群組（開啟優先），否則依照其組織，否則依照整個伺服器。沒有規則時為關閉。",
+    "watermark_help": "開啟浮水印後，瀏覽器中的 NeoDesk Viewer 會在畫面上顯示連線者的名稱、時間和裝置 ID。",
     "watermark_inherit": "浮水印沿用上層規則",
     "watermark_off": "浮水印關閉",
-    "watermark_on": "浮水印開啟"
+    "watermark_on": "浮水印開啟",
+    "rules_docs": "錄製規則如何生效"
   },
   "registrations": {
     "allow_again": "重新允許",
@@ -9019,7 +9050,9 @@
     "more": "以及另外 {count} 項",
     "rule_failed_signin": "多次登入失敗",
     "rule_join_request": "加入請求",
-    "rule_new_device": "新設備"
+    "rule_new_device": "新設備",
+    "rule_detection": "異常活動",
+    "message_detection": "異常活動 ({count}): {list}"
   },
   "security_audit": {
     "all_events": "所有事件",
@@ -9469,7 +9502,7 @@
       "font_upload_effect": "選取檔案後，字型會立即儲存在伺服器上。在上方選取即可使用。",
       "font_use_default": "使用系統字型",
       "identity": "名稱與標誌",
-      "image_url_help": "上傳或選擇圖片時自動填入。也可以輸入這台伺服器上以 / 開頭的位址，例如 /uploads/wallpaper.jpg。其他網站的圖片無法載入。",
+      "image_url_help": "上傳或選擇圖片時自動填入。也可以輸入這台伺服器上以 / 開頭的位址，例如 /uploads/wallpaper.jpg。",
       "import_effect": "匯入會立即為所有人取代目前的外觀。",
       "library_delete_confirm": "{name} 將從這台伺服器刪除，無法復原。",
       "library_delete_title": "要刪除這張圖片嗎？",
@@ -9636,7 +9669,7 @@
       "warning_plain": "此備份包含機密。請妥善保管，切勿分享。"
     },
     "brand": {
-      "accent_help": "主控台、郵件、NeoDesk Desktop 和 NeoDesk Companion 中的按鈕、連結和醒目標示。留空則使用 NeoDesk 的顏色。更多顏色在「外觀」分頁中。",
+      "accent_help": "主控台、郵件、NeoDesk Desktop 和 NeoDesk Companion 中的按鈕、連結和醒目標示。留空則使用 NeoDesk 的顏色。",
       "client_accent_differs": "在此儲存強調色之前，NeoDesk Desktop 和 NeoDesk Companion 仍會使用 {color}。",
       "client_name_differs": "在此儲存名稱之前，NeoDesk Desktop 和 NeoDesk Companion 仍會顯示「{name}」。",
       "client_preview": "用戶端 App 預覽",
@@ -9919,7 +9952,7 @@
     "inactive_days": "未登入天數",
     "inactive_days_hint": "{min} 到 {max} 天。",
     "inactive_days_invalid": "請輸入 {min} 到 {max} 之間的整數天數。",
-    "inactive_hint": "在下方天數內未登入的帳戶會被停用。當事人會在 {notice} 天前收到郵件。在「編輯使用者」中設為保留的帳戶、未使用的邀請、Pro 帳戶以及最後一位超級管理員不受影響。",
+    "inactive_hint": "在下方天數內未登入的帳戶會被停用。當事人會在 {notice} 天前收到郵件。",
     "inactive_label": "停用不登入的帳戶",
     "joining": {
       "approval_title": "核准裝置",
@@ -10168,7 +10201,7 @@
       "updates_desc": "檢查是否有較新的 NeoDesk 版本並安裝。"
     },
     "passkey_roles": "必須使用通行金鑰的角色",
-    "passkey_roles_hint": "這些角色的帳戶須以釣魚網站無法使用的通行金鑰或安全金鑰登入，驗證器 App 的代碼對其不再有效。尚未擁有者會在下次登入時加入一個。單一登入帳戶依提供者的規則處理。",
+    "passkey_roles_hint": "這些帳戶以通行金鑰或安全金鑰登入，驗證器 App 的代碼不再有效。尚未擁有者會在下次登入時加入一個。",
     "passkey_roles_invalid": "請從清單中選擇角色。",
     "passkey_roles_none": "無",
     "passkey_signin": "僅用通行金鑰登入",
@@ -10381,7 +10414,7 @@
       "recovery_renewed": "新的復原碼。舊代碼已失效。",
       "recovery_saved": "我已儲存這些代碼",
       "require_2fa": "要求兩步驟登入",
-      "require_2fa_hint": "沒有兩步驟登入的本機帳戶會在下次以密碼登入後立即設定，在此之前不能做其他操作；NeoDesk Desktop 與 API 在設定完成前會拒絕它。目錄與單一登入帳戶交由其提供者管理。",
+      "require_2fa_hint": "沒有兩步驟登入的本機帳戶會在下次以密碼登入後立即設定，在此之前不能做其他操作。",
       "sessions_any": "一個帳戶可同時在任意數量的瀏覽器和裝置上登入。",
       "sessions_up_to": "一個帳戶最多可同時在 {max} 個瀏覽器和裝置上登入。",
       "single_session": "每個帳戶一個工作階段",
@@ -10538,7 +10571,8 @@
       "tools_missing": "未安裝",
       "tools_ready": "可在此建置",
       "tools_system": "已安裝在伺服器上"
-    }
+    },
+    "inactive_docs": "不受影響的帳戶"
   },
   "settings_ui": {
     "changed": "已變更，未儲存",
@@ -12116,6 +12150,7 @@
     "password_reset_success": "密碼重置成功",
     "password_too_short": "密碼至少需要 8 個字符",
     "password_weak_hint": "強度太弱，無法儲存。請使用至少 8 個字元，並混用大小寫字母、數字和符號。",
+    "phone": "電話",
     "pro_strategy_hint": "選填。將 RustDesk Pro 用戶端設定套用到此使用者，不會變更角色。",
     "pro_strategy_label": "RustDesk Pro 策略",
     "pro_strategy_none": "無",
@@ -13281,6 +13316,10 @@
     "test_title": "{name} 的測試",
     "title": "Webhook",
     "url": "位址",
-    "url_hint": "事件的傳送位址。可以使用您網路中的位址，但回送位址和雲端中繼資料位址會被拒絕。範例：https://hooks.example.com/neodesk"
+    "url_hint": "事件的傳送位址。可以使用您網路中的位址，但回送位址和雲端中繼資料位址會被拒絕。範例：https://hooks.example.com/neodesk",
+    "event_security_raised_role_used": "使用了剛提升的角色",
+    "event_security_session_sweep": "短時間內連線大量裝置",
+    "event_security_first_fleet_task": "首個工作發往大量裝置",
+    "event_security_audit_chain_broken": "稽核記錄的雜湊鏈已中斷"
   }
 }

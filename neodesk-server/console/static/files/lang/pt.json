@@ -289,6 +289,8 @@
     "custom_role_limit": "Um servidor pode ter no máximo {count} funções personalizadas",
     "custom_roles_not_available": "Funções personalizadas não estão disponíveis",
     "delivery_not_found": "Entrega não encontrada.",
+    "device_field_forbidden": "Não pode definir estes campos.",
+    "device_field_values_forbidden": "Não pode definir valores dos campos de dispositivo.",
     "device_id_mismatch": "O ID do dispositivo não confere",
     "domain_required": "O domínio é obrigatório",
     "enabled_must_boolean": "enabled deve ser um booleano",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "Falta ao token de API do NeoPBX uma permissão necessária.",
     "neopbx_forbidden_people": "Procurar pessoas também requer a permissão para ver contas.",
     "neopbx_incomplete": "A ligação só pode estar ativa com um endereço e um token de API.",
-    "neopbx_no_extension": "O NeoPBX não tem extensão para a sua conta. Peça a um administrador para definir a sua com neodesk neopbx set ou pela API.",
+    "neopbx_no_extension": "O NeoPBX não tem extensão para a sua conta. Peça a um administrador para definir a sua nas definições do NeoPBX.",
     "neopbx_number": "Introduza um número de telefone, como +49 30 23125700.",
     "neopbx_off": "A ligação ao NeoPBX está desativada.",
     "neopbx_query": "Indique number= em E.164 ou q= com 2 a 100 caracteres.",
@@ -515,7 +517,8 @@
     "window_not_running": "A janela não está em andamento",
     "you_cannot_add_one_these_people": "Você não pode adicionar uma dessas pessoas",
     "you_cannot_write_person": "Você não pode escrever para essa pessoa",
-    "wazuh_pack_nothing_waits": "Nenhuma alteração do pacote de conteúdo espera ser carregada num cluster."
+    "wazuh_pack_nothing_waits": "Nenhuma alteração do pacote de conteúdo espera ser carregada num cluster.",
+    "detection_threshold_range": "{field} não é um número inteiro dentro do intervalo permitido."
   },
   "api_tokens": {
     "access": "Acesso",
@@ -1334,7 +1337,8 @@
     "value_too_late": "pedido tarde demais",
     "value_via_console": "a consola web",
     "value_via_desktop": "o NeoDesk Desktop",
-    "action_org_member_role_changed": "Função na organização alterada"
+    "action_org_member_role_changed": "Função na organização alterada",
+    "action_security_detections_changed": "Limites de atividade incomum alterados"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",
@@ -1491,7 +1495,17 @@
     "testing": "A testar…",
     "tls_server_name": "Nome do certificado",
     "tls_server_name_hint": "O nome que o certificado do recetor tem de ter. Vazio: o host.",
-    "udp_note": "O UDP não consegue saber se uma mensagem chegou."
+    "udp_note": "O UDP não consegue saber se uma mensagem chegou.",
+    "detections_title": "Atividade incomum",
+    "detections_note": "O NeoDesk avisa os administradores e as integrações quando algo disto acontece. 0 desativa.",
+    "detections_role": "Uma conta usa uma função recém-elevada em até",
+    "detections_sweep": "Uma conta abre sessões em",
+    "detections_sweep_minutes": "Minutos em que os dispositivos são contados",
+    "detections_fleet": "A primeira tarefa de uma conta vai para pelo menos",
+    "detections_chain": "Verificar todos os dias a cadeia de hash do registo de auditoria",
+    "unit_minutes": "minutos",
+    "unit_devices": "dispositivos",
+    "unit_devices_within": "dispositivos em"
   },
   "auth": {
     "account_disabled": "Esta conta está desativada. Fale com um administrador.",
@@ -2053,9 +2067,9 @@
     "logo_image_too_large": "A imagem é demasiado grande. Tamanho máximo: {size}.",
     "logo_image_upload": "Carregar imagem",
     "logo_image_url": "Dados / URL da imagem",
-    "logo_image_url_hint": "Preenchido automaticamente ao carregar ou cole um URL manualmente.",
+    "logo_image_url_hint": "Preenchido quando carrega um ficheiro. Também pode introduzir um endereço neste servidor que comece por /, por exemplo /uploads/logo.png.",
     "logo_svg_code": "Código SVG",
-    "logo_svg_hint": "Cole o seu markup SVG aqui. Suporta elementos <svg> completos com caminhos e estilos.",
+    "logo_svg_hint": "Cole o código de um ficheiro .svg. Não são permitidos scripts, ligações para outros endereços nem imagens incorporadas.",
     "logo_text": "Texto do logótipo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Texto secundário abaixo do logotipo (por exemplo, nome do produto ou slogan)",
@@ -2296,7 +2310,11 @@
       "ticket_created": "Novo ticket n.º {id}: {subject}",
       "unknown_device": "Um dispositivo desconhecido",
       "workflow_alert": "Alerta do fluxo de trabalho: {subject}",
-      "workflow_message": "Mensagem do fluxo de trabalho {subject}"
+      "workflow_message": "Mensagem do fluxo de trabalho {subject}",
+      "security_audit_chain_broken": "A cadeia de hash do registo de auditoria está quebrada",
+      "security_raised_role_used": "{subject} usou uma função recém-elevada",
+      "security_session_sweep": "{subject} abriu sessões em muitos dispositivos",
+      "security_first_fleet_task": "A primeira tarefa de {subject} foi para muitos dispositivos"
     },
     "notify": {
       "chat_hint": "Cada canal marcado recebe uma mensagem quando uma pessoa esperou os minutos definidos por uma resposta, junto com o e-mail.",
@@ -3651,7 +3669,9 @@
     "widget_settings_title": "Definições do widget",
     "widget_title": "Título",
     "widget_title_hint": "Deixe vazio para usar o nome do próprio widget.",
-    "widget_width": "Largura"
+    "widget_width": "Largura",
+    "key_file_unreadable": "O servidor não consegue ler o ficheiro de chave .device_vault_key. Verifique o ficheiro e as permissões e reinicie o servidor.",
+    "key_file_differs": "Os servidores desta instalação têm ficheiros .device_vault_key diferentes. Guarde uma cópia de cada ficheiro, coloque o que abre as palavras-passe guardadas em todos os servidores e reinicie-os."
   },
   "dataguard": {
     "action": "Ação",
@@ -5907,7 +5927,10 @@
       "turn_off": "A ligação abaixo desativa todos os e-mails de alerta para este endereço, incluindo estes alertas de segurança.",
       "turn_off_nolink": "Todas as contas de administrador com endereço de e-mail recebem estes e-mails.",
       "why_admin": "Recebe este e-mail porque é administrador de {server}.",
-      "why_alert": "Recebe este e-mail porque este é o endereço de alertas nas definições de e-mail."
+      "why_alert": "Recebe este e-mail porque este é o endereço de alertas nas definições de e-mail.",
+      "detections_heading": "Atividade incomum",
+      "detections_subject": "Atividade incomum em {server}",
+      "detections_lead": "Se não souber porque isto aconteceu, pergunte à pessoa da conta e veja o registo de auditoria."
     },
     "support": {
       "button": "Iniciar a sessão de assistência",
@@ -6394,9 +6417,13 @@
     "users": "Pessoas"
   },
   "neopbx": {
+    "account_unknown": "Conta {id}",
     "address": "Endereço",
     "address_hint": "O endereço da consola NeoPBX, como https://pbx.example.com.",
     "address_invalid": "Introduza um endereço que comece por https:// ou http://.",
+    "call": "Ligar",
+    "call_number": "Ligar para {number}",
+    "call_started": "O seu telefone está a tocar. Atenda para ligar para {number}.",
     "change": "Alterar",
     "change_title": "Alterar a ligação ao NeoPBX",
     "connect": "Ligar",
@@ -6405,10 +6432,14 @@
     "dismiss": "Ocultar esta chamada",
     "enabled": "A ligação está ativa",
     "enabled_hint": "Desativada mantém as definições; ninguém liga através do NeoPBX nem vê chamadas recebidas.",
+    "extension_add": "Adicionar uma conta",
+    "extension_invalid": "Uma extensão tem de 1 a 15 algarismos.",
+    "extension_of": "Extensão de {name}",
+    "extensions": "Extensões",
     "failure": {
       "bad_answer": "Não foi possível ler a resposta do NeoPBX.",
       "forbidden": "Falta ao token de API do NeoPBX uma permissão necessária.",
-      "no_extension": "O NeoPBX não tem extensão para a sua conta. Peça a um administrador para definir a sua com neodesk neopbx set ou pela API.",
+      "no_extension": "O NeoPBX não tem extensão para a sua conta. Peça a um administrador para definir a sua nas definições do NeoPBX.",
       "off": "A ligação ao NeoPBX está desativada.",
       "refused": "O NeoPBX recusou a chamada. Verifique o número.",
       "server_failed": "O NeoPBX falhou. Tente novamente mais tarde.",
@@ -6428,7 +6459,7 @@
     "online": "Online",
     "saved": "A ligação ao NeoPBX foi guardada.",
     "section_description": "Um sistema telefónico NeoPBX pergunta a esta consola quem está a ligar e mostra os seus computadores; as pessoas aqui ligam através do NeoPBX e veem quem lhes liga.",
-    "sheet_description": "No NeoPBX, crie um token de API com extension.view, account.view, call.view e call.control. O provedor de pesquisa NeoDesk do NeoPBX precisa de um token só de leitura desta consola com device.view e user.view.",
+    "sheet_description": "No NeoPBX, crie um token de API com extension.view, account.view, call.view, device.view, queue.view e call.control. O provedor de pesquisa NeoDesk do NeoPBX precisa de um token só de leitura desta consola com device.view e user.view.",
     "state": "Estado",
     "test": "Testar",
     "test_ok": "O NeoPBX respondeu em {ms} ms e aceita o token.",
@@ -7687,7 +7718,6 @@
   },
   "recordings": {
     "add_rule": "Adicionar ou alterar uma regra",
-    "add_rule_help": "Uma regra para a mesma organização, grupo ou dispositivo substitui a que existe. A retenção vale para o servidor inteiro e para organizações.",
     "cant_play": "Não foi possível carregar esta gravação.",
     "cant_start": "A sessão precisa ser gravada e a gravação não pode começar.",
     "cap": "Limite de tamanho",
@@ -7799,8 +7829,8 @@
     "rule_saved": "A regra foi salva. Ela vale para sessões que começarem a partir de agora.",
     "rule_scope": "Para",
     "rules_default": "Sem regra: {mode}, guardada por {days} dias.",
-    "rules_desc": "Desligada: nenhuma sessão é gravada. Sob pedido: quem se conecta pode gravar. Sempre: toda sessão é gravada, e uma sessão não começa se a gravação não puder começar. Um dispositivo segue a própria regra, senão a mais rígida dos seus grupos, senão a da sua organização, senão a do servidor inteiro.",
-    "rules_effect": "Vale para sessões que começarem a partir de agora. \"Permitir gravação da sessão\" desligado na política da organização ou no computador continua prevalecendo.",
+    "rules_desc": "Sob pedido: quem se conecta pode gravar. Sempre: toda sessão é gravada, e uma sessão não começa se a gravação não puder começar.",
+    "rules_effect": "Vale para sessões que começarem a partir de agora.",
     "rules_list": "Regras",
     "rules_title": "Quem é gravado",
     "s3_access_key": "Chave de acesso",
@@ -7848,10 +7878,11 @@
     "watch": "Assistir à gravação",
     "watermark": "Marca d'água",
     "watermark_guest": "Convidado",
-    "watermark_help": "Marca d'água ativada: o NeoDesk Viewer no navegador mostra o nome da pessoa conectada, a hora e o ID do dispositivo sobre a imagem e nas gravações, e não pode ser ocultada. Um dispositivo segue a própria regra, senão a dos seus grupos (ativada vence), senão a da sua organização, senão a do servidor inteiro. Sem regra, fica desativada.",
+    "watermark_help": "Com a marca d'água ativada, o NeoDesk Viewer no navegador mostra sobre a imagem o nome da pessoa, a hora e o ID do dispositivo.",
     "watermark_inherit": "Marca d'água da regra mais ampla",
     "watermark_off": "Marca d'água desativada",
-    "watermark_on": "Marca d'água ativada"
+    "watermark_on": "Marca d'água ativada",
+    "rules_docs": "Como funcionam as regras de gravação"
   },
   "registrations": {
     "allow_again": "Permitir novamente",
@@ -9015,7 +9046,9 @@
     "more": "e mais {count}",
     "rule_failed_signin": "Inícios de sessão falhados repetidos",
     "rule_join_request": "Pedidos de adesão",
-    "rule_new_device": "Dispositivos novos"
+    "rule_new_device": "Dispositivos novos",
+    "rule_detection": "Atividade incomum",
+    "message_detection": "Atividade incomum ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Todos os eventos",
@@ -9465,7 +9498,7 @@
       "font_upload_effect": "O tipo de letra é guardado no servidor assim que escolher o ficheiro. Selecione-o acima para o utilizar.",
       "font_use_default": "Utilizar o tipo de letra do sistema",
       "identity": "Nome e logótipo",
-      "image_url_help": "Preenchido quando carrega ou escolhe uma imagem. Também pode introduzir um endereço neste servidor que comece por /, por exemplo /uploads/wallpaper.jpg. Imagens de outros sites não carregam.",
+      "image_url_help": "Preenchido quando carrega ou escolhe uma imagem. Também pode introduzir um endereço neste servidor que comece por /, por exemplo /uploads/wallpaper.jpg.",
       "import_effect": "Importar substitui de imediato o aspeto atual para todos.",
       "library_delete_confirm": "{name} é eliminada deste servidor. Não é possível anular.",
       "library_delete_title": "Eliminar esta imagem?",
@@ -9632,7 +9665,7 @@
       "warning_plain": "Este backup contém segredos. Guarde-o em segurança e nunca o partilhe."
     },
     "brand": {
-      "accent_help": "Botões, ligações e destaques na consola, nos e-mails e no NeoDesk Desktop e no NeoDesk Companion. Vazio: as cores do NeoDesk. Há mais cores no separador Aparência.",
+      "accent_help": "Botões, ligações e destaques na consola, nos e-mails e no NeoDesk Desktop e no NeoDesk Companion. Vazio: as cores do NeoDesk.",
       "client_accent_differs": "O NeoDesk Desktop e o NeoDesk Companion continuam a usar {color} até guardar uma cor de destaque aqui.",
       "client_name_differs": "O NeoDesk Desktop e o NeoDesk Companion continuam a mostrar «{name}» até guardar um nome aqui.",
       "client_preview": "Pré-visualização da aplicação cliente",
@@ -9915,7 +9948,7 @@
     "inactive_days": "Dias sem iniciar sessão",
     "inactive_days_hint": "De {min} a {max} dias.",
     "inactive_days_invalid": "Introduza um número inteiro de dias de {min} a {max}.",
-    "inactive_hint": "Uma conta que não inicia sessão há o número de dias abaixo é desativada. A pessoa recebe um email {notice} dias antes. As contas mantidas em Editar utilizador, os convites em aberto, as contas pro e o último Superadministrador não são afetados.",
+    "inactive_hint": "Uma conta que não inicia sessão há o número de dias abaixo é desativada. A pessoa recebe um email {notice} dias antes.",
     "inactive_label": "Desativar as contas que não iniciam sessão",
     "joining": {
       "approval_title": "Aprovar um dispositivo",
@@ -10164,7 +10197,7 @@
       "updates_desc": "Procurar uma versão mais recente do NeoDesk e instalá-la."
     },
     "passkey_roles": "Funções que têm de usar chave de acesso",
-    "passkey_roles_hint": "As contas destas funções iniciam sessão com chave de acesso ou de segurança, que os sites de phishing não conseguem usar; o código da app de autenticação deixa de contar para elas. Quem não tiver adiciona uma no próximo início de sessão. As contas de início de sessão único seguem as regras do fornecedor.",
+    "passkey_roles_hint": "Estas contas iniciam sessão com chave de acesso ou de segurança; o código da app de autenticação deixa de contar. Quem não tiver adiciona uma no próximo início de sessão.",
     "passkey_roles_invalid": "Escolhe funções da lista.",
     "passkey_roles_none": "Nenhuma",
     "passkey_signin": "Iniciar sessão só com chave de acesso",
@@ -10377,7 +10410,7 @@
       "recovery_renewed": "Novos códigos de recuperação. Os antigos já não funcionam.",
       "recovery_saved": "Guardei os códigos",
       "require_2fa": "Exigir o login em duas etapas",
-      "require_2fa_hint": "Uma conta local sem login em duas etapas configura-o logo após o próximo login com senha e não pode fazer mais nada até lá; o NeoDesk Desktop e a API recusam-na até lá. As contas do diretório e de login único ficam a cargo do seu provedor.",
+      "require_2fa_hint": "Uma conta local sem login em duas etapas configura-o logo após o próximo login com senha e não pode fazer mais nada até lá.",
       "sessions_any": "Uma conta pode ter sessão iniciada em qualquer número de navegadores e dispositivos ao mesmo tempo.",
       "sessions_up_to": "Uma conta pode ter sessão iniciada em até {max} navegadores e dispositivos ao mesmo tempo.",
       "single_session": "Uma sessão por conta",
@@ -10534,7 +10567,8 @@
       "tools_missing": "Não instaladas",
       "tools_ready": "Pode ser compilado aqui",
       "tools_system": "Instaladas no servidor"
-    }
+    },
+    "inactive_docs": "Contas não afetadas"
   },
   "settings_ui": {
     "changed": "Alterado, não guardado",
@@ -12112,6 +12146,7 @@
     "password_reset_success": "Palavra-passe redefinida com sucesso",
     "password_too_short": "A palavra-passe deve ter pelo menos 8 caracteres",
     "password_weak_hint": "Demasiado fraca para guardar. Use pelo menos 8 caracteres e misture maiúsculas, minúsculas, números e símbolos.",
+    "phone": "Telefone",
     "pro_strategy_hint": "Opcional. Aplica definições do cliente RustDesk Pro a este utilizador. Não altera a função.",
     "pro_strategy_label": "Estratégia RustDesk Pro",
     "pro_strategy_none": "Nenhuma",
@@ -13277,6 +13312,10 @@
     "test_title": "Teste de {name}",
     "title": "Webhooks",
     "url": "Endereço",
-    "url_hint": "Para onde vão os eventos, por exemplo https://hooks.example.com/neodesk. Endereços da sua rede funcionam; os de loopback e de metadados de nuvem são recusados."
+    "url_hint": "Para onde vão os eventos, por exemplo https://hooks.example.com/neodesk. Endereços da sua rede funcionam; os de loopback e de metadados de nuvem são recusados.",
+    "event_security_raised_role_used": "Função recém-elevada usada",
+    "event_security_session_sweep": "Sessões em muitos dispositivos em pouco tempo",
+    "event_security_first_fleet_task": "Primeira tarefa em muitos dispositivos",
+    "event_security_audit_chain_broken": "A cadeia de hash do registo de auditoria está quebrada"
   }
 }

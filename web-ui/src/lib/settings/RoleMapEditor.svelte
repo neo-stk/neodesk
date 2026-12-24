@@ -124,7 +124,9 @@
 		<p class="map-empty">{tf('settings_ui.list_empty', 'No entries.')}</p>
 	{/if}
 	<div>
-		<Button id={`${id}-add`} icon="add" size="sm" {disabled} onclick={() => void add()}>{addLabel}</Button>
+		<Button flush id={`${id}-add`} icon="add" size="sm" {disabled} onclick={() => void add()}
+			>{addLabel}</Button
+		>
 	</div>
 </div>
 

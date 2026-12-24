@@ -71,6 +71,10 @@
 | 117105 | 3 | `client.service.stopped` | – | `neodesk`, `neodesk_device` | `hipaa_164.312.b`, `nist_800_53_AU.2` | – |
 | 117106 | 8 | `client.response.released` | – | `neodesk`, `neodesk_device`, `neodesk_response` | `hipaa_164.312.a.1`, `nist_800_53_AC.3`, `tsc_CC6.1` | `T1562` |
 | 117107 | 5 | `client.audit.dropped` | – | `neodesk`, `neodesk_device` | `pci_dss_10.2.3`, `hipaa_164.312.b`, `nist_800_53_AU.9`, `tsc_CC7.2` | – |
+| 117108 | 8 | `security.raised_role_used` | – | `neodesk`, `neodesk_security` | `pci_dss_10.2.4`, `hipaa_164.312.b`, `nist_800_53_SI.4`, `tsc_CC7.2` | `T1098` |
+| 117109 | 8 | `security.session_sweep` | – | `neodesk`, `neodesk_security` | `pci_dss_10.2.4`, `hipaa_164.312.b`, `nist_800_53_SI.4`, `tsc_CC7.2` | `T1021` |
+| 117110 | 8 | `security.first_fleet_task` | – | `neodesk`, `neodesk_security` | `pci_dss_10.2.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | `T1072` |
+| 117111 | 10 | `security.audit_chain_broken` | – | `neodesk`, `neodesk_security` | `pci_dss_10.2.3`, `hipaa_164.312.b`, `nist_800_53_AU.9`, `tsc_CC7.2` | `T1070` |
 | 117200 | 7 | `audit.entry` | `2fa_disable` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_IA.5`, `tsc_CC6.1` | – |
 | 117201 | 3 | `audit.entry` | `2fa_enable` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_IA.5`, `tsc_CC6.1` | – |
 | 117202 | 3 | `audit.entry` | `User_logged_in` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `gdpr_IV_32.2`, `hipaa_164.312.b`, `hipaa_164.312.d`, `nist_800_53_AU.2`, `tsc_CC6.1` | – |
@@ -614,3 +618,4 @@
 | 117751 | 8 | `audit.entry` | `appliance_ssh_on` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |
 | 117752 | 7 | `audit.entry` | `setup_completed` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.a.1`, `nist_800_53_AC.2`, `tsc_CC6.2` | – |
 | 117753 | 7 | `audit.entry` | `org_member_role_changed` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.a.1`, `nist_800_53_AC.2`, `nist_800_53_AC.6`, `tsc_CC6.3` | – |
+| 117754 | 7 | `audit.entry` | `security_detections_changed` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.2`, `gdpr_IV_32.2`, `nist_800_53_CM.3`, `tsc_CC8.1` | – |

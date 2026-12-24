@@ -165,6 +165,7 @@
 				<Notice tone="warning" message={t('wazuh.busy_help')} />
 				<div>
 					<Button
+						flush
 						busy={reloading}
 						onclick={() => {
 							void loadConnection();
@@ -200,8 +201,11 @@
 
 		<FormSection title={t('wazuh.test_title')} id="wazuh-test">
 			<div>
-				<Button busy={testing} disabled={connection.orphaned || connection.setup_running} onclick={runTest}
-					>{t('wazuh.run_test')}</Button
+				<Button
+					flush
+					busy={testing}
+					disabled={connection.orphaned || connection.setup_running}
+					onclick={runTest}>{t('wazuh.run_test')}</Button
 				>
 			</div>
 			<div aria-live="polite">

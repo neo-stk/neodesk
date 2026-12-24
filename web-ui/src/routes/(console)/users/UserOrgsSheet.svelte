@@ -169,7 +169,7 @@
 							/>
 						{/snippet}
 					</Field>
-					<div><Button type="submit" {busy}>{t('users.add_to_org_button')}</Button></div>
+					<div><Button flush type="submit" {busy}>{t('users.add_to_org_button')}</Button></div>
 				</form>
 			{/if}
 		</FormSection>

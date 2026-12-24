@@ -96,8 +96,12 @@
 	{/if}
 	{#if error}<p class="choice-error" role="alert">{error}</p>{/if}
 	<div class="choice-add">
-		<Button size="sm" icon={ICONS.add} disabled={choices.length >= limits.choices} onclick={() => void add()}
-			>{tf('customfields.add_choice', 'Add a value')}</Button
+		<Button
+			flush
+			size="sm"
+			icon={ICONS.add}
+			disabled={choices.length >= limits.choices}
+			onclick={() => void add()}>{tf('customfields.add_choice', 'Add a value')}</Button
 		>
 		<span class="choice-count"
 			>{tf('customfields.choice_count', '{count} of at most {max} values', {

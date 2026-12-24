@@ -149,7 +149,7 @@
 	{/if}
 	{#if changed}
 		<p role="status">{t('wazuh_state.status_link_changed')}</p>
-		<div><Button size="sm" onclick={onreload}>{t('actions.refresh')}</Button></div>
+		<div><Button flush size="sm" onclick={onreload}>{t('actions.refresh')}</Button></div>
 	{:else if loading}
 		<States kind="loading" />
 	{:else if failed}
@@ -267,7 +267,7 @@
 	{:else if view && view !== 'hidden'}
 		<p role="status">{t(`wazuh_state.status_${view}`)}</p>
 		{#if view === 'link_changed' || view === 'not_linked' || view === 'policy_missing' || view === 'connection_required'}
-			<div><Button size="sm" onclick={onreload}>{t('actions.refresh')}</Button></div>
+			<div><Button flush size="sm" onclick={onreload}>{t('actions.refresh')}</Button></div>
 		{/if}
 	{/if}
 </section>

@@ -22,7 +22,6 @@
 		typeOf
 	} from '#lib/rules/dataguard.ts';
 	import Button from '#lib/ui/Button.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import ChoiceList from '#lib/ui/ChoiceList.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -33,6 +32,7 @@
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import ShowWhen from '#lib/ui/ShowWhen.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
@@ -230,7 +230,7 @@
 			/>
 		</FormSection>
 		<div class="enabled">
-			<Checkbox
+			<Switch
 				label={t('dataguard.enabled')}
 				effect={t('dataguard.enabled_effect')}
 				bind:checked={form.values.enabled}

@@ -295,6 +295,8 @@
     "custom_role_limit": "Palvelimella voi olla enintään {count} mukautettua roolia",
     "custom_roles_not_available": "Mukautetut roolit eivät ole käytettävissä",
     "delivery_not_found": "Toimitusta ei löytynyt.",
+    "device_field_forbidden": "Et voi määritellä näitä kenttiä.",
+    "device_field_values_forbidden": "Et voi asettaa laitekenttien arvoja.",
     "device_id_mismatch": "Laitteen ID ei täsmää",
     "domain_required": "Verkkotunnus vaaditaan",
     "enabled_must_boolean": "enabled-arvon on oltava totuusarvo",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "NeoPBX:n API-tunnukselta puuttuu tarvittava oikeus.",
     "neopbx_forbidden_people": "Henkilöiden haku vaatii myös oikeuden nähdä tilit.",
     "neopbx_incomplete": "Yhteys voi olla päällä vain osoitteen ja API-tunnuksen kanssa.",
-    "neopbx_no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se komennolla neodesk neopbx set tai API:n kautta.",
+    "neopbx_no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se NeoPBX-asetuksissa.",
     "neopbx_number": "Anna puhelinnumero, esimerkiksi +49 30 23125700.",
     "neopbx_off": "NeoPBX-yhteys on pois päältä.",
     "neopbx_query": "Anna number= E.164-muodossa tai q=, jossa on 2–100 merkkiä.",
@@ -521,7 +523,8 @@
     "window_not_running": "Ikkuna ei ole käynnissä",
     "you_cannot_add_one_these_people": "Et voi lisätä yhtä näistä henkilöistä",
     "you_cannot_write_person": "Et voi kirjoittaa tälle henkilölle",
-    "wazuh_pack_nothing_waits": "Mikään sisältöpaketin muutos ei odota lataamista klusterissa."
+    "wazuh_pack_nothing_waits": "Mikään sisältöpaketin muutos ei odota lataamista klusterissa.",
+    "detection_threshold_range": "{field} ei ole sallitulla välillä oleva kokonaisluku."
   },
   "api_tokens": {
     "access": "Käyttö",
@@ -1340,7 +1343,8 @@
     "value_too_late": "kysytty liian myöhään",
     "value_via_console": "verkkokonsoli",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisaatiorooli vaihdettu"
+    "action_org_member_role_changed": "Organisaatiorooli vaihdettu",
+    "action_security_detections_changed": "Epätavallisen toiminnan raja-arvot muutettu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Testataan…",
     "tls_server_name": "Varmenteen nimi",
     "tls_server_name_hint": "Nimi, joka vastaanottajan varmenteessa on oltava. Jos tyhjä: isäntä.",
-    "udp_note": "UDP ei kerro, tuliko viesti perille."
+    "udp_note": "UDP ei kerro, tuliko viesti perille.",
+    "detections_title": "Epätavallinen toiminta",
+    "detections_note": "NeoDesk kertoo ylläpitäjille ja integraatioille, kun jokin näistä tapahtuu. 0 poistaa sen käytöstä.",
+    "detections_role": "Tili käyttää juuri korotettua roolia ajassa",
+    "detections_sweep": "Tili avaa istuntoja näin moneen laitteeseen",
+    "detections_sweep_minutes": "Minuutit, joiden ajalta laitteet lasketaan",
+    "detections_fleet": "Tilin ensimmäinen tehtävä menee vähintään näin moneen laitteeseen",
+    "detections_chain": "Tarkista tarkastuslokin tiivisteketju joka päivä",
+    "unit_minutes": "minuuttia",
+    "unit_devices": "laitetta",
+    "unit_devices_within": "laitetta ajassa"
   },
   "auth": {
     "account_disabled": "Tämä tili on poistettu käytöstä. Ota yhteyttä ylläpitäjään.",
@@ -2059,9 +2073,9 @@
     "logo_image_too_large": "Kuva on liian suuri. Enimmäiskoko on {size}.",
     "logo_image_upload": "Lataa kuva",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Täyttyy, kun lataat tiedoston. Voit myös antaa tämän palvelimen osoitteen, joka alkaa merkillä /, esimerkiksi /uploads/logo.png.",
     "logo_svg_code": "SVG-koodi",
-    "logo_svg_hint": "Liitä SVG-merkintäsi tähän. Tukee kaikkia <svg>-elementtejä poluilla ja tyyleillä.",
+    "logo_svg_hint": "Liitä .svg-tiedoston koodi. Skriptit, linkit muihin osoitteisiin ja upotetut kuvat eivät ole sallittuja.",
     "logo_text": "Logoteksti",
     "logo_text_accent": "Korostusteksti",
     "logo_text_accent_hint": "Logon alla oleva toissijainen teksti (esim. tuotteen nimi tai tunnuslause)",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Uusi tiketti nro {id}: {subject}",
       "unknown_device": "Tuntematon laite",
       "workflow_alert": "Työnkulun hälytys: {subject}",
-      "workflow_message": "Viesti työnkulusta {subject}"
+      "workflow_message": "Viesti työnkulusta {subject}",
+      "security_audit_chain_broken": "Valvontalokin tiivisteketju on rikki",
+      "security_raised_role_used": "{subject} käytti juuri korotettua roolia",
+      "security_session_sweep": "{subject} avasi istuntoja moneen laitteeseen",
+      "security_first_fleet_task": "Käyttäjän {subject} ensimmäinen tehtävä meni moneen laitteeseen"
     },
     "notify": {
       "chat_hint": "Jokainen valittu kanava saa viestin, kun henkilö on odottanut vastausta asetetut minuutit, samaan aikaan kuin sähköposti.",
@@ -3657,7 +3675,9 @@
     "widget_settings_title": "Widgetin asetukset",
     "widget_title": "Otsikko",
     "widget_title_hint": "Jätä tyhjäksi, niin widget käyttää omaa nimeään.",
-    "widget_width": "Leveys"
+    "widget_width": "Leveys",
+    "key_file_unreadable": "Palvelin ei voi lukea avaintiedostoaan .device_vault_key. Tarkista tiedosto ja sen oikeudet ja käynnistä palvelin uudelleen.",
+    "key_file_differs": "Tämän asennuksen palvelimilla on eri .device_vault_key-tiedostot. Säilytä kopio jokaisesta tiedostosta, laita tallennetut salasanasi avaava tiedosto kaikille palvelimille ja käynnistä ne uudelleen."
   },
   "dataguard": {
     "action": "Toiminto",
@@ -5913,7 +5933,10 @@
       "turn_off": "Alla oleva linkki lopettaa kaikki hälytysviestit tähän osoitteeseen, myös nämä turvallisuushälytykset.",
       "turn_off_nolink": "Nämä viestit saa jokainen ylläpitäjän tili, jolla on sähköpostiosoite.",
       "why_admin": "Saat tämän viestin, koska olet palvelimen {server} ylläpitäjä.",
-      "why_alert": "Saat tämän viestin, koska tämä on sähköpostiasetusten hälytysosoite."
+      "why_alert": "Saat tämän viestin, koska tämä on sähköpostiasetusten hälytysosoite.",
+      "detections_heading": "Epätavallinen toiminta",
+      "detections_subject": "Epätavallista toimintaa palvelimella {server}",
+      "detections_lead": "Jos et tiedä, miksi näin kävi, kysy tilin omistajalta ja katso tarkastuslokia."
     },
     "support": {
       "button": "Aloita tukiistunto",
@@ -6400,9 +6423,13 @@
     "users": "Henkilöt"
   },
   "neopbx": {
+    "account_unknown": "Tili {id}",
     "address": "Osoite",
     "address_hint": "NeoPBX-konsolin osoite, esimerkiksi https://pbx.example.com.",
     "address_invalid": "Anna osoite, joka alkaa https:// tai http://.",
+    "call": "Soita",
+    "call_number": "Soita numeroon {number}",
+    "call_started": "Puhelimesi soi. Vastaa, niin puhelu numeroon {number} alkaa.",
     "change": "Muuta",
     "change_title": "Muuta NeoPBX-yhteyttä",
     "connect": "Yhdistä",
@@ -6411,10 +6438,14 @@
     "dismiss": "Piilota tämä puhelu",
     "enabled": "Yhteys on päällä",
     "enabled_hint": "Pois päältä säilyttää asetukset; kukaan ei soita NeoPBX:n kautta eikä näe saapuvia puheluita.",
+    "extension_add": "Lisää tili",
+    "extension_invalid": "Alanumerossa on 1–15 numeroa.",
+    "extension_of": "Käyttäjän {name} alanumero",
+    "extensions": "Alanumerot",
     "failure": {
       "bad_answer": "NeoPBX:n vastausta ei voitu lukea.",
       "forbidden": "NeoPBX:n API-tunnukselta puuttuu tarvittava oikeus.",
-      "no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se komennolla neodesk neopbx set tai API:n kautta.",
+      "no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se NeoPBX-asetuksissa.",
       "off": "NeoPBX-yhteys on pois päältä.",
       "refused": "NeoPBX hylkäsi puhelun. Tarkista numero.",
       "server_failed": "NeoPBX:ssä tapahtui virhe. Yritä myöhemmin uudelleen.",
@@ -6434,7 +6465,7 @@
     "online": "Verkossa",
     "saved": "NeoPBX-yhteys tallennettiin.",
     "section_description": "NeoPBX-puhelinjärjestelmä kysyy tältä konsolilta, kuka soittaa, ja näyttää hänen tietokoneensa; täällä olevat soittavat NeoPBX:n kautta ja näkevät, kuka heille soittaa.",
-    "sheet_description": "Luo NeoPBX:ssä API-tunnus oikeuksilla extension.view, account.view, call.view ja call.control. NeoPBX:n hakupalvelu NeoDesk tarvitsee tämän konsolin vain luku -tunnuksen oikeuksilla device.view ja user.view.",
+    "sheet_description": "Luo NeoPBX:ssä API-tunnus oikeuksilla extension.view, account.view, call.view, device.view, queue.view ja call.control. NeoPBX:n hakupalvelu NeoDesk tarvitsee tämän konsolin vain luku -tunnuksen oikeuksilla device.view ja user.view.",
     "state": "Tila",
     "test": "Testaa",
     "test_ok": "NeoPBX vastasi {ms} ms:ssa ja hyväksyy tunnuksen.",
@@ -7693,7 +7724,6 @@
   },
   "recordings": {
     "add_rule": "Lisää tai muuta sääntö",
-    "add_rule_help": "Saman organisaation, ryhmän tai laitteen sääntö korvaa olemassa olevan. Säilytysaika asetetaan koko palvelimelle ja organisaatioille.",
     "cant_play": "Tallennetta ei voitu ladata.",
     "cant_start": "Istunto on tallennettava, eikä tallennus voi alkaa.",
     "cap": "Kokoraja",
@@ -7805,8 +7835,8 @@
     "rule_saved": "Sääntö on tallennettu. Se koskee tästä lähtien alkavia istuntoja.",
     "rule_scope": "Kohde",
     "rules_default": "Ilman sääntöä: {mode}, säilytetään {days} päivää.",
-    "rules_desc": "Pois: mitään istuntoa ei tallenneta. Pyynnöstä: yhdistävä henkilö saa tallentaa. Aina: jokainen istunto tallennetaan, eikä istunto ala, jos tallennus ei voi alkaa. Laite noudattaa omaa sääntöään, muuten ryhmiensä tiukinta sääntöä, muuten organisaationsa sääntöä, muuten koko palvelimen sääntöä.",
-    "rules_effect": "Koskee tästä lähtien alkavia istuntoja. Organisaation käytännössä tai tietokoneella pois kytketty ”Salli istunnon tallennus” on silti etusijalla.",
+    "rules_desc": "Pyynnöstä: yhdistävä henkilö saa tallentaa. Aina: jokainen istunto tallennetaan, eikä istunto ala, jos tallennus ei voi alkaa.",
+    "rules_effect": "Koskee tästä lähtien alkavia istuntoja.",
     "rules_list": "Säännöt",
     "rules_title": "Kuka tallennetaan",
     "s3_access_key": "Käyttöavain",
@@ -7854,10 +7884,11 @@
     "watch": "Katso tallenne",
     "watermark": "Vesileima",
     "watermark_guest": "Vieras",
-    "watermark_help": "Vesileima päällä: selaimen NeoDesk Viewer näyttää yhdistetyn henkilön nimen, kellonajan ja laitteen tunnuksen kuvan päällä ja tallenteissa, eikä sitä voi piilottaa. Laite noudattaa omaa sääntöään, muuten ryhmiensä sääntöjä (päällä voittaa), muuten organisaationsa, muuten koko palvelimen sääntöä. Ilman sääntöä se on pois.",
+    "watermark_help": "Kun vesileima on päällä, selaimen NeoDesk Viewer näyttää kuvan päällä henkilön nimen, kellonajan ja laitteen tunnuksen.",
     "watermark_inherit": "Vesileima laajemmasta säännöstä",
     "watermark_off": "Vesileima pois",
-    "watermark_on": "Vesileima päällä"
+    "watermark_on": "Vesileima päällä",
+    "rules_docs": "Näin tallennussäännöt toimivat"
   },
   "registrations": {
     "allow_again": "Salli uudelleen",
@@ -9021,7 +9052,9 @@
     "more": "ja {count} muuta",
     "rule_failed_signin": "Toistuvia epäonnistuneita kirjautumisia",
     "rule_join_request": "Liittymispyynnöt",
-    "rule_new_device": "Uudet laitteet"
+    "rule_new_device": "Uudet laitteet",
+    "rule_detection": "Epätavallinen toiminta",
+    "message_detection": "Epätavallinen toiminta ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Kaikki tapahtumat",
@@ -9471,7 +9504,7 @@
       "font_upload_effect": "Fontti tallennetaan palvelimelle heti, kun valitset tiedoston. Ota se käyttöön valitsemalla se yllä.",
       "font_use_default": "Käytä järjestelmän fonttia",
       "identity": "Nimi ja logo",
-      "image_url_help": "Täyttyy, kun lataat tai valitset kuvan. Voit myös antaa tämän palvelimen osoitteen, joka alkaa merkillä /, esimerkiksi /uploads/wallpaper.jpg. Muiden verkkosivustojen kuvat eivät lataudu.",
+      "image_url_help": "Täyttyy, kun lataat tai valitset kuvan. Voit myös antaa tämän palvelimen osoitteen, joka alkaa merkillä /, esimerkiksi /uploads/wallpaper.jpg.",
       "import_effect": "Tuonti korvaa nykyisen ulkoasun heti kaikilta.",
       "library_delete_confirm": "{name} poistetaan tältä palvelimelta. Tätä ei voi perua.",
       "library_delete_title": "Poistetaanko tämä kuva?",
@@ -9638,7 +9671,7 @@
       "warning_plain": "Tämä varmuuskopio sisältää salaisuuksia. Säilytä se turvallisesti äläkä koskaan jaa sitä."
     },
     "brand": {
-      "accent_help": "Painikkeet, linkit ja korostukset konsolissa, sähköposteissa ja sovelluksissa NeoDesk Desktop ja NeoDesk Companion. Tyhjä käyttää NeoDeskin värejä. Lisää värejä on Ulkoasu-välilehdellä.",
+      "accent_help": "Painikkeet, linkit ja korostukset konsolissa, sähköposteissa ja sovelluksissa NeoDesk Desktop ja NeoDesk Companion. Tyhjä käyttää NeoDeskin värejä.",
       "client_accent_differs": "NeoDesk Desktop ja NeoDesk Companion käyttävät yhä väriä {color}, kunnes tallennat korostusvärin tähän.",
       "client_name_differs": "NeoDesk Desktop ja NeoDesk Companion näyttävät yhä nimen ”{name}”, kunnes tallennat nimen tähän.",
       "client_preview": "Asiakassovelluksen esikatselu",
@@ -9921,7 +9954,7 @@
     "inactive_days": "Päiviä ilman kirjautumista",
     "inactive_days_hint": "{min}–{max} päivää.",
     "inactive_days_invalid": "Anna kokonaisluku päivinä väliltä {min}–{max}.",
-    "inactive_hint": "Tili poistetaan käytöstä, kun se ei ole kirjautunut alla annettuun päivien määrään. Henkilö saa sähköpostin {notice} päivää etukäteen. Muokkaa käyttäjää -kohdassa säilytettäviksi merkityt tilit, avoimet kutsut, pro-tilit ja viimeinen pääkäyttäjä jätetään rauhaan.",
+    "inactive_hint": "Tili poistetaan käytöstä, kun se ei ole kirjautunut alla annettuun päivien määrään. Henkilö saa sähköpostin {notice} päivää etukäteen.",
     "inactive_label": "Poista käytöstä tilit, jotka eivät kirjaudu",
     "joining": {
       "approval_title": "Laitteen hyväksyminen",
@@ -10170,7 +10203,7 @@
       "updates_desc": "Tarkista, onko NeoDeskistä uudempaa versiota, ja asenna se."
     },
     "passkey_roles": "Roolit, joiden on käytettävä pääsyavainta",
-    "passkey_roles_hint": "Näiden roolien tilit kirjautuvat pääsyavaimella tai suojausavaimella, jota tietojenkalastelusivustot eivät voi käyttää; todennussovelluksen koodi ei enää kelpaa niille. Ilman avainta ne lisäävät sellaisen seuraavalla kirjautumisella. Kertakirjautumistilit noudattavat palveluntarjoajan sääntöjä.",
+    "passkey_roles_hint": "Nämä tilit kirjautuvat pääsyavaimella tai suojausavaimella; todennussovelluksen koodi ei enää kelpaa. Ilman avainta ne lisäävät sellaisen seuraavalla kirjautumisella.",
     "passkey_roles_invalid": "Valitse roolit luettelosta.",
     "passkey_roles_none": "Ei mitään",
     "passkey_signin": "Kirjautuminen pelkällä pääsyavaimella",
@@ -10383,7 +10416,7 @@
       "recovery_renewed": "Uudet palautuskoodit. Vanhat eivät enää toimi.",
       "recovery_saved": "Olen tallentanut koodit",
       "require_2fa": "Vaadi kaksivaiheinen kirjautuminen",
-      "require_2fa_hint": "Paikallinen tili ilman kaksivaiheista kirjautumista ottaa sen käyttöön heti seuraavan salasanakirjautumisen jälkeen eikä voi sitä ennen tehdä muuta; NeoDesk Desktop ja API hylkäävät sen siihen asti. Hakemisto- ja kertakirjautumistilit jätetään niiden palveluntarjoajalle.",
+      "require_2fa_hint": "Paikallinen tili ilman kaksivaiheista kirjautumista ottaa sen käyttöön heti seuraavan salasanakirjautumisen jälkeen eikä voi sitä ennen tehdä muuta.",
       "sessions_any": "Tili voi olla kirjautuneena samaan aikaan millä tahansa määrällä selaimia ja laitteita.",
       "sessions_up_to": "Tili voi olla kirjautuneena samaan aikaan enintään {max} selaimella ja laitteella.",
       "single_session": "Yksi istunto tiliä kohden",
@@ -10540,7 +10573,8 @@
       "tools_missing": "Ei asennettu",
       "tools_ready": "Voidaan koota täällä",
       "tools_system": "Asennettu palvelimelle"
-    }
+    },
+    "inactive_docs": "Tilit, joita tämä ei koske"
   },
   "settings_ui": {
     "changed": "Muutettu, ei tallennettu",
@@ -12118,6 +12152,7 @@
     "password_reset_success": "Salasanan palautus onnistui",
     "password_too_short": "Salasanassa on oltava vähintään 8 merkkiä",
     "password_weak_hint": "Liian heikko tallennettavaksi. Käytä vähintään 8 merkkiä ja sekoita isoja ja pieniä kirjaimia, numeroita ja symboleita.",
+    "phone": "Puhelin",
     "pro_strategy_hint": "Valinnainen. Käyttää tälle käyttäjälle RustDesk Pro -asiakkaan asetuksia. Rooli ei muutu.",
     "pro_strategy_label": "RustDesk Pro -strategia",
     "pro_strategy_none": "Ei mitään",
@@ -13283,6 +13318,10 @@
     "test_title": "Testi: {name}",
     "title": "Webhookit",
     "url": "Osoite",
-    "url_hint": "Minne tapahtumat lähetetään, esimerkiksi https://hooks.example.com/neodesk. Oman verkkosi osoitteet toimivat; loopback- ja pilven metatieto-osoitteet hylätään."
+    "url_hint": "Minne tapahtumat lähetetään, esimerkiksi https://hooks.example.com/neodesk. Oman verkkosi osoitteet toimivat; loopback- ja pilven metatieto-osoitteet hylätään.",
+    "event_security_raised_role_used": "Juuri korotettua roolia käytetty",
+    "event_security_session_sweep": "Istuntoja moneen laitteeseen lyhyessä ajassa",
+    "event_security_first_fleet_task": "Ensimmäinen tehtävä monella laitteella",
+    "event_security_audit_chain_broken": "Valvontalokin tiivisteketju on rikki"
   }
 }

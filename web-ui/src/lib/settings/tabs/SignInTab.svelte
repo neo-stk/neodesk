@@ -59,6 +59,7 @@
 	import SettingsBody from '#lib/ui/settings/SettingsBody.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 	import { SettingsDraft, saveAndConfirm, type Change } from '#lib/ui/settings/draft.svelte.ts';
+	import { DOCS_URL } from '#lib/util/links.ts';
 	import { partsWithChanges, saveInParts } from '../general.ts';
 	import { sessionProblems } from '../signin.ts';
 	import { passkeyRoles } from '../signin-roles.ts';
@@ -619,6 +620,12 @@
 								oninput={(e) => draft.set('inactive_days', days(e))}
 							/>
 						{/snippet}
+						<a
+							class="inactive-docs"
+							href={`${DOCS_URL}/people/users-and-roles#accounts-nobody-uses`}
+							target="_blank"
+							rel="noopener noreferrer">{tf('settings.inactive_docs', 'Accounts this leaves alone')}</a
+						>
 					</SettingRow>
 				</ShowWhen>
 			</SettingsGroup>
@@ -684,6 +691,9 @@
 {/if}
 
 <style>
+	.inactive-docs {
+		font-size: var(--text-sm);
+	}
 	/* Rows that show for one choice sit in the list like the others */
 	:global(.show-when.setting-rows-when) {
 		gap: 0;

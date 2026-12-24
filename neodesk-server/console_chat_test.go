@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/signal"
@@ -38,7 +39,7 @@ func TestAServerWithoutConsoleHasNoChat(t *testing.T) {
 		t.Errorf("before the console starts: %d, want 503", status)
 	}
 	stop, err := startConsole(context.Background(), config.DefaultConfig(), database, apiSrv, nil, nil,
-		func(signal.ControllerFeatures) {}, func(http.Handler) {}, func() {}, nil)
+		func(signal.ControllerFeatures) {}, func(http.Handler) {}, console.ClientSockets{}, func() {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

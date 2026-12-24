@@ -8,7 +8,7 @@
 	$effect(() => () => copier.dispose());
 </script>
 
-<div class="copy-block">
+<div>
 	<pre translate="no"><code>{value}</code></pre>
 	<Button size="sm" flush onclick={() => void copier.copy(value)}
 		>{t('common.copy_value', { value: label })}</Button
@@ -16,9 +16,6 @@
 </div>
 
 <style>
-	.copy-block {
-		--flush-start-gutter: calc(var(--control-pad-x-sm) + 1px);
-	}
 	pre {
 		margin: 0 0 var(--space-2);
 		padding: var(--space-3);

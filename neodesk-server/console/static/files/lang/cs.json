@@ -289,6 +289,8 @@
     "custom_role_limit": "Server může mít nejvýše {count} vlastních rolí",
     "custom_roles_not_available": "Vlastní role nejsou k dispozici",
     "delivery_not_found": "Doručení nebylo nalezeno.",
+    "device_field_forbidden": "Tato pole nemůžete definovat.",
+    "device_field_values_forbidden": "Hodnoty polí zařízení nemůžete nastavovat.",
     "device_id_mismatch": "ID zařízení nesouhlasí",
     "domain_required": "Doména je povinná",
     "enabled_must_boolean": "enabled musí být logická hodnota",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "Tokenu API NeoPBX chybí potřebné oprávnění.",
     "neopbx_forbidden_people": "Vyhledávání osob vyžaduje také oprávnění zobrazit účty.",
     "neopbx_incomplete": "Propojení lze zapnout jen s adresou a tokenem API.",
-    "neopbx_no_extension": "NeoPBX nemá pro váš účet žádnou linku. Požádejte správce, aby ji nastavil příkazem neodesk neopbx set nebo přes API.",
+    "neopbx_no_extension": "NeoPBX nemá pro váš účet žádnou linku. Požádejte správce, aby ji nastavil v nastavení NeoPBX.",
     "neopbx_number": "Zadejte telefonní číslo, například +49 30 23125700.",
     "neopbx_off": "Propojení s NeoPBX je vypnuté.",
     "neopbx_query": "Zadejte number= ve formátu E.164 nebo q= se 2 až 100 znaky.",
@@ -515,7 +517,8 @@
     "window_not_running": "Okno neběží",
     "you_cannot_add_one_these_people": "Jednu z těchto osob nemůžeš přidat",
     "you_cannot_write_person": "Této osobě nemůžeš psát",
-    "wazuh_pack_nothing_waits": "Na načtení v clusteru nečeká žádná změna balíčku obsahu."
+    "wazuh_pack_nothing_waits": "Na načtení v clusteru nečeká žádná změna balíčku obsahu.",
+    "detection_threshold_range": "{field} není celé číslo v povoleném rozsahu."
   },
   "api_tokens": {
     "access": "Přístup",
@@ -1342,7 +1345,8 @@
     "value_too_late": "dotaz přišel pozdě",
     "value_via_console": "webová konzole",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Role v organizaci změněna"
+    "action_org_member_role_changed": "Role v organizaci změněna",
+    "action_security_detections_changed": "Prahy neobvyklé aktivity změněny"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",
@@ -1499,7 +1503,17 @@
     "testing": "Testování…",
     "tls_server_name": "Název v certifikátu",
     "tls_server_name_hint": "Název, který musí obsahovat certifikát příjemce. Pokud je prázdné: hostitel.",
-    "udp_note": "UDP nepozná, zda zpráva dorazila."
+    "udp_note": "UDP nepozná, zda zpráva dorazila.",
+    "detections_title": "Neobvyklá aktivita",
+    "detections_note": "NeoDesk dá vědět správcům a integracím, když se něco z toho stane. 0 položku vypne.",
+    "detections_role": "Účet použije právě zvýšenou roli do",
+    "detections_sweep": "Účet otevře relace k",
+    "detections_sweep_minutes": "Minuty, během kterých se zařízení počítají",
+    "detections_fleet": "První úloha účtu jde alespoň na",
+    "detections_chain": "Každý den kontrolovat řetězec hashů auditního protokolu",
+    "unit_minutes": "min",
+    "unit_devices": "zařízení",
+    "unit_devices_within": "zařízením během"
   },
   "auth": {
     "account_disabled": "Tento účet je zakázaný. Obraťte se na správce.",
@@ -2064,9 +2078,9 @@
     "logo_image_too_large": "Obrázek je příliš velký. Maximální velikost je {size}.",
     "logo_image_upload": "Nahrát obrázek",
     "logo_image_url": "Data / URL obrázku",
-    "logo_image_url_hint": "Automaticky se vyplní po nahrání souboru, nebo vložte URL ručně.",
+    "logo_image_url_hint": "Vyplní se, když nahrajete soubor. Můžete také zadat adresu na tomto serveru začínající /, například /uploads/logo.png.",
     "logo_svg_code": "SVG kód",
-    "logo_svg_hint": "Sem vložte SVG značky. Podporuje celé prvky <svg> včetně cest a stylů.",
+    "logo_svg_hint": "Vložte kód souboru .svg. Skripty, odkazy na jiné adresy a vložené obrázky nejsou povoleny.",
     "logo_text": "Text loga",
     "logo_text_accent": "Doplňkový text",
     "logo_text_accent_hint": "Vedlejší text pod logem (např. název produktu nebo slogan)",
@@ -2307,7 +2321,11 @@
       "ticket_created": "Nový tiket č. {id}: {subject}",
       "unknown_device": "Neznámé zařízení",
       "workflow_alert": "Upozornění pracovního postupu: {subject}",
-      "workflow_message": "Zpráva z pracovního postupu {subject}"
+      "workflow_message": "Zpráva z pracovního postupu {subject}",
+      "security_audit_chain_broken": "Řetězec hashů auditního protokolu je porušený",
+      "security_raised_role_used": "{subject}: použita právě zvýšená role",
+      "security_session_sweep": "{subject}: otevřeny relace k mnoha zařízením",
+      "security_first_fleet_task": "První úloha od {subject} šla na mnoho zařízení"
     },
     "notify": {
       "chat_hint": "Každý zaškrtnutý kanál dostane zprávu, když člověk čeká nastavené minuty na odpověď, ve stejnou chvíli jako e-mail.",
@@ -3670,7 +3688,9 @@
     "widget_settings_title": "Nastavení widgetu",
     "widget_title": "Název",
     "widget_title_hint": "Ponechte prázdné pro vlastní název widgetu.",
-    "widget_width": "Šířka"
+    "widget_width": "Šířka",
+    "key_file_unreadable": "Server nemůže přečíst soubor s klíčem .device_vault_key. Zkontrolujte soubor a jeho oprávnění a restartujte server.",
+    "key_file_differs": "Servery této instalace mají různé soubory .device_vault_key. Uschovejte si kopii každého souboru, ten, který otevře uložená hesla, dejte na všechny servery a restartujte je."
   },
   "dataguard": {
     "action": "Akce",
@@ -5932,7 +5952,10 @@
       "turn_off": "Odkaz níže vypne všechny e-maily s upozorněním na tuto adresu, včetně těchto bezpečnostních upozornění.",
       "turn_off_nolink": "Tyto e-maily dostává každý účet správce, který má e-mailovou adresu.",
       "why_admin": "Tento e-mail dostáváte, protože jste správcem serveru {server}.",
-      "why_alert": "Tento e-mail dostáváte, protože je to adresa pro upozornění v nastavení e-mailu."
+      "why_alert": "Tento e-mail dostáváte, protože je to adresa pro upozornění v nastavení e-mailu.",
+      "detections_heading": "Neobvyklá aktivita",
+      "detections_subject": "Neobvyklá aktivita na {server}",
+      "detections_lead": "Pokud nevíte, proč se to stalo, zeptejte se osoby, které účet patří, a podívejte se do auditního protokolu."
     },
     "support": {
       "button": "Zahájit relaci podpory",
@@ -6423,9 +6446,13 @@
     "users": "Lidé"
   },
   "neopbx": {
+    "account_unknown": "Účet {id}",
     "address": "Adresa",
     "address_hint": "Adresa konzole NeoPBX, například https://pbx.example.com.",
     "address_invalid": "Zadejte adresu začínající https:// nebo http://.",
+    "call": "Zavolat",
+    "call_number": "Zavolat na {number}",
+    "call_started": "Váš telefon zvoní. Zvedněte ho a zavoláte na {number}.",
     "change": "Změnit",
     "change_title": "Změnit propojení s NeoPBX",
     "connect": "Připojit",
@@ -6434,10 +6461,14 @@
     "dismiss": "Skrýt tento hovor",
     "enabled": "Propojení je zapnuté",
     "enabled_hint": "Vypnutí zachová nastavení; nikdo nevolá přes NeoPBX ani nevidí příchozí hovory.",
+    "extension_add": "Přidat účet",
+    "extension_invalid": "Linka má 1 až 15 číslic.",
+    "extension_of": "Linka účtu {name}",
+    "extensions": "Linky",
     "failure": {
       "bad_answer": "Odpověď NeoPBX nelze přečíst.",
       "forbidden": "Tokenu API NeoPBX chybí potřebné oprávnění.",
-      "no_extension": "NeoPBX nemá pro váš účet žádnou linku. Požádejte správce, aby ji nastavil příkazem neodesk neopbx set nebo přes API.",
+      "no_extension": "NeoPBX nemá pro váš účet žádnou linku. Požádejte správce, aby ji nastavil v nastavení NeoPBX.",
       "off": "Propojení s NeoPBX je vypnuté.",
       "refused": "NeoPBX hovor odmítl. Zkontrolujte číslo.",
       "server_failed": "V NeoPBX došlo k chybě. Zkuste to později.",
@@ -6457,7 +6488,7 @@
     "online": "Online",
     "saved": "Propojení s NeoPBX bylo uloženo.",
     "section_description": "Telefonní ústředna NeoPBX se ptá této konzole, kdo volá, a ukazuje jeho počítače; lidé zde volají přes NeoPBX a vidí, kdo jim volá.",
-    "sheet_description": "V NeoPBX vytvořte token API s oprávněními extension.view, account.view, call.view a call.control. Poskytovatel vyhledávání NeoDesk v NeoPBX potřebuje token této konzole jen pro čtení s device.view a user.view.",
+    "sheet_description": "V NeoPBX vytvořte token API s oprávněními extension.view, account.view, call.view, device.view, queue.view a call.control. Poskytovatel vyhledávání NeoDesk v NeoPBX potřebuje token této konzole jen pro čtení s device.view a user.view.",
     "state": "Stav",
     "test": "Otestovat",
     "test_ok": "NeoPBX odpověděl za {ms} ms a přijímá token.",
@@ -7725,7 +7756,6 @@
   },
   "recordings": {
     "add_rule": "Přidat nebo změnit pravidlo",
-    "add_rule_help": "Pravidlo pro stejnou organizaci, skupinu nebo zařízení nahradí stávající. Doba uchování se nastavuje pro celý server a pro organizace.",
     "cant_play": "Tuto nahrávku se nepodařilo načíst.",
     "cant_start": "Relace musí být nahrávána a nahrávání nemůže začít.",
     "cap": "Limit velikosti",
@@ -7837,8 +7867,8 @@
     "rule_saved": "Pravidlo je uloženo. Platí pro relace, které začnou od teď.",
     "rule_scope": "Pro",
     "rules_default": "Bez pravidla: {mode}, uchováno {days} dní.",
-    "rules_desc": "Vypnuto: žádná relace se nenahrává. Na vyžádání: kdo se připojí, smí nahrávat. Vždy: každá relace se nahrává a relace nezačne, pokud její nahrávání nemůže začít. Zařízení se řídí vlastním pravidlem, jinak nejpřísnějším pravidlem svých skupin, jinak pravidlem své organizace, jinak celého serveru.",
-    "rules_effect": "Platí pro relace, které začnou od teď. Vypnuté „Povolit nahrávání relace“ v zásadách organizace nebo na počítači má stále přednost.",
+    "rules_desc": "Na vyžádání: kdo se připojí, smí nahrávat. Vždy: každá relace se nahrává a relace nezačne, pokud její nahrávání nemůže začít.",
+    "rules_effect": "Platí pro relace, které začnou od teď.",
     "rules_list": "Pravidla",
     "rules_title": "Kdo se nahrává",
     "s3_access_key": "Přístupový klíč",
@@ -7886,10 +7916,11 @@
     "watch": "Přehrát nahrávku",
     "watermark": "Vodoznak",
     "watermark_guest": "Host",
-    "watermark_help": "Vodoznak zapnutý: NeoDesk Viewer v prohlížeči zobrazí jméno připojené osoby, čas a ID zařízení přes obraz i v nahrávkách a nelze ho skrýt. Zařízení se řídí svým pravidlem, jinak pravidly svých skupin (zapnuto vyhrává), jinak své organizace, jinak celého serveru. Bez pravidla je vypnutý.",
+    "watermark_help": "Se zapnutým vodoznakem zobrazí NeoDesk Viewer v prohlížeči přes obraz jméno připojené osoby, čas a ID zařízení.",
     "watermark_inherit": "Vodoznak podle širšího pravidla",
     "watermark_off": "Vodoznak vypnutý",
-    "watermark_on": "Vodoznak zapnutý"
+    "watermark_on": "Vodoznak zapnutý",
+    "rules_docs": "Jak fungují pravidla nahrávání"
   },
   "registrations": {
     "allow_again": "Znovu povolit",
@@ -9056,7 +9087,9 @@
     "more": "a dalších {count}",
     "rule_failed_signin": "Opakovaná neúspěšná přihlášení",
     "rule_join_request": "Žádosti o připojení",
-    "rule_new_device": "Nová zařízení"
+    "rule_new_device": "Nová zařízení",
+    "rule_detection": "Neobvyklá aktivita",
+    "message_detection": "Neobvyklá aktivita ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Všechny události",
@@ -9506,7 +9539,7 @@
       "font_upload_effect": "Písmo se uloží na server, jakmile vyberete soubor. Chcete-li ho použít, vyberte ho výše.",
       "font_use_default": "Použít systémové písmo",
       "identity": "Název a logo",
-      "image_url_help": "Vyplní se, když nahrajete nebo vyberete obrázek. Můžete také zadat adresu na tomto serveru začínající /, například /uploads/wallpaper.jpg. Obrázky z jiných webů se nenačtou.",
+      "image_url_help": "Vyplní se, když nahrajete nebo vyberete obrázek. Můžete také zadat adresu na tomto serveru začínající /, například /uploads/wallpaper.jpg.",
       "import_effect": "Importem se aktuální vzhled ihned nahradí pro všechny.",
       "library_delete_confirm": "{name} bude z tohoto serveru smazán. Tuto akci nelze vrátit.",
       "library_delete_title": "Smazat tento obrázek?",
@@ -9673,7 +9706,7 @@
       "warning_plain": "Tato záloha obsahuje tajné údaje. Uložte ji bezpečně a nikdy ji nesdílejte."
     },
     "brand": {
-      "accent_help": "Tlačítka, odkazy a zvýraznění v konzoli, e-mailech a aplikacích NeoDesk Desktop a NeoDesk Companion. Prázdné: barvy NeoDesk. Další barvy jsou na kartě Vzhled.",
+      "accent_help": "Tlačítka, odkazy a zvýraznění v konzoli, e-mailech a aplikacích NeoDesk Desktop a NeoDesk Companion. Prázdné: barvy NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop a NeoDesk Companion stále používají {color}, dokud zde neuložíte barvu zvýraznění.",
       "client_name_differs": "NeoDesk Desktop a NeoDesk Companion stále zobrazují „{name}“, dokud zde neuložíte název.",
       "client_preview": "Náhled klientské aplikace",
@@ -9956,7 +9989,7 @@
     "inactive_days": "Dny bez přihlášení",
     "inactive_days_hint": "Od {min} do {max} dní.",
     "inactive_days_invalid": "Zadejte celé číslo dní od {min} do {max}.",
-    "inactive_hint": "Účet, který se nepřihlásil po níže uvedený počet dní, se zakáže. Osoba dostane e-mail {notice} dní předem. Účty ponechané v Upravit uživatele, otevřené pozvánky, účty pro a poslední Super administrátor zůstanou beze změny.",
+    "inactive_hint": "Účet, který se nepřihlásil po níže uvedený počet dní, se zakáže. Osoba dostane e-mail {notice} dní předem.",
     "inactive_label": "Zakázat účty, které se nepřihlašují",
     "joining": {
       "approval_title": "Schválení zařízení",
@@ -10205,7 +10238,7 @@
       "updates_desc": "Vyhledat novější verzi NeoDesk a nainstalovat ji."
     },
     "passkey_roles": "Role, které musí použít přístupový klíč",
-    "passkey_roles_hint": "Účty těchto rolí se přihlašují přístupovým nebo bezpečnostním klíčem, který phishingové stránky nemohou použít; kód z ověřovací aplikace se jim už nepočítá. Kdo žádný nemá, přidá ho při dalším přihlášení. Účty jednotného přihlášení se řídí pravidly poskytovatele.",
+    "passkey_roles_hint": "Tyto účty se přihlašují přístupovým nebo bezpečnostním klíčem; kód z ověřovací aplikace se už nepočítá. Kdo žádný nemá, přidá ho při dalším přihlášení.",
     "passkey_roles_invalid": "Vyberte role ze seznamu.",
     "passkey_roles_none": "Žádné",
     "passkey_signin": "Přihlášení jen přístupovým klíčem",
@@ -10418,7 +10451,7 @@
       "recovery_renewed": "Nové záložní kódy. Staré už nefungují.",
       "recovery_saved": "Kódy jsem si uložil(a)",
       "require_2fa": "Vyžadovat dvoufázové přihlášení",
-      "require_2fa_hint": "Místní účet bez dvoufázového přihlášení si ho nastaví hned po dalším přihlášení heslem a do té doby nemůže dělat nic jiného; NeoDesk Desktop a API ho do té doby odmítají. Účty z adresáře a jednotného přihlášení řídí jejich poskytovatel.",
+      "require_2fa_hint": "Místní účet bez dvoufázového přihlášení si ho nastaví hned po dalším přihlášení heslem a do té doby nemůže dělat nic jiného.",
       "sessions_any": "Účet může být současně přihlášen na libovolném počtu prohlížečů a zařízení.",
       "sessions_up_to": "Účet může být současně přihlášen nejvýše na {max} prohlížečích a zařízeních.",
       "single_session": "Jedna relace na účet",
@@ -10575,7 +10608,8 @@
       "tools_missing": "Nenainstalováno",
       "tools_ready": "Lze sestavit zde",
       "tools_system": "Nainstalováno na serveru"
-    }
+    },
+    "inactive_docs": "Účty, kterých se to netýká"
   },
   "settings_ui": {
     "changed": "Změněno, neuloženo",
@@ -12175,6 +12209,7 @@
     "password_reset_success": "Heslo bylo úspěšně resetováno",
     "password_too_short": "Heslo musí mít alespoň 8 znaků",
     "password_weak_hint": "Příliš slabé pro uložení. Použijte alespoň 8 znaků a kombinujte velká a malá písmena, číslice a symboly.",
+    "phone": "Telefon",
     "pro_strategy_hint": "Nepovinné. Použije pro tohoto uživatele nastavení klienta RustDesk Pro. Roli nemění.",
     "pro_strategy_label": "Strategie RustDesk Pro",
     "pro_strategy_none": "Žádná",
@@ -13351,6 +13386,10 @@
     "test_title": "Test: {name}",
     "title": "Webhooky",
     "url": "Adresa",
-    "url_hint": "Kam události půjdou, například https://hooks.example.com/neodesk. Adresy ve vaší síti fungují; adresy loopback a cloudových metadat se odmítají."
+    "url_hint": "Kam události půjdou, například https://hooks.example.com/neodesk. Adresy ve vaší síti fungují; adresy loopback a cloudových metadat se odmítají.",
+    "event_security_raised_role_used": "Použita právě zvýšená role",
+    "event_security_session_sweep": "Relace k mnoha zařízením v krátké době",
+    "event_security_first_fleet_task": "První úloha na mnoha zařízeních",
+    "event_security_audit_chain_broken": "Řetězec hashů auditního protokolu je porušený"
   }
 }

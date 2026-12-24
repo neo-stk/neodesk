@@ -176,7 +176,7 @@
 					})}
 				/>
 				<div>
-					<Button size="sm" class="cancel-link" busy={cancelling} onclick={() => void cancelLink()}
+					<Button flush size="sm" class="cancel-link" busy={cancelling} onclick={() => void cancelLink()}
 						>{t('users.reset_cancel')}</Button
 					>
 				</div>

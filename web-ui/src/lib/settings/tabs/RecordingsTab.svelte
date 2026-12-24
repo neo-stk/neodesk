@@ -50,6 +50,7 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
+	import { DOCS_URL } from '#lib/util/links.ts';
 
 	const canManage = can('recording.manage');
 	const canConfig = can('server.config');
@@ -332,13 +333,19 @@
 				title={tf('recordings.rules_title', 'Who is recorded')}
 				description={tf(
 					'recordings.rules_desc',
-					'Off: no session is recorded. On request: the person who connects may record. Always: every session is recorded, and a session does not start when its recording cannot. A device follows its own rule, else the strictest rule of its groups, else its organization, else the whole server.'
+					'On request: the person who connects may record. Always: every session is recorded, and a session does not start when its recording cannot.'
 				)}
-				consequence={tf(
-					'recordings.rules_effect',
-					'Applies to sessions that start from now on. "Allow session recording" off in the organization policy, or on the computer, still wins.'
-				)}
+				consequence={tf('recordings.rules_effect', 'Applies to sessions that start from now on.')}
 			>
+				{#snippet note()}
+					<p class="rules-docs">
+						<a
+							href={`${DOCS_URL}/console/settings/recordings#who-is-recorded`}
+							target="_blank"
+							rel="noopener noreferrer">{tf('recordings.rules_docs', 'How recording rules work')}</a
+						>
+					</p>
+				{/snippet}
 				<SettingRow
 					id="rec-rules-list"
 					label={tf('recordings.rules_list', 'Rules')}
@@ -396,14 +403,9 @@
 					id="rec-rule-add"
 					label={tf('recordings.add_rule', 'Add or change a rule')}
 					help={tf(
-						'recordings.add_rule_help',
-						'A rule for the same organization, group or device replaces the one there. Retention is set for the whole server and for organizations.'
-					) +
-						' ' +
-						tf(
-							'recordings.watermark_help',
-							"Watermark on: NeoDesk Viewer in the browser shows the name of the person connected, the time and the device ID over the picture and in its recordings, and they can't hide it. A device follows its own rule, else its groups (on wins), else its organization, else the whole server. Without a rule it is off."
-						)}
+						'recordings.watermark_help',
+						"With the watermark on, NeoDesk Viewer in the browser shows the person's name, the time and the device ID over the picture."
+					)}
 					group
 				>
 					{#snippet control(f)}
@@ -751,6 +753,10 @@
 {/if}
 
 <style>
+	.rules-docs {
+		margin: 0;
+		font-size: var(--text-sm);
+	}
 	.rules {
 		list-style: none;
 		margin: 0;

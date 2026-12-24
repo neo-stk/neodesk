@@ -1,7 +1,7 @@
 <!--
   One user (/users/<id>): everything about one account on one page. The
   main column has the profile (display name, email with a change that
-  waits, language, time zone, picture), the role and what it allows in
+  waits, phone number with a call button (NeoPBX link), language, time zone, picture), the role and what it allows in
   plain sentences (its permissions in effect, overrides included), the
   devices it reaches and how, its sign-in (method, two-factor sign-in,
   lock, a new password due, a reset link or an invite that waits, the end
@@ -41,6 +41,7 @@
 	import { formatDate, formatDateTime } from '#lib/i18n/format.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import CallButton from '#lib/neopbx/CallButton.svelte';
 	import SessionsRows from '#lib/people/SessionsRows.svelte';
 	import SessionsSheet from '#lib/people/SessionsSheet.svelte';
 	import UserActionMenuItems from '#lib/people/UserActionMenuItems.svelte';
@@ -396,6 +397,9 @@
 				label={t('users.email_pending', { email: user.email_pending.email })}
 			/></span
 		>{/if}{/snippet}
+{#snippet phoneValue()}{#if user}<span class="phone"
+			><span dir="ltr">{user.phone}</span>{#if !self}<CallButton number={user.phone} />{/if}</span
+		>{/if}{/snippet}
 {#snippet lastValue()}<Time value={user?.last_login} empty={t('users.never')} />{/snippet}
 {#snippet createdValue()}<Time value={user?.created_at} relative={false} kind="date" />{/snippet}
 
@@ -412,7 +416,7 @@
 				onretry={loadError.status === 404 || loadError.status === 400 ? undefined : () => void loadAll()}
 			/>
 			{#if loadError.status === 404 || loadError.status === 400}
-				<p><Button onclick={backToList}>{t('users.page_back')}</Button></p>
+				<p><Button flush onclick={backToList}>{t('users.page_back')}</Button></p>
 			{/if}
 		{:else if !user}
 			<div class="page-head"><h1>{t('users.page_title')}</h1></div>
@@ -467,6 +471,7 @@
 								{ label: t('users.display_name'), value: name },
 								{ label: t('users.username'), value: u.username },
 								{ label: t('users.email'), value: emailValue },
+								...(u.phone ? [{ label: t('users.phone'), value: phoneValue }] : []),
 								{ label: t('settings.language'), value: languageName },
 								{ label: t('users.time_zone'), value: u.time_zone, empty: t('users.time_zone_none') },
 								{ label: t('users.last_login'), value: lastValue },
@@ -687,7 +692,7 @@
 									<h3>{t(g.label)}</h3>
 									<div class="action-list">
 										{#each g.actions as a (a.id)}
-											<Button class={a.cls} icon={a.icon} onclick={() => void act(a.id)}
+											<Button flush class={a.cls} icon={a.icon} onclick={() => void act(a.id)}
 												>{actionLabel(a, t, (k) => t(k))}</Button
 											>
 										{/each}
@@ -790,6 +795,12 @@
 {/if}
 
 <style>
+	.phone {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 var(--space-3);
+	}
 	.user-page :global(.user-danger) {
 		max-width: var(--measure);
 	}

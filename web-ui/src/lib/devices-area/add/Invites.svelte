@@ -401,7 +401,7 @@
 						: t('onboard.guide.finished_plain')}
 				</p>
 				<div class="form-actions">
-					<Button onclick={another}>{t('onboard.invite.another')}</Button>
+					<Button flush onclick={another}>{t('onboard.invite.another')}</Button>
 				</div>
 			{:else if made}
 				{#if refused && refused.reason === 'key_changed'}
@@ -431,7 +431,7 @@
 					onmail={mail}
 				/>
 				<div class="form-actions">
-					<Button onclick={another}>{t('onboard.invite.another')}</Button>
+					<Button flush onclick={another}>{t('onboard.invite.another')}</Button>
 				</div>
 			{:else}
 				<form class="invite-form" onsubmit={create} novalidate>
@@ -580,7 +580,7 @@
 							{/snippet}
 						</Field>
 						<div class="form-actions">
-							<Button icon="add" onclick={() => (creatingTokenDialog = true)}>
+							<Button flush icon="add" onclick={() => (creatingTokenDialog = true)}>
 								{t('silent_install.create_rollout')}
 							</Button>
 						</div>
@@ -600,7 +600,7 @@
 	<section class="section bottom-bar" aria-label={t('portal.self_service_title')}>
 		<div class="bar-links">
 			{#if canApprove}
-				<Button icon="pin" href={link('/devices/add?tab=tokens&pair=1')}>
+				<Button flush icon="pin" href={link('/devices/add?tab=tokens&pair=1')}>
 					{t('devices_add.pair_existing_companion')}
 				</Button>
 			{/if}

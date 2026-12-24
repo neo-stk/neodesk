@@ -22,6 +22,7 @@ The code:
 | `neodesk-server/console/routes/neopbx` | The routes |
 | `web-ui/src/lib/integrations/neopbx` | Settings › Mail and notifications › Notification channels, NeoPBX |
 | `web-ui/src/lib/neopbx/IncomingCalls.svelte` | The incoming call notice |
+| `web-ui/src/lib/neopbx/CallButton.svelte` | The call button beside a phone number |
 
 ## Routes and commands
 
@@ -60,8 +61,9 @@ A person calls from their extension and sees the calls that ring there. NeoPBX's
 link holds `call.control` and `call.view` for every department, so the extension NeoDesk gives
 an account decides what that account may do at NeoPBX.
 
-A person's extension is the one set for their account in `extensions` (`neodesk neopbx set
---data '{"extensions":{"12":"201"}}'`). Only someone with server.config sets this list. The
+A person's extension is the one set for their account in `extensions`: under **Extensions** in the
+NeoPBX sheet, or with `neodesk neopbx set --data '{"extensions":{"12":"201"}}'`, which replaces the
+whole list. Only someone with server.config sets this list. The
 console remembers an extension for five minutes; every save of the settings forgets them.
 
 With `match_email` on (`neodesk neopbx set --match-email true`, or the box in the sheet), an
@@ -112,16 +114,34 @@ The lookup token only reads. Click to call refuses every API token without full 
 code `token_not_full`), so whoever holds the lookup token, such as an admin of NeoPBX, can't
 start calls through this console.
 
+## Phone numbers
+
+A person's page (People, then the person) shows their phone number, and **Edit profile** changes it
+(`PUT /api/users/{id}/profile`, `neodesk users set-profile 12 --phone "+49 30 23125700"`,
+user.edit). Next to it is **Call** when the link is on, the signed-in person has an extension
+(`/me`) and the number is one NeoPBX can be asked to call. The audit log says that a phone number
+changed, not the number.
+
 ## Incoming calls
 
-`GET /api/integrations/neopbx/incoming` answers the calls that ring at the person's phones now, read
-from NeoPBX's live call state (`GET /api/call-control/state`): the ringing devices of a call, by the
-extension each belongs to, or the extension the call was sent to. So a call to a ring group, a voice
-menu or a call flow shows too. A call that starts at the person's own extension (click to call rings
-their phone first) does not. The state names no phones for a call that waits in a queue; while one
-waits, the console reads the queues with ringing agents (`GET /api/queues`,
-`GET /api/queues/{id}/live`) and matches their callers by number. The console reads it at most
-every two seconds for everyone and shares the answer. The web app asks once whether the link is on
+`GET /api/integrations/neopbx/incoming` answers the calls that ring at the person's phones now: the
+ringing devices of a call, by the extension each belongs to, or the extension the call was sent to.
+So a call to a ring group, a voice menu or a call flow shows too. A call that starts at the person's
+own extension (click to call rings their phone first) does not.
+
+The calls come from NeoPBX's events socket (`GET /ws/api-events`, opened with the link's token
+through the same address guard). The console opens it when someone asks for their calls and closes
+it two minutes after the last one asked. It reads the live state (`GET /api/call-control/state`) once
+the socket is open, again when NeoPBX says it left events out, and every minute. Without the socket
+(an older NeoPBX, a dropped connection) it reads that state at most every two seconds for everyone
+and shares the answer. It tries the socket again after 5 seconds, then at growing intervals up to ten
+minutes, and at once after a save of the settings.
+
+Neither names the phones for a call that waits in a queue. While one waits, the console asks at most
+every two seconds for the queues with ringing agents (`GET /api/queues`,
+`GET /api/queues/{id}/live`) and matches their callers by number.
+
+The web app asks once whether the link is on
 for the person (`/me`) and then every three seconds while the tab is shown. The people of a call
 come only for an account with `user.view` and `device.view`.
 
@@ -144,8 +164,5 @@ console's contacts route. A test with both real servers is open (neo-stk/neopbx#
 
 ## Not built yet
 
-- Phone numbers on the people pages with a call button: the console does not show account phone
-  numbers yet, and organization users have no phone number field. Click to call works through
-  the API and the command line.
-- Setting extensions per account in the web app: `neodesk neopbx set --data` sets them.
-- Incoming calls through NeoPBX's webhooks or its events socket instead of reading the state.
+- Organization users that sign in only to the client have no phone number field. The members of an
+  organization with an account here link to their page, which shows the number.

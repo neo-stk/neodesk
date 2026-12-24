@@ -15,19 +15,21 @@ func itoa(i int) string { return strconv.Itoa(i) }
 // ── Audit: Connections ────────────────────────────────────────────────
 
 // InsertAuditConnection records a remote-control session event.
-func (pg *PostgresDB) InsertAuditConnection(a *AuditConnection) error {
+func (pg *PostgresDB) InsertAuditConnection(a *AuditConnection) (bool, error) {
 	// The record and what it changes in the connection sessions go in
 	// together or not at all, so a retry finds nothing half stored (#914)
 	tx, err := pg.pool.Begin(pg.ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback(pg.ctx)
-	if _, err := tx.Exec(pg.ctx,
-		`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP); err != nil {
-		return err
+	now := time.Now()
+	tag, err := tx.Exec(pg.ctx,
+		`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, record_id, created_at, received_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10::timestamptz, NOW()), $11) ON CONFLICT DO NOTHING`,
+		append([]any{a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP}, a.Record.values(true, now)...)...)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
 	}
 	if err := ApplyConnectionReport(func(q string, args ...any) (int64, error) {
 		tag, err := tx.Exec(pg.ctx, postgresPlaceholders(q), args...)
@@ -36,10 +38,10 @@ func (pg *PostgresDB) InsertAuditConnection(a *AuditConnection) error {
 		var n int64
 		err := tx.QueryRow(pg.ctx, postgresPlaceholders(q), args...).Scan(&n)
 		return n, err
-	}, true, a.report(), time.Now()); err != nil {
-		return err
+	}, true, a.report(), a.Record.time(now)); err != nil {
+		return false, err
 	}
-	return tx.Commit(pg.ctx)
+	return true, tx.Commit(pg.ctx)
 }
 
 // postgresPlaceholders numbers the "?" placeholders of a statement for
@@ -127,7 +129,7 @@ func (pg *PostgresDB) CountAuditConnections(f AuditFilter) (int, error) {
 
 // InsertAuditFile records a file-transfer event. is_file is written as the
 // column takes it: an integer, or a boolean in the web console's shape.
-func (pg *PostgresDB) InsertAuditFile(a *AuditFile) error {
+func (pg *PostgresDB) InsertAuditFile(a *AuditFile) (bool, error) {
 	filesJSON := a.FilesJSON
 	if filesJSON == "" {
 		filesJSON = "[]"
@@ -136,11 +138,16 @@ func (pg *PostgresDB) InsertAuditFile(a *AuditFile) error {
 	if pg.auditFileFlagBool.Load() {
 		isFile = a.IsFile != 0
 	}
-	_, err := pg.pool.Exec(pg.ctx,
-		`INSERT INTO audit_files (host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+	return pg.insertAudit(`INSERT INTO audit_files (host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name, record_id, created_at, received_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::timestamptz, NOW()), $13) ON CONFLICT DO NOTHING`, a.Record,
 		a.HostID, a.HostUUID, a.PeerID, a.Direction, a.Path, isFile, a.NumFiles, filesJSON, a.IP, a.PeerName)
-	return err
+}
+
+// insertAudit runs the INSERT of a record without a session, whose last three
+// values are those of rec, and reports whether it was new.
+func (pg *PostgresDB) insertAudit(query string, rec AuditRecord, args ...any) (bool, error) {
+	tag, err := pg.pool.Exec(pg.ctx, query, append(args, rec.values(true, time.Now())...)...)
+	return tag.RowsAffected() > 0, err
 }
 
 // ListAuditFiles returns file-transfer audit records matching the filter.
@@ -202,16 +209,14 @@ func (pg *PostgresDB) CountAuditFiles(f AuditFilter) (int, error) {
 // ── Audit: Security Alarms ────────────────────────────────────────────
 
 // InsertAuditAlarm records a security alarm event.
-func (pg *PostgresDB) InsertAuditAlarm(a *AuditAlarm) error {
+func (pg *PostgresDB) InsertAuditAlarm(a *AuditAlarm) (bool, error) {
 	details := a.Details
 	if details == "" {
 		details = "{}"
 	}
-	_, err := pg.pool.Exec(pg.ctx,
-		`INSERT INTO audit_alarms (alarm_type, alarm_name, host_id, peer_id, ip, details)
-		 VALUES ($1, $2, $3, $4, $5, $6)`,
+	return pg.insertAudit(`INSERT INTO audit_alarms (alarm_type, alarm_name, host_id, peer_id, ip, details, record_id, created_at, received_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::timestamptz, NOW()), $9) ON CONFLICT DO NOTHING`, a.Record,
 		a.AlarmType, a.AlarmName, a.HostID, a.PeerID, a.IP, details)
-	return err
 }
 
 // ListAuditAlarms returns alarm audit records matching the filter.

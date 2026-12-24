@@ -148,6 +148,10 @@ fails when a bundled package is under a license other than MIT, ISC, 0BSD,
 BSD-2-Clause, BSD-3-Clause, Apache-2.0 or the Unlicense
 (`web-ui/vite-plugins/licenses.ts`). Keep this list in step with that file.
 
+The server binary's `licenses.txt` also has NeoDesk's own license and the texts
+of the Go modules it links and of Go itself. `neodesk-server/cmd/embed-webui`
+adds them before every build and refuses a module without a license it knows.
+
 TweetNaCl-js (`tweetnacl`, the remote desktop viewer's encryption) is public
 domain under the Unlicense.
 

@@ -60,7 +60,7 @@
 		width: 28px;
 		height: 28px;
 		border-radius: var(--radius);
-		background: var(--np-fill);
+		background: var(--ui-fill);
 		color: var(--text);
 		font-size: var(--text-xs);
 		font-weight: 700;

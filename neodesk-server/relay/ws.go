@@ -71,6 +71,10 @@ func (s *Server) serveWS() {
 	}
 }
 
+// WSHandler is what the WebSocket port serves, for the console's port, which
+// takes the clients behind a proxy too.
+func (s *Server) WSHandler() http.Handler { return http.HandlerFunc(s.handleWSRelayUpgrade) }
+
 // handleWSRelayUpgrade upgrades to WebSocket and handles relay pairing.
 // After upgrade, the first binary frame must be a RequestRelay (with UUID).
 // The raw *websocket.Conn is kept for message-boundary-preserving relay.

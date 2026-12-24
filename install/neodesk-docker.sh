@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.2.2-dev.21 (Docker)
+#   NeoDesk Console Manager v4.2.2-dev.30 (Docker)
 #
 #   Installs, updates and removes NeoDesk on Docker: one container that
 #   runs the published image ghcr.io/neo-stk/neodesk (signal,
@@ -20,7 +20,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="4.2.2-dev.21"
+VERSION="4.2.2-dev.30"
 # Where people ask for help: the NeoDesk Discord
 NEODESK_HELP_URL="https://discord.gg/nwERSawufr"
 # The console's host port when .env names none: 3375 since 3.6.0-rc.5
@@ -1467,7 +1467,7 @@ backup_volumes() {
     cp -p "$from/docker-compose.override.yml" "$dir/$name.docker-compose.override.yml" 2>/dev/null || true
     cp -p "$from/.env" "$dir/$name.env" 2>/dev/null || true
     if on_postgres && container_exists "$PG_CONTAINER"; then
-        compose exec -T postgres pg_dump -U neodesk neodesk 2>/dev/null | gzip > "$dir/$name.postgres.sql.gz" \
+        compose exec -T postgres pg_dump --exclude-table-data '*.server_private' -U neodesk neodesk 2>/dev/null | gzip > "$dir/$name.postgres.sql.gz" \
             || warn "The PostgreSQL dump failed; the volume backup is there."
     fi
     chmod 600 "$dir/$name".* 2>/dev/null || true

@@ -638,10 +638,13 @@ removing the address from the blocklist (`DELETE /api/blocklist/<address>`
 with the permission `blocklist.edit`); the log of automatic responses then
 shows it lifted.
 
-What Wazuh's rules can't express (whose role was raised and whether it was
-raised, whether an account ever started a task, distinct devices of one
-operator) is left to a correlation in NeoDesk, a later part, which will
-send its own detection events for the pack to rate.
+What Wazuh's rules can't express, NeoDesk detects itself and sends as an
+event with a rule of its own: a newly raised role used at once
+(`security.raised_role_used`, 117108), sessions of one account to many
+different devices (`security.session_sweep`, 117109), an account's first
+fleet task on many devices (`security.first_fleet_task`, 117110) and a
+broken audit log (`security.audit_chain_broken`, 117111). The thresholds
+are settings in NeoDesk (`neodesk audit detections`).
 
 ### Which rule answers
 

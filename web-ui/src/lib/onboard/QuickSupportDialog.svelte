@@ -237,7 +237,7 @@
 				</section>
 				<p class="or"><span>{tf('auth.or', 'or')}</span></p>
 				<div>
-					<Button icon={ICONS.link} class="make-link" onclick={() => void create()}
+					<Button flush icon={ICONS.link} class="make-link" onclick={() => void create()}
 						>{t('onboard.support.again')}</Button
 					>
 				</div>
@@ -279,7 +279,7 @@
 					<p class="hint">{unblocked ? t('onboard.support.unblocked', { name: computer }) : refused.todo}</p>
 					{#if refused.actions.includes('unblock') && !unblocked}
 						<div>
-							<Button icon="lock_open" busy={unblocking} onclick={() => void unblock()}
+							<Button flush icon="lock_open" busy={unblocking} onclick={() => void unblock()}
 								>{t('onboard.support.unblock')}</Button
 							>
 						</div>

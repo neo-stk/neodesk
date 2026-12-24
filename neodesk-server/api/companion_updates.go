@@ -77,7 +77,7 @@ func (s *Server) companionUpdate(ctx context.Context, deviceID string, deviceKey
 // request names a one-time response key held by root. It must not replace
 // the device's ordinary response key or deliver unrelated commands.
 func (s *Server) answerCompanionUpdateCheck(w http.ResponseWriter, r *http.Request, deviceID string, body clientHeartbeatRequest, opened *openedTelemetryEnvelope) {
-	if opened.ResponsePublicKey == nil {
+	if opened.Reply == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "response_key_required"})
 		return
 	}
@@ -85,7 +85,7 @@ func (s *Server) answerCompanionUpdateCheck(w http.ResponseWriter, r *http.Reque
 	if update := s.companionUpdate(r.Context(), deviceID, opened.DevicePublicKey, body); update != nil {
 		payload["companion_update"] = update
 	}
-	envelope, err := s.sealTelemetryResponse(deviceID, payload, *opened.ResponsePublicKey)
+	envelope, err := s.sealTelemetryResponse(deviceID, payload, *opened.Reply)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "companion_update_check_unavailable"})
 		return

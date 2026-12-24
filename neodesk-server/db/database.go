@@ -525,9 +525,10 @@ type AuditConnection struct {
 	CreatedAt httpx.Time `json:"created_at"`
 	// ConnID, AuditRef and PrimaryAuth are what the report says about its
 	// connection session (ConnectionReport); they aren't stored.
-	ConnID      string `json:"-"`
-	AuditRef    string `json:"-"`
-	PrimaryAuth int    `json:"-"`
+	ConnID      string      `json:"-"`
+	AuditRef    string      `json:"-"`
+	PrimaryAuth int         `json:"-"`
+	Record      AuditRecord `json:"-"`
 }
 
 // AuditFile records a file-transfer event reported by a RustDesk client.
@@ -544,6 +545,8 @@ type AuditFile struct {
 	IP        string     `json:"ip"`
 	PeerName  string     `json:"peer_name"`
 	CreatedAt httpx.Time `json:"created_at"`
+
+	Record AuditRecord `json:"-"`
 }
 
 // AuditAlarm records a security alarm event reported by a RustDesk client.
@@ -556,6 +559,8 @@ type AuditAlarm struct {
 	IP        string     `json:"ip"`
 	Details   string     `json:"details"`
 	CreatedAt httpx.Time `json:"created_at"`
+
+	Record AuditRecord `json:"-"`
 }
 
 // AuditFilter holds optional filter parameters for audit list/count queries.
@@ -737,6 +742,13 @@ type Database interface {
 	// DeleteConfigKeys deletes the entries of keys in one statement and
 	// stops waiting when ctx ends.
 	DeleteConfigKeys(ctx context.Context, keys []string) error
+
+	// What no backup holds (server_private.go)
+	GetPrivate(key string) (string, error)
+	// InsertPrivate adds an entry unless the key has one, and says whether
+	// it did.
+	InsertPrivate(key, value string) (bool, error)
+	CompareAndSwapPrivate(key, expected, replacement string) (bool, error)
 
 	// Users
 	CreateUser(u *User) error
@@ -1026,13 +1038,15 @@ type Database interface {
 	ListPeersForOrgPaginated(orgID string, includeDeleted bool, limit, offset int) ([]*Peer, int, error)
 
 	// Audit logs (RustDesk client reporting — API-port consolidation Phase A)
-	InsertAuditConnection(a *AuditConnection) error
+	// The three report false for a record whose id the table has already for
+	// that computer; it is then not stored again and changes nothing.
+	InsertAuditConnection(a *AuditConnection) (bool, error)
 	ListAuditConnections(f AuditFilter) ([]*AuditConnection, error)
 	CountAuditConnections(f AuditFilter) (int, error)
-	InsertAuditFile(a *AuditFile) error
+	InsertAuditFile(a *AuditFile) (bool, error)
 	ListAuditFiles(f AuditFilter) ([]*AuditFile, error)
 	CountAuditFiles(f AuditFilter) (int, error)
-	InsertAuditAlarm(a *AuditAlarm) error
+	InsertAuditAlarm(a *AuditAlarm) (bool, error)
 	ListAuditAlarms(f AuditFilter) ([]*AuditAlarm, error)
 	CountAuditAlarms(f AuditFilter) (int, error)
 

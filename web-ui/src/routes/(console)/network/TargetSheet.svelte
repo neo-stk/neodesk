@@ -19,13 +19,13 @@
 	} from '#lib/devices-area/network.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import ShowWhen from '#lib/ui/ShowWhen.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { FormError, createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
@@ -144,7 +144,7 @@
 					<Select {...f} width="medium" options={intervals} bind:value={form.values.interval} />
 				{/snippet}
 			</Field>
-			<Checkbox
+			<Switch
 				label={t('network.enabled_label')}
 				hint={t('network.enabled_hint')}
 				bind:checked={form.values.enabled}

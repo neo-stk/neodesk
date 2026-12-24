@@ -59,6 +59,7 @@ const signinUseTTL = 7 * 24 * time.Hour
 // folder of the server's key pair.
 func (s *Server) InitDeviceVault(dir string) error {
 	v, err := devicevault.Load(dir)
+	s.deviceVaultFailed = err != nil
 	if err != nil {
 		return err
 	}

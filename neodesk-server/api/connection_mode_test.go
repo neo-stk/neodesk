@@ -20,6 +20,7 @@ import (
 	bdcrypto "github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
 )
@@ -71,6 +72,15 @@ func itoa(n uint64) string {
 	return string(buf[i:])
 }
 
+func publishedTelemetryKey(t *testing.T, srv *Server) telemetrykeys.Key {
+	t.Helper()
+	key, ok := srv.telemetryKeys.Current()
+	if !ok {
+		t.Fatal("the server publishes no telemetry key")
+	}
+	return key
+}
+
 func sealClientHeartbeat(t *testing.T, srv *Server, deviceID string, devicePriv ed25519.PrivateKey, seq uint64, payload any, responsePub *[32]byte) json.RawMessage {
 	t.Helper()
 	plain, err := json.Marshal(payload)
@@ -82,7 +92,8 @@ func sealClientHeartbeat(t *testing.T, srv *Server, deviceID string, devicePriv 
 		t.Fatalf("ephemeral: %v", err)
 	}
 	var shared [32]byte
-	box.Precompute(&shared, &srv.telemetryPublic, ephPriv)
+	serverKey := publishedTelemetryKey(t, srv)
+	box.Precompute(&shared, &serverKey.Public, ephPriv)
 	var nonce [24]byte
 	if _, err := cryptoRand.Read(nonce[:]); err != nil {
 		t.Fatalf("nonce: %v", err)
@@ -92,7 +103,7 @@ func sealClientHeartbeat(t *testing.T, srv *Server, deviceID string, devicePriv 
 		Version:            1,
 		DeviceID:           deviceID,
 		Sequence:           seq,
-		ServerKeyID:        srv.telemetryKeyID(),
+		ServerKeyID:        serverKey.ID,
 		EphemeralPublicKey: base64.StdEncoding.EncodeToString(ephPub[:]),
 		Nonce:              base64.StdEncoding.EncodeToString(nonce[:]),
 		Ciphertext:         base64.StdEncoding.EncodeToString(ciphertext),
@@ -138,7 +149,7 @@ func openSealedHeartbeat(t *testing.T, srv *Server, response map[string]any, res
 	if _, leaked := response["connection_mode_command"]; leaked {
 		t.Fatal("connection_mode_command leaked beside the envelope")
 	}
-	if envelope["server_key_id"] != srv.telemetryKeyID() {
+	if envelope["server_key_id"] != publishedTelemetryKey(t, srv).ID {
 		t.Fatalf("server_key_id = %v", envelope["server_key_id"])
 	}
 	signed, err := base64.StdEncoding.DecodeString(envelope["signature"].(string))

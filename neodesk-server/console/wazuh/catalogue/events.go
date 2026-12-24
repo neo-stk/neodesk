@@ -47,5 +47,9 @@ var eventRows = []def{
 	row(90, "security.new_device", Security, 5, tDeviceChange, "A device joined without an admin's approval"),
 	row(91, "security.join_request_waiting", Security, 3, tDeviceChange, "A join request has waited longer than an hour"),
 	row(92, "security.device_token_refused", Security, 7, tDetect, "Device tokens refused again and again from one address"),
+	row(108, "security.raised_role_used", Security, 8, tDetect, "An account used a role raised minutes before", "T1098"),
+	row(109, "security.session_sweep", Security, 8, tDetect, "An account opened sessions to many devices in a short time", "T1021"),
+	row(110, "security.first_fleet_task", Security, 8, tFleet, "An account's first fleet task went to many devices", "T1072"),
+	row(111, "security.audit_chain_broken", Security, 10, tAuditCheck, "The audit log's hash chain is broken or went backwards", "T1070"),
 	row(93, "integration.heartbeat", Integration, 3, tNone, "NeoDesk event delivery heartbeat"),
 }

@@ -346,7 +346,9 @@
 				bind:loading={logLoading}
 			/>
 			<div class="commands">
-				<Button busy={logLoading} onclick={() => void deliveryLog?.load()}>{t('actions.refresh')}</Button>
+				<Button flush busy={logLoading} onclick={() => void deliveryLog?.load()}
+					>{t('actions.refresh')}</Button
+				>
 			</div>
 		{/if}
 	</Disclosure>
@@ -381,7 +383,6 @@
 		color: var(--text-muted);
 	}
 	.commands {
-		--flush-start-gutter: calc(var(--control-pad-x) + 1px);
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);

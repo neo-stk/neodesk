@@ -7,7 +7,7 @@ func TestAuditConnectionsRoundTrip(t *testing.T) {
 	db := newTestDB(t)
 
 	for i := 0; i < 3; i++ {
-		if err := db.InsertAuditConnection(&AuditConnection{
+		if _, err := db.InsertAuditConnection(&AuditConnection{
 			HostID:   "HOST1",
 			PeerID:   "PEER1",
 			Action:   "connect",
@@ -17,7 +17,7 @@ func TestAuditConnectionsRoundTrip(t *testing.T) {
 			t.Fatalf("InsertAuditConnection: %v", err)
 		}
 	}
-	if err := db.InsertAuditConnection(&AuditConnection{
+	if _, err := db.InsertAuditConnection(&AuditConnection{
 		HostID: "HOST2",
 		PeerID: "PEER2",
 		Action: "disconnect",
@@ -54,7 +54,7 @@ func TestAuditConnectionsRoundTrip(t *testing.T) {
 func TestAuditFilesRoundTrip(t *testing.T) {
 	db := newTestDB(t)
 
-	if err := db.InsertAuditFile(&AuditFile{
+	if _, err := db.InsertAuditFile(&AuditFile{
 		HostID:    "HOST1",
 		PeerID:    "PEER1",
 		Direction: 1,
@@ -83,14 +83,14 @@ func TestAuditAlarmsRoundTrip(t *testing.T) {
 	db := newTestDB(t)
 
 	typ := 3
-	if err := db.InsertAuditAlarm(&AuditAlarm{
+	if _, err := db.InsertAuditAlarm(&AuditAlarm{
 		AlarmType: typ,
 		AlarmName: "ip_whitelist",
 		HostID:    "HOST1",
 	}); err != nil {
 		t.Fatalf("InsertAuditAlarm: %v", err)
 	}
-	if err := db.InsertAuditAlarm(&AuditAlarm{AlarmType: 1, AlarmName: "other"}); err != nil {
+	if _, err := db.InsertAuditAlarm(&AuditAlarm{AlarmType: 1, AlarmName: "other"}); err != nil {
 		t.Fatalf("InsertAuditAlarm 2: %v", err)
 	}
 
@@ -234,7 +234,7 @@ func TestMigrationBackwardCompatible(t *testing.T) {
 	}
 
 	// New tables must now be usable.
-	if err := db.InsertAuditConnection(&AuditConnection{HostID: "H", Action: "connect"}); err != nil {
+	if _, err := db.InsertAuditConnection(&AuditConnection{HostID: "H", Action: "connect"}); err != nil {
 		t.Fatalf("InsertAuditConnection after re-migrate: %v", err)
 	}
 

@@ -29,6 +29,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster/peerdir"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authimport"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
@@ -895,6 +896,14 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		apiSrv.SetReadiness(clusterRT.ready)
 		apiSrv.SetFleetLease(func() bool { return clusterRT.leases.Held(leaseFleetScheduler) })
 		apiSrv.SetJWTManager(jwtManager)
+		apiSrv.SetInstanceName(clusterRT.cfg.Name)
+		// Device secrets (saved sign-in, organizations' device passwords) and
+		// the private keys of sealed heartbeats: their own key file next to
+		// the key pair, never in the database or the full backup. Before
+		// SetKeyPair, which loads the heartbeat keys with it.
+		if err := apiSrv.InitDeviceVault(filepath.Dir(cfg.KeyFile)); err != nil {
+			log.Printf("[warn] device secrets disabled (saved sign-in, organizations' device passwords), and the heartbeat key stays as it is: %v", err)
+		}
 		apiSrv.SetKeyPair(kp)
 		apiSrv.SetServerKeyCheck(keyCheck)
 		apiSrv.SetKxBook(kxBook)
@@ -904,14 +913,9 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		if vaultKey == "" {
 			vaultKey = jwtSecret
 		}
-		// Device secrets (saved sign-in, organizations' device passwords):
-		// their own key file next to the key pair, never in the database or
-		// the full backup. ORG_PEER_VAULT_KEY (else the JWT secret) is the old
-		// key of organizations' device passwords: rows sealed with it move to
-		// the key file now, and it opens nothing else.
-		if err := apiSrv.InitDeviceVault(filepath.Dir(cfg.KeyFile)); err != nil {
-			log.Printf("[warn] device secrets disabled (saved sign-in, organizations' device passwords): %v", err)
-		}
+		// ORG_PEER_VAULT_KEY (else the JWT secret) is the old key of
+		// organizations' device passwords: rows sealed with it move to the key
+		// file now, and it opens nothing else.
 		if err := apiSrv.InitPeerCredentialVault(vaultKey); err != nil {
 			log.Printf("[warn] the old key of organizations' device passwords is not usable: %v", err)
 		}
@@ -1021,7 +1025,8 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		// API port's handler, the console's client API port when it runs
 		sig.SetAPIProxy(apiSrv.ListenerHandler())
 		unlockStart()
-		stopConsole := withoutConsoleOnError(startConsole(ctx, cfg, database, apiSrv, sig.EventBus(), sig.PanelProofForBrowser, sig.SetControllerFeatures, sig.SetAPIProxy, requestRestart, clusterRT))
+		stopConsole := withoutConsoleOnError(startConsole(ctx, cfg, database, apiSrv, sig.EventBus(), sig.PanelProofForBrowser, sig.SetControllerFeatures, sig.SetAPIProxy,
+			console.ClientSockets{Signal: sig.WSHandler(), Relay: relaySrv.WSHandler()}, requestRestart, clusterRT))
 		defer stopConsole()
 
 	default:

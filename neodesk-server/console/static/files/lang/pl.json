@@ -289,6 +289,8 @@
     "custom_role_limit": "Serwer może mieć najwyżej {count} ról niestandardowych",
     "custom_roles_not_available": "Role niestandardowe nie są dostępne",
     "delivery_not_found": "Nie znaleziono dostarczenia.",
+    "device_field_forbidden": "Nie możesz definiować tych pól.",
+    "device_field_values_forbidden": "Nie możesz ustawiać wartości pól urządzeń.",
     "device_id_mismatch": "Niezgodny ID urządzenia",
     "domain_required": "Domena jest wymagana",
     "enabled_must_boolean": "enabled musi być wartością logiczną",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "Tokenowi API NeoPBX brakuje potrzebnego uprawnienia.",
     "neopbx_forbidden_people": "Wyszukiwanie osób wymaga także uprawnienia do wyświetlania kont.",
     "neopbx_incomplete": "Połączenie można włączyć tylko z adresem i tokenem API.",
-    "neopbx_no_extension": "NeoPBX nie ma numeru wewnętrznego dla Twojego konta. Poproś administratora o ustawienie go poleceniem neodesk neopbx set lub przez API.",
+    "neopbx_no_extension": "NeoPBX nie ma numeru wewnętrznego dla Twojego konta. Poproś administratora o ustawienie go w ustawieniach NeoPBX.",
     "neopbx_number": "Wpisz numer telefonu, na przykład +49 30 23125700.",
     "neopbx_off": "Połączenie z NeoPBX jest wyłączone.",
     "neopbx_query": "Podaj number= w formacie E.164 lub q= z 2 do 100 znaków.",
@@ -515,7 +517,8 @@
     "window_not_running": "Okno nie jest aktywne",
     "you_cannot_add_one_these_people": "Nie możesz dodać jednej z tych osób",
     "you_cannot_write_person": "Nie możesz pisać do tej osoby",
-    "wazuh_pack_nothing_waits": "Żadna zmiana pakietu treści nie czeka na wczytanie w klastrze."
+    "wazuh_pack_nothing_waits": "Żadna zmiana pakietu treści nie czeka na wczytanie w klastrze.",
+    "detection_threshold_range": "{field} nie jest liczbą całkowitą z dozwolonego zakresu."
   },
   "api_tokens": {
     "access": "Dostęp",
@@ -1350,7 +1353,8 @@
     "value_too_late": "zapytano za późno",
     "value_via_console": "konsola internetowa",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Zmieniono rolę w organizacji"
+    "action_org_member_role_changed": "Zmieniono rolę w organizacji",
+    "action_security_detections_changed": "Zmieniono progi nietypowej aktywności"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",
@@ -1507,7 +1511,17 @@
     "testing": "Testowanie…",
     "tls_server_name": "Nazwa w certyfikacie",
     "tls_server_name_hint": "Nazwa, którą musi zawierać certyfikat odbiorcy. Jeśli puste: host.",
-    "udp_note": "UDP nie potrafi stwierdzić, czy wiadomość dotarła."
+    "udp_note": "UDP nie potrafi stwierdzić, czy wiadomość dotarła.",
+    "detections_title": "Nietypowa aktywność",
+    "detections_note": "NeoDesk powiadamia administratorów i integracje, gdy coś z tego się zdarzy. 0 wyłącza daną pozycję.",
+    "detections_role": "Konto używa świeżo podniesionej roli w ciągu",
+    "detections_sweep": "Konto otwiera sesje do",
+    "detections_sweep_minutes": "Minuty, w których liczone są urządzenia",
+    "detections_fleet": "Pierwsze zadanie konta trafia do co najmniej",
+    "detections_chain": "Codziennie sprawdzaj łańcuch skrótów dziennika audytu",
+    "unit_minutes": "min",
+    "unit_devices": "urządzeń",
+    "unit_devices_within": "urządzeń w ciągu"
   },
   "auth": {
     "account_disabled": "To konto jest wyłączone. Skontaktuj się z administratorem.",
@@ -2075,9 +2089,9 @@
     "logo_image_too_large": "Obraz jest za duży. Maksymalny rozmiar to {size}.",
     "logo_image_upload": "Wgraj obrazek",
     "logo_image_url": "Ścieżka / URL obrazu",
-    "logo_image_url_hint": "Wypełniane automatycznie po wgraniu pliku, lub wpisz URL / ścieżkę ręcznie.",
+    "logo_image_url_hint": "Wypełnia się po przesłaniu pliku. Możesz też wpisać adres na tym serwerze zaczynający się od /, na przykład /uploads/logo.png.",
     "logo_svg_code": "Kod SVG",
-    "logo_svg_hint": "Wklej kod SVG. Obsługuje pełne elementy <svg> ze ścieżkami i stylami.",
+    "logo_svg_hint": "Wklej kod pliku .svg. Skrypty, linki do innych adresów i osadzone obrazy są niedozwolone.",
     "logo_text": "Tekst logo",
     "logo_text_accent": "Tekst akcentowy",
     "logo_text_accent_hint": "Tekst pod logo (np. nazwa produktu lub hasło)",
@@ -2318,7 +2332,11 @@
       "ticket_created": "Nowe zgłoszenie nr {id}: {subject}",
       "unknown_device": "Nieznane urządzenie",
       "workflow_alert": "Alert przepływu pracy: {subject}",
-      "workflow_message": "Wiadomość z przepływu pracy {subject}"
+      "workflow_message": "Wiadomość z przepływu pracy {subject}",
+      "security_audit_chain_broken": "Łańcuch skrótów dziennika audytu jest przerwany",
+      "security_raised_role_used": "{subject}: użyto świeżo podniesionej roli",
+      "security_session_sweep": "{subject}: otwarto sesje do wielu urządzeń",
+      "security_first_fleet_task": "Pierwsze zadanie od {subject} trafiło do wielu urządzeń"
     },
     "notify": {
       "chat_hint": "Każdy zaznaczony kanał dostaje wiadomość, gdy ktoś czeka na odpowiedź ustawioną liczbę minut, w tym samym czasie co e-mail.",
@@ -3689,7 +3707,9 @@
     "widget_settings_title": "Ustawienia widżetu",
     "widget_title": "Tytuł",
     "widget_title_hint": "Zostaw puste, aby użyć nazwy widżetu.",
-    "widget_width": "Szerokość"
+    "widget_width": "Szerokość",
+    "key_file_unreadable": "Serwer nie może odczytać pliku klucza .device_vault_key. Sprawdź plik i jego uprawnienia, a potem uruchom serwer ponownie.",
+    "key_file_differs": "Serwery tej instalacji mają różne pliki .device_vault_key. Zachowaj kopię każdego pliku, umieść ten, który otwiera zapisane hasła, na wszystkich serwerach i uruchom je ponownie."
   },
   "dataguard": {
     "action": "Działanie",
@@ -5957,7 +5977,10 @@
       "turn_off": "Link poniżej wyłącza wszystkie wiadomości z alertami na ten adres, także te alerty bezpieczeństwa.",
       "turn_off_nolink": "Te wiadomości dostaje każde konto administratora z adresem e-mail.",
       "why_admin": "Dostajesz tę wiadomość, bo jesteś administratorem {server}.",
-      "why_alert": "Dostajesz tę wiadomość, bo to adres alertów w ustawieniach e-mail."
+      "why_alert": "Dostajesz tę wiadomość, bo to adres alertów w ustawieniach e-mail.",
+      "detections_heading": "Nietypowa aktywność",
+      "detections_subject": "Nietypowa aktywność na {server}",
+      "detections_lead": "Jeśli nie wiesz, dlaczego to się stało, zapytaj osobę, do której należy konto, i sprawdź dziennik audytu."
     },
     "support": {
       "button": "Rozpocznij sesję pomocy",
@@ -6452,9 +6475,13 @@
     "users": "Osoby"
   },
   "neopbx": {
+    "account_unknown": "Konto {id}",
     "address": "Adres",
     "address_hint": "Adres konsoli NeoPBX, na przykład https://pbx.example.com.",
     "address_invalid": "Wpisz adres zaczynający się od https:// lub http://.",
+    "call": "Zadzwoń",
+    "call_number": "Zadzwoń pod {number}",
+    "call_started": "Twój telefon dzwoni. Odbierz, aby zadzwonić pod {number}.",
     "change": "Zmień",
     "change_title": "Zmień połączenie z NeoPBX",
     "connect": "Połącz",
@@ -6463,10 +6490,14 @@
     "dismiss": "Ukryj to połączenie",
     "enabled": "Połączenie jest włączone",
     "enabled_hint": "Wyłączenie zachowuje ustawienia; nikt nie dzwoni przez NeoPBX ani nie widzi połączeń przychodzących.",
+    "extension_add": "Dodaj konto",
+    "extension_invalid": "Numer wewnętrzny ma od 1 do 15 cyfr.",
+    "extension_of": "Numer wewnętrzny: {name}",
+    "extensions": "Numery wewnętrzne",
     "failure": {
       "bad_answer": "Nie udało się odczytać odpowiedzi NeoPBX.",
       "forbidden": "Tokenowi API NeoPBX brakuje potrzebnego uprawnienia.",
-      "no_extension": "NeoPBX nie ma numeru wewnętrznego dla Twojego konta. Poproś administratora o ustawienie go poleceniem neodesk neopbx set lub przez API.",
+      "no_extension": "NeoPBX nie ma numeru wewnętrznego dla Twojego konta. Poproś administratora o ustawienie go w ustawieniach NeoPBX.",
       "off": "Połączenie z NeoPBX jest wyłączone.",
       "refused": "NeoPBX odrzucił połączenie. Sprawdź numer.",
       "server_failed": "W NeoPBX wystąpił błąd. Spróbuj ponownie później.",
@@ -6486,7 +6517,7 @@
     "online": "Online",
     "saved": "Połączenie z NeoPBX zostało zapisane.",
     "section_description": "Centrala NeoPBX pyta tę konsolę, kto dzwoni, i pokazuje jego komputery; osoby tutaj dzwonią przez NeoPBX i widzą, kto do nich dzwoni.",
-    "sheet_description": "W NeoPBX utwórz token API z uprawnieniami extension.view, account.view, call.view i call.control. Dostawca wyszukiwania NeoDesk w NeoPBX potrzebuje tokenu tej konsoli tylko do odczytu z device.view i user.view.",
+    "sheet_description": "W NeoPBX utwórz token API z uprawnieniami extension.view, account.view, call.view, device.view, queue.view i call.control. Dostawca wyszukiwania NeoDesk w NeoPBX potrzebuje tokenu tej konsoli tylko do odczytu z device.view i user.view.",
     "state": "Stan",
     "test": "Testuj",
     "test_ok": "NeoPBX odpowiedział w {ms} ms i przyjmuje token.",
@@ -7763,7 +7794,6 @@
   },
   "recordings": {
     "add_rule": "Dodaj lub zmień regułę",
-    "add_rule_help": "Reguła dla tej samej organizacji, grupy lub urządzenia zastępuje istniejącą. Okres przechowywania ustawia się dla całego serwera i dla organizacji.",
     "cant_play": "Nie udało się wczytać tego nagrania.",
     "cant_start": "Sesja musi być nagrywana, a nagrywanie nie może się rozpocząć.",
     "cap": "Limit rozmiaru",
@@ -7875,8 +7905,8 @@
     "rule_saved": "Reguła zapisana. Dotyczy sesji rozpoczynanych od teraz.",
     "rule_scope": "Dla",
     "rules_default": "Bez reguły: {mode}, przechowywane {days} dni.",
-    "rules_desc": "Wyłączone: żadna sesja nie jest nagrywana. Na żądanie: osoba, która się łączy, może nagrywać. Zawsze: każda sesja jest nagrywana, a sesja się nie rozpoczyna, jeśli nagrywanie nie może się rozpocząć. Urządzenie stosuje własną regułę, w przeciwnym razie najsurowszą regułę swoich grup, potem swojej organizacji, a potem całego serwera.",
-    "rules_effect": "Dotyczy sesji rozpoczynanych od teraz. Wyłączone „Zezwalaj na nagrywanie sesji” w zasadach organizacji lub na komputerze nadal ma pierwszeństwo.",
+    "rules_desc": "Na żądanie: osoba, która się łączy, może nagrywać. Zawsze: każda sesja jest nagrywana, a sesja się nie rozpoczyna, jeśli nagrywanie nie może się rozpocząć.",
+    "rules_effect": "Dotyczy sesji rozpoczynanych od teraz.",
     "rules_list": "Reguły",
     "rules_title": "Kto jest nagrywany",
     "s3_access_key": "Klucz dostępu",
@@ -7924,10 +7954,11 @@
     "watch": "Obejrzyj nagranie",
     "watermark": "Znak wodny",
     "watermark_guest": "Gość",
-    "watermark_help": "Znak wodny włączony: NeoDesk Viewer w przeglądarce pokazuje imię i nazwisko połączonej osoby, czas i ID urządzenia na obrazie i w nagraniach, i nie można go ukryć. Urządzenie stosuje własną regułę, w przeciwnym razie reguły swoich grup (włączony wygrywa), w przeciwnym razie swojej organizacji, w przeciwnym razie całego serwera. Bez reguły jest wyłączony.",
+    "watermark_help": "Z włączonym znakiem wodnym NeoDesk Viewer w przeglądarce pokazuje na obrazie imię i nazwisko połączonej osoby, czas i ID urządzenia.",
     "watermark_inherit": "Znak wodny z szerszej reguły",
     "watermark_off": "Znak wodny wyłączony",
-    "watermark_on": "Znak wodny włączony"
+    "watermark_on": "Znak wodny włączony",
+    "rules_docs": "Jak działają reguły nagrywania"
   },
   "registrations": {
     "allow_again": "Zezwól ponownie",
@@ -9097,7 +9128,9 @@
     "more": "i {count} więcej",
     "rule_failed_signin": "Powtarzające się nieudane logowania",
     "rule_join_request": "Prośby o dołączenie",
-    "rule_new_device": "Nowe urządzenia"
+    "rule_new_device": "Nowe urządzenia",
+    "rule_detection": "Nietypowa aktywność",
+    "message_detection": "Nietypowa aktywność ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Wszystkie zdarzenia",
@@ -9547,7 +9580,7 @@
       "font_upload_effect": "Czcionka jest zapisywana na serwerze zaraz po wybraniu pliku. Aby jej użyć, należy ją wybrać powyżej.",
       "font_use_default": "Użyj czcionki systemowej",
       "identity": "Nazwa i logo",
-      "image_url_help": "Wypełnia się po przesłaniu lub wybraniu obrazu. Możesz też wpisać adres na tym serwerze zaczynający się od /, na przykład /uploads/wallpaper.jpg. Obrazy z innych stron się nie wczytują.",
+      "image_url_help": "Wypełnia się po przesłaniu lub wybraniu obrazu. Możesz też wpisać adres na tym serwerze zaczynający się od /, na przykład /uploads/wallpaper.jpg.",
       "import_effect": "Import od razu zastępuje obecny wygląd dla wszystkich.",
       "library_delete_confirm": "{name} zostanie usunięty z tego serwera. Tej operacji nie można cofnąć.",
       "library_delete_title": "Usunąć ten obraz?",
@@ -9714,7 +9747,7 @@
       "warning_plain": "Ta kopia zapasowa zawiera sekrety. Przechowuj ją bezpiecznie i nigdy jej nie udostępniaj."
     },
     "brand": {
-      "accent_help": "Przyciski, linki i wyróżnienia w konsoli, wiadomościach e-mail oraz aplikacjach NeoDesk Desktop i NeoDesk Companion. Puste: kolory NeoDesk. Więcej kolorów jest na karcie Wygląd.",
+      "accent_help": "Przyciski, linki i wyróżnienia w konsoli, wiadomościach e-mail oraz aplikacjach NeoDesk Desktop i NeoDesk Companion. Puste: kolory NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop i NeoDesk Companion nadal używają koloru {color}, dopóki nie zapiszesz tu koloru akcentu.",
       "client_name_differs": "NeoDesk Desktop i NeoDesk Companion nadal pokazują „{name}”, dopóki nie zapiszesz tu nazwy.",
       "client_preview": "Podgląd aplikacji klienta",
@@ -9997,7 +10030,7 @@
     "inactive_days": "Dni bez logowania",
     "inactive_days_hint": "Od {min} do {max} dni.",
     "inactive_days_invalid": "Wpisz liczbę całkowitą dni od {min} do {max}.",
-    "inactive_hint": "Konto, które nie logowało się przez podaną niżej liczbę dni, zostaje wyłączone. Osoba dostaje e-mail {notice} dni wcześniej. Konta zachowane w Edytuj użytkownika, otwarte zaproszenia, konta Pro i ostatni Superadministrator są pomijane.",
+    "inactive_hint": "Konto, które nie logowało się przez podaną niżej liczbę dni, zostaje wyłączone. Osoba dostaje e-mail {notice} dni wcześniej.",
     "inactive_label": "Wyłączaj konta, które się nie logują",
     "joining": {
       "approval_title": "Zatwierdzanie urządzenia",
@@ -10246,7 +10279,7 @@
       "updates_desc": "Sprawdzanie nowszej wersji NeoDesk i jej instalacja."
     },
     "passkey_roles": "Role, które muszą używać klucza dostępu",
-    "passkey_roles_hint": "Konta z tymi rolami logują się kluczem dostępu lub bezpieczeństwa, którego strony phishingowe nie mogą użyć; kod z aplikacji uwierzytelniającej już się dla nich nie liczy. Kto nie ma klucza, doda go przy następnym logowaniu. Konta logowania jednokrotnego stosują zasady dostawcy.",
+    "passkey_roles_hint": "Te konta logują się kluczem dostępu lub bezpieczeństwa; kod z aplikacji uwierzytelniającej już się nie liczy. Kto nie ma klucza, doda go przy następnym logowaniu.",
     "passkey_roles_invalid": "Wybierz role z listy.",
     "passkey_roles_none": "Brak",
     "passkey_signin": "Logowanie samym kluczem dostępu",
@@ -10459,7 +10492,7 @@
       "recovery_renewed": "Nowe kody odzyskiwania. Stare już nie działają.",
       "recovery_saved": "Zapisałem/zapisałam kody",
       "require_2fa": "Wymagaj logowania dwuetapowego",
-      "require_2fa_hint": "Konto lokalne bez logowania dwuetapowego konfiguruje je zaraz po następnym logowaniu hasłem i do tego czasu nie może robić nic innego; NeoDesk Desktop i API odrzucają je do tego czasu. Konta z katalogu i logowania jednokrotnego zostają w gestii ich dostawcy.",
+      "require_2fa_hint": "Konto lokalne bez logowania dwuetapowego konfiguruje je zaraz po następnym logowaniu hasłem i do tego czasu nie może robić nic innego.",
       "sessions_any": "Konto może być zalogowane jednocześnie na dowolnej liczbie przeglądarek i urządzeń.",
       "sessions_up_to": "Konto może być zalogowane jednocześnie na maksymalnie {max} przeglądarkach i urządzeniach.",
       "single_session": "Jedna sesja na konto",
@@ -10616,7 +10649,8 @@
       "tools_missing": "Nie zainstalowano",
       "tools_ready": "Można zbudować tutaj",
       "tools_system": "Zainstalowane na serwerze"
-    }
+    },
+    "inactive_docs": "Konta, których to nie dotyczy"
   },
   "settings_ui": {
     "changed": "Zmienione, niezapisane",
@@ -12238,6 +12272,7 @@
     "password_reset_success": "Hasło zostało zresetowane",
     "password_too_short": "Hasło musi mieć co najmniej 8 znaków",
     "password_weak_hint": "Za słabe, aby zapisać. Użyj co najmniej 8 znaków i połącz wielkie i małe litery, cyfry oraz symbole.",
+    "phone": "Telefon",
     "pro_strategy_hint": "Opcjonalnie. Stosuje ustawienia klienta RustDesk Pro do tego użytkownika. Nie zmienia roli.",
     "pro_strategy_label": "Strategia RustDesk Pro",
     "pro_strategy_none": "Brak",
@@ -13416,6 +13451,10 @@
     "test_title": "Test: {name}",
     "title": "Webhooki",
     "url": "Adres",
-    "url_hint": "Dokąd trafiają zdarzenia, np. https://hooks.example.com/neodesk. Adresy w Twojej sieci działają; adresy loopback i metadanych chmury są odrzucane."
+    "url_hint": "Dokąd trafiają zdarzenia, np. https://hooks.example.com/neodesk. Adresy w Twojej sieci działają; adresy loopback i metadanych chmury są odrzucane.",
+    "event_security_raised_role_used": "Użyto świeżo podniesionej roli",
+    "event_security_session_sweep": "Sesje do wielu urządzeń w krótkim czasie",
+    "event_security_first_fleet_task": "Pierwsze zadanie na wielu urządzeniach",
+    "event_security_audit_chain_broken": "Łańcuch skrótów dziennika audytu jest przerwany"
   }
 }

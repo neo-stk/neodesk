@@ -50,6 +50,8 @@ COPY neodesk-server/go.mod neodesk-server/go.sum ./
 RUN go mod download
 
 COPY neodesk-server/ .
+# The binary carries it, with those of the Go modules (cmd/embed-webui)
+COPY LICENSE /LICENSE
 
 # The embed step copies the web app build into the module before go build
 # (DECISIONS A25), as the release binaries are built
@@ -77,7 +79,7 @@ FROM alpine:3.22
 LABEL maintainer="neo-stk"
 LABEL description="NeoDesk — server and web console in one process"
 LABEL org.opencontainers.image.source="https://github.com/neo-stk/neodesk"
-LABEL version="4.2.2-dev.21"
+LABEL version="4.2.2-dev.30"
 
 # Runtime packages (retry for transient DNS failures). sqlite stays for the
 # admin credential bootstrap, which counts users with the sqlite3 CLI.

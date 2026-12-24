@@ -249,7 +249,7 @@
 				onchange={readImage}
 			/>
 			<div>
-				<Button data-autofocus icon={ICONS.upload} onclick={() => fileInput?.click()}
+				<Button flush data-autofocus icon={ICONS.upload} onclick={() => fileInput?.click()}
 					>{t('dashboard.activate_companion_choose_image')}</Button
 				>
 			</div>

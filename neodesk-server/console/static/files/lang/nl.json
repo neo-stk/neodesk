@@ -289,6 +289,8 @@
     "custom_role_limit": "Een server kan maximaal {count} aangepaste rollen hebben",
     "custom_roles_not_available": "Aangepaste rollen zijn niet beschikbaar",
     "delivery_not_found": "Levering niet gevonden.",
+    "device_field_forbidden": "Je mag deze velden niet definiëren.",
+    "device_field_values_forbidden": "Je mag geen waarden van apparaatvelden instellen.",
     "device_id_mismatch": "Apparaat-ID komt niet overeen",
     "domain_required": "Domein is verplicht",
     "enabled_must_boolean": "enabled moet een booleaanse waarde zijn",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "Het API-token van NeoPBX mist een benodigde machtiging.",
     "neopbx_forbidden_people": "Voor het opzoeken van personen is ook de machtiging nodig om accounts te zien.",
     "neopbx_incomplete": "De koppeling kan alleen aan staan met een adres en een API-token.",
-    "neopbx_no_extension": "NeoPBX heeft geen toestel voor je account. Vraag een beheerder het jouwe in te stellen met neodesk neopbx set of via de API.",
+    "neopbx_no_extension": "NeoPBX heeft geen toestel voor je account. Vraag een beheerder het jouwe in te stellen in de NeoPBX-instellingen.",
     "neopbx_number": "Voer een telefoonnummer in, zoals +49 30 23125700.",
     "neopbx_off": "De NeoPBX-koppeling staat uit.",
     "neopbx_query": "Geef number= in E.164 of q= met 2 tot 100 tekens.",
@@ -515,7 +517,8 @@
     "window_not_running": "Het venster is niet actief",
     "you_cannot_add_one_these_people": "Je kunt een van deze personen niet toevoegen",
     "you_cannot_write_person": "Je kunt die persoon geen bericht sturen",
-    "wazuh_pack_nothing_waits": "Er wacht geen wijziging van het contentpakket om op een cluster te worden geladen."
+    "wazuh_pack_nothing_waits": "Er wacht geen wijziging van het contentpakket om op een cluster te worden geladen.",
+    "detection_threshold_range": "{field} is geen geheel getal binnen het bereik."
   },
   "api_tokens": {
     "access": "Toegang",
@@ -1334,7 +1337,8 @@
     "value_too_late": "te laat gevraagd",
     "value_via_console": "de webconsole",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisatierol gewijzigd"
+    "action_org_member_role_changed": "Organisatierol gewijzigd",
+    "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",
@@ -1491,7 +1495,17 @@
     "testing": "Testen…",
     "tls_server_name": "Certificaatnaam",
     "tls_server_name_hint": "De naam die het certificaat van de ontvanger moet bevatten. Leeg: de host.",
-    "udp_note": "Bij UDP is niet te zien of een bericht is aangekomen."
+    "udp_note": "Bij UDP is niet te zien of een bericht is aangekomen.",
+    "detections_title": "Ongebruikelijke activiteit",
+    "detections_note": "NeoDesk meldt het aan de beheerders en de integraties als een van deze dingen gebeurt. 0 schakelt het uit.",
+    "detections_role": "Een account gebruikt een net verhoogde rol binnen",
+    "detections_sweep": "Een account opent sessies naar",
+    "detections_sweep_minutes": "Minuten waarin de apparaten worden geteld",
+    "detections_fleet": "De eerste taak van een account gaat naar minstens",
+    "detections_chain": "De hashketen van het auditlogboek elke dag controleren",
+    "unit_minutes": "minuten",
+    "unit_devices": "apparaten",
+    "unit_devices_within": "apparaten binnen"
   },
   "auth": {
     "account_disabled": "Dit account is uitgeschakeld. Neem contact op met een beheerder.",
@@ -2053,9 +2067,9 @@
     "logo_image_too_large": "Afbeelding is te groot. Maximale grootte: {size}.",
     "logo_image_upload": "Afbeelding uploaden",
     "logo_image_url": "Afbeeldingsgegevens / URL",
-    "logo_image_url_hint": "Automatisch ingevuld bij uploaden of plak handmatig een URL.",
+    "logo_image_url_hint": "Wordt ingevuld als u een bestand uploadt. U kunt ook een adres op deze server invoeren dat begint met /, bijvoorbeeld /uploads/logo.png.",
     "logo_svg_code": "SVG-code",
-    "logo_svg_hint": "Plak hier uw SVG-markup. Ondersteunt volledige <svg>-elementen met paden en stijlen.",
+    "logo_svg_hint": "Plak de code van een .svg-bestand. Scripts, links naar andere adressen en ingesloten afbeeldingen zijn niet toegestaan.",
     "logo_text": "Logotekst",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Secundaire tekst onder het logo (bijv. productnaam of slogan)",
@@ -2296,7 +2310,11 @@
       "ticket_created": "Nieuw ticket #{id}: {subject}",
       "unknown_device": "Een onbekend apparaat",
       "workflow_alert": "Workflowmelding: {subject}",
-      "workflow_message": "Bericht van de workflow {subject}"
+      "workflow_message": "Bericht van de workflow {subject}",
+      "security_audit_chain_broken": "De hashketen van het auditlogboek is verbroken",
+      "security_raised_role_used": "{subject} heeft een net verhoogde rol gebruikt",
+      "security_session_sweep": "{subject} heeft sessies naar veel apparaten geopend",
+      "security_first_fleet_task": "De eerste taak van {subject} ging naar veel apparaten"
     },
     "notify": {
       "chat_hint": "Elk aangevinkt kanaal krijgt een bericht als iemand de ingestelde minuten op een antwoord heeft gewacht, tegelijk met de mail.",
@@ -3651,7 +3669,9 @@
     "widget_settings_title": "Widgetinstellingen",
     "widget_title": "Titel",
     "widget_title_hint": "Laat leeg voor de eigen naam van de widget.",
-    "widget_width": "Breedte"
+    "widget_width": "Breedte",
+    "key_file_unreadable": "De server kan het sleutelbestand .device_vault_key niet lezen. Controleer het bestand en de rechten en start de server opnieuw.",
+    "key_file_differs": "De servers van deze installatie hebben verschillende .device_vault_key-bestanden. Bewaar een kopie van elk bestand, zet het bestand dat je opgeslagen wachtwoorden opent op alle servers en start ze opnieuw."
   },
   "dataguard": {
     "action": "Actie",
@@ -5907,7 +5927,10 @@
       "turn_off": "Met de link hieronder zet u alle waarschuwingsmails aan dit adres uit, ook deze beveiligingswaarschuwingen.",
       "turn_off_nolink": "Elk beheerdersaccount met een e-mailadres krijgt deze mails.",
       "why_admin": "U krijgt deze mail omdat u beheerder van {server} bent.",
-      "why_alert": "U krijgt deze mail omdat dit het waarschuwingsadres in de mailinstellingen is."
+      "why_alert": "U krijgt deze mail omdat dit het waarschuwingsadres in de mailinstellingen is.",
+      "detections_heading": "Ongebruikelijke activiteit",
+      "detections_subject": "Ongebruikelijke activiteit op {server}",
+      "detections_lead": "Weet u niet waarom dit is gebeurd, vraag het dan aan de persoon achter het account en bekijk het auditlogboek."
     },
     "support": {
       "button": "Hulpsessie starten",
@@ -6394,9 +6417,13 @@
     "users": "Personen"
   },
   "neopbx": {
+    "account_unknown": "Account {id}",
     "address": "Adres",
     "address_hint": "Het adres van de NeoPBX-console, zoals https://pbx.example.com.",
     "address_invalid": "Voer een adres in dat begint met https:// of http://.",
+    "call": "Bellen",
+    "call_number": "{number} bellen",
+    "call_started": "Je telefoon gaat over. Neem op om {number} te bellen.",
     "change": "Wijzigen",
     "change_title": "NeoPBX-koppeling wijzigen",
     "connect": "Verbinden",
@@ -6405,10 +6432,14 @@
     "dismiss": "Dit gesprek verbergen",
     "enabled": "De koppeling staat aan",
     "enabled_hint": "Uit behoudt de instellingen; niemand belt via NeoPBX of ziet inkomende gesprekken.",
+    "extension_add": "Account toevoegen",
+    "extension_invalid": "Een toestelnummer heeft 1 tot 15 cijfers.",
+    "extension_of": "Toestel van {name}",
+    "extensions": "Toestellen",
     "failure": {
       "bad_answer": "Het antwoord van NeoPBX kon niet worden gelezen.",
       "forbidden": "Het API-token van NeoPBX mist een benodigde machtiging.",
-      "no_extension": "NeoPBX heeft geen toestel voor je account. Vraag een beheerder het jouwe in te stellen met neodesk neopbx set of via de API.",
+      "no_extension": "NeoPBX heeft geen toestel voor je account. Vraag een beheerder het jouwe in te stellen in de NeoPBX-instellingen.",
       "off": "De NeoPBX-koppeling staat uit.",
       "refused": "NeoPBX weigerde het gesprek. Controleer het nummer.",
       "server_failed": "Er ging iets mis bij NeoPBX. Probeer het later opnieuw.",
@@ -6428,7 +6459,7 @@
     "online": "Online",
     "saved": "De NeoPBX-koppeling is opgeslagen.",
     "section_description": "Een NeoPBX-telefooncentrale vraagt deze console wie er belt en toont diens computers; mensen hier bellen via NeoPBX en zien wie hen belt.",
-    "sheet_description": "Maak in NeoPBX een API-token met extension.view, account.view, call.view en call.control. De opzoekprovider NeoDesk in NeoPBX heeft een alleen-lezentoken van deze console nodig met device.view en user.view.",
+    "sheet_description": "Maak in NeoPBX een API-token met extension.view, account.view, call.view, device.view, queue.view en call.control. De opzoekprovider NeoDesk in NeoPBX heeft een alleen-lezentoken van deze console nodig met device.view en user.view.",
     "state": "Status",
     "test": "Testen",
     "test_ok": "NeoPBX antwoordde in {ms} ms en accepteert het token.",
@@ -7687,7 +7718,6 @@
   },
   "recordings": {
     "add_rule": "Regel toevoegen of wijzigen",
-    "add_rule_help": "Een regel voor dezelfde organisatie, groep of hetzelfde apparaat vervangt de bestaande. De bewaartermijn geldt voor de hele server en voor organisaties.",
     "cant_play": "Deze opname kon niet worden geladen.",
     "cant_start": "De sessie moet worden opgenomen en de opname kan niet starten.",
     "cap": "Maximale grootte",
@@ -7799,8 +7829,8 @@
     "rule_saved": "De regel is opgeslagen. Hij geldt voor sessies die vanaf nu starten.",
     "rule_scope": "Voor",
     "rules_default": "Zonder regel: {mode}, {days} dagen bewaard.",
-    "rules_desc": "Uit: geen sessie wordt opgenomen. Op verzoek: wie verbinding maakt, mag opnemen. Altijd: elke sessie wordt opgenomen, en een sessie start niet als de opname niet kan starten. Een apparaat volgt zijn eigen regel, anders de strengste regel van zijn groepen, anders zijn organisatie, anders de hele server.",
-    "rules_effect": "Geldt voor sessies die vanaf nu starten. 'Sessieopname toestaan' uit in het beleid van de organisatie of op de computer gaat nog steeds voor.",
+    "rules_desc": "Op verzoek: wie verbinding maakt, mag opnemen. Altijd: elke sessie wordt opgenomen, en een sessie start niet als de opname niet kan starten.",
+    "rules_effect": "Geldt voor sessies die vanaf nu starten.",
     "rules_list": "Regels",
     "rules_title": "Wie wordt opgenomen",
     "s3_access_key": "Toegangssleutel",
@@ -7848,10 +7878,11 @@
     "watch": "Opname bekijken",
     "watermark": "Watermerk",
     "watermark_guest": "Gast",
-    "watermark_help": "Watermerk aan: NeoDesk Viewer in de browser toont de naam van de verbonden persoon, de tijd en de apparaat-ID over het beeld en in de opnames, en het kan niet worden verborgen. Een apparaat volgt zijn eigen regel, anders die van zijn groepen (aan wint), anders die van zijn organisatie, anders die van de hele server. Zonder regel staat het uit.",
+    "watermark_help": "Met het watermerk aan toont NeoDesk Viewer in de browser de naam van de persoon, de tijd en de apparaat-ID over het beeld.",
     "watermark_inherit": "Watermerk uit de bredere regel",
     "watermark_off": "Watermerk uit",
-    "watermark_on": "Watermerk aan"
+    "watermark_on": "Watermerk aan",
+    "rules_docs": "Zo werken opnameregels"
   },
   "registrations": {
     "allow_again": "Weer toestaan",
@@ -9015,7 +9046,9 @@
     "more": "en nog {count}",
     "rule_failed_signin": "Herhaalde mislukte aanmeldingen",
     "rule_join_request": "Deelnameverzoeken",
-    "rule_new_device": "Nieuwe apparaten"
+    "rule_new_device": "Nieuwe apparaten",
+    "rule_detection": "Ongebruikelijke activiteit",
+    "message_detection": "Ongebruikelijke activiteit ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Alle gebeurtenissen",
@@ -9465,7 +9498,7 @@
       "font_upload_effect": "Het lettertype wordt op de server opgeslagen zodra u het bestand kiest. Kies het hierboven om het te gebruiken.",
       "font_use_default": "Systeemlettertype gebruiken",
       "identity": "Naam en logo",
-      "image_url_help": "Wordt ingevuld als u een afbeelding uploadt of kiest. U kunt ook een adres op deze server invoeren dat begint met /, bijvoorbeeld /uploads/wallpaper.jpg. Afbeeldingen van andere websites laden niet.",
+      "image_url_help": "Wordt ingevuld als u een afbeelding uploadt of kiest. U kunt ook een adres op deze server invoeren dat begint met /, bijvoorbeeld /uploads/wallpaper.jpg.",
       "import_effect": "Importeren vervangt de huidige weergave direct voor iedereen.",
       "library_delete_confirm": "{name} wordt van deze server verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "library_delete_title": "Deze afbeelding verwijderen?",
@@ -9632,7 +9665,7 @@
       "warning_plain": "Deze back-up bevat geheimen. Bewaar hem veilig en deel hem nooit."
     },
     "brand": {
-      "accent_help": "Knoppen, links en markeringen in de console, de e-mails en NeoDesk Desktop en NeoDesk Companion. Leeg gebruikt de kleuren van NeoDesk. Meer kleuren staan op het tabblad Weergave.",
+      "accent_help": "Knoppen, links en markeringen in de console, de e-mails en NeoDesk Desktop en NeoDesk Companion. Leeg gebruikt de kleuren van NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop en NeoDesk Companion gebruiken nog {color} tot je hier een accentkleur opslaat.",
       "client_name_differs": "NeoDesk Desktop en NeoDesk Companion tonen nog '{name}' tot je hier een naam opslaat.",
       "client_preview": "Voorbeeld van de client-app",
@@ -9915,7 +9948,7 @@
     "inactive_days": "Dagen zonder aanmelding",
     "inactive_days_hint": "Van {min} tot {max} dagen.",
     "inactive_days_invalid": "Voer een geheel aantal dagen van {min} tot {max} in.",
-    "inactive_hint": "Een account dat zich het aantal dagen hieronder niet heeft aangemeld, wordt uitgeschakeld. De persoon krijgt {notice} dagen van tevoren een e-mail. Accounts die in Gebruiker bewerken worden behouden, openstaande uitnodigingen, pro-accounts en de laatste superbeheerder blijven ongemoeid.",
+    "inactive_hint": "Een account dat zich het aantal dagen hieronder niet heeft aangemeld, wordt uitgeschakeld. De persoon krijgt {notice} dagen van tevoren een e-mail.",
     "inactive_label": "Accounts uitschakelen die zich niet aanmelden",
     "joining": {
       "approval_title": "Een apparaat goedkeuren",
@@ -10164,7 +10197,7 @@
       "updates_desc": "Controleren op een nieuwere NeoDesk-versie en deze installeren."
     },
     "passkey_roles": "Rollen die een passkey moeten gebruiken",
-    "passkey_roles_hint": "Accounts met deze rollen melden zich aan met een passkey of beveiligingssleutel, die phishingsites niet kunnen gebruiken; de code van de authenticator-app telt voor hen niet meer. Zonder sleutel voegen ze er bij hun volgende aanmelding een toe. Single sign-on-accounts volgen de regels van de provider.",
+    "passkey_roles_hint": "Deze accounts melden zich aan met een passkey of beveiligingssleutel; de code van de authenticator-app telt niet meer. Zonder sleutel voegen ze er bij hun volgende aanmelding een toe.",
     "passkey_roles_invalid": "Kies rollen uit de lijst.",
     "passkey_roles_none": "Geen",
     "passkey_signin": "Aanmelden met alleen een passkey",
@@ -10377,7 +10410,7 @@
       "recovery_renewed": "Nieuwe herstelcodes. De oude werken niet meer.",
       "recovery_saved": "Ik heb de codes opgeslagen",
       "require_2fa": "Aanmelden in twee stappen vereisen",
-      "require_2fa_hint": "Een lokaal account zonder aanmelden in twee stappen stelt het in direct na de volgende aanmelding met wachtwoord en kan tot die tijd niets anders; NeoDesk Desktop en de API weigeren het tot dan. Directory- en eenmalige-aanmeldingsaccounts worden aan hun provider overgelaten.",
+      "require_2fa_hint": "Een lokaal account zonder aanmelden in twee stappen stelt het in direct na de volgende aanmelding met wachtwoord en kan tot die tijd niets anders.",
       "sessions_any": "Een account kan tegelijk op een onbeperkt aantal browsers en apparaten aangemeld zijn.",
       "sessions_up_to": "Een account kan tegelijk op maximaal {max} browsers en apparaten aangemeld zijn.",
       "single_session": "Eén sessie per account",
@@ -10534,7 +10567,8 @@
       "tools_missing": "Niet geïnstalleerd",
       "tools_ready": "Kan hier worden gebouwd",
       "tools_system": "Geïnstalleerd op de server"
-    }
+    },
+    "inactive_docs": "Accounts die ongemoeid blijven"
   },
   "settings_ui": {
     "changed": "Gewijzigd, niet opgeslagen",
@@ -12112,6 +12146,7 @@
     "password_reset_success": "Wachtwoord succesvol hersteld",
     "password_too_short": "Wachtwoord moet minimaal 8 tekens zijn",
     "password_weak_hint": "Te zwak om op te slaan. Gebruik minstens 8 tekens en combineer hoofdletters, kleine letters, cijfers en symbolen.",
+    "phone": "Telefoon",
     "pro_strategy_hint": "Optioneel. Past RustDesk Pro-clientinstellingen toe op deze gebruiker. De rol verandert niet.",
     "pro_strategy_label": "RustDesk Pro-strategie",
     "pro_strategy_none": "Geen",
@@ -13277,6 +13312,10 @@
     "test_title": "Test van {name}",
     "title": "Webhooks",
     "url": "Adres",
-    "url_hint": "Waar de gebeurtenissen naartoe gaan, zoals https://hooks.example.com/neodesk. Adressen in uw netwerk werken; loopback- en cloudmetadata-adressen worden geweigerd."
+    "url_hint": "Waar de gebeurtenissen naartoe gaan, zoals https://hooks.example.com/neodesk. Adressen in uw netwerk werken; loopback- en cloudmetadata-adressen worden geweigerd.",
+    "event_security_raised_role_used": "Net verhoogde rol gebruikt",
+    "event_security_session_sweep": "Sessies naar veel apparaten in korte tijd",
+    "event_security_first_fleet_task": "Eerste taak op veel apparaten",
+    "event_security_audit_chain_broken": "De hashketen van het auditlogboek is verbroken"
   }
 }

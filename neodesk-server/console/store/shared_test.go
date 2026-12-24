@@ -46,8 +46,8 @@ func TestSharedDatabaseStartOrders(t *testing.T) {
 				// their relay nodes, the two of device passwords,
 				// headless_devices (A283), custom_roles,
 				// resource_policies (#384) and the two of shared address
-				// books, the sixteen of tenant ownership, and the four of
-				// device response actions; and without
+				// books, the sixteen of tenant ownership, the four of
+				// device response actions and server_private; and without
 				// billing_currencies, which the signal server drops
 				storetest.GoServerMigrate(t, reference)
 				createGoTables(t, reference)
@@ -55,8 +55,8 @@ func TestSharedDatabaseStartOrders(t *testing.T) {
 				// precision (BUGS AE4); access_tokens has token_kind (BUGS
 				// RV1)
 				want := readCatalog(t, reference).without(sessionTable).wideConditionValue().withTokenKind(db.IsPostgres()).withLater(db.IsPostgres())
-				if n := len(want.tables()); n != 132+len(goTables) {
-					t.Fatalf("the shared dump and the Go tables are %d tables besides %s, want %d", n, sessionTable, 132+len(goTables))
+				if n := len(want.tables()); n != 133+len(goTables) {
+					t.Fatalf("the shared dump and the Go tables are %d tables besides %s, want %d", n, sessionTable, 133+len(goTables))
 				}
 				requireSameCatalog(t, "shared database against the dump", want, got)
 
@@ -244,10 +244,10 @@ func sharedTableOperations(t *testing.T, sdb *store.DB, goServerFirst bool) {
 	// Client file transfer rows: the flag is a boolean in the console's
 	// PostgreSQL shape and an integer everywhere else; both sides write
 	// and read it (BUGS D5)
-	if err := gdb.InsertAuditFile(&serverdb.AuditFile{HostID: "100", PeerID: "200", Path: "/a", IsFile: 1}); err != nil {
+	if _, err := gdb.InsertAuditFile(&serverdb.AuditFile{HostID: "100", PeerID: "200", Path: "/a", IsFile: 1}); err != nil {
 		t.Errorf("signal server: insert file audit row: %v", err)
 	}
-	if err := gdb.InsertAuditFile(&serverdb.AuditFile{HostID: "101", PeerID: "200", Path: "/b", IsFile: 0}); err != nil {
+	if _, err := gdb.InsertAuditFile(&serverdb.AuditFile{HostID: "101", PeerID: "200", Path: "/b", IsFile: 0}); err != nil {
 		t.Errorf("signal server: insert folder audit row: %v", err)
 	}
 	mustExec(t, sdb, `INSERT INTO audit_files (host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -279,7 +279,7 @@ func sharedTableOperations(t *testing.T, sdb *store.DB, goServerFirst bool) {
 	}
 
 	// Client audit rows
-	if err := gdb.InsertAuditConnection(&serverdb.AuditConnection{HostID: "100", PeerID: "200", Action: "new", IP: "10.0.0.1"}); err != nil {
+	if _, err := gdb.InsertAuditConnection(&serverdb.AuditConnection{HostID: "100", PeerID: "200", Action: "new", IP: "10.0.0.1"}); err != nil {
 		t.Fatalf("signal server: insert audit row: %v", err)
 	}
 	mustExec(t, sdb, `INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

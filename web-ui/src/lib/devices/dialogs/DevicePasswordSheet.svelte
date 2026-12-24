@@ -308,6 +308,7 @@
 					{/if}
 					<div>
 						<Button
+							flush
 							icon={ICONS.password}
 							busy={busy === 'show'}
 							disabled={!withPasskey && status.show_needs.passkey && !status.show_needs.app}

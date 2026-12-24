@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
@@ -54,8 +55,14 @@ func copySQLite(ctx context.Context, db *store.DB) ([]byte, error) {
 
 // CopySQLiteTo writes a consistent SQLite snapshot to a new file, beside
 // the console's writes (store.DB.CopySQLiteTo).
+//
+// The copy has no rows in gosrvdb.PrivateTable, nor their bytes in a free
+// part of the file.
 func CopySQLiteTo(ctx context.Context, db *store.DB, path string) error {
 	if err := db.CopySQLiteTo(ctx, path); err != nil {
+		return fmt.Errorf("copy the database: %w", err)
+	}
+	if err := gosrvdb.EmptyPrivateTable(ctx, path); err != nil {
 		return fmt.Errorf("copy the database: %w", err)
 	}
 	return nil

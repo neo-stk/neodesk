@@ -402,8 +402,6 @@ export function collectCandidateIcons(): Map<string, Set<string>> {
 		if (!fs.existsSync(dir)) continue;
 		for (const file of fs.statSync(dir).isDirectory() ? walkFiles(dir) : [dir]) {
 			const rel = path.relative(UI, file).split(path.sep).join('/');
-			// The rail's own glyphs are drawn as SVG; its other names are the areas' (nav.go, scanned)
-			if (rel === 'kit/src/lib/shell/RailIcon.svelte') continue;
 			// The Icon component turns meanings ("copy") into glyphs; files under static/ and the
 			// remote viewer's client (src/lib/remote/client), which builds icon spans, write glyphs
 			const writesGlyphs = rel.startsWith('static/') || rel.startsWith('src/lib/remote/client/');

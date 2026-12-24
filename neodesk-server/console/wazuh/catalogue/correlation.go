@@ -401,16 +401,14 @@ var correlationRows = []CorrelationRow{
 			{Field: "neodesk.actor.id", List: ListOperators, Lookup: NotMatchKey},
 		},
 		After: NoParent,
-		// Held: the fleet.task_started event names its account by name and
-		// kind, without a stable id to look up in neodesk-operators, and
-		// NeoDesk has no rule yet for keeping the list so that a new
-		// account's first task stays visible. Both come with a later part.
-		Held: "needs a stable account id on fleet.task_started and the synchronisation of neodesk-operators",
+		// Held: NeoDesk remembers itself who started a fleet task before and
+		// sends security.first_fleet_task, which has a rule of its own.
+		Held: "NeoDesk detects it: security.first_fleet_task",
 		Constants: []Constant{
 			{"devices", "50 or more", "a task larger than the trials and small groups a new admin starts with"},
 		},
-		Catches: "A large script run by an account NeoDesk hasn't seen start a fleet task: NeoDesk keeps neodesk-operators filled with the accounts that did, which is the memory Wazuh's rules don't have.",
-		Misses:  "Not written yet: it needs a stable account id on the fleet events and NeoDesk keeping the list.",
+		Catches: "Nothing: Wazuh's rules have no memory of who started a fleet task before. NeoDesk has, and sends security.first_fleet_task.",
+		Misses:  "Not written: the rule of security.first_fleet_task answers.",
 	},
 	{
 		Offset: 904, Key: "session.outside_work_hours", Category: Session, Level: 7, Compliance: tSession,

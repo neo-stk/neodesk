@@ -295,6 +295,8 @@
     "custom_role_limit": "Bir sunucuda en fazla {count} özel rol olabilir",
     "custom_roles_not_available": "Özel roller kullanılamıyor",
     "delivery_not_found": "Teslimat bulunamadı.",
+    "device_field_forbidden": "Bu alanları tanımlayamazsınız.",
+    "device_field_values_forbidden": "Cihaz alanlarının değerlerini ayarlayamazsınız.",
     "device_id_mismatch": "Cihaz ID'si eşleşmiyor",
     "domain_required": "Alan adı gerekli",
     "enabled_must_boolean": "enabled bir boolean değer olmalı",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "NeoPBX API belirtecinde gereken bir izin eksik.",
     "neopbx_forbidden_people": "Kişileri aramak için hesapları görme izni de gerekir.",
     "neopbx_incomplete": "Bağlantı yalnızca bir adres ve API belirteciyle açık olabilir.",
-    "neopbx_no_extension": "NeoPBX'te hesabınız için dahili numara yok. Bir yöneticiden neodesk neopbx set komutuyla veya API üzerinden ayarlamasını isteyin.",
+    "neopbx_no_extension": "NeoPBX'te hesabınız için dahili numara yok. Bir yöneticiden NeoPBX ayarlarında tanımlamasını isteyin.",
     "neopbx_number": "+49 30 23125700 gibi bir telefon numarası girin.",
     "neopbx_off": "NeoPBX bağlantısı kapalı.",
     "neopbx_query": "E.164 biçiminde number= ya da 2 ila 100 karakterlik q= verin.",
@@ -521,7 +523,8 @@
     "window_not_running": "Pencere çalışmıyor",
     "you_cannot_add_one_these_people": "Bu kişilerden birini ekleyemezsin",
     "you_cannot_write_person": "Bu kişiye yazamazsın",
-    "wazuh_pack_nothing_waits": "Bir kümede yüklenmeyi bekleyen içerik paketi değişikliği yok."
+    "wazuh_pack_nothing_waits": "Bir kümede yüklenmeyi bekleyen içerik paketi değişikliği yok.",
+    "detection_threshold_range": "{field}, aralığında bir tam sayı değil."
   },
   "api_tokens": {
     "access": "Erişim",
@@ -1340,7 +1343,8 @@
     "value_too_late": "çok geç soruldu",
     "value_via_console": "web konsolu",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Kuruluş rolü değiştirildi"
+    "action_org_member_role_changed": "Kuruluş rolü değiştirildi",
+    "action_security_detections_changed": "Olağan dışı etkinlik eşikleri değiştirildi"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Test ediliyor…",
     "tls_server_name": "Sertifika adı",
     "tls_server_name_hint": "Alıcının sertifikasında bulunması gereken ad. Boş: ana bilgisayar.",
-    "udp_note": "UDP, bir mesajın ulaşıp ulaşmadığını bilemez."
+    "udp_note": "UDP, bir mesajın ulaşıp ulaşmadığını bilemez.",
+    "detections_title": "Olağan dışı etkinlik",
+    "detections_note": "NeoDesk, bunlardan biri olduğunda yöneticilere ve entegrasyonlara haber verir. 0 kapatır.",
+    "detections_role": "Bir hesap yeni yükseltilen rolünü şu süre içinde kullanırsa",
+    "detections_sweep": "Bir hesap şu kadar cihaza oturum açarsa",
+    "detections_sweep_minutes": "Cihazların sayıldığı dakika",
+    "detections_fleet": "Bir hesabın ilk görevi en az şu kadar cihaza giderse",
+    "detections_chain": "Denetim günlüğünün karma zincirini her gün denetle",
+    "unit_minutes": "dakika",
+    "unit_devices": "cihaz",
+    "unit_devices_within": "cihaz, süre:"
   },
   "auth": {
     "account_disabled": "Bu hesap devre dışı. Bir yöneticiye başvurun.",
@@ -2059,9 +2073,9 @@
     "logo_image_too_large": "Görsel çok büyük. En büyük boyut {size}.",
     "logo_image_upload": "Resim Yükle",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Bir dosya yüklediğinizde doldurulur. Bu sunucuda / ile başlayan bir adres de girebilirsiniz, örneğin /uploads/logo.png.",
     "logo_svg_code": "SVG kodu",
-    "logo_svg_hint": "SVG işaretlemenizi buraya yapıştırın. Yollar ve stillerle birlikte tam <svg> öğelerini destekler.",
+    "logo_svg_hint": "Bir .svg dosyasının kodunu yapıştırın. Komut dosyalarına, başka adreslere bağlantılara ve gömülü resimlere izin verilmez.",
     "logo_text": "Logo metni",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Logonun altındaki ikincil metin (ör. ürün adı veya kısa açıklama)",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Yeni talep #{id}: {subject}",
       "unknown_device": "Bilinmeyen bir cihaz",
       "workflow_alert": "İş akışı uyarısı: {subject}",
-      "workflow_message": "{subject} iş akışından mesaj"
+      "workflow_message": "{subject} iş akışından mesaj",
+      "security_audit_chain_broken": "Denetim günlüğünün karma zinciri bozuk",
+      "security_raised_role_used": "{subject} yeni yükseltilen rolünü kullandı",
+      "security_session_sweep": "{subject} çok sayıda cihaza oturum açtı",
+      "security_first_fleet_task": "{subject} hesabının ilk görevi çok sayıda cihaza gitti"
     },
     "notify": {
       "chat_hint": "Biri ayarlanan dakika kadar yanıt beklediğinde, işaretli her kanal e-postayla aynı anda bir mesaj alır.",
@@ -3657,7 +3675,9 @@
     "widget_settings_title": "Widget ayarları",
     "widget_title": "Başlık",
     "widget_title_hint": "Widget'ın kendi adı için boş bırakın.",
-    "widget_width": "Genişlik"
+    "widget_width": "Genişlik",
+    "key_file_unreadable": "Sunucu .device_vault_key anahtar dosyasını okuyamıyor. Dosyayı ve izinlerini kontrol edin, ardından sunucuyu yeniden başlatın.",
+    "key_file_differs": "Bu kurulumun sunucularında farklı .device_vault_key dosyaları var. Her dosyanın bir kopyasını saklayın, kayıtlı parolalarınızı açan dosyayı tüm sunuculara koyun ve onları yeniden başlatın."
   },
   "dataguard": {
     "action": "İşlem",
@@ -5913,7 +5933,10 @@
       "turn_off": "Aşağıdaki bağlantı, bu güvenlik uyarıları dahil, bu adrese giden tüm uyarı e-postalarını kapatır.",
       "turn_off_nolink": "E-posta adresi olan her yönetici hesabı bu e-postaları alır.",
       "why_admin": "Bu e-postayı {server} yöneticisi olduğunuz için alıyorsunuz.",
-      "why_alert": "Bu e-postayı bu adres e-posta ayarlarındaki uyarı adresi olduğu için alıyorsunuz."
+      "why_alert": "Bu e-postayı bu adres e-posta ayarlarındaki uyarı adresi olduğu için alıyorsunuz.",
+      "detections_heading": "Olağan dışı etkinlik",
+      "detections_subject": "{server} üzerinde olağan dışı etkinlik",
+      "detections_lead": "Bunun neden olduğunu bilmiyorsanız hesabın sahibine sorun ve denetim günlüğüne bakın."
     },
     "support": {
       "button": "Destek oturumunu başlat",
@@ -6400,9 +6423,13 @@
     "users": "Kişiler"
   },
   "neopbx": {
+    "account_unknown": "Hesap {id}",
     "address": "Adres",
     "address_hint": "NeoPBX konsolunun adresi, örneğin https://pbx.example.com.",
     "address_invalid": "https:// veya http:// ile başlayan bir adres girin.",
+    "call": "Ara",
+    "call_number": "{number} numarasını ara",
+    "call_started": "Telefonunuz çalıyor. {number} numarasını aramak için açın.",
     "change": "Değiştir",
     "change_title": "NeoPBX bağlantısını değiştir",
     "connect": "Bağlan",
@@ -6411,10 +6438,14 @@
     "dismiss": "Bu aramayı gizle",
     "enabled": "Bağlantı açık",
     "enabled_hint": "Kapalıyken ayarlar korunur; kimse NeoPBX üzerinden aramaz veya gelen aramaları görmez.",
+    "extension_add": "Hesap ekle",
+    "extension_invalid": "Dahili numara 1 ile 15 rakam arasındadır.",
+    "extension_of": "{name} dahili numarası",
+    "extensions": "Dahili numaralar",
     "failure": {
       "bad_answer": "NeoPBX'in yanıtı okunamadı.",
       "forbidden": "NeoPBX API belirtecinde gereken bir izin eksik.",
-      "no_extension": "NeoPBX'te hesabınız için dahili numara yok. Bir yöneticiden neodesk neopbx set komutuyla veya API üzerinden ayarlamasını isteyin.",
+      "no_extension": "NeoPBX'te hesabınız için dahili numara yok. Bir yöneticiden NeoPBX ayarlarında tanımlamasını isteyin.",
       "off": "NeoPBX bağlantısı kapalı.",
       "refused": "NeoPBX aramayı reddetti. Numarayı kontrol edin.",
       "server_failed": "NeoPBX'te hata oluştu. Daha sonra tekrar deneyin.",
@@ -6434,7 +6465,7 @@
     "online": "Çevrimiçi",
     "saved": "NeoPBX bağlantısı kaydedildi.",
     "section_description": "Bir NeoPBX telefon sistemi bu konsola arayanın kim olduğunu sorar ve bilgisayarlarını gösterir; buradaki kişiler NeoPBX üzerinden arar ve kimin aradığını görür.",
-    "sheet_description": "NeoPBX'te extension.view, account.view, call.view ve call.control izinli bir API belirteci oluşturun. NeoPBX'teki NeoDesk arama sağlayıcısı bu konsoldan device.view ve user.view izinli, yalnızca okuma yapan bir belirteç ister.",
+    "sheet_description": "NeoPBX'te extension.view, account.view, call.view, device.view, queue.view ve call.control izinli bir API belirteci oluşturun. NeoPBX'teki NeoDesk arama sağlayıcısı bu konsoldan device.view ve user.view izinli, yalnızca okuma yapan bir belirteç ister.",
     "state": "Durum",
     "test": "Test et",
     "test_ok": "NeoPBX {ms} ms içinde yanıt verdi ve belirteci kabul ediyor.",
@@ -7693,7 +7724,6 @@
   },
   "recordings": {
     "add_rule": "Kural ekle veya değiştir",
-    "add_rule_help": "Aynı kuruluş, grup veya cihaz için bir kural mevcut olanın yerini alır. Saklama süresi tüm sunucu ve kuruluşlar için ayarlanır.",
     "cant_play": "Bu kayıt yüklenemedi.",
     "cant_start": "Oturum kaydedilmeli ve kayıt başlayamıyor.",
     "cap": "Boyut sınırı",
@@ -7805,8 +7835,8 @@
     "rule_saved": "Kural kaydedildi. Şu andan itibaren başlayan oturumlara uygulanır.",
     "rule_scope": "Kime",
     "rules_default": "Kural yoksa: {mode}, {days} gün saklanır.",
-    "rules_desc": "Kapalı: hiçbir oturum kaydedilmez. İsteğe bağlı: bağlanan kişi kayıt yapabilir. Her zaman: her oturum kaydedilir ve kaydı başlayamayan oturum başlamaz. Bir cihaz kendi kuralını, yoksa gruplarının en katı kuralını, yoksa kuruluşunun, yoksa tüm sunucunun kuralını izler.",
-    "rules_effect": "Şu andan itibaren başlayan oturumlara uygulanır. Kuruluş politikasında veya bilgisayarda kapalı olan \"Oturum kaydına izin ver\" yine de önceliklidir.",
+    "rules_desc": "İsteğe bağlı: bağlanan kişi kayıt yapabilir. Her zaman: her oturum kaydedilir ve kaydı başlayamayan oturum başlamaz.",
+    "rules_effect": "Şu andan itibaren başlayan oturumlara uygulanır.",
     "rules_list": "Kurallar",
     "rules_title": "Kim kaydedilir",
     "s3_access_key": "Erişim anahtarı",
@@ -7854,10 +7884,11 @@
     "watch": "Kaydı izle",
     "watermark": "Filigran",
     "watermark_guest": "Misafir",
-    "watermark_help": "Filigran açık: tarayıcıdaki NeoDesk Viewer bağlanan kişinin adını, saati ve cihaz kimliğini görüntünün üzerinde ve kayıtlarında gösterir ve gizlenemez. Bir cihaz kendi kuralını, yoksa gruplarının kuralını (açık kazanır), yoksa kuruluşunun, yoksa tüm sunucunun kuralını izler. Kural yoksa kapalıdır.",
+    "watermark_help": "Filigran açıkken tarayıcıdaki NeoDesk Viewer, bağlanan kişinin adını, saati ve cihaz kimliğini görüntünün üzerinde gösterir.",
     "watermark_inherit": "Filigran daha geniş kuraldan",
     "watermark_off": "Filigran kapalı",
-    "watermark_on": "Filigran açık"
+    "watermark_on": "Filigran açık",
+    "rules_docs": "Kayıt kuralları nasıl çalışır?"
   },
   "registrations": {
     "allow_again": "Yeniden izin ver",
@@ -9021,7 +9052,9 @@
     "more": "ve {count} tane daha",
     "rule_failed_signin": "Tekrarlanan başarısız oturum açmalar",
     "rule_join_request": "Katılma istekleri",
-    "rule_new_device": "Yeni cihazlar"
+    "rule_new_device": "Yeni cihazlar",
+    "rule_detection": "Olağan dışı etkinlik",
+    "message_detection": "Olağan dışı etkinlik ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Tüm olaylar",
@@ -9471,7 +9504,7 @@
       "font_upload_effect": "Yazı tipi, dosyayı seçtiğiniz anda sunucuda depolanır. Kullanmak için yukarıdan seçin.",
       "font_use_default": "Sistem yazı tipini kullan",
       "identity": "Ad ve logo",
-      "image_url_help": "Bir resim yüklediğinizde veya seçtiğinizde doldurulur. Bu sunucuda / ile başlayan bir adres de girebilirsiniz, örneğin /uploads/wallpaper.jpg. Başka web sitelerinden resimler yüklenmez.",
+      "image_url_help": "Bir resim yüklediğinizde veya seçtiğinizde doldurulur. Bu sunucuda / ile başlayan bir adres de girebilirsiniz, örneğin /uploads/wallpaper.jpg.",
       "import_effect": "İçe aktarma, mevcut görünümü herkes için hemen değiştirir.",
       "library_delete_confirm": "{name} bu sunucudan silinir. Bu işlem geri alınamaz.",
       "library_delete_title": "Bu resim silinsin mi?",
@@ -9638,7 +9671,7 @@
       "warning_plain": "Bu yedek gizli bilgiler içerir. Güvenli bir yerde saklayın ve asla paylaşmayın."
     },
     "brand": {
-      "accent_help": "Konsoldaki, e-postalardaki ve NeoDesk Desktop ile NeoDesk Companion'daki düğmeler, bağlantılar ve vurgular. Boş: NeoDesk renkleri. Diğer renkler Görünüm sekmesinde.",
+      "accent_help": "Konsoldaki, e-postalardaki ve NeoDesk Desktop ile NeoDesk Companion'daki düğmeler, bağlantılar ve vurgular. Boş: NeoDesk renkleri.",
       "client_accent_differs": "NeoDesk Desktop ve NeoDesk Companion, burada bir vurgu rengi kaydedene kadar {color} kullanmaya devam eder.",
       "client_name_differs": "NeoDesk Desktop ve NeoDesk Companion, burada bir ad kaydedene kadar \"{name}\" göstermeye devam eder.",
       "client_preview": "İstemci uygulaması önizlemesi",
@@ -9921,7 +9954,7 @@
     "inactive_days": "Oturum açılmayan gün sayısı",
     "inactive_days_hint": "{min} ile {max} gün arası.",
     "inactive_days_invalid": "{min} ile {max} arasında tam sayı gün girin.",
-    "inactive_hint": "Aşağıdaki gün sayısı boyunca oturum açmamış bir hesap devre dışı bırakılır. Kişi {notice} gün önce bir e-posta alır. Kullanıcıyı düzenle'de korunan hesaplar, açık davetler, pro hesaplar ve son Süper yönetici etkilenmez.",
+    "inactive_hint": "Aşağıdaki gün sayısı boyunca oturum açmamış bir hesap devre dışı bırakılır. Kişi {notice} gün önce bir e-posta alır.",
     "inactive_label": "Oturum açmayan hesapları devre dışı bırak",
     "joining": {
       "approval_title": "Bir cihazı onaylama",
@@ -10170,7 +10203,7 @@
       "updates_desc": "Daha yeni bir NeoDesk sürümü olup olmadığını denetleyin ve yükleyin."
     },
     "passkey_roles": "Geçiş anahtarı kullanması gereken roller",
-    "passkey_roles_hint": "Bu rollerdeki hesaplar, kimlik avı sitelerinin kullanamadığı bir geçiş anahtarı veya güvenlik anahtarıyla oturum açar; kimlik doğrulama uygulamasının kodu artık onlar için geçerli değildir. Anahtarı olmayan bir sonraki oturum açışında ekler. Çoklu oturum açma hesapları sağlayıcının kurallarına uyar.",
+    "passkey_roles_hint": "Bu hesaplar bir geçiş anahtarı veya güvenlik anahtarıyla oturum açar; kimlik doğrulama uygulamasının kodu artık geçerli değildir. Anahtarı olmayan bir sonraki oturum açışında ekler.",
     "passkey_roles_invalid": "Listeden rol seçin.",
     "passkey_roles_none": "Yok",
     "passkey_signin": "Yalnızca geçiş anahtarıyla oturum açma",
@@ -10383,7 +10416,7 @@
       "recovery_renewed": "Yeni kurtarma kodları. Eskileri artık çalışmıyor.",
       "recovery_saved": "Kodları kaydettim",
       "require_2fa": "İki adımlı oturum açmayı zorunlu kıl",
-      "require_2fa_hint": "İki adımlı oturum açması olmayan yerel bir hesap, bir sonraki parolalı oturum açışından hemen sonra bunu kurar ve o zamana kadar başka bir şey yapamaz; NeoDesk Desktop ve API o zamana kadar onu reddeder. Dizin ve çoklu oturum açma hesapları kendi sağlayıcılarına bırakılır.",
+      "require_2fa_hint": "İki adımlı oturum açması olmayan yerel bir hesap, bir sonraki parolalı oturum açışından hemen sonra bunu kurar ve o zamana kadar başka bir şey yapamaz.",
       "sessions_any": "Bir hesap aynı anda istediği sayıda tarayıcı ve cihazda oturum açabilir.",
       "sessions_up_to": "Bir hesap aynı anda en fazla {max} tarayıcı ve cihazda oturum açabilir.",
       "single_session": "Hesap başına bir oturum",
@@ -10540,7 +10573,8 @@
       "tools_missing": "Kurulu değil",
       "tools_ready": "Burada derlenebilir",
       "tools_system": "Sunucuda kurulu"
-    }
+    },
+    "inactive_docs": "Etkilenmeyen hesaplar"
   },
   "settings_ui": {
     "changed": "Değiştirildi, kaydedilmedi",
@@ -12118,6 +12152,7 @@
     "password_reset_success": "Şifre başarıyla sıfırlandı",
     "password_too_short": "Şifre en az 8 karakter olmalıdır",
     "password_weak_hint": "Kaydetmek için çok zayıf. En az 8 karakter kullanın; büyük ve küçük harf, rakam ve sembolleri karıştırın.",
+    "phone": "Telefon",
     "pro_strategy_hint": "İsteğe bağlı. Bu kullanıcıya RustDesk Pro istemci ayarlarını uygular. Rolü değiştirmez.",
     "pro_strategy_label": "RustDesk Pro stratejisi",
     "pro_strategy_none": "Yok",
@@ -13283,6 +13318,10 @@
     "test_title": "{name} testi",
     "title": "Webhook'lar",
     "url": "Adres",
-    "url_hint": "Olayların gideceği yer, örneğin https://hooks.example.com/neodesk. Ağınızdaki adresler çalışır; loopback ve bulut meta veri adresleri reddedilir."
+    "url_hint": "Olayların gideceği yer, örneğin https://hooks.example.com/neodesk. Ağınızdaki adresler çalışır; loopback ve bulut meta veri adresleri reddedilir.",
+    "event_security_raised_role_used": "Yeni yükseltilen rol kullanıldı",
+    "event_security_session_sweep": "Kısa sürede çok sayıda cihaza oturum",
+    "event_security_first_fleet_task": "Çok sayıda cihazda ilk görevi",
+    "event_security_audit_chain_broken": "Denetim günlüğünün karma zinciri bozuk"
   }
 }

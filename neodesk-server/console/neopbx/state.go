@@ -170,19 +170,23 @@ func (c *Client) atQueues(ctx context.Context, waiting []liveCall) ([]Ringing, e
 	return out, nil
 }
 
-// StateCache shares NeoPBX's ringing calls between the people who ask in
-// the same few seconds, so NeoPBX gets one request per window however
-// many consoles are open.
+// StateCache shares NeoPBX's ringing calls between the people who ask.
+// While its events socket is open (Run) the calls come from there; else
+// NeoPBX gets one request per window however many consoles are open.
 type StateCache struct {
 	// For is how long an answer is shared.
-	For time.Duration
-	now func() time.Time
+	For  time.Duration
+	now  func() time.Time
+	feed *feed
 
 	mu    sync.Mutex
 	key   string
 	at    time.Time
 	calls []Ringing
 	err   error
+	// queued are the calls that rang at agents at queuedAt.
+	queued   []Ringing
+	queuedAt time.Time
 	// noQueues is until when the queues are left alone, after NeoPBX
 	// refused the token there.
 	noQueues time.Time
@@ -196,51 +200,71 @@ func NewStateCache(d time.Duration, now func() time.Time) *StateCache {
 	if now == nil {
 		now = time.Now
 	}
-	return &StateCache{For: d, now: now}
+	return &StateCache{For: d, now: now, feed: &feed{now: now, want: make(chan *Client, 1)}}
 }
 
-// Get answers the ringing calls, asking NeoPBX through c when the shared
-// answer is older than For or was for another server. The fetch runs on a
-// bounded context independent of the caller's cancellation, and canceled
-// errors are never cached as the shared result.
+// Get answers the ringing calls, the newest first: from NeoPBX's events
+// while its socket is open, else asking NeoPBX through c when the shared
+// answer is older than For or was for another server. The token needs
+// call.view and device.view in the departments of the extensions, and
+// queue.view for the calls of a queue. The fetch runs on a bounded context
+// independent of the caller's cancellation, and canceled errors are never
+// cached as the shared result.
 func (s *StateCache) Get(ctx context.Context, c *Client) ([]Ringing, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := s.now()
-	if s.key == c.Base && now.Sub(s.at) < s.For {
-		return s.calls, s.err
-	}
 	fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), Timeout)
 	defer cancel()
-	calls, err := s.fetch(fetchCtx, c, now)
+	if state, ok := s.feed.state(c); ok {
+		return s.ringing(fetchCtx, c, state), nil
+	}
+	now := s.now()
+	if s.key == feedKey(c) && now.Sub(s.at) < s.For {
+		return s.calls, s.err
+	}
+	state, err := c.liveState(fetchCtx)
 	if isCanceled(err) {
 		return nil, err
 	}
-	s.calls, s.err = calls, err
-	s.key, s.at = c.Base, now
+	s.calls, s.err = nil, err
+	if err == nil {
+		s.calls = s.ringing(fetchCtx, c, state)
+	}
+	s.key, s.at = feedKey(c), now
 	return s.calls, s.err
 }
 
-// fetch lists the calls that ring now at NeoPBX, the newest first. The
-// token needs call.view and device.view in the departments of the
-// extensions, and queue.view for the calls of a queue; a queue that does
+// ringing lists the calls of a state that ring at phones, the newest
+// first. For calls that wait in a queue it asks the queues which agents
+// ring, at most once per window: no event names them. A queue that does
 // not answer leaves only its calls out.
-func (s *StateCache) fetch(ctx context.Context, c *Client, now time.Time) ([]Ringing, error) {
-	var state liveState
-	if err := c.do(ctx, http.MethodGet, "/api/call-control/state", nil, &state); err != nil {
-		return nil, err
-	}
+func (s *StateCache) ringing(ctx context.Context, c *Client, state liveState) []Ringing {
 	out, waiting := state.ringing()
-	if len(waiting) > 0 && !now.Before(s.noQueues) {
-		queued, err := c.atQueues(ctx, waiting)
-		var e *Error
-		if errors.As(err, &e) && (e.Status == http.StatusForbidden || e.Status == http.StatusNotFound) {
-			s.noQueues = now.Add(noQueuesFor)
+	if len(waiting) > 0 {
+		if now := s.now(); now.Sub(s.queuedAt) >= s.For && !now.Before(s.noQueues) {
+			var err error
+			s.queued, err = c.atQueues(ctx, waiting)
+			s.queuedAt = now
+			var e *Error
+			if errors.As(err, &e) && (e.Status == http.StatusForbidden || e.Status == http.StatusNotFound) {
+				s.noQueues = now.Add(noQueuesFor)
+			}
 		}
-		out = append(out, queued...)
+		for _, r := range s.queued {
+			if slices.ContainsFunc(waiting, func(call liveCall) bool { return call.ID == r.CallID }) {
+				out = append(out, r)
+			}
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt > out[j].StartedAt })
-	return out, nil
+	return out
+}
+
+// liveState reads NeoPBX's live state.
+func (c *Client) liveState(ctx context.Context) (liveState, error) {
+	var state liveState
+	err := c.do(ctx, http.MethodGet, "/api/call-control/state", nil, &state)
+	return state, err
 }
 
 func isCanceled(err error) bool {
@@ -251,12 +275,13 @@ func isCanceled(err error) bool {
 	return errors.As(err, &e) && errors.Is(e.Err, context.Canceled)
 }
 
-// Reset forgets the shared answer, after a change of the settings.
+// Reset forgets the shared answer and closes the events socket, after a change of the settings.
 func (s *StateCache) Reset() {
 	s.mu.Lock()
 	s.key = ""
-	s.noQueues = time.Time{}
+	s.queued, s.queuedAt, s.noQueues = nil, time.Time{}, time.Time{}
 	s.mu.Unlock()
+	s.feed.reset()
 }
 
 // At filters calls to those that ring at one extension: its phones ring,

@@ -292,6 +292,7 @@ func (s *SQLiteDB) migrateSchema() error {
 		`CREATE INDEX IF NOT EXISTS idx_device_telemetry_commands_device_status
 			ON device_telemetry_commands(device_id, status, created_at)`,
 		serverInstancesSQLite,
+		serverPrivate,
 		`CREATE TABLE IF NOT EXISTS device_connection_policies (
 			device_id TEXT PRIMARY KEY,
 			device_uuid TEXT NOT NULL,
@@ -806,6 +807,15 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"shared_address_books", "self_join", `ALTER TABLE shared_address_books ADD COLUMN self_join INTEGER NOT NULL DEFAULT 0`},
 		// help requests: every organization the device was in (#1026)
 		{"help_requests", "org_ids", `ALTER TABLE help_requests ADD COLUMN org_ids TEXT NOT NULL DEFAULT ''`},
+		// audit records: the id the app gave the record, so a repeat is stored
+		// once, and when a record came that the app held back (created_at is
+		// when it happened then); NULL without one
+		{"audit_connections", "record_id", `ALTER TABLE audit_connections ADD COLUMN record_id TEXT DEFAULT NULL`},
+		{"audit_connections", "received_at", `ALTER TABLE audit_connections ADD COLUMN received_at TEXT DEFAULT NULL`},
+		{"audit_files", "record_id", `ALTER TABLE audit_files ADD COLUMN record_id TEXT DEFAULT NULL`},
+		{"audit_files", "received_at", `ALTER TABLE audit_files ADD COLUMN received_at TEXT DEFAULT NULL`},
+		{"audit_alarms", "record_id", `ALTER TABLE audit_alarms ADD COLUMN record_id TEXT DEFAULT NULL`},
+		{"audit_alarms", "received_at", `ALTER TABLE audit_alarms ADD COLUMN received_at TEXT DEFAULT NULL`},
 	}
 
 	for _, m := range columnMigrations {
@@ -845,7 +855,7 @@ func (s *SQLiteDB) migrateSchema() error {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_fleet_workflow_runs_event ON fleet_workflow_runs(workflow_id, trigger_id, event_id) WHERE event_id <> ''`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_workflow_runs_device ON fleet_workflow_runs(workflow_id, trigger_id, device_id, created_at) WHERE event_id <> ''`,
 	}
-	for _, idx := range deferredIndexes {
+	for _, idx := range append(deferredIndexes, auditRecordIndexes...) {
 		if _, err := s.db.Exec(idx); err != nil {
 			return fmt.Errorf("db: deferred index failed: %w\nStatement: %s", err, idx)
 		}
@@ -2139,6 +2149,7 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 		{`UPDATE device_connection_policies SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
 		{`UPDATE device_connection_mode_commands SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"telemetry_seq_" + newID, "telemetry_seq_" + oldID}},
+		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = ?`, []any{"pending_device_" + newID}},

@@ -1832,7 +1832,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'rec-rule-add',
 		'recordings.add_rule',
 		'recordings.rules_title',
-		['recordings.add_rule_help'],
+		['recordings.watermark_help'],
 		'recording.manage'
 	],
 	[
@@ -2124,6 +2124,19 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'audit-forwarding',
+		'detections',
+		'auditforward.detections_title',
+		'',
+		[
+			'auditforward.detections_note',
+			'auditforward.detections_role',
+			'auditforward.detections_sweep',
+			'auditforward.detections_fleet'
+		],
+		'server.config'
+	],
+	[
+		'audit-forwarding',
 		'siem-targets',
 		'auditforward.targets_title',
 		'',
@@ -2135,7 +2148,8 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 
 /** Space-separated element ids per tab or page, for #<id> links into another one */
 export const TAB_IDS: Readonly<Record<string, string>> = {
-	'audit-forwarding': 'audit-chain audit-retention audit-retention-days siem-targets',
+	'audit-forwarding':
+		'audit-chain audit-retention audit-retention-days detections detections-chain detections-fleet detections-role detections-sweep siem-targets',
 	account:
 		'api-tokens confirm-password current-password email email-new new-password passkey-new-name passkey-password passkeys scim-provisioning password password-requirements preferences preferences-accessibility preferences-clock preferences-clock-control preferences-formats preferences-formats-control preferences-language preferences-preview preferences-theme preferences-time-zone preferences-time-zone-control profile profile-picture profile-status profile-status-control req-length security-events sessions two-factor',
 	general:

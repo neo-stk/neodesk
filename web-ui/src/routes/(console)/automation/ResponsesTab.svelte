@@ -208,6 +208,7 @@
 			{#if canEdit && canIsolate}
 				<div class="buttons">
 					<Button
+						flush
 						disabled={saving || capsInvalid}
 						onclick={() => void save({ per_hour_count: perHour ?? 0, per_source_hour_count: perSource ?? 0 })}
 						>{t('auto_response.save_caps')}</Button
@@ -249,6 +250,7 @@
 			{#if canEdit && canIsolate}
 				<div class="buttons">
 					<Button
+						flush
 						disabled={saving || actionsInvalid}
 						onclick={() =>
 							void save({
@@ -292,8 +294,10 @@
 			{#if needsIsolate}<p class="hint">{needsIsolate}</p>{/if}
 			{#if canEdit && canIsolate}
 				<div class="buttons">
-					<Button disabled={saving || banInvalid} onclick={() => void save({ ban_minutes: banMinutes ?? 0 })}
-						>{t('auto_response.save_ban')}</Button
+					<Button
+						flush
+						disabled={saving || banInvalid}
+						onclick={() => void save({ ban_minutes: banMinutes ?? 0 })}>{t('auto_response.save_ban')}</Button
 					>
 				</div>
 			{/if}

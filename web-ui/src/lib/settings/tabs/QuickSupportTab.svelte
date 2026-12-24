@@ -290,6 +290,7 @@
 							{/if}
 							<div class="questions-add">
 								<Button
+									flush
 									id="qs-feedback-add"
 									icon="add"
 									size="sm"

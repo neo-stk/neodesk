@@ -164,7 +164,7 @@
 			{#if serverOnly}
 				<p class="note">{t('api_errors.wazuh_pack_server_only')}</p>
 			{:else}
-				<div class="commands confirm">
+				<div class="commands">
 					<Button flush disabled={disabled || sending} busy={sending} onclick={loaded}
 						>{t('wazuh_pack.confirm_loaded')}</Button
 					>
@@ -240,6 +240,7 @@
 		{:else if commands === 'buttons'}
 			<div class="commands">
 				<Button
+					flush
 					variant={view.action === 'remove' ? 'secondary' : 'primary'}
 					disabled={!canChange}
 					busy={sending}
@@ -320,9 +321,6 @@
 		margin-top: var(--space-2);
 	}
 	dl,
-	.confirm {
-		--flush-start-gutter: calc(var(--control-pad-x) + 1px);
-	}
 	.commands {
 		display: flex;
 		flex-wrap: wrap;

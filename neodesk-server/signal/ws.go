@@ -112,6 +112,10 @@ func (s *Server) serveWS() {
 	}
 }
 
+// WSHandler is what the WebSocket port serves, for the console's port, which
+// takes the clients behind a proxy too.
+func (s *Server) WSHandler() http.Handler { return http.HandlerFunc(s.handleWSUpgrade) }
+
 // handleWSUpgrade upgrades an HTTP request to a WebSocket connection
 // and enters the signal message loop.
 func (s *Server) handleWSUpgrade(w http.ResponseWriter, r *http.Request) {
