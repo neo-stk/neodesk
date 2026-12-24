@@ -56,6 +56,19 @@ func TestStepAsideInTheLaterStageEndsInTheNotFound(t *testing.T) {
 	}
 }
 
+// testEnv is the environment of a console in a test. It names the first
+// account's password: without one, Start waits up to 25 seconds for the ID
+// server's credentials file.
+func testEnv(key string) string {
+	switch key {
+	case "SESSION_SECRET":
+		return testSecret
+	case "DEFAULT_ADMIN_PASSWORD":
+		return "Start-Test-1!pass"
+	}
+	return ""
+}
+
 func TestStartAndStopLeaveNothingRunning(t *testing.T) {
 	db := storetest.Migrated(t)
 	client := &http.Client{Transport: &http.Transport{}}
@@ -75,12 +88,7 @@ func TestStartAndStopLeaveNothingRunning(t *testing.T) {
 	cfg := &config.Config{
 		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
 		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: func(key string) string {
-			if key == "SESSION_SECRET" {
-				return testSecret
-			}
-			return ""
-		},
+		Getenv: testEnv,
 	}
 	s, err := New(context.Background(), Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
 	if err != nil {
@@ -140,12 +148,7 @@ func TestStopWaitsForPictureSyncs(t *testing.T) {
 	cfg := &config.Config{
 		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
 		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: func(key string) string {
-			if key == "SESSION_SECRET" {
-				return testSecret
-			}
-			return ""
-		},
+		Getenv: testEnv,
 	}
 	s, err := New(context.Background(), Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
 	if err != nil {

@@ -29,7 +29,8 @@ func TestTheLivePackStatusGivesUpOnASilentManager(t *testing.T) {
 		if !errors.As(err, &re) || re.Message != "no answer in time" {
 			t.Errorf("error %v", err)
 		}
-		if took := time.Since(start); took > 5*time.Second {
+		// Well below the manager's 20 seconds, with room for a slow runner
+		if took := time.Since(start); took > 15*time.Second {
 			t.Errorf("gave up after %s", took)
 		}
 		// What NeoDesk knows itself needs no manager

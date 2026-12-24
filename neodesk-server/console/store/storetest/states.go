@@ -87,8 +87,22 @@ func EachOrigin(t *testing.T, fn func(t *testing.T, db *store.DB, origin Origin)
 }
 
 // Prepare takes an empty database through the origin's history and then
-// runs the console's migration on it.
+// runs the console's migration on it. The first test of a package that asks
+// for an origin runs them; the others get a copy of what came out
+// (template.go). A database that holds tables already is migrated as it is.
 func Prepare(t *testing.T, sdb *store.DB, origin Origin) *store.DB {
+	t.Helper()
+	if isEmpty(t, sdb) {
+		fromTemplate(t, sdb, origin)
+	} else {
+		MigrateFrom(t, sdb, origin)
+	}
+	return sdb
+}
+
+// MigrateFrom runs the origin's history and the console's migration, for tests
+// about the migration itself; all others use Prepare.
+func MigrateFrom(t *testing.T, sdb *store.DB, origin Origin) {
 	t.Helper()
 	switch origin {
 	case GoServerFirst:
@@ -101,7 +115,6 @@ func Prepare(t *testing.T, sdb *store.DB, origin Origin) *store.DB {
 	if err := sdb.Migrate(ctx); err != nil {
 		t.Fatalf("migrate the console schema: %v", err)
 	}
-	return sdb
 }
 
 // GoServerMigrate runs the signal server's own migration on the database,

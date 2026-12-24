@@ -86,12 +86,7 @@ func TestStopEndsOpenSockets(t *testing.T) {
 	cfg := &config.Config{
 		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
 		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: func(key string) string {
-			if key == "SESSION_SECRET" {
-				return testSecret
-			}
-			return ""
-		},
+		Getenv: testEnv,
 	}
 	s, err := New(context.Background(), Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
 	if err != nil {
