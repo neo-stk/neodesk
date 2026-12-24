@@ -194,7 +194,11 @@ func newTrackService(opts Options, tr *track) *Service {
 	s := &Service{opts: opts, track: tr, hashed: map[string]fileStamp{}, inFlight: map[string]*sync.Mutex{}}
 	base := opts.HTTP
 	if base == nil {
-		base = &http.Client{}
+		// It asks once a day, so no connection is worth keeping: one would
+		// outlive the server's end
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.DisableKeepAlives = true
+		base = &http.Client{Transport: transport}
 	}
 	client := *base
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
@@ -339,12 +343,6 @@ func (s *Service) Prime(ctx context.Context) {
 // hourly, so it doesn't wait a whole day for the first answer; once it has
 // one it refreshes daily.
 func (s *Service) Run(ctx context.Context) {
-	// When the server's context ends, drop the keep-alive connection to
-	// GitHub so no HTTP reader goroutine lingers past the job.
-	defer s.http.CloseIdleConnections()
-	if s.companion != nil {
-		defer s.companion.http.CloseIdleConnections()
-	}
 	attempts := 0
 	for {
 		s.Prime(ctx)
