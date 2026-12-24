@@ -1,6 +1,7 @@
 package db
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -318,7 +319,10 @@ func (pg *PostgresDB) DeviceScopeDefaultRestricted() bool {
 	if pg.pgHasTable("settings") {
 		var value string
 		err := pg.pool.QueryRow(pg.ctx, `SELECT value FROM settings WHERE key = 'device_scope_default' LIMIT 1`).Scan(&value)
-		if err == nil && strings.TrimSpace(value) != "" {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return true // unknown: the strict one
+		}
+		if strings.TrimSpace(value) != "" {
 			return strings.EqualFold(strings.TrimSpace(value), "restricted")
 		}
 	}

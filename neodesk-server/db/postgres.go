@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -908,12 +909,17 @@ func (pg *PostgresDB) Migrate() error {
 		`ALTER TABLE audit_files ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
 		`ALTER TABLE audit_alarms ADD COLUMN IF NOT EXISTS record_id TEXT DEFAULT NULL`,
 		`ALTER TABLE audit_alarms ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
+		// audit_connections and server_events: as on SQLite (AuditView)
+		`ALTER TABLE audit_connections ADD COLUMN IF NOT EXISTS account TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS device TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS account TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS by_account TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE peer_metrics ALTER COLUMN cpu_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN memory_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN disk_usage DROP NOT NULL`,
 	}
 
-	for _, ddl := range append(columnMigrations, auditRecordIndexes...) {
+	for _, ddl := range slices.Concat(columnMigrations, auditRecordIndexes, auditViewIndexes) {
 		if _, err := pg.pool.Exec(pg.ctx, ddl); err != nil {
 			return fmt.Errorf("db: PostgreSQL column migration failed: %w\nStatement: %s", err, ddl)
 		}

@@ -18,8 +18,8 @@ func (pg *PostgresDB) AddServerEvents(events []*ServerEvent) error {
 	defer cancel()
 	batch := &pgx.Batch{}
 	for _, e := range events {
-		batch.Queue(`INSERT INTO server_events (created_at, action, actor, target, details) VALUES ($1, $2, $3, $4, $5)`,
-			e.Time.UTC(), e.Action, e.Actor, e.Target, eventDetails(e.Details))
+		batch.Queue(`INSERT INTO server_events (created_at, action, actor, target, details, device, account, by_account) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			e.Time.UTC(), e.Action, e.Actor, e.Target, eventDetails(e.Details), e.Device, e.Account, e.ByAccount)
 	}
 	tx, err := pg.pool.Begin(ctx)
 	if err != nil {
@@ -38,18 +38,13 @@ func (pg *PostgresDB) AddServerEvents(events []*ServerEvent) error {
 	return nil
 }
 
-// ListServerEvents returns events newest first, those of one action when
-// action is not "", skipping offset and at most limit.
-func (pg *PostgresDB) ListServerEvents(action string, limit, offset int) ([]*ServerEvent, error) {
+// ListServerEvents returns the events view reads newest first, those of one
+// action when action is not "", skipping offset and at most limit.
+func (pg *PostgresDB) ListServerEvents(view *AuditView, action string, limit, offset int) ([]*ServerEvent, error) {
 	ctx, cancel := pg.opCtx()
 	defer cancel()
-	query := `SELECT created_at, action, actor, target, details FROM server_events`
-	args := []any{}
-	if action != "" {
-		query += ` WHERE action = $1`
-		args = append(args, action)
-	}
-	query += fmt.Sprintf(` ORDER BY id DESC LIMIT $%d OFFSET $%d`, len(args)+1, len(args)+2)
+	where, args := eventsWhere(view, true, action)
+	query := postgresPlaceholders(`SELECT created_at, action, actor, target, details FROM server_events` + where + ` ORDER BY id DESC LIMIT ? OFFSET ?`)
 	args = append(args, limit, offset)
 	rows, err := pg.pool.Query(ctx, query, args...)
 	if err != nil {
@@ -70,17 +65,14 @@ func (pg *PostgresDB) ListServerEvents(action string, limit, offset int) ([]*Ser
 	return out, rows.Err()
 }
 
-// CountServerEvents counts the stored events, those of one action when
-// action is not "".
-func (pg *PostgresDB) CountServerEvents(action string) (int64, error) {
+// CountServerEvents counts the stored events view reads, those of one action
+// when action is not "".
+func (pg *PostgresDB) CountServerEvents(view *AuditView, action string) (int64, error) {
 	ctx, cancel := pg.opCtx()
 	defer cancel()
-	query, args := `SELECT COUNT(*) FROM server_events`, []any{}
-	if action != "" {
-		query, args = query+` WHERE action = $1`, append(args, action)
-	}
+	where, args := eventsWhere(view, true, action)
 	var n int64
-	if err := pg.pool.QueryRow(ctx, query, args...).Scan(&n); err != nil {
+	if err := pg.pool.QueryRow(ctx, postgresPlaceholders(`SELECT COUNT(*) FROM server_events`+where), args...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("db: count server events: %w", err)
 	}
 	return n, nil

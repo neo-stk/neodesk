@@ -13,8 +13,8 @@ import (
 // Store keeps the events in the database; db.Database is one.
 type Store interface {
 	AddServerEvents(events []*db.ServerEvent) error
-	ListServerEvents(action string, limit, offset int) ([]*db.ServerEvent, error)
-	CountServerEvents(action string) (int64, error)
+	ListServerEvents(view *db.AuditView, action string, limit, offset int) ([]*db.ServerEvent, error)
+	CountServerEvents(view *db.AuditView, action string) (int64, error)
 	PruneServerEvents(cutoff time.Time) (int64, error)
 }
 
@@ -99,7 +99,9 @@ func (l *Logger) enqueue(e Event) bool {
 	if l.queue == nil || l.closed {
 		return false
 	}
-	l.queue <- queued{event: &db.ServerEvent{Time: e.Timestamp.Time, Action: string(e.Action), Actor: e.Actor, Target: e.Target, Details: e.Details}}
+	device, account, by := e.about()
+	l.queue <- queued{event: &db.ServerEvent{Time: e.Timestamp.Time, Action: string(e.Action), Actor: e.Actor, Target: e.Target, Details: e.Details,
+		Device: device, Account: account, ByAccount: by}}
 	return true
 }
 
@@ -211,16 +213,16 @@ func pruneStore(store Store, mayPrune func() bool) {
 	}
 }
 
-// storedPage is Page on the store.
-func storedPage(store Store, action Action, limit, offset int) ([]Event, int64, error) {
-	total, err := store.CountServerEvents(string(action))
+// storedPage is PageFor on the store.
+func storedPage(store Store, view *db.AuditView, action Action, limit, offset int) ([]Event, int64, error) {
+	total, err := store.CountServerEvents(view, string(action))
 	if err != nil {
 		return nil, 0, err
 	}
 	if limit == 0 {
 		return nil, total, nil
 	}
-	rows, err := store.ListServerEvents(string(action), limit, offset)
+	rows, err := store.ListServerEvents(view, string(action), limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}

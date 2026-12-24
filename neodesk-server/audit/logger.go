@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // Action represents the type of auditable operation.
@@ -219,17 +220,23 @@ func clampRecentLimit(n int) int {
 // are of them: the stored ones with a store, else the ones in memory (all
 // logged since start without an action).
 func (l *Logger) Page(action Action, limit, offset int) ([]Event, int64, error) {
+	return l.PageFor(nil, action, limit, offset)
+}
+
+// PageFor is Page with only the events view reads, in the list and in the
+// count.
+func (l *Logger) PageFor(view *db.AuditView, action Action, limit, offset int) ([]Event, int64, error) {
 	limit = clampRecentLimit(limit)
 	if offset < 0 {
 		offset = 0
 	}
 	if store := l.storeOf(); store != nil {
-		return storedPage(store, action, limit, offset)
+		return storedPage(store, view, action, limit, offset)
 	}
 
 	l.mu.RLock()
 	defer l.mu.RUnlock()
-	if action == "" && limit == 0 {
+	if view == nil && action == "" && limit == 0 {
 		return nil, l.total, nil
 	}
 	count := int(l.total)
@@ -240,7 +247,7 @@ func (l *Logger) Page(action Action, limit, offset int) ([]Event, int64, error) 
 	matching := int64(0)
 	for i := 0; i < count; i++ {
 		e := l.events[(l.cursor-1-i+l.maxSize)%l.maxSize]
-		if action != "" && e.Action != action {
+		if action != "" && e.Action != action || !e.seenBy(view) {
 			continue
 		}
 		matching++
@@ -248,7 +255,7 @@ func (l *Logger) Page(action Action, limit, offset int) ([]Event, int64, error) 
 			events = append(events, e)
 		}
 	}
-	if action == "" {
+	if view == nil && action == "" {
 		matching = l.total
 	}
 	return events, matching, nil

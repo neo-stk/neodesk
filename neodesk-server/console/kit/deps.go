@@ -298,6 +298,13 @@ func (d *Deps) LogAction(r *http.Request, action, details string) error {
 	return d.Audit.Write(r.Context(), UserID(r), action, details, ClientIP(r))
 }
 
+// LogDeviceAction is LogAction for an action on one device: the entry names
+// it, so the accounts that see the device see the entry (AuditView). An
+// action on several devices is a LogAction.
+func (d *Deps) LogDeviceAction(r *http.Request, deviceID, action, details string) error {
+	return d.LogAction(r.WithContext(auditlog.WithRefs(r.Context(), deviceID, "")), action, details)
+}
+
 // LogAccountAction is LogAction for an action about another account (or
 // the account's own): the entry names target as the account it is about,
 // so the account's history and its user page find it. The entry is the

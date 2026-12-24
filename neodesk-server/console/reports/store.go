@@ -339,11 +339,16 @@ func (e *Engine) dlpEvents(ctx context.Context, limit int, f Filters) ([]*goapi.
 }
 
 // auditLogs is getAuditLogs(limit, offset): the newest entries of the
-// report's period with the account's name.
+// report's period with the account's name, those the account the report is
+// for may read.
 func (e *Engine) auditLogs(ctx context.Context, limit, offset int, f Filters) ([]*goapi.Object, error) {
 	period, args, err := e.inPeriod("a.created_at", f.from, f.to)
 	if err != nil {
 		return nil, err
+	}
+	if f.Audit != nil {
+		seen, values := f.Audit.And(ctx, e.db, "a")
+		period, args = period+seen, append(args, values...)
 	}
 	rows, err := e.rows(ctx, `
                 SELECT a.id, a.user_id, a.action, a.details, a.ip_address, a.created_at, u.username FROM audit_log a
@@ -352,6 +357,12 @@ func (e *Engine) auditLogs(ctx context.Context, limit, offset int, f Filters) ([
             `, append(args, limit, offset)...)
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
+	}
+	if f.Audit != nil && f.Audit.Limited() {
+		// The log's own numbers would tell how many others there are
+		for i, row := range rows {
+			row.Set("id", float64(len(rows)-i))
+		}
 	}
 	return rows, nil
 }

@@ -250,8 +250,13 @@ func (s *Server) handleAuditConnPost(w http.ResponseWriter, r *http.Request) {
 
 // handleAuditConnGet returns connection audit records. Auth enforced by route wrapper.
 func (s *Server) handleAuditConnGet(w http.ResponseWriter, r *http.Request) {
+	view, ok := s.auditViewOr(w, r)
+	if !ok {
+		return
+	}
 	limit, offset := queryLimitOffset(r)
 	f := db.AuditFilter{
+		View:   view,
 		HostID: r.URL.Query().Get("host_id"),
 		PeerID: r.URL.Query().Get("peer_id"),
 		Action: r.URL.Query().Get("action"),
@@ -268,6 +273,7 @@ func (s *Server) handleAuditConnGet(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "CountAuditConnections")
 		return
 	}
+	numberRows(view, total-offset, rows, func(a *db.AuditConnection, id int64) { a.ID = id })
 	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilConn(rows), "total": total})
 }
 
@@ -335,8 +341,13 @@ func (s *Server) handleAuditFilePost(w http.ResponseWriter, r *http.Request) {
 
 // handleAuditFileGet returns file-transfer audit records. Auth enforced by route wrapper.
 func (s *Server) handleAuditFileGet(w http.ResponseWriter, r *http.Request) {
+	view, ok := s.auditViewOr(w, r)
+	if !ok {
+		return
+	}
 	limit, offset := queryLimitOffset(r)
 	f := db.AuditFilter{
+		View:   view,
 		HostID: r.URL.Query().Get("host_id"),
 		PeerID: r.URL.Query().Get("peer_id"),
 		Limit:  limit,
@@ -352,6 +363,7 @@ func (s *Server) handleAuditFileGet(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "CountAuditFiles")
 		return
 	}
+	numberRows(view, total-offset, rows, func(a *db.AuditFile, id int64) { a.ID = id })
 	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilFile(rows), "total": total})
 }
 
@@ -407,8 +419,13 @@ func (s *Server) handleAuditAlarmPost(w http.ResponseWriter, r *http.Request) {
 
 // handleAuditAlarmGet returns alarm audit records. Auth enforced by route wrapper.
 func (s *Server) handleAuditAlarmGet(w http.ResponseWriter, r *http.Request) {
+	view, ok := s.auditViewOr(w, r)
+	if !ok {
+		return
+	}
 	limit, offset := queryLimitOffset(r)
 	f := db.AuditFilter{
+		View:   view,
 		HostID: r.URL.Query().Get("host_id"),
 		Limit:  limit,
 		Offset: offset,
@@ -428,6 +445,7 @@ func (s *Server) handleAuditAlarmGet(w http.ResponseWriter, r *http.Request) {
 		writeInternalError(w, err, "CountAuditAlarms")
 		return
 	}
+	numberRows(view, total-offset, rows, func(a *db.AuditAlarm, id int64) { a.ID = id })
 	writeJSON(w, http.StatusOK, map[string]any{"data": emptyIfNilAlarm(rows), "total": total})
 }
 

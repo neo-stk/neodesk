@@ -24,7 +24,7 @@ func TestServerEventsAreKeptAndPaged(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		page, err := store.ListServerEvents("auth_login_failed", 2, 1)
+		page, err := store.ListServerEvents(nil, "auth_login_failed", 2, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,17 +34,17 @@ func TestServerEventsAreKeptAndPaged(t *testing.T) {
 		if !page[0].Time.Equal(base.Add(2*time.Minute)) || page[0].Actor != "alice" || !reflect.DeepEqual(page[0].Details, map[string]string{"n": "2"}) {
 			t.Errorf("event %+v", page[0])
 		}
-		all, err := store.ListServerEvents("", 10, 0)
+		all, err := store.ListServerEvents(nil, "", 10, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(all) != 5 || all[0].Target != "E" || all[1].Details != nil {
 			t.Fatalf("all events: %+v", all)
 		}
-		if n, err := store.CountServerEvents("auth_login_failed"); err != nil || n != 3 {
+		if n, err := store.CountServerEvents(nil, "auth_login_failed"); err != nil || n != 3 {
 			t.Errorf("failed sign-ins counted %d, %v", n, err)
 		}
-		if n, err := store.CountServerEvents(""); err != nil || n != 5 {
+		if n, err := store.CountServerEvents(nil, ""); err != nil || n != 5 {
 			t.Errorf("events counted %d, %v", n, err)
 		}
 
@@ -52,7 +52,7 @@ func TestServerEventsAreKeptAndPaged(t *testing.T) {
 		if err != nil || gone != 2 {
 			t.Fatalf("pruned %d, %v; want the two before the cutoff", gone, err)
 		}
-		if left, _ := store.ListServerEvents("", 10, 0); len(left) != 3 || left[2].Target != "C" {
+		if left, _ := store.ListServerEvents(nil, "", 10, 0); len(left) != 3 || left[2].Target != "C" {
 			t.Errorf("left after the prune: %+v", left)
 		}
 	})

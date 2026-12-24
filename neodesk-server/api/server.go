@@ -2642,7 +2642,9 @@ func (s *Server) handlePeersByTag(w http.ResponseWriter, r *http.Request) {
 
 // handleAuditEvents returns the server events newest first, those of one
 // action when it is given, from offset on, and how many there are of them
-// (total): the events kept in the database for audit.RetentionDays.
+// (total): the events kept in the database for audit.RetentionDays. A
+// caller limited to some devices gets those it may read, in the list and
+// in the count, and "limited" says so (auditView).
 // GET /api/audit/events?limit=50&offset=0&action=peer_banned
 func (s *Server) handleAuditEvents(w http.ResponseWriter, r *http.Request) {
 	if s.auditLog == nil {
@@ -2671,12 +2673,16 @@ func (s *Server) handleAuditEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	action := r.URL.Query().Get("action")
-	events, total, err := s.auditLog.Page(audit.Action(action), limit, offset)
+	view, ok := s.auditViewOr(w, r)
+	if !ok {
+		return
+	}
+	events, total, err := s.auditLog.PageFor(view, audit.Action(action), limit, offset)
 	if err != nil {
 		writeInternalError(w, err, "audit events")
 		return
 	}
-	if events == nil && action != "" {
+	if events == nil && (action != "" || view != nil) {
 		events = []audit.Event{}
 	}
 
@@ -2685,6 +2691,7 @@ func (s *Server) handleAuditEvents(w http.ResponseWriter, r *http.Request) {
 		"total":   total,
 		"count":   len(events),
 		"events":  events,
+		"limited": view != nil,
 	})
 }
 
@@ -2778,7 +2785,9 @@ func (s *Server) cachedBannedCount() (int64, bool) {
 
 // --- WebSocket Events Handler ---
 
-// handleWSEvents upgrades the HTTP connection to WebSocket and streams events.
+// handleWSEvents upgrades the HTTP connection to WebSocket and streams the
+// events the caller may see when they happen (seesEvent). One it can't tell
+// for is left out, and the socket of an account that may read none closes.
 // GET /api/ws/events?filter=peer_online
 func (s *Server) handleWSEvents(w http.ResponseWriter, r *http.Request) {
 	if s.eventBus == nil {
@@ -2816,6 +2825,17 @@ func (s *Server) handleWSEvents(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				conn.Close(websocket.StatusNormalClosure, "unsubscribed")
 				return
+			}
+			sees, err := s.seesEvent(r, evt)
+			if errors.Is(err, errNoLongerAllowed) {
+				conn.Close(websocket.StatusPolicyViolation, "unauthorized")
+				return
+			}
+			if err != nil {
+				log.Printf("[api] WebSocket events: whether the client may see one: %v", err)
+			}
+			if !sees {
+				continue
 			}
 			data := eventsModule.MarshalEvent(evt)
 			if err := conn.Write(ctx, websocket.MessageText, data); err != nil {

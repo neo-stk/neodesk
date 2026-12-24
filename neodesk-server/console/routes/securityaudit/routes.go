@@ -18,6 +18,7 @@ import (
 )
 
 type handlers struct {
+	d        *kit.Deps
 	api      *goapi.Client
 	sessions *session.Manager
 	getenv   func(string) string
@@ -34,6 +35,7 @@ func Register(d *kit.Deps) {
 		getenv = func(string) string { return "" }
 	}
 	h := &handlers{
+		d:        d,
 		api:      d.GoAPI,
 		sessions: d.Sessions,
 		getenv:   getenv,
@@ -112,8 +114,13 @@ type overview struct {
 }
 
 // overview answers GET /api/panel/security-audit/overview: 502 when the
-// API server's keys or events are of a kind that is no list.
+// API server's keys or events are of a kind that is no list. What is counted
+// from events counts those the account may read (kit.Deps.AuditView).
 func (h *handlers) overview(w http.ResponseWriter, r *http.Request) {
+	r, ok := h.reader(w, r)
+	if !ok {
+		return
+	}
 	paths := []string{"/health", "/keys", overviewEvents, "/blocklist"}
 	results := make([]fetched, len(paths))
 	var wg sync.WaitGroup
@@ -132,6 +139,19 @@ func (h *handlers) overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, out)
+}
+
+// reader is r with what the account may read of the events, for the calls
+// to the API server; false when that can't be told and the refusal is
+// written.
+func (h *handlers) reader(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
+	view, err := h.d.AuditView(r)
+	if err != nil {
+		h.d.Log.Error("Security audit: which events the account may read:", err)
+		kit.FailCode(w, r, http.StatusInternalServerError, kit.T(r, "errors.audit_devices_unknown", nil), "audit_devices_unknown")
+		return nil, false
+	}
+	return r.WithContext(view.Context(r.Context())), true
 }
 
 // listIn is "Array.isArray(v) ? v : (v[name] || [])" followed by a use
@@ -271,8 +291,13 @@ type noEvents struct {
 // with the API server's audit events: limit from 1 to 500 (50 for 0 or no
 // number), offset from 0 to 10000, both read as decimal numbers. A refusal
 // has the API server's status, a call without an answer 502. An answer
-// without a body (or null, 0, false, "") is no events.
+// without a body (or null, 0, false, "") is no events. An account limited to
+// some devices gets those it may read, and "limited" says so.
 func (h *handlers) events(w http.ResponseWriter, r *http.Request) {
+	r, ok := h.reader(w, r)
+	if !ok {
+		return
+	}
 	path := "/audit/events?limit=" + jsreq.NumberString(jsreq.ClampedInt(jsreq.Query(r, "limit"), 50, 1, 500)) +
 		"&offset=" + jsreq.NumberString(jsreq.ClampedInt(jsreq.Query(r, "offset"), 0, 0, 10000))
 	if action := jsreq.Query(r, "action"); goapi.Truthy(action) {

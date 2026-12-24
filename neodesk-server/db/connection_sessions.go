@@ -541,3 +541,15 @@ func (s *PeerConnectionSession) FillDerived() {
 		s.DurationSeconds = &sec
 	}
 }
+
+// ConnectionAccountSQL is the account of the connection a report is about,
+// for audit_connections.account: the one its session names, found by the
+// reference signal gave the attempt; "" without one. Its arguments are the
+// device and the reference (ConnectionReport.Ref). A device's number of a
+// connection doesn't do: it counts anew after each start.
+const ConnectionAccountSQL = `COALESCE((SELECT username FROM peer_connection_sessions
+	WHERE host_id = ? AND conn_ref = ? AND conn_ref <> '' ORDER BY id DESC LIMIT 1), '')`
+
+// Ref is the reference signal gave the attempt, "" when the report names
+// none or no valid one.
+func (r ConnectionReport) Ref() string { return validConnRef(r.AuditRef) }

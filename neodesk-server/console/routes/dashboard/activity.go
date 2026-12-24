@@ -3,7 +3,6 @@ package dashboard
 import (
 	"net/http"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
@@ -18,26 +17,19 @@ type activityAnswer struct {
 
 // activity answers GET /api/dashboard/activity: the ten newest entries of
 // the server's audit log, and when it has none, of the console's own. An
-// account limited to some devices gets none of the server's entries about
-// a device outside its scope; entries about something that is no device,
-// such as a setting, stay.
+// account limited to some devices gets those it may read
+// (kit.Deps.AuditView).
 func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
-	scope, err := h.scope(r)
+	view, err := h.d.AuditView(r)
 	if err != nil {
-		h.log.Error("Activity feed: device scope error:", err)
+		h.log.Error("Activity feed: which entries the account may read:", err)
 		serverError(w, r)
 		return
 	}
-	all := serverEvents(h.d.GoAPI.GetAuditEvents(r.Context(), float64(feedLength)))
-	hidden := h.devicesOutside(r, scope)
-	events := make([]*goapi.Object, 0, len(all))
-	for _, event := range all {
-		if !hidden[event.Str("device_id")] {
-			events = append(events, event)
-		}
-	}
-	if len(all) == 0 {
-		rows, err := recentAuditRows(r.Context(), h.d.Store, feedLength)
+	ctx := view.Context(r.Context())
+	events := serverEvents(h.d.GoAPI.GetAuditEvents(ctx, float64(feedLength)))
+	if len(events) == 0 {
+		rows, err := recentAuditRows(ctx, h.d.Store, view, feedLength)
 		if err != nil {
 			h.log.Warn("Activity feed: the console's audit log could not be read:", err)
 		}
@@ -46,21 +38,6 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	kit.JSON(w, r, http.StatusOK, activityAnswer{Success: true, Events: events})
-}
-
-// devicesOutside is the set of ids of the devices, deleted ones included,
-// that are outside a limited scope; nil for a scope without a limit.
-func (h *handlers) devicesOutside(r *http.Request, scope *access.DeviceScope) map[string]bool {
-	if scope == nil || h.d.Backend == nil {
-		return nil
-	}
-	out := map[string]bool{}
-	for _, device := range h.d.Backend.GetAllDevices(r.Context(), goapi.DeviceFilters{IncludeDeleted: true}) {
-		if id := device.Str("id"); id != "" && !scope.Has(id) {
-			out[id] = true
-		}
-	}
-	return out
 }
 
 // or is JavaScript's a || b || ...: the first value that is truthy, else

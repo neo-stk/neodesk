@@ -10,12 +10,14 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/reqquery"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -180,9 +182,9 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 	// together or not at all, so a retry finds nothing half stored (#914)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		res, err := tx.Exec(r.Context(), `
-                INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, record_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-            `, append(args, recordID(r))...)
+                INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, account, record_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, `+db.ConnectionAccountSQL+`, ?) ON CONFLICT DO NOTHING
+            `, append(args, report.HostID, report.Ref(), recordID(r))...)
 		if err != nil {
 			return err
 		}
@@ -398,8 +400,12 @@ type auditListAnswer struct {
 
 // list answers a list with the filters: {data, total}, or empty when a
 // filter cannot be read or the query fails.
-func (h *handlers) list(w http.ResponseWriter, r *http.Request, l auditList, keys []string, alarm bool) {
-	ctx := r.Context()
+func (h *handlers) list(w http.ResponseWriter, r *http.Request, user *session.User, l auditList, keys []string, alarm bool) {
+	view, ok := h.auditView(w, r, user)
+	if !ok {
+		return
+	}
+	ctx := view.Context(r.Context())
 	q := reqquery.Of(r)
 	empty := auditListAnswer{Data: []any{}, Total: float64(0)}
 	limit, offset, ok := pageNumbers(q)
@@ -441,17 +447,43 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request, l auditList, key
 			return
 		}
 	}
-	rows, err := h.store.auditRows(ctx, l.table, filters, limit, offset)
+	rows, err := h.store.auditRows(ctx, l.table, view, filters, limit, offset)
 	var total float64
 	if err == nil {
-		total, err = h.store.auditCount(ctx, l.table, filters)
+		total, err = h.store.auditCount(ctx, l.table, view, filters)
 	}
 	if err != nil {
 		h.log.Error("[API:AUDIT] Query error:", jsbind.Message(err))
 		kit.JSON(w, r, http.StatusOK, empty)
 		return
 	}
+	numbered(view, rows, total-offset)
 	kit.JSON(w, r, http.StatusOK, auditListAnswer{Data: rows, Total: total})
+}
+
+// auditView is what the account may read of the reports: those of its
+// devices, and of the connections it made itself. False when its devices
+// can't be read and the refusal is written.
+func (h *handlers) auditView(w http.ResponseWriter, r *http.Request, user *session.User) (auditlog.View, bool) {
+	view, err := h.d.AuditViewOf(r.Context(), user)
+	if err != nil {
+		h.log.Error("[API:AUDIT] Which reports the account may read:", err)
+		fail(w, r, http.StatusInternalServerError, "The devices of this account could not be read, so no entries are shown")
+		return view, false
+	}
+	return view, true
+}
+
+// numbered gives the rows of a limited view numbers of their own, from
+// first for the newest down: the tables' ids would tell how many others
+// there are.
+func numbered(view auditlog.View, rows []*goapi.Object, first float64) {
+	if !view.Limited() {
+		return
+	}
+	for i, row := range rows {
+		row.Set("id", first-float64(i))
+	}
 }
 
 // mayReadAudit checks that the account of a token may read the audit
@@ -478,6 +510,7 @@ const auditView = "audit.view"
 // someone signed in to the console, when the account's role may read the
 // audit log (audit.view; the console's refusal for a session).
 func (h *handlers) connections(w http.ResponseWriter, r *http.Request) {
+	reader := kit.User(r)
 	if token := bearerToken(r); token != "" {
 		user, ok := h.validate(w, r, token)
 		if !ok {
@@ -490,6 +523,7 @@ func (h *handlers) connections(w http.ResponseWriter, r *http.Request) {
 		if !h.mayReadAudit(w, r, user) {
 			return
 		}
+		reader = user.sessionUser()
 	} else if kit.UserID(r) == 0 {
 		fail(w, r, http.StatusUnauthorized, msgAuthRequired)
 		return
@@ -497,7 +531,7 @@ func (h *handlers) connections(w http.ResponseWriter, r *http.Request) {
 		h.d.Refuse(w, r, decision)
 		return
 	}
-	h.list(w, r, auditList{table: "audit_connections", fromAPI: h.d.GoAPI.GetClientAuditConnections}, []string{"host_id", "peer_id", "action"}, false)
+	h.list(w, r, reader, auditList{table: "audit_connections", fromAPI: h.d.GoAPI.GetClientAuditConnections}, []string{"host_id", "peer_id", "action"}, false)
 }
 
 // files answers GET /api/audit/file.
@@ -505,7 +539,7 @@ func (h *handlers) files(w http.ResponseWriter, r *http.Request) {
 	if !h.mayReadAudit(w, r, authUser(r)) {
 		return
 	}
-	h.list(w, r, auditList{table: "audit_files", fromAPI: h.d.GoAPI.GetClientAuditFiles}, []string{"host_id", "peer_id"}, false)
+	h.list(w, r, authUser(r).sessionUser(), auditList{table: "audit_files", fromAPI: h.d.GoAPI.GetClientAuditFiles}, []string{"host_id", "peer_id"}, false)
 }
 
 // alarms answers GET /api/audit/alarm.
@@ -513,7 +547,7 @@ func (h *handlers) alarms(w http.ResponseWriter, r *http.Request) {
 	if !h.mayReadAudit(w, r, authUser(r)) {
 		return
 	}
-	h.list(w, r, auditList{table: "audit_alarms", fromAPI: h.d.GoAPI.GetClientAuditAlarms}, []string{"host_id"}, true)
+	h.list(w, r, authUser(r).sessionUser(), auditList{table: "audit_alarms", fromAPI: h.d.GoAPI.GetClientAuditAlarms}, []string{"host_id"}, true)
 }
 
 type auditSummary struct {
@@ -524,7 +558,6 @@ type auditSummary struct {
 
 // summary answers GET /api/audit: the newest 50 of each kind.
 func (h *handlers) summary(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	var user *tokenUser
 	if token := bearerToken(r); token != "" {
 		var ok bool
@@ -539,6 +572,11 @@ func (h *handlers) summary(w http.ResponseWriter, r *http.Request) {
 	if !h.mayReadAudit(w, r, user) {
 		return
 	}
+	view, ok := h.auditView(w, r, user.sessionUser())
+	if !ok {
+		return
+	}
+	ctx := view.Context(r.Context())
 	answer := func(s auditSummary) {
 		kit.JSON(w, r, http.StatusOK, map[string]any{"data": s})
 	}
@@ -563,9 +601,10 @@ func (h *handlers) summary(w http.ResponseWriter, r *http.Request) {
 		into  *any
 	}{{"audit_connections", &s.Connections}, {"audit_files", &s.Files}, {"audit_alarms", &s.Alarms}} {
 		var rows []*goapi.Object
-		if rows, err = h.store.auditRows(ctx, part.table, nil, 50, 0); err != nil {
+		if rows, err = h.store.auditRows(ctx, part.table, view, nil, 50, 0); err != nil {
 			break
 		}
+		numbered(view, rows, float64(len(rows)))
 		*part.into = rows
 	}
 	if err != nil {
