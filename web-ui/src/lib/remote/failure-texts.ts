@@ -128,6 +128,11 @@ export const FAILURE_TEXTS = {
 		why: 'This server allows only the newer encryption for sessions, and the version on the computer has only the old one.',
 		todo: 'Update NeoDesk on {name}, then reconnect.'
 	},
+	device_needs_neodesk: {
+		what: '{name} needs a current version of NeoDesk.',
+		why: "This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that.",
+		todo: 'Install the current version of NeoDesk on {name}, then reconnect.'
+	},
 	consent_declined: {
 		what: '{person} declined the connection.',
 		why: 'The person at {name} clicked Decline or closed the window that asked.',

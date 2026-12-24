@@ -406,7 +406,14 @@ export class RDProtocol {
 	/**
 	 * Build PublicKey message for secure handshake
 	 */
-	buildPublicKey(asymPk: Uint8Array, symKey: Uint8Array, kxVersion = 0): hbb.MessageInit {
+	buildPublicKey(
+		asymPk: Uint8Array,
+		symKey: Uint8Array,
+		kxVersion = 0,
+		ndKemCt?: Uint8Array
+	): hbb.MessageInit {
+		// Key exchange version 2 (kx.ts): the ciphertext and nothing else
+		if (ndKemCt) return { publicKey: { ndKemCt } };
 		return {
 			publicKey: {
 				asymmetricValue: asymPk,

@@ -16,8 +16,9 @@ import (
 
 // The minimum key exchange version (Settings, Joining, Oldest key
 // exchange). Version 0 is RustDesk's original scheme with one key for both
-// directions of a session, version 1 one key per direction (#728), and a
-// later version gets the next number (crypto.KxVersionLatest). At a
+// directions of a session, version 1 one key per direction (#728), version 2
+// adds a quantum-safe exchange (#729), which only the NeoDesk apps from
+// crypto.Kx2Apps on have. At a
 // minimum above 0:
 //
 //   - the signal server answers a secure channel that runs an older
@@ -52,8 +53,13 @@ type keyExchangeDevice struct {
 
 // keyExchangeAnswer is the answer of GET and PUT /api/key-exchange.
 type keyExchangeAnswer struct {
-	MinVersion    uint32 `json:"min_version"`
+	MinVersion uint32 `json:"min_version"`
+	// NewestVersion is the highest minimum the server takes
+	// (crypto.KxNewestMinimum)
 	NewestVersion uint32 `json:"newest_version"`
+	// Version2Apps are the oldest apps that run version 2, once it can be
+	// required
+	Version2Apps *crypto.KxApps `json:"version_2_apps,omitempty"`
 	// OldDevices are the devices whose last key exchange version is below
 	// NewestVersion, the oldest first; a minimum of N shuts out those
 	// below N.
@@ -68,8 +74,12 @@ type keyExchangeAnswer struct {
 func (s *Server) keyExchangeAnswer() (keyExchangeAnswer, error) {
 	answer := keyExchangeAnswer{
 		MinVersion:    s.cfg.MinKxVersion(),
-		NewestVersion: crypto.KxVersionLatest,
+		NewestVersion: crypto.KxNewestMinimum(),
 		OldDevices:    []keyExchangeDevice{},
+	}
+	if answer.NewestVersion >= crypto.KxVersion2 {
+		apps := crypto.Kx2Apps
+		answer.Version2Apps = &apps
 	}
 	seen, err := s.kxBook.All()
 	if err != nil {
@@ -88,7 +98,7 @@ func (s *Server) keyExchangeAnswer() (keyExchangeAnswer, error) {
 			answer.UnseenDevicesCount++
 			continue
 		}
-		if entry.Version >= crypto.KxVersionLatest {
+		if entry.Version >= answer.NewestVersion {
 			continue
 		}
 		name := p.DisplayName
@@ -134,9 +144,9 @@ func (s *Server) handleSetKeyExchange(w http.ResponseWriter, r *http.Request) {
 		MinVersion *int64 `json:"min_version"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MinVersion == nil ||
-		*req.MinVersion < 0 || *req.MinVersion > int64(crypto.KxVersionLatest) {
+		*req.MinVersion < 0 || *req.MinVersion > int64(crypto.KxNewestMinimum()) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "min_version must be a whole number from 0 to " + strconv.FormatUint(uint64(crypto.KxVersionLatest), 10),
+			"error": "min_version must be a whole number from 0 to " + strconv.FormatUint(uint64(crypto.KxNewestMinimum()), 10),
 		})
 		return
 	}

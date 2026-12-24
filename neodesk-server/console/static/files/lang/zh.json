@@ -4887,6 +4887,11 @@
       "todo": "请重新连接。如果仍然失败，请复制详细信息并发送给管理员。",
       "what": "无法连接到 {name}。",
       "why": "原因未知。下面的详细信息显示了此浏览器看到的情况。"
+    },
+    "device_needs_neodesk": {
+      "what": "{name} 需要当前的 NeoDesk 应用。",
+      "why": "此服务器只允许同时能防范量子计算机的会话。较旧的 NeoDesk 应用和 RustDesk 做不到。",
+      "todo": "在 {name} 上安装当前的 NeoDesk 应用，然后重新连接。"
     }
   },
   "file_transfer": {
@@ -9962,7 +9967,7 @@
       "col_seen": "最后出现",
       "col_version": "密钥交换",
       "effect": "对下一次连接生效。已打开的会话保持不变。",
-      "min_help": "只支持旧版本的应用无法连接到此服务器，浏览器和 NeoDesk 应用也会拒绝与它们的会话。",
+      "min_help": "浏览器和 NeoDesk 应用会拒绝与只支持旧版本的应用的会话。服务器在加密连接上会拒绝此类应用，但在未加密的连接上不会。",
       "min_label": "允许的最旧版本",
       "note": "应用仍可使用的最旧的会话加密建立方式。从版本 1 起，会话的每个方向都有自己的密钥。",
       "old_count": "上次连接时使用的版本低于 {version} 的设备：{count}。",
@@ -9971,7 +9976,9 @@
       "v0_desc": "也包括版本 1 之前的应用，例如 NeoDesk Desktop 1.6.0-rc.3 和 1.5.0 之前的 RustDesk。",
       "v0_title": "版本 0，所有应用",
       "v1_desc": "会话的每个方向各用一个密钥。当前的 NeoDesk 应用和 RustDesk 1.5.0 及更新版本支持。",
-      "version_title": "版本 {version}"
+      "version_title": "版本 {version}",
+      "v2_desc": "还能保护被录下的会话免受未来量子计算机的威胁。需要 NeoDesk Desktop {desktop} 或 NeoDesk Companion {companion} 或更高版本。RustDesk 不支持。",
+      "v2_back": "在退回较旧的服务器版本之前，请将此项设为版本 1，并等待您的计算机完成上报。否则它们会拒绝旧服务器的会话。"
     },
     "language": "语言",
     "ldap": {

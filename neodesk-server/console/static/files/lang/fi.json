@@ -4893,6 +4893,11 @@
       "todo": "Yhdistä uudelleen. Jos se epäonnistuu edelleen, kopioi tiedot ja lähetä ne ylläpitäjälle.",
       "what": "Yhteyttä laitteeseen {name} ei voitu muodostaa.",
       "why": "Syy ei ole tiedossa. Alla olevat tiedot näyttävät, mitä tämä selain näki."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} tarvitsee ajantasaisen NeoDesk-sovelluksen.",
+      "why": "Tämä palvelin sallii vain istunnot, jotka on suojattu myös kvanttitietokoneilta. Vanhemmat NeoDesk-sovellukset ja RustDesk eivät pysty siihen.",
+      "todo": "Asenna nykyinen NeoDesk-sovellus laitteeseen {name} ja muodosta sitten yhteys uudelleen."
     }
   },
   "file_transfer": {
@@ -9968,7 +9973,7 @@
       "col_seen": "Viimeksi nähty",
       "col_version": "Avaintenvaihto",
       "effect": "Koskee seuraavaa yhteyttä. Avoimet istunnot pysyvät.",
-      "min_help": "Sovellukset, jotka tuntevat vain vanhempia versioita, eivät voi muodostaa yhteyttä tähän palvelimeen, ja selain ja NeoDesk-sovellukset hylkäävät istunnot niiden kanssa.",
+      "min_help": "Selain ja NeoDesk-sovellukset hylkäävät istunnot sovellusten kanssa, jotka tuntevat vain vanhempia versioita. Palvelin torjuu tällaiset sovellukset salatulla yhteydellään, mutta ei salaamattomalla.",
       "min_label": "Vanhin sallittu versio",
       "note": "Vanhin tapa ottaa istunnon salaus käyttöön, jota sovellukset saavat vielä käyttää. Versiosta 1 alkaen istunnon kummallakin suunnalla on oma avaimensa.",
       "old_count": "Laitteet, jotka muodostivat viimeksi yhteyden versiota {version} vanhemmalla versiolla: {count}.",
@@ -9977,7 +9982,9 @@
       "v0_desc": "Myös versiota 1 vanhemmat sovellukset, kuten NeoDesk Desktop 1.6.0-rc.3 ja RustDesk ennen versiota 1.5.0.",
       "v0_title": "Versio 0, kaikki sovellukset",
       "v1_desc": "Oma avain istunnon kummallekin suunnalle. Nykyisissä NeoDesk-sovelluksissa ja RustDeskin versiossa 1.5.0 ja uudemmissa se on.",
-      "version_title": "Versio {version}"
+      "version_title": "Versio {version}",
+      "v2_desc": "Suojaa myös tallennetut istunnot tulevilta kvanttitietokoneilta. Vaatii NeoDesk Desktop {desktop}- tai NeoDesk Companion {companion} -version tai uudemman. RustDeskissä sitä ei ole.",
+      "v2_back": "Ennen kuin palaat vanhempaan palvelinversioon, valitse tähän versio 1 ja odota, että tietokoneesi ovat ottaneet yhteyttä. Muuten ne hylkäävät vanhemman palvelimen istunnot."
     },
     "language": "Kieli",
     "ldap": {

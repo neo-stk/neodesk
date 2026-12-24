@@ -4893,6 +4893,11 @@
       "todo": "Opret forbindelse igen. Hvis det bliver ved med at mislykkes, så kopiér detaljerne, og send dem til en administrator.",
       "what": "Kunne ikke oprette forbindelse til {name}.",
       "why": "Årsagen er ukendt. Detaljerne nedenfor viser, hvad denne browser så."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} har brug for en aktuel NeoDesk-app.",
+      "why": "Denne server tillader kun sessioner, der også er beskyttet mod kvantecomputere. Ældre NeoDesk-apps og RustDesk kan ikke det.",
+      "todo": "Installer den aktuelle NeoDesk-app på {name}, og forbind så igen."
     }
   },
   "file_transfer": {
@@ -9968,7 +9973,7 @@
       "col_seen": "Sidst set",
       "col_version": "Nøgleudveksling",
       "effect": "Gælder for den næste forbindelse. Åbne sessioner bliver.",
-      "min_help": "Apps, der kun kender ældre versioner, kan ikke forbinde til denne server, og browseren og NeoDesk-apps afviser sessioner med dem.",
+      "min_help": "Browseren og NeoDesk-apps afviser sessioner med apps, der kun kender ældre versioner. Serveren afviser sådanne apps på sin krypterede forbindelse, men ikke på en uden kryptering.",
       "min_label": "Ældste tilladte version",
       "note": "Den ældste måde at sætte en sessions kryptering op på, som apps stadig må bruge. Fra version 1 har hver retning i en session sin egen nøgle.",
       "old_count": "Enheder, der sidst forbandt med en version ældre end {version}: {count}.",
@@ -9977,7 +9982,9 @@
       "v0_desc": "Også apps fra før version 1, fx NeoDesk Desktop 1.6.0-rc.3 og RustDesk før 1.5.0.",
       "v0_title": "Version 0, alle apps",
       "v1_desc": "Én nøgle for hver retning i en session. Aktuelle NeoDesk-apps og RustDesk 1.5.0 og nyere har den.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Beskytter også optagede sessioner mod fremtidige kvantecomputere. Kræver NeoDesk Desktop {desktop} eller NeoDesk Companion {companion}, eller nyere. RustDesk har det ikke.",
+      "v2_back": "Før du går tilbage til en ældre serverversion, skal du vælge version 1 her og vente, til dine computere har meldt sig. Ellers afviser de den ældre servers sessioner."
     },
     "language": "Sprog",
     "ldap": {

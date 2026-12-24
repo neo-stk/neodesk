@@ -4933,6 +4933,11 @@
       "todo": "Połącz się ponownie. Jeśli to nadal nie działa, skopiuj szczegóły i wyślij je administratorowi.",
       "what": "Nie udało się połączyć z {name}.",
       "why": "Przyczyna nie jest znana. Szczegóły poniżej pokazują, co widziała ta przeglądarka."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} potrzebuje aktualnej aplikacji NeoDesk.",
+      "why": "Ten serwer zezwala tylko na sesje chronione także przed komputerami kwantowymi. Starsze aplikacje NeoDesk i RustDesk tego nie potrafią.",
+      "todo": "Zainstaluj aktualną aplikację NeoDesk na {name}, a potem połącz się ponownie."
     }
   },
   "file_transfer": {
@@ -10044,7 +10049,7 @@
       "col_seen": "Ostatnio widziane",
       "col_version": "Wymiana kluczy",
       "effect": "Dotyczy następnego połączenia. Otwarte sesje zostają.",
-      "min_help": "Aplikacje znające tylko starsze wersje nie mogą połączyć się z tym serwerem, a przeglądarka i aplikacje NeoDesk odrzucają sesje z nimi.",
+      "min_help": "Przeglądarka i aplikacje NeoDesk odrzucają sesje z aplikacjami, które znają tylko starsze wersje. Serwer odrzuca takie aplikacje na swoim szyfrowanym połączeniu, ale nie na połączeniu bez szyfrowania.",
       "min_label": "Najstarsza dozwolona wersja",
       "note": "Najstarszy sposób konfiguracji szyfrowania sesji, którego aplikacje mogą jeszcze używać. Od wersji 1 każdy kierunek sesji ma własny klucz.",
       "old_count": "Urządzenia, które ostatnio połączyły się z wersją starszą niż {version}: {count}.",
@@ -10053,7 +10058,9 @@
       "v0_desc": "Także aplikacje sprzed wersji 1, np. NeoDesk Desktop 1.6.0-rc.3 i RustDesk starszy niż 1.5.0.",
       "v0_title": "Wersja 0, każda aplikacja",
       "v1_desc": "Jeden klucz dla każdego kierunku sesji. Mają go aktualne aplikacje NeoDesk i RustDesk 1.5.0 lub nowszy.",
-      "version_title": "Wersja {version}"
+      "version_title": "Wersja {version}",
+      "v2_desc": "Chroni też nagrane sesje przed przyszłymi komputerami kwantowymi. Wymaga NeoDesk Desktop {desktop} lub NeoDesk Companion {companion} albo nowszej wersji. RustDesk jej nie ma.",
+      "v2_back": "Zanim wrócisz do starszej wersji serwera, ustaw tu wersję 1 i poczekaj, aż Twoje komputery się zgłoszą. W przeciwnym razie odrzucą sesje starszego serwera."
     },
     "language": "Język",
     "ldap": {

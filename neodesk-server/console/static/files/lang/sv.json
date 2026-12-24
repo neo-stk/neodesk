@@ -4893,6 +4893,11 @@
       "todo": "Anslut igen. Om det fortsätter att misslyckas, kopiera detaljerna och skicka dem till en administratör.",
       "what": "Det gick inte att ansluta till {name}.",
       "why": "Orsaken är okänd. Detaljerna nedan visar vad den här webbläsaren såg."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} behöver en aktuell NeoDesk-app.",
+      "why": "Den här servern tillåter bara sessioner som även är skyddade mot kvantdatorer. Äldre NeoDesk-appar och RustDesk klarar inte det.",
+      "todo": "Installera den aktuella NeoDesk-appen på {name} och anslut sedan igen."
     }
   },
   "file_transfer": {
@@ -9968,7 +9973,7 @@
       "col_seen": "Senast sedd",
       "col_version": "Nyckelutbyte",
       "effect": "Gäller nästa anslutning. Öppna sessioner finns kvar.",
-      "min_help": "Appar som bara känner till äldre versioner kan inte ansluta till den här servern, och webbläsaren och NeoDesk-apparna nekar sessioner med dem.",
+      "min_help": "Webbläsaren och NeoDesk-apparna nekar sessioner med appar som bara känner till äldre versioner. Servern avvisar sådana appar på sin krypterade anslutning, men inte på en utan kryptering.",
       "min_label": "Äldsta tillåtna version",
       "note": "Det äldsta sättet att sätta upp en sessions kryptering som appar fortfarande får använda. Från version 1 har varje riktning i en session sin egen nyckel.",
       "old_count": "Enheter som senast anslöt med en version äldre än {version}: {count}.",
@@ -9977,7 +9982,9 @@
       "v0_desc": "Även appar från före version 1, till exempel NeoDesk Desktop 1.6.0-rc.3 och RustDesk före 1.5.0.",
       "v0_title": "Version 0, alla appar",
       "v1_desc": "En nyckel för varje riktning i en session. Aktuella NeoDesk-appar och RustDesk 1.5.0 och senare har den.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Skyddar även inspelade sessioner mot framtida kvantdatorer. Kräver NeoDesk Desktop {desktop} eller NeoDesk Companion {companion}, eller nyare. RustDesk har det inte.",
+      "v2_back": "Innan du går tillbaka till en äldre serverversion ställer du in version 1 här och väntar tills dina datorer har hört av sig. Annars nekar de den äldre serverns sessioner."
     },
     "language": "Språk",
     "ldap": {

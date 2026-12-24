@@ -4765,6 +4765,11 @@
         "what": "{name} 上的 NeoDesk 對此伺服器來說太舊了。",
         "why": "此伺服器只允許工作階段使用較新的加密方式，而電腦上的版本只支援舊的。"
        },
+       "device_needs_neodesk": {
+        "todo": "在 {name} 上安裝目前的 NeoDesk 應用程式，然後重新連線。",
+        "what": "{name} 需要目前的 NeoDesk 應用程式。",
+        "why": "此伺服器只允許同時能防範量子電腦的工作階段。較舊的 NeoDesk 應用程式和 RustDesk 做不到。"
+       },
        "device_not_allowed": {
         "todo": "請 {name} 前的人在「設定」、「安全」中設定密碼或允許連線。",
         "what": "{name} 不接受此連線。",
@@ -10015,7 +10020,7 @@
         "col_seen": "最後出現",
         "col_version": "金鑰交換",
         "effect": "對下一次連線生效。已開啟的工作階段維持不變。",
-        "min_help": "只支援舊版本的應用程式無法連線到此伺服器，瀏覽器和 NeoDesk 應用程式也會拒絕與它們的工作階段。",
+        "min_help": "瀏覽器和 NeoDesk 應用程式會拒絕與只支援舊版本的應用程式的工作階段。伺服器在加密連線上會拒絕這類應用程式，但在未加密的連線上不會。",
         "min_label": "允許的最舊版本",
         "note": "應用程式仍可使用的最舊的工作階段加密建立方式。從版本 1 起，工作階段的每個方向都有自己的金鑰。",
         "old_count": "上次連線時使用的版本低於 {version} 的裝置：{count}。",
@@ -10024,6 +10029,8 @@
         "v0_desc": "也包括版本 1 之前的應用程式，例如 NeoDesk Desktop 1.6.0-rc.3 和 1.5.0 之前的 RustDesk。",
         "v0_title": "版本 0，所有應用程式",
         "v1_desc": "工作階段的每個方向各用一把金鑰。目前的 NeoDesk 應用程式和 RustDesk 1.5.0 及更新版本支援。",
+        "v2_back": "在退回較舊的伺服器版本之前，請將此項設為版本 1，並等待您的電腦完成回報。否則它們會拒絕舊伺服器的工作階段。",
+        "v2_desc": "也能保護被錄下的工作階段免受未來量子電腦的威脅。需要 NeoDesk Desktop {desktop} 或 NeoDesk Companion {companion} 或更新版本。RustDesk 不支援。",
         "version_title": "版本 {version}"
        },
        "language": "語言",
@@ -18130,6 +18137,11 @@
         "what": "{name} 上的 NeoDesk 對此伺服器來說太舊了。",
         "why": "此伺服器只允許工作階段使用較新的加密方式，而電腦上的版本只支援舊的。"
        },
+       "device_needs_neodesk": {
+        "todo": "在 {name} 上安裝目前的 NeoDesk 應用程式，然後重新連線。",
+        "what": "{name} 需要目前的 NeoDesk 應用程式。",
+        "why": "此伺服器只允許同時能防範量子電腦的工作階段。較舊的 NeoDesk 應用程式和 RustDesk 做不到。"
+       },
        "device_not_allowed": {
         "todo": "請 {name} 前的人在「設定」、「安全」中設定密碼或允許連線。",
         "what": "{name} 不接受此連線。",
@@ -23380,7 +23392,7 @@
         "col_seen": "最後出現",
         "col_version": "金鑰交換",
         "effect": "對下一次連線生效。已開啟的工作階段維持不變。",
-        "min_help": "只支援舊版本的應用程式無法連線到此伺服器，瀏覽器和 NeoDesk 應用程式也會拒絕與它們的工作階段。",
+        "min_help": "瀏覽器和 NeoDesk 應用程式會拒絕與只支援舊版本的應用程式的工作階段。伺服器在加密連線上會拒絕這類應用程式，但在未加密的連線上不會。",
         "min_label": "允許的最舊版本",
         "note": "應用程式仍可使用的最舊的工作階段加密建立方式。從版本 1 起，工作階段的每個方向都有自己的金鑰。",
         "old_count": "上次連線時使用的版本低於 {version} 的裝置：{count}。",
@@ -23389,6 +23401,8 @@
         "v0_desc": "也包括版本 1 之前的應用程式，例如 NeoDesk Desktop 1.6.0-rc.3 和 1.5.0 之前的 RustDesk。",
         "v0_title": "版本 0，所有應用程式",
         "v1_desc": "工作階段的每個方向各用一把金鑰。目前的 NeoDesk 應用程式和 RustDesk 1.5.0 及更新版本支援。",
+        "v2_back": "在退回較舊的伺服器版本之前，請將此項設為版本 1，並等待您的電腦完成回報。否則它們會拒絕舊伺服器的工作階段。",
+        "v2_desc": "也能保護被錄下的工作階段免受未來量子電腦的威脅。需要 NeoDesk Desktop {desktop} 或 NeoDesk Companion {companion} 或更新版本。RustDesk 不支援。",
         "version_title": "版本 {version}"
        },
        "language": "語言",

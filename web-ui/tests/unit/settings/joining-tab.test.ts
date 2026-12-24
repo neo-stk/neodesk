@@ -225,6 +225,29 @@ describe('the oldest key exchange', () => {
 		expect(screen.getByRole('radio', { name: /Version 0, every app/ })).toBeChecked();
 	});
 
+	test('version 2 names the apps that have it, and what to do before going back', async () => {
+		routes({
+			[`GET ${KX}`]: {
+				min_version: 0,
+				newest_version: 2,
+				version_2_apps: { desktop: '9.1.0', companion: '9.2.0' },
+				old_devices: [device('OLDPC0001', 0), device('NOWPC0001', 1)],
+				unseen_devices_count: 0
+			}
+		});
+		const user = userEvent.setup();
+		render(JoiningTab);
+		const v2 = await screen.findByRole('radio', { name: /^Version 2/ });
+		expect(screen.getByText(/NeoDesk Desktop 9\.1\.0 or NeoDesk Companion 9\.2\.0/)).toBeInTheDocument();
+		// While every app is allowed, a device on version 1 is no old one
+		const line = document.getElementById('key-exchange-shut-out')!;
+		expect(line).toHaveTextContent('older than 1: 1.');
+		expect(document.getElementById('key-exchange-back')).toBeNull();
+		await user.click(v2);
+		expect(line).toHaveTextContent('older than 2: 2.');
+		expect(document.getElementById('key-exchange-back')).toHaveTextContent(/set this to version 1/);
+	});
+
 	test('raising the minimum goes through the save bar as a number; nothing older listed says so', async () => {
 		const server = routes({
 			[`GET ${KX}`]: { min_version: 0, newest_version: 1, old_devices: [], unseen_devices_count: 0 },

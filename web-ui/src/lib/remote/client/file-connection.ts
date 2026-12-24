@@ -6,7 +6,7 @@ import { tf } from '#lib/i18n/i18n.svelte.ts';
 import { RDConnection } from './connection.ts';
 import { RDConnectionParams } from './connection-params.ts';
 import { RDCrypto, type LoginAnswer } from './crypto.ts';
-import { kxBelowMinimum } from './kx.ts';
+import { KX_FAILED, kxBelowMinimum } from './kx.ts';
 import { RDProtocol } from './protocol.ts';
 import { RDPunchHoleResponse } from './punchhole-response.ts';
 import type { LoginResponse, Message, MessageInit, SignedId } from './generated/protos.ts';
@@ -595,16 +595,21 @@ export class RDFileConnection {
 			this._fail(checked.error);
 			return;
 		}
-		const tooOld = kxBelowMinimum(checked.kxVersion, this._minKxVersion);
+		const tooOld = kxBelowMinimum(checked.offered, this._minKxVersion);
 		if (tooOld) {
 			this._fail(tooOld);
 			return;
 		}
 
-		this.crypto.generateKeyPair();
-		this.crypto.generateSymmetricKey();
-		this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion);
-		this._completeKeyExchange();
+		try {
+			this.crypto.generateKeyPair();
+			this.crypto.generateSymmetricKey();
+			this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion, checked.hybrid);
+			this._completeKeyExchange();
+		} catch (err) {
+			this._fail(KX_FAILED + (err instanceof Error ? err.message : String(err)));
+			return;
+		}
 
 		// Unattended / no-password peers may send loginResponse without Hash
 		if (this._pendingPassword === '' && this._loginResolve) {
@@ -620,7 +625,12 @@ export class RDFileConnection {
 		const peerPk = this.crypto.peerPk;
 		if (!peerPk) return;
 		const keyMsg = this.crypto.createSymmetricKeyMsg(peerPk);
-		const pkMsg = this.proto.buildPublicKey(keyMsg.asymmetricValue, keyMsg.symmetricValue, keyMsg.kxVersion);
+		const pkMsg = this.proto.buildPublicKey(
+			keyMsg.asymmetricValue,
+			keyMsg.symmetricValue,
+			keyMsg.kxVersion,
+			keyMsg.ndKemCt
+		);
 		this._sendPeerMessageRaw(pkMsg);
 		this.crypto.enabled = true;
 		this.crypto._sendSeq = 0;

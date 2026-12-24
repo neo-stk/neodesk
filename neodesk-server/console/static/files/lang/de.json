@@ -4887,6 +4887,11 @@
       "todo": "Verbinde dich neu. Wenn es weiter scheitert, kopiere die Details und schicke sie einem Administrator.",
       "what": "Die Verbindung zu {name} ist fehlgeschlagen.",
       "why": "Die Ursache ist nicht bekannt. Die Details unten zeigen, was dieser Browser gesehen hat."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} braucht eine aktuelle NeoDesk-App.",
+      "why": "Dieser Server lässt nur Sitzungen zu, die auch vor Quantencomputern geschützt sind. Ältere NeoDesk-Apps und RustDesk können das nicht.",
+      "todo": "Installiere die aktuelle NeoDesk-App auf {name} und verbinde dich dann neu."
     }
   },
   "file_transfer": {
@@ -9962,7 +9967,7 @@
       "col_seen": "Zuletzt gesehen",
       "col_version": "Schlüsselaustausch",
       "effect": "Gilt ab der nächsten Verbindung. Offene Sitzungen bleiben.",
-      "min_help": "Apps, die nur ältere Versionen kennen, können sich nicht mit diesem Server verbinden, und der Browser und die NeoDesk-Apps lehnen Sitzungen mit ihnen ab.",
+      "min_help": "Der Browser und die NeoDesk-Apps lehnen Sitzungen mit Apps ab, die nur ältere Versionen kennen. Der Server weist solche Apps auf seiner verschlüsselten Verbindung ab, aber nicht auf einer ohne Verschlüsselung.",
       "min_label": "Älteste erlaubte Version",
       "note": "Die älteste Art, die Verschlüsselung einer Sitzung einzurichten, die Apps noch nutzen dürfen. Ab Version 1 hat jede Richtung einer Sitzung ihren eigenen Schlüssel.",
       "old_count": "Geräte, die sich zuletzt mit einer Version älter als {version} verbunden haben: {count}.",
@@ -9971,7 +9976,9 @@
       "v0_desc": "Auch Apps von vor Version 1, etwa NeoDesk Desktop 1.6.0-rc.3 und RustDesk vor 1.5.0.",
       "v0_title": "Version 0, jede App",
       "v1_desc": "Ein Schlüssel für jede Richtung einer Sitzung. Aktuelle NeoDesk-Apps und RustDesk ab 1.5.0 haben ihn.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Schützt aufgezeichnete Sitzungen auch vor künftigen Quantencomputern. Nötig ist NeoDesk Desktop {desktop} oder NeoDesk Companion {companion}, oder neuer. RustDesk hat ihn nicht.",
+      "v2_back": "Bevor du zu einer älteren Serverversion zurückgehst, stelle hier Version 1 ein und warte, bis sich deine Computer gemeldet haben. Sonst lehnen sie Sitzungen über den älteren Server ab."
     },
     "language": "Sprache",
     "ldap": {

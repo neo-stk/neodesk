@@ -64541,7 +64541,7 @@
          "min_version": {
           "type": "integer",
           "minimum": 0,
-          "description": "0 accepts every app; 1 refuses apps that know only the original scheme. At most newest_version"
+          "description": "0 accepts every app; 1 refuses apps that know only the original scheme; 2 also refuses RustDesk apps and NeoDesk apps without the quantum-safe exchange. At most newest_version"
          }
         },
         "required": [
@@ -106926,11 +106926,29 @@
          "properties": {
           "min_version": {
            "type": "integer",
-           "description": "The oldest key exchange version the signal server, the browser viewer and the NeoDesk apps accept. 0 accepts every app; 1 refuses apps that know only the original scheme with one key for both directions"
+           "description": "The oldest key exchange version the signal server, the browser viewer and the NeoDesk apps accept. 0 accepts every app; 1 refuses apps that know only the original scheme with one key for both directions; 2 also refuses RustDesk apps and NeoDesk apps older than version_2_apps"
           },
           "newest_version": {
            "type": "integer",
-           "description": "The newest key exchange version this server speaks, the highest min_version it takes"
+           "description": "The highest min_version the server takes: the newest key exchange version that released apps have"
+          },
+          "version_2_apps": {
+           "type": "object",
+           "description": "The oldest NeoDesk apps that run version 2. Only there when newest_version is 2 or higher",
+           "properties": {
+            "desktop": {
+             "type": "string",
+             "description": "NeoDesk Desktop"
+            },
+            "companion": {
+             "type": "string",
+             "description": "NeoDesk Companion"
+            }
+           },
+           "required": [
+            "desktop",
+            "companion"
+           ]
           },
           "old_devices": {
            "type": "array",
@@ -107058,11 +107076,29 @@
          "properties": {
           "min_version": {
            "type": "integer",
-           "description": "The oldest key exchange version the signal server, the browser viewer and the NeoDesk apps accept. 0 accepts every app; 1 refuses apps that know only the original scheme with one key for both directions"
+           "description": "The oldest key exchange version the signal server, the browser viewer and the NeoDesk apps accept. 0 accepts every app; 1 refuses apps that know only the original scheme with one key for both directions; 2 also refuses RustDesk apps and NeoDesk apps older than version_2_apps"
           },
           "newest_version": {
            "type": "integer",
-           "description": "The newest key exchange version this server speaks, the highest min_version it takes"
+           "description": "The highest min_version the server takes: the newest key exchange version that released apps have"
+          },
+          "version_2_apps": {
+           "type": "object",
+           "description": "The oldest NeoDesk apps that run version 2. Only there when newest_version is 2 or higher",
+           "properties": {
+            "desktop": {
+             "type": "string",
+             "description": "NeoDesk Desktop"
+            },
+            "companion": {
+             "type": "string",
+             "description": "NeoDesk Companion"
+            }
+           },
+           "required": [
+            "desktop",
+            "companion"
+           ]
           },
           "old_devices": {
            "type": "array",
@@ -130440,11 +130476,29 @@
     "properties": {
      "min_version": {
       "type": "integer",
-      "description": "The oldest key exchange version the signal server, the browser viewer and the NeoDesk apps accept. 0 accepts every app; 1 refuses apps that know only the original scheme with one key for both directions"
+      "description": "The oldest key exchange version the signal server, the browser viewer and the NeoDesk apps accept. 0 accepts every app; 1 refuses apps that know only the original scheme with one key for both directions; 2 also refuses RustDesk apps and NeoDesk apps older than version_2_apps"
      },
      "newest_version": {
       "type": "integer",
-      "description": "The newest key exchange version this server speaks, the highest min_version it takes"
+      "description": "The highest min_version the server takes: the newest key exchange version that released apps have"
+     },
+     "version_2_apps": {
+      "type": "object",
+      "description": "The oldest NeoDesk apps that run version 2. Only there when newest_version is 2 or higher",
+      "properties": {
+       "desktop": {
+        "type": "string",
+        "description": "NeoDesk Desktop"
+       },
+       "companion": {
+        "type": "string",
+        "description": "NeoDesk Companion"
+       }
+      },
+      "required": [
+       "desktop",
+       "companion"
+      ]
      },
      "old_devices": {
       "type": "array",

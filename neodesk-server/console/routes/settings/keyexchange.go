@@ -29,15 +29,16 @@ func (g *general) getKeyExchange(w http.ResponseWriter, r *http.Request) {
 }
 
 // setKeyExchange answers PUT /api/settings/key-exchange with
-// {min_version}, a whole number from 0 to the newest version.
+// {min_version}, a whole number from 0 to the newest version the released
+// apps have.
 func (g *general) setKeyExchange(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if refuseNothingToSave(w, r, body, "min_version") {
 		return
 	}
 	n, ok := jsreq.Prop(body, "min_version").(float64)
-	if !ok || n != math.Trunc(n) || n < 0 || n > float64(crypto.KxVersionLatest) {
-		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.min_version_whole_number", i18n.V("max", int(crypto.KxVersionLatest))))
+	if !ok || n != math.Trunc(n) || n < 0 || n > float64(crypto.KxNewestMinimum()) {
+		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.min_version_whole_number", i18n.V("max", int(crypto.KxNewestMinimum()))))
 		return
 	}
 	kx, err := g.d.GoAPI.SetKeyExchange(r.Context(), int(n))

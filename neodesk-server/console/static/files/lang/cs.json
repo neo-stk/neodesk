@@ -4910,6 +4910,11 @@
       "todo": "Připojte se znovu. Pokud to stále selhává, zkopírujte podrobnosti a pošlete je administrátorovi.",
       "what": "Nepodařilo se připojit k {name}.",
       "why": "Příčina není známa. Podrobnosti níže ukazují, co tento prohlížeč viděl."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} potřebuje aktuální aplikaci NeoDesk.",
+      "why": "Tento server povoluje jen relace chráněné i před kvantovými počítači. Starší aplikace NeoDesk a RustDesk to neumějí.",
+      "todo": "Nainstalujte na {name} aktuální aplikaci NeoDesk a pak se znovu připojte."
     }
   },
   "file_transfer": {
@@ -10003,7 +10008,7 @@
       "col_seen": "Naposledy viděno",
       "col_version": "Výměna klíčů",
       "effect": "Platí pro další připojení. Otevřené relace zůstanou.",
-      "min_help": "Aplikace, které znají jen starší verze, se k tomuto serveru nepřipojí a prohlížeč i aplikace NeoDesk s nimi relace odmítnou.",
+      "min_help": "Prohlížeč a aplikace NeoDesk odmítají relace s aplikacemi, které znají jen starší verze. Server takové aplikace odmítne na svém šifrovaném spojení, ale ne na spojení bez šifrování.",
       "min_label": "Nejstarší povolená verze",
       "note": "Nejstarší způsob nastavení šifrování relace, který aplikace ještě smějí používat. Od verze 1 má každý směr relace vlastní klíč.",
       "old_count": "Zařízení, která se naposledy připojila s verzí starší než {version}: {count}.",
@@ -10012,7 +10017,9 @@
       "v0_desc": "Také aplikace z doby před verzí 1, například NeoDesk Desktop 1.6.0-rc.3 a RustDesk před 1.5.0.",
       "v0_title": "Verze 0, každá aplikace",
       "v1_desc": "Jeden klíč pro každý směr relace. Mají ho aktuální aplikace NeoDesk a RustDesk 1.5.0 a novější.",
-      "version_title": "Verze {version}"
+      "version_title": "Verze {version}",
+      "v2_desc": "Chrání i zaznamenané relace před budoucími kvantovými počítači. Vyžaduje NeoDesk Desktop {desktop} nebo NeoDesk Companion {companion}, nebo novější. RustDesk ji nemá.",
+      "v2_back": "Než se vrátíte ke starší verzi serveru, nastavte zde verzi 1 a počkejte, až se vaše počítače ohlásí. Jinak budou relace staršího serveru odmítat."
     },
     "language": "Jazyk",
     "ldap": {

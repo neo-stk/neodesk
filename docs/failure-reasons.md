@@ -26,7 +26,7 @@ Where the codes come from:
   `web-ui/src/lib/remote/failures.ts`.
 - The viewer's own checks: a connection that could not be secured, a
   computer that offers only a key exchange version older than the server's
-  minimum (`device_kx_too_old`), HTTPS, a close while signing in, a dropped
+  minimum (`device_kx_too_old`, and `device_needs_neodesk` at minimum 2), HTTPS, a close while signing in, a dropped
   network, and nobody accepting in time.
 - The console's answer about a quick support computer's caller check
   (`POST /api/support/devices/{id}/caller`, A273): the person has not
@@ -236,6 +236,14 @@ code and the language files say the same.
 | what | NeoDesk on {name} is too old for this server. | NeoDesk auf {name} ist für diesen Server zu alt. |
 | why | This server allows only the newer encryption for sessions, and the version on the computer has only the old one. | Dieser Server lässt für Sitzungen nur die neuere Verschlüsselung zu, und die Version auf dem Computer kennt nur die alte. |
 | todo | Update NeoDesk on {name}, then reconnect. | Aktualisiere NeoDesk auf {name} und verbinde dich dann neu. |
+
+## `device_needs_neodesk`
+
+| Part | English | German |
+| --- | --- | --- |
+| what | {name} needs a current version of NeoDesk. | {name} braucht eine aktuelle NeoDesk-App. |
+| why | This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that. | Dieser Server lässt nur Sitzungen zu, die auch vor Quantencomputern geschützt sind. Ältere NeoDesk-Apps und RustDesk können das nicht. |
+| todo | Install the current version of NeoDesk on {name}, then reconnect. | Installiere die aktuelle NeoDesk-App auf {name} und verbinde dich dann neu. |
 
 ## `consent_declined`
 

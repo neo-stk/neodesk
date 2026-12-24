@@ -8792,7 +8792,7 @@
      "in": "body",
      "field": "min_version",
      "type": "int",
-     "help": "0 accepts every app; 1 refuses apps that know only the original scheme",
+     "help": "0 accepts every app; 1 refuses apps that know only the original scheme; 2 also refuses RustDesk apps and NeoDesk apps without the quantum-safe exchange, once released apps have it (at most newest_version)",
      "required": true
     }
    ],
