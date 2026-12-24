@@ -15,8 +15,8 @@ import (
 
 // TestStockClientLosesTheOptionsOfARemovedStrategy: a stock RustDesk client
 // keeps an option until an answer names it with an empty value, so it gets
-// the options of a strategy that no longer applies once more, empty, and
-// then nothing (#1261).
+// the options of a strategy that no longer applies empty, until it has taken
+// one of those answers, and then nothing (#1261).
 func TestStockClientLosesTheOptionsOfARemovedStrategy(t *testing.T) {
 	database := testSetupDB(t)
 	t.Cleanup(func() { database.Close() })
@@ -37,8 +37,11 @@ func TestStockClientLosesTheOptionsOfARemovedStrategy(t *testing.T) {
 	}
 	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
 	modifiedAt := json.Number("0")
-	// options answers a heartbeat's options, and keeps the cursor as the
-	// client does
+	// lost: the client doesn't get the answer and keeps the modified_at of
+	// the one before
+	lost := false
+	// options answers a heartbeat's options, and keeps the modified_at as
+	// the client does
 	options := func(extra string) map[string]string {
 		t.Helper()
 		body := `{"id":"` + id + `","uuid":"` + uuid + `","modified_at":` + modifiedAt.String() + extra + `}`
@@ -53,7 +56,9 @@ func TestStockClientLosesTheOptionsOfARemovedStrategy(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
 			t.Fatalf("%v: %s", err, rec.Body)
 		}
-		modifiedAt = answer.ModifiedAt
+		if !lost {
+			modifiedAt = answer.ModifiedAt
+		}
 		return answer.Strategy.Options
 	}
 	const stock = `,"ver":1005005`
@@ -75,11 +80,42 @@ func TestStockClientLosesTheOptionsOfARemovedStrategy(t *testing.T) {
 	expect("with the strategy", stock, both)
 	expect("with the strategy again", stock, both)
 	change(`{"enable-audio":"N"}`, true)
-	expect("without one option", stock, map[string]string{"enable-audio": "N", "enable-file-transfer": ""})
-	expect("told once", stock, map[string]string{"enable-audio": "N"})
+	withoutFiles := map[string]string{"enable-audio": "N", "enable-file-transfer": ""}
+	lost = true
+	expect("without one option, the answer lost", stock, withoutFiles)
+	expect("lost again", stock, withoutFiles)
+	lost = false
+	expect("the answer arrives", stock, withoutFiles)
+	expect("taken", stock, map[string]string{"enable-audio": "N"})
 	change(`{"enable-audio":"N"}`, false)
-	// A NeoDesk app resets by itself and doesn't use up the stock client's turn
+	// A NeoDesk app resets by itself and says nothing about the stock client
 	expect("a NeoDesk app", `,"product_sku":"neodesk-desktop","telemetry_schema":1`, nil)
-	expect("switched off", stock, map[string]string{"enable-audio": ""})
-	expect("told once", stock, nil)
+	noAudio := map[string]string{"enable-audio": ""}
+	expect("switched off", stock, noAudio)
+	// Someone else's heartbeat with the same ID carries another modified_at
+	own := modifiedAt
+	modifiedAt = "7"
+	expect("another client under the ID", stock, noAudio)
+	modifiedAt = own
+	expect("taken", stock, nil)
+	expect("and nothing after it", stock, nil)
+
+	// A second option goes while the client hasn't taken the first
+	change(`{"enable-file-transfer":"N","enable-audio":"N"}`, true)
+	expect("set again", stock, both)
+	lost = true
+	change(`{"enable-audio":"N"}`, true)
+	expect("one goes", stock, withoutFiles)
+	change(`{"enable-audio":"N"}`, false)
+	lost = false
+	expect("the other too", stock, map[string]string{"enable-audio": "", "enable-file-transfer": ""})
+	expect("both taken", stock, nil)
+	// Set again before the client took the empty one: it isn't dropped
+	change(`{"enable-audio":"N"}`, true)
+	expect("audio is back", stock, map[string]string{"enable-audio": "N"})
+	change(`{"enable-audio":"N"}`, false)
+	lost = true
+	expect("audio goes", stock, noAudio)
+	change(`{"enable-audio":"N"}`, true)
+	expect("and is back", stock, map[string]string{"enable-audio": "N"})
 }
