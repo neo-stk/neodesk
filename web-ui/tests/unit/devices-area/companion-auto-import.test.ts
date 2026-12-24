@@ -183,7 +183,9 @@ test('opening Companion update groups fetches the group results on the first tog
 
 test('the waiting-for-approval line shows without fetching the rollout', async () => {
 	// Approval on, and a newer release imported than the approved one.
-	releases = [{ tag: 'companion-v0.0.16', imported_at: '2026-12-01T00:00:00.000Z', manifest: { assets: [] } }];
+	releases = [
+		{ tag: 'companion-v0.0.16', imported_at: '2026-12-01T00:00:00.000Z', manifest: { assets: [] } }
+	];
 	source = { ...source, require_approval: true, approved_tag: 'companion-v0.0.15' };
 	render(Page);
 	expect(await screen.findByText(/0\.0\.16 waits for approval\./)).toBeVisible();
