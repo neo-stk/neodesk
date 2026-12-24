@@ -3001,6 +3001,13 @@ func (pg *PostgresDB) QueueTelemetryCommand(command *TelemetryCommand) (int64, e
 	return id, err
 }
 
+func (pg *PostgresDB) RaiseTelemetryCommandIDs(now time.Time) error {
+	_, err := pg.pool.Exec(pg.ctx, `
+		SELECT setval(pg_get_serial_sequence('device_telemetry_commands', 'id'), $1)
+		WHERE nextval(pg_get_serial_sequence('device_telemetry_commands', 'id')) < $1`, now.UnixMicro())
+	return err
+}
+
 // GetPendingTelemetryCommands returns non-expired commands for heartbeat.
 func (pg *PostgresDB) GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error) {
 	if limit <= 0 || limit > 20 {
