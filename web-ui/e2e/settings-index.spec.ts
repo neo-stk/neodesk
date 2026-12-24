@@ -31,6 +31,11 @@ const SHOWN_LATER: Readonly<Record<string, string>> = {
 	'rec-s3-secret': 'Recordings: Where recordings are kept set to S3'
 };
 
+/** Fields that confirm a change instead of being a setting, named with what shows them */
+const CONFIRMS: Readonly<Record<string, string>> = {
+	'email-password': 'Your account: a new email address, on a server that can send mail'
+};
+
 test.use({ role: 'super_admin' });
 
 /** Policies show their settings for an organization: the first seeded one */
@@ -99,6 +104,7 @@ for (const tab of PLACES) {
 			}
 			return out;
 		}, ids);
-		expect(unlisted, `fields on the ${tab} tab without a row in the settings list`).toEqual([]);
+		const settings = unlisted.filter((field) => !CONFIRMS[field.split(':')[0]!]);
+		expect(settings, `fields on the ${tab} tab without a row in the settings list`).toEqual([]);
 	});
 }
