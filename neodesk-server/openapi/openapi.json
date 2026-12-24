@@ -118017,7 +118017,8 @@
        "terminal_login_backoff",
        "terminal_login_concurrency",
        "session_scope_violation",
-       "id_not_allowed"
+       "id_not_allowed",
+       "ip_blocked"
       ]
      },
      "details": {
@@ -126498,6 +126499,13 @@
        "type": "string"
       },
       "description": "IP addresses or ranges such as 192.168.1.0/24"
+     },
+     "ip_blocklist": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "IP addresses or ranges that may not connect, also when ip_allowlist holds them"
      }
     }
    },

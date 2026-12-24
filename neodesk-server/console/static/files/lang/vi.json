@@ -7663,7 +7663,11 @@
     "wallpaper_hide_always": "Luôn ẩn",
     "wallpaper_hide_session": "Ẩn trong phiên",
     "wallpaper_policy": "Hình nền trong phiên",
-    "wallpaper_show": "Hiển thị"
+    "wallpaper_show": "Hiển thị",
+    "ip_blocklist": "Dải IP bị chặn",
+    "help_blocked_ranges": "Không ai kết nối được từ các địa chỉ hoặc dải này, kể cả khi chúng được cho phép ở trên.",
+    "add_blocked_range": "Chặn một dải IP",
+    "blocked_range_n": "Dải IP bị chặn {n}"
   },
   "portal": {
     "description": "Cài ứng dụng nhỏ này trên máy tính để nhóm hỗ trợ có thể giúp bạn từ xa.",

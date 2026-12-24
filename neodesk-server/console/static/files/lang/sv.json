@@ -7663,7 +7663,11 @@
     "wallpaper_hide_always": "Dölj alltid",
     "wallpaper_hide_session": "Göm dig under sessionen",
     "wallpaper_policy": "Bakgrund under session",
-    "wallpaper_show": "Visa"
+    "wallpaper_show": "Visa",
+    "ip_blocklist": "Blockerade IP-intervall",
+    "help_blocked_ranges": "Ingen ansluter från dessa adresser eller intervall, även om de är tillåtna ovan.",
+    "add_blocked_range": "Blockera ett IP-intervall",
+    "blocked_range_n": "Blockerat IP-intervall {n}"
   },
   "portal": {
     "description": "Installera den här lilla appen på din dator så att ditt supportteam kan hjälpa dig på distans.",

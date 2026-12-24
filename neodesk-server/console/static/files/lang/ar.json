@@ -7775,7 +7775,11 @@
     "wallpaper_hide_always": "إخفاء دائمًا",
     "wallpaper_hide_session": "إخفاء أثناء الجلسة",
     "wallpaper_policy": "خلفية أثناء الجلسة",
-    "wallpaper_show": "إظهار"
+    "wallpaper_show": "إظهار",
+    "ip_blocklist": "نطاقات IP المحظورة",
+    "help_blocked_ranges": "لا يتصل أحد من هذه العناوين أو النطاقات، حتى لو كان مسموحًا بها أعلاه.",
+    "add_blocked_range": "حظر نطاق IP",
+    "blocked_range_n": "نطاق IP المحظور {n}"
   },
   "portal": {
     "description": "ثبّت هذا التطبيق الصغير على حاسوبك ليتمكن فريق الدعم من مساعدتك عن بُعد.",

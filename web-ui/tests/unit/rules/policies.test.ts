@@ -238,8 +238,8 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 			...r.network!,
 			applied_by: 'server_and_device',
 			timing: 'server_minute_and_device_next_check',
-			desktop_app_applies: ['ip_allowlist'],
-			receiver_applies: ['ip_allowlist'],
+			desktop_app_applies: ['ip_allowlist', 'ip_blocklist'],
+			receiver_applies: ['ip_allowlist', 'ip_blocklist'],
 			server_applies: ['allowed_relay_servers', 'block_direct_p2p']
 		};
 		r.connection = { ...r.connection!, desktop_app_applies: ['mode'], receiver_applies: ['mode'] };
@@ -289,7 +289,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 		expect(whoApplies('features', r)?.none).toEqual([]);
 		expect(whoApplies('features', r)?.headless).toEqual(['features.allow_file_transfer']);
 		expect(whoApplies('network', r)).toEqual({
-			both: ['network.ip_allowlist'],
+			both: ['network.ip_allowlist', 'network.ip_blocklist'],
 			desktop: [],
 			companion: [],
 			headless: [],
@@ -333,7 +333,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 				'NeoDesk on servers without a desktop applies policies.allow_file_transfer.'
 		);
 		expect(appliesWords(whoApplies('network', r)!)).toBe(
-			"NeoDesk Desktop and NeoDesk Companion apply policies.ip_allowlist, NeoDesk Desktop only when it's enrolled and the console is on HTTPS."
+			"NeoDesk Desktop and NeoDesk Companion apply policies.ip_allowlist and policies.ip_blocklist, NeoDesk Desktop only when it's enrolled and the console is on HTTPS."
 		);
 		// The update settings come with the heartbeat: no enrollment or HTTPS needed (#498)
 		expect(
@@ -357,6 +357,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 		);
 		expect(clientWords(whoApplies('network', r)!)).toBe(
 			'NeoDesk Desktop applies policies.ip_allowlist from version 1.6.0-rc.2 on, NeoDesk Companion from version 0.0.15 on. Older versions ignore them. ' +
+				'NeoDesk Desktop applies policies.ip_blocklist from version 1.8.0 on, NeoDesk Companion from version 1.8.0 on. Older versions ignore them. ' +
 				stock
 		);
 		expect(clientWords(whoApplies('update', r)!)).toBe('');

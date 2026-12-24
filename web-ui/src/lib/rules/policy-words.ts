@@ -33,6 +33,7 @@ export const FIELD_LABEL: Readonly<Record<string, string>> = {
 	'network.block_direct_p2p': 'policies.block_direct_p2p',
 	'network.allowed_relay_servers': 'policies.allowed_relays',
 	'network.ip_allowlist': 'policies.ip_allowlist',
+	'network.ip_blocklist': 'policies.ip_blocklist',
 	'update.auto_update': 'policies.auto_update',
 	'update.channel': 'policies.update_channel'
 };
@@ -151,6 +152,9 @@ export const FIRST_APPLIED: ReadonlySet<string> = new Set([
 	'network.ip_allowlist'
 ]);
 
+/** The first release of both apps that applies the blocked IP ranges */
+export const BLOCKED_RANGES_SINCE = '1.8.0';
+
 /**
  * Which apps apply a device group's settings at all, in words, beside
  * appliesWords: from which version NeoDesk Desktop and NeoDesk Companion
@@ -168,6 +172,19 @@ export function clientWords(w: WhoApplies): string {
 				'policies.applied_since',
 				'NeoDesk Desktop applies {settings} from version {desktop} on, NeoDesk Companion from version {companion} on. Older versions ignore them.',
 				{ settings: fieldList(late), ...APPLIED_SINCE }
+			)
+		);
+	const blocked = applied.filter((f) => f === 'network.ip_blocklist');
+	if (blocked.length)
+		out.push(
+			tf(
+				'policies.applied_since',
+				'NeoDesk Desktop applies {settings} from version {desktop} on, NeoDesk Companion from version {companion} on. Older versions ignore them.',
+				{
+					settings: fieldList(blocked),
+					desktop: BLOCKED_RANGES_SINCE,
+					companion: BLOCKED_RANGES_SINCE
+				}
 			)
 		);
 	out.push(

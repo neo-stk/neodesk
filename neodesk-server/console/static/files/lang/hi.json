@@ -7663,7 +7663,11 @@
     "wallpaper_hide_always": "हमेशा छिपाएँ",
     "wallpaper_hide_session": "सत्र के दौरान छुपें",
     "wallpaper_policy": "सत्र के दौरान वॉलपेपर",
-    "wallpaper_show": "दिखाएँ"
+    "wallpaper_show": "दिखाएँ",
+    "ip_blocklist": "अवरुद्ध IP श्रेणियाँ",
+    "help_blocked_ranges": "इन पतों या श्रेणियों से कोई नहीं जुड़ता, भले ही वे ऊपर अनुमत हों।",
+    "add_blocked_range": "IP श्रेणी अवरुद्ध करें",
+    "blocked_range_n": "अवरुद्ध IP श्रेणी {n}"
   },
   "portal": {
     "description": "यह छोटा ऐप अपने कंप्यूटर पर इंस्टॉल करें, ताकि आपकी सहायता टीम दूर से आपकी मदद कर सके।",

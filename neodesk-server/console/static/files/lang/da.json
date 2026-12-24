@@ -7663,7 +7663,11 @@
     "wallpaper_hide_always": "Skjul altid",
     "wallpaper_hide_session": "Skjul under sessionen",
     "wallpaper_policy": "Tapet under session",
-    "wallpaper_show": "Vis"
+    "wallpaper_show": "Vis",
+    "ip_blocklist": "Blokerede IP-områder",
+    "help_blocked_ranges": "Ingen opretter forbindelse fra disse adresser eller områder, heller ikke hvis de er tilladt ovenfor.",
+    "add_blocked_range": "Bloker et IP-område",
+    "blocked_range_n": "Blokeret IP-område {n}"
   },
   "portal": {
     "description": "Installér denne lille app på din computer, så dit supportteam kan hjælpe dig på afstand.",

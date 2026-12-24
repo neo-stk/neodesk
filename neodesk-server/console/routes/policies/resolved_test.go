@@ -58,11 +58,11 @@ func TestResolvedPoliciesSayWhatIsInForce(t *testing.T) {
 				"allow_audio":`+none+`,"allow_clipboard":`+none+`,"allow_file_transfer":`+none+`,"allow_printing":`+none+`,"allow_recording":`+none+`}},
 			"security":{"set":false,"applied_by":"device","device_app_applies":false,"desktop_app_applies":["allowed_operators"],"receiver_applies":["allow_uninstall","allowed_operators"],"headless_applies":["allow_shell","shell_login"],"server_applies":[],"timing":"device_next_check","fields":{
 				"allow_shell":`+none+`,"allow_uninstall":`+none+`,"allowed_operators":`+none+`,"password_max_age_days":`+none+`,"password_min_length":`+none+`,"password_require_special":`+none+`,"require_2fa":`+none+`,"shell_login":`+none+`}},
-			"network":{"set":true,"applied_by":"server_and_device","device_app_applies":false,"desktop_app_applies":["ip_allowlist"],"receiver_applies":["ip_allowlist"],"headless_applies":["ip_allowlist"],"server_applies":["allowed_relay_servers","block_direct_p2p"],"timing":"server_minute_and_device_next_check","fields":{
+			"network":{"set":true,"applied_by":"server_and_device","device_app_applies":false,"desktop_app_applies":["ip_allowlist","ip_blocklist"],"receiver_applies":["ip_allowlist","ip_blocklist"],"headless_applies":["ip_allowlist","ip_blocklist"],"server_applies":["allowed_relay_servers","block_direct_p2p"],"timing":"server_minute_and_device_next_check","fields":{
 				"allowed_relay_servers":`+none+`,
 				"block_direct_p2p":{"value":null,"source":"server","server_value":`+relay+`,
 					"server_setting":{"label_key":"settings.connection_mode_title","href":"/settings#connection-mode-section"}},
-				"ip_allowlist":{"value":["10.0.0.0/8"],"source":"organization"}}},
+				"ip_allowlist":{"value":["10.0.0.0/8"],"source":"organization"},"ip_blocklist":{"value":null,"source":"none"}}},
 			"update":{"set":false,"applied_by":"device","device_app_applies":true,"desktop_app_applies":["auto_update","channel"],"receiver_applies":["auto_update"],"headless_applies":[],"server_applies":[],"timing":"device_next_check","fields":{
 				"auto_update":`+none+`,"channel":`+none+`}}
 		}`)

@@ -89,7 +89,7 @@ var alarmNames = map[int]string{
 	0: "ip_not_allowed", 1: "too_many_attempts", 2: "attempts_in_a_minute",
 	3: "too_many_login_attempts", 4: "login_attempts_in_a_minute", 5: "login_attempts_in_an_hour",
 	6: "ipv6_prefix_attempts", 7: "terminal_login_backoff", 8: "terminal_login_concurrency",
-	9: "session_scope_violation", 10: "id_not_allowed",
+	9: "session_scope_violation", 10: "id_not_allowed", 11: "ip_blocked",
 }
 
 // AlarmName is the name of an alarm type, "" for one no device reports.

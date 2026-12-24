@@ -62,7 +62,8 @@ export const FIELDS: Readonly<Record<Section, Readonly<Record<string, FieldKind>
 	network: {
 		block_direct_p2p: { kind: 'switch' },
 		allowed_relay_servers: { kind: 'list', entry: 'relay' },
-		ip_allowlist: { kind: 'list', entry: 'range' }
+		ip_allowlist: { kind: 'list', entry: 'range' },
+		ip_blocklist: { kind: 'list', entry: 'range' }
 	},
 	update: {
 		auto_update: { kind: 'switch' },

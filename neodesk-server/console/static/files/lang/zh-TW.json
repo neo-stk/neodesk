@@ -7661,7 +7661,11 @@
     "wallpaper_hide_always": "一律隱藏",
     "wallpaper_hide_session": "會話期間隱藏",
     "wallpaper_policy": "會話期間壁紙",
-    "wallpaper_show": "顯示"
+    "wallpaper_show": "顯示",
+    "ip_blocklist": "已封鎖的 IP 範圍",
+    "help_blocked_ranges": "任何人都無法從這些位址或範圍連線，即使它們在上面獲得允許。",
+    "add_blocked_range": "封鎖 IP 範圍",
+    "blocked_range_n": "已封鎖的 IP 範圍 {n}"
   },
   "portal": {
     "description": "在您的電腦上安裝這個小 App，您的支援團隊就能遠端協助您。",

@@ -7663,7 +7663,11 @@
     "wallpaper_hide_always": "ซ่อนเสมอ",
     "wallpaper_hide_session": "ซ่อนระหว่างเซสชั่น",
     "wallpaper_policy": "ภาพพื้นหลังระหว่างเซสชัน",
-    "wallpaper_show": "แสดง"
+    "wallpaper_show": "แสดง",
+    "ip_blocklist": "ช่วง IP ที่ถูกบล็อก",
+    "help_blocked_ranges": "ไม่มีใครเชื่อมต่อจากที่อยู่หรือช่วงเหล่านี้ได้ แม้จะได้รับอนุญาตด้านบน",
+    "add_blocked_range": "บล็อกช่วง IP",
+    "blocked_range_n": "ช่วง IP ที่ถูกบล็อก {n}"
   },
   "portal": {
     "description": "ติดตั้งแอปขนาดเล็กนี้บนคอมพิวเตอร์ของคุณ เพื่อให้ทีมสนับสนุนช่วยเหลือคุณจากระยะไกลได้",

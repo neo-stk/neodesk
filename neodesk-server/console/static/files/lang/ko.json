@@ -7657,7 +7657,11 @@
     "wallpaper_hide_always": "항상 숨기기",
     "wallpaper_hide_session": "세션 중 숨기기",
     "wallpaper_policy": "세션 중 배경화면",
-    "wallpaper_show": "표시"
+    "wallpaper_show": "표시",
+    "ip_blocklist": "차단된 IP 범위",
+    "help_blocked_ranges": "위에서 허용되어 있어도 이 주소나 범위에서는 아무도 연결할 수 없습니다.",
+    "add_blocked_range": "IP 범위 차단",
+    "blocked_range_n": "차단된 IP 범위 {n}"
   },
   "portal": {
     "description": "이 작은 앱을 컴퓨터에 설치하면 지원팀이 원격으로 도와드릴 수 있습니다.",

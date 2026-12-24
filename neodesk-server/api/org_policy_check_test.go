@@ -24,7 +24,7 @@ func TestOrgPolicyIsCheckedBeforeItIsStored(t *testing.T) {
 		"connection": `{"mode":"attended","max_session_duration_minutes":480,"idle_lock_timeout_minutes":15,"wallpaper":"hide_during_session"}`,
 		"features":   `{"allow_file_transfer":true,"allow_clipboard":false,"allow_audio":false,"allow_recording":true,"allow_printing":false}`,
 		"security":   `{"require_2fa":true,"password_min_length":12,"password_require_special":true,"password_max_age_days":90,"allowed_operators":["admin","op1"],"allow_uninstall":false}`,
-		"network":    `{"block_direct_p2p":true,"allowed_relay_servers":["relay.example.com:21117","relay2.example.com","[2001:db8::1]:21117"],"ip_allowlist":["192.168.1.0/24","10.0.0.5","2001:db8::/32"]}`,
+		"network":    `{"block_direct_p2p":true,"allowed_relay_servers":["relay.example.com:21117","relay2.example.com","[2001:db8::1]:21117"],"ip_allowlist":["192.168.1.0/24","10.0.0.5","2001:db8::/32"],"ip_blocklist":["10.0.0.66","2001:db8:bad::/48"]}`,
 		"update":     `{"auto_update":false,"channel":"beta"}`,
 	}
 	for category, body := range good {
@@ -53,6 +53,7 @@ func TestOrgPolicyIsCheckedBeforeItIsStored(t *testing.T) {
 		{"network", `{"allowed_relay_servers":["relay.example.com:99999"]}`, "allowed_relay_servers"},
 		{"network", `{"ip_allowlist":["not-a-cidr"]}`, "ip_allowlist"},
 		{"network", `{"ip_allowlist":["999.1.1.1/77"]}`, "ip_allowlist"},
+		{"network", `{"ip_blocklist":["10.0.0"]}`, "ip_blocklist"},
 		{"update", `{"channel":"nightly"}`, "channel"},
 		{"update", `{"channel":"dev"}`, "channel"},
 	} {
@@ -108,7 +109,7 @@ func TestPolicyFieldsAreTheCheckedSettings(t *testing.T) {
 		{"connection", []string{"idle_lock_timeout_minutes", "max_session_duration_minutes", "mode", "wallpaper"}},
 		{"features", []string{"allow_audio", "allow_clipboard", "allow_file_transfer", "allow_printing", "allow_recording"}},
 		{"security", []string{"allow_shell", "allow_uninstall", "allowed_operators", "password_max_age_days", "password_min_length", "password_require_special", "require_2fa", "shell_login"}},
-		{"network", []string{"allowed_relay_servers", "block_direct_p2p", "ip_allowlist"}},
+		{"network", []string{"allowed_relay_servers", "block_direct_p2p", "ip_allowlist", "ip_blocklist"}},
 		{"update", []string{"auto_update", "channel"}},
 	}
 	got := PolicyFields()

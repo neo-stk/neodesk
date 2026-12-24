@@ -7731,7 +7731,11 @@
     "wallpaper_hide_always": "Zawsze ukrywaj",
     "wallpaper_hide_session": "Ukryj podczas sesji",
     "wallpaper_policy": "Tapeta podczas sesji",
-    "wallpaper_show": "Pokaż"
+    "wallpaper_show": "Pokaż",
+    "ip_blocklist": "Zablokowane zakresy IP",
+    "help_blocked_ranges": "Z tych adresów ani zakresów nikt się nie połączy, nawet jeśli są dozwolone powyżej.",
+    "add_blocked_range": "Zablokuj zakres IP",
+    "blocked_range_n": "Zablokowany zakres IP {n}"
   },
   "portal": {
     "description": "Zainstaluj tę małą aplikację na swoim komputerze, aby twój zespół wsparcia mógł pomóc ci zdalnie.",
