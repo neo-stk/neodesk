@@ -290,3 +290,32 @@ func TestSealedReadsCountAsTheirSenders(t *testing.T) {
 		}
 	}
 }
+
+// TestSealedCallsAndClientSocketsKeepApart: on the console's port an app's
+// WebSocket connection goes to the ID server and its sealed calls to what opens
+// them, whatever headers the other one has.
+func TestSealedCallsAndClientSocketsKeepApart(t *testing.T) {
+	answer := func(name string) http.Handler {
+		return http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, name) })
+	}
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.ClientSockets = ClientSockets{Signal: answer("signal"), Relay: answer("relay")}
+		o.Sealed = func(http.Handler) http.Handler { return answer("sealed") }
+	}})
+	envelope := []string{"X-NeoDesk-Envelope", "1"}
+	upgrade := []string{"Connection", "Upgrade", "Upgrade", "websocket"}
+	for _, c := range []struct {
+		target, want string
+		header       []string
+	}{
+		{"/ws/id", "signal", upgrade},
+		{"/ws/id", "signal", append(envelope, upgrade...)},
+		{"/ws/relay", "relay", upgrade},
+		{"/api/peers", "sealed", envelope},
+		{"/api/peers", "sealed", append(envelope, upgrade...)},
+	} {
+		if got := w.agent().do(http.MethodGet, c.target, "", c.header...); got.body != c.want {
+			t.Errorf("%s with %v: %d %s, want %s", c.target, c.header, got.status, got.body, c.want)
+		}
+	}
+}
