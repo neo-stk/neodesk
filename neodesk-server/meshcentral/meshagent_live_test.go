@@ -97,8 +97,9 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 		return ran()
 	})
 
-	// The browser names the protocol of its tunnel: a terminal in a terminal
-	// tunnel starts, in a desktop tunnel it ends the tunnel.
+	// The browser names the protocol of its tunnel and sends its window's
+	// size, as the console does: in a terminal tunnel a terminal of that size
+	// starts, in a desktop tunnel it ends the tunnel.
 	open := func(cctx context.Context, tunnel int, viewOnly bool) *websocket.Conn {
 		t.Helper()
 		id, _, err := gw.createRelayTunnel(req.DeviceID, "test", "/", tunnel, "test", false, viewOnly, nil)
@@ -123,7 +124,7 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 		defer cancel()
 		c := open(cctx, tunnel, false)
 		got := ""
-		for sent := false; !strings.Contains(got, "sum=42"); {
+		for sent := false; !strings.Contains(got, "33 101"); {
 			_, data, err := c.Read(cctx)
 			if err != nil {
 				if cctx.Err() != nil {
@@ -135,13 +136,14 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 			if !sent {
 				sent = true
 				_ = c.Write(cctx, websocket.MessageText, []byte("1"))
-				_ = c.Write(cctx, websocket.MessageBinary, []byte("echo sum=$((6*7))\n"))
+				_ = c.Write(cctx, websocket.MessageText, []byte(`{"ctrlChannel":"102938","type":"termsize","cols":101,"rows":33}`))
+				_ = c.Write(cctx, websocket.MessageBinary, []byte("stty size\n"))
 			}
 		}
 		return got
 	}
-	if got := shell(relayProtocolTerminal); !strings.Contains(got, "sum=42") {
-		t.Errorf("the terminal: %q", got)
+	if got := shell(relayProtocolTerminal); strings.Contains(got, "ctrlChannel") {
+		t.Errorf("the size went to the shell: %q", got)
 	}
 	if got := shell(relayProtocolKVM); got != RelayConnectSignal(false) {
 		t.Errorf("a desktop tunnel gives a terminal: %q", got)

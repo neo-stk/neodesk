@@ -286,6 +286,11 @@ function onTunnelData(data) {
 
     if (this.httprequest.protocol === 1 || this.httprequest.protocol === 6 ||
         this.httprequest.protocol === 8 || this.httprequest.protocol === 9) {
+        // The window's size and other control messages are no input
+        if (typeof data === 'string' && data.indexOf('{"ctrlChannel"') === 0) {
+            onTunnelControlData(data, this);
+            return;
+        }
         if (this.httprequest.process && this.httprequest.process.stdin) {
             this.httprequest.process.stdin.write(data);
         } else if (this.httprequest._term) {
@@ -310,6 +315,8 @@ function onTunnelControlData(data, ws) {
                 ws.httprequest.process.tcsetsize(obj.rows, obj.cols);
             } else if (ws.httprequest._term && ws.httprequest._term.tcsetsize) {
                 ws.httprequest._term.tcsetsize(obj.rows, obj.cols);
+            } else if (ws.httprequest._dispatcher) {
+                resizeWinTerminal(ws.httprequest, obj.cols, obj.rows);
             }
             break;
         case 'webrtc0':
@@ -399,20 +406,71 @@ function onTunnelControlData(data, ws) {
 }
 
 function spawnWinTerminal(ws, protocol, cols, rows) {
+    var powerShell = protocol === 6 || protocol === 9;
     var wt = require('win-terminal');
-    if (protocol === 6 || protocol === 9) {
-        if (!wt.PowerShellCapable || !wt.PowerShellCapable()) {
-            ws.write(ctrlMsg('console', { msg: 'PowerShell is not supported on this Windows version', msgid: 2 }));
-            ws.end();
-            return false;
-        }
-        ws.httprequest._term = wt.StartPowerShell(cols, rows);
-    } else {
-        ws.httprequest._term = wt.Start(cols, rows);
+    if (powerShell && (!wt.PowerShellCapable || !wt.PowerShellCapable())) {
+        ws.write(ctrlMsg('console', { msg: 'PowerShell is not supported on this Windows version', msgid: 2 }));
+        ws.end();
+        return false;
     }
-    ws.httprequest._term.pipe(ws, { dataTypeSkip: 1 });
-    ws.pipe(ws.httprequest._term, { dataTypeSkip: 1, end: false });
+    var method = powerShell ? 'StartPowerShell' : 'Start';
+    var pseudoConsole = false;
+    try { pseudoConsole = require('win-virtual-terminal').supported; } catch (ex) { /* an older agent */ }
+    if (pseudoConsole) {
+        startPseudoConsole(ws, method, cols, rows);
+    } else {
+        // Windows 7 and 8
+        ws.httprequest._term = wt[method](cols, rows);
+        ws.httprequest._term.pipe(ws, { dataTypeSkip: 1 });
+        ws.pipe(ws.httprequest._term, { dataTypeSkip: 1, end: false });
+    }
     return true;
+}
+
+// The pseudo console of Windows 10 and later, in a process of its own as
+// MeshCentral's core runs it: closing one can hang the process.
+function startPseudoConsole(ws, method, cols, rows) {
+    var dispatcher = require('win-dispatcher').dispatch({
+        modules: [{ name: 'win-virtual-terminal', script: getJSModule('win-virtual-terminal') }],
+        launch: { module: 'win-virtual-terminal', method: method, args: [cols, rows] }
+    });
+    ws.httprequest._dispatcher = dispatcher;
+    dispatcher.tunnel = ws;
+    dispatcher.on('connection', onPseudoConsole);
+}
+
+function onPseudoConsole(term) {
+    var ws = this.tunnel;
+    this.tunnel = null;
+    // The browser may have left while the process started
+    if (!ws || !ws.httprequest || tunnels[ws.httprequest.index] == null) {
+        term.end();
+        return;
+    }
+    ws.httprequest._term = term;
+    term.tunnel = ws;
+    term.pipe(ws, { dataTypeSkip: 1, end: false });
+    term.on('end', onPseudoConsoleEnd);
+    // The process takes a size once its console is there, and says nothing
+    // when it is
+    setTimeout(onPseudoConsoleReady, 1000, ws.httprequest);
+}
+
+function onPseudoConsoleReady(httprequest) {
+    httprequest._termReady = true;
+    if (httprequest._termSize) resizeWinTerminal(httprequest, httprequest._termSize[0], httprequest._termSize[1]);
+}
+
+function onPseudoConsoleEnd() {
+    var ws = this.tunnel;
+    this.tunnel = null;
+    if (ws) ws.end();
+}
+
+function resizeWinTerminal(httprequest, cols, rows) {
+    httprequest._termSize = [cols, rows];
+    if (!httprequest._termReady || !httprequest._dispatcher || !httprequest._dispatcher.invoke) return;
+    try { httprequest._dispatcher.invoke('resizeTerminal', [cols, rows]); } catch (ex) { /* ignore */ }
 }
 
 function terminalReady(ws) {
@@ -463,6 +521,7 @@ function terminal_tunnel_end() {
     if (this._consentpromise && this._consentpromise.close) try { this._consentpromise.close(); } catch (ex) { /* ignore */ }
     if (this.httprequest.process) try { this.httprequest.process.kill(); } catch (ex) { /* ignore */ }
     if (this.httprequest._term) try { this.httprequest._term.end(); } catch (ex) { /* ignore */ }
+    this.httprequest._dispatcher = null;
     onTunnelClosed.call(this);
 }
 

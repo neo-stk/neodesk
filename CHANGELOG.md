@@ -13,6 +13,7 @@
 - The remote desktop of computers with an unmodified MeshCentral agent opens. Screens with a photo or much detail show too, the picture keeps its proportions, and **Scaling** works for these computers (#1333).
 - View only links show the desktop of computers with a MeshCentral agent (#1333).
 - MeshCentral agents on Windows connect. The server refused their signature (#1333).
+- The terminal of computers with a MeshCentral agent opens on Windows, and has the window's size. The first command no longer fails because the size went to the shell (#1333).
 
 ---
 
