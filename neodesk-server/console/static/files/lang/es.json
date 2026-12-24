@@ -7664,7 +7664,11 @@
     "wallpaper_hide_always": "Ocultar siempre",
     "wallpaper_hide_session": "Ocultar durante sesión",
     "wallpaper_policy": "Fondo durante la sesión",
-    "wallpaper_show": "Mostrar"
+    "wallpaper_show": "Mostrar",
+    "ip_blocklist": "Rangos de IP bloqueados",
+    "help_blocked_ranges": "Nadie se conecta desde estas direcciones o rangos, aunque estén permitidos arriba.",
+    "add_blocked_range": "Bloquear un rango de IP",
+    "blocked_range_n": "Rango de IP bloqueado {n}"
   },
   "portal": {
     "description": "Instale esta pequeña app en su ordenador para que su equipo de soporte pueda ayudarle a distancia.",

@@ -7668,7 +7668,11 @@
     "wallpaper_hide_always": "Toujours masquer",
     "wallpaper_hide_session": "Masquer pendant la session",
     "wallpaper_policy": "Fond d'écran pendant la session",
-    "wallpaper_show": "Afficher"
+    "wallpaper_show": "Afficher",
+    "ip_blocklist": "Plages d'adresses IP bloquées",
+    "help_blocked_ranges": "Personne ne se connecte depuis ces adresses ou plages, même si elles sont autorisées ci-dessus.",
+    "add_blocked_range": "Bloquer une plage d'adresses IP",
+    "blocked_range_n": "Plage d'adresses IP bloquée {n}"
   },
   "portal": {
     "description": "Installez cette petite app sur votre ordinateur pour que votre équipe d'assistance puisse vous aider à distance.",

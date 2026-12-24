@@ -7707,7 +7707,11 @@
     "wallpaper_hide_always": "Ascunde mereu",
     "wallpaper_hide_session": "Ascundeți-vă în timpul sesiunii",
     "wallpaper_policy": "Imagine de fundal în timpul sesiunii",
-    "wallpaper_show": "Afișează"
+    "wallpaper_show": "Afișează",
+    "ip_blocklist": "Intervale IP blocate",
+    "help_blocked_ranges": "Nimeni nu se conectează de la aceste adrese sau intervale, chiar dacă sunt permise mai sus.",
+    "add_blocked_range": "Blochează un interval IP",
+    "blocked_range_n": "Interval IP blocat {n}"
   },
   "portal": {
     "description": "Instalați această aplicație mică pe computerul dvs., ca echipa de asistență să vă poată ajuta de la distanță.",

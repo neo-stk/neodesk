@@ -69,8 +69,8 @@ func TestDeviceAppsApplyTheSessionFeatures(t *testing.T) {
 		if !slices.Equal(applies["features"], features) {
 			t.Errorf("%s features %v, want every feature %v", app, applies["features"], features)
 		}
-		if !slices.Equal(applies["network"], []string{"ip_allowlist"}) {
-			t.Errorf("%s network %v, want [ip_allowlist]", app, applies["network"])
+		if !slices.Equal(applies["network"], []string{"ip_allowlist", "ip_blocklist"}) {
+			t.Errorf("%s network %v, want [ip_allowlist ip_blocklist]", app, applies["network"])
 		}
 	}
 }

@@ -7664,7 +7664,11 @@
     "wallpaper_hide_always": "Altijd verbergen",
     "wallpaper_hide_session": "Verbergen tijdens sessie",
     "wallpaper_policy": "Achtergrond tijdens sessie",
-    "wallpaper_show": "Tonen"
+    "wallpaper_show": "Tonen",
+    "ip_blocklist": "Geblokkeerde IP-bereiken",
+    "help_blocked_ranges": "Niemand maakt verbinding vanaf deze adressen of bereiken, ook niet als ze hierboven zijn toegestaan.",
+    "add_blocked_range": "IP-bereik blokkeren",
+    "blocked_range_n": "Geblokkeerd IP-bereik {n}"
   },
   "portal": {
     "description": "Installeer deze kleine app op uw computer, zodat uw supportteam u op afstand kan helpen.",

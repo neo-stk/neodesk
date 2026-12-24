@@ -7664,7 +7664,11 @@
     "wallpaper_hide_always": "Nascondi sempre",
     "wallpaper_hide_session": "Nascondi durante sessione",
     "wallpaper_policy": "Sfondo durante sessione",
-    "wallpaper_show": "Mostra"
+    "wallpaper_show": "Mostra",
+    "ip_blocklist": "Intervalli IP bloccati",
+    "help_blocked_ranges": "Nessuno si connette da questi indirizzi o intervalli, anche se sono consentiti sopra.",
+    "add_blocked_range": "Blocca un intervallo IP",
+    "blocked_range_n": "Intervallo IP bloccato {n}"
   },
   "portal": {
     "description": "Installa questa piccola app sul tuo computer, così il tuo team di assistenza può aiutarti a distanza.",

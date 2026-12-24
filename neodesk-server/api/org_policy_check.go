@@ -144,6 +144,8 @@ var policySettings = map[string]map[string]policyRule{
 		"block_direct_p2p":      policySwitch,
 		"allowed_relay_servers": policyList("server addresses (host or host:port)", policyRelayAddress),
 		"ip_allowlist":          policyList("IP addresses or ranges such as 192.168.1.0/24", policyAddressRange),
+		// ip_blocklist: who may never connect, also from an allowed range
+		"ip_blocklist": policyList("IP addresses or ranges such as 192.168.1.0/24", policyAddressRange),
 	},
 	"update": {
 		"auto_update": policySwitch,

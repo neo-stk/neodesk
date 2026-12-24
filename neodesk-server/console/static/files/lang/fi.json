@@ -7670,7 +7670,11 @@
     "wallpaper_hide_always": "Piilota aina",
     "wallpaper_hide_session": "Piilota istunnon aikana",
     "wallpaper_policy": "Taustakuva istunnon aikana",
-    "wallpaper_show": "Näytä"
+    "wallpaper_show": "Näytä",
+    "ip_blocklist": "Estetyt IP-alueet",
+    "help_blocked_ranges": "Näistä osoitteista tai alueista kukaan ei muodosta yhteyttä, vaikka ne olisi sallittu yllä.",
+    "add_blocked_range": "Estä IP-alue",
+    "blocked_range_n": "Estetty IP-alue {n}"
   },
   "portal": {
     "description": "Asenna tämä pieni sovellus tietokoneellesi, niin tukitiimisi voi auttaa sinua etänä.",

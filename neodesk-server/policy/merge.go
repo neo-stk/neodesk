@@ -51,6 +51,7 @@ var strictest = map[string]map[string]pick{
 		"block_direct_p2p":      prefer(true),
 		"allowed_relay_servers": inBoth(narrowerRelay),
 		"ip_allowlist":          inBoth(narrowerRange),
+		"ip_blocklist":          inEither,
 	},
 	"update": {
 		"auto_update": prefer(false),
@@ -244,6 +245,23 @@ func inBoth(narrower func(a, b string) string) pick {
 		}
 		return out, true
 	}
+}
+
+// inEither keeps what one of the lists blocks, sorted, so the order of the
+// organizations changes nothing.
+func inEither(a, b any) (any, bool) {
+	x, ok1 := texts(a)
+	y, ok2 := texts(b)
+	if !ok1 || !ok2 {
+		return nil, false
+	}
+	all := append(x, y...)
+	slices.Sort(all)
+	out := []any{}
+	for _, entry := range slices.Compact(all) {
+		out = append(out, entry)
+	}
+	return out, true
 }
 
 // texts are the entries of a list of texts without blank ones.

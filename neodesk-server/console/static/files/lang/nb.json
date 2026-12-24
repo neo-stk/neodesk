@@ -7670,7 +7670,11 @@
     "wallpaper_hide_always": "Skjul alltid",
     "wallpaper_hide_session": "Skjul under økten",
     "wallpaper_policy": "Bakgrunn under økten",
-    "wallpaper_show": "Vis"
+    "wallpaper_show": "Vis",
+    "ip_blocklist": "Blokkerte IP-områder",
+    "help_blocked_ranges": "Ingen kobler til fra disse adressene eller områdene, selv om de er tillatt ovenfor.",
+    "add_blocked_range": "Blokker et IP-område",
+    "blocked_range_n": "Blokkert IP-område {n}"
   },
   "portal": {
     "description": "Installer denne lille appen på datamaskinen din, så kan supportteamet ditt hjelpe deg på avstand.",

@@ -7670,7 +7670,11 @@
     "wallpaper_hide_always": "Selalu sembunyikan",
     "wallpaper_hide_session": "Sembunyikan selama sesi",
     "wallpaper_policy": "Wallpaper Selama Sesi",
-    "wallpaper_show": "Tampilkan"
+    "wallpaper_show": "Tampilkan",
+    "ip_blocklist": "Rentang IP yang diblokir",
+    "help_blocked_ranges": "Tidak ada yang terhubung dari alamat atau rentang ini, meskipun diizinkan di atas.",
+    "add_blocked_range": "Blokir rentang IP",
+    "blocked_range_n": "Rentang IP yang diblokir {n}"
   },
   "portal": {
     "description": "Instal aplikasi kecil ini di komputer Anda agar tim dukungan Anda bisa membantu dari jarak jauh.",

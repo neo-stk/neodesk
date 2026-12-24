@@ -153,7 +153,7 @@ func FuzzAuditUploads(f *testing.F) {
 	h := fuzzConsole(f)
 	refusals := map[string]bool{
 		`{"error":"host_id is required"}`: true, `{"error":"Invalid conn_type"}`: true,
-		`{"error":"Invalid alarm_type (0-10)"}`: true, `{"error":"Server error"}`: true,
+		`{"error":"Invalid alarm_type (0-11)"}`: true, `{"error":"Server error"}`: true,
 	}
 	f.Fuzz(func(t *testing.T, body string) {
 		for _, path := range []string{"/api/audit/conn", "/api/audit/file", "/api/audit/alarm"} {

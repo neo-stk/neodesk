@@ -7701,7 +7701,11 @@
     "wallpaper_hide_always": "Vždy skrýt",
     "wallpaper_hide_session": "Skrýt během relace",
     "wallpaper_policy": "Tapeta během relace",
-    "wallpaper_show": "Zobrazit"
+    "wallpaper_show": "Zobrazit",
+    "ip_blocklist": "Blokované rozsahy IP",
+    "help_blocked_ranges": "Z těchto adres ani rozsahů se nikdo nepřipojí, ani když jsou výše povolené.",
+    "add_blocked_range": "Zablokovat rozsah IP",
+    "blocked_range_n": "Blokovaný rozsah IP {n}"
   },
   "portal": {
     "description": "Nainstalujte si do počítače tuto malou aplikaci, aby vám váš tým podpory mohl pomoci na dálku.",

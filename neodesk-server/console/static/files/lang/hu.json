@@ -7670,7 +7670,11 @@
     "wallpaper_hide_always": "Mindig elrejtés",
     "wallpaper_hide_session": "Elrejtés munkamenet közben",
     "wallpaper_policy": "Háttérkép munkamenet közben",
-    "wallpaper_show": "Megjelenítés"
+    "wallpaper_show": "Megjelenítés",
+    "ip_blocklist": "Letiltott IP-tartományok",
+    "help_blocked_ranges": "Ezekről a címekről vagy tartományokból senki sem kapcsolódhat, akkor sem, ha fent engedélyezve vannak.",
+    "add_blocked_range": "IP-tartomány letiltása",
+    "blocked_range_n": "Letiltott IP-tartomány {n}"
   },
   "portal": {
     "description": "Telepítse ezt a kis alkalmazást a számítógépére, hogy a támogatási csapat távolról segíteni tudjon Önnek.",

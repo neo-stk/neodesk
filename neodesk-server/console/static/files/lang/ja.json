@@ -7664,7 +7664,11 @@
     "wallpaper_hide_always": "常に非表示",
     "wallpaper_hide_session": "セッション中非表示",
     "wallpaper_policy": "セッション中の壁紙",
-    "wallpaper_show": "表示する"
+    "wallpaper_show": "表示する",
+    "ip_blocklist": "ブロックする IP 範囲",
+    "help_blocked_ranges": "上で許可されていても、これらのアドレスや範囲からは接続できません。",
+    "add_blocked_range": "IP 範囲をブロック",
+    "blocked_range_n": "ブロックする IP 範囲 {n}"
   },
   "portal": {
     "description": "この小さなアプリをコンピューターにインストールすると、サポート担当者がリモートで手伝えるようになります。",

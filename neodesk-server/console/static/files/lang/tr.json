@@ -7670,7 +7670,11 @@
     "wallpaper_hide_always": "Her zaman gizle",
     "wallpaper_hide_session": "Oturum sırasında gizle",
     "wallpaper_policy": "Oturum Sırasında Duvar Kağıdı",
-    "wallpaper_show": "Göster"
+    "wallpaper_show": "Göster",
+    "ip_blocklist": "Engellenen IP aralıkları",
+    "help_blocked_ranges": "Yukarıda izin verilmiş olsalar bile bu adreslerden veya aralıklardan kimse bağlanamaz.",
+    "add_blocked_range": "IP aralığını engelle",
+    "blocked_range_n": "Engellenen IP aralığı {n}"
   },
   "portal": {
     "description": "Destek ekibinizin size uzaktan yardım edebilmesi için bu küçük uygulamayı bilgisayarınıza kurun.",

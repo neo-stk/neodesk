@@ -7664,7 +7664,11 @@
         "wallpaper_hide_always": "Always hide",
         "wallpaper_hide_session": "Hide during a session",
         "wallpaper_policy": "Desktop wallpaper during a session",
-        "wallpaper_show": "Show"
+        "wallpaper_show": "Show",
+        "ip_blocklist": "Blocked IP ranges",
+        "help_blocked_ranges": "Nobody connects from these addresses or ranges, also when they are allowed above.",
+        "add_blocked_range": "Block an IP range",
+        "blocked_range_n": "Blocked IP range {n}"
     },
     "portal": {
         "description": "Install this small app on your computer so your support team can help you remotely.",

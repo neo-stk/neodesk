@@ -802,8 +802,8 @@ func TestTheAuditTypes(t *testing.T) {
 		{"/api/audit/conn", `{"host_id":"h","uuid":"u-h","conn_type":-1}`, false},
 		{"/api/audit/alarm", `{"alarm_type":0,"host_id":"h","uuid":"u-h"}`, true},
 		{"/api/audit/alarm", `{"alarm_type":6,"host_id":"h","uuid":"u-h"}`, true},
-		{"/api/audit/alarm", `{"alarm_type":10,"host_id":"h","uuid":"u-h"}`, true},
-		{"/api/audit/alarm", `{"alarm_type":11,"host_id":"h","uuid":"u-h"}`, false},
+		{"/api/audit/alarm", `{"alarm_type":11,"host_id":"h","uuid":"u-h"}`, true},
+		{"/api/audit/alarm", `{"alarm_type":12,"host_id":"h","uuid":"u-h"}`, false},
 	} {
 		got := w.Do(replay.Request{Method: "POST", Path: c.path, Body: replay.Text(c.body)})
 		if ok := got.Status == http.StatusOK && got.Body == "{}"; ok != c.ok {

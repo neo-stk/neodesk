@@ -7664,7 +7664,11 @@
     "wallpaper_hide_always": "始终隐藏",
     "wallpaper_hide_session": "会话期间隐藏",
     "wallpaper_policy": "会话期间壁纸",
-    "wallpaper_show": "显示"
+    "wallpaper_show": "显示",
+    "ip_blocklist": "已阻止的 IP 范围",
+    "help_blocked_ranges": "任何人都无法从这些地址或范围连接，即使它们在上面被允许。",
+    "add_blocked_range": "阻止 IP 范围",
+    "blocked_range_n": "已阻止的 IP 范围 {n}"
   },
   "portal": {
     "description": "在您的电脑上安装这个小应用，您的支持团队就能远程帮助您。",

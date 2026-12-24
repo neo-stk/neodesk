@@ -48,7 +48,7 @@ const GROUP_FIELDS: Record<string, string[]> = {
 		'password_require_special',
 		'require_2fa'
 	],
-	network: ['allowed_relay_servers', 'block_direct_p2p', 'ip_allowlist'],
+	network: ['allowed_relay_servers', 'block_direct_p2p', 'ip_allowlist', 'ip_blocklist'],
 	update: ['auto_update', 'channel']
 };
 
@@ -57,7 +57,7 @@ const RECEIVER_APPLIES: Record<string, string[]> = {
 	connection: ['mode'],
 	features: GROUP_FIELDS.features!,
 	security: ['allow_uninstall', 'allowed_operators'],
-	network: ['ip_allowlist']
+	network: ['ip_allowlist', 'ip_blocklist']
 };
 
 /** What NeoDesk Desktop applies, as the server says (neodesk-client#39, Desktop 1.6.0-rc.2) */
@@ -65,7 +65,7 @@ const DESKTOP_APPLIES: Record<string, string[]> = {
 	connection: ['mode'],
 	features: GROUP_FIELDS.features!,
 	security: ['allowed_operators'],
-	network: ['ip_allowlist']
+	network: ['ip_allowlist', 'ip_blocklist']
 };
 
 /** What the server applies itself */
@@ -100,7 +100,7 @@ function resolvedFor(stored: Record<string, Record<string, unknown>>, deviceAppA
 			desktop_app_applies: DESKTOP_APPLIES[group] ?? [],
 			receiver_applies: RECEIVER_APPLIES[group] ?? [],
 			server_applies: SERVER_APPLIES[group] ?? [],
-			headless_applies: network ? ['ip_allowlist'] : [],
+			headless_applies: network ? ['ip_allowlist', 'ip_blocklist'] : [],
 			timing: network ? 'server_minute_and_device_next_check' : 'device_next_check',
 			fields
 		};
@@ -279,12 +279,12 @@ describe('policies page', () => {
 		expect(within(network).queryByText(NOTICE)).toBeNull();
 		expect(
 			within(network).getByText(
-				'The server applies policies.block_direct_p2p and policies.allowed_relays to new connections within a minute. Devices get policies.ip_allowlist when they next ask for their policy.'
+				'The server applies policies.block_direct_p2p and policies.allowed_relays to new connections within a minute. Devices get policies.ip_allowlist and policies.ip_blocklist when they next ask for their policy.'
 			)
 		).toBeInTheDocument();
 		expect(
 			within(network).getByText(
-				"NeoDesk Desktop and NeoDesk Companion apply policies.ip_allowlist, NeoDesk Desktop only when it's enrolled and the console is on HTTPS. NeoDesk on servers without a desktop applies policies.ip_allowlist."
+				"NeoDesk Desktop and NeoDesk Companion apply policies.ip_allowlist and policies.ip_blocklist, NeoDesk Desktop only when it's enrolled and the console is on HTTPS. NeoDesk on servers without a desktop applies policies.ip_allowlist and policies.ip_blocklist."
 			)
 		).toBeInTheDocument();
 		// The IP ranges row no longer says nothing applies it

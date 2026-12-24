@@ -239,6 +239,11 @@
 					'policies.help_ip_ranges',
 					'IP addresses or ranges, one per row, for example 192.168.1.0/24.'
 				);
+			case 'network.ip_blocklist':
+				return tf(
+					'policies.help_blocked_ranges',
+					'Nobody connects from these addresses or ranges, also when they are allowed above.'
+				);
 			case 'update.auto_update':
 				return tf(
 					'policies.help_auto_update',
@@ -712,9 +717,11 @@
 			itemLabel={(n) =>
 				kind.entry === 'relay'
 					? tf('policies.relay_n', 'Relay server {n}', { n: formatNumber(n) })
-					: kind.entry === 'range'
-						? tf('policies.range_n', 'IP range {n}', { n: formatNumber(n) })
-						: tf('policies.operator_n', 'Account {n}', { n: formatNumber(n) })}
+					: field === 'network.ip_blocklist'
+						? tf('policies.blocked_range_n', 'Blocked IP range {n}', { n: formatNumber(n) })
+						: kind.entry === 'range'
+							? tf('policies.range_n', 'IP range {n}', { n: formatNumber(n) })
+							: tf('policies.operator_n', 'Account {n}', { n: formatNumber(n) })}
 			check={(entry) =>
 				entryOk(field, entry)
 					? ''
@@ -726,9 +733,11 @@
 						: tf('policies.row_bad_range', 'Not an IP address or range.')}
 			addLabel={kind.entry === 'relay'
 				? tf('policies.add_relay', 'Add a relay server')
-				: kind.entry === 'range'
-					? tf('policies.add_range', 'Add an IP range')
-					: tf('policies.add_operator', 'Add an account')}
+				: field === 'network.ip_blocklist'
+					? tf('policies.add_blocked_range', 'Block an IP range')
+					: kind.entry === 'range'
+						? tf('policies.add_range', 'Add an IP range')
+						: tf('policies.add_operator', 'Add an account')}
 			quick={kind.entry === 'relay' ? relayOpts : []}
 		/>
 	{/if}

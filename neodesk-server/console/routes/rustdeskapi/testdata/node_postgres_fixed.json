@@ -342,7 +342,7 @@
  },
  "424 POST /api/audit/alarm": {
   "answer": {
-   "answer": "{\"error\":\"Invalid alarm_type (0-10)\"}",
+   "answer": "{\"error\":\"Invalid alarm_type (0-11)\"}",
    "extra": {
     "calls": [],
     "type": "application/json; charset=utf-8"

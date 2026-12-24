@@ -28,6 +28,8 @@ func TestMergeTakesTheStrictest(t *testing.T) {
 			`{"connection":{"mode":"ask_always"},"security":{"allowed_operators":["anna"]}}`},
 		{"ranges", `{"network":{"ip_allowlist":["10.0.0.0/8","192.168.1.5"]}}`, `{"network":{"ip_allowlist":["10.1.0.0/16","192.168.1.0/24"]}}`,
 			`{"network":{"ip_allowlist":["10.1.0.0/16","192.168.1.5"]}}`},
+		{"blocked ranges of every organization", `{"network":{"ip_blocklist":["10.0.0.5","192.0.2.0/24"]}}`, `{"network":{"ip_blocklist":["192.0.2.0/24","2001:db8::/32"]}}`,
+			`{"network":{"ip_blocklist":["10.0.0.5","192.0.2.0/24","2001:db8::/32"]}}`},
 		{"no range in common lets nobody in", `{"network":{"ip_allowlist":["10.0.0.0/8"]}}`, `{"network":{"ip_allowlist":["192.168.1.0/24"]}}`,
 			`{"network":{"ip_allowlist":["` + NoAddress + `"]}}`},
 		{"a damaged value stays for the caller to refuse", `{"security":{"allowed_operators":"anna"}}`, `{"security":{"allowed_operators":["ben"]}}`,

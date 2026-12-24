@@ -23,7 +23,7 @@ import (
 var fixedSteps = []fixedStep{
 	// The device reports are read as the server's API reads them
 	// (clientaudit, #860): a host_id that is a number is the device's ID,
-	// and the alarm types are the client's, 0 to 10.
+	// and the alarm types are the client's, 0 to 11.
 	{"node", "416 POST /api/audit/file", "#860"},
 	{"node", "423 POST /api/audit/alarm", "#860"},
 	{"node", "424 POST /api/audit/alarm", "#860"},

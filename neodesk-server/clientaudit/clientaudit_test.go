@@ -93,7 +93,7 @@ func TestTheOlderFileReport(t *testing.T) {
 // details are read; every type the client sends is taken, 10 (an ID that
 // isn't allowed) included; the event names the address the details name.
 func TestAlarmReports(t *testing.T) {
-	for typ, name := range map[int]string{0: "ip_not_allowed", 9: "session_scope_violation", 10: "id_not_allowed"} {
+	for typ, name := range map[int]string{0: "ip_not_allowed", 9: "session_scope_violation", 10: "id_not_allowed", 11: "ip_blocked"} {
 		a, problem := ParseAlarm(map[string]any{"id": "1340238749", "typ": float64(typ), "info": `{"ip":"203.0.113.9"}`})
 		if problem != "" {
 			t.Fatalf("type %d refused: %s", typ, problem)
@@ -103,7 +103,7 @@ func TestAlarmReports(t *testing.T) {
 			t.Errorf("type %d: %v", typ, d)
 		}
 	}
-	if _, problem := ParseAlarm(map[string]any{"id": "1", "typ": float64(11)}); problem != "Invalid alarm_type (0-10)" {
+	if _, problem := ParseAlarm(map[string]any{"id": "1", "typ": float64(12)}); problem != "Invalid alarm_type (0-11)" {
 		t.Errorf("type 11: %q", problem)
 	}
 	a, _ := ParseAlarm(map[string]any{"host_id": "1", "alarm_type": float64(1), "details": map[string]any{"attempts": float64(31)}})

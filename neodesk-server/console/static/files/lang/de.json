@@ -7664,7 +7664,11 @@
     "wallpaper_hide_always": "Immer ausblenden",
     "wallpaper_hide_session": "Während einer Sitzung ausblenden",
     "wallpaper_policy": "Desktop-Hintergrund während einer Sitzung",
-    "wallpaper_show": "Anzeigen"
+    "wallpaper_show": "Anzeigen",
+    "ip_blocklist": "Gesperrte IP-Bereiche",
+    "help_blocked_ranges": "Von diesen Adressen oder Bereichen verbindet sich niemand, auch wenn sie oben erlaubt sind.",
+    "add_blocked_range": "IP-Bereich sperren",
+    "blocked_range_n": "Gesperrter IP-Bereich {n}"
   },
   "portal": {
     "description": "Installiere diese kleine App auf deinem Computer, damit dein Support-Team dir aus der Ferne helfen kann.",
