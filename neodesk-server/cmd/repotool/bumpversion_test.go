@@ -23,6 +23,8 @@ func versionTree(v string) map[string]string {
 		"install/install.sh":                             "#   --version TAG   Docker image tag / release baseline (default: " + v + ")\nNEODESK_VERSION=\"${NEODESK_VERSION:-" + v + "}\"\n",
 		"docker/entrypoint.sh":                           "echo \"  Version: ${NEODESK_IMAGE_VERSION:-" + v + "}\"\n",
 		"deploy/helm/neodesk/Chart.yaml":                 "version: 0.1.0\nappVersion: \"" + v + "\"\n",
+		"deploy/kubernetes/neodesk.yaml":                 "    app.kubernetes.io/version: \"" + v + "\"\n---\n    app.kubernetes.io/version: \"" + v + "\"\n",
+		"deploy/kubernetes/monitoring.yaml":              "    app.kubernetes.io/version: \"" + v + "\"\n",
 		"neodesk-server/VERSION":                         v + "\n",
 		"neodesk-server/internal/productversion/VERSION": v + "\n",
 		"CHANGELOG.md": "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n## [" + v + "] — 2026-11-21\n\n- x\n\n" +
@@ -87,7 +89,7 @@ func TestBumpVersionPatch(t *testing.T) {
 	writeTree(t, root, versionTree("3.5.270"))
 	runBump(root, nil, "--patch").want(t, 0, "Version 3.5.270 → 3.5.271-dev.1\nUpdated files:\n"+
 		"  - VERSION\n  - install/neodesk.sh\n  - install/neodesk.ps1\n  - install/neodesk-docker.sh\n  - docker/Dockerfile\n  - docker/Dockerfile.server\n"+
-		"  - install/install.sh\n  - docker/entrypoint.sh\n  - deploy/helm/neodesk/Chart.yaml\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n", "")
+		"  - install/install.sh\n  - docker/entrypoint.sh\n  - deploy/helm/neodesk/Chart.yaml\n  - deploy/kubernetes/neodesk.yaml\n  - deploy/kubernetes/monitoring.yaml\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n", "")
 	got := readTree(t, root)
 	want := versionTree("3.5.271-dev.1")
 	// The development build's bump opens no section in the changelog: what
@@ -120,7 +122,7 @@ func TestBumpVersionReleaseOpensItsSection(t *testing.T) {
 	writeTree(t, root, versionTree("3.5.270"))
 	runBump(root, nil, "--set", "3.5.271").want(t, 0, "Version 3.5.270 → 3.5.271\nUpdated files:\n"+
 		"  - VERSION\n  - install/neodesk.sh\n  - install/neodesk.ps1\n  - install/neodesk-docker.sh\n  - docker/Dockerfile\n  - docker/Dockerfile.server\n"+
-		"  - install/install.sh\n  - docker/entrypoint.sh\n  - deploy/helm/neodesk/Chart.yaml\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n"+
+		"  - install/install.sh\n  - docker/entrypoint.sh\n  - deploy/helm/neodesk/Chart.yaml\n  - deploy/kubernetes/neodesk.yaml\n  - deploy/kubernetes/monitoring.yaml\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n"+
 		"  - CHANGELOG.md\n", "")
 	want := "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" +
 		"## [3.5.271] — 2026-11-22\n\n### Changed\n- _(none yet)_\n\n---\n\n## [3.5.270] — 2026-11-21\n\n- x\n\n" +
@@ -190,7 +192,7 @@ func TestBumpVersionArguments(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("3.5.270"))
 	runBump(root, nil, "--list-paths", "--verify").want(t, 0, "VERSION\ninstall/neodesk.sh\ninstall/neodesk.ps1\ninstall/neodesk-docker.sh\ndocker/Dockerfile\ndocker/Dockerfile.server\n"+
-		"install/install.sh\ndocker/entrypoint.sh\ndeploy/helm/neodesk/Chart.yaml\nneodesk-server/VERSION\nneodesk-server/internal/productversion/VERSION\nCHANGELOG.md\n", "")
+		"install/install.sh\ndocker/entrypoint.sh\ndeploy/helm/neodesk/Chart.yaml\ndeploy/kubernetes/neodesk.yaml\ndeploy/kubernetes/monitoring.yaml\nneodesk-server/VERSION\nneodesk-server/internal/productversion/VERSION\nCHANGELOG.md\n", "")
 	runBump(root, nil, "--set", "4.0").want(t, 1, "", "Invalid --set version (expected X.Y.Z or X.Y.Z-suffix): 4.0\n")
 	runBump(root, nil, "--set", "4.0.0-").want(t, 1, "", "Invalid --set version (expected X.Y.Z or X.Y.Z-suffix): 4.0.0-\n")
 	runBump(root, nil, "--set").want(t, 1, bumpUsage, "")

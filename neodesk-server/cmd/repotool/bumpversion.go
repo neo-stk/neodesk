@@ -103,6 +103,7 @@ var (
 	reInstallBaseline   = regexp.MustCompile(`(Docker image tag / release baseline \(default: )[^)]+(\))`)
 	reImageVersion      = regexp.MustCompile(`\$\{NEODESK_IMAGE_VERSION:-([^}]+)\}`)
 	reChartAppVersion   = regexp.MustCompile(`(?m)^appVersion: "([^"]+)"`)
+	reManifestVersion   = regexp.MustCompile(`app\.kubernetes\.io/version: "([^"]+)"`)
 )
 
 // versionRules are the files besides VERSION that name the version.
@@ -120,6 +121,9 @@ var versionRules = []versionRule{
 	{path: "install/install.sh", extract: firstGroup(reInstallVersion), apply: installVersion},
 	{path: "docker/entrypoint.sh", extract: firstGroup(reImageVersion), apply: replaceFirstOf(reImageVersion, `${NEODESK_IMAGE_VERSION:-%s}`)},
 	{path: "deploy/helm/neodesk/Chart.yaml", extract: firstGroup(reChartAppVersion), apply: replaceFirstOf(reChartAppVersion, `appVersion: "%s"`)},
+	// Rendered from the chart (deploy/kubernetes/render.sh)
+	{path: "deploy/kubernetes/neodesk.yaml", extract: firstGroup(reManifestVersion), apply: manifestVersion},
+	{path: "deploy/kubernetes/monitoring.yaml", extract: firstGroup(reManifestVersion), apply: manifestVersion},
 	{path: "neodesk-server/VERSION", extract: jsTrim, apply: wholeFile},
 	{path: "neodesk-server/internal/productversion/VERSION", extract: jsTrim, apply: wholeFile},
 }
@@ -165,6 +169,11 @@ func replaceFirstOf(re *regexp.Regexp, text string) func(string, string) string 
 		}
 		return strings.Replace(content, fmt.Sprintf(text, old), fmt.Sprintf(text, version), 1)
 	}
+}
+
+// manifestVersion writes the version into every object's label.
+func manifestVersion(content, version string) string {
+	return reManifestVersion.ReplaceAllLiteralString(content, `app.kubernetes.io/version: "`+version+`"`)
 }
 
 // installVersion writes install.sh's default version and the one its help
