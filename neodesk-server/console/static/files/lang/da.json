@@ -7689,7 +7689,7 @@
     "add_blocked_range": "Bloker et IP-område",
     "blocked_range_n": "Blokeret IP-område {n}",
     "allow_shell_signed_out": "Terminal og filer, mens ingen er logget ind på en Mac",
-    "help_allow_shell_signed_out": "Til: konti, der må åbne en shell, åbner en terminal og sender filer på administrerede Macs, hvor ingen er logget ind, med rettighederne for Mac'ens shellbruger. Sessionen slutter, når nogen logger ind; det, der blev startet med sudo, kan køre videre. Ikke angivet holder det slået fra."
+    "help_allow_shell_signed_out": "Til: konti, der må åbne en shell, åbner en terminal og sender filer på administrerede Macs, hvor ingen er logget ind, med rettighederne for Mac'ens shellbruger. Sessionen slutter, når nogen logger ind; det, der blev startet med sudo, kan køre videre. En session i baggrunden efter et brugerskift tæller som logget ind. Ikke angivet holder det slået fra."
   },
   "portal": {
     "description": "Installér denne lille app på din computer, så dit supportteam kan hjælpe dig på afstand.",

@@ -7687,7 +7687,7 @@
     "add_blocked_range": "Bloquer une plage d'adresses IP",
     "blocked_range_n": "Plage d'adresses IP bloquée {n}",
     "allow_shell_signed_out": "Terminal et fichiers quand personne n'est connecté à un Mac",
-    "help_allow_shell_signed_out": "Activé : les comptes autorisés à ouvrir un shell ouvrent un terminal et envoient des fichiers sur les Mac gérés où personne n'est connecté, avec les droits de l'utilisateur du shell du Mac. La session se termine quand quelqu'un se connecte ; ce qui a été lancé avec sudo peut continuer. Non défini le laisse désactivé."
+    "help_allow_shell_signed_out": "Activé : les comptes autorisés à ouvrir un shell ouvrent un terminal et envoient des fichiers sur les Mac gérés où personne n'est connecté, avec les droits de l'utilisateur du shell du Mac. La session se termine quand quelqu'un se connecte ; ce qui a été lancé avec sudo peut continuer. Une session en arrière-plan après un changement d'utilisateur compte comme connectée. Non défini le laisse désactivé."
   },
   "portal": {
     "description": "Installez cette petite app sur votre ordinateur pour que votre équipe d'assistance puisse vous aider à distance.",

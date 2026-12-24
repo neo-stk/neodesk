@@ -7683,7 +7683,7 @@
     "add_blocked_range": "阻止 IP 范围",
     "blocked_range_n": "已阻止的 IP 范围 {n}",
     "allow_shell_signed_out": "无人登录 Mac 时的终端和文件",
-    "help_allow_shell_signed_out": "开启：可以打开 Shell 的账户能在无人登录的受管理 Mac 上，以该 Mac 的 Shell 用户的权限打开终端并发送文件。有人登录时会话结束；用 sudo 启动的内容可能继续运行。未设置则保持关闭。"
+    "help_allow_shell_signed_out": "开启：可以打开 Shell 的账户能在无人登录的受管理 Mac 上，以该 Mac 的 Shell 用户的权限打开终端并发送文件。有人登录时会话结束；用 sudo 启动的内容可能继续运行。切换用户后留在后台的会话视为已登录。未设置则保持关闭。"
   },
   "portal": {
     "description": "在您的电脑上安装这个小应用，您的支持团队就能远程帮助您。",

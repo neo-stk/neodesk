@@ -7757,7 +7757,7 @@
     "add_blocked_range": "Zablokuj zakres IP",
     "blocked_range_n": "Zablokowany zakres IP {n}",
     "allow_shell_signed_out": "Terminal i pliki, gdy nikt nie jest zalogowany na Macu",
-    "help_allow_shell_signed_out": "Włączone: konta, które mogą otworzyć powłokę, otwierają terminal i wysyłają pliki na zarządzanych Macach, na których nikt nie jest zalogowany, z uprawnieniami użytkownika powłoki tego Maca. Sesja kończy się, gdy ktoś się zaloguje; to, co uruchomiono przez sudo, może działać dalej. Brak ustawienia pozostawia to wyłączone."
+    "help_allow_shell_signed_out": "Włączone: konta, które mogą otworzyć powłokę, otwierają terminal i wysyłają pliki na zarządzanych Macach, na których nikt nie jest zalogowany, z uprawnieniami użytkownika powłoki tego Maca. Sesja kończy się, gdy ktoś się zaloguje; to, co uruchomiono przez sudo, może działać dalej. Sesja w tle po przełączeniu użytkownika liczy się jako zalogowana. Brak ustawienia pozostawia to wyłączone."
   },
   "portal": {
     "description": "Zainstaluj tę małą aplikację na swoim komputerze, aby twój zespół wsparcia mógł pomóc ci zdalnie.",

@@ -7689,7 +7689,7 @@
     "add_blocked_range": "IP-tartomány letiltása",
     "blocked_range_n": "Letiltott IP-tartomány {n}",
     "allow_shell_signed_out": "Terminál és fájlok, amikor senki sincs bejelentkezve egy Macen",
-    "help_allow_shell_signed_out": "Be: a parancssort megnyitni jogosult fiókok terminált nyitnak és fájlokat küldenek azokon a kezelt Maceken, ahol senki sincs bejelentkezve, a Mac parancssori felhasználójának jogaival. A munkamenet véget ér, amikor valaki bejelentkezik; amit sudóval indítottak, tovább futhat. Ha nincs beállítva, kikapcsolva marad."
+    "help_allow_shell_signed_out": "Be: a parancssort megnyitni jogosult fiókok terminált nyitnak és fájlokat küldenek azokon a kezelt Maceken, ahol senki sincs bejelentkezve, a Mac parancssori felhasználójának jogaival. A munkamenet véget ér, amikor valaki bejelentkezik; amit sudóval indítottak, tovább futhat. A felhasználóváltás után a háttérben maradt munkamenet bejelentkezettnek számít. Ha nincs beállítva, kikapcsolva marad."
   },
   "portal": {
     "description": "Telepítse ezt a kis alkalmazást a számítógépére, hogy a támogatási csapat távolról segíteni tudjon Önnek.",

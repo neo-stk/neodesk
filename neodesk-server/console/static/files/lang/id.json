@@ -7689,7 +7689,7 @@
     "add_blocked_range": "Blokir rentang IP",
     "blocked_range_n": "Rentang IP yang diblokir {n}",
     "allow_shell_signed_out": "Terminal dan file saat tidak ada yang masuk ke Mac",
-    "help_allow_shell_signed_out": "Nyala: akun yang boleh membuka shell membuka terminal dan mengirim file di Mac terkelola yang tidak dimasuki siapa pun, dengan hak pengguna shell Mac itu. Sesi berakhir saat seseorang masuk; yang dimulai dengan sudo dapat terus berjalan. Tidak diatur berarti tetap mati."
+    "help_allow_shell_signed_out": "Nyala: akun yang boleh membuka shell membuka terminal dan mengirim file di Mac terkelola yang tidak dimasuki siapa pun, dengan hak pengguna shell Mac itu. Sesi berakhir saat seseorang masuk; yang dimulai dengan sudo dapat terus berjalan. Sesi di latar belakang setelah berganti pengguna dihitung sebagai masuk. Tidak diatur berarti tetap mati."
   },
   "portal": {
     "description": "Instal aplikasi kecil ini di komputer Anda agar tim dukungan Anda bisa membantu dari jarak jauh.",

@@ -7689,7 +7689,7 @@
     "add_blocked_range": "Estä IP-alue",
     "blocked_range_n": "Estetty IP-alue {n}",
     "allow_shell_signed_out": "Pääte ja tiedostot, kun kukaan ei ole kirjautunut Maciin",
-    "help_allow_shell_signed_out": "Päällä: tilit, jotka saavat avata komentotulkin, avaavat päätteen ja lähettävät tiedostoja hallituissa Maceissa, joihin kukaan ei ole kirjautunut, Macin komentotulkin käyttäjän oikeuksin. Istunto päättyy, kun joku kirjautuu; sudolla käynnistetty voi jatkua. Asettamaton pitää sen pois päältä."
+    "help_allow_shell_signed_out": "Päällä: tilit, jotka saavat avata komentotulkin, avaavat päätteen ja lähettävät tiedostoja hallituissa Maceissa, joihin kukaan ei ole kirjautunut, Macin komentotulkin käyttäjän oikeuksin. Istunto päättyy, kun joku kirjautuu; sudolla käynnistetty voi jatkua. Taustalla oleva istunto käyttäjän vaihdon jälkeen lasketaan kirjautuneeksi. Asettamaton pitää sen pois päältä."
   },
   "portal": {
     "description": "Asenna tämä pieni sovellus tietokoneellesi, niin tukitiimisi voi auttaa sinua etänä.",

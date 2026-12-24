@@ -7683,7 +7683,7 @@
     "add_blocked_range": "IP-Bereich sperren",
     "blocked_range_n": "Gesperrter IP-Bereich {n}",
     "allow_shell_signed_out": "Terminal und Dateien, während an einem Mac niemand angemeldet ist",
-    "help_allow_shell_signed_out": "An: Konten, die eine Shell öffnen dürfen, öffnen ein Terminal und übertragen Dateien auf verwalteten Macs, an denen niemand angemeldet ist, mit den Rechten des Shell-Benutzers des Macs. Die Sitzung endet, wenn sich jemand anmeldet; was mit sudo gestartet wurde, kann weiterlaufen. Nicht gesetzt lässt es aus."
+    "help_allow_shell_signed_out": "An: Konten, die eine Shell öffnen dürfen, öffnen ein Terminal und übertragen Dateien auf verwalteten Macs, an denen niemand angemeldet ist, mit den Rechten des Shell-Benutzers des Macs. Die Sitzung endet, wenn sich jemand anmeldet; was mit sudo gestartet wurde, kann weiterlaufen. Eine Sitzung im Hintergrund nach einem Benutzerwechsel gilt als angemeldet. Nicht gesetzt lässt es aus."
   },
   "portal": {
     "description": "Installiere diese kleine App auf deinem Computer, damit dein Support-Team dir aus der Ferne helfen kann.",

@@ -7683,7 +7683,7 @@
     "add_blocked_range": "IP-bereik blokkeren",
     "blocked_range_n": "Geblokkeerd IP-bereik {n}",
     "allow_shell_signed_out": "Terminal en bestanden terwijl niemand op een Mac is aangemeld",
-    "help_allow_shell_signed_out": "Aan: accounts die een shell mogen openen, openen een terminal en versturen bestanden op beheerde Macs waar niemand is aangemeld, met de rechten van de shellgebruiker van de Mac. De sessie eindigt wanneer iemand zich aanmeldt; wat met sudo is gestart, kan doorgaan. Niet ingesteld laat het uit."
+    "help_allow_shell_signed_out": "Aan: accounts die een shell mogen openen, openen een terminal en versturen bestanden op beheerde Macs waar niemand is aangemeld, met de rechten van de shellgebruiker van de Mac. De sessie eindigt wanneer iemand zich aanmeldt; wat met sudo is gestart, kan doorgaan. Een sessie op de achtergrond na het wisselen van gebruiker telt als aangemeld. Niet ingesteld laat het uit."
   },
   "portal": {
     "description": "Installeer deze kleine app op uw computer, zodat uw supportteam u op afstand kan helpen.",

@@ -222,7 +222,7 @@
 			case 'security.allow_shell_signed_out':
 				return tf(
 					'policies.help_allow_shell_signed_out',
-					"On: accounts that may open a shell open a terminal and send files on managed Macs where nobody is signed in, with the rights of the Mac's shell user. The session ends when somebody signs in; what was started with sudo can go on. Not set keeps it off."
+					"On: accounts that may open a shell open a terminal and send files on managed Macs where nobody is signed in, with the rights of the Mac's shell user. The session ends when somebody signs in; what was started with sudo can go on. A session in the background after switching users counts as signed in. Not set keeps it off."
 				);
 			case 'security.shell_login':
 				return tf(

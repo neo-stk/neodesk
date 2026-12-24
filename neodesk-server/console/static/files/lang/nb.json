@@ -7689,7 +7689,7 @@
     "add_blocked_range": "Blokker et IP-område",
     "blocked_range_n": "Blokkert IP-område {n}",
     "allow_shell_signed_out": "Terminal og filer mens ingen er logget på en Mac",
-    "help_allow_shell_signed_out": "På: kontoer som kan åpne et skall, åpner en terminal og sender filer på administrerte Mac-er der ingen er logget på, med rettighetene til Mac-ens skallbruker. Økten avsluttes når noen logger på; det som ble startet med sudo, kan fortsette. Ikke angitt holder det av."
+    "help_allow_shell_signed_out": "På: kontoer som kan åpne et skall, åpner en terminal og sender filer på administrerte Mac-er der ingen er logget på, med rettighetene til Mac-ens skallbruker. Økten avsluttes når noen logger på; det som ble startet med sudo, kan fortsette. En økt i bakgrunnen etter brukerbytte regnes som pålogget. Ikke angitt holder det av."
   },
   "portal": {
     "description": "Installer denne lille appen på datamaskinen din, så kan supportteamet ditt hjelpe deg på avstand.",

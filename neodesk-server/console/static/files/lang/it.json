@@ -7683,7 +7683,7 @@
     "add_blocked_range": "Blocca un intervallo IP",
     "blocked_range_n": "Intervallo IP bloccato {n}",
     "allow_shell_signed_out": "Terminale e file quando nessuno ha effettuato l'accesso a un Mac",
-    "help_allow_shell_signed_out": "Attivato: gli account che possono aprire una shell aprono un terminale e inviano file sui Mac gestiti dove nessuno ha effettuato l'accesso, con i diritti dell'utente della shell del Mac. La sessione termina quando qualcuno accede; ciò che è stato avviato con sudo può continuare. Non impostato lo lascia disattivato."
+    "help_allow_shell_signed_out": "Attivato: gli account che possono aprire una shell aprono un terminale e inviano file sui Mac gestiti dove nessuno ha effettuato l'accesso, con i diritti dell'utente della shell del Mac. La sessione termina quando qualcuno accede; ciò che è stato avviato con sudo può continuare. Una sessione in background dopo un cambio utente conta come accesso effettuato. Non impostato lo lascia disattivato."
   },
   "portal": {
     "description": "Installa questa piccola app sul tuo computer, così il tuo team di assistenza può aiutarti a distanza.",

@@ -7687,7 +7687,7 @@
     "add_blocked_range": "封鎖 IP 範圍",
     "blocked_range_n": "已封鎖的 IP 範圍 {n}",
     "allow_shell_signed_out": "無人登入 Mac 時的終端機和檔案",
-    "help_allow_shell_signed_out": "開啟：可以開啟 Shell 的帳戶能在無人登入的受管理 Mac 上，以該 Mac 的 Shell 使用者的權限開啟終端機並傳送檔案。有人登入時工作階段結束；以 sudo 啟動的內容可能繼續執行。未設定則保持關閉。"
+    "help_allow_shell_signed_out": "開啟：可以開啟 Shell 的帳戶能在無人登入的受管理 Mac 上，以該 Mac 的 Shell 使用者的權限開啟終端機並傳送檔案。有人登入時工作階段結束；以 sudo 啟動的內容可能繼續執行。切換使用者後留在背景的工作階段視為已登入。未設定則保持關閉。"
   },
   "portal": {
     "description": "在您的電腦上安裝這個小 App，您的支援團隊就能遠端協助您。",

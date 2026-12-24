@@ -7689,7 +7689,7 @@
     "add_blocked_range": "Chặn một dải IP",
     "blocked_range_n": "Dải IP bị chặn {n}",
     "allow_shell_signed_out": "Terminal và tệp khi không có ai đăng nhập vào máy Mac",
-    "help_allow_shell_signed_out": "Bật: các tài khoản được mở shell mở terminal và gửi tệp trên các máy Mac được quản lý mà không có ai đăng nhập, với quyền của người dùng shell của máy Mac. Phiên kết thúc khi có người đăng nhập; những gì khởi chạy bằng sudo có thể tiếp tục. Không đặt thì vẫn tắt."
+    "help_allow_shell_signed_out": "Bật: các tài khoản được mở shell mở terminal và gửi tệp trên các máy Mac được quản lý mà không có ai đăng nhập, với quyền của người dùng shell của máy Mac. Phiên kết thúc khi có người đăng nhập; những gì khởi chạy bằng sudo có thể tiếp tục. Phiên chạy nền sau khi chuyển người dùng được tính là đã đăng nhập. Không đặt thì vẫn tắt."
   },
   "portal": {
     "description": "Cài ứng dụng nhỏ này trên máy tính để nhóm hỗ trợ có thể giúp bạn từ xa.",

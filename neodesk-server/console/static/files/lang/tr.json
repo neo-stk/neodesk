@@ -7689,7 +7689,7 @@
     "add_blocked_range": "IP aralığını engelle",
     "blocked_range_n": "Engellenen IP aralığı {n}",
     "allow_shell_signed_out": "Mac'te kimse oturum açmamışken terminal ve dosyalar",
-    "help_allow_shell_signed_out": "Açık: kabuk açabilen hesaplar, kimsenin oturum açmadığı yönetilen Mac'lerde Mac'in kabuk kullanıcısının haklarıyla terminal açar ve dosya gönderir. Biri oturum açtığında oturum sona erer; sudo ile başlatılanlar sürebilir. Ayarlanmamışsa kapalı kalır."
+    "help_allow_shell_signed_out": "Açık: kabuk açabilen hesaplar, kimsenin oturum açmadığı yönetilen Mac'lerde Mac'in kabuk kullanıcısının haklarıyla terminal açar ve dosya gönderir. Biri oturum açtığında oturum sona erer; sudo ile başlatılanlar sürebilir. Kullanıcı değiştirildikten sonra arka planda kalan oturum, oturum açılmış sayılır. Ayarlanmamışsa kapalı kalır."
   },
   "portal": {
     "description": "Destek ekibinizin size uzaktan yardım edebilmesi için bu küçük uygulamayı bilgisayarınıza kurun.",

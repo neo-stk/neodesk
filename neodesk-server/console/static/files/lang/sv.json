@@ -7689,7 +7689,7 @@
     "add_blocked_range": "Blockera ett IP-intervall",
     "blocked_range_n": "Blockerat IP-intervall {n}",
     "allow_shell_signed_out": "Terminal och filer medan ingen är inloggad på en Mac",
-    "help_allow_shell_signed_out": "På: konton som får öppna ett skal öppnar en terminal och skickar filer på hanterade Macar där ingen är inloggad, med rättigheterna för Macens skalanvändare. Sessionen avslutas när någon loggar in; det som startades med sudo kan fortsätta. Inte angivet håller det av."
+    "help_allow_shell_signed_out": "På: konton som får öppna ett skal öppnar en terminal och skickar filer på hanterade Macar där ingen är inloggad, med rättigheterna för Macens skalanvändare. Sessionen avslutas när någon loggar in; det som startades med sudo kan fortsätta. En session i bakgrunden efter användarbyte räknas som inloggad. Inte angivet håller det av."
   },
   "portal": {
     "description": "Installera den här lilla appen på din dator så att ditt supportteam kan hjälpa dig på distans.",
