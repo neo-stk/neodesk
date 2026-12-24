@@ -421,7 +421,10 @@ func (s *Server) handleUDPMessage(msg *pb.RendezvousMessage, raddr *net.UDPAddr)
 	}
 }
 
+// signalLimiterKey is the key clientHost counts under in the rate limiter;
+// an IPv6 address counts as its /64.
 func signalLimiterKey(kind, clientHost, peerID string) string {
+	clientHost = ratelimit.AddressKey(clientHost)
 	if peerID == "" {
 		return fmt.Sprintf("%s:%s", kind, clientHost)
 	}
@@ -451,13 +454,6 @@ func (s *Server) allowRegistration(clientHost, peerID string, knownPeer bool) bo
 		return true
 	}
 	return s.limiter.Allow(signalLimiterKey("reg-new", clientHost, ""))
-}
-
-func (s *Server) allowSignalConnection(clientHost string) bool {
-	if s.limiter == nil {
-		return true
-	}
-	return s.limiter.Allow(signalLimiterKey("conn", clientHost, ""))
 }
 
 // handleMessage dispatches a TCP/WS message. Returns a response or nil.
@@ -511,6 +507,9 @@ func (s *Server) dispatchFrom(msg *pb.RendezvousMessage, raddr net.Addr, from *t
 		// Forward LocalAddr via UDP (fire-and-forget)
 		udpAddr, _ := net.ResolveUDPAddr("udp", raddr.String())
 		if udpAddr != nil {
+			if s.lanAddrAwaited(msg.GetLocalAddr()) {
+				s.noteDeviceAddress(msg.GetLocalAddr().GetId(), udpAddr)
+			}
 			s.handleLocalAddr(msg.GetLocalAddr(), udpAddr)
 		}
 		return nil
@@ -1443,6 +1442,9 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 	if refuse := s.admitSession(nil, "", initiatorID, targetID, policy.account, policy.consoleSession); refuse != "" {
 		return punchHoleRefused(refuse)
 	}
+	if initiatorHint == peer.ConnTCP {
+		s.noteCallerAddress(raddr, initiatorID)
+	}
 
 	routeReq := relayRouteRequest{
 		base: s.getRelayServer(), a: raddr, b: target.UDPAddr, target: target,
@@ -1680,6 +1682,9 @@ func (s *Server) handlePunchHoleSent(phs *pb.PunchHoleSent, senderAddr *net.UDPA
 	if s.getPendingRelay(targetID, initiatorAddr) == nil && s.getPendingRelayByAdvertised(targetID, initiatorAddr) == nil {
 		log.Printf("[signal] PunchHoleSent from %s for %q dropped: no punch of initiator %s pending", senderAddr, targetID, initiatorAddr)
 		return
+	}
+	if !viaUDP {
+		s.noteDeviceAddress(targetID, senderAddr)
 	}
 
 	// Sign the target's public key for E2E verification. RustDesk clients
@@ -2043,6 +2048,10 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 		return relayRefusedResponse(refuse, relayServer)
 	}
 
+	if initiatorHint == peer.ConnTCP {
+		s.noteCallerAddress(raddr, initiatorID)
+	}
+
 	att := s.recordConnectionSession(raddr, initiatorID, targetID, msg.GetToken(), "request_relay", relayUUID, int32(msg.GetConnType()))
 
 	relayServer, sameNetwork, hairpin := route.Addr, route.SameNetwork, route.Hairpin
@@ -2346,6 +2355,7 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 	}
 	if pending != nil {
 		s.attachRelay(pending.attempt.Load(), rr.Uuid)
+		s.noteDeviceAddress(targetID, senderAddr)
 	}
 
 	var signedPk []byte

@@ -6,7 +6,8 @@ import (
 )
 
 // ConnLimiter limits the number of concurrent connections per IP address.
-// Used to prevent a single IP from exhausting relay resources.
+// Used to prevent a single IP from exhausting relay resources. An IPv6
+// address counts as its /64, as in IPLimiter.
 type ConnLimiter struct {
 	mu      sync.Mutex
 	active  map[string]int32
@@ -38,6 +39,7 @@ func NewConnLimiterFromInt(maxPerIP int) *ConnLimiter {
 // Acquire attempts to register a new connection from the given IP.
 // Returns true if the connection is allowed, false if the IP is at its limit.
 func (l *ConnLimiter) Acquire(ip string) bool {
+	ip = limiterKey(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.active[ip] >= l.maxConn {
@@ -50,6 +52,7 @@ func (l *ConnLimiter) Acquire(ip string) bool {
 // Release decrements the active connection count for the given IP.
 // Must be called when a relay connection closes.
 func (l *ConnLimiter) Release(ip string) {
+	ip = limiterKey(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.active[ip]--
@@ -60,6 +63,7 @@ func (l *ConnLimiter) Release(ip string) {
 
 // ActiveCount returns the number of active connections for an IP.
 func (l *ConnLimiter) ActiveCount(ip string) int32 {
+	ip = limiterKey(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.active[ip]

@@ -217,6 +217,11 @@ type TelemetrySnapshot struct {
 	ReceivedAt  httpx.Time `json:"received_at"`
 }
 
+// OpenTelemetryCommand is what a command that waits for its answer is.
+type OpenTelemetryCommand struct {
+	Command, Args string
+}
+
 // TelemetryCommand is a durable, device-bound command delivered by heartbeat.
 // Args and Result are bounded JSON strings validated by the API handlers.
 type TelemetryCommand struct {
@@ -825,13 +830,14 @@ type Database interface {
 	GetTelemetrySnapshots(kind string, deviceIDs []string) (map[string]*TelemetrySnapshot, error)
 	QueueTelemetryCommand(command *TelemetryCommand) (int64, error)
 	GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error)
+	PendingTelemetryCommandsAfter(deviceID string, after int64, limit int) ([]*TelemetryCommand, error)
 	// CompleteTelemetryCommand completes command id only when it is pending
 	// or running for deviceID.
 	CompleteTelemetryCommand(deviceID string, id int64, status, result string) error
 	// OpenTelemetryCommands returns which of ids are commands of deviceID
 	// that still take an answer (pending or running, not expired), with
 	// the name of each.
-	OpenTelemetryCommands(deviceID string, ids []int64) (map[int64]string, error)
+	OpenTelemetryCommands(deviceID string, ids []int64) (map[int64]OpenTelemetryCommand, error)
 	// MarkTelemetryCommandRunning notes that the device started command
 	// id: it is no longer handed out, takes the final answer until
 	// expiresAt.

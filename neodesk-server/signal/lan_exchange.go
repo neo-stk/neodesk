@@ -213,6 +213,17 @@ func (s *Server) completeLANAddr(msg *pb.LocalAddr, sender *net.UDPAddr) {
 	s.completeLocalLANAddr(msg, sender)
 }
 
+// lanAddrAwaited reports whether msg answers a LAN request this server
+// waits for.
+func (s *Server) lanAddrAwaited(msg *pb.LocalAddr) bool {
+	initiatorAddr, err := crypto.DecodeAddr(msg.GetSocketAddr())
+	if err != nil || initiatorAddr == nil {
+		return false
+	}
+	_, ok := s.pendingLANs.Load(pendingLANKey(msg.GetId(), initiatorAddr))
+	return ok
+}
+
 // completeLocalLANAddr is completeLANAddr for an exchange this pod started.
 func (s *Server) completeLocalLANAddr(msg *pb.LocalAddr, sender *net.UDPAddr) {
 	if s == nil || msg == nil || sender == nil || msg.Id == "" {

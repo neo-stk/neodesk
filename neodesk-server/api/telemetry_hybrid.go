@@ -23,7 +23,10 @@ import (
 const (
 	telemetry2Key     = "neodesk telemetry2 key"
 	telemetry2Request = "neodesk telemetry2 request"
-	telemetry2Answer  = "neodesk telemetry2 answer"
+	// telemetry2Root is the request of a device's root service
+	// (root_channel.go)
+	telemetry2Root   = "neodesk telemetry2 root request"
+	telemetry2Answer = "neodesk telemetry2 answer"
 	// signedSuffix makes the label of a signature from the one of its key
 	signedSuffix = " signed"
 )
@@ -34,9 +37,29 @@ const (
 // answer unnoticed.
 const hybridMarkerBit = 0x80
 
-// sealedCall is the API call an envelope of format 2 is bound to.
+// sealedCall is the API call an envelope of format 2 is bound to, and the
+// channel, which binds format 1 too: empty for the app, or that of the
+// device's root service.
 type sealedCall struct {
 	method, path, authorization string
+	channel                     string
+}
+
+// label is the label of the request's key; its signature adds signedSuffix.
+func (c sealedCall) label() string {
+	if c.channel == envelopeChannelRoot {
+		return telemetry2Root
+	}
+	return telemetry2Request
+}
+
+// sequencePrefix is where the last number of the device's requests on this
+// channel is kept. Each channel has numbers of its own.
+func (c sealedCall) sequencePrefix() string {
+	if c.channel == envelopeChannelRoot {
+		return rootSequenceConfigPrefix
+	}
+	return telemetrySequenceConfigPrefix
 }
 
 // heartbeatCall is the one of a heartbeat, wherever it came in.
@@ -93,13 +116,13 @@ func requestParts(e telemetryEnvelope, call sealedCall) (parts [][]byte, box []b
 }
 
 // openHybridRequest opens the box of a request whose signature holds.
-func openHybridRequest(serverKey telemetrykeys.Key, parts [][]byte, box []byte) ([]byte, *telemetryReply, error) {
+func openHybridRequest(serverKey telemetrykeys.Key, label string, parts [][]byte, box []byte) ([]byte, *telemetryReply, error) {
 	kem, responseKey := parts[6], parts[7]
 	secret, err := serverKey.Hybrid.Decapsulate(kem)
 	if err != nil {
 		return nil, nil, fmt.Errorf("telemetry decryption failed: %w", err)
 	}
-	key, err := secret.Key(telemetry2Request, parts...)
+	key, err := secret.Key(label, parts...)
 	if err != nil {
 		return nil, nil, err
 	}

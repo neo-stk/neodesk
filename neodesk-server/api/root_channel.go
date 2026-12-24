@@ -1,0 +1,167 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
+)
+
+// The root channel (docs/root-channel.md): on a Mac the app that seals the
+// heartbeat runs as the signed-in person, and only the background service
+// runs as root. That service asks for its own work, in a request it seals
+// itself: signed with the device's key, numbered by its own counter, and
+// answered to a response key it made for this one request. The person's app
+// never sees or carries the work; it only hears that there is some
+// (root_check).
+
+// CapRootChannel is the capability of a device whose root service is
+// paired with this server and has asked it for work.
+const CapRootChannel = "root_channel_v1"
+
+// envelopeChannelRoot is the channel in the envelopes of the root service.
+const envelopeChannelRoot = "root"
+
+var errRootChannelPayload = errors.New("root channel payload mismatch")
+
+// rootChannelRequest is what the root service says in its envelope.
+type rootChannelRequest struct {
+	ID             string                         `json:"id"`
+	Results        []clientTelemetryCommandResult `json:"results"`
+	Snapshots      []clientTelemetrySnapshot      `json:"snapshots"`
+	ResponseReport json.RawMessage                `json:"response_report"`
+}
+
+// isRootEnvelope reports whether an envelope names the root channel. It
+// proves nothing: the signature is checked when it is opened.
+func isRootEnvelope(raw json.RawMessage) bool {
+	var envelope struct {
+		Channel string `json:"channel"`
+	}
+	return len(raw) > 0 && json.Unmarshal(raw, &envelope) == nil && envelope.Channel == envelopeChannelRoot
+}
+
+// commandFilter says whether a command is one of those somebody takes.
+type commandFilter func(command, args string) bool
+
+func everyCommand(string, string) bool { return true }
+
+// rootCommand reports whether a command is the root service's: every fleet
+// task that needs administrator rights (all but scripts, which run as the
+// signed-in person on a Mac), and the screen lock.
+func rootCommand(command, args string) bool {
+	switch command {
+	case fleetRunCommand:
+		var task struct {
+			Type string `json:"type"`
+		}
+		return json.Unmarshal([]byte(args), &task) != nil || task.Type != "script"
+	case responseCommandPrefix + db.ResponseLockScreen:
+		return true
+	}
+	return false
+}
+
+// appCommand is the rest: what the app of the signed-in person does.
+func appCommand(command, args string) bool { return !rootCommand(command, args) }
+
+// rootClockLead is how far the number of a root request, the time in
+// milliseconds, may be ahead of this server's clock. Nobody can use up the
+// numbers of the years to come with one request.
+const rootClockLead = 24 * time.Hour
+
+func rootSequenceInTime(sequence uint64, now time.Time) error {
+	if sequence > uint64(now.Add(rootClockLead).UnixMilli()) {
+		return errors.New("the number of a root request is ahead of the server's clock: the device's clock may be wrong")
+	}
+	return nil
+}
+
+// rootCall is what a request of the root service is sent as.
+var rootCall = sealedCall{method: http.MethodPost, path: "/api/heartbeat", channel: envelopeChannelRoot}
+
+// rootStateWaits reports whether the device's response state has a
+// revision its root service has not reported yet.
+func (s *Server) rootStateWaits(deviceID string) bool {
+	if !s.responseStateTaker(deviceID) {
+		return false
+	}
+	st, err := s.db.Response().GetResponseState(deviceID)
+	if err != nil || st == nil || st.Revision == 0 {
+		return false
+	}
+	var report responseReport
+	if st.Report == "" || json.Unmarshal([]byte(st.Report), &report) != nil {
+		return true
+	}
+	return report.Revision < st.Revision
+}
+
+// answerRootChannel answers a request of the device's root service with
+// its commands and the response state, sealed to the key of that request.
+// It takes no metrics and no identity, and says nothing about whether
+// anyone can connect: the app's heartbeat does.
+func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP string, raw json.RawMessage, banned func() bool) {
+	refuse := func(err error) {
+		sealedRejections.rejected("root channel", deviceID, err)
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "root_channel_rejected"})
+	}
+	opened, err := s.openTelemetryEnvelope(deviceID, raw, rootCall)
+	if err != nil {
+		refuse(err)
+		return
+	}
+	var body rootChannelRequest
+	if err := json.Unmarshal(opened.Payload, &body); err != nil || body.ID != deviceID {
+		refuse(errRootChannelPayload)
+		return
+	}
+	sealedRejections.opened("root channel", deviceID)
+	if !s.allowClientAPIDevice(w, "root|"+deviceID, clientIP, "heartbeat") {
+		return
+	}
+	if banned() {
+		return
+	}
+	if len(body.Results) > 0 {
+		s.saveCommandResults(deviceID, body.Results, rootCommand)
+	}
+	for _, snapshot := range body.Snapshots {
+		// What only root can read of the computer: the Wazuh agent
+		if snapshot.Kind == FleetTypeWazuhAgent {
+			s.saveDeviceSnapshot(deviceID, snapshot)
+		}
+	}
+	s.noteResponseReport(deviceID, body.ResponseReport)
+
+	signer := opened.DevicePublicKey
+	answer := map[string]any{
+		"root_channel": 1,
+		"device_id":    deviceID,
+		"key_fp":       responseKeyFP(signer),
+		"server_time":  responseTime(time.Now()),
+	}
+	state, err := s.responseStateWire(deviceID, signer)
+	if err != nil {
+		log.Printf("[response] state of %s: %v", deviceID, err)
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "response_state_unavailable"})
+		return
+	}
+	if state != nil {
+		answer["response_state"] = state
+	}
+	commands := s.telemetryCommandsForDevice(deviceID, rootCommand)
+	commands = s.responseCommands(deviceID, s.wazuhEnrolments(deviceID, commands, signer), signer)
+	if len(commands) > 0 {
+		answer["commands"] = commands
+	}
+	envelope, err := s.sealTelemetryResponse(deviceID, answer, *opened.Reply)
+	if err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "root_channel_unavailable"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"neodesk_envelope": envelope})
+}

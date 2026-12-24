@@ -1204,6 +1204,10 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	var reply *telemetryReply
 	var verifiedDeviceKey []byte
 	envelopeVerified, packetKeyWanted := false, false
+	if isRootEnvelope(body.NeoDeskEnvelope) {
+		s.answerRootChannel(w, deviceID, clientIP, body.NeoDeskEnvelope, banned)
+		return
+	}
 	if len(body.NeoDeskEnvelope) > 0 {
 		opened, err := s.openTelemetryEnvelope(deviceID, body.NeoDeskEnvelope, heartbeatCall)
 		if err == nil {
@@ -1322,7 +1326,10 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}
 	// The device's response state, and an old client's sessions an
 	// end-sessions action ends (response.go)
-	if envelopeVerified {
+	// Work of the device's root service goes over its own channel, and so
+	// does the state it applies (root_channel.go)
+	rootChannel := envelopeVerified && s.DeviceCapable(deviceID, CapRootChannel)
+	if envelopeVerified && !rootChannel {
 		s.noteResponseReport(deviceID, body.ResponseReport)
 	}
 	disconnect := s.noteConns(deviceID, body.Conns, envelopeVerified, s.hasSignedHeartbeats(deviceID))
@@ -1345,13 +1352,23 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// that is sealed to the response key the device signed, and stay
 	// queued otherwise
 	if envelopeVerified && reply != nil {
-		if commands := s.telemetryCommandsForDevice(deviceID); len(commands) > 0 {
+		forRoot := false
+		// A device with the channel gets root's work only there
+		whose := everyCommand
+		if rootChannel {
+			whose = appCommand
+			forRoot = len(s.telemetryCommandsForDevice(deviceID, rootCommand)) > 0
+		}
+		if commands := s.telemetryCommandsForDevice(deviceID, whose); len(commands) > 0 {
 			resp["telemetry_commands"] = commands
 		}
 		// The device's lasting response state, sealed like the commands.
 		// An answer to a device that takes it never goes out without it:
 		// the device would count that as a silent server
-		state, err := s.responseStateWire(deviceID, verifiedDeviceKey)
+		var state map[string]any
+		if !rootChannel {
+			state, err = s.responseStateWire(deviceID, verifiedDeviceKey)
+		}
 		if err != nil {
 			log.Printf("[response] state of %s: %v", deviceID, err)
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "response_state_unavailable"})
@@ -1359,6 +1376,9 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		if state != nil {
 			resp["response_state"] = state
+		}
+		if rootChannel && (forRoot || s.rootStateWaits(deviceID)) {
+			resp["root_check"] = true
 		}
 	}
 	// disconnect is the field every client obeys, plain or sealed

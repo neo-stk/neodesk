@@ -270,7 +270,7 @@ func TestTelemetryCommandRunning(t *testing.T) {
 		id := queueTestCommand(t, store, "d1", "fleet.run", time.Now().Add(time.Hour))
 		other := queueTestCommand(t, store, "d2", "fleet.run", time.Now().Add(time.Hour))
 		open, err := store.OpenTelemetryCommands("d1", []int64{id, other, 424242})
-		if err != nil || len(open) != 1 || open[id] != "fleet.run" {
+		if err != nil || len(open) != 1 || open[id].Command != "fleet.run" || open[id].Args == "" {
 			t.Fatalf("open commands of d1: %v %v", open, err)
 		}
 		if err := store.MarkTelemetryCommandRunning("d2", id, time.Now().Add(2*time.Hour)); err != nil {
@@ -285,13 +285,13 @@ func TestTelemetryCommandRunning(t *testing.T) {
 		if pending, _ := store.GetPendingTelemetryCommands("d1", 10); len(pending) != 0 {
 			t.Errorf("a running command is handed out again: %+v", pending)
 		}
-		if open, _ := store.OpenTelemetryCommands("d1", []int64{id}); open[id] == "" {
+		if open, _ := store.OpenTelemetryCommands("d1", []int64{id}); open[id].Command == "" {
 			t.Error("a running command takes no answer")
 		}
 		if err := store.CompleteTelemetryCommand("d1", id, "ok", `{"exit_code":0}`); err != nil {
 			t.Fatal(err)
 		}
-		if open, _ := store.OpenTelemetryCommands("d1", []int64{id}); open[id] != "" {
+		if open, _ := store.OpenTelemetryCommands("d1", []int64{id}); open[id].Command != "" {
 			t.Error("a completed command still takes answers")
 		}
 		// Running with an expiry in the past: it takes no answer
@@ -299,7 +299,7 @@ func TestTelemetryCommandRunning(t *testing.T) {
 		if err := store.MarkTelemetryCommandRunning("d1", late, time.Now().Add(-time.Minute)); err != nil {
 			t.Fatal(err)
 		}
-		if open, _ := store.OpenTelemetryCommands("d1", []int64{late}); open[late] != "" {
+		if open, _ := store.OpenTelemetryCommands("d1", []int64{late}); open[late].Command != "" {
 			t.Error("an expired running command takes answers")
 		}
 	})
