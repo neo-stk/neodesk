@@ -1092,7 +1092,7 @@ func (s *Server) DevicePasswordEvent(actor, deviceID, action, details, ip string
 			user = a.ID.V
 		}
 	}
-	if err := s.deps.Audit.Write(ctx, user, action, details, ip); err != nil {
+	if err := s.deps.Audit.Write(auditlog.ForDevice(ctx, deviceID), user, action, details, ip); err != nil {
 		logging.Logf("console", "WARN: audit entry %s of device %s: %v", action, deviceID, err)
 	}
 }
@@ -1152,7 +1152,7 @@ func (s *Server) ApplyEnrollmentPresets(tokenID int64, tokenName, deviceID, orgI
 		} else {
 			details = fmt.Sprintf("Device field %q of device %s preset by enrollment token %d %q: %q", f.Key, deviceID, tokenID, tokenName, f.Text(c.New))
 		}
-		if err := s.deps.Audit.Write(ctx, 0, "device_field_value_changed", details, ""); err != nil {
+		if err := s.deps.Audit.Write(auditlog.ForDevice(ctx, deviceID), 0, "device_field_value_changed", details, ""); err != nil {
 			logging.Logf("console", "WARN: audit entry of a device field preset of device %s: %v", deviceID, err)
 		}
 	}

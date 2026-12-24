@@ -39,9 +39,9 @@ func (h *handlers) hold(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if was {
-		_ = h.d.LogAction(r, "recording_hold_changed", fmt.Sprintf("Legal hold of recording %s of device %s changed, reason: %s", now.ID, now.DeviceID, now.HoldReason))
+		_ = h.d.LogAction(kit.ForDevice(r, now.DeviceID), "recording_hold_changed", fmt.Sprintf("Legal hold of recording %s of device %s changed, reason: %s", now.ID, now.DeviceID, now.HoldReason))
 	} else {
-		_ = h.d.LogAction(r, "recording_hold_set", fmt.Sprintf("Recording %s of device %s put on legal hold, reason: %s", now.ID, now.DeviceID, now.HoldReason))
+		_ = h.d.LogAction(kit.ForDevice(r, now.DeviceID), "recording_hold_set", fmt.Sprintf("Recording %s of device %s put on legal hold, reason: %s", now.ID, now.DeviceID, now.HoldReason))
 	}
 	kit.OK(w, r, map[string]any{"recording": now})
 }
@@ -61,7 +61,7 @@ func (h *handlers) release(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, err)
 		return
 	}
-	_ = h.d.LogAction(r, "recording_hold_lifted", fmt.Sprintf("Legal hold of recording %s of device %s lifted, its reason was: %s", before.ID, before.DeviceID, before.HoldReason))
+	_ = h.d.LogAction(kit.ForDevice(r, before.DeviceID), "recording_hold_lifted", fmt.Sprintf("Legal hold of recording %s of device %s lifted, its reason was: %s", before.ID, before.DeviceID, before.HoldReason))
 	now, err := h.rec.Get(r.Context(), rec.ID)
 	if err != nil {
 		h.refuse(w, r, err)

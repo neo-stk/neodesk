@@ -150,12 +150,12 @@ func (h *handlers) start(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if ref := recordings.IsRefusal(err); ref != nil && res.Mode == recordings.ModeAlways {
-			_ = h.d.LogAction(r, "recording_unavailable", fmt.Sprintf("Session to device %s not started: it must be recorded and the recording can't start (%s)", t.id, ref.Code))
+			_ = h.d.LogAction(kit.ForDevice(r, t.id), "recording_unavailable", fmt.Sprintf("Session to device %s not started: it must be recorded and the recording can't start (%s)", t.id, ref.Code))
 		}
 		h.refuse(w, r, err)
 		return
 	}
-	_ = h.d.LogAction(r, "recording_started", fmt.Sprintf("Recording %s of device %s started (%s)", rec.ID, t.id, rec.Kind))
+	_ = h.d.LogAction(kit.ForDevice(r, t.id), "recording_started", fmt.Sprintf("Recording %s of device %s started (%s)", rec.ID, t.id, rec.Kind))
 	kit.OK(w, r, map[string]any{"recording": rec, "mode": res.Mode, "piece_max_bytes": recordings.MaxPiece})
 }
 
@@ -465,7 +465,7 @@ func (h *handlers) media(w http.ResponseWriter, r *http.Request) {
 	}
 	h.mu.Unlock()
 	if fresh {
-		_ = h.d.LogAction(r, "recording_watched", fmt.Sprintf("Recording %s of device %s watched", rec.ID, rec.DeviceID))
+		_ = h.d.LogAction(kit.ForDevice(r, rec.DeviceID), "recording_watched", fmt.Sprintf("Recording %s of device %s watched", rec.ID, rec.DeviceID))
 	}
 	h.serve(w, r, rec, false)
 }
@@ -477,7 +477,7 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	_ = h.d.LogAction(r, "recording_downloaded", fmt.Sprintf("Recording %s of device %s downloaded", rec.ID, rec.DeviceID))
+	_ = h.d.LogAction(kit.ForDevice(r, rec.DeviceID), "recording_downloaded", fmt.Sprintf("Recording %s of device %s downloaded", rec.ID, rec.DeviceID))
 	h.serve(w, r, rec, true)
 }
 
@@ -493,7 +493,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, err)
 		return
 	}
-	_ = h.d.LogAction(r, "recording_deleted", fmt.Sprintf("Recording %s of device %s deleted", rec.ID, rec.DeviceID))
+	_ = h.d.LogAction(kit.ForDevice(r, rec.DeviceID), "recording_deleted", fmt.Sprintf("Recording %s of device %s deleted", rec.ID, rec.DeviceID))
 	kit.OK(w, r, nil)
 }
 

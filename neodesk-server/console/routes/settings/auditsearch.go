@@ -215,7 +215,7 @@ func numbered(rows []*goapi.Object, view auditlog.View, first int64) {
 		return
 	}
 	for i, row := range rows {
-		row.Set("id", first-int64(i))
+		row.Set("id", float64(first-int64(i)))
 	}
 }
 

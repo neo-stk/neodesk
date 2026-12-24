@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -13,10 +14,9 @@ import (
 )
 
 // TestFeedAndCountsKeepToTheScope: an account limited to some devices
-// gets the device counts of those, and no entry of the activity feed
-// about a device outside its scope; entries without a device, or about
-// something that is no device (a setting), stay. The
-// viewer, whose scope has every device, gets all of them (BUGS RV64).
+// gets the device counts of those, and the activity feed asks for the
+// entries it may read. The viewer is limited too, although its scope holds
+// every device: it reads the entries about each and no others (BUGS RV64).
 func TestFeedAndCountsKeepToTheScope(t *testing.T) {
 	// The operator here stands for an account that reads the activity feed, which the role
 	// lacks by default since the technician role got the support pages only
@@ -30,11 +30,17 @@ func TestFeedAndCountsKeepToTheScope(t *testing.T) {
 			case c.Method == "GET" && strings.HasPrefix(c.Target, "/api/remote-targets"):
 				return routetest.Reply{Status: 200, Body: `{"targets":[]}`}
 			case c.Method == "GET" && strings.HasPrefix(c.Target, "/api/audit/events"):
-				return routetest.Reply{Status: 200, Body: `{"events":[` +
-					`{"action":"peer_banned","target":"C","details":{"reason":"secret reason for C"}},` +
-					`{"action":"peer_banned","target":"A","details":{"reason":"reason for A"}},` +
-					`{"action":"config_changed","details":{"message":"relay changed"}},` +
-					`{"action":"config_changed","target":"availability_history_enabled","details":{"message":"setting changed"}}]}`}
+				var events []string
+				if c.Audit.Sees("C", time.Now()) {
+					events = append(events, `{"action":"peer_banned","target":"C","details":{"reason":"secret reason for C"}}`)
+				}
+				if c.Audit.Sees("A", time.Now()) {
+					events = append(events, `{"action":"peer_banned","target":"A","details":{"reason":"reason for A"}}`)
+				}
+				if c.Audit == nil {
+					events = append(events, `{"action":"config_changed","details":{"message":"relay changed"}}`)
+				}
+				return routetest.Reply{Status: 200, Body: `{"events":[` + strings.Join(events, ",") + `]}`}
 			}
 			return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
 		}
@@ -50,10 +56,10 @@ func TestFeedAndCountsKeepToTheScope(t *testing.T) {
 		}
 		operator, viewer := w.As("operator"), w.As("viewer")
 		feed := operator.Do("GET", "/api/dashboard/activity", "")
-		if feed.Status != http.StatusOK || strings.Contains(feed.Body, "secret reason") || !strings.Contains(feed.Body, "reason for A") || !strings.Contains(feed.Body, "relay changed") || !strings.Contains(feed.Body, "setting changed") {
+		if feed.Status != http.StatusOK || strings.Contains(feed.Body, "secret reason") || !strings.Contains(feed.Body, "reason for A") || strings.Contains(feed.Body, "relay changed") {
 			t.Errorf("the operator's feed: %d %s", feed.Status, feed.Body)
 		}
-		if got := viewer.Do("GET", "/api/dashboard/activity", ""); !strings.Contains(got.Body, "secret reason") || !strings.Contains(got.Body, "reason for A") {
+		if got := viewer.Do("GET", "/api/dashboard/activity", ""); !strings.Contains(got.Body, "secret reason") || !strings.Contains(got.Body, "reason for A") || strings.Contains(got.Body, "relay changed") {
 			t.Errorf("the viewer's feed: %d %s", got.Status, got.Body)
 		}
 		stats := operator.Do("GET", "/api/stats", "")

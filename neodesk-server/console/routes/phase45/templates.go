@@ -12,6 +12,7 @@ import (
 	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -217,7 +218,7 @@ func (h *handlers) enroll(w http.ResponseWriter, r *http.Request) {
 			config = parsed
 		}
 	}
-	_ = h.d.Audit.Write(r.Context(), 0, "device_enrolled", "Device "+device+" enrolled via template \""+row.Name.Value().ToString()+"\"", kit.ClientIP(r))
+	_ = h.d.Audit.Write(auditlog.ForDevice(r.Context(), device), 0, "device_enrolled", "Device "+device+" enrolled via template \""+row.Name.Value().ToString()+"\"", kit.ClientIP(r))
 	nameJSON, _ := row.Name.MarshalJSON()
 	body := `{"success":true,"template_name":` + string(nameJSON) + `,"preset_config":` + branding.Stringify(config) + `}`
 	httpx.WriteJSONBytes(w, r, http.StatusOK, []byte(body))

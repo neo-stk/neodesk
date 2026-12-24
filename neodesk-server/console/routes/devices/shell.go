@@ -72,7 +72,7 @@ func (h *handlers) setShellUser(w http.ResponseWriter, r *http.Request) {
 		if user != "" {
 			details = "Shell user of device " + auditValue(id) + " changed; run_as=" + auditValue(user)
 		}
-		h.audit(r, "shell_user_changed", details)
+		h.audit(kit.ForDevice(r, id), "shell_user_changed", details)
 	}
 	passOn(w, r, a)
 }

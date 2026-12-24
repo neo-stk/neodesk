@@ -76,7 +76,7 @@ func (d *Deps) AuditViewOf(ctx context.Context, user *session.User) (auditlog.Vi
 	if d.Store != nil {
 		var name string
 		var made store.Time
-		err := d.Store.QueryRow(ctx, `SELECT username, created_at FROM users WHERE id = ?`, user.ID).Scan(&name, &made)
+		err := store.SelectRow(ctx, d.Store, `SELECT username, created_at FROM users WHERE id = ?`, user.ID).Scan(&name, &made)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return auditlog.View{}, fmt.Errorf("the account: %w", err)
 		}
@@ -91,6 +91,16 @@ func (d *Deps) AuditViewOf(ctx context.Context, user *session.User) (auditlog.Vi
 func (d *Deps) formerIDs(ctx context.Context, ids []string, there map[string]bool) ([]string, error) {
 	if d.Store == nil || len(ids) == 0 {
 		return nil, nil
+	}
+	// The API server makes the table: a database without it has no changes
+	var table string
+	err := d.Store.QueryRow(ctx, d.Store.Pick(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'id_change_history'`,
+		`SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'id_change_history'`)).Scan(&table)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	known := make(map[string]bool, len(ids))
 	for _, id := range ids {

@@ -298,11 +298,11 @@ func (d *Deps) LogAction(r *http.Request, action, details string) error {
 	return d.Audit.Write(r.Context(), UserID(r), action, details, ClientIP(r))
 }
 
-// LogDeviceAction is LogAction for an action on one device: the entry names
-// it, so the accounts that see the device see the entry (AuditView). An
-// action on several devices is a LogAction.
-func (d *Deps) LogDeviceAction(r *http.Request, deviceID, action, details string) error {
-	return d.LogAction(r.WithContext(auditlog.WithRefs(r.Context(), deviceID, "")), action, details)
+// ForDevice is r for the audit entry of an action on one device: the entry
+// names it, so the accounts that see the device see the entry (AuditView).
+// An action on several devices is logged without one.
+func ForDevice(r *http.Request, deviceID string) *http.Request {
+	return r.WithContext(auditlog.ForDevice(r.Context(), deviceID))
 }
 
 // LogAccountAction is LogAction for an action about another account (or

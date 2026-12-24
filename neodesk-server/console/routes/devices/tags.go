@@ -218,7 +218,7 @@ func (h *handlers) setTags(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadRequest, failure{Error: or(result.Get("error"), "Failed to set tags")})
 		return
 	}
-	if err := h.d.LogAction(r, "device_tags_updated", "Device "+id+" tags set to ["+strings.Join(cleaned, ", ")+"]"); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_tags_updated", "Device "+id+" tags set to ["+strings.Join(cleaned, ", ")+"]"); err != nil {
 		h.serverError(w, r, "Set tags error:", err)
 		return
 	}

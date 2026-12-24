@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -562,7 +563,7 @@ func (h *inboxRoutes) resolveHelpRequests(r *http.Request, device string) int {
 			if _, err := h.d.GoAPI.Post(ctx, "/help/requests/"+number+"/resolve", goapi.RawBody([]byte(`{}`))); err == nil {
 				n++
 				if h.d.Audit != nil {
-					_ = h.d.Audit.Write(ctx, h.user(r).ID, "help_request_resolved", "Help request "+number+" resolved", kit.ClientIP(r))
+					_ = h.d.Audit.Write(auditlog.ForDevice(ctx, device), h.user(r).ID, "help_request_resolved", "Help request "+number+" resolved", kit.ClientIP(r))
 				}
 			}
 		}

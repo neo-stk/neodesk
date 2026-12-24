@@ -26,7 +26,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, ok := h.write(w, r, http.MethodPost, target, true); ok {
-		h.audit(r, "org_device_assigned", "Organization "+h.named(r)+": device "+strings.TrimSpace(id)+" assigned")
+		h.audit(kit.ForDevice(r, strings.TrimSpace(id)), "org_device_assigned", "Organization "+h.named(r)+": device "+strings.TrimSpace(id)+" assigned")
 	}
 }
 
@@ -42,7 +42,7 @@ func (h *handlers) unassignDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, ok := h.write(w, r, http.MethodDelete, target, false); ok {
-		h.audit(r, "org_device_unassigned", "Organization "+h.named(r)+": device "+r.PathValue("did")+" removed")
+		h.audit(kit.ForDevice(r, r.PathValue("did")), "org_device_unassigned", "Organization "+h.named(r)+": device "+r.PathValue("did")+" removed")
 	}
 }
 

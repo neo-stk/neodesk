@@ -78,9 +78,9 @@ func (h *handlers) pinDevice(w http.ResponseWriter, r *http.Request) {
 	out := pinAnswer{Site: h.data.DeviceSite(id, device.Str("ip"))}
 	if site != nil {
 		out.Pin = &sitedata.SiteRef{ID: site.ID, Name: site.Name}
-		h.audit(r, "device_site_pinned", fmt.Sprintf("Pinned device %s to site %s (%s)", id, site.Name, site.ID))
+		h.audit(kit.ForDevice(r, id), "device_site_pinned", fmt.Sprintf("Pinned device %s to site %s (%s)", id, site.Name, site.ID))
 	} else {
-		h.audit(r, "device_site_pinned", fmt.Sprintf("Removed the site pin of device %s", id))
+		h.audit(kit.ForDevice(r, id), "device_site_pinned", fmt.Sprintf("Removed the site pin of device %s", id))
 	}
 	kit.OK(w, r, out)
 }

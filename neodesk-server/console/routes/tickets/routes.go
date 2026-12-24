@@ -394,7 +394,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Create error", err)
 		return
 	}
-	h.audit(r, "ticket_created", "Ticket #"+number(id)+": "+rawTitle.Str())
+	h.audit(kit.ForDevice(r, deviceText(device)), "ticket_created", "Ticket #"+number(id)+": "+rawTitle.Str())
 	h.emit(r, integrations.TicketCreated, id.Value(), originConsole, nil)
 	h.log.Info("#" + number(id) + " created by " + user.Username + ": " + rawTitle.Str())
 	kit.JSON(w, r, http.StatusCreated, created{Success: true, Ticket: createdTicket{ID: id, Title: title}})
@@ -417,6 +417,14 @@ func (h *handlers) deviceAllowed(w http.ResponseWriter, r *http.Request, device 
 		return false
 	}
 	return true
+}
+
+// deviceText is deviceValue as text, "" for none.
+func deviceText(v jsbind.Value) string {
+	if v = deviceValue(v); v.IsString() {
+		return v.Str()
+	}
+	return ""
 }
 
 // deviceValue is the device a ticket is about as it is stored: the id
@@ -626,13 +634,13 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if reopening {
 		// The reopening has its own entry; the other columns, if any, keep
 		// theirs
-		h.audit(r, "ticket_reopened", reopenedDetails(t))
+		h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_reopened", reopenedDetails(t))
 		if len(others) > 0 {
-			h.audit(r, "ticket_updated", "Ticket #"+number(t.ID)+" updated: "+strings.Join(others, ", "))
+			h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_updated", "Ticket #"+number(t.ID)+" updated: "+strings.Join(others, ", "))
 		}
 		extra["reopened"] = true
 	} else {
-		h.audit(r, "ticket_updated", "Ticket #"+number(t.ID)+" updated: "+strings.Join(columns, ", "))
+		h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_updated", "Ticket #"+number(t.ID)+" updated: "+strings.Join(columns, ", "))
 	}
 	newStatus := t.Status.String
 	if body.Has("status") {
@@ -670,7 +678,7 @@ func (h *handlers) reopen(w http.ResponseWriter, r *http.Request) {
 	if t.fromDevice() {
 		h.tellDevice(r, t, "open")
 	}
-	h.audit(r, "ticket_reopened", reopenedDetails(t))
+	h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_reopened", reopenedDetails(t))
 	h.emit(r, integrations.TicketChanged, t.id(), originConsole, map[string]any{"changed": []string{"status"}, "previous_status": t.Status.String, "reopened": true})
 	h.log.Info("#" + number(t.ID) + " reopened by " + kit.User(r).Username)
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
@@ -716,7 +724,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Delete error", err)
 		return
 	}
-	h.audit(r, "ticket_deleted", "Ticket #"+number(t.ID)+": "+t.Title)
+	h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_deleted", "Ticket #"+number(t.ID)+": "+t.Title)
 	h.log.Info("#" + number(t.ID) + " deleted by " + kit.User(r).Username)
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
 }

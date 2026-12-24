@@ -577,7 +577,7 @@ func (h *handlers) setMemberships(w http.ResponseWriter, r *http.Request) {
 			names[i] = guid
 		}
 	}
-	if err := h.d.LogAction(r, "device_group_membership_updated", "Device "+id+" groups set to ["+strings.Join(names, ", ")+"]"); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_group_membership_updated", "Device "+id+" groups set to ["+strings.Join(names, ", ")+"]"); err != nil {
 		h.serverError(w, r, "Update device memberships error:", err)
 		return
 	}

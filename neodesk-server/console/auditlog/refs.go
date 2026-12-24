@@ -55,6 +55,11 @@ func SourceOf(ctx context.Context) string {
 
 type refsKey struct{}
 
+// ForDevice is WithRefs for an entry about one device.
+func ForDevice(ctx context.Context, deviceID string) context.Context {
+	return WithRefs(ctx, deviceID, "")
+}
+
 // WithRefs gives every entry written with ctx (and no references of its
 // own) the device and organization: a route of one device sets them once
 // for all its entries.

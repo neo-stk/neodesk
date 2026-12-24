@@ -3,6 +3,7 @@ package devices
 import (
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/registrations"
 )
 
@@ -29,7 +30,7 @@ func (h *handlers) issueDeviceToken(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Issue device token error:", err)
 		return
 	}
-	if err := h.d.LogAction(r, "device_token_issued", "New device token issued for device "+id); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_token_issued", "New device token issued for device "+id); err != nil {
 		h.serverError(w, r, "Issue device token error:", err)
 		return
 	}

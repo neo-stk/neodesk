@@ -143,5 +143,5 @@ func (h *handlers) auditAcknowledged(r *http.Request, id string) {
 	if device != "" {
 		details += ", device " + device
 	}
-	_ = h.d.LogAction(r, "alert_acknowledged", details)
+	_ = h.d.LogAction(kit.ForDevice(r, device), "alert_acknowledged", details)
 }

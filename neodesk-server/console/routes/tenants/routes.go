@@ -463,7 +463,11 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if count > 0 {
-		h.audit(r, "tenant_devices_assigned", "Tenant "+t.Name+" ("+id.ToString()+"): devices "+strings.Join(ids, ", ")+" assigned")
+		logged := r
+		if len(ids) == 1 {
+			logged = kit.ForDevice(r, ids[0])
+		}
+		h.audit(logged, "tenant_devices_assigned", "Tenant "+t.Name+" ("+id.ToString()+"): devices "+strings.Join(ids, ", ")+" assigned")
 	}
 	kit.JSON(w, r, http.StatusOK, assigned{OK: true, Assigned: count})
 }
@@ -515,7 +519,7 @@ func (h *handlers) removeDevice(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusNotFound, "Assignment not found")
 		return
 	}
-	h.audit(r, "tenant_device_removed", "Tenant "+id.ToString()+": device "+r.PathValue("deviceId")+" removed")
+	h.audit(kit.ForDevice(r, r.PathValue("deviceId")), "tenant_device_removed", "Tenant "+id.ToString()+": device "+r.PathValue("deviceId")+" removed")
 	kit.JSON(w, r, http.StatusOK, done{OK: true})
 }
 

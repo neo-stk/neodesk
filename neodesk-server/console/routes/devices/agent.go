@@ -263,7 +263,7 @@ func (h *handlers) filesWrite(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusRequestEntityTooLarge, failure{Error: "payload_too_large"})
 		return
 	}
-	h.audit(r, "files.write", fmt.Sprintf("Write %s on %s: %s", mode, r.PathValue("id"), path))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "files.write", fmt.Sprintf("Write %s on %s: %s", mode, r.PathValue("id"), path))
 	h.agentRequest(w, r, "files.write", goapi.NewObject("path", path, "data", data, "mode", mode), 30*second)
 }
 
@@ -280,7 +280,7 @@ func (h *handlers) filesDelete(w http.ResponseWriter, r *http.Request) {
 	if recursive {
 		note = " (recursive)"
 	}
-	h.audit(r, "files.delete", fmt.Sprintf("Delete%s on %s: %s", note, r.PathValue("id"), path))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "files.delete", fmt.Sprintf("Delete%s on %s: %s", note, r.PathValue("id"), path))
 	h.agentRequest(w, r, "files.delete", goapi.NewObject("path", path, "recursive", recursive), 15*second)
 }
 
@@ -292,7 +292,7 @@ func (h *handlers) filesRename(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadRequest, failure{Error: "paths_required"})
 		return
 	}
-	h.audit(r, "files.rename", fmt.Sprintf("Rename on %s: %s -> %s", r.PathValue("id"), from, to))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "files.rename", fmt.Sprintf("Rename on %s: %s -> %s", r.PathValue("id"), from, to))
 	h.agentRequest(w, r, "files.rename", goapi.NewObject("from", from, "to", to), 10*second)
 }
 
@@ -305,7 +305,7 @@ func (h *handlers) filesMkdir(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadRequest, failure{Error: "path_required"})
 		return
 	}
-	h.audit(r, "files.mkdir", fmt.Sprintf("Mkdir on %s: %s", r.PathValue("id"), path))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "files.mkdir", fmt.Sprintf("Mkdir on %s: %s", r.PathValue("id"), path))
 	h.agentRequest(w, r, "files.mkdir", goapi.NewObject("path", path, "recursive", recursive), 10*second)
 }
 
@@ -323,7 +323,7 @@ func (h *handlers) setClipboard(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusRequestEntityTooLarge, failure{Error: "text_too_large"})
 		return
 	}
-	h.audit(r, "clipboard.set", fmt.Sprintf("Clipboard set on %s (%d chars)", r.PathValue("id"), length(text)))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "clipboard.set", fmt.Sprintf("Clipboard set on %s (%d chars)", r.PathValue("id"), length(text)))
 	h.agentRequest(w, r, "clipboard.set", goapi.NewObject("text", text), 5*second)
 }
 
@@ -409,7 +409,7 @@ func (h *handlers) terminal(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadRequest, failure{Error: "command_required"})
 		return
 	}
-	h.audit(r, "terminal.execute", fmt.Sprintf("Terminal command on %s: %s", r.PathValue("id"), slice(command, 200)))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "terminal.execute", fmt.Sprintf("Terminal command on %s: %s", r.PathValue("id"), slice(command, 200)))
 	h.agentRequest(w, r, "terminal.execute", goapi.NewObject("command", command), 30*second)
 }
 

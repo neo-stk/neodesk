@@ -517,6 +517,6 @@ func (h *handlers) approveKey(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Approve device key:", err)
 		return
 	}
-	h.audit(r, "device_key_approved", "Approved the new key of device "+id)
+	h.audit(kit.ForDevice(r, id), "device_key_approved", "Approved the new key of device "+id)
 	kit.JSON(w, r, http.StatusOK, map[string]bool{"success": true})
 }

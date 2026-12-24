@@ -59,7 +59,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadGateway, failure{Error: result.Get("error")})
 		return
 	}
-	if err := h.d.LogAction(r, "device_updated", "Device "+id+" updated"); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_updated", "Device "+id+" updated"); err != nil {
 		h.log.Warn("Device update audit log failed:", err)
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: changes{Changes: changesOf(result)}})
@@ -156,7 +156,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	case opts.Hard:
 		details += " permanently"
 	}
-	if err := h.d.LogAction(r, action, details); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), action, details); err != nil {
 		h.serverError(w, r, "Delete device error:", err)
 		return
 	}
@@ -231,7 +231,7 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, status, failure{Error: or(result.Get("error"), kit.T(r, "devices.restore_failed", nil))})
 		return
 	}
-	if err := h.d.LogAction(r, "device_restored", "Device "+id+" restored"); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_restored", "Device "+id+" restored"); err != nil {
 		h.serverError(w, r, "Restore device error:", err)
 		return
 	}
@@ -291,7 +291,7 @@ func (h *handlers) connectionMode(w http.ResponseWriter, r *http.Request) {
 	}
 	details := "Device " + id + " connection mode " + texts[0] + " -> " + texts[1] + "; reason: " + texts[2] +
 		"; revision: " + texts[3] + "; command: " + texts[4]
-	if err := h.d.LogAction(r, "device_connection_mode", details); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_connection_mode", details); err != nil {
 		h.serverError(w, r, "Set connection mode error:", err)
 		return
 	}
@@ -322,7 +322,7 @@ func (h *handlers) ban(w http.ResponseWriter, r *http.Request) {
 	if reason != "" {
 		details += ": " + reason
 	}
-	if err := h.d.LogAction(r, "device_banned", details); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_banned", details); err != nil {
 		h.serverError(w, r, "Ban device error:", err)
 		return
 	}
@@ -340,7 +340,7 @@ func (h *handlers) unban(w http.ResponseWriter, r *http.Request) {
 		banRefused(w, r, result)
 		return
 	}
-	if err := h.d.LogAction(r, "device_unbanned", "Device "+id+" unbanned"); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_unbanned", "Device "+id+" unbanned"); err != nil {
 		h.serverError(w, r, "Unban device error:", err)
 		return
 	}
@@ -395,7 +395,7 @@ func (h *handlers) changeID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.groups.CascadePeerIDChange(ctx, oldID, newID)
-	if err := h.d.LogAction(r, "device_id_changed", "Device ID changed from "+oldID+" to "+newID); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, newID), "device_id_changed", "Device ID changed from "+oldID+" to "+newID); err != nil {
 		h.serverError(w, r, "Change ID error:", err)
 		return
 	}
@@ -498,7 +498,7 @@ func (h *handlers) rename(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	result := h.backend.UpdateDevice(r.Context(), id, goapi.NewObject("display_name", name))
-	if err := h.d.LogAction(r, "device.rename", "Device "+id+" renamed to \""+name+"\""); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device.rename", "Device "+id+" renamed to \""+name+"\""); err != nil {
 		h.serverError(w, r, "Rename device error:", err)
 		return
 	}
