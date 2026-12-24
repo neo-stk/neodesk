@@ -30,8 +30,16 @@ const (
 // that one open, unbound attempt of the reporting device to the
 // connection (device_conn_id), once; the device's later reports of the
 // connection (how it was let in, its close) find the row by the binding.
-// A reference of an ended attempt, of another device or of an attempt
-// that is bound already binds nothing.
+// A reference of an attempt that ended or of another device binds nothing,
+// except when the relay ended it: a short connection is over before the
+// device's first report of it arrives.
+//
+// Connections of the same two computers that start at the same moment look
+// like retries of one attempt to signal, which hands out one reference for
+// two of them or ends the attempt before as superseded. The device's first
+// report of a connection tells them apart: it opens a superseded attempt
+// again (reopenSession), and for a reference another connection took it adds
+// a session of its own (addSession).
 //
 // A device without the field (an older client) is matched by the
 // controller, the controller's session id and the time, and only when
@@ -204,7 +212,7 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 	ref := validConnRef(r.AuditRef)
 	stamp := SessionStamp(postgres, now)
 	// open is a row the report may bind, endable one it may end
-	open, endable, endableArgs := `ended_at IS NULL`, `ended_at IS NULL`, []any(nil)
+	open, endable, endableArgs := `(ended_at IS NULL OR end_reason = '`+SessionEndRelayClosed+`')`, `ended_at IS NULL`, []any(nil)
 	if r.Late {
 		open = `1 = 1`
 		endable = `(ended_at IS NULL OR (end_reason = ? AND ended_at > ?))`
@@ -215,6 +223,18 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 			WHERE conn_ref = ? AND host_id = ? AND device_conn_id = '' AND `+open, conn, ref, r.HostID)
 		if err != nil {
 			return err
+		}
+		if n == 0 && !r.Late {
+			if n, err = reopenSession(exec, r, ref, conn); err != nil {
+				return err
+			}
+		}
+		if n == 0 && !r.Late && r.Action == "new" {
+			own := NewConnRef()
+			if n, err = addSession(exec, postgres, r, ref, own, conn, now); err != nil {
+				return err
+			}
+			ref = own
 		}
 		if n > 0 {
 			if _, err := exec(`UPDATE peer_connection_sessions SET `+endedAt+`, end_reason = ?, `+endReported+`
@@ -264,6 +284,28 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 		WHERE ended_at IS NULL AND id = (SELECT s.id `+closeCandidatesFrom+`)`,
 		stamp, stamp, SessionEndClosed, r.HostID, r.SessionID, r.HostID)
 	return err
+}
+
+// reopenSession binds an attempt that ended as superseded to the connection
+// the device reports for it: it was no failed attempt but a connection next
+// to the one that seemed to replace it. Not once its events went out.
+func reopenSession(exec SessionExec, r ConnectionReport, ref, conn string) (int64, error) {
+	return exec(`UPDATE peer_connection_sessions SET device_conn_id = ?, ended_at = NULL, end_reason = ''
+		WHERE conn_ref = ? AND host_id = ? AND device_conn_id = '' AND end_reason = ? AND reported < ?`,
+		conn, ref, r.HostID, SessionEndSuperseded, SessionReportedAll)
+}
+
+// addSession adds the session of a connection whose reference another
+// connection of the device took: signal gave both the same one. The row is
+// a copy of the other's with a reference of its own, without its relay.
+// Only for an attempt of just now.
+func addSession(exec SessionExec, postgres bool, r ConnectionReport, ref, own, conn string, now time.Time) (int64, error) {
+	return exec(`INSERT INTO peer_connection_sessions
+			(host_id, peer_id, peer_name, peer_ip, username, transport, relay_uuid, started_at, source, conn_kind, reported, conn_ref, device_conn_id)
+		SELECT host_id, peer_id, peer_name, peer_ip, username, transport, '', started_at, source, conn_kind, 0, ?, ?
+		FROM peer_connection_sessions
+		WHERE conn_ref = ? AND host_id = ? AND device_conn_id <> '' AND device_conn_id <> ? AND started_at > ?`,
+		own, conn, ref, r.HostID, conn, SessionStamp(postgres, now.Add(-2*ConnectionSessionDebounce)))
 }
 
 func markLetIn(exec SessionExec, query SessionQuery, r ConnectionReport, conn string) error {
