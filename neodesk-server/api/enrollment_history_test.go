@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
@@ -142,6 +143,40 @@ func TestEnrollmentClearRejectionAllowsRequeue(t *testing.T) {
 	}
 	if p != nil {
 		t.Fatal("enrollment-reject audit peer must be hard-deleted so managed mode re-queues")
+	}
+}
+
+// With waiting_only the rejection of a computer that waited is cleared, and one
+// of a device that existed before stays.
+func TestEnrollmentClearRejectionOfWaitingComputersOnly(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	if err := database.UpsertPeer(&db.Peer{ID: "ENR-OLD", UUID: "uuid-old", Hostname: "old"}); err != nil {
+		t.Fatal(err)
+	}
+	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/enrollment/reject/{id}", srv.handleRejectDevice)
+	mux.HandleFunc("POST /api/enrollment/clear-rejection/{id}", srv.handleClearEnrollmentRejection)
+	post := func(path string) int {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/enrollment/"+path, strings.NewReader(`{"ban":true}`)))
+		return rec.Code
+	}
+	for id, want := range map[string]int{"ENR-NEW": http.StatusOK, "ENR-OLD": http.StatusForbidden} {
+		seedPendingEnrollment(t, database, id)
+		if got := post("reject/" + id); got != http.StatusOK {
+			t.Fatalf("reject %s: %d", id, got)
+		}
+		if got := post("clear-rejection/" + id + "?waiting_only=true"); got != want {
+			t.Errorf("clear %s: %d, want %d", id, got, want)
+		}
+	}
+	if banned, _ := database.IsPeerBanned("ENR-OLD"); !banned {
+		t.Error("the device that existed before lost its ban")
+	}
+	if got := post("clear-rejection/ENR-OLD"); got != http.StatusOK {
+		t.Errorf("clear without the limit: %d", got)
 	}
 }
 

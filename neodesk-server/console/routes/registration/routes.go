@@ -81,8 +81,8 @@ func (g *Routes) Register(d *kit.Deps) {
 
 	r.Get("/api/enrollment/pending", h.enrollmentPending, approve)
 	r.Get("/api/enrollment/history", h.enrollmentHistory, approve)
-	r.Post("/api/enrollment/approve/{id}", h.enrollmentApprove, approve)
-	r.Post("/api/enrollment/reject/{id}", h.enrollmentReject, approve)
+	r.Post("/api/enrollment/approve/{id}", h.enrollmentApprove, approve, d.RequireDeviceInScope)
+	r.Post("/api/enrollment/reject/{id}", h.enrollmentReject, approve, d.RequireDeviceInScope)
 	r.Post("/api/enrollment/clear-rejection/{id}", h.enrollmentClearRejection, approve)
 
 	r.Get("/api/help/requests", h.helpRequests, chat)
