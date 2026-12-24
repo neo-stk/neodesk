@@ -7847,7 +7847,7 @@
  },
  {
   "name": "admin-strategy",
-  "request": "GET /api/strategies/9df87d85-bf28-4afd-8b8c-f65952d2930c",
+  "request": "GET /api/strategies/1edeea90-2009-4fbb-9b80-2a81f49809db",
   "answer": {
    "roles": null,
    "status": 200,
@@ -8011,7 +8011,7 @@
  },
  {
   "name": "admin-strategy-assigned",
-  "request": "GET /api/strategies/9df87d85-bf28-4afd-8b8c-f65952d2930c",
+  "request": "GET /api/strategies/1edeea90-2009-4fbb-9b80-2a81f49809db",
   "answer": {
    "roles": null,
    "status": 200,
@@ -8223,7 +8223,7 @@
  },
  {
   "name": "admin-strategy-after-clear",
-  "request": "GET /api/strategies/9df87d85-bf28-4afd-8b8c-f65952d2930c",
+  "request": "GET /api/strategies/1edeea90-2009-4fbb-9b80-2a81f49809db",
   "answer": {
    "roles": null,
    "status": 200,
@@ -8297,7 +8297,7 @@
  },
  {
   "name": "admin-strategy-status",
-  "request": "PUT /api/strategies/9df87d85-bf28-4afd-8b8c-f65952d2930c/status",
+  "request": "PUT /api/strategies/1edeea90-2009-4fbb-9b80-2a81f49809db/status",
   "answer": {
    "roles": null,
    "status": 400,
@@ -8363,7 +8363,7 @@
  },
  {
   "name": "admin-strategy-delete",
-  "request": "DELETE /api/strategies/9df87d85-bf28-4afd-8b8c-f65952d2930c",
+  "request": "DELETE /api/strategies/1edeea90-2009-4fbb-9b80-2a81f49809db",
   "answer": {
    "roles": null,
    "status": 200,
@@ -8403,7 +8403,7 @@
  },
  {
   "name": "admin-strategy-delete-again",
-  "request": "DELETE /api/strategies/9df87d85-bf28-4afd-8b8c-f65952d2930c",
+  "request": "DELETE /api/strategies/1edeea90-2009-4fbb-9b80-2a81f49809db",
   "answer": {
    "roles": null,
    "status": 404,
@@ -8436,7 +8436,7 @@
  },
  {
   "name": "admin-strategy-gone",
-  "request": "GET /api/strategies/9df87d85-bf28-4afd-8b8c-f65952d2930c",
+  "request": "GET /api/strategies/1edeea90-2009-4fbb-9b80-2a81f49809db",
   "answer": {
    "roles": null,
    "status": 404,
@@ -8790,7 +8790,199 @@
   "request": "POST /api/login",
   "answer": {
    "roles": null,
-   "status": 401,
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-dns-prefetch-control": "off",
+    "x-download-options": "noopen",
+    "x-frame-options": "DENY",
+    "x-permitted-cross-domain-policies": "none",
+    "x-xss-protection": "0"
+   },
+   "volatile": [
+    {
+     "path": "access_token",
+     "pattern": "^[9a]{64}$"
+    }
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "access_token": "<volatile>",
+     "type": "access_token",
+     "user": {
+      "email": "",
+      "grp": "",
+      "is_admin": false,
+      "name": "e2e_pro",
+      "note": "",
+      "status": 1
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "pro-current-user",
+  "request": "GET /api/currentUser",
+  "answer": {
+   "roles": null,
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "set-cookie": "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+    "x-content-type-options": "nosniff",
+    "x-dns-prefetch-control": "off",
+    "x-download-options": "noopen",
+    "x-frame-options": "DENY",
+    "x-permitted-cross-domain-policies": "none",
+    "x-xss-protection": "0"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "email": "",
+     "is_admin": false,
+     "name": "e2e_pro",
+     "note": "",
+     "status": 1
+    }
+   }
+  }
+ },
+ {
+  "name": "pro-peers",
+  "request": "GET /api/peers",
+  "answer": {
+   "roles": null,
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "set-cookie": "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+    "x-content-type-options": "nosniff",
+    "x-dns-prefetch-control": "off",
+    "x-download-options": "noopen",
+    "x-frame-options": "DENY",
+    "x-permitted-cross-domain-policies": "none",
+    "x-xss-protection": "0"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": [],
+     "total": 0
+    }
+   }
+  }
+ },
+ {
+  "name": "pro-device-groups",
+  "request": "GET /api/device-group",
+  "answer": {
+   "roles": null,
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "set-cookie": "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+    "x-content-type-options": "nosniff",
+    "x-dns-prefetch-control": "off",
+    "x-download-options": "noopen",
+    "x-frame-options": "DENY",
+    "x-permitted-cross-domain-policies": "none",
+    "x-xss-protection": "0"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": [],
+     "msg": "success",
+     "total": 0
+    }
+   }
+  }
+ },
+ {
+  "name": "pro-peer-key",
+  "request": "GET /api/peer-key/900100001",
+  "answer": {
+   "roles": null,
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "set-cookie": "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+    "x-content-type-options": "nosniff",
+    "x-dns-prefetch-control": "off",
+    "x-download-options": "noopen",
+    "x-frame-options": "DENY",
+    "x-permitted-cross-domain-policies": "none",
+    "x-xss-protection": "0"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "id": "900100001",
+     "pk": ""
+    }
+   }
+  }
+ },
+ {
+  "name": "pro-logout",
+  "request": "POST /api/logout",
+  "answer": {
+   "roles": null,
+   "status": 200,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
@@ -8812,9 +9004,7 @@
    },
    "body": {
     "kind": "json",
-    "json": {
-     "error": "Invalid credentials"
-    }
+    "json": {}
    }
   }
  },
@@ -8867,7 +9057,7 @@
   }
  },
  {
-  "name": "pro-current-user",
+  "name": "former-operator-current-user",
   "request": "GET /api/currentUser",
   "answer": {
    "roles": null,
@@ -10232,10 +10422,16 @@
       "username": "e2e_admin"
      },
      {
-      "action": "api_login_failed",
-      "details": "User: e***o",
+      "action": "api_login_success",
+      "details": "Client: rdflow-licence",
       "ip_address": "\u003cclient-ip\u003e",
-      "username": null
+      "username": "e2e_pro"
+     },
+     {
+      "action": "api_logout",
+      "details": "Client: unknown",
+      "ip_address": "\u003cclient-ip\u003e",
+      "username": "e2e_pro"
      },
      {
       "action": "api_login_success",

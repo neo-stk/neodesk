@@ -387,15 +387,21 @@ func TestClientAPIFlow(t *testing.T) {
 	f.call("admin-peer-key", request{path: "/api/peer-key/900100005", token: admin1})
 	f.call("admin-audit", request{path: "/api/audit", token: admin1})
 
-	// The console refuses a pro account. An account that becomes pro loses
-	// the tokens it had.
-	f.call("pro-sign-in", request{method: "POST", path: "/api/login",
-		body: map[string]any{"username": "e2e_pro", "password": pw, "id": "rdflow-pro", "uuid": "rdflow-uuid-pro"}})
+	// A pro account signs in here, though not to the console, and gets
+	// nothing of the inventory (#1369)
+	licence := f.signIn("pro-sign-in", "e2e_pro", pw, "rdflow-licence", "rdflow-uuid-licence")
+	f.call("pro-current-user", request{path: "/api/currentUser", token: licence})
+	f.call("pro-peers", request{path: "/api/peers", token: licence})
+	f.call("pro-device-groups", request{path: "/api/device-group", token: licence})
+	f.call("pro-peer-key", request{path: "/api/peer-key/900100001", token: licence})
+	f.call("pro-logout", request{method: "POST", path: "/api/logout", token: licence})
+
+	// An account that becomes pro loses the tokens it had
 	pro := f.signIn("pro-to-be-sign-in", proUser, flowPassword, "rdflow-pro", "rdflow-uuid-pro")
 	if a := admin.Do(jsonRequest(t, http.MethodPatch, "/api/users/"+proID, map[string]any{"role": "pro"})); a.Status != http.StatusOK {
 		t.Fatalf("make %s a pro account: status %d", proUser, a.Status)
 	}
-	f.call("pro-current-user", request{path: "/api/currentUser", token: pro})
+	f.call("former-operator-current-user", request{path: "/api/currentUser", token: pro})
 
 	// The same client signs in again: its first token is gone.
 	viewer2 := f.signIn("viewer-sign-in-again", "e2e_viewer", pw, "rdflow-viewer", "rdflow-uuid-viewer")

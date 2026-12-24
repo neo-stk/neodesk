@@ -166,7 +166,7 @@ jobs:
           console=$(part '^(neodesk-server/|web-ui/|\.github/(test-stack|actions/browsers)/)' server)
           # The recorded answers hold nothing of the web app
           contract=$(part '^(neodesk-server/|\.github/test-stack/)' server)
-          if has '^neodesk-server/console/(contract/|routes/auth/(flow_test\.go|testdata/flow\.json)$)'; then contract=true; fi
+          if has '^neodesk-server/console/(contract/|routes/(auth|rustdeskapi)/(flow_test\.go|testdata/flow\.json)$)'; then contract=true; fi
           # Live Wazuh tests depend on the client and routes, the shared
           # delivery, audit, address guard and secret code, the alert
           # engine's wiring of Wazuh alerts (rules, tickets, the source on
@@ -861,7 +861,9 @@ jobs:
   # cases' time, needs none of that and runs on an instance of its own,
   # after the short matrix. The sign-in flow (console/routes/auth,
   # flow_test.go) goes through two-factor sign-in, recovery codes, a password
-  # change and the lockout, on a third instance.
+  # change and the lockout, on a third instance; the RustDesk client's flow
+  # (console/routes/rustdeskapi, flow_test.go) speaks the client API on a
+  # fourth.
   contract:
     needs: [changes, build]
     if: needs.changes.outputs.contract == 'true'
@@ -874,11 +876,12 @@ jobs:
         part:
           - name: cases
             runs: [{ layer: cases, run: '^TestCases$', skip: '^TestCases$/^ws-remote$' }]
-          - name: matrix, ws-remote and sign-in
+          - name: matrix, ws-remote and sign-ins
             runs:
               - { layer: matrix, run: '^(TestMatrix|TestEveryRouteIsCovered)$' }
               - { layer: remote, run: '^TestCases$/^ws-remote$' }
               - { layer: signin, run: '^TestSignInFlow$', tags: authflow, package: ../routes/auth }
+              - { layer: client, run: '^TestClientAPIFlow$', tags: rdflow, package: ../routes/rustdeskapi }
     env:
       CGO_ENABLED: '0'
       # What contract.sh sets: uncovered routes are listed, not failed
