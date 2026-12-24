@@ -217,12 +217,15 @@ const sessionCounts = `(unattended <> '' OR (device_conn_id = '' AND NOT EXISTS 
 
 // sessionDueSQL finds the sessions with an event to send: a start whose
 // session settled or ended, an end; and the attempts that ended without
-// being let in, which leave the feed. Its arguments are the times of
-// SessionSettle and SessionLate and the limit. Its first condition is the one of the
+// being let in, which leave the feed. An attempt that ended without a word
+// from the device waits SessionSettle for its report: a short connection is
+// over sooner, and one that a later attempt seems to replace can be a
+// connection of its own (db.ApplyConnectionReport). Its arguments are the
+// times of SessionSettle twice and SessionLate and the limit. Its first condition is the one of the
 // partial index idx_peer_conn_sess_due and its order the index's, so it
 // only reads what waits, oldest first.
 const sessionDueSQL = `SELECT ` + sessionColumns + `, CASE WHEN ` + sessionCounts + ` THEN 1 ELSE 0 END FROM peer_connection_sessions
-	WHERE reported < 2 AND ((reported = 0 AND (ended_at IS NOT NULL OR started_at <= ?)
+	WHERE reported < 2 AND ((reported = 0 AND (ended_at IS NULL OR device_conn_id <> '' OR unattended <> '' OR ended_at <= ?) AND (ended_at IS NOT NULL OR started_at <= ?)
 			AND (` + sessionCounts + ` OR (ended_at IS NOT NULL AND (end_reason = '` + db.SessionEndClosed + `' OR ended_at <= ?))))
 		OR (reported = 1 AND ended_at IS NOT NULL))
 	ORDER BY reported, started_at LIMIT ?`
@@ -231,7 +234,7 @@ const sessionDueSQL = `SELECT ` + sessionColumns + `, CASE WHEN ` + sessionCount
 // and returns how many sessions it went through.
 func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 	ago := func(d time.Duration) any { return db.SessionStamp(s.o.DB.IsPostgres(), s.o.Now().Add(-d)) }
-	rows, err := s.o.DB.Query(ctx, sessionDueSQL, ago(SessionSettle), ago(SessionLate), sessionBatch)
+	rows, err := s.o.DB.Query(ctx, sessionDueSQL, ago(SessionSettle), ago(SessionSettle), ago(SessionLate), sessionBatch)
 	if err != nil {
 		if missingTable(err) {
 			return 0, nil // the signal server hasn't run on this database
