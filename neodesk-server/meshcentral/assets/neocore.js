@@ -405,34 +405,22 @@ function onTunnelControlData(data, ws) {
     }
 }
 
+// The pseudo console of Windows, in a process of its own: closing one can
+// hang the process. The agent brings no module for terminals on Windows; one
+// named win-virtual-terminal has to come with this core.
 function spawnWinTerminal(ws, protocol, cols, rows) {
+    var vt;
+    try {
+        vt = require('win-virtual-terminal');
+    } catch (ex) {
+        throw 'The terminal does not work on Windows computers with a MeshCentral agent yet. Run command and Files do.';
+    }
+    if (!vt.supported) throw 'The terminal needs Windows 10 version 1809, Windows Server 2019 or later.';
     var powerShell = protocol === 6 || protocol === 9;
-    var wt = require('win-terminal');
-    if (powerShell && (!wt.PowerShellCapable || !wt.PowerShellCapable())) {
-        ws.write(ctrlMsg('console', { msg: 'PowerShell is not supported on this Windows version', msgid: 2 }));
-        ws.end();
-        return false;
-    }
-    var method = powerShell ? 'StartPowerShell' : 'Start';
-    var pseudoConsole = false;
-    try { pseudoConsole = require('win-virtual-terminal').supported; } catch (ex) { /* an older agent */ }
-    if (pseudoConsole) {
-        startPseudoConsole(ws, method, cols, rows);
-    } else {
-        // Windows 7 and 8
-        ws.httprequest._term = wt[method](cols, rows);
-        ws.httprequest._term.pipe(ws, { dataTypeSkip: 1 });
-        ws.pipe(ws.httprequest._term, { dataTypeSkip: 1, end: false });
-    }
-    return true;
-}
-
-// The pseudo console of Windows 10 and later, in a process of its own as
-// MeshCentral's core runs it: closing one can hang the process.
-function startPseudoConsole(ws, method, cols, rows) {
+    if (powerShell && !vt.PowerShellCapable()) throw 'PowerShell is not installed on this computer.';
     var dispatcher = require('win-dispatcher').dispatch({
         modules: [{ name: 'win-virtual-terminal', script: getJSModule('win-virtual-terminal') }],
-        launch: { module: 'win-virtual-terminal', method: method, args: [cols, rows] }
+        launch: { module: 'win-virtual-terminal', method: powerShell ? 'StartPowerShell' : 'Start', args: [cols, rows] }
     });
     ws.httprequest._dispatcher = dispatcher;
     dispatcher.tunnel = ws;
@@ -492,7 +480,7 @@ function startTerminalTunnel(ws, protocol) {
         var cols = 120, rows = 40;
         if (process.platform === 'win32') {
             try {
-                if (!spawnWinTerminal(ws, protocol, cols, rows)) return;
+                spawnWinTerminal(ws, protocol, cols, rows);
             } catch (ex) {
                 ws.write(ctrlMsg('console', { msg: ex.toString(), msgid: 2 }));
                 ws.end();
