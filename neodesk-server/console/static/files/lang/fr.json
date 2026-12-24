@@ -13121,7 +13121,12 @@
     "wait_backoff": "Attend après une installation échouée, jusqu'au {time}.",
     "wait_offline": "Attend que l'appareil soit en ligne.",
     "wait_slots": "Attend une place libre : 50 tâches d'agent s'exécutent à la fois.",
-    "confirm_uncounted": "{scope}. {reason} La modification s'applique dès que c'est résolu."
+    "confirm_uncounted": "{scope}. {reason} La modification s'applique dès que c'est résolu.",
+    "state_former": "Géré par un serveur NeoDesk auquel cet appareil était rattaché auparavant",
+    "action_takeover": "Reprendre l'agent",
+    "confirm_takeover_title": "Reprendre l'agent Wazuh ?",
+    "confirm_takeover": "L'appareil garde l'agent et le connecte à Wazuh via {connection}. Il n'envoie plus rien à son ancien gestionnaire. L'appareil prend la tâche dans la journée.",
+    "confirm_remove_former": "L'appareil désinstalle l'agent avec sa configuration. Un agent installé par quelqu'un d'autre reste, sans la partie de NeoDesk. Le Wazuh de l'ancien serveur garde son entrée jusqu'à ce que quelqu'un l'y supprime."
   },
   "wazuh_state": {
     "apply_filters": "Appliquer les filtres",

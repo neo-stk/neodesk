@@ -13123,7 +13123,12 @@
     "wait_backoff": "Odottaa epäonnistuneen asennuksen jälkeen {time} asti.",
     "wait_offline": "Odottaa, että laite tulee verkkoon.",
     "wait_slots": "Odottaa vapaata paikkaa: 50 agenttitehtävää on käynnissä kerrallaan.",
-    "confirm_uncounted": "{scope}. {reason} Muutos tulee voimaan, kun tämä on korjattu."
+    "confirm_uncounted": "{scope}. {reason} Muutos tulee voimaan, kun tämä on korjattu.",
+    "state_former": "Hallinnassa NeoDesk-palvelimella, jolla tämä laite oli aiemmin",
+    "action_takeover": "Ota agentti hallintaan",
+    "confirm_takeover_title": "Otetaanko Wazuh-agentti hallintaan?",
+    "confirm_takeover": "Laite pitää agentin ja yhdistää sen Wazuhiin yhteyden {connection} kautta. Se ei enää raportoi aiemmalle hallintapalvelimelleen. Laite ottaa tehtävän vastaan vuorokauden sisällä.",
+    "confirm_remove_former": "Laite poistaa agentin asennuksen asetuksineen. Jonkun muun asentama agentti jää ilman NeoDeskin osaa. Aiemman palvelimen Wazuhissa merkintä säilyy, kunnes joku poistaa sen sieltä."
   },
   "wazuh_state": {
     "apply_filters": "Käytä suodattimia",

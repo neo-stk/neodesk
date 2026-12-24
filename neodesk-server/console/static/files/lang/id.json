@@ -13123,7 +13123,12 @@
     "wait_backoff": "Menunggu setelah pemasangan gagal, sampai {time}.",
     "wait_offline": "Menunggu perangkat online.",
     "wait_slots": "Menunggu slot kosong: 50 tugas agen berjalan sekaligus.",
-    "confirm_uncounted": "{scope}. {reason} Perubahan berlaku setelah hal itu teratasi."
+    "confirm_uncounted": "{scope}. {reason} Perubahan berlaku setelah hal itu teratasi.",
+    "state_former": "Dikelola oleh server NeoDesk tempat perangkat ini berada sebelumnya",
+    "action_takeover": "Ambil alih agen",
+    "confirm_takeover_title": "Ambil alih agen Wazuh?",
+    "confirm_takeover": "Perangkat mempertahankan agen dan menghubungkannya ke Wazuh melalui {connection}. Agen berhenti melapor ke manajer sebelumnya. Perangkat mengambil tugas dalam sehari.",
+    "confirm_remove_former": "Perangkat mencopot agen beserta konfigurasinya. Agen yang dipasang orang lain tetap ada, tanpa bagian NeoDesk. Di Wazuh server sebelumnya, entrinya tetap ada sampai seseorang menghapusnya di sana."
   },
   "wazuh_state": {
     "apply_filters": "Terapkan filter",

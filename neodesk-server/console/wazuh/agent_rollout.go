@@ -188,6 +188,7 @@ var rolloutTables = []struct{ sqlite, postgres string }{
 			updated_ms INTEGER NOT NULL,
 			action TEXT NOT NULL DEFAULT 'ensure',
 			wave INTEGER NOT NULL DEFAULT 0,
+			took_over INTEGER NOT NULL DEFAULT 0,
 			PRIMARY KEY (connection_id, device_id)
 		)`,
 		`CREATE TABLE IF NOT EXISTS wazuh_agent_jobs (
@@ -214,6 +215,7 @@ var rolloutTables = []struct{ sqlite, postgres string }{
 			updated_ms BIGINT NOT NULL,
 			action TEXT NOT NULL DEFAULT 'ensure',
 			wave BIGINT NOT NULL DEFAULT 0,
+			took_over INTEGER NOT NULL DEFAULT 0,
 			PRIMARY KEY (connection_id, device_id)
 		)`},
 	{`CREATE INDEX IF NOT EXISTS idx_wazuh_agent_jobs_run ON wazuh_agent_jobs(run_id)`,
@@ -324,6 +326,7 @@ func ensureRollout(ctx context.Context, db *store.DB) error {
 	for _, c := range []struct{ name, def string }{
 		{"action", "TEXT NOT NULL DEFAULT 'ensure'"},
 		{"wave", "BIGINT NOT NULL DEFAULT 0"},
+		{"took_over", "INTEGER NOT NULL DEFAULT 0"},
 	} {
 		if err := ensureColumn(ctx, db, "wazuh_agent_jobs", c.name, c.def); err != nil {
 			return err
@@ -421,6 +424,9 @@ type AgentJobView struct {
 	// AgentsSync is whether the connection's agents sync is on: without
 	// it install, manage and upgrade are refused (agents_sync_off)
 	AgentsSync bool `json:"agents_sync"`
+	// FormerServer: the device runs an agent that a NeoDesk server it was
+	// on before manages. Install takes it over, remove takes it away
+	FormerServer bool `json:"former_server,omitempty"`
 }
 
 // DeviceRollout is a device's state in a rollout: Reason says why it is
@@ -506,6 +512,8 @@ type agentJobJSON struct {
 	// SCAPolicy is the NeoDesk client's policy the device places, nil for
 	// none: a device that has one then removes it
 	SCAPolicy *ClientPolicy `json:"sca_policy,omitempty"`
+	// TakeOver: the agent that is there is a former server's (formerAgent)
+	TakeOver bool `json:"take_over,omitempty"`
 }
 
 type agentManager struct {
@@ -612,18 +620,21 @@ type jobRow struct {
 	// queued it, 0 for one a person asked for
 	Action string
 	Wave   int64
+	// TookOver: the job is for an agent a former NeoDesk server of the
+	// device manages (formerAgent)
+	TookOver bool
 }
 
 const jobColumns = `connection_id, device_id, COALESCE(org_id, ''), device_key, signing_fp, conn_gen, ref, state, code, message, agent_id,
-	agent_name, registered_ms, manager, fresh, version, task_id, run_id, requested_by, requested_ms, updated_ms, action, wave`
+	agent_name, registered_ms, manager, fresh, version, task_id, run_id, requested_by, requested_ms, updated_ms, action, wave, took_over`
 
 func scanJob(row scanner) (*jobRow, error) {
 	var j jobRow
-	var fresh int
+	var fresh, tookOver int
 	err := row.Scan(&j.ConnectionID, &j.DeviceID, &j.OrgID, &j.DeviceKey, &j.SigningFP, &j.ConnGen, &j.Ref, &j.State, &j.Code, &j.Message,
 		&j.AgentID, &j.AgentName, &j.RegisteredMS, &j.Manager, &fresh, &j.Version, &j.TaskID, &j.RunID, &j.RequestedBy, &j.RequestedMS, &j.UpdatedMS,
-		&j.Action, &j.Wave)
-	j.Fresh = fresh != 0
+		&j.Action, &j.Wave, &tookOver)
+	j.Fresh, j.TookOver = fresh != 0, tookOver != 0
 	return &j, err
 }
 
@@ -691,10 +702,18 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 	if rep, at, ok := s.deviceReportAt(ctx, d.ID); ok && rep.Installed && !rep.Managed && at.After(s.lastInstallEnd(ctx, c.ID, d.ID)) {
 		return nil, ErrAgentNotManaged
 	}
+	// An agent a former server of the device manages is taken over
+	former, err := s.formerAgent(ctx, d.ID)
+	if err != nil {
+		return nil, err
+	}
+	if former != "" && !s.fleet.CapableOf(d.ID, WazuhTakeOverCapability) {
+		return nil, ErrClientTooOld
+	}
 	// Nor does it replace an agent another connection manages on the
 	// device (a device of two organizations, W98): the device reports an
 	// agent NeoDesk registered or took over through another connection
-	if rep, _, ok := s.deviceReportAt(ctx, d.ID); ok && rep.Installed && rep.Managed && rep.AgentID != "" {
+	if rep, _, ok := s.deviceReportAt(ctx, d.ID); former == "" && ok && rep.Installed && rep.Managed && rep.AgentID != "" {
 		var n int
 		if err := s.o.DB.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM wazuh_registrations WHERE device_id = ? AND agent_id = ? AND connection_id <> ?)
 			+ (SELECT COUNT(*) FROM wazuh_adoptions WHERE device_id = ? AND agent_id = ? AND connection_id <> ?)`,
@@ -727,7 +746,7 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 	now := s.o.Now()
 	nowMS := now.UnixMilli()
 	j := &jobRow{ConnectionID: c.ID, DeviceID: d.ID, OrgID: d.OrgID, DeviceKey: d.Key, SigningFP: signing, ConnGen: c.InventoryGen,
-		Ref: ref, State: jobReserved, RequestedBy: req.Account, RequestedMS: nowMS, UpdatedMS: nowMS, Action: "ensure", Wave: req.Wave}
+		Ref: ref, State: jobReserved, RequestedBy: req.Account, RequestedMS: nowMS, UpdatedMS: nowMS, Action: "ensure", Wave: req.Wave, TookOver: former != ""}
 	if err := s.reserveJob(ctx, j, now); err != nil {
 		return nil, err
 	}
@@ -786,7 +805,7 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 	}
 	job := agentJobJSON{V: 1, Do: "ensure", Connection: c.ID, Ref: ref,
 		Manager:  agentManager{Address: address, Port: port, Protocol: "tcp", Version: v.String()},
-		Packages: packages, Labels: map[string]string{"neodesk.device_id": d.ID}, AuditFile: true}
+		Packages: packages, Labels: map[string]string{"neodesk.device_id": d.ID}, AuditFile: true, TakeOver: former != ""}
 	if u := strings.TrimRight(req.PublicURL, "/"); strings.HasPrefix(u, "https://") {
 		job.Labels["neodesk.url"] = labelValue(u + "/devices?open=" + d.ID)
 	}
@@ -882,9 +901,9 @@ func (s *Service) reserveJob(ctx context.Context, j *jobRow, now time.Time) erro
 			j.Action = "ensure"
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO wazuh_agent_jobs (connection_id, device_id, org_id, device_key, signing_fp, conn_gen, ref, state,
-			requested_by, requested_ms, updated_ms, action, wave) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			requested_by, requested_ms, updated_ms, action, wave, took_over) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			j.ConnectionID, j.DeviceID, nullable(j.OrgID), j.DeviceKey, j.SigningFP, j.ConnGen, j.Ref, j.State, j.RequestedBy, j.RequestedMS, j.UpdatedMS,
-			j.Action, j.Wave)
+			j.Action, j.Wave, boolInt(j.TookOver))
 		if err != nil && isUniqueViolation(err) {
 			return ErrAgentJobBusy
 		}
@@ -1593,8 +1612,9 @@ type agentResult struct {
 	Output  string   `json:"output"`
 	Changes []string `json:"changes"`
 	Report  struct {
-		// Installed is nil when the report doesn't say
+		// Installed and Managed are nil when the report doesn't say
 		Installed *bool  `json:"installed"`
+		Managed   *bool  `json:"managed"`
 		AgentID   string `json:"agent_id"`
 		KeyFP     string `json:"key_fp"`
 		Version   string `json:"version"`
@@ -1836,6 +1856,10 @@ func (s *Service) DeviceAgentStates(ctx context.Context, deviceID string) ([]Age
 // manage is unmanaged.
 func (s *Service) agentStates(ctx context.Context, deviceID string, conns map[string]*Connection) ([]AgentJobView, error) {
 	out := []AgentJobView{}
+	former, err := s.formerAgent(ctx, deviceID)
+	if err != nil {
+		return nil, err
+	}
 	for _, c := range sortedConnections(conns) {
 		v := AgentJobView{ConnectionID: c.ID, ConnectionName: c.Name, State: AgentMissing, AgentsSync: c.Sync.Agents}
 		j, err := loadJob(ctx, s.o.DB, c.ID, deviceID)
@@ -1897,6 +1921,10 @@ func (s *Service) agentStates(ctx context.Context, deviceID string, conns map[st
 					v.State = AgentDisconnected
 				}
 			}
+		}
+		switch v.State {
+		case AgentMissing, AgentFailed, AgentRemoved:
+			v.FormerServer = former != ""
 		}
 		if v.Upgrade, err = deviceUpgrade(ctx, s.o.DB, c.ID, deviceID, v.AgentID); err != nil {
 			return nil, err

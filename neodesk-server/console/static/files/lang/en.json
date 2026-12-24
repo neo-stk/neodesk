@@ -13117,7 +13117,12 @@
         "wait_backoff": "Waits after a failed install, until {time}.",
         "wait_offline": "Waits for the device to come online.",
         "wait_slots": "Waits for a free slot: 50 agent jobs run at a time.",
-        "confirm_uncounted": "{scope}. {reason} The change applies once that is fixed."
+        "confirm_uncounted": "{scope}. {reason} The change applies once that is fixed.",
+        "state_former": "Managed by a NeoDesk server this device was on before",
+        "action_takeover": "Take over agent",
+        "confirm_takeover_title": "Take over the Wazuh agent?",
+        "confirm_takeover": "The device keeps the agent and connects it to Wazuh through {connection}. It stops reporting to its former manager. The device takes the task within a day.",
+        "confirm_remove_former": "The device uninstalls the agent with its configuration. An agent someone else installed stays, without NeoDesk's part. The former server's Wazuh keeps its entry until someone deletes it there."
     },
     "wazuh_state": {
         "apply_filters": "Apply filters",

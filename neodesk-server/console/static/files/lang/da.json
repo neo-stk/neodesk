@@ -13123,7 +13123,12 @@
     "wait_backoff": "Venter efter en mislykket installation, indtil {time}.",
     "wait_offline": "Venter på, at enheden kommer online.",
     "wait_slots": "Venter på en ledig plads: 50 agentjob kører ad gangen.",
-    "confirm_uncounted": "{scope}. {reason} Ændringen gælder, når det er løst."
+    "confirm_uncounted": "{scope}. {reason} Ændringen gælder, når det er løst.",
+    "state_former": "Administreres af en NeoDesk-server, som enheden hørte til før",
+    "action_takeover": "Overtag agent",
+    "confirm_takeover_title": "Overtage Wazuh-agenten?",
+    "confirm_takeover": "Enheden beholder agenten og forbinder den til Wazuh via {connection}. Den rapporterer ikke længere til sin tidligere manager. Enheden modtager opgaven inden for et døgn.",
+    "confirm_remove_former": "Enheden afinstallerer agenten med dens konfiguration. En agent, som en anden har installeret, bliver uden NeoDesks del. I den tidligere servers Wazuh står den, indtil nogen sletter den der."
   },
   "wazuh_state": {
     "apply_filters": "Anvend filtre",

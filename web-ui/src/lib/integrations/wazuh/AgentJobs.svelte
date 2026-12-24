@@ -39,10 +39,16 @@
 		return w ? t(w.key, { time: w.at ? formatDateTime(w.at) : '' }) : '';
 	}
 
+	/** An install over a former server's agent is called what it is */
+	const named = (s: AgentJobState, action: AgentAction) =>
+		s.former_server && action === 'install' ? 'takeover' : action;
+
 	async function act(s: AgentJobState, action: AgentAction) {
+		const name = named(s, action);
+		const message = s.former_server && action === 'remove' ? 'remove_former' : name;
 		const ok = await confirm({
-			title: t(`wazuh_rollout.confirm_${action}_title`),
-			message: t(`wazuh_rollout.confirm_${action}`, { connection: s.connection_name }),
+			title: t(`wazuh_rollout.confirm_${name}_title`),
+			message: t(`wazuh_rollout.confirm_${message}`, { connection: s.connection_name }),
 			items:
 				action === 'manage'
 					? [
@@ -52,7 +58,7 @@
 						]
 					: undefined,
 			after: action === 'manage' ? t('wazuh_rollout.manage_after') : undefined,
-			confirmLabel: t(`wazuh_rollout.action_${action}`),
+			confirmLabel: t(`wazuh_rollout.action_${name}`),
 			danger: action === 'remove'
 		});
 		if (!ok) return;
@@ -75,9 +81,9 @@
 	<section class="agent-job" aria-label={t('wazuh_rollout.agent_on', { connection: s.connection_name })}>
 		<h3>{t('wazuh_rollout.agent_on', { connection: s.connection_name })}</h3>
 		<p class="state">
-			{t(`wazuh_rollout.state_${s.state}`)}{#if s.version && s.state !== 'missing'}<span class="note"
-					>{s.version}</span
-				>{/if}
+			{t(
+				`wazuh_rollout.state_${s.former_server && s.state === 'missing' ? 'former' : s.state}`
+			)}{#if s.version && s.state !== 'missing'}<span class="note">{s.version}</span>{/if}
 		</p>
 		{#if why}<p class="note">{why}</p>{/if}
 		{#if s.upgrade}
@@ -104,7 +110,7 @@
 						variant={action === 'remove' ? 'danger' : undefined}
 						disabled={!!busy || needsAgentsSync(s, action)}
 						busy={busy === `${s.connection_id}:${action}`}
-						onclick={() => act(s, action)}>{t(`wazuh_rollout.action_${action}`)}</Button
+						onclick={() => act(s, action)}>{t(`wazuh_rollout.action_${named(s, action)}`)}</Button
 					>
 				{/each}
 			</div>
