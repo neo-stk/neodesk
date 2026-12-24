@@ -201,16 +201,51 @@ func TestRelayPipes(t *testing.T) {
 		send(agent, "early")
 		viewer := dial("browser=1&p=" + p + "&id=" + id + "&auth=" + w.cookie(t, "nodeA"))
 		signal := RelayConnectSignal(false)
-		if p == "2" {
-			expect(viewer, signal, signal)
-		} else {
-			expect(viewer, signal)
-		}
+		expect(viewer, signal)
 		expect(agent, signal)
 		expect(viewer, "early")
 		send(agent, "from agent")
 		expect(viewer, "from agent")
 		send(viewer, "from viewer")
 		expect(agent, "from viewer")
+	}
+}
+
+// TestDesktopViewerBeforeItsAgent: a viewer names its protocol once, on the
+// connect signal. It comes before the agent as a rule, so the signal waits
+// for the agent, or the message is lost and the desktop never starts
+// (neodesk#1333).
+func TestDesktopViewerBeforeItsAgent(t *testing.T) {
+	w := newRelayWorld(t, time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	id := w.tunnel(t, relayProtocolKVM)
+	dial := func(query string) *websocket.Conn {
+		c, _, err := websocket.Dial(ctx, w.url+"?p=2&id="+id+"&"+query+w.cookie(t, "nodeA"), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.CloseNow() })
+		return c
+	}
+	viewer := dial("browser=1&auth=")
+	started := make(chan error, 1)
+	go func() {
+		_, _, err := viewer.Read(ctx)
+		if err == nil {
+			err = viewer.Write(ctx, websocket.MessageText, []byte("2"))
+		}
+		started <- err
+	}()
+	w.handlers(t, 1, time.Second, "a viewer alone")
+	time.Sleep(200 * time.Millisecond)
+	agent := dial("rauth=")
+	if err := <-started; err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{RelayConnectSignal(false), "2"} {
+		if _, data, err := agent.Read(ctx); err != nil || string(data) != want {
+			t.Fatalf("the agent got %q %v, want %q", data, err, want)
+		}
 	}
 }

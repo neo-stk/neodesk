@@ -77,9 +77,13 @@ func (h *relayHub) attach(peer *relayPeer) bool {
 	}
 	if peer.browser {
 		h.viewers = append(h.viewers, peer)
-		sig := RelayConnectSignal(h.recorder != nil)
-		peer.ws.Write(peer.ctx, websocket.MessageText, []byte(sig))
-		if !h.started && h.agent != nil {
+		// A viewer names its protocol as soon as it reads the signal, and
+		// only once: without the agent that message would be lost and the
+		// desktop never start. The first viewers get it with the agent.
+		if h.started {
+			sig := RelayConnectSignal(h.recorder != nil)
+			peer.ws.Write(peer.ctx, websocket.MessageText, []byte(sig))
+		} else if h.agent != nil {
 			h.startPipingLocked()
 		}
 		go h.readViewer(peer)
