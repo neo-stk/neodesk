@@ -133,13 +133,14 @@ func (r *packRun) loadOnCluster() {
 	} else {
 		r.add(PackStage{ID: PackStageLoad, State: StateWarning, Message: "Not every worker has the files yet. Wait until Wazuh has synchronized them before you reload or restart a node."})
 	}
-	how := "Run " + RestartCommand + " on every node"
+	how, sees := "Run "+RestartCommand+" on every node", "NeoDesk sees by itself when a node has restarted."
 	if r.cl.CanReload(r.info.Version) {
 		how = "Reload analysisd on every node (PUT /cluster/analysisd/reload as a Wazuh administrator), or run " + RestartCommand + " there"
+		sees = "NeoDesk sees by itself when a node has restarted or reloaded. A worker reloads a few seconds after Wazuh took the request."
 	}
 	r.out.restartNeeded = true
 	r.add(PackStage{ID: PackStageLoad, State: StateWaiting, Message: how +
-		". Until then each node runs the rules of before. NeoDesk sees a restart by itself. A worker reloads some seconds after Wazuh took the request, and Wazuh doesn't report whether it worked, so wait a little and then confirm a reload on this page."})
+		". Until then each node runs the rules of before. " + sees})
 }
 
 // nodesStarted reads when analysisd started on each node. A node that

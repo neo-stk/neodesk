@@ -395,6 +395,10 @@ func TestThePackOnACluster(t *testing.T) {
 			if reloads, _ := m.counts(); reloads != 0 {
 				t.Errorf("%d reloads on a cluster", reloads)
 			}
+			// Wazuh reloads its rules from 4.13 only
+			if last := run.Stages[len(run.Stages)-1].Message; strings.Contains(last, "reload") != (version == "4.14.11") {
+				t.Errorf("on %s: %s", version, last)
+			}
 			// The worker didn't have the files in time: a start proves nothing
 			m.workerStarted, m.started = time.Now().Add(time.Hour), time.Now().Add(time.Hour)
 			st, err := s.PackStatus(t.Context(), c.ID, false)
