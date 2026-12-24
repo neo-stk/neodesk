@@ -356,6 +356,7 @@ func (s *Server) writeHeartbeatResponse(w http.ResponseWriter, deviceID string, 
 		delete(publicResp, "companion_update")
 		delete(publicResp, "telemetry_commands")
 		delete(publicResp, "response_state")
+		delete(publicResp, "packet_key_wanted")
 		writeJSON(w, http.StatusOK, publicResp)
 		return
 	}

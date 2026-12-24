@@ -896,7 +896,7 @@ func (s *Server) devicePasswordPush(deviceID string) map[string]any {
 		packet.Salt, packet.H1 = row.Salt, base64.StdEncoding.EncodeToString(h1)
 		clear(h1)
 	}
-	sealed, err := devicevault.SealPassword(peer.PK, packet, nil)
+	push, err := s.sealPassword(peer.PK, packet)
 	packet.H1 = ""
 	if err != nil {
 		log.Printf("[device-password] seal for %s: %v", deviceID, err)
@@ -905,7 +905,7 @@ func (s *Server) devicePasswordPush(deviceID string) map[string]any {
 	if err := s.db.MarkDevicePasswordDelivered(deviceID, row.Serial, now.Format(time.RFC3339)); err != nil {
 		log.Printf("[device-password] mark %s delivered: %v", deviceID, err)
 	}
-	return map[string]any{"packet": base64.StdEncoding.EncodeToString(sealed)}
+	return push
 }
 
 // devicePasswordReport is what a device reports in its verified heartbeat.

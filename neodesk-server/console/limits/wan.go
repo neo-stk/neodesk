@@ -197,6 +197,26 @@ var wanBodyLimits = map[string]int64{
 
 const wanDefaultBodyLimit = 1024
 
+// sealedLimit is the limit of a request in an envelope whose content may have
+// limit bytes (docs/hybrid-encryption.md, Sizes): in base64 a third more, and
+// the two keys and the signature beside it.
+func sealedLimit(limit int64) int64 { return (limit*4+2)/3 + 4096 }
+
+// bodyLimit is the limit of a body for path without an envelope.
+func bodyLimit(path string) int64 {
+	if _, book := wanAddressBookPath(path); book {
+		return wanAddressBookBodyLimit
+	}
+	if limit, ok := wanBodyLimits[path]; ok {
+		return limit
+	}
+	return wanDefaultBodyLimit
+}
+
+// SealedBody is the most bytes a request for path may have in an envelope. It
+// is the same on every port that takes sealed requests.
+func SealedBody(path string) int64 { return sealedLimit(bodyLimit(path)) }
+
 // largeBodies bounds the heartbeats above heartbeatsize.Plain that are in
 // memory at once. Whoever sends one proves nothing before it was read whole
 // and its signature checked, so an address gets wanLargePerAddress of the
@@ -373,12 +393,14 @@ type wanMessage struct {
 //     (wanDeviceKey) with a ceiling of 6000 per address over all devices,
 //     else 60 per address; per address 180 for the sign-in poll (GET
 //     /api/oidc/auth-query), 3000 for GET of Companion update files
-//     (wanCompanionUpdates, outside the 60), 5 for /api/login and
+//     (wanCompanionUpdates, outside the 60), 600 for GET
+//     /api/telemetry/key (also outside the 60), 5 for /api/login and
 //     /api/logout; 20 for POST under /api/audit/, per device where the
 //     post names one, else per address.
 //  6. POST needs the media type application/json (any letter case) in
 //     its Content-Type, or it gets 415; a recording upload carries bytes.
-//  7. The body limit: 1024 bytes, or the path's own. A heartbeat with an
+//  7. The body limit: 1024 bytes, or the path's own, and for a request in an
+//     envelope what its content needs (sealedLimit). A heartbeat with an
 //     envelope may have heartbeatsize.Sealed bytes; those above
 //     heartbeatsize.Plain are read after the limiters, and a few at once
 //     (largeBodies), or the request gets 503. A larger body gets
@@ -417,14 +439,21 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 	isCompanionUpdate := func(r *http.Request) bool {
 		return r.Method == http.MethodGet && strings.HasPrefix(httpx.RawPath(r), companionUpdatePrefix)
 	}
+	// Without the server's key an app seals nothing, so its fetch doesn't
+	// compete with what else goes on behind the address
+	isKeyFetch := func(r *http.Request) bool {
+		return r.Method == http.MethodGet && httpx.RawPath(r) == telemetryKeyPath
+	}
 	device := func(r *http.Request) string {
 		named, _ := r.Context().Value(wanDevice{}).(string)
 		return named
 	}
 	global := New(Config{Name: "wanGlobalLimiter", WindowMs: minute, Max: 60, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
 		Skip: func(r *http.Request, _ string) bool {
-			return isSignInPoll(r) || isCompanionUpdate(r) || device(r) != ""
+			return isSignInPoll(r) || isCompanionUpdate(r) || isKeyFetch(r) || device(r) != ""
 		}})
+	keyFetches := New(Config{Name: "wanTelemetryKeyLimiter", WindowMs: minute, Max: TelemetryKeysPerAddress, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
+		Skip: func(r *http.Request, _ string) bool { return !isKeyFetch(r) || device(r) != "" }})
 	companionUpdates := New(Config{Name: "wanCompanionUpdateLimiter", WindowMs: minute, Max: wanCompanionUpdates, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
 		Skip: func(r *http.Request, _ string) bool { return !isCompanionUpdate(r) || device(r) != "" }})
 	ceiling := New(Config{Name: "wanAddressCeiling", WindowMs: minute, Max: wanAddressCeiling, Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now,
@@ -462,12 +491,9 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 				w.WriteHeader(status)
 				return
 			}
-			limit, ok := wanBodyLimits[p]
-			if _, book := wanAddressBookPath(p); book {
-				limit, ok = wanAddressBookBodyLimit, true
-			}
-			if !ok {
-				limit = wanDefaultBodyLimit
+			limit := bodyLimit(p)
+			if p != "/api/heartbeat" && r.Header.Get("X-NeoDesk-Envelope") == "1" {
+				limit = sealedLimit(limit)
 			}
 			// A body that names the device is read before the limiters
 			// count; its errors are answered after them, as for any body
@@ -493,7 +519,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			if named != "" {
 				r = r.WithContext(context.WithValue(r.Context(), wanDevice{}, named))
 			}
-			for _, l := range []*Limiter{global, companionUpdates, ceiling, perDevice, addressBook, signInPoll, audit, login} {
+			for _, l := range []*Limiter{global, companionUpdates, keyFetches, ceiling, perDevice, addressBook, signInPoll, audit, login} {
 				if !l.allow(w, r, p) {
 					return
 				}

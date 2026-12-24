@@ -1,6 +1,7 @@
 package telemetrykeys
 
 import (
+	"bytes"
 	"encoding/base64"
 	"errors"
 	"strings"
@@ -70,9 +71,15 @@ type clock struct{ at time.Time }
 
 func (c *clock) add(d time.Duration) { c.at = c.at.Add(d) }
 
+func ringAt(store Store, vault Sealer, c *clock) *Ring {
+	r := newRing(store, vault)
+	r.now = func() time.Time { return c.at }
+	return r
+}
+
 func open(t *testing.T, store Store, vault Sealer, c *clock) *Ring {
 	t.Helper()
-	r := &Ring{store: store, sealer: vault, now: func() time.Time { return c.at }, keys: map[string]Key{}}
+	r := ringAt(store, vault, c)
 	if err := r.Refresh(); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +154,7 @@ func TestStartThatStopsHalfwayThroughTheMove(t *testing.T) {
 			}
 			return nil
 		}
-		r := &Ring{store: store, sealer: vault, now: func() time.Time { return c.at }, keys: map[string]Key{}}
+		r := ringAt(store, vault, c)
 		if err := r.Refresh(); err == nil {
 			t.Fatalf("%s: the failed write went unnoticed", stopAt)
 		}
@@ -207,7 +214,7 @@ func TestInstancesAgreeOnTheKeys(t *testing.T) {
 		}
 	}
 	each(func(i int) error {
-		rings[i] = &Ring{store: store, sealer: vault, now: func() time.Time { return c.at }, keys: map[string]Key{}}
+		rings[i] = ringAt(store, vault, c)
 		return rings[i].Refresh()
 	})
 	first := current(t, rings[0])
@@ -282,5 +289,39 @@ func TestWithoutKeyFileNothingIsStored(t *testing.T) {
 	r, err = Open(fresh, nil)
 	if _, ok := r.Current(); err != nil || !ok || len(fresh.rows) != 0 {
 		t.Fatalf("want a key in memory only, got %v %v", err, fresh.rows)
+	}
+}
+
+// The hybrid keys renew like the others, in a row of their own.
+func TestHybridRing(t *testing.T) {
+	store, plain, old := oldInstall()
+	vault, c := newVault(t), &clock{time.Unix(1_800_000_000, 0)}
+	first, err := OpenHybrid(store, vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := current(t, first)
+	if made.Hybrid == nil || len(made.ID) != 64 || made.ID == old.ID {
+		t.Fatalf("not a hybrid key: %+v", made)
+	}
+	if store.rows[LegacyKey] != plain || store.rows[StoreKey] != "" {
+		t.Fatal("the hybrid ring touched the keys of the other format")
+	}
+	open(t, store, vault, c)
+	again, err := OpenHybrid(store, vault)
+	if err != nil || current(t, again).ID != made.ID || !bytes.Equal(current(t, again).Hybrid.PublicKey(), made.Hybrid.PublicKey()) {
+		t.Fatalf("the next start has another key (%v)", err)
+	}
+	again.now = func() time.Time { return time.Now().Add(Period) }
+	refresh(t, again)
+	if current(t, again).ID == made.ID {
+		t.Fatal("the hybrid key is not renewed")
+	}
+	if _, ok := again.Find(made.ID); !ok {
+		t.Fatal("the replaced hybrid key opens nothing during its grace")
+	}
+	alone, err := OpenHybrid(newStore(), nil)
+	if err != nil || current(t, alone).Hybrid == nil {
+		t.Fatalf("no key without a key file: %v", err)
 	}
 }
