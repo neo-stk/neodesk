@@ -79,4 +79,18 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	req := queue.taken()[0]
 	approveAgent(t, gw, req.NodeID)
 	wait("it signed in", func() bool { _, in := gw.agents.Load(req.DeviceID); return in })
+
+	// The core must load and run a command: write a marker file in the
+	// agent's working directory and wait for it. This fails if the core
+	// never starts on the agent (e.g. a top-level require of a module the
+	// agent's JavaScript engine does not have).
+	marker := filepath.Join(dir, "command-ran")
+	ran := func() bool { _, err := os.Stat(marker); return err == nil }
+	wait("the core loaded and ran a command", func() bool {
+		if ran() {
+			return true
+		}
+		_ = gw.SendRunCommand(req.DeviceID, "test", "printf ok > "+marker, true)
+		return ran()
+	})
 }

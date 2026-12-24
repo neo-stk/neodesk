@@ -3,8 +3,8 @@
 ### Added
 - Two computers behind home routers can connect directly over UDP when **UDP hole punching** is on in the caller's app. Until now these sessions went over the relay. Tunnels follow with a later version of the apps (#1313).
 
-### Changed
-- _(none yet)_
+### Fixed
+- Computers that join with an unmodified MeshCentral agent can be controlled: the agent now runs the core, so Run command, the terminal and the file browser work and power actions reach the computer. Before, nothing the agent could be told to do worked. The server also no longer sends the core to an agent that refuses it without end (#1333).
 
 ---
 
