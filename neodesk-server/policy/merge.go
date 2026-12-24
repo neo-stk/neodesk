@@ -45,6 +45,7 @@ var strictest = map[string]map[string]pick{
 		"allowed_operators":        inBoth(sameText),
 		"allow_uninstall":          prefer(false),
 		"allow_shell":              prefer(false),
+		"allow_shell_signed_out":   prefer(false),
 		"shell_login":              firstOf("device_password", "account"),
 	},
 	"network": {
@@ -57,6 +58,19 @@ var strictest = map[string]map[string]pick{
 		"auto_update": prefer(false),
 		"channel":     firstOf("stable", "beta"),
 	},
+}
+
+// needsAll are the switches that are off until somebody switches them on,
+// and that open something: on a device of several organizations every one of
+// them has to, so none opens it for another. Everywhere else a setting an
+// organization left out asks for nothing.
+var needsAll = map[string][]string{"security": {"allow_shell_signed_out"}}
+
+// SwitchedOn reports whether a policy switches such a setting on.
+func SwitchedOn(policy map[string]any, group, setting string) bool {
+	settings, _ := policy[group].(map[string]any)
+	on, _ := settings[setting].(bool)
+	return on
 }
 
 // Merges reports whether Merge knows the setting.
@@ -123,6 +137,19 @@ func Merge(policies []map[string]any) map[string]any {
 					}
 				}
 				current[setting] = got
+			}
+		}
+	}
+	for group, settings := range needsAll {
+		merged, isObject := out[group].(map[string]any)
+		for _, setting := range settings {
+			if _, set := merged[setting]; !isObject || !set {
+				continue
+			}
+			for _, p := range policies {
+				if !SwitchedOn(p, group, setting) {
+					merged[setting] = false
+				}
 			}
 		}
 	}

@@ -97,6 +97,9 @@ type serviceKeyRecord struct {
 	// Request is the last key that isn't approved: it waits, or was refused
 	Request *serviceKey `json:"request,omitempty"`
 	Refused []string    `json:"refused,omitempty"`
+	// Shell is what the approved service said about the Mac's shell
+	// (shell_signed_out.go)
+	Shell *rootShell `json:"shell,omitempty"`
 }
 
 func fingerprintOf(key string) string {
@@ -291,7 +294,7 @@ func (s *Server) decideServiceKey(r *http.Request, deviceID, verb, fingerprint, 
 			return errServiceKeyChanged
 		}
 		record.Refused = slices.DeleteFunc(record.Refused, func(k string) bool { return k == key.Key })
-		record.Approved, record.Request = key, nil
+		record.Approved, record.Request, record.Shell = key, nil, nil
 		record.Approved.Refused, record.Approved.Changed = false, false
 		record.ApprovedAt, record.ApprovedBy = httpx.ISOTime(s.now()), actor
 	case "refuse", "withdraw":

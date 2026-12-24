@@ -52,6 +52,9 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 		DeviceID string `json:"device_id"`
 		Session  string `json:"session"`
 		Secret   string `json:"secret"`
+		// SignedOut: the app asks at a Mac's login window
+		// (shell_signed_out.go)
+		SignedOut *signedOutQuestion `json:"signed_out"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
@@ -84,6 +87,26 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 	if pair.Since.IsZero() || now.Sub(pair.Since) > supportCallerMaxAge {
 		refuse("too_late", pair.Account)
 		return
+	}
+	if q := body.SignedOut; q != nil {
+		if s.approvedServiceKey(device) == nil {
+			refuse("no_approved_key", pair.Account)
+			return
+		}
+		challenge := shellChallenge{Device: device, Session: session, Kind: q.Kind, Account: pair.Account, At: now.UnixMilli()}
+		if q.Challenge == "" {
+			sealed, err := s.sealShellChallenge(challenge)
+			if err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+				return
+			}
+			writeJSON(w, http.StatusConflict, map[string]any{"error": "proof_required", "challenge": sealed})
+			return
+		}
+		if !s.answersShellChallenge(*q, challenge, body.Secret, now) {
+			refuse("proof_invalid", pair.Account)
+			return
+		}
 	}
 	if !s.callerUses.claim(session, now) {
 		refuse("already_used", pair.Account)
@@ -146,6 +169,9 @@ func (s *Server) handleUnattendedCaller(w http.ResponseWriter, r *http.Request) 
 		log.Printf("[unattended] shell of %s: %v", device, err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
+	}
+	if body.SignedOut != nil {
+		shell["signed_out"], shell["signed_out_allowed"] = true, shellPolicyOf(policies).SignedOut
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"account":       pair.Account,

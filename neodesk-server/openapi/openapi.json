@@ -14639,7 +14639,7 @@
   "/api/devices/{id}/shell": {
    "get": {
     "operationId": "devicesShell",
-    "summary": "Show who a device without a desktop runs its shell as, and where that comes from",
+    "summary": "Show who a device without a desktop, or a managed Mac nobody is signed in on, runs its shell as",
     "description": "The account the console set wins over the one the device was joined with. The console passes the server's refusal on as {\"success\": false, \"error\": code}.",
     "tags": [
      "devices"
@@ -14691,6 +14691,48 @@
           "root_allowed": {
            "type": "boolean",
            "description": "The device was joined to take root from the console"
+          },
+          "managed_mac": {
+           "type": "boolean",
+           "description": "A managed Mac whose approved background service opens terminal and file sessions while nobody is signed in. Left out for every other device"
+          },
+          "signed_out": {
+           "type": "object",
+           "description": "Whether the Mac's organizations let such sessions in (allow_shell_signed_out). Only with managed_mac",
+           "properties": {
+            "allowed": {
+             "type": "boolean",
+             "description": "Every organization of the Mac switched it on"
+            },
+            "blocked_by": {
+             "type": "array",
+             "description": "The organizations that didn't, when another one did and the account may see them",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "name"
+              ]
+             }
+            },
+            "blocked_elsewhere": {
+             "type": "boolean",
+             "description": "An organization the account may not see is among them"
+            }
+           },
+           "required": [
+            "allowed",
+            "blocked_by",
+            "blocked_elsewhere"
+           ]
           },
           "may_shell": {
            "type": "boolean",
@@ -14811,6 +14853,48 @@
           },
           "root_allowed": {
            "type": "boolean"
+          },
+          "managed_mac": {
+           "type": "boolean",
+           "description": "A managed Mac whose approved background service opens terminal and file sessions while nobody is signed in. Left out for every other device"
+          },
+          "signed_out": {
+           "type": "object",
+           "description": "Whether the Mac's organizations let such sessions in (allow_shell_signed_out). Only with managed_mac",
+           "properties": {
+            "allowed": {
+             "type": "boolean",
+             "description": "Every organization of the Mac switched it on"
+            },
+            "blocked_by": {
+             "type": "array",
+             "description": "The organizations that didn't, when another one did and the account may see them",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "name"
+              ]
+             }
+            },
+            "blocked_elsewhere": {
+             "type": "boolean",
+             "description": "An organization the account may not see is among them"
+            }
+           },
+           "required": [
+            "allowed",
+            "blocked_by",
+            "blocked_elsewhere"
+           ]
           }
          }
         }
@@ -104450,7 +104534,7 @@
    ],
    "get": {
     "operationId": "serverGetPeersIdShell",
-    "summary": "Show who a device without a desktop runs its shell as, and where that comes from",
+    "summary": "Show who a device without a desktop, or a managed Mac nobody is signed in on, runs its shell as",
     "description": "An account limited to an organization or to device groups gets 403 for a device outside them.",
     "tags": [
      "server devices"
@@ -104502,6 +104586,48 @@
           "root_allowed": {
            "type": "boolean",
            "description": "The device was joined to take root from the console"
+          },
+          "managed_mac": {
+           "type": "boolean",
+           "description": "A managed Mac whose approved background service opens terminal and file sessions while nobody is signed in. Left out for every other device"
+          },
+          "signed_out": {
+           "type": "object",
+           "description": "Whether the Mac's organizations let such sessions in (allow_shell_signed_out). Only with managed_mac",
+           "properties": {
+            "allowed": {
+             "type": "boolean",
+             "description": "Every organization of the Mac switched it on"
+            },
+            "blocked_by": {
+             "type": "array",
+             "description": "The organizations that didn't, when another one did and the account may see them",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "name"
+              ]
+             }
+            },
+            "blocked_elsewhere": {
+             "type": "boolean",
+             "description": "An organization the account may not see is among them"
+            }
+           },
+           "required": [
+            "allowed",
+            "blocked_by",
+            "blocked_elsewhere"
+           ]
           }
          },
          "required": [
@@ -104612,6 +104738,48 @@
           },
           "root_allowed": {
            "type": "boolean"
+          },
+          "managed_mac": {
+           "type": "boolean",
+           "description": "A managed Mac whose approved background service opens terminal and file sessions while nobody is signed in. Left out for every other device"
+          },
+          "signed_out": {
+           "type": "object",
+           "description": "Whether the Mac's organizations let such sessions in (allow_shell_signed_out). Only with managed_mac",
+           "properties": {
+            "allowed": {
+             "type": "boolean",
+             "description": "Every organization of the Mac switched it on"
+            },
+            "blocked_by": {
+             "type": "array",
+             "description": "The organizations that didn't, when another one did and the account may see them",
+             "items": {
+              "type": "object",
+              "properties": {
+               "id": {
+                "type": "string"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "id",
+               "name"
+              ]
+             }
+            },
+            "blocked_elsewhere": {
+             "type": "boolean",
+             "description": "An organization the account may not see is among them"
+            }
+           },
+           "required": [
+            "allowed",
+            "blocked_by",
+            "blocked_elsewhere"
+           ]
           }
          }
         }
@@ -126583,6 +126751,10 @@
      "allow_shell": {
       "type": "boolean",
       "description": "false: devices without a desktop turn their shell off. Left out allows it"
+     },
+     "allow_shell_signed_out": {
+      "type": "boolean",
+      "description": "true: accounts with device.shell open a terminal and send files on managed Macs where nobody is signed in. Left out keeps it off. On a Mac of several organizations every one of them has to switch it on"
      },
      "shell_login": {
       "type": "string",

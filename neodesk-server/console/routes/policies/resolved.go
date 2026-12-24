@@ -42,7 +42,9 @@ var desktopAppApplies = map[string][]string{
 // computer can remove the app since neodesk-client#28, the accounts
 // that may connect without asking (A279), which the server's caller check
 // applies too, the session features and the allowed IP ranges since
-// Companion 0.0.15, and the blocked ones since Companion 1.7.1. It checks
+// Companion 0.0.15, and the blocked ones since Companion 1.7.1. Terminal and
+// files on a Mac while nobody is signed in are up to the server's shell
+// check, which the Companion there asks. It checks
 // every five minutes. An installed Companion also takes Install updates
 // automatically as allow-auto-update with its heartbeat; it updates to
 // the version its server offers, so the update channel means nothing to
@@ -50,7 +52,7 @@ var desktopAppApplies = map[string][]string{
 var companionApplies = map[string][]string{
 	"connection": {"mode"},
 	"features":   sessionFeatures,
-	"security":   {"allow_uninstall", "allowed_operators"},
+	"security":   {"allow_shell_signed_out", "allow_uninstall", "allowed_operators"},
 	"network":    {"ip_allowlist", "ip_blocklist"},
 	"update":     {"auto_update"},
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/policy"
 )
 
 // Devices without a desktop (A281 to A283): NeoDesk's service-only
@@ -57,6 +58,12 @@ type shellState struct {
 	ConsoleUser  string `json:"console_user"`
 	// RootAllowed: the device was joined to take root from the console
 	RootAllowed bool `json:"root_allowed"`
+	// ManagedMac: the approved background service of a Mac says that it
+	// opens such sessions while nobody is signed in (shell_signed_out.go)
+	ManagedMac bool `json:"managed_mac,omitempty"`
+	// SignedOut is whether the Mac's organizations let them in, for the
+	// account that asks; nil for another device
+	SignedOut *signedOutSwitch `json:"signed_out,omitempty"`
 }
 
 // shellStateOf reads a device's shell state.
@@ -65,6 +72,8 @@ func (s *Server) shellStateOf(deviceID string) (shellState, error) {
 	st := shellState{Headless: identity.ProductSKU == headlessSKU, Source: "none"}
 	if st.Headless {
 		st.ReportedUser, st.RootAllowed = identity.ShellUser, identity.ShellRoot
+	} else if record := s.loadServiceKey(deviceID); record.Approved != nil && record.Shell != nil {
+		st.ManagedMac, st.ReportedUser, st.RootAllowed = true, record.Shell.User, record.Shell.Root
 	}
 	console, err := s.db.HeadlessShellUser(deviceID)
 	if err != nil {
@@ -89,12 +98,16 @@ type shellPolicy struct {
 	Allowed      bool   `json:"allowed"`
 	Login        string `json:"login"`
 	FilesAllowed bool   `json:"files_allowed"`
+	// SignedOut: also on a managed Mac while nobody is signed in
+	// (shell_signed_out.go); off until it is switched on
+	SignedOut bool `json:"signed_out"`
 }
 
 // shellPolicyOf reads the shell settings of an organization's policy
-// groups; unset is allowed, with the vouch.
+// groups; unset is allowed, with the vouch, and off for a Mac nobody is
+// signed in on.
 func shellPolicyOf(policies map[string]any) shellPolicy {
-	p := shellPolicy{Allowed: true, Login: "account", FilesAllowed: true}
+	p := shellPolicy{Allowed: true, Login: "account", FilesAllowed: true, SignedOut: policy.SwitchedOn(policies, "security", "allow_shell_signed_out")}
 	if security, _ := policies["security"].(map[string]any); security != nil {
 		if allowed, isBool := security["allow_shell"].(bool); isBool {
 			p.Allowed = allowed
@@ -125,7 +138,18 @@ func (s *Server) handleGetPeerShell(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "device not found"})
 		return
 	}
+	s.writeShellState(w, r, id)
+}
+
+// writeShellState answers with the device's shell state, as the account
+// that asks may see it.
+func (s *Server) writeShellState(w http.ResponseWriter, r *http.Request, id string) {
 	st, err := s.shellStateOf(id)
+	if err == nil && st.ManagedMac {
+		var signedOut signedOutSwitch
+		signedOut, err = s.signedOutSwitchFor(r, id)
+		st.SignedOut = &signedOut
+	}
 	if err != nil {
 		log.Printf("[shell] state of %s: %v", id, err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
@@ -139,7 +163,8 @@ func (s *Server) handleGetPeerShell(w http.ResponseWriter, r *http.Request) {
 // new state, or
 //
 //	400 {error: "invalid_user"}       not an account name
-//	409 {error: "not_headless"}       the device has a desktop
+//	409 {error: "not_headless"}       the device has a desktop and is no
+//	                                  managed Mac that opens such sessions
 //	409 {error: "root_not_allowed"}   root for a device that doesn't take it
 func (s *Server) handlePutPeerShell(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
@@ -165,7 +190,7 @@ func (s *Server) handlePutPeerShell(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
-	if !st.Headless {
+	if !st.Headless && !st.ManagedMac {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_headless"})
 		return
 	}
@@ -179,12 +204,7 @@ func (s *Server) handlePutPeerShell(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 		return
 	}
-	if st, err = s.shellStateOf(id); err != nil {
-		log.Printf("[shell] state of %s: %v", id, err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
-		return
-	}
-	writeJSON(w, http.StatusOK, st)
+	s.writeShellState(w, r, id)
 }
 
 // shellCallerBlock is the shell part of the in-process caller answer
