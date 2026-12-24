@@ -62,7 +62,9 @@ It is written:
 - by an administrator or a device management system as root:
   `"/Applications/NeoDesk Companion.app/Contents/MacOS/NeoDesk Companion" --install-service server=<host> key=<key> api=<address>`.
   Without these arguments a run as root pairs only an embedded build,
-  whose server is compiled in;
+  whose server is compiled in. `shell-user=<account>` names the account of
+  [terminal and file sessions while nobody is signed in](#while-nobody-is-signed-in),
+  and `allow-root-shell=Y` lets the console name root for them;
 - as a file of that system, with the owner and rights above.
 
 The service looks for it every ten seconds while there is none, so a system
@@ -134,7 +136,7 @@ than 24 hours ahead of the server's clock is refused. The response key is made
 for this one request.
 
 The payload is `{"id", "version", "service_key", "device_proof", "computer",
-"results", "snapshots", "response_report", "app_missing"}`: the key once more;
+"results", "snapshots", "response_report", "app_missing", "shell"}`: the key once more;
 `device_proof`, the signature of the device's key under
 `neodesk root service key|<id>|<service_key>|<the server's public key>`;
 `computer` with `name`, `model`, `serial` and `system`; the results of earlier commands as in the telemetry of
@@ -159,6 +161,11 @@ root runs a stand-in copy of the app that sends the app's normal heartbeats
 while the real app is gone, so a heartbeat clears the mark only from a device
 that no longer lists the `root_channel_v1` capability. While that capability is
 there, the heartbeat leaves the mark to the service.
+
+`shell` is `{"user": "<account or empty>", "root": <bool>}`, what the
+install-time file says about terminal and file sessions while nobody is signed
+in. A service that can't open them leaves it out. The server keeps it from an
+approved service only, and it goes with the approval.
 
 The server refuses with 401 when the envelope doesn't open, its payload
 names another id or service key, or it has no response key, and when it brings
@@ -202,6 +209,43 @@ service answers `unsupported` to a command it doesn't know.
 
 So a forged answer, another server's, another device's, and an old one
 played back all fail, whoever sends them.
+
+## While nobody is signed in
+
+At the login window the app runs as root, from root's own copy. It opens
+neither a terminal nor files there, except on a managed Mac whose
+organizations switched on `security.allow_shell_signed_out`. Then a relayed
+session without a password gets in when the server vouches for its account, by
+the rules of a device without a desktop: "Open a shell on devices", the
+account's devices and client features, the allowed operators, and an account of
+the Mac that the session runs as. A password or a direct connection never opens
+one.
+
+- **The switch** is off until it is switched on. On a Mac of several
+  organizations every one of them has to. `security.allow_shell` off closes the
+  terminal here too, and `security.shell_login` `device_password` refuses both,
+  since no password opens them.
+- **The account** is the one set in the console, else the one in the
+  install-time file. There is none by default. Root counts only when the file
+  allows it. An account that is missing or disabled on the Mac refuses.
+- **The proof.** The server takes the question only with a signature of the
+  service's key, approved at that moment. Only root reads that key, so the app
+  of a signed-in person can't ask.
+- **The end.** The session ends when somebody signs in, with the programs it
+  started. What was started with `sudo`, or handed to launchd, can go on.
+
+The app asks `POST /api/nd/shell/caller` twice, each time with
+`"signed_out": true` beside the members of the question. The first answer is
+409 `{"error": "proof_required", "challenge": "<text>.<signature>"}`. The
+challenge's text is base64url of `{"device", "session", "kind", "account",
+"at"}` (`at` is Unix time in milliseconds), its signature the server's over the
+frame of [hybrid-encryption.md](hybrid-encryption.md) with the label `neodesk
+shell challenge` and that text. The app checks the signature and that the
+challenge names its own device, session and kind. The second question brings
+`challenge` as it came, and `proof`: base64 of the service's signature over the
+frame with the label `neodesk shell caller` and two parts, the challenge and
+the SHA-256 of the caller's secret. A challenge can be answered for a minute,
+and only the second question claims the session.
 
 ## The service's socket
 

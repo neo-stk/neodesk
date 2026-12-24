@@ -1765,6 +1765,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'policies',
+		'pol-security-allow-shell-signed-out',
+		'policies.allow_shell_signed_out',
+		'policies.security_title',
+		['policies.help_allow_shell_signed_out'],
+		''
+	],
+	[
+		'policies',
 		'pol-security-shell-login',
 		'policies.shell_login',
 		'policies.security_title',
@@ -2179,7 +2187,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	quicksupport:
 		'qs-companion-offer qs-companion-section qs-feedback-add qs-feedback-enabled qs-feedback-questions qs-feedback-section',
 	policies:
-		'pol-connection-idle-lock-timeout-minutes pol-connection-max-session-duration-minutes pol-connection-mode pol-connection-wallpaper pol-device-password-after-session pol-device-password-generate pol-device-password-rotate-days pol-features-allow-audio pol-features-allow-clipboard pol-features-allow-file-transfer pol-features-allow-printing pol-features-allow-recording pol-network-allowed-relay-servers pol-network-block-direct-p2p pol-network-ip-allowlist pol-network-ip-blocklist pol-security-allow-shell pol-security-allow-uninstall pol-security-allowed-operators pol-security-password-max-age-days pol-security-password-min-length pol-security-password-require-special pol-security-require-2fa pol-security-shell-login pol-update-auto-update pol-update-channel',
+		'pol-connection-idle-lock-timeout-minutes pol-connection-max-session-duration-minutes pol-connection-mode pol-connection-wallpaper pol-device-password-after-session pol-device-password-generate pol-device-password-rotate-days pol-features-allow-audio pol-features-allow-clipboard pol-features-allow-file-transfer pol-features-allow-printing pol-features-allow-recording pol-network-allowed-relay-servers pol-network-block-direct-p2p pol-network-ip-allowlist pol-network-ip-blocklist pol-security-allow-shell pol-security-allow-shell-signed-out pol-security-allow-uninstall pol-security-allowed-operators pol-security-password-max-age-days pol-security-password-min-length pol-security-password-require-special pol-security-require-2fa pol-security-shell-login pol-update-auto-update pol-update-channel',
 	'server-backups':
 		'backup-contents-title backup-create backup-create-title backup-danger backup-download-btn backup-download-status backup-part-env backup-part-server_keys backup-prune-now backup-restore backup-restore-title backup-retention-all backup-retention-count backup-retention-input backup-retention-save backup-side-title backup-smb-domain backup-smb-host backup-smb-mount-path backup-smb-password backup-smb-share backup-smb-status backup-smb-test-btn backup-smb-username backup-stat-backend backup-stat-database backup-stat-env backup-stat-folders backup-stat-groups backup-stat-keys backup-stat-settings backup-stat-strategies backup-stat-uploads backup-stat-users backup-stats backup-summary restore-actions restore-database restore-env restore-file-hint restore-file-input restore-godb restore-json-note restore-options restore-options-hint restore-result restore-secrets restore-start-btn restore-status restore-uploads scheduled-backup-destination-type scheduled-backup-details scheduled-backup-enabled scheduled-backup-form scheduled-backup-interval scheduled-backup-panel scheduled-backup-path scheduled-backup-path-group scheduled-backup-retention scheduled-backup-run-btn scheduled-backup-smb-form scheduled-backup-smb-panel scheduled-backup-status scheduled-backup-test-btn scheduled-backup-time scheduled-backup-title smb-title update-backups-list update-backups-panel',
 	'server-updates':

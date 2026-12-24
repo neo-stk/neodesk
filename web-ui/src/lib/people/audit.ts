@@ -159,7 +159,14 @@ const VALUES: Readonly<Record<string, string>> = {
 	shell_off: 'audit.value_shell_off',
 	files_off: 'audit.value_files_off',
 	feature_off: 'audit.value_feature_off',
-	no_shell_user: 'audit.value_no_shell_user'
+	no_shell_user: 'audit.value_no_shell_user',
+	// ... and one of a managed Mac at its login window. "nobody" is an
+	// account name, so the server writes no_one
+	no_one: 'audit.value_nobody',
+	signed_out_off: 'audit.value_signed_out_off',
+	no_approved_key: 'audit.value_no_approved_key',
+	proof_invalid: 'audit.value_proof_invalid',
+	root_not_allowed: 'audit.value_root_not_allowed'
 };
 
 function fieldValue(value: string, t: T): string {

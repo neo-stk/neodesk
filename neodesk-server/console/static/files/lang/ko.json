@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "비정상 활동 임계값 변경됨",
     "action_device_service_key_approved": "백그라운드 서비스 승인됨",
     "action_device_service_key_refused": "백그라운드 서비스 거부됨",
-    "action_device_service_key_withdrawn": "백그라운드 서비스 승인 취소됨"
+    "action_device_service_key_withdrawn": "백그라운드 서비스 승인 취소됨",
+    "field_signed_in": "로그인",
+    "value_nobody": "없음",
+    "value_signed_out_off": "아무도 로그인하지 않은 동안의 터미널과 파일이 정책으로 꺼져 있음",
+    "value_no_approved_key": "Mac 백그라운드 서비스의 키가 승인되지 않음",
+    "value_proof_invalid": "Mac의 증명이 올바르지 않음",
+    "value_root_not_allowed": "Mac이 root 셸을 허용하지 않음"
   },
   "auditforward": {
     "action_failed": "작업을 완료하지 못했습니다: {reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "셸이 종료되었습니다(종료 코드 {code}).",
     "terminal_label": "{name}의 셸",
     "terminal_not_opened": "장치가 터미널을 열지 않았습니다.",
-    "add_update_text": "NeoDesk Headless는 스스로 업데이트하지 않습니다. 업데이트하려면 새 패키지를 같은 방법으로 설치하세요. 서버의 ID와 연결은 그대로 유지됩니다."
+    "add_update_text": "NeoDesk Headless는 스스로 업데이트하지 않습니다. 업데이트하려면 새 패키지를 같은 방법으로 설치하세요. 서버의 ID와 연결은 그대로 유지됩니다.",
+    "mac_signed_out": "아무도 로그인하지 않은 동안에도",
+    "mac_effect": "아무도 로그인하지 않은 동안 {device}의 터미널과 파일 세션은 이 계정의 권한으로 실행됩니다.",
+    "mac_named": "Mac에 지정됨: {user}. 이 칸이 비어 있으면 사용됩니다.",
+    "mac_named_none": "Mac에 지정된 계정이 없습니다.",
+    "mac_root_not_allowed": "이 Mac은 root로 셸을 실행하지 않습니다. 허용하려면 --allow-root-shell로 서비스를 다시 설치하세요.",
+    "mac_off": "이 Mac의 모든 조직이 아무도 로그인하지 않은 동안의 터미널과 파일을 켤 때까지 꺼져 있습니다.",
+    "mac_blocked": "이 Mac의 다음 조직이 켜지 않아 꺼져 있습니다: {orgs}"
   },
   "help": {
     "panel": {
@@ -7668,7 +7681,9 @@
     "ip_blocklist": "차단된 IP 범위",
     "help_blocked_ranges": "위에서 허용되어 있어도 이 주소나 범위에서는 아무도 연결할 수 없습니다.",
     "add_blocked_range": "IP 범위 차단",
-    "blocked_range_n": "차단된 IP 범위 {n}"
+    "blocked_range_n": "차단된 IP 범위 {n}",
+    "allow_shell_signed_out": "Mac에 아무도 로그인하지 않은 동안의 터미널과 파일",
+    "help_allow_shell_signed_out": "켬: 셸을 열 수 있는 계정은 아무도 로그인하지 않은 관리되는 Mac에서 해당 Mac의 셸 사용자 권한으로 터미널을 열고 파일을 보냅니다. 누군가 로그인하면 세션이 끝나며, sudo로 시작한 것은 계속될 수 있습니다. 설정하지 않으면 꺼져 있습니다."
   },
   "portal": {
     "description": "이 작은 앱을 컴퓨터에 설치하면 지원팀이 원격으로 도와드릴 수 있습니다.",

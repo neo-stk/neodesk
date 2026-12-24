@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd",
     "action_device_service_key_approved": "Achtergronddienst goedgekeurd",
     "action_device_service_key_refused": "Achtergronddienst afgewezen",
-    "action_device_service_key_withdrawn": "Goedkeuring van achtergronddienst ingetrokken"
+    "action_device_service_key_withdrawn": "Goedkeuring van achtergronddienst ingetrokken",
+    "field_signed_in": "aangemeld",
+    "value_nobody": "niemand",
+    "value_signed_out_off": "terminal en bestanden zonder aangemelde gebruiker staan uit volgens het beleid",
+    "value_no_approved_key": "de sleutel van de achtergrondservice van de Mac is niet goedgekeurd",
+    "value_proof_invalid": "het bewijs van de Mac klopt niet",
+    "value_root_not_allowed": "de Mac staat geen shell als root toe"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "De shell is gestopt (afsluitcode {code}).",
     "terminal_label": "Shell op {name}",
     "terminal_not_opened": "Het apparaat heeft geen terminal geopend.",
-    "add_update_text": "NeoDesk Headless werkt zichzelf niet bij. Installeer het nieuwere pakket op dezelfde manier om het bij te werken. De server houdt zijn ID en blijft gekoppeld."
+    "add_update_text": "NeoDesk Headless werkt zichzelf niet bij. Installeer het nieuwere pakket op dezelfde manier om het bij te werken. De server houdt zijn ID en blijft gekoppeld.",
+    "mac_signed_out": "Ook terwijl niemand is aangemeld",
+    "mac_effect": "Terwijl niemand is aangemeld, draaien terminal- en bestandssessies op {device} met de rechten van dit account.",
+    "mac_named": "Genoemd op de Mac: {user}. Geldt als dit veld leeg is.",
+    "mac_named_none": "Op de Mac is geen account genoemd.",
+    "mac_root_not_allowed": "Deze Mac draait geen shell als root. Installeer de service opnieuw met --allow-root-shell om dat toe te staan.",
+    "mac_off": "Uit totdat elke organisatie van deze Mac terminal en bestanden inschakelt terwijl niemand is aangemeld.",
+    "mac_blocked": "Uit, omdat deze organisaties van de Mac het niet hebben ingeschakeld: {orgs}"
   },
   "help": {
     "panel": {
@@ -7668,7 +7681,9 @@
     "ip_blocklist": "Geblokkeerde IP-bereiken",
     "help_blocked_ranges": "Niemand maakt verbinding vanaf deze adressen of bereiken, ook niet als ze hierboven zijn toegestaan.",
     "add_blocked_range": "IP-bereik blokkeren",
-    "blocked_range_n": "Geblokkeerd IP-bereik {n}"
+    "blocked_range_n": "Geblokkeerd IP-bereik {n}",
+    "allow_shell_signed_out": "Terminal en bestanden terwijl niemand op een Mac is aangemeld",
+    "help_allow_shell_signed_out": "Aan: accounts die een shell mogen openen, openen een terminal en versturen bestanden op beheerde Macs waar niemand is aangemeld, met de rechten van de shellgebruiker van de Mac. De sessie eindigt wanneer iemand zich aanmeldt; wat met sudo is gestart, kan doorgaan. Niet ingesteld laat het uit."
   },
   "portal": {
     "description": "Installeer deze kleine app op uw computer, zodat uw supportteam u op afstand kan helpen.",

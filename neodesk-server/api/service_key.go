@@ -167,6 +167,10 @@ func (s *Server) serviceKeyView(deviceID string) map[string]any {
 	if record.Approved != nil {
 		approved := view(record.Approved)
 		approved["approved_at"], approved["approved_by"] = record.ApprovedAt, record.ApprovedBy
+		if record.Shell != nil {
+			// It opens terminal and file sessions while nobody is signed in
+			approved["signed_out_shell"] = true
+		}
 		out["approved"] = approved
 	}
 	if record.Request != nil {

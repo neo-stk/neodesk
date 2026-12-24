@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "異常活動閾值已變更",
     "action_device_service_key_approved": "已批准背景服務",
     "action_device_service_key_refused": "已拒絕背景服務",
-    "action_device_service_key_withdrawn": "已收回背景服務的批准"
+    "action_device_service_key_withdrawn": "已收回背景服務的批准",
+    "field_signed_in": "已登入",
+    "value_nobody": "無人",
+    "value_signed_out_off": "原則關閉了無人登入時的終端機和檔案",
+    "value_no_approved_key": "Mac 背景服務的金鑰未獲核准",
+    "value_proof_invalid": "Mac 的證明無效",
+    "value_root_not_allowed": "Mac 不允許以 root 執行 Shell"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "Shell 已結束(結束代碼 {code})。",
     "terminal_label": "{name} 上的 Shell",
     "terminal_not_opened": "裝置沒有開啟終端機。",
-    "add_update_text": "NeoDesk Headless 不會自行更新。若要更新,請以相同方式安裝較新的套件。伺服器會保留其 ID 並維持已加入狀態。"
+    "add_update_text": "NeoDesk Headless 不會自行更新。若要更新,請以相同方式安裝較新的套件。伺服器會保留其 ID 並維持已加入狀態。",
+    "mac_signed_out": "無人登入時也可以",
+    "mac_effect": "無人登入時，{device} 上的終端機和檔案工作階段以此帳戶的權限執行。",
+    "mac_named": "Mac 上指定：{user}。此處為空時使用。",
+    "mac_named_none": "Mac 上未指定帳戶。",
+    "mac_root_not_allowed": "此 Mac 不以 root 執行 Shell。若要允許，請使用 --allow-root-shell 重新安裝其服務。",
+    "mac_off": "在此 Mac 的每個組織都開啟無人登入時的終端機和檔案之前，保持關閉。",
+    "mac_blocked": "已關閉，因為此 Mac 的以下組織未開啟：{orgs}"
   },
   "help": {
     "panel": {
@@ -7672,7 +7685,9 @@
     "ip_blocklist": "已封鎖的 IP 範圍",
     "help_blocked_ranges": "任何人都無法從這些位址或範圍連線，即使它們在上面獲得允許。",
     "add_blocked_range": "封鎖 IP 範圍",
-    "blocked_range_n": "已封鎖的 IP 範圍 {n}"
+    "blocked_range_n": "已封鎖的 IP 範圍 {n}",
+    "allow_shell_signed_out": "無人登入 Mac 時的終端機和檔案",
+    "help_allow_shell_signed_out": "開啟：可以開啟 Shell 的帳戶能在無人登入的受管理 Mac 上，以該 Mac 的 Shell 使用者的權限開啟終端機並傳送檔案。有人登入時工作階段結束；以 sudo 啟動的內容可能繼續執行。未設定則保持關閉。"
   },
   "portal": {
     "description": "在您的電腦上安裝這個小 App，您的支援團隊就能遠端協助您。",

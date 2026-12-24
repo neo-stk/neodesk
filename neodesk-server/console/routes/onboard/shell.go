@@ -226,7 +226,7 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 	now := h.now()
 	fields := []string{"helper=" + who(acct.Username), "via=" + pair.Via, "run_as=" + runAs}
 	if shell.SignedOut {
-		fields = append(fields, "signed_in=nobody")
+		fields = append(fields, "signed_in=no_one")
 	}
 	details := shellDetails(body.Kind, device, "started", append(fields, "relay_session="+relaySession)...)
 	if err := h.d.Audit.ForDevice(device).WriteAbout(ctx, account, account, shellAction(body.Kind, "started"), details, kit.ClientIP(r)); err != nil {

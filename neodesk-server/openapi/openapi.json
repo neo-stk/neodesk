@@ -139130,6 +139130,10 @@
           "type": "string",
           "format": "date-time"
          },
+         "signed_out_shell": {
+          "type": "boolean",
+          "description": "The service opens terminal and file sessions while nobody is signed in. Left out when it doesn't"
+         },
          "approved_by": {
           "type": "string"
          }

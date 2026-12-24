@@ -102,7 +102,15 @@ import { ICONS } from '#lib/util/icons.ts';
 import { wakeRouteText } from '#lib/util/wake-route.ts';
 import { ask } from './ask.svelte.ts';
 import * as signinApi from '#lib/api/savedSignin.ts';
-import { OFFER_ACCESS_POLICY, deviceLabel, isHeadless, isMesh, watchable, type DeviceLike } from './model.ts';
+import {
+	OFFER_ACCESS_POLICY,
+	deviceLabel,
+	isHeadless,
+	isMesh,
+	opensSignedOutShell,
+	watchable,
+	type DeviceLike
+} from './model.ts';
 import { canRunManagedFleetTask, type PanelDevice } from './panel-logic.ts';
 import { newTaskUrl } from '#lib/canvas/fleet.ts';
 import { EXTEND_MINUTES, heldFor, lengthText, refusalText } from '#lib/maintenance/model.ts';
@@ -148,9 +156,10 @@ export const may = {
 		!d.soft_deleted &&
 		(d.remote_target ? !d.disabled && can('remote_target.connect') : can('device.connect')),
 	connectApp: (d: DeviceLike) => !d.soft_deleted && !d.remote_target && can('device.connect'),
-	/** A terminal and its files on a device without a desktop (A282) */
-	shell: (d: DeviceLike) => !d.soft_deleted && isHeadless(d) && can('device.shell'),
-	shellUser: (d: DeviceLike) => !d.soft_deleted && isHeadless(d) && can('device.edit') && can('device.shell'),
+	/** A terminal and its files on a device without a desktop (A282), or on a Mac nobody is signed in on */
+	shell: (d: DeviceLike) =>
+		!d.soft_deleted && (isHeadless(d) || opensSignedOutShell(d)) && can('device.shell'),
+	shellUser: (d: DeviceLike) => may.shell(d) && can('device.edit'),
 	guestLink: (d: DeviceLike) => !d.soft_deleted && !d.remote_target && can('guest.create'),
 	edit: (d: DeviceLike) => !d.soft_deleted && can('device.edit'),
 	editTarget: (d: DeviceLike) => !!d.remote_target && can('remote_target.edit'),

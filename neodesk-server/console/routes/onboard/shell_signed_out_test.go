@@ -99,7 +99,7 @@ func TestShellCallerAtAMacsLoginWindow(t *testing.T) {
 			refusedWith(t, kind+" a second time", mac.askSignedOut(id, kind), "already_used")
 		}
 		var details string
-		if err := sdb.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'shell_session_started'`).Scan(&details); err != nil || !strings.Contains(details, "run_as=ops") || !strings.Contains(details, "signed_in=nobody") {
+		if err := sdb.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'shell_session_started'`).Scan(&details); err != nil || !strings.Contains(details, "run_as=ops") || !strings.Contains(details, "signed_in=no_one") {
 			t.Errorf("start entry: %q %v", details, err)
 		}
 

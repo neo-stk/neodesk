@@ -6,10 +6,15 @@
  */
 
 import type { Device, DeviceGroup, Folder } from '#lib/api/devices.ts';
+import type { DeviceServiceKey } from '#lib/api/service-keys.ts';
 import { parseDate } from '#lib/i18n/format.ts';
 
 /** The fields these helpers read; the list and the panel both have them */
-export type DeviceLike = Pick<Device, 'id'> & Partial<Device>;
+export type DeviceLike = Pick<Device, 'id'> &
+	Partial<Device> & {
+		/** Of the device's own page: the key of a Mac's background service */
+		service_key?: DeviceServiceKey | null;
+	};
 
 /** Show deleted devices in the list (same storage key as the old page) */
 export const PREF_SHOW_DELETED = 'nd_devices_show_deleted';
@@ -116,6 +121,14 @@ export function typeLabel(type: string | null | undefined, t: (key: string) => s
  */
 export function isHeadless(d: DeviceLike): boolean {
 	return !d.remote_target && String(d.device_type ?? '').toLowerCase() === 'neodesk-headless';
+}
+
+/**
+ * A managed Mac whose approved service opens terminal and file sessions
+ * while nobody is signed in (#1283). Only the device's page knows it.
+ */
+export function opensSignedOutShell(d: DeviceLike): boolean {
+	return !!d.service_key?.approved?.signed_out_shell;
 }
 
 export function isMesh(d: DeviceLike): boolean {

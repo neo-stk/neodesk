@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "通常と異なる操作のしきい値を変更",
     "action_device_service_key_approved": "バックグラウンドサービスを承認",
     "action_device_service_key_refused": "バックグラウンドサービスを拒否",
-    "action_device_service_key_withdrawn": "バックグラウンドサービスの承認を取り消し"
+    "action_device_service_key_withdrawn": "バックグラウンドサービスの承認を取り消し",
+    "field_signed_in": "サインイン中",
+    "value_nobody": "なし",
+    "value_signed_out_off": "誰もサインインしていない間のターミナルとファイルはポリシーでオフです",
+    "value_no_approved_key": "Mac のバックグラウンドサービスの鍵が承認されていません",
+    "value_proof_invalid": "Mac の証明が正しくありません",
+    "value_root_not_allowed": "Mac は root のシェルを許可していません"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "シェルが終了しました(終了コード {code})。",
     "terminal_label": "{name} のシェル",
     "terminal_not_opened": "デバイスはターミナルを開きませんでした。",
-    "add_update_text": "NeoDesk Headless は自動では更新されません。更新するには、新しいパッケージを同じ方法でインストールしてください。サーバーの ID と参加状態はそのまま残ります。"
+    "add_update_text": "NeoDesk Headless は自動では更新されません。更新するには、新しいパッケージを同じ方法でインストールしてください。サーバーの ID と参加状態はそのまま残ります。",
+    "mac_signed_out": "誰もサインインしていない間も",
+    "mac_effect": "誰もサインインしていない間、{device} のターミナルとファイルのセッションは、このアカウントの権限で実行されます。",
+    "mac_named": "Mac で指定: {user}。この欄が空のときに使われます。",
+    "mac_named_none": "Mac でアカウントが指定されていません。",
+    "mac_root_not_allowed": "この Mac は root でシェルを実行しません。許可するには --allow-root-shell でサービスをインストールし直してください。",
+    "mac_off": "この Mac のすべての組織が、誰もサインインしていない間のターミナルとファイルをオンにするまでオフです。",
+    "mac_blocked": "この Mac の次の組織がオンにしていないため、オフです: {orgs}"
   },
   "help": {
     "panel": {
@@ -7668,7 +7681,9 @@
     "ip_blocklist": "ブロックする IP 範囲",
     "help_blocked_ranges": "上で許可されていても、これらのアドレスや範囲からは接続できません。",
     "add_blocked_range": "IP 範囲をブロック",
-    "blocked_range_n": "ブロックする IP 範囲 {n}"
+    "blocked_range_n": "ブロックする IP 範囲 {n}",
+    "allow_shell_signed_out": "Mac に誰もサインインしていない間のターミナルとファイル",
+    "help_allow_shell_signed_out": "オン: シェルを開けるアカウントは、誰もサインインしていない管理対象の Mac で、その Mac のシェルユーザーの権限でターミナルを開き、ファイルを送れます。誰かがサインインするとセッションは終了しますが、sudo で開始したものは続くことがあります。未設定ならオフのままです。"
   },
   "portal": {
     "description": "この小さなアプリをコンピューターにインストールすると、サポート担当者がリモートで手伝えるようになります。",

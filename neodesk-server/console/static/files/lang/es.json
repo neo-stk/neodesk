@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "Umbrales de actividad inusual cambiados",
     "action_device_service_key_approved": "Servicio en segundo plano aprobado",
     "action_device_service_key_refused": "Servicio en segundo plano rechazado",
-    "action_device_service_key_withdrawn": "Aprobación del servicio en segundo plano retirada"
+    "action_device_service_key_withdrawn": "Aprobación del servicio en segundo plano retirada",
+    "field_signed_in": "sesión iniciada",
+    "value_nobody": "nadie",
+    "value_signed_out_off": "terminal y archivos sin sesión iniciada están desactivados por la directiva",
+    "value_no_approved_key": "la clave del servicio en segundo plano del Mac no está aprobada",
+    "value_proof_invalid": "la prueba del Mac no es válida",
+    "value_root_not_allowed": "el Mac no permite un shell como root"
   },
   "auditforward": {
     "action_failed": "No funcionó: {reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "El shell terminó (código de salida {code}).",
     "terminal_label": "Shell en {name}",
     "terminal_not_opened": "El dispositivo no abrió un terminal.",
-    "add_update_text": "NeoDesk Headless no se actualiza solo. Para actualizarlo, instale el paquete más reciente de la misma manera. El servidor conserva su ID y sigue unido."
+    "add_update_text": "NeoDesk Headless no se actualiza solo. Para actualizarlo, instale el paquete más reciente de la misma manera. El servidor conserva su ID y sigue unido.",
+    "mac_signed_out": "También cuando nadie ha iniciado sesión",
+    "mac_effect": "Cuando nadie ha iniciado sesión, las sesiones de terminal y archivos en {device} se ejecutan con los permisos de esta cuenta.",
+    "mac_named": "Indicado en el Mac: {user}. Se usa si este campo está vacío.",
+    "mac_named_none": "En el Mac no se indica ninguna cuenta.",
+    "mac_root_not_allowed": "Este Mac no ejecuta un shell como root. Vuelva a instalar su servicio con --allow-root-shell para permitirlo.",
+    "mac_off": "Desactivado hasta que todas las organizaciones de este Mac activen terminal y archivos cuando nadie ha iniciado sesión.",
+    "mac_blocked": "Desactivado porque estas organizaciones del Mac no lo han activado: {orgs}"
   },
   "help": {
     "panel": {
@@ -7668,7 +7681,9 @@
     "ip_blocklist": "Rangos de IP bloqueados",
     "help_blocked_ranges": "Nadie se conecta desde estas direcciones o rangos, aunque estén permitidos arriba.",
     "add_blocked_range": "Bloquear un rango de IP",
-    "blocked_range_n": "Rango de IP bloqueado {n}"
+    "blocked_range_n": "Rango de IP bloqueado {n}",
+    "allow_shell_signed_out": "Terminal y archivos cuando nadie ha iniciado sesión en un Mac",
+    "help_allow_shell_signed_out": "Activado: las cuentas que pueden abrir un shell abren un terminal y envían archivos en los Mac administrados donde nadie ha iniciado sesión, con los permisos del usuario del shell del Mac. La sesión termina cuando alguien inicia sesión; lo que se inició con sudo puede continuar. Sin definir queda desactivado."
   },
   "portal": {
     "description": "Instale esta pequeña app en su ordenador para que su equipo de soporte pueda ayudarle a distancia.",

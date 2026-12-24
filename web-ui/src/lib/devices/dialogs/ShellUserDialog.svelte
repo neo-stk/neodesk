@@ -1,6 +1,7 @@
 <!--
-  The account a device without a desktop runs its shell as (A283): the
-  one it was joined with, or one set here. Empty goes back to the join's.
+  The account a device without a desktop, or a managed Mac nobody is signed
+  in on, runs its shell as (A283): the one it was joined with, or one set
+  here. Empty goes back to the join's.
   Root only on a device joined to take root; the server says so.
 -->
 <script lang="ts">
@@ -13,7 +14,8 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import { getShell, setShellUser, type ShellState } from '#lib/api/shell.ts';
-	import { deviceLabel, type DeviceLike } from '../model.ts';
+	import { formatList } from '#lib/i18n/format.ts';
+	import { deviceLabel, opensSignedOutShell, type DeviceLike } from '../model.ts';
 
 	let { device, settle }: { device: DeviceLike; settle: (done: true | null) => void } = $props();
 
@@ -35,6 +37,11 @@
 	function refusal(err: unknown): string {
 		const code =
 			err instanceof ApiError ? String((err.data as { error?: unknown } | undefined)?.error ?? '') : '';
+		if (code === 'root_not_allowed' && shell?.managed_mac)
+			return tf(
+				'headless.mac_root_not_allowed',
+				"This Mac doesn't run a shell as root. Install its service again with --allow-root-shell to allow it."
+			);
 		if (code === 'root_not_allowed')
 			return tf(
 				'headless.root_not_allowed',
@@ -63,13 +70,29 @@
 <Dialog title={tf('headless.shell_user_title', 'Shell user')} onclose={() => settle(null)}>
 	<form id={formId} onsubmit={submit} novalidate>
 		<p class="effect">
-			{tf(
-				'headless.shell_user_effect',
-				'Terminal and file sessions on {device} run with the rights of this account.',
-				{ device: deviceLabel(device) }
-			)}
+			{#if opensSignedOutShell(device)}
+				{tf(
+					'headless.mac_effect',
+					'While nobody is signed in, terminal and file sessions on {device} run with the rights of this account.',
+					{ device: deviceLabel(device) }
+				)}
+			{:else}
+				{tf(
+					'headless.shell_user_effect',
+					'Terminal and file sessions on {device} run with the rights of this account.',
+					{ device: deviceLabel(device) }
+				)}
+			{/if}
 		</p>
-		{#if shell}
+		{#if shell?.managed_mac}
+			<p class="effect">
+				{shell.reported_user
+					? tf('headless.mac_named', 'Named on the Mac: {user}. Used when this is empty.', {
+							user: shell.reported_user
+						})
+					: tf('headless.mac_named_none', 'No account is named on the Mac.')}
+			</p>
+		{:else if shell}
 			<p class="effect">
 				{shell.reported_user
 					? tf('headless.shell_user_joined', 'Joined with: {user}', { user: shell.reported_user })
@@ -78,12 +101,28 @@
 		{/if}
 		<Field
 			label={tf('headless.shell_user_label', 'Account')}
-			hint={tf('headless.shell_user_hint', 'Leave empty to use the account the computer was joined with.')}
+			hint={opensSignedOutShell(device)
+				? undefined
+				: tf('headless.shell_user_hint', 'Leave empty to use the account the computer was joined with.')}
 		>
 			{#snippet children(f)}
 				<Input {...f} bind:value={user} maxlength={64} autocomplete="off" spellcheck="false" />
 			{/snippet}
 		</Field>
+		{#if shell?.signed_out && !shell.signed_out.allowed}
+			<p class="effect">
+				{shell.signed_out.blocked_by.length
+					? tf(
+							'headless.mac_blocked',
+							"Off, because these organizations of this Mac haven't switched it on: {orgs}",
+							{ orgs: formatList(shell.signed_out.blocked_by.map((org) => org.name ?? '')) }
+						)
+					: tf(
+							'headless.mac_off',
+							'Off until every organization of this Mac switches on terminal and files while nobody is signed in.'
+						)}
+			</p>
+		{/if}
 		{#if problem}<Notice tone="danger">{problem}</Notice>{/if}
 	</form>
 	{#snippet footer()}

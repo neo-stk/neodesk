@@ -1,5 +1,6 @@
 /**
- * The shell of a device without a desktop (A283): who it runs as, and
+ * The shell of a device without a desktop (A283), or of a managed Mac
+ * while nobody is signed in (#1283): who it runs as, and
  * setting that.
  *
  *   GET /api/devices/{id}/shell        getShell
@@ -20,6 +21,19 @@ export const ShellState = v.object({
 	/** The device was joined to take root from the console */
 	root_allowed: v.optional(BoolLike, false),
 	/** This account may open a shell here: Open a shell on devices and the terminal feature */
+	/** A managed Mac that opens such sessions while nobody is signed in */
+	managed_mac: v.optional(BoolLike, false),
+	/** Whether its organizations let them in, and which ones don't, as far as this account may see them */
+	signed_out: v.optional(
+		v.nullable(
+			v.object({
+				allowed: v.optional(BoolLike, false),
+				blocked_by: v.optional(v.array(v.object({ id: Text, name: Text })), []),
+				blocked_elsewhere: v.optional(BoolLike, false)
+			})
+		),
+		null
+	),
 	may_shell: v.optional(BoolLike, false)
 });
 export type ShellState = v.InferOutput<typeof ShellState>;
