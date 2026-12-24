@@ -1338,7 +1338,10 @@
         "value_via_console": "the web console",
         "value_via_desktop": "NeoDesk Desktop",
         "action_org_member_role_changed": "Organization role changed",
-        "action_security_detections_changed": "Thresholds for unusual activity changed"
+        "action_security_detections_changed": "Thresholds for unusual activity changed",
+        "action_device_service_key_approved": "Background service approved",
+        "action_device_service_key_refused": "Background service refused",
+        "action_device_service_key_withdrawn": "Approval of background service taken back"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",

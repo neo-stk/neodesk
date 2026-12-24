@@ -1352,7 +1352,10 @@
     "value_via_console": "consola web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Rol în organizație modificat",
-    "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate"
+    "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate",
+    "action_device_service_key_approved": "Serviciu în fundal aprobat",
+    "action_device_service_key_refused": "Serviciu în fundal respins",
+    "action_device_service_key_withdrawn": "Aprobarea serviciului în fundal retrasă"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",

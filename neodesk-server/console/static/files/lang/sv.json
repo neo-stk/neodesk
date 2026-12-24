@@ -1344,7 +1344,10 @@
     "value_via_console": "webbkonsolen",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisationsroll ändrad",
-    "action_security_detections_changed": "Tröskelvärden för ovanlig aktivitet ändrade"
+    "action_security_detections_changed": "Tröskelvärden för ovanlig aktivitet ändrade",
+    "action_device_service_key_approved": "Bakgrundstjänst godkänd",
+    "action_device_service_key_refused": "Bakgrundstjänst avvisad",
+    "action_device_service_key_withdrawn": "Godkännande av bakgrundstjänst taget tillbaka"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",

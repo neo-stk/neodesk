@@ -1344,7 +1344,10 @@
     "value_via_console": "konsol web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Peran organisasi diubah",
-    "action_security_detections_changed": "Ambang aktivitas tidak biasa diubah"
+    "action_security_detections_changed": "Ambang aktivitas tidak biasa diubah",
+    "action_device_service_key_approved": "Layanan latar belakang disetujui",
+    "action_device_service_key_refused": "Layanan latar belakang ditolak",
+    "action_device_service_key_withdrawn": "Persetujuan layanan latar belakang ditarik kembali"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",

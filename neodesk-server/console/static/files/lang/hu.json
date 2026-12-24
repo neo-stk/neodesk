@@ -1344,7 +1344,10 @@
     "value_via_console": "a webkonzol",
     "value_via_desktop": "a NeoDesk Desktop",
     "action_org_member_role_changed": "Szervezeti szerep módosítva",
-    "action_security_detections_changed": "A szokatlan tevékenység küszöbértékei módosultak"
+    "action_security_detections_changed": "A szokatlan tevékenység küszöbértékei módosultak",
+    "action_device_service_key_approved": "Háttérszolgáltatás jóváhagyva",
+    "action_device_service_key_refused": "Háttérszolgáltatás elutasítva",
+    "action_device_service_key_withdrawn": "Háttérszolgáltatás jóváhagyása visszavonva"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",

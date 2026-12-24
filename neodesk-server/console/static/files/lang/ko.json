@@ -1338,7 +1338,10 @@
     "value_via_console": "웹 콘솔",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "조직 역할 변경됨",
-    "action_security_detections_changed": "비정상 활동 임계값 변경됨"
+    "action_security_detections_changed": "비정상 활동 임계값 변경됨",
+    "action_device_service_key_approved": "백그라운드 서비스 승인됨",
+    "action_device_service_key_refused": "백그라운드 서비스 거부됨",
+    "action_device_service_key_withdrawn": "백그라운드 서비스 승인 취소됨"
   },
   "auditforward": {
     "action_failed": "작업을 완료하지 못했습니다: {reason}",

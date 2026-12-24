@@ -1344,7 +1344,10 @@
     "value_via_console": "web konsolu",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Kuruluş rolü değiştirildi",
-    "action_security_detections_changed": "Olağan dışı etkinlik eşikleri değiştirildi"
+    "action_security_detections_changed": "Olağan dışı etkinlik eşikleri değiştirildi",
+    "action_device_service_key_approved": "Arka plan hizmeti onaylandı",
+    "action_device_service_key_refused": "Arka plan hizmeti reddedildi",
+    "action_device_service_key_withdrawn": "Arka plan hizmetinin onayı geri alındı"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",

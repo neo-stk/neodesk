@@ -1344,7 +1344,10 @@
     "value_via_console": "bảng điều khiển web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Đã thay đổi vai trò trong tổ chức",
-    "action_security_detections_changed": "Đã thay đổi ngưỡng hoạt động bất thường"
+    "action_security_detections_changed": "Đã thay đổi ngưỡng hoạt động bất thường",
+    "action_device_service_key_approved": "Đã phê duyệt dịch vụ nền",
+    "action_device_service_key_refused": "Đã từ chối dịch vụ nền",
+    "action_device_service_key_withdrawn": "Đã thu hồi phê duyệt dịch vụ nền"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",

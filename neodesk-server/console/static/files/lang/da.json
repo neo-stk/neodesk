@@ -1344,7 +1344,10 @@
     "value_via_console": "webkonsollen",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisationsrolle ændret",
-    "action_security_detections_changed": "Tærskler for usædvanlig aktivitet ændret"
+    "action_security_detections_changed": "Tærskler for usædvanlig aktivitet ændret",
+    "action_device_service_key_approved": "Baggrundstjeneste godkendt",
+    "action_device_service_key_refused": "Baggrundstjeneste afvist",
+    "action_device_service_key_withdrawn": "Godkendelse af baggrundstjeneste trukket tilbage"
   },
   "auditforward": {
     "action_failed": "Det lykkedes ikke: {reason}",

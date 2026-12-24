@@ -129,6 +129,7 @@ func (h *handlers) decideServiceKey(verb string) http.HandlerFunc {
 		case err != nil:
 			h.serverError(w, r, "Decide about the service's key:", err)
 		default:
+			// audit actions: device_service_key_refused device_service_key_withdrawn
 			h.audit(r, "device_service_key_"+action, "The background service's key "+fingerprint+" of device "+id+" was "+action)
 			kit.JSON(w, r, http.StatusOK, map[string]bool{"success": true})
 		}

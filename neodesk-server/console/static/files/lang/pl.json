@@ -1354,7 +1354,10 @@
     "value_via_console": "konsola internetowa",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Zmieniono rolę w organizacji",
-    "action_security_detections_changed": "Zmieniono progi nietypowej aktywności"
+    "action_security_detections_changed": "Zmieniono progi nietypowej aktywności",
+    "action_device_service_key_approved": "Usługa w tle zatwierdzona",
+    "action_device_service_key_refused": "Usługa w tle odrzucona",
+    "action_device_service_key_withdrawn": "Cofnięto zatwierdzenie usługi w tle"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",

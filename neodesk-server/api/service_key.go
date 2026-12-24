@@ -314,6 +314,7 @@ func (s *Server) decideServiceKey(r *http.Request, deviceID, verb, fingerprint, 
 		return err
 	}
 	if s.auditLog != nil {
+		// audit actions: device_service_key_approved device_service_key_refused device_service_key_withdrawn
 		s.auditLog.Log(action, s.remoteIP(r), actor, map[string]string{
 			"device_id": deviceID, "hostname": key.Computer.Name, "fingerprint": fingerprint, "from_ip": key.IP,
 		})

@@ -1344,7 +1344,10 @@
     "value_via_console": "वेब कंसोल",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "संगठन में भूमिका बदली गई",
-    "action_security_detections_changed": "असामान्य गतिविधि की सीमाएँ बदली गईं"
+    "action_security_detections_changed": "असामान्य गतिविधि की सीमाएँ बदली गईं",
+    "action_device_service_key_approved": "बैकग्राउंड सेवा स्वीकृत",
+    "action_device_service_key_refused": "बैकग्राउंड सेवा अस्वीकृत",
+    "action_device_service_key_withdrawn": "बैकग्राउंड सेवा की स्वीकृति वापस ली गई"
   },
   "auditforward": {
     "action_failed": "यह नहीं हो सका: {reason}",

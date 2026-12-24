@@ -1338,7 +1338,10 @@
     "value_via_console": "Web コンソール",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "組織での役割を変更",
-    "action_security_detections_changed": "通常と異なる操作のしきい値を変更"
+    "action_security_detections_changed": "通常と異なる操作のしきい値を変更",
+    "action_device_service_key_approved": "バックグラウンドサービスを承認",
+    "action_device_service_key_refused": "バックグラウンドサービスを拒否",
+    "action_device_service_key_withdrawn": "バックグラウンドサービスの承認を取り消し"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",

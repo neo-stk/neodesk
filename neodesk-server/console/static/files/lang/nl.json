@@ -1338,7 +1338,10 @@
     "value_via_console": "de webconsole",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisatierol gewijzigd",
-    "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd"
+    "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd",
+    "action_device_service_key_approved": "Achtergronddienst goedgekeurd",
+    "action_device_service_key_refused": "Achtergronddienst afgewezen",
+    "action_device_service_key_withdrawn": "Goedkeuring van achtergronddienst ingetrokken"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",

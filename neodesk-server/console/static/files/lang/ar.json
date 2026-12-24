@@ -1369,7 +1369,10 @@
     "value_via_console": "وحدة تحكم الويب",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "تم تغيير الدور في المؤسسة",
-    "action_security_detections_changed": "تم تغيير حدود النشاط غير المعتاد"
+    "action_security_detections_changed": "تم تغيير حدود النشاط غير المعتاد",
+    "action_device_service_key_approved": "تمت الموافقة على خدمة الخلفية",
+    "action_device_service_key_refused": "تم رفض خدمة الخلفية",
+    "action_device_service_key_withdrawn": "تم سحب الموافقة على خدمة الخلفية"
   },
   "auditforward": {
     "action_failed": "لم تنجح العملية: {reason}",

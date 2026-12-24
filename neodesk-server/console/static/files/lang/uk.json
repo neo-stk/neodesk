@@ -1360,7 +1360,10 @@
     "value_via_console": "вебконсоль",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Роль в організації змінено",
-    "action_security_detections_changed": "Пороги незвичної активності змінено"
+    "action_security_detections_changed": "Пороги незвичної активності змінено",
+    "action_device_service_key_approved": "Фонову службу затверджено",
+    "action_device_service_key_refused": "Фонову службу відхилено",
+    "action_device_service_key_withdrawn": "Затвердження фонової служби відкликано"
   },
   "auditforward": {
     "action_failed": "Не вдалося: {reason}",

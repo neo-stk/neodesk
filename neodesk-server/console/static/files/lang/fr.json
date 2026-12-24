@@ -1338,7 +1338,10 @@
     "value_via_console": "la console web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Rôle dans l'organisation modifié",
-    "action_security_detections_changed": "Seuils d'activité inhabituelle modifiés"
+    "action_security_detections_changed": "Seuils d'activité inhabituelle modifiés",
+    "action_device_service_key_approved": "Service en arrière-plan approuvé",
+    "action_device_service_key_refused": "Service en arrière-plan refusé",
+    "action_device_service_key_withdrawn": "Approbation du service en arrière-plan retirée"
   },
   "auditforward": {
     "action_failed": "Cela n'a pas fonctionné : {reason}",

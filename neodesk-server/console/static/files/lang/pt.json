@@ -1338,7 +1338,10 @@
     "value_via_console": "a consola web",
     "value_via_desktop": "o NeoDesk Desktop",
     "action_org_member_role_changed": "Função na organização alterada",
-    "action_security_detections_changed": "Limites de atividade incomum alterados"
+    "action_security_detections_changed": "Limites de atividade incomum alterados",
+    "action_device_service_key_approved": "Serviço em segundo plano aprovado",
+    "action_device_service_key_refused": "Serviço em segundo plano rejeitado",
+    "action_device_service_key_withdrawn": "Aprovação do serviço em segundo plano retirada"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",

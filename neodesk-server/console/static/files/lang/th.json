@@ -1344,7 +1344,10 @@
     "value_via_console": "เว็บคอนโซล",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "เปลี่ยนบทบาทในองค์กรแล้ว",
-    "action_security_detections_changed": "เปลี่ยนเกณฑ์กิจกรรมที่ผิดปกติแล้ว"
+    "action_security_detections_changed": "เปลี่ยนเกณฑ์กิจกรรมที่ผิดปกติแล้ว",
+    "action_device_service_key_approved": "อนุมัติบริการเบื้องหลังแล้ว",
+    "action_device_service_key_refused": "ปฏิเสธบริการเบื้องหลังแล้ว",
+    "action_device_service_key_withdrawn": "ถอนการอนุมัติบริการเบื้องหลังแล้ว"
   },
   "auditforward": {
     "action_failed": "ดำเนินการไม่สำเร็จ: {reason}",

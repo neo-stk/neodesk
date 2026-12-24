@@ -1346,7 +1346,10 @@
     "value_via_console": "webová konzole",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Role v organizaci změněna",
-    "action_security_detections_changed": "Prahy neobvyklé aktivity změněny"
+    "action_security_detections_changed": "Prahy neobvyklé aktivity změněny",
+    "action_device_service_key_approved": "Služba na pozadí schválena",
+    "action_device_service_key_refused": "Služba na pozadí zamítnuta",
+    "action_device_service_key_withdrawn": "Schválení služby na pozadí odvoláno"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",

@@ -1338,7 +1338,10 @@
     "value_via_console": "網頁主控台",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "組織角色已變更",
-    "action_security_detections_changed": "異常活動閾值已變更"
+    "action_security_detections_changed": "異常活動閾值已變更",
+    "action_device_service_key_approved": "已批准背景服務",
+    "action_device_service_key_refused": "已拒絕背景服務",
+    "action_device_service_key_withdrawn": "已收回背景服務的批准"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
