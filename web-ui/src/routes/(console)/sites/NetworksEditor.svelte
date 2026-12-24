@@ -160,7 +160,7 @@
 			<p class="muted">{t('sites.no_networks_hint')}</p>
 		{/if}
 		<div class="net-actions">
-			<Button id="{uid}-add" size="sm" icon={ICONS.add} onclick={add}>{t('sites.add_network')}</Button>
+			<Button flush id="{uid}-add" size="sm" icon={ICONS.add} onclick={add}>{t('sites.add_network')}</Button>
 			<span class="net-save">
 				<FormStatus {status} />
 				<Button type="submit" size="sm" disabled={!dirty} busy={status.state === 'saving'}

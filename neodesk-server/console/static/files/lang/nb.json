@@ -2073,9 +2073,9 @@
     "logo_image_too_large": "Bildet er for stort. Maksimal størrelse er {size}.",
     "logo_image_upload": "Last opp bilde",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Fylles ut når du laster opp en fil. Du kan også skrive inn en adresse på denne serveren som starter med /, for eksempel /uploads/logo.png.",
     "logo_svg_code": "SVG-kode",
-    "logo_svg_hint": "Lim inn SVG-merkingen din her. Støtter hele <svg>-elementer med baner og stiler.",
+    "logo_svg_hint": "Lim inn koden fra en .svg-fil. Skript, lenker til andre adresser og innebygde bilder er ikke tillatt.",
     "logo_text": "Logotekst",
     "logo_text_accent": "Aksenttekst",
     "logo_text_accent_hint": "Sekundær tekst under logoen (f.eks. produktnavn eller slagord)",
@@ -7719,7 +7719,6 @@
   },
   "recordings": {
     "add_rule": "Legg til eller endre en regel",
-    "add_rule_help": "En regel for samme organisasjon, gruppe eller enhet erstatter den som finnes. Oppbevaringen settes for hele serveren og for organisasjoner.",
     "cant_play": "Opptaket kunne ikke lastes inn.",
     "cant_start": "Økten må tas opp, og opptaket kan ikke starte.",
     "cap": "Størrelsesgrense",
@@ -7831,8 +7830,8 @@
     "rule_saved": "Regelen er lagret. Den gjelder for økter som starter fra nå.",
     "rule_scope": "For",
     "rules_default": "Uten regel: {mode}, oppbevares i {days} dager.",
-    "rules_desc": "Av: ingen økt tas opp. På forespørsel: den som kobler til, kan ta opp. Alltid: hver økt tas opp, og en økt starter ikke hvis opptaket ikke kan starte. En enhet følger sin egen regel, ellers den strengeste regelen i gruppene sine, ellers organisasjonen sin, ellers hele serveren.",
-    "rules_effect": "Gjelder for økter som starter fra nå. «Tillat opptak av økt» slått av i organisasjonens policy eller på datamaskinen vinner fortsatt.",
+    "rules_desc": "På forespørsel: den som kobler til, kan ta opp. Alltid: hver økt tas opp, og en økt starter ikke hvis opptaket ikke kan starte.",
+    "rules_effect": "Gjelder for økter som starter fra nå.",
     "rules_list": "Regler",
     "rules_title": "Hvem som tas opp",
     "s3_access_key": "Tilgangsnøkkel",
@@ -7880,10 +7879,11 @@
     "watch": "Se opptaket",
     "watermark": "Vannmerke",
     "watermark_guest": "Gjest",
-    "watermark_help": "Vannmerke på: NeoDesk Viewer i nettleseren viser navnet på personen som er koblet til, klokkeslettet og enhets-ID-en over bildet og i opptakene, og det kan ikke skjules. En enhet følger sin egen regel, ellers gruppenes (på vinner), ellers organisasjonens, ellers hele serverens. Uten regel er det av.",
+    "watermark_help": "Med vannmerket på viser NeoDesk Viewer i nettleseren navnet på personen, klokkeslettet og enhets-ID-en over bildet.",
     "watermark_inherit": "Vannmerke fra den bredere regelen",
     "watermark_off": "Vannmerke av",
-    "watermark_on": "Vannmerke på"
+    "watermark_on": "Vannmerke på",
+    "rules_docs": "Slik virker opptaksregler"
   },
   "registrations": {
     "allow_again": "Tillat igjen",
@@ -9499,7 +9499,7 @@
       "font_upload_effect": "Skriften lagres på serveren så snart du velger filen. Velg den ovenfor for å bruke den.",
       "font_use_default": "Bruk systemskrift",
       "identity": "Navn og logo",
-      "image_url_help": "Fylles ut når du laster opp eller velger et bilde. Du kan også skrive inn en adresse på denne serveren som starter med /, for eksempel /uploads/wallpaper.jpg. Bilder fra andre nettsteder lastes ikke.",
+      "image_url_help": "Fylles ut når du laster opp eller velger et bilde. Du kan også skrive inn en adresse på denne serveren som starter med /, for eksempel /uploads/wallpaper.jpg.",
       "import_effect": "Import erstatter det nåværende utseendet for alle umiddelbart.",
       "library_delete_confirm": "{name} slettes fra denne serveren. Dette kan ikke angres.",
       "library_delete_title": "Slette dette bildet?",
@@ -9666,7 +9666,7 @@
       "warning_plain": "Denne sikkerhetskopien inneholder hemmeligheter. Oppbevar den trygt, og del den aldri."
     },
     "brand": {
-      "accent_help": "Knapper, lenker og uthevinger i konsollen, e-postene og NeoDesk Desktop og NeoDesk Companion. Tom bruker NeoDesks farger. Flere farger finner du i fanen Utseende.",
+      "accent_help": "Knapper, lenker og uthevinger i konsollen, e-postene og NeoDesk Desktop og NeoDesk Companion. Tom bruker NeoDesks farger.",
       "client_accent_differs": "NeoDesk Desktop og NeoDesk Companion bruker fortsatt {color} til du lagrer en aksentfarge her.",
       "client_name_differs": "NeoDesk Desktop og NeoDesk Companion viser fortsatt «{name}» til du lagrer et navn her.",
       "client_preview": "Forhåndsvisning av klientappen",
@@ -9949,7 +9949,7 @@
     "inactive_days": "Dager uten pålogging",
     "inactive_days_hint": "Fra {min} til {max} dager.",
     "inactive_days_invalid": "Skriv inn et helt antall dager fra {min} til {max}.",
-    "inactive_hint": "En konto som ikke har logget på i antall dager nedenfor, deaktiveres. Personen får en e-post {notice} dager før. Kontoer som er beholdt i Rediger bruker, åpne invitasjoner, pro-kontoer og den siste superadministratoren røres ikke.",
+    "inactive_hint": "En konto som ikke har logget på i antall dager nedenfor, deaktiveres. Personen får en e-post {notice} dager før.",
     "inactive_label": "Deaktiver kontoer som ikke logger på",
     "joining": {
       "approval_title": "Godkjenne en enhet",
@@ -10196,7 +10196,7 @@
       "updates_desc": "Se etter en nyere versjon av NeoDesk og installer den."
     },
     "passkey_roles": "Roller som må bruke passnøkkel",
-    "passkey_roles_hint": "Kontoer med disse rollene logger på med passnøkkel eller sikkerhetsnøkkel, som phishing-sider ikke kan bruke; koden fra autentiseringsappen teller ikke lenger for dem. Uten en legger de til en ved neste pålogging. Enkel pålogging-kontoer følger leverandørens regler.",
+    "passkey_roles_hint": "Disse kontoene logger på med passnøkkel eller sikkerhetsnøkkel; koden fra autentiseringsappen teller ikke lenger. Uten en legger de til en ved neste pålogging.",
     "passkey_roles_invalid": "Velg roller fra listen.",
     "passkey_roles_none": "Ingen",
     "passkey_signin": "Pålogging med bare passnøkkel",
@@ -10409,7 +10409,7 @@
       "recovery_renewed": "Nye gjenopprettingskoder. De gamle virker ikke lenger.",
       "recovery_saved": "Jeg har lagret kodene",
       "require_2fa": "Krev totrinnspålogging",
-      "require_2fa_hint": "En lokal konto uten totrinnspålogging setter det opp rett etter neste pålogging med passord og kan ikke gjøre noe annet før det; NeoDesk Desktop og API-et avviser den til da. Katalog- og enkeltpåloggingskontoer overlates til leverandøren.",
+      "require_2fa_hint": "En lokal konto uten totrinnspålogging setter det opp rett etter neste pålogging med passord og kan ikke gjøre noe annet før det.",
       "sessions_any": "En konto kan være logget inn på et hvilket som helst antall nettlesere og enheter samtidig.",
       "sessions_up_to": "En konto kan være logget inn på opptil {max} nettlesere og enheter samtidig.",
       "single_session": "Én økt per konto",
@@ -10566,7 +10566,8 @@
       "tools_missing": "Ikke installert",
       "tools_ready": "Kan bygges her",
       "tools_system": "Installert på serveren"
-    }
+    },
+    "inactive_docs": "Kontoer som ikke berøres"
   },
   "settings_ui": {
     "changed": "Endret, ikke lagret",

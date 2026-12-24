@@ -31,6 +31,7 @@
 	import Radio from '#lib/ui/Radio.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import type { PickOption } from '#lib/ui/settings/RecordPicker.svelte';
@@ -199,7 +200,7 @@
 		</div>
 
 		<form class="saml-form" novalidate onsubmit={save}>
-			<Checkbox id="saml-enabled" label={t('settings.saml_enabled')} bind:checked={enabled} />
+			<Switch id="saml-enabled" label={t('settings.saml_enabled')} bind:checked={enabled} />
 			<Field
 				label={t('settings.saml_display_name')}
 				id="saml-display-name"

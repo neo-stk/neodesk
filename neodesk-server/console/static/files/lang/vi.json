@@ -2073,9 +2073,9 @@
     "logo_image_too_large": "Ảnh quá lớn. Kích thước tối đa là {size}.",
     "logo_image_upload": "Tải hình ảnh lên",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Được điền khi bạn tải tệp lên. Bạn cũng có thể nhập một địa chỉ trên máy chủ này bắt đầu bằng /, ví dụ /uploads/logo.png.",
     "logo_svg_code": "Mã SVG",
-    "logo_svg_hint": "Dán đánh dấu SVG của bạn vào đây. Hỗ trợ các phần tử <svg> đầy đủ với đường dẫn và kiểu.",
+    "logo_svg_hint": "Dán mã của một tệp .svg. Không cho phép tập lệnh, liên kết đến địa chỉ khác và hình ảnh nhúng.",
     "logo_text": "Văn bản logo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Văn bản phụ bên dưới logo (ví dụ: tên sản phẩm hoặc dòng giới thiệu)",
@@ -7719,7 +7719,6 @@
   },
   "recordings": {
     "add_rule": "Thêm hoặc đổi quy tắc",
-    "add_rule_help": "Quy tắc cho cùng tổ chức, nhóm hoặc thiết bị sẽ thay quy tắc hiện có. Thời gian lưu được đặt cho toàn máy chủ và cho tổ chức.",
     "cant_play": "Không tải được bản ghi này.",
     "cant_start": "Phiên phải được ghi lại và việc ghi không thể bắt đầu.",
     "cap": "Giới hạn dung lượng",
@@ -7831,8 +7830,8 @@
     "rule_saved": "Đã lưu quy tắc. Quy tắc áp dụng cho các phiên bắt đầu từ bây giờ.",
     "rule_scope": "Cho",
     "rules_default": "Không có quy tắc: {mode}, lưu {days} ngày.",
-    "rules_desc": "Tắt: không phiên nào được ghi. Khi yêu cầu: người kết nối có thể ghi. Luôn luôn: mọi phiên đều được ghi, và phiên không bắt đầu nếu việc ghi không thể bắt đầu. Thiết bị theo quy tắc của riêng nó, nếu không thì quy tắc nghiêm nhất của các nhóm, rồi của tổ chức, rồi của toàn máy chủ.",
-    "rules_effect": "Áp dụng cho các phiên bắt đầu từ bây giờ. \"Cho phép ghi phiên\" tắt trong chính sách tổ chức hoặc trên máy tính vẫn được ưu tiên.",
+    "rules_desc": "Khi yêu cầu: người kết nối có thể ghi. Luôn luôn: mọi phiên đều được ghi, và phiên không bắt đầu nếu việc ghi không thể bắt đầu.",
+    "rules_effect": "Áp dụng cho các phiên bắt đầu từ bây giờ.",
     "rules_list": "Quy tắc",
     "rules_title": "Ai được ghi lại",
     "s3_access_key": "Khóa truy cập",
@@ -7880,10 +7879,11 @@
     "watch": "Xem bản ghi",
     "watermark": "Hình mờ",
     "watermark_guest": "Khách",
-    "watermark_help": "Bật hình mờ: NeoDesk Viewer trên trình duyệt hiển thị tên người kết nối, thời gian và ID thiết bị trên hình ảnh và trong bản ghi, và không thể ẩn đi. Thiết bị theo quy tắc riêng, nếu không thì theo nhóm (bật được ưu tiên), nếu không thì theo tổ chức, nếu không thì theo toàn máy chủ. Không có quy tắc thì tắt.",
+    "watermark_help": "Khi bật hình mờ, NeoDesk Viewer trên trình duyệt hiển thị tên người kết nối, thời gian và ID thiết bị trên hình ảnh.",
     "watermark_inherit": "Hình mờ theo quy tắc rộng hơn",
     "watermark_off": "Tắt hình mờ",
-    "watermark_on": "Bật hình mờ"
+    "watermark_on": "Bật hình mờ",
+    "rules_docs": "Cách hoạt động của quy tắc ghi"
   },
   "registrations": {
     "allow_again": "Cho phép lại",
@@ -9499,7 +9499,7 @@
       "font_upload_effect": "Phông chữ được lưu trên máy chủ ngay khi bạn chọn tệp. Chọn phông chữ ở trên để sử dụng.",
       "font_use_default": "Dùng phông chữ hệ thống",
       "identity": "Tên và logo",
-      "image_url_help": "Được điền khi bạn tải lên hoặc chọn hình ảnh. Bạn cũng có thể nhập một địa chỉ trên máy chủ này bắt đầu bằng /, ví dụ /uploads/wallpaper.jpg. Hình ảnh từ trang web khác không tải được.",
+      "image_url_help": "Được điền khi bạn tải lên hoặc chọn hình ảnh. Bạn cũng có thể nhập một địa chỉ trên máy chủ này bắt đầu bằng /, ví dụ /uploads/wallpaper.jpg.",
       "import_effect": "Nhập sẽ thay thế giao diện hiện tại cho mọi người ngay lập tức.",
       "library_delete_confirm": "{name} sẽ bị xóa khỏi máy chủ này. Không thể hoàn tác.",
       "library_delete_title": "Xóa hình ảnh này?",
@@ -9666,7 +9666,7 @@
       "warning_plain": "Bản sao lưu này chứa bí mật. Hãy cất giữ an toàn và không bao giờ chia sẻ."
     },
     "brand": {
-      "accent_help": "Nút, liên kết và phần làm nổi bật trên bảng điều khiển, trong thư và NeoDesk Desktop và NeoDesk Companion. Để trống dùng màu của NeoDesk. Các màu khác nằm ở tab Giao diện.",
+      "accent_help": "Nút, liên kết và phần làm nổi bật trên bảng điều khiển, trong thư và NeoDesk Desktop và NeoDesk Companion. Để trống dùng màu của NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop và NeoDesk Companion vẫn dùng {color} cho đến khi bạn lưu màu nhấn ở đây.",
       "client_name_differs": "NeoDesk Desktop và NeoDesk Companion vẫn hiển thị \"{name}\" cho đến khi bạn lưu tên ở đây.",
       "client_preview": "Xem trước ứng dụng máy khách",
@@ -9949,7 +9949,7 @@
     "inactive_days": "Số ngày không đăng nhập",
     "inactive_days_hint": "Từ {min} đến {max} ngày.",
     "inactive_days_invalid": "Nhập số ngày nguyên từ {min} đến {max}.",
-    "inactive_hint": "Tài khoản không đăng nhập trong số ngày bên dưới sẽ bị vô hiệu hóa. Người đó nhận email trước {notice} ngày. Tài khoản được giữ trong Sửa người dùng, lời mời còn mở, tài khoản pro và Quản trị viên cấp cao cuối cùng không bị ảnh hưởng.",
+    "inactive_hint": "Tài khoản không đăng nhập trong số ngày bên dưới sẽ bị vô hiệu hóa. Người đó nhận email trước {notice} ngày.",
     "inactive_label": "Vô hiệu hóa tài khoản không đăng nhập",
     "joining": {
       "approval_title": "Phê duyệt thiết bị",
@@ -10196,7 +10196,7 @@
       "updates_desc": "Kiểm tra phiên bản NeoDesk mới hơn và cài đặt."
     },
     "passkey_roles": "Vai trò phải dùng khóa truy cập",
-    "passkey_roles_hint": "Tài khoản của các vai trò này đăng nhập bằng khóa truy cập hoặc khóa bảo mật mà trang lừa đảo không dùng được; mã của ứng dụng xác thực không còn được chấp nhận. Ai chưa có sẽ thêm một khóa ở lần đăng nhập tới. Tài khoản đăng nhập một lần theo quy tắc của nhà cung cấp.",
+    "passkey_roles_hint": "Các tài khoản này đăng nhập bằng khóa truy cập hoặc khóa bảo mật; mã của ứng dụng xác thực không còn được chấp nhận. Ai chưa có sẽ thêm một khóa ở lần đăng nhập tới.",
     "passkey_roles_invalid": "Hãy chọn vai trò trong danh sách.",
     "passkey_roles_none": "Không có",
     "passkey_signin": "Đăng nhập chỉ bằng khóa truy cập",
@@ -10409,7 +10409,7 @@
       "recovery_renewed": "Mã khôi phục mới. Mã cũ không còn dùng được.",
       "recovery_saved": "Tôi đã lưu các mã",
       "require_2fa": "Bắt buộc đăng nhập hai bước",
-      "require_2fa_hint": "Tài khoản cục bộ chưa có đăng nhập hai bước sẽ thiết lập ngay sau lần đăng nhập bằng mật khẩu tiếp theo và không làm được gì khác trước đó; NeoDesk Desktop và API từ chối nó cho đến khi thiết lập xong. Tài khoản thư mục và đăng nhập một lần do nhà cung cấp của chúng quản lý.",
+      "require_2fa_hint": "Tài khoản cục bộ chưa có đăng nhập hai bước sẽ thiết lập ngay sau lần đăng nhập bằng mật khẩu tiếp theo và không làm được gì khác trước đó.",
       "sessions_any": "Một tài khoản có thể đăng nhập cùng lúc trên bao nhiêu trình duyệt và thiết bị cũng được.",
       "sessions_up_to": "Một tài khoản có thể đăng nhập cùng lúc trên tối đa {max} trình duyệt và thiết bị.",
       "single_session": "Một phiên cho mỗi tài khoản",
@@ -10566,7 +10566,8 @@
       "tools_missing": "Chưa cài",
       "tools_ready": "Có thể build tại đây",
       "tools_system": "Đã cài trên máy chủ"
-    }
+    },
+    "inactive_docs": "Tài khoản không bị ảnh hưởng"
   },
   "settings_ui": {
     "changed": "Đã đổi, chưa lưu",

@@ -2073,9 +2073,9 @@
     "logo_image_too_large": "Gambar terlalu besar. Ukuran maksimum {size}.",
     "logo_image_upload": "Unggah Gambar",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Terisi saat Anda mengunggah file. Anda juga dapat memasukkan alamat di server ini yang diawali /, misalnya /uploads/logo.png.",
     "logo_svg_code": "Kode SVG",
-    "logo_svg_hint": "Tempelkan markup SVG Anda di sini. Mendukung elemen <svg> penuh dengan jalur dan gaya.",
+    "logo_svg_hint": "Tempelkan kode file .svg. Skrip, tautan ke alamat lain, dan gambar tersemat tidak diizinkan.",
     "logo_text": "Teks logo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Teks sekunder di bawah logo (misalnya nama produk atau tagline)",
@@ -7719,7 +7719,6 @@
   },
   "recordings": {
     "add_rule": "Tambah atau ubah aturan",
-    "add_rule_help": "Aturan untuk organisasi, grup, atau perangkat yang sama menggantikan aturan yang ada. Masa simpan diatur untuk seluruh server dan untuk organisasi.",
     "cant_play": "Rekaman ini tidak dapat dimuat.",
     "cant_start": "Sesi harus direkam dan perekaman tidak dapat dimulai.",
     "cap": "Batas ukuran",
@@ -7831,8 +7830,8 @@
     "rule_saved": "Aturan disimpan. Berlaku untuk sesi yang dimulai mulai sekarang.",
     "rule_scope": "Untuk",
     "rules_default": "Tanpa aturan: {mode}, disimpan {days} hari.",
-    "rules_desc": "Mati: tidak ada sesi yang direkam. Atas permintaan: orang yang terhubung boleh merekam. Selalu: setiap sesi direkam, dan sesi tidak dimulai jika perekamannya tidak dapat dimulai. Perangkat mengikuti aturannya sendiri, jika tidak ada aturan paling ketat dari grupnya, lalu organisasinya, lalu seluruh server.",
-    "rules_effect": "Berlaku untuk sesi yang dimulai mulai sekarang. \"Izinkan perekaman sesi\" yang dimatikan di kebijakan organisasi atau di komputer tetap diutamakan.",
+    "rules_desc": "Atas permintaan: orang yang terhubung boleh merekam. Selalu: setiap sesi direkam, dan sesi tidak dimulai jika perekamannya tidak dapat dimulai.",
+    "rules_effect": "Berlaku untuk sesi yang dimulai mulai sekarang.",
     "rules_list": "Aturan",
     "rules_title": "Siapa yang direkam",
     "s3_access_key": "Kunci akses",
@@ -7880,10 +7879,11 @@
     "watch": "Tonton rekaman",
     "watermark": "Tanda air",
     "watermark_guest": "Tamu",
-    "watermark_help": "Tanda air aktif: NeoDesk Viewer di browser menampilkan nama orang yang terhubung, waktu, dan ID perangkat di atas gambar dan dalam rekamannya, dan tidak dapat disembunyikan. Perangkat mengikuti aturannya sendiri, jika tidak aturan grupnya (aktif menang), jika tidak organisasinya, jika tidak seluruh server. Tanpa aturan, tanda air nonaktif.",
+    "watermark_help": "Dengan tanda air aktif, NeoDesk Viewer di browser menampilkan nama orang yang terhubung, waktu, dan ID perangkat di atas gambar.",
     "watermark_inherit": "Tanda air dari aturan yang lebih luas",
     "watermark_off": "Tanda air nonaktif",
-    "watermark_on": "Tanda air aktif"
+    "watermark_on": "Tanda air aktif",
+    "rules_docs": "Cara kerja aturan perekaman"
   },
   "registrations": {
     "allow_again": "Izinkan lagi",
@@ -9499,7 +9499,7 @@
       "font_upload_effect": "Font disimpan di server segera setelah Anda memilih file. Pilih font di atas untuk menggunakannya.",
       "font_use_default": "Gunakan font sistem",
       "identity": "Nama dan logo",
-      "image_url_help": "Terisi saat Anda mengunggah atau memilih gambar. Anda juga dapat memasukkan alamat di server ini yang diawali /, misalnya /uploads/wallpaper.jpg. Gambar dari situs web lain tidak dimuat.",
+      "image_url_help": "Terisi saat Anda mengunggah atau memilih gambar. Anda juga dapat memasukkan alamat di server ini yang diawali /, misalnya /uploads/wallpaper.jpg.",
       "import_effect": "Mengimpor langsung menggantikan tampilan saat ini untuk semua orang.",
       "library_delete_confirm": "{name} dihapus dari server ini. Ini tidak dapat dibatalkan.",
       "library_delete_title": "Hapus gambar ini?",
@@ -9666,7 +9666,7 @@
       "warning_plain": "Cadangan ini berisi rahasia. Simpan dengan aman dan jangan pernah dibagikan."
     },
     "brand": {
-      "accent_help": "Tombol, tautan, dan sorotan di konsol, email, dan NeoDesk Desktop dan NeoDesk Companion. Kosong memakai warna NeoDesk. Warna lainnya ada di tab Tampilan.",
+      "accent_help": "Tombol, tautan, dan sorotan di konsol, email, dan NeoDesk Desktop dan NeoDesk Companion. Kosong memakai warna NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop dan NeoDesk Companion masih memakai {color} sampai Anda menyimpan warna aksen di sini.",
       "client_name_differs": "NeoDesk Desktop dan NeoDesk Companion masih menampilkan \"{name}\" sampai Anda menyimpan nama di sini.",
       "client_preview": "Pratinjau aplikasi klien",
@@ -9949,7 +9949,7 @@
     "inactive_days": "Hari tanpa masuk",
     "inactive_days_hint": "Dari {min} sampai {max} hari.",
     "inactive_days_invalid": "Masukkan bilangan bulat hari dari {min} sampai {max}.",
-    "inactive_hint": "Akun yang tidak masuk selama jumlah hari di bawah dinonaktifkan. Orangnya mendapat email {notice} hari sebelumnya. Akun yang dipertahankan di Edit pengguna, undangan terbuka, akun pro, dan Super admin terakhir tidak tersentuh.",
+    "inactive_hint": "Akun yang tidak masuk selama jumlah hari di bawah dinonaktifkan. Orangnya mendapat email {notice} hari sebelumnya.",
     "inactive_label": "Nonaktifkan akun yang tidak masuk",
     "joining": {
       "approval_title": "Menyetujui perangkat",
@@ -10196,7 +10196,7 @@
       "updates_desc": "Periksa versi NeoDesk yang lebih baru dan instal."
     },
     "passkey_roles": "Peran yang wajib memakai passkey",
-    "passkey_roles_hint": "Akun dengan peran ini masuk dengan passkey atau kunci keamanan yang tidak bisa dipakai situs phishing; kode aplikasi autentikator tidak lagi berlaku bagi mereka. Yang belum punya akan menambahkannya saat masuk berikutnya. Akun single sign-on mengikuti aturan penyedia.",
+    "passkey_roles_hint": "Akun ini masuk dengan passkey atau kunci keamanan; kode aplikasi autentikator tidak lagi berlaku. Yang belum punya akan menambahkannya saat masuk berikutnya.",
     "passkey_roles_invalid": "Pilih peran dari daftar.",
     "passkey_roles_none": "Tidak ada",
     "passkey_signin": "Masuk hanya dengan passkey",
@@ -10409,7 +10409,7 @@
       "recovery_renewed": "Kode pemulihan baru. Kode lama tidak berlaku lagi.",
       "recovery_saved": "Saya sudah menyimpan kode",
       "require_2fa": "Wajibkan masuk dua langkah",
-      "require_2fa_hint": "Akun lokal tanpa masuk dua langkah menyiapkannya tepat setelah masuk berikutnya dengan kata sandi dan tidak dapat melakukan hal lain sebelum itu; NeoDesk Desktop dan API menolaknya sampai selesai. Akun direktori dan single sign-on diserahkan ke penyedianya.",
+      "require_2fa_hint": "Akun lokal tanpa masuk dua langkah menyiapkannya tepat setelah masuk berikutnya dengan kata sandi dan tidak dapat melakukan hal lain sebelum itu.",
       "sessions_any": "Satu akun dapat masuk di berapa pun browser dan perangkat sekaligus.",
       "sessions_up_to": "Satu akun dapat masuk di paling banyak {max} browser dan perangkat sekaligus.",
       "single_session": "Satu sesi per akun",
@@ -10566,7 +10566,8 @@
       "tools_missing": "Tidak terpasang",
       "tools_ready": "Bisa dibangun di sini",
       "tools_system": "Terpasang di server"
-    }
+    },
+    "inactive_docs": "Akun yang dikecualikan"
   },
   "settings_ui": {
     "changed": "Diubah, belum disimpan",

@@ -2084,9 +2084,9 @@
     "logo_image_too_large": "Imaginea este prea mare. Dimensiunea maximă este {size}.",
     "logo_image_upload": "Încărcați imaginea",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Se completează când încărcați un fișier. Puteți introduce și o adresă de pe acest server care începe cu /, de exemplu /uploads/logo.png.",
     "logo_svg_code": "Cod SVG",
-    "logo_svg_hint": "Lipiți aici marcajul SVG. Acceptă elemente <svg> complete cu căi și stiluri.",
+    "logo_svg_hint": "Lipiți codul unui fișier .svg. Scripturile, linkurile către alte adrese și imaginile încorporate nu sunt permise.",
     "logo_text": "Text logo",
     "logo_text_accent": "Text de accent",
     "logo_text_accent_hint": "Text secundar de sub logo (de exemplu, numele produsului sau sloganul)",
@@ -7757,7 +7757,6 @@
   },
   "recordings": {
     "add_rule": "Adaugă sau schimbă o regulă",
-    "add_rule_help": "O regulă pentru aceeași organizație, grup sau dispozitiv o înlocuiește pe cea existentă. Păstrarea se setează pentru tot serverul și pentru organizații.",
     "cant_play": "Înregistrarea nu a putut fi încărcată.",
     "cant_start": "Sesiunea trebuie înregistrată, iar înregistrarea nu poate porni.",
     "cap": "Limită de dimensiune",
@@ -7869,8 +7868,8 @@
     "rule_saved": "Regula este salvată. Se aplică sesiunilor care pornesc de acum.",
     "rule_scope": "Pentru",
     "rules_default": "Fără regulă: {mode}, păstrată {days} zile.",
-    "rules_desc": "Oprit: nicio sesiune nu este înregistrată. La cerere: cine se conectează poate înregistra. Mereu: fiecare sesiune este înregistrată, iar o sesiune nu pornește dacă înregistrarea ei nu poate porni. Un dispozitiv urmează propria regulă, altfel cea mai strictă regulă a grupurilor sale, altfel a organizației sale, altfel a întregului server.",
-    "rules_effect": "Se aplică sesiunilor care pornesc de acum. „Permite înregistrarea sesiunii” oprit în politica organizației sau pe computer are în continuare prioritate.",
+    "rules_desc": "La cerere: cine se conectează poate înregistra. Mereu: fiecare sesiune este înregistrată, iar o sesiune nu pornește dacă înregistrarea ei nu poate porni.",
+    "rules_effect": "Se aplică sesiunilor care pornesc de acum.",
     "rules_list": "Reguli",
     "rules_title": "Cine este înregistrat",
     "s3_access_key": "Cheie de acces",
@@ -7918,10 +7917,11 @@
     "watch": "Vezi înregistrarea",
     "watermark": "Filigran",
     "watermark_guest": "Invitat",
-    "watermark_help": "Filigran activat: NeoDesk Viewer din browser afișează numele persoanei conectate, ora și ID-ul dispozitivului peste imagine și în înregistrări și nu poate fi ascuns. Un dispozitiv urmează propria regulă, altfel pe cea a grupurilor sale (activat câștigă), altfel pe cea a organizației, altfel pe cea a întregului server. Fără regulă este dezactivat.",
+    "watermark_help": "Cu filigranul activat, NeoDesk Viewer din browser afișează peste imagine numele persoanei, ora și ID-ul dispozitivului.",
     "watermark_inherit": "Filigran din regula mai largă",
     "watermark_off": "Filigran dezactivat",
-    "watermark_on": "Filigran activat"
+    "watermark_on": "Filigran activat",
+    "rules_docs": "Cum funcționează regulile de înregistrare"
   },
   "registrations": {
     "allow_again": "Permiteți din nou",
@@ -9540,7 +9540,7 @@
       "font_upload_effect": "Fontul este stocat pe server imediat ce alegeți fișierul. Selectați-l mai sus pentru a-l folosi.",
       "font_use_default": "Folosiți fontul sistemului",
       "identity": "Nume și siglă",
-      "image_url_help": "Se completează când încărcați sau alegeți o imagine. Puteți introduce și o adresă de pe acest server care începe cu /, de exemplu /uploads/wallpaper.jpg. Imaginile de pe alte site-uri nu se încarcă.",
+      "image_url_help": "Se completează când încărcați sau alegeți o imagine. Puteți introduce și o adresă de pe acest server care începe cu /, de exemplu /uploads/wallpaper.jpg.",
       "import_effect": "Importul înlocuiește imediat aspectul actual pentru toată lumea.",
       "library_delete_confirm": "{name} este ștearsă de pe acest server. Acțiunea nu poate fi anulată.",
       "library_delete_title": "Ștergeți această imagine?",
@@ -9707,7 +9707,7 @@
       "warning_plain": "Acest backup conține secrete. Păstrați-l în siguranță și nu-l partajați niciodată."
     },
     "brand": {
-      "accent_help": "Butoane, linkuri și evidențieri în consolă, în e-mailuri și în NeoDesk Desktop și NeoDesk Companion. Gol: culorile NeoDesk. Mai multe culori sunt în fila Aspect.",
+      "accent_help": "Butoane, linkuri și evidențieri în consolă, în e-mailuri și în NeoDesk Desktop și NeoDesk Companion. Gol: culorile NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop și NeoDesk Companion folosesc în continuare {color} până când salvați o culoare de accent aici.",
       "client_name_differs": "NeoDesk Desktop și NeoDesk Companion afișează în continuare „{name}” până când salvați un nume aici.",
       "client_preview": "Previzualizarea aplicației client",
@@ -9990,7 +9990,7 @@
     "inactive_days": "Zile fără conectare",
     "inactive_days_hint": "Între {min} și {max} zile.",
     "inactive_days_invalid": "Introduceți un număr întreg de zile, de la {min} la {max}.",
-    "inactive_hint": "Un cont care nu s-a conectat de numărul de zile de mai jos este dezactivat. Persoana primește un e-mail cu {notice} zile înainte. Conturile păstrate din Editare utilizator, invitațiile deschise, conturile pro și ultimul Super administrator nu sunt atinse.",
+    "inactive_hint": "Un cont care nu s-a conectat de numărul de zile de mai jos este dezactivat. Persoana primește un e-mail cu {notice} zile înainte.",
     "inactive_label": "Dezactivați conturile care nu se conectează",
     "joining": {
       "approval_title": "Aprobarea unui dispozitiv",
@@ -10237,7 +10237,7 @@
       "updates_desc": "Căutați o versiune mai nouă de NeoDesk și instalați-o."
     },
     "passkey_roles": "Roluri care trebuie să folosească o cheie de acces",
-    "passkey_roles_hint": "Conturile acestor roluri se conectează cu o cheie de acces sau de securitate, pe care site-urile de phishing nu o pot folosi; codul aplicației de autentificare nu mai contează pentru ele. Fără cheie, adaugă una la următoarea conectare. Conturile cu autentificare unică urmează regulile furnizorului.",
+    "passkey_roles_hint": "Aceste conturi se conectează cu o cheie de acces sau de securitate; codul aplicației de autentificare nu mai contează. Fără cheie, adaugă una la următoarea conectare.",
     "passkey_roles_invalid": "Alege roluri din listă.",
     "passkey_roles_none": "Niciunul",
     "passkey_signin": "Conectare doar cu cheie de acces",
@@ -10450,7 +10450,7 @@
       "recovery_renewed": "Coduri de recuperare noi. Cele vechi nu mai funcționează.",
       "recovery_saved": "Am salvat codurile",
       "require_2fa": "Cere autentificarea în doi pași",
-      "require_2fa_hint": "Un cont local fără autentificare în doi pași o configurează imediat după următoarea autentificare cu parolă și nu poate face altceva până atunci; NeoDesk Desktop și API-ul îl refuză până atunci. Conturile din director și cele cu autentificare unică rămân în grija furnizorului lor.",
+      "require_2fa_hint": "Un cont local fără autentificare în doi pași o configurează imediat după următoarea autentificare cu parolă și nu poate face altceva până atunci.",
       "sessions_any": "Un cont poate fi autentificat simultan pe oricâte browsere și dispozitive.",
       "sessions_up_to": "Un cont poate fi autentificat simultan pe cel mult {max} browsere și dispozitive.",
       "single_session": "O sesiune per cont",
@@ -10607,7 +10607,8 @@
       "tools_missing": "Neinstalate",
       "tools_ready": "Poate fi compilat aici",
       "tools_system": "Instalate pe server"
-    }
+    },
+    "inactive_docs": "Conturi care nu sunt atinse"
   },
   "settings_ui": {
     "changed": "Modificat, nesalvat",

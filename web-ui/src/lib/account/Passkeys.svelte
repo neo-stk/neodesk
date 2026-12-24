@@ -259,7 +259,7 @@
 				</form>
 			{:else}
 				<div class="passkey-buttons">
-					<Button icon="add" onclick={startAdd}>{t('account.passkey_add')}</Button>
+					<Button flush icon="add" onclick={startAdd}>{t('account.passkey_add')}</Button>
 				</div>
 			{/if}
 		{/if}

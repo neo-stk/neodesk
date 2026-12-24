@@ -84,7 +84,7 @@
 				<p>
 					{t(connections.length ? 'wazuh_agents.connection_unavailable' : 'wazuh_agents.no_connection')}
 				</p>
-				<Button href={link('/settings?tab=integrations#wazuh-section')}
+				<Button flush href={link('/settings?tab=integrations#wazuh-section')}
 					>{t('wazuh_agents.set_up_connection')}</Button
 				>
 			</div>

@@ -182,7 +182,7 @@
 
 				<div class="page-actions setup-actions">
 					{#if canApprove}
-						<Button icon="pin" onclick={actions.openPair}>{t('dashboard.pair_with_code')}</Button>
+						<Button flush icon="pin" onclick={actions.openPair}>{t('dashboard.pair_with_code')}</Button>
 					{/if}
 					<Button icon={copyAll.copied ? 'check' : ICONS.copy} onclick={copyConfig}
 						>{t('dashboard.copy_all_config')}</Button

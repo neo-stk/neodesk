@@ -132,7 +132,7 @@
 			<p class="muted">{t('onboard.guide.test_offline', { name: label })}</p>
 		{:else if connectable}
 			<div>
-				<Button icon={ICONS.connect} onclick={() => go.tab(viewerPath(device.id))}
+				<Button flush icon={ICONS.connect} onclick={() => go.tab(viewerPath(device.id))}
 					>{t('onboard.guide.test_start')}</Button
 				>
 			</div>

@@ -370,7 +370,7 @@
 
 {#snippet actions(state: Run<unknown>, label: string, icon: string = ICONS.run)}
 	<div class="tool-actions">
-		<Button type="submit" {icon} busy={state.running}>{label}</Button>
+		<Button flush type="submit" {icon} busy={state.running}>{label}</Button>
 		<span class="form-status" aria-live="polite">{state.running ? t('toolkit.running') : ''}</span>
 	</div>
 {/snippet}
@@ -921,7 +921,7 @@
 										/>{/snippet}
 								</Field>
 								<div class="tool-actions">
-									<Button type="submit" icon={ICONS.encode} busy={b64Run.running}
+									<Button flush type="submit" icon={ICONS.encode} busy={b64Run.running}
 										>{t('toolkit.encode')}</Button
 									>
 									<Button icon={ICONS.decode} disabled={b64Run.running} onclick={() => doB64('decode')}
@@ -956,7 +956,7 @@
 										/>{/snippet}
 								</Field>
 								<div class="tool-actions">
-									<Button type="submit" icon={ICONS.encode} busy={urlRun.running}
+									<Button flush type="submit" icon={ICONS.encode} busy={urlRun.running}
 										>{t('toolkit.encode')}</Button
 									>
 									<Button icon={ICONS.decode} disabled={urlRun.running} onclick={() => doUrl('decode')}

@@ -2,9 +2,9 @@ import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import namedIconControl from './eslint-rules/named-icon-control.ts';
-import noLiteralUiText from './eslint-rules/no-literal-ui-text.ts';
-import noRawFormat from './eslint-rules/no-raw-format.ts';
+import namedIconControl from './kit/eslint-rules/named-icon-control.ts';
+import noLiteralUiText from './kit/eslint-rules/no-literal-ui-text.ts';
+import noRawFormat from './kit/eslint-rules/no-raw-format.ts';
 
 export default ts.config(
 	{
@@ -60,18 +60,30 @@ export default ts.config(
 		rules: { 'local/no-literal-ui-text': 'error', 'local/named-icon-control': 'error' }
 	},
 	// Dates, times, numbers and sizes for people go through #lib/i18n/format.ts
-	// (eslint-rules/no-raw-format.ts says what it reports and which files may)
+	// (kit/eslint-rules/no-raw-format.ts says what it reports)
 	{
 		files: ['src/**/*.ts', 'src/**/*.svelte'],
 		plugins: { format: { rules: { 'no-raw-format': noRawFormat } } },
-		rules: { 'format/no-raw-format': 'error' }
+		rules: {
+			'format/no-raw-format': [
+				'error',
+				{
+					allow: {
+						'src/lib/remote/recording/watermark.ts':
+							'the recording watermark has a fixed format on purpose (UTC, ISO), the same for every viewer',
+						'src/lib/remote/client/mock-desktops.ts':
+							'the mock desktops draw a pretend operating system clock, not console text'
+					}
+				}
+			]
+		}
 	},
 	{
 		files: ['tests/**', 'e2e/**'],
 		rules: { '@typescript-eslint/no-non-null-assertion': 'off' }
 	},
 	{
-		files: ['eslint-rules/**', 'scripts/**', '*.config.*'],
+		files: ['scripts/**', '*.config.*'],
 		rules: { '@typescript-eslint/no-explicit-any': 'off' }
 	}
 );

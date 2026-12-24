@@ -2089,9 +2089,9 @@
     "logo_image_too_large": "Obraz jest za duży. Maksymalny rozmiar to {size}.",
     "logo_image_upload": "Wgraj obrazek",
     "logo_image_url": "Ścieżka / URL obrazu",
-    "logo_image_url_hint": "Wypełniane automatycznie po wgraniu pliku, lub wpisz URL / ścieżkę ręcznie.",
+    "logo_image_url_hint": "Wypełnia się po przesłaniu pliku. Możesz też wpisać adres na tym serwerze zaczynający się od /, na przykład /uploads/logo.png.",
     "logo_svg_code": "Kod SVG",
-    "logo_svg_hint": "Wklej kod SVG. Obsługuje pełne elementy <svg> ze ścieżkami i stylami.",
+    "logo_svg_hint": "Wklej kod pliku .svg. Skrypty, linki do innych adresów i osadzone obrazy są niedozwolone.",
     "logo_text": "Tekst logo",
     "logo_text_accent": "Tekst akcentowy",
     "logo_text_accent_hint": "Tekst pod logo (np. nazwa produktu lub hasło)",
@@ -7789,7 +7789,6 @@
   },
   "recordings": {
     "add_rule": "Dodaj lub zmień regułę",
-    "add_rule_help": "Reguła dla tej samej organizacji, grupy lub urządzenia zastępuje istniejącą. Okres przechowywania ustawia się dla całego serwera i dla organizacji.",
     "cant_play": "Nie udało się wczytać tego nagrania.",
     "cant_start": "Sesja musi być nagrywana, a nagrywanie nie może się rozpocząć.",
     "cap": "Limit rozmiaru",
@@ -7901,8 +7900,8 @@
     "rule_saved": "Reguła zapisana. Dotyczy sesji rozpoczynanych od teraz.",
     "rule_scope": "Dla",
     "rules_default": "Bez reguły: {mode}, przechowywane {days} dni.",
-    "rules_desc": "Wyłączone: żadna sesja nie jest nagrywana. Na żądanie: osoba, która się łączy, może nagrywać. Zawsze: każda sesja jest nagrywana, a sesja się nie rozpoczyna, jeśli nagrywanie nie może się rozpocząć. Urządzenie stosuje własną regułę, w przeciwnym razie najsurowszą regułę swoich grup, potem swojej organizacji, a potem całego serwera.",
-    "rules_effect": "Dotyczy sesji rozpoczynanych od teraz. Wyłączone „Zezwalaj na nagrywanie sesji” w zasadach organizacji lub na komputerze nadal ma pierwszeństwo.",
+    "rules_desc": "Na żądanie: osoba, która się łączy, może nagrywać. Zawsze: każda sesja jest nagrywana, a sesja się nie rozpoczyna, jeśli nagrywanie nie może się rozpocząć.",
+    "rules_effect": "Dotyczy sesji rozpoczynanych od teraz.",
     "rules_list": "Reguły",
     "rules_title": "Kto jest nagrywany",
     "s3_access_key": "Klucz dostępu",
@@ -7950,10 +7949,11 @@
     "watch": "Obejrzyj nagranie",
     "watermark": "Znak wodny",
     "watermark_guest": "Gość",
-    "watermark_help": "Znak wodny włączony: NeoDesk Viewer w przeglądarce pokazuje imię i nazwisko połączonej osoby, czas i ID urządzenia na obrazie i w nagraniach, i nie można go ukryć. Urządzenie stosuje własną regułę, w przeciwnym razie reguły swoich grup (włączony wygrywa), w przeciwnym razie swojej organizacji, w przeciwnym razie całego serwera. Bez reguły jest wyłączony.",
+    "watermark_help": "Z włączonym znakiem wodnym NeoDesk Viewer w przeglądarce pokazuje na obrazie imię i nazwisko połączonej osoby, czas i ID urządzenia.",
     "watermark_inherit": "Znak wodny z szerszej reguły",
     "watermark_off": "Znak wodny wyłączony",
-    "watermark_on": "Znak wodny włączony"
+    "watermark_on": "Znak wodny włączony",
+    "rules_docs": "Jak działają reguły nagrywania"
   },
   "registrations": {
     "allow_again": "Zezwól ponownie",
@@ -9575,7 +9575,7 @@
       "font_upload_effect": "Czcionka jest zapisywana na serwerze zaraz po wybraniu pliku. Aby jej użyć, należy ją wybrać powyżej.",
       "font_use_default": "Użyj czcionki systemowej",
       "identity": "Nazwa i logo",
-      "image_url_help": "Wypełnia się po przesłaniu lub wybraniu obrazu. Możesz też wpisać adres na tym serwerze zaczynający się od /, na przykład /uploads/wallpaper.jpg. Obrazy z innych stron się nie wczytują.",
+      "image_url_help": "Wypełnia się po przesłaniu lub wybraniu obrazu. Możesz też wpisać adres na tym serwerze zaczynający się od /, na przykład /uploads/wallpaper.jpg.",
       "import_effect": "Import od razu zastępuje obecny wygląd dla wszystkich.",
       "library_delete_confirm": "{name} zostanie usunięty z tego serwera. Tej operacji nie można cofnąć.",
       "library_delete_title": "Usunąć ten obraz?",
@@ -9742,7 +9742,7 @@
       "warning_plain": "Ta kopia zapasowa zawiera sekrety. Przechowuj ją bezpiecznie i nigdy jej nie udostępniaj."
     },
     "brand": {
-      "accent_help": "Przyciski, linki i wyróżnienia w konsoli, wiadomościach e-mail oraz aplikacjach NeoDesk Desktop i NeoDesk Companion. Puste: kolory NeoDesk. Więcej kolorów jest na karcie Wygląd.",
+      "accent_help": "Przyciski, linki i wyróżnienia w konsoli, wiadomościach e-mail oraz aplikacjach NeoDesk Desktop i NeoDesk Companion. Puste: kolory NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop i NeoDesk Companion nadal używają koloru {color}, dopóki nie zapiszesz tu koloru akcentu.",
       "client_name_differs": "NeoDesk Desktop i NeoDesk Companion nadal pokazują „{name}”, dopóki nie zapiszesz tu nazwy.",
       "client_preview": "Podgląd aplikacji klienta",
@@ -10025,7 +10025,7 @@
     "inactive_days": "Dni bez logowania",
     "inactive_days_hint": "Od {min} do {max} dni.",
     "inactive_days_invalid": "Wpisz liczbę całkowitą dni od {min} do {max}.",
-    "inactive_hint": "Konto, które nie logowało się przez podaną niżej liczbę dni, zostaje wyłączone. Osoba dostaje e-mail {notice} dni wcześniej. Konta zachowane w Edytuj użytkownika, otwarte zaproszenia, konta Pro i ostatni Superadministrator są pomijane.",
+    "inactive_hint": "Konto, które nie logowało się przez podaną niżej liczbę dni, zostaje wyłączone. Osoba dostaje e-mail {notice} dni wcześniej.",
     "inactive_label": "Wyłączaj konta, które się nie logują",
     "joining": {
       "approval_title": "Zatwierdzanie urządzenia",
@@ -10272,7 +10272,7 @@
       "updates_desc": "Sprawdzanie nowszej wersji NeoDesk i jej instalacja."
     },
     "passkey_roles": "Role, które muszą używać klucza dostępu",
-    "passkey_roles_hint": "Konta z tymi rolami logują się kluczem dostępu lub bezpieczeństwa, którego strony phishingowe nie mogą użyć; kod z aplikacji uwierzytelniającej już się dla nich nie liczy. Kto nie ma klucza, doda go przy następnym logowaniu. Konta logowania jednokrotnego stosują zasady dostawcy.",
+    "passkey_roles_hint": "Te konta logują się kluczem dostępu lub bezpieczeństwa; kod z aplikacji uwierzytelniającej już się nie liczy. Kto nie ma klucza, doda go przy następnym logowaniu.",
     "passkey_roles_invalid": "Wybierz role z listy.",
     "passkey_roles_none": "Brak",
     "passkey_signin": "Logowanie samym kluczem dostępu",
@@ -10485,7 +10485,7 @@
       "recovery_renewed": "Nowe kody odzyskiwania. Stare już nie działają.",
       "recovery_saved": "Zapisałem/zapisałam kody",
       "require_2fa": "Wymagaj logowania dwuetapowego",
-      "require_2fa_hint": "Konto lokalne bez logowania dwuetapowego konfiguruje je zaraz po następnym logowaniu hasłem i do tego czasu nie może robić nic innego; NeoDesk Desktop i API odrzucają je do tego czasu. Konta z katalogu i logowania jednokrotnego zostają w gestii ich dostawcy.",
+      "require_2fa_hint": "Konto lokalne bez logowania dwuetapowego konfiguruje je zaraz po następnym logowaniu hasłem i do tego czasu nie może robić nic innego.",
       "sessions_any": "Konto może być zalogowane jednocześnie na dowolnej liczbie przeglądarek i urządzeń.",
       "sessions_up_to": "Konto może być zalogowane jednocześnie na maksymalnie {max} przeglądarkach i urządzeniach.",
       "single_session": "Jedna sesja na konto",
@@ -10642,7 +10642,8 @@
       "tools_missing": "Nie zainstalowano",
       "tools_ready": "Można zbudować tutaj",
       "tools_system": "Zainstalowane na serwerze"
-    }
+    },
+    "inactive_docs": "Konta, których to nie dotyczy"
   },
   "settings_ui": {
     "changed": "Zmienione, niezapisane",

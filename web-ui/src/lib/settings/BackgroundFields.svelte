@@ -257,7 +257,7 @@
 			label={t('branding.bg_image_url')}
 			help={tf(
 				'settings.appearance.image_url_help',
-				"Filled in when you upload or pick a picture. You can also enter an address on this server that starts with /, for example /uploads/wallpaper.jpg. Pictures from other websites don't load."
+				'Filled in when you upload or pick a picture. You can also enter an address on this server that starts with /, for example /uploads/wallpaper.jpg.'
 			)}
 			error={form.refusedAt(k.image_url)}
 			changed={changed(k.image_url)}

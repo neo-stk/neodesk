@@ -176,7 +176,7 @@
 						>{t('wazuh_agents.open_dashboard')}</a
 					>{/if}
 				{#if canRespond}
-					<div class="ar-action">
+					<div>
 						<Button flush onclick={() => (responding = agent)}>{t('auto_response.ar_open')}</Button>
 					</div>
 				{/if}
@@ -226,9 +226,6 @@
 	}
 	p {
 		margin: 0 0 var(--space-2);
-	}
-	.ar-action {
-		--flush-start-gutter: calc(var(--control-pad-x) + 1px);
 	}
 	.version-note {
 		display: block;

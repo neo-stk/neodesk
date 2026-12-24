@@ -120,7 +120,7 @@
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if canEdit}
 		<div>
-			<Button {busy} disabled={!loaded} onclick={() => void save()}
+			<Button flush {busy} disabled={!loaded} onclick={() => void save()}
 				>{t('devices.device_password_policy_save')}</Button
 			>
 		</div>

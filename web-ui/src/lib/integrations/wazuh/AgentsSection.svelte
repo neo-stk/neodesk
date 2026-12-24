@@ -249,6 +249,7 @@
 	</div>
 	<div class="links">
 		<Button
+			flush
 			size="sm"
 			disabled={disabled || dirty || !agentSyncOn(saved)}
 			onclick={() =>

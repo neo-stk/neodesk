@@ -2067,9 +2067,9 @@
     "logo_image_too_large": "画像が大きすぎます。最大サイズは {size} です。",
     "logo_image_upload": "画像をアップロードする",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "ファイルをアップロードすると入力されます。/ で始まるこのサーバー上のアドレスも入力できます。例: /uploads/logo.png。",
     "logo_svg_code": "SVG コード",
-    "logo_svg_hint": "SVG マークアップをここに貼り付けます。パスとスタイルを含む完全な <svg> 要素をサポートします。",
+    "logo_svg_hint": ".svg ファイルのコードを貼り付けます。スクリプト、他のアドレスへのリンク、埋め込み画像は使用できません。",
     "logo_text": "ロゴテキスト",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "ロゴの下の二次テキスト (例: 製品名やキャッチフレーズ)",
@@ -7713,7 +7713,6 @@
   },
   "recordings": {
     "add_rule": "ルールを追加または変更",
-    "add_rule_help": "同じ組織、グループ、デバイスのルールは既存のルールを置き換えます。保存期間はサーバー全体と組織に設定します。",
     "cant_play": "この録画を読み込めませんでした。",
     "cant_start": "このセッションは録画が必要ですが、録画を開始できません。",
     "cap": "サイズ上限",
@@ -7825,8 +7824,8 @@
     "rule_saved": "ルールを保存しました。これから開始するセッションに適用されます。",
     "rule_scope": "対象",
     "rules_default": "ルールなし: {mode}、{days} 日間保存。",
-    "rules_desc": "オフ: セッションは録画されません。リクエスト時: 接続する人が録画できます。常に: すべてのセッションが録画され、録画を開始できない場合はセッションが開始されません。デバイスは自身のルール、なければグループの最も厳しいルール、なければ組織、なければサーバー全体のルールに従います。",
-    "rules_effect": "これから開始するセッションに適用されます。組織のポリシーまたはコンピューターで「セッションの録画を許可」がオフの場合は、そちらが優先されます。",
+    "rules_desc": "リクエスト時: 接続する人が録画できます。常に: すべてのセッションが録画され、録画を開始できない場合はセッションが開始されません。",
+    "rules_effect": "これから開始するセッションに適用されます。",
     "rules_list": "ルール",
     "rules_title": "録画の対象",
     "s3_access_key": "アクセスキー",
@@ -7874,10 +7873,11 @@
     "watch": "録画を見る",
     "watermark": "透かし",
     "watermark_guest": "ゲスト",
-    "watermark_help": "透かしオン: ブラウザーの NeoDesk Viewer は接続した人の名前、時刻、デバイス ID を画面の上と録画に表示し、非表示にはできません。デバイスは自身のルールに従い、なければグループのルール（オンが優先）、なければ組織、なければサーバー全体のルールに従います。ルールがなければオフです。",
+    "watermark_help": "透かしをオンにすると、ブラウザーの NeoDesk Viewer が接続した人の名前、時刻、デバイス ID を画面の上に表示します。",
     "watermark_inherit": "透かしは上位のルールに従う",
     "watermark_off": "透かしオフ",
-    "watermark_on": "透かしオン"
+    "watermark_on": "透かしオン",
+    "rules_docs": "録画ルールの仕組み"
   },
   "registrations": {
     "allow_again": "再度許可",
@@ -9493,7 +9493,7 @@
       "font_upload_effect": "ファイルを選択するとすぐにフォントがサーバーに保存されます。使うには上で選択してください。",
       "font_use_default": "システムフォントを使用",
       "identity": "名前とロゴ",
-      "image_url_help": "画像をアップロードまたは選択すると入力されます。/ で始まるこのサーバー上のアドレスも入力できます。例: /uploads/wallpaper.jpg。他の Web サイトの画像は読み込まれません。",
+      "image_url_help": "画像をアップロードまたは選択すると入力されます。/ で始まるこのサーバー上のアドレスも入力できます。例: /uploads/wallpaper.jpg。",
       "import_effect": "インポートすると、現在の外観が全員に対してすぐに置き換わります。",
       "library_delete_confirm": "{name} をこのサーバーから削除します。元に戻せません。",
       "library_delete_title": "この画像を削除しますか？",
@@ -9660,7 +9660,7 @@
       "warning_plain": "このバックアップには機密情報が含まれます。安全に保管し、決して共有しないでください。"
     },
     "brand": {
-      "accent_help": "コンソール、メール、NeoDesk Desktop、NeoDesk Companion のボタン、リンク、強調表示に使われます。空欄なら NeoDesk の色。ほかの色は「外観」タブにあります。",
+      "accent_help": "コンソール、メール、NeoDesk Desktop、NeoDesk Companion のボタン、リンク、強調表示に使われます。空欄なら NeoDesk の色。",
       "client_accent_differs": "ここでアクセントカラーを保存するまで、NeoDesk Desktop と NeoDesk Companion では {color} が使用されます。",
       "client_name_differs": "ここで名前を保存するまで、NeoDesk Desktop と NeoDesk Companion には「{name}」が表示されます。",
       "client_preview": "クライアントアプリのプレビュー",
@@ -9943,7 +9943,7 @@
     "inactive_days": "サインインのない日数",
     "inactive_days_hint": "{min} から {max} 日まで。",
     "inactive_days_invalid": "{min} から {max} までの日数を整数で入力してください。",
-    "inactive_hint": "下の日数のあいだサインインしていないアカウントは無効になります。本人には {notice} 日前にメールが届きます。「ユーザーを編集」で維持指定したアカウント、未使用の招待、Pro アカウント、最後のスーパー管理者は対象外です。",
+    "inactive_hint": "下の日数のあいだサインインしていないアカウントは無効になります。本人には {notice} 日前にメールが届きます。",
     "inactive_label": "サインインしないアカウントを無効にする",
     "joining": {
       "approval_title": "デバイスの承認",
@@ -10190,7 +10190,7 @@
       "updates_desc": "NeoDesk の新しいバージョンを確認してインストールします。"
     },
     "passkey_roles": "パスキー必須のロール",
-    "passkey_roles_hint": "これらのロールのアカウントは、フィッシングサイトでは使えないパスキーまたはセキュリティキーでサインインし、認証アプリのコードは使えなくなります。持っていない場合は次回のサインイン時に追加します。シングルサインオンのアカウントはプロバイダーのルールに従います。",
+    "passkey_roles_hint": "これらのアカウントはパスキーまたはセキュリティキーでサインインし、認証アプリのコードは使えなくなります。持っていない場合は次回のサインイン時に追加します。",
     "passkey_roles_invalid": "一覧からロールを選んでください。",
     "passkey_roles_none": "なし",
     "passkey_signin": "パスキーだけでサインイン",
@@ -10403,7 +10403,7 @@
       "recovery_renewed": "新しいリカバリーコードです。古いコードは使えなくなりました。",
       "recovery_saved": "コードを保存しました",
       "require_2fa": "2 段階サインインを必須にする",
-      "require_2fa_hint": "2 段階サインインのないローカルアカウントは、次にパスワードでサインインした直後に設定し、それまでは他の操作ができません。設定するまで NeoDesk Desktop と API は拒否します。ディレクトリとシングルサインオンのアカウントはそのプロバイダーに任せます。",
+      "require_2fa_hint": "2 段階サインインのないローカルアカウントは、次にパスワードでサインインした直後に設定し、それまでは他の操作ができません。",
       "sessions_any": "1 つのアカウントは同時にいくつのブラウザーとデバイスでもサインインできます。",
       "sessions_up_to": "1 つのアカウントは同時に最大 {max} 台のブラウザーとデバイスでサインインできます。",
       "single_session": "アカウントごとに 1 セッション",
@@ -10560,7 +10560,8 @@
       "tools_missing": "未インストール",
       "tools_ready": "ここでビルドできます",
       "tools_system": "サーバーにインストール済み"
-    }
+    },
+    "inactive_docs": "対象外のアカウント"
   },
   "settings_ui": {
     "changed": "変更あり、未保存",

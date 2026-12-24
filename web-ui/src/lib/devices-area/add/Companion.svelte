@@ -417,7 +417,7 @@
 					<Steps items={[t('companion.step1'), t('companion.step2'), t('companion.step3'), step4]} />
 					{#if can('enrollment.approve')}
 						<div class="form-actions">
-							<Button href={link('/devices/add?tab=pairing&pair=1')} icon="pin" class="companion-pair"
+							<Button flush href={link('/devices/add?tab=pairing&pair=1')} icon="pin" class="companion-pair"
 								>{t('companion.pair_activate')}</Button
 							>
 						</div>

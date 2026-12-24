@@ -83,7 +83,9 @@
 		{#if info.off}
 			<p>{t('settings.saml_password_is_off')}</p>
 			<div>
-				<Button {busy} onclick={() => void change(false)}>{t('settings.saml_password_on_button')}</Button>
+				<Button flush {busy} onclick={() => void change(false)}
+					>{t('settings.saml_password_on_button')}</Button
+				>
 			</div>
 		{:else}
 			<p>{t('settings.saml_password_is_on')}</p>

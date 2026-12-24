@@ -29,7 +29,6 @@
 	import { can } from '#lib/state/session.svelte.ts';
 	import BooleanStatus from '#lib/ui/BooleanStatus.svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Empty from '#lib/ui/Empty.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -38,6 +37,7 @@
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import SaveBar from '#lib/ui/SaveBar.svelte';
 	import States from '#lib/ui/States.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import TagSet from '#lib/ui/TagSet.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
@@ -356,7 +356,7 @@
 	<form id={form.id} class="book" onsubmit={form.onsubmit} novalidate>
 		<section class="section">
 			<p class="section-note">{t('organizations.address_book_intro')}</p>
-			<Checkbox label={t('organizations.address_book_enabled')} bind:checked={form.values.enabled} />
+			<Switch label={t('organizations.address_book_enabled')} bind:checked={form.values.enabled} />
 		</section>
 
 		{#if !asJson}
@@ -409,7 +409,7 @@
 			</Field>
 		{/if}
 		<div>
-			<Button size="sm" aria-pressed={asJson} onclick={toggleJson}
+			<Button flush size="sm" aria-pressed={asJson} onclick={toggleJson}
 				>{asJson
 					? t('organizations.address_book_hide_json')
 					: t('organizations.address_book_show_json')}</Button

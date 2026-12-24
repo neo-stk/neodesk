@@ -206,3 +206,19 @@ func TestDateTimeZone(t *testing.T) {
 		t.Errorf("system: %q", got)
 	}
 }
+
+// TestDurationSpeaksTheConsoleLanguage: numbers and dates follow the
+// Formats locale, the words of a duration the console language.
+func TestDurationSpeaksTheConsoleLanguage(t *testing.T) {
+	d := 2*time.Hour + 5*time.Minute
+	for _, c := range []struct{ language, formats, want string }{
+		{"en", "de-DE", "2 hrs 5 mins"},
+		{"de", "en-US", "2 Std. 5 Min."},
+		{"en", "en-US", "2 hr 5 min"},
+		{"", "de-DE", "2 Std. 5 Min."},
+	} {
+		if got := New(Prefs{Language: c.language, Formats: c.formats}).Duration(d); got != c.want {
+			t.Errorf("%s with %s formats: %q, want %q", c.language, c.formats, got, c.want)
+		}
+	}
+}

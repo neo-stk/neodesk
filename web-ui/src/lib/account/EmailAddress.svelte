@@ -131,6 +131,7 @@
 				<div class="email-actions">
 					{#if current.mail_ready}
 						<Button
+							flush
 							size="sm"
 							disabled={busy}
 							onclick={() =>

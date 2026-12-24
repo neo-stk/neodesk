@@ -1832,7 +1832,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'rec-rule-add',
 		'recordings.add_rule',
 		'recordings.rules_title',
-		['recordings.add_rule_help'],
+		['recordings.watermark_help'],
 		'recording.manage'
 	],
 	[

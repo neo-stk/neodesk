@@ -17,12 +17,12 @@
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import ChoiceSegments from '#lib/ui/settings/ChoiceSegments.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -159,7 +159,7 @@
 			{/if}
 		</FormSection>
 		<div class="enabled">
-			<Checkbox
+			<Switch
 				label={t('devices.strategy_enabled_label')}
 				hint={tf('devices.strategy_enabled_hint', 'When off, the rule is kept but not applied.')}
 				bind:checked={form.values.enabled}

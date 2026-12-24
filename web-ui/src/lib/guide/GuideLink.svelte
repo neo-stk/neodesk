@@ -35,7 +35,7 @@
 		<svelte:element this={`h${level}`} id={`${uid}-title`}>{t('setup_guide.link_title')}</svelte:element>
 		<p class="section-note">{t('setup_guide.link_note')}</p>
 		<div>
-			<Button {busy} onclick={show}>{t('setup_guide.link_button')}</Button>
+			<Button flush {busy} onclick={show}>{t('setup_guide.link_button')}</Button>
 		</div>
 	</section>
 {/if}

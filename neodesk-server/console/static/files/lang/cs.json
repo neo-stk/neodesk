@@ -2078,9 +2078,9 @@
     "logo_image_too_large": "Obrázek je příliš velký. Maximální velikost je {size}.",
     "logo_image_upload": "Nahrát obrázek",
     "logo_image_url": "Data / URL obrázku",
-    "logo_image_url_hint": "Automaticky se vyplní po nahrání souboru, nebo vložte URL ručně.",
+    "logo_image_url_hint": "Vyplní se, když nahrajete soubor. Můžete také zadat adresu na tomto serveru začínající /, například /uploads/logo.png.",
     "logo_svg_code": "SVG kód",
-    "logo_svg_hint": "Sem vložte SVG značky. Podporuje celé prvky <svg> včetně cest a stylů.",
+    "logo_svg_hint": "Vložte kód souboru .svg. Skripty, odkazy na jiné adresy a vložené obrázky nejsou povoleny.",
     "logo_text": "Text loga",
     "logo_text_accent": "Doplňkový text",
     "logo_text_accent_hint": "Vedlejší text pod logem (např. název produktu nebo slogan)",
@@ -7751,7 +7751,6 @@
   },
   "recordings": {
     "add_rule": "Přidat nebo změnit pravidlo",
-    "add_rule_help": "Pravidlo pro stejnou organizaci, skupinu nebo zařízení nahradí stávající. Doba uchování se nastavuje pro celý server a pro organizace.",
     "cant_play": "Tuto nahrávku se nepodařilo načíst.",
     "cant_start": "Relace musí být nahrávána a nahrávání nemůže začít.",
     "cap": "Limit velikosti",
@@ -7863,8 +7862,8 @@
     "rule_saved": "Pravidlo je uloženo. Platí pro relace, které začnou od teď.",
     "rule_scope": "Pro",
     "rules_default": "Bez pravidla: {mode}, uchováno {days} dní.",
-    "rules_desc": "Vypnuto: žádná relace se nenahrává. Na vyžádání: kdo se připojí, smí nahrávat. Vždy: každá relace se nahrává a relace nezačne, pokud její nahrávání nemůže začít. Zařízení se řídí vlastním pravidlem, jinak nejpřísnějším pravidlem svých skupin, jinak pravidlem své organizace, jinak celého serveru.",
-    "rules_effect": "Platí pro relace, které začnou od teď. Vypnuté „Povolit nahrávání relace“ v zásadách organizace nebo na počítači má stále přednost.",
+    "rules_desc": "Na vyžádání: kdo se připojí, smí nahrávat. Vždy: každá relace se nahrává a relace nezačne, pokud její nahrávání nemůže začít.",
+    "rules_effect": "Platí pro relace, které začnou od teď.",
     "rules_list": "Pravidla",
     "rules_title": "Kdo se nahrává",
     "s3_access_key": "Přístupový klíč",
@@ -7912,10 +7911,11 @@
     "watch": "Přehrát nahrávku",
     "watermark": "Vodoznak",
     "watermark_guest": "Host",
-    "watermark_help": "Vodoznak zapnutý: NeoDesk Viewer v prohlížeči zobrazí jméno připojené osoby, čas a ID zařízení přes obraz i v nahrávkách a nelze ho skrýt. Zařízení se řídí svým pravidlem, jinak pravidly svých skupin (zapnuto vyhrává), jinak své organizace, jinak celého serveru. Bez pravidla je vypnutý.",
+    "watermark_help": "Se zapnutým vodoznakem zobrazí NeoDesk Viewer v prohlížeči přes obraz jméno připojené osoby, čas a ID zařízení.",
     "watermark_inherit": "Vodoznak podle širšího pravidla",
     "watermark_off": "Vodoznak vypnutý",
-    "watermark_on": "Vodoznak zapnutý"
+    "watermark_on": "Vodoznak zapnutý",
+    "rules_docs": "Jak fungují pravidla nahrávání"
   },
   "registrations": {
     "allow_again": "Znovu povolit",
@@ -9534,7 +9534,7 @@
       "font_upload_effect": "Písmo se uloží na server, jakmile vyberete soubor. Chcete-li ho použít, vyberte ho výše.",
       "font_use_default": "Použít systémové písmo",
       "identity": "Název a logo",
-      "image_url_help": "Vyplní se, když nahrajete nebo vyberete obrázek. Můžete také zadat adresu na tomto serveru začínající /, například /uploads/wallpaper.jpg. Obrázky z jiných webů se nenačtou.",
+      "image_url_help": "Vyplní se, když nahrajete nebo vyberete obrázek. Můžete také zadat adresu na tomto serveru začínající /, například /uploads/wallpaper.jpg.",
       "import_effect": "Importem se aktuální vzhled ihned nahradí pro všechny.",
       "library_delete_confirm": "{name} bude z tohoto serveru smazán. Tuto akci nelze vrátit.",
       "library_delete_title": "Smazat tento obrázek?",
@@ -9701,7 +9701,7 @@
       "warning_plain": "Tato záloha obsahuje tajné údaje. Uložte ji bezpečně a nikdy ji nesdílejte."
     },
     "brand": {
-      "accent_help": "Tlačítka, odkazy a zvýraznění v konzoli, e-mailech a aplikacích NeoDesk Desktop a NeoDesk Companion. Prázdné: barvy NeoDesk. Další barvy jsou na kartě Vzhled.",
+      "accent_help": "Tlačítka, odkazy a zvýraznění v konzoli, e-mailech a aplikacích NeoDesk Desktop a NeoDesk Companion. Prázdné: barvy NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop a NeoDesk Companion stále používají {color}, dokud zde neuložíte barvu zvýraznění.",
       "client_name_differs": "NeoDesk Desktop a NeoDesk Companion stále zobrazují „{name}“, dokud zde neuložíte název.",
       "client_preview": "Náhled klientské aplikace",
@@ -9984,7 +9984,7 @@
     "inactive_days": "Dny bez přihlášení",
     "inactive_days_hint": "Od {min} do {max} dní.",
     "inactive_days_invalid": "Zadejte celé číslo dní od {min} do {max}.",
-    "inactive_hint": "Účet, který se nepřihlásil po níže uvedený počet dní, se zakáže. Osoba dostane e-mail {notice} dní předem. Účty ponechané v Upravit uživatele, otevřené pozvánky, účty pro a poslední Super administrátor zůstanou beze změny.",
+    "inactive_hint": "Účet, který se nepřihlásil po níže uvedený počet dní, se zakáže. Osoba dostane e-mail {notice} dní předem.",
     "inactive_label": "Zakázat účty, které se nepřihlašují",
     "joining": {
       "approval_title": "Schválení zařízení",
@@ -10231,7 +10231,7 @@
       "updates_desc": "Vyhledat novější verzi NeoDesk a nainstalovat ji."
     },
     "passkey_roles": "Role, které musí použít přístupový klíč",
-    "passkey_roles_hint": "Účty těchto rolí se přihlašují přístupovým nebo bezpečnostním klíčem, který phishingové stránky nemohou použít; kód z ověřovací aplikace se jim už nepočítá. Kdo žádný nemá, přidá ho při dalším přihlášení. Účty jednotného přihlášení se řídí pravidly poskytovatele.",
+    "passkey_roles_hint": "Tyto účty se přihlašují přístupovým nebo bezpečnostním klíčem; kód z ověřovací aplikace se už nepočítá. Kdo žádný nemá, přidá ho při dalším přihlášení.",
     "passkey_roles_invalid": "Vyberte role ze seznamu.",
     "passkey_roles_none": "Žádné",
     "passkey_signin": "Přihlášení jen přístupovým klíčem",
@@ -10444,7 +10444,7 @@
       "recovery_renewed": "Nové záložní kódy. Staré už nefungují.",
       "recovery_saved": "Kódy jsem si uložil(a)",
       "require_2fa": "Vyžadovat dvoufázové přihlášení",
-      "require_2fa_hint": "Místní účet bez dvoufázového přihlášení si ho nastaví hned po dalším přihlášení heslem a do té doby nemůže dělat nic jiného; NeoDesk Desktop a API ho do té doby odmítají. Účty z adresáře a jednotného přihlášení řídí jejich poskytovatel.",
+      "require_2fa_hint": "Místní účet bez dvoufázového přihlášení si ho nastaví hned po dalším přihlášení heslem a do té doby nemůže dělat nic jiného.",
       "sessions_any": "Účet může být současně přihlášen na libovolném počtu prohlížečů a zařízení.",
       "sessions_up_to": "Účet může být současně přihlášen nejvýše na {max} prohlížečích a zařízeních.",
       "single_session": "Jedna relace na účet",
@@ -10601,7 +10601,8 @@
       "tools_missing": "Nenainstalováno",
       "tools_ready": "Lze sestavit zde",
       "tools_system": "Nainstalováno na serveru"
-    }
+    },
+    "inactive_docs": "Účty, kterých se to netýká"
   },
   "settings_ui": {
     "changed": "Změněno, neuloženo",

@@ -2073,9 +2073,9 @@
     "logo_image_too_large": "Görsel çok büyük. En büyük boyut {size}.",
     "logo_image_upload": "Resim Yükle",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Bir dosya yüklediğinizde doldurulur. Bu sunucuda / ile başlayan bir adres de girebilirsiniz, örneğin /uploads/logo.png.",
     "logo_svg_code": "SVG kodu",
-    "logo_svg_hint": "SVG işaretlemenizi buraya yapıştırın. Yollar ve stillerle birlikte tam <svg> öğelerini destekler.",
+    "logo_svg_hint": "Bir .svg dosyasının kodunu yapıştırın. Komut dosyalarına, başka adreslere bağlantılara ve gömülü resimlere izin verilmez.",
     "logo_text": "Logo metni",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Logonun altındaki ikincil metin (ör. ürün adı veya kısa açıklama)",
@@ -7719,7 +7719,6 @@
   },
   "recordings": {
     "add_rule": "Kural ekle veya değiştir",
-    "add_rule_help": "Aynı kuruluş, grup veya cihaz için bir kural mevcut olanın yerini alır. Saklama süresi tüm sunucu ve kuruluşlar için ayarlanır.",
     "cant_play": "Bu kayıt yüklenemedi.",
     "cant_start": "Oturum kaydedilmeli ve kayıt başlayamıyor.",
     "cap": "Boyut sınırı",
@@ -7831,8 +7830,8 @@
     "rule_saved": "Kural kaydedildi. Şu andan itibaren başlayan oturumlara uygulanır.",
     "rule_scope": "Kime",
     "rules_default": "Kural yoksa: {mode}, {days} gün saklanır.",
-    "rules_desc": "Kapalı: hiçbir oturum kaydedilmez. İsteğe bağlı: bağlanan kişi kayıt yapabilir. Her zaman: her oturum kaydedilir ve kaydı başlayamayan oturum başlamaz. Bir cihaz kendi kuralını, yoksa gruplarının en katı kuralını, yoksa kuruluşunun, yoksa tüm sunucunun kuralını izler.",
-    "rules_effect": "Şu andan itibaren başlayan oturumlara uygulanır. Kuruluş politikasında veya bilgisayarda kapalı olan \"Oturum kaydına izin ver\" yine de önceliklidir.",
+    "rules_desc": "İsteğe bağlı: bağlanan kişi kayıt yapabilir. Her zaman: her oturum kaydedilir ve kaydı başlayamayan oturum başlamaz.",
+    "rules_effect": "Şu andan itibaren başlayan oturumlara uygulanır.",
     "rules_list": "Kurallar",
     "rules_title": "Kim kaydedilir",
     "s3_access_key": "Erişim anahtarı",
@@ -7880,10 +7879,11 @@
     "watch": "Kaydı izle",
     "watermark": "Filigran",
     "watermark_guest": "Misafir",
-    "watermark_help": "Filigran açık: tarayıcıdaki NeoDesk Viewer bağlanan kişinin adını, saati ve cihaz kimliğini görüntünün üzerinde ve kayıtlarında gösterir ve gizlenemez. Bir cihaz kendi kuralını, yoksa gruplarının kuralını (açık kazanır), yoksa kuruluşunun, yoksa tüm sunucunun kuralını izler. Kural yoksa kapalıdır.",
+    "watermark_help": "Filigran açıkken tarayıcıdaki NeoDesk Viewer, bağlanan kişinin adını, saati ve cihaz kimliğini görüntünün üzerinde gösterir.",
     "watermark_inherit": "Filigran daha geniş kuraldan",
     "watermark_off": "Filigran kapalı",
-    "watermark_on": "Filigran açık"
+    "watermark_on": "Filigran açık",
+    "rules_docs": "Kayıt kuralları nasıl çalışır?"
   },
   "registrations": {
     "allow_again": "Yeniden izin ver",
@@ -9499,7 +9499,7 @@
       "font_upload_effect": "Yazı tipi, dosyayı seçtiğiniz anda sunucuda depolanır. Kullanmak için yukarıdan seçin.",
       "font_use_default": "Sistem yazı tipini kullan",
       "identity": "Ad ve logo",
-      "image_url_help": "Bir resim yüklediğinizde veya seçtiğinizde doldurulur. Bu sunucuda / ile başlayan bir adres de girebilirsiniz, örneğin /uploads/wallpaper.jpg. Başka web sitelerinden resimler yüklenmez.",
+      "image_url_help": "Bir resim yüklediğinizde veya seçtiğinizde doldurulur. Bu sunucuda / ile başlayan bir adres de girebilirsiniz, örneğin /uploads/wallpaper.jpg.",
       "import_effect": "İçe aktarma, mevcut görünümü herkes için hemen değiştirir.",
       "library_delete_confirm": "{name} bu sunucudan silinir. Bu işlem geri alınamaz.",
       "library_delete_title": "Bu resim silinsin mi?",
@@ -9666,7 +9666,7 @@
       "warning_plain": "Bu yedek gizli bilgiler içerir. Güvenli bir yerde saklayın ve asla paylaşmayın."
     },
     "brand": {
-      "accent_help": "Konsoldaki, e-postalardaki ve NeoDesk Desktop ile NeoDesk Companion'daki düğmeler, bağlantılar ve vurgular. Boş: NeoDesk renkleri. Diğer renkler Görünüm sekmesinde.",
+      "accent_help": "Konsoldaki, e-postalardaki ve NeoDesk Desktop ile NeoDesk Companion'daki düğmeler, bağlantılar ve vurgular. Boş: NeoDesk renkleri.",
       "client_accent_differs": "NeoDesk Desktop ve NeoDesk Companion, burada bir vurgu rengi kaydedene kadar {color} kullanmaya devam eder.",
       "client_name_differs": "NeoDesk Desktop ve NeoDesk Companion, burada bir ad kaydedene kadar \"{name}\" göstermeye devam eder.",
       "client_preview": "İstemci uygulaması önizlemesi",
@@ -9949,7 +9949,7 @@
     "inactive_days": "Oturum açılmayan gün sayısı",
     "inactive_days_hint": "{min} ile {max} gün arası.",
     "inactive_days_invalid": "{min} ile {max} arasında tam sayı gün girin.",
-    "inactive_hint": "Aşağıdaki gün sayısı boyunca oturum açmamış bir hesap devre dışı bırakılır. Kişi {notice} gün önce bir e-posta alır. Kullanıcıyı düzenle'de korunan hesaplar, açık davetler, pro hesaplar ve son Süper yönetici etkilenmez.",
+    "inactive_hint": "Aşağıdaki gün sayısı boyunca oturum açmamış bir hesap devre dışı bırakılır. Kişi {notice} gün önce bir e-posta alır.",
     "inactive_label": "Oturum açmayan hesapları devre dışı bırak",
     "joining": {
       "approval_title": "Bir cihazı onaylama",
@@ -10196,7 +10196,7 @@
       "updates_desc": "Daha yeni bir NeoDesk sürümü olup olmadığını denetleyin ve yükleyin."
     },
     "passkey_roles": "Geçiş anahtarı kullanması gereken roller",
-    "passkey_roles_hint": "Bu rollerdeki hesaplar, kimlik avı sitelerinin kullanamadığı bir geçiş anahtarı veya güvenlik anahtarıyla oturum açar; kimlik doğrulama uygulamasının kodu artık onlar için geçerli değildir. Anahtarı olmayan bir sonraki oturum açışında ekler. Çoklu oturum açma hesapları sağlayıcının kurallarına uyar.",
+    "passkey_roles_hint": "Bu hesaplar bir geçiş anahtarı veya güvenlik anahtarıyla oturum açar; kimlik doğrulama uygulamasının kodu artık geçerli değildir. Anahtarı olmayan bir sonraki oturum açışında ekler.",
     "passkey_roles_invalid": "Listeden rol seçin.",
     "passkey_roles_none": "Yok",
     "passkey_signin": "Yalnızca geçiş anahtarıyla oturum açma",
@@ -10409,7 +10409,7 @@
       "recovery_renewed": "Yeni kurtarma kodları. Eskileri artık çalışmıyor.",
       "recovery_saved": "Kodları kaydettim",
       "require_2fa": "İki adımlı oturum açmayı zorunlu kıl",
-      "require_2fa_hint": "İki adımlı oturum açması olmayan yerel bir hesap, bir sonraki parolalı oturum açışından hemen sonra bunu kurar ve o zamana kadar başka bir şey yapamaz; NeoDesk Desktop ve API o zamana kadar onu reddeder. Dizin ve çoklu oturum açma hesapları kendi sağlayıcılarına bırakılır.",
+      "require_2fa_hint": "İki adımlı oturum açması olmayan yerel bir hesap, bir sonraki parolalı oturum açışından hemen sonra bunu kurar ve o zamana kadar başka bir şey yapamaz.",
       "sessions_any": "Bir hesap aynı anda istediği sayıda tarayıcı ve cihazda oturum açabilir.",
       "sessions_up_to": "Bir hesap aynı anda en fazla {max} tarayıcı ve cihazda oturum açabilir.",
       "single_session": "Hesap başına bir oturum",
@@ -10566,7 +10566,8 @@
       "tools_missing": "Kurulu değil",
       "tools_ready": "Burada derlenebilir",
       "tools_system": "Sunucuda kurulu"
-    }
+    },
+    "inactive_docs": "Etkilenmeyen hesaplar"
   },
   "settings_ui": {
     "changed": "Değiştirildi, kaydedilmedi",

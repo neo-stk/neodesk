@@ -215,7 +215,7 @@
 					</div>
 				{/each}
 				{#if links.length < LIMITS.links}
-					<Button icon="add" onclick={() => links.push({ label: '', url: '' })}
+					<Button flush icon="add" onclick={() => links.push({ label: '', url: '' })}
 						>{tf('dashboard.link_add', 'Add link')}</Button
 					>
 				{/if}

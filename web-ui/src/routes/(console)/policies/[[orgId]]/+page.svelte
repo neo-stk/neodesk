@@ -835,7 +835,8 @@
 				<p class="section-note">{t('devices.device_password_org_desc')}</p>
 				<DevicePasswordPolicy targetType="org" targetId={org.id} idPrefix="pol-device-password" />
 				<div>
-					<Button onclick={() => (passwordsOpen = true)}>{t('devices.device_password_bulk_now')}</Button>
+					<Button flush onclick={() => (passwordsOpen = true)}>{t('devices.device_password_bulk_now')}</Button
+					>
 				</div>
 			</section>
 			{#if passwordsOpen}

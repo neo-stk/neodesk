@@ -2073,9 +2073,9 @@
     "logo_image_too_large": "Bilden är för stor. Maximal storlek är {size}.",
     "logo_image_upload": "Ladda upp bild",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Fylls i när du laddar upp en fil. Du kan också ange en adress på den här servern som börjar med /, till exempel /uploads/logo.png.",
     "logo_svg_code": "SVG-kod",
-    "logo_svg_hint": "Klistra in din SVG-märkning här. Stöder fullständiga <svg>-element med banor och stilar.",
+    "logo_svg_hint": "Klistra in koden från en .svg-fil. Skript, länkar till andra adresser och inbäddade bilder är inte tillåtna.",
     "logo_text": "Logotyptext",
     "logo_text_accent": "Accenttext",
     "logo_text_accent_hint": "Sekundär text under logotypen (t.ex. produktnamn eller slagord)",
@@ -7719,7 +7719,6 @@
   },
   "recordings": {
     "add_rule": "Lägg till eller ändra en regel",
-    "add_rule_help": "En regel för samma organisation, grupp eller enhet ersätter den som finns. Lagringstiden ställs in för hela servern och för organisationer.",
     "cant_play": "Inspelningen kunde inte läsas in.",
     "cant_start": "Sessionen måste spelas in och inspelningen kan inte starta.",
     "cap": "Storleksgräns",
@@ -7831,8 +7830,8 @@
     "rule_saved": "Regeln är sparad. Den gäller sessioner som startar från och med nu.",
     "rule_scope": "För",
     "rules_default": "Utan regel: {mode}, sparas i {days} dagar.",
-    "rules_desc": "Av: ingen session spelas in. På begäran: den som ansluter får spela in. Alltid: varje session spelas in, och en session startar inte om inspelningen inte kan starta. En enhet följer sin egen regel, annars den strängaste regeln i sina grupper, annars sin organisation, annars hela servern.",
-    "rules_effect": "Gäller sessioner som startar från och med nu. ”Tillåt sessionsinspelning” avstängt i organisationens policy eller på datorn vinner fortfarande.",
+    "rules_desc": "På begäran: den som ansluter får spela in. Alltid: varje session spelas in, och en session startar inte om inspelningen inte kan starta.",
+    "rules_effect": "Gäller sessioner som startar från och med nu.",
     "rules_list": "Regler",
     "rules_title": "Vem som spelas in",
     "s3_access_key": "Åtkomstnyckel",
@@ -7880,10 +7879,11 @@
     "watch": "Titta på inspelningen",
     "watermark": "Vattenstämpel",
     "watermark_guest": "Gäst",
-    "watermark_help": "Vattenstämpel på: NeoDesk Viewer i webbläsaren visar namnet på personen som är ansluten, tiden och enhets-ID:t över bilden och i inspelningarna, och den går inte att dölja. En enhet följer sin egen regel, annars sina gruppers (på vinner), annars sin organisations, annars hela serverns. Utan regel är den av.",
+    "watermark_help": "Med vattenstämpeln på visar NeoDesk Viewer i webbläsaren personens namn, tiden och enhets-ID:t över bilden.",
     "watermark_inherit": "Vattenstämpel från den bredare regeln",
     "watermark_off": "Vattenstämpel av",
-    "watermark_on": "Vattenstämpel på"
+    "watermark_on": "Vattenstämpel på",
+    "rules_docs": "Så fungerar inspelningsregler"
   },
   "registrations": {
     "allow_again": "Tillåt igen",
@@ -9499,7 +9499,7 @@
       "font_upload_effect": "Teckensnittet sparas på servern så snart du väljer filen. Välj det ovan för att använda det.",
       "font_use_default": "Använd systemteckensnitt",
       "identity": "Namn och logotyp",
-      "image_url_help": "Fylls i när du laddar upp eller väljer en bild. Du kan också ange en adress på den här servern som börjar med /, till exempel /uploads/wallpaper.jpg. Bilder från andra webbplatser laddas inte.",
+      "image_url_help": "Fylls i när du laddar upp eller väljer en bild. Du kan också ange en adress på den här servern som börjar med /, till exempel /uploads/wallpaper.jpg.",
       "import_effect": "Import ersätter det nuvarande utseendet för alla direkt.",
       "library_delete_confirm": "{name} tas bort från den här servern. Det går inte att ångra.",
       "library_delete_title": "Ta bort den här bilden?",
@@ -9666,7 +9666,7 @@
       "warning_plain": "Den här säkerhetskopian innehåller hemligheter. Förvara den säkert och dela den aldrig."
     },
     "brand": {
-      "accent_help": "Knappar, länkar och markeringar i konsolen, e-posten och NeoDesk Desktop och NeoDesk Companion. Tomt använder NeoDesks färger. Fler färger finns på fliken Utseende.",
+      "accent_help": "Knappar, länkar och markeringar i konsolen, e-posten och NeoDesk Desktop och NeoDesk Companion. Tomt använder NeoDesks färger.",
       "client_accent_differs": "NeoDesk Desktop och NeoDesk Companion använder fortfarande {color} tills du sparar en accentfärg här.",
       "client_name_differs": "NeoDesk Desktop och NeoDesk Companion visar fortfarande \"{name}\" tills du sparar ett namn här.",
       "client_preview": "Förhandsvisning av klientappen",
@@ -9949,7 +9949,7 @@
     "inactive_days": "Dagar utan inloggning",
     "inactive_days_hint": "Från {min} till {max} dagar.",
     "inactive_days_invalid": "Ange ett heltal dagar från {min} till {max}.",
-    "inactive_hint": "Ett konto som inte har loggat in under antalet dagar nedan inaktiveras. Personen får ett mejl {notice} dagar innan. Konton som behålls i Redigera användare, öppna inbjudningar, pro-konton och den sista superadministratören lämnas orörda.",
+    "inactive_hint": "Ett konto som inte har loggat in under antalet dagar nedan inaktiveras. Personen får ett mejl {notice} dagar innan.",
     "inactive_label": "Inaktivera konton som inte loggar in",
     "joining": {
       "approval_title": "Godkänna en enhet",
@@ -10196,7 +10196,7 @@
       "updates_desc": "Sök efter en nyare version av NeoDesk och installera den."
     },
     "passkey_roles": "Roller som måste använda nyckel",
-    "passkey_roles_hint": "Konton med dessa roller loggar in med nyckel eller säkerhetsnyckel, som nätfiskesidor inte kan använda; koden från autentiseringsappen räknas inte längre för dem. Utan en lägger de till en vid nästa inloggning. Konton med enkel inloggning följer leverantörens regler.",
+    "passkey_roles_hint": "Dessa konton loggar in med nyckel eller säkerhetsnyckel; koden från autentiseringsappen räknas inte längre. Utan en lägger de till en vid nästa inloggning.",
     "passkey_roles_invalid": "Välj roller i listan.",
     "passkey_roles_none": "Inga",
     "passkey_signin": "Inloggning med bara nyckel",
@@ -10409,7 +10409,7 @@
       "recovery_renewed": "Nya återställningskoder. De gamla fungerar inte längre.",
       "recovery_saved": "Jag har sparat koderna",
       "require_2fa": "Kräv tvåstegsinloggning",
-      "require_2fa_hint": "Ett lokalt konto utan tvåstegsinloggning konfigurerar det direkt efter nästa inloggning med lösenord och kan inte göra något annat innan dess; NeoDesk Desktop och API:et avvisar det tills dess. Katalog- och enkel inloggning-konton lämnas åt sin leverantör.",
+      "require_2fa_hint": "Ett lokalt konto utan tvåstegsinloggning konfigurerar det direkt efter nästa inloggning med lösenord och kan inte göra något annat innan dess.",
       "sessions_any": "Ett konto kan vara inloggat i hur många webbläsare och enheter som helst samtidigt.",
       "sessions_up_to": "Ett konto kan vara inloggat i upp till {max} webbläsare och enheter samtidigt.",
       "single_session": "En session per konto",
@@ -10566,7 +10566,8 @@
       "tools_missing": "Inte installerade",
       "tools_ready": "Kan byggas här",
       "tools_system": "Installerade på servern"
-    }
+    },
+    "inactive_docs": "Konton som lämnas orörda"
   },
   "settings_ui": {
     "changed": "Ändrat, inte sparat",
