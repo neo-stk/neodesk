@@ -22,6 +22,8 @@
 	const approved = $derived(serviceKey.approved);
 	const mayDecide = $derived(can('enrollment.approve'));
 	const labels = $derived({
+		hostname: t('devices.hostname'),
+		platform: t('devices.platform'),
 		serial: t('toolkit.serial'),
 		address: t('devices.ip_address'),
 		key: t('customfields.key')
@@ -32,7 +34,7 @@
 	<Notice tone="warning" title={t('service_key.title')} role="note">
 		<p>{t('service_key.waits')}</p>
 		{#if request.changed}<p>{t('service_key.changed')}</p>{/if}
-		<Facts items={serviceFacts(request, labels)} />
+		<div class="facts"><Facts items={serviceFacts(request, labels)} /></div>
 		{#if mayDecide}
 			<div class="decide">
 				<Button size="sm" variant="primary" onclick={() => void allowService(device, request)}
@@ -48,7 +50,7 @@
 
 {#if approved || request?.refused}
 	<PanelSection title={t('service_key.title')}>
-		<div class="decided">
+		<p class="decided">
 			{#if approved}
 				<Status tone="good" label={t('registrations.status_approved')} />
 				<span class="dp-muted"
@@ -57,21 +59,20 @@
 						date: formatDateTime(approved.approved_at)
 					})}</span
 				>
-				{#if mayDecide}
-					<Button size="sm" onclick={() => void withdrawService(device, approved)}
-						>{t('service_key.withdraw')}</Button
-					>
-				{/if}
-			{:else if request}
+			{:else}
 				<Status tone="neutral" label={t('registrations.status_rejected')} />
-				{#if mayDecide}
-					<Button size="sm" onclick={() => void allowService(device, request)}
-						>{t('registrations.approve_btn')}</Button
-					>
-				{/if}
 			{/if}
-		</div>
+		</p>
 		{#if !approved && request}<Facts items={serviceFacts(request, labels)} />{/if}
+		{#if mayDecide && approved}
+			<Button size="sm" flush onclick={() => void withdrawService(device, approved)}
+				>{t('service_key.withdraw')}</Button
+			>
+		{:else if mayDecide && request}
+			<Button size="sm" flush onclick={() => void allowService(device, request)}
+				>{t('registrations.approve_btn')}</Button
+			>
+		{/if}
 	</PanelSection>
 {/if}
 
@@ -83,6 +84,10 @@
 		align-items: center;
 		gap: var(--space-2);
 	}
+	.decided {
+		margin: 0;
+	}
+	.facts,
 	.decide {
 		margin-top: var(--space-3);
 	}

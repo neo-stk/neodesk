@@ -12,13 +12,13 @@ interface ShownKey {
 /** The computer that asks and its key; what the computer didn't say is left out */
 export function serviceFacts(
 	key: ShownKey,
-	labels: { serial: string; address: string; key: string }
+	labels: { hostname: string; platform: string; serial: string; address: string; key: string }
 ): { label: string; value: string }[] {
-	const computer = [key.model, key.system].filter(Boolean).join(', ');
 	return [
-		{ label: key.name || key.model, value: key.name ? computer : key.system },
+		{ label: labels.hostname, value: key.name },
+		{ label: labels.platform, value: [key.model, key.system].filter(Boolean).join(', ') },
 		{ label: labels.serial, value: key.serial },
 		{ label: labels.address, value: key.ip },
 		{ label: labels.key, value: key.fingerprint }
-	].filter((fact) => fact.label && fact.value);
+	].filter((fact) => fact.value);
 }
