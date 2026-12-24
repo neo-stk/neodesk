@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 )
 
-// Callers outside this machine on the API port. While the console's client
-// API port (API_PORT, 21121) runs in this process, the API port (21114,
-// and the derived client port) answers the whole API only to:
+// Callers outside this machine on the API port. While the console runs in
+// this process, the API port (21114, in Docker 21121, and the derived
+// client port) answers the whole API only to:
 //
 //   - this machine (a loopback address),
 //   - the addresses in API_ALLOW_FROM, for scripts and Prometheus,
@@ -17,11 +17,15 @@ import (
 //     METRICS_TOKEN bearer token, for /metrics, /api/health/detail and
 //     /api/server/stats only, and every address for those with
 //     METRICS_PUBLIC,
+//   - everyone for GET /api/health, which load balancers and Kubernetes
+//     ask often, from an address they may share with clients,
 //   - the console of another host that presents the panel trust header
 //     from an address in PANEL_TRUST_ALLOWED_HOSTS.
 //
-// Everyone else gets what the client API port answers, through its
-// handler: the same path list, rate limits and body limits. That is the
+// Everyone else gets the console's client API: what its client API port
+// (API_PORT) answers, through the same handler with its path list, rate
+// limits and body limits. In Docker the console has no such port
+// (API_ENABLED=false), because the API port has its number. That is the
 // API a stock RustDesk client calls when its API server setting is empty
 // (the ID server's host at the ID server's port minus 2). A computer's
 // support chat (device_chat.go) answers everyone, as it does on the API
@@ -29,15 +33,15 @@ import (
 //
 // The caller's address is the API's (config ClientIP): behind a trusted
 // proxy (TRUST_PROXY and TRUSTED_PROXIES) the forwarded client, so a proxy
-// on this machine does not make every client local.
+// on this machine does not make every client local. In a container the
+// Docker host is outside too: its calls come from the bridge's address.
 //
-// Without a client API port in this process (API_ENABLED=false, as in
-// Docker, or CONSOLE_PORT=0) the API port is the client API port, and
-// everyone gets the whole API as before.
+// Without a console in this process (CONSOLE_PORT=0) there is no client
+// API, and everyone gets the whole API.
 type outsideAPI struct {
-	// limited: the console's client API port runs in this process
+	// limited: the console runs in this process
 	limited atomic.Bool
-	// h is the client API port's handler, nil until the console is up
+	// h is the client API's handler, nil until the console is up
 	h atomic.Pointer[http.Handler]
 	// failed: the console did not start, so there is no client API
 	failed atomic.Bool
@@ -46,16 +50,16 @@ type outsideAPI struct {
 // outsideRetry is the Retry-After (seconds) while the console starts.
 const outsideRetry = "5"
 
-// LimitOutside says that the console's client API port will run in this
-// process: callers outside this machine and API_ALLOW_FROM get its
-// handler once SetOutsideHandler names it, and 503 until then. Call it
-// before Start.
+// LimitOutside says that the console will run in this process: callers
+// outside this machine and API_ALLOW_FROM get its client API once
+// SetOutsideHandler names the handler, and 503 until then. Call it before
+// Start.
 func (s *Server) LimitOutside() {
 	s.outside.limited.Store(true)
 }
 
-// SetOutsideHandler names the client API port's handler
-// (listen.ClientAPI.Handler) that outside callers get. nil means the
+// SetOutsideHandler names the client API's handler
+// (console.Server.ClientAPIHandler) that outside callers get. nil means the
 // console is not up (yet, or any more).
 func (s *Server) SetOutsideHandler(h http.Handler) {
 	s.outside.failed.Store(false)
@@ -86,6 +90,9 @@ func (s *Server) wholeAPICaller(r *http.Request) bool {
 	if chat, _ := deviceChatRequest(r); chat {
 		return true
 	}
+	if r.URL.Path == "/api/health" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		return true
+	}
 	ip := net.ParseIP(s.remoteIP(r))
 	if ip == nil {
 		return false
@@ -109,7 +116,7 @@ func inNets(ip net.IP, nets []*net.IPNet) bool {
 	return false
 }
 
-// outsideGate hands outside callers to the client API port's handler and
+// outsideGate hands outside callers to the client API's handler and
 // everyone else to next (the API's ListenerHandler).
 func (s *Server) outsideGate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

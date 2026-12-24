@@ -102,9 +102,9 @@ type Config struct {
 	TrustedProxies []*net.IPNet
 	// APIAllowFrom are the addresses (IPs and CIDRs, API_ALLOW_FROM) that
 	// get the whole API on the API port besides this machine, for scripts
-	// and Prometheus on other hosts. While the console's client API port
-	// runs in this process, every other caller gets only what that port
-	// answers (api.Server.LimitOutside).
+	// and Prometheus on other hosts. While the console runs in this
+	// process, every other caller gets only the client API
+	// (api.Server.LimitOutside).
 	APIAllowFrom []*net.IPNet
 	// PanelSignalProxyCIDRs are the source addresses the console's bridge
 	// for the web client (/ws/rendezvous) may reach the signal server from.
