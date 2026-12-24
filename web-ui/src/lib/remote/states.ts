@@ -285,7 +285,7 @@ export function classifyEnd(
 				tf('failure.recording_failed.what', 'The session to {name} ended because its recording stopped.', p),
 				tf(
 					'failure.recording_failed.todo',
-					'Ask an administrator to check the recording storage in Settings, Recording, then reconnect.'
+					'Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect.'
 				)
 			),
 			ended: true

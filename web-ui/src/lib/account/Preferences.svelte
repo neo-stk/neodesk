@@ -154,7 +154,7 @@
 			kind: theme.choice === 'default' ? 'inherited' : 'here',
 			text: themeSource,
 			href: mayOpenAppearance ? link('/settings?tab=branding') : undefined,
-			linkLabel: tf('account.theme_source_link', 'Settings › Look and brand › Appearance'),
+			linkLabel: tf('account.theme_source_link', 'Settings › Appearance'),
 			visible: true
 		}}
 	>

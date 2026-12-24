@@ -9,7 +9,7 @@ NeoDesk has **no official FreeBSD installer** (`neodesk.sh` is Linux + systemd).
 | `neodesk-server` (signal, relay, API and web console in one binary) | Build from source (`CGO_ENABLED=0`) |
 | `rc.d` example | In this tree, adapt paths as needed |
 | Release CI FreeBSD binaries | Not provided |
-| Console Settings › Backup and updates › Updates | Expects Linux/Windows assets, use git pull and rebuild |
+| Console Settings › Backups & updates › Updates | Expects Linux/Windows assets, use git pull and rebuild |
 | Agent on FreeBSD | Not supported |
 
 ## Dependencies

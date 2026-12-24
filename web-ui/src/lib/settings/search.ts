@@ -122,7 +122,7 @@ export function settingEntries(
 		// A section named like its tab (Directory (LDAP) on its own tab) is said once
 		const own = section && section !== label && section !== tabTitle ? section : '';
 		// Where the menu has it (Settings › Server › General), else Settings,
-		// the tab; the page's section, the page (Backup and updates, Backups);
+		// the tab; the page's section, the page (Backups & updates, Backups);
 		// or the page alone (Your account)
 		const menu = ctx.menuPlace?.(placeHref(tabName));
 		let where: string;

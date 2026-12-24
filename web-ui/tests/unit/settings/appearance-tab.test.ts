@@ -53,7 +53,7 @@ async function loaded() {
 	await vi.waitFor(() => expect(document.querySelector('.branding-form[aria-busy="false"]')).not.toBeNull());
 }
 
-describe('Settings › Look and brand › Appearance', () => {
+describe('Settings › Appearance', () => {
 	test('a change shows in the save bar by name; Discard puts it back and nothing is sent', async () => {
 		const user = userEvent.setup();
 		await loaded();

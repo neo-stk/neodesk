@@ -155,7 +155,7 @@
 		],
 		fallback_alert_email: [
 			'commercialization.notifications.fallback_hint',
-			'When no operator gets the mail, it goes to the alert address in Settings, Mail and notifications, Email.'
+			'When no operator gets the mail, it goes to the alert address in Settings, Integrations & mail, Email.'
 		],
 		include_folder_in_subject: [
 			'commercialization.notifications.folder_subject_hint',

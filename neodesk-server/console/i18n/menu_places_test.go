@@ -20,19 +20,19 @@ var oldPlaces = []struct {
 	name, pattern, now string
 }{
 	{"Join requests", `Join requests`, "Devices, Waiting to join"},
-	{"Add computers", `Add computers`, "Install"},
+	{"Add computers", `Add computers`, "Add devices"},
 	{"Roles and permissions", `Roles and permissions`, "People, Roles"},
-	{"Fleet tasks", `Fleet tasks`, "Rules, Scheduled tasks"},
-	{"Data loss prevention", `(?i)data loss prevention`, "Rules, Data protection"},
-	{"Device identity", `Device identity`, "Rules, Device verification"},
-	{"USB and drive access", `USB and drive access`, "Rules, USB and drives"},
+	{"Fleet tasks", `Fleet tasks`, "Automation, Scheduled tasks"},
+	{"Data loss prevention", `(?i)data loss prevention`, "Policies & security, Data protection"},
+	{"Device identity", `Device identity`, "Policies & security, Device verification"},
+	{"USB and drive access", `USB and drive access`, "Policies & security, USB and drives"},
 	{"Network monitoring", `Network monitoring`, "Monitoring, Network"},
 	{"Server status", `(?i)server status`, "Settings, Server, Status"},
 	{"Server management", `(?i)server management`, "Settings, Server, Status"},
 	{"Security and audit", `Security and audit`, "Reports and log, Audit log"},
 	{"Directory (LDAP)", `Directory \(LDAP\)`, "Settings, Sign-in, Directory"},
-	{"Invites and install links", `Invites and install links`, "Install, Install links"},
-	{"Client setup", `Client setup`, "Install, Manual setup"},
+	{"Invites and install links", `Invites and install links`, "Add devices, Quick setup"},
+	{"Client setup", `Client setup`, "Add devices, Manual setup"},
 	{"the sidebar", `(?i)sidebar`, "the menu"},
 	{"Overview", `(?i)\b(?:under|on|in|at|to|from|open|go to)\s+(?:the\s+)?overview\b|\bthe overview is\b`, "Home"},
 	{"Users", `\b(?:under|on|in|at|to|[Oo]pen|[Gg]o to)\s+(?:the\s+)?Users\b|\bUsers page\b`, "People"},
@@ -40,19 +40,16 @@ var oldPlaces = []struct {
 	{"Recordings", `\b(?:under|on|in|at|to|[Oo]pen)\s+Recordings\b`, "Sessions, Recordings"},
 	{"Help requests", `\b(?:under|on|in|at|to|[Oo]pen)\s+Help requests\b`, "Requests, Help requests"},
 	{"Organizations", `\b(?:under|on|in|at|to|[Oo]pen)\s+Organizations\b`, "People, Organizations"},
-	{"Device tokens", `\b(?:under|on|in|at|to|[Oo]pen)\s+Device tokens\b`, "Install, Device tokens"},
-	{"Network tools", `\b(?:under|on|in|at|to|[Oo]pen)\s+Network tools\b`, "Monitoring, Network"},
-	{"the Policies page", `\bPolicies page\b`, "Rules, Policies"},
+	{"Device tokens", `\b(?:under|on|in|at|to|[Oo]pen)\s+Device tokens\b`, "Add devices, Tokens & codes"},
+	{"Network tools", `\b(?:under|on|in|at|to|[Oo]pen)\s+Network tools\b`, "Sessions, Network tools"},
+	{"the Policies page", `\bPolicies page\b`, "Policies & security, Policies"},
+	{"Install", `\b(?:under|on|in|at|to|[Oo]pen)\s+Install\b|\bInstall\s*›`, "Add devices"},
+	{"Rules", `\b(?:under|in|at|to|[Oo]pen)\s+Rules\b|\bRules\s*[›,]\s*[A-Z]`, "Policies & security or Automation"},
+	{"Look and brand", `Look and brand`, "Settings, Appearance"},
+	{"Mail and notifications", `Mail and notifications`, "Settings, Integrations & mail"},
+	{"Backup and updates", `Backup and updates`, "Settings, Backups & updates"},
+	{"Device options", `Device options`, "Settings, Device defaults"},
 	{"Activity, Audit log", `Activity\s*[›>→,]\s*Audit log`, "Reports and log, Audit log"},
-	{"Settings › Email", `Settings\s*[›>→,]\s*Email`, "Settings, Mail and notifications, Email"},
-	{"Settings › Joining", `Settings\s*[›>→,]\s*Joining\b`, "Install, Joining rules"},
-	{"Settings › Integrations", `Settings\s*[›>→]\s*Integrations`, "Settings, Mail and notifications, Notification channels"},
-	{"Settings › Appearance", `Settings\s*[›>→,]\s*Appearance`, "Settings, Look and brand, Appearance"},
-	{"Settings › Updates", `Settings\s*[›>→,]\s*Updates`, "Settings, Backup and updates, Updates"},
-	{"Settings, Recordings", `Settings\s*[›>→,]\s*Recordings`, "Settings, Recording"},
-	{"Settings › Quick support", `Settings\s*[›>→,]\s*Quick support\b(?: form)?`, "Settings, Mail and notifications, Quick support form"},
-	{"Settings › Availability history", `Settings\s*[›>→,]\s*Availability history`, "Install, Joining rules, Availability history"},
-	{"Settings › Public client endpoints", `Settings\s*[›>→,]\s*Public client endpoints`, "Settings, Server, Public client endpoints"},
 }
 
 // notAPlace lists the English texts that hold an old name as the name of a
@@ -74,7 +71,13 @@ var notAPlace = []struct{ key, name, reason string }{
 // englishTexts reads the console's English language file as key to text.
 func englishTexts(t *testing.T) map[string]string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(realLangDir, "en.json"))
+	return languageTexts(t, filepath.Join(realLangDir, "en.json"))
+}
+
+// languageTexts reads a language file as key to text.
+func languageTexts(t *testing.T, file string) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}

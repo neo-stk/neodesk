@@ -254,7 +254,7 @@ func TestOwnEmailChangeWithoutMailIsRefused(t *testing.T) {
 			Code    string `json:"code"`
 		}
 		_ = json.Unmarshal([]byte(got.Body), &body)
-		if got.Status != http.StatusConflict || body.Success || body.Code != "email_change_needs_mail" || !strings.Contains(body.Error, "Settings, Mail and notifications, Email") {
+		if got.Status != http.StatusConflict || body.Success || body.Code != "email_change_needs_mail" || !strings.Contains(body.Error, "Settings, Integrations & mail, Email") {
 			t.Errorf("%s: %d %s", name, got.Status, got.Body)
 		}
 	}

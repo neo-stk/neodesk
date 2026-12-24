@@ -79,7 +79,7 @@
 		{#if error}<States kind="error" message={error} onretry={() => (reload += 1)} />
 		{:else if !connections}<States kind="loading" />
 		{:else if !connection}
-			<!-- The connection is set up in the Wazuh section of Mail and notifications, Notification channels -->
+			<!-- The connection is set up in the Wazuh section of Integrations & mail, Notification channels -->
 			<div class="wazuh-empty">
 				<p>
 					{t(connections.length ? 'wazuh_agents.connection_unavailable' : 'wazuh_agents.no_connection')}

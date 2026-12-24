@@ -20,7 +20,7 @@ The code:
 |---|---|
 | `neodesk-server/console/neopbx` | The settings, the client of NeoPBX's API, the people by phone number, NeoPBX's ringing calls |
 | `neodesk-server/console/routes/neopbx` | The routes |
-| `web-ui/src/lib/integrations/neopbx` | Settings › Mail and notifications › Notification channels, NeoPBX |
+| `web-ui/src/lib/integrations/neopbx` | Settings › Integrations & mail › Notification channels, NeoPBX |
 | `web-ui/src/lib/neopbx/IncomingCalls.svelte` | The incoming call notice |
 | `web-ui/src/lib/neopbx/CallButton.svelte` | The call button beside a phone number |
 

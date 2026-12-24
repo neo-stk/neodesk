@@ -390,7 +390,7 @@
 					label={tf('settings.server_key.require_label', 'Require the server key')}
 					help={tf(
 						'settings.server_key.require_help',
-						"Devices without this server's key can't connect. Devices set up with an invite link or under Install, Manual setup have the key."
+						"Devices without this server's key can't connect. Devices set up with an invite link or under Add devices, Manual setup have the key."
 					)}
 					checked={v.key_check}
 					onchange={(on) => draft.set('key_check', on)}
