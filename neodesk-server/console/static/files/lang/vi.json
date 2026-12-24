@@ -4022,7 +4022,11 @@
     "usage_summary": "{count} số liệu từ {start} đến {end}. CPU từ {cpu_min} đến {cpu_max}, bộ nhớ từ {memory_min} đến {memory_max}, ổ đĩa từ {disk_min} đến {disk_max}.",
     "user_hint": "Hiển thị trong danh sách. Thiết bị sẽ thay thế khi báo cáo ai đang đăng nhập.",
     "vendor": "Nhà sản xuất",
-    "version": "Phiên bản máy khách"
+    "version": "Phiên bản máy khách",
+    "stalled_title": "Không có báo cáo từ {when}",
+    "stalled_rejected": "Máy tính đang trực tuyến, nhưng máy chủ không mở được báo cáo của nó. Điều này xảy ra khi máy được đưa về trạng thái cũ hơn, chẳng hạn từ một ảnh đĩa. Xóa thiết bị ở đây và để nó tham gia lại.",
+    "stalled_unsealed": "Máy tính đang trực tuyến, nhưng ứng dụng trên đó không lấy được khóa của máy chủ này nên chỉ báo là máy đang bật. Kiểm tra xem proxy phía trước máy chủ có cho /api/telemetry/key đi qua không, rồi khởi động lại NeoDesk trên máy tính.",
+    "stalled_missing": "Máy tính đang trực tuyến, nhưng không có báo cáo nào đến. Nó tới được máy chủ ID nhưng không tới được API của máy chủ. Kiểm tra máy chủ API trong cài đặt của nó và xem tường lửa có chặn địa chỉ đó không."
   },
   "device_response": {
     "allow": "Cho phép phiên mới",

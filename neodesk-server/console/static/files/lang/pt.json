@@ -4016,7 +4016,11 @@
     "usage_summary": "{count} amostras de {start} a {end}. CPU entre {cpu_min} e {cpu_max}, memória entre {memory_min} e {memory_max}, disco entre {disk_min} e {disk_max}.",
     "user_hint": "Aparece na lista. O dispositivo substitui-o quando indica quem tem sessão iniciada.",
     "vendor": "Fabricante",
-    "version": "Versão do cliente"
+    "version": "Versão do cliente",
+    "stalled_title": "Sem relatórios desde {when}",
+    "stalled_rejected": "O computador está online, mas o servidor não consegue abrir os seus relatórios. Acontece quando foi reposto num estado anterior, por exemplo a partir de uma imagem. Elimina o dispositivo aqui e deixa-o aderir de novo.",
+    "stalled_unsealed": "O computador está online, mas a app não conseguiu obter a chave deste servidor e só indica que está ligado. Verifica se um proxy à frente do servidor deixa passar /api/telemetry/key e reinicia o NeoDesk no computador.",
+    "stalled_missing": "O computador está online, mas não chega nenhum relatório. Alcança o servidor de ID, mas não a API do servidor. Verifica o servidor API nas suas definições e se nenhuma firewall bloqueia esse endereço."
   },
   "device_response": {
     "allow": "Permitir novas sessões",

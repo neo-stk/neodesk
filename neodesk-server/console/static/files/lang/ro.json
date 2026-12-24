@@ -4043,7 +4043,11 @@
     "usage_summary": "{count} măsurători între {start} și {end}. CPU între {cpu_min} și {cpu_max}, memorie între {memory_min} și {memory_max}, disc între {disk_min} și {disk_max}.",
     "user_hint": "Apare în listă. Dispozitivul îl înlocuiește când raportează cine este autentificat.",
     "vendor": "Producător",
-    "version": "Versiunea clientului"
+    "version": "Versiunea clientului",
+    "stalled_title": "Niciun raport din {when}",
+    "stalled_rejected": "Computerul este online, dar serverul nu îi poate deschide rapoartele. Se întâmplă când a fost readus la o stare mai veche, de exemplu dintr-o imagine. Șterge dispozitivul aici și lasă-l să se alăture din nou.",
+    "stalled_unsealed": "Computerul este online, dar aplicația de pe el nu a putut obține cheia acestui server și anunță doar că este pornit. Verifică dacă un proxy din fața serverului lasă să treacă /api/telemetry/key, apoi repornește NeoDesk pe computer.",
+    "stalled_missing": "Computerul este online, dar nu sosește niciun raport. Ajunge la serverul ID, dar nu la API-ul serverului. Verifică serverul API în setările lui și ca niciun firewall să nu blocheze adresa."
   },
   "device_response": {
     "allow": "Permite sesiunile noi",

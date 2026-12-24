@@ -4022,7 +4022,11 @@
     "usage_summary": "{count} mérés {start} és {end} között. CPU {cpu_min} és {cpu_max} között, memória {memory_min} és {memory_max} között, lemez {disk_min} és {disk_max} között.",
     "user_hint": "A listában jelenik meg. Az eszköz lecseréli, amikor jelenti, ki van bejelentkezve.",
     "vendor": "Gyártó",
-    "version": "Kliensverzió"
+    "version": "Kliensverzió",
+    "stalled_title": "Nincs jelentés {when} óta",
+    "stalled_rejected": "A számítógép online, de a kiszolgáló nem tudja megnyitni a jelentéseit. Ez akkor történik, ha régebbi állapotra állították vissza, például lemezképből. Töröld itt az eszközt, és hagyd, hogy újra csatlakozzon.",
+    "stalled_unsealed": "A számítógép online, de a rajta lévő alkalmazás nem kapta meg ennek a kiszolgálónak a kulcsát, ezért csak azt jelzi, hogy be van kapcsolva. Ellenőrizd, hogy a kiszolgáló előtti proxy átengedi-e a /api/telemetry/key útvonalat, majd indítsd újra a NeoDesket a számítógépen.",
+    "stalled_missing": "A számítógép online, de nem érkezik jelentés. Eléri az azonosító-kiszolgálót, de a kiszolgáló API-ját nem. Ellenőrizd az API-kiszolgálót a beállításaiban, és hogy tűzfal nem blokkolja-e a címet."
   },
   "device_response": {
     "allow": "Új munkamenetek engedélyezése",

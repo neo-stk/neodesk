@@ -1264,6 +1264,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.rememberVerifiedIdentity(deviceID, body)
+		s.unsealed.sealed(deviceID)
 		if body.UptimeSeconds != nil {
 			s.noteDeviceStarted(deviceID, *body.UptimeSeconds, time.Now())
 		}
@@ -1275,6 +1276,11 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		packetKeyWanted = s.notePacketKey(deviceID, verifiedDeviceKey, body.PacketKey)
 	} else {
 		s.rememberUnverifiedIdentity(deviceID, body)
+		// Counts only for a device that sealed them before (reportsStalledOf),
+		// and changes nothing but a note on its page: anyone can send one
+		if s.hasSignedHeartbeats(deviceID) {
+			s.unsealed.note(deviceID, time.Now())
+		}
 		s.noteStockClient(peer, body)
 	}
 	// Telemetry (snapshots and command results) counts only when the device

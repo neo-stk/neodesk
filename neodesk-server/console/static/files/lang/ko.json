@@ -4016,7 +4016,11 @@
     "usage_summary": "{start}부터 {end}까지 측정값 {count}개. CPU {cpu_min}~{cpu_max}, 메모리 {memory_min}~{memory_max}, 디스크 {disk_min}~{disk_max}.",
     "user_hint": "목록에 표시됩니다. 장치가 로그인한 사용자를 보고하면 이 값이 바뀝니다.",
     "vendor": "제조사",
-    "version": "클라이언트 버전"
+    "version": "클라이언트 버전",
+    "stalled_title": "{when} 이후 보고 없음",
+    "stalled_rejected": "컴퓨터는 온라인이지만 서버가 보고를 열 수 없습니다. 이미지 등으로 이전 상태로 되돌렸을 때 생깁니다. 여기에서 장치를 삭제하고 다시 참여하게 하세요.",
+    "stalled_unsealed": "컴퓨터는 온라인이지만 앱이 이 서버의 키를 받지 못해 켜져 있다는 것만 알립니다. 서버 앞의 프록시가 /api/telemetry/key를 통과시키는지 확인한 다음 컴퓨터에서 NeoDesk를 다시 시작하세요.",
+    "stalled_missing": "컴퓨터는 온라인이지만 보고가 도착하지 않습니다. ID 서버에는 연결되지만 서버의 API에는 연결되지 않습니다. 설정의 API 서버와 방화벽이 그 주소를 막지 않는지 확인하세요."
   },
   "device_response": {
     "allow": "새 세션 허용",

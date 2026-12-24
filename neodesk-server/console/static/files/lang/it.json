@@ -4016,7 +4016,11 @@
     "usage_summary": "{count} campioni da {start} a {end}. CPU tra {cpu_min} e {cpu_max}, memoria tra {memory_min} e {memory_max}, disco tra {disk_min} e {disk_max}.",
     "user_hint": "Mostrato nell'elenco. Il dispositivo lo sostituisce quando segnala chi ha effettuato l'accesso.",
     "vendor": "Produttore",
-    "version": "Versione client"
+    "version": "Versione client",
+    "stalled_title": "Nessun rapporto da {when}",
+    "stalled_rejected": "Il computer è online, ma il server non riesce ad aprire i suoi rapporti. Succede quando è stato riportato a uno stato precedente, per esempio da un'immagine. Elimina il dispositivo qui e lascialo unirsi di nuovo.",
+    "stalled_unsealed": "Il computer è online, ma la sua app non è riuscita a ottenere la chiave di questo server e comunica solo che è acceso. Controlla che un proxy davanti al server lasci passare /api/telemetry/key, poi riavvia NeoDesk sul computer.",
+    "stalled_missing": "Il computer è online, ma non arriva nessun rapporto. Raggiunge il server ID, ma non l'API del server. Controlla il server API nelle sue impostazioni e che nessun firewall blocchi quell'indirizzo."
   },
   "device_response": {
     "allow": "Consenti nuove sessioni",

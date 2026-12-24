@@ -4022,7 +4022,11 @@
     "usage_summary": "{count} näytettä ajalta {start}–{end}. Suoritin {cpu_min}–{cpu_max}, muisti {memory_min}–{memory_max}, levy {disk_min}–{disk_max}.",
     "user_hint": "Näkyy luettelossa. Laite korvaa sen, kun se ilmoittaa, kuka on kirjautunut.",
     "vendor": "Valmistaja",
-    "version": "Asiakasohjelman versio"
+    "version": "Asiakasohjelman versio",
+    "stalled_title": "Ei raportteja {when} jälkeen",
+    "stalled_rejected": "Tietokone on verkossa, mutta palvelin ei pysty avaamaan sen raportteja. Näin käy, kun se on palautettu vanhempaan tilaan, esimerkiksi levykuvasta. Poista laite täältä ja anna sen liittyä uudelleen.",
+    "stalled_unsealed": "Tietokone on verkossa, mutta sen sovellus ei saanut tämän palvelimen avainta ja ilmoittaa vain olevansa päällä. Tarkista, että palvelimen edessä oleva välityspalvelin päästää läpi osoitteen /api/telemetry/key, ja käynnistä NeoDesk tietokoneella uudelleen.",
+    "stalled_missing": "Tietokone on verkossa, mutta yhtään raporttia ei saavu. Se tavoittaa ID-palvelimen, mutta ei palvelimen API:a. Tarkista API-palvelin sen asetuksista ja ettei palomuuri estä osoitetta."
   },
   "device_response": {
     "allow": "Salli uudet istunnot",

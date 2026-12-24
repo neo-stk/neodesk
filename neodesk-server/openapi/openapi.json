@@ -10467,6 +10467,30 @@
                    "type": "string",
                    "description": "Why this incoming-only client cannot take fleet tasks, when restricted."
                   },
+                  "reports_stalled": {
+                   "type": "object",
+                   "description": "Only there while the computer is online and has sent no report the server could open for 15 minutes.",
+                   "properties": {
+                    "reason": {
+                     "type": "string",
+                     "enum": [
+                      "rejected",
+                      "unsealed",
+                      "missing"
+                     ],
+                     "description": "rejected: the reports arrive and don't open; unsealed: the app has no key of this server and says only that it is on; missing: none arrives"
+                    },
+                    "since": {
+                     "type": "string",
+                     "format": "date-time",
+                     "description": "When the last report arrived"
+                    }
+                   },
+                   "required": [
+                    "reason",
+                    "since"
+                   ]
+                  },
                   "snapshots": {
                    "type": "object",
                    "properties": {
@@ -104456,6 +104480,30 @@
           "fleet_restriction": {
            "type": "string",
            "description": "Why this incoming-only client cannot take fleet tasks, when restricted."
+          },
+          "reports_stalled": {
+           "type": "object",
+           "description": "Only there while the computer is online and has sent no report the server could open for 15 minutes.",
+           "properties": {
+            "reason": {
+             "type": "string",
+             "enum": [
+              "rejected",
+              "unsealed",
+              "missing"
+             ],
+             "description": "rejected: the reports arrive and don't open; unsealed: the app has no key of this server and says only that it is on; missing: none arrives"
+            },
+            "since": {
+             "type": "string",
+             "format": "date-time",
+             "description": "When the last report arrived"
+            }
+           },
+           "required": [
+            "reason",
+            "since"
+           ]
           },
           "snapshots": {
            "type": "object",

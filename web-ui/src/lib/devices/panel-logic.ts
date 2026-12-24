@@ -67,6 +67,15 @@ export function fleetRestrictionOf(d: PanelDevice): string {
 	return str(obj(d.telemetry).fleet_restriction);
 }
 
+const STALLED = ['rejected', 'unsealed', 'missing'] as const;
+
+/** Why an online computer sends no reports, and when the last one came; null when it does */
+export function reportsStalled(d: PanelDevice): { reason: (typeof STALLED)[number]; since: string } | null {
+	const o = obj(obj(d.telemetry).reports_stalled);
+	const reason = STALLED.find((r) => r === o.reason);
+	return reason && deviceState(d) === 'online' ? { reason, since: str(o.since) } : null;
+}
+
 export function canRunManagedFleetTask(d: PanelDevice, can: Can): boolean {
 	const identity = identityOf(d);
 	return (

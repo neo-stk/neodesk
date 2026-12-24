@@ -4022,7 +4022,11 @@
     "usage_summary": "{count} målinger fra {start} til {end}. CPU mellem {cpu_min} og {cpu_max}, hukommelse mellem {memory_min} og {memory_max}, disk mellem {disk_min} og {disk_max}.",
     "user_hint": "Vises i listen. Enheden erstatter den, når den melder, hvem der er logget ind.",
     "vendor": "Producent",
-    "version": "Klientversion"
+    "version": "Klientversion",
+    "stalled_title": "Ingen rapporter siden {when}",
+    "stalled_rejected": "Computeren er online, men serveren kan ikke åbne dens rapporter. Det sker, når den er sat tilbage til en ældre tilstand, for eksempel fra et diskbillede. Slet enheden her, og lad den tilmelde sig igen.",
+    "stalled_unsealed": "Computeren er online, men appen på den kunne ikke hente serverens nøgle og melder kun, at den er tændt. Kontrollér, at en proxy foran serveren lader /api/telemetry/key passere, og genstart NeoDesk på computeren.",
+    "stalled_missing": "Computeren er online, men ingen rapport når frem. Den når ID-serveren, men ikke serverens API. Kontrollér API-serveren i dens indstillinger, og at ingen firewall blokerer adressen."
   },
   "device_response": {
     "allow": "Tillad nye sessioner",
