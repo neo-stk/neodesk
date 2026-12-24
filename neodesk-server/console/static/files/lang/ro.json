@@ -12956,7 +12956,7 @@
     "title": "Pachet de conținut Wazuh",
     "confirm_load_cluster": "După modificare, reîncarcă sau repornește chiar tu fiecare nod al clusterului pentru a o încărca.",
     "node_loaded": "Încărcat",
-    "node_waiting": "Încă nerepornit",
+    "node_waiting": "Încă neîncărcat",
     "node_unknown": "Stare necunoscută",
     "confirm_loaded": "Toate nodurile au încărcat-o",
     "declare_lists_node": "Adaugă aceste linii în secțiunea ruleset din /var/ossec/etc/ossec.conf pe {node}, repornește nodul, apoi instalează din nou."

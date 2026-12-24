@@ -12882,7 +12882,7 @@
     "title": "Wazuh सामग्री पैक",
     "confirm_load_cluster": "बदलाव के बाद उसे लोड करने के लिए क्लस्टर के हर नोड को खुद रीलोड या रीस्टार्ट करें।",
     "node_loaded": "लोड हो गया",
-    "node_waiting": "अभी रीस्टार्ट नहीं हुआ",
+    "node_waiting": "अभी लोड नहीं हुआ",
     "node_unknown": "स्थिति अज्ञात",
     "confirm_loaded": "सभी नोड ने इसे लोड कर लिया है",
     "declare_lists_node": "{node} पर /var/ossec/etc/ossec.conf के ruleset सेक्शन में ये पंक्तियाँ जोड़ें, नोड रीस्टार्ट करें, फिर दोबारा इंस्टॉल करें।"

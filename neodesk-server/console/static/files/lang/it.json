@@ -12876,7 +12876,7 @@
     "title": "Pacchetto di contenuti Wazuh",
     "confirm_load_cluster": "Dopo la modifica, ricarica o riavvia tu ogni nodo del cluster per caricarla.",
     "node_loaded": "Caricato",
-    "node_waiting": "Non ancora riavviato",
+    "node_waiting": "Non ancora caricato",
     "node_unknown": "Stato sconosciuto",
     "confirm_loaded": "Tutti i nodi l'hanno caricata",
     "declare_lists_node": "Aggiungi queste righe alla sezione ruleset di /var/ossec/etc/ossec.conf su {node}, riavvia il nodo e installa di nuovo."

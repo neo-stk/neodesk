@@ -12880,7 +12880,7 @@
     "title": "Pack de contenu Wazuh",
     "confirm_load_cluster": "Après la modification, rechargez ou redémarrez vous-même chaque nœud du cluster pour la charger.",
     "node_loaded": "Chargé",
-    "node_waiting": "Pas encore redémarré",
+    "node_waiting": "Pas encore chargé",
     "node_unknown": "État inconnu",
     "confirm_loaded": "Tous les nœuds l'ont chargée",
     "declare_lists_node": "Ajoutez ces lignes à la section ruleset de /var/ossec/etc/ossec.conf sur {node}, redémarrez le nœud, puis réinstallez."

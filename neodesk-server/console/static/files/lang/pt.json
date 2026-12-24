@@ -12876,7 +12876,7 @@
     "title": "Pacote de conteúdo do Wazuh",
     "confirm_load_cluster": "Depois da alteração, recarregue ou reinicie cada nó do cluster para a carregar.",
     "node_loaded": "Carregado",
-    "node_waiting": "Ainda não reiniciado",
+    "node_waiting": "Ainda não carregado",
     "node_unknown": "Estado desconhecido",
     "confirm_loaded": "Todos os nós a carregaram",
     "declare_lists_node": "Adicione estas linhas à secção ruleset de /var/ossec/etc/ossec.conf em {node}, reinicie o nó e instale novamente."

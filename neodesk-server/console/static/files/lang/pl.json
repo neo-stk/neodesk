@@ -13013,7 +13013,7 @@
     "title": "Pakiet zawartości Wazuh",
     "confirm_load_cluster": "Po zmianie samodzielnie przeładuj lub uruchom ponownie każdy węzeł klastra, aby ją wczytać.",
     "node_loaded": "Wczytano",
-    "node_waiting": "Jeszcze nie uruchomiono ponownie",
+    "node_waiting": "Jeszcze nie wczytano",
     "node_unknown": "Stan nieznany",
     "confirm_loaded": "Wszystkie węzły ją wczytały",
     "declare_lists_node": "Dodaj te wiersze do sekcji ruleset w /var/ossec/etc/ossec.conf na {node}, uruchom węzeł ponownie i zainstaluj jeszcze raz."

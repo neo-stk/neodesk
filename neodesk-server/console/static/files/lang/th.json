@@ -12882,7 +12882,7 @@
     "title": "แพ็กเนื้อหา Wazuh",
     "confirm_load_cluster": "หลังการเปลี่ยนแปลง ให้โหลดใหม่หรือรีสตาร์ททุกโหนดของคลัสเตอร์ด้วยตนเองเพื่อโหลด",
     "node_loaded": "โหลดแล้ว",
-    "node_waiting": "ยังไม่ได้รีสตาร์ท",
+    "node_waiting": "ยังไม่ได้โหลด",
     "node_unknown": "ไม่ทราบสถานะ",
     "confirm_loaded": "ทุกโหนดโหลดแล้ว",
     "declare_lists_node": "เพิ่มบรรทัดเหล่านี้ในส่วน ruleset ของ /var/ossec/etc/ossec.conf บน {node} รีสตาร์ทโหนด แล้วติดตั้งอีกครั้ง"

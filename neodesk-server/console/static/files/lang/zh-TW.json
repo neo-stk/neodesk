@@ -12880,7 +12880,7 @@
     "title": "Wazuh 內容套件",
     "confirm_load_cluster": "變更後，請自行重新載入或重新啟動叢集的每個節點以載入變更。",
     "node_loaded": "已載入",
-    "node_waiting": "尚未重新啟動",
+    "node_waiting": "尚未載入",
     "node_unknown": "狀態不明",
     "confirm_loaded": "所有節點都已載入",
     "declare_lists_node": "將這些行加入 {node} 上 /var/ossec/etc/ossec.conf 的 ruleset 區段，重新啟動該節點，然後重新安裝。"

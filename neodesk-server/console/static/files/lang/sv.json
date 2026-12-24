@@ -12882,7 +12882,7 @@
     "title": "Innehållspaket för Wazuh",
     "confirm_load_cluster": "Läs in eller starta själv om varje nod i klustret efter ändringen för att ladda den.",
     "node_loaded": "Laddad",
-    "node_waiting": "Inte omstartad än",
+    "node_waiting": "Inte laddad än",
     "node_unknown": "Status okänd",
     "confirm_loaded": "Alla noder har laddat den",
     "declare_lists_node": "Lägg till de här raderna i avsnittet ruleset i /var/ossec/etc/ossec.conf på {node}, starta om noden och installera igen."

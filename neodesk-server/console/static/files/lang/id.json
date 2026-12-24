@@ -12882,7 +12882,7 @@
     "title": "Paket konten Wazuh",
     "confirm_load_cluster": "Setelah perubahan, muat ulang atau mulai ulang sendiri setiap node klaster untuk memuatnya.",
     "node_loaded": "Sudah dimuat",
-    "node_waiting": "Belum dimulai ulang",
+    "node_waiting": "Belum dimuat",
     "node_unknown": "Status tidak diketahui",
     "confirm_loaded": "Semua node sudah memuatnya",
     "declare_lists_node": "Tambahkan baris ini ke bagian ruleset di /var/ossec/etc/ossec.conf pada {node}, mulai ulang node, lalu pasang lagi."
