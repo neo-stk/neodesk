@@ -206,8 +206,8 @@ describe('mesh file transfer list', () => {
 
 	test('an agent error names our own transfer, never an id the agent made up', () => {
 		const events: [string, Record<string, unknown>][] = [];
-		const ft = new f.MeshFileTransfer('900100012', (ev: string, data: Record<string, unknown>) =>
-			events.push([ev, data])
+		const ft = new f.MeshFileTransfer('900100012', (ev: string, data: unknown) =>
+			events.push([ev, data as Record<string, unknown>])
 		);
 		ft._transfers.set(7, {
 			id: 7,
@@ -413,8 +413,8 @@ describe('mesh file transfer', () => {
 	test('an upload sends each chunk once, in order, then says it is done', async () => {
 		const sent: unknown[] = [];
 		const events: [string, Record<string, unknown>][] = [];
-		const ft = new f.MeshFileTransfer('mesh01', (ev: string, data: Record<string, unknown>) =>
-			events.push([ev, data])
+		const ft = new f.MeshFileTransfer('mesh01', (ev: string, data: unknown) =>
+			events.push([ev, data as Record<string, unknown>])
 		);
 		ft._ws = { readyState: WebSocket.OPEN, send: (d: unknown) => sent.push(d) } as unknown as WebSocket;
 		ft._relayReady = true;
@@ -451,8 +451,8 @@ describe('mesh file download', () => {
 	async function downloading() {
 		const sent: { action: string; reqid: number; path?: string }[] = [];
 		const events: [string, Record<string, unknown>][] = [];
-		const ft = new MeshFileTransfer('mesh01', (ev: string, data: Record<string, unknown>) =>
-			events.push([ev, data])
+		const ft = new MeshFileTransfer('mesh01', (ev: string, data: unknown) =>
+			events.push([ev, data as Record<string, unknown>])
 		);
 		ft._ws = {
 			readyState: WebSocket.OPEN,
