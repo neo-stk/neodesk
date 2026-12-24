@@ -144,6 +144,10 @@ type Set struct {
 	// TelemetryKey is an address's budget for the server's key, which the
 	// apps fetch before they seal anything.
 	TelemetryKey *Limiter
+	// Sealed is an address's budget for requests in an envelope, counted
+	// before one is opened. Once it is open, the limits of what is inside
+	// count as for any other request.
+	Sealed *Limiter
 	// Widget is the limit of the panel's poll paths per address.
 	Widget *Limiter
 	// PanelRead is the limit of the settings read paths.
@@ -232,6 +236,7 @@ func NewSet(opts Options) *Set {
 		func(r *http.Request, _ string) bool { return !isRead(r) })
 	s.TelemetryKey = limiter("telemetryKeyLimiter", window, max(TelemetryKeysPerAddress, env("RATE_LIMIT_MAX", 0)), "Too many requests. Please try again later.", s.addressKey,
 		func(r *http.Request, apiPath string) bool { return !isTelemetryKeyFetch(r, apiPath) })
+	s.Sealed = limiter("sealedLimiter", window, max(sealedPerAddress, env("RATE_LIMIT_MAX", 0)), "Too many requests. Please try again later.", s.addressKey, nil)
 	s.PanelPreference = limiter("panelPreferenceLimiter", minute, env("PANEL_PREFERENCE_RATE_LIMIT_MAX", 30), "Too many layout save requests. Please slow down.",
 		func(r *http.Request) string { return s.userOrAddressKey("pref:", r) }, nil)
 	// VIEWER_PAGE_RATE_LIMIT_MAX was RDCLIENT_PAGE_RATE_LIMIT_MAX before the
@@ -271,7 +276,7 @@ func (s *Set) userOrAddressKey(prefix string, r *http.Request) string {
 
 // All lists the limiters.
 func (s *Set) All() []*Limiter {
-	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation}
+	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation}
 }
 
 // telemetryKeyPath is the server's key the apps seal their requests to.
@@ -282,6 +287,11 @@ const telemetryKeyPath = "/api/telemetry/key"
 // every few seconds while it can't get one. On the console's port
 // RATE_LIMIT_MAX counts instead when it is higher.
 const TelemetryKeysPerAddress = 600
+
+// sealedPerAddress is how many requests in an envelope a minute an address may
+// send to the console's port: a signature costs a millisecond to check, and
+// many people can have the Devices tab open behind one address.
+const sealedPerAddress = 600
 
 func isTelemetryKeyFetch(r *http.Request, apiPath string) bool {
 	return r.Method == http.MethodGet && apiPath == telemetryKeyPath

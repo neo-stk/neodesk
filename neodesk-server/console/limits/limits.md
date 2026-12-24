@@ -21,6 +21,7 @@ read" is a GET or HEAD with a session.
 | `Widget` | `widgetLimiter` | 60 s | `WIDGET_RATE_LIMIT_MAX`, 600 | address | signed-in reads | Too many widget requests. Please slow down. |
 | `PanelRead` | `panelReadLimiter` | `W` | `PANEL_READ_RATE_LIMIT_MAX`, 600 | `panel-read:<user>`, signed out the address | everything that is not a GET or HEAD | Too many panel read requests. Please slow down. |
 | `TelemetryKey` | `telemetryKeyLimiter` (Go only) | `W` | 600, or `RATE_LIMIT_MAX` when it is higher | address | everything but `GET /api/telemetry/key` | Too many requests. Please try again later. |
+| `Sealed` | `sealedLimiter` (Go only) | `W` | 600, or `RATE_LIMIT_MAX` when it is higher | address | nothing | Too many requests. Please try again later. |
 | `PanelPreference` | `panelPreferenceLimiter` | 60 s | `PANEL_PREFERENCE_RATE_LIMIT_MAX`, 30 | `pref:<user>`, signed out the address | nothing | Too many layout save requests. Please slow down. |
 | `ViewerPage` | `rdClientPageLimiter` | 60 s | `VIEWER_PAGE_RATE_LIMIT_MAX` (or the old `RDCLIENT_PAGE_RATE_LIMIT_MAX`), 120 | address | nothing | Too many remote page requests. Please slow down. |
 | `Login` | `loginLimiter` | `W` | `LOGIN_RATE_LIMIT_MAX`, 5 | address | nothing | Too many login attempts. Please try again in a minute. |
@@ -56,8 +57,8 @@ request.
 | 6 | `/api/telemetry/key` | `TelemetryKey` |
 | 7 | `/api/` | `API` |
 
-An API request in an envelope (`X-NeoDesk-Envelope: 1`) passes them before
-it is opened, as nobody then: a read counts against its address there.
+An API request in an envelope (`X-NeoDesk-Envelope: 1`) passes `Sealed`
+before it is opened, and these limiters after it, as its sender's.
 
 Poll paths: `/api/stats`, `/api/server/status`, `/api/server/bandwidth`,
 `/api/devices`, `/api/audit/conn`, `/api/dashboard/client-config`,

@@ -80,9 +80,9 @@ func (s *Server) sealedRequests(next http.Handler) http.Handler {
 		return next
 	}
 	opened := s.sealed(next)
-	// Checking a signature costs work, so the limits of step 11 count before
-	// it; a limiter that counted a request here doesn't count it again there
-	limited := s.deps.Limits.AppLevel()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// Checking a signature costs work, so the address has a limit in front of
+	// it. Step 11 counts the opened request as its sender's own
+	limited := s.deps.Limits.Sealed.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, limits.SealedBody(httpx.RawPath(r)))
 		opened.ServeHTTP(w, r)
 	}))

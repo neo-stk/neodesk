@@ -267,10 +267,26 @@ func TestSealedCallsAreLimitedBeforeTheyAreOpened(t *testing.T) {
 		t.Errorf("a longer one: %d, %d read", got, read)
 	}
 	last := 0
-	for range 150 {
+	for range 650 {
 		last = send(1)
 	}
-	if last != http.StatusTooManyRequests || checked != 100 {
-		t.Errorf("152 requests of one address: %d checked, the last answer %d; want 100 and 429", checked, last)
+	if last != http.StatusTooManyRequests || checked != 600 {
+		t.Errorf("652 requests of one address: %d checked, the last answer %d; want 600 and 429", checked, last)
+	}
+}
+
+// TestSealedReadsCountAsTheirSenders: the general limit of an address, 100 a
+// minute, doesn't end the reads of the signed-in people behind it, sealed or
+// not.
+func TestSealedReadsCountAsTheirSenders(t *testing.T) {
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler { return next }
+	}})
+	a := w.agent()
+	a.signIn("admin")
+	for i := 1; i <= 250; i++ {
+		if got := a.do(http.MethodGet, "/api/probe", "", "X-NeoDesk-Envelope", "1"); got.status != http.StatusOK || got.header.Get("RateLimit-Limit") != "600" {
+			t.Fatalf("read %d: %d, limit %s", i, got.status, got.header.Get("RateLimit-Limit"))
+		}
 	}
 }
