@@ -5,11 +5,13 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	mrand "math/rand/v2"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -446,40 +448,63 @@ func (s *server) registerTargetAt(d device, sigAddr string) *net.UDPConn {
 	}
 	t.Cleanup(func() { c.Close() })
 	sigUDP, _ := net.ResolveUDPAddr("udp4", sigAddr)
-	send := func(m *pb.RendezvousMessage) {
-		b, err := proto.Marshal(m)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := c.WriteToUDP(b, sigUDP); err != nil {
-			t.Fatal(err)
-		}
-	}
-	send(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RegisterPeer{RegisterPeer: &pb.RegisterPeer{Id: d.id}}})
-	if m := readUDP(t, c, func(m *pb.RendezvousMessage) bool { return m.GetRegisterPeerResponse() != nil }); !m.GetRegisterPeerResponse().GetRequestPk() {
+	m := askUDP(t, c, sigUDP, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RegisterPeer{RegisterPeer: &pb.RegisterPeer{Id: d.id}}},
+		func(m *pb.RendezvousMessage) bool { return m.GetRegisterPeerResponse() != nil })
+	if !m.GetRegisterPeerResponse().GetRequestPk() {
 		t.Fatalf("register %s: server did not ask for the key", d.id)
 	}
-	send(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RegisterPk{RegisterPk: d.registerPk()}})
-	m := readUDP(t, c, func(m *pb.RendezvousMessage) bool { return m.GetRegisterPkResponse() != nil })
+	m = askUDP(t, c, sigUDP, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RegisterPk{RegisterPk: d.registerPk()}},
+		func(m *pb.RendezvousMessage) bool { return m.GetRegisterPkResponse() != nil })
 	if r := m.GetRegisterPkResponse().GetResult(); r != pb.RegisterPkResponse_OK {
 		t.Fatalf("register %s: RegisterPk result %v", d.id, r)
 	}
 	return c
 }
 
+// askUDP sends ask to addr and again every half second until the wanted
+// answer arrives, as an app does (every 3 s): a datagram may get lost, and
+// a node drops them until its UDP link to central is up, shortly after it
+// connected.
+func askUDP(t *testing.T, c *net.UDPConn, addr *net.UDPAddr, ask *pb.RendezvousMessage, want func(*pb.RendezvousMessage) bool) *pb.RendezvousMessage {
+	t.Helper()
+	b, err := proto.Marshal(ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(5 * time.Second); ; {
+		if _, err := c.WriteToUDP(b, addr); err != nil {
+			t.Fatal(err)
+		}
+		m, err := readUDPUntil(c, time.Now().Add(500*time.Millisecond), want)
+		if err == nil {
+			return m
+		}
+		if !errors.Is(err, os.ErrDeadlineExceeded) || time.Now().After(end) {
+			t.Fatalf("UDP ask: %v", err)
+		}
+	}
+}
+
 func readUDP(t *testing.T, c *net.UDPConn, want func(*pb.RendezvousMessage) bool) *pb.RendezvousMessage {
 	t.Helper()
-	deadline := time.Now().Add(3 * time.Second)
+	m, err := readUDPUntil(c, time.Now().Add(3*time.Second), want)
+	if err != nil {
+		t.Fatalf("UDP read: %v", err)
+	}
+	return m
+}
+
+func readUDPUntil(c *net.UDPConn, deadline time.Time, want func(*pb.RendezvousMessage) bool) (*pb.RendezvousMessage, error) {
 	buf := make([]byte, 65535)
+	_ = c.SetReadDeadline(deadline)
 	for {
-		_ = c.SetReadDeadline(deadline)
 		n, _, err := c.ReadFromUDP(buf)
 		if err != nil {
-			t.Fatalf("UDP read: %v", err)
+			return nil, err
 		}
 		m := &pb.RendezvousMessage{}
 		if proto.Unmarshal(buf[:n], m) == nil && want(m) {
-			return m
+			return m, nil
 		}
 	}
 }
