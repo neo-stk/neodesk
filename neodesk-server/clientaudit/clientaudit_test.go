@@ -103,7 +103,7 @@ func TestAlarmReports(t *testing.T) {
 			t.Errorf("type %d: %v", typ, d)
 		}
 	}
-	if _, problem := ParseAlarm(map[string]any{"id": "1", "typ": float64(11)}); problem != "Invalid alarm_type (0-10)" {
+	if _, problem := ParseAlarm(map[string]any{"id": "1", "typ": float64(12)}); problem != "Invalid alarm_type (0-11)" {
 		t.Errorf("type 11: %q", problem)
 	}
 	a, _ := ParseAlarm(map[string]any{"host_id": "1", "alarm_type": float64(1), "details": map[string]any{"attempts": float64(31)}})

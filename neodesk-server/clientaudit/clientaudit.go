@@ -280,7 +280,7 @@ func ParseAlarm(body map[string]any) (Alarm, string) {
 	if v, isNumber := first(body["alarm_type"], body["typ"]).(float64); isNumber {
 		t, ok := wholeNumber(v)
 		if !ok || alarmNames[t] == "" {
-			return a, "Invalid alarm_type (0-10)"
+			return a, "Invalid alarm_type (0-11)"
 		}
 		a.Type = t
 	}

@@ -247,18 +247,19 @@ func inBoth(narrower func(a, b string) string) pick {
 	}
 }
 
-// inEither keeps what one of the lists blocks.
+// inEither keeps what one of the lists blocks, sorted, so the order of the
+// organizations changes nothing.
 func inEither(a, b any) (any, bool) {
 	x, ok1 := texts(a)
 	y, ok2 := texts(b)
 	if !ok1 || !ok2 {
 		return nil, false
 	}
+	all := append(x, y...)
+	slices.Sort(all)
 	out := []any{}
-	for _, entry := range append(x, y...) {
-		if !slices.Contains(out, any(entry)) {
-			out = append(out, entry)
-		}
+	for _, entry := range slices.Compact(all) {
+		out = append(out, entry)
 	}
 	return out, true
 }
