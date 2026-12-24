@@ -129,9 +129,9 @@ export const FAILURE_TEXTS = {
 		todo: 'Update NeoDesk on {name}, then reconnect.'
 	},
 	device_needs_neodesk: {
-		what: '{name} needs a current NeoDesk app.',
+		what: '{name} needs a current version of NeoDesk.',
 		why: "This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that.",
-		todo: 'Install the current NeoDesk app on {name}, then reconnect.'
+		todo: 'Install the current version of NeoDesk on {name}, then reconnect.'
 	},
 	consent_declined: {
 		what: '{person} declined the connection.',

@@ -241,9 +241,9 @@ code and the language files say the same.
 
 | Part | English | German |
 | --- | --- | --- |
-| what | {name} needs a current NeoDesk app. | {name} braucht eine aktuelle NeoDesk-App. |
+| what | {name} needs a current version of NeoDesk. | {name} braucht eine aktuelle NeoDesk-App. |
 | why | This server allows only sessions that are also protected against quantum computers. Older NeoDesk apps and RustDesk can't do that. | Dieser Server lässt nur Sitzungen zu, die auch vor Quantencomputern geschützt sind. Ältere NeoDesk-Apps und RustDesk können das nicht. |
-| todo | Install the current NeoDesk app on {name}, then reconnect. | Installiere die aktuelle NeoDesk-App auf {name} und verbinde dich dann neu. |
+| todo | Install the current version of NeoDesk on {name}, then reconnect. | Installiere die aktuelle NeoDesk-App auf {name} und verbinde dich dann neu. |
 
 ## `consent_declined`
 
