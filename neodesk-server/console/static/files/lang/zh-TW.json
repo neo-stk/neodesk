@@ -7898,14 +7898,14 @@
   },
   "service_key": {
     "title": "背景服務",
-    "waits": "背景服務正在等待核准。在此之前，需要管理員權限的工作會一直等待。",
+    "waits": "背景服務正在等待批准。在此之前，需要管理員權限的工作會一直等待。",
     "changed": "此請求取代了另一個正在等待的請求。",
-    "withdraw": "收回核准",
-    "withdraw_effect": "之後，{device} 上需要管理員權限的工作會等待，直到你再次核准。",
-    "not_approved": "現在等待的是另一個金鑰。核准前請先核對。",
-    "with_device": "這也會核准其背景服務，該服務以管理員權限執行工作。",
-    "several_wait_one": "{count} 台 Mac 的背景服務正在等待核准。",
-    "several_wait_other": "{count} 台 Mac 的背景服務正在等待核准。"
+    "withdraw": "收回批准",
+    "withdraw_effect": "之後，{device} 上需要管理員權限的工作會等待，直到你再次批准。",
+    "not_approved": "現在等待的是另一個金鑰。批准前請先核對。",
+    "with_device": "這也會批准其背景服務，該服務以管理員權限執行工作。",
+    "several_wait_one": "{count} 台 Mac 的背景服務正在等待批准。",
+    "several_wait_other": "{count} 台 Mac 的背景服務正在等待批准。"
   },
   "registrations": {
     "allow_again": "重新允許",
