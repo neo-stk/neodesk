@@ -124016,6 +124016,15 @@
       "type": "string",
       "description": "Only on an outdated Headless install: the newest client version"
      },
+     "app_missing": {
+      "type": "boolean",
+      "description": "Only when true: the NeoDesk app was deleted from the computer while its background service keeps running (a Mac)"
+     },
+     "app_missing_since": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When app_missing was first seen"
+     },
      "blocked": {
       "type": "string",
       "description": "Only when set: device_revoked or device_blocked, the ID is on the blocklist"
@@ -128328,6 +128337,15 @@
      "response_state_unreadable": {
       "type": "boolean",
       "description": "Only when true: the server couldn't read the block and isolation (of this device, or of every device in a list), so the device may be blocked or isolated, and the console refuses its tools"
+     },
+     "app_missing": {
+      "type": "boolean",
+      "description": "Only when true: the NeoDesk app was deleted from the computer while its background service keeps running (a Mac)"
+     },
+     "app_missing_since": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When app_missing was first seen"
      },
      "blocked": {
       "type": "string",

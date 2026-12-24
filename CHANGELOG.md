@@ -15,7 +15,7 @@
 - View only links show the desktop of computers with a MeshCentral agent (#1333).
 - **Files** works with computers that have a MeshCentral agent: folders open, files arrive whole in both directions, and a broken transfer says so (#1333).
 - MeshCentral agents on Windows connect. The server refused their signature (#1333).
-- The terminal of computers with a MeshCentral agent has the window's size on Linux, and the first command no longer fails because the size went to the shell. On Windows it says that it doesn't work yet instead of staying empty (#1333).
+- The terminal of computers with a MeshCentral agent works on Linux and Windows, with the window's size. The first command no longer fails because the size went to the shell. Agents on Windows have no terminal module, so the server sends MeshCentral's unchanged with the agent core (#1333).
 
 ---
 

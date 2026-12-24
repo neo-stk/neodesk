@@ -4052,7 +4052,11 @@
     "stalled_unsealed": "Il computer è online, ma la sua app non è riuscita a ottenere la chiave di questo server e comunica solo che è acceso. Controlla che un proxy davanti al server lasci passare /api/telemetry/key, poi riavvia NeoDesk sul computer.",
     "stalled_missing": "Il computer è online, ma non arriva nessun rapporto. Raggiunge il server ID, ma non l'API del server. Controlla il server API nelle sue impostazioni e che nessun firewall blocchi quell'indirizzo.",
     "headless_outdated": "Più vecchio della versione più recente, {newest}.",
-    "headless_update": "Come aggiornare"
+    "headless_update": "Come aggiornare",
+    "app_missing_title": "App eliminata",
+    "app_missing_line": "L'app è stata eliminata da questo Mac. Il suo servizio in background è ancora in esecuzione.",
+    "app_missing_since": "Rilevato il {date}.",
+    "app_missing_install": "Come reinstallarla"
   },
   "device_response": {
     "allow": "Consenti nuove sessioni",

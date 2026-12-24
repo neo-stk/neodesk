@@ -81,7 +81,10 @@ func fakeAgent(t *testing.T, gw *Gateway, peerID, nodeID string) <-chan string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.CloseNow() })
-	gw.agents.Store(peerID, &AgentConn{gw: gw, conn: conn, peerID: peerID, meshNodeID: nodeID, authenticated: true})
+	ac := &AgentConn{gw: gw, conn: conn, peerID: peerID, meshNodeID: nodeID}
+	ac.authenticated.Store(true)
+	ac.coreReady.Store(true)
+	gw.agents.Store(peerID, ac)
 	return got
 }
 

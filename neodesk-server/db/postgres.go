@@ -1939,6 +1939,8 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"telemetry_root_seq_" + newID, "telemetry_root_seq_" + oldID}},
 		{`DELETE FROM server_config WHERE key = $1`, []any{"device_service_key_" + newID}},
 		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"device_service_key_" + newID, "device_service_key_" + oldID}},
+		{`DELETE FROM server_config WHERE key = $1`, []any{"app_missing_" + newID}},
+		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"app_missing_" + newID, "app_missing_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = $1`, []any{"pending_device_" + newID}},

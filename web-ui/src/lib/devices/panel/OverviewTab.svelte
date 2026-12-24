@@ -9,7 +9,8 @@
 	import type { Folder } from '#lib/api/devices.ts';
 	import { TASK_TYPES } from '#lib/api/fleet.ts';
 	import { formatBitRate, formatDateTime } from '#lib/i18n/format.ts';
-	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { docsHref } from '#lib/docs.ts';
 	import { placementKey, viaNodeLabel } from '#lib/serverarea/sites.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import { platformId } from '#lib/devices/platform.ts';
@@ -306,6 +307,20 @@
 					"The computer is online, but no report arrives. It reaches the ID server and not the server's API. Check the API server in its settings, and that no firewall blocks that address."
 				)}
 			{/if}
+		</p>
+	</Notice>
+{/if}
+
+{#if device.app_missing && !device.soft_deleted}
+	<Notice tone="warning" title={t('device_detail.app_missing_title')} role="note">
+		<p>{t('device_detail.app_missing_line')}</p>
+		{#if device.app_missing_since}
+			<p>{t('device_detail.app_missing_since', { date: formatDateTime(device.app_missing_since) })}</p>
+		{/if}
+		<p>
+			<a href={docsHref('console/add-a-computer', i18n.lang)} target="_blank" rel="noopener noreferrer"
+				>{t('device_detail.app_missing_install')}</a
+			>
 		</p>
 	</Notice>
 {/if}

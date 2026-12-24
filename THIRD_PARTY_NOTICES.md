@@ -190,6 +190,21 @@ The chat's emoji (reactions and the emoji picker) in
 under the same licence and copyright. The files keep the package's names
 (the emoji's code points) and are unchanged.
 
+## Bundled agent module
+
+The server sends one unchanged third-party file to Windows computers that run
+a MeshCentral agent, appended to its own agent core
+(`neodesk-server/meshcentral/assets/neocore.js`):
+
+- `neodesk-server/meshcentral/assets/win-virtual-terminal.js`, the terminal
+  module of MeshCentral, Copyright 2019 Intel Corporation, Apache License 2.0
+  (its header is in the file). Taken unchanged from MeshCentral commit
+  `06ec0caec46056513c300366c215f464577d4bec`
+  (`agents/modules_meshcore/win-virtual-terminal.js`), byte for byte the same
+  as the module MeshAgent 1.2.6 ships, which the agent runs. The agent has no
+  terminal module of its own on Windows, so the server supplies it, as
+  MeshCentral's server does.
+
 ## Compatibility components
 
 Code that talks to the stock RustDesk client follows a protocol NeoDesk

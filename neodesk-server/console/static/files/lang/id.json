@@ -4058,7 +4058,11 @@
     "stalled_unsealed": "Komputer online, tetapi aplikasinya tidak bisa mendapatkan kunci server ini dan hanya melapor bahwa komputer menyala. Periksa apakah proxy di depan server meneruskan /api/telemetry/key, lalu mulai ulang NeoDesk di komputer.",
     "stalled_missing": "Komputer online, tetapi tidak ada laporan yang tiba. Komputer mencapai server ID, tetapi tidak API server. Periksa server API di setelannya dan pastikan tidak ada firewall yang memblokir alamat itu.",
     "headless_outdated": "Lebih lama dari versi terbaru, {newest}.",
-    "headless_update": "Cara memperbarui"
+    "headless_update": "Cara memperbarui",
+    "app_missing_title": "Aplikasi dihapus",
+    "app_missing_line": "Aplikasi dihapus dari Mac ini. Layanan latar belakangnya masih berjalan.",
+    "app_missing_since": "Terdeteksi {date}.",
+    "app_missing_install": "Cara memasangnya lagi"
   },
   "device_response": {
     "allow": "Izinkan sesi baru",

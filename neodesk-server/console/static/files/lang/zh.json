@@ -4052,7 +4052,11 @@
     "stalled_unsealed": "计算机在线，但其中的应用无法获取此服务器的密钥，只能报告计算机已开机。请检查服务器前面的代理是否放行 /api/telemetry/key，然后在计算机上重启 NeoDesk。",
     "stalled_missing": "计算机在线，但没有收到任何上报。它能连接 ID 服务器，但连接不到服务器的 API。请检查其设置中的 API 服务器，并确认没有防火墙阻止该地址。",
     "headless_outdated": "比最新版本旧，{newest}。",
-    "headless_update": "如何更新"
+    "headless_update": "如何更新",
+    "app_missing_title": "应用已删除",
+    "app_missing_line": "该应用已从这台 Mac 上删除。其后台服务仍在运行。",
+    "app_missing_since": "于 {date} 发现。",
+    "app_missing_install": "如何重新安装"
   },
   "device_response": {
     "allow": "允许新会话",

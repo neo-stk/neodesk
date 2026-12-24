@@ -4052,7 +4052,11 @@
     "stalled_unsealed": "컴퓨터는 온라인이지만 앱이 이 서버의 키를 받지 못해 켜져 있다는 것만 알립니다. 서버 앞의 프록시가 /api/telemetry/key를 통과시키는지 확인한 다음 컴퓨터에서 NeoDesk를 다시 시작하세요.",
     "stalled_missing": "컴퓨터는 온라인이지만 보고가 도착하지 않습니다. ID 서버에는 연결되지만 서버의 API에는 연결되지 않습니다. 설정의 API 서버와 방화벽이 그 주소를 막지 않는지 확인하세요.",
     "headless_outdated": "최신 버전보다 오래됨, {newest}.",
-    "headless_update": "업데이트 방법"
+    "headless_update": "업데이트 방법",
+    "app_missing_title": "앱이 삭제됨",
+    "app_missing_line": "이 Mac에서 앱이 삭제되었습니다. 백그라운드 서비스는 계속 실행 중입니다.",
+    "app_missing_since": "{date}에 감지됨.",
+    "app_missing_install": "다시 설치하는 방법"
   },
   "device_response": {
     "allow": "새 세션 허용",

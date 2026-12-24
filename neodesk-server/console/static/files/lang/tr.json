@@ -4058,7 +4058,11 @@
     "stalled_unsealed": "Bilgisayar çevrimiçi, ancak üzerindeki uygulama bu sunucunun anahtarını alamadı ve yalnızca açık olduğunu bildiriyor. Sunucunun önündeki bir proxy'nin /api/telemetry/key yolunu geçirdiğini kontrol et, sonra bilgisayarda NeoDesk'i yeniden başlat.",
     "stalled_missing": "Bilgisayar çevrimiçi, ancak hiç rapor gelmiyor. Kimlik sunucusuna ulaşıyor, sunucunun API'sine ulaşamıyor. Ayarlarındaki API sunucusunu ve bir güvenlik duvarının bu adresi engellemediğini kontrol et.",
     "headless_outdated": "En yeni sürümden eski, {newest}.",
-    "headless_update": "Nasıl güncellenir"
+    "headless_update": "Nasıl güncellenir",
+    "app_missing_title": "Uygulama silindi",
+    "app_missing_line": "Uygulama bu Mac'ten silindi. Arka plan hizmeti hâlâ çalışıyor.",
+    "app_missing_since": "{date} tarihinde fark edildi.",
+    "app_missing_install": "Nasıl yeniden yüklenir"
   },
   "device_response": {
     "allow": "Yeni oturumlara izin ver",

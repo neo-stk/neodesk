@@ -6,3 +6,7 @@ The browser's MNG_KVM client, NeoViewer, is part of the web app:
 web-ui/src/lib/remote/client/neoviewer.ts.
 
 See the repository root LICENSE (AGPL-3.0) and NOTICE.md.
+
+- win-virtual-terminal.js: the terminal module of MeshCentral for Windows,
+  unchanged (Copyright 2019 Intel Corporation, Apache License 2.0, its header
+  is in the file). The server appends it to neocore.js.

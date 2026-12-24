@@ -4052,7 +4052,11 @@
     "stalled_unsealed": "El equipo está en línea, pero su app no ha podido obtener la clave de este servidor y solo indica que está encendido. Comprueba que un proxy delante del servidor deje pasar /api/telemetry/key y reinicia NeoDesk en el equipo.",
     "stalled_missing": "El equipo está en línea, pero no llega ningún informe. Llega al servidor de ID, pero no a la API del servidor. Comprueba el servidor API en sus ajustes y que ningún cortafuegos bloquee esa dirección.",
     "headless_outdated": "Anterior a la versión más reciente, {newest}.",
-    "headless_update": "Cómo actualizar"
+    "headless_update": "Cómo actualizar",
+    "app_missing_title": "App eliminada",
+    "app_missing_line": "La app se eliminó de este Mac. Su servicio en segundo plano sigue funcionando.",
+    "app_missing_since": "Detectado el {date}.",
+    "app_missing_install": "Cómo volver a instalarla"
   },
   "device_response": {
     "allow": "Permitir sesiones nuevas",

@@ -4052,7 +4052,11 @@
     "stalled_unsealed": "電腦在線上，但其中的應用程式無法取得此伺服器的金鑰，只能回報電腦已開機。請檢查伺服器前方的 Proxy 是否放行 /api/telemetry/key，然後在電腦上重新啟動 NeoDesk。",
     "stalled_missing": "電腦在線上，但沒有收到任何回報。它能連線到 ID 伺服器，但連線不到伺服器的 API。請檢查其設定中的 API 伺服器，並確認沒有防火牆封鎖該位址。",
     "headless_outdated": "比最新版本舊，{newest}。",
-    "headless_update": "如何更新"
+    "headless_update": "如何更新",
+    "app_missing_title": "應用程式已刪除",
+    "app_missing_line": "此 Mac 上的應用程式已刪除。其背景服務仍在執行。",
+    "app_missing_since": "於 {date} 發現。",
+    "app_missing_install": "如何重新安裝"
   },
   "device_response": {
     "allow": "允許新的工作階段",

@@ -4058,7 +4058,11 @@
     "stalled_unsealed": "Datamaskinen er tilkoblet, men appen på den fikk ikke hentet nøkkelen til denne serveren og sier bare at den er på. Kontroller at en proxy foran serveren slipper gjennom /api/telemetry/key, og start NeoDesk på datamaskinen på nytt.",
     "stalled_missing": "Datamaskinen er tilkoblet, men ingen rapport kommer frem. Den når ID-serveren, men ikke serverens API. Kontroller API-serveren i innstillingene, og at ingen brannmur blokkerer adressen.",
     "headless_outdated": "Eldre enn den nyeste versjonen, {newest}.",
-    "headless_update": "Slik oppdaterer du"
+    "headless_update": "Slik oppdaterer du",
+    "app_missing_title": "Appen slettet",
+    "app_missing_line": "Appen ble slettet fra denne Mac-en. Bakgrunnstjenesten kjører fortsatt.",
+    "app_missing_since": "Oppdaget {date}.",
+    "app_missing_install": "Slik installerer du den på nytt"
   },
   "device_response": {
     "allow": "Tillat nye økter",

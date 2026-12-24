@@ -4058,7 +4058,11 @@
     "stalled_unsealed": "Computeren er online, men appen på den kunne ikke hente serverens nøgle og melder kun, at den er tændt. Kontrollér, at en proxy foran serveren lader /api/telemetry/key passere, og genstart NeoDesk på computeren.",
     "stalled_missing": "Computeren er online, men ingen rapport når frem. Den når ID-serveren, men ikke serverens API. Kontrollér API-serveren i dens indstillinger, og at ingen firewall blokerer adressen.",
     "headless_outdated": "Ældre end den nyeste version, {newest}.",
-    "headless_update": "Sådan opdaterer du"
+    "headless_update": "Sådan opdaterer du",
+    "app_missing_title": "App slettet",
+    "app_missing_line": "Appen blev slettet fra denne Mac. Dens baggrundstjeneste kører stadig.",
+    "app_missing_since": "Bemærket {date}.",
+    "app_missing_install": "Sådan installerer du den igen"
   },
   "device_response": {
     "allow": "Tillad nye sessioner",
