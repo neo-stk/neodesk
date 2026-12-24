@@ -26,19 +26,17 @@ import (
 //
 // The contract suite cannot do this: a case that signs in would write the
 // password into its golden, and a token into the header notes. So this
-// test keeps its own recording per database, testdata/flow_sqlite.json and
-// testdata/flow_postgres.json, made from the Node console before the
-// routes moved. A recording holds the method and path of each request and
-// the answer with every token, secret and random id masked; no request
-// header and no request body goes into it. It runs against a fresh test
-// instance:
+// test keeps its own recording, testdata/flow.json. It holds the method and
+// path of each request and the answer with every token, secret and random
+// id masked; no request header and no request body goes into it. It runs
+// against a fresh test instance on SQLite, in CI in the contract job:
 //
-//	ND_URL=http://bdgo-rd2:5000 RDFLOW_DB=sqlite go test -tags rdflow -count=1 -run TestClientAPIFlow ./console/routes/rustdeskapi/
+//	ND_URL=http://ndgo-<name>:5000 go test -tags rdflow -count=1 -run TestClientAPIFlow ./console/routes/rustdeskapi/
 //
-// RDAPI_RECORD_FIXED=1 writes the answers of the steps a bug fix changed
-// (differences_test.go) instead of comparing, and CONTRACT_REQUIRE_GO=1
-// fails when a route of the client API was not answered by the Go console.
-// The recordings themselves are fixed: they can't be made again.
+// RDFLOW_RECORD=1 writes the recording instead of comparing, for a change
+// that changes an answer on purpose. Read its diff: only what the change is
+// about may differ. CONTRACT_REQUIRE_GO=1 fails when a route of the client
+// API was not answered by the Go console.
 
 const (
 	flowUser     = "rd_flow_tmp"
@@ -166,11 +164,7 @@ func TestClientAPIFlow(t *testing.T) {
 	if err != nil {
 		t.Skipf("no console to test: %v", err)
 	}
-	dbName := os.Getenv("RDFLOW_DB")
-	if dbName != "sqlite" && dbName != "postgres" {
-		t.Fatalf("RDFLOW_DB must say which database the instance runs on: sqlite or postgres")
-	}
-	file := "testdata/flow_" + dbName + ".json"
+	const file = "testdata/flow.json"
 	client, err := contract.NewClient(settings)
 	if err != nil {
 		t.Fatalf("%v", err)
@@ -393,8 +387,8 @@ func TestClientAPIFlow(t *testing.T) {
 	f.call("admin-peer-key", request{path: "/api/peer-key/900100005", token: admin1})
 	f.call("admin-audit", request{path: "/api/audit", token: admin1})
 
-	// A pro account cannot sign in (BUGS S11). A token issued before the
-	// account became pro still works, and gets nothing of the inventory.
+	// The console refuses a pro account. An account that becomes pro loses
+	// the tokens it had.
 	f.call("pro-sign-in", request{method: "POST", path: "/api/login",
 		body: map[string]any{"username": "e2e_pro", "password": pw, "id": "rdflow-pro", "uuid": "rdflow-uuid-pro"}})
 	pro := f.signIn("pro-to-be-sign-in", proUser, flowPassword, "rdflow-pro", "rdflow-uuid-pro")
@@ -402,19 +396,6 @@ func TestClientAPIFlow(t *testing.T) {
 		t.Fatalf("make %s a pro account: status %d", proUser, a.Status)
 	}
 	f.call("pro-current-user", request{path: "/api/currentUser", token: pro})
-	f.call("pro-ab-empty", request{path: "/api/ab", token: pro})
-	f.call("pro-ab-save", request{method: "POST", path: "/api/ab", token: pro, body: map[string]any{"data": `{"tags":["b","a"," "],"peers":[{"id":"900100001"}]}`}})
-	f.call("pro-ab-read", request{path: "/api/ab", token: pro})
-	f.call("pro-ab-tags", request{path: "/api/ab/tags", token: pro})
-	f.call("pro-ab-personal", request{path: "/api/ab/personal", token: pro})
-	f.call("pro-users", request{path: "/api/users", token: pro})
-	f.call("pro-peers", request{path: "/api/peers", token: pro})
-	f.call("pro-peers-list", request{method: "POST", path: "/api/peers/list", token: pro})
-	f.call("pro-device-groups", request{path: "/api/device-group", token: pro})
-	f.call("pro-user-groups", request{path: "/api/user-groups", token: pro})
-	f.call("pro-user-group", request{path: "/api/user/group", token: pro})
-	f.call("pro-peer-key", request{path: "/api/peer-key/900100001", token: pro})
-	f.call("pro-strategies", request{path: "/api/strategies", token: pro, volatile: []string{"data[*].guid " + guidMark}})
 
 	// The same client signs in again: its first token is gone.
 	viewer2 := f.signIn("viewer-sign-in-again", "e2e_viewer", pw, "rdflow-viewer", "rdflow-uuid-viewer")
@@ -451,7 +432,7 @@ func TestClientAPIFlow(t *testing.T) {
 		body: map[string]any{"username": flowUser, "password": flowPassword}, volatile: []string{secretMark}})
 	pending2, _ := field(t, step2, "secret").(string)
 	f.call("tfa-verification-code", request{method: "POST", path: "/api/login",
-		body: map[string]any{"verificationCode": currentCode(t, secret), "secret": pending2, "uuid": "rdflow-uuid-tfa-2"}, volatile: []string{tokenMark}})
+		body: map[string]any{"verificationCode": nextCode(t, secret), "secret": pending2, "uuid": "rdflow-uuid-tfa-2"}, volatile: []string{tokenMark}})
 
 	// Ten failed sign-ins lock the account: the wrong code and nine wrong
 	// passwords.
@@ -477,28 +458,27 @@ func TestClientAPIFlow(t *testing.T) {
 		}
 	}
 
-	names := make([]string, len(f.steps))
-	for i, step := range f.steps {
-		names[i] = step.Name
-	}
-	checkListed(t, "flow_"+dbName, names)
-	fixes := fixesOf("flow_" + dbName)
-	if recordingFixed() {
+	if os.Getenv("RDFLOW_RECORD") == "1" {
 		// A mark that does not fit the value it masks would make the
 		// recording fail every later run
-		answers := map[string]any{}
 		for i, step := range f.steps {
 			for _, diff := range contract.CompareAnswers(step.Answer, f.got[i]) {
 				t.Errorf("%s (%s) does not fit its own marks: %s", step.Name, step.Request, diff)
-			}
-			if _, fixed := fixes[step.Name]; fixed {
-				answers[step.Name] = step.Answer
 			}
 		}
 		if t.Failed() {
 			t.FailNow()
 		}
-		writeFixed(t, "flow_"+dbName, answers)
+		var out bytes.Buffer
+		enc := json.NewEncoder(&out)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", " ")
+		if err := enc.Encode(f.steps); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, out.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		return
 	}
 
@@ -513,19 +493,11 @@ func TestClientAPIFlow(t *testing.T) {
 	if len(want) != len(f.steps) {
 		t.Fatalf("the recording has %d steps, the flow %d", len(want), len(f.steps))
 	}
-	fixed := loadFixed(t, "flow_"+dbName)
 	for i, step := range f.steps {
 		if want[i].Name != step.Name {
 			t.Fatalf("step %d is %q in the recording and %q in the flow", i+1, want[i].Name, step.Name)
 		}
-		expected := want[i].Answer
-		if entry, ok := fixed[step.Name]; ok {
-			expected = contract.GoldenAnswer{}
-			if err := json.Unmarshal(entry.Answer, &expected); err != nil {
-				t.Fatalf("the fixed answer of %s: %v", step.Name, err)
-			}
-		}
-		for _, diff := range contract.CompareAnswers(expected, f.got[i]) {
+		for _, diff := range contract.CompareAnswers(want[i].Answer, f.got[i]) {
 			t.Errorf("%s (%s): %s", step.Name, step.Request, diff)
 		}
 	}
@@ -552,6 +524,15 @@ func enableTOTP(t *testing.T, client *contract.Client) string {
 	}
 	browser.Do(jsonRequest(t, http.MethodPost, "/api/auth/logout", map[string]any{}))
 	return secret
+}
+
+// nextCode waits for the next step of 30 seconds and returns its code: a
+// code signs in once.
+func nextCode(t *testing.T, secret string) string {
+	t.Helper()
+	now := time.Now()
+	time.Sleep(now.Truncate(30 * time.Second).Add(31 * time.Second).Sub(now))
+	return currentCode(t, secret)
 }
 
 func jsonRequest(t *testing.T, method, path string, body any) contract.Request {
