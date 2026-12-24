@@ -102,3 +102,17 @@ func TestAFormerServersAgentIsTakenOverOrRemoved(t *testing.T) {
 		}
 	})
 }
+
+// A rollout takes a former server's agent over like an install does.
+func TestARolloutTakesAFormerServersAgentOver(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		b := newRolloutBench(t, db, 1)
+		b.reportAt(dev(1), "001", KeyFingerprint(strings.Repeat("ab", 32)), b.now)
+		b.on(RolloutInput{})
+		b.run()
+		if job := b.jobOf(dev(1)); job.Do != ActionEnsure || !job.TakeOver {
+			state, reason := b.state(dev(1))
+			t.Errorf("job %+v, the device is %s %s", job, state, reason)
+		}
+	})
+}
