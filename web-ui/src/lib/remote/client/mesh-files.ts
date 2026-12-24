@@ -58,6 +58,8 @@ export interface MeshFileEvents {
 	file_transfer_complete: { id: number; type: 'download' | 'upload' };
 	file_transfer_error: { id: number; error: unknown };
 	file_transfer_cancelled: { id: number };
+	/** Something on the device changed: the file sheet lists the folder again */
+	file_action: undefined;
 }
 
 export type MeshFileEmit = <E extends keyof MeshFileEvents>(event: E, data: MeshFileEvents[E]) => void;
@@ -407,6 +409,10 @@ export class MeshFileTransfer {
 					entry_type: isDir ? 0 : 4
 				};
 			});
+			entries.sort((a, b) => {
+				if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+				return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+			});
 			this._emit('file_dir', { path: this._currentPath, entries: entries });
 			return;
 		}
@@ -423,6 +429,7 @@ export class MeshFileTransfer {
 			this._continueUpload(t);
 		} else if (msg.action === 'uploaddone') {
 			this._emit('file_transfer_complete', { id: t.id, type: 'upload' });
+			this._emit('file_action', undefined);
 			this._endTransfer(t.id);
 		}
 	}
@@ -460,6 +467,7 @@ export class MeshFileTransfer {
 		this._ensureConnected()
 			.then(() => {
 				this._sendJson({ action: 'mkdir', path: path });
+				this._emit('file_action', undefined);
 			})
 			.catch(() => {});
 	}
@@ -471,6 +479,7 @@ export class MeshFileTransfer {
 		this._ensureConnected()
 			.then(() => {
 				this._sendJson({ action: 'rm', path: dir, delfiles: [name] });
+				this._emit('file_action', undefined);
 			})
 			.catch(() => {});
 	}
@@ -482,6 +491,7 @@ export class MeshFileTransfer {
 		this._ensureConnected()
 			.then(() => {
 				this._sendJson({ action: 'rm', path: dir, delfiles: [name], rec: recursive ? 1 : 0 });
+				this._emit('file_action', undefined);
 			})
 			.catch(() => {});
 	}

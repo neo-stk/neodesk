@@ -520,8 +520,8 @@ test('the agent says what is a folder, not the name', () => {
 		dirs.push(data as (typeof dirs)[0])
 	);
 	const dir = [
-		{ n: '.config', s: 4096, t: 2, dt: 1 },
-		{ n: 'README', s: 0, t: 3, dt: 1 }
+		{ n: 'README', s: 0, t: 3, dt: 1 },
+		{ n: '.config', s: 4096, t: 2, dt: 1 }
 	];
 	ft._onJson(JSON.stringify({ action: 'ls', path: '/home', dir }));
 	expect(dirs[0]?.entries.map((e) => [e.name, e.isDir])).toEqual([
