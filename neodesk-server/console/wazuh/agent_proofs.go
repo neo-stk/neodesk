@@ -68,8 +68,17 @@ func (s *Service) deviceReportAt(ctx context.Context, deviceID string) (deviceRe
 // one Wazuh to the next. "" for none. The device decides nothing by it but
 // what becomes of its own agent, which its own record has to confirm.
 func (s *Service) formerAgent(ctx context.Context, deviceID string) (string, error) {
-	r, _, ok := s.deviceReportAt(ctx, deviceID)
+	r, at, ok := s.deviceReportAt(ctx, deviceID)
 	if !ok || !r.Installed || !r.Managed || r.AgentID == "" || r.KeyFP == "" {
+		return "", nil
+	}
+	// A report from before a job took the agent over or away
+	var doneMS int64
+	if err := s.o.DB.QueryRow(ctx, `SELECT COALESCE(MAX(updated_ms), 0) FROM wazuh_agent_jobs WHERE device_id = ? AND took_over = 1 AND state IN (?, ?)`,
+		deviceID, AgentInstalled, AgentRemoved).Scan(&doneMS); err != nil {
+		return "", err
+	}
+	if at.Unix() < doneMS/1000 {
 		return "", nil
 	}
 	var known int

@@ -223,13 +223,14 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 			return nil, ErrAgentNotReported
 		}
 	default:
-		a, err = s.managedAgent(ctx, c, d)
-		if errors.Is(err, ErrNoManagedAgent) && action == ActionRemove && former != "" {
+		if action == ActionRemove && former != "" {
 			// Only the device knows it: this connection's Wazuh has another
-			// agent under that id, or none
-			a, err = &AgentRow{AgentID: former}, nil
+			// agent under that id, or none. One that a refused install
+			// registered for the device isn't on it
+			a = &AgentRow{AgentID: former}
+			break
 		}
-		if err != nil {
+		if a, err = s.managedAgent(ctx, c, d); err != nil {
 			return nil, err
 		}
 	}

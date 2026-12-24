@@ -76,6 +76,21 @@ func TestAFormerServersAgentIsTakenOverOrRemoved(t *testing.T) {
 			t.Errorf("%d removals wait for this server's Wazuh, %v", waiting, err)
 		}
 
+		// An install the device refused: the agent registered for it isn't
+		// the one that is there
+		if _, err := b.s.InstallAgent(ctx, install); err != nil {
+			t.Fatal(err)
+		}
+		refused := b.job(dev(1)).AgentID
+		answerAction(b, dev(1), "error", `{"code":"agent_not_managed"}`)
+		if _, err := b.s.RemoveAgent(ctx, remove); err != nil {
+			t.Fatal(err)
+		}
+		if job := lastJob(t, b.ro); job.AgentID != "001" || !job.TakeOver || refused == "001" {
+			t.Errorf("a removal after a refused install of agent %s: %+v", refused, job)
+		}
+		answerAction(b, dev(1), "success", `{"wazuh_agent":{"installed":true,"managed":false,"agent_id":"001"}}`)
+
 		// Installed over it: from then on it is this server's
 		if _, err := b.s.InstallAgent(ctx, install); err != nil {
 			t.Fatal(err)
@@ -92,6 +107,16 @@ func TestAFormerServersAgentIsTakenOverOrRemoved(t *testing.T) {
 		b.reportAt(dev(1), j.AgentID, fp, b.now)
 		if j.State != AgentInstalled || offered() {
 			t.Errorf("after the take-over: %+v", j)
+		}
+		// The report from before the take-over arrived last: a removal still
+		// names the agent that is there now
+		former("true")
+		b.exec(`UPDATE wazuh_agent_jobs SET updated_ms = updated_ms + 5000 WHERE device_id = ?`, dev(1))
+		if _, err := b.s.RemoveAgent(ctx, remove); err != nil {
+			t.Fatal(err)
+		}
+		if job := lastJob(t, b.ro); job.AgentID != j.AgentID || job.TakeOver {
+			t.Errorf("a removal after the take-over of agent %s: %+v", j.AgentID, job)
 		}
 		// A device that never had one gets an ordinary install
 		if _, err := b.s.InstallAgent(ctx, InstallRequest{ConnectionID: b.c.ID, DeviceID: dev(2), Account: "admin"}); err != nil {
