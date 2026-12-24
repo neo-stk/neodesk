@@ -4,6 +4,8 @@
 - Two computers behind home routers can connect directly over UDP when **UDP hole punching** is on in the caller's app. Until now these sessions went over the relay. Tunnels follow with a later version of the apps (#1313).
 
 ### Changed
+- From the first release of 2027, versions are year, release and fix: `27.1.0` is the first release of 2027, `27.1.1` a fix for it.
+  The server and the apps of a release share the first two numbers.
 - The session events for webhooks, syslog and Wazuh say where a tunnel leads and, at its end, how many connections it carried, once the device's app reports it (#1290).
 - **Add devices**, **Servers** says that NeoDesk Headless doesn't update itself, and how to update it (#1335).
 
