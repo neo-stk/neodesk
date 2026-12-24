@@ -113,8 +113,10 @@
    "body": {
     "kind": "json",
     "json": {
+     "approved_tag": "",
      "own_key": false,
      "path": "/app/data/companion-import",
+     "require_approval": false,
      "source": "github",
      "success": true,
      "url_host": "",

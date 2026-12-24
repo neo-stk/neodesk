@@ -84,7 +84,7 @@ const SAME_IN_GERMAN = new Set(
 	normal offline online operator optional organisation passkey pause payload person ping port ports position
 	region relay scopes server software status support system tag tags team teams terminal test text ticket
 	tickets token tokens tooltip touch touchpad transport updates version webhooks website workflow workflows
-	zoom mbit indigo cyan wazuh cluster indexer neopbx`.split(/\s+/)
+	zoom mbit indigo cyan wazuh cluster indexer neopbx github`.split(/\s+/)
 );
 const languages = fs.readdirSync(langDir).filter((f) => f.endsWith('.json'));
 

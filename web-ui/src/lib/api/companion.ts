@@ -137,7 +137,9 @@ export const ImportSource = v.looseObject({
 	path: v.optional(v.nullable(v.string()), ''),
 	url_set: v.optional(v.nullable(v.boolean()), false),
 	url_host: v.optional(v.nullable(v.string()), ''),
-	own_key: v.optional(v.nullable(v.boolean()), false)
+	own_key: v.optional(v.nullable(v.boolean()), false),
+	require_approval: v.optional(v.nullable(v.boolean()), false),
+	approved_tag: v.optional(v.nullable(v.string()), '')
 });
 export type ImportSource = v.InferOutput<typeof ImportSource>;
 

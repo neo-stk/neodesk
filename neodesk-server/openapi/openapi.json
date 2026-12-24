@@ -8033,6 +8033,14 @@
           "own_key": {
            "type": "boolean",
            "description": "The server signs with its own key; generic Companions still update from the official GitHub releases, so this source applies only to the server's own-key releases"
+          },
+          "require_approval": {
+           "type": "boolean",
+           "description": "Approval is required before ungrouped Companions update (read from the rollout settings row, no device walk)"
+          },
+          "approved_tag": {
+           "type": "string",
+           "description": "The release ungrouped Companions follow while approval is on (the Production pin's tag), empty when none is pinned"
           }
          },
          "required": [

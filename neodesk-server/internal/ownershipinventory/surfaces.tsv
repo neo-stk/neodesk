@@ -342,8 +342,10 @@ console-http	GET /api/chat/team/teams	console/routes/chat/inbox.go	tenant-resour
 console-http	GET /api/client-branding	console/routes/clientbranding/routes.go	tenant-resource
 console-http	GET /api/companion-releases	console/routes/phase45/routes.go	platform
 console-http	GET /api/companion-releases/auto-import	console/routes/phase45/routes.go	platform
+console-http	GET /api/companion-releases/available	console/routes/phase45/routes.go	platform
 console-http	GET /api/companion-releases/rollout	console/routes/phase45/routes.go	platform
 console-http	GET /api/companion-releases/signing-status	console/routes/phase45/routes.go	platform
+console-http	GET /api/companion-releases/source	console/routes/phase45/routes.go	platform
 console-http	GET /api/companion-templates	console/routes/phase45/routes.go	tenant-resource
 console-http	GET /api/console/bootstrap	console/routes/console/routes.go	tenant-resource
 console-http	GET /api/console/strings/{code}	console/routes/console/routes.go	tenant-resource
@@ -1224,6 +1226,7 @@ console-http	PUT /api/chat/me	console/routes/chat/inbox.go	tenant-resource
 console-http	PUT /api/chat/settings	console/routes/chat/inbox.go	tenant-resource
 console-http	PUT /api/companion-releases/auto-import	console/routes/phase45/routes.go	platform
 console-http	PUT /api/companion-releases/rollout	console/routes/phase45/routes.go	platform
+console-http	PUT /api/companion-releases/source	console/routes/phase45/routes.go	platform
 console-http	PUT /api/dashboards	console/routes/dashboards/routes.go	tenant-resource
 console-http	PUT /api/dashboards/shared	console/routes/dashboards/routes.go	tenant-resource
 console-http	PUT /api/device-fields/order	console/routes/devicefields/routes.go	device

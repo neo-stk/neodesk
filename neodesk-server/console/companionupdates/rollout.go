@@ -363,6 +363,21 @@ func (s *Service) syncPeers(ctx context.Context) {
 	}
 }
 
+// ApprovalState reads only the two rollout settings rows, with no walk over
+// the devices: whether approval is required before ungrouped Companions
+// update, and the tag ungrouped ones follow while it is on (the Production
+// pin). Cheap enough to answer with a page load. #1239.
+func (s *Service) ApprovalState(ctx context.Context) (requireApproval bool, approvedTag string, err error) {
+	if s.opts.Store == nil {
+		return false, "", nil
+	}
+	doc, err := readDoc(ctx, s.opts.Store)
+	if err != nil {
+		return false, "", err
+	}
+	return doc.RequireApproval, doc.Groups[Production].Tag, nil
+}
+
 func (s *Service) Rollout(ctx context.Context) (Rollout, error) {
 	out := Rollout{Groups: []RolloutGroup{}, Devices: []RolloutDevice{}, Releases: []string{}}
 	s.syncPeers(ctx)

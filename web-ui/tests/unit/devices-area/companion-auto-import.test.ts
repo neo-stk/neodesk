@@ -56,7 +56,9 @@ const STRINGS = {
 		sync_imported: 'Imported {{tag}}.',
 		request_failed: 'The request could not be completed.',
 		rollout_title: 'Companion update groups',
-		rollout_pilot: 'Pilot'
+		rollout_pilot: 'Pilot',
+		approval_waiting: '{version} waits for approval.',
+		approval_where: 'Approve it in the update groups below.'
 	}
 };
 
@@ -68,6 +70,7 @@ interface Call {
 }
 let calls: Call[] = [];
 let state: State;
+let source: State;
 let putFails = false;
 let releases: unknown[] = [];
 /** What POST sync answers, and the states GET auto-import answers after it, one per GET */
@@ -98,6 +101,16 @@ beforeEach(() => {
 	putFails = false;
 	releases = [];
 	state = { ...running };
+	source = {
+		success: true,
+		source: 'github',
+		path: '/data/companion-import',
+		url_set: false,
+		url_host: '',
+		own_key: false,
+		require_approval: false,
+		approved_tag: ''
+	};
 	after = [];
 	syncAnswer = () => json(202, { success: true, tag: 'companion-v0.0.16', running: true });
 	setStrings('en', 'ltr', STRINGS as unknown as Parameters<typeof setStrings>[2]);
@@ -126,6 +139,7 @@ beforeEach(() => {
 			return answer;
 		}
 		if (url.pathname === '/api/companion-releases') return json(200, { success: true, releases });
+		if (url.pathname === '/api/companion-releases/source') return json(200, source);
 		if (url.pathname === '/api/companion-releases/rollout')
 			return json(200, {
 				groups: [{ name: 'pilot', tag: '', version: '', rollback_from: '', rollback_tags: [], results: {} }],
@@ -165,6 +179,16 @@ test('opening Companion update groups fetches the group results on the first tog
 	details.dispatchEvent(new Event('toggle'));
 	expect(requested()).toBe(true);
 	expect(await screen.findByRole('rowheader', { name: 'Pilot' })).toBeVisible();
+});
+
+test('the waiting-for-approval line shows without fetching the rollout', async () => {
+	// Approval on, and a newer release imported than the approved one.
+	releases = [{ tag: 'companion-v0.0.16', imported_at: '2026-12-01T00:00:00.000Z', manifest: { assets: [] } }];
+	source = { ...source, require_approval: true, approved_tag: 'companion-v0.0.15' };
+	render(Page);
+	expect(await screen.findByText(/0\.0\.16 waits for approval\./)).toBeVisible();
+	// The rollout walks every device, so the page must not fetch it to show this.
+	expect(calls.some((c) => c.path === '/api/companion-releases/rollout')).toBe(false);
 });
 
 describe('Automatic updates on the NeoDesk Companion tab', () => {

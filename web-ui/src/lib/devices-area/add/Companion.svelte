@@ -18,7 +18,6 @@
 		availableReleases,
 		getAutoImport,
 		getImportSource,
-		getRolloutApproval,
 		importRelease,
 		installerCount,
 		listReleases,
@@ -59,6 +58,8 @@
 	import CompanionRollout from './CompanionRollout.svelte';
 
 	const GITHUB_RELEASES = 'https://github.com/neo-stk/neodesk-client/releases';
+	/** The scheme a mirror address starts with, shown as the field's hint */
+	const MIRROR_URL_PREFIX = 'https://';
 	const allowed = isAdminRole(session.user?.role);
 	const canImport = can('enrollment.manage');
 
@@ -269,7 +270,7 @@
 	 *  requests per address), so it waits until Options is opened. */
 	async function loadOptions(): Promise<void> {
 		optionsError = null;
-		await Promise.all([loadSource(), loadApproval()]);
+		await loadSource();
 	}
 
 	/** Load the version list the first time Options is opened. */
@@ -293,22 +294,17 @@
 		}
 	}
 
+	/** Source, and the approval state it carries from the two settings rows,
+	 *  so the "waits for approval" line shows without fetching the rollout
+	 *  (which walks every device). */
 	async function loadSource(): Promise<void> {
 		try {
 			const s = await getImportSource();
 			source = s;
 			sourceChoice = s.source;
 			mirrorUrl = '';
-		} catch (err) {
-			optionsError = why(err);
-		}
-	}
-
-	async function loadApproval(): Promise<void> {
-		try {
-			const a = await getRolloutApproval();
-			requireApproval = a.requireApproval;
-			approvedTag = a.approvedTag;
+			requireApproval = !!s.require_approval;
+			approvedTag = s.approved_tag ?? '';
 		} catch (err) {
 			optionsError = why(err);
 		}
@@ -413,7 +409,7 @@
 		try {
 			await setApproval(on);
 			requireApproval = on;
-			await loadApproval();
+			await loadSource();
 		} catch (err) {
 			requireApproval = !on;
 			approvalStatus = { message: why(err), tone: 'error' };
@@ -601,7 +597,7 @@
 											<Input
 												type="url"
 												width="host"
-												placeholder="https://"
+												placeholder={MIRROR_URL_PREFIX}
 												bind:value={mirrorUrl}
 												disabled={savingSource}
 												aria-label={tf('companion.source_mirror_url', 'HTTPS mirror address')}

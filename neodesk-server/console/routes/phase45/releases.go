@@ -69,6 +69,11 @@ type importSourceAnswer struct {
 	// still update from the official GitHub releases; this source is only for
 	// the server's own-key releases, so the page can say so.
 	OwnKey bool `json:"own_key"`
+	// RequireApproval and ApprovedTag are the rollout approval state, read from
+	// the two settings rows only (no device walk), so the page can show the
+	// "waits for approval" line without fetching the full rollout.
+	RequireApproval bool   `json:"require_approval"`
+	ApprovedTag     string `json:"approved_tag"`
 }
 
 // importSource answers GET /api/companion-releases/source: where releases
@@ -87,6 +92,11 @@ func (h *handlers) importSource(w http.ResponseWriter, r *http.Request) {
 	answer := importSourceAnswer{Success: true, Source: src.Source,
 		Path: h.releases.FolderPath(), URLSet: src.URL != "", URLHost: companionreleases.MirrorURLHost(src.URL),
 		OwnKey: h.releases.KeyFromEnvironment()}
+	if h.d.CompanionUpdates != nil {
+		if requireApproval, approvedTag, err := h.d.CompanionUpdates.ApprovalState(r.Context()); err == nil {
+			answer.RequireApproval, answer.ApprovedTag = requireApproval, approvedTag
+		}
+	}
 	kit.JSON(w, r, http.StatusOK, answer)
 }
 
