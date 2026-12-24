@@ -1,11 +1,65 @@
 ## [Unreleased]
 
+### Changed
+- _(none yet)_
+
+---
+
+## [4.3.0] — 2026-12-24
+
 ### Added
-- A relay node reports the client connections it refuses with their address and the reason, as the server's own relay does. They go out as `security.relay_refused` with `reported_by` `node` (#888). Relay nodes need this version too.
-- Owners and admins of an organization define its device fields on the organization's page (Manage, People, Organizations, **Device fields**). They need **Edit device fields**, which technicians have; fields of the whole server and of other organizations stay with the server's admins (#983).
+- **Add a computer** opens with the download of NeoDesk Companion and an invite link ready to copy. Lifetime, number of uses and mail are under **Options** (#1187). Invite pages and mails name the app that is downloaded (#1188, #1189).
+- NeoDesk tells the admins and the integrations about unusual activity: a raised role used at once, sessions to many devices in a short time, a first task on many devices, and a broken audit log. The thresholds are under **Settings**, **Integrations & mail**, **Log forwarding** (#902).
+- Owners and admins of an organization define its device fields on the organization's page (**Manage**, **People**, **Organizations**, **Device fields**). They need **Edit device fields**, which technicians have; fields of the whole server and of other organizations stay with the server's admins (#983).
+- Accounts with **Manage organization users** make a member an organization admin, and take it back, in the member's menu on the organization's **Users** tab. It works for console accounts, not for client sign-ins, and is in the audit log (#983).
+- NeoPBX link: extensions are set per account in the NeoPBX sheet, and a person's page shows their phone number with a call button (#926, #927, #928).
+- The ID server and the web viewer speak a quantum-safe key exchange, and the server opens computers' reports and seals saved sign-ins and device passwords the same way. The apps follow in a later version (#729, #730, #731).
+- The server signs the rules a computer follows and its answers about a caller with its key. Later app versions check them, see `docs/signed-answers.md` (#1296).
+- A computer that is online but sends no reports says why on its page, and what to do (#731).
+- The server names the caller for the app's **Allow** prompt, also when unattended access is refused (#1184).
+- The server's own audit events go to webhooks, syslog and Wazuh too (#973).
+- An event about a device goes to the integrations of every organization the device is in (#1193).
+- A relay node reports the client connections it refuses with their address and the reason, as the server's own relay does. They go out as `security.relay_refused` with `reported_by` `node`. Relay nodes need this version too (#888).
+- Access rules and Wazuh connections can switch on the device audit file on macOS and on Linux desktops too (#925).
+- On a Wazuh cluster (4.13 and later) NeoDesk sees by itself when a node has reloaded the content pack (#1242).
+- Macs with a managed Companion can take fleet tasks that need administrator rights, with a later version of the Companion (#885).
+- `licenses.txt` holds the license texts of the Go modules in the server (#1250).
 
 ### Changed
 - On SQLite, saves no longer wait for the disk while they block other saves, so a slow disk doesn't freeze the console. A power cut can lose the last seconds of saves but never damages the database (#1127).
+- The key that protects computers' reports is no longer in the database in plain text, is in no console backup, and is renewed every week (#731).
+- A device in several organizations follows the policies of all of them. Where they differ, the strictest value counts (#1026).
+- The limits per address tell known addresses and approved sessions from unknown ones: a known address gets 60 times as many connections (`SIGNAL_RATE_LIMIT_PER_IP`), approved sessions 25 times as many (`RELAY_MAX_CONNS_PER_IP`). An IPv6 address counts by its /64 (#1291).
+- Docker installs with a domain run Traefik 3.8 instead of 3.3 (#1249).
+- MeshCentral agents: the server's ID in the settings file (`.msh`) has changed, so download the file again before you install new agents (#1011).
+- NeoPBX's API token needs `device.view` and `queue.view` for calls that come through a ring group, a queue, a menu or a call flow (#947).
+- On/off settings are drawn as switches, and the longest help texts in the settings are shorter (#1288).
+- Checks of what an account with limited rights may see and change are stricter.
+
+### Fixed
+- A tunnel no longer fails after ten connections in a minute, and more than 20 people or devices behind one address can have relayed sessions at the same time (#1291).
+- RustDesk clients and NeoDesk Desktop with **Use WebSocket** on connect through a proxy that sends every path to the console (#1262).
+- `/client-api` on the console's port answers on Docker too (#1263).
+- The Devices tab opens in apps that reach the server only over the ID server's port (#1266).
+- RustDesk clients go back to their own settings when a strategy is unassigned, switched off or deleted (#1261).
+- The output of scripts and tasks above about 8 kB arrives (#1258).
+- Address book entries show the right system icon in RustDesk apps (#1260).
+- NeoDesk Desktop offers only browser sign-in methods that can work (#1167).
+- A server set back to an older version keeps refusing outdated apps (#1252).
+- A remote session counts from the moment the device let the caller in, and names the account as its operator (#956).
+- Repeated reports of a device are stored once, also with several servers (#1137).
+- Syslog targets get entries in the right order also when the server prepares several at once (#1227).
+- Fleet task events are sent even when the server stops in between (#890).
+- The alert history and tickets name the device, and built-in alerts show in the reader's language (#985).
+- Incoming calls from NeoPBX show when they come through a ring group, a queue, a voice menu or a call flow (#947).
+- Unmodified MeshCentral agents can sign in (#1011) and take a renewed web certificate without a restart (#1217).
+- Wazuh: the agent sync goes on when an agent has just gone offline (#1270), refused agent upgrades and an unreachable Wazuh are named as the reason (#1024, #1245), saving a connection no longer blames another change (#1110), sleeping devices don't stop a rollout (#1006), a confirmed isolation no longer shows as pending (#1243), and the dashboards' colours are readable in the dark theme (#902).
+- A server of a cluster ends by itself when it is stopped (#1316) and no longer crashes in rare cases while it starts (#1308).
+- A server that is stopped right after its start no longer hangs (#1318).
+- When a device refuses a connection mode, its page says why in words (#1312).
+- Texts that name a menu name the current one, in all languages (#1295).
+- Messages show above the incoming call notice instead of covering it (#1235).
+- The Windows update no longer names a file for removal that is already gone (#868).
 
 ---
 
@@ -1100,3 +1154,4 @@ Second release candidate, and the first as NeoDesk.
 [4.1.0]: https://github.com/neo-stk/neodesk/compare/v4.0.0...v4.1.0
 [4.2.0]: https://github.com/neo-stk/neodesk/compare/v4.1.0...v4.2.0
 [4.2.1]: https://github.com/neo-stk/neodesk/compare/v4.2.0...v4.2.1
+[4.3.0]: https://github.com/neo-stk/neodesk/compare/v4.2.1...v4.3.0
