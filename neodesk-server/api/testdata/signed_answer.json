@@ -1,0 +1,24 @@
+{
+  "seed": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "server_key": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
+  "device_id": "123456789",
+  "nonce": "ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1+f4CBgoM=",
+  "signed_at": 1800000000123,
+  "answers": [
+    {
+      "kind": "resource-policy",
+      "body": "{\"device_id\":\"123456789\",\"policy\":{\"usb\":{\"storage_policy\":\"block\"}},\"sources\":{\"usb\":\"device\"},\"updated_at\":\"2026-12-24T03:00:00.000Z\"}",
+      "signature": "enPlAPE4OyzNLIBG9toZ+JLHWSCWHB1AxQEA9V8X6gyuzgo4172GrlpRMa4qR/klADm/BeWV/Lwe4lqs8DCYAQ=="
+    },
+    {
+      "kind": "device-policy",
+      "body": "{\"device_id\":\"123456789\",\"org_id\":\"\",\"policies\":{\"note\":\"Büro 3\"},\"shell\":{\"enabled\":false}}",
+      "signature": "R58NGNItKujTIhcocPRXYQyTVLYRnIc2WEleX/t1Itg5N9gx+GHA2nER2ByxQF7qGTQGZ9zh/hf9vN25Knn1BQ=="
+    },
+    {
+      "kind": "recording-rule",
+      "body": "{\"mode\":\"always\",\"can_record\":true}",
+      "signature": "wb39iZjw1j936wA9Z6bSxxKDz355ZTw5S3n0iG8Ewa0uQouIDv7Jp0ognZtkixnymsSB4xyHhjLyTAUcUuFKBg=="
+    }
+  ]
+}

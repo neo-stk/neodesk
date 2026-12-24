@@ -42,7 +42,7 @@ func Register(d *kit.Deps) {
 	r.Get("/api/panel/policies/{orgId}/effective/{deviceId}", h.effective, d.RequireAuth, d.RequireAdmin)
 	r.Get("/api/panel/policies/{orgId}/audit", h.read("/audit"), d.RequireAuth, d.RequireAdmin)
 
-	r.Get("/api/nd/device-policy", h.devicePolicy, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
+	r.Get("/api/nd/device-policy", h.devicePolicy, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("device-policy"))
 
 	r.Get("/api/panel/attestation", h.attestations, d.RequireAuth, d.RequireAdmin)
 	r.Get("/api/panel/attestation/{deviceId}", h.attestation, d.RequireAuth, d.RequireAdmin)

@@ -45,7 +45,7 @@ func Register(d *kit.Deps) {
 	r.Get("/api/panel/resource-control/org-policy", h.orgPolicy, config...)
 	r.Put("/api/panel/resource-control/org-policy", h.orgPolicy, config...)
 
-	r.Get("/api/nd/resource-policy", h.resourcePolicy, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
+	r.Get("/api/nd/resource-policy", h.resourcePolicy, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("resource-policy"))
 	r.Post("/api/nd/resource-policy/report", h.report, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 	r.Post("/api/nd/resource-policy/events", h.events, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
 }

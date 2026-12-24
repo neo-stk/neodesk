@@ -247,6 +247,10 @@ type Deps struct {
 	// a live one. nil for a console without the server's API in its
 	// process.
 	ClientSession func(token string) (username, role string, ok bool)
+	// SignAnswer signs the body of an answer to a device with the server's
+	// key and gives the time it signed, in milliseconds (SignedAnswer). nil
+	// for a console without the server's API in its process.
+	SignAnswer func(kind, deviceID string, nonce, body []byte) (signature []byte, at uint64)
 	// MailIntake reads mailboxes into tickets and mails the people who
 	// wrote in (package mailintake); nil for a console without it.
 	MailIntake *mailintake.Service
