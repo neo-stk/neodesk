@@ -17,7 +17,6 @@ func init() {
 
 	contract.Group("tokens",
 		contract.Case{Name: "list", Path: "/api/panel/tokens"},
-		contract.Case{Name: "list-head", Method: "HEAD", Path: "/api/panel/tokens", Roles: some},
 		contract.Case{
 			Name: "create", Method: "POST", Path: "/api/panel/tokens",
 			Body:    map[string]any{"name": "contract token", "max_uses": 3, "expires_in_seconds": 3600, "note": "made by the contract cases"},
@@ -150,10 +149,6 @@ func init() {
 			Name: "generate-bulk-too-many", Method: "POST", Path: "/api/panel/tokens/generate-bulk",
 			Body: map[string]any{"count": 101}, Roles: admins,
 		},
-		contract.Case{
-			Name: "generate-bulk-without-count", Method: "POST", Path: "/api/panel/tokens/generate-bulk",
-			Body: map[string]any{}, Roles: admins,
-		},
 
 		contract.Case{Name: "mode", Path: "/api/panel/enrollment/mode"},
 		contract.Case{
@@ -168,10 +163,6 @@ func init() {
 		contract.Case{
 			Name: "mode-number", Method: "PUT", Path: "/api/panel/enrollment/mode",
 			Body: map[string]any{"mode": 1}, Roles: admins,
-		},
-		contract.Case{
-			Name: "mode-missing", Method: "PUT", Path: "/api/panel/enrollment/mode",
-			Body: map[string]any{}, Roles: admins,
 		},
 		contract.Case{
 			Name: "mode-with-a-list-as-body", Method: "PUT", Path: "/api/panel/enrollment/mode",

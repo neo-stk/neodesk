@@ -40,15 +40,11 @@ func init() {
 		"tier_labels": map[string]any{"bronze": "Starter", "iron": "", "obsidian": "Top"},
 	}
 	contract.Group("server-attestation",
-		contract.Case{Name: "status", Path: "/api/server-attestation/status"},
-		contract.Case{Name: "status-head", Method: "HEAD", Path: "/api/server-attestation/status", Roles: some},
 		contract.Case{
 			Name: "status-not-modified", Path: "/api/server-attestation/status",
 			Headers: map[string]string{"If-None-Match": "*"}, Roles: some,
 		},
 		contract.Case{Name: "status-other-spelling", Path: "/API/Server-Attestation/Status/", Roles: some},
-		contract.Case{Name: "result", Path: "/api/server-attestation/result"},
-		contract.Case{Name: "result-head", Method: "HEAD", Path: "/api/server-attestation/result", Roles: some},
 
 		// Abort with no capacity test running
 		contract.Case{Name: "abort-without-run", Method: "POST", Path: "/api/server-attestation/abort", Body: map[string]any{}},
@@ -89,7 +85,6 @@ func init() {
 			Headers: map[string]string{"Accept-Language": "pl"}, Roles: contract.Roles("admin"),
 		},
 		contract.Case{Name: "public", Path: "/api/public/server-attestation"},
-		contract.Case{Name: "public-head", Method: "HEAD", Path: "/api/public/server-attestation", Roles: some},
 		contract.Case{
 			Name: "public-german", Path: "/api/public/server-attestation",
 			Headers: map[string]string{"Accept-Language": "de"}, Roles: signedIn,

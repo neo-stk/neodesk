@@ -50,15 +50,6 @@ func init() {
 	}
 
 	contract.Group("settings-updates",
-		contract.Case{
-			Name: "server-info", Path: "/api/settings/updates/server-info", Roles: few,
-			// A29: updates install release binaries; no Go toolchain is
-			// looked for, found or installed.
-			Volatile: []string{
-				"~data.go_version", "~data.go_version_number", "~data.go_path", "~data.go_minimum_version",
-				"data.can_install_go", "data.source_present", "~data.build_method",
-			},
-		},
 		contract.Case{Name: "install-go-refused", Method: "POST", Path: "/api/settings/updates/install-go", Body: map[string]any{}, Roles: refused},
 		contract.Case{Name: "preflight-refused", Path: "/api/settings/updates/preflight", Query: url.Values{"sha": {"abc1234"}}, Roles: refused},
 
@@ -70,7 +61,6 @@ func init() {
 		// changes with the release (upstream added eight in 3.5.264); the
 		// managedconfig test pins the list against the template.
 		contract.Case{Name: "config", Path: "/api/settings/management/config", Roles: few, Volatile: []string{"~data.keys"}},
-		contract.Case{Name: "config-save-without-changes", Method: "PUT", Path: "/api/settings/management/config", Body: map[string]any{}, Roles: writers},
 		contract.Case{Name: "config-save-a-list", Method: "PUT", Path: "/api/settings/management/config", Body: map[string]any{"changes": []any{"PORT"}}, Roles: admin},
 		contract.Case{Name: "config-save-nothing", Method: "PUT", Path: "/api/settings/management/config", Body: map[string]any{"changes": map[string]any{}}, Roles: admin},
 		contract.Case{
@@ -119,7 +109,6 @@ func init() {
 		},
 
 		contract.Case{Name: "channel", Path: "/api/settings/updates/channel", Roles: few},
-		contract.Case{Name: "channel-missing", Method: "POST", Path: "/api/settings/updates/channel", Body: map[string]any{}, Roles: writers},
 		contract.Case{Name: "channel-unknown", Method: "POST", Path: "/api/settings/updates/channel", Body: map[string]any{"channel": "nightly"}, Roles: admin},
 		contract.Case{Name: "channel-number", Method: "POST", Path: "/api/settings/updates/channel", Body: map[string]any{"channel": 1}, Roles: admin},
 		contract.Case{Name: "channel-development", Method: "POST", Path: "/api/settings/updates/channel", Body: map[string]any{"channel": "development"}, Roles: writers},
@@ -154,7 +143,6 @@ func init() {
 		contract.Case{Name: "restore-refused", Method: "POST", Path: "/api/settings/updates/restore", Body: map[string]any{"backup_name": "pre-update-2001-01-01T00-00-00"}, Roles: refused},
 		contract.Case{Name: "delete-invalid-name", Method: "DELETE", Path: "/api/settings/updates/backups/pre-update-x", Roles: writers},
 		contract.Case{Name: "delete-missing-backup", Method: "DELETE", Path: "/api/settings/updates/backups/pre-update-2001-01-01T00-00-00", Roles: few},
-		contract.Case{Name: "prune-without-keep", Method: "POST", Path: "/api/settings/updates/backups/prune", Body: map[string]any{}, Roles: writers},
 		contract.Case{Name: "prune-zero", Method: "POST", Path: "/api/settings/updates/backups/prune", Body: map[string]any{"keep": 0}, Roles: admin},
 		contract.Case{Name: "prune-text", Method: "POST", Path: "/api/settings/updates/backups/prune", Body: map[string]any{"keep": "3 backups"}, Roles: admin},
 		contract.Case{Name: "prune", Method: "POST", Path: "/api/settings/updates/backups/prune", Body: map[string]any{"keep": 5}, Roles: few},

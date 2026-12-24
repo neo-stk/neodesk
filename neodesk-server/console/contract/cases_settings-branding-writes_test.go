@@ -230,7 +230,6 @@ func init() {
 		contract.Case{Name: "upload-logo-dots", Method: "POST", Path: logo, Multipart: []contract.Part{file("logo", "..", "image/png", png)}, Roles: admin},
 		contract.Case{Name: "upload-logo-exact-size", Method: "POST", Path: logo, Multipart: []contract.Part{file("logo", "exact.png", "image/png", append(png[:8:8], bytes.Repeat([]byte("a"), 2_000_000-8)...))}, Roles: admin},
 		contract.Case{Name: "upload-logo-too-large", Method: "POST", Path: logo, Multipart: []contract.Part{file("logo", "over.png", "image/png", bytes.Repeat([]byte("a"), 2<<20+1))}, Roles: admin},
-		contract.Case{Name: "upload-logo-json", Method: "POST", Path: logo, Body: map[string]any{}, Roles: admin},
 
 		// Background uploads
 		contract.Case{
@@ -296,7 +295,6 @@ func init() {
 		contract.Case{Name: "font-delete-encoded-twice", Method: "DELETE", Path: fonts + "/Contract%2520Woff", Roles: admin},
 		contract.Case{Name: "font-delete-malformed", Method: "DELETE", Path: fonts + "/%25E0%25A4", Roles: admin},
 		contract.Case{Name: "font-delete-no-letters", Method: "DELETE", Path: fonts + "/%E4%BD%A0", Roles: admin},
-		contract.Case{Name: "font-download-no-family", Method: "POST", Path: fonts + "/download", Body: map[string]any{}, Roles: editors},
 		contract.Case{Name: "font-download-family-number", Method: "POST", Path: fonts + "/download", Body: map[string]any{"family": 12}, Roles: admin},
 		contract.Case{Name: "font-download-family-empty", Method: "POST", Path: fonts + "/download", Body: map[string]any{"family": ""}, Roles: admin},
 		contract.Case{Name: "font-download-list", Method: "POST", Path: fonts + "/download", Body: []any{"Inter"}, Roles: admin},

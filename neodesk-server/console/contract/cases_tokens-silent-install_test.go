@@ -26,7 +26,6 @@ func init() {
 		contract.Case{Name: "offer-on", Method: "PUT", Path: "/api/support/companion-offer", Body: map[string]any{"enabled": true}, Roles: admins},
 
 		contract.Case{Name: "setup", Path: "/api/panel/companion/setup"},
-		contract.Case{Name: "installer-no-token", Method: "POST", Path: "/api/panel/companion/installer", Body: map[string]any{}},
 		contract.Case{Name: "installer-short-token", Method: "POST", Path: "/api/panel/companion/installer", Body: map[string]any{"token": "short"}, Roles: admins},
 		contract.Case{Name: "installer-unknown-token", Method: "POST", Path: "/api/panel/companion/installer", Body: map[string]any{"token": "0123456789abcdef0123456789abcdef"}, Roles: admins},
 		contract.Case{

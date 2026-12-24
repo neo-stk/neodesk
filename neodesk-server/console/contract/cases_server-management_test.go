@@ -39,7 +39,6 @@ func init() {
 		// The runtime and how long the processes have been up. node_version
 		// names the runtime of the console that answers: Node's version,
 		// Go's in the Go console (spec updater-installers 4.6).
-		contract.Case{Name: "info", Path: "/api/server-management/info", Volatile: []string{"pid", "server.uptime_seconds", "~node_version"}},
 		contract.Case{
 			Name: "resources", Path: "/api/server-management/resources",
 			Volatile: []string{

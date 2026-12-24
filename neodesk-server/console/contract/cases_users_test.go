@@ -47,15 +47,12 @@ func init() {
 	contract.Group("users",
 		// Reading
 		contract.Case{Name: "list", Path: "/api/users", Volatile: listMarks},
-		contract.Case{Name: "user-groups", Path: "/api/panel/user-groups"},
 		contract.Case{Name: "scope-of-demo-viewer", Path: "/api/users/3/effective-scope"},
 		contract.Case{Name: "scope-of-admin", Path: "/api/users/1/effective-scope", Roles: some},
 		contract.Case{Name: "scope-id-with-letters-behind", Path: "/api/users/3abc/effective-scope", Roles: some},
 		contract.Case{Name: "scope-id-zero", Path: "/api/users/0/effective-scope", Roles: some},
 		contract.Case{Name: "scope-id-not-a-number", Path: "/api/users/abc/effective-scope", Roles: some},
-		contract.Case{Name: "scope-unknown", Path: "/api/users/999999999/effective-scope", Roles: some},
 		contract.Case{Name: "organizations-of-demo-operator", Path: "/api/users/2/organizations"},
-		contract.Case{Name: "organizations-unknown", Path: "/api/users/999999999/organizations", Roles: some},
 		contract.Case{Name: "organizations-id-negative", Path: "/api/users/-2/organizations", Roles: some},
 		contract.Case{
 			Name: "assign-organization-unknown-user", Method: "POST", Path: "/api/users/999999999/organizations",

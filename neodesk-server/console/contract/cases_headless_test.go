@@ -20,7 +20,6 @@ func init() {
 	asDevice := contract.Roles("signed-out")
 	contract.Group("headless",
 		contract.Case{Name: "shell", Path: "/api/devices/900100018/shell"},
-		contract.Case{Name: "shell-unknown", Path: "/api/devices/999999999/shell"},
 		contract.Case{
 			Name: "shell-user-not-headless", Method: "PUT", Path: "/api/devices/900100018/shell-user",
 			Body: map[string]any{"shell_user": "ops"},

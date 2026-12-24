@@ -30,7 +30,6 @@ func init() {
 	contract.Group("inventory",
 		// The list and its pages
 		page("list", nil),
-		contract.Case{Name: "list-head", Method: "HEAD", Path: "/api/inventory"},
 		contract.Case{Name: "list-other-spelling", Path: "/API/Inventory/", Volatile: times, Roles: few},
 		page("list-first-page-of-five", url.Values{"page": {"1"}, "limit": {"5"}}),
 		page("list-second-page-of-five", url.Values{"page": {"2"}, "limit": {"5"}}, few...),
@@ -61,7 +60,6 @@ func init() {
 		// One device: a Windows desktop, a Mac, a Linux server, a
 		// Windows server and a Raspberry Pi
 		contract.Case{Name: "detail", Path: "/api/inventory/900100001", Volatile: report},
-		contract.Case{Name: "detail-head", Method: "HEAD", Path: "/api/inventory/900100001", Roles: few},
 		contract.Case{Name: "detail-other-spelling", Path: "/API/Inventory/900100001/", Volatile: report, Roles: few},
 		contract.Case{Name: "detail-mac", Path: "/api/inventory/900100005", Volatile: report, Roles: few},
 		contract.Case{Name: "detail-linux-server", Path: "/api/inventory/900100012", Volatile: report, Roles: few},

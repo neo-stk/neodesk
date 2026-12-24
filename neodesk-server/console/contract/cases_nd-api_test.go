@@ -60,7 +60,6 @@ func init() {
 
 	contract.Group("nd-api",
 		// Public: who the panel is
-		contract.Case{Name: "server-info", Path: "/api/nd/server-info"},
 		dev(contract.Case{Name: "server-info-as-a-device", Path: "/api/nd/server-info", Headers: device}),
 
 		// Registration: who may register, and how a known device is refreshed

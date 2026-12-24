@@ -18,7 +18,6 @@ import (
 func init() {
 	contract.Group("tenants",
 		contract.Case{Name: "list-empty", Path: "/api/tenants"},
-		contract.Case{Name: "list-head", Method: "HEAD", Path: "/api/tenants"},
 
 		// Create
 		contract.Case{

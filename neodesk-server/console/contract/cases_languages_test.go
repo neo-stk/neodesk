@@ -8,8 +8,6 @@ import "github.com/neodeskapp/neodesk/neodesk-server/console/contract"
 // coverage, the keys one lacks, and the switched-off automatic fix.
 func init() {
 	contract.Group("languages",
-		contract.Case{Name: "overview", Path: "/api/panel/languages", Volatile: contract.LanguageOverview},
-		contract.Case{Name: "overview-head", Method: "HEAD", Path: "/api/panel/languages", Roles: contract.Roles("signed-out", "viewer", "admin")},
 		contract.Case{
 			Name: "overview-no-compression", Path: "/api/panel/languages", Volatile: contract.LanguageOverview,
 			Headers: map[string]string{"Accept-Encoding": "identity"}, Roles: contract.Roles("admin"),

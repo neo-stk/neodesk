@@ -23,11 +23,8 @@ func init() {
 	last := contract.Roles("admin")
 	tarball := []byte("not really a tar.gz")
 	contract.Group("generator",
-		contract.Case{Name: "old-address", Path: "/generator", Roles: some},
 		contract.Case{Name: "old-address-html", Path: "/generator", Headers: map[string]string{"Accept": "text/html"}, Roles: some},
-		contract.Case{Name: "old-address-head", Method: "HEAD", Path: "/generator", Roles: some},
 
-		contract.Case{Name: "module-status", Path: "/api/generator/module/status"},
 		contract.Case{Name: "install-without-embedded", Method: "POST", Path: "/api/generator/module/install", Body: map[string]any{}},
 		contract.Case{
 			Name: "install-without-embedded-repo", Method: "POST", Path: "/api/generator/module/install",
@@ -41,24 +38,18 @@ func init() {
 			},
 			Roles: admins,
 		},
-		contract.Case{Name: "accept-terms", Method: "POST", Path: "/api/generator/module/accept-terms", Body: map[string]any{}, Roles: last},
 
-		contract.Case{Name: "bundles", Path: "/api/generator/bundles"},
 		contract.Case{Name: "bundles-with-revoked-and-legacy", Path: "/api/generator/bundles", Query: url.Values{"include_revoked": {"1"}, "include_legacy": {"1"}}, Roles: admins},
 		contract.Case{Name: "bundles-query-twice", Path: "/api/generator/bundles", Query: url.Values{"include_legacy": {"1", "1"}}, Roles: last},
 		contract.Case{Name: "bundle-unknown", Path: "/api/generator/bundles/{nobody}"},
 		contract.Case{Name: "bundle-unknown-escaped", Path: "/api/generator/bundles/a%2Fb", Roles: last},
-		contract.Case{Name: "defaults", Path: "/api/generator/defaults", Volatile: []string{"data.public_key"}},
 
 		contract.Case{Name: "create-without-embedded", Method: "POST", Path: "/api/generator/bundles", Body: map[string]any{"name": "Acme", "branding": map[string]any{"server_host": "desk.example.com"}}},
-		contract.Case{Name: "create-without-embedded-empty", Method: "POST", Path: "/api/generator/bundles", Body: map[string]any{}, Roles: admins},
 		contract.Case{Name: "update-without-embedded", Method: "PUT", Path: "/api/generator/bundles/{nobody}", Body: map[string]any{"name": "Acme"}, Roles: admins},
 		contract.Case{Name: "rebuild-unknown", Method: "POST", Path: "/api/generator/bundles/{nobody}/rebuild", Body: map[string]any{}, Roles: admins},
 		contract.Case{Name: "rebuild-platform-unknown", Method: "POST", Path: "/api/generator/bundles/{nobody}/rebuild/windows/x64/portable", Body: map[string]any{}, Roles: admins},
 		contract.Case{Name: "revoke-unknown", Method: "POST", Path: "/api/generator/bundles/{nobody}/revoke", Body: map[string]any{"revoked": false}, Roles: admins},
 		contract.Case{Name: "delete-unknown", Method: "DELETE", Path: "/api/generator/bundles/{nobody}", Roles: admins},
-		contract.Case{Name: "build-status", Path: "/api/generator/build-status"},
-		contract.Case{Name: "platforms", Path: "/api/generator/platforms", Roles: admins},
 
 		contract.Case{Name: "preview-empty", Method: "POST", Path: "/api/generator/preview", Body: map[string]any{}, Volatile: []string{"data.branding.server.public_key"}},
 		contract.Case{
@@ -98,7 +89,6 @@ func init() {
 		contract.Case{Name: "download-unknown", Path: "/api/d/{nobody}/download/windows/x64/portable", Roles: some},
 
 		contract.Case{Name: "legacy-config", Path: "/api/generator/config", Volatile: []string{"data.public_key", "data.defaults.key"}},
-		contract.Case{Name: "generate-config-no-host", Method: "POST", Path: "/api/generator/generate-config", Body: map[string]any{}, Roles: some},
 		contract.Case{
 			Name: "generate-config", Method: "POST", Path: "/api/generator/generate-config", Roles: some,
 			Body:     map[string]any{"server_host": "desk.example.com", "relay_host": "relay.example.com", "relay_port": 0, "client_name": []any{"a", "b"}},

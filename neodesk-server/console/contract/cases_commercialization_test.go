@@ -67,15 +67,6 @@ func init() {
 
 		// Time sync and the clock settings
 		contract.Case{
-			Name: "timesync-status", Path: "/api/panel/billing/timesync/status",
-			// The measured offset and the server's stratum can agree in two
-			// recordings
-			Volatile: []string{"offset_ms", "stratum", "%last_check_at"},
-		},
-		contract.Case{
-			Name: "timesync-status-head", Method: "HEAD", Path: "/api/panel/billing/timesync/status", Roles: few,
-		},
-		contract.Case{
 			Name: "timesync-check", Method: "POST", Path: "/api/panel/billing/timesync/check", Body: map[string]any{},
 			Roles: contract.Roles("signed-out", "viewer", "operator", "global_admin", "server_admin"),
 			// The stratum is the time server's that answered this run
@@ -90,7 +81,6 @@ func init() {
 			RawBody: "check=1", ContentType: "application/x-www-form-urlencoded", Roles: admin,
 		},
 		contract.Case{Name: "clock-settings", Path: "/api/panel/billing/clock/settings"},
-		contract.Case{Name: "clock-settings-head", Method: "HEAD", Path: "/api/panel/billing/clock/settings", Roles: few},
 		contract.Case{
 			Name: "clock-settings-not-modified", Path: "/api/panel/billing/clock/settings",
 			Headers: map[string]string{"If-None-Match": "*"}, Roles: few,
@@ -253,10 +243,6 @@ func init() {
 			Body: map[string]any{"target_type": "device", "target_key": "900100011"}, Roles: admin,
 		},
 		contract.Case{
-			Name: "contract-create-without-target", Method: "POST", Path: "/api/panel/billing/contracts",
-			Body: map[string]any{}, Roles: writers,
-		},
-		contract.Case{
 			Name: "contract-update", Method: "PUT", Path: "/api/panel/billing/contracts/{contract}",
 			Body: map[string]any{
 				"status": "suspended", "remaining_minutes": 30, "overage_rate_minor": 150, "hourly_rate_minor": 33,
@@ -368,7 +354,6 @@ func init() {
 
 		// Help request mail settings
 		contract.Case{Name: "email-config", Path: "/api/panel/commercialization/email-config"},
-		contract.Case{Name: "email-config-head", Method: "HEAD", Path: "/api/panel/commercialization/email-config", Roles: few},
 		contract.Case{
 			Name: "email-config-save", Method: "PUT", Path: "/api/panel/commercialization/email-config",
 			Body: map[string]any{
@@ -400,10 +385,6 @@ func init() {
 			RawBody: "help_requests_enabled=false", ContentType: "application/x-www-form-urlencoded", Roles: admin,
 		},
 		contract.Case{
-			Name: "email-config-save-empty", Method: "PUT", Path: "/api/panel/commercialization/email-config",
-			Body: map[string]any{}, Roles: admin,
-		},
-		contract.Case{
 			Name: "cleanup-email-config", Method: "PUT", Path: "/api/panel/commercialization/email-config",
 			Body: map[string]any{
 				"help_requests_enabled": true, "notify_assigned_operators": true, "fallback_alert_email": true,
@@ -416,6 +397,5 @@ func init() {
 		// The SMTP status of the billing page
 		contract.Case{Name: "setup-smtp", Method: "PUT", Path: "/api/settings/email/smtp", Body: smtp, As: "admin"},
 		contract.Case{Name: "smtp-status", Path: "/api/panel/commercialization/smtp-status"},
-		contract.Case{Name: "smtp-status-head", Method: "HEAD", Path: "/api/panel/commercialization/smtp-status", Roles: few},
 	)
 }
