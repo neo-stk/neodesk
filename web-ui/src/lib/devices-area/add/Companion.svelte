@@ -15,13 +15,21 @@
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import {
+		availableReleases,
 		getAutoImport,
-		importLatest,
+		getImportSource,
+		getRolloutApproval,
+		importRelease,
 		installerCount,
 		listReleases,
+		setApproval,
 		setAutoImportPaused,
+		setImportSource,
 		type AutoImport,
-		type CompanionRelease
+		type CompanionAvailable,
+		type CompanionRelease,
+		type ImportSource,
+		type ImportSourceKind
 	} from '#lib/api/companion.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { importResult, isAdminRole, releaseError } from '#lib/clients/companion.ts';
@@ -33,9 +41,13 @@
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
 	import { can, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import Input from '#lib/ui/Input.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import Radio from '#lib/ui/Radio.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 	import RowList from '#lib/ui/RowList.svelte';
 	import States from '#lib/ui/States.svelte';
@@ -83,7 +95,8 @@
 					loaded = true;
 				}
 			})(),
-			loadAuto()
+			loadAuto(),
+			loadOptions()
 		]);
 	}
 
@@ -112,7 +125,7 @@
 		importing = true;
 		status = { message: t('companion.sync_importing'), tone: 'neutral' };
 		try {
-			await importLatest();
+			await importRelease(importTag());
 		} catch (err) {
 			if (!(err instanceof ApiError && err.code === 'import_running')) {
 				status = { message: why(err), tone: 'error' };
@@ -224,6 +237,184 @@
 		return kind ?? '';
 	}
 
+	/* ── Import options (collapsed disclosure) ── */
+
+	/** The releases the source offers, newest first */
+	let available = $state.raw<CompanionAvailable[]>([]);
+	/** The version the Import button imports; the newest by default */
+	let selectedTag = $state('');
+	/** A failed load of the options (source, versions, approval) */
+	let optionsError = $state<string | null>(null);
+
+	let source = $state.raw<ImportSource | null>(null);
+	let sourceChoice = $state<ImportSourceKind>('github');
+	/** The https mirror URL the admin types; the saved one is never shown */
+	let mirrorUrl = $state('');
+	let savingSource = $state(false);
+	let sourceStatus = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({
+		message: '',
+		tone: 'neutral'
+	});
+
+	let requireApproval = $state(false);
+	let approvedTag = $state('');
+	let approving = $state(false);
+	let approvalStatus = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({
+		message: '',
+		tone: 'neutral'
+	});
+
+	/** The options' three reads, each guarded so one failure leaves the others */
+	async function loadOptions(): Promise<void> {
+		optionsError = null;
+		await Promise.all([loadAvailable(), loadSource(), loadApproval()]);
+	}
+
+	async function loadAvailable(): Promise<void> {
+		try {
+			const list = await availableReleases();
+			available = list;
+			// Keep a chosen tag the source still offers, else take the newest
+			if (!selectedTag || !list.some((r) => r.tag === selectedTag)) {
+				selectedTag = list[0]?.tag ?? '';
+			}
+		} catch (err) {
+			optionsError = why(err);
+		}
+	}
+
+	async function loadSource(): Promise<void> {
+		try {
+			const s = await getImportSource();
+			source = s;
+			sourceChoice = s.source;
+			mirrorUrl = '';
+		} catch (err) {
+			optionsError = why(err);
+		}
+	}
+
+	async function loadApproval(): Promise<void> {
+		try {
+			const a = await getRolloutApproval();
+			requireApproval = a.requireApproval;
+			approvedTag = a.approvedTag;
+		} catch (err) {
+			optionsError = why(err);
+		}
+	}
+
+	/** The newest version the source offers */
+	const newestTag = $derived(available[0]?.tag ?? '');
+	/** The tag the Import button sends: the selected one, empty for the newest */
+	function importTag(): string {
+		return selectedTag && selectedTag !== newestTag ? selectedTag : '';
+	}
+
+	const versionOptions = $derived(
+		available.map((r) => ({
+			value: r.tag,
+			label: r.imported
+				? tf('companion.version_imported', '{version} (imported)', { version: r.version || r.tag })
+				: r.version || r.tag
+		}))
+	);
+
+	/** The selected version is older than the newest one already imported */
+	const olderThanImported = $derived.by(() => {
+		const newestImported = available.findIndex((r) => r.imported);
+		const selected = available.findIndex((r) => r.tag === selectedTag);
+		return newestImported >= 0 && selected > newestImported;
+	});
+
+	/** A release tag's bare version (companion-v1.0.1 -> 1.0.1) */
+	function versionOf(tag: string): string {
+		return tag.replace(/^(companion|support)-v/, '');
+	}
+	/** The version the Import button takes, shown on the button itself */
+	const selectedVersion = $derived(
+		available.find((r) => r.tag === selectedTag)?.version || versionOf(selectedTag)
+	);
+	/** The Import button's label: the picked version, or the newest */
+	const importLabel = $derived(
+		importTag()
+			? tf('companion.import_version', 'Import {version}', { version: selectedVersion })
+			: t('companion.sync_import')
+	);
+
+	/** The approved version (the Production pin), shown without its tag prefix */
+	const approvedVersion = $derived(versionOf(approvedTag));
+	/** The newest imported release approval hasn't let out yet: it is not the
+	 *  approved one, so it waits for an admin to approve it below. */
+	const waiting = $derived.by(() => {
+		if (!requireApproval) return undefined;
+		const newestImported = available.find((r) => r.imported);
+		return newestImported && newestImported.tag !== approvedTag ? newestImported : undefined;
+	});
+
+	/** A typed mirror URL that may be saved (the server checks it too) */
+	const mirrorValid = $derived(/^https:\/\/\S+/i.test(mirrorUrl.trim()));
+
+	/** Pick GitHub or a folder: saved at once. HTTPS saves with its button. */
+	async function pickSource(kind: ImportSourceKind): Promise<void> {
+		if (savingSource) return;
+		sourceChoice = kind;
+		sourceStatus = { message: '', tone: 'neutral' };
+		if (kind === 'https') return;
+		savingSource = true;
+		try {
+			await applySource({ source: kind, folder: source?.folder ?? '', url: '' });
+		} catch (err) {
+			sourceChoice = source?.source ?? 'github';
+			sourceStatus = { message: why(err), tone: 'error' };
+		} finally {
+			savingSource = false;
+		}
+	}
+
+	async function saveMirror(): Promise<void> {
+		if (savingSource || !mirrorValid) return;
+		savingSource = true;
+		sourceStatus = { message: '', tone: 'neutral' };
+		try {
+			await applySource({ source: 'https', folder: source?.folder ?? '', url: mirrorUrl.trim() });
+		} catch (err) {
+			sourceStatus = { message: why(err), tone: 'error' };
+		} finally {
+			savingSource = false;
+		}
+	}
+
+	/** Save a source, then reload the source and the versions it offers */
+	async function applySource(body: {
+		source: ImportSourceKind;
+		folder: string;
+		url: string;
+	}): Promise<void> {
+		const s = await setImportSource(body);
+		source = s;
+		sourceChoice = s.source;
+		mirrorUrl = '';
+		sourceStatus = { message: tf('companion.source_saved', 'Saved.'), tone: 'ok' };
+		await loadAvailable();
+	}
+
+	async function toggleApproval(on: boolean): Promise<void> {
+		if (approving) return;
+		approving = true;
+		approvalStatus = { message: '', tone: 'neutral' };
+		try {
+			await setApproval(on);
+			requireApproval = on;
+			await loadApproval();
+		} catch (err) {
+			requireApproval = !on;
+			approvalStatus = { message: why(err), tone: 'error' };
+		} finally {
+			approving = false;
+		}
+	}
+
 	$effect(() => untrack(() => void load()));
 	$effect(() => onRefresh(() => void load()));
 
@@ -312,10 +503,141 @@
 								variant="primary"
 								busy={importing}
 								class="companion-import"
-								onclick={() => void runImport()}>{t('companion.sync_import')}</Button
+								onclick={() => void runImport()}>{importLabel}</Button
 							>
 							<FormStatus message={status.message} tone={status.tone} />
 						</div>
+
+						<Disclosure
+							title={tf('companion.options_title', 'Options')}
+							level={3}
+							class="companion-options-disc"
+						>
+							<div class="companion-options">
+								{#if optionsError}<FormStatus message={optionsError} tone="error" />{/if}
+
+								<div class="option">
+									<span class="option-label" id="companion-source-label"
+										>{tf('companion.source_label', 'Import source')}</span
+									>
+									<fieldset class="choices" disabled={savingSource}>
+										<legend class="sr-only">{tf('companion.source_label', 'Import source')}</legend>
+										<Radio
+											name="companion-source"
+											value="github"
+											label={tf('companion.source_github', 'GitHub')}
+											bind:group={sourceChoice}
+											onchange={() => void pickSource('github')}
+										/>
+										<Radio
+											name="companion-source"
+											value="folder"
+											label={tf('companion.source_folder', 'Server folder')}
+											bind:group={sourceChoice}
+											onchange={() => void pickSource('folder')}
+										/>
+										<Radio
+											name="companion-source"
+											value="https"
+											label={tf('companion.source_https', 'HTTPS mirror')}
+											bind:group={sourceChoice}
+											onchange={() => void pickSource('https')}
+										/>
+									</fieldset>
+
+									{#if sourceChoice === 'folder'}
+										<span class="option-field"
+											><ValueField
+												value={source?.path ?? ''}
+												label={tf('companion.source_folder_path', 'Folder to copy releases to')}
+												empty={tf('companion.source_folder_unset', 'No folder set')}
+											/></span
+										>
+										<p class="text-muted">
+											{tf(
+												'companion.source_folder_hint',
+												"Put a Companion release's files here as they are on GitHub: the manifest, its signature, SHA256SUMS and the packages."
+											)}
+										</p>
+									{:else if sourceChoice === 'https'}
+										{#if source?.url_set}
+											<p class="text-muted">
+												{tf('companion.source_mirror_host', 'Mirror: {host}', {
+													host: source.url_host ?? ''
+												})}
+											</p>
+										{/if}
+										<div class="form-actions">
+											<Input
+												type="url"
+												width="host"
+												placeholder="https://"
+												bind:value={mirrorUrl}
+												disabled={savingSource}
+												aria-label={tf('companion.source_mirror_url', 'HTTPS mirror address')}
+											/>
+											<Button busy={savingSource} disabled={!mirrorValid} onclick={() => void saveMirror()}
+												>{tf('companion.source_save', 'Save')}</Button
+											>
+										</div>
+									{/if}
+									<FormStatus message={sourceStatus.message} tone={sourceStatus.tone} />
+								</div>
+
+								<div class="option">
+									<label class="option-label" for="companion-version"
+										>{tf('companion.version_label', 'Import version')}</label
+									>
+									<span class="option-field"
+										><Select
+											id="companion-version"
+											width="medium"
+											options={versionOptions}
+											bind:value={selectedTag}
+											disabled={!available.length}
+										/></span
+									>
+									{#if olderThanImported}
+										<FormStatus
+											message={tf(
+												'companion.older_than_imported',
+												'Older than a version you already imported. Computers that have a newer one keep it.'
+											)}
+											tone="neutral"
+										/>
+									{/if}
+								</div>
+
+								<div class="option">
+									<Switch
+										label={tf('companion.approval_label', 'Require approval before rollout')}
+										bind:checked={requireApproval}
+										disabled={approving}
+										onchange={(e) => void toggleApproval(e.currentTarget.checked)}
+									/>
+									{#if requireApproval}
+										<p class="text-muted">
+											{approvedTag
+												? tf('companion.approved_is', 'Approved: {version}', {
+														version: approvedVersion
+													})
+												: tf('companion.approved_none', 'Approved: none yet')}
+										</p>
+										{#if waiting}
+											<p class="companion-waiting">
+												{tf('companion.approval_waiting', '{version} waits for approval.', {
+													version: waiting.version || versionOf(waiting.tag)
+												})}
+												<a href="#companion-rollout"
+													>{tf('companion.approval_where', 'Approve it in the update groups below.')}</a
+												>
+											</p>
+										{/if}
+									{/if}
+									<FormStatus message={approvalStatus.message} tone={approvalStatus.tone} />
+								</div>
+							</div>
+						</Disclosure>
 					{/if}
 				</section>
 
@@ -409,7 +731,9 @@
 				{/if}
 
 				{#if canImport}
-					<CompanionRollout />
+					<div id="companion-rollout">
+						<CompanionRollout />
+					</div>
 				{/if}
 
 				<section class="section" aria-labelledby="companion-steps-title">
@@ -490,6 +814,44 @@
 	}
 	.branding-link {
 		margin: 0;
+	}
+	/* The import options: left-aligned rows under the Import action */
+	.companion-options {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		max-width: 880px;
+	}
+	.companion-options .option {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+	.companion-options .option-label {
+		font-weight: var(--strong);
+	}
+	.companion-options .choices {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		min-width: 0;
+	}
+	.companion-options .option-field {
+		display: flex;
+		min-width: 0;
+	}
+	.companion-options p {
+		margin: 0;
+	}
+	.companion-waiting {
+		margin: 0;
+	}
+	#companion-rollout {
+		scroll-margin-top: var(--space-5);
 	}
 	.portal-field {
 		display: flex;

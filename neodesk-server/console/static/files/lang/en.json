@@ -3078,7 +3078,7 @@
         "step4": "If your join mode asks for approval, approve the device under {page}. Then connect to it from the device list.",
         "steps_title": "Set up the Companion",
         "sync_empty": "None yet. The download page stays empty until you import a release.",
-        "sync_hint": "Import downloads the latest signed release of NeoDesk Companion from GitHub and checks its signature. After that, people can download the Companion from this server's download page.",
+        "sync_hint": "Import downloads the latest signed release of NeoDesk Companion and checks its signature. After that, people can download the Companion from this server's download page.",
         "sync_import": "Import latest release",
         "sync_imported": "Imported {{tag}}.",
         "sync_importing": "Downloading and checking the latest release…",
