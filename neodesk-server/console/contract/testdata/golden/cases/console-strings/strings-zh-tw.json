@@ -3616,6 +3616,8 @@
       "hide_board": "對我隱藏",
       "intune_script_hint": "請在 RustDesk 安裝程式完成後以系統管理員身分執行，例如作為 Intune 或 PSADT 步驟。它設定的值與部署字串相同。",
       "intune_script_title": "Windows 安裝指令碼",
+      "key_file_differs": "此安裝的各伺服器使用了不同的 .device_vault_key 檔案。請保留每個檔案的副本，然後將能開啟已儲存密碼的那個檔案放到所有伺服器上並重新啟動它們。",
+      "key_file_unreadable": "伺服器無法讀取金鑰檔案 .device_vault_key。請檢查該檔案及其權限，然後重新啟動伺服器。",
       "link_add": "新增連結",
       "link_invalid": "請輸入以 / 開頭的主控台位址或 http(s) 位址。",
       "link_label": "名稱",

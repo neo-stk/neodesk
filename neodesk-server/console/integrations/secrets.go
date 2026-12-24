@@ -5,13 +5,12 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
 	"path/filepath"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/keyfile"
 	"strings"
 )
 
@@ -55,44 +54,11 @@ func LoadBox(dir string) (*Box, error) {
 	if dir == "" {
 		dir = "."
 	}
-	path := filepath.Join(dir, KeyFileName)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		data, err = createKey(path)
-	}
+	key, err := keyfile.Load(filepath.Join(dir, KeyFileName))
 	if err != nil {
 		return nil, fmt.Errorf("integrations: key file: %w", err)
 	}
-	key, err := hex.DecodeString(strings.TrimSpace(string(data)))
-	if err != nil || len(key) != 32 {
-		return nil, fmt.Errorf("integrations: %s does not hold a 32-byte key in hex", path)
-	}
 	return BoxFromKey(key)
-}
-
-func createKey(path string) ([]byte, error) {
-	key := make([]byte, 32)
-	if _, err := io.ReadFull(rand.Reader, key); err != nil {
-		return nil, err
-	}
-	text := []byte(hex.EncodeToString(key) + "\n")
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if errors.Is(err, fs.ErrExist) {
-		return os.ReadFile(path)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if _, err := f.Write(text); err != nil {
-		f.Close()
-		_ = os.Remove(path)
-		return nil, err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
-		return nil, err
-	}
-	return text, nil
 }
 
 // BoxFromKey makes a box from a 32-byte key.

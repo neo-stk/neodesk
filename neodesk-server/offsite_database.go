@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
+	gosrvdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 func snapshotRecoverySQLite(ctx context.Context, source, dest string) error {
@@ -68,7 +69,7 @@ func copyRecoveryDatabase(ctx context.Context, dsn, data, keys string, postgres 
 			return err
 		}
 		dest := filepath.Join(data, recoveryPG)
-		if err := runRecoveryPG(ctx, dsn, "pg_dump", "--no-owner", "--no-acl", "--snapshot", id, "--file", dest); err != nil {
+		if err := runRecoveryPG(ctx, dsn, "pg_dump", "--no-owner", "--no-acl", "--exclude-table-data", "*."+gosrvdb.PrivateTable, "--snapshot", id, "--file", dest); err != nil {
 			return err
 		}
 		if err := os.Chmod(dest, 0o600); err != nil {

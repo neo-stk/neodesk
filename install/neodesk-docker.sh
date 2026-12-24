@@ -1467,7 +1467,7 @@ backup_volumes() {
     cp -p "$from/docker-compose.override.yml" "$dir/$name.docker-compose.override.yml" 2>/dev/null || true
     cp -p "$from/.env" "$dir/$name.env" 2>/dev/null || true
     if on_postgres && container_exists "$PG_CONTAINER"; then
-        compose exec -T postgres pg_dump -U neodesk neodesk 2>/dev/null | gzip > "$dir/$name.postgres.sql.gz" \
+        compose exec -T postgres pg_dump --exclude-table-data '*.server_private' -U neodesk neodesk 2>/dev/null | gzip > "$dir/$name.postgres.sql.gz" \
             || warn "The PostgreSQL dump failed; the volume backup is there."
     fi
     chmod 600 "$dir/$name".* 2>/dev/null || true

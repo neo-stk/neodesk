@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -65,16 +66,19 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 		opened, err := s.openTelemetryEnvelope(deviceID, envelopeRaw)
 		if err != nil {
 			sealedRejections.rejected("secure HTTP", deviceID, err)
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "secure_envelope_rejected"})
+			answer := map[string]any{"error": "secure_envelope_rejected"}
+			if errors.Is(err, errTelemetryKeyUnknown) {
+				answer[telemetryKeyUnknownField] = true
+			}
+			writeJSON(w, http.StatusUnauthorized, answer)
 			return
 		}
-		if opened == nil || opened.ResponsePublicKey == nil {
+		if opened == nil || opened.Reply == nil {
 			log.Printf("[api] secure HTTP envelope rejected for %s: response key missing", deviceID)
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "secure_envelope_rejected"})
 			return
 		}
 		sealedRejections.opened("secure HTTP", deviceID)
-		s.rememberSecureClientKey(deviceID, opened.ResponsePublicKey)
 		r.Body = io.NopCloser(bytes.NewReader(opened.Payload))
 
 		capture := &secureHTTPResponseWriter{header: make(http.Header)}
@@ -89,7 +93,7 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 			"content_type":   capture.header.Get("Content-Type"),
 			"body":           base64.StdEncoding.EncodeToString(capture.body.Bytes()),
 		}
-		envelope, err := s.sealTelemetryResponse(deviceID, payload, *opened.ResponsePublicKey)
+		envelope, err := s.sealTelemetryResponse(deviceID, payload, *opened.Reply)
 		if err != nil {
 			http.Error(w, "secure response unavailable", http.StatusServiceUnavailable)
 			return

@@ -3618,6 +3618,8 @@
        "hide_board": "Für mich ausblenden",
        "intune_script_hint": "Führe es als Administrator aus, nachdem das RustDesk-Installationsprogramm fertig ist, zum Beispiel als Intune- oder PSADT-Schritt. Es setzt dieselben Werte wie der Deploy-String.",
        "intune_script_title": "Windows-Installationsskript",
+       "key_file_differs": "Die Server dieser Installation haben verschiedene Dateien .device_vault_key. Hebe von jeder Datei eine Kopie auf, leg dann die, die deine gespeicherten Passwörter öffnet, auf alle Server und starte sie neu.",
+       "key_file_unreadable": "Der Server kann seine Schlüsseldatei .device_vault_key nicht lesen. Prüfe die Datei und ihre Rechte und starte den Server neu.",
        "link_add": "Link hinzufügen",
        "link_invalid": "Gib eine Konsolenadresse ein, die mit / beginnt, oder eine http(s)-Adresse.",
        "link_label": "Name",

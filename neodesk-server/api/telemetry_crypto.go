@@ -3,27 +3,26 @@ package api
 import (
 	"crypto/ed25519"
 	cryptoRand "crypto/rand"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
-	"golang.org/x/crypto/curve25519"
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
 )
 
 var telemetrySequenceMu sync.Mutex
 var telemetryLastSequence = make(map[string]uint64)
 
-const (
-	telemetryPrivateKeyConfig     = "telemetry_x25519_private"
-	telemetrySequenceConfigPrefix = "telemetry_seq_"
-)
+const telemetrySequenceConfigPrefix = "telemetry_seq_"
 
 type telemetryEnvelope struct {
 	Version            int    `json:"version"`
@@ -37,29 +36,31 @@ type telemetryEnvelope struct {
 	Signature          string `json:"signature"`
 }
 
+// errTelemetryKeyUnknown is the error for an envelope the device signed that
+// is sealed to a server key no longer in use, or never in use here.
+var errTelemetryKeyUnknown = errors.New("telemetry envelope names a server key that is not in use")
+
+// telemetryKeyUnknownField tells the app in the unsealed answer that the
+// server key it holds is gone, so it fetches the key again instead of sealing
+// to the old one until its hour is up. Nothing in the answer can be sealed
+// then, so an app must take it as a hint only: whoever sits in between can
+// add it, and gains a request for the signed key.
+const telemetryKeyUnknownField = "telemetry_key_unknown"
+
 type openedTelemetryEnvelope struct {
-	Payload           json.RawMessage
-	ResponsePublicKey *[32]byte
-	DevicePublicKey   []byte
+	Payload         json.RawMessage
+	Reply           *telemetryReply
+	DevicePublicKey []byte
 }
 
-func (s *Server) rememberSecureClientKey(deviceID string, key *[32]byte) {
-	if key == nil || deviceID == "" {
-		return
-	}
-	s.secureClientsMu.Lock()
-	s.secureClientKeys[deviceID] = *key
-	s.secureClientsMu.Unlock()
-}
-
-func (s *Server) secureClientKey(deviceID string) (*[32]byte, bool) {
-	s.secureClientsMu.RLock()
-	key, ok := s.secureClientKeys[deviceID]
-	s.secureClientsMu.RUnlock()
-	if !ok {
-		return nil, false
-	}
-	return &key, true
+// telemetryReply is how to seal the answer to a request.
+type telemetryReply struct {
+	// PublicKey is the app's key the answer is sealed to.
+	PublicKey [32]byte
+	// ServerKeyID is the server key the request was sealed to. The answer
+	// names it again: an app refuses an answer that names another key than
+	// the one it holds, also when the server has a newer one.
+	ServerKeyID string
 }
 
 func (s *Server) forgetSecureDeviceState(deviceID string) {
@@ -69,10 +70,6 @@ func (s *Server) forgetSecureDeviceState(deviceID string) {
 	telemetrySequenceMu.Lock()
 	delete(telemetryLastSequence, deviceID)
 	telemetrySequenceMu.Unlock()
-
-	s.secureClientsMu.Lock()
-	delete(s.secureClientKeys, deviceID)
-	s.secureClientsMu.Unlock()
 }
 
 // resetSecureDeviceState clears durable and in-memory state for a device ID
@@ -90,29 +87,51 @@ func (s *Server) resetSecureDeviceState(deviceID string) error {
 	return nil
 }
 
-func (s *Server) initializeTelemetryKeys() {
-	if encoded, err := s.db.GetConfig(telemetryPrivateKeyConfig); err == nil && encoded != "" {
-		if decoded, err := base64.StdEncoding.DecodeString(encoded); err == nil && len(decoded) == 32 {
-			copy(s.telemetryPrivate[:], decoded)
-			s.initializeTelemetryPublicKey()
-			return
-		}
+// openTelemetryKeys loads the keys for sealed heartbeats. Without the key file
+// of the device secrets they stay out of the database.
+func (s *Server) openTelemetryKeys() {
+	var sealer telemetrykeys.Sealer
+	if s.deviceVault != nil {
+		sealer = s.deviceVault
 	}
-	if _, err := cryptoRand.Read(s.telemetryPrivate[:]); err != nil {
-		return
+	ring, err := telemetrykeys.Open(s.db, sealer)
+	if err != nil {
+		log.Printf("[telemetry] heartbeat keys: %v (trying again every %s)", err, telemetrykeys.Tick)
 	}
-	if err := s.db.SetConfig(
-		telemetryPrivateKeyConfig,
-		base64.StdEncoding.EncodeToString(s.telemetryPrivate[:]),
-	); err != nil {
-		return
-	}
-	s.initializeTelemetryPublicKey()
+	s.telemetryKeys = ring
+	s.noteKeyFile(time.Now())
 }
 
-func (s *Server) initializeTelemetryPublicKey() {
-	curve25519.ScalarBaseMult(&s.telemetryPublic, &s.telemetryPrivate)
-	s.telemetryReady = true
+// startTelemetryKeyRotation renews the keys as they fall due, and says every
+// time which key file this server has.
+func (s *Server) startTelemetryKeyRotation() {
+	if s.telemetryKeys == nil {
+		return
+	}
+	s.telemetryKeysStop = make(chan struct{})
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		ticker := time.NewTicker(telemetrykeys.Tick)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-s.telemetryKeysStop:
+				return
+			case <-ticker.C:
+				if err := s.telemetryKeys.Refresh(); err != nil {
+					log.Printf("[telemetry] renewing the heartbeat keys: %v", err)
+				}
+				s.noteKeyFile(time.Now())
+			}
+		}
+	}()
+}
+
+func (s *Server) stopTelemetryKeyRotation() {
+	if s.telemetryKeysStop != nil {
+		s.telemetryKeysStopOnce.Do(func() { close(s.telemetryKeysStop) })
+	}
 }
 
 func telemetrySigningMessage(envelope telemetryEnvelope) []byte {
@@ -134,39 +153,21 @@ func telemetryKeySigningMessage(version int, keyID, publicKey string) []byte {
 	return []byte(fmt.Sprintf("%d|%s|%s", version, keyID, publicKey))
 }
 
-func (s *Server) telemetryKeyID() string {
-	sum := sha256.Sum256(s.telemetryPublic[:])
-	return hexPrefix(sum[:], 16)
-}
-
-func hexPrefix(data []byte, length int) string {
-	const hex = "0123456789abcdef"
-	if length > len(data)*2 {
-		length = len(data) * 2
-	}
-	result := make([]byte, length)
-	for i := 0; i < length; i++ {
-		value := data[i/2]
-		if i%2 == 0 {
-			result[i] = hex[value>>4]
-		} else {
-			result[i] = hex[value&0x0f]
-		}
-	}
-	return string(result)
-}
-
 func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage) (*openedTelemetryEnvelope, error) {
-	if !s.telemetryReady {
+	if s.telemetryKeys == nil {
 		return nil, fmt.Errorf("telemetry encryption is not initialized")
 	}
 	var envelope telemetryEnvelope
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return nil, fmt.Errorf("invalid telemetry envelope: %w", err)
 	}
-	if envelope.Version != 1 || envelope.DeviceID != deviceID ||
-		envelope.ServerKeyID != s.telemetryKeyID() {
+	if envelope.DeviceID != deviceID {
 		return nil, fmt.Errorf("telemetry envelope identity mismatch")
+	}
+	if envelope.Version != 1 {
+		// A newer format, from an app that still has the key of a newer
+		// server: this one's key tells it which format to use
+		return nil, fmt.Errorf("%w: envelope version %d", errTelemetryKeyUnknown, envelope.Version)
 	}
 	ephemeralBytes, err := base64.StdEncoding.DecodeString(envelope.EphemeralPublicKey)
 	if err != nil || len(ephemeralBytes) != 32 {
@@ -191,12 +192,17 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage) (*o
 		return nil, fmt.Errorf("telemetry signature verification failed")
 	}
 
+	serverKey, ok := s.telemetryKeys.Find(envelope.ServerKeyID)
+	if !ok {
+		return nil, errTelemetryKeyUnknown
+	}
+
 	var ephemeralPublic [32]byte
 	copy(ephemeralPublic[:], ephemeralBytes)
 	var nonce [24]byte
 	copy(nonce[:], nonceBytes)
 	var shared [32]byte
-	box.Precompute(&shared, &ephemeralPublic, &s.telemetryPrivate)
+	box.Precompute(&shared, &ephemeralPublic, &serverKey.Private)
 	plaintext, ok := secretbox.Open(nil, ciphertext, &nonce, &shared)
 	if !ok || len(plaintext) > telemetryMaxPayloadBytes {
 		return nil, fmt.Errorf("telemetry decryption failed")
@@ -223,25 +229,24 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage) (*o
 	if !json.Valid(plaintext) {
 		return nil, fmt.Errorf("decrypted telemetry is not JSON")
 	}
-	var responsePublicKey *[32]byte
+	var reply *telemetryReply
 	if envelope.ResponsePublicKey != "" {
 		responseBytes, err := base64.StdEncoding.DecodeString(envelope.ResponsePublicKey)
 		if err != nil || len(responseBytes) != 32 {
 			return nil, fmt.Errorf("invalid telemetry response key")
 		}
-		key := &[32]byte{}
-		copy(key[:], responseBytes)
-		responsePublicKey = key
+		reply = &telemetryReply{ServerKeyID: serverKey.ID}
+		copy(reply.PublicKey[:], responseBytes)
 	}
 	return &openedTelemetryEnvelope{
-		Payload:           json.RawMessage(plaintext),
-		ResponsePublicKey: responsePublicKey,
-		DevicePublicKey:   peer.PK,
+		Payload:         json.RawMessage(plaintext),
+		Reply:           reply,
+		DevicePublicKey: peer.PK,
 	}, nil
 }
 
-func (s *Server) sealTelemetryResponse(deviceID string, response any, clientPublicKey [32]byte) (map[string]any, error) {
-	if !s.telemetryReady || s.keyPair == nil {
+func (s *Server) sealTelemetryResponse(deviceID string, response any, reply telemetryReply) (map[string]any, error) {
+	if s.keyPair == nil {
 		return nil, fmt.Errorf("telemetry encryption is not initialized")
 	}
 	plaintext, err := json.Marshal(response)
@@ -253,7 +258,7 @@ func (s *Server) sealTelemetryResponse(deviceID string, response any, clientPubl
 		return nil, fmt.Errorf("generate telemetry response key: %w", err)
 	}
 	var shared [32]byte
-	box.Precompute(&shared, &clientPublicKey, ephemeralPrivate)
+	box.Precompute(&shared, &reply.PublicKey, ephemeralPrivate)
 	var nonce [24]byte
 	if _, err := cryptoRand.Read(nonce[:]); err != nil {
 		return nil, fmt.Errorf("generate telemetry response nonce: %w", err)
@@ -264,13 +269,13 @@ func (s *Server) sealTelemetryResponse(deviceID string, response any, clientPubl
 	ciphertextEncoded := base64.StdEncoding.EncodeToString(ciphertext)
 	sequence := uint64(time.Now().UnixNano())
 	signingMessage := fmt.Sprintf("1|%s|%d|%s|%s|%s|%s",
-		deviceID, sequence, s.telemetryKeyID(), ephemeralEncoded, nonceEncoded, ciphertextEncoded)
+		deviceID, sequence, reply.ServerKeyID, ephemeralEncoded, nonceEncoded, ciphertextEncoded)
 	signed := append(ed25519.Sign(s.keyPair.PrivateKey, []byte(signingMessage)), []byte(signingMessage)...)
 	return map[string]any{
 		"version":              1,
 		"device_id":            deviceID,
 		"sequence":             sequence,
-		"server_key_id":        s.telemetryKeyID(),
+		"server_key_id":        reply.ServerKeyID,
 		"ephemeral_public_key": ephemeralEncoded,
 		"nonce":                nonceEncoded,
 		"ciphertext":           ciphertextEncoded,
@@ -279,12 +284,17 @@ func (s *Server) sealTelemetryResponse(deviceID string, response any, clientPubl
 }
 
 func (s *Server) handleTelemetryKey(w http.ResponseWriter, _ *http.Request) {
-	if !s.telemetryReady {
+	var key telemetrykeys.Key
+	ok := false
+	if s.telemetryKeys != nil {
+		key, ok = s.telemetryKeys.Current()
+	}
+	if !ok {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "telemetry_key_unavailable"})
 		return
 	}
-	keyID := s.telemetryKeyID()
-	publicKey := base64.StdEncoding.EncodeToString(s.telemetryPublic[:])
+	keyID := key.ID
+	publicKey := base64.StdEncoding.EncodeToString(key.Public[:])
 	message := telemetryKeySigningMessage(1, keyID, publicKey)
 	signed := append(ed25519.Sign(s.keyPair.PrivateKey, message), message...)
 	writeJSON(w, http.StatusOK, map[string]any{

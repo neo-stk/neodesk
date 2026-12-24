@@ -3675,7 +3675,9 @@
     "widget_settings_title": "Cài đặt tiện ích",
     "widget_title": "Tiêu đề",
     "widget_title_hint": "Để trống để dùng tên riêng của tiện ích.",
-    "widget_width": "Chiều rộng"
+    "widget_width": "Chiều rộng",
+    "key_file_unreadable": "Máy chủ không đọc được tệp khóa .device_vault_key. Hãy kiểm tra tệp và quyền truy cập, rồi khởi động lại máy chủ.",
+    "key_file_differs": "Các máy chủ của bản cài đặt này có tệp .device_vault_key khác nhau. Hãy giữ một bản sao của từng tệp, đặt tệp mở được các mật khẩu đã lưu lên mọi máy chủ rồi khởi động lại chúng."
   },
   "dataguard": {
     "action": "Hành động",

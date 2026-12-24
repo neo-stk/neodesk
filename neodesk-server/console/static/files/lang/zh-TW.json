@@ -3669,7 +3669,9 @@
     "widget_settings_title": "小組件設定",
     "widget_title": "標題",
     "widget_title_hint": "留空則使用小組件本身的名稱。",
-    "widget_width": "寬度"
+    "widget_width": "寬度",
+    "key_file_unreadable": "伺服器無法讀取金鑰檔案 .device_vault_key。請檢查該檔案及其權限，然後重新啟動伺服器。",
+    "key_file_differs": "此安裝的各伺服器使用了不同的 .device_vault_key 檔案。請保留每個檔案的副本，然後將能開啟已儲存密碼的那個檔案放到所有伺服器上並重新啟動它們。"
   },
   "dataguard": {
     "action": "動作",
