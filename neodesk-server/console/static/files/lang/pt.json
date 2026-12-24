@@ -4050,7 +4050,9 @@
     "stalled_title": "Sem relatórios desde {when}",
     "stalled_rejected": "O computador está online, mas o servidor não consegue abrir os seus relatórios. Acontece quando foi reposto num estado anterior, por exemplo a partir de uma imagem. Elimina o dispositivo aqui e deixa-o aderir de novo.",
     "stalled_unsealed": "O computador está online, mas a app não conseguiu obter a chave deste servidor e só indica que está ligado. Verifica se um proxy à frente do servidor deixa passar /api/telemetry/key e reinicia o NeoDesk no computador.",
-    "stalled_missing": "O computador está online, mas não chega nenhum relatório. Alcança o servidor de ID, mas não a API do servidor. Verifica o servidor API nas suas definições e se nenhuma firewall bloqueia esse endereço."
+    "stalled_missing": "O computador está online, mas não chega nenhum relatório. Alcança o servidor de ID, mas não a API do servidor. Verifica o servidor API nas suas definições e se nenhuma firewall bloqueia esse endereço.",
+    "headless_outdated": "Mais antigo que a versão mais recente, {newest}.",
+    "headless_update": "Como atualizar"
   },
   "device_response": {
     "allow": "Permitir novas sessões",
@@ -4592,7 +4594,8 @@
     "unban_success": "Dispositivo desbanido com sucesso",
     "unban_title": "Desbanir dispositivo",
     "unblock_not_blocked": "Este computador não está bloqueado neste servidor.",
-    "username": "Nome de utilizador"
+    "username": "Nome de utilizador",
+    "filter_outdated": "Headless desatualizado"
   },
   "devices_add": {
     "invite_note": "Adicionar um computador cria uma ligação de convite e lista os convites ainda em aberto.",

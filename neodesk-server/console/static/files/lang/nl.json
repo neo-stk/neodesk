@@ -4050,7 +4050,9 @@
     "stalled_title": "Geen meldingen sinds {when}",
     "stalled_rejected": "De computer is online, maar de server kan zijn meldingen niet openen. Dat gebeurt als hij naar een eerdere toestand is teruggezet, bijvoorbeeld uit een image. Verwijder het apparaat hier en laat het opnieuw aanmelden.",
     "stalled_unsealed": "De computer is online, maar de app erop kon de sleutel van deze server niet ophalen en meldt alleen dat hij aan is. Controleer of een proxy voor de server /api/telemetry/key doorlaat en start NeoDesk op de computer opnieuw.",
-    "stalled_missing": "De computer is online, maar er komt geen melding aan. Hij bereikt de ID-server, maar niet de API van de server. Controleer de API-server in zijn instellingen en of geen firewall dat adres blokkeert."
+    "stalled_missing": "De computer is online, maar er komt geen melding aan. Hij bereikt de ID-server, maar niet de API van de server. Controleer de API-server in zijn instellingen en of geen firewall dat adres blokkeert.",
+    "headless_outdated": "Ouder dan de nieuwste versie, {newest}.",
+    "headless_update": "Zo werk je bij"
   },
   "device_response": {
     "allow": "Nieuwe sessies toestaan",
@@ -4592,7 +4594,8 @@
     "unban_success": "Verbanning succesvol opgeheven",
     "unban_title": "Verbanning opheffen",
     "unblock_not_blocked": "Deze computer is op deze server niet geblokkeerd.",
-    "username": "Gebruikersnaam"
+    "username": "Gebruikersnaam",
+    "filter_outdated": "Headless verouderd"
   },
   "devices_add": {
     "invite_note": "Computer toevoegen maakt een uitnodigingslink en toont de uitnodigingen die nog openstaan.",

@@ -4050,7 +4050,9 @@
     "stalled_title": "Sin informes desde {when}",
     "stalled_rejected": "El equipo está en línea, pero el servidor no puede abrir sus informes. Ocurre cuando se ha devuelto a un estado anterior, por ejemplo desde una imagen. Elimina el dispositivo aquí y deja que se una de nuevo.",
     "stalled_unsealed": "El equipo está en línea, pero su app no ha podido obtener la clave de este servidor y solo indica que está encendido. Comprueba que un proxy delante del servidor deje pasar /api/telemetry/key y reinicia NeoDesk en el equipo.",
-    "stalled_missing": "El equipo está en línea, pero no llega ningún informe. Llega al servidor de ID, pero no a la API del servidor. Comprueba el servidor API en sus ajustes y que ningún cortafuegos bloquee esa dirección."
+    "stalled_missing": "El equipo está en línea, pero no llega ningún informe. Llega al servidor de ID, pero no a la API del servidor. Comprueba el servidor API en sus ajustes y que ningún cortafuegos bloquee esa dirección.",
+    "headless_outdated": "Anterior a la versión más reciente, {newest}.",
+    "headless_update": "Cómo actualizar"
   },
   "device_response": {
     "allow": "Permitir sesiones nuevas",
@@ -4592,7 +4594,8 @@
     "unban_success": "Dispositivo desbloqueado correctamente",
     "unban_title": "Desbloquear dispositivo",
     "unblock_not_blocked": "Este equipo no está bloqueado en este servidor.",
-    "username": "Nombre de usuario"
+    "username": "Nombre de usuario",
+    "filter_outdated": "Headless desactualizado"
   },
   "devices_add": {
     "invite_note": "El botón de abajo crea un enlace de invitación y muestra las invitaciones que siguen abiertas.",

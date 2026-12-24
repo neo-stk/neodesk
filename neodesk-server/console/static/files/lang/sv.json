@@ -4056,7 +4056,9 @@
     "stalled_title": "Inga rapporter sedan {when}",
     "stalled_rejected": "Datorn är online, men servern kan inte öppna dess rapporter. Det händer när den har återställts till ett äldre läge, till exempel från en avbildning. Ta bort enheten här och låt den gå med igen.",
     "stalled_unsealed": "Datorn är online, men appen på den kunde inte hämta serverns nyckel och meddelar bara att den är på. Kontrollera att en proxy framför servern släpper igenom /api/telemetry/key och starta sedan om NeoDesk på datorn.",
-    "stalled_missing": "Datorn är online, men ingen rapport kommer fram. Den når ID-servern men inte serverns API. Kontrollera API-servern i dess inställningar och att ingen brandvägg blockerar adressen."
+    "stalled_missing": "Datorn är online, men ingen rapport kommer fram. Den når ID-servern men inte serverns API. Kontrollera API-servern i dess inställningar och att ingen brandvägg blockerar adressen.",
+    "headless_outdated": "Äldre än den senaste versionen, {newest}.",
+    "headless_update": "Så uppdaterar du"
   },
   "device_response": {
     "allow": "Tillåt nya sessioner",
@@ -4598,7 +4600,8 @@
     "unban_success": "Enheten avblockerades framgångsrikt",
     "unban_title": "Avaktivera enhet",
     "unblock_not_blocked": "Den här datorn är inte blockerad på den här servern.",
-    "username": "Användarnamn"
+    "username": "Användarnamn",
+    "filter_outdated": "Headless föråldrad"
   },
   "devices_add": {
     "invite_note": "Lägg till en dator skapar en inbjudningslänk och listar inbjudningarna som fortfarande är öppna.",

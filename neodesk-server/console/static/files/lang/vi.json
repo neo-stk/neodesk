@@ -4056,7 +4056,9 @@
     "stalled_title": "Không có báo cáo từ {when}",
     "stalled_rejected": "Máy tính đang trực tuyến, nhưng máy chủ không mở được báo cáo của nó. Điều này xảy ra khi máy được đưa về trạng thái cũ hơn, chẳng hạn từ một ảnh đĩa. Xóa thiết bị ở đây và để nó tham gia lại.",
     "stalled_unsealed": "Máy tính đang trực tuyến, nhưng ứng dụng trên đó không lấy được khóa của máy chủ này nên chỉ báo là máy đang bật. Kiểm tra xem proxy phía trước máy chủ có cho /api/telemetry/key đi qua không, rồi khởi động lại NeoDesk trên máy tính.",
-    "stalled_missing": "Máy tính đang trực tuyến, nhưng không có báo cáo nào đến. Nó tới được máy chủ ID nhưng không tới được API của máy chủ. Kiểm tra máy chủ API trong cài đặt của nó và xem tường lửa có chặn địa chỉ đó không."
+    "stalled_missing": "Máy tính đang trực tuyến, nhưng không có báo cáo nào đến. Nó tới được máy chủ ID nhưng không tới được API của máy chủ. Kiểm tra máy chủ API trong cài đặt của nó và xem tường lửa có chặn địa chỉ đó không.",
+    "headless_outdated": "Cũ hơn phiên bản mới nhất, {newest}.",
+    "headless_update": "Cách cập nhật"
   },
   "device_response": {
     "allow": "Cho phép phiên mới",
@@ -4598,7 +4600,8 @@
     "unban_success": "Đã mở khóa thiết bị thành công",
     "unban_title": "Bỏ cấm thiết bị",
     "unblock_not_blocked": "Máy tính này không bị chặn trên máy chủ này.",
-    "username": "Tên người dùng"
+    "username": "Tên người dùng",
+    "filter_outdated": "Headless lỗi thời"
   },
   "devices_add": {
     "invite_note": "Thêm máy tính tạo liên kết mời và liệt kê các lời mời còn mở.",

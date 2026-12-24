@@ -4056,7 +4056,9 @@
     "stalled_title": "Ingen rapporter siden {when}",
     "stalled_rejected": "Computeren er online, men serveren kan ikke åbne dens rapporter. Det sker, når den er sat tilbage til en ældre tilstand, for eksempel fra et diskbillede. Slet enheden her, og lad den tilmelde sig igen.",
     "stalled_unsealed": "Computeren er online, men appen på den kunne ikke hente serverens nøgle og melder kun, at den er tændt. Kontrollér, at en proxy foran serveren lader /api/telemetry/key passere, og genstart NeoDesk på computeren.",
-    "stalled_missing": "Computeren er online, men ingen rapport når frem. Den når ID-serveren, men ikke serverens API. Kontrollér API-serveren i dens indstillinger, og at ingen firewall blokerer adressen."
+    "stalled_missing": "Computeren er online, men ingen rapport når frem. Den når ID-serveren, men ikke serverens API. Kontrollér API-serveren i dens indstillinger, og at ingen firewall blokerer adressen.",
+    "headless_outdated": "Ældre end den nyeste version, {newest}.",
+    "headless_update": "Sådan opdaterer du"
   },
   "device_response": {
     "allow": "Tillad nye sessioner",
@@ -4598,7 +4600,8 @@
     "unban_success": "Enheden blev ophævet forbuddet",
     "unban_title": "Fjern udelukkelse af enhed",
     "unblock_not_blocked": "Denne computer er ikke blokeret på denne server.",
-    "username": "Brugernavn"
+    "username": "Brugernavn",
+    "filter_outdated": "Headless forældet"
   },
   "devices_add": {
     "invite_note": "Tilføj en computer laver et invitationslink og viser de invitationer, der stadig er åbne.",

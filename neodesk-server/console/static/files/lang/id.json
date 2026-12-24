@@ -4056,7 +4056,9 @@
     "stalled_title": "Tidak ada laporan sejak {when}",
     "stalled_rejected": "Komputer online, tetapi server tidak bisa membuka laporannya. Itu terjadi jika komputer dikembalikan ke keadaan lama, misalnya dari image. Hapus perangkat di sini dan biarkan bergabung lagi.",
     "stalled_unsealed": "Komputer online, tetapi aplikasinya tidak bisa mendapatkan kunci server ini dan hanya melapor bahwa komputer menyala. Periksa apakah proxy di depan server meneruskan /api/telemetry/key, lalu mulai ulang NeoDesk di komputer.",
-    "stalled_missing": "Komputer online, tetapi tidak ada laporan yang tiba. Komputer mencapai server ID, tetapi tidak API server. Periksa server API di setelannya dan pastikan tidak ada firewall yang memblokir alamat itu."
+    "stalled_missing": "Komputer online, tetapi tidak ada laporan yang tiba. Komputer mencapai server ID, tetapi tidak API server. Periksa server API di setelannya dan pastikan tidak ada firewall yang memblokir alamat itu.",
+    "headless_outdated": "Lebih lama dari versi terbaru, {newest}.",
+    "headless_update": "Cara memperbarui"
   },
   "device_response": {
     "allow": "Izinkan sesi baru",
@@ -4598,7 +4600,8 @@
     "unban_success": "Perangkat berhasil dibatalkan pemblokirannya",
     "unban_title": "Batalkan larangan Perangkat",
     "unblock_not_blocked": "Komputer ini tidak diblokir di server ini.",
-    "username": "Nama pengguna"
+    "username": "Nama pengguna",
+    "filter_outdated": "Headless usang"
   },
   "devices_add": {
     "invite_note": "Tambah komputer membuat tautan undangan dan menampilkan undangan yang masih terbuka.",

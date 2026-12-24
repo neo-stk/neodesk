@@ -4071,7 +4071,9 @@
     "stalled_title": "Žádná hlášení od {when}",
     "stalled_rejected": "Počítač je online, ale server nedokáže otevřít jeho hlášení. Stává se to, když byl vrácen do staršího stavu, například z obrazu disku. Smažte zde zařízení a nechte ho znovu připojit.",
     "stalled_unsealed": "Počítač je online, ale aplikace na něm nezískala klíč tohoto serveru a hlásí jen, že je zapnutý. Zkontrolujte, že proxy před serverem propouští /api/telemetry/key, a restartujte NeoDesk na počítači.",
-    "stalled_missing": "Počítač je online, ale žádné hlášení nepřichází. Dosáhne na ID server, ale ne na API serveru. Zkontrolujte API server v jeho nastavení a že tuto adresu neblokuje firewall."
+    "stalled_missing": "Počítač je online, ale žádné hlášení nepřichází. Dosáhne na ID server, ale ne na API serveru. Zkontrolujte API server v jeho nastavení a že tuto adresu neblokuje firewall.",
+    "headless_outdated": "Starší než nejnovější verze, {newest}.",
+    "headless_update": "Jak aktualizovat"
   },
   "device_response": {
     "allow": "Povolit nové relace",
@@ -4615,7 +4617,8 @@
     "unban_success": "Zařízení úspěšně odblokováno",
     "unban_title": "Odblokovat zařízení",
     "unblock_not_blocked": "Tento počítač není na tomto serveru zablokovaný.",
-    "username": "Uživatelské jméno"
+    "username": "Uživatelské jméno",
+    "filter_outdated": "Headless zastaralý"
   },
   "devices_add": {
     "invite_note": "Přidat počítač vytvoří odkaz s pozvánkou a vypíše pozvánky, které jsou ještě otevřené.",
