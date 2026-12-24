@@ -971,7 +971,15 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		}
 		// Each Companion installation registers without a shared bundle token.
 		// Operator approval issues a unique device_token per device.
-		if err := s.storePendingDevice(&req, clientIP); err != nil {
+		if err := s.storePendingDevice(&req, clientIP); errors.Is(err, errWaitingFull) {
+			// Not "rejected": the computer asks again by itself
+			w.Header().Set("Retry-After", "300")
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+				"error":   errWaitingFull.Error(),
+				"message": "Too many computers wait for approval on this server",
+			})
+			return
+		} else if err != nil {
 			resp := EnrollmentResponse{
 				Status:            "rejected",
 				DeviceID:          req.DeviceID,
@@ -2141,6 +2149,15 @@ func isCompanionEnrollment(req *EnrollmentRequest) bool {
 	return false
 }
 
+// defaultMaxWaitingDevices is how many computers can wait for approval at once.
+// Anyone who reaches the server can ask, and nothing ends the wait but a
+// decision. The signal server stops at the same number.
+const defaultMaxWaitingDevices = 1000
+
+// errWaitingFull refuses a new computer while that many wait. One that waits
+// already keeps its place.
+var errWaitingFull = errors.New("enrollment_queue_full")
+
 // storePendingDevice keeps the first identity submission immutable. Otherwise
 // a later unauthenticated retry could replace the public key used to recover a
 // token after operator approval. Empty display metadata from an earlier signal
@@ -2212,6 +2229,11 @@ func (s *Server) storePendingDevice(req *EnrollmentRequest, clientIP string) err
 		return s.db.SetConfig(pendingDevicePrefix+req.DeviceID, string(data))
 	}
 
+	if queued, err := s.db.ListConfigByPrefix(pendingDevicePrefix); err != nil {
+		return fmt.Errorf("count waiting computers: %w", err)
+	} else if len(queued) >= s.maxWaitingDevices {
+		return errWaitingFull
+	}
 	info := pendingDeviceInfo{
 		DeviceID:   req.DeviceID,
 		UUID:       req.UUID,
