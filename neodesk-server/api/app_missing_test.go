@@ -155,3 +155,76 @@ func TestAppMissingClearsAcrossServers(t *testing.T) {
 		t.Fatal("A skipped the new mark because of stale memory")
 	}
 }
+
+// A device that no longer lists root_channel_v1 has no service to govern the
+// mark, so the app's own heartbeat clears it.
+func TestAppMissingHeartbeatWithoutRootChannelClears(t *testing.T) {
+	srv, id, uuid, key, pub, priv := newConnectionModeFixture(t)
+	ask := func(raw json.RawMessage) map[string]any {
+		return openSealedHeartbeat(t, srv, postHeartbeat(t, srv, id, uuid, raw), priv)
+	}
+	service := newRootService(t, srv, id, key)
+	ask(service.seal(1, map[string]any{"app_missing": true}, pub)) // waiting
+	if err := service.decide("approve", service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	ask(service.seal(2, map[string]any{"app_missing": true}, pub))
+	if missing, _ := srv.appMissing(id); !missing {
+		t.Fatal("the service did not mark the app deleted")
+	}
+	// A heartbeat that lists no capabilities clears it.
+	postHeartbeat(t, srv, id, uuid, sealClientHeartbeat(t, srv, id, key, 1, map[string]any{"id": id}, pub))
+	if missing, _ := srv.appMissing(id); missing {
+		t.Fatal("a heartbeat without root_channel_v1 did not clear the mark")
+	}
+}
+
+// On a managed Mac, root's stand-in app sends the app's heartbeats while the
+// real app is gone. Such a heartbeat still lists root_channel_v1, so it must
+// not clear the mark: only the service's report does.
+func TestAppMissingHeartbeatWithRootChannelKeepsMark(t *testing.T) {
+	srv, id, uuid, key, pub, priv := newConnectionModeFixture(t)
+	ask := func(raw json.RawMessage) map[string]any {
+		return openSealedHeartbeat(t, srv, postHeartbeat(t, srv, id, uuid, raw), priv)
+	}
+	service := newRootService(t, srv, id, key)
+	ask(service.seal(1, map[string]any{"app_missing": true}, pub)) // waiting
+	if err := service.decide("approve", service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	ask(service.seal(2, map[string]any{"app_missing": true}, pub))
+	// A heartbeat that still lists root_channel_v1 leaves the mark alone.
+	postHeartbeat(t, srv, id, uuid, sealClientHeartbeat(t, srv, id, key, 1,
+		map[string]any{"id": id, "capabilities": []string{CapRootChannel}}, pub))
+	if missing, _ := srv.appMissing(id); !missing {
+		t.Fatal("a heartbeat with root_channel_v1 wrongly cleared the mark")
+	}
+	// The service's own report still clears it at once.
+	ask(service.seal(3, map[string]any{"app_missing": false}, pub))
+	if missing, _ := srv.appMissing(id); missing {
+		t.Fatal("the service's false report did not clear the mark")
+	}
+}
+
+// A repeated true report keeps the first time it was seen, so "Noticed ..."
+// does not start over.
+func TestAppMissingRepeatedReportKeepsTheTime(t *testing.T) {
+	srv, id, uuid, key, pub, priv := newConnectionModeFixture(t)
+	ask := func(raw json.RawMessage) map[string]any {
+		return openSealedHeartbeat(t, srv, postHeartbeat(t, srv, id, uuid, raw), priv)
+	}
+	service := newRootService(t, srv, id, key)
+	ask(service.seal(1, map[string]any{"app_missing": true}, pub)) // waiting
+	if err := service.decide("approve", service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	ask(service.seal(2, map[string]any{"app_missing": true}, pub))
+	_, since := srv.appMissing(id)
+	if since == "" {
+		t.Fatal("the first report did not set a time")
+	}
+	ask(service.seal(3, map[string]any{"app_missing": true}, pub))
+	if _, again := srv.appMissing(id); again != since {
+		t.Fatalf("a repeated true moved the time: %q then %q", since, again)
+	}
+}

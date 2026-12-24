@@ -148,9 +148,15 @@ the NeoDesk app is still on the computer. The app's own sealed heartbeat stops
 when the app is deleted, so the server can't tell a deleted app from one that
 is merely quiet; the service, which keeps running, says so here. `true` marks
 the device as app-deleted with the time it was first seen, shown on its page in
-the console; `false` clears the mark, as does the app's next sealed heartbeat.
-The field is taken only from an approved service, and omitting it changes
+the console; a repeated `true` keeps that first time. `false` clears the mark at
+once. The field is taken only from an approved service, and omitting it changes
 nothing.
+
+Where a service runs, only its report sets and clears the mark: a managed Mac's
+root runs a stand-in copy of the app that sends the app's normal heartbeats
+while the real app is gone, so a heartbeat clears the mark only from a device
+that no longer lists the `root_channel_v1` capability. While that capability is
+there, the heartbeat leaves the mark to the service.
 
 The server refuses with 401 when the envelope doesn't open, its payload
 names another id or service key, or it has no response key, and when it brings

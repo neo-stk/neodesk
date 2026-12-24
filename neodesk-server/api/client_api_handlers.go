@@ -23,6 +23,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -1247,9 +1248,16 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		reply = opened.Reply
 		verifiedDeviceKey = opened.DevicePublicKey
 		envelopeVerified = true
-		// The app itself signed this heartbeat, so it is no longer gone
-		// from the computer: drop any "app deleted" mark its service left.
-		s.clearAppMissingOnHeartbeat(deviceID)
+		// The app itself signed this heartbeat, so it is no longer gone from
+		// the computer. On a managed Mac, though, root runs a stand-in copy
+		// of the app that sends these same heartbeats while the real app is
+		// gone, so clearing here would fight the service and make "Noticed
+		// ..." start over every few minutes. So the heartbeat clears the mark
+		// only on a device that no longer has a root service (it doesn't list
+		// root_channel_v1); where a service runs, only its own report does.
+		if !slices.Contains(body.Capabilities, CapRootChannel) {
+			s.clearAppMissingOnHeartbeat(deviceID)
+		}
 		if body.CompanionUpdateCheck {
 			s.answerCompanionUpdateCheck(w, r, deviceID, body, opened)
 			return
