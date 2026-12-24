@@ -4698,6 +4698,8 @@
        "unusable": "Dieser Link funktioniert nicht mehr. Er wurde benutzt, ist abgelaufen, oder die Änderung wurde abgebrochen. Ändere die Adresse unter Dein Konto erneut, um einen neuen Link zu bekommen."
       },
       "errors": {
+       "audit_devices_unknown": "Deine Geräte konnten nicht gelesen werden, deshalb werden keine Einträge angezeigt. Versuch es noch einmal.",
+       "audit_verify_limited": "Nur ein Konto, das alle Geräte sieht, kann das ganze Protokoll prüfen.",
        "ban_failed": "Gerät konnte nicht gesperrt werden",
        "bulk_delete_failed": "Geräte konnten nicht gelöscht werden",
        "change_id_failed": "Geräte-ID konnte nicht geändert werden",
@@ -9214,6 +9216,7 @@
        "hardening_single_session": "Grenze für Konsolensitzungen pro Konto",
        "hardening_single_session_desc": "Eine neue Anmeldung an der Konsole beendet die am längsten ungenutzten Sitzungen über die Grenze pro Konto hinaus (derzeit {limit}; einzustellen unter Einstellungen, Anmeldung, oder mit SESSION_MAX_PER_USER) und speichert Adresse und Browser für das Audit-Protokoll.",
        "hardening_unlimited": "keine Grenze",
+       "limited_note": "Hier stehen nur Einträge zu deinen Geräten und deinem Konto. Einträge aus der Zeit vor dem Update sehen nur Konten, die alle Geräte sehen.",
        "no_checks": "Es konnten keine Prüfungen laufen. Der NeoDesk-Server ist eventuell nicht erreichbar.",
        "no_events": "Keine Server-Ereignisse.",
        "no_hardening": "Keine Härtungsmaßnahmen.",
