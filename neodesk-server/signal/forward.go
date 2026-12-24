@@ -195,6 +195,9 @@ func (s *Server) ServeForwardedUDP(nodeID string, ch PacketChannel) {
 		if err != nil {
 			return
 		}
+		if s.answerPortAsk(data, from, func(answer []byte) { ch.WritePacket(from, answer) }) {
+			continue
+		}
 		key := normalizeAddrKey(from.String())
 		f := &s.fwd
 		f.mu.Lock()

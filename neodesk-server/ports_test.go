@@ -117,7 +117,7 @@ func TestConsoleClientAPILimitsTheAPIPort(t *testing.T) {
 	}{
 		{"Linux and Windows", map[string]string{}, true},
 		{"API_ENABLED=true", map[string]string{"API_ENABLED": "true"}, true},
-		{"Docker", map[string]string{"API_ENABLED": "false", "CONSOLE_PORT": "3375"}, false},
+		{"Docker", map[string]string{"API_ENABLED": "false", "CONSOLE_PORT": "3375"}, true},
 		{"no console", map[string]string{"CONSOLE_PORT": "0"}, false},
 	} {
 		env := c.env

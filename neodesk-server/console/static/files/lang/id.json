@@ -1344,7 +1344,10 @@
     "value_via_console": "konsol web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Peran organisasi diubah",
-    "action_security_detections_changed": "Ambang aktivitas tidak biasa diubah"
+    "action_security_detections_changed": "Ambang aktivitas tidak biasa diubah",
+    "action_device_service_key_approved": "Layanan latar belakang disetujui",
+    "action_device_service_key_refused": "Layanan latar belakang ditolak",
+    "action_device_service_key_withdrawn": "Persetujuan layanan latar belakang ditarik kembali"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",
@@ -5387,7 +5390,8 @@
     "terminal_desc": "Shell di server ini, sebagai akun yang disebutnya",
     "terminal_exited": "Shell berakhir (kode keluar {code}).",
     "terminal_label": "Shell di {name}",
-    "terminal_not_opened": "Perangkat tidak membuka terminal."
+    "terminal_not_opened": "Perangkat tidak membuka terminal.",
+    "add_update_text": "NeoDesk Headless tidak memperbarui dirinya sendiri. Untuk memperbaruinya, pasang paket yang lebih baru dengan cara yang sama. Server tetap memakai ID-nya dan tetap bergabung."
   },
   "help": {
     "panel": {
@@ -7897,6 +7901,18 @@
     "watermark_off": "Tanda air nonaktif",
     "watermark_on": "Tanda air aktif",
     "rules_docs": "Cara kerja aturan perekaman"
+  },
+  "service_key": {
+    "title": "Layanan latar belakang",
+    "waits": "Layanan latar belakang menunggu persetujuan. Sampai saat itu, tugas dengan hak administrator menunggu.",
+    "changed": "Permintaan ini menggantikan permintaan lain yang sedang menunggu.",
+    "replaces": "Layanan latar belakang Mac ini sudah disetujui dengan kunci lain. Menyetujui kunci ini akan menggantikannya.",
+    "withdraw": "Tarik kembali persetujuan",
+    "withdraw_effect": "Tugas dengan hak administrator di {device} lalu menunggu sampai Anda menyetujuinya lagi.",
+    "not_approved": "Sekarang ada kunci lain yang menunggu. Periksa sebelum menyetujuinya.",
+    "with_device": "Ini juga menyetujui layanan latar belakangnya, yang menjalankan tugas dengan hak administrator.",
+    "several_wait_one": "Layanan latar belakang {count} Mac menunggu persetujuan.",
+    "several_wait_other": "Layanan latar belakang {count} Mac menunggu persetujuan."
   },
   "registrations": {
     "allow_again": "Izinkan lagi",
@@ -12311,7 +12327,8 @@
     "username_optional_hint_empty": "Opsional. Biarkan kosong untuk memakai bagian alamat email sebelum @.",
     "username_placeholder": "Masukkan nama pengguna",
     "username_required": "Masukkan nama pengguna.",
-    "weak_password": "Kata sandi terlalu lemah"
+    "weak_password": "Kata sandi terlalu lemah",
+    "access_now_chosen_open": "Dengan visibilitas perangkat Terbuka, pengguna ini juga melihat semua perangkat di luar folder dan grup perangkat yang memiliki daftar akses. Terbatas membatasinya pada perangkat yang dipilih."
   },
   "ux35": {
     "open_menu": "Buka menu"

@@ -870,6 +870,10 @@ func (pg *PostgresDB) Migrate() error {
 		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS device_conn_id TEXT NOT NULL DEFAULT ''`,
 		// conn_ref: the attempt's reference (db.NewConnRef)
 		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS conn_ref TEXT NOT NULL DEFAULT ''`,
+		// a tunnel: where it leads and how many connections it carried, as
+		// the device reported it sealed; NULL when it said nothing
+		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS tunnel_target TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS tunnel_connections BIGINT DEFAULT NULL`,
 		// reported: a constant default (SessionReportedBefore), so adding
 		// it rewrites no row and holds the table only for the change of
 		// its definition; rows from before stay out of the feed's index
@@ -1927,6 +1931,8 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
 		{`DELETE FROM server_config WHERE key = $1`, []any{"telemetry_root_seq_" + newID}},
 		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"telemetry_root_seq_" + newID, "telemetry_root_seq_" + oldID}},
+		{`DELETE FROM server_config WHERE key = $1`, []any{"device_service_key_" + newID}},
+		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"device_service_key_" + newID, "device_service_key_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = $1`, []any{"pending_device_" + newID}},

@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.3.0 (Docker)
+#   NeoDesk Console Manager v4.3.2-dev.3 (Docker)
 #
 #   Installs, updates and removes NeoDesk on Docker: one container that
 #   runs the published image ghcr.io/neo-stk/neodesk (signal,
@@ -20,7 +20,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="4.3.0"
+VERSION="4.3.2-dev.3"
 # Where people ask for help: the NeoDesk Discord
 NEODESK_HELP_URL="https://discord.gg/nwERSawufr"
 # The console's host port when .env names none: 3375 since 3.6.0-rc.5
@@ -1468,7 +1468,7 @@ backup_volumes() {
     cp -p "$from/.env" "$dir/$name.env" 2>/dev/null || true
     if on_postgres && container_exists "$PG_CONTAINER"; then
         compose exec -T postgres pg_dump --exclude-table-data '*.server_private' -U neodesk neodesk 2>/dev/null | gzip > "$dir/$name.postgres.sql.gz" \
-            || warn "The PostgreSQL dump failed; the volume backup is there."
+            || { rm -f "$dir/$name.postgres.sql.gz"; warn "The PostgreSQL dump failed; the volume backup is there."; }
     fi
     chmod 600 "$dir/$name".* 2>/dev/null || true
     # The last KEEP_BACKUPS stay
@@ -1515,6 +1515,43 @@ restore_volumes() {
         -v "$DATA_VOLUME:/backup/rustdesk" -v "$(dirname "$1"):/in:ro" \
         "$(image_ref)" -c 'find /backup/neodesk /backup/console -mindepth 1 -delete && tar xzf "/in/$1" -C /backup' \
         sh "$(basename "$1")"
+}
+
+# dump_whole FILE: the PostgreSQL dump is there and complete to its last line
+dump_whole() {
+    [ -f "$1" ] && refuse_symlink "$1" || return 1
+    gzip -dc "$1" 2>/dev/null | tail -n 20 | grep 'PostgreSQL database dump complete' >/dev/null
+}
+
+# restore_postgres FILE: the database of the postgres service as the dump has
+# it, in one transaction: when a line of it fails, the database stays as it is
+restore_postgres() {
+    compose_quiet up -d postgres && wait_postgres || return 1
+    {
+        printf '%s\n' 'SET client_min_messages = warning;' "SET lock_timeout = '30s';" 'DROP SCHEMA public CASCADE;' \
+            'CREATE SCHEMA public AUTHORIZATION pg_database_owner;' 'GRANT USAGE ON SCHEMA public TO PUBLIC;' \
+            "COMMENT ON SCHEMA public IS 'standard public schema';"
+        gzip -dc "$1"
+    } | compose exec -T postgres psql -q -X -v ON_ERROR_STOP=1 --single-transaction -U neodesk neodesk >/dev/null
+}
+
+# restore_data FILE: the data as an update's backup FILE (backup_volumes) has
+# it, the PostgreSQL database first and then the volumes. The two belong
+# together (a recording is a row and a file), so without a whole dump, as with
+# a PostgreSQL server of your own, both stay as they are and it fails.
+restore_data() {
+    local dump="${1%.tar.gz}.postgres.sql.gz"
+    if on_postgres; then
+        if ! dump_whole "$dump"; then
+            warn "The backup has no dump of the PostgreSQL database, so the data stays as it is now."
+            return 1
+        fi
+        if ! restore_postgres "$dump"; then
+            warn "The PostgreSQL database could not be put back, so the data stays as it is now. Its dump: $dump"
+            return 1
+        fi
+    fi
+    restore_volumes "$1" || die "The files of the backup could not be put back." "The backup: $1"
 }
 
 #===============================================================================
@@ -2014,7 +2051,7 @@ do_update() {
     fi
     step "Putting the data of the backup back"
     compose stop -t 10 neodesk >/dev/null 2>&1 || true
-    restore_volumes "$backup" || true
+    ( restore_data "$backup" ) || true
     compose_quiet up -d --force-recreate neodesk || true
     if wait_healthy; then
         die "The update failed; NeoDesk runs again with the data from before the update." \
@@ -2731,7 +2768,7 @@ do_rollback() {
         die "Rollback metadata in $rdir is incomplete."
     fi
     if [ "$ASSUME_YES" != true ]; then
-        confirm "Go back to NeoDesk ${prev_v:-previous} and restore the pre-update backup?" \
+        confirm "Go back to NeoDesk ${prev_v:-previous} with the data from before the update? Changes since then are lost." \
             || die "Rollback cancelled."
     fi
 
@@ -2746,8 +2783,8 @@ do_rollback() {
     fi
 
     if [ -n "$backup_file" ] && [ -f "$backup_file" ] && refuse_symlink "$backup_file"; then
-        step "Restoring volumes from $backup_file"
-        restore_volumes "$backup_file"
+        step "Putting the data back from $backup_file"
+        restore_data "$backup_file" || true
     fi
 
     step "Starting previous NeoDesk image"
@@ -2843,7 +2880,7 @@ do_run_update_request() {
                 docker tag "$old_image" "$old_ref" 2>/dev/null || true
             fi
             compose stop -t 10 neodesk >/dev/null 2>&1 || true
-            restore_volumes "$backup" >/dev/null 2>&1 || true
+            ( restore_data "$backup" ) >/dev/null 2>&1 || true
             compose_quiet up -d --force-recreate neodesk || true
             wait_healthy >/dev/null 2>&1 || true
             rm -f "$dir/progress.json"

@@ -11,7 +11,8 @@
 #
 # Ports:
 #   3375  - Web console (5443 with HTTPS_ENABLED); 5000 up to 3.6.0-rc.4
-#   21121 - HTTP API (RustDesk client API + REST)
+#   21121 - HTTP API (client API; the whole API for this container and
+#           API_ALLOW_FROM)
 #   21122 - CDAP gateway (custom devices and agents)
 #   21115 - NAT type test
 #   21116 - Signal TCP/UDP
@@ -79,7 +80,7 @@ FROM alpine:3.22
 LABEL maintainer="neo-stk"
 LABEL description="NeoDesk — server and web console in one process"
 LABEL org.opencontainers.image.source="https://github.com/neo-stk/neodesk"
-LABEL version="4.3.0"
+LABEL version="4.3.2-dev.3"
 
 # Runtime packages (retry for transient DNS failures). sqlite stays for the
 # admin credential bootstrap, which counts users with the sqlite3 CLI.
@@ -116,7 +117,8 @@ COPY docker/show-admin-credentials.sh /usr/local/bin/neodesk-show-admin-credenti
 RUN chmod +x /ensure-app-user.sh /entrypoint.sh /docker/bootstrap-admin-credentials.sh /usr/local/bin/neodesk-show-admin-credentials /usr/local/bin/neodesk-healthcheck
 
 # The console on 3375 (DECISIONS A27, A250), the API on 21121. The console's own
-# client API listener stays off: the API serves RustDesk clients on 21121.
+# client API listener stays off: the API serves RustDesk clients on 21121,
+# and gives callers from outside only the client API.
 # NEODESK_SUPERVISOR: Docker's restart policy starts the process again
 # after it ends with status 3 (a restart, an update or a restore from the
 # panel, DECISIONS A30).

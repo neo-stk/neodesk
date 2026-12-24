@@ -81,7 +81,9 @@
  */
 
 import { formatNumber } from '#lib/i18n/format.ts';
+import { ApiError } from '#lib/api/client.ts';
 import * as devicesApi from '#lib/api/devices.ts';
+import * as serviceKeys from '#lib/api/service-keys.ts';
 import * as targetsApi from '#lib/api/remoteTargets.ts';
 import * as meshApi from '#lib/api/mesh.ts';
 import * as guestApi from '#lib/api/guest.ts';
@@ -724,6 +726,53 @@ export async function approveNewKey(d: DeviceLike): Promise<boolean> {
 	} catch (err) {
 		return fail(err, 'errors.server_error');
 	}
+}
+
+/** Lets a Mac's background service run tasks with administrator rights */
+export async function allowService(d: DeviceLike, key: { fingerprint: string }): Promise<boolean> {
+	if (!can('enrollment.approve')) return false;
+	try {
+		const left = await serviceKeys.approveServiceKeys([{ device_id: d.id, fingerprint: key.fingerprint }]);
+		if (left.length) toast.error(t('service_key.not_approved'));
+		devicesChanged(d.id);
+		return !left.length;
+	} catch (err) {
+		return fail(err, 'errors.server_error');
+	}
+}
+
+async function decideService(
+	d: DeviceLike,
+	verb: 'refuse' | 'withdraw',
+	key: { fingerprint: string }
+): Promise<boolean> {
+	try {
+		await serviceKeys.decideServiceKey(d.id, verb, key.fingerprint);
+		devicesChanged(d.id);
+		return true;
+	} catch (err) {
+		devicesChanged(d.id);
+		if (err instanceof ApiError && (err.status === 409 || err.status === 404)) {
+			toast.error(t('service_key.not_approved'));
+			return false;
+		}
+		return fail(err, 'errors.server_error');
+	}
+}
+
+export async function refuseService(d: DeviceLike, key: { fingerprint: string }): Promise<boolean> {
+	return can('enrollment.approve') && (await decideService(d, 'refuse', key));
+}
+
+/** Tasks with administrator rights wait from then on */
+export async function withdrawService(d: DeviceLike, key: { fingerprint: string }): Promise<boolean> {
+	if (!can('enrollment.approve')) return false;
+	const ok = await confirm({
+		title: t('service_key.withdraw'),
+		message: t('service_key.withdraw_effect', { device: deviceLabel(d) }),
+		confirmLabel: t('service_key.withdraw')
+	});
+	return ok && (await decideService(d, 'withdraw', key));
 }
 
 /**

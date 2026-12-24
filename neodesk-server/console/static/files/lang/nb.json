@@ -1344,7 +1344,10 @@
     "value_via_console": "nettkonsollen",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisasjonsrolle endret",
-    "action_security_detections_changed": "Terskler for uvanlig aktivitet endret"
+    "action_security_detections_changed": "Terskler for uvanlig aktivitet endret",
+    "action_device_service_key_approved": "Bakgrunnstjeneste godkjent",
+    "action_device_service_key_refused": "Bakgrunnstjeneste avvist",
+    "action_device_service_key_withdrawn": "Godkjenning av bakgrunnstjeneste trukket tilbake"
   },
   "auditforward": {
     "action_failed": "Det gikk ikke: {reason}",
@@ -5387,7 +5390,8 @@
     "terminal_desc": "Et skall på denne serveren, som kontoen den oppgir",
     "terminal_exited": "Skallet ble avsluttet (avslutningskode {code}).",
     "terminal_label": "Skall på {name}",
-    "terminal_not_opened": "Enheten åpnet ingen terminal."
+    "terminal_not_opened": "Enheten åpnet ingen terminal.",
+    "add_update_text": "NeoDesk Headless oppdaterer ikke seg selv. Installer den nyere pakken på samme måte for å oppdatere. Serveren beholder ID-en sin og forblir tilmeldt."
   },
   "help": {
     "panel": {
@@ -7897,6 +7901,18 @@
     "watermark_off": "Vannmerke av",
     "watermark_on": "Vannmerke på",
     "rules_docs": "Slik virker opptaksregler"
+  },
+  "service_key": {
+    "title": "Bakgrunnstjeneste",
+    "waits": "Bakgrunnstjenesten venter på godkjenning. Til da venter oppgaver med administratorrettigheter.",
+    "changed": "Denne forespørselen erstattet en annen som ventet.",
+    "replaces": "Bakgrunnstjenesten på denne Macen er allerede godkjent med en annen nøkkel. Hvis du godkjenner denne, erstatter den den gamle.",
+    "withdraw": "Trekk tilbake godkjenningen",
+    "withdraw_effect": "Oppgaver med administratorrettigheter på {device} venter da til du godkjenner den igjen.",
+    "not_approved": "Nå venter en annen nøkkel. Sjekk den før du godkjenner den.",
+    "with_device": "Dette godkjenner også bakgrunnstjenesten, som kjører oppgaver med administratorrettigheter.",
+    "several_wait_one": "Bakgrunnstjenesten på {count} Mac venter på godkjenning.",
+    "several_wait_other": "Bakgrunnstjenestene på {count} Mac-maskiner venter på godkjenning."
   },
   "registrations": {
     "allow_again": "Tillat igjen",
@@ -12311,7 +12327,8 @@
     "username_optional_hint_empty": "Valgfritt. La stå tomt for å bruke delen av e-postadressen før @.",
     "username_placeholder": "Skriv inn brukernavn",
     "username_required": "Skriv inn et brukernavn.",
-    "weak_password": "Passordet er for svakt"
+    "weak_password": "Passordet er for svakt",
+    "access_now_chosen_open": "Med enhetssynligheten Åpen ser denne brukeren også alle enheter utenfor mapper og enhetsgrupper med tilgangsliste. Begrenset holder brukeren til de valgte enhetene."
   },
   "ux35": {
     "open_menu": "Åpne meny"

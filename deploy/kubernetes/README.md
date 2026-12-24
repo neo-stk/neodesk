@@ -38,7 +38,8 @@ explains how the replicas share the work.
 Each pod serves `/metrics` on 21121 and the console's on 3375. They answer
 only callers with the bearer token `METRICS_TOKEN` from the Secret, an
 address in `METRICS_IP_ALLOWLIST`, or an API key with the metrics.view
-permission. To add the token to a Secret made without it:
+permission (on 21121 only from an address in `API_ALLOW_FROM`). To add the
+token to a Secret made without it:
 
 ```sh
 kubectl -n neodesk patch secret neodesk-secrets --type merge \

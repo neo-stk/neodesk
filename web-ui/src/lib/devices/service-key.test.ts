@@ -1,0 +1,9 @@
+import { expect, test } from 'vitest';
+import { doubts, pickedAtFirst } from './service-key.ts';
+
+test('one click approves only the keys that nobody has to look at first', () => {
+	const key = (device_id: string, more = {}) => ({ device_id, changed: false, replaces: false, ...more });
+	const keys = [key('1'), key('2', { changed: true }), key('3', { replaces: true }), key('4')];
+	expect([...pickedAtFirst(keys)]).toEqual(['1', '4']);
+	expect(keys.map(doubts)).toEqual([[], ['service_key.changed'], ['service_key.replaces'], []]);
+});

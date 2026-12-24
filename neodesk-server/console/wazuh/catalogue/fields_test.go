@@ -20,7 +20,7 @@ func TestOnlyTheFixedListIsNumbers(t *testing.T) {
 	}
 	sort.Strings(numbers)
 	want := []string{"neodesk.audit.seq", "neodesk.event.lost", "neodesk.event.suppressed", "neodesk.file.count", "neodesk.file.size", "neodesk.schema",
-		"neodesk.security.count", "neodesk.security.waiting_s", "neodesk.session.duration_s", "neodesk.task.attempt", "neodesk.task.device_count", "neodesk.task.exit_code", "neodesk.task.skipped_count"}
+		"neodesk.security.count", "neodesk.security.waiting_s", "neodesk.session.connections", "neodesk.session.duration_s", "neodesk.task.attempt", "neodesk.task.device_count", "neodesk.task.exit_code", "neodesk.task.skipped_count"}
 	if strings.Join(numbers, " ") != strings.Join(want, " ") {
 		t.Fatalf("numbers %v, want %v", numbers, want)
 	}

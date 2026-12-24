@@ -784,12 +784,14 @@ func cefEventDetails(ev Event, add func(string, string), custom func(string, str
 		if ip := net.ParseIP(cefDataValue(d["from_ip"])); ip != nil {
 			add("src", ip.String())
 		}
+		add("destinationServiceName", cefDataValue(d["target"]))
 		custom("cs5", "sessionKind", cefDataValue(d["kind"]))
 		custom("cs6", "relay", cefDataValue(d["relay"]))
 		custom("flexString1", "recordingId", cefDataValue(d["recording_id"]))
 		custom("flexString2", "unattended", cefDataValue(d["unattended"]))
 		if ev.Type == SessionEnded {
 			custom("cn1", "durationSeconds", cefDataValue(d["duration_seconds"]))
+			custom("cn2", "tunnelConnections", cefDataValue(d["connections"]))
 			add("reason", cefDataValue(d["reason"]))
 		}
 	case SessionFileTransfer, SessionAlarm, SessionRefused:

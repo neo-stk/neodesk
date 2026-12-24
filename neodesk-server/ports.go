@@ -106,12 +106,13 @@ func startDerivedClientPort(cfg *config.Config, getenv func(string) string) int 
 	return derivedClientPort(cfg, startListeners(cfg, ccfg, getenv))
 }
 
-// consoleClientAPI reports whether the console's client API port
-// (API_ENABLED, API_PORT) will run in this process, so outside callers
-// on the server's API port get what it answers (api.Server.LimitOutside).
+// consoleClientAPI reports whether the console will run in this process,
+// so outside callers on the server's API port get its client API
+// (api.Server.LimitOutside), also when the console has no port of its own
+// for it (API_ENABLED=false, as in Docker).
 // ccfg is nil when the console's configuration does not load.
 func consoleClientAPI(ccfg *consoleconfig.Config) bool {
-	return ccfg != nil && ccfg.Port != 0 && ccfg.APIEnabled
+	return ccfg != nil && ccfg.Port != 0
 }
 
 // startConsoleClientAPI is consoleClientAPI for this start.

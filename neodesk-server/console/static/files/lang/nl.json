@@ -1338,7 +1338,10 @@
     "value_via_console": "de webconsole",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisatierol gewijzigd",
-    "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd"
+    "action_security_detections_changed": "Drempels voor ongebruikelijke activiteit gewijzigd",
+    "action_device_service_key_approved": "Achtergronddienst goedgekeurd",
+    "action_device_service_key_refused": "Achtergronddienst afgewezen",
+    "action_device_service_key_withdrawn": "Goedkeuring van achtergronddienst ingetrokken"
   },
   "auditforward": {
     "action_failed": "Dat is niet gelukt: {reason}",
@@ -5381,7 +5384,8 @@
     "terminal_desc": "Een shell op deze server, als het account dat hij noemt",
     "terminal_exited": "De shell is gestopt (afsluitcode {code}).",
     "terminal_label": "Shell op {name}",
-    "terminal_not_opened": "Het apparaat heeft geen terminal geopend."
+    "terminal_not_opened": "Het apparaat heeft geen terminal geopend.",
+    "add_update_text": "NeoDesk Headless werkt zichzelf niet bij. Installeer het nieuwere pakket op dezelfde manier om het bij te werken. De server houdt zijn ID en blijft gekoppeld."
   },
   "help": {
     "panel": {
@@ -7891,6 +7895,18 @@
     "watermark_off": "Watermerk uit",
     "watermark_on": "Watermerk aan",
     "rules_docs": "Zo werken opnameregels"
+  },
+  "service_key": {
+    "title": "Achtergronddienst",
+    "waits": "De achtergronddienst wacht op goedkeuring. Tot die tijd wachten taken met beheerdersrechten.",
+    "changed": "Dit verzoek heeft een ander wachtend verzoek vervangen.",
+    "replaces": "De achtergronddienst van deze Mac is al goedgekeurd met een andere sleutel. Als je deze goedkeurt, vervangt die de andere.",
+    "withdraw": "Goedkeuring intrekken",
+    "withdraw_effect": "Taken met beheerdersrechten op {device} wachten dan tot je de dienst weer goedkeurt.",
+    "not_approved": "Er wacht nu een andere sleutel. Controleer die voordat je hem goedkeurt.",
+    "with_device": "Dit keurt ook de achtergronddienst goed, die taken met beheerdersrechten uitvoert.",
+    "several_wait_one": "De achtergronddienst van {count} Mac wacht op goedkeuring.",
+    "several_wait_other": "De achtergronddiensten van {count} Macs wachten op goedkeuring."
   },
   "registrations": {
     "allow_again": "Weer toestaan",
@@ -12305,7 +12321,8 @@
     "username_optional_hint_empty": "Optioneel. Leeg laten om het deel van het e-mailadres vóór de @ te gebruiken.",
     "username_placeholder": "Voer gebruikersnaam in",
     "username_required": "Voer een gebruikersnaam in.",
-    "weak_password": "Wachtwoord is te zwak"
+    "weak_password": "Wachtwoord is te zwak",
+    "access_now_chosen_open": "Met de zichtbaarheid van apparaten Open ziet deze gebruiker ook alle apparaten buiten mappen en apparaatgroepen met een toegangslijst. Beperkt houdt de gebruiker bij de gekozen apparaten."
   },
   "ux35": {
     "open_menu": "Menu openen"

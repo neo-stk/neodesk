@@ -1352,7 +1352,10 @@
     "value_via_console": "consola web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Rol în organizație modificat",
-    "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate"
+    "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate",
+    "action_device_service_key_approved": "Serviciu în fundal aprobat",
+    "action_device_service_key_refused": "Serviciu în fundal respins",
+    "action_device_service_key_withdrawn": "Aprobarea serviciului în fundal retrasă"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -5410,7 +5413,8 @@
     "terminal_desc": "Un shell pe acest server, cu contul pe care îl indică",
     "terminal_exited": "Shell-ul s-a încheiat (cod de ieșire {code}).",
     "terminal_label": "Shell pe {name}",
-    "terminal_not_opened": "Dispozitivul nu a deschis un terminal."
+    "terminal_not_opened": "Dispozitivul nu a deschis un terminal.",
+    "add_update_text": "NeoDesk Headless nu se actualizează singur. Pentru actualizare, instalați pachetul mai nou în același mod. Serverul își păstrează ID-ul și rămâne asociat."
   },
   "help": {
     "panel": {
@@ -7935,6 +7939,18 @@
     "watermark_off": "Filigran dezactivat",
     "watermark_on": "Filigran activat",
     "rules_docs": "Cum funcționează regulile de înregistrare"
+  },
+  "service_key": {
+    "title": "Serviciu în fundal",
+    "waits": "Serviciul în fundal așteaptă aprobarea. Până atunci, sarcinile cu drepturi de administrator așteaptă.",
+    "changed": "Această cerere a înlocuit alta care aștepta.",
+    "replaces": "Serviciul în fundal al acestui Mac este deja aprobat cu altă cheie. Dacă o aprobi pe aceasta, o înlocuiește.",
+    "withdraw": "Retrage aprobarea",
+    "withdraw_effect": "Sarcinile cu drepturi de administrator de pe {device} vor aștepta apoi până îl aprobi din nou.",
+    "not_approved": "Acum așteaptă altă cheie. Verific-o înainte de a o aproba.",
+    "with_device": "Aceasta aprobă și serviciul său în fundal, care rulează sarcini cu drepturi de administrator.",
+    "several_wait_one": "Serviciul în fundal al {count} Mac așteaptă aprobarea.",
+    "several_wait_other": "Serviciile în fundal ale {count} Mac-uri așteaptă aprobarea."
   },
   "registrations": {
     "allow_again": "Permiteți din nou",
@@ -12375,7 +12391,8 @@
     "username_optional_hint_empty": "Opțional. Lăsați gol pentru a folosi partea adresei de e-mail dinainte de @.",
     "username_placeholder": "Introduceți numele de utilizator",
     "username_required": "Introduceți un nume de utilizator.",
-    "weak_password": "Parola este prea slabă"
+    "weak_password": "Parola este prea slabă",
+    "access_now_chosen_open": "Cu vizibilitatea dispozitivelor Deschis, acest utilizator vede și toate dispozitivele din afara folderelor și grupurilor de dispozitive cu listă de acces. Restricționat îl limitează la dispozitivele alese."
   },
   "ux35": {
     "open_menu": "Deschide meniul"

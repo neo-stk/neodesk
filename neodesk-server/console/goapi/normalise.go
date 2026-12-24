@@ -140,6 +140,10 @@ func normalisePeer(peer any, now time.Time) *Object {
 	if req, ok := p("key_request").(*Object); ok {
 		out.Set("key_request", req)
 	}
+	// The key of a Mac's background service, approved or waiting
+	if key, ok := p("service_key").(*Object); ok {
+		out.Set("service_key", key)
+	}
 	// The block and isolation of a response action, only when set
 	if Truthy(p("response_blocked")) {
 		out.Set("response_blocked", true)

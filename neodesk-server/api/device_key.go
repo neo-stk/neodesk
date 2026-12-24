@@ -21,6 +21,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 
@@ -131,6 +132,9 @@ func (s *Server) handleApproveDeviceKey(w http.ResponseWriter, r *http.Request) 
 	id := strings.TrimSpace(r.PathValue("id"))
 	var body struct {
 		Actor string `json:"actor"`
+		// ServiceKey is the fingerprint of the background service's key
+		// that is approved with it
+		ServiceKey string `json:"service_key"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	s.onboardMu.Lock()
@@ -140,17 +144,26 @@ func (s *Server) handleApproveDeviceKey(w http.ResponseWriter, r *http.Request) 
 		onboardFail(w, http.StatusNotFound, "no_key_request")
 		return
 	}
+	if err := s.serviceKeyWithDevice(id, body.ServiceKey, req.PublicKey); err != nil {
+		onboardFail(w, http.StatusConflict, err.Error())
+		return
+	}
 	if err := s.replaceDeviceKey(id, req.PublicKey); err != nil {
 		onboardFail(w, http.StatusInternalServerError, "replace_failed")
 		return
 	}
 	_ = s.db.DeleteConfig(deviceKeyRequestPrefix + id)
 	s.noteTokenAdmission(tokenOf(r), id, admittedByKeyApproval)
-	if s.auditLog != nil {
-		actor := strings.TrimSpace(body.Actor)
-		if actor == "" {
-			actor = actorFromCtx(r)
+	actor := strings.TrimSpace(body.Actor)
+	if actor == "" {
+		actor = actorFromCtx(r)
+	}
+	if body.ServiceKey != "" {
+		if err := s.decideServiceKey(r, id, "approve", body.ServiceKey, actor); err != nil {
+			log.Printf("[API] the service's key of %s stays unapproved: %v", id, err)
 		}
+	}
+	if s.auditLog != nil {
 		raw, _ := base64.StdEncoding.DecodeString(req.PublicKey)
 		s.auditLog.Log("device_key_replaced", s.remoteIP(r), actor, map[string]string{
 			"device_id": id, "hostname": req.Hostname, "from_ip": req.IP, "fingerprint": keyFingerprint(raw),
@@ -187,6 +200,9 @@ func (s *Server) replaceDeviceKey(deviceID, key string) error {
 	}
 	if s.peers != nil {
 		s.peers.SetKeys(deviceID, nil, pk)
+	}
+	if err := s.dropServiceKey(deviceID, canonical); err != nil {
+		return err
 	}
 	// The signal server's note of the key it refused (signal: refuseKey)
 	_ = s.db.DeleteConfig(keyRefusedNote + deviceID)

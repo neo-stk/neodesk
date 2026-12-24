@@ -132,7 +132,12 @@
 			};
 			if (isGo) {
 				await plainly(
-					() => approveEnrollment(row.rowId, { ...body, sync_mode: v.sync_mode }),
+					() =>
+						approveEnrollment(row.rowId, {
+							...body,
+							sync_mode: v.sync_mode,
+							...(row.service_key ? { service_key: row.service_key } : {})
+						}),
 					'registrations.approve_failed'
 				);
 			} else if (!(await approveLanRequest(body))) return;
@@ -281,6 +286,10 @@
 		<div class="existing">
 			<Notice tone="warning" message={t('registrations.blocked_hint')} />
 		</div>
+	{/if}
+
+	{#if pending && row.service_key}
+		<p class="with-service">{t('service_key.with_device')}</p>
 	{/if}
 
 	{#if pending && canApprove && !blocked}
@@ -457,5 +466,8 @@
 	}
 	.add-row > :global(.form-input) {
 		flex: 0 1 auto;
+	}
+	.with-service {
+		margin: var(--space-4) 0 0;
 	}
 </style>

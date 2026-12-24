@@ -12,11 +12,15 @@ import (
 // while it still waits for its second factor.
 const pendingSecondFactorRole = "__2fa_pending__"
 
-// PermissionChecker answers whether a role holds a permission, with the role
-// overrides stored in the database, the way the API's requirePermission
-// answers it for a REST route.
+// PermissionChecker answers what an account may do on /control.ashx, the way
+// the API answers it for a REST route.
 type PermissionChecker interface {
+	// RoleHasPermission reports whether a role holds a permission, with the
+	// role overrides stored in the database.
 	RoleHasPermission(role, permission string) (bool, error)
+	// VisibleDevices returns which of the devices the account sees; nil
+	// means all of them.
+	VisibleDevices(username, role string, peerIDs []string) (map[string]bool, error)
 }
 
 // SetPermissionChecker attaches the permission check of /control.ashx.
@@ -80,4 +84,25 @@ func (g *Gateway) may(p controlPrincipal, permission string) bool {
 		return false
 	}
 	return ok
+}
+
+// sees reports whether p's device limits let it reach the device; no checker
+// or a failed lookup refuses.
+func (g *Gateway) sees(p controlPrincipal, peerID string) bool {
+	visible, ok := g.visibleTo(p, []string{peerID})
+	return ok && (visible == nil || visible[peerID])
+}
+
+// visibleTo returns which of the devices p sees, nil for all of them; false
+// when that can't be told.
+func (g *Gateway) visibleTo(p controlPrincipal, peerIDs []string) (map[string]bool, bool) {
+	if g.perms == nil {
+		return nil, false
+	}
+	visible, err := g.perms.VisibleDevices(p.user, p.role, peerIDs)
+	if err != nil {
+		log.Printf("[mesh] control: device limits of %q failed: %v", p.user, err)
+		return nil, false
+	}
+	return visible, true
 }

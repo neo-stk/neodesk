@@ -155,7 +155,7 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 	}
 	report := db.ConnectionReport{HostID: host, PeerID: sanitize(peerID, maxIDLen), Action: action, SessionID: sessionID,
 		ConnID: sessionIDText(member(body, "conn_id")), AuditRef: sanitize(or(member(body, "conn_audit_ref"), ""), 64),
-		PrimaryAuth: primaryAuth}
+		PrimaryAuth: primaryAuth, Kind: db.ReportedKindOf(int(connType))}
 	args, err := h.store.args(8,
 		jsbind.String(host),
 		jsbind.String(sanitize(hostUUID, maxIDLen)),

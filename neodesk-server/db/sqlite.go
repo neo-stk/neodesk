@@ -786,6 +786,10 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"peer_connection_sessions", "device_conn_id", `ALTER TABLE peer_connection_sessions ADD COLUMN device_conn_id TEXT NOT NULL DEFAULT ''`},
 		// conn_ref: the attempt's reference (db.NewConnRef)
 		{"peer_connection_sessions", "conn_ref", `ALTER TABLE peer_connection_sessions ADD COLUMN conn_ref TEXT NOT NULL DEFAULT ''`},
+		// a tunnel: where it leads and how many connections it carried, as
+		// the device reported it sealed; NULL when it said nothing
+		{"peer_connection_sessions", "tunnel_target", `ALTER TABLE peer_connection_sessions ADD COLUMN tunnel_target TEXT NOT NULL DEFAULT ''`},
+		{"peer_connection_sessions", "tunnel_connections", `ALTER TABLE peer_connection_sessions ADD COLUMN tunnel_connections INTEGER DEFAULT NULL`},
 		// reported: a constant default (SessionReportedBefore), so adding
 		// it rewrites no row; rows from before stay out of the feed's index
 		{"peer_connection_sessions", "reported", `ALTER TABLE peer_connection_sessions ADD COLUMN reported INTEGER NOT NULL DEFAULT 3`},
@@ -2158,6 +2162,8 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
 		{`DELETE FROM server_config WHERE key = ?`, []any{"telemetry_root_seq_" + newID}},
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"telemetry_root_seq_" + newID, "telemetry_root_seq_" + oldID}},
+		{`DELETE FROM server_config WHERE key = ?`, []any{"device_service_key_" + newID}},
+		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"device_service_key_" + newID, "device_service_key_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = ?`, []any{"pending_device_" + newID}},

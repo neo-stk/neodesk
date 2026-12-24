@@ -1164,6 +1164,11 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if peer == nil {
+		if isRootEnvelope(body.NeoDeskEnvelope) && s.pendingDevice(deviceID) {
+			// Its service's key can be approved along with the computer
+			s.answerRootChannel(w, deviceID, clientIP, body.NeoDeskEnvelope, func() bool { return false })
+			return
+		}
 		answer := map[string]any{"modified_at": s.clientBrandingModifiedAt()}
 		// A NeoDesk app learns that the server has no device under its
 		// ID (deleted in the console, or never added), so it asks its
@@ -1331,7 +1336,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// end-sessions action ends (response.go)
 	// Work of the device's root service goes over its own channel, and so
 	// does the state it applies (root_channel.go)
-	rootChannel := envelopeVerified && s.DeviceCapable(deviceID, CapRootChannel)
+	rootChannel := envelopeVerified && s.hasRootService(deviceID)
 	if envelopeVerified && !rootChannel {
 		s.noteResponseReport(deviceID, body.ResponseReport)
 	}

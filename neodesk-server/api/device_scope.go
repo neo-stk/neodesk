@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -158,6 +159,26 @@ func (s *Server) visibleSnapshotIDs(r *http.Request, snapshots []peer.Snapshot) 
 		}
 	}
 	return all, nil
+}
+
+// VisibleDevices returns which of the devices a server account sees, for the
+// MeshCentral gateway's /control.ashx; nil means all of them. A device
+// without a row is seen only by an account that sees every device.
+func (s *Server) VisibleDevices(username, role string, peerIDs []string) (map[string]bool, error) {
+	if s.panelStore == nil {
+		return nil, nil
+	}
+	peers := make([]*db.Peer, 0, len(peerIDs))
+	for _, id := range peerIDs {
+		p, err := s.db.GetPeer(id)
+		if err != nil {
+			return nil, fmt.Errorf("load device %s: %w", id, err)
+		}
+		peers = append(peers, p)
+	}
+	ctx := context.WithValue(context.Background(), ctxKeyUsername, username)
+	ctx = context.WithValue(ctx, ctxKeyRole, role)
+	return s.visiblePeerSet((&http.Request{}).WithContext(ctx), peers)
 }
 
 // scopedDevice runs handler only for a device in the caller's scope (see

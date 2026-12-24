@@ -198,12 +198,12 @@ newer takes a device token: `rustdesk --deploy --token <device token>`. See
 |------|----------|
 | 3375 | Web console (HTTP; 5000 up to 3.6.0-rc.4). On a Linux or Windows install it sends browsers to 5443. |
 | 5443 | Web console over HTTPS, on Linux and Windows installs |
-| 21114 | API for RustDesk clients whose API server field is empty. Other hosts get only the client API there; scripts on other hosts need their address in `API_ALLOW_FROM` |
+| 21114 | API for RustDesk clients whose API server field is empty. Other hosts get only the client API there; scripts on other hosts need an API token of the console, or their address in `API_ALLOW_FROM` |
 | 21115 | NAT type test |
 | 21116, TCP and UDP | ID server |
 | 21117 | Relay server |
 | 21118, 21119 | ID and relay server over WebSocket |
-| 21121 | API server for RustDesk clients |
+| 21121 | API server for RustDesk clients, with the same limit for other hosts |
 | 21122 | CDAP gateway for device agents |
 
 Open 21114 to 21117 and 21121 to the networks your devices connect from, and

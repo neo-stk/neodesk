@@ -94,13 +94,22 @@ test('the direct devices are saved as the list of rows', async () => {
 	expect((saved as { peer_ids?: string[] }).peer_ids).toEqual(['111222333', '444555666', '777888999']);
 });
 
-test('with something chosen it says what this user sees', () => {
+test('under Restricted it says that this user sees the chosen devices', async () => {
+	scope = 'restricted';
 	show();
 	expect(
-		screen.getByText(
+		await screen.findByText(
 			'This user sees the devices of the chosen user groups and folders, and the direct devices.'
 		)
 	).toBeTruthy();
+});
+
+test('under Open it says that this user also sees other devices', async () => {
+	show();
+	expect(
+		await screen.findByText(/With device visibility Open, this user also sees every device/)
+	).toBeTruthy();
+	expect(screen.queryByText(/^This user sees the devices of the chosen/)).toBeNull();
 });
 
 test('with nothing chosen and visibility Restricted it says the user sees no devices', async () => {

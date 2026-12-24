@@ -147,6 +147,8 @@ type Server struct {
 	// SECURITY (audit fix M-07, 2026-04-10): rate-limit public enrollment and
 	// branding endpoints to deter device-ID enumeration and config probing.
 	enrollmentLimiter *ratelimit.IPLimiter
+	// maxWaitingDevices caps the computers that wait for approval
+	maxWaitingDevices int
 	brandingLimiter   *ratelimit.IPLimiter
 	// Apps without the server's key send no sealed heartbeat and don't open the
 	// Devices tab, so the apps behind one address have a budget for it that the
@@ -298,6 +300,7 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		heartbeatLimiter:       ratelimit.NewWindowCounter(heartbeatsPerAddress, time.Minute),
 		heartbeatDeviceLimiter: ratelimit.NewWindowCounter(heartbeatsPerDevice, time.Minute),
 		heartbeatDropLog:       make(map[string]time.Time),
+		maxWaitingDevices:      defaultMaxWaitingDevices,
 		enrollmentLimiter:      ratelimit.NewIPLimiter(20, 1*time.Minute, 5*time.Minute), // M-07: 20/min per IP, 5-min block
 		brandingLimiter:        ratelimit.NewIPLimiter(60, 1*time.Minute, 5*time.Minute), // M-07: 60/min per IP
 		telemetryKeyLimiter:    ratelimit.NewIPLimiter(telemetryKeysPerAddress, time.Minute, 5*time.Minute),
@@ -1644,6 +1647,9 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		// KeyRequest is a new key the device brought to an invite,
 		// which an administrator approves (device_key.go)
 		KeyRequest map[string]any `json:"key_request,omitempty"`
+		// ServiceKey is the key of a Mac's background service, approved or
+		// waiting for it (service_key.go)
+		ServiceKey map[string]any `json:"service_key,omitempty"`
 		// OrgID is the device's organization, as the list has it; the
 		// console's recording rules read it here
 		OrgID string `json:"org_id,omitempty"`
@@ -1686,6 +1692,7 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		Blocked:       blocked,
 		Paused:        !liveOnline && !keyRefused && blocked == "" && peerPaused(p),
 		KeyRequest:    s.keyRequestOf(p.ID),
+		ServiceKey:    s.serviceKeyView(p.ID),
 		OrgID:         orgID,
 
 		ResponseBlocked:    respBlocked,

@@ -350,3 +350,13 @@ func (s *Server) ClientAPIAddr() string {
 
 // ClientAPI is the client API port, nil when API_ENABLED is off.
 func (s *Server) ClientAPI() *listen.ClientAPI { return s.net.clientAPI }
+
+// ClientAPIHandler answers the client API as its port does, also when the
+// console has no such port (API_ENABLED off, as in Docker). It is nil only
+// without that port and without the server's API in this process.
+func (s *Server) ClientAPIHandler() http.Handler {
+	if s.net.pathAPI == nil {
+		return nil
+	}
+	return s.net.pathAPI.Handler()
+}

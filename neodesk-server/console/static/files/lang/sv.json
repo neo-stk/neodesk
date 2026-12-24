@@ -1344,7 +1344,10 @@
     "value_via_console": "webbkonsolen",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisationsroll ändrad",
-    "action_security_detections_changed": "Tröskelvärden för ovanlig aktivitet ändrade"
+    "action_security_detections_changed": "Tröskelvärden för ovanlig aktivitet ändrade",
+    "action_device_service_key_approved": "Bakgrundstjänst godkänd",
+    "action_device_service_key_refused": "Bakgrundstjänst avvisad",
+    "action_device_service_key_withdrawn": "Godkännande av bakgrundstjänst taget tillbaka"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",
@@ -5387,7 +5390,8 @@
     "terminal_desc": "Ett skal på den här servern, som det konto den anger",
     "terminal_exited": "Skalet avslutades (slutkod {code}).",
     "terminal_label": "Skal på {name}",
-    "terminal_not_opened": "Enheten öppnade ingen terminal."
+    "terminal_not_opened": "Enheten öppnade ingen terminal.",
+    "add_update_text": "NeoDesk Headless uppdaterar inte sig själv. Installera det nyare paketet på samma sätt för att uppdatera. Servern behåller sitt ID och förblir ansluten."
   },
   "help": {
     "panel": {
@@ -7897,6 +7901,18 @@
     "watermark_off": "Vattenstämpel av",
     "watermark_on": "Vattenstämpel på",
     "rules_docs": "Så fungerar inspelningsregler"
+  },
+  "service_key": {
+    "title": "Bakgrundstjänst",
+    "waits": "Bakgrundstjänsten väntar på godkännande. Tills dess väntar uppgifter med administratörsrättigheter.",
+    "changed": "Den här begäran ersatte en annan som väntade.",
+    "replaces": "Bakgrundstjänsten på den här Macen är redan godkänd med en annan nyckel. Om du godkänner den här ersätter den den andra.",
+    "withdraw": "Ta tillbaka godkännandet",
+    "withdraw_effect": "Uppgifter med administratörsrättigheter på {device} väntar sedan tills du godkänner den igen.",
+    "not_approved": "Nu väntar en annan nyckel. Kontrollera den innan du godkänner den.",
+    "with_device": "Det här godkänner även bakgrundstjänsten, som kör uppgifter med administratörsrättigheter.",
+    "several_wait_one": "Bakgrundstjänsten på {count} Mac väntar på godkännande.",
+    "several_wait_other": "Bakgrundstjänsterna på {count} Mac-datorer väntar på godkännande."
   },
   "registrations": {
     "allow_again": "Tillåt igen",
@@ -12311,7 +12327,8 @@
     "username_optional_hint_empty": "Valfritt. Lämna tomt för att använda delen av e-postadressen före @.",
     "username_placeholder": "Ange användarnamn",
     "username_required": "Ange ett användarnamn.",
-    "weak_password": "Lösenordet är för svagt"
+    "weak_password": "Lösenordet är för svagt",
+    "access_now_chosen_open": "Med enhetssynligheten Öppen ser den här användaren också alla enheter utanför mappar och enhetsgrupper med en åtkomstlista. Begränsad håller användaren till de valda enheterna."
   },
   "ux35": {
     "open_menu": "Öppna meny"

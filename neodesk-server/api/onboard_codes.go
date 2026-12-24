@@ -144,6 +144,8 @@ func (s *Server) onboardRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/onboard/devices/{id}", s.inProcessOnly(s.handleOnboardRemoveDevice))
 	mux.HandleFunc("GET /api/onboard/devices/{id}/key-request", s.inProcessOnly(s.handleDeviceKeyRequest))
 	mux.HandleFunc("POST /api/onboard/devices/{id}/key-request/approve", s.inProcessOnly(s.handleApproveDeviceKey))
+	mux.HandleFunc("POST /api/onboard/devices/{id}/service-key/{verb}", s.inProcessOnly(s.handleServiceKey))
+	mux.HandleFunc("GET /api/onboard/service-keys", s.inProcessOnly(s.handleServiceKeys))
 	mux.HandleFunc("POST /api/onboard/admissions", s.inProcessOnly(s.handleCompanionAdmissionCreate))
 	s.onboardSessionRoutes(mux)
 	s.onboardFeedbackRoutes(mux)

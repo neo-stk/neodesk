@@ -57,6 +57,8 @@
 | `data.neodesk.session.from_name` | Text | `keyword` | Name der Person oder des Geräts, von dem die Sitzung ausging. | `session.started`, `session.ended`, `session.file_transfer`, `quick_support.feedback`, `client.*` |
 | `data.neodesk.session.from_ip` | Text | `keyword` | IP-Adresse des Geräts, von dem die Sitzung ausging. | `session.*`, `client.*` |
 | `data.neodesk.session.duration_s` | Ganzzahl | `keyword` | Dauer der beendeten Sitzung in Sekunden. | `session.ended`, `client.session.ended` |
+| `data.neodesk.session.target` | Text | `keyword` | Wohin ein Tunnel (Art port_forward) aus Sicht des Geräts führt: Host und Port, etwa 127.0.0.1:3389. Alle Verbindungen der Sitzung gehen dorthin. | `session.started`, `session.ended`, `client.session.started` |
+| `data.neodesk.session.connections` | Ganzzahl | `keyword` | Wie viele Verbindungen ein Tunnel (Art port_forward) in der Sitzung übertragen hat. Steht im Ereignis zum Ende der Sitzung. | `session.ended`, `client.session.ended` |
 | `data.neodesk.session.recording_id` | Text | `keyword` | ID der Sitzungsaufzeichnung. | `session.started`, `session.ended` |
 | `data.neodesk.session.rating` | Text | `keyword` | Bewertung aus dem Quick-Support-Feedback als Text. | `quick_support.feedback` |
 | `data.neodesk.session.alarm` | Text | `keyword` | Was das Gerät erkannt oder abgelehnt hat, etwa ip_not_allowed. | `session.alarm` |

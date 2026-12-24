@@ -22,6 +22,7 @@
 		rfc3339
 	} from '#lib/integrations/wazuh/alerts.ts';
 	import { link } from '#lib/nav.ts';
+	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -149,7 +150,7 @@
 </script>
 
 {#if !allowed}
-	<States message={t('settings.page.admin_only')} />
+	<NoAccess />
 {:else}
 	<section class="section wazuh-alerts">
 		<header>

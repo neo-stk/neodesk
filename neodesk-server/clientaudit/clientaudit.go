@@ -371,7 +371,7 @@ func RecordID(nonce string) string {
 }
 
 // MaxHeld is the longest an app can have held a report back.
-const MaxHeld = 48 * time.Hour
+const MaxHeld = 7 * 24 * time.Hour
 
 // HeldFor is how long ago what the report says happened (age_seconds), which
 // an app sends with a report it held back. A report isn't refused for it: a

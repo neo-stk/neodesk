@@ -1338,7 +1338,10 @@
     "value_via_console": "網頁主控台",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "組織角色已變更",
-    "action_security_detections_changed": "異常活動閾值已變更"
+    "action_security_detections_changed": "異常活動閾值已變更",
+    "action_device_service_key_approved": "已批准背景服務",
+    "action_device_service_key_refused": "已拒絕背景服務",
+    "action_device_service_key_withdrawn": "已收回背景服務的批准"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -5381,7 +5384,8 @@
     "terminal_desc": "此伺服器上的 Shell,以其指定的帳戶執行",
     "terminal_exited": "Shell 已結束(結束代碼 {code})。",
     "terminal_label": "{name} 上的 Shell",
-    "terminal_not_opened": "裝置沒有開啟終端機。"
+    "terminal_not_opened": "裝置沒有開啟終端機。",
+    "add_update_text": "NeoDesk Headless 不會自行更新。若要更新,請以相同方式安裝較新的套件。伺服器會保留其 ID 並維持已加入狀態。"
   },
   "help": {
     "panel": {
@@ -7895,6 +7899,18 @@
     "watermark_off": "浮水印關閉",
     "watermark_on": "浮水印開啟",
     "rules_docs": "錄製規則如何生效"
+  },
+  "service_key": {
+    "title": "背景服務",
+    "waits": "背景服務正在等待批准。在此之前，需要管理員權限的工作會一直等待。",
+    "changed": "此請求取代了另一個正在等待的請求。",
+    "replaces": "這台 Mac 的背景服務已使用另一個金鑰獲得批准。批准此金鑰會取代它。",
+    "withdraw": "收回批准",
+    "withdraw_effect": "之後，{device} 上需要管理員權限的工作會等待，直到你再次批准。",
+    "not_approved": "現在等待的是另一個金鑰。批准前請先核對。",
+    "with_device": "這也會批准其背景服務，該服務以管理員權限執行工作。",
+    "several_wait_one": "{count} 台 Mac 的背景服務正在等待批准。",
+    "several_wait_other": "{count} 台 Mac 的背景服務正在等待批准。"
   },
   "registrations": {
     "allow_again": "重新允許",
@@ -12309,7 +12325,8 @@
     "username_optional_hint_empty": "選填。留空則使用電子郵件地址中 @ 之前的部分。",
     "username_placeholder": "請輸入用戶名",
     "username_required": "請輸入使用者名稱。",
-    "weak_password": "密碼強度太弱"
+    "weak_password": "密碼強度太弱",
+    "access_now_chosen_open": "裝置可見度為「開放」時，此使用者還能看到所有不在具存取清單的資料夾或裝置群組中的裝置。「受限」則只讓其看到所選裝置。"
   },
   "ux35": {
     "open_menu": "開啟選單"

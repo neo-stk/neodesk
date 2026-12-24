@@ -207,3 +207,20 @@ func TestAScopeThatCannotBeReadShowsNothing(t *testing.T) {
 		}
 	}
 }
+
+// TestVisibleDevicesFollowTheScope: /control.ashx of the MeshCentral gateway
+// gets the same limits as the device routes.
+func TestVisibleDevicesFollowTheScope(t *testing.T) {
+	srv := scopedFixture(t)
+	if err := srv.db.CreateUser(&db.User{Username: "rv_op", PasswordHash: "x", Role: auth.RoleOperator}); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{"PEERAAA1", "PEERBBB2", "GONE"}
+	visible, err := srv.VisibleDevices("rv_op", auth.RoleOperator, ids)
+	if err != nil || len(visible) != 1 || !visible["PEERBBB2"] {
+		t.Errorf("limited operator sees %v (%v), want PEERBBB2 only", visible, err)
+	}
+	if visible, err := srv.VisibleDevices("rv_admin", auth.RoleGlobalAdmin, ids); err != nil || visible != nil {
+		t.Errorf("global admin sees %v (%v), want all (nil)", visible, err)
+	}
+}

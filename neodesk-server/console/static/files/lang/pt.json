@@ -1338,7 +1338,10 @@
     "value_via_console": "a consola web",
     "value_via_desktop": "o NeoDesk Desktop",
     "action_org_member_role_changed": "Função na organização alterada",
-    "action_security_detections_changed": "Limites de atividade incomum alterados"
+    "action_security_detections_changed": "Limites de atividade incomum alterados",
+    "action_device_service_key_approved": "Serviço em segundo plano aprovado",
+    "action_device_service_key_refused": "Serviço em segundo plano rejeitado",
+    "action_device_service_key_withdrawn": "Aprovação do serviço em segundo plano retirada"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",
@@ -5381,7 +5384,8 @@
     "terminal_desc": "Um shell neste servidor, com a conta que ele indica",
     "terminal_exited": "O shell terminou (código de saída {code}).",
     "terminal_label": "Shell em {name}",
-    "terminal_not_opened": "O dispositivo não abriu um terminal."
+    "terminal_not_opened": "O dispositivo não abriu um terminal.",
+    "add_update_text": "O NeoDesk Headless não se atualiza sozinho. Para atualizá-lo, instale o pacote mais novo da mesma forma. O servidor mantém seu ID e continua vinculado."
   },
   "help": {
     "panel": {
@@ -7891,6 +7895,18 @@
     "watermark_off": "Marca d'água desativada",
     "watermark_on": "Marca d'água ativada",
     "rules_docs": "Como funcionam as regras de gravação"
+  },
+  "service_key": {
+    "title": "Serviço em segundo plano",
+    "waits": "O serviço em segundo plano aguarda aprovação. Até lá, as tarefas com direitos de administrador ficam em espera.",
+    "changed": "Este pedido substituiu outro que estava à espera.",
+    "replaces": "O serviço em segundo plano deste Mac já está aprovado com outra chave. Aprovar esta substitui-a.",
+    "withdraw": "Retirar a aprovação",
+    "withdraw_effect": "As tarefas com direitos de administrador em {device} ficam então em espera até que o aprove novamente.",
+    "not_approved": "Agora há outra chave à espera. Verifique-a antes de a aprovar.",
+    "with_device": "Isto também aprova o serviço em segundo plano, que executa tarefas com direitos de administrador.",
+    "several_wait_one": "O serviço em segundo plano de {count} Mac aguarda aprovação.",
+    "several_wait_other": "Os serviços em segundo plano de {count} Macs aguardam aprovação."
   },
   "registrations": {
     "allow_again": "Permitir novamente",
@@ -12305,7 +12321,8 @@
     "username_optional_hint_empty": "Opcional. Deixe vazio para usar a parte do endereço de e-mail antes do @.",
     "username_placeholder": "Insira o nome de utilizador",
     "username_required": "Introduza um nome de utilizador.",
-    "weak_password": "A palavra-passe é demasiado fraca"
+    "weak_password": "A palavra-passe é demasiado fraca",
+    "access_now_chosen_open": "Com a visibilidade de dispositivos Aberto, este utilizador vê também todos os dispositivos fora de pastas e grupos de dispositivos com lista de acesso. Restrito limita-o aos dispositivos escolhidos."
   },
   "ux35": {
     "open_menu": "Abrir menu"

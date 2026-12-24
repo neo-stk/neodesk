@@ -1344,7 +1344,10 @@
     "value_via_console": "webkonsollen",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisationsrolle ændret",
-    "action_security_detections_changed": "Tærskler for usædvanlig aktivitet ændret"
+    "action_security_detections_changed": "Tærskler for usædvanlig aktivitet ændret",
+    "action_device_service_key_approved": "Baggrundstjeneste godkendt",
+    "action_device_service_key_refused": "Baggrundstjeneste afvist",
+    "action_device_service_key_withdrawn": "Godkendelse af baggrundstjeneste trukket tilbage"
   },
   "auditforward": {
     "action_failed": "Det lykkedes ikke: {reason}",
@@ -5387,7 +5390,8 @@
     "terminal_desc": "En shell på denne server, som den konto den angiver",
     "terminal_exited": "Shellen sluttede (afslutningskode {code}).",
     "terminal_label": "Shell på {name}",
-    "terminal_not_opened": "Enheden åbnede ikke en terminal."
+    "terminal_not_opened": "Enheden åbnede ikke en terminal.",
+    "add_update_text": "NeoDesk Headless opdaterer ikke sig selv. Installer den nyere pakke på samme måde for at opdatere. Serveren beholder sit ID og forbliver tilmeldt."
   },
   "help": {
     "panel": {
@@ -7897,6 +7901,18 @@
     "watermark_off": "Vandmærke fra",
     "watermark_on": "Vandmærke til",
     "rules_docs": "Sådan virker optagelsesregler"
+  },
+  "service_key": {
+    "title": "Baggrundstjeneste",
+    "waits": "Baggrundstjenesten venter på godkendelse. Indtil da venter opgaver med administratorrettigheder.",
+    "changed": "Denne anmodning erstattede en anden, der ventede.",
+    "replaces": "Baggrundstjenesten på denne Mac er allerede godkendt med en anden nøgle. Hvis du godkender denne, erstatter den den gamle.",
+    "withdraw": "Træk godkendelsen tilbage",
+    "withdraw_effect": "Opgaver med administratorrettigheder på {device} venter derefter, indtil du godkender den igen.",
+    "not_approved": "Nu venter en anden nøgle. Tjek den, før du godkender den.",
+    "with_device": "Det godkender også dens baggrundstjeneste, som kører opgaver med administratorrettigheder.",
+    "several_wait_one": "Baggrundstjenesten på {count} Mac venter på godkendelse.",
+    "several_wait_other": "Baggrundstjenesterne på {count} Mac-computere venter på godkendelse."
   },
   "registrations": {
     "allow_again": "Tillad igen",
@@ -12311,7 +12327,8 @@
     "username_optional_hint_empty": "Valgfrit. Lad feltet være tomt for at bruge delen af e-mailadressen før @.",
     "username_placeholder": "Indtast brugernavn",
     "username_required": "Angiv et brugernavn.",
-    "weak_password": "Adgangskoden er for svag"
+    "weak_password": "Adgangskoden er for svag",
+    "access_now_chosen_open": "Med enhedssynligheden Åben ser denne bruger også alle enheder uden for mapper og enhedsgrupper med en adgangsliste. Begrænset holder brugeren til de valgte enheder."
   },
   "ux35": {
     "open_menu": "Åbn menu"

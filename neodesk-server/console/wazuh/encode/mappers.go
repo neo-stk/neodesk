@@ -294,6 +294,10 @@ func session(e *event) error {
 	if err := e.count("neodesk.session.duration_s", 0, "duration_seconds"); err != nil {
 		return err
 	}
+	l.str("neodesk.session.target", e.text("target"))
+	if err := e.count("neodesk.session.connections", 0, "connections"); err != nil {
+		return err
+	}
 	l.str("neodesk.session.recording_id", e.text("recording_id"))
 	l.str("neodesk.event.reason", e.text("reason"))
 	e.actor(e.text("username"))

@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	consolemail "github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -505,12 +506,12 @@ func (h *handlers) approveKey(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusNotFound, onboard.ErrNoKeyRequest.Error())
 		return
 	}
-	actor := ""
-	if u := kit.User(r); u != nil {
-		actor = u.Username
-	}
-	if err := h.codes.ApproveKey(r.Context(), id, actor); errors.Is(err, onboard.ErrNoKeyRequest) {
+	serviceKey, _ := jsreq.Prop(jsreq.Body(r), "service_key").(string)
+	if err := h.codes.ApproveKey(r.Context(), id, strings.TrimSpace(serviceKey), actorOf(r)); errors.Is(err, onboard.ErrNoKeyRequest) {
 		fail(w, r, http.StatusNotFound, onboard.ErrNoKeyRequest.Error())
+		return
+	} else if errors.Is(err, onboard.ErrServiceKeyChanged) {
+		fail(w, r, http.StatusConflict, onboard.ErrServiceKeyChanged.Error())
 		return
 	} else if err != nil {
 		h.serverError(w, r, "Approve device key:", err)

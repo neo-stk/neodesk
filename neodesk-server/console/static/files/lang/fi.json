@@ -1344,7 +1344,10 @@
     "value_via_console": "verkkokonsoli",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisaatiorooli vaihdettu",
-    "action_security_detections_changed": "Epätavallisen toiminnan raja-arvot muutettu"
+    "action_security_detections_changed": "Epätavallisen toiminnan raja-arvot muutettu",
+    "action_device_service_key_approved": "Taustapalvelu hyväksytty",
+    "action_device_service_key_refused": "Taustapalvelu hylätty",
+    "action_device_service_key_withdrawn": "Taustapalvelun hyväksyntä peruttu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -5387,7 +5390,8 @@
     "terminal_desc": "Komentotulkki tällä palvelimella sen ilmoittamalla tilillä",
     "terminal_exited": "Komentotulkki päättyi (paluukoodi {code}).",
     "terminal_label": "Komentotulkki: {name}",
-    "terminal_not_opened": "Laite ei avannut päätettä."
+    "terminal_not_opened": "Laite ei avannut päätettä.",
+    "add_update_text": "NeoDesk Headless ei päivitä itseään. Päivitä asentamalla uudempi paketti samalla tavalla. Palvelin säilyttää tunnuksensa ja pysyy liitettynä."
   },
   "help": {
     "panel": {
@@ -7897,6 +7901,18 @@
     "watermark_off": "Vesileima pois",
     "watermark_on": "Vesileima päällä",
     "rules_docs": "Näin tallennussäännöt toimivat"
+  },
+  "service_key": {
+    "title": "Taustapalvelu",
+    "waits": "Taustapalvelu odottaa hyväksyntää. Siihen asti järjestelmänvalvojan oikeuksia vaativat tehtävät odottavat.",
+    "changed": "Tämä pyyntö korvasi toisen, joka odotti.",
+    "replaces": "Tämän Macin taustapalvelu on jo hyväksytty toisella avaimella. Jos hyväksyt tämän, se korvaa aiemman.",
+    "withdraw": "Peru hyväksyntä",
+    "withdraw_effect": "Järjestelmänvalvojan oikeuksia vaativat tehtävät laitteella {device} odottavat sitten, kunnes hyväksyt sen uudelleen.",
+    "not_approved": "Nyt odottaa toinen avain. Tarkista se ennen hyväksymistä.",
+    "with_device": "Tämä hyväksyy myös sen taustapalvelun, joka suorittaa tehtäviä järjestelmänvalvojan oikeuksin.",
+    "several_wait_one": "{count} Macin taustapalvelu odottaa hyväksyntää.",
+    "several_wait_other": "{count} Macin taustapalvelut odottavat hyväksyntää."
   },
   "registrations": {
     "allow_again": "Salli uudelleen",
@@ -12311,7 +12327,8 @@
     "username_optional_hint_empty": "Valinnainen. Jätä tyhjäksi, niin käytetään sähköpostiosoitteen @-merkkiä edeltävää osaa.",
     "username_placeholder": "Anna käyttäjänimi",
     "username_required": "Anna käyttäjänimi.",
-    "weak_password": "Salasana on liian heikko"
+    "weak_password": "Salasana on liian heikko",
+    "access_now_chosen_open": "Kun laitteiden näkyvyys on Avoin, tämä käyttäjä näkee myös kaikki laitteet, jotka eivät ole käyttöluettelollisessa kansiossa tai laiteryhmässä. Rajoitettu rajaa näkyvyyden valittuihin laitteisiin."
   },
   "ux35": {
     "open_menu": "Avaa valikko"

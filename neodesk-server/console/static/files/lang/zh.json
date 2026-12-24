@@ -1338,7 +1338,10 @@
     "value_via_console": "网页控制台",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "组织角色已更改",
-    "action_security_detections_changed": "异常活动阈值已更改"
+    "action_security_detections_changed": "异常活动阈值已更改",
+    "action_device_service_key_approved": "已批准后台服务",
+    "action_device_service_key_refused": "已拒绝后台服务",
+    "action_device_service_key_withdrawn": "已收回后台服务的批准"
   },
   "auditforward": {
     "action_failed": "操作失败：{reason}",
@@ -5381,7 +5384,8 @@
     "terminal_desc": "此服务器上的 Shell,以其指定的账户运行",
     "terminal_exited": "Shell 已结束(退出码 {code})。",
     "terminal_label": "{name} 上的 Shell",
-    "terminal_not_opened": "设备没有打开终端。"
+    "terminal_not_opened": "设备没有打开终端。",
+    "add_update_text": "NeoDesk Headless 不会自行更新。要更新,请用同样的方式安装较新的软件包。服务器会保留其 ID 并保持已加入状态。"
   },
   "help": {
     "panel": {
@@ -7891,6 +7895,18 @@
     "watermark_off": "水印关闭",
     "watermark_on": "水印开启",
     "rules_docs": "录制规则如何生效"
+  },
+  "service_key": {
+    "title": "后台服务",
+    "waits": "后台服务正在等待批准。在此之前，需要管理员权限的任务会一直等待。",
+    "changed": "此请求替换了另一个正在等待的请求。",
+    "replaces": "此 Mac 的后台服务已使用另一个密钥获得批准。批准此密钥会替换它。",
+    "withdraw": "收回批准",
+    "withdraw_effect": "之后，{device} 上需要管理员权限的任务会等待，直到你再次批准。",
+    "not_approved": "现在等待的是另一个密钥。批准前请先核对。",
+    "with_device": "这也会批准其后台服务，该服务以管理员权限运行任务。",
+    "several_wait_one": "{count} 台 Mac 的后台服务正在等待批准。",
+    "several_wait_other": "{count} 台 Mac 的后台服务正在等待批准。"
   },
   "registrations": {
     "allow_again": "重新允许",
@@ -12305,7 +12321,8 @@
     "username_optional_hint_empty": "可选。留空则使用电子邮件地址中 @ 之前的部分。",
     "username_placeholder": "请输入用户名",
     "username_required": "请输入用户名。",
-    "weak_password": "密码强度太弱"
+    "weak_password": "密码强度太弱",
+    "access_now_chosen_open": "设备可见性为“开放”时，此用户还能看到所有不在带访问列表的文件夹或设备组中的设备。“受限”则只让其看到所选设备。"
   },
   "ux35": {
     "open_menu": "打开菜单"

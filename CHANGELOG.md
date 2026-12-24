@@ -1,7 +1,29 @@
 ## [Unreleased]
 
+### Added
+- Two computers behind home routers can connect directly over UDP when **UDP hole punching** is on in the caller's app. Until now these sessions went over the relay. Tunnels follow with a later version of the apps (#1313).
+
 ### Changed
-- _(none yet)_
+- From the first release of 2027, versions are year, release and fix: `27.1.0` is the first release of 2027, `27.1.1` a fix for it.
+  The server and the apps of a release share the first two numbers.
+- The session events for webhooks, syslog and Wazuh say where a tunnel leads and, at its end, how many connections it carried, once the device's app reports it (#1290).
+- **Add devices**, **Servers** says that NeoDesk Headless doesn't update itself, and how to update it (#1335).
+
+---
+
+## [4.3.1] — 2026-12-24
+
+### Changed
+- In Docker and on Kubernetes, port 21121 gives other computers only the routes the apps and RustDesk clients need, as the Linux and Windows installs do on 21114. A script on another computer, or on the Docker host itself, that calls the whole API with an API key needs an API token of the console or its address in `API_ALLOW_FROM`. Metrics keep working with `METRICS_TOKEN` and `METRICS_IP_ALLOWLIST` (#1332).
+- Running a command over MeshCentral's control socket needs the terminal permission (`mesh.terminal`), which technicians and server admins don't have by default (#1325).
+- The server keeps the time of audit records that a computer sends up to 7 days late, 48 hours until now. It takes effect with a later version of the apps (#1309).
+
+### Fixed
+- MeshCentral's control socket keeps to the devices an account sees and checks the account again on every action (#1325).
+- Going back a version on Docker with `--postgres` restores the PostgreSQL database too, not only the files (#1320).
+- Connections between the same two computers that start at the same moment are recorded one by one, and very short ones are recorded too (#1327).
+- The user sheet says which other devices an account sees while device visibility is Open (#1319).
+- The Wazuh pages show the usual page for accounts without access (#1321).
 
 ---
 
@@ -1155,3 +1177,4 @@ Second release candidate, and the first as NeoDesk.
 [4.2.0]: https://github.com/neo-stk/neodesk/compare/v4.1.0...v4.2.0
 [4.2.1]: https://github.com/neo-stk/neodesk/compare/v4.2.0...v4.2.1
 [4.3.0]: https://github.com/neo-stk/neodesk/compare/v4.2.1...v4.3.0
+[4.3.1]: https://github.com/neo-stk/neodesk/compare/v4.3.0...v4.3.1

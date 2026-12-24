@@ -128,7 +128,7 @@ func forwardSessions(t *testing.T, s *Service) {
 
 func sessionFields(id, from, name, ip, user, transport, kind, relay, unattended, rec string) map[string]any {
 	return map[string]any{"session_id": id, "from_id": from, "from_name": name, "from_ip": ip, "username": user,
-		"transport": transport, "kind": kind, "relay": relay, "unattended": unattended, "recording_id": rec}
+		"transport": transport, "kind": kind, "relay": relay, "unattended": unattended, "target": "", "recording_id": rec}
 }
 
 func ended(m map[string]any, seconds int, reason string) map[string]any {
@@ -172,7 +172,7 @@ func TestDirectSessionsEndInEveryWay(t *testing.T) {
 		// the device binds the session to its connection 9, says a person
 		// clicked to let it in, then closes connection 9
 		report(t, gdb, db.AuditConnection{HostID: "111111111", Action: "new", SessionID: "77", ConnID: "9", AuditRef: refOf(t, sdb, bound)})
-		report(t, gdb, db.AuditConnection{HostID: "111111111", PeerID: "222222222", Action: "connect", SessionID: "77", ConnID: "9", PrimaryAuth: 1})
+		report(t, gdb, db.AuditConnection{HostID: "111111111", PeerID: "222222222", Action: "connect", SessionID: "77", ConnID: "9", ConnType: 1, PrimaryAuth: 1})
 		report(t, gdb, db.AuditConnection{HostID: "111111111", Action: "close", SessionID: "77", ConnID: "9"})
 		// an older client: no conn_audit_ref; the permanent password
 		report(t, gdb, db.AuditConnection{HostID: "777777777", PeerID: "222222222", Action: "connect", SessionID: "78", PrimaryAuth: 3})
@@ -194,7 +194,7 @@ func TestDirectSessionsEndInEveryWay(t *testing.T) {
 		at(t, sdb, older, 0, 5)
 		at(t, sdb, offline, 10, 130)
 		at(t, sdb, superseded, 20, 200)
-		at(t, sdb, relayed, 30, 3630)
+		at(t, sdb, relayed, -90, 3510)
 		at(t, sdb, next, 3500, -1)
 
 		forwardSessions(t, s)
@@ -280,7 +280,8 @@ func TestSessionsAreConnections(t *testing.T) {
 		if second == first {
 			t.Fatal("the second connection was merged into the first")
 		}
-		// a third device: a session of two seconds
+		// a third device: a session of two seconds the device says nothing of,
+		// so it waited SessionSettle for a report
 		short := startSession(t, gdb, &db.PeerConnectionSession{HostID: "888888888", PeerID: "222222222", Transport: "punch_hole", ConnKind: db.ConnKindOf(0)})
 		if err := gdb.EndPeerConnectionSessionByRelay("relay-late"); err != nil {
 			t.Fatal(err)
@@ -288,7 +289,7 @@ func TestSessionsAreConnections(t *testing.T) {
 		at(t, sdb, first, 0, 300)
 		at(t, sdb, second, 100, -1)
 		mustExec(t, sdb, `UPDATE peer_connection_sessions SET started_at = ?, ended_at = ? WHERE id = ?`,
-			sessionStamp(sdb, c.now().Add(-3*time.Second)), sessionStamp(sdb, c.now().Add(-time.Second)), short)
+			sessionStamp(sdb, c.now().Add(-SessionSettle-2*time.Second)), sessionStamp(sdb, c.now().Add(-SessionSettle)), short)
 		forwardSessions(t, s)
 
 		got := queued(t, sdb)
@@ -424,7 +425,7 @@ func TestTheSessionFeedReadsOnlyWhatWaits(t *testing.T) {
 		if sdb.IsPostgres() {
 			t.Skip("the plan is checked on SQLite")
 		}
-		rows, err := sdb.Query(context.Background(), `EXPLAIN QUERY PLAN `+sessionDueSQL, sessionStamp(sdb, base), sessionStamp(sdb, base), sessionBatch)
+		rows, err := sdb.Query(context.Background(), `EXPLAIN QUERY PLAN `+sessionDueSQL, sessionStamp(sdb, base), sessionStamp(sdb, base), sessionStamp(sdb, base), sessionStamp(sdb, base), sessionBatch)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -459,6 +460,131 @@ func sessionStamp(sdb *store.DB, t time.Time) any {
 		return t.UTC()
 	}
 	return t.UTC().Format(time.DateTime)
+}
+
+// TestConnectionsThatStartAtOnceAreSessionsOfTheirOwn: connections of the
+// same two computers that start at the same moment look like retries of one
+// attempt to signal. The device reports each, and each has its start and
+// its end.
+func TestConnectionsThatStartAtOnceAreSessionsOfTheirOwn(t *testing.T) {
+	const host, peer = "111111111", "222222222"
+	run := func(t *testing.T, sdb *store.DB, gdb db.Database, attempts []db.PeerConnectionSession, over []string, refs func(ids []string) []string) {
+		now := &clock{t: time.Now()}
+		s := newService(t, sdb, now, &audit{})
+		var ids []string
+		for _, a := range attempts {
+			a.HostID, a.PeerID = host, peer
+			ids = append(ids, startSession(t, gdb, &a))
+		}
+		// The feed looks before the device had time to report
+		forwardSessions(t, s)
+		if got := queued(t, sdb); len(got) != 0 {
+			t.Fatalf("queued %v before the device reported", keysOf(got))
+		}
+		reported := refs(ids)
+		for _, uuid := range over {
+			if err := gdb.EndPeerConnectionSessionByRelay(uuid); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i, ref := range reported {
+			conn := strconv.Itoa(10 + i)
+			report(t, gdb, db.AuditConnection{HostID: host, Action: "new", SessionID: "7", ConnID: conn, AuditRef: ref})
+			report(t, gdb, db.AuditConnection{HostID: host, PeerID: peer, Action: "connect", SessionID: "7", ConnID: conn, PrimaryAuth: 3})
+		}
+		for i := range reported {
+			report(t, gdb, db.AuditConnection{HostID: host, Action: "close", SessionID: "7", ConnID: strconv.Itoa(10 + i)})
+		}
+		now.add(SessionLate + SessionSettle)
+		forwardSessions(t, s)
+		starts, ends := 0, 0
+		for key, ev := range queued(t, sdb) {
+			switch {
+			case ev.Data["from_id"] != peer || ev.Data["unattended"] != "yes":
+				t.Errorf("%s: %v", key, ev.Data)
+			case ev.Type == SessionStarted:
+				starts++
+			case ev.Data["reason"] == "closed", ev.Data["reason"] == "relay_closed" && over != nil:
+				ends++
+			default:
+				t.Errorf("%s ended with %v", key, ev.Data["reason"])
+			}
+		}
+		if starts != len(reported) || ends != len(reported) {
+			t.Errorf("%d starts and %d ends for %d connections", starts, ends, len(reported))
+		}
+	}
+	punch := db.PeerConnectionSession{Transport: "punch_hole"}
+	relay := func(uuid string) db.PeerConnectionSession {
+		return db.PeerConnectionSession{Transport: "request_relay", RelayUUID: uuid}
+	}
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		// Every relay request goes to the device with its row's reference
+		run(t, sdb, gdb, []db.PeerConnectionSession{punch, punch, punch, relay("a"), relay("b"), relay("c")}, nil, func(ids []string) []string {
+			return []string{refOf(t, sdb, ids[4]), refOf(t, sdb, ids[3]), refOf(t, sdb, ids[5])}
+		})
+	})
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		// Over before the device's reports arrive
+		run(t, sdb, gdb, []db.PeerConnectionSession{relay("a"), relay("b")}, []string{"a", "b"}, func(ids []string) []string {
+			return []string{refOf(t, sdb, ids[0]), refOf(t, sdb, ids[1])}
+		})
+	})
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		// Direct: signal hands out the same reference twice
+		run(t, sdb, gdb, []db.PeerConnectionSession{punch, punch}, nil, func(ids []string) []string {
+			return []string{refOf(t, sdb, ids[0]), refOf(t, sdb, ids[1])}
+		})
+	})
+}
+
+// TestATunnelsEventsSayWhereItLeads: the start and the end of a tunnel name
+// its target, the end how many connections it carried. The end waits a
+// moment for the device's report when the relay closed first, and goes out
+// without the number when none comes.
+func TestATunnelsEventsSayWhereItLeads(t *testing.T) {
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		now := &clock{t: base.Add(time.Hour)}
+		s := newService(t, sdb, now, &audit{})
+		tunnel := func(host, relay string) string {
+			// the apps' relay request names no kind, the device's report does
+			id := startSession(t, gdb, &db.PeerConnectionSession{HostID: host, PeerID: "222222222",
+				Transport: "request_relay", RelayUUID: relay, ConnKind: db.ConnKindOf(0)})
+			report(t, gdb, db.AuditConnection{HostID: host, Action: "new", SessionID: "7", ConnID: "3", AuditRef: refOf(t, sdb, id)})
+			report(t, gdb, db.AuditConnection{HostID: host, PeerID: "222222222", Action: "connect", SessionID: "7", ConnID: "3",
+				ConnType: 2, PrimaryAuth: 3, TunnelTarget: "127.0.0.1:3389"})
+			if err := gdb.EndPeerConnectionSessionByRelay(relay); err != nil {
+				t.Fatal(err)
+			}
+			at(t, sdb, id, 3500, 3595)
+			return id
+		}
+		told, silent := tunnel("111111111", "relay-1"), tunnel("333333333", "relay-2")
+		data := func(id string) map[string]any {
+			d := sessionFields(id, "222222222", "", "", "", "request_relay", "port_forward", "", "yes", "")
+			d["target"] = "127.0.0.1:3389"
+			return d
+		}
+		forwardSessions(t, s)
+		got := queued(t, sdb)
+		wantData(t, got["session.started:"+told], data(told))
+		if len(got) != 2 {
+			t.Fatalf("queued %v, want the two starts: the ends wait for the device", keysOf(got))
+		}
+		connections := int64(12)
+		report(t, gdb, db.AuditConnection{HostID: "111111111", Action: "close", SessionID: "7", ConnID: "3", TunnelConnections: &connections})
+		forwardSessions(t, s)
+		got = queued(t, sdb)
+		want := ended(data(told), 95, "relay_closed")
+		want["connections"] = 12
+		wantData(t, got["session.ended:"+told], want)
+		if _, ok := got["session.ended:"+silent]; ok {
+			t.Error("the other end didn't wait")
+		}
+		now.add(SessionSettle)
+		forwardSessions(t, s)
+		wantData(t, queued(t, sdb)["session.ended:"+silent], ended(data(silent), 95, "relay_closed"))
+	})
 }
 
 // TestShellSessionsAreUnattended: a session to a device without a desktop

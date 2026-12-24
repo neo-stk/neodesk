@@ -44,6 +44,9 @@ type telemetryEnvelope struct {
 	// Channel is empty, or "root" for a request of the device's root service
 	// (root_channel.go). The signature covers it.
 	Channel string `json:"channel,omitempty"`
+	// ServiceKey is the key a request of the root service is signed with,
+	// its own (service_key.go)
+	ServiceKey string `json:"service_key,omitempty"`
 	// Format 2 has these in place of the two keys and the nonce
 	// (telemetry_hybrid.go)
 	KEMCiphertext string `json:"kem_ciphertext,omitempty"`
@@ -62,9 +65,12 @@ var errTelemetryKeyUnknown = errors.New("telemetry envelope names a server key t
 const telemetryKeyUnknownField = "telemetry_key_unknown"
 
 type openedTelemetryEnvelope struct {
-	Payload         json.RawMessage
-	Reply           *telemetryReply
+	Payload json.RawMessage
+	Reply   *telemetryReply
+	// DevicePublicKey signed the request: the device's key, or on the root
+	// channel the service's own
 	DevicePublicKey []byte
+	Sequence        uint64
 }
 
 // telemetryReply is how to seal the answer to a request.
@@ -189,7 +195,9 @@ func telemetryKeySigningMessage(version int, keyID, publicKey string) []byte {
 // openTelemetryEnvelope opens a heartbeat or API request the device sealed.
 // call is what it was sent as: its channel, which both formats are bound to,
 // and the rest, which format 2 is bound to. An envelope of another channel is
-// refused.
+// refused. On the root channel the signature proves only that the sender has
+// the key the envelope names, and the number isn't counted yet: whether that
+// key counts is for the caller to say (answerRootChannel).
 func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, call sealedCall) (*openedTelemetryEnvelope, error) {
 	if s.telemetryKeys == nil {
 		return nil, fmt.Errorf("telemetry encryption is not initialized")
@@ -224,9 +232,8 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 	if err != nil || len(signature) != ed25519.SignatureSize {
 		return nil, fmt.Errorf("invalid telemetry signature")
 	}
-	peer, err := s.db.GetPeer(deviceID)
-	if err != nil || peer == nil || len(peer.PK) != ed25519.PublicKeySize ||
-		!ed25519.Verify(ed25519.PublicKey(peer.PK), message, signature) {
+	signer, err := s.envelopeSigner(deviceID, envelope)
+	if err != nil || len(signer) != ed25519.PublicKeySize || !ed25519.Verify(ed25519.PublicKey(signer), message, signature) {
 		if envelope.Version == 2 {
 			// A proxy that changes the path or the Authorization header breaks
 			// the signature as well
@@ -267,33 +274,54 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 		if err := rootSequenceInTime(envelope.Sequence, time.Now()); err != nil {
 			return nil, err
 		}
+	} else if err := s.takeSequence(call.sequencePrefix()+deviceID, envelope.Sequence); err != nil {
+		// Last, when every field holds: what is refused uses up no number
+		return nil, err
 	}
-
-	// Last, when every field holds: what is refused uses up no number
-	telemetrySequenceMu.Lock()
-	sequenceKey := call.sequencePrefix() + deviceID
-	last := telemetryLastSequence[sequenceKey]
-	if stored, err := s.db.GetConfig(sequenceKey); err == nil {
-		if storedSequence, err := strconv.ParseUint(stored, 10, 64); err == nil && storedSequence > last {
-			last = storedSequence
-		}
-	}
-	if envelope.Sequence <= last {
-		telemetrySequenceMu.Unlock()
-		return nil, fmt.Errorf("telemetry replay rejected")
-	}
-	telemetryLastSequence[sequenceKey] = envelope.Sequence
-	if err := s.db.SetConfig(sequenceKey, strconv.FormatUint(envelope.Sequence, 10)); err != nil {
-		telemetrySequenceMu.Unlock()
-		return nil, fmt.Errorf("telemetry sequence persistence failed: %w", err)
-	}
-	telemetrySequenceMu.Unlock()
 
 	return &openedTelemetryEnvelope{
 		Payload:         json.RawMessage(plaintext),
 		Reply:           reply,
-		DevicePublicKey: peer.PK,
+		DevicePublicKey: signer,
+		Sequence:        envelope.Sequence,
 	}, nil
+}
+
+// envelopeSigner is the key an envelope has to be signed with: the device's,
+// or on the root channel the one it names itself.
+func (s *Server) envelopeSigner(deviceID string, envelope telemetryEnvelope) ([]byte, error) {
+	if envelope.Channel == envelopeChannelRoot {
+		key, err := canonicalizeDevicePublicKey(envelope.ServiceKey)
+		if err != nil {
+			return nil, err
+		}
+		return base64.StdEncoding.DecodeString(key)
+	}
+	peer, err := s.db.GetPeer(deviceID)
+	if err != nil || peer == nil {
+		return nil, err
+	}
+	return peer.PK, nil
+}
+
+// takeSequence counts a request's number under key, once and only upwards.
+func (s *Server) takeSequence(key string, sequence uint64) error {
+	telemetrySequenceMu.Lock()
+	defer telemetrySequenceMu.Unlock()
+	last := telemetryLastSequence[key]
+	if stored, err := s.db.GetConfig(key); err == nil {
+		if storedSequence, err := strconv.ParseUint(stored, 10, 64); err == nil && storedSequence > last {
+			last = storedSequence
+		}
+	}
+	if sequence <= last {
+		return fmt.Errorf("telemetry replay rejected")
+	}
+	telemetryLastSequence[key] = sequence
+	if err := s.db.SetConfig(key, strconv.FormatUint(sequence, 10)); err != nil {
+		return fmt.Errorf("telemetry sequence persistence failed: %w", err)
+	}
+	return nil
 }
 
 // openFirstEnvelope opens format 1: X25519 with a one-time key of the app,

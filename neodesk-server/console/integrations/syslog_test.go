@@ -620,12 +620,12 @@ func TestCEFOfASessionEnd(t *testing.T) {
 	// as the queue gives the event back: numbers are float64
 	ev := Event{ID: "evt_1", Type: SessionEnded, OccurredAt: httpx.TimeOf(time.Unix(1_800_000_000, 0)), Device: &Device{ID: "111111111", Name: "PC-7"},
 		Data: map[string]any{"session_id": "42", "from_id": "222222222", "from_name": "OPS-PC", "from_ip": "198.51.100.7", "username": "alice",
-			"transport": "request_relay", "kind": "file", "relay": "node:n1", "unattended": "yes", "recording_id": "rec-1",
-			"duration_seconds": float64(95), "reason": "host_offline"}}
+			"transport": "request_relay", "kind": "port_forward", "relay": "node:n1", "unattended": "yes", "recording_id": "rec-1",
+			"target": "127.0.0.1:3389", "connections": float64(12), "duration_seconds": float64(95), "reason": "host_offline"}}
 	line := cefLine(ev, "4.0.1", severityOf(ev))
 	for _, want := range []string{"|session.ended|session.ended|3|", "src=198.51.100.7", "shost=OPS-PC", "suser=alice",
 		"cs1Label=sessionId cs1=42", "cs2Label=sourceDeviceId cs2=222222222", "cs3Label=transport cs3=request_relay", "cs4Label=deviceId cs4=111111111",
-		"cs5Label=sessionKind cs5=file", "cs6Label=relay cs6=node:n1", "flexString1Label=recordingId flexString1=rec-1", "flexString2Label=unattended flexString2=yes",
+		"cs5Label=sessionKind cs5=port_forward", "destinationServiceName=127.0.0.1:3389", "cn2Label=tunnelConnections cn2=12", "cs6Label=relay cs6=node:n1", "flexString1Label=recordingId flexString1=rec-1", "flexString2Label=unattended flexString2=yes",
 		"cn1Label=durationSeconds cn1=95", "reason=host_offline"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("%q lacks %q", line, want)
