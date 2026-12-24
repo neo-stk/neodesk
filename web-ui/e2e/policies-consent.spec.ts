@@ -87,7 +87,7 @@ async function expectNoRuleYet(page: Page): Promise<void> {
 	await expect(group(page, 'network').getByText(NOT_APPLIED)).toHaveCount(0);
 	await expect(
 		group(page, 'network').getByText(
-			'The server applies Always connect through a relay server and Allowed relay servers to new connections within a minute. Devices get Allowed IP ranges when they next ask for their policy.'
+			'The server applies Always connect through a relay server and Allowed relay servers to new connections within a minute. Devices get Allowed IP ranges and Blocked IP ranges when they next ask for their policy.'
 		)
 	).toBeVisible();
 	// The control says it; no sentence under each row
