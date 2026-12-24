@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "Valfritt. Lämna tomt för att använda delen av e-postadressen före @.",
     "username_placeholder": "Ange användarnamn",
     "username_required": "Ange ett användarnamn.",
-    "weak_password": "Lösenordet är för svagt"
+    "weak_password": "Lösenordet är för svagt",
+    "access_now_chosen_open": "Med enhetssynligheten Öppen ser den här användaren också alla enheter utanför mappar och enhetsgrupper med en åtkomstlista. Begränsad håller användaren till de valda enheterna."
   },
   "ux35": {
     "open_menu": "Öppna meny"

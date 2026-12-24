@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "İsteğe bağlı. E-posta adresinin @ işaretinden önceki kısmının kullanılması için boş bırakın.",
     "username_placeholder": "Kullanıcı adını girin",
     "username_required": "Bir kullanıcı adı girin.",
-    "weak_password": "Şifre çok zayıf"
+    "weak_password": "Şifre çok zayıf",
+    "access_now_chosen_open": "Cihaz görünürlüğü Açık iken bu kullanıcı, erişim listesi olan klasör ve cihaz gruplarının dışındaki tüm cihazları da görür. Kısıtlı, onu seçilen cihazlarla sınırlar."
   },
   "ux35": {
     "open_menu": "Menüyü aç"

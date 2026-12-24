@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "Opsional. Biarkan kosong untuk memakai bagian alamat email sebelum @.",
     "username_placeholder": "Masukkan nama pengguna",
     "username_required": "Masukkan nama pengguna.",
-    "weak_password": "Kata sandi terlalu lemah"
+    "weak_password": "Kata sandi terlalu lemah",
+    "access_now_chosen_open": "Dengan visibilitas perangkat Terbuka, pengguna ini juga melihat semua perangkat di luar folder dan grup perangkat yang memiliki daftar akses. Terbatas membatasinya pada perangkat yang dipilih."
   },
   "ux35": {
     "open_menu": "Buka menu"

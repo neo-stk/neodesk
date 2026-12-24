@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "Valinnainen. Jätä tyhjäksi, niin käytetään sähköpostiosoitteen @-merkkiä edeltävää osaa.",
     "username_placeholder": "Anna käyttäjänimi",
     "username_required": "Anna käyttäjänimi.",
-    "weak_password": "Salasana on liian heikko"
+    "weak_password": "Salasana on liian heikko",
+    "access_now_chosen_open": "Kun laitteiden näkyvyys on Avoin, tämä käyttäjä näkee myös kaikki laitteet, jotka eivät ole käyttöluettelollisessa kansiossa tai laiteryhmässä. Rajoitettu rajaa näkyvyyden valittuihin laitteisiin."
   },
   "ux35": {
     "open_menu": "Avaa valikko"

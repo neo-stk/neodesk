@@ -12305,7 +12305,8 @@
         "username_optional_hint_empty": "Optional. Leave empty to use the part of the email address before the @.",
         "username_placeholder": "Enter username",
         "username_required": "Enter a username.",
-        "weak_password": "Password is too weak"
+        "weak_password": "Password is too weak",
+        "access_now_chosen_open": "With device visibility Open, this user also sees every device outside folders and device groups with an access list. Restricted limits them to the chosen devices."
     },
     "ux35": {
         "open_menu": "Open menu"

@@ -12375,7 +12375,8 @@
     "username_optional_hint_empty": "Opțional. Lăsați gol pentru a folosi partea adresei de e-mail dinainte de @.",
     "username_placeholder": "Introduceți numele de utilizator",
     "username_required": "Introduceți un nume de utilizator.",
-    "weak_password": "Parola este prea slabă"
+    "weak_password": "Parola este prea slabă",
+    "access_now_chosen_open": "Cu vizibilitatea dispozitivelor Deschis, acest utilizator vede și toate dispozitivele din afara folderelor și grupurilor de dispozitive cu listă de acces. Restricționat îl limitează la dispozitivele alese."
   },
   "ux35": {
     "open_menu": "Deschide meniul"

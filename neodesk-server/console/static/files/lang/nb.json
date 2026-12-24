@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "Valgfritt. La stå tomt for å bruke delen av e-postadressen før @.",
     "username_placeholder": "Skriv inn brukernavn",
     "username_required": "Skriv inn et brukernavn.",
-    "weak_password": "Passordet er for svakt"
+    "weak_password": "Passordet er for svakt",
+    "access_now_chosen_open": "Med enhetssynligheten Åpen ser denne brukeren også alle enheter utenfor mapper og enhetsgrupper med tilgangsliste. Begrenset holder brukeren til de valgte enhetene."
   },
   "ux35": {
     "open_menu": "Åpne meny"

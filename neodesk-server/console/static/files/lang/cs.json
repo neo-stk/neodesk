@@ -12369,7 +12369,8 @@
     "username_optional_hint_empty": "Nepovinné. Nechte prázdné, aby se použila část e-mailové adresy před @.",
     "username_placeholder": "Zadejte uživatelské jméno",
     "username_required": "Zadejte uživatelské jméno.",
-    "weak_password": "Heslo je příliš slabé"
+    "weak_password": "Heslo je příliš slabé",
+    "access_now_chosen_open": "Při viditelnosti zařízení Otevřený vidí tento uživatel i všechna zařízení mimo složky a skupiny zařízení se seznamem přístupu. Omezený ho omezí na vybraná zařízení."
   },
   "ux35": {
     "open_menu": "Otevřít nabídku"

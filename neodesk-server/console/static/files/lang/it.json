@@ -12305,7 +12305,8 @@
     "username_optional_hint_empty": "Facoltativo. Lascia vuoto per usare la parte dell'indirizzo email prima della @.",
     "username_placeholder": "Inserisci il nome utente",
     "username_required": "Inserisci un nome utente.",
-    "weak_password": "La password è troppo debole"
+    "weak_password": "La password è troppo debole",
+    "access_now_chosen_open": "Con la visibilità dei dispositivi Aperto, questo utente vede anche tutti i dispositivi fuori dalle cartelle e dai gruppi di dispositivi con un elenco di accesso. Limitato lo restringe ai dispositivi scelti."
   },
   "ux35": {
     "open_menu": "Apri menu"
