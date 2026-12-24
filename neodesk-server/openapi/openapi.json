@@ -77115,8 +77115,8 @@
   "/api/users/{id}/profile": {
    "put": {
     "operationId": "usersSetProfile",
-    "summary": "Set an account's first and last name, which make its display name, its time zone, Formats and Clock",
-    "description": "Give only what changes, at least one of the five. Names are cut to 200 characters. Only an account whose role you could give, or your own. For an LDAP or single sign-on account the directory or the identity provider sets the name again at its next sign-in.",
+    "summary": "Set an account's first and last name, which make its display name, its phone number, time zone, Formats and Clock",
+    "description": "Give only what changes, at least one of the six. Names and the phone number are cut to 200 characters. Only an account whose role you could give, or your own. For an LDAP or single sign-on account the directory or the identity provider sets the name again at its next sign-in.",
     "tags": [
      "users"
     ],
@@ -77145,6 +77145,10 @@
          "last_name": {
           "type": "string",
           "description": "Last name; \"\" takes it away"
+         },
+         "phone": {
+          "type": "string",
+          "description": "Phone number as people write it, such as +49 30 23125700; \"\" takes it away"
          },
          "time_zone": {
           "type": "string",
@@ -122006,6 +122010,10 @@
        },
        "last_name": {
         "type": "string"
+       },
+       "phone": {
+        "type": "string",
+        "description": "Phone number as it was written, \"\" for none"
        },
        "preferred_language": {
         "type": "string"

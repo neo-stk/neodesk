@@ -111,7 +111,7 @@
     "kind": "json",
     "json": {
      "code": "device_field_forbidden",
-     "error": "You don't have access to this device.",
+     "error": "You may not define these fields.",
      "success": false
     }
    }
