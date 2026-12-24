@@ -12882,7 +12882,7 @@
     "title": "Wazuh-tartalomcsomag",
     "confirm_load_cluster": "A módosítás után te magad töltsd újra vagy indítsd újra a fürt összes csomópontját, hogy betöltsék.",
     "node_loaded": "Betöltve",
-    "node_waiting": "Még nem indult újra",
+    "node_waiting": "Még nincs betöltve",
     "node_unknown": "Állapot ismeretlen",
     "confirm_loaded": "Minden csomópont betöltötte",
     "declare_lists_node": "Add hozzá ezeket a sorokat a /var/ossec/etc/ossec.conf ruleset szakaszához itt: {node}, indítsd újra a csomópontot, majd telepítsd újra."

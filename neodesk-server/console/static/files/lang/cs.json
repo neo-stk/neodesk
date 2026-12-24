@@ -12949,7 +12949,7 @@
     "title": "Balíček obsahu pro Wazuh",
     "confirm_load_cluster": "Po změně sám znovu načti nebo restartuj každý uzel clusteru, aby se načetla.",
     "node_loaded": "Načteno",
-    "node_waiting": "Zatím nerestartováno",
+    "node_waiting": "Zatím nenačteno",
     "node_unknown": "Stav neznámý",
     "confirm_loaded": "Všechny uzly změnu načetly",
     "declare_lists_node": "Přidej tyto řádky do sekce ruleset v /var/ossec/etc/ossec.conf na {node}, restartuj uzel a nainstaluj znovu."

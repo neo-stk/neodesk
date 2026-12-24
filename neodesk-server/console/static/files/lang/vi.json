@@ -12882,7 +12882,7 @@
     "title": "Gói nội dung Wazuh",
     "confirm_load_cluster": "Sau khi thay đổi, hãy tự tải lại hoặc khởi động lại từng nút của cụm để nạp.",
     "node_loaded": "Đã nạp",
-    "node_waiting": "Chưa khởi động lại",
+    "node_waiting": "Chưa nạp",
     "node_unknown": "Không rõ trạng thái",
     "confirm_loaded": "Tất cả các nút đã nạp",
     "declare_lists_node": "Thêm các dòng này vào phần ruleset của /var/ossec/etc/ossec.conf trên {node}, khởi động lại nút rồi cài đặt lại."

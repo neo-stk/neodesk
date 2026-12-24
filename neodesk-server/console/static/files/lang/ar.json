@@ -13123,7 +13123,7 @@
     "title": "حزمة محتوى Wazuh",
     "confirm_load_cluster": "بعد التغيير، أعد تحميل كل عقدة من العنقود أو أعد تشغيلها بنفسك لتحميله.",
     "node_loaded": "تم التحميل",
-    "node_waiting": "لم تُعد التشغيل بعد",
+    "node_waiting": "لم يُحمَّل بعد",
     "node_unknown": "الحالة غير معروفة",
     "confirm_loaded": "حمّلت كل العقد التغيير",
     "declare_lists_node": "أضف هذه الأسطر إلى قسم ruleset في /var/ossec/etc/ossec.conf على {node}، ثم أعد تشغيل العقدة وثبّت مرة أخرى."

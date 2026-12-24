@@ -12876,7 +12876,7 @@
         "title": "Wazuh content pack",
         "confirm_load_cluster": "After the change, reload or restart every node of the cluster yourself to load it.",
         "node_loaded": "Loaded",
-        "node_waiting": "Not restarted yet",
+        "node_waiting": "Not loaded yet",
         "node_unknown": "State unknown",
         "confirm_loaded": "Every node has loaded it",
         "declare_lists_node": "Add these lines to the ruleset section of /var/ossec/etc/ossec.conf on {node}, restart the node, then install again."

@@ -12882,7 +12882,7 @@
     "title": "Wazuh içerik paketi",
     "confirm_load_cluster": "Değişiklikten sonra yüklemek için kümenin her düğümünü kendiniz yeniden yükleyin veya yeniden başlatın.",
     "node_loaded": "Yüklendi",
-    "node_waiting": "Henüz yeniden başlatılmadı",
+    "node_waiting": "Henüz yüklenmedi",
     "node_unknown": "Durum bilinmiyor",
     "confirm_loaded": "Tüm düğümler yükledi",
     "declare_lists_node": "Bu satırları {node} üzerindeki /var/ossec/etc/ossec.conf dosyasının ruleset bölümüne ekleyin, düğümü yeniden başlatın ve tekrar kurun."

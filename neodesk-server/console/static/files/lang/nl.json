@@ -12876,7 +12876,7 @@
     "title": "Wazuh-inhoudspakket",
     "confirm_load_cluster": "Herlaad of herstart na de wijziging zelf elke node van het cluster om die te laden.",
     "node_loaded": "Geladen",
-    "node_waiting": "Nog niet herstart",
+    "node_waiting": "Nog niet geladen",
     "node_unknown": "Status onbekend",
     "confirm_loaded": "Alle nodes hebben die geladen",
     "declare_lists_node": "Voeg deze regels toe aan de sectie ruleset van /var/ossec/etc/ossec.conf op {node}, herstart de node en installeer opnieuw."

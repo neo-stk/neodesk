@@ -12882,7 +12882,7 @@
     "title": "Innholdspakke for Wazuh",
     "confirm_load_cluster": "Etter endringen må du selv laste inn eller starte hver node i klyngen på nytt for å laste den.",
     "node_loaded": "Lastet",
-    "node_waiting": "Ikke startet på nytt ennå",
+    "node_waiting": "Ikke lastet ennå",
     "node_unknown": "Status ukjent",
     "confirm_loaded": "Alle noder har lastet den",
     "declare_lists_node": "Legg disse linjene til i ruleset-delen av /var/ossec/etc/ossec.conf på {node}, start noden på nytt, og installer igjen."

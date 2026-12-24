@@ -12876,7 +12876,7 @@
     "title": "Wazuh コンテンツパック",
     "confirm_load_cluster": "変更後、読み込むにはクラスターのすべてのノードを自分で再読み込みまたは再起動してください。",
     "node_loaded": "読み込み済み",
-    "node_waiting": "まだ再起動していません",
+    "node_waiting": "まだ読み込んでいません",
     "node_unknown": "状態不明",
     "confirm_loaded": "すべてのノードが読み込みました",
     "declare_lists_node": "{node} の /var/ossec/etc/ossec.conf の ruleset セクションにこれらの行を追加し、ノードを再起動してからもう一度インストールしてください。"

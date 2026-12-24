@@ -12876,7 +12876,7 @@
     "title": "Wazuh-Regelpaket",
     "confirm_load_cluster": "Lade danach jeden Knoten des Clusters selbst neu oder starte ihn neu, damit er die Änderung lädt.",
     "node_loaded": "Geladen",
-    "node_waiting": "Noch nicht neu gestartet",
+    "node_waiting": "Noch nicht geladen",
     "node_unknown": "Stand unbekannt",
     "confirm_loaded": "Alle Knoten haben sie geladen",
     "declare_lists_node": "Füge diese Zeilen auf {node} in den Abschnitt ruleset von /var/ossec/etc/ossec.conf ein, starte den Knoten neu und installiere erneut."

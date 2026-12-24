@@ -12882,7 +12882,7 @@
     "title": "Indholdspakke til Wazuh",
     "confirm_load_cluster": "Genindlæs eller genstart selv hver node i klyngen efter ændringen for at indlæse den.",
     "node_loaded": "Indlæst",
-    "node_waiting": "Endnu ikke genstartet",
+    "node_waiting": "Endnu ikke indlæst",
     "node_unknown": "Status ukendt",
     "confirm_loaded": "Alle noder har indlæst den",
     "declare_lists_node": "Føj disse linjer til ruleset-afsnittet i /var/ossec/etc/ossec.conf på {node}, genstart noden, og installer igen."

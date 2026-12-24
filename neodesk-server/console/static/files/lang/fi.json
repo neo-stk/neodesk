@@ -12882,7 +12882,7 @@
     "title": "Wazuhin sisältöpaketti",
     "confirm_load_cluster": "Lataa tai käynnistä muutoksen jälkeen itse uudelleen klusterin jokainen solmu, jotta muutos latautuu.",
     "node_loaded": "Ladattu",
-    "node_waiting": "Ei vielä käynnistetty uudelleen",
+    "node_waiting": "Ei vielä ladattu",
     "node_unknown": "Tila tuntematon",
     "confirm_loaded": "Kaikki solmut ovat ladanneet sen",
     "declare_lists_node": "Lisää nämä rivit tiedoston /var/ossec/etc/ossec.conf ruleset-osioon solmussa {node}, käynnistä solmu uudelleen ja asenna uudelleen."

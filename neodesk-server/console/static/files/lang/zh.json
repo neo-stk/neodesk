@@ -12876,7 +12876,7 @@
     "title": "Wazuh 内容包",
     "confirm_load_cluster": "更改后，请自行重新加载或重启集群的每个节点以加载更改。",
     "node_loaded": "已加载",
-    "node_waiting": "尚未重启",
+    "node_waiting": "尚未加载",
     "node_unknown": "状态未知",
     "confirm_loaded": "所有节点都已加载",
     "declare_lists_node": "将这些行添加到 {node} 上 /var/ossec/etc/ossec.conf 的 ruleset 部分，重启该节点，然后重新安装。"
