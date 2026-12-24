@@ -239,6 +239,15 @@ function onTunnelClosed() {
     this.removeAllListeners('data');
 }
 
+// The browser names the protocol, the server opened the tunnel for one: a
+// desktop tunnel starts no terminal and opens no files. Every kind of
+// terminal comes over p=1.
+function isTunnelProtocol(httprequest) {
+    var p = httprequest.protocol;
+    if (p === 6 || p === 8 || p === 9) p = 1;
+    return p === httprequest.opened;
+}
+
 function onTunnelData(data) {
     if (this.httprequest.uploadFile && typeof data === 'object' && data[0] !== 123) {
         var off = data[0] === 0 ? 1 : 0;
@@ -259,6 +268,10 @@ function onTunnelData(data) {
         }
         this.httprequest.protocol = parseInt(data, 10);
         if (isNaN(this.httprequest.protocol)) this.httprequest.protocol = 0;
+        if (this.httprequest.protocol !== 0 && !isTunnelProtocol(this.httprequest)) {
+            this.end();
+            return;
+        }
 
         if (this.httprequest.protocol === 1 || this.httprequest.protocol === 6 ||
             this.httprequest.protocol === 8 || this.httprequest.protocol === 9) {
@@ -277,10 +290,6 @@ function onTunnelData(data) {
             this.httprequest.process.stdin.write(data);
         } else if (this.httprequest._term) {
             this.httprequest._term.write(data);
-        }
-    } else if (this.httprequest.protocol === 2) {
-        if (this.httprequest.desktop && this.httprequest.desktop.kvm) {
-            this.httprequest.desktop.kvm.write(data);
         }
     } else if (this.httprequest.protocol === 5) {
         handleFilesCommand(this, data);
@@ -466,6 +475,28 @@ function kvm_consent_ok(ws) {
     }
     if ((ws.httprequest.desktopviewonly !== true) && hasRemoteControl(ws.httprequest)) {
         ws.pipe(ws.httprequest.desktop.kvm, { dataTypeSkip: 1, end: false });
+    } else {
+        ws.on('data', onKvmViewData);
+    }
+}
+
+// The desktop's control messages; the input is piped (kvm_consent_ok)
+function onKvmControlData(data) {
+    if (typeof data === 'string' && data[0] === '{') onTunnelControlData(data, this);
+}
+
+// What a session that only watches may send: compression, refresh, pause,
+// the list and choice of displays, the frame rate. Keys and mouse are left out.
+var KVM_VIEW_COMMANDS = { 5: 1, 6: 1, 8: 1, 11: 1, 12: 1, 13: 1 };
+
+function onKvmViewData(data) {
+    if (typeof data === 'string') return;
+    var kvm = this.httprequest.desktop && this.httprequest.desktop.kvm;
+    for (var off = 0; kvm && off + 4 <= data.length;) {
+        var size = (data[off + 2] << 8) | data[off + 3];
+        if (size < 4 || off + size > data.length) return;
+        if (data[off] === 0 && KVM_VIEW_COMMANDS[data[off + 1]]) kvm.write(data.slice(off, off + size));
+        off += size;
     }
 }
 
@@ -492,7 +523,7 @@ function startKvmTunnel(ws) {
 
     kvm.pipe(ws, { dataTypeSkip: 1 });
     ws.removeAllListeners('data');
-    ws.on('data', onTunnelData);
+    ws.on('data', onKvmControlData);
 
     if (needsConsent(ws.httprequest, CONSENT_DESKTOP)) {
         var who = ws.httprequest.realname || ws.httprequest.username || 'operator';
@@ -652,6 +683,7 @@ function openTunnel(data) {
     tunnel.state = 0;
     tunnel.url = xurl;
     tunnel.protocol = 0;
+    tunnel.opened = parseInt((/[?&]p=(\d+)/.exec(xurl) || [])[1], 10);
     tunnel.soptions = data.soptions;
     tunnel.tcpaddr = data.tcpaddr;
     tunnel.tcpport = data.tcpport;

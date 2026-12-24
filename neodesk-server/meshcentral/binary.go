@@ -26,6 +26,14 @@ const (
 	relayProtocolTCP      = 14
 )
 
+// Rights of a tunnel, MeshCentral's numbers, which an agent goes by. Remote
+// view alone shows the desktop: without remote control the agent takes no
+// input and opens no terminal or files.
+const (
+	meshRightRemoteView = 0x00000100
+	meshRightsAll       = 0xFFFFFFFF
+)
+
 func writeU16(v uint16) []byte {
 	b := make([]byte, 2)
 	binary.BigEndian.PutUint16(b, v)

@@ -239,9 +239,9 @@ func (g *Gateway) CreateFilesTunnel(peerID, userID, relayBase string) (string, s
 func (g *Gateway) createRelayTunnel(peerID, userID, relayBase string, protocol int, sessionType string, record, viewOnly bool, tunnelOpts *TunnelOpts) (string, string, error) {
 	relayID := newRelayID()
 	nodeID := g.MeshNodeID(peerID)
-	rights := uint32(0xFFFFFFFF)
+	rights := uint32(meshRightsAll)
 	if viewOnly {
-		rights = 0x00000002
+		rights = meshRightRemoteView
 	}
 	authCookie, err := g.cookies.Encode(&RelayCookieData{
 		RUserID:   userID,
