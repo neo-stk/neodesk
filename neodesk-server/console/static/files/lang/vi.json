@@ -13123,7 +13123,12 @@
     "wait_backoff": "Đang chờ sau một lần cài đặt thất bại, tới {time}.",
     "wait_offline": "Đang chờ thiết bị trực tuyến.",
     "wait_slots": "Đang chờ chỗ trống: mỗi lúc có 50 công việc agent chạy.",
-    "confirm_uncounted": "{scope}. {reason} Thay đổi có hiệu lực khi việc này được khắc phục."
+    "confirm_uncounted": "{scope}. {reason} Thay đổi có hiệu lực khi việc này được khắc phục.",
+    "state_former": "Do máy chủ NeoDesk mà thiết bị này từng thuộc về quản lý",
+    "action_takeover": "Tiếp quản agent",
+    "confirm_takeover_title": "Tiếp quản agent Wazuh?",
+    "confirm_takeover": "Thiết bị giữ agent và kết nối nó với Wazuh qua {connection}. Agent không còn báo cáo cho trình quản lý trước đây. Thiết bị nhận tác vụ trong vòng một ngày.",
+    "confirm_remove_former": "Thiết bị gỡ agent cùng cấu hình của nó. Agent do người khác cài vẫn ở lại, không còn phần của NeoDesk. Trong Wazuh của máy chủ trước đây, mục này vẫn còn cho đến khi có người xóa ở đó."
   },
   "wazuh_state": {
     "apply_filters": "Áp dụng bộ lọc",

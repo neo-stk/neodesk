@@ -13121,7 +13121,12 @@
     "wait_backoff": "安裝失敗後，等待至 {time}。",
     "wait_offline": "正在等待裝置上線。",
     "wait_slots": "正在等待空位：每次執行 50 個代理程式工作。",
-    "confirm_uncounted": "{scope}。{reason}解決後變更即生效。"
+    "confirm_uncounted": "{scope}。{reason}解決後變更即生效。",
+    "state_former": "由此裝置先前所在的 NeoDesk 伺服器管理",
+    "action_takeover": "接管代理程式",
+    "confirm_takeover_title": "接管 Wazuh 代理程式？",
+    "confirm_takeover": "裝置會保留代理程式，並透過 {connection} 將其連線到 Wazuh。代理程式不再向先前的管理器回報。裝置會在一天內接收工作。",
+    "confirm_remove_former": "裝置會連同設定一起解除安裝代理程式。由他人安裝的代理程式會保留，但不再包含 NeoDesk 的部分。在先前伺服器的 Wazuh 中，該項目會保留，直到有人在那裡刪除。"
   },
   "wazuh_state": {
     "apply_filters": "套用篩選條件",

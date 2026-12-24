@@ -13197,7 +13197,12 @@
     "wait_backoff": "Așteaptă după o instalare eșuată, până la {time}.",
     "wait_offline": "Așteaptă ca dispozitivul să fie online.",
     "wait_slots": "Așteaptă un loc liber: rulează câte 50 de sarcini de agent odată.",
-    "confirm_uncounted": "{scope}. {reason} Modificarea se aplică după ce problema este rezolvată."
+    "confirm_uncounted": "{scope}. {reason} Modificarea se aplică după ce problema este rezolvată.",
+    "state_former": "Gestionat de un server NeoDesk pe care acest dispozitiv era înainte",
+    "action_takeover": "Preia agentul",
+    "confirm_takeover_title": "Preiei agentul Wazuh?",
+    "confirm_takeover": "Dispozitivul păstrează agentul și îl conectează la Wazuh prin {connection}. Nu mai raportează vechiului manager. Dispozitivul preia sarcina în cel mult o zi.",
+    "confirm_remove_former": "Dispozitivul dezinstalează agentul împreună cu configurația lui. Un agent instalat de altcineva rămâne, fără partea NeoDesk. În Wazuh-ul vechiului server, intrarea rămâne până când cineva o șterge acolo."
   },
   "wazuh_state": {
     "apply_filters": "Aplicați filtrele",

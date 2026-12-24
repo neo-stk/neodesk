@@ -134972,6 +134972,10 @@
      "agents_sync": {
       "type": "boolean",
       "description": "Whether the connection's agents sync is on: without it install, manage and upgrade are refused (agents_sync_off)"
+     },
+     "former_server": {
+      "type": "boolean",
+      "description": "true when a NeoDesk server the device was on before manages the agent that runs there: install takes it over, remove takes it away from the device and deletes nothing in this connection's Wazuh; left out otherwise"
      }
     },
     "required": [

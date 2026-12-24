@@ -13123,7 +13123,12 @@
     "wait_backoff": "Egy sikertelen telepítés után vár eddig: {time}.",
     "wait_offline": "Vár, amíg az eszköz online lesz.",
     "wait_slots": "Szabad helyre vár: egyszerre 50 ügynökfeladat fut.",
-    "confirm_uncounted": "{scope}. {reason} A módosítás akkor lép életbe, amikor ez megoldódott."
+    "confirm_uncounted": "{scope}. {reason} A módosítás akkor lép életbe, amikor ez megoldódott.",
+    "state_former": "Egy olyan NeoDesk-kiszolgáló kezeli, amelyhez ez az eszköz korábban tartozott",
+    "action_takeover": "Ügynök átvétele",
+    "confirm_takeover_title": "Átveszi a Wazuh-ügynököt?",
+    "confirm_takeover": "Az eszköz megtartja az ügynököt, és ezzel köti a Wazuhhoz: {connection}. A korábbi kezelőjének többé nem jelent. Az eszköz egy napon belül átveszi a feladatot.",
+    "confirm_remove_former": "Az eszköz a beállításaival együtt eltávolítja az ügynököt. A más által telepített ügynök marad, a NeoDesk része nélkül. A korábbi kiszolgáló Wazuhjában a bejegyzés addig marad, amíg valaki ott nem törli."
   },
   "wazuh_state": {
     "apply_filters": "Szűrők alkalmazása",

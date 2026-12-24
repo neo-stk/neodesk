@@ -11,11 +11,14 @@ import type {
  * The actions that apply to a device's agent in its state on a
  * connection: install where there is none (or the last install failed,
  * or a person removed it), upgrade an outdated agent NeoDesk manages,
- * remove one NeoDesk manages, manage one someone else installed. Nothing
+ * remove one NeoDesk manages, manage one someone else installed. One a
+ * former server manages is taken over by an install, or removed. Nothing
  * while a job waits or runs, nor on a device the rollout found can't
  * take the job.
  */
-export function agentActions(s: Pick<AgentJobState, 'state' | 'rollout'>): AgentAction[] {
+export function agentActions(
+	s: Pick<AgentJobState, 'state' | 'rollout'> & { former_server?: boolean }
+): AgentAction[] {
 	// A device the rollout found unable to take the job gets no action
 	// that would only be refused
 	const reason = s.rollout?.state === 'not_in_scope' ? s.rollout.reason : '';
@@ -26,7 +29,7 @@ export function agentActions(s: Pick<AgentJobState, 'state' | 'rollout'>): Agent
 		case 'missing':
 		case 'failed':
 		case 'removed':
-			return ['install'];
+			return s.former_server ? ['install', 'remove'] : ['install'];
 		case 'outdated':
 			return ['upgrade', 'remove'];
 		case 'connected':

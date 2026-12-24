@@ -13117,7 +13117,12 @@
     "wait_backoff": "설치에 실패한 뒤 {time}까지 기다립니다.",
     "wait_offline": "장치가 온라인이 되기를 기다립니다.",
     "wait_slots": "빈 자리를 기다립니다: 에이전트 작업은 한 번에 50개씩 실행됩니다.",
-    "confirm_uncounted": "{scope}. {reason} 이 문제가 해결되면 변경 사항이 적용됩니다."
+    "confirm_uncounted": "{scope}. {reason} 이 문제가 해결되면 변경 사항이 적용됩니다.",
+    "state_former": "이 기기가 이전에 연결되어 있던 NeoDesk 서버가 관리함",
+    "action_takeover": "에이전트 넘겨받기",
+    "confirm_takeover_title": "Wazuh 에이전트를 넘겨받을까요?",
+    "confirm_takeover": "기기는 에이전트를 유지하고 {connection}을(를) 통해 Wazuh에 연결합니다. 이전 관리자에게는 더 이상 보고하지 않습니다. 기기는 하루 안에 작업을 받습니다.",
+    "confirm_remove_former": "기기가 에이전트를 구성과 함께 제거합니다. 다른 사람이 설치한 에이전트는 NeoDesk 부분 없이 그대로 남습니다. 이전 서버의 Wazuh에는 누군가 삭제할 때까지 항목이 남습니다."
   },
   "wazuh_state": {
     "apply_filters": "필터 적용",

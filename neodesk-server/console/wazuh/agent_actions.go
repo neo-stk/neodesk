@@ -51,6 +51,10 @@ const (
 // actions remove, manage and upgrade.
 const WazuhAgentActionsCapability = "wazuh_agent_v2"
 
+// WazuhTakeOverCapability is what a client lists when it takes over an
+// agent that a former NeoDesk server of its device manages (take_over).
+const WazuhTakeOverCapability = "wazuh_agent_v3"
+
 // The states of a removal: the job waits or runs, the agent is gone.
 const (
 	AgentRemoving = "removing"
@@ -154,6 +158,8 @@ type actionJob struct {
 	AuditFile  *bool             `json:"audit_file,omitempty"`
 	// SCAPolicy is the NeoDesk client's policy manage places
 	SCAPolicy *ClientPolicy `json:"sca_policy,omitempty"`
+	// TakeOver: the agent is one a former server manages (formerAgent)
+	TakeOver bool `json:"take_over,omitempty"`
 }
 
 // queueAction checks the device and its agent for the action, reserves
@@ -193,6 +199,10 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 	if reason := s.fleet.Restriction(d.ID); reason != "" {
 		return nil, &DeviceRestrictedError{Reason: reason}
 	}
+	former, err := s.formerAgent(ctx, d.ID)
+	if err != nil {
+		return nil, err
+	}
 	var a *AgentRow
 	switch action {
 	case ActionManage:
@@ -213,9 +223,19 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 			return nil, ErrAgentNotReported
 		}
 	default:
-		if a, err = s.managedAgent(ctx, c, d); err != nil {
+		a, err = s.managedAgent(ctx, c, d)
+		if errors.Is(err, ErrNoManagedAgent) && action == ActionRemove && former != "" {
+			// Only the device knows it: this connection's Wazuh has another
+			// agent under that id, or none
+			a, err = &AgentRow{AgentID: former}, nil
+		}
+		if err != nil {
 			return nil, err
 		}
+	}
+	takeOver := former != "" && a.AgentID == former
+	if takeOver && !s.fleet.CapableOf(d.ID, WazuhTakeOverCapability) {
+		return nil, ErrClientTooOld
 	}
 	ref, err := newToken()
 	if err != nil {
@@ -224,7 +244,7 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 	now := s.o.Now()
 	nowMS := now.UnixMilli()
 	j := &jobRow{ConnectionID: c.ID, DeviceID: d.ID, OrgID: d.OrgID, DeviceKey: d.Key, SigningFP: signing, ConnGen: c.InventoryGen,
-		Ref: ref, State: jobReserved, RequestedBy: req.Account, RequestedMS: nowMS, UpdatedMS: nowMS, Action: action, Wave: req.Wave}
+		Ref: ref, State: jobReserved, RequestedBy: req.Account, RequestedMS: nowMS, UpdatedMS: nowMS, Action: action, Wave: req.Wave, TookOver: takeOver}
 	if err := s.reserveJob(ctx, j, now); err != nil {
 		return nil, err
 	}
@@ -232,7 +252,7 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 		s.endJob(context.WithoutCancel(ctx), c.ID, d.ID, ref, code, "")
 		return nil, cause
 	}
-	job := actionJob{V: 1, Do: action, Connection: c.ID, Ref: ref, AgentID: a.AgentID}
+	job := actionJob{V: 1, Do: action, Connection: c.ID, Ref: ref, AgentID: a.AgentID, TakeOver: takeOver}
 	if action != ActionRemove {
 		address := managerHost(c.APIURL)
 		r, err := loadRollout(ctx, s.o.DB, c)
@@ -335,8 +355,9 @@ func (s *Service) actionAnswered(ctx context.Context, j *jobRow, r agentResult, 
 		}
 	case ActionRemove:
 		// Wazuh's registration goes only while the agent is still linked
-		// to this device and NeoDesk manages it through it
-		if !s.stillLinkedTo(ctx, j) {
+		// to this device and NeoDesk manages it through it. A former
+		// server's agent has none here
+		if !j.TookOver && !s.stillLinkedTo(ctx, j) {
 			s.endJob(ctx, j.ConnectionID, j.DeviceID, j.Ref, "agent_not_managed", "The agent is no longer linked to this device or managed through it.")
 			return
 		}
@@ -348,6 +369,18 @@ func (s *Service) actionAnswered(ctx context.Context, j *jobRow, r agentResult, 
 		}
 		switch j.Action {
 		case ActionRemove:
+			if j.TookOver {
+				// One that server only managed stays without NeoDesk
+				gone := r.Report.Installed != nil && !*r.Report.Installed
+				if !gone && (r.Report.Managed == nil || *r.Report.Managed) {
+					return errNotConfirmed
+				}
+				outcome = "of a former server removed from the device"
+				if !gone {
+					outcome = "of a former server no longer managed by NeoDesk"
+				}
+				break
+			}
 			if r.Report.Installed == nil || *r.Report.Installed {
 				return errNotConfirmed
 			}
@@ -400,7 +433,7 @@ func (s *Service) actionAnswered(ctx context.Context, j *jobRow, r agentResult, 
 		return
 	}
 	s.auditAction(ctx, j, outcome)
-	if j.Action == ActionRemove {
+	if j.Action == ActionRemove && !j.TookOver {
 		s.removeSoon(j.ConnectionID)
 	}
 	s.syncSoon(j.ConnectionID)

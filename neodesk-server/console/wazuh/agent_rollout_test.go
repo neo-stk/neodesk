@@ -112,6 +112,8 @@ type fakeRollout struct {
 	restricted map[string]string
 	// oldActions are devices whose client takes ensure only
 	oldActions map[string]bool
+	// oldTakeOver are devices whose client takes over no agent
+	oldTakeOver map[string]bool
 	// devices are the devices of the queued jobs, in order
 	devices   []string
 	keys      map[string][]byte
@@ -137,7 +139,7 @@ func (f *fakeRollout) Capable(id string) bool {
 func (f *fakeRollout) CapableOf(id, capability string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.capable && !f.incapable[id] && !f.oldActions[id]
+	return f.capable && !f.incapable[id] && !f.oldActions[id] && !(capability == WazuhTakeOverCapability && f.oldTakeOver[id])
 }
 func (f *fakeRollout) Restriction(id string) string {
 	f.mu.Lock()

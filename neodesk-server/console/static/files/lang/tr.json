@@ -13123,7 +13123,12 @@
     "wait_backoff": "Başarısız bir kurulumdan sonra {time} zamanına kadar bekliyor.",
     "wait_offline": "Cihazın çevrimiçi olmasını bekliyor.",
     "wait_slots": "Boş bir yer bekliyor: aynı anda 50 ajan işi çalışır.",
-    "confirm_uncounted": "{scope}. {reason} Bu giderildiğinde değişiklik geçerli olur."
+    "confirm_uncounted": "{scope}. {reason} Bu giderildiğinde değişiklik geçerli olur.",
+    "state_former": "Bu cihazın daha önce bağlı olduğu bir NeoDesk sunucusu yönetiyor",
+    "action_takeover": "Ajanı devral",
+    "confirm_takeover_title": "Wazuh ajanı devralınsın mı?",
+    "confirm_takeover": "Cihaz ajanı korur ve onu {connection} üzerinden Wazuh'a bağlar. Ajan artık eski yöneticisine rapor vermez. Cihaz görevi bir gün içinde alır.",
+    "confirm_remove_former": "Cihaz ajanı yapılandırmasıyla birlikte kaldırır. Başkasının kurduğu ajan, NeoDesk'in bölümü olmadan kalır. Eski sunucunun Wazuh'unda kayıt, biri orada silene kadar durur."
   },
   "wazuh_state": {
     "apply_filters": "Filtreleri uygula",

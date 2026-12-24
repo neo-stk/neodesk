@@ -13117,7 +13117,12 @@
     "wait_backoff": "インストールに失敗したため、{time} まで待っています。",
     "wait_offline": "デバイスがオンラインになるのを待っています。",
     "wait_slots": "空きを待っています: エージェントのジョブは同時に 50 件まで実行されます。",
-    "confirm_uncounted": "{scope}。{reason} これが解決すると変更が適用されます。"
+    "confirm_uncounted": "{scope}。{reason} これが解決すると変更が適用されます。",
+    "state_former": "このデバイスが以前接続していた NeoDesk サーバーが管理",
+    "action_takeover": "エージェントを引き継ぐ",
+    "confirm_takeover_title": "Wazuh エージェントを引き継ぎますか？",
+    "confirm_takeover": "デバイスはエージェントをそのまま使い、{connection} 経由で Wazuh に接続します。以前のマネージャーには報告しなくなります。デバイスは 1 日以内にタスクを受け取ります。",
+    "confirm_remove_former": "デバイスがエージェントを設定ごとアンインストールします。他の人がインストールしたエージェントは、NeoDesk の部分を除いて残ります。以前のサーバーの Wazuh では、誰かが削除するまで項目が残ります。"
   },
   "wazuh_state": {
     "apply_filters": "フィルターを適用",
