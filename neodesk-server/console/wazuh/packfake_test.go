@@ -66,6 +66,10 @@ type manager struct {
 	// doesn't have the master's files; workerStarted its analysisd's start
 	syncAfter     int
 	workerStarted time.Time
+	// logs are the lines of each node's log, the newest first, noLogs that
+	// Wazuh doesn't answer them
+	logs   map[string][]map[string]any
+	noLogs bool
 	// started is analysisd's start; the admin's restart moves it on
 	started time.Time
 	// audit is the audit log of the service of the test
@@ -294,6 +298,19 @@ func (m *manager) handle(w http.ResponseWriter, r *http.Request, body []byte) bo
 			at = m.workerStarted
 		}
 		m.json(w, 200, items([]any{map[string]any{"name": "wazuh-analysisd", "uptime": at.UTC().Format(time.RFC3339)}}, nil))
+	case "GET /cluster/master/logs", "GET /cluster/worker/logs":
+		if m.noLogs {
+			m.json(w, 403, map[string]any{"title": "Permission Denied", "error": 4000})
+			return true
+		}
+		out := []any{}
+		for _, l := range m.logs[strings.Split(key, "/")[2]] {
+			q := r.URL.Query()
+			if tag := q.Get("tag"); (tag == "" || l["tag"] == tag) && strings.Contains(l["description"].(string), q.Get("search")) && strconv.Itoa(len(out)) != q.Get("limit") {
+				out = append(out, l)
+			}
+		}
+		m.json(w, 200, items(out, nil))
 	case "GET /manager/daemons/stats":
 		m.json(w, 200, items([]any{map[string]any{"name": "wazuh-analysisd", "uptime": m.started.UTC().Format(time.RFC3339)}}, nil))
 	case "GET /rules":

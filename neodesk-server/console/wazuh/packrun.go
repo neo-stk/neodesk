@@ -95,6 +95,7 @@ type packRun struct {
 	nodes   []ClusterNode
 	synced  bool
 	started map[string]string
+	logged  map[string]time.Time
 	// confirmed is when the lease was last confirmed, by this process's
 	// clock (taken before the confirming write was sent)
 	mu        sync.Mutex

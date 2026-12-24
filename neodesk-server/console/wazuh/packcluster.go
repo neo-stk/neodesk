@@ -19,17 +19,24 @@ import (
 // nowhere which rules a node runs: it acknowledges a worker's reload when
 // the request is queued, also when the reload fails later, and the worker
 // reloads at the end of its next round of synchronization, 5 to 9 seconds
-// later on an idle cluster. So a run neither reloads nor claims anything
-// about it. It waits until the workers have the files and ends
-// restart_needed; the change then waits for every node.
+// later on an idle cluster. So a run doesn't reload. It waits until the
+// workers have the files and ends restart_needed; the change then waits
+// for every node.
 //
 // GET /cluster/ruleset/synchronization hashes the files each node has on
 // disk when it is asked: over 12 writes and deletions it never said synced
 // before the worker's disk had the change. Once it does, the run notes
 // when analysisd started on each node (PendingRestart.Started). Another
 // start on a node after that has loaded the files. The two are compared
-// with each other only: a node's clock isn't NeoDesk's. For a reload the
-// admin says so (ConfirmPackLoaded).
+// with each other only: a node's clock isn't NeoDesk's.
+//
+// A reload shows in the node's own log (4.13 and later): "Reloading
+// ruleset", then "Ruleset reloaded successfully". A reload that fails
+// writes neither there. The run notes the newest line of each node's log
+// too, and a reload counts when both lines are newer (measured on 4.14.11,
+// #1242). Wazuh answers from the last 2000 lines of the log, so a busy
+// node can lose them before anyone looks: the admin can also say that
+// every node loaded the change (ConfirmPackLoaded).
 //
 // A list counts only on a node whose own ossec.conf declares it, and
 // Wazuh validates a node that lacks the line. A run reads the lines of
@@ -118,6 +125,9 @@ func (r *packRun) loadOnCluster() {
 	r.at(PackStageLoad)
 	r.synced = r.waitSynced()
 	r.started = r.nodesStarted()
+	if r.synced && r.cl.CanReload(r.info.Version) {
+		r.logged = r.nodesLogged()
+	}
 	if r.synced {
 		r.add(PackStage{ID: PackStageLoad, State: StateOK, Message: "Every node has the files."})
 	} else {
@@ -156,6 +166,18 @@ func (r *packRun) nodesStarted() map[string]string {
 	}
 }
 
+// nodesLogged reads the time of the newest line in each node's log. A node
+// whose log can't be read is left out: its reload can't be told later.
+func (r *packRun) nodesLogged() map[string]time.Time {
+	out := map[string]time.Time{}
+	for _, n := range r.nodes {
+		if at, err := r.cl.at(n.Name).LastLogged(r.ctx); err == nil && !at.IsZero() {
+			out[n.Name] = at
+		}
+	}
+	return out
+}
+
 func (r *packRun) waitSynced() bool {
 	for until := time.Now().Add(r.s.syncWait); ; {
 		synced, err := r.cl.RulesetSynced(r.ctx, r.nodes)
@@ -185,8 +207,9 @@ type NodeLoaded struct {
 // "waiting", or "unknown" when it can't be told. A single manager has
 // loaded it when analysisd started after the last write. On a cluster
 // every node counts, and nodes says each: a node has loaded it when
-// analysisd started again since the run noted its start, which was after
-// the node had the files.
+// analysisd started again since the run noted its start, or its log says it
+// reloaded since: both were noted after the node had the files. A node seen
+// reloaded goes into w.Reloaded.
 func changeLoaded(ctx context.Context, cl *v4, w *PendingRestart) (loaded string, nodes []NodeLoaded) {
 	nodes = []NodeLoaded{}
 	if len(w.Nodes) == 0 {
@@ -202,10 +225,20 @@ func changeLoaded(ctx context.Context, cl *v4, w *PendingRestart) (loaded string
 	loaded = "loaded"
 	for _, n := range w.Nodes {
 		s := "unknown"
+		if slices.Contains(w.Reloaded, n.Name) {
+			nodes = append(nodes, NodeLoaded{Node: n.Name, Master: n.Master, Loaded: "loaded"})
+			continue
+		}
 		if at, err := cl.at(n.Name).AnalysisdStarted(ctx); err == nil && w.Started[n.Name] != "" {
 			switch {
 			case at == w.Started[n.Name]:
 				s = "waiting"
+				if since, ok := w.Logged[n.Name]; ok && w.Synced {
+					if ok, err := cl.at(n.Name).ReloadedSince(ctx, since); err == nil && ok {
+						s = "loaded"
+						w.Reloaded = append(w.Reloaded, n.Name)
+					}
+				}
 			case w.Synced:
 				s = "loaded"
 			}
@@ -233,5 +266,5 @@ func (s *Service) ConfirmPackLoaded(ctx context.Context, id string) (*PendingRes
 	if w == nil || len(w.Nodes) == 0 {
 		return nil, ErrNothingToLoad
 	}
-	return w, s.clearLoadedRestart(ctx, c)
+	return w, s.saveRestart(ctx, c, nil)
 }
