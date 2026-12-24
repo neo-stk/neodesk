@@ -187,10 +187,14 @@ func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackSt
 			// A manager that doesn't answer leaves it unknown; the page
 			// asks again
 			rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			reloaded := len(w.Reloaded)
 			st.Restart.Loaded, st.Restart.Nodes = changeLoaded(rctx, cl, w)
 			cancel()
-			if st.Restart.Loaded == "loaded" && !packInWork(c) {
-				if err := s.clearLoadedRestart(ctx, c); err != nil {
+			if !packInWork(c) && (st.Restart.Loaded == "loaded" || len(w.Reloaded) > reloaded) {
+				if st.Restart.Loaded == "loaded" {
+					w = nil
+				}
+				if err := s.saveRestart(ctx, c, w); err != nil {
 					return nil, err
 				}
 			}
@@ -227,12 +231,13 @@ func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackSt
 }
 
 // A pack run can start or finish while the status request is on the manager.
-// Clear only the record we read, and leave the state to a run that holds
-// the lease but hasn't saved its progress yet.
-func (s *Service) clearLoadedRestart(ctx context.Context, c *Connection) error {
+// Change only the record we read, and leave the state to a run that holds
+// the lease but hasn't saved its progress yet. w is the change that still
+// waits, nil once it is loaded.
+func (s *Service) saveRestart(ctx context.Context, c *Connection, w *PendingRestart) error {
 	db := s.o.DB
 	state := c.Pack
-	state.Restart = nil
+	state.Restart = w
 	_, err := db.Exec(ctx, `UPDATE wazuh_connections SET pack_state = ?
 		WHERE id = ? AND pack_state = ? AND pack_run = ? AND NOT EXISTS (
 			SELECT 1 FROM wazuh_pack_lease WHERE name = ? AND connection_id = ? AND until_ms >= `+dbNow(db)+`

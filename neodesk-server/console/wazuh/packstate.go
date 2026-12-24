@@ -2,6 +2,7 @@ package wazuh
 
 import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"time"
 )
 
 // The content pack installer keeps three things per connection, in
@@ -70,10 +71,15 @@ type PendingRestart struct {
 	// Nodes are the nodes of a cluster, the master first: each loads the
 	// change when the admin reloads or restarts it. Synced: they all had
 	// the files when the run ended. Started is when analysisd had started
-	// on each node then, as Wazuh writes it.
-	Nodes   []ClusterNode     `json:"nodes,omitempty"`
-	Synced  bool              `json:"synced,omitempty"`
-	Started map[string]string `json:"started,omitempty"`
+	// on each node then, as Wazuh writes it. Logged is the time of the
+	// newest line in each node's log then, by the log's own clock, and
+	// Reloaded the nodes whose log says a reload since then worked: a busy
+	// node's log answer soon no longer reaches back to it.
+	Nodes    []ClusterNode        `json:"nodes,omitempty"`
+	Synced   bool                 `json:"synced,omitempty"`
+	Started  map[string]string    `json:"started,omitempty"`
+	Logged   map[string]time.Time `json:"logged,omitempty"`
+	Reloaded []string             `json:"reloaded,omitempty"`
 }
 
 // The operations of the installer.

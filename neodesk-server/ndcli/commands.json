@@ -13465,7 +13465,7 @@
      "help": "The connection's ID (see wazuh list)"
     }
    ],
-   "description": "The rule and decoder files under the pack's names are NeoDesk's: an update replaces them and edits in them are lost; a file of such a name without the pack's header stops the run. A list is created only where the manager has none, and never changed or removed. A rule file that uses a list the manager doesn't declare is left out and the run ends partial with the <list> lines to add to ossec.conf; install again after adding them. Before anything changes NeoDesk keeps the files it replaces; it uploads, reads the files back, validates, runs a spot check through logtest and only then reloads analysisd. A failure puts the files of before back. Wazuh before 4.13 loads changed rules only when the admin restarts the manager: the run then ends restart_needed with the command, and NeoDesk never restarts a manager. On a cluster the files go to the master and the run ends restart_needed: reload or restart every node, and confirm a reload with wazuh pack-loaded. The command exits with a failure when the run ends failed or refused, or stops half way. The rule ids start at the connection's pack_base_rule_id (wazuh update <id> -F pack_base_rule_id=101000).",
+   "description": "The rule and decoder files under the pack's names are NeoDesk's: an update replaces them and edits in them are lost; a file of such a name without the pack's header stops the run. A list is created only where the manager has none, and never changed or removed. A rule file that uses a list the manager doesn't declare is left out and the run ends partial with the <list> lines to add to ossec.conf; install again after adding them. Before anything changes NeoDesk keeps the files it replaces; it uploads, reads the files back, validates, runs a spot check through logtest and only then reloads analysisd. A failure puts the files of before back. Wazuh before 4.13 loads changed rules only when the admin restarts the manager: the run then ends restart_needed with the command, and NeoDesk never restarts a manager. On a cluster the files go to the master and the run ends restart_needed: reload or restart every node. When NeoDesk doesn't see a reload by itself, confirm it with wazuh pack-loaded. The command exits with a failure when the run ends failed or refused, or stops half way. The rule ids start at the connection's pack_base_rule_id (wazuh update <id> -F pack_base_rule_id=101000).",
    "permission": "server.config or wazuh.manage",
    "follow": {
     "route": "GET /api/integrations/wazuh/connections/{id}/pack",
@@ -13489,7 +13489,7 @@
      "help": "The connection's ID (see wazuh list)"
     }
    ],
-   "description": "NeoDesk sees a node's restart by itself. Wazuh doesn't report whether a reload of analysisd worked, so this takes your word for it.",
+   "description": "NeoDesk sees a node's restart by itself, and from Wazuh 4.13 a reload too, as long as the node's log still shows it. This takes your word for the rest.",
    "permission": "server.config or wazuh.manage"
   },
   {

@@ -395,6 +395,10 @@ func TestThePackOnACluster(t *testing.T) {
 			if reloads, _ := m.counts(); reloads != 0 {
 				t.Errorf("%d reloads on a cluster", reloads)
 			}
+			// Wazuh reloads its rules from 4.13 only
+			if last := run.Stages[len(run.Stages)-1].Message; strings.Contains(last, "reload") != (version == "4.14.11") {
+				t.Errorf("on %s: %s", version, last)
+			}
 			// The worker didn't have the files in time: a start proves nothing
 			m.workerStarted, m.started = time.Now().Add(time.Hour), time.Now().Add(time.Hour)
 			st, err := s.PackStatus(t.Context(), c.ID, false)
@@ -454,6 +458,53 @@ func TestThePackOnACluster(t *testing.T) {
 			m.workerStarted = m.workerStarted.Add(time.Minute)
 			want("the worker restarted with the files", "loaded", "loaded", "loaded")
 		})
+	}
+}
+
+// On a cluster a node counts as loaded too when its log says a reload that
+// began after it had the files worked (#1242). Its log keeps its own clock.
+// An earlier reload, one without the line that it worked and a log that
+// can't be read change nothing, and a node once seen stays loaded when its
+// log has moved on.
+func TestAClusterNodesReloadShowsInItsLog(t *testing.T) {
+	_, m, s, c := packWorld(t, "4.14.11")
+	at := time.Date(2031, 5, 4, 3, 2, 1, 0, time.UTC)
+	log := func(node string, after time.Duration, tag string, lines ...string) {
+		for _, l := range lines {
+			m.logs[node] = append([]map[string]any{{"timestamp": at.Add(after).Format(time.RFC3339), "tag": tag, "level": "info", "description": " " + l}}, m.logs[node]...)
+		}
+	}
+	m.cluster, m.syncAfter, s.syncWait, m.logs = true, 1, time.Minute, map[string][]map[string]any{}
+	for _, n := range []string{"master", "worker"} {
+		log(n, 0, "wazuh-analysisd", reloadBegins, reloadWorked)
+	}
+	if run := install(t, s, c.ID); run.Result != PackRestartNeeded {
+		t.Fatalf("install:%s", dump(run))
+	}
+	want := func(what, all, master, worker string) {
+		t.Helper()
+		st, err := s.PackStatus(t.Context(), c.ID, false)
+		if err != nil || st.Restart == nil || st.Restart.Loaded != all || st.Restart.Nodes[0].Loaded != master || st.Restart.Nodes[1].Loaded != worker {
+			t.Fatalf("%s: %+v %v", what, st.Restart, err)
+		}
+	}
+	want("a reload from before the files", "waiting", "waiting", "waiting")
+	log("worker", time.Second, "wazuh-analysisd", reloadWorked)
+	want("the end of a reload that began before", "waiting", "waiting", "waiting")
+	log("worker", 2*time.Second, "wazuh-analysisd", reloadBegins)
+	log("master", 2*time.Second, "sca", reloadBegins, reloadWorked)
+	want("a reload that hasn't ended, and another program's lines", "waiting", "waiting", "waiting")
+	log("master", 3*time.Second, "wazuh-analysisd", reloadWorked, reloadBegins)
+	want("the master reloaded, both lines in one second", "waiting", "loaded", "waiting")
+	m.logs["master"] = nil
+	want("the master's log has moved on", "waiting", "loaded", "waiting")
+	m.noLogs = true
+	want("the log can't be read", "waiting", "loaded", "waiting")
+	m.noLogs = false
+	log("worker", 4*time.Second, "wazuh-analysisd", reloadWorked)
+	want("both reloaded", "loaded", "loaded", "loaded")
+	if st, _ := s.PackStatus(t.Context(), c.ID, false); st.Restart != nil {
+		t.Errorf("still waits after the reloads: %+v", st.Restart)
 	}
 }
 

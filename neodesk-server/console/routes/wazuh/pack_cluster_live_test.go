@@ -313,7 +313,11 @@ func TestLivePackCluster(t *testing.T) {
 				if m == onMaster && w == onWorker {
 					return
 				}
-				if m != onMaster && m != "unknown" || w != onWorker && w != "unknown" || time.Now().After(deadline) {
+				// A reload takes the nodes some seconds, one after the other
+				wait := func(is, want string) bool {
+					return is == want || is == "unknown" || is == "waiting" && onMaster == onWorker
+				}
+				if !wait(m, onMaster) || !wait(w, onWorker) || time.Now().After(deadline) {
 					t.Fatalf("%s: %+v", what, st.Restart)
 				}
 			}
@@ -333,16 +337,13 @@ func TestLivePackCluster(t *testing.T) {
 		narrow.token = ""
 		run("uninstall")
 		if hot {
-			// A reload shows nowhere: the admin says so
+			// Each node's log says when it reloaded
 			clusterRead(t, master, "PUT", "/cluster/analysisd/reload"+nodes)
-			st = liveStatus{}
-			data(t, a.Do("GET", path+"/pack", ""), &st)
-			if st.Restart == nil || st.Restart.Loaded != "waiting" {
-				t.Fatalf("after a reload: %+v", st.Restart)
-			}
+			nodesLoaded("after the reload", "loaded", "loaded")
 		} else {
 			restartByAdmin(t, env, master)
 			restartByAdmin(t, workerEnv, worker)
+			nodesLoaded("after the restarts", "loaded", "loaded")
 		}
 		// Wazuh takes a reload at once, and the worker reloads at the end of
 		// its next round of synchronization. A restart counts at once.
@@ -353,12 +354,11 @@ func TestLivePackCluster(t *testing.T) {
 		if id == 117063 {
 			t.Fatal("the worker still runs the pack's rules after the removal was loaded")
 		}
-		if hot {
-			st = liveStatus{}
-			data(t, a.Do("POST", path+"/pack/loaded", "{}"), &st)
-			if st.Restart != nil {
-				t.Fatalf("after the confirmation: %+v", st.Restart)
-			}
+		// The status that found every node loaded was the last to show the change
+		st = liveStatus{}
+		data(t, a.Do("GET", path+"/pack", ""), &st)
+		if st.Restart != nil {
+			t.Fatalf("the removal still waits: %+v", st.Restart)
 		}
 	})
 }

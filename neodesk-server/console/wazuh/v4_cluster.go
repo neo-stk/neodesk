@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 // A cluster's nodes, as the content pack's installer reads them. All of
@@ -96,4 +97,64 @@ func (c *v4) RulesetSynced(ctx context.Context, nodes []ClusterNode) (map[string
 		out[it.Name] = it.Synced
 	}
 	return out, nil
+}
+
+// The lines analysisd writes into the node's log when it reloads its rules
+// (4.13 and later). One that fails writes neither: Wazuh keeps the reason
+// in the cluster's log.
+const (
+	reloadBegins = "Reloading ruleset"
+	reloadWorked = "Ruleset reloaded successfully"
+)
+
+type logLine struct {
+	At   time.Time `json:"timestamp"`
+	Text string    `json:"description"`
+}
+
+// logLines reads lines of the node's log, the newest first. Wazuh looks at
+// the last 2000 lines only.
+func (c *v4) logLines(ctx context.Context, q url.Values) ([]logLine, error) {
+	env, err := c.call(ctx, http.MethodGet, c.managerPath("logs"), q, nil, false)
+	if err != nil {
+		return nil, err
+	}
+	var d itemsData
+	var lines []logLine
+	if json.Unmarshal(env.Data, &d) != nil || (len(d.Affected) > 0 && json.Unmarshal(d.Affected, &lines) != nil) {
+		return nil, &RequestError{Target: TargetAPI, Kind: KindInvalid, Status: http.StatusOK, Message: "the node's log can't be read"}
+	}
+	return lines, nil
+}
+
+// LastLogged is the time of the newest line in the node's log, by the log's
+// own clock; zero for an empty log.
+func (c *v4) LastLogged(ctx context.Context) (time.Time, error) {
+	lines, err := c.logLines(ctx, url.Values{"sort": {"-timestamp"}, "limit": {"1"}})
+	if err != nil || len(lines) == 0 {
+		return time.Time{}, err
+	}
+	return lines[0].At, nil
+}
+
+// ReloadedSince reports whether the node's log says that a reload of the
+// rules which began after since worked.
+func (c *v4) ReloadedSince(ctx context.Context, since time.Time) (bool, error) {
+	lines, err := c.logLines(ctx, url.Values{"tag": {"wazuh-analysisd"}, "search": {"uleset"}, "sort": {"-timestamp"}, "limit": {"100"}})
+	if err != nil {
+		return false, err
+	}
+	// Both lines often have the same second, in either order
+	var began time.Time
+	for _, l := range lines {
+		if strings.TrimSpace(l.Text) == reloadBegins && l.At.After(since) && (began.IsZero() || l.At.Before(began)) {
+			began = l.At
+		}
+	}
+	for _, l := range lines {
+		if !began.IsZero() && strings.TrimSpace(l.Text) == reloadWorked && !l.At.Before(began) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
