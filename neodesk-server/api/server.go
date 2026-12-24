@@ -131,11 +131,14 @@ type Server struct {
 	// deviceStarts are the computer starts the heartbeats announced
 	// (device_started.go)
 	deviceStarts deviceStarts
-	metrics      *metrics.Collector
-	banned       bannedCount  // the banned count of the metrics (metricsState)
-	metricsSrv   *http.Server // the METRICS_LISTEN listener, nil without one
-	jwtManager   *auth.JWTManager
-	loginLimiter *ratelimit.IPLimiter
+	// appMissingMarks are the devices whose NeoDesk app was deleted while
+	// their background service runs (app_missing.go)
+	appMissingMarks appMissingMarks
+	metrics         *metrics.Collector
+	banned          bannedCount  // the banned count of the metrics (metricsState)
+	metricsSrv      *http.Server // the METRICS_LISTEN listener, nil without one
+	jwtManager      *auth.JWTManager
+	loginLimiter    *ratelimit.IPLimiter
 	// heartbeatLimiter is the ceiling per source address of the client
 	// API's heartbeat and sysinfo calls, heartbeatDeviceLimiter the one per
 	// device (L498); see heartbeatsPerAddress.
@@ -1090,6 +1093,7 @@ func (s *Server) Start(ctx context.Context) error {
 	s.startDevicePasswordScheduler()
 	s.startTelemetryKeyRotation()
 	s.startDerivedListener(useTLS)
+	s.loadAppMissing()
 
 	s.wg.Add(1)
 	go func() {
@@ -1661,6 +1665,11 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		ResponseBlocked    bool   `json:"response_blocked,omitempty"`
 		ResponseIsolation  string `json:"response_isolation,omitempty"`
 		ResponseUnreadable bool   `json:"response_state_unreadable,omitempty"`
+		// AppMissing says the NeoDesk app was deleted from the computer
+		// while its background service keeps running; AppMissingSince is
+		// when that was first seen (#1285)
+		AppMissing      bool   `json:"app_missing,omitempty"`
+		AppMissingSince string `json:"app_missing_since,omitempty"`
 	}
 
 	orgID, _ := s.db.GetDeviceOrgID(p.ID)
@@ -1678,6 +1687,7 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		statusInt = 0
 	}
 	signalReady := s.peers.IsOnline(p.ID, config.RegTimeout) && blocked == ""
+	appMissing, appMissingSince := s.appMissing(p.ID)
 
 	writeJSON(w, http.StatusOK, singlePeerResponse{
 		Peer:          p,
@@ -1700,6 +1710,8 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		ResponseBlocked:    respBlocked,
 		ResponseIsolation:  respIsolation,
 		ResponseUnreadable: respUnreadable,
+		AppMissing:         appMissing,
+		AppMissingSince:    appMissingSince,
 	})
 }
 
