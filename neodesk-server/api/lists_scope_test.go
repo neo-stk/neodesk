@@ -95,6 +95,11 @@ func TestListsAndDecisionsKeepToTheScope(t *testing.T) {
 		}
 	}
 
+	// A script reads a list, also when there is nothing for the caller
+	if _, body := account(http.MethodGet, "/api/devices?id=PEERAAA1", ""); !strings.Contains(body, `"data":[]`) {
+		t.Errorf("no device for the caller: %s", body)
+	}
+
 	for _, c := range []struct {
 		path string
 		want int
