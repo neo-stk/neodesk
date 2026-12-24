@@ -24,7 +24,7 @@ server_ports() {
 
 echo "========================================"
 echo "  NeoDesk"
-echo "  Version: ${NEODESK_IMAGE_VERSION:-4.2.2-dev.42}"
+echo "  Version: ${NEODESK_IMAGE_VERSION:-4.2.2-dev.43}"
 echo "========================================"
 echo ""
 echo "  Server:       $(server_ports)"
