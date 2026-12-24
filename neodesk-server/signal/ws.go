@@ -2,6 +2,7 @@ package signal
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"log"
 	"net"
@@ -70,33 +71,29 @@ func natReadTimeout() time.Duration {
 	return time.Duration(atomic.LoadInt64(&natReadNs))
 }
 
-// serveWS starts the WebSocket signal listener (e.g., port 21118).
-// RustDesk web clients connect here for the same signal protocol,
+// newWSServer is the WebSocket signal listener (e.g., port 21118), WSS with
+// tlsCfg. RustDesk web clients connect there for the same signal protocol,
 // using raw protobuf in binary WS frames (no 2-byte TCP header).
-// Phase 3: Supports WSS when TLS is enabled for signal server.
-func (s *Server) serveWS() {
-	defer s.wg.Done()
-
+func (s *Server) newWSServer(tlsCfg *tls.Config) *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleWSUpgrade)
-
-	addr := config.ListenAddr(s.cfg.WSSignalPort())
-	s.wsHTTP = &http.Server{
-		Addr:              addr,
+	return &http.Server{
+		Addr:              config.ListenAddr(s.cfg.WSSignalPort()),
 		Handler:           mux,
+		TLSConfig:         tlsCfg,
 		ReadHeaderTimeout: config.WSConnTimeout,
 		BaseContext: func(l net.Listener) context.Context {
 			return s.ctx
 		},
 	}
+}
 
-	if s.cfg.SignalTLSEnabled() {
-		tlsCfg, err := config.LoadTLSConfig(s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
-		if err != nil {
-			log.Printf("[signal] WSS TLS config error: %v", err)
-			return
-		}
-		s.wsHTTP.TLSConfig = tlsCfg
+// serveWS serves the WebSocket signal listener until it is closed.
+func (s *Server) serveWS() {
+	defer s.wg.Done()
+
+	addr := s.wsHTTP.Addr
+	if s.wsHTTP.TLSConfig != nil {
 		log.Printf("[signal] WSS listening on %s (TLS enabled)", addr)
 		if err := s.wsHTTP.ListenAndServeTLS("", ""); err != nil && err != http.ErrServerClosed {
 			log.Printf("[signal] WSS server error: %v", err)

@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
 
@@ -109,5 +110,41 @@ func TestADrainingPodSendsItsPeersElsewhere(t *testing.T) {
 	case <-stopped:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Stop hangs after Drain")
+	}
+}
+
+// A server that is stopped right after it started ends: its WebSocket listener
+// can't open after Stop closed the others.
+func TestAStopRightAfterTheStartEnds(t *testing.T) {
+	cfg := config.DefaultConfig()
+	cfg.EnrollmentMode = config.EnrollmentModeOpen
+	dir := t.TempDir()
+	cfg.DBPath = dir + "/test.db"
+	cfg.KeyFile = dir + "/id_ed25519"
+	database, err := db.OpenSQLite(cfg.DBPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	database.Migrate()
+	defer database.Close()
+	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offsets := []int{-1, 0, 1, 2, 3}
+	cfg.SignalPort = testports.Block(t, offsets, offsets)
+	cfg.RelayPort = cfg.SignalPort + 1
+	for range 5 {
+		srv := New(cfg, kp, database)
+		if err := srv.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		ended := make(chan struct{})
+		go func() { srv.Stop(); close(ended) }()
+		select {
+		case <-ended:
+		case <-time.After(10 * time.Second):
+			t.Fatal("Stop doesn't end")
+		}
 	}
 }
