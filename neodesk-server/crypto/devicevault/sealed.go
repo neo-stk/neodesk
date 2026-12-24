@@ -1,9 +1,7 @@
 package devicevault
 
 import (
-	"bytes"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"io"
 	"math/big"
@@ -11,7 +9,7 @@ import (
 	"golang.org/x/crypto/nacl/box"
 )
 
-// Sealed sign-in, wire format 1. A computer whose NeoDesk opens it signs
+// Sealed sign-in, wire format 1 (format 2: packet2.go). A computer whose NeoDesk opens it signs
 // in at its own lock screen, so the browser viewer forwards the details
 // without ever holding them readable. Server, viewer and client (branch
 // nd-client-signin) keep to this text:
@@ -103,13 +101,10 @@ func SealSignin(edPub []byte, p SigninPacket, rnd io.Reader) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(p); err != nil {
+	plain, err := packetJSON(p)
+	if err != nil {
 		return nil, err
 	}
-	plain := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 	if rnd == nil {
 		rnd = rand.Reader
 	}

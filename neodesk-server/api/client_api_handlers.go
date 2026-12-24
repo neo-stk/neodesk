@@ -108,6 +108,9 @@ type clientHeartbeatRequest struct {
 	// KxVersion is the newest key exchange version the app speaks. It
 	// counts only inside the signed envelope (kx_minimum.go).
 	KxVersion *uint32 `json:"kx_version"`
+	// PacketKey names the hybrid key that packets for the device are sealed
+	// to (device_packet_key.go).
+	PacketKey *packetKeyReport `json:"packet_key"`
 	// Conns are the app's own ids of its incoming connections, sent by
 	// every NeoDesk and RustDesk client while it has some; an old
 	// client's end-sessions action names them in disconnect (response.go)
@@ -1200,7 +1203,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	}
 	var reply *telemetryReply
 	var verifiedDeviceKey []byte
-	envelopeVerified := false
+	envelopeVerified, packetKeyWanted := false, false
 	if len(body.NeoDeskEnvelope) > 0 {
 		opened, err := s.openTelemetryEnvelope(deviceID, body.NeoDeskEnvelope, heartbeatCall)
 		if err == nil {
@@ -1265,6 +1268,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		if body.KxVersion != nil {
 			s.kxBook.Note(deviceID, *body.KxVersion, kxseen.SourceApp)
 		}
+		packetKeyWanted = s.notePacketKey(deviceID, verifiedDeviceKey, body.PacketKey)
 	} else {
 		s.rememberUnverifiedIdentity(deviceID, body)
 		s.noteStockClient(peer, body)
@@ -1412,6 +1416,10 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		if update := s.companionUpdate(r.Context(), deviceID, verifiedDeviceKey, body); update != nil {
 			resp["companion_update"] = update
 		}
+	}
+
+	if packetKeyWanted && reply != nil {
+		resp["packet_key_wanted"] = true
 	}
 
 	// connection_mode_command and access_policy are added only inside the

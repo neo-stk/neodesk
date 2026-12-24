@@ -210,6 +210,7 @@ The device makes one hybrid key pair and names it in every sealed heartbeat, by 
 - The server stores the key together with the Ed25519 key that signed that heartbeat, and uses it only while that is the device's key. A device registered again under the same ID starts without one.
 - The latest verified heartbeat decides. One without `packet_key` removes the stored key, one with another hash makes it unused, and the device gets format 1 until the server has the right one.
 - The server writes the key when it changes and not with every heartbeat.
+- The heartbeat of a paused computer has no `packet_key` and changes nothing.
 
 The device stores `01 || ML-KEM-768 decapsulation key (2400) || X25519 key (32)` where its Ed25519 secret key is. The first byte is the format of this storage. The ML-KEM key is the expanded one of FIPS 203, since the apps' library can't read a seed; its public half is bytes 1152 to 2335 of it, and SHA3-256 of that is bytes 2336 to 2367. When the app loads the key it checks that hash, and then encapsulates to the public key once and decapsulates with the private one, because the hash says nothing about the private half. When anything is wrong it makes a new pair.
 

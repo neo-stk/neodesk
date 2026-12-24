@@ -92,6 +92,9 @@ func (s *Server) resetSecureDeviceState(deviceID string) error {
 	if err := s.db.DeleteConfig(telemetrySequenceConfigPrefix + deviceID); err != nil {
 		return fmt.Errorf("delete telemetry sequence for %s: %w", deviceID, err)
 	}
+	if err := s.db.DeleteConfig(packetKeyConfigPrefix + deviceID); err != nil {
+		return fmt.Errorf("delete the packet key of %s: %w", deviceID, err)
+	}
 	s.forgetSecureDeviceState(deviceID)
 	return nil
 }

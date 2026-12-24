@@ -1774,14 +1774,15 @@ export class Viewer {
 
 	/**
 	 * The sealed way: the server seals the details for the computer's own
-	 * NeoDesk, the page forwards the bytes (Misc.plugin_request "nd.signin")
-	 * and shows the computer's answer. The password never reaches the page.
+	 * NeoDesk, the page forwards the bytes (Misc.plugin_request "nd.signin",
+	 * or "nd.signin2" for a packet of format 2) and shows the computer's answer. The password never reaches the page.
 	 */
 	private async signInSealed(s: ViewerSession, c: RemoteClient): Promise<void> {
 		let nonce = '';
 		try {
 			const sealed = await useSealedSignin(s.deviceId, c.relayUUID ?? '');
-			if (s.client !== c || s.closed || !c.sendPluginRequest?.('nd.signin', sealed.packet)) {
+			const plugin = sealed.format === 2 ? 'nd.signin2' : 'nd.signin';
+			if (s.client !== c || s.closed || !c.sendPluginRequest?.(plugin, sealed.packet)) {
 				s.signinBusy = false;
 				s.signinNote = tf('remote.signin_stopped', 'The session ended before the saved details were typed.');
 				return;

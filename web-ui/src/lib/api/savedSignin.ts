@@ -69,6 +69,8 @@ export interface SigninDetails {
 /** A sign-in sealed for the computer's NeoDesk: the page forwards the bytes and can't read them */
 export interface SealedSignin {
 	packet: Uint8Array;
+	/** 2 when only a device with a hybrid key opens it (docs/hybrid-encryption.md) */
+	format: 1 | 2;
 	nonce: string;
 	notAfter: number;
 }
@@ -83,7 +85,7 @@ function fromBase64(text: string): Uint8Array {
 async function use(id: string, session: string, mode: 'sealed' | 'typed'): Promise<Record<string, unknown>> {
 	const data = await request(`/api/devices/${enc(id)}/signin/use`, {
 		method: 'POST',
-		body: { session, mode }
+		body: mode === 'sealed' ? { session, mode, packet_formats: [1, 2] } : { session, mode }
 	});
 	return data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
 }
@@ -114,6 +116,7 @@ export async function useSealedSignin(id: string, session: string): Promise<Seal
 	if (o.path !== 'sealed' || packet.length < 48) throw new ApiError('', 200, { code: 'invalid_response' });
 	return {
 		packet,
+		format: o.packet_format === 2 ? 2 : 1,
 		nonce: typeof o.nonce === 'string' ? o.nonce : '',
 		notAfter: typeof o.not_after === 'number' ? o.not_after : 0
 	};

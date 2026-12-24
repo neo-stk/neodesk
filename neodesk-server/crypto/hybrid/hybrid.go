@@ -104,6 +104,18 @@ func (k *PrivateKey) Decapsulate(ciphertext []byte) (Secret, error) {
 	return combine(kemSecret, xSecret, ephemeral.Bytes(), k.x.PublicKey().Bytes()), nil
 }
 
+// CheckPublicKey says whether Encapsulate can use the key: its length, and
+// that the ML-KEM part is one (FIPS 203, 7.2).
+func CheckPublicKey(publicKey []byte) error {
+	if len(publicKey) != PublicKeySize {
+		return fmt.Errorf("hybrid: the public key has %d bytes, want %d", len(publicKey), PublicKeySize)
+	}
+	if _, err := mlkem.NewEncapsulationKey768(publicKey[:mlkem.EncapsulationKeySize768]); err != nil {
+		return fmt.Errorf("hybrid: %w", err)
+	}
+	return nil
+}
+
 // Encapsulate makes a secret and the ciphertext that carries it to the owner
 // of publicKey.
 func Encapsulate(publicKey []byte) (ciphertext []byte, secret Secret, err error) {

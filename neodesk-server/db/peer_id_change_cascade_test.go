@@ -54,10 +54,29 @@ func TestChangePeerIDMovesAccessAndGroups(t *testing.T) {
 			}
 		}
 
+		// What a heartbeat stores for the device moves over a row left under the
+		// new ID: a heartbeat that was under way when a device was deleted or
+		// changed its ID writes its row after that
+		kept := []string{"device_packet_key_", "strategy_sent_", "telemetry_seq_"}
+		for _, prefix := range kept {
+			for id, value := range map[string]string{oldID: "moving", newID: "stale"} {
+				if err := database.SetConfig(prefix+id, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+
 		if err := database.ChangePeerID(oldID, newID, "client"); err != nil {
 			t.Fatalf("ChangePeerID: %v", err)
 		}
 
+		for _, prefix := range kept {
+			for id, want := range map[string]string{oldID: "", newID: "moving"} {
+				if got, err := database.GetConfig(prefix + id); err != nil || got != want {
+					t.Errorf("%s%s: %q, %v; want %q", prefix, id, got, err, want)
+				}
+			}
+		}
 		if members, err := store.ListDeviceGroupPeerIDs(group.GUID); err != nil || strings.Join(members, ",") != newID {
 			t.Errorf("group members %q, %v; want %s", members, err, newID)
 		}
