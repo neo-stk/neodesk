@@ -55,7 +55,8 @@ message and the pods report not ready until it is back.
 
 Each pod serves `/metrics` on its API port (21121) and the console's on
 3375. They answer only callers with the bearer token, an address in
-`metrics.ipAllowlist`, or an API key with the metrics.view permission
+`metrics.ipAllowlist`, or an API key with the metrics.view
+permission (on 21121 only from an address in `API_ALLOW_FROM`)
 (`metrics.public=true` drops the check). With the Prometheus Operator:
 
 ```sh

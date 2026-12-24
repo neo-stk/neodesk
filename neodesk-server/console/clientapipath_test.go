@@ -82,4 +82,22 @@ func TestClientAPIPathWithoutThePort(t *testing.T) {
 	if w.s.ClientAPI() != nil {
 		t.Error("the console has a client API port with API_ENABLED off")
 	}
+
+	// The server hands callers from other computers to this handler, so it
+	// has to keep to the client API's path list
+	h := w.s.ClientAPIHandler()
+	if h == nil {
+		t.Fatal("no client API for callers from other computers")
+	}
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/login-options", nil))
+	if len(seen) != 1 {
+		t.Error("a client API request did not reach the API")
+	} else {
+		<-seen
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/keys", nil))
+	if rec.Code != http.StatusNotFound || len(seen) != 0 {
+		t.Errorf("GET /api/keys answered %d, want 404 without reaching the API", rec.Code)
+	}
 }

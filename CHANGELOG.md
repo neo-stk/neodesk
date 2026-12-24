@@ -1,7 +1,7 @@
 ## [Unreleased]
 
 ### Changed
-- _(none yet)_
+- In Docker and on Kubernetes, port 21121 gives other computers only the routes the apps and RustDesk clients need, as the Linux and Windows installs do on 21114. A script on another computer, or on the Docker host itself, that calls the whole API with an API key needs an API token of the console or its address in `API_ALLOW_FROM`. Metrics keep working with `METRICS_TOKEN` and `METRICS_IP_ALLOWLIST`.
 
 ---
 

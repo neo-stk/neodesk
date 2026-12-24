@@ -92,7 +92,7 @@ services:
       - "21118:21118"           # WebSocket Signal
       - "21119:21119"           # WebSocket Relay
       - "21123:21123"           # Relay node control
-      - "21121:21121"           # HTTP API (RustDesk client + REST)
+      - "21121:21121"           # HTTP API for the apps and RustDesk clients
       - "21122:21122"           # CDAP gateway (custom devices and agents)
     volumes:
       - neodesk-data:${NEODESK_DATA_PATH:-/opt/neodesk/data}
@@ -115,6 +115,11 @@ services:
       - CONSOLE_PORT=3375
       - HOST=0.0.0.0
       - API_HOST=0.0.0.0
+      # The server has the client API on 21121. Other computers, the Docker
+      # host too, get only what the apps need there. A script that calls the
+      # whole API uses an API token of the console (port 3375), or has its
+      # address in API_ALLOW_FROM in .env (IPs and CIDRs, comma-separated).
+      # Never the Docker network's own address: every caller can come from it.
       - API_ENABLED=false
       - ENCRYPTED_ONLY=1
       - SERVER_BACKEND=neodesk

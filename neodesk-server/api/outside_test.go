@@ -36,8 +36,8 @@ func outsideServer(t *testing.T, cfg *config.Config) *Server {
 	return s
 }
 
-// While the console's client API port runs, a caller from another host
-// gets that port's handler on the API port; this machine and
+// While the console runs, a caller from another host
+// gets its client API on the API port; this machine and
 // API_ALLOW_FROM get the whole API.
 func TestOutsideCallersGetTheClientAPI(t *testing.T) {
 	cfg := config.DefaultConfig()
@@ -62,6 +62,7 @@ func TestOutsideCallersGetTheClientAPI(t *testing.T) {
 		{"an address of API_ALLOW_FROM", "GET", "/api/keys", "192.0.2.7:40000", "api"},
 		{"a network of API_ALLOW_FROM", "GET", "/metrics", "198.51.100.200:40000", "api"},
 		{"next to an address of API_ALLOW_FROM", "GET", "/api/keys", "192.0.2.8:40000", "client"},
+		{"a health check from the internet", "GET", "/api/health", "203.0.113.9:40000", "api"},
 		{"a computer's chat socket", "GET", "/ws/chat/123456789?v=3", "203.0.113.9:40000", "api"},
 		{"a computer's chat files", "POST", "/api/chat/device/files", "203.0.113.9:40000", "api"},
 	} {
@@ -151,9 +152,9 @@ func TestOutsideCallersWhileTheConsoleIsNotUp(t *testing.T) {
 	}
 }
 
-// Without a client API port in this process (Docker, API_ENABLED=false)
-// the API port is the client API port: everyone gets the whole API.
-func TestNoLimitWithoutAClientAPIPort(t *testing.T) {
+// Without a console in this process (CONSOLE_PORT=0) there is no client
+// API: everyone gets the whole API.
+func TestNoLimitWithoutAConsole(t *testing.T) {
 	s := New(config.DefaultConfig(), nil, peer.NewMap(), nil, "1.0.0-test")
 	if got := gateResult(t, s, "GET", "/api/keys", "203.0.113.9:40000", nil); got != "api" {
 		t.Errorf("an outside caller without LimitOutside answered by %q, want the whole API", got)

@@ -982,7 +982,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		apiSrv.SetDerivedClientPort(startDerivedClientPort(cfg, os.Getenv))
 		if startConsoleClientAPI() {
 			apiSrv.LimitOutside()
-			log.Printf("[api] Callers outside this machine and API_ALLOW_FROM get the client API on port %d, as on the console's client API port", cfg.APIPort)
+			log.Printf("[api] Callers outside this machine and API_ALLOW_FROM get only the client API on port %d", cfg.APIPort)
 		}
 		// The console starts after the API server and gives the device
 		// scopes fleet runs keep to: until then nothing scheduled runs
@@ -1013,7 +1013,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		defer adminSrv.Stop()
 
 		// HttpProxyRequest from clients without an API server setting: the
-		// API port's handler, the console's client API port when it runs
+		// API port's handler, the console's client API when it runs
 		sig.SetAPIProxy(apiSrv.ListenerHandler())
 		unlockStart()
 		stopConsole := withoutConsoleOnError(startConsole(ctx, cfg, database, apiSrv, sig.EventBus(), sig.PanelProofForBrowser, sig.SetControllerFeatures, sig.SetAPIProxy,

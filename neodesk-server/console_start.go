@@ -45,7 +45,7 @@ import (
 // While the console runs, the signal server takes the client features of
 // accounts from it through setFeatures (signal.Server.SetControllerFeatures),
 // and answers the clients' HttpProxyRequest with the handler of its client
-// API port when it has one (setAPIProxy, signal.Server.SetAPIProxy).
+// API (setAPIProxy, signal.Server.SetAPIProxy).
 // clientSockets are the WebSocket endpoints of the signal server and the
 // relay, which the console's port serves as well.
 // rt hands the console the installation's leases and whether it runs
@@ -139,11 +139,11 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	// Field groups and fleet targets by device field select on the API
 	// server too (api/fieldgroups.go)
 	apiSrv.SetDeviceFields(srv.Deps().DeviceFields)
-	if clientAPI := srv.ClientAPI(); clientAPI != nil {
-		setAPIProxy(clientAPI.Handler())
-		// Outside callers on the API port get what the client API port
-		// answers (api/outside.go)
-		apiSrv.SetOutsideHandler(clientAPI.Handler())
+	if clientAPI := srv.ClientAPIHandler(); clientAPI != nil {
+		setAPIProxy(clientAPI)
+		// Outside callers on the API port get the client API
+		// (api/outside.go)
+		apiSrv.SetOutsideHandler(clientAPI)
 	}
 	// Computers reach their support chat at the API port, where they send
 	// everything else (L526): the API hands it to the console
