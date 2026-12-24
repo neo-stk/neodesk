@@ -187,6 +187,32 @@ func TestOnlyOneInstanceHoldsALeaseAndAnotherTakesItOver(t *testing.T) {
 	}
 }
 
+// TestClosedLeasesHoldNoConnection: once the leases are closed, the pool
+// closes too, also when a job asks for a lease meanwhile (#1316).
+func TestClosedLeasesHoldNoConnection(t *testing.T) {
+	// A pool of its own: a cleanup that closes it would wait forever too
+	pool, err := pgxpool.New(context.Background(), testPool(t).Config().ConnString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := NewPGLeases(pool, "a")
+	name := "test-lease-" + time.Now().Format("150405.000000000")
+	if !l.Held(name) {
+		t.Fatal("the instance doesn't get a free lease")
+	}
+	l.Close()
+	if l.Held(name) || l.Held("late-"+name) {
+		t.Fatal("a closed lease set still holds a lease")
+	}
+	closed := make(chan struct{})
+	go func() { pool.Close(); close(closed) }()
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the pool waits for a connection of the closed leases")
+	}
+}
+
 // TestMigrationLockRunsInstancesOneAfterTheOther: two instances migrating
 // at once never overlap.
 func TestMigrationLockRunsInstancesOneAfterTheOther(t *testing.T) {
