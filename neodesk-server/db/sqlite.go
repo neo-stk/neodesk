@@ -806,6 +806,15 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"shared_address_books", "self_join", `ALTER TABLE shared_address_books ADD COLUMN self_join INTEGER NOT NULL DEFAULT 0`},
 		// help requests: every organization the device was in (#1026)
 		{"help_requests", "org_ids", `ALTER TABLE help_requests ADD COLUMN org_ids TEXT NOT NULL DEFAULT ''`},
+		// audit records: the id the app gave the record, so a repeat is stored
+		// once, and when a record came that the app held back (created_at is
+		// when it happened then); NULL without one
+		{"audit_connections", "record_id", `ALTER TABLE audit_connections ADD COLUMN record_id TEXT DEFAULT NULL`},
+		{"audit_connections", "received_at", `ALTER TABLE audit_connections ADD COLUMN received_at TEXT DEFAULT NULL`},
+		{"audit_files", "record_id", `ALTER TABLE audit_files ADD COLUMN record_id TEXT DEFAULT NULL`},
+		{"audit_files", "received_at", `ALTER TABLE audit_files ADD COLUMN received_at TEXT DEFAULT NULL`},
+		{"audit_alarms", "record_id", `ALTER TABLE audit_alarms ADD COLUMN record_id TEXT DEFAULT NULL`},
+		{"audit_alarms", "received_at", `ALTER TABLE audit_alarms ADD COLUMN received_at TEXT DEFAULT NULL`},
 	}
 
 	for _, m := range columnMigrations {
@@ -845,7 +854,7 @@ func (s *SQLiteDB) migrateSchema() error {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_fleet_workflow_runs_event ON fleet_workflow_runs(workflow_id, trigger_id, event_id) WHERE event_id <> ''`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_workflow_runs_device ON fleet_workflow_runs(workflow_id, trigger_id, device_id, created_at) WHERE event_id <> ''`,
 	}
-	for _, idx := range deferredIndexes {
+	for _, idx := range append(deferredIndexes, auditRecordIndexes...) {
 		if _, err := s.db.Exec(idx); err != nil {
 			return fmt.Errorf("db: deferred index failed: %w\nStatement: %s", err, idx)
 		}

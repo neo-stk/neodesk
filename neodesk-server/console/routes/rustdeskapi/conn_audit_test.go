@@ -220,6 +220,44 @@ func TestReportRetriesAreStoredOnce(t *testing.T) {
 	})
 }
 
+// A repeat is recognised by the id in the table when the memory of the last
+// minutes has nothing of it: after a restart, on another instance or hours
+// later. It is answered as stored, changes nothing and sends nothing on.
+func TestARepeatAfterARestartIsNotStoredAgain(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		machine := "4c4c4544-0042-3510-8048-b4c04f4d4c37"
+		mustExec(t, db, `INSERT INTO peers (id, uuid, hostname) VALUES ('900300016', ?, 'desk')`, hex.EncodeToString([]byte(machine)))
+		device := `"id":"900300016","uuid":"` + base64.StdEncoding.EncodeToString([]byte(machine)) + `","nonce":"n1"`
+		for range 2 {
+			mustExec(t, db, `DELETE FROM users`) // the harness adds them again
+			agent := routetest.New(t, routetest.Options{DB: db, Env: map[string]string{"RATE_LIMIT_MAX": "1000"}}).SignedOut()
+			for path, report := range map[string]string{
+				"conn":  `{"action":"new","conn_id":7,"session_id":1,` + device + `}`,
+				"file":  `{"peer_id":"900200002","type":0,"path":"/x","is_file":true,"info":"{}",` + device + `}`,
+				"alarm": `{"typ":2,"info":"{}",` + device + `}`,
+			} {
+				if got := agent.Do("POST", "/api/audit/"+path, report); got.Status != 200 || got.Body != "{}" {
+					t.Fatalf("%s: %d %s", path, got.Status, got.Body)
+				}
+			}
+		}
+		for _, table := range []string{"audit_connections", "audit_files", "audit_alarms", "integration_events"} {
+			want := 1
+			if table == "integration_events" {
+				want = 2 // the file transfer and the alarm
+			}
+			var n int
+			if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM `+table).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			if n != want {
+				t.Errorf("%s: %d rows, want %d", table, n, want)
+			}
+		}
+	})
+}
+
 // A connection report whose session update fails leaves no row behind
 // and keeps its nonce free, so the retry stores the record and the
 // session change together, once (#914).

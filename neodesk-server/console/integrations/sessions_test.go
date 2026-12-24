@@ -114,7 +114,7 @@ func at(t *testing.T, sdb *store.DB, id string, start, end int) {
 // it (POST /api/audit/conn).
 func report(t *testing.T, gdb db.Database, a db.AuditConnection) {
 	t.Helper()
-	if err := gdb.InsertAuditConnection(&a); err != nil {
+	if _, err := gdb.InsertAuditConnection(&a); err != nil {
 		t.Fatal(err)
 	}
 }

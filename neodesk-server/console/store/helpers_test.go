@@ -290,6 +290,18 @@ var laterColumns = []laterColumn{
 		`type=integer notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
 	{"alert_history", "occurred_at", "type=TEXT notnull=0 default=NULL pk=0", "occurred_at TEXT DEFAULT NULL",
 		`type=timestamp with time zone notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", "ticket_id INTEGER DEFAULT NULL"},
+	{"audit_connections", "record_id", "type=TEXT notnull=0 default=NULL pk=0", "record_id TEXT DEFAULT NULL",
+		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"audit_connections", "received_at", "type=TEXT notnull=0 default=NULL pk=0", "received_at TEXT DEFAULT NULL",
+		`type=timestamp with time zone notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"audit_files", "record_id", "type=TEXT notnull=0 default=NULL pk=0", "record_id TEXT DEFAULT NULL",
+		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"audit_files", "received_at", "type=TEXT notnull=0 default=NULL pk=0", "received_at TEXT DEFAULT NULL",
+		`type=timestamp with time zone notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"audit_alarms", "record_id", "type=TEXT notnull=0 default=NULL pk=0", "record_id TEXT DEFAULT NULL",
+		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"audit_alarms", "received_at", "type=TEXT notnull=0 default=NULL pk=0", "received_at TEXT DEFAULT NULL",
+		`type=timestamp with time zone notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
 }
 
 // withLaterRows is a snapshot's rows as Migrate leaves them: every row of
@@ -321,6 +333,15 @@ var laterIndexes = []struct{ key, sqlite, postgres string }{
 	{"alert_history.idx_alert_history_ticket",
 		"unique=1 origin=c partial=1 columns=(ticket_id) sql=CREATE UNIQUE INDEX idx_alert_history_ticket ON alert_history (ticket_id) WHERE ticket_id IS NOT NULL",
 		"CREATE UNIQUE INDEX idx_alert_history_ticket ON alert_history USING btree (ticket_id) WHERE (ticket_id IS NOT NULL)"},
+	{"audit_connections.idx_audit_conn_record",
+		"unique=1 origin=c partial=1 columns=(host_id,record_id) sql=CREATE UNIQUE INDEX idx_audit_conn_record ON audit_connections(host_id, record_id) WHERE record_id IS NOT NULL",
+		"CREATE UNIQUE INDEX idx_audit_conn_record ON audit_connections USING btree (host_id, record_id) WHERE (record_id IS NOT NULL)"},
+	{"audit_files.idx_audit_files_record",
+		"unique=1 origin=c partial=1 columns=(host_id,record_id) sql=CREATE UNIQUE INDEX idx_audit_files_record ON audit_files(host_id, record_id) WHERE record_id IS NOT NULL",
+		"CREATE UNIQUE INDEX idx_audit_files_record ON audit_files USING btree (host_id, record_id) WHERE (record_id IS NOT NULL)"},
+	{"audit_alarms.idx_audit_alarms_record",
+		"unique=1 origin=c partial=1 columns=(host_id,record_id) sql=CREATE UNIQUE INDEX idx_audit_alarms_record ON audit_alarms(host_id, record_id) WHERE record_id IS NOT NULL",
+		"CREATE UNIQUE INDEX idx_audit_alarms_record ON audit_alarms USING btree (host_id, record_id) WHERE (record_id IS NOT NULL)"},
 }
 
 // withLater is the catalog of a database as the Go console leaves it with
@@ -332,6 +353,10 @@ func (c catalog) withLater(postgres bool) catalog {
 		out[k] = v
 	}
 	for _, col := range laterColumns {
+		if _, there := out["column:"+col.table+"."+col.column]; there {
+			// the signal server adds it too and was first
+			continue
+		}
 		columns := 0
 		for k := range out {
 			if strings.HasPrefix(k, "column:"+col.table+".") {

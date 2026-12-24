@@ -894,12 +894,21 @@ func (pg *PostgresDB) Migrate() error {
 		`ALTER TABLE shared_address_books ADD COLUMN IF NOT EXISTS self_join BOOLEAN NOT NULL DEFAULT FALSE`,
 		// help requests: every organization the device was in (#1026)
 		`ALTER TABLE help_requests ADD COLUMN IF NOT EXISTS org_ids TEXT NOT NULL DEFAULT ''`,
+		// audit records: the id the app gave the record, so a repeat is stored
+		// once, and when a record came that the app held back (created_at is
+		// when it happened then); NULL without one
+		`ALTER TABLE audit_connections ADD COLUMN IF NOT EXISTS record_id TEXT DEFAULT NULL`,
+		`ALTER TABLE audit_connections ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
+		`ALTER TABLE audit_files ADD COLUMN IF NOT EXISTS record_id TEXT DEFAULT NULL`,
+		`ALTER TABLE audit_files ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
+		`ALTER TABLE audit_alarms ADD COLUMN IF NOT EXISTS record_id TEXT DEFAULT NULL`,
+		`ALTER TABLE audit_alarms ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN cpu_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN memory_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN disk_usage DROP NOT NULL`,
 	}
 
-	for _, ddl := range columnMigrations {
+	for _, ddl := range append(columnMigrations, auditRecordIndexes...) {
 		if _, err := pg.pool.Exec(pg.ctx, ddl); err != nil {
 			return fmt.Errorf("db: PostgreSQL column migration failed: %w\nStatement: %s", err, ddl)
 		}

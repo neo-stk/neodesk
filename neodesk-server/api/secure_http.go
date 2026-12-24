@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -13,6 +14,15 @@ const secureHTTPEnvelopeHeader = "X-NeoDesk-Envelope"
 
 type secureHTTPEnvelopeRequest struct {
 	NeoDeskEnvelope json.RawMessage `json:"neodesk_envelope"`
+}
+
+// sealedDeviceKey is the context key of the device whose key sealed a request.
+type sealedDeviceKey struct{}
+
+// sealedBy reports whether r came in an envelope of the device.
+func sealedBy(r *http.Request, deviceID string) bool {
+	id, _ := r.Context().Value(sealedDeviceKey{}).(string)
+	return id != "" && id == deviceID
 }
 
 type secureHTTPResponseWriter struct {
@@ -78,7 +88,7 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 		r.Body = io.NopCloser(bytes.NewReader(opened.Payload))
 
 		capture := &secureHTTPResponseWriter{header: make(http.Header)}
-		next.ServeHTTP(capture, r)
+		next.ServeHTTP(capture, r.WithContext(context.WithValue(r.Context(), sealedDeviceKey{}, deviceID)))
 		status := capture.status
 		if status == 0 {
 			status = http.StatusOK

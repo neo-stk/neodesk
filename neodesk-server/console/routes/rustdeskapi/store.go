@@ -982,6 +982,21 @@ func (s *clientStore) exec(ctx context.Context, query string, n int, values ...j
 	return err
 }
 
+// insertRecord is exec for the INSERT of a device's report, with the report's
+// id as its last value, and reports whether the report was new.
+func (s *clientStore) insertRecord(ctx context.Context, id any, query string, n int, values ...jsbind.Value) (bool, error) {
+	args, err := s.args(n, values...)
+	if err != nil {
+		return false, err
+	}
+	res, err := s.db.Exec(ctx, query, append(args, id)...)
+	if err != nil {
+		return false, err
+	}
+	added, err := res.RowsAffected()
+	return added > 0, err
+}
+
 // auditFilter is one condition of an audit list: a column and the value
 // of the query as the route took it.
 type auditFilter struct {
@@ -1001,7 +1016,13 @@ func (s *clientStore) auditRows(ctx context.Context, table string, filters []aud
 	if err != nil {
 		return nil, err
 	}
-	return readRows(ctx, s.db, `SELECT * FROM `+table+` WHERE 1=1`+where+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, args...)
+	rows, err := readRows(ctx, s.db, `SELECT * FROM `+table+` WHERE 1=1`+where+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, args...)
+	for _, row := range rows {
+		// what the server keeps for itself (db.AuditRecord)
+		row.Delete("record_id")
+		row.Delete("received_at")
+	}
+	return rows, err
 }
 
 // auditCount counts the rows of the table under the conditions.

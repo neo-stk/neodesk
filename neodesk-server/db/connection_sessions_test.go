@@ -133,7 +133,7 @@ func TestDirectConnectionSessionsEnd(t *testing.T) {
 		{HostID: "HOST2", PeerID: "PEER1", Action: "connect", SessionID: "77"},
 		{HostID: "HOST2", Action: "close", SessionID: "77"},
 	} {
-		if err := db.InsertAuditConnection(rec); err != nil {
+		if _, err := db.InsertAuditConnection(rec); err != nil {
 			t.Fatalf("InsertAuditConnection %+v: %v", rec, err)
 		}
 	}

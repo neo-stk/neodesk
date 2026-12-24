@@ -22,6 +22,8 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
@@ -65,6 +67,9 @@ type File struct {
 	Files    []FileEntry
 	// listed is how many files the report listed, also past MaxFiles
 	listed int
+	// At is when it happened, for a report the app held back (HeldFor); the
+	// listener sets it.
+	At time.Time
 }
 
 // Alarm is a device's report of an alarm.
@@ -73,6 +78,8 @@ type Alarm struct {
 	Type           int
 	// Details are what the device added, as text.
 	Details string
+	// At is as in File.
+	At time.Time
 }
 
 // alarmNames are the alarm types a device may report, by the names the
@@ -330,16 +337,55 @@ func (f File) Event() events.Event {
 	if total, ok := f.TotalSize(); ok {
 		data["size"] = strconv.FormatInt(total, 10)
 	}
-	return events.Event{Type: events.EventFileTransfer, Data: data}
+	return events.Event{Type: events.EventFileTransfer, Data: happened(data, f.At)}
+}
+
+// happened adds when a held back report's event happened (occurred_at); the
+// bus gives an event the time it is published.
+func happened(data map[string]string, at time.Time) map[string]string {
+	if !at.IsZero() {
+		data["occurred_at"] = at.UTC().Format(time.RFC3339)
+	}
+	return data
 }
 
 // Event is the bus event of an alarm the listener stored
 // (events.EventSessionAlarm).
 func (a Alarm) Event() events.Event {
-	return events.Event{Type: events.EventSessionAlarm, Data: map[string]string{
+	return events.Event{Type: events.EventSessionAlarm, Data: happened(map[string]string{
 		"host_id": a.HostID, "peer_id": a.PeerID, "ip": a.Address(),
 		"alarm": AlarmName(a.Type), "alarm_type": strconv.Itoa(a.Type), "details": Cut(a.Details, eventDetailsLen),
-	}}
+	}, a.At)}
+}
+
+// MaxRecordIDLen is the longest id of a report; a longer one counts as none.
+const MaxRecordIDLen = 128
+
+// RecordID is the id an app gave its report ("nonce"), "" for none.
+func RecordID(nonce string) string {
+	nonce = strings.TrimSpace(nonce)
+	if len(nonce) > MaxRecordIDLen {
+		return ""
+	}
+	return nonce
+}
+
+// MaxHeld is the longest an app can have held a report back.
+const MaxHeld = 48 * time.Hour
+
+// HeldFor is how long ago what the report says happened (age_seconds), which
+// an app sends with a report it held back. A report isn't refused for it: a
+// value that is no number or below zero counts as none, one above MaxHeld as
+// MaxHeld.
+func HeldFor(body map[string]any) time.Duration {
+	age, _ := body["age_seconds"].(float64)
+	switch {
+	case !(age >= 1):
+		return 0
+	case age >= MaxHeld.Seconds():
+		return MaxHeld
+	}
+	return time.Duration(int64(age)) * time.Second
 }
 
 // Values reads a JSON object's members into plain values, as
