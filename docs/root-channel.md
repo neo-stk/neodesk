@@ -221,13 +221,14 @@ account's devices and client features, the allowed operators, and an account of
 the Mac that the session runs as. A password or a direct connection never opens
 one.
 
-- **The switch** is off until it is switched on. On a Mac of several
-  organizations every one of them has to. `security.allow_shell` off closes the
+- **The switch** is off until it is switched on, and it is an organization's.
+  A Mac in no organization opens none. On a Mac of several organizations every
+  one of them has to switch it on. `security.allow_shell` off closes the
   terminal here too, and `security.shell_login` `device_password` refuses both,
   since no password opens them.
 - **The account** is the one set in the console, else the one in the
   install-time file. There is none by default. Root counts only when the file
-  allows it. An account that is missing or disabled on the Mac refuses.
+  allows it, and every account with the user ID 0 is root, whatever its name. An account that is missing or disabled on the Mac refuses.
 - **The proof.** The server takes the question only with a signature of the
   service's key, approved at that moment. Only root reads that key, so the app
   of a signed-in person can't ask.
