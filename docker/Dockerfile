@@ -79,7 +79,7 @@ FROM alpine:3.22
 LABEL maintainer="neo-stk"
 LABEL description="NeoDesk — server and web console in one process"
 LABEL org.opencontainers.image.source="https://github.com/neo-stk/neodesk"
-LABEL version="4.2.2-dev.39"
+LABEL version="4.2.2-dev.40"
 
 # Runtime packages (retry for transient DNS failures). sqlite stays for the
 # admin credential bootstrap, which counts users with the sqlite3 CLI.
