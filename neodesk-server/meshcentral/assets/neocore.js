@@ -404,15 +404,10 @@ function onTunnelControlData(data, ws) {
 }
 
 // The pseudo console of Windows, in a process of its own: closing one can
-// hang the process. The agent brings no module for terminals on Windows; one
-// named win-virtual-terminal has to come with this core.
+// hang the process. The agent brings no terminal module on Windows, so the
+// server sends win-virtual-terminal.js with this core (meshcore.go).
 function spawnWinTerminal(ws, protocol, cols, rows) {
-    var vt;
-    try {
-        vt = require('win-virtual-terminal');
-    } catch (ex) {
-        throw 'The terminal does not work on Windows computers with a MeshCentral agent yet. Run command and Files do.';
-    }
+    var vt = require('win-virtual-terminal');
     if (!vt.supported) throw 'The terminal needs Windows 10 version 1809, Windows Server 2019 or later.';
     var powerShell = protocol === 6 || protocol === 9;
     if (powerShell && !vt.PowerShellCapable()) throw 'PowerShell is not installed on this computer.';
@@ -438,11 +433,12 @@ function onPseudoConsole(term) {
     term.pipe(ws, { dataTypeSkip: 1, end: false });
     term.on('end', onPseudoConsoleEnd);
     // The process takes a size once its console is there, and says nothing
-    // when it is
-    setTimeout(onPseudoConsoleReady, 1000, ws.httprequest);
+    // when it is. The engine drops a timer nobody holds.
+    ws.httprequest._termTimer = setTimeout(onPseudoConsoleReady, 1000, ws.httprequest);
 }
 
 function onPseudoConsoleReady(httprequest) {
+    httprequest._termTimer = null;
     httprequest._termReady = true;
     if (httprequest._termSize) resizeWinTerminal(httprequest, httprequest._termSize[0], httprequest._termSize[1]);
 }

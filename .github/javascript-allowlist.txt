@@ -11,6 +11,11 @@
 # a browser, so it has to be JavaScript.
 neodesk-server/meshcentral/assets/neocore.js
 
+# MeshCentral's terminal module for Windows, taken unchanged (Apache-2.0,
+# see THIRD_PARTY_NOTICES.md); the server sends it to the agent with the
+# core, so it runs in the agent's engine and stays JavaScript.
+neodesk-server/meshcentral/assets/win-virtual-terminal.js
+
 # Files of a built web app that the embedding and file serving tests read:
 # a build of the web app is JavaScript.
 neodesk-server/console/embedfs/testdata/tree/_x/b.js
