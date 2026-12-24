@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/policy/unattended"
@@ -335,6 +336,9 @@ func (s *Server) writeHeartbeatResponse(w http.ResponseWriter, deviceID string, 
 	// peers below it in both roles. Only the signed answer carries it, so
 	// nobody in between can lower it (kx_minimum.go)
 	payload["min_kx_version"] = s.cfg.MinKxVersion()
+	// How old an audit record may be for its own time to count: the app drops
+	// an older one, and one of a server that says nothing sooner
+	payload["audit_max_age_seconds"] = int64(clientaudit.MaxHeld.Seconds())
 	if push := s.devicePasswordPush(deviceID); push != nil {
 		payload["device_password"] = push
 	}
