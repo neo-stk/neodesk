@@ -183,6 +183,7 @@ With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 6827 bytes, 
 
 - **ID:** the server stores a record once per computer and route, however late a repeat comes, and sends nothing on for the repeat. It answers a repeat as stored. Without an ID, as from RustDesk, each record is stored.
 - **Age:** it counts only in an envelope of the computer the record is about. The record then has the time it happened (`created_at`), and `received_at` keeps when it came. A value below 1, or one that is no number, counts as none, and one above 7 days as 7 days. No record is refused for it.
+- **Longest age:** the sealed answer to a heartbeat says it, `"audit_max_age_seconds": 604800`, never a plain one. The app sends no older record, because it would get a wrong time, and drops it with a line in its log. 4.3.0 says nothing and takes 48 hours. Servers up to 4.2.1 know no age and give a record the time it came, so the app sends them none older than one hour.
 - **Sessions:** records change the session they belong to at the time they happened, also after the server has taken the next session of the same two computers for the end of this one. An end never lies before the start.
 
 An app without an accepted server key holds its records back, in the order they happened, and sends them in that order. Later ones wait for earlier ones.

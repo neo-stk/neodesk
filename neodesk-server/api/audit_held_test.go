@@ -90,6 +90,27 @@ func TestReportsTheAppHeldBack(t *testing.T) {
 	}
 }
 
+// The app learns how old a record may be, only from inside the sealed answer to
+// its heartbeat.
+func TestTheSealedHeartbeatSaysHowOldARecordMayBe(t *testing.T) {
+	srv, id, uuid, key, responsePub, responsePriv := newConnectionModeFixture(t)
+	identity := desktopIdentity(id, uuid, "normal")
+	raw, _ := json.Marshal(identity)
+	rec := httptest.NewRecorder()
+	srv.handleClientHeartbeat(rec, httptest.NewRequest(http.MethodPost, "/api/heartbeat", bytes.NewReader(raw)))
+	if bytes.Contains(rec.Body.Bytes(), []byte("audit_max_age_seconds")) {
+		t.Errorf("a plain answer says it: %s", rec.Body)
+	}
+	answer := postHeartbeat(t, srv, id, uuid, sealClientHeartbeat(t, srv, id, key, 1, identity, responsePub))
+	if _, plain := answer["audit_max_age_seconds"]; plain {
+		t.Error("it is also outside the envelope")
+	}
+	sealed := openSealedHeartbeat(t, srv, answer, responsePriv)
+	if got := sealed["audit_max_age_seconds"]; got != clientaudit.MaxHeld.Seconds() {
+		t.Errorf("the sealed answer says %v, want %v", got, clientaudit.MaxHeld.Seconds())
+	}
+}
+
 // newestRecord is the age of the record stored last.
 func newestRecord(t *testing.T, srv *Server, path string) time.Duration {
 	t.Helper()
