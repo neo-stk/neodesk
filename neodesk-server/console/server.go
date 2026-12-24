@@ -83,6 +83,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/signedanswer"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
@@ -111,7 +112,7 @@ type Options struct {
 	Sealed func(next http.Handler) http.Handler
 	// SignAnswer signs an answer to a device with the server's key
 	// (api.Server.SignAnswer). nil signs none.
-	SignAnswer func(kind, deviceID string, nonce, body []byte) (signature []byte, at uint64)
+	SignAnswer func(a signedanswer.Answer) (signature []byte, at uint64)
 	// Events is the server's event bus. nil turns the event stream of
 	// GoAPI off.
 	Events *events.Bus

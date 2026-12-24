@@ -42,6 +42,10 @@ screen of the session ("Link from desk.example.com"), never the company
 alone. The page of the link (`/s/<code>`) shows the address the browser
 loaded it from in its header, next to the company.
 
+The answers about a caller (the four routes below that end in `/caller` and
+that an app asks) are signed with the server's key when the request brings a
+nonce: `docs/signed-answers.md`.
+
 ## The caller check (A271)
 
 The person at the computer may accept a connection by click instead of
