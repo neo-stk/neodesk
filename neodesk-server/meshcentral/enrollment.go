@@ -37,49 +37,72 @@ func (g *Gateway) SetEnrollmentQueue(q EnrollmentQueue) {
 	g.enroll.Store(&enrollmentQueue{q})
 }
 
-// admitAgent decides whether an agent with the mesh id of a group comes
-// in. An agent whose device the server has (enrolled before, or approved
-// from the pending registrations) comes in unless the device is banned,
-// disabled or was enrolled with another node id. A new agent is put into the pending
-// registrations and refused until it is approved; a rejected or deleted
-// one is refused.
-func (g *Gateway) admitAgent(ac *AgentConn) error {
+// admitState is what checkAgentAdmission found for an agent.
+type admitState int
+
+const (
+	// admitRefused: the agent must not come in (the error says why).
+	admitRefused admitState = iota
+	// admitAdmitted: the agent's device is known and good, let it in.
+	admitAdmitted
+	// admitPending: a new agent that waits for approval.
+	admitPending
+)
+
+// checkAgentAdmission decides, without any side effect, whether an agent
+// with the mesh id of a group comes in. An agent whose device the server
+// has (enrolled before, or approved from the pending registrations) is
+// admitted unless the device is banned, disabled or was enrolled with
+// another node id. A new agent is pending; a rejected or deleted one, and
+// every new agent while no queue is attached, is refused. The check runs on
+// every poll of a held agent, so it must not queue or write anything.
+func (g *Gateway) checkAgentAdmission(ac *AgentConn) (admitState, error) {
 	peerID := meshPeerID(ac.meshNodeID)
 	p, err := g.db.GetPeer(peerID)
 	if err != nil {
-		return fmt.Errorf("load device %s: %w", peerID, err)
+		return admitRefused, fmt.Errorf("load device %s: %w", peerID, err)
 	}
 	if p != nil {
 		if p.Banned {
-			return fmt.Errorf("mesh agent %s is banned", peerID)
+			return admitRefused, fmt.Errorf("mesh agent %s is banned", peerID)
 		}
 		if p.Disabled {
 			// Coming in would also write the device as enabled again
-			return fmt.Errorf("mesh agent %s is disabled", peerID)
+			return admitRefused, fmt.Errorf("mesh agent %s is disabled", peerID)
 		}
 		node, err := g.db.GetConfig("mesh_node_id_" + peerID)
 		if err != nil {
-			return fmt.Errorf("load node id of %s: %w", peerID, err)
+			return admitRefused, fmt.Errorf("load node id of %s: %w", peerID, err)
 		}
 		if (node != "" && node != ac.meshNodeID) || (p.UUID != "" && p.UUID != ac.meshNodeID) {
-			return fmt.Errorf("mesh agent %s was enrolled with another node id", peerID)
+			return admitRefused, fmt.Errorf("mesh agent %s was enrolled with another node id", peerID)
 		}
-		return nil
+		return admitAdmitted, nil
 	}
 	state, err := g.db.GetPeerIDState(peerID)
 	if err != nil {
-		return fmt.Errorf("load state of %s: %w", peerID, err)
+		return admitRefused, fmt.Errorf("load state of %s: %w", peerID, err)
 	}
 	if state == db.PeerIDSoftDeleted {
-		return fmt.Errorf("mesh agent %s was deleted", peerID)
+		return admitRefused, fmt.Errorf("mesh agent %s was deleted", peerID)
 	}
 	rejected, err := g.db.GetConfig("rejected_device_" + peerID)
 	if err != nil {
-		return fmt.Errorf("load rejection of %s: %w", peerID, err)
+		return admitRefused, fmt.Errorf("load rejection of %s: %w", peerID, err)
 	}
 	if rejected != "" {
-		return fmt.Errorf("mesh agent %s was rejected", peerID)
+		return admitRefused, fmt.Errorf("mesh agent %s was rejected", peerID)
 	}
+	if g.enroll.Load() == nil {
+		return admitRefused, fmt.Errorf("mesh agent %s needs approval and no enrollment queue is attached", peerID)
+	}
+	return admitPending, nil
+}
+
+// queuePending records a new agent's request in the pending registrations
+// once, when its connection is first held.
+func (g *Gateway) queuePending(ac *AgentConn) error {
+	peerID := meshPeerID(ac.meshNodeID)
 	q := g.enroll.Load()
 	if q == nil {
 		return fmt.Errorf("mesh agent %s needs approval and no enrollment queue is attached", peerID)
@@ -94,5 +117,5 @@ func (g *Gateway) admitAgent(ac *AgentConn) error {
 		})
 	}
 	log.Printf("[mesh] new agent %s from %s waits for approval", peerID, ac.clientIP)
-	return fmt.Errorf("mesh agent %s waits for approval", peerID)
+	return nil
 }

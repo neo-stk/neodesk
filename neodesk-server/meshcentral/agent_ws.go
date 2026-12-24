@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -24,6 +26,25 @@ const (
 	coreRetryMost  = time.Hour
 )
 
+// Holding a new agent's connection open while it waits for approval keeps
+// it from reconnecting fast and using up its address's connection limit.
+const (
+	// pendingHold is how long a waiting agent's connection stays open
+	// before it is closed to reconnect later.
+	pendingHold = 45 * time.Second
+	// pendingPoll is how often a held connection checks whether its agent
+	// was approved.
+	pendingPoll = 2 * time.Second
+	// maxPendingAgents caps the connections held for approval at once, so a
+	// flood of unknown agents can't tie up memory; past it a waiting agent
+	// is closed at once and the per-address limit guards the reconnects.
+	maxPendingAgents = 512
+)
+
+// errAgentNotReady is returned when a tunnel or command is asked of an
+// agent whose core is not running yet.
+var errAgentNotReady = errors.New("the computer is not ready yet")
+
 // AgentConn represents an authenticated MeshAgent control WebSocket.
 type AgentConn struct {
 	gw          *Gateway
@@ -36,12 +57,21 @@ type AgentConn struct {
 	clientIP string
 	hostname string
 
-	serverNonce   []byte
-	agentNonce    []byte
-	webHash       []byte
-	receivedCmd   uint8
-	authenticated bool
-	coreStable    bool
+	serverNonce []byte
+	agentNonce  []byte
+	webHash     []byte
+	receivedCmd uint8
+	// authenticated is set once the agent is admitted and registered. It
+	// is read from the HTTP goroutines that send tunnels and commands, so
+	// it is atomic.
+	authenticated atomic.Bool
+	// coreReady is set once the agent reported its core running. Until
+	// then no tunnel or command goes out and the device is not online. It
+	// is read from the HTTP goroutines, so it is atomic.
+	coreReady atomic.Bool
+	// holding is set while the connection is held open for approval, so the
+	// hold starts only once.
+	holding bool
 	// coreSends counts how often the core went out on this connection.
 	// coreTimer sends it again to an agent that refused it, coreWaits says
 	// that it is set.
@@ -104,7 +134,7 @@ func (g *Gateway) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 }
 
 func (ac *AgentConn) handleJSON(ctx context.Context, data []byte) {
-	if !ac.authenticated {
+	if !ac.authenticated.Load() {
 		return
 	}
 	var msg map[string]interface{}
@@ -126,8 +156,12 @@ func (ac *AgentConn) handleJSON(ctx context.Context, data []byte) {
 }
 
 func (ac *AgentConn) handleCoreInfo(msg map[string]interface{}) {
-	ac.coreStable = true
 	ac.store("mesh_coreinfo_", msg)
+	// The core runs: now the device is online and tunnels and commands go
+	// out. Mark it ready once.
+	if ac.coreReady.CompareAndSwap(false, true) {
+		ac.gw.markAgentReady(ac)
+	}
 }
 
 // maxStoredMessage is the largest agent message kept in server_config.
@@ -169,7 +203,7 @@ func (ac *AgentConn) handleBinary(ctx context.Context, data []byte) error {
 	}
 	cmd := readU16(data, 0)
 
-	if !ac.authenticated {
+	if !ac.authenticated.Load() {
 		return ac.handleAuthBinary(ctx, cmd, data)
 	}
 
@@ -338,7 +372,7 @@ func (ac *AgentConn) tryCompleteAuth(ctx context.Context) error {
 	if ac.meshNodeID == "" || ac.meshGroupID == "" {
 		return nil
 	}
-	if ac.authenticated {
+	if ac.authenticated.Load() || ac.holding {
 		return nil
 	}
 	// Need auth verify + auth info
@@ -351,16 +385,34 @@ func (ac *AgentConn) tryCompleteAuth(ctx context.Context) error {
 		log.Printf("[mesh] agent from %s refused: unknown mesh id", ac.clientIP)
 		return fmt.Errorf("unknown mesh id")
 	}
-	if err := ac.gw.admitAgent(ac); err != nil {
+	state, err := ac.gw.checkAgentAdmission(ac)
+	if err != nil {
 		return err
 	}
+	if state == admitPending {
+		// Hold the connection open instead of closing it, so the agent
+		// doesn't reconnect fast and use up its address's limit. When it is
+		// closed is returned: an error closes it now, nil keeps it open.
+		return ac.gw.holdPending(ctx, ac)
+	}
+	return ac.finishConnect(ctx)
+}
 
-	ac.authenticated = true
+// finishConnect registers an admitted agent on its connection and asks it
+// for its core. It runs either straight from the handshake or from the hold
+// once the agent is approved.
+func (ac *AgentConn) finishConnect(ctx context.Context) error {
 	peerID, err := ac.gw.registerAgent(ac)
 	if err != nil {
 		return err
 	}
 	ac.peerID = peerID
+	// Open the gate once peerID is set, but before asking for the core, so
+	// the agent's answer is read as an authenticated message. The atomic
+	// store publishes peerID to the read loop. In the direct path this all
+	// runs in the read loop; in the hold path finishConnect runs in the
+	// poll goroutine while the read loop drains, so the order matters.
+	ac.authenticated.Store(true)
 
 	// AuthConfirm cmd 4
 	if err := ac.sendBinary(ctx, buildAuthConfirm()); err != nil {
@@ -372,6 +424,63 @@ func (ac *AgentConn) tryCompleteAuth(ctx context.Context) error {
 	}
 	ac.sendText(ctx, `{"action":"serverInfo"}`)
 	return nil
+}
+
+// holdPending keeps a new agent's connection open while it waits for
+// approval. It records the request once, then polls for approval: when the
+// agent is approved it comes in on the same socket, so it never reconnects.
+// It returns nil to keep the connection open, or an error to close it (too
+// many agents are already held, or the request could not be recorded).
+func (g *Gateway) holdPending(ctx context.Context, ac *AgentConn) error {
+	if err := g.queuePending(ac); err != nil {
+		return err
+	}
+	if g.pendingAgents.Add(1) > maxPendingAgents {
+		g.pendingAgents.Add(-1)
+		return fmt.Errorf("mesh agent %s waits for approval", meshPeerID(ac.meshNodeID))
+	}
+	ac.holding = true
+	go g.pendingWait(ctx, ac)
+	return nil
+}
+
+// pendingWait polls a held connection for its agent's approval and lets it
+// in on the same socket once approved. It gives up when the hold runs out
+// (the agent reconnects later, at a slow rate), when the agent is refused,
+// when the connection closes, or when the server stops.
+func (g *Gateway) pendingWait(ctx context.Context, ac *AgentConn) {
+	defer g.pendingAgents.Add(-1)
+	deadline := time.NewTimer(pendingHold)
+	defer deadline.Stop()
+	tick := time.NewTicker(pendingPoll)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-deadline.C:
+			ac.disconnect("still waiting for approval")
+			return
+		case <-tick.C:
+			ac.mu.Lock()
+			closed := ac.closed
+			ac.mu.Unlock()
+			if closed {
+				return
+			}
+			state, err := g.checkAgentAdmission(ac)
+			if err != nil {
+				ac.disconnect("enrollment refused")
+				return
+			}
+			if state == admitAdmitted {
+				if err := ac.finishConnect(ctx); err != nil {
+					ac.disconnect("connect after approval failed")
+				}
+				return
+			}
+		}
+	}
 }
 
 func buildAuthConfirm() []byte {
@@ -454,6 +563,9 @@ func (g *Gateway) SendTunnel(peerID, tunnelURL string, rights uint32, viewOnly b
 		return fmt.Errorf("mesh agent not connected")
 	}
 	ac, _ := v.(*AgentConn)
+	if ac == nil || !ac.coreReady.Load() {
+		return errAgentNotReady
+	}
 	if rights == 0 {
 		rights = 0xFFFFFFFF
 	}
@@ -490,6 +602,9 @@ func (g *Gateway) SendRunCommand(peerID, userID, cmd string, shell bool) error {
 		return fmt.Errorf("mesh agent not connected")
 	}
 	ac, _ := v.(*AgentConn)
+	if ac == nil || !ac.coreReady.Load() {
+		return errAgentNotReady
+	}
 	msg := map[string]interface{}{
 		"action":    "runcommands",
 		"cmds":      cmd,

@@ -146,7 +146,7 @@ func (g *Gateway) sendNodesList(ctx context.Context, conn *websocket.Conn, p con
 	g.agents.Range(func(key, value any) bool {
 		pid, _ := key.(string)
 		ac, _ := value.(*AgentConn)
-		if ac == nil || !ac.authenticated || !ok || (visible != nil && !visible[pid]) {
+		if ac == nil || !ac.authenticated.Load() || !ok || (visible != nil && !visible[pid]) {
 			return true
 		}
 		nodes = append(nodes, map[string]interface{}{
