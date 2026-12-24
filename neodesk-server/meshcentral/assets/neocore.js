@@ -440,11 +440,12 @@ function onPseudoConsole(term) {
     term.pipe(ws, { dataTypeSkip: 1, end: false });
     term.on('end', onPseudoConsoleEnd);
     // The process takes a size once its console is there, and says nothing
-    // when it is
-    setTimeout(onPseudoConsoleReady, 1000, ws.httprequest);
+    // when it is. The engine drops a timer nobody holds.
+    ws.httprequest._termTimer = setTimeout(onPseudoConsoleReady, 1000, ws.httprequest);
 }
 
 function onPseudoConsoleReady(httprequest) {
+    httprequest._termTimer = null;
     httprequest._termReady = true;
     if (httprequest._termSize) resizeWinTerminal(httprequest, httprequest._termSize[0], httprequest._termSize[1]);
 }
