@@ -137,7 +137,9 @@ A sealed API request keeps its method, path and headers. `X-NeoDesk-Envelope` is
 
 *Method* is in capitals. *Path* is what follows the server's address in the app's request, from `/api/` to the end of the query, as it is sent and without decoding: `/api/peers?current=1&pageSize=100`. The server takes it as it arrives. *Authorization hash* is SHA-256 of the value of the `Authorization` header, of no bytes when there is none. A heartbeat has the parts `POST`, `/api/heartbeat` and the hash of no bytes. So a sealed request runs only as the call it was made for, with the account it was made with.
 
-The server checks the signature first, then the sequence as in format 1. The app forgets the private half of `response_key` with the answer.
+The server checks the signature first, then the sequence as in format 1: it takes a number only above the last one it took. So an app sends its sealed requests of both formats one after another, and takes the next number once it has the answer or after 5 seconds. A request that is overtaken all the same is turned away, and its content goes out again under a new number. The app forgets the private half of `response_key` with the answer.
+
+An audit record has the computer's `id` beside the envelope, as a heartbeat does. The limits in front of the server count per computer by it.
 
 ### Answer
 
@@ -152,6 +154,7 @@ An app that sent format 2 takes an answer in format 2 only, and commands only fr
 
 - A heartbeat's content goes out again with the next one, results of commands included.
 - An API request has failed. The app repeats it once when the answer says `"telemetry_key_unknown": true`, because the server didn't run it then.
+- An audit record waits in the app, in the order it happened, and goes out again. An unsealed answer never refuses one, in either format: HTTP 401 with `secure_envelope_rejected` also comes while the server doesn't know the computer's key yet, and 429 means later.
 
 A server answers with that field, unsealed, when it doesn't have the key or doesn't know the format. The app fetches the key on it at most once a minute.
 
@@ -178,6 +181,7 @@ With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 6827 bytes, 
   - system information, the address book, the branding and the update check
   - the chat with its files, tickets and support sessions
   - recordings and the rule for them, device policy and resource policy with their reports
+  - the time without input in a billed session
   - the question for the answer to a device's password check, and the mail after a restart
 
 ## Packets for a device: format 2
