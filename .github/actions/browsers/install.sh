@@ -22,11 +22,14 @@ if installed; then
     exit 0
 fi
 if compgen -G "$debs/*.deb" >/dev/null; then
-    if sudo timeout "$limit" apt-get install -y --no-install-recommends "$debs"/*.deb && installed; then
+    # dpkg, not apt-get: apt-get prefers the mirror's copy of the same version
+    # and downloads what lies here
+    if sudo dpkg -i --refuse-downgrade "$debs"/*.deb && installed; then
         echo "The system packages came from the cache"
         exit 0
     fi
     echo "The cached packages don't fit this runner; fetching them"
+    sudo timeout "$limit" apt-get install -f -y --no-install-recommends || true
 fi
 
 sudo apt-get clean

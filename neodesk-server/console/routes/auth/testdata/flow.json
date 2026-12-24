@@ -10,16 +10,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.guest=; Path=/; Expires=\u003cpast\u003e; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "nd.guest=; Path=/; Expires=<past>; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -33,9 +33,9 @@
     "json": {
      "redirect": "/",
      "session": {
-      "idleTimeoutMs": 1800000,
-      "maxAgeMs": 86400000,
-      "replacedPriorSessions": 0
+      "idle_timeout_ms": 1800000,
+      "max_age_ms": 86400000,
+      "replaced_prior_sessions": 0
      },
      "success": true,
      "user": {
@@ -57,16 +57,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -78,6 +78,7 @@
    "body": {
     "kind": "json",
     "json": {
+     "disable_with": "password",
      "enabled": false,
      "success": true
     }
@@ -95,14 +96,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -113,7 +114,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "TOTP not set up",
+     "error": "Two-factor sign-in is not set up",
      "success": false
     }
    }
@@ -134,10 +135,10 @@
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -148,21 +149,21 @@
    },
    "volatile": [
     {
-     "path": "qrCode",
+     "path": "qr_code",
      "pattern": "^aaaa:aaaaa/aaa;aaaa99,[9aA+/_=-]+$"
     },
     {
      "path": "secret",
      "pattern": "^[9aA+/_=-]{32}$"
     },
-    "otpauthUrl"
+    "otpauth_url"
    ],
    "body": {
     "kind": "json",
     "json": {
-     "otpauthUrl": "\u003cvolatile\u003e",
-     "qrCode": "\u003cvolatile\u003e",
-     "secret": "\u003cvolatile\u003e",
+     "otpauth_url": "<volatile>",
+     "qr_code": "<volatile>",
+     "secret": "<volatile>",
      "success": true
     }
    }
@@ -179,14 +180,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -214,16 +215,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -235,6 +236,7 @@
    "body": {
     "kind": "json",
     "json": {
+     "disable_with": "password",
      "enabled": false,
      "success": true
     }
@@ -252,14 +254,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -269,22 +271,22 @@
    },
    "volatile": [
     {
-     "path": "recoveryCodes[*]",
+     "path": "recovery_codes[*]",
      "pattern": "^[9aA+/_=-]{9}$"
     }
    ],
    "body": {
     "kind": "json",
     "json": {
-     "recoveryCodes": [
-      "\u003cvolatile\u003e",
-      "\u003cvolatile\u003e",
-      "\u003cvolatile\u003e",
-      "\u003cvolatile\u003e",
-      "\u003cvolatile\u003e",
-      "\u003cvolatile\u003e",
-      "\u003cvolatile\u003e",
-      "\u003cvolatile\u003e"
+     "recovery_codes": [
+      "<volatile>",
+      "<volatile>",
+      "<volatile>",
+      "<volatile>",
+      "<volatile>",
+      "<volatile>",
+      "<volatile>",
+      "<volatile>"
      ],
      "success": true
     }
@@ -302,16 +304,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -323,6 +325,7 @@
    "body": {
     "kind": "json",
     "json": {
+     "disable_with": "password",
      "enabled": true,
      "success": true
     }
@@ -340,14 +343,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -358,7 +361,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Two-factor authentication is already enabled",
+     "error": "Two-factor sign-in is already on",
      "success": false
     }
    }
@@ -375,17 +378,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.sid=; Path=/; Expires=\u003cpast\u003e",
-     "neodesk.sid=; Path=/; Expires=\u003cpast\u003e",
-     "undefined=; Path=/; Expires=\u003cpast\u003e"
+     "nd.sid=; Path=/; Expires=<past>",
+     "neodesk.sid=; Path=/; Expires=<past>"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -413,14 +415,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -432,7 +434,7 @@
     "kind": "json",
     "json": {
      "success": true,
-     "totpRequired": true
+     "totp_required": true
     }
    }
   }
@@ -448,16 +450,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -487,14 +489,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -522,14 +524,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -557,16 +559,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.guest=; Path=/; Expires=\u003cpast\u003e; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "nd.guest=; Path=/; Expires=<past>; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -580,9 +582,9 @@
     "json": {
      "redirect": "/devices",
      "session": {
-      "idleTimeoutMs": 1800000,
-      "maxAgeMs": 86400000,
-      "replacedPriorSessions": 0
+      "idle_timeout_ms": 1800000,
+      "max_age_ms": 86400000,
+      "replaced_prior_sessions": 0
      },
      "success": true,
      "user": {
@@ -604,16 +606,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -628,39 +630,44 @@
      "integer": true
     },
     {
-     "path": "session.createdAt",
-     "integer": true
+     "path": "session.created_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.lastActivityAt",
-     "integer": true
+     "path": "session.last_activity_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.idleExpiresAt",
-     "integer": true
+     "path": "session.idle_expires_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.absoluteExpiresAt",
-     "integer": true
+     "path": "session.absolute_expires_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.serverNow",
-     "integer": true
+     "path": "session.server_now",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     }
    ],
    "body": {
     "kind": "json",
     "json": {
      "session": {
-      "absoluteExpiresAt": 0,
-      "createdAt": 0,
-      "idleExpiresAt": 0,
-      "idleTimeoutMs": 1800000,
-      "lastActivityAt": 0,
-      "loginIp": "\u003cclient-ip\u003e",
-      "maxAgeMs": 86400000,
-      "serverNow": 0,
-      "warnBeforeMs": 60000
+      "absolute_expires_at": "<volatile>",
+      "created_at": "<volatile>",
+      "idle_expires_at": "<volatile>",
+      "idle_timeout_ms": 1800000,
+      "last_activity_at": "<volatile>",
+      "login_ip": "<client-ip>",
+      "max_age_ms": 86400000,
+      "server_now": "<volatile>",
+      "warn_before_ms": 60000
      },
      "success": true,
      "user": {
@@ -684,14 +691,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -702,7 +709,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Session expired. Please log in again.",
+     "error": "Session expired. Sign in again.",
      "success": false
     }
    }
@@ -719,16 +726,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -740,20 +747,24 @@
    "volatile": [
     "data.sessions[*].id",
     {
-     "path": "data.sessions[*].createdAt",
-     "integer": true
+     "path": "data.sessions[*].created_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "data.sessions[*].lastActivityAt",
-     "integer": true
+     "path": "data.sessions[*].last_activity_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "data.sessions[*].endedAt",
-     "integer": true
+     "path": "data.sessions[*].ended_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "data.sessions[*].expiresAt",
-     "integer": true
+     "path": "data.sessions[*].expires_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     }
    ],
    "body": {
@@ -761,38 +772,38 @@
     "json": {
      "data": {
       "policy": {
-       "idleTimeoutMs": 1800000,
-       "maxAgeMs": 86400000,
-       "maxSessionsPerUser": 1,
-       "warnBeforeMs": 60000
+       "idle_timeout_ms": 1800000,
+       "max_age_ms": 86400000,
+       "max_sessions_per_user": 1,
+       "warn_before_ms": 60000
       },
       "sessions": [
        {
         "active": true,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": true,
-        "endReason": null,
-        "endedAt": null,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": null,
+        "ended_at": null,
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        },
        {
         "active": false,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": false,
-        "endReason": "logout",
-        "endedAt": 0,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": "logout",
+        "ended_at": "<volatile>",
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        }
       ]
@@ -813,17 +824,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.sid=; Path=/; Expires=\u003cpast\u003e",
-     "neodesk.sid=; Path=/; Expires=\u003cpast\u003e",
-     "undefined=; Path=/; Expires=\u003cpast\u003e"
+     "nd.sid=; Path=/; Expires=<past>",
+     "neodesk.sid=; Path=/; Expires=<past>"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -851,14 +861,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -870,7 +880,7 @@
     "kind": "json",
     "json": {
      "success": true,
-     "totpRequired": true
+     "totp_required": true
     }
    }
   }
@@ -886,14 +896,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -921,16 +931,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.guest=; Path=/; Expires=\u003cpast\u003e; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "nd.guest=; Path=/; Expires=<past>; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -944,9 +954,9 @@
     "json": {
      "redirect": "/",
      "session": {
-      "idleTimeoutMs": 1800000,
-      "maxAgeMs": 86400000,
-      "replacedPriorSessions": 0
+      "idle_timeout_ms": 1800000,
+      "max_age_ms": 86400000,
+      "replaced_prior_sessions": 0
      },
      "success": true,
      "user": {
@@ -968,17 +978,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.sid=; Path=/; Expires=\u003cpast\u003e",
-     "neodesk.sid=; Path=/; Expires=\u003cpast\u003e",
-     "undefined=; Path=/; Expires=\u003cpast\u003e"
+     "nd.sid=; Path=/; Expires=<past>",
+     "neodesk.sid=; Path=/; Expires=<past>"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1006,14 +1015,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1025,7 +1034,7 @@
     "kind": "json",
     "json": {
      "success": true,
-     "totpRequired": true
+     "totp_required": true
     }
    }
   }
@@ -1041,14 +1050,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1076,16 +1085,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.guest=; Path=/; Expires=\u003cpast\u003e; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "nd.guest=; Path=/; Expires=<past>; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1099,9 +1108,9 @@
     "json": {
      "redirect": "/",
      "session": {
-      "idleTimeoutMs": 1800000,
-      "maxAgeMs": 86400000,
-      "replacedPriorSessions": 0
+      "idle_timeout_ms": 1800000,
+      "max_age_ms": 86400000,
+      "replaced_prior_sessions": 0
      },
      "success": true,
      "user": {
@@ -1117,20 +1126,20 @@
   "request": "POST /api/auth/totp/disable",
   "answer": {
    "roles": null,
-   "status": 401,
+   "status": 400,
    "headers": {
     "cache-control": "no-cache, no-store, must-revalidate",
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1141,7 +1150,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Invalid username or password.",
+     "error": "Current password is incorrect",
      "success": false
     }
    }
@@ -1158,14 +1167,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1192,16 +1201,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1213,6 +1222,7 @@
    "body": {
     "kind": "json",
     "json": {
+     "disable_with": "password",
      "enabled": false,
      "success": true
     }
@@ -1230,14 +1240,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "3",
     "ratelimit-policy": "3;w=300",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1265,14 +1275,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "3",
     "ratelimit-policy": "3;w=300",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax",
+    "set-cookie": "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1295,16 +1305,17 @@
    "roles": null,
    "status": 405,
    "headers": {
+    "allow": "POST",
     "cache-control": "no-store",
-    "content-security-policy": "default-src 'self'; frame-src 'none'; worker-src 'self' blob:; connect-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; script-src 'self' 'sha256-xTQM7V4ywctaWeIGqiJ1amibCKKSO4IoqejxLuLjYYc='; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "content-security-policy": "default-src 'self'; frame-src 'none'; worker-src 'self' blob:; connect-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; script-src 'self' 'sha256-<inline-script>'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
     "content-type": "text/html; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1316,9 +1327,9 @@
    "body": {
     "kind": "bytes",
     "type": "text/html",
-    "length": 3244,
-    "sha256": "6e32ba7c966a79d591cfd5badf03cce6f8df001f8ae60db34f6b96c2b516bdf8",
-    "head": "\u003c!doctype html\u003e\n\u003chtml lang=\"en\" dir=\"ltr\" data-theme=\"light\" data-theme-mode=\"system\"\u003e\n\t\u003chead\u003e\u003cmeta name=\"bd-error\" content=\"500\" data-title=\"Logout requires POST\" data-message=\"Signing out changed to a POST request for CSRF protection. Use the sign-out button in the panel.\"\u003e\n\t\t\u003cmeta charset=\"utf-8\""
+    "length": 198,
+    "sha256": "26d9e35e7a59afb8fdb0d4bdfaeb8ef5ef961c6ff8b22e3a06a7c0841c4174a3",
+    "head": "<web-app-page><meta name=\"bd-error\" content=\"500\" data-title=\"Logout requires POST\" data-message=\"Signing out changed to a POST request for CSRF protection. Use the sign-out button in the console.\">"
    }
   }
  },
@@ -1333,16 +1344,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1357,39 +1368,44 @@
      "integer": true
     },
     {
-     "path": "session.createdAt",
-     "integer": true
+     "path": "session.created_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.lastActivityAt",
-     "integer": true
+     "path": "session.last_activity_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.idleExpiresAt",
-     "integer": true
+     "path": "session.idle_expires_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.absoluteExpiresAt",
-     "integer": true
+     "path": "session.absolute_expires_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "session.serverNow",
-     "integer": true
+     "path": "session.server_now",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     }
    ],
    "body": {
     "kind": "json",
     "json": {
      "session": {
-      "absoluteExpiresAt": 0,
-      "createdAt": 0,
-      "idleExpiresAt": 0,
-      "idleTimeoutMs": 1800000,
-      "lastActivityAt": 0,
-      "loginIp": "\u003cclient-ip\u003e",
-      "maxAgeMs": 86400000,
-      "serverNow": 0,
-      "warnBeforeMs": 60000
+      "absolute_expires_at": "<volatile>",
+      "created_at": "<volatile>",
+      "idle_expires_at": "<volatile>",
+      "idle_timeout_ms": 1800000,
+      "last_activity_at": "<volatile>",
+      "login_ip": "<client-ip>",
+      "max_age_ms": 86400000,
+      "server_now": "<volatile>",
+      "warn_before_ms": 60000
      },
      "success": true,
      "user": {
@@ -1417,8 +1433,8 @@
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.sid=; Path=/; Expires=\u003cpast\u003e",
-     "neodesk.sid=; Path=/; Expires=\u003cpast\u003e"
+     "nd.sid=; Path=/; Expires=<past>",
+     "neodesk.sid=; Path=/; Expires=<past>"
     ],
     "vary": "Accept",
     "x-content-type-options": "nosniff",
@@ -1433,7 +1449,7 @@
     "type": "text/html",
     "length": 35,
     "sha256": "778a92858dd05faca43b0dea43460e2e19c95c3ad7080d6fc518010fbf2e9d64",
-    "head": "\u003cp\u003eFound. Redirecting to /login\u003c/p\u003e"
+    "head": "<p>Found. Redirecting to /login</p>"
    }
   }
  },
@@ -1448,14 +1464,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
+    "set-cookie": "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1484,12 +1500,12 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1518,16 +1534,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.guest=; Path=/; Expires=\u003cpast\u003e; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "nd.guest=; Path=/; Expires=<past>; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1541,9 +1557,9 @@
     "json": {
      "redirect": "/",
      "session": {
-      "idleTimeoutMs": 1800000,
-      "maxAgeMs": 86400000,
-      "replacedPriorSessions": 0
+      "idle_timeout_ms": 1800000,
+      "max_age_ms": 86400000,
+      "replaced_prior_sessions": 0
      },
      "success": true,
      "user": {
@@ -1565,16 +1581,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.guest=; Path=/; Expires=\u003cpast\u003e; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "nd.guest=; Path=/; Expires=<past>; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1588,9 +1604,9 @@
     "json": {
      "redirect": "/",
      "session": {
-      "idleTimeoutMs": 1800000,
-      "maxAgeMs": 86400000,
-      "replacedPriorSessions": 1
+      "idle_timeout_ms": 1800000,
+      "max_age_ms": 86400000,
+      "replaced_prior_sessions": 1
      },
      "success": true,
      "user": {
@@ -1608,18 +1624,18 @@
    "roles": null,
    "status": 401,
    "headers": {
-    "cache-control": "no-cache, no-store, must-revalidate",
+    "cache-control": "no-store",
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
-    "ratelimit-limit": "1000000",
-    "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "set-cookie": "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
+    "set-cookie": [
+     "nd.ended=<value>; Max-Age=<n>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=; Path=/; Expires=<past>",
+     "neodesk.sid=; Path=/; Expires=<past>"
+    ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1630,8 +1646,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "session_required",
-     "error": "Unauthorized. Please log in.",
+     "code": "session_replaced",
+     "error": "You were signed out because this account signed in on another browser. This server allows one session per account.",
      "success": false
     }
    }
@@ -1649,16 +1665,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "__csrf_h=\u003cvalue\u003e; Path=/; HttpOnly; SameSite=Lax",
-     "nd.sid=\u003cvalue\u003e; Path=/; Expires=\u003cdate\u003e; HttpOnly; SameSite=Lax"
+     "__csrf_h=<value>; Path=/; HttpOnly; SameSite=Lax",
+     "nd.sid=<value>; Path=/; Expires=<date>; HttpOnly; SameSite=Lax"
     ],
     "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
@@ -1671,20 +1687,24 @@
    "volatile": [
     "data.sessions[*].id",
     {
-     "path": "data.sessions[*].createdAt",
-     "integer": true
+     "path": "data.sessions[*].created_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "data.sessions[*].lastActivityAt",
-     "integer": true
+     "path": "data.sessions[*].last_activity_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "data.sessions[*].endedAt",
-     "integer": true
+     "path": "data.sessions[*].ended_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     },
     {
-     "path": "data.sessions[*].expiresAt",
-     "integer": true
+     "path": "data.sessions[*].expires_at",
+     "format": "9999-99-99A99:99:99.999A",
+     "nullable": true
     }
    ],
    "body": {
@@ -1692,94 +1712,94 @@
     "json": {
      "data": {
       "policy": {
-       "idleTimeoutMs": 1800000,
-       "maxAgeMs": 86400000,
-       "maxSessionsPerUser": 1,
-       "warnBeforeMs": 60000
+       "idle_timeout_ms": 1800000,
+       "max_age_ms": 86400000,
+       "max_sessions_per_user": 1,
+       "warn_before_ms": 60000
       },
       "sessions": [
        {
         "active": true,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": true,
-        "endReason": null,
-        "endedAt": null,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": null,
+        "ended_at": null,
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        },
        {
         "active": false,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": false,
-        "endReason": "replaced",
-        "endedAt": 0,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": "replaced",
+        "ended_at": "<volatile>",
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        },
        {
         "active": false,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": false,
-        "endReason": "logout",
-        "endedAt": 0,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": "logout",
+        "ended_at": "<volatile>",
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        },
        {
         "active": false,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": false,
-        "endReason": "logout",
-        "endedAt": 0,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": "logout",
+        "ended_at": "<volatile>",
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        },
        {
         "active": false,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": false,
-        "endReason": "logout",
-        "endedAt": 0,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": "logout",
+        "ended_at": "<volatile>",
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        },
        {
         "active": false,
-        "clientFingerprint": null,
-        "createdAt": 0,
+        "client_fingerprint": null,
+        "created_at": "<volatile>",
         "current": false,
-        "endReason": "logout",
-        "endedAt": 0,
-        "expiresAt": 0,
-        "id": "\u003cvolatile\u003e",
-        "ipAddress": "\u003cclient-ip\u003e",
-        "lastActivityAt": 0,
-        "userAgent": "bd-contract/1",
+        "end_reason": "logout",
+        "ended_at": "<volatile>",
+        "expires_at": "<volatile>",
+        "id": "<volatile>",
+        "ip_address": "<client-ip>",
+        "last_activity_at": "<volatile>",
+        "user_agent": "bd-contract/1",
         "username": "flow_auth_tmp"
        }
       ]
@@ -1800,17 +1820,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.sid=; Path=/; Expires=\u003cpast\u003e",
-     "neodesk.sid=; Path=/; Expires=\u003cpast\u003e",
-     "undefined=; Path=/; Expires=\u003cpast\u003e"
+     "nd.sid=; Path=/; Expires=<past>",
+     "neodesk.sid=; Path=/; Expires=<past>"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1838,12 +1857,12 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1872,12 +1891,12 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1912,14 +1931,14 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "retry-after": "\u003cn\u003e",
+    "retry-after": "<n>",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
     "x-download-options": "noopen",
@@ -1955,12 +1974,12 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -1995,17 +2014,16 @@
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "set-cookie": [
-     "nd.sid=; Path=/; Expires=\u003cpast\u003e",
-     "neodesk.sid=; Path=/; Expires=\u003cpast\u003e",
-     "undefined=; Path=/; Expires=\u003cpast\u003e"
+     "nd.sid=; Path=/; Expires=<past>",
+     "neodesk.sid=; Path=/; Expires=<past>"
     ],
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -2027,18 +2045,18 @@
   "request": "POST /api/auth/login",
   "answer": {
    "roles": null,
-   "status": 401,
+   "status": 403,
    "headers": {
     "cache-control": "no-cache, no-store, must-revalidate",
     "content-security-policy": "default-src 'self';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline';font-src 'self';img-src 'self' data: blob:;media-src 'self' blob:;connect-src 'self' ws:;frame-src 'none';object-src 'none';worker-src 'self' blob:;base-uri 'self';form-action 'self';frame-ancestors 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-resource-policy": "same-origin",
-    "etag": "\u003cpresent\u003e",
+    "etag": "<present>",
     "permissions-policy": "geolocation=(), microphone=(self), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
     "ratelimit-limit": "1000000",
     "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "\u003cn\u003e",
-    "ratelimit-reset": "\u003cn\u003e",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
     "x-content-type-options": "nosniff",
     "x-dns-prefetch-control": "off",
@@ -2050,7 +2068,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Invalid username or password.",
+     "error": "This account is for RustDesk desktop client only. Please use the RustDesk app to log in.",
      "success": false
     }
    }
@@ -2084,6 +2102,12 @@
       "username": "flow_auth_tmp"
      },
      {
+      "action": "login_second_factor",
+      "details": "Password accepted, second factor due; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "ip_address": "\u003cclient-ip\u003e",
+      "username": "flow_auth_tmp"
+     },
+     {
       "action": "totp_failed",
       "details": "Method: totp",
       "ip_address": "\u003cclient-ip\u003e",
@@ -2108,6 +2132,12 @@
       "username": "flow_auth_tmp"
      },
      {
+      "action": "login_second_factor",
+      "details": "Password accepted, second factor due; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "ip_address": "\u003cclient-ip\u003e",
+      "username": "flow_auth_tmp"
+     },
+     {
       "action": "totp_failed",
       "details": "Method: recovery",
       "ip_address": "\u003cclient-ip\u003e",
@@ -2122,6 +2152,12 @@
      {
       "action": "logout",
       "details": "User logged out",
+      "ip_address": "\u003cclient-ip\u003e",
+      "username": "flow_auth_tmp"
+     },
+     {
+      "action": "login_second_factor",
+      "details": "Password accepted, second factor due; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": "flow_auth_tmp"
      },
@@ -2157,7 +2193,7 @@
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
@@ -2187,61 +2223,61 @@
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: f***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      },
      {
       "action": "login_failed",
-      "details": "Username: e***; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
      }

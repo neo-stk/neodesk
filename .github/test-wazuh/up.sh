@@ -144,6 +144,17 @@ wait_for() {
     echo "up.sh: $what ready after $((SECONDS - start))s"
 }
 
+# Docker Hub refuses a pull now and then
+pull() {
+    local image wait
+    for image in "$@"; do
+        for wait in 5 30 0; do
+            docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null && break
+            sleep "$wait"
+        done
+    done
+}
+
 indexer_hash() {
     docker run --rm --name "$prefix-password" -e JAVA_HOME=/usr/share/wazuh-indexer/jdk \
         -e WZ_PASSWORD="$2" --entrypoint /usr/share/wazuh-indexer/plugins/opensearch-security/tools/hash.sh \
@@ -392,6 +403,7 @@ EOF
     fi
     chmod 0644 "$dir/internal_users.yml"
 
+    pull "wazuh/wazuh-indexer:$version" "wazuh/wazuh-manager:$version"
     # The image's settings folder: config/ in 4.14, the install folder itself
     # in 4.10
     local conf

@@ -1,11 +1,10 @@
-# Recordings of the old console for console/routes/auth
+# Recordings for console/routes/auth
 
-The files below are fixed records of what the Node console answered, made
+The lockout files are fixed records of what the Node console answered, made
 while it still existed. They can't be recorded again. The Go tests replay
 them and need no Node. Don't edit them: when a fix changes an answer on
-purpose, the test handles that step as an intended difference with the row
-id (`TestLockoutAnswersOfNode` for UM20, UM21 and S17, `flowFixes` in
-`flowfixes_test.go` for the flow).
+purpose, `TestLockoutAnswersOfNode` handles that step as an intended
+difference with the row id (UM20, UM21 and S17).
 
 | File | What it holds | Replayed by |
 |---|---|---|
@@ -32,8 +31,9 @@ in the step instead of ending, as the console would (BUGS.md AR1).
 The recorder also asked the account typeahead `GET /login/lookup`. The Go
 console has no such route (BUGS UM26), so those answers are not kept.
 
-`flow.json` was written by `TestSignInFlow` itself against a test instance
-while the Node console still answered the sign-in routes: two-factor
+`flow.json` holds the Go console's answers. `AUTHFLOW_RECORD=1` makes
+`TestSignInFlow` write it again from a fresh test instance: two-factor
 enrolment, recovery codes, a password change, a second sign-in that ends
 the first session, sign-out through the page, the lockout after ten wrong
-passwords, the pro account, and the audit entries.
+passwords, the pro account, and the audit entries. CI runs the flow in the
+contract job.
