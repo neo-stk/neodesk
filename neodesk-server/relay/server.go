@@ -236,6 +236,26 @@ func (s *Server) SetAddressLimit(n int) {
 	s.sessionLimiter = ratelimit.NewConnLimiterFromInt(sessions)
 }
 
+// AddressAtLimit reports whether ip already holds as many relay sessions as
+// its per-address limit allows (SetAddressLimit), so the next one would be
+// turned away. It asks only claimedLimiter and sessionLimiter, which stay
+// full until a session closes; connLimiter counts connections that have not
+// shown their approved session yet, and those free their place within
+// moments (approveSlot moves them to claimedLimiter), so an address can sit
+// at that limit for an instant while the relay would still take the next
+// connection. It looks only at ip's own count and changes nothing; the
+// limit the relay applies when a connection actually arrives still decides.
+// The signal server calls it to tell an initiator why its tunnel's next
+// connection was refused, before the connection reaches the relay.
+func (s *Server) AddressAtLimit(ip string) bool {
+	return limiterAtLimit(s.claimedLimiter, ip) ||
+		limiterAtLimit(s.sessionLimiter, ip)
+}
+
+func limiterAtLimit(l *ratelimit.ConnLimiter, ip string) bool {
+	return l != nil && l.AtLimit(ip)
+}
+
 // addressSlot is the place one connection takes in the limits of its
 // address. The zero value takes none.
 type addressSlot struct {

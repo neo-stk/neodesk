@@ -69,6 +69,15 @@ func (l *ConnLimiter) ActiveCount(ip string) int32 {
 	return l.active[ip]
 }
 
+// AtLimit reports whether ip already holds as many connections as it may, so
+// the next Acquire would be refused. It changes no counter.
+func (l *ConnLimiter) AtLimit(ip string) bool {
+	ip = limiterKey(ip)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.active[ip] >= l.maxConn
+}
+
 // TotalActive returns the total number of active connections across all IPs.
 func (l *ConnLimiter) TotalActive() int {
 	l.mu.Lock()
