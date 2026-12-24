@@ -85,8 +85,8 @@ func TestReportsTheAppHeldBack(t *testing.T) {
 	}
 	files, err1 := srv.db.CountAuditFiles(db.AuditFilter{HostID: id})
 	alarms, err2 := srv.db.CountAuditAlarms(db.AuditFilter{HostID: id})
-	if err1 != nil || err2 != nil || files != 6 || alarms != 6 {
-		t.Errorf("%d files and %d alarms (%v, %v), want 6 of each", files, alarms, err1, err2)
+	if err1 != nil || err2 != nil || files != 7 || alarms != 7 {
+		t.Errorf("%d files and %d alarms (%v, %v), want 7 of each", files, alarms, err1, err2)
 	}
 }
 
