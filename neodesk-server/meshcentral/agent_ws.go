@@ -9,11 +9,19 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
+)
+
+// coreRetryFirst and coreRetryMost are the pauses before an agent that
+// refused the core gets it again: twice as long after every try.
+const (
+	coreRetryFirst = 30 * time.Second
+	coreRetryMost  = time.Hour
 )
 
 // AgentConn represents an authenticated MeshAgent control WebSocket.
@@ -34,6 +42,14 @@ type AgentConn struct {
 	receivedCmd   uint8
 	authenticated bool
 	coreStable    bool
+	// coreSends counts how often the core went out on this connection.
+	// coreTimer sends it again to an agent that refused it, coreWaits says
+	// that it is set.
+	coreSends int
+	coreTimer *time.Timer
+	// closed is set once the connection is being torn down (close or a
+	// replacing connection), so no core is scheduled or sent afterwards.
+	closed bool
 
 	mu sync.Mutex
 }
@@ -160,13 +176,13 @@ func (ac *AgentConn) handleBinary(ctx context.Context, data []byte) error {
 	switch cmd {
 	case cmdCoreModuleHash:
 		// Agent reports hash — respond with core or CoreOk
-		if len(data) >= 2+sha384Size {
+		if len(data) >= 4+sha384Size {
 			agentHash := data[4 : 4+sha384Size]
 			if bytesEqual(agentHash, ac.gw.assets.CoreModuleHash) {
 				return ac.sendBinary(ctx, BuildCoreOkPacket())
 			}
 		}
-		return ac.sendBinary(ctx, BuildCoreModulePacket(ac.gw.assets.CoreModule))
+		return ac.sendCore(ctx)
 	default:
 		if cmd >= 10 {
 			// post-auth binary — forward to logging only
@@ -174,6 +190,49 @@ func (ac *AgentConn) handleBinary(ctx context.Context, data []byte) error {
 		}
 	}
 	return nil
+}
+
+// sendCore sends the core to an agent that reported another one or none. An
+// agent that refuses it reports so at once, so the next tries wait
+// coreRetry.
+func (ac *AgentConn) sendCore(ctx context.Context) error {
+	pkt := BuildCoreModulePacket(ac.gw.assets.CoreModule)
+	if ac.coreSends == 0 {
+		ac.coreSends++
+		return ac.sendBinary(ctx, pkt)
+	}
+	ac.mu.Lock()
+	if ac.closed || ac.coreTimer != nil {
+		ac.mu.Unlock()
+		return nil
+	}
+	if ac.coreSends == 1 {
+		log.Printf("[mesh] agent %s doesn't take the core, so its terminal, files, desktop and commands don't work; it gets the core again after a pause", ac.peerID)
+	}
+	ac.coreTimer = time.AfterFunc(coreRetry(ac.coreSends), func() {
+		ac.mu.Lock()
+		closed := ac.closed
+		ac.coreTimer = nil
+		ac.mu.Unlock()
+		if !closed {
+			_ = ac.sendBinary(ctx, pkt)
+		}
+	})
+	ac.coreSends++
+	ac.mu.Unlock()
+	return nil
+}
+
+// coreRetry is the pause after the core was sent n times.
+func coreRetry(n int) time.Duration {
+	pause := coreRetryFirst
+	for ; n > 1 && pause < coreRetryMost; n-- {
+		pause *= 2
+	}
+	if pause > coreRetryMost {
+		return coreRetryMost
+	}
+	return pause
 }
 
 func (ac *AgentConn) handleAuthBinary(ctx context.Context, cmd uint16, data []byte) error {
@@ -333,7 +392,13 @@ func (ac *AgentConn) disconnect(reason string) {
 	ac.mu.Lock()
 	pid := ac.peerID
 	ac.peerID = ""
+	ac.closed = true
+	timer := ac.coreTimer
+	ac.coreTimer = nil
 	ac.mu.Unlock()
+	if timer != nil {
+		timer.Stop()
+	}
 	if pid != "" {
 		ac.gw.agents.CompareAndDelete(pid, ac)
 		// An agent that has reconnected to another instance stays online

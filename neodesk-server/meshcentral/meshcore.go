@@ -13,8 +13,8 @@ var embeddedAssets embed.FS
 
 // CoreAssets holds NeoCore (AGPL) pushed to MeshAgent after handshake.
 type CoreAssets struct {
-	CoreModule     []byte
-	CoreModuleHash []byte // 48-byte SHA-384
+	CoreModule     []byte // the script
+	CoreModuleHash []byte // 48-byte SHA-384 of coreImage(CoreModule)
 	Version        string
 }
 
@@ -25,7 +25,7 @@ func LoadCoreAssets(version string, assetsDir string) (*CoreAssets, error) {
 	if err != nil {
 		return nil, fmt.Errorf("meshcore: %w", err)
 	}
-	h := sha512.Sum384(core)
+	h := sha512.Sum384(coreImage(core))
 	return &CoreAssets{
 		CoreModule:     core,
 		CoreModuleHash: h[:],
@@ -42,18 +42,27 @@ func readAsset(path, embedName string) ([]byte, error) {
 	return embeddedAssets.ReadFile(embedName)
 }
 
-// BuildCoreModulePacket returns cmd 10 binary packet with core JS.
+// coreImage is the core as an agent stores and hashes it: four zero bytes,
+// which the agent skips when it runs the core, and the script.
+func coreImage(core []byte) []byte {
+	return append(make([]byte, 4, 4+len(core)), core...)
+}
+
+// BuildCoreModulePacket returns the cmd 10 packet with the core: the SHA-384
+// of the image and the image. An agent drops an image that doesn't match the
+// hash and reports that it runs no core.
 func BuildCoreModulePacket(core []byte) []byte {
-	pkt := make([]byte, 4+len(core))
+	image := coreImage(core)
+	hash := sha512.Sum384(image)
+	pkt := make([]byte, 4, 4+len(hash)+len(image))
 	binaryPutU16(pkt, 0, cmdCoreModule)
-	binaryPutU16(pkt, 2, 0)
-	copy(pkt[4:], core)
-	return pkt
+	pkt = append(pkt, hash[:]...)
+	return append(pkt, image...)
 }
 
 // BuildCoreOkPacket returns cmd 16 (core approved).
 func BuildCoreOkPacket() []byte {
-	p := make([]byte, 2)
+	p := make([]byte, 4)
 	binaryPutU16(p, 0, cmdCoreOk)
 	return p
 }

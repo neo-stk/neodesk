@@ -246,7 +246,7 @@ func TestAgentHandshakeInterop(t *testing.T) {
 	resp5 := readWSBinaryCmdAny(ctx, conn, []uint16{cmdCoreOk, cmdCoreModule})
 	cmd := readU16(resp5, 0)
 	if cmd == cmdCoreModule {
-		if len(resp5) < 4 || string(resp5[4:]) != string(gw.assets.CoreModule) {
+		if string(resp5) != string(BuildCoreModulePacket(gw.assets.CoreModule)) {
 			t.Fatal("core module payload mismatch")
 		}
 	}
