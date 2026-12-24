@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -48,7 +47,9 @@ type AgentConn struct {
 	// that it is set.
 	coreSends int
 	coreTimer *time.Timer
-	coreWaits atomic.Bool
+	// closed is set once the connection is being torn down (close or a
+	// replacing connection), so no core is scheduled or sent afterwards.
+	closed bool
 
 	mu sync.Mutex
 }
@@ -200,17 +201,25 @@ func (ac *AgentConn) sendCore(ctx context.Context) error {
 		ac.coreSends++
 		return ac.sendBinary(ctx, pkt)
 	}
-	if !ac.coreWaits.CompareAndSwap(false, true) {
+	ac.mu.Lock()
+	if ac.closed || ac.coreTimer != nil {
+		ac.mu.Unlock()
 		return nil
 	}
 	if ac.coreSends == 1 {
 		log.Printf("[mesh] agent %s doesn't take the core, so its terminal, files, desktop and commands don't work; it gets the core again after a pause", ac.peerID)
 	}
 	ac.coreTimer = time.AfterFunc(coreRetry(ac.coreSends), func() {
-		ac.coreWaits.Store(false)
-		_ = ac.sendBinary(ctx, pkt)
+		ac.mu.Lock()
+		closed := ac.closed
+		ac.coreTimer = nil
+		ac.mu.Unlock()
+		if !closed {
+			_ = ac.sendBinary(ctx, pkt)
+		}
 	})
 	ac.coreSends++
+	ac.mu.Unlock()
 	return nil
 }
 
@@ -383,7 +392,13 @@ func (ac *AgentConn) disconnect(reason string) {
 	ac.mu.Lock()
 	pid := ac.peerID
 	ac.peerID = ""
+	ac.closed = true
+	timer := ac.coreTimer
+	ac.coreTimer = nil
 	ac.mu.Unlock()
+	if timer != nil {
+		timer.Stop()
+	}
 	if pid != "" {
 		ac.gw.agents.CompareAndDelete(pid, ac)
 		// An agent that has reconnected to another instance stays online
@@ -403,9 +418,6 @@ func (ac *AgentConn) disconnect(reason string) {
 }
 
 func (ac *AgentConn) close() {
-	if ac.coreTimer != nil {
-		ac.coreTimer.Stop()
-	}
 	ac.disconnect("closed")
 }
 
