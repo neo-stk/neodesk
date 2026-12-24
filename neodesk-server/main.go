@@ -499,6 +499,8 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	}()
 	defer func() { stopHeartbeat(); <-heartbeatDone }()
 	clusterRT.startLeases(database)
+	// Before database.Close, which waits for the connection of the leases
+	defer clusterRT.leases.Close()
 
 	// Reset all peers to offline on startup (clean slate).
 	// Intentionally does NOT write availability_history events so a

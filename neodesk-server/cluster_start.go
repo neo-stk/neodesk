@@ -175,7 +175,6 @@ func (rt *clusterRuntime) close() {
 	if rt == nil {
 		return
 	}
-	rt.leases.Close()
 	if rt.valkey != nil {
 		_ = rt.valkey.Close()
 	}

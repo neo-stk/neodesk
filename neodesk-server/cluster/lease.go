@@ -52,6 +52,7 @@ type PGLeases struct {
 	mu     sync.Mutex
 	conn   *pgxpool.Conn
 	wanted map[string]bool // name -> held
+	closed bool
 	stop   context.CancelFunc
 	wg     sync.WaitGroup
 }
@@ -102,6 +103,9 @@ func (l *PGLeases) loop(ctx context.Context) {
 func (l *PGLeases) tryAll(ctx context.Context) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.closed {
+		return
+	}
 	opCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if l.conn != nil {
@@ -149,12 +153,15 @@ func (l *PGLeases) dropLocked(why string) {
 	}
 }
 
-// Close releases every lease.
+// Close releases every lease and the connection that holds them, and takes
+// none after that. It runs before the pool closes: Pool.Close waits for
+// every connection that is still out.
 func (l *PGLeases) Close() {
 	l.stop()
 	l.wg.Wait()
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.closed = true
 	l.dropLocked("shutting down")
 }
 
