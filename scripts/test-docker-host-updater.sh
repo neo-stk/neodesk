@@ -189,5 +189,54 @@ run_case "go-back-success" '
     grep -q "\"previous_version\":\"\"" "$NEODESK_DIR/updater/helper.json"
 '
 
+# 10. Going back on PostgreSQL puts the database and the files back together:
+# both from a whole dump, neither without one or when the database refuses it (#1320).
+PG_BACK='
+    LOG="$NEODESK_DIR/data.log"
+    : > "$LOG"
+    require_install() { return 0; }
+    server_version() { echo "neodesk-server 4.2.0"; }
+    wait_healthy() { return 0; }
+    wait_postgres() { return 0; }
+    remember_applied() { return 0; }
+    setup_host_updater() { return 0; }
+    docker() { return 0; }
+    compose_quiet() { return 0; }
+    compose() { case "$*" in *psql*) cat > "$NEODESK_DIR/sql"; [ "${PSQL_FAILS:-}" != true ] || return 3; echo database >> "$LOG" ;; esac; }
+    restore_volumes() { echo volumes >> "$LOG"; }
+    before="$NEODESK_DIR/before"
+    mkdir -p "$before" "$NEODESK_DIR/backups"
+    printf "NEODESK_IMAGE_TAG=4.1.0\nDATABASE_URL=postgres://neodesk:x@postgres:5432/neodesk\n" > "$before/.env"
+    cp "$NEODESK_DIR/docker-compose.yml" "$before/"
+    touch "$NEODESK_DIR/backups/pre.tar.gz"
+    save_rollback_state "4.1.0" "sha256:oldimg" "ghcr.io/neo-stk/neodesk:4.1.0" "$NEODESK_DIR/backups/pre.tar.gz" "$before"
+    dump() { printf "%s\n" "$@" | gzip > "$NEODESK_DIR/backups/pre.postgres.sql.gz"; }
+    ASSUME_YES=true
+'
+run_case "rollback-postgres-database-and-files" "$PG_BACK"'
+    dump "CREATE TABLE t (a int);" "-- PostgreSQL database dump complete"
+    do_rollback >/dev/null 2>&1
+    [ "$(tr "\n" " " < "$LOG")" = "database volumes " ]
+    grep -q "DROP SCHEMA public CASCADE" "$NEODESK_DIR/sql"
+    grep -q "CREATE TABLE t" "$NEODESK_DIR/sql"
+'
+run_case "rollback-postgres-without-a-dump" "$PG_BACK"'
+    out=$(do_rollback 2>&1)
+    [ ! -s "$LOG" ]
+    printf "%s" "$out" | grep -q "the data stays as it is now"
+    grep -q "NEODESK_IMAGE_TAG=4.1.0" "$NEODESK_DIR/.env"
+'
+run_case "rollback-postgres-half-a-dump" "$PG_BACK"'
+    dump "CREATE TABLE t (a int);"
+    do_rollback >/dev/null 2>&1
+    [ ! -s "$LOG" ]
+'
+run_case "rollback-postgres-refused" "$PG_BACK"'
+    dump "CREATE TABLE t (a int);" "-- PostgreSQL database dump complete"
+    PSQL_FAILS=true
+    do_rollback >/dev/null 2>&1
+    [ ! -s "$LOG" ]
+'
+
 printf 'Docker host-updater tests: %d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
