@@ -152,6 +152,39 @@ func (s *Server) handleStrategiesStatus(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// proDevicesFor is a page of the devices the caller sees, and how many it sees.
+func (s *Server) proDevicesFor(r *http.Request, id string, limit, offset int) ([]db.ProDeviceRef, int, error) {
+	visible, err := s.visibleDeviceIDs(r)
+	if err != nil {
+		return nil, 0, err
+	}
+	if visible == nil {
+		return s.db.ListProDeviceRefs(id, limit, offset)
+	}
+	// The database gives out 1000 at once
+	const step = 1000
+	var seen []db.ProDeviceRef
+	for from := 0; ; from += step {
+		rows, total, err := s.db.ListProDeviceRefs(id, step, from)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, row := range rows {
+			if visible[row.ID] {
+				seen = append(seen, row)
+			}
+		}
+		if from+step >= total {
+			break
+		}
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	start := min(max(offset, 0), len(seen))
+	return seen[start:min(start+min(limit, step), len(seen))], len(seen), nil
+}
+
 // handleProDevicesList returns {total,data:[{id,guid}]} for RustDesk Pro admin scripts.
 func (s *Server) handleProDevicesList(w http.ResponseWriter, r *http.Request) {
 	idFilter := truncStr(r.URL.Query().Get("id"), maxIDLen)
@@ -168,7 +201,7 @@ func (s *Server) handleProDevicesList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	rows, total, err := s.db.ListProDeviceRefs(idFilter, limit, offset)
+	rows, total, err := s.proDevicesFor(r, idFilter, limit, offset)
 	if err != nil {
 		writeInternalError(w, err, "ListProDeviceRefs")
 		return

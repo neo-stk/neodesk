@@ -698,7 +698,10 @@ func (s *Server) handleClientAddressBookPersonal(w http.ResponseWriter, r *http.
 		if !auth.IsProRole(role) {
 			data = s.mergeAdminTagsIntoAB(data)
 		}
-		data = s.applyDeviceScopeToAddressBook(r, username, role, data)
+		if data, err = s.applyDeviceScopeToAddressBook(r, username, role, data); err != nil {
+			writeInternalError(w, err, "device scope")
+			return
+		}
 		data = normalizeAddressBookResponse(data)
 		writeJSON(w, http.StatusOK, map[string]any{"data": data})
 
@@ -1570,7 +1573,11 @@ func (s *Server) strategyTargetsOf(deviceID string) (deviceGroups map[string]boo
 				if filter := strings.TrimSpace(g.TagFilter); g.SourceType == "tag" && filter != "" && strings.TrimSpace(p.Tags) != "" && peerHasTag(p, filter) {
 					deviceGroups[g.GUID] = true
 				}
-				if g.SourceType == devicefields.GroupSource && len(s.fieldGroupMembers(context.Background(), g.TagFilter, []string{deviceID})) == 1 {
+				var member []string
+				if g.SourceType == devicefields.GroupSource {
+					member, _ = s.fieldGroupMembers(context.Background(), g.TagFilter, []string{deviceID})
+				}
+				if len(member) == 1 {
 					deviceGroups[g.GUID] = true
 				}
 			}

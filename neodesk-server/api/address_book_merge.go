@@ -289,18 +289,23 @@ func filterAddressBookPeersByVisibleSet(data string, visible map[string]bool, kn
 
 // applyDeviceScopeToAddressBook filters Address Book peers with the same ACL as
 // /api/peers/list (device groups, folders, peer grants, Restricted default).
-func (s *Server) applyDeviceScopeToAddressBook(r *http.Request, username, role, data string) string {
+// A scope that can't be read is an error: an app that got a book without its
+// entries would save it like that.
+func (s *Server) applyDeviceScopeToAddressBook(r *http.Request, username, role, data string) (string, error) {
 	if auth.IsProRole(role) {
-		return data
+		return data, nil
 	}
 	if auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin || role == auth.RoleServerAdmin {
-		return data
+		return data, nil
 	}
 	user := s.rustDeskUserForGroups(r, username, role)
 	if user == nil {
-		return data
+		return data, nil
 	}
 	peerByID, _ := s.loadRustDeskPeerByID(username, role)
-	visible := s.rustDeskVisiblePeerSet(user, role, peerByID)
-	return filterAddressBookPeersByVisibleSet(data, visible, peerByID)
+	visible, err := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	if err != nil {
+		return "", err
+	}
+	return filterAddressBookPeersByVisibleSet(data, visible, peerByID), nil
 }

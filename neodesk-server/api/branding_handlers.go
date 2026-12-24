@@ -1901,9 +1901,14 @@ func (s *Server) handleClearEnrollmentRejection(w http.ResponseWriter, r *http.R
 
 	peerRow, _ := s.db.GetPeer(deviceID)
 	removeAudit := enrollmentRejectAuditPeer(peerRow, rejected, decisionRaw)
-	if r.URL.Query().Get("waiting_only") == "true" && peerRow != nil && !removeAudit {
-		http.Error(w, "The device existed before the rejection", http.StatusForbidden)
-		return
+	if peerRow != nil && !removeAudit {
+		if r.URL.Query().Get("waiting_only") == "true" {
+			http.Error(w, "The device existed before the rejection", http.StatusForbidden)
+			return
+		}
+		if !s.deviceInScope(w, r, deviceID) {
+			return
+		}
 	}
 
 	s.clearEnrollmentRejectionState(deviceID)

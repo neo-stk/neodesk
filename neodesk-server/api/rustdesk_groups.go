@@ -54,7 +54,11 @@ func (s *Server) buildRustDeskDeviceGroupsFromContext(
 	peerByID map[string]*db.Peer,
 	assignments map[string]int64,
 ) []rustDeskGroup {
-	visiblePeer := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	visiblePeer, err := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	if err != nil {
+		log.Printf("[api] No device groups for %s: %v", user.Username, err)
+		return nil
+	}
 	userGroupGUIDs := s.consoleUserGroupGUIDs(user.ID)
 
 	var groups []rustDeskGroup
@@ -70,11 +74,15 @@ func (s *Server) buildRustDeskDeviceGroupsFromContext(
 				if !panelGroupAllowedForUser(g, user, role, userGroupGUIDs) {
 					continue
 				}
+				peerIDs, err := s.panelGroupPeerIDs(g, peerByID, visiblePeer)
+				if err != nil {
+					log.Printf("[api] Device group %s user=%s: %v", g.GUID, user.Username, err)
+				}
 				groups = append(groups, rustDeskGroup{
 					guid:    g.GUID,
 					name:    g.Name,
 					note:    g.Note,
-					peerIDs: s.panelGroupPeerIDs(g, peerByID, visiblePeer),
+					peerIDs: peerIDs,
 				})
 			}
 		}
@@ -174,7 +182,7 @@ func panelAccessAllowed(user *db.User, role string, userGroupGUIDs map[string]bo
 	return false
 }
 
-func (s *Server) panelGroupPeerIDs(g db.PanelDeviceGroup, peerByID map[string]*db.Peer, visiblePeer map[string]bool) []string {
+func (s *Server) panelGroupPeerIDs(g db.PanelDeviceGroup, peerByID map[string]*db.Peer, visiblePeer map[string]bool) ([]string, error) {
 	seen := make(map[string]bool)
 	var ids []string
 	add := func(id string) {
@@ -193,10 +201,12 @@ func (s *Server) panelGroupPeerIDs(g db.PanelDeviceGroup, peerByID map[string]*d
 	}
 
 	if s.panelStore != nil {
-		if members, err := s.panelStore.ListDeviceGroupMemberPeerIDs(g.ID); err == nil {
-			for _, id := range members {
-				add(id)
-			}
+		members, err := s.panelStore.ListDeviceGroupMemberPeerIDs(g.ID)
+		if err != nil {
+			return nil, fmt.Errorf("read the devices of group %d: %w", g.ID, err)
+		}
+		for _, id := range members {
+			add(id)
 		}
 	}
 
@@ -214,11 +224,15 @@ func (s *Server) panelGroupPeerIDs(g db.PanelDeviceGroup, peerByID map[string]*d
 			candidates = append(candidates, id)
 		}
 		sort.Strings(candidates)
-		for _, id := range s.fieldGroupMembers(context.Background(), g.TagFilter, candidates) {
+		members, err := s.fieldGroupMembers(context.Background(), g.TagFilter, candidates)
+		if err != nil {
+			return nil, fmt.Errorf("read the devices of group %d: %w", g.ID, err)
+		}
+		for _, id := range members {
 			add(id)
 		}
 	}
-	return ids
+	return ids, nil
 }
 
 func peerHasTag(p *db.Peer, tagLower string) bool {
@@ -231,12 +245,15 @@ func peerHasTag(p *db.Peer, tagLower string) bool {
 }
 
 // rustDeskVisiblePeerSet implements device group scope (restricted groups). nil = all peers visible.
-func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map[string]*db.Peer) map[string]bool {
+// What closes a device to the account has to be read: an error is no scope,
+// and never means that the account sees everything. Admin roles don't depend
+// on any of it.
+func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map[string]*db.Peer) (map[string]bool, error) {
 	if auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin || role == auth.RoleServerAdmin {
-		return nil
+		return nil, nil
 	}
 	if s.panelStore == nil {
-		return nil
+		return nil, nil
 	}
 
 	restrictedDefault := s.panelStore.DeviceScopeDefaultRestricted()
@@ -250,13 +267,26 @@ func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map
 
 	panelGroups, err := s.panelStore.ListPanelDeviceGroups()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read the device groups: %w", err)
 	}
 	userGroupGUIDs := s.consoleUserGroupGUIDs(user.ID)
 
-	assignments := map[string]int64{}
-	if a, err := s.panelStore.ListFolderAssignments(); err == nil {
-		assignments = a
+	assignments, err := s.panelStore.ListFolderAssignments()
+	if err != nil {
+		return nil, fmt.Errorf("read the devices' folders: %w", err)
+	}
+	folders, err := s.panelStore.ListFolders()
+	if err != nil {
+		return nil, fmt.Errorf("read the folders: %w", err)
+	}
+	type access struct{ users, groups []string }
+	folderAccess := make(map[int64]access, len(folders))
+	for _, folder := range folders {
+		users, groups, err := s.panelStore.FolderGroupAccess(folder.ID)
+		if err != nil {
+			return nil, fmt.Errorf("read who sees folder %d: %w", folder.ID, err)
+		}
+		folderAccess[folder.ID] = access{users, groups}
 	}
 
 	hasRestricted := false
@@ -266,21 +296,14 @@ func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map
 			break
 		}
 	}
-	if !hasRestricted {
-		folders, _ := s.panelStore.ListFolders()
-		for _, folder := range folders {
-			allowedUsers, allowedGroups, _ := s.panelStore.FolderGroupAccess(folder.ID)
-			if len(allowedUsers) > 0 || len(allowedGroups) > 0 {
-				hasRestricted = true
-				break
-			}
-		}
+	for _, a := range folderAccess {
+		hasRestricted = hasRestricted || len(a.users) > 0 || len(a.groups) > 0
 	}
 	if !hasRestricted && len(peerGrants) == 0 {
 		if restrictedDefault {
-			return map[string]bool{}
+			return map[string]bool{}, nil
 		}
-		return nil
+		return nil, nil
 	}
 
 	allowed := make(map[string]bool)
@@ -289,7 +312,10 @@ func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map
 		if len(g.AllowedUsers) == 0 && len(g.AllowedGroupGUIDs) == 0 {
 			continue
 		}
-		peerIDs := s.panelGroupPeerIDs(g, peerByID, nil)
+		peerIDs, err := s.panelGroupPeerIDs(g, peerByID, nil)
+		if err != nil {
+			return nil, err
+		}
 		target := restricted
 		if panelGroupAllowedForUser(g, user, role, userGroupGUIDs) {
 			target = allowed
@@ -299,9 +325,8 @@ func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map
 		}
 	}
 
-	folders, _ := s.panelStore.ListFolders()
 	for _, folder := range folders {
-		allowedUsers, allowedGroups, _ := s.panelStore.FolderGroupAccess(folder.ID)
+		allowedUsers, allowedGroups := folderAccess[folder.ID].users, folderAccess[folder.ID].groups
 		if len(allowedUsers) == 0 && len(allowedGroups) == 0 {
 			continue
 		}
@@ -324,7 +349,7 @@ func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map
 	}
 
 	if restrictedDefault {
-		return allowed
+		return allowed, nil
 	}
 
 	visible := make(map[string]bool)
@@ -333,7 +358,7 @@ func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map
 			visible[id] = true
 		}
 	}
-	return visible
+	return visible, nil
 }
 
 func folderGroupGUID(folderID int64) string {

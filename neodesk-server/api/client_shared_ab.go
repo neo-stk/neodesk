@@ -187,7 +187,9 @@ func (s *Server) personalABView(r *http.Request, username, role string) (string,
 		data = s.syncServerTagsIntoAddressBook(data, r, username, role)
 	}
 	// Enforce device-group / folder ACL on Address Book peers (org merge + stale entries).
-	data = s.applyDeviceScopeToAddressBook(r, username, role, data)
+	if data, err = s.applyDeviceScopeToAddressBook(r, username, role, data); err != nil {
+		return "", err
+	}
 	return normalizeAddressBookResponse(data), nil
 }
 
@@ -245,8 +247,12 @@ func (s *Server) sharedABEntries(r *http.Request, username, role string, book *a
 	if err != nil {
 		return peers
 	}
-	scoped := addressbooks.Parse(s.applyDeviceScopeToAddressBook(r, username, role, string(raw)))
-	return scoped.Peers()
+	data, err := s.applyDeviceScopeToAddressBook(r, username, role, string(raw))
+	if err != nil {
+		log.Printf("[api] No entries of a shared address book for %s: %v", username, err)
+		return nil
+	}
+	return addressbooks.Parse(data).Peers()
 }
 
 // changePersonalAB edits the account's own stored book and copies the
