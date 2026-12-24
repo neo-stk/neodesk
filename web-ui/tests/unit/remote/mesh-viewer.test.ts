@@ -70,6 +70,26 @@ function concat(...parts: Uint8Array[]) {
 	return out;
 }
 
+describe('mesh pointer', () => {
+	// A 1000x500 screen in a 1000x1000 box: fit leaves 250 above and below
+	test.each([
+		['fit', 500, 500, 500, 250],
+		['fit', 500, 250, 500, 0],
+		['fit', 500, 100, 500, 0],
+		['fill', 500, 500, 500, 250],
+		['fill', 0, 0, 250, 0],
+		['1:1', 0, 250, 0, 0],
+		['stretch', 500, 100, 500, 50]
+	])('%s: a click at %i,%i lands on the pixel shown there', (mode, clientX, clientY, x, y) => {
+		const v = viewer();
+		v.canvas.width = 1000;
+		v.canvas.height = 500;
+		v.canvas.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 1000);
+		v.setScaleMode(mode);
+		expect(v._canvasCoords(new MouseEvent('mousedown', { clientX, clientY }))).toEqual({ x, y });
+	});
+});
+
 describe('mesh stream parser', () => {
 	test('skips junk in one pass and still reads the packet after it', () => {
 		const v = viewer();
@@ -89,6 +109,30 @@ describe('mesh stream parser', () => {
 		expect(v.canvas.width).not.toBe(800);
 		v._onBinary(p.slice(5).buffer);
 		expect(v.canvas.width).toBe(800);
+	});
+
+	test('a tile too long for a 16-bit size is drawn, and the packet after it is read', () => {
+		const v = viewer();
+		const draw = vi.spyOn(v, '_drawTile').mockImplementation(() => {});
+		const jpeg = new Uint8Array(70_000).fill(0x5a);
+		const size = jpeg.length + 8;
+		const jumbo = new Uint8Array([
+			0,
+			27,
+			0,
+			8,
+			size >>> 24,
+			(size >> 16) & 0xff,
+			(size >> 8) & 0xff,
+			size & 0xff
+		]);
+		const stream = concat(jumbo, new Uint8Array([0, 3, 0, 0, 1, 0, 0, 32]), jpeg, screenPacket(1280, 720));
+		// In messages of 64 KB, as a pipe hands them over
+		v._onBinary(stream.slice(0, 65_536).buffer);
+		expect(draw).not.toHaveBeenCalled();
+		v._onBinary(stream.slice(65_536).buffer);
+		expect(draw).toHaveBeenCalledExactlyOnceWith(jpeg, 256, 32);
+		expect(v.canvas.width).toBe(1280);
 	});
 
 	test('gives up on a stream that is mostly junk, without freezing the tab', () => {
