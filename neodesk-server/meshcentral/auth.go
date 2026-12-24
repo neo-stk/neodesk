@@ -218,6 +218,10 @@ func VerifyAgentSignature(certDER, signature, webHash, serverNonce, agentNonce [
 	data = append(data, serverNonce...)
 	data = append(data, agentNonce...)
 	sum := sha512.Sum384(data)
+	signature, err = rsaSignature(signature)
+	if err != nil {
+		return "", err
+	}
 	if err := rsa.VerifyPKCS1v15(pub, crypto.SHA384, sum[:], signature); err != nil {
 		return "", fmt.Errorf("mesh: bad signature: %w", err)
 	}
@@ -229,6 +233,61 @@ func VerifyAgentSignature(certDER, signature, webHash, serverNonce, agentNonce [
 	// MeshCentral nodeid: base64 of hash with + -> @ and / -> $
 	nodeID := base64NodeID(h[:])
 	return nodeID, nil
+}
+
+// rsaSignature is the RSA signature an agent sent: on Linux and macOS the
+// bare one, of 2048 or 3072 bits, on Windows in a PKCS #7 message around the
+// signed data. The message's data and certificates are not used.
+func rsaSignature(sent []byte) ([]byte, error) {
+	if len(sent) == 256 || len(sent) == 384 {
+		return sent, nil
+	}
+	bad := errors.New("mesh: the agent's signature is neither RSA nor PKCS #7")
+	// ContentInfo: type, [0] SignedData
+	message := asn1Children(sent)
+	if len(message) != 1 {
+		return nil, bad
+	}
+	info := asn1Children(message[0].Bytes)
+	if len(info) != 2 {
+		return nil, bad
+	}
+	content := asn1Children(info[1].Bytes)
+	if len(content) != 1 {
+		return nil, bad
+	}
+	// SignedData: ..., the set of signers last
+	signed := asn1Children(content[0].Bytes)
+	if len(signed) < 4 {
+		return nil, bad
+	}
+	signers := asn1Children(signed[len(signed)-1].Bytes)
+	if len(signers) != 1 {
+		return nil, bad
+	}
+	// SignerInfo: version, certificate, digest, algorithm, signature. Signed
+	// attributes, [0] before the algorithm, would make it one of the
+	// attributes and not of the data; agents send none.
+	signer := asn1Children(signers[0].Bytes)
+	if len(signer) < 5 || signer[4].Class != asn1.ClassUniversal || signer[4].Tag != asn1.TagOctetString {
+		return nil, bad
+	}
+	return signer[4].Bytes, nil
+}
+
+// asn1Children are the values one after another in b, nil when it holds
+// anything else.
+func asn1Children(b []byte) []asn1.RawValue {
+	var out []asn1.RawValue
+	for len(b) > 0 {
+		var v asn1.RawValue
+		rest, err := asn1.Unmarshal(b, &v)
+		if err != nil {
+			return nil
+		}
+		out, b = append(out, v), rest
+	}
+	return out
 }
 
 func base64NodeID(hash []byte) string {
