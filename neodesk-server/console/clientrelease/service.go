@@ -331,20 +331,32 @@ func (s *Service) Prime(ctx context.Context) {
 	}
 }
 
-// Run primes the cache at the start and once a day, so a restarted server
-// knows the newest version without a device list having to fetch it. The
-// console adds it to its background jobs, gated by whether the console may
-// ask GitHub at all.
+// Run primes the cache at the start and keeps it fresh, so a restarted
+// server knows the newest version without a device list having to fetch it.
+// The console adds it to its background jobs, gated by whether the console
+// may ask GitHub at all. While nothing is known yet (the network may not be
+// up right after the start) it tries again after a few minutes and then
+// hourly, so it doesn't wait a whole day for the first answer; once it has
+// one it refreshes daily.
 func (s *Service) Run(ctx context.Context) {
-	s.Prime(ctx)
-	ticker := time.NewTicker(24 * time.Hour)
-	defer ticker.Stop()
+	attempts := 0
 	for {
+		s.Prime(ctx)
+		delay := 24 * time.Hour
+		if s.NewestVersion() == "" {
+			if attempts == 0 {
+				delay = 5 * time.Minute
+			} else {
+				delay = time.Hour
+			}
+			attempts++
+		} else {
+			attempts = 0
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			s.Prime(ctx)
+		case <-time.After(delay):
 		}
 	}
 }
