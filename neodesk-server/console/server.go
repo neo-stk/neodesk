@@ -524,8 +524,12 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	})
 	// Installed Companions update from this server: the releases it
 	// imports by itself and the embedded builds it makes of them
+	companionReleaseOpts := companionreleases.OptionsFrom(cfg.DataDir, getenv)
+	companionReleaseOpts.ImportSourceFunc = func(ctx context.Context) (companionreleases.ImportSource, error) {
+		return companionreleases.LoadImportSource(ctx, opts.Store)
+	}
 	s.deps.CompanionUpdates = companionupdates.New(companionupdates.Options{
-		Releases:  companionreleases.New(companionreleases.OptionsFrom(cfg.DataDir, getenv)),
+		Releases:  companionreleases.New(companionReleaseOpts),
 		Generator: s.deps.Generator,
 		Store:     opts.Store,
 		DataDir:   cfg.DataDir,

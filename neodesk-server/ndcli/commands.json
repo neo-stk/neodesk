@@ -367,6 +367,27 @@
    "permission": "enrollment.manage"
   },
   {
+   "name": "companion available",
+   "summary": "List the NeoDesk Companion releases the import source offers, newest first.",
+   "route": "GET /api/companion-releases/available",
+   "description": "The releases the configured source offers (GitHub, an import folder, or an HTTPS mirror), each marked whether it is imported already.",
+   "permission": "enrollment.manage"
+  },
+  {
+   "name": "companion import-source",
+   "summary": "Show where NeoDesk Companion releases are imported from.",
+   "route": "GET /api/companion-releases/source",
+   "description": "Requires an administrator. The raw mirror URL is never shown, only whether one is set and its host.",
+   "permission": "enrollment.manage"
+  },
+  {
+   "name": "companion import-source-set",
+   "summary": "Set where NeoDesk Companion releases are imported from: github, an import folder, or an https mirror.",
+   "route": "PUT /api/companion-releases/source",
+   "description": "Requires an administrator. Give the request body with -f key=value (text) or --data JSON. source is github, folder, or https; url is the https mirror base; folder is a custom import folder. A mirror URL must be https and pass the outgoing-address guard.",
+   "permission": "enrollment.manage"
+  },
+  {
    "name": "companion rollout",
    "summary": "Show Companion update groups, signed release pins, and device results.",
    "route": "GET /api/companion-releases/rollout",
@@ -374,9 +395,9 @@
   },
   {
    "name": "companion rollout-set",
-   "summary": "Assign a Companion, pin a signed release, promote Pilot, or authorize a rollback.",
+   "summary": "Assign a Companion, pin a signed release, promote Pilot, authorize a rollback, or require approval before updates.",
    "route": "PUT /api/companion-releases/rollout",
-   "description": "Requires an administrator. Supply the action and its parameters as a JSON body.",
+   "description": "Requires an administrator. Supply the action and its parameters as a JSON body. The approval action takes on (true or false): turning it on makes ungrouped Companions follow the Production pin and pins Production to the newest imported release.",
    "permission": "enrollment.manage"
   },
   {
@@ -393,9 +414,9 @@
   },
   {
    "name": "companion releases-sync",
-   "summary": "Import the newest NeoDesk Companion release from GitHub; the command line waits until it is imported (at most 30 minutes; it goes on in the server).",
+   "summary": "Import a NeoDesk Companion release from the configured source; the command line waits until it is imported (at most 30 minutes; it goes on in the server).",
    "route": "POST /api/companion-releases/sync",
-   "description": "The server checks the newest release's tag at once: a release it has already, or one that isn't newer, is refused right away, and so is an import while another one runs. Then it downloads and checks the release's files after its answer, which takes minutes on a slow line; the command waits for the end in companion auto-import and exits with a failure when the import failed. Through MCP the tool answers at once with running: true; companion auto-import shows importing while it runs and last_result, last_import and last_error after.",
+   "description": "Imports from the configured source (GitHub, an import folder, or an https mirror). With no body it takes the newest release; an optional tag in the body (-f tag=companion-v... or --data '{\"tag\":\"companion-v...\"}') imports that release instead, which may be older than the cache. The server checks the tag at once: a release it has already is refused right away, and so is an import while another one runs. Then it downloads and checks the release's files after its answer, which takes minutes on a slow line; the command waits for the end in companion auto-import and exits with a failure when the import failed. Through MCP the tool answers at once with running: true; companion auto-import shows importing while it runs and last_result, last_import and last_error after.",
    "permission": "enrollment.manage",
    "follow": {
     "route": "GET /api/companion-releases/auto-import",

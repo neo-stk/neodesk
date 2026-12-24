@@ -72,12 +72,18 @@ func slowRelease(t *testing.T) (companionreleases.Options, *trickle) {
 	for name := range files {
 		listed = append(listed, map[string]any{"name": name, "browser_download_url": "https://github.com/neo-stk/neodesk-client/releases/download/companion-v1.0.0/" + name})
 	}
-	list, _ := json.Marshal([]any{map[string]any{"tag_name": "companion-v1.0.0", "assets": listed}})
+	release := map[string]any{"tag_name": "companion-v1.0.0", "assets": listed}
+	list, _ := json.Marshal([]any{release})
+	single, _ := json.Marshal(release)
 	transport := roundTrip(func(r *http.Request) (*http.Response, error) {
 		ok := func(body io.ReadCloser) *http.Response {
 			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: body}
 		}
 		if strings.HasPrefix(r.URL.Host, "api.github.com") {
+			// open fetches the chosen release by tag; the list has no assets.
+			if strings.Contains(r.URL.Path, "/releases/tags/") {
+				return ok(io.NopCloser(bytes.NewReader(single))), nil
+			}
 			return ok(io.NopCloser(bytes.NewReader(list))), nil
 		}
 		name := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]

@@ -76,6 +76,21 @@ type Rollout struct {
 	Groups   []RolloutGroup  `json:"groups"`
 	Devices  []RolloutDevice `json:"devices"`
 	Releases []string        `json:"releases"`
+	// RequireApproval makes an ungrouped device follow the Production pin
+	// instead of taking the newest release by itself.
+	RequireApproval bool `json:"require_approval"`
+	// ApprovedTag is the release ungrouped devices update to while approval
+	// is on: the Production pin's tag, "" when none is pinned.
+	ApprovedTag string `json:"approved_tag"`
+}
+
+// rolloutDoc is the companion_update_rollout row: the group pins and
+// whether an ungrouped device needs the admin's approval before it updates.
+// A row from before approval was added is a bare pins object with no
+// "groups" key; readDoc reads both.
+type rolloutDoc struct {
+	Groups          pins `json:"groups"`
+	RequireApproval bool `json:"require_approval"`
 }
 
 type rolloutReader interface {
@@ -83,26 +98,44 @@ type rolloutReader interface {
 	Query(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func readPins(ctx context.Context, db rolloutReader) (pins, error) {
-	out := pins{}
+func readDoc(ctx context.Context, db rolloutReader) (rolloutDoc, error) {
+	doc := rolloutDoc{Groups: pins{}}
 	var raw string
 	err := db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", rolloutKey).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
-		return out, nil
+		return doc, nil
 	}
 	if err != nil {
-		return nil, err
+		return doc, err
 	}
-	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		return nil, err
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &probe); err != nil || probe == nil {
+		return doc, errors.New("invalid Companion rollout settings")
 	}
-	if out == nil {
-		return nil, errors.New("invalid Companion rollout settings")
+	if _, ok := probe["groups"]; ok {
+		if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+			return rolloutDoc{Groups: pins{}}, err
+		}
+	} else {
+		// A row from before approval: a bare pins object.
+		var m pins
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			return rolloutDoc{Groups: pins{}}, err
+		}
+		doc.Groups = m
 	}
-	return out, nil
+	if doc.Groups == nil {
+		doc.Groups = pins{}
+	}
+	return doc, nil
 }
 
-func (s *Service) changeRollout(ctx context.Context, change func(*store.Tx, pins) error) error {
+func readPins(ctx context.Context, db rolloutReader) (pins, error) {
+	doc, err := readDoc(ctx, db)
+	return doc.Groups, err
+}
+
+func (s *Service) changeDoc(ctx context.Context, change func(*store.Tx, *rolloutDoc) error) error {
 	return s.opts.Store.InTx(ctx, func(tx *store.Tx) error {
 		// Serialize assignments and pin changes on the shared settings row.
 		if _, err := tx.Exec(ctx, "INSERT INTO settings (key, value) VALUES (?, '{}') ON CONFLICT (key) DO NOTHING", rolloutKey); err != nil {
@@ -111,19 +144,44 @@ func (s *Service) changeRollout(ctx context.Context, change func(*store.Tx, pins
 		if _, err := tx.Exec(ctx, "UPDATE settings SET value = value WHERE key = ?", rolloutKey); err != nil {
 			return err
 		}
-		current, err := readPins(ctx, tx)
+		doc, err := readDoc(ctx, tx)
 		if err != nil {
 			return err
 		}
-		if err := change(tx, current); err != nil {
+		if err := change(tx, &doc); err != nil {
 			return err
 		}
-		raw, err := json.Marshal(current)
+		raw, err := json.Marshal(doc)
 		if err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, "UPDATE settings SET value = ? WHERE key = ?", string(raw), rolloutKey)
 		return err
+	})
+}
+
+func (s *Service) changeRollout(ctx context.Context, change func(*store.Tx, pins) error) error {
+	return s.changeDoc(ctx, func(tx *store.Tx, doc *rolloutDoc) error {
+		return change(tx, doc.Groups)
+	})
+}
+
+// SetApproval turns approval on or off. Turning it on pins Production to the
+// newest imported signed release at that moment, so ungrouped devices have
+// something to follow at once; with nothing imported yet Production stays
+// empty and they wait.
+func (s *Service) SetApproval(ctx context.Context, on bool) error {
+	return s.changeDoc(ctx, func(tx *store.Tx, doc *rolloutDoc) error {
+		doc.RequireApproval = on
+		if on {
+			if signed, ok := s.opts.Releases.Updates().LatestSigned(); ok {
+				if pin, err := s.releasePin(ctx, signed.Tag); err == nil {
+					pin.At = s.opts.Now().UnixMilli()
+					doc.Groups[Production] = pin
+				}
+			}
+		}
+		return nil
 	})
 }
 
@@ -303,10 +361,10 @@ func (s *Service) syncPeers(ctx context.Context) {
 func (s *Service) Rollout(ctx context.Context) (Rollout, error) {
 	out := Rollout{Groups: []RolloutGroup{}, Devices: []RolloutDevice{}, Releases: []string{}}
 	s.syncPeers(ctx)
-	var current pins
+	var doc rolloutDoc
 	err := s.opts.Store.InSnapshot(ctx, func(tx *store.Tx) error {
 		var err error
-		current, err = readPins(ctx, tx)
+		doc, err = readDoc(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -316,6 +374,9 @@ func (s *Service) Rollout(ctx context.Context) (Rollout, error) {
 	if err != nil {
 		return out, err
 	}
+	current := doc.Groups
+	out.RequireApproval = doc.RequireApproval
+	out.ApprovedTag = doc.Groups[Production].Tag
 	groups := map[string]map[string]int{Pilot: {}, Production: {}, "": {}}
 	for i := range out.Devices {
 		d := &out.Devices[i]
@@ -539,12 +600,21 @@ func (s *Service) rolloutAnswer(ctx context.Context, q Query) (*Update, bool) {
 		}
 		return nil, true
 	}
-	if d.Group == "" {
-		return nil, false
+	doc, err := readDoc(ctx, s.opts.Store)
+	if err != nil {
+		return nil, true
 	}
-	all, err := readPins(ctx, s.opts.Store)
-	pin := all[d.Group]
-	if err != nil || pin.Tag == "" {
+	group := d.Group
+	if group == "" {
+		// Without approval an ungrouped device updates itself (automatic);
+		// with it on, it follows the Production pin like a Production device.
+		if !doc.RequireApproval {
+			return nil, false
+		}
+		group = Production
+	}
+	pin := doc.Groups[group]
+	if pin.Tag == "" {
 		return nil, true
 	}
 	order := companionreleases.CompareVersions(pin.Version, q.Version)

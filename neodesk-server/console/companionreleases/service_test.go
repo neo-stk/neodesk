@@ -264,8 +264,12 @@ func (f *releaseFixture) serve() *github {
 			map[string]any{"tag_name": "other-v9"},
 		}
 	}
-	list, _ := json.Marshal(append(append([]any{}, others...), map[string]any{"tag_name": tag, "assets": assets}))
+	release := map[string]any{"tag_name": tag, "assets": assets}
+	list, _ := json.Marshal(append(append([]any{}, others...), release))
 	g.answers["https://api.github.com/repos/neo-stk/neodesk-client/releases?per_page=30"] = reply(http.StatusOK, list)
+	// open fetches the chosen release by tag.
+	single, _ := json.Marshal(release)
+	g.answers["https://api.github.com/repos/neo-stk/neodesk-client/releases/tags/"+tag] = reply(http.StatusOK, single)
 	f.gh = g
 	return g
 }
@@ -314,7 +318,12 @@ func TestImportLatest(t *testing.T) {
 	if first != "GET https://api.github.com/repos/neo-stk/neodesk-client/releases?per_page=30 UA=NeoDesk-Console-Companion-Releases Accept=application/vnd.github+json" {
 		t.Errorf("first request: %s", first)
 	}
-	for _, r := range f.gh.requests[1:] {
+	// open fetches the chosen release by tag with the API Accept header.
+	second := f.gh.requests[1]
+	if second != "GET https://api.github.com/repos/neo-stk/neodesk-client/releases/tags/support-v2.0.0 UA=NeoDesk-Console-Companion-Releases Accept=application/vnd.github+json" {
+		t.Errorf("second request: %s", second)
+	}
+	for _, r := range f.gh.requests[2:] {
 		if !strings.HasSuffix(r, "Accept=application/octet-stream") {
 			t.Errorf("file request: %s", r)
 		}
@@ -393,10 +402,15 @@ func TestRequestsToGitHub(t *testing.T) {
 		{"redirect to http", reply(http.StatusTemporaryRedirect, nil, "Location", "http://github.com/x"), nil, `Protocol "http:" not supported. Expected "https:"`},
 		{"redirect loop", reply(http.StatusFound, nil, "Location", list), nil, "generic_agent_release_redirect_limit"},
 		{"303 is no redirect", reply(http.StatusSeeOther, nil, "Location", "https://github.com/x"), nil, "generic_agent_release_list_failed:303"},
-		{"no manifest", reply(http.StatusOK, []byte(`[{"tag_name":"support-v1","assets":[{"name":"x"}]}]`)), nil, "generic_agent_release_manifest_missing"},
-		{"asset elsewhere", reply(http.StatusOK, []byte(`[{"tag_name":"support-v1","assets":[`+
-			`{"name":"manifest.json","browser_download_url":"https://evil.example/m"},{"name":"SHA256SUMS"},{"name":"manifest.sig"}]}]`)),
-			nil, "generic_agent_release_asset_invalid"},
+		{"no manifest", reply(http.StatusOK, []byte(`[{"tag_name":"support-v1"}]`)),
+			map[string]func() *http.Response{
+				"https://api.github.com/repos/neo-stk/neodesk-client/releases/tags/support-v1": reply(http.StatusOK, []byte(`{"tag_name":"support-v1","assets":[{"name":"x"}]}`)),
+			}, "generic_agent_release_manifest_missing"},
+		{"asset elsewhere", reply(http.StatusOK, []byte(`[{"tag_name":"support-v1"}]`)),
+			map[string]func() *http.Response{
+				"https://api.github.com/repos/neo-stk/neodesk-client/releases/tags/support-v1": reply(http.StatusOK, []byte(`{"tag_name":"support-v1","assets":[`+
+					`{"name":"manifest.json","browser_download_url":"https://evil.example/m"},{"name":"SHA256SUMS"},{"name":"manifest.sig"}]}`)),
+			}, "generic_agent_release_asset_invalid"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			g := &github{answers: map[string]func() *http.Response{list: c.answer}}

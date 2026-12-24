@@ -30,6 +30,9 @@ func (s *Service) Updates() *Service {
 	s.officialOnce.Do(func() {
 		opts := s.opts
 		opts.Repo, opts.PublicKey = DefaultRepo, officialPublicKey
+		// The official releases always come from the official GitHub repo,
+		// never from a server's configured folder or mirror.
+		opts.ImportSourceFunc = nil
 		s.official = &Service{opts: opts, root: filepath.Join(filepath.Dir(s.root), officialRootName), stateFile: officialStateFile}
 	})
 	return s.official

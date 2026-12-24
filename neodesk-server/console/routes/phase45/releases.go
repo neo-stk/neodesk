@@ -33,6 +33,91 @@ func (h *handlers) listReleases(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, releaseList{Success: true, Releases: h.releases.ListCached()})
 }
 
+type availableList struct {
+	Success  bool                          `json:"success"`
+	Releases []companionreleases.Available `json:"releases"`
+}
+
+// availableReleases answers GET /api/companion-releases/available: the
+// releases the configured source offers (GitHub, a folder or an HTTPS
+// mirror), newest first, each marked whether it is imported already. A
+// source that cannot be reached is 502 with its code.
+func (h *handlers) availableReleases(w http.ResponseWriter, r *http.Request) {
+	list, err := h.releases.Available(r.Context())
+	if err != nil {
+		fail(w, r, http.StatusBadGateway, err.Error())
+		return
+	}
+	if list == nil {
+		list = []companionreleases.Available{}
+	}
+	kit.JSON(w, r, http.StatusOK, availableList{Success: true, Releases: list})
+}
+
+type importSourceAnswer struct {
+	Success bool   `json:"success"`
+	Source  string `json:"source"`
+	Folder  string `json:"folder"`
+	// Path is the folder's effective absolute path, for an admin to drop
+	// releases into.
+	Path string `json:"path"`
+	// URLSet and URLHost describe an HTTPS mirror without ever returning the
+	// raw URL or its query.
+	URLSet  bool   `json:"url_set"`
+	URLHost string `json:"url_host"`
+}
+
+// importSource answers GET /api/companion-releases/source: where releases
+// are imported from. The raw mirror URL is never returned, only whether one
+// is set and its host.
+func (h *handlers) importSource(w http.ResponseWriter, r *http.Request) {
+	if h.d.Store == nil {
+		fail(w, r, http.StatusServiceUnavailable, "The import source is unavailable.")
+		return
+	}
+	src, err := companionreleases.LoadImportSource(r.Context(), h.d.Store)
+	if err != nil {
+		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
+		return
+	}
+	answer := importSourceAnswer{Success: true, Source: src.Source, Folder: src.Folder,
+		Path: h.releases.FolderPath(src.Folder), URLSet: src.URL != "", URLHost: companionreleases.MirrorURLHost(src.URL)}
+	kit.JSON(w, r, http.StatusOK, answer)
+}
+
+// setImportSource answers PUT /api/companion-releases/source {source,
+// folder, url}: it changes where releases are imported from. The mirror URL
+// must be https and pass the outgoing-address guard. Requires an admin.
+func (h *handlers) setImportSource(w http.ResponseWriter, r *http.Request) {
+	if h.d.Store == nil {
+		fail(w, r, http.StatusServiceUnavailable, "The import source is unavailable.")
+		return
+	}
+	source, _ := field(r, "source").(string)
+	folder, _ := field(r, "folder").(string)
+	rawURL, _ := field(r, "url").(string)
+	switch source {
+	case companionreleases.SourceGithub, companionreleases.SourceFolder, companionreleases.SourceHTTPS:
+	default:
+		fail(w, r, http.StatusBadRequest, "Choose github, folder, or https.")
+		return
+	}
+	if source == companionreleases.SourceHTTPS {
+		if err := companionreleases.CheckMirrorURL(rawURL); err != nil {
+			fail(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	src := companionreleases.ImportSource{Source: source, Folder: folder, URL: rawURL}
+	if err := companionreleases.SaveImportSource(r.Context(), h.d.Store, src); err != nil {
+		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
+		return
+	}
+	// The audit names who and the new source, never the raw URL.
+	_ = h.d.LogAction(r, "settings_update", "Set the NeoDesk Companion import source to "+source)
+	h.importSource(w, r)
+}
+
 type signingStatus struct {
 	Success     bool   `json:"success"`
 	Fingerprint string `json:"fingerprint"`
@@ -77,7 +162,8 @@ func (h *handlers) syncRelease(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), importTimeout)
 	// The audit entries and the rebuild come after the answer
 	logged := r.WithContext(context.WithoutCancel(r.Context()))
-	pending, err := h.releases.BeginLatest(ctx)
+	tag, _ := field(r, "tag").(string)
+	pending, err := h.releases.Begin(ctx, tag)
 	if err != nil {
 		go func() {
 			defer cancel()
