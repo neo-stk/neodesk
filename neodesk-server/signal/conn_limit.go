@@ -1,6 +1,10 @@
 package signal
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
+)
 
 // Limits on open connections of the WebSocket signal port and the NAT test
 // port. A per-address count bounds what one client can hold open without
@@ -15,7 +19,8 @@ const (
 	maxNATConns             = 2048
 )
 
-// connLimiter counts open connections per address and in total.
+// connLimiter counts open connections per address and in total. An IPv6
+// address counts as its /64.
 type connLimiter struct {
 	mu         sync.Mutex
 	perHost    map[string]int
@@ -31,6 +36,7 @@ func newConnLimiter(maxPerHost, maxTotal int) *connLimiter {
 // acquire takes a slot for host and reports whether one was free. Every
 // successful acquire needs one release.
 func (l *connLimiter) acquire(host string) bool {
+	host = ratelimit.AddressKey(host)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.total >= l.maxTotal || l.perHost[host] >= l.maxPerHost {
@@ -42,6 +48,7 @@ func (l *connLimiter) acquire(host string) bool {
 }
 
 func (l *connLimiter) release(host string) {
+	host = ratelimit.AddressKey(host)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.total--

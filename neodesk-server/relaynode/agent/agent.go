@@ -188,10 +188,7 @@ func (a *Agent) Run(ctx context.Context) error {
 			Connected:           connected,
 		}
 	})
-	if cfg.RelayMaxConnsIP > 0 {
-		srv.SetConnLimiter(ratelimit.NewConnLimiterFromInt(cfg.RelayMaxConnsIP))
-		srv.SetSessionLimiter(ratelimit.NewConnLimiterFromInt(cfg.RelayMaxConnsIP))
-	}
+	srv.SetAddressLimit(cfg.RelayMaxConnsIP)
 	srv.SetRefusalReporter(a.refusals.note)
 	srv.SetSessionReporter(relay.SessionReporterFuncs{
 		Started: a.SessionStarted,

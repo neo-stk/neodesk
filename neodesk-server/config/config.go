@@ -113,13 +113,13 @@ type Config struct {
 	// one of these addresses; the address alone counts for nothing.
 	// Default: loopback.
 	PanelSignalProxyCIDRs []*net.IPNet
-	RelayMaxConnsIP       int    // Max relay connections per IP (0 = unlimited)
+	RelayMaxConnsIP       int    // Max relay connections per IP without an approved session; 25 times as many sessions (0 = unlimited)
 	InitAdminUser         string // Initial admin username (created on first start)
 	InitAdminPass         string // Initial admin password (auto-generated if empty)
 
-	// Signal rate limiting (registrations per IP per minute).
-	// Large NAT deployments may need to raise or disable this
-	// (set to 0 to disable rate limiting entirely).
+	// Signal rate limiting per IP and minute: new device registrations,
+	// and new TCP connections of an address that had no session in the last
+	// hour; the others get 60 times as many. 0 disables it entirely.
 	SignalRateLimitPerIP int
 
 	// AllowLegacyOutbound permits controller-only stock RustDesk clients to
