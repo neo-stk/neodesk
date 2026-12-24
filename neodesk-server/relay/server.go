@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"strings"
@@ -33,7 +34,8 @@ type Server struct {
 	cfg            *config.Config
 	metrics        *metrics.RelayMetrics // nil: METRICS_RELAY off
 	bwLimiter      *ratelimit.BandwidthLimiter
-	connLimiter    *ratelimit.ConnLimiter
+	connLimiter    *ratelimit.ConnLimiter // connections per IP that haven't shown an approved session
+	claimedLimiter *ratelimit.ConnLimiter // connections per IP that have
 	sessionLimiter *ratelimit.ConnLimiter // active paired sessions per IP (post-pair)
 	authorizations TicketClaims
 	authWait       *relayAuthWaitLimiter
@@ -211,14 +213,80 @@ func (s *Server) SetBandwidthLimiter(bl *ratelimit.BandwidthLimiter) {
 	s.bwLimiter = bl
 }
 
-// SetConnLimiter sets the per-IP connection limiter for relay abuse prevention.
-func (s *Server) SetConnLimiter(cl *ratelimit.ConnLimiter) {
-	s.connLimiter = cl
+// SessionsPerLimit is how many sessions an address may have for each
+// connection of its limit (SetAddressLimit): an office or a site shares
+// one address, and each connection through a tunnel is a session.
+const SessionsPerLimit = 25
+
+// SetAddressLimit limits what one address may hold open: n connections
+// that haven't shown a session the signal server approved, and
+// SessionsPerLimit times n that have, and as many running sessions. 0 or
+// less means no limit.
+func (s *Server) SetAddressLimit(n int) {
+	s.connLimiter, s.claimedLimiter, s.sessionLimiter = nil, nil, nil
+	if n <= 0 {
+		return
+	}
+	s.connLimiter = ratelimit.NewConnLimiterFromInt(n)
+	sessions := math.MaxInt32
+	if n < sessions/SessionsPerLimit {
+		sessions = n * SessionsPerLimit
+	}
+	s.claimedLimiter = ratelimit.NewConnLimiterFromInt(sessions)
+	s.sessionLimiter = ratelimit.NewConnLimiterFromInt(sessions)
 }
 
-// SetSessionLimiter limits active (paired) relay sessions per IP.
-func (s *Server) SetSessionLimiter(cl *ratelimit.ConnLimiter) {
-	s.sessionLimiter = cl
+// addressSlot is the place one connection takes in the limits of its
+// address. The zero value takes none.
+type addressSlot struct {
+	limiter *ratelimit.ConnLimiter
+	ip      string
+}
+
+func (a *addressSlot) release() {
+	if a.limiter != nil {
+		a.limiter.Release(a.ip)
+		a.limiter = nil
+	}
+}
+
+// takeSlot counts a new connection from ip. It reports false when the
+// address has too many without an approved session.
+func (s *Server) takeSlot(ip string) (*addressSlot, bool) {
+	if s.connLimiter == nil {
+		return &addressSlot{}, true
+	}
+	if !s.connLimiter.Acquire(ip) {
+		log.Printf("[relay] Connection rejected from %s (per-IP limit exceeded, RELAY_MAX_CONNS_PER_IP)", ip)
+		s.reportRefusal(ip, "connection_limit")
+		return nil, false
+	}
+	return &addressSlot{limiter: s.connLimiter, ip: ip}, true
+}
+
+// approveSlot moves a connection that showed an approved session to the
+// higher limit. It reports false when the address has that many already.
+func (s *Server) approveSlot(slot *addressSlot) bool {
+	if slot.limiter == nil {
+		return true
+	}
+	if !s.claimedLimiter.Acquire(slot.ip) {
+		log.Printf("[relay] Connection rejected from %s (per-IP session limit exceeded, RELAY_MAX_CONNS_PER_IP)", slot.ip)
+		s.reportRefusal(slot.ip, "connection_limit")
+		return false
+	}
+	slot.release()
+	slot.limiter = s.claimedLimiter
+	return true
+}
+
+// dropClaimed gives back the claim of a connection the relay refuses after
+// all, and closes the other side if it waits already.
+func (s *Server) dropClaimed(uuid string) {
+	s.authorizations.End(uuid)
+	if !s.DropPending(uuid) {
+		s.authorizations.Release(uuid)
+	}
 }
 
 // SetServerKeyCheck sets the check of the licence_key in RequestRelay.
@@ -484,16 +552,13 @@ func (s *Server) ServeConn(conn net.Conn) {
 // E2E encryption is between RustDesk clients at the application layer.
 func (s *Server) handleConn(conn net.Conn) {
 	// Per-IP connection limit
-	if s.connLimiter != nil {
-		ip, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
-		if !s.connLimiter.Acquire(ip) {
-			log.Printf("[relay] Connection rejected from %s (per-IP limit exceeded)", ip)
-			s.reportRefusal(ip, "connection_limit")
-			conn.Close()
-			return
-		}
-		defer s.connLimiter.Release(ip)
+	ip, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
+	slot, ok := s.takeSlot(ip)
+	if !ok {
+		conn.Close()
+		return
 	}
+	defer slot.release()
 
 	// Read the relay request directly — no KeyExchange for relay
 	msg, err := codec.ReadRawProto(conn, config.RelayPairTimeout)
@@ -544,7 +609,7 @@ func (s *Server) handleConn(conn net.Conn) {
 			return
 		}
 		if pod := s.meetingPod(uuid); pod != "" {
-			if !s.forwardTCPLeg(conn, uuid, remote, pod) {
+			if !s.approveSlot(slot) || !s.forwardTCPLeg(conn, uuid, remote, pod) {
 				conn.Close()
 			}
 			return
@@ -553,6 +618,12 @@ func (s *Server) handleConn(conn net.Conn) {
 	if !s.claimRelayUUID(uuid, conn.RemoteAddr().String()) {
 		log.Printf("[relay] Unauthorized relay UUID from %s (rejecting)", conn.RemoteAddr())
 		s.reportRefusal(conn.RemoteAddr().String(), "unknown_session")
+		conn.Close()
+		return
+	}
+
+	if !s.approveSlot(slot) {
+		s.dropClaimed(uuid)
 		conn.Close()
 		return
 	}

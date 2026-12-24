@@ -245,6 +245,12 @@ type Server struct {
 	// enrollmentLines decides which log lines about devices that wait for
 	// approval or are refused by the enrollment mode are written.
 	enrollmentLines *refusalCounter
+	// known, knownLimiter and connRefusals belong to the limit of new TCP
+	// connections (known_addresses.go): the addresses with the higher limit,
+	// their counter (nil without a limit) and the log lines about refusals.
+	known        *knownAddresses
+	knownLimiter *ratelimit.WindowCounter
+	connRefusals *refusalCounter
 
 	// panelProof is the encoded secret field the console's bridge sends
 	// first (see panel_proof.go); panelConns holds the open TCP
@@ -289,6 +295,8 @@ func New(cfg *config.Config, kp *crypto.KeyPair, database db.Database) *Server {
 		maxPendingEnrollments: defaultMaxPendingEnrollments,
 		refusals:              newRefusalCounter(refusalAuditWindow, refusalAuditBudget),
 		enrollmentLines:       newRefusalCounter(enrollmentLogWindow, enrollmentLogBudget),
+		known:                 newKnownAddresses(knownAddressTTL, maxKnownAddresses),
+		connRefusals:          newRefusalCounter(refusalAuditWindow, refusalAuditBudget),
 		panelProof:            newPanelProof(),
 	}
 	if cfg != nil {
@@ -320,12 +328,14 @@ func (s *Server) SetBlocklist(bl *security.Blocklist) {
 
 // SetRateLimiter sets the IP rate limiter used by the signal server. The
 // OnlineRequests of an address are limited along with it, to
-// onlineRequestsPerLimit times its limit a minute; a limiter that allows
-// everything (SIGNAL_RATE_LIMIT_PER_IP=0) leaves them unlimited too.
+// onlineRequestsPerLimit times its limit a minute, and the connections of a
+// known address to knownConnsPerLimit times it; a limiter that allows
+// everything (SIGNAL_RATE_LIMIT_PER_IP=0) leaves both unlimited too.
 func (s *Server) SetRateLimiter(l *ratelimit.IPLimiter) {
 	s.limiter = l
-	s.onlineLimiter = nil
+	s.onlineLimiter, s.knownLimiter = nil, nil
 	if n := l.Limit(); n > 0 {
+		s.knownLimiter = ratelimit.NewWindowCounter(n*knownConnsPerLimit, time.Minute)
 		s.onlineLimiter = ratelimit.NewWindowCounter(n*onlineRequestsPerLimit, time.Minute)
 	}
 }
@@ -629,7 +639,7 @@ func (s *Server) recoverMessagePanic(transport, remote string, fn func()) {
 }
 
 // serveTCP accepts TCP connections and handles framed signal messages.
-// M4: TCP connections are rate-limited per IP, same as UDP registrations.
+// M4: TCP connections are rate-limited per address.
 func (s *Server) serveTCP() {
 	defer s.wg.Done()
 
@@ -654,7 +664,8 @@ func (s *Server) serveTCP() {
 			}
 		}
 
-		// M4: Rate-limit TCP signal connections per IP to prevent resource exhaustion.
+		// M4: Rate-limit TCP signal connections per address to prevent
+		// resource exhaustion (known_addresses.go).
 		if s.limiter != nil {
 			host, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
 			if !s.allowSignalConnection(host) {

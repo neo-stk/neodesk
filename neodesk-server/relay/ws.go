@@ -79,19 +79,19 @@ func (s *Server) WSHandler() http.Handler { return http.HandlerFunc(s.handleWSRe
 // After upgrade, the first binary frame must be a RequestRelay (with UUID).
 // The raw *websocket.Conn is kept for message-boundary-preserving relay.
 func (s *Server) handleWSRelayUpgrade(w http.ResponseWriter, r *http.Request) {
-	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	// Behind a trusted proxy each client counts on its own, not the proxy
+	// for all of them
+	remoteAddr := wsEffectiveRemoteAddr(r, s.cfg)
+	ip, _, _ := net.SplitHostPort(remoteAddr)
 	if ip == "" {
-		ip = r.RemoteAddr
+		ip = remoteAddr
 	}
-	if s.connLimiter != nil && !s.connLimiter.Acquire(ip) {
-		log.Printf("[relay] WS connection rejected from %s (per-IP limit exceeded)", ip)
-		s.reportRefusal(ip, "connection_limit")
+	slot, ok := s.takeSlot(ip)
+	if !ok {
 		http.Error(w, "too many connections", http.StatusServiceUnavailable)
 		return
 	}
-	if s.connLimiter != nil {
-		defer s.connLimiter.Release(ip)
-	}
+	defer slot.release()
 
 	opts := &websocket.AcceptOptions{}
 
@@ -112,8 +112,6 @@ func (s *Server) handleWSRelayUpgrade(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[relay] WS upgrade error: %v", err)
 		return
 	}
-
-	remoteAddr := wsEffectiveRemoteAddr(r, s.cfg)
 
 	// Cap message size for video frames (H.265 IDR can exceed the old 8 MiB limit).
 	ws.SetReadLimit(MaxWSRelayMessage)
@@ -165,7 +163,7 @@ func (s *Server) handleWSRelayUpgrade(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if pod := s.meetingPod(uuid); pod != "" {
-			if !s.forwardWSLeg(ws, uuid, remoteAddr, pod) {
+			if !s.approveSlot(slot) || !s.forwardWSLeg(ws, uuid, remoteAddr, pod) {
 				wsc.Close()
 			}
 			return
@@ -174,6 +172,11 @@ func (s *Server) handleWSRelayUpgrade(w http.ResponseWriter, r *http.Request) {
 	if !s.claimRelayUUID(uuid, remoteAddr) {
 		log.Printf("[relay] WS unauthorized relay UUID from %s (rejecting)", remoteAddr)
 		s.reportRefusal(remoteAddr, "unknown_session")
+		wsc.Close()
+		return
+	}
+	if !s.approveSlot(slot) {
+		s.dropClaimed(uuid)
 		wsc.Close()
 		return
 	}

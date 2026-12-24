@@ -669,15 +669,9 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	}
 
 	// Initialize per-IP relay connection limiter
-	var connLimiter *ratelimit.ConnLimiter
 	if cfg.RelayMaxConnsIP > 0 {
-		connLimiter = ratelimit.NewConnLimiterFromInt(cfg.RelayMaxConnsIP)
-		log.Printf("Relay per-IP connection limit: %d", cfg.RelayMaxConnsIP)
-	}
-	var sessionLimiter *ratelimit.ConnLimiter
-	if cfg.RelayMaxConnsIP > 0 {
-		sessionLimiter = ratelimit.NewConnLimiterFromInt(cfg.RelayMaxConnsIP)
-		log.Printf("Relay active-session per-IP limit: %d", cfg.RelayMaxConnsIP)
+		log.Printf("Relay per-IP limit: %d connections without an approved session, %d sessions",
+			cfg.RelayMaxConnsIP, cfg.RelayMaxConnsIP*relay.SessionsPerLimit)
 	}
 
 	if cfg.EnrollmentMode == config.EnrollmentModeOpen {
@@ -820,12 +814,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		clusterRT.signal = sig
 		relaySrv.SetBandwidthLimiter(bwLimiter)
 		relaySrv.SetMetrics(mc.Relay())
-		if connLimiter != nil {
-			relaySrv.SetConnLimiter(connLimiter)
-		}
-		if sessionLimiter != nil {
-			relaySrv.SetSessionLimiter(sessionLimiter)
-		}
+		relaySrv.SetAddressLimit(cfg.RelayMaxConnsIP)
 		// A refused relay leg goes to the integrations as a security event
 		relaySrv.SetRefusalReporter(func(addr, reason string) {
 			sig.EventBus().Publish(events.Event{Type: events.EventSecurity, Data: map[string]string{
@@ -1771,8 +1760,8 @@ func configure(fs *flag.FlagSet, args []string) (cfg *config.Config, showVersion
 	switchVar(fs, &cfg.ForceHTTPS, "force-https", "Reject non-TLS API requests")
 	switchVar(fs, &cfg.TrustProxy, "trust-proxy", "Trust X-Forwarded-For/X-Real-IP headers from reverse proxy (requires --trusted-proxies)")
 	trustedProxiesFlag := fs.String("trusted-proxies", "", "Comma-separated CIDR/IP allowlist of reverse proxies that may set X-Forwarded-* (required with --trust-proxy)")
-	fs.IntVar(&cfg.RelayMaxConnsIP, "relay-max-conns-ip", cfg.RelayMaxConnsIP, "Max relay connections per IP (0 = unlimited)")
-	fs.IntVar(&cfg.SignalRateLimitPerIP, "signal-rate-limit-per-ip", cfg.SignalRateLimitPerIP, "Max signal registrations per IP per minute (0 = unlimited; raise for large NAT deployments)")
+	fs.IntVar(&cfg.RelayMaxConnsIP, "relay-max-conns-ip", cfg.RelayMaxConnsIP, "Max relay connections per IP without an approved session; approved sessions get 25 times as many (0 = unlimited)")
+	fs.IntVar(&cfg.SignalRateLimitPerIP, "signal-rate-limit-per-ip", cfg.SignalRateLimitPerIP, "Max new device registrations, and connections of an unknown address, per IP per minute; an address that had a session in the last hour gets 60 times as many connections (0 = unlimited)")
 	switchVar(fs, &cfg.SameNATRelay, "same-nat-relay", "Auto-fallback to relay when both peers share the same public IP (avoids NAT hairpin failures)")
 	switchVar(fs, &cfg.AllowSharedNATInitiator, "allow-shared-nat-initiator", "Allow PunchHole/RequestRelay when multiple live peers share the initiator public IP without token/udp_port (synthetic shared-nat-initiator; default off)")
 	switchVar(fs, &cfg.LoggedInOnlyInitiator, "logged-in-only-initiator", "Require a valid NeoDesk client login token for stock PunchHole/RequestRelay initiators (default off)")
