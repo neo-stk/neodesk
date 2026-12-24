@@ -42,30 +42,12 @@ func Postgres(t *testing.T) *store.DB {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	suffix := make([]byte, 6)
-	if _, err := rand.Read(suffix); err != nil {
-		t.Fatal(err)
-	}
-	schema := "t_" + hex.EncodeToString(suffix)
-
-	admin, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		t.Fatalf("connect to postgres: %v", err)
-	}
+	schema := "t_" + randomHex(t)
+	admin := adminPool(t, ctx)
 	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		admin.Close()
 		t.Fatalf("create schema: %v", err)
 	}
-
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatalf("connect to postgres: %v", err)
-	}
+	pool := schemaPool(t, ctx, "", schema)
 	db := store.OpenPostgres(pool)
 	t.Cleanup(func() {
 		_ = db.Close()
@@ -73,9 +55,48 @@ func Postgres(t *testing.T) *store.DB {
 		dropCtx, dropCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer dropCancel()
 		_, _ = admin.Exec(dropCtx, "DROP SCHEMA "+schema+" CASCADE")
-		admin.Close()
 	})
 	return db
+}
+
+func randomHex(t *testing.T) string {
+	t.Helper()
+	b := make([]byte, 6)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// adminPool connects to the test server as its DSN says, until the test
+// ends.
+func adminPool(t *testing.T, ctx context.Context) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(ctx, os.Getenv(PostgresEnv))
+	if err != nil {
+		t.Fatalf("connect to postgres: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+// schemaPool connects to a schema of a database of the test server; "" is
+// the database of its DSN. The caller closes it.
+func schemaPool(t *testing.T, ctx context.Context, database, schema string) *pgxpool.Pool {
+	t.Helper()
+	cfg, err := pgxpool.ParseConfig(os.Getenv(PostgresEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if database != "" {
+		cfg.ConnConfig.Database = database
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("connect to postgres: %v", err)
+	}
+	return pool
 }
 
 // Each runs fn once per database: as subtest "sqlite", and as subtest

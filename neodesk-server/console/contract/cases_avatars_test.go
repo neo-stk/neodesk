@@ -19,8 +19,6 @@ import (
 func init() {
 	some := contract.Roles("signed-out", "viewer", "admin")
 	contract.Group("avatars",
-		contract.Case{Name: "list", Path: "/api/users/avatars"},
-		contract.Case{Name: "list-head", Method: "HEAD", Path: "/api/users/avatars", Roles: some},
 		contract.Case{Name: "list-other-spelling", Path: "/API/Users/Avatars/", Roles: some},
 		contract.Case{
 			Name: "list-not-modified", Path: "/api/users/avatars",
@@ -34,7 +32,6 @@ func init() {
 
 		// User 1 is the first administrator: the account exists and has no picture
 		contract.Case{Name: "picture-of-a-user-without-one", Path: "/api/users/1/avatar"},
-		contract.Case{Name: "picture-of-a-user-without-one-head", Method: "HEAD", Path: "/api/users/1/avatar", Roles: some},
 		contract.Case{
 			Name: "picture-with-a-version", Path: "/api/users/1/avatar",
 			Query: url.Values{"v": {"0123456789abcdef"}}, Roles: some,

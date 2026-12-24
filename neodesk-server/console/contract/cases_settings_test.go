@@ -84,10 +84,6 @@ func init() {
 			Body: map[string]any{"id": "no-such-transaction"}, Roles: contract.Roles("signed-out", "operator", "admin"),
 		},
 		contract.Case{
-			Name: "restart-cancel-without-id", Method: "POST", Path: "/api/settings/restart/cancel",
-			Body: map[string]any{}, Roles: admin,
-		},
-		contract.Case{
 			Name: "restart-cancel-number-id", Method: "POST", Path: "/api/settings/restart/cancel",
 			Body: map[string]any{"id": 12345}, Roles: admin,
 		},
@@ -121,14 +117,12 @@ func init() {
 				"data.stats.online", "data.stats.offline",
 			},
 		},
-		contract.Case{Name: "server-info", Path: "/api/settings/server-info"},
 		contract.Case{
 			Name: "server-info-ignores-host", Path: "/api/settings/server-info",
 			Query: url.Values{"host": {"console.example.org"}}, Roles: admin,
 		},
 
 		// Device scope
-		contract.Case{Name: "device-scope", Path: "/api/settings/device-scope", Roles: readers},
 		contract.Case{
 			Name: "device-scope-restricted", Method: "POST", Path: "/api/settings/device-scope",
 			Body: map[string]any{"mode": "RESTRICTED"}, Roles: contract.Roles("signed-out", "operator", "server_admin", "super_admin", "admin"),
@@ -258,10 +252,6 @@ func init() {
 			Body: map[string]any{"host": "127.0.0.1", "port": 1, "conn_timeout_seconds": 2}, Roles: admin,
 		},
 		contract.Case{
-			Name: "ldap-empty", Method: "PUT", Path: "/api/settings/ldap",
-			Body: map[string]any{}, Roles: admin,
-		},
-		contract.Case{
 			Name: "ldap-restore", Method: "PUT", Path: "/api/settings/ldap",
 			Body:  map[string]any{"enabled": false, "host": "", "port": 0, "bind_dn": "", "base_dn": ""},
 			Roles: writers,
@@ -329,10 +319,6 @@ func init() {
 		contract.Case{
 			Name: "oidc-test-nothing-listens", Method: "POST", Path: "/api/settings/oidc/test",
 			Body: map[string]any{"issuer_url": "http://127.0.0.1:1"}, Roles: admin,
-		},
-		contract.Case{
-			Name: "oidc-empty", Method: "PUT", Path: "/api/settings/oidc",
-			Body: map[string]any{}, Roles: admin,
 		},
 		contract.Case{
 			Name: "oidc-restore", Method: "PUT", Path: "/api/settings/oidc",

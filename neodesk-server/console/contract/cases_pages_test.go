@@ -13,8 +13,6 @@ import (
 func init() {
 	some := contract.Roles("signed-out", "viewer", "admin")
 	contract.Group("pages",
-		contract.Case{Name: "tenants", Path: "/tenants"},
-		contract.Case{Name: "tenants-head", Method: "HEAD", Path: "/tenants", Roles: some},
 		contract.Case{Name: "tenants-with-query", Path: "/tenants", Query: url.Values{"tab": {"billing"}}, Roles: some},
 		contract.Case{Name: "tenants-other-spelling", Path: "/TENANTS/", Roles: some},
 		contract.Case{

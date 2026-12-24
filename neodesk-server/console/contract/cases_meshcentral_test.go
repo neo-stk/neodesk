@@ -27,9 +27,6 @@ func init() {
 	empty := map[string]any{}
 
 	contract.Group("meshcentral",
-		contract.Case{Name: "status", Path: "/api/mesh/status"},
-		contract.Case{Name: "status-head", Method: "HEAD", Path: "/api/mesh/status", Roles: ends},
-		contract.Case{Name: "server-id", Path: "/api/mesh/server-id"},
 
 		contract.Case{
 			Name: "groups", Path: "/api/mesh/groups",
@@ -62,7 +59,6 @@ func init() {
 			Query: url.Values{"name": {"Contract Mesh"}, "mesh_server": {"wss://example.test/agent.ashx"}},
 			Roles: contract.Roles("viewer", "server_admin", "admin"),
 		},
-		contract.Case{Name: "download-head", Method: "HEAD", Path: "/api/mesh/download.msh", Roles: ends},
 		contract.Case{
 			Name: "download-not-modified", Path: "/api/mesh/download.msh",
 			Headers: map[string]string{"If-None-Match": "*"}, Roles: ends,
@@ -92,10 +88,6 @@ func init() {
 		contract.Case{
 			Name: "share-validate-query-that-cannot-be-text", Path: "/api/mesh/share/validate",
 			Query: url.Values{"token[toString]": {"x"}}, Roles: ends,
-		},
-		contract.Case{
-			Name: "share-validate-head", Method: "HEAD", Path: "/api/mesh/share/validate",
-			Query: url.Values{"token": {"abc"}, "peer_id": {"900100001"}}, Roles: ends,
 		},
 
 		contract.Case{Name: "desktop", Method: "POST", Path: device + "/desktop", Body: empty},

@@ -120,7 +120,7 @@ func sqliteTemplate(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storetest.Prepare(t, db, storetest.GoServerFirst)
+	storetest.MigrateFrom(t, db, storetest.GoServerFirst)
 	if _, err := db.Exec(context.Background(), `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func postgresTemplate(t *testing.T) string {
 		t.Fatal(err)
 	}
 	db := store.OpenPostgres(pool)
-	storetest.Prepare(t, db, storetest.GoServerFirst)
+	storetest.MigrateFrom(t, db, storetest.GoServerFirst)
 	_ = db.Close()
 	pool.Close()
 	return name

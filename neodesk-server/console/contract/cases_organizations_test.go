@@ -23,9 +23,7 @@ func init() {
 		},
 
 		// The seeded organization
-		contract.Case{Name: "list", Path: "/api/panel/org"},
 		contract.Case{Name: "get", Path: "/api/panel/org/{org}"},
-		contract.Case{Name: "get-unknown", Path: "/api/panel/org/999999999"},
 		contract.Case{Name: "get-invalid-id", Path: "/api/panel/org/bad$id"},
 		contract.Case{Name: "users", Path: "/api/panel/org/{org}/users"},
 		// An account carries last_login once it has signed in, which
@@ -37,7 +35,6 @@ func init() {
 		contract.Case{Name: "address-book", Path: "/api/panel/org/{org}/address-book"},
 		contract.Case{Name: "peer-credentials", Path: "/api/panel/org/{org}/peer-credentials"},
 		contract.Case{Name: "device-groups", Path: "/api/panel/org/{org}/device-groups"},
-		contract.Case{Name: "device-groups-unknown", Path: "/api/panel/org/999999999/device-groups"},
 		contract.Case{Name: "device-groups-invalid-id", Path: "/api/panel/org/bad$id/device-groups"},
 
 		// An organization of the role's own

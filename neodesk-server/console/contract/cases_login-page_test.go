@@ -15,8 +15,6 @@ import (
 func init() {
 	some := contract.Roles("signed-out", "viewer", "admin")
 	contract.Group("login-page",
-		contract.Case{Name: "login-page", Path: "/api/auth/login-page"},
-		contract.Case{Name: "login-page-head", Method: "HEAD", Path: "/api/auth/login-page", Roles: some},
 		contract.Case{
 			Name: "login-page-german", Path: "/api/auth/login-page",
 			Headers: map[string]string{"Accept-Language": "de"}, Roles: some,

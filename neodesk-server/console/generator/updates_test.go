@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -313,7 +314,8 @@ func TestGithubActionsBuildSendsTheSigningKey(t *testing.T) {
 			}
 			return reply(500, nil)
 		}}
-		s := New(Options{DataDir: t.TempDir(), HTTP: gh, Env: func() []string { return nil }})
+		s := New(Options{DataDir: t.TempDir(), HTTP: gh, Env: func() []string { return nil },
+			Sleep: func(context.Context, time.Duration) error { return nil }})
 		request := goapi.NewObject("generationId", "gen1", "signed_config_b64", "cfg", "signing_public_key", "KEY=")
 		_, _ = s.runGithubActionsBuild(context.Background(), request, "", t.TempDir())
 		if len(bodies) == 0 || !strings.Contains(bodies[0], `"signing_public_key":"KEY="`) {

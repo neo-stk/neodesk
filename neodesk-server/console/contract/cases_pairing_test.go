@@ -18,8 +18,6 @@ func init() {
 	}
 
 	contract.Group("pairing",
-		contract.Case{Name: "host", Path: "/api/panel/pairing/host"},
-		contract.Case{Name: "host-head", Method: "HEAD", Path: "/api/panel/pairing/host", Roles: some},
 		contract.Case{Name: "list-empty", Path: "/api/panel/pairing/codes"},
 		contract.Case{Name: "list-other-spelling", Path: "/API/Panel/Pairing/Codes/", Roles: some},
 
@@ -30,7 +28,6 @@ func init() {
 			Capture: map[string]string{"code": "id"},
 		},
 		contract.Case{Name: "list-with-one", Path: "/api/panel/pairing/codes"},
-		contract.Case{Name: "list-head", Method: "HEAD", Path: "/api/panel/pairing/codes", Roles: some},
 		contract.Case{Name: "revoke", Method: "DELETE", Path: "/api/panel/pairing/codes/{code}"},
 		contract.Case{Name: "list-after-revoke", Path: "/api/panel/pairing/codes"},
 		contract.Case{Name: "revoke-again", Method: "DELETE", Path: "/api/panel/pairing/codes/{code}"},

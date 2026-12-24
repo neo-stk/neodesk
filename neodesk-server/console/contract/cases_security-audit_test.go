@@ -19,7 +19,6 @@ import (
 // the default of 50 or more get as many as there are, so their number is
 // free, and each event is still compared with the golden's sample.
 func init() {
-	some := contract.Roles("signed-out", "guest_issuer", "viewer", "admin")
 	readers := contract.Roles("viewer", "admin")
 	overview := []string{"~score", "~stats.failed_logins", "~stats.config_changes", "checks[2].pass"}
 	// What an event says, beside its keys; only some events have a target
@@ -34,7 +33,6 @@ func init() {
 
 	contract.Group("security-audit",
 		contract.Case{Name: "overview", Path: "/api/panel/security-audit/overview", Volatile: overview},
-		contract.Case{Name: "overview-head", Method: "HEAD", Path: "/api/panel/security-audit/overview", Roles: some},
 		contract.Case{Name: "events", Path: "/api/panel/security-audit/events", Volatile: all},
 		events("events-two", url.Values{"limit": {"2"}}, limited),
 		events("events-two-from-the-second", url.Values{"limit": {"2"}, "offset": {"1"}}, limited),

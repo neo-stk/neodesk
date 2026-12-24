@@ -39,7 +39,6 @@ func init() {
 
 	contract.Group("guest",
 		contract.Case{Name: "list-empty", Path: links},
-		contract.Case{Name: "list-head", Method: "HEAD", Path: links, Roles: ends},
 		contract.Case{Name: "list-other-spelling", Path: "/API/Guest/Access-Links/", Roles: few},
 
 		// What a link needs

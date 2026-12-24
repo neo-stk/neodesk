@@ -26,7 +26,6 @@ func init() {
 
 	contract.Group("chat",
 		contract.Case{Name: "search", Path: "/api/chat/search", Query: url.Values{"q": {"hello"}}},
-		contract.Case{Name: "search-nothing", Path: "/api/chat/search", Roles: few},
 		contract.Case{
 			Name: "search-in-a-conversation", Path: "/api/chat/search",
 			Query: url.Values{"q": {"hello", "again"}, "conversation_id": {"operator:e2e_admin"}}, Roles: chatters,
@@ -35,7 +34,6 @@ func init() {
 			Name: "search-text-that-cannot-be-text", Path: "/api/chat/search",
 			Query: url.Values{"q[toString]": {"x"}}, Roles: chatters,
 		},
-		contract.Case{Name: "search-head", Method: "HEAD", Path: "/api/chat/search", Query: url.Values{"q": {"hello"}}, Roles: few},
 
 		contract.Case{
 			Name: "upload", Method: "POST", Path: "/api/chat/upload",

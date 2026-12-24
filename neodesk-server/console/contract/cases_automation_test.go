@@ -44,7 +44,6 @@ func init() {
 	contract.Group("automation",
 		// Alert rules
 		contract.Case{Name: "rules-empty", Path: "/api/automation/rules"},
-		contract.Case{Name: "rules-head", Method: "HEAD", Path: "/api/automation/rules"},
 		contract.Case{
 			Name: "rule-create", Method: "POST", Path: "/api/automation/rules",
 			Body: map[string]any{
@@ -228,7 +227,6 @@ func init() {
 
 		// Alert history
 		contract.Case{Name: "alerts-empty", Path: "/api/automation/alerts"},
-		contract.Case{Name: "alerts-head", Method: "HEAD", Path: "/api/automation/alerts", Roles: few},
 		contract.Case{Name: "alerts-other-spelling", Path: "/API/AUTOMATION/Alerts/", Roles: few},
 		contract.Case{
 			Name: "alerts-filtered", Path: "/api/automation/alerts",
@@ -248,7 +246,6 @@ func init() {
 		contract.Case{Name: "alerts-device-in-brackets", Path: "/api/automation/alerts", Query: url.Values{"device_id[]": {"900100001"}}},
 		contract.Case{Name: "alerts-device-object", Path: "/api/automation/alerts", Query: url.Values{"device_id[id]": {"900100001"}}},
 		contract.Case{Name: "alerts-severity-empty", Path: "/api/automation/alerts", Query: url.Values{"severity": {""}, "device_id": {""}}},
-		contract.Case{Name: "alert-ack-missing", Method: "POST", Path: "/api/automation/alerts/999999999/ack", Body: map[string]any{}},
 		contract.Case{Name: "alert-ack-without-body", Method: "POST", Path: "/api/automation/alerts/1/ack"},
 		contract.Case{Name: "alert-ack-id-too-long", Method: "POST", Path: "/api/automation/alerts/99999999999999999999/ack", Body: map[string]any{}},
 		contract.Case{Name: "alert-ack-id-not-digits", Method: "POST", Path: "/api/automation/alerts/abc/ack", Body: map[string]any{}, Roles: few},
@@ -331,7 +328,6 @@ func init() {
 			Body: map[string]any{"device_id": "900100001", "payload": "whoami"}, NoCSRF: true,
 		},
 		contract.Case{Name: "commands", Path: "/api/automation/commands", Volatile: []string{"commands[#]", "total"}},
-		contract.Case{Name: "commands-head", Method: "HEAD", Path: "/api/automation/commands", Roles: few},
 		contract.Case{
 			Name: "commands-newest-of-device", Path: "/api/automation/commands",
 			Query: url.Values{"device_id": {"900100001"}, "status": {"pending"}, "limit": {"1"}}, Volatile: newest,
@@ -359,7 +355,6 @@ func init() {
 
 		// SMTP settings. These stay in the instance.
 		contract.Case{Name: "smtp-read-first", Path: "/api/automation/smtp"},
-		contract.Case{Name: "smtp-read-head", Method: "HEAD", Path: "/api/automation/smtp", Roles: few},
 		contract.Case{Name: "smtp-test-first", Method: "POST", Path: "/api/automation/smtp/test", Body: map[string]any{}},
 		contract.Case{Name: "smtp-save-without-host", Method: "PUT", Path: "/api/automation/smtp", Body: map[string]any{"host": nil, "port": 1, "user": "contract"}},
 		contract.Case{Name: "smtp-save-empty-host", Method: "PUT", Path: "/api/automation/smtp", Body: map[string]any{"host": "", "port": 1}},

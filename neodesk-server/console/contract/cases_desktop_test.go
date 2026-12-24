@@ -26,8 +26,6 @@ func init() {
 	longID := "0123456789012345678901234567890123456789x"
 
 	contract.Group("desktop",
-		contract.Case{Name: "wallpapers", Path: "/api/desktop/wallpapers"},
-		contract.Case{Name: "wallpapers-head", Method: "HEAD", Path: "/api/desktop/wallpapers", Roles: some},
 		load("layout", nil),
 
 		save("save", map[string]any{

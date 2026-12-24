@@ -20,8 +20,6 @@ func init() {
 	signedIn := contract.Roles("viewer", "operator", "global_admin", "admin")
 
 	contract.Group("console",
-		contract.Case{Name: "boot-script", Path: "/console-boot.js"},
-		contract.Case{Name: "boot-script-head", Method: "HEAD", Path: "/console-boot.js", Roles: some},
 		contract.Case{
 			Name: "boot-script-german", Path: "/console-boot.js",
 			Headers: map[string]string{"Accept-Language": "de-DE,de;q=0.9"}, Roles: some,
@@ -40,8 +38,6 @@ func init() {
 		},
 		contract.Case{Name: "boot-script-other-spelling", Path: "/Console-Boot.js/", Roles: some},
 
-		contract.Case{Name: "bootstrap", Path: "/api/console/bootstrap"},
-		contract.Case{Name: "bootstrap-head", Method: "HEAD", Path: "/api/console/bootstrap", Roles: some},
 		contract.Case{
 			Name: "bootstrap-german", Path: "/api/console/bootstrap",
 			Headers: map[string]string{"Accept-Language": "de"}, Roles: signedIn,

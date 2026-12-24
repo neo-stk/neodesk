@@ -2,7 +2,6 @@ package authn
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 
@@ -17,15 +16,10 @@ import (
 func inZone(t *testing.T, db *store.DB, zone string) *store.DB {
 	t.Helper()
 	ctx := context.Background()
-	var schema string
-	if err := db.QueryRow(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := pgxpool.ParseConfig(os.Getenv(storetest.PostgresEnv))
+	cfg, err := pgxpool.ParseConfig(storetest.DSN(t, db))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
 	cfg.ConnConfig.RuntimeParams["timezone"] = zone
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

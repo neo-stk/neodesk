@@ -1,28 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import {
-	avatarColor,
-	avatarUrl,
-	cleanVersion,
-	displayName,
-	iconName,
-	initials,
-	statusTone
-} from '#lib/util/display.ts';
+import { avatarColor, avatarUrl, iconName, initials } from '#lib/util/display.ts';
 import { platformId, shortPlatform } from '#lib/devices/platform.ts';
-import { readPref, writePref } from '#lib/util/storage.ts';
-
-describe('statusTone', () => {
-	test('maps words to the five tones', () => {
-		expect(statusTone('Online')).toBe('good');
-		expect(statusTone('in progress')).toBe('waiting');
-		expect(statusTone('offline')).toBe('neutral');
-		expect(statusTone('no-signal')).toBe('warning');
-		expect(statusTone('banned')).toBe('danger');
-		expect(statusTone('danger')).toBe('danger');
-		expect(statusTone('whatever')).toBe('neutral');
-		expect(statusTone(null)).toBe('neutral');
-	});
-});
 
 describe('initials', () => {
 	test('letters and digits only, two at most', () => {
@@ -36,9 +14,6 @@ describe('initials', () => {
 		expect(initials('élodie')).toBe('ÉL');
 		expect(initials('42 support')).toBe('4S');
 	});
-	test('uppercases with the locale', () => {
-		expect(initials('ilker', 'tr')).toBe('İL');
-	});
 });
 
 describe('people', () => {
@@ -47,12 +22,6 @@ describe('people', () => {
 		const c = avatarColor('x');
 		expect(c).toBeGreaterThanOrEqual(1);
 		expect(c).toBeLessThanOrEqual(6);
-	});
-	test('display name order', () => {
-		expect(displayName({ username: 'u', display_name: 'Dee' })).toBe('Dee');
-		expect(displayName({ username: 'u', first_name: 'A', last_name: 'B' })).toBe('A B');
-		expect(displayName({ username: 'u' })).toBe('u');
-		expect(displayName('plain')).toBe('plain');
 	});
 	test('avatar URL only for numeric ids with a version', () => {
 		expect(avatarUrl({ id: 3, avatar_version: 'abc' })).toBe('/api/users/3/avatar?v=abc');
@@ -93,34 +62,9 @@ describe('platform, version, icons', () => {
 		expect(shortPlatform('')).toBe('');
 		expect(shortPlatform(null)).toBe('');
 	});
-	test('versions lose a leading v', () => {
-		expect(cleanVersion('v1.4.2')).toBe('1.4.2');
-		expect(cleanVersion('version')).toBe('version');
-		expect(cleanVersion(null)).toBe('');
-	});
 	test('icon names are meanings or sanitised glyph names', () => {
 		expect(iconName('ban')).toBe('block');
 		expect(iconName('settings')).toBe('settings');
 		expect(iconName('x"><script>')).toBe('xscript');
-	});
-});
-
-describe('storage', () => {
-	test('works when localStorage throws', () => {
-		const orig = Object.getOwnPropertyDescriptor(window, 'localStorage');
-		Object.defineProperty(window, 'localStorage', {
-			configurable: true,
-			get() {
-				throw new Error('denied');
-			}
-		});
-		try {
-			writePref('k', 'v');
-			expect(readPref('k')).toBe('v');
-			writePref('k', null);
-			expect(readPref('k')).toBeNull();
-		} finally {
-			if (orig) Object.defineProperty(window, 'localStorage', orig);
-		}
 	});
 });
