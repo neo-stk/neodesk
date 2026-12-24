@@ -182,15 +182,16 @@ func RegisterWith(d *kit.Deps, opts Options) {
 	e.Post("/api/support/session/consent", h.appConsent, h.requireSessionToken)
 	e.Post("/api/support/session/password", h.appPassword, h.requireSessionToken)
 	e.Post("/api/support/session/end", h.appEnd, h.requireSessionToken)
-	e.Post("/api/support/session/caller", h.appCaller, h.requireSessionToken)
+	e.Post("/api/support/session/caller", h.appCaller, h.requireSessionToken,
+		d.SignedAnswerTo("support-caller", func(r *http.Request) string { return appSessionOf(r).DeviceID }))
 	// A Companion asks whether the server vouches for an unattended caller
 	// (A279); the device token's routes are on the main table, as the
 	// device policy's
-	r.Post("/api/nd/unattended/caller", h.unattendedCaller, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
-	r.Post("/api/nd/session/caller", h.sessionCaller, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
+	r.Post("/api/nd/unattended/caller", h.unattendedCaller, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("unattended-caller"))
+	r.Post("/api/nd/session/caller", h.sessionCaller, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("session-caller"))
 	// A device without a desktop asks the same about a terminal or file
 	// caller, under the shell's rules (A282)
-	r.Post("/api/nd/shell/caller", h.shellCaller, d.RequireDeviceToken, d.RequireTokenDeviceMatch)
+	r.Post("/api/nd/shell/caller", h.shellCaller, d.RequireDeviceToken, d.RequireTokenDeviceMatch, d.SignedAnswer("shell-caller"))
 	d.Unattended.OnEnd(h.unattendedEnded)
 	// Feedback works after the end too, for a session the person allowed
 	e.Get("/api/support/session/feedback", h.appFeedbackForm, h.requireFeedbackToken)

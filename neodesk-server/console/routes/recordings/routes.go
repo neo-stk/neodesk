@@ -95,7 +95,7 @@ func Register(d *kit.Deps) {
 
 	// The NeoDesk app on a computer, with its device token
 	device := []kit.Middleware{d.RequireDeviceToken, d.RequireTokenDeviceMatch}
-	r.Get("/api/nd/recording-rule", h.deviceRule, device...)
+	r.Get("/api/nd/recording-rule", h.deviceRule, append(device, d.SignedAnswer("recording-rule"))...)
 	d.Early.Post("/api/record", h.clientUpload, d.RequireDeviceToken)
 
 	if d.Jobs != nil {

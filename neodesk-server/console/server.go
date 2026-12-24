@@ -83,6 +83,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/signedanswer"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
@@ -109,6 +110,9 @@ type Options struct {
 	// and seals its answers (api.Server.SealedRequests). nil leaves them
 	// as they come.
 	Sealed func(next http.Handler) http.Handler
+	// SignAnswer signs an answer to a device with the server's key
+	// (api.Server.SignAnswer). nil signs none.
+	SignAnswer func(a signedanswer.Answer) (signature []byte, at uint64)
 	// Events is the server's event bus. nil turns the event stream of
 	// GoAPI off.
 	Events *events.Bus
@@ -433,6 +437,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		KV:            kvOrMemory(opts.KV),
 		AuditNonces:   opts.AuditNonces,
 		ClientSession: opts.ClientSession,
+		SignAnswer:    opts.SignAnswer,
 		Sites:         sitedata.New(opts.Data),
 		AddressBooks:  addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
 	}

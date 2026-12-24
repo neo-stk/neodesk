@@ -50,6 +50,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/signedanswer"
 )
 
 // Jobs is where a group adds background work that runs for as long as
@@ -247,6 +248,10 @@ type Deps struct {
 	// a live one. nil for a console without the server's API in its
 	// process.
 	ClientSession func(token string) (username, role string, ok bool)
+	// SignAnswer signs an answer to a device with the server's
+	// key and gives the time it signed, in milliseconds (SignedAnswer). nil
+	// for a console without the server's API in its process.
+	SignAnswer func(a signedanswer.Answer) (signature []byte, at uint64)
 	// MailIntake reads mailboxes into tickets and mails the people who
 	// wrote in (package mailintake); nil for a console without it.
 	MailIntake *mailintake.Service
