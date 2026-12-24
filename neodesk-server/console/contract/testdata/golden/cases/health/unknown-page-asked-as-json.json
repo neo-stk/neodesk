@@ -34,9 +34,9 @@
    "body": {
     "kind": "bytes",
     "type": "text/html",
-    "length": 2680,
-    "sha256": "8719609547cd1893b3e28159b96b99f8bf7f98d43af03716b01716238d307d03",
-    "head": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\" data-theme=\"light\" data-theme-mode=\"system\">\n\t<head>\n\t\t<meta charset=\"utf-8\" />\n\t\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\" />\n\t\t<meta name=\"robots\" content=\"noindex, nofollow\" />\n\t\t<link rel=\"icon\" type=\"image/s"
+    "length": 14,
+    "sha256": "08b4960b5a87851ed4d0696c04272d6ce06736d2681cf2601eaaa751c77dc0f9",
+    "head": "<web-app-page>"
    }
   },
   {
@@ -72,9 +72,9 @@
    "body": {
     "kind": "bytes",
     "type": "text/html",
-    "length": 2680,
-    "sha256": "8719609547cd1893b3e28159b96b99f8bf7f98d43af03716b01716238d307d03",
-    "head": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\" data-theme=\"light\" data-theme-mode=\"system\">\n\t<head>\n\t\t<meta charset=\"utf-8\" />\n\t\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\" />\n\t\t<meta name=\"robots\" content=\"noindex, nofollow\" />\n\t\t<link rel=\"icon\" type=\"image/s"
+    "length": 14,
+    "sha256": "08b4960b5a87851ed4d0696c04272d6ce06736d2681cf2601eaaa751c77dc0f9",
+    "head": "<web-app-page>"
    }
   }
  ]

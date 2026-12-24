@@ -18,7 +18,7 @@ the console.
 `guest_issuer`, `viewer`, `operator`, `global_admin`, `server_admin`,
 `super_admin`, `admin`. Path parameters get `999999999`, an ID nothing has.
 Writes send `{}` as JSON with the CSRF token. Per role all GET routes go
-first (every twelfth also as HEAD), then the writes. The matrix shows who
+first (a fixed sample of them also as HEAD: `matrixHeads`), then the writes. The matrix shows who
 may call what, what a refusal looks like, what the checks in front of a
 route answer, and which headers go out. The sign-in answer of each role is
 part of it (`matrix/_session/sign-in.json`). Role `pro` may not use the
@@ -433,21 +433,32 @@ An answer is:
 - **The body.** JSON (by content type) is kept parsed. Anything else is kept
   as media type, length and SHA-256, and for text also the first 300 bytes
   to make a diff readable. An event stream is not read.
-- **The web app's page** (`text/html`) is kept in a form that every build
-  of the web app gives: the hash of its own inline script in its `<meta>`
-  policy becomes `'sha256-<inline-script>'` as in the header, the text of
-  SvelteKit's start script (the inline script that names `__sveltekit_`)
-  becomes `<start-script>`, and the build's hashed files become
-  `/_ui/immutable/<build-file>`. The rest of the page is compared: its
-  template, the tags the server puts in (`bd-error`), how many files it
-  loads and in which order. Not pinned: which build it is, the names of
-  its files and what the start script says.
+- **The web app's page** (`text/html`, the page with SvelteKit's start
+  script) becomes `<web-app-page>` and the tags the server puts into it: the
+  error it decided (`<meta name="bd-error" ...>`) and the text for a browser
+  without JavaScript (`<noscript>`). The page itself belongs to the web app
+  and its tests. Any other HTML page is compared as it is.
 
 In headers and bodies the instance's own address becomes `<base>`
 (`http://bdgo-c1:5000`), `<host>` or `<hostname>`, the IP address the
 suite connects to becomes `<console-ip>`, and the address the requests
-come from becomes `<client-ip>`, so two instances give the same text.
+come from becomes `<client-ip>`, so two instances give the same text. The
+product version becomes `<version>`, and the revision in the address of a
+language's strings (`/api/console/strings/en?v=...`) becomes `<revision>`.
 Length and hash of a text body are taken after that.
+
+## What a golden leaves out
+
+A golden must not change with work that has nothing to do with its route,
+or every open pull request has to record it again after each merge. These
+change often and are left out by the marks in `texts.go` or by the words
+above; use them for a new case that answers the same:
+
+- The console's texts, how many there are and how many are translated.
+  `console/i18n` tests them on the language files, and that the revision
+  follows the texts. Adding or changing a text needs no recording.
+- The tables of the database (`DatabaseStats`).
+- The web app's page, the product version, dates.
 
 ## Volatile values
 

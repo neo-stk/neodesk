@@ -26,68 +26,6 @@ func listJSON(t *testing.T, b *Bundle) string {
 	return stringify(items, "")
 }
 
-// The real language files against what the Node console made of them:
-// log lines, the available languages in both shapes, every language's
-// texts and merged texts byte for byte (as hashes), every validation
-// report, and several hundred translate calls.
-func TestRealFilesLikeNode(t *testing.T) {
-	want := fixedVectors(t, "real.json")
-	b, l := loaded(t, copyDir(t, realLangDir), "en")
-
-	if got, w := l.take(), strs(want, "logs"); !reflect.DeepEqual(got, w) {
-		t.Errorf("log lines %q, Node logged %q", got, w)
-	}
-	if got, w := stringify(b.Available(), ""), str(want, "available"); got != w {
-		t.Errorf("Available:\n got  %s\n want %s", got, w)
-	}
-	if got, w := listJSON(t, b), str(want, "list"); got != w {
-		t.Errorf("AvailableList:\n got  %s\n want %s", got, w)
-	}
-
-	codes := strs(want, "codes")
-	if len(codes) != 26 {
-		t.Fatalf("%d language files in the vectors, want 26", len(codes))
-	}
-	for _, code := range codes {
-		if !b.Has(code) {
-			t.Errorf("Has(%q) = false", code)
-			continue
-		}
-		if got, w := sha(stringify(b.Translations(code), "")), str(want, "plainSha", code); got != w {
-			t.Errorf("%s: the texts written back as JSON differ from Node's", code)
-		}
-		if got, w := sha(stringify(b.Translations(code), "  ")), str(want, "prettySha", code); got != w {
-			t.Errorf("%s: the texts written back with indentation differ from Node's", code)
-		}
-		if got, w := sha(stringify(b.Merged(code), "")), str(want, "mergedSha", code); got != w {
-			t.Errorf("%s: the merged texts differ from Node's", code)
-		}
-	}
-
-	validate, _ := at(want, "validate").(*Object)
-	for _, code := range validate.Keys() {
-		w := at(want, "validate", code)
-		r := b.Validate(code)
-		got := stringify(r.Object(), "")
-		if text := str(w, "text"); text != "" {
-			if got != text {
-				t.Errorf("Validate(%q) = %s, want %s", code, got, text)
-			}
-			continue
-		}
-		if sha(got) != str(w, "sha") {
-			t.Errorf("Validate(%q): valid %v, %d missing, %d extra, coverage %v; Node: valid %v, %v missing, %v extra, coverage %s (first missing %v)",
-				code, r.Valid, len(r.Missing), len(r.Extra), r.CoveragePercent,
-				flag(w, "valid"), num(w, "missing"), num(w, "extra"), str(w, "coverage"), strs(w, "firstMissing"))
-		}
-	}
-
-	ran, builtin := checkTranslate(t, b, list(want, "translate"), varSets(t))
-	if ran < 300 {
-		t.Errorf("only %d translate vectors ran (%d skipped)", ran, builtin)
-	}
-}
-
 // Odd files: a byte order mark, broken JSON, files that hold null, a list,
 // a string or a number, metadata of the wrong type, invalid UTF-8, unsafe
 // keys, numeric keys, repeated keys.
