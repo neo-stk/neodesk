@@ -89,7 +89,6 @@ func (s *Server) SetCluster(mesh Mesh, kv cluster.KV) {
 			go s.call(from, "signal.peer-moved", remoteMsg{ID: id})
 		}
 	})
-	go link.writeUDPIndex(s)
 }
 
 // clustered reports whether other pods may hold peers.

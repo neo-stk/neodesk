@@ -160,7 +160,10 @@ type Server struct {
 	// the loops that read them end
 	draining atomic.Bool
 
-	ctx    context.Context
+	ctx context.Context
+	// runCtx is ctx for baseContext, which other goroutines ask while Start
+	// sets it
+	runCtx atomic.Pointer[context.Context]
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
@@ -474,6 +477,10 @@ func detectPublicIP() string {
 // Start launches all signal server listeners and the heartbeat cleaner.
 func (s *Server) Start(ctx context.Context) error {
 	s.ctx, s.cancel = context.WithCancel(ctx)
+	s.runCtx.Store(&s.ctx)
+	if s.clustered() {
+		go s.cl.writeUDPIndex(s)
+	}
 
 	// Start UDP listener on signal port (main signal traffic)
 	udpAddr, err := net.ResolveUDPAddr("udp", config.ListenAddr(s.cfg.SignalPort))

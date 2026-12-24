@@ -2917,10 +2917,11 @@ const (
 // that is not in this process.
 const ticketIssueTimeout = 2 * time.Second
 
-// baseContext is the server's run context, or Background before Start.
+// baseContext is the server's run context, or Background before Start. Other
+// pods of a cluster can call while the server starts.
 func (s *Server) baseContext() context.Context {
-	if s.ctx != nil {
-		return s.ctx
+	if ctx := s.runCtx.Load(); ctx != nil {
+		return *ctx
 	}
 	return context.Background()
 }
