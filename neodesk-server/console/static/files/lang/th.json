@@ -3087,7 +3087,7 @@
     "step4": "หากโหมดการลงทะเบียนต้องมีการอนุมัติ ให้อนุมัติอุปกรณ์ใน {page} จากนั้นเชื่อมต่อจากรายการอุปกรณ์",
     "steps_title": "ตั้งค่า Companion",
     "sync_empty": "ยังไม่มี หน้าดาวน์โหลดจะว่างจนกว่าคุณจะนำเข้ารุ่น",
-    "sync_hint": "การนำเข้าจะดาวน์โหลด NeoDesk Companion รุ่นล่าสุดที่ลงลายเซ็นจาก GitHub และตรวจสอบลายเซ็น หลังจากนั้นผู้ใช้จะดาวน์โหลด Companion ได้จากหน้าดาวน์โหลดของเซิร์ฟเวอร์นี้",
+    "sync_hint": "การนำเข้าจะดาวน์โหลดรุ่นล่าสุดที่ลงลายเซ็นของ NeoDesk Companion และตรวจสอบลายเซ็น หลังจากนั้นผู้คนจะดาวน์โหลด Companion ได้จากหน้าดาวน์โหลดของเซิร์ฟเวอร์นี้",
     "sync_import": "นำเข้ารุ่นล่าสุด",
     "sync_imported": "นำเข้า {{tag}} แล้ว",
     "sync_importing": "กำลังดาวน์โหลดและตรวจสอบรุ่นล่าสุด…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Companion ที่ติดต่อเข้ามาในช่วง 90 วันที่ผ่านมา",
     "versions_kind": "ประเภท",
     "versions_title": "Companion ที่ติดตั้งไว้",
-    "versions_version": "เวอร์ชัน"
+    "versions_version": "เวอร์ชัน",
+    "source_label": "แหล่งนำเข้า",
+    "source_github": "GitHub",
+    "source_folder": "โฟลเดอร์เซิร์ฟเวอร์",
+    "source_https": "มิเรอร์ HTTPS",
+    "source_folder_path": "โฟลเดอร์สำหรับคัดลอกรุ่นไปไว้",
+    "source_folder_unset": "ยังไม่ได้ตั้งค่าโฟลเดอร์",
+    "source_folder_hint": "วางไฟล์ของรุ่น Companion ไว้ที่นี่ตามที่อยู่บน GitHub ได้แก่ แมนิเฟสต์ ลายเซ็นของมัน SHA256SUMS และแพ็กเกจ",
+    "source_mirror_host": "มิเรอร์: {host}",
+    "source_mirror_url": "ที่อยู่มิเรอร์ HTTPS",
+    "source_save": "บันทึก",
+    "source_saved": "บันทึกแล้ว",
+    "source_own_key": "Companion แบบทั่วไปจะอัปเดตจากรุ่นทางการบน GitHub เสมอ แหล่งนี้มีไว้สำหรับรุ่นที่ลงลายเซ็นด้วยคีย์ของคุณเอง",
+    "options_title": "ตัวเลือก",
+    "version_label": "เวอร์ชันที่จะนำเข้า",
+    "version_imported": "{version} (นำเข้าแล้ว)",
+    "import_version": "นำเข้า {version}",
+    "older_than_imported": "เก่ากว่าเวอร์ชันที่คุณนำเข้าไปแล้ว คอมพิวเตอร์ที่มีเวอร์ชันใหม่กว่าจะใช้เวอร์ชันนั้นต่อไป",
+    "approval_label": "ต้องอนุมัติก่อนเริ่มแจกจ่าย",
+    "approved_is": "อนุมัติแล้ว: {version}",
+    "approved_none": "อนุมัติแล้ว: ยังไม่มี",
+    "approval_waiting": "{version} กำลังรอการอนุมัติ",
+    "approval_where": "อนุมัติในกลุ่มอัปเดตด้านล่าง"
   },
   "cross_platform": {
     "arch_breakdown": "สถาปัตยกรรมโปรเซสเซอร์",
@@ -5313,7 +5335,12 @@
       "token_failed": "ไม่สามารถสร้าง enrollment token — ตรวจสอบการเชื่อมต่อเซิร์ฟเวอร์",
       "toolchain_missing": "ไม่พบเครื่องมือบิลด์ที่จำเป็น: {{tools}}",
       "unsupported_platform": "แพลตฟอร์ม/รูปแบบที่ไม่รองรับสำหรับการบิลด์ใหม่",
-      "validation_failed": "การตรวจสอบความถูกต้องล้มเหลว"
+      "validation_failed": "การตรวจสอบความถูกต้องล้มเหลว",
+      "generic_agent_release_version_mismatch": "เวอร์ชันที่ลงลายเซ็นของรีลีสไม่ตรงกับแท็ก",
+      "generic_agent_release_version_missing": "รีลีสนี้ไม่มีเวอร์ชัน การนำเข้าจากโฟลเดอร์หรือมิเรอร์ต้องระบุเวอร์ชัน",
+      "generic_agent_release_folder_unreadable": "อ่านโฟลเดอร์นำเข้าไม่ได้ ตรวจสอบว่ามีโฟลเดอร์นี้อยู่และเซิร์ฟเวอร์มีสิทธิ์อ่าน",
+      "generic_agent_release_mirror_unreachable": "เข้าถึงมิเรอร์ HTTPS ไม่ได้",
+      "generic_agent_release_mirror_insecure": "ที่อยู่มิเรอร์ต้องขึ้นต้นด้วย https://"
     }
   },
   "guest_access": {

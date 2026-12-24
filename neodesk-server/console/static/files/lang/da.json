@@ -3087,7 +3087,7 @@
     "step4": "Hvis din tilmeldingstilstand kræver godkendelse, så godkend enheden under {page}. Opret derefter forbindelse til den fra enhedslisten.",
     "steps_title": "Opsæt Companion",
     "sync_empty": "Ingen endnu. Downloadsiden er tom, indtil du importerer en release.",
-    "sync_hint": "Ved import henter serveren den seneste signerede release af NeoDesk Companion fra GitHub og tjekker signaturen. Derefter kan dine brugere downloade Companion fra denne servers downloadside.",
+    "sync_hint": "Import henter den seneste signerede release af NeoDesk Companion og tjekker signaturen. Derefter kan folk downloade Companion fra denne servers downloadside.",
     "sync_import": "Importér seneste release",
     "sync_imported": "{{tag}} er importeret.",
     "sync_importing": "Henter og tjekker den seneste release…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Companions, der har meldt sig inden for de sidste 90 dage.",
     "versions_kind": "Type",
     "versions_title": "Installerede Companions",
-    "versions_version": "Version"
+    "versions_version": "Version",
+    "source_label": "Importkilde",
+    "source_github": "GitHub",
+    "source_folder": "Servermappe",
+    "source_https": "HTTPS-spejl",
+    "source_folder_path": "Mappe at kopiere releases til",
+    "source_folder_unset": "Ingen mappe angivet",
+    "source_folder_hint": "Læg filerne fra en Companion-release her, som de er på GitHub: manifestet, dets signatur, SHA256SUMS og pakkerne.",
+    "source_mirror_host": "Spejl: {host}",
+    "source_mirror_url": "Adresse på HTTPS-spejl",
+    "source_save": "Gem",
+    "source_saved": "Gemt.",
+    "source_own_key": "Generiske Companions opdaterer altid fra de officielle releases på GitHub. Denne kilde er til de releases, der er signeret med din egen nøgle.",
+    "options_title": "Indstillinger",
+    "version_label": "Version at importere",
+    "version_imported": "{version} (importeret)",
+    "import_version": "Importér {version}",
+    "older_than_imported": "Ældre end en version, du allerede har importeret. Computere med en nyere beholder den.",
+    "approval_label": "Kræv godkendelse før udrulning",
+    "approved_is": "Godkendt: {version}",
+    "approved_none": "Godkendt: ingen endnu",
+    "approval_waiting": "{version} venter på godkendelse.",
+    "approval_where": "Godkend den i opdateringsgrupperne nedenfor."
   },
   "cross_platform": {
     "arch_breakdown": "Processorarkitekturer",
@@ -5313,7 +5335,12 @@
       "token_failed": "Kunne ikke generere registreringstoken. Tjek forbindelsen til serveren",
       "toolchain_missing": "Påkrævede build-værktøjer mangler: {{tools}}",
       "unsupported_platform": "Platform/format understøttes ikke til genopbygning",
-      "validation_failed": "Validering mislykkedes"
+      "validation_failed": "Validering mislykkedes",
+      "generic_agent_release_version_mismatch": "Releasens signerede version matcher ikke dens tag.",
+      "generic_agent_release_version_missing": "Releasen har ingen version. En import fra mappe eller spejl skal angive en.",
+      "generic_agent_release_folder_unreadable": "Importmappen kunne ikke læses. Tjek, at den findes, og at serveren har lov til at læse den.",
+      "generic_agent_release_mirror_unreachable": "HTTPS-spejlet kunne ikke nås.",
+      "generic_agent_release_mirror_insecure": "Spejladressen skal begynde med https://."
     }
   },
   "guest_access": {

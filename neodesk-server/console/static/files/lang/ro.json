@@ -3100,7 +3100,7 @@
     "step4": "Dacă modul de înregistrare cere aprobare, aprobați dispozitivul în {page}. Apoi conectați-vă la el din lista de dispozitive.",
     "steps_title": "Configurați Companion",
     "sync_empty": "Niciuna deocamdată. Pagina de descărcare rămâne goală până când importați o versiune.",
-    "sync_hint": "La import, serverul descarcă de pe GitHub cea mai nouă versiune semnată NeoDesk Companion și îi verifică semnătura. Apoi utilizatorii pot descărca Companion de pe pagina de descărcare a acestui server.",
+    "sync_hint": "Importul descarcă cea mai nouă versiune semnată a NeoDesk Companion și îi verifică semnătura. Apoi, Companion poate fi descărcat de pe pagina de descărcare a acestui server.",
     "sync_import": "Importă ultima versiune",
     "sync_imported": "{{tag}} a fost importată.",
     "sync_importing": "Se descarcă și se verifică ultima versiune…",
@@ -3112,7 +3112,29 @@
     "versions_hint": "Aplicațiile Companion care au raportat în ultimele 90 de zile.",
     "versions_kind": "Tip",
     "versions_title": "Aplicații Companion instalate",
-    "versions_version": "Versiune"
+    "versions_version": "Versiune",
+    "source_label": "Sursă de import",
+    "source_github": "GitHub",
+    "source_folder": "Folder al serverului",
+    "source_https": "Oglindă HTTPS",
+    "source_folder_path": "Folder în care se copiază versiunile",
+    "source_folder_unset": "Niciun folder setat",
+    "source_folder_hint": "Pune aici fișierele unei versiuni Companion așa cum sunt pe GitHub: manifestul, semnătura lui, SHA256SUMS și pachetele.",
+    "source_mirror_host": "Oglindă: {host}",
+    "source_mirror_url": "Adresa oglinzii HTTPS",
+    "source_save": "Salvează",
+    "source_saved": "Salvat.",
+    "source_own_key": "Companion-urile generice se actualizează întotdeauna din versiunile oficiale de pe GitHub. Această sursă este pentru versiunile semnate cu propria ta cheie.",
+    "options_title": "Opțiuni",
+    "version_label": "Versiune de importat",
+    "version_imported": "{version} (importată)",
+    "import_version": "Importă {version}",
+    "older_than_imported": "Mai veche decât o versiune pe care ai importat-o deja. Computerele care au una mai nouă o păstrează.",
+    "approval_label": "Solicită aprobarea înainte de distribuire",
+    "approved_is": "Aprobată: {version}",
+    "approved_none": "Aprobată: încă niciuna",
+    "approval_waiting": "{version} așteaptă aprobarea.",
+    "approval_where": "Aprob-o în grupurile de actualizare de mai jos."
   },
   "cross_platform": {
     "arch_breakdown": "Arhitecturi de procesor",
@@ -5336,7 +5358,12 @@
       "token_failed": "Jetonul de înregistrare nu a putut fi generat. Verificați conexiunea la server.",
       "toolchain_missing": "Lipsesc instrumentele de compilare necesare: {{tools}}",
       "unsupported_platform": "Platformă/format nesuportat pentru recompilare",
-      "validation_failed": "Validarea a eșuat"
+      "validation_failed": "Validarea a eșuat",
+      "generic_agent_release_version_mismatch": "Versiunea semnată nu corespunde cu tagul.",
+      "generic_agent_release_version_missing": "Nu este indicată nicio versiune. Un import din folder sau de pe o oglindă trebuie să indice una.",
+      "generic_agent_release_folder_unreadable": "Folderul de import nu a putut fi citit. Verifică dacă există și dacă serverul are voie să îl citească.",
+      "generic_agent_release_mirror_unreachable": "Oglinda HTTPS nu a putut fi accesată.",
+      "generic_agent_release_mirror_insecure": "Adresa oglinzii trebuie să înceapă cu https://."
     }
   },
   "guest_access": {

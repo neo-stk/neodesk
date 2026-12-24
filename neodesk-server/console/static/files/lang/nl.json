@@ -3081,7 +3081,7 @@
     "step4": "Als uw inschrijvingsmodus om goedkeuring vraagt, keurt u het apparaat goed onder {page}. Maak daarna verbinding via de apparatenlijst.",
     "steps_title": "De Companion instellen",
     "sync_empty": "Nog geen. De downloadpagina blijft leeg tot u een release importeert.",
-    "sync_hint": "Bij importeren downloadt de server de nieuwste ondertekende release van NeoDesk Companion van GitHub en controleert de handtekening. Daarna kunnen uw gebruikers de Companion downloaden via de downloadpagina van deze server.",
+    "sync_hint": "Bij importeren wordt de nieuwste ondertekende release van NeoDesk Companion gedownload en de handtekening gecontroleerd. Daarna kunnen mensen de Companion downloaden via de downloadpagina van deze server.",
     "sync_import": "Nieuwste release importeren",
     "sync_imported": "{{tag}} geïmporteerd.",
     "sync_importing": "Nieuwste release downloaden en controleren…",
@@ -3093,7 +3093,29 @@
     "versions_hint": "Companions die zich de afgelopen 90 dagen hebben gemeld.",
     "versions_kind": "Soort",
     "versions_title": "Geïnstalleerde Companions",
-    "versions_version": "Versie"
+    "versions_version": "Versie",
+    "source_label": "Importbron",
+    "source_github": "GitHub",
+    "source_folder": "Servermap",
+    "source_https": "HTTPS-mirror",
+    "source_folder_path": "Map om releases naartoe te kopiëren",
+    "source_folder_unset": "Geen map ingesteld",
+    "source_folder_hint": "Zet hier de bestanden van een Companion-release zoals ze op GitHub staan: het manifest, de handtekening, SHA256SUMS en de pakketten.",
+    "source_mirror_host": "Mirror: {host}",
+    "source_mirror_url": "Adres van HTTPS-mirror",
+    "source_save": "Opslaan",
+    "source_saved": "Opgeslagen.",
+    "source_own_key": "Algemene Companions werken altijd bij via de officiële GitHub-releases. Deze bron is voor de releases die met uw eigen sleutel zijn ondertekend.",
+    "options_title": "Opties",
+    "version_label": "Te importeren versie",
+    "version_imported": "{version} (geïmporteerd)",
+    "import_version": "{version} importeren",
+    "older_than_imported": "Ouder dan een versie die u al hebt geïmporteerd. Computers met een nieuwere versie houden die.",
+    "approval_label": "Goedkeuring vereisen vóór uitrol",
+    "approved_is": "Goedgekeurd: {version}",
+    "approved_none": "Goedgekeurd: nog geen",
+    "approval_waiting": "{version} wacht op goedkeuring.",
+    "approval_where": "Keur deze goed in de updategroepen hieronder."
   },
   "cross_platform": {
     "arch_breakdown": "Processorarchitecturen",
@@ -5307,7 +5329,12 @@
       "token_failed": "Registratietoken kon niet worden gegenereerd. Controleer de verbinding met de server.",
       "toolchain_missing": "Vereiste buildtools ontbreken: {{tools}}",
       "unsupported_platform": "Niet-ondersteund platform/formaat voor opnieuw bouwen",
-      "validation_failed": "Validatie mislukt"
+      "validation_failed": "Validatie mislukt",
+      "generic_agent_release_version_mismatch": "De ondertekende versie van de release komt niet overeen met de tag.",
+      "generic_agent_release_version_missing": "De release heeft geen versie. Een import vanaf een map of mirror moet er een opgeven.",
+      "generic_agent_release_folder_unreadable": "De importmap kon niet worden gelezen. Controleer of deze bestaat en of de server deze mag lezen.",
+      "generic_agent_release_mirror_unreachable": "De HTTPS-mirror kon niet worden bereikt.",
+      "generic_agent_release_mirror_insecure": "Het adres van de mirror moet beginnen met https://."
     }
   },
   "guest_access": {

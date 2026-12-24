@@ -3081,7 +3081,7 @@
     "step4": "Wenn dein Beitrittsmodus eine Freigabe verlangt, gib das Gerät unter {page} frei. Danach verbindest du dich aus der Geräteliste.",
     "steps_title": "Companion einrichten",
     "sync_empty": "Noch keine. Die Downloadseite bleibt leer, bis du eine Version importierst.",
-    "sync_hint": "Beim Importieren lädt der Server die neueste signierte Version von NeoDesk Companion von GitHub und prüft die Signatur. Danach können deine Nutzer den Companion von der Downloadseite dieses Servers laden.",
+    "sync_hint": "Beim Importieren wird die neueste signierte Version von NeoDesk Companion heruntergeladen und ihre Signatur geprüft. Danach können Nutzer den Companion von der Downloadseite dieses Servers laden.",
     "sync_import": "Neueste Version importieren",
     "sync_imported": "{{tag}} importiert.",
     "sync_importing": "Neueste Version wird geladen und geprüft …",
@@ -3093,7 +3093,29 @@
     "versions_hint": "Companions, die sich in den letzten 90 Tagen gemeldet haben.",
     "versions_kind": "Art",
     "versions_title": "Installierte Companions",
-    "versions_version": "Version"
+    "versions_version": "Version",
+    "source_label": "Importquelle",
+    "source_github": "GitHub",
+    "source_folder": "Serverordner",
+    "source_https": "HTTPS-Spiegel",
+    "source_folder_path": "Ordner, in den Releases kopiert werden",
+    "source_folder_unset": "Kein Ordner festgelegt",
+    "source_folder_hint": "Lege die Dateien eines Companion-Releases so hier ab, wie sie auf GitHub liegen: das Manifest, seine Signatur, SHA256SUMS und die Pakete.",
+    "source_mirror_host": "Spiegel: {host}",
+    "source_mirror_url": "Adresse des HTTPS-Spiegels",
+    "source_save": "Speichern",
+    "source_saved": "Gespeichert.",
+    "source_own_key": "Allgemeine Companions aktualisieren sich immer über die offiziellen GitHub-Releases. Diese Quelle ist für die Releases, die mit deinem eigenen Schlüssel signiert sind.",
+    "options_title": "Optionen",
+    "version_label": "Version zum Importieren",
+    "version_imported": "{version} (importiert)",
+    "import_version": "{version} importieren",
+    "older_than_imported": "Älter als eine Version, die du schon importiert hast. Computer mit einer neueren behalten diese.",
+    "approval_label": "Vor dem Rollout Genehmigung verlangen",
+    "approved_is": "Genehmigt: {version}",
+    "approved_none": "Genehmigt: noch keine",
+    "approval_waiting": "{version} wartet auf Genehmigung.",
+    "approval_where": "Genehmige sie unten in den Update-Gruppen."
   },
   "cross_platform": {
     "arch_breakdown": "Prozessorarchitekturen",
@@ -5307,7 +5329,12 @@
       "token_failed": "Registrierungstoken konnte nicht generiert werden — Serverkonnektivität prüfen",
       "toolchain_missing": "Erforderliche Build-Werkzeuge fehlen: {{tools}}",
       "unsupported_platform": "Nicht unterstützte Plattform/Format für Rebuild",
-      "validation_failed": "Validierung fehlgeschlagen"
+      "validation_failed": "Validierung fehlgeschlagen",
+      "generic_agent_release_version_mismatch": "Die signierte Version des Releases stimmt nicht mit seinem Tag überein.",
+      "generic_agent_release_version_missing": "Das Release hat keine Version. Ein Import aus Ordner oder Spiegel muss eine angeben.",
+      "generic_agent_release_folder_unreadable": "Der Importordner konnte nicht gelesen werden. Prüfe, ob er existiert und der Server ihn lesen darf.",
+      "generic_agent_release_mirror_unreachable": "Der HTTPS-Spiegel war nicht erreichbar.",
+      "generic_agent_release_mirror_insecure": "Die Spiegeladresse muss mit https:// beginnen."
     }
   },
   "guest_access": {

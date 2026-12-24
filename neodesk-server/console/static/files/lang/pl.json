@@ -3107,7 +3107,7 @@
     "step4": "Jeśli twój tryb dołączania wymaga zatwierdzenia, zatwierdź urządzenie w sekcji {page}. Potem połącz się z nim z listy urządzeń.",
     "steps_title": "Konfiguracja aplikacji Companion",
     "sync_empty": "Jeszcze żadnego. Strona pobierania jest pusta, dopóki nie zaimportujesz wydania.",
-    "sync_hint": "Import pobiera z GitHub najnowsze podpisane wydanie aplikacji NeoDesk Companion i sprawdza jego podpis. Potem użytkownicy mogą ją pobrać ze strony pobierania tego serwera.",
+    "sync_hint": "Import pobiera najnowsze podpisane wydanie aplikacji NeoDesk Companion i sprawdza jego podpis. Potem można pobrać Companion ze strony pobierania tego serwera.",
     "sync_import": "Importuj najnowsze wydanie",
     "sync_imported": "Zaimportowano {{tag}}.",
     "sync_importing": "Pobieranie i sprawdzanie najnowszego wydania…",
@@ -3119,7 +3119,29 @@
     "versions_hint": "Aplikacje Companion, które zgłosiły się w ciągu ostatnich 90 dni.",
     "versions_kind": "Rodzaj",
     "versions_title": "Zainstalowane aplikacje Companion",
-    "versions_version": "Wersja"
+    "versions_version": "Wersja",
+    "source_label": "Źródło importu",
+    "source_github": "GitHub",
+    "source_folder": "Folder serwera",
+    "source_https": "Serwer lustrzany HTTPS",
+    "source_folder_path": "Folder, do którego kopiować wydania",
+    "source_folder_unset": "Nie ustawiono folderu",
+    "source_folder_hint": "Umieść tu pliki wydania Companion w takiej postaci, w jakiej są na GitHub: manifest, jego podpis, SHA256SUMS i pakiety.",
+    "source_mirror_host": "Serwer lustrzany: {host}",
+    "source_mirror_url": "Adres serwera lustrzanego HTTPS",
+    "source_save": "Zapisz",
+    "source_saved": "Zapisano.",
+    "source_own_key": "Ogólne aplikacje Companion zawsze aktualizują się z oficjalnych wydań na GitHub. To źródło jest dla wydań podpisanych własnym kluczem.",
+    "options_title": "Opcje",
+    "version_label": "Wersja do importu",
+    "version_imported": "{version} (zaimportowano)",
+    "import_version": "Importuj {version}",
+    "older_than_imported": "Starsza niż wersja już zaimportowana. Komputery z nowszą wersją zachowują ją.",
+    "approval_label": "Wymagaj zatwierdzenia przed wdrożeniem",
+    "approved_is": "Zatwierdzono: {version}",
+    "approved_none": "Zatwierdzono: jeszcze żadne",
+    "approval_waiting": "{version} czeka na zatwierdzenie.",
+    "approval_where": "Zatwierdź je w grupach aktualizacji poniżej."
   },
   "cross_platform": {
     "arch_breakdown": "Architektury procesorów",
@@ -5353,7 +5375,12 @@
       "token_failed": "Nie udało się wygenerować tokenu rejestracji — sprawdź połączenie z serwerem",
       "toolchain_missing": "Brakuje wymaganych narzędzi budowania: {{tools}}",
       "unsupported_platform": "Nieobsługiwana platforma/format do przebudowy",
-      "validation_failed": "Walidacja nie powiodła się"
+      "validation_failed": "Walidacja nie powiodła się",
+      "generic_agent_release_version_mismatch": "Podpisana wersja wydania nie zgadza się z jego tagiem.",
+      "generic_agent_release_version_missing": "Wydanie nie ma wersji. Import z folderu lub serwera lustrzanego musi ją podać.",
+      "generic_agent_release_folder_unreadable": "Nie można odczytać folderu importu. Sprawdź, czy istnieje i czy serwer ma prawo go odczytać.",
+      "generic_agent_release_mirror_unreachable": "Nie można połączyć się z serwerem lustrzanym HTTPS.",
+      "generic_agent_release_mirror_insecure": "Adres serwera lustrzanego musi zaczynać się od https://."
     }
   },
   "guest_access": {

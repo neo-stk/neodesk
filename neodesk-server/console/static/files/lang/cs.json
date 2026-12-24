@@ -3094,7 +3094,7 @@
     "step4": "Pokud váš režim registrace vyžaduje schválení, schvalte zařízení v části {page}. Potom se k němu připojte ze seznamu zařízení.",
     "steps_title": "Nastavení aplikace Companion",
     "sync_empty": "Zatím žádné. Stránka pro stažení zůstane prázdná, dokud neimportujete vydání.",
-    "sync_hint": "Při importu server stáhne z GitHubu nejnovější podepsané vydání aplikace NeoDesk Companion a zkontroluje jeho podpis. Potom si ji uživatelé mohou stáhnout ze stránky pro stažení na tomto serveru.",
+    "sync_hint": "Import stáhne nejnovější podepsané vydání aplikace NeoDesk Companion a zkontroluje jeho podpis. Potom si lidé mohou Companion stáhnout ze stránky pro stažení na tomto serveru.",
     "sync_import": "Importovat nejnovější vydání",
     "sync_imported": "{{tag}} importováno.",
     "sync_importing": "Stahuje se a kontroluje nejnovější vydání…",
@@ -3106,7 +3106,29 @@
     "versions_hint": "Aplikace Companion, které se ozvaly za posledních 90 dní.",
     "versions_kind": "Druh",
     "versions_title": "Nainstalované aplikace Companion",
-    "versions_version": "Verze"
+    "versions_version": "Verze",
+    "source_label": "Zdroj importu",
+    "source_github": "GitHub",
+    "source_folder": "Složka serveru",
+    "source_https": "Zrcadlo HTTPS",
+    "source_folder_path": "Složka, kam se kopírují vydání",
+    "source_folder_unset": "Není nastavena žádná složka",
+    "source_folder_hint": "Sem vložte soubory vydání aplikace Companion tak, jak jsou na GitHubu: manifest, jeho podpis, SHA256SUMS a balíčky.",
+    "source_mirror_host": "Zrcadlo: {host}",
+    "source_mirror_url": "Adresa zrcadla HTTPS",
+    "source_save": "Uložit",
+    "source_saved": "Uloženo.",
+    "source_own_key": "Obecné aplikace Companion se vždy aktualizují z oficiálních vydání na GitHubu. Tento zdroj je pro vydání podepsaná vaším vlastním klíčem.",
+    "options_title": "Možnosti",
+    "version_label": "Verze k importu",
+    "version_imported": "{version} (importováno)",
+    "import_version": "Importovat {version}",
+    "older_than_imported": "Starší než verze, kterou jste již importovali. Počítače s novější verzí si ji ponechají.",
+    "approval_label": "Před nasazením vyžadovat schválení",
+    "approved_is": "Schváleno: {version}",
+    "approved_none": "Schváleno: zatím žádné",
+    "approval_waiting": "{version} čeká na schválení.",
+    "approval_where": "Schvalte je v níže uvedených skupinách aktualizací."
   },
   "cross_platform": {
     "arch_breakdown": "Architektury procesorů",
@@ -5330,7 +5352,12 @@
       "token_failed": "Registrační token se nepodařilo vygenerovat. Zkontrolujte připojení k serveru.",
       "toolchain_missing": "Chybí požadované nástroje pro sestavení: {{tools}}",
       "unsupported_platform": "Nepodporovaná platforma/formát pro nové sestavení",
-      "validation_failed": "Ověření se nezdařilo"
+      "validation_failed": "Ověření se nezdařilo",
+      "generic_agent_release_version_mismatch": "Podepsaná verze vydání neodpovídá jeho značce (tag).",
+      "generic_agent_release_version_missing": "Vydání nemá verzi. Import ze složky nebo zrcadla ji musí uvést.",
+      "generic_agent_release_folder_unreadable": "Importovací složku nelze přečíst. Zkontrolujte, zda existuje a zda ji server smí číst.",
+      "generic_agent_release_mirror_unreachable": "Zrcadlo HTTPS není dostupné.",
+      "generic_agent_release_mirror_insecure": "Adresa zrcadla musí začínat na https://."
     }
   },
   "guest_access": {

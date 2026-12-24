@@ -3081,7 +3081,7 @@
     "step4": "如果您的註冊模式需要核准，請在 {page} 中核准該裝置。然後從裝置清單連線到它。",
     "steps_title": "設定 Companion",
     "sync_empty": "還沒有。匯入發行版之前，下載頁面會是空的。",
-    "sync_hint": "匯入時，伺服器會從 GitHub 下載最新的已簽章 NeoDesk Companion 發行版並檢查簽章。之後，使用者就可以從本伺服器的下載頁面下載 Companion。",
+    "sync_hint": "匯入會下載 NeoDesk Companion 最新的已簽章發行版並檢查其簽章。之後，使用者就能從本伺服器的下載頁面下載 Companion。",
     "sync_import": "匯入最新發行版",
     "sync_imported": "已匯入 {{tag}}。",
     "sync_importing": "正在下載並檢查最新發行版…",
@@ -3093,7 +3093,29 @@
     "versions_hint": "過去 90 天內聯絡過的 Companion。",
     "versions_kind": "類型",
     "versions_title": "已安裝的 Companion",
-    "versions_version": "版本"
+    "versions_version": "版本",
+    "source_label": "匯入來源",
+    "source_github": "GitHub",
+    "source_folder": "伺服器資料夾",
+    "source_https": "HTTPS 鏡像",
+    "source_folder_path": "複製發行版的目標資料夾",
+    "source_folder_unset": "未設定資料夾",
+    "source_folder_hint": "將 Companion 發行版的檔案照 GitHub 上的樣子放在這裡：清單、其簽章、SHA256SUMS 以及套件。",
+    "source_mirror_host": "鏡像：{host}",
+    "source_mirror_url": "HTTPS 鏡像位址",
+    "source_save": "儲存",
+    "source_saved": "已儲存。",
+    "source_own_key": "通用 Companion 一律從官方 GitHub 發行版更新。此來源用於以你自己的金鑰簽章的發行版。",
+    "options_title": "選項",
+    "version_label": "要匯入的版本",
+    "version_imported": "{version}（已匯入）",
+    "import_version": "匯入 {version}",
+    "older_than_imported": "比你已匯入的版本更舊。已安裝較新版本的電腦會保留它。",
+    "approval_label": "推出前需先批准",
+    "approved_is": "已批准：{version}",
+    "approved_none": "已批准：尚無",
+    "approval_waiting": "{version} 正在等待批准。",
+    "approval_where": "請在下方的更新群組中批准。"
   },
   "cross_platform": {
     "arch_breakdown": "處理器架構",
@@ -5307,7 +5329,12 @@
       "token_failed": "無法生成註冊令牌 — 請檢查服務器連接",
       "toolchain_missing": "缺少必要的建置工具：{{tools}}",
       "unsupported_platform": "不支援重新建置的平台/格式",
-      "validation_failed": "驗證失敗"
+      "validation_failed": "驗證失敗",
+      "generic_agent_release_version_mismatch": "發行版的已簽章版本與其標籤 (tag) 不符。",
+      "generic_agent_release_version_missing": "此發行版沒有版本。從資料夾或鏡像匯入時必須指定一個。",
+      "generic_agent_release_folder_unreadable": "無法讀取匯入資料夾。請確認資料夾存在且伺服器有讀取權限。",
+      "generic_agent_release_mirror_unreachable": "無法連線到 HTTPS 鏡像。",
+      "generic_agent_release_mirror_insecure": "鏡像位址必須以 https:// 開頭。"
     }
   },
   "guest_access": {

@@ -3087,7 +3087,7 @@
     "step4": "अगर आपका पंजीकरण मोड स्वीकृति माँगता है, तो {page} में डिवाइस को स्वीकृत करें। फिर डिवाइस सूची से उससे कनेक्ट करें।",
     "steps_title": "Companion सेट करें",
     "sync_empty": "अभी कोई नहीं। जब तक आप कोई रिलीज़ इम्पोर्ट नहीं करते, डाउनलोड पेज खाली रहेगा।",
-    "sync_hint": "इम्पोर्ट करने पर सर्वर GitHub से NeoDesk Companion की नवीनतम हस्ताक्षरित रिलीज़ डाउनलोड करता है और उसका हस्ताक्षर जाँचता है। इसके बाद लोग इस सर्वर के डाउनलोड पेज से Companion डाउनलोड कर सकते हैं।",
+    "sync_hint": "इम्पोर्ट करने पर NeoDesk Companion की नवीनतम हस्ताक्षरित रिलीज़ डाउनलोड होती है और उसका हस्ताक्षर जाँचा जाता है। इसके बाद लोग इस सर्वर के डाउनलोड पेज से Companion डाउनलोड कर सकते हैं।",
     "sync_import": "नवीनतम रिलीज़ इम्पोर्ट करें",
     "sync_imported": "{{tag}} इम्पोर्ट हो गई।",
     "sync_importing": "नवीनतम रिलीज़ डाउनलोड और जाँची जा रही है…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "वे Companion जिन्होंने पिछले 90 दिनों में संपर्क किया।",
     "versions_kind": "प्रकार",
     "versions_title": "इंस्टॉल किए गए Companion",
-    "versions_version": "संस्करण"
+    "versions_version": "संस्करण",
+    "source_label": "इम्पोर्ट स्रोत",
+    "source_github": "GitHub",
+    "source_folder": "सर्वर फ़ोल्डर",
+    "source_https": "HTTPS मिरर",
+    "source_folder_path": "वह फ़ोल्डर जहाँ रिलीज़ कॉपी करें",
+    "source_folder_unset": "कोई फ़ोल्डर सेट नहीं",
+    "source_folder_hint": "Companion रिलीज़ की फ़ाइलें यहाँ वैसे ही रखें जैसे वे GitHub पर हैं: मैनिफ़ेस्ट, उसका हस्ताक्षर, SHA256SUMS और पैकेज।",
+    "source_mirror_host": "मिरर: {host}",
+    "source_mirror_url": "HTTPS मिरर पता",
+    "source_save": "सहेजें",
+    "source_saved": "सहेज लिया गया।",
+    "source_own_key": "सामान्य Companion हमेशा आधिकारिक GitHub रिलीज़ से अपडेट होते हैं। यह स्रोत आपकी अपनी कुंजी से हस्ताक्षरित रिलीज़ के लिए है।",
+    "options_title": "विकल्प",
+    "version_label": "इम्पोर्ट की जाने वाली वर्शन",
+    "version_imported": "{version} (इम्पोर्ट किया गया)",
+    "import_version": "{version} इम्पोर्ट करें",
+    "older_than_imported": "उस वर्शन से पुरानी जो आपने पहले ही इम्पोर्ट कर ली है। जिन कंप्यूटरों पर नई वर्शन है वे उसे बनाए रखते हैं।",
+    "approval_label": "रोलआउट से पहले स्वीकृति आवश्यक करें",
+    "approved_is": "स्वीकृत: {version}",
+    "approved_none": "स्वीकृत: अभी कोई नहीं",
+    "approval_waiting": "{version} स्वीकृति की प्रतीक्षा कर रही है।",
+    "approval_where": "इसे नीचे दिए गए अपडेट समूहों में स्वीकृत करें।"
   },
   "cross_platform": {
     "arch_breakdown": "प्रोसेसर आर्किटेक्चर",
@@ -5313,7 +5335,12 @@
       "token_failed": "नामांकन टोकन नहीं बन सका — सर्वर कनेक्टिविटी जांचें",
       "toolchain_missing": "आवश्यक बिल्ड टूल उपलब्ध नहीं हैं: {{tools}}",
       "unsupported_platform": "रीबिल्ड के लिए असमर्थित प्लेटफ़ॉर्म/फ़ॉर्मेट",
-      "validation_failed": "प्रमाणीकरण विफल रहा"
+      "validation_failed": "प्रमाणीकरण विफल रहा",
+      "generic_agent_release_version_mismatch": "रिलीज़ का हस्ताक्षरित वर्शन उसके टैग से मेल नहीं खाता।",
+      "generic_agent_release_version_missing": "रिलीज़ में कोई वर्शन नहीं है। फ़ोल्डर या मिरर से इम्पोर्ट में एक वर्शन बताना ज़रूरी है।",
+      "generic_agent_release_folder_unreadable": "इम्पोर्ट फ़ोल्डर पढ़ा नहीं जा सका। जाँचें कि यह मौजूद है और सर्वर को इसे पढ़ने की अनुमति है।",
+      "generic_agent_release_mirror_unreachable": "HTTPS मिरर तक नहीं पहुँचा जा सका।",
+      "generic_agent_release_mirror_insecure": "मिरर पता https:// से शुरू होना चाहिए।"
     }
   },
   "guest_access": {

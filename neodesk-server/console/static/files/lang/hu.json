@@ -3087,7 +3087,7 @@
     "step4": "Ha a regisztrációs mód jóváhagyást kér, hagyja jóvá az eszközt itt: {page}. Ezután csatlakozzon hozzá az eszközlistából.",
     "steps_title": "A Companion beállítása",
     "sync_empty": "Még nincs. A letöltési oldal üres marad, amíg nem importál egy kiadást.",
-    "sync_hint": "Importáláskor a szerver letölti a GitHubról a NeoDesk Companion legújabb aláírt kiadását, és ellenőrzi az aláírást. Ezután a felhasználók a szerver letöltési oldaláról tölthetik le a Companiont.",
+    "sync_hint": "Az importálás letölti a NeoDesk Companion legújabb aláírt kiadását, és ellenőrzi az aláírását. Ezután a Companion letölthető a szerver letöltési oldaláról.",
     "sync_import": "Legújabb kiadás importálása",
     "sync_imported": "{{tag}} importálva.",
     "sync_importing": "A legújabb kiadás letöltése és ellenőrzése…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Az elmúlt 90 napban jelentkezett Companionok.",
     "versions_kind": "Típus",
     "versions_title": "Telepített Companionok",
-    "versions_version": "Verzió"
+    "versions_version": "Verzió",
+    "source_label": "Importálási forrás",
+    "source_github": "GitHub",
+    "source_folder": "Szervermappa",
+    "source_https": "HTTPS-tükör",
+    "source_folder_path": "Mappa, ahová a kiadások másolódnak",
+    "source_folder_unset": "Nincs beállítva mappa",
+    "source_folder_hint": "Helyezd ide egy Companion-kiadás fájljait úgy, ahogy a GitHubon vannak: a manifestet, az aláírását, a SHA256SUMS fájlt és a csomagokat.",
+    "source_mirror_host": "Tükör: {host}",
+    "source_mirror_url": "HTTPS-tükör címe",
+    "source_save": "Mentés",
+    "source_saved": "Mentve.",
+    "source_own_key": "Az általános Companionok mindig a hivatalos GitHub-kiadásokból frissülnek. Ez a forrás a saját kulcsoddal aláírt kiadásokhoz való.",
+    "options_title": "Beállítások",
+    "version_label": "Importálandó verzió",
+    "version_imported": "{version} (importálva)",
+    "import_version": "{version} importálása",
+    "older_than_imported": "Régebbi, mint egy már importált verzió. Azok a számítógépek, amelyeken újabb van, megtartják azt.",
+    "approval_label": "Jóváhagyás megkövetelése a bevezetés előtt",
+    "approved_is": "Jóváhagyva: {version}",
+    "approved_none": "Jóváhagyva: még egyik sem",
+    "approval_waiting": "A(z) {version} jóváhagyásra vár.",
+    "approval_where": "Hagyd jóvá az alábbi frissítési csoportokban."
   },
   "cross_platform": {
     "arch_breakdown": "Processzor-architektúrák",
@@ -5313,7 +5335,12 @@
       "token_failed": "Nem sikerült regisztrációs tokent létrehozni, ellenőrizze a szerverkapcsolatot",
       "toolchain_missing": "Hiányoznak a szükséges buildeszközök: {{tools}}",
       "unsupported_platform": "Nem támogatott platform/formátum az újraépítéshez",
-      "validation_failed": "Az érvényesítés sikertelen"
+      "validation_failed": "Az érvényesítés sikertelen",
+      "generic_agent_release_version_mismatch": "A kiadás aláírt verziója nem egyezik a címkéjével (tag).",
+      "generic_agent_release_version_missing": "A kiadásnak nincs verziója. A mappából vagy tükörből való importálásnak meg kell adnia egyet.",
+      "generic_agent_release_folder_unreadable": "Az importmappa nem olvasható. Ellenőrizd, hogy létezik-e, és hogy a szerver olvashatja-e.",
+      "generic_agent_release_mirror_unreachable": "A HTTPS-tükör nem érhető el.",
+      "generic_agent_release_mirror_insecure": "A tükör címének https:// kezdetűnek kell lennie."
     }
   },
   "guest_access": {

@@ -3087,7 +3087,7 @@
     "step4": "Kayıt modunuz onay istiyorsa cihazı {page} altında onaylayın. Ardından cihaz listesinden cihaza bağlanın.",
     "steps_title": "Companion'ı kurma",
     "sync_empty": "Henüz yok. Siz bir sürüm içe aktarana kadar indirme sayfası boş kalır.",
-    "sync_hint": "İçe aktarma, NeoDesk Companion'ın en son imzalı sürümünü GitHub'dan indirir ve imzasını kontrol eder. Ardından kullanıcılar Companion'ı bu sunucunun indirme sayfasından indirebilir.",
+    "sync_hint": "İçe aktarma, NeoDesk Companion'ın en son imzalı sürümünü indirir ve imzasını kontrol eder. Ardından Companion, bu sunucunun indirme sayfasından indirilebilir.",
     "sync_import": "En son sürümü içe aktar",
     "sync_imported": "{{tag}} içe aktarıldı.",
     "sync_importing": "En son sürüm indiriliyor ve kontrol ediliyor…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Son 90 günde bağlanan Companion'lar.",
     "versions_kind": "Tür",
     "versions_title": "Yüklü Companion'lar",
-    "versions_version": "Sürüm"
+    "versions_version": "Sürüm",
+    "source_label": "İçe aktarma kaynağı",
+    "source_github": "GitHub",
+    "source_folder": "Sunucu klasörü",
+    "source_https": "HTTPS aynası",
+    "source_folder_path": "Sürümlerin kopyalanacağı klasör",
+    "source_folder_unset": "Klasör ayarlanmadı",
+    "source_folder_hint": "Bir Companion sürümünün dosyalarını GitHub'daki haliyle buraya koyun: manifest, imzası, SHA256SUMS ve paketler.",
+    "source_mirror_host": "Ayna: {host}",
+    "source_mirror_url": "HTTPS ayna adresi",
+    "source_save": "Kaydet",
+    "source_saved": "Kaydedildi.",
+    "source_own_key": "Genel Companion'lar her zaman resmi GitHub sürümlerinden güncellenir. Bu kaynak, kendi anahtarınızla imzalanmış sürümler içindir.",
+    "options_title": "Seçenekler",
+    "version_label": "İçe aktarılacak sürüm",
+    "version_imported": "{version} (içe aktarıldı)",
+    "import_version": "{version} sürümünü içe aktar",
+    "older_than_imported": "Zaten içe aktardığınız bir sürümden daha eski. Daha yenisine sahip bilgisayarlar onu korur.",
+    "approval_label": "Dağıtımdan önce onay iste",
+    "approved_is": "Onaylandı: {version}",
+    "approved_none": "Onaylandı: henüz yok",
+    "approval_waiting": "{version} onay bekliyor.",
+    "approval_where": "Aşağıdaki güncelleme gruplarında onaylayın."
   },
   "cross_platform": {
     "arch_breakdown": "İşlemci mimarileri",
@@ -5313,7 +5335,12 @@
       "token_failed": "Kayıt belirteci oluşturulamadı — sunucu bağlantısını kontrol edin",
       "toolchain_missing": "Gerekli derleme araçları eksik: {{tools}}",
       "unsupported_platform": "Yeniden derleme için desteklenmeyen platform/biçim",
-      "validation_failed": "Doğrulama başarısız oldu"
+      "validation_failed": "Doğrulama başarısız oldu",
+      "generic_agent_release_version_mismatch": "İmzalı sürüm, etiketiyle (tag) eşleşmiyor.",
+      "generic_agent_release_version_missing": "Sürümde sürüm bilgisi yok. Klasörden veya aynadan içe aktarmada bir sürüm belirtilmelidir.",
+      "generic_agent_release_folder_unreadable": "İçe aktarma klasörü okunamadı. Var olduğundan ve sunucunun okuma izni olduğundan emin olun.",
+      "generic_agent_release_mirror_unreachable": "HTTPS aynasına ulaşılamadı.",
+      "generic_agent_release_mirror_insecure": "Ayna adresi https:// ile başlamalıdır."
     }
   },
   "guest_access": {
