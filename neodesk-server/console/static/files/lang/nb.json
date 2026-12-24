@@ -4688,7 +4688,9 @@
     "server_error_title": "Noe gikk galt på serveren",
     "signed_in_as": "Du er logget på som {user} med rollen {role}.",
     "try_again": "Prøv igjen",
-    "unban_failed": "Kunne ikke oppheve utestengelsen av enheten"
+    "unban_failed": "Kunne ikke oppheve utestengelsen av enheten",
+    "audit_devices_unknown": "Enhetene dine kunne ikke leses, så ingen oppføringer vises. Prøv igjen.",
+    "audit_verify_limited": "Bare en konto som ser alle enheter, kan kontrollere hele loggen."
   },
   "failure": {
     "billing_blocked": {
@@ -9214,7 +9216,8 @@
     "tls_status": "Kryptering (TLS)",
     "tls_unknown": "Ukjent",
     "tls_wss": "Konsoll i nettleseren (HTTPS)",
-    "try_again": "Prøv igjen"
+    "try_again": "Prøv igjen",
+    "limited_note": "Bare oppføringer om enhetene dine og kontoen din vises. Oppføringer fra før oppdateringen vises bare for kontoer som ser alle enheter."
   },
   "security_notice": {
     "button": "Åpne Din konto",

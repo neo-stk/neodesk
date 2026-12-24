@@ -302,6 +302,8 @@ var laterColumns = []laterColumn{
 		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
 	{"audit_alarms", "received_at", "type=TEXT notnull=0 default=NULL pk=0", "received_at TEXT DEFAULT NULL",
 		`type=timestamp with time zone notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"audit_connections", "account", "type=TEXT notnull=1 default='' pk=0", "account TEXT NOT NULL DEFAULT ''",
+		`type=text notnull=true default=''::text identity="" generated=""`, "", "", ""},
 }
 
 // withLaterRows is a snapshot's rows as Migrate leaves them: every row of

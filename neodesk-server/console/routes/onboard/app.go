@@ -209,7 +209,7 @@ func (h *handlers) appDevice(w http.ResponseWriter, r *http.Request) {
 		if _, err := h.sessions.Refuse(r.Context(), sess.ID, dev, refused.Code); err != nil {
 			h.log.Warn("End refused quick support session:", err)
 		}
-		h.auditAs(r, 0, "quick_support_refused", "Quick support session "+sess.ID+" of "+sess.CreatedBy+" refused device "+dev.DeviceID+": "+refused.Reason)
+		h.auditAs(kit.ForDevice(r, dev.DeviceID), 0, "quick_support_refused", "Quick support session "+sess.ID+" of "+sess.CreatedBy+" refused device "+dev.DeviceID+": "+refused.Reason)
 		kit.JSON(w, r, http.StatusForbidden, refusal{Error: "device_refused", Message: refused.Reason, Reason: refused.Code})
 		return
 	case errors.As(err, &invalid):
@@ -247,7 +247,7 @@ func (h *handlers) appDevice(w http.ResponseWriter, r *http.Request) {
 		appFail(w, r, http.StatusInternalServerError, "server_error", "")
 		return
 	}
-	h.auditAs(r, 0, "quick_support_device", "Quick support session "+sess.ID+" of "+sess.CreatedBy+" runs on device "+dev.DeviceID)
+	h.auditAs(kit.ForDevice(r, dev.DeviceID), 0, "quick_support_device", "Quick support session "+sess.ID+" of "+sess.CreatedBy+" runs on device "+dev.DeviceID)
 	kit.JSON(w, r, http.StatusOK, appAnswerOf(updated))
 }
 
@@ -280,7 +280,7 @@ func (h *handlers) appConsent(w http.ResponseWriter, r *http.Request) {
 	if !*body.Allowed {
 		action = "quick_support_declined"
 	}
-	h.auditAs(r, 0, action, "Quick support session "+sess.ID+" of "+sess.CreatedBy+" on device "+sess.DeviceID)
+	h.auditAs(kit.ForDevice(r, sess.DeviceID), 0, action, "Quick support session "+sess.ID+" of "+sess.CreatedBy+" on device "+sess.DeviceID)
 	kit.JSON(w, r, http.StatusOK, appAnswerOf(updated))
 }
 
@@ -316,6 +316,6 @@ func (h *handlers) appEnd(w http.ResponseWriter, r *http.Request) {
 		appFail(w, r, http.StatusInternalServerError, "server_error", "")
 		return
 	}
-	h.auditAs(r, 0, "quick_support_ended", "NeoDesk Companion on device "+sess.DeviceID+" ended quick support session "+sess.ID+" of "+sess.CreatedBy)
+	h.auditAs(kit.ForDevice(r, sess.DeviceID), 0, "quick_support_ended", "NeoDesk Companion on device "+sess.DeviceID+" ended quick support session "+sess.ID+" of "+sess.CreatedBy)
 	kit.JSON(w, r, http.StatusOK, map[string]bool{"success": true})
 }

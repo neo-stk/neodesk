@@ -58,7 +58,7 @@ func (h *handlers) signinRefused(r *http.Request, what, reason string) {
 	if admintoken.FromRequest(r) != nil {
 		via = " (API token)"
 	}
-	h.audit(r, "signin.refused", fmt.Sprintf("Saved sign-in %s on %s refused%s: %s", what, r.PathValue("id"), via, reason))
+	h.audit(kit.ForDevice(r, r.PathValue("id")), "signin.refused", fmt.Sprintf("Saved sign-in %s on %s refused%s: %s", what, r.PathValue("id"), via, reason))
 }
 
 // signinGuard checks the permissions and the device scope of a write or
@@ -146,7 +146,7 @@ func (h *handlers) signinSet(w http.ResponseWriter, r *http.Request) {
 		if st.Replaced {
 			action, verb = "signin.replace", "replaced"
 		}
-		h.audit(r, action, fmt.Sprintf("Saved sign-in %s on %s for account %s", verb, r.PathValue("id"), st.Username))
+		h.audit(kit.ForDevice(r, r.PathValue("id")), action, fmt.Sprintf("Saved sign-in %s on %s for account %s", verb, r.PathValue("id"), st.Username))
 	} else {
 		h.signinRefused(r, "set", a.code())
 	}
@@ -183,7 +183,7 @@ func (h *handlers) signinChange(w http.ResponseWriter, r *http.Request) {
 		if body.Form != nil {
 			parts = append(parts, "sign-in screen form "+*body.Form)
 		}
-		h.audit(r, "signin.change", fmt.Sprintf("Saved sign-in on %s changed: %s", r.PathValue("id"), strings.Join(parts, ", ")))
+		h.audit(kit.ForDevice(r, r.PathValue("id")), "signin.change", fmt.Sprintf("Saved sign-in on %s changed: %s", r.PathValue("id"), strings.Join(parts, ", ")))
 	} else {
 		h.signinRefused(r, "change", a.code())
 	}
@@ -201,7 +201,7 @@ func (h *handlers) signinClear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.status == http.StatusOK {
-		h.audit(r, "signin.clear", fmt.Sprintf("Saved sign-in cleared on %s", r.PathValue("id")))
+		h.audit(kit.ForDevice(r, r.PathValue("id")), "signin.clear", fmt.Sprintf("Saved sign-in cleared on %s", r.PathValue("id")))
 	} else {
 		h.signinRefused(r, "clear", a.code())
 	}
@@ -262,7 +262,7 @@ func (h *handlers) signinUseAnswer(w http.ResponseWriter, r *http.Request) {
 	if body.Mode == "sealed" {
 		path = "sealed for the computer's NeoDesk"
 	}
-	if err := h.d.LogAction(r, "signin.use", fmt.Sprintf("Saved sign-in handed to the viewer for %s, session %s, %s", r.PathValue("id"), sessionLabel(session), path)); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, r.PathValue("id")), "signin.use", fmt.Sprintf("Saved sign-in handed to the viewer for %s, session %s, %s", r.PathValue("id"), sessionLabel(session), path)); err != nil {
 		h.log.Error("Saved sign-in audit error:", err)
 		answer(w, r, http.StatusInternalServerError, failure{Error: "audit_failed"})
 		return

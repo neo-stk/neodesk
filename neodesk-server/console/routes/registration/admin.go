@@ -337,7 +337,7 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 		),
 		"timestamp", httpx.ISOTime(h.now()),
 	))
-	h.audit(r, "registration_approved", "Approved registration for device "+jsreq.String(reg.Get("device_id"))+" ("+jsreq.String(reg.Get("hostname"))+")")
+	h.audit(kit.ForDevice(r, jsreq.String(reg.Get("device_id"))), "registration_approved", "Approved registration for device "+jsreq.String(reg.Get("device_id"))+" ("+jsreq.String(reg.Get("hostname"))+")")
 	if len(unassigned) > 0 {
 		kit.JSON(w, r, http.StatusInternalServerError, goapi.NewObject("success", false, "error", unassignedMessage(unassigned), "data", nullable(updated)))
 		return
@@ -547,7 +547,7 @@ func (h *handlers) reject(w http.ResponseWriter, r *http.Request) {
 		h.lostRace(w, r, updated, "Cannot reject: status is ")
 		return
 	}
-	h.audit(r, "registration_rejected", "Rejected registration for device "+jsreq.String(reg.Get("device_id"))+" ("+jsreq.String(reg.Get("hostname"))+"): "+reason)
+	h.audit(kit.ForDevice(r, jsreq.String(reg.Get("device_id"))), "registration_rejected", "Rejected registration for device "+jsreq.String(reg.Get("device_id"))+" ("+jsreq.String(reg.Get("hostname"))+"): "+reason)
 	kit.JSON(w, r, http.StatusOK, goapi.NewObject("success", true, "data", nullable(updated)))
 }
 

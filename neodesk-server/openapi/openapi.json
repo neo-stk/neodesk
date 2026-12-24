@@ -46836,7 +46836,7 @@
    "get": {
     "operationId": "auditEvents",
     "summary": "List security events: sign-ins, refusals, changes to access",
-    "description": "The server API's audit events, as it answers them.",
+    "description": "The server API's audit events, as it answers them. An account limited to some devices gets the events about its devices and about itself, also in total.",
     "tags": [
      "audit"
     ],
@@ -46887,6 +46887,10 @@
           },
           "count": {
            "type": "integer"
+          },
+          "limited": {
+           "type": "boolean",
+           "description": "true when the account is limited to some devices and gets only the events it may read; left out otherwise"
           },
           "events": {
            "type": [
@@ -56026,7 +56030,7 @@
    "get": {
     "operationId": "auditSearch",
     "summary": "Search the whole audit log by text, kind and date range, newest first",
-    "description": "Searches every entry the log keeps. total is how many entries match, all how many the log holds.",
+    "description": "Searches every entry the log keeps. total is how many entries match, all how many the log holds. An account limited to some devices gets the entries about its devices and about itself, also in total and all, and an entry's id is then its number among those that match.",
     "tags": [
      "audit"
     ],
@@ -56169,6 +56173,10 @@
             },
             "all": {
              "type": "integer"
+            },
+            "limited": {
+             "type": "boolean",
+             "description": "true when the account is limited to some devices and gets only the entries it may read; left out otherwise"
             }
            },
            "required": [

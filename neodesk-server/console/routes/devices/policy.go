@@ -40,7 +40,7 @@ func (h *handlers) saveAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	out := h.api.SaveAccessPolicy(r.Context(), id, body, goapi.As(api.Identity{Username: user.Username, Role: user.Role}))
 	if out.Get("success") == true {
-		if err := h.d.LogAction(r, "access_policy_updated", "Access policy of device "+id+" saved; "+accessPolicySummary(body)); err != nil {
+		if err := h.d.LogAction(kit.ForDevice(r, id), "access_policy_updated", "Access policy of device "+id+" saved; "+accessPolicySummary(body)); err != nil {
 			h.log.Warn("Audit entry access_policy_updated failed:", err)
 		}
 	}
@@ -61,7 +61,7 @@ func (h *handlers) deleteAccessPolicy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	out := h.api.DeleteAccessPolicy(r.Context(), id, goapi.As(api.Identity{Username: user.Username, Role: user.Role}))
 	if out.Get("success") == true {
-		if err := h.d.LogAction(r, "access_policy_deleted", "Access policy of device "+id+" deleted"); err != nil {
+		if err := h.d.LogAction(kit.ForDevice(r, id), "access_policy_deleted", "Access policy of device "+id+" deleted"); err != nil {
 			h.log.Warn("Audit entry access_policy_deleted failed:", err)
 		}
 	}

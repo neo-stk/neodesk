@@ -29,9 +29,9 @@ func (s *SQLiteDB) InsertAuditConnection(a *AuditConnection) (bool, error) {
 		}
 		return res.RowsAffected()
 	}
-	n, err := exec(`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, record_id, created_at, received_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?) ON CONFLICT DO NOTHING`,
-		append([]any{a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP}, a.Record.values(false, now)...)...)
+	n, err := exec(`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, account, record_id, created_at, received_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, `+ConnectionAccountSQL+`, ?, COALESCE(?, datetime('now')), ?) ON CONFLICT DO NOTHING`,
+		append([]any{a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP, a.HostID, a.report().Ref()}, a.Record.values(false, now)...)...)
 	if err != nil || n == 0 {
 		return false, err
 	}
@@ -59,6 +59,11 @@ func (s *SQLiteDB) ListAuditConnections(f AuditFilter) ([]*AuditConnection, erro
 	q := `SELECT id, host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, created_at
 	      FROM audit_connections WHERE 1=1`
 	var args []any
+	if f.View != nil {
+		seen, values := f.View.Where(false, "host_id", "account")
+		q += " AND " + seen
+		args = values
+	}
 	if f.HostID != "" {
 		q += " AND host_id = ?"
 		args = append(args, f.HostID)
@@ -96,6 +101,11 @@ func (s *SQLiteDB) CountAuditConnections(f AuditFilter) (int, error) {
 	defer s.mu.RUnlock()
 	q := `SELECT COUNT(*) FROM audit_connections WHERE 1=1`
 	var args []any
+	if f.View != nil {
+		seen, values := f.View.Where(false, "host_id", "account")
+		q += " AND " + seen
+		args = values
+	}
 	if f.HostID != "" {
 		q += " AND host_id = ?"
 		args = append(args, f.HostID)
@@ -147,6 +157,11 @@ func (s *SQLiteDB) ListAuditFiles(f AuditFilter) ([]*AuditFile, error) {
 	q := `SELECT id, host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name, created_at
 	      FROM audit_files WHERE 1=1`
 	var args []any
+	if f.View != nil {
+		seen, values := f.View.Where(false, "host_id")
+		q += " AND " + seen
+		args = values
+	}
 	if f.HostID != "" {
 		q += " AND host_id = ?"
 		args = append(args, f.HostID)
@@ -180,6 +195,11 @@ func (s *SQLiteDB) CountAuditFiles(f AuditFilter) (int, error) {
 	defer s.mu.RUnlock()
 	q := `SELECT COUNT(*) FROM audit_files WHERE 1=1`
 	var args []any
+	if f.View != nil {
+		seen, values := f.View.Where(false, "host_id")
+		q += " AND " + seen
+		args = values
+	}
 	if f.HostID != "" {
 		q += " AND host_id = ?"
 		args = append(args, f.HostID)
@@ -215,6 +235,11 @@ func (s *SQLiteDB) ListAuditAlarms(f AuditFilter) ([]*AuditAlarm, error) {
 	q := `SELECT id, alarm_type, alarm_name, host_id, peer_id, ip, details, created_at
 	      FROM audit_alarms WHERE 1=1`
 	var args []any
+	if f.View != nil {
+		seen, values := f.View.Where(false, "host_id")
+		q += " AND " + seen
+		args = values
+	}
 	if f.AlarmType != nil {
 		q += " AND alarm_type = ?"
 		args = append(args, *f.AlarmType)
@@ -248,6 +273,11 @@ func (s *SQLiteDB) CountAuditAlarms(f AuditFilter) (int, error) {
 	defer s.mu.RUnlock()
 	q := `SELECT COUNT(*) FROM audit_alarms WHERE 1=1`
 	var args []any
+	if f.View != nil {
+		seen, values := f.View.Where(false, "host_id")
+		q += " AND " + seen
+		args = values
+	}
 	if f.AlarmType != nil {
 		q += " AND alarm_type = ?"
 		args = append(args, *f.AlarmType)

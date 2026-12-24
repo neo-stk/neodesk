@@ -185,7 +185,7 @@ func (h *handlers) muteRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.invalidate()
-	_ = h.d.LogAction(r, "alert_rule_muted_for_device", "Rule #"+rule.text("id")+": "+rule.text("name")+", device "+device+", until "+whenText(until))
+	_ = h.d.LogAction(kit.ForDevice(r, device), "alert_rule_muted_for_device", "Rule #"+rule.text("id")+": "+rule.text("name")+", device "+device+", until "+whenText(until))
 	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "snooze": sz})
 }
 
@@ -211,7 +211,7 @@ func (h *handlers) unmuteRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.invalidate()
-	_ = h.d.LogAction(r, "alert_rule_unmuted_for_device", "Rule #"+rule.text("id")+": "+rule.text("name")+", device "+device)
+	_ = h.d.LogAction(kit.ForDevice(r, device), "alert_rule_unmuted_for_device", "Rule #"+rule.text("id")+": "+rule.text("name")+", device "+device)
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
 }
 

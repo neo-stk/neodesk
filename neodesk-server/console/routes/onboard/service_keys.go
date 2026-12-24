@@ -97,7 +97,7 @@ func (h *handlers) approveServiceKeys(w http.ResponseWriter, r *http.Request) {
 		switch err := h.codes.DecideServiceKey(r.Context(), id, "approve", fingerprint, actorOf(r)); {
 		case err == nil:
 			approved++
-			h.audit(r, "device_service_key_approved", "Approved the background service's key "+fingerprint+" of device "+id)
+			h.audit(kit.ForDevice(r, id), "device_service_key_approved", "Approved the background service's key "+fingerprint+" of device "+id)
 		case errors.Is(err, onboard.ErrNoServiceKey), errors.Is(err, onboard.ErrServiceKeyChanged):
 			result.Error = err.Error()
 		default:
@@ -130,7 +130,7 @@ func (h *handlers) decideServiceKey(verb string) http.HandlerFunc {
 			h.serverError(w, r, "Decide about the service's key:", err)
 		default:
 			// audit actions: device_service_key_refused device_service_key_withdrawn
-			h.audit(r, "device_service_key_"+action, "The background service's key "+fingerprint+" of device "+id+" was "+action)
+			h.audit(kit.ForDevice(r, id), "device_service_key_"+action, "The background service's key "+fingerprint+" of device "+id+" was "+action)
 			kit.JSON(w, r, http.StatusOK, map[string]bool{"success": true})
 		}
 	}

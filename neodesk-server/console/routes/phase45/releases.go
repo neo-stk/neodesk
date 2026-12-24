@@ -364,7 +364,7 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := h.d.LogAction(r, "generic_agent_activated", "Activated NeoDesk Companion "+deviceID); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, deviceID), "generic_agent_activated", "Activated NeoDesk Companion "+deviceID); err != nil {
 		fail(w, r, http.StatusBadGateway, jsbind.Message(errors.Unwrap(err)))
 		return
 	}

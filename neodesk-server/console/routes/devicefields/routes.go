@@ -651,7 +651,7 @@ func (h *handlers) auditValues(r *http.Request, changed []devicefields.Changed) 
 		} else {
 			details = fmt.Sprintf("Device field %q of device %s: %q to %q", f.Key, c.DeviceID, f.Text(c.Old), f.Text(c.New))
 		}
-		_ = h.d.LogAction(r, "device_field_value_changed", details)
+		_ = h.d.LogAction(kit.ForDevice(r, c.DeviceID), "device_field_value_changed", details)
 	}
 }
 

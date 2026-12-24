@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -820,6 +821,14 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"audit_files", "received_at", `ALTER TABLE audit_files ADD COLUMN received_at TEXT DEFAULT NULL`},
 		{"audit_alarms", "record_id", `ALTER TABLE audit_alarms ADD COLUMN record_id TEXT DEFAULT NULL`},
 		{"audit_alarms", "received_at", `ALTER TABLE audit_alarms ADD COLUMN received_at TEXT DEFAULT NULL`},
+		// audit_connections: the account that made the connection, as its
+		// session names it; "" when no session does
+		{"audit_connections", "account", `ALTER TABLE audit_connections ADD COLUMN account TEXT NOT NULL DEFAULT ''`},
+		// server_events: the device and the account an event is about, and
+		// the account that acted (AuditView)
+		{"server_events", "device", `ALTER TABLE server_events ADD COLUMN device TEXT NOT NULL DEFAULT ''`},
+		{"server_events", "account", `ALTER TABLE server_events ADD COLUMN account TEXT NOT NULL DEFAULT ''`},
+		{"server_events", "by_account", `ALTER TABLE server_events ADD COLUMN by_account TEXT NOT NULL DEFAULT ''`},
 	}
 
 	for _, m := range columnMigrations {
@@ -859,7 +868,7 @@ func (s *SQLiteDB) migrateSchema() error {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_fleet_workflow_runs_event ON fleet_workflow_runs(workflow_id, trigger_id, event_id) WHERE event_id <> ''`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_workflow_runs_device ON fleet_workflow_runs(workflow_id, trigger_id, device_id, created_at) WHERE event_id <> ''`,
 	}
-	for _, idx := range append(deferredIndexes, auditRecordIndexes...) {
+	for _, idx := range slices.Concat(deferredIndexes, auditRecordIndexes, auditViewIndexes) {
 		if _, err := s.db.Exec(idx); err != nil {
 			return fmt.Errorf("db: deferred index failed: %w\nStatement: %s", err, idx)
 		}

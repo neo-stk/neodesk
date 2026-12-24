@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -93,11 +94,9 @@ type Filters struct {
 	// tickets of no device stay. The alert rules and the network targets
 	// are read whole.
 	Scope *access.DeviceScope
-	// Outside holds the ids of the devices outside a limited Scope,
-	// deleted ones included: an entry of the audit log whose details name
-	// one is left out of the security report (namesADevice). nil keeps
-	// every entry.
-	Outside map[string]bool
+	// Audit is what the account may read of the audit log, for the
+	// security report; nil keeps every entry.
+	Audit *auditlog.View
 	// Fields are the device fields the device lists show (DeviceFields);
 	// nil shows none. Only the reports of TakesDeviceFields read them.
 	Fields *DeviceFields
@@ -466,16 +465,6 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 	if len(audit) > 100 {
 		audit = audit[:100]
 	}
-	if len(f.Outside) > 0 {
-		var kept []*goapi.Object
-		for _, entry := range audit {
-			if details, _ := entry.Get("details").(string); !namesADevice(details, f.Outside) {
-				kept = append(kept, entry)
-			}
-		}
-		audit = kept
-	}
-
 	data := goapi.NewObject(
 		"dlp", goapi.NewObject("stats", stats, "recent_events", objects(recent, 20)),
 		"banned_devices", banned,
@@ -486,31 +475,6 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 		data.Set("device_fields", f.Fields.describe())
 	}
 	return data, nil
-}
-
-// namesADevice reports whether a text names one of the devices: one of
-// its words, the runs of the characters a device id is made of (letters,
-// digits, "_" and "-"), is the id of such a device.
-func namesADevice(text string, devices map[string]bool) bool {
-	start := -1
-	for i := 0; i <= len(text); i++ {
-		if i < len(text) && isIDChar(text[i]) {
-			if start < 0 {
-				start = i
-			}
-			continue
-		}
-		if start >= 0 && devices[text[start:i]] {
-			return true
-		}
-		start = -1
-	}
-	return false
-}
-
-// isIDChar reports whether c can be part of a device id.
-func isIDChar(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-'
 }
 
 // withParsedDetails is the events with details as

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -1009,32 +1010,49 @@ type auditFilter struct {
 
 // auditRows is getAuditConnections, getAuditFiles or getAuditAlarms:
 // the rows of the table under the conditions, newest first.
-func (s *clientStore) auditRows(ctx context.Context, table string, filters []auditFilter, limit, offset float64) ([]*goapi.Object, error) {
+func (s *clientStore) auditRows(ctx context.Context, table string, view auditlog.View, filters []auditFilter, limit, offset float64) ([]*goapi.Object, error) {
+	seen, seenArgs := s.auditSeen(table, view)
 	where, values := s.auditWhere(filters)
 	values = append(values, jsbind.Number(limit), jsbind.Number(offset))
 	args, err := s.args(strings.Count(where, "?")+2, values...)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := readRows(ctx, s.db, `SELECT * FROM `+table+` WHERE 1=1`+where+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, args...)
+	rows, err := readRows(ctx, s.db, `SELECT * FROM `+table+` WHERE 1=1`+seen+where+` ORDER BY created_at DESC LIMIT ? OFFSET ?`, append(seenArgs, args...)...)
 	for _, row := range rows {
 		// what the server keeps for itself (db.AuditRecord)
 		row.Delete("record_id")
 		row.Delete("received_at")
+		row.Delete("account")
 	}
 	return rows, err
 }
 
 // auditCount counts the rows of the table under the conditions.
-func (s *clientStore) auditCount(ctx context.Context, table string, filters []auditFilter) (float64, error) {
+func (s *clientStore) auditCount(ctx context.Context, table string, view auditlog.View, filters []auditFilter) (float64, error) {
+	seen, seenArgs := s.auditSeen(table, view)
 	where, values := s.auditWhere(filters)
 	args, err := s.args(strings.Count(where, "?"), values...)
 	if err != nil {
 		return 0, err
 	}
 	var n int64
-	err = s.db.QueryRow(ctx, s.db.Pick(`SELECT COUNT(*) as count FROM `, `SELECT COUNT(*)::INTEGER AS count FROM `)+table+` WHERE 1=1`+where, args...).Scan(&n)
+	err = s.db.QueryRow(ctx, s.db.Pick(`SELECT COUNT(*) as count FROM `, `SELECT COUNT(*)::INTEGER AS count FROM `)+table+` WHERE 1=1`+seen+where, append(seenArgs, args...)...).Scan(&n)
 	return float64(n), err
+}
+
+// auditSeen is the condition that keeps the rows view reads, as the API
+// server has it (db.AuditFilter).
+func (s *clientStore) auditSeen(table string, view auditlog.View) (string, []any) {
+	var accounts []string
+	if table == "audit_connections" {
+		accounts = []string{"account"}
+	}
+	seen, args := view.Server().Where(s.db.IsPostgres(), "host_id", accounts...)
+	if seen == "" {
+		return "", nil
+	}
+	return " AND " + seen, args
 }
 
 func (s *clientStore) auditWhere(filters []auditFilter) (string, []jsbind.Value) {

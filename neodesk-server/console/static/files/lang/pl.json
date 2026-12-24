@@ -4728,7 +4728,9 @@
     "server_error_title": "Coś poszło nie tak na serwerze",
     "signed_in_as": "Jesteś zalogowany jako {user} z rolą {role}.",
     "try_again": "Spróbuj ponownie",
-    "unban_failed": "Nie udało się odblokować urządzenia"
+    "unban_failed": "Nie udało się odblokować urządzenia",
+    "audit_devices_unknown": "Nie udało się odczytać Twoich urządzeń, dlatego nie są wyświetlane żadne wpisy. Spróbuj ponownie.",
+    "audit_verify_limited": "Tylko konto, które widzi wszystkie urządzenia, może sprawdzić cały dziennik."
   },
   "failure": {
     "billing_blocked": {
@@ -9290,7 +9292,8 @@
     "tls_status": "Szyfrowanie (TLS)",
     "tls_unknown": "Nieznane",
     "tls_wss": "Konsola w przeglądarce (HTTPS)",
-    "try_again": "Spróbuj ponownie"
+    "try_again": "Spróbuj ponownie",
+    "limited_note": "Wyświetlane są tylko wpisy dotyczące Twoich urządzeń i Twojego konta. Wpisy sprzed aktualizacji widzą tylko konta, które widzą wszystkie urządzenia."
   },
   "security_notice": {
     "button": "Otwórz Twoje konto",

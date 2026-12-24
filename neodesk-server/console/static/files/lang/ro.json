@@ -4711,7 +4711,9 @@
     "server_error_title": "A apărut o eroare pe server",
     "signed_in_as": "Sunteți conectat ca {user} cu rolul {role}.",
     "try_again": "Încercați din nou",
-    "unban_failed": "Dispozitivul nu a putut fi anulat"
+    "unban_failed": "Dispozitivul nu a putut fi anulat",
+    "audit_devices_unknown": "Dispozitivele tale nu au putut fi citite, așa că nu este afișată nicio intrare. Încearcă din nou.",
+    "audit_verify_limited": "Doar un cont care vede toate dispozitivele poate verifica întregul jurnal."
   },
   "failure": {
     "billing_blocked": {
@@ -9255,7 +9257,8 @@
     "tls_status": "Criptare (TLS)",
     "tls_unknown": "Necunoscut",
     "tls_wss": "Consola în browser (HTTPS)",
-    "try_again": "Încercați din nou"
+    "try_again": "Încercați din nou",
+    "limited_note": "Sunt afișate doar intrările despre dispozitivele tale și contul tău. Intrările de dinainte de actualizare sunt vizibile doar pentru conturile care văd toate dispozitivele."
   },
   "security_notice": {
     "button": "Deschideți Contul dvs.",

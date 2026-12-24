@@ -18,8 +18,8 @@ func (s *SQLiteDB) AddServerEvents(events []*ServerEvent) error {
 	}
 	defer tx.Rollback()
 	for _, e := range events {
-		if _, err := tx.Exec(`INSERT INTO server_events (created_at, action, actor, target, details) VALUES (?, ?, ?, ?, ?)`,
-			e.Time.UTC().Format(sqliteEventTime), e.Action, e.Actor, e.Target, eventDetails(e.Details)); err != nil {
+		if _, err := tx.Exec(`INSERT INTO server_events (created_at, action, actor, target, details, device, account, by_account) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			e.Time.UTC().Format(sqliteEventTime), e.Action, e.Actor, e.Target, eventDetails(e.Details), e.Device, e.Account, e.ByAccount); err != nil {
 			return fmt.Errorf("db: add server events: %w", err)
 		}
 	}
@@ -29,18 +29,13 @@ func (s *SQLiteDB) AddServerEvents(events []*ServerEvent) error {
 	return nil
 }
 
-// ListServerEvents returns events newest first, those of one action when
-// action is not "", skipping offset and at most limit.
-func (s *SQLiteDB) ListServerEvents(action string, limit, offset int) ([]*ServerEvent, error) {
+// ListServerEvents returns the events view reads newest first, those of one
+// action when action is not "", skipping offset and at most limit.
+func (s *SQLiteDB) ListServerEvents(view *AuditView, action string, limit, offset int) ([]*ServerEvent, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	query := `SELECT created_at, action, actor, target, details FROM server_events`
-	args := []any{}
-	if action != "" {
-		query += ` WHERE action = ?`
-		args = append(args, action)
-	}
-	query += ` ORDER BY id DESC LIMIT ? OFFSET ?`
+	where, args := eventsWhere(view, false, action)
+	query := `SELECT created_at, action, actor, target, details FROM server_events` + where + ` ORDER BY id DESC LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
 	rows, err := s.db.Query(query, args...)
 	if err != nil {
@@ -61,17 +56,14 @@ func (s *SQLiteDB) ListServerEvents(action string, limit, offset int) ([]*Server
 	return out, rows.Err()
 }
 
-// CountServerEvents counts the stored events, those of one action when
-// action is not "".
-func (s *SQLiteDB) CountServerEvents(action string) (int64, error) {
+// CountServerEvents counts the stored events view reads, those of one action
+// when action is not "".
+func (s *SQLiteDB) CountServerEvents(view *AuditView, action string) (int64, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	query, args := `SELECT COUNT(*) FROM server_events`, []any{}
-	if action != "" {
-		query, args = query+` WHERE action = ?`, append(args, action)
-	}
+	where, args := eventsWhere(view, false, action)
 	var n int64
-	if err := s.db.QueryRow(query, args...).Scan(&n); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM server_events`+where, args...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("db: count server events: %w", err)
 	}
 	return n, nil

@@ -423,7 +423,8 @@ func personOf(id int64, username, full string) *activityPerson {
 // activity answers GET /api/users/{id}/activity?limit=: the newest audit
 // entries the account wrote (user_id) or that are about it
 // (target_user_id), at most limit (50, up to 200). It needs user.view and
-// audit.view: the entries are the audit log's.
+// audit.view: the entries are the audit log's, and an account limited to
+// some devices gets those it may read of them (kit.Deps.AuditView).
 func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 	user, ok := h.pageTarget(w, r, "User activity error:")
 	if !ok {
@@ -433,7 +434,13 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 	if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n > 0 {
 		limit = min(n, 200)
 	}
+	view, err := h.d.AuditView(r)
+	if err != nil {
+		h.serverError(w, r, "User activity error:", err)
+		return
+	}
 	id := user.ID.V
+	seen, args := view.And(r.Context(), h.d.Store, "a")
 	rows, err := store.Select(r.Context(), h.d.Store,
 		`SELECT a.id, COALESCE(a.action, ''), a.created_at, COALESCE(a.details, ''), COALESCE(a.ip_address, ''),
 		        COALESCE(a.user_id, 0), COALESCE(u.username, ''), `+people.FullNameSQL("u")+`,
@@ -441,9 +448,9 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 		 FROM audit_log a
 		 LEFT JOIN users u ON u.id = a.user_id
 		 LEFT JOIN users t ON t.id = a.target_user_id
-		 WHERE a.user_id = ? OR a.target_user_id = ?
+		 WHERE (a.user_id = ? OR a.target_user_id = ?)`+seen+`
 		 ORDER BY a.id DESC
-		 LIMIT ?`, id, id, limit)
+		 LIMIT ?`, append(append([]any{id, id}, args...), limit)...)
 	if err != nil {
 		h.serverError(w, r, "User activity error:", err)
 		return
@@ -457,6 +464,10 @@ func (h *handlers) activity(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&e.ID, &e.Action, &e.At, &e.Details, &e.IP, &actorID, &actor, &actorName, &targetID, &target, &targetName); err != nil {
 			h.serverError(w, r, "User activity error:", err)
 			return
+		}
+		if view.Limited() {
+			// the log's own number would tell how many others there are
+			e.ID = store.NewInt64String(int64(limit-len(list)), store.TypeInteger)
 		}
 		e.Actor, e.Target = personOf(actorID, actor, actorName), personOf(targetID, target, targetName)
 		list = append(list, e)

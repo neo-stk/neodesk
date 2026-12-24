@@ -168,9 +168,9 @@ func (h *handlers) devicePasswordSet(w http.ResponseWriter, r *http.Request) {
 	case a.status != http.StatusOK:
 		h.passwordRefused(r, "set", id, a.code())
 	case body.Generate:
-		h.audit(r, "device_password_generated", "Device password generated for "+id)
+		h.audit(kit.ForDevice(r, id), "device_password_generated", "Device password generated for "+id)
 	default:
-		h.audit(r, "device_password_set", "Device password set for "+id)
+		h.audit(kit.ForDevice(r, id), "device_password_set", "Device password set for "+id)
 	}
 	passOn(w, r, a)
 }
@@ -200,7 +200,7 @@ func (h *handlers) devicePasswordRemove(w http.ResponseWriter, r *http.Request) 
 		if json.Unmarshal(a.body, &st) == nil && st.Op == "" {
 			what = "forgotten by the server; the device keeps it"
 		}
-		h.audit(r, "device_password_removed", "Device password of "+id+" "+what)
+		h.audit(kit.ForDevice(r, id), "device_password_removed", "Device password of "+id+" "+what)
 	} else {
 		h.passwordRefused(r, "remove", id, a.code())
 	}
@@ -292,7 +292,7 @@ func (h *handlers) devicePasswordReveal(w http.ResponseWriter, r *http.Request) 
 		answer(w, r, http.StatusBadGateway, failure{Error: "bad_answer"})
 		return
 	}
-	if err := h.d.LogAction(r, "device_password_shown", "Device password of "+id+" shown to "+kit.User(r).Username); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_password_shown", "Device password of "+id+" shown to "+kit.User(r).Username); err != nil {
 		h.serverError(w, r, "Device password error:", err)
 		return
 	}

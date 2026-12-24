@@ -260,9 +260,11 @@ func (s *Server) rustDeskVisiblePeerSet(user *db.User, role string, peerByID map
 
 	var peerGrants []string
 	if user != nil && user.ID > 0 {
-		if grants, err := s.panelStore.ListUserPeerGrants(user.ID); err == nil {
-			peerGrants = grants
+		grants, err := s.panelStore.ListUserPeerGrants(user.ID)
+		if err != nil {
+			return nil, fmt.Errorf("read the account's devices: %w", err)
 		}
+		peerGrants = grants
 	}
 
 	panelGroups, err := s.panelStore.ListPanelDeviceGroups()

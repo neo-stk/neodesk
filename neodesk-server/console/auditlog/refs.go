@@ -11,9 +11,10 @@ import (
 
 // An audit entry can name the device and the organization it is about.
 // They live in audit_refs by the entry's chain number, written in the
-// transaction that seals the entry, and stay outside the chain: the
-// hashes cover the entry as before, so Verify checks the same and an
+// transaction that seals the entry, and stay outside the chain: an
 // entry's references can be added to later without breaking the chain.
+// The device is also in the entry itself (chain_device), where the hash
+// covers it: that one decides who sees the entry (view.go).
 // The integrations send them with the entry's event (device and
 // organization), so a SIEM and an organization's connection can tell
 // which device and customer an entry belongs to. The details stay free
@@ -53,6 +54,11 @@ func SourceOf(ctx context.Context) string {
 }
 
 type refsKey struct{}
+
+// ForDevice is WithRefs for an entry about one device.
+func ForDevice(ctx context.Context, deviceID string) context.Context {
+	return WithRefs(ctx, deviceID, "")
+}
 
 // WithRefs gives every entry written with ctx (and no references of its
 // own) the device and organization: a route of one device sets them once

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/reports"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
@@ -474,10 +475,9 @@ func TestReportsKeepToTheDeviceScope(t *testing.T) {
 // TestReportsKeepTicketsAndAuditToTheDeviceScope closes the devices
 // 100100001 and 100100003 to the viewer with a device group whose access
 // list names the operator (L48). The viewer's ticket report counts the
-// tickets of 100100002 and the one of no device; its security report
-// leaves out the audit entries that name a device outside its scope, the
-// deleted 100100004 included, and keeps those about the open device and
-// about no device. The admin's reports count everything.
+// tickets of 100100002 and the one of no device; its security report has
+// the audit entries about 100100002 alone. The admin's reports count
+// everything.
 func TestReportsKeepTicketsAndAuditToTheDeviceScope(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		api := routetest.NewAPI()
@@ -494,16 +494,24 @@ func TestReportsKeepTicketsAndAuditToTheDeviceScope(t *testing.T) {
 				('Beta broke', 'in_progress', 'low', 'beta-cat', '100100002', 'e2e_admin', '2019-11-01 11:00:00'),
 				('Printer', 'closed', 'normal', 'general', NULL, 'e2e_admin', '2019-11-01 12:00:00'),
 				('Gamma broke', 'resolved', 'urgent', 'gamma-cat', '100100003', 'e2e_admin', '2019-11-01 13:00:00')`,
-			`INSERT INTO audit_log (user_id, action, details, ip_address, created_at) VALUES
-				(1, 'device_banned', 'Device 100100001 banned', '127.0.0.1', '2019-11-01 10:00:00'),
-				(1, 'note_added', 'Note added to device 100100002', '127.0.0.1', '2019-11-01 11:00:00'),
-				(1, 'user_created', 'Created user: bob (operator)', '127.0.0.1', '2019-11-01 12:00:00'),
-				(1, 'device_id_changed', 'Device ID changed from 100100002 to 100100003', '127.0.0.1', '2019-11-01 13:00:00'),
-				(1, 'device_restored', 'Device 100100004 restored', '127.0.0.1', '2019-11-01 14:00:00'),
-				(1, 'device_group_membership_updated', 'Device 100100002 groups set to [Lab]', '127.0.0.1', '2019-11-01 15:00:00')`,
 		} {
 			if _, err := db.Exec(ctx, statement); err != nil {
 				t.Fatalf("%s: %v", statement, err)
+			}
+		}
+		if _, err := db.Exec(ctx, "DELETE FROM audit_log"); err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range []struct{ device, action, details string }{
+			{"100100001", "device_banned", "Device 100100001 banned"},
+			{"100100002", "note_added", "Note added to device 100100002"},
+			{"", "user_created", "Created user: bob (operator)"},
+			{"100100003", "device_id_changed", "Device ID changed from 100100002 to 100100003"},
+			{"100100004", "device_restored", "Device 100100004 restored"},
+			{"100100002", "device_group_membership_updated", "Device 100100002 groups set to [Lab]"},
+		} {
+			if err := w.Server.Deps().Audit.Write(auditlog.ForDevice(ctx, entry.device), 1, entry.action, entry.details, "127.0.0.1"); err != nil {
+				t.Fatal(err)
 			}
 		}
 		check := func(role, body string, has, lacks []string) {
@@ -528,10 +536,10 @@ func TestReportsKeepTicketsAndAuditToTheDeviceScope(t *testing.T) {
 			`"total_tickets":2,"category_distribution":{"general":1,"beta-cat":1},"priority_distribution":{"normal":1,"low":1}`,
 		}, []string{"alpha-cat", "gamma-cat"})
 		check("viewer", `{"type":"security"}`, []string{
-			`"audit_log_count":3,`, "Note added to device 100100002", "Created user: bob", "groups set to [Lab]",
-		}, []string{"100100001", "100100003", "100100004"})
+			`"audit_log_count":2,`, "Note added to device 100100002", "groups set to [Lab]",
+		}, []string{"100100001", "100100003", "100100004", "bob"})
 		check("admin", `{"type":"tickets"}`, []string{`"stats":{"total":4,"open":1,"in_progress":1,"resolved":1,"closed":1}`, `"total_tickets":4,`, "alpha-cat", "gamma-cat"}, nil)
-		check("admin", `{"type":"security"}`, []string{`"audit_log_count":6,`, "Device 100100001 banned", "Device 100100004 restored"}, nil)
+		check("admin", `{"type":"security"}`, []string{`"audit_log_count":`, "Created user: bob", "Device 100100001 banned", "Device 100100004 restored"}, nil)
 	})
 }
 

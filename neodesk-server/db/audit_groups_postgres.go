@@ -25,9 +25,9 @@ func (pg *PostgresDB) InsertAuditConnection(a *AuditConnection) (bool, error) {
 	defer tx.Rollback(pg.ctx)
 	now := time.Now()
 	tag, err := tx.Exec(pg.ctx,
-		`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, record_id, created_at, received_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10::timestamptz, NOW()), $11) ON CONFLICT DO NOTHING`,
-		append([]any{a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP}, a.Record.values(true, now)...)...)
+		postgresPlaceholders(`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, account, record_id, created_at, received_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, `+ConnectionAccountSQL+`, ?, COALESCE(?::timestamptz, NOW()), ?) ON CONFLICT DO NOTHING`),
+		append([]any{a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP, a.HostID, a.report().Ref()}, a.Record.values(true, now)...)...)
 	if err != nil || tag.RowsAffected() == 0 {
 		return false, err
 	}
@@ -66,6 +66,12 @@ func (pg *PostgresDB) ListAuditConnections(f AuditFilter) ([]*AuditConnection, e
 	      FROM audit_connections WHERE 1=1`
 	var args []any
 	i := 1
+	if f.View != nil {
+		seen, values := f.View.Where(true, "host_id", "account")
+		q += " AND " + postgresPlaceholders(seen)
+		args = values
+		i += len(values)
+	}
 	if f.HostID != "" {
 		q += " AND host_id = $" + itoa(i)
 		args = append(args, f.HostID)
@@ -105,6 +111,12 @@ func (pg *PostgresDB) CountAuditConnections(f AuditFilter) (int, error) {
 	q := `SELECT COUNT(*) FROM audit_connections WHERE 1=1`
 	var args []any
 	i := 1
+	if f.View != nil {
+		seen, values := f.View.Where(true, "host_id", "account")
+		q += " AND " + postgresPlaceholders(seen)
+		args = values
+		i += len(values)
+	}
 	if f.HostID != "" {
 		q += " AND host_id = $" + itoa(i)
 		args = append(args, f.HostID)
@@ -157,6 +169,12 @@ func (pg *PostgresDB) ListAuditFiles(f AuditFilter) ([]*AuditFile, error) {
 	      FROM audit_files WHERE 1=1`
 	var args []any
 	i := 1
+	if f.View != nil {
+		seen, values := f.View.Where(true, "host_id")
+		q += " AND " + postgresPlaceholders(seen)
+		args = values
+		i += len(values)
+	}
 	if f.HostID != "" {
 		q += " AND host_id = $" + itoa(i)
 		args = append(args, f.HostID)
@@ -191,6 +209,12 @@ func (pg *PostgresDB) CountAuditFiles(f AuditFilter) (int, error) {
 	q := `SELECT COUNT(*) FROM audit_files WHERE 1=1`
 	var args []any
 	i := 1
+	if f.View != nil {
+		seen, values := f.View.Where(true, "host_id")
+		q += " AND " + postgresPlaceholders(seen)
+		args = values
+		i += len(values)
+	}
 	if f.HostID != "" {
 		q += " AND host_id = $" + itoa(i)
 		args = append(args, f.HostID)
@@ -225,6 +249,12 @@ func (pg *PostgresDB) ListAuditAlarms(f AuditFilter) ([]*AuditAlarm, error) {
 	      FROM audit_alarms WHERE 1=1`
 	var args []any
 	i := 1
+	if f.View != nil {
+		seen, values := f.View.Where(true, "host_id")
+		q += " AND " + postgresPlaceholders(seen)
+		args = values
+		i += len(values)
+	}
 	if f.AlarmType != nil {
 		q += " AND alarm_type = $" + itoa(i)
 		args = append(args, *f.AlarmType)
@@ -259,6 +289,12 @@ func (pg *PostgresDB) CountAuditAlarms(f AuditFilter) (int, error) {
 	q := `SELECT COUNT(*) FROM audit_alarms WHERE 1=1`
 	var args []any
 	i := 1
+	if f.View != nil {
+		seen, values := f.View.Where(true, "host_id")
+		q += " AND " + postgresPlaceholders(seen)
+		args = values
+		i += len(values)
+	}
 	if f.AlarmType != nil {
 		q += " AND alarm_type = $" + itoa(i)
 		args = append(args, *f.AlarmType)

@@ -167,7 +167,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 	if !out {
 		name = folderNameOf(row)
 	}
-	if err := h.d.LogAction(r, "devices_moved", movedDetails("device "+deviceID, name, out)); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, deviceID), "devices_moved", movedDetails("device "+deviceID, name, out)); err != nil {
 		h.serverError(w, r, "Assign device folder error:", err)
 		return
 	}

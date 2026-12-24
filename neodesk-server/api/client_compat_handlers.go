@@ -65,7 +65,11 @@ func (s *Server) handleClientUserGroup(w http.ResponseWriter, r *http.Request) {
 // RustDesk client's audit view and the panel audit widgets.
 // GET /api/audit — requires the audit.view permission.
 func (s *Server) handleClientAuditSummary(w http.ResponseWriter, r *http.Request) {
-	f := db.AuditFilter{Limit: 50}
+	view, ok := s.auditViewOr(w, r)
+	if !ok {
+		return
+	}
+	f := db.AuditFilter{Limit: 50, View: view}
 	conns, _ := s.db.ListAuditConnections(f)
 	files, _ := s.db.ListAuditFiles(f)
 	alarms, _ := s.db.ListAuditAlarms(f)
@@ -78,6 +82,9 @@ func (s *Server) handleClientAuditSummary(w http.ResponseWriter, r *http.Request
 	if alarms == nil {
 		alarms = []*db.AuditAlarm{}
 	}
+	numberRows(view, len(conns), conns, func(a *db.AuditConnection, id int64) { a.ID = id })
+	numberRows(view, len(files), files, func(a *db.AuditFile, id int64) { a.ID = id })
+	numberRows(view, len(alarms), alarms, func(a *db.AuditAlarm, id int64) { a.ID = id })
 	writeJSON(w, http.StatusOK, map[string]any{
 		"data": map[string]any{
 			"connections": conns,

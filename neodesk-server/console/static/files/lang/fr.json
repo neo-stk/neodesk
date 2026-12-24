@@ -4682,7 +4682,9 @@
     "server_error_title": "Une erreur s'est produite sur le serveur",
     "signed_in_as": "Vous êtes connecté en tant que {user} avec le rôle {role}.",
     "try_again": "Réessayer",
-    "unban_failed": "Échec du débannissement de l'appareil"
+    "unban_failed": "Échec du débannissement de l'appareil",
+    "audit_devices_unknown": "Vos appareils n'ont pas pu être lus, aucune entrée n'est donc affichée. Réessayez.",
+    "audit_verify_limited": "Seul un compte qui voit tous les appareils peut vérifier l'ensemble du journal."
   },
   "failure": {
     "billing_blocked": {
@@ -9212,7 +9214,8 @@
     "tls_status": "Chiffrement (TLS)",
     "tls_unknown": "Inconnu",
     "tls_wss": "Console dans le navigateur (HTTPS)",
-    "try_again": "Réessayer"
+    "try_again": "Réessayer",
+    "limited_note": "Seules les entrées concernant vos appareils et votre compte sont affichées. Les entrées antérieures à la mise à jour ne sont visibles que par les comptes qui voient tous les appareils."
   },
   "security_notice": {
     "button": "Ouvrir Votre compte",

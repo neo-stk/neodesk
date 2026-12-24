@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -81,11 +82,16 @@ type auditRow struct {
 	CreatedAt store.Time
 }
 
-// recentAuditRows returns the newest entries of the console's audit log.
-func recentAuditRows(ctx context.Context, db *store.DB, limit int) ([]auditRow, error) {
+// recentAuditRows returns the newest entries of the console's audit log
+// that view reads.
+func recentAuditRows(ctx context.Context, db *store.DB, view auditlog.View, limit int) ([]auditRow, error) {
+	where, args := view.Where(ctx, db, "a")
+	if where != "" {
+		where = " WHERE " + where
+	}
 	rows, err := store.Select(ctx, db, `SELECT a.action, a.details, a.ip_address, a.created_at
-		FROM audit_log a LEFT JOIN users u ON a.user_id = u.id
-		ORDER BY a.created_at DESC LIMIT ? OFFSET 0`, limit)
+		FROM audit_log a LEFT JOIN users u ON a.user_id = u.id`+where+`
+		ORDER BY a.created_at DESC LIMIT ? OFFSET 0`, append(args, limit)...)
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}

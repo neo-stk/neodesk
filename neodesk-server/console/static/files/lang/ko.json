@@ -4682,7 +4682,9 @@
     "server_error_title": "서버에서 문제가 발생했습니다",
     "signed_in_as": "{user} 계정, {role} 역할로 로그인되어 있습니다.",
     "try_again": "다시 시도",
-    "unban_failed": "기기 차단을 해제하지 못했습니다."
+    "unban_failed": "기기 차단을 해제하지 못했습니다.",
+    "audit_devices_unknown": "장치를 읽을 수 없어 항목을 표시하지 않습니다. 다시 시도하세요.",
+    "audit_verify_limited": "모든 장치를 볼 수 있는 계정만 전체 로그를 검사할 수 있습니다."
   },
   "failure": {
     "billing_blocked": {
@@ -9208,7 +9210,8 @@
     "tls_status": "암호화 (TLS)",
     "tls_unknown": "알 수 없음",
     "tls_wss": "브라우저의 콘솔 (HTTPS)",
-    "try_again": "다시 시도"
+    "try_again": "다시 시도",
+    "limited_note": "내 장치와 내 계정에 관한 항목만 표시됩니다. 업데이트 이전의 항목은 모든 장치를 볼 수 있는 계정에만 표시됩니다."
   },
   "security_notice": {
     "button": "내 계정 열기",

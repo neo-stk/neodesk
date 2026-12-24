@@ -4705,7 +4705,9 @@
     "server_error_title": "Na serveru se něco pokazilo",
     "signed_in_as": "Jste přihlášeni jako {user} s rolí {role}.",
     "try_again": "Zkusit znovu",
-    "unban_failed": "Nepodařilo se odblokovat zařízení"
+    "unban_failed": "Nepodařilo se odblokovat zařízení",
+    "audit_devices_unknown": "Vaše zařízení se nepodařilo načíst, proto se nezobrazují žádné záznamy. Zkuste to znovu.",
+    "audit_verify_limited": "Celý protokol může zkontrolovat jen účet, který vidí všechna zařízení."
   },
   "failure": {
     "billing_blocked": {
@@ -9249,7 +9251,8 @@
     "tls_status": "Šifrování (TLS)",
     "tls_unknown": "Neznámé",
     "tls_wss": "Konzole v prohlížeči (HTTPS)",
-    "try_again": "Zkusit znovu"
+    "try_again": "Zkusit znovu",
+    "limited_note": "Zobrazují se jen záznamy o vašich zařízeních a vašem účtu. Záznamy z doby před aktualizací vidí jen účty, které vidí všechna zařízení."
   },
   "security_notice": {
     "button": "Otevřít Váš účet",

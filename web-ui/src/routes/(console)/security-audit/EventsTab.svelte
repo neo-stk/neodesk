@@ -36,6 +36,8 @@
 	type Row = ServerEvent & { key: string };
 	let events = $state.raw<Row[]>([]);
 	let total = $state<number | null>(null);
+	/** The account is limited to some devices and gets only some events */
+	let limited = $state(false);
 	let loaded = $state(false);
 	let loadError = $state<string | null>(null);
 
@@ -59,6 +61,7 @@
 			events = out.events.map((e, i) => ({ ...e, key: `${pageNo}-${i}` }));
 			// The server counts the events of the filter
 			total = out.total;
+			limited = out.limited;
 		} catch {
 			loadError = t('security_audit.events_load_failed');
 		} finally {
@@ -156,7 +159,9 @@
 
 <section class="section" aria-labelledby="{uid}-title">
 	<h2 id="{uid}-title" class="sr-only">{t('security_audit.tab_server_events')}</h2>
-	<p class="section-note">{t('security_audit.server_events_note')}</p>
+	<p class="section-note">
+		{limited ? t('security_audit.limited_note') : t('security_audit.server_events_note')}
+	</p>
 
 	{#if range}
 		<section class="section" aria-labelledby="{uid}-chart">

@@ -4688,7 +4688,9 @@
     "server_error_title": "Något gick fel på servern",
     "signed_in_as": "Du är inloggad som {user} med rollen {role}.",
     "try_again": "Försök igen",
-    "unban_failed": "Det gick inte att avblockera enheten"
+    "unban_failed": "Det gick inte att avblockera enheten",
+    "audit_devices_unknown": "Dina enheter kunde inte läsas, så inga poster visas. Försök igen.",
+    "audit_verify_limited": "Bara ett konto som ser alla enheter kan kontrollera hela loggen."
   },
   "failure": {
     "billing_blocked": {
@@ -9214,7 +9216,8 @@
     "tls_status": "Kryptering (TLS)",
     "tls_unknown": "Okänt",
     "tls_wss": "Konsol i webbläsaren (HTTPS)",
-    "try_again": "Försök igen"
+    "try_again": "Försök igen",
+    "limited_note": "Endast poster om dina enheter och ditt konto visas. Poster från före uppdateringen visas bara för konton som ser alla enheter."
   },
   "security_notice": {
     "button": "Öppna Ditt konto",

@@ -4682,7 +4682,9 @@
     "server_error_title": "サーバーでエラーが発生しました",
     "signed_in_as": "{user} として {role} ロールでサインインしています。",
     "try_again": "再試行",
-    "unban_failed": "デバイスの禁止を解除できませんでした"
+    "unban_failed": "デバイスの禁止を解除できませんでした",
+    "audit_devices_unknown": "デバイスを読み込めなかったため、記録は表示されません。もう一度お試しください。",
+    "audit_verify_limited": "ログ全体を確認できるのは、すべてのデバイスを表示できるアカウントだけです。"
   },
   "failure": {
     "billing_blocked": {
@@ -9208,7 +9210,8 @@
     "tls_status": "暗号化 (TLS)",
     "tls_unknown": "不明",
     "tls_wss": "ブラウザーのコンソール (HTTPS)",
-    "try_again": "再試行"
+    "try_again": "再試行",
+    "limited_note": "自分のデバイスと自分のアカウントに関する記録だけが表示されます。更新前の記録は、すべてのデバイスを表示できるアカウントにのみ表示されます。"
   },
   "security_notice": {
     "button": "アカウントを開く",

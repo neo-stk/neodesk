@@ -4688,7 +4688,9 @@
     "server_error_title": "Đã xảy ra lỗi trên máy chủ",
     "signed_in_as": "Bạn đang đăng nhập với tên {user}, vai trò {role}.",
     "try_again": "Thử lại",
-    "unban_failed": "Không thể bỏ cấm thiết bị"
+    "unban_failed": "Không thể bỏ cấm thiết bị",
+    "audit_devices_unknown": "Không đọc được các thiết bị của bạn nên không hiển thị mục nào. Hãy thử lại.",
+    "audit_verify_limited": "Chỉ tài khoản xem được mọi thiết bị mới có thể kiểm tra toàn bộ nhật ký."
   },
   "failure": {
     "billing_blocked": {
@@ -9214,7 +9216,8 @@
     "tls_status": "Mã hóa (TLS)",
     "tls_unknown": "Không rõ",
     "tls_wss": "Bảng điều khiển trong trình duyệt (HTTPS)",
-    "try_again": "Thử lại"
+    "try_again": "Thử lại",
+    "limited_note": "Chỉ hiển thị các mục về thiết bị và tài khoản của bạn. Các mục có từ trước bản cập nhật chỉ hiển thị với tài khoản xem được mọi thiết bị."
   },
   "security_notice": {
     "button": "Mở Tài khoản của bạn",

@@ -4688,7 +4688,9 @@
     "server_error_title": "Hiba történt a szerveren",
     "signed_in_as": "{user} felhasználóként van bejelentkezve, {role} szerepkörrel.",
     "try_again": "Újrapróbálás",
-    "unban_failed": "Az eszköz kitiltásának feloldása nem sikerült"
+    "unban_failed": "Az eszköz kitiltásának feloldása nem sikerült",
+    "audit_devices_unknown": "Az eszközeidet nem sikerült beolvasni, ezért nem láthatók bejegyzések. Próbáld újra.",
+    "audit_verify_limited": "Csak olyan fiók ellenőrizheti a teljes naplót, amely minden eszközt lát."
   },
   "failure": {
     "billing_blocked": {
@@ -9214,7 +9216,8 @@
     "tls_status": "Titkosítás (TLS)",
     "tls_unknown": "Ismeretlen",
     "tls_wss": "Konzol a böngészőben (HTTPS)",
-    "try_again": "Újra"
+    "try_again": "Újra",
+    "limited_note": "Csak az eszközeiddel és a fiókoddal kapcsolatos bejegyzések láthatók. A frissítés előtti bejegyzéseket csak azok a fiókok látják, amelyek minden eszközt látnak."
   },
   "security_notice": {
     "button": "Fiókja megnyitása",

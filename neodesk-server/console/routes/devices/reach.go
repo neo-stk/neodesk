@@ -53,7 +53,7 @@ func (h *handlers) unblock(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadGateway, "errors.server_error")
 		return
 	}
-	if err := h.d.LogAction(r, "device_unblocked", "Device "+id+" unblocked"); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, id), "device_unblocked", "Device "+id+" unblocked"); err != nil {
 		h.serverError(w, r, "Unblock device error:", err)
 		return
 	}

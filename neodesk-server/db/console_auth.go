@@ -365,7 +365,10 @@ func (c *ConsoleAuthDB) DeviceScopeDefaultRestricted() bool {
 	}
 	var value string
 	err := c.db.QueryRow(`SELECT value FROM settings WHERE key = 'device_scope_default' LIMIT 1`).Scan(&value)
-	if err == sql.ErrNoRows || strings.TrimSpace(value) == "" {
+	if err != nil && err != sql.ErrNoRows {
+		return true // unknown: the strict one
+	}
+	if strings.TrimSpace(value) == "" {
 		return strings.EqualFold(strings.TrimSpace(os.Getenv("DEVICE_SCOPE_DEFAULT")), "restricted")
 	}
 	return strings.EqualFold(strings.TrimSpace(value), "restricted")

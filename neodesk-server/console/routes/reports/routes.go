@@ -40,18 +40,13 @@ import (
 // device.
 type scopeFunc func(ctx context.Context, user *session.User) (*access.DeviceScope, error)
 
-// outsideFunc is the set of ids of the devices outside a limited scope,
-// deleted ones included.
-type outsideFunc func(ctx context.Context, scope *access.DeviceScope) map[string]bool
-
 type handlers struct {
-	d       *kit.Deps
-	db      *store.DB
-	engine  *engine.Engine
-	scope   scopeFunc
-	outside outsideFunc
-	log     *kit.Logger
-	now     func() time.Time
+	d      *kit.Deps
+	db     *store.DB
+	engine *engine.Engine
+	scope  scopeFunc
+	log    *kit.Logger
+	now    func() time.Time
 	// loc is the zone in which a schedule's time of day and its periods are
 	// read; nil is the server's time zone (location).
 	loc *time.Location
@@ -85,12 +80,11 @@ func Register(d *kit.Deps) {
 func newHandlers(d *kit.Deps) *handlers {
 	opts := engine.Options{DB: d.Store}
 	scope := func(context.Context, *session.User) (*access.DeviceScope, error) { return nil, nil }
-	outside := func(context.Context, *access.DeviceScope) map[string]bool { return nil }
 	if d.DeviceGroups != nil {
 		opts.SyncPeers = d.DeviceGroups.SyncServerPeers
-		scope, outside = scopeOf(d), outsideOf(d)
+		scope = scopeOf(d)
 	}
-	return &handlers{d: d, db: d.Store, engine: engine.New(opts), scope: scope, outside: outside, log: d.Log.Child("Reports"), now: time.Now}
+	return &handlers{d: d, db: d.Store, engine: engine.New(opts), scope: scope, log: d.Log.Child("Reports"), now: time.Now}
 }
 
 // scopeOf reads the scope over every device of the device layer, which
@@ -103,23 +97,6 @@ func scopeOf(d *kit.Deps) scopeFunc {
 			return scope, err
 		}
 		return d.DeviceGroups.DeviceScopeForUser(ctx, user, d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{}))
-	}
-}
-
-// outsideOf lists the devices of the device layer, deleted ones included,
-// that a limited scope leaves out; nil for a scope without a limit.
-func outsideOf(d *kit.Deps) outsideFunc {
-	return func(ctx context.Context, scope *access.DeviceScope) map[string]bool {
-		if scope.Unlimited() {
-			return nil
-		}
-		out := map[string]bool{}
-		for _, device := range d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true}) {
-			if id := device.Str("id"); id != "" && !scope.Has(id) {
-				out[id] = true
-			}
-		}
-		return out
 	}
 }
 
@@ -256,7 +233,11 @@ func (h *handlers) reportFor(ctx context.Context, user *session.User, typ jsbind
 	filters.Scope = scope
 	if typ.IsString() && typ.Str() == "security" {
 		// only the security report reads the audit log
-		filters.Outside = h.outside(ctx, scope)
+		view, err := h.d.AuditViewOf(ctx, user)
+		if err != nil {
+			return nil, err
+		}
+		filters.Audit = &view
 	}
 	return h.engine.Generate(ctx, typ, filters)
 }

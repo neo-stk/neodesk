@@ -579,6 +579,9 @@ type AuditFilter struct {
 	AlarmType *int
 	Limit     int
 	Offset    int
+	// View is what the reader may see: the reports of its devices, and
+	// those of connections its account made. nil for every report.
+	View *AuditView
 }
 
 // UserGroup represents a named group of operator/user accounts.
@@ -716,13 +719,16 @@ type Database interface {
 
 	// Server events (package audit), kept for audit.RetentionDays
 	AddServerEvents(events []*ServerEvent) error
-	ListServerEvents(action string, limit, offset int) ([]*ServerEvent, error)
-	CountServerEvents(action string) (int64, error)
+	ListServerEvents(view *AuditView, action string, limit, offset int) ([]*ServerEvent, error)
+	CountServerEvents(view *AuditView, action string) (int64, error)
 	PruneServerEvents(cutoff time.Time) (int64, error)
 
 	// ID change
 	ChangePeerID(oldID, newID, reason string) error
 	GetIDChangeHistory(id string) ([]*IDChangeHistory, error)
+	// FormerPeerIDs returns the IDs the devices had before theirs was
+	// changed, over every change.
+	FormerPeerIDs(ids []string) ([]string, error)
 	// IsRenamedPeerID returns true if the given ID was previously used and
 	// changed to a different one (appears as old_id in id_change_history).
 	IsRenamedPeerID(id string) (bool, error)

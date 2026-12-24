@@ -9,10 +9,10 @@ import (
 
 // TestRefsStayOutsideTheChain: an entry about a device keeps the device
 // and its organization in audit_refs by its chain number, from
-// ForDevice, from the context or from the entry itself; the entry's hash
-// is the one it has without them, Verify passes, changing a reference
-// later doesn't break the chain, and retention takes the references of
-// the entries it deletes.
+// ForDevice, from the context or from the entry itself; Verify passes,
+// changing a reference later doesn't break the chain, and retention takes
+// the references of the entries it deletes. The device in the entry itself
+// is covered by its hash (TestTheChainCoversTheDevice).
 func TestRefsStayOutsideTheChain(t *testing.T) {
 	eachChained(t, func(t *testing.T, db *store.DB, l *Log) {
 		ctx := context.Background()
@@ -45,14 +45,15 @@ func TestRefsStayOutsideTheChain(t *testing.T) {
 			t.Errorf("%d rows in audit_refs, want 3 (none for the plain entry)", rows)
 		}
 
-		// each entry's hash is the hash of its own fields, as before
+		// each entry's hash is the hash of its own fields; without a device
+		// it is the one every entry had before there were devices
 		entries, err := Entries(ctx, db, 0, 10)
 		if err != nil || len(entries) != 4 {
 			t.Fatalf("entries %d %v", len(entries), err)
 		}
 		for _, e := range entries {
-			if want := EntryHash(e.Seq, e.ID, e.CreatedAt, e.UserID, e.Action, e.Details, e.IP, e.TargetUserID, e.PrevHash); e.Hash != want {
-				t.Errorf("entry %d: hash %s, the entry's own fields give %s", e.Seq, e.Hash, want)
+			if want := EntryHash(e.Seq, e.ID, e.CreatedAt, e.UserID, e.Action, e.Details, e.IP, e.TargetUserID, e.PrevHash); (e.Hash == want) == (e.Device != nil) {
+				t.Errorf("entry %d (device %v): hash %s, without a device %s", e.Seq, e.Device, e.Hash, want)
 			}
 		}
 		if rep := mustVerify(t, db); !rep.OK || rep.Checked != 4 {
@@ -72,6 +73,33 @@ func TestRefsStayOutsideTheChain(t *testing.T) {
 		_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_refs`).Scan(&rows)
 		if got, _ := RefsOf(ctx, db, 3); rows != 2 || got.DeviceID != "222222222" {
 			t.Errorf("after retention: %d rows, entry 3 %+v", rows, got)
+		}
+	})
+}
+
+// TestRefsOfAnEmptiedLog: the numbers start again after someone emptied
+// the log. An entry is written nevertheless, and what was kept under its
+// number for the entry before is gone.
+func TestRefsOfAnEmptiedLog(t *testing.T) {
+	eachChained(t, func(t *testing.T, db *store.DB, log *Log) {
+		ctx := context.Background()
+		write := func(device string) {
+			t.Helper()
+			if err := log.Write(ForDevice(ctx, device), 0, "test", "", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write("PC-1")
+		write("PC-2")
+		if _, err := db.Exec(ctx, `DELETE FROM audit_log`); err != nil {
+			t.Fatal(err)
+		}
+		write("PC-3")
+		write("")
+		for seq, want := range map[int64]string{1: "PC-3", 2: ""} {
+			if refs, err := RefsOf(ctx, db, seq); err != nil || refs.DeviceID != want {
+				t.Errorf("entry %d is about %q, %v, want %q", seq, refs.DeviceID, err, want)
+			}
 		}
 	})
 }

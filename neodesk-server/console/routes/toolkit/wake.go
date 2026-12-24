@@ -175,7 +175,7 @@ func (h *handlers) logWake(r *http.Request, mac string, dev wake.Device, route w
 	} else {
 		details += " sent from the server (" + route.Reason + ")"
 	}
-	if err := h.d.LogAction(r, "wake_on_lan", details); err != nil {
+	if err := h.d.LogAction(kit.ForDevice(r, dev.ID), "wake_on_lan", details); err != nil {
 		h.log.Error("Wake-on-LAN audit entry:", err.Error())
 	}
 }

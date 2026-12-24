@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
@@ -36,6 +38,11 @@ import (
 //
 // /api/settings/audit stays as the Node console answered it: the newest
 // entries without filters.
+//
+// An account limited to some devices gets only the entries it may read
+// (kit.Deps.AuditView), here as everywhere. For it the counts are of those,
+// and an entry's id is its number among those that match, counted from the
+// oldest, so neither tells how many others there are.
 
 // auditKinds are the kinds the audit log page filters by, each a list of
 // LIKE patterns on the action code in lower case (with ESCAPE '\'). An
@@ -130,10 +137,13 @@ func parseAuditTime(v string, end bool) (time.Time, bool) {
 }
 
 // where is the WHERE clause of the filter on audit_log a joined with
-// users u, with its arguments; "" without filters.
-func (f auditFilter) where(db *store.DB) (string, []any) {
+// users u, for what the view reads, with its arguments; "" without any.
+func (f auditFilter) where(ctx context.Context, db *store.DB, view auditlog.View) (string, []any) {
 	var conds []string
-	var args []any
+	seen, args := view.Where(ctx, db, "a")
+	if seen != "" {
+		conds = append(conds, seen)
+	}
 	like := func(expr, pattern string) string {
 		args = append(args, pattern)
 		return "LOWER(" + expr + `) LIKE ? ESCAPE '\'`
@@ -190,21 +200,37 @@ type auditPage struct {
 	// Entries are the matching entries of the page, newest first, in the
 	// form /api/settings/audit answers them.
 	Entries json.RawMessage `json:"entries"`
-	// Total is how many entries match, All how many the log holds.
+	// Total is how many entries match, All how many the log holds, of
+	// those the account may read.
 	Total int64 `json:"total"`
 	All   int64 `json:"all"`
+	// Limited says that the account is limited to some devices; left out
+	// for one that isn't.
+	Limited bool `json:"limited,omitempty"`
+}
+
+// numbered gives the entries of a limited view numbers of their own for
+// their ids: first for the newest, down to the oldest.
+func numbered(rows []*goapi.Object, view auditlog.View, first int64) {
+	if !view.Limited() {
+		return
+	}
+	for i, row := range rows {
+		row.Set("id", float64(first-int64(i)))
+	}
 }
 
 // searchAudit is a page of the entries that match f, newest first.
-func searchAudit(ctx context.Context, db *store.DB, f auditFilter, limit, offset int) (*auditPage, error) {
-	where, args := f.where(db)
-	page := &auditPage{}
+func searchAudit(ctx context.Context, db *store.DB, view auditlog.View, f auditFilter, limit, offset int) (*auditPage, error) {
+	where, args := f.where(ctx, db, view)
+	page := &auditPage{Limited: view.Limited()}
 	if err := db.QueryRow(ctx, `SELECT COUNT(*)`+auditFrom+where, args...).Scan(&page.Total); err != nil {
 		return nil, fmt.Errorf("count the audit log: %w", err)
 	}
 	page.All = page.Total
 	if f.filtered() {
-		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log`).Scan(&page.All); err != nil {
+		all, allArgs := auditFilter{}.where(ctx, db, view)
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log a`+all, allArgs...).Scan(&page.All); err != nil {
 			return nil, fmt.Errorf("count the audit log: %w", err)
 		}
 	}
@@ -214,6 +240,7 @@ func searchAudit(ctx context.Context, db *store.DB, f auditFilter, limit, offset
 	if err != nil {
 		return nil, fmt.Errorf("read the audit log: %w", err)
 	}
+	numbered(rows, view, page.Total-int64(offset))
 	list := make([]any, len(rows))
 	for i, row := range rows {
 		list[i] = row
@@ -249,12 +276,28 @@ func (g *general) auditSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	limit := queryInt(r, "limit", 50, 1, 500)
 	offset := queryInt(r, "offset", 0, 0, 1<<31-1)
-	page, err := searchAudit(r.Context(), g.d.Store, f, limit, offset)
+	view, ok := g.auditView(w, r)
+	if !ok {
+		return
+	}
+	page, err := searchAudit(r.Context(), g.d.Store, view, f, limit, offset)
 	if err != nil {
 		g.serverError(w, r, "Search audit logs error", err)
 		return
 	}
 	kit.OK(w, r, page)
+}
+
+// auditView is what the account may read of the log. When its devices can't
+// be read it answers 500 with a text that says so, and returns false.
+func (g *general) auditView(w http.ResponseWriter, r *http.Request) (auditlog.View, bool) {
+	view, err := g.d.AuditView(r)
+	if err != nil {
+		g.log.Error("Audit log: which entries the account may read:", err)
+		kit.FailCode(w, r, http.StatusInternalServerError, kit.T(r, "errors.audit_devices_unknown", nil), "audit_devices_unknown")
+		return view, false
+	}
+	return view, true
 }
 
 // queryInt is the whole number of ?name=, def when it is none, held
@@ -281,8 +324,19 @@ func (g *general) auditExport(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	view, ok := g.auditView(w, r)
+	if !ok {
+		return
+	}
 	db := g.d.Store
-	where, args := f.where(db)
+	where, args := f.where(r.Context(), db, view)
+	var left int64
+	if view.Limited() {
+		if err := db.QueryRow(r.Context(), `SELECT COUNT(*)`+auditFrom+where, args...).Scan(&left); err != nil {
+			g.serverError(w, r, "Export audit logs error", err)
+			return
+		}
+	}
 	rows, err := store.Select(r.Context(), db, `SELECT a.id, a.created_at, COALESCE(u.username, ''), `+
 		people.FullNameSQL("u")+`, a.action, COALESCE(a.details, ''), COALESCE(a.ip_address, '')`+auditFrom+where+
 		` ORDER BY a.created_at DESC, a.id DESC`, args...)
@@ -308,6 +362,9 @@ func (g *general) auditExport(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(&id, &at, &username, &fullName, &action, &details, &ip); err != nil {
 			g.log.Error("Export audit logs error:", err)
 			break
+		}
+		if view.Limited() {
+			id, left = left, left-1
 		}
 		when := at.Text()
 		if t, ok := at.Instant(); ok {

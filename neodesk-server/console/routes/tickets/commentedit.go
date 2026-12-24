@@ -99,9 +99,9 @@ func (h *handlers) commentChanged(r *http.Request, t *ticket, c *storedComment, 
 	}
 	details := "Ticket #" + number(t.ID) + ": comment #" + number(c.ID)
 	if action == commentDeleted {
-		h.audit(r, "ticket_comment_deleted", details)
+		h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_comment_deleted", details)
 	} else {
-		h.audit(r, "ticket_comment_edited", details)
+		h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_comment_edited", details)
 	}
 	comment := map[string]any{"id": number(c.ID), "action": action, "internal": internal}
 	for k, v := range extra {

@@ -66,7 +66,7 @@ func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 			h.log.Error("Assign device groups on enrollment approve:", err)
 			unassigned = append(unassigned, "device groups")
 		}
-		h.audit(r, "enrollment_approved", enrollmentApprovalDetails(deviceID, mode, guids))
+		h.audit(kit.ForDevice(r, deviceID), "enrollment_approved", enrollmentApprovalDetails(deviceID, mode, guids))
 	}
 	if len(unassigned) > 0 {
 		kit.JSON(w, r, http.StatusInternalServerError, goapi.NewObject("success", false, "error", unassignedMessage(unassigned), "data", result.Get("data")))
@@ -128,7 +128,7 @@ func (h *handlers) enrollmentReject(w http.ResponseWriter, r *http.Request) {
 				h.log.Error("Revoke the device tokens of a banned device:", err)
 			}
 		}
-		h.audit(r, "enrollment_rejected", details)
+		h.audit(kit.ForDevice(r, deviceID), "enrollment_rejected", details)
 	}
 	kit.JSON(w, r, http.StatusOK, result)
 }
@@ -161,7 +161,7 @@ func (h *handlers) enrollmentClearRejection(w http.ResponseWriter, r *http.Reque
 		if goapi.Truthy(goapi.Dig(result.Get("data"), "unbanned")) {
 			details += " (unbanned)"
 		}
-		h.audit(r, "enrollment_rejection_cleared", details)
+		h.audit(kit.ForDevice(r, deviceID), "enrollment_rejection_cleared", details)
 	}
 	kit.JSON(w, r, http.StatusOK, result)
 }

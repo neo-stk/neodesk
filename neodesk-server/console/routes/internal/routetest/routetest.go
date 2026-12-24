@@ -355,6 +355,9 @@ type Call struct {
 	// Target is the path with its query, as the console sent it.
 	Target string
 	Body   string
+	// Audit is what the console said the caller may read of the audit
+	// log, nil for everything.
+	Audit *db.AuditView
 }
 
 func (c Call) String() string {
@@ -418,6 +421,7 @@ func (a *API) Calls() []string {
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	c := Call{Method: r.Method, Target: r.RequestURI, Body: string(raw)}
+	c.Audit, _ = db.AuditViewFrom(r.Context())
 	a.mu.Lock()
 	a.calls = append(a.calls, c)
 	reply, ok := a.replies[r.Method+" "+r.RequestURI]
