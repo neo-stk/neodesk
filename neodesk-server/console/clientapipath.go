@@ -15,12 +15,13 @@ import (
 // get "https://<host>/client-api" as their API address.
 const ClientAPIPath = "/client-api"
 
-// serveClientAPIPath answers a request under ClientAPIPath with the
-// client API port's handler, the prefix cut from its path. It does
-// nothing and returns false for any other request, and when the console
-// has no client API (API_ENABLED off).
+// serveClientAPIPath answers a request under ClientAPIPath as the client
+// API port does, the prefix cut from its path. It also does so when the
+// console doesn't listen on that port (API_ENABLED off, as in Docker). It
+// does nothing and returns false for any other request, and when there is
+// neither that port nor the server's API in this process.
 func (s *Server) serveClientAPIPath(w http.ResponseWriter, r *http.Request) bool {
-	if s.net.clientAPI == nil {
+	if s.net.pathAPI == nil {
 		return false
 	}
 	target := r.RequestURI
@@ -39,6 +40,6 @@ func (s *Server) serveClientAPIPath(w http.ResponseWriter, r *http.Request) bool
 	clean := *r.URL
 	clean.Path, clean.RawPath, clean.RawQuery, clean.ForceQuery = u.Path, u.RawPath, u.RawQuery, u.ForceQuery
 	inner.URL, inner.RequestURI = &clean, rest
-	s.net.clientAPI.Handler().ServeHTTP(w, inner)
+	s.net.pathAPI.Handler().ServeHTTP(w, inner)
 	return true
 }
