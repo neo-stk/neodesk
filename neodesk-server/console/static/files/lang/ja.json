@@ -7892,6 +7892,17 @@
     "watermark_on": "透かしオン",
     "rules_docs": "録画ルールの仕組み"
   },
+  "service_key": {
+    "title": "バックグラウンドサービス",
+    "waits": "バックグラウンドサービスは承認待ちです。承認されるまで、管理者権限のタスクは待機します。",
+    "changed": "このリクエストは、待機中の別のリクエストに置き換わりました。",
+    "withdraw": "承認を取り消す",
+    "withdraw_effect": "{device} での管理者権限のタスクは、再び承認するまで待機します。",
+    "not_approved": "別のキーが承認待ちになっています。承認する前に確認してください。",
+    "with_device": "管理者権限のタスクを実行するバックグラウンドサービスも承認されます。",
+    "several_wait_one": "{count} 台の Mac のバックグラウンドサービスが承認待ちです。",
+    "several_wait_other": "{count} 台の Mac のバックグラウンドサービスが承認待ちです。"
+  },
   "registrations": {
     "allow_again": "再度許可",
     "allow_again_done": "{name} は再び参加をリクエストできます。",

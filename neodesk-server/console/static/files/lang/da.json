@@ -7898,6 +7898,17 @@
     "watermark_on": "Vandmærke til",
     "rules_docs": "Sådan virker optagelsesregler"
   },
+  "service_key": {
+    "title": "Baggrundstjeneste",
+    "waits": "Baggrundstjenesten venter på godkendelse. Indtil da venter opgaver med administratorrettigheder.",
+    "changed": "Denne anmodning erstattede en anden, der ventede.",
+    "withdraw": "Træk godkendelsen tilbage",
+    "withdraw_effect": "Opgaver med administratorrettigheder på {device} venter derefter, indtil du godkender den igen.",
+    "not_approved": "Nu venter en anden nøgle. Tjek den, før du godkender den.",
+    "with_device": "Det godkender også dens baggrundstjeneste, som kører opgaver med administratorrettigheder.",
+    "several_wait_one": "Baggrundstjenesten på {count} Mac venter på godkendelse.",
+    "several_wait_other": "Baggrundstjenesterne på {count} Mac-computere venter på godkendelse."
+  },
   "registrations": {
     "allow_again": "Tillad igen",
     "allow_again_done": "{name} kan anmode om tilmelding igen.",

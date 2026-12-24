@@ -7968,6 +7968,17 @@
     "watermark_on": "Znak wodny włączony",
     "rules_docs": "Jak działają reguły nagrywania"
   },
+  "service_key": {
+    "title": "Usługa w tle",
+    "waits": "Usługa w tle czeka na zatwierdzenie. Do tego czasu zadania z uprawnieniami administratora czekają.",
+    "changed": "To żądanie zastąpiło inne, które czekało.",
+    "withdraw": "Cofnij zatwierdzenie",
+    "withdraw_effect": "Zadania z uprawnieniami administratora na {device} będą wtedy czekać, aż ponownie ją zatwierdzisz.",
+    "not_approved": "Teraz czeka inny klucz. Sprawdź go, zanim go zatwierdzisz.",
+    "with_device": "Zatwierdza to także usługę w tle, która wykonuje zadania z uprawnieniami administratora.",
+    "several_wait_one": "Usługa w tle na {count} Macu czeka na zatwierdzenie.",
+    "several_wait_other": "Usługi w tle na {count} Macach czekają na zatwierdzenie."
+  },
   "registrations": {
     "allow_again": "Zezwól ponownie",
     "allow_again_done": "{name} może ponownie poprosić o dołączenie.",

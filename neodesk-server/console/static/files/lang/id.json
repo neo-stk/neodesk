@@ -7898,6 +7898,17 @@
     "watermark_on": "Tanda air aktif",
     "rules_docs": "Cara kerja aturan perekaman"
   },
+  "service_key": {
+    "title": "Layanan latar belakang",
+    "waits": "Layanan latar belakang menunggu persetujuan. Sampai saat itu, tugas dengan hak administrator menunggu.",
+    "changed": "Permintaan ini menggantikan permintaan lain yang sedang menunggu.",
+    "withdraw": "Tarik kembali persetujuan",
+    "withdraw_effect": "Tugas dengan hak administrator di {device} lalu menunggu sampai Anda menyetujuinya lagi.",
+    "not_approved": "Sekarang ada kunci lain yang menunggu. Periksa sebelum menyetujuinya.",
+    "with_device": "Ini juga menyetujui layanan latar belakangnya, yang menjalankan tugas dengan hak administrator.",
+    "several_wait_one": "Layanan latar belakang {count} Mac menunggu persetujuan.",
+    "several_wait_other": "Layanan latar belakang {count} Mac menunggu persetujuan."
+  },
   "registrations": {
     "allow_again": "Izinkan lagi",
     "allow_again_done": "{name} dapat meminta bergabung lagi.",

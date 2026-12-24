@@ -7898,6 +7898,17 @@
     "watermark_on": "Filigran açık",
     "rules_docs": "Kayıt kuralları nasıl çalışır?"
   },
+  "service_key": {
+    "title": "Arka plan hizmeti",
+    "waits": "Arka plan hizmeti onay bekliyor. O zamana kadar yönetici hakları gerektiren görevler bekler.",
+    "changed": "Bu istek, bekleyen başka bir isteğin yerini aldı.",
+    "withdraw": "Onayı geri al",
+    "withdraw_effect": "{device} üzerindeki yönetici hakları gerektiren görevler, siz yeniden onaylayana kadar bekler.",
+    "not_approved": "Şimdi başka bir anahtar bekliyor. Onaylamadan önce kontrol edin.",
+    "with_device": "Bu, görevleri yönetici haklarıyla çalıştıran arka plan hizmetini de onaylar.",
+    "several_wait_one": "{count} Mac'in arka plan hizmeti onay bekliyor.",
+    "several_wait_other": "{count} Mac'in arka plan hizmetleri onay bekliyor."
+  },
   "registrations": {
     "allow_again": "Yeniden izin ver",
     "allow_again_done": "{name} yeniden katılmak isteyebilir.",

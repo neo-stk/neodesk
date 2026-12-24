@@ -7898,6 +7898,17 @@
     "watermark_on": "Vattenstämpel på",
     "rules_docs": "Så fungerar inspelningsregler"
   },
+  "service_key": {
+    "title": "Bakgrundstjänst",
+    "waits": "Bakgrundstjänsten väntar på godkännande. Tills dess väntar uppgifter med administratörsrättigheter.",
+    "changed": "Den här begäran ersatte en annan som väntade.",
+    "withdraw": "Ta tillbaka godkännandet",
+    "withdraw_effect": "Uppgifter med administratörsrättigheter på {device} väntar sedan tills du godkänner den igen.",
+    "not_approved": "Nu väntar en annan nyckel. Kontrollera den innan du godkänner den.",
+    "with_device": "Det här godkänner även bakgrundstjänsten, som kör uppgifter med administratörsrättigheter.",
+    "several_wait_one": "Bakgrundstjänsten på {count} Mac väntar på godkännande.",
+    "several_wait_other": "Bakgrundstjänsterna på {count} Mac-datorer väntar på godkännande."
+  },
   "registrations": {
     "allow_again": "Tillåt igen",
     "allow_again_done": "{name} kan be om att ansluta igen.",

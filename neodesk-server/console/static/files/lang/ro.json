@@ -7936,6 +7936,17 @@
     "watermark_on": "Filigran activat",
     "rules_docs": "Cum funcționează regulile de înregistrare"
   },
+  "service_key": {
+    "title": "Serviciu în fundal",
+    "waits": "Serviciul în fundal așteaptă aprobarea. Până atunci, sarcinile cu drepturi de administrator așteaptă.",
+    "changed": "Această cerere a înlocuit alta care aștepta.",
+    "withdraw": "Retrage aprobarea",
+    "withdraw_effect": "Sarcinile cu drepturi de administrator de pe {device} vor aștepta apoi până îl aprobi din nou.",
+    "not_approved": "Acum așteaptă altă cheie. Verific-o înainte de a o aproba.",
+    "with_device": "Aceasta aprobă și serviciul său în fundal, care rulează sarcini cu drepturi de administrator.",
+    "several_wait_one": "Serviciul în fundal al {count} Mac așteaptă aprobarea.",
+    "several_wait_other": "Serviciile în fundal ale {count} Mac-uri așteaptă aprobarea."
+  },
   "registrations": {
     "allow_again": "Permiteți din nou",
     "allow_again_done": "{name} poate cere din nou să se alăture.",

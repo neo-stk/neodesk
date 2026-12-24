@@ -7898,6 +7898,17 @@
     "watermark_on": "Vesileima päällä",
     "rules_docs": "Näin tallennussäännöt toimivat"
   },
+  "service_key": {
+    "title": "Taustapalvelu",
+    "waits": "Taustapalvelu odottaa hyväksyntää. Siihen asti järjestelmänvalvojan oikeuksia vaativat tehtävät odottavat.",
+    "changed": "Tämä pyyntö korvasi toisen, joka odotti.",
+    "withdraw": "Peru hyväksyntä",
+    "withdraw_effect": "Järjestelmänvalvojan oikeuksia vaativat tehtävät laitteella {device} odottavat sitten, kunnes hyväksyt sen uudelleen.",
+    "not_approved": "Nyt odottaa toinen avain. Tarkista se ennen hyväksymistä.",
+    "with_device": "Tämä hyväksyy myös sen taustapalvelun, joka suorittaa tehtäviä järjestelmänvalvojan oikeuksin.",
+    "several_wait_one": "{count} Macin taustapalvelu odottaa hyväksyntää.",
+    "several_wait_other": "{count} Macin taustapalvelut odottavat hyväksyntää."
+  },
   "registrations": {
     "allow_again": "Salli uudelleen",
     "allow_again_done": "{name} voi pyytää liittyä uudelleen.",

@@ -7892,6 +7892,17 @@
     "watermark_on": "Filigrana attiva",
     "rules_docs": "Come funzionano le regole di registrazione"
   },
+  "service_key": {
+    "title": "Servizio in background",
+    "waits": "Il servizio in background attende l'approvazione. Fino ad allora le attività con diritti di amministratore restano in attesa.",
+    "changed": "Questa richiesta ne ha sostituita un'altra in attesa.",
+    "withdraw": "Ritira l'approvazione",
+    "withdraw_effect": "Le attività con diritti di amministratore su {device} restano poi in attesa finché non lo approvi di nuovo.",
+    "not_approved": "Ora è in attesa un'altra chiave. Controllala prima di approvarla.",
+    "with_device": "Approva anche il suo servizio in background, che esegue le attività con diritti di amministratore.",
+    "several_wait_one": "Il servizio in background di {count} Mac attende l'approvazione.",
+    "several_wait_other": "I servizi in background di {count} Mac attendono l'approvazione."
+  },
   "registrations": {
     "allow_again": "Consenti di nuovo",
     "allow_again_done": "{name} può chiedere di nuovo di unirsi.",

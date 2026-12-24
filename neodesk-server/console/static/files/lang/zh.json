@@ -7892,6 +7892,17 @@
     "watermark_on": "水印开启",
     "rules_docs": "录制规则如何生效"
   },
+  "service_key": {
+    "title": "后台服务",
+    "waits": "后台服务正在等待批准。在此之前，需要管理员权限的任务会一直等待。",
+    "changed": "此请求替换了另一个正在等待的请求。",
+    "withdraw": "收回批准",
+    "withdraw_effect": "之后，{device} 上需要管理员权限的任务会等待，直到你再次批准。",
+    "not_approved": "现在等待的是另一个密钥。批准前请先核对。",
+    "with_device": "这也会批准其后台服务，该服务以管理员权限运行任务。",
+    "several_wait_one": "{count} 台 Mac 的后台服务正在等待批准。",
+    "several_wait_other": "{count} 台 Mac 的后台服务正在等待批准。"
+  },
   "registrations": {
     "allow_again": "重新允许",
     "allow_again_done": "{name} 可以再次请求加入。",

@@ -7892,6 +7892,17 @@
     "watermark_on": "Watermerk aan",
     "rules_docs": "Zo werken opnameregels"
   },
+  "service_key": {
+    "title": "Achtergronddienst",
+    "waits": "De achtergronddienst wacht op goedkeuring. Tot die tijd wachten taken met beheerdersrechten.",
+    "changed": "Dit verzoek heeft een ander wachtend verzoek vervangen.",
+    "withdraw": "Goedkeuring intrekken",
+    "withdraw_effect": "Taken met beheerdersrechten op {device} wachten dan tot je de dienst weer goedkeurt.",
+    "not_approved": "Er wacht nu een andere sleutel. Controleer die voordat je hem goedkeurt.",
+    "with_device": "Dit keurt ook de achtergronddienst goed, die taken met beheerdersrechten uitvoert.",
+    "several_wait_one": "De achtergronddienst van {count} Mac wacht op goedkeuring.",
+    "several_wait_other": "De achtergronddiensten van {count} Macs wachten op goedkeuring."
+  },
   "registrations": {
     "allow_again": "Weer toestaan",
     "allow_again_done": "{name} kan zich opnieuw aanmelden.",

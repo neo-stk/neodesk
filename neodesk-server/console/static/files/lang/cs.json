@@ -7930,6 +7930,17 @@
     "watermark_on": "Vodoznak zapnutý",
     "rules_docs": "Jak fungují pravidla nahrávání"
   },
+  "service_key": {
+    "title": "Služba na pozadí",
+    "waits": "Služba na pozadí čeká na schválení. Do té doby čekají úlohy s právy správce.",
+    "changed": "Tato žádost nahradila jinou, která čekala.",
+    "withdraw": "Odvolat schválení",
+    "withdraw_effect": "Úlohy s právy správce na {device} pak čekají, dokud ji znovu neschválíte.",
+    "not_approved": "Mezitím čeká jiný klíč. Než ho schválíte, zkontrolujte ho.",
+    "with_device": "Schválí se tím i služba na pozadí, která spouští úlohy s právy správce.",
+    "several_wait_one": "Služba na pozadí {count} Macu čeká na schválení.",
+    "several_wait_other": "Služby na pozadí {count} Maců čekají na schválení."
+  },
   "registrations": {
     "allow_again": "Znovu povolit",
     "allow_again_done": "{name} může znovu požádat o připojení.",

@@ -7892,6 +7892,17 @@
     "watermark_on": "Marca de agua activada",
     "rules_docs": "Cómo funcionan las reglas de grabación"
   },
+  "service_key": {
+    "title": "Servicio en segundo plano",
+    "waits": "El servicio en segundo plano espera aprobación. Hasta entonces, las tareas con derechos de administrador esperan.",
+    "changed": "Esta solicitud ha sustituido a otra que estaba esperando.",
+    "withdraw": "Retirar la aprobación",
+    "withdraw_effect": "Las tareas con derechos de administrador en {device} esperarán hasta que lo apruebes de nuevo.",
+    "not_approved": "Ahora hay otra clave esperando. Compruébala antes de aprobarla.",
+    "with_device": "Esto también aprueba su servicio en segundo plano, que ejecuta tareas con derechos de administrador.",
+    "several_wait_one": "El servicio en segundo plano de {count} Mac espera aprobación.",
+    "several_wait_other": "Los servicios en segundo plano de {count} Mac esperan aprobación."
+  },
   "registrations": {
     "allow_again": "Volver a permitir",
     "allow_again_done": "{name} puede volver a pedir unirse.",
