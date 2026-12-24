@@ -491,7 +491,13 @@ function startTerminalTunnel(ws, protocol) {
     var begin = function () {
         var cols = 120, rows = 40;
         if (process.platform === 'win32') {
-            if (!spawnWinTerminal(ws, protocol, cols, rows)) return;
+            try {
+                if (!spawnWinTerminal(ws, protocol, cols, rows)) return;
+            } catch (ex) {
+                ws.write(ctrlMsg('console', { msg: ex.toString(), msgid: 2 }));
+                ws.end();
+                return;
+            }
         } else {
             try {
                 var term = childProcess.execFile('/bin/sh', ['sh'], { type: childProcess.SpawnTypes.TERM });
