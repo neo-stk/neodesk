@@ -135,6 +135,60 @@ describe('mesh stream parser', () => {
 		expect(v.canvas.width).toBe(1280);
 	});
 
+	/** Tiles whose pictures decode when the test says so; the ones drawn, by x */
+	function tiles(v: ReturnType<typeof viewer>) {
+		const decode: { ok: () => void; bad: () => void }[] = [];
+		const drawn: number[] = [];
+		vi.stubGlobal(
+			'createImageBitmap',
+			() =>
+				new Promise((resolve, reject) => {
+					decode.push({ ok: () => resolve({}), bad: () => reject(new Error('no picture')) });
+				})
+		);
+		v.ctx = { drawImage: (_: unknown, x: number) => drawn.push(x) } as unknown as CanvasRenderingContext2D;
+		const send = (x: number) => v._onBinary(new Uint8Array([0, 3, 0, 9, 0, x, 0, 0, 1]).buffer);
+		return { decode, drawn, send, settle: () => vi.advanceTimersByTimeAsync(0) };
+	}
+
+	test('the screen size sent again keeps the picture and the tiles after it', async () => {
+		const v = viewer();
+		const { decode, drawn, send, settle } = tiles(v);
+		v._onBinary(screenPacket(1280, 720).buffer);
+		send(1);
+		const cleared = vi.spyOn(v.canvas, 'width', 'set');
+		v._onBinary(screenPacket(1280, 720).buffer);
+		send(2);
+		for (const d of decode) d.ok();
+		await settle();
+		expect(cleared).not.toHaveBeenCalled();
+		expect(drawn).toEqual([1, 2]);
+	});
+
+	test('a new screen size drops the tiles of the old one', async () => {
+		const v = viewer();
+		const { decode, drawn, send, settle } = tiles(v);
+		v._onBinary(screenPacket(1280, 720).buffer);
+		send(1);
+		v._onBinary(screenPacket(1920, 1080).buffer);
+		send(2);
+		for (const d of decode) d.ok();
+		await settle();
+		expect(drawn).toEqual([2]);
+	});
+
+	test('a tile that is no picture does not hold up the ones after it', async () => {
+		const v = viewer();
+		const { decode, drawn, send, settle } = tiles(v);
+		v._onBinary(screenPacket(1280, 720).buffer);
+		send(1);
+		send(2);
+		decode[0]?.bad();
+		decode[1]?.ok();
+		await settle();
+		expect(drawn).toEqual([2]);
+	});
+
 	test('gives up on a stream that is mostly junk, without freezing the tab', () => {
 		const v = viewer();
 		const ended: unknown[] = [];

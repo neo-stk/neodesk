@@ -60,7 +60,8 @@ export interface NeoViewerStats {
 /** A decoded tile waiting for the tiles before it */
 interface PendingTile {
 	seq: number;
-	img: ImageBitmap;
+	/** null: no picture, the turn passes to the next tile */
+	img: ImageBitmap | null;
 	x: number;
 	y: number;
 }
@@ -84,7 +85,8 @@ export class NeoViewer {
 	_tilesPending: PendingTile[];
 	_tilesDrawn: number;
 	_tilesReceived: number;
-	_killDraw: number;
+	/** Counts the screen sizes: tiles of an earlier one are not drawn */
+	_screenEpoch: number;
 	_imageType: number;
 	_compression: number;
 	_scaling: number;
@@ -116,7 +118,7 @@ export class NeoViewer {
 		this._tilesPending = [];
 		this._tilesDrawn = 0;
 		this._tilesReceived = 0;
-		this._killDraw = 0;
+		this._screenEpoch = 0;
 		this._imageType = 1;
 		this._compression = 50;
 		this._scaling = 1024;
@@ -332,14 +334,18 @@ export class NeoViewer {
 
 	_setScreenSize(w: number, h: number): void {
 		if (w <= 0 || h <= 0) return;
-		this._screenW = w;
-		this._screenH = h;
-		this.canvas.width = w;
-		this.canvas.height = h;
-		this._tilesPending = [];
-		this._tilesDrawn = 0;
-		this._tilesReceived = 0;
-		this._killDraw = 0;
+		// An agent sends its size more than once; setting the canvas's size
+		// again would clear the picture
+		if (w !== this._screenW || h !== this._screenH) {
+			this._screenW = w;
+			this._screenH = h;
+			this.canvas.width = w;
+			this.canvas.height = h;
+			this._tilesPending = [];
+			this._tilesDrawn = 0;
+			this._tilesReceived = 0;
+			this._screenEpoch++;
+		}
 		this._sendCompression();
 		this._sendUnpause();
 		this._sendRemoteInputLockQuery();
@@ -348,22 +354,27 @@ export class NeoViewer {
 
 	_drawTile(jpegBytes: Uint8Array<ArrayBuffer>, x: number, y: number): void {
 		const seq = ++this._tilesReceived;
+		const epoch = this._screenEpoch;
+		const decoded = (img: ImageBitmap | null) => {
+			if (epoch !== this._screenEpoch) return;
+			this._tilesPending.push({ seq: seq, img: img, x: x, y: y });
+			this._drainTiles();
+		};
 		const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
-		createImageBitmap(blob)
-			.then((img) => {
-				this._tilesPending.push({ seq: seq, img: img, x: x, y: y });
-				this._drainTiles();
-			})
-			.catch(() => {
-				/* skip bad tile */
-			});
+		createImageBitmap(blob).then(decoded, () => decoded(null));
 	}
 
+	/** Draws the decoded tiles in the order they came in */
 	_drainTiles(): void {
-		while (this._tilesPending.length > 0) {
-			const next = this._tilesPending[0];
-			if (!next || next.seq !== this._tilesDrawn + 1) break;
-			this._tilesPending.shift();
+		for (;;) {
+			const at = this._tilesPending.findIndex((tile) => tile.seq === this._tilesDrawn + 1);
+			const next = this._tilesPending[at];
+			if (!next) break;
+			this._tilesPending.splice(at, 1);
+			if (!next.img) {
+				this._tilesDrawn++;
+				continue;
+			}
 			// Without a 2D context the draw fails and the tiles after it wait
 			if (!this.ctx) return;
 			this.ctx.drawImage(next.img, next.x, next.y);
