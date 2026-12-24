@@ -4033,6 +4033,10 @@
       "sessions_loading": "Verbindungssitzungen werden geladen…",
       "sessions_transport_punch": "Direkt / Punch",
       "sessions_transport_relay": "Relay",
+      "stalled_missing": "Der Computer ist online, aber es kommt keine Meldung an. Er erreicht den ID-Server, aber nicht die API des Servers. Prüfe den API-Server in seinen Einstellungen und ob eine Firewall diese Adresse blockiert.",
+      "stalled_rejected": "Der Computer ist online, aber der Server kann seine Meldungen nicht öffnen. Das passiert, wenn er auf einen älteren Stand zurückgesetzt wurde, etwa aus einem Abbild. Lösche das Gerät hier und lass es neu beitreten.",
+      "stalled_title": "Keine Meldungen seit {when}",
+      "stalled_unsealed": "Der Computer ist online, aber die App darauf hat den Schlüssel dieses Servers nicht bekommen und meldet nur, dass er an ist. Prüfe, ob ein Proxy vor dem Server /api/telemetry/key durchlässt, und starte NeoDesk auf dem Computer neu.",
       "status_tier": "Statusstufe",
       "support_limits": "Verwaltungsfunktionen",
       "support_limits_label": "Nicht verfügbar",
@@ -4765,6 +4769,11 @@
        "todo": "Aktualisiere NeoDesk auf {name} und verbinde dich dann neu.",
        "what": "NeoDesk auf {name} ist für diesen Server zu alt.",
        "why": "Dieser Server lässt für Sitzungen nur die neuere Verschlüsselung zu, und die Version auf dem Computer kennt nur die alte."
+      },
+      "device_needs_neodesk": {
+       "todo": "Installiere die aktuelle NeoDesk-App auf {name} und verbinde dich dann neu.",
+       "what": "{name} braucht eine aktuelle NeoDesk-App.",
+       "why": "Dieser Server lässt nur Sitzungen zu, die auch vor Quantencomputern geschützt sind. Ältere NeoDesk-Apps und RustDesk können das nicht."
       },
       "device_not_allowed": {
        "todo": "Bitte jemanden an {name}, unter Einstellungen, Sicherheit ein Passwort zu setzen oder Verbindungen zu erlauben.",
@@ -10012,7 +10021,7 @@
        "col_seen": "Zuletzt gesehen",
        "col_version": "Schlüsselaustausch",
        "effect": "Gilt ab der nächsten Verbindung. Offene Sitzungen bleiben.",
-       "min_help": "Apps, die nur ältere Versionen kennen, können sich nicht mit diesem Server verbinden, und der Browser und die NeoDesk-Apps lehnen Sitzungen mit ihnen ab.",
+       "min_help": "Der Browser und die NeoDesk-Apps lehnen Sitzungen mit Apps ab, die nur ältere Versionen kennen. Der Server weist solche Apps auf seiner verschlüsselten Verbindung ab, aber nicht auf einer ohne Verschlüsselung.",
        "min_label": "Älteste erlaubte Version",
        "note": "Die älteste Art, die Verschlüsselung einer Sitzung einzurichten, die Apps noch nutzen dürfen. Ab Version 1 hat jede Richtung einer Sitzung ihren eigenen Schlüssel.",
        "old_count": "Geräte, die sich zuletzt mit einer Version älter als {version} verbunden haben: {count}.",
@@ -10021,6 +10030,8 @@
        "v0_desc": "Auch Apps von vor Version 1, etwa NeoDesk Desktop 1.6.0-rc.3 und RustDesk vor 1.5.0.",
        "v0_title": "Version 0, jede App",
        "v1_desc": "Ein Schlüssel für jede Richtung einer Sitzung. Aktuelle NeoDesk-Apps und RustDesk ab 1.5.0 haben ihn.",
+       "v2_back": "Bevor du zu einer älteren Serverversion zurückgehst, stelle hier Version 1 ein und warte, bis sich deine Computer gemeldet haben. Sonst lehnen sie Sitzungen über den älteren Server ab.",
+       "v2_desc": "Schützt aufgezeichnete Sitzungen auch vor künftigen Quantencomputern. Nötig ist NeoDesk Desktop {desktop} oder NeoDesk Companion {companion}, oder neuer. RustDesk hat ihn nicht.",
        "version_title": "Version {version}"
       },
       "language": "Sprache",
@@ -17390,6 +17401,10 @@
       "sessions_loading": "Verbindungssitzungen werden geladen…",
       "sessions_transport_punch": "Direkt / Punch",
       "sessions_transport_relay": "Relay",
+      "stalled_missing": "Der Computer ist online, aber es kommt keine Meldung an. Er erreicht den ID-Server, aber nicht die API des Servers. Prüfe den API-Server in seinen Einstellungen und ob eine Firewall diese Adresse blockiert.",
+      "stalled_rejected": "Der Computer ist online, aber der Server kann seine Meldungen nicht öffnen. Das passiert, wenn er auf einen älteren Stand zurückgesetzt wurde, etwa aus einem Abbild. Lösche das Gerät hier und lass es neu beitreten.",
+      "stalled_title": "Keine Meldungen seit {when}",
+      "stalled_unsealed": "Der Computer ist online, aber die App darauf hat den Schlüssel dieses Servers nicht bekommen und meldet nur, dass er an ist. Prüfe, ob ein Proxy vor dem Server /api/telemetry/key durchlässt, und starte NeoDesk auf dem Computer neu.",
       "status_tier": "Statusstufe",
       "support_limits": "Verwaltungsfunktionen",
       "support_limits_label": "Nicht verfügbar",
@@ -18122,6 +18137,11 @@
        "todo": "Aktualisiere NeoDesk auf {name} und verbinde dich dann neu.",
        "what": "NeoDesk auf {name} ist für diesen Server zu alt.",
        "why": "Dieser Server lässt für Sitzungen nur die neuere Verschlüsselung zu, und die Version auf dem Computer kennt nur die alte."
+      },
+      "device_needs_neodesk": {
+       "todo": "Installiere die aktuelle NeoDesk-App auf {name} und verbinde dich dann neu.",
+       "what": "{name} braucht eine aktuelle NeoDesk-App.",
+       "why": "Dieser Server lässt nur Sitzungen zu, die auch vor Quantencomputern geschützt sind. Ältere NeoDesk-Apps und RustDesk können das nicht."
       },
       "device_not_allowed": {
        "todo": "Bitte jemanden an {name}, unter Einstellungen, Sicherheit ein Passwort zu setzen oder Verbindungen zu erlauben.",
@@ -23369,7 +23389,7 @@
        "col_seen": "Zuletzt gesehen",
        "col_version": "Schlüsselaustausch",
        "effect": "Gilt ab der nächsten Verbindung. Offene Sitzungen bleiben.",
-       "min_help": "Apps, die nur ältere Versionen kennen, können sich nicht mit diesem Server verbinden, und der Browser und die NeoDesk-Apps lehnen Sitzungen mit ihnen ab.",
+       "min_help": "Der Browser und die NeoDesk-Apps lehnen Sitzungen mit Apps ab, die nur ältere Versionen kennen. Der Server weist solche Apps auf seiner verschlüsselten Verbindung ab, aber nicht auf einer ohne Verschlüsselung.",
        "min_label": "Älteste erlaubte Version",
        "note": "Die älteste Art, die Verschlüsselung einer Sitzung einzurichten, die Apps noch nutzen dürfen. Ab Version 1 hat jede Richtung einer Sitzung ihren eigenen Schlüssel.",
        "old_count": "Geräte, die sich zuletzt mit einer Version älter als {version} verbunden haben: {count}.",
@@ -23378,6 +23398,8 @@
        "v0_desc": "Auch Apps von vor Version 1, etwa NeoDesk Desktop 1.6.0-rc.3 und RustDesk vor 1.5.0.",
        "v0_title": "Version 0, jede App",
        "v1_desc": "Ein Schlüssel für jede Richtung einer Sitzung. Aktuelle NeoDesk-Apps und RustDesk ab 1.5.0 haben ihn.",
+       "v2_back": "Bevor du zu einer älteren Serverversion zurückgehst, stelle hier Version 1 ein und warte, bis sich deine Computer gemeldet haben. Sonst lehnen sie Sitzungen über den älteren Server ab.",
+       "v2_desc": "Schützt aufgezeichnete Sitzungen auch vor künftigen Quantencomputern. Nötig ist NeoDesk Desktop {desktop} oder NeoDesk Companion {companion}, oder neuer. RustDesk hat ihn nicht.",
        "version_title": "Version {version}"
       },
       "language": "Sprache",
