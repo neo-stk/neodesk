@@ -4,27 +4,33 @@
 		"firefox": 6
 	},
 	"a11y-focus-obscured.spec.ts": {
-		"chromium": 50,
+		"chromium": 46,
 		"firefox": 52
 	},
 	"a11y-forced-colors.spec.ts": {
-		"chromium": 5,
+		"chromium": 4,
 		"firefox": 10
 	},
 	"a11y-options.spec.ts": {
-		"chromium": 42,
+		"chromium": 35,
 		"firefox": 50
 	},
+	"a11y-probe.spec.ts": {
+		"chromium": 0
+	},
 	"a11y-routes.spec.ts": {
-		"chromium": 529,
+		"chromium": 324,
 		"firefox": 740
 	},
 	"a11y-structure.spec.ts": {
-		"chromium": 25,
+		"chromium": 29,
 		"firefox": 38
 	},
+	"a11y-sweep.spec.ts": {
+		"chromium": 0
+	},
 	"a11y-tasks.spec.ts": {
-		"chromium": 18,
+		"chromium": 15,
 		"firefox": 26
 	},
 	"account.spec.ts": {
@@ -32,7 +38,7 @@
 		"firefox": 14
 	},
 	"alert-recipients.spec.ts": {
-		"chromium": 36
+		"chromium": 24
 	},
 	"alignment.spec.ts": {
 		"chromium": 2,
@@ -43,7 +49,7 @@
 		"firefox": 7
 	},
 	"areas.spec.ts": {
-		"chromium": 3,
+		"chromium": 2,
 		"firefox": 10
 	},
 	"audit-filters.spec.ts": {
@@ -51,7 +57,7 @@
 		"firefox": 4
 	},
 	"automation-ack-focus.spec.ts": {
-		"chromium": 21,
+		"chromium": 41,
 		"firefox": 12
 	},
 	"automation-long-names.spec.ts": {
@@ -59,39 +65,42 @@
 		"firefox": 2
 	},
 	"backups-nightly.spec.ts": {
-		"chromium": 5,
+		"chromium": 6,
 		"firefox": 6
 	},
 	"canvas.spec.ts": {
-		"chromium": 50,
+		"chromium": 30,
 		"firefox": 74
 	},
+	"chat.spec.ts": {
+		"chromium": 0
+	},
 	"clients.spec.ts": {
-		"chromium": 80,
+		"chromium": 86,
 		"firefox": 118
 	},
 	"device-response.spec.ts": {
-		"chromium": 16,
+		"chromium": 17,
 		"firefox": 23
 	},
 	"devices-add.spec.ts": {
-		"chromium": 8,
+		"chromium": 4,
 		"firefox": 14
 	},
 	"devices-area-cdap.spec.ts": {
-		"chromium": 29,
+		"chromium": 30,
 		"firefox": 44
 	},
 	"devices-area.spec.ts": {
-		"chromium": 90,
+		"chromium": 67,
 		"firefox": 137
 	},
 	"devices.spec.ts": {
-		"chromium": 46,
+		"chromium": 34,
 		"firefox": 86
 	},
 	"displays.spec.ts": {
-		"chromium": 61,
+		"chromium": 71,
 		"firefox": 104
 	},
 	"fleet-long-names.spec.ts": {
@@ -111,7 +120,7 @@
 		"firefox": 1
 	},
 	"narrow-widths.spec.ts": {
-		"chromium": 14,
+		"chromium": 18,
 		"firefox": 24
 	},
 	"onboard-guide.spec.ts": {
@@ -119,15 +128,15 @@
 		"firefox": 10
 	},
 	"people.spec.ts": {
-		"chromium": 91,
+		"chromium": 88,
 		"firefox": 187
 	},
 	"permissions.spec.ts": {
-		"chromium": 10,
+		"chromium": 8,
 		"firefox": 19
 	},
 	"policies-consent.spec.ts": {
-		"chromium": 6,
+		"chromium": 7,
 		"firefox": 11
 	},
 	"public.spec.ts": {
@@ -135,11 +144,11 @@
 		"firefox": 29
 	},
 	"remote.spec.ts": {
-		"chromium": 121,
+		"chromium": 118,
 		"firefox": 192
 	},
 	"report-schedule.spec.ts": {
-		"chromium": 3,
+		"chromium": 5,
 		"firefox": 10
 	},
 	"resource-control.spec.ts": {
@@ -147,7 +156,7 @@
 		"firefox": 14
 	},
 	"rules.spec.ts": {
-		"chromium": 53,
+		"chromium": 76,
 		"firefox": 105
 	},
 	"search-settings.spec.ts": {
@@ -155,11 +164,11 @@
 		"firefox": 18
 	},
 	"security.spec.ts": {
-		"chromium": 1,
+		"chromium": 2,
 		"firefox": 4
 	},
 	"server-billing.spec.ts": {
-		"chromium": 22,
+		"chromium": 21,
 		"firefox": 43
 	},
 	"server-management.spec.ts": {
@@ -171,31 +180,34 @@
 		"firefox": 33
 	},
 	"sessions.spec.ts": {
-		"chromium": 4,
+		"chromium": 3,
 		"firefox": 9
 	},
 	"settings-appearance.spec.ts": {
-		"chromium": 7,
+		"chromium": 9,
 		"firefox": 15
 	},
 	"settings-b.spec.ts": {
-		"chromium": 50,
+		"chromium": 72,
 		"firefox": 101
 	},
 	"settings-index.spec.ts": {
-		"chromium": 19,
+		"chromium": 21,
 		"firefox": 33
 	},
 	"settings.spec.ts": {
-		"chromium": 68,
+		"chromium": 60,
 		"firefox": 121
+	},
+	"setup-guide.spec.ts": {
+		"chromium": 0
 	},
 	"small-screen-layout.spec.ts": {
 		"chromium": 57,
 		"firefox": 96
 	},
 	"small-screens.spec.ts": {
-		"chromium": 70,
+		"chromium": 69,
 		"firefox": 118
 	},
 	"smoke.spec.ts": {
@@ -203,7 +215,7 @@
 		"firefox": 12
 	},
 	"support.spec.ts": {
-		"chromium": 57,
+		"chromium": 81,
 		"firefox": 105
 	},
 	"task-sound.spec.ts": {
@@ -211,7 +223,7 @@
 		"firefox": 2
 	},
 	"technician.spec.ts": {
-		"chromium": 44,
+		"chromium": 53,
 		"firefox": 78
 	},
 	"ticket-sheet-long-title.spec.ts": {
@@ -219,31 +231,31 @@
 		"firefox": 1
 	},
 	"topbar.spec.ts": {
-		"chromium": 5,
+		"chromium": 6,
 		"firefox": 10
 	},
 	"viewer-browsers.spec.ts": {
-		"chromium": 13,
-		"firefox": 16
+		"chromium": 12,
+		"firefox": 15
 	},
 	"viewer-clipboard-http.spec.ts": {
-		"chromium": 32,
-		"firefox": 37
+		"chromium": 33,
+		"firefox": 43
 	},
 	"viewer-clipboard.spec.ts": {
 		"chromium": 24,
-		"firefox": 21
+		"firefox": 20
 	},
 	"viewer-console.spec.ts": {
-		"chromium": 109,
-		"firefox": 129
+		"chromium": 117,
+		"firefox": 146
 	},
 	"viewer-keys.spec.ts": {
 		"chromium": 6,
-		"firefox": 8
+		"firefox": 7
 	},
 	"wazuh-alerts.spec.ts": {
-		"chromium": 14,
+		"chromium": 19,
 		"firefox": 6
 	},
 	"wazuh-empty.spec.ts": {
@@ -251,10 +263,10 @@
 		"firefox": 1
 	},
 	"wazuh-org.spec.ts": {
-		"chromium": 5
+		"chromium": 4
 	},
 	"wazuh.spec.ts": {
-		"chromium": 55,
+		"chromium": 50,
 		"firefox": 49
 	}
 }

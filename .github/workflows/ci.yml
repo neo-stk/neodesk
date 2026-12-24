@@ -163,7 +163,7 @@ jobs:
           # to what the server is made of runs it; tests of Go packages and
           # the repo's own tools do not
           grep -Ev '^neodesk-server/(.*_test\.go|.*/testdata/.*|cmd/repotool/.*)$' code > server || true
-          console=$(part '^(neodesk-server/|web-ui/|\.github/test-stack/)' server)
+          console=$(part '^(neodesk-server/|web-ui/|\.github/(test-stack|actions/browsers)/)' server)
           # The recorded answers hold nothing of the web app
           contract=$(part '^(neodesk-server/|\.github/test-stack/)' server)
           if has '^neodesk-server/console/contract/'; then contract=true; fi
@@ -193,7 +193,7 @@ jobs:
           else
             stores='[{"name": "valkey 8", "image": "valkey/valkey:8-alpine"}]'
             shared_state=$(part '^neodesk-server/((cluster|clustertest|relay|relaynode|peer|signal|sessiongrant|db)/|go\.(mod|sum)$)')
-            e2e_shards='[1, 2, 3]'
+            e2e_shards='[1, 2, 3, 4]'
             browsers='["chromium"]'
             versions=$(head -n 1 <<< "$versions")
             contrib_parts=$(jq -c '.[:1]' <<< "$contrib_parts")
