@@ -98,6 +98,7 @@ var matrixSkips = []Skip{
 	{"GET /api/settings/updates/preflight", SkipInternet, "Ends with a request to api.github.com when the console runs from source."},
 	{"POST /api/panel/billing/timesync/check", SkipInternet, "Makes the Go server query the public NTP servers."},
 	{"POST /api/companion-releases/sync", SkipInternet, "Fetches the release list from api.github.com and downloads every asset."},
+	{"GET /api/companion-releases/available", SkipInternet, "Lists the releases the configured source offers; the default source fetches them from api.github.com."},
 	{"POST /api/generator/module/install", SkipInternet, "In embedded mode it clones the client source from GitHub."},
 
 	// Writes into the shared source folder.

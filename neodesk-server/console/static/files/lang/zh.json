@@ -3081,7 +3081,7 @@
     "step4": "如果您的注册模式需要批准，请在 {page} 中批准该设备。然后从设备列表连接到它。",
     "steps_title": "设置 Companion",
     "sync_empty": "还没有。导入发行版之前，下载页面是空的。",
-    "sync_hint": "导入时，服务器会从 GitHub 下载最新的已签名 NeoDesk Companion 发行版并检查签名。之后，用户就可以从本服务器的下载页面下载 Companion。",
+    "sync_hint": "导入会下载 NeoDesk Companion 最新的已签名发行版并检查其签名。之后，用户就能从本服务器的下载页面下载 Companion。",
     "sync_import": "导入最新发行版",
     "sync_imported": "已导入 {{tag}}。",
     "sync_importing": "正在下载并检查最新发行版…",
@@ -3093,7 +3093,29 @@
     "versions_hint": "过去 90 天内联系过的 Companion。",
     "versions_kind": "类型",
     "versions_title": "已安装的 Companion",
-    "versions_version": "版本"
+    "versions_version": "版本",
+    "source_label": "导入来源",
+    "source_github": "GitHub",
+    "source_folder": "服务器文件夹",
+    "source_https": "HTTPS 镜像",
+    "source_folder_path": "复制发行版的目标文件夹",
+    "source_folder_unset": "未设置文件夹",
+    "source_folder_hint": "将 Companion 发行版的文件照 GitHub 上的样子放在这里：清单、它的签名、SHA256SUMS 以及软件包。",
+    "source_mirror_host": "镜像：{host}",
+    "source_mirror_url": "HTTPS 镜像地址",
+    "source_save": "保存",
+    "source_saved": "已保存。",
+    "source_own_key": "通用 Companion 始终从官方 GitHub 发行版更新。此来源用于以你自己的密钥签名的发行版。",
+    "options_title": "选项",
+    "version_label": "要导入的版本",
+    "version_imported": "{version}（已导入）",
+    "import_version": "导入 {version}",
+    "older_than_imported": "比你已导入的版本更旧。已安装较新版本的电脑会保留它。",
+    "approval_label": "推出前需先批准",
+    "approved_is": "已批准：{version}",
+    "approved_none": "已批准：尚无",
+    "approval_waiting": "{version} 正在等待批准。",
+    "approval_where": "请在下方的更新组中批准。"
   },
   "cross_platform": {
     "arch_breakdown": "处理器架构",
@@ -5307,7 +5329,12 @@
       "token_failed": "无法生成注册令牌 — 请检查服务器连接",
       "toolchain_missing": "缺少必需的构建工具：{{tools}}",
       "unsupported_platform": "不支持重新构建的平台/格式",
-      "validation_failed": "验证失败"
+      "validation_failed": "验证失败",
+      "generic_agent_release_version_mismatch": "发行版的已签名版本与其标签 (tag) 不符。",
+      "generic_agent_release_version_missing": "此发行版没有版本。从文件夹或镜像导入时必须指定一个。",
+      "generic_agent_release_folder_unreadable": "无法读取导入文件夹。请确认文件夹存在且服务器有读取权限。",
+      "generic_agent_release_mirror_unreachable": "无法连接到 HTTPS 镜像。",
+      "generic_agent_release_mirror_insecure": "镜像地址必须以 https:// 开头。"
     }
   },
   "guest_access": {

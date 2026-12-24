@@ -3087,7 +3087,7 @@
     "step4": "Nếu chế độ đăng ký yêu cầu phê duyệt, hãy phê duyệt thiết bị trong {page}. Sau đó kết nối tới thiết bị từ danh sách thiết bị.",
     "steps_title": "Thiết lập Companion",
     "sync_empty": "Chưa có. Trang tải xuống sẽ trống cho đến khi bạn nhập một bản phát hành.",
-    "sync_hint": "Khi nhập, máy chủ tải bản phát hành NeoDesk Companion có chữ ký mới nhất từ GitHub và kiểm tra chữ ký. Sau đó mọi người có thể tải Companion từ trang tải xuống của máy chủ này.",
+    "sync_hint": "Khi nhập, bản phát hành có chữ ký mới nhất của NeoDesk Companion được tải về và kiểm tra chữ ký. Sau đó, mọi người có thể tải Companion từ trang tải xuống của máy chủ này.",
     "sync_import": "Nhập bản phát hành mới nhất",
     "sync_imported": "Đã nhập {{tag}}.",
     "sync_importing": "Đang tải và kiểm tra bản phát hành mới nhất…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Các Companion đã kết nối trong 90 ngày qua.",
     "versions_kind": "Loại",
     "versions_title": "Companion đã cài",
-    "versions_version": "Phiên bản"
+    "versions_version": "Phiên bản",
+    "source_label": "Nguồn nhập",
+    "source_github": "GitHub",
+    "source_folder": "Thư mục máy chủ",
+    "source_https": "Mirror HTTPS",
+    "source_folder_path": "Thư mục để chép các bản phát hành vào",
+    "source_folder_unset": "Chưa đặt thư mục",
+    "source_folder_hint": "Đặt các tệp của một bản phát hành Companion vào đây đúng như trên GitHub: bản kê, chữ ký của nó, SHA256SUMS và các gói.",
+    "source_mirror_host": "Mirror: {host}",
+    "source_mirror_url": "Địa chỉ mirror HTTPS",
+    "source_save": "Lưu",
+    "source_saved": "Đã lưu.",
+    "source_own_key": "Companion chung luôn cập nhật từ các bản phát hành chính thức trên GitHub. Nguồn này dành cho các bản phát hành được ký bằng khóa của riêng bạn.",
+    "options_title": "Tùy chọn",
+    "version_label": "Phiên bản cần nhập",
+    "version_imported": "{version} (đã nhập)",
+    "import_version": "Nhập {version}",
+    "older_than_imported": "Cũ hơn phiên bản bạn đã nhập trước đó. Những máy tính có bản mới hơn sẽ giữ nguyên.",
+    "approval_label": "Yêu cầu phê duyệt trước khi triển khai",
+    "approved_is": "Đã phê duyệt: {version}",
+    "approved_none": "Đã phê duyệt: chưa có",
+    "approval_waiting": "{version} đang chờ phê duyệt.",
+    "approval_where": "Phê duyệt trong các nhóm cập nhật bên dưới."
   },
   "cross_platform": {
     "arch_breakdown": "Kiến trúc bộ xử lý",
@@ -5313,7 +5335,12 @@
       "token_failed": "Không thể tạo enrollment token — kiểm tra kết nối máy chủ",
       "toolchain_missing": "Thiếu các công cụ build bắt buộc: {{tools}}",
       "unsupported_platform": "Nền tảng/định dạng không được hỗ trợ để build lại",
-      "validation_failed": "Xác thực không thành công"
+      "validation_failed": "Xác thực không thành công",
+      "generic_agent_release_version_mismatch": "Phiên bản đã ký của bản phát hành không khớp với thẻ (tag).",
+      "generic_agent_release_version_missing": "Bản phát hành không có phiên bản. Khi nhập từ thư mục hoặc mirror phải nêu rõ một phiên bản.",
+      "generic_agent_release_folder_unreadable": "Không đọc được thư mục nhập. Kiểm tra xem thư mục có tồn tại và máy chủ có quyền đọc hay không.",
+      "generic_agent_release_mirror_unreachable": "Không thể kết nối tới mirror HTTPS.",
+      "generic_agent_release_mirror_insecure": "Địa chỉ mirror phải bắt đầu bằng https://."
     }
   },
   "guest_access": {

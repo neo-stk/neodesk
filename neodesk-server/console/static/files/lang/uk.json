@@ -3113,7 +3113,7 @@
     "step4": "Якщо ваш режим реєстрації вимагає схвалення, схваліть пристрій у розділі {page}. Потім підключіться до нього зі списку пристроїв.",
     "steps_title": "Налаштування застосунку Companion",
     "sync_empty": "Поки що немає. Сторінка завантаження буде порожня, доки ви не імпортуєте реліз.",
-    "sync_hint": "Під час імпорту сервер завантажує з GitHub останній підписаний реліз застосунку NeoDesk Companion і перевіряє підпис. Після цього користувачі можуть завантажити його зі сторінки завантаження цього сервера.",
+    "sync_hint": "Імпорт завантажує останній підписаний реліз NeoDesk Companion і перевіряє його підпис. Після цього Companion можна завантажити зі сторінки завантаження цього сервера.",
     "sync_import": "Імпортувати останній реліз",
     "sync_imported": "Імпортовано {{tag}}.",
     "sync_importing": "Завантаження й перевірка останнього релізу…",
@@ -3125,7 +3125,29 @@
     "versions_hint": "Companion, що виходили на зв’язок за останні 90 днів.",
     "versions_kind": "Тип",
     "versions_title": "Встановлені Companion",
-    "versions_version": "Версія"
+    "versions_version": "Версія",
+    "source_label": "Джерело імпорту",
+    "source_github": "GitHub",
+    "source_folder": "Папка сервера",
+    "source_https": "Дзеркало HTTPS",
+    "source_folder_path": "Папка для копіювання релізів",
+    "source_folder_unset": "Папку не вказано",
+    "source_folder_hint": "Покладіть сюди файли релізу Companion у тому вигляді, як вони на GitHub: маніфест, його підпис, SHA256SUMS і пакети.",
+    "source_mirror_host": "Дзеркало: {host}",
+    "source_mirror_url": "Адреса дзеркала HTTPS",
+    "source_save": "Зберегти",
+    "source_saved": "Збережено.",
+    "source_own_key": "Загальні Companion завжди оновлюються з офіційних релізів на GitHub. Це джерело призначене для релізів, підписаних вашим власним ключем.",
+    "options_title": "Параметри",
+    "version_label": "Версія для імпорту",
+    "version_imported": "{version} (імпортовано)",
+    "import_version": "Імпортувати {version}",
+    "older_than_imported": "Старіша за версію, яку ви вже імпортували. Комп'ютери з новішою версією зберігають її.",
+    "approval_label": "Вимагати затвердження перед розгортанням",
+    "approved_is": "Затверджено: {version}",
+    "approved_none": "Затверджено: поки що жодної",
+    "approval_waiting": "{version} очікує затвердження.",
+    "approval_where": "Затвердьте її в групах оновлення нижче."
   },
   "cross_platform": {
     "arch_breakdown": "Архітектури процесорів",
@@ -5361,7 +5383,12 @@
       "token_failed": "Не вдалося створити токен реєстрації. Перевірте підключення до сервера",
       "toolchain_missing": "Відсутні необхідні інструменти збірки: {{tools}}",
       "unsupported_platform": "Непідтримувана платформа або формат для перезбирання",
-      "validation_failed": "Помилка перевірки"
+      "validation_failed": "Помилка перевірки",
+      "generic_agent_release_version_mismatch": "Підписана версія релізу не збігається з його тегом.",
+      "generic_agent_release_version_missing": "Реліз не має версії. Імпорт із папки або дзеркала має вказати її.",
+      "generic_agent_release_folder_unreadable": "Не вдалося прочитати папку імпорту. Переконайтеся, що вона існує і сервер має право її читати.",
+      "generic_agent_release_mirror_unreachable": "Не вдалося зв'язатися з дзеркалом HTTPS.",
+      "generic_agent_release_mirror_insecure": "Адреса дзеркала має починатися з https://."
     }
   },
   "guest_access": {

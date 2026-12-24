@@ -3087,7 +3087,7 @@
     "step4": "Jika mode pendaftaran Anda meminta persetujuan, setujui perangkat di {page}. Lalu hubungkan ke perangkat itu dari daftar perangkat.",
     "steps_title": "Siapkan Companion",
     "sync_empty": "Belum ada. Halaman unduhan tetap kosong sampai Anda mengimpor rilis.",
-    "sync_hint": "Impor mengunduh rilis NeoDesk Companion bertanda tangan terbaru dari GitHub dan memeriksa tanda tangannya. Setelah itu, pengguna bisa mengunduh Companion dari halaman unduhan server ini.",
+    "sync_hint": "Impor mengunduh rilis NeoDesk Companion bertanda tangan terbaru dan memeriksa tanda tangannya. Setelah itu, orang dapat mengunduh Companion dari halaman unduhan server ini.",
     "sync_import": "Impor rilis terbaru",
     "sync_imported": "{{tag}} diimpor.",
     "sync_importing": "Mengunduh dan memeriksa rilis terbaru…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Companion yang melapor dalam 90 hari terakhir.",
     "versions_kind": "Jenis",
     "versions_title": "Companion yang terpasang",
-    "versions_version": "Versi"
+    "versions_version": "Versi",
+    "source_label": "Sumber impor",
+    "source_github": "GitHub",
+    "source_folder": "Folder server",
+    "source_https": "Mirror HTTPS",
+    "source_folder_path": "Folder tujuan menyalin rilis",
+    "source_folder_unset": "Belum ada folder yang diatur",
+    "source_folder_hint": "Letakkan file rilis Companion di sini seperti yang ada di GitHub: manifes, tanda tangannya, SHA256SUMS, dan paket-paketnya.",
+    "source_mirror_host": "Mirror: {host}",
+    "source_mirror_url": "Alamat mirror HTTPS",
+    "source_save": "Simpan",
+    "source_saved": "Tersimpan.",
+    "source_own_key": "Companion umum selalu diperbarui dari rilis resmi di GitHub. Sumber ini untuk rilis yang ditandatangani dengan kunci Anda sendiri.",
+    "options_title": "Opsi",
+    "version_label": "Versi untuk diimpor",
+    "version_imported": "{version} (diimpor)",
+    "import_version": "Impor {version}",
+    "older_than_imported": "Lebih lama daripada versi yang sudah Anda impor. Komputer yang punya versi lebih baru tetap memakainya.",
+    "approval_label": "Wajibkan persetujuan sebelum peluncuran",
+    "approved_is": "Disetujui: {version}",
+    "approved_none": "Disetujui: belum ada",
+    "approval_waiting": "{version} menunggu persetujuan.",
+    "approval_where": "Setujui di grup pembaruan di bawah."
   },
   "cross_platform": {
     "arch_breakdown": "Arsitektur prosesor",
@@ -5313,7 +5335,12 @@
       "token_failed": "Tidak dapat membuat enrollment token — periksa konektivitas server",
       "toolchain_missing": "Alat build yang diperlukan tidak ditemukan: {{tools}}",
       "unsupported_platform": "Platform/format tidak didukung untuk build ulang",
-      "validation_failed": "Validasi gagal"
+      "validation_failed": "Validasi gagal",
+      "generic_agent_release_version_mismatch": "Versi rilis yang ditandatangani tidak cocok dengan tag-nya.",
+      "generic_agent_release_version_missing": "Rilis tidak memiliki versi. Impor dari folder atau mirror harus menyebutkan satu.",
+      "generic_agent_release_folder_unreadable": "Folder impor tidak dapat dibaca. Pastikan folder ada dan server diizinkan membacanya.",
+      "generic_agent_release_mirror_unreachable": "Mirror HTTPS tidak dapat dijangkau.",
+      "generic_agent_release_mirror_insecure": "Alamat mirror harus diawali dengan https://."
     }
   },
   "guest_access": {

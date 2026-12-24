@@ -21,12 +21,18 @@ func (f *releaseFixture) offer(t *testing.T, tag string) {
 		assets = append(assets, map[string]any{"name": name,
 			"browser_download_url": "https://github.com/neo-stk/neodesk-client/releases/download/support-v2.0.0/" + name})
 	}
-	list, err := json.Marshal([]any{map[string]any{"tag_name": tag, "assets": assets}})
+	release := map[string]any{"tag_name": tag, "assets": assets}
+	list, err := json.Marshal([]any{release})
+	if err != nil {
+		t.Fatal(err)
+	}
+	single, err := json.Marshal(release)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.gh.mu.Lock()
 	f.gh.answers[releaseList] = reply(http.StatusOK, list)
+	f.gh.answers["https://api.github.com/repos/neo-stk/neodesk-client/releases/tags/"+tag] = reply(http.StatusOK, single)
 	f.gh.requests = nil
 	f.gh.mu.Unlock()
 }

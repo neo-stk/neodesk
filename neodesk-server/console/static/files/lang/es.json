@@ -3081,7 +3081,7 @@
     "step4": "Si su modo de registro pide aprobación, apruebe el dispositivo en {page}. Después, conéctese a él desde la lista de dispositivos.",
     "steps_title": "Configurar el Companion",
     "sync_empty": "Ninguna todavía. La página de descarga sigue vacía hasta que importe una versión.",
-    "sync_hint": "Al importar, el servidor descarga de GitHub la última versión firmada de NeoDesk Companion y comprueba su firma. Después, sus usuarios pueden descargar el Companion desde la página de descarga de este servidor.",
+    "sync_hint": "La importación descarga la última versión firmada de NeoDesk Companion y comprueba su firma. Después, se puede descargar el Companion desde la página de descarga de este servidor.",
     "sync_import": "Importar la última versión",
     "sync_imported": "{{tag}} importada.",
     "sync_importing": "Descargando y comprobando la última versión…",
@@ -3093,7 +3093,29 @@
     "versions_hint": "Companions que se conectaron en los últimos 90 días.",
     "versions_kind": "Tipo",
     "versions_title": "Companions instalados",
-    "versions_version": "Versión"
+    "versions_version": "Versión",
+    "source_label": "Fuente de importación",
+    "source_github": "GitHub",
+    "source_folder": "Carpeta del servidor",
+    "source_https": "Réplica HTTPS",
+    "source_folder_path": "Carpeta donde copiar las versiones",
+    "source_folder_unset": "No hay carpeta configurada",
+    "source_folder_hint": "Coloque aquí los archivos de una versión del Companion tal como están en GitHub: el manifiesto, su firma, SHA256SUMS y los paquetes.",
+    "source_mirror_host": "Réplica: {host}",
+    "source_mirror_url": "Dirección de la réplica HTTPS",
+    "source_save": "Guardar",
+    "source_saved": "Guardado.",
+    "source_own_key": "Los Companions genéricos siempre se actualizan desde las versiones oficiales de GitHub. Esta fuente es para las versiones firmadas con su propia clave.",
+    "options_title": "Opciones",
+    "version_label": "Versión a importar",
+    "version_imported": "{version} (importada)",
+    "import_version": "Importar {version}",
+    "older_than_imported": "Más antigua que una versión que ya importó. Los equipos que tienen una más nueva la conservan.",
+    "approval_label": "Exigir aprobación antes de la distribución",
+    "approved_is": "Aprobada: {version}",
+    "approved_none": "Aprobada: ninguna aún",
+    "approval_waiting": "{version} espera aprobación.",
+    "approval_where": "Apruébela en los grupos de actualización de abajo."
   },
   "cross_platform": {
     "arch_breakdown": "Arquitecturas de procesador",
@@ -5307,7 +5329,12 @@
       "token_failed": "No se pudo generar el token de inscripción — compruebe la conectividad del servidor",
       "toolchain_missing": "Faltan herramientas de compilación necesarias: {{tools}}",
       "unsupported_platform": "Plataforma o formato no compatible para recompilar",
-      "validation_failed": "La validación falló"
+      "validation_failed": "La validación falló",
+      "generic_agent_release_version_mismatch": "La versión firmada no coincide con su etiqueta.",
+      "generic_agent_release_version_missing": "No se indica ninguna versión. Una importación desde carpeta o réplica debe indicar una.",
+      "generic_agent_release_folder_unreadable": "No se pudo leer la carpeta de importación. Compruebe que existe y que el servidor tiene permiso para leerla.",
+      "generic_agent_release_mirror_unreachable": "No se pudo acceder a la réplica HTTPS.",
+      "generic_agent_release_mirror_insecure": "La dirección de la réplica debe empezar por https://."
     }
   },
   "guest_access": {

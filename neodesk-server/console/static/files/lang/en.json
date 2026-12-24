@@ -3081,7 +3081,7 @@
         "step4": "If your join mode asks for approval, approve the device under {page}. Then connect to it from the device list.",
         "steps_title": "Set up the Companion",
         "sync_empty": "None yet. The download page stays empty until you import a release.",
-        "sync_hint": "Import downloads the latest signed release of NeoDesk Companion from GitHub and checks its signature. After that, people can download the Companion from this server's download page.",
+        "sync_hint": "Import downloads the latest signed release of NeoDesk Companion and checks its signature. After that, people can download the Companion from this server's download page.",
         "sync_import": "Import latest release",
         "sync_imported": "Imported {{tag}}.",
         "sync_importing": "Downloading and checking the latest release…",
@@ -3093,7 +3093,29 @@
         "versions_hint": "Companions that checked in during the last 90 days.",
         "versions_kind": "Kind",
         "versions_title": "Installed Companions",
-        "versions_version": "Version"
+        "versions_version": "Version",
+        "source_label": "Import source",
+        "source_github": "GitHub",
+        "source_folder": "Server folder",
+        "source_https": "HTTPS mirror",
+        "source_folder_path": "Folder to copy releases to",
+        "source_folder_unset": "No folder set",
+        "source_folder_hint": "Put a Companion release's files here as they are on GitHub: the manifest, its signature, SHA256SUMS and the packages.",
+        "source_mirror_host": "Mirror: {host}",
+        "source_mirror_url": "HTTPS mirror address",
+        "source_save": "Save",
+        "source_saved": "Saved.",
+        "source_own_key": "Generic Companions always update from the official GitHub releases. This source is for the releases signed with your own key.",
+        "options_title": "Options",
+        "version_label": "Import version",
+        "version_imported": "{version} (imported)",
+        "import_version": "Import {version}",
+        "older_than_imported": "Older than a version you already imported. Computers that have a newer one keep it.",
+        "approval_label": "Require approval before rollout",
+        "approved_is": "Approved: {version}",
+        "approved_none": "Approved: none yet",
+        "approval_waiting": "{version} waits for approval.",
+        "approval_where": "Approve it in the update groups below."
     },
     "cross_platform": {
         "arch_breakdown": "Processor architectures",
@@ -5307,7 +5329,12 @@
             "token_failed": "Could not generate enrollment token — check server connectivity",
             "toolchain_missing": "Required build tools are missing: {{tools}}",
             "unsupported_platform": "Unsupported platform/format for rebuild",
-            "validation_failed": "Validation failed"
+            "validation_failed": "Validation failed",
+            "generic_agent_release_version_mismatch": "The release's signed version does not match its tag.",
+            "generic_agent_release_version_missing": "The release has no version. A folder or mirror import must name one.",
+            "generic_agent_release_folder_unreadable": "The import folder could not be read. Check that it exists and the server is allowed to read it.",
+            "generic_agent_release_mirror_unreachable": "The HTTPS mirror could not be reached.",
+            "generic_agent_release_mirror_insecure": "The mirror address must start with https://."
         }
     },
     "guest_access": {

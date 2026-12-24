@@ -35,19 +35,24 @@ type Imported struct {
 	Path     string
 }
 
-// ImportLatest imports the newest release of the repository whose tag
-// starts with companion-v (or support-v, from before the rename) and that
-// is no draft and no pre-release. Before
-// anything is downloaded it checks the tag (checkReleaseTag). It checks
-// the manifest's signature with the signing key, the manifest itself, and
-// the size and SHA-256 of every file against the manifest and SHA256SUMS,
-// and refuses archives that carry a custom.txt. The files go into a
-// staging folder that is renamed to the tag's folder at the end, and
-// removed when anything before fails. The
-// errors carry the codes the console's answer shows
-// (generic_agent_release_...).
+// ImportLatest imports the newest release the configured source offers
+// whose tag starts with companion-v (or support-v, from before the rename)
+// and that is no draft and no pre-release. It is Import with an empty tag.
 func (s *Service) ImportLatest(ctx context.Context) (Imported, error) {
-	pending, err := s.BeginLatest(ctx)
+	return s.Import(ctx, "")
+}
+
+// Import imports a release of the configured source: the newest one when
+// tag is empty (pre-releases skipped), or the named tag, which may be older
+// than the cache. Before anything is downloaded it checks the tag
+// (checkReleaseTag). It checks the manifest's signature with the signing
+// key, the manifest itself, and the size and SHA-256 of every file against
+// the manifest and SHA256SUMS, and refuses archives that carry a custom.txt.
+// The files go into a staging folder that is renamed to the tag's folder at
+// the end, and removed when anything before fails. The errors carry the
+// codes the console's answer shows (generic_agent_release_...).
+func (s *Service) Import(ctx context.Context, tag string) (Imported, error) {
+	pending, err := s.Begin(ctx, tag)
 	if err != nil {
 		return Imported{}, err
 	}
@@ -60,96 +65,119 @@ func (s *Service) ImportLatest(ctx context.Context) (Imported, error) {
 // would collide on its folder.
 var ErrImportRunning = errors.New("generic_agent_release_import_running")
 
-// Pending is an import whose release passed the tag check (BeginLatest):
-// Finish downloads, checks and stores it. It holds the cache's import
-// until Done, which the caller calls once it recorded the result, so
-// nobody sees the import ended before its result is there.
+// Pending is an import whose release passed the tag check (Begin): Finish
+// fetches, checks and stores it. It holds the cache's import until Done,
+// which the caller calls once it recorded the result, so nobody sees the
+// import ended before its result is there.
 type Pending struct {
-	s       *Service
-	release any
-	tag     string
+	s   *Service
+	src source
+	tag string
 }
 
 // Tag is the release the import takes.
 func (p *Pending) Tag() string { return p.tag }
 
-// BeginLatest starts an import: it takes the cache's import (none other
-// runs until Finish), reads the newest release and checks its tag. The
-// quick refusals come back here: ErrImportRunning, ErrAlreadyImported,
-// ErrNotNewer, an unreachable GitHub. On any of them nothing is held;
-// otherwise the caller calls Done after Finish.
+// BeginLatest starts an import of the newest release; it is Begin with an
+// empty tag.
 func (s *Service) BeginLatest(ctx context.Context) (*Pending, error) {
+	return s.Begin(ctx, "")
+}
+
+// Begin starts an import: it takes the cache's import (none other runs
+// until Finish), chooses the source, resolves the tag (the newest release
+// when tag is empty) and checks it. The quick refusals come back here:
+// ErrImportRunning, ErrAlreadyImported, ErrNotNewer, an unreachable source.
+// On any of them nothing is held; otherwise the caller calls Done after
+// Finish.
+func (s *Service) Begin(ctx context.Context, tag string) (*Pending, error) {
 	if !s.importing.CompareAndSwap(false, true) {
 		return nil, ErrImportRunning
 	}
-	release, err := s.fetchLatestRelease(ctx)
-	var tag string
+	src, err := s.chooseSource(ctx)
 	if err == nil {
-		tag, err = s.checkReleaseTag(goapi.Dig(release, "tag_name"))
+		tag, err = s.resolveTag(ctx, src, tag)
 	}
 	if err != nil {
 		s.importing.Store(false)
 		return nil, err
 	}
-	return &Pending{s: s, release: release, tag: tag}, nil
+	return &Pending{s: s, src: src, tag: tag}, nil
+}
+
+// resolveTag picks the newest release when tag is empty (pre-releases
+// skipped) and checks it; a named tag is checked too, but may be older than
+// the cache (an explicit downgrade).
+func (s *Service) resolveTag(ctx context.Context, src source, tag string) (string, error) {
+	if tag != "" {
+		return s.checkReleaseTag(tag, false)
+	}
+	list, err := src.list(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, release := range list {
+		if release.Prerelease {
+			continue
+		}
+		return s.checkReleaseTag(release.Tag, true)
+	}
+	return "", errors.New("generic_agent_release_not_found")
 }
 
 // Importing reports whether an import of this cache runs.
 func (s *Service) Importing() bool { return s.importing.Load() }
 
-// Finish downloads the release's files, checks them and stores them.
+// Finish fetches the release's files, checks them and stores them.
 func (p *Pending) Finish(ctx context.Context) (Imported, error) {
-	return p.s.store(ctx, p.release, p.tag)
+	files, err := p.src.open(ctx, p.tag)
+	if err != nil {
+		return Imported{}, err
+	}
+	return p.s.storeFrom(ctx, files, p.tag, p.src.requiresVersion())
 }
 
 // Done lets the next import start.
 func (p *Pending) Done() { p.s.importing.Store(false) }
 
-// store downloads, checks and stores a release whose tag passed
-// checkReleaseTag.
-func (s *Service) store(ctx context.Context, release any, tag string) (Imported, error) {
-	var err error
-	assets := goapi.Dig(release, "assets")
-	var list []any
-	if assets != nil {
-		var ok bool
-		if list, ok = assets.([]any); !ok {
-			return Imported{}, errors.New("release.assets?.find is not a function")
-		}
+// metaFile fetches a manifest file (manifest.json, SHA256SUMS,
+// manifest.sig); a missing one is generic_agent_release_manifest_missing.
+func (s *Service) metaFile(ctx context.Context, files releaseFiles, name string) ([]byte, error) {
+	body, err := files.file(ctx, name)
+	if errors.Is(err, errFileMissing) {
+		return nil, errors.New("generic_agent_release_manifest_missing")
 	}
-	find := func(name string) (any, error) {
-		for _, asset := range list {
-			if asset == nil {
-				return nil, errors.New("Cannot read properties of null (reading 'name')")
-			}
-			if n, ok := goapi.Dig(asset, "name").(string); ok && n == name {
-				return asset, nil
-			}
-		}
-		return nil, nil
+	if err != nil {
+		return nil, err
 	}
-	var manifestAsset, sumsAsset, signatureAsset any
-	for _, pick := range []struct {
-		name string
-		into *any
-	}{{"manifest.json", &manifestAsset}, {"SHA256SUMS", &sumsAsset}, {"manifest.sig", &signatureAsset}} {
-		if *pick.into, err = find(pick.name); err != nil {
-			return Imported{}, err
-		}
-	}
-	if manifestAsset == nil || sumsAsset == nil || signatureAsset == nil {
-		return Imported{}, errors.New("generic_agent_release_manifest_missing")
-	}
+	return body, nil
+}
 
-	manifestFile, err := s.downloadAsset(ctx, manifestAsset)
+// assetError turns a missing package into generic_agent_release_asset_invalid;
+// other fetch errors keep their code.
+func assetError(err error) error {
+	if errors.Is(err, errFileMissing) {
+		return errors.New("generic_agent_release_asset_invalid")
+	}
+	return err
+}
+
+// storeFrom fetches, checks and stores a release whose tag passed
+// checkReleaseTag, from any source. requireVersion makes a manifest whose
+// version is missing or not the tag's version refused (folder and mirror),
+// so their names or index cannot offer one release's signed files under
+// another's tag; GitHub (requireVersion false) still takes older manifests
+// that name no version (neodeskapp/neodesk#1239).
+func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string, requireVersion bool) (Imported, error) {
+	manifestBody, err := s.metaFile(ctx, files, ManifestFile)
 	if err != nil {
 		return Imported{}, err
 	}
-	sumsFile, err := s.downloadAsset(ctx, sumsAsset)
+	sumsBody, err := s.metaFile(ctx, files, sumsFileName)
 	if err != nil {
 		return Imported{}, err
 	}
-	signatureFile, err := s.downloadAsset(ctx, signatureAsset)
+	signatureBody, err := s.metaFile(ctx, files, SignatureFile)
 	if err != nil {
 		return Imported{}, err
 	}
@@ -157,13 +185,13 @@ func (s *Service) store(ctx context.Context, release any, tag string) (Imported,
 	if keyText == "" {
 		return Imported{}, errors.New("generic_agent_release_public_key_missing")
 	}
-	signature := decodeBase64(jsTrim(decodeUTF8(signatureFile.body)))
+	signature := decodeBase64(jsTrim(decodeUTF8(signatureBody)))
 	key := decodeBase64(keyText)
 	if len(key) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize ||
-		!ed25519.Verify(ed25519.PublicKey(key), manifestFile.body, signature) {
+		!ed25519.Verify(ed25519.PublicKey(key), manifestBody, signature) {
 		return Imported{}, errors.New("generic_agent_release_signature_invalid")
 	}
-	manifest, err := parseJSON(manifestFile.body)
+	manifest, err := parseJSON(manifestBody)
 	if err != nil {
 		return Imported{}, err
 	}
@@ -176,14 +204,24 @@ func (s *Service) store(ctx context.Context, release any, tag string) (Imported,
 		len(manifestAssets) == 0 {
 		return Imported{}, errors.New("generic_agent_release_manifest_invalid")
 	}
+	// The signed manifest's version must be the tag's, so no source can serve
+	// one release's signed files under another tag (which would be taken as the
+	// newest and make every later real release "not newer"). A folder or mirror
+	// must name a version; GitHub may still omit it on older releases.
+	switch version := jsTrim(jsString(goapi.Dig(manifest, "version"), "")); {
+	case version != "" && version != tagVersion(tag):
+		return Imported{}, errors.New("generic_agent_release_version_mismatch")
+	case version == "" && requireVersion:
+		return Imported{}, errors.New("generic_agent_release_version_missing")
+	}
 
 	checksums := map[string]string{}
-	for _, line := range reLineBreak.Split(decodeUTF8(sumsFile.body), -1) {
+	for _, line := range reLineBreak.Split(decodeUTF8(sumsBody), -1) {
 		if m := reChecksumLine.FindStringSubmatch(jsTrim(line)); m != nil {
 			checksums[m[2]] = m[1]
 		}
 	}
-	var files []downloaded
+	var fetched []downloaded
 	for _, asset := range manifestAssets {
 		if asset == nil {
 			return Imported{}, errors.New("Cannot read properties of null (reading 'name')")
@@ -193,23 +231,19 @@ func (s *Service) store(ctx context.Context, release any, tag string) (Imported,
 		if name == "" || !reSHA256.MatchString(sha) || reservedNames[name] {
 			return Imported{}, errors.New("generic_agent_release_asset_invalid")
 		}
-		source, err := find(name)
+		body, err := files.file(ctx, name)
 		if err != nil {
-			return Imported{}, err
+			return Imported{}, assetError(err)
 		}
-		file, err := s.downloadAsset(ctx, source)
-		if err != nil {
-			return Imported{}, err
-		}
-		sum := sha256.Sum256(file.body)
+		sum := sha256.Sum256(body)
 		digest := hex.EncodeToString(sum[:])
-		if digest != strings.ToLower(sha) || checksums[name] != digest || goapi.Dig(asset, "size") != float64(len(file.body)) {
+		if digest != strings.ToLower(sha) || checksums[name] != digest || goapi.Dig(asset, "size") != float64(len(body)) {
 			return Imported{}, errors.New("generic_agent_release_checksum_mismatch:" + name)
 		}
-		if err := s.assertNoExternalConfig(ctx, name, file.body); err != nil {
+		if err := s.assertNoExternalConfig(ctx, name, body); err != nil {
 			return Imported{}, err
 		}
-		files = append(files, file)
+		fetched = append(fetched, downloaded{name: name, body: body})
 	}
 
 	destination := filepath.Join(s.root, tag)
@@ -228,7 +262,7 @@ func (s *Service) store(ctx context.Context, release any, tag string) (Imported,
 	if err := os.MkdirAll(staging, 0o750); err != nil {
 		return Imported{}, fsError(err, "mkdir", staging, "")
 	}
-	for _, file := range files {
+	for _, file := range fetched {
 		target := filepath.Join(staging, file.name)
 		if err := os.WriteFile(target, file.body, 0o640); err != nil {
 			return Imported{}, fsError(err, "open", target, "")
@@ -236,7 +270,7 @@ func (s *Service) store(ctx context.Context, release any, tag string) (Imported,
 	}
 	// The manifest as it was signed and its signature, which installed
 	// Companions check before they take an update from this server
-	for name, body := range map[string][]byte{SignedManifestFile: manifestFile.body, SignatureFile: signatureFile.body} {
+	for name, body := range map[string][]byte{SignedManifestFile: manifestBody, SignatureFile: signatureBody} {
 		target := filepath.Join(staging, name)
 		if err := os.WriteFile(target, body, 0o640); err != nil {
 			return Imported{}, fsError(err, "open", target, "")
@@ -301,41 +335,6 @@ var (
 	reDownloadURL  = regexp.MustCompile(`^https://api\.github\.com/|^https://github\.com/`)
 )
 
-// fetchLatestRelease asks GitHub for the repository's last 30 releases
-// and returns the first whose tag starts with companion-v or support-v.
-func (s *Service) fetchLatestRelease(ctx context.Context) (any, error) {
-	res, err := s.get(ctx, "https://api.github.com/repos/"+s.repo()+"/releases?per_page=30", "", 0)
-	if err != nil {
-		return nil, err
-	}
-	if res.status != http.StatusOK || res.tooLarge {
-		return nil, fmt.Errorf("generic_agent_release_list_failed:%d", res.status)
-	}
-	releases, err := parseJSON(res.body)
-	if err != nil {
-		return nil, err
-	}
-	list, ok := releases.([]any)
-	if !ok {
-		if releases == nil {
-			return nil, errors.New("Cannot read properties of null (reading 'find')")
-		}
-		return nil, errors.New("releases.find is not a function")
-	}
-	for _, item := range list {
-		if item == nil {
-			return nil, errors.New("Cannot read properties of null (reading 'draft')")
-		}
-		if goapi.Truthy(goapi.Dig(item, "draft")) || goapi.Truthy(goapi.Dig(item, "prerelease")) {
-			continue
-		}
-		if tag := jsString(goapi.Dig(item, "tag_name"), ""); strings.HasPrefix(tag, releasePrefix) || strings.HasPrefix(tag, oldReleasePrefix) {
-			return item, nil
-		}
-	}
-	return nil, errors.New("generic_agent_release_not_found")
-}
-
 // ErrAlreadyImported refuses a release whose folder is in the cache
 // already, ErrNotNewer one whose tag is not higher than every release in
 // the cache. The error text is the code, a colon and the tag.
@@ -346,25 +345,25 @@ var (
 
 // checkReleaseTag takes a release's tag as the name of its cache folder:
 // a plain file name that is a release tag (companion-v or support-v and a
-// version), has no folder in the cache yet and is higher than the tag of
-// every release in the cache under either name (compareTags). Only manifest.json is
-// signed and it does not name its release, so the files of an older
-// signed release published under a new tag would otherwise be offered
-// as the newest Companion.
-func (s *Service) checkReleaseTag(v any) (string, error) {
-	tag, ok := v.(string)
-	if !ok {
-		return "", errors.New(`The "path" argument must be of type string. ` + received(v))
-	}
+// version) and has no folder in the cache yet. When requireNewer is set
+// (the newest-release import) it must also be higher than the tag of every
+// release in the cache under either name (compareTags); an explicitly named
+// tag may be older, an admin's deliberate downgrade. Only manifest.json is
+// signed and it does not name its release, so the files of an older signed
+// release published under a new tag would otherwise be offered as the
+// newest Companion.
+func (s *Service) checkReleaseTag(tag string, requireNewer bool) (string, error) {
 	if safeName(tag) == "" || !isReleaseTag(tag) {
 		return "", errors.New("generic_agent_release_tag_invalid")
 	}
 	if _, err := os.Lstat(filepath.Join(s.root, tag)); err == nil {
 		return "", fmt.Errorf("%w:%s", ErrAlreadyImported, tag)
 	}
-	for _, cached := range s.ListCached() {
-		if isReleaseTag(cached.Tag) && compareTags(tag, cached.Tag) <= 0 {
-			return "", fmt.Errorf("%w:%s", ErrNotNewer, tag)
+	if requireNewer {
+		for _, cached := range s.ListCached() {
+			if isReleaseTag(cached.Tag) && compareTags(tag, cached.Tag) <= 0 {
+				return "", fmt.Errorf("%w:%s", ErrNotNewer, tag)
+			}
 		}
 	}
 	return tag, nil
@@ -485,24 +484,6 @@ func isDigits(s string) bool {
 type downloaded struct {
 	name string
 	body []byte
-}
-
-// downloadAsset fetches one file of a release. Its name must be a plain
-// file name and its address one of GitHub's.
-func (s *Service) downloadAsset(ctx context.Context, asset any) (downloaded, error) {
-	name := safeName(goapi.Dig(asset, "name"))
-	address := jsString(goapi.Dig(asset, "browser_download_url"), "")
-	if name == "" || !reDownloadURL.MatchString(address) {
-		return downloaded{}, errors.New("generic_agent_release_asset_invalid")
-	}
-	res, err := s.get(ctx, address, "application/octet-stream", 0)
-	if err != nil {
-		return downloaded{}, err
-	}
-	if res.status != http.StatusOK || res.tooLarge {
-		return downloaded{}, errors.New("generic_agent_release_asset_download_failed:" + name)
-	}
-	return downloaded{name: name, body: res.body}, nil
 }
 
 // assertNoExternalConfig refuses an archive that carries a custom.txt (or
@@ -688,21 +669,6 @@ func jsString(v any, fallback string) string {
 		return strings.Join(parts, ",")
 	}
 	return "[object Object]"
-}
-
-// received is the end of Node's ERR_INVALID_ARG_TYPE message for a value.
-func received(v any) string {
-	switch t := v.(type) {
-	case nil:
-		return "Received null"
-	case bool:
-		return "Received type boolean (" + strconv.FormatBool(t) + ")"
-	case float64:
-		return "Received type number (" + strconv.FormatFloat(t, 'f', -1, 64) + ")"
-	case []any:
-		return "Received an instance of Array"
-	}
-	return "Received an instance of Object"
 }
 
 // jsTrim is String.prototype.trim.

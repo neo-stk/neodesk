@@ -3081,7 +3081,7 @@
     "step4": "登録モードで承認が必要な場合は、{page} でデバイスを承認します。その後、デバイス一覧から接続します。",
     "steps_title": "Companion の設定",
     "sync_empty": "まだありません。リリースをインポートするまで、ダウンロードページは空のままです。",
-    "sync_hint": "インポートすると、NeoDesk Companion の署名付き最新リリースを GitHub からダウンロードし、署名を確認します。その後、ユーザーはこのサーバーのダウンロードページから Companion をダウンロードできます。",
+    "sync_hint": "インポートすると、NeoDesk Companion の署名付き最新リリースをダウンロードし、その署名を確認します。その後、このサーバーのダウンロードページから Companion をダウンロードできます。",
     "sync_import": "最新リリースをインポート",
     "sync_imported": "{{tag}} をインポートしました。",
     "sync_importing": "最新リリースをダウンロードして確認しています…",
@@ -3093,7 +3093,29 @@
     "versions_hint": "過去 90 日間に接続した Companion です。",
     "versions_kind": "種類",
     "versions_title": "インストール済みの Companion",
-    "versions_version": "バージョン"
+    "versions_version": "バージョン",
+    "source_label": "インポート元",
+    "source_github": "GitHub",
+    "source_folder": "サーバーフォルダー",
+    "source_https": "HTTPS ミラー",
+    "source_folder_path": "リリースのコピー先フォルダー",
+    "source_folder_unset": "フォルダー未設定",
+    "source_folder_hint": "Companion リリースのファイルを GitHub にあるとおりにここへ置いてください。マニフェスト、その署名、SHA256SUMS、パッケージです。",
+    "source_mirror_host": "ミラー: {host}",
+    "source_mirror_url": "HTTPS ミラーのアドレス",
+    "source_save": "保存",
+    "source_saved": "保存しました。",
+    "source_own_key": "汎用 Companion は常に公式の GitHub リリースから更新されます。このソースは、自分の鍵で署名したリリース用です。",
+    "options_title": "オプション",
+    "version_label": "インポートするバージョン",
+    "version_imported": "{version}（インポート済み）",
+    "import_version": "{version} をインポート",
+    "older_than_imported": "すでにインポート済みのバージョンより古いです。より新しいものを持つコンピューターはそれを保持します。",
+    "approval_label": "ロールアウト前に承認を必須にする",
+    "approved_is": "承認済み: {version}",
+    "approved_none": "承認済み: まだなし",
+    "approval_waiting": "{version} は承認待ちです。",
+    "approval_where": "下の更新グループで承認してください。"
   },
   "cross_platform": {
     "arch_breakdown": "プロセッサアーキテクチャ",
@@ -5307,7 +5329,12 @@
       "token_failed": "登録トークンを生成できません — サーバーの接続を確認してください",
       "toolchain_missing": "必要なビルドツールがありません: {{tools}}",
       "unsupported_platform": "再ビルドに対応していないプラットフォーム/形式です",
-      "validation_failed": "検証に失敗しました"
+      "validation_failed": "検証に失敗しました",
+      "generic_agent_release_version_mismatch": "リリースの署名されたバージョンがタグと一致しません。",
+      "generic_agent_release_version_missing": "このリリースにはバージョンがありません。フォルダーまたはミラーからのインポートでは指定が必要です。",
+      "generic_agent_release_folder_unreadable": "インポートフォルダーを読み取れませんでした。フォルダーが存在し、サーバーに読み取り権限があることを確認してください。",
+      "generic_agent_release_mirror_unreachable": "HTTPS ミラーに接続できませんでした。",
+      "generic_agent_release_mirror_insecure": "ミラーのアドレスは https:// で始まる必要があります。"
     }
   },
   "guest_access": {

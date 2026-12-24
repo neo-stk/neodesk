@@ -16,7 +16,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import { importLatest } from '#lib/api/companion.ts';
+	import { importRelease } from '#lib/api/companion.ts';
 	import type { Folder } from '#lib/api/devices.ts';
 	import {
 		createInvite,
@@ -328,7 +328,7 @@
 		importingRelease = true;
 		silentStatus = { message: '', tone: 'neutral' };
 		try {
-			await importLatest();
+			await importRelease();
 			await loadSilent();
 			silentStatus = { message: t('companion.imported'), tone: 'ok' };
 		} catch (err) {

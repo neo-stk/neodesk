@@ -3087,7 +3087,7 @@
     "step4": "Jos rekisteröintitilasi vaatii hyväksynnän, hyväksy laite kohdassa {page}. Muodosta sitten yhteys laiteluettelosta.",
     "steps_title": "Ota Companion käyttöön",
     "sync_empty": "Ei vielä yhtään. Lataussivu on tyhjä, kunnes tuot julkaisun.",
-    "sync_hint": "Tuonti lataa NeoDesk Companion -sovelluksen uusimman allekirjoitetun julkaisun GitHubista ja tarkistaa allekirjoituksen. Sen jälkeen käyttäjät voivat ladata sovelluksen tämän palvelimen lataussivulta.",
+    "sync_hint": "Tuonti lataa NeoDesk Companionin uusimman allekirjoitetun julkaisun ja tarkistaa sen allekirjoituksen. Sen jälkeen Companionin voi ladata tämän palvelimen lataussivulta.",
     "sync_import": "Tuo uusin julkaisu",
     "sync_imported": "{{tag}} tuotu.",
     "sync_importing": "Ladataan ja tarkistetaan uusinta julkaisua…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Companionit, jotka ovat ilmoittautuneet viimeisten 90 päivän aikana.",
     "versions_kind": "Tyyppi",
     "versions_title": "Asennetut Companionit",
-    "versions_version": "Versio"
+    "versions_version": "Versio",
+    "source_label": "Tuontilähde",
+    "source_github": "GitHub",
+    "source_folder": "Palvelimen kansio",
+    "source_https": "HTTPS-peili",
+    "source_folder_path": "Kansio, johon julkaisut kopioidaan",
+    "source_folder_unset": "Kansiota ei ole asetettu",
+    "source_folder_hint": "Lisää tähän Companion-julkaisun tiedostot sellaisina kuin ne ovat GitHubissa: manifesti, sen allekirjoitus, SHA256SUMS ja paketit.",
+    "source_mirror_host": "Peili: {host}",
+    "source_mirror_url": "HTTPS-peilin osoite",
+    "source_save": "Tallenna",
+    "source_saved": "Tallennettu.",
+    "source_own_key": "Yleiset Companionit päivittyvät aina GitHubin virallisista julkaisuista. Tämä lähde on omalla avaimellasi allekirjoitetuille julkaisuille.",
+    "options_title": "Asetukset",
+    "version_label": "Tuotava versio",
+    "version_imported": "{version} (tuotu)",
+    "import_version": "Tuo {version}",
+    "older_than_imported": "Vanhempi kuin jo tuomasi versio. Tietokoneet, joilla on uudempi, säilyttävät sen.",
+    "approval_label": "Vaadi hyväksyntä ennen käyttöönottoa",
+    "approved_is": "Hyväksytty: {version}",
+    "approved_none": "Hyväksytty: ei vielä mitään",
+    "approval_waiting": "{version} odottaa hyväksyntää.",
+    "approval_where": "Hyväksy se alla olevissa päivitysryhmissä."
   },
   "cross_platform": {
     "arch_breakdown": "Suoritinarkkitehtuurit",
@@ -5313,7 +5335,12 @@
       "token_failed": "Rekisteröintitunnusta ei voitu luoda, tarkista palvelinyhteys",
       "toolchain_missing": "Vaaditut koontityökalut puuttuvat: {{tools}}",
       "unsupported_platform": "Alustaa tai muotoa ei tueta uudelleenkäännöksessä",
-      "validation_failed": "Vahvistus epäonnistui"
+      "validation_failed": "Vahvistus epäonnistui",
+      "generic_agent_release_version_mismatch": "Julkaisun allekirjoitettu versio ei vastaa sen tunnistetta (tag).",
+      "generic_agent_release_version_missing": "Julkaisulla ei ole versiota. Kansiosta tai peilistä tehtävän tuonnin on ilmoitettava se.",
+      "generic_agent_release_folder_unreadable": "Tuontikansiota ei voitu lukea. Tarkista, että se on olemassa ja että palvelimella on lupa lukea sitä.",
+      "generic_agent_release_mirror_unreachable": "HTTPS-peiliin ei saatu yhteyttä.",
+      "generic_agent_release_mirror_insecure": "Peilin osoitteen on alettava https://."
     }
   },
   "guest_access": {

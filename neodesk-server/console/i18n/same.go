@@ -27,13 +27,13 @@ var (
 // namesEverywhere are names and loanwords every language writes as English.
 var namesEverywhere = wordSet(`windows macos linux android ios docker kubernetes slack discord telegram ntfy gotify
 	pushover syslog webhook webhooks base64 starttls cron mesh powershell chromeos modbus iot debian ubuntu rhel
-	fedora almalinux intel mbit facility bucket`)
+	fedora almalinux intel mbit facility bucket github`)
 
 // latinLoanwords are the computing words the languages in Latin script
 // take over from English as they are.
 var latinLoanwords = wordSet(`chat ticket tickets token tokens host hostname port ports terminal script scripts
 	hardware software logo ping proxy shell kernel hash online offline server browser e-mail email website
-	codec firmware relay min emoji beta demo internet alias antivirus firewall touchpad payload zoom`)
+	codec firmware relay min emoji beta demo internet alias antivirus firewall touchpad payload zoom mirror`)
 
 // latinScript are the languages written in Latin script.
 var latinScript = map[string]bool{"cs": true, "da": true, "de": true, "es": true, "fi": true, "fr": true,

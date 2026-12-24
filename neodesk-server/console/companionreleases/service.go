@@ -34,6 +34,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 )
 
 const (
@@ -45,6 +46,11 @@ const (
 	DefaultPublicKey = "q/rt2VD4w5uQuSMp4C02Q+dHKfICxbEvsDPHYFPqV34="
 
 	maxReleaseBytes = 2 * 1024 * 1024 * 1024
+	// maxMetaBytes caps the small files that describe a release: the index,
+	// the manifest, the checksums and the signature. They are kilobytes in
+	// practice, so a mirror can't make the console read a huge body by
+	// serving a giant one in their place.
+	maxMetaBytes = 1 * 1024 * 1024
 	// idleTimeout ends a request to GitHub that has been silent this long.
 	idleTimeout = 30 * time.Second
 	userAgent   = "NeoDesk-Console-Companion-Releases"
@@ -100,6 +106,19 @@ type Options struct {
 	Now func() time.Time
 	// PID names the folder an import is staged in. os.Getpid when 0.
 	PID int
+	// FolderDir is NEODESK_COMPANION_RELEASE_DIR as set (EnvReleaseDir):
+	// the folder a folder import reads from. Empty means
+	// <DataDir>/companion-import.
+	FolderDir string
+	// ImportSourceFunc returns the configured import source. Nil always
+	// imports from GitHub.
+	ImportSourceFunc func(ctx context.Context) (ImportSource, error)
+	// Guard decides which HTTPS mirror addresses may be reached. Nil uses
+	// integrations.DefaultGuard.
+	Guard *integrations.Guard
+	// MirrorClient sends the HTTPS mirror's requests. Nil uses the guard's
+	// client. Tests set it to reach an httptest server.
+	MirrorClient *http.Client
 }
 
 // Service reads and imports the release cache. It is safe for concurrent
@@ -136,7 +155,15 @@ func New(opts Options) *Service {
 	if opts.PID == 0 {
 		opts.PID = os.Getpid()
 	}
-	return &Service{opts: opts, root: moveOldRoot(opts.DataDir)}
+	s := &Service{opts: opts, root: moveOldRoot(opts.DataDir)}
+	s.makeImportDir()
+	return s
+}
+
+// SetImportSourceFunc sets how the service reads the configured import
+// source, after New (server wiring that has the store).
+func (s *Service) SetImportSourceFunc(fn func(ctx context.Context) (ImportSource, error)) {
+	s.opts.ImportSourceFunc = fn
 }
 
 // The folders below DataDir/modules the releases are kept in, after and
@@ -187,7 +214,8 @@ func OptionsFrom(dataDir string, getenv func(string) string) Options {
 		}
 		return getenv(old)
 	}
-	return Options{DataDir: dataDir, Repo: either(EnvRepo, OldEnvRepo), PublicKey: either(EnvPublicKey, OldEnvPublicKey)}
+	return Options{DataDir: dataDir, Repo: either(EnvRepo, OldEnvRepo), PublicKey: either(EnvPublicKey, OldEnvPublicKey),
+		FolderDir: getenv(EnvReleaseDir)}
 }
 
 // listTar runs tar -tzf - on data.

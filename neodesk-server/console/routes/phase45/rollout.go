@@ -62,6 +62,18 @@ func (h *handlers) changeRollout(w http.ResponseWriter, r *http.Request) {
 		}
 		err = updates.Promote(ctx, tag, expected)
 		details = fmt.Sprintf("Promoted Companion release %q from Pilot to Production", tag)
+	case "approval":
+		on, ok := field(r, "on").(bool)
+		if !ok {
+			fail(w, r, http.StatusBadRequest, "Set on to true or false.")
+			return
+		}
+		err = updates.SetApproval(ctx, on)
+		if on {
+			details = "Turned on approval before Companions update"
+		} else {
+			details = "Turned off approval before Companions update"
+		}
 	default:
 		fail(w, r, http.StatusBadRequest, "Unknown Companion rollout action.")
 		return

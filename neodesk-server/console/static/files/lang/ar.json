@@ -3127,7 +3127,7 @@
     "step4": "إذا كان وضع التسجيل يتطلب موافقة، فوافق على الجهاز في {page}. ثم اتصل به من قائمة الأجهزة.",
     "steps_title": "إعداد Companion",
     "sync_empty": "لا يوجد بعد. تبقى صفحة التنزيل فارغة حتى تستورد إصدارًا.",
-    "sync_hint": "عند الاستيراد ينزّل الخادم أحدث إصدار موقّع من NeoDesk Companion من GitHub ويتحقق من توقيعه. بعد ذلك يمكن للمستخدمين تنزيل Companion من صفحة التنزيل على هذا الخادم.",
+    "sync_hint": "يُنزّل الاستيراد أحدث إصدار موقّع من NeoDesk Companion ويتحقق من توقيعه. بعد ذلك يمكن للأشخاص تنزيل Companion من صفحة التنزيل على هذا الخادم.",
     "sync_import": "استيراد أحدث إصدار",
     "sync_imported": "تم استيراد {{tag}}.",
     "sync_importing": "جارٍ تنزيل أحدث إصدار والتحقق منه…",
@@ -3139,7 +3139,29 @@
     "versions_hint": "تطبيقات Companion التي اتصلت خلال آخر 90 يومًا.",
     "versions_kind": "النوع",
     "versions_title": "تطبيقات Companion المثبتة",
-    "versions_version": "الإصدار"
+    "versions_version": "الإصدار",
+    "source_label": "مصدر الاستيراد",
+    "source_github": "GitHub",
+    "source_folder": "مجلد الخادم",
+    "source_https": "مرآة HTTPS",
+    "source_folder_path": "المجلد الذي تُنسخ إليه الإصدارات",
+    "source_folder_unset": "لم يُحدَّد مجلد",
+    "source_folder_hint": "ضع هنا ملفات إصدار Companion كما هي على GitHub: البيان وتوقيعه وSHA256SUMS والحزم.",
+    "source_mirror_host": "المرآة: {host}",
+    "source_mirror_url": "عنوان مرآة HTTPS",
+    "source_save": "حفظ",
+    "source_saved": "تم الحفظ.",
+    "source_own_key": "تطبيقات Companion العامة تُحدَّث دائمًا من إصدارات GitHub الرسمية. هذا المصدر مخصص للإصدارات الموقّعة بمفتاحك الخاص.",
+    "options_title": "خيارات",
+    "version_label": "الإصدار المراد استيراده",
+    "version_imported": "{version} (مستورد)",
+    "import_version": "استيراد {version}",
+    "older_than_imported": "أقدم من إصدار استوردته من قبل. الأجهزة التي لديها إصدار أحدث تحتفظ به.",
+    "approval_label": "طلب الموافقة قبل النشر",
+    "approved_is": "تمت الموافقة: {version}",
+    "approved_none": "تمت الموافقة: لا شيء بعد",
+    "approval_waiting": "{version} بانتظار الموافقة.",
+    "approval_where": "وافق عليه في مجموعات التحديث أدناه."
   },
   "cross_platform": {
     "arch_breakdown": "معماريات المعالج",
@@ -5383,7 +5405,12 @@
       "token_failed": "تعذر إنشاء رمز التسجيل — تحقق من اتصال الخادم",
       "toolchain_missing": "أدوات البناء المطلوبة مفقودة: {{tools}}",
       "unsupported_platform": "منصة/صيغة غير مدعومة لإعادة البناء",
-      "validation_failed": "فشل التحقق من الصحة"
+      "validation_failed": "فشل التحقق من الصحة",
+      "generic_agent_release_version_mismatch": "النسخة الموقّعة للإصدار لا تطابق وسمه.",
+      "generic_agent_release_version_missing": "لا يحتوي الإصدار على رقم نسخة. يجب أن يحدّد الاستيراد من مجلد أو من مرآة رقم النسخة.",
+      "generic_agent_release_folder_unreadable": "تعذّر قراءة مجلد الاستيراد. تحقق من وجوده ومن أن الخادم مسموح له بقراءته.",
+      "generic_agent_release_mirror_unreachable": "تعذّر الوصول إلى مرآة HTTPS.",
+      "generic_agent_release_mirror_insecure": "يجب أن يبدأ عنوان المرآة بـ https://."
     }
   },
   "guest_access": {

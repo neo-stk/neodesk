@@ -3087,7 +3087,7 @@
     "step4": "Om ditt registreringsläge kräver godkännande godkänner du enheten under {page}. Anslut sedan till den från enhetslistan.",
     "steps_title": "Konfigurera Companion",
     "sync_empty": "Ingen än. Nedladdningssidan är tom tills du importerar en release.",
-    "sync_hint": "Vid import hämtar servern den senaste signerade releasen av NeoDesk Companion från GitHub och kontrollerar signaturen. Sedan kan dina användare ladda ner Companion från den här serverns nedladdningssida.",
+    "sync_hint": "Import hämtar den senaste signerade releasen av NeoDesk Companion och kontrollerar signaturen. Sedan kan man ladda ner Companion från den här serverns nedladdningssida.",
     "sync_import": "Importera senaste release",
     "sync_imported": "{{tag}} har importerats.",
     "sync_importing": "Hämtar och kontrollerar den senaste releasen…",
@@ -3099,7 +3099,29 @@
     "versions_hint": "Companions som har hört av sig de senaste 90 dagarna.",
     "versions_kind": "Typ",
     "versions_title": "Installerade Companions",
-    "versions_version": "Version"
+    "versions_version": "Version",
+    "source_label": "Importkälla",
+    "source_github": "GitHub",
+    "source_folder": "Servermapp",
+    "source_https": "HTTPS-spegel",
+    "source_folder_path": "Mapp att kopiera releaser till",
+    "source_folder_unset": "Ingen mapp angiven",
+    "source_folder_hint": "Lägg filerna från en Companion-release här som de är på GitHub: manifestet, dess signatur, SHA256SUMS och paketen.",
+    "source_mirror_host": "Spegel: {host}",
+    "source_mirror_url": "Adress till HTTPS-spegel",
+    "source_save": "Spara",
+    "source_saved": "Sparat.",
+    "source_own_key": "Allmänna Companions uppdateras alltid från de officiella releaserna på GitHub. Den här källan är för releaser som signerats med din egen nyckel.",
+    "options_title": "Alternativ",
+    "version_label": "Version att importera",
+    "version_imported": "{version} (importerad)",
+    "import_version": "Importera {version}",
+    "older_than_imported": "Äldre än en version du redan har importerat. Datorer som har en nyare behåller den.",
+    "approval_label": "Kräv godkännande före utrullning",
+    "approved_is": "Godkänd: {version}",
+    "approved_none": "Godkänd: ingen ännu",
+    "approval_waiting": "{version} väntar på godkännande.",
+    "approval_where": "Godkänn den i uppdateringsgrupperna nedan."
   },
   "cross_platform": {
     "arch_breakdown": "Processorarkitekturer",
@@ -5313,7 +5335,12 @@
       "token_failed": "Det gick inte att skapa registreringstoken, kontrollera anslutningen till servern",
       "toolchain_missing": "Nödvändiga byggverktyg saknas: {{tools}}",
       "unsupported_platform": "Plattform/format stöds inte för ombyggnad",
-      "validation_failed": "Validering misslyckades"
+      "validation_failed": "Validering misslyckades",
+      "generic_agent_release_version_mismatch": "Releasens signerade version stämmer inte med dess tagg.",
+      "generic_agent_release_version_missing": "Releasen har ingen version. En import från mapp eller spegel måste ange en.",
+      "generic_agent_release_folder_unreadable": "Importmappen kunde inte läsas. Kontrollera att den finns och att servern får läsa den.",
+      "generic_agent_release_mirror_unreachable": "Det gick inte att nå HTTPS-spegeln.",
+      "generic_agent_release_mirror_insecure": "Spegelns adress måste börja med https://."
     }
   },
   "guest_access": {

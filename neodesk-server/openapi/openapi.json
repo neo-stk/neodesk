@@ -7651,6 +7651,82 @@
     "x-command": "neodesk companion releases"
    }
   },
+  "/api/companion-releases/available": {
+   "get": {
+    "operationId": "companionReleasesAvailable",
+    "summary": "List the NeoDesk Companion releases the import source offers",
+    "description": "The releases the configured source offers (GitHub, an import folder, or an HTTPS mirror), newest first, each marked whether it is imported already.",
+    "tags": [
+     "companion"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "releases": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "tag": {
+              "type": "string"
+             },
+             "version": {
+              "type": "string"
+             },
+             "prerelease": {
+              "type": "boolean"
+             },
+             "imported": {
+              "type": "boolean",
+              "description": "The release is in the local cache already"
+             }
+            },
+            "required": [
+             "tag",
+             "version",
+             "prerelease",
+             "imported"
+            ]
+           }
+          }
+         },
+         "required": [
+          "success",
+          "releases"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The import source could not be reached",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "x-permission": "enrollment.manage",
+    "x-command": "neodesk companion available"
+   }
+  },
   "/api/companion-releases/auto-import": {
    "get": {
     "operationId": "companionAutoImport",
@@ -7915,11 +7991,133 @@
     "x-command": "neodesk companion auto-import-set"
    }
   },
+  "/api/companion-releases/source": {
+   "get": {
+    "operationId": "companionImportSource",
+    "summary": "Show where NeoDesk Companion releases are imported from",
+    "description": "Requires an administrator. GitHub, an import folder, or an HTTPS mirror. The raw mirror URL is never returned, only whether one is set and its host.",
+    "tags": [
+     "companion"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "source": {
+           "type": "string",
+           "enum": [
+            "github",
+            "folder",
+            "https"
+           ]
+          },
+          "path": {
+           "type": "string",
+           "description": "The folder's effective absolute path to copy releases into"
+          },
+          "url_set": {
+           "type": "boolean",
+           "description": "An HTTPS mirror URL is configured"
+          },
+          "url_host": {
+           "type": "string",
+           "description": "The mirror's host; the full URL is never returned"
+          },
+          "own_key": {
+           "type": "boolean",
+           "description": "The server signs with its own key; generic Companions still update from the official GitHub releases, so this source applies only to the server's own-key releases"
+          },
+          "require_approval": {
+           "type": "boolean",
+           "description": "Approval is required before ungrouped Companions update (read from the rollout settings row, no device walk)"
+          },
+          "approved_tag": {
+           "type": "string",
+           "description": "The release ungrouped Companions follow while approval is on (the Production pin's tag), empty when none is pinned"
+          }
+         },
+         "required": [
+          "success",
+          "source",
+          "path"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "x-permission": "enrollment.manage",
+    "x-command": "neodesk companion import-source"
+   },
+   "put": {
+    "operationId": "companionImportSourceSet",
+    "summary": "Set where NeoDesk Companion releases are imported from",
+    "description": "Requires an administrator. Choose github, folder, or https. A mirror URL must be https and pass the outgoing-address guard.",
+    "tags": [
+     "companion"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "required": [
+         "source"
+        ],
+        "properties": {
+         "source": {
+          "enum": [
+           "github",
+           "folder",
+           "https"
+          ]
+         },
+         "url": {
+          "type": "string",
+          "description": "The HTTPS mirror base URL"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Updated import source"
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "x-permission": "enrollment.manage",
+    "x-command": "neodesk companion import-source-set"
+   }
+  },
   "/api/companion-releases/rollout": {
    "get": {
     "operationId": "companionRollout",
     "summary": "Show Companion update groups, signed release pins and device results",
-    "description": "Requires an administrator. Returns Pilot and Production targets, group result counts, device assignments and the available signed release tags.",
+    "description": "Requires an administrator. Returns Pilot and Production targets, group result counts, device assignments, the available signed release tags, whether approval is required before ungrouped devices update (require_approval) and the approved release (approved_tag).",
     "tags": [
      "companion"
     ],
@@ -7939,8 +8137,8 @@
    },
    "put": {
     "operationId": "companionRolloutSet",
-    "summary": "Assign, pin, promote or roll back a Companion update group",
-    "description": "Requires an administrator. Assign uses device_id and group (an empty string restores automatic updating). Pin and rollback use group, tag and expected_tag. Promote uses the pilot tag and the expected production tag. For an unpinned group use an empty expected_tag.",
+    "summary": "Assign, pin, promote, roll back or require approval for Companion updates",
+    "description": "Requires an administrator. Assign uses device_id and group (an empty string restores automatic updating). Pin and rollback use group, tag and expected_tag. Promote uses the pilot tag and the expected production tag. For an unpinned group use an empty expected_tag. Approval uses on: turning it on makes ungrouped devices follow the Production pin and pins Production to the newest imported release.",
     "tags": [
      "companion"
     ],
@@ -7959,7 +8157,8 @@
            "assign",
            "pin",
            "promote",
-           "rollback"
+           "rollback",
+           "approval"
           ]
          },
          "device_id": {
@@ -7977,6 +8176,10 @@
          },
          "expected_tag": {
           "type": "string"
+         },
+         "on": {
+          "type": "boolean",
+          "description": "For the approval action: require approval before ungrouped devices update"
          }
         }
        }
@@ -8052,11 +8255,27 @@
   "/api/companion-releases/sync": {
    "post": {
     "operationId": "companionReleasesSync",
-    "summary": "Fetch the newest NeoDesk Companion release from GitHub",
-    "description": "Asks GitHub for the newest release and checks its tag, then answers 202 and downloads the release's files after the answer, checking the manifest's signature and the size and SHA-256 of every file. GET /api/companion-releases/auto-import says importing while it runs and its result after (last_result, last_import, last_error). One import runs at a time, by hand or the automatic one.",
+    "summary": "Fetch a NeoDesk Companion release from the import source",
+    "description": "Asks the configured source (GitHub, an import folder, or an HTTPS mirror) for the newest release and checks its tag, then answers 202 and downloads the release's files after the answer, checking the manifest's signature and the size and SHA-256 of every file. An optional tag imports that release instead of the newest, which may be older than the cache. GET /api/companion-releases/auto-import says importing while it runs and its result after (last_result, last_import, last_error). One import runs at a time, by hand or the automatic one.",
     "tags": [
      "companion"
     ],
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "tag": {
+          "type": "string",
+          "description": "The release tag to import; empty or omitted imports the newest"
+         }
+        }
+       }
+      }
+     }
+    },
     "responses": {
      "202": {
       "description": "The import runs",

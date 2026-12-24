@@ -3081,7 +3081,7 @@
     "step4": "Se o seu modo de registo pedir aprovação, aprove o dispositivo em {page}. Depois, ligue-se a ele a partir da lista de dispositivos.",
     "steps_title": "Configurar o Companion",
     "sync_empty": "Ainda nenhuma. A página de transferência fica vazia até importar uma release.",
-    "sync_hint": "Ao importar, o servidor transfere do GitHub a release assinada mais recente do NeoDesk Companion e verifica a assinatura. Depois disso, os seus utilizadores podem transferir o Companion a partir da página de transferência deste servidor.",
+    "sync_hint": "A importação transfere a release assinada mais recente do NeoDesk Companion e verifica a assinatura. Depois disso, é possível transferir o Companion a partir da página de transferência deste servidor.",
     "sync_import": "Importar a release mais recente",
     "sync_imported": "{{tag}} importada.",
     "sync_importing": "A transferir e verificar a release mais recente…",
@@ -3093,7 +3093,29 @@
     "versions_hint": "Companions que comunicaram nos últimos 90 dias.",
     "versions_kind": "Tipo",
     "versions_title": "Companions instalados",
-    "versions_version": "Versão"
+    "versions_version": "Versão",
+    "source_label": "Origem da importação",
+    "source_github": "GitHub",
+    "source_folder": "Pasta do servidor",
+    "source_https": "Espelho HTTPS",
+    "source_folder_path": "Pasta para copiar as releases",
+    "source_folder_unset": "Nenhuma pasta definida",
+    "source_folder_hint": "Coloque aqui os ficheiros de uma release do Companion tal como estão no GitHub: o manifesto, a sua assinatura, o SHA256SUMS e os pacotes.",
+    "source_mirror_host": "Espelho: {host}",
+    "source_mirror_url": "Endereço do espelho HTTPS",
+    "source_save": "Guardar",
+    "source_saved": "Guardado.",
+    "source_own_key": "Os Companions genéricos atualizam-se sempre a partir das releases oficiais do GitHub. Esta origem é para as releases assinadas com a sua própria chave.",
+    "options_title": "Opções",
+    "version_label": "Versão a importar",
+    "version_imported": "{version} (importada)",
+    "import_version": "Importar {version}",
+    "older_than_imported": "Mais antiga do que uma versão que já importou. Os computadores que têm uma mais recente mantêm-na.",
+    "approval_label": "Exigir aprovação antes da distribuição",
+    "approved_is": "Aprovada: {version}",
+    "approved_none": "Aprovada: ainda nenhuma",
+    "approval_waiting": "{version} aguarda aprovação.",
+    "approval_where": "Aprove-a nos grupos de atualização abaixo."
   },
   "cross_platform": {
     "arch_breakdown": "Arquiteturas de processador",
@@ -5307,7 +5329,12 @@
       "token_failed": "Não foi possível gerar o token de registo: verifique a ligação ao servidor",
       "toolchain_missing": "Faltam ferramentas de compilação necessárias: {{tools}}",
       "unsupported_platform": "Plataforma ou formato não suportado para recompilar",
-      "validation_failed": "Falha na validação"
+      "validation_failed": "Falha na validação",
+      "generic_agent_release_version_mismatch": "A versão assinada da release não corresponde à sua tag.",
+      "generic_agent_release_version_missing": "A release não tem versão. Uma importação a partir de pasta ou espelho tem de indicar uma.",
+      "generic_agent_release_folder_unreadable": "Não foi possível ler a pasta de importação. Verifique se existe e se o servidor tem permissão para a ler.",
+      "generic_agent_release_mirror_unreachable": "Não foi possível aceder ao espelho HTTPS.",
+      "generic_agent_release_mirror_insecure": "O endereço do espelho tem de começar por https://."
     }
   },
   "guest_access": {

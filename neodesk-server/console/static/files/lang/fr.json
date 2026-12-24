@@ -3081,7 +3081,7 @@
     "step4": "Si votre mode d'enrôlement demande une approbation, approuvez l'appareil dans {page}. Connectez-vous ensuite à l'appareil depuis la liste des appareils.",
     "steps_title": "Configurer le Companion",
     "sync_empty": "Aucune pour le moment. La page de téléchargement reste vide tant que vous n'avez pas importé de release.",
-    "sync_hint": "L'import télécharge depuis GitHub la dernière release signée de NeoDesk Companion et vérifie sa signature. Ensuite, vos utilisateurs peuvent télécharger le Companion sur la page de téléchargement de ce serveur.",
+    "sync_hint": "L'import télécharge la dernière release signée de NeoDesk Companion et vérifie sa signature. Ensuite, on peut télécharger le Companion depuis la page de téléchargement de ce serveur.",
     "sync_import": "Importer la dernière release",
     "sync_imported": "{{tag}} importée.",
     "sync_importing": "Téléchargement et vérification de la dernière release…",
@@ -3093,7 +3093,29 @@
     "versions_hint": "Companions qui se sont signalés au cours des 90 derniers jours.",
     "versions_kind": "Type",
     "versions_title": "Companions installés",
-    "versions_version": "Version"
+    "versions_version": "Version",
+    "source_label": "Source d'import",
+    "source_github": "GitHub",
+    "source_folder": "Dossier du serveur",
+    "source_https": "Miroir HTTPS",
+    "source_folder_path": "Dossier où copier les releases",
+    "source_folder_unset": "Aucun dossier défini",
+    "source_folder_hint": "Placez ici les fichiers d'une release de Companion tels qu'ils sont sur GitHub : le manifeste, sa signature, SHA256SUMS et les paquets.",
+    "source_mirror_host": "Miroir : {host}",
+    "source_mirror_url": "Adresse du miroir HTTPS",
+    "source_save": "Enregistrer",
+    "source_saved": "Enregistré.",
+    "source_own_key": "Les Companions génériques se mettent toujours à jour depuis les releases GitHub officielles. Cette source sert aux releases signées avec votre propre clé.",
+    "options_title": "Options",
+    "version_label": "Version à importer",
+    "version_imported": "{version} (importée)",
+    "import_version": "Importer {version}",
+    "older_than_imported": "Plus ancienne qu'une version déjà importée. Les ordinateurs qui en ont une plus récente la gardent.",
+    "approval_label": "Exiger une approbation avant le déploiement",
+    "approved_is": "Approuvée : {version}",
+    "approved_none": "Approuvée : aucune pour l'instant",
+    "approval_waiting": "{version} attend une approbation.",
+    "approval_where": "Approuvez-la dans les groupes de mise à jour ci-dessous."
   },
   "cross_platform": {
     "arch_breakdown": "Architectures de processeur",
@@ -5307,7 +5329,12 @@
       "token_failed": "Impossible de générer le jeton d'inscription : vérifiez la connexion au serveur",
       "toolchain_missing": "Outils de compilation requis manquants : {{tools}}",
       "unsupported_platform": "Plateforme ou format non pris en charge pour la reconstruction",
-      "validation_failed": "Échec de la validation"
+      "validation_failed": "Échec de la validation",
+      "generic_agent_release_version_mismatch": "La version signée de la release ne correspond pas à son tag.",
+      "generic_agent_release_version_missing": "La release n'a pas de version. Un import depuis un dossier ou un miroir doit en indiquer une.",
+      "generic_agent_release_folder_unreadable": "Le dossier d'import n'a pas pu être lu. Vérifiez qu'il existe et que le serveur est autorisé à le lire.",
+      "generic_agent_release_mirror_unreachable": "Le miroir HTTPS n'a pas pu être contacté.",
+      "generic_agent_release_mirror_insecure": "L'adresse du miroir doit commencer par https://."
     }
   },
   "guest_access": {

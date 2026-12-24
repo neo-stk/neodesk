@@ -6,6 +6,7 @@
 package phase45
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
@@ -25,10 +26,17 @@ func Register(d *kit.Deps) {
 	if getenv == nil {
 		getenv = func(string) string { return "" }
 	}
+	relOpts := companionreleases.OptionsFrom(d.Config.DataDir, getenv)
+	if d.Store != nil {
+		store := d.Store
+		relOpts.ImportSourceFunc = func(ctx context.Context) (companionreleases.ImportSource, error) {
+			return companionreleases.LoadImportSource(ctx, store)
+		}
+	}
 	h := &handlers{
 		d:        d,
 		log:      d.Log.Child("phase4_5"),
-		releases: companionreleases.New(companionreleases.OptionsFrom(d.Config.DataDir, getenv)),
+		releases: companionreleases.New(relOpts),
 	}
 	manage, approve := d.RequirePermission("enrollment.manage"), d.RequirePermission("enrollment.approve")
 	r := d.Router
@@ -39,10 +47,13 @@ func Register(d *kit.Deps) {
 	r.Post("/api/companion-templates", h.createTemplate, d.RequireAuth, manage)
 	r.Delete("/api/companion-templates/{id}", h.deleteTemplate, d.RequireAuth, manage)
 	r.Get("/api/companion-releases", h.listReleases, d.RequireAuth, manage)
+	r.Get("/api/companion-releases/available", h.availableReleases, d.RequireAuth, manage)
 	r.Get("/api/companion-releases/signing-status", h.signingStatus, d.RequireAuth, manage)
 	r.Post("/api/companion-releases/sync", h.syncRelease, d.RequireAuth, manage)
 	r.Get("/api/companion-releases/auto-import", h.autoImport, d.RequireAuth, manage)
 	r.Put("/api/companion-releases/auto-import", h.setAutoImport, d.RequireAuth, manage)
+	r.Get("/api/companion-releases/source", h.importSource, d.RequireAuth, d.RequireAdmin, manage)
+	r.Put("/api/companion-releases/source", h.setImportSource, d.RequireAuth, d.RequireAdmin, manage)
 	r.Get("/api/companion-releases/rollout", h.rollout, d.RequireAuth, d.RequireAdmin, manage)
 	r.Put("/api/companion-releases/rollout", h.changeRollout, d.RequireAuth, d.RequireAdmin, manage)
 	r.Post("/api/companion-pairing/activate", h.activate, d.RequireAuth, approve)

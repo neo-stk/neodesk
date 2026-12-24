@@ -29,19 +29,47 @@ export async function listReleases(signal?: AbortSignal): Promise<CompanionRelea
 	return out.releases ?? [];
 }
 
+/** A release the configured source offers, newest first */
+export const CompanionAvailable = v.looseObject({
+	tag: v.optional(v.string(), ''),
+	version: v.optional(v.string(), ''),
+	prerelease: v.optional(v.boolean(), false),
+	/** The tag is in the local cache already */
+	imported: v.optional(v.boolean(), false)
+});
+export type CompanionAvailable = v.InferOutput<typeof CompanionAvailable>;
+
 /**
- * Start importing the latest signed release: the server checks its tag and
- * answers at once, then downloads and checks its files; getAutoImport says
- * importing until the import has ended and what it found. Resolves the
- * release's tag. A 409 import_running means another import runs.
+ * The releases the configured source offers (GitHub, a folder or an HTTPS
+ * mirror), newest first, each marked whether it is imported already. A
+ * source that cannot be reached throws ApiError (502 with its code).
  */
-export async function importLatest(): Promise<string> {
+export async function availableReleases(signal?: AbortSignal): Promise<CompanionAvailable[]> {
 	const out = await api(
-		v.looseObject({ tag: v.optional(v.nullable(v.string())) }),
+		v.looseObject({ releases: v.optional(v.nullable(v.array(CompanionAvailable))) }),
+		'/api/companion-releases/available',
+		{ signal }
+	);
+	return out.releases ?? [];
+}
+
+/**
+ * Start importing a release: the server checks its tag and answers at once,
+ * then downloads and checks its files; getAutoImport says importing until
+ * the import has ended and what it found. With no tag (or an empty one) it
+ * takes the newest the source offers. Resolves the release's tag. A 409
+ * import_running means another import runs.
+ */
+export async function importRelease(tag?: string): Promise<string> {
+	const out = await api(
+		v.looseObject({
+			tag: v.optional(v.nullable(v.string())),
+			running: v.optional(v.nullable(v.boolean()))
+		}),
 		'/api/companion-releases/sync',
 		{
 			method: 'POST',
-			body: {}
+			body: { tag: tag ?? '' }
 		}
 	);
 	return out.tag ?? '';
@@ -96,6 +124,43 @@ export async function setAutoImportPaused(paused: boolean): Promise<AutoImport> 
 	return api(AutoImport, '/api/companion-releases/auto-import', { method: 'PUT', body: { paused } });
 }
 
+/** Where releases are imported from: GitHub, a server folder or an HTTPS mirror */
+export type ImportSourceKind = 'github' | 'folder' | 'https';
+
+/**
+ * The import source (GET and PUT /api/companion-releases/source): which
+ * kind, the folder's absolute path to copy releases into, and whether an
+ * HTTPS mirror is set with its host. The raw mirror URL is never returned.
+ */
+export const ImportSource = v.looseObject({
+	source: v.optional(v.picklist(['github', 'folder', 'https']), 'github'),
+	path: v.optional(v.nullable(v.string()), ''),
+	url_set: v.optional(v.nullable(v.boolean()), false),
+	url_host: v.optional(v.nullable(v.string()), ''),
+	own_key: v.optional(v.nullable(v.boolean()), false),
+	require_approval: v.optional(v.nullable(v.boolean()), false),
+	approved_tag: v.optional(v.nullable(v.string()), '')
+});
+export type ImportSource = v.InferOutput<typeof ImportSource>;
+
+/** Where releases are imported from. Needs an admin. */
+export async function getImportSource(signal?: AbortSignal): Promise<ImportSource> {
+	return api(ImportSource, '/api/companion-releases/source', { signal });
+}
+
+/**
+ * Change the import source. The mirror URL must be https; the server checks
+ * it too and may answer a 400 with the reason. A folder import reads from
+ * NEODESK_COMPANION_RELEASE_DIR or the data folder, so there is nothing more
+ * to send for it. Needs an admin.
+ */
+export async function setImportSource(body: {
+	source: ImportSourceKind;
+	url: string;
+}): Promise<ImportSource> {
+	return api(ImportSource, '/api/companion-releases/source', { method: 'PUT', body });
+}
+
 const UpdateGroup = v.picklist(['pilot', 'production', '']);
 export type UpdateGroup = v.InferOutput<typeof UpdateGroup>;
 
@@ -139,4 +204,26 @@ export function getRollout(): Promise<Rollout> {
 
 export function changeRollout(body: RolloutChange): Promise<Rollout> {
 	return api(Rollout, rolloutPath, { method: 'PUT', body });
+}
+
+/**
+ * Whether an ungrouped Companion needs the admin's approval before it
+ * updates, and the release it updates to while approval is on ('' for none
+ * yet). From the rollout state; needs an admin.
+ */
+const RolloutApproval = v.looseObject({
+	require_approval: v.optional(v.nullable(v.boolean()), false),
+	approved_tag: v.optional(v.nullable(v.string()), '')
+});
+
+export async function getRolloutApproval(
+	signal?: AbortSignal
+): Promise<{ requireApproval: boolean; approvedTag: string }> {
+	const out = await api(RolloutApproval, rolloutPath, { signal });
+	return { requireApproval: !!out.require_approval, approvedTag: out.approved_tag ?? '' };
+}
+
+/** Turn approval before rollout on or off. Needs an admin. */
+export async function setApproval(on: boolean): Promise<void> {
+	await api(RolloutApproval, rolloutPath, { method: 'PUT', body: { action: 'approval', on } });
 }

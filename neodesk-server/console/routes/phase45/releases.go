@@ -33,6 +33,106 @@ func (h *handlers) listReleases(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, releaseList{Success: true, Releases: h.releases.ListCached()})
 }
 
+type availableList struct {
+	Success  bool                          `json:"success"`
+	Releases []companionreleases.Available `json:"releases"`
+}
+
+// availableReleases answers GET /api/companion-releases/available: the
+// releases the configured source offers (GitHub, a folder or an HTTPS
+// mirror), newest first, each marked whether it is imported already. A
+// source that cannot be reached is 502 with its code.
+func (h *handlers) availableReleases(w http.ResponseWriter, r *http.Request) {
+	list, err := h.releases.Available(r.Context())
+	if err != nil {
+		fail(w, r, http.StatusBadGateway, err.Error())
+		return
+	}
+	if list == nil {
+		list = []companionreleases.Available{}
+	}
+	kit.JSON(w, r, http.StatusOK, availableList{Success: true, Releases: list})
+}
+
+type importSourceAnswer struct {
+	Success bool   `json:"success"`
+	Source  string `json:"source"`
+	// Path is the folder import's effective absolute path (set by
+	// NEODESK_COMPANION_RELEASE_DIR, else the data folder), for an admin to
+	// drop releases into.
+	Path string `json:"path"`
+	// URLSet and URLHost describe an HTTPS mirror without ever returning the
+	// raw URL or its query.
+	URLSet  bool   `json:"url_set"`
+	URLHost string `json:"url_host"`
+	// OwnKey is a server that signs with its own key. Its generic Companions
+	// still update from the official GitHub releases; this source is only for
+	// the server's own-key releases, so the page can say so.
+	OwnKey bool `json:"own_key"`
+	// RequireApproval and ApprovedTag are the rollout approval state, read from
+	// the two settings rows only (no device walk), so the page can show the
+	// "waits for approval" line without fetching the full rollout.
+	RequireApproval bool   `json:"require_approval"`
+	ApprovedTag     string `json:"approved_tag"`
+}
+
+// importSource answers GET /api/companion-releases/source: where releases
+// are imported from. The raw mirror URL is never returned, only whether one
+// is set and its host.
+func (h *handlers) importSource(w http.ResponseWriter, r *http.Request) {
+	if h.d.Store == nil {
+		fail(w, r, http.StatusServiceUnavailable, "The import source is unavailable.")
+		return
+	}
+	src, err := companionreleases.LoadImportSource(r.Context(), h.d.Store)
+	if err != nil {
+		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
+		return
+	}
+	answer := importSourceAnswer{Success: true, Source: src.Source,
+		Path: h.releases.FolderPath(), URLSet: src.URL != "", URLHost: companionreleases.MirrorURLHost(src.URL),
+		OwnKey: h.releases.KeyFromEnvironment()}
+	if h.d.CompanionUpdates != nil {
+		if requireApproval, approvedTag, err := h.d.CompanionUpdates.ApprovalState(r.Context()); err == nil {
+			answer.RequireApproval, answer.ApprovedTag = requireApproval, approvedTag
+		}
+	}
+	kit.JSON(w, r, http.StatusOK, answer)
+}
+
+// setImportSource answers PUT /api/companion-releases/source {source, url}:
+// it changes where releases are imported from. The mirror URL must be https
+// and pass the outgoing-address guard. The folder import's path is set by
+// NEODESK_COMPANION_RELEASE_DIR, not here. Requires an admin.
+func (h *handlers) setImportSource(w http.ResponseWriter, r *http.Request) {
+	if h.d.Store == nil {
+		fail(w, r, http.StatusServiceUnavailable, "The import source is unavailable.")
+		return
+	}
+	source, _ := field(r, "source").(string)
+	rawURL, _ := field(r, "url").(string)
+	switch source {
+	case companionreleases.SourceGithub, companionreleases.SourceFolder, companionreleases.SourceHTTPS:
+	default:
+		fail(w, r, http.StatusBadRequest, "Choose github, folder, or https.")
+		return
+	}
+	if source == companionreleases.SourceHTTPS {
+		if err := companionreleases.CheckMirrorURL(rawURL); err != nil {
+			fail(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	src := companionreleases.ImportSource{Source: source, URL: rawURL}
+	if err := companionreleases.SaveImportSource(r.Context(), h.d.Store, src); err != nil {
+		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
+		return
+	}
+	// The audit names who and the new source, never the raw URL.
+	_ = h.d.LogAction(r, "settings_update", "Set the NeoDesk Companion import source to "+source)
+	h.importSource(w, r)
+}
+
 type signingStatus struct {
 	Success     bool   `json:"success"`
 	Fingerprint string `json:"fingerprint"`
@@ -77,7 +177,8 @@ func (h *handlers) syncRelease(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), importTimeout)
 	// The audit entries and the rebuild come after the answer
 	logged := r.WithContext(context.WithoutCancel(r.Context()))
-	pending, err := h.releases.BeginLatest(ctx)
+	tag, _ := field(r, "tag").(string)
+	pending, err := h.releases.Begin(ctx, tag)
 	if err != nil {
 		go func() {
 			defer cancel()
