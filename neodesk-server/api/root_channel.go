@@ -169,7 +169,7 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 	}
 	s.noteResponseReport(deviceID, body.ResponseReport)
 	if body.AppMissing != nil {
-		s.setAppMissing(deviceID, *body.AppMissing)
+		s.reportAppMissing(deviceID, *body.AppMissing)
 	}
 
 	// What is made for the device's own key goes to its approved service

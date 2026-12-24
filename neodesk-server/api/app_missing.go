@@ -72,33 +72,50 @@ func (s *Server) loadAppMissing() {
 	s.appMissingMarks.load(ids)
 }
 
-// setAppMissing records or clears the "app deleted" mark of a device. A
-// mark keeps the first time it was seen, so the device page can say since
-// when; clearing writes only when this server knows of a mark, so the clear
-// on each heartbeat is free for the many devices that carry none.
-func (s *Server) setAppMissing(deviceID string, missing bool) {
-	if missing {
-		if s.appMissingMarks.has(deviceID) {
-			return
-		}
-		// Another server may have set it while this one ran: keep its time.
-		if cur, err := s.db.GetConfig(appMissingConfigPrefix + deviceID); err == nil && cur != "" {
-			s.appMissingMarks.add(deviceID)
-			return
-		}
-		if err := s.db.SetConfig(appMissingConfigPrefix+deviceID, httpx.ISOTime(time.Now())); err != nil {
-			log.Printf("[app-missing] set %s: %v", deviceID, err)
-			return
-		}
-		s.appMissingMarks.add(deviceID)
-		return
-	}
+// clearAppMissingOnHeartbeat drops a device's mark when the app's own
+// sealed heartbeat arrives. It writes only when this server holds the mark,
+// so the clear on every heartbeat is free for the many devices that carry
+// none. A mark another server set is not in this server's memory; it is
+// cleared instead by the service's own "app is back" report
+// (reportAppMissing), which looks in the database.
+func (s *Server) clearAppMissingOnHeartbeat(deviceID string) {
 	if !s.appMissingMarks.has(deviceID) {
 		return
 	}
 	if err := s.db.DeleteConfig(appMissingConfigPrefix + deviceID); err != nil {
 		log.Printf("[app-missing] clear %s: %v", deviceID, err)
 		return
+	}
+	s.appMissingMarks.remove(deviceID)
+}
+
+// reportAppMissing records or clears the mark from an approved service's
+// root-channel report. It reads the database first (one read per report),
+// so it is right whichever server set the mark: a mark set on one server is
+// cleared here on another, and a stale in-memory mark never makes a set
+// skip a write it still owes. A mark keeps the first time it was seen.
+func (s *Server) reportAppMissing(deviceID string, missing bool) {
+	key := appMissingConfigPrefix + deviceID
+	cur, err := s.db.GetConfig(key)
+	if err != nil {
+		log.Printf("[app-missing] read %s: %v", deviceID, err)
+		return
+	}
+	if missing {
+		if cur == "" {
+			if err := s.db.SetConfig(key, httpx.ISOTime(time.Now())); err != nil {
+				log.Printf("[app-missing] set %s: %v", deviceID, err)
+				return
+			}
+		}
+		s.appMissingMarks.add(deviceID)
+		return
+	}
+	if cur != "" {
+		if err := s.db.DeleteConfig(key); err != nil {
+			log.Printf("[app-missing] clear %s: %v", deviceID, err)
+			return
+		}
 	}
 	s.appMissingMarks.remove(deviceID)
 }

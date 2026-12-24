@@ -125,3 +125,33 @@ func TestAppMissingWritesOnlyWhenNeeded(t *testing.T) {
 		t.Fatalf("cleared %d times after the mark was gone, want 1", counter.deletes)
 	}
 }
+
+// With two servers on one database, a mark one set is cleared by the
+// service's report reaching the other, and the first server does not skip a
+// later mark because its memory is stale.
+func TestAppMissingClearsAcrossServers(t *testing.T) {
+	database := testSetupDB(t)
+	t.Cleanup(func() { database.Close() })
+	a := &Server{db: database}
+	b := &Server{db: database}
+	id := "cmxserver"
+
+	// A marks the device while B is already running and knows nothing of it.
+	a.reportAppMissing(id, true)
+	if missing, _ := b.appMissing(id); !missing {
+		t.Fatal("B does not see A's mark in the database")
+	}
+
+	// The service tells B the app is back: B clears the mark although it
+	// was never in B's memory.
+	b.reportAppMissing(id, false)
+	if missing, _ := a.appMissing(id); missing {
+		t.Fatal("B did not clear a mark set on A")
+	}
+
+	// A must not still think it holds a mark: its next report writes again.
+	a.reportAppMissing(id, true)
+	if missing, _ := a.appMissing(id); !missing {
+		t.Fatal("A skipped the new mark because of stale memory")
+	}
+}

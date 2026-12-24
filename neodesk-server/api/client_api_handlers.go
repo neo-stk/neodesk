@@ -1249,7 +1249,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		envelopeVerified = true
 		// The app itself signed this heartbeat, so it is no longer gone
 		// from the computer: drop any "app deleted" mark its service left.
-		s.setAppMissing(deviceID, false)
+		s.clearAppMissingOnHeartbeat(deviceID)
 		if body.CompanionUpdateCheck {
 			s.answerCompanionUpdateCheck(w, r, deviceID, body, opened)
 			return
