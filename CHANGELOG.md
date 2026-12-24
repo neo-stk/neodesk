@@ -10,6 +10,7 @@
 - **Add devices**, **Servers** says that NeoDesk Headless doesn't update itself, and how to update it (#1335).
 
 ### Fixed
+- A desktop, terminal or file session with a MeshCentral agent carries only the kind of data it was opened for, on the server side (#1333).
 - The remote desktop of computers with an unmodified MeshCentral agent opens. Screens with a photo or much detail show too, the picture keeps its proportions, and **Scaling** works for these computers (#1333).
 - View only links show the desktop of computers with a MeshCentral agent (#1333).
 - **Files** works with computers that have a MeshCentral agent: folders open, files arrive whole in both directions, and a broken transfer says so (#1333).

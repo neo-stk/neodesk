@@ -22,6 +22,13 @@ type RelayCookieData struct {
 	GuestName string `json:"gn,omitempty"`
 	ExpireMin int    `json:"expire,omitempty"`
 	IssuedAt  int64  `json:"iat,omitempty"`
+	// Browser marks the console's side of the relay. The agent's cookie
+	// leaves it false, so the side a socket plays comes from its signed
+	// cookie, not from a query it sets itself.
+	Browser bool `json:"br,omitempty"`
+	// RelayID binds the cookie to the one relay it was made for, so a
+	// cookie for another relay to the same computer does not open it.
+	RelayID string `json:"rid,omitempty"`
 }
 
 // CookieCodec encrypts relay auth cookies (AES-256-GCM).

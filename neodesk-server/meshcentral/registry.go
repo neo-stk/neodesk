@@ -248,6 +248,8 @@ func (g *Gateway) createRelayTunnel(peerID, userID, relayBase string, protocol i
 		NodeID:    nodeID,
 		Rights:    rights,
 		ExpireMin: 240,
+		Browser:   true,
+		RelayID:   relayID,
 	}, 240)
 	if err != nil {
 		return "", "", err
@@ -256,6 +258,7 @@ func (g *Gateway) createRelayTunnel(peerID, userID, relayBase string, protocol i
 		RUserID:   userID,
 		NodeID:    nodeID,
 		ExpireMin: 240,
+		RelayID:   relayID,
 	}, 240)
 	if err != nil {
 		return "", "", err
