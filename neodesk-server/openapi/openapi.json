@@ -139023,6 +139023,14 @@
    "reason": "Only the console calls it, inside the server process; from outside it answers 404."
   },
   {
+   "route": "POST /api/onboard/devices/{id}/service-key/{verb}",
+   "reason": "Only the console calls it, inside the server process; from outside it answers 404."
+  },
+  {
+   "route": "GET /api/onboard/service-keys",
+   "reason": "Only the console calls it, inside the server process; from outside it answers 404."
+  },
+  {
    "route": "POST /api/org-invitations/lookup",
    "reason": "Only the console calls it: the server API takes it only through the console's in-process handler or with the console's panel trust statement. Scripts use the console's POST /api/invitations/lookup."
   },
