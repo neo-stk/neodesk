@@ -51,7 +51,7 @@ func init() {
 			run:   checkJS,
 		},
 		"bump-version": {
-			about: "check or bump the product version [--verify | --sync | --patch | --minor | --set X.Y.Z] [--dry-run] [--list-paths]",
+			about: "check or bump the product version [--verify | --sync | --patch | --release | --set X.Y.Z] [--dry-run] [--list-paths]",
 			run:   bumpVersion,
 		},
 		"i18n-check": {

@@ -4,7 +4,8 @@
 - Two computers behind home routers can connect directly over UDP when **UDP hole punching** is on in the caller's app. Until now these sessions went over the relay. Tunnels follow with a later version of the apps (#1313).
 
 ### Changed
-- _(none yet)_
+- From the first release of 2027, versions are year, release and fix: `27.1.0` is the first release of 2027, `27.1.1` a fix for it.
+  The server and the apps of a release share the first two numbers.
 
 ---
 

@@ -18,7 +18,7 @@ import (
 // bumpVersion is "bump-version": the product version lives in VERSION
 // and is repeated in the files of versionRules. --verify checks that they
 // all name VERSION's version, --sync writes it into those that drifted,
-// and --patch, --minor and --set X.Y.Z bump it everywhere. --minor and
+// and --patch, --release and --set X.Y.Z bump it everywhere. --release and
 // --set make a release and open its section in CHANGELOG.md. --patch is
 // the development build's bump after every push to main: it leaves the
 // changelog alone, so entries stay under Unreleased until a release. A
@@ -30,7 +30,7 @@ import (
 // --patch makes 4.0.0 (or 4.0.0-rc.3) 4.0.1-dev.1 and 4.0.1-dev.7
 // 4.0.1-dev.8, and the release 4.0.1 is newer than every 4.0.1-dev build
 // and older than 4.0.2-dev.1. --set X.Y.Z-dev.N sets a development number
-// without a changelog section; --minor drops a suffix. --list-paths prints
+// without a changelog section. --list-paths prints
 // the files a bump can write, for "git add" in the bump workflows.
 func bumpVersion(root string, args []string, stdout, stderr io.Writer) int {
 	b := versionBump{root: root, stdout: stdout, stderr: stderr, now: time.Now, getenv: os.Getenv}
@@ -42,10 +42,10 @@ func bumpVersion(root string, args []string, stdout, stderr io.Writer) int {
 	return code
 }
 
-const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --minor | --set X.Y.Z[-suffix]] [--dry-run] [--verify] [--list-paths]
+const bumpUsage = `Usage: go run ./cmd/repotool bump-version [--patch | --release | --set X.Y.Z[-suffix]] [--dry-run] [--verify] [--list-paths]
 
   --patch       Next development build: 4.0.0 or 4.0.0-rc.3 becomes 4.0.1-dev.1, 4.0.1-dev.7 becomes 4.0.1-dev.8; CHANGELOG.md stays as it is
-  --minor       Bump minor (+0.1.0, reset patch) and open the version's CHANGELOG.md section
+  --release     Next feature release, year.release.fix: 27.1.3 becomes 27.2.0, the first one of 2028 is 28.1.0; opens its CHANGELOG.md section
   --set X.Y.Z   Set explicit version, or X.Y.Z-suffix for a pre-release (3.6.0-rc.1), and open its CHANGELOG.md section;
                 a development number (X.Y.Z-dev.N) opens none
   --verify      Exit 1 if Tier 1/2 files disagree with VERSION
@@ -68,6 +68,21 @@ func nextDevelopment(major, minor, patch int, suffix string) string {
 	return fmt.Sprintf("%d.%d.%d-dev.1", major, minor, patch+1)
 }
 
+// nextRelease is the next feature release after major.minor.patch with the
+// pre-release suffix (empty, "-dev.N", "-rc.N"). Versions are YY.R.F: the
+// release's year, its number in that year and the fix. The first release of
+// a year is YY.1.0, and a candidate of YY.R.0 becomes YY.R.0.
+func nextRelease(major, minor, patch int, suffix string, now time.Time) string {
+	year := now.UTC().Year() % 100
+	switch {
+	case major < year:
+		return fmt.Sprintf("%d.1.0", year)
+	case patch == 0 && suffix != "":
+		return fmt.Sprintf("%d.%d.0", major, minor)
+	}
+	return fmt.Sprintf("%d.%d.0", major, minor+1)
+}
+
 // reSemver is a version: X.Y.Z, with a pre-release suffix of semver's
 // dot-separated identifiers (3.6.0-rc.1) or without.
 var reSemver = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
@@ -87,6 +102,7 @@ var (
 	reInstallVersion    = regexp.MustCompile(`NEODESK_VERSION="\$\{NEODESK_VERSION:-([^}]+)\}"`)
 	reInstallBaseline   = regexp.MustCompile(`(Docker image tag / release baseline \(default: )[^)]+(\))`)
 	reImageVersion      = regexp.MustCompile(`\$\{NEODESK_IMAGE_VERSION:-([^}]+)\}`)
+	reChartAppVersion   = regexp.MustCompile(`(?m)^appVersion: "([^"]+)"`)
 )
 
 // versionRules are the files besides VERSION that name the version.
@@ -103,6 +119,7 @@ var versionRules = []versionRule{
 	{path: "docker/Dockerfile.server", extract: firstGroup(reLabelVersion), apply: replaceFirstOf(reLabelVersion, `LABEL version="%s"`)},
 	{path: "install/install.sh", extract: firstGroup(reInstallVersion), apply: installVersion},
 	{path: "docker/entrypoint.sh", extract: firstGroup(reImageVersion), apply: replaceFirstOf(reImageVersion, `${NEODESK_IMAGE_VERSION:-%s}`)},
+	{path: "deploy/helm/neodesk/Chart.yaml", extract: firstGroup(reChartAppVersion), apply: replaceFirstOf(reChartAppVersion, `appVersion: "%s"`)},
 	{path: "neodesk-server/VERSION", extract: jsTrim, apply: wholeFile},
 	{path: "neodesk-server/internal/productversion/VERSION", extract: jsTrim, apply: wholeFile},
 }
@@ -212,7 +229,7 @@ func (b versionBump) run(args []string) (int, error) {
 	// Only a release gets a section in the changelog
 	release := !slices.Contains(args, "--patch")
 	switch {
-	case slices.Contains(args, "--patch"), slices.Contains(args, "--minor"):
+	case slices.Contains(args, "--patch"), slices.Contains(args, "--release"):
 		canonical, err := b.canonical()
 		if err != nil {
 			return 1, err
@@ -224,7 +241,7 @@ func (b versionBump) run(args []string) (int, error) {
 		if slices.Contains(args, "--patch") {
 			next = nextDevelopment(major, minor, patch, m[4])
 		} else {
-			next = fmt.Sprintf("%d.%d.%d", major, minor+1, 0)
+			next = nextRelease(major, minor, patch, m[4], b.now())
 		}
 	default:
 		if i := slices.Index(args, "--set"); i >= 0 && i+1 < len(args) && args[i+1] != "" {

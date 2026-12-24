@@ -22,6 +22,7 @@ func versionTree(v string) map[string]string {
 		"docker/Dockerfile.server":                       "FROM alpine\nLABEL version=\"" + v + "\"\n",
 		"install/install.sh":                             "#   --version TAG   Docker image tag / release baseline (default: " + v + ")\nNEODESK_VERSION=\"${NEODESK_VERSION:-" + v + "}\"\n",
 		"docker/entrypoint.sh":                           "echo \"  Version: ${NEODESK_IMAGE_VERSION:-" + v + "}\"\n",
+		"deploy/helm/neodesk/Chart.yaml":                 "version: 0.1.0\nappVersion: \"" + v + "\"\n",
 		"neodesk-server/VERSION":                         v + "\n",
 		"neodesk-server/internal/productversion/VERSION": v + "\n",
 		"CHANGELOG.md": "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n## [" + v + "] — 2026-11-21\n\n- x\n\n" +
@@ -86,7 +87,7 @@ func TestBumpVersionPatch(t *testing.T) {
 	writeTree(t, root, versionTree("3.5.270"))
 	runBump(root, nil, "--patch").want(t, 0, "Version 3.5.270 → 3.5.271-dev.1\nUpdated files:\n"+
 		"  - VERSION\n  - install/neodesk.sh\n  - install/neodesk.ps1\n  - install/neodesk-docker.sh\n  - docker/Dockerfile\n  - docker/Dockerfile.server\n"+
-		"  - install/install.sh\n  - docker/entrypoint.sh\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n", "")
+		"  - install/install.sh\n  - docker/entrypoint.sh\n  - deploy/helm/neodesk/Chart.yaml\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n", "")
 	got := readTree(t, root)
 	want := versionTree("3.5.271-dev.1")
 	// The development build's bump opens no section in the changelog: what
@@ -112,14 +113,14 @@ func TestBumpVersionPatch(t *testing.T) {
 	}
 }
 
-// A release (--set, --minor) turns Unreleased into its section, with
+// A release (--set, --release) turns Unreleased into its section, with
 // today's date (UTC) and the compare link, and opens a new Unreleased.
 func TestBumpVersionReleaseOpensItsSection(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("3.5.270"))
 	runBump(root, nil, "--set", "3.5.271").want(t, 0, "Version 3.5.270 → 3.5.271\nUpdated files:\n"+
 		"  - VERSION\n  - install/neodesk.sh\n  - install/neodesk.ps1\n  - install/neodesk-docker.sh\n  - docker/Dockerfile\n  - docker/Dockerfile.server\n"+
-		"  - install/install.sh\n  - docker/entrypoint.sh\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n"+
+		"  - install/install.sh\n  - docker/entrypoint.sh\n  - deploy/helm/neodesk/Chart.yaml\n  - neodesk-server/VERSION\n  - neodesk-server/internal/productversion/VERSION\n"+
 		"  - CHANGELOG.md\n", "")
 	want := "## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n" +
 		"## [3.5.271] — 2026-11-22\n\n### Changed\n- _(none yet)_\n\n---\n\n## [3.5.270] — 2026-11-21\n\n- x\n\n" +
@@ -130,14 +131,14 @@ func TestBumpVersionReleaseOpensItsSection(t *testing.T) {
 	}
 }
 
-func TestBumpVersionMinorInAFork(t *testing.T) {
+func TestBumpVersionReleaseInAFork(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("3.5.270"))
-	r := runBump(root, map[string]string{"GITHUB_REPOSITORY": "someone/fork"}, "--minor")
-	if r.code != 0 || !strings.HasPrefix(r.stdout, "Version 3.5.270 → 3.6.0\n") {
+	r := runBump(root, map[string]string{"GITHUB_REPOSITORY": "someone/fork"}, "--release")
+	if r.code != 0 || !strings.HasPrefix(r.stdout, "Version 3.5.270 → 26.1.0\n") {
 		t.Fatalf("got %+v", r)
 	}
-	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, "\n[3.6.0]: https://github.com/someone/fork/compare/v3.5.270...v3.6.0\n") {
+	if got := readTree(t, root)["CHANGELOG.md"]; !strings.HasSuffix(got, "\n[26.1.0]: https://github.com/someone/fork/compare/v3.5.270...v26.1.0\n") {
 		t.Errorf("changelog:\n%s", got)
 	}
 }
@@ -189,14 +190,14 @@ func TestBumpVersionArguments(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, versionTree("3.5.270"))
 	runBump(root, nil, "--list-paths", "--verify").want(t, 0, "VERSION\ninstall/neodesk.sh\ninstall/neodesk.ps1\ninstall/neodesk-docker.sh\ndocker/Dockerfile\ndocker/Dockerfile.server\n"+
-		"install/install.sh\ndocker/entrypoint.sh\nneodesk-server/VERSION\nneodesk-server/internal/productversion/VERSION\nCHANGELOG.md\n", "")
+		"install/install.sh\ndocker/entrypoint.sh\ndeploy/helm/neodesk/Chart.yaml\nneodesk-server/VERSION\nneodesk-server/internal/productversion/VERSION\nCHANGELOG.md\n", "")
 	runBump(root, nil, "--set", "4.0").want(t, 1, "", "Invalid --set version (expected X.Y.Z or X.Y.Z-suffix): 4.0\n")
 	runBump(root, nil, "--set", "4.0.0-").want(t, 1, "", "Invalid --set version (expected X.Y.Z or X.Y.Z-suffix): 4.0.0-\n")
 	runBump(root, nil, "--set").want(t, 1, bumpUsage, "")
 	runBump(root, nil).want(t, 1, bumpUsage, "")
 	runBump(root, nil, "--fast").want(t, 1, bumpUsage, "")
-	// --patch goes before --minor and --set
-	if r := runBump(root, nil, "--dry-run", "--set", "9.9.9", "--minor", "--patch"); !strings.HasPrefix(r.stdout, "[dry-run] Version 3.5.270 → 3.5.271-dev.1\n") {
+	// --patch goes before --release and --set
+	if r := runBump(root, nil, "--dry-run", "--set", "9.9.9", "--release", "--patch"); !strings.HasPrefix(r.stdout, "[dry-run] Version 3.5.270 → 3.5.271-dev.1\n") {
 		t.Errorf("got %+v", r)
 	}
 	runBump(root, nil, "--set", " 3.5.270 ").want(t, 0, "Version already 3.5.270; nothing to bump.\nVersion 3.5.270 → 3.5.270\nNo file changes required.\n", "")
@@ -231,9 +232,29 @@ func TestBumpVersionReleaseCandidate(t *testing.T) {
 		t.Fatalf("--patch after the candidate: %+v", r)
 	}
 	runBump(root, nil, "--verify").want(t, 0, "All Tier 1/2 version files match VERSION (3.6.1-dev.1).\n", "")
-	writeTree(t, root, map[string]string{"VERSION": "3.7.0-beta.2\n"})
-	if r := runBump(root, nil, "--dry-run", "--minor"); r.code != 0 || !strings.HasPrefix(r.stdout, "[dry-run] Version 3.7.0-beta.2 → 3.8.0\n") {
-		t.Errorf("--minor after a pre-release: %+v", r)
+}
+
+// The year starts a new count, by UTC
+func TestNextRelease(t *testing.T) {
+	in2027 := time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC)
+	newYearInBerlin := time.Date(2028, 1, 1, 0, 30, 0, 0, time.FixedZone("CET", 3600))
+	for _, c := range []struct {
+		major, minor, patch int
+		suffix              string
+		now                 time.Time
+		want                string
+	}{
+		{4, 3, 2, "-dev.2", in2027, "27.1.0"},
+		{27, 1, 0, "", in2027, "27.2.0"},
+		{27, 1, 4, "-dev.9", in2027, "27.2.0"},
+		{27, 2, 0, "-rc.1", in2027, "27.2.0"},
+		{27, 9, 1, "", in2027, "27.10.0"},
+		{27, 9, 1, "", newYearInBerlin, "27.10.0"},
+		{27, 9, 1, "", newYearInBerlin.AddDate(0, 0, 1), "28.1.0"},
+	} {
+		if got := nextRelease(c.major, c.minor, c.patch, c.suffix, c.now); got != c.want {
+			t.Errorf("after %d.%d.%d%s on %s: %s, want %s", c.major, c.minor, c.patch, c.suffix, c.now, got, c.want)
+		}
 	}
 }
 
