@@ -1644,6 +1644,9 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		// KeyRequest is a new key the device brought to an invite,
 		// which an administrator approves (device_key.go)
 		KeyRequest map[string]any `json:"key_request,omitempty"`
+		// ServiceKey is the key of a Mac's background service, approved or
+		// waiting for it (service_key.go)
+		ServiceKey map[string]any `json:"service_key,omitempty"`
 		// OrgID is the device's organization, as the list has it; the
 		// console's recording rules read it here
 		OrgID string `json:"org_id,omitempty"`
@@ -1686,6 +1689,7 @@ func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 		Blocked:       blocked,
 		Paused:        !liveOnline && !keyRefused && blocked == "" && peerPaused(p),
 		KeyRequest:    s.keyRequestOf(p.ID),
+		ServiceKey:    s.serviceKeyView(p.ID),
 		OrgID:         orgID,
 
 		ResponseBlocked:    respBlocked,

@@ -1383,6 +1383,9 @@ type pendingEnrollmentMeta struct {
 	IP         string `json:"ip"`
 	CreatedAt  string `json:"created_at"`
 	Blocked    bool   `json:"blocked,omitempty"`
+	// ServiceKey is the fingerprint of the key a Mac's background service
+	// waits with, for the list (service_key.go)
+	ServiceKey string `json:"service_key,omitempty"`
 }
 
 func parsePendingEnrollmentMeta(raw string) pendingEnrollmentMeta {
@@ -1619,6 +1622,9 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 		DisplayName string `json:"display_name"`
 		SyncMode    string `json:"sync_mode"` // silent, standard, turbo
 		Tags        string `json:"tags"`      // comma-separated tag list
+		// ServiceKey is the fingerprint of the background service's key that
+		// is approved with the computer
+		ServiceKey string `json:"service_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
@@ -1645,6 +1651,11 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 	pending := parsePendingEnrollmentMeta(pendingJSON)
 	if pending.DeviceID == "" {
 		pending.DeviceID = deviceID
+	}
+
+	if err := s.serviceKeyWithDevice(deviceID, req.ServiceKey, pending.PublicKey); err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
 	}
 
 	// Create the peer. A request without a device type only the signal
@@ -1700,6 +1711,11 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 	s.noteTokenAdmission(tokenOf(r), deviceID, admittedByApproval)
 
 	actor := actorFromCtx(r)
+	if req.ServiceKey != "" {
+		if err := s.decideServiceKey(r, deviceID, "approve", req.ServiceKey, actor); err != nil {
+			log.Printf("[API] the service's key of %s stays unapproved: %v", deviceID, err)
+		}
+	}
 	s.storeEnrollmentDecision(enrollmentDecision{
 		DeviceID:   deviceID,
 		UUID:       pending.UUID,
@@ -1792,6 +1808,9 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 
 	// Remove from pending
 	s.db.DeleteConfig(pendingDevicePrefix + deviceID)
+	if existing == nil {
+		s.db.DeleteConfig(serviceKeyPrefix + deviceID)
+	}
 
 	// Store rejection marker with metadata (status poll + history UI).
 	rejectedPayload, _ := json.Marshal(map[string]interface{}{
@@ -2233,6 +2252,10 @@ func (s *Server) listPendingDevices() []pendingDeviceInfo {
 				id = strings.TrimPrefix(cfg.Key, pendingDevicePrefix)
 			}
 			info.Blocked = s.blockedReason(id) != ""
+			info.ServiceKey = ""
+			if request := s.loadServiceKey(id).Request; request != nil && !request.Refused {
+				info.ServiceKey = fingerprintOf(request.Key)
+			}
 			result = append(result, info)
 		}
 	}
