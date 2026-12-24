@@ -6,8 +6,8 @@
  *
  * From the recording (crawl.ts) it writes
  * - build/demo/data.json: the API answers the demo's responder replays
- * - build/demo/strings/<lang>.json: the console's strings, one file each, with
- *   the demo's own (strings.json)
+ * - build/demo/strings/<lang>.json: this tree's strings for each recorded
+ *   language, with the demo's own (strings.json)
  * - the server's own files the pages load by address (the boot script,
  *   branding.css, flags, OS icons, avatars), at their paths
  *
@@ -96,6 +96,11 @@ const DEMO_STRINGS = JSON.parse(
 	fs.readFileSync(new URL('./strings.json', import.meta.url), 'utf8')
 ) as Record<string, Obj>;
 
+/** The strings the server of this tree sends; the recording may be older than the pages */
+const LANG = new URL('../../../neodesk-server/console/static/files/lang/', import.meta.url);
+const treeStrings = (code: string) =>
+	JSON.parse(fs.readFileSync(new URL(`${code}.json`, LANG), 'utf8')) as Obj;
+
 const data: Record<string, Answer> = {};
 let files = 0;
 let strings = 0;
@@ -109,7 +114,7 @@ for (const [key, a] of Object.entries(answers)) {
 		if (a.status === 200 && body) {
 			write(
 				`demo/strings/${code}.json`,
-				JSON.stringify({ ...body, demo: DEMO_STRINGS[code] ?? DEMO_STRINGS.en })
+				JSON.stringify({ ...treeStrings(code), demo: DEMO_STRINGS[code] ?? DEMO_STRINGS.en })
 			);
 			strings++;
 		}

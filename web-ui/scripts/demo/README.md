@@ -20,8 +20,8 @@ How it works:
   test instance, made by `crawl.ts`. Dates in it move forward to today
   when the demo loads, so it doesn't age.
 - `build.ts` turns the recording into `build/demo/data.json`, one strings
-  file per language (with the demo's own strings from `strings.json`) and
-  the server's files the pages load by address. `nginx.conf` serves the
+  file per language (this tree's language files with the demo's own strings
+  from `strings.json`) and the server's files the pages load by address. `nginx.conf` serves the
   result.
 
 ## Build
