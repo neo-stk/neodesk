@@ -5,6 +5,7 @@ package signal
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -506,8 +507,9 @@ func (s *Server) Start(ctx context.Context) error {
 	// Phase 3: Wrap TCP signal listener with dual-mode TLS if enabled.
 	// Dual-mode auto-detects TLS ClientHello (0x16) vs plain protobuf,
 	// allowing both legacy and TLS clients on the same port.
+	var tlsCfg *tls.Config
 	if s.cfg.SignalTLSEnabled() {
-		tlsCfg, err := config.LoadTLSConfig(s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
+		tlsCfg, err = config.LoadTLSConfig(s.cfg.TLSCertFile, s.cfg.TLSKeyFile)
 		if err != nil {
 			return fmt.Errorf("signal: %w", err)
 		}
@@ -535,6 +537,10 @@ func (s *Server) Start(ctx context.Context) error {
 		log.Printf("[signal] NAT test/online TCP listening on :%d", s.cfg.NATTestPort())
 	}
 
+	// The WebSocket listener uses the same TLS config (WSS). It is made here,
+	// so a Stop right after the start finds it
+	s.wsHTTP = s.newWSServer(tlsCfg)
+
 	// Start background public IP detection retry if initial detection failed
 	s.startIPDetectionRetry(s.ctx)
 
@@ -554,7 +560,6 @@ func (s *Server) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop gracefully shuts down all signal server listeners.
 // Drain stops taking signal traffic while the process keeps running
 // (a pod that shuts down): it closes the UDP, TCP, NAT test and WebSocket
 // listeners and the connections of the peers registered here, so their
@@ -580,6 +585,7 @@ func (s *Server) Drain() {
 	s.peers.CloseLocalConnections()
 }
 
+// Stop gracefully shuts down all signal server listeners.
 func (s *Server) Stop() {
 	log.Printf("[signal] Shutting down...")
 	s.cancel()
