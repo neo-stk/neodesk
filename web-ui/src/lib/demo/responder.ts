@@ -440,6 +440,31 @@ export class DemoResponder {
 			body.mock_remote = { scenario: 'ok' };
 			return { ...a, body };
 		}
+		const policy = /^(\/api\/panel\/policies\/[^/]+)\/([^/]+)$/.exec(path);
+		if (policy && (method === 'PUT' || method === 'DELETE')) {
+			const saved = method === 'PUT' && isObj(req.body) ? req.body : {};
+			return this.savePolicyGroup(policy[1] ?? '', policy[2] ?? '', saved);
+		}
 		return null;
+	}
+
+	/** One group of an organization's policy: stored, and in the answer that says what is in force */
+	private savePolicyGroup(org: string, group: string, saved: Obj): Answer {
+		const stored = this.store.get(org);
+		if (stored && isObj(stored.body))
+			this.store.set(org, { ...stored, body: { ...stored.body, [group]: saved } });
+		const resolved = clone(this.store.get(`${org}/resolved`));
+		const entry = isObj(resolved?.body) ? resolved.body[group] : null;
+		if (resolved && isObj(entry) && isObj(entry.fields)) {
+			entry.set = Object.keys(saved).length > 0;
+			for (const [name, field] of Object.entries(entry.fields)) {
+				if (!isObj(field)) continue;
+				field.value = saved[name] ?? null;
+				field.source =
+					field.value !== null ? 'organization' : field.server_value !== undefined ? 'server' : 'none';
+			}
+			this.store.set(`${org}/resolved`, resolved);
+		}
+		return ok();
 	}
 }

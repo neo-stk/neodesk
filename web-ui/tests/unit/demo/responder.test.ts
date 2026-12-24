@@ -51,6 +51,16 @@ function recording(): DemoData {
 			'/api/panel/languages/ar/missing': ok({ missing: ['a'] }),
 			'/api/activity?limit=50': ok({ items: [{ id: 1, text: 'fifty' }] }),
 			'/api/activity?limit=50&kind=login': ok({ items: [{ id: 2, text: 'logins' }] }),
+			'/api/panel/policies/org-1': ok({ connection: {}, network: { block_direct_p2p: true } }),
+			'/api/panel/policies/org-1/resolved': ok({
+				network: {
+					set: true,
+					fields: {
+						block_direct_p2p: { value: true, source: 'organization', server_value: false },
+						ip_allowlist: { value: null, source: 'none' }
+					}
+				}
+			}),
 			'/api/enrollment/pending': ok({ success: true, data: [{ id: 'abc123def4567', hostname: 'new-pc' }] })
 		}
 	};
@@ -172,6 +182,34 @@ describe('session', () => {
 		});
 		send('POST', '/api/i18n/set/de');
 		expect(get('/api/console/bootstrap').body).toMatchObject({ lang: { code: 'de' } });
+	});
+});
+
+describe('policies', () => {
+	const send = (method: string, body: unknown) =>
+		server.handle({ method, path: '/api/panel/policies/org-1/network', search: '', body });
+	const network = () =>
+		(get('/api/panel/policies/org-1/resolved').body as { network: { set: boolean; fields: unknown } })
+			.network;
+
+	test('a saved group is stored and in force, a cleared one falls back to the server', () => {
+		expect(send('PUT', { ip_allowlist: ['10.0.0.0/8'] }).status).toBe(200);
+		expect(get('/api/panel/policies/org-1').body).toEqual({
+			connection: {},
+			network: { ip_allowlist: ['10.0.0.0/8'] }
+		});
+		expect(network()).toEqual({
+			set: true,
+			fields: {
+				block_direct_p2p: { value: null, source: 'server', server_value: false },
+				ip_allowlist: { value: ['10.0.0.0/8'], source: 'organization' }
+			}
+		});
+		send('DELETE', null);
+		expect(network()).toMatchObject({
+			set: false,
+			fields: { ip_allowlist: { value: null, source: 'none' } }
+		});
 	});
 });
 

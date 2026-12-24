@@ -239,6 +239,8 @@ for (const p of srcPaths) {
 	const list = parts.slice(0, i).join('/');
 	let ids = idsOf(list);
 	if (/\/(devices|inventory|activity|viewer)$/.test(list)) ids = [...new Set([...ids, ...deviceIds])];
+	// An organization's policies, which no list names
+	if (list === '/api/panel/policies') ids = idsOf('/api/panel/org');
 	if (/\/(translations|languages|strings)$/.test(list)) ids = [...new Set([...ids, ...langCodes])];
 	// The access sheet of a person or a group, which has no list of its own
 	if (list === '/api/panel/access/users') ids = idsOf('/api/users');
