@@ -710,7 +710,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=3e732d429204ac7f"
+      "strings_url": "/api/console/strings/en?v=<revision>"
      },
      "nav": [
       {
@@ -1542,7 +1542,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=3e732d429204ac7f"
+      "strings_url": "/api/console/strings/en?v=<revision>"
      },
      "nav": [
       {
@@ -2473,7 +2473,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=3e732d429204ac7f"
+      "strings_url": "/api/console/strings/en?v=<revision>"
      },
      "nav": [
       {
@@ -3365,7 +3365,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=3e732d429204ac7f"
+      "strings_url": "/api/console/strings/en?v=<revision>"
      },
      "nav": [
       {

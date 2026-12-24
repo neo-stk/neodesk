@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -565,31 +566,6 @@ func firstDifference(got, want string) string {
 	return "differs at byte " + numberString(float64(i)) + ": got ..." + short(got[from:min(len(got), i+120)]) + "\n want ..." + short(want[from:min(len(want), i+120)])
 }
 
-// The same routes on the real language files: the whole answers as hashes.
-func TestPanelRoutesOnRealFilesLikeNode(t *testing.T) {
-	cases := list(fixedVectors(t, "panel-real.json"))
-	if len(cases) < 20 {
-		t.Fatalf("only %d vectors", len(cases))
-	}
-	// A copy, so that the lookup is case-sensitive also where the repository lies on a file system that is not.
-	h, _, _ := handlersFor(t, copyDir(t, realLangDir), time.Now())
-	srv := httptest.NewServer(routes(h))
-	defer srv.Close()
-	for _, c := range cases {
-		method, path := str(c, "method"), str(c, "path")
-		if goMuxRedirects(path) {
-			continue
-		}
-		got := do(t, srv.URL, method, path, nil, nil, 0)
-		if got.status != int(num(c, "status")) || sha(got.body) != str(c, "bodySha") {
-			t.Errorf("%s %s: status %d, Node %v, or the body differs: %s", method, path, got.status, num(c, "status"), short(got.body))
-		}
-		if g, w := got.header.Get("ETag"), str(c, "etag"); g != w {
-			t.Errorf("%s %s: ETag %q, Node %q", method, path, g, w)
-		}
-	}
-}
-
 // panelAnswers sends the overview and the missing keys of one language to
 // handlers on dir.
 func panelAnswers(t testing.TB, dir, code string) (overview, missing answer) {
@@ -616,6 +592,59 @@ func TestPanelLanguagesReadsFileWithByteOrderMark(t *testing.T) {
 	for i, what := range []string{"overview", "missing keys"} {
 		if marked[i].status != 200 || marked[i].status != plain[i].status || marked[i].body != plain[i].body {
 			t.Errorf("%s with the mark: %d %s\nwithout: %d %s", what, marked[i].status, short(marked[i].body), plain[i].status, short(plain[i].body))
+		}
+	}
+}
+
+// The overview's counts on the shipped language files, against a count of
+// the files themselves that uses none of the package's own reading. The
+// contract goldens leave these numbers out, since every new text changes
+// them.
+func TestPanelLanguagesCountsTheShippedTexts(t *testing.T) {
+	texts := map[string]map[string]bool{}
+	files, err := filepath.Glob(filepath.Join(realLangDir, "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var tree map[string]any
+		if err := json.Unmarshal(raw, &tree); err != nil {
+			t.Fatal(err)
+		}
+		keys := map[string]bool{}
+		var walk func(prefix string, v any)
+		walk = func(prefix string, v any) {
+			if o, ok := v.(map[string]any); ok {
+				for k, inner := range o {
+					walk(prefix+"."+k, inner)
+				}
+				return
+			}
+			// "count_many#few" is a form of count_many, not a text of its own
+			if !regexp.MustCompile(`#(zero|one|two|few|many)$`).MatchString(prefix) {
+				keys[prefix] = true
+			}
+		}
+		walk("", tree)
+		texts[strings.TrimSuffix(filepath.Base(file), ".json")] = keys
+	}
+
+	overview, _ := panelAnswers(t, copyDir(t, realLangDir), "de")
+	rows, total := panelRows(t, overview.body)
+	if len(rows) != len(texts) || int(total) != len(texts["en"]) {
+		t.Fatalf("%d languages with %v English texts, the files have %d with %d", len(rows), total, len(texts), len(texts["en"]))
+	}
+	for code, keys := range texts {
+		row := mustParse(t, rows[code])
+		if got := int(num(row, "total_keys")); got != len(keys) {
+			t.Errorf("%s: total_keys %d, the file has %d texts", code, got, len(keys))
+		}
+		if missing, percent := num(row, "missing_keys"), num(row, "coverage_percent"); missing != 0 || percent != 100 {
+			t.Errorf("%s: %v texts missing, coverage %v%%; want a complete language", code, missing, percent)
 		}
 	}
 }

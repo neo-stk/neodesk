@@ -30,7 +30,6 @@ type vectorFix struct {
 
 var vectorFixes = []vectorFix{
 	// The names every JavaScript object has are no languages.
-	{"L1", "real.json", inheritedNamesNotFound},
 	{"L1", "edge.json", inheritedNamesNotInSnapshot},
 	{"L1", "routes-edge.json", inheritedNamesNotValidated},
 	{"L1", "routes-upload.json", inheritedNamesNotValidated},
@@ -87,7 +86,6 @@ var vectorFixes = []vectorFix{
 
 	// The missing keys of a code that is not a language code are refused.
 	{"L14", "panel-edge.json", missingRefusesBadCodes},
-	{"L14", "panel-real.json", missingRefusesBadCodes},
 
 	// Deleting a language that has no file and is not loaded is 404.
 	{"L18", "routes-edge.json", deleteWithoutFileNotFound},
@@ -102,22 +100,14 @@ var vectorFixes = []vectorFix{
 
 	// Only a string is a translation: anything else falls back to the
 	// default language's text, then to the key.
-	{"L21", "real.json", textOnlyTranslations(realLangDir, "en")},
 	{"L21", "edge.json", textOnlyTranslations("testdata/lang-edge", "en")},
 	{"L21", "defaults.json", textOnlyTranslationsForEveryDefault},
-
-	// A plural form a language adds to a count text ("count_many#few") is
-	// no key of its own: the validation and the translations page answer
-	// as they do for the files without the forms.
-	{"#387", "real.json", pluralFormsNotValidated},
-	{"#387", "panel-real.json", pluralFormsNotOnThePanel},
 
 	// The translations page counts a text the same as English as not
 	// translated, unless the language writes it the same: the overview
 	// gives the count and a coverage without them, the missing keys list
 	// them. Each answer is the Node console's, with that counting added.
-	{"#390", "panel-edge.json", englishCopiesCounted(false)},
-	{"#390", "panel-real.json", englishCopiesCounted(true)},
+	{"#390", "panel-edge.json", englishCopiesCounted},
 
 	// The translations page's list says a language is written right to
 	// left as the console does: from the file's "direction" or "rtl", and
@@ -127,14 +117,12 @@ var vectorFixes = []vectorFix{
 	// The list names a language's coverage coverage_percent, as the
 	// formats standard names a percent. The fixes above compute the
 	// console's answers with Node's name; this one comes last.
-	{"#793", "panel-edge.json", coveragePercentNamed(false)},
-	{"#793", "panel-real.json", coveragePercentNamed(true)},
+	{"#793", "panel-edge.json", coveragePercentNamed},
 
 	// The validation report sends the coverage as coverage_percent, a
 	// number rounded to one decimal, null where there is nothing to
 	// count, instead of Node's text ("98.7", "NaN"). Last, after the
-	// fixes that compute reports with Node's text. real.json's reports
-	// are the console's own since #387.
+	// fixes that compute reports with Node's text.
 	{"#822", "edge.json", coveragePercentInSnapshots},
 	{"#822", "defaults.json", coveragePercentForEveryDefault},
 	{"#822", "routes-edge.json", coveragePercentInRoutes},
@@ -210,17 +198,6 @@ func answerJSON(v any, status int, body string) bool {
 }
 
 // --- L1 ---
-
-func inheritedNamesNotFound(t testing.TB, file any) int {
-	n := 0
-	validate := at(file, "validate").(*Object)
-	for _, code := range validate.Keys() {
-		if nodeInheritedNames[code] && setIf(validate, code, obj("text", notFoundReport)) {
-			n++
-		}
-	}
-	return n
-}
 
 func inheritedNamesNotInSnapshot(t testing.TB, file any) int {
 	n := 0
@@ -809,8 +786,7 @@ func withErrorRows(t testing.TB, body string, errs map[string]string) string {
 }
 
 // missingRefusesBadCodes rewrites the missing keys of a code that is not a
-// language code into 400. The vectors of panel-real.json hold a hash of
-// the body.
+// language code into 400.
 func missingRefusesBadCodes(t testing.TB, file any) int {
 	const refused = `{"error":"Invalid language code"}`
 	n := 0
@@ -820,13 +796,7 @@ func missingRefusesBadCodes(t testing.TB, file any) int {
 		if !isMissing || err != nil || ValidCode(code) || goMuxRedirects(str(c, "path")) {
 			continue
 		}
-		changed := false
-		if _, hashed := c.(*Object).Get("bodySha"); hashed {
-			changed = setAll(c, "status", 400.0, "bodySha", sha(refused), "bodyLen", float64(len(refused)), "etag", httpx.ETag([]byte(refused)))
-		} else {
-			changed = answerPanel(c, 400, refused)
-		}
-		if changed {
+		if answerPanel(c, 400, refused) {
 			n++
 		}
 	}
@@ -996,135 +966,31 @@ func pickWith(rules pickRules) func(t testing.TB, file any) int {
 	}
 }
 
-// --- plural forms (#387) ---
-
-// withoutPluralForms copies the real language files without the plural
-// forms (PluralForm) and reports whether any file had one.
-func withoutPluralForms(t testing.TB) (dir string, had bool) {
-	t.Helper()
-	dir = copyDir(t, realLangDir)
-	var strip func(v any) any
-	strip = func(v any) any {
-		o, ok := v.(*Object)
-		if !ok {
-			return v
-		}
-		out := NewObject()
-		for _, k := range o.Keys() {
-			if PluralForm(k) {
-				had = true
-				continue
-			}
-			inner, _ := o.Get(k)
-			out.Set(k, strip(inner))
-		}
-		return out
-	}
-	items, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, item := range items {
-		path := filepath.Join(dir, item.Name())
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, err := parseJSON(string(raw))
-		if err != nil {
-			t.Fatalf("%s: %v", item.Name(), err)
-		}
-		if err := os.WriteFile(path, []byte(stringify(strip(data), "  ")), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return dir, had
-}
-
-func pluralFormsNotValidated(t testing.TB, file any) int {
-	dir, had := withoutPluralForms(t)
-	if !had {
-		return 0
-	}
-	b, _ := loaded(t, dir, "en")
-	n := 0
-	validate := at(file, "validate").(*Object)
-	for _, code := range validate.Keys() {
-		w := at(validate, code)
-		got := stringify(b.Validate(code).Object(), "")
-		changed := false
-		if str(w, "text") != "" {
-			changed = setIf(w, "text", got)
-		} else {
-			changed = setIf(w, "sha", sha(got))
-		}
-		if changed {
-			n++
-		}
-	}
-	return n
-}
-
-func pluralFormsNotOnThePanel(t testing.TB, file any) int {
-	dir, had := withoutPluralForms(t)
-	if !had {
-		return 0
-	}
-	n := 0
-	for _, c := range list(file) {
-		if goMuxRedirects(str(c, "path")) || num(c, "status") != 200 {
-			continue
-		}
-		plain := panelAnswer(t, dir, c)
-		if plain.status == 200 && setAll(c, "bodySha", sha(plain.body), "bodyLen", float64(len(plain.body)), "etag", httpx.ETag([]byte(plain.body))) {
-			n++
-		}
-	}
-	return n
-}
-
 // --- texts the same as English (#390) ---
 
 // englishCopiesCounted rewrites the translations page's answers whose
 // only difference is the counting of the texts the same as English: what
 // the console answers counting them as Node did must be the vector, which
-// then becomes what it answers now. The vectors of panel-real.json are on
-// the real files and hold a hash of the body.
-func englishCopiesCounted(real bool) func(t testing.TB, file any) int {
-	return func(t testing.TB, file any) int {
-		n := 0
-		for _, c := range list(file) {
-			if goMuxRedirects(str(c, "path")) {
-				continue
-			}
-			var dir string
-			if real {
-				dir = copyDir(t, realLangDir)
-			} else {
-				dir = panelFolder(t, c)
-			}
-			node, now := panelAnswerCounting(t, dir, c, true), panelAnswerCounting(t, dir, c, false)
-			if node.status != int(num(c, "status")) || now.body == node.body {
-				continue
-			}
-			changed := false
-			if real {
-				if sha(node.body) != str(c, "bodySha") {
-					continue
-				}
-				changed = setAll(c, "bodySha", sha(now.body), "bodyLen", float64(len(now.body)), "etag", httpx.ETag([]byte(now.body)))
-			} else {
-				if node.body != str(c, "body") {
-					continue
-				}
-				changed = answerPanel(c, now.status, now.body)
-			}
-			if changed {
-				n++
-			}
+// then becomes what it answers now.
+func englishCopiesCounted(t testing.TB, file any) int {
+	n := 0
+	for _, c := range list(file) {
+		if goMuxRedirects(str(c, "path")) {
+			continue
 		}
-		return n
+		dir := panelFolder(t, c)
+		node, now := panelAnswerCounting(t, dir, c, true), panelAnswerCounting(t, dir, c, false)
+		if node.status != int(num(c, "status")) || now.body == node.body {
+			continue
+		}
+		if node.body != str(c, "body") {
+			continue
+		}
+		if answerPanel(c, now.status, now.body) {
+			n++
+		}
 	}
+	return n
 }
 
 // --- the direction in the translations page's list ---
@@ -1163,50 +1029,33 @@ func listDirectionLikeTheConsole(t testing.TB, file any) int {
 
 // coveragePercentNamed rewrites the overviews to name the coverage
 // coverage_percent: what the console answers with Node's name must be the
-// vector (its body, or for panel-real.json the hash of it), which then
-// becomes what it answers now.
-func coveragePercentNamed(real bool) func(t testing.TB, file any) int {
-	return func(t testing.TB, file any) int {
-		n := 0
-		for _, c := range list(file) {
-			if !isOverview(c) {
-				continue
-			}
-			var dir string
-			if real {
-				dir = copyDir(t, realLangDir)
-			} else {
-				dir = panelFolder(t, c)
-			}
-			answerWith := func(nodeName bool) answer {
-				h, _, _ := handlersFor(t, dir, time.Now())
-				h.nodeCoverageName = nodeName
-				srv := httptest.NewServer(routes(h))
-				defer srv.Close()
-				return do(t, srv.URL, str(c, "method"), str(c, "path"), nil, nil, 0)
-			}
-			node, now := answerWith(true), answerWith(false)
-			if node.status != int(num(c, "status")) || now.body == node.body {
-				continue
-			}
-			changed := false
-			if real {
-				if sha(node.body) != str(c, "bodySha") {
-					continue
-				}
-				changed = setAll(c, "bodySha", sha(now.body), "bodyLen", float64(len(now.body)), "etag", httpx.ETag([]byte(now.body)))
-			} else {
-				if node.body != str(c, "body") {
-					continue
-				}
-				changed = answerPanel(c, now.status, now.body)
-			}
-			if changed {
-				n++
-			}
+// vector, which then becomes what it answers now.
+func coveragePercentNamed(t testing.TB, file any) int {
+	n := 0
+	for _, c := range list(file) {
+		if !isOverview(c) {
+			continue
 		}
-		return n
+		dir := panelFolder(t, c)
+		answerWith := func(nodeName bool) answer {
+			h, _, _ := handlersFor(t, dir, time.Now())
+			h.nodeCoverageName = nodeName
+			srv := httptest.NewServer(routes(h))
+			defer srv.Close()
+			return do(t, srv.URL, str(c, "method"), str(c, "path"), nil, nil, 0)
+		}
+		node, now := answerWith(true), answerWith(false)
+		if node.status != int(num(c, "status")) || now.body == node.body {
+			continue
+		}
+		if node.body != str(c, "body") {
+			continue
+		}
+		if answerPanel(c, now.status, now.body) {
+			n++
+		}
 	}
+	return n
 }
 
 // --- the validation report's coverage as a number ---

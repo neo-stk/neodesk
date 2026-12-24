@@ -239,13 +239,20 @@ func (n *Normalizer) withConsoleIP(ip string) *Normalizer {
 	return n
 }
 
-// Text replaces the known secrets and the instance's addresses in s.
+// stringsRevision finds the revision in the address of a language's
+// strings: a hash of all its texts, so every new or changed text changes it.
+// console/i18n tests that it follows the texts.
+var stringsRevision = regexp.MustCompile(`(/api/console/strings/[A-Za-z-]+\?v=)[0-9a-f]{16}`)
+
+// Text replaces the known secrets, the instance's addresses, the product
+// version and the revision of the strings in s.
 func (n *Normalizer) Text(s string) string {
 	if n == nil {
 		return s
 	}
 	s = n.secrets.mask(s)
 	s = n.replacer.Replace(s)
+	s = stringsRevision.ReplaceAllString(s, "${1}<revision>")
 	s = replaceAddress(s, n.version, "<version>")
 	s = replaceAddress(s, n.clientIP, "<client-ip>")
 	return replaceAddress(s, n.consoleIP, "<console-ip>")
@@ -302,16 +309,14 @@ func newAnswer(status int, header http.Header, body []byte, undecoded bool, n *N
 	case len(body) == 0:
 		a.Body = Body{Kind: BodyEmpty}
 	default:
-		a.Body = newBody(mediaType, body, n, scripts)
+		a.Body = newBody(mediaType, body, n)
 	}
 	return a
 }
 
 // newBody keeps a body: JSON parsed, anything else as media type, length
-// and hash. scripts are the hashes of the inline scripts of an HTML page
-// (inlineScriptHashes); such a page is kept in its stable form
-// (stablePage).
-func newBody(mediaType string, body []byte, n *Normalizer, scripts map[string]bool) Body {
+// and hash. An HTML page is kept in its stable form (stablePage).
+func newBody(mediaType string, body []byte, n *Normalizer) Body {
 	if isJSONType(mediaType) {
 		text := []byte(n.Text(string(body)))
 		if value, err := decodeJSON(text); err == nil {
@@ -322,7 +327,7 @@ func newBody(mediaType string, body []byte, n *Normalizer, scripts map[string]bo
 	if isTextType(mediaType) {
 		body = []byte(n.Text(string(body)))
 		if mediaType == "text/html" {
-			body = []byte(stablePage(string(body), scripts))
+			body = []byte(stablePage(string(body)))
 		}
 		head := body
 		if len(head) > headBytes {
@@ -444,12 +449,11 @@ var (
 
 // The web app's page carries a Content-Security-Policy, in the header and
 // in a <meta> tag, that allows its inline start script by the script's
-// SHA-256, and it names the build's files by their hashes. Both change
-// with every build of the web app, not with the server. So a hash in a
-// policy that is the hash of an inline script of the same page is written
-// as the word inlineScriptWord (a hash of no script on the page stays as
-// sent, so a wrong one still shows), and an HTML page is kept in a stable
-// form (stablePage).
+// SHA-256. That hash changes with every build of the web app, not with the
+// server. So a hash in a policy that is the hash of an inline script of the
+// same page is written as the word inlineScriptWord (a hash of no script on
+// the page stays as sent, so a wrong one still shows), and of the page
+// itself only what the server puts into it is kept (stablePage).
 
 // inlineScriptWord stands in a policy for the hash of an inline script of
 // the page.
@@ -462,10 +466,10 @@ var (
 	hasSrc = regexp.MustCompile(`(?i)(^|\s)src\s*=`)
 	// policyHash is a SHA-256 source of a policy.
 	policyHash = regexp.MustCompile(`'sha256-([A-Za-z0-9+/_-]+=*)'`)
-	// buildFile is a file of the web app's build that is named by its
-	// hash: /_ui/immutable/entry/start.U1O-cXFv.js (or /_app/... for a
-	// build with SvelteKit's default folder).
-	buildFile = regexp.MustCompile(`(/_(?:ui|app)/immutable/)[A-Za-z0-9._/~-]+`)
+	// serverTag is what the server puts into the web app's page: the tag
+	// of an error it decided (console/webui, ErrorPage) and the text for a
+	// browser without JavaScript (PageWith).
+	serverTag = regexp.MustCompile(`(?is)<meta name="bd-error"[^>]*>|<noscript\b.*?</noscript\s*>`)
 )
 
 // inlineScriptHashes lists the SHA-256 (base64, as a policy writes it) of
@@ -497,28 +501,21 @@ func ownScriptHashes(policy string, scripts map[string]bool) string {
 	})
 }
 
-// startScriptWord stands where the web app's start script was.
-const startScriptWord = "<start-script>"
+// webAppPage stands for the web app's page in a golden.
+const webAppPage = "<web-app-page>"
 
-// stablePage is an HTML page without what changes with each build of the
-// web app: in the policy of its <meta> tag the hash of its own inline
-// script is a word (ownScriptHashes), the text of SvelteKit's start script
-// (the inline script that names __sveltekit_ and the build's entry files)
-// is startScriptWord, and the build's hashed file names are
-// /_ui/immutable/<build-file>. Everything else of the page stays and is
-// compared: the template, the tags the server puts in (bd-error), how many
-// files the page loads and the order of its tags. scripts are the hashes
-// of the inline scripts of the page as sent.
-func stablePage(page string, scripts map[string]bool) string {
-	page = scriptElement.ReplaceAllStringFunc(page, func(element string) string {
-		m := scriptElement.FindStringSubmatch(element)
-		if hasSrc.MatchString(m[1]) || !strings.Contains(m[2], "__sveltekit_") {
-			return element
+// stablePage is an HTML page as goldens hold it. The web app's page (the one
+// with SvelteKit's start script) is the word webAppPage and the tags the
+// server puts into it: its template, fonts and files belong to the web app,
+// whose own tests check them (web-ui/tests/unit/app-html.test.ts). Any other
+// page stays as it is.
+func stablePage(page string) string {
+	for _, m := range scriptElement.FindAllStringSubmatch(page, -1) {
+		if !hasSrc.MatchString(m[1]) && strings.Contains(m[2], "__sveltekit_") {
+			return webAppPage + strings.Join(serverTag.FindAllString(page, -1), "")
 		}
-		return "<script" + m[1] + ">" + startScriptWord + "</script>"
-	})
-	page = ownScriptHashes(page, scripts)
-	return buildFile.ReplaceAllString(page, "${1}<build-file>")
+	}
+	return page
 }
 
 // normalizeDate replaces an HTTP date by <date>, or by <past> when it lies

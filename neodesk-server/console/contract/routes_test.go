@@ -124,6 +124,17 @@ func withTables(skips []Skip, routeParams map[string]map[string]string, f func()
 	f()
 }
 
+// withHeads makes the matrix send these GET routes as HEAD too, for one test.
+func withHeads(t *testing.T, ids ...string) {
+	t.Helper()
+	old := matrixHeads
+	t.Cleanup(func() { matrixHeads = old })
+	matrixHeads = map[string]bool{}
+	for _, id := range ids {
+		matrixHeads[id] = true
+	}
+}
+
 func TestPlanMatrix(t *testing.T) {
 	routes := []Route{
 		{ID: "GET /api/a", Method: "GET", Path: "/api/a", App: ConsoleApp, Group: "a"},
@@ -141,6 +152,7 @@ func TestPlanMatrix(t *testing.T) {
 	}
 	skips := []Skip{{ID: "POST /api/restart", Reason: SkipServer, Why: "test"}}
 	params := map[string]map[string]string{"GET /api/a/:id": {"id": "900100001"}}
+	withHeads(t, "GET /api/a/:id")
 	withTables(skips, params, func() {
 		plan := PlanMatrix(routes)
 		var reads, writes []string
@@ -194,6 +206,7 @@ func TestMatrixQuery(t *testing.T) {
 	old := matrixQueries
 	matrixQueries = map[string]string{"GET /api/list/:kind": "sortBy=id"}
 	defer func() { matrixQueries = old }()
+	withHeads(t, "GET /api/list/:kind")
 	routes := []Route{
 		{ID: "GET /api/list/:kind", Method: "GET", Path: "/api/list/:kind", App: ConsoleApp, Group: "g"},
 		{ID: "GET /api/plain", Method: "GET", Path: "/api/plain", App: ConsoleApp, Group: "g"},
@@ -202,28 +215,6 @@ func TestMatrixQuery(t *testing.T) {
 		reads := PlanMatrix(routes).Reads
 		if len(reads) != 3 || reads[0].Path != "/api/list/999999999?sortBy=id" || reads[1].Path != reads[0].Path || reads[2].Path != "/api/plain" {
 			t.Errorf("reads = %+v, want the query on the GET and on its HEAD sample only", reads)
-		}
-	})
-}
-
-func TestHeadSampleTakesEveryTwelfthRead(t *testing.T) {
-	var routes []Route
-	for i := 0; i < 30; i++ {
-		p := "/api/r" + strings.Repeat("x", i)
-		routes = append(routes, Route{ID: "GET " + p, Method: "GET", Path: p, App: ConsoleApp, Group: "g"})
-	}
-	withTables(nil, nil, func() {
-		heads := 0
-		for i, e := range PlanMatrix(routes).Reads {
-			if e.Method == "HEAD" {
-				heads++
-				if i == 0 || PlanMatrix(routes).Reads[i-1].Path != e.Path {
-					t.Errorf("HEAD %s does not follow its GET", e.Path)
-				}
-			}
-		}
-		if heads != 3 {
-			t.Errorf("%d HEAD requests for 30 GET routes, want 3 (the 1st, 13th and 25th)", heads)
 		}
 	})
 }
@@ -320,6 +311,11 @@ func TestRouteListAndTablesFit(t *testing.T) {
 			t.Errorf("matrixHeaders names %q, which is not a request of the matrix", id)
 		}
 	}
+	for id := range matrixHeads {
+		if route, ok := byID[id]; !ok || route.Method != "GET" || !sent[id] {
+			t.Errorf("matrixHeads names %q, which is not a GET request of the matrix", id)
+		}
+	}
 	for id := range matrixPaths {
 		if _, ok := byID[id]; !ok {
 			t.Errorf("matrixPaths names %q, which is not in the route list", id)
@@ -344,6 +340,7 @@ func TestRouteListAndTablesFit(t *testing.T) {
 // marks as changing: the backup's file name holds the time.
 func TestHeadOfAGetRouteHasItsVolatileHeaders(t *testing.T) {
 	route := Route{ID: "GET /api/settings/backup", Method: "GET", Path: "/api/settings/backup", App: ConsoleApp, Group: "settings"}
+	withHeads(t, route.ID)
 	plan := PlanMatrix([]Route{route})
 	var head *MatrixEntry
 	for i, e := range plan.Entries() {
@@ -352,7 +349,7 @@ func TestHeadOfAGetRouteHasItsVolatileHeaders(t *testing.T) {
 		}
 	}
 	if head == nil {
-		t.Fatal("no HEAD request for the first GET route")
+		t.Fatal("no HEAD request for the GET route")
 	}
 	if got := head.slot().rec.VolatileHeaders; len(got) != 1 || got[0] != "content-disposition" {
 		t.Errorf("HEAD volatile headers %q, want [content-disposition]", got)

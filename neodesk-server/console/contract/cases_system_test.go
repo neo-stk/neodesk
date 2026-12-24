@@ -41,7 +41,7 @@ func init() {
 
 		// The rows of a table and the size of the file grow with what the
 		// suite did before
-		contract.Case{Name: "database-stats", Path: "/api/database/stats", Volatile: []string{"tables[*].count", "~size_bytes"}},
+		contract.Case{Name: "database-stats", Path: "/api/database/stats", Volatile: contract.DatabaseStats},
 		get("containers", "/api/docker/containers", nil),
 
 		exec("exec-no-command", map[string]any{}),
