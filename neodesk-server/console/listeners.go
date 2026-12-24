@@ -45,6 +45,10 @@ type listeners struct {
 	addr         string
 	redirectAddr string
 	clientAPI    *listen.ClientAPI
+	// pathAPI answers the client API under ClientAPIPath: clientAPI, or
+	// without that port one that never listens (as in Docker, where the
+	// server's API has the port)
+	pathAPI *listen.ClientAPI
 	// deviceAPI answers the NeoDesk apps' calls on the console's port that
 	// only the server's API can answer (deviceapi.go); it never listens
 	deviceAPI *listen.ClientAPI
@@ -123,20 +127,21 @@ func (s *Server) loadCertificates() error {
 	return nil
 }
 
-// newClientAPI builds the client API port when API_ENABLED is on. In
-// proxy mode it passes requests to the server's API in this process
-// (Options.APIListener), or without it at the scheme of NEODESK_API_URL
-// and the host the console calls the API by.
+// newClientAPI builds the client API: for the port when API_ENABLED is
+// on, and for ClientAPIPath on the console's port, there also without the
+// port when the server's API runs in this process. In proxy mode it passes
+// requests to that API (Options.APIListener), or without it at the scheme
+// of NEODESK_API_URL and the host the console calls the API by.
 func (s *Server) newClientAPI() {
 	cfg := s.cfg
-	if !cfg.APIEnabled {
+	if !cfg.APIEnabled && s.apiListener == nil {
 		return
 	}
 	origin := &url.URL{Scheme: "http", Host: cfg.APIHost}
 	if u, err := url.Parse(cfg.APIURL); err == nil && strings.EqualFold(u.Scheme, "https") {
 		origin.Scheme = "https"
 	}
-	s.net.clientAPI = listen.NewClientAPI(listen.ClientAPIOptions{
+	s.net.pathAPI = listen.NewClientAPI(listen.ClientAPIOptions{
 		Deps:        s.deps,
 		Local:       clientAPILocalRoutes,
 		Shared:      clientAPISharedRoutes,
@@ -146,6 +151,9 @@ func (s *Server) newClientAPI() {
 		InsecureAPI: cfg.AllowSelfSignedCerts,
 		TrustProxy:  cfg.TrustProxy,
 	})
+	if cfg.APIEnabled {
+		s.net.clientAPI = s.net.pathAPI
+	}
 }
 
 // openListeners opens the console's listeners.
