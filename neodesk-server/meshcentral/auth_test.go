@@ -152,8 +152,28 @@ func TestBuildCoreModulePacket(t *testing.T) {
 	if readU16(pkt, 0) != cmdCoreModule {
 		t.Fatalf("cmd %d", readU16(pkt, 0))
 	}
-	if string(pkt[4:]) != string(core) {
-		t.Fatal("core payload mismatch")
+	// The agent stores what follows the hash, checks it against the hash and
+	// runs it from the fifth byte on
+	hash, image := pkt[4:4+sha384Size], pkt[4+sha384Size:]
+	if string(image) != "\x00\x00\x00\x00"+string(core) {
+		t.Fatalf("core image %q", image)
+	}
+	if string(hash) != string(sha384Raw(image)) {
+		t.Fatal("the hash isn't the image's")
+	}
+}
+
+// An agent that keeps refusing the core gets it once, then after growing
+// pauses.
+func TestCoreRetryPausesGrow(t *testing.T) {
+	want := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute}
+	for i, w := range want {
+		if got := coreRetry(i + 1); got != w {
+			t.Errorf("pause after %d sends: %v, want %v", i+1, got, w)
+		}
+	}
+	if got := coreRetry(1000); got != time.Hour {
+		t.Errorf("longest pause %v, want an hour", got)
 	}
 }
 
