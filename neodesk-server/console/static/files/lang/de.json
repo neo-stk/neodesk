@@ -7892,6 +7892,24 @@
     "watermark_on": "Wasserzeichen an",
     "rules_docs": "So funktionieren die Aufzeichnungsregeln"
   },
+  "service_key": {
+    "title": "Hintergrunddienst",
+    "waits_title": "Hintergrunddienst wartet auf Freigabe",
+    "waits": "Bis du ihn freigibst, warten Aufgaben mit Administratorrechten.",
+    "changed": "Diese Anfrage hat eine andere ersetzt, die noch wartete.",
+    "serial": "Seriennummer",
+    "key": "Schlüssel",
+    "approved": "Freigegeben von {user}, {date}",
+    "refused": "Nicht freigegeben. Aufgaben mit Administratorrechten warten.",
+    "withdraw": "Freigabe zurücknehmen",
+    "withdraw_title": "Freigabe zurücknehmen?",
+    "withdraw_effect": "Aufgaben mit Administratorrechten auf {device} warten dann, bis du ihn wieder freigibst.",
+    "not_approved": "Inzwischen wartet ein anderer Schlüssel. Prüf ihn, bevor du ihn freigibst.",
+    "with_device": "Das gibt auch den Hintergrunddienst frei, der Aufgaben mit Administratorrechten ausführt.",
+    "several_wait_one": "Der Hintergrunddienst von {count} Mac wartet auf Freigabe.",
+    "several_wait_other": "Die Hintergrunddienste von {count} Macs warten auf Freigabe.",
+    "review": "Ansehen"
+  },
   "registrations": {
     "allow_again": "Wieder zulassen",
     "allow_again_done": "{name} kann sich erneut anmelden.",

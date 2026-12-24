@@ -54,7 +54,8 @@ const pending = (id: string, created = '2026-11-08T09:00:00Z', blocked = false) 
 		ip: '10.1.1.1',
 		ip_address: '',
 		created_at: created,
-		blocked
+		blocked,
+		service_key: ''
 	});
 
 const decision = (id: string, status: string, decided: string, actor = 'anna') =>

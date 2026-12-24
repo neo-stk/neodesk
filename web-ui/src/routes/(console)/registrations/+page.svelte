@@ -51,6 +51,7 @@
 		type RequestRow,
 		type StatusFilter
 	} from '#lib/clients/registrations.ts';
+	import { waitingServiceKeys, type WaitingServiceKey } from '#lib/api/service-keys.ts';
 	import { formatNumber, formatRelative } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -85,6 +86,7 @@
 	import { ICONS } from '#lib/util/icons.ts';
 	import RejectDialog from './RejectDialog.svelte';
 	import RequestSheet from './RequestSheet.svelte';
+	import ServiceKeysDialog from './ServiceKeysDialog.svelte';
 	import {
 		around,
 		decidedText,
@@ -111,6 +113,18 @@
 	let tagPicker = $state(true);
 	let richApprove = $state(true);
 
+	/** Macs in the console whose background service waits for approval */
+	let services = $state.raw<WaitingServiceKey[]>([]);
+	let servicesOpen = $state(false);
+
+	async function loadServices(): Promise<void> {
+		try {
+			services = await waitingServiceKeys();
+		} catch {
+			/* the line stays hidden; the device's own page shows its key as well */
+		}
+	}
+
 	let loading = false;
 	let again = false;
 
@@ -121,6 +135,7 @@
 			return;
 		}
 		loading = true;
+		void loadServices();
 		const from = held.begin();
 		try {
 			const [lan, pending, history] = await Promise.allSettled([
@@ -524,6 +539,14 @@
 							onchange={setFilter}
 						/>
 					</Toolbar>
+					{#if services.length}
+						<p class="services-line">
+							{tn('service_key.several_wait_one', 'service_key.several_wait_other', services.length)}
+							{#if canEdit}
+								<Button size="sm" onclick={() => (servicesOpen = true)}>{t('service_key.review')}</Button>
+							{/if}
+						</p>
+					{/if}
 					<p class="count-line" aria-live="polite">{countText}</p>
 
 					<NewEntries {held} focus={() => listEl} />
@@ -621,12 +644,26 @@
 	/>
 {/if}
 
+{#if servicesOpen && services.length}
+	<ServiceKeysDialog
+		keys={services}
+		onclose={() => (servicesOpen = false)}
+		ondone={() => void loadServices()}
+	/>
+{/if}
+
 {#if rejectFor}
 	{@const row = rejectFor}
 	<RejectDialog {row} onclose={() => (rejectFor = null)} onrejected={(banned) => rejected(row, banned)} />
 {/if}
 
 <style>
+	.services-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+	}
 	.count-line {
 		/* Its line is kept while the list loads */
 		min-height: 1.5em;

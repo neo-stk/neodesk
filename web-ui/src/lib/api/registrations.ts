@@ -72,7 +72,9 @@ export const PendingEnrollment = v.object({
 	ip: Text,
 	ip_address: Text,
 	created_at: Text,
-	blocked: Bool
+	blocked: Bool,
+	/** The fingerprint of the key a Mac's background service waits with */
+	service_key: v.optional(v.string(), '')
 });
 export type PendingEnrollment = v.InferOutput<typeof PendingEnrollment>;
 
@@ -153,6 +155,8 @@ export interface ApproveInput {
 	group_guids: string[];
 	/** RustDesk clients only */
 	sync_mode?: SyncMode;
+	/** The background service's key that is approved with the computer */
+	service_key?: string;
 	/** LAN requests only: the approver confirmed that the request's ID is meant to be the existing device */
 	confirm_existing_device?: boolean;
 }
