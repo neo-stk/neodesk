@@ -276,6 +276,8 @@ type Server struct {
 	// kxBook keeps the key exchange version each device last ran or
 	// reported (kx_minimum.go); nil keeps none
 	kxBook *kxseen.Book
+	// eventViews is what the accounts with an events socket may see
+	eventViews eventViews
 }
 
 // SetPanelStore attaches the panel data source for RustDesk group/folder sync.
@@ -2813,7 +2815,7 @@ func (s *Server) handleWSEvents(w http.ResponseWriter, r *http.Request) {
 	defer conn.CloseNow()
 
 	filter := eventsModule.EventType(r.URL.Query().Get("filter"))
-	sub := s.eventBus.Subscribe(filter)
+	sub := s.eventBus.SubscribeBuffered(filter, eventBuffer)
 	defer s.eventBus.Unsubscribe(sub)
 
 	ctx := r.Context()

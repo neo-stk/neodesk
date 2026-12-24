@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -97,7 +99,8 @@ func TestAuditListsWithoutTheDevices(t *testing.T) {
 
 // TestEventsSocketFollowsTheAccount: the live events are those the account
 // may see when they happen. Its devices, its role and its permission can
-// change while the socket is open.
+// change while the socket is open; what was read about them is good for
+// eventViewFor, which old makes pass.
 func TestEventsSocketFollowsTheAccount(t *testing.T) {
 	srv, token, store := auditFixture(t)
 	front := httptest.NewServer(srv.ListenerHandler())
@@ -112,6 +115,13 @@ func TestEventsSocketFollowsTheAccount(t *testing.T) {
 	defer conn.CloseNow()
 	online := func(id string) {
 		srv.eventBus.Publish(eventsModule.Event{Type: eventsModule.EventPeerOnline, Data: map[string]string{"id": id}})
+	}
+	old := func() {
+		srv.eventViews.mu.Lock()
+		defer srv.eventViews.mu.Unlock()
+		for _, v := range srv.eventViews.views {
+			v.at = v.at.Add(-eventViewFor)
+		}
 	}
 	next := func() string {
 		t.Helper()
@@ -139,6 +149,7 @@ func TestEventsSocketFollowsTheAccount(t *testing.T) {
 
 	// PEERBBB2 goes to the other account, PEERAAA1 is for everyone
 	store.members[1] = []string{"PEERBBB2"}
+	old()
 	online("PEERBBB2")
 	online("PEERAAA1")
 	if got := next(); got != "PEERAAA1" {
@@ -149,8 +160,42 @@ func TestEventsSocketFollowsTheAccount(t *testing.T) {
 	if err := srv.db.SetRolePermission(auth.RoleOperator, auth.PermAuditView, false); err != nil {
 		t.Fatal(err)
 	}
+	old()
 	online("PEERAAA1")
 	if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 		t.Errorf("the socket of an account without the permission: %v, want it closed", err)
+	}
+}
+
+// TestEventViewsAreSharedForAWhile: many events and sockets of one account
+// share one reading, another account has its own, and an old one is read
+// again.
+func TestEventViewsAreSharedForAWhile(t *testing.T) {
+	var views eventViews
+	var reads atomic.Int32
+	read := func() (*db.AuditView, error) {
+		reads.Add(1)
+		time.Sleep(20 * time.Millisecond)
+		return &db.AuditView{}, nil
+	}
+	now := time.Now()
+	var sockets sync.WaitGroup
+	for range 8 {
+		sockets.Go(func() {
+			for range 100 {
+				if view, err := views.of("anna", now, read); view == nil || err != nil {
+					t.Errorf("view %v, %v", view, err)
+				}
+			}
+		})
+	}
+	sockets.Wait()
+	if n := reads.Load(); n != 1 {
+		t.Errorf("%d readings for one account, want 1", n)
+	}
+	_, _ = views.of("bert", now, read)
+	_, _ = views.of("anna", now.Add(eventViewFor), read)
+	if n := reads.Load(); n != 3 || len(views.views) != 1 {
+		t.Errorf("%d readings and %d kept, want 3 and the last one alone", n, len(views.views))
 	}
 }
