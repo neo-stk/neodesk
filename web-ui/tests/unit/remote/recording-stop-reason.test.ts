@@ -7,7 +7,7 @@ import { classifyEnd, rdEndReason } from '#lib/remote/states.ts';
 // session was ended on the device (#663).
 describe('a session the device ended because its recording stopped', () => {
 	const refusal =
-		"The server can't write to the recording storage. Check the storage in Settings, Recording.";
+		"The server can't write to the recording storage. Check the storage in Settings, Device defaults, Recording.";
 
 	test('the RustDesk path names the recording', () => {
 		const meta = { source: 'peer', peerReason: refusal };

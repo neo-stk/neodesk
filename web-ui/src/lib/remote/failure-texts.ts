@@ -19,7 +19,7 @@ export const FAILURE_TEXTS = {
 	device_unknown: {
 		what: 'The server does not know {name}.',
 		why: 'No computer with this ID is registered on this server.',
-		todo: 'Check the ID. If the computer was removed, add it again under Install.'
+		todo: 'Check the ID. If the computer was removed, add it again under Add devices.'
 	},
 	device_revoked: {
 		what: '{name} was revoked on this server.',
@@ -41,12 +41,12 @@ export const FAILURE_TEXTS = {
 	device_removed: {
 		what: '{name} was deleted on this server.',
 		why: 'The computer is with the deleted devices.',
-		todo: 'Restore it in the device panel, or add it again under Install.'
+		todo: 'Restore it in the device panel, or add it again under Add devices.'
 	},
 	device_rejected: {
 		what: 'This server turned {name} away.',
 		why: 'An administrator rejected this computer when it asked to join.',
-		todo: 'Ask an administrator to allow it under Install, then try again.'
+		todo: 'Ask an administrator to allow it under Devices, Waiting to join, then try again.'
 	},
 	other_machine: {
 		what: 'Another computer already uses the ID of {name}.',
@@ -236,12 +236,12 @@ export const FAILURE_TEXTS = {
 	recording_required: {
 		what: '{name} is recorded, and the recording could not start.',
 		why: 'Every session to {name} is recorded. The server could not start the recording, so the session did not open. Details shows the reason.',
-		todo: 'Ask an administrator to check the recording storage in Settings, Recording, then reconnect.'
+		todo: 'Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect.'
 	},
 	recording_failed: {
 		what: 'The session to {name} ended because its recording stopped.',
 		why: 'Every session to {name} is recorded, and the server stopped taking the recording.',
-		todo: 'Ask an administrator to check the recording storage in Settings, Recording, then reconnect.'
+		todo: 'Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect.'
 	},
 	unknown: {
 		what: 'Could not connect to {name}.',

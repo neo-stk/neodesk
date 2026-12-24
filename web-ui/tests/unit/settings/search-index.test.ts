@@ -114,7 +114,7 @@ describe('settingEntries', () => {
 		expect(name?.href).toBe('/settings?tab=brand#brand-name');
 		// General has no ?tab= in its address
 		expect(entries.find((e) => e.id === 'public-server-id')?.href).toBe('/settings#public-server-id');
-		// Backups live under Backup and updates
+		// Backups live under Backups & updates
 		const scheduled = entries.find((e) => e.id === 'scheduled-backup-enabled');
 		expect(scheduled?.where).toBe('Backups & updates, Backups, Scheduled backups');
 		expect(scheduled?.href).toBe('/server/backups#scheduled-backup-enabled');

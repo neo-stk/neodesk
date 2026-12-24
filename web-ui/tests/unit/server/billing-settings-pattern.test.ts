@@ -63,7 +63,7 @@ test('each option says what it does', async () => {
 		'The mail goes to the operators who have the device’s folder or group.'
 	);
 	expect(await box('fallback_alert_email')).toHaveAccessibleDescription(
-		'When no operator gets the mail, it goes to the alert address in Settings, Mail and notifications, Email.'
+		'When no operator gets the mail, it goes to the alert address in Settings, Integrations & mail, Email.'
 	);
 });
 

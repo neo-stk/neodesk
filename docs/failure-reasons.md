@@ -65,7 +65,7 @@ code and the language files say the same.
 | --- | --- | --- |
 | what | The server does not know {name}. | Der Server kennt {name} nicht. |
 | why | No computer with this ID is registered on this server. | Auf diesem Server ist kein Computer mit dieser ID angemeldet. |
-| todo | Check the ID. If the computer was removed, add it again under Install. | Prüfe die ID. Wenn der Computer entfernt wurde, füge ihn unter Installieren wieder hinzu. |
+| todo | Check the ID. If the computer was removed, add it again under Add devices. | Prüfe die ID. Wenn der Computer entfernt wurde, füge ihn unter Geräte hinzufügen wieder hinzu. |
 
 ## `device_revoked`
 
@@ -99,7 +99,7 @@ code and the language files say the same.
 | --- | --- | --- |
 | what | {name} was deleted on this server. | {name} wurde auf diesem Server gelöscht. |
 | why | The computer is with the deleted devices. | Der Computer liegt bei den gelöschten Geräten. |
-| todo | Restore it in the device panel, or add it again under Install. | Stelle ihn im Gerätebereich wieder her oder füge ihn unter Installieren neu hinzu. |
+| todo | Restore it in the device panel, or add it again under Add devices. | Stelle ihn im Gerätebereich wieder her oder füge ihn unter Geräte hinzufügen neu hinzu. |
 
 ## `device_rejected`
 
@@ -107,7 +107,7 @@ code and the language files say the same.
 | --- | --- | --- |
 | what | This server turned {name} away. | Dieser Server hat {name} abgewiesen. |
 | why | An administrator rejected this computer when it asked to join. | Ein Administrator hat diesen Computer abgelehnt, als er beitreten wollte. |
-| todo | Ask an administrator to allow it under Install, then try again. | Bitte einen Administrator, ihn unter Installieren zuzulassen, und versuche es dann noch einmal. |
+| todo | Ask an administrator to allow it under Devices, Waiting to join, then try again. | Bitte einen Administrator, ihn unter Geräte, Warten auf Beitritt zuzulassen, und versuche es dann noch einmal. |
 
 ## `other_machine`
 
@@ -411,7 +411,7 @@ code and the language files say the same.
 | --- | --- | --- |
 | what | {name} is recorded, and the recording could not start. | {name} wird aufgezeichnet, und die Aufzeichnung konnte nicht starten. |
 | why | Every session to {name} is recorded. The server could not start the recording, so the session did not open. Details shows the reason. | Jede Sitzung zu {name} wird aufgezeichnet. Der Server konnte die Aufzeichnung nicht starten, deshalb wurde die Sitzung nicht geöffnet. Die Details nennen den Grund. |
-| todo | Ask an administrator to check the recording storage in Settings, Recording, then reconnect. | Bitte einen Administrator, den Speicher für Aufzeichnungen unter Einstellungen, Aufzeichnung zu prüfen, und verbinde dich dann neu. |
+| todo | Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect. | Bitte einen Administrator, den Speicher für Aufzeichnungen unter Einstellungen, Gerätestandards, Aufzeichnung zu prüfen, und verbinde dich dann neu. |
 
 ## `recording_failed`
 
@@ -419,7 +419,7 @@ code and the language files say the same.
 | --- | --- | --- |
 | what | The session to {name} ended because its recording stopped. | Die Sitzung zu {name} wurde beendet, weil ihre Aufzeichnung abgebrochen ist. |
 | why | Every session to {name} is recorded, and the server stopped taking the recording. | Jede Sitzung zu {name} wird aufgezeichnet, und der Server hat die Aufzeichnung nicht mehr angenommen. |
-| todo | Ask an administrator to check the recording storage in Settings, Recording, then reconnect. | Bitte einen Administrator, den Speicher für Aufzeichnungen unter Einstellungen, Aufzeichnung zu prüfen, und verbinde dich dann neu. |
+| todo | Ask an administrator to check the recording storage in Settings, Device defaults, Recording, then reconnect. | Bitte einen Administrator, den Speicher für Aufzeichnungen unter Einstellungen, Gerätestandards, Aufzeichnung zu prüfen, und verbinde dich dann neu. |
 
 ## `unknown`
 

@@ -38,7 +38,7 @@ test('Back from Server events brings the filtered audit log back', async ({ page
 test('Back from Log forwarding brings the filtered audit log back', async ({ page }) => {
 	await page.goto(`${UI}/security-audit?type=signins`);
 	await expect(show(page)).toHaveValue('signins');
-	// Log forwarding is the same page under Settings, Integrations: open it from the search
+	// Log forwarding is the same page under Settings, Integrations & mail: open it from the search
 	await page.keyboard.press('Control+k');
 	await page.getByRole('dialog', { name: 'Search' }).getByRole('combobox').fill('log forwarding');
 	await page

@@ -143,9 +143,9 @@ var (
 	ErrOff = &Refusal{"recording_off", http.StatusConflict,
 		"Recording is off for this computer."}
 	ErrStorageFull = &Refusal{"recording_storage_full", http.StatusInsufficientStorage,
-		"The recording storage is full. Delete recordings or raise the size cap in Settings, Recording."}
+		"The recording storage is full. Delete recordings or raise the size cap in Settings, Device defaults, Recording."}
 	ErrStorageUnreachable = &Refusal{"recording_storage_unreachable", http.StatusServiceUnavailable,
-		"The server can't write to the recording storage. Check the storage in Settings, Recording."}
+		"The server can't write to the recording storage. Check the storage in Settings, Device defaults, Recording."}
 	ErrNotFound = &Refusal{"recording_not_found", http.StatusNotFound,
 		"This recording doesn't exist or was deleted."}
 	ErrEnded = &Refusal{"recording_ended", http.StatusConflict,

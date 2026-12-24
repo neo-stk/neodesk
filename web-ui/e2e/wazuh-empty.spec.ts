@@ -2,9 +2,9 @@ import { test, expect } from './fixtures.ts';
 import { UI } from './roles.ts';
 
 /**
- * Settings, Integrations, Wazuh on a server without a Wazuh connection:
+ * Settings, Integrations & mail, Wazuh on a server without a Wazuh connection:
  * one sentence says so and one link leads to where the connection is set
- * up (the Wazuh section of Mail and notifications, Notification channels).
+ * up (the Wazuh section of Integrations & mail, Notification channels).
  */
 
 test.use({ role: 'super_admin' });

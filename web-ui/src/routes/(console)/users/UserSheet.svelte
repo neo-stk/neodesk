@@ -507,7 +507,7 @@
 				{#if !chosen && scope && !seesAll}
 					<!-- Device visibility is on Settings › Joining (search-index.ts) -->
 					<a href={link(placeHref('joining', 'device-scope-settings-panel'))}
-						>{tf('users.access_scope_link_joining', 'Install › Joining rules')}</a
+						>{tf('users.access_scope_link_joining', 'Settings › Device defaults › Joining rules')}</a
 					>
 				{/if}
 			</p>

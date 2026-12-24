@@ -55,13 +55,13 @@ test('a system console default says that it follows the device', async () => {
 
 test('the link to Settings › Appearance shows only to those who may open it', async () => {
 	await show();
-	expect(screen.queryByRole('link', { name: 'Settings › Look and brand › Appearance' })).toBeNull();
+	expect(screen.queryByRole('link', { name: 'Settings › Appearance' })).toBeNull();
 	cleanup();
 	session.permissions = ['server.config'];
 	await show();
-	expect(
-		screen.getByRole('link', { name: 'Settings › Look and brand › Appearance' }).getAttribute('href')
-	).toBe('/app/settings?tab=branding');
+	expect(screen.getByRole('link', { name: 'Settings › Appearance' }).getAttribute('href')).toBe(
+		'/app/settings?tab=branding'
+	);
 });
 
 test('the theme is its three choices side by side: one click picks one', async () => {

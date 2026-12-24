@@ -528,7 +528,7 @@ func recoveryReadme(m Manifest) string {
 		"How to restore",
 		"--------------",
 		"1. Install NeoDesk of the same version: install.sh, or the Docker image.",
-		"2. Open Settings > Backup and updates > Backups (/server/backups) in",
+		"2. Open Settings > Backups & updates > Backups (/server/backups) in",
 		"   the web console and choose Restore, which puts every part back and",
 		"   asks for the restart.",
 		"",

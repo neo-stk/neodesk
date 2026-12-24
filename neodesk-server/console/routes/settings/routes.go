@@ -56,7 +56,7 @@ func Register(d *kit.Deps) {
 	// audit section is enough for it
 	r.SectionLevel("security-audit", access.LevelRead).Post("/api/settings/audit/verify", g.verifyAudit, d.RequireAuth, d.RequirePermission("audit.view"), d.RequirePermission("audit.verify"))
 	edit := d.RequirePermission("branding.edit")
-	// What Settings › Look and brand › Appearance and Branding read: server.config or
+	// What Settings › Appearance and Branding read: server.config or
 	// branding.edit, as the menu shows the two tabs. The look every page
 	// takes comes from /css/branding.css, /css/theme.css, the favicon and
 	// the bootstrap, which stay open
