@@ -4,7 +4,7 @@
 - Two computers behind home routers can connect directly over UDP when **UDP hole punching** is on in the caller's app. Until now these sessions went over the relay. Tunnels follow with a later version of the apps (#1313).
 
 ### Changed
-- _(none yet)_
+- The session events for webhooks, syslog and Wazuh say where a tunnel leads and, at its end, how many connections it carried, once the device's app reports it (#1290).
 
 ---
 

@@ -870,6 +870,10 @@ func (pg *PostgresDB) Migrate() error {
 		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS device_conn_id TEXT NOT NULL DEFAULT ''`,
 		// conn_ref: the attempt's reference (db.NewConnRef)
 		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS conn_ref TEXT NOT NULL DEFAULT ''`,
+		// a tunnel: where it leads and how many connections it carried, as
+		// the device reported it sealed; NULL when it said nothing
+		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS tunnel_target TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE peer_connection_sessions ADD COLUMN IF NOT EXISTS tunnel_connections BIGINT DEFAULT NULL`,
 		// reported: a constant default (SessionReportedBefore), so adding
 		// it rewrites no row and holds the table only for the change of
 		// its definition; rows from before stay out of the feed's index

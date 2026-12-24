@@ -57,6 +57,8 @@
 | `data.neodesk.session.from_name` | String | `keyword` | Name of the operator or device the session came from. | `session.started`, `session.ended`, `session.file_transfer`, `quick_support.feedback`, `client.*` |
 | `data.neodesk.session.from_ip` | String | `keyword` | Address of the operator's device. | `session.*`, `client.*` |
 | `data.neodesk.session.duration_s` | Integer | `keyword` | Length of the session in seconds, in the event of its end. | `session.ended`, `client.session.ended` |
+| `data.neodesk.session.target` | String | `keyword` | Where a tunnel (kind port_forward) leads as the device sees it: host and port, such as 127.0.0.1:3389. Every connection of the session goes there. | `session.started`, `session.ended`, `client.session.started` |
+| `data.neodesk.session.connections` | Integer | `keyword` | How many connections a tunnel (kind port_forward) carried in the session, in the event of its end. | `session.ended`, `client.session.ended` |
 | `data.neodesk.session.recording_id` | String | `keyword` | Id of the session's recording. | `session.started`, `session.ended` |
 | `data.neodesk.session.rating` | String | `keyword` | The rating a quick support feedback gave, as text. | `quick_support.feedback` |
 | `data.neodesk.session.alarm` | String | `keyword` | What a device's alarm says it refused or saw, such as ip_not_allowed or session_scope_violation. | `session.alarm` |

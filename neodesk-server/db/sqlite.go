@@ -786,6 +786,10 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"peer_connection_sessions", "device_conn_id", `ALTER TABLE peer_connection_sessions ADD COLUMN device_conn_id TEXT NOT NULL DEFAULT ''`},
 		// conn_ref: the attempt's reference (db.NewConnRef)
 		{"peer_connection_sessions", "conn_ref", `ALTER TABLE peer_connection_sessions ADD COLUMN conn_ref TEXT NOT NULL DEFAULT ''`},
+		// a tunnel: where it leads and how many connections it carried, as
+		// the device reported it sealed; NULL when it said nothing
+		{"peer_connection_sessions", "tunnel_target", `ALTER TABLE peer_connection_sessions ADD COLUMN tunnel_target TEXT NOT NULL DEFAULT ''`},
+		{"peer_connection_sessions", "tunnel_connections", `ALTER TABLE peer_connection_sessions ADD COLUMN tunnel_connections INTEGER DEFAULT NULL`},
 		// reported: a constant default (SessionReportedBefore), so adding
 		// it rewrites no row; rows from before stay out of the feed's index
 		{"peer_connection_sessions", "reported", `ALTER TABLE peer_connection_sessions ADD COLUMN reported INTEGER NOT NULL DEFAULT 3`},

@@ -48,7 +48,8 @@ func (s *SQLiteDB) InsertAuditConnection(a *AuditConnection) (bool, error) {
 // report is what an audit record says about its connection session.
 func (a *AuditConnection) report() ConnectionReport {
 	return ConnectionReport{HostID: a.HostID, PeerID: a.PeerID, Action: a.Action, SessionID: a.SessionID, ConnID: a.ConnID,
-		AuditRef: a.AuditRef, PrimaryAuth: a.PrimaryAuth, Late: !a.Record.At.IsZero()}
+		AuditRef: a.AuditRef, PrimaryAuth: a.PrimaryAuth, Late: !a.Record.At.IsZero(),
+		Kind: ReportedKindOf(a.ConnType), TunnelTarget: a.TunnelTarget, TunnelConnections: a.TunnelConnections}
 }
 
 // ListAuditConnections returns connection audit records matching the filter.
