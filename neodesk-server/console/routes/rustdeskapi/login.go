@@ -132,7 +132,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	outcome, err := h.d.Authn.Authenticate(authn.WithClientAddress(ctx, ip), username, password)
+	outcome, err := h.d.Authn.AuthenticateClient(authn.WithClientAddress(ctx, ip), username, password)
 	if err != nil {
 		serverError(err)
 		return
@@ -515,6 +515,11 @@ func (h *handlers) loginOptions(w http.ResponseWriter, r *http.Request) {
 // second factor. The authenticator app's code is the only one this
 // sign-in can ask for.
 func (h *handlers) passkeyDue(ctx context.Context, user *authn.User) (bool, error) {
+	// A pro account has no web console to go to; the signal server's port
+	// asks it for no passkey either (api, passkeyDue)
+	if user.Role.String == "pro" {
+		return false, nil
+	}
 	if user.PasskeySetupRequired {
 		return true, nil
 	}
