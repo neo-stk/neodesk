@@ -1,6 +1,7 @@
 package onboard_test
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
@@ -60,6 +61,47 @@ func TestAnAdminApprovesTheNewKeyOfAResetComputer(t *testing.T) {
 		// A known ID: the computer proves the new key with its join
 		if res := join(code, newKey, proofHeaders(t, newLab, "289485454")...); res.status != http.StatusOK {
 			t.Fatalf("rejoin after the approval: %d %s", res.status, res.body)
+		}
+	})
+}
+
+// TestANewKeyIsApprovedOnlyWhereTheAccountSeesTheDevice: the right to admit
+// computers covers the devices of the account.
+func TestANewKeyIsApprovedOnlyWhereTheAccountSeesTheDevice(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w := newWorld(t, sdb)
+		if err := w.gdb.SetRolePermission("operator", "enrollment.approve", true); err != nil {
+			t.Fatal(err)
+		}
+		admin, operator := w.browser("admin"), w.browser("operator")
+		for _, id := range []string{"289485455", "289485456"} {
+			for i, want := range []int{http.StatusOK, http.StatusForbidden} {
+				code := str(admin.do(http.MethodPost, "/api/onboard/invites", `{"name":"Lab","lifetime_hours":24,"uses":1}`).json(t), "code")
+				if res := w.app().do(http.MethodPost, "/api/onboard/join",
+					`{"code":"`+code+`","device_id":"`+id+`","uuid":"machine-`+id+`","hostname":"lab","platform":"windows","public_key":"`+newLabKey(t).b64+`"}`); res.status != want {
+					t.Fatalf("join %d of %s: %d %s", i, id, res.status, res.body)
+				}
+			}
+		}
+		// A group with an access list closes the second one to everyone but
+		// the admin
+		for _, q := range []string{
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-closed', 'Closed', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-closed'`,
+			`INSERT INTO device_group_members (device_group_id, peer_id) SELECT id, '289485456' FROM device_groups WHERE guid = 'g-closed'`,
+		} {
+			if _, err := sdb.Exec(context.Background(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, c := range []struct {
+			b    *browser
+			id   string
+			want int
+		}{{operator, "289485455", http.StatusOK}, {operator, "289485456", http.StatusForbidden}, {admin, "289485456", http.StatusOK}} {
+			if res := c.b.do(http.MethodPost, "/api/onboard/devices/"+c.id+"/approve-key", `{}`); res.status != c.want {
+				t.Errorf("approve the key of %s: %d %s, want %d", c.id, res.status, res.body, c.want)
+			}
 		}
 	})
 }

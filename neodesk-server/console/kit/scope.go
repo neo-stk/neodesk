@@ -28,8 +28,7 @@ func (d *Deps) RequireDeviceInScope(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		switch user.Role {
-		case "super_admin", "admin", "global_admin", "server_admin":
+		if SeesEveryDevice(user.Role) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -50,4 +49,14 @@ func (d *Deps) RequireDeviceInScope(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// SeesEveryDevice reports whether accounts of the role see every device,
+// whatever the access lists of the device groups say.
+func SeesEveryDevice(role string) bool {
+	switch role {
+	case "super_admin", "admin", "global_admin", "server_admin":
+		return true
+	}
+	return false
 }

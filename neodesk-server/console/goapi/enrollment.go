@@ -72,3 +72,9 @@ func (c *Client) RejectEnrollment(ctx context.Context, deviceID string, ban bool
 func (c *Client) ClearEnrollmentRejection(ctx context.Context, deviceID string) *Object {
 	return c.wrapped(ctx, f1, http.MethodPost, "/enrollment/clear-rejection/"+seg(deviceID))
 }
+
+// ClearRejectionOfWaiting is ClearEnrollmentRejection, but fails for a device
+// the console had before the rejection.
+func (c *Client) ClearRejectionOfWaiting(ctx context.Context, deviceID string) *Object {
+	return c.wrapped(ctx, f1, http.MethodPost, "/enrollment/clear-rejection/"+seg(deviceID), Query("waiting_only", "true"))
+}

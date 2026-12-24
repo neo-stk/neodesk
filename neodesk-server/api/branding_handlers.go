@@ -1882,6 +1882,8 @@ func (s *Server) handleRejectDevice(w http.ResponseWriter, r *http.Request) {
 // handleClearEnrollmentRejection removes the rejection lock so the device can
 // re-enter the pending queue. Enrollment-reject audit peers are hard-deleted
 // (not merely unbanned) so managed mode cannot treat them as already enrolled.
+// With waiting_only=true it leaves a device alone whose row existed before the
+// rejection: the console asks so for an account that doesn't see the device.
 // POST /api/enrollment/clear-rejection/{id}
 func (s *Server) handleClearEnrollmentRejection(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
@@ -1899,6 +1901,10 @@ func (s *Server) handleClearEnrollmentRejection(w http.ResponseWriter, r *http.R
 
 	peerRow, _ := s.db.GetPeer(deviceID)
 	removeAudit := enrollmentRejectAuditPeer(peerRow, rejected, decisionRaw)
+	if r.URL.Query().Get("waiting_only") == "true" && peerRow != nil && !removeAudit {
+		http.Error(w, "The device existed before the rejection", http.StatusForbidden)
+		return
+	}
 
 	s.clearEnrollmentRejectionState(deviceID)
 

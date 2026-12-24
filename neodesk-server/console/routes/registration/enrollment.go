@@ -132,10 +132,28 @@ func (h *handlers) enrollmentReject(w http.ResponseWriter, r *http.Request) {
 }
 
 // enrollmentClearRejection answers POST
-// /api/enrollment/clear-rejection/{id}.
+// /api/enrollment/clear-rejection/{id}. An account that doesn't see the
+// device clears only the rejection of a computer that waited, also when a ban
+// made a row for it.
 func (h *handlers) enrollmentClearRejection(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
-	result := h.d.GoAPI.ClearEnrollmentRejection(r.Context(), deviceID)
+	allowed := true
+	if user := kit.User(r); user != nil && !kit.SeesEveryDevice(user.Role) {
+		var err error
+		if _, allowed, err = h.knownDevice(r, deviceID); err != nil {
+			h.serverError(w, r, "Clear enrollment rejection error:", err)
+			return
+		}
+	}
+	clearRejection := h.d.GoAPI.ClearEnrollmentRejection
+	if !allowed {
+		clearRejection = h.d.GoAPI.ClearRejectionOfWaiting
+	}
+	result := clearRejection(r.Context(), deviceID)
+	if !allowed && !result.Bool("success") {
+		failure(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil))
+		return
+	}
 	if result.Bool("success") {
 		details := "Cleared enrollment rejection for device " + deviceID
 		if goapi.Truthy(goapi.Dig(result.Get("data"), "unbanned")) {

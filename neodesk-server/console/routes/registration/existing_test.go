@@ -177,3 +177,30 @@ func TestApprovalOfADeletedDeviceAsksForTheScope(t *testing.T) {
 		}
 	})
 }
+
+// An account decides about the enrollment of a device the console has only
+// where it sees the device. A computer that waits belongs to nobody.
+func TestEnrollmentDecisionsKeepToTheAccountsDevices(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		api := collisionAPI()
+		answers := api.Fallback
+		api.Fallback = func(c routetest.Call) routetest.Reply {
+			if strings.HasSuffix(c.Target, "/DEV-HID?waiting_only=true") {
+				return routetest.Reply{Status: http.StatusForbidden, Body: "The device existed before the rejection"}
+			}
+			return answers(c)
+		}
+		w := routetest.New(t, routetest.Options{DB: db, API: api, Roles: routetest.Overrides{"operator": {"enrollment.approve": true}}})
+		seedCollisions(t, db)
+		for _, verb := range []string{"approve", "reject", "clear-rejection"} {
+			for _, c := range []struct {
+				role, id string
+				want     int
+			}{{"operator", "DEV-HID", http.StatusForbidden}, {"operator", "DEV-OLD", http.StatusOK}, {"operator", "DEV-NEW", http.StatusOK}, {"admin", "DEV-HID", http.StatusOK}} {
+				if got := w.As(c.role).Do(http.MethodPost, "/api/enrollment/"+verb+"/"+c.id, `{"ban":true}`); got.Status != c.want {
+					t.Errorf("%s of %s by %s: %d %s, want %d", verb, c.id, c.role, got.Status, got.Body, c.want)
+				}
+			}
+		}
+	})
+}
