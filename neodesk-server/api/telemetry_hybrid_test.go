@@ -84,21 +84,37 @@ func newHybridApp(t *testing.T, srv *Server, id string, key ed25519.PrivateKey) 
 
 func (a *hybridApp) seal(sequence uint64, method, path, authorization, payload string) json.RawMessage {
 	a.t.Helper()
+	return a.sealAs("neodesk telemetry2 request", nil, sequence, method, path, authorization, payload)
+}
+
+// sealRoot is a request of the device's root service
+// (docs/root-channel.md).
+func (a *hybridApp) sealRoot(sequence uint64, payload string) json.RawMessage {
+	a.t.Helper()
+	return a.sealAs("neodesk telemetry2 root request", "root", sequence, "POST", "/api/heartbeat", "", payload)
+}
+
+func (a *hybridApp) sealAs(label string, channel any, sequence uint64, method, path, authorization, payload string) json.RawMessage {
+	a.t.Helper()
 	kem, secret, err := hybrid.Encapsulate(a.server)
 	if err != nil {
 		a.t.Fatal(err)
 	}
 	parts := [][]byte{[]byte(a.id), u64(sequence), digest(a.server), []byte(method), []byte(path), digest([]byte(authorization)), kem, a.response.PublicKey()}
-	key, err := secret.Key("neodesk telemetry2 request", parts...)
+	key, err := secret.Key(label, parts...)
 	if err != nil {
 		a.t.Fatal(err)
 	}
 	box := secretbox.Seal(nil, []byte(payload), new([24]byte), &key)
-	raw, err := json.Marshal(map[string]any{
+	envelope := map[string]any{
 		"version": 2, "device_id": a.id, "sequence": sequence, "server_key_id": hex.EncodeToString(digest(a.server)),
 		"kem_ciphertext": b64(kem), "response_key": b64(a.response.PublicKey()), "ciphertext": b64(box),
-		"signature": b64(ed25519.Sign(a.key, hybrid.Frame("neodesk telemetry2 request signed", append(parts, box)...))),
-	})
+		"signature": b64(ed25519.Sign(a.key, hybrid.Frame(label+" signed", append(parts, box)...))),
+	}
+	if channel != nil {
+		envelope["channel"] = channel
+	}
+	raw, err := json.Marshal(envelope)
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -319,7 +335,7 @@ func TestHybridMessageVectors(t *testing.T) {
 		raw  json.RawMessage
 	}{
 		`{"id":"123456789","telemetry_schema":1}`: {heartbeatCall, v.Messages.Heartbeat.Body.Envelope},
-		`{}`: {sealedCall{v.Messages.API_request.Method, v.Messages.API_request.Path, v.Messages.API_request.Authorization}, v.Messages.API_request.Body.Envelope},
+		`{}`: {sealedCall{method: v.Messages.API_request.Method, path: v.Messages.API_request.Path, authorization: v.Messages.API_request.Authorization}, v.Messages.API_request.Body.Envelope},
 	} {
 		var e telemetryEnvelope
 		if err := json.Unmarshal(m.raw, &e); err != nil {
@@ -333,7 +349,7 @@ func TestHybridMessageVectors(t *testing.T) {
 		if !ed25519.Verify(device, hybrid.Frame(telemetry2Request+signedSuffix, append(parts[:len(parts):len(parts)], box)...), signature) {
 			t.Errorf("%s: the signature does not hold", want)
 		}
-		plain, _, err := openHybridRequest(telemetrykeys.Key{ID: e.ServerKeyID, Hybrid: private}, parts, box)
+		plain, _, err := openHybridRequest(telemetrykeys.Key{ID: e.ServerKeyID, Hybrid: private}, telemetry2Request, parts, box)
 		if err != nil || string(plain) != want {
 			t.Errorf("opens as %q (%v), want %q", plain, err, want)
 		}

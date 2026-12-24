@@ -1925,6 +1925,7 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"device_packet_key_" + newID, "device_packet_key_" + oldID}},
 		{`DELETE FROM server_config WHERE key = $1`, []any{"strategy_sent_" + newID}},
 		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
+		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"telemetry_root_seq_" + newID, "telemetry_root_seq_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = $1`, []any{"pending_device_" + newID}},
@@ -2998,12 +2999,18 @@ func (pg *PostgresDB) GetPendingTelemetryCommands(deviceID string, limit int) ([
 	if limit <= 0 || limit > 20 {
 		limit = 10
 	}
+	return pg.PendingTelemetryCommandsAfter(deviceID, 0, limit)
+}
+
+// PendingTelemetryCommandsAfter returns the next limit of them with an id
+// above after.
+func (pg *PostgresDB) PendingTelemetryCommandsAfter(deviceID string, after int64, limit int) ([]*TelemetryCommand, error) {
 	rows, err := pg.pool.Query(pg.ctx, `
 		SELECT id, device_id, command, args::text, status, result::text,
 			created_at::text, expires_at::text, COALESCE(completed_at::text, '')
 		FROM device_telemetry_commands
-		WHERE device_id = $1 AND status = 'pending' AND expires_at > NOW()
-		ORDER BY id ASC LIMIT $2`, deviceID, limit)
+		WHERE device_id = $1 AND status = 'pending' AND id > $2 AND expires_at > NOW()
+		ORDER BY id ASC LIMIT $3`, deviceID, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -3038,13 +3045,13 @@ func (pg *PostgresDB) CompleteTelemetryCommand(deviceID string, id int64, status
 // OpenTelemetryCommands returns which of ids are commands of deviceID
 // that still take an answer (pending or running, and not expired), with
 // the name of each command.
-func (pg *PostgresDB) OpenTelemetryCommands(deviceID string, ids []int64) (map[int64]string, error) {
-	open := map[int64]string{}
+func (pg *PostgresDB) OpenTelemetryCommands(deviceID string, ids []int64) (map[int64]OpenTelemetryCommand, error) {
+	open := map[int64]OpenTelemetryCommand{}
 	if len(ids) == 0 {
 		return open, nil
 	}
 	rows, err := pg.pool.Query(pg.ctx, `
-		SELECT id, command FROM device_telemetry_commands
+		SELECT id, command, args::text FROM device_telemetry_commands
 		WHERE device_id = $1 AND id = ANY($2) AND status IN ('pending', 'running') AND expires_at > NOW()`,
 		deviceID, ids)
 	if err != nil {
@@ -3053,8 +3060,8 @@ func (pg *PostgresDB) OpenTelemetryCommands(deviceID string, ids []int64) (map[i
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var command string
-		if err := rows.Scan(&id, &command); err != nil {
+		var command OpenTelemetryCommand
+		if err := rows.Scan(&id, &command.Command, &command.Args); err != nil {
 			return nil, err
 		}
 		open[id] = command

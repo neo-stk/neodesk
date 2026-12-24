@@ -582,7 +582,7 @@ func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.Flee
 			return false
 		}
 		if state.Status == "pending" {
-			if open, _ := s.db.OpenTelemetryCommands(deviceID, []int64{state.CommandID}); open[state.CommandID] != "" {
+			if open, _ := s.db.OpenTelemetryCommands(deviceID, []int64{state.CommandID}); open[state.CommandID].Command != "" {
 				return false
 			}
 		}
