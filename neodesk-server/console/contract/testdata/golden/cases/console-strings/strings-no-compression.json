@@ -928,6 +928,9 @@
       "action_device_restored": "Gerät wiederhergestellt",
       "action_device_revoked": "Gerätezugriff widerrufen",
       "action_device_scope_default_updated": "Standard-Sichtbarkeit der Geräte geändert",
+      "action_device_service_key_approved": "Hintergrunddienst genehmigt",
+      "action_device_service_key_refused": "Hintergrunddienst abgelehnt",
+      "action_device_service_key_withdrawn": "Genehmigung des Hintergrunddienstes zurückgenommen",
       "action_device_site_pinned": "Standort des Geräts geändert",
       "action_device_tag_deleted": "Tag gelöscht",
       "action_device_tag_renamed": "Tag umbenannt",
@@ -9424,6 +9427,18 @@
       "term_lib_failed": "Das Terminal konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
       "terminal_description": "Eine Shell auf dem Rechner, auf dem diese Konsole läuft. Jede geöffnete Sitzung wird im Audit-Log festgehalten.",
       "uptime": "Laufzeit"
+     },
+     "service_key": {
+      "changed": "Diese Anfrage hat eine andere ersetzt, die noch wartete.",
+      "not_approved": "Inzwischen wartet ein anderer Schlüssel. Prüf ihn, bevor du ihn genehmigst.",
+      "replaces": "Der Hintergrunddienst dieses Macs ist schon mit einem anderen Schlüssel genehmigt. Genehmigst du diesen, ersetzt er den anderen.",
+      "several_wait_one": "Der Hintergrunddienst von {count} Mac wartet auf Genehmigung.",
+      "several_wait_other": "Die Hintergrunddienste von {count} Macs warten auf Genehmigung.",
+      "title": "Hintergrunddienst",
+      "waits": "Der Hintergrunddienst wartet auf Genehmigung. Bis dahin warten Aufgaben mit Administratorrechten.",
+      "with_device": "Das genehmigt auch den Hintergrunddienst, der Aufgaben mit Administratorrechten ausführt.",
+      "withdraw": "Genehmigung zurücknehmen",
+      "withdraw_effect": "Aufgaben mit Administratorrechten auf {device} warten dann, bis du den Dienst wieder genehmigst."
      },
      "sessions": {
       "address": "Adresse",
@@ -14301,6 +14316,9 @@
       "action_device_restored": "Gerät wiederhergestellt",
       "action_device_revoked": "Gerätezugriff widerrufen",
       "action_device_scope_default_updated": "Standard-Sichtbarkeit der Geräte geändert",
+      "action_device_service_key_approved": "Hintergrunddienst genehmigt",
+      "action_device_service_key_refused": "Hintergrunddienst abgelehnt",
+      "action_device_service_key_withdrawn": "Genehmigung des Hintergrunddienstes zurückgenommen",
       "action_device_site_pinned": "Standort des Geräts geändert",
       "action_device_tag_deleted": "Tag gelöscht",
       "action_device_tag_renamed": "Tag umbenannt",
@@ -22797,6 +22815,18 @@
       "term_lib_failed": "Das Terminal konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
       "terminal_description": "Eine Shell auf dem Rechner, auf dem diese Konsole läuft. Jede geöffnete Sitzung wird im Audit-Log festgehalten.",
       "uptime": "Laufzeit"
+     },
+     "service_key": {
+      "changed": "Diese Anfrage hat eine andere ersetzt, die noch wartete.",
+      "not_approved": "Inzwischen wartet ein anderer Schlüssel. Prüf ihn, bevor du ihn genehmigst.",
+      "replaces": "Der Hintergrunddienst dieses Macs ist schon mit einem anderen Schlüssel genehmigt. Genehmigst du diesen, ersetzt er den anderen.",
+      "several_wait_one": "Der Hintergrunddienst von {count} Mac wartet auf Genehmigung.",
+      "several_wait_other": "Die Hintergrunddienste von {count} Macs warten auf Genehmigung.",
+      "title": "Hintergrunddienst",
+      "waits": "Der Hintergrunddienst wartet auf Genehmigung. Bis dahin warten Aufgaben mit Administratorrechten.",
+      "with_device": "Das genehmigt auch den Hintergrunddienst, der Aufgaben mit Administratorrechten ausführt.",
+      "withdraw": "Genehmigung zurücknehmen",
+      "withdraw_effect": "Aufgaben mit Administratorrechten auf {device} warten dann, bis du den Dienst wieder genehmigst."
      },
      "sessions": {
       "address": "Adresse",
