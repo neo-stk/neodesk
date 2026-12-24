@@ -670,6 +670,7 @@ console-http	GET /api/settings/advanced/files	console/routes/settings/routes.go	
 console-http	GET /api/settings/advanced/files/{id}	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/appearance	console/routes/settings/routes.go	tenant-resource
 console-http	GET /api/settings/audit	console/routes/settings/routes.go	history
+console-http	GET /api/settings/audit/detections	console/routes/settings/routes.go	platform
 console-http	GET /api/settings/audit/export	console/routes/settings/routes.go	history
 console-http	GET /api/settings/audit/retention	console/routes/settings/routes.go	history
 console-http	GET /api/settings/audit/search	console/routes/settings/routes.go	history
@@ -1282,6 +1283,7 @@ console-http	PUT /api/remote-targets/{id}/credentials	console/routes/devices/rou
 console-http	PUT /api/reports/saved/{id}/schedule	console/routes/reports/routes.go	tenant-resource
 console-http	PUT /api/server-attestation/badge-config	console/routes/serverattestation/routes.go	platform
 console-http	PUT /api/settings/advanced/files/{id}	console/routes/settings/routes.go	platform
+console-http	PUT /api/settings/audit/detections	console/routes/settings/routes.go	platform
 console-http	PUT /api/settings/audit/retention	console/routes/settings/routes.go	history
 console-http	PUT /api/settings/backup/retention	console/routes/settingsbackup/routes.go	platform-file
 console-http	PUT /api/settings/backup/schedule	console/routes/settingsbackup/routes.go	platform-file
@@ -1789,6 +1791,7 @@ job	mDNS announcement	console/server	platform-job
 job	mail intake	console/server	tenant-job
 job	maintenance windows	console/server	tenant-job
 job	nd-relay session cleanup	console/server	tenant-job
+job	neopbx events	console/routes/neopbx/routes	platform-job
 job	network monitor	console/routes/network/routes	tenant-job
 job	network monitor state	console/routes/network/routes	tenant-job
 job	onboard sweep	console/routes/onboard/routes	tenant-job
@@ -1799,6 +1802,7 @@ job	report schedules	console/routes/reports/routes	tenant-job
 job	restart notices	console/server	tenant-job
 job	scheduled backups	console/routes/settingsbackup/routes	platform-job
 job	security alerts	console/server	tenant-job
+job	security detections	console/server	platform
 job	server attestation runs	console/routes/serverattestation/routes	platform-job
 job	session cleanup	console/server	platform-job
 job	session events	console/server	tenant-job
@@ -2006,9 +2010,11 @@ table	saved_reports	console/store	tenant-resource
 table	scim_groups	console/scim/scim	identity
 table	scim_users	console/scim/scim	identity
 table	security_alert_items	console/securityalerts/securityalerts	tenant-resource
+table	security_detection_marks	console/detections/detections	platform
 table	server_config	console/allowfrom/allowfrom	platform
 table	server_events	db/server_events	history
 table	server_instances	db/server_instances	platform
+table	server_private	db/server_private	platform
 table	settings	console/store	platform
 table	shared_address_book_members	db/shared_address_books	tenant-resource
 table	shared_address_books	db/shared_address_books	tenant-resource

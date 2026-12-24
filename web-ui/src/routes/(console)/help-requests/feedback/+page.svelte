@@ -196,7 +196,7 @@
 			</ol>
 			{#if data.feedback.length > shown}
 				<div class="more">
-					<Button onclick={() => (shown += PAGE)}
+					<Button flush onclick={() => (shown += PAGE)}
 						>{tf('quick_support_feedback.show_more', 'Show more')}</Button
 					>
 					<span class="muted"

@@ -169,7 +169,6 @@
 	}
 	.buttons,
 	dl {
-		--flush-start-gutter: calc(var(--control-pad-x-sm) + 1px);
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2) var(--space-4);

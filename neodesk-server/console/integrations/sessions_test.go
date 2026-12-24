@@ -114,7 +114,7 @@ func at(t *testing.T, sdb *store.DB, id string, start, end int) {
 // it (POST /api/audit/conn).
 func report(t *testing.T, gdb db.Database, a db.AuditConnection) {
 	t.Helper()
-	if err := gdb.InsertAuditConnection(&a); err != nil {
+	if _, err := gdb.InsertAuditConnection(&a); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -542,6 +542,32 @@ func TestAttemptsNobodyLetInAreNoSessions(t *testing.T) {
 		var left int
 		if err := sdb.QueryRow(context.Background(), `SELECT COUNT(*) FROM peer_connection_sessions WHERE reported = 0`).Scan(&left); err != nil || left != 0 {
 			t.Errorf("%d attempts still wait in the feed (%v)", left, err)
+		}
+	})
+}
+
+// TestTheDetectionsHearOfASessionOnce: a session's start tells who opened
+// it to which device once, whichever instance forwards it, and its end
+// tells nothing.
+func TestTheDetectionsHearOfASessionOnce(t *testing.T) {
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		var told []string
+		instance := func() *Service {
+			s := newService(t, sdb, &clock{t: base.Add(time.Hour)}, &audit{})
+			s.o.OnSession = func(_ context.Context, user, device string, at time.Time) {
+				told = append(told, user+" "+device+" "+at.UTC().Format(time.RFC3339))
+			}
+			return s
+		}
+		a, b := instance(), instance()
+		id := startSession(t, gdb, &db.PeerConnectionSession{HostID: "111111111", PeerID: "222222222", Username: "olga", Transport: "punch_hole"})
+		at(t, sdb, id, 0, -1)
+		forwardSessions(t, a)
+		forwardSessions(t, b)
+		at(t, sdb, id, 0, 30)
+		forwardSessions(t, b)
+		if want := "olga 111111111 " + base.UTC().Format(time.RFC3339); len(told) != 1 || told[0] != want {
+			t.Fatalf("told %q, want %q once", told, want)
 		}
 	})
 }

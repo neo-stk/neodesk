@@ -23,6 +23,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import EventPicker from './EventPicker.svelte';
@@ -211,6 +212,7 @@
 				</div>
 			{/if}
 			<Button
+				flush
 				size="sm"
 				icon={ICONS.add}
 				id="webhook-header-add"
@@ -251,7 +253,7 @@
 				)}
 				bind:checked={form.values.fileNames}
 			/>
-			<Checkbox
+			<Switch
 				id="webhook-enabled"
 				label={tf('webhooks.enabled', 'On')}
 				hint={tf('webhooks.enabled_hint', 'Off, the server sends nothing and drops the events meant for it.')}

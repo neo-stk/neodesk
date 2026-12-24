@@ -59,7 +59,7 @@ func (h *handlers) mayConvert(w http.ResponseWriter, r *http.Request) bool {
 	if ViewerOf(h.d, r).Manages("") {
 		return true
 	}
-	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
+	kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.device_field_forbidden", nil), "device_field_forbidden")
 	return false
 }
 

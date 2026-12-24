@@ -95,6 +95,12 @@ type Deps struct {
 	CSRF *csrf.Protector
 	// Access decides permissions, panel access and device scope.
 	Access *access.Service
+	// PermissionUsed and RoleChanged tell the security detections of a
+	// change an account made through a route that asks for one of
+	// permissions, and of a changed role (package detections); nil tells
+	// nobody.
+	PermissionUsed func(ctx context.Context, userID int64, permissions []string)
+	RoleChanged    func(ctx context.Context, userID int64, username, from, to string)
 	// CustomRoles keeps the custom roles in the server's database. nil
 	// (a test without one) answers the custom role routes with 503.
 	CustomRoles db.CustomRoleStore

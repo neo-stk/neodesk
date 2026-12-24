@@ -45,6 +45,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/csrf"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/detections"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/discovery"
@@ -133,6 +134,11 @@ type Options struct {
 	// upgrade came over HTTPS (signal.Server.PanelProofForBrowser). nil:
 	// the bridge sends none, and the signal server treats it as any client.
 	SignalProof func(userID int64, consoleSession string, https bool, clientIP string) []byte
+	// ClientSockets are the WebSocket endpoints for clients of the signal
+	// server and the relay of this process, which the console's port serves
+	// at /ws/id and /ws/relay as well (clientsockets.go). A nil one leaves
+	// its path as it is without.
+	ClientSockets ClientSockets
 	// PublicRelay is told the relay the console's settings name after each
 	// save of the public endpoints, so the signal server of this process
 	// gives devices that relay (config.Config.SetPublicRelayServer). nil
@@ -205,6 +211,8 @@ type Server struct {
 	apiListener http.Handler
 	// apiClientIP is Options.ClientIP
 	apiClientIP func(r *http.Request) string
+	// clientSockets is Options.ClientSockets
+	clientSockets ClientSockets
 	// tokens are the API tokens (package admintoken); tokenRefusals keeps
 	// the audit log of refused tokens to one entry a minute per token
 	tokens        *admintoken.Service
@@ -224,6 +232,9 @@ type Server struct {
 	// banner bans addresses for the rule on the server itself
 	// (SetAddressBanner)
 	banner addressBannerHook
+	// detections notices what takes a memory to notice (package
+	// detections)
+	detections *detections.Service
 }
 
 // clientAPIPort is the client API port while the console listens on it
@@ -243,7 +254,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	if getenv == nil {
 		getenv = func(string) string { return "" }
 	}
-	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, apiClientIP: opts.ClientIP}
+	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, apiClientIP: opts.ClientIP, clientSockets: opts.ClientSockets}
 	// lease is the Held check of one job, for the services that take one
 	lease := func(name string) func() bool {
 		return func() bool { return opts.Leases == nil || opts.Leases.Held(name) }
@@ -596,6 +607,13 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		ServerName: func() string { return brandmail.Of(s.deps.Branding).Name() },
 		// the field values a device's events carry (made further down)
 		Fields: func() *devicefields.Service { return s.deps.DeviceFields },
+		// sessions and fleet tasks for the detections (made further down)
+		OnSession: func(ctx context.Context, username, deviceID string, at time.Time) {
+			s.detections.SessionStarted(ctx, username, deviceID, at)
+		},
+		OnFleetTask: func(ctx context.Context, startedBy, taskID, task string, devices int64) {
+			s.detections.FleetTaskStarted(ctx, startedBy, detections.FleetTask{ID: taskID, Name: task, Devices: devices})
+		},
 	})
 	// Refused device tokens: a log line per address and minute, the
 	// metrics, and at the limit an audit entry and a security event (#861)
@@ -875,6 +893,22 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		lockedOutEntry(ctx, s.deps.Audit, l)
 	})
 	s.jobs.Add("security alerts", security.Run)
+	// What takes a memory to notice (package detections): the events go to
+	// the integrations, the admins get them with the security alerts
+	s.detections = detections.New(detections.Options{
+		DB:   opts.Store,
+		Emit: s.deps.Integrations.EmitSecurityIn,
+		Alert: func(ctx context.Context, sec integrations.Security) {
+			if err := security.Note(ctx, securityalerts.KindDetection, securityalerts.DetectionItem(sec)); err != nil {
+				s.deps.Log.Child("SecurityAlerts").Warn(err.Error())
+			}
+		},
+		Permissions: s.deps.Access.EffectivePermissions,
+		Lease:       lease(kit.LeaseSecurityAlerts),
+		Warn:        func(args ...any) { s.deps.Log.Child("SecurityAlerts").Warn(args...) },
+	})
+	s.deps.RoleChanged, s.deps.PermissionUsed = s.detections.RoleChanged, s.detections.PermissionUsed
+	s.jobs.Add("security detections", s.detections.Run)
 	// Once: the history of the chat of version 1 into its conversations
 	if r, err := s.deps.Chat.ImportLegacy(ctx); err != nil {
 		return nil, fmt.Errorf("chat: import the history of version 1: %w", err)
@@ -1123,7 +1157,8 @@ func (s *Server) Jobs() *jobs.Registry { return s.jobs }
 // (routing.go), when switched on, answers before all of them, a request
 // under ClientAPIPath goes to the client API (clientapipath.go), and the
 // NeoDesk apps' calls that only the server's API answers go to it
-// (deviceapi.go).
+// (deviceapi.go), and the clients' WebSocket connections to the ID server
+// and the relay (clientsockets.go).
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.serveOpenMetrics(w, r) {
 		return
@@ -1136,6 +1171,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.serveDeviceAPI(w, r) {
+		return
+	}
+	if s.serveClientSocket(w, r) {
 		return
 	}
 	if s.deps.Sockets.Serves(r) {

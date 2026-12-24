@@ -590,7 +590,7 @@
 						label={t('client_branding.accent_color')}
 						help={tf(
 							'settings.brand.accent_help',
-							'Buttons, links and highlights in the console, the mails, NeoDesk Desktop and the Companion. Empty uses the NeoDesk colors. More colors are on the Appearance tab.'
+							'Buttons, links and highlights in the console, the mails, NeoDesk Desktop and the Companion. Empty uses the NeoDesk colors.'
 						)}
 						error={form.refusedAt('colors.accent_blue')}
 						{...edit('colors.accent_blue')}
@@ -838,6 +838,7 @@
 								</ol>
 								<div class="inline-controls">
 									<Button
+										flush
 										icon="add"
 										id="login-slides-add"
 										disabled={slides.length >= MAX_SLIDES}

@@ -52,6 +52,9 @@ message IdPk {
   bytes pk = 2;
   string dtls_fingerprint = 3;
   uint32 kx_version = 4;
+  // NeoDesk: the signer's hybrid key for this connection, which offers key
+  // exchange version 2 (docs/hybrid-encryption.md)
+  bytes nd_kem_pk = 1001;
 }
 
 message DisplayInfo {
@@ -617,6 +620,9 @@ message PublicKey {
   // speak (IdPk.kx_version is what the device offered). Absent (0) means the
   // original scheme.
   uint32 kx_version = 3;
+  // NeoDesk: the ciphertext for IdPk.nd_kem_pk, which runs version 2. The
+  // fields above are empty then
+  bytes nd_kem_ct = 1001;
 }
 
 message SignedId {

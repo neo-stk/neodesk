@@ -120,7 +120,7 @@ implements the RustDesk protocol for client compatibility. Use of the name
 
 ### Web app dependencies (bundled into the console)
 - Svelte, SvelteKit, devalue, clsx, Valibot, xterm.js, qrcode-generator,
-  JMuxer — MIT License
+  JMuxer, noble-post-quantum, noble-hashes — MIT License
 - protobuf.js — BSD-3-Clause
 - tweetnacl — Unlicense
 

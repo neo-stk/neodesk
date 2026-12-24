@@ -107,6 +107,8 @@ export const UserDetail = v.looseObject({
 	...ConsoleUser.entries,
 	first_name: Str,
 	last_name: Str,
+	/** The phone number as it was written, '' for none */
+	phone: Str,
 	/** The language of the console and the mails for the account, '' for the console's default */
 	preferred_language: Str,
 	/** An IANA name such as Europe/Berlin, '' for none (the browser's zone in the console, the server's in mails) */
@@ -150,7 +152,14 @@ export function getUser(id: number | string, signal?: AbortSignal): Promise<User
 /** First and last name (the display name), time zone, Formats and Clock of an account. Needs user.edit */
 export function saveUserProfile(
 	id: number | string,
-	body: { first_name?: string; last_name?: string; time_zone?: string; formats?: string; clock?: string }
+	body: {
+		first_name?: string;
+		last_name?: string;
+		phone?: string;
+		time_zone?: string;
+		formats?: string;
+		clock?: string;
+	}
 ): Promise<UserDetail> {
 	return api(wrapped(UserDetail), `/api/users/${encodeURIComponent(String(id))}/profile`, {
 		method: 'PUT',

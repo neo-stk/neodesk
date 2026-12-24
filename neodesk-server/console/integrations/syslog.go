@@ -513,7 +513,8 @@ func severityOf(ev Event) int {
 		return sev
 	}
 	switch ev.Type {
-	case SignInLockedOut, SignInBlocked, AlertRaised, SessionAlarm, SecurityKeyMismatch, SecurityDeviceTokenRefused:
+	case SignInLockedOut, SignInBlocked, AlertRaised, SessionAlarm, SecurityKeyMismatch, SecurityDeviceTokenRefused,
+		SecurityRaisedRoleUsed, SecuritySessionSweep, SecurityFirstFleetTask, SecurityAuditChainBroken:
 		return sevWarning
 	case SignInFailed, SignInSecondFactorFailed, SessionRefused,
 		SecurityAddressBlocked, SecurityBannedDevice, SecurityRateLimited, SecurityRelayRefused:
@@ -833,6 +834,17 @@ func cefEventDetails(ev Event, add func(string, string), custom func(string, str
 		if ev.Type != SecurityNewDevice && ev.Type != SecurityJoinRequestWaiting {
 			add("outcome", "failure")
 		}
+	case SecurityRaisedRoleUsed, SecuritySessionSweep, SecurityFirstFleetTask, SecurityAuditChainBroken:
+		add("suser", cefDataValue(d["username"]))
+		add("suid", cefDataValue(d["user_id"]))
+		add("reason", cefDataValue(d["reason"]))
+		custom("cs1", "taskId", cefDataValue(d["task_id"]))
+		custom("cs2", "fromRole", cefDataValue(d["from_role"]))
+		custom("cs3", "toRole", cefDataValue(d["to_role"]))
+		custom("cs5", "task", cefDataValue(d["task"]))
+		custom("cn1", "minutes", cefDataValue(d["minutes"]))
+		custom("cn2", "deviceCount", cefDataValue(d["device_count"]))
+		custom("cn3", "chainNumber", cefDataValue(d["seq"]))
 	case FleetTaskStarted, FleetRunFinished:
 		custom("cs1", "taskId", cefDataValue(d["task_id"]))
 		custom("cs2", "taskType", cefDataValue(d["type"]))

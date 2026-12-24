@@ -118,12 +118,14 @@
 		return out;
 	});
 
+	const keyFileProblem = $derived(data.status?.key_file_problem);
 	const banned = $derived(canDevices && data.stats ? deviceParts(data.stats).banned : 0);
 	const rows = $derived(
 		(data.problem ? 1 : 0) +
 			(data.registrations > 0 ? 1 : 0) +
 			(data.openHelp > 0 ? 1 : 0) +
 			(banned > 0 ? 1 : 0) +
+			(keyFileProblem ? 1 : 0) +
 			applianceRows.length
 	);
 </script>
@@ -140,6 +142,14 @@
 					title={t('dashboard.server_status')}
 					sub={t(data.problem)}
 					href={showServerLink ? link('/server-management?tab=overview') : undefined}
+				/>
+			{/if}
+			{#if keyFileProblem}
+				<ListRow
+					mark="danger"
+					title={keyFileProblem === 'differs'
+						? t('dashboard.key_file_differs')
+						: t('dashboard.key_file_unreadable')}
 				/>
 			{/if}
 			{#each applianceRows as item (item.id)}

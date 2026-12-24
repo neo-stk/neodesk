@@ -204,7 +204,7 @@ func producerEvents() map[integrations.Type]integrations.Event {
 	// api/fleet_queue.go through integrations/bridge.go
 	e = ev(integrations.FleetTaskStarted)
 	e.OrganizationID, e.Subject, e.Link = "3", "Disk check", base+"/fleet"
-	e.Data = map[string]any{"task_id": "7", "task": "Disk check", "type": "script", "batch": "2", "started_by": "olga",
+	e.Data = map[string]any{"task_id": "7", "task": "Disk check", "type": "script", "batch": "2", "started_by": "olga", "started_by_id": int64(7),
 		"script_sha256": strings.Repeat("ef", 32), "device_count": int64(12), "skipped_count": int64(1)}
 	out[e.Type] = e
 	e = ev(integrations.FleetRunFinished)
@@ -240,6 +240,25 @@ func producerEvents() map[integrations.Type]integrations.Event {
 	e = ev(integrations.SecurityJoinRequestWaiting)
 	e.Link, e.Subject = base+"/security-audit", "pc-02"
 	e.Data = map[string]any{"from_ip": "", "reason": "join_request", "claimed_id": "123456790", "waiting_seconds": int64(3720)}
+	out[e.Type] = e
+
+	// integrations/security.go (detectionEventOf): what NeoDesk detected
+	// itself names the account it is about
+	detected := func(typ integrations.Type, link, reason string, data map[string]any) {
+		e := ev(typ)
+		e.Link, e.Subject = link, "olga"
+		e.Data = map[string]any{"reason": reason, "user_id": int64(12), "username": "olga"}
+		for k, v := range data {
+			e.Data[k] = v
+		}
+		out[typ] = e
+	}
+	detected(integrations.SecurityRaisedRoleUsed, base+"/security-audit", "server.config", map[string]any{"from_role": "viewer", "to_role": "admin"})
+	detected(integrations.SecuritySessionSweep, base+"/security-audit", "many_devices", map[string]any{"device_count": int64(20), "minutes": int64(15)})
+	detected(integrations.SecurityFirstFleetTask, base+"/fleet", "first_task", map[string]any{"device_count": int64(40), "task_id": "7", "task": "Disk check"})
+	e = ev(integrations.SecurityAuditChainBroken)
+	e.Link, e.Subject = base+"/security-audit", "changed"
+	e.Data = map[string]any{"reason": "changed", "seq": int64(4711)}
 	out[e.Type] = e
 
 	// routes/onboard/feedback.go: a quick support session has no device

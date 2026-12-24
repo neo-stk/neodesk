@@ -550,6 +550,7 @@
 					{/key}
 					<div class="perm-role-new">
 						<Button
+							flush
 							id="perm-new-role"
 							icon={ICONS.add}
 							size="sm"
@@ -592,6 +593,7 @@
 						<div class="perm-role-actions">
 							{#if current.custom}
 								<Button
+									flush
 									id="perm-rename-role"
 									icon={ICONS.rename}
 									size="sm"
@@ -600,6 +602,7 @@
 								>
 							{/if}
 							<Button
+								flush={!current.custom}
 								id="perm-copy-role"
 								icon={ICONS.copy}
 								size="sm"
@@ -834,7 +837,7 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-1) var(--space-4);
-		padding-inline-start: calc(var(--check-size) + var(--check-gap));
+		padding-inline-start: calc(var(--switch-w) + var(--check-gap));
 		font-size: var(--text-sm);
 	}
 	/* Two columns: the compare line and "Which roles have this?" go to the

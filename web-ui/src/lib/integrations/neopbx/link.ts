@@ -10,6 +10,8 @@ export interface LinkValues {
 	token: string;
 	enabled: boolean;
 	matchEmail: boolean;
+	/** An extension number by account id; '' for none */
+	extensions: Record<string, string>;
 }
 
 /** The host of an address with its port, in lower case; '' when it does not read. */
@@ -21,9 +23,15 @@ export function hostOf(url: string): string {
 	}
 }
 
-/** What is wrong, by field: address or token. */
+/** Whether an extension number reads: 1 to 15 digits, or empty for none. */
+export function extensionValid(number: string): boolean {
+	return /^\d{0,15}$/.test(number.trim());
+}
+
+/** What is wrong, by field: address, token or extension. */
 export function linkProblems(v: LinkValues, before: NeoPBXLink): Partial<Record<keyof LinkValues, string>> {
 	const out: Partial<Record<keyof LinkValues, string>> = {};
+	if (!Object.values(v.extensions).every(extensionValid)) out.extensions = 'extension';
 	const url = v.url.trim();
 	if (url && !/^https?:\/\/[^\s/?#]+[^\s?#]*$/i.test(url)) out.url = 'address';
 	if (v.enabled && !url) out.url = 'address';
@@ -32,9 +40,23 @@ export function linkProblems(v: LinkValues, before: NeoPBXLink): Partial<Record<
 	return out;
 }
 
-/** The body of a save: the token only when one was typed. */
-export function linkBody(v: LinkValues): NeoPBXLinkInput {
+/**
+ * The body of a save: the token only when one was typed, the extensions
+ * only when they changed (they replace the stored ones as a whole).
+ */
+export function linkBody(v: LinkValues, before: NeoPBXLink): NeoPBXLinkInput {
 	const body: NeoPBXLinkInput = { url: v.url.trim(), enabled: v.enabled, match_email: v.matchEmail };
 	if (v.token.trim()) body.token = v.token.trim();
+	const extensions = Object.fromEntries(
+		Object.entries(v.extensions)
+			.map(([id, number]) => [id, number.trim()] as const)
+			.filter(([, number]) => number)
+	);
+	const ids = Object.keys(extensions);
+	if (
+		ids.length !== Object.keys(before.extensions).length ||
+		ids.some((id) => extensions[id] !== before.extensions[id])
+	)
+		body.extensions = extensions;
 	return body;
 }

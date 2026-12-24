@@ -339,7 +339,6 @@
 	}
 	.settings,
 	.buttons {
-		--flush-start-gutter: calc(var(--control-pad-x) + 1px);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: start;

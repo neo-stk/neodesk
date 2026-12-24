@@ -26,7 +26,7 @@ import { RDFileConnection } from './file-connection.ts';
 import { RDFileTransfer } from './filetransfer.ts';
 import { RDInput } from './input.ts';
 import { RDKeyboardEncoder } from './keyboard-encoder.ts';
-import { kxBelowMinimum } from './kx.ts';
+import { KX_FAILED, KX_VERSION_HYBRID, kxBelowMinimum } from './kx.ts';
 import { debugLog } from './log.ts';
 import { page } from './page.ts';
 import { RDProtocol } from './protocol.ts';
@@ -1389,16 +1389,24 @@ export class RDSession {
 		}
 		this._emit('log', 'Peer identified: ' + this.deviceId);
 		this._emit('log', 'Peer identity verified (Ed25519)');
-		const tooOld = kxBelowMinimum(checked.kxVersion, this._connectionParams?.min_kx_version ?? 0);
+		const min = this._connectionParams?.min_kx_version ?? 0;
+		const tooOld = kxBelowMinimum(checked.offered, min);
 		if (tooOld) {
-			this._handleError(new ReasonError('device_kx_too_old', tooOld));
+			const reason = min >= KX_VERSION_HYBRID ? 'device_needs_neodesk' : 'device_kx_too_old';
+			this._handleError(new ReasonError(reason, tooOld));
 			return;
 		}
 
-		this.crypto.generateKeyPair();
-		this.crypto.generateSymmetricKey();
-		this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion);
-		this._completeKeyExchange();
+		try {
+			this.crypto.generateKeyPair();
+			this.crypto.generateSymmetricKey();
+			this.crypto.setPeerPublicKey(checked.peerPk, checked.kxVersion, checked.hybrid);
+			this._completeKeyExchange();
+		} catch (err) {
+			// The device signed a key nothing can be sealed to. The connection
+			// ends, so it can't offer another version on it
+			this._handleError(new ReasonError('insecure', KX_FAILED + errorField(err, 'message')));
+		}
 	}
 
 	/**
@@ -1411,11 +1419,14 @@ export class RDSession {
 		const peerPk = this.crypto.peerPk;
 		if (!peerPk) return;
 		const keyMsg = this.crypto.createSymmetricKeyMsg(peerPk);
-		this._debugRelay(
-			`[RDSession] Completing key exchange: sealed=${keyMsg.symmetricValue.length} bytes, version ${keyMsg.kxVersion}`
-		);
+		this._debugRelay(`[RDSession] Completing key exchange: version ${this.crypto.kxVersion}`);
 
-		const pkMsg = this.proto.buildPublicKey(keyMsg.asymmetricValue, keyMsg.symmetricValue, keyMsg.kxVersion);
+		const pkMsg = this.proto.buildPublicKey(
+			keyMsg.asymmetricValue,
+			keyMsg.symmetricValue,
+			keyMsg.kxVersion,
+			keyMsg.ndKemCt
+		);
 		this._sendPeerMessage(pkMsg);
 
 		// Enable outgoing encryption (counters start at 0)

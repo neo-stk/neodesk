@@ -289,6 +289,8 @@
     "custom_role_limit": "Un serveur peut avoir au maximum {count} rôles personnalisés",
     "custom_roles_not_available": "Les rôles personnalisés ne sont pas disponibles",
     "delivery_not_found": "Livraison introuvable.",
+    "device_field_forbidden": "Vous ne pouvez pas définir ces champs.",
+    "device_field_values_forbidden": "Vous ne pouvez pas renseigner les champs d'appareil.",
     "device_id_mismatch": "L'ID de l'appareil ne correspond pas",
     "domain_required": "Le domaine est requis",
     "enabled_must_boolean": "enabled doit être un booléen",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "Il manque au jeton d'API de NeoPBX une autorisation nécessaire.",
     "neopbx_forbidden_people": "La recherche de personnes demande aussi l'autorisation de voir les comptes.",
     "neopbx_incomplete": "La liaison ne peut être active qu'avec une adresse et un jeton d'API.",
-    "neopbx_no_extension": "NeoPBX n'a aucun poste pour votre compte. Demandez à un administrateur de définir le vôtre avec neodesk neopbx set ou l'API.",
+    "neopbx_no_extension": "NeoPBX n'a aucun poste pour votre compte. Demandez à un administrateur de définir le vôtre dans les paramètres NeoPBX.",
     "neopbx_number": "Saisissez un numéro de téléphone, par exemple +49 30 23125700.",
     "neopbx_off": "La liaison NeoPBX est désactivée.",
     "neopbx_query": "Indiquez number= au format E.164 ou q= de 2 à 100 caractères.",
@@ -515,7 +517,8 @@
     "window_not_running": "La fenêtre n'est pas en cours",
     "you_cannot_add_one_these_people": "Vous ne pouvez pas ajouter l'une de ces personnes",
     "you_cannot_write_person": "Vous ne pouvez pas écrire à cette personne",
-    "wazuh_pack_nothing_waits": "Aucune modification du pack de contenu n'attend d'être chargée sur un cluster."
+    "wazuh_pack_nothing_waits": "Aucune modification du pack de contenu n'attend d'être chargée sur un cluster.",
+    "detection_threshold_range": "{field} n'est pas un nombre entier dans la plage autorisée."
   },
   "api_tokens": {
     "access": "Accès",
@@ -1334,7 +1337,8 @@
     "value_too_late": "demande trop tardive",
     "value_via_console": "la console web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Rôle dans l'organisation modifié"
+    "action_org_member_role_changed": "Rôle dans l'organisation modifié",
+    "action_security_detections_changed": "Seuils d'activité inhabituelle modifiés"
   },
   "auditforward": {
     "action_failed": "Cela n'a pas fonctionné : {reason}",
@@ -1491,7 +1495,17 @@
     "testing": "Test en cours…",
     "tls_server_name": "Nom du certificat",
     "tls_server_name_hint": "Le nom que le certificat du destinataire doit porter. Vide : l'hôte.",
-    "udp_note": "UDP ne peut pas savoir si un message est arrivé."
+    "udp_note": "UDP ne peut pas savoir si un message est arrivé.",
+    "detections_title": "Activité inhabituelle",
+    "detections_note": "NeoDesk prévient les administrateurs et les intégrations quand l'un de ces cas se produit. 0 le désactive.",
+    "detections_role": "Un compte utilise un rôle tout juste élevé dans un délai de",
+    "detections_sweep": "Un compte ouvre des sessions vers",
+    "detections_sweep_minutes": "Minutes pendant lesquelles les appareils sont comptés",
+    "detections_fleet": "La première tâche d'un compte vise au moins",
+    "detections_chain": "Vérifier chaque jour la chaîne de hachage du journal d'audit",
+    "unit_minutes": "minutes",
+    "unit_devices": "appareils",
+    "unit_devices_within": "appareils en"
   },
   "auth": {
     "account_disabled": "Ce compte est désactivé. Contactez un administrateur.",
@@ -2053,9 +2067,9 @@
     "logo_image_too_large": "L'image est trop grande. Taille maximale : {size}.",
     "logo_image_upload": "Télécharger une image",
     "logo_image_url": "Données / URL de l'image",
-    "logo_image_url_hint": "Rempli automatiquement lors du téléchargement ou collez une URL manuellement.",
+    "logo_image_url_hint": "Rempli quand vous téléversez un fichier. Vous pouvez aussi saisir une adresse sur ce serveur qui commence par /, par exemple /uploads/logo.png.",
     "logo_svg_code": "Code SVG",
-    "logo_svg_hint": "Collez votre balisage SVG ici. Supporte les éléments <svg> complets avec chemins et styles.",
+    "logo_svg_hint": "Collez le code d'un fichier .svg. Les scripts, les liens vers d'autres adresses et les images intégrées ne sont pas autorisés.",
     "logo_text": "Texte du logo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Texte secondaire sous le logo (par ex. nom du produit ou slogan)",
@@ -2296,7 +2310,11 @@
       "ticket_created": "Nouveau ticket n° {id} : {subject}",
       "unknown_device": "Un appareil inconnu",
       "workflow_alert": "Alerte du workflow : {subject}",
-      "workflow_message": "Message du workflow {subject}"
+      "workflow_message": "Message du workflow {subject}",
+      "security_audit_chain_broken": "La chaîne de hachage du journal d'audit est rompue",
+      "security_raised_role_used": "{subject} a utilisé un rôle tout juste élevé",
+      "security_session_sweep": "{subject} a ouvert des sessions vers de nombreux appareils",
+      "security_first_fleet_task": "La première tâche de {subject} a visé de nombreux appareils"
     },
     "notify": {
       "chat_hint": "Chaque canal coché reçoit un message quand une personne a attendu une réponse pendant les minutes définies, en même temps que l’e-mail.",
@@ -3651,7 +3669,9 @@
     "widget_settings_title": "Paramètres du widget",
     "widget_title": "Titre",
     "widget_title_hint": "Laissez vide pour utiliser le nom du widget.",
-    "widget_width": "Largeur"
+    "widget_width": "Largeur",
+    "key_file_unreadable": "Le serveur ne peut pas lire son fichier de clé .device_vault_key. Vérifiez le fichier et ses droits, puis redémarrez le serveur.",
+    "key_file_differs": "Les serveurs de cette installation ont des fichiers .device_vault_key différents. Conservez une copie de chaque fichier, puis placez celui qui ouvre vos mots de passe enregistrés sur tous les serveurs et redémarrez-les."
   },
   "dataguard": {
     "action": "Action",
@@ -4871,6 +4891,11 @@
       "todo": "Reconnectez-vous. Si l'échec persiste, copiez les détails et envoyez-les à un administrateur.",
       "what": "Impossible de se connecter à {name}.",
       "why": "La cause n'est pas connue. Les détails ci-dessous montrent ce que ce navigateur a vu."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} a besoin d'une application NeoDesk à jour.",
+      "why": "Ce serveur n'autorise que les sessions protégées aussi contre les ordinateurs quantiques. Les anciennes applications NeoDesk et RustDesk ne le peuvent pas.",
+      "todo": "Installez l'application NeoDesk actuelle sur {name}, puis reconnectez-vous."
     }
   },
   "file_transfer": {
@@ -5906,7 +5931,10 @@
       "turn_off": "Le lien ci-dessous désactive tous les e-mails d'alerte vers cette adresse, y compris ces alertes de sécurité.",
       "turn_off_nolink": "Tous les comptes administrateur dotés d'une adresse e-mail reçoivent ces e-mails.",
       "why_admin": "Vous recevez cet e-mail parce que vous êtes administrateur de {server}.",
-      "why_alert": "Vous recevez cet e-mail parce que c'est l'adresse d'alerte dans les paramètres e-mail."
+      "why_alert": "Vous recevez cet e-mail parce que c'est l'adresse d'alerte dans les paramètres e-mail.",
+      "detections_heading": "Activité inhabituelle",
+      "detections_subject": "Activité inhabituelle sur {server}",
+      "detections_lead": "Si vous ne savez pas pourquoi cela s'est produit, demandez à la personne à qui appartient le compte et consultez le journal d'audit."
     },
     "support": {
       "button": "Démarrer la session d'assistance",
@@ -6397,9 +6425,13 @@
     "users": "Personnes"
   },
   "neopbx": {
+    "account_unknown": "Compte {id}",
     "address": "Adresse",
     "address_hint": "L'adresse de la console NeoPBX, par exemple https://pbx.example.com.",
     "address_invalid": "Saisissez une adresse commençant par https:// ou http://.",
+    "call": "Appeler",
+    "call_number": "Appeler le {number}",
+    "call_started": "Votre téléphone sonne. Décrochez pour appeler le {number}.",
     "change": "Modifier",
     "change_title": "Modifier la liaison NeoPBX",
     "connect": "Se connecter",
@@ -6408,10 +6440,14 @@
     "dismiss": "Masquer cet appel",
     "enabled": "La liaison est active",
     "enabled_hint": "Désactivée, elle garde les réglages ; personne n'appelle via NeoPBX ni ne voit les appels entrants.",
+    "extension_add": "Ajouter un compte",
+    "extension_invalid": "Un poste comporte de 1 à 15 chiffres.",
+    "extension_of": "Poste de {name}",
+    "extensions": "Postes",
     "failure": {
       "bad_answer": "La réponse de NeoPBX est illisible.",
       "forbidden": "Il manque au jeton d'API de NeoPBX une autorisation nécessaire.",
-      "no_extension": "NeoPBX n'a aucun poste pour votre compte. Demandez à un administrateur de définir le vôtre avec neodesk neopbx set ou l'API.",
+      "no_extension": "NeoPBX n'a aucun poste pour votre compte. Demandez à un administrateur de définir le vôtre dans les paramètres NeoPBX.",
       "off": "La liaison NeoPBX est désactivée.",
       "refused": "NeoPBX a refusé l'appel. Vérifiez le numéro.",
       "server_failed": "NeoPBX a rencontré une erreur. Réessayez plus tard.",
@@ -6431,7 +6467,7 @@
     "online": "En ligne",
     "saved": "La liaison NeoPBX a été enregistrée.",
     "section_description": "Un standard NeoPBX demande à cette console qui appelle et affiche ses ordinateurs ; les personnes d'ici appellent via NeoPBX et voient qui les appelle.",
-    "sheet_description": "Dans NeoPBX, créez un jeton d'API avec extension.view, account.view, call.view et call.control. Le fournisseur de recherche NeoDesk de NeoPBX a besoin d'un jeton en lecture seule de cette console avec device.view et user.view.",
+    "sheet_description": "Dans NeoPBX, créez un jeton d'API avec extension.view, account.view, call.view, device.view, queue.view et call.control. Le fournisseur de recherche NeoDesk de NeoPBX a besoin d'un jeton en lecture seule de cette console avec device.view et user.view.",
     "state": "État",
     "test": "Tester",
     "test_ok": "NeoPBX a répondu en {ms} ms et accepte le jeton.",
@@ -7690,7 +7726,6 @@
   },
   "recordings": {
     "add_rule": "Ajouter ou modifier une règle",
-    "add_rule_help": "Une règle pour la même organisation, le même groupe ou le même appareil remplace celle qui existe. La conservation se règle pour tout le serveur et pour les organisations.",
     "cant_play": "Impossible de charger cet enregistrement.",
     "cant_start": "La session doit être enregistrée et l'enregistrement ne peut pas démarrer.",
     "cap": "Limite de taille",
@@ -7802,8 +7837,8 @@
     "rule_saved": "La règle est enregistrée. Elle s'applique aux sessions qui démarrent désormais.",
     "rule_scope": "Pour",
     "rules_default": "Sans règle : {mode}, conservé {days} jours.",
-    "rules_desc": "Désactivé : aucune session n'est enregistrée. Sur demande : la personne qui se connecte peut enregistrer. Toujours : chaque session est enregistrée, et une session ne démarre pas si son enregistrement ne peut pas démarrer. Un appareil suit sa propre règle, sinon la règle la plus stricte de ses groupes, sinon son organisation, sinon tout le serveur.",
-    "rules_effect": "S'applique aux sessions qui démarrent désormais. « Autoriser l'enregistrement de session » désactivé dans la stratégie de l'organisation ou sur l'ordinateur reste prioritaire.",
+    "rules_desc": "Sur demande : la personne qui se connecte peut enregistrer. Toujours : chaque session est enregistrée, et une session ne démarre pas si son enregistrement ne peut pas démarrer.",
+    "rules_effect": "S'applique aux sessions qui démarrent désormais.",
     "rules_list": "Règles",
     "rules_title": "Qui est enregistré",
     "s3_access_key": "Clé d'accès",
@@ -7851,10 +7886,11 @@
     "watch": "Voir l'enregistrement",
     "watermark": "Filigrane",
     "watermark_guest": "Invité",
-    "watermark_help": "Filigrane activé : NeoDesk Viewer dans le navigateur affiche le nom de la personne connectée, l'heure et l'ID de l'appareil sur l'image et dans ses enregistrements, sans possibilité de le masquer. Un appareil suit sa propre règle, sinon celle de ses groupes (activé l'emporte), sinon celle de son organisation, sinon celle de tout le serveur. Sans règle, il est désactivé.",
+    "watermark_help": "Avec le filigrane, NeoDesk Viewer dans le navigateur affiche sur l'image le nom de la personne, l'heure et l'ID de l'appareil.",
     "watermark_inherit": "Filigrane selon la règle plus large",
     "watermark_off": "Filigrane désactivé",
-    "watermark_on": "Filigrane activé"
+    "watermark_on": "Filigrane activé",
+    "rules_docs": "Fonctionnement des règles d'enregistrement"
   },
   "registrations": {
     "allow_again": "Autoriser à nouveau",
@@ -9018,7 +9054,9 @@
     "more": "et {count} autres",
     "rule_failed_signin": "Connexions échouées à répétition",
     "rule_join_request": "Demandes d'adhésion",
-    "rule_new_device": "Nouveaux appareils"
+    "rule_new_device": "Nouveaux appareils",
+    "rule_detection": "Activité inhabituelle",
+    "message_detection": "Activité inhabituelle ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Tous les événements",
@@ -9468,7 +9506,7 @@
       "font_upload_effect": "La police est enregistrée sur le serveur dès que vous choisissez le fichier. Sélectionnez-la ci-dessus pour l'utiliser.",
       "font_use_default": "Utiliser la police du système",
       "identity": "Nom et logo",
-      "image_url_help": "Rempli quand vous téléversez ou choisissez une image. Vous pouvez aussi saisir une adresse sur ce serveur qui commence par /, par exemple /uploads/wallpaper.jpg. Les images d'autres sites web ne se chargent pas.",
+      "image_url_help": "Rempli quand vous téléversez ou choisissez une image. Vous pouvez aussi saisir une adresse sur ce serveur qui commence par /, par exemple /uploads/wallpaper.jpg.",
       "import_effect": "L'importation remplace immédiatement l'apparence actuelle pour tous.",
       "library_delete_confirm": "{name} est supprimée de ce serveur. Cette action est irréversible.",
       "library_delete_title": "Supprimer cette image ?",
@@ -9635,7 +9673,7 @@
       "warning_plain": "Cette sauvegarde contient des secrets. Conservez-la en lieu sûr et ne la partagez jamais."
     },
     "brand": {
-      "accent_help": "Boutons, liens et mises en évidence dans la console, les e-mails et NeoDesk Desktop et NeoDesk Companion. Vide : les couleurs de NeoDesk. D'autres couleurs se trouvent dans l'onglet Apparence.",
+      "accent_help": "Boutons, liens et mises en évidence dans la console, les e-mails et NeoDesk Desktop et NeoDesk Companion. Vide : les couleurs de NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop et NeoDesk Companion utilisent encore {color} jusqu'à ce que vous enregistriez une couleur d'accent ici.",
       "client_name_differs": "NeoDesk Desktop et NeoDesk Companion affichent encore « {name} » jusqu'à ce que vous enregistriez un nom ici.",
       "client_preview": "Aperçu de l'app client",
@@ -9918,7 +9956,7 @@
     "inactive_days": "Jours sans connexion",
     "inactive_days_hint": "De {min} à {max} jours.",
     "inactive_days_invalid": "Saisissez un nombre entier de jours entre {min} et {max}.",
-    "inactive_hint": "Un compte qui ne s'est pas connecté depuis le nombre de jours ci-dessous est désactivé. La personne reçoit un e-mail {notice} jours avant. Les comptes conservés dans Modifier l'utilisateur, les invitations en attente, les comptes pro et le dernier Super administrateur ne sont pas touchés.",
+    "inactive_hint": "Un compte qui ne s'est pas connecté depuis le nombre de jours ci-dessous est désactivé. La personne reçoit un e-mail {notice} jours avant.",
     "inactive_label": "Désactiver les comptes qui ne se connectent pas",
     "joining": {
       "approval_title": "Approuver un appareil",
@@ -9937,7 +9975,7 @@
       "col_seen": "Vu pour la dernière fois",
       "col_version": "Échange de clés",
       "effect": "S'applique à la prochaine connexion. Les sessions ouvertes restent.",
-      "min_help": "Les applications qui ne connaissent que des versions plus anciennes ne peuvent pas se connecter à ce serveur, et le navigateur et les applications NeoDesk refusent les sessions avec elles.",
+      "min_help": "Le navigateur et les applications NeoDesk refusent les sessions avec les applications qui ne connaissent que des versions plus anciennes. Le serveur les refuse sur sa connexion chiffrée, mais pas sur une connexion sans chiffrement.",
       "min_label": "Version la plus ancienne autorisée",
       "note": "La plus ancienne façon de mettre en place le chiffrement d'une session que les applications peuvent encore utiliser. À partir de la version 1, chaque sens d'une session a sa propre clé.",
       "old_count": "Appareils dont la dernière connexion utilisait une version antérieure à {version} : {count}.",
@@ -9946,7 +9984,9 @@
       "v0_desc": "Aussi les applications d'avant la version 1, comme NeoDesk Desktop 1.6.0-rc.3 et RustDesk avant 1.5.0.",
       "v0_title": "Version 0, toutes les applications",
       "v1_desc": "Une clé pour chaque sens d'une session. Les applications NeoDesk actuelles et RustDesk 1.5.0 et plus récent l'ont.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Protège aussi les sessions enregistrées contre les futurs ordinateurs quantiques. Nécessite NeoDesk Desktop {desktop} ou NeoDesk Companion {companion}, ou plus récent. RustDesk ne l'a pas.",
+      "v2_back": "Avant de revenir à une version plus ancienne du serveur, choisissez ici la version 1 et attendez que vos ordinateurs se soient signalés. Sinon, ils refusent les sessions de l'ancien serveur."
     },
     "language": "Langue",
     "ldap": {
@@ -10165,7 +10205,7 @@
       "updates_desc": "Rechercher une version plus récente de NeoDesk et l'installer."
     },
     "passkey_roles": "Rôles qui doivent utiliser une clé d’accès",
-    "passkey_roles_hint": "Les comptes de ces rôles se connectent avec une clé d’accès ou de sécurité, inutilisable par les sites d’hameçonnage ; le code de l’application d’authentification ne compte plus pour eux. Sans clé, ils en ajoutent une à leur prochaine connexion. Les comptes à authentification unique suivent les règles du fournisseur.",
+    "passkey_roles_hint": "Ces comptes se connectent avec une clé d’accès ou de sécurité ; le code de l’application d’authentification ne compte plus. Sans clé, ils en ajoutent une à leur prochaine connexion.",
     "passkey_roles_invalid": "Choisissez des rôles dans la liste.",
     "passkey_roles_none": "Aucun",
     "passkey_signin": "Connexion avec une clé d’accès seule",
@@ -10378,7 +10418,7 @@
       "recovery_renewed": "Nouveaux codes de récupération. Les anciens ne fonctionnent plus.",
       "recovery_saved": "J'ai enregistré les codes",
       "require_2fa": "Exiger la connexion à deux facteurs",
-      "require_2fa_hint": "Un compte local sans connexion à deux facteurs la configure juste après sa prochaine connexion par mot de passe et ne peut rien faire d'autre d'ici là ; NeoDesk Desktop et l'API le refusent jusque-là. Les comptes de l'annuaire et de l'authentification unique sont laissés à leur fournisseur.",
+      "require_2fa_hint": "Un compte local sans connexion à deux facteurs la configure juste après sa prochaine connexion par mot de passe et ne peut rien faire d'autre d'ici là.",
       "sessions_any": "Un compte peut être connecté sur autant de navigateurs et d'appareils que nécessaire en même temps.",
       "sessions_up_to": "Un compte peut être connecté sur {max} navigateurs et appareils au plus en même temps.",
       "single_session": "Une session par compte",
@@ -10535,7 +10575,8 @@
       "tools_missing": "Non installés",
       "tools_ready": "Peut être compilé ici",
       "tools_system": "Installés sur le serveur"
-    }
+    },
+    "inactive_docs": "Comptes non concernés"
   },
   "settings_ui": {
     "changed": "Modifié, non enregistré",
@@ -12113,6 +12154,7 @@
     "password_reset_success": "Mot de passe réinitialisé avec succès",
     "password_too_short": "Le mot de passe doit contenir au moins 8 caractères",
     "password_weak_hint": "Trop faible pour être enregistré. Utilisez au moins 8 caractères en mélangeant majuscules, minuscules, chiffres et symboles.",
+    "phone": "Téléphone",
     "pro_strategy_hint": "Facultatif. Applique des réglages du client RustDesk Pro à cet utilisateur. Le rôle ne change pas.",
     "pro_strategy_label": "Stratégie RustDesk Pro",
     "pro_strategy_none": "Aucune",
@@ -13278,6 +13320,10 @@
     "test_title": "Test de {name}",
     "title": "Webhooks",
     "url": "Adresse",
-    "url_hint": "Où vont les événements, par exemple https://hooks.example.com/neodesk. Les adresses de votre réseau fonctionnent ; les adresses de bouclage et de métadonnées cloud sont refusées."
+    "url_hint": "Où vont les événements, par exemple https://hooks.example.com/neodesk. Les adresses de votre réseau fonctionnent ; les adresses de bouclage et de métadonnées cloud sont refusées.",
+    "event_security_raised_role_used": "Rôle tout juste élevé utilisé",
+    "event_security_session_sweep": "Sessions vers de nombreux appareils en peu de temps",
+    "event_security_first_fleet_task": "Première tâche sur de nombreux appareils",
+    "event_security_audit_chain_broken": "La chaîne de hachage du journal d'audit est rompue"
   }
 }

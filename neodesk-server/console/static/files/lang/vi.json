@@ -295,6 +295,8 @@
     "custom_role_limit": "Một máy chủ có thể có tối đa {count} vai trò tùy chỉnh",
     "custom_roles_not_available": "Vai trò tùy chỉnh không khả dụng",
     "delivery_not_found": "Không tìm thấy lần gửi.",
+    "device_field_forbidden": "Bạn không được định nghĩa các trường này.",
+    "device_field_values_forbidden": "Bạn không được đặt giá trị cho trường thiết bị.",
     "device_id_mismatch": "ID thiết bị không khớp",
     "domain_required": "Cần có tên miền",
     "enabled_must_boolean": "enabled phải là giá trị boolean",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "Mã API của NeoPBX thiếu quyền cần thiết.",
     "neopbx_forbidden_people": "Tra cứu người cũng cần quyền xem tài khoản.",
     "neopbx_incomplete": "Chỉ có thể bật liên kết khi có địa chỉ và mã API.",
-    "neopbx_no_extension": "NeoPBX không có số máy lẻ cho tài khoản của bạn. Hãy nhờ quản trị viên đặt bằng neodesk neopbx set hoặc qua API.",
+    "neopbx_no_extension": "NeoPBX không có số máy lẻ cho tài khoản của bạn. Hãy nhờ quản trị viên đặt trong cài đặt NeoPBX.",
     "neopbx_number": "Nhập số điện thoại, ví dụ +49 30 23125700.",
     "neopbx_off": "Liên kết NeoPBX đang tắt.",
     "neopbx_query": "Cung cấp number= theo E.164 hoặc q= từ 2 đến 100 ký tự.",
@@ -521,7 +523,8 @@
     "window_not_running": "Khung bảo trì không đang chạy",
     "you_cannot_add_one_these_people": "Bạn không thể thêm một trong những người này",
     "you_cannot_write_person": "Bạn không thể nhắn tin cho người đó",
-    "wazuh_pack_nothing_waits": "Không có thay đổi nào của gói nội dung đang chờ nạp trên cụm."
+    "wazuh_pack_nothing_waits": "Không có thay đổi nào của gói nội dung đang chờ nạp trên cụm.",
+    "detection_threshold_range": "{field} không phải là số nguyên trong phạm vi cho phép."
   },
   "api_tokens": {
     "access": "Quyền truy cập",
@@ -1340,7 +1343,8 @@
     "value_too_late": "hỏi quá muộn",
     "value_via_console": "bảng điều khiển web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Đã thay đổi vai trò trong tổ chức"
+    "action_org_member_role_changed": "Đã thay đổi vai trò trong tổ chức",
+    "action_security_detections_changed": "Đã thay đổi ngưỡng hoạt động bất thường"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Đang gửi thử…",
     "tls_server_name": "Tên chứng chỉ",
     "tls_server_name_hint": "Tên mà chứng chỉ của bên nhận phải mang. Để trống: host.",
-    "udp_note": "UDP không thể biết tin nhắn đã đến hay chưa."
+    "udp_note": "UDP không thể biết tin nhắn đã đến hay chưa.",
+    "detections_title": "Hoạt động bất thường",
+    "detections_note": "NeoDesk báo cho quản trị viên và các tích hợp khi một trong những điều này xảy ra. 0 sẽ tắt mục đó.",
+    "detections_role": "Một tài khoản dùng vai trò vừa được nâng trong vòng",
+    "detections_sweep": "Một tài khoản mở phiên tới",
+    "detections_sweep_minutes": "Số phút dùng để đếm thiết bị",
+    "detections_fleet": "Tác vụ đầu tiên của một tài khoản tới ít nhất",
+    "detections_chain": "Kiểm tra chuỗi băm của nhật ký kiểm tra mỗi ngày",
+    "unit_minutes": "phút",
+    "unit_devices": "thiết bị",
+    "unit_devices_within": "thiết bị trong vòng"
   },
   "auth": {
     "account_disabled": "Tài khoản này đã bị vô hiệu hóa. Hãy liên hệ quản trị viên.",
@@ -2059,9 +2073,9 @@
     "logo_image_too_large": "Ảnh quá lớn. Kích thước tối đa là {size}.",
     "logo_image_upload": "Tải hình ảnh lên",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Được điền khi bạn tải tệp lên. Bạn cũng có thể nhập một địa chỉ trên máy chủ này bắt đầu bằng /, ví dụ /uploads/logo.png.",
     "logo_svg_code": "Mã SVG",
-    "logo_svg_hint": "Dán đánh dấu SVG của bạn vào đây. Hỗ trợ các phần tử <svg> đầy đủ với đường dẫn và kiểu.",
+    "logo_svg_hint": "Dán mã của một tệp .svg. Không cho phép tập lệnh, liên kết đến địa chỉ khác và hình ảnh nhúng.",
     "logo_text": "Văn bản logo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Văn bản phụ bên dưới logo (ví dụ: tên sản phẩm hoặc dòng giới thiệu)",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Phiếu mới #{id}: {subject}",
       "unknown_device": "Một thiết bị không xác định",
       "workflow_alert": "Cảnh báo quy trình: {subject}",
-      "workflow_message": "Tin nhắn từ quy trình {subject}"
+      "workflow_message": "Tin nhắn từ quy trình {subject}",
+      "security_audit_chain_broken": "Chuỗi băm của nhật ký kiểm tra bị đứt",
+      "security_raised_role_used": "{subject} đã dùng vai trò vừa được nâng",
+      "security_session_sweep": "{subject} đã mở phiên tới nhiều thiết bị",
+      "security_first_fleet_task": "Tác vụ đầu tiên của {subject} đã tới nhiều thiết bị"
     },
     "notify": {
       "chat_hint": "Mỗi kênh được chọn nhận một tin nhắn khi có người đã chờ trả lời đủ số phút đã đặt, cùng lúc với email.",
@@ -3657,7 +3675,9 @@
     "widget_settings_title": "Cài đặt tiện ích",
     "widget_title": "Tiêu đề",
     "widget_title_hint": "Để trống để dùng tên riêng của tiện ích.",
-    "widget_width": "Chiều rộng"
+    "widget_width": "Chiều rộng",
+    "key_file_unreadable": "Máy chủ không đọc được tệp khóa .device_vault_key. Hãy kiểm tra tệp và quyền truy cập, rồi khởi động lại máy chủ.",
+    "key_file_differs": "Các máy chủ của bản cài đặt này có tệp .device_vault_key khác nhau. Hãy giữ một bản sao của từng tệp, đặt tệp mở được các mật khẩu đã lưu lên mọi máy chủ rồi khởi động lại chúng."
   },
   "dataguard": {
     "action": "Hành động",
@@ -4877,6 +4897,11 @@
       "todo": "Hãy kết nối lại. Nếu vẫn thất bại, hãy sao chép chi tiết và gửi cho quản trị viên.",
       "what": "Không kết nối được tới {name}.",
       "why": "Không rõ nguyên nhân. Chi tiết bên dưới cho thấy trình duyệt này đã thấy gì."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} cần ứng dụng NeoDesk hiện tại.",
+      "why": "Máy chủ này chỉ cho phép các phiên cũng được bảo vệ trước máy tính lượng tử. Ứng dụng NeoDesk cũ và RustDesk không làm được điều đó.",
+      "todo": "Cài ứng dụng NeoDesk hiện tại trên {name}, rồi kết nối lại."
     }
   },
   "file_transfer": {
@@ -5912,7 +5937,10 @@
       "turn_off": "Liên kết bên dưới tắt mọi email cảnh báo tới địa chỉ này, kể cả các cảnh báo bảo mật này.",
       "turn_off_nolink": "Mọi tài khoản quản trị viên có địa chỉ email đều nhận các email này.",
       "why_admin": "Bạn nhận email này vì bạn là quản trị viên của {server}.",
-      "why_alert": "Bạn nhận email này vì đây là địa chỉ cảnh báo trong cài đặt email."
+      "why_alert": "Bạn nhận email này vì đây là địa chỉ cảnh báo trong cài đặt email.",
+      "detections_heading": "Hoạt động bất thường",
+      "detections_subject": "Hoạt động bất thường trên {server}",
+      "detections_lead": "Nếu bạn không biết vì sao điều này xảy ra, hãy hỏi chủ tài khoản và xem nhật ký kiểm tra."
     },
     "support": {
       "button": "Bắt đầu phiên hỗ trợ",
@@ -6399,9 +6427,13 @@
     "users": "Mọi người"
   },
   "neopbx": {
+    "account_unknown": "Tài khoản {id}",
     "address": "Địa chỉ",
     "address_hint": "Địa chỉ bảng điều khiển NeoPBX, ví dụ https://pbx.example.com.",
     "address_invalid": "Nhập địa chỉ bắt đầu bằng https:// hoặc http://.",
+    "call": "Gọi",
+    "call_number": "Gọi {number}",
+    "call_started": "Điện thoại của bạn đang đổ chuông. Nhấc máy để gọi {number}.",
     "change": "Thay đổi",
     "change_title": "Thay đổi liên kết NeoPBX",
     "connect": "Kết nối",
@@ -6410,10 +6442,14 @@
     "dismiss": "Ẩn cuộc gọi này",
     "enabled": "Liên kết đang bật",
     "enabled_hint": "Tắt vẫn giữ cài đặt; không ai gọi qua NeoPBX hoặc thấy cuộc gọi đến.",
+    "extension_add": "Thêm tài khoản",
+    "extension_invalid": "Số máy lẻ gồm 1 đến 15 chữ số.",
+    "extension_of": "Số máy lẻ của {name}",
+    "extensions": "Số máy lẻ",
     "failure": {
       "bad_answer": "Không đọc được câu trả lời của NeoPBX.",
       "forbidden": "Mã API của NeoPBX thiếu quyền cần thiết.",
-      "no_extension": "NeoPBX không có số máy lẻ cho tài khoản của bạn. Hãy nhờ quản trị viên đặt bằng neodesk neopbx set hoặc qua API.",
+      "no_extension": "NeoPBX không có số máy lẻ cho tài khoản của bạn. Hãy nhờ quản trị viên đặt trong cài đặt NeoPBX.",
       "off": "Liên kết NeoPBX đang tắt.",
       "refused": "NeoPBX đã từ chối cuộc gọi. Hãy kiểm tra số.",
       "server_failed": "NeoPBX gặp lỗi. Hãy thử lại sau.",
@@ -6433,7 +6469,7 @@
     "online": "Trực tuyến",
     "saved": "Đã lưu liên kết NeoPBX.",
     "section_description": "Tổng đài NeoPBX hỏi bảng điều khiển này người gọi là ai và hiển thị máy tính của họ; mọi người ở đây gọi qua NeoPBX và thấy ai đang gọi cho mình.",
-    "sheet_description": "Trong NeoPBX, hãy tạo mã API có extension.view, account.view, call.view và call.control. Nhà cung cấp tra cứu NeoDesk trong NeoPBX cần một mã chỉ đọc của bảng điều khiển này có device.view và user.view.",
+    "sheet_description": "Trong NeoPBX, hãy tạo mã API có extension.view, account.view, call.view, device.view, queue.view và call.control. Nhà cung cấp tra cứu NeoDesk trong NeoPBX cần một mã chỉ đọc của bảng điều khiển này có device.view và user.view.",
     "state": "Trạng thái",
     "test": "Kiểm tra",
     "test_ok": "NeoPBX đã trả lời sau {ms} ms và chấp nhận mã.",
@@ -7692,7 +7728,6 @@
   },
   "recordings": {
     "add_rule": "Thêm hoặc đổi quy tắc",
-    "add_rule_help": "Quy tắc cho cùng tổ chức, nhóm hoặc thiết bị sẽ thay quy tắc hiện có. Thời gian lưu được đặt cho toàn máy chủ và cho tổ chức.",
     "cant_play": "Không tải được bản ghi này.",
     "cant_start": "Phiên phải được ghi lại và việc ghi không thể bắt đầu.",
     "cap": "Giới hạn dung lượng",
@@ -7804,8 +7839,8 @@
     "rule_saved": "Đã lưu quy tắc. Quy tắc áp dụng cho các phiên bắt đầu từ bây giờ.",
     "rule_scope": "Cho",
     "rules_default": "Không có quy tắc: {mode}, lưu {days} ngày.",
-    "rules_desc": "Tắt: không phiên nào được ghi. Khi yêu cầu: người kết nối có thể ghi. Luôn luôn: mọi phiên đều được ghi, và phiên không bắt đầu nếu việc ghi không thể bắt đầu. Thiết bị theo quy tắc của riêng nó, nếu không thì quy tắc nghiêm nhất của các nhóm, rồi của tổ chức, rồi của toàn máy chủ.",
-    "rules_effect": "Áp dụng cho các phiên bắt đầu từ bây giờ. \"Cho phép ghi phiên\" tắt trong chính sách tổ chức hoặc trên máy tính vẫn được ưu tiên.",
+    "rules_desc": "Khi yêu cầu: người kết nối có thể ghi. Luôn luôn: mọi phiên đều được ghi, và phiên không bắt đầu nếu việc ghi không thể bắt đầu.",
+    "rules_effect": "Áp dụng cho các phiên bắt đầu từ bây giờ.",
     "rules_list": "Quy tắc",
     "rules_title": "Ai được ghi lại",
     "s3_access_key": "Khóa truy cập",
@@ -7853,10 +7888,11 @@
     "watch": "Xem bản ghi",
     "watermark": "Hình mờ",
     "watermark_guest": "Khách",
-    "watermark_help": "Bật hình mờ: NeoDesk Viewer trên trình duyệt hiển thị tên người kết nối, thời gian và ID thiết bị trên hình ảnh và trong bản ghi, và không thể ẩn đi. Thiết bị theo quy tắc riêng, nếu không thì theo nhóm (bật được ưu tiên), nếu không thì theo tổ chức, nếu không thì theo toàn máy chủ. Không có quy tắc thì tắt.",
+    "watermark_help": "Khi bật hình mờ, NeoDesk Viewer trên trình duyệt hiển thị tên người kết nối, thời gian và ID thiết bị trên hình ảnh.",
     "watermark_inherit": "Hình mờ theo quy tắc rộng hơn",
     "watermark_off": "Tắt hình mờ",
-    "watermark_on": "Bật hình mờ"
+    "watermark_on": "Bật hình mờ",
+    "rules_docs": "Cách hoạt động của quy tắc ghi"
   },
   "registrations": {
     "allow_again": "Cho phép lại",
@@ -9020,7 +9056,9 @@
     "more": "và {count} mục khác",
     "rule_failed_signin": "Đăng nhập thất bại lặp lại",
     "rule_join_request": "Yêu cầu tham gia",
-    "rule_new_device": "Thiết bị mới"
+    "rule_new_device": "Thiết bị mới",
+    "rule_detection": "Hoạt động bất thường",
+    "message_detection": "Hoạt động bất thường ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Tất cả sự kiện",
@@ -9470,7 +9508,7 @@
       "font_upload_effect": "Phông chữ được lưu trên máy chủ ngay khi bạn chọn tệp. Chọn phông chữ ở trên để sử dụng.",
       "font_use_default": "Dùng phông chữ hệ thống",
       "identity": "Tên và logo",
-      "image_url_help": "Được điền khi bạn tải lên hoặc chọn hình ảnh. Bạn cũng có thể nhập một địa chỉ trên máy chủ này bắt đầu bằng /, ví dụ /uploads/wallpaper.jpg. Hình ảnh từ trang web khác không tải được.",
+      "image_url_help": "Được điền khi bạn tải lên hoặc chọn hình ảnh. Bạn cũng có thể nhập một địa chỉ trên máy chủ này bắt đầu bằng /, ví dụ /uploads/wallpaper.jpg.",
       "import_effect": "Nhập sẽ thay thế giao diện hiện tại cho mọi người ngay lập tức.",
       "library_delete_confirm": "{name} sẽ bị xóa khỏi máy chủ này. Không thể hoàn tác.",
       "library_delete_title": "Xóa hình ảnh này?",
@@ -9637,7 +9675,7 @@
       "warning_plain": "Bản sao lưu này chứa bí mật. Hãy cất giữ an toàn và không bao giờ chia sẻ."
     },
     "brand": {
-      "accent_help": "Nút, liên kết và phần làm nổi bật trên bảng điều khiển, trong thư và NeoDesk Desktop và NeoDesk Companion. Để trống dùng màu của NeoDesk. Các màu khác nằm ở tab Giao diện.",
+      "accent_help": "Nút, liên kết và phần làm nổi bật trên bảng điều khiển, trong thư và NeoDesk Desktop và NeoDesk Companion. Để trống dùng màu của NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop và NeoDesk Companion vẫn dùng {color} cho đến khi bạn lưu màu nhấn ở đây.",
       "client_name_differs": "NeoDesk Desktop và NeoDesk Companion vẫn hiển thị \"{name}\" cho đến khi bạn lưu tên ở đây.",
       "client_preview": "Xem trước ứng dụng máy khách",
@@ -9920,7 +9958,7 @@
     "inactive_days": "Số ngày không đăng nhập",
     "inactive_days_hint": "Từ {min} đến {max} ngày.",
     "inactive_days_invalid": "Nhập số ngày nguyên từ {min} đến {max}.",
-    "inactive_hint": "Tài khoản không đăng nhập trong số ngày bên dưới sẽ bị vô hiệu hóa. Người đó nhận email trước {notice} ngày. Tài khoản được giữ trong Sửa người dùng, lời mời còn mở, tài khoản pro và Quản trị viên cấp cao cuối cùng không bị ảnh hưởng.",
+    "inactive_hint": "Tài khoản không đăng nhập trong số ngày bên dưới sẽ bị vô hiệu hóa. Người đó nhận email trước {notice} ngày.",
     "inactive_label": "Vô hiệu hóa tài khoản không đăng nhập",
     "joining": {
       "approval_title": "Phê duyệt thiết bị",
@@ -9939,7 +9977,7 @@
       "col_seen": "Thấy lần cuối",
       "col_version": "Trao đổi khóa",
       "effect": "Áp dụng cho kết nối tiếp theo. Các phiên đang mở vẫn giữ nguyên.",
-      "min_help": "Ứng dụng chỉ biết các phiên bản cũ hơn không thể kết nối với máy chủ này, và trình duyệt cùng các ứng dụng NeoDesk từ chối phiên với chúng.",
+      "min_help": "Trình duyệt và các ứng dụng NeoDesk từ chối phiên với những ứng dụng chỉ biết các phiên bản cũ hơn. Máy chủ từ chối các ứng dụng đó trên kết nối được mã hóa, nhưng không từ chối trên kết nối không mã hóa.",
       "min_label": "Phiên bản cũ nhất được phép",
       "note": "Cách cũ nhất để thiết lập mã hóa phiên mà ứng dụng vẫn được dùng. Từ phiên bản 1, mỗi chiều của phiên có khóa riêng.",
       "old_count": "Thiết bị kết nối lần cuối bằng phiên bản cũ hơn {version}: {count}.",
@@ -9948,7 +9986,9 @@
       "v0_desc": "Cả các ứng dụng trước phiên bản 1, như NeoDesk Desktop 1.6.0-rc.3 và RustDesk trước 1.5.0.",
       "v0_title": "Phiên bản 0, mọi ứng dụng",
       "v1_desc": "Mỗi chiều của phiên có một khóa. Các ứng dụng NeoDesk hiện tại và RustDesk 1.5.0 trở lên có tính năng này.",
-      "version_title": "Phiên bản {version}"
+      "version_title": "Phiên bản {version}",
+      "v2_desc": "Cũng bảo vệ các phiên bị ghi lại trước máy tính lượng tử trong tương lai. Cần NeoDesk Desktop {desktop} hoặc NeoDesk Companion {companion}, hoặc mới hơn. RustDesk không có.",
+      "v2_back": "Trước khi quay lại phiên bản máy chủ cũ hơn, hãy đặt mục này thành phiên bản 1 và đợi các máy tính của bạn báo cáo. Nếu không, chúng sẽ từ chối phiên của máy chủ cũ."
     },
     "language": "Ngôn ngữ",
     "ldap": {
@@ -10167,7 +10207,7 @@
       "updates_desc": "Kiểm tra phiên bản NeoDesk mới hơn và cài đặt."
     },
     "passkey_roles": "Vai trò phải dùng khóa truy cập",
-    "passkey_roles_hint": "Tài khoản của các vai trò này đăng nhập bằng khóa truy cập hoặc khóa bảo mật mà trang lừa đảo không dùng được; mã của ứng dụng xác thực không còn được chấp nhận. Ai chưa có sẽ thêm một khóa ở lần đăng nhập tới. Tài khoản đăng nhập một lần theo quy tắc của nhà cung cấp.",
+    "passkey_roles_hint": "Các tài khoản này đăng nhập bằng khóa truy cập hoặc khóa bảo mật; mã của ứng dụng xác thực không còn được chấp nhận. Ai chưa có sẽ thêm một khóa ở lần đăng nhập tới.",
     "passkey_roles_invalid": "Hãy chọn vai trò trong danh sách.",
     "passkey_roles_none": "Không có",
     "passkey_signin": "Đăng nhập chỉ bằng khóa truy cập",
@@ -10380,7 +10420,7 @@
       "recovery_renewed": "Mã khôi phục mới. Mã cũ không còn dùng được.",
       "recovery_saved": "Tôi đã lưu các mã",
       "require_2fa": "Bắt buộc đăng nhập hai bước",
-      "require_2fa_hint": "Tài khoản cục bộ chưa có đăng nhập hai bước sẽ thiết lập ngay sau lần đăng nhập bằng mật khẩu tiếp theo và không làm được gì khác trước đó; NeoDesk Desktop và API từ chối nó cho đến khi thiết lập xong. Tài khoản thư mục và đăng nhập một lần do nhà cung cấp của chúng quản lý.",
+      "require_2fa_hint": "Tài khoản cục bộ chưa có đăng nhập hai bước sẽ thiết lập ngay sau lần đăng nhập bằng mật khẩu tiếp theo và không làm được gì khác trước đó.",
       "sessions_any": "Một tài khoản có thể đăng nhập cùng lúc trên bao nhiêu trình duyệt và thiết bị cũng được.",
       "sessions_up_to": "Một tài khoản có thể đăng nhập cùng lúc trên tối đa {max} trình duyệt và thiết bị.",
       "single_session": "Một phiên cho mỗi tài khoản",
@@ -10537,7 +10577,8 @@
       "tools_missing": "Chưa cài",
       "tools_ready": "Có thể build tại đây",
       "tools_system": "Đã cài trên máy chủ"
-    }
+    },
+    "inactive_docs": "Tài khoản không bị ảnh hưởng"
   },
   "settings_ui": {
     "changed": "Đã đổi, chưa lưu",
@@ -12115,6 +12156,7 @@
     "password_reset_success": "Đặt lại mật khẩu thành công",
     "password_too_short": "Mật khẩu phải có ít nhất 8 ký tự",
     "password_weak_hint": "Quá yếu để lưu. Dùng ít nhất 8 ký tự, kết hợp chữ hoa, chữ thường, số và ký hiệu.",
+    "phone": "Điện thoại",
     "pro_strategy_hint": "Không bắt buộc. Áp dụng cài đặt ứng dụng RustDesk Pro cho người dùng này. Không đổi vai trò.",
     "pro_strategy_label": "Chiến lược RustDesk Pro",
     "pro_strategy_none": "Không có",
@@ -13280,6 +13322,10 @@
     "test_title": "Thử {name}",
     "title": "Webhook",
     "url": "Địa chỉ",
-    "url_hint": "Nơi các sự kiện được gửi tới, ví dụ https://hooks.example.com/neodesk. Địa chỉ trong mạng của bạn vẫn dùng được; địa chỉ loopback và metadata đám mây bị từ chối."
+    "url_hint": "Nơi các sự kiện được gửi tới, ví dụ https://hooks.example.com/neodesk. Địa chỉ trong mạng của bạn vẫn dùng được; địa chỉ loopback và metadata đám mây bị từ chối.",
+    "event_security_raised_role_used": "Vai trò vừa nâng đã được dùng",
+    "event_security_session_sweep": "Phiên tới nhiều thiết bị trong thời gian ngắn",
+    "event_security_first_fleet_task": "Tác vụ đầu tiên trên nhiều thiết bị",
+    "event_security_audit_chain_broken": "Chuỗi băm của nhật ký kiểm tra bị đứt"
   }
 }

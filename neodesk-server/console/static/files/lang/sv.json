@@ -295,6 +295,8 @@
     "custom_role_limit": "En server kan ha högst {count} anpassade roller",
     "custom_roles_not_available": "Anpassade roller är inte tillgängliga",
     "delivery_not_found": "Leveransen hittades inte.",
+    "device_field_forbidden": "Du får inte definiera de här fälten.",
+    "device_field_values_forbidden": "Du får inte ange värden för enhetsfält.",
     "device_id_mismatch": "Enhets-ID stämmer inte",
     "domain_required": "Domän krävs",
     "enabled_must_boolean": "enabled måste vara ett booleskt värde",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "NeoPBX API-token saknar en behörighet som behövs.",
     "neopbx_forbidden_people": "Att slå upp personer kräver också behörighet att se konton.",
     "neopbx_incomplete": "Kopplingen kan bara vara på med en adress och en API-token.",
-    "neopbx_no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din med neodesk neopbx set eller via API:et.",
+    "neopbx_no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din i NeoPBX-inställningarna.",
     "neopbx_number": "Ange ett telefonnummer, till exempel +49 30 23125700.",
     "neopbx_off": "NeoPBX-kopplingen är avstängd.",
     "neopbx_query": "Ange number= i E.164 eller q= med 2 till 100 tecken.",
@@ -521,7 +523,8 @@
     "window_not_running": "Fönstret är inte aktivt",
     "you_cannot_add_one_these_people": "Du kan inte lägga till en av de här personerna",
     "you_cannot_write_person": "Du kan inte skriva till den personen",
-    "wazuh_pack_nothing_waits": "Ingen ändring av innehållspaketet väntar på att laddas i ett kluster."
+    "wazuh_pack_nothing_waits": "Ingen ändring av innehållspaketet väntar på att laddas i ett kluster.",
+    "detection_threshold_range": "{field} är inte ett heltal inom sitt intervall."
   },
   "api_tokens": {
     "access": "Åtkomst",
@@ -1340,7 +1343,8 @@
     "value_too_late": "frågade för sent",
     "value_via_console": "webbkonsolen",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisationsroll ändrad"
+    "action_org_member_role_changed": "Organisationsroll ändrad",
+    "action_security_detections_changed": "Tröskelvärden för ovanlig aktivitet ändrade"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Testar…",
     "tls_server_name": "Certifikatnamn",
     "tls_server_name_hint": "Namnet som mottagarens certifikat måste ha. Tomt: värden.",
-    "udp_note": "Med UDP går det inte att veta om ett meddelande kom fram."
+    "udp_note": "Med UDP går det inte att veta om ett meddelande kom fram.",
+    "detections_title": "Ovanlig aktivitet",
+    "detections_note": "NeoDesk meddelar administratörerna och integrationerna när något av detta händer. 0 stänger av det.",
+    "detections_role": "Ett konto använder en nyss höjd roll inom",
+    "detections_sweep": "Ett konto öppnar sessioner till",
+    "detections_sweep_minutes": "Minuter som enheterna räknas under",
+    "detections_fleet": "Ett kontos första uppgift går till minst",
+    "detections_chain": "Kontrollera granskningsloggens hashkedja varje dag",
+    "unit_minutes": "minuter",
+    "unit_devices": "enheter",
+    "unit_devices_within": "enheter inom"
   },
   "auth": {
     "account_disabled": "Det här kontot är inaktiverat. Kontakta en administratör.",
@@ -2059,9 +2073,9 @@
     "logo_image_too_large": "Bilden är för stor. Maximal storlek är {size}.",
     "logo_image_upload": "Ladda upp bild",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Fylls i när du laddar upp en fil. Du kan också ange en adress på den här servern som börjar med /, till exempel /uploads/logo.png.",
     "logo_svg_code": "SVG-kod",
-    "logo_svg_hint": "Klistra in din SVG-märkning här. Stöder fullständiga <svg>-element med banor och stilar.",
+    "logo_svg_hint": "Klistra in koden från en .svg-fil. Skript, länkar till andra adresser och inbäddade bilder är inte tillåtna.",
     "logo_text": "Logotyptext",
     "logo_text_accent": "Accenttext",
     "logo_text_accent_hint": "Sekundär text under logotypen (t.ex. produktnamn eller slagord)",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Nytt ärende nr {id}: {subject}",
       "unknown_device": "En okänd enhet",
       "workflow_alert": "Larm från arbetsflöde: {subject}",
-      "workflow_message": "Meddelande från arbetsflödet {subject}"
+      "workflow_message": "Meddelande från arbetsflödet {subject}",
+      "security_audit_chain_broken": "Granskningsloggens hashkedja är bruten",
+      "security_raised_role_used": "{subject} använde en nyss höjd roll",
+      "security_session_sweep": "{subject} öppnade sessioner till många enheter",
+      "security_first_fleet_task": "Den första uppgiften från {subject} gick till många enheter"
     },
     "notify": {
       "chat_hint": "Varje markerad kanal får ett meddelande när någon har väntat de inställda minuterna på svar, samtidigt som e-posten.",
@@ -3657,7 +3675,9 @@
     "widget_settings_title": "Widgetinställningar",
     "widget_title": "Titel",
     "widget_title_hint": "Lämna tomt för widgetens eget namn.",
-    "widget_width": "Bredd"
+    "widget_width": "Bredd",
+    "key_file_unreadable": "Servern kan inte läsa sin nyckelfil .device_vault_key. Kontrollera filen och dess behörigheter och starta om servern.",
+    "key_file_differs": "Servrarna i den här installationen har olika .device_vault_key-filer. Spara en kopia av varje fil, lägg den som öppnar dina sparade lösenord på alla servrar och starta om dem."
   },
   "dataguard": {
     "action": "Åtgärd",
@@ -4877,6 +4897,11 @@
       "todo": "Anslut igen. Om det fortsätter att misslyckas, kopiera detaljerna och skicka dem till en administratör.",
       "what": "Det gick inte att ansluta till {name}.",
       "why": "Orsaken är okänd. Detaljerna nedan visar vad den här webbläsaren såg."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} behöver en aktuell NeoDesk-app.",
+      "why": "Den här servern tillåter bara sessioner som även är skyddade mot kvantdatorer. Äldre NeoDesk-appar och RustDesk klarar inte det.",
+      "todo": "Installera den aktuella NeoDesk-appen på {name} och anslut sedan igen."
     }
   },
   "file_transfer": {
@@ -5912,7 +5937,10 @@
       "turn_off": "Länken nedan stänger av alla larmmejl till den här adressen, även de här säkerhetslarmen.",
       "turn_off_nolink": "Alla administratörskonton med en e-postadress får de här mejlen.",
       "why_admin": "Du får det här mejlet eftersom du är administratör för {server}.",
-      "why_alert": "Du får det här mejlet eftersom det här är larmadressen i e-postinställningarna."
+      "why_alert": "Du får det här mejlet eftersom det här är larmadressen i e-postinställningarna.",
+      "detections_heading": "Ovanlig aktivitet",
+      "detections_subject": "Ovanlig aktivitet på {server}",
+      "detections_lead": "Om du inte vet varför det hände, fråga personen bakom kontot och titta i granskningsloggen."
     },
     "support": {
       "button": "Starta supportsessionen",
@@ -6399,9 +6427,13 @@
     "users": "Personer"
   },
   "neopbx": {
+    "account_unknown": "Konto {id}",
     "address": "Adress",
     "address_hint": "Adressen till NeoPBX-konsolen, till exempel https://pbx.example.com.",
     "address_invalid": "Ange en adress som börjar med https:// eller http://.",
+    "call": "Ring",
+    "call_number": "Ring {number}",
+    "call_started": "Din telefon ringer. Svara för att ringa {number}.",
     "change": "Ändra",
     "change_title": "Ändra NeoPBX-kopplingen",
     "connect": "Anslut",
@@ -6410,10 +6442,14 @@
     "dismiss": "Dölj det här samtalet",
     "enabled": "Kopplingen är på",
     "enabled_hint": "Av behåller inställningarna; ingen ringer via NeoPBX eller ser inkommande samtal.",
+    "extension_add": "Lägg till ett konto",
+    "extension_invalid": "En anknytning har 1 till 15 siffror.",
+    "extension_of": "Anknytning för {name}",
+    "extensions": "Anknytningar",
     "failure": {
       "bad_answer": "Svaret från NeoPBX kunde inte läsas.",
       "forbidden": "NeoPBX API-token saknar en behörighet som behövs.",
-      "no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din med neodesk neopbx set eller via API:et.",
+      "no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din i NeoPBX-inställningarna.",
       "off": "NeoPBX-kopplingen är avstängd.",
       "refused": "NeoPBX avvisade samtalet. Kontrollera numret.",
       "server_failed": "NeoPBX misslyckades. Försök igen senare.",
@@ -6433,7 +6469,7 @@
     "online": "Online",
     "saved": "NeoPBX-kopplingen sparades.",
     "section_description": "Ett NeoPBX-telefonsystem frågar den här konsolen vem som ringer och visar personens datorer; personer här ringer via NeoPBX och ser vem som ringer dem.",
-    "sheet_description": "Skapa en API-token i NeoPBX med extension.view, account.view, call.view och call.control. Uppslagsleverantören NeoDesk i NeoPBX behöver en token från den här konsolen som endast kan läsa, med device.view och user.view.",
+    "sheet_description": "Skapa en API-token i NeoPBX med extension.view, account.view, call.view, device.view, queue.view och call.control. Uppslagsleverantören NeoDesk i NeoPBX behöver en token från den här konsolen som endast kan läsa, med device.view och user.view.",
     "state": "Status",
     "test": "Testa",
     "test_ok": "NeoPBX svarade på {ms} ms och godtar token.",
@@ -7692,7 +7728,6 @@
   },
   "recordings": {
     "add_rule": "Lägg till eller ändra en regel",
-    "add_rule_help": "En regel för samma organisation, grupp eller enhet ersätter den som finns. Lagringstiden ställs in för hela servern och för organisationer.",
     "cant_play": "Inspelningen kunde inte läsas in.",
     "cant_start": "Sessionen måste spelas in och inspelningen kan inte starta.",
     "cap": "Storleksgräns",
@@ -7804,8 +7839,8 @@
     "rule_saved": "Regeln är sparad. Den gäller sessioner som startar från och med nu.",
     "rule_scope": "För",
     "rules_default": "Utan regel: {mode}, sparas i {days} dagar.",
-    "rules_desc": "Av: ingen session spelas in. På begäran: den som ansluter får spela in. Alltid: varje session spelas in, och en session startar inte om inspelningen inte kan starta. En enhet följer sin egen regel, annars den strängaste regeln i sina grupper, annars sin organisation, annars hela servern.",
-    "rules_effect": "Gäller sessioner som startar från och med nu. ”Tillåt sessionsinspelning” avstängt i organisationens policy eller på datorn vinner fortfarande.",
+    "rules_desc": "På begäran: den som ansluter får spela in. Alltid: varje session spelas in, och en session startar inte om inspelningen inte kan starta.",
+    "rules_effect": "Gäller sessioner som startar från och med nu.",
     "rules_list": "Regler",
     "rules_title": "Vem som spelas in",
     "s3_access_key": "Åtkomstnyckel",
@@ -7853,10 +7888,11 @@
     "watch": "Titta på inspelningen",
     "watermark": "Vattenstämpel",
     "watermark_guest": "Gäst",
-    "watermark_help": "Vattenstämpel på: NeoDesk Viewer i webbläsaren visar namnet på personen som är ansluten, tiden och enhets-ID:t över bilden och i inspelningarna, och den går inte att dölja. En enhet följer sin egen regel, annars sina gruppers (på vinner), annars sin organisations, annars hela serverns. Utan regel är den av.",
+    "watermark_help": "Med vattenstämpeln på visar NeoDesk Viewer i webbläsaren personens namn, tiden och enhets-ID:t över bilden.",
     "watermark_inherit": "Vattenstämpel från den bredare regeln",
     "watermark_off": "Vattenstämpel av",
-    "watermark_on": "Vattenstämpel på"
+    "watermark_on": "Vattenstämpel på",
+    "rules_docs": "Så fungerar inspelningsregler"
   },
   "registrations": {
     "allow_again": "Tillåt igen",
@@ -9020,7 +9056,9 @@
     "more": "och {count} till",
     "rule_failed_signin": "Upprepade misslyckade inloggningar",
     "rule_join_request": "Anslutningsförfrågningar",
-    "rule_new_device": "Nya enheter"
+    "rule_new_device": "Nya enheter",
+    "rule_detection": "Ovanlig aktivitet",
+    "message_detection": "Ovanlig aktivitet ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Alla händelser",
@@ -9470,7 +9508,7 @@
       "font_upload_effect": "Teckensnittet sparas på servern så snart du väljer filen. Välj det ovan för att använda det.",
       "font_use_default": "Använd systemteckensnitt",
       "identity": "Namn och logotyp",
-      "image_url_help": "Fylls i när du laddar upp eller väljer en bild. Du kan också ange en adress på den här servern som börjar med /, till exempel /uploads/wallpaper.jpg. Bilder från andra webbplatser laddas inte.",
+      "image_url_help": "Fylls i när du laddar upp eller väljer en bild. Du kan också ange en adress på den här servern som börjar med /, till exempel /uploads/wallpaper.jpg.",
       "import_effect": "Import ersätter det nuvarande utseendet för alla direkt.",
       "library_delete_confirm": "{name} tas bort från den här servern. Det går inte att ångra.",
       "library_delete_title": "Ta bort den här bilden?",
@@ -9637,7 +9675,7 @@
       "warning_plain": "Den här säkerhetskopian innehåller hemligheter. Förvara den säkert och dela den aldrig."
     },
     "brand": {
-      "accent_help": "Knappar, länkar och markeringar i konsolen, e-posten och NeoDesk Desktop och NeoDesk Companion. Tomt använder NeoDesks färger. Fler färger finns på fliken Utseende.",
+      "accent_help": "Knappar, länkar och markeringar i konsolen, e-posten och NeoDesk Desktop och NeoDesk Companion. Tomt använder NeoDesks färger.",
       "client_accent_differs": "NeoDesk Desktop och NeoDesk Companion använder fortfarande {color} tills du sparar en accentfärg här.",
       "client_name_differs": "NeoDesk Desktop och NeoDesk Companion visar fortfarande \"{name}\" tills du sparar ett namn här.",
       "client_preview": "Förhandsvisning av klientappen",
@@ -9920,7 +9958,7 @@
     "inactive_days": "Dagar utan inloggning",
     "inactive_days_hint": "Från {min} till {max} dagar.",
     "inactive_days_invalid": "Ange ett heltal dagar från {min} till {max}.",
-    "inactive_hint": "Ett konto som inte har loggat in under antalet dagar nedan inaktiveras. Personen får ett mejl {notice} dagar innan. Konton som behålls i Redigera användare, öppna inbjudningar, pro-konton och den sista superadministratören lämnas orörda.",
+    "inactive_hint": "Ett konto som inte har loggat in under antalet dagar nedan inaktiveras. Personen får ett mejl {notice} dagar innan.",
     "inactive_label": "Inaktivera konton som inte loggar in",
     "joining": {
       "approval_title": "Godkänna en enhet",
@@ -9939,7 +9977,7 @@
       "col_seen": "Senast sedd",
       "col_version": "Nyckelutbyte",
       "effect": "Gäller nästa anslutning. Öppna sessioner finns kvar.",
-      "min_help": "Appar som bara känner till äldre versioner kan inte ansluta till den här servern, och webbläsaren och NeoDesk-apparna nekar sessioner med dem.",
+      "min_help": "Webbläsaren och NeoDesk-apparna nekar sessioner med appar som bara känner till äldre versioner. Servern avvisar sådana appar på sin krypterade anslutning, men inte på en utan kryptering.",
       "min_label": "Äldsta tillåtna version",
       "note": "Det äldsta sättet att sätta upp en sessions kryptering som appar fortfarande får använda. Från version 1 har varje riktning i en session sin egen nyckel.",
       "old_count": "Enheter som senast anslöt med en version äldre än {version}: {count}.",
@@ -9948,7 +9986,9 @@
       "v0_desc": "Även appar från före version 1, till exempel NeoDesk Desktop 1.6.0-rc.3 och RustDesk före 1.5.0.",
       "v0_title": "Version 0, alla appar",
       "v1_desc": "En nyckel för varje riktning i en session. Aktuella NeoDesk-appar och RustDesk 1.5.0 och senare har den.",
-      "version_title": "Version {version}"
+      "version_title": "Version {version}",
+      "v2_desc": "Skyddar även inspelade sessioner mot framtida kvantdatorer. Kräver NeoDesk Desktop {desktop} eller NeoDesk Companion {companion}, eller nyare. RustDesk har det inte.",
+      "v2_back": "Innan du går tillbaka till en äldre serverversion ställer du in version 1 här och väntar tills dina datorer har hört av sig. Annars nekar de den äldre serverns sessioner."
     },
     "language": "Språk",
     "ldap": {
@@ -10167,7 +10207,7 @@
       "updates_desc": "Sök efter en nyare version av NeoDesk och installera den."
     },
     "passkey_roles": "Roller som måste använda nyckel",
-    "passkey_roles_hint": "Konton med dessa roller loggar in med nyckel eller säkerhetsnyckel, som nätfiskesidor inte kan använda; koden från autentiseringsappen räknas inte längre för dem. Utan en lägger de till en vid nästa inloggning. Konton med enkel inloggning följer leverantörens regler.",
+    "passkey_roles_hint": "Dessa konton loggar in med nyckel eller säkerhetsnyckel; koden från autentiseringsappen räknas inte längre. Utan en lägger de till en vid nästa inloggning.",
     "passkey_roles_invalid": "Välj roller i listan.",
     "passkey_roles_none": "Inga",
     "passkey_signin": "Inloggning med bara nyckel",
@@ -10380,7 +10420,7 @@
       "recovery_renewed": "Nya återställningskoder. De gamla fungerar inte längre.",
       "recovery_saved": "Jag har sparat koderna",
       "require_2fa": "Kräv tvåstegsinloggning",
-      "require_2fa_hint": "Ett lokalt konto utan tvåstegsinloggning konfigurerar det direkt efter nästa inloggning med lösenord och kan inte göra något annat innan dess; NeoDesk Desktop och API:et avvisar det tills dess. Katalog- och enkel inloggning-konton lämnas åt sin leverantör.",
+      "require_2fa_hint": "Ett lokalt konto utan tvåstegsinloggning konfigurerar det direkt efter nästa inloggning med lösenord och kan inte göra något annat innan dess.",
       "sessions_any": "Ett konto kan vara inloggat i hur många webbläsare och enheter som helst samtidigt.",
       "sessions_up_to": "Ett konto kan vara inloggat i upp till {max} webbläsare och enheter samtidigt.",
       "single_session": "En session per konto",
@@ -10537,7 +10577,8 @@
       "tools_missing": "Inte installerade",
       "tools_ready": "Kan byggas här",
       "tools_system": "Installerade på servern"
-    }
+    },
+    "inactive_docs": "Konton som lämnas orörda"
   },
   "settings_ui": {
     "changed": "Ändrat, inte sparat",
@@ -12115,6 +12156,7 @@
     "password_reset_success": "Lösenordsåterställning lyckades",
     "password_too_short": "Lösenordet måste vara minst 8 tecken",
     "password_weak_hint": "För svagt för att sparas. Använd minst 8 tecken och blanda stora och små bokstäver, siffror och symboler.",
+    "phone": "Telefon",
     "pro_strategy_hint": "Valfritt. Tillämpar RustDesk Pro-klientinställningar på den här användaren. Rollen ändras inte.",
     "pro_strategy_label": "RustDesk Pro-strategi",
     "pro_strategy_none": "Ingen",
@@ -13280,6 +13322,10 @@
     "test_title": "Test av {name}",
     "title": "Webhooks",
     "url": "Adress",
-    "url_hint": "Dit händelserna skickas, till exempel https://hooks.example.com/neodesk. Adresser i ditt nätverk fungerar; loopback- och molnmetadataadresser nekas."
+    "url_hint": "Dit händelserna skickas, till exempel https://hooks.example.com/neodesk. Adresser i ditt nätverk fungerar; loopback- och molnmetadataadresser nekas.",
+    "event_security_raised_role_used": "Nyss höjd roll använd",
+    "event_security_session_sweep": "Sessioner till många enheter på kort tid",
+    "event_security_first_fleet_task": "Första uppgiften på många enheter",
+    "event_security_audit_chain_broken": "Granskningsloggens hashkedja är bruten"
   }
 }

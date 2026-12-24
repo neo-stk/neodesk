@@ -73,6 +73,15 @@ func (s *Service) FromBus(ctx context.Context, ev events.Event) {
 	}
 }
 
+// reportedTime is when a device's report says it happened, for one the app held
+// back (clientaudit), else at.
+func reportedTime(d map[string]string, at httpx.Time) httpx.Time {
+	if t, err := time.Parse(time.RFC3339, d["occurred_at"]); err == nil {
+		return httpx.TimeOf(t)
+	}
+	return at
+}
+
 // translate makes an integrations event of a bus event; false for the
 // events integrations don't take.
 func (s *Service) translate(ctx context.Context, ev events.Event) (Event, bool) {
@@ -119,6 +128,7 @@ func (s *Service) translate(ctx context.Context, ev events.Event) (Event, bool) 
 		s.PokeSessions()
 		return out, false
 	case events.EventFileTransfer:
+		out.OccurredAt = reportedTime(d, out.OccurredAt)
 		// what the device says: its address is one the device named, the
 		// count and size only when the report gives them
 		out.Type, out.Device, out.Link = SessionFileTransfer, device(d["host_id"]), DeviceLink(d["host_id"])
@@ -128,6 +138,7 @@ func (s *Service) translate(ctx context.Context, ev events.Event) (Event, bool) 
 		setNumber(data, "size_bytes", d["size"])
 		out.Data = data
 	case events.EventSessionAlarm:
+		out.OccurredAt = reportedTime(d, out.OccurredAt)
 		out.Type, out.Device, out.Link = SessionAlarm, device(d["host_id"]), DeviceLink(d["host_id"])
 		out.Subject = d["alarm"]
 		out.Data = map[string]any{"alarm": d["alarm"], "from_id": d["peer_id"], "from_ip": d["ip"], "details": d["details"],
@@ -148,6 +159,15 @@ func (s *Service) translate(ctx context.Context, ev events.Event) (Event, bool) 
 			"started_by": d["started_by"], "script_sha256": d["script_sha256"]}
 		setNumber(data, "device_count", d["device_count"])
 		setNumber(data, "skipped_count", d["skipped_count"])
+		// The account that started it by its id: a name can change hands.
+		// A schedule's run names its owner and is started by nobody
+		if id := s.accountID(ctx, d["started_by"]); id != 0 {
+			data["started_by_id"] = id
+		}
+		if s.o.OnFleetTask != nil {
+			devices, _ := data["device_count"].(int64)
+			s.o.OnFleetTask(ctx, d["started_by"], d["task_id"], d["task"], devices)
+		}
 		out.Data = data
 		out.Key = "fleet.task_started:" + d["task_id"] + ":" + d["batch"]
 		return out, true

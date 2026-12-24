@@ -1198,7 +1198,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"modified_at": s.clientBrandingModifiedAt()})
 		return
 	}
-	var responsePublicKey *[32]byte
+	var reply *telemetryReply
 	var verifiedDeviceKey []byte
 	envelopeVerified := false
 	if len(body.NeoDeskEnvelope) > 0 {
@@ -1208,7 +1208,11 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		if err != nil {
 			sealedRejections.rejected("NeoDesk heartbeat", deviceID, err)
-			writeJSON(w, http.StatusOK, map[string]any{"modified_at": s.clientBrandingModifiedAt()})
+			answer := map[string]any{"modified_at": s.clientBrandingModifiedAt()}
+			if errors.Is(err, errTelemetryKeyUnknown) {
+				answer[telemetryKeyUnknownField] = true
+			}
+			writeJSON(w, http.StatusOK, answer)
 			return
 		}
 		var inner clientHeartbeatRequest
@@ -1225,21 +1229,20 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body = inner
-		responsePublicKey = opened.ResponsePublicKey
+		reply = opened.Reply
 		verifiedDeviceKey = opened.DevicePublicKey
 		envelopeVerified = true
 		if body.CompanionUpdateCheck {
 			s.answerCompanionUpdateCheck(w, r, deviceID, body, opened)
 			return
 		}
-		s.rememberSecureClientKey(deviceID, responsePublicKey)
 		// A paused computer reports only that, and gets no commands
 		if body.Paused {
 			s.markPeerPaused(deviceID, clientIP)
 			paused := map[string]any{"modified_at": s.clientBrandingModifiedAt()}
 			// A sealed answer to a device that takes the response state
 			// carries it, paused or not (docs/device-response.md 5)
-			if responsePublicKey != nil {
+			if reply != nil {
 				state, err := s.responseStateWire(deviceID, verifiedDeviceKey)
 				if err != nil {
 					log.Printf("[response] state of %s: %v", deviceID, err)
@@ -1250,7 +1253,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 					paused["response_state"] = state
 				}
 			}
-			s.writeHeartbeatResponse(w, deviceID, paused, responsePublicKey, verifiedDeviceKey)
+			s.writeHeartbeatResponse(w, deviceID, paused, reply, verifiedDeviceKey)
 			return
 		}
 		s.rememberVerifiedIdentity(deviceID, body)
@@ -1337,7 +1340,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// Commands carry their arguments: they are fetched only for an answer
 	// that is sealed to the response key the device signed, and stay
 	// queued otherwise
-	if envelopeVerified && responsePublicKey != nil {
+	if envelopeVerified && reply != nil {
 		if commands := s.telemetryCommandsForDevice(deviceID); len(commands) > 0 {
 			resp["telemetry_commands"] = commands
 		}
@@ -1382,12 +1385,22 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		strategyOptions[key] = value
 	}
 	withheld := s.withholdClientStrategy(deviceID, body, peer.DeviceType, envelopeVerified)
-	if (body.ModifiedAt != serverModifiedAt || len(strategyOptions) > 0) && !withheld {
-		branding := s.loadBrandingConfig()
+	branding := s.loadBrandingConfig()
+	var dropped []string
+	if stockHeartbeat(body) && !withheld {
+		var modifiedAt int64
+		if dropped, modifiedAt = s.droppedStrategyOptions(deviceID, body.ModifiedAt, strategyOptions, branding.Profiles.RustDesk.ConfigOptions); len(dropped) > 0 {
+			resp["modified_at"] = modifiedAt
+		}
+	}
+	if (body.ModifiedAt != serverModifiedAt || len(strategyOptions) > 0 || len(dropped) > 0) && !withheld {
 		opts := mergeRustDeskStrategyOptions(
 			branding.Profiles.RustDesk.ConfigOptions,
 			strategyOptions,
 		)
+		for _, option := range dropped {
+			opts[option] = ""
+		}
 		if len(opts) > 0 {
 			resp["strategy"] = map[string]any{
 				"config_options": opts,
@@ -1401,7 +1414,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 
 	// An installed Companion learns of its update in the sealed answer
 	// to its verified heartbeat
-	if envelopeVerified && responsePublicKey != nil {
+	if envelopeVerified && reply != nil {
 		if update := s.companionUpdate(r.Context(), deviceID, verifiedDeviceKey, body); update != nil {
 			resp["companion_update"] = update
 		}
@@ -1409,7 +1422,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 
 	// connection_mode_command and access_policy are added only inside the
 	// sealed envelope.
-	s.writeHeartbeatResponse(w, deviceID, resp, responsePublicKey, verifiedDeviceKey)
+	s.writeHeartbeatResponse(w, deviceID, resp, reply, verifiedDeviceKey)
 }
 
 const maxStrategyPermissionKeyLength = 64

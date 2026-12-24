@@ -289,6 +289,8 @@
     "custom_role_limit": "一个服务器最多可有 {count} 个自定义角色",
     "custom_roles_not_available": "自定义角色不可用",
     "delivery_not_found": "未找到投递记录。",
+    "device_field_forbidden": "你无权定义这些字段。",
+    "device_field_values_forbidden": "你无权设置设备字段的值。",
     "device_id_mismatch": "设备 ID 不匹配",
     "domain_required": "需要域名",
     "enabled_must_boolean": "enabled 必须是布尔值",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "NeoPBX 的 API 令牌缺少所需的权限。",
     "neopbx_forbidden_people": "查询人员还需要查看账号的权限。",
     "neopbx_incomplete": "只有在有地址和 API 令牌时才能开启链接。",
-    "neopbx_no_extension": "NeoPBX 没有你账号的分机。请管理员用 neodesk neopbx set 或 API 设置。",
+    "neopbx_no_extension": "NeoPBX 没有你账号的分机。请管理员在 NeoPBX 设置中添加。",
     "neopbx_number": "请输入电话号码，例如 +49 30 23125700。",
     "neopbx_off": "NeoPBX 链接已关闭。",
     "neopbx_query": "请提供 E.164 格式的 number= 或 2 到 100 个字符的 q=。",
@@ -515,7 +517,8 @@
     "window_not_running": "该窗口未在运行",
     "you_cannot_add_one_these_people": "你无法添加其中的某个人",
     "you_cannot_write_person": "你无法给该用户发消息",
-    "wazuh_pack_nothing_waits": "没有内容包更改等待在集群上加载。"
+    "wazuh_pack_nothing_waits": "没有内容包更改等待在集群上加载。",
+    "detection_threshold_range": "{field} 不是允许范围内的整数。"
   },
   "api_tokens": {
     "access": "访问",
@@ -1334,7 +1337,8 @@
     "value_too_late": "询问太晚",
     "value_via_console": "网页控制台",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "组织角色已更改"
+    "action_org_member_role_changed": "组织角色已更改",
+    "action_security_detections_changed": "异常活动阈值已更改"
   },
   "auditforward": {
     "action_failed": "操作失败：{reason}",
@@ -1491,7 +1495,17 @@
     "testing": "正在测试…",
     "tls_server_name": "证书名称",
     "tls_server_name_hint": "接收方证书中必须包含的名称。留空则使用主机。",
-    "udp_note": "UDP 无法判断消息是否送达。"
+    "udp_note": "UDP 无法判断消息是否送达。",
+    "detections_title": "异常活动",
+    "detections_note": "发生以下任一情况时，NeoDesk 会通知管理员和集成。设为 0 即关闭。",
+    "detections_role": "账户在角色提升后多久内使用新权限",
+    "detections_sweep": "账户打开会话的设备数",
+    "detections_sweep_minutes": "统计设备的分钟数",
+    "detections_fleet": "账户的首个任务至少发往",
+    "detections_chain": "每天检查审计日志的哈希链",
+    "unit_minutes": "分钟",
+    "unit_devices": "台设备",
+    "unit_devices_within": "台，时间："
   },
   "auth": {
     "account_disabled": "此账户已停用。请联系管理员。",
@@ -2053,9 +2067,9 @@
     "logo_image_too_large": "图片过大。最大允许 {size}。",
     "logo_image_upload": "上传图片",
     "logo_image_url": "图片路径 / URL",
-    "logo_image_url_hint": "上传文件时自动填充，或手动输入 URL / 路径。",
+    "logo_image_url_hint": "上传文件时自动填写。也可以输入此服务器上以 / 开头的地址，例如 /uploads/logo.png。",
     "logo_svg_code": "SVG 代码",
-    "logo_svg_hint": "在此粘贴您的 SVG 标记。支持包含路径和样式的完整 <svg> 元素。",
+    "logo_svg_hint": "粘贴 .svg 文件的代码。不允许包含脚本、指向其他地址的链接和嵌入的图片。",
     "logo_text": "标志文字",
     "logo_text_accent": "强调文字",
     "logo_text_accent_hint": "标志下方的文字（例如产品名称或标语）",
@@ -2296,7 +2310,11 @@
       "ticket_created": "新工单 #{id}：{subject}",
       "unknown_device": "未知设备",
       "workflow_alert": "工作流警报：{subject}",
-      "workflow_message": "来自工作流 {subject} 的消息"
+      "workflow_message": "来自工作流 {subject} 的消息",
+      "security_audit_chain_broken": "审计日志的哈希链已断裂",
+      "security_raised_role_used": "{subject} 使用了刚提升的角色",
+      "security_session_sweep": "{subject} 打开了到大量设备的会话",
+      "security_first_fleet_task": "{subject} 的首个任务发往了大量设备"
     },
     "notify": {
       "chat_hint": "有人等待回复达到设定的分钟数时，每个勾选的渠道会与邮件同时收到一条消息。",
@@ -3651,7 +3669,9 @@
     "widget_settings_title": "小组件设置",
     "widget_title": "标题",
     "widget_title_hint": "留空则使用小组件自己的名称。",
-    "widget_width": "宽度"
+    "widget_width": "宽度",
+    "key_file_unreadable": "服务器无法读取密钥文件 .device_vault_key。请检查该文件及其权限，然后重启服务器。",
+    "key_file_differs": "此安装的各服务器使用了不同的 .device_vault_key 文件。请保留每个文件的副本，然后将能打开已保存密码的那个文件放到所有服务器上并重启它们。"
   },
   "dataguard": {
     "action": "操作",
@@ -4871,6 +4891,11 @@
       "todo": "请重新连接。如果仍然失败，请复制详细信息并发送给管理员。",
       "what": "无法连接到 {name}。",
       "why": "原因未知。下面的详细信息显示了此浏览器看到的情况。"
+    },
+    "device_needs_neodesk": {
+      "what": "{name} 需要当前的 NeoDesk 应用。",
+      "why": "此服务器只允许同时能防范量子计算机的会话。较旧的 NeoDesk 应用和 RustDesk 做不到。",
+      "todo": "在 {name} 上安装当前的 NeoDesk 应用，然后重新连接。"
     }
   },
   "file_transfer": {
@@ -5906,7 +5931,10 @@
       "turn_off": "下面的链接会关闭发往这个地址的所有警报邮件，包括这些安全警报。",
       "turn_off_nolink": "每个设有电子邮件地址的管理员账户都会收到这些邮件。",
       "why_admin": "您收到这封邮件，是因为您是 {server} 的管理员。",
-      "why_alert": "您收到这封邮件，是因为这是邮件设置中的警报地址。"
+      "why_alert": "您收到这封邮件，是因为这是邮件设置中的警报地址。",
+      "detections_heading": "异常活动",
+      "detections_subject": "{server} 上的异常活动",
+      "detections_lead": "如果您不清楚原因，请询问账户所有者并查看审计日志。"
     },
     "support": {
       "button": "开始协助会话",
@@ -6393,9 +6421,13 @@
     "users": "人员"
   },
   "neopbx": {
+    "account_unknown": "账号 {id}",
     "address": "地址",
     "address_hint": "NeoPBX 控制台的地址，例如 https://pbx.example.com。",
     "address_invalid": "请输入以 https:// 或 http:// 开头的地址。",
+    "call": "呼叫",
+    "call_number": "呼叫 {number}",
+    "call_started": "你的电话正在响铃。接听后将呼叫 {number}。",
     "change": "更改",
     "change_title": "更改 NeoPBX 链接",
     "connect": "连接",
@@ -6404,10 +6436,14 @@
     "dismiss": "隐藏此来电",
     "enabled": "链接已开启",
     "enabled_hint": "关闭后会保留设置；没有人能通过 NeoPBX 拨号或看到来电。",
+    "extension_add": "添加账号",
+    "extension_invalid": "分机号为 1 至 15 位数字。",
+    "extension_of": "{name} 的分机",
+    "extensions": "分机",
     "failure": {
       "bad_answer": "无法读取 NeoPBX 的响应。",
       "forbidden": "NeoPBX 的 API 令牌缺少所需的权限。",
-      "no_extension": "NeoPBX 没有你账号的分机。请管理员用 neodesk neopbx set 或 API 设置。",
+      "no_extension": "NeoPBX 没有你账号的分机。请管理员在 NeoPBX 设置中添加。",
       "off": "NeoPBX 链接已关闭。",
       "refused": "NeoPBX 拒绝了此通话。请检查号码。",
       "server_failed": "NeoPBX 出错。请稍后再试。",
@@ -6427,7 +6463,7 @@
     "online": "在线",
     "saved": "已保存 NeoPBX 链接。",
     "section_description": "NeoPBX 电话系统会向此控制台查询来电者并显示其电脑；这里的人员通过 NeoPBX 拨号，并能看到谁来电。",
-    "sheet_description": "请在 NeoPBX 创建具有 extension.view、account.view、call.view 和 call.control 的 API 令牌。NeoPBX 的查询提供方 NeoDesk 需要此控制台只读且具有 device.view 和 user.view 的令牌。",
+    "sheet_description": "请在 NeoPBX 创建具有 extension.view、account.view、call.view、device.view、queue.view 和 call.control 的 API 令牌。NeoPBX 的查询提供方 NeoDesk 需要此控制台只读且具有 device.view 和 user.view 的令牌。",
     "state": "状态",
     "test": "测试",
     "test_ok": "NeoPBX 在 {ms} 毫秒内响应并接受令牌。",
@@ -7686,7 +7722,6 @@
   },
   "recordings": {
     "add_rule": "添加或更改规则",
-    "add_rule_help": "同一组织、组或设备的规则会替换现有规则。保留期限针对整个服务器和组织设置。",
     "cant_play": "无法加载此录制。",
     "cant_start": "此会话必须录制，但录制无法开始。",
     "cap": "大小上限",
@@ -7798,8 +7833,8 @@
     "rule_saved": "规则已保存。它适用于从现在开始的会话。",
     "rule_scope": "对象",
     "rules_default": "无规则时：{mode}，保留 {days} 天。",
-    "rules_desc": "关闭：不录制任何会话。按需：连接的人可以录制。始终：录制每个会话，录制无法开始时会话不会开始。设备遵循自己的规则，否则遵循其组中最严格的规则，否则遵循其组织的规则，否则遵循整个服务器的规则。",
-    "rules_effect": "适用于从现在开始的会话。组织策略或计算机上关闭“允许录制会话”时仍以其为准。",
+    "rules_desc": "按需：连接的人可以录制。始终：录制每个会话，录制无法开始时会话不会开始。",
+    "rules_effect": "适用于从现在开始的会话。",
     "rules_list": "规则",
     "rules_title": "录制对象",
     "s3_access_key": "访问密钥",
@@ -7847,10 +7882,11 @@
     "watch": "观看录制",
     "watermark": "水印",
     "watermark_guest": "访客",
-    "watermark_help": "水印开启：浏览器中的 NeoDesk Viewer 会在画面上和录像中显示连接者的名称、时间和设备 ID，且无法隐藏。设备遵循自己的规则，否则遵循其分组（开启优先），否则遵循其组织，否则遵循整个服务器。没有规则时为关闭。",
+    "watermark_help": "开启水印后，浏览器中的 NeoDesk Viewer 会在画面上显示连接者的名称、时间和设备 ID。",
     "watermark_inherit": "水印沿用上级规则",
     "watermark_off": "水印关闭",
-    "watermark_on": "水印开启"
+    "watermark_on": "水印开启",
+    "rules_docs": "录制规则如何生效"
   },
   "registrations": {
     "allow_again": "重新允许",
@@ -9014,7 +9050,9 @@
     "more": "以及另外 {count} 项",
     "rule_failed_signin": "多次登录失败",
     "rule_join_request": "加入请求",
-    "rule_new_device": "新设备"
+    "rule_new_device": "新设备",
+    "rule_detection": "异常活动",
+    "message_detection": "异常活动 ({count}): {list}"
   },
   "security_audit": {
     "all_events": "全部事件",
@@ -9464,7 +9502,7 @@
       "font_upload_effect": "选择文件后，字体会立即存储在服务器上。在上方选择即可使用。",
       "font_use_default": "使用系统字体",
       "identity": "名称与标志",
-      "image_url_help": "上传或选择图片时自动填写。也可以输入此服务器上以 / 开头的地址，例如 /uploads/wallpaper.jpg。其他网站的图片无法加载。",
+      "image_url_help": "上传或选择图片时自动填写。也可以输入此服务器上以 / 开头的地址，例如 /uploads/wallpaper.jpg。",
       "import_effect": "导入会立即为所有人替换当前外观。",
       "library_delete_confirm": "{name} 将从此服务器删除，无法撤销。",
       "library_delete_title": "要删除这张图片吗？",
@@ -9631,7 +9669,7 @@
       "warning_plain": "此备份包含机密。请妥善保管，切勿分享。"
     },
     "brand": {
-      "accent_help": "控制台、邮件、NeoDesk Desktop 和 NeoDesk Companion 中的按钮、链接和突出显示。留空则使用 NeoDesk 的颜色。更多颜色在“外观”标签页中。",
+      "accent_help": "控制台、邮件、NeoDesk Desktop 和 NeoDesk Companion 中的按钮、链接和突出显示。留空则使用 NeoDesk 的颜色。",
       "client_accent_differs": "在此保存强调色之前，NeoDesk Desktop 和 NeoDesk Companion 仍会使用 {color}。",
       "client_name_differs": "在此保存名称之前，NeoDesk Desktop 和 NeoDesk Companion 仍会显示“{name}”。",
       "client_preview": "客户端应用预览",
@@ -9914,7 +9952,7 @@
     "inactive_days": "未登录天数",
     "inactive_days_hint": "{min} 到 {max} 天。",
     "inactive_days_invalid": "请输入 {min} 到 {max} 之间的整数天数。",
-    "inactive_hint": "在下方天数内未登录的账户会被停用。当事人会在 {notice} 天前收到邮件。在“编辑用户”中设为保留的账户、未使用的邀请、Pro 账户以及最后一位超级管理员不受影响。",
+    "inactive_hint": "在下方天数内未登录的账户会被停用。当事人会在 {notice} 天前收到邮件。",
     "inactive_label": "停用不登录的账户",
     "joining": {
       "approval_title": "批准设备",
@@ -9933,7 +9971,7 @@
       "col_seen": "最后出现",
       "col_version": "密钥交换",
       "effect": "对下一次连接生效。已打开的会话保持不变。",
-      "min_help": "只支持旧版本的应用无法连接到此服务器，浏览器和 NeoDesk 应用也会拒绝与它们的会话。",
+      "min_help": "浏览器和 NeoDesk 应用会拒绝与只支持旧版本的应用的会话。服务器在加密连接上会拒绝此类应用，但在未加密的连接上不会。",
       "min_label": "允许的最旧版本",
       "note": "应用仍可使用的最旧的会话加密建立方式。从版本 1 起，会话的每个方向都有自己的密钥。",
       "old_count": "上次连接时使用的版本低于 {version} 的设备：{count}。",
@@ -9942,7 +9980,9 @@
       "v0_desc": "也包括版本 1 之前的应用，例如 NeoDesk Desktop 1.6.0-rc.3 和 1.5.0 之前的 RustDesk。",
       "v0_title": "版本 0，所有应用",
       "v1_desc": "会话的每个方向各用一个密钥。当前的 NeoDesk 应用和 RustDesk 1.5.0 及更新版本支持。",
-      "version_title": "版本 {version}"
+      "version_title": "版本 {version}",
+      "v2_desc": "还能保护被录下的会话免受未来量子计算机的威胁。需要 NeoDesk Desktop {desktop} 或 NeoDesk Companion {companion} 或更高版本。RustDesk 不支持。",
+      "v2_back": "在退回较旧的服务器版本之前，请将此项设为版本 1，并等待您的计算机完成上报。否则它们会拒绝旧服务器的会话。"
     },
     "language": "语言",
     "ldap": {
@@ -10161,7 +10201,7 @@
       "updates_desc": "检查是否有更新的 NeoDesk 版本并安装。"
     },
     "passkey_roles": "必须使用通行密钥的角色",
-    "passkey_roles_hint": "这些角色的账户须使用钓鱼网站无法利用的通行密钥或安全密钥登录，验证器应用的验证码对其不再有效。尚未拥有的账户会在下次登录时添加一个。单点登录账户遵循提供方的规则。",
+    "passkey_roles_hint": "这些账户使用通行密钥或安全密钥登录，验证器应用的验证码不再有效。尚未拥有的账户会在下次登录时添加一个。",
     "passkey_roles_invalid": "请从列表中选择角色。",
     "passkey_roles_none": "无",
     "passkey_signin": "仅用通行密钥登录",
@@ -10374,7 +10414,7 @@
       "recovery_renewed": "新的恢复代码。旧代码已失效。",
       "recovery_saved": "我已保存这些代码",
       "require_2fa": "要求两步登录",
-      "require_2fa_hint": "没有两步登录的本地账户会在下次用密码登录后立即设置，在此之前不能做其他操作；NeoDesk Desktop 和 API 在设置完成前会拒绝它。目录和单点登录账户交由其提供方管理。",
+      "require_2fa_hint": "没有两步登录的本地账户会在下次用密码登录后立即设置，在此之前不能做其他操作。",
       "sessions_any": "一个账户可同时在任意数量的浏览器和设备上登录。",
       "sessions_up_to": "一个账户最多可同时在 {max} 个浏览器和设备上登录。",
       "single_session": "每个账户一个会话",
@@ -10531,7 +10571,8 @@
       "tools_missing": "未安装",
       "tools_ready": "可在此构建",
       "tools_system": "已安装在服务器上"
-    }
+    },
+    "inactive_docs": "不受影响的账户"
   },
   "settings_ui": {
     "changed": "已更改，未保存",
@@ -12109,6 +12150,7 @@
     "password_reset_success": "密码重置成功",
     "password_too_short": "密码至少需要 8 个字符",
     "password_weak_hint": "强度太弱，无法保存。请使用至少 8 个字符，并混合大小写字母、数字和符号。",
+    "phone": "电话",
     "pro_strategy_hint": "可选。将 RustDesk Pro 客户端设置应用到此用户，不会更改角色。",
     "pro_strategy_label": "RustDesk Pro 策略",
     "pro_strategy_none": "无",
@@ -13274,6 +13316,10 @@
     "test_title": "{name} 的测试",
     "title": "Webhook",
     "url": "地址",
-    "url_hint": "事件的发送地址。可以使用您网络中的地址，但环回地址和云元数据地址会被拒绝。示例：https://hooks.example.com/neodesk"
+    "url_hint": "事件的发送地址。可以使用您网络中的地址，但环回地址和云元数据地址会被拒绝。示例：https://hooks.example.com/neodesk",
+    "event_security_raised_role_used": "使用了刚提升的角色",
+    "event_security_session_sweep": "短时间内连接大量设备",
+    "event_security_first_fleet_task": "首个任务发往大量设备",
+    "event_security_audit_chain_broken": "审计日志的哈希链已断裂"
   }
 }

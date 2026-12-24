@@ -199,7 +199,7 @@
 					{#if form.values.grant === 'pick'}
 						<p class="form-hint">{t('api_tokens.permissions_hint')}</p>
 						<div class="perm-actions">
-							<Button size="sm" onclick={() => pickAll(true)}>{t('api_tokens.pick_all')}</Button>
+							<Button flush size="sm" onclick={() => pickAll(true)}>{t('api_tokens.pick_all')}</Button>
 							<Button size="sm" onclick={() => pickAll(false)}>{t('api_tokens.pick_none')}</Button>
 						</div>
 						{#if allPicked}

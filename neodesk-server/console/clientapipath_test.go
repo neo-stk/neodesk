@@ -61,18 +61,25 @@ func TestClientAPIPathOnTheConsolePort(t *testing.T) {
 	}
 }
 
-// TestClientAPIPathWithoutClientAPI: with API_ENABLED off there is no
-// client API, and /client-api is an ordinary console path.
-func TestClientAPIPathWithoutClientAPI(t *testing.T) {
+// TestClientAPIPathWithoutThePort: as in Docker (API_ENABLED=false), where
+// the server's API has the client API port, the path still answers and the
+// console opens no port for it.
+func TestClientAPIPathWithoutThePort(t *testing.T) {
 	seen := make(chan string, 1)
 	w := newWorld(t, setup{
 		listener:  http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { seen <- r.URL.Path }),
-		configure: func(cfg *config.Config) { cfg.APIEnabled = false },
+		configure: func(cfg *config.Config) { cfg.APIEnabled, cfg.ClientAPIProxy = false, true },
 	})
-	w.s.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/client-api/api/health", nil))
+	w.s.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/client-api/api/login-options", nil))
 	select {
 	case got := <-seen:
-		t.Errorf("the request reached the API as %q", got)
+		if got != "/api/login-options" {
+			t.Errorf("the request reached the API as %q", got)
+		}
 	default:
+		t.Error("the request did not reach the API")
+	}
+	if w.s.ClientAPI() != nil {
+		t.Error("the console has a client API port with API_ENABLED off")
 	}
 }

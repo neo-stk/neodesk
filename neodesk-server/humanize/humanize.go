@@ -23,8 +23,9 @@ import (
 
 // Prefs are a reader's settings as the account profile stores them.
 type Prefs struct {
-	// Language is the console language ("de", "pt", "zh-TW"). It decides
-	// the Formats locale only when Formats is Automatic.
+	// Language is the console language ("de", "pt", "zh-TW"). Durations are
+	// written in it, and it decides the Formats locale when Formats is
+	// Automatic. Empty means the language of the Formats locale.
 	Language string
 	// Formats is "auto" (or empty) or a BCP 47 tag from locales.json.
 	Formats string
@@ -41,7 +42,8 @@ type Prefs struct {
 // New or System.
 type Reader struct {
 	loc   *localeData
-	cycle string // "auto", "h12", "h23"
+	words *localeData // for the words of durations
+	cycle string      // "auto", "h12", "h23"
 	zone  *time.Location
 }
 
@@ -50,6 +52,7 @@ type Reader struct {
 // with a region, else the default region of the language (en is en-GB).
 func New(p Prefs) Reader {
 	r := Reader{loc: locales[ResolveFormats(p.Language, p.Formats, p.AcceptLanguage)], cycle: "auto", zone: p.Zone}
+	r.words = wordsLocale(p.Language, r.loc)
 	switch p.Clock {
 	case "12h":
 		r.cycle = "h12"
@@ -60,6 +63,21 @@ func New(p Prefs) Reader {
 		r.zone = time.UTC
 	}
 	return r
+}
+
+// wordsLocale is the locale of durations: the Formats locale when it
+// speaks the console language, else that language's default. So an English
+// text with German formats says "2 hrs", never "2 Std.", as the console
+// does (textLocale in the UI kit's i18n/format.ts).
+func wordsLocale(language string, formats *localeData) *localeData {
+	lang, region := splitTag(normalizeTag(language))
+	if lang == "" || lang == formats.lang {
+		return formats
+	}
+	if tag, ok := languageDefault(lang, region); ok {
+		return locales[tag]
+	}
+	return formats
 }
 
 // System is the reader of text that has no reader profile (CLI output,

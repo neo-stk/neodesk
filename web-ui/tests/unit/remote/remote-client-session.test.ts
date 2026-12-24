@@ -5,6 +5,7 @@
  * rendezvous, relay or device runs.
  */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { ml_kem768_x25519 } from '@noble/post-quantum/hybrid.js';
 import nacl from 'tweetnacl';
 import { RDSession } from '../../../src/lib/remote/client/client.ts';
 import { RDClipboard } from '../../../src/lib/remote/client/clipboard.ts';
@@ -12,6 +13,7 @@ import { RDCompress } from '../../../src/lib/remote/client/compress.ts';
 import { RDFileConnection } from '../../../src/lib/remote/client/file-connection.ts';
 import { RDConnectionParams } from '../../../src/lib/remote/client/connection-params.ts';
 import { LoginResponse } from '../../../src/lib/remote/client/generated/protos.ts';
+import { hybridKey } from '../../../src/lib/remote/client/hybrid.ts';
 import { splitSessionKeys } from '../../../src/lib/remote/client/kx.ts';
 import { RemoteTargetSession } from '../../../src/lib/remote/client/remote-target.ts';
 
@@ -73,20 +75,35 @@ const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
  */
 function device(
 	proto: Proto,
-	o: { id?: string; relaySigner?: SignKeys; idSigner?: SignKeys; kxVersion?: number } = {}
+	o: {
+		id?: string;
+		relaySigner?: SignKeys;
+		idSigner?: SignKeys;
+		/** 2 is a version 1 device with a hybrid key beside it */
+		kxVersion?: number;
+		/** The hybrid key it signs instead of its own */
+		kemPk?: Uint8Array;
+	} = {}
 ) {
 	const server: SignKeys = nacl.sign.keyPair();
 	const identity: SignKeys = nacl.sign.keyPair();
 	const box = nacl.box.keyPair();
 	// A device from before key exchange versions leaves kx_version out of its identity
-	const offered = o.kxVersion ?? 0;
-	const idPk = (id: string, pk: Uint8Array, kxVersion = 0) =>
+	const offered = Math.min(o.kxVersion ?? 0, 1);
+	const kem = o.kxVersion === 2 ? ml_kem768_x25519.keygen() : null;
+	const ndKemPk = o.kemPk ?? kem?.publicKey;
+	const idPk = (id: string, pk: Uint8Array, kxVersion = 0, ndKemPk?: Uint8Array) =>
 		proto.types.IdPk.encode(
-			proto.types.IdPk.create(kxVersion ? { id, pk, kxVersion } : { id, pk })
+			proto.types.IdPk.create({
+				id,
+				pk,
+				...(kxVersion ? { kxVersion } : {}),
+				...(ndKemPk ? { ndKemPk } : {})
+			})
 		).finish() as Uint8Array;
 	const id = o.id ?? '900100012';
 	const relayPk = nacl.sign(idPk(id, identity.publicKey), (o.relaySigner ?? server).secretKey);
-	const signedId = nacl.sign(idPk(id, box.publicKey, offered), (o.idSigner ?? identity).secretKey);
+	const signedId = nacl.sign(idPk(id, box.publicKey, offered, ndKemPk), (o.idSigner ?? identity).secretKey);
 	let key: Uint8Array | null = null;
 	let sendKey: Uint8Array | null = null;
 	let recvKey: Uint8Array | null = null;
@@ -105,6 +122,16 @@ function device(
 		 */
 		takeKey(frame: Uint8Array) {
 			const pk = proto.decodeMessage(frame).publicKey;
+			if (kem && pk.ndKemCt.length) {
+				// Nothing of an older version may go out beside it
+				if (pk.asymmetricValue.length || pk.symmetricValue.length || pk.kxVersion) return null;
+				this.picked = 2;
+				const secret = ml_kem768_x25519.decapsulate(pk.ndKemCt, kem.secretKey);
+				const parts = [signedId.slice(64), pk.ndKemCt, Uint8Array.of(2, 0, 0, 0)];
+				recvKey = hybridKey(secret, 'neodesk kx2 initiator', parts);
+				sendKey = hybridKey(secret, 'neodesk kx2 responder', parts);
+				return secret;
+			}
 			key = nacl.box.open(pk.symmetricValue, new Uint8Array(24), pk.asymmetricValue, box.secretKey);
 			this.picked = pk.kxVersion || 0;
 			if (key && this.picked <= offered) {
@@ -204,6 +231,72 @@ describe('device identity and encryption (main session)', () => {
 		expect(d.open(login, 1)?.loginRequest).toBeTruthy();
 	});
 
+	test('a device that offers version 2 gets the hybrid exchange and nothing of an older one', async () => {
+		const t = await relayClient();
+		const d = device(t.c.proto, { kxVersion: 2 });
+		trust(t, d);
+		t.c._connectionParams = RDConnectionParams.normalizeConnection({ min_kx_version: 2 });
+		t.c._handleRelayMessage(d.signedIdFrame);
+		expect(d.takeKey(t.sent[0]!)).not.toBeNull();
+		expect(d.picked).toBe(2);
+		expect(t.c.crypto.kxVersion).toBe(2);
+		expect(Array.from(t.c.crypto.sendKey!)).not.toEqual(Array.from(t.c.crypto.recvKey!));
+		t.c._handleRelayMessage(d.sealed(HASH));
+		expect(t.errors).toEqual([]);
+		expect(t.prompts).toHaveLength(1);
+		await t.c.authenticate('pw');
+		expect(d.open(t.sent[t.sent.length - 1]!, 1)?.loginRequest).toBeTruthy();
+	});
+
+	test('a hybrid key of another length ends the connection', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const t = await relayClient();
+		const d = device(t.c.proto, { kxVersion: 1, kemPk: new Uint8Array(1184) });
+		trust(t, d);
+		t.c._handleRelayMessage(d.signedIdFrame);
+		expect(t.sent).toEqual([]);
+		expect(t.errors[0]).toMatch(/^Handshake failed: /);
+	});
+
+	const badKeys: [string, (key: Uint8Array) => void][] = [
+		['an ML-KEM coefficient out of range', (key) => key.fill(0xff, 0, 3)],
+		['an X25519 key of zeros', (key) => key.fill(0, 1184)]
+	];
+	test.each(badKeys)('a signed hybrid key with %s ends the connection for good', async (_name, spoil) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const t = await relayClient();
+		const kemPk = ml_kem768_x25519.keygen().publicKey.slice();
+		spoil(kemPk);
+		const d = device(t.c.proto, { kxVersion: 1, kemPk });
+		trust(t, d);
+		t.c._handleRelayMessage(d.signedIdFrame);
+		expect(t.sent).toEqual([]);
+		expect(t.errors).toHaveLength(1);
+		expect(t.errors[0]).toMatch(/^Handshake failed: the key exchange/);
+		expect(t.c.state).toBe('error');
+		// The same device can't fall back to version 1 on this connection
+		const older = device(t.c.proto, { kxVersion: 1 });
+		trust(t, older);
+		t.c._handleRelayMessage(older.signedIdFrame);
+		expect(t.sent).toEqual([]);
+	});
+
+	test.each(badKeys)('a file session fails at once on a signed hybrid key with %s', async (_name, spoil) => {
+		const t = await relayClient();
+		const c = new RDFileConnection({ deviceId: '900100012', proto: t.c.proto });
+		const kemPk = ml_kem768_x25519.keygen().publicKey.slice();
+		spoil(kemPk);
+		const d = device(t.c.proto, { kxVersion: 1, kemPk });
+		const sent: Uint8Array[] = [];
+		c.conn.sendRelay = (data: Uint8Array) => sent.push(data);
+		c.opts.serverPubKey = d.serverPubKey;
+		c._peerSignedPk = d.relayPk;
+		const failed = new Promise<Error>((_resolve, reject) => (c._loginReject = reject));
+		c._handleSignedId(t.c.proto.decodeMessage(d.signedIdFrame).signedId!);
+		await expect(failed).rejects.toThrow(/^Handshake failed: the key exchange/);
+		expect(sent).toEqual([]);
+	});
+
 	test('a device from before versions keeps the old scheme and the PublicKey bytes it always got', async () => {
 		const t = await relayClient();
 		const d = device(t.c.proto);
@@ -226,7 +319,8 @@ describe('device identity and encryption (main session)', () => {
 	test.each([
 		[1, 0, true],
 		[1, 1, false],
-		[0, 0, false]
+		[0, 0, false],
+		[2, 1, true]
 	])('at minimum %i a device that offers version %i is refused: %s', async (min, offered, refusedIt) => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const t = await relayClient();
@@ -240,9 +334,10 @@ describe('device identity and encryption (main session)', () => {
 			// Nothing goes to the device: no session key, no password
 			expect(t.sent).toEqual([]);
 			expect(t.errors).toEqual([
-				`The device offers key exchange version ${offered}; this server accepts version ${min} and newer`
+				`The device offers key exchange version ${offered}; this server accepts version ${min} and newer` +
+					(min === 2 ? ", which needs a current NeoDesk app. RustDesk can't be used with it" : '')
 			]);
-			expect(reasons).toEqual(['device_kx_too_old']);
+			expect(reasons).toEqual([min === 2 ? 'device_needs_neodesk' : 'device_kx_too_old']);
 			expect(t.c.state).toBe('error');
 			return;
 		}

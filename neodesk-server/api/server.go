@@ -44,6 +44,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverkey"
+	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
 	"github.com/neodeskapp/neodesk/neodesk-server/timesync"
 	"github.com/neodeskapp/neodesk/neodesk-server/wake"
 	"github.com/neodeskapp/neodesk/neodesk-server/wol"
@@ -68,7 +69,7 @@ var configKeyRegexp = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
 func configKeyIsSecret(key string) bool {
 	k := strings.ToLower(key)
 	switch k {
-	case "jwt_secret", "api_key", telemetryPrivateKeyConfig:
+	case "jwt_secret", "api_key", telemetrykeys.LegacyKey:
 		return true
 	}
 	for _, prefix := range []string{"device_totp_secret_", ndMgmtPublicKeyConfigPref, pairingCodePrefix, supportSessionPrefix, "mesh_share_"} {
@@ -162,21 +163,20 @@ type Server struct {
 	onboardMu sync.Mutex
 	// The single sign-on start routes are public and each call keeps a
 	// pending entry for minutes.
-	oidcStartLimiter  *ratelimit.IPLimiter
-	keyPair           *crypto.KeyPair // Ed25519 keypair for signing
-	telemetryPrivate  [32]byte        // X25519 private key for telemetry envelopes
-	telemetryPublic   [32]byte        // X25519 public key for telemetry envelopes
-	telemetryReady    bool
-	secureClientsMu   sync.RWMutex
-	secureClientKeys  map[string][32]byte
-	cdapGw            *cdap.Gateway        // CDAP gateway (nil if CDAP disabled)
-	meshGw            *meshcentral.Gateway // MeshCentral compat (nil if disabled)
-	ldapProvider      ldapAuthProvider     // LDAP auth provider (nil if not configured)
-	oidcProvider      *auth.OIDCProvider   // OIDC/OAuth2 auth provider (nil if not configured)
-	clientTFASessions *tfaSessionStore
-	panelStore        db.PanelSyncStore // device groups, folders, ACL (PostgreSQL or legacy auth.db)
-	panelTrustSecret  []byte            // HMAC key for panel-originated requests (nil = bridge off)
-	panelNonces       *onceKeys         // replay window for verified panel statements
+	oidcStartLimiter *ratelimit.IPLimiter
+	keyPair          *crypto.KeyPair // Ed25519 keypair for signing
+	// telemetryKeys are the X25519 keys of sealed heartbeats and requests
+	telemetryKeys         *telemetrykeys.Ring
+	telemetryKeysStop     chan struct{}
+	telemetryKeysStopOnce sync.Once
+	cdapGw                *cdap.Gateway        // CDAP gateway (nil if CDAP disabled)
+	meshGw                *meshcentral.Gateway // MeshCentral compat (nil if disabled)
+	ldapProvider          ldapAuthProvider     // LDAP auth provider (nil if not configured)
+	oidcProvider          *auth.OIDCProvider   // OIDC/OAuth2 auth provider (nil if not configured)
+	clientTFASessions     *tfaSessionStore
+	panelStore            db.PanelSyncStore // device groups, folders, ACL (PostgreSQL or legacy auth.db)
+	panelTrustSecret      []byte            // HMAC key for panel-originated requests (nil = bridge off)
+	panelNonces           *onceKeys         // replay window for verified panel statements
 	// mgmtNonces and enrollmentNonces are the replay windows of the
 	// signed management requests and of the enrollment proofs
 	mgmtNonces       *onceKeys
@@ -198,6 +198,10 @@ type Server struct {
 	// device passwords of organizations (org_peer_vault.go) with the key
 	// file next to the key pair; nil when that key could not be loaded
 	deviceVault *devicevault.Vault
+	// deviceVaultFailed says its key file could not be read or made
+	deviceVaultFailed bool
+	// instanceName is this server's name in server_instances (key_file.go)
+	instanceName string
 	// signinUses are the sessions that used their saved sign-in
 	signinUses signinUses
 	// unsealed are the devices whose heartbeats came without an envelope
@@ -299,7 +303,6 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		// 20/min per IP: a person starts a sign-in a few times at most.
 		oidcStartLimiter:  ratelimit.NewIPLimiter(20, 1*time.Minute, 5*time.Minute),
 		clientTFASessions: newTFASessionStore(),
-		secureClientKeys:  make(map[string][32]byte),
 		panelNonces:       newPanelNonces(),
 		mgmtNonces:        newMgmtNonces(),
 		enrollmentNonces:  newEnrollmentNonces(),
@@ -461,10 +464,12 @@ func (s *Server) InitRemoteTargetCredentialVault(secret string) error {
 	return nil
 }
 
-// SetKeyPair sets the Ed25519 keypair for the server (used for signing IdPk).
+// SetKeyPair sets the Ed25519 keypair for the server (used for signing IdPk)
+// and loads the keys for sealed heartbeats, which InitDeviceVault's key file
+// seals: call that one first.
 func (s *Server) SetKeyPair(kp *crypto.KeyPair) {
 	s.keyPair = kp
-	s.initializeTelemetryKeys()
+	s.openTelemetryKeys()
 }
 
 // SetCDAPGateway sets the CDAP gateway for serving CDAP REST endpoints and
@@ -1072,6 +1077,7 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	s.startFleetScheduler()
 	s.startDevicePasswordScheduler()
+	s.startTelemetryKeyRotation()
 	s.startDerivedListener(useTLS)
 
 	s.wg.Add(1)
@@ -1150,6 +1156,7 @@ func (s *Server) Stop() {
 	}
 	s.stopFleetScheduler()
 	s.stopDevicePasswordScheduler()
+	s.stopTelemetryKeyRotation()
 	s.wg.Wait()
 	log.Printf("[api] Stopped")
 }
@@ -1193,6 +1200,9 @@ func (s *Server) handleHealthDetail(w http.ResponseWriter, r *http.Request) {
 		"peers_online":   online,
 		"uptime_seconds": int(time.Since(startTime).Seconds()),
 		"tls":            s.cfg.TLSCertFile != "" && s.cfg.TLSKeyFile != "",
+	}
+	if problem := s.keyFileProblem(); problem != "" {
+		payload["key_file_problem"] = problem
 	}
 	if s.peers != nil {
 		peerStats := s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)

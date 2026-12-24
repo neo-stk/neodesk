@@ -21,12 +21,12 @@
 	import { timeZones } from '#lib/i18n/format.ts';
 	import { i18n, t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import {
 		channelBody,
@@ -284,7 +284,7 @@
 						<Select {...f} options={zones} bind:value={form.values.time_zone} />
 					{/snippet}
 				</Field>
-				<Checkbox
+				<Switch
 					id="channel-enabled"
 					label={tf('channels.ui.enabled', 'On')}
 					hint={tf('channels.ui.enabled_hint', 'Off, the server sends nothing to this channel.')}

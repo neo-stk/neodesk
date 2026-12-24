@@ -278,7 +278,7 @@ func header(what string, version, base int) string {
   catalogue. Don't edit this file: an update replaces it. Put your own
   rules in a file of your own and hang them on these ids with if_sid.
 
-  Copyright the NeoDesk authors, AGPL-3.0, https://github.com/neodeskapp/neodesk
+  Copyright the NeoDesk authors, AGPL-3.0, https://github.com/neo-stk/neodesk
 -->
 `, version, what, base, base+catalogue.Size-1)
 }

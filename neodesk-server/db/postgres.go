@@ -302,6 +302,7 @@ func (pg *PostgresDB) Migrate() error {
 		`CREATE INDEX IF NOT EXISTS idx_device_telemetry_commands_device_status
 			ON device_telemetry_commands(device_id, status, created_at)`,
 		serverInstancesPostgres,
+		serverPrivate,
 		`CREATE TABLE IF NOT EXISTS device_connection_policies (
 			device_id TEXT PRIMARY KEY,
 			device_uuid TEXT NOT NULL,
@@ -894,12 +895,21 @@ func (pg *PostgresDB) Migrate() error {
 		`ALTER TABLE shared_address_books ADD COLUMN IF NOT EXISTS self_join BOOLEAN NOT NULL DEFAULT FALSE`,
 		// help requests: every organization the device was in (#1026)
 		`ALTER TABLE help_requests ADD COLUMN IF NOT EXISTS org_ids TEXT NOT NULL DEFAULT ''`,
+		// audit records: the id the app gave the record, so a repeat is stored
+		// once, and when a record came that the app held back (created_at is
+		// when it happened then); NULL without one
+		`ALTER TABLE audit_connections ADD COLUMN IF NOT EXISTS record_id TEXT DEFAULT NULL`,
+		`ALTER TABLE audit_connections ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
+		`ALTER TABLE audit_files ADD COLUMN IF NOT EXISTS record_id TEXT DEFAULT NULL`,
+		`ALTER TABLE audit_files ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
+		`ALTER TABLE audit_alarms ADD COLUMN IF NOT EXISTS record_id TEXT DEFAULT NULL`,
+		`ALTER TABLE audit_alarms ADD COLUMN IF NOT EXISTS received_at TIMESTAMPTZ DEFAULT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN cpu_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN memory_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN disk_usage DROP NOT NULL`,
 	}
 
-	for _, ddl := range columnMigrations {
+	for _, ddl := range append(columnMigrations, auditRecordIndexes...) {
 		if _, err := pg.pool.Exec(pg.ctx, ddl); err != nil {
 			return fmt.Errorf("db: PostgreSQL column migration failed: %w\nStatement: %s", err, ddl)
 		}
@@ -1908,6 +1918,7 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		{`UPDATE device_connection_policies SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`UPDATE device_connection_mode_commands SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"telemetry_seq_" + newID, "telemetry_seq_" + oldID}},
+		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = $1`, []any{"pending_device_" + newID}},

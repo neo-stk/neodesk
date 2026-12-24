@@ -38,7 +38,10 @@ import (
 //
 // A new device and a waiting join request are one event per item of the
 // security alerts: they are not capped, and the alerts mark an item as
-// told only once its event is queued.
+// told only once its event is queued. NeoDesk's own detections (package
+// detections) are one event per detection: an account's sweep that goes
+// on is told once an hour, a raised role, a first fleet task and a break
+// of the audit log's chain once.
 //
 // A device ID a request only claimed (the ID of a registration from a
 // blocked address, of a key that doesn't match) goes into claimed_id; the
@@ -67,7 +70,30 @@ const (
 	// SecurityDeviceTokenRefused: an address had device tokens refused
 	// again and again.
 	SecurityDeviceTokenRefused Type = "security.device_token_refused"
+	// What NeoDesk detected itself (package detections), one event each:
+	// SecurityRaisedRoleUsed: an account used a permission its role was
+	// raised to minutes before.
+	SecurityRaisedRoleUsed Type = "security.raised_role_used"
+	// SecuritySessionSweep: an account opened sessions to many different
+	// devices in a short time.
+	SecuritySessionSweep Type = "security.session_sweep"
+	// SecurityFirstFleetTask: an account's first fleet task went to many
+	// devices.
+	SecurityFirstFleetTask Type = "security.first_fleet_task"
+	// SecurityAuditChainBroken: the audit log's hash chain is broken, or
+	// the log went backwards.
+	SecurityAuditChainBroken Type = "security.audit_chain_broken"
 )
+
+// Detected reports whether t is a detection of NeoDesk's own (package
+// detections) rather than something from outside.
+func Detected(t Type) bool {
+	switch t {
+	case SecurityRaisedRoleUsed, SecuritySessionSweep, SecurityFirstFleetTask, SecurityAuditChainBroken:
+		return true
+	}
+	return false
+}
 
 // JoinRequestWaitingAfter is how long a join request waits before it is a
 // security event.
@@ -81,7 +107,9 @@ var securityKinds = map[string]Type{
 }
 
 // oneShot are the security events that are one per item: not capped.
-func oneShot(t Type) bool { return t == SecurityNewDevice || t == SecurityJoinRequestWaiting }
+func oneShot(t Type) bool {
+	return t == SecurityNewDevice || t == SecurityJoinRequestWaiting || Detected(t)
+}
 
 // The cap of the security events.
 const (
@@ -287,6 +315,18 @@ type Security struct {
 	Count int64
 	// WaitingS is how long a join request has waited, in seconds.
 	WaitingS int64
+	// UserID and Username are the account a detection is about.
+	UserID   int64
+	Username string
+	// FromRole and ToRole are the roles of a raised role; Reason is then
+	// the permission used.
+	FromRole, ToRole string
+	// Minutes is the time a sweep's devices were counted in.
+	Minutes int64
+	// TaskID and Task are the first fleet task; Count its devices.
+	TaskID, Task string
+	// Seq is where the audit log's chain is broken.
+	Seq int64
 	// Subject names it for people (a device's name).
 	Subject string
 	// Key, for a one-shot event, keeps it from being queued twice.
@@ -321,7 +361,7 @@ func (s *Service) EmitSecurity(ctx context.Context, sec Security) (bool, error) 
 }
 
 // EmitSecurityIn queues a one-shot security event (a new device, a
-// waiting join request) in the caller's transaction, so the caller's own
+// waiting join request, a detection) in the caller's transaction, so the caller's own
 // change (marking the item told) and the event go in together; false when
 // the event was queued before (its key). Other types are refused: they
 // pass the cap, which a rolled-back transaction would leave counting.
@@ -353,6 +393,9 @@ func (s *Service) securityEvent(sec Security) (Event, bool) {
 // securityEventOf is the event of a security event; numbers that aren't
 // known are left out.
 func securityEventOf(sec Security, suppressed int) Event {
+	if Detected(sec.Type) {
+		return detectionEventOf(sec)
+	}
 	data := map[string]any{"from_ip": sec.Address, "reason": sec.Reason, "claimed_id": sec.ClaimedID}
 	if sec.Count > 0 {
 		data["count"] = sec.Count
@@ -382,6 +425,32 @@ func securityEventOf(sec Security, suppressed int) Event {
 		ev.Subject = sec.Reason
 	}
 	return ev
+}
+
+// detectionEventOf is the event of a detection: the account it is about
+// and what it did.
+func detectionEventOf(sec Security) Event {
+	data := map[string]any{"reason": sec.Reason}
+	if sec.UserID != 0 {
+		data["user_id"], data["username"] = sec.UserID, sec.Username
+	}
+	link := AuditLink()
+	switch sec.Type {
+	case SecurityRaisedRoleUsed:
+		data["from_role"], data["to_role"] = sec.FromRole, sec.ToRole
+	case SecuritySessionSweep:
+		data["device_count"], data["minutes"] = sec.Count, sec.Minutes
+	case SecurityFirstFleetTask:
+		data["device_count"], data["task_id"], data["task"] = sec.Count, sec.TaskID, sec.Task
+		link = FleetLink()
+	case SecurityAuditChainBroken:
+		data["seq"] = sec.Seq
+	}
+	subject := sec.Subject
+	if subject == "" {
+		subject = sec.Reason
+	}
+	return Event{Type: sec.Type, OccurredAt: httpx.TimeOf(sec.At), Subject: subject, Link: link, Data: data, Key: sec.Key}
 }
 
 // FlushSecurity queues the summaries of the keys whose window ended with

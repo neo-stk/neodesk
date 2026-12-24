@@ -97,13 +97,13 @@
 	.frame-rail {
 		flex: none;
 		width: var(--rail-w);
-		border-inline-end: 1px solid var(--np-line);
-		background: var(--np-rail);
+		border-inline-end: 1px solid var(--ui-line);
+		background: var(--ui-rail);
 	}
 	.frame-nav {
 		flex: none;
 		width: var(--nav-w);
-		border-inline-end: 1px solid var(--np-line);
+		border-inline-end: 1px solid var(--ui-line);
 		background: var(--bg);
 	}
 	.frame-main {
@@ -111,7 +111,7 @@
 	}
 	.frame-topbar {
 		height: var(--topbar-h);
-		border-bottom: 1px solid var(--np-line);
+		border-bottom: 1px solid var(--ui-line);
 	}
 	@media (max-width: 767px) {
 		.frame-rail,

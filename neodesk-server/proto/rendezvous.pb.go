@@ -2071,7 +2071,10 @@ type KeyExchange struct {
 	Version uint32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	// Server signature of KxParams. Bit 255 of the signed X25519 public key
 	// requires this field; legacy keys leave it clear.
-	SignedParams  []byte `protobuf:"bytes,3,opt,name=signed_params,json=signedParams,proto3" json:"signed_params,omitempty"`
+	SignedParams []byte `protobuf:"bytes,3,opt,name=signed_params,json=signedParams,proto3" json:"signed_params,omitempty"`
+	// NeoDesk: the client's ciphertext for KxParams.nd_kem_pk, which runs
+	// version 2 (docs/hybrid-encryption.md). keys and version are empty then
+	NdKemCt       []byte `protobuf:"bytes,1001,opt,name=nd_kem_ct,json=ndKemCt,proto3" json:"nd_kem_ct,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2127,13 +2130,23 @@ func (x *KeyExchange) GetSignedParams() []byte {
 	return nil
 }
 
+func (x *KeyExchange) GetNdKemCt() []byte {
+	if x != nil {
+		return x.NdKemCt
+	}
+	return nil
+}
+
 // Signed by the server beside its ephemeral public key: that key as it went out,
 // so the signature belongs to this exchange alone, plus the newest key-exchange
 // version the server speaks.
 type KxParams struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Pk            []byte                 `protobuf:"bytes,1,opt,name=pk,proto3" json:"pk,omitempty"`
-	Version       uint32                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Pk      []byte                 `protobuf:"bytes,1,opt,name=pk,proto3" json:"pk,omitempty"`
+	Version uint32                 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	// NeoDesk: the server's hybrid key for this connection, which offers
+	// version 2
+	NdKemPk       []byte `protobuf:"bytes,1001,opt,name=nd_kem_pk,json=ndKemPk,proto3" json:"nd_kem_pk,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2180,6 +2193,13 @@ func (x *KxParams) GetVersion() uint32 {
 		return x.Version
 	}
 	return 0
+}
+
+func (x *KxParams) GetNdKemPk() []byte {
+	if x != nil {
+		return x.NdKemPk
+	}
+	return nil
 }
 
 type HealthCheck struct {
@@ -3099,14 +3119,16 @@ const file_rendezvous_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05peers\x18\x02 \x03(\tR\x05peers\"(\n" +
 	"\x0eOnlineResponse\x12\x16\n" +
-	"\x06states\x18\x01 \x01(\fR\x06states\"`\n" +
+	"\x06states\x18\x01 \x01(\fR\x06states\"}\n" +
 	"\vKeyExchange\x12\x12\n" +
 	"\x04keys\x18\x01 \x03(\fR\x04keys\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\rR\aversion\x12#\n" +
-	"\rsigned_params\x18\x03 \x01(\fR\fsignedParams\"4\n" +
+	"\rsigned_params\x18\x03 \x01(\fR\fsignedParams\x12\x1b\n" +
+	"\tnd_kem_ct\x18\xe9\a \x01(\fR\andKemCt\"Q\n" +
 	"\bKxParams\x12\x0e\n" +
 	"\x02pk\x18\x01 \x01(\fR\x02pk\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\rR\aversion\"#\n" +
+	"\aversion\x18\x02 \x01(\rR\aversion\x12\x1b\n" +
+	"\tnd_kem_pk\x18\xe9\a \x01(\fR\andKemPk\"#\n" +
 	"\vHealthCheck\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"7\n" +
 	"\vHeaderEntry\x12\x12\n" +

@@ -214,7 +214,9 @@
 				tone={refreshError ? 'danger' : 'warning'}
 				message={refreshError || t(conflict === 'changed' ? 'wazuh.changed_help' : 'wazuh.busy_help')}
 			/>
-			<div class="commands"><Button busy={refreshing} onclick={reload}>{t('wazuh.reload')}</Button></div>
+			<div class="commands">
+				<Button flush busy={refreshing} onclick={reload}>{t('wazuh.reload')}</Button>
+			</div>
 		{/if}
 		{#if setup}
 			<div class="setup-result" bind:this={setupReport} tabindex="-1" aria-live="polite">

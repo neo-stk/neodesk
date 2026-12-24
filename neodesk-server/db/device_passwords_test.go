@@ -217,7 +217,7 @@ func TestDevicePasswordPoliciesAndTargets(t *testing.T) {
 		if ended, _ := database.DeviceSessionEndedSince("TGT1", time.Now().UTC().Add(time.Hour)); ended {
 			t.Fatal("a session that ended before the time counted")
 		}
-		if err := database.InsertAuditConnection(&AuditConnection{HostID: "TGT2", PeerID: "VIEWER", Action: "close"}); err != nil {
+		if _, err := database.InsertAuditConnection(&AuditConnection{HostID: "TGT2", PeerID: "VIEWER", Action: "close"}); err != nil {
 			t.Fatal(err)
 		}
 		if ended, _ := database.DeviceSessionEndedSince("TGT2", before); !ended {

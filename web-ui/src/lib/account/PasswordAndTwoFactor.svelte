@@ -290,7 +290,7 @@
 			<p class="line"><Status tone="good" label={t('settings.signin.totp_on')} /></p>
 			<p class="form-hint">{t('settings.totp_enabled_desc')}</p>
 			<p class="line inline-controls">
-				<Button onclick={startRenew}>{t('settings.signin.recovery_new')}</Button>
+				<Button flush onclick={startRenew}>{t('settings.signin.recovery_new')}</Button>
 				<Button variant="danger-quiet" onclick={startDisable}>{t('settings.signin.totp_turn_off')}</Button>
 			</p>
 		{:else if totpView === 'off' && (ownPasskeys.count ?? 0) > 0}
@@ -298,16 +298,24 @@
 			<p class="line"><Status tone="good" label={t('settings.signin.totp_passkey_on')} /></p>
 			<p class="form-hint">{t('settings.signin.totp_passkey_desc')}</p>
 			<p class="line">
-				<Button id="totp-setup-btn" bind:element={setupBtn} busy={totpBusy} onclick={() => void startSetup()}
-					>{t('settings.signin.totp_add_app')}</Button
+				<Button
+					flush
+					id="totp-setup-btn"
+					bind:element={setupBtn}
+					busy={totpBusy}
+					onclick={() => void startSetup()}>{t('settings.signin.totp_add_app')}</Button
 				>
 			</p>
 		{:else if totpView === 'off'}
 			<p class="line"><Status tone="neutral" label={t('settings.signin.totp_off')} /></p>
 			<p class="form-hint">{t('settings.totp_disabled_desc')}</p>
 			<p class="line">
-				<Button id="totp-setup-btn" bind:element={setupBtn} busy={totpBusy} onclick={() => void startSetup()}
-					>{t('settings.signin.totp_set_up')}</Button
+				<Button
+					flush
+					id="totp-setup-btn"
+					bind:element={setupBtn}
+					busy={totpBusy}
+					onclick={() => void startSetup()}>{t('settings.signin.totp_set_up')}</Button
 				>
 			</p>
 			<p class="field-effect">{t('settings.signin.totp_effect')}</p>
@@ -410,7 +418,7 @@
 					</Field>
 				{/if}
 				<div class="inline-controls">
-					<Button type="submit" variant="danger-quiet" busy={totpBusy}
+					<Button flush type="submit" variant="danger-quiet" busy={totpBusy}
 						>{t('settings.signin.totp_turn_off')}</Button
 					>
 					<Button onclick={() => void loadTotp()}>{t('actions.cancel')}</Button>

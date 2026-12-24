@@ -74,6 +74,7 @@ export const TERMS: Readonly<Record<string, string>> = {
 	'mesh-recordings': 'recording aufzeichnung',
 	'audit-retention': 'retention keep delete days cleanup aufbewahrung löschen tage',
 	'audit-chain': 'hash chain verify tamper integrity prüfen manipulation integrität kette',
+	detections: 'anomaly misuse insider threshold alert missbrauch schwellenwert auffällig ungewöhnlich',
 	'siem-targets': 'siem syslog splunk graylog elastic sentinel qradar arcsight cef rsyslog weiterleiten',
 	'metrics-settings': 'prometheus grafana monitoring metrics scrape überwachung metriken',
 	'metrics-token': 'bearer token authorization',

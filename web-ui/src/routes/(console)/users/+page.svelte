@@ -944,7 +944,7 @@
 					</div>
 					{#if loaded && !loadError && users.length && !shown.length}
 						<div>
-							<Button size="sm" onclick={clearFilters}>{t('users.filters_clear')}</Button>
+							<Button flush size="sm" onclick={clearFilters}>{t('users.filters_clear')}</Button>
 						</div>
 					{/if}
 				</section>

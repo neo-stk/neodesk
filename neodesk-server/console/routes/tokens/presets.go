@@ -67,7 +67,7 @@ func plain(v any) any {
 func (h *handlers) checkPresets(w http.ResponseWriter, r *http.Request, org string, values map[string]any) (map[*devicefields.Field]devicefields.Parsed, bool) {
 	v := fieldroutes.ViewerOf(h.d, r)
 	if !v.Edit {
-		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.device_field_values_forbidden", nil), "device_field_forbidden")
 		return nil, false
 	}
 	checked, err := h.d.DeviceFields.CheckPresets(r.Context(), v, org, values)

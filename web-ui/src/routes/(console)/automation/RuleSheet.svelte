@@ -88,6 +88,7 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import ShowWhen from '#lib/ui/ShowWhen.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
@@ -546,7 +547,7 @@
 						bind:value={form.values.severity}
 					/>{/snippet}
 			</Field>
-			<Checkbox
+			<Switch
 				label={t('automation.enabled')}
 				hint={pauseUntil !== null && form.values.enabled
 					? t('maintenance.rule_pause_on_save', { time: formatDateTime(pauseUntil) })
@@ -592,7 +593,7 @@
 			/>
 		</FormSection>
 		<FormSection title={t('maintenance.rule_quiet_title')}>
-			<Checkbox
+			<Switch
 				label={t('maintenance.rule_quiet_on')}
 				hint={t('maintenance.rule_quiet_on_hint')}
 				aria-controls="{uid}-quiet"

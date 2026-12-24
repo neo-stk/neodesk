@@ -155,7 +155,7 @@
 						{/snippet}
 					</Field>
 					<div class="form-actions">
-						<Button icon="add" class="silent-install-new-token" onclick={() => (creating = true)}
+						<Button flush icon="add" class="silent-install-new-token" onclick={() => (creating = true)}
 							>{t('silent_install.create_rollout')}</Button
 						>
 					</div>

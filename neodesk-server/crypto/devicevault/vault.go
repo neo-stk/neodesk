@@ -1,7 +1,8 @@
 // Package devicevault encrypts the secrets the server keeps for devices at
 // rest with AES-256-GCM: the saved sign-in details of a device (the account
-// name and password of its operating system account) and the device
-// passwords organizations store for their address book.
+// name and password of its operating system account), the device passwords
+// organizations store for their address book, and the server's private keys
+// for sealed heartbeats (package telemetrykeys).
 //
 // The key is 32 random bytes in its own file, KeyFileName in the folder of
 // the server's key pair, made with mode 0600 at the first start. It is not
@@ -23,15 +24,15 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
 	"path/filepath"
-	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/keyfile"
 )
 
 // KeyFileName is the key's file in the folder of the server's key pair.
@@ -50,8 +51,13 @@ const keySize = 32
 
 // Vault seals and opens device secrets.
 type Vault struct {
-	aead cipher.AEAD
+	aead        cipher.AEAD
+	fingerprint string
 }
+
+// Fingerprint names the key without telling it, to see whether two servers
+// have the same key file.
+func (v *Vault) Fingerprint() string { return v.fingerprint }
 
 // Load reads the key from KeyFileName in dir, or makes the file with a new
 // random key when there is none.
@@ -59,46 +65,11 @@ func Load(dir string) (*Vault, error) {
 	if dir == "" {
 		dir = "."
 	}
-	path := filepath.Join(dir, KeyFileName)
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		data, err = create(path)
-	}
+	key, err := keyfile.Load(filepath.Join(dir, KeyFileName))
 	if err != nil {
 		return nil, fmt.Errorf("devicevault: key file: %w", err)
 	}
-	key, err := hex.DecodeString(strings.TrimSpace(string(data)))
-	if err != nil || len(key) != keySize {
-		return nil, fmt.Errorf("devicevault: %s does not hold a %d-byte key in hex", path, keySize)
-	}
 	return FromKey(key)
-}
-
-// create writes a new key into path, unless another process made the
-// file first; then it reads that one.
-func create(path string) ([]byte, error) {
-	key := make([]byte, keySize)
-	if _, err := io.ReadFull(rand.Reader, key); err != nil {
-		return nil, err
-	}
-	text := []byte(hex.EncodeToString(key) + "\n")
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if errors.Is(err, fs.ErrExist) {
-		return os.ReadFile(path)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if _, err := f.Write(text); err != nil {
-		f.Close()
-		_ = os.Remove(path)
-		return nil, err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
-		return nil, err
-	}
-	return text, nil
 }
 
 // FromKey makes a vault from a 32-byte key.
@@ -114,7 +85,8 @@ func FromKey(key []byte) (*Vault, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Vault{aead: aead}, nil
+	sum := sha256.Sum256(append([]byte("neodesk key file fingerprint\x00"), key...))
+	return &Vault{aead: aead, fingerprint: hex.EncodeToString(sum[:8])}, nil
 }
 
 // signinData binds a saved sign-in value to its device and field.
@@ -151,6 +123,22 @@ func (v *Vault) SealOrgPassword(orgID, deviceID, password string) (nonce, cipher
 // organization and device.
 func (v *Vault) OpenOrgPassword(orgID, deviceID, nonce, ciphertext, keyID string) (string, error) {
 	return v.open(orgData(orgID, deviceID), nonce, ciphertext, keyID)
+}
+
+// telemetryKeyData binds a private key for sealed heartbeats to its key id.
+func telemetryKeyData(id string) []byte {
+	return []byte("neodesk telemetry key " + KeyID + "\x00" + id)
+}
+
+// SealTelemetryKey encrypts the private key for sealed heartbeats with the
+// key id id.
+func (v *Vault) SealTelemetryKey(id, value string) (nonce, ciphertext string, err error) {
+	return v.seal(telemetryKeyData(id), value)
+}
+
+// OpenTelemetryKey decrypts what SealTelemetryKey made for the same id.
+func (v *Vault) OpenTelemetryKey(id, nonce, ciphertext string) (string, error) {
+	return v.open(telemetryKeyData(id), nonce, ciphertext, KeyID)
 }
 
 func (v *Vault) seal(additional []byte, value string) (string, string, error) {

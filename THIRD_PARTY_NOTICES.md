@@ -136,6 +136,9 @@ its license, and the resolved versions are in `web-ui/package-lock.json`.
 - qrcode-generator, copyright Kazuhiko Arase
 - protobuf.js (`protobufjs` and its `@protobufjs/*` parts), BSD-3-Clause,
   copyright Daniel Wirtz (the remote desktop viewer's RustDesk messages)
+- noble-post-quantum and noble-hashes (`@noble/post-quantum`, `@noble/hashes`
+  and the `@noble/curves` parts they use), copyright Paul Miller (the remote
+  desktop viewer's quantum-safe key exchange)
 - JMuxer, MIT, copyright Samir Das (the remote desktop viewer's H.264
   playback without WebCodecs)
 
@@ -144,6 +147,10 @@ Each build writes the full license text of every bundled package to
 fails when a bundled package is under a license other than MIT, ISC, 0BSD,
 BSD-2-Clause, BSD-3-Clause, Apache-2.0 or the Unlicense
 (`web-ui/vite-plugins/licenses.ts`). Keep this list in step with that file.
+
+The server binary's `licenses.txt` also has NeoDesk's own license and the texts
+of the Go modules it links and of Go itself. `neodesk-server/cmd/embed-webui`
+adds them before every build and refuses a module without a license it knows.
 
 TweetNaCl-js (`tweetnacl`, the remote desktop viewer's encryption) is public
 domain under the Unlicense.

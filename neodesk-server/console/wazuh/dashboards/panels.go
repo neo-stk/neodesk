@@ -116,9 +116,10 @@ func auditActions(prefixes ...string) condition {
 var chartPalette = [...]string{
 	"#2f7b72", "#426fa8", "#a05591", "#b65865", "#8b6828",
 	"#805ca6", "#4e793f", "#a66142", "#537381", "#787545",
-	// more series than ten: the correlation chart with the endpoint rules
-	"#1f6f8b", "#9c4a2f", "#5a6b1e", "#7a3e6c", "#2e5e4e",
-	"#8a5a00", "#3c4f8f", "#a1384f", "#4b6f5a", "#6b4f2a",
+	// for charts with more series than ten, such as the correlations and
+	// the security reports: lighter, to tell them from the first ten
+	"#4d94cb", "#c17a3f", "#c4709f", "#5b9c55", "#9f80cc",
+	"#379b93", "#d06d6d", "#8f933c", "#8b8b96", "#b0894f",
 }
 
 var categoryColors = map[string]string{
@@ -182,6 +183,7 @@ func boards() []board {
 	securityTypes := oneOf(eventType,
 		"security.address_blocked", "security.banned_device", "security.key_mismatch", "security.rate_limited",
 		"security.relay_refused", "security.new_device", "security.join_request_waiting", "security.device_token_refused",
+		"security.raised_role_used", "security.session_sweep", "security.first_fleet_task", "security.audit_chain_broken",
 	)
 	securityReports := []condition{securityTypes, missing(summary)}
 	correlationBuckets, correlations := correlationSeries("")
@@ -329,6 +331,10 @@ func boards() []board {
 					seriesLabel{"security.new_device", "New device"},
 					seriesLabel{"security.join_request_waiting", "Waiting join"},
 					seriesLabel{"security.device_token_refused", "Token refused"},
+					seriesLabel{"security.raised_role_used", "Raised role used"},
+					seriesLabel{"security.session_sweep", "Session sweep"},
+					seriesLabel{"security.first_fleet_task", "First fleet task"},
+					seriesLabel{"security.audit_chain_broken", "Audit chain broken"},
 				)}, filters: securityReports,
 			},
 			{

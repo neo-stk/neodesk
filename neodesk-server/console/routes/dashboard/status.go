@@ -44,6 +44,10 @@ type statusData struct {
 	// ApplianceHealth is populated only on VM appliance installs for admins
 	// with server.config so non-appliance responses stay unchanged.
 	ApplianceHealth *ApplianceHealth `json:"appliance_health,omitempty"`
+	// KeyFileProblem is what is wrong with the server's .device_vault_key,
+	// "unreadable" or "differs" (from the one of another server of the
+	// installation); said to accounts with server.config
+	KeyFileProblem string `json:"key_file_problem,omitempty"`
 }
 
 // serverStatus answers GET /api/server/status: whether the API, the
@@ -96,7 +100,12 @@ func (h *handlers) serverStatus(w http.ResponseWriter, r *http.Request) {
 	if cfg.Appliance && kit.HasPermission(r, "server.config") {
 		applianceHealth = h.applianceHealth(cfg)
 	}
+	keyFileProblem := ""
+	if kit.HasPermission(r, "server.config") {
+		keyFileProblem, _ = health.Get("key_file_problem").(string)
+	}
 	kit.OK(w, r, statusData{
+		KeyFileProblem:         keyFileProblem,
 		WazuhAgentSync:         wazuhAgentSync,
 		WazuhVulnerabilitySync: wazuhVulnerabilitySync,
 		WazuhAlertImport:       wazuhAlertImport,

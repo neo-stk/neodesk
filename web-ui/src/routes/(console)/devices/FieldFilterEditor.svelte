@@ -125,7 +125,7 @@
 </ul>
 {#if !disabled}
 	<div>
-		<Button size="sm" icon="add" onclick={add} disabled={!byKey.length || conditions.length >= max}>
+		<Button flush size="sm" icon="add" onclick={add} disabled={!byKey.length || conditions.length >= max}>
 			{t('customfields.group_add_condition')}
 		</Button>
 	</div>

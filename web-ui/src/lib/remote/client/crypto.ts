@@ -16,7 +16,7 @@
  */
 import nacl from 'tweetnacl';
 import type { IdPk } from './generated/protos.ts';
-import { kxVersionFor, splitSessionKeys } from './kx.ts';
+import { KX_VERSION_HYBRID, kx2Initiate, kxOffered, kxVersionFor, splitSessionKeys } from './kx.ts';
 
 /** The generated IdPk class (its static decode), for decoding signed ids */
 export interface RDIdPkType {
@@ -29,6 +29,8 @@ export interface RDSymmetricKeyMsg {
 	symmetricValue: Uint8Array;
 	/** The key exchange version picked, for PublicKey.kx_version */
 	kxVersion: number;
+	/** The answer of version 2, for PublicKey.nd_kem_ct; the fields above are empty then */
+	ndKemCt?: Uint8Array;
 }
 
 /** A SignedId split into its signature and the IdPk it signs */
@@ -40,6 +42,14 @@ export interface RDParsedSignedId {
 	signatureVerified: boolean | null;
 	/** The newest key exchange version the device speaks (IdPk.kx_version; 0 when absent) */
 	kxVersion: number;
+	/** The device's hybrid key for version 2 (IdPk.nd_kem_pk; empty when absent) */
+	kemPk: Uint8Array;
+}
+
+/** What a device offered for version 2: its hybrid key and what its signature covers */
+export interface RDHybridOffer {
+	kemPk: Uint8Array;
+	signedBytes: Uint8Array;
 }
 
 /** A verified IdPk */
@@ -50,7 +60,16 @@ export interface RDVerifiedIdPk {
 }
 
 /** checkPeer's answer: the device's session key, or why it was refused */
-export type RDPeerCheck = { peerPk: Uint8Array; kxVersion: number } | { error: string };
+export type RDPeerCheck =
+	| {
+			peerPk: Uint8Array;
+			/** IdPk.kx_version, as the device signed it */
+			kxVersion: number;
+			/** The newest version it offers, which the server's minimum is about */
+			offered: number;
+			hybrid: RDHybridOffer | null;
+	  }
+	| { error: string };
 
 /** tryDecrypt's answer: the plaintext and the receive sequence number to commit */
 export interface RDDecryptSpec {
@@ -77,7 +96,7 @@ export class RDCrypto {
 	/**
 	 * The keys frames go out and come in under, set by createSymmetricKeyMsg:
 	 * the exchanged key both ways at key exchange version 0, one derived key
-	 * per direction at 1. Unset, both are secretKey.
+	 * per direction from 1 on. Unset, both are secretKey.
 	 */
 	sendKey: Uint8Array | null;
 	recvKey: Uint8Array | null;
@@ -85,6 +104,8 @@ export class RDCrypto {
 	peerKxVersion: number;
 	/** The key exchange version this session runs */
 	kxVersion: number;
+	/** What the device offered for version 2 */
+	peerHybrid: RDHybridOffer | null;
 	/** Our ephemeral Curve25519 keypair {publicKey, secretKey} */
 	asymKeyPair: nacl.BoxKeyPair | null;
 	/** Peer's ephemeral Curve25519 public key */
@@ -102,6 +123,7 @@ export class RDCrypto {
 		this.recvKey = null;
 		this.peerKxVersion = 0;
 		this.kxVersion = 0;
+		this.peerHybrid = null;
 		this.asymKeyPair = null;
 		this.peerPk = null;
 		this.enabled = false;
@@ -129,10 +151,12 @@ export class RDCrypto {
 	 * Set the peer's ephemeral Curve25519 public key
 	 * @param pk - 32-byte Curve25519 public key
 	 * @param kxVersion - the key exchange version the device offered beside it
+	 * @param hybrid - what it offered for version 2
 	 */
-	setPeerPublicKey(pk: Uint8Array, kxVersion = 0): void {
+	setPeerPublicKey(pk: Uint8Array, kxVersion = 0, hybrid: RDHybridOffer | null = null): void {
 		this.peerPk = pk;
 		this.peerKxVersion = kxVersion;
+		this.peerHybrid = hybrid;
 	}
 
 	/**
@@ -144,6 +168,16 @@ export class RDCrypto {
 	 * @param theirPk - Peer's ephemeral Curve25519 public key (32 bytes)
 	 */
 	createSymmetricKeyMsg(theirPk: Uint8Array): RDSymmetricKeyMsg {
+		// Version 2 whenever the device offers it: no key of an older version
+		// goes out then that someone in between could use
+		if (this.peerHybrid) {
+			const { ciphertext, send, recv } = kx2Initiate(this.peerHybrid.kemPk, this.peerHybrid.signedBytes);
+			this.kxVersion = KX_VERSION_HYBRID;
+			this.sendKey = send;
+			this.recvKey = recv;
+			const none = new Uint8Array(0);
+			return { asymmetricValue: none, symmetricValue: none, kxVersion: 0, ndKemCt: ciphertext };
+		}
 		if (!this.asymKeyPair) throw new Error('No keypair generated');
 		if (!this.secretKey) throw new Error('No symmetric key generated');
 
@@ -212,7 +246,8 @@ export class RDCrypto {
 				signature: new Uint8Array(signature),
 				payload: new Uint8Array(payload),
 				signatureVerified: null, // set by verifySignedId()
-				kxVersion: idPk.kxVersion || 0
+				kxVersion: idPk.kxVersion || 0,
+				kemPk: new Uint8Array(idPk.ndKemPk ?? [])
 			};
 		} catch (err) {
 			console.warn('[RDCrypto] Failed to decode IdPk:', errorMessage(err));
@@ -372,7 +407,18 @@ export class RDCrypto {
 		if (identity.peerId !== String(deviceId) || parsed.peerId !== String(deviceId)) {
 			return { error: 'Handshake failed: the device answered for another ID' };
 		}
-		return { peerPk: parsed.peerPk, kxVersion: parsed.kxVersion };
+		let offered: number;
+		try {
+			offered = kxOffered(parsed.kxVersion, parsed.kemPk);
+		} catch {
+			return { error: 'Handshake failed: the device sent a key that is none' };
+		}
+		return {
+			peerPk: parsed.peerPk,
+			kxVersion: parsed.kxVersion,
+			offered,
+			hybrid: parsed.kemPk.length ? { kemPk: parsed.kemPk, signedBytes: parsed.payload } : null
+		};
 	}
 
 	/**

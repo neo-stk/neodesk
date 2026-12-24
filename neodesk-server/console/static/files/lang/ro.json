@@ -295,6 +295,8 @@
     "custom_role_limit": "Un server poate avea cel mult {count} roluri personalizate",
     "custom_roles_not_available": "Rolurile personalizate nu sunt disponibile",
     "delivery_not_found": "Livrarea nu a fost găsită.",
+    "device_field_forbidden": "Nu puteți defini aceste câmpuri.",
+    "device_field_values_forbidden": "Nu puteți seta valorile câmpurilor de dispozitiv.",
     "device_id_mismatch": "ID-ul dispozitivului nu corespunde",
     "domain_required": "Domeniul este obligatoriu",
     "enabled_must_boolean": "enabled trebuie să fie o valoare booleană",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "Tokenului API NeoPBX îi lipsește o permisiune necesară.",
     "neopbx_forbidden_people": "Căutarea persoanelor necesită și permisiunea de a vedea conturile.",
     "neopbx_incomplete": "Legătura poate fi pornită doar cu o adresă și un token API.",
-    "neopbx_no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze cu neodesk neopbx set sau prin API.",
+    "neopbx_no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze în setările NeoPBX.",
     "neopbx_number": "Introduceți un număr de telefon, de exemplu +49 30 23125700.",
     "neopbx_off": "Legătura NeoPBX este oprită.",
     "neopbx_query": "Indicați number= în E.164 sau q= cu 2 până la 100 de caractere.",
@@ -521,7 +523,8 @@
     "window_not_running": "Fereastra nu este activă",
     "you_cannot_add_one_these_people": "Nu poți adăuga una dintre aceste persoane",
     "you_cannot_write_person": "Nu poți scrie acestei persoane",
-    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster."
+    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster.",
+    "detection_threshold_range": "{field} nu este un număr întreg din intervalul permis."
   },
   "api_tokens": {
     "access": "Acces",
@@ -1348,7 +1351,8 @@
     "value_too_late": "întrebare prea târzie",
     "value_via_console": "consola web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Rol în organizație modificat"
+    "action_org_member_role_changed": "Rol în organizație modificat",
+    "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -1505,7 +1509,17 @@
     "testing": "Se testează…",
     "tls_server_name": "Nume certificat",
     "tls_server_name_hint": "Numele pe care trebuie să-l poarte certificatul receptorului. Gol: gazda.",
-    "udp_note": "UDP nu poate ști dacă un mesaj a ajuns."
+    "udp_note": "UDP nu poate ști dacă un mesaj a ajuns.",
+    "detections_title": "Activitate neobișnuită",
+    "detections_note": "NeoDesk anunță administratorii și integrările când se întâmplă ceva din acestea. 0 dezactivează opțiunea.",
+    "detections_role": "Un cont folosește un rol abia ridicat în mai puțin de",
+    "detections_sweep": "Un cont deschide sesiuni către",
+    "detections_sweep_minutes": "Minutele în care sunt numărate dispozitivele",
+    "detections_fleet": "Prima sarcină a unui cont merge la cel puțin",
+    "detections_chain": "Verificați zilnic lanțul de hash al jurnalului de audit",
+    "unit_minutes": "minute",
+    "unit_devices": "dispozitive",
+    "unit_devices_within": "dispozitive în"
   },
   "auth": {
     "account_disabled": "Acest cont este dezactivat. Contactați un administrator.",
@@ -2070,9 +2084,9 @@
     "logo_image_too_large": "Imaginea este prea mare. Dimensiunea maximă este {size}.",
     "logo_image_upload": "Încărcați imaginea",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Se completează când încărcați un fișier. Puteți introduce și o adresă de pe acest server care începe cu /, de exemplu /uploads/logo.png.",
     "logo_svg_code": "Cod SVG",
-    "logo_svg_hint": "Lipiți aici marcajul SVG. Acceptă elemente <svg> complete cu căi și stiluri.",
+    "logo_svg_hint": "Lipiți codul unui fișier .svg. Scripturile, linkurile către alte adrese și imaginile încorporate nu sunt permise.",
     "logo_text": "Text logo",
     "logo_text_accent": "Text de accent",
     "logo_text_accent_hint": "Text secundar de sub logo (de exemplu, numele produsului sau sloganul)",
@@ -2313,7 +2327,11 @@
       "ticket_created": "Tichet nou nr. {id}: {subject}",
       "unknown_device": "Un dispozitiv necunoscut",
       "workflow_alert": "Alertă din fluxul de lucru: {subject}",
-      "workflow_message": "Mesaj din fluxul de lucru {subject}"
+      "workflow_message": "Mesaj din fluxul de lucru {subject}",
+      "security_audit_chain_broken": "Lanțul de hash al jurnalului de audit este rupt",
+      "security_raised_role_used": "{subject} a folosit un rol abia ridicat",
+      "security_session_sweep": "{subject} a deschis sesiuni către multe dispozitive",
+      "security_first_fleet_task": "Prima sarcină a lui {subject} a mers la multe dispozitive"
     },
     "notify": {
       "chat_hint": "Fiecare canal bifat primește un mesaj când o persoană a așteptat un răspuns minutele setate, odată cu e-mailul.",
@@ -3676,7 +3694,9 @@
     "widget_settings_title": "Setări widget",
     "widget_title": "Titlu",
     "widget_title_hint": "Lasă gol pentru numele propriu al widgetului.",
-    "widget_width": "Lățime"
+    "widget_width": "Lățime",
+    "key_file_unreadable": "Serverul nu poate citi fișierul cu cheia .device_vault_key. Verificați fișierul și permisiunile lui, apoi reporniți serverul.",
+    "key_file_differs": "Serverele acestei instalări au fișiere .device_vault_key diferite. Păstrați o copie a fiecărui fișier, puneți-l pe cel care deschide parolele salvate pe toate serverele și reporniți-le."
   },
   "dataguard": {
     "action": "Acțiune",
@@ -4900,6 +4920,11 @@
       "todo": "Reconectați-vă. Dacă eșuează în continuare, copiați detaliile și trimiteți-le unui administrator.",
       "what": "Nu s-a putut face conexiunea la {name}.",
       "why": "Cauza nu este cunoscută. Detaliile de mai jos arată ce a văzut acest browser."
+    },
+    "device_needs_neodesk": {
+      "what": "{name} are nevoie de o aplicație NeoDesk actuală.",
+      "why": "Acest server permite doar sesiuni protejate și de calculatoarele cuantice. Aplicațiile NeoDesk mai vechi și RustDesk nu pot face asta.",
+      "todo": "Instalează aplicația NeoDesk actuală pe {name}, apoi reconectează-te."
     }
   },
   "file_transfer": {
@@ -5937,7 +5962,10 @@
       "turn_off": "Linkul de mai jos oprește toate e-mailurile de alertă către această adresă, inclusiv aceste alerte de securitate.",
       "turn_off_nolink": "Aceste e-mailuri ajung la fiecare cont de administrator care are o adresă de e-mail.",
       "why_admin": "Primiți acest e-mail pentru că sunteți administrator al {server}.",
-      "why_alert": "Primiți acest e-mail pentru că aceasta este adresa de alertă din setările de e-mail."
+      "why_alert": "Primiți acest e-mail pentru că aceasta este adresa de alertă din setările de e-mail.",
+      "detections_heading": "Activitate neobișnuită",
+      "detections_subject": "Activitate neobișnuită pe {server}",
+      "detections_lead": "Dacă nu știți de ce s-a întâmplat, întrebați persoana căreia îi aparține contul și consultați jurnalul de audit."
     },
     "support": {
       "button": "Porniți sesiunea de asistență",
@@ -6428,9 +6456,13 @@
     "users": "Persoane"
   },
   "neopbx": {
+    "account_unknown": "Contul {id}",
     "address": "Adresă",
     "address_hint": "Adresa consolei NeoPBX, de exemplu https://pbx.example.com.",
     "address_invalid": "Introduceți o adresă care începe cu https:// sau http://.",
+    "call": "Sunați",
+    "call_number": "Sunați la {number}",
+    "call_started": "Telefonul dvs. sună. Răspundeți pentru a suna la {number}.",
     "change": "Modifică",
     "change_title": "Modifică legătura NeoPBX",
     "connect": "Conectare",
@@ -6439,10 +6471,14 @@
     "dismiss": "Ascunde acest apel",
     "enabled": "Legătura este pornită",
     "enabled_hint": "Oprit păstrează setările; nimeni nu sună prin NeoPBX și nu vede apelurile primite.",
+    "extension_add": "Adăugați un cont",
+    "extension_invalid": "Un interior are între 1 și 15 cifre.",
+    "extension_of": "Interiorul lui {name}",
+    "extensions": "Interioare",
     "failure": {
       "bad_answer": "Răspunsul NeoPBX nu a putut fi citit.",
       "forbidden": "Tokenului API NeoPBX îi lipsește o permisiune necesară.",
-      "no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze cu neodesk neopbx set sau prin API.",
+      "no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze în setările NeoPBX.",
       "off": "Legătura NeoPBX este oprită.",
       "refused": "NeoPBX a refuzat apelul. Verificați numărul.",
       "server_failed": "NeoPBX a eșuat. Încercați din nou mai târziu.",
@@ -6462,7 +6498,7 @@
     "online": "Online",
     "saved": "Legătura NeoPBX a fost salvată.",
     "section_description": "O centrală NeoPBX întreabă această consolă cine sună și îi arată calculatoarele; persoanele de aici sună prin NeoPBX și văd cine le sună.",
-    "sheet_description": "În NeoPBX, creați un token API cu extension.view, account.view, call.view și call.control. Furnizorul de căutare NeoDesk din NeoPBX are nevoie de un token doar pentru citire al acestei console cu device.view și user.view.",
+    "sheet_description": "În NeoPBX, creați un token API cu extension.view, account.view, call.view, device.view, queue.view și call.control. Furnizorul de căutare NeoDesk din NeoPBX are nevoie de un token doar pentru citire al acestei console cu device.view și user.view.",
     "state": "Stare",
     "test": "Testează",
     "test_ok": "NeoPBX a răspuns în {ms} ms și acceptă tokenul.",
@@ -7730,7 +7766,6 @@
   },
   "recordings": {
     "add_rule": "Adaugă sau schimbă o regulă",
-    "add_rule_help": "O regulă pentru aceeași organizație, grup sau dispozitiv o înlocuiește pe cea existentă. Păstrarea se setează pentru tot serverul și pentru organizații.",
     "cant_play": "Înregistrarea nu a putut fi încărcată.",
     "cant_start": "Sesiunea trebuie înregistrată, iar înregistrarea nu poate porni.",
     "cap": "Limită de dimensiune",
@@ -7842,8 +7877,8 @@
     "rule_saved": "Regula este salvată. Se aplică sesiunilor care pornesc de acum.",
     "rule_scope": "Pentru",
     "rules_default": "Fără regulă: {mode}, păstrată {days} zile.",
-    "rules_desc": "Oprit: nicio sesiune nu este înregistrată. La cerere: cine se conectează poate înregistra. Mereu: fiecare sesiune este înregistrată, iar o sesiune nu pornește dacă înregistrarea ei nu poate porni. Un dispozitiv urmează propria regulă, altfel cea mai strictă regulă a grupurilor sale, altfel a organizației sale, altfel a întregului server.",
-    "rules_effect": "Se aplică sesiunilor care pornesc de acum. „Permite înregistrarea sesiunii” oprit în politica organizației sau pe computer are în continuare prioritate.",
+    "rules_desc": "La cerere: cine se conectează poate înregistra. Mereu: fiecare sesiune este înregistrată, iar o sesiune nu pornește dacă înregistrarea ei nu poate porni.",
+    "rules_effect": "Se aplică sesiunilor care pornesc de acum.",
     "rules_list": "Reguli",
     "rules_title": "Cine este înregistrat",
     "s3_access_key": "Cheie de acces",
@@ -7891,10 +7926,11 @@
     "watch": "Vezi înregistrarea",
     "watermark": "Filigran",
     "watermark_guest": "Invitat",
-    "watermark_help": "Filigran activat: NeoDesk Viewer din browser afișează numele persoanei conectate, ora și ID-ul dispozitivului peste imagine și în înregistrări și nu poate fi ascuns. Un dispozitiv urmează propria regulă, altfel pe cea a grupurilor sale (activat câștigă), altfel pe cea a organizației, altfel pe cea a întregului server. Fără regulă este dezactivat.",
+    "watermark_help": "Cu filigranul activat, NeoDesk Viewer din browser afișează peste imagine numele persoanei, ora și ID-ul dispozitivului.",
     "watermark_inherit": "Filigran din regula mai largă",
     "watermark_off": "Filigran dezactivat",
-    "watermark_on": "Filigran activat"
+    "watermark_on": "Filigran activat",
+    "rules_docs": "Cum funcționează regulile de înregistrare"
   },
   "registrations": {
     "allow_again": "Permiteți din nou",
@@ -9061,7 +9097,9 @@
     "more": "și încă {count}",
     "rule_failed_signin": "Autentificări eșuate repetate",
     "rule_join_request": "Cereri de alăturare",
-    "rule_new_device": "Dispozitive noi"
+    "rule_new_device": "Dispozitive noi",
+    "rule_detection": "Activitate neobișnuită",
+    "message_detection": "Activitate neobișnuită ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Toate evenimentele",
@@ -9511,7 +9549,7 @@
       "font_upload_effect": "Fontul este stocat pe server imediat ce alegeți fișierul. Selectați-l mai sus pentru a-l folosi.",
       "font_use_default": "Folosiți fontul sistemului",
       "identity": "Nume și siglă",
-      "image_url_help": "Se completează când încărcați sau alegeți o imagine. Puteți introduce și o adresă de pe acest server care începe cu /, de exemplu /uploads/wallpaper.jpg. Imaginile de pe alte site-uri nu se încarcă.",
+      "image_url_help": "Se completează când încărcați sau alegeți o imagine. Puteți introduce și o adresă de pe acest server care începe cu /, de exemplu /uploads/wallpaper.jpg.",
       "import_effect": "Importul înlocuiește imediat aspectul actual pentru toată lumea.",
       "library_delete_confirm": "{name} este ștearsă de pe acest server. Acțiunea nu poate fi anulată.",
       "library_delete_title": "Ștergeți această imagine?",
@@ -9678,7 +9716,7 @@
       "warning_plain": "Acest backup conține secrete. Păstrați-l în siguranță și nu-l partajați niciodată."
     },
     "brand": {
-      "accent_help": "Butoane, linkuri și evidențieri în consolă, în e-mailuri și în NeoDesk Desktop și NeoDesk Companion. Gol: culorile NeoDesk. Mai multe culori sunt în fila Aspect.",
+      "accent_help": "Butoane, linkuri și evidențieri în consolă, în e-mailuri și în NeoDesk Desktop și NeoDesk Companion. Gol: culorile NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop și NeoDesk Companion folosesc în continuare {color} până când salvați o culoare de accent aici.",
       "client_name_differs": "NeoDesk Desktop și NeoDesk Companion afișează în continuare „{name}” până când salvați un nume aici.",
       "client_preview": "Previzualizarea aplicației client",
@@ -9961,7 +9999,7 @@
     "inactive_days": "Zile fără conectare",
     "inactive_days_hint": "Între {min} și {max} zile.",
     "inactive_days_invalid": "Introduceți un număr întreg de zile, de la {min} la {max}.",
-    "inactive_hint": "Un cont care nu s-a conectat de numărul de zile de mai jos este dezactivat. Persoana primește un e-mail cu {notice} zile înainte. Conturile păstrate din Editare utilizator, invitațiile deschise, conturile pro și ultimul Super administrator nu sunt atinse.",
+    "inactive_hint": "Un cont care nu s-a conectat de numărul de zile de mai jos este dezactivat. Persoana primește un e-mail cu {notice} zile înainte.",
     "inactive_label": "Dezactivați conturile care nu se conectează",
     "joining": {
       "approval_title": "Aprobarea unui dispozitiv",
@@ -9980,7 +10018,7 @@
       "col_seen": "Văzut ultima dată",
       "col_version": "Schimb de chei",
       "effect": "Se aplică următoarei conexiuni. Sesiunile deschise rămân.",
-      "min_help": "Aplicațiile care cunosc doar versiuni mai vechi nu se pot conecta la acest server, iar browserul și aplicațiile NeoDesk refuză sesiunile cu ele.",
+      "min_help": "Browserul și aplicațiile NeoDesk refuză sesiunile cu aplicații care cunosc doar versiuni mai vechi. Serverul refuză astfel de aplicații pe conexiunea lui criptată, dar nu pe una fără criptare.",
       "min_label": "Cea mai veche versiune permisă",
       "note": "Cel mai vechi mod de configurare a criptării unei sesiuni pe care aplicațiile îl mai pot folosi. Începând cu versiunea 1, fiecare sens al unei sesiuni are propria cheie.",
       "old_count": "Dispozitive care s-au conectat ultima dată cu o versiune mai veche decât {version}: {count}.",
@@ -9989,7 +10027,9 @@
       "v0_desc": "Și aplicațiile de dinainte de versiunea 1, de exemplu NeoDesk Desktop 1.6.0-rc.3 și RustDesk înainte de 1.5.0.",
       "v0_title": "Versiunea 0, orice aplicație",
       "v1_desc": "O cheie pentru fiecare sens al unei sesiuni. O au aplicațiile NeoDesk actuale și RustDesk 1.5.0 și mai nou.",
-      "version_title": "Versiunea {version}"
+      "version_title": "Versiunea {version}",
+      "v2_desc": "Protejează și sesiunile înregistrate de viitoarele calculatoare cuantice. Necesită NeoDesk Desktop {desktop} sau NeoDesk Companion {companion}, ori mai nou. RustDesk nu îl are.",
+      "v2_back": "Înainte să revii la o versiune mai veche a serverului, alege aici versiunea 1 și așteaptă până când computerele tale s-au anunțat. Altfel refuză sesiunile serverului mai vechi."
     },
     "language": "Limba",
     "ldap": {
@@ -10208,7 +10248,7 @@
       "updates_desc": "Căutați o versiune mai nouă de NeoDesk și instalați-o."
     },
     "passkey_roles": "Roluri care trebuie să folosească o cheie de acces",
-    "passkey_roles_hint": "Conturile acestor roluri se conectează cu o cheie de acces sau de securitate, pe care site-urile de phishing nu o pot folosi; codul aplicației de autentificare nu mai contează pentru ele. Fără cheie, adaugă una la următoarea conectare. Conturile cu autentificare unică urmează regulile furnizorului.",
+    "passkey_roles_hint": "Aceste conturi se conectează cu o cheie de acces sau de securitate; codul aplicației de autentificare nu mai contează. Fără cheie, adaugă una la următoarea conectare.",
     "passkey_roles_invalid": "Alege roluri din listă.",
     "passkey_roles_none": "Niciunul",
     "passkey_signin": "Conectare doar cu cheie de acces",
@@ -10421,7 +10461,7 @@
       "recovery_renewed": "Coduri de recuperare noi. Cele vechi nu mai funcționează.",
       "recovery_saved": "Am salvat codurile",
       "require_2fa": "Cere autentificarea în doi pași",
-      "require_2fa_hint": "Un cont local fără autentificare în doi pași o configurează imediat după următoarea autentificare cu parolă și nu poate face altceva până atunci; NeoDesk Desktop și API-ul îl refuză până atunci. Conturile din director și cele cu autentificare unică rămân în grija furnizorului lor.",
+      "require_2fa_hint": "Un cont local fără autentificare în doi pași o configurează imediat după următoarea autentificare cu parolă și nu poate face altceva până atunci.",
       "sessions_any": "Un cont poate fi autentificat simultan pe oricâte browsere și dispozitive.",
       "sessions_up_to": "Un cont poate fi autentificat simultan pe cel mult {max} browsere și dispozitive.",
       "single_session": "O sesiune per cont",
@@ -10578,7 +10618,8 @@
       "tools_missing": "Neinstalate",
       "tools_ready": "Poate fi compilat aici",
       "tools_system": "Instalate pe server"
-    }
+    },
+    "inactive_docs": "Conturi care nu sunt atinse"
   },
   "settings_ui": {
     "changed": "Modificat, nesalvat",
@@ -12178,6 +12219,7 @@
     "password_reset_success": "Resetarea parolei cu succes",
     "password_too_short": "Parola trebuie să aibă cel puțin 8 caractere",
     "password_weak_hint": "Prea slabă pentru a fi salvată. Folosiți cel puțin 8 caractere și combinați litere mari și mici, cifre și simboluri.",
+    "phone": "Telefon",
     "pro_strategy_hint": "Opțional. Aplică setări ale clientului RustDesk Pro acestui utilizator. Nu schimbă rolul.",
     "pro_strategy_label": "Strategie RustDesk Pro",
     "pro_strategy_none": "Niciuna",
@@ -13355,6 +13397,10 @@
     "test_title": "Test: {name}",
     "title": "Webhookuri",
     "url": "Adresă",
-    "url_hint": "Unde ajung evenimentele, de exemplu https://hooks.example.com/neodesk. Adresele din rețeaua dvs. funcționează; adresele loopback și de metadate cloud sunt refuzate."
+    "url_hint": "Unde ajung evenimentele, de exemplu https://hooks.example.com/neodesk. Adresele din rețeaua dvs. funcționează; adresele loopback și de metadate cloud sunt refuzate.",
+    "event_security_raised_role_used": "Rol abia ridicat folosit",
+    "event_security_session_sweep": "Sesiuni către multe dispozitive în scurt timp",
+    "event_security_first_fleet_task": "Prima sarcină pe multe dispozitive",
+    "event_security_audit_chain_broken": "Lanțul de hash al jurnalului de audit este rupt"
   }
 }
