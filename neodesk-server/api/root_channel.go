@@ -39,6 +39,11 @@ type rootChannelRequest struct {
 	ServiceKey  string          `json:"service_key"`
 	DeviceProof string          `json:"device_proof"`
 	Computer    serviceComputer `json:"computer"`
+	// AppMissing, when set, says whether the NeoDesk app is gone from the
+	// computer while this background service keeps running (#1285). nil
+	// means the service didn't report it; it is taken only from an
+	// approved service.
+	AppMissing *bool `json:"app_missing"`
 }
 
 // isRootEnvelope reports whether an envelope names the root channel. It
@@ -163,6 +168,9 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		}
 	}
 	s.noteResponseReport(deviceID, body.ResponseReport)
+	if body.AppMissing != nil {
+		s.setAppMissing(deviceID, *body.AppMissing)
+	}
 
 	// What is made for the device's own key goes to its approved service
 	var signer []byte

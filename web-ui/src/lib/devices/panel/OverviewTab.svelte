@@ -310,6 +310,22 @@
 	</Notice>
 {/if}
 
+{#if device.app_missing && !device.soft_deleted}
+	<Notice tone="warning" title={t('device_detail.app_missing_title')} role="note">
+		<p>{t('device_detail.app_missing_line')}</p>
+		{#if device.app_missing_since}
+			<p>{t('device_detail.app_missing_since', { date: formatDateTime(device.app_missing_since) })}</p>
+		{/if}
+		<p>
+			<a
+				href="https://neode.sk/docs/console/add-a-computer"
+				target="_blank"
+				rel="noreferrer">{t('device_detail.app_missing_install')}</a
+			>
+		</p>
+	</Notice>
+{/if}
+
 {#if device.service_key && !device.soft_deleted}
 	<ServiceKey {device} serviceKey={device.service_key} />
 {/if}

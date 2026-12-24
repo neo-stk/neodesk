@@ -132,7 +132,7 @@ than 24 hours ahead of the server's clock is refused. The response key is made
 for this one request.
 
 The payload is `{"id", "version", "service_key", "device_proof", "computer",
-"results", "snapshots", "response_report"}`: the key once more;
+"results", "snapshots", "response_report", "app_missing"}`: the key once more;
 `device_proof`, the signature of the device's key under
 `neodesk root service key|<id>|<service_key>|<the server's public key>`;
 `computer` with `name`, `model`, `serial` and `system`; the results of earlier commands as in the telemetry of
@@ -142,6 +142,15 @@ device that has one. The server stores no other kind of snapshot from here. A
 result waits in the service until a sealed answer to the request that carried
 it opened, and goes again after anything else, as in the app; each is in a
 request once.
+
+`app_missing` is an optional boolean the service sends when it knows whether
+the NeoDesk app is still on the computer. The app's own sealed heartbeat stops
+when the app is deleted, so the server can't tell a deleted app from one that
+is merely quiet; the service, which keeps running, says so here. `true` marks
+the device as app-deleted with the time it was first seen, shown on its page in
+the console; `false` clears the mark, as does the app's next sealed heartbeat.
+The field is taken only from an approved service, and omitting it changes
+nothing.
 
 The server refuses with 401 when the envelope doesn't open, its payload
 names another id or service key, or it has no response key, and when it brings
