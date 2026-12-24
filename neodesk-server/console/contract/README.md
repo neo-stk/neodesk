@@ -267,7 +267,9 @@ unless the socket says otherwise. Later steps with the same `Name` work on
 the open socket. Each step sends `Send`, then collects what the console
 sends until `Expect` messages came, the console closed the socket
 (`WaitClose` waits for that), or `Wait` ran out (5 s), and listens `Quiet`
-longer (300 ms) so a message too many shows. `Close` closes from the
+longer (300 ms) so a message too many shows. When a comparing run's golden
+has fewer messages for the role than `Expect`, the step waits for that many
+and listens one second. `Close` closes from the
 suite's side. The sockets of a turn are closed when the turn ends.
 
 ```go
