@@ -4343,6 +4343,13 @@
      "in": "body",
      "type": "string",
      "help": "its tags, separated by commas"
+    },
+    {
+     "name": "service-key",
+     "in": "body",
+     "type": "string",
+     "help": "the fingerprint of the key its background service waits with, to approve that as well",
+     "field": "service_key"
     }
    ],
    "permission": "enrollment.approve"
@@ -4405,6 +4412,76 @@
    ],
    "permission": "enrollment.approve",
    "destructive": true
+  },
+  {
+   "name": "enrollment service-key-refuse",
+   "summary": "Refuse the key a Mac's background service waits with.",
+   "route": "POST /api/onboard/devices/{id}/service-key/refuse",
+   "description": "It stays refused until you approve it after all. Its tasks go on waiting.",
+   "args": [
+    {
+     "name": "id",
+     "help": "The device's ID"
+    }
+   ],
+   "flags": [
+    {
+     "name": "fingerprint",
+     "in": "body",
+     "type": "string",
+     "required": true,
+     "help": "the fingerprint that was shown"
+    }
+   ],
+   "permission": "enrollment.approve"
+  },
+  {
+   "name": "enrollment service-key-withdraw",
+   "summary": "Take back the approval of a Mac's background service.",
+   "route": "POST /api/onboard/devices/{id}/service-key/withdraw",
+   "description": "It gets no more tasks with administrator rights. They go on waiting.",
+   "args": [
+    {
+     "name": "id",
+     "help": "The device's ID"
+    }
+   ],
+   "flags": [
+    {
+     "name": "fingerprint",
+     "in": "body",
+     "type": "string",
+     "required": true,
+     "help": "the fingerprint that was shown"
+    }
+   ],
+   "permission": "enrollment.approve"
+  },
+  {
+   "name": "enrollment service-keys",
+   "summary": "List the keys Macs' background services wait with.",
+   "route": "GET /api/onboard/service-keys",
+   "description": "A Mac runs tasks with administrator rights in its background service. They wait until you approve the service's key.",
+   "permission": "enrollment.approve"
+  },
+  {
+   "name": "enrollment service-keys-approve",
+   "summary": "Approve the keys of one or more Macs' background services.",
+   "route": "POST /api/onboard/service-keys/approve",
+   "description": "A key that has changed since stays unapproved, and the answer says so.",
+   "flags": [
+    {
+     "name": "keys",
+     "in": "body",
+     "type": "list",
+     "required": true,
+     "help": "device IDs with the fingerprints that were shown, comma separated, like 123456789=A1:B2:C3:D4:E5:F6:07:18"
+    }
+   ],
+   "permission": "enrollment.approve",
+   "examples": [
+    "neodesk enrollment service-keys-approve --keys 123456789=A1:B2:C3:D4:E5:F6:07:18"
+   ]
   },
   {
    "name": "enrollment unreject",
@@ -5297,6 +5374,15 @@
    "permission": "enrollment.approve",
    "examples": [
     "neodesk invites approve-key 123456789"
+   ],
+   "flags": [
+    {
+     "name": "service-key",
+     "in": "body",
+     "type": "string",
+     "help": "the fingerprint of the key its background service waits with, to approve that as well",
+     "field": "service_key"
+    }
    ]
   },
   {

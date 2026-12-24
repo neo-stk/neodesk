@@ -87,7 +87,7 @@ func (a *hybridApp) seal(sequence uint64, method, path, authorization, payload s
 	return a.sealAs("neodesk telemetry2 request", nil, sequence, method, path, authorization, payload)
 }
 
-// sealRoot is a request of the device's root service
+// sealRoot is a request of the device's root service, whose key signs it
 // (docs/root-channel.md).
 func (a *hybridApp) sealRoot(sequence uint64, payload string) json.RawMessage {
 	a.t.Helper()
@@ -113,6 +113,7 @@ func (a *hybridApp) sealAs(label string, channel any, sequence uint64, method, p
 	}
 	if channel != nil {
 		envelope["channel"] = channel
+		envelope["service_key"] = b64(a.key.Public().(ed25519.PublicKey))
 	}
 	raw, err := json.Marshal(envelope)
 	if err != nil {

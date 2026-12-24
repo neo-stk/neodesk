@@ -42,6 +42,8 @@ export interface RequestRow {
 	blocked: boolean;
 	/** A waiting LAN request whose ID is already a device: that device */
 	existing: ExistingDevice | null;
+	/** The fingerprint of the key its background service waits with, '' for none */
+	service_key: string;
 }
 
 function status(s: string): RequestStatus {
@@ -66,7 +68,8 @@ export function fromLan(item: LanRegistration): RequestRow {
 		reason: item.rejected_reason,
 		banned: false,
 		blocked: false,
-		existing: st === 'pending' ? item.existing_device : null
+		existing: st === 'pending' ? item.existing_device : null,
+		service_key: ''
 	};
 }
 
@@ -87,7 +90,8 @@ export function fromPending(item: PendingEnrollment): RequestRow {
 		reason: '',
 		banned: false,
 		blocked: item.blocked,
-		existing: null
+		existing: null,
+		service_key: item.service_key
 	};
 }
 
@@ -109,7 +113,8 @@ export function fromHistory(item: EnrollmentDecision): RequestRow {
 		reason: '',
 		banned: item.banned,
 		blocked: false,
-		existing: null
+		existing: null,
+		service_key: ''
 	};
 }
 

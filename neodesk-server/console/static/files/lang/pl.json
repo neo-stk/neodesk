@@ -1354,7 +1354,10 @@
     "value_via_console": "konsola internetowa",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Zmieniono rolę w organizacji",
-    "action_security_detections_changed": "Zmieniono progi nietypowej aktywności"
+    "action_security_detections_changed": "Zmieniono progi nietypowej aktywności",
+    "action_device_service_key_approved": "Usługa w tle zatwierdzona",
+    "action_device_service_key_refused": "Usługa w tle odrzucona",
+    "action_device_service_key_withdrawn": "Cofnięto zatwierdzenie usługi w tle"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",
@@ -7967,6 +7970,18 @@
     "watermark_off": "Znak wodny wyłączony",
     "watermark_on": "Znak wodny włączony",
     "rules_docs": "Jak działają reguły nagrywania"
+  },
+  "service_key": {
+    "title": "Usługa w tle",
+    "waits": "Usługa w tle czeka na zatwierdzenie. Do tego czasu zadania z uprawnieniami administratora czekają.",
+    "changed": "To żądanie zastąpiło inne, które czekało.",
+    "replaces": "Usługa w tle tego Maca jest już zatwierdzona z innym kluczem. Zatwierdzenie tego klucza go zastąpi.",
+    "withdraw": "Cofnij zatwierdzenie",
+    "withdraw_effect": "Zadania z uprawnieniami administratora na {device} będą wtedy czekać, aż ponownie ją zatwierdzisz.",
+    "not_approved": "Teraz czeka inny klucz. Sprawdź go, zanim go zatwierdzisz.",
+    "with_device": "Zatwierdza to także usługę w tle, która wykonuje zadania z uprawnieniami administratora.",
+    "several_wait_one": "Usługa w tle na {count} Macu czeka na zatwierdzenie.",
+    "several_wait_other": "Usługi w tle na {count} Macach czekają na zatwierdzenie."
   },
   "registrations": {
     "allow_again": "Zezwól ponownie",

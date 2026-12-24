@@ -1338,7 +1338,10 @@
     "value_via_console": "Web コンソール",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "組織での役割を変更",
-    "action_security_detections_changed": "通常と異なる操作のしきい値を変更"
+    "action_security_detections_changed": "通常と異なる操作のしきい値を変更",
+    "action_device_service_key_approved": "バックグラウンドサービスを承認",
+    "action_device_service_key_refused": "バックグラウンドサービスを拒否",
+    "action_device_service_key_withdrawn": "バックグラウンドサービスの承認を取り消し"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",
@@ -7891,6 +7894,18 @@
     "watermark_off": "透かしオフ",
     "watermark_on": "透かしオン",
     "rules_docs": "録画ルールの仕組み"
+  },
+  "service_key": {
+    "title": "バックグラウンドサービス",
+    "waits": "バックグラウンドサービスは承認待ちです。承認されるまで、管理者権限のタスクは待機します。",
+    "changed": "このリクエストは、待機中の別のリクエストに置き換わりました。",
+    "replaces": "この Mac のバックグラウンドサービスは、すでに別のキーで承認されています。このキーを承認すると置き換えられます。",
+    "withdraw": "承認を取り消す",
+    "withdraw_effect": "{device} での管理者権限のタスクは、再び承認するまで待機します。",
+    "not_approved": "別のキーが承認待ちになっています。承認する前に確認してください。",
+    "with_device": "管理者権限のタスクを実行するバックグラウンドサービスも承認されます。",
+    "several_wait_one": "{count} 台の Mac のバックグラウンドサービスが承認待ちです。",
+    "several_wait_other": "{count} 台の Mac のバックグラウンドサービスが承認待ちです。"
   },
   "registrations": {
     "allow_again": "再度許可",

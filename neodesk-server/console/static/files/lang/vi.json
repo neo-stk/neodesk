@@ -1344,7 +1344,10 @@
     "value_via_console": "bảng điều khiển web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Đã thay đổi vai trò trong tổ chức",
-    "action_security_detections_changed": "Đã thay đổi ngưỡng hoạt động bất thường"
+    "action_security_detections_changed": "Đã thay đổi ngưỡng hoạt động bất thường",
+    "action_device_service_key_approved": "Đã phê duyệt dịch vụ nền",
+    "action_device_service_key_refused": "Đã từ chối dịch vụ nền",
+    "action_device_service_key_withdrawn": "Đã thu hồi phê duyệt dịch vụ nền"
   },
   "auditforward": {
     "action_failed": "Không thực hiện được: {reason}",
@@ -7897,6 +7900,18 @@
     "watermark_off": "Tắt hình mờ",
     "watermark_on": "Bật hình mờ",
     "rules_docs": "Cách hoạt động của quy tắc ghi"
+  },
+  "service_key": {
+    "title": "Dịch vụ nền",
+    "waits": "Dịch vụ nền đang chờ phê duyệt. Cho đến lúc đó, các tác vụ cần quyền quản trị viên sẽ chờ.",
+    "changed": "Yêu cầu này đã thay thế một yêu cầu khác đang chờ.",
+    "replaces": "Dịch vụ nền của máy Mac này đã được phê duyệt với khóa khác. Phê duyệt khóa này sẽ thay thế khóa đó.",
+    "withdraw": "Thu hồi phê duyệt",
+    "withdraw_effect": "Các tác vụ cần quyền quản trị viên trên {device} sau đó sẽ chờ cho đến khi bạn phê duyệt lại.",
+    "not_approved": "Hiện có một khóa khác đang chờ. Hãy kiểm tra trước khi phê duyệt.",
+    "with_device": "Thao tác này cũng phê duyệt dịch vụ nền, dịch vụ chạy các tác vụ với quyền quản trị viên.",
+    "several_wait_one": "Dịch vụ nền của {count} máy Mac đang chờ phê duyệt.",
+    "several_wait_other": "Dịch vụ nền của {count} máy Mac đang chờ phê duyệt."
   },
   "registrations": {
     "allow_again": "Cho phép lại",

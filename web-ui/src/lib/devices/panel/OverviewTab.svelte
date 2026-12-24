@@ -42,6 +42,7 @@
 	import { isCompanionDevice, isDesktopDevice } from '../unattended.ts';
 	import ConnectionMode from './ConnectionMode.svelte';
 	import PanelSection from './PanelSection.svelte';
+	import ServiceKey from './ServiceKey.svelte';
 	import SitePinDialog from './SitePinDialog.svelte';
 	import UnattendedAccess from './UnattendedAccess.svelte';
 
@@ -307,6 +308,10 @@
 			{/if}
 		</p>
 	</Notice>
+{/if}
+
+{#if device.service_key && !device.soft_deleted}
+	<ServiceKey {device} serviceKey={device.service_key} />
 {/if}
 
 {#if load}

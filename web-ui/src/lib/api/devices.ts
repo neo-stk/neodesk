@@ -7,6 +7,7 @@
 import * as v from 'valibot';
 import { collatorFor } from '#lib/i18n/format.ts';
 import { api, request, wrapped, BoolLike, Text, Ok, ApiError, clientMessages } from './client.ts';
+import { DeviceServiceKey } from './service-keys.ts';
 import { SiteRef } from './sites.ts';
 
 const Str = Text;
@@ -185,6 +186,8 @@ export const DeviceDetail = v.looseObject({
 	/** The relay node the device reaches the server through (a site without internet access), null for none */
 	via_node: v.optional(v.nullable(SiteRef)),
 	key_request: v.optional(v.nullable(KeyRequest)),
+	/** The key of a Mac's background service, approved or waiting */
+	service_key: v.optional(v.nullable(DeviceServiceKey)),
 	/** It came back with another key, which the server refuses: no session reaches it */
 	key_refused: v.optional(v.boolean(), false)
 });

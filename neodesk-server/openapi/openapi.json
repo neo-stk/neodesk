@@ -15808,6 +15808,10 @@
            "type": "string"
           },
           "description": "Make the device a member of these manual device groups and of no other manual group the account sees; at most 100"
+         },
+         "service_key": {
+          "type": "string",
+          "description": "The fingerprint of the key its background service waits with (service_key of the list), to approve that as well"
          }
         }
        }
@@ -31882,6 +31886,21 @@
       "description": "The device ID (see invites show, refused.device_id)"
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "service_key": {
+          "type": "string",
+          "description": "The fingerprint of the key its background service waits with, to approve that as well"
+         }
+        }
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Done",
@@ -31917,6 +31936,16 @@
        }
       }
      },
+     "409": {
+      "description": "service_key_changed: another key than the one with this fingerprint is there by now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
      "500": {
       "description": "server_error",
       "content": {
@@ -31939,6 +31968,220 @@
     ],
     "x-permission": "enrollment.approve",
     "x-command": "neodesk invites approve-key"
+   }
+  },
+  "/api/onboard/devices/{id}/service-key/refuse": {
+   "post": {
+    "operationId": "enrollmentServiceKeyRefuse",
+    "summary": "Refuse the key a Mac's background service waits with",
+    "description": "The key stays refused until somebody approves it after all. The tasks go on waiting.",
+    "tags": [
+     "enrollment"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The device ID"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "fingerprint": {
+          "type": "string",
+          "description": "The fingerprint that was shown"
+         }
+        },
+        "required": [
+         "fingerprint"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          }
+         },
+         "required": [
+          "success"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "description": "no_service_key: the device has no such key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "service_key_changed: another key than the one with this fingerprint is there by now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "server_error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "enrollment.approve",
+    "x-command": "neodesk enrollment service-key-refuse"
+   }
+  },
+  "/api/onboard/devices/{id}/service-key/withdraw": {
+   "post": {
+    "operationId": "enrollmentServiceKeyWithdraw",
+    "summary": "Take back the approval of a Mac's background service",
+    "description": "The service gets no more tasks with administrator rights from its next request on. The tasks go on waiting.",
+    "tags": [
+     "enrollment"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The device ID"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "fingerprint": {
+          "type": "string",
+          "description": "The fingerprint that was shown"
+         }
+        },
+        "required": [
+         "fingerprint"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          }
+         },
+         "required": [
+          "success"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "description": "no_service_key: the device has no such key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "service_key_changed: another key than the one with this fingerprint is there by now",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "server_error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "enrollment.approve",
+    "x-command": "neodesk enrollment service-key-withdraw"
    }
   },
   "/api/onboard/invites": {
@@ -115733,6 +115976,204 @@
     "x-permission": "enrollment.manage",
     "x-command": "neodesk device-tokens field-presets"
    }
+  },
+  "/api/onboard/service-keys": {
+   "get": {
+    "operationId": "enrollmentServiceKeys",
+    "summary": "List the keys Macs' background services wait with",
+    "description": "A Mac runs tasks with administrator rights in its background service, which has a key of its own. Until somebody approves that key, those tasks wait. A Mac that waits for approval itself isn't listed: approving it can take both.",
+    "tags": [
+     "enrollment"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "keys": {
+           "type": "array",
+           "items": {
+            "allOf": [
+             {
+              "$ref": "#/components/schemas/ServiceKey"
+             },
+             {
+              "type": "object",
+              "properties": {
+               "device_id": {
+                "type": "string"
+               },
+               "changed": {
+                "type": "boolean",
+                "description": "It took the place of another key that waited"
+               },
+               "replaces": {
+                "type": "boolean",
+                "description": "Another key of the device is approved, and approving this one takes its place"
+               }
+              },
+              "required": [
+               "device_id"
+              ]
+             }
+            ]
+           }
+          }
+         },
+         "required": [
+          "success",
+          "keys"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "server_error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "enrollment.approve",
+    "x-command": "neodesk enrollment service-keys"
+   }
+  },
+  "/api/onboard/service-keys/approve": {
+   "post": {
+    "operationId": "enrollmentServiceKeysApprove",
+    "summary": "Approve the keys of one or more Macs' background services",
+    "description": "Each key is named by its device ID and the fingerprint that was shown. One that has changed since stays unapproved, and the answer says so.",
+    "tags": [
+     "enrollment"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "keys": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+           "type": "string"
+          },
+          "description": "<device ID>=<fingerprint>"
+         }
+        },
+        "required": [
+         "keys"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "type": "boolean",
+           "description": "Every key was approved"
+          },
+          "results": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "device_id": {
+              "type": "string"
+             },
+             "error": {
+              "type": "string",
+              "description": "Why it wasn't approved: no_service_key, service_key_changed or server_error"
+             }
+            },
+            "required": [
+             "device_id"
+            ]
+           }
+          }
+         },
+         "required": [
+          "success",
+          "results"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "keys_required",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "server_error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "enrollment.approve",
+    "x-command": "neodesk enrollment service-keys-approve"
+   }
   }
  },
  "webhooks": {
@@ -123332,6 +123773,9 @@
      "key_request": {
       "type": "object",
       "description": "Only when set: a new key the device brought to an invite, for an administrator to approve"
+     },
+     "service_key": {
+      "$ref": "#/components/schemas/DeviceServiceKey"
      },
      "remote_target": {
       "type": "boolean",
@@ -138182,6 +138626,90 @@
      "ids",
      "message"
     ]
+   },
+   "ServiceKey": {
+    "type": "object",
+    "description": "The key of the background service of a Mac. The service takes tasks with administrator rights only once somebody approved it.",
+    "properties": {
+     "fingerprint": {
+      "type": "string",
+      "description": "The first 8 bytes of the key in hex, to compare with what the computer has"
+     },
+     "name": {
+      "type": "string",
+      "description": "The computer's name"
+     },
+     "model": {
+      "type": "string",
+      "description": "The model, such as Mac14,2"
+     },
+     "serial": {
+      "type": "string",
+      "description": "The serial number"
+     },
+     "system": {
+      "type": "string",
+      "description": "The macOS version"
+     },
+     "ip": {
+      "type": "string",
+      "description": "The address the request came from"
+     },
+     "requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it asked"
+     }
+    }
+   },
+   "DeviceServiceKey": {
+    "type": "object",
+    "description": "Only when set: the key of the background service of a Mac, approved or not",
+    "properties": {
+     "approved": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/ServiceKey"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "approved_at": {
+          "type": "string",
+          "format": "date-time"
+         },
+         "approved_by": {
+          "type": "string"
+         }
+        }
+       }
+      ]
+     },
+     "request": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/ServiceKey"
+       },
+       {
+        "type": "object",
+        "properties": {
+         "changed": {
+          "type": "boolean",
+          "description": "It took the place of another key that waited"
+         },
+         "replaces": {
+          "type": "boolean",
+          "description": "Another key of the device is approved, and approving this one takes its place"
+         },
+         "refused": {
+          "type": "boolean",
+          "description": "Somebody refused it or took its approval back"
+         }
+        }
+       }
+      ]
+     }
+    }
    }
   },
   "responses": {
@@ -138492,6 +139020,14 @@
   },
   {
    "route": "POST /api/onboard/devices/{id}/key-request/approve",
+   "reason": "Only the console calls it, inside the server process; from outside it answers 404."
+  },
+  {
+   "route": "POST /api/onboard/devices/{id}/service-key/{verb}",
+   "reason": "Only the console calls it, inside the server process; from outside it answers 404."
+  },
+  {
+   "route": "GET /api/onboard/service-keys",
    "reason": "Only the console calls it, inside the server process; from outside it answers 404."
   },
   {

@@ -1338,7 +1338,10 @@
     "value_via_console": "網頁主控台",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "組織角色已變更",
-    "action_security_detections_changed": "異常活動閾值已變更"
+    "action_security_detections_changed": "異常活動閾值已變更",
+    "action_device_service_key_approved": "已批准背景服務",
+    "action_device_service_key_refused": "已拒絕背景服務",
+    "action_device_service_key_withdrawn": "已收回背景服務的批准"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -7895,6 +7898,18 @@
     "watermark_off": "浮水印關閉",
     "watermark_on": "浮水印開啟",
     "rules_docs": "錄製規則如何生效"
+  },
+  "service_key": {
+    "title": "背景服務",
+    "waits": "背景服務正在等待批准。在此之前，需要管理員權限的工作會一直等待。",
+    "changed": "此請求取代了另一個正在等待的請求。",
+    "replaces": "這台 Mac 的背景服務已使用另一個金鑰獲得批准。批准此金鑰會取代它。",
+    "withdraw": "收回批准",
+    "withdraw_effect": "之後，{device} 上需要管理員權限的工作會等待，直到你再次批准。",
+    "not_approved": "現在等待的是另一個金鑰。批准前請先核對。",
+    "with_device": "這也會批准其背景服務，該服務以管理員權限執行工作。",
+    "several_wait_one": "{count} 台 Mac 的背景服務正在等待批准。",
+    "several_wait_other": "{count} 台 Mac 的背景服務正在等待批准。"
   },
   "registrations": {
     "allow_again": "重新允許",

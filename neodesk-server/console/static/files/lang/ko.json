@@ -1338,7 +1338,10 @@
     "value_via_console": "웹 콘솔",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "조직 역할 변경됨",
-    "action_security_detections_changed": "비정상 활동 임계값 변경됨"
+    "action_security_detections_changed": "비정상 활동 임계값 변경됨",
+    "action_device_service_key_approved": "백그라운드 서비스 승인됨",
+    "action_device_service_key_refused": "백그라운드 서비스 거부됨",
+    "action_device_service_key_withdrawn": "백그라운드 서비스 승인 취소됨"
   },
   "auditforward": {
     "action_failed": "작업을 완료하지 못했습니다: {reason}",
@@ -7891,6 +7894,18 @@
     "watermark_off": "워터마크 꺼짐",
     "watermark_on": "워터마크 켜짐",
     "rules_docs": "녹화 규칙의 작동 방식"
+  },
+  "service_key": {
+    "title": "백그라운드 서비스",
+    "waits": "백그라운드 서비스가 승인을 기다리고 있습니다. 그때까지 관리자 권한 작업은 대기합니다.",
+    "changed": "이 요청이 대기 중이던 다른 요청을 대체했습니다.",
+    "replaces": "이 Mac의 백그라운드 서비스는 이미 다른 키로 승인되어 있습니다. 이 키를 승인하면 기존 키를 대체합니다.",
+    "withdraw": "승인 취소",
+    "withdraw_effect": "그러면 {device}의 관리자 권한 작업은 다시 승인할 때까지 대기합니다.",
+    "not_approved": "이제 다른 키가 대기 중입니다. 승인하기 전에 확인하세요.",
+    "with_device": "관리자 권한 작업을 실행하는 백그라운드 서비스도 함께 승인됩니다.",
+    "several_wait_one": "Mac {count}대의 백그라운드 서비스가 승인을 기다리고 있습니다.",
+    "several_wait_other": "Mac {count}대의 백그라운드 서비스가 승인을 기다리고 있습니다."
   },
   "registrations": {
     "allow_again": "다시 허용",

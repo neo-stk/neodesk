@@ -537,6 +537,7 @@ console-http	GET /api/onboard/invites/{id}	console/routes/onboard/routes.go	cred
 console-http	GET /api/onboard/public/{code}	console/routes/onboard/routes.go	credential
 console-http	GET /api/onboard/public/{code}/download	console/routes/onboard/routes.go	credential
 console-http	GET /api/onboard/public/{code}/state	console/routes/onboard/routes.go	credential
+console-http	GET /api/onboard/service-keys	console/routes/onboard/routes.go	credential
 console-http	GET /api/onboard/status	console/routes/onboard/routes.go	credential
 console-http	GET /api/openapi.json	console/routes/apitokens/routes.go	public
 console-http	GET /api/panel/access/catalog	console/routes/panelaccess/routes.go	tenant-resource
@@ -1050,8 +1051,11 @@ console-http	POST /api/network/targets	console/routes/network/routes.go	tenant-r
 console-http	POST /api/network/targets/{id}/check	console/routes/network/routes.go	tenant-resource
 console-http	POST /api/network/tcp	console/routes/network/routes.go	tenant-resource
 console-http	POST /api/onboard/devices/{id}/approve-key	console/routes/onboard/routes.go	credential
+console-http	POST /api/onboard/devices/{id}/service-key/refuse	console/routes/onboard/routes.go	credential
+console-http	POST /api/onboard/devices/{id}/service-key/withdraw	console/routes/onboard/routes.go	credential
 console-http	POST /api/onboard/invites	console/routes/onboard/routes.go	credential
 console-http	POST /api/onboard/invites/{id}/mail	console/routes/onboard/routes.go	credential
+console-http	POST /api/onboard/service-keys/approve	console/routes/onboard/routes.go	credential
 console-http	POST /api/panel/api-tokens	console/routes/apitokens/routes.go	identity
 console-http	POST /api/panel/billing/contracts	console/routes/commercialization/routes.go	tenant-resource
 console-http	POST /api/panel/billing/packages	console/routes/commercialization/routes.go	tenant-resource
@@ -1472,6 +1476,7 @@ direct-http	GET /api/onboard/codes/{id}	api/onboard_codes	credential
 direct-http	GET /api/onboard/devices/{id}/key-request	api/onboard_codes	credential
 direct-http	GET /api/onboard/feedback	api/onboard_feedback	credential
 direct-http	GET /api/onboard/feedback/{id}	api/onboard_feedback	credential
+direct-http	GET /api/onboard/service-keys	api/onboard_codes	credential
 direct-http	GET /api/onboard/sessions	api/onboard_sessions	credential
 direct-http	GET /api/org	api/org_handlers	organization
 direct-http	GET /api/org/default/resource-policy	api/resource_control	organization
@@ -1637,6 +1642,7 @@ direct-http	POST /api/onboard/codes/prune	api/onboard_codes	credential
 direct-http	POST /api/onboard/codes/redeem	api/onboard_codes	credential
 direct-http	POST /api/onboard/devices	api/onboard_codes	credential
 direct-http	POST /api/onboard/devices/{id}/key-request/approve	api/onboard_codes	credential
+direct-http	POST /api/onboard/devices/{id}/service-key/{verb}	api/onboard_codes	credential
 direct-http	POST /api/org	api/org_handlers	platform
 direct-http	POST /api/org-invitations/lookup	api/org_invitations	organization
 direct-http	POST /api/org-invitations/redeem	api/org_invitations	organization

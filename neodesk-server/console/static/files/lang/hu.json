@@ -1344,7 +1344,10 @@
     "value_via_console": "a webkonzol",
     "value_via_desktop": "a NeoDesk Desktop",
     "action_org_member_role_changed": "Szervezeti szerep módosítva",
-    "action_security_detections_changed": "A szokatlan tevékenység küszöbértékei módosultak"
+    "action_security_detections_changed": "A szokatlan tevékenység küszöbértékei módosultak",
+    "action_device_service_key_approved": "Háttérszolgáltatás jóváhagyva",
+    "action_device_service_key_refused": "Háttérszolgáltatás elutasítva",
+    "action_device_service_key_withdrawn": "Háttérszolgáltatás jóváhagyása visszavonva"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",
@@ -7897,6 +7900,18 @@
     "watermark_off": "Vízjel ki",
     "watermark_on": "Vízjel be",
     "rules_docs": "Így működnek a rögzítési szabályok"
+  },
+  "service_key": {
+    "title": "Háttérszolgáltatás",
+    "waits": "A háttérszolgáltatás jóváhagyásra vár. Addig a rendszergazdai jogot igénylő feladatok várnak.",
+    "changed": "Ez a kérés egy másik, várakozó kérés helyére lépett.",
+    "replaces": "Ennek a Macnek a háttérszolgáltatása már jóvá van hagyva egy másik kulccsal. Ha ezt jóváhagyja, az a másik helyébe lép.",
+    "withdraw": "Jóváhagyás visszavonása",
+    "withdraw_effect": "A rendszergazdai jogot igénylő feladatok ezután várnak a(z) {device} eszközön, amíg újra jóvá nem hagyja.",
+    "not_approved": "Időközben másik kulcs vár. Ellenőrizze, mielőtt jóváhagyja.",
+    "with_device": "Ez a háttérszolgáltatását is jóváhagyja, amely rendszergazdai joggal futtat feladatokat.",
+    "several_wait_one": "{count} Mac háttérszolgáltatása jóváhagyásra vár.",
+    "several_wait_other": "{count} Mac háttérszolgáltatása jóváhagyásra vár."
   },
   "registrations": {
     "allow_again": "Újbóli engedélyezés",

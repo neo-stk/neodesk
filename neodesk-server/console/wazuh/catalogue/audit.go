@@ -563,4 +563,7 @@ var auditRows = []def{
 	row(752, "setup_completed", SignIn, 7, tAccount, "First VM appliance administrator created"),
 	row(753, "org_member_role_changed", Admin, 7, tPrivilege, "Organization role changed").bothFeeds(),
 	row(754, "security_detections_changed", Admin, 7, tConfig, "Thresholds of the security detections changed"),
+	row(755, "device_service_key_approved", Device, 5, tDeviceAccess, "Background service of a Mac approved").bothFeeds(),
+	row(756, "device_service_key_refused", Device, 3, tDeviceChange, "Background service of a Mac refused").bothFeeds(),
+	row(757, "device_service_key_withdrawn", Device, 5, tDeviceChange, "Approval of a Mac's background service taken back").bothFeeds(),
 }

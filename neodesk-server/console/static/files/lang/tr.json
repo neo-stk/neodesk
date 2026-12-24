@@ -1344,7 +1344,10 @@
     "value_via_console": "web konsolu",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Kuruluş rolü değiştirildi",
-    "action_security_detections_changed": "Olağan dışı etkinlik eşikleri değiştirildi"
+    "action_security_detections_changed": "Olağan dışı etkinlik eşikleri değiştirildi",
+    "action_device_service_key_approved": "Arka plan hizmeti onaylandı",
+    "action_device_service_key_refused": "Arka plan hizmeti reddedildi",
+    "action_device_service_key_withdrawn": "Arka plan hizmetinin onayı geri alındı"
   },
   "auditforward": {
     "action_failed": "Bu işlem yapılamadı: {reason}",
@@ -7897,6 +7900,18 @@
     "watermark_off": "Filigran kapalı",
     "watermark_on": "Filigran açık",
     "rules_docs": "Kayıt kuralları nasıl çalışır?"
+  },
+  "service_key": {
+    "title": "Arka plan hizmeti",
+    "waits": "Arka plan hizmeti onay bekliyor. O zamana kadar yönetici hakları gerektiren görevler bekler.",
+    "changed": "Bu istek, bekleyen başka bir isteğin yerini aldı.",
+    "replaces": "Bu Mac'in arka plan hizmeti zaten başka bir anahtarla onaylı. Bunu onaylarsanız diğerinin yerini alır.",
+    "withdraw": "Onayı geri al",
+    "withdraw_effect": "{device} üzerindeki yönetici hakları gerektiren görevler, siz yeniden onaylayana kadar bekler.",
+    "not_approved": "Şimdi başka bir anahtar bekliyor. Onaylamadan önce kontrol edin.",
+    "with_device": "Bu, görevleri yönetici haklarıyla çalıştıran arka plan hizmetini de onaylar.",
+    "several_wait_one": "{count} Mac'in arka plan hizmeti onay bekliyor.",
+    "several_wait_other": "{count} Mac'in arka plan hizmetleri onay bekliyor."
   },
   "registrations": {
     "allow_again": "Yeniden izin ver",

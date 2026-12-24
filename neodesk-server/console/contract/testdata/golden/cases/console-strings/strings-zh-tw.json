@@ -926,6 +926,9 @@
       "action_device_restored": "裝置已還原",
       "action_device_revoked": "裝置的存取權已撤銷",
       "action_device_scope_default_updated": "預設裝置可見範圍已變更",
+      "action_device_service_key_approved": "已批准背景服務",
+      "action_device_service_key_refused": "已拒絕背景服務",
+      "action_device_service_key_withdrawn": "已收回背景服務的批准",
       "action_device_site_pinned": "裝置據點已變更",
       "action_device_tag_deleted": "標籤已刪除",
       "action_device_tag_renamed": "標籤已重新命名",
@@ -9426,6 +9429,18 @@
       "term_lib_failed": "無法載入終端機。請重新載入頁面後再試一次。",
       "terminal_description": "執行此主控台的機器上的命令列。每次開啟工作階段都會記錄在稽核記錄中。",
       "uptime": "運行時間"
+     },
+     "service_key": {
+      "changed": "此請求取代了另一個正在等待的請求。",
+      "not_approved": "現在等待的是另一個金鑰。批准前請先核對。",
+      "replaces": "這台 Mac 的背景服務已使用另一個金鑰獲得批准。批准此金鑰會取代它。",
+      "several_wait_one": "{count} 台 Mac 的背景服務正在等待批准。",
+      "several_wait_other": "{count} 台 Mac 的背景服務正在等待批准。",
+      "title": "背景服務",
+      "waits": "背景服務正在等待批准。在此之前，需要管理員權限的工作會一直等待。",
+      "with_device": "這也會批准其背景服務，該服務以管理員權限執行工作。",
+      "withdraw": "收回批准",
+      "withdraw_effect": "之後，{device} 上需要管理員權限的工作會等待，直到你再次批准。"
      },
      "sessions": {
       "address": "位址",

@@ -54,11 +54,21 @@ func (c *Client) enrollmentList(ctx context.Context, path string, opts ...CallOp
 // {display_name, sync_mode, tags}; sync_mode is "standard" when empty. W or
 // F1.
 func (c *Client) ApproveEnrollment(ctx context.Context, deviceID string, displayName, syncMode, tags any) *Object {
-	return c.wrapped(ctx, f1, http.MethodPost, "/enrollment/approve/"+seg(deviceID), Body(NewObject(
+	return c.ApproveEnrollmentWith(ctx, deviceID, displayName, syncMode, tags, "")
+}
+
+// ApproveEnrollmentWith approves the key of the computer's background service
+// along with it: the one with the fingerprint serviceKey, none for "".
+func (c *Client) ApproveEnrollmentWith(ctx context.Context, deviceID string, displayName, syncMode, tags any, serviceKey string) *Object {
+	body := NewObject(
 		"display_name", or(displayName, ""),
 		"sync_mode", or(syncMode, "standard"),
 		"tags", or(tags, ""),
-	)))
+	)
+	if serviceKey != "" {
+		body.Set("service_key", serviceKey)
+	}
+	return c.wrapped(ctx, f1, http.MethodPost, "/enrollment/approve/"+seg(deviceID), Body(body))
 }
 
 // RejectEnrollment calls POST /api/enrollment/reject/{deviceID} with {ban}.

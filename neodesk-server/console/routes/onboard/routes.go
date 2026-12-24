@@ -150,6 +150,10 @@ func RegisterWith(d *kit.Deps, opts Options) {
 	r.Delete("/api/onboard/invites/{id}", h.revokeInvite, d.RequireAuth, approve)
 	r.Post("/api/onboard/invites/{id}/mail", h.mailInvite, d.RequireAuth, approve)
 	r.Post("/api/onboard/devices/{id}/approve-key", h.approveKey, d.RequireAuth, approve, d.RequireDeviceInScope)
+	r.Get("/api/onboard/service-keys", h.listServiceKeys, d.RequireAuth, approve)
+	r.Post("/api/onboard/service-keys/approve", h.approveServiceKeys, d.RequireAuth, approve)
+	r.Post("/api/onboard/devices/{id}/service-key/refuse", h.decideServiceKey("refuse"), d.RequireAuth, approve, d.RequireDeviceInScope)
+	r.Post("/api/onboard/devices/{id}/service-key/withdraw", h.decideServiceKey("withdraw"), d.RequireAuth, approve, d.RequireDeviceInScope)
 
 	r.Get("/api/support/sessions", h.listSessions, d.RequireAuth, connect)
 	r.Post("/api/support/sessions", h.createSession, d.RequireAuth, connect)

@@ -1338,7 +1338,10 @@
     "value_via_console": "die Webkonsole",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisationsrolle geändert",
-    "action_security_detections_changed": "Schwellenwerte für ungewöhnliche Aktivitäten geändert"
+    "action_security_detections_changed": "Schwellenwerte für ungewöhnliche Aktivitäten geändert",
+    "action_device_service_key_approved": "Hintergrunddienst genehmigt",
+    "action_device_service_key_refused": "Hintergrunddienst abgelehnt",
+    "action_device_service_key_withdrawn": "Genehmigung des Hintergrunddienstes zurückgenommen"
   },
   "auditforward": {
     "action_failed": "Das hat nicht geklappt: {reason}",
@@ -7891,6 +7894,18 @@
     "watermark_off": "Wasserzeichen aus",
     "watermark_on": "Wasserzeichen an",
     "rules_docs": "So funktionieren die Aufzeichnungsregeln"
+  },
+  "service_key": {
+    "title": "Hintergrunddienst",
+    "waits": "Der Hintergrunddienst wartet auf Genehmigung. Bis dahin warten Aufgaben mit Administratorrechten.",
+    "changed": "Diese Anfrage hat eine andere ersetzt, die noch wartete.",
+    "replaces": "Der Hintergrunddienst dieses Macs ist schon mit einem anderen Schlüssel genehmigt. Genehmigst du diesen, ersetzt er den anderen.",
+    "withdraw": "Genehmigung zurücknehmen",
+    "withdraw_effect": "Aufgaben mit Administratorrechten auf {device} warten dann, bis du den Dienst wieder genehmigst.",
+    "not_approved": "Inzwischen wartet ein anderer Schlüssel. Prüf ihn, bevor du ihn genehmigst.",
+    "with_device": "Das genehmigt auch den Hintergrunddienst, der Aufgaben mit Administratorrechten ausführt.",
+    "several_wait_one": "Der Hintergrunddienst von {count} Mac wartet auf Genehmigung.",
+    "several_wait_other": "Die Hintergrunddienste von {count} Macs warten auf Genehmigung."
   },
   "registrations": {
     "allow_again": "Wieder zulassen",

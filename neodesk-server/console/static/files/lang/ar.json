@@ -1369,7 +1369,10 @@
     "value_via_console": "وحدة تحكم الويب",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "تم تغيير الدور في المؤسسة",
-    "action_security_detections_changed": "تم تغيير حدود النشاط غير المعتاد"
+    "action_security_detections_changed": "تم تغيير حدود النشاط غير المعتاد",
+    "action_device_service_key_approved": "تمت الموافقة على خدمة الخلفية",
+    "action_device_service_key_refused": "تم رفض خدمة الخلفية",
+    "action_device_service_key_withdrawn": "تم سحب الموافقة على خدمة الخلفية"
   },
   "auditforward": {
     "action_failed": "لم تنجح العملية: {reason}",
@@ -8013,6 +8016,18 @@
     "watermark_off": "العلامة المائية متوقفة",
     "watermark_on": "العلامة المائية مفعّلة",
     "rules_docs": "كيف تعمل قواعد التسجيل"
+  },
+  "service_key": {
+    "title": "خدمة الخلفية",
+    "waits": "تنتظر خدمة الخلفية الموافقة. وحتى ذلك الحين تنتظر المهام التي تحتاج إلى صلاحيات المسؤول.",
+    "changed": "حل هذا الطلب محل طلب آخر كان في الانتظار.",
+    "replaces": "خدمة الخلفية لهذا الـ Mac معتمدة بالفعل بمفتاح آخر. الموافقة على هذا المفتاح تحل محله.",
+    "withdraw": "سحب الموافقة",
+    "withdraw_effect": "ستنتظر بعدها المهام التي تحتاج إلى صلاحيات المسؤول على {device} حتى توافق مرة أخرى.",
+    "not_approved": "هناك مفتاح آخر في الانتظار الآن. تحقق منه قبل الموافقة عليه.",
+    "with_device": "يوافق هذا أيضًا على خدمة الخلفية التي تنفذ المهام بصلاحيات المسؤول.",
+    "several_wait_one": "تنتظر خدمة الخلفية في {count} من أجهزة Mac الموافقة.",
+    "several_wait_other": "تنتظر خدمات الخلفية في {count} من أجهزة Mac الموافقة."
   },
   "registrations": {
     "allow_again": "السماح مجددًا",

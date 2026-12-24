@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log"
@@ -13,10 +14,10 @@ import (
 // The root channel (docs/root-channel.md): on a Mac the app that seals the
 // heartbeat runs as the signed-in person, and only the background service
 // runs as root. That service asks for its own work, in a request it seals
-// itself: signed with the device's key, numbered by its own counter, and
-// answered to a response key it made for this one request. The person's app
-// never sees or carries the work; it only hears that there is some
-// (root_check).
+// itself: signed with a key of its own that somebody approved
+// (service_key.go), numbered by its own counter, and answered to a response
+// key it made for this one request. The person's app never sees or carries
+// the work; it only hears that there is some (root_check).
 
 // CapRootChannel is the capability of a device whose root service is
 // paired with this server and has asked it for work.
@@ -33,6 +34,11 @@ type rootChannelRequest struct {
 	Results        []clientTelemetryCommandResult `json:"results"`
 	Snapshots      []clientTelemetrySnapshot      `json:"snapshots"`
 	ResponseReport json.RawMessage                `json:"response_report"`
+	// ServiceKey is the key of the envelope once more, inside it, and
+	// DeviceProof the device's word for it
+	ServiceKey  string          `json:"service_key"`
+	DeviceProof string          `json:"device_proof"`
+	Computer    serviceComputer `json:"computer"`
 }
 
 // isRootEnvelope reports whether an envelope names the root channel. It
@@ -115,15 +121,36 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		return
 	}
 	var body rootChannelRequest
-	if err := json.Unmarshal(opened.Payload, &body); err != nil || body.ID != deviceID {
+	serviceKey := base64.StdEncoding.EncodeToString(opened.DevicePublicKey)
+	if err := json.Unmarshal(opened.Payload, &body); err != nil || body.ID != deviceID || body.ServiceKey != serviceKey {
 		refuse(errRootChannelPayload)
 		return
 	}
-	sealedRejections.opened("root channel", deviceID)
 	if !s.allowClientAPIDevice(w, "root|"+deviceID, clientIP, "heartbeat") {
 		return
 	}
 	if banned() {
+		return
+	}
+	state, err := s.seenServiceKey(deviceID, serviceKey, body.DeviceProof, clientIP, opened.Sequence, body.Computer)
+	if err == nil && state == serviceKeyApproved {
+		err = s.takeSequence(rootCall.sequencePrefix()+deviceID, opened.Sequence)
+	}
+	if err != nil {
+		refuse(err)
+		return
+	}
+	sealedRejections.opened("root channel", deviceID)
+	answer := map[string]any{
+		"root_channel": 1,
+		"device_id":    deviceID,
+		"key_fp":       responseKeyFP(opened.DevicePublicKey),
+		"service_key":  state,
+		"server_time":  responseTime(time.Now()),
+	}
+	if state != serviceKeyApproved {
+		// The results it brought wait in the service
+		s.sealRootAnswer(w, deviceID, answer, opened.Reply)
 		return
 	}
 	if len(body.Results) > 0 {
@@ -137,28 +164,30 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 	}
 	s.noteResponseReport(deviceID, body.ResponseReport)
 
-	signer := opened.DevicePublicKey
-	answer := map[string]any{
-		"root_channel": 1,
-		"device_id":    deviceID,
-		"key_fp":       responseKeyFP(signer),
-		"server_time":  responseTime(time.Now()),
+	// What is made for the device's own key goes to its approved service
+	var signer []byte
+	if peer, err := s.db.GetPeer(deviceID); err == nil && peer != nil {
+		signer = peer.PK
 	}
-	state, err := s.responseStateWire(deviceID, signer)
+	lasting, err := s.responseStateWire(deviceID, signer)
 	if err != nil {
 		log.Printf("[response] state of %s: %v", deviceID, err)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "response_state_unavailable"})
 		return
 	}
-	if state != nil {
-		answer["response_state"] = state
+	if lasting != nil {
+		answer["response_state"] = lasting
 	}
 	commands := s.telemetryCommandsForDevice(deviceID, rootCommand)
 	commands = s.responseCommands(deviceID, s.wazuhEnrolments(deviceID, commands, signer), signer)
 	if len(commands) > 0 {
 		answer["commands"] = commands
 	}
-	envelope, err := s.sealTelemetryResponse(deviceID, answer, *opened.Reply)
+	s.sealRootAnswer(w, deviceID, answer, opened.Reply)
+}
+
+func (s *Server) sealRootAnswer(w http.ResponseWriter, deviceID string, answer map[string]any, reply *telemetryReply) {
+	envelope, err := s.sealTelemetryResponse(deviceID, answer, *reply)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "root_channel_unavailable"})
 		return

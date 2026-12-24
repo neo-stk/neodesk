@@ -1344,7 +1344,10 @@
     "value_via_console": "verkkokonsoli",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Organisaatiorooli vaihdettu",
-    "action_security_detections_changed": "Epätavallisen toiminnan raja-arvot muutettu"
+    "action_security_detections_changed": "Epätavallisen toiminnan raja-arvot muutettu",
+    "action_device_service_key_approved": "Taustapalvelu hyväksytty",
+    "action_device_service_key_refused": "Taustapalvelu hylätty",
+    "action_device_service_key_withdrawn": "Taustapalvelun hyväksyntä peruttu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -7897,6 +7900,18 @@
     "watermark_off": "Vesileima pois",
     "watermark_on": "Vesileima päällä",
     "rules_docs": "Näin tallennussäännöt toimivat"
+  },
+  "service_key": {
+    "title": "Taustapalvelu",
+    "waits": "Taustapalvelu odottaa hyväksyntää. Siihen asti järjestelmänvalvojan oikeuksia vaativat tehtävät odottavat.",
+    "changed": "Tämä pyyntö korvasi toisen, joka odotti.",
+    "replaces": "Tämän Macin taustapalvelu on jo hyväksytty toisella avaimella. Jos hyväksyt tämän, se korvaa aiemman.",
+    "withdraw": "Peru hyväksyntä",
+    "withdraw_effect": "Järjestelmänvalvojan oikeuksia vaativat tehtävät laitteella {device} odottavat sitten, kunnes hyväksyt sen uudelleen.",
+    "not_approved": "Nyt odottaa toinen avain. Tarkista se ennen hyväksymistä.",
+    "with_device": "Tämä hyväksyy myös sen taustapalvelun, joka suorittaa tehtäviä järjestelmänvalvojan oikeuksin.",
+    "several_wait_one": "{count} Macin taustapalvelu odottaa hyväksyntää.",
+    "several_wait_other": "{count} Macin taustapalvelut odottavat hyväksyntää."
   },
   "registrations": {
     "allow_again": "Salli uudelleen",

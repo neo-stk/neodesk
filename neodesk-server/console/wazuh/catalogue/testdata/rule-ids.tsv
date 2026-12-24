@@ -651,3 +651,6 @@
 110	event	security.first_fleet_task
 111	event	security.audit_chain_broken
 754	audit_action	security_detections_changed
+755	audit_action	device_service_key_approved
+756	audit_action	device_service_key_refused
+757	audit_action	device_service_key_withdrawn

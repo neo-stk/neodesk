@@ -1,0 +1,402 @@
+package api
+
+// The key of a Mac's background service (docs/root-channel.md). The app of
+// the signed-in person seals the heartbeat, so it has the device's key. The
+// service that runs as root signs with a key of its own, which the app never
+// sees, and this server gives it work only after somebody with the right to
+// admit computers approved that key.
+//
+// What is known of it stands in server_config under the device's ID, so it
+// moves with a new ID and goes with the device. A new key of the device drops
+// it: another computer may have the ID then.
+
+import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+)
+
+// serviceKeyPrefix is the server_config key of the record, before the ID.
+const serviceKeyPrefix = "device_service_key_"
+
+// serviceKeyProofLabel starts the text the device's key signs, so a request
+// comes from the computer the server knows.
+const serviceKeyProofLabel = "neodesk root service key"
+
+// refusedServiceKeysKept is how many refused keys of a device stay refused.
+const refusedServiceKeysKept = 32
+
+// serviceKeySeenEvery is how old the time and the address of a waiting
+// request get before they are written again.
+const serviceKeySeenEvery = time.Hour
+
+// What the service hears about its key.
+const (
+	serviceKeyApproved = "approved"
+	serviceKeyWaiting  = "waiting"
+	serviceKeyRefused  = "refused"
+)
+
+var (
+	errNoServiceKey      = errors.New("no_service_key")
+	errServiceKeyChanged = errors.New("service_key_changed")
+	errServiceKeyProof   = errors.New("the request for the service's key has no signature of the device's key")
+	errServiceKeyReplay  = errors.New("an earlier request for the service's key")
+)
+
+var serviceKeyMu sync.Mutex
+
+// serviceComputer is what the service says about its computer, so somebody
+// can recognise it.
+type serviceComputer struct {
+	Name   string `json:"name"`
+	Model  string `json:"model"`
+	Serial string `json:"serial"`
+	System string `json:"system"`
+}
+
+func (c serviceComputer) short() serviceComputer {
+	cut := func(text string) string {
+		runes := []rune(strings.Map(func(r rune) rune {
+			if r < ' ' || r == 0x7f {
+				return -1
+			}
+			return r
+		}, strings.TrimSpace(text)))
+		return string(runes[:min(len(runes), 120)])
+	}
+	return serviceComputer{Name: cut(c.Name), Model: cut(c.Model), Serial: cut(c.Serial), System: cut(c.System)}
+}
+
+type serviceKey struct {
+	Key string `json:"key"`
+	// DeviceKey is the device's key that vouched for it
+	DeviceKey string          `json:"device_key"`
+	Computer  serviceComputer `json:"computer"`
+	IP        string          `json:"ip"`
+	At        string          `json:"at"`
+	Sequence  uint64          `json:"sequence"`
+	// Changed says that it took the place of another key that waited
+	Changed bool `json:"changed,omitempty"`
+	Refused bool `json:"refused,omitempty"`
+}
+
+type serviceKeyRecord struct {
+	Approved   *serviceKey `json:"approved,omitempty"`
+	ApprovedAt string      `json:"approved_at,omitempty"`
+	ApprovedBy string      `json:"approved_by,omitempty"`
+	// Request is the last key that isn't approved: it waits, or was refused
+	Request *serviceKey `json:"request,omitempty"`
+	Refused []string    `json:"refused,omitempty"`
+}
+
+func fingerprintOf(key string) string {
+	raw, err := base64.StdEncoding.DecodeString(key)
+	if err != nil {
+		return ""
+	}
+	return keyFingerprint(raw)
+}
+
+func (s *Server) loadServiceKey(deviceID string) serviceKeyRecord {
+	var record serviceKeyRecord
+	raw, err := s.db.GetConfig(serviceKeyPrefix + deviceID)
+	if err != nil || raw == "" {
+		return record
+	}
+	_ = json.Unmarshal([]byte(raw), &record)
+	if record.Approved != nil {
+		// It counts while the device has the key that vouched for it. Another
+		// one may be another computer's
+		if s.deviceKeyOf(deviceID) != record.Approved.DeviceKey {
+			record.Approved, record.ApprovedAt, record.ApprovedBy = nil, "", ""
+		}
+	}
+	if record.Request != nil && !slices.Contains(s.deviceKeysOf(deviceID), record.Request.DeviceKey) {
+		// The computer came in with another key than the one that vouched
+		record.Request = nil
+	}
+	return record
+}
+
+func (s *Server) storeServiceKey(deviceID string, record serviceKeyRecord) error {
+	data, err := json.Marshal(record)
+	if err != nil {
+		return err
+	}
+	return s.db.SetConfig(serviceKeyPrefix+deviceID, string(data))
+}
+
+// hasRootService reports whether the device has a background service that
+// takes root's work, whatever became of its key: the app gets none of it, so
+// a task waits for the approval.
+func (s *Server) hasRootService(deviceID string) bool {
+	record := s.loadServiceKey(deviceID)
+	return record.Approved != nil || record.Request != nil || s.DeviceCapable(deviceID, CapRootChannel)
+}
+
+// pendingDevice reports whether the computer waits for approval itself.
+func (s *Server) pendingDevice(deviceID string) bool {
+	raw, err := s.db.GetConfig(pendingDevicePrefix + deviceID)
+	return err == nil && raw != ""
+}
+
+// serviceKeyView is the service's key as the console shows it, nil without
+// one.
+func (s *Server) serviceKeyView(deviceID string) map[string]any {
+	record := s.loadServiceKey(deviceID)
+	view := func(key *serviceKey) map[string]any {
+		return map[string]any{
+			"fingerprint": fingerprintOf(key.Key), "name": key.Computer.Name, "model": key.Computer.Model,
+			"serial": key.Computer.Serial, "system": key.Computer.System, "ip": key.IP, "requested_at": key.At,
+		}
+	}
+	out := map[string]any{}
+	if record.Approved != nil {
+		approved := view(record.Approved)
+		approved["approved_at"], approved["approved_by"] = record.ApprovedAt, record.ApprovedBy
+		out["approved"] = approved
+	}
+	if record.Request != nil {
+		request := view(record.Request)
+		request["changed"], request["refused"] = record.Request.Changed, record.Request.Refused
+		// Whoever has the device's key, as the person at the Mac does, can
+		// ask with a key of their own beside the approved one
+		request["replaces"] = record.Approved != nil
+		out["request"] = request
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// deviceKeyOf is the key of an enrolled device: the one it registers with, or
+// until it first did, the one it was enrolled with. "" for none.
+func (s *Server) deviceKeyOf(deviceID string) string {
+	peer, err := s.db.GetPeer(deviceID)
+	if err != nil || peer == nil {
+		return ""
+	}
+	key := peer.PK
+	if len(key) != ed25519.PublicKeySize {
+		if key, err = s.loadNdMgmtPublicKey(deviceID); err != nil {
+			return ""
+		}
+	}
+	return base64.StdEncoding.EncodeToString(key)
+}
+
+// deviceKeysOf are the keys that may vouch for the device's service: the
+// device's own, or while that waits for approval itself, the waiting one.
+func (s *Server) deviceKeysOf(deviceID string) []string {
+	var keys []string
+	add := func(key string) {
+		if key, err := canonicalizeDevicePublicKey(key); err == nil {
+			keys = append(keys, key)
+		}
+	}
+	if key := s.deviceKeyOf(deviceID); key != "" {
+		add(key)
+	} else if raw, err := s.db.GetConfig(pendingDevicePrefix + deviceID); err == nil && raw != "" {
+		add(parsePendingEnrollmentMeta(raw).PublicKey)
+	}
+	if req := s.loadDeviceKeyRequest(deviceID); req != nil {
+		add(req.PublicKey)
+	}
+	return keys
+}
+
+// vouchedBy is the device's key that signed for the service's, "" for none.
+func (s *Server) vouchedBy(deviceID, key, proof string) string {
+	signature, err := base64.StdEncoding.DecodeString(proof)
+	if err != nil || len(signature) != ed25519.SignatureSize {
+		return ""
+	}
+	text := []byte(strings.Join([]string{serviceKeyProofLabel, deviceID, key, s.keyPair.PublicKeyBase64()}, "|"))
+	for _, deviceKey := range s.deviceKeysOf(deviceID) {
+		raw, _ := base64.StdEncoding.DecodeString(deviceKey)
+		if ed25519.Verify(raw, text, signature) {
+			return deviceKey
+		}
+	}
+	return ""
+}
+
+// seenServiceKey notes a request signed with key and says what becomes of it.
+// A device has one request at a time: a newer one replaces it.
+func (s *Server) seenServiceKey(deviceID, key, proof, ip string, sequence uint64, computer serviceComputer) (string, error) {
+	serviceKeyMu.Lock()
+	defer serviceKeyMu.Unlock()
+	record := s.loadServiceKey(deviceID)
+	if record.Approved != nil && record.Approved.Key == key {
+		return serviceKeyApproved, nil
+	}
+	if slices.Contains(record.Refused, key) {
+		return serviceKeyRefused, nil
+	}
+	deviceKey := s.vouchedBy(deviceID, key, proof)
+	if deviceKey == "" {
+		return "", errServiceKeyProof
+	}
+	last := record.Request
+	if last != nil && sequence <= last.Sequence {
+		return "", errServiceKeyReplay
+	}
+	now := s.now()
+	next := &serviceKey{Key: key, DeviceKey: deviceKey, Computer: computer.short(), IP: ip, At: httpx.ISOTime(now), Sequence: sequence}
+	if last != nil && last.Key == key {
+		if at, err := time.Parse(time.RFC3339Nano, last.At); err == nil && now.Sub(at) < serviceKeySeenEvery &&
+			last.IP == ip && last.DeviceKey == deviceKey && last.Computer == next.Computer {
+			return serviceKeyWaiting, nil
+		}
+		next.Changed = last.Changed
+	} else if last != nil && !last.Refused {
+		next.Changed = true
+	}
+	record.Request = next
+	return serviceKeyWaiting, s.storeServiceKey(deviceID, record)
+}
+
+// decideServiceKey approves or refuses the request with this fingerprint, the
+// one somebody was shown, or takes the approval of that key back.
+func (s *Server) decideServiceKey(r *http.Request, deviceID, verb, fingerprint, actor string) error {
+	serviceKeyMu.Lock()
+	defer serviceKeyMu.Unlock()
+	record := s.loadServiceKey(deviceID)
+	key := record.Request
+	if verb == "withdraw" {
+		key = record.Approved
+	}
+	if key == nil {
+		return errNoServiceKey
+	}
+	if fingerprint == "" || fingerprintOf(key.Key) != fingerprint {
+		return errServiceKeyChanged
+	}
+	action := map[string]audit.Action{"approve": "device_service_key_approved", "refuse": "device_service_key_refused", "withdraw": "device_service_key_withdrawn"}[verb]
+	switch verb {
+	case "approve":
+		if s.deviceKeyOf(deviceID) != key.DeviceKey {
+			// The computer itself waits still, or has another key by now
+			return errServiceKeyChanged
+		}
+		record.Refused = slices.DeleteFunc(record.Refused, func(k string) bool { return k == key.Key })
+		record.Approved, record.Request = key, nil
+		record.Approved.Refused, record.Approved.Changed = false, false
+		record.ApprovedAt, record.ApprovedBy = httpx.ISOTime(s.now()), actor
+	case "refuse", "withdraw":
+		if verb == "withdraw" {
+			record.Approved, record.ApprovedAt, record.ApprovedBy = nil, "", ""
+			// A key that waits meanwhile goes on waiting
+			if record.Request == nil {
+				record.Request = key
+			}
+		}
+		key.Refused = true
+		if !slices.Contains(record.Refused, key.Key) {
+			record.Refused = append(record.Refused, key.Key)
+			record.Refused = record.Refused[max(0, len(record.Refused)-refusedServiceKeysKept):]
+		}
+	default:
+		return errNoServiceKey
+	}
+	if err := s.storeServiceKey(deviceID, record); err != nil {
+		return err
+	}
+	if s.auditLog != nil {
+		// audit actions: device_service_key_approved device_service_key_refused device_service_key_withdrawn
+		s.auditLog.Log(action, s.remoteIP(r), actor, map[string]string{
+			"device_id": deviceID, "hostname": key.Computer.Name, "fingerprint": fingerprint, "from_ip": key.IP,
+		})
+	}
+	return nil
+}
+
+// serviceKeyWithDevice checks, before the device's own key is approved, that
+// the service's key somebody was shown next to it still waits and was vouched
+// for by that key. Without a fingerprint only the device is approved.
+func (s *Server) serviceKeyWithDevice(deviceID, fingerprint, deviceKey string) error {
+	if fingerprint == "" {
+		return nil
+	}
+	request := s.loadServiceKey(deviceID).Request
+	canonical, err := canonicalizeDevicePublicKey(deviceKey)
+	if err != nil || request == nil || fingerprintOf(request.Key) != fingerprint || request.DeviceKey != canonical {
+		return errServiceKeyChanged
+	}
+	return nil
+}
+
+// dropServiceKey forgets the service's key when the device's own key changes
+// to deviceKey, but not a request that this new key vouched for.
+func (s *Server) dropServiceKey(deviceID, deviceKey string) error {
+	serviceKeyMu.Lock()
+	defer serviceKeyMu.Unlock()
+	record := s.loadServiceKey(deviceID)
+	if record.Request != nil && record.Request.DeviceKey == deviceKey {
+		return s.storeServiceKey(deviceID, serviceKeyRecord{Request: record.Request})
+	}
+	return s.db.DeleteConfig(serviceKeyPrefix + deviceID)
+}
+
+// handleServiceKeys lists the keys of the devices' services that wait for
+// approval, by device ID. A computer that waits itself isn't among them: it is
+// approved with its service (handleListPendingDevices).
+// GET /api/onboard/service-keys
+func (s *Server) handleServiceKeys(w http.ResponseWriter, _ *http.Request) {
+	rows, err := s.db.ListConfigByPrefix(serviceKeyPrefix)
+	if err != nil {
+		onboardFail(w, http.StatusInternalServerError, "service_key_failed")
+		return
+	}
+	waiting := []map[string]any{}
+	for _, row := range rows {
+		id := strings.TrimPrefix(row.Key, serviceKeyPrefix)
+		request := s.loadServiceKey(id).Request
+		if request == nil || request.Refused || s.deviceKeyOf(id) != request.DeviceKey {
+			continue
+		}
+		view := s.serviceKeyView(id)["request"].(map[string]any)
+		view["device_id"] = id
+		waiting = append(waiting, view)
+	}
+	slices.SortFunc(waiting, func(a, b map[string]any) int {
+		return strings.Compare(a["device_id"].(string), b["device_id"].(string))
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "keys": waiting})
+}
+
+// handleServiceKey decides about the key of the device's service.
+// POST /api/onboard/devices/{id}/service-key/{verb} {fingerprint, actor}
+func (s *Server) handleServiceKey(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	var body struct {
+		Fingerprint string `json:"fingerprint"`
+		Actor       string `json:"actor"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	actor := strings.TrimSpace(body.Actor)
+	if actor == "" {
+		actor = actorFromCtx(r)
+	}
+	switch err := s.decideServiceKey(r, id, r.PathValue("verb"), strings.TrimSpace(body.Fingerprint), actor); {
+	case errors.Is(err, errNoServiceKey):
+		onboardFail(w, http.StatusNotFound, errNoServiceKey.Error())
+	case errors.Is(err, errServiceKeyChanged):
+		onboardFail(w, http.StatusConflict, errServiceKeyChanged.Error())
+	case err != nil:
+		onboardFail(w, http.StatusInternalServerError, "service_key_failed")
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"success": true})
+	}
+}

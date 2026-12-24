@@ -1338,7 +1338,10 @@
         "value_via_console": "the web console",
         "value_via_desktop": "NeoDesk Desktop",
         "action_org_member_role_changed": "Organization role changed",
-        "action_security_detections_changed": "Thresholds for unusual activity changed"
+        "action_security_detections_changed": "Thresholds for unusual activity changed",
+        "action_device_service_key_approved": "Background service approved",
+        "action_device_service_key_refused": "Background service refused",
+        "action_device_service_key_withdrawn": "Approval of background service taken back"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",
@@ -7891,6 +7894,18 @@
         "watermark_off": "Watermark off",
         "watermark_on": "Watermark on",
         "rules_docs": "How recording rules work"
+    },
+    "service_key": {
+        "title": "Background service",
+        "waits": "The background service waits for approval. Until then, tasks with administrator rights wait.",
+        "changed": "This request replaced another one that was waiting.",
+        "replaces": "This Mac's background service is already approved with another key. Approving this one replaces it.",
+        "withdraw": "Take back approval",
+        "withdraw_effect": "Tasks with administrator rights on {device} then wait until you approve it again.",
+        "not_approved": "Another key is waiting by now. Check it before you approve it.",
+        "with_device": "This also approves its background service, which runs tasks with administrator rights.",
+        "several_wait_one": "The background service of {count} Mac waits for approval.",
+        "several_wait_other": "The background services of {count} Macs wait for approval."
     },
     "registrations": {
         "allow_again": "Allow again",

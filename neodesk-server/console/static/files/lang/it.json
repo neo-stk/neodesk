@@ -1338,7 +1338,10 @@
     "value_via_console": "la console web",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "Ruolo nell'organizzazione modificato",
-    "action_security_detections_changed": "Soglie delle attività insolite modificate"
+    "action_security_detections_changed": "Soglie delle attività insolite modificate",
+    "action_device_service_key_approved": "Servizio in background approvato",
+    "action_device_service_key_refused": "Servizio in background rifiutato",
+    "action_device_service_key_withdrawn": "Approvazione del servizio in background ritirata"
   },
   "auditforward": {
     "action_failed": "Non ha funzionato: {reason}",
@@ -7891,6 +7894,18 @@
     "watermark_off": "Filigrana disattivata",
     "watermark_on": "Filigrana attiva",
     "rules_docs": "Come funzionano le regole di registrazione"
+  },
+  "service_key": {
+    "title": "Servizio in background",
+    "waits": "Il servizio in background attende l'approvazione. Fino ad allora le attività con diritti di amministratore restano in attesa.",
+    "changed": "Questa richiesta ne ha sostituita un'altra in attesa.",
+    "replaces": "Il servizio in background di questo Mac è già approvato con un'altra chiave. Se approvi questa, la sostituisce.",
+    "withdraw": "Ritira l'approvazione",
+    "withdraw_effect": "Le attività con diritti di amministratore su {device} restano poi in attesa finché non lo approvi di nuovo.",
+    "not_approved": "Ora è in attesa un'altra chiave. Controllala prima di approvarla.",
+    "with_device": "Approva anche il suo servizio in background, che esegue le attività con diritti di amministratore.",
+    "several_wait_one": "Il servizio in background di {count} Mac attende l'approvazione.",
+    "several_wait_other": "I servizi in background di {count} Mac attendono l'approvazione."
   },
   "registrations": {
     "allow_again": "Consenti di nuovo",

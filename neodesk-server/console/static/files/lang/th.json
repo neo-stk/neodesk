@@ -1344,7 +1344,10 @@
     "value_via_console": "เว็บคอนโซล",
     "value_via_desktop": "NeoDesk Desktop",
     "action_org_member_role_changed": "เปลี่ยนบทบาทในองค์กรแล้ว",
-    "action_security_detections_changed": "เปลี่ยนเกณฑ์กิจกรรมที่ผิดปกติแล้ว"
+    "action_security_detections_changed": "เปลี่ยนเกณฑ์กิจกรรมที่ผิดปกติแล้ว",
+    "action_device_service_key_approved": "อนุมัติบริการเบื้องหลังแล้ว",
+    "action_device_service_key_refused": "ปฏิเสธบริการเบื้องหลังแล้ว",
+    "action_device_service_key_withdrawn": "ถอนการอนุมัติบริการเบื้องหลังแล้ว"
   },
   "auditforward": {
     "action_failed": "ดำเนินการไม่สำเร็จ: {reason}",
@@ -7897,6 +7900,18 @@
     "watermark_off": "ปิดลายน้ำ",
     "watermark_on": "เปิดลายน้ำ",
     "rules_docs": "กฎการบันทึกทำงานอย่างไร"
+  },
+  "service_key": {
+    "title": "บริการเบื้องหลัง",
+    "waits": "บริการเบื้องหลังกำลังรอการอนุมัติ ระหว่างนี้งานที่ใช้สิทธิ์ผู้ดูแลระบบจะรอก่อน",
+    "changed": "คำขอนี้แทนที่คำขออื่นที่รออยู่",
+    "replaces": "บริการเบื้องหลังของ Mac เครื่องนี้ได้รับอนุมัติด้วยคีย์อื่นอยู่แล้ว การอนุมัติคีย์นี้จะแทนที่คีย์เดิม",
+    "withdraw": "ถอนการอนุมัติ",
+    "withdraw_effect": "งานที่ใช้สิทธิ์ผู้ดูแลระบบบน {device} จะรอจนกว่าคุณจะอนุมัติอีกครั้ง",
+    "not_approved": "ตอนนี้มีคีย์อื่นรออยู่ ตรวจสอบก่อนอนุมัติ",
+    "with_device": "การดำเนินการนี้อนุมัติบริการเบื้องหลังที่เรียกใช้งานด้วยสิทธิ์ผู้ดูแลระบบด้วย",
+    "several_wait_one": "บริการเบื้องหลังของ Mac {count} เครื่องกำลังรอการอนุมัติ",
+    "several_wait_other": "บริการเบื้องหลังของ Mac {count} เครื่องกำลังรอการอนุมัติ"
   },
   "registrations": {
     "allow_again": "อนุญาตอีกครั้ง",
