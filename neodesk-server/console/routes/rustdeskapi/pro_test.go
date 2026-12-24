@@ -52,6 +52,10 @@ func TestAProAccountSignsInToTheClientAPIOnly(t *testing.T) {
 		check("a second factor to set up in the console", "/api/login", proSignIn, 200, token)
 		mustExec(t, db, `DELETE FROM server_config`)
 
+		mustExec(t, db, `INSERT INTO server_config (key, value) VALUES ('password_signin_off', 'true')`)
+		check("password sign-in switched off", "/api/login", proSignIn, 403, `"password_signin_off"`)
+		mustExec(t, db, `DELETE FROM server_config`)
+
 		mustExec(t, db, `INSERT INTO account_security (user_id, must_change_password) VALUES (8, 1)`)
 		check("a password to change", "/api/login", proSignIn, 403, `"password_change_required"`)
 		mustExec(t, db, `DELETE FROM account_security`)
