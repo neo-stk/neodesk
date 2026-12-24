@@ -21,6 +21,8 @@ import (
 // content and prev_hash. chain_user_id keeps the account that acted as it
 // was when the entry was sealed: PostgreSQL empties user_id when the
 // account is deleted (ON DELETE SET NULL), which is no change to the entry.
+// chain_device is the device the entry is about, NULL for none. It decides
+// which accounts see the entry (View), so the hash covers it.
 //
 // Entries are sealed in one transaction with their insert, under a lock
 // that makes every writer of every instance wait for the one before it,
@@ -45,6 +47,12 @@ import (
 // over. A change to what the hash covers gets a new version.
 const ChainVersion = "neodesk-audit-1"
 
+// ChainVersionDevice is that of an entry with a device (chain_device). An
+// entry without one keeps ChainVersion, as did every entry before there
+// were devices, so taking the device off an entry, giving it another one or
+// giving one to an entry that had none changes what its hash must be.
+const ChainVersionDevice = "neodesk-audit-2"
+
 var chainTables = []struct{ sqlite, postgres string }{
 	{`CREATE TABLE IF NOT EXISTS audit_chain (
 			id INTEGER PRIMARY KEY,
@@ -59,8 +67,8 @@ var chainTables = []struct{ sqlite, postgres string }{
 			updated_ms BIGINT NOT NULL DEFAULT 0
 		)`},
 	// audit_refs: the device and organization an entry is about, by its
-	// chain number, beside the chain and not covered by its hashes
-	// (refs.go)
+	// chain number, for the integrations, beside the chain and not covered
+	// by its hashes (refs.go)
 	{`CREATE TABLE IF NOT EXISTS audit_refs (
 			seq INTEGER PRIMARY KEY,
 			device_id TEXT NOT NULL DEFAULT '',
@@ -79,6 +87,7 @@ var chainColumns = []struct{ name, sqlite, postgres string }{
 	{"entry_hash", "TEXT", "TEXT"},
 	{"chain_user_id", "INTEGER", "BIGINT"},
 	{"chain_redacted", "INTEGER", "INTEGER"},
+	{"chain_device", "TEXT", "TEXT"},
 }
 
 // chainLockKey is the PostgreSQL advisory lock every writer of the chain
@@ -126,6 +135,9 @@ func Ensure(ctx context.Context, db *store.DB) error {
 	if _, err := db.Exec(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_log_chain ON audit_log(chain_seq)`); err != nil {
 		return fmt.Errorf("audit chain: %w", err)
 	}
+	if _, err := db.Exec(ctx, `CREATE INDEX IF NOT EXISTS idx_audit_log_device ON audit_log(chain_device) WHERE chain_device IS NOT NULL`); err != nil {
+		return fmt.Errorf("audit chain: %w", err)
+	}
 	chained.Store(db, true)
 	return nil
 }
@@ -147,7 +159,8 @@ func isChained(ctx context.Context, db *store.DB) bool {
 	if v, ok := chained.Load(db); ok {
 		return v.(bool)
 	}
-	has, err := hasColumn(ctx, db, "audit_log", "entry_hash")
+	// the last column Ensure adds
+	has, err := hasColumn(ctx, db, "audit_log", chainColumns[len(chainColumns)-1].name)
 	if err != nil {
 		return false
 	}
@@ -213,22 +226,24 @@ type Stored struct {
 	// Redacted is set when an erasure of personal data changed the entry
 	// after it was written.
 	Redacted bool `json:"-"`
+	// Device is the device the entry is about, nil for none.
+	Device *string `json:"device_id,omitempty"`
 }
 
-const storedColumns = `id, created_at, user_id, action, details, ip_address, target_user_id, chain_seq, prev_hash, entry_hash, chain_user_id, chain_redacted`
+const storedColumns = `id, created_at, user_id, action, details, ip_address, target_user_id, chain_seq, prev_hash, entry_hash, chain_user_id, chain_redacted, chain_device`
 
 func scanStored(row interface{ Scan(...any) error }) (Stored, error) {
 	var s Stored
 	var created any
 	var user, target, seq, chainUser, redacted sql.NullInt64
-	var details, ip, prev, hash sql.NullString
-	if err := row.Scan(&s.ID, &created, &user, &s.Action, &details, &ip, &target, &seq, &prev, &hash, &chainUser, &redacted); err != nil {
+	var details, ip, prev, hash, device sql.NullString
+	if err := row.Scan(&s.ID, &created, &user, &s.Action, &details, &ip, &target, &seq, &prev, &hash, &chainUser, &redacted, &device); err != nil {
 		return s, err
 	}
 	s.Redacted = redacted.Valid && redacted.Int64 != 0
 	s.CreatedAt = TimeText(created)
 	s.UserID, s.TargetUserID, s.ChainUserID = nullInt(user), nullInt(target), nullInt(chainUser)
-	s.Details, s.IP = nullString(details), nullString(ip)
+	s.Details, s.IP, s.Device = nullString(details), nullString(ip), nullString(device)
 	s.Seq, s.PrevHash, s.Hash = seq.Int64, prev.String, hash.String
 	return s, nil
 }
@@ -280,12 +295,26 @@ const chainTime = "2006-01-02T15:04:05.000000Z"
 // prev_hash], where user is the account that acted when the entry was
 // sealed and the values that are NULL are null.
 func EntryHash(seq, id int64, createdAt string, user *int64, action string, details, ip *string, target *int64, prev string) string {
-	b, _ := json.Marshal([]any{ChainVersion, seq, id, createdAt, user, action, details, ip, target, prev})
+	return hashOf(ChainVersion, seq, id, createdAt, user, action, details, ip, target, prev)
+}
+
+// EntryHashDevice is the hash of an entry about a device: that of the list
+// [ChainVersionDevice, seq, id, created_at, user, action, details, ip,
+// target, device, prev_hash].
+func EntryHashDevice(seq, id int64, createdAt string, user *int64, action string, details, ip *string, target *int64, device, prev string) string {
+	return hashOf(ChainVersionDevice, seq, id, createdAt, user, action, details, ip, target, device, prev)
+}
+
+func hashOf(list ...any) string {
+	b, _ := json.Marshal(list)
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
 
 func (s Stored) expectedHash() string {
+	if s.Device != nil {
+		return EntryHashDevice(s.Seq, s.ID, s.CreatedAt, s.ChainUserID, s.Action, s.Details, s.IP, s.TargetUserID, *s.Device, s.PrevHash)
+	}
 	return EntryHash(s.Seq, s.ID, s.CreatedAt, s.ChainUserID, s.Action, s.Details, s.IP, s.TargetUserID, s.PrevHash)
 }
 
@@ -320,8 +349,8 @@ func sealPending(ctx context.Context, tx *store.Tx, h Link, limit int) (Link, in
 func sealOne(ctx context.Context, tx *store.Tx, s Stored, h Link) (Link, error) {
 	s.Seq, s.PrevHash, s.ChainUserID = h.Seq+1, h.Hash, s.UserID
 	s.Hash = s.expectedHash()
-	if _, err := tx.Exec(ctx, `UPDATE audit_log SET chain_seq = ?, prev_hash = ?, entry_hash = ?, chain_user_id = ? WHERE id = ?`,
-		s.Seq, s.PrevHash, s.Hash, s.ChainUserID, s.ID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE audit_log SET chain_seq = ?, prev_hash = ?, entry_hash = ?, chain_user_id = ?, chain_device = ? WHERE id = ?`,
+		s.Seq, s.PrevHash, s.Hash, s.ChainUserID, s.Device, s.ID); err != nil {
 		return h, err
 	}
 	return Link{Seq: s.Seq, Hash: s.Hash}, nil
@@ -355,6 +384,9 @@ func writeChained(ctx context.Context, db *store.DB, query string, args []any, r
 			return err
 		}
 		if s.Seq == 0 {
+			if refs.DeviceID != "" {
+				s.Device = &refs.DeviceID
+			}
 			sealed, err := sealOne(ctx, tx, s, h)
 			if err != nil {
 				return err

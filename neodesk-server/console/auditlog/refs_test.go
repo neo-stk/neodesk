@@ -9,10 +9,10 @@ import (
 
 // TestRefsStayOutsideTheChain: an entry about a device keeps the device
 // and its organization in audit_refs by its chain number, from
-// ForDevice, from the context or from the entry itself; the entry's hash
-// is the one it has without them, Verify passes, changing a reference
-// later doesn't break the chain, and retention takes the references of
-// the entries it deletes.
+// ForDevice, from the context or from the entry itself; Verify passes,
+// changing a reference later doesn't break the chain, and retention takes
+// the references of the entries it deletes. The device in the entry itself
+// is covered by its hash (TestTheChainCoversTheDevice).
 func TestRefsStayOutsideTheChain(t *testing.T) {
 	eachChained(t, func(t *testing.T, db *store.DB, l *Log) {
 		ctx := context.Background()
@@ -45,14 +45,15 @@ func TestRefsStayOutsideTheChain(t *testing.T) {
 			t.Errorf("%d rows in audit_refs, want 3 (none for the plain entry)", rows)
 		}
 
-		// each entry's hash is the hash of its own fields, as before
+		// each entry's hash is the hash of its own fields; without a device
+		// it is the one every entry had before there were devices
 		entries, err := Entries(ctx, db, 0, 10)
 		if err != nil || len(entries) != 4 {
 			t.Fatalf("entries %d %v", len(entries), err)
 		}
 		for _, e := range entries {
-			if want := EntryHash(e.Seq, e.ID, e.CreatedAt, e.UserID, e.Action, e.Details, e.IP, e.TargetUserID, e.PrevHash); e.Hash != want {
-				t.Errorf("entry %d: hash %s, the entry's own fields give %s", e.Seq, e.Hash, want)
+			if want := EntryHash(e.Seq, e.ID, e.CreatedAt, e.UserID, e.Action, e.Details, e.IP, e.TargetUserID, e.PrevHash); (e.Hash == want) == (e.Device != nil) {
+				t.Errorf("entry %d (device %v): hash %s, without a device %s", e.Seq, e.Device, e.Hash, want)
 			}
 		}
 		if rep := mustVerify(t, db); !rep.OK || rep.Checked != 4 {
