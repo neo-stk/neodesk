@@ -249,10 +249,8 @@ function isTunnelProtocol(httprequest) {
 }
 
 function onTunnelData(data) {
-    if (this.httprequest.uploadFile && typeof data === 'object' && data[0] !== 123) {
-        var off = data[0] === 0 ? 1 : 0;
-        try { fs.writeSync(this.httprequest.uploadFile, data, off, data.length - off); } catch (ex) { /* ignore */ }
-        this.write(Buffer.from(JSON.stringify({ action: 'uploadack', reqid: this.httprequest.uploadFileid })));
+    if (this.httprequest.upload && typeof data === 'object' && data[0] === 0) {
+        receiveUpload(this, data);
         return;
     }
 
@@ -622,11 +620,78 @@ function startFilesTunnel(ws) {
 }
 
 function files_tunnel_end() {
-    if (this.httprequest.downloadFile) {
-        try { this.httprequest.downloadFile.close(); } catch (ex) { /* ignore */ }
-        delete this.httprequest.downloadFile;
-    }
+    closeDownload(this.httprequest);
+    closeUpload(this.httprequest);
     onTunnelClosed.call(this);
+}
+
+function fileMessage(ws, action, reqid) {
+    ws.write(Buffer.from(JSON.stringify({ action: action, reqid: reqid })));
+}
+
+// A download goes out as downloadstart, pieces with a zero byte in front,
+// which no message starts with, and downloaddone. The browser acknowledges
+// each piece; at most FILE_WINDOW are on their way, so a large file does not
+// pile up in the agent's memory.
+var FILE_PIECE = 16384;
+var FILE_WINDOW = 32;
+
+function startDownload(ws, cmd) {
+    var hr = ws.httprequest;
+    closeDownload(hr);
+    try {
+        hr.download = { fd: fs.openSync(cmd.path, 'rb'), reqid: cmd.reqid };
+    } catch (ex) {
+        fileMessage(ws, 'downloaderror', cmd.reqid);
+        return;
+    }
+    fileMessage(ws, 'downloadstart', cmd.reqid);
+    for (var i = 0; i < FILE_WINDOW && hr.download; i++) sendPiece(ws);
+}
+
+function sendPiece(ws) {
+    var hr = ws.httprequest;
+    var piece = Buffer.alloc(FILE_PIECE + 1);
+    var size;
+    try {
+        size = fs.readSync(hr.download.fd, piece, { offset: 1, length: FILE_PIECE });
+    } catch (ex) {
+        fileMessage(ws, 'downloaderror', hr.download.reqid);
+        closeDownload(hr);
+        return;
+    }
+    if (size > 0) {
+        piece[0] = 0;
+        ws.write(piece.slice(0, size + 1));
+        return;
+    }
+    fileMessage(ws, 'downloaddone', hr.download.reqid);
+    closeDownload(hr);
+}
+
+function closeDownload(hr) {
+    if (!hr.download) return;
+    try { fs.closeSync(hr.download.fd); } catch (ex) { /* ignore */ }
+    hr.download = null;
+}
+
+// An upload's pieces come with a zero byte in front too, one after the
+// other; each is acknowledged once it is written.
+function receiveUpload(ws, data) {
+    var hr = ws.httprequest;
+    try {
+        if (data.length > 1 && fs.writeSync(hr.upload.fd, data, 1, data.length - 1) !== data.length - 1) throw 'disk full';
+        fileMessage(ws, 'uploadack', hr.upload.reqid);
+    } catch (ex) {
+        fileMessage(ws, 'uploaderror', hr.upload.reqid);
+        closeUpload(hr);
+    }
+}
+
+function closeUpload(hr) {
+    if (!hr.upload) return;
+    try { fs.closeSync(hr.upload.fd); } catch (ex) { /* ignore */ }
+    hr.upload = null;
 }
 
 function getDirectoryInfo(dirPath) {
@@ -638,7 +703,8 @@ function getDirectoryInfo(dirPath) {
             var full = joinPath(base, names[i]);
             try {
                 var st = fs.statSync(full);
-                ret.dir.push({ n: names[i], s: st.size, dt: Math.floor(st.mtimeMs / 1000) });
+                // t as in MeshCentral: 2 a folder, 3 a file
+                ret.dir.push({ n: names[i], s: st.size, t: st.isDirectory() ? 2 : 3, dt: Math.floor(Date.parse(st.mtime) / 1000) || 0 });
             } catch (ex) { /* skip */ }
         }
     } catch (ex) { ret.error = ex.toString(); }
@@ -675,25 +741,30 @@ function handleFilesCommand(ws, data) {
             }
             break;
         }
-        case 'download': {
+        case 'download':
+            startDownload(ws, cmd);
+            break;
+        case 'downloadack':
+            if (ws.httprequest.download && ws.httprequest.download.reqid === cmd.reqid) sendPiece(ws);
+            break;
+        case 'downloadcancel':
+            if (ws.httprequest.download && ws.httprequest.download.reqid === cmd.reqid) closeDownload(ws.httprequest);
+            break;
+        case 'upload':
+            closeUpload(ws.httprequest);
             try {
-                ws.httprequest.downloadFile = fs.createReadStream(cmd.path, { flags: 'rb' });
-                ws.httprequest.downloadFile.pipe(ws);
+                ws.httprequest.upload = { fd: fs.openSync(cmd.path, 'wb'), reqid: cmd.reqid };
             } catch (ex) {
-                ws.write(Buffer.from(JSON.stringify({ action: 'downloaderror', reqid: cmd.reqid })));
+                fileMessage(ws, 'uploaderror', cmd.reqid);
             }
             break;
-        }
-        case 'upload': {
-            try {
-                ws.httprequest.uploadFile = fs.openSync(cmd.path, 'w');
-                ws.httprequest.uploadFileid = cmd.reqid;
-                ws.write(Buffer.from(JSON.stringify({ action: 'uploadack', reqid: cmd.reqid })));
-            } catch (ex) {
-                ws.write(Buffer.from(JSON.stringify({ action: 'uploaderror', reqid: cmd.reqid })));
-            }
+        case 'uploaddone':
+        case 'uploadcancel':
+            if (!ws.httprequest.upload || ws.httprequest.upload.reqid !== cmd.reqid) break;
+            // Closed before it is said to be there: the last bytes are written then
+            closeUpload(ws.httprequest);
+            if (cmd.action === 'uploaddone') fileMessage(ws, 'uploaddone', cmd.reqid);
             break;
-        }
         default: break;
     }
 }

@@ -206,8 +206,8 @@ describe('mesh file transfer list', () => {
 
 	test('an agent error names our own transfer, never an id the agent made up', () => {
 		const events: [string, Record<string, unknown>][] = [];
-		const ft = new f.MeshFileTransfer('900100012', (ev: string, data: Record<string, unknown>) =>
-			events.push([ev, data])
+		const ft = new f.MeshFileTransfer('900100012', (ev: string, data: unknown) =>
+			events.push([ev, data as Record<string, unknown>])
 		);
 		ft._transfers.set(7, {
 			id: 7,
@@ -215,15 +215,16 @@ describe('mesh file transfer list', () => {
 			reqid: 3,
 			status: 'transferring',
 			chunks: [],
-			remotePath: '/x',
+			path: '/x',
 			fileName: 'x',
 			fileSize: 0,
 			receivedBytes: 0
 		});
+		ft._active = 7;
 		ft._onJson(JSON.stringify({ action: 'downloaderror', reqid: planted }));
 		expect(events).toEqual([]);
 		ft._onJson(JSON.stringify({ action: 'downloaderror', reqid: 3 }));
-		expect(events).toEqual([['file_transfer_error', { id: 7, error: 'downloaderror' }]]);
+		expect(events).toEqual([['file_transfer_error', { id: 7, error: undefined }]]);
 		expect(ft._transfers.has(7)).toBe(false);
 	});
 
@@ -412,8 +413,8 @@ describe('mesh file transfer', () => {
 	test('an upload sends each chunk once, in order, then says it is done', async () => {
 		const sent: unknown[] = [];
 		const events: [string, Record<string, unknown>][] = [];
-		const ft = new f.MeshFileTransfer('mesh01', (ev: string, data: Record<string, unknown>) =>
-			events.push([ev, data])
+		const ft = new f.MeshFileTransfer('mesh01', (ev: string, data: unknown) =>
+			events.push([ev, data as Record<string, unknown>])
 		);
 		ft._ws = { readyState: WebSocket.OPEN, send: (d: unknown) => sent.push(d) } as unknown as WebSocket;
 		ft._relayReady = true;
@@ -429,7 +430,9 @@ describe('mesh file transfer', () => {
 			await vi.waitFor(() => expect(binary()).toHaveLength(n));
 		}
 		ft._onJson(JSON.stringify({ action: 'uploadack', reqid: start.reqid }));
-		await vi.waitFor(() => expect(events.some(([ev]) => ev === 'file_transfer_complete')).toBe(true));
+		// Done once the agent closed the file
+		expect(events.some(([ev]) => ev === 'file_transfer_complete')).toBe(false);
+		ft._onJson(JSON.stringify({ action: 'uploaddone', reqid: start.reqid }));
 		const body = binary().map((c) => c.slice(1));
 		expect(body.map((c) => c.length)).toEqual([65536, 65536, 150 * 1024 - 131072]);
 		const joined = new Uint8Array(body.reduce((n, c) => n + c.length, 0));
@@ -446,40 +449,85 @@ describe('mesh file transfer', () => {
 
 describe('mesh file download', () => {
 	async function downloading() {
-		const sent: unknown[] = [];
+		const sent: { action: string; reqid: number; path?: string }[] = [];
 		const events: [string, Record<string, unknown>][] = [];
-		const ft = new MeshFileTransfer('mesh01', (ev: string, data: Record<string, unknown>) =>
-			events.push([ev, data])
+		const ft = new MeshFileTransfer('mesh01', (ev: string, data: unknown) =>
+			events.push([ev, data as Record<string, unknown>])
 		);
-		ft._ws = { readyState: WebSocket.OPEN, send: (d: unknown) => sent.push(d) } as unknown as WebSocket;
+		ft._ws = {
+			readyState: WebSocket.OPEN,
+			send: (d: unknown) => sent.push(JSON.parse(d as string))
+		} as unknown as WebSocket;
 		ft._relayReady = true;
 		ft.enable();
+		const saved: [string, number[]][] = [];
+		ft._saveDownload = async (name: string, blob: Blob) => {
+			saved.push([name, [...new Uint8Array(await blob.arrayBuffer())]]);
+			return true;
+		};
 		const id = ft.downloadFile('/tmp', { name: 'a.bin', size: 8 });
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		return { ft, events, id };
+		const agent = (action: string, reqid = sent[0]?.reqid) => ft._onJson(JSON.stringify({ action, reqid }));
+		const named = (name: string) => events.filter(([ev]) => ev === name).map(([, data]) => data);
+		return { ft, events, id, sent, saved, agent, named };
 	}
 
 	test('shows its progress in the file sheet while it runs', async () => {
 		const d = await downloading();
+		d.agent('downloadstart');
 		d.ft._onBinary(new Uint8Array([0, 1, 2, 3, 4]));
-		const progress = d.events.filter(([ev]) => ev === 'file_transfer_progress').map(([, data]) => data);
-		expect(progress).toEqual([{ id: d.id, transferred: 4, fileSize: 8, percent: 50 }]);
+		expect(d.named('file_transfer_progress')).toEqual([
+			{ id: d.id, transferred: 4, fileSize: 8, percent: 50 }
+		]);
+		expect(d.sent.at(-1)).toEqual({ action: 'downloadack', reqid: d.sent[0]?.reqid });
 	});
 
-	test('goes into the folder chosen in the file sheet', async () => {
+	test('keeps every byte, also a zero or a brace that starts a piece', async () => {
 		const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 		const d = await downloading();
-		const saved: [string, string][] = [];
-		d.ft._saveDownload = async (name: string, blob: Blob) => {
-			saved.push([name, await blob.text()]);
-			return true;
-		};
-		d.ft._onBinary(new Uint8Array([0, 0x61, 0x62, 0x63, 0x64]));
-		d.ft._onBinary(new Uint8Array([0, 0x65, 0x66, 0x67, 0x68]));
-		await vi.waitFor(() => expect(d.events.some(([ev]) => ev === 'file_transfer_complete')).toBe(true));
-		expect(saved).toEqual([['a.bin', 'abcdefgh']]);
+		d.agent('downloadstart');
+		d.ft._onBinary(new Uint8Array([0, 0, 1]));
+		d.ft._onBinary(new Uint8Array([0, 0x7b, 0x22]));
+		// The size in the list can be old: the agent says when the file is over
+		expect(d.saved).toEqual([]);
+		d.agent('downloaddone');
+		await vi.waitFor(() => expect(d.named('file_transfer_complete')).toHaveLength(1));
+		expect(d.saved).toEqual([['a.bin', [0, 1, 0x7b, 0x22]]]);
 		expect(click).not.toHaveBeenCalled();
 	});
+
+	test('the next one waits, and gets nothing of a cancelled one', async () => {
+		const d = await downloading();
+		d.agent('downloadstart');
+		d.ft.downloadFile('/tmp', { name: 'b.bin', size: 1 });
+		expect(d.sent.filter((m) => m.action === 'download')).toHaveLength(1);
+		d.ft.cancelTransfer(d.id);
+		await vi.waitFor(() => expect(d.sent.at(-1)).toMatchObject({ action: 'download', path: '/tmp/b.bin' }));
+		expect(d.sent.at(-2)).toEqual({ action: 'downloadcancel', reqid: d.sent[0]?.reqid });
+		const next = d.sent.at(-1)?.reqid;
+		// Still on its way when the first one was cancelled
+		d.ft._onBinary(new Uint8Array([0, 9]));
+		d.agent('downloadstart', next);
+		d.ft._onBinary(new Uint8Array([0, 5]));
+		d.agent('downloaddone', next);
+		await vi.waitFor(() => expect(d.saved).toEqual([['b.bin', [5]]]));
+	});
+});
+
+test('the agent says what is a folder, not the name', () => {
+	const dirs: { entries: { name: string; isDir: boolean }[] }[] = [];
+	const ft = new MeshFileTransfer('mesh01', (_: string, data: unknown) =>
+		dirs.push(data as (typeof dirs)[0])
+	);
+	const dir = [
+		{ n: 'README', s: 0, t: 3, dt: 1 },
+		{ n: '.config', s: 4096, t: 2, dt: 1 }
+	];
+	ft._onJson(JSON.stringify({ action: 'ls', path: '/home', dir }));
+	expect(dirs[0]?.entries.map((e) => [e.name, e.isDir])).toEqual([
+		['.config', true],
+		['README', false]
+	]);
 });
 
 describe('file sheet: a second factor for the file transfer session', () => {

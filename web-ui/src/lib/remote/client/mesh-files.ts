@@ -21,12 +21,13 @@ export interface MeshFileEntry {
 export interface MeshDownload {
 	id: number;
 	type: 'download';
-	remotePath: string;
+	/** The whole path on the device */
+	path: string;
 	fileName: string;
 	fileSize: number;
 	receivedBytes: number;
 	chunks: Uint8Array<ArrayBuffer>[];
-	/** 'transferring' once the download request went out */
+	/** 'transferring' once the agent said that the pieces of this file follow */
 	status: 'pending' | 'transferring';
 	reqid: number;
 }
@@ -34,6 +35,8 @@ export interface MeshDownload {
 export interface MeshUpload {
 	id: number;
 	type: 'upload';
+	/** The whole path on the device */
+	path: string;
 	file: File;
 	fileSize: number;
 	/** Bytes read and sent so far */
@@ -55,6 +58,8 @@ export interface MeshFileEvents {
 	file_transfer_complete: { id: number; type: 'download' | 'upload' };
 	file_transfer_error: { id: number; error: unknown };
 	file_transfer_cancelled: { id: number };
+	/** Something on the device changed: the file sheet lists the folder again */
+	file_action: undefined;
 }
 
 export type MeshFileEmit = <E extends keyof MeshFileEvents>(event: E, data: MeshFileEvents[E]) => void;
@@ -78,6 +83,8 @@ interface MeshFileMessage {
 interface MeshDirItem {
 	n?: unknown;
 	s?: unknown;
+	/** 1 a drive, 2 a folder, 3 a file */
+	t?: unknown;
 	dt?: unknown;
 }
 
@@ -116,9 +123,14 @@ interface MeshUploadDone {
 	reqid: number;
 }
 
+interface MeshTransferStep {
+	action: 'downloadack' | 'downloadcancel' | 'uploadcancel';
+	reqid: number;
+}
+
 /** What the client sends on the files relay as JSON */
 export type MeshFileRequest =
-	MeshLs | MeshMkdir | MeshRm | MeshDownloadRequest | MeshUploadRequest | MeshUploadDone;
+	MeshLs | MeshMkdir | MeshRm | MeshDownloadRequest | MeshUploadRequest | MeshUploadDone | MeshTransferStep;
 
 /** The parsed value's fields; a value that is not an object has none */
 function asRecord<T extends object>(value: unknown): Partial<T> {
@@ -145,6 +157,9 @@ export class MeshFileTransfer {
 	_nextId: number;
 	_nextReqId: number;
 	_transfers: Map<number, MeshTransfer>;
+	/** The agent serves one transfer at a time: the one that runs, and those that wait */
+	_active: number | null = null;
+	_waiting: number[] = [];
 	_browseTimeout: ReturnType<typeof setTimeout> | null;
 	/** The ls answer came, or the browse timed out */
 	_browseTimedOut: boolean;
@@ -250,8 +265,11 @@ export class MeshFileTransfer {
 					reject(new Error('Mesh files relay error'));
 				};
 				ws.onclose = () => {
+					if (this._ws !== ws) return;
 					this._relayReady = false;
 					this._ws = null;
+					// The rest of the running transfer never comes
+					if (this._active != null) this._failTransfer(this._active);
 				};
 				ws.onmessage = (ev: MessageEvent<unknown>) => {
 					if (typeof ev.data === 'string') {
@@ -305,24 +323,62 @@ export class MeshFileTransfer {
 			return;
 		}
 
-		for (const id of this._transfers.keys()) {
+		// A piece of the running download, with a zero byte in front
+		const t = this._running();
+		if (buf[0] !== 0 || t?.type !== 'download' || t.status !== 'transferring') return;
+		t.receivedBytes += buf.length - 1;
+		t.chunks.push(buf.slice(1));
+		this._sendJson({ action: 'downloadack', reqid: t.reqid });
+		this._emit('file_transfer_progress', {
+			id: t.id,
+			transferred: t.receivedBytes,
+			fileSize: t.fileSize,
+			percent: t.fileSize > 0 ? Math.min(100, Math.round((t.receivedBytes / t.fileSize) * 100)) : 0
+		});
+	}
+
+	_running(): MeshTransfer | undefined {
+		return this._active == null ? undefined : this._transfers.get(this._active);
+	}
+
+	/** Start the next waiting transfer when none runs */
+	_startNext(): void {
+		while (this._active == null) {
+			const id = this._waiting.shift();
+			if (id == null) return;
 			const t = this._transfers.get(id);
-			if (t && t.type === 'download' && t.status === 'transferring') {
-				const off = buf[0] === 0 ? 1 : 0;
-				t.receivedBytes += buf.length - off;
-				t.chunks.push(buf.slice(off));
-				this._emit('file_transfer_progress', {
-					id: id,
-					transferred: t.receivedBytes,
-					fileSize: t.fileSize,
-					percent: t.fileSize > 0 ? Math.min(100, Math.round((t.receivedBytes / t.fileSize) * 100)) : 0
-				});
-				if (t.fileSize > 0 && t.receivedBytes >= t.fileSize) {
-					this._finishDownload(id);
-				}
-				return;
-			}
+			if (!t) continue; // cancelled while it waited
+			this._active = id;
+			this._ensureConnected()
+				.then(() => {
+					if (this._active === id) this._begin(t);
+				})
+				.catch((err: unknown) => this._failTransfer(id, errorMessage(err)));
 		}
+	}
+
+	_begin(t: MeshTransfer): void {
+		if (t.type === 'download') {
+			this._sendJson({ action: 'download', path: t.path, reqid: t.reqid });
+			return;
+		}
+		this._sendJson({ action: 'upload', path: t.path, reqid: t.reqid });
+		this._continueUpload(t);
+	}
+
+	/** Forget a transfer and let the next one run */
+	_endTransfer(id: number): void {
+		this._transfers.delete(id);
+		if (this._active !== id) return;
+		this._active = null;
+		this._startNext();
+	}
+
+	/** Without an error's words the file sheet says that it failed */
+	_failTransfer(id: number, error?: unknown): void {
+		if (!this._transfers.has(id)) return;
+		this._emit('file_transfer_error', { id: id, error: error });
+		this._endTransfer(id);
 	}
 
 	_onJson(text: string): void {
@@ -344,7 +400,7 @@ export class MeshFileTransfer {
 			const entries = dir.map((item): MeshFileEntry => {
 				const e = asRecord<MeshDirItem>(item);
 				const name = typeof e.n === 'string' ? e.n : '';
-				const isDir = name.indexOf('.') === -1 && (e.s === 0 || e.s === undefined);
+				const isDir = e.t === 1 || e.t === 2;
 				return {
 					name: name,
 					size: typeof e.s === 'number' ? e.s : 0,
@@ -353,37 +409,28 @@ export class MeshFileTransfer {
 					entry_type: isDir ? 0 : 4
 				};
 			});
+			entries.sort((a, b) => {
+				if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+				return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+			});
 			this._emit('file_dir', { path: this._currentPath, entries: entries });
 			return;
 		}
 
-		if (msg.action === 'uploadack' && msg.reqid) {
-			let upload: MeshUpload | null = null;
-			for (const id of this._transfers.keys()) {
-				const t = this._transfers.get(id);
-				if (t && t.type === 'upload' && t.reqid === msg.reqid) {
-					upload = t;
-					break;
-				}
-			}
-			// The agent took the last chunk: send the next one, or say the file is done
-			if (upload) {
-				if (upload.offset < upload.fileSize) this._readUploadChunk(upload);
-				else this._finishUpload(upload);
-			}
-			return;
-		}
-
+		const t = this._running();
+		if (!t || t.reqid !== msg.reqid) return;
 		if (msg.action === 'uploaderror' || msg.action === 'downloaderror') {
-			// The agent names the request; the list knows our own transfer ids only
-			for (const tid of this._transfers.keys()) {
-				const failed = this._transfers.get(tid);
-				if (failed && failed.reqid === msg.reqid) {
-					this._transfers.delete(tid);
-					this._emit('file_transfer_error', { id: tid, error: msg.action });
-					return;
-				}
-			}
+			this._failTransfer(t.id);
+		} else if (t.type === 'download') {
+			if (msg.action === 'downloadstart') t.status = 'transferring';
+			else if (msg.action === 'downloaddone') this._finishDownload(t);
+		} else if (msg.action === 'uploadack') {
+			// The agent wrote the last chunk
+			this._continueUpload(t);
+		} else if (msg.action === 'uploaddone') {
+			this._emit('file_transfer_complete', { id: t.id, type: 'upload' });
+			this._emit('file_action', undefined);
+			this._endTransfer(t.id);
 		}
 	}
 
@@ -420,6 +467,7 @@ export class MeshFileTransfer {
 		this._ensureConnected()
 			.then(() => {
 				this._sendJson({ action: 'mkdir', path: path });
+				this._emit('file_action', undefined);
 			})
 			.catch(() => {});
 	}
@@ -431,6 +479,7 @@ export class MeshFileTransfer {
 		this._ensureConnected()
 			.then(() => {
 				this._sendJson({ action: 'rm', path: dir, delfiles: [name] });
+				this._emit('file_action', undefined);
 			})
 			.catch(() => {});
 	}
@@ -442,6 +491,7 @@ export class MeshFileTransfer {
 		this._ensureConnected()
 			.then(() => {
 				this._sendJson({ action: 'rm', path: dir, delfiles: [name], rec: recursive ? 1 : 0 });
+				this._emit('file_action', undefined);
 			})
 			.catch(() => {});
 	}
@@ -449,10 +499,11 @@ export class MeshFileTransfer {
 	downloadFile(remotePath: string, fileEntry: MeshRemoteFile): number {
 		if (!this._enabled) return -1;
 		const id = this._nextId++;
+		const sep = remotePath.indexOf('\\') >= 0 ? '\\' : '/';
 		const transfer: MeshDownload = {
 			id: id,
 			type: 'download',
-			remotePath: remotePath,
+			path: remotePath + (remotePath.endsWith(sep) ? '' : sep) + fileEntry.name,
 			fileName: fileEntry.name,
 			fileSize: Number(fileEntry.size || 0),
 			receivedBytes: 0,
@@ -461,8 +512,6 @@ export class MeshFileTransfer {
 			reqid: this._nextReqId++
 		};
 		this._transfers.set(id, transfer);
-		const sep = remotePath.indexOf('\\') >= 0 ? '\\' : '/';
-		const fullPath = remotePath + (remotePath.endsWith(sep) ? '' : sep) + fileEntry.name;
 
 		this._emit('file_transfer_start', {
 			id: id,
@@ -471,23 +520,14 @@ export class MeshFileTransfer {
 			fileSize: transfer.fileSize
 		});
 
-		this._ensureConnected()
-			.then(() => {
-				transfer.status = 'transferring';
-				this._sendJson({ action: 'download', path: fullPath, reqid: transfer.reqid });
-			})
-			.catch((err: unknown) => {
-				this._emit('file_transfer_error', { id: id, error: errorMessage(err) });
-				this._transfers.delete(id);
-			});
-
+		this._waiting.push(id);
+		this._startNext();
 		return id;
 	}
 
-	_finishDownload(id: number): void {
-		const t = this._transfers.get(id);
-		if (!t || t.type !== 'download') return;
-		this._transfers.delete(id);
+	_finishDownload(t: MeshDownload): void {
+		const id = t.id;
+		this._endTransfer(id);
 		const blob = new Blob(t.chunks);
 		const browserDownload = (): void => {
 			const url = URL.createObjectURL(blob);
@@ -522,10 +562,10 @@ export class MeshFileTransfer {
 		if (!this._enabled) return -1;
 		const id = this._nextId++;
 		const sep = remotePath.indexOf('\\') >= 0 ? '\\' : '/';
-		const fullPath = remotePath + (remotePath.endsWith(sep) ? '' : sep) + file.name;
 		const transfer: MeshUpload = {
 			id: id,
 			type: 'upload',
+			path: remotePath + (remotePath.endsWith(sep) ? '' : sep) + file.name,
 			file: file,
 			fileSize: file.size,
 			offset: 0,
@@ -540,18 +580,15 @@ export class MeshFileTransfer {
 			fileSize: file.size
 		});
 
-		this._ensureConnected()
-			.then(() => {
-				this._sendJson({ action: 'upload', path: fullPath, reqid: transfer.reqid });
-				if (transfer.fileSize > 0) this._readUploadChunk(transfer);
-				else this._finishUpload(transfer);
-			})
-			.catch((err: unknown) => {
-				this._emit('file_transfer_error', { id: id, error: errorMessage(err) });
-				this._transfers.delete(id);
-			});
-
+		this._waiting.push(id);
+		this._startNext();
 		return id;
+	}
+
+	/** Send the next chunk, or say that all are there; the agent answers when it closed the file */
+	_continueUpload(t: MeshUpload): void {
+		if (t.offset < t.fileSize) this._readUploadChunk(t);
+		else this._sendJson({ action: 'uploaddone', reqid: t.reqid });
 	}
 
 	/** Read the next 64 KB of the file and send it; the agent's uploadack asks for the one after */
@@ -563,20 +600,15 @@ export class MeshFileTransfer {
 		slice
 			.arrayBuffer()
 			.then((buf) => {
-				if (!this._transfers.has(transfer.id)) return;
+				if (this._active !== transfer.id) return;
 				transfer.offset = end;
 				this._sendUploadChunk(new Uint8Array(buf));
 			})
 			.catch((err: unknown) => {
-				this._emit('file_transfer_error', { id: transfer.id, error: errorMessage(err) });
-				this._transfers.delete(transfer.id);
+				if (this._active !== transfer.id) return;
+				this._sendJson({ action: 'uploadcancel', reqid: transfer.reqid });
+				this._failTransfer(transfer.id, errorMessage(err));
 			});
-	}
-
-	_finishUpload(transfer: MeshUpload): void {
-		this._sendJson({ action: 'uploaddone', reqid: transfer.reqid });
-		this._emit('file_transfer_complete', { id: transfer.id, type: 'upload' });
-		this._transfers.delete(transfer.id);
 	}
 
 	_sendUploadChunk(chunk: Uint8Array): void {
@@ -588,15 +620,19 @@ export class MeshFileTransfer {
 	}
 
 	cancelTransfer(id: number): boolean {
-		if (this._transfers.has(id)) {
-			this._transfers.delete(id);
-			this._emit('file_transfer_cancelled', { id: id });
-			return true;
+		const t = this._transfers.get(id);
+		if (!t) return false;
+		if (this._active === id) {
+			this._sendJson({ action: t.type === 'download' ? 'downloadcancel' : 'uploadcancel', reqid: t.reqid });
 		}
-		return false;
+		this._emit('file_transfer_cancelled', { id: id });
+		this._endTransfer(id);
+		return true;
 	}
 
 	cancelAll(): void {
+		this._waiting = [];
 		this._transfers.clear();
+		this._active = null;
 	}
 }
