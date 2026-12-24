@@ -153,7 +153,7 @@ export const FIRST_APPLIED: ReadonlySet<string> = new Set([
 ]);
 
 /** The first releases of both apps that apply the blocked IP ranges */
-export const BLOCKED_RANGES_SINCE = { desktop: '1.7.1', companion: '1.1.1' } as const;
+export const BLOCKED_RANGES_SINCE = { desktop: '1.7.1', companion: '1.7.1' } as const;
 
 /**
  * Which apps apply a device group's settings at all, in words, beside
