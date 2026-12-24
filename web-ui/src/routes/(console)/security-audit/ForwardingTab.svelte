@@ -1,18 +1,20 @@
 <!--
   Forwarding tab (?tab=forwarding): how long the audit log and the server
-  events are kept, the check of the audit log's hash chain, and the SIEM
-  targets the audit log and sign-ins go to over syslog.
+  events are kept, the check of the audit log's hash chain, when NeoDesk
+  tells of something unusual, and the SIEM targets the audit log and
+  sign-ins go to over syslog.
 
   Retention: GET /api/settings/audit/retention (audit.view), saved with
   PUT (server.config; read-only text without it). The check: POST
   /api/settings/audit/verify (audit.verify, the admin roles; the part is
   left out without it); a broken chain names the first
   entry that doesn't fit (the audit log's search can't find an entry by
-  its id, so the entry is named, not linked). SIEM targets (server.config
+  its id, so the entry is named, not linked). Unusual activity
+  (server.config only): /api/settings/audit/detections. SIEM targets (server.config
   only): /api/integrations/targets?kind=syslog, edited in a side sheet,
   their delivery log in another.
 
-  Element ids audit-retention, audit-chain and siem-targets: the settings
+  Element ids audit-retention, audit-chain, detections and siem-targets: the settings
   search (lib/settings/search-index.ts) jumps to them; a #<id> in the
   address scrolls to the part and marks it.
 -->
@@ -21,13 +23,16 @@
 	import { page } from '$app/state';
 	import {
 		deleteSyslogTarget,
+		getDetections,
 		getRetention,
 		listSyslogTargets,
+		setDetections,
 		setRetention,
 		testSyslogTarget,
 		updateSyslogTarget,
 		verifyAudit,
 		type ChainReport,
+		type Detections,
 		type Retention,
 		type SyslogTarget
 	} from '#lib/api/forwarding.ts';
@@ -47,7 +52,7 @@
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
-	import Field from '#lib/ui/Field.svelte';
+	import Field, { type FieldControl } from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
@@ -56,6 +61,7 @@
 	import SaveBar from '#lib/ui/SaveBar.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import Table from '#lib/ui/Table.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -132,6 +138,59 @@
 			checkError = errorText(err);
 		} finally {
 			checking = false;
+		}
+	}
+
+	/* ── Unusual activity ── */
+
+	let detections = $state.raw<Detections | null>(null);
+	let detectionsError = $state<string | null>(null);
+
+	const valuesOf = (d: Detections) => ({
+		role: String(d.raised_role_minutes),
+		sweep: String(d.sweep_device_count),
+		within: String(d.sweep_minutes),
+		fleet: String(d.first_fleet_task_device_count),
+		chain: d.audit_chain
+	});
+	const whole = (text: string, max: number, min = 0) => {
+		const n = parseDays(text, max);
+		return n === null || n < min ? t('wazuh_alerts.out_of_range', { min, max }) : undefined;
+	};
+	const detectionsForm = createForm({
+		initial: { role: '', sweep: '', within: '', fleet: '', chain: true },
+		validate: (x) => {
+			const minutes = detections?.max_minutes ?? 1440;
+			const devices = detections?.max_devices ?? 10000;
+			return {
+				role: whole(x.role, minutes),
+				sweep: whole(x.sweep, devices) ?? whole(x.within, minutes, 1),
+				fleet: whole(x.fleet, devices)
+			};
+		},
+		submit: async (x) => {
+			try {
+				detections = await setDetections({
+					raised_role_minutes: Number(x.role),
+					sweep_device_count: Number(x.sweep),
+					sweep_minutes: Number(x.within),
+					first_fleet_task_device_count: Number(x.fleet),
+					audit_chain: x.chain
+				});
+			} catch (err) {
+				throw new FormError(errorText(err));
+			}
+			return valuesOf(detections);
+		}
+	});
+
+	async function loadDetections() {
+		detectionsError = null;
+		try {
+			detections = await getDetections();
+			detectionsForm.reset(valuesOf(detections));
+		} catch (err) {
+			detectionsError = errorText(err);
 		}
 	}
 
@@ -239,7 +298,10 @@
 	$effect(() => {
 		untrack(() => {
 			void loadRetention();
-			if (canConfig) void loadTargets();
+			if (canConfig) {
+				void loadDetections();
+				void loadTargets();
+			}
 		});
 	});
 
@@ -396,6 +458,69 @@
 	{/if}
 
 	{#if canConfig}
+		<section class="section" id="detections" aria-labelledby="{uid}-detections">
+			<h2 id="{uid}-detections">{t('auditforward.detections_title')}</h2>
+			<p class="section-note">{t('auditforward.detections_note')}</p>
+			{#if detectionsError !== null}
+				<States kind="error" message={detectionsError} onretry={() => void loadDetections()} />
+			{:else if !detections}
+				<States kind="loading" />
+			{:else}
+				<form id={detectionsForm.id} onsubmit={detectionsForm.onsubmit} novalidate>
+					<Field
+						id="detections-role"
+						label={t('auditforward.detections_role')}
+						error={detectionsForm.errors.role}
+					>
+						{#snippet children(f)}
+							<span class="days">
+								{@render number(f, 'role', detections?.max_minutes)}
+								<span class="unit">{t('auditforward.unit_minutes')}</span>
+							</span>
+						{/snippet}
+					</Field>
+					<Field
+						id="detections-sweep"
+						label={t('auditforward.detections_sweep')}
+						error={detectionsForm.errors.sweep}
+					>
+						{#snippet children(f)}
+							<span class="days">
+								{@render number(f, 'sweep', detections?.max_devices)}
+								<span class="unit">{t('auditforward.unit_devices_within')}</span>
+								{@render number(
+									{ 'aria-label': t('auditforward.detections_sweep_minutes') },
+									'within',
+									detections?.max_minutes,
+									1
+								)}
+								<span class="unit">{t('auditforward.unit_minutes')}</span>
+							</span>
+						{/snippet}
+					</Field>
+					<Field
+						id="detections-fleet"
+						label={t('auditforward.detections_fleet')}
+						error={detectionsForm.errors.fleet}
+					>
+						{#snippet children(f)}
+							<span class="days">
+								{@render number(f, 'fleet', detections?.max_devices)}
+								<span class="unit">{t('auditforward.unit_devices')}</span>
+							</span>
+						{/snippet}
+					</Field>
+					<Switch
+						class="last-field"
+						id="detections-chain"
+						label={t('auditforward.detections_chain')}
+						bind:checked={detectionsForm.values.chain}
+					/>
+					<SaveBar form={detectionsForm} label={t('actions.save')} />
+				</form>
+			{/if}
+		</section>
+
 		<section class="section" id="siem-targets" aria-labelledby="{uid}-siem" data-search-skip>
 			<div class="section-head">
 				<h2 id="{uid}-siem">{t('auditforward.targets_title')}</h2>
@@ -419,6 +544,22 @@
 		</section>
 	{/if}
 </div>
+
+{#snippet number(
+	control: Partial<FieldControl> & { 'aria-label'?: string },
+	field: 'role' | 'sweep' | 'within' | 'fleet',
+	max: number | undefined,
+	min = 0
+)}<Input
+		{...control}
+		width="short"
+		type="number"
+		inputmode="numeric"
+		{min}
+		{max}
+		step={1}
+		bind:value={detectionsForm.values[field]}
+	/>{/snippet}
 
 {#snippet headHash()}<ValueCopy
 		value={report?.head.hash}
@@ -453,6 +594,9 @@
 	}
 	.unit {
 		color: var(--text-muted);
+	}
+	.forwarding :global(.last-field) {
+		margin-bottom: var(--space-4);
 	}
 	.read {
 		margin: 0;

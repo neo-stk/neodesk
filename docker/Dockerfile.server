@@ -39,6 +39,8 @@ RUN go mod download
 
 # Copy full source
 COPY neodesk-server/ .
+# The binary carries it, with those of the Go modules (cmd/embed-webui)
+COPY LICENSE /LICENSE
 
 # The binary carries the web app, as the release binaries do
 COPY --from=web-ui-builder /web-ui/build /web-ui-build
@@ -66,7 +68,7 @@ FROM alpine:3.22
 LABEL maintainer="neo-stk"
 LABEL description="NeoDesk Server - RustDesk-compatible signal + relay"
 LABEL org.opencontainers.image.source="https://github.com/neo-stk/neodesk"
-LABEL version="4.2.2-dev.18"
+LABEL version="4.2.2-dev.25"
 
 RUN apk add --no-cache \
     ca-certificates \

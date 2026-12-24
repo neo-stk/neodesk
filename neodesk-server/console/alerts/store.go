@@ -45,6 +45,7 @@ const (
 	RuleTypeNewDevice    = "security_new_device"
 	RuleTypeJoinRequest  = "security_join_request"
 	RuleTypeFailedSignIn = "security_failed_signin"
+	RuleTypeDetection    = "security_detection"
 	// RuleTypeWazuhRollout holds the alerts of Wazuh agent rollouts that
 	// stopped (console/wazuh)
 	RuleTypeWazuhRollout = "wazuh_rollout_stopped"
@@ -52,7 +53,7 @@ const (
 
 // NotSecurityRule is the condition of a query on alert_rules that leaves
 // out the rows of the security alerts.
-const NotSecurityRule = "condition_type NOT IN ('" + RuleTypeNewDevice + "', '" + RuleTypeJoinRequest + "', '" + RuleTypeFailedSignIn + "', '" +
+const NotSecurityRule = "condition_type NOT IN ('" + RuleTypeNewDevice + "', '" + RuleTypeJoinRequest + "', '" + RuleTypeFailedSignIn + "', '" + RuleTypeDetection + "', '" +
 	RuleTypeWazuhRollout + "')"
 
 // RuleFilter narrows GetAlertRules.

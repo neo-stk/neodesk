@@ -289,6 +289,8 @@
     "custom_role_limit": "Un servidor puede tener como máximo {count} roles personalizados",
     "custom_roles_not_available": "Los roles personalizados no están disponibles",
     "delivery_not_found": "Entrega no encontrada.",
+    "device_field_forbidden": "No puedes definir estos campos.",
+    "device_field_values_forbidden": "No puedes asignar valores a los campos de dispositivo.",
     "device_id_mismatch": "El ID del dispositivo no coincide",
     "domain_required": "El dominio es obligatorio",
     "enabled_must_boolean": "enabled debe ser un booleano",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "Al token de API de NeoPBX le falta un permiso necesario.",
     "neopbx_forbidden_people": "Buscar personas también requiere el permiso para ver cuentas.",
     "neopbx_incomplete": "La conexión solo puede estar activada con una dirección y un token de API.",
-    "neopbx_no_extension": "NeoPBX no tiene ninguna extensión para tu cuenta. Pide a un administrador que asigne la tuya con neodesk neopbx set o con la API.",
+    "neopbx_no_extension": "NeoPBX no tiene ninguna extensión para tu cuenta. Pide a un administrador que asigne la tuya en los ajustes de NeoPBX.",
     "neopbx_number": "Introduce un número de teléfono, como +49 30 23125700.",
     "neopbx_off": "La conexión con NeoPBX está desactivada.",
     "neopbx_query": "Indica number= en E.164 o q= con 2 a 100 caracteres.",
@@ -515,7 +517,8 @@
     "window_not_running": "La ventana no está en curso",
     "you_cannot_add_one_these_people": "No puedes añadir a una de estas personas",
     "you_cannot_write_person": "No puedes escribir a esa persona",
-    "wazuh_pack_nothing_waits": "Ningún cambio del paquete de contenido espera a cargarse en un clúster."
+    "wazuh_pack_nothing_waits": "Ningún cambio del paquete de contenido espera a cargarse en un clúster.",
+    "detection_threshold_range": "{field} no es un número entero dentro de su rango."
   },
   "api_tokens": {
     "access": "Acceso",
@@ -1334,7 +1337,8 @@
     "value_too_late": "preguntado demasiado tarde",
     "value_via_console": "la consola web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Rol en la organización cambiado"
+    "action_org_member_role_changed": "Rol en la organización cambiado",
+    "action_security_detections_changed": "Umbrales de actividad inusual cambiados"
   },
   "auditforward": {
     "action_failed": "No funcionó: {reason}",
@@ -1491,7 +1495,17 @@
     "testing": "Probando…",
     "tls_server_name": "Nombre del certificado",
     "tls_server_name_hint": "El nombre que debe llevar el certificado del receptor. Vacío: el host.",
-    "udp_note": "UDP no puede saber si un mensaje llegó."
+    "udp_note": "UDP no puede saber si un mensaje llegó.",
+    "detections_title": "Actividad inusual",
+    "detections_note": "NeoDesk avisa a los administradores y a las integraciones cuando ocurre algo de esto. 0 lo desactiva.",
+    "detections_role": "Una cuenta usa un rol recién ampliado en menos de",
+    "detections_sweep": "Una cuenta abre sesiones con",
+    "detections_sweep_minutes": "Minutos en los que se cuentan los dispositivos",
+    "detections_fleet": "La primera tarea de una cuenta va a al menos",
+    "detections_chain": "Comprobar cada día la cadena de hash del registro de auditoría",
+    "unit_minutes": "minutos",
+    "unit_devices": "dispositivos",
+    "unit_devices_within": "dispositivos en"
   },
   "auth": {
     "account_disabled": "Esta cuenta está desactivada. Consulte a un administrador.",
@@ -2296,7 +2310,11 @@
       "ticket_created": "Nuevo ticket n.º {id}: {subject}",
       "unknown_device": "Un dispositivo desconocido",
       "workflow_alert": "Alerta del flujo de trabajo: {subject}",
-      "workflow_message": "Mensaje del flujo de trabajo {subject}"
+      "workflow_message": "Mensaje del flujo de trabajo {subject}",
+      "security_audit_chain_broken": "La cadena de hash del registro de auditoría está rota",
+      "security_raised_role_used": "{subject} usó un rol recién ampliado",
+      "security_session_sweep": "{subject} abrió sesiones con muchos dispositivos",
+      "security_first_fleet_task": "La primera tarea de {subject} fue a muchos dispositivos"
     },
     "notify": {
       "chat_hint": "Cada canal marcado recibe un mensaje cuando una persona ha esperado los minutos fijados una respuesta, a la vez que el correo.",
@@ -4458,7 +4476,7 @@
     "strategy_assign_saved": "Se ha guardado dónde se aplica la regla",
     "strategy_assign_title": "Aplicar la regla {name} a",
     "strategy_assign_users": "Usuarios",
-    "strategy_audit_file_hint": "Los nombres de los archivos transferidos son datos personales. Los dispositivos macOS y los dispositivos Linux que no son NeoDesk Headless aún no reciben los dos ajustes del archivo de auditoría.",
+    "strategy_audit_file_hint": "Los nombres de los archivos transferidos son datos personales.",
     "strategy_audit_file_names_forbidden": "Solo quien tiene el permiso «Cambiar los ajustes del servidor» puede cambiar «Nombres de archivo en el archivo de auditoría del dispositivo».",
     "strategy_audit_file_names_needs": "Solo quien tiene el permiso «Cambiar los ajustes del servidor» puede cambiar «Nombres de archivo en el archivo de auditoría del dispositivo»: decide qué datos personales escriben los dispositivos.",
     "strategy_col_assigned": "Aplicada a",
@@ -5904,7 +5922,10 @@
       "turn_off": "El enlace de abajo desactiva todos los correos de alerta a esta dirección, incluidas estas alertas de seguridad.",
       "turn_off_nolink": "Todas las cuentas de administrador con una dirección de correo reciben estos correos.",
       "why_admin": "Recibe este correo porque es administrador de {server}.",
-      "why_alert": "Recibe este correo porque esta es la dirección de alertas en los ajustes de correo."
+      "why_alert": "Recibe este correo porque esta es la dirección de alertas en los ajustes de correo.",
+      "detections_heading": "Actividad inusual",
+      "detections_subject": "Actividad inusual en {server}",
+      "detections_lead": "Si no sabe por qué ha ocurrido, pregunte a la persona de la cuenta y revise el registro de auditoría."
     },
     "support": {
       "button": "Iniciar la sesión de asistencia",
@@ -6391,9 +6412,13 @@
     "users": "Personas"
   },
   "neopbx": {
+    "account_unknown": "Cuenta {id}",
     "address": "Dirección",
     "address_hint": "La dirección de la consola de NeoPBX, como https://pbx.example.com.",
     "address_invalid": "Introduce una dirección que empiece por https:// o http://.",
+    "call": "Llamar",
+    "call_number": "Llamar al {number}",
+    "call_started": "Tu teléfono está sonando. Descuelga para llamar al {number}.",
     "change": "Cambiar",
     "change_title": "Cambiar la conexión con NeoPBX",
     "connect": "Conectar",
@@ -6402,10 +6427,14 @@
     "dismiss": "Ocultar esta llamada",
     "enabled": "La conexión está activada",
     "enabled_hint": "Desactivada conserva los ajustes; nadie llama a través de NeoPBX ni ve las llamadas entrantes.",
+    "extension_add": "Añadir una cuenta",
+    "extension_invalid": "Una extensión tiene de 1 a 15 cifras.",
+    "extension_of": "Extensión de {name}",
+    "extensions": "Extensiones",
     "failure": {
       "bad_answer": "No se pudo leer la respuesta de NeoPBX.",
       "forbidden": "Al token de API de NeoPBX le falta un permiso necesario.",
-      "no_extension": "NeoPBX no tiene ninguna extensión para tu cuenta. Pide a un administrador que asigne la tuya con neodesk neopbx set o con la API.",
+      "no_extension": "NeoPBX no tiene ninguna extensión para tu cuenta. Pide a un administrador que asigne la tuya en los ajustes de NeoPBX.",
       "off": "La conexión con NeoPBX está desactivada.",
       "refused": "NeoPBX rechazó la llamada. Comprueba el número.",
       "server_failed": "NeoPBX ha fallado. Inténtalo más tarde.",
@@ -6425,7 +6454,7 @@
     "online": "En línea",
     "saved": "Se guardó la conexión con NeoPBX.",
     "section_description": "Una centralita NeoPBX pregunta a esta consola quién llama y muestra sus equipos; las personas de aquí llaman a través de NeoPBX y ven quién les llama.",
-    "sheet_description": "En NeoPBX, crea un token de API con extension.view, account.view, call.view y call.control. El proveedor de búsqueda NeoDesk de NeoPBX necesita un token de solo lectura de esta consola con device.view y user.view.",
+    "sheet_description": "En NeoPBX, crea un token de API con extension.view, account.view, call.view, device.view, queue.view y call.control. El proveedor de búsqueda NeoDesk de NeoPBX necesita un token de solo lectura de esta consola con device.view y user.view.",
     "state": "Estado",
     "test": "Probar",
     "test_ok": "NeoPBX respondió en {ms} ms y acepta el token.",
@@ -9012,7 +9041,9 @@
     "more": "y {count} más",
     "rule_failed_signin": "Inicios de sesión fallidos repetidos",
     "rule_join_request": "Solicitudes de unión",
-    "rule_new_device": "Dispositivos nuevos"
+    "rule_new_device": "Dispositivos nuevos",
+    "rule_detection": "Actividad inusual",
+    "message_detection": "Actividad inusual ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Todos los eventos",
@@ -12107,6 +12138,7 @@
     "password_reset_success": "Contraseña restablecida correctamente",
     "password_too_short": "La contraseña debe tener al menos 8 caracteres",
     "password_weak_hint": "Demasiado débil para guardarla. Use al menos 8 caracteres y combine mayúsculas, minúsculas, números y símbolos.",
+    "phone": "Teléfono",
     "pro_strategy_hint": "Opcional. Aplica ajustes del cliente RustDesk Pro a este usuario. No cambia el rol.",
     "pro_strategy_label": "Estrategia de RustDesk Pro",
     "pro_strategy_none": "Ninguna",
@@ -12493,7 +12525,7 @@
     "all": "Todos",
     "api_change_title": "¿Cambiar la dirección de la API de Wazuh?",
     "audit_file": "Archivo de auditoría en dispositivos con un agente que gestiona NeoDesk",
-    "audit_file_help": "En estos dispositivos, NeoDesk escribe sus propios eventos en un archivo que lee el agente, salvo que una regla de acceso lo desactive. Los dispositivos macOS y los dispositivos Linux que no son NeoDesk Headless aún no lo reciben.",
+    "audit_file_help": "En estos dispositivos, NeoDesk escribe sus propios eventos en un archivo que lee el agente, salvo que una regla de acceso lo desactive.",
     "batch_confirm": "{count} vínculos confirmados",
     "batch_confirm_one": "{count} vínculo confirmado",
     "batch_reject": "{count} sugerencias rechazadas",
@@ -13272,6 +13304,10 @@
     "test_title": "Prueba de {name}",
     "title": "Webhooks",
     "url": "Dirección",
-    "url_hint": "A dónde van los eventos, por ejemplo https://hooks.example.com/neodesk. Las direcciones de tu red funcionan; se rechazan las de loopback y de metadatos de la nube."
+    "url_hint": "A dónde van los eventos, por ejemplo https://hooks.example.com/neodesk. Las direcciones de tu red funcionan; se rechazan las de loopback y de metadatos de la nube.",
+    "event_security_raised_role_used": "Rol recién ampliado usado",
+    "event_security_session_sweep": "Sesiones con muchos dispositivos en poco tiempo",
+    "event_security_first_fleet_task": "Primera tarea en muchos dispositivos",
+    "event_security_audit_chain_broken": "La cadena de hash del registro de auditoría está rota"
   }
 }

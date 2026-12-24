@@ -27,6 +27,7 @@ type pageUser struct {
 	DisplayName    string      `json:"display_name"`
 	FirstName      string      `json:"first_name"`
 	LastName       string      `json:"last_name"`
+	Phone          string      `json:"phone"`
 	TimeZone       string      `json:"time_zone"`
 	Formats        string      `json:"formats"`
 	Clock          string      `json:"clock"`
@@ -137,9 +138,19 @@ func TestTheUsersPageChangesTheProfile(t *testing.T) {
 		if target != routetest.RoleIDs["viewer"] || details != "Changed the profile of e2e_viewer: name from e2e_viewer to Vera Rubin; time zone from none to Europe/Berlin" {
 			t.Errorf("audit: about %d, %q", target, details)
 		}
+		// A phone number, whose digits stay out of the audit log
+		if u := readPageUser(t, admin.Do("PUT", path, `{"phone":" +49 30 23125700 "}`)); u.Phone != "+49 30 23125700" || u.DisplayName != "Vera Rubin" {
+			t.Errorf("after setting the phone number: %+v", u)
+		}
+		if err := w.DB.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'user_profile_changed' ORDER BY id DESC LIMIT 1`).Scan(&details); err != nil {
+			t.Fatal(err)
+		}
+		if details != "Changed the profile of e2e_viewer: phone number" {
+			t.Errorf("audit: %q", details)
+		}
 		// The same values again write no entry
 		readPageUser(t, admin.Do("PUT", path, `{"time_zone":"Europe/Berlin"}`))
-		if n := strings.Count(strings.Join(w.AuditRows(), "\n"), "user_profile_changed"); n != 1 {
+		if n := strings.Count(strings.Join(w.AuditRows(), "\n"), "user_profile_changed"); n != 2 {
 			t.Errorf("%d entries", n)
 		}
 		// Taking the zone away

@@ -77,6 +77,9 @@ func Register(d *kit.Deps) {
 		c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 		return c
 	}
+	if d.Jobs != nil {
+		d.Jobs.Add("neopbx events", h.state.Run)
+	}
 	register(d, h)
 }
 

@@ -1081,7 +1081,9 @@ func (c *v4) ManagerAgent() string { return v4ManagerAgent }
 
 // AgentLabels reads GET /agents/{id}/config/agent/labels: the labels of
 // the agent's running configuration, asked of the agent itself. Wazuh
-// answers 1740 for an agent that is not active and 1703 for the manager.
+// answers 1740 for an agent that is not active, 1117 for one it still
+// calls active but can't reach (a computer switched off a moment ago) and
+// 1703 for the manager.
 // Labels in the alerts index lag one keepalive behind a change, and
 // GET /agents doesn't carry them (checked on 4.14.11).
 func (c *v4) AgentLabels(ctx context.Context, id string) (map[string]string, error) {
@@ -1092,7 +1094,7 @@ func (c *v4) AgentLabels(ctx context.Context, id string) (map[string]string, err
 	env, err := c.call(ctx, http.MethodGet, path, nil, nil, false)
 	if err != nil {
 		var re *RequestError
-		if errors.As(err, &re) && (re.Code == 1740 || re.Code == 1707 || re.Code == 1703) {
+		if errors.As(err, &re) && (re.Code == 1740 || re.Code == 1707 || re.Code == 1117 || re.Code == 1703) {
 			return nil, ErrAgentNotActive
 		}
 		return nil, err

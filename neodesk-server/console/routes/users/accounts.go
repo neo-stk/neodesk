@@ -726,6 +726,7 @@ func (h *handlers) updateAccount(r *http.Request, userID float64) (*listedAccoun
 			if err := h.d.LogAccountAction(r, id, "user_role_changed", "Changed the role of user "+name+" from "+from+" to "+to); err != nil {
 				return nil, err
 			}
+			h.roleChanged(ctx, id, name, from, to)
 		}
 	}
 	if password.Truthy() {

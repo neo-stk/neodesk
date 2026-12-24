@@ -60,7 +60,7 @@ func (d *Deps) RequireRole(role string) Middleware {
 //	not allowed     403 {"success":false,"error":"Permission denied: <permission>"}, or the 403 page
 func (d *Deps) RequirePermission(permission string) Middleware {
 	return func(next http.Handler) http.Handler {
-		return &permissionGuard{need: permission, Handler: d.guard(next, func(r *http.Request) access.Decision {
+		return &permissionGuard{need: permission, Handler: d.guard(d.used(next, permission), func(r *http.Request) access.Decision {
 			return Access(r).RequirePermission(permission, httpx.OriginalURL(r))
 		})}
 	}
@@ -71,7 +71,7 @@ func (d *Deps) RequirePermission(permission string) Middleware {
 // session, so RequireAuth goes in front of it.
 func (d *Deps) RequireAnyPermission(permissions ...string) Middleware {
 	return func(next http.Handler) http.Handler {
-		return &permissionGuard{need: strings.Join(permissions, " or "), Handler: d.guard(next, func(r *http.Request) access.Decision {
+		return &permissionGuard{need: strings.Join(permissions, " or "), Handler: d.guard(d.used(next, permissions...), func(r *http.Request) access.Decision {
 			return Access(r).RequireAnyPermission(permissions...)
 		})}
 	}
@@ -106,6 +106,18 @@ func (d *Deps) RequireViewerAuth(permission string) Middleware {
 type permissionGuard struct {
 	http.Handler
 	need string
+}
+
+// used tells PermissionUsed of the changes an account makes through a
+// route that asks for one of permissions: a request that only reads is
+// none.
+func (d *Deps) used(next http.Handler, permissions ...string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if u := User(r); d.PermissionUsed != nil && u != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
+			d.PermissionUsed(r.Context(), u.ID, permissions)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (d *Deps) guard(next http.Handler, decide func(r *http.Request) access.Decision) http.Handler {

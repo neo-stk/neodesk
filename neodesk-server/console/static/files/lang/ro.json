@@ -295,6 +295,8 @@
     "custom_role_limit": "Un server poate avea cel mult {count} roluri personalizate",
     "custom_roles_not_available": "Rolurile personalizate nu sunt disponibile",
     "delivery_not_found": "Livrarea nu a fost găsită.",
+    "device_field_forbidden": "Nu puteți defini aceste câmpuri.",
+    "device_field_values_forbidden": "Nu puteți seta valorile câmpurilor de dispozitiv.",
     "device_id_mismatch": "ID-ul dispozitivului nu corespunde",
     "domain_required": "Domeniul este obligatoriu",
     "enabled_must_boolean": "enabled trebuie să fie o valoare booleană",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "Tokenului API NeoPBX îi lipsește o permisiune necesară.",
     "neopbx_forbidden_people": "Căutarea persoanelor necesită și permisiunea de a vedea conturile.",
     "neopbx_incomplete": "Legătura poate fi pornită doar cu o adresă și un token API.",
-    "neopbx_no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze cu neodesk neopbx set sau prin API.",
+    "neopbx_no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze în setările NeoPBX.",
     "neopbx_number": "Introduceți un număr de telefon, de exemplu +49 30 23125700.",
     "neopbx_off": "Legătura NeoPBX este oprită.",
     "neopbx_query": "Indicați number= în E.164 sau q= cu 2 până la 100 de caractere.",
@@ -521,7 +523,8 @@
     "window_not_running": "Fereastra nu este activă",
     "you_cannot_add_one_these_people": "Nu poți adăuga una dintre aceste persoane",
     "you_cannot_write_person": "Nu poți scrie acestei persoane",
-    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster."
+    "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster.",
+    "detection_threshold_range": "{field} nu este un număr întreg din intervalul permis."
   },
   "api_tokens": {
     "access": "Acces",
@@ -1348,7 +1351,8 @@
     "value_too_late": "întrebare prea târzie",
     "value_via_console": "consola web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Rol în organizație modificat"
+    "action_org_member_role_changed": "Rol în organizație modificat",
+    "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -1505,7 +1509,17 @@
     "testing": "Se testează…",
     "tls_server_name": "Nume certificat",
     "tls_server_name_hint": "Numele pe care trebuie să-l poarte certificatul receptorului. Gol: gazda.",
-    "udp_note": "UDP nu poate ști dacă un mesaj a ajuns."
+    "udp_note": "UDP nu poate ști dacă un mesaj a ajuns.",
+    "detections_title": "Activitate neobișnuită",
+    "detections_note": "NeoDesk anunță administratorii și integrările când se întâmplă ceva din acestea. 0 dezactivează opțiunea.",
+    "detections_role": "Un cont folosește un rol abia ridicat în mai puțin de",
+    "detections_sweep": "Un cont deschide sesiuni către",
+    "detections_sweep_minutes": "Minutele în care sunt numărate dispozitivele",
+    "detections_fleet": "Prima sarcină a unui cont merge la cel puțin",
+    "detections_chain": "Verificați zilnic lanțul de hash al jurnalului de audit",
+    "unit_minutes": "minute",
+    "unit_devices": "dispozitive",
+    "unit_devices_within": "dispozitive în"
   },
   "auth": {
     "account_disabled": "Acest cont este dezactivat. Contactați un administrator.",
@@ -2313,7 +2327,11 @@
       "ticket_created": "Tichet nou nr. {id}: {subject}",
       "unknown_device": "Un dispozitiv necunoscut",
       "workflow_alert": "Alertă din fluxul de lucru: {subject}",
-      "workflow_message": "Mesaj din fluxul de lucru {subject}"
+      "workflow_message": "Mesaj din fluxul de lucru {subject}",
+      "security_audit_chain_broken": "Lanțul de hash al jurnalului de audit este rupt",
+      "security_raised_role_used": "{subject} a folosit un rol abia ridicat",
+      "security_session_sweep": "{subject} a deschis sesiuni către multe dispozitive",
+      "security_first_fleet_task": "Prima sarcină a lui {subject} a mers la multe dispozitive"
     },
     "notify": {
       "chat_hint": "Fiecare canal bifat primește un mesaj când o persoană a așteptat un răspuns minutele setate, odată cu e-mailul.",
@@ -4485,7 +4503,7 @@
     "strategy_assign_saved": "S-a salvat unde se aplică regula",
     "strategy_assign_title": "Aplicați regula {name} la",
     "strategy_assign_users": "Utilizatori",
-    "strategy_audit_file_hint": "Numele fișierelor transferate sunt date personale. Dispozitivele macOS și dispozitivele Linux altele decât NeoDesk Headless nu primesc încă cele două setări ale fișierului de audit.",
+    "strategy_audit_file_hint": "Numele fișierelor transferate sunt date personale.",
     "strategy_audit_file_names_forbidden": "Doar persoanele cu permisiunea „Modificarea setărilor serverului” pot schimba „Numele fișierelor în fișierul de audit al dispozitivului”.",
     "strategy_audit_file_names_needs": "Doar persoanele cu permisiunea „Modificarea setărilor serverului” pot schimba „Numele fișierelor în fișierul de audit al dispozitivului”: aceasta decide ce date personale scriu dispozitivele.",
     "strategy_col_assigned": "Aplicată la",
@@ -5935,7 +5953,10 @@
       "turn_off": "Linkul de mai jos oprește toate e-mailurile de alertă către această adresă, inclusiv aceste alerte de securitate.",
       "turn_off_nolink": "Aceste e-mailuri ajung la fiecare cont de administrator care are o adresă de e-mail.",
       "why_admin": "Primiți acest e-mail pentru că sunteți administrator al {server}.",
-      "why_alert": "Primiți acest e-mail pentru că aceasta este adresa de alertă din setările de e-mail."
+      "why_alert": "Primiți acest e-mail pentru că aceasta este adresa de alertă din setările de e-mail.",
+      "detections_heading": "Activitate neobișnuită",
+      "detections_subject": "Activitate neobișnuită pe {server}",
+      "detections_lead": "Dacă nu știți de ce s-a întâmplat, întrebați persoana căreia îi aparține contul și consultați jurnalul de audit."
     },
     "support": {
       "button": "Porniți sesiunea de asistență",
@@ -6426,9 +6447,13 @@
     "users": "Persoane"
   },
   "neopbx": {
+    "account_unknown": "Contul {id}",
     "address": "Adresă",
     "address_hint": "Adresa consolei NeoPBX, de exemplu https://pbx.example.com.",
     "address_invalid": "Introduceți o adresă care începe cu https:// sau http://.",
+    "call": "Sunați",
+    "call_number": "Sunați la {number}",
+    "call_started": "Telefonul dvs. sună. Răspundeți pentru a suna la {number}.",
     "change": "Modifică",
     "change_title": "Modifică legătura NeoPBX",
     "connect": "Conectare",
@@ -6437,10 +6462,14 @@
     "dismiss": "Ascunde acest apel",
     "enabled": "Legătura este pornită",
     "enabled_hint": "Oprit păstrează setările; nimeni nu sună prin NeoPBX și nu vede apelurile primite.",
+    "extension_add": "Adăugați un cont",
+    "extension_invalid": "Un interior are între 1 și 15 cifre.",
+    "extension_of": "Interiorul lui {name}",
+    "extensions": "Interioare",
     "failure": {
       "bad_answer": "Răspunsul NeoPBX nu a putut fi citit.",
       "forbidden": "Tokenului API NeoPBX îi lipsește o permisiune necesară.",
-      "no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze cu neodesk neopbx set sau prin API.",
+      "no_extension": "NeoPBX nu are niciun interior pentru contul dvs. Cereți unui administrator să îl seteze în setările NeoPBX.",
       "off": "Legătura NeoPBX este oprită.",
       "refused": "NeoPBX a refuzat apelul. Verificați numărul.",
       "server_failed": "NeoPBX a eșuat. Încercați din nou mai târziu.",
@@ -6460,7 +6489,7 @@
     "online": "Online",
     "saved": "Legătura NeoPBX a fost salvată.",
     "section_description": "O centrală NeoPBX întreabă această consolă cine sună și îi arată calculatoarele; persoanele de aici sună prin NeoPBX și văd cine le sună.",
-    "sheet_description": "În NeoPBX, creați un token API cu extension.view, account.view, call.view și call.control. Furnizorul de căutare NeoDesk din NeoPBX are nevoie de un token doar pentru citire al acestei console cu device.view și user.view.",
+    "sheet_description": "În NeoPBX, creați un token API cu extension.view, account.view, call.view, device.view, queue.view și call.control. Furnizorul de căutare NeoDesk din NeoPBX are nevoie de un token doar pentru citire al acestei console cu device.view și user.view.",
     "state": "Stare",
     "test": "Testează",
     "test_ok": "NeoPBX a răspuns în {ms} ms și acceptă tokenul.",
@@ -9059,7 +9088,9 @@
     "more": "și încă {count}",
     "rule_failed_signin": "Autentificări eșuate repetate",
     "rule_join_request": "Cereri de alăturare",
-    "rule_new_device": "Dispozitive noi"
+    "rule_new_device": "Dispozitive noi",
+    "rule_detection": "Activitate neobișnuită",
+    "message_detection": "Activitate neobișnuită ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Toate evenimentele",
@@ -12176,6 +12207,7 @@
     "password_reset_success": "Resetarea parolei cu succes",
     "password_too_short": "Parola trebuie să aibă cel puțin 8 caractere",
     "password_weak_hint": "Prea slabă pentru a fi salvată. Folosiți cel puțin 8 caractere și combinați litere mari și mici, cifre și simboluri.",
+    "phone": "Telefon",
     "pro_strategy_hint": "Opțional. Aplică setări ale clientului RustDesk Pro acestui utilizator. Nu schimbă rolul.",
     "pro_strategy_label": "Strategie RustDesk Pro",
     "pro_strategy_none": "Niciuna",
@@ -12564,7 +12596,7 @@
     "all": "Toate",
     "api_change_title": "Schimbați adresa API Wazuh?",
     "audit_file": "Fișier de audit pe dispozitivele cu un agent gestionat de NeoDesk",
-    "audit_file_help": "Pe aceste dispozitive, NeoDesk își scrie propriile evenimente într-un fișier pe care îl citește agentul, cu excepția cazului în care o regulă de acces dezactivează acest lucru. Dispozitivele macOS și dispozitivele Linux altele decât NeoDesk Headless nu primesc încă acest lucru.",
+    "audit_file_help": "Pe aceste dispozitive, NeoDesk își scrie propriile evenimente într-un fișier pe care îl citește agentul, cu excepția cazului în care o regulă de acces dezactivează acest lucru.",
     "batch_confirm": "{count} de asocieri confirmate",
     "batch_confirm#few": "{count} asocieri confirmate",
     "batch_confirm_one": "{count} asociere confirmată",
@@ -13353,6 +13385,10 @@
     "test_title": "Test: {name}",
     "title": "Webhookuri",
     "url": "Adresă",
-    "url_hint": "Unde ajung evenimentele, de exemplu https://hooks.example.com/neodesk. Adresele din rețeaua dvs. funcționează; adresele loopback și de metadate cloud sunt refuzate."
+    "url_hint": "Unde ajung evenimentele, de exemplu https://hooks.example.com/neodesk. Adresele din rețeaua dvs. funcționează; adresele loopback și de metadate cloud sunt refuzate.",
+    "event_security_raised_role_used": "Rol abia ridicat folosit",
+    "event_security_session_sweep": "Sesiuni către multe dispozitive în scurt timp",
+    "event_security_first_fleet_task": "Prima sarcină pe multe dispozitive",
+    "event_security_audit_chain_broken": "Lanțul de hash al jurnalului de audit este rupt"
   }
 }

@@ -93,6 +93,7 @@
        "billing.reports",
        "device.fields_edit"
       ],
+      "phone": "",
       "preferred_language": "",
       "role": "operator",
       "strategy_guid": "",

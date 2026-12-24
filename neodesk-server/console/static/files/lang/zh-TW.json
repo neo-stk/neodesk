@@ -289,6 +289,8 @@
     "custom_role_limit": "一台伺服器最多可有 {count} 個自訂角色",
     "custom_roles_not_available": "自訂角色無法使用",
     "delivery_not_found": "找不到傳送紀錄。",
+    "device_field_forbidden": "你無權定義這些欄位。",
+    "device_field_values_forbidden": "你無權設定裝置欄位的值。",
     "device_id_mismatch": "裝置 ID 不符",
     "domain_required": "需要網域",
     "enabled_must_boolean": "enabled 必須是布林值",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "NeoPBX 的 API 權杖缺少所需的權限。",
     "neopbx_forbidden_people": "查詢人員還需要檢視帳號的權限。",
     "neopbx_incomplete": "只有在有位址和 API 權杖時才能開啟連結。",
-    "neopbx_no_extension": "NeoPBX 沒有你帳號的分機。請管理員用 neodesk neopbx set 或 API 設定。",
+    "neopbx_no_extension": "NeoPBX 沒有你帳號的分機。請管理員在 NeoPBX 設定中新增。",
     "neopbx_number": "請輸入電話號碼，例如 +49 30 23125700。",
     "neopbx_off": "NeoPBX 連結已關閉。",
     "neopbx_query": "請提供 E.164 格式的 number= 或 2 到 100 個字元的 q=。",
@@ -515,7 +517,8 @@
     "window_not_running": "該時段未在執行",
     "you_cannot_add_one_these_people": "你無法新增其中的某個人",
     "you_cannot_write_person": "你無法傳訊息給該使用者",
-    "wazuh_pack_nothing_waits": "沒有內容套件變更等待在叢集上載入。"
+    "wazuh_pack_nothing_waits": "沒有內容套件變更等待在叢集上載入。",
+    "detection_threshold_range": "{field} 不是允許範圍內的整數。"
   },
   "api_tokens": {
     "access": "存取",
@@ -1334,7 +1337,8 @@
     "value_too_late": "詢問太晚",
     "value_via_console": "網頁主控台",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "組織角色已變更"
+    "action_org_member_role_changed": "組織角色已變更",
+    "action_security_detections_changed": "異常活動閾值已變更"
   },
   "auditforward": {
     "action_failed": "操作失敗：{reason}",
@@ -1491,7 +1495,17 @@
     "testing": "正在測試…",
     "tls_server_name": "憑證名稱",
     "tls_server_name_hint": "接收端憑證中必須包含的名稱。留空則使用主機。",
-    "udp_note": "UDP 無法得知訊息是否送達。"
+    "udp_note": "UDP 無法得知訊息是否送達。",
+    "detections_title": "異常活動",
+    "detections_note": "發生以下任一情況時，NeoDesk 會通知管理員和整合。設為 0 即關閉。",
+    "detections_role": "帳戶在角色提升後多久內使用新權限",
+    "detections_sweep": "帳戶開啟工作階段的裝置數",
+    "detections_sweep_minutes": "統計裝置的分鐘數",
+    "detections_fleet": "帳戶的首個工作至少發往",
+    "detections_chain": "每天檢查稽核記錄的雜湊鏈",
+    "unit_minutes": "分鐘",
+    "unit_devices": "台裝置",
+    "unit_devices_within": "台，時間："
   },
   "auth": {
     "account_disabled": "此帳戶已停用。請聯絡管理員。",
@@ -2296,7 +2310,11 @@
       "ticket_created": "新工單 #{id}：{subject}",
       "unknown_device": "未知的裝置",
       "workflow_alert": "工作流程警示：{subject}",
-      "workflow_message": "來自工作流程 {subject} 的訊息"
+      "workflow_message": "來自工作流程 {subject} 的訊息",
+      "security_audit_chain_broken": "稽核記錄的雜湊鏈已中斷",
+      "security_raised_role_used": "{subject} 使用了剛提升的角色",
+      "security_session_sweep": "{subject} 開啟了到大量裝置的工作階段",
+      "security_first_fleet_task": "{subject} 的首個工作發往了大量裝置"
     },
     "notify": {
       "chat_hint": "有人等待回覆達設定的分鐘數時，每個勾選的頻道會與郵件同時收到一則訊息。",
@@ -4458,7 +4476,7 @@
     "strategy_assign_saved": "已儲存規則的適用範圍",
     "strategy_assign_title": "將規則 {name} 套用至",
     "strategy_assign_users": "使用者",
-    "strategy_audit_file_hint": "傳輸中的檔案名稱屬於個人資料。macOS 裝置以及 NeoDesk Headless 以外的 Linux 裝置暫時還不會收到這兩項稽核檔案設定。",
+    "strategy_audit_file_hint": "傳輸中的檔案名稱屬於個人資料。",
     "strategy_audit_file_names_forbidden": "只有具備「變更伺服器設定」權限的人可以變更「裝置稽核檔案中的檔案名稱」。",
     "strategy_audit_file_names_needs": "只有具備「變更伺服器設定」權限的人可以變更「裝置稽核檔案中的檔案名稱」：這決定裝置會寫入哪些個人資料。",
     "strategy_col_assigned": "套用至",
@@ -5904,7 +5922,10 @@
       "turn_off": "下方的連結會關閉寄到這個地址的所有警示郵件，包括這些安全警示。",
       "turn_off_nolink": "每個設有電子郵件地址的管理員帳戶都會收到這些郵件。",
       "why_admin": "您收到這封郵件，是因為您是 {server} 的管理員。",
-      "why_alert": "您收到這封郵件，是因為這是郵件設定中的警示地址。"
+      "why_alert": "您收到這封郵件，是因為這是郵件設定中的警示地址。",
+      "detections_heading": "異常活動",
+      "detections_subject": "{server} 上的異常活動",
+      "detections_lead": "如果您不清楚原因，請詢問帳戶擁有者並查看稽核記錄。"
     },
     "support": {
       "button": "開始協助工作階段",
@@ -6395,9 +6416,13 @@
     "users": "人員"
   },
   "neopbx": {
+    "account_unknown": "帳號 {id}",
     "address": "位址",
     "address_hint": "NeoPBX 主控台的位址，例如 https://pbx.example.com。",
     "address_invalid": "請輸入以 https:// 或 http:// 開頭的位址。",
+    "call": "撥打",
+    "call_number": "撥打 {number}",
+    "call_started": "你的電話正在響鈴。接聽後將撥打 {number}。",
     "change": "變更",
     "change_title": "變更 NeoPBX 連結",
     "connect": "連線",
@@ -6406,10 +6431,14 @@
     "dismiss": "隱藏此來電",
     "enabled": "連結已開啟",
     "enabled_hint": "關閉後會保留設定；沒有人能透過 NeoPBX 撥號或看到來電。",
+    "extension_add": "新增帳號",
+    "extension_invalid": "分機號碼為 1 至 15 位數字。",
+    "extension_of": "{name} 的分機",
+    "extensions": "分機",
     "failure": {
       "bad_answer": "無法讀取 NeoPBX 的回應。",
       "forbidden": "NeoPBX 的 API 權杖缺少所需的權限。",
-      "no_extension": "NeoPBX 沒有你帳號的分機。請管理員用 neodesk neopbx set 或 API 設定。",
+      "no_extension": "NeoPBX 沒有你帳號的分機。請管理員在 NeoPBX 設定中新增。",
       "off": "NeoPBX 連結已關閉。",
       "refused": "NeoPBX 拒絕了此通話。請檢查號碼。",
       "server_failed": "NeoPBX 發生錯誤。請稍後再試。",
@@ -6429,7 +6458,7 @@
     "online": "在線",
     "saved": "已儲存 NeoPBX 連結。",
     "section_description": "NeoPBX 電話系統會向此主控台查詢來電者並顯示其電腦；這裡的人員透過 NeoPBX 撥號，並能看到誰來電。",
-    "sheet_description": "請在 NeoPBX 建立具有 extension.view、account.view、call.view 和 call.control 的 API 權杖。NeoPBX 的查詢提供者 NeoDesk 需要此主控台唯讀且具有 device.view 和 user.view 的權杖。",
+    "sheet_description": "請在 NeoPBX 建立具有 extension.view、account.view、call.view、device.view、queue.view 和 call.control 的 API 權杖。NeoPBX 的查詢提供者 NeoDesk 需要此主控台唯讀且具有 device.view 和 user.view 的權杖。",
     "state": "狀態",
     "test": "測試",
     "test_ok": "NeoPBX 在 {ms} 毫秒內回應並接受權杖。",
@@ -9016,7 +9045,9 @@
     "more": "以及另外 {count} 項",
     "rule_failed_signin": "多次登入失敗",
     "rule_join_request": "加入請求",
-    "rule_new_device": "新設備"
+    "rule_new_device": "新設備",
+    "rule_detection": "異常活動",
+    "message_detection": "異常活動 ({count}): {list}"
   },
   "security_audit": {
     "all_events": "所有事件",
@@ -12111,6 +12142,7 @@
     "password_reset_success": "密碼重置成功",
     "password_too_short": "密碼至少需要 8 個字符",
     "password_weak_hint": "強度太弱，無法儲存。請使用至少 8 個字元，並混用大小寫字母、數字和符號。",
+    "phone": "電話",
     "pro_strategy_hint": "選填。將 RustDesk Pro 用戶端設定套用到此使用者，不會變更角色。",
     "pro_strategy_label": "RustDesk Pro 策略",
     "pro_strategy_none": "無",
@@ -12497,7 +12529,7 @@
     "all": "全部",
     "api_change_title": "要變更 Wazuh API 位址嗎？",
     "audit_file": "在 NeoDesk 管理代理程式的裝置上寫入稽核檔案",
-    "audit_file_help": "除非存取規則將其關閉，否則這些裝置上的 NeoDesk 會把自身事件寫入代理程式讀取的檔案。macOS 裝置以及 NeoDesk Headless 以外的 Linux 裝置暫時還不會這樣做。",
+    "audit_file_help": "除非存取規則將其關閉，否則這些裝置上的 NeoDesk 會把自身事件寫入代理程式讀取的檔案。",
     "batch_confirm": "已確認 {count} 個連結",
     "batch_confirm_one": "已確認 {count} 個連結",
     "batch_reject": "已拒絕 {count} 項建議",
@@ -13276,6 +13308,10 @@
     "test_title": "{name} 的測試",
     "title": "Webhook",
     "url": "位址",
-    "url_hint": "事件的傳送位址。可以使用您網路中的位址，但回送位址和雲端中繼資料位址會被拒絕。範例：https://hooks.example.com/neodesk"
+    "url_hint": "事件的傳送位址。可以使用您網路中的位址，但回送位址和雲端中繼資料位址會被拒絕。範例：https://hooks.example.com/neodesk",
+    "event_security_raised_role_used": "使用了剛提升的角色",
+    "event_security_session_sweep": "短時間內連線大量裝置",
+    "event_security_first_fleet_task": "首個工作發往大量裝置",
+    "event_security_audit_chain_broken": "稽核記錄的雜湊鏈已中斷"
   }
 }

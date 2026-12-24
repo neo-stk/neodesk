@@ -289,6 +289,8 @@
         "custom_role_limit": "A server can have at most {count} custom roles",
         "custom_roles_not_available": "Custom roles are not available",
         "delivery_not_found": "Delivery not found.",
+        "device_field_forbidden": "You may not define these fields.",
+        "device_field_values_forbidden": "You may not set device field values.",
         "device_id_mismatch": "Device ID mismatch",
         "domain_required": "Domain is required",
         "enabled_must_boolean": "enabled must be a boolean",
@@ -378,7 +380,7 @@
         "neopbx_forbidden": "NeoPBX's API token lacks a permission this needs.",
         "neopbx_forbidden_people": "Looking up people needs the permission to see accounts too.",
         "neopbx_incomplete": "The link can only be on with an address and an API token.",
-        "neopbx_no_extension": "NeoPBX has no extension for your account. Ask an admin to set yours with neodesk neopbx set or the API.",
+        "neopbx_no_extension": "NeoPBX has no extension for your account. Ask an admin to set yours in the NeoPBX settings.",
         "neopbx_number": "Enter a phone number, such as +49 30 23125700.",
         "neopbx_off": "The NeoPBX link is off.",
         "neopbx_query": "Give number= in E.164 or q= with 2 to 100 characters.",
@@ -515,7 +517,8 @@
         "window_not_running": "The window is not running",
         "you_cannot_add_one_these_people": "You can't add one of these people",
         "you_cannot_write_person": "You can't write to that person",
-        "wazuh_pack_nothing_waits": "No change of the content pack waits to be loaded on a cluster."
+        "wazuh_pack_nothing_waits": "No change of the content pack waits to be loaded on a cluster.",
+        "detection_threshold_range": "{field} is not a whole number in its range."
     },
     "api_tokens": {
         "access": "Access",
@@ -1334,7 +1337,8 @@
         "value_too_late": "asked too late",
         "value_via_console": "the web console",
         "value_via_desktop": "NeoDesk Desktop",
-        "action_org_member_role_changed": "Organization role changed"
+        "action_org_member_role_changed": "Organization role changed",
+        "action_security_detections_changed": "Thresholds for unusual activity changed"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",
@@ -1491,7 +1495,17 @@
         "testing": "Testing…",
         "tls_server_name": "Certificate name",
         "tls_server_name_hint": "The name the receiver's certificate must carry. Empty: the host.",
-        "udp_note": "UDP can't tell whether a message arrived."
+        "udp_note": "UDP can't tell whether a message arrived.",
+        "detections_title": "Unusual activity",
+        "detections_note": "NeoDesk tells the admins and the integrations when one of these happens. 0 switches it off.",
+        "detections_role": "An account uses a newly raised role within",
+        "detections_sweep": "An account opens sessions to",
+        "detections_sweep_minutes": "Minutes the devices are counted in",
+        "detections_fleet": "An account's first task goes to at least",
+        "detections_chain": "Check the audit log's hash chain every day",
+        "unit_minutes": "minutes",
+        "unit_devices": "devices",
+        "unit_devices_within": "devices within"
     },
     "auth": {
         "account_disabled": "This account is disabled. Ask an administrator.",
@@ -2296,7 +2310,11 @@
             "ticket_created": "New ticket #{id}: {subject}",
             "unknown_device": "An unknown device",
             "workflow_alert": "Workflow alert: {subject}",
-            "workflow_message": "Message from the workflow {subject}"
+            "workflow_message": "Message from the workflow {subject}",
+            "security_audit_chain_broken": "The audit log's hash chain is broken",
+            "security_raised_role_used": "{subject} used a newly raised role",
+            "security_session_sweep": "{subject} opened sessions to many devices",
+            "security_first_fleet_task": "The first task of {subject} went to many devices"
         },
         "notify": {
             "chat_hint": "Each ticked channel gets a message when a person has waited the set minutes for an answer, at the same time as the mail.",
@@ -4458,7 +4476,7 @@
         "strategy_assign_saved": "Saved where the rule applies",
         "strategy_assign_title": "Apply rule {name} to",
         "strategy_assign_users": "Users",
-        "strategy_audit_file_hint": "File names in transfers are personal data. macOS devices and Linux devices other than NeoDesk Headless don't get the two audit file settings yet.",
+        "strategy_audit_file_hint": "File names in transfers are personal data.",
         "strategy_audit_file_names_forbidden": "Only people with the permission “Change server settings” can change “File names in the device audit file”.",
         "strategy_audit_file_names_needs": "Only people with the permission “Change server settings” can change “File names in the device audit file”: it decides which personal data the devices write.",
         "strategy_col_assigned": "Applied to",
@@ -5904,7 +5922,10 @@
             "turn_off": "The link below turns off every alert mail to this address, these security alerts included.",
             "turn_off_nolink": "Every admin account with an email address gets these mails.",
             "why_admin": "You get this mail because you are an admin of {server}.",
-            "why_alert": "You get this mail because this is the alert address in the mail settings."
+            "why_alert": "You get this mail because this is the alert address in the mail settings.",
+            "detections_heading": "Unusual activity",
+            "detections_subject": "Unusual activity on {server}",
+            "detections_lead": "If you don't know why this happened, ask the person behind the account and look at the audit log under Reports and log."
         },
         "support": {
             "button": "Start the support session",
@@ -6391,9 +6412,13 @@
         "users": "People"
     },
     "neopbx": {
+        "account_unknown": "Account {id}",
         "address": "Address",
         "address_hint": "The NeoPBX console's address, such as https://pbx.example.com.",
         "address_invalid": "Enter an address that starts with https:// or http://.",
+        "call": "Call",
+        "call_number": "Call {number}",
+        "call_started": "Your phone rings. Pick up to call {number}.",
         "change": "Change",
         "change_title": "Change the NeoPBX link",
         "connect": "Connect",
@@ -6402,10 +6427,14 @@
         "dismiss": "Hide this call",
         "enabled": "The link is on",
         "enabled_hint": "Off keeps the settings; nobody calls through NeoPBX or sees incoming calls.",
+        "extension_add": "Add an account",
+        "extension_invalid": "An extension is 1 to 15 digits.",
+        "extension_of": "Extension of {name}",
+        "extensions": "Extensions",
         "failure": {
             "bad_answer": "NeoPBX's answer could not be read.",
             "forbidden": "NeoPBX's API token lacks a permission this needs.",
-            "no_extension": "NeoPBX has no extension for your account. Ask an admin to set yours with neodesk neopbx set or the API.",
+            "no_extension": "NeoPBX has no extension for your account. Ask an admin to set yours in the NeoPBX settings.",
             "off": "The NeoPBX link is off.",
             "refused": "NeoPBX refused the call. Check the number.",
             "server_failed": "NeoPBX failed. Try again later.",
@@ -6425,7 +6454,7 @@
         "online": "Online",
         "saved": "The NeoPBX link was saved.",
         "section_description": "A NeoPBX phone system asks this console who a caller is and shows their computers; people here call through NeoPBX and see who calls them.",
-        "sheet_description": "In NeoPBX, make an API token with extension.view, account.view, call.view and call.control. NeoPBX's lookup provider NeoDesk needs a read-only token of this console with device.view and user.view.",
+        "sheet_description": "In NeoPBX, make an API token with extension.view, account.view, call.view, device.view, queue.view and call.control. NeoPBX's lookup provider NeoDesk needs a read-only token of this console with device.view and user.view.",
         "state": "State",
         "test": "Test",
         "test_ok": "NeoPBX answered in {ms} ms and accepts the token.",
@@ -9012,7 +9041,9 @@
         "more": "and {count} more",
         "rule_failed_signin": "Repeated failed sign-ins",
         "rule_join_request": "Join requests",
-        "rule_new_device": "New devices"
+        "rule_new_device": "New devices",
+        "rule_detection": "Unusual activity",
+        "message_detection": "Unusual activity ({count}): {list}"
     },
     "security_audit": {
         "all_events": "All events",
@@ -12107,6 +12138,7 @@
         "password_reset_success": "Password reset successfully",
         "password_too_short": "The password needs at least 8 characters.",
         "password_weak_hint": "Too weak to save. Use at least 8 characters and mix upper and lower case letters, numbers and symbols.",
+        "phone": "Phone",
         "pro_strategy_hint": "Optional. Applies RustDesk Pro client settings to this user. It does not change the role.",
         "pro_strategy_label": "RustDesk Pro strategy",
         "pro_strategy_none": "None",
@@ -12493,7 +12525,7 @@
         "all": "All",
         "api_change_title": "Change the Wazuh API address?",
         "audit_file": "Device audit file on devices with an agent NeoDesk manages",
-        "audit_file_help": "NeoDesk on these devices writes its own events to a file the agent reads, unless an access rule switches it off. macOS devices and Linux devices other than NeoDesk Headless don't get it yet.",
+        "audit_file_help": "NeoDesk on these devices writes its own events to a file the agent reads, unless an access rule switches it off.",
         "batch_confirm": "{count} links confirmed",
         "batch_confirm_one": "{count} link confirmed",
         "batch_reject": "{count} suggestions rejected",
@@ -13272,6 +13304,10 @@
         "test_title": "Test of {name}",
         "title": "Webhooks",
         "url": "Address",
-        "url_hint": "Where the events go, such as https://hooks.example.com/neodesk. Addresses on your network work; loopback and cloud metadata addresses are refused."
+        "url_hint": "Where the events go, such as https://hooks.example.com/neodesk. Addresses on your network work; loopback and cloud metadata addresses are refused.",
+        "event_security_raised_role_used": "Newly raised role used",
+        "event_security_session_sweep": "Sessions to many devices in a short time",
+        "event_security_first_fleet_task": "First task on many devices",
+        "event_security_audit_chain_broken": "The audit log's hash chain is broken"
     }
 }

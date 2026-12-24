@@ -295,6 +295,8 @@
     "custom_role_limit": "Egy kiszolgálón legfeljebb {count} egyéni szerepkör lehet",
     "custom_roles_not_available": "Az egyéni szerepkörök nem érhetők el",
     "delivery_not_found": "A kézbesítés nem található.",
+    "device_field_forbidden": "Ezeket a mezőket nem határozhatja meg.",
+    "device_field_values_forbidden": "Nem adhat értéket az eszközmezőknek.",
     "device_id_mismatch": "Az eszköz ID-ja nem egyezik",
     "domain_required": "Tartomány megadása kötelező",
     "enabled_must_boolean": "Az enabled értékének logikai értéknek kell lennie",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "A NeoPBX API-tokenjéből hiányzik egy szükséges jogosultság.",
     "neopbx_forbidden_people": "A személyek kereséséhez a fiókok megtekintésére vonatkozó jogosultság is kell.",
     "neopbx_incomplete": "A kapcsolat csak címmel és API-tokennel lehet bekapcsolva.",
-    "neopbx_no_extension": "A NeoPBX-ben nincs mellék a fiókjához. Kérje meg egy rendszergazdát, hogy állítsa be a neodesk neopbx set paranccsal vagy az API-n keresztül.",
+    "neopbx_no_extension": "A NeoPBX-ben nincs mellék a fiókjához. Kérje meg egy rendszergazdát, hogy állítsa be a NeoPBX beállításaiban.",
     "neopbx_number": "Adjon meg egy telefonszámot, például +49 30 23125700.",
     "neopbx_off": "A NeoPBX-kapcsolat ki van kapcsolva.",
     "neopbx_query": "Adja meg a number= paramétert E.164 formában vagy a q= paramétert 2–100 karakterrel.",
@@ -521,7 +523,8 @@
     "window_not_running": "Az időablak nem fut",
     "you_cannot_add_one_these_people": "Az egyik személyt nem adhatod hozzá",
     "you_cannot_write_person": "Ennek a személynek nem írhatsz",
-    "wazuh_pack_nothing_waits": "A tartalomcsomagnak nincs fürtön betöltésre váró módosítása."
+    "wazuh_pack_nothing_waits": "A tartalomcsomagnak nincs fürtön betöltésre váró módosítása.",
+    "detection_threshold_range": "A(z) {field} nem a tartományába eső egész szám."
   },
   "api_tokens": {
     "access": "Hozzáférés",
@@ -1340,7 +1343,8 @@
     "value_too_late": "túl későn kérdezett",
     "value_via_console": "a webkonzol",
     "value_via_desktop": "a NeoDesk Desktop",
-    "action_org_member_role_changed": "Szervezeti szerep módosítva"
+    "action_org_member_role_changed": "Szervezeti szerep módosítva",
+    "action_security_detections_changed": "A szokatlan tevékenység küszöbértékei módosultak"
   },
   "auditforward": {
     "action_failed": "Nem sikerült: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Tesztelés…",
     "tls_server_name": "Tanúsítványban szereplő név",
     "tls_server_name_hint": "A név, amelynek a fogadó tanúsítványában szerepelnie kell. Ha üres: a gazdagép.",
-    "udp_note": "UDP-n nem derül ki, hogy az üzenet megérkezett-e."
+    "udp_note": "UDP-n nem derül ki, hogy az üzenet megérkezett-e.",
+    "detections_title": "Szokatlan tevékenység",
+    "detections_note": "A NeoDesk értesíti a rendszergazdákat és az integrációkat, ha ezek egyike megtörténik. A 0 kikapcsolja.",
+    "detections_role": "Egy fiók ennyi időn belül használja a frissen kapott magasabb szerepkört",
+    "detections_sweep": "Egy fiók ennyi eszközre nyit munkamenetet",
+    "detections_sweep_minutes": "Percek, amelyek alatt az eszközöket számoljuk",
+    "detections_fleet": "Egy fiók első feladata legalább ennyi eszközre megy",
+    "detections_chain": "Az auditnapló hash-láncának napi ellenőrzése",
+    "unit_minutes": "perc",
+    "unit_devices": "eszköz",
+    "unit_devices_within": "eszköz ennyi idő alatt:"
   },
   "auth": {
     "account_disabled": "Ez a fiók le van tiltva. Forduljon egy rendszergazdához.",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Új jegy (#{id}): {subject}",
       "unknown_device": "Ismeretlen eszköz",
       "workflow_alert": "Munkafolyamat-riasztás: {subject}",
-      "workflow_message": "Üzenet a munkafolyamatból: {subject}"
+      "workflow_message": "Üzenet a munkafolyamatból: {subject}",
+      "security_audit_chain_broken": "Az auditnapló hash-lánca megszakadt",
+      "security_raised_role_used": "{subject} frissen kapott magasabb szerepkört használt",
+      "security_session_sweep": "{subject} sok eszközre nyitott munkamenetet",
+      "security_first_fleet_task": "{subject} első feladata sok eszközre ment"
     },
     "notify": {
       "chat_hint": "Minden bejelölt csatorna üzenetet kap, amikor valaki a beállított percig várt válaszra, a levéllel egy időben.",
@@ -4464,7 +4482,7 @@
     "strategy_assign_saved": "Mentve, hogy hol érvényes a szabály",
     "strategy_assign_title": "A(z) {name} szabály alkalmazása erre:",
     "strategy_assign_users": "Felhasználók",
-    "strategy_audit_file_hint": "Az átvitt fájlok nevei személyes adatok. A macOS-es eszközök és a NeoDesk Headlesstől eltérő linuxos eszközök még nem kapják meg a naplófájl két beállítását.",
+    "strategy_audit_file_hint": "Az átvitt fájlok nevei személyes adatok.",
     "strategy_audit_file_names_forbidden": "A(z) „Fájlnevek az eszköz naplófájljában” beállítást csak a(z) „Szerverbeállítások módosítása” jogosultsággal rendelkezők módosíthatják.",
     "strategy_audit_file_names_needs": "A(z) „Fájlnevek az eszköz naplófájljában” beállítást csak a(z) „Szerverbeállítások módosítása” jogosultsággal rendelkezők módosíthatják: ez dönti el, milyen személyes adatokat írnak az eszközök.",
     "strategy_col_assigned": "Alkalmazva erre",
@@ -5910,7 +5928,10 @@
       "turn_off": "Az alábbi link kikapcsolja az összes riasztási levelet erre a címre, ezeket a biztonsági riasztásokat is.",
       "turn_off_nolink": "Ezeket a leveleket minden e-mail-címmel rendelkező rendszergazdai fiók megkapja.",
       "why_admin": "Azért kapja ezt a levelet, mert Ön a(z) {server} rendszergazdája.",
-      "why_alert": "Azért kapja ezt a levelet, mert ez a riasztási cím a levelezési beállításokban."
+      "why_alert": "Azért kapja ezt a levelet, mert ez a riasztási cím a levelezési beállításokban.",
+      "detections_heading": "Szokatlan tevékenység",
+      "detections_subject": "Szokatlan tevékenység itt: {server}",
+      "detections_lead": "Ha nem tudja, miért történt, kérdezze meg a fiók tulajdonosát, és nézze meg az auditnaplót."
     },
     "support": {
       "button": "Segítségnyújtás indítása",
@@ -6397,9 +6418,13 @@
     "users": "Személyek"
   },
   "neopbx": {
+    "account_unknown": "{id}. fiók",
     "address": "Cím",
     "address_hint": "A NeoPBX-konzol címe, például https://pbx.example.com.",
     "address_invalid": "Adjon meg https:// vagy http:// kezdetű címet.",
+    "call": "Hívás",
+    "call_number": "{number} hívása",
+    "call_started": "Csörög a telefonja. Vegye fel a(z) {number} hívásához.",
     "change": "Módosítás",
     "change_title": "A NeoPBX-kapcsolat módosítása",
     "connect": "Csatlakozás",
@@ -6408,10 +6433,14 @@
     "dismiss": "A hívás elrejtése",
     "enabled": "A kapcsolat be van kapcsolva",
     "enabled_hint": "Kikapcsolva a beállítások megmaradnak; senki sem telefonál a NeoPBX-en át, és nem látja a bejövő hívásokat.",
+    "extension_add": "Fiók hozzáadása",
+    "extension_invalid": "A mellék 1–15 számjegyből áll.",
+    "extension_of": "{name} melléke",
+    "extensions": "Mellékek",
     "failure": {
       "bad_answer": "A NeoPBX válasza nem olvasható.",
       "forbidden": "A NeoPBX API-tokenjéből hiányzik egy szükséges jogosultság.",
-      "no_extension": "A NeoPBX-ben nincs mellék a fiókjához. Kérje meg egy rendszergazdát, hogy állítsa be a neodesk neopbx set paranccsal vagy az API-n keresztül.",
+      "no_extension": "A NeoPBX-ben nincs mellék a fiókjához. Kérje meg egy rendszergazdát, hogy állítsa be a NeoPBX beállításaiban.",
       "off": "A NeoPBX-kapcsolat ki van kapcsolva.",
       "refused": "A NeoPBX elutasította a hívást. Ellenőrizze a számot.",
       "server_failed": "Hiba történt a NeoPBX-ben. Próbálja újra később.",
@@ -6431,7 +6460,7 @@
     "online": "Online",
     "saved": "A NeoPBX-kapcsolat mentve.",
     "section_description": "Egy NeoPBX telefonrendszer ettől a konzoltól kérdezi meg, ki hív, és megmutatja a számítógépeit; az itteni személyek a NeoPBX-en keresztül telefonálnak, és látják, ki hívja őket.",
-    "sheet_description": "Hozzon létre a NeoPBX-ben egy API-tokent extension.view, account.view, call.view és call.control jogosultsággal. A NeoPBX NeoDesk keresési szolgáltatójának ennek a konzolnak egy csak olvasható, device.view és user.view jogosultságú tokenje kell.",
+    "sheet_description": "Hozzon létre a NeoPBX-ben egy API-tokent extension.view, account.view, call.view, device.view, queue.view és call.control jogosultsággal. A NeoPBX NeoDesk keresési szolgáltatójának ennek a konzolnak egy csak olvasható, device.view és user.view jogosultságú tokenje kell.",
     "state": "Állapot",
     "test": "Tesztelés",
     "test_ok": "A NeoPBX {ms} ms alatt válaszolt, és elfogadja a tokent.",
@@ -9018,7 +9047,9 @@
     "more": "és további {count}",
     "rule_failed_signin": "Ismételt sikertelen bejelentkezések",
     "rule_join_request": "Csatlakozási kérelmek",
-    "rule_new_device": "Új eszközök"
+    "rule_new_device": "Új eszközök",
+    "rule_detection": "Szokatlan tevékenység",
+    "message_detection": "Szokatlan tevékenység ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Minden esemény",
@@ -12113,6 +12144,7 @@
     "password_reset_success": "Sikeres jelszó-visszaállítás",
     "password_too_short": "A jelszónak legalább 8 karakterből kell állnia",
     "password_weak_hint": "Túl gyenge a mentéshez. Használjon legalább 8 karaktert, és keverje a kis- és nagybetűket, számokat és szimbólumokat.",
+    "phone": "Telefon",
     "pro_strategy_hint": "Nem kötelező. RustDesk Pro kliensbeállításokat alkalmaz erre a felhasználóra. A szerepkört nem változtatja meg.",
     "pro_strategy_label": "RustDesk Pro stratégia",
     "pro_strategy_none": "Nincs",
@@ -12499,7 +12531,7 @@
     "all": "Összes",
     "api_change_title": "Módosítja a Wazuh API-címét?",
     "audit_file": "Naplófájl azokon az eszközökön, amelyek ügynökét a NeoDesk kezeli",
-    "audit_file_help": "Ezeken az eszközökön a NeoDesk a saját eseményeit egy fájlba írja, amelyet az ügynök olvas, hacsak egy hozzáférési szabály ki nem kapcsolja. A macOS-es eszközök és a NeoDesk Headlesstől eltérő linuxos eszközök ezt még nem kapják meg.",
+    "audit_file_help": "Ezeken az eszközökön a NeoDesk a saját eseményeit egy fájlba írja, amelyet az ügynök olvas, hacsak egy hozzáférési szabály ki nem kapcsolja.",
     "batch_confirm": "{count} összekapcsolás megerősítve",
     "batch_confirm_one": "{count} összekapcsolás megerősítve",
     "batch_reject": "{count} javaslat elutasítva",
@@ -13278,6 +13310,10 @@
     "test_title": "Teszt: {name}",
     "title": "Webhookok",
     "url": "Cím",
-    "url_hint": "Ahová az események mennek, például https://hooks.example.com/neodesk. A saját hálózatán lévő címek működnek; a loopback és a felhőmetaadat-címeket a szerver elutasítja."
+    "url_hint": "Ahová az események mennek, például https://hooks.example.com/neodesk. A saját hálózatán lévő címek működnek; a loopback és a felhőmetaadat-címeket a szerver elutasítja.",
+    "event_security_raised_role_used": "Frissen kapott magasabb szerepkör használva",
+    "event_security_session_sweep": "Munkamenetek sok eszközre rövid idő alatt",
+    "event_security_first_fleet_task": "Első feladat sok eszközön",
+    "event_security_audit_chain_broken": "Az auditnapló hash-lánca megszakadt"
   }
 }

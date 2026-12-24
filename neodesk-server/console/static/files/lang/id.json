@@ -295,6 +295,8 @@
     "custom_role_limit": "Server dapat memiliki paling banyak {count} peran khusus",
     "custom_roles_not_available": "Peran khusus tidak tersedia",
     "delivery_not_found": "Pengiriman tidak ditemukan.",
+    "device_field_forbidden": "Anda tidak boleh menentukan bidang ini.",
+    "device_field_values_forbidden": "Anda tidak boleh mengisi nilai bidang perangkat.",
     "device_id_mismatch": "ID perangkat tidak cocok",
     "domain_required": "Domain wajib diisi",
     "enabled_must_boolean": "enabled harus berupa boolean",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "Token API NeoPBX tidak memiliki izin yang diperlukan.",
     "neopbx_forbidden_people": "Mencari orang juga memerlukan izin untuk melihat akun.",
     "neopbx_incomplete": "Tautan hanya bisa aktif dengan alamat dan token API.",
-    "neopbx_no_extension": "NeoPBX tidak punya ekstensi untuk akun Anda. Minta admin mengaturnya dengan neodesk neopbx set atau lewat API.",
+    "neopbx_no_extension": "NeoPBX tidak punya ekstensi untuk akun Anda. Minta admin mengaturnya di pengaturan NeoPBX.",
     "neopbx_number": "Masukkan nomor telepon, misalnya +49 30 23125700.",
     "neopbx_off": "Tautan NeoPBX nonaktif.",
     "neopbx_query": "Berikan number= dalam E.164 atau q= dengan 2 sampai 100 karakter.",
@@ -521,7 +523,8 @@
     "window_not_running": "Jendela pemeliharaan tidak sedang berjalan",
     "you_cannot_add_one_these_people": "Kamu tidak bisa menambahkan salah satu dari orang-orang ini",
     "you_cannot_write_person": "Kamu tidak bisa mengirim pesan ke orang tersebut",
-    "wazuh_pack_nothing_waits": "Tidak ada perubahan paket konten yang menunggu dimuat di klaster."
+    "wazuh_pack_nothing_waits": "Tidak ada perubahan paket konten yang menunggu dimuat di klaster.",
+    "detection_threshold_range": "{field} bukan bilangan bulat dalam rentangnya."
   },
   "api_tokens": {
     "access": "Akses",
@@ -1340,7 +1343,8 @@
     "value_too_late": "ditanyakan terlambat",
     "value_via_console": "konsol web",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Peran organisasi diubah"
+    "action_org_member_role_changed": "Peran organisasi diubah",
+    "action_security_detections_changed": "Ambang aktivitas tidak biasa diubah"
   },
   "auditforward": {
     "action_failed": "Tidak berhasil: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Menguji…",
     "tls_server_name": "Nama sertifikat",
     "tls_server_name_hint": "Nama yang harus ada di sertifikat penerima. Kosong: host.",
-    "udp_note": "UDP tidak dapat mengetahui apakah pesan sampai."
+    "udp_note": "UDP tidak dapat mengetahui apakah pesan sampai.",
+    "detections_title": "Aktivitas tidak biasa",
+    "detections_note": "NeoDesk memberi tahu admin dan integrasi saat salah satu hal ini terjadi. 0 menonaktifkannya.",
+    "detections_role": "Akun memakai peran yang baru dinaikkan dalam",
+    "detections_sweep": "Akun membuka sesi ke",
+    "detections_sweep_minutes": "Menit untuk menghitung perangkat",
+    "detections_fleet": "Tugas pertama sebuah akun dikirim ke paling sedikit",
+    "detections_chain": "Periksa rantai hash log audit setiap hari",
+    "unit_minutes": "menit",
+    "unit_devices": "perangkat",
+    "unit_devices_within": "perangkat dalam"
   },
   "auth": {
     "account_disabled": "Akun ini dinonaktifkan. Hubungi administrator.",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Tiket baru #{id}: {subject}",
       "unknown_device": "Perangkat tidak dikenal",
       "workflow_alert": "Peringatan alur kerja: {subject}",
-      "workflow_message": "Pesan dari alur kerja {subject}"
+      "workflow_message": "Pesan dari alur kerja {subject}",
+      "security_audit_chain_broken": "Rantai hash log audit rusak",
+      "security_raised_role_used": "{subject} memakai peran yang baru dinaikkan",
+      "security_session_sweep": "{subject} membuka sesi ke banyak perangkat",
+      "security_first_fleet_task": "Tugas pertama {subject} dikirim ke banyak perangkat"
     },
     "notify": {
       "chat_hint": "Setiap saluran yang dicentang mendapat pesan saat seseorang sudah menunggu jawaban selama menit yang diatur, bersamaan dengan email.",
@@ -4464,7 +4482,7 @@
     "strategy_assign_saved": "Cakupan aturan disimpan",
     "strategy_assign_title": "Terapkan aturan {name} ke",
     "strategy_assign_users": "Pengguna",
-    "strategy_audit_file_hint": "Nama file dalam transfer adalah data pribadi. Perangkat macOS dan perangkat Linux selain NeoDesk Headless belum menerima kedua pengaturan file audit ini.",
+    "strategy_audit_file_hint": "Nama file dalam transfer adalah data pribadi.",
     "strategy_audit_file_names_forbidden": "Hanya orang dengan izin “Mengubah pengaturan server” yang dapat mengubah “Nama file dalam file audit perangkat”.",
     "strategy_audit_file_names_needs": "Hanya orang dengan izin “Mengubah pengaturan server” yang dapat mengubah “Nama file dalam file audit perangkat”: pengaturan ini menentukan data pribadi apa yang ditulis perangkat.",
     "strategy_col_assigned": "Diterapkan ke",
@@ -5910,7 +5928,10 @@
       "turn_off": "Tautan di bawah mematikan semua email peringatan ke alamat ini, termasuk peringatan keamanan ini.",
       "turn_off_nolink": "Setiap akun administrator yang punya alamat email menerima email ini.",
       "why_admin": "Anda menerima email ini karena Anda administrator {server}.",
-      "why_alert": "Anda menerima email ini karena ini adalah alamat peringatan di pengaturan email."
+      "why_alert": "Anda menerima email ini karena ini adalah alamat peringatan di pengaturan email.",
+      "detections_heading": "Aktivitas tidak biasa",
+      "detections_subject": "Aktivitas tidak biasa di {server}",
+      "detections_lead": "Jika Anda tidak tahu mengapa ini terjadi, tanyakan kepada pemilik akun dan lihat log audit."
     },
     "support": {
       "button": "Mulai sesi dukungan",
@@ -6397,9 +6418,13 @@
     "users": "Orang"
   },
   "neopbx": {
+    "account_unknown": "Akun {id}",
     "address": "Alamat",
     "address_hint": "Alamat konsol NeoPBX, misalnya https://pbx.example.com.",
     "address_invalid": "Masukkan alamat yang diawali https:// atau http://.",
+    "call": "Panggil",
+    "call_number": "Panggil {number}",
+    "call_started": "Telepon Anda berdering. Angkat untuk memanggil {number}.",
     "change": "Ubah",
     "change_title": "Ubah tautan NeoPBX",
     "connect": "Hubungkan",
@@ -6408,10 +6433,14 @@
     "dismiss": "Sembunyikan panggilan ini",
     "enabled": "Tautan aktif",
     "enabled_hint": "Nonaktif mempertahankan pengaturan; tidak ada yang menelepon lewat NeoPBX atau melihat panggilan masuk.",
+    "extension_add": "Tambah akun",
+    "extension_invalid": "Ekstensi terdiri dari 1 sampai 15 angka.",
+    "extension_of": "Ekstensi {name}",
+    "extensions": "Ekstensi",
     "failure": {
       "bad_answer": "Jawaban NeoPBX tidak dapat dibaca.",
       "forbidden": "Token API NeoPBX tidak memiliki izin yang diperlukan.",
-      "no_extension": "NeoPBX tidak punya ekstensi untuk akun Anda. Minta admin mengaturnya dengan neodesk neopbx set atau lewat API.",
+      "no_extension": "NeoPBX tidak punya ekstensi untuk akun Anda. Minta admin mengaturnya di pengaturan NeoPBX.",
       "off": "Tautan NeoPBX nonaktif.",
       "refused": "NeoPBX menolak panggilan. Periksa nomornya.",
       "server_failed": "NeoPBX gagal. Coba lagi nanti.",
@@ -6431,7 +6460,7 @@
     "online": "Online",
     "saved": "Tautan NeoPBX disimpan.",
     "section_description": "Sistem telepon NeoPBX menanyakan ke konsol ini siapa penelepon dan menampilkan komputernya; orang di sini menelepon melalui NeoPBX dan melihat siapa yang menelepon mereka.",
-    "sheet_description": "Di NeoPBX, buat token API dengan extension.view, account.view, call.view, dan call.control. Penyedia pencarian NeoDesk di NeoPBX memerlukan token hanya baca dari konsol ini dengan device.view dan user.view.",
+    "sheet_description": "Di NeoPBX, buat token API dengan extension.view, account.view, call.view, device.view, queue.view, dan call.control. Penyedia pencarian NeoDesk di NeoPBX memerlukan token hanya baca dari konsol ini dengan device.view dan user.view.",
     "state": "Status",
     "test": "Uji",
     "test_ok": "NeoPBX menjawab dalam {ms} ms dan menerima token.",
@@ -9018,7 +9047,9 @@
     "more": "dan {count} lainnya",
     "rule_failed_signin": "Gagal masuk berulang",
     "rule_join_request": "Permintaan bergabung",
-    "rule_new_device": "Perangkat baru"
+    "rule_new_device": "Perangkat baru",
+    "rule_detection": "Aktivitas tidak biasa",
+    "message_detection": "Aktivitas tidak biasa ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Semua peristiwa",
@@ -12113,6 +12144,7 @@
     "password_reset_success": "Reset kata sandi berhasil",
     "password_too_short": "Kata sandi minimal harus 8 karakter",
     "password_weak_hint": "Terlalu lemah untuk disimpan. Gunakan minimal 8 karakter dan campurkan huruf besar dan kecil, angka, serta simbol.",
+    "phone": "Telepon",
     "pro_strategy_hint": "Opsional. Menerapkan pengaturan klien RustDesk Pro ke pengguna ini. Tidak mengubah peran.",
     "pro_strategy_label": "Strategi RustDesk Pro",
     "pro_strategy_none": "Tidak ada",
@@ -12499,7 +12531,7 @@
     "all": "Semua",
     "api_change_title": "Ubah alamat API Wazuh?",
     "audit_file": "File audit di perangkat dengan agen yang dikelola NeoDesk",
-    "audit_file_help": "NeoDesk di perangkat ini menulis peristiwanya sendiri ke file yang dibaca agen, kecuali aturan akses menonaktifkannya. Perangkat macOS dan perangkat Linux selain NeoDesk Headless belum mendapatkannya.",
+    "audit_file_help": "NeoDesk di perangkat ini menulis peristiwanya sendiri ke file yang dibaca agen, kecuali aturan akses menonaktifkannya.",
     "batch_confirm": "{count} tautan dikonfirmasi",
     "batch_confirm_one": "{count} tautan dikonfirmasi",
     "batch_reject": "{count} saran ditolak",
@@ -13278,6 +13310,10 @@
     "test_title": "Uji {name}",
     "title": "Webhook",
     "url": "Alamat",
-    "url_hint": "Tujuan peristiwa, misalnya https://hooks.example.com/neodesk. Alamat di jaringan Anda bisa dipakai; alamat loopback dan metadata cloud ditolak."
+    "url_hint": "Tujuan peristiwa, misalnya https://hooks.example.com/neodesk. Alamat di jaringan Anda bisa dipakai; alamat loopback dan metadata cloud ditolak.",
+    "event_security_raised_role_used": "Peran yang baru dinaikkan dipakai",
+    "event_security_session_sweep": "Sesi ke banyak perangkat dalam waktu singkat",
+    "event_security_first_fleet_task": "Tugas pertama di banyak perangkat",
+    "event_security_audit_chain_broken": "Rantai hash log audit rusak"
   }
 }

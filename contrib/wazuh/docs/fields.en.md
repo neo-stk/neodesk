@@ -31,10 +31,10 @@
 | `data.neodesk.server.relay` | String | `keyword` | Device audit file: the relay server the device is set to, written like neodesk.server.rendezvous. | `client.*` |
 | `data.neodesk.org.id` | String | `keyword` | Id of the organization the event belongs to. | Events with an organization |
 | `data.neodesk.org.name` | String | `keyword` | Name of the organization. | Events with an organization |
-| `data.neodesk.actor.id` | String | `keyword` | ID of the account that acted, when the audit entry names one. | `audit.entry`, `signin.*` |
-| `data.neodesk.actor.name` | String | `keyword` | User name of the account that acted. | `alert.acknowledged`, `audit.entry`, `fleet.*`, `help_request.closed`, `session.started`, `session.ended`, `signin.*`, `webhook.test`, `workflow.*`, `client.session.started` |
+| `data.neodesk.actor.id` | String | `keyword` | ID of the account that acted, when the event names one. | `audit.entry`, `signin.*`, `fleet.task_started`, `security.raised_role_used`, `security.session_sweep`, `security.first_fleet_task` |
+| `data.neodesk.actor.name` | String | `keyword` | User name of the account that acted. | `alert.acknowledged`, `audit.entry`, `fleet.*`, `help_request.closed`, `session.started`, `session.ended`, `signin.*`, `webhook.test`, `workflow.*`, `security.raised_role_used`, `security.session_sweep`, `security.first_fleet_task`, `client.session.started` |
 | `data.neodesk.actor.full_name` | String | `keyword` | Display name of the account that acted. | None |
-| `data.neodesk.actor.kind` | String | `keyword` | Kind of actor, such as account, schedule or system. | `alert.acknowledged`, `audit.entry`, `device.join_requested`, `fleet.*`, `help_request.closed`, `session.started`, `session.ended`, `signin.*`, `webhook.test`, `workflow.*`, `client.session.started` |
+| `data.neodesk.actor.kind` | String | `keyword` | Kind of actor, such as account, schedule or system. | `alert.acknowledged`, `audit.entry`, `device.join_requested`, `fleet.*`, `help_request.closed`, `session.started`, `session.ended`, `signin.*`, `webhook.test`, `workflow.*`, `security.raised_role_used`, `security.session_sweep`, `security.first_fleet_task`, `client.session.started` |
 | `data.neodesk.actor.ip` | String | `keyword` | Address the action came from. | `audit.entry`, `device.join_requested`, `signin.*`, `security.address_blocked`, `security.banned_device`, `security.key_mismatch`, `security.rate_limited`, `security.relay_refused`, `security.device_token_refused` |
 | `data.neodesk.actor.user_agent` | String | `keyword` | Browser or app that sent the request. | None |
 | `data.neodesk.device.id` | String | `keyword` | NeoDesk id of the device. | Events with a device |
@@ -85,17 +85,17 @@
 | `data.neodesk.ticket.priority` | String | `keyword` | Priority of the ticket. | `ticket.*` |
 | `data.neodesk.ticket.changed` | String | `keyword` | Comma-separated list of changes, such as status, priority, assignee and comments. | `ticket.changed`, `ticket.commented`, `ticket.closed` |
 | `data.neodesk.ticket.origin` | String | `keyword` | Source of the change, such as console, device or mail. | `ticket.*` |
-| `data.neodesk.audit.seq` | Integer | `keyword` | Number of the entry in the audit log's hash chain. | `audit.entry`, `signin.*` |
+| `data.neodesk.audit.seq` | Integer | `keyword` | Number of the entry in the audit log's hash chain. | `audit.entry`, `signin.*`, `security.audit_chain_broken` |
 | `data.neodesk.audit.hash` | String | `keyword` | SHA-256 of the entry and the hash before it, hex. | `audit.entry`, `signin.*` |
 | `data.neodesk.audit.prev_hash` | String | `keyword` | Hash of the entry before it in the chain. | `audit.entry`, `signin.*` |
 | `data.neodesk.audit.action` | String | `keyword` | Audit action such as role_changed. The rules match on this value. | `audit.entry`, `signin.*` |
 | `data.neodesk.audit.details` | String | `keyword` | The entry's details as the audit log shows them, masked. | `audit.entry`, `signin.*` |
-| `data.neodesk.task.id` | String | `keyword` | Id of the fleet task or workflow. | `fleet.*` |
+| `data.neodesk.task.id` | String | `keyword` | Id of the fleet task or workflow. | `fleet.*`, `security.first_fleet_task` |
 | `data.neodesk.task.kind` | String | `keyword` | Task kind, such as script, restart, update or workflow. | `fleet.*` |
-| `data.neodesk.task.name` | String | `keyword` | Name of the task or workflow. | `fleet.*` |
+| `data.neodesk.task.name` | String | `keyword` | Name of the task or workflow. | `fleet.*`, `security.first_fleet_task` |
 | `data.neodesk.task.run_id` | String | `keyword` | Id of the task's run on one device. | `fleet.run_finished` |
 | `data.neodesk.task.status` | String | `keyword` | State of the run. | `fleet.run_finished` |
-| `data.neodesk.task.device_count` | Integer | `keyword` | Number of devices the task was sent to. | `fleet.task_started` |
+| `data.neodesk.task.device_count` | Integer | `keyword` | Number of devices the task was sent to. | `fleet.task_started`, `security.first_fleet_task` |
 | `data.neodesk.task.exit_code` | Integer | `keyword` | Exit code of the run on the device. | `fleet.run_finished` |
 | `data.neodesk.task.script_sha256` | String | `keyword` | SHA-256 of the script the task runs, hex. | `fleet.*` |
 | `data.neodesk.task.batch` | String | `keyword` | Number of the task's run. | `fleet.*` |
@@ -111,7 +111,7 @@
 | `data.neodesk.file.sha256` | String | `keyword` | SHA-256 of the file, hex. | None |
 | `data.neodesk.file.count` | Integer | `keyword` | Number of files transferred. The size is their combined size when the device listed every file. | `session.file_transfer`, `client.file_transfer` |
 | `data.neodesk.security.claimed_id` | String | `keyword` | Device ID from the request that the server could not verify. | `security.address_blocked`, `security.banned_device`, `security.key_mismatch`, `security.rate_limited`, `security.join_request_waiting` |
-| `data.neodesk.security.count` | Integer | `keyword` | How often it happened where it is counted, such as device tokens refused in the window. | `security.relay_refused`, `security.device_token_refused` |
+| `data.neodesk.security.count` | Integer | `keyword` | How often it happened where it is counted, such as device tokens refused in the window. | `security.relay_refused`, `security.device_token_refused`, `security.session_sweep` |
 | `data.neodesk.security.node_id` | String | `keyword` | Relay node that refused the connection. For connections from other nodes the address is left out. | `security.relay_refused` |
 | `data.neodesk.security.waiting_s` | Integer | `keyword` | How long a join request has waited, in seconds. | `security.join_request_waiting` |
 | `data.neodesk.change.setting` | String | `keyword` | Device audit file: the setting of the device that changed. | `client.unattended_changed`, `client.server_changed`, `client.audit_changed`, `client.response.released` |
