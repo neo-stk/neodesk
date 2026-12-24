@@ -148,6 +148,12 @@ type Server struct {
 	peers      *peer.Map
 	blocklist  *security.Blocklist
 	limiter    *ratelimit.IPLimiter
+	// relayAddressAtLimit reports whether an initiator's own address already
+	// holds as many relay connections as the local relay allows, so the next
+	// one of its tunnel would be refused (SetRelayAddressAtLimit). nil, or a
+	// clustered server whose relay may be another pod, means the app is told
+	// nothing extra and shows the general message.
+	relayAddressAtLimit func(ip string) bool
 	// onlineLimiter counts the OnlineRequests of each address (see
 	// SetRateLimiter); nil allows all.
 	onlineLimiter *ratelimit.WindowCounter
@@ -332,6 +338,15 @@ func parseLANMask(mask string) *net.IPNet {
 // SetBlocklist sets the blocklist used by the signal server.
 func (s *Server) SetBlocklist(bl *security.Blocklist) {
 	s.blocklist = bl
+}
+
+// SetRelayAddressAtLimit gives the signal server a way to ask the local
+// relay whether an initiator's address is already at its connection limit.
+// It is used only to name the reason a tunnel's next connection is refused;
+// the relay still decides when a connection arrives. A clustered server
+// skips it, since the relay the initiator will use may be another pod.
+func (s *Server) SetRelayAddressAtLimit(f func(ip string) bool) {
+	s.relayAddressAtLimit = f
 }
 
 // SetRateLimiter sets the IP rate limiter used by the signal server. The

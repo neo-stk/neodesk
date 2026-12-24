@@ -820,6 +820,9 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		relaySrv.SetBandwidthLimiter(bwLimiter)
 		relaySrv.SetMetrics(mc.Relay())
 		relaySrv.SetAddressLimit(cfg.RelayMaxConnsIP)
+		// The signal server names the per-address relay limit as the reason a
+		// tunnel's next connection was refused (refuseAddressBusy).
+		sig.SetRelayAddressAtLimit(relaySrv.AddressAtLimit)
 		// A refused relay leg goes to the integrations as a security event
 		relaySrv.SetRefusalReporter(func(addr, reason string) {
 			sig.EventBus().Publish(events.Event{Type: events.EventSecurity, Data: map[string]string{

@@ -50,6 +50,15 @@ const refuseTargetOffline = "Target offline"
 // still say offline (#512).
 const refuseTargetPaused = "The computer doesn't accept connections right now"
 
+// refuseAddressBusy tells an initiator that its own network already holds as
+// many tunnel connections as it may, so the relay would turn the next one
+// away (the per-address limit, RELAY_MAX_CONNS_PER_IP). It goes out as the
+// relay response's refuse_reason: a newer app shows its own words for it, an
+// older one shows this text. The signal server names it only after the
+// initiator is authorized and only for a relay it can count (not a
+// clustered one), so it tells somebody without access nothing new.
+const refuseAddressBusy = "Too many connections from your network right now, please try again in a moment"
+
 // pausedWindow is how long after its last paused heartbeat a computer is
 // paused, as api.pausedWindow has it.
 const pausedWindow = 2 * config.RegTimeout
@@ -2026,6 +2035,17 @@ func (s *Server) requestRelayTCP(msg *pb.RequestRelay, raddr *net.UDPAddr, initi
 		}
 	}
 
+	// The initiator is authorized and the target is reachable. If its own
+	// address already holds as many relay connections as it may, the relay
+	// would turn this one away with only a closed socket to go by; name the
+	// reason here instead, so a tunnel can say why. Only for a relay this
+	// server can count (not a clustered one), and only reading the
+	// initiator's own count, so somebody without access learns nothing new.
+	if s.relayAddressBusy(raddr.IP.String()) {
+		log.Printf("[signal] RequestRelay (TCP): address %s at its relay connection limit, telling the initiator", raddr.IP)
+		return relayRefusedResponse(refuseAddressBusy, relayServer)
+	}
+
 	// The relay bridges mixed WebSocket/native framing. Keep this
 	// information for relay address selection and diagnostics, but do not
 	// refuse the pair here.
@@ -2893,6 +2913,15 @@ func punchHoleOfflineResponse() *pb.RendezvousMessage {
 			},
 		},
 	}
+}
+
+// relayAddressBusy reports whether to tell an authorized initiator at ip
+// that its tunnel's next connection is refused by the per-address relay
+// limit. Only when this server can count the relay (a local, non-clustered
+// one) and the address is already at its limit; otherwise the app shows the
+// general message. It reads only ip's own count and changes nothing.
+func (s *Server) relayAddressBusy(ip string) bool {
+	return !s.clustered() && s.relayAddressAtLimit != nil && s.relayAddressAtLimit(ip)
 }
 
 // relayRefusedResponse refuses a relay session with reason.
