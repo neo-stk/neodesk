@@ -5407,7 +5407,8 @@
     "terminal_desc": "Shell na tomto serveru pod účtem, který uvádí",
     "terminal_exited": "Shell skončil (návratový kód {code}).",
     "terminal_label": "Shell na {name}",
-    "terminal_not_opened": "Zařízení neotevřelo terminál."
+    "terminal_not_opened": "Zařízení neotevřelo terminál.",
+    "add_update_text": "NeoDesk Headless se sám neaktualizuje. Chcete-li ho aktualizovat, nainstalujte stejným způsobem novější balíček. Server si ponechá své ID a zůstane připojený."
   },
   "help": {
     "panel": {

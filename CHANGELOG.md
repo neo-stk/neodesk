@@ -5,6 +5,7 @@
 
 ### Changed
 - The session events for webhooks, syslog and Wazuh say where a tunnel leads and, at its end, how many connections it carried, once the device's app reports it (#1290).
+- **Add devices**, **Servers** says that NeoDesk Headless doesn't update itself, and how to update it (#1335).
 
 ---
 

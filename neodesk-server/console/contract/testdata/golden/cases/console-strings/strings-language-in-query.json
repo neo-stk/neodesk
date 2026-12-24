@@ -5405,6 +5405,7 @@
       "add_system": "System",
       "add_tab": "Server",
       "add_token_hint": "Erstelle unter Geräte hinzufügen, Tokens und Codes ein Token für viele Computer und setze es anstelle von <token> ein.",
+      "add_update_text": "NeoDesk Headless aktualisiert sich nicht selbst. Installiere zum Aktualisieren das neuere Paket auf demselben Weg. Der Server behält seine ID und bleibt verbunden.",
       "add_user_hint": "Terminal- und Dateisitzungen laufen mit den Rechten dieses Kontos auf dem Server. Leer: das Konto, das sudo ausführt.",
       "add_user_hint_windows": "Terminal- und Dateisitzungen laufen mit den Rechten dieses Kontos auf dem Server: ein lokales (admin) oder eines der Domäne (CORP\\admin). Leer: das Konto, das die PowerShell mit Administratorrechten ausführt.",
       "connect": "Verbinden",

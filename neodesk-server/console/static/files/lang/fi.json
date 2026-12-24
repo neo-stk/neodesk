@@ -5390,7 +5390,8 @@
     "terminal_desc": "Komentotulkki tällä palvelimella sen ilmoittamalla tilillä",
     "terminal_exited": "Komentotulkki päättyi (paluukoodi {code}).",
     "terminal_label": "Komentotulkki: {name}",
-    "terminal_not_opened": "Laite ei avannut päätettä."
+    "terminal_not_opened": "Laite ei avannut päätettä.",
+    "add_update_text": "NeoDesk Headless ei päivitä itseään. Päivitä asentamalla uudempi paketti samalla tavalla. Palvelin säilyttää tunnuksensa ja pysyy liitettynä."
   },
   "help": {
     "panel": {

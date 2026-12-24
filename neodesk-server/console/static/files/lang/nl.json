@@ -5384,7 +5384,8 @@
     "terminal_desc": "Een shell op deze server, als het account dat hij noemt",
     "terminal_exited": "De shell is gestopt (afsluitcode {code}).",
     "terminal_label": "Shell op {name}",
-    "terminal_not_opened": "Het apparaat heeft geen terminal geopend."
+    "terminal_not_opened": "Het apparaat heeft geen terminal geopend.",
+    "add_update_text": "NeoDesk Headless werkt zichzelf niet bij. Installeer het nieuwere pakket op dezelfde manier om het bij te werken. De server houdt zijn ID en blijft gekoppeld."
   },
   "help": {
     "panel": {

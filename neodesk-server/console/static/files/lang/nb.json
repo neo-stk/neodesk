@@ -5390,7 +5390,8 @@
     "terminal_desc": "Et skall på denne serveren, som kontoen den oppgir",
     "terminal_exited": "Skallet ble avsluttet (avslutningskode {code}).",
     "terminal_label": "Skall på {name}",
-    "terminal_not_opened": "Enheten åpnet ingen terminal."
+    "terminal_not_opened": "Enheten åpnet ingen terminal.",
+    "add_update_text": "NeoDesk Headless oppdaterer ikke seg selv. Installer den nyere pakken på samme måte for å oppdatere. Serveren beholder ID-en sin og forblir tilmeldt."
   },
   "help": {
     "panel": {

@@ -5384,7 +5384,8 @@
     "terminal_desc": "Eine Shell auf diesem Server, unter dem Konto, das er nennt",
     "terminal_exited": "Die Shell wurde beendet (Exit-Code {code}).",
     "terminal_label": "Shell auf {name}",
-    "terminal_not_opened": "Das Gerät hat kein Terminal geöffnet."
+    "terminal_not_opened": "Das Gerät hat kein Terminal geöffnet.",
+    "add_update_text": "NeoDesk Headless aktualisiert sich nicht selbst. Installiere zum Aktualisieren das neuere Paket auf demselben Weg. Der Server behält seine ID und bleibt verbunden."
   },
   "help": {
     "panel": {

@@ -97,6 +97,12 @@
 		<p class="system">{tf(c.system, c.label)}</p>
 		<CodeBlock code={c.command} />
 	{/each}
+	<p>
+		{tf(
+			'headless.add_update_text',
+			"NeoDesk Headless doesn't update itself. To update it, install the newer package the same way. The server keeps its ID and stays joined."
+		)}
+	</p>
 
 	<h2>{tf('headless.add_join_title', 'Join it to this server')}</h2>
 	<Field

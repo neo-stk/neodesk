@@ -5399,6 +5399,7 @@
       "add_system": "系統",
       "add_tab": "伺服器",
       "add_token_hint": "在「新增裝置」、「權杖與代碼」中為多台電腦建立權杖,並取代 <token>。",
+      "add_update_text": "NeoDesk Headless 不會自行更新。若要更新,請以相同方式安裝較新的套件。伺服器會保留其 ID 並維持已加入狀態。",
       "add_user_hint": "終端機和檔案工作階段在伺服器上以此帳戶的權限執行。留空:執行 sudo 的帳戶。",
       "add_user_hint_windows": "終端機和檔案工作階段在伺服器上以此帳戶的權限執行:本機帳戶(admin)或網域帳戶(CORP\\admin)。留空:執行系統管理員 PowerShell 的帳戶。",
       "connect": "連線",

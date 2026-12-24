@@ -5390,7 +5390,8 @@
     "terminal_desc": "Bu sunucuda, belirttiği hesapla bir kabuk",
     "terminal_exited": "Kabuk sona erdi (çıkış kodu {code}).",
     "terminal_label": "{name} üzerinde kabuk",
-    "terminal_not_opened": "Cihaz bir terminal açmadı."
+    "terminal_not_opened": "Cihaz bir terminal açmadı.",
+    "add_update_text": "NeoDesk Headless kendini güncellemez. Güncellemek için yeni paketi aynı şekilde kurun. Sunucu kimliğini korur ve katılmış olarak kalır."
   },
   "help": {
     "panel": {
