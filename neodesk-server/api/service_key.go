@@ -121,6 +121,10 @@ func (s *Server) loadServiceKey(deviceID string) serviceKeyRecord {
 			record.Approved, record.ApprovedAt, record.ApprovedBy = nil, "", ""
 		}
 	}
+	if record.Request != nil && !slices.Contains(s.deviceKeysOf(deviceID), record.Request.DeviceKey) {
+		// The computer came in with another key than the one that vouched
+		record.Request = nil
+	}
 	return record
 }
 
@@ -165,6 +169,9 @@ func (s *Server) serviceKeyView(deviceID string) map[string]any {
 	if record.Request != nil {
 		request := view(record.Request)
 		request["changed"], request["refused"] = record.Request.Changed, record.Request.Refused
+		// Whoever has the device's key, as the person at the Mac does, can
+		// ask with a key of their own beside the approved one
+		request["replaces"] = record.Approved != nil
 		out["request"] = request
 	}
 	if len(out) == 0 {

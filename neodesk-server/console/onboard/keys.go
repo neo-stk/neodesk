@@ -31,7 +31,10 @@ type ServiceKey struct {
 	System      string `json:"system"`
 	IP          string `json:"ip"`
 	RequestedAt string `json:"requested_at"`
-	Changed     bool   `json:"changed"`
+	// Changed says that it took the place of another key that waited,
+	// Replaces that another key of the device is approved
+	Changed  bool `json:"changed"`
+	Replaces bool `json:"replaces"`
 }
 
 // ServiceKeys are the waiting ones.

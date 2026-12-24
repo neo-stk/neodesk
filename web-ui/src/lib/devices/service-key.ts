@@ -22,3 +22,21 @@ export function serviceFacts(
 		{ label: labels.key, value: key.fingerprint }
 	].filter((fact) => fact.value);
 }
+
+interface AskingKey {
+	changed: boolean;
+	replaces: boolean;
+}
+
+/** Why somebody has to look at a key before they approve it */
+export function doubts(key: AskingKey): ('service_key.replaces' | 'service_key.changed')[] {
+	return [
+		...(key.replaces ? (['service_key.replaces'] as const) : []),
+		...(key.changed ? (['service_key.changed'] as const) : [])
+	];
+}
+
+/** The keys that are ticked at first: a doubtful one is approved only by whoever ticks it */
+export function pickedAtFirst(keys: readonly (AskingKey & { device_id: string })[]): Set<string> {
+	return new Set(keys.filter((key) => !doubts(key).length).map((key) => key.device_id));
+}

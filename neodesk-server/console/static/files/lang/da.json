@@ -7902,6 +7902,7 @@
     "title": "Baggrundstjeneste",
     "waits": "Baggrundstjenesten venter på godkendelse. Indtil da venter opgaver med administratorrettigheder.",
     "changed": "Denne anmodning erstattede en anden, der ventede.",
+    "replaces": "Baggrundstjenesten på denne Mac er allerede godkendt med en anden nøgle. Hvis du godkender denne, erstatter den den gamle.",
     "withdraw": "Træk godkendelsen tilbage",
     "withdraw_effect": "Opgaver med administratorrettigheder på {device} venter derefter, indtil du godkender den igen.",
     "not_approved": "Nu venter en anden nøgle. Tjek den, før du godkender den.",

@@ -7902,6 +7902,7 @@
     "title": "Bakgrundstjänst",
     "waits": "Bakgrundstjänsten väntar på godkännande. Tills dess väntar uppgifter med administratörsrättigheter.",
     "changed": "Den här begäran ersatte en annan som väntade.",
+    "replaces": "Bakgrundstjänsten på den här Macen är redan godkänd med en annan nyckel. Om du godkänner den här ersätter den den andra.",
     "withdraw": "Ta tillbaka godkännandet",
     "withdraw_effect": "Uppgifter med administratörsrättigheter på {device} väntar sedan tills du godkänner den igen.",
     "not_approved": "Nu väntar en annan nyckel. Kontrollera den innan du godkänner den.",

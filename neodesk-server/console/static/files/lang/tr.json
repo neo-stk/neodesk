@@ -7902,6 +7902,7 @@
     "title": "Arka plan hizmeti",
     "waits": "Arka plan hizmeti onay bekliyor. O zamana kadar yönetici hakları gerektiren görevler bekler.",
     "changed": "Bu istek, bekleyen başka bir isteğin yerini aldı.",
+    "replaces": "Bu Mac'in arka plan hizmeti zaten başka bir anahtarla onaylı. Bunu onaylarsanız diğerinin yerini alır.",
     "withdraw": "Onayı geri al",
     "withdraw_effect": "{device} üzerindeki yönetici hakları gerektiren görevler, siz yeniden onaylayana kadar bekler.",
     "not_approved": "Şimdi başka bir anahtar bekliyor. Onaylamadan önce kontrol edin.",

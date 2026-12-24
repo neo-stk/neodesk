@@ -116012,6 +116012,10 @@
                "changed": {
                 "type": "boolean",
                 "description": "It took the place of another key that waited"
+               },
+               "replaces": {
+                "type": "boolean",
+                "description": "Another key of the device is approved, and approving this one takes its place"
                }
               },
               "required": [
@@ -138692,6 +138696,10 @@
          "changed": {
           "type": "boolean",
           "description": "It took the place of another key that waited"
+         },
+         "replaces": {
+          "type": "boolean",
+          "description": "Another key of the device is approved, and approving this one takes its place"
          },
          "refused": {
           "type": "boolean",

@@ -7902,6 +7902,7 @@
     "title": "Layanan latar belakang",
     "waits": "Layanan latar belakang menunggu persetujuan. Sampai saat itu, tugas dengan hak administrator menunggu.",
     "changed": "Permintaan ini menggantikan permintaan lain yang sedang menunggu.",
+    "replaces": "Layanan latar belakang Mac ini sudah disetujui dengan kunci lain. Menyetujui kunci ini akan menggantikannya.",
     "withdraw": "Tarik kembali persetujuan",
     "withdraw_effect": "Tugas dengan hak administrator di {device} lalu menunggu sampai Anda menyetujuinya lagi.",
     "not_approved": "Sekarang ada kunci lain yang menunggu. Periksa sebelum menyetujuinya.",

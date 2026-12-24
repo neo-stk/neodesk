@@ -7896,6 +7896,7 @@
     "title": "Achtergronddienst",
     "waits": "De achtergronddienst wacht op goedkeuring. Tot die tijd wachten taken met beheerdersrechten.",
     "changed": "Dit verzoek heeft een ander wachtend verzoek vervangen.",
+    "replaces": "De achtergronddienst van deze Mac is al goedgekeurd met een andere sleutel. Als je deze goedkeurt, vervangt die de andere.",
     "withdraw": "Goedkeuring intrekken",
     "withdraw_effect": "Taken met beheerdersrechten op {device} wachten dan tot je de dienst weer goedkeurt.",
     "not_approved": "Er wacht nu een andere sleutel. Controleer die voordat je hem goedkeurt.",

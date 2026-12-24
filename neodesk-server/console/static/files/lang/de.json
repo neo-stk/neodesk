@@ -7896,6 +7896,7 @@
     "title": "Hintergrunddienst",
     "waits": "Der Hintergrunddienst wartet auf Genehmigung. Bis dahin warten Aufgaben mit Administratorrechten.",
     "changed": "Diese Anfrage hat eine andere ersetzt, die noch wartete.",
+    "replaces": "Der Hintergrunddienst dieses Macs ist schon mit einem anderen Schlüssel genehmigt. Genehmigst du diesen, ersetzt er den anderen.",
     "withdraw": "Genehmigung zurücknehmen",
     "withdraw_effect": "Aufgaben mit Administratorrechten auf {device} warten dann, bis du den Dienst wieder genehmigst.",
     "not_approved": "Inzwischen wartet ein anderer Schlüssel. Prüf ihn, bevor du ihn genehmigst.",

@@ -7940,6 +7940,7 @@
     "title": "Serviciu în fundal",
     "waits": "Serviciul în fundal așteaptă aprobarea. Până atunci, sarcinile cu drepturi de administrator așteaptă.",
     "changed": "Această cerere a înlocuit alta care aștepta.",
+    "replaces": "Serviciul în fundal al acestui Mac este deja aprobat cu altă cheie. Dacă o aprobi pe aceasta, o înlocuiește.",
     "withdraw": "Retrage aprobarea",
     "withdraw_effect": "Sarcinile cu drepturi de administrator de pe {device} vor aștepta apoi până îl aprobi din nou.",
     "not_approved": "Acum așteaptă altă cheie. Verific-o înainte de a o aproba.",

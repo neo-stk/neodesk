@@ -24,7 +24,12 @@ export const DeviceServiceKey = v.object({
 	approved: v.optional(v.nullable(v.object({ ...Key, approved_at: Str, approved_by: Str })), null),
 	request: v.optional(
 		v.nullable(
-			v.object({ ...Key, changed: v.optional(v.boolean(), false), refused: v.optional(v.boolean(), false) })
+			v.object({
+				...Key,
+				changed: v.optional(v.boolean(), false),
+				replaces: v.optional(v.boolean(), false),
+				refused: v.optional(v.boolean(), false)
+			})
 		),
 		null
 	)
@@ -34,7 +39,10 @@ export type DeviceServiceKey = v.InferOutput<typeof DeviceServiceKey>;
 export const WaitingServiceKey = v.object({
 	...Key,
 	device_id: v.string(),
-	changed: v.optional(v.boolean(), false)
+	/** It took the place of another key that waited */
+	changed: v.optional(v.boolean(), false),
+	/** Another key of the device is approved */
+	replaces: v.optional(v.boolean(), false)
 });
 export type WaitingServiceKey = v.InferOutput<typeof WaitingServiceKey>;
 

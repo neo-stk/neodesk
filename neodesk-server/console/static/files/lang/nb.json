@@ -7902,6 +7902,7 @@
     "title": "Bakgrunnstjeneste",
     "waits": "Bakgrunnstjenesten venter på godkjenning. Til da venter oppgaver med administratorrettigheter.",
     "changed": "Denne forespørselen erstattet en annen som ventet.",
+    "replaces": "Bakgrunnstjenesten på denne Macen er allerede godkjent med en annen nøkkel. Hvis du godkjenner denne, erstatter den den gamle.",
     "withdraw": "Trekk tilbake godkjenningen",
     "withdraw_effect": "Oppgaver med administratorrettigheter på {device} venter da til du godkjenner den igjen.",
     "not_approved": "Nå venter en annen nøkkel. Sjekk den før du godkjenner den.",

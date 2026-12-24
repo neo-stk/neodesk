@@ -19,24 +19,7 @@ func TestSeveralServicesAreApprovedAtOnce(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
 		w := newWorld(t, sdb)
 		admin := w.browser("admin")
-		waits := func(id string, first byte) string {
-			lab := newLabKey(t)
-			code := str(admin.do(http.MethodPost, "/api/onboard/invites", `{"name":"Lab","lifetime_hours":24,"uses":1}`).json(t), "code")
-			if res := w.app().do(http.MethodPost, "/api/onboard/join",
-				`{"code":"`+code+`","device_id":"`+id+`","uuid":"machine-`+id+`","hostname":"mac-`+id+`","platform":"macos","public_key":"`+lab.b64+`"}`); res.status != http.StatusOK {
-				t.Fatalf("join %s: %d %s", id, res.status, res.body)
-			}
-			key := make([]byte, 32)
-			key[0] = first
-			record, _ := json.Marshal(map[string]any{"request": map[string]any{
-				"key": base64.StdEncoding.EncodeToString(key), "device_key": lab.b64, "ip": "198.51.100.4", "at": "2026-12-24T01:00:00.000Z",
-				"computer": map[string]any{"name": "mac-" + id, "model": "Mac14,2", "serial": "C" + id, "system": "macOS 15.6"}}})
-			if _, err := sdb.Exec(context.Background(), `INSERT INTO server_config (key, value) VALUES (?, ?)`, "device_service_key_"+id, string(record)); err != nil {
-				t.Fatal(err)
-			}
-			return hexGroups(key[:8])
-		}
-		one, two := waits("289485451", 0xA1), waits("289485452", 0xB2)
+		one, two := w.macWaits(t, "289485451", 0xA1), w.macWaits(t, "289485452", 0xB2)
 		list := admin.do(http.MethodGet, "/api/onboard/service-keys", "")
 		for _, want := range []string{one, two, `"serial":"C289485451"`, `"device_id":"289485452"`} {
 			if list.status != http.StatusOK || !strings.Contains(list.body, want) {
@@ -67,6 +50,67 @@ func TestSeveralServicesAreApprovedAtOnce(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestServiceKeysKeepToTheAccountsDevices: an account that may admit
+// computers, but sees only some, finds and decides only about the keys of
+// those.
+func TestServiceKeysKeepToTheAccountsDevices(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w := newWorld(t, sdb)
+		if err := w.gdb.SetRolePermission("operator", "enrollment.approve", true); err != nil {
+			t.Fatal(err)
+		}
+		open, closed := w.macWaits(t, "289485451", 0xA1), w.macWaits(t, "289485452", 0xB2)
+		// A group with an access list closes the second one to everyone but
+		// the admin
+		for _, q := range []string{
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-closed', 'Closed', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-closed'`,
+			`INSERT INTO device_group_members (device_group_id, peer_id) SELECT id, '289485452' FROM device_groups WHERE guid = 'g-closed'`,
+		} {
+			if _, err := sdb.Exec(context.Background(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		admin, operator := w.browser("admin"), w.browser("operator")
+		if list := operator.do(http.MethodGet, "/api/onboard/service-keys", ""); list.status != http.StatusOK || !strings.Contains(list.body, open) || strings.Contains(list.body, closed) {
+			t.Fatalf("the operator's list: %d %s", list.status, list.body)
+		}
+		if res := operator.do(http.MethodPost, "/api/onboard/service-keys/approve", `{"keys":["289485451=`+open+`","289485452=`+closed+`"]}`); !strings.Contains(res.body, `{"device_id":"289485451"},{"device_id":"289485452","error":"no_service_key"}`) {
+			t.Fatalf("the operator approves both: %d %s", res.status, res.body)
+		}
+		for _, path := range []string{"service-key/refuse", "service-key/withdraw", "approve-key"} {
+			if res := operator.do(http.MethodPost, "/api/onboard/devices/289485452/"+path, `{"fingerprint":"`+closed+`"}`); res.status != http.StatusForbidden {
+				t.Errorf("%s by the operator: %d %s", path, res.status, res.body)
+			}
+		}
+		if list := admin.do(http.MethodGet, "/api/onboard/service-keys", ""); strings.Contains(list.body, open) || !strings.Contains(list.body, closed) {
+			t.Fatalf("the admin's list after it: %s", list.body)
+		}
+	})
+}
+
+// macWaits puts a Mac into the console whose background service waits for the
+// approval of its key, and answers that key's fingerprint.
+func (w *world) macWaits(t *testing.T, id string, first byte) string {
+	t.Helper()
+	admin := w.browser("admin")
+	lab := newLabKey(t)
+	code := str(admin.do(http.MethodPost, "/api/onboard/invites", `{"name":"Lab","lifetime_hours":24,"uses":1}`).json(t), "code")
+	if res := w.app().do(http.MethodPost, "/api/onboard/join",
+		`{"code":"`+code+`","device_id":"`+id+`","uuid":"machine-`+id+`","hostname":"mac-`+id+`","platform":"macos","public_key":"`+lab.b64+`"}`); res.status != http.StatusOK {
+		t.Fatalf("join %s: %d %s", id, res.status, res.body)
+	}
+	key := make([]byte, 32)
+	key[0] = first
+	record, _ := json.Marshal(map[string]any{"request": map[string]any{
+		"key": base64.StdEncoding.EncodeToString(key), "device_key": lab.b64, "ip": "198.51.100.4", "at": "2026-12-24T01:00:00.000Z",
+		"computer": map[string]any{"name": "mac-" + id, "model": "Mac14,2", "serial": "C" + id, "system": "macOS 15.6"}}})
+	if _, err := w.db.Exec(context.Background(), `INSERT INTO server_config (key, value) VALUES (?, ?)`, "device_service_key_"+id, string(record)); err != nil {
+		t.Fatal(err)
+	}
+	return hexGroups(key[:8])
 }
 
 func hexGroups(b []byte) string {

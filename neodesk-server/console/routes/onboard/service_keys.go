@@ -3,9 +3,11 @@ package onboard
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
@@ -30,6 +32,23 @@ func actorOf(r *http.Request) string {
 	return ""
 }
 
+// maySee says which devices the account behind r may see, as the device
+// pages do (kit.RequireDeviceInScope). These Macs are devices of the console
+// already, other than the computers that wait to join.
+func (h *handlers) maySee(r *http.Request) (func(id string) bool, error) {
+	ctx, user := r.Context(), kit.User(r)
+	if user == nil || h.d.DeviceGroups == nil || h.d.Backend == nil {
+		return func(string) bool { return true }, nil
+	}
+	scope, err := h.d.DeviceGroups.LimitedScope(ctx, user, func() []*goapi.Object {
+		return h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return func(id string) bool { return scope == nil || scope.Has(id) }, nil
+}
+
 // listServiceKeys answers GET /api/onboard/service-keys.
 func (h *handlers) listServiceKeys(w http.ResponseWriter, r *http.Request) {
 	keys, err := h.codes.ServiceKeys(r.Context())
@@ -37,6 +56,12 @@ func (h *handlers) listServiceKeys(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "List the services' keys:", err)
 		return
 	}
+	maySee, err := h.maySee(r)
+	if err != nil {
+		h.serverError(w, r, "Read which devices the account may see:", err)
+		return
+	}
+	keys = slices.DeleteFunc(keys, func(key onboard.ServiceKey) bool { return !maySee(key.DeviceID) })
 	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "keys": keys})
 }
 
@@ -50,6 +75,11 @@ func (h *handlers) approveServiceKeys(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, "keys_required")
 		return
 	}
+	maySee, err := h.maySee(r)
+	if err != nil {
+		h.serverError(w, r, "Read which devices the account may see:", err)
+		return
+	}
 	results, approved := make([]serviceKeyResult, 0, len(keys)), 0
 	for _, key := range keys {
 		entry, _ := key.(string)
@@ -59,6 +89,11 @@ func (h *handlers) approveServiceKeys(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		result := serviceKeyResult{DeviceID: id}
+		if !maySee(id) {
+			result.Error = onboard.ErrNoServiceKey.Error()
+			results = append(results, result)
+			continue
+		}
 		switch err := h.codes.DecideServiceKey(r.Context(), id, "approve", fingerprint, actorOf(r)); {
 		case err == nil:
 			approved++

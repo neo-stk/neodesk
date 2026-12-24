@@ -7902,6 +7902,7 @@
     "title": "Háttérszolgáltatás",
     "waits": "A háttérszolgáltatás jóváhagyásra vár. Addig a rendszergazdai jogot igénylő feladatok várnak.",
     "changed": "Ez a kérés egy másik, várakozó kérés helyére lépett.",
+    "replaces": "Ennek a Macnek a háttérszolgáltatása már jóvá van hagyva egy másik kulccsal. Ha ezt jóváhagyja, az a másik helyébe lép.",
     "withdraw": "Jóváhagyás visszavonása",
     "withdraw_effect": "A rendszergazdai jogot igénylő feladatok ezután várnak a(z) {device} eszközön, amíg újra jóvá nem hagyja.",
     "not_approved": "Időközben másik kulcs vár. Ellenőrizze, mielőtt jóváhagyja.",

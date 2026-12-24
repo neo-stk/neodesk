@@ -82,6 +82,52 @@ func TestRootsWorkWaitsForTheApprovalOfTheServicesKey(t *testing.T) {
 	}
 }
 
+// Whoever has the device's key can ask with a key of their own beside the
+// approved one. The console says that it would take that one's place.
+func TestARequestBesideAnApprovedKeySaysSo(t *testing.T) {
+	srv, id, uuid, key, pub, priv := newConnectionModeFixture(t)
+	ask := func(raw json.RawMessage) map[string]any {
+		return openSealedHeartbeat(t, srv, postHeartbeat(t, srv, id, uuid, raw), priv)
+	}
+	listed := func() []any {
+		rec := httptest.NewRecorder()
+		srv.handleServiceKeys(rec, nil)
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out["keys"].([]any)
+	}
+	service, other := newRootService(t, srv, id, key), newRootService(t, srv, id, key)
+	ask(service.seal(1, nil, pub))
+	if first := listed(); len(first) != 1 || first[0].(map[string]any)["replaces"] != false {
+		t.Fatalf("the first key: %v", first)
+	}
+	if err := service.decide("approve", service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask(other.seal(2, nil, pub)); got["service_key"] != serviceKeyWaiting {
+		t.Fatalf("the other key got %v", got)
+	}
+	view := srv.serviceKeyView(id)
+	if request := view["request"].(map[string]any); request["replaces"] != true || view["approved"].(map[string]any)["fingerprint"] != service.fingerprint() {
+		t.Fatalf("the device page: %v", view)
+	}
+	if second := listed(); len(second) != 1 || second[0].(map[string]any)["replaces"] != true {
+		t.Fatalf("the list: %v", second)
+	}
+	// The approved one goes on until then, and not after it
+	if got := ask(service.seal(3, nil, pub)); got["service_key"] != serviceKeyApproved {
+		t.Fatalf("the approved key got %v", got)
+	}
+	if err := other.decide("approve", other.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask(service.seal(4, nil, pub)); got["service_key"] == serviceKeyApproved {
+		t.Fatal("two keys are approved")
+	}
+}
+
 // Whoever knows only the ID can't ask for approval in the computer's name,
 // and a service's key ends with the device's key that vouched for it.
 func TestAServicesKeyBelongsToItsDevice(t *testing.T) {

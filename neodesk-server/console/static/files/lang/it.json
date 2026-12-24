@@ -7896,6 +7896,7 @@
     "title": "Servizio in background",
     "waits": "Il servizio in background attende l'approvazione. Fino ad allora le attività con diritti di amministratore restano in attesa.",
     "changed": "Questa richiesta ne ha sostituita un'altra in attesa.",
+    "replaces": "Il servizio in background di questo Mac è già approvato con un'altra chiave. Se approvi questa, la sostituisce.",
     "withdraw": "Ritira l'approvazione",
     "withdraw_effect": "Le attività con diritti di amministratore su {device} restano poi in attesa finché non lo approvi di nuovo.",
     "not_approved": "Ora è in attesa un'altra chiave. Controllala prima di approvarla.",

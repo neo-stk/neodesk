@@ -7972,6 +7972,7 @@
     "title": "Usługa w tle",
     "waits": "Usługa w tle czeka na zatwierdzenie. Do tego czasu zadania z uprawnieniami administratora czekają.",
     "changed": "To żądanie zastąpiło inne, które czekało.",
+    "replaces": "Usługa w tle tego Maca jest już zatwierdzona z innym kluczem. Zatwierdzenie tego klucza go zastąpi.",
     "withdraw": "Cofnij zatwierdzenie",
     "withdraw_effect": "Zadania z uprawnieniami administratora na {device} będą wtedy czekać, aż ponownie ją zatwierdzisz.",
     "not_approved": "Teraz czeka inny klucz. Sprawdź go, zanim go zatwierdzisz.",

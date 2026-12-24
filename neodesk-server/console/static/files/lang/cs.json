@@ -7934,6 +7934,7 @@
     "title": "Služba na pozadí",
     "waits": "Služba na pozadí čeká na schválení. Do té doby čekají úlohy s právy správce.",
     "changed": "Tato žádost nahradila jinou, která čekala.",
+    "replaces": "Služba na pozadí tohoto Macu už je schválená s jiným klíčem. Schválením tohoto klíče ho nahradíte.",
     "withdraw": "Odvolat schválení",
     "withdraw_effect": "Úlohy s právy správce na {device} pak čekají, dokud ji znovu neschválíte.",
     "not_approved": "Mezitím čeká jiný klíč. Než ho schválíte, zkontrolujte ho.",

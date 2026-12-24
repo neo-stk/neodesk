@@ -7902,6 +7902,7 @@
     "title": "Taustapalvelu",
     "waits": "Taustapalvelu odottaa hyväksyntää. Siihen asti järjestelmänvalvojan oikeuksia vaativat tehtävät odottavat.",
     "changed": "Tämä pyyntö korvasi toisen, joka odotti.",
+    "replaces": "Tämän Macin taustapalvelu on jo hyväksytty toisella avaimella. Jos hyväksyt tämän, se korvaa aiemman.",
     "withdraw": "Peru hyväksyntä",
     "withdraw_effect": "Järjestelmänvalvojan oikeuksia vaativat tehtävät laitteella {device} odottavat sitten, kunnes hyväksyt sen uudelleen.",
     "not_approved": "Nyt odottaa toinen avain. Tarkista se ennen hyväksymistä.",

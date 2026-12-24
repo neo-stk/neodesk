@@ -7896,6 +7896,7 @@
     "title": "Serviço em segundo plano",
     "waits": "O serviço em segundo plano aguarda aprovação. Até lá, as tarefas com direitos de administrador ficam em espera.",
     "changed": "Este pedido substituiu outro que estava à espera.",
+    "replaces": "O serviço em segundo plano deste Mac já está aprovado com outra chave. Aprovar esta substitui-a.",
     "withdraw": "Retirar a aprovação",
     "withdraw_effect": "As tarefas com direitos de administrador em {device} ficam então em espera até que o aprove novamente.",
     "not_approved": "Agora há outra chave à espera. Verifique-a antes de a aprovar.",

@@ -14,7 +14,7 @@
 	import { allowService, refuseService, withdrawService } from '../actions.svelte.ts';
 	import type { DeviceLike } from '../model.ts';
 	import PanelSection from './PanelSection.svelte';
-	import { serviceFacts } from '../service-key.ts';
+	import { doubts, serviceFacts } from '../service-key.ts';
 
 	let { device, serviceKey }: { device: DeviceLike; serviceKey: DeviceServiceKey } = $props();
 
@@ -32,8 +32,8 @@
 
 {#if request && !request.refused}
 	<Notice tone="warning" title={t('service_key.title')} role="note">
-		<p>{t('service_key.waits')}</p>
-		{#if request.changed}<p>{t('service_key.changed')}</p>{/if}
+		{#if !request.replaces}<p>{t('service_key.waits')}</p>{/if}
+		{#each doubts(request) as doubt (doubt)}<p>{t(doubt)}</p>{/each}
 		<div class="asks"><Facts items={serviceFacts(request, labels)} /></div>
 		{#if mayDecide}
 			<div class="decide">

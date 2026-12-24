@@ -7900,6 +7900,7 @@
     "title": "Service en arrière-plan",
     "waits": "Le service en arrière-plan attend une approbation. D’ici là, les tâches avec droits d’administrateur attendent.",
     "changed": "Cette demande en a remplacé une autre qui attendait.",
+    "replaces": "Le service en arrière-plan de ce Mac est déjà approuvé avec une autre clé. Approuver celle-ci la remplace.",
     "withdraw": "Retirer l’approbation",
     "withdraw_effect": "Les tâches avec droits d’administrateur sur {device} attendront alors que vous l’approuviez à nouveau.",
     "not_approved": "Une autre clé attend désormais. Vérifiez-la avant de l’approuver.",
