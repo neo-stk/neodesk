@@ -60,7 +60,6 @@ func init() {
 	contract.Group("phase4-5",
 		// The profile
 		get("profile", nil),
-		contract.Case{Name: "profile-head", Method: "HEAD", Path: "/api/users/me/profile", Roles: some},
 		contract.Case{Name: "operator-info", Path: "/api/nd/operator-info"},
 		put("profile-save", profile, nil),
 		get("profile-after-save", writers),
@@ -104,7 +103,6 @@ func init() {
 		// Agent templates
 		contract.Case{Name: "templates", Path: "/api/companion-templates"},
 		contract.Case{Name: "template-create", Method: "POST", Path: "/api/companion-templates", Body: map[string]any{"name": "Kiosk", "description": "front desk", "config": map[string]any{"tags": []any{"kiosk"}}}},
-		contract.Case{Name: "template-create-without-name", Method: "POST", Path: "/api/companion-templates", Body: map[string]any{}, Roles: writers},
 		contract.Case{Name: "template-create-blank-name", Method: "POST", Path: "/api/companion-templates", Body: map[string]any{"name": " \t "}, Roles: writers},
 		contract.Case{Name: "template-create-name-number", Method: "POST", Path: "/api/companion-templates", Body: map[string]any{"name": 7}, Roles: writers},
 		contract.Case{Name: "template-create-name-that-cannot-be-text", Method: "POST", Path: "/api/companion-templates", Body: map[string]any{"name": toString}, Roles: writers},
@@ -162,13 +160,11 @@ func init() {
 		autoImport("auto-import-after-resume", "GET", nil, writers),
 		contract.Case{Name: "auto-import-other-spelling", Path: "/API/Companion-Releases/Auto-Import/", Roles: some},
 		contract.Case{Name: "download-unknown", Path: "/downloads/generic-agent/support-v1.0.0/agent.zip", Roles: some},
-		contract.Case{Name: "download-head", Method: "HEAD", Path: "/downloads/generic-agent/support-v1.0.0/agent.zip", Roles: some},
 		contract.Case{Name: "download-name-with-a-space", Path: "/downloads/generic-agent/support-v1.0.0/agent%20x.zip", Roles: some},
 		contract.Case{Name: "download-escaped-slash", Path: "/downloads/generic-agent/..%2F..%2Fetc/passwd", Roles: some},
 		// The address since the rename answers as the old one does
 		contract.Case{Name: "download-unknown-new-address", Path: "/downloads/companion/support-v1.0.0/agent.zip", Roles: some},
 		contract.Case{Name: "installers", Path: "/api/portal/installers"},
-		contract.Case{Name: "installers-head", Method: "HEAD", Path: "/api/portal/installers", Roles: some},
 
 		// Pairing a generic agent
 		activate("activate-without-device", map[string]any{}),

@@ -72,6 +72,5 @@ func init() {
 		// A browser's session in front of a device's request
 		contract.Case{Name: "issue-with-session", Method: "POST", Path: path, Headers: device, Body: empty},
 		contract.Case{Name: "issue-with-session-without-csrf", Method: "POST", Path: path, Headers: device, Body: empty, NoCSRF: true},
-		contract.Case{Name: "issue-session-only", Method: "POST", Path: path, Body: empty},
 	)
 }

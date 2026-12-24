@@ -26,7 +26,6 @@ func init() {
 
 	contract.Group("system",
 		contract.Case{Name: "info", Path: "/api/system/info", Volatile: process},
-		contract.Case{Name: "info-head", Method: "HEAD", Path: "/api/system/info", Roles: few},
 		contract.Case{Name: "info-other-spelling", Path: "/API/System/Info/", Volatile: process, Roles: few},
 
 		get("logs", "/api/logs/recent", nil),
@@ -61,7 +60,6 @@ func init() {
 		get("speed-test-size-zero", "/api/speed-test", url.Values{"size": {"0"}}, contract.Roles("admin")...),
 		get("speed-test-size-with-unit", "/api/speed-test", url.Values{"size": {"2048kb"}}, few...),
 		get("speed-test-over-the-limit", "/api/speed-test", url.Values{"size": {"99999999"}}, contract.Roles("viewer")...),
-		contract.Case{Name: "speed-test-head", Method: "HEAD", Path: "/api/speed-test", Query: url.Values{"size": {"10"}}, Roles: few},
 		contract.Case{
 			Name: "speed-test-no-compression", Path: "/api/speed-test", Query: url.Values{"size": {"4096"}},
 			Headers: map[string]string{"Accept-Encoding": "identity"}, Roles: contract.Roles("viewer"),

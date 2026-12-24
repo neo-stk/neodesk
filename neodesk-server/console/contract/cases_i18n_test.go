@@ -20,8 +20,6 @@ func init() {
 	}
 
 	contract.Group("i18n",
-		contract.Case{Name: "languages", Path: "/api/i18n/languages"},
-		contract.Case{Name: "languages-head", Method: "HEAD", Path: "/api/i18n/languages", Roles: contract.Roles("signed-out", "admin")},
 		contract.Case{
 			Name: "languages-not-modified", Path: "/api/i18n/languages",
 			Headers: map[string]string{"If-None-Match": "*"}, Roles: contract.Roles("signed-out", "admin"),

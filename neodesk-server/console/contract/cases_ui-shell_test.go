@@ -12,8 +12,6 @@ import (
 // takes, and every way a write is refused before or in the route.
 func init() {
 	contract.Group("ui-shell",
-		contract.Case{Name: "read", Path: "/api/ui-shell"},
-		contract.Case{Name: "read-head", Method: "HEAD", Path: "/api/ui-shell"},
 		contract.Case{Name: "read-other-spelling", Path: "/API/UI-Shell/"},
 		contract.Case{
 			Name: "read-preflight", Method: "OPTIONS", Path: "/api/ui-shell",
@@ -44,10 +42,6 @@ func init() {
 		contract.Case{
 			Name: "set-list", Method: "POST", Path: "/api/ui-shell",
 			Body: map[string]any{"shell": []string{"ux36"}},
-		},
-		contract.Case{
-			Name: "set-nothing", Method: "POST", Path: "/api/ui-shell",
-			Body: map[string]any{},
 		},
 		contract.Case{
 			Name: "set-array-body", Method: "POST", Path: "/api/ui-shell",

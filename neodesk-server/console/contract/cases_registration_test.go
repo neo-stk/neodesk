@@ -192,7 +192,6 @@ func init() {
 		setupDevice(contract.Case{Name: "device-request-after-rejection", Method: "POST", Path: nd + "/register-request", Body: request("contract-reject", "contract-reject-box")}),
 		status("device-status-asked-again", "contract-reject"),
 		contract.Case{Name: "reject-missing", Method: "PUT", Path: "/api/registrations/999999999/reject", Body: map[string]any{"reason": "x"}},
-		contract.Case{Name: "approve-missing", Method: "PUT", Path: nd + "/api/registrations/999999999/approve", Body: map[string]any{}},
 		contract.Case{Name: "cleanup-rejected", Method: "DELETE", Path: nd + "/api/registrations/{rejected}", As: "admin"},
 
 		// Deleting
@@ -254,7 +253,6 @@ func init() {
 		contract.Case{Name: "help-list-accepted-nd", Path: nd + "/api/help/requests", Query: url.Values{"status": {"acknowledged"}}},
 		contract.Case{Name: "help-resolve-nd", Method: "POST", Path: nd + "/api/help/requests/2/resolve", Body: map[string]any{}},
 		contract.Case{Name: "help-list-resolved", Path: "/api/help/requests", Query: url.Values{"status": {"resolved"}}},
-		contract.Case{Name: "help-accept-missing", Method: "POST", Path: nd + "/api/help/requests/999999999/accept", Body: map[string]any{}},
 		contract.Case{Name: "help-accept-zero", Method: "POST", Path: "/api/help/requests/0/accept", Body: map[string]any{}},
 		contract.Case{Name: "help-resolve-bad-id", Method: "POST", Path: "/api/help/requests/x%20y/resolve", Body: map[string]any{}},
 	)

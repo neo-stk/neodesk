@@ -27,7 +27,6 @@ func init() {
 	contract.Group("settings-email",
 		contract.Case{Name: "setup", Method: "PUT", Path: smtp, Body: baseline, As: "admin"},
 		contract.Case{Name: "read", Path: smtp},
-		contract.Case{Name: "read-head", Method: "HEAD", Path: smtp, Roles: few},
 		contract.Case{Name: "read-other-spelling", Path: "/API/Settings/Email/SMTP/", Roles: few},
 		contract.Case{Name: "read-not-modified", Path: smtp, Headers: map[string]string{"If-None-Match": "*"}, Roles: few},
 

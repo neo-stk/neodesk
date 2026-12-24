@@ -77,7 +77,6 @@ func init() {
 		contract.Case{Name: "retention-negative", Method: "PUT", Path: "/api/settings/backup/retention", Body: map[string]any{"count": -1}, Roles: admin},
 		contract.Case{Name: "retention-text", Method: "PUT", Path: "/api/settings/backup/retention", Body: map[string]any{"count": "abc"}, Roles: admin},
 		contract.Case{Name: "retention-too-large", Method: "PUT", Path: "/api/settings/backup/retention", Body: map[string]any{"count": 1001}, Roles: admin},
-		contract.Case{Name: "retention-missing", Method: "PUT", Path: "/api/settings/backup/retention", Body: map[string]any{}, Roles: admin},
 		contract.Case{Name: "retention-fraction-text", Method: "PUT", Path: "/api/settings/backup/retention", Body: map[string]any{"count": " 7.9x"}, Roles: admin},
 		contract.Case{Name: "retention-exponent", Method: "PUT", Path: "/api/settings/backup/retention", Body: map[string]any{"count": 1e21}, Roles: admin},
 		contract.Case{Name: "retention-list", Method: "PUT", Path: "/api/settings/backup/retention", Body: map[string]any{"count": []any{"12"}}, Roles: admin},

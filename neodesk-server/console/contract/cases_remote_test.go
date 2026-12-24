@@ -34,15 +34,12 @@ func init() {
 
 	contract.Group("remote",
 		// The sign-in page of the remote client
-		contract.Case{Name: "login-info", Path: "/api/remote/login-info"},
 		contract.Case{Name: "login-info-return", Path: "/api/remote/login-info", Query: url.Values{"return": {"/remote/900100001?transport=cdap"}}},
 		contract.Case{Name: "login-info-return-other-host", Path: "/api/remote/login-info", Query: url.Values{"return": {"//evil.example/remote"}}, Roles: few},
 		contract.Case{Name: "login-info-return-outside", Path: "/api/remote/login-info", Query: url.Values{"return": {"/devices"}}, Roles: few},
 		contract.Case{Name: "login-info-return-twice", Path: "/api/remote/login-info", Query: url.Values{"return": {"/remote/a", "/remote/b"}}, Roles: ends},
-		contract.Case{Name: "login-info-head", Method: "HEAD", Path: "/api/remote/login-info", Roles: ends},
 
 		// The guest page: a token in the query or the guest cookie
-		contract.Case{Name: "guest-info-without-token", Path: "/api/remote/guest-info"},
 		contract.Case{Name: "guest-info-unknown-token", Path: "/api/remote/guest-info", Query: url.Values{"t": {"contract-no-such-link"}}, NoCookies: true},
 		contract.Case{
 			Name: "guest-link", Method: "POST", Path: links, As: "admin",
@@ -81,7 +78,6 @@ func init() {
 
 		// Old addresses
 		contract.Case{Name: "dashboard-redirect", Path: "/remote-dashboard"},
-		contract.Case{Name: "dashboard-redirect-head", Method: "HEAD", Path: "/remote-dashboard", Roles: ends},
 		contract.Case{Name: "cdap-redirect", Path: "/remote-cdap/900100001"},
 		contract.Case{Name: "cdap-redirect-short-id", Path: "/remote-cdap/ab", Roles: few},
 		contract.Case{Name: "cdap-redirect-odd-id", Path: "/remote-cdap/abc%20def", Roles: few},

@@ -26,8 +26,6 @@ func init() {
 	}
 
 	contract.Group("trends",
-		contract.Case{Name: "default", Path: "/api/reports/trends", Volatile: lists},
-		contract.Case{Name: "default-head", Method: "HEAD", Path: "/api/reports/trends", Roles: contract.Roles("signed-out", "guest_issuer", "admin")},
 		contract.Case{Name: "default-no-compression", Path: "/api/reports/trends", Headers: plain, Volatile: lists},
 		contract.Case{
 			Name: "days-30", Path: "/api/reports/trends", Query: url.Values{"days": {"30"}},

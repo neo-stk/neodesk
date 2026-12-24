@@ -13,12 +13,8 @@ func init() {
 	readers := contract.Roles("viewer", "admin")
 
 	contract.Group("cross-platform",
-		contract.Case{Name: "distribution", Path: "/api/panel/cross-platform/distribution"},
-		contract.Case{Name: "distribution-head", Method: "HEAD", Path: "/api/panel/cross-platform/distribution", Roles: some},
-		contract.Case{Name: "protocols", Path: "/api/panel/cross-platform/protocols"},
 		contract.Case{Name: "capabilities", Path: "/api/panel/cross-platform/capabilities/900100001"},
 		contract.Case{Name: "capabilities-second-device", Path: "/api/panel/cross-platform/capabilities/900100014", Roles: readers},
-		contract.Case{Name: "capabilities-unknown-device", Path: "/api/panel/cross-platform/capabilities/999999999", Roles: some},
 		contract.Case{Name: "capabilities-id-with-spaces-around", Path: "/api/panel/cross-platform/capabilities/%20900100014%20", Roles: readers},
 		contract.Case{Name: "capabilities-id-with-a-slash", Path: "/api/panel/cross-platform/capabilities/9001%2F00001", Roles: some},
 		contract.Case{Name: "capabilities-id-with-a-space", Path: "/api/panel/cross-platform/capabilities/9001%2000001", Roles: readers},

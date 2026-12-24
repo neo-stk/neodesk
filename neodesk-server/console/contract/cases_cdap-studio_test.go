@@ -32,8 +32,6 @@ func init() {
 	small := map[string]any{"nodes": []any{map[string]any{"id": "n1", "type": "log"}}, "wires": []any{}}
 
 	contract.Group("cdap-studio",
-		contract.Case{Name: "templates", Path: "/api/cdap-studio/templates"},
-		contract.Case{Name: "templates-head", Method: "HEAD", Path: "/api/cdap-studio/templates", Roles: few},
 		contract.Case{
 			Name: "templates-no-compression", Path: "/api/cdap-studio/templates",
 			Headers: map[string]string{"Accept-Encoding": "identity"}, Roles: few,

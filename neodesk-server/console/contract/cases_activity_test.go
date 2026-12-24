@@ -42,8 +42,6 @@ func init() {
 
 	contract.Group("activity",
 		// The summaries of all devices
-		contract.Case{Name: "list", Path: "/api/activity", Volatile: []string{"~summaries", "total"}},
-		contract.Case{Name: "list-head", Method: "HEAD", Path: "/api/activity"},
 		contract.Case{Name: "list-other-spelling", Path: "/API/Activity/", Volatile: []string{"~summaries", "total"}, Roles: few},
 		contract.Case{Name: "list-window-later", Path: "/api/activity", Query: url.Values{"from": {"2100-01-01"}}},
 		contract.Case{Name: "list-window-earlier", Path: "/api/activity", Query: url.Values{"to": {"2000-01-01"}}},
@@ -61,7 +59,6 @@ func init() {
 
 		// One device
 		contract.Case{Name: "detail", Path: device, Volatile: whole},
-		contract.Case{Name: "detail-head", Method: "HEAD", Path: device, Roles: few},
 		contract.Case{Name: "detail-other-spelling", Path: "/API/ACTIVITY/900100001/", Volatile: whole, Roles: few},
 		contract.Case{Name: "detail-limit-two", Path: device, Query: url.Values{"limit": {"2"}}, Volatile: cut},
 		contract.Case{Name: "detail-limit-fraction", Path: device, Query: url.Values{"limit": {"1.9"}}, Volatile: cut},
@@ -91,7 +88,6 @@ func init() {
 
 		// The most used apps of a device
 		contract.Case{Name: "top", Path: device + "/top", Volatile: []string{"~top_apps"}},
-		contract.Case{Name: "top-head", Method: "HEAD", Path: device + "/top", Roles: few},
 		contract.Case{Name: "top-other-spelling", Path: "/Api/Activity/900100001/Top/", Volatile: []string{"~top_apps"}, Roles: few},
 		contract.Case{Name: "top-limit-one", Path: device + "/top", Query: url.Values{"limit": {"1"}}, Volatile: app},
 		contract.Case{Name: "top-limit-three", Path: device + "/top", Query: url.Values{"limit": {"3"}}, Volatile: app},

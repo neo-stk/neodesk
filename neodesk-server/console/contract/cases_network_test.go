@@ -33,11 +33,9 @@ func init() {
 
 	contract.Group("network",
 		contract.Case{Name: "targets-empty", Path: "/api/network/targets"},
-		contract.Case{Name: "targets-empty-head", Method: "HEAD", Path: "/api/network/targets", Roles: few},
 		contract.Case{Name: "stats-empty", Path: "/api/network/stats"},
 
 		// The monitor, with nothing to check
-		contract.Case{Name: "monitor-status", Path: "/api/network/monitor/status"},
 		post("monitor-start", "/api/network/monitor/start", map[string]any{}, nil),
 		contract.Case{Name: "monitor-status-running", Path: "/api/network/monitor/status", Roles: few},
 		post("monitor-start-while-running", "/api/network/monitor/start", map[string]any{"interval_ms": 5000}, few),

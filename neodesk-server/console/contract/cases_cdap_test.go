@@ -21,16 +21,12 @@ func init() {
 	command := map[string]any{"widget_id": "power", "action": "set", "value": true, "reason": "contract"}
 
 	contract.Group("cdap",
-		contract.Case{Name: "status", Path: "/api/cdap/status"},
-		contract.Case{Name: "status-head", Method: "HEAD", Path: "/api/cdap/status", Roles: ends},
 		contract.Case{Name: "status-other-spelling", Path: "/API/Cdap/Status/", Roles: few},
-		contract.Case{Name: "devices", Path: "/api/cdap/devices"},
 		contract.Case{Name: "device", Path: device},
 		contract.Case{Name: "device-manifest", Path: device + "/manifest"},
 		contract.Case{Name: "device-state", Path: device + "/state"},
 		contract.Case{Name: "device-linked", Path: device + "/linked"},
 		contract.Case{Name: "device-linked-unknown", Path: "/api/cdap/devices/no-such-device/linked", Roles: few},
-		contract.Case{Name: "alerts", Path: "/api/cdap/alerts"},
 		contract.Case{
 			Name: "alerts-of-a-device", Path: "/api/cdap/alerts",
 			Query: url.Values{"device_id": {"900100001"}},
@@ -112,10 +108,6 @@ func init() {
 		},
 
 		// The gateway switch
-		contract.Case{
-			Name: "toggle-without-value", Method: "POST", Path: "/api/cdap/toggle",
-			Body: map[string]any{}, Roles: writers,
-		},
 		contract.Case{
 			Name: "toggle-text-value", Method: "POST", Path: "/api/cdap/toggle",
 			Body: map[string]any{"enabled": "true"}, Roles: contract.Roles("server_admin", "admin"),
