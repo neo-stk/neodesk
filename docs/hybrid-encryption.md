@@ -182,7 +182,7 @@ With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 6827 bytes, 
 | `age_seconds` | how long the app held the record back, a number. Left out when it was sent at once |
 
 - **ID:** the server stores a record once per computer and route, however late a repeat comes, and sends nothing on for the repeat. It answers a repeat as stored. Without an ID, as from RustDesk, each record is stored.
-- **Age:** it counts only in an envelope of the computer the record is about. The record then has the time it happened (`created_at`), and `received_at` keeps when it came. A value below 1, or one that is no number, counts as none, and one above 48 hours as 48 hours. No record is refused for it.
+- **Age:** it counts only in an envelope of the computer the record is about. The record then has the time it happened (`created_at`), and `received_at` keeps when it came. A value below 1, or one that is no number, counts as none, and one above 7 days as 7 days. No record is refused for it.
 - **Sessions:** records change the session they belong to at the time they happened, also after the server has taken the next session of the same two computers for the end of this one. An end never lies before the start.
 
 An app without an accepted server key holds its records back, in the order they happened, and sends them in that order. Later ones wait for earlier ones.

@@ -52,6 +52,7 @@ func TestReportsTheAppHeldBack(t *testing.T) {
 			age          time.Duration
 		}{
 			{"held", `,"age_seconds":7200`, true, 2 * time.Hour},
+			{"six-days", `,"age_seconds":518400`, true, 6 * 24 * time.Hour},
 			{"at-once", ``, true, 0},
 			{"unsealed", `,"age_seconds":7200`, false, 0},
 			{"negative", `,"age_seconds":-5`, true, 0},
