@@ -57,14 +57,18 @@ func (h *handlers) availableReleases(w http.ResponseWriter, r *http.Request) {
 type importSourceAnswer struct {
 	Success bool   `json:"success"`
 	Source  string `json:"source"`
-	Folder  string `json:"folder"`
-	// Path is the folder's effective absolute path, for an admin to drop
-	// releases into.
+	// Path is the folder import's effective absolute path (set by
+	// NEODESK_COMPANION_RELEASE_DIR, else the data folder), for an admin to
+	// drop releases into.
 	Path string `json:"path"`
 	// URLSet and URLHost describe an HTTPS mirror without ever returning the
 	// raw URL or its query.
 	URLSet  bool   `json:"url_set"`
 	URLHost string `json:"url_host"`
+	// OwnKey is a server that signs with its own key. Its generic Companions
+	// still update from the official GitHub releases; this source is only for
+	// the server's own-key releases, so the page can say so.
+	OwnKey bool `json:"own_key"`
 }
 
 // importSource answers GET /api/companion-releases/source: where releases
@@ -80,21 +84,22 @@ func (h *handlers) importSource(w http.ResponseWriter, r *http.Request) {
 		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
 		return
 	}
-	answer := importSourceAnswer{Success: true, Source: src.Source, Folder: src.Folder,
-		Path: h.releases.FolderPath(src.Folder), URLSet: src.URL != "", URLHost: companionreleases.MirrorURLHost(src.URL)}
+	answer := importSourceAnswer{Success: true, Source: src.Source,
+		Path: h.releases.FolderPath(), URLSet: src.URL != "", URLHost: companionreleases.MirrorURLHost(src.URL),
+		OwnKey: h.releases.KeyFromEnvironment()}
 	kit.JSON(w, r, http.StatusOK, answer)
 }
 
-// setImportSource answers PUT /api/companion-releases/source {source,
-// folder, url}: it changes where releases are imported from. The mirror URL
-// must be https and pass the outgoing-address guard. Requires an admin.
+// setImportSource answers PUT /api/companion-releases/source {source, url}:
+// it changes where releases are imported from. The mirror URL must be https
+// and pass the outgoing-address guard. The folder import's path is set by
+// NEODESK_COMPANION_RELEASE_DIR, not here. Requires an admin.
 func (h *handlers) setImportSource(w http.ResponseWriter, r *http.Request) {
 	if h.d.Store == nil {
 		fail(w, r, http.StatusServiceUnavailable, "The import source is unavailable.")
 		return
 	}
 	source, _ := field(r, "source").(string)
-	folder, _ := field(r, "folder").(string)
 	rawURL, _ := field(r, "url").(string)
 	switch source {
 	case companionreleases.SourceGithub, companionreleases.SourceFolder, companionreleases.SourceHTTPS:
@@ -108,7 +113,7 @@ func (h *handlers) setImportSource(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	src := companionreleases.ImportSource{Source: source, Folder: folder, URL: rawURL}
+	src := companionreleases.ImportSource{Source: source, URL: rawURL}
 	if err := companionreleases.SaveImportSource(r.Context(), h.d.Store, src); err != nil {
 		h.d.WebUI.ServerError(w, r, err, http.StatusInternalServerError)
 		return

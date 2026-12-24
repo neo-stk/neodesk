@@ -134,7 +134,7 @@ func (p *Pending) Finish(ctx context.Context) (Imported, error) {
 	if err != nil {
 		return Imported{}, err
 	}
-	return p.s.storeFrom(ctx, files, p.tag)
+	return p.s.storeFrom(ctx, files, p.tag, p.src.requiresVersion())
 }
 
 // Done lets the next import start.
@@ -163,8 +163,12 @@ func assetError(err error) error {
 }
 
 // storeFrom fetches, checks and stores a release whose tag passed
-// checkReleaseTag, from any source.
-func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string) (Imported, error) {
+// checkReleaseTag, from any source. requireVersion makes a manifest whose
+// version is missing or not the tag's version refused (folder and mirror),
+// so their names or index cannot offer one release's signed files under
+// another's tag; GitHub (requireVersion false) still takes older manifests
+// that name no version (neodeskapp/neodesk#1239).
+func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string, requireVersion bool) (Imported, error) {
 	manifestBody, err := s.metaFile(ctx, files, ManifestFile)
 	if err != nil {
 		return Imported{}, err
@@ -199,6 +203,16 @@ func (s *Service) storeFrom(ctx context.Context, files releaseFiles, tag string)
 		goapi.Dig(manifest, "generic") != true || goapi.Dig(manifest, "external_config") != false ||
 		len(manifestAssets) == 0 {
 		return Imported{}, errors.New("generic_agent_release_manifest_invalid")
+	}
+	// The signed manifest's version must be the tag's, so no source can serve
+	// one release's signed files under another tag (which would be taken as the
+	// newest and make every later real release "not newer"). A folder or mirror
+	// must name a version; GitHub may still omit it on older releases.
+	switch version := jsTrim(jsString(goapi.Dig(manifest, "version"), "")); {
+	case version != "" && version != tagVersion(tag):
+		return Imported{}, errors.New("generic_agent_release_version_mismatch")
+	case version == "" && requireVersion:
+		return Imported{}, errors.New("generic_agent_release_version_missing")
 	}
 
 	checksums := map[string]string{}

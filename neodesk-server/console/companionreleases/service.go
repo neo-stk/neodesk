@@ -46,6 +46,11 @@ const (
 	DefaultPublicKey = "q/rt2VD4w5uQuSMp4C02Q+dHKfICxbEvsDPHYFPqV34="
 
 	maxReleaseBytes = 2 * 1024 * 1024 * 1024
+	// maxMetaBytes caps the small files that describe a release: the index,
+	// the manifest, the checksums and the signature. They are kilobytes in
+	// practice, so a mirror can't make the console read a huge body by
+	// serving a giant one in their place.
+	maxMetaBytes = 1 * 1024 * 1024
 	// idleTimeout ends a request to GitHub that has been silent this long.
 	idleTimeout = 30 * time.Second
 	userAgent   = "NeoDesk-Console-Companion-Releases"

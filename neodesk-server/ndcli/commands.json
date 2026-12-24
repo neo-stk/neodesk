@@ -384,7 +384,7 @@
    "name": "companion import-source-set",
    "summary": "Set where NeoDesk Companion releases are imported from: github, an import folder, or an https mirror.",
    "route": "PUT /api/companion-releases/source",
-   "description": "Requires an administrator. Give the request body with -f key=value (text) or --data JSON. source is github, folder, or https; url is the https mirror base; folder is a custom import folder. A mirror URL must be https and pass the outgoing-address guard.",
+   "description": "Requires an administrator. Give the request body with -f key=value (text) or --data JSON. source is github, folder, or https; url is the https mirror base. A folder import reads from NEODESK_COMPANION_RELEASE_DIR, or the data folder's companion-import, so there is nothing more to set here. A mirror URL must be https and pass the outgoing-address guard.",
    "permission": "enrollment.manage"
   },
   {

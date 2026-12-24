@@ -25,6 +25,10 @@ const (
 	Pilot      = "pilot"
 	Production = "production"
 	rolloutKey = "companion_update_rollout"
+	// approvalKey holds the approval switch in a row of its own, so the
+	// rollout row keeps the bare pins shape a 4.3.1 server still reads
+	// (neodeskapp/neodesk#1239).
+	approvalKey = "companion_update_require_approval"
 )
 
 var ErrRollout = errors.New("companion rollout")
@@ -84,13 +88,13 @@ type Rollout struct {
 	ApprovedTag string `json:"approved_tag"`
 }
 
-// rolloutDoc is the companion_update_rollout row: the group pins and
-// whether an ungrouped device needs the admin's approval before it updates.
-// A row from before approval was added is a bare pins object with no
-// "groups" key; readDoc reads both.
+// rolloutDoc is the rollout state held in memory: the group pins and whether
+// an ungrouped device needs approval before it updates. It is stored as two
+// settings rows, so the pins row keeps the bare map shape an older server
+// reads (readDoc/changeDoc); it is never the shape of a row.
 type rolloutDoc struct {
-	Groups          pins `json:"groups"`
-	RequireApproval bool `json:"require_approval"`
+	Groups          pins
+	RequireApproval bool
 }
 
 type rolloutReader interface {
@@ -102,30 +106,23 @@ func readDoc(ctx context.Context, db rolloutReader) (rolloutDoc, error) {
 	doc := rolloutDoc{Groups: pins{}}
 	var raw string
 	err := db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", rolloutKey).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return doc, nil
-	}
-	if err != nil {
-		return doc, err
-	}
-	var probe map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &probe); err != nil || probe == nil {
-		return doc, errors.New("invalid Companion rollout settings")
-	}
-	if _, ok := probe["groups"]; ok {
-		if err := json.Unmarshal([]byte(raw), &doc); err != nil {
-			return rolloutDoc{Groups: pins{}}, err
-		}
-	} else {
-		// A row from before approval: a bare pins object.
+	if err == nil {
 		var m pins
 		if err := json.Unmarshal([]byte(raw), &m); err != nil {
 			return rolloutDoc{Groups: pins{}}, err
 		}
-		doc.Groups = m
+		if m != nil {
+			doc.Groups = m
+		}
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return doc, err
 	}
-	if doc.Groups == nil {
-		doc.Groups = pins{}
+	var approval string
+	err = db.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?", approvalKey).Scan(&approval)
+	if err == nil {
+		doc.RequireApproval = approval == "true"
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return doc, err
 	}
 	return doc, nil
 }
@@ -151,11 +148,19 @@ func (s *Service) changeDoc(ctx context.Context, change func(*store.Tx, *rollout
 		if err := change(tx, &doc); err != nil {
 			return err
 		}
-		raw, err := json.Marshal(doc)
+		// The pins row keeps the bare map shape older servers read.
+		raw, err := json.Marshal(doc.Groups)
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, "UPDATE settings SET value = ? WHERE key = ?", string(raw), rolloutKey)
+		if _, err := tx.Exec(ctx, "UPDATE settings SET value = ? WHERE key = ?", string(raw), rolloutKey); err != nil {
+			return err
+		}
+		approval := "false"
+		if doc.RequireApproval {
+			approval = "true"
+		}
+		_, err = tx.Exec(ctx, "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", approvalKey, approval)
 		return err
 	})
 }

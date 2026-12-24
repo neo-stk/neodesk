@@ -51,7 +51,6 @@ const (
 // is {source: "github"}.
 type ImportSource struct {
 	Source string `json:"source"`
-	Folder string `json:"folder,omitempty"`
 	URL    string `json:"url,omitempty"`
 }
 
@@ -110,6 +109,11 @@ type source interface {
 	list(ctx context.Context) ([]Available, error)
 	// open returns the files of the release with the tag.
 	open(ctx context.Context, tag string) (releaseFiles, error)
+	// requiresVersion is true when the manifest must carry a version equal to
+	// the tag's, so a folder name or a mirror index cannot offer the signed
+	// files of one release under the tag of another (neodeskapp/neodesk#1239).
+	// GitHub, whose older manifests name no version, is false.
+	requiresVersion() bool
 }
 
 // releaseFiles reads the named files of one release. A missing file is
@@ -127,6 +131,11 @@ var errFileMissing = errors.New("release file missing")
 // and headers never reach the console's answer.
 var errMirrorUnreachable = errors.New("generic_agent_release_mirror_unreachable")
 
+// errFolderUnreadable is a folder import whose directory can't be read for a
+// reason other than being absent (a permission problem, say). It carries a
+// code, not the OS error, so the folder's path never reaches the answer.
+var errFolderUnreadable = errors.New("generic_agent_release_folder_unreadable")
+
 // chooseSource builds the source the setting names; GitHub on nil or error
 // is the default elsewhere, here an error is returned to the caller.
 func (s *Service) chooseSource(ctx context.Context) (source, error) {
@@ -140,7 +149,7 @@ func (s *Service) chooseSource(ctx context.Context) (source, error) {
 	}
 	switch cfg.Source {
 	case SourceFolder:
-		return &folderSource{base: s.folderBase(cfg.Folder)}, nil
+		return &folderSource{base: s.folderBase()}, nil
 	case SourceHTTPS:
 		return newHTTPSSource(s, cfg.URL)
 	default:
@@ -148,29 +157,20 @@ func (s *Service) chooseSource(ctx context.Context) (source, error) {
 	}
 }
 
-// folderBase is the folder a folder import reads from: the admin's choice
-// when it stays inside the allowed base, else NEODESK_COMPANION_RELEASE_DIR,
-// else <DataDir>/companion-import.
-func (s *Service) folderBase(custom string) string {
+// folderBase is the folder a folder import reads from: NEODESK_COMPANION_RELEASE_DIR,
+// else <DataDir>/companion-import. The page offers no path of its own.
+func (s *Service) folderBase() string {
 	base := strings.TrimSpace(s.opts.FolderDir)
 	if base == "" {
 		base = filepath.Join(s.opts.DataDir, defaultImportDir)
 	}
-	base = filepath.Clean(base)
-	if custom = strings.TrimSpace(custom); custom != "" {
-		c := filepath.Clean(custom)
-		if rel, err := filepath.Rel(base, c); err == nil && rel != ".." &&
-			!strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel) {
-			return c
-		}
-	}
-	return base
+	return filepath.Clean(base)
 }
 
 // FolderPath is the absolute folder a folder import reads from, for the
 // source page to tell an admin where to drop releases.
-func (s *Service) FolderPath(custom string) string {
-	base := s.folderBase(custom)
+func (s *Service) FolderPath() string {
+	base := s.folderBase()
 	if abs, err := filepath.Abs(base); err == nil {
 		return abs
 	}
@@ -183,7 +183,7 @@ func (s *Service) makeImportDir() {
 	if s.opts.DataDir == "" && strings.TrimSpace(s.opts.FolderDir) == "" {
 		return
 	}
-	_ = os.MkdirAll(s.folderBase(""), 0o750)
+	_ = os.MkdirAll(s.folderBase(), 0o750)
 }
 
 // Available lists the releases the configured source offers, newest first,
@@ -216,6 +216,8 @@ func sortAvailable(list []Available) {
 // --- GitHub ---
 
 type githubSource struct{ s *Service }
+
+func (g *githubSource) requiresVersion() bool { return false }
 
 func (g *githubSource) list(ctx context.Context) ([]Available, error) {
 	res, err := g.s.get(ctx, "https://api.github.com/repos/"+g.s.repo()+"/releases?per_page=30", "", 0)
@@ -309,6 +311,8 @@ func (f *githubFiles) file(ctx context.Context, name string) ([]byte, error) {
 
 type folderSource struct{ base string }
 
+func (f *folderSource) requiresVersion() bool { return true }
+
 type folderRelease struct {
 	tag, version, dir string
 }
@@ -353,7 +357,7 @@ func (f *folderSource) releases() ([]folderRelease, error) {
 		if os.IsNotExist(err) {
 			return []folderRelease{}, nil
 		}
-		return nil, err
+		return nil, errFolderUnreadable
 	}
 	out := []folderRelease{}
 	for _, entry := range entries {
@@ -431,6 +435,8 @@ type httpsSource struct {
 	guard *integrations.Guard
 }
 
+func (h *httpsSource) requiresVersion() bool { return true }
+
 func newHTTPSSource(s *Service, raw string) (*httpsSource, error) {
 	guard := s.opts.Guard
 	if guard == nil {
@@ -462,7 +468,7 @@ type mirrorRelease struct {
 // resolve reads the mirror's layout: index.json when present, else the
 // single release at the base's manifest.json.
 func (h *httpsSource) resolve(ctx context.Context) ([]mirrorRelease, error) {
-	body, err := h.fetch(ctx, h.base+"/"+indexFile)
+	body, err := h.fetch(ctx, h.base+"/"+indexFile, maxMetaBytes)
 	if err == nil {
 		var entries []struct {
 			Tag     string `json:"tag"`
@@ -491,7 +497,7 @@ func (h *httpsSource) resolve(ctx context.Context) ([]mirrorRelease, error) {
 		return nil, err
 	}
 	// No index: the single release at the top.
-	manifestBody, err := h.fetch(ctx, h.base+"/"+ManifestFile)
+	manifestBody, err := h.fetch(ctx, h.base+"/"+ManifestFile, maxMetaBytes)
 	if err != nil {
 		if errors.Is(err, errFileMissing) {
 			return []mirrorRelease{}, nil
@@ -539,9 +545,10 @@ func (h *httpsSource) open(ctx context.Context, tag string) (releaseFiles, error
 	return nil, errors.New("generic_agent_release_not_found")
 }
 
-// fetch GETs one mirror file. A 404 is errFileMissing; every other failure
-// is errMirrorUnreachable, never the upstream body.
-func (h *httpsSource) fetch(ctx context.Context, address string) ([]byte, error) {
+// fetch GETs one mirror file, reading at most limit bytes. A 404 is
+// errFileMissing; every other failure is errMirrorUnreachable, never the
+// upstream body.
+func (h *httpsSource) fetch(ctx context.Context, address string, limit int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, errMirrorUnreachable
@@ -558,11 +565,21 @@ func (h *httpsSource) fetch(ctx context.Context, address string) ([]byte, error)
 	if res.StatusCode != http.StatusOK {
 		return nil, errMirrorUnreachable
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, maxReleaseBytes+1))
-	if err != nil || int64(len(body)) > maxReleaseBytes {
+	body, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil || int64(len(body)) > limit {
 		return nil, errMirrorUnreachable
 	}
 	return body, nil
+}
+
+// metaLimit is the read cap for a named mirror file: small for the index,
+// manifest, checksums and signature, the package cap for everything else.
+func metaLimit(name string) int64 {
+	switch name {
+	case ManifestFile, SignatureFile, sumsFileName:
+		return maxMetaBytes
+	}
+	return maxReleaseBytes
 }
 
 type httpsFiles struct {
@@ -574,7 +591,7 @@ func (f *httpsFiles) file(ctx context.Context, name string) ([]byte, error) {
 	if safeName(name) == "" {
 		return nil, errFileMissing
 	}
-	return f.h.fetch(ctx, f.base+"/"+name)
+	return f.h.fetch(ctx, f.base+"/"+name, metaLimit(name))
 }
 
 func listFailed(status int) error {
@@ -596,8 +613,12 @@ func MirrorURLHost(raw string) string {
 }
 
 // CheckMirrorURL validates an HTTPS mirror address an admin typed: a full
-// https URL whose host the outgoing-address guard allows.
+// https URL, with no user name or password (it would sit readable in the
+// database and its backups), whose host the outgoing-address guard allows.
 func CheckMirrorURL(raw string) error {
+	if u, err := url.Parse(strings.TrimSpace(raw)); err == nil && u.User != nil {
+		return errors.New("Leave the user name and password out of the mirror address; it would be stored on the server. Use a mirror that needs none.")
+	}
 	u, err := integrations.DefaultGuard.CheckURL(raw)
 	if err != nil {
 		return err

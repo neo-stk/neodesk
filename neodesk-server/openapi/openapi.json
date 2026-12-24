@@ -8018,10 +8018,6 @@
             "https"
            ]
           },
-          "folder": {
-           "type": "string",
-           "description": "The admin's chosen import folder, if any"
-          },
           "path": {
            "type": "string",
            "description": "The folder's effective absolute path to copy releases into"
@@ -8033,6 +8029,10 @@
           "url_host": {
            "type": "string",
            "description": "The mirror's host; the full URL is never returned"
+          },
+          "own_key": {
+           "type": "boolean",
+           "description": "The server signs with its own key; generic Companions still update from the official GitHub releases, so this source applies only to the server's own-key releases"
           }
          },
          "required": [
@@ -8077,10 +8077,6 @@
            "folder",
            "https"
           ]
-         },
-         "folder": {
-          "type": "string",
-          "description": "A custom import folder, honoured when it stays within the allowed base"
          },
          "url": {
           "type": "string",
