@@ -2067,9 +2067,9 @@
     "logo_image_too_large": "图片过大。最大允许 {size}。",
     "logo_image_upload": "上传图片",
     "logo_image_url": "图片路径 / URL",
-    "logo_image_url_hint": "上传文件时自动填充，或手动输入 URL / 路径。",
+    "logo_image_url_hint": "上传文件时自动填写。也可以输入此服务器上以 / 开头的地址，例如 /uploads/logo.png。",
     "logo_svg_code": "SVG 代码",
-    "logo_svg_hint": "在此粘贴您的 SVG 标记。支持包含路径和样式的完整 <svg> 元素。",
+    "logo_svg_hint": "粘贴 .svg 文件的代码。不允许包含脚本、指向其他地址的链接和嵌入的图片。",
     "logo_text": "标志文字",
     "logo_text_accent": "强调文字",
     "logo_text_accent_hint": "标志下方的文字（例如产品名称或标语）",
@@ -7713,7 +7713,6 @@
   },
   "recordings": {
     "add_rule": "添加或更改规则",
-    "add_rule_help": "同一组织、组或设备的规则会替换现有规则。保留期限针对整个服务器和组织设置。",
     "cant_play": "无法加载此录制。",
     "cant_start": "此会话必须录制，但录制无法开始。",
     "cap": "大小上限",
@@ -7825,8 +7824,8 @@
     "rule_saved": "规则已保存。它适用于从现在开始的会话。",
     "rule_scope": "对象",
     "rules_default": "无规则时：{mode}，保留 {days} 天。",
-    "rules_desc": "关闭：不录制任何会话。按需：连接的人可以录制。始终：录制每个会话，录制无法开始时会话不会开始。设备遵循自己的规则，否则遵循其组中最严格的规则，否则遵循其组织的规则，否则遵循整个服务器的规则。",
-    "rules_effect": "适用于从现在开始的会话。组织策略或计算机上关闭“允许录制会话”时仍以其为准。",
+    "rules_desc": "按需：连接的人可以录制。始终：录制每个会话，录制无法开始时会话不会开始。",
+    "rules_effect": "适用于从现在开始的会话。",
     "rules_list": "规则",
     "rules_title": "录制对象",
     "s3_access_key": "访问密钥",
@@ -7874,10 +7873,11 @@
     "watch": "观看录制",
     "watermark": "水印",
     "watermark_guest": "访客",
-    "watermark_help": "水印开启：浏览器中的 NeoDesk Viewer 会在画面上和录像中显示连接者的名称、时间和设备 ID，且无法隐藏。设备遵循自己的规则，否则遵循其分组（开启优先），否则遵循其组织，否则遵循整个服务器。没有规则时为关闭。",
+    "watermark_help": "开启水印后，浏览器中的 NeoDesk Viewer 会在画面上显示连接者的名称、时间和设备 ID。",
     "watermark_inherit": "水印沿用上级规则",
     "watermark_off": "水印关闭",
-    "watermark_on": "水印开启"
+    "watermark_on": "水印开启",
+    "rules_docs": "录制规则如何生效"
   },
   "registrations": {
     "allow_again": "重新允许",
@@ -9493,7 +9493,7 @@
       "font_upload_effect": "选择文件后，字体会立即存储在服务器上。在上方选择即可使用。",
       "font_use_default": "使用系统字体",
       "identity": "名称与标志",
-      "image_url_help": "上传或选择图片时自动填写。也可以输入此服务器上以 / 开头的地址，例如 /uploads/wallpaper.jpg。其他网站的图片无法加载。",
+      "image_url_help": "上传或选择图片时自动填写。也可以输入此服务器上以 / 开头的地址，例如 /uploads/wallpaper.jpg。",
       "import_effect": "导入会立即为所有人替换当前外观。",
       "library_delete_confirm": "{name} 将从此服务器删除，无法撤销。",
       "library_delete_title": "要删除这张图片吗？",
@@ -9660,7 +9660,7 @@
       "warning_plain": "此备份包含机密。请妥善保管，切勿分享。"
     },
     "brand": {
-      "accent_help": "控制台、邮件、NeoDesk Desktop 和 NeoDesk Companion 中的按钮、链接和突出显示。留空则使用 NeoDesk 的颜色。更多颜色在“外观”标签页中。",
+      "accent_help": "控制台、邮件、NeoDesk Desktop 和 NeoDesk Companion 中的按钮、链接和突出显示。留空则使用 NeoDesk 的颜色。",
       "client_accent_differs": "在此保存强调色之前，NeoDesk Desktop 和 NeoDesk Companion 仍会使用 {color}。",
       "client_name_differs": "在此保存名称之前，NeoDesk Desktop 和 NeoDesk Companion 仍会显示“{name}”。",
       "client_preview": "客户端应用预览",
@@ -9943,7 +9943,7 @@
     "inactive_days": "未登录天数",
     "inactive_days_hint": "{min} 到 {max} 天。",
     "inactive_days_invalid": "请输入 {min} 到 {max} 之间的整数天数。",
-    "inactive_hint": "在下方天数内未登录的账户会被停用。当事人会在 {notice} 天前收到邮件。在“编辑用户”中设为保留的账户、未使用的邀请、Pro 账户以及最后一位超级管理员不受影响。",
+    "inactive_hint": "在下方天数内未登录的账户会被停用。当事人会在 {notice} 天前收到邮件。",
     "inactive_label": "停用不登录的账户",
     "joining": {
       "approval_title": "批准设备",
@@ -10190,7 +10190,7 @@
       "updates_desc": "检查是否有更新的 NeoDesk 版本并安装。"
     },
     "passkey_roles": "必须使用通行密钥的角色",
-    "passkey_roles_hint": "这些角色的账户须使用钓鱼网站无法利用的通行密钥或安全密钥登录，验证器应用的验证码对其不再有效。尚未拥有的账户会在下次登录时添加一个。单点登录账户遵循提供方的规则。",
+    "passkey_roles_hint": "这些账户使用通行密钥或安全密钥登录，验证器应用的验证码不再有效。尚未拥有的账户会在下次登录时添加一个。",
     "passkey_roles_invalid": "请从列表中选择角色。",
     "passkey_roles_none": "无",
     "passkey_signin": "仅用通行密钥登录",
@@ -10403,7 +10403,7 @@
       "recovery_renewed": "新的恢复代码。旧代码已失效。",
       "recovery_saved": "我已保存这些代码",
       "require_2fa": "要求两步登录",
-      "require_2fa_hint": "没有两步登录的本地账户会在下次用密码登录后立即设置，在此之前不能做其他操作；NeoDesk Desktop 和 API 在设置完成前会拒绝它。目录和单点登录账户交由其提供方管理。",
+      "require_2fa_hint": "没有两步登录的本地账户会在下次用密码登录后立即设置，在此之前不能做其他操作。",
       "sessions_any": "一个账户可同时在任意数量的浏览器和设备上登录。",
       "sessions_up_to": "一个账户最多可同时在 {max} 个浏览器和设备上登录。",
       "single_session": "每个账户一个会话",
@@ -10560,7 +10560,8 @@
       "tools_missing": "未安装",
       "tools_ready": "可在此构建",
       "tools_system": "已安装在服务器上"
-    }
+    },
+    "inactive_docs": "不受影响的账户"
   },
   "settings_ui": {
     "changed": "已更改，未保存",

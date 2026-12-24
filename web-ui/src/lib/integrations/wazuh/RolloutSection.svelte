@@ -364,7 +364,7 @@
 				</div>
 			{:else}
 				<div class="buttons">
-					<Button onclick={dryRun} busy={planning}>{t('wazuh_rollout.dry_run')}</Button>
+					<Button flush onclick={dryRun} busy={planning}>{t('wazuh_rollout.dry_run')}</Button>
 				</div>
 			{/if}
 		</form>

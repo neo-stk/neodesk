@@ -2073,9 +2073,9 @@
     "logo_image_too_large": "Billedet er for stort. Den største størrelse er {size}.",
     "logo_image_upload": "Upload billede",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Udfyldes, når du uploader en fil. Du kan også angive en adresse på denne server, der starter med /, for eksempel /uploads/logo.png.",
     "logo_svg_code": "SVG-kode",
-    "logo_svg_hint": "Indsæt din SVG-markering her. Understøtter fulde <svg>-elementer med stier og stilarter.",
+    "logo_svg_hint": "Indsæt koden fra en .svg-fil. Scripts, links til andre adresser og indlejrede billeder er ikke tilladt.",
     "logo_text": "Logotekst",
     "logo_text_accent": "Accenttekst",
     "logo_text_accent_hint": "Sekundær tekst under logoet (f.eks. produktnavn eller tagline)",
@@ -7719,7 +7719,6 @@
   },
   "recordings": {
     "add_rule": "Tilføj eller ændr en regel",
-    "add_rule_help": "En regel for samme organisation, gruppe eller enhed erstatter den eksisterende. Opbevaringen sættes for hele serveren og for organisationer.",
     "cant_play": "Optagelsen kunne ikke indlæses.",
     "cant_start": "Sessionen skal optages, og optagelsen kan ikke starte.",
     "cap": "Størrelsesgrænse",
@@ -7831,8 +7830,8 @@
     "rule_saved": "Reglen er gemt. Den gælder for sessioner, der starter fra nu.",
     "rule_scope": "For",
     "rules_default": "Uden regel: {mode}, gemmes {days} dage.",
-    "rules_desc": "Fra: ingen session optages. Efter ønske: den, der forbinder, må optage. Altid: hver session optages, og en session starter ikke, hvis optagelsen ikke kan starte. En enhed følger sin egen regel, ellers den strengeste regel i sine grupper, ellers sin organisation, ellers hele serveren.",
-    "rules_effect": "Gælder for sessioner, der starter fra nu. »Tillad optagelse af session« slået fra i organisationens politik eller på computeren vinder stadig.",
+    "rules_desc": "Efter ønske: den, der forbinder, må optage. Altid: hver session optages, og en session starter ikke, hvis optagelsen ikke kan starte.",
+    "rules_effect": "Gælder for sessioner, der starter fra nu.",
     "rules_list": "Regler",
     "rules_title": "Hvem der optages",
     "s3_access_key": "Adgangsnøgle",
@@ -7880,10 +7879,11 @@
     "watch": "Se optagelse",
     "watermark": "Vandmærke",
     "watermark_guest": "Gæst",
-    "watermark_help": "Vandmærke til: NeoDesk Viewer i browseren viser navnet på den tilsluttede person, klokkeslættet og enheds-ID'et over billedet og i optagelserne, og det kan ikke skjules. En enhed følger sin egen regel, ellers sine grupper (til vinder), ellers sin organisation, ellers hele serveren. Uden en regel er det fra.",
+    "watermark_help": "Med vandmærket slået til viser NeoDesk Viewer i browseren personens navn, klokkeslættet og enheds-ID'et over billedet.",
     "watermark_inherit": "Vandmærke fra den bredere regel",
     "watermark_off": "Vandmærke fra",
-    "watermark_on": "Vandmærke til"
+    "watermark_on": "Vandmærke til",
+    "rules_docs": "Sådan virker optagelsesregler"
   },
   "registrations": {
     "allow_again": "Tillad igen",
@@ -9499,7 +9499,7 @@
       "font_upload_effect": "Skrifttypen gemmes på serveren, så snart du vælger filen. Vælg den ovenfor for at bruge den.",
       "font_use_default": "Brug systemskrifttype",
       "identity": "Navn og logo",
-      "image_url_help": "Udfyldes, når du uploader eller vælger et billede. Du kan også angive en adresse på denne server, der starter med /, for eksempel /uploads/wallpaper.jpg. Billeder fra andre websteder indlæses ikke.",
+      "image_url_help": "Udfyldes, når du uploader eller vælger et billede. Du kan også angive en adresse på denne server, der starter med /, for eksempel /uploads/wallpaper.jpg.",
       "import_effect": "Import erstatter det nuværende udseende for alle med det samme.",
       "library_delete_confirm": "{name} slettes fra denne server. Det kan ikke fortrydes.",
       "library_delete_title": "Slet dette billede?",
@@ -9666,7 +9666,7 @@
       "warning_plain": "Denne backup indeholder hemmeligheder. Opbevar den sikkert, og del den aldrig."
     },
     "brand": {
-      "accent_help": "Knapper, links og fremhævninger i konsollen, mailene og NeoDesk Desktop og NeoDesk Companion. Tom bruger NeoDesks farver. Flere farver findes under fanen Udseende.",
+      "accent_help": "Knapper, links og fremhævninger i konsollen, mailene og NeoDesk Desktop og NeoDesk Companion. Tom bruger NeoDesks farver.",
       "client_accent_differs": "NeoDesk Desktop og NeoDesk Companion bruger stadig {color}, indtil du gemmer en accentfarve her.",
       "client_name_differs": "NeoDesk Desktop og NeoDesk Companion viser stadig \"{name}\", indtil du gemmer et navn her.",
       "client_preview": "Forhåndsvisning af klientappen",
@@ -9949,7 +9949,7 @@
     "inactive_days": "Dage uden login",
     "inactive_days_hint": "Fra {min} til {max} dage.",
     "inactive_days_invalid": "Angiv et helt antal dage fra {min} til {max}.",
-    "inactive_hint": "En konto, der ikke har logget ind i det antal dage, der står nedenfor, deaktiveres. Personen får en e-mail {notice} dage før. Konti, der er bevaret under Rediger bruger, åbne invitationer, pro-konti og den sidste superadministrator berøres ikke.",
+    "inactive_hint": "En konto, der ikke har logget ind i det antal dage, der står nedenfor, deaktiveres. Personen får en e-mail {notice} dage før.",
     "inactive_label": "Deaktiver konti, der ikke logger ind",
     "joining": {
       "approval_title": "Godkendelse af en enhed",
@@ -10196,7 +10196,7 @@
       "updates_desc": "Søg efter en nyere version af NeoDesk, og installer den."
     },
     "passkey_roles": "Roller, der skal bruge adgangsnøgle",
-    "passkey_roles_hint": "Konti med disse roller logger ind med en adgangsnøgle eller sikkerhedsnøgle, som phishingsider ikke kan bruge; koden fra godkendelsesappen tæller ikke længere for dem. Uden en tilføjer de en ved næste login. Single sign-on-konti følger udbyderens regler.",
+    "passkey_roles_hint": "Disse konti logger ind med en adgangsnøgle eller sikkerhedsnøgle; koden fra godkendelsesappen tæller ikke længere. Uden en tilføjer de en ved næste login.",
     "passkey_roles_invalid": "Vælg roller fra listen.",
     "passkey_roles_none": "Ingen",
     "passkey_signin": "Log ind kun med adgangsnøgle",
@@ -10409,7 +10409,7 @@
       "recovery_renewed": "Nye gendannelseskoder. De gamle virker ikke længere.",
       "recovery_saved": "Jeg har gemt koderne",
       "require_2fa": "Kræv totrinslogin",
-      "require_2fa_hint": "En lokal konto uden totrinslogin opsætter det lige efter næste login med adgangskode og kan ikke andet indtil da; NeoDesk Desktop og API'et afviser den, indtil det er gjort. Katalog- og single sign-on-konti overlades til deres udbyder.",
+      "require_2fa_hint": "En lokal konto uden totrinslogin opsætter det lige efter næste login med adgangskode og kan ikke andet indtil da.",
       "sessions_any": "En konto kan være logget ind på et vilkårligt antal browsere og enheder på én gang.",
       "sessions_up_to": "En konto kan være logget ind på op til {max} browsere og enheder på én gang.",
       "single_session": "Én session pr. konto",
@@ -10566,7 +10566,8 @@
       "tools_missing": "Ikke installeret",
       "tools_ready": "Kan bygges her",
       "tools_system": "Installeret på serveren"
-    }
+    },
+    "inactive_docs": "Konti, der ikke berøres"
   },
   "settings_ui": {
     "changed": "Ændret, ikke gemt",

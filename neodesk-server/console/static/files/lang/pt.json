@@ -2067,9 +2067,9 @@
     "logo_image_too_large": "A imagem é demasiado grande. Tamanho máximo: {size}.",
     "logo_image_upload": "Carregar imagem",
     "logo_image_url": "Dados / URL da imagem",
-    "logo_image_url_hint": "Preenchido automaticamente ao carregar ou cole um URL manualmente.",
+    "logo_image_url_hint": "Preenchido quando carrega um ficheiro. Também pode introduzir um endereço neste servidor que comece por /, por exemplo /uploads/logo.png.",
     "logo_svg_code": "Código SVG",
-    "logo_svg_hint": "Cole o seu markup SVG aqui. Suporta elementos <svg> completos com caminhos e estilos.",
+    "logo_svg_hint": "Cole o código de um ficheiro .svg. Não são permitidos scripts, ligações para outros endereços nem imagens incorporadas.",
     "logo_text": "Texto do logótipo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Texto secundário abaixo do logotipo (por exemplo, nome do produto ou slogan)",
@@ -7713,7 +7713,6 @@
   },
   "recordings": {
     "add_rule": "Adicionar ou alterar uma regra",
-    "add_rule_help": "Uma regra para a mesma organização, grupo ou dispositivo substitui a que existe. A retenção vale para o servidor inteiro e para organizações.",
     "cant_play": "Não foi possível carregar esta gravação.",
     "cant_start": "A sessão precisa ser gravada e a gravação não pode começar.",
     "cap": "Limite de tamanho",
@@ -7825,8 +7824,8 @@
     "rule_saved": "A regra foi salva. Ela vale para sessões que começarem a partir de agora.",
     "rule_scope": "Para",
     "rules_default": "Sem regra: {mode}, guardada por {days} dias.",
-    "rules_desc": "Desligada: nenhuma sessão é gravada. Sob pedido: quem se conecta pode gravar. Sempre: toda sessão é gravada, e uma sessão não começa se a gravação não puder começar. Um dispositivo segue a própria regra, senão a mais rígida dos seus grupos, senão a da sua organização, senão a do servidor inteiro.",
-    "rules_effect": "Vale para sessões que começarem a partir de agora. \"Permitir gravação da sessão\" desligado na política da organização ou no computador continua prevalecendo.",
+    "rules_desc": "Sob pedido: quem se conecta pode gravar. Sempre: toda sessão é gravada, e uma sessão não começa se a gravação não puder começar.",
+    "rules_effect": "Vale para sessões que começarem a partir de agora.",
     "rules_list": "Regras",
     "rules_title": "Quem é gravado",
     "s3_access_key": "Chave de acesso",
@@ -7874,10 +7873,11 @@
     "watch": "Assistir à gravação",
     "watermark": "Marca d'água",
     "watermark_guest": "Convidado",
-    "watermark_help": "Marca d'água ativada: o NeoDesk Viewer no navegador mostra o nome da pessoa conectada, a hora e o ID do dispositivo sobre a imagem e nas gravações, e não pode ser ocultada. Um dispositivo segue a própria regra, senão a dos seus grupos (ativada vence), senão a da sua organização, senão a do servidor inteiro. Sem regra, fica desativada.",
+    "watermark_help": "Com a marca d'água ativada, o NeoDesk Viewer no navegador mostra sobre a imagem o nome da pessoa, a hora e o ID do dispositivo.",
     "watermark_inherit": "Marca d'água da regra mais ampla",
     "watermark_off": "Marca d'água desativada",
-    "watermark_on": "Marca d'água ativada"
+    "watermark_on": "Marca d'água ativada",
+    "rules_docs": "Como funcionam as regras de gravação"
   },
   "registrations": {
     "allow_again": "Permitir novamente",
@@ -9493,7 +9493,7 @@
       "font_upload_effect": "O tipo de letra é guardado no servidor assim que escolher o ficheiro. Selecione-o acima para o utilizar.",
       "font_use_default": "Utilizar o tipo de letra do sistema",
       "identity": "Nome e logótipo",
-      "image_url_help": "Preenchido quando carrega ou escolhe uma imagem. Também pode introduzir um endereço neste servidor que comece por /, por exemplo /uploads/wallpaper.jpg. Imagens de outros sites não carregam.",
+      "image_url_help": "Preenchido quando carrega ou escolhe uma imagem. Também pode introduzir um endereço neste servidor que comece por /, por exemplo /uploads/wallpaper.jpg.",
       "import_effect": "Importar substitui de imediato o aspeto atual para todos.",
       "library_delete_confirm": "{name} é eliminada deste servidor. Não é possível anular.",
       "library_delete_title": "Eliminar esta imagem?",
@@ -9660,7 +9660,7 @@
       "warning_plain": "Este backup contém segredos. Guarde-o em segurança e nunca o partilhe."
     },
     "brand": {
-      "accent_help": "Botões, ligações e destaques na consola, nos e-mails e no NeoDesk Desktop e no NeoDesk Companion. Vazio: as cores do NeoDesk. Há mais cores no separador Aparência.",
+      "accent_help": "Botões, ligações e destaques na consola, nos e-mails e no NeoDesk Desktop e no NeoDesk Companion. Vazio: as cores do NeoDesk.",
       "client_accent_differs": "O NeoDesk Desktop e o NeoDesk Companion continuam a usar {color} até guardar uma cor de destaque aqui.",
       "client_name_differs": "O NeoDesk Desktop e o NeoDesk Companion continuam a mostrar «{name}» até guardar um nome aqui.",
       "client_preview": "Pré-visualização da aplicação cliente",
@@ -9943,7 +9943,7 @@
     "inactive_days": "Dias sem iniciar sessão",
     "inactive_days_hint": "De {min} a {max} dias.",
     "inactive_days_invalid": "Introduza um número inteiro de dias de {min} a {max}.",
-    "inactive_hint": "Uma conta que não inicia sessão há o número de dias abaixo é desativada. A pessoa recebe um email {notice} dias antes. As contas mantidas em Editar utilizador, os convites em aberto, as contas pro e o último Superadministrador não são afetados.",
+    "inactive_hint": "Uma conta que não inicia sessão há o número de dias abaixo é desativada. A pessoa recebe um email {notice} dias antes.",
     "inactive_label": "Desativar as contas que não iniciam sessão",
     "joining": {
       "approval_title": "Aprovar um dispositivo",
@@ -10190,7 +10190,7 @@
       "updates_desc": "Procurar uma versão mais recente do NeoDesk e instalá-la."
     },
     "passkey_roles": "Funções que têm de usar chave de acesso",
-    "passkey_roles_hint": "As contas destas funções iniciam sessão com chave de acesso ou de segurança, que os sites de phishing não conseguem usar; o código da app de autenticação deixa de contar para elas. Quem não tiver adiciona uma no próximo início de sessão. As contas de início de sessão único seguem as regras do fornecedor.",
+    "passkey_roles_hint": "Estas contas iniciam sessão com chave de acesso ou de segurança; o código da app de autenticação deixa de contar. Quem não tiver adiciona uma no próximo início de sessão.",
     "passkey_roles_invalid": "Escolhe funções da lista.",
     "passkey_roles_none": "Nenhuma",
     "passkey_signin": "Iniciar sessão só com chave de acesso",
@@ -10403,7 +10403,7 @@
       "recovery_renewed": "Novos códigos de recuperação. Os antigos já não funcionam.",
       "recovery_saved": "Guardei os códigos",
       "require_2fa": "Exigir o login em duas etapas",
-      "require_2fa_hint": "Uma conta local sem login em duas etapas configura-o logo após o próximo login com senha e não pode fazer mais nada até lá; o NeoDesk Desktop e a API recusam-na até lá. As contas do diretório e de login único ficam a cargo do seu provedor.",
+      "require_2fa_hint": "Uma conta local sem login em duas etapas configura-o logo após o próximo login com senha e não pode fazer mais nada até lá.",
       "sessions_any": "Uma conta pode ter sessão iniciada em qualquer número de navegadores e dispositivos ao mesmo tempo.",
       "sessions_up_to": "Uma conta pode ter sessão iniciada em até {max} navegadores e dispositivos ao mesmo tempo.",
       "single_session": "Uma sessão por conta",
@@ -10560,7 +10560,8 @@
       "tools_missing": "Não instaladas",
       "tools_ready": "Pode ser compilado aqui",
       "tools_system": "Instaladas no servidor"
-    }
+    },
+    "inactive_docs": "Contas não afetadas"
   },
   "settings_ui": {
     "changed": "Alterado, não guardado",

@@ -2073,9 +2073,9 @@
     "logo_image_too_large": "A kép túl nagy. A maximális méret {size}.",
     "logo_image_upload": "Kép feltöltése",
     "logo_image_url": "Image Data / URL",
-    "logo_image_url_hint": "Auto-filled when you upload a file, or paste a URL manually.",
+    "logo_image_url_hint": "Kitöltődik, amikor fájlt tölt fel. Megadhat egy / jellel kezdődő címet is ezen a szerveren, például /uploads/logo.png.",
     "logo_svg_code": "SVG kód",
-    "logo_svg_hint": "Illessze be ide az SVG-jelölést. Támogatja a teljes <svg> elemeket elérési utakkal és stílusokkal.",
+    "logo_svg_hint": "Illessze be egy .svg fájl kódját. Szkriptek, más címekre mutató hivatkozások és beágyazott képek nem engedélyezettek.",
     "logo_text": "Logó szöveg",
     "logo_text_accent": "Kiegészítő szöveg",
     "logo_text_accent_hint": "Másodlagos szöveg a logó alatt (pl. terméknév vagy szlogen)",
@@ -7719,7 +7719,6 @@
   },
   "recordings": {
     "add_rule": "Szabály hozzáadása vagy módosítása",
-    "add_rule_help": "Ugyanarra a szervezetre, csoportra vagy eszközre vonatkozó szabály felülírja a meglévőt. A megőrzés az egész szerverre és a szervezetekre állítható.",
     "cant_play": "A felvételt nem sikerült betölteni.",
     "cant_start": "A munkamenetet rögzíteni kell, és a rögzítés nem tud elindulni.",
     "cap": "Méretkorlát",
@@ -7831,8 +7830,8 @@
     "rule_saved": "A szabály mentve. A mostantól induló munkamenetekre vonatkozik.",
     "rule_scope": "Kire",
     "rules_default": "Szabály nélkül: {mode}, {days} napig megőrizve.",
-    "rules_desc": "Ki: egy munkamenet sem kerül rögzítésre. Kérésre: aki csatlakozik, rögzíthet. Mindig: minden munkamenet rögzítésre kerül, és egy munkamenet nem indul el, ha a rögzítése nem tud elindulni. Egy eszköz a saját szabályát követi, különben csoportjai legszigorúbb szabályát, különben a szervezetéét, különben az egész szerverét.",
-    "rules_effect": "A mostantól induló munkamenetekre vonatkozik. A szervezet házirendjében vagy a számítógépen kikapcsolt „Munkamenet rögzítésének engedélyezése” továbbra is elsőbbséget élvez.",
+    "rules_desc": "Kérésre: aki csatlakozik, rögzíthet. Mindig: minden munkamenet rögzítésre kerül, és egy munkamenet nem indul el, ha a rögzítése nem tud elindulni.",
+    "rules_effect": "A mostantól induló munkamenetekre vonatkozik.",
     "rules_list": "Szabályok",
     "rules_title": "Kit rögzítünk",
     "s3_access_key": "Hozzáférési kulcs",
@@ -7880,10 +7879,11 @@
     "watch": "Felvétel megtekintése",
     "watermark": "Vízjel",
     "watermark_guest": "Vendég",
-    "watermark_help": "Vízjel be: a böngészőben futó NeoDesk Viewer a kapcsolódó személy nevét, az időt és az eszközazonosítót a kép fölött és a felvételeiben is mutatja, és nem lehet elrejteni. Egy eszköz a saját szabályát követi, különben a csoportjaiét (a be nyer), különben a szervezetéét, különben az egész szerverét. Szabály nélkül ki van kapcsolva.",
+    "watermark_help": "Bekapcsolt vízjellel a böngészőben futó NeoDesk Viewer a kép fölött mutatja a kapcsolódó személy nevét, az időt és az eszközazonosítót.",
     "watermark_inherit": "Vízjel a tágabb szabályból",
     "watermark_off": "Vízjel ki",
-    "watermark_on": "Vízjel be"
+    "watermark_on": "Vízjel be",
+    "rules_docs": "Így működnek a rögzítési szabályok"
   },
   "registrations": {
     "allow_again": "Újbóli engedélyezés",
@@ -9499,7 +9499,7 @@
       "font_upload_effect": "A betűtípus a fájl kiválasztásakor azonnal a szerverre kerül. A használatához válassza ki fent.",
       "font_use_default": "Rendszerbetűtípus használata",
       "identity": "Név és logó",
-      "image_url_help": "Kitöltődik, amikor képet tölt fel vagy választ. Megadhat egy / jellel kezdődő címet is ezen a szerveren, például /uploads/wallpaper.jpg. Más webhelyekről származó képek nem töltődnek be.",
+      "image_url_help": "Kitöltődik, amikor képet tölt fel vagy választ. Megadhat egy / jellel kezdődő címet is ezen a szerveren, például /uploads/wallpaper.jpg.",
       "import_effect": "Az importálás azonnal mindenkinél lecseréli a jelenlegi megjelenést.",
       "library_delete_confirm": "A(z) {name} törlődik erről a szerverről. Ez nem vonható vissza.",
       "library_delete_title": "Törli ezt a képet?",
@@ -9666,7 +9666,7 @@
       "warning_plain": "Ez a biztonsági mentés titkokat tartalmaz. Tárolja biztonságosan, és soha ne ossza meg."
     },
     "brand": {
-      "accent_help": "Gombok, hivatkozások és kiemelések a konzolon, a levelekben és a NeoDesk Desktop és a NeoDesk Companion alkalmazásban. Üresen: a NeoDesk színei. További színek a Megjelenés lapon vannak.",
+      "accent_help": "Gombok, hivatkozások és kiemelések a konzolon, a levelekben és a NeoDesk Desktop és a NeoDesk Companion alkalmazásban. Üresen: a NeoDesk színei.",
       "client_accent_differs": "A NeoDesk Desktop és a NeoDesk Companion továbbra is a(z) {color} színt használja, amíg itt nem ment egy kiemelőszínt.",
       "client_name_differs": "A NeoDesk Desktop és a NeoDesk Companion továbbra is a(z) „{name}” nevet mutatja, amíg itt nem ment egy nevet.",
       "client_preview": "Kliensalkalmazás előnézete",
@@ -9949,7 +9949,7 @@
     "inactive_days": "Napok bejelentkezés nélkül",
     "inactive_days_hint": "{min} és {max} nap között.",
     "inactive_days_invalid": "Adjon meg egy egész számot napokban {min} és {max} között.",
-    "inactive_hint": "Az a fiók, amely az alább megadott napok óta nem jelentkezett be, letiltásra kerül. A felhasználó {notice} nappal előtte e-mailt kap. A Felhasználó szerkesztése alatt megtartott fiókok, a nyitott meghívók, a pro fiókok és az utolsó szuperadmin érintetlen marad.",
+    "inactive_hint": "Az a fiók, amely az alább megadott napok óta nem jelentkezett be, letiltásra kerül. A felhasználó {notice} nappal előtte e-mailt kap.",
     "inactive_label": "Be nem jelentkező fiókok letiltása",
     "joining": {
       "approval_title": "Eszköz jóváhagyása",
@@ -10196,7 +10196,7 @@
       "updates_desc": "Újabb NeoDesk-verzió keresése és telepítése."
     },
     "passkey_roles": "Szerepkörök, amelyeknek jelkulcsot kell használniuk",
-    "passkey_roles_hint": "E szerepkörök fiókjai jelkulccsal vagy biztonsági kulccsal jelentkeznek be, amelyet az adathalász oldalak nem tudnak használni; a hitelesítő alkalmazás kódja már nem számít náluk. Akinek nincs, a következő bejelentkezéskor hozzáad egyet. Az egyszeri bejelentkezéses fiókok a szolgáltató szabályait követik.",
+    "passkey_roles_hint": "Ezek a fiókok jelkulccsal vagy biztonsági kulccsal jelentkeznek be; a hitelesítő alkalmazás kódja már nem számít. Akinek nincs, a következő bejelentkezéskor hozzáad egyet.",
     "passkey_roles_invalid": "Válassz szerepköröket a listából.",
     "passkey_roles_none": "Nincs",
     "passkey_signin": "Bejelentkezés csak jelkulccsal",
@@ -10409,7 +10409,7 @@
       "recovery_renewed": "Új helyreállítási kódok. A régiek már nem működnek.",
       "recovery_saved": "Elmentettem a kódokat",
       "require_2fa": "Kétlépcsős bejelentkezés megkövetelése",
-      "require_2fa_hint": "A kétlépcsős bejelentkezés nélküli helyi fiók a következő jelszavas bejelentkezése után azonnal beállítja azt, és addig mást nem tehet; a NeoDesk Desktop és az API addig elutasítja. A címtár- és egyszeri bejelentkezéses fiókokat a szolgáltatójuk kezeli.",
+      "require_2fa_hint": "A kétlépcsős bejelentkezés nélküli helyi fiók a következő jelszavas bejelentkezése után azonnal beállítja azt, és addig mást nem tehet.",
       "sessions_any": "Egy fiók egyszerre tetszőleges számú böngészőn és eszközön lehet bejelentkezve.",
       "sessions_up_to": "Egy fiók egyszerre legfeljebb {max} böngészőn és eszközön lehet bejelentkezve.",
       "single_session": "Fiókonként egy munkamenet",
@@ -10566,7 +10566,8 @@
       "tools_missing": "Nincs telepítve",
       "tools_ready": "Itt lefordítható",
       "tools_system": "A szerverre telepítve"
-    }
+    },
+    "inactive_docs": "Kivételt képező fiókok"
   },
   "settings_ui": {
     "changed": "Módosítva, nincs mentve",

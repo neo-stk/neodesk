@@ -105,11 +105,13 @@ func (r Reader) unit(name string, v float64, maxFraction int) string {
 // Duration is elapsed or remaining time as its largest unit and the next
 // one when that isn't zero, in short unit names joined by a space:
 // "2 hr 5 min", "3 days 4 hr" (en), "2 Std. 5 Min." (de). It counts whole
-// seconds; under a second is "0 sec". Negative durations give "".
+// seconds; under a second is "0 sec". The words are in the console
+// language, whatever the Formats locale. Negative durations give "".
 func (r Reader) Duration(d time.Duration) string {
 	if d < 0 {
 		return ""
 	}
+	words := Reader{loc: r.words}
 	s := int64(d.Round(time.Second) / time.Second)
 	parts := []struct {
 		unit string
@@ -124,13 +126,13 @@ func (r Reader) Duration(d time.Duration) string {
 		if p.n == 0 {
 			continue
 		}
-		text := r.unit(p.unit, float64(p.n), 0)
+		text := words.unit(p.unit, float64(p.n), 0)
 		if i+1 < len(parts) && parts[i+1].n != 0 {
-			text += " " + r.unit(parts[i+1].unit, float64(parts[i+1].n), 0)
+			text += " " + words.unit(parts[i+1].unit, float64(parts[i+1].n), 0)
 		}
 		return text
 	}
-	return r.unit("second", 0, 0)
+	return words.unit("second", 0, 0)
 }
 
 // Millis is a duration that is often under a second, such as how long a

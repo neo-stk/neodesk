@@ -416,7 +416,7 @@
 				onretry={loadError.status === 404 || loadError.status === 400 ? undefined : () => void loadAll()}
 			/>
 			{#if loadError.status === 404 || loadError.status === 400}
-				<p><Button onclick={backToList}>{t('users.page_back')}</Button></p>
+				<p><Button flush onclick={backToList}>{t('users.page_back')}</Button></p>
 			{/if}
 		{:else if !user}
 			<div class="page-head"><h1>{t('users.page_title')}</h1></div>
@@ -692,7 +692,7 @@
 									<h3>{t(g.label)}</h3>
 									<div class="action-list">
 										{#each g.actions as a (a.id)}
-											<Button class={a.cls} icon={a.icon} onclick={() => void act(a.id)}
+											<Button flush class={a.cls} icon={a.icon} onclick={() => void act(a.id)}
 												>{actionLabel(a, t, (k) => t(k))}</Button
 											>
 										{/each}

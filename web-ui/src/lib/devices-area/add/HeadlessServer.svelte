@@ -147,7 +147,9 @@
 		<CodeBlock code={joinCommand(link, userOk ? user : '', system)} />
 		<p class="hint">{tf('headless.add_link_hint', 'The link works once, for 24 hours.')}</p>
 	{:else}
-		<Button busy={making} onclick={makeLink}>{tf('headless.add_make_link', 'Make an invite link')}</Button>
+		<Button flush busy={making} onclick={makeLink}
+			>{tf('headless.add_make_link', 'Make an invite link')}</Button
+		>
 	{/if}
 	{#if problem}<Notice tone="danger">{problem}</Notice>{/if}
 

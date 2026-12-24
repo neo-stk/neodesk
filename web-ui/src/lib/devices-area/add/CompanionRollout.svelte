@@ -114,7 +114,7 @@
 		{/if}
 	{:else}
 		<div class="rollout-actions">
-			<Button onclick={() => void load()} {busy}>{t('companion.rollout_refresh')}</Button>
+			<Button flush onclick={() => void load()} {busy}>{t('companion.rollout_refresh')}</Button>
 			<Button
 				variant="primary"
 				disabled={busy || !pilot?.results.installed || !!pilot.rollback_from || pilot.tag === production?.tag}

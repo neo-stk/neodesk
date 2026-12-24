@@ -12,12 +12,12 @@
 	import { saveNeoPBXLink, type NeoPBXLink, type NeoPBXLinkInput } from '#lib/api/neopbx.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { extensionValid, linkBody, linkProblems, type LinkValues } from './link.ts';
 
@@ -132,12 +132,8 @@
 					bind:value={form.values.token}
 				/>{/snippet}
 		</Field>
-		<Checkbox
-			label={t('neopbx.enabled')}
-			hint={t('neopbx.enabled_hint')}
-			bind:checked={form.values.enabled}
-		/>
-		<Checkbox
+		<Switch label={t('neopbx.enabled')} hint={t('neopbx.enabled_hint')} bind:checked={form.values.enabled} />
+		<Switch
 			label={t('neopbx.match_email')}
 			hint={t('neopbx.match_email_hint')}
 			bind:checked={form.values.matchEmail}

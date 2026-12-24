@@ -252,6 +252,7 @@
 			<p>{t('users.import_columns')}</p>
 			<div>
 				<Button
+					flush
 					size="sm"
 					icon={ICONS.download}
 					class="import-template"

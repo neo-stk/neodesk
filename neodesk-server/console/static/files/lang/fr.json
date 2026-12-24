@@ -2067,9 +2067,9 @@
     "logo_image_too_large": "L'image est trop grande. Taille maximale : {size}.",
     "logo_image_upload": "Télécharger une image",
     "logo_image_url": "Données / URL de l'image",
-    "logo_image_url_hint": "Rempli automatiquement lors du téléchargement ou collez une URL manuellement.",
+    "logo_image_url_hint": "Rempli quand vous téléversez un fichier. Vous pouvez aussi saisir une adresse sur ce serveur qui commence par /, par exemple /uploads/logo.png.",
     "logo_svg_code": "Code SVG",
-    "logo_svg_hint": "Collez votre balisage SVG ici. Supporte les éléments <svg> complets avec chemins et styles.",
+    "logo_svg_hint": "Collez le code d'un fichier .svg. Les scripts, les liens vers d'autres adresses et les images intégrées ne sont pas autorisés.",
     "logo_text": "Texte du logo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Texte secondaire sous le logo (par ex. nom du produit ou slogan)",
@@ -7717,7 +7717,6 @@
   },
   "recordings": {
     "add_rule": "Ajouter ou modifier une règle",
-    "add_rule_help": "Une règle pour la même organisation, le même groupe ou le même appareil remplace celle qui existe. La conservation se règle pour tout le serveur et pour les organisations.",
     "cant_play": "Impossible de charger cet enregistrement.",
     "cant_start": "La session doit être enregistrée et l'enregistrement ne peut pas démarrer.",
     "cap": "Limite de taille",
@@ -7829,8 +7828,8 @@
     "rule_saved": "La règle est enregistrée. Elle s'applique aux sessions qui démarrent désormais.",
     "rule_scope": "Pour",
     "rules_default": "Sans règle : {mode}, conservé {days} jours.",
-    "rules_desc": "Désactivé : aucune session n'est enregistrée. Sur demande : la personne qui se connecte peut enregistrer. Toujours : chaque session est enregistrée, et une session ne démarre pas si son enregistrement ne peut pas démarrer. Un appareil suit sa propre règle, sinon la règle la plus stricte de ses groupes, sinon son organisation, sinon tout le serveur.",
-    "rules_effect": "S'applique aux sessions qui démarrent désormais. « Autoriser l'enregistrement de session » désactivé dans la stratégie de l'organisation ou sur l'ordinateur reste prioritaire.",
+    "rules_desc": "Sur demande : la personne qui se connecte peut enregistrer. Toujours : chaque session est enregistrée, et une session ne démarre pas si son enregistrement ne peut pas démarrer.",
+    "rules_effect": "S'applique aux sessions qui démarrent désormais.",
     "rules_list": "Règles",
     "rules_title": "Qui est enregistré",
     "s3_access_key": "Clé d'accès",
@@ -7878,10 +7877,11 @@
     "watch": "Voir l'enregistrement",
     "watermark": "Filigrane",
     "watermark_guest": "Invité",
-    "watermark_help": "Filigrane activé : NeoDesk Viewer dans le navigateur affiche le nom de la personne connectée, l'heure et l'ID de l'appareil sur l'image et dans ses enregistrements, sans possibilité de le masquer. Un appareil suit sa propre règle, sinon celle de ses groupes (activé l'emporte), sinon celle de son organisation, sinon celle de tout le serveur. Sans règle, il est désactivé.",
+    "watermark_help": "Avec le filigrane, NeoDesk Viewer dans le navigateur affiche sur l'image le nom de la personne, l'heure et l'ID de l'appareil.",
     "watermark_inherit": "Filigrane selon la règle plus large",
     "watermark_off": "Filigrane désactivé",
-    "watermark_on": "Filigrane activé"
+    "watermark_on": "Filigrane activé",
+    "rules_docs": "Fonctionnement des règles d'enregistrement"
   },
   "registrations": {
     "allow_again": "Autoriser à nouveau",
@@ -9497,7 +9497,7 @@
       "font_upload_effect": "La police est enregistrée sur le serveur dès que vous choisissez le fichier. Sélectionnez-la ci-dessus pour l'utiliser.",
       "font_use_default": "Utiliser la police du système",
       "identity": "Nom et logo",
-      "image_url_help": "Rempli quand vous téléversez ou choisissez une image. Vous pouvez aussi saisir une adresse sur ce serveur qui commence par /, par exemple /uploads/wallpaper.jpg. Les images d'autres sites web ne se chargent pas.",
+      "image_url_help": "Rempli quand vous téléversez ou choisissez une image. Vous pouvez aussi saisir une adresse sur ce serveur qui commence par /, par exemple /uploads/wallpaper.jpg.",
       "import_effect": "L'importation remplace immédiatement l'apparence actuelle pour tous.",
       "library_delete_confirm": "{name} est supprimée de ce serveur. Cette action est irréversible.",
       "library_delete_title": "Supprimer cette image ?",
@@ -9664,7 +9664,7 @@
       "warning_plain": "Cette sauvegarde contient des secrets. Conservez-la en lieu sûr et ne la partagez jamais."
     },
     "brand": {
-      "accent_help": "Boutons, liens et mises en évidence dans la console, les e-mails et NeoDesk Desktop et NeoDesk Companion. Vide : les couleurs de NeoDesk. D'autres couleurs se trouvent dans l'onglet Apparence.",
+      "accent_help": "Boutons, liens et mises en évidence dans la console, les e-mails et NeoDesk Desktop et NeoDesk Companion. Vide : les couleurs de NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop et NeoDesk Companion utilisent encore {color} jusqu'à ce que vous enregistriez une couleur d'accent ici.",
       "client_name_differs": "NeoDesk Desktop et NeoDesk Companion affichent encore « {name} » jusqu'à ce que vous enregistriez un nom ici.",
       "client_preview": "Aperçu de l'app client",
@@ -9947,7 +9947,7 @@
     "inactive_days": "Jours sans connexion",
     "inactive_days_hint": "De {min} à {max} jours.",
     "inactive_days_invalid": "Saisissez un nombre entier de jours entre {min} et {max}.",
-    "inactive_hint": "Un compte qui ne s'est pas connecté depuis le nombre de jours ci-dessous est désactivé. La personne reçoit un e-mail {notice} jours avant. Les comptes conservés dans Modifier l'utilisateur, les invitations en attente, les comptes pro et le dernier Super administrateur ne sont pas touchés.",
+    "inactive_hint": "Un compte qui ne s'est pas connecté depuis le nombre de jours ci-dessous est désactivé. La personne reçoit un e-mail {notice} jours avant.",
     "inactive_label": "Désactiver les comptes qui ne se connectent pas",
     "joining": {
       "approval_title": "Approuver un appareil",
@@ -10194,7 +10194,7 @@
       "updates_desc": "Rechercher une version plus récente de NeoDesk et l'installer."
     },
     "passkey_roles": "Rôles qui doivent utiliser une clé d’accès",
-    "passkey_roles_hint": "Les comptes de ces rôles se connectent avec une clé d’accès ou de sécurité, inutilisable par les sites d’hameçonnage ; le code de l’application d’authentification ne compte plus pour eux. Sans clé, ils en ajoutent une à leur prochaine connexion. Les comptes à authentification unique suivent les règles du fournisseur.",
+    "passkey_roles_hint": "Ces comptes se connectent avec une clé d’accès ou de sécurité ; le code de l’application d’authentification ne compte plus. Sans clé, ils en ajoutent une à leur prochaine connexion.",
     "passkey_roles_invalid": "Choisissez des rôles dans la liste.",
     "passkey_roles_none": "Aucun",
     "passkey_signin": "Connexion avec une clé d’accès seule",
@@ -10407,7 +10407,7 @@
       "recovery_renewed": "Nouveaux codes de récupération. Les anciens ne fonctionnent plus.",
       "recovery_saved": "J'ai enregistré les codes",
       "require_2fa": "Exiger la connexion à deux facteurs",
-      "require_2fa_hint": "Un compte local sans connexion à deux facteurs la configure juste après sa prochaine connexion par mot de passe et ne peut rien faire d'autre d'ici là ; NeoDesk Desktop et l'API le refusent jusque-là. Les comptes de l'annuaire et de l'authentification unique sont laissés à leur fournisseur.",
+      "require_2fa_hint": "Un compte local sans connexion à deux facteurs la configure juste après sa prochaine connexion par mot de passe et ne peut rien faire d'autre d'ici là.",
       "sessions_any": "Un compte peut être connecté sur autant de navigateurs et d'appareils que nécessaire en même temps.",
       "sessions_up_to": "Un compte peut être connecté sur {max} navigateurs et appareils au plus en même temps.",
       "single_session": "Une session par compte",
@@ -10564,7 +10564,8 @@
       "tools_missing": "Non installés",
       "tools_ready": "Peut être compilé ici",
       "tools_system": "Installés sur le serveur"
-    }
+    },
+    "inactive_docs": "Comptes non concernés"
   },
   "settings_ui": {
     "changed": "Modifié, non enregistré",

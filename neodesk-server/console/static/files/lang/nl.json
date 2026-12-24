@@ -2067,9 +2067,9 @@
     "logo_image_too_large": "Afbeelding is te groot. Maximale grootte: {size}.",
     "logo_image_upload": "Afbeelding uploaden",
     "logo_image_url": "Afbeeldingsgegevens / URL",
-    "logo_image_url_hint": "Automatisch ingevuld bij uploaden of plak handmatig een URL.",
+    "logo_image_url_hint": "Wordt ingevuld als u een bestand uploadt. U kunt ook een adres op deze server invoeren dat begint met /, bijvoorbeeld /uploads/logo.png.",
     "logo_svg_code": "SVG-code",
-    "logo_svg_hint": "Plak hier uw SVG-markup. Ondersteunt volledige <svg>-elementen met paden en stijlen.",
+    "logo_svg_hint": "Plak de code van een .svg-bestand. Scripts, links naar andere adressen en ingesloten afbeeldingen zijn niet toegestaan.",
     "logo_text": "Logotekst",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Secundaire tekst onder het logo (bijv. productnaam of slogan)",
@@ -7713,7 +7713,6 @@
   },
   "recordings": {
     "add_rule": "Regel toevoegen of wijzigen",
-    "add_rule_help": "Een regel voor dezelfde organisatie, groep of hetzelfde apparaat vervangt de bestaande. De bewaartermijn geldt voor de hele server en voor organisaties.",
     "cant_play": "Deze opname kon niet worden geladen.",
     "cant_start": "De sessie moet worden opgenomen en de opname kan niet starten.",
     "cap": "Maximale grootte",
@@ -7825,8 +7824,8 @@
     "rule_saved": "De regel is opgeslagen. Hij geldt voor sessies die vanaf nu starten.",
     "rule_scope": "Voor",
     "rules_default": "Zonder regel: {mode}, {days} dagen bewaard.",
-    "rules_desc": "Uit: geen sessie wordt opgenomen. Op verzoek: wie verbinding maakt, mag opnemen. Altijd: elke sessie wordt opgenomen, en een sessie start niet als de opname niet kan starten. Een apparaat volgt zijn eigen regel, anders de strengste regel van zijn groepen, anders zijn organisatie, anders de hele server.",
-    "rules_effect": "Geldt voor sessies die vanaf nu starten. 'Sessieopname toestaan' uit in het beleid van de organisatie of op de computer gaat nog steeds voor.",
+    "rules_desc": "Op verzoek: wie verbinding maakt, mag opnemen. Altijd: elke sessie wordt opgenomen, en een sessie start niet als de opname niet kan starten.",
+    "rules_effect": "Geldt voor sessies die vanaf nu starten.",
     "rules_list": "Regels",
     "rules_title": "Wie wordt opgenomen",
     "s3_access_key": "Toegangssleutel",
@@ -7874,10 +7873,11 @@
     "watch": "Opname bekijken",
     "watermark": "Watermerk",
     "watermark_guest": "Gast",
-    "watermark_help": "Watermerk aan: NeoDesk Viewer in de browser toont de naam van de verbonden persoon, de tijd en de apparaat-ID over het beeld en in de opnames, en het kan niet worden verborgen. Een apparaat volgt zijn eigen regel, anders die van zijn groepen (aan wint), anders die van zijn organisatie, anders die van de hele server. Zonder regel staat het uit.",
+    "watermark_help": "Met het watermerk aan toont NeoDesk Viewer in de browser de naam van de persoon, de tijd en de apparaat-ID over het beeld.",
     "watermark_inherit": "Watermerk uit de bredere regel",
     "watermark_off": "Watermerk uit",
-    "watermark_on": "Watermerk aan"
+    "watermark_on": "Watermerk aan",
+    "rules_docs": "Zo werken opnameregels"
   },
   "registrations": {
     "allow_again": "Weer toestaan",
@@ -9493,7 +9493,7 @@
       "font_upload_effect": "Het lettertype wordt op de server opgeslagen zodra u het bestand kiest. Kies het hierboven om het te gebruiken.",
       "font_use_default": "Systeemlettertype gebruiken",
       "identity": "Naam en logo",
-      "image_url_help": "Wordt ingevuld als u een afbeelding uploadt of kiest. U kunt ook een adres op deze server invoeren dat begint met /, bijvoorbeeld /uploads/wallpaper.jpg. Afbeeldingen van andere websites laden niet.",
+      "image_url_help": "Wordt ingevuld als u een afbeelding uploadt of kiest. U kunt ook een adres op deze server invoeren dat begint met /, bijvoorbeeld /uploads/wallpaper.jpg.",
       "import_effect": "Importeren vervangt de huidige weergave direct voor iedereen.",
       "library_delete_confirm": "{name} wordt van deze server verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "library_delete_title": "Deze afbeelding verwijderen?",
@@ -9660,7 +9660,7 @@
       "warning_plain": "Deze back-up bevat geheimen. Bewaar hem veilig en deel hem nooit."
     },
     "brand": {
-      "accent_help": "Knoppen, links en markeringen in de console, de e-mails en NeoDesk Desktop en NeoDesk Companion. Leeg gebruikt de kleuren van NeoDesk. Meer kleuren staan op het tabblad Weergave.",
+      "accent_help": "Knoppen, links en markeringen in de console, de e-mails en NeoDesk Desktop en NeoDesk Companion. Leeg gebruikt de kleuren van NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop en NeoDesk Companion gebruiken nog {color} tot je hier een accentkleur opslaat.",
       "client_name_differs": "NeoDesk Desktop en NeoDesk Companion tonen nog '{name}' tot je hier een naam opslaat.",
       "client_preview": "Voorbeeld van de client-app",
@@ -9943,7 +9943,7 @@
     "inactive_days": "Dagen zonder aanmelding",
     "inactive_days_hint": "Van {min} tot {max} dagen.",
     "inactive_days_invalid": "Voer een geheel aantal dagen van {min} tot {max} in.",
-    "inactive_hint": "Een account dat zich het aantal dagen hieronder niet heeft aangemeld, wordt uitgeschakeld. De persoon krijgt {notice} dagen van tevoren een e-mail. Accounts die in Gebruiker bewerken worden behouden, openstaande uitnodigingen, pro-accounts en de laatste superbeheerder blijven ongemoeid.",
+    "inactive_hint": "Een account dat zich het aantal dagen hieronder niet heeft aangemeld, wordt uitgeschakeld. De persoon krijgt {notice} dagen van tevoren een e-mail.",
     "inactive_label": "Accounts uitschakelen die zich niet aanmelden",
     "joining": {
       "approval_title": "Een apparaat goedkeuren",
@@ -10190,7 +10190,7 @@
       "updates_desc": "Controleren op een nieuwere NeoDesk-versie en deze installeren."
     },
     "passkey_roles": "Rollen die een passkey moeten gebruiken",
-    "passkey_roles_hint": "Accounts met deze rollen melden zich aan met een passkey of beveiligingssleutel, die phishingsites niet kunnen gebruiken; de code van de authenticator-app telt voor hen niet meer. Zonder sleutel voegen ze er bij hun volgende aanmelding een toe. Single sign-on-accounts volgen de regels van de provider.",
+    "passkey_roles_hint": "Deze accounts melden zich aan met een passkey of beveiligingssleutel; de code van de authenticator-app telt niet meer. Zonder sleutel voegen ze er bij hun volgende aanmelding een toe.",
     "passkey_roles_invalid": "Kies rollen uit de lijst.",
     "passkey_roles_none": "Geen",
     "passkey_signin": "Aanmelden met alleen een passkey",
@@ -10403,7 +10403,7 @@
       "recovery_renewed": "Nieuwe herstelcodes. De oude werken niet meer.",
       "recovery_saved": "Ik heb de codes opgeslagen",
       "require_2fa": "Aanmelden in twee stappen vereisen",
-      "require_2fa_hint": "Een lokaal account zonder aanmelden in twee stappen stelt het in direct na de volgende aanmelding met wachtwoord en kan tot die tijd niets anders; NeoDesk Desktop en de API weigeren het tot dan. Directory- en eenmalige-aanmeldingsaccounts worden aan hun provider overgelaten.",
+      "require_2fa_hint": "Een lokaal account zonder aanmelden in twee stappen stelt het in direct na de volgende aanmelding met wachtwoord en kan tot die tijd niets anders.",
       "sessions_any": "Een account kan tegelijk op een onbeperkt aantal browsers en apparaten aangemeld zijn.",
       "sessions_up_to": "Een account kan tegelijk op maximaal {max} browsers en apparaten aangemeld zijn.",
       "single_session": "Eén sessie per account",
@@ -10560,7 +10560,8 @@
       "tools_missing": "Niet geïnstalleerd",
       "tools_ready": "Kan hier worden gebouwd",
       "tools_system": "Geïnstalleerd op de server"
-    }
+    },
+    "inactive_docs": "Accounts die ongemoeid blijven"
   },
   "settings_ui": {
     "changed": "Gewijzigd, niet opgeslagen",

@@ -2067,9 +2067,9 @@
     "logo_image_too_large": "L'immagine è troppo grande. Dimensione massima: {size}.",
     "logo_image_upload": "Carica immagine",
     "logo_image_url": "Dati / URL immagine",
-    "logo_image_url_hint": "Compilato automaticamente al caricamento o incolla un URL manualmente.",
+    "logo_image_url_hint": "Si compila quando carichi un file. Puoi anche inserire un indirizzo su questo server che inizia con /, per esempio /uploads/logo.png.",
     "logo_svg_code": "Codice SVG",
-    "logo_svg_hint": "Incolla il tuo markup SVG qui. Supporta elementi <svg> completi con percorsi e stili.",
+    "logo_svg_hint": "Incolla il codice di un file .svg. Script, link ad altri indirizzi e immagini incorporate non sono consentiti.",
     "logo_text": "Testo del logo",
     "logo_text_accent": "Accent Text",
     "logo_text_accent_hint": "Testo secondario sotto il logo (ad es. nome prodotto o slogan)",
@@ -7713,7 +7713,6 @@
   },
   "recordings": {
     "add_rule": "Aggiungi o modifica una regola",
-    "add_rule_help": "Una regola per la stessa organizzazione, lo stesso gruppo o dispositivo sostituisce quella esistente. La conservazione si imposta per tutto il server e per le organizzazioni.",
     "cant_play": "Impossibile caricare questa registrazione.",
     "cant_start": "La sessione deve essere registrata e la registrazione non può partire.",
     "cap": "Limite di dimensione",
@@ -7825,8 +7824,8 @@
     "rule_saved": "La regola è salvata. Vale per le sessioni che partono da ora.",
     "rule_scope": "Per",
     "rules_default": "Senza regola: {mode}, conservata {days} giorni.",
-    "rules_desc": "Disattivata: nessuna sessione viene registrata. Su richiesta: chi si connette può registrare. Sempre: ogni sessione viene registrata e una sessione non parte se la sua registrazione non può partire. Un dispositivo segue la propria regola, altrimenti la più severa dei suoi gruppi, altrimenti quella della sua organizzazione, altrimenti quella dell'intero server.",
-    "rules_effect": "Vale per le sessioni che partono da ora. «Consenti la registrazione della sessione» disattivato nel criterio dell'organizzazione o sul computer ha comunque la precedenza.",
+    "rules_desc": "Su richiesta: chi si connette può registrare. Sempre: ogni sessione viene registrata e una sessione non parte se la sua registrazione non può partire.",
+    "rules_effect": "Vale per le sessioni che partono da ora.",
     "rules_list": "Regole",
     "rules_title": "Chi viene registrato",
     "s3_access_key": "Chiave di accesso",
@@ -7874,10 +7873,11 @@
     "watch": "Guarda la registrazione",
     "watermark": "Filigrana",
     "watermark_guest": "Ospite",
-    "watermark_help": "Filigrana attiva: NeoDesk Viewer nel browser mostra il nome della persona collegata, l'ora e l'ID del dispositivo sopra l'immagine e nelle sue registrazioni, e non si può nascondere. Un dispositivo segue la propria regola, altrimenti quella dei suoi gruppi (attiva vince), altrimenti quella della sua organizzazione, altrimenti quella di tutto il server. Senza regola è disattivata.",
+    "watermark_help": "Con la filigrana attiva, NeoDesk Viewer nel browser mostra sopra l'immagine il nome della persona, l'ora e l'ID del dispositivo.",
     "watermark_inherit": "Filigrana dalla regola più ampia",
     "watermark_off": "Filigrana disattivata",
-    "watermark_on": "Filigrana attiva"
+    "watermark_on": "Filigrana attiva",
+    "rules_docs": "Come funzionano le regole di registrazione"
   },
   "registrations": {
     "allow_again": "Consenti di nuovo",
@@ -9493,7 +9493,7 @@
       "font_upload_effect": "Il carattere viene salvato sul server appena si sceglie il file. Per usarlo, selezionarlo qui sopra.",
       "font_use_default": "Usa il carattere di sistema",
       "identity": "Nome e logo",
-      "image_url_help": "Si compila quando carichi o scegli un'immagine. Puoi anche inserire un indirizzo su questo server che inizia con /, per esempio /uploads/wallpaper.jpg. Le immagini di altri siti web non si caricano.",
+      "image_url_help": "Si compila quando carichi o scegli un'immagine. Puoi anche inserire un indirizzo su questo server che inizia con /, per esempio /uploads/wallpaper.jpg.",
       "import_effect": "L'importazione sostituisce subito l'aspetto attuale per tutti.",
       "library_delete_confirm": "{name} viene eliminata da questo server. L'operazione non si può annullare.",
       "library_delete_title": "Eliminare questa immagine?",
@@ -9660,7 +9660,7 @@
       "warning_plain": "Questo backup contiene segreti. Conservalo in un posto sicuro e non condividerlo mai."
     },
     "brand": {
-      "accent_help": "Pulsanti, link ed evidenziazioni nella console, nelle e-mail e in NeoDesk Desktop e NeoDesk Companion. Vuoto: i colori di NeoDesk. Altri colori sono nella scheda Aspetto.",
+      "accent_help": "Pulsanti, link ed evidenziazioni nella console, nelle e-mail e in NeoDesk Desktop e NeoDesk Companion. Vuoto: i colori di NeoDesk.",
       "client_accent_differs": "NeoDesk Desktop e NeoDesk Companion usano ancora {color} finché non salvi un colore di accento qui.",
       "client_name_differs": "NeoDesk Desktop e NeoDesk Companion mostrano ancora «{name}» finché non salvi un nome qui.",
       "client_preview": "Anteprima dell'app client",
@@ -9943,7 +9943,7 @@
     "inactive_days": "Giorni senza accesso",
     "inactive_days_hint": "Da {min} a {max} giorni.",
     "inactive_days_invalid": "Inserisci un numero intero di giorni da {min} a {max}.",
-    "inactive_hint": "Un account che non accede da un numero di giorni pari a quello qui sotto viene disattivato. La persona riceve un'email {notice} giorni prima. Gli account mantenuti in Modifica utente, gli inviti aperti, gli account pro e l'ultimo Super amministratore non vengono toccati.",
+    "inactive_hint": "Un account che non accede da un numero di giorni pari a quello qui sotto viene disattivato. La persona riceve un'email {notice} giorni prima.",
     "inactive_label": "Disattiva gli account che non accedono",
     "joining": {
       "approval_title": "Approvare un dispositivo",
@@ -10190,7 +10190,7 @@
       "updates_desc": "Cercare una versione più recente di NeoDesk e installarla."
     },
     "passkey_roles": "Ruoli che devono usare una passkey",
-    "passkey_roles_hint": "Gli account di questi ruoli accedono con una passkey o chiave di sicurezza, inutilizzabile dai siti di phishing; il codice dell’app di autenticazione non vale più per loro. Chi non ne ha una la aggiunge al prossimo accesso. Gli account con accesso singolo seguono le regole del provider.",
+    "passkey_roles_hint": "Questi account accedono con una passkey o chiave di sicurezza; il codice dell’app di autenticazione non vale più. Chi non ne ha una la aggiunge al prossimo accesso.",
     "passkey_roles_invalid": "Scegli i ruoli dall’elenco.",
     "passkey_roles_none": "Nessuno",
     "passkey_signin": "Accesso con la sola passkey",
@@ -10403,7 +10403,7 @@
       "recovery_renewed": "Nuovi codici di recupero. I vecchi non funzionano più.",
       "recovery_saved": "Ho salvato i codici",
       "require_2fa": "Richiedi l'accesso in due passaggi",
-      "require_2fa_hint": "Un account locale senza accesso in due passaggi lo configura subito dopo il prossimo accesso con password e fino ad allora non può fare altro; NeoDesk Desktop e l'API lo rifiutano finché non l'ha fatto. Gli account della directory e dell'accesso singolo sono lasciati al loro provider.",
+      "require_2fa_hint": "Un account locale senza accesso in due passaggi lo configura subito dopo il prossimo accesso con password e fino ad allora non può fare altro.",
       "sessions_any": "Un account può essere connesso su un numero qualsiasi di browser e dispositivi alla volta.",
       "sessions_up_to": "Un account può essere connesso su un massimo di {max} browser e dispositivi alla volta.",
       "single_session": "Una sessione per account",
@@ -10560,7 +10560,8 @@
       "tools_missing": "Non installati",
       "tools_ready": "Si può compilare qui",
       "tools_system": "Installati sul server"
-    }
+    },
+    "inactive_docs": "Account esclusi"
   },
   "settings_ui": {
     "changed": "Modificato, non salvato",

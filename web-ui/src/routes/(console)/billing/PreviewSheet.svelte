@@ -94,6 +94,7 @@
 		<label class="label" for="{uid}-period">{t('commercialization.ui.preview_month')}</label>
 		<div class="period-row">
 			<Button
+				flush
 				size="sm"
 				class="preview-prev"
 				disabled={!data || index >= periods.length - 1}

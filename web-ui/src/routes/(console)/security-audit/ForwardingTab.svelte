@@ -422,7 +422,7 @@
 			<h2 id="{uid}-chain">{t('auditforward.chain_title')}</h2>
 			<p class="section-note">{t('auditforward.chain_note')}</p>
 			<div class="chain-actions">
-				<Button icon={ICONS.compliance_scan} busy={checking} onclick={() => void check()}
+				<Button flush icon={ICONS.compliance_scan} busy={checking} onclick={() => void check()}
 					>{checking ? t('auditforward.chain_checking') : t('auditforward.chain_check')}</Button
 				>
 			</div>

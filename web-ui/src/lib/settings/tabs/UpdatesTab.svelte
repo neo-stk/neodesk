@@ -491,6 +491,7 @@
 						<p class="section-note" role="status">{description}</p>
 						<div class="settings-inline-controls">
 							<Button
+								flush
 								id="update-check-btn"
 								icon="refresh"
 								busy={phase === 'checking'}
@@ -548,7 +549,7 @@
 										: t('updates.server_stale_desc')}
 								/>
 								<div>
-									<Button id="update-rebuild-server-btn" busy={rebuilding} onclick={rebuild}
+									<Button flush id="update-rebuild-server-btn" busy={rebuilding} onclick={rebuild}
 										>{rebuilding ? t('updates.rebuilding_server') : t('updates.rebuild_server')}</Button
 									>
 								</div>
