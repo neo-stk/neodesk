@@ -24,12 +24,7 @@ func TestBrandingAtStart(t *testing.T) {
 		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
 		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
 		PalettesFile: filepath.Join("branding", "testdata", "console", "config", "theme-palettes.json"),
-		Getenv: func(key string) string {
-			if key == "SESSION_SECRET" {
-				return testSecret
-			}
-			return ""
-		},
+		Getenv:       testEnv,
 	}
 	s, err := New(ctx, Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
 	if err != nil {
