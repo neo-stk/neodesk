@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -361,7 +362,7 @@ func (s *Server) signinNow() time.Time {
 // details once per live session, for the console account whose own viewer
 // session to this device it is (account is the console account's id; the
 // console sets it, never the browser). mode "sealed" answers a packet
-// sealed to the device's key (devicevault.SealSignin, wire format there)
+// sealed to the device's key (devicevault.SealSignin and SealSignin2)
 // that only the device's NeoDesk opens. mode "typed" answers the account
 // name and password for the browser to type, for a client that can't open
 // sealed packets; a device whose NeoDesk reported that it opens them, or
@@ -381,6 +382,9 @@ func (s *Server) handleUseSignin(w http.ResponseWriter, r *http.Request) {
 		// Mode is "sealed" (a packet only the device's NeoDesk opens) or
 		// "typed" (the details, for the browser to type); "" is typed
 		Mode string `json:"mode"`
+		// PacketFormats are the formats of a sealed packet the viewer can
+		// hand to the device; none named is format 1
+		PacketFormats []int `json:"packet_formats"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		refuse(http.StatusBadRequest, "invalid_json")
@@ -475,7 +479,7 @@ func (s *Server) handleUseSignin(w http.ResponseWriter, r *http.Request) {
 		NotAfter: s.signinNow().Add(sealedSigninTTL).Unix(),
 		Nonce:    base64.RawURLEncoding.EncodeToString(nonce),
 	}
-	out, err := devicevault.SealSignin(deviceKey, packet, nil)
+	out, format, err := s.sealSignin(deviceKey, packet, slices.Contains(body.PacketFormats, devicevault.PacketFormat2))
 	if err != nil {
 		log.Printf("[signin] seal the sign-in of %s: %v", id, err)
 		refuse(http.StatusInternalServerError, "internal")
@@ -487,10 +491,11 @@ func (s *Server) handleUseSignin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"path":      "sealed",
-		"sealed":    base64.StdEncoding.EncodeToString(out),
-		"nonce":     packet.Nonce,
-		"not_after": packet.NotAfter,
+		"path":          "sealed",
+		"packet_format": format,
+		"sealed":        base64.StdEncoding.EncodeToString(out),
+		"nonce":         packet.Nonce,
+		"not_after":     packet.NotAfter,
 	})
 }
 

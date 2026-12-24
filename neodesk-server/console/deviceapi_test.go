@@ -6,12 +6,15 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
@@ -128,6 +131,45 @@ func TestDeviceCallsOnTheConsolePort(t *testing.T) {
 	}
 }
 
+// TestSealedCallsOnTheConsolePort: the requests an app seals and the console
+// answers itself reach its routes opened, and the whole answer goes back
+// through what sealed it. Pages and other requests pass by it.
+func TestSealedCallsOnTheConsolePort(t *testing.T) {
+	const content = `{"opened":true}`
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("X-NeoDesk-Envelope") != "1" {
+					next.ServeHTTP(rw, r)
+					return
+				}
+				r.Body = io.NopCloser(strings.NewReader(content))
+				r.ContentLength = int64(len(content))
+				rec := httptest.NewRecorder()
+				next.ServeHTTP(rec, r)
+				_, _ = fmt.Fprintf(rw, "sealed %d %s", rec.Code, rec.Body)
+			})
+		}
+	}})
+	w.s.Early().Post("/api/echo", func(rw http.ResponseWriter, r *http.Request) {
+		kit.JSON(rw, r, http.StatusOK, map[string]any{"opened": middleware.Body(r).Has("opened")})
+	})
+	sealed := []string{"Content-Type", "application/json", "X-NeoDesk-Envelope", "1"}
+	if got := w.agent().do(http.MethodPost, "/api/echo", `{"neodesk_envelope":{}}`, sealed...); got.body != `sealed 200 {"opened":true}` {
+		t.Errorf("a sealed call: %d %s", got.status, got.body)
+	}
+	if got := w.agent().do(http.MethodPost, "/api/echo", `{"neodesk_envelope":{}}`, sealed[:2]...); got.body != `{"opened":false}` {
+		t.Errorf("a call that is not sealed: %d %s", got.status, got.body)
+	}
+	// The console's own checks stay in front of its routes
+	if got := w.agent().do(http.MethodGet, "/api/users", "", sealed...); !strings.HasPrefix(got.body, "sealed 401 ") {
+		t.Errorf("without a sign-in: %d %s", got.status, got.body)
+	}
+	if got := w.agent().do(http.MethodGet, "/page/probe", "", sealed...); strings.HasPrefix(got.body, "sealed") {
+		t.Errorf("a page was sealed: %s", got.body)
+	}
+}
+
 // TestEnrollmentOnTheConsolePort: a new computer enrolls through the
 // console's port with the server's API on the same database, and reads the
 // company's branding there.
@@ -192,5 +234,88 @@ func TestDeviceCallsTrustOnlyTheServersProxies(t *testing.T) {
 	}
 	if host, _, _ := net.SplitHostPort(remote.Load().(string)); host != "127.0.0.1" {
 		t.Errorf("the API saw the client at %q, want the socket's address", remote.Load())
+	}
+}
+
+// TestSealedCallsAreLimitedBeforeTheyAreOpened: checking a sealed request's
+// signature costs work, so the console's port counts requests and bounds their
+// size before it, whether they turn out right or not.
+func TestSealedCallsAreLimitedBeforeTheyAreOpened(t *testing.T) {
+	checked, read := 0, 0
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				checked++
+				body, err := io.ReadAll(r.Body)
+				if read = len(body); err != nil {
+					rw.WriteHeader(http.StatusRequestEntityTooLarge)
+					return
+				}
+				rw.WriteHeader(http.StatusUnauthorized)
+			})
+		}
+	}})
+	sealed := []string{"Content-Type", "application/json", "X-NeoDesk-Envelope", "1"}
+	send := func(size int) int {
+		return w.agent().do(http.MethodPost, "/api/peers", strings.Repeat("x", size), sealed...).status
+	}
+	// docs/hybrid-encryption.md, Sizes
+	if got := send(5462); got != http.StatusUnauthorized || read != 5462 {
+		t.Errorf("a request of 5462 bytes: %d, %d read", got, read)
+	}
+	if got := send(5463); got != http.StatusRequestEntityTooLarge || read > 5462 {
+		t.Errorf("a longer one: %d, %d read", got, read)
+	}
+	last := 0
+	for range 650 {
+		last = send(1)
+	}
+	if last != http.StatusTooManyRequests || checked != 600 {
+		t.Errorf("652 requests of one address: %d checked, the last answer %d; want 600 and 429", checked, last)
+	}
+}
+
+// TestSealedReadsCountAsTheirSenders: the general limit of an address, 100 a
+// minute, doesn't end the reads of the signed-in people behind it, sealed or
+// not.
+func TestSealedReadsCountAsTheirSenders(t *testing.T) {
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler { return next }
+	}})
+	a := w.agent()
+	a.signIn("admin")
+	for i := 1; i <= 250; i++ {
+		if got := a.do(http.MethodGet, "/api/probe", "", "X-NeoDesk-Envelope", "1"); got.status != http.StatusOK || got.header.Get("RateLimit-Limit") != "600" {
+			t.Fatalf("read %d: %d, limit %s", i, got.status, got.header.Get("RateLimit-Limit"))
+		}
+	}
+}
+
+// TestSealedCallsAndClientSocketsKeepApart: on the console's port an app's
+// WebSocket connection goes to the ID server and its sealed calls to what opens
+// them, whatever headers the other one has.
+func TestSealedCallsAndClientSocketsKeepApart(t *testing.T) {
+	answer := func(name string) http.Handler {
+		return http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(rw, name) })
+	}
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.ClientSockets = ClientSockets{Signal: answer("signal"), Relay: answer("relay")}
+		o.Sealed = func(http.Handler) http.Handler { return answer("sealed") }
+	}})
+	envelope := []string{"X-NeoDesk-Envelope", "1"}
+	upgrade := []string{"Connection", "Upgrade", "Upgrade", "websocket"}
+	for _, c := range []struct {
+		target, want string
+		header       []string
+	}{
+		{"/ws/id", "signal", upgrade},
+		{"/ws/id", "signal", append(envelope, upgrade...)},
+		{"/ws/relay", "relay", upgrade},
+		{"/api/peers", "sealed", envelope},
+		{"/api/peers", "sealed", append(envelope, upgrade...)},
+	} {
+		if got := w.agent().do(http.MethodGet, c.target, "", c.header...); got.body != c.want {
+			t.Errorf("%s with %v: %d %s, want %s", c.target, c.header, got.status, got.body, c.want)
+		}
 	}
 }

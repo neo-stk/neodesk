@@ -235,6 +235,9 @@ func (h *handlers) signinUseAnswer(w http.ResponseWriter, r *http.Request) {
 		// Mode is "sealed" for a device whose NeoDesk opens sealed
 		// sign-ins, else "typed"
 		Mode string `json:"mode"`
+		// PacketFormats are the formats of a sealed packet this viewer can
+		// hand on
+		PacketFormats []int `json:"packet_formats"`
 	}
 	if err := kit.Bind(r, &body); err != nil {
 		answer(w, r, http.StatusBadRequest, failure{Error: "invalid_json"})
@@ -242,7 +245,7 @@ func (h *handlers) signinUseAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	session := strings.TrimSpace(body.Session)
 	a, err := h.askAsAccount(r, http.MethodPost, "/peers/"+url.PathEscape(r.PathValue("id"))+"/signin/use",
-		map[string]any{"session": session, "account": kit.UserID(r), "mode": body.Mode,
+		map[string]any{"session": session, "account": kit.UserID(r), "mode": body.Mode, "packet_formats": body.PacketFormats,
 			// The browser's own console session: the relay session must be
 			// one its viewer opened, not another browser's of the account
 			"console_session": consolesession.Handle(kit.Session(r).ID())})

@@ -130,7 +130,7 @@ func TestRejectedRequestSaysWhenItsKeyIsGone(t *testing.T) {
 	if err := json.Unmarshal(seal(devicePriv, 5), &newer); err != nil {
 		t.Fatal(err)
 	}
-	newer["version"] = 2
+	newer["version"] = 3
 	envelope, err := json.Marshal(newer)
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestRejectedRequestSaysWhenItsKeyIsGone(t *testing.T) {
 	}
 	// Refused for another reason: a replay
 	srv.telemetryKeys = old
-	if _, err := srv.openTelemetryEnvelope(deviceID, used); err != nil {
+	if _, err := srv.openTelemetryEnvelope(deviceID, used, heartbeatCall); err != nil {
 		t.Fatal(err)
 	}
 	if answer := secure(used); answer[telemetryKeyUnknownField] != nil {
@@ -237,10 +237,10 @@ func TestHardDeleteAllowsSecureSequenceRestartWithNewIdentity(t *testing.T) {
 		map[string]any{"generation": "new"},
 		responsePub,
 	)
-	if _, err := srv.openTelemetryEnvelope(deviceID, newEnvelope); err != nil {
+	if _, err := srv.openTelemetryEnvelope(deviceID, newEnvelope, heartbeatCall); err != nil {
 		t.Fatalf("new identity sequence restart rejected: %v", err)
 	}
-	if _, err := srv.openTelemetryEnvelope(deviceID, oldEnvelope); err == nil {
+	if _, err := srv.openTelemetryEnvelope(deviceID, oldEnvelope, heartbeatCall); err == nil {
 		t.Fatal("old identity envelope accepted after re-enrollment")
 	}
 }
@@ -256,7 +256,7 @@ func TestFreshEnrollmentClearsOrphanedSecureSequence(t *testing.T) {
 		map[string]any{"generation": "old"},
 		responsePub,
 	)
-	if _, err := srv.openTelemetryEnvelope(deviceID, oldEnvelope); err != nil {
+	if _, err := srv.openTelemetryEnvelope(deviceID, oldEnvelope, heartbeatCall); err != nil {
 		t.Fatalf("open old envelope: %v", err)
 	}
 
@@ -297,10 +297,10 @@ func TestFreshEnrollmentClearsOrphanedSecureSequence(t *testing.T) {
 		map[string]any{"generation": "new"},
 		responsePub,
 	)
-	if _, err := srv.openTelemetryEnvelope(deviceID, newEnvelope); err != nil {
+	if _, err := srv.openTelemetryEnvelope(deviceID, newEnvelope, heartbeatCall); err != nil {
 		t.Fatalf("new identity sequence restart rejected: %v", err)
 	}
-	if _, err := srv.openTelemetryEnvelope(deviceID, oldEnvelope); err == nil {
+	if _, err := srv.openTelemetryEnvelope(deviceID, oldEnvelope, heartbeatCall); err == nil {
 		t.Fatal("old identity envelope accepted after fresh enrollment")
 	}
 }

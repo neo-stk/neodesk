@@ -110,6 +110,7 @@ const signinApi = vi.hoisted(() => ({
 	})),
 	useSealedSignin: vi.fn(async () => ({
 		packet: new Uint8Array(64).fill(3),
+		format: 1 as 1 | 2,
 		nonce: 'nonce-1',
 		notAfter: 1800000060
 	})),
@@ -340,6 +341,20 @@ describe('saved sign-in (L469)', () => {
 		expect(s.signinNote).toMatch(/typed nothing/);
 		expect(s.signinBusy).toBe(false);
 		expect(s.signinOffer.kind).toBe('none');
+	});
+
+	test('a packet of format 2 goes to the computer as one', async () => {
+		signinApi.useSealedSignin.mockResolvedValueOnce({
+			packet: new Uint8Array(1300).fill(4),
+			format: 2,
+			nonce: 'nonce-2',
+			notAfter: 1800000060
+		});
+		const { v, s, c } = setup();
+		stream(c, { platformAdditions: '{"logon_state":"locked","nd_signin":1}' });
+		await vi.waitFor(() => expect(s.signinOffer).toMatchObject({ kind: 'button', path: 'sealed' }));
+		await v.signIn(s);
+		expect(c.plugins).toEqual([{ id: 'nd.signin2', content: new Uint8Array(1300).fill(4) }]);
 	});
 
 	test('the computer that never answers a sealed sign-in is reported, and nothing is tried again', async () => {

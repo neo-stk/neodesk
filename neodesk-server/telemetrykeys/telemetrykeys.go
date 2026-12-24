@@ -1,8 +1,9 @@
-// Package telemetrykeys keeps the X25519 keys the apps seal their heartbeats
-// and API requests to.
+// Package telemetrykeys keeps the keys the apps seal their heartbeats and API
+// requests to: a ring of X25519 keys for the first format and one of hybrid
+// keys (crypto/hybrid) for the second (docs/hybrid-encryption.md).
 //
-// The keys are one row of server_private, StoreKey, which every instance of an
-// installation shares and no backup holds. Each private key in it is sealed
+// The keys of a ring are one row of server_private, StoreKey and HybridKey,
+// which every instance of an installation shares and no backup holds. Each private key in it is sealed
 // with the key file of the device secrets (crypto/devicevault), so a copy of
 // the database holds none that opens anything. An instance needs the same
 // key file as the others for that, as it does for saved sign-ins; one with
@@ -37,11 +38,16 @@ import (
 	"time"
 
 	"golang.org/x/crypto/curve25519"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
 )
 
 const (
-	// StoreKey is the row of server_private with the sealed keys as JSON.
-	StoreKey = "telemetry_keys"
+	// StoreKey is the row of server_private with the sealed X25519 keys as
+	// JSON, HybridKey the one with the hybrid keys. A version before the
+	// second format doesn't touch the latter.
+	StoreKey  = "telemetry_keys"
+	HybridKey = "telemetry_hybrid_keys"
 	// LegacyKey is the row of server_config that held the one key of older
 	// versions, in plain base64.
 	LegacyKey = "telemetry_x25519_private"
@@ -83,11 +89,23 @@ type Sealer interface {
 	OpenTelemetryKey(id, nonce, ciphertext string) (string, error)
 }
 
-// Key is one key pair.
+// Key is one key pair, X25519 or hybrid.
 type Key struct {
+	// ID is the first 16 hex digits of SHA-256 of an X25519 public key, or
+	// all 64 of a hybrid one.
 	ID      string
 	Public  [32]byte
 	Private [32]byte
+	// Hybrid is set in the ring of OpenHybrid, and the two above are not.
+	Hybrid *hybrid.PrivateKey
+}
+
+// secret is what to store of the key, 32 bytes for either kind.
+func (k Key) secret() [32]byte {
+	if k.Hybrid != nil {
+		return [32]byte(k.Hybrid.Seed())
+	}
+	return k.Private
 }
 
 // row is the JSON of StoreKey, the newest key first.
@@ -109,6 +127,11 @@ type entry struct {
 
 // Ring is the installation's keys as this instance knows them.
 type Ring struct {
+	row string
+	// from makes the key of a stored secret
+	from func([32]byte) (Key, error)
+	// legacy says that the ring takes in the key of older versions
+	legacy bool
 	store  Store
 	sealer Sealer
 	now    func() time.Time
@@ -129,8 +152,38 @@ type Ring struct {
 // the database: the ring keeps using the key of an older version where it is,
 // else one in memory that lasts until the server stops.
 func Open(store Store, sealer Sealer) (*Ring, error) {
-	r := &Ring{store: store, sealer: sealer, now: time.Now, keys: map[string]Key{}}
+	r := newRing(store, sealer)
 	return r, r.Refresh()
+}
+
+func newRing(store Store, sealer Sealer) *Ring {
+	return &Ring{
+		row: StoreKey, legacy: true, store: store, sealer: sealer, now: time.Now, keys: map[string]Key{},
+		from: func(secret [32]byte) (Key, error) { return newKey(secret), nil },
+	}
+}
+
+// OpenHybrid is Open for the hybrid keys of the second format.
+func OpenHybrid(store Store, sealer Sealer) (*Ring, error) {
+	r := &Ring{row: HybridKey, store: store, sealer: sealer, now: time.Now, keys: map[string]Key{}, from: newHybridKey}
+	return r, r.Refresh()
+}
+
+func newHybridKey(seed [32]byte) (Key, error) {
+	private, err := hybrid.NewPrivateKey(seed[:])
+	if err != nil {
+		return Key{}, err
+	}
+	sum := sha256.Sum256(private.PublicKey())
+	return Key{ID: hex.EncodeToString(sum[:]), Hybrid: private}, nil
+}
+
+func (r *Ring) generate() (Key, error) {
+	var secret [32]byte
+	if _, err := rand.Read(secret[:]); err != nil {
+		return Key{}, err
+	}
+	return r.from(secret)
 }
 
 // Current is the key to publish, false when there is none.
@@ -188,21 +241,23 @@ func (r *Ring) refresh() error {
 // round is one read, change and write. It is not done when another instance
 // wrote in between.
 func (r *Ring) round() (bool, error) {
-	raw, err := r.store.GetPrivate(StoreKey)
+	raw, err := r.store.GetPrivate(r.row)
 	if err != nil {
 		return false, err
 	}
-	legacy, err := r.store.GetConfig(LegacyKey)
-	if err != nil {
-		return false, err
+	var legacy string
+	if r.legacy {
+		if legacy, err = r.store.GetConfig(LegacyKey); err != nil {
+			return false, err
+		}
 	}
 	stored := row{Version: 1}
 	if raw != "" {
 		if err := json.Unmarshal([]byte(raw), &stored); err != nil {
-			return false, fmt.Errorf("the row %s is not readable: %w", StoreKey, err)
+			return false, fmt.Errorf("the row %s is not readable: %w", r.row, err)
 		}
 		if stored.Version != 1 {
-			return false, fmt.Errorf("the row %s has version %d, this server knows 1", StoreKey, stored.Version)
+			return false, fmt.Errorf("the row %s has version %d, this server knows 1", r.row, stored.Version)
 		}
 	}
 	next, open, notes, err := r.step(stored, legacy)
@@ -216,9 +271,9 @@ func (r *Ring) round() (bool, error) {
 		}
 		var written bool
 		if raw == "" {
-			written, err = r.store.InsertPrivate(StoreKey, string(text))
+			written, err = r.store.InsertPrivate(r.row, string(text))
 		} else {
-			written, err = r.store.CompareAndSwapPrivate(StoreKey, raw, string(text))
+			written, err = r.store.CompareAndSwapPrivate(r.row, raw, string(text))
 		}
 		if err != nil || !written {
 			return false, err
@@ -301,15 +356,15 @@ func (r *Ring) step(stored row, legacy string) (row, map[string]Key, []string, e
 
 	current := r.published(next, open)
 	if current < 0 || next.Keys[current].RotateAt <= now.Unix() {
-		var private [32]byte
-		if _, err := rand.Read(private[:]); err != nil {
+		key, err := r.generate()
+		if err != nil {
 			return row{}, nil, nil, err
 		}
-		if err := r.publish(&next, open, newKey(private), now.Add(Period)); err != nil {
+		if err := r.publish(&next, open, key, now.Add(Period)); err != nil {
 			return row{}, nil, nil, err
 		}
 		if current >= 0 {
-			notes = append(notes, "new heartbeat key; the previous one opens requests for 14 more days")
+			notes = append(notes, "new heartbeat key ("+r.row+"); the previous one opens requests for 14 more days")
 		}
 	}
 	return next, open, notes, nil
@@ -343,7 +398,8 @@ func (r *Ring) keep(next *row, open map[string]Key, key Key) error {
 }
 
 func (r *Ring) seal(key Key) (entry, error) {
-	nonce, sealed, err := r.sealer.SealTelemetryKey(key.ID, base64.StdEncoding.EncodeToString(key.Private[:]))
+	secret := key.secret()
+	nonce, sealed, err := r.sealer.SealTelemetryKey(key.ID, base64.StdEncoding.EncodeToString(secret[:]))
 	return entry{ID: key.ID, Nonce: nonce, Sealed: sealed}, err
 }
 
@@ -368,11 +424,11 @@ func (r *Ring) open(e entry) (Key, error) {
 	if err != nil {
 		return Key{}, err
 	}
-	private, err := decodeKey(text)
+	secret, err := decodeKey(text)
 	if err != nil {
 		return Key{}, err
 	}
-	return newKey(private), nil
+	return r.from(secret)
 }
 
 func (r *Ring) take(stored row, open map[string]Key) {
@@ -389,17 +445,19 @@ func (r *Ring) withoutSealer() error {
 	if r.current != nil {
 		return nil
 	}
-	legacy, err := r.store.GetConfig(LegacyKey)
-	if err != nil {
-		return err
-	}
-	private, err := decodeKey(legacy)
-	if err != nil {
-		if _, err := rand.Read(private[:]); err != nil {
+	var legacy string
+	var err error
+	if r.legacy {
+		if legacy, err = r.store.GetConfig(LegacyKey); err != nil {
 			return err
 		}
 	}
-	key := newKey(private)
+	var key Key
+	if private, err := decodeKey(legacy); err == nil {
+		key = newKey(private)
+	} else if key, err = r.generate(); err != nil {
+		return err
+	}
 	r.current = &key
 	r.keys = map[string]Key{key.ID: key}
 	return nil

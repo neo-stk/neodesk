@@ -148,6 +148,10 @@ type Server struct {
 	// branding endpoints to deter device-ID enumeration and config probing.
 	enrollmentLimiter *ratelimit.IPLimiter
 	brandingLimiter   *ratelimit.IPLimiter
+	// Apps without the server's key send no sealed heartbeat and don't open the
+	// Devices tab, so the apps behind one address have a budget for it that the
+	// branding they ask for every minute doesn't use up.
+	telemetryKeyLimiter *ratelimit.IPLimiter
 	// SECURITY (audit M6, 2026-11-13): the audit write endpoints are public, so
 	// they need their own budget or an unauthenticated caller can flood the
 	// audit tables. 60/min per IP is far above what a real client fleet sends.
@@ -167,6 +171,7 @@ type Server struct {
 	keyPair          *crypto.KeyPair // Ed25519 keypair for signing
 	// telemetryKeys are the X25519 keys of sealed heartbeats and requests
 	telemetryKeys         *telemetrykeys.Ring
+	hybridKeys            *telemetrykeys.Ring // those of format 2
 	telemetryKeysStop     chan struct{}
 	telemetryKeysStopOnce sync.Once
 	cdapGw                *cdap.Gateway        // CDAP gateway (nil if CDAP disabled)
@@ -292,6 +297,7 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		heartbeatDropLog:       make(map[string]time.Time),
 		enrollmentLimiter:      ratelimit.NewIPLimiter(20, 1*time.Minute, 5*time.Minute), // M-07: 20/min per IP, 5-min block
 		brandingLimiter:        ratelimit.NewIPLimiter(60, 1*time.Minute, 5*time.Minute), // M-07: 60/min per IP
+		telemetryKeyLimiter:    ratelimit.NewIPLimiter(telemetryKeysPerAddress, time.Minute, 5*time.Minute),
 		auditWriteLimiter:      ratelimit.NewIPLimiter(60, 1*time.Minute, 5*time.Minute), // M6: public audit writes
 		auditNonces:            clientaudit.NewNonces(),
 		// 10/min per IP: a person redeems once; a script brute-forcing 30 bits would
@@ -715,7 +721,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/heartbeat", s.handleClientHeartbeat)
 	mux.HandleFunc("POST /api/sysinfo", s.handleClientSysinfo)
 	mux.HandleFunc("POST /api/sysinfo_ver", s.handleClientSysinfoVer)
-	mux.HandleFunc("GET /api/telemetry/key", s.rateLimitPublic(s.brandingLimiter, s.handleTelemetryKey))
+	mux.HandleFunc("GET /api/telemetry/key", s.rateLimitPublic(s.telemetryKeyLimiter, s.handleTelemetryKey))
 
 	// RustDesk client compat (Phase A — handlers in client_*.go, mirrored from Node :21121)
 	mux.HandleFunc("GET /api/server-key", s.handleServerKey)

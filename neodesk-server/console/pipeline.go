@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
@@ -41,6 +42,9 @@ func (s *Server) steps() []step {
 	return []step{
 		{1, "security headers", s.securityHeaders()},
 		{3, "CORS", middleware.CORS()},
+		// Not in the Node console either: what follows reads the opened body,
+		// and its answer is sealed as a whole
+		{3, "sealed requests", s.sealedRequests},
 		{4, "bodies", middleware.Bodies(middleware.BodyOptions{RouteBodies: true, OnError: onError})},
 		{6, "session", s.tokenOrSession},
 		{8, "CSRF token", s.csrfProvider},
@@ -66,6 +70,29 @@ func (s *Server) steps() []step {
 func (s *Server) securityHeaders() kit.Middleware {
 	cfg := s.cfg
 	return middleware.SecurityHeaders(middleware.SecurityOptions{HTTPS: cfg.HTTPS, HSTS: middleware.HSTSEnabled(cfg.HTTPS, cfg.HSTSEnabled, cfg.AllowSelfSignedCerts)})
+}
+
+// sealedRequests is the second step 3: the API requests an app sealed
+// (X-NeoDesk-Envelope: 1). The app takes no other answer to one than a
+// sealed one. Those deviceapi.go names went to the server's API before.
+func (s *Server) sealedRequests(next http.Handler) http.Handler {
+	if s.sealed == nil {
+		return next
+	}
+	opened := s.sealed(next)
+	// Checking a signature costs work, so the address has a limit in front of
+	// it. Step 11 counts the opened request as its sender's own
+	limited := s.deps.Limits.Sealed.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, limits.SealedBody(httpx.RawPath(r)))
+		opened.ServeHTTP(w, r)
+	}))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("X-NeoDesk-Envelope") == "1" {
+			limited.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // brokenEscape answers a request whose path has a broken percent escape
