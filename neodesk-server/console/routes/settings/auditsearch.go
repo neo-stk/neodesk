@@ -204,8 +204,9 @@ type auditPage struct {
 	// those the account may read.
 	Total int64 `json:"total"`
 	All   int64 `json:"all"`
-	// Limited says that the account is limited to some devices.
-	Limited bool `json:"limited"`
+	// Limited says that the account is limited to some devices; left out
+	// for one that isn't.
+	Limited bool `json:"limited,omitempty"`
 }
 
 // numbered gives the entries of a limited view numbers of their own for

@@ -4682,7 +4682,9 @@
     "server_error_title": "Si è verificato un errore sul server",
     "signed_in_as": "Hai effettuato l'accesso come {user} con il ruolo {role}.",
     "try_again": "Riprova",
-    "unban_failed": "Sban del dispositivo fallito"
+    "unban_failed": "Sban del dispositivo fallito",
+    "audit_devices_unknown": "Non è stato possibile leggere i tuoi dispositivi, quindi non viene mostrata alcuna voce. Riprova.",
+    "audit_verify_limited": "Solo un account che vede tutti i dispositivi può verificare l'intero registro."
   },
   "failure": {
     "billing_blocked": {
@@ -9208,7 +9210,8 @@
     "tls_status": "Crittografia (TLS)",
     "tls_unknown": "Sconosciuto",
     "tls_wss": "Console nel browser (HTTPS)",
-    "try_again": "Riprova"
+    "try_again": "Riprova",
+    "limited_note": "Sono elencate solo le voci sui tuoi dispositivi e sul tuo account. Le voci precedenti all'aggiornamento sono visibili solo agli account che vedono tutti i dispositivi."
   },
   "security_notice": {
     "button": "Apri Il tuo account",

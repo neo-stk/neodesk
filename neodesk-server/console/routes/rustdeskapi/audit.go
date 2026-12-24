@@ -178,13 +178,18 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer claim.Release()
+	account := `''`
+	if ref := report.Ref(); ref != "" {
+		account = db.ConnectionAccountSQL
+		args = append(args, report.HostID, ref)
+	}
 	// The record and what it changes in the connection sessions go in
 	// together or not at all, so a retry finds nothing half stored (#914)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		res, err := tx.Exec(r.Context(), `
                 INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, account, record_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, `+db.ConnectionAccountSQL+`, ?) ON CONFLICT DO NOTHING
-            `, append(args, report.HostID, report.Ref(), recordID(r))...)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, `+account+`, ?) ON CONFLICT DO NOTHING
+            `, append(args, recordID(r))...)
 		if err != nil {
 			return err
 		}

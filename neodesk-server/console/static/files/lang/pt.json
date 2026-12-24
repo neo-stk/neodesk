@@ -4682,7 +4682,9 @@
     "server_error_title": "Algo deu errado no servidor",
     "signed_in_as": "Você está conectado como {user} com a função {role}.",
     "try_again": "Tentar novamente",
-    "unban_failed": "Falha ao desbanir dispositivo"
+    "unban_failed": "Falha ao desbanir dispositivo",
+    "audit_devices_unknown": "Não foi possível ler os seus dispositivos, por isso não são apresentadas entradas. Tente novamente.",
+    "audit_verify_limited": "Só uma conta que vê todos os dispositivos pode verificar o registo completo."
   },
   "failure": {
     "billing_blocked": {
@@ -9208,7 +9210,8 @@
     "tls_status": "Encriptação (TLS)",
     "tls_unknown": "Desconhecido",
     "tls_wss": "Consola no navegador (HTTPS)",
-    "try_again": "Tentar novamente"
+    "try_again": "Tentar novamente",
+    "limited_note": "São apresentadas apenas as entradas sobre os seus dispositivos e a sua conta. As entradas anteriores à atualização só são visíveis para contas que veem todos os dispositivos."
   },
   "security_notice": {
     "button": "Abrir A sua conta",

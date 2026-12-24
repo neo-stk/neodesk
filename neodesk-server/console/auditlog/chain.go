@@ -135,8 +135,14 @@ func Ensure(ctx context.Context, db *store.DB) error {
 	if _, err := db.Exec(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_audit_log_chain ON audit_log(chain_seq)`); err != nil {
 		return fmt.Errorf("audit chain: %w", err)
 	}
-	if _, err := db.Exec(ctx, `CREATE INDEX IF NOT EXISTS idx_audit_log_device ON audit_log(chain_device) WHERE chain_device IS NOT NULL`); err != nil {
-		return fmt.Errorf("audit chain: %w", err)
+	// What an account limited to some devices reads (View) by
+	for _, index := range []string{
+		`CREATE INDEX IF NOT EXISTS idx_audit_log_device ON audit_log(chain_device) WHERE chain_device IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_audit_log_user ON audit_log(user_id)`,
+	} {
+		if _, err := db.Exec(ctx, index); err != nil {
+			return fmt.Errorf("audit chain: %w", err)
+		}
 	}
 	chained.Store(db, true)
 	return nil

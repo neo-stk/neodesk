@@ -2686,13 +2686,16 @@ func (s *Server) handleAuditEvents(w http.ResponseWriter, r *http.Request) {
 		events = []audit.Event{}
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	answer := map[string]any{
 		"enabled": true,
 		"total":   total,
 		"count":   len(events),
 		"events":  events,
-		"limited": view != nil,
-	})
+	}
+	if view != nil {
+		answer["limited"] = true
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // --- Metrics Handler ---

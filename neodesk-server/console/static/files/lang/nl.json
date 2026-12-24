@@ -4682,7 +4682,9 @@
     "server_error_title": "Er ging iets mis op de server",
     "signed_in_as": "U bent aangemeld als {user} met de rol {role}.",
     "try_again": "Opnieuw proberen",
-    "unban_failed": "Opheffen van verbanning mislukt"
+    "unban_failed": "Opheffen van verbanning mislukt",
+    "audit_devices_unknown": "Je apparaten konden niet worden gelezen, dus er worden geen vermeldingen getoond. Probeer het opnieuw.",
+    "audit_verify_limited": "Alleen een account dat alle apparaten ziet, kan het hele logboek controleren."
   },
   "failure": {
     "billing_blocked": {
@@ -9208,7 +9210,8 @@
     "tls_status": "Versleuteling (TLS)",
     "tls_unknown": "Onbekend",
     "tls_wss": "Console in de browser (HTTPS)",
-    "try_again": "Opnieuw proberen"
+    "try_again": "Opnieuw proberen",
+    "limited_note": "Alleen vermeldingen over je apparaten en je account worden getoond. Vermeldingen van vóór de update zijn alleen zichtbaar voor accounts die alle apparaten zien."
   },
   "security_notice": {
     "button": "Uw account openen",

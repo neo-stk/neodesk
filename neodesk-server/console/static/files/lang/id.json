@@ -4688,7 +4688,9 @@
     "server_error_title": "Terjadi kesalahan di server",
     "signed_in_as": "Anda masuk sebagai {user} dengan peran {role}.",
     "try_again": "Coba lagi",
-    "unban_failed": "Gagal membatalkan pemblokiran perangkat"
+    "unban_failed": "Gagal membatalkan pemblokiran perangkat",
+    "audit_devices_unknown": "Perangkat Anda tidak dapat dibaca, jadi tidak ada entri yang ditampilkan. Coba lagi.",
+    "audit_verify_limited": "Hanya akun yang melihat semua perangkat yang dapat memeriksa seluruh log."
   },
   "failure": {
     "billing_blocked": {
@@ -9214,7 +9216,8 @@
     "tls_status": "Enkripsi (TLS)",
     "tls_unknown": "Tidak diketahui",
     "tls_wss": "Konsol di browser (HTTPS)",
-    "try_again": "Coba lagi"
+    "try_again": "Coba lagi",
+    "limited_note": "Hanya entri tentang perangkat dan akun Anda yang ditampilkan. Entri dari sebelum pembaruan hanya terlihat oleh akun yang melihat semua perangkat."
   },
   "security_notice": {
     "button": "Buka Akun Anda",

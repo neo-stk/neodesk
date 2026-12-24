@@ -68,6 +68,8 @@
 	/** How many entries match, and how many the log holds */
 	let total = $state(0);
 	let all = $state(0);
+	/** The account is limited to some devices and gets only some entries */
+	let limited = $state(false);
 	let avatars = $state.raw(new Map<string, string>());
 	let loaded = $state(false);
 	let loadError = $state<string | null>(null);
@@ -121,6 +123,7 @@
 			entries = toAuditEntries(page.rows, t);
 			total = page.total;
 			all = page.all;
+			limited = page.limited;
 			avatars = pics;
 			loadError = null;
 		} catch {
@@ -229,7 +232,7 @@
 
 <section class="section" aria-labelledby="{uid}-title">
 	<h2 id="{uid}-title" class="sr-only">{t('security_audit.tab_audit_log')}</h2>
-	<p class="section-note">{t('security_audit.audit_log_note')}</p>
+	<p class="section-note">{limited ? t('security_audit.limited_note') : t('security_audit.audit_log_note')}</p>
 	<Toolbar>
 		{#snippet search()}<SearchField
 				label={t('security_audit.audit_search')}

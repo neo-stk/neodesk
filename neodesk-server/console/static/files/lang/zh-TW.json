@@ -4682,7 +4682,9 @@
     "server_error_title": "伺服器發生錯誤",
     "signed_in_as": "您目前以 {user} 的身分登入，角色為 {role}。",
     "try_again": "重試",
-    "unban_failed": "解除封禁失敗"
+    "unban_failed": "解除封禁失敗",
+    "audit_devices_unknown": "無法讀取你的裝置，因此未顯示任何項目。請再試一次。",
+    "audit_verify_limited": "只有可以看到所有裝置的帳戶才能檢查整個記錄。"
   },
   "failure": {
     "billing_blocked": {
@@ -9212,7 +9214,8 @@
     "tls_status": "加密 (TLS)",
     "tls_unknown": "不明",
     "tls_wss": "瀏覽器中的主控台 (HTTPS)",
-    "try_again": "重試"
+    "try_again": "重試",
+    "limited_note": "僅列出與你的裝置和你的帳戶有關的項目。更新之前的項目僅對可以看到所有裝置的帳戶顯示。"
   },
   "security_notice": {
     "button": "開啟您的帳戶",

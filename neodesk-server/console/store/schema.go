@@ -460,6 +460,8 @@ func auditRecordColumns(received string) []step {
 	for _, table := range []string{"audit_connections", "audit_files", "audit_alarms"} {
 		s = append(s, addColumns(strict, table, "record_id", "TEXT DEFAULT NULL", "received_at", received)...)
 	}
+	// The account that made the connection (db.ConnectionAccountSQL)
+	s = append(s, addColumns(strict, "audit_connections", "account", "TEXT NOT NULL DEFAULT ''")...)
 	return append(s, runScript("indexes_audit_records"))
 }
 

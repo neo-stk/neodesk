@@ -4688,7 +4688,9 @@
     "server_error_title": "Sunucuda bir sorun oluştu",
     "signed_in_as": "{user} olarak, {role} rolüyle oturum açtınız.",
     "try_again": "Tekrar dene",
-    "unban_failed": "Cihazın yasağı kaldırılamadı"
+    "unban_failed": "Cihazın yasağı kaldırılamadı",
+    "audit_devices_unknown": "Cihazlarınız okunamadı, bu nedenle kayıt gösterilmiyor. Yeniden deneyin.",
+    "audit_verify_limited": "Günlüğün tamamını yalnızca tüm cihazları gören bir hesap denetleyebilir."
   },
   "failure": {
     "billing_blocked": {
@@ -9214,7 +9216,8 @@
     "tls_status": "Şifreleme (TLS)",
     "tls_unknown": "Bilinmiyor",
     "tls_wss": "Tarayıcıda konsol (HTTPS)",
-    "try_again": "Tekrar dene"
+    "try_again": "Tekrar dene",
+    "limited_note": "Yalnızca cihazlarınız ve hesabınızla ilgili kayıtlar listelenir. Güncellemeden önceki kayıtları yalnızca tüm cihazları gören hesaplar görür."
   },
   "security_notice": {
     "button": "Hesabınız'ı aç",

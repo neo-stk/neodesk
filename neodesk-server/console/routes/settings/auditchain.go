@@ -68,6 +68,15 @@ func retentionText(days int) string {
 // first entry that doesn't fit (code audit_chain_broken), so a script's
 // exit status tells. Each check writes an audit entry with its result.
 func (g *general) verifyAudit(w http.ResponseWriter, r *http.Request) {
+	// The check counts every entry and names the one that is broken
+	view, ok := g.auditView(w, r)
+	if !ok {
+		return
+	}
+	if view.Limited() {
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.audit_verify_limited", nil), "audit_verify_limited")
+		return
+	}
 	rep, err := auditlog.Verify(r.Context(), g.d.Store)
 	if errors.Is(err, auditlog.ErrNotChained) {
 		kit.Fail(w, r, http.StatusServiceUnavailable, kit.T(r, "api_errors.audit_log_server_has_no_hash", nil))

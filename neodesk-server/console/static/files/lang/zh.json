@@ -4682,7 +4682,9 @@
     "server_error_title": "服务器出错了",
     "signed_in_as": "您当前以 {user} 的身份登录，角色为 {role}。",
     "try_again": "重试",
-    "unban_failed": "解除封禁失败"
+    "unban_failed": "解除封禁失败",
+    "audit_devices_unknown": "无法读取你的设备，因此未显示任何条目。请重试。",
+    "audit_verify_limited": "只有可以看到所有设备的帐户才能检查整个日志。"
   },
   "failure": {
     "billing_blocked": {
@@ -9208,7 +9210,8 @@
     "tls_status": "加密 (TLS)",
     "tls_unknown": "未知",
     "tls_wss": "浏览器中的控制台 (HTTPS)",
-    "try_again": "重试"
+    "try_again": "重试",
+    "limited_note": "仅列出与你的设备和你的帐户有关的条目。更新之前的条目仅对可以看到所有设备的帐户显示。"
   },
   "security_notice": {
     "button": "打开您的账户",

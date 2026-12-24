@@ -74,9 +74,12 @@ func (v *AuditView) Where(postgres bool, device string, accounts ...string) (str
 	if v == nil {
 		return "", nil
 	}
-	ids := v.Devices
-	if ids == nil {
-		ids = []string{}
+	// Rows about no device have "" there
+	ids := make([]string, 0, len(v.Devices))
+	for _, id := range v.Devices {
+		if id != "" {
+			ids = append(ids, id)
+		}
 	}
 	list, _ := json.Marshal(ids)
 	among := ` IN (SELECT value FROM json_each(?))`

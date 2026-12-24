@@ -51,22 +51,24 @@ export interface AuditQuery {
 const AuditPage = v.looseObject({
 	entries: v.optional(v.nullable(v.array(AuditRow)), null),
 	total: v.optional(v.nullable(v.number()), null),
-	all: v.optional(v.nullable(v.number()), null)
+	all: v.optional(v.nullable(v.number()), null),
+	limited: v.optional(v.boolean(), false)
 });
 
 /**
  * A page of the entries that match, newest first, with how many match
- * (total) and how many the log holds (all). The server answers at most
- * 500 a call.
+ * (total) and how many the log holds (all). An account limited to some
+ * devices gets only the entries it may read, in the counts too, and limited
+ * is true. The server answers at most 500 a call.
  */
 export async function searchAuditLog(
 	q: AuditQuery & { limit: number; offset: number },
 	signal?: AbortSignal
-): Promise<{ rows: AuditRow[]; total: number; all: number }> {
+): Promise<{ rows: AuditRow[]; total: number; all: number; limited: boolean }> {
 	const out = await api(wrapped(AuditPage), '/api/settings/audit/search', { query: { ...q }, signal });
 	const rows = out.entries ?? [];
 	const total = out.total ?? rows.length;
-	return { rows, total, all: out.all ?? total };
+	return { rows, total, all: out.all ?? total, limited: out.limited };
 }
 
 /**
@@ -118,6 +120,7 @@ const EventsAnswer = v.pipe(
 	v.looseObject({
 		data: v.optional(v.unknown()),
 		total: v.optional(v.nullable(v.number())),
+		limited: v.optional(v.boolean()),
 		events: v.optional(v.nullable(v.array(ServerEvent))),
 		items: v.optional(v.nullable(v.array(ServerEvent)))
 	}),
@@ -125,20 +128,20 @@ const EventsAnswer = v.pipe(
 		// Some versions wrap the Go body in { data }
 		const inner =
 			o.data && typeof o.data === 'object'
-				? (o.data as { total?: number; events?: unknown; items?: unknown })
+				? (o.data as { total?: number; limited?: boolean; events?: unknown; items?: unknown })
 				: o;
 		const raw = (inner.events ?? inner.items ?? o.events ?? o.items ?? []) as unknown[];
 		const events = raw.map((e) => v.parse(ServerEvent, e));
 		const total =
 			typeof inner.total === 'number' ? inner.total : typeof o.total === 'number' ? o.total : null;
-		return { events, total };
+		return { events, total, limited: !!inner.limited };
 	})
 );
 
 export function listServerEvents(
 	q: { limit: number; offset?: number; action?: string },
 	signal?: AbortSignal
-): Promise<{ events: ServerEvent[]; total: number | null }> {
+): Promise<{ events: ServerEvent[]; total: number | null; limited: boolean }> {
 	return api(EventsAnswer, '/api/panel/security-audit/events', {
 		query: { limit: q.limit, offset: q.offset, action: q.action },
 		signal
