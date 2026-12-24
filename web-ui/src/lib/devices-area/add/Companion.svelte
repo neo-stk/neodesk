@@ -264,10 +264,20 @@
 		tone: 'neutral'
 	});
 
-	/** The options' three reads, each guarded so one failure leaves the others */
+	/** Source and approval are the server's own, so they load with the page.
+	 *  The version list asks the source (GitHub by default, which allows few
+	 *  requests per address), so it waits until Options is opened. */
 	async function loadOptions(): Promise<void> {
 		optionsError = null;
-		await Promise.all([loadAvailable(), loadSource(), loadApproval()]);
+		await Promise.all([loadSource(), loadApproval()]);
+	}
+
+	/** Load the version list the first time Options is opened. */
+	let versionsLoaded = $state(false);
+	function loadVersionsOnce(): void {
+		if (versionsLoaded) return;
+		versionsLoaded = true;
+		void loadAvailable();
 	}
 
 	async function loadAvailable(): Promise<void> {
@@ -345,11 +355,12 @@
 	/** The approved version (the Production pin), shown without its tag prefix */
 	const approvedVersion = $derived(versionOf(approvedTag));
 	/** The newest imported release approval hasn't let out yet: it is not the
-	 *  approved one, so it waits for an admin to approve it below. */
+	 *  approved one, so it waits for an admin to approve it below. Taken from
+	 *  the imported release, not what the source offers, so the line still
+	 *  shows when the source can't be reached or no longer lists it. */
 	const waiting = $derived.by(() => {
-		if (!requireApproval) return undefined;
-		const newestImported = available.find((r) => r.imported);
-		return newestImported && newestImported.tag !== approvedTag ? newestImported : undefined;
+		if (!requireApproval || !latest?.tag || latest.tag === approvedTag) return undefined;
+		return { tag: latest.tag, version: versionOf(latest.tag) };
 	});
 
 	/** A typed mirror URL that may be saved (the server checks it too) */
@@ -493,6 +504,17 @@
 						</dd>
 					</dl>
 
+					{#if requireApproval && waiting}
+						<p class="companion-waiting">
+							{tf('companion.approval_waiting', '{version} waits for approval.', {
+								version: waiting.version
+							})}
+							<a href="#companion-rollout"
+								>{tf('companion.approval_where', 'Approve it in the update groups below.')}</a
+							>
+						</p>
+					{/if}
+
 					{#if canImport}
 						<div class="form-actions">
 							<Button
@@ -508,6 +530,9 @@
 							title={tf('companion.options_title', 'Options')}
 							level={3}
 							class="companion-options-disc"
+							ontoggle={(open) => {
+								if (open) loadVersionsOnce();
+							}}
 						>
 							<div class="companion-options">
 								{#if optionsError}<FormStatus message={optionsError} tone="error" />{/if}
@@ -628,16 +653,6 @@
 													})
 												: tf('companion.approved_none', 'Approved: none yet')}
 										</p>
-										{#if waiting}
-											<p class="companion-waiting">
-												{tf('companion.approval_waiting', '{version} waits for approval.', {
-													version: waiting.version || versionOf(waiting.tag)
-												})}
-												<a href="#companion-rollout"
-													>{tf('companion.approval_where', 'Approve it in the update groups below.')}</a
-												>
-											</p>
-										{/if}
 									{/if}
 									<FormStatus message={approvalStatus.message} tone={approvalStatus.tone} />
 								</div>
