@@ -24,7 +24,13 @@ var mesh = require('MeshAgent');
 var http = require('http');
 var childProcess = require('child_process');
 var fs = require('fs');
-var pathMod = require('path');
+// MeshAgent's JS engine has no 'path' module, so join paths ourselves
+// (require('path') would throw and stop the whole core from loading).
+function joinPath(a, b) {
+    var sep = (process.platform === 'win32') ? '\\' : '/';
+    if (a.length > 0 && a.charAt(a.length - 1) === sep) { return a + b; }
+    return a + sep + b;
+}
 
 var MESHRIGHT_REMOTECONTROL = 8;
 var MESHRIGHT_REMOTEVIEW = 256;
@@ -545,7 +551,7 @@ function getDirectoryInfo(dirPath) {
         var base = dirPath || (process.platform === 'win32' ? 'C:\\' : '/');
         var names = fs.readdirSync(base);
         for (var i = 0; i < names.length; i++) {
-            var full = pathMod.join(base, names[i]);
+            var full = joinPath(base, names[i]);
             try {
                 var st = fs.statSync(full);
                 ret.dir.push({ n: names[i], s: st.size, dt: Math.floor(st.mtimeMs / 1000) });
@@ -577,7 +583,7 @@ function handleFilesCommand(ws, data) {
         case 'rm': {
             if (!cmd.delfiles) break;
             for (var j = 0; j < cmd.delfiles.length; j++) {
-                var target = pathMod.join(cmd.path, cmd.delfiles[j]);
+                var target = joinPath(cmd.path, cmd.delfiles[j]);
                 try {
                     if (cmd.rec) deleteFolderRecursive(target);
                     else fs.unlinkSync(target);
@@ -612,7 +618,7 @@ function deleteFolderRecursive(p) {
     if (!fs.existsSync(p)) return;
     var entries = fs.readdirSync(p);
     for (var i = 0; i < entries.length; i++) {
-        var cur = pathMod.join(p, entries[i]);
+        var cur = joinPath(p, entries[i]);
         if (fs.lstatSync(cur).isDirectory()) deleteFolderRecursive(cur);
         else fs.unlinkSync(cur);
     }
