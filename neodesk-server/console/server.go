@@ -134,6 +134,11 @@ type Options struct {
 	// upgrade came over HTTPS (signal.Server.PanelProofForBrowser). nil:
 	// the bridge sends none, and the signal server treats it as any client.
 	SignalProof func(userID int64, consoleSession string, https bool, clientIP string) []byte
+	// ClientSockets are the WebSocket endpoints for clients of the signal
+	// server and the relay of this process, which the console's port serves
+	// at /ws/id and /ws/relay as well (clientsockets.go). A nil one leaves
+	// its path as it is without.
+	ClientSockets ClientSockets
 	// PublicRelay is told the relay the console's settings name after each
 	// save of the public endpoints, so the signal server of this process
 	// gives devices that relay (config.Config.SetPublicRelayServer). nil
@@ -206,6 +211,8 @@ type Server struct {
 	apiListener http.Handler
 	// apiClientIP is Options.ClientIP
 	apiClientIP func(r *http.Request) string
+	// clientSockets is Options.ClientSockets
+	clientSockets ClientSockets
 	// tokens are the API tokens (package admintoken); tokenRefusals keeps
 	// the audit log of refused tokens to one entry a minute per token
 	tokens        *admintoken.Service
@@ -247,7 +254,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	if getenv == nil {
 		getenv = func(string) string { return "" }
 	}
-	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, apiClientIP: opts.ClientIP}
+	s := &Server{cfg: cfg, early: kit.NewRouter(), router: kit.NewRouter(), jobs: jobs.New(), apiListener: opts.APIListener, apiClientIP: opts.ClientIP, clientSockets: opts.ClientSockets}
 	// lease is the Held check of one job, for the services that take one
 	lease := func(name string) func() bool {
 		return func() bool { return opts.Leases == nil || opts.Leases.Held(name) }
@@ -1150,7 +1157,8 @@ func (s *Server) Jobs() *jobs.Registry { return s.jobs }
 // (routing.go), when switched on, answers before all of them, a request
 // under ClientAPIPath goes to the client API (clientapipath.go), and the
 // NeoDesk apps' calls that only the server's API answers go to it
-// (deviceapi.go).
+// (deviceapi.go), and the clients' WebSocket connections to the ID server
+// and the relay (clientsockets.go).
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.serveOpenMetrics(w, r) {
 		return
@@ -1163,6 +1171,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.serveDeviceAPI(w, r) {
+		return
+	}
+	if s.serveClientSocket(w, r) {
 		return
 	}
 	if s.deps.Sockets.Serves(r) {
