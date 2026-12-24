@@ -37,9 +37,9 @@
 
 	const columns: Column<WaitingServiceKey>[] = [
 		{ id: 'device', label: t('registrations.col_device'), cell: deviceCell },
-		{ id: 'serial', label: t('service_key.serial'), cell: serialCell },
+		{ id: 'serial', label: t('toolkit.serial'), cell: serialCell },
 		{ id: 'ip', label: t('devices.ip_address'), cell: ipCell },
-		{ id: 'key', label: t('service_key.key'), cell: keyCell }
+		{ id: 'key', label: t('customfields.key'), cell: keyCell }
 	];
 </script>
 
@@ -50,14 +50,14 @@
 {#snippet ipCell(k: WaitingServiceKey)}{k.ip}{/snippet}
 {#snippet keyCell(k: WaitingServiceKey)}<span class="mono">{k.fingerprint}</span>{/snippet}
 
-<Dialog title={t('service_key.waits_title')} class="service-keys-dialog" {onclose}>
+<Dialog title={t('service_key.title')} class="service-keys-dialog" {onclose}>
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
 		<p>{t('service_key.waits')}</p>
 		<Table
 			rows={keys}
 			{columns}
 			key={(k) => k.device_id}
-			label={t('service_key.waits_title')}
+			label={t('service_key.title')}
 			selectable
 			bind:selection={picked}
 		/>

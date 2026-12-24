@@ -7894,21 +7894,14 @@
     },
     "service_key": {
         "title": "Background service",
-        "waits_title": "Background service waits for approval",
-        "waits": "Until you approve it, tasks with administrator rights wait.",
+        "waits": "The background service waits for approval. Until then, tasks with administrator rights wait.",
         "changed": "This request replaced another one that was waiting.",
-        "serial": "Serial number",
-        "key": "Key",
-        "approved": "Approved by {user}, {date}",
-        "refused": "Not approved. Tasks with administrator rights wait.",
         "withdraw": "Take back approval",
-        "withdraw_title": "Take back approval?",
         "withdraw_effect": "Tasks with administrator rights on {device} then wait until you approve it again.",
         "not_approved": "Another key is waiting by now. Check it before you approve it.",
         "with_device": "This also approves its background service, which runs tasks with administrator rights.",
         "several_wait_one": "The background service of {count} Mac waits for approval.",
-        "several_wait_other": "The background services of {count} Macs wait for approval.",
-        "review": "Review"
+        "several_wait_other": "The background services of {count} Macs wait for approval."
     },
     "registrations": {
         "allow_again": "Allow again",

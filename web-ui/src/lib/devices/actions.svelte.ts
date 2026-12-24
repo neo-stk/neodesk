@@ -768,7 +768,7 @@ export async function refuseService(d: DeviceLike, key: { fingerprint: string })
 export async function withdrawService(d: DeviceLike, key: { fingerprint: string }): Promise<boolean> {
 	if (!can('enrollment.approve')) return false;
 	const ok = await confirm({
-		title: t('service_key.withdraw_title'),
+		title: t('service_key.withdraw'),
 		message: t('service_key.withdraw_effect', { device: deviceLabel(d) }),
 		confirmLabel: t('service_key.withdraw')
 	});

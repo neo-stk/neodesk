@@ -10,6 +10,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import Status from '#lib/ui/Status.svelte';
 	import { allowService, refuseService, withdrawService } from '../actions.svelte.ts';
 	import type { DeviceLike } from '../model.ts';
 	import PanelSection from './PanelSection.svelte';
@@ -21,19 +22,19 @@
 	const approved = $derived(serviceKey.approved);
 	const mayDecide = $derived(can('enrollment.approve'));
 	const labels = $derived({
-		serial: t('service_key.serial'),
+		serial: t('toolkit.serial'),
 		address: t('devices.ip_address'),
-		key: t('service_key.key')
+		key: t('customfields.key')
 	});
 </script>
 
 {#if request && !request.refused}
-	<Notice tone="warning" title={t('service_key.waits_title')} role="note">
+	<Notice tone="warning" title={t('service_key.title')} role="note">
 		<p>{t('service_key.waits')}</p>
 		{#if request.changed}<p>{t('service_key.changed')}</p>{/if}
 		<Facts items={serviceFacts(request, labels)} />
 		{#if mayDecide}
-			<div class="dp-buttons">
+			<div class="decide">
 				<Button size="sm" variant="primary" onclick={() => void allowService(device, request)}
 					>{t('registrations.approve_btn')}</Button
 				>
@@ -47,34 +48,42 @@
 
 {#if approved || request?.refused}
 	<PanelSection title={t('service_key.title')}>
-		{#if approved}
-			<p>
-				{t('service_key.approved', {
-					user: approved.approved_by,
-					date: formatDateTime(approved.approved_at)
-				})}
-			</p>
-			{#if mayDecide}
-				<Button size="sm" onclick={() => void withdrawService(device, approved)}
-					>{t('service_key.withdraw')}</Button
+		<div class="decided">
+			{#if approved}
+				<Status tone="good" label={t('registrations.status_approved')} />
+				<span class="dp-muted"
+					>{t('registrations.decided_by_on', {
+						name: approved.approved_by,
+						date: formatDateTime(approved.approved_at)
+					})}</span
 				>
+				{#if mayDecide}
+					<Button size="sm" onclick={() => void withdrawService(device, approved)}
+						>{t('service_key.withdraw')}</Button
+					>
+				{/if}
+			{:else if request}
+				<Status tone="neutral" label={t('registrations.status_rejected')} />
+				{#if mayDecide}
+					<Button size="sm" onclick={() => void allowService(device, request)}
+						>{t('registrations.approve_btn')}</Button
+					>
+				{/if}
 			{/if}
-		{:else if request}
-			<p>{t('service_key.refused')}</p>
-			<Facts items={serviceFacts(request, labels)} />
-			{#if mayDecide}
-				<Button size="sm" onclick={() => void allowService(device, request)}
-					>{t('registrations.approve_btn')}</Button
-				>
-			{/if}
-		{/if}
+		</div>
+		{#if !approved && request}<Facts items={serviceFacts(request, labels)} />{/if}
 	</PanelSection>
 {/if}
 
 <style>
-	.dp-buttons {
+	.decide,
+	.decided {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-2);
+	}
+	.decide {
 		margin-top: var(--space-3);
 	}
 </style>
