@@ -134,10 +134,10 @@ export type ImportSourceKind = 'github' | 'folder' | 'https';
  */
 export const ImportSource = v.looseObject({
 	source: v.optional(v.picklist(['github', 'folder', 'https']), 'github'),
-	folder: v.optional(v.nullable(v.string()), ''),
 	path: v.optional(v.nullable(v.string()), ''),
 	url_set: v.optional(v.nullable(v.boolean()), false),
-	url_host: v.optional(v.nullable(v.string()), '')
+	url_host: v.optional(v.nullable(v.string()), ''),
+	own_key: v.optional(v.nullable(v.boolean()), false)
 });
 export type ImportSource = v.InferOutput<typeof ImportSource>;
 
@@ -148,12 +148,12 @@ export async function getImportSource(signal?: AbortSignal): Promise<ImportSourc
 
 /**
  * Change the import source. The mirror URL must be https; the server checks
- * it too and may answer a 400 with the reason. Always send the current
- * folder back unchanged. Needs an admin.
+ * it too and may answer a 400 with the reason. A folder import reads from
+ * NEODESK_COMPANION_RELEASE_DIR or the data folder, so there is nothing more
+ * to send for it. Needs an admin.
  */
 export async function setImportSource(body: {
 	source: ImportSourceKind;
-	folder: string;
 	url: string;
 }): Promise<ImportSource> {
 	return api(ImportSource, '/api/companion-releases/source', { method: 'PUT', body });

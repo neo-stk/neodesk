@@ -363,7 +363,7 @@
 		if (kind === 'https') return;
 		savingSource = true;
 		try {
-			await applySource({ source: kind, folder: source?.folder ?? '', url: '' });
+			await applySource({ source: kind, url: '' });
 		} catch (err) {
 			sourceChoice = source?.source ?? 'github';
 			sourceStatus = { message: why(err), tone: 'error' };
@@ -377,7 +377,7 @@
 		savingSource = true;
 		sourceStatus = { message: '', tone: 'neutral' };
 		try {
-			await applySource({ source: 'https', folder: source?.folder ?? '', url: mirrorUrl.trim() });
+			await applySource({ source: 'https', url: mirrorUrl.trim() });
 		} catch (err) {
 			sourceStatus = { message: why(err), tone: 'error' };
 		} finally {
@@ -386,11 +386,7 @@
 	}
 
 	/** Save a source, then reload the source and the versions it offers */
-	async function applySource(body: {
-		source: ImportSourceKind;
-		folder: string;
-		url: string;
-	}): Promise<void> {
+	async function applySource(body: { source: ImportSourceKind; url: string }): Promise<void> {
 		const s = await setImportSource(body);
 		source = s;
 		sourceChoice = s.source;
@@ -544,6 +540,15 @@
 											onchange={() => void pickSource('https')}
 										/>
 									</fieldset>
+
+									{#if source?.own_key}
+										<p class="text-muted">
+											{tf(
+												'companion.source_own_key',
+												'Generic Companions always update from the official GitHub releases. This source is for the releases signed with your own key.'
+											)}
+										</p>
+									{/if}
 
 									{#if sourceChoice === 'folder'}
 										<span class="option-field"
