@@ -3,46 +3,21 @@ package meshcentral
 import (
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
 )
-
-// seesEveryDevice reports the roles whose accounts see every device, as
-// kit.RequireDeviceInScope has them.
-func seesEveryDevice(role string) bool {
-	switch role {
-	case "super_admin", "admin", "global_admin", "server_admin":
-		return true
-	}
-	return false
-}
-
-// recordingDevice is the device id a recording's file name starts with:
-// the name is <device>_<type>_<time>_<relay>.mcrec, and the device id may
-// hold "_" itself. "" for a name of another form.
-func recordingDevice(name string) string {
-	base, ok := strings.CutSuffix(name, ".mcrec")
-	if !ok {
-		return ""
-	}
-	parts := strings.Split(base, "_")
-	if len(parts) < 4 {
-		return ""
-	}
-	return strings.Join(parts[:len(parts)-3], "_")
-}
 
 // maySeeRecording reports whether the account may see a recording: an
 // admin role sees every one, any other account those of a known device in
 // its scope.
 func (h *handlers) maySeeRecording(r *http.Request, name string) (bool, error) {
 	user := kit.User(r)
-	if user == nil || seesEveryDevice(user.Role) {
+	if user == nil || kit.SeesEveryDevice(user.Role) {
 		return true, nil
 	}
-	id := recordingDevice(name)
+	id := meshcentral.RecordingDevice(name)
 	if id == "" {
 		return false, nil
 	}

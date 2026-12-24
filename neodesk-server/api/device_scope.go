@@ -95,7 +95,10 @@ func (s *Server) visiblePeerSet(r *http.Request, peers []*db.Peer) (map[string]b
 	}
 	var visible map[string]bool
 	if username != "" && role != "" {
-		visible = s.rustDeskVisiblePeerSet(s.rustDeskUserForGroups(r, username, role), role, peerByID)
+		var err error
+		if visible, err = s.rustDeskVisiblePeerSet(s.rustDeskUserForGroups(r, username, role), role, peerByID); err != nil {
+			return nil, err
+		}
 	}
 	if visible == nil && orgID == "" {
 		return nil, nil

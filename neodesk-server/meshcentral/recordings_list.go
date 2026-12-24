@@ -105,3 +105,18 @@ func ListSessionRecordings(dataDir string) ([]SessionRecording, error) {
 	}
 	return out, nil
 }
+
+// RecordingDevice is the device id a recording's file name starts with:
+// the name is <device>_<type>_<time>_<relay>.mcrec, and the device id may
+// hold "_" itself. "" for a name of another form.
+func RecordingDevice(name string) string {
+	base, ok := strings.CutSuffix(name, ".mcrec")
+	if !ok {
+		return ""
+	}
+	parts := strings.Split(base, "_")
+	if len(parts) < 4 {
+		return ""
+	}
+	return strings.Join(parts[:len(parts)-3], "_")
+}

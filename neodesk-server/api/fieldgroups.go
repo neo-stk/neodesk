@@ -34,16 +34,12 @@ func (s *Server) fields() *devicefields.Service {
 
 // fieldGroupMembers are the devices of candidates that a field group's
 // filter takes in. A failed read takes in none.
-func (s *Server) fieldGroupMembers(ctx context.Context, filter string, candidates []string) []string {
+func (s *Server) fieldGroupMembers(ctx context.Context, filter string, candidates []string) ([]string, error) {
 	fields := s.fields()
 	if fields == nil || strings.TrimSpace(filter) == "" || len(candidates) == 0 {
-		return nil
+		return nil, nil
 	}
-	ids, err := fields.GroupMembers(ctx, filter, candidates)
-	if err != nil {
-		return nil
-	}
-	return ids
+	return fields.GroupMembers(ctx, filter, candidates)
 }
 
 // fieldViewer is what the caller may see of device fields: restricted

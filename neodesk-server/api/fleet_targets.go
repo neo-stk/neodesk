@@ -148,7 +148,8 @@ func (g *fleetGroups) find(ref string) *db.DeviceGroup {
 func (g *fleetGroups) members(group *db.DeviceGroup) []string {
 	var ids []string
 	if group.SourceType == devicefields.GroupSource {
-		return g.s.fieldGroupMembers(context.Background(), group.TagFilter, g.s.allPeerIDs())
+		ids, _ := g.s.fieldGroupMembers(context.Background(), group.TagFilter, g.s.allPeerIDs())
+		return ids
 	}
 	if group.SourceType == "tag" && group.TagFilter != "" {
 		peers, _ := g.s.db.ListPeersByTag(group.TagFilter)

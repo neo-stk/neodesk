@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -91,7 +92,11 @@ func (s *Server) buildRustDeskPeerList(r *http.Request) ([]map[string]any, int) 
 		}
 	}
 
-	visiblePeer := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	visiblePeer, err := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	if err != nil {
+		log.Printf("[api] No devices for %s: %v", username, err)
+		return nil, 0
+	}
 	if !s.canBrowseRustDeskInventory(role) {
 		filtered := make(map[string]*db.Peer, len(allowedIDs))
 		for id := range allowedIDs {
@@ -547,7 +552,11 @@ func (s *Server) collectRustDeskTags(r *http.Request, username string, role stri
 
 	peerByID, _ := s.loadRustDeskPeerByID(username, role)
 	user := s.rustDeskUserForGroups(r, username, role)
-	visible := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	visible, err := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	if err != nil {
+		log.Printf("[api] No device tags for %s: %v", username, err)
+		return ab.Tags
+	}
 	for id, p := range peerByID {
 		if p == nil || p.Banned || p.SoftDeleted {
 			continue

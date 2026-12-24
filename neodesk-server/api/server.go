@@ -857,8 +857,8 @@ func (s *Server) routes() *http.ServeMux {
 	// Enrollment: the pending and history lists and the decisions ask enrollment.approve
 	mux.HandleFunc("GET /api/enrollment/pending", s.requirePermission(auth.PermEnrollmentApprove, s.handleListPendingDevices))
 	mux.HandleFunc("GET /api/enrollment/history", s.requirePermission(auth.PermEnrollmentApprove, s.handleListEnrollmentHistory))
-	mux.HandleFunc("POST /api/enrollment/approve/{id}", s.requirePermission(auth.PermEnrollmentApprove, s.handleApproveDevice))
-	mux.HandleFunc("POST /api/enrollment/reject/{id}", s.requirePermission(auth.PermEnrollmentApprove, s.handleRejectDevice))
+	mux.HandleFunc("POST /api/enrollment/approve/{id}", s.requirePermission(auth.PermEnrollmentApprove, s.scopedDevice(s.handleApproveDevice)))
+	mux.HandleFunc("POST /api/enrollment/reject/{id}", s.requirePermission(auth.PermEnrollmentApprove, s.scopedDevice(s.handleRejectDevice)))
 	mux.HandleFunc("POST /api/enrollment/clear-rejection/{id}", s.requirePermission(auth.PermEnrollmentApprove, s.handleClearEnrollmentRejection))
 
 	// LDAP configuration (server.config permission)
@@ -983,7 +983,7 @@ func (s *Server) routes() *http.ServeMux {
 	// Management REST endpoints: status asks device.view. Send hands the
 	// agent any message, so it asks the agent's strongest tool, its
 	// terminal, and the device must be in the caller's scope (L388).
-	mux.HandleFunc("GET /api/nd/mgmt/{device_id}/status", s.requirePermission(auth.PermDeviceView, s.handleNdMgmtStatus))
+	mux.HandleFunc("GET /api/nd/mgmt/{device_id}/status", s.requirePermission(auth.PermDeviceView, s.scopedDeviceAt("device_id", s.handleNdMgmtStatus)))
 	mux.HandleFunc("POST /api/nd/mgmt/{device_id}/send", s.requirePermission(auth.PermAgentTerminal, s.scopedDeviceAt("device_id", s.unblocked("device_id", s.handleNdMgmtSend))))
 	mux.HandleFunc("GET /api/nd/mgmt/connected", s.requirePermission(auth.PermDeviceView, s.handleNdMgmtConnected))
 
@@ -1378,7 +1378,12 @@ func (s *Server) handleListPeers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		user := s.rustDeskUserForGroups(r, username, role)
-		if visible := s.rustDeskVisiblePeerSet(user, role, peerByID); visible != nil {
+		visible, err := s.rustDeskVisiblePeerSet(user, role, peerByID)
+		if err != nil {
+			writeInternalError(w, err, "device scope")
+			return
+		}
+		if visible != nil {
 			filtered := make([]*db.Peer, 0, len(peers))
 			for _, p := range peers {
 				if p != nil && visible[p.ID] {
@@ -2194,10 +2199,19 @@ func (s *Server) handleSetConfig(w http.ResponseWriter, r *http.Request) {
 // --- New Phase 4 Handlers ---
 
 // handleStatusSummary returns aggregate device status counts.
+// It counts the devices the caller sees.
 // GET /api/peers/status/summary
 func (s *Server) handleStatusSummary(w http.ResponseWriter, r *http.Request) {
-	stats := s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold)
-	writeJSON(w, http.StatusOK, stats)
+	visible, err := s.visibleDeviceIDs(r)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	if visible == nil {
+		writeJSON(w, http.StatusOK, s.peers.GetStats(config.DegradedThreshold, config.CriticalThreshold))
+		return
+	}
+	writeJSON(w, http.StatusOK, s.peers.GetStatsOf(config.DegradedThreshold, config.CriticalThreshold, func(id string) bool { return visible[id] }))
 }
 
 // handleOnlinePeers returns detailed snapshots of all currently online peers.

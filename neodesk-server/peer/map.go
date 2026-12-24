@@ -924,13 +924,22 @@ func (m *Map) OnlineStates(ids []string, timeout time.Duration) []byte {
 
 // GetStats computes aggregate statistics for all peers in the map.
 func (m *Map) GetStats(degradedThreshold, criticalThreshold int32) Stats {
+	return m.GetStatsOf(degradedThreshold, criticalThreshold, func(string) bool { return true })
+}
+
+// GetStatsOf is GetStats for the peers that counts names.
+func (m *Map) GetStatsOf(degradedThreshold, criticalThreshold int32, counts func(id string) bool) Stats {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	s := Stats{Total: len(m.entries)}
+	var s Stats
 	var totalUptime, totalBeatAge float64
 
-	for _, e := range m.entries {
+	for id, e := range m.entries {
+		if !counts(id) {
+			continue
+		}
+		s.Total++
 		status := e.ComputeStatus(degradedThreshold, criticalThreshold)
 		switch status {
 		case StatusOnline:

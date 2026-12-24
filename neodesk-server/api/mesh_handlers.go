@@ -505,7 +505,29 @@ func (s *Server) handleMeshRecordingsList(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	list, err = keepRecordings(s, r, list, func(rec meshcentral.MeshRecording) string { return rec.ID })
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{"recordings": list})
+}
+
+// keepRecordings leaves the recordings of the devices the caller sees. One
+// that belongs to no device the server knows is for callers that see every
+// device.
+func keepRecordings[T any](s *Server, r *http.Request, list []T, name func(T) string) ([]T, error) {
+	visible, err := s.visibleDeviceIDs(r)
+	if err != nil || visible == nil {
+		return list, err
+	}
+	kept := make([]T, 0, len(list))
+	for _, rec := range list {
+		if visible[meshcentral.RecordingDevice(name(rec))] {
+			kept = append(kept, rec)
+		}
+	}
+	return kept, nil
 }
 
 func (s *Server) handleMeshRecordingDownload(w http.ResponseWriter, r *http.Request) {
@@ -517,6 +539,15 @@ func (s *Server) handleMeshRecordingDownload(w http.ResponseWriter, r *http.Requ
 	path, err := meshcentral.MeshRecordingPath(s.meshDataDir(), id)
 	if err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "recording not found"})
+		return
+	}
+	seen, err := keepRecordings(s, r, []string{id}, func(id string) string { return id })
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	if len(seen) == 0 {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Device not in your scope"})
 		return
 	}
 	if s.auditLog != nil {
@@ -537,7 +568,10 @@ func (s *Server) handleSessionRecordingsList(w http.ResponseWriter, r *http.Requ
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		list = meshList
+		if list, err = keepRecordings(s, r, meshList, func(rec meshcentral.SessionRecording) string { return rec.ID }); err != nil {
+			writeInternalError(w, err, "device scope")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"recordings": list,

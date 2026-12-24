@@ -441,7 +441,12 @@ func (s *Server) handleNdMgmtSend(w http.ResponseWriter, r *http.Request) {
 // handleNdMgmtConnected returns all connected NeoDesk apps.
 // Route: GET /api/nd/mgmt/connected
 func (s *Server) handleNdMgmtConnected(w http.ResponseWriter, r *http.Request) {
-	ids := mgmtHub.ConnectedDevices()
+	visible, err := s.visibleDeviceIDs(r)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	ids := onlyVisible(mgmtHub.ConnectedDevices(), visible)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"devices": ids,
 		"count":   len(ids),
