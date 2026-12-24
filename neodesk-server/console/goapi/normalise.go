@@ -154,6 +154,14 @@ func normalisePeer(peer any, now time.Time) *Object {
 	if Truthy(p("response_state_unreadable")) {
 		out.Set("response_state_unreadable", true)
 	}
+	// The app was deleted from the computer while its background service
+	// still runs (#1285), with the time it was first seen gone
+	if Truthy(p("app_missing")) {
+		out.Set("app_missing", true)
+		if v := jsString(text("app_missing_since")); v != "" {
+			out.Set("app_missing_since", v)
+		}
+	}
 	return out
 }
 

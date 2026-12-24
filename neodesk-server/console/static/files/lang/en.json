@@ -4050,7 +4050,11 @@
         "stalled_title": "No reports since {when}",
         "stalled_rejected": "The computer is online, but the server can't open its reports. That happens when it was set back to an older state, such as from an image. Delete the device here and let it join again.",
         "stalled_unsealed": "The computer is online, but the app on it couldn't get this server's key, so it only says that it is on. Check that a proxy in front of the server lets /api/telemetry/key through, then restart NeoDesk on the computer.",
-        "stalled_missing": "The computer is online, but no report arrives. It reaches the ID server and not the server's API. Check the API server in its settings, and that no firewall blocks that address."
+        "stalled_missing": "The computer is online, but no report arrives. It reaches the ID server and not the server's API. Check the API server in its settings, and that no firewall blocks that address.",
+        "app_missing_title": "App deleted",
+        "app_missing_line": "The app was deleted from this Mac. Its background service still runs.",
+        "app_missing_since": "Noticed {date}.",
+        "app_missing_install": "How to install it again"
     },
     "device_response": {
         "allow": "Allow new sessions",

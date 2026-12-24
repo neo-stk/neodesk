@@ -74,6 +74,24 @@ func OpenSQLite(path string) (*DB, error) {
 	return &DB{write: write, read: read, dialect: SQLite, sqliteDSN: base}, nil
 }
 
+// TakeOver makes d the database from is, with what from's last Migrate
+// found, and closes the connections d had. from must not be used or closed
+// afterwards. It is for storetest, which puts a copy of a migrated database
+// behind a handle a test already has; nothing may use d meanwhile.
+func (d *DB) TakeOver(from *DB) error {
+	err := d.Close()
+	d.write, d.read, d.dialect, d.sqliteDSN = from.write, from.read, from.dialect, from.sqliteDSN
+	d.CopyMigrated(from)
+	return err
+}
+
+// CopyMigrated gives d what from's last Migrate found, for a d whose tables
+// are a copy of from's.
+func (d *DB) CopyMigrated(from *DB) {
+	d.shape.Store(from.shape.Load())
+	d.newInstall.Store(from.newInstall.Load())
+}
+
 func openSQLiteHandle(dsn string, conns int) (*sql.DB, error) {
 	handle, err := sql.Open("sqlite", dsn)
 	if err != nil {

@@ -49,7 +49,7 @@ func TestNewInstallLogsNoAddedColumns(t *testing.T) {
 			prev := log.Writer()
 			log.SetOutput(&buf)
 			defer log.SetOutput(prev)
-			storetest.Prepare(t, storetest.SQLite(t), origin)
+			storetest.MigrateFrom(t, storetest.SQLite(t), origin)
 			added := strings.Count(buf.String(), "Migration: added")
 			if origin == storetest.GoServerFirst && added != 0 {
 				t.Errorf("a new install logged %d added columns or rows:\n%s", added, buf.String())

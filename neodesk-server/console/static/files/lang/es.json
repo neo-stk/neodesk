@@ -4050,7 +4050,11 @@
     "stalled_title": "Sin informes desde {when}",
     "stalled_rejected": "El equipo está en línea, pero el servidor no puede abrir sus informes. Ocurre cuando se ha devuelto a un estado anterior, por ejemplo desde una imagen. Elimina el dispositivo aquí y deja que se una de nuevo.",
     "stalled_unsealed": "El equipo está en línea, pero su app no ha podido obtener la clave de este servidor y solo indica que está encendido. Comprueba que un proxy delante del servidor deje pasar /api/telemetry/key y reinicia NeoDesk en el equipo.",
-    "stalled_missing": "El equipo está en línea, pero no llega ningún informe. Llega al servidor de ID, pero no a la API del servidor. Comprueba el servidor API en sus ajustes y que ningún cortafuegos bloquee esa dirección."
+    "stalled_missing": "El equipo está en línea, pero no llega ningún informe. Llega al servidor de ID, pero no a la API del servidor. Comprueba el servidor API en sus ajustes y que ningún cortafuegos bloquee esa dirección.",
+    "app_missing_title": "App eliminada",
+    "app_missing_line": "La app se eliminó de este Mac. Su servicio en segundo plano sigue funcionando.",
+    "app_missing_since": "Detectado el {date}.",
+    "app_missing_install": "Cómo volver a instalarla"
   },
   "device_response": {
     "allow": "Permitir sesiones nuevas",

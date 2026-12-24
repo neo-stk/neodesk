@@ -107,27 +107,10 @@ func TestManyDevicesAddsAndRemovesOnlyPerfDevices(t *testing.T) {
 }
 
 // testDSN is what devseed is given to reach a test database: the SQLite
-// file, or the PostgreSQL address with the test's schema.
+// file, or the PostgreSQL address with the test's database and schema.
 func testDSN(t *testing.T, db *store.DB) string {
 	t.Helper()
-	ctx := context.Background()
-	if !db.IsPostgres() {
-		var path string
-		if err := db.QueryRow(ctx, `SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	var schema string
-	if err := db.QueryRow(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
-		t.Fatal(err)
-	}
-	dsn := os.Getenv(storetest.PostgresEnv)
-	sep := "?"
-	if strings.Contains(dsn, "?") {
-		sep = "&"
-	}
-	return dsn + sep + "search_path=" + schema
+	return storetest.DSN(t, db)
 }
 
 func TestRegisterPeerIsTheHandEncodedMessage(t *testing.T) {

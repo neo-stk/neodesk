@@ -4071,7 +4071,11 @@
     "stalled_title": "Žádná hlášení od {when}",
     "stalled_rejected": "Počítač je online, ale server nedokáže otevřít jeho hlášení. Stává se to, když byl vrácen do staršího stavu, například z obrazu disku. Smažte zde zařízení a nechte ho znovu připojit.",
     "stalled_unsealed": "Počítač je online, ale aplikace na něm nezískala klíč tohoto serveru a hlásí jen, že je zapnutý. Zkontrolujte, že proxy před serverem propouští /api/telemetry/key, a restartujte NeoDesk na počítači.",
-    "stalled_missing": "Počítač je online, ale žádné hlášení nepřichází. Dosáhne na ID server, ale ne na API serveru. Zkontrolujte API server v jeho nastavení a že tuto adresu neblokuje firewall."
+    "stalled_missing": "Počítač je online, ale žádné hlášení nepřichází. Dosáhne na ID server, ale ne na API serveru. Zkontrolujte API server v jeho nastavení a že tuto adresu neblokuje firewall.",
+    "app_missing_title": "Aplikace smazána",
+    "app_missing_line": "Aplikace byla z tohoto Macu smazána. Její služba na pozadí stále běží.",
+    "app_missing_since": "Zjištěno {date}.",
+    "app_missing_install": "Jak ji nainstalovat znovu"
   },
   "device_response": {
     "allow": "Povolit nové relace",

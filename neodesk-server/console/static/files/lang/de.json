@@ -4050,7 +4050,11 @@
     "stalled_title": "Keine Meldungen seit {when}",
     "stalled_rejected": "Der Computer ist online, aber der Server kann seine Meldungen nicht öffnen. Das passiert, wenn er auf einen älteren Stand zurückgesetzt wurde, etwa aus einem Abbild. Lösche das Gerät hier und lass es neu beitreten.",
     "stalled_unsealed": "Der Computer ist online, aber die App darauf hat den Schlüssel dieses Servers nicht bekommen und meldet nur, dass er an ist. Prüfe, ob ein Proxy vor dem Server /api/telemetry/key durchlässt, und starte NeoDesk auf dem Computer neu.",
-    "stalled_missing": "Der Computer ist online, aber es kommt keine Meldung an. Er erreicht den ID-Server, aber nicht die API des Servers. Prüfe den API-Server in seinen Einstellungen und ob eine Firewall diese Adresse blockiert."
+    "stalled_missing": "Der Computer ist online, aber es kommt keine Meldung an. Er erreicht den ID-Server, aber nicht die API des Servers. Prüfe den API-Server in seinen Einstellungen und ob eine Firewall diese Adresse blockiert.",
+    "app_missing_title": "App gelöscht",
+    "app_missing_line": "Die App wurde von diesem Mac gelöscht. Der Hintergrunddienst läuft weiter.",
+    "app_missing_since": "Bemerkt am {date}.",
+    "app_missing_install": "So installierst du sie wieder"
   },
   "device_response": {
     "allow": "Neue Sitzungen zulassen",

@@ -31,7 +31,7 @@ func TestATakenPortGivesWayOnlyWithoutConsolePort(t *testing.T) {
 			DataDir: data, UploadsDir: filepath.Join(data, "uploads"),
 			LangDir: filepath.Join("static", "files", "lang"), WebUIDir: filepath.Join(data, "no-build"),
 			DefaultLanguage: "en", EnvPath: filepath.Join(data, ".env"),
-			Getenv: func(key string) string { return map[string]string{"SESSION_SECRET": testSecret}[key] },
+			Getenv: testEnv,
 		}
 		s, err := New(context.Background(), Options{Config: cfg, Store: storetest.Migrated(t), API: http.NotFoundHandler()})
 		if err != nil {

@@ -4056,7 +4056,11 @@
     "stalled_title": "Không có báo cáo từ {when}",
     "stalled_rejected": "Máy tính đang trực tuyến, nhưng máy chủ không mở được báo cáo của nó. Điều này xảy ra khi máy được đưa về trạng thái cũ hơn, chẳng hạn từ một ảnh đĩa. Xóa thiết bị ở đây và để nó tham gia lại.",
     "stalled_unsealed": "Máy tính đang trực tuyến, nhưng ứng dụng trên đó không lấy được khóa của máy chủ này nên chỉ báo là máy đang bật. Kiểm tra xem proxy phía trước máy chủ có cho /api/telemetry/key đi qua không, rồi khởi động lại NeoDesk trên máy tính.",
-    "stalled_missing": "Máy tính đang trực tuyến, nhưng không có báo cáo nào đến. Nó tới được máy chủ ID nhưng không tới được API của máy chủ. Kiểm tra máy chủ API trong cài đặt của nó và xem tường lửa có chặn địa chỉ đó không."
+    "stalled_missing": "Máy tính đang trực tuyến, nhưng không có báo cáo nào đến. Nó tới được máy chủ ID nhưng không tới được API của máy chủ. Kiểm tra máy chủ API trong cài đặt của nó và xem tường lửa có chặn địa chỉ đó không.",
+    "app_missing_title": "Ứng dụng đã bị xóa",
+    "app_missing_line": "Ứng dụng đã bị xóa khỏi máy Mac này. Dịch vụ nền của nó vẫn đang chạy.",
+    "app_missing_since": "Phát hiện {date}.",
+    "app_missing_install": "Cách cài đặt lại"
   },
   "device_response": {
     "allow": "Cho phép phiên mới",

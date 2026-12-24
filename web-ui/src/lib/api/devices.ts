@@ -62,6 +62,10 @@ export const Device = v.looseObject({
 	response_isolation: v.optional(v.string()),
 	/** Only when true: the server couldn't read the block and isolation */
 	response_state_unreadable: v.optional(v.boolean()),
+	/** The NeoDesk app was deleted from the computer while its background service keeps running (#1285) */
+	app_missing: v.optional(v.boolean()),
+	/** When app_missing was first seen */
+	app_missing_since: v.optional(v.string()),
 	created_at: Str,
 	last_online: Str,
 	ban_reason: Str,

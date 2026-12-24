@@ -4050,7 +4050,11 @@
     "stalled_title": "Aucun rapport depuis {when}",
     "stalled_rejected": "L'ordinateur est en ligne, mais le serveur ne peut pas ouvrir ses rapports. Cela arrive quand il a été ramené à un état antérieur, par exemple à partir d'une image. Supprimez l'appareil ici et laissez-le rejoindre à nouveau.",
     "stalled_unsealed": "L'ordinateur est en ligne, mais son application n'a pas pu obtenir la clé de ce serveur et signale seulement qu'il est allumé. Vérifiez qu'un proxy devant le serveur laisse passer /api/telemetry/key, puis redémarrez NeoDesk sur l'ordinateur.",
-    "stalled_missing": "L'ordinateur est en ligne, mais aucun rapport n'arrive. Il atteint le serveur ID, mais pas l'API du serveur. Vérifiez le serveur API dans ses paramètres et qu'aucun pare-feu ne bloque cette adresse."
+    "stalled_missing": "L'ordinateur est en ligne, mais aucun rapport n'arrive. Il atteint le serveur ID, mais pas l'API du serveur. Vérifiez le serveur API dans ses paramètres et qu'aucun pare-feu ne bloque cette adresse.",
+    "app_missing_title": "Application supprimée",
+    "app_missing_line": "L'application a été supprimée de ce Mac. Son service en arrière-plan fonctionne toujours.",
+    "app_missing_since": "Détecté le {date}.",
+    "app_missing_install": "Comment la réinstaller"
   },
   "device_response": {
     "allow": "Autoriser les nouvelles sessions",

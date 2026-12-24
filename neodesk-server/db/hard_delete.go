@@ -10,11 +10,12 @@ package db
 // telemetry sequences, public key, key request and refusal, its background
 // service's key, second factor secret, name, sync mode, bundle, CDAP
 // manifest, mesh group, quick support mark, the strategy options a RustDesk
-// client got and the hybrid key its packets are sealed to.
+// client got, the hybrid key its packets are sealed to and the mark that
+// its app was deleted while its service runs.
 var deviceConfigPrefixes = []string{
 	"telemetry_seq_", "telemetry_root_seq_", "device_public_key_", "device_key_request_", "device_key_refused_", "device_service_key_",
 	"device_totp_secret_", "device_display_name_", "device_sync_mode_", "device_bundle_id_",
-	"cdap_manifest_", "mesh_group_id_", "quick_support_device_", "strategy_sent_", "device_packet_key_",
+	"cdap_manifest_", "mesh_group_id_", "quick_support_device_", "strategy_sent_", "device_packet_key_", "app_missing_",
 }
 
 // deviceRowTables are the tables with rows of the device: its passwords

@@ -4092,7 +4092,11 @@
     "stalled_title": "Brak raportów od {when}",
     "stalled_rejected": "Komputer jest online, ale serwer nie może otworzyć jego raportów. Dzieje się tak, gdy przywrócono go do starszego stanu, na przykład z obrazu. Usuń tu urządzenie i pozwól mu dołączyć ponownie.",
     "stalled_unsealed": "Komputer jest online, ale aplikacja na nim nie mogła pobrać klucza tego serwera i zgłasza tylko, że jest włączony. Sprawdź, czy proxy przed serwerem przepuszcza /api/telemetry/key, a potem uruchom ponownie NeoDesk na komputerze.",
-    "stalled_missing": "Komputer jest online, ale nie dociera żaden raport. Łączy się z serwerem ID, ale nie z API serwera. Sprawdź serwer API w jego ustawieniach i czy zapora nie blokuje tego adresu."
+    "stalled_missing": "Komputer jest online, ale nie dociera żaden raport. Łączy się z serwerem ID, ale nie z API serwera. Sprawdź serwer API w jego ustawieniach i czy zapora nie blokuje tego adresu.",
+    "app_missing_title": "Aplikacja usunięta",
+    "app_missing_line": "Aplikacja została usunięta z tego Maca. Jej usługa w tle nadal działa.",
+    "app_missing_since": "Zauważono {date}.",
+    "app_missing_install": "Jak zainstalować ją ponownie"
   },
   "device_response": {
     "allow": "Zezwól na nowe sesje",

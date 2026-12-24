@@ -56,7 +56,10 @@ type Gateway struct {
 	cancel context.CancelFunc
 
 	activeAgents atomic.Int64
-	version      string
+	// pendingAgents counts the connections held open for approval, capped
+	// at maxPendingAgents.
+	pendingAgents atomic.Int64
+	version       string
 
 	// enroll keeps new agents until they are approved (SetEnrollmentQueue).
 	enroll atomic.Pointer[enrollmentQueue]
@@ -141,7 +144,7 @@ func (g *Gateway) AgentCertInfo() (path string, present bool, modified string) {
 func (g *Gateway) IsConnected(peerID string) bool {
 	if v, ok := g.agents.Load(peerID); ok {
 		ac, _ := v.(*AgentConn)
-		return ac != nil && ac.authenticated
+		return ac != nil && ac.authenticated.Load()
 	}
 	return false
 }

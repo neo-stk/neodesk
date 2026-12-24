@@ -24,10 +24,14 @@ func (g *Gateway) registerAgent(ac *AgentConn) (string, error) {
 		hostname = "MeshAgent-" + ac.meshNodeID[:min(8, len(ac.meshNodeID))]
 	}
 
+	// The device is known and connected, but not online yet: it goes online
+	// once its core runs (markAgentReady). Until then a command, terminal,
+	// files or desktop sent to it would be lost, so the device is not
+	// offered as reachable.
 	peer := &db.Peer{
 		ID:         peerID,
 		Hostname:   hostname,
-		Status:     "ONLINE",
+		Status:     "CONNECTING",
 		IP:         ac.clientIP,
 		DeviceType: "mesh_agent",
 		LastOnline: httpx.TimeOf(time.Now()),
@@ -37,7 +41,6 @@ func (g *Gateway) registerAgent(ac *AgentConn) (string, error) {
 	if err := g.db.UpsertPeer(peer); err != nil {
 		return "", err
 	}
-	g.db.UpdatePeerStatus(peerID, "ONLINE", ac.clientIP, "mesh")
 	g.db.SetConfig("mesh_node_id_"+peerID, ac.meshNodeID)
 	g.db.SetConfig("mesh_group_id_"+peerID, ac.meshGroupID)
 
@@ -47,15 +50,29 @@ func (g *Gateway) registerAgent(ac *AgentConn) (string, error) {
 		}
 	}
 	g.agents.Store(peerID, ac)
-	if g.presence != nil {
-		g.presence.Hold("mesh", peerID)
-	}
 
 	if g.auditLog != nil {
 		g.auditLog.Log(audit.ActionPeerUpdated, "mesh", peerID, map[string]string{
 			"event": "mesh_agent_register",
 			"node":  ac.meshNodeID,
 		})
+	}
+	log.Printf("[mesh] Agent registered peer=%s node=%s host=%s", peerID, ac.meshNodeID, hostname)
+	return peerID, nil
+}
+
+// markAgentReady marks a registered agent online once its core is running:
+// the device goes to ONLINE, this instance holds it for the cluster, and
+// the connect event goes out. From here tunnels and commands reach the
+// agent.
+func (g *Gateway) markAgentReady(ac *AgentConn) {
+	peerID := ac.peerID
+	if peerID == "" {
+		return
+	}
+	g.db.UpdatePeerStatus(peerID, "ONLINE", ac.clientIP, "mesh")
+	if g.presence != nil {
+		g.presence.Hold("mesh", peerID)
 	}
 	if g.eventBus != nil {
 		g.eventBus.Publish(events.Event{
@@ -66,8 +83,7 @@ func (g *Gateway) registerAgent(ac *AgentConn) (string, error) {
 			},
 		})
 	}
-	log.Printf("[mesh] Agent registered peer=%s node=%s host=%s", peerID, ac.meshNodeID, hostname)
-	return peerID, nil
+	log.Printf("[mesh] Agent ready (core running) peer=%s", peerID)
 }
 
 func meshPeerID(nodeID string) string {

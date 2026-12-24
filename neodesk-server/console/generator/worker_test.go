@@ -359,7 +359,8 @@ func TestGithubActionsBuildDispatchesMain(t *testing.T) {
 		}
 		return reply(500, nil)
 	}}
-	s := New(Options{DataDir: t.TempDir(), HTTP: gh, Env: func() []string { return nil }})
+	s := New(Options{DataDir: t.TempDir(), HTTP: gh, Env: func() []string { return nil },
+		Sleep: func(context.Context, time.Duration) error { return nil }})
 	_, _ = s.runGithubActionsBuild(context.Background(), goapi.NewObject(), "", t.TempDir())
 	if dispatched == nil {
 		t.Fatalf("no workflow dispatch among %d requests", len(gh.requests))
@@ -409,7 +410,8 @@ func TestGithubActionsBuildOfAnOlderClient(t *testing.T) {
 			}
 			return reply(500, nil)
 		}}
-		s := New(Options{DataDir: t.TempDir(), HTTP: gh, Env: func() []string { return nil }})
+		s := New(Options{DataDir: t.TempDir(), HTTP: gh, Env: func() []string { return nil },
+			Sleep: func(context.Context, time.Duration) error { return nil }})
 		_, err := s.runGithubActionsBuild(context.Background(), goapi.NewObject("generationId", "gen1", "clientCommit", "abc"), "", t.TempDir())
 		want := []string{"companion-build.yml"}
 		if c.workflows == "support-build.yml" {
