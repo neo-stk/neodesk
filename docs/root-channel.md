@@ -62,9 +62,11 @@ It is written:
 - by an administrator or a device management system as root:
   `"/Applications/NeoDesk Companion.app/Contents/MacOS/NeoDesk Companion" --install-service server=<host> key=<key> api=<address>`.
   Without these arguments a run as root pairs only an embedded build,
-  whose server is compiled in. `shell-user=<account>` names the account of
+  whose server is compiled in. `--shell-user <account>` names the account of
   [terminal and file sessions while nobody is signed in](#while-nobody-is-signed-in),
-  and `allow-root-shell=Y` lets the console name root for them;
+  and `--allow-root-shell` lets it be root. The file keeps them as
+  `shell-user=<account>` and `allow-root-shell=Y`. An install from the app for
+  the same server leaves them as they are, a command says everything anew;
 - as a file of that system, with the owner and rights above.
 
 The service looks for it every ten seconds while there is none, so a system
@@ -228,12 +230,21 @@ one.
   since no password opens them.
 - **The account** is the one set in the console, else the one in the
   install-time file. There is none by default. Root counts only when the file
-  allows it, and every account with the user ID 0 is root, whatever its name. An account that is missing or disabled on the Mac refuses.
+  allows it, and every account with the user ID 0 is root, whatever its name.
+  An account that is missing or disabled on the Mac refuses.
 - **The proof.** The server takes the question only with a signature of the
   service's key, approved at that moment. Only root reads that key, so the app
   of a signed-in person can't ask.
 - **The end.** The session ends when somebody signs in, with the programs it
-  started. What was started with `sudo`, or handed to launchd, can go on.
+  started. Each session is an audit session of its own, whose number its
+  programs inherit and only root can change. Root notes the number before the
+  session gives root's rights up, and both the app at the login window and the
+  background service end everything that has it. A Mac that doesn't tell the
+  numbers opens no session. What was started with `sudo`, or handed to
+  launchd, can go on.
+- **What macOS keeps back.** On a Mac with FileVault nothing answers after a
+  start until somebody unlocks the disk. macOS may refuse such a session
+  folders it protects, such as Desktop and Documents.
 
 The app asks `POST /api/nd/shell/caller` twice, each time with
 `"signed_out": true` beside the members of the question. The first answer is
