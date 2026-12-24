@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The viewer's own zstd decoder against Node's zstd encoder (the same
  * library RustDesk links): text, pictures, random bytes, long inputs over

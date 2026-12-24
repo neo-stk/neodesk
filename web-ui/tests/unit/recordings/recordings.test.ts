@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The recordings without a DOM (src/lib/recordings/words.ts) and the
  * provider behind the tap (src/lib/remote/recording/provider.ts): the

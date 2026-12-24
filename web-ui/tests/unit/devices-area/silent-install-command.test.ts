@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The silent install of NeoDesk Companion: the properties and the command
  * the Silent install tab shows, the same as install.cmd in the download.

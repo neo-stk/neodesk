@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * long.js stays out of the web app: protobuf.js asks for it, the viewer
  * reads 64-bit fields as numbers, and long.js starts a WebAssembly module

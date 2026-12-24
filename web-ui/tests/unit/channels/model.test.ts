@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Notification channels as recipients without a DOM: the mail addresses
  * as the server checks them (mail.PlainAddressList), channel ids kept as

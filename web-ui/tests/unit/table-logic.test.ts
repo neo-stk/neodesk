@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { ariaSort, nextSort, sortRows, uniqueKeys, visibleWindow } from '#lib/ui/table.ts';
 

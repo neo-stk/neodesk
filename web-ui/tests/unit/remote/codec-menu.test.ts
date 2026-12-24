@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The codecs the viewer's Display menu offers. Without WebCodecs (a console
  * opened over plain HTTP) a RustDesk session plays only H.264, so the menu

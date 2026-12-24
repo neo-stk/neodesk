@@ -152,7 +152,9 @@ function stream(
 	c.emit('session_start');
 }
 
+// The viewer waits before it signs in by itself; the tests move its clock
 beforeEach(() => {
+	vi.useFakeTimers();
 	FakeClient.made = [];
 	remembered.clear();
 	confirm.mockClear();
@@ -166,7 +168,7 @@ describe('saved sign-in (L469)', () => {
 		const { s, c } = setup();
 		stream(c);
 		await vi.waitFor(() => expect(s.signinOffer.kind).toBe('button'));
-		await new Promise((r) => setTimeout(r, 900));
+		await vi.advanceTimersByTimeAsync(900);
 		expect(signinApi.useSignin).not.toHaveBeenCalled();
 		expect(c.keys).toEqual([]);
 	});
@@ -175,6 +177,7 @@ describe('saved sign-in (L469)', () => {
 		signinApi.getSignin.mockResolvedValueOnce({ ...(await signinApi.getSignin()), auto: true });
 		const { s, c } = setup();
 		stream(c);
+		await vi.advanceTimersByTimeAsync(3000);
 		await vi.waitFor(() => expect(c.keys.at(-1)).toBe('key:Return'), { timeout: 4000 });
 		expect(signinApi.useSignin).toHaveBeenCalledWith('900100012', 'relay-uuid-1');
 		expect(c.keys).toEqual(['sas', 'text:made-up-pass', 'key:Return']);
@@ -184,7 +187,7 @@ describe('saved sign-in (L469)', () => {
 			expect(text).not.toContain('made-up-pass');
 		}
 		// One attempt per connection: the button does not come back
-		await new Promise((r) => setTimeout(r, 10));
+		await vi.advanceTimersByTimeAsync(10);
 		expect(s.signinOffer.kind).toBe('none');
 	});
 
@@ -226,7 +229,7 @@ describe('saved sign-in (L469)', () => {
 		const { v, s, c } = setup();
 		c.encrypted = false;
 		stream(c);
-		await new Promise((r) => setTimeout(r, 900));
+		await vi.advanceTimersByTimeAsync(900);
 		expect(s.signinOffer.kind).toBe('none');
 		await v.signIn(s);
 		expect(signinApi.useSignin).not.toHaveBeenCalled();
@@ -237,7 +240,7 @@ describe('saved sign-in (L469)', () => {
 		for (const peer of [{ platform: 'Linux' }, { sasEnabled: false }]) {
 			const { s, c } = setup();
 			stream(c, peer);
-			await new Promise((r) => setTimeout(r, 10));
+			await vi.advanceTimersByTimeAsync(10);
 			expect(['none', 'unsupported']).toContain(s.signinOffer.kind);
 			expect(c.keys).toEqual([]);
 		}
@@ -255,6 +258,7 @@ describe('saved sign-in (L469)', () => {
 		signinApi.getSignin.mockResolvedValueOnce({ ...(await signinApi.getSignin()), auto: true });
 		const { s, c } = setup();
 		stream(c, { username: 'alice', platformAdditions: '{"logon_state":"locked"}' });
+		await vi.advanceTimersByTimeAsync(3000);
 		await vi.waitFor(() => expect(c.keys.at(-1)).toBe('key:Return'), { timeout: 4000 });
 		expect(confirm).not.toHaveBeenCalled();
 		expect(s.signinNote).toMatch(/were typed/);
@@ -264,15 +268,17 @@ describe('saved sign-in (L469)', () => {
 		signinApi.getSignin.mockResolvedValueOnce({ ...(await signinApi.getSignin()), auto: true });
 		const { v, s, c } = setup();
 		stream(c, { username: 'alice', platformAdditions: '{"logon_state":"desktop"}' });
-		await new Promise((r) => setTimeout(r, 900));
+		await vi.advanceTimersByTimeAsync(900);
 		expect(s.signinOffer.kind).toBe('none');
 		expect(c.keys).toEqual([]);
 		c.emit('plugin_request', 'nd.logon_state', new TextEncoder().encode('{"logon_state":"locked"}'));
 		await vi.waitFor(() => expect(s.signinOffer).toMatchObject({ kind: 'button', confirm: false }));
 		// A lock screen reported later gets the button, not the sign-in by itself
-		await new Promise((r) => setTimeout(r, 900));
+		await vi.advanceTimersByTimeAsync(900);
 		expect(signinApi.useSignin).not.toHaveBeenCalled();
-		await v.signIn(s);
+		const signedIn = v.signIn(s);
+		await vi.advanceTimersByTimeAsync(3000);
+		await signedIn;
 		expect(confirm).not.toHaveBeenCalled();
 		expect(c.keys).toEqual(['sas', 'text:made-up-pass', 'key:Return']);
 	});
@@ -281,7 +287,7 @@ describe('saved sign-in (L469)', () => {
 		signinApi.getSignin.mockResolvedValueOnce({ ...(await signinApi.getSignin()), auto: true });
 		const first = setup();
 		stream(first.c, { username: 'alice', platformAdditions: '{"logon_state":"logon_ui","nd_signin":1}' });
-		await new Promise((r) => setTimeout(r, 900));
+		await vi.advanceTimersByTimeAsync(900);
 		expect(first.s.signinOffer.kind).toBe('none');
 		await first.v.signIn(first.s);
 		expect(signinApi.useSealedSignin).not.toHaveBeenCalled();
@@ -308,7 +314,7 @@ describe('saved sign-in (L469)', () => {
 		const { v, s, c } = setup();
 		stream(c);
 		await vi.waitFor(() => expect(s.signinOffer).toEqual({ kind: 'unsupported', why: 'sealed' }));
-		await new Promise((r) => setTimeout(r, 900));
+		await vi.advanceTimersByTimeAsync(900);
 		await v.signIn(s);
 		expect(signinApi.useSignin).not.toHaveBeenCalled();
 		expect(signinApi.useSealedSignin).not.toHaveBeenCalled();
@@ -319,6 +325,7 @@ describe('saved sign-in (L469)', () => {
 		signinApi.getSignin.mockResolvedValueOnce({ ...(await signinApi.getSignin()), auto: true });
 		const { s, c } = setup();
 		stream(c, { platformAdditions: '{"logon_state":"prelogin","nd_signin":1}' });
+		await vi.advanceTimersByTimeAsync(3000);
 		await vi.waitFor(() => expect(c.plugins).toHaveLength(1), { timeout: 4000 });
 		expect(signinApi.useSealedSignin).toHaveBeenCalledWith('900100012', 'relay-uuid-1');
 		expect(signinApi.useSignin).not.toHaveBeenCalled();
@@ -361,7 +368,6 @@ describe('saved sign-in (L469)', () => {
 		const { v, s, c } = setup();
 		stream(c, { platformAdditions: '{"logon_state":"locked","nd_signin":1}' });
 		await vi.waitFor(() => expect(s.signinOffer).toMatchObject({ kind: 'button', path: 'sealed' }));
-		vi.useFakeTimers();
 		await v.signIn(s);
 		expect(c.plugins).toHaveLength(1);
 		vi.advanceTimersByTime(16000);
@@ -377,15 +383,16 @@ describe('saved sign-in while the console shows another page (the viewer is park
 		const { v, c } = setup();
 		v.setParked(true);
 		stream(c);
-		await new Promise((r) => setTimeout(r, 1200));
+		await vi.advanceTimersByTimeAsync(1200);
 		expect(signinApi.useSignin).not.toHaveBeenCalled();
 		expect(c.keys).toEqual([]);
 		v.setParked(false);
+		await vi.advanceTimersByTimeAsync(3000);
 		await vi.waitFor(() => expect(c.keys.at(-1)).toBe('key:Return'), { timeout: 4000 });
 		expect(c.keys).toEqual(['sas', 'text:made-up-pass', 'key:Return']);
 		v.setParked(true);
 		v.setParked(false);
-		await new Promise((r) => setTimeout(r, 1200));
+		await vi.advanceTimersByTimeAsync(1200);
 		expect(signinApi.useSignin).toHaveBeenCalledTimes(1);
 	}, 15_000);
 
@@ -394,12 +401,13 @@ describe('saved sign-in while the console shows another page (the viewer is park
 		const { v, c } = setup();
 		stream(c, { platformAdditions: '{"logon_state":"prelogin","nd_signin":1}' });
 		// Parked within the short wait before signing in by itself
-		await new Promise((r) => setTimeout(r, 100));
+		await vi.advanceTimersByTimeAsync(100);
 		v.setParked(true);
-		await new Promise((r) => setTimeout(r, 1200));
+		await vi.advanceTimersByTimeAsync(1200);
 		expect(signinApi.useSealedSignin).not.toHaveBeenCalled();
 		expect(c.plugins).toEqual([]);
 		v.setParked(false);
+		await vi.advanceTimersByTimeAsync(3000);
 		await vi.waitFor(() => expect(c.plugins).toHaveLength(1), { timeout: 4000 });
 		expect(signinApi.useSealedSignin).toHaveBeenCalledTimes(1);
 	}, 15_000);

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The audit log tab searches on the server: the search, the kind and the
  * date range go to /api/settings/audit/search a page at a time, and the

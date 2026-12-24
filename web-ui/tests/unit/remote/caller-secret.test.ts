@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The caller secret (UNATTENDED-CONTRACT.md): signal hands the web viewer
  * a one-time secret in the RelayResponse of its relay session

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A conversation that is gone for this account (a deleted team, or one the
  * account was taken out of): conversation.removed drops its thread and the

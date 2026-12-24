@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, test } from 'vitest';
 import { longOff, snoozeUntil } from '../../../src/lib/maintenance/snooze.ts';
 import { localInputValue } from '../../../src/lib/maintenance/rule-snooze.ts';

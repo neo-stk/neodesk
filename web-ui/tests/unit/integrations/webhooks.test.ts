@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Integrations › Webhooks without a DOM (lib/integrations/webhooks.ts):
  * the state of a target, the event groups, the custom header rows with

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The product line of a bundle's download page after the app rename:
  * Desktop for agent-client and the old rdclient bundles, the Companion for

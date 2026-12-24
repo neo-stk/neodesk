@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { timeLeft, viewedName, viewingTitle } from '#lib/shell/viewing-as.ts';
 import {

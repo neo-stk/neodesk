@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { verifyAudit, type SyslogTarget } from '../../../src/lib/api/forwarding.ts';
 import { auditTab } from '../../../src/lib/people/audit.ts';

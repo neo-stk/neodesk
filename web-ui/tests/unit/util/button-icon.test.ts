@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The icon of a single sign-on button: a picked file becomes a data URL of
  * the type its bytes have, under the server's limit; only data URLs of

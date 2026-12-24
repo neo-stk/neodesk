@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { AlertRule } from '../../../src/lib/api/automation.ts';
 import {

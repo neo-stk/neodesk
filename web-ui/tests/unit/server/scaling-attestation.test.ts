@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { Relay } from '../../../src/lib/api/scaling.ts';
 import {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The viewer's terminal session (A282): the widget's connect function over
  * a terminal connection. It opens a terminal of the widget's size once the

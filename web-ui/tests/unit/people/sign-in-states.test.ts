@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * What the users list says about an account's sign-in: locked, a new
  * password at the next sign-in, a reset link waiting, and the two-factor

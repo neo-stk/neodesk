@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Every CSS custom property a console page reads without a fallback is set
  * somewhere: in the kit (tokens, components) or in the console itself. A

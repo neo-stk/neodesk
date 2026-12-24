@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Integrations › Notification channels without a DOM
  * (lib/integrations/channels.ts): what each service asks for, the checks,

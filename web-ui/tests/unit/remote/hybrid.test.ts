@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The quantum-safe key exchange of the viewer (src/lib/remote/client/hybrid.ts)
  * against the vectors it shares with neodesk-server/crypto/hybrid and

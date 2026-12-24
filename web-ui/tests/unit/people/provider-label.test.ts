@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The sign-in tag of an account on the Users page. An account SCIM made
  * signs in through single sign-on, so it carries the SSO tag, not the raw

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Email as a draft (lib/settings/email.ts): the checks per
  * field before anything is sent, and the alert addresses as a list.

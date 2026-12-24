@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** Data loss prevention, USB and drive access, device identity, and who may open the pages */
 import { describe, expect, test } from 'vitest';
 import type { AttestationRecord } from '../../../src/lib/api/attestation.ts';

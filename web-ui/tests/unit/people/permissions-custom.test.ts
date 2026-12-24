@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The Permissions page logic for a custom role: it has no defaults, so its
  * draft holds what it has, a switch sets the value itself, the batch gives

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Devices › Add computers › Server (A282): the join commands of NeoDesk
  * Headless take exactly the client's flags, quoted for a POSIX shell on

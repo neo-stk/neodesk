@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The user's page without a DOM (lib/people/user-page.ts): what a role
  * allows in sentences, grouped like the permissions page; how the account

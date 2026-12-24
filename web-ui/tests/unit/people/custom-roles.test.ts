@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Custom roles in every role list: their label instead of the stored
  * name, after the built-in roles, given by super admins and by global

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Server › Backups as one settings page: the schedule and "Keep update
  * backups" in one draft saved by one bar, the update backups' "keep all"

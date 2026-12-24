@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Saved sign-in in the viewer (BUGS L469): when it is offered, when it
  * signs in by itself, and what it types. No password is typed into a

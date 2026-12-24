@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Every key the console names in t() or tf() is in every language file. A
  * missing key shows the key itself (t) or the English fallback (tf) in

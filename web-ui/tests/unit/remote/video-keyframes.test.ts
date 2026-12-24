@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The viewer's WebCodecs path (src/lib/remote/client/video.ts): every delta
  * frame builds on the one before it, so after the decoder skips a frame it

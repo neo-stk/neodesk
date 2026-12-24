@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { applyStatuses, normaliseStatus, parseLiveMessage } from '../../src/lib/devices/live.ts';
 import type { DeviceLike } from '../../src/lib/devices/model.ts';

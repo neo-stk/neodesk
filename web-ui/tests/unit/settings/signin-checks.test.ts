@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Directory (LDAP) refuses numbers it can't use instead of
  * replacing them (L418): port and timeout go to the server as typed. The

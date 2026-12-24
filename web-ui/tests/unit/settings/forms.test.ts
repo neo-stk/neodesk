@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic behind Settings › General, Sign-in and Appearance: what the
  * forms load from the server and send back (lib/settings/general.ts,

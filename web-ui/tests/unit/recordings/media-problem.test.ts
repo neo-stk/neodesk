@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mediaProblem } from '#lib/api/recordings.ts';
 

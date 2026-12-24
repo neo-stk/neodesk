@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The settings in the search of the top bar (Ctrl K): every setting of the
  * one settings list (search-index.ts) is found, the account's permissions
