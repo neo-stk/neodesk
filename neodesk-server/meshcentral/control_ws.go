@@ -26,8 +26,6 @@ func (g *Gateway) handleControlWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	userID := p.user
-
 	conn, err := websocket.Accept(w, r, g.webSocketAcceptOptions())
 	if err != nil {
 		return
@@ -40,7 +38,7 @@ func (g *Gateway) handleControlWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Push initial nodes list
-	g.sendNodesList(ctx, conn, userID)
+	g.sendNodesList(ctx, conn, p)
 
 	for {
 		typ, data, err := conn.Read(ctx)
@@ -55,9 +53,19 @@ func (g *Gateway) handleControlWS(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		action, _ := msg["action"].(string)
-		switch action {
-		case "ping":
+		if action == "ping" {
 			conn.Write(ctx, websocket.MessageText, []byte(`{"action":"pong"}`))
+			continue
+		}
+		// Every action asks again, as every REST request does: the account
+		// may have lost its role, its password or its sign-in meanwhile.
+		p, ok := g.controlPrincipalOf(r)
+		if !ok || !g.may(p, auth.PermDeviceView) {
+			conn.Close(websocket.StatusPolicyViolation, "unauthorized")
+			return
+		}
+		userID := p.user
+		switch action {
 		case "authcookie":
 			// A relay cookie opens sessions, as POST /api/mesh/devices/{id}/desktop does.
 			if !g.may(p, auth.PermDeviceConnect) {
@@ -69,16 +77,16 @@ func (g *Gateway) handleControlWS(w http.ResponseWriter, r *http.Request) {
 				conn.Write(ctx, websocket.MessageText, resp)
 			}
 		case "nodes":
-			g.sendNodesList(ctx, conn, userID)
+			g.sendNodesList(ctx, conn, p)
 		case "runcommands":
-			// POST /api/mesh/devices/{id}/exec asks for the operator role.
-			if !auth.HasPermission(p.role, auth.RoleOperator) {
+			// As POST /api/mesh/devices/{id}/exec: the terminal's permission.
+			if !g.may(p, auth.PermMeshTerminal) {
 				continue
 			}
 			nodeid, _ := msg["nodeid"].(string)
 			cmds, _ := msg["cmds"].(string)
 			peerID := g.peerIDFromNode(nodeid)
-			if peerID != "" {
+			if peerID != "" && g.sees(p, peerID) {
 				_ = g.SendRunCommand(peerID, userID, cmds, true)
 			}
 		case "devicepower":
@@ -87,7 +95,7 @@ func (g *Gateway) handleControlWS(w http.ResponseWriter, r *http.Request) {
 			}
 			nodeid, _ := msg["nodeid"].(string)
 			peerID := g.peerIDFromNode(nodeid)
-			if peerID == "" {
+			if peerID == "" || !g.sees(p, peerID) {
 				continue
 			}
 			forced := false
@@ -124,12 +132,21 @@ func (g *Gateway) handleControlWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (g *Gateway) sendNodesList(ctx context.Context, conn *websocket.Conn, userID string) {
+// sendNodesList sends the connected agents of the devices p sees.
+func (g *Gateway) sendNodesList(ctx context.Context, conn *websocket.Conn, p controlPrincipal) {
+	var ids []string
+	g.agents.Range(func(key, _ any) bool {
+		if pid, _ := key.(string); pid != "" {
+			ids = append(ids, pid)
+		}
+		return true
+	})
+	visible, ok := g.visibleTo(p, ids)
 	nodes := []map[string]interface{}{}
 	g.agents.Range(func(key, value any) bool {
 		pid, _ := key.(string)
 		ac, _ := value.(*AgentConn)
-		if ac == nil || !ac.authenticated {
+		if ac == nil || !ac.authenticated || !ok || (visible != nil && !visible[pid]) {
 			return true
 		}
 		nodes = append(nodes, map[string]interface{}{
