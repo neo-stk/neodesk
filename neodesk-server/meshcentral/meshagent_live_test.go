@@ -3,7 +3,9 @@
 package meshcentral
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"os"
@@ -164,5 +166,95 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 		if !sent {
 			_ = c.Write(cctx, websocket.MessageText, []byte("2"))
 		}
+	}
+
+	// Files: what is a folder, a file whose pieces start with a zero and a
+	// brace, and one sent to the agent
+	share := t.TempDir()
+	if err := os.Mkdir(filepath.Join(share, "a.folder"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	content := bytes.Repeat([]byte("\x00{\x01"), 200_000)
+	if err := os.WriteFile(filepath.Join(share, "file"), content, 0644); err != nil {
+		t.Fatal(err)
+	}
+	fctx, stopFiles := context.WithTimeout(ctx, 40*time.Second)
+	defer stopFiles()
+	files := open(fctx, relayProtocolFiles, false)
+	type message struct {
+		Action string
+		Dir    []struct {
+			N string
+			T int
+		}
+	}
+	send := func(v map[string]any) {
+		t.Helper()
+		b, _ := json.Marshal(v)
+		if err := files.Write(fctx, websocket.MessageText, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// next is the agent's next message, or a piece of a file without its zero
+	next := func() (m message, piece []byte) {
+		t.Helper()
+		for {
+			typ, data, err := files.Read(fctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if typ == websocket.MessageBinary && data[0] == 0 {
+				return m, data[1:]
+			}
+			if json.Unmarshal(data, &m) == nil && m.Action != "" {
+				return m, nil
+			}
+		}
+	}
+	if _, _, err := files.Read(fctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.Write(fctx, websocket.MessageText, []byte("5")); err != nil {
+		t.Fatal(err)
+	}
+	send(map[string]any{"action": "ls", "reqid": 1, "path": share})
+	kinds := map[string]int{}
+	m, _ := next()
+	for _, e := range m.Dir {
+		kinds[e.N] = e.T
+	}
+	if kinds["a.folder"] != 2 || kinds["file"] != 3 {
+		t.Errorf("the folder's list: %v", kinds)
+	}
+	send(map[string]any{"action": "download", "reqid": 2, "path": filepath.Join(share, "file")})
+	var got []byte
+	for m, piece := next(); m.Action != "downloaddone"; m, piece = next() {
+		if piece != nil {
+			got = append(got, piece...)
+			send(map[string]any{"action": "downloadack", "reqid": 2})
+		} else if m.Action != "downloadstart" {
+			t.Fatalf("the download: %s", m.Action)
+		}
+	}
+	if !bytes.Equal(got, content) {
+		t.Errorf("%d of %d bytes came, or others", len(got), len(content))
+	}
+	send(map[string]any{"action": "upload", "reqid": 3, "path": filepath.Join(share, "sent")})
+	for rest := content; len(rest) > 0; {
+		n := min(len(rest), 65536)
+		if err := files.Write(fctx, websocket.MessageBinary, append([]byte{0}, rest[:n]...)); err != nil {
+			t.Fatal(err)
+		}
+		rest = rest[n:]
+		if m, _ := next(); m.Action != "uploadack" {
+			t.Fatalf("the upload: %s", m.Action)
+		}
+	}
+	send(map[string]any{"action": "uploaddone", "reqid": 3})
+	if m, _ := next(); m.Action != "uploaddone" {
+		t.Fatalf("the upload's end: %s", m.Action)
+	}
+	if sent, err := os.ReadFile(filepath.Join(share, "sent")); err != nil || !bytes.Equal(sent, content) {
+		t.Errorf("%d of %d bytes arrived, or others: %v", len(sent), len(content), err)
 	}
 }
