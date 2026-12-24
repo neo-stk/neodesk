@@ -318,10 +318,8 @@
 			<p>{t('device_detail.app_missing_since', { date: formatDateTime(device.app_missing_since) })}</p>
 		{/if}
 		<p>
-			<a
-				href={docsHref('console/add-a-computer', i18n.lang)}
-				target="_blank"
-				rel="noreferrer">{t('device_detail.app_missing_install')}</a
+			<a href={docsHref('console/add-a-computer', i18n.lang)} target="_blank" rel="noopener noreferrer"
+				>{t('device_detail.app_missing_install')}</a
 			>
 		</p>
 	</Notice>
