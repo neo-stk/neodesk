@@ -61,6 +61,37 @@ func (s *Service) deviceReportAt(ctx context.Context, deviceID string) (deviceRe
 	return r, at, ok
 }
 
+// formerAgent is the id of the agent the device says a NeoDesk server
+// manages, when it is none of this server's: the device was on another
+// server before, or on this one before its database was set up anew. It goes
+// by the key's fingerprint, as agent ids are small numbers that repeat from
+// one Wazuh to the next. "" for none. The device decides nothing by it but
+// what becomes of its own agent, which its own record has to confirm.
+func (s *Service) formerAgent(ctx context.Context, deviceID string) (string, error) {
+	r, at, ok := s.deviceReportAt(ctx, deviceID)
+	if !ok || !r.Installed || !r.Managed || r.AgentID == "" || r.KeyFP == "" {
+		return "", nil
+	}
+	// A report from before a job took the agent over or away
+	var doneMS int64
+	if err := s.o.DB.QueryRow(ctx, `SELECT COALESCE(MAX(updated_ms), 0) FROM wazuh_agent_jobs WHERE device_id = ? AND took_over = 1 AND state IN (?, ?)`,
+		deviceID, AgentInstalled, AgentRemoved).Scan(&doneMS); err != nil {
+		return "", err
+	}
+	if at.Unix() < doneMS/1000 {
+		return "", nil
+	}
+	var known int
+	if err := s.o.DB.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM wazuh_registrations WHERE key_fp = ?) + (SELECT COUNT(*) FROM wazuh_adoptions WHERE key_fp = ?)`,
+		r.KeyFP, r.KeyFP).Scan(&known); err != nil {
+		return "", err
+	}
+	if known > 0 {
+		return "", nil
+	}
+	return r.AgentID, nil
+}
+
 func parseReport(payload, received string, fresh time.Duration, now time.Time) (deviceReport, bool) {
 	var r deviceReport
 	if len(payload) > 16<<10 || json.Unmarshal([]byte(payload), &r) != nil {

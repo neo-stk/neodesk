@@ -427,7 +427,9 @@ const agentJobState = v.object({
 	updated_at: TimeMsOr0,
 	rollout: v.optional(v.nullable(deviceRollout), null),
 	upgrade: v.optional(v.nullable(agentUpgrade), null),
-	agents_sync: v.optional(flag, true)
+	agents_sync: v.optional(flag, true),
+	/** A NeoDesk server the device was on before manages the agent that runs there */
+	former_server: v.optional(flag, false)
 });
 export type AgentJobState = v.InferOutput<typeof agentJobState>;
 const deviceAgents = v.object({

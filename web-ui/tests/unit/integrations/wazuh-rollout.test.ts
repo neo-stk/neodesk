@@ -33,6 +33,7 @@ function job(over: Partial<AgentJobState> = {}): AgentJobState {
 		rollout: null,
 		upgrade: null,
 		agents_sync: true,
+		former_server: false,
 		...over
 	};
 }
@@ -42,6 +43,7 @@ describe('the actions on a device agent', () => {
 		expect(agentActions(job({ state: 'missing' }))).toEqual(['install']);
 		expect(agentActions(job({ state: 'failed' }))).toEqual(['install']);
 		expect(agentActions(job({ state: 'removed' }))).toEqual(['install']);
+		expect(agentActions(job({ state: 'missing', former_server: true }))).toEqual(['install', 'remove']);
 		expect(agentActions(job({ state: 'outdated' }))).toEqual(['upgrade', 'remove']);
 		expect(agentActions(job({ state: 'connected' }))).toEqual(['remove']);
 		expect(agentActions(job({ state: 'unmanaged' }))).toEqual(['manage']);

@@ -13190,7 +13190,12 @@
     "wait_backoff": "Čeká po neúspěšné instalaci, do {time}.",
     "wait_offline": "Čeká, až bude zařízení online.",
     "wait_slots": "Čeká na volné místo: najednou běží 50 úloh agenta.",
-    "confirm_uncounted": "{scope}. {reason} Změna se projeví, až se to vyřeší."
+    "confirm_uncounted": "{scope}. {reason} Změna se projeví, až se to vyřeší.",
+    "state_former": "Spravuje ho server NeoDesk, ke kterému toto zařízení patřilo dříve",
+    "action_takeover": "Převzít agenta",
+    "confirm_takeover_title": "Převzít agenta Wazuh?",
+    "confirm_takeover": "Zařízení si agenta ponechá a připojí ho k Wazuh přes {connection}. Svému dřívějšímu správci už nic nehlásí. Zařízení si úlohu převezme do jednoho dne.",
+    "confirm_remove_former": "Zařízení odinstaluje agenta i s jeho konfigurací. Agent, kterého nainstaloval někdo jiný, zůstane bez části NeoDesk. Ve Wazuh dřívějšího serveru zůstane záznam, dokud ho tam někdo nesmaže."
   },
   "wazuh_state": {
     "apply_filters": "Použít filtry",
