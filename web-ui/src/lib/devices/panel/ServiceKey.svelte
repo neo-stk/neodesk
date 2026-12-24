@@ -34,7 +34,7 @@
 	<Notice tone="warning" title={t('service_key.title')} role="note">
 		<p>{t('service_key.waits')}</p>
 		{#if request.changed}<p>{t('service_key.changed')}</p>{/if}
-		<div class="facts"><Facts items={serviceFacts(request, labels)} /></div>
+		<div class="asks"><Facts items={serviceFacts(request, labels)} /></div>
 		{#if mayDecide}
 			<div class="decide">
 				<Button size="sm" variant="primary" onclick={() => void allowService(device, request)}
@@ -87,7 +87,7 @@
 	.decided {
 		margin: 0;
 	}
-	.facts,
+	.asks,
 	.decide {
 		margin-top: var(--space-3);
 	}

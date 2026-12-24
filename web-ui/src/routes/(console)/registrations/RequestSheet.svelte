@@ -467,4 +467,7 @@
 	.add-row > :global(.form-input) {
 		flex: 0 1 auto;
 	}
+	.with-service {
+		margin: var(--space-4) 0 0;
+	}
 </style>

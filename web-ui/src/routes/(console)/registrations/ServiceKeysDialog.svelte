@@ -35,24 +35,21 @@
 		}
 	});
 
+	/* One cell for all of it: the key has to be readable whole, also on a phone */
 	const columns: Column<WaitingServiceKey>[] = [
-		{ id: 'device', label: t('registrations.col_device'), cell: deviceCell },
-		{ id: 'serial', label: t('toolkit.serial'), cell: serialCell },
-		{ id: 'ip', label: t('devices.ip_address'), cell: ipCell },
-		{ id: 'key', label: t('customfields.key'), cell: keyCell }
+		{ id: 'device', label: t('registrations.col_device'), cell: deviceCell }
 	];
 </script>
 
 {#snippet deviceCell(k: WaitingServiceKey)}{k.name || k.device_id}<span class="cell-sub"
-		>{[k.device_id, k.model, k.system].filter(Boolean).join(', ')}</span
+		>{[k.device_id, k.model, k.system, k.ip].filter(Boolean).join(', ')}</span
+	><span class="cell-sub">{t('toolkit.serial')}: {k.serial}</span><span class="cell-sub"
+		>{t('customfields.key')}: <span class="mono">{k.fingerprint}</span></span
 	>{#if k.changed}<span class="cell-sub">{t('service_key.changed')}</span>{/if}{/snippet}
-{#snippet serialCell(k: WaitingServiceKey)}{k.serial}{/snippet}
-{#snippet ipCell(k: WaitingServiceKey)}{k.ip}{/snippet}
-{#snippet keyCell(k: WaitingServiceKey)}<span class="mono">{k.fingerprint}</span>{/snippet}
 
 <Dialog title={t('service_key.title')} class="service-keys-dialog" {onclose}>
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
-		<p>{t('service_key.waits')}</p>
+		<p class="lead">{t('service_key.waits')}</p>
 		<Table
 			rows={keys}
 			{columns}
@@ -75,3 +72,10 @@
 		>
 	{/snippet}
 </Dialog>
+
+<style>
+	.lead {
+		margin: 0 0 var(--space-4);
+		max-width: var(--measure);
+	}
+</style>

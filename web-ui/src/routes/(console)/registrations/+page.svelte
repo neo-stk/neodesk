@@ -543,7 +543,7 @@
 						<p class="services-line">
 							{tn('service_key.several_wait_one', 'service_key.several_wait_other', services.length)}
 							{#if canEdit}
-								<Button size="sm" onclick={() => (servicesOpen = true)}
+								<Button size="sm" flush onclick={() => (servicesOpen = true)}
 									>{t('registrations.approve_btn')}…</Button
 								>
 							{/if}
