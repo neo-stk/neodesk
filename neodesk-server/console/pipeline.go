@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/admintoken"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session/cookie"
@@ -79,9 +80,15 @@ func (s *Server) sealedRequests(next http.Handler) http.Handler {
 		return next
 	}
 	opened := s.sealed(next)
+	// Checking a signature costs work, so the limits of step 11 count before
+	// it; a limiter that counted a request here doesn't count it again there
+	limited := s.deps.Limits.AppLevel()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, limits.SealedBody(httpx.RawPath(r)))
+		opened.ServeHTTP(w, r)
+	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			opened.ServeHTTP(w, r)
+		if strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("X-NeoDesk-Envelope") == "1" {
+			limited.ServeHTTP(w, r)
 			return
 		}
 		next.ServeHTTP(w, r)

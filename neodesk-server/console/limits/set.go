@@ -141,6 +141,9 @@ type Set struct {
 	API *Limiter
 	// SessionRead is the budget of one signed-in person's reads.
 	SessionRead *Limiter
+	// TelemetryKey is an address's budget for the server's key, which the
+	// apps fetch before they seal anything.
+	TelemetryKey *Limiter
 	// Widget is the limit of the panel's poll paths per address.
 	Widget *Limiter
 	// PanelRead is the limit of the settings read paths.
@@ -217,7 +220,7 @@ func NewSet(opts Options) *Set {
 
 	s.API = limiter("apiLimiter", window, env("RATE_LIMIT_MAX", 100), "Too many requests. Please try again later.", s.addressKey,
 		func(r *http.Request, apiPath string) bool {
-			return signedInRead(r) || IsPanelPoll(r, apiPath) || IsPanelRead(r, apiPath) || IsPanelPreferenceWrite(r, apiPath)
+			return signedInRead(r) || isTelemetryKeyFetch(r, apiPath) || IsPanelPoll(r, apiPath) || IsPanelRead(r, apiPath) || IsPanelPreferenceWrite(r, apiPath)
 		})
 	s.SessionRead = limiter("sessionReadLimiter", window, panelReads, "Too many requests. Please slow down.",
 		func(r *http.Request) string { return "session-read:" + opts.UserKey(r) },
@@ -227,6 +230,8 @@ func NewSet(opts Options) *Set {
 	s.PanelRead = limiter("panelReadLimiter", window, panelReads, "Too many panel read requests. Please slow down.",
 		func(r *http.Request) string { return s.userOrAddressKey("panel-read:", r) },
 		func(r *http.Request, _ string) bool { return !isRead(r) })
+	s.TelemetryKey = limiter("telemetryKeyLimiter", window, max(TelemetryKeysPerAddress, env("RATE_LIMIT_MAX", 0)), "Too many requests. Please try again later.", s.addressKey,
+		func(r *http.Request, apiPath string) bool { return !isTelemetryKeyFetch(r, apiPath) })
 	s.PanelPreference = limiter("panelPreferenceLimiter", minute, env("PANEL_PREFERENCE_RATE_LIMIT_MAX", 30), "Too many layout save requests. Please slow down.",
 		func(r *http.Request) string { return s.userOrAddressKey("pref:", r) }, nil)
 	// VIEWER_PAGE_RATE_LIMIT_MAX was RDCLIENT_PAGE_RATE_LIMIT_MAX before the
@@ -266,7 +271,20 @@ func (s *Set) userOrAddressKey(prefix string, r *http.Request) string {
 
 // All lists the limiters.
 func (s *Set) All() []*Limiter {
-	return []*Limiter{s.API, s.SessionRead, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation}
+	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation}
+}
+
+// telemetryKeyPath is the server's key the apps seal their requests to.
+const telemetryKeyPath = "/api/telemetry/key"
+
+// TelemetryKeysPerAddress is how often a minute the apps behind one address
+// may ask for the server's key, on every port. An app asks once an hour, and
+// every few seconds while it can't get one. On the console's port
+// RATE_LIMIT_MAX counts instead when it is higher.
+const TelemetryKeysPerAddress = 600
+
+func isTelemetryKeyFetch(r *http.Request, apiPath string) bool {
+	return r.Method == http.MethodGet && apiPath == telemetryKeyPath
 }
 
 type mount struct {
@@ -282,7 +300,8 @@ type mount struct {
 //  3. PanelRead under each settings read path
 //  4. Widget under /api/panel and /api/dashboard
 //  5. PanelPreference under /api/desktop/layout
-//  6. API under /api/
+//  6. TelemetryKey for GET /api/telemetry/key
+//  7. API under /api/
 //
 // "Under" is the path itself and everything below it, in any letter case.
 // The skips of the limiters read the path as the client sent it, so
@@ -300,7 +319,7 @@ func (s *Set) AppLevel() func(http.Handler) http.Handler {
 	for _, p := range readPaths {
 		mounts = append(mounts, mount{p, s.PanelRead})
 	}
-	mounts = append(mounts, mount{"/api/panel", s.Widget}, mount{"/api/dashboard", s.Widget}, mount{"/api/desktop/layout", s.PanelPreference}, mount{"/api/", s.API})
+	mounts = append(mounts, mount{"/api/panel", s.Widget}, mount{"/api/dashboard", s.Widget}, mount{"/api/desktop/layout", s.PanelPreference}, mount{telemetryKeyPath, s.TelemetryKey}, mount{"/api/", s.API})
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

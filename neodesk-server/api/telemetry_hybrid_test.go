@@ -195,10 +195,11 @@ func TestHybridRequestIsBoundToItsCall(t *testing.T) {
 		w.WriteHeader(http.StatusTeapot)
 	}))
 	sequence := uint64(0)
+	signed := token
 	send := func(method, target, authorization string) *httptest.ResponseRecorder {
 		sequence++
 		ran = ""
-		body, _ := json.Marshal(map[string]any{"neodesk_envelope": app.seal(sequence, "GET", path, token, `{"a":1}`)})
+		body, _ := json.Marshal(map[string]any{"neodesk_envelope": app.seal(sequence, "GET", path, signed, `{"a":1}`)})
 		req := httptest.NewRequest(method, target, bytes.NewReader(body))
 		req.Header.Set(secureHTTPEnvelopeHeader, "1")
 		req.Header.Set("X-NeoDesk-Device", id)
@@ -220,6 +221,12 @@ func TestHybridRequestIsBoundToItsCall(t *testing.T) {
 	if rec := send("GET", "http://desk.example.com"+path, token); rec.Code != http.StatusTeapot {
 		t.Fatalf("with the whole URL: %d %s", rec.Code, rec.Body)
 	}
+	// The ID server's port passes the header on untrimmed
+	signed = "Bearer"
+	if rec := send("GET", path, "Bearer "); rec.Code != http.StatusTeapot {
+		t.Fatalf("without a token: %d %s", rec.Code, rec.Body)
+	}
+	signed = token
 	for name, c := range map[string][3]string{
 		"another method":  {"DELETE", path, token},
 		"another path":    {"GET", "/api/users?current=1&name=M%C3%BCller%20%25", token},
@@ -230,6 +237,22 @@ func TestHybridRequestIsBoundToItsCall(t *testing.T) {
 		if rec := send(c[0], c[1], c[2]); rec.Code != http.StatusUnauthorized || ran != "" {
 			t.Errorf("%s: %d, ran %q", name, rec.Code, ran)
 		}
+	}
+}
+
+// The log line about a refused signature shows the path that arrived, so a proxy
+// that changes it is found, but not the query.
+func TestARefusedSignatureNamesThePathThatArrived(t *testing.T) {
+	srv, id, _, device, _, _ := newConnectionModeFixture(t)
+	app := newHybridApp(t, srv, id, device)
+	raw, _ := json.Marshal(app.seal(1, "GET", "/api/peers?name=x", "", "{}"))
+	_, err := srv.openTelemetryEnvelope(id, raw, sealedCall{method: "GET", path: "/desk/api/peers?name=x"})
+	if err == nil || !strings.HasSuffix(err.Error(), `failed for GET "/desk/api/peers"`) {
+		t.Errorf("the reason is %v", err)
+	}
+	long := sealedCall{path: "/" + strings.Repeat("a", 500) + "\n"}.seenPath()
+	if len(long) != 122 || strings.Contains(long, "\n") {
+		t.Errorf("a long path is shown as %s", long)
 	}
 }
 

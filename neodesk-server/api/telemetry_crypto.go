@@ -203,6 +203,11 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 	peer, err := s.db.GetPeer(deviceID)
 	if err != nil || peer == nil || len(peer.PK) != ed25519.PublicKeySize ||
 		!ed25519.Verify(ed25519.PublicKey(peer.PK), message, signature) {
+		if envelope.Version == 2 {
+			// A proxy that changes the path or the Authorization header breaks
+			// the signature as well
+			return nil, fmt.Errorf("telemetry signature verification failed for %s %s", call.method, call.seenPath())
+		}
 		return nil, fmt.Errorf("telemetry signature verification failed")
 	}
 

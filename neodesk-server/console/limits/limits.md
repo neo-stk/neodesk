@@ -20,6 +20,7 @@ read" is a GET or HEAD with a session.
 | `SessionRead` | `sessionReadLimiter` | `W` | `PANEL_READ_RATE_LIMIT_MAX`, 600 | `session-read:<user>` | everything that is not a signed-in read | Too many requests. Please slow down. |
 | `Widget` | `widgetLimiter` | 60 s | `WIDGET_RATE_LIMIT_MAX`, 600 | address | signed-in reads | Too many widget requests. Please slow down. |
 | `PanelRead` | `panelReadLimiter` | `W` | `PANEL_READ_RATE_LIMIT_MAX`, 600 | `panel-read:<user>`, signed out the address | everything that is not a GET or HEAD | Too many panel read requests. Please slow down. |
+| `TelemetryKey` | `telemetryKeyLimiter` (Go only) | `W` | 600, or `RATE_LIMIT_MAX` when it is higher | address | everything but `GET /api/telemetry/key` | Too many requests. Please try again later. |
 | `PanelPreference` | `panelPreferenceLimiter` | 60 s | `PANEL_PREFERENCE_RATE_LIMIT_MAX`, 30 | `pref:<user>`, signed out the address | nothing | Too many layout save requests. Please slow down. |
 | `ViewerPage` | `rdClientPageLimiter` | 60 s | `VIEWER_PAGE_RATE_LIMIT_MAX` (or the old `RDCLIENT_PAGE_RATE_LIMIT_MAX`), 120 | address | nothing | Too many remote page requests. Please slow down. |
 | `Login` | `loginLimiter` | `W` | `LOGIN_RATE_LIMIT_MAX`, 5 | address | nothing | Too many login attempts. Please try again in a minute. |
@@ -52,7 +53,11 @@ request.
 | 3 | each settings read path (below) | `PanelRead` |
 | 4 | `/api/panel`, `/api/dashboard` | `Widget` |
 | 5 | `/api/desktop/layout` | `PanelPreference` |
-| 6 | `/api/` | `API` |
+| 6 | `/api/telemetry/key` | `TelemetryKey` |
+| 7 | `/api/` | `API` |
+
+An API request in an envelope (`X-NeoDesk-Envelope: 1`) passes them before
+it is opened, as nobody then: a read counts against its address there.
 
 Poll paths: `/api/stats`, `/api/server/status`, `/api/server/bandwidth`,
 `/api/devices`, `/api/audit/conn`, `/api/dashboard/client-config`,
@@ -136,11 +141,12 @@ Sign-in and enrollment paths (`/api/login`, `/api/logout`,
 
 | Name | Maximum | Applies to | 429 body |
 |---|---|---|---|
-| `wanGlobalLimiter` | 60 | every request to a listed path that names no device, but `GET /api/oidc/auth-query` and the Companion update files | `{"error":"Too many requests"}` |
+| `wanGlobalLimiter` | 60 | every request to a listed path that names no device, but `GET /api/oidc/auth-query`, `GET /api/telemetry/key` and the Companion update files | `{"error":"Too many requests"}` |
 | `wanAddressCeiling` | 6000 | every request that names a device, all devices of the address together | `{"error":"Too many requests"}` |
 | `wanDeviceLimiter` | 60 | every request that names a device, per device and address, but the address book entry API | `{"error":"Too many requests"}` |
 | `wanAddressBookLimiter` | 600 | the address book entry API (`/api/ab/settings`, `/api/ab/shared/profiles`, `/api/ab/peers` and the paths with a book's GUID) with a bearer token, per device and address: the apps send one request per entry or tag they change | `{"error":"Too many requests"}` |
 | `wanCompanionUpdateLimiter` | 3000 | `GET /api/companion-update/...` (an update's manifest, signature and package) that names no device, per address and outside the 60: installed Companions name no device there, and those behind one office address check at about the same time after start-up | `{"error":"Too many requests"}` |
+| `wanTelemetryKeyLimiter` | 600 | `GET /api/telemetry/key` that names no device, per address and outside the 60: without the server's key an app seals nothing | `{"error":"Too many requests"}` |
 | `wanSignInPollLimiter` | 180 | `GET /api/oidc/auth-query`, which the desktop app asks every second during a browser sign-in | `{"error":"Too many requests"}` |
 | `wanAuditLimiter` | 20 | POST below `/api/audit/`, per device and address when it names a device | `{"error":"Audit rate limit exceeded"}` |
 | `wanLoginLimiter` | 5 | `/api/login`, `/api/logout` | `{"error":"Too many requests, please try again later"}` |

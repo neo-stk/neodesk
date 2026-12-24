@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,6 +42,11 @@ type sealedCall struct {
 // heartbeatCall is the one of a heartbeat, wherever it came in.
 var heartbeatCall = sealedCall{method: http.MethodPost, path: "/api/heartbeat"}
 
+// telemetryKeysPerAddress is how often a minute the apps behind one address may
+// fetch the server's key: the budget of the console's and the client API port
+// too (limits.TelemetryKeysPerAddress).
+const telemetryKeysPerAddress = 600
+
 // callOf is the call r makes, with the path and query as they arrived.
 func callOf(r *http.Request) sealedCall {
 	target := r.RequestURI
@@ -51,7 +57,16 @@ func callOf(r *http.Request) sealedCall {
 		// A request line with the whole URL, as a proxy may send it
 		target = target[i:]
 	}
-	return sealedCall{method: r.Method, path: target, authorization: r.Header.Get("Authorization")}
+	// net/http trims the header's value, the ID server's port passes it on as
+	// the app gave it, and the app signs it trimmed
+	return sealedCall{method: r.Method, path: target, authorization: strings.TrimSpace(r.Header.Get("Authorization"))}
+}
+
+// seenPath is the call's path as a log line shows it: without the query, and
+// no longer than 120 bytes.
+func (c sealedCall) seenPath() string {
+	path, _, _ := strings.Cut(c.path, "?")
+	return strconv.Quote(path[:min(len(path), 120)])
 }
 
 func littleEndian(n uint64) []byte { return binary.LittleEndian.AppendUint64(nil, n) }
