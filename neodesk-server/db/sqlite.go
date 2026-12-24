@@ -2139,9 +2139,13 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 		{`UPDATE fleet_compliance SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
 		{`UPDATE device_connection_policies SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
 		{`UPDATE device_connection_mode_commands SET device_id = ? WHERE device_id = ?`, []any{newID, oldID}},
+		// What its heartbeats left. A row under the new ID is of a device that
+		// had it before, stored by a heartbeat that was still under way
+		{`DELETE FROM server_config WHERE key = ?`, []any{"telemetry_seq_" + newID}},
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"telemetry_seq_" + newID, "telemetry_seq_" + oldID}},
 		{`DELETE FROM server_config WHERE key = ?`, []any{"device_packet_key_" + newID}},
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"device_packet_key_" + newID, "device_packet_key_" + oldID}},
+		{`DELETE FROM server_config WHERE key = ?`, []any{"strategy_sent_" + newID}},
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
