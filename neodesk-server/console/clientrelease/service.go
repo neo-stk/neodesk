@@ -194,7 +194,11 @@ func newTrackService(opts Options, tr *track) *Service {
 	s := &Service{opts: opts, track: tr, hashed: map[string]fileStamp{}, inFlight: map[string]*sync.Mutex{}}
 	base := opts.HTTP
 	if base == nil {
-		base = &http.Client{}
+		// It asks once a day, so no connection is worth keeping: one would
+		// outlive the server's end
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.DisableKeepAlives = true
+		base = &http.Client{Transport: transport}
 	}
 	client := *base
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
@@ -283,6 +287,91 @@ func (s *Service) Status(ctx context.Context) Status {
 	st.Error = s.lastErr
 	s.mu.Unlock()
 	return st
+}
+
+// NewestVersion is the version of the release this cache follows (the tag's
+// version, e.g. "1.7.0" for "desktop-v1.7.0"), "" when no release is known
+// yet: no internet, or neither GitHub nor the folder have been read. It
+// reads only what the last Run loaded, so the device list can call it per
+// request without reaching GitHub or re-reading and re-hashing the folder.
+func (s *Service) NewestVersion() string {
+	s.mu.Lock()
+	rel := s.current
+	s.mu.Unlock()
+	if rel == nil {
+		return ""
+	}
+	if v := versionFromTag(rel.tag); v != "" && v != "local" {
+		return v
+	}
+	// A local folder's tag is "local": take the newest version its
+	// packages carry instead.
+	best := ""
+	for _, a := range rel.assets {
+		if best == "" || updater.CompareVersions(a.version, best) > 0 {
+			best = a.version
+		}
+	}
+	return best
+}
+
+// UsesLocalDir reports whether a local folder stands in for GitHub
+// (NEODESK_CLIENT_RELEASE_DIR), so the caller knows this cache never
+// reaches GitHub and may refresh it even on a server that may not.
+func (s *Service) UsesLocalDir() bool { return s.localDir() != "" }
+
+// Prime loads the newest release into the cache so NewestVersion can answer
+// it without I/O: it looks at GitHub when due (metadata only, no packages)
+// or reads the local folder once. A folder read is kept in current here,
+// which release() leaves alone otherwise.
+func (s *Service) Prime(ctx context.Context) {
+	if rel, err := s.release(ctx); err == nil && rel != nil {
+		s.mu.Lock()
+		s.current = rel
+		s.mu.Unlock()
+	}
+	if s.companion != nil {
+		s.companion.Prime(ctx)
+	}
+}
+
+// Run primes the cache at the start and keeps it fresh, so a restarted
+// server knows the newest version without a device list having to fetch it.
+// The console adds it to its background jobs, gated by whether the console
+// may ask GitHub at all. While nothing is known yet (the network may not be
+// up right after the start) it tries again after a few minutes and then
+// hourly, so it doesn't wait a whole day for the first answer; once it has
+// one it refreshes daily.
+func (s *Service) Run(ctx context.Context) {
+	attempts := 0
+	for {
+		s.Prime(ctx)
+		delay := 24 * time.Hour
+		if s.NewestVersion() == "" {
+			if attempts == 0 {
+				delay = 5 * time.Minute
+			} else {
+				delay = time.Hour
+			}
+			attempts++
+		} else {
+			attempts = 0
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+		}
+	}
+}
+
+// versionFromTag is the version in a release tag: "desktop-v1.7.0" -> "1.7.0".
+func versionFromTag(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if i := strings.LastIndex(tag, "-v"); i >= 0 {
+		return tag[i+2:]
+	}
+	return strings.TrimPrefix(tag, "v")
 }
 
 // Open returns the package file for the kind and system, checked, and

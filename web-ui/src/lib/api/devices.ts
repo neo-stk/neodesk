@@ -48,6 +48,8 @@ export const Device = v.looseObject({
 	platform: Str,
 	os: Str,
 	version: Str,
+	headless_outdated: v.optional(v.boolean()),
+	headless_latest: v.optional(Str),
 	ip: Str,
 	note: Str,
 	online: BoolLike,

@@ -4051,6 +4051,8 @@
     "stalled_rejected": "Il computer è online, ma il server non riesce ad aprire i suoi rapporti. Succede quando è stato riportato a uno stato precedente, per esempio da un'immagine. Elimina il dispositivo qui e lascialo unirsi di nuovo.",
     "stalled_unsealed": "Il computer è online, ma la sua app non è riuscita a ottenere la chiave di questo server e comunica solo che è acceso. Controlla che un proxy davanti al server lasci passare /api/telemetry/key, poi riavvia NeoDesk sul computer.",
     "stalled_missing": "Il computer è online, ma non arriva nessun rapporto. Raggiunge il server ID, ma non l'API del server. Controlla il server API nelle sue impostazioni e che nessun firewall blocchi quell'indirizzo.",
+    "headless_outdated": "Più vecchio della versione più recente, {newest}.",
+    "headless_update": "Come aggiornare",
     "app_missing_title": "App eliminata",
     "app_missing_line": "L'app è stata eliminata da questo Mac. Il suo servizio in background è ancora in esecuzione.",
     "app_missing_since": "Rilevato il {date}.",
@@ -4596,7 +4598,8 @@
     "unban_success": "Dispositivo sbannato con successo",
     "unban_title": "Sbanna dispositivo",
     "unblock_not_blocked": "Questo computer non è bloccato su questo server.",
-    "username": "Nome utente"
+    "username": "Nome utente",
+    "filter_outdated": "Headless obsoleto"
   },
   "devices_add": {
     "invite_note": "Aggiungi un computer crea un link di invito ed elenca gli inviti ancora aperti.",

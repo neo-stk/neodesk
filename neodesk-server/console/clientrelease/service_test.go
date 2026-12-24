@@ -443,3 +443,52 @@ func TestCompiledKeysAreTheServersReleaseKeys(t *testing.T) {
 		t.Fatalf("compiled key %s", got)
 	}
 }
+
+func TestVersionFromTag(t *testing.T) {
+	for _, c := range []struct{ tag, want string }{
+		{"desktop-v1.7.0", "1.7.0"},
+		{"desktop-v27.1.0", "27.1.0"},
+		{"v1.6.1", "1.6.1"},
+		{"1.6.1", "1.6.1"},
+		{"", ""},
+	} {
+		if got := versionFromTag(c.tag); got != c.want {
+			t.Errorf("versionFromTag(%q) = %q, want %q", c.tag, got, c.want)
+		}
+	}
+}
+
+// Prime loads the newest version once so the device list can read it
+// without touching the folder again; the version is the packages', not the
+// "local" tag.
+func TestNewestVersionPrimedFromFolder(t *testing.T) {
+	ctx := context.Background()
+	pub, priv := newKey(t)
+	dir := t.TempDir()
+	for name, data := range signedRelease(priv, packages()) {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := map[string]string{EnvLocalDir: dir, EnvPublicKey: base64.StdEncoding.EncodeToString(pub)}
+	s := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return env[k] }})
+
+	if v := s.NewestVersion(); v != "" {
+		t.Fatalf("before Prime NewestVersion = %q, want empty", v)
+	}
+	s.Prime(ctx)
+	if v := s.NewestVersion(); v != "1.4.6-dev.3" {
+		t.Fatalf("after Prime NewestVersion = %q, want 1.4.6-dev.3", v)
+	}
+
+	// The folder is now unreadable: NewestVersion still answers from the
+	// cache, so a device list does not re-read and re-hash it.
+	for name := range signedRelease(priv, packages()) {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if v := s.NewestVersion(); v != "1.4.6-dev.3" {
+		t.Fatalf("NewestVersion re-read the folder: %q", v)
+	}
+}

@@ -4057,6 +4057,8 @@
     "stalled_rejected": "A számítógép online, de a kiszolgáló nem tudja megnyitni a jelentéseit. Ez akkor történik, ha régebbi állapotra állították vissza, például lemezképből. Töröld itt az eszközt, és hagyd, hogy újra csatlakozzon.",
     "stalled_unsealed": "A számítógép online, de a rajta lévő alkalmazás nem kapta meg ennek a kiszolgálónak a kulcsát, ezért csak azt jelzi, hogy be van kapcsolva. Ellenőrizd, hogy a kiszolgáló előtti proxy átengedi-e a /api/telemetry/key útvonalat, majd indítsd újra a NeoDesket a számítógépen.",
     "stalled_missing": "A számítógép online, de nem érkezik jelentés. Eléri az azonosító-kiszolgálót, de a kiszolgáló API-ját nem. Ellenőrizd az API-kiszolgálót a beállításaiban, és hogy tűzfal nem blokkolja-e a címet.",
+    "headless_outdated": "Régebbi, mint a legújabb verzió, {newest}.",
+    "headless_update": "Hogyan frissíts",
     "app_missing_title": "Alkalmazás törölve",
     "app_missing_line": "Az alkalmazást törölték erről a Macről. A háttérszolgáltatása még fut.",
     "app_missing_since": "Észlelve: {date}.",
@@ -4602,7 +4604,8 @@
     "unban_success": "Az eszköz kitiltása sikeresen feloldva",
     "unban_title": "Eszköz kitiltásának feloldása",
     "unblock_not_blocked": "Ez a számítógép nincs letiltva ezen a szerveren.",
-    "username": "Felhasználónév"
+    "username": "Felhasználónév",
+    "filter_outdated": "Headless elavult"
   },
   "devices_add": {
     "invite_note": "A Számítógép hozzáadása meghívó linket hoz létre, és felsorolja a még nyitott meghívókat.",

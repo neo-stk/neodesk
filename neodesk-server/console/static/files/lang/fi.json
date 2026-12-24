@@ -4057,6 +4057,8 @@
     "stalled_rejected": "Tietokone on verkossa, mutta palvelin ei pysty avaamaan sen raportteja. Näin käy, kun se on palautettu vanhempaan tilaan, esimerkiksi levykuvasta. Poista laite täältä ja anna sen liittyä uudelleen.",
     "stalled_unsealed": "Tietokone on verkossa, mutta sen sovellus ei saanut tämän palvelimen avainta ja ilmoittaa vain olevansa päällä. Tarkista, että palvelimen edessä oleva välityspalvelin päästää läpi osoitteen /api/telemetry/key, ja käynnistä NeoDesk tietokoneella uudelleen.",
     "stalled_missing": "Tietokone on verkossa, mutta yhtään raporttia ei saavu. Se tavoittaa ID-palvelimen, mutta ei palvelimen API:a. Tarkista API-palvelin sen asetuksista ja ettei palomuuri estä osoitetta.",
+    "headless_outdated": "Vanhempi kuin uusin versio, {newest}.",
+    "headless_update": "Näin päivität",
     "app_missing_title": "Sovellus poistettu",
     "app_missing_line": "Sovellus poistettiin tästä Macista. Sen taustapalvelu on yhä käynnissä.",
     "app_missing_since": "Havaittu {date}.",
@@ -4602,7 +4604,8 @@
     "unban_success": "Laitteen eston poistaminen onnistui",
     "unban_title": "Poista laitteen esto",
     "unblock_not_blocked": "Tätä tietokonetta ei ole estetty tällä palvelimella.",
-    "username": "Käyttäjätunnus"
+    "username": "Käyttäjätunnus",
+    "filter_outdated": "Headless vanhentunut"
   },
   "devices_add": {
     "invite_note": "Lisää tietokone luo kutsulinkin ja näyttää vielä avoinna olevat kutsut.",

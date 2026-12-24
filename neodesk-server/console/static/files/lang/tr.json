@@ -4057,6 +4057,8 @@
     "stalled_rejected": "Bilgisayar çevrimiçi, ancak sunucu raporlarını açamıyor. Bu, bilgisayar örneğin bir imajdan eski bir duruma döndürüldüğünde olur. Cihazı burada sil ve yeniden katılmasını sağla.",
     "stalled_unsealed": "Bilgisayar çevrimiçi, ancak üzerindeki uygulama bu sunucunun anahtarını alamadı ve yalnızca açık olduğunu bildiriyor. Sunucunun önündeki bir proxy'nin /api/telemetry/key yolunu geçirdiğini kontrol et, sonra bilgisayarda NeoDesk'i yeniden başlat.",
     "stalled_missing": "Bilgisayar çevrimiçi, ancak hiç rapor gelmiyor. Kimlik sunucusuna ulaşıyor, sunucunun API'sine ulaşamıyor. Ayarlarındaki API sunucusunu ve bir güvenlik duvarının bu adresi engellemediğini kontrol et.",
+    "headless_outdated": "En yeni sürümden eski, {newest}.",
+    "headless_update": "Nasıl güncellenir",
     "app_missing_title": "Uygulama silindi",
     "app_missing_line": "Uygulama bu Mac'ten silindi. Arka plan hizmeti hâlâ çalışıyor.",
     "app_missing_since": "{date} tarihinde fark edildi.",
@@ -4602,7 +4604,8 @@
     "unban_success": "Cihazın yasağı başarıyla kaldırıldı",
     "unban_title": "Cihazın Yasağını Kaldır",
     "unblock_not_blocked": "Bu bilgisayar bu sunucuda engelli değil.",
-    "username": "Kullanıcı adı"
+    "username": "Kullanıcı adı",
+    "filter_outdated": "Headless eski"
   },
   "devices_add": {
     "invite_note": "Bilgisayar ekle bir davet bağlantısı oluşturur ve hâlâ açık olan davetleri listeler.",

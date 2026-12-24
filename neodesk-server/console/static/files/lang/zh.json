@@ -4051,6 +4051,8 @@
     "stalled_rejected": "计算机在线，但服务器无法打开它的上报内容。当计算机被恢复到较旧的状态（例如通过映像）时会出现这种情况。请在此删除该设备，然后让它重新加入。",
     "stalled_unsealed": "计算机在线，但其中的应用无法获取此服务器的密钥，只能报告计算机已开机。请检查服务器前面的代理是否放行 /api/telemetry/key，然后在计算机上重启 NeoDesk。",
     "stalled_missing": "计算机在线，但没有收到任何上报。它能连接 ID 服务器，但连接不到服务器的 API。请检查其设置中的 API 服务器，并确认没有防火墙阻止该地址。",
+    "headless_outdated": "比最新版本旧，{newest}。",
+    "headless_update": "如何更新",
     "app_missing_title": "应用已删除",
     "app_missing_line": "该应用已从这台 Mac 上删除。其后台服务仍在运行。",
     "app_missing_since": "于 {date} 发现。",
@@ -4596,7 +4598,8 @@
     "unban_success": "设备解除封禁成功",
     "unban_title": "解除封禁",
     "unblock_not_blocked": "这台电脑未在此服务器上被封锁。",
-    "username": "用户名"
+    "username": "用户名",
+    "filter_outdated": "Headless 已过时"
   },
   "devices_add": {
     "invite_note": "“添加电脑”会创建邀请链接，并列出仍未使用的邀请。",

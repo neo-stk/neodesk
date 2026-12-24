@@ -4078,6 +4078,8 @@
     "stalled_rejected": "Computerul este online, dar serverul nu îi poate deschide rapoartele. Se întâmplă când a fost readus la o stare mai veche, de exemplu dintr-o imagine. Șterge dispozitivul aici și lasă-l să se alăture din nou.",
     "stalled_unsealed": "Computerul este online, dar aplicația de pe el nu a putut obține cheia acestui server și anunță doar că este pornit. Verifică dacă un proxy din fața serverului lasă să treacă /api/telemetry/key, apoi repornește NeoDesk pe computer.",
     "stalled_missing": "Computerul este online, dar nu sosește niciun raport. Ajunge la serverul ID, dar nu la API-ul serverului. Verifică serverul API în setările lui și ca niciun firewall să nu blocheze adresa.",
+    "headless_outdated": "Mai veche decât cea mai recentă versiune, {newest}.",
+    "headless_update": "Cum se actualizează",
     "app_missing_title": "Aplicație ștearsă",
     "app_missing_line": "Aplicația a fost ștearsă de pe acest Mac. Serviciul său din fundal rulează în continuare.",
     "app_missing_since": "Observat la {date}.",
@@ -4625,7 +4627,8 @@
     "unban_success": "Dispozitivul a fost anulat cu succes",
     "unban_title": "Deblocarea dispozitivului",
     "unblock_not_blocked": "Acest computer nu este blocat pe acest server.",
-    "username": "Nume de utilizator"
+    "username": "Nume de utilizator",
+    "filter_outdated": "Headless învechit"
   },
   "devices_add": {
     "invite_note": "Adăugați un computer creează un link de invitație și listează invitațiile încă deschise.",

@@ -4057,6 +4057,8 @@
     "stalled_rejected": "Datamaskinen er tilkoblet, men serveren kan ikke åpne rapportene. Det skjer når den er satt tilbake til en eldre tilstand, for eksempel fra et diskbilde. Slett enheten her og la den bli med på nytt.",
     "stalled_unsealed": "Datamaskinen er tilkoblet, men appen på den fikk ikke hentet nøkkelen til denne serveren og sier bare at den er på. Kontroller at en proxy foran serveren slipper gjennom /api/telemetry/key, og start NeoDesk på datamaskinen på nytt.",
     "stalled_missing": "Datamaskinen er tilkoblet, men ingen rapport kommer frem. Den når ID-serveren, men ikke serverens API. Kontroller API-serveren i innstillingene, og at ingen brannmur blokkerer adressen.",
+    "headless_outdated": "Eldre enn den nyeste versjonen, {newest}.",
+    "headless_update": "Slik oppdaterer du",
     "app_missing_title": "Appen slettet",
     "app_missing_line": "Appen ble slettet fra denne Mac-en. Bakgrunnstjenesten kjører fortsatt.",
     "app_missing_since": "Oppdaget {date}.",
@@ -4602,7 +4604,8 @@
     "unban_success": "Enheten ble opphevet utestengelsen",
     "unban_title": "Opphev utestengelsen av enheten",
     "unblock_not_blocked": "Denne datamaskinen er ikke blokkert på denne serveren.",
-    "username": "Brukernavn"
+    "username": "Brukernavn",
+    "filter_outdated": "Headless utdatert"
   },
   "devices_add": {
     "invite_note": "Legg til en datamaskin lager en invitasjonslenke og viser invitasjonene som fortsatt er åpne.",

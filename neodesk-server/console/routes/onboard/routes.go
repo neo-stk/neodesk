@@ -90,6 +90,10 @@ func RegisterWith(d *kit.Deps, opts Options) {
 		opts.Now = time.Now
 	}
 	if opts.Releases == nil {
+		// The console shares one cache through Deps; a test may pass its own.
+		opts.Releases = d.Releases
+	}
+	if opts.Releases == nil {
 		getenv := func(string) string { return "" }
 		dataDir := ""
 		if d.Config != nil {

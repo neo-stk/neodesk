@@ -65,6 +65,8 @@ func testEnv(key string) string {
 		return testSecret
 	case "DEFAULT_ADMIN_PASSWORD":
 		return "Start-Test-1!pass"
+	case "NEODESK_COMPANION_AUTO_IMPORT":
+		return "off" // asks GitHub for the newest apps
 	}
 	return ""
 }

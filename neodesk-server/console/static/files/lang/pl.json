@@ -4093,6 +4093,8 @@
     "stalled_rejected": "Komputer jest online, ale serwer nie może otworzyć jego raportów. Dzieje się tak, gdy przywrócono go do starszego stanu, na przykład z obrazu. Usuń tu urządzenie i pozwól mu dołączyć ponownie.",
     "stalled_unsealed": "Komputer jest online, ale aplikacja na nim nie mogła pobrać klucza tego serwera i zgłasza tylko, że jest włączony. Sprawdź, czy proxy przed serwerem przepuszcza /api/telemetry/key, a potem uruchom ponownie NeoDesk na komputerze.",
     "stalled_missing": "Komputer jest online, ale nie dociera żaden raport. Łączy się z serwerem ID, ale nie z API serwera. Sprawdź serwer API w jego ustawieniach i czy zapora nie blokuje tego adresu.",
+    "headless_outdated": "Starsza niż najnowsza wersja, {newest}.",
+    "headless_update": "Jak zaktualizować",
     "app_missing_title": "Aplikacja usunięta",
     "app_missing_line": "Aplikacja została usunięta z tego Maca. Jej usługa w tle nadal działa.",
     "app_missing_since": "Zauważono {date}.",
@@ -4642,7 +4644,8 @@
     "unban_success": "Urządzenie odblokowane",
     "unban_title": "Odblokuj urządzenie",
     "unblock_not_blocked": "Ten komputer nie jest zablokowany na tym serwerze.",
-    "username": "Użytkownik"
+    "username": "Użytkownik",
+    "filter_outdated": "Headless nieaktualny"
   },
   "devices_add": {
     "invite_note": "Dodaj komputer tworzy link z zaproszeniem i wyświetla zaproszenia, które są nadal otwarte.",
