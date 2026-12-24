@@ -5384,7 +5384,8 @@
     "terminal_desc": "このサーバーのシェル(指定のアカウントで)",
     "terminal_exited": "シェルが終了しました(終了コード {code})。",
     "terminal_label": "{name} のシェル",
-    "terminal_not_opened": "デバイスはターミナルを開きませんでした。"
+    "terminal_not_opened": "デバイスはターミナルを開きませんでした。",
+    "add_update_text": "NeoDesk Headless は自動では更新されません。更新するには、新しいパッケージを同じ方法でインストールしてください。サーバーの ID と参加状態はそのまま残ります。"
   },
   "help": {
     "panel": {

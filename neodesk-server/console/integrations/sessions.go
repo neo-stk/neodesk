@@ -64,6 +64,10 @@ const SessionLate = 2 * time.Minute
 // waits for the relay.
 const SessionSettle = 10 * time.Second
 
+// A tunnel's end also waits that long for the device's own report of it,
+// which says how many connections the tunnel carried and often comes just
+// after its relay closed.
+
 // sessionBatch is how many sessions one pass looks at.
 const sessionBatch = 200
 
@@ -100,7 +104,9 @@ type sessionRow struct {
 	kind, connKind, endReason          string
 	unattended, deviceConn             string
 	reported                           int64
-	counts                             int64 // 1: a session, 0: an attempt nobody let in
+	counts                             int64  // 1: a session, 0: an attempt nobody let in
+	tunnelTarget                       string // where a tunnel leads, "" when not known
+	tunnelConns                        sql.NullInt64
 	started                            time.Time
 	ended                              *time.Time
 }
@@ -150,6 +156,7 @@ func (s *Service) sessionData(ctx context.Context, r sessionRow) map[string]any 
 		"kind":         sessionKind(r),
 		"relay":        sessionRelay(r),
 		"unattended":   unattended,
+		"target":       r.tunnelTarget,
 		"recording_id": s.sessionRecording(ctx, r.id),
 	}
 }
@@ -203,12 +210,15 @@ func (s *Service) sessionEndEvent(ctx context.Context, r sessionRow) Event {
 	}
 	data["duration_seconds"] = int64(ended.Sub(r.started) / time.Second)
 	data["reason"] = r.endReason
+	if r.tunnelConns.Valid {
+		data["connections"] = r.tunnelConns.Int64
+	}
 	return Event{ID: sessionEventID(ended, r.id, true), Type: SessionEnded, OccurredAt: httpx.TimeOf(ended),
 		Device: &Device{ID: r.host}, Link: DeviceLink(r.host), Data: data, Key: "session.ended:" + sid}
 }
 
 const sessionColumns = `id, host_id, peer_id, peer_name, peer_ip, username, transport, relay_uuid, relay_via,
-	kind, conn_kind, end_reason, unattended, device_conn_id, reported, started_at, ended_at`
+	kind, conn_kind, end_reason, unattended, device_conn_id, tunnel_target, tunnel_connections, reported, started_at, ended_at`
 
 // sessionCounts is 1 for a session the device let in, or one it says
 // nothing about (see above).
@@ -221,20 +231,21 @@ const sessionCounts = `(unattended <> '' OR (device_conn_id = '' AND NOT EXISTS 
 // from the device waits SessionSettle for its report: a short connection is
 // over sooner, and one that a later attempt seems to replace can be a
 // connection of its own (db.ApplyConnectionReport). Its arguments are the
-// times of SessionSettle twice and SessionLate and the limit. Its first condition is the one of the
+// times of SessionSettle twice, SessionLate and SessionSettle again, and the
+// limit. Its first condition is the one of the
 // partial index idx_peer_conn_sess_due and its order the index's, so it
 // only reads what waits, oldest first.
 const sessionDueSQL = `SELECT ` + sessionColumns + `, CASE WHEN ` + sessionCounts + ` THEN 1 ELSE 0 END FROM peer_connection_sessions
 	WHERE reported < 2 AND ((reported = 0 AND (ended_at IS NULL OR device_conn_id <> '' OR unattended <> '' OR ended_at <= ?) AND (ended_at IS NOT NULL OR started_at <= ?)
 			AND (` + sessionCounts + ` OR (ended_at IS NOT NULL AND (end_reason = '` + db.SessionEndClosed + `' OR ended_at <= ?))))
-		OR (reported = 1 AND ended_at IS NOT NULL))
+		OR (reported = 1 AND ended_at IS NOT NULL AND (tunnel_target = '' OR tunnel_connections IS NOT NULL OR ended_at <= ?)))
 	ORDER BY reported, started_at LIMIT ?`
 
 // ForwardSessions queues the starts and ends of the sessions that are due
 // and returns how many sessions it went through.
 func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 	ago := func(d time.Duration) any { return db.SessionStamp(s.o.DB.IsPostgres(), s.o.Now().Add(-d)) }
-	rows, err := s.o.DB.Query(ctx, sessionDueSQL, ago(SessionSettle), ago(SessionSettle), ago(SessionLate), sessionBatch)
+	rows, err := s.o.DB.Query(ctx, sessionDueSQL, ago(SessionSettle), ago(SessionSettle), ago(SessionLate), ago(SessionSettle), sessionBatch)
 	if err != nil {
 		if missingTable(err) {
 			return 0, nil // the signal server hasn't run on this database
@@ -246,7 +257,7 @@ func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 		var r sessionRow
 		var started, ended any
 		if err := rows.Scan(&r.id, &r.host, &r.peer, &r.peerName, &r.peerIP, &r.user, &r.transport, &r.relayUUID, &r.relayVia,
-			&r.kind, &r.connKind, &r.endReason, &r.unattended, &r.deviceConn, &r.reported, &started, &ended, &r.counts); err != nil {
+			&r.kind, &r.connKind, &r.endReason, &r.unattended, &r.deviceConn, &r.tunnelTarget, &r.tunnelConns, &r.reported, &started, &ended, &r.counts); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -278,7 +289,7 @@ func (s *Service) ForwardSessions(ctx context.Context) (int, error) {
 		if r.reported == db.SessionReportedNone {
 			evs, to = append(evs, s.prepare(ctx, s.sessionStartEvent(ctx, r))), db.SessionReportedStart
 		}
-		if r.ended != nil {
+		if r.ended != nil && (r.tunnelTarget == "" || r.tunnelConns.Valid || !r.ended.After(s.o.Now().Add(-SessionSettle))) {
 			evs, to = append(evs, s.prepare(ctx, s.sessionEndEvent(ctx, r))), db.SessionReportedAll
 		}
 		if len(evs) == 0 {

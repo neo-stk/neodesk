@@ -5384,7 +5384,8 @@
     "terminal_desc": "이 서버의 셸(지정한 계정으로)",
     "terminal_exited": "셸이 종료되었습니다(종료 코드 {code}).",
     "terminal_label": "{name}의 셸",
-    "terminal_not_opened": "장치가 터미널을 열지 않았습니다."
+    "terminal_not_opened": "장치가 터미널을 열지 않았습니다.",
+    "add_update_text": "NeoDesk Headless는 스스로 업데이트하지 않습니다. 업데이트하려면 새 패키지를 같은 방법으로 설치하세요. 서버의 ID와 연결은 그대로 유지됩니다."
   },
   "help": {
     "panel": {

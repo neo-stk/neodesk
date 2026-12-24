@@ -5390,7 +5390,8 @@
     "terminal_desc": "Một shell trên máy chủ này, dưới tài khoản mà nó chỉ định",
     "terminal_exited": "Shell đã kết thúc (mã thoát {code}).",
     "terminal_label": "Shell trên {name}",
-    "terminal_not_opened": "Thiết bị không mở terminal."
+    "terminal_not_opened": "Thiết bị không mở terminal.",
+    "add_update_text": "NeoDesk Headless không tự cập nhật. Để cập nhật, hãy cài gói mới hơn theo cách tương tự. Máy chủ giữ nguyên ID và vẫn được liên kết."
   },
   "help": {
     "panel": {

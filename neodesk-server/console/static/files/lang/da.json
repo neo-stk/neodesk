@@ -5390,7 +5390,8 @@
     "terminal_desc": "En shell på denne server, som den konto den angiver",
     "terminal_exited": "Shellen sluttede (afslutningskode {code}).",
     "terminal_label": "Shell på {name}",
-    "terminal_not_opened": "Enheden åbnede ikke en terminal."
+    "terminal_not_opened": "Enheden åbnede ikke en terminal.",
+    "add_update_text": "NeoDesk Headless opdaterer ikke sig selv. Installer den nyere pakke på samme måde for at opdatere. Serveren beholder sit ID og forbliver tilmeldt."
   },
   "help": {
     "panel": {

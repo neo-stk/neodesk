@@ -5384,7 +5384,8 @@
     "terminal_desc": "此服务器上的 Shell,以其指定的账户运行",
     "terminal_exited": "Shell 已结束(退出码 {code})。",
     "terminal_label": "{name} 上的 Shell",
-    "terminal_not_opened": "设备没有打开终端。"
+    "terminal_not_opened": "设备没有打开终端。",
+    "add_update_text": "NeoDesk Headless 不会自行更新。要更新,请用同样的方式安装较新的软件包。服务器会保留其 ID 并保持已加入状态。"
   },
   "help": {
     "panel": {

@@ -128,6 +128,14 @@ type ConnectionReport struct {
 	// the same two, which the server took for the end of one it heard nothing
 	// about.
 	Late bool
+	// Kind is what the caller was let in for (ReportedKindOf), in the report
+	// that the device let it in. A relay request doesn't name it.
+	Kind string
+	// TunnelTarget is where a tunnel leads (host:port), in the report that
+	// the device let the caller in; TunnelConnections how many connections it
+	// carried, in the close. Only a report the device sealed has them.
+	TunnelTarget      string
+	TunnelConnections *int64
 }
 
 // Unattended values of a connection session (unattended): yes when the
@@ -249,6 +257,9 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 			return err
 		}
 	}
+	if err := noteTunnel(exec, r, ref, conn); err != nil {
+		return err
+	}
 	if !EndsSession(r.Action, r.SessionID) {
 		return nil
 	}
@@ -308,6 +319,33 @@ func addSession(exec SessionExec, postgres bool, r ConnectionReport, ref, own, c
 		own, conn, ref, r.HostID, conn, SessionStamp(postgres, now.Add(-2*ConnectionSessionDebounce)))
 }
 
+// noteTunnel keeps what a tunnel's report says in the session the report
+// names, by its reference or the device's connection id. An app that seals
+// its reports sends both, so nothing is guessed for others.
+func noteTunnel(exec SessionExec, r ConnectionReport, ref, conn string) error {
+	row, args := `conn_ref = ? AND host_id = ?`, []any{ref, r.HostID}
+	if ref == "" {
+		if conn == "" {
+			return nil
+		}
+		row = `id = (SELECT MAX(id) FROM peer_connection_sessions WHERE host_id = ? AND device_conn_id = ?)`
+		args = []any{r.HostID, conn}
+	}
+	if r.TunnelTarget != "" && r.letsIn() {
+		if _, err := exec(`UPDATE peer_connection_sessions SET tunnel_target = ? WHERE tunnel_target = '' AND `+row,
+			append([]any{r.TunnelTarget}, args...)...); err != nil {
+			return err
+		}
+	}
+	if r.TunnelConnections != nil && r.Action == "close" {
+		if _, err := exec(`UPDATE peer_connection_sessions SET tunnel_connections = ? WHERE tunnel_connections IS NULL AND `+row,
+			append([]any{*r.TunnelConnections}, args...)...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func markLetIn(exec SessionExec, query SessionQuery, r ConnectionReport, conn string) error {
 	if conn != "" {
 		bound, err := query(`SELECT COUNT(*) FROM peer_connection_sessions WHERE host_id = ? AND device_conn_id = ?`, r.HostID, conn)
@@ -318,6 +356,13 @@ func markLetIn(exec SessionExec, query SessionQuery, r ConnectionReport, conn st
 			how := unattendedOf(r.PrimaryAuth)
 			if how == "" {
 				how = UnattendedUnknown
+			}
+			if r.Kind != "" {
+				if _, err := exec(`UPDATE peer_connection_sessions SET conn_kind = ?
+					WHERE id = (SELECT MAX(id) FROM peer_connection_sessions WHERE host_id = ? AND device_conn_id = ?)`,
+					r.Kind, r.HostID, conn); err != nil {
+					return err
+				}
 			}
 			when := ` AND (ended_at IS NULL OR reported = 0)`
 			if r.Late {
@@ -414,6 +459,24 @@ func ConnKindOf(connType int32) string {
 	case 4:
 		return "camera"
 	case 5:
+		return "terminal"
+	}
+	return ""
+}
+
+// ReportedKindOf is the kind for the conn_type of a device's report, which
+// numbers them its own way; "" for a value it doesn't know.
+func ReportedKindOf(connType int) string {
+	switch connType {
+	case 0:
+		return "remote"
+	case 1:
+		return "file"
+	case 2:
+		return "port_forward"
+	case 3:
+		return "camera"
+	case 4:
 		return "terminal"
 	}
 	return ""

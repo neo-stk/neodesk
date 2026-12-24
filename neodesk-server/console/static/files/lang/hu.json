@@ -5390,7 +5390,8 @@
     "terminal_desc": "Parancssor ezen a szerveren, az általa megadott fiókkal",
     "terminal_exited": "A parancssor véget ért (kilépési kód: {code}).",
     "terminal_label": "Parancssor: {name}",
-    "terminal_not_opened": "Az eszköz nem nyitott terminált."
+    "terminal_not_opened": "Az eszköz nem nyitott terminált.",
+    "add_update_text": "A NeoDesk Headless nem frissíti magát. A frissítéshez telepítse ugyanígy az újabb csomagot. A szerver megtartja az azonosítóját, és csatlakoztatva marad."
   },
   "help": {
     "panel": {

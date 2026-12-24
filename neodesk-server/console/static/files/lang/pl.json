@@ -5430,7 +5430,8 @@
     "terminal_desc": "Powłoka na tym serwerze, na koncie, które wskazuje",
     "terminal_exited": "Powłoka zakończyła działanie (kod wyjścia {code}).",
     "terminal_label": "Powłoka na {name}",
-    "terminal_not_opened": "Urządzenie nie otworzyło terminala."
+    "terminal_not_opened": "Urządzenie nie otworzyło terminala.",
+    "add_update_text": "NeoDesk Headless nie aktualizuje się sam. Aby go zaktualizować, zainstaluj nowszy pakiet w ten sam sposób. Serwer zachowuje swój identyfikator i pozostaje dołączony."
   },
   "help": {
     "panel": {

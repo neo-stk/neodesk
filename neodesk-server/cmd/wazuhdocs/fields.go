@@ -72,6 +72,8 @@ var fieldNotes = map[string]fieldNote{
 	"neodesk.session.from_id":           {"session.* client.*", wording{"NeoDesk ID of the device that started the session. The console web client has no device ID.", "NeoDesk-ID des Geräts, von dem die Sitzung ausging."}},
 	"neodesk.session.from_name":         field("session.started session.ended session.file_transfer quick_support.feedback client.*", "Name der Person oder des Geräts, von dem die Sitzung ausging."),
 	"neodesk.session.from_ip":           field("session.* client.*", "IP-Adresse des Geräts, von dem die Sitzung ausging."),
+	"neodesk.session.target":            field("session.started session.ended client.session.started", "Wohin ein Tunnel (Art port_forward) aus Sicht des Geräts führt: Host und Port, etwa 127.0.0.1:3389. Alle Verbindungen der Sitzung gehen dorthin."),
+	"neodesk.session.connections":       field("session.ended client.session.ended", "Wie viele Verbindungen ein Tunnel (Art port_forward) in der Sitzung übertragen hat. Steht im Ereignis zum Ende der Sitzung."),
 	"neodesk.session.duration_s":        field("session.ended client.session.ended", "Dauer der beendeten Sitzung in Sekunden."),
 	"neodesk.session.recording_id":      field("session.started session.ended", "ID der Sitzungsaufzeichnung."),
 	"neodesk.session.rating":            field("quick_support.feedback", "Bewertung aus dem Quick-Support-Feedback als Text."),

@@ -117579,6 +117579,10 @@
        "unknown"
       ]
      },
+     "target": {
+      "type": "string",
+      "description": "Where a tunnel (kind port_forward) leads as the device sees it: host and port, such as 127.0.0.1:3389. Empty for every other kind and when the device didn't say it."
+     },
      "recording_id": {
       "type": "string",
       "description": "Id of the session's recording, empty for none."
@@ -117594,6 +117598,7 @@
      "kind",
      "relay",
      "unattended",
+     "target",
      "recording_id"
     ]
    },
@@ -117656,6 +117661,15 @@
        "unknown"
       ]
      },
+     "target": {
+      "type": "string",
+      "description": "Where a tunnel (kind port_forward) leads as the device sees it: host and port, such as 127.0.0.1:3389. Empty for every other kind and when the device didn't say it."
+     },
+     "connections": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many connections a tunnel (kind port_forward) carried; left out for every other kind and when the device didn't say it."
+     },
      "recording_id": {
       "type": "string",
       "description": "Id of the session's recording, empty for none."
@@ -117686,6 +117700,7 @@
      "kind",
      "relay",
      "unattended",
+     "target",
      "recording_id",
      "duration_seconds",
      "reason"

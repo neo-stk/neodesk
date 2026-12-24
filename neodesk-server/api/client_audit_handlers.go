@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,7 +27,10 @@ const (
 	maxGUIDLen = 64
 )
 
-var connTypes = map[int]bool{0: true, 1: true, 2: true, 3: true, 4: true}
+var connTypes = map[int]bool{0: true, 1: true, connTypePortForward: true, 3: true, 4: true}
+
+// connTypePortForward is the kind of a TCP or Remote Desktop tunnel.
+const connTypePortForward = 2
 
 // truncStr cuts s to at most max characters, never inside a letter.
 func truncStr(s string, max int) string {
@@ -151,6 +155,23 @@ func reportRecord(r *http.Request, hostID string, body map[string]any) db.AuditR
 	return rec
 }
 
+// tunnelReport is where a tunnel leads and how many connections it carried
+// (nil when the report doesn't say it), as only the device itself can say
+// it, sealed. The close names no kind of connection.
+func tunnelReport(sealed bool, connType int, body map[string]any) (target string, connections *int64) {
+	if !sealed {
+		return "", nil
+	}
+	if connType == connTypePortForward {
+		target = truncStr(coerceStr(body["target"]), 255)
+	}
+	if n, ok := body["connections"].(float64); ok && n >= 0 && n < 1<<53 && n == math.Trunc(n) {
+		count := int64(n)
+		connections = &count
+	}
+	return target, connections
+}
+
 // claimReport takes the report's nonce (clientaudit.Nonces). False means
 // the answer is written: stored before (200 {}) or still being written by
 // another request with the same nonce (503, which the client retries).
@@ -211,6 +232,7 @@ func (s *Server) handleAuditConnPost(w http.ResponseWriter, r *http.Request) {
 		PrimaryAuth: intOf(body["primary_auth"]),
 		Record:      reportRecord(r, hostID, body),
 	}
+	rec.TunnelTarget, rec.TunnelConnections = tunnelReport(sealedBy(r, hostID), connType, body)
 	// A retry of a report this server took already (clientaudit.Nonces)
 	nonce := coerceStr(body["nonce"])
 	claim, ok := s.claimReport(w, r, "conn", hostID, nonce)
