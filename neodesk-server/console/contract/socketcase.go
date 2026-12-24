@@ -161,9 +161,50 @@ func (tn *turn) closeSockets() {
 	}
 }
 
+// lateMessage is how long a comparing step listens for one message too many
+// when the golden has fewer than Expect.
+const lateMessage = time.Second
+
+// expectedMessages is how many messages the golden has for a role's step,
+// or -1 when the run records or there is no golden to ask.
+func (s *Suite) expectedMessages(sl *slot, role Role) int {
+	if s.Settings.Record != Compare {
+		return -1
+	}
+	golden, err := s.golden(sl.file(s.Settings.GoldenDir))
+	if err != nil {
+		return -1
+	}
+	want, ok := golden.For(role)
+	if !ok {
+		return -1
+	}
+	var body struct {
+		Messages []json.RawMessage `json:"messages"`
+	}
+	if want.Body.Kind != BodyJSON || json.Unmarshal(want.Body.JSON, &body) != nil || body.Messages == nil {
+		return -1
+	}
+	return len(body.Messages)
+}
+
+// forGolden is the step as a comparing run does it. A role that gets fewer
+// messages than Expect would sit out the whole Wait each time (an agent
+// whose viewer was refused): it waits for as many as its golden has and
+// then listens lateMessage longer, so one too many still shows.
+func (sk *Socket) forGolden(messages int) *Socket {
+	if messages < 0 || messages >= sk.Expect || sk.WaitClose {
+		return sk
+	}
+	step := *sk
+	step.Expect, step.Quiet = messages, max(sk.Quiet, lateMessage)
+	return &step
+}
+
 // socketStep runs a socket case for a browser and returns its answer.
-func (s *Suite) socketStep(sess *Session, c *Case, tn *turn, request Request) Answer {
-	sk := c.Socket
+// messages is how many the golden has for the role (expectedMessages).
+func (s *Suite) socketStep(sess *Session, c *Case, tn *turn, request Request, messages int) Answer {
+	sk := c.Socket.forGolden(messages)
 	n := s.Client.norm()
 	ts := tn.sockets[sk.Name]
 	if ts == nil {
