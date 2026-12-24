@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/clientrelease"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionreleases"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
@@ -494,6 +495,14 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		}
 	})
 	s.deps.GuestAccess = guestaccess.New(guestaccess.Options{HTTPS: cfg.HTTPS, Secure: secure, GoAPI: api})
+	// The cache of NeoDesk's client releases, shared by the onboard route
+	// and the device list (the newest version, to mark older Headless
+	// installs).
+	s.deps.Releases = clientrelease.New(clientrelease.Options{
+		DataDir: cfg.DataDir,
+		Getenv:  getenv,
+		Logf:    func(format string, args ...any) { logging.Logf("console", format, args...) },
+	})
 	s.deps.FileTransfer = filetransfer.New(filetransfer.Options{Dir: cfg.TransfersDir, Logger: s.deps.Log})
 	s.jobs.Add("file transfer cleanup", s.deps.FileTransfer.Run)
 	// Under a supervisor a restart is the process's own exit (A30);

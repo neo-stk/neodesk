@@ -443,3 +443,17 @@ func TestCompiledKeysAreTheServersReleaseKeys(t *testing.T) {
 		t.Fatalf("compiled key %s", got)
 	}
 }
+
+func TestVersionFromTag(t *testing.T) {
+	for _, c := range []struct{ tag, want string }{
+		{"desktop-v1.7.0", "1.7.0"},
+		{"desktop-v27.1.0", "27.1.0"},
+		{"v1.6.1", "1.6.1"},
+		{"1.6.1", "1.6.1"},
+		{"", ""},
+	} {
+		if got := versionFromTag(c.tag); got != c.want {
+			t.Errorf("versionFromTag(%q) = %q, want %q", c.tag, got, c.want)
+		}
+	}
+}

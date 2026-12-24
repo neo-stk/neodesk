@@ -285,6 +285,23 @@ func (s *Service) Status(ctx context.Context) Status {
 	return st
 }
 
+// NewestVersion is the version of the release this cache follows (the tag's
+// version, e.g. "1.7.0" for "desktop-v1.7.0"), "" when no release is known
+// yet: no internet, or GitHub was never asked. The console uses it to tell
+// a device that reports an older version.
+func (s *Service) NewestVersion(ctx context.Context) string {
+	return versionFromTag(s.Status(ctx).Tag)
+}
+
+// versionFromTag is the version in a release tag: "desktop-v1.7.0" -> "1.7.0".
+func versionFromTag(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if i := strings.LastIndex(tag, "-v"); i >= 0 {
+		return tag[i+2:]
+	}
+	return strings.TrimPrefix(tag, "v")
+}
+
 // Open returns the package file for the kind and system, checked, and
 // what it is, preferring NeoDesk Companion where its release has it.
 // The caller closes the file.

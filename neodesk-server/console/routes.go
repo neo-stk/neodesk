@@ -159,48 +159,48 @@ func registerRoutes(d *kit.Deps, backups *backup.Service) {
 	registrationRoutes := registration.New()
 	registrationRoutes.Register(d)
 	registrationRoutes.Register(d.At("/api/nd"))
-	pages.Register(d)                         // routes/pages.routes.js
-	cdap.Register(d)                          // routes/cdap.routes.js
-	meshcentral.Register(d)                   // routes/meshcentral.routes.js
-	chat.Register(d)                          // routes/chat.routes.js
-	tokens.Register(d)                        // routes/tokens.routes.js
-	desktop.Register(d.At("/api/desktop"))    // routes/desktop.routes.js at /api/desktop
-	organizations.Register(d)                 // routes/organizations.routes.js
-	policies.Register(d)                      // routes/policies.routes.js
-	policies.Register(d.At("/api/nd"))        // its second mount: /api/nd/api/panel/policies/...
-	fleet.Register(d)                         // routes/fleet.routes.js
-	commercialization.Register(d)             // routes/commercialization.routes.js
-	fleet.Register(d.At("/api/nd"))           // its second mount: /api/nd/api/panel/fleet/...
-	scaling.Register(d)                       // routes/scaling.routes.js
-	scaling.Register(d.At("/api/nd"))         // routes/scaling.routes.js at /api/nd
-	crossplatform.Register(d)                 // routes/cross-platform.routes.js
-	toolkit.Register(d)                       // routes/toolkit.routes.js
-	securityaudit.Register(d)                 // routes/security-audit.routes.js
-	languages.Register(d)                     // routes/languages.routes.js
-	resourcecontrol.Register(d)               // routes/resource-control.routes.js
-	resourcecontrol.Register(d.At("/api/nd")) // its second mount: /api/nd/api/panel/resource-control/...
-	system.Register(d)                        // routes/system.routes.js
-	cdapstudio.Register(d)                    // routes/cdap-studio.routes.js
-	permissions.Register(d)                   // routes/permissions.routes.js
-	servermanagement.Register(d)              // routes/server-management.routes.js (beta)
-	serverattestation.Register(d)             // routes/server-attestation.routes.js, with the job that runs the capacity tests
-	phase45.Register(d)                       // routes/phase4_5.routes.js
-	silentinstall.Register(d)                 // Manage › Install › Silent install: the silent install of NeoDesk Companion
-	pairing.Register(d)                       // routes/pairing.routes.js
-	onboard.Register(d)                       // Add a computer and Quick support: invites, sessions, client packages
-	apitokens.Register(d)                     // API tokens for scripts, the command line and its MCP server
-	setupguideroutes.Register(d)              // the first-install guide on the overview
-	accessibilityroutes.Register(d)           // the signed-in account's own accessibility settings
-	dashboardroutes.Register(d)               // the overview's boards: each account's own and the shared ones
-	integrationroutes.Register(d)             // webhooks, notification channels and their delivery log
-	mailintakeroutes.Register(d)              // the mailboxes that open tickets from mails
-	wazuhroutes.Register(d)                   // the connections to Wazuh servers, their test and setup
-	neopbxroutes.Register(d)                  // the link to a NeoPBX phone system: lookup, click to call, incoming calls
-	devicelogin.Register(d)                   // NeoDesk Desktop's sign-in through the console (Allow page)
-	sitesroutes.Register(d)                   // sites and relay nodes; after the device group, whose scope check guards /api/devices/{id}/site
-	addressbookroutes.Register(d)             // shared address books, their members and rules
-	recordingroutes.Register(d)               // recordings kept on the server: upload, list, play, rules, storage
-	scimroutes.Register(d)                    // SCIM 2.0 provisioning at /scim/v2, for SCIM tokens
-	maintenanceroutes.Register(d)             // maintenance windows that hold the alerts of their devices
-	devicefieldroutes.Register(d)             // fields admins define for devices, and their values
+	pages.Register(d)                                              // routes/pages.routes.js
+	cdap.Register(d)                                               // routes/cdap.routes.js
+	meshcentral.Register(d)                                        // routes/meshcentral.routes.js
+	chat.Register(d)                                               // routes/chat.routes.js
+	tokens.Register(d)                                             // routes/tokens.routes.js
+	desktop.Register(d.At("/api/desktop"))                         // routes/desktop.routes.js at /api/desktop
+	organizations.Register(d)                                      // routes/organizations.routes.js
+	policies.Register(d)                                           // routes/policies.routes.js
+	policies.Register(d.At("/api/nd"))                             // its second mount: /api/nd/api/panel/policies/...
+	fleet.Register(d)                                              // routes/fleet.routes.js
+	commercialization.Register(d)                                  // routes/commercialization.routes.js
+	fleet.Register(d.At("/api/nd"))                                // its second mount: /api/nd/api/panel/fleet/...
+	scaling.Register(d)                                            // routes/scaling.routes.js
+	scaling.Register(d.At("/api/nd"))                              // routes/scaling.routes.js at /api/nd
+	crossplatform.Register(d)                                      // routes/cross-platform.routes.js
+	toolkit.Register(d)                                            // routes/toolkit.routes.js
+	securityaudit.Register(d)                                      // routes/security-audit.routes.js
+	languages.Register(d)                                          // routes/languages.routes.js
+	resourcecontrol.Register(d)                                    // routes/resource-control.routes.js
+	resourcecontrol.Register(d.At("/api/nd"))                      // its second mount: /api/nd/api/panel/resource-control/...
+	system.Register(d)                                             // routes/system.routes.js
+	cdapstudio.Register(d)                                         // routes/cdap-studio.routes.js
+	permissions.Register(d)                                        // routes/permissions.routes.js
+	servermanagement.Register(d)                                   // routes/server-management.routes.js (beta)
+	serverattestation.Register(d)                                  // routes/server-attestation.routes.js, with the job that runs the capacity tests
+	phase45.Register(d)                                            // routes/phase4_5.routes.js
+	silentinstall.Register(d)                                      // Manage › Install › Silent install: the silent install of NeoDesk Companion
+	pairing.Register(d)                                            // routes/pairing.routes.js
+	onboard.RegisterWith(d, onboard.Options{Releases: d.Releases}) // Add a computer and Quick support: invites, sessions, client packages
+	apitokens.Register(d)                                          // API tokens for scripts, the command line and its MCP server
+	setupguideroutes.Register(d)                                   // the first-install guide on the overview
+	accessibilityroutes.Register(d)                                // the signed-in account's own accessibility settings
+	dashboardroutes.Register(d)                                    // the overview's boards: each account's own and the shared ones
+	integrationroutes.Register(d)                                  // webhooks, notification channels and their delivery log
+	mailintakeroutes.Register(d)                                   // the mailboxes that open tickets from mails
+	wazuhroutes.Register(d)                                        // the connections to Wazuh servers, their test and setup
+	neopbxroutes.Register(d)                                       // the link to a NeoPBX phone system: lookup, click to call, incoming calls
+	devicelogin.Register(d)                                        // NeoDesk Desktop's sign-in through the console (Allow page)
+	sitesroutes.Register(d)                                        // sites and relay nodes; after the device group, whose scope check guards /api/devices/{id}/site
+	addressbookroutes.Register(d)                                  // shared address books, their members and rules
+	recordingroutes.Register(d)                                    // recordings kept on the server: upload, list, play, rules, storage
+	scimroutes.Register(d)                                         // SCIM 2.0 provisioning at /scim/v2, for SCIM tokens
+	maintenanceroutes.Register(d)                                  // maintenance windows that hold the alerts of their devices
+	devicefieldroutes.Register(d)                                  // fields admins define for devices, and their values
 }

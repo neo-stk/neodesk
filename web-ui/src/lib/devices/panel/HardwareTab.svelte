@@ -88,6 +88,17 @@
 {#if sys}
 	<PanelSection title={t('device_detail.section_system')} actions={readAgain}>
 		<Facts items={systemFacts} />
+		{#if device.headless_outdated}
+			<p class="headless-note">
+				{t('device_detail.headless_outdated', { newest: device.headless_latest ?? '' })}
+				<a
+					class="headless-link"
+					href="https://neode.sk/docs/console/servers-without-a-desktop#update-it"
+					target="_blank"
+					rel="noreferrer">{t('device_detail.headless_update')}</a
+				>
+			</p>
+		{/if}
 	</PanelSection>
 
 	{#if cpuFacts.length}
@@ -170,5 +181,10 @@
 	}
 	.dp-empty {
 		margin: 0;
+	}
+	.headless-note {
+		margin: var(--space-2) 0 0;
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
 	}
 </style>

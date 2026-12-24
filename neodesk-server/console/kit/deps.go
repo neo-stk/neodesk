@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/clientrelease"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/companionupdates"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/csrf"
@@ -258,6 +259,12 @@ type Deps struct {
 	// Wazuh keeps the connections to Wazuh servers and makes their
 	// clients (package wazuh); nil for a console without it.
 	Wazuh *wazuh.Service
+
+	// Releases is the cache of NeoDesk's client releases (Desktop,
+	// Companion, Headless): the newest version, and the packages the
+	// server hands out. The onboard route shares this one instance. nil
+	// when the console runs without it.
+	Releases *clientrelease.Service
 	// DeviceFields keeps the fields admins define for devices and their
 	// values.
 	DeviceFields *devicefields.Service
