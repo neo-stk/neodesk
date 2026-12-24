@@ -151,12 +151,15 @@ type Server struct {
 	// onlineLimiter counts the OnlineRequests of each address (see
 	// SetRateLimiter); nil allows all.
 	onlineLimiter *ratelimit.WindowCounter
-	eventBus      *events.Bus
-	auditLog      *audit.Logger
-	udpConn       *net.UDPConn
-	tcpLn         net.Listener
-	natLn         net.Listener
-	wsHTTP        *http.Server // WebSocket signal listener
+	// portAsks limits the answers to apps that ask for their UDP port
+	// (udp_port.go)
+	portAsks *portAsks
+	eventBus *events.Bus
+	auditLog *audit.Logger
+	udpConn  *net.UDPConn
+	tcpLn    net.Listener
+	natLn    net.Listener
+	wsHTTP   *http.Server // WebSocket signal listener
 	// draining is set by Drain: the listeners are closed on purpose, and
 	// the loops that read them end
 	draining atomic.Bool
@@ -295,6 +298,7 @@ func New(cfg *config.Config, kp *crypto.KeyPair, database db.Database) *Server {
 		networkPolicy: policy.NewNetworkResolver(database),
 		wsConns:       newConnLimiter(maxWSSignalConnsPerHost, maxWSSignalConns),
 		natConns:      newConnLimiter(maxNATConnsPerHost, maxNATConns),
+		portAsks:      newPortAsks(),
 
 		maxPendingEnrollments: defaultMaxPendingEnrollments,
 		refusals:              newRefusalCounter(refusalAuditWindow, refusalAuditBudget),
@@ -626,6 +630,10 @@ func (s *Server) serveUDP() {
 				log.Printf("[signal] UDP read error: %v", err)
 				continue
 			}
+		}
+
+		if s.answerPortAsk(buf[:n], raddr, func(answer []byte) { s.udpConn.WriteToUDP(answer, raddr) }) {
+			continue
 		}
 
 		msg := &pb.RendezvousMessage{}
