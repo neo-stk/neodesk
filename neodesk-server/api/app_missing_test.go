@@ -2,8 +2,32 @@ package api
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
+
+// countingDB counts the writes to the app_missing_ keys, to prove the
+// clear on each heartbeat touches the database only when there is a mark.
+type countingDB struct {
+	db.Database
+	sets, deletes int
+}
+
+func (c *countingDB) SetConfig(key, value string) error {
+	if strings.HasPrefix(key, appMissingConfigPrefix) {
+		c.sets++
+	}
+	return c.Database.SetConfig(key, value)
+}
+
+func (c *countingDB) DeleteConfig(key string) error {
+	if strings.HasPrefix(key, appMissingConfigPrefix) {
+		c.deletes++
+	}
+	return c.Database.DeleteConfig(key)
+}
 
 // The "app deleted" flag is written only when an approved service reports
 // it. A waiting service's word is ignored, the flag carries the time it was
@@ -53,5 +77,51 @@ func TestAppMissingTakenOnlyFromApprovedService(t *testing.T) {
 	postHeartbeat(t, srv, id, uuid, sealClientHeartbeat(t, srv, id, key, 1, map[string]any{"id": id}, pub))
 	if missing, _ := srv.appMissing(id); missing {
 		t.Fatal("the app's heartbeat did not clear the mark")
+	}
+}
+
+// The clear on each heartbeat writes only when the device carries a mark:
+// the common case, no mark, does no database write at all.
+func TestAppMissingWritesOnlyWhenNeeded(t *testing.T) {
+	srv, id, uuid, key, pub, priv := newConnectionModeFixture(t)
+	counter := &countingDB{Database: srv.db}
+	srv.db = counter
+	beat := func(seq uint64) {
+		postHeartbeat(t, srv, id, uuid, sealClientHeartbeat(t, srv, id, key, seq, map[string]any{"id": id}, pub))
+	}
+
+	// Nothing is marked: heartbeats clear nothing and write nothing.
+	for seq := uint64(1); seq <= 5; seq++ {
+		beat(seq)
+	}
+	if counter.deletes != 0 {
+		t.Fatalf("cleared %d times with nothing marked", counter.deletes)
+	}
+
+	// An approved service marks the device (one write), then a heartbeat
+	// clears it once.
+	ask := func(raw json.RawMessage) map[string]any {
+		return openSealedHeartbeat(t, srv, postHeartbeat(t, srv, id, uuid, raw), priv)
+	}
+	service := newRootService(t, srv, id, key)
+	ask(service.seal(1, map[string]any{"app_missing": true}, pub)) // waiting: no write
+	if err := service.decide("approve", service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	ask(service.seal(2, map[string]any{"app_missing": true}, pub))
+	if counter.sets != 1 {
+		t.Fatalf("set the mark %d times, want 1", counter.sets)
+	}
+	beat(6)
+	if counter.deletes != 1 {
+		t.Fatalf("cleared %d times, want 1", counter.deletes)
+	}
+
+	// With the mark gone, more heartbeats write nothing more.
+	for seq := uint64(7); seq <= 11; seq++ {
+		beat(seq)
+	}
+	if counter.deletes != 1 {
+		t.Fatalf("cleared %d times after the mark was gone, want 1", counter.deletes)
 	}
 }

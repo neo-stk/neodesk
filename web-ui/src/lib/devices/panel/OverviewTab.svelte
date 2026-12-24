@@ -9,7 +9,8 @@
 	import type { Folder } from '#lib/api/devices.ts';
 	import { TASK_TYPES } from '#lib/api/fleet.ts';
 	import { formatBitRate, formatDateTime } from '#lib/i18n/format.ts';
-	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { docsHref } from '#lib/docs.ts';
 	import { placementKey, viaNodeLabel } from '#lib/serverarea/sites.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
 	import { platformId } from '#lib/devices/platform.ts';
@@ -318,7 +319,7 @@
 		{/if}
 		<p>
 			<a
-				href="https://neode.sk/docs/console/add-a-computer"
+				href={docsHref('console/add-a-computer', i18n.lang)}
 				target="_blank"
 				rel="noreferrer">{t('device_detail.app_missing_install')}</a
 			>
