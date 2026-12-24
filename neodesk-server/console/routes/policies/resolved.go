@@ -22,11 +22,12 @@ var sessionFeatures = []string{"allow_audio", "allow_clipboard", "allow_file_tra
 // desktop app applies from GET /api/nd/device-policy: session approval
 // and the accounts that may connect without asking since
 // neodesk-client#39, the session features and the allowed IP ranges
-// since Desktop 1.6.0-rc.2, the blocked ones since 1.8.0. It reads the policy only when it's enrolled
-// with a device token and talks to the API over HTTPS. The update
-// settings reach it with its heartbeat as the options allow-auto-update
-// and update-channel (api.updatePolicyOptions, neodesk-client#147). It
-// applies no other setting.
+// since Desktop 1.6.0-rc.2, the blocked ones since Desktop 1.7.1. It
+// reads the policy only when it's enrolled with a device token and talks
+// to the API over HTTPS. The update settings reach it with its heartbeat
+// as the options allow-auto-update and update-channel
+// (api.updatePolicyOptions, neodesk-client#147). It applies no other
+// setting.
 var desktopAppApplies = map[string][]string{
 	"connection": {"mode"},
 	"features":   sessionFeatures,
@@ -41,10 +42,11 @@ var desktopAppApplies = map[string][]string{
 // computer can remove the app since neodesk-client#28, the accounts
 // that may connect without asking (A279), which the server's caller check
 // applies too, the session features and the allowed IP ranges since
-// Companion 0.0.15, and the blocked ones since 1.8.0. It checks every five minutes. An installed Companion
-// also takes Install updates automatically as allow-auto-update with its
-// heartbeat; it updates to the version its server offers, so the update
-// channel means nothing to it. It applies no other setting.
+// Companion 0.0.15, and the blocked ones since Companion 1.1.1. It checks
+// every five minutes. An installed Companion also takes Install updates
+// automatically as allow-auto-update with its heartbeat; it updates to
+// the version its server offers, so the update channel means nothing to
+// it. It applies no other setting.
 var companionApplies = map[string][]string{
 	"connection": {"mode"},
 	"features":   sessionFeatures,

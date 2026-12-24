@@ -357,7 +357,7 @@ describe('which app applies which setting (neodesk-client#28, #39)', () => {
 		);
 		expect(clientWords(whoApplies('network', r)!)).toBe(
 			'NeoDesk Desktop applies policies.ip_allowlist from version 1.6.0-rc.2 on, NeoDesk Companion from version 0.0.15 on. Older versions ignore them. ' +
-				'NeoDesk Desktop applies policies.ip_blocklist from version 1.8.0 on, NeoDesk Companion from version 1.8.0 on. Older versions ignore them. ' +
+				'NeoDesk Desktop applies policies.ip_blocklist from version 1.7.1 on, NeoDesk Companion from version 1.1.1 on. Older versions ignore them. ' +
 				stock
 		);
 		expect(clientWords(whoApplies('update', r)!)).toBe('');
