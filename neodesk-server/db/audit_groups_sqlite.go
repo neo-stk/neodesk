@@ -11,42 +11,44 @@ import (
 // ── Audit: Connections ────────────────────────────────────────────────
 
 // InsertAuditConnection records a remote-control session event.
-func (s *SQLiteDB) InsertAuditConnection(a *AuditConnection) error {
+func (s *SQLiteDB) InsertAuditConnection(a *AuditConnection) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// The record and what it changes in the connection sessions go in
 	// together or not at all, so a retry finds nothing half stored (#914)
 	tx, err := s.db.Begin()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(
-		`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP); err != nil {
-		return err
-	}
-	if err := ApplyConnectionReport(func(q string, args ...any) (int64, error) {
+	now := time.Now()
+	exec := func(q string, args ...any) (int64, error) {
 		res, err := tx.Exec(q, args...)
 		if err != nil {
 			return 0, err
 		}
 		return res.RowsAffected()
-	}, func(q string, args ...any) (int64, error) {
+	}
+	n, err := exec(`INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, record_id, created_at, received_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?) ON CONFLICT DO NOTHING`,
+		append([]any{a.HostID, a.HostUUID, a.PeerID, a.PeerName, a.Action, a.ConnType, a.SessionID, a.IP}, a.Record.values(false, now)...)...)
+	if err != nil || n == 0 {
+		return false, err
+	}
+	if err := ApplyConnectionReport(exec, func(q string, args ...any) (int64, error) {
 		var n int64
 		err := tx.QueryRow(q, args...).Scan(&n)
 		return n, err
-	}, false, a.report(), time.Now()); err != nil {
-		return err
+	}, false, a.report(), a.Record.time(now)); err != nil {
+		return false, err
 	}
-	return tx.Commit()
+	return true, tx.Commit()
 }
 
 // report is what an audit record says about its connection session.
 func (a *AuditConnection) report() ConnectionReport {
 	return ConnectionReport{HostID: a.HostID, PeerID: a.PeerID, Action: a.Action, SessionID: a.SessionID, ConnID: a.ConnID,
-		AuditRef: a.AuditRef, PrimaryAuth: a.PrimaryAuth}
+		AuditRef: a.AuditRef, PrimaryAuth: a.PrimaryAuth, Late: !a.Record.At.IsZero()}
 }
 
 // ListAuditConnections returns connection audit records matching the filter.
@@ -113,18 +115,28 @@ func (s *SQLiteDB) CountAuditConnections(f AuditFilter) (int, error) {
 // ── Audit: File Transfers ─────────────────────────────────────────────
 
 // InsertAuditFile records a file-transfer event.
-func (s *SQLiteDB) InsertAuditFile(a *AuditFile) error {
+func (s *SQLiteDB) InsertAuditFile(a *AuditFile) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	filesJSON := a.FilesJSON
 	if filesJSON == "" {
 		filesJSON = "[]"
 	}
-	_, err := s.db.Exec(
-		`INSERT INTO audit_files (host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	return s.insertAudit(`INSERT INTO audit_files (host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name, record_id, created_at, received_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?) ON CONFLICT DO NOTHING`, a.Record,
 		a.HostID, a.HostUUID, a.PeerID, a.Direction, a.Path, a.IsFile, a.NumFiles, filesJSON, a.IP, a.PeerName)
-	return err
+}
+
+// insertAudit runs the INSERT of a record without a session, whose last three
+// values are those of rec, and reports whether it was new. The caller holds the
+// lock.
+func (s *SQLiteDB) insertAudit(query string, rec AuditRecord, args ...any) (bool, error) {
+	res, err := s.db.Exec(query, append(args, rec.values(false, time.Now())...)...)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // ListAuditFiles returns file-transfer audit records matching the filter.
@@ -183,18 +195,16 @@ func (s *SQLiteDB) CountAuditFiles(f AuditFilter) (int, error) {
 // ── Audit: Security Alarms ────────────────────────────────────────────
 
 // InsertAuditAlarm records a security alarm event.
-func (s *SQLiteDB) InsertAuditAlarm(a *AuditAlarm) error {
+func (s *SQLiteDB) InsertAuditAlarm(a *AuditAlarm) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	details := a.Details
 	if details == "" {
 		details = "{}"
 	}
-	_, err := s.db.Exec(
-		`INSERT INTO audit_alarms (alarm_type, alarm_name, host_id, peer_id, ip, details)
-		 VALUES (?, ?, ?, ?, ?, ?)`,
+	return s.insertAudit(`INSERT INTO audit_alarms (alarm_type, alarm_name, host_id, peer_id, ip, details, record_id, created_at, received_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?) ON CONFLICT DO NOTHING`, a.Record,
 		a.AlarmType, a.AlarmName, a.HostID, a.PeerID, a.IP, details)
-	return err
 }
 
 // ListAuditAlarms returns alarm audit records matching the filter.

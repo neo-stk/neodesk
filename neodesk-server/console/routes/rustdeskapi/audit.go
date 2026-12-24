@@ -179,10 +179,15 @@ func (h *handlers) reportConnection(w http.ResponseWriter, r *http.Request) {
 	// The record and what it changes in the connection sessions go in
 	// together or not at all, so a retry finds nothing half stored (#914)
 	err = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
-		if _, err := tx.Exec(r.Context(), `
-                INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            `, args...); err != nil {
+		res, err := tx.Exec(r.Context(), `
+                INSERT INTO audit_connections (host_id, host_uuid, peer_id, peer_name, action, conn_type, session_id, ip, record_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+            `, append(args, recordID(r))...)
+		if err != nil {
+			return err
+		}
+		// A repeat of a record the table has changes nothing
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
 			return err
 		}
 		exec := func(q string, args ...any) (int64, error) {
@@ -229,6 +234,16 @@ func reportNonce(r *http.Request) string {
 		return nonce
 	}
 	return ""
+}
+
+// recordID is the report's id as the record_id columns take it, nil for none.
+// Reports the app held back come sealed, so they never come here: the console's
+// port hands them to the server's API (deviceapi.go).
+func recordID(r *http.Request) any {
+	if id := clientaudit.RecordID(reportNonce(r)); id != "" {
+		return id
+	}
+	return nil
 }
 
 // reportBody is a report's body as plain values, for the parser both
@@ -279,9 +294,9 @@ func (h *handlers) reportFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer claim.Release()
-	err := h.store.exec(r.Context(), `
-                INSERT INTO audit_files (host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	stored, err := h.store.insertRecord(r.Context(), recordID(r), `
+                INSERT INTO audit_files (host_id, host_uuid, peer_id, direction, path, is_file, num_files, files_json, ip, peer_name, record_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
             `, 10,
 		jsbind.String(f.HostID),
 		jsbind.String(f.HostUUID),
@@ -300,7 +315,9 @@ func (h *handlers) reportFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claim.Commit()
-	h.d.Integrations.FromBus(r.Context(), f.Event())
+	if stored {
+		h.d.Integrations.FromBus(r.Context(), f.Event())
+	}
 	kit.JSON(w, r, http.StatusOK, struct{}{})
 }
 
@@ -332,9 +349,9 @@ func (h *handlers) reportAlarm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer claim.Release()
-	err := h.store.exec(r.Context(), `
-                INSERT INTO audit_alarms (alarm_type, alarm_name, host_id, peer_id, ip, details)
-                VALUES (?, ?, ?, ?, ?, ?)
+	stored, err := h.store.insertRecord(r.Context(), recordID(r), `
+                INSERT INTO audit_alarms (alarm_type, alarm_name, host_id, peer_id, ip, details, record_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
             `, 6,
 		jsbind.Number(float64(a.Type)),
 		jsbind.String(sanitize(or(member(kit.Body(r), "alarm_name"), ""), maxStringLen)),
@@ -349,7 +366,9 @@ func (h *handlers) reportAlarm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claim.Commit()
-	h.d.Integrations.FromBus(r.Context(), a.Event())
+	if stored {
+		h.d.Integrations.FromBus(r.Context(), a.Event())
+	}
 	kit.JSON(w, r, http.StatusOK, struct{}{})
 }
 

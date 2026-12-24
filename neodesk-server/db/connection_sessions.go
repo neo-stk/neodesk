@@ -115,6 +115,11 @@ type ConnectionReport struct {
 	// permanent password, 4 a switch of sides; 0 when the report says
 	// nothing.
 	PrimaryAuth int
+	// Late says that the app held the report back (AuditRecord.At). Its
+	// session can have ended meanwhile, by a relay or by the next session of
+	// the same two, which the server took for the end of one it heard nothing
+	// about.
+	Late bool
 }
 
 // Unattended values of a connection session (unattended): yes when the
@@ -187,6 +192,10 @@ func SessionStamp(postgres bool, t time.Time) any {
 //     a repeated close changes nothing. Only a close without either (an
 //     older client) falls back to the controller's session, and only when
 //     exactly one open row fits.
+//
+// now is when what the report says happened. A late report does the same to a
+// row that ended meanwhile, except that an end the relay or the device's
+// absence showed stays.
 func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, r ConnectionReport, now time.Time) error {
 	conn := strings.TrimSpace(r.ConnID)
 	if conn == "0" {
@@ -194,16 +203,23 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 	}
 	ref := validConnRef(r.AuditRef)
 	stamp := SessionStamp(postgres, now)
+	// open is a row the report may bind, endable one it may end
+	open, endable, endableArgs := `ended_at IS NULL`, `ended_at IS NULL`, []any(nil)
+	if r.Late {
+		open = `1 = 1`
+		endable = `(ended_at IS NULL OR (end_reason = ? AND ended_at > ?))`
+		endableArgs = []any{SessionEndSuperseded, stamp}
+	}
 	if ref != "" && conn != "" && r.Action != "close" {
 		n, err := exec(`UPDATE peer_connection_sessions SET device_conn_id = ?
-			WHERE conn_ref = ? AND host_id = ? AND device_conn_id = '' AND ended_at IS NULL`, conn, ref, r.HostID)
+			WHERE conn_ref = ? AND host_id = ? AND device_conn_id = '' AND `+open, conn, ref, r.HostID)
 		if err != nil {
 			return err
 		}
 		if n > 0 {
-			if _, err := exec(`UPDATE peer_connection_sessions SET ended_at = ?, end_reason = ?, `+endReported+`
+			if _, err := exec(`UPDATE peer_connection_sessions SET `+endedAt+`, end_reason = ?, `+endReported+`
 				WHERE host_id = ? AND device_conn_id = ? AND conn_ref <> ? AND ended_at IS NULL`,
-				stamp, SessionEndHostOffline, r.HostID, conn, ref); err != nil {
+				stamp, stamp, SessionEndHostOffline, r.HostID, conn, ref); err != nil {
 				return err
 			}
 		}
@@ -217,8 +233,8 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 		return nil
 	}
 	if ref != "" {
-		_, err := exec(`UPDATE peer_connection_sessions SET ended_at = ?, end_reason = ?, `+endReported+`
-			WHERE conn_ref = ? AND host_id = ? AND ended_at IS NULL`, stamp, SessionEndClosed, ref, r.HostID)
+		_, err := exec(`UPDATE peer_connection_sessions SET `+endedAt+`, end_reason = ?, `+endReported+`
+			WHERE conn_ref = ? AND host_id = ? AND `+endable, append([]any{stamp, stamp, SessionEndClosed, ref, r.HostID}, endableArgs...)...)
 		return err
 	}
 	if conn != "" {
@@ -227,8 +243,8 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 			return err
 		}
 		if bound > 0 {
-			_, err := exec(`UPDATE peer_connection_sessions SET ended_at = ?, end_reason = ?, `+endReported+`
-				WHERE host_id = ? AND device_conn_id = ? AND ended_at IS NULL`, stamp, SessionEndClosed, r.HostID, conn)
+			_, err := exec(`UPDATE peer_connection_sessions SET `+endedAt+`, end_reason = ?, `+endReported+`
+				WHERE host_id = ? AND device_conn_id = ? AND `+endable, append([]any{stamp, stamp, SessionEndClosed, r.HostID, conn}, endableArgs...)...)
 			return err
 		}
 	}
@@ -244,9 +260,9 @@ func ApplyConnectionReport(exec SessionExec, query SessionQuery, postgres bool, 
 		countUnmatchedClose("several")
 		return nil
 	}
-	_, err = exec(`UPDATE peer_connection_sessions SET ended_at = ?, end_reason = ?, `+endReported+`
+	_, err = exec(`UPDATE peer_connection_sessions SET `+endedAt+`, end_reason = ?, `+endReported+`
 		WHERE ended_at IS NULL AND id = (SELECT s.id `+closeCandidatesFrom+`)`,
-		stamp, SessionEndClosed, r.HostID, r.SessionID, r.HostID)
+		stamp, stamp, SessionEndClosed, r.HostID, r.SessionID, r.HostID)
 	return err
 }
 
@@ -261,9 +277,14 @@ func markLetIn(exec SessionExec, query SessionQuery, r ConnectionReport, conn st
 			if how == "" {
 				how = UnattendedUnknown
 			}
+			when := ` AND (ended_at IS NULL OR reported = 0)`
+			if r.Late {
+				// what was sent about the session said nothing of this
+				when = ""
+			}
 			_, err := exec(`UPDATE peer_connection_sessions SET unattended = ?
 				WHERE id = (SELECT MAX(id) FROM peer_connection_sessions WHERE host_id = ? AND device_conn_id = ?)
-				AND unattended = '' AND (ended_at IS NULL OR reported = 0)`, how, r.HostID, conn)
+				AND unattended = ''`+when, how, r.HostID, conn)
 			return err
 		}
 	}
@@ -303,6 +324,10 @@ const closeCandidatesSQL = `SELECT COUNT(*) ` + closeCandidatesFrom
 // a row from before the session events (SessionReportedBefore) that ends
 // now sends its end.
 const endReported = `reported = CASE WHEN reported = 3 THEN 1 ELSE reported END`
+
+// endedAt sets the end a report gives, never before the start: how long ago it
+// was is the device's word. It takes the time twice.
+const endedAt = `ended_at = CASE WHEN started_at > ? THEN started_at ELSE ? END`
 
 // Why a connection session ended (end_reason): the device reported it
 // closed, its relay closed, the device went offline, or the next session

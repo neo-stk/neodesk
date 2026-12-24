@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"log"
-	"strings"
 	"sync"
 	"time"
 
@@ -212,8 +211,8 @@ func (n *Nonces) claimShared(ctx context.Context, c *Claim) Outcome {
 
 // claimHere is Claim within this process.
 func (n *Nonces) claimHere(ctx context.Context, path, hostID, nonce string) (Claim, Outcome) {
-	nonce = strings.TrimSpace(nonce)
-	if nonce == "" || len(nonce) > 128 {
+	nonce = RecordID(nonce)
+	if nonce == "" {
 		return Claim{}, Take
 	}
 	key := nonceKey(path, hostID, nonce)

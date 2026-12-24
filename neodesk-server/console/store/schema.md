@@ -261,7 +261,7 @@ whether it gave up.
 
 On PostgreSQL five groups of indexes are created apart from their tables, at
 the place Node created them, and on both databases the indexes of the
-alerts from other systems:
+alerts from other systems and of the devices' reports:
 
 | Step | What | Condition | SQLite | PostgreSQL | Lines |
 |---|---|---|---|---|---|
@@ -271,6 +271,7 @@ alerts from other systems:
 | `run indexes_agent_bundle_builds` | `idx_agent_bundle_builds_hash`, `idx_agent_bundle_builds_status` | `IF NOT EXISTS` | with the table | after the five agent_bundle_builds columns | 4731-4732 |
 | `run indexes_agent_templates` | `idx_agent_templates_token` | `IF NOT EXISTS` | with the table | after the two agent_templates columns | 4632 of 3.5.264 |
 | `run indexes_alert_sources` | `idx_alert_history_external` (unique on `rule_id`, `external_id` where `external_id` is set), `idx_alert_history_org`, `idx_alert_history_ticket` (unique on `ticket_id` where it is set) | `IF NOT EXISTS` | after `alert_history.ticket_id` | after `alert_history.ticket_id` | not in Node |
+| `run indexes_audit_records` | `idx_audit_conn_record`, `idx_audit_files_record`, `idx_audit_alarms_record` (each unique on `host_id`, `record_id` where `record_id` is set) | `IF NOT EXISTS` | last step | last step | not in Node |
 
 ### Added columns
 
@@ -332,6 +333,12 @@ and does not have the column. Existing rows get the column's default.
 | `add alert_rule_wazuh.actions_by` | `TEXT NOT NULL DEFAULT ''` | same | after `alert_rule_wazuh.actions` | after `alert_rule_wazuh.actions` | not in Node: the account that saved the rule's actions last, whose permissions are checked at each raise |
 | `add remote_commands.fleet_task_id` | `INTEGER DEFAULT NULL` | same | last step | last step | not in Node: the fleet task a command of Alerts and automation went to its device as (#856); NULL for the commands from before, which waited for a route no client called |
 | `add alert_history.occurred_at` | `TEXT DEFAULT NULL` | `TIMESTAMPTZ DEFAULT NULL` | last step | last step | not in Node: when an alert from Wazuh happened that the reader found late, so its rule's cooldown counts from then; NULL for everything else |
+| `add audit_connections.record_id` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the id the app gave its report, unique per computer, so a repeat is stored once however late it comes; NULL for a report without one (stock RustDesk). The signal server adds it too |
+| `add audit_connections.received_at` | `TEXT DEFAULT NULL` | `TIMESTAMPTZ DEFAULT NULL` | last step | last step | not in Node: when a report came that the app held back, `created_at` is when it happened then; NULL for a report that came at once |
+| `add audit_files.record_id` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the id the app gave its report, unique per computer, so a repeat is stored once however late it comes; NULL for a report without one (stock RustDesk). The signal server adds it too |
+| `add audit_files.received_at` | `TEXT DEFAULT NULL` | `TIMESTAMPTZ DEFAULT NULL` | last step | last step | not in Node: when a report came that the app held back, `created_at` is when it happened then; NULL for a report that came at once |
+| `add audit_alarms.record_id` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the id the app gave its report, unique per computer, so a repeat is stored once however late it comes; NULL for a report without one (stock RustDesk). The signal server adds it too |
+| `add audit_alarms.received_at` | `TEXT DEFAULT NULL` | `TIMESTAMPTZ DEFAULT NULL` | last step | last step | not in Node: when a report came that the app held back, `created_at` is when it happened then; NULL for a report that came at once |
 
 `users.disabled` marks an account that may not sign in and whose tokens are
 refused; the row and its history stay. Every account that is there when the

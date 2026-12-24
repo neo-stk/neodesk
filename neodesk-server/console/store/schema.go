@@ -323,6 +323,7 @@ func sqliteSteps() []step {
 	// When an alert happened that was found late: its rule's cooldown
 	// counts from then
 	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TEXT DEFAULT NULL")...)
+	s = append(s, auditRecordColumns("TEXT DEFAULT NULL")...)
 	return s
 }
 
@@ -447,7 +448,19 @@ func postgresSteps() []step {
 	// When an alert happened that was found late: its rule's cooldown
 	// counts from then
 	s = append(s, addColumns(strict, "alert_history", "occurred_at", "TIMESTAMPTZ DEFAULT NULL")...)
+	s = append(s, auditRecordColumns("TIMESTAMPTZ DEFAULT NULL")...)
 	return s
+}
+
+// auditRecordColumns adds what ties a device's report to its repeats: the id
+// the app gave it, unique per computer, and when a report came that the app
+// held back (db.AuditRecord). The signal server adds them as well.
+func auditRecordColumns(received string) []step {
+	var s []step
+	for _, table := range []string{"audit_connections", "audit_files", "audit_alarms"} {
+		s = append(s, addColumns(strict, table, "record_id", "TEXT DEFAULT NULL", "received_at", received)...)
+	}
+	return append(s, runScript("indexes_audit_records"))
 }
 
 // commandsThroughFleet adds remote_commands.fleet_task_id: the fleet task
