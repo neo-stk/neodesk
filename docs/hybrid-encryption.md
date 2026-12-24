@@ -109,12 +109,14 @@ The app makes a new nonce for each request, keeps the key for an hour and then:
 - An answer with a valid `kem_signature` over its nonce: it uses format 2 and remembers the time.
 - An answer with bit 255 set and no valid `kem_signature`: it refuses the answer.
 - Any other signed key: it is refused for 24 hours after the last valid `kem_signature` of this server (the server key in the app's settings), and always while the minimum in force is 2. Else the app uses format 1.
-- HTTP 404: the server has no key, as RustDesk Server Pro, unless this server signed one, in either format, within the last 24 hours. Then it is refused.
+- HTTP 404: the server has no key, as RustDesk Server Pro, unless this server signed one, in either format, within the last 24 hours, or the minimum in force is 2. Then it is refused.
 - Anything else, such as another status or an answer that can't be read, is no answer. It never counts as a server without a key.
 
-With a refused answer, or none, the app has no key. It sends no API request that would have to be sealed, and of its heartbeat only the ID and the UUID, over HTTPS too. That keeps the computer online. It asks for the key again with the next heartbeat.
+With a refused answer, or none, the app has no key. It sends no API request that would have to be sealed, and of its heartbeat only the ID and the UUID, over HTTPS too. That goes for every heartbeat until a key is accepted, also for those that would not be sealed otherwise, and when sealing itself fails. It keeps the computer online. It asks for the key again with the next heartbeat that is due to be sealed.
 
-The 24 hours count by the wall clock; a stored time in the future counts as none. A server put back to an older version loses sealed heartbeats for a day at most. At minimum 2 it loses them until the server is new again, so the minimum comes down to 1 first. Someone in between who drops the answers can bring that day about as well, but gains nothing readable from it.
+Every port allows an address 600 fetches of the key a minute, apart from its other limits.
+
+The 24 hours count by the wall clock; a stored time in the future counts as none. A server put back to an older version loses sealed heartbeats for a day at most. At minimum 2 it loses them until the server is new again, so the minimum comes down to 1 first. Someone in between who drops the answers can bring that day about as well. At minimum 2 they gain nothing readable from it. At 0 and 1 only HTTPS makes sure of that.
 
 ### Request
 
@@ -135,7 +137,9 @@ A sealed API request keeps its method, path and headers. `X-NeoDesk-Envelope` is
 
 *Method* is in capitals. *Path* is what follows the server's address in the app's request, from `/api/` to the end of the query, as it is sent and without decoding: `/api/peers?current=1&pageSize=100`. The server takes it as it arrives. *Authorization hash* is SHA-256 of the value of the `Authorization` header, of no bytes when there is none. A heartbeat has the parts `POST`, `/api/heartbeat` and the hash of no bytes. So a sealed request runs only as the call it was made for, with the account it was made with.
 
-The server checks the signature first, then the sequence as in format 1. The app forgets the private half of `response_key` with the answer.
+The server checks the signature first, then the sequence as in format 1: it takes a number only above the last one it took. So an app sends its sealed requests of both formats one after another, and takes the next number once it has the answer or after 5 seconds. A request that is overtaken all the same is turned away, and its content goes out again under a new number. The app forgets the private half of `response_key` with the answer.
+
+An audit record has the computer's `id` beside the envelope, as a heartbeat does. The limits in front of the server count per computer by it.
 
 ### Answer
 
@@ -150,6 +154,7 @@ An app that sent format 2 takes an answer in format 2 only, and commands only fr
 
 - A heartbeat's content goes out again with the next one, results of commands included.
 - An API request has failed. The app repeats it once when the answer says `"telemetry_key_unknown": true`, because the server didn't run it then.
+- An audit record waits in the app, in the order it happened, and goes out again. An unsealed answer never refuses one, in either format: HTTP 401 with `secure_envelope_rejected` also comes while the server doesn't know the computer's key yet, and 429 means later.
 
 A server answers with that field, unsealed, when it doesn't have the key or doesn't know the format. The app fetches the key on it at most once a minute.
 
@@ -157,7 +162,7 @@ The update check a macOS root process makes through the device process stays on 
 
 ### Sizes
 
-An empty request of format 2 has 3.5 kB, its answer 1.7 kB. The body limits of the client API port and the console's port have to allow for that before a server publishes its first hybrid key:
+An empty request of format 2 has 3.5 kB, its answer 1.7 kB. The body limits of the client API port and the console's port have to allow for that before a server publishes its first hybrid key. Both ports check the limits for size and number before they check a signature:
 
 | Request | Limit |
 |---|---|
@@ -185,7 +190,14 @@ An app without an accepted server key holds its records back, in the order they 
 ### What stays open
 
 - An app that has not had an answer of this server for 24 hours can be given one from before the server's update.
-- Neither format seals the `Authorization` header, nor the calls for signing in, enrollment, system information and the address book. Over `http://` they can be read. Use HTTPS.
+- Neither format seals the `Authorization` header. Over `http://` it can be read.
+- The apps seal their heartbeats and the reads of the Devices tab: `/api/peers`, `/api/users` and `/api/device-group/accessible`. These calls have no envelope, so use HTTPS for them:
+  - signing in, enrollment, pairing, joining and assigning a computer (`--assign`)
+  - system information, the address book, the branding and the update check
+  - the chat with its files, tickets and support sessions
+  - recordings and the rule for them, device policy and resource policy with their reports
+  - the time without input in a billed session
+  - the question for the answer to a device's password check, and the mail after a restart
 
 ## Packets for a device: format 2
 

@@ -1202,7 +1202,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	var verifiedDeviceKey []byte
 	envelopeVerified := false
 	if len(body.NeoDeskEnvelope) > 0 {
-		opened, err := s.openTelemetryEnvelope(deviceID, body.NeoDeskEnvelope)
+		opened, err := s.openTelemetryEnvelope(deviceID, body.NeoDeskEnvelope, heartbeatCall)
 		if err == nil {
 			sealedRejections.opened("NeoDesk heartbeat", deviceID)
 		}
@@ -1274,7 +1274,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// envelope. A heartbeat without either stores cpu, memory and disk.
 	telemetryVerified := envelopeVerified
 	if len(body.TelemetryEnvelope) > 0 {
-		decrypted, err := s.openTelemetryEnvelope(deviceID, body.TelemetryEnvelope)
+		decrypted, err := s.openTelemetryEnvelope(deviceID, body.TelemetryEnvelope, heartbeatCall)
 		if err != nil {
 			sealedRejections.rejected("telemetry", deviceID, err)
 			body.Telemetry = nil

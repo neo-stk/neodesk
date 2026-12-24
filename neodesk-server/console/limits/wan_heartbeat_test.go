@@ -109,3 +109,35 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	c.n += n
 	return n, err
 }
+
+// A sealed request may be as large as its content in base64 with the keys of
+// format 2 beside it. The sizes are the ones of docs/hybrid-encryption.md.
+func TestSealedRequestsHaveRoomForTheirEnvelope(t *testing.T) {
+	h := wanHandler(WANOptions{}, nil)
+	for _, c := range []struct {
+		method, path  string
+		plain, sealed int
+	}{
+		{"POST", "/api/audit/conn", 2048, 6827},
+		{"POST", "/api/audit/alarm", 2048, 6827},
+		{"POST", "/api/audit/file", 4096, 9558},
+		{"GET", "/api/peers", 1024, 5462},
+	} {
+		for _, sealed := range []bool{false, true} {
+			limit := c.plain
+			if sealed {
+				limit = c.sealed
+			}
+			for size, want := range map[int]int{limit: 200, limit + 1: 413} {
+				r := httptest.NewRequest(c.method, c.path, strings.NewReader(`"`+strings.Repeat("A", size-2)+`"`))
+				r.Header.Set("Content-Type", "application/json")
+				if sealed {
+					r.Header.Set("X-NeoDesk-Envelope", "1")
+				}
+				if rec := hit(h, r); rec.Code != want {
+					t.Errorf("%s with %d bytes, sealed %v: %d, want %d", c.path, size, sealed, rec.Code, want)
+				}
+			}
+		}
+	}
+}

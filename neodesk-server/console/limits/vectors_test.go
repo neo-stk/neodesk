@@ -318,6 +318,7 @@ func TestConsoleLimitersAgainstNode(t *testing.T) {
 // status, where Node's list let GET alone through (#649).
 var intendedWAN = map[string]int{
 	"wan-35":  http.StatusOK,                   // GET /api/oidc/auth-query
+	"wan-63":  http.StatusOK,                   // GET /api/telemetry/key
 	"wan-269": http.StatusOK,                   // DELETE /api/strategies/{guid}
 	"wan-273": http.StatusMethodNotAllowed,     // GET /api/strategies/{guid}/status
 	"wan-275": http.StatusOK,                   // PUT /api/strategies/{guid}/status
