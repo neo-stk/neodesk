@@ -343,6 +343,7 @@ func TestLivePackCluster(t *testing.T) {
 		} else {
 			restartByAdmin(t, env, master)
 			restartByAdmin(t, workerEnv, worker)
+			nodesLoaded("after the restarts", "loaded", "loaded")
 		}
 		// Wazuh takes a reload at once, and the worker reloads at the end of
 		// its next round of synchronization. A restart counts at once.
@@ -353,6 +354,7 @@ func TestLivePackCluster(t *testing.T) {
 		if id == 117063 {
 			t.Fatal("the worker still runs the pack's rules after the removal was loaded")
 		}
+		// The status that found every node loaded was the last to show the change
 		st = liveStatus{}
 		data(t, a.Do("GET", path+"/pack", ""), &st)
 		if st.Restart != nil {
