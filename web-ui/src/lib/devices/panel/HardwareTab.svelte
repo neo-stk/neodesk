@@ -96,7 +96,7 @@
 					class="headless-link"
 					href={`${docsHref('console/servers-without-a-desktop', i18n.lang)}#update-it`}
 					target="_blank"
-					rel="noreferrer">{t('device_detail.headless_update')}</a
+					rel="noopener noreferrer">{t('device_detail.headless_update')}</a
 				>
 			</p>
 		{/if}

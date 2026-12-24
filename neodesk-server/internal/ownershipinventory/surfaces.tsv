@@ -1787,6 +1787,7 @@ job	chat device recheck	console/server	tenant-job
 job	chat events	console/server	tenant-job
 job	chat wait mail	console/server	tenant-job
 job	client build worker	console/routes/generator/routes	tenant-job
+job	client release refresh	console/server	platform-job
 job	companion release import	console/server	platform-job
 job	companion versions	console/server	tenant-job
 job	date field alerts	console/server	tenant-job
