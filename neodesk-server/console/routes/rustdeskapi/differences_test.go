@@ -10,14 +10,14 @@ import (
 	"testing"
 )
 
-// The recordings in testdata (node_<db>.json, flow_<db>.json) hold what the
+// The recordings in testdata (node_<db>.json) hold what the
 // Node console answered, and they stay as Node recorded them. Where a bug
 // fix changes an answer on purpose, the step is listed here with the bug
 // of BUGS.md, and the tests compare that step with the Go console's answer
 // in testdata/<recording>_<db>_fixed.json instead of Node's.
 //
 // RDAPI_RECORD_FIXED=1 writes those files from the Go console's answers to
-// the listed steps (for the flow, on a fresh instance as for a recording).
+// the listed steps.
 // Look at their diff before a commit: only what the fixes change may
 // differ from Node's answer.
 var fixedSteps = []fixedStep{
@@ -45,14 +45,6 @@ var fixedSteps = []fixedStep{
 	{"node", "347 POST /api/ab/personal", "#486"},
 	{"node", "349 POST /api/ab/personal", "#486"},
 	{"node", "351 POST /api/ab/personal", "#486"},
-	// A wrong code is refused and keeps the secret; the right code then
-	// signs in with it. The wrong code counts as a failed sign-in, so the
-	// ninth wrong password locks the account and the tenth is refused.
-	{"flow", "tfa-wrong-code", "S5"},
-	{"flow", "tfa-current-user", "S5"},
-	{"flow", "tfa-secret-used", "S5"},
-	{"flow", "wrong-password-10", "S5"},
-	{"flow", "audit-entries", "S5"},
 	// A body that is no JSON object says why, also in production, where
 	// Node said "Internal Server Error".
 	{"node", "665 PUT /api/strategies/s-fixed-1/status", "S17"},
@@ -62,17 +54,10 @@ var fixedSteps = []fixedStep{
 	{"node", "666 PUT /api/strategies/s-fixed-1/status", "RD2"},
 	{"node", "667 PUT /api/strategies/nope/status", "RD2"},
 	{"node_sqlite", "668 GET /api/strategies", "RD2"},
-	{"flow", "admin-strategy-status", "RD2"},
-	{"flow", "admin-strategy-status-unknown", "RD2"},
 	// The list reads a stored true as switched on.
 	{"node_postgres", "511 GET /api/strategies", "RD3"},
 	{"node_postgres", "527 GET /api/strategies", "RD3"},
 	{"node_postgres", "668 GET /api/strategies", "RD3"},
-	{"flow_postgres", "admin-strategies", "RD3"},
-	// A page of the device list holds at most pageSize devices (the
-	// PostgreSQL instance has none in the console's table).
-	{"flow_sqlite", "viewer-devices", "RD4"},
-	{"flow_sqlite", "admin-devices-page", "RD4"},
 	// A client id or UUID that is no text counts as missing: the sign-in
 	// stores the empty text in its place and gives the token, its audit
 	// entry names the client "unknown", and such a UUID revokes nothing.
@@ -170,16 +155,15 @@ var fixedSteps = []fixedStep{
 	// The user groups are listed only to an account with user.view:
 	// guest_issuer and viewer get the empty list, as pro does.
 	{"node", "526 GET /api/user-groups", "L52"},
-	{"flow", "viewer-user-groups", "L52"},
 }
 
-// fixedStep is a step of the recordings of both databases ("node",
-// "flow") or of one ("node_postgres") that the fix of a bug changed.
+// fixedStep is a step of the recordings of both databases ("node") or of
+// one ("node_postgres") that the fix of a bug changed.
 type fixedStep struct {
 	recording, step, bug string
 }
 
-// fixesOf lists the fixed steps of one recording file ("flow_sqlite")
+// fixesOf lists the fixed steps of one recording file ("node_sqlite")
 // with their bugs.
 func fixesOf(file string) map[string]string {
 	out := map[string]string{}

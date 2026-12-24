@@ -291,7 +291,7 @@ func TestLiveAgentInstall(t *testing.T) {
 	wz.api("DELETE", "/agents?agents_list="+agentID+"&status=all&older_than=0s", nil)
 	// The agents list is read from a database Wazuh brings up to date some
 	// time after the removal's answer (4.10.5, seen in CI)
-	for deadline := time.Now().Add(time.Minute); ; time.Sleep(2 * time.Second) {
+	for deadline := time.Now().Add(3 * time.Minute); ; time.Sleep(2 * time.Second) {
 		listed.Data.Items = nil
 		if err := json.Unmarshal(wz.api("GET", "/agents?name="+name+"&select=id", nil), &listed); err != nil {
 			t.Fatal(err)
