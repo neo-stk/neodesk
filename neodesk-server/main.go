@@ -451,6 +451,9 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 	if err := database.EnsureClientSessionsSchema(); err != nil {
 		logging.Fatalf("Failed to ensure client_sessions schema: %v", err)
 	}
+	if err := database.RaiseTelemetryCommandIDs(time.Now()); err != nil {
+		logging.Fatalf("Failed to set where the ids of device commands continue: %v", err)
+	}
 	// The role checks know the custom roles from here on
 	if err := db.LoadCustomRoles(database); err != nil {
 		log.Printf("[roles] Reading the custom roles failed: %v", err)

@@ -3397,6 +3397,22 @@ func (s *SQLiteDB) QueueTelemetryCommand(command *TelemetryCommand) (int64, erro
 	return result.LastInsertId()
 }
 
+func (s *SQLiteDB) RaiseTelemetryCommandIDs(now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	result, err := s.db.Exec(`UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'device_telemetry_commands'`, now.UnixMicro())
+	if err != nil {
+		return err
+	}
+	// The table has no row before its first command
+	if n, err := result.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	_, err = s.db.Exec(`INSERT INTO sqlite_sequence (name, seq) VALUES ('device_telemetry_commands', ?)`, now.UnixMicro())
+	return err
+}
+
 // GetPendingTelemetryCommands returns non-expired commands for heartbeat.
 func (s *SQLiteDB) GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error) {
 	if limit <= 0 || limit > 20 {

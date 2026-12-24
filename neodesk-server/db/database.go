@@ -831,6 +831,11 @@ type Database interface {
 	// by device id; a device without one is missing.
 	GetTelemetrySnapshots(kind string, deviceIDs []string) (map[string]*TelemetrySnapshot, error)
 	QueueTelemetryCommand(command *TelemetryCommand) (int64, error)
+	// RaiseTelemetryCommandIDs makes the next command's id at least the
+	// microseconds of now. A device answers an id it knows with the result
+	// it had, so no server may use one that another server, or this one
+	// before a backup was restored, has used on the device.
+	RaiseTelemetryCommandIDs(now time.Time) error
 	GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error)
 	PendingTelemetryCommandsAfter(deviceID string, after int64, limit int) ([]*TelemetryCommand, error)
 	// CompleteTelemetryCommand completes command id only when it is pending
