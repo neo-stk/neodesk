@@ -341,6 +341,33 @@ func (s *Server) dropServiceKey(deviceID, deviceKey string) error {
 	return s.db.DeleteConfig(serviceKeyPrefix + deviceID)
 }
 
+// handleServiceKeys lists the keys of the devices' services that wait for
+// approval, by device ID. A computer that waits itself isn't among them: it is
+// approved with its service (handleListPendingDevices).
+// GET /api/onboard/service-keys
+func (s *Server) handleServiceKeys(w http.ResponseWriter, _ *http.Request) {
+	rows, err := s.db.ListConfigByPrefix(serviceKeyPrefix)
+	if err != nil {
+		onboardFail(w, http.StatusInternalServerError, "service_key_failed")
+		return
+	}
+	waiting := []map[string]any{}
+	for _, row := range rows {
+		id := strings.TrimPrefix(row.Key, serviceKeyPrefix)
+		request := s.loadServiceKey(id).Request
+		if request == nil || request.Refused || s.deviceKeyOf(id) != request.DeviceKey {
+			continue
+		}
+		view := s.serviceKeyView(id)["request"].(map[string]any)
+		view["device_id"] = id
+		waiting = append(waiting, view)
+	}
+	slices.SortFunc(waiting, func(a, b map[string]any) int {
+		return strings.Compare(a["device_id"].(string), b["device_id"].(string))
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "keys": waiting})
+}
+
 // handleServiceKey decides about the key of the device's service.
 // POST /api/onboard/devices/{id}/service-key/{verb} {fingerprint, actor}
 func (s *Server) handleServiceKey(w http.ResponseWriter, r *http.Request) {

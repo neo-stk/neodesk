@@ -1,0 +1,79 @@
+package onboard_test
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+)
+
+// TestSeveralServicesAreApprovedAtOnce: the keys of the background services
+// of Macs that are in the console already wait in one list, one request
+// approves those that were shown, and an approval can be taken back.
+func TestSeveralServicesAreApprovedAtOnce(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w := newWorld(t, sdb)
+		admin := w.browser("admin")
+		waits := func(id string, first byte) string {
+			lab := newLabKey(t)
+			code := str(admin.do(http.MethodPost, "/api/onboard/invites", `{"name":"Lab","lifetime_hours":24,"uses":1}`).json(t), "code")
+			if res := w.app().do(http.MethodPost, "/api/onboard/join",
+				`{"code":"`+code+`","device_id":"`+id+`","uuid":"machine-`+id+`","hostname":"mac-`+id+`","platform":"macos","public_key":"`+lab.b64+`"}`); res.status != http.StatusOK {
+				t.Fatalf("join %s: %d %s", id, res.status, res.body)
+			}
+			key := make([]byte, 32)
+			key[0] = first
+			record, _ := json.Marshal(map[string]any{"request": map[string]any{
+				"key": base64.StdEncoding.EncodeToString(key), "device_key": lab.b64, "ip": "198.51.100.4", "at": "2026-12-24T01:00:00.000Z",
+				"computer": map[string]any{"name": "mac-" + id, "model": "Mac14,2", "serial": "C" + id, "system": "macOS 15.6"}}})
+			if _, err := sdb.Exec(context.Background(), `INSERT INTO server_config (key, value) VALUES (?, ?)`, "device_service_key_"+id, string(record)); err != nil {
+				t.Fatal(err)
+			}
+			return hexGroups(key[:8])
+		}
+		one, two := waits("289485451", 0xA1), waits("289485452", 0xB2)
+		list := admin.do(http.MethodGet, "/api/onboard/service-keys", "")
+		for _, want := range []string{one, two, `"serial":"C289485451"`, `"device_id":"289485452"`} {
+			if list.status != http.StatusOK || !strings.Contains(list.body, want) {
+				t.Fatalf("the list lacks %s: %d %s", want, list.status, list.body)
+			}
+		}
+		if res := w.browser("operator").do(http.MethodPost, "/api/onboard/service-keys/approve", `{"keys":["289485451=`+one+`"]}`); res.status != http.StatusForbidden {
+			t.Fatalf("an operator approved: %d %s", res.status, res.body)
+		}
+		// The second one's fingerprint is another's: it goes on waiting
+		res := admin.do(http.MethodPost, "/api/onboard/service-keys/approve", `{"keys":["289485451=`+one+`","289485452=`+one+`"]}`)
+		if res.status != http.StatusOK || !strings.Contains(res.body, `"results":[{"device_id":"289485451"},{`) || !strings.Contains(res.body, `"error":"service_key_changed"`) {
+			t.Fatalf("approve: %d %s", res.status, res.body)
+		}
+		page := admin.do(http.MethodGet, "/api/devices/289485451", "")
+		if !strings.Contains(page.body, `"service_key":{"approved":{`) || !strings.Contains(page.body, `"approved_by":"e2e_admin"`) {
+			t.Fatalf("the device page: %s", page.body)
+		}
+		if list := admin.do(http.MethodGet, "/api/onboard/service-keys", ""); strings.Contains(list.body, one) || !strings.Contains(list.body, two) {
+			t.Fatalf("the list after it: %s", list.body)
+		}
+		for _, step := range []struct{ id, verb, fingerprint string }{{"289485451", "withdraw", one}, {"289485452", "refuse", two}} {
+			if res := admin.do(http.MethodPost, "/api/onboard/devices/"+step.id+"/service-key/"+step.verb, `{"fingerprint":"`+step.fingerprint+`"}`); res.status != http.StatusOK {
+				t.Fatalf("%s: %d %s", step.verb, res.status, res.body)
+			}
+			if page := admin.do(http.MethodGet, "/api/devices/"+step.id, ""); strings.Contains(page.body, `"approved":{`) || !strings.Contains(page.body, `"refused":true`) {
+				t.Fatalf("after %s: %s", step.verb, page.body)
+			}
+		}
+	})
+}
+
+func hexGroups(b []byte) string {
+	const digits = "0123456789ABCDEF"
+	parts := make([]string, len(b))
+	for i, c := range b {
+		parts[i] = string([]byte{digits[c>>4], digits[c&15]})
+	}
+	return strings.Join(parts, ":")
+}

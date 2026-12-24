@@ -33,7 +33,7 @@ func (h *handlers) enrollmentHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 // enrollmentApprove answers POST /api/enrollment/approve/{id} with the
-// body {display_name, sync_mode, tags, folder_id, group_guids}: the API
+// body {display_name, sync_mode, tags, folder_id, group_guids, service_key}: the API
 // server approves, and when it says it did, the device goes into the
 // folder and the device groups and the approval is audited. The answer is
 // the API client's, or 500 {success: false, error, data} when the folder
@@ -53,7 +53,9 @@ func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 	if !h.folderOpen(w, r, field("folder_id")) {
 		return
 	}
-	result := h.d.GoAPI.ApproveEnrollment(r.Context(), deviceID, field("display_name"), syncMode, tagList(field("tags")))
+	// The fingerprint of its background service's key, approved with it
+	serviceKey, _ := field("service_key").(string)
+	result := h.d.GoAPI.ApproveEnrollmentWith(r.Context(), deviceID, field("display_name"), syncMode, tagList(field("tags")), strings.TrimSpace(serviceKey))
 	var unassigned []string
 	if result.Bool("success") {
 		if err := h.assignFolder(r, deviceID, field("folder_id")); err != nil {
