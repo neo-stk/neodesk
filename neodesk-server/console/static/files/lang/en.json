@@ -4309,7 +4309,7 @@
         "filter_isolated": "Isolated",
         "filter_offline": "Offline",
         "filter_online": "Online",
-        "filter_outdated": "Outdated",
+        "filter_outdated": "Headless outdated",
         "filter_type_agent": "Agent",
         "filter_type_desktop": "Desktop",
         "first_seen": "First seen",

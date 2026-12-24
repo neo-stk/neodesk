@@ -503,6 +503,12 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Getenv:  getenv,
 		Logf:    func(format string, args ...any) { logging.Logf("console", format, args...) },
 	})
+	// Keep the newest client version warm for the device list: read a local
+	// folder, or ask GitHub by itself only where the companion import may
+	// (test instances and offline installs set NEODESK_COMPANION_AUTO_IMPORT=off).
+	if s.deps.Releases.UsesLocalDir() || envvar.SwitchOr(getenv("NEODESK_COMPANION_AUTO_IMPORT"), true) {
+		s.jobs.Add("client release refresh", s.deps.Releases.Run)
+	}
 	s.deps.FileTransfer = filetransfer.New(filetransfer.Options{Dir: cfg.TransfersDir, Logger: s.deps.Log})
 	s.jobs.Add("file transfer cleanup", s.deps.FileTransfer.Run)
 	// Under a supervisor a restart is the process's own exit (A30);

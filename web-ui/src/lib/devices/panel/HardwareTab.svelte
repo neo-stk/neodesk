@@ -6,7 +6,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { formatBytes, formatNumber } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import { docsHref } from '#lib/docs.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
@@ -93,7 +94,7 @@
 				{t('device_detail.headless_outdated', { newest: device.headless_latest ?? '' })}
 				<a
 					class="headless-link"
-					href="https://neode.sk/docs/console/servers-without-a-desktop#update-it"
+					href={`${docsHref('console/servers-without-a-desktop', i18n.lang)}#update-it`}
 					target="_blank"
 					rel="noreferrer">{t('device_detail.headless_update')}</a
 				>

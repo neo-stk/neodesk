@@ -124008,6 +124008,14 @@
       "type": "boolean",
       "description": "Only when true: the server couldn't read the block and isolation (of this device, or of every device in a list), so the device may be blocked or isolated, and the console refuses its tools"
      },
+     "headless_outdated": {
+      "type": "boolean",
+      "description": "Only when true: a NeoDesk Headless install whose version is older than the newest client release"
+     },
+     "headless_latest": {
+      "type": "string",
+      "description": "Only on an outdated Headless install: the newest client version"
+     },
      "blocked": {
       "type": "string",
       "description": "Only when set: device_revoked or device_blocked, the ID is on the blocklist"

@@ -933,6 +933,7 @@
 		);
 	});
 
+	const headlessOutdatedAvailable = $derived(devices.some((d) => d.headless_outdated));
 	const statusOptions = $derived([
 		{ value: 'all' as const, label: t('devices.filter_all') },
 		{ value: 'online' as const, label: t('devices.filter_online') },
@@ -940,7 +941,11 @@
 		{ value: 'mesh_agent' as const, label: t('mesh.filter_mesh') },
 		{ value: 'banned' as const, label: t('devices.filter_banned') },
 		{ value: 'isolated' as const, label: t('devices.filter_isolated') },
-		{ value: 'outdated' as const, label: t('devices.filter_outdated') }
+		// Only when a Headless install is behind the newest release: most
+		// consoles have none, and the filter covers Headless alone.
+		...(headlessOutdatedAvailable
+			? [{ value: 'outdated' as const, label: t('devices.filter_outdated') }]
+			: [])
 	]);
 </script>
 

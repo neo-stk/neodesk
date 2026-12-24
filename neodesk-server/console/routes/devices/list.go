@@ -1,7 +1,6 @@
 package devices
 
 import (
-	"context"
 	"math"
 	"net/http"
 	"strings"
@@ -48,28 +47,6 @@ const fieldSortPrefix = "field."
 // last; a key the account doesn't see is ignored like any unknown sort_by.
 // The search also finds the values of text, long text and link fields.
 // Remote targets have no fields and meet no field condition.
-// newestHeadless is the version of the newest client release, "" when the
-// console doesn't know it (no release cache, no internet, never asked).
-func (h *handlers) newestHeadless(ctx context.Context) string {
-	if h.d.Releases == nil {
-		return ""
-	}
-	return h.d.Releases.NewestVersion(ctx)
-}
-
-// markHeadlessOutdated sets headless_outdated and headless_latest on a
-// NeoDesk Headless device whose reported version is older than the newest
-// release. A pre-release or a build newer than the release is not outdated.
-func markHeadlessOutdated(device *goapi.Object, newest string) {
-	if newest == "" || !strings.EqualFold(strings.TrimSpace(device.Str("device_type")), "neodesk-headless") {
-		return
-	}
-	v := strings.TrimSpace(device.Str("version"))
-	if v != "" && updater.CompareVersions(v, newest) < 0 {
-		device.Set("headless_outdated", true).Set("headless_latest", newest)
-	}
-}
-
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	if refused := renamedfields.InQuery(renamedfields.DeviceList, r.URL.Query()); refused != "" {
 		kit.Fail(w, r, http.StatusBadRequest, refused)
@@ -174,7 +151,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if newest := h.newestHeadless(ctx); newest != "" {
+	if newest := h.newestHeadless(); newest != "" {
 		for _, device := range devices {
 			markHeadlessOutdated(device, newest)
 		}
@@ -182,6 +159,28 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	answer(w, r, http.StatusOK, devicesAnswer{Success: true, Data: deviceList{Devices: devices, Total: len(devices), WazuhAgentPresets: wazuhPresets.agents,
 		WazuhOutdatedPreset: wazuhPresets.outdated,
 		WazuhCriticalPreset: wazuhPresets.critical, WazuhRollout: rollout}})
+}
+
+// newestHeadless is the version of the newest client release, "" when the
+// console doesn't know it (no release cache, no internet, never asked).
+func (h *handlers) newestHeadless() string {
+	if h.d.Releases == nil {
+		return ""
+	}
+	return h.d.Releases.NewestVersion()
+}
+
+// markHeadlessOutdated sets headless_outdated and headless_latest on a
+// NeoDesk Headless device whose reported version is older than the newest
+// release. A pre-release or a build newer than the release is not outdated.
+func markHeadlessOutdated(device *goapi.Object, newest string) {
+	if newest == "" || !strings.EqualFold(strings.TrimSpace(device.Str("device_type")), "neodesk-headless") {
+		return
+	}
+	v := strings.TrimSpace(device.Str("version"))
+	if v != "" && updater.CompareVersions(v, newest) < 0 {
+		device.Set("headless_outdated", true).Set("headless_latest", newest)
+	}
 }
 
 // withFields keeps the devices whose field values meet conds, gives each
@@ -522,7 +521,7 @@ func (h *handlers) device(w http.ResponseWriter, r *http.Request) {
 		// The relay node it comes through, at a site without internet access
 		device.Set("via_node", siteValue(p.ViaNode))
 	}
-	markHeadlessOutdated(device, h.newestHeadless(ctx))
+	markHeadlessOutdated(device, h.newestHeadless())
 	answer(w, r, http.StatusOK, withData{Success: true, Data: device})
 }
 
