@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The logic of Roles and permissions without a DOM: the groups by what a
  * person does, the sentence that sums a role up, the notes for permissions

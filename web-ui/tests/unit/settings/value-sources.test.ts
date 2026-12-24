@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Where a server setting's value comes from, in the words of the settings
  * rows (lib/settings/sources.ts), from GET /api/panel/settings/sources.

@@ -12,6 +12,11 @@ import { COMPANION_REACH_OPTIONS, REACH_OPTIONS, reachOptions } from '../../src/
 import { go } from '../../src/lib/onboard/quick-support.ts';
 import { session } from '../../src/lib/state/session.svelte.ts';
 
+// The sheet asks every 3 seconds whether the computer joined
+vi.mock('../../src/lib/onboard/guide.ts', async (original) => ({
+	...(await original<object>()),
+	FOLLOW_MS: 30
+}));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 
 const AddComputerDialog = (await import('../../src/lib/onboard/AddComputerDialog.svelte')).default;

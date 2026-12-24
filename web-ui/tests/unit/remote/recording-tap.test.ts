@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The recording tap (src/lib/remote/recording/tap.ts): nothing records
  * without a provider, a provider's tap gets every call, a failing tap never

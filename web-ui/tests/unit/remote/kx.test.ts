@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Key exchange version 1 in the viewer (src/lib/remote/client/kx.ts and
  * crypto.ts) against the vectors hbb_common and neodesk-server/crypto share:

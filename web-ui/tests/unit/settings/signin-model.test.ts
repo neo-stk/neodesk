@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Directory (LDAP) and single sign-on as drafts (lib/settings/signin.ts):
  * the group to role map as rows, the private networks as a list, and the

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Session approval's three modes in every console language: the choices
  * (policies.mode_attended, mode_unattended, mode_ask) and the help under

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { classifyEnd, rdEndReason } from '#lib/remote/states.ts';
 

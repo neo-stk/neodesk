@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Everyone who knew the console before the three areas finds each page by
  * its old name: every name of the 52 pages of the old menu, and of the

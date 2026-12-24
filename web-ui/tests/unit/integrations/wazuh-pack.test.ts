@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { PackStatus } from '#lib/api/wazuh.ts';
 import { packStageLabel, packView, watchPack } from '#lib/integrations/wazuh/pack.ts';

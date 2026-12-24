@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings B's rules without a DOM: time zones and the billing period,
  * backup restore steps and the next scheduled backup, update checks and

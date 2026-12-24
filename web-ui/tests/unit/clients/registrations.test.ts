@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Enrollment requests (lib/clients/registrations.ts): the two queues in one
  * row shape, one row per device and queue, decisions made on the page, the

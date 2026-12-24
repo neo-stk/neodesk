@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The shade of a brand accent the previews show for the light and the dark
  * theme. The values are the ones the server gives for the same colours

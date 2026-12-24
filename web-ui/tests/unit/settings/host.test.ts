@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The settings page host without a DOM: tabs in the URL, old links, the
  * search across tabs (lib/settings/tabs.ts, search.ts, search-index.ts).

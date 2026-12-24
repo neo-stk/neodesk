@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Time as a draft (lib/settings-b/time.ts): the time servers
  * as a list with a message per wrong entry, the skew in range, and what

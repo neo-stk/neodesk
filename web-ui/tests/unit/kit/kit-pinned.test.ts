@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * In a git checkout the build uses the kit at the commit the checkout pins
  * (W113, from the 4.0.0 release check): a kit left behind by a git pull is

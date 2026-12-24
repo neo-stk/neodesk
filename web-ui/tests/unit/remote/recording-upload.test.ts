@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The upload of a recording (src/lib/remote/recording/upload.ts) and the
  * terminal recorder (terminal.ts): pieces go up in order, a piece whose

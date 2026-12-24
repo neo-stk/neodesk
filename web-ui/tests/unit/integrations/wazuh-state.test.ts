@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { stateStatuses } from '#lib/api/wazuh-state.ts';
 import { addable, defaultBoard, visibleTo } from '#lib/dashboard/model.ts';

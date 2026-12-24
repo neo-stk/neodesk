@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The recorded demo answers the bootstrap as the app expects it, in every
  * language: a field the app newly requires fails here until the snapshot is

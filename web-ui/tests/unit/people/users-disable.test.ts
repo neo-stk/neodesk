@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Disabling an account on the users page (L107): the list says which
  * accounts are disabled, and the action is offered where the server takes

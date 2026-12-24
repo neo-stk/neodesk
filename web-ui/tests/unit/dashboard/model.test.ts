@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The dashboards' rules without a DOM: which tabs an account sees and in
  * what order, moving widgets, which links may go on a dashboard, what a

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The remote viewer's password hash for RustDesk devices
  * (src/lib/remote/client/crypto.ts). On plain HTTP the browser has no

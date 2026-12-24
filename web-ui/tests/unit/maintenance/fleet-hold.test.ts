@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { canHold, holdByDefault, holdChosen } from '../../../src/lib/maintenance/fleet-hold.ts';
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Phones and the viewer (capabilities.ts phoneSessionGate): a phone gets
  * the session in landscape from 640 px wide; in portrait, and in landscape

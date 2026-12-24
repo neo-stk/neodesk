@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Server management has no terminal (A194): its old address answers the
  * console's not found page instead of opening another tab.

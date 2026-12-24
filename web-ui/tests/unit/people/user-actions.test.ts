@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The actions on one account (lib/people/user-actions.ts), which the users
  * row menu and the user's page both show: grouped account, access,

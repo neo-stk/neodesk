@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Device fields without a DOM (lib/devicefields/model.ts): values between
  * inputs and the API, the checks of a value, the text of a value, the

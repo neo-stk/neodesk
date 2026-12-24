@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * End dates and the inactive filter of the users list, without a DOM.
  */

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Device fields in the device list (lib/devices/fields.ts). The devices
  * and the expected results are those of the server's route test

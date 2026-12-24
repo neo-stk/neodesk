@@ -129,13 +129,15 @@ async function violations(page: Page): Promise<string[]> {
 
 async function eachLook(page: Page, address: string): Promise<string[]> {
 	const found: string[] = [];
-	for (const theme of THEMES) {
-		for (const width of WIDTHS) {
-			await page.setViewportSize({ width, height: width === 320 ? 640 : 900 });
-			// The console's default theme follows the system's
+	for (const width of WIDTHS) {
+		await page.setViewportSize({ width, height: width === 320 ? 640 : 900 });
+		await page.emulateMedia({ colorScheme: THEMES[0] });
+		await page.goto(`${UI}${address}`);
+		await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+		for (const theme of THEMES) {
+			// The console's default theme follows the system's, also while a page is open
 			await page.emulateMedia({ colorScheme: theme });
-			await page.goto(`${UI}${address}`);
-			await expect(page.locator('h1').first()).toBeVisible({ timeout: 15_000 });
+			await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 			for (const v of await violations(page)) found.push(`${theme} ${width}px: ${v}`);
 		}
 	}

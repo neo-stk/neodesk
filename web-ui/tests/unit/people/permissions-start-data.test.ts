@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The console's start data (the bootstrap) carries the permissions of
  * UIPermissions and LaterUIPermissions (console/access/permissions.go)

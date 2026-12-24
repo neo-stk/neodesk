@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { eventFacts, eventTitle } from '#lib/account/security-events.ts';
 import type { SecurityEvent } from '#lib/api/security-events.ts';

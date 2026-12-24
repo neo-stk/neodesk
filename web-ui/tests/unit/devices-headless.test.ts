@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A device without a desktop (NeoDesk Headless, A282) shows without a
  * screen: Terminal and Files stand where Connect is, in the panel's

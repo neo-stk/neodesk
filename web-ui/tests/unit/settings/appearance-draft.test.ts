@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › Appearance and Branding as one draft of settings (PATTERN.md
  * rule 1): the stored appearance as flat fields, one per setting, so the

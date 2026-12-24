@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Several displays of one device (src/lib/remote/client/displays.ts and
  * display-layout.ts): which devices stream them together, where each goes

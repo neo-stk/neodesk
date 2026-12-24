@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * What Delete says on the Users page. A single sign-on or directory
  * account is back at its next sign-in while Auto-create users is on, so

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A role's name as the console shows it: its label where the language has
  * one, else the name as it is. The import preview names the roles of a CSV

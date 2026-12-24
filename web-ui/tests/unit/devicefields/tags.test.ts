@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Tags name:value as device fields without a DOM (lib/devicefields/tags.ts):
  * the rows of the preview, the checks of what the admin changed and the

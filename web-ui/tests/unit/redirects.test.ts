@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import { REDIRECTS, redirectTarget } from '../../src/lib/redirects.ts';
 

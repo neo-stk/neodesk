@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Video of several displays over one connection
  * (src/lib/remote/client/display-streams.ts): each frame goes to the

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Devices › Add computers (/devices/add): which tabs an account gets and
  * which one ?tab= opens.

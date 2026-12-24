@@ -1,3 +1,4 @@
+// @vitest-environment node
 import * as v from 'valibot';
 import { describe, expect, test } from 'vitest';
 import { BookList, type BookMember } from '../../src/lib/api/address-books.ts';

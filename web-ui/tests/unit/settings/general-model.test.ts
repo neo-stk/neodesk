@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Settings › General as one draft (lib/settings/general.ts): which parts a
  * save sends, the checks of the addresses per field, and the connection

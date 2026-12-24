@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * L87: the side column of Settings › General says where each address
  * comes from. A value of the server's environment is not "Set on this

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, test } from 'vitest';
 import type { Reachability, RelayNode, Site } from '../../../src/lib/api/sites.ts';
 import {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The chat's rules without state (lib/chat/logic.ts, A242): messages stay
  * in stored order as frames arrive, a sent message replaces its pending

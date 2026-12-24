@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Remembered passwords of the remote client (DECISIONS S5): the vault key
  * is a non-extractable CryptoKey, a raw key left by the old store is

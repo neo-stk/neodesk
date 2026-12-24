@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
 import {

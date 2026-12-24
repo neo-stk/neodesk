@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Every console address the code writes lands on a page or on a redirect
  * (console structure plan, step 10). The addresses come from the Go server

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The users list's view: filters and sort in the URL, what each filter
  * keeps, the CSV of the export and the template, and the summary of an

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Server › Backups: "Create a backup" and its warning name what the
  * server's contents answer says a backup holds, so they cannot disagree

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The feedback form after quick support without a DOM
  * (lib/support/feedback-form.ts, feedback-list.ts): adding, moving,
