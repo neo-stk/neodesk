@@ -4,6 +4,7 @@ package meshcentral
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 // TestMeshAgentLiveConnect runs an unmodified MeshCentral agent with the
@@ -93,4 +96,73 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 		_ = gw.SendRunCommand(req.DeviceID, "test", "printf ok > "+marker, true)
 		return ran()
 	})
+
+	// The browser names the protocol of its tunnel and sends its window's
+	// size, as the console does: in a terminal tunnel a terminal of that size
+	// starts, in a desktop tunnel it ends the tunnel.
+	open := func(cctx context.Context, tunnel int, viewOnly bool) *websocket.Conn {
+		t.Helper()
+		id, _, err := gw.createRelayTunnel(req.DeviceID, "test", "/", tunnel, "test", false, viewOnly, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		auth, err := gw.cookies.Encode(&RelayCookieData{RUserID: "test", NodeID: gw.MeshNodeID(req.DeviceID), ExpireMin: 240}, 240)
+		if err != nil {
+			t.Fatal(err)
+		}
+		url := fmt.Sprintf("%s/meshrelay.ashx?browser=1&p=%d&id=%s&auth=%s", strings.Replace(srv.URL, "https://", "wss://", 1), tunnel, id, auth)
+		c, _, err := websocket.Dial(cctx, url, &websocket.DialOptions{HTTPClient: srv.Client()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.CloseNow() })
+		return c
+	}
+	shell := func(tunnel int) string {
+		t.Helper()
+		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		c := open(cctx, tunnel, false)
+		got := ""
+		for sent := false; !strings.Contains(got, "33 101"); {
+			_, data, err := c.Read(cctx)
+			if err != nil {
+				if cctx.Err() != nil {
+					t.Fatalf("a terminal in a tunnel for %d neither starts nor ends: %q", tunnel, got)
+				}
+				return got
+			}
+			got += string(data)
+			if !sent {
+				sent = true
+				_ = c.Write(cctx, websocket.MessageText, []byte("1"))
+				_ = c.Write(cctx, websocket.MessageText, []byte(`{"ctrlChannel":"102938","type":"termsize","cols":101,"rows":33}`))
+				_ = c.Write(cctx, websocket.MessageBinary, []byte("stty size\n"))
+			}
+		}
+		return got
+	}
+	if got := shell(relayProtocolTerminal); strings.Contains(got, "ctrlChannel") {
+		t.Errorf("the size went to the shell: %q", got)
+	}
+	if got := shell(relayProtocolKVM); got != RelayConnectSignal(false) {
+		t.Errorf("a desktop tunnel gives a terminal: %q", got)
+	}
+
+	// A session that only watches: an agent ends the tunnel at once when the
+	// rights don't let it see the desktop
+	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	c := open(cctx, relayProtocolKVM, true)
+	for sent := false; ; sent = true {
+		if _, _, err := c.Read(cctx); err != nil {
+			if cctx.Err() == nil {
+				t.Errorf("the agent refuses a view only session: %v", err)
+			}
+			break
+		}
+		if !sent {
+			_ = c.Write(cctx, websocket.MessageText, []byte("2"))
+		}
+	}
 }

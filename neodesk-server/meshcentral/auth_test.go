@@ -8,6 +8,8 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"math/big"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -181,5 +183,33 @@ func TestMeshPeerIDSanitize(t *testing.T) {
 	id := meshPeerID("abc@def$ghi")
 	if id == "" || len(id) < 6 {
 		t.Fatalf("bad id %s", id)
+	}
+}
+
+// TestWindowsAgentSignature: an agent on Windows signs with the system's
+// crypto, which wraps the signature in PKCS #7 (testdata made with openssl
+// smime -sign -binary -noattr -nodetach -md sha384).
+func TestWindowsAgentSignature(t *testing.T) {
+	read := func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	cert, signature := read("windows-agent-cert.der"), read("windows-agent-signature.der")
+	nonce := func(b byte) []byte { return bytes.Repeat([]byte{b}, sha384Size) }
+	if _, err := VerifyAgentSignature(cert, signature, nonce(1), nonce(2), nonce(3)); err != nil {
+		t.Fatal(err)
+	}
+	// The message carries the data it signed; only the server's own counts
+	if _, err := VerifyAgentSignature(cert, signature, nonce(1), nonce(9), nonce(3)); err == nil {
+		t.Error("a signature over another nonce is taken")
+	}
+	for n := range signature {
+		_, _ = VerifyAgentSignature(cert, signature[:n], nonce(1), nonce(2), nonce(3))
+	}
+	if _, err := VerifyAgentSignature(cert, signature[:len(signature)-1], nonce(1), nonce(2), nonce(3)); err == nil {
+		t.Error("a cut message is taken")
 	}
 }

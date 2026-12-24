@@ -239,6 +239,15 @@ function onTunnelClosed() {
     this.removeAllListeners('data');
 }
 
+// The browser names the protocol, the server opened the tunnel for one: a
+// desktop tunnel starts no terminal and opens no files. Every kind of
+// terminal comes over p=1.
+function isTunnelProtocol(httprequest) {
+    var p = httprequest.protocol;
+    if (p === 6 || p === 8 || p === 9) p = 1;
+    return p === httprequest.opened;
+}
+
 function onTunnelData(data) {
     if (this.httprequest.uploadFile && typeof data === 'object' && data[0] !== 123) {
         var off = data[0] === 0 ? 1 : 0;
@@ -259,6 +268,10 @@ function onTunnelData(data) {
         }
         this.httprequest.protocol = parseInt(data, 10);
         if (isNaN(this.httprequest.protocol)) this.httprequest.protocol = 0;
+        if (this.httprequest.protocol !== 0 && !isTunnelProtocol(this.httprequest)) {
+            this.end();
+            return;
+        }
 
         if (this.httprequest.protocol === 1 || this.httprequest.protocol === 6 ||
             this.httprequest.protocol === 8 || this.httprequest.protocol === 9) {
@@ -273,14 +286,15 @@ function onTunnelData(data) {
 
     if (this.httprequest.protocol === 1 || this.httprequest.protocol === 6 ||
         this.httprequest.protocol === 8 || this.httprequest.protocol === 9) {
+        // The window's size and other control messages are no input
+        if (typeof data === 'string' && data.indexOf('{"ctrlChannel"') === 0) {
+            onTunnelControlData(data, this);
+            return;
+        }
         if (this.httprequest.process && this.httprequest.process.stdin) {
             this.httprequest.process.stdin.write(data);
         } else if (this.httprequest._term) {
             this.httprequest._term.write(data);
-        }
-    } else if (this.httprequest.protocol === 2) {
-        if (this.httprequest.desktop && this.httprequest.desktop.kvm) {
-            this.httprequest.desktop.kvm.write(data);
         }
     } else if (this.httprequest.protocol === 5) {
         handleFilesCommand(this, data);
@@ -301,6 +315,8 @@ function onTunnelControlData(data, ws) {
                 ws.httprequest.process.tcsetsize(obj.rows, obj.cols);
             } else if (ws.httprequest._term && ws.httprequest._term.tcsetsize) {
                 ws.httprequest._term.tcsetsize(obj.rows, obj.cols);
+            } else if (ws.httprequest._dispatcher) {
+                resizeWinTerminal(ws.httprequest, obj.cols, obj.rows);
             }
             break;
         case 'webrtc0':
@@ -389,21 +405,60 @@ function onTunnelControlData(data, ws) {
     }
 }
 
+// The pseudo console of Windows, in a process of its own: closing one can
+// hang the process. The agent brings no module for terminals on Windows; one
+// named win-virtual-terminal has to come with this core.
 function spawnWinTerminal(ws, protocol, cols, rows) {
-    var wt = require('win-terminal');
-    if (protocol === 6 || protocol === 9) {
-        if (!wt.PowerShellCapable || !wt.PowerShellCapable()) {
-            ws.write(ctrlMsg('console', { msg: 'PowerShell is not supported on this Windows version', msgid: 2 }));
-            ws.end();
-            return false;
-        }
-        ws.httprequest._term = wt.StartPowerShell(cols, rows);
-    } else {
-        ws.httprequest._term = wt.Start(cols, rows);
+    var vt;
+    try {
+        vt = require('win-virtual-terminal');
+    } catch (ex) {
+        throw 'The terminal does not work on Windows computers with a MeshCentral agent yet. Run command and Files do.';
     }
-    ws.httprequest._term.pipe(ws, { dataTypeSkip: 1 });
-    ws.pipe(ws.httprequest._term, { dataTypeSkip: 1, end: false });
-    return true;
+    if (!vt.supported) throw 'The terminal needs Windows 10 version 1809, Windows Server 2019 or later.';
+    var powerShell = protocol === 6 || protocol === 9;
+    if (powerShell && !vt.PowerShellCapable()) throw 'PowerShell is not installed on this computer.';
+    var dispatcher = require('win-dispatcher').dispatch({
+        modules: [{ name: 'win-virtual-terminal', script: getJSModule('win-virtual-terminal') }],
+        launch: { module: 'win-virtual-terminal', method: powerShell ? 'StartPowerShell' : 'Start', args: [cols, rows] }
+    });
+    ws.httprequest._dispatcher = dispatcher;
+    dispatcher.tunnel = ws;
+    dispatcher.on('connection', onPseudoConsole);
+}
+
+function onPseudoConsole(term) {
+    var ws = this.tunnel;
+    this.tunnel = null;
+    // The browser may have left while the process started
+    if (!ws || !ws.httprequest || tunnels[ws.httprequest.index] == null) {
+        term.end();
+        return;
+    }
+    ws.httprequest._term = term;
+    term.tunnel = ws;
+    term.pipe(ws, { dataTypeSkip: 1, end: false });
+    term.on('end', onPseudoConsoleEnd);
+    // The process takes a size once its console is there, and says nothing
+    // when it is
+    setTimeout(onPseudoConsoleReady, 1000, ws.httprequest);
+}
+
+function onPseudoConsoleReady(httprequest) {
+    httprequest._termReady = true;
+    if (httprequest._termSize) resizeWinTerminal(httprequest, httprequest._termSize[0], httprequest._termSize[1]);
+}
+
+function onPseudoConsoleEnd() {
+    var ws = this.tunnel;
+    this.tunnel = null;
+    if (ws) ws.end();
+}
+
+function resizeWinTerminal(httprequest, cols, rows) {
+    httprequest._termSize = [cols, rows];
+    if (!httprequest._termReady || !httprequest._dispatcher || !httprequest._dispatcher.invoke) return;
+    try { httprequest._dispatcher.invoke('resizeTerminal', [cols, rows]); } catch (ex) { /* ignore */ }
 }
 
 function terminalReady(ws) {
@@ -424,7 +479,13 @@ function startTerminalTunnel(ws, protocol) {
     var begin = function () {
         var cols = 120, rows = 40;
         if (process.platform === 'win32') {
-            if (!spawnWinTerminal(ws, protocol, cols, rows)) return;
+            try {
+                spawnWinTerminal(ws, protocol, cols, rows);
+            } catch (ex) {
+                ws.write(ctrlMsg('console', { msg: ex.toString(), msgid: 2 }));
+                ws.end();
+                return;
+            }
         } else {
             try {
                 var term = childProcess.execFile('/bin/sh', ['sh'], { type: childProcess.SpawnTypes.TERM });
@@ -454,6 +515,7 @@ function terminal_tunnel_end() {
     if (this._consentpromise && this._consentpromise.close) try { this._consentpromise.close(); } catch (ex) { /* ignore */ }
     if (this.httprequest.process) try { this.httprequest.process.kill(); } catch (ex) { /* ignore */ }
     if (this.httprequest._term) try { this.httprequest._term.end(); } catch (ex) { /* ignore */ }
+    this.httprequest._dispatcher = null;
     onTunnelClosed.call(this);
 }
 
@@ -466,6 +528,28 @@ function kvm_consent_ok(ws) {
     }
     if ((ws.httprequest.desktopviewonly !== true) && hasRemoteControl(ws.httprequest)) {
         ws.pipe(ws.httprequest.desktop.kvm, { dataTypeSkip: 1, end: false });
+    } else {
+        ws.on('data', onKvmViewData);
+    }
+}
+
+// The desktop's control messages; the input is piped (kvm_consent_ok)
+function onKvmControlData(data) {
+    if (typeof data === 'string' && data[0] === '{') onTunnelControlData(data, this);
+}
+
+// What a session that only watches may send: compression, refresh, pause,
+// the list and choice of displays, the frame rate. Keys and mouse are left out.
+var KVM_VIEW_COMMANDS = { 5: 1, 6: 1, 8: 1, 11: 1, 12: 1, 13: 1 };
+
+function onKvmViewData(data) {
+    if (typeof data === 'string') return;
+    var kvm = this.httprequest.desktop && this.httprequest.desktop.kvm;
+    for (var off = 0; kvm && off + 4 <= data.length;) {
+        var size = (data[off + 2] << 8) | data[off + 3];
+        if (size < 4 || off + size > data.length) return;
+        if (data[off] === 0 && KVM_VIEW_COMMANDS[data[off + 1]]) kvm.write(data.slice(off, off + size));
+        off += size;
     }
 }
 
@@ -492,7 +576,7 @@ function startKvmTunnel(ws) {
 
     kvm.pipe(ws, { dataTypeSkip: 1 });
     ws.removeAllListeners('data');
-    ws.on('data', onTunnelData);
+    ws.on('data', onKvmControlData);
 
     if (needsConsent(ws.httprequest, CONSENT_DESKTOP)) {
         var who = ws.httprequest.realname || ws.httprequest.username || 'operator';
@@ -652,6 +736,7 @@ function openTunnel(data) {
     tunnel.state = 0;
     tunnel.url = xurl;
     tunnel.protocol = 0;
+    tunnel.opened = parseInt((/[?&]p=(\d+)/.exec(xurl) || [])[1], 10);
     tunnel.soptions = data.soptions;
     tunnel.tcpaddr = data.tcpaddr;
     tunnel.tcpport = data.tcpport;

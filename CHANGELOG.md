@@ -9,6 +9,12 @@
 - The session events for webhooks, syslog and Wazuh say where a tunnel leads and, at its end, how many connections it carried, once the device's app reports it (#1290).
 - **Add devices**, **Servers** says that NeoDesk Headless doesn't update itself, and how to update it (#1335).
 
+### Fixed
+- The remote desktop of computers with an unmodified MeshCentral agent opens. Screens with a photo or much detail show too, the picture keeps its proportions, and **Scaling** works for these computers (#1333).
+- View only links show the desktop of computers with a MeshCentral agent (#1333).
+- MeshCentral agents on Windows connect. The server refused their signature (#1333).
+- The terminal of computers with a MeshCentral agent has the window's size on Linux, and the first command no longer fails because the size went to the shell. On Windows it says that it doesn't work yet instead of staying empty (#1333).
+
 ---
 
 ## [4.3.1] — 2026-12-24

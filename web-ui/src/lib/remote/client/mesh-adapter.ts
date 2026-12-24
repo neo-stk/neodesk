@@ -211,6 +211,10 @@ export class MeshSession {
 	verify2fa(): Promise<void> {
 		return Promise.resolve();
 	}
+	setScaleMode(mode: string): void {
+		this.opts.scaleMode = mode;
+		if (this._desktop) this._desktop.setScaleMode(mode);
+	}
 	setViewOnly(viewOnly: boolean): void {
 		if (this._desktop && typeof this._desktop.setViewOnly === 'function') {
 			this._desktop.setViewOnly(viewOnly);

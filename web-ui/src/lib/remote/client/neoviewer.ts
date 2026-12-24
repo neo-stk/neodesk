@@ -9,6 +9,8 @@ const CMD_SCREEN = 7;
 const CMD_GET_DISPLAYS = 11;
 const CMD_INPUT_LOCK = 87;
 const CMD_KEYSTATE = 18;
+// A packet too long for the 16-bit size: 8 bytes with a 32-bit size, then the packet
+const CMD_JUMBO = 27;
 
 const INPUT_KEY = 1;
 const INPUT_MOUSE = 2;
@@ -28,6 +30,8 @@ export const MESH_KVM_MAGIC = [0x11, 0xfe, 0x00, 0x00, 0x4d, 0x45, 0x53, 0x48, 0
 
 // Bytes that are no packet header the parser skips in a row before it gives up on the stream
 const MAX_JUNK = 64 * 1024;
+// The longest packet a jumbo header may announce, the relay's limit for a message
+const MAX_JUMBO = 32 * 1024 * 1024;
 
 export function shortToBytes(v: number): number[] {
 	return [(v >> 8) & 0xff, v & 0xff];
@@ -36,6 +40,8 @@ export function shortToBytes(v: number): number[] {
 export interface NeoViewerOptions {
 	/** Send no keyboard or mouse input */
 	viewOnly?: boolean;
+	/** How the picture fills the canvas: fit, fill, 1:1 or stretch */
+	scaleMode?: string;
 }
 
 /** An event listener; each event has its own data (see the _emit calls) */
@@ -54,7 +60,8 @@ export interface NeoViewerStats {
 /** A decoded tile waiting for the tiles before it */
 interface PendingTile {
 	seq: number;
-	img: ImageBitmap;
+	/** null: no picture, the turn passes to the next tile */
+	img: ImageBitmap | null;
 	x: number;
 	y: number;
 }
@@ -78,7 +85,8 @@ export class NeoViewer {
 	_tilesPending: PendingTile[];
 	_tilesDrawn: number;
 	_tilesReceived: number;
-	_killDraw: number;
+	/** Counts the screen sizes: tiles of an earlier one are not drawn */
+	_screenEpoch: number;
 	_imageType: number;
 	_compression: number;
 	_scaling: number;
@@ -93,6 +101,7 @@ export class NeoViewer {
 	_active: boolean;
 	_pressedKeys: number[];
 	_viewOnly: boolean;
+	_scaleMode = 'fit';
 
 	constructor(canvas: HTMLCanvasElement, opts?: NeoViewerOptions | null) {
 		this.canvas = canvas;
@@ -109,7 +118,7 @@ export class NeoViewer {
 		this._tilesPending = [];
 		this._tilesDrawn = 0;
 		this._tilesReceived = 0;
-		this._killDraw = 0;
+		this._screenEpoch = 0;
 		this._imageType = 1;
 		this._compression = 50;
 		this._scaling = 1024;
@@ -123,6 +132,7 @@ export class NeoViewer {
 		this._active = true;
 		this._pressedKeys = [];
 		this._viewOnly = !!(opts && opts.viewOnly);
+		this.setScaleMode(this.opts.scaleMode || 'fit');
 	}
 
 	on(event: string, fn: NeoViewerListener): void {
@@ -273,6 +283,22 @@ export class NeoViewer {
 				}
 				continue;
 			}
+			if (buf[off + 1] === CMD_JUMBO && total === 8) {
+				if (buf.length - off < 8) break;
+				const size = new DataView(buf.buffer, buf.byteOffset + off + 4, 4).getUint32(0);
+				if (size > MAX_JUMBO) {
+					this._accum = new Uint8Array(0);
+					this.disconnect('The device sent data that is not a desktop stream');
+					return;
+				}
+				if (buf.length - off < 8 + size) break;
+				this._junk = 0;
+				const packet = buf.slice(off + 8, off + 8 + size);
+				off += 8 + size;
+				this._handlePacket(packet);
+				if (this._accum !== buf) return;
+				continue;
+			}
 			if (buf.length - off < total) break;
 			this._junk = 0;
 			const packet = buf.slice(off, off + total);
@@ -308,14 +334,18 @@ export class NeoViewer {
 
 	_setScreenSize(w: number, h: number): void {
 		if (w <= 0 || h <= 0) return;
-		this._screenW = w;
-		this._screenH = h;
-		this.canvas.width = w;
-		this.canvas.height = h;
-		this._tilesPending = [];
-		this._tilesDrawn = 0;
-		this._tilesReceived = 0;
-		this._killDraw = 0;
+		// An agent sends its size more than once; setting the canvas's size
+		// again would clear the picture
+		if (w !== this._screenW || h !== this._screenH) {
+			this._screenW = w;
+			this._screenH = h;
+			this.canvas.width = w;
+			this.canvas.height = h;
+			this._tilesPending = [];
+			this._tilesDrawn = 0;
+			this._tilesReceived = 0;
+			this._screenEpoch++;
+		}
 		this._sendCompression();
 		this._sendUnpause();
 		this._sendRemoteInputLockQuery();
@@ -324,22 +354,27 @@ export class NeoViewer {
 
 	_drawTile(jpegBytes: Uint8Array<ArrayBuffer>, x: number, y: number): void {
 		const seq = ++this._tilesReceived;
+		const epoch = this._screenEpoch;
+		const decoded = (img: ImageBitmap | null) => {
+			if (epoch !== this._screenEpoch) return;
+			this._tilesPending.push({ seq: seq, img: img, x: x, y: y });
+			this._drainTiles();
+		};
 		const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
-		createImageBitmap(blob)
-			.then((img) => {
-				this._tilesPending.push({ seq: seq, img: img, x: x, y: y });
-				this._drainTiles();
-			})
-			.catch(() => {
-				/* skip bad tile */
-			});
+		createImageBitmap(blob).then(decoded, () => decoded(null));
 	}
 
+	/** Draws the decoded tiles in the order they came in */
 	_drainTiles(): void {
-		while (this._tilesPending.length > 0) {
-			const next = this._tilesPending[0];
-			if (!next || next.seq !== this._tilesDrawn + 1) break;
-			this._tilesPending.shift();
+		for (;;) {
+			const at = this._tilesPending.findIndex((tile) => tile.seq === this._tilesDrawn + 1);
+			const next = this._tilesPending[at];
+			if (!next) break;
+			this._tilesPending.splice(at, 1);
+			if (!next.img) {
+				this._tilesDrawn++;
+				continue;
+			}
 			// Without a 2D context the draw fails and the tiles after it wait
 			if (!this.ctx) return;
 			this.ctx.drawImage(next.img, next.x, next.y);
@@ -380,13 +415,29 @@ export class NeoViewer {
 		}
 	}
 
+	/** The canvas keeps the screen's size, CSS scales it into its box */
+	setScaleMode(mode: string): void {
+		const fits: Record<string, string | undefined> = { fill: 'cover', '1:1': 'none', stretch: 'fill' };
+		this._scaleMode = fits[mode] ? mode : 'fit';
+		this.canvas.style.objectFit = fits[mode] || 'contain';
+	}
+
+	/** The screen's pixel under the pointer; beside the picture the nearest one */
 	_canvasCoords(ev: MouseEvent): { x: number; y: number } {
 		const rect = this.canvas.getBoundingClientRect();
-		const scaleX = this.canvas.width / rect.width;
-		const scaleY = this.canvas.height / rect.height;
-		const x = Math.floor((ev.clientX - rect.left) * scaleX);
-		const y = Math.floor((ev.clientY - rect.top) * scaleY);
-		return { x: x, y: y };
+		const { width, height } = this.canvas;
+		let scaleX = rect.width / width;
+		let scaleY = rect.height / height;
+		if (this._scaleMode === '1:1') scaleX = scaleY = 1;
+		else if (this._scaleMode === 'fill') scaleX = scaleY = Math.max(scaleX, scaleY);
+		else if (this._scaleMode === 'fit') scaleX = scaleY = Math.min(scaleX, scaleY);
+		// The picture stays in the middle of the box
+		const x = (ev.clientX - rect.left - (rect.width - width * scaleX) / 2) / scaleX;
+		const y = (ev.clientY - rect.top - (rect.height - height * scaleY) / 2) / scaleY;
+		return {
+			x: Math.max(0, Math.min(width - 1, Math.floor(x))),
+			y: Math.max(0, Math.min(height - 1, Math.floor(y)))
+		};
 	}
 
 	_grabInput(): void {
