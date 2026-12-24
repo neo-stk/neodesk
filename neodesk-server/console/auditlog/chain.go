@@ -399,8 +399,15 @@ func writeChained(ctx context.Context, db *store.DB, query string, args []any, r
 			}
 			s.Seq = sealed.Seq
 		}
-		if !refs.empty() {
-			if _, err := tx.Exec(ctx, `INSERT INTO audit_refs (seq, device_id, org_id, source) VALUES (?, ?, ?, ?)`,
+		if refs.empty() {
+			// A log that was emptied starts its numbers again: what is
+			// there under this one belongs to an entry that is gone
+			if _, err := tx.Exec(ctx, `DELETE FROM audit_refs WHERE seq = ?`, s.Seq); err != nil {
+				return err
+			}
+		} else {
+			if _, err := tx.Exec(ctx, `INSERT INTO audit_refs (seq, device_id, org_id, source) VALUES (?, ?, ?, ?)
+				ON CONFLICT (seq) DO UPDATE SET device_id = excluded.device_id, org_id = excluded.org_id, source = excluded.source`,
 				s.Seq, refs.DeviceID, refs.OrgID, refs.Source); err != nil {
 				return err
 			}

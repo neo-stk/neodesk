@@ -273,7 +273,7 @@ func (h *handlers) refuseBannedDevice(w http.ResponseWriter, r *http.Request, cl
 		return false, err
 	}
 	h.log.Info("[API:LOGIN] Rejected login from banned device: " + device)
-	if err := h.audit(auditlog.ForDevice(r.Context(), device), 0, "api_login_banned_device", fmt.Sprintf("Device: %s, User: %s", device, username), ip); err != nil {
+	if err := h.audit(r.Context(), 0, "api_login_banned_device", fmt.Sprintf("Device: %s, User: %s", device, username), ip); err != nil {
 		return false, err
 	}
 	fail(w, r, http.StatusForbidden, "Device is banned")

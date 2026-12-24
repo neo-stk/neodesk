@@ -76,3 +76,30 @@ func TestRefsStayOutsideTheChain(t *testing.T) {
 		}
 	})
 }
+
+// TestRefsOfAnEmptiedLog: the numbers start again after someone emptied
+// the log. An entry is written nevertheless, and what was kept under its
+// number for the entry before is gone.
+func TestRefsOfAnEmptiedLog(t *testing.T) {
+	eachChained(t, func(t *testing.T, db *store.DB, log *Log) {
+		ctx := context.Background()
+		write := func(device string) {
+			t.Helper()
+			if err := log.Write(ForDevice(ctx, device), 0, "test", "", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write("PC-1")
+		write("PC-2")
+		if _, err := db.Exec(ctx, `DELETE FROM audit_log`); err != nil {
+			t.Fatal(err)
+		}
+		write("PC-3")
+		write("")
+		for seq, want := range map[int64]string{1: "PC-3", 2: ""} {
+			if refs, err := RefsOf(ctx, db, seq); err != nil || refs.DeviceID != want {
+				t.Errorf("entry %d is about %q, %v, want %q", seq, refs.DeviceID, err, want)
+			}
+		}
+	})
+}
