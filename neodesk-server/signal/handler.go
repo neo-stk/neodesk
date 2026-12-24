@@ -1187,6 +1187,7 @@ func (s *Server) handlePunchHoleRequest(msg *pb.PunchHoleRequest, raddr *net.UDP
 		return
 	}
 	s.logAuthorizedInitiator(raddr, initiatorID, targetID, msg.GetToken(), "punch_hole")
+	s.keepTunnelOffUDP(initiatorID, targetID, msg)
 	permissions := policy.permissions
 
 	target := s.peers.Get(targetID)
@@ -1422,6 +1423,7 @@ func (s *Server) punchHoleRequestTCP(msg *pb.PunchHoleRequest, raddr *net.UDPAdd
 		return featureRefusedPunchResponse(policy.refusal)
 	}
 	s.logAuthorizedInitiator(raddr, initiatorID, targetID, msg.GetToken(), "punch_hole")
+	s.keepTunnelOffUDP(initiatorID, targetID, msg)
 	permissions := policy.permissions
 
 	target := s.peers.Get(targetID)
@@ -1743,6 +1745,9 @@ func (s *Server) handlePunchHoleSent(phs *pb.PunchHoleSent, senderAddr *net.UDPA
 		// WebRTC answer from the target; without it two new peers cannot finish
 		// transport negotiation and fall back to a relay path that never pairs.
 		WebrtcSdpAnswer: phs.WebrtcSdpAnswer,
+		// The target answers over UDP from the socket it punched with, when the
+		// initiator gave its UDP port: socket_addr is that socket's address.
+		IsUdp: viaUDP,
 	}
 	if sameNetwork {
 		phr.Union = &pb.PunchHoleResponse_IsLocal{IsLocal: true}
