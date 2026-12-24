@@ -4,12 +4,23 @@
 # CDAP SDKs, the contributed monitoring stack and the Wazuh client against
 # Wazuh's own containers.
 #
-# A pull request runs only the parts its files touch, and the Go tests
-# in their quick form: without the race detector, and PostgreSQL only for
-# the store, db and migrate packages. The nightly run on main runs every
-# part in full: the race tests on SQLite and on PostgreSQL. A failed
-# nightly run opens an issue (or comments on the open one). Nothing runs
-# again on the push to main: the pull request was tested.
+# A pull request runs only the parts its files touch, in their quick form.
+# The nightly run on main runs every part in full. A pull request from a
+# release/* branch runs all of it but the race detector. What only those
+# two run:
+#
+#   - the race detector (nightly only)
+#   - SQLite without PostgreSQL for the packages that test both: a pull
+#     request tests them on both databases in the PostgreSQL shards
+#   - go vet for macOS and FreeBSD, unless a file for one system changed
+#   - Firefox for the pages (a pull request runs the viewer's specs in it)
+#   - the shared state on Redis 7, and on Valkey when nothing near it changed
+#   - every Wazuh version but the newest, and Wazuh at all when only the
+#     code around it changed
+#
+# A failed nightly run opens the issue "Nightly CI failed", the next green
+# one closes it. Nothing runs again on the push to main: the pull request
+# was tested.
 #
 # "CI passed" is the one check that sums the run up.
 name: CI
@@ -60,6 +71,14 @@ jobs:
       mode: ${{ steps.parts.outputs.mode }}
       race: ${{ steps.parts.outputs.race }}
       tests: ${{ steps.parts.outputs.tests }}
+      wide: ${{ steps.parts.outputs.wide }}
+      web_app: ${{ steps.parts.outputs.web_app }}
+      contract: ${{ steps.parts.outputs.contract }}
+      changed_go: ${{ steps.parts.outputs.changed_go }}
+      stores: ${{ steps.parts.outputs.stores }}
+      e2e_shards: ${{ steps.parts.outputs.e2e_shards }}
+      browsers: ${{ steps.parts.outputs.browsers }}
+      contrib_parts: ${{ steps.parts.outputs.contrib_parts }}
       wazuh: ${{ steps.parts.outputs.wazuh }}
       wazuh_versions: ${{ steps.parts.outputs.wazuh_versions }}
       vm_image: ${{ steps.parts.outputs.vm_image }}
@@ -78,6 +97,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
           MODE: ${{ inputs.mode }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
           full=false
@@ -111,6 +131,7 @@ jobs:
           # its addresses lead to, its audit actions, its language files), so
           # a change to the server runs them
           web=$(part '^(web-ui/|neodesk-server/)')
+          web_app=$(part '^web-ui/')
           cdap=$(part '^(sdks/|bridges/|neodesk-server/cdap/)')
           contrib=$(part '^contrib/')
           # The release's source archive with the shared UI kit and the
@@ -143,6 +164,9 @@ jobs:
           # the repo's own tools do not
           grep -Ev '^neodesk-server/(.*_test\.go|.*/testdata/.*|cmd/repotool/.*)$' code > server || true
           console=$(part '^(neodesk-server/|web-ui/|\.github/test-stack/)' server)
+          # The recorded answers hold nothing of the web app
+          contract=$(part '^(neodesk-server/|\.github/test-stack/)' server)
+          if has '^neodesk-server/console/contract/'; then contract=true; fi
           # Live Wazuh tests depend on the client and routes, the shared
           # delivery, audit, address guard and secret code, the alert
           # engine's wiring of Wazuh alerts (rules, tickets, the source on
@@ -150,24 +174,58 @@ jobs:
           # scope, the queue of what raised alerts send, the brake's pause),
           # and the container scripts and versions.
           wazuh=$(part '^(neodesk-server/console/(routes/)?wazuh/|neodesk-server/console/(wazuh_alerts|maintenance_start|server)\.go$|neodesk-server/console/alerts/(wazuh|wazuh_work|engine)\.go$|neodesk-server/console/routes/automation/(wazuh|alerts|snooze)\.go$|neodesk-server/console/routes/tickets/(alerts|events)\.go$|neodesk-server/console/maintenance/snooze\.go$|neodesk-server/console/auditlog/(refs|chain)\.go$|neodesk-server/console/integrations/(guard|secrets|ordered|syslog|audit|webhook|service)\.go$|\.github/test-wazuh/)')
-          wazuh_versions=$(grep -Ev '^(#|$)' .github/test-wazuh/versions.txt | jq -R . | jq -sc .)
           vm_image=$(part '^(appliance/|install/neodesk\.sh$|neodesk-server/console/updater/|neodesk-server/subcommands_appliance\.go$|neodesk-server/subcommands_texts\.go$|\.github/workflows/vm-.*\.yml$|\.github/actions/vm-image/)')
           build=false
-          if [ "$go" = true ] || [ "$web" = true ] || [ "$console" = true ]; then build=true; fi
+          if [ "$console" = true ] || [ "$contract" = true ]; then build=true; fi
 
+          wide=$full
+          case "$BRANCH" in release/*) wide=true ;; esac
+          versions=$(grep -Ev '^(#|$)' .github/test-wazuh/versions.txt)
+          # Wazuh has agent images for some versions only; the version with
+          # one must run the device audit file through a real agent
+          contrib_parts='[{"name": "Wazuh 4.14.11", "wazuh": "4.14.11", "agent": "yes", "others": "yes"}, {"name": "Wazuh 4.10.5", "wazuh": "4.10.5", "agent": "no", "others": "no"}]'
+          shared_state=true
+          changed_go=all
+          if [ "$wide" = true ]; then
+            stores='[{"name": "valkey 8", "image": "valkey/valkey:8-alpine"}, {"name": "redis 7", "image": "redis:7-alpine"}]'
+            e2e_shards='[1, 2, 3, 4, 5, 6]'
+            browsers='["chromium", "firefox"]'
+          else
+            stores='[{"name": "valkey 8", "image": "valkey/valkey:8-alpine"}]'
+            shared_state=$(part '^neodesk-server/((cluster|clustertest|relay|relaynode|peer|signal|sessiongrant|db)/|go\.(mod|sum)$)')
+            e2e_shards='[1, 2, 3]'
+            browsers='["chromium"]'
+            versions=$(head -n 1 <<< "$versions")
+            contrib_parts=$(jq -c '.[:1]' <<< "$contrib_parts")
+            # The code around Wazuh (the server's start, alerts, tickets,
+            # audit, delivery) changes far more often than it breaks it
+            wazuh=$(part '^(neodesk-server/console/((routes/)?wazuh/|wazuh_alerts\.go$|alerts/wazuh(_work)?\.go$|routes/automation/wazuh\.go$)|\.github/test-wazuh/)')
+            if [ "$all" = false ]; then
+              changed_go=$({ grep -E '^neodesk-server/.*\.go$' code || true; } | tr '\n' ' ')
+              [ "${#changed_go}" -lt 60000 ] || changed_go=all
+            fi
+          fi
+          [ "$shared_state" = true ] || stores='[]'
+          wazuh_versions=$(jq -R . <<< "$versions" | jq -sc .)
+
+          mode=plain
+          race=
           if [ "$full" = true ]; then
             mode=race
             race=-race
             tests=$(jq -nc '{include: (
-              [range(1;13) | {db: "sqlite", shard: ., shards: 12, set: "go-race-sqlite", packages: ""}] +
-              [range(1;13) | {db: "postgres", shard: ., shards: 12, set: "go-race-postgres", packages: ""}]
+              [range(1;13) | {db: "sqlite", shard: ., shards: 12, set: "go-race-sqlite"}] +
+              [range(1;13) | {db: "postgres", shard: ., shards: 12, set: "go-race-postgres"}]
+            )}')
+          elif [ "$wide" = true ]; then
+            tests=$(jq -nc '{include: (
+              [range(1;5) | {db: "sqlite", shard: ., shards: 4, set: "go-sqlite"}] +
+              [range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres"}]
             )}')
           else
-            mode=plain
-            race=
             tests=$(jq -nc '{include: (
-              [range(1;5) | {db: "sqlite", shard: ., shards: 4, set: "go-sqlite", packages: ""}] +
-              [range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", packages: "", postgres: true}]
+              [{db: "sqlite", shard: 1, shards: 1, set: "go-sqlite", select: "--no-postgres"}] +
+              [range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres"}]
             )}')
           fi
           {
@@ -177,6 +235,8 @@ jobs:
             echo "wazuh_pack=$wazuh_pack"; echo "contrib_checks=$contrib_checks"; echo "contrib_required=$contrib_required"
             echo "tests=$tests"; echo "wazuh=$wazuh"; echo "wazuh_versions=$wazuh_versions"
             echo "vm_image=$vm_image"
+            echo "wide=$wide"; echo "web_app=$web_app"; echo "contract=$contract"; echo "changed_go=$changed_go"
+            echo "stores=$stores"; echo "e2e_shards=$e2e_shards"; echo "browsers=$browsers"; echo "contrib_parts=$contrib_parts"
           } | tee -a "$GITHUB_OUTPUT"
 
   # Secrets, path fingerprints, ports in the docs, language parity, the
@@ -326,13 +386,39 @@ jobs:
       - name: Download modules
         run: go mod download
 
+      # Saved by the nightly job "go test cache": vet needs the packages built
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/go-build
+          key: go-test-plain-${{ hashFiles('neodesk-server/go.sum') }}
+          restore-keys: |
+            go-test-plain-${{ hashFiles('neodesk-server/go.sum') }}-
+            go-test-plain-
+
       - name: go vet
         run: go vet ./...
 
       # The release builds for Linux and Windows, but the server also runs
       # on a developer's Mac and on FreeBSD (contrib/freebsd), and the
       # client test harness runs it on macOS runners: vet type-checks both.
+      # A pull request does so when it changes a file that is not for every
+      # system: one named for a system, or one with a build tag.
+      - name: Look for changed files that are not for every system
+        id: systems
+        env:
+          CHANGED: ${{ needs.changes.outputs.changed_go }}
+        run: |
+          other=false
+          for f in $CHANGED; do
+            case "$f" in
+              all|*_darwin.go|*_darwin_test.go|*_freebsd.go|*_freebsd_test.go|*_linux.go|*_linux_test.go|*_windows.go|*_windows_test.go) other=true ;;
+              *) if [ -f "../$f" ] && grep -q '^//go:build' "../$f"; then other=true; fi ;;
+            esac
+          done
+          echo "other=$other" | tee -a "$GITHUB_OUTPUT"
+
       - name: go vet for macOS and FreeBSD
+        if: steps.systems.outputs.other == 'true'
         run: |
           GOOS=darwin go vet ./...
           GOOS=freebsd go vet ./...
@@ -355,16 +441,14 @@ jobs:
   # instead of skipping when the service is missing.
   shared-state:
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: needs.changes.outputs.go == 'true' && needs.changes.outputs.stores != '[]'
     name: shared state (${{ matrix.store.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        store:
-          - { name: valkey 8, image: "valkey/valkey:8-alpine" }
-          - { name: redis 7, image: "redis:7-alpine" }
+        store: ${{ fromJSON(needs.changes.outputs.stores) }}
     defaults:
       run:
         working-directory: neodesk-server
@@ -427,7 +511,9 @@ jobs:
   #
   # The PostgreSQL shards run their tests with NEODESK_TEST_POSTGRES_DSN
   # set, so the store tests run on both databases there; the SQLite shards
-  # run them without it, as an install without PostgreSQL does.
+  # run them without it, as an install without PostgreSQL does. On a pull
+  # request the SQLite shard leaves out what the PostgreSQL shards run on
+  # both databases.
   go-test:
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -510,18 +596,16 @@ jobs:
           SET: ${{ matrix.set }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-          PACKAGES: ${{ matrix.packages }}
-          POSTGRES: ${{ matrix.postgres || false }}
+          SELECT: ${{ matrix.select }}
           RACE: ${{ needs.changes.outputs.race }}
           # Go ends a hung test by then and prints its stack, before the
           # job's own limit ends the job without a word
           TIME_LIMIT: ${{ needs.changes.outputs.full == 'true' && '34m' || '24m' }}
         run: |
           args=(--set "$SET" --shards "$SHARDS" --shard "$SHARD" --split-over 240 --times-out "$RUNNER_TEMP/test-times.json")
-          [ -z "$PACKAGES" ] || args+=(--packages "$PACKAGES")
-          # Pull requests run on PostgreSQL the packages whose tests have a
-          # PostgreSQL side, in four shards (the nightly run takes them all)
-          [ "$POSTGRES" != true ] || args+=(--postgres)
+          # --postgres: only the packages whose tests have a PostgreSQL
+          # side; --no-postgres: only the others. Without: all of them
+          [ -z "$SELECT" ] || args+=("$SELECT")
           # exec: a signal to the step reaches the shard runner, which then
           # names the tests still running
           go build -o "$RUNNER_TEMP/repotool" ./cmd/repotool
@@ -591,22 +675,14 @@ jobs:
           path: ~/.cache/go-build
           key: ${{ steps.key.outputs.key }}
 
-  # The web app: lint, audit, type check and build in one job, the unit
-  # tests in the other
-  web:
+  # The web app: lint, audit and type check in one job, the unit tests in
+  # the other. The build is the job "build the server".
+  web-lint:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
-    name: web ${{ matrix.check.name }}
+    if: needs.changes.outputs.web_app == 'true'
+    name: web lint, audit and type check
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        check:
-          - name: lint, audit, type check and build
-            run: npm run lint && npx -y npm@11.6.2 audit --audit-level=high && npm run check && npm run build
-          - name: unit tests
-            run: npx vitest run
     defaults:
       run:
         working-directory: web-ui
@@ -626,10 +702,60 @@ jobs:
       - name: Install dependencies
         run: npx -y npm@11.6.2 ci --no-audit --no-fund
 
-      - name: ${{ matrix.check.name }}
+      - name: Audit
+        run: npx -y npm@11.6.2 audit --audit-level=high
+
+      # Side by side, each on a core or two of its own
+      - name: Lint and type check
+        run: |
+          npx svelte-kit sync
+          pids=(); names=()
+          start() { "${@:2}" > "$RUNNER_TEMP/$1.log" 2>&1 & pids+=($!); names+=("$1"); }
+          start eslint npx eslint .
+          start prettier npx prettier --check .
+          start svelte-check npx svelte-check --tsconfig ./tsconfig.json --fail-on-warnings
+          failed=0
+          for i in "${!pids[@]}"; do
+            wait "${pids[$i]}" && result=passed || { result=FAILED; failed=1; }
+            echo "== ${names[$i]} $result"
+            cat "$RUNNER_TEMP/${names[$i]}.log"
+          done
+          exit $failed
+
+  web-unit:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    name: web unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web-ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Install dependencies
+        run: npx -y npm@11.6.2 ci --no-audit --no-fund
+
+      # A change to the server alone runs the tests that read its source
+      - name: Unit tests
         env:
-          CHECK: ${{ matrix.check.run }}
-        run: eval "$CHECK"
+          WEB_APP: ${{ needs.changes.outputs.web_app }}
+        run: |
+          tests=()
+          if [ "$WEB_APP" != true ]; then
+            mapfile -t tests < <(grep -rl --include='*.test.ts' 'neodesk-server' tests)
+            [ "${#tests[@]}" -gt 0 ] || { echo "No test reads the server's source"; exit 1; }
+          fi
+          npx vitest run "${tests[@]}"
 
   # The release build: the web app and the console's own files go into
   # the binary (cmd/embed-webui), then the server and devseed, which seeds
@@ -719,7 +845,6 @@ jobs:
           key: ${{ steps.key.outputs.key }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: needs.changes.outputs.console == 'true'
         with:
           name: test-server
           path: ${{ runner.temp }}/bin
@@ -733,10 +858,11 @@ jobs:
   #
   # The case groups run in name order on one instance, because some
   # goldens hold what earlier groups left there. ws-remote, half of the
-  # cases' time, needs none of that and runs on an instance of its own.
+  # cases' time, needs none of that and runs on an instance of its own,
+  # after the short matrix.
   contract:
     needs: [changes, build]
-    if: needs.changes.outputs.console == 'true'
+    if: needs.changes.outputs.contract == 'true'
     name: contract (${{ matrix.part.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -744,19 +870,17 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - name: matrix
-            run: '^(TestMatrix|TestEveryRouteIsCovered)$'
           - name: cases
-            run: '^TestCases$'
-            skip: '^TestCases$/^ws-remote$'
-          - name: cases ws-remote
-            run: '^TestCases$/^ws-remote$'
+            runs: [{ layer: cases, run: '^TestCases$', skip: '^TestCases$/^ws-remote$' }]
+          - name: matrix and ws-remote
+            runs:
+              - { layer: matrix, run: '^(TestMatrix|TestEveryRouteIsCovered)$' }
+              - { layer: remote, run: '^TestCases$/^ws-remote$' }
     env:
       CGO_ENABLED: '0'
       # What contract.sh sets: uncovered routes are listed, not failed
       CONTRACT_COVERAGE: report
-      RUN: ${{ matrix.part.run }}
-      SKIP: ${{ matrix.part.skip }}
+      RUNS: ${{ toJSON(matrix.part.runs) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -765,15 +889,15 @@ jobs:
           name: test-server
           path: ${{ runner.temp }}/bin
 
-      # The instance seeds itself while the suite builds. Its name has the
+      # Each instance seeds itself while the suite builds. Its name has the
       # shape of the local stack's (ct-<6 hex>-<layer>).
-      - name: Start a test instance
-        env:
-          LAYER: ${{ matrix.part.name == 'matrix' && 'matrix' || 'cases' }}
+      - name: Start a test instance for each part
         run: |
-          name="ct-$(head -c 3 /dev/urandom | od -An -tx1 | tr -d ' \n')-$LAYER"
-          echo "INSTANCE=$name" >> "$GITHUB_ENV"
-          bash .github/test-stack/up.sh start "$name" "$RUNNER_TEMP/bin"
+          id="ct-$(head -c 3 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          echo "INSTANCE=$id" >> "$GITHUB_ENV"
+          for layer in $(jq -r '.[].layer' <<< "$RUNS"); do
+            bash .github/test-stack/up.sh start "$id-$layer" "$RUNNER_TEMP/bin"
+          done
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -798,42 +922,58 @@ jobs:
         run: go test -tags contract -c -o /dev/null ./console/contract
 
       - name: go vet with the contract tag
-        if: matrix.part.name == 'matrix'
+        if: matrix.part.name == 'cases'
         working-directory: neodesk-server
         run: go vet -tags contract ./console/contract
 
-      - name: Wait for the test instance
-        run: bash .github/test-stack/up.sh wait "$INSTANCE"
+      - name: Wait for the test instances
+        run: |
+          for layer in $(jq -r '.[].layer' <<< "$RUNS"); do
+            bash .github/test-stack/up.sh wait "$INSTANCE-$layer"
+          done
 
       # From the suite's folder without a package argument, so a passing
       # run prints its summary too
       - name: Check ${{ matrix.part.name }}
         working-directory: neodesk-server/console/contract
         run: |
-          export ND_URL="http://ndgo-$INSTANCE:5000"
-          export ND_PASSWORD_FILE="$RUNNER_TEMP/ndgo-$INSTANCE/secrets/e2e_password"
-          export ND_SECRETS_DIR="$RUNNER_TEMP/ndgo-$INSTANCE/secrets"
-          args=(-run "$RUN")
-          [ -z "$SKIP" ] || args+=(-skip "$SKIP")
-          go test -tags contract -count=1 -timeout 25m "${args[@]}"
+          failed=0
+          for i in $(jq -r 'keys[]' <<< "$RUNS"); do
+            part() { jq -r --argjson i "$i" ".[\$i].$1 // \"\"" <<< "$RUNS"; }
+            name="ndgo-$INSTANCE-$(part layer)"
+            export ND_URL="http://$name:5000"
+            export ND_PASSWORD_FILE="$RUNNER_TEMP/$name/secrets/e2e_password"
+            export ND_SECRETS_DIR="$RUNNER_TEMP/$name/secrets"
+            args=(-run "$(part run)")
+            [ -z "$(part skip)" ] || args+=(-skip "$(part skip)")
+            go test -tags contract -count=1 -timeout 25m "${args[@]}" || failed=1
+          done
+          exit $failed
 
-      - name: Logs of the test instance
+      - name: Logs of the test instances
         if: failure()
-        run: bash .github/test-stack/up.sh logs "$INSTANCE"
+        run: |
+          for layer in $(jq -r '.[].layer' <<< "$RUNS"); do
+            bash .github/test-stack/up.sh logs "$INSTANCE-$layer"
+          done
 
   # The Playwright tests of the web app (web-ui/e2e) in Chromium and
-  # Firefox, cut into shards by Playwright (--shard), each against its own
-  # fresh instance
+  # Firefox, each shard against its own fresh instance. e2e/shards.ts deals
+  # the spec files out by the times in e2e/times.json. A pull request runs
+  # in Firefox only the viewer's specs, which are about what a browser can do
+  # (E2E_FIREFOX, playwright.config.ts).
   e2e:
     needs: [changes, build]
     if: needs.changes.outputs.console == 'true'
-    name: e2e (${{ matrix.shard }} of 6)
+    name: e2e (${{ matrix.shard }} of ${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.changes.outputs.e2e_shards) }}
+    env:
+      E2E_FIREFOX: ${{ needs.changes.outputs.wide != 'true' && 'viewer' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -876,10 +1016,12 @@ jobs:
         working-directory: web-ui
         env:
           SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
         run: |
           export ND_URL=http://ndgo-e2e:5000
           export E2E_PASSWORD_FILE="$RUNNER_TEMP/ndgo-e2e/secrets/e2e_password"
-          npx playwright test --shard="$SHARD/6"
+          specs=$(node e2e/shards.ts "$SHARD" "$SHARDS")
+          npx playwright test $specs
 
       - name: Logs of the test instance
         if: failure()
@@ -893,6 +1035,14 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      # What e2e/times.json is refreshed from
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: success()
+        with:
+          name: e2e-times-${{ matrix.shard }}
+          path: web-ui/test-results/e2e.json
+          retention-days: 7
+
   # The setup guide's walk (web-ui/e2e/setup-guide.spec.ts) needs a new
   # install: an instance without the seed, whose admin is its first
   # account. The walk changes the server, so each browser gets its own.
@@ -905,7 +1055,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
+        browser: ${{ fromJSON(needs.changes.outputs.browsers) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -975,11 +1125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part:
-          # Wazuh has agent images for some versions only; the version with
-          # one must run the device audit file through a real agent
-          - { name: 'Wazuh 4.14.11', wazuh: '4.14.11', agent: 'yes', others: 'yes' }
-          - { name: 'Wazuh 4.10.5', wazuh: '4.10.5', agent: 'no', others: 'no' }
+        part: ${{ fromJSON(needs.changes.outputs.contrib_parts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -1215,27 +1361,43 @@ jobs:
   # Green when every part that ran passed; parts the change did not touch
   # are skipped and count as passed
   passed:
-    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-cache, shared-state, web, build, contract, e2e, e2e-fresh, cdap, contrib, wazuh, wazuh-cluster, source-archive, vm-image]
+    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-cache, shared-state, web-lint, web-unit, build, contract, e2e, e2e-fresh, cdap, contrib, wazuh, wazuh-cluster, source-archive, vm-image]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: write
       issues: write
     steps:
-      - name: Open or update the issue of a failed nightly run
-        if: github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+      # A newer run took this one's place, or somebody stopped it: this check
+      # ends as cancelled too, neither passed nor failed. always() keeps the
+      # job alive in a cancelled run, only a forced cancellation ends it. Where
+      # the token may not do that (a pull request from a fork) it fails.
+      - name: End a cancelled run as cancelled
+        if: cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/force-cancel"
+          sleep 120
+          exit 1
+
+      # One issue for a series of failed nights, closed by the first green one
+      - name: Open or close the issue of the nightly run
+        if: github.event_name == 'schedule' && !cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           title="Nightly CI failed"
           n=$(gh issue list --state open --search "\"$title\" in:title" --json number,title -q ".[] | select(.title == \"$title\") | .number" | head -n1)
-          if [ -n "$n" ]; then
-            gh issue comment "$n" --body "Failed again: $RUN"
-          else
-            gh issue create --title "$title" --body "The nightly run of CI on main failed: $RUN"
+          if [ "$FAILED" = true ]; then
+            [ -n "$n" ] || gh issue create --title "$title" --body "The nightly run of CI on main failed: $RUN"
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --comment "Green again: $RUN"
           fi
 
       - name: Sum up the parts

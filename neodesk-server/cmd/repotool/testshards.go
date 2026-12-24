@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,13 +42,14 @@ const (
 // runners by the times they took before, runs one runner's share and
 // keeps the times of this run for the next layout.
 //
-//	test-shards plan  --set NAME --shards N [--split-over S] [--packages P,... | --postgres] [-- go test flags]
-//	test-shards run   --set NAME --shards N --shard K [--split-over S] [--packages P,... | --postgres] [--times-out FILE] [--time-limit D] -- go test flags
+//	test-shards plan  --set NAME --shards N [--split-over S] [--packages P,... | --postgres | --no-postgres] [-- go test flags]
+//	test-shards run   --set NAME --shards N --shard K [--split-over S] [--packages P,... | --postgres | --no-postgres] [--times-out FILE] [--time-limit D] -- go test flags
 //
 // --postgres takes the packages whose tests run on PostgreSQL too: test
 // files that use storetest.Postgres, PostgresEnv or Each (EachMigrated,
 // EachOrigin), or read
-// NEODESK_TEST_POSTGRES_DSN.
+// NEODESK_TEST_POSTGRES_DSN. --no-postgres takes the packages --postgres
+// leaves out.
 //
 //	test-shards merge --out FILE TIMES...
 //
@@ -404,7 +406,7 @@ type shardFlags struct {
 	shards, shard                       int
 	splitOver                           float64
 	timeLimit                           time.Duration
-	postgres                            bool
+	postgres, noPostgres                bool
 	goFlags                             []string
 }
 
@@ -417,6 +419,7 @@ func parseShardFlags(action string, args []string, stderr io.Writer) (*shardFlag
 	fs.StringVar(&f.dir, "dir", "neodesk-server", "the module to test, from the repository's root")
 	fs.StringVar(&f.packages, "packages", "", "comma-separated packages (default: every package of the module that has tests)")
 	fs.BoolVar(&f.postgres, "postgres", false, "only the packages whose tests run on PostgreSQL too")
+	fs.BoolVar(&f.noPostgres, "no-postgres", false, "only the packages whose tests don't run on PostgreSQL")
 	fs.StringVar(&f.timesOut, "times-out", "", "write the times of this run to this file")
 	fs.IntVar(&f.shards, "shards", 0, "the number of shards")
 	fs.IntVar(&f.shard, "shard", 0, "the shard to run, from 1")
@@ -429,6 +432,8 @@ func parseShardFlags(action string, args []string, stderr io.Writer) (*shardFlag
 	switch {
 	case f.set == "":
 		fmt.Fprintf(stderr, "test-shards %s: --set is required\n", action)
+	case f.postgres && f.noPostgres:
+		fmt.Fprintf(stderr, "test-shards %s: --postgres and --no-postgres leave no package\n", action)
 	case f.shards < 1:
 		fmt.Fprintf(stderr, "test-shards %s: --shards must be 1 or more\n", action)
 	case action == "run" && (f.shard < 1 || f.shard > f.shards):
@@ -463,11 +468,13 @@ func testShardsPlanOrRun(root, action string, args []string, stdout, stderr io.W
 		fmt.Fprintf(stderr, "test-shards %s: %v\n", action, err)
 		return 1
 	}
-	if f.postgres {
-		if pkgs, err = postgresPackages(dir, pkgs); err != nil {
+	if f.postgres || f.noPostgres {
+		onPostgres, err := postgresPackages(dir, pkgs)
+		if err != nil {
 			fmt.Fprintf(stderr, "test-shards %s: %v\n", action, err)
 			return 1
 		}
+		pkgs = slices.DeleteFunc(pkgs, func(p string) bool { return slices.Contains(onPostgres, p) != f.postgres })
 	}
 	shards := planShards(times.Sets[f.set], pkgs, f.shards, f.splitOver)
 	if action == "plan" {

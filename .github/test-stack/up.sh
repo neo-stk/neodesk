@@ -28,6 +28,12 @@ case "$cmd" in
         mkdir -p "$dir/secrets" "$dir/logs"
         chmod +x "$bin/neodesk-server" "$bin/devseed"
         docker network inspect ndgo >/dev/null 2>&1 || docker network create ndgo >/dev/null
+        # Docker Hub refuses a pull now and then
+        image=node:22-bookworm-slim
+        for wait in 5 20 0; do
+            docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null && break
+            sleep "$wait"
+        done
         # The console keeps its state in /repo/web-nodejs, a fresh tmpfs here
         # as in the local stack. The image is the base of the local stack's
         # (Debian with Node): the server terminal's answers name its first
@@ -38,7 +44,7 @@ case "$cmd" in
             -v "$dir/secrets:/stack/secrets" -v "$dir/logs:/stack/logs" \
             -v "$bin/neodesk-server:/usr/local/bin/neodesk-server:ro" \
             -v "$bin/devseed:/usr/local/bin/devseed:ro" \
-            node:22-bookworm-slim bash /repo/.github/test-stack/instance.sh >/dev/null
+            "$image" bash /repo/.github/test-stack/instance.sh >/dev/null
         echo "ndgo-$name started"
         ;;
     wait)

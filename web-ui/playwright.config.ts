@@ -28,6 +28,11 @@ export default defineConfig({
 	},
 	projects: [
 		{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
-		{ name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } }
+		{
+			name: 'firefox',
+			// CI's pull requests run only the viewer's specs in Firefox (E2E_FIREFOX=viewer), the nightly run all
+			testMatch: process.env.E2E_FIREFOX === 'viewer' ? /[\\/]viewer-[^\\/]*\.spec\.ts$/ : undefined,
+			use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } }
+		}
 	]
 });
