@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "Không bắt buộc. Để trống để dùng phần địa chỉ email trước dấu @.",
     "username_placeholder": "Nhập tên người dùng",
     "username_required": "Nhập tên người dùng.",
-    "weak_password": "Mật khẩu quá yếu"
+    "weak_password": "Mật khẩu quá yếu",
+    "access_now_chosen_open": "Khi chế độ hiển thị thiết bị là Mở, người dùng này còn thấy mọi thiết bị nằm ngoài các thư mục và nhóm thiết bị có danh sách truy cập. Hạn chế giới hạn họ trong những thiết bị đã chọn."
   },
   "ux35": {
     "open_menu": "Mở menu"

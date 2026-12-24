@@ -11645,6 +11645,7 @@
        "access_not_set": "Nicht festgelegt",
        "access_now": "Jetzt: {level}, {source}",
        "access_now_chosen": "Diese Person sieht die Geräte der gewählten Benutzergruppen und Ordner sowie die direkten Geräte.",
+       "access_now_chosen_open": "Bei der Gerätesichtbarkeit Offen sieht diese Person auch alle Geräte, die in keinem Ordner und keiner Gerätegruppe mit Zugriffsliste sind. Eingeschränkt begrenzt sie auf die gewählten Geräte.",
        "access_now_none_open": "Nichts gewählt: Diese Person sieht alle Geräte, weil die Gerätesichtbarkeit Offen ist.",
        "access_now_none_restricted": "Nichts gewählt: Diese Person sieht keine Geräte, weil die Gerätesichtbarkeit Eingeschränkt ist.",
        "access_now_role": "Jetzt: {level}, {source}. Grenze der Rolle: {limit}",

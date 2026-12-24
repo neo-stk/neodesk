@@ -12305,7 +12305,8 @@
     "username_optional_hint_empty": "可选。留空则使用电子邮件地址中 @ 之前的部分。",
     "username_placeholder": "请输入用户名",
     "username_required": "请输入用户名。",
-    "weak_password": "密码强度太弱"
+    "weak_password": "密码强度太弱",
+    "access_now_chosen_open": "设备可见性为“开放”时，此用户还能看到所有不在带访问列表的文件夹或设备组中的设备。“受限”则只让其看到所选设备。"
   },
   "ux35": {
     "open_menu": "打开菜单"

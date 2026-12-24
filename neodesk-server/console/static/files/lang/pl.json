@@ -12433,7 +12433,8 @@
     "username_optional_hint_empty": "Opcjonalne. Zostaw puste, aby użyć części adresu e-mail przed @.",
     "username_placeholder": "Wprowadź nazwę użytkownika",
     "username_required": "Wpisz nazwę użytkownika.",
-    "weak_password": "Hasło jest zbyt słabe"
+    "weak_password": "Hasło jest zbyt słabe",
+    "access_now_chosen_open": "Przy widoczności urządzeń Otwarty ten użytkownik widzi też wszystkie urządzenia spoza folderów i grup urządzeń z listą dostępu. Ograniczony zawęża widok do wybranych urządzeń."
   },
   "ux35": {
     "open_menu": "Otwórz menu"

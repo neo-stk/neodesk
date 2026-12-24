@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "Nem kötelező. Hagyja üresen, ha az e-mail-cím @ előtti részét szeretné használni.",
     "username_placeholder": "Adja meg a felhasználónevet",
     "username_required": "Adjon meg egy felhasználónevet.",
-    "weak_password": "A jelszó túl gyenge"
+    "weak_password": "A jelszó túl gyenge",
+    "access_now_chosen_open": "Nyitott eszközláthatóság mellett ez a felhasználó minden olyan eszközt is lát, amely nincs hozzáférési listával rendelkező mappában vagy eszközcsoportban. A Korlátozott beállítás a kiválasztott eszközökre szűkíti."
   },
   "ux35": {
     "open_menu": "Menü megnyitása"

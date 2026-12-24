@@ -12305,7 +12305,8 @@
     "username_optional_hint_empty": "Optioneel. Leeg laten om het deel van het e-mailadres vóór de @ te gebruiken.",
     "username_placeholder": "Voer gebruikersnaam in",
     "username_required": "Voer een gebruikersnaam in.",
-    "weak_password": "Wachtwoord is te zwak"
+    "weak_password": "Wachtwoord is te zwak",
+    "access_now_chosen_open": "Met de zichtbaarheid van apparaten Open ziet deze gebruiker ook alle apparaten buiten mappen en apparaatgroepen met een toegangslijst. Beperkt houdt de gebruiker bij de gekozen apparaten."
   },
   "ux35": {
     "open_menu": "Menu openen"

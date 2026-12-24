@@ -12305,7 +12305,8 @@
     "username_optional_hint_empty": "Optional. Leer lassen, um den Teil der E-Mail-Adresse vor dem @ zu verwenden.",
     "username_placeholder": "Benutzername eingeben",
     "username_required": "Gib einen Benutzernamen ein.",
-    "weak_password": "Passwort ist zu schwach"
+    "weak_password": "Passwort ist zu schwach",
+    "access_now_chosen_open": "Bei der Gerätesichtbarkeit Offen sieht diese Person auch alle Geräte, die in keinem Ordner und keiner Gerätegruppe mit Zugriffsliste sind. Eingeschränkt begrenzt sie auf die gewählten Geräte."
   },
   "ux35": {
     "open_menu": "Menü öffnen"

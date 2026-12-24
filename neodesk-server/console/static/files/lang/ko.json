@@ -12305,7 +12305,8 @@
     "username_optional_hint_empty": "선택 사항입니다. 비워 두면 이메일 주소에서 @ 앞부분을 사용합니다.",
     "username_placeholder": "사용자 이름을 입력하세요",
     "username_required": "사용자 이름을 입력하세요.",
-    "weak_password": "비밀번호가 너무 취약합니다."
+    "weak_password": "비밀번호가 너무 취약합니다.",
+    "access_now_chosen_open": "장치 공개 범위가 공개이면 이 사용자는 액세스 목록이 있는 폴더나 장치 그룹에 속하지 않은 모든 장치도 봅니다. 제한으로 설정하면 선택한 장치만 봅니다."
   },
   "ux35": {
     "open_menu": "메뉴 열기"

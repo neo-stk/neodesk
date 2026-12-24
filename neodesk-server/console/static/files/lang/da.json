@@ -12311,7 +12311,8 @@
     "username_optional_hint_empty": "Valgfrit. Lad feltet være tomt for at bruge delen af e-mailadressen før @.",
     "username_placeholder": "Indtast brugernavn",
     "username_required": "Angiv et brugernavn.",
-    "weak_password": "Adgangskoden er for svag"
+    "weak_password": "Adgangskoden er for svag",
+    "access_now_chosen_open": "Med enhedssynligheden Åben ser denne bruger også alle enheder uden for mapper og enhedsgrupper med en adgangsliste. Begrænset holder brugeren til de valgte enheder."
   },
   "ux35": {
     "open_menu": "Åbn menu"

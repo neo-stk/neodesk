@@ -12309,7 +12309,8 @@
     "username_optional_hint_empty": "Facultatif. Laissez vide pour utiliser la partie de l'adresse e-mail avant le @.",
     "username_placeholder": "Entrez le nom d'utilisateur",
     "username_required": "Saisissez un nom d'utilisateur.",
-    "weak_password": "Le mot de passe est trop faible"
+    "weak_password": "Le mot de passe est trop faible",
+    "access_now_chosen_open": "Avec la visibilité des appareils Ouvert, cet utilisateur voit aussi tous les appareils hors des dossiers et groupes d'appareils qui ont une liste d'accès. Restreint le limite aux appareils choisis."
   },
   "ux35": {
     "open_menu": "Ouvrir le menu"

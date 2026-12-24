@@ -248,10 +248,16 @@
 	/** What this account sees now with the choices in the sheet */
 	const accessNow = $derived(
 		chosen
-			? tf(
-					'users.access_now_chosen',
-					'This user sees the devices of the chosen user groups and folders, and the direct devices.'
-				)
+			? scope === 'restricted'
+				? tf(
+						'users.access_now_chosen',
+						'This user sees the devices of the chosen user groups and folders, and the direct devices.'
+					)
+				: // Open, and for an account that can't read the setting: the choice only adds devices
+					tf(
+						'users.access_now_chosen_open',
+						'With device visibility Open, this user also sees every device outside folders and device groups with an access list. Restricted limits them to the chosen devices.'
+					)
 			: scope === 'restricted'
 				? tf(
 						'users.access_now_none_restricted',

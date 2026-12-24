@@ -12305,7 +12305,8 @@
     "username_optional_hint_empty": "Opcional. Deixe vazio para usar a parte do endereço de e-mail antes do @.",
     "username_placeholder": "Insira o nome de utilizador",
     "username_required": "Introduza um nome de utilizador.",
-    "weak_password": "A palavra-passe é demasiado fraca"
+    "weak_password": "A palavra-passe é demasiado fraca",
+    "access_now_chosen_open": "Com a visibilidade de dispositivos Aberto, este utilizador vê também todos os dispositivos fora de pastas e grupos de dispositivos com lista de acesso. Restrito limita-o aos dispositivos escolhidos."
   },
   "ux35": {
     "open_menu": "Abrir menu"
