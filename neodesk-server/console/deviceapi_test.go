@@ -236,3 +236,57 @@ func TestDeviceCallsTrustOnlyTheServersProxies(t *testing.T) {
 		t.Errorf("the API saw the client at %q, want the socket's address", remote.Load())
 	}
 }
+
+// TestSealedCallsAreLimitedBeforeTheyAreOpened: checking a sealed request's
+// signature costs work, so the console's port counts requests and bounds their
+// size before it, whether they turn out right or not.
+func TestSealedCallsAreLimitedBeforeTheyAreOpened(t *testing.T) {
+	checked, read := 0, 0
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				checked++
+				body, err := io.ReadAll(r.Body)
+				if read = len(body); err != nil {
+					rw.WriteHeader(http.StatusRequestEntityTooLarge)
+					return
+				}
+				rw.WriteHeader(http.StatusUnauthorized)
+			})
+		}
+	}})
+	sealed := []string{"Content-Type", "application/json", "X-NeoDesk-Envelope", "1"}
+	send := func(size int) int {
+		return w.agent().do(http.MethodPost, "/api/peers", strings.Repeat("x", size), sealed...).status
+	}
+	// docs/hybrid-encryption.md, Sizes
+	if got := send(5462); got != http.StatusUnauthorized || read != 5462 {
+		t.Errorf("a request of 5462 bytes: %d, %d read", got, read)
+	}
+	if got := send(5463); got != http.StatusRequestEntityTooLarge || read > 5462 {
+		t.Errorf("a longer one: %d, %d read", got, read)
+	}
+	last := 0
+	for range 650 {
+		last = send(1)
+	}
+	if last != http.StatusTooManyRequests || checked != 600 {
+		t.Errorf("652 requests of one address: %d checked, the last answer %d; want 600 and 429", checked, last)
+	}
+}
+
+// TestSealedReadsCountAsTheirSenders: the general limit of an address, 100 a
+// minute, doesn't end the reads of the signed-in people behind it, sealed or
+// not.
+func TestSealedReadsCountAsTheirSenders(t *testing.T) {
+	w := goOnly(t, setup{options: func(o *Options) {
+		o.Sealed = func(next http.Handler) http.Handler { return next }
+	}})
+	a := w.agent()
+	a.signIn("admin")
+	for i := 1; i <= 250; i++ {
+		if got := a.do(http.MethodGet, "/api/probe", "", "X-NeoDesk-Envelope", "1"); got.status != http.StatusOK || got.header.Get("RateLimit-Limit") != "600" {
+			t.Fatalf("read %d: %d, limit %s", i, got.status, got.header.Get("RateLimit-Limit"))
+		}
+	}
+}

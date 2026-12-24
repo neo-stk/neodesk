@@ -24,7 +24,10 @@ export interface AlertReading {
 	level?: number;
 	device?: string;
 	description?: string;
-	/** Kind "security": what a built-in alert was about, how many there were, the first of them by name */
+	/**
+	 * Kind "security": what a built-in alert was about, how many there were,
+	 * the first of them by name; of a detection "<what>:<account>"
+	 */
 	about?: string;
 	count?: number;
 	items?: string[];
@@ -34,7 +37,8 @@ export interface AlertReading {
 const SECURITY_RULES: Record<string, string> = {
 	security_new_device: 'new_device',
 	security_join_request: 'join_request',
-	security_failed_signin: 'failed_signin'
+	security_failed_signin: 'failed_signin',
+	security_detection: 'detection'
 };
 
 /** The name of an alert's built-in rule in the reader's language; '' for a rule people made */
@@ -118,7 +122,12 @@ export function readingText(stored: unknown, t: T): string {
 	}
 	if (reading.kind === 'security') {
 		if (!reading.about || !num(reading.count)) return '';
-		const items = reading.items ?? [];
+		let items = reading.items ?? [];
+		if (reading.about === 'detection')
+			items = items.map((it) => {
+				const [what, ...account] = it.split(':');
+				return say(t, `channels.msg.security_${what}`, { subject: account.join(':') });
+			});
 		let list = items.join(', ');
 		if (reading.count > items.length)
 			list += ' ' + say(t, 'security_alerts.more', { count: formatNumber(reading.count - items.length) });

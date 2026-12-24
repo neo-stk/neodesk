@@ -119,9 +119,15 @@ type Options struct {
 	Fields func() *devicefields.Service
 	// Audit writes an entry the server makes on its own (a target switched
 	// off after failures).
-	Audit  func(ctx context.Context, action, details string)
-	Logger Logger
-	Now    func() time.Time
+	Audit func(ctx context.Context, action, details string)
+	// OnSession is told of each remote session's start once, with the
+	// account that opened it ("" when unknown) and its device; OnFleetTask
+	// of each fleet task that starts, with who started it and on how many
+	// devices. nil: nobody is told.
+	OnSession   func(ctx context.Context, username, deviceID string, at time.Time)
+	OnFleetTask func(ctx context.Context, startedBy, taskID, task string, devices int64)
+	Logger      Logger
+	Now         func() time.Time
 	// Workers is how many deliveries run at once (default 4).
 	Workers int
 	// Poll is how often the queue is looked at without a nudge (default 5 s).

@@ -295,6 +295,8 @@
     "custom_role_limit": "En server kan ha högst {count} anpassade roller",
     "custom_roles_not_available": "Anpassade roller är inte tillgängliga",
     "delivery_not_found": "Leveransen hittades inte.",
+    "device_field_forbidden": "Du får inte definiera de här fälten.",
+    "device_field_values_forbidden": "Du får inte ange värden för enhetsfält.",
     "device_id_mismatch": "Enhets-ID stämmer inte",
     "domain_required": "Domän krävs",
     "enabled_must_boolean": "enabled måste vara ett booleskt värde",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "NeoPBX API-token saknar en behörighet som behövs.",
     "neopbx_forbidden_people": "Att slå upp personer kräver också behörighet att se konton.",
     "neopbx_incomplete": "Kopplingen kan bara vara på med en adress och en API-token.",
-    "neopbx_no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din med neodesk neopbx set eller via API:et.",
+    "neopbx_no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din i NeoPBX-inställningarna.",
     "neopbx_number": "Ange ett telefonnummer, till exempel +49 30 23125700.",
     "neopbx_off": "NeoPBX-kopplingen är avstängd.",
     "neopbx_query": "Ange number= i E.164 eller q= med 2 till 100 tecken.",
@@ -521,7 +523,8 @@
     "window_not_running": "Fönstret är inte aktivt",
     "you_cannot_add_one_these_people": "Du kan inte lägga till en av de här personerna",
     "you_cannot_write_person": "Du kan inte skriva till den personen",
-    "wazuh_pack_nothing_waits": "Ingen ändring av innehållspaketet väntar på att laddas i ett kluster."
+    "wazuh_pack_nothing_waits": "Ingen ändring av innehållspaketet väntar på att laddas i ett kluster.",
+    "detection_threshold_range": "{field} är inte ett heltal inom sitt intervall."
   },
   "api_tokens": {
     "access": "Åtkomst",
@@ -1340,7 +1343,8 @@
     "value_too_late": "frågade för sent",
     "value_via_console": "webbkonsolen",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisationsroll ändrad"
+    "action_org_member_role_changed": "Organisationsroll ändrad",
+    "action_security_detections_changed": "Tröskelvärden för ovanlig aktivitet ändrade"
   },
   "auditforward": {
     "action_failed": "Det gick inte: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Testar…",
     "tls_server_name": "Certifikatnamn",
     "tls_server_name_hint": "Namnet som mottagarens certifikat måste ha. Tomt: värden.",
-    "udp_note": "Med UDP går det inte att veta om ett meddelande kom fram."
+    "udp_note": "Med UDP går det inte att veta om ett meddelande kom fram.",
+    "detections_title": "Ovanlig aktivitet",
+    "detections_note": "NeoDesk meddelar administratörerna och integrationerna när något av detta händer. 0 stänger av det.",
+    "detections_role": "Ett konto använder en nyss höjd roll inom",
+    "detections_sweep": "Ett konto öppnar sessioner till",
+    "detections_sweep_minutes": "Minuter som enheterna räknas under",
+    "detections_fleet": "Ett kontos första uppgift går till minst",
+    "detections_chain": "Kontrollera granskningsloggens hashkedja varje dag",
+    "unit_minutes": "minuter",
+    "unit_devices": "enheter",
+    "unit_devices_within": "enheter inom"
   },
   "auth": {
     "account_disabled": "Det här kontot är inaktiverat. Kontakta en administratör.",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Nytt ärende nr {id}: {subject}",
       "unknown_device": "En okänd enhet",
       "workflow_alert": "Larm från arbetsflöde: {subject}",
-      "workflow_message": "Meddelande från arbetsflödet {subject}"
+      "workflow_message": "Meddelande från arbetsflödet {subject}",
+      "security_audit_chain_broken": "Granskningsloggens hashkedja är bruten",
+      "security_raised_role_used": "{subject} använde en nyss höjd roll",
+      "security_session_sweep": "{subject} öppnade sessioner till många enheter",
+      "security_first_fleet_task": "Den första uppgiften från {subject} gick till många enheter"
     },
     "notify": {
       "chat_hint": "Varje markerad kanal får ett meddelande när någon har väntat de inställda minuterna på svar, samtidigt som e-posten.",
@@ -4464,7 +4482,7 @@
     "strategy_assign_saved": "Sparat var regeln gäller",
     "strategy_assign_title": "Tillämpa regeln {name} på",
     "strategy_assign_users": "Användare",
-    "strategy_audit_file_hint": "Filnamn i överföringar är personuppgifter. macOS-enheter och Linux-enheter utom NeoDesk Headless får ännu inte de två inställningarna för granskningsfilen.",
+    "strategy_audit_file_hint": "Filnamn i överföringar är personuppgifter.",
     "strategy_audit_file_names_forbidden": "Bara personer med behörigheten ”Ändra serverinställningar” kan ändra ”Filnamn i enhetens granskningsfil”.",
     "strategy_audit_file_names_needs": "Bara personer med behörigheten ”Ändra serverinställningar” kan ändra ”Filnamn i enhetens granskningsfil”: den avgör vilka personuppgifter enheterna skriver.",
     "strategy_col_assigned": "Tillämpad på",
@@ -5910,7 +5928,10 @@
       "turn_off": "Länken nedan stänger av alla larmmejl till den här adressen, även de här säkerhetslarmen.",
       "turn_off_nolink": "Alla administratörskonton med en e-postadress får de här mejlen.",
       "why_admin": "Du får det här mejlet eftersom du är administratör för {server}.",
-      "why_alert": "Du får det här mejlet eftersom det här är larmadressen i e-postinställningarna."
+      "why_alert": "Du får det här mejlet eftersom det här är larmadressen i e-postinställningarna.",
+      "detections_heading": "Ovanlig aktivitet",
+      "detections_subject": "Ovanlig aktivitet på {server}",
+      "detections_lead": "Om du inte vet varför det hände, fråga personen bakom kontot och titta i granskningsloggen."
     },
     "support": {
       "button": "Starta supportsessionen",
@@ -6397,9 +6418,13 @@
     "users": "Personer"
   },
   "neopbx": {
+    "account_unknown": "Konto {id}",
     "address": "Adress",
     "address_hint": "Adressen till NeoPBX-konsolen, till exempel https://pbx.example.com.",
     "address_invalid": "Ange en adress som börjar med https:// eller http://.",
+    "call": "Ring",
+    "call_number": "Ring {number}",
+    "call_started": "Din telefon ringer. Svara för att ringa {number}.",
     "change": "Ändra",
     "change_title": "Ändra NeoPBX-kopplingen",
     "connect": "Anslut",
@@ -6408,10 +6433,14 @@
     "dismiss": "Dölj det här samtalet",
     "enabled": "Kopplingen är på",
     "enabled_hint": "Av behåller inställningarna; ingen ringer via NeoPBX eller ser inkommande samtal.",
+    "extension_add": "Lägg till ett konto",
+    "extension_invalid": "En anknytning har 1 till 15 siffror.",
+    "extension_of": "Anknytning för {name}",
+    "extensions": "Anknytningar",
     "failure": {
       "bad_answer": "Svaret från NeoPBX kunde inte läsas.",
       "forbidden": "NeoPBX API-token saknar en behörighet som behövs.",
-      "no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din med neodesk neopbx set eller via API:et.",
+      "no_extension": "NeoPBX har ingen anknytning för ditt konto. Be en administratör ställa in din i NeoPBX-inställningarna.",
       "off": "NeoPBX-kopplingen är avstängd.",
       "refused": "NeoPBX avvisade samtalet. Kontrollera numret.",
       "server_failed": "NeoPBX misslyckades. Försök igen senare.",
@@ -6431,7 +6460,7 @@
     "online": "Online",
     "saved": "NeoPBX-kopplingen sparades.",
     "section_description": "Ett NeoPBX-telefonsystem frågar den här konsolen vem som ringer och visar personens datorer; personer här ringer via NeoPBX och ser vem som ringer dem.",
-    "sheet_description": "Skapa en API-token i NeoPBX med extension.view, account.view, call.view och call.control. Uppslagsleverantören NeoDesk i NeoPBX behöver en token från den här konsolen som endast kan läsa, med device.view och user.view.",
+    "sheet_description": "Skapa en API-token i NeoPBX med extension.view, account.view, call.view, device.view, queue.view och call.control. Uppslagsleverantören NeoDesk i NeoPBX behöver en token från den här konsolen som endast kan läsa, med device.view och user.view.",
     "state": "Status",
     "test": "Testa",
     "test_ok": "NeoPBX svarade på {ms} ms och godtar token.",
@@ -9018,7 +9047,9 @@
     "more": "och {count} till",
     "rule_failed_signin": "Upprepade misslyckade inloggningar",
     "rule_join_request": "Anslutningsförfrågningar",
-    "rule_new_device": "Nya enheter"
+    "rule_new_device": "Nya enheter",
+    "rule_detection": "Ovanlig aktivitet",
+    "message_detection": "Ovanlig aktivitet ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Alla händelser",
@@ -12113,6 +12144,7 @@
     "password_reset_success": "Lösenordsåterställning lyckades",
     "password_too_short": "Lösenordet måste vara minst 8 tecken",
     "password_weak_hint": "För svagt för att sparas. Använd minst 8 tecken och blanda stora och små bokstäver, siffror och symboler.",
+    "phone": "Telefon",
     "pro_strategy_hint": "Valfritt. Tillämpar RustDesk Pro-klientinställningar på den här användaren. Rollen ändras inte.",
     "pro_strategy_label": "RustDesk Pro-strategi",
     "pro_strategy_none": "Ingen",
@@ -12499,7 +12531,7 @@
     "all": "Alla",
     "api_change_title": "Ändra Wazuh-API:ets adress?",
     "audit_file": "Granskningsfil på enheter med en agent som NeoDesk hanterar",
-    "audit_file_help": "NeoDesk skriver på de här enheterna sina egna händelser till en fil som agenten läser, om inte en åtkomstregel stänger av det. macOS-enheter och Linux-enheter utom NeoDesk Headless får det inte ännu.",
+    "audit_file_help": "NeoDesk skriver på de här enheterna sina egna händelser till en fil som agenten läser, om inte en åtkomstregel stänger av det.",
     "batch_confirm": "{count} kopplingar bekräftade",
     "batch_confirm_one": "{count} koppling bekräftad",
     "batch_reject": "{count} förslag avvisade",
@@ -13278,6 +13310,10 @@
     "test_title": "Test av {name}",
     "title": "Webhooks",
     "url": "Adress",
-    "url_hint": "Dit händelserna skickas, till exempel https://hooks.example.com/neodesk. Adresser i ditt nätverk fungerar; loopback- och molnmetadataadresser nekas."
+    "url_hint": "Dit händelserna skickas, till exempel https://hooks.example.com/neodesk. Adresser i ditt nätverk fungerar; loopback- och molnmetadataadresser nekas.",
+    "event_security_raised_role_used": "Nyss höjd roll använd",
+    "event_security_session_sweep": "Sessioner till många enheter på kort tid",
+    "event_security_first_fleet_task": "Första uppgiften på många enheter",
+    "event_security_audit_chain_broken": "Granskningsloggens hashkedja är bruten"
   }
 }

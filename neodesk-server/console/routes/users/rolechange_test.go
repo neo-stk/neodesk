@@ -1,6 +1,8 @@
 package users_test
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -18,6 +20,11 @@ func TestUserSheetChangesSayWhatChanged(t *testing.T) {
 	admin := w.As("admin")
 	id := makeAccount(t, w, admin, "dora", "dora@example.test")
 	adminID := "1"
+
+	var told []string
+	w.Server.Deps().RoleChanged = func(_ context.Context, userID int64, name, from, to string) {
+		told = append(told, fmt.Sprintf("%d %s %s-%s", userID, name, from, to))
+	}
 
 	if got := admin.Do("PATCH", "/api/users/"+id, `{"role":"operator","password":"New-Pass-1234!"}`); got.Status != http.StatusOK {
 		t.Fatalf("patch: %d %s", got.Status, got.Body)
@@ -41,6 +48,37 @@ func TestUserSheetChangesSayWhatChanged(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("audit about the account:\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if want := id + " dora viewer-operator\n" + id + " dora2 operator-viewer"; strings.Join(told, "\n") != want {
+		t.Errorf("the detections were told %q, want %q", told, want)
+	}
+}
+
+// TestTheDetectionsHearOfARole: a role given to several accounts tells the
+// detections too, and a change made through a guarded route which
+// permissions it asked for; reading tells nothing.
+func TestTheDetectionsHearOfARole(t *testing.T) {
+	w, _ := mailWorld(t, true)
+	admin := w.As("admin")
+	id := makeAccount(t, w, admin, "dora", "dora@example.test")
+	var told, used []string
+	w.Server.Deps().RoleChanged = func(_ context.Context, userID int64, name, from, to string) {
+		told = append(told, fmt.Sprintf("%d %s %s-%s", userID, name, from, to))
+	}
+	w.Server.Deps().PermissionUsed = func(_ context.Context, userID int64, permissions []string) {
+		used = append(used, fmt.Sprintf("%d %s", userID, strings.Join(permissions, " or ")))
+	}
+	if got := admin.Do("GET", "/api/users", ""); got.Status != http.StatusOK || len(used) > 0 {
+		t.Fatalf("list: %d, used %v", got.Status, used)
+	}
+	if got := admin.Do("POST", "/api/users/bulk/role", `{"ids":[`+id+`],"role":"operator"}`); got.Status != http.StatusOK {
+		t.Fatalf("bulk role: %d %s", got.Status, got.Body)
+	}
+	if want := id + " dora viewer-operator"; strings.Join(told, "\n") != want {
+		t.Errorf("told %q, want %q", told, want)
+	}
+	if strings.Join(used, "\n") != "1 user.edit" {
+		t.Errorf("used %q", used)
 	}
 }
 

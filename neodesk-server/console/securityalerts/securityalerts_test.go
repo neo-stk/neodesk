@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
@@ -627,4 +628,34 @@ func TestGaps(t *testing.T) {
 			t.Errorf("gapAfter(%d) = %v, want %v", n, got, want[int64(n)])
 		}
 	}
+}
+
+// TestDetectionsReachTheAdmins: what NeoDesk detected itself comes as a
+// digest that names it and the account, and as an alert.
+func TestDetectionsReachTheAdmins(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		prepare(t, db)
+		c := &clock{t: start}
+		m := &fakeMail{ready: true}
+		s := newService(db, c, m, nil, nil)
+		for _, sec := range []integrations.Security{
+			{Type: integrations.SecuritySessionSweep, Key: "k1", UserID: 7, Username: "olga", At: start},
+			{Type: integrations.SecurityAuditChainBroken, Key: "k2", At: start},
+		} {
+			if err := s.Note(context.Background(), KindDetection, DetectionItem(sec)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sweepUntil(s, c, start.Add(10*time.Minute))
+		got := m.to("root@example.com")
+		if len(got) != 1 || got[0].Subject != "Unusual activity on Acme Remote" || len(got[0].Facts) != 2 ||
+			got[0].Facts[0] != (brandmail.Fact{Label: "Sessions to many devices in a short time", Value: "olga opened sessions to many devices"}) ||
+			got[0].Facts[1].Value != "The audit log's hash chain is broken" {
+			t.Fatalf("mails %+v", got)
+		}
+		if msgs := alertMessages(t, db, "security_detection"); len(msgs) != 1 ||
+			msgs[0] != "Unusual activity (2): olga opened sessions to many devices, The audit log's hash chain is broken" {
+			t.Errorf("alerts %q", msgs)
+		}
+	})
 }

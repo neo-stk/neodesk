@@ -303,7 +303,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		org = strings.TrimSpace(*in.OrgID)
 	}
 	if !v.Manages(org) {
-		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.device_field_forbidden", nil), "device_field_forbidden")
 		return
 	}
 	if org != "" && !h.orgExists(r.Context(), org) {
@@ -345,7 +345,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !v.Manages(f.OrgID) {
-		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.device_field_forbidden", nil), "device_field_forbidden")
 		return
 	}
 	in, err := readField(r)
@@ -421,7 +421,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !v.Manages(f.OrgID) {
-		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.device_field_forbidden", nil), "device_field_forbidden")
 		return
 	}
 	// A field an integration keeps is refused before its values are
@@ -468,7 +468,7 @@ func (h *handlers) reorder(w http.ResponseWriter, r *http.Request) {
 	}
 	b.OrgID = strings.TrimSpace(b.OrgID)
 	if !v.Manages(b.OrgID) {
-		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil), "device_field_forbidden")
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.device_field_forbidden", nil), "device_field_forbidden")
 		return
 	}
 	if err := h.fields.Reorder(r.Context(), b.OrgID, b.IDs); err != nil {

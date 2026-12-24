@@ -49,12 +49,18 @@ func TestStoredReadingsComeBackInTheReadersWords(t *testing.T) {
 // list leaves out (#985).
 func TestAStoredSecurityReadingComesBackInTheReadersWords(t *testing.T) {
 	de := fakeSay(map[string]string{
-		"security_alerts.message_new_device": "Neue Geräte ({count}): {list}",
-		"security_alerts.more":               "und {count} weitere",
+		"security_alerts.message_new_device":  "Neue Geräte ({count}): {list}",
+		"security_alerts.more":                "und {count} weitere",
+		"security_alerts.message_detection":   "Ungewöhnlich ({count}): {list}",
+		"channels.msg.security_session_sweep": "{subject} hat viele Sitzungen geöffnet",
 	})
 	reader := humanize.ForAccount(humanize.Account{Language: "de", Zone: time.UTC})
 	stored := SecurityReading{About: "new_device", Count: 3, Items: []string{"PC-07 (123456789)", "987654321"}}.Store()
 	if got, ok := TextOf(stored, de, reader); !ok || got != "Neue Geräte (3): PC-07 (123456789), 987654321 und 1 weitere" {
+		t.Errorf("%s: %q %v", stored, got, ok)
+	}
+	stored = SecurityReading{About: AboutDetection, Count: 1, Items: []string{Detection("session_sweep", "olga")}}.Store()
+	if got, ok := TextOf(stored, de, reader); !ok || got != "Ungewöhnlich (1): olga hat viele Sitzungen geöffnet" {
 		t.Errorf("%s: %q %v", stored, got, ok)
 	}
 	if got, ok := TextOf(SecurityReading{About: "failed_signin", Count: 1, Items: []string{"a"}}.Store(), de, reader); ok {

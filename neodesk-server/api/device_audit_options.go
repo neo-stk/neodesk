@@ -25,10 +25,8 @@ const (
 //   - nd-audit-file Y when no rule sets it and NeoDesk registered the
 //     device's Wazuh agent through a connection whose switch "write the
 //     device audit file" is on (WazuhAuditFileWanted);
-//   - nothing on macOS, and nothing on Linux but for NeoDesk Headless:
-//     the file was never written there on a real system (#925), so the
-//     server holds both options back until it was. A device whose system
-//     the server doesn't know yet is held back too.
+//   - nothing while the server doesn't know the device's system yet, or
+//     when it is one whose app has no such file (Android, iOS).
 //
 // The options go out with the update policy's options, which reach the
 // Companion as well: it writes the file like NeoDesk Desktop.
@@ -55,17 +53,8 @@ func (s *Server) deviceAuditOptions(deviceID string, peer *db.Peer, strategy map
 }
 
 // auditFileHeldBack reports whether the server holds the audit file
-// options back from a device: macOS, Linux but for NeoDesk Headless, and
-// a system it doesn't know (#925).
+// options back from a device: the app writes the file on Windows, macOS and
+// Linux.
 func auditFileHeldBack(peer *db.Peer) bool {
-	if peer == nil {
-		return true
-	}
-	switch osFamily(peer) {
-	case "windows":
-		return false
-	case "linux":
-		return peer.DeviceType != headlessSKU
-	}
-	return true
+	return peer == nil || osFamily(peer) == ""
 }

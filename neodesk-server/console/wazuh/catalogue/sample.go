@@ -251,7 +251,7 @@ func eventSample(r Row, nd, ev, org, device map[string]any, deviceLink string, a
 	case "fleet.task_started":
 		ev["subject"] = "Disk check"
 		nd["org"], nd["link"] = org, "https://desk.example.com/fleet"
-		nd["actor"] = map[string]any{"name": "olga", "kind": "account"}
+		nd["actor"] = map[string]any{"id": "12", "name": "olga", "kind": "account"}
 		nd["task"] = map[string]any{"id": "7", "kind": "script", "name": "Disk check", "batch": "2",
 			"script_sha256": strings.Repeat("ef", 32), "device_count": 12, "skipped_count": 1}
 	case "fleet.run_finished":
@@ -300,6 +300,24 @@ func eventSample(r Row, nd, ev, org, device map[string]any, deviceLink string, a
 		ev["subject"] = "pc-02"
 		nd["link"] = "https://desk.example.com/security-audit"
 		nd["security"] = map[string]any{"claimed_id": "123456790", "waiting_s": 3720}
+	case "security.raised_role_used":
+		ev["reason"], ev["subject"] = "server.config", "olga"
+		nd["actor"] = map[string]any{"id": "12", "name": "olga", "kind": "account"}
+		nd["link"] = "https://desk.example.com/security-audit"
+	case "security.session_sweep":
+		ev["reason"], ev["subject"] = "many_devices", "olga"
+		nd["actor"] = map[string]any{"id": "12", "name": "olga", "kind": "account"}
+		nd["security"] = map[string]any{"count": 20}
+		nd["link"] = "https://desk.example.com/security-audit"
+	case "security.first_fleet_task":
+		ev["reason"], ev["subject"] = "first_task", "olga"
+		nd["actor"] = map[string]any{"id": "12", "name": "olga", "kind": "account"}
+		nd["task"] = map[string]any{"id": "7", "name": "Disk check", "device_count": 40}
+		nd["link"] = "https://desk.example.com/fleet"
+	case "security.audit_chain_broken":
+		ev["reason"], ev["subject"] = "changed", "changed"
+		nd["audit"] = map[string]any{"seq": 4711}
+		nd["link"] = "https://desk.example.com/security-audit"
 	case "quick_support.feedback":
 		ev["subject"] = "Olga Operator"
 		nd["session"] = map[string]any{"id": "qs-0193a5b0", "from_name": "Olga Operator", "rating": "5"}

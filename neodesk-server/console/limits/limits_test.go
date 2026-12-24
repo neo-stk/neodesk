@@ -85,6 +85,8 @@ func TestEveryLimiterHasItsOwnAnswer(t *testing.T) {
 	want := map[string]string{
 		"apiLimiter":             "Too many requests. Please try again later.",
 		"sessionReadLimiter":     "Too many requests. Please slow down.",
+		"telemetryKeyLimiter":    "Too many requests. Please try again later.",
+		"sealedLimiter":          "Too many requests. Please try again later.",
 		"widgetLimiter":          "Too many widget requests. Please slow down.",
 		"panelReadLimiter":       "Too many panel read requests. Please slow down.",
 		"panelPreferenceLimiter": "Too many layout save requests. Please slow down.",
@@ -112,6 +114,8 @@ func TestEveryLimiterHasItsOwnAnswer(t *testing.T) {
 				r.Header.Set("X-User", "7")
 			case set.PanelRead:
 				r = request("GET", "/x", "203.0.113.1")
+			case set.TelemetryKey:
+				r = request("GET", telemetryKeyPath, "203.0.113.1")
 			}
 			return r
 		}
@@ -333,7 +337,7 @@ func TestSetFromEnvironment(t *testing.T) {
 		"apiLimiter": {time.Minute, 100}, "sessionReadLimiter": {time.Minute, 600}, "widgetLimiter": {time.Minute, 600}, "panelReadLimiter": {time.Minute, 600},
 		"panelPreferenceLimiter": {time.Minute, 30}, "rdClientPageLimiter": {time.Minute, 120}, "loginLimiter": {time.Minute, 5}, "totpVerifyLimiter": {time.Minute, 5},
 		"passwordChangeLimiter": {5 * time.Minute, 3}, "uploadLimiter": {time.Minute, 30}, "fileAccessLimiter": {time.Minute, 120},
-		"registerLimiter": {time.Minute, 20}, "invitationLimiter": {15 * time.Minute, 20},
+		"registerLimiter": {time.Minute, 20}, "invitationLimiter": {15 * time.Minute, 20}, "telemetryKeyLimiter": {time.Minute, 600}, "sealedLimiter": {time.Minute, 600},
 	}
 	for _, l := range set.All() {
 		if want := defaults[l.Name()]; l.Window() != want.window || l.Max() != want.max {
@@ -343,11 +347,11 @@ func TestSetFromEnvironment(t *testing.T) {
 	set = newSet(&clock{}, map[string]string{"RATE_LIMIT_WINDOW_MS": "2000", "RATE_LIMIT_MAX": "11", "LOGIN_RATE_LIMIT_MAX": "12", "PANEL_READ_RATE_LIMIT_MAX": "13",
 		"WIDGET_RATE_LIMIT_MAX": "14", "PANEL_PREFERENCE_RATE_LIMIT_MAX": "15", "RDCLIENT_PAGE_RATE_LIMIT_MAX": "16", "UPLOAD_RATE_LIMIT_MAX": "17", "FILE_ACCESS_RATE_LIMIT_MAX": "18", "ND_REGISTER_RATE_LIMIT_MAX": "19"})
 	custom := map[string]row{
-		// RATE_LIMIT_WINDOW_MS is the window of five limiters; the others keep theirs
+		// RATE_LIMIT_WINDOW_MS is the window of seven limiters; the others keep theirs
 		"apiLimiter": {2 * time.Second, 11}, "sessionReadLimiter": {2 * time.Second, 13}, "widgetLimiter": {time.Minute, 14}, "panelReadLimiter": {2 * time.Second, 13},
 		"panelPreferenceLimiter": {time.Minute, 15}, "rdClientPageLimiter": {time.Minute, 16}, "loginLimiter": {2 * time.Second, 12}, "totpVerifyLimiter": {2 * time.Second, 12},
 		"passwordChangeLimiter": {5 * time.Minute, 3}, "uploadLimiter": {time.Minute, 17}, "fileAccessLimiter": {time.Minute, 18},
-		"registerLimiter": {time.Minute, 19}, "invitationLimiter": {15 * time.Minute, 20},
+		"registerLimiter": {time.Minute, 19}, "invitationLimiter": {15 * time.Minute, 20}, "telemetryKeyLimiter": {2 * time.Second, 600}, "sealedLimiter": {2 * time.Second, 600},
 	}
 	for _, l := range set.All() {
 		if want := custom[l.Name()]; l.Window() != want.window || l.Max() != want.max {
@@ -586,6 +590,8 @@ func TestAppLevelMounts(t *testing.T) {
 		{"GET", "/api//devices", "", "apiLimiter"},
 		{"GET", "/API/devices", "", "widgetLimiter apiLimiter"},
 		{"GET", "/api/logs/recent", "", "apiLimiter"},
+		{"GET", "/api/telemetry/key", "", "telemetryKeyLimiter"},
+		{"POST", "/api/telemetry/key", "", "apiLimiter"},
 		{"POST", "/api/auth/login", "", "apiLimiter"},
 	}
 	for _, tc := range cases {

@@ -295,6 +295,8 @@
     "custom_role_limit": "Palvelimella voi olla enintään {count} mukautettua roolia",
     "custom_roles_not_available": "Mukautetut roolit eivät ole käytettävissä",
     "delivery_not_found": "Toimitusta ei löytynyt.",
+    "device_field_forbidden": "Et voi määritellä näitä kenttiä.",
+    "device_field_values_forbidden": "Et voi asettaa laitekenttien arvoja.",
     "device_id_mismatch": "Laitteen ID ei täsmää",
     "domain_required": "Verkkotunnus vaaditaan",
     "enabled_must_boolean": "enabled-arvon on oltava totuusarvo",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "NeoPBX:n API-tunnukselta puuttuu tarvittava oikeus.",
     "neopbx_forbidden_people": "Henkilöiden haku vaatii myös oikeuden nähdä tilit.",
     "neopbx_incomplete": "Yhteys voi olla päällä vain osoitteen ja API-tunnuksen kanssa.",
-    "neopbx_no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se komennolla neodesk neopbx set tai API:n kautta.",
+    "neopbx_no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se NeoPBX-asetuksissa.",
     "neopbx_number": "Anna puhelinnumero, esimerkiksi +49 30 23125700.",
     "neopbx_off": "NeoPBX-yhteys on pois päältä.",
     "neopbx_query": "Anna number= E.164-muodossa tai q=, jossa on 2–100 merkkiä.",
@@ -521,7 +523,8 @@
     "window_not_running": "Ikkuna ei ole käynnissä",
     "you_cannot_add_one_these_people": "Et voi lisätä yhtä näistä henkilöistä",
     "you_cannot_write_person": "Et voi kirjoittaa tälle henkilölle",
-    "wazuh_pack_nothing_waits": "Mikään sisältöpaketin muutos ei odota lataamista klusterissa."
+    "wazuh_pack_nothing_waits": "Mikään sisältöpaketin muutos ei odota lataamista klusterissa.",
+    "detection_threshold_range": "{field} ei ole sallitulla välillä oleva kokonaisluku."
   },
   "api_tokens": {
     "access": "Käyttö",
@@ -1340,7 +1343,8 @@
     "value_too_late": "kysytty liian myöhään",
     "value_via_console": "verkkokonsoli",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "Organisaatiorooli vaihdettu"
+    "action_org_member_role_changed": "Organisaatiorooli vaihdettu",
+    "action_security_detections_changed": "Epätavallisen toiminnan raja-arvot muutettu"
   },
   "auditforward": {
     "action_failed": "Toiminto epäonnistui: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "Testataan…",
     "tls_server_name": "Varmenteen nimi",
     "tls_server_name_hint": "Nimi, joka vastaanottajan varmenteessa on oltava. Jos tyhjä: isäntä.",
-    "udp_note": "UDP ei kerro, tuliko viesti perille."
+    "udp_note": "UDP ei kerro, tuliko viesti perille.",
+    "detections_title": "Epätavallinen toiminta",
+    "detections_note": "NeoDesk kertoo ylläpitäjille ja integraatioille, kun jokin näistä tapahtuu. 0 poistaa sen käytöstä.",
+    "detections_role": "Tili käyttää juuri korotettua roolia ajassa",
+    "detections_sweep": "Tili avaa istuntoja näin moneen laitteeseen",
+    "detections_sweep_minutes": "Minuutit, joiden ajalta laitteet lasketaan",
+    "detections_fleet": "Tilin ensimmäinen tehtävä menee vähintään näin moneen laitteeseen",
+    "detections_chain": "Tarkista tarkastuslokin tiivisteketju joka päivä",
+    "unit_minutes": "minuuttia",
+    "unit_devices": "laitetta",
+    "unit_devices_within": "laitetta ajassa"
   },
   "auth": {
     "account_disabled": "Tämä tili on poistettu käytöstä. Ota yhteyttä ylläpitäjään.",
@@ -2302,7 +2316,11 @@
       "ticket_created": "Uusi tiketti nro {id}: {subject}",
       "unknown_device": "Tuntematon laite",
       "workflow_alert": "Työnkulun hälytys: {subject}",
-      "workflow_message": "Viesti työnkulusta {subject}"
+      "workflow_message": "Viesti työnkulusta {subject}",
+      "security_audit_chain_broken": "Valvontalokin tiivisteketju on rikki",
+      "security_raised_role_used": "{subject} käytti juuri korotettua roolia",
+      "security_session_sweep": "{subject} avasi istuntoja moneen laitteeseen",
+      "security_first_fleet_task": "Käyttäjän {subject} ensimmäinen tehtävä meni moneen laitteeseen"
     },
     "notify": {
       "chat_hint": "Jokainen valittu kanava saa viestin, kun henkilö on odottanut vastausta asetetut minuutit, samaan aikaan kuin sähköposti.",
@@ -4464,7 +4482,7 @@
     "strategy_assign_saved": "Säännön kohteet tallennettu",
     "strategy_assign_title": "Käytä sääntöä {name} kohteisiin",
     "strategy_assign_users": "Käyttäjät",
-    "strategy_audit_file_hint": "Siirtojen tiedostonimet ovat henkilötietoja. macOS-laitteet ja muut Linux-laitteet kuin NeoDesk Headless eivät vielä saa näitä kahta tarkastustiedoston asetusta.",
+    "strategy_audit_file_hint": "Siirtojen tiedostonimet ovat henkilötietoja.",
     "strategy_audit_file_names_forbidden": "Vain henkilöt, joilla on oikeus ”Muuttaa palvelimen asetuksia”, voivat muuttaa asetusta ”Tiedostonimet laitteen tarkastustiedostossa”.",
     "strategy_audit_file_names_needs": "Vain henkilöt, joilla on oikeus ”Muuttaa palvelimen asetuksia”, voivat muuttaa asetusta ”Tiedostonimet laitteen tarkastustiedostossa”: se ratkaisee, mitä henkilötietoja laitteet kirjoittavat.",
     "strategy_col_assigned": "Kohteet",
@@ -5910,7 +5928,10 @@
       "turn_off": "Alla oleva linkki lopettaa kaikki hälytysviestit tähän osoitteeseen, myös nämä turvallisuushälytykset.",
       "turn_off_nolink": "Nämä viestit saa jokainen ylläpitäjän tili, jolla on sähköpostiosoite.",
       "why_admin": "Saat tämän viestin, koska olet palvelimen {server} ylläpitäjä.",
-      "why_alert": "Saat tämän viestin, koska tämä on sähköpostiasetusten hälytysosoite."
+      "why_alert": "Saat tämän viestin, koska tämä on sähköpostiasetusten hälytysosoite.",
+      "detections_heading": "Epätavallinen toiminta",
+      "detections_subject": "Epätavallista toimintaa palvelimella {server}",
+      "detections_lead": "Jos et tiedä, miksi näin kävi, kysy tilin omistajalta ja katso tarkastuslokia."
     },
     "support": {
       "button": "Aloita tukiistunto",
@@ -6397,9 +6418,13 @@
     "users": "Henkilöt"
   },
   "neopbx": {
+    "account_unknown": "Tili {id}",
     "address": "Osoite",
     "address_hint": "NeoPBX-konsolin osoite, esimerkiksi https://pbx.example.com.",
     "address_invalid": "Anna osoite, joka alkaa https:// tai http://.",
+    "call": "Soita",
+    "call_number": "Soita numeroon {number}",
+    "call_started": "Puhelimesi soi. Vastaa, niin puhelu numeroon {number} alkaa.",
     "change": "Muuta",
     "change_title": "Muuta NeoPBX-yhteyttä",
     "connect": "Yhdistä",
@@ -6408,10 +6433,14 @@
     "dismiss": "Piilota tämä puhelu",
     "enabled": "Yhteys on päällä",
     "enabled_hint": "Pois päältä säilyttää asetukset; kukaan ei soita NeoPBX:n kautta eikä näe saapuvia puheluita.",
+    "extension_add": "Lisää tili",
+    "extension_invalid": "Alanumerossa on 1–15 numeroa.",
+    "extension_of": "Käyttäjän {name} alanumero",
+    "extensions": "Alanumerot",
     "failure": {
       "bad_answer": "NeoPBX:n vastausta ei voitu lukea.",
       "forbidden": "NeoPBX:n API-tunnukselta puuttuu tarvittava oikeus.",
-      "no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se komennolla neodesk neopbx set tai API:n kautta.",
+      "no_extension": "NeoPBX:ssä ei ole alanumeroa tilillesi. Pyydä ylläpitäjää asettamaan se NeoPBX-asetuksissa.",
       "off": "NeoPBX-yhteys on pois päältä.",
       "refused": "NeoPBX hylkäsi puhelun. Tarkista numero.",
       "server_failed": "NeoPBX:ssä tapahtui virhe. Yritä myöhemmin uudelleen.",
@@ -6431,7 +6460,7 @@
     "online": "Verkossa",
     "saved": "NeoPBX-yhteys tallennettiin.",
     "section_description": "NeoPBX-puhelinjärjestelmä kysyy tältä konsolilta, kuka soittaa, ja näyttää hänen tietokoneensa; täällä olevat soittavat NeoPBX:n kautta ja näkevät, kuka heille soittaa.",
-    "sheet_description": "Luo NeoPBX:ssä API-tunnus oikeuksilla extension.view, account.view, call.view ja call.control. NeoPBX:n hakupalvelu NeoDesk tarvitsee tämän konsolin vain luku -tunnuksen oikeuksilla device.view ja user.view.",
+    "sheet_description": "Luo NeoPBX:ssä API-tunnus oikeuksilla extension.view, account.view, call.view, device.view, queue.view ja call.control. NeoPBX:n hakupalvelu NeoDesk tarvitsee tämän konsolin vain luku -tunnuksen oikeuksilla device.view ja user.view.",
     "state": "Tila",
     "test": "Testaa",
     "test_ok": "NeoPBX vastasi {ms} ms:ssa ja hyväksyy tunnuksen.",
@@ -9018,7 +9047,9 @@
     "more": "ja {count} muuta",
     "rule_failed_signin": "Toistuvia epäonnistuneita kirjautumisia",
     "rule_join_request": "Liittymispyynnöt",
-    "rule_new_device": "Uudet laitteet"
+    "rule_new_device": "Uudet laitteet",
+    "rule_detection": "Epätavallinen toiminta",
+    "message_detection": "Epätavallinen toiminta ({count}): {list}"
   },
   "security_audit": {
     "all_events": "Kaikki tapahtumat",
@@ -12113,6 +12144,7 @@
     "password_reset_success": "Salasanan palautus onnistui",
     "password_too_short": "Salasanassa on oltava vähintään 8 merkkiä",
     "password_weak_hint": "Liian heikko tallennettavaksi. Käytä vähintään 8 merkkiä ja sekoita isoja ja pieniä kirjaimia, numeroita ja symboleita.",
+    "phone": "Puhelin",
     "pro_strategy_hint": "Valinnainen. Käyttää tälle käyttäjälle RustDesk Pro -asiakkaan asetuksia. Rooli ei muutu.",
     "pro_strategy_label": "RustDesk Pro -strategia",
     "pro_strategy_none": "Ei mitään",
@@ -12499,7 +12531,7 @@
     "all": "Kaikki",
     "api_change_title": "Vaihdetaanko Wazuh-rajapinnan osoite?",
     "audit_file": "Tarkastustiedosto laitteissa, joiden agenttia NeoDesk hallitsee",
-    "audit_file_help": "NeoDesk kirjoittaa näissä laitteissa omat tapahtumansa tiedostoon, jota agentti lukee, ellei käyttösääntö kytke sitä pois. macOS-laitteet ja muut Linux-laitteet kuin NeoDesk Headless eivät saa sitä vielä.",
+    "audit_file_help": "NeoDesk kirjoittaa näissä laitteissa omat tapahtumansa tiedostoon, jota agentti lukee, ellei käyttösääntö kytke sitä pois.",
     "batch_confirm": "{count} linkitystä vahvistettu",
     "batch_confirm_one": "{count} linkitys vahvistettu",
     "batch_reject": "{count} ehdotusta hylätty",
@@ -13278,6 +13310,10 @@
     "test_title": "Testi: {name}",
     "title": "Webhookit",
     "url": "Osoite",
-    "url_hint": "Minne tapahtumat lähetetään, esimerkiksi https://hooks.example.com/neodesk. Oman verkkosi osoitteet toimivat; loopback- ja pilven metatieto-osoitteet hylätään."
+    "url_hint": "Minne tapahtumat lähetetään, esimerkiksi https://hooks.example.com/neodesk. Oman verkkosi osoitteet toimivat; loopback- ja pilven metatieto-osoitteet hylätään.",
+    "event_security_raised_role_used": "Juuri korotettua roolia käytetty",
+    "event_security_session_sweep": "Istuntoja moneen laitteeseen lyhyessä ajassa",
+    "event_security_first_fleet_task": "Ensimmäinen tehtävä monella laitteella",
+    "event_security_audit_chain_broken": "Valvontalokin tiivisteketju on rikki"
   }
 }

@@ -29,8 +29,8 @@ type Stored struct {
 	Device      string `json:"device,omitempty"`
 	Description string `json:"description,omitempty"`
 	// Kind "security": what a security alert was about (new_device,
-	// join_request, failed_signin), how many there were and the first of
-	// them by name
+	// join_request, failed_signin, detection), how many there were and the
+	// first of them by name (of a detection Detection's)
 	About string   `json:"about,omitempty"`
 	Count *int     `json:"count,omitempty"`
 	Items []string `json:"items,omitempty"`

@@ -53,6 +53,9 @@ func CodeOf(err error) string {
 // Timeout bounds one request to NeoPBX.
 const Timeout = 10 * time.Second
 
+// userAgent names the link to NeoPBX.
+const userAgent = "NeoDesk-NeoPBX-Link/1"
+
 // maxAnswer limits what is read of an answer.
 const maxAnswer = 4 << 20
 
@@ -80,7 +83,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "NeoDesk-NeoPBX-Link/1")
+	req.Header.Set("User-Agent", userAgent)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

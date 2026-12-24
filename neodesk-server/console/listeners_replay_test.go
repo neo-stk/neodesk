@@ -794,7 +794,7 @@ func knownProxyMode(t *testing.T) map[string]func(t *testing.T, got []reply, clo
 		}
 	}
 	addRegisterLimit(t, known, local)
-	addSignInPollLimit(t, known, oracleScenarioNamed(t, "proxy"))
+	addOwnLimits(t, known, oracleScenarioNamed(t, "proxy"), "GET /api/oidc/auth-query", "GET /api/telemetry/key")
 	return known
 }
 
@@ -830,19 +830,27 @@ func addRegisterLimit(t *testing.T, known map[string]func(t *testing.T, got []re
 	}
 }
 
-// addSignInPollLimit makes the recording's GET /api/oidc/auth-query known
-// differences: the desktop app polls it every second during a browser
-// sign-in, so it counts against a limiter of its own, 180 a minute, where
-// Node's answer had the headers of the 60 for everything. What remains of
-// the budget is not compared.
-func addSignInPollLimit(t *testing.T, known map[string]func(t *testing.T, got []reply, closed bool) string, recording oracleScenario) {
+// ownLimits are the calls with a limiter of their own, where Node's answer had
+// the headers of the 60 for everything: the desktop app polls for the end of a
+// browser sign-in every second, and without the server's key it seals nothing.
+var ownLimits = map[string]string{"GET /api/oidc/auth-query": "180", "GET /api/telemetry/key": "600"}
+
+// addOwnLimits makes the recording's calls, which are in ownLimits, known
+// differences. What remains of the budget is not compared.
+func addOwnLimits(t *testing.T, known map[string]func(t *testing.T, got []reply, closed bool) string, recording oracleScenario, calls ...string) {
 	t.Helper()
 	trust, err := httpx.ParseTrustProxy(recording.Env["TRUST_PROXY"])
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range recording.Exchanges {
-		if len(e.Parts) == 0 || !strings.HasPrefix(string(e.Parts[0].bytes()), "GET /api/oidc/auth-query") {
+		limit := ""
+		for _, call := range calls {
+			if len(e.Parts) > 0 && strings.HasPrefix(string(e.Parts[0].bytes()), call) {
+				limit = ownLimits[call]
+			}
+		}
+		if limit == "" {
 			continue
 		}
 		if _, ok := known[e.ID]; ok {
@@ -852,8 +860,8 @@ func addSignInPollLimit(t *testing.T, known map[string]func(t *testing.T, got []
 		want := withoutRemaining(parseReplies(raw, methodOf(e.Parts)))
 		for i := range want {
 			if want[i].header.Get("Ratelimit-Limit") != "" {
-				want[i].header.Set("Ratelimit-Limit", "180")
-				want[i].header.Set("Ratelimit-Policy", "180;w=60")
+				want[i].header.Set("Ratelimit-Limit", limit)
+				want[i].header.Set("Ratelimit-Policy", limit+";w=60")
 			}
 		}
 		parts := e.Parts
@@ -949,7 +957,7 @@ func TestClientAPILocalModeAgainstNode(t *testing.T) {
 			known[id] = check
 		}
 		addRegisterLimit(t, known, scenario)
-		addSignInPollLimit(t, known, scenario)
+		addOwnLimits(t, known, scenario, "GET /api/oidc/auth-query")
 		res := g.replayExchanges(t, scenario, known)
 		checkReplay(t, "legacy", res)
 		if res.same < 500 || res.routed < 100 {

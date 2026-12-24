@@ -115,6 +115,8 @@ var kindTexts = map[string]mailTexts{
 		"join_requests_lead", "join_requests_button", "/registrations"},
 	KindFailedSignIn: {"failed_signins_subject", "failed_signins_subject", "failed_signins_heading", "failed_signins_heading",
 		"failed_signins_lead", "failed_signins_button", "/security-audit"},
+	KindDetection: {"detections_subject", "detections_subject", "detections_heading", "detections_heading",
+		"detections_lead", "failed_signins_button", "/security-audit"},
 }
 
 // buildDigest writes a digest's mail: what happened, a row per item (up
@@ -177,6 +179,9 @@ func nameOf(it Item) string {
 // factOf is an item's row in the mail: a device's name and ID, or an
 // account name or address and its failures.
 func factOf(t brandmail.Translate, kind string, it Item) brandmail.Fact {
+	if kind == KindDetection {
+		return brandmail.Fact{Label: t("webhooks.event_security_"+it.Detail, nil), Value: detectionText(t, it)}
+	}
 	if kind != KindFailedSignIn {
 		return brandmail.Fact{Label: nameOf(it), Value: it.Detail}
 	}
@@ -187,7 +192,7 @@ func factOf(t brandmail.Translate, kind string, it Item) brandmail.Fact {
 	return brandmail.Fact{Label: it.Label, Value: t(key, map[string]any{"count": it.Detail})}
 }
 
-// PreviewMails are the three digests with made-up items, for the mail
+// PreviewMails are the four digests with made-up items, for the mail
 // previews.
 func PreviewMails(t brandmail.Translate, lang, server, base string, at time.Time) []brandmail.Mail {
 	devices := &digest{kind: KindNewDevice, at: at, items: []Item{
@@ -200,9 +205,11 @@ func PreviewMails(t brandmail.Translate, lang, server, base string, at time.Time
 		{Key: "account:alice@1", Label: "alice", Detail: "10"},
 		{Key: "address:203.0.113.24@1", Label: "203.0.113.24", Detail: "30"},
 	}}
+	detected := &digest{kind: KindDetection, at: at, items: []Item{{Key: "a", Label: "alice", Detail: "session_sweep"}}}
 	return []brandmail.Mail{
 		buildDigest(t, lang, server, base, devices, true),
 		buildDigest(t, lang, server, base, requests, true),
 		buildDigest(t, lang, server, base, signins, true),
+		buildDigest(t, lang, server, base, detected, true),
 	}
 }

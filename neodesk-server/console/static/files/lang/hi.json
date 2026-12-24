@@ -295,6 +295,8 @@
     "custom_role_limit": "एक सर्वर पर अधिकतम {count} कस्टम भूमिकाएँ हो सकती हैं",
     "custom_roles_not_available": "कस्टम भूमिकाएँ उपलब्ध नहीं हैं",
     "delivery_not_found": "डिलीवरी नहीं मिली।",
+    "device_field_forbidden": "आप इन फ़ील्ड को परिभाषित नहीं कर सकते।",
+    "device_field_values_forbidden": "आप डिवाइस फ़ील्ड के मान सेट नहीं कर सकते।",
     "device_id_mismatch": "डिवाइस ID मेल नहीं खाती",
     "domain_required": "डोमेन ज़रूरी है",
     "enabled_must_boolean": "enabled एक boolean होना चाहिए",
@@ -384,7 +386,7 @@
     "neopbx_forbidden": "NeoPBX के API टोकन में इसके लिए ज़रूरी अनुमति नहीं है।",
     "neopbx_forbidden_people": "लोगों को खोजने के लिए खाते देखने की अनुमति भी चाहिए।",
     "neopbx_incomplete": "लिंक केवल पते और API टोकन के साथ चालू हो सकता है।",
-    "neopbx_no_extension": "NeoPBX में आपके खाते के लिए कोई एक्सटेंशन नहीं है। किसी व्यवस्थापक से neodesk neopbx set या API से अपना एक्सटेंशन सेट करने को कहें।",
+    "neopbx_no_extension": "NeoPBX में आपके खाते के लिए कोई एक्सटेंशन नहीं है। किसी व्यवस्थापक से NeoPBX सेटिंग में अपना एक्सटेंशन सेट करने को कहें।",
     "neopbx_number": "एक फ़ोन नंबर दर्ज करें, जैसे +49 30 23125700।",
     "neopbx_off": "NeoPBX लिंक बंद है।",
     "neopbx_query": "E.164 में number= या 2 से 100 वर्णों वाला q= दें।",
@@ -521,7 +523,8 @@
     "window_not_running": "मेंटेनेंस विंडो चालू नहीं है",
     "you_cannot_add_one_these_people": "आप इनमें से एक व्यक्ति को नहीं जोड़ सकते",
     "you_cannot_write_person": "आप उस व्यक्ति को संदेश नहीं भेज सकते",
-    "wazuh_pack_nothing_waits": "कंटेंट पैक का कोई बदलाव क्लस्टर पर लोड होने की प्रतीक्षा में नहीं है।"
+    "wazuh_pack_nothing_waits": "कंटेंट पैक का कोई बदलाव क्लस्टर पर लोड होने की प्रतीक्षा में नहीं है।",
+    "detection_threshold_range": "{field} अपनी सीमा के भीतर की पूर्ण संख्या नहीं है।"
   },
   "api_tokens": {
     "access": "पहुँच",
@@ -1340,7 +1343,8 @@
     "value_too_late": "बहुत देर से पूछा गया",
     "value_via_console": "वेब कंसोल",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "संगठन में भूमिका बदली गई"
+    "action_org_member_role_changed": "संगठन में भूमिका बदली गई",
+    "action_security_detections_changed": "असामान्य गतिविधि की सीमाएँ बदली गईं"
   },
   "auditforward": {
     "action_failed": "यह नहीं हो सका: {reason}",
@@ -1497,7 +1501,17 @@
     "testing": "परीक्षण हो रहा है…",
     "tls_server_name": "प्रमाणपत्र का नाम",
     "tls_server_name_hint": "वह नाम जो रिसीवर के प्रमाणपत्र में होना चाहिए। खाली: होस्ट।",
-    "udp_note": "UDP यह नहीं बता सकता कि संदेश पहुँचा या नहीं।"
+    "udp_note": "UDP यह नहीं बता सकता कि संदेश पहुँचा या नहीं।",
+    "detections_title": "असामान्य गतिविधि",
+    "detections_note": "इनमें से कुछ होने पर NeoDesk एडमिन और इंटीग्रेशन को बताता है। 0 इसे बंद कर देता है।",
+    "detections_role": "कोई खाता नई बढ़ाई गई भूमिका का उपयोग इतने समय में करता है",
+    "detections_sweep": "कोई खाता इतने डिवाइस पर सत्र खोलता है",
+    "detections_sweep_minutes": "वे मिनट जिनमें डिवाइस गिने जाते हैं",
+    "detections_fleet": "किसी खाते का पहला कार्य कम से कम इतने डिवाइस पर जाता है",
+    "detections_chain": "ऑडिट लॉग की हैश चेन हर दिन जाँचें",
+    "unit_minutes": "मिनट",
+    "unit_devices": "डिवाइस",
+    "unit_devices_within": "डिवाइस, इतने समय में:"
   },
   "auth": {
     "account_disabled": "यह खाता अक्षम है। किसी व्यवस्थापक से संपर्क करें।",
@@ -2302,7 +2316,11 @@
       "ticket_created": "नया टिकट #{id}: {subject}",
       "unknown_device": "एक अज्ञात डिवाइस",
       "workflow_alert": "वर्कफ़्लो अलर्ट: {subject}",
-      "workflow_message": "वर्कफ़्लो {subject} से संदेश"
+      "workflow_message": "वर्कफ़्लो {subject} से संदेश",
+      "security_audit_chain_broken": "ऑडिट लॉग की हैश चेन टूटी हुई है",
+      "security_raised_role_used": "{subject} ने नई बढ़ाई गई भूमिका का उपयोग किया",
+      "security_session_sweep": "{subject} ने कई डिवाइस पर सत्र खोले",
+      "security_first_fleet_task": "{subject} का पहला कार्य कई डिवाइस पर गया"
     },
     "notify": {
       "chat_hint": "जब कोई व्यक्ति उत्तर के लिए तय मिनट प्रतीक्षा कर चुका हो, तो हर चुना गया चैनल ईमेल के साथ ही एक संदेश पाता है।",
@@ -4464,7 +4482,7 @@
     "strategy_assign_saved": "नियम कहाँ लागू होता है, यह सहेजा गया",
     "strategy_assign_title": "नियम {name} इन पर लागू करें",
     "strategy_assign_users": "उपयोगकर्ता",
-    "strategy_audit_file_hint": "स्थानांतरण में फ़ाइलों के नाम व्यक्तिगत डेटा हैं। macOS डिवाइसों और NeoDesk Headless के अलावा Linux डिवाइसों को ऑडिट फ़ाइल की ये दो सेटिंग्स अभी नहीं मिलतीं।",
+    "strategy_audit_file_hint": "स्थानांतरण में फ़ाइलों के नाम व्यक्तिगत डेटा हैं।",
     "strategy_audit_file_names_forbidden": "“डिवाइस की ऑडिट फ़ाइल में फ़ाइलों के नाम” को केवल वे लोग बदल सकते हैं जिनके पास “सर्वर सेटिंग्स बदलना” अनुमति है।",
     "strategy_audit_file_names_needs": "“डिवाइस की ऑडिट फ़ाइल में फ़ाइलों के नाम” को केवल वे लोग बदल सकते हैं जिनके पास “सर्वर सेटिंग्स बदलना” अनुमति है: यह तय करता है कि डिवाइस कौन-सा व्यक्तिगत डेटा लिखते हैं।",
     "strategy_col_assigned": "किस पर लागू",
@@ -5910,7 +5928,10 @@
       "turn_off": "नीचे दिया लिंक इस पते पर आने वाले सभी अलर्ट मेल बंद कर देता है, इन सुरक्षा अलर्ट समेत।",
       "turn_off_nolink": "ईमेल पते वाले हर व्यवस्थापक खाते को ये मेल मिलते हैं।",
       "why_admin": "आपको यह मेल इसलिए मिला क्योंकि आप {server} के व्यवस्थापक हैं।",
-      "why_alert": "आपको यह मेल इसलिए मिला क्योंकि यह मेल सेटिंग्स में अलर्ट पता है।"
+      "why_alert": "आपको यह मेल इसलिए मिला क्योंकि यह मेल सेटिंग्स में अलर्ट पता है।",
+      "detections_heading": "असामान्य गतिविधि",
+      "detections_subject": "{server} पर असामान्य गतिविधि",
+      "detections_lead": "अगर आपको नहीं पता कि ऐसा क्यों हुआ, तो खाते के मालिक से पूछें और ऑडिट लॉग देखें।"
     },
     "support": {
       "button": "सहायता सत्र शुरू करें",
@@ -6397,9 +6418,13 @@
     "users": "लोग"
   },
   "neopbx": {
+    "account_unknown": "खाता {id}",
     "address": "पता",
     "address_hint": "NeoPBX कंसोल का पता, जैसे https://pbx.example.com।",
     "address_invalid": "https:// या http:// से शुरू होने वाला पता दर्ज करें।",
+    "call": "कॉल करें",
+    "call_number": "{number} पर कॉल करें",
+    "call_started": "आपका फ़ोन बज रहा है। {number} पर कॉल करने के लिए उसे उठाएँ।",
     "change": "बदलें",
     "change_title": "NeoPBX लिंक बदलें",
     "connect": "कनेक्ट करें",
@@ -6408,10 +6433,14 @@
     "dismiss": "यह कॉल छिपाएँ",
     "enabled": "लिंक चालू है",
     "enabled_hint": "बंद करने पर सेटिंग्स बनी रहती हैं; कोई NeoPBX से कॉल नहीं करता या आने वाली कॉल नहीं देखता।",
+    "extension_add": "खाता जोड़ें",
+    "extension_invalid": "एक्सटेंशन में 1 से 15 अंक होते हैं।",
+    "extension_of": "{name} का एक्सटेंशन",
+    "extensions": "एक्सटेंशन",
     "failure": {
       "bad_answer": "NeoPBX का उत्तर पढ़ा नहीं जा सका।",
       "forbidden": "NeoPBX के API टोकन में इसके लिए ज़रूरी अनुमति नहीं है।",
-      "no_extension": "NeoPBX में आपके खाते के लिए कोई एक्सटेंशन नहीं है। किसी व्यवस्थापक से neodesk neopbx set या API से अपना एक्सटेंशन सेट करने को कहें।",
+      "no_extension": "NeoPBX में आपके खाते के लिए कोई एक्सटेंशन नहीं है। किसी व्यवस्थापक से NeoPBX सेटिंग में अपना एक्सटेंशन सेट करने को कहें।",
       "off": "NeoPBX लिंक बंद है।",
       "refused": "NeoPBX ने कॉल अस्वीकार कर दी। नंबर जाँचें।",
       "server_failed": "NeoPBX में त्रुटि हुई। बाद में फिर से कोशिश करें।",
@@ -6431,7 +6460,7 @@
     "online": "ऑनलाइन",
     "saved": "NeoPBX लिंक सहेजा गया।",
     "section_description": "NeoPBX फ़ोन सिस्टम इस कंसोल से पूछता है कि कॉल कौन कर रहा है और उसके कंप्यूटर दिखाता है; यहाँ के लोग NeoPBX से कॉल करते हैं और देखते हैं कि उन्हें कौन कॉल कर रहा है।",
-    "sheet_description": "NeoPBX में extension.view, account.view, call.view और call.control वाला API टोकन बनाएँ। NeoPBX के लुकअप प्रदाता NeoDesk को इस कंसोल का सिर्फ़ पढ़ने वाला, device.view और user.view वाला टोकन चाहिए।",
+    "sheet_description": "NeoPBX में extension.view, account.view, call.view, device.view, queue.view और call.control वाला API टोकन बनाएँ। NeoPBX के लुकअप प्रदाता NeoDesk को इस कंसोल का सिर्फ़ पढ़ने वाला, device.view और user.view वाला टोकन चाहिए।",
     "state": "स्थिति",
     "test": "परीक्षण करें",
     "test_ok": "NeoPBX ने {ms} ms में उत्तर दिया और टोकन स्वीकार करता है।",
@@ -9018,7 +9047,9 @@
     "more": "और {count} अन्य",
     "rule_failed_signin": "बार-बार विफल साइन इन",
     "rule_join_request": "जुड़ने के अनुरोध",
-    "rule_new_device": "नए उपकरण"
+    "rule_new_device": "नए उपकरण",
+    "rule_detection": "असामान्य गतिविधि",
+    "message_detection": "असामान्य गतिविधि ({count}): {list}"
   },
   "security_audit": {
     "all_events": "सभी इवेंट",
@@ -12113,6 +12144,7 @@
     "password_reset_success": "पासवर्ड सफलतापूर्वक रीसेट हो गया",
     "password_too_short": "पासवर्ड कम से कम 8 वर्णों का होना चाहिए",
     "password_weak_hint": "सहेजने के लिए बहुत कमज़ोर। कम से कम 8 अक्षर रखें और बड़े-छोटे अक्षर, अंक और चिह्न मिलाएँ।",
+    "phone": "फ़ोन",
     "pro_strategy_hint": "वैकल्पिक। इस उपयोगकर्ता पर RustDesk Pro क्लाइंट सेटिंग लागू करता है। भूमिका नहीं बदलती।",
     "pro_strategy_label": "RustDesk Pro रणनीति",
     "pro_strategy_none": "कोई नहीं",
@@ -12499,7 +12531,7 @@
     "all": "सभी",
     "api_change_title": "Wazuh API का पता बदलें?",
     "audit_file": "उन डिवाइसों पर ऑडिट फ़ाइल जिनके एजेंट को NeoDesk प्रबंधित करता है",
-    "audit_file_help": "इन डिवाइसों पर NeoDesk अपने इवेंट एक फ़ाइल में लिखता है जिसे एजेंट पढ़ता है, जब तक कोई ऐक्सेस नियम इसे बंद न करे। macOS डिवाइसों और NeoDesk Headless के अलावा Linux डिवाइसों को यह अभी नहीं मिलता।",
+    "audit_file_help": "इन डिवाइसों पर NeoDesk अपने इवेंट एक फ़ाइल में लिखता है जिसे एजेंट पढ़ता है, जब तक कोई ऐक्सेस नियम इसे बंद न करे।",
     "batch_confirm": "{count} लिंक की पुष्टि हुई",
     "batch_confirm_one": "{count} लिंक की पुष्टि हुई",
     "batch_reject": "{count} सुझाव अस्वीकार किए गए",
@@ -13278,6 +13310,10 @@
     "test_title": "{name} का टेस्ट",
     "title": "Webhooks",
     "url": "पता",
-    "url_hint": "इवेंट कहाँ जाते हैं (जैसे https://hooks.example.com/neodesk)। आपके नेटवर्क के पते काम करते हैं; loopback और क्लाउड मेटाडेटा पते अस्वीकार किए जाते हैं।"
+    "url_hint": "इवेंट कहाँ जाते हैं (जैसे https://hooks.example.com/neodesk)। आपके नेटवर्क के पते काम करते हैं; loopback और क्लाउड मेटाडेटा पते अस्वीकार किए जाते हैं।",
+    "event_security_raised_role_used": "नई बढ़ाई गई भूमिका का उपयोग हुआ",
+    "event_security_session_sweep": "कम समय में कई डिवाइस पर सत्र",
+    "event_security_first_fleet_task": "कई डिवाइस पर पहला कार्य",
+    "event_security_audit_chain_broken": "ऑडिट लॉग की हैश चेन टूटी हुई है"
   }
 }

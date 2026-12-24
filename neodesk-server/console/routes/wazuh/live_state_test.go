@@ -67,6 +67,9 @@ func TestLiveDeviceState(t *testing.T) {
 	var connSync core.SyncResult
 	wait("agent sync", time.Minute, func() bool {
 		data(t, a.Do("POST", conn+"/sync", "{}"), &connSync)
+		if connSync.Error != "" {
+			t.Logf("agent sync after %d ms: %s", connSync.DurationMS, connSync.Error)
+		}
 		return connSync.Complete && connSync.Error == ""
 	})
 	var list struct {

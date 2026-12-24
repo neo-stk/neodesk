@@ -289,6 +289,8 @@
     "custom_role_limit": "サーバーに作成できるカスタムロールは最大 {count} 個です",
     "custom_roles_not_available": "カスタムロールは利用できません",
     "delivery_not_found": "配信が見つかりません。",
+    "device_field_forbidden": "これらのフィールドを定義する権限がありません。",
+    "device_field_values_forbidden": "デバイスフィールドの値を設定する権限がありません。",
     "device_id_mismatch": "デバイス ID が一致しません",
     "domain_required": "ドメインが必要です",
     "enabled_must_boolean": "enabled はブール値である必要があります",
@@ -378,7 +380,7 @@
     "neopbx_forbidden": "NeoPBX の API トークンに必要な権限がありません。",
     "neopbx_forbidden_people": "人物を検索するには、アカウントを表示する権限も必要です。",
     "neopbx_incomplete": "連携をオンにするにはアドレスと API トークンが必要です。",
-    "neopbx_no_extension": "NeoPBX にあなたのアカウントの内線番号がありません。管理者に neodesk neopbx set または API で設定してもらってください。",
+    "neopbx_no_extension": "NeoPBX にあなたのアカウントの内線番号がありません。管理者に NeoPBX の設定で登録してもらってください。",
     "neopbx_number": "+49 30 23125700 のような電話番号を入力してください。",
     "neopbx_off": "NeoPBX 連携はオフです。",
     "neopbx_query": "E.164 形式の number= か、2〜100 文字の q= を指定してください。",
@@ -515,7 +517,8 @@
     "window_not_running": "この期間は実行中ではありません",
     "you_cannot_add_one_these_people": "このうちの一人を追加できません",
     "you_cannot_write_person": "このユーザーにはメッセージを送れません",
-    "wazuh_pack_nothing_waits": "クラスターでの読み込みを待っているコンテンツパックの変更はありません。"
+    "wazuh_pack_nothing_waits": "クラスターでの読み込みを待っているコンテンツパックの変更はありません。",
+    "detection_threshold_range": "{field} は範囲内の整数ではありません。"
   },
   "api_tokens": {
     "access": "アクセス",
@@ -1334,7 +1337,8 @@
     "value_too_late": "確認が遅すぎた",
     "value_via_console": "Web コンソール",
     "value_via_desktop": "NeoDesk Desktop",
-    "action_org_member_role_changed": "組織での役割を変更"
+    "action_org_member_role_changed": "組織での役割を変更",
+    "action_security_detections_changed": "通常と異なる操作のしきい値を変更"
   },
   "auditforward": {
     "action_failed": "操作できませんでした: {reason}",
@@ -1491,7 +1495,17 @@
     "testing": "テストしています…",
     "tls_server_name": "証明書の名前",
     "tls_server_name_hint": "受信側の証明書に含まれている必要がある名前です。空欄の場合はホストを使います。",
-    "udp_note": "UDP では、メッセージが届いたかどうかを確認できません。"
+    "udp_note": "UDP では、メッセージが届いたかどうかを確認できません。",
+    "detections_title": "通常と異なる操作",
+    "detections_note": "これらのいずれかが起きると、NeoDesk が管理者と連携先に知らせます。0 で無効になります。",
+    "detections_role": "アカウントが引き上げられたばかりのロールを使うまでの時間",
+    "detections_sweep": "アカウントがセッションを開いたデバイスの数",
+    "detections_sweep_minutes": "デバイスを数える時間(分)",
+    "detections_fleet": "アカウントの最初のタスクの対象デバイス数(以上)",
+    "detections_chain": "監査ログのハッシュチェーンを毎日確認する",
+    "unit_minutes": "分",
+    "unit_devices": "台",
+    "unit_devices_within": "台、時間:"
   },
   "auth": {
     "account_disabled": "このアカウントは無効になっています。管理者に連絡してください。",
@@ -2296,7 +2310,11 @@
       "ticket_created": "新しいチケット #{id}: {subject}",
       "unknown_device": "不明なデバイス",
       "workflow_alert": "ワークフローのアラート: {subject}",
-      "workflow_message": "ワークフロー {subject} からのメッセージ"
+      "workflow_message": "ワークフロー {subject} からのメッセージ",
+      "security_audit_chain_broken": "監査ログのハッシュチェーンが壊れています",
+      "security_raised_role_used": "{subject} が引き上げ直後のロールを使いました",
+      "security_session_sweep": "{subject} が多数のデバイスへのセッションを開きました",
+      "security_first_fleet_task": "{subject} の最初のタスクが多数のデバイスに送られました"
     },
     "notify": {
       "chat_hint": "設定した時間だけ返事を待っている人がいると、チェックしたチャンネルにメールと同時にメッセージが届きます。",
@@ -4458,7 +4476,7 @@
     "strategy_assign_saved": "ルールの適用先を保存しました",
     "strategy_assign_title": "ルール {name} の適用先",
     "strategy_assign_users": "ユーザー",
-    "strategy_audit_file_hint": "転送されるファイルの名前は個人データです。macOS のデバイスと、NeoDesk Headless 以外の Linux のデバイスには、監査ファイルの 2 つの設定はまだ送られません。",
+    "strategy_audit_file_hint": "転送されるファイルの名前は個人データです。",
     "strategy_audit_file_names_forbidden": "「デバイス監査ファイル内のファイル名」を変更できるのは「サーバー設定の変更」の権限を持つユーザーだけです。",
     "strategy_audit_file_names_needs": "「デバイス監査ファイル内のファイル名」を変更できるのは「サーバー設定の変更」の権限を持つユーザーだけです。この設定は、デバイスが書き込む個人データを決めます。",
     "strategy_col_assigned": "適用先",
@@ -5904,7 +5922,10 @@
       "turn_off": "下のリンクで、このアドレス宛てのアラートメールを、これらのセキュリティアラートも含めてすべて停止できます。",
       "turn_off_nolink": "メールアドレスを持つすべての管理者アカウントに、このメールが届きます。",
       "why_admin": "あなたが {server} の管理者であるため、このメールが届いています。",
-      "why_alert": "このアドレスがメール設定のアラート用アドレスであるため、このメールが届いています。"
+      "why_alert": "このアドレスがメール設定のアラート用アドレスであるため、このメールが届いています。",
+      "detections_heading": "通常と異なる操作",
+      "detections_subject": "{server} で通常と異なる操作",
+      "detections_lead": "心当たりがない場合は、アカウントの持ち主に確認し、監査ログを見てください。"
     },
     "support": {
       "button": "サポートセッションを開始",
@@ -6391,9 +6412,13 @@
     "users": "メンバー"
   },
   "neopbx": {
+    "account_unknown": "アカウント {id}",
     "address": "アドレス",
     "address_hint": "NeoPBX コンソールのアドレス (例: https://pbx.example.com)。",
     "address_invalid": "https:// または http:// で始まるアドレスを入力してください。",
+    "call": "電話をかける",
+    "call_number": "{number} に電話をかける",
+    "call_started": "あなたの電話が鳴ります。受話器を取ると {number} に発信します。",
     "change": "変更",
     "change_title": "NeoPBX 連携を変更",
     "connect": "接続",
@@ -6402,10 +6427,14 @@
     "dismiss": "この着信を非表示",
     "enabled": "連携はオン",
     "enabled_hint": "オフにしても設定は保持されます。NeoPBX 経由の発信や着信表示は行われません。",
+    "extension_add": "アカウントを追加",
+    "extension_invalid": "内線番号は 1～15 桁の数字です。",
+    "extension_of": "{name} の内線番号",
+    "extensions": "内線番号",
     "failure": {
       "bad_answer": "NeoPBX の応答を読み取れませんでした。",
       "forbidden": "NeoPBX の API トークンに必要な権限がありません。",
-      "no_extension": "NeoPBX にあなたのアカウントの内線番号がありません。管理者に neodesk neopbx set または API で設定してもらってください。",
+      "no_extension": "NeoPBX にあなたのアカウントの内線番号がありません。管理者に NeoPBX の設定で登録してもらってください。",
       "off": "NeoPBX 連携はオフです。",
       "refused": "NeoPBX が通話を拒否しました。番号を確認してください。",
       "server_failed": "NeoPBX でエラーが発生しました。後でもう一度お試しください。",
@@ -6425,7 +6454,7 @@
     "online": "オンライン",
     "saved": "NeoPBX 連携を保存しました。",
     "section_description": "NeoPBX 電話システムがこのコンソールに発信者を問い合わせ、その人のコンピューターを表示します。ここのユーザーは NeoPBX 経由で発信し、着信相手を確認できます。",
-    "sheet_description": "NeoPBX で extension.view、account.view、call.view、call.control 権限の API トークンを作成してください。NeoPBX の照会プロバイダー NeoDesk には、このコンソールの読み取りのみで device.view と user.view 権限のトークンが必要です。",
+    "sheet_description": "NeoPBX で extension.view、account.view、call.view、device.view、queue.view、call.control 権限の API トークンを作成してください。NeoPBX の照会プロバイダー NeoDesk には、このコンソールの読み取りのみで device.view と user.view 権限のトークンが必要です。",
     "state": "状態",
     "test": "テスト",
     "test_ok": "NeoPBX は {ms} ms で応答し、トークンを受け付けました。",
@@ -9012,7 +9041,9 @@
     "more": "ほか {count} 件",
     "rule_failed_signin": "サインインの失敗の繰り返し",
     "rule_join_request": "参加リクエスト",
-    "rule_new_device": "新しいデバイス"
+    "rule_new_device": "新しいデバイス",
+    "rule_detection": "通常と異なる操作",
+    "message_detection": "通常と異なる操作 ({count}): {list}"
   },
   "security_audit": {
     "all_events": "すべてのイベント",
@@ -12107,6 +12138,7 @@
     "password_reset_success": "パスワードが正常にリセットされました",
     "password_too_short": "パスワードは8文字以上である必要があります",
     "password_weak_hint": "弱すぎるため保存できません。8 文字以上で、大文字・小文字・数字・記号を組み合わせてください。",
+    "phone": "電話番号",
     "pro_strategy_hint": "任意。このユーザーに RustDesk Pro クライアントの設定を適用します。ロールは変わりません。",
     "pro_strategy_label": "RustDesk Pro ストラテジー",
     "pro_strategy_none": "なし",
@@ -12493,7 +12525,7 @@
     "all": "すべて",
     "api_change_title": "Wazuh API のアドレスを変更しますか？",
     "audit_file": "NeoDesk がエージェントを管理しているデバイスの監査ファイル",
-    "audit_file_help": "これらのデバイスの NeoDesk は、アクセス ルールで無効にしない限り、自身のイベントをエージェントが読み取るファイルに書き込みます。macOS のデバイスと、NeoDesk Headless 以外の Linux のデバイスにはまだ適用されません。",
+    "audit_file_help": "これらのデバイスの NeoDesk は、アクセス ルールで無効にしない限り、自身のイベントをエージェントが読み取るファイルに書き込みます。",
     "batch_confirm": "{count} 件のリンクを確認しました",
     "batch_confirm_one": "{count} 件のリンクを確認しました",
     "batch_reject": "{count} 件の提案を却下しました",
@@ -13272,6 +13304,10 @@
     "test_title": "{name} のテスト",
     "title": "Webhook",
     "url": "アドレス",
-    "url_hint": "https://hooks.example.com/neodesk のような、イベントの送信先です。ネットワーク内のアドレスも使えますが、ループバックとクラウドメタデータのアドレスは拒否されます。"
+    "url_hint": "https://hooks.example.com/neodesk のような、イベントの送信先です。ネットワーク内のアドレスも使えますが、ループバックとクラウドメタデータのアドレスは拒否されます。",
+    "event_security_raised_role_used": "引き上げ直後のロールを使用",
+    "event_security_session_sweep": "短時間に多数のデバイスへのセッション",
+    "event_security_first_fleet_task": "多数のデバイスへの最初のタスク",
+    "event_security_audit_chain_broken": "監査ログのハッシュチェーンが壊れています"
   }
 }

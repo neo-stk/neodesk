@@ -32,6 +32,8 @@ type pageAccount struct {
 	// withPicture) is both joined, else the username.
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
+	// Phone is the profile's phone number as it was written, "" for none.
+	Phone string `json:"phone"`
 	// PreferredLanguage is the language the console and mails use for the
 	// account, "" for the console's default.
 	PreferredLanguage string `json:"preferred_language"`
@@ -64,15 +66,15 @@ type pageInvite struct {
 	Expired   bool   `json:"expired"`
 }
 
-// profileOf reads the profile names and the preferred language of an
-// account.
-func profileOf(ctx context.Context, db *store.DB, id int64) (first, last, language string, err error) {
-	var f, l, lang sql.NullString
-	err = db.QueryRow(ctx, `SELECT first_name, last_name, preferred_language FROM users WHERE id = ?`, id).Scan(&f, &l, &lang)
+// profileOf reads the profile names, the phone number and the preferred
+// language of an account.
+func profileOf(ctx context.Context, db *store.DB, id int64) (first, last, phone, language string, err error) {
+	var f, l, ph, lang sql.NullString
+	err = db.QueryRow(ctx, `SELECT first_name, last_name, phone, preferred_language FROM users WHERE id = ?`, id).Scan(&f, &l, &ph, &lang)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
 	}
-	return strings.TrimSpace(f.String), strings.TrimSpace(l.String), strings.TrimSpace(lang.String), err
+	return strings.TrimSpace(f.String), strings.TrimSpace(l.String), strings.TrimSpace(ph.String), strings.TrimSpace(lang.String), err
 }
 
 // displayNames reads the display name of every account, by id.
@@ -191,7 +193,7 @@ func (h *handlers) pageAccountOf(r *http.Request, user *account) (*pageAccount, 
 		has, version = versions.Fields(id)
 	}
 	out := &pageAccount{withPicture: withPicture{listedAccount: listed, HasAvatar: has, AvatarVersion: version, signInState: facts.of(user)}}
-	if out.FirstName, out.LastName, out.PreferredLanguage, err = profileOf(ctx, h.d.Store, id); err != nil {
+	if out.FirstName, out.LastName, out.Phone, out.PreferredLanguage, err = profileOf(ctx, h.d.Store, id); err != nil {
 		return nil, err
 	}
 	out.withPicture.DisplayName = people.Name(out.FirstName, out.LastName, user.username())
@@ -226,9 +228,9 @@ func (h *handlers) pageAccountOf(r *http.Request, user *account) (*pageAccount, 
 // ---- The profile of another account ----
 
 // saveProfile answers PUT /api/users/{id}/profile with the body
-// {"first_name", "last_name", "time_zone", "formats", "clock"}: each
-// member given is set, the others stay. Names are cut to 200 characters,
-// a time zone must be an IANA name the server knows or "" for none,
+// {"first_name", "last_name", "phone", "time_zone", "formats", "clock"}:
+// each member given is set, the others stay. Names and the phone number
+// are cut to 200 characters, a time zone must be an IANA name the server knows or "" for none,
 // formats "auto" or a Formats locale, clock "auto", "12h" or "24h". The caller must be
 // allowed to change the account (its own, or one whose role the caller
 // could give). For an LDAP or single sign-on account the directory or
@@ -248,8 +250,8 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := kit.Body(r)
-	names := map[string]string{}
-	for _, field := range []string{"first_name", "last_name"} {
+	texts := map[string]string{}
+	for _, field := range []string{"first_name", "last_name", "phone"} {
 		v := member(body, field)
 		if v.IsUndefined() {
 			continue
@@ -265,7 +267,7 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 		if runes := []rune(text); len(runes) > 200 {
 			text = string(runes[:200])
 		}
-		names[field] = text
+		texts[field] = text
 	}
 	zone, zoneGiven := "", false
 	if v := member(body, "time_zone"); !v.IsUndefined() {
@@ -302,12 +304,12 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		choices[c.field] = checked
 	}
-	if len(names) == 0 && !zoneGiven && len(choices) == 0 {
-		fail(w, r, http.StatusBadRequest, "Give first_name, last_name, time_zone, formats or clock")
+	if len(texts) == 0 && !zoneGiven && len(choices) == 0 {
+		fail(w, r, http.StatusBadRequest, "Give first_name, last_name, phone, time_zone, formats or clock")
 		return
 	}
 	ctx := r.Context()
-	first, last, _, err := profileOf(ctx, h.d.Store, user.ID.V)
+	first, last, phone, _, err := profileOf(ctx, h.d.Store, user.ID.V)
 	if err != nil {
 		h.serverError(w, r, "Save profile error:", err)
 		return
@@ -316,19 +318,27 @@ func (h *handlers) saveProfile(w http.ResponseWriter, r *http.Request) {
 	beforePrefs := people.PrefsOf(ctx, h.d.Store, user.ID.V)
 	beforeZone := beforePrefs.TimeZone
 	var changes []string
-	if len(names) > 0 {
-		if v, ok := names["first_name"]; ok {
+	if len(texts) > 0 {
+		beforePhone := phone
+		if v, ok := texts["first_name"]; ok {
 			first = v
 		}
-		if v, ok := names["last_name"]; ok {
+		if v, ok := texts["last_name"]; ok {
 			last = v
 		}
-		if _, err := h.d.Store.Exec(ctx, `UPDATE users SET first_name = ?, last_name = ? WHERE id = ?`, first, last, user.ID.V); err != nil {
+		if v, ok := texts["phone"]; ok {
+			phone = v
+		}
+		if _, err := h.d.Store.Exec(ctx, `UPDATE users SET first_name = ?, last_name = ?, phone = ? WHERE id = ?`, first, last, phone, user.ID.V); err != nil {
 			h.serverError(w, r, "Save profile error:", err)
 			return
 		}
 		if after := people.Name(first, last, user.username()); after != before {
 			changes = append(changes, "name from "+before+" to "+after)
+		}
+		if phone != beforePhone {
+			// The number itself stays out of the audit log
+			changes = append(changes, "phone number")
 		}
 	}
 	if zoneGiven {
