@@ -1383,12 +1383,22 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		strategyOptions[key] = value
 	}
 	withheld := s.withholdClientStrategy(deviceID, body, peer.DeviceType, envelopeVerified)
-	if (body.ModifiedAt != serverModifiedAt || len(strategyOptions) > 0) && !withheld {
-		branding := s.loadBrandingConfig()
+	branding := s.loadBrandingConfig()
+	var dropped []string
+	if stockHeartbeat(body) && !withheld {
+		var modifiedAt int64
+		if dropped, modifiedAt = s.droppedStrategyOptions(deviceID, body.ModifiedAt, strategyOptions, branding.Profiles.RustDesk.ConfigOptions); len(dropped) > 0 {
+			resp["modified_at"] = modifiedAt
+		}
+	}
+	if (body.ModifiedAt != serverModifiedAt || len(strategyOptions) > 0 || len(dropped) > 0) && !withheld {
 		opts := mergeRustDeskStrategyOptions(
 			branding.Profiles.RustDesk.ConfigOptions,
 			strategyOptions,
 		)
+		for _, option := range dropped {
+			opts[option] = ""
+		}
 		if len(opts) > 0 {
 			resp["strategy"] = map[string]any{
 				"config_options": opts,

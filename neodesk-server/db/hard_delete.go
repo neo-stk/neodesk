@@ -8,12 +8,13 @@ package db
 
 // deviceConfigPrefixes are the server_config keys kept per device: its
 // telemetry sequence, public key, key request and refusal, second factor
-// secret, name, sync mode, bundle, CDAP manifest, mesh group, quick support
-// mark and the hybrid key its packets are sealed to.
+// secret, name, sync mode, bundle, CDAP manifest, mesh group, quick
+// support mark, the strategy options a RustDesk client got and the hybrid
+// key its packets are sealed to.
 var deviceConfigPrefixes = []string{
 	"telemetry_seq_", "device_public_key_", "device_key_request_", "device_key_refused_",
 	"device_totp_secret_", "device_display_name_", "device_sync_mode_", "device_bundle_id_",
-	"cdap_manifest_", "mesh_group_id_", "quick_support_device_", "device_packet_key_",
+	"cdap_manifest_", "mesh_group_id_", "quick_support_device_", "strategy_sent_", "device_packet_key_",
 }
 
 // deviceRowTables are the tables with rows of the device: its passwords

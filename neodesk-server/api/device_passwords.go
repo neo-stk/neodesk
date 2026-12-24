@@ -217,8 +217,7 @@ func (s *Server) devicePasswordClient(deviceID string) string {
 // stays otherwise, and devicePasswordClient then took a stock RustDesk
 // for an older NeoDesk (#671).
 func (s *Server) noteStockClient(p *db.Peer, body clientHeartbeatRequest) {
-	if p == nil || len(body.Ver) == 0 || string(body.Ver) == "null" || body.ProductSKU != "" || body.TelemetrySchema != 0 || len(body.Capabilities) > 0 ||
-		body.ConnMode != "" || len(body.TelemetryEnvelope) > 0 || len(body.NeoDeskEnvelope) > 0 {
+	if p == nil || !stockHeartbeat(body) {
 		return
 	}
 	switch strings.ToLower(p.DeviceType) {
