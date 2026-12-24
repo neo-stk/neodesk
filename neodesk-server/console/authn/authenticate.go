@@ -68,8 +68,8 @@ const PasswordSignInOffKey = "password_signin_off"
 // API's sign-ins while it is off.
 const PasswordSignInOffMessage = "Password sign-in is turned off on this server. Sign in with single sign-on or a passkey in the web console (Sign in with NeoDesk in the desktop app)."
 
-// rolePro marks accounts for the RustDesk desktop client only. They cannot
-// sign in to the console.
+// rolePro marks accounts for the RustDesk desktop client only. They sign in
+// to the client API (AuthenticateClient), never to the console.
 const rolePro = "pro"
 
 // User is the account a sign-in answers with. Its JSON is what the route
@@ -383,12 +383,9 @@ func (s *Service) provisionLocalUserFromGo(ctx context.Context, username, passwo
 }
 
 // authSuccessFromUser builds the answer for an account whose credentials
-// were accepted. It is nil for the role "pro". accept is the signal
-// server's answer when it was the one that accepted.
+// were accepted. accept is the signal server's answer when it was the one
+// that accepted.
 func authSuccessFromUser(user *Account, accept *goAccept) *User {
-	if user.Role.Valid && user.Role.String == rolePro {
-		return nil
-	}
 	result := &User{
 		ID:                user.ID,
 		Username:          user.Username,
@@ -406,16 +403,29 @@ func authSuccessFromUser(user *Account, accept *goAccept) *User {
 
 // finish turns accepted credentials into the outcome and notes the
 // sign-in on the row unless the second factor is still due. A disabled
-// account is the failure FailureAccountDisabled, a pro account the failure
-// FailureProOnly.
+// account is the failure FailureAccountDisabled.
+//
+// A pro account gets its outcome too, which only AuthenticateClient hands
+// on. As on the signal server's port (api, twoFactorSetupDue and
+// passkeyDue) the rules that make an account set up a second factor leave
+// it out, because the set-up happens in the console; a second factor it has
+// and a new password it must choose count. Nothing is noted on its row
+// here: the client API does that once the sign-in is complete.
 func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (Outcome, error) {
 	if s.ended(ctx, user) {
 		s.log.Info(fmt.Sprintf("[AUTH] Login refused: '%s' is disabled", logName(user.Username)))
 		return Outcome{Failure: FailureAccountDisabled}, nil
 	}
 	result := authSuccessFromUser(user, accept)
-	if result == nil {
-		return Outcome{Failure: FailureProOnly}, nil
+	if user.Role.Valid && user.Role.String == rolePro {
+		if normalizeAuthProvider(user.AuthProvider.String) == providerLocal {
+			policy, err := s.AccountPolicy(ctx, user.ID.V)
+			if err != nil {
+				return Outcome{}, err
+			}
+			result.PasswordChangeRequired = policy.MustChangePassword
+		}
+		return Outcome{User: result}, nil
 	}
 	// A passkey is a second factor like the app (passkey.go), and a role
 	// that must use one adds one first
@@ -476,7 +486,8 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 //     sign-on account under the name lower-cased and trimmed.
 //
 // An account with the role "pro" is refused: with FailureProOnly when its
-// credentials were accepted, plainly otherwise. So is a disabled account,
+// credentials were accepted, plainly otherwise (AuthenticateClient takes
+// it). So is a disabled account,
 // with FailureAccountDisabled. The outcome's user has
 // TOTPRequired set when the second factor is due, TOTPSetupRequired
 // when two-factor sign-in is mandatory (for every local account, or for
@@ -496,19 +507,44 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 // sign-in also when the request goes away: the account may exist there
 // already.
 func (s *Service) Authenticate(ctx context.Context, username, password string) (Outcome, error) {
-	if off, err := s.PasswordSignInOff(ctx); err != nil {
-		return Outcome{}, err
-	} else if off {
-		return Outcome{Failure: FailurePasswordSignInOff}, nil
+	outcome, err := s.checkCredentials(ctx, username, password)
+	if err == nil && outcome.User.isPro() {
+		outcome = Outcome{Failure: FailureProOnly}
 	}
-	outcome, err := s.authenticate(ctx, username, password)
-	if err == nil {
+	if err == nil && outcome.Failure != FailurePasswordSignInOff {
 		s.countSignIn(outcome)
 	}
 	return outcome, err
 }
 
-// authenticate is Authenticate without the metrics.
+// AuthenticateClient is Authenticate for the sign-in of the client API
+// (POST /api/login), which gives an access token and no console session.
+// It is the one sign-in that takes a pro account.
+func (s *Service) AuthenticateClient(ctx context.Context, username, password string) (Outcome, error) {
+	outcome, err := s.checkCredentials(ctx, username, password)
+	if err == nil && outcome.Failure != FailurePasswordSignInOff {
+		s.countSignIn(outcome)
+	}
+	return outcome, err
+}
+
+// isPro reports whether the account is for the client API only.
+func (u *User) isPro() bool {
+	return u != nil && u.Role.Valid && u.Role.String == rolePro
+}
+
+// checkCredentials checks the name and the password, unless password
+// sign-in is off. Its outcome can hold a pro account.
+func (s *Service) checkCredentials(ctx context.Context, username, password string) (Outcome, error) {
+	if off, err := s.PasswordSignInOff(ctx); err != nil {
+		return Outcome{}, err
+	} else if off {
+		return Outcome{Failure: FailurePasswordSignInOff}, nil
+	}
+	return s.authenticate(ctx, username, password)
+}
+
+// authenticate is checkCredentials with password sign-in on.
 func (s *Service) authenticate(ctx context.Context, username, password string) (Outcome, error) {
 	if jsTrim(username) == "" {
 		quoted, _ := store.NullString{String: username, Valid: true}.MarshalJSON()
