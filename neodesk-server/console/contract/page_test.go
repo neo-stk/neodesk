@@ -81,47 +81,47 @@ func TestPolicyHashOfThePagesOwnScriptIsAWord(t *testing.T) {
 	}
 }
 
-// Two builds of the web app give the same page; what the server puts into
-// the page, a change of the template and a policy that does not allow the
-// page's script still show.
-func TestStablePageIsTheSameForEveryBuild(t *testing.T) {
-	first, firstHash := shellPage("U1O-cXFv", "1794272287207", "")
-	second, secondHash := shellPage("Bq7-2kLm", "1795000000000", "")
-	a := pageAnswer(first, "script-src 'self' 'sha256-"+firstHash+"'")
-	b := pageAnswer(second, "script-src 'self' 'sha256-"+secondHash+"'")
-	if diffs := CompareAnswers(newGoldenAnswer(a, nil, nil), b); len(diffs) > 0 {
-		t.Errorf("two builds differ: %q", diffStrings(diffs))
-	}
-	if strings.Contains(a.Body.Head, "U1O") {
-		t.Errorf("head still names the build: %s", a.Body.Head)
+// A golden holds none of the web app's page but what the server puts into
+// it, so a change of its template, fonts or files touches no golden. The
+// server's own tags and a policy that does not allow the page's script
+// still show.
+func TestStablePageKeepsOnlyWhatTheServerPutsIn(t *testing.T) {
+	const errorTag = `<meta name="bd-error" content="404" data-message="Gone">`
+	first, firstHash := shellPage("U1O-cXFv", "1794272287207", errorTag)
+	second, secondHash := shellPage("Bq7-2kLm", "1795000000000", errorTag)
+	plain, plainHash := shellPage("Bq7-2kLm", "1795000000000", "")
+	policy := func(hash string) string { return "script-src 'self' 'sha256-" + hash + "'" }
+	golden := newGoldenAnswer(pageAnswer(first, policy(firstHash)), nil, nil)
+	if golden.Body.Head != webAppPage+errorTag {
+		t.Errorf("golden holds %q, want the page's word and the server's tag", golden.Body.Head)
 	}
 
+	font := `<link rel="preload" href="/fonts/Symbols.woff2?v=41b3c8c5b1f6" as="font">`
 	cases := []struct {
-		name   string
-		answer Answer
-		where  string
+		name, page, hash string
+		where            string // the one place that differs, "" for none
 	}{
-		{"the server's error tag", func() Answer {
-			p, h := shellPage("Bq7-2kLm", "1795000000000", `<meta name="bd-error" content="404">`)
-			return pageAnswer(p, "script-src 'self' 'sha256-"+h+"'")
-		}(), "body"},
-		{"another template", pageAnswer(strings.Replace(second, `<html lang="en">`, `<html lang="de">`, 1), "script-src 'self' 'sha256-"+secondHash+"'"), "body"},
-		{"a hash of another script", pageAnswer(second, "script-src 'self' 'sha256-"+firstHash+"'"), "header content-security-policy"},
-		{"one file more", pageAnswer(strings.Replace(second, `<script src="/console-boot.js">`, `<link href="/_ui/immutable/chunks/zz.js" rel="modulepreload"><script src="/console-boot.js">`, 1), "script-src 'self' 'sha256-"+secondHash+"'"), "body"},
+		{"another build", second, secondHash, ""},
+		{"another template", strings.Replace(second, `<meta charset="utf-8" />`, font, 1), secondHash, ""},
+		{"without the server's error tag", plain, plainHash, "body"},
+		{"a text for browsers without JavaScript", strings.Replace(second, "<body>", "<body><noscript>Open the app</noscript>", 1), secondHash, "body"},
+		{"a hash of another script", second, firstHash, "header content-security-policy"},
 	}
 	for _, c := range cases {
-		diffs := CompareAnswers(newGoldenAnswer(a, nil, nil), c.answer)
+		diffs := CompareAnswers(golden, pageAnswer(c.page, policy(c.hash)))
+		if c.where == "" && len(diffs) == 0 {
+			continue
+		}
 		if len(diffs) != 1 || diffs[0].Where != c.where {
-			t.Errorf("%s: diffs %q, want one in %s", c.name, diffStrings(diffs), c.where)
+			t.Errorf("%s: diffs %q, want them in %q only", c.name, diffStrings(diffs), c.where)
 		}
 	}
 }
 
-// Only SvelteKit's start script loses its text; another inline script of
-// a page is compared as it is.
-func TestStablePageKeepsOtherScripts(t *testing.T) {
+// A page that is not the web app's is compared as it is.
+func TestStablePageKeepsOtherPages(t *testing.T) {
 	page := `<html><head><script>window.x = 1</script></head><body><script src="/a.js"></script></body></html>`
-	if got := stablePage(page, nil); got != page {
+	if got := stablePage(page); got != page {
 		t.Errorf("stable page = %s, want it unchanged", got)
 	}
 }

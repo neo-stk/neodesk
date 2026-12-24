@@ -10,12 +10,12 @@
 - **Add devices**, **Servers** says that NeoDesk Headless doesn't update itself, and how to update it (#1335).
 
 ### Fixed
-- The terminal of computers with a MeshCentral agent works on Windows too, with the window's size. The agent has no terminal module there, so the server sends MeshCentral's unchanged with the agent core (#1333).
+- A desktop, terminal or file session with a MeshCentral agent carries only the kind of data it was opened for, on the server side (#1333).
 - The remote desktop of computers with an unmodified MeshCentral agent opens. Screens with a photo or much detail show too, the picture keeps its proportions, and **Scaling** works for these computers (#1333).
 - View only links show the desktop of computers with a MeshCentral agent (#1333).
 - **Files** works with computers that have a MeshCentral agent: folders open, files arrive whole in both directions, and a broken transfer says so (#1333).
 - MeshCentral agents on Windows connect. The server refused their signature (#1333).
-- The terminal of computers with a MeshCentral agent has the window's size on Linux, and the first command no longer fails because the size went to the shell. On Windows it says that it doesn't work yet instead of staying empty (#1333).
+- The terminal of computers with a MeshCentral agent works on Linux and Windows, with the window's size. The first command no longer fails because the size went to the shell. Agents on Windows have no terminal module, so the server sends MeshCentral's unchanged with the agent core (#1333).
 
 ---
 

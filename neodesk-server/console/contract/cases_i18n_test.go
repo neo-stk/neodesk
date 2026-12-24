@@ -30,13 +30,13 @@ func init() {
 			Name: "languages-no-compression", Path: "/api/i18n/languages",
 			Headers: map[string]string{"Accept-Encoding": "identity"}, Roles: contract.Roles("signed-out", "admin"),
 		},
-		contract.Case{Name: "translations-de", Path: "/api/i18n/translations/de"},
-		contract.Case{Name: "translations-zh-tw", Path: "/api/i18n/translations/zh-TW", Roles: contract.Roles("signed-out", "viewer")},
+		contract.Case{Name: "translations-de", Path: "/api/i18n/translations/de", Volatile: contract.AllTextsInData},
+		contract.Case{Name: "translations-zh-tw", Path: "/api/i18n/translations/zh-TW", Volatile: contract.AllTextsInData, Roles: contract.Roles("signed-out", "viewer")},
 		contract.Case{Name: "translations-unknown", Path: "/api/i18n/translations/xx", Roles: contract.Roles("signed-out", "viewer")},
 		contract.Case{Name: "translations-not-a-code", Path: "/api/i18n/translations/de.json", Roles: contract.Roles("signed-out", "viewer")},
 		contract.Case{Name: "translations-inherited-name", Path: "/api/i18n/translations/constructor", Roles: contract.Roles("signed-out", "viewer")},
 		contract.Case{
-			Name: "translations-no-compression", Path: "/api/i18n/translations/de",
+			Name: "translations-no-compression", Path: "/api/i18n/translations/de", Volatile: contract.AllTextsInData,
 			Headers: map[string]string{"Accept-Encoding": "identity"}, Roles: contract.Roles("signed-out"),
 		},
 

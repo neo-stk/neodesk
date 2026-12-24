@@ -84,9 +84,9 @@
    "body": {
     "kind": "bytes",
     "type": "text/html",
-    "length": 2716,
-    "sha256": "8325f9bbfdcfa6f610b69e26714df4215fe9e59f1f12bfa872e25355fda2c791",
-    "head": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\" data-theme=\"light\" data-theme-mode=\"system\">\n\t<head><meta name=\"bd-error\" content=\"403\">\n\t\t<meta charset=\"utf-8\" />\n\t\t<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\" />\n\t\t<meta name=\"robots\" content=\"noindex, nofollow\""
+    "length": 50,
+    "sha256": "54f2d2c0d36b57602dbd8460d6a294f77ea08212ca1b32ebc226e39317f593a8",
+    "head": "<web-app-page><meta name=\"bd-error\" content=\"403\">"
    }
   },
   {

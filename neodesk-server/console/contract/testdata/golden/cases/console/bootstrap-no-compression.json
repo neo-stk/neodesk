@@ -711,7 +711,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=c671dd9f640cac7a"
+      "strings_url": "/api/console/strings/en?v=<revision>"
      },
      "nav": [
       {
@@ -1640,7 +1640,7 @@
       ],
       "code": "en",
       "dir": "ltr",
-      "strings_url": "/api/console/strings/en?v=c671dd9f640cac7a"
+      "strings_url": "/api/console/strings/en?v=<revision>"
      },
      "nav": [
       {

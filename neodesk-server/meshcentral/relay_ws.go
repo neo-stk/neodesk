@@ -5,6 +5,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
+	"strconv"
 	"sync"
 	"time"
 
@@ -38,8 +40,10 @@ type relayPeer struct {
 	ctx     context.Context
 	userID  string
 	browser bool
-	frames  chan relayFrame
-	gone    chan struct{}
+	// meta is the relay this socket joined, read once when it was accepted.
+	meta   *relayMeta
+	frames chan relayFrame
+	gone   chan struct{}
 }
 
 // newRelayPeer starts reading the socket until it ends or ctx ends.
@@ -117,11 +121,16 @@ func (g *Gateway) handleRelayWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing id", http.StatusBadRequest)
 		return
 	}
+	meta := g.getRelayMeta(relayID)
 	// A relay another instance set up meets there
-	if route := g.relayRouter; route != nil && g.getRelayMeta(relayID) == nil && route(w, r, relayID) {
+	if meta == nil {
+		if route := g.relayRouter; route != nil && route(w, r, relayID) {
+			return
+		}
+		http.Error(w, "invalid auth", http.StatusForbidden)
 		return
 	}
-	cookie, ok := g.relayCookie(relayID, q.Get("auth"), q.Get("rauth"))
+	cookie, browser, ok := g.relayAuth(relayID, q, meta)
 	if !ok {
 		http.Error(w, "invalid auth", http.StatusForbidden)
 		return
@@ -141,29 +150,42 @@ func (g *Gateway) handleRelayWS(w http.ResponseWriter, r *http.Request) {
 		defer stop()
 	}
 
-	peer := newRelayPeer(ctx, conn, cookie.RUserID, q.Get("browser") == "1")
-	g.pairRelay(ctx, relayID, peer, q.Get("p"))
+	peer := newRelayPeer(ctx, conn, cookie.RUserID, browser)
+	peer.meta = meta
+	g.pairRelay(ctx, relayID, peer, strconv.Itoa(meta.Protocol))
 }
 
-// relayCookie decodes the cookie of a relay socket (rauth wins over auth)
-// and checks that it names the node of the relay's agent.
-func (g *Gateway) relayCookie(relayID, auth, rauth string) (*RelayCookieData, bool) {
-	raw := auth
-	if rauth != "" {
-		raw = rauth
+// relayAuth decides which side of the relay a socket plays from its signed
+// cookie, not from a query it sets itself. The browser's cookie comes as
+// auth and the agent's as rauth; a cookie in the wrong place, both at once,
+// a kind (p) that is not the relay's, or a node that is not the relay's
+// agent is refused. So browser=1 decides nothing, and one side cannot take
+// the other's place.
+func (g *Gateway) relayAuth(relayID string, q url.Values, meta *relayMeta) (cookie *RelayCookieData, browser bool, ok bool) {
+	auth, rauth := q.Get("auth"), q.Get("rauth")
+	var raw string
+	switch {
+	case auth != "" && rauth != "":
+		return nil, false, false
+	case auth != "":
+		raw, browser = auth, true
+	case rauth != "":
+		raw, browser = rauth, false
+	default:
+		return nil, false, false
 	}
-	if raw == "" {
-		return nil, false
+	decoded, err := g.cookies.Decode(raw, 240)
+	if err != nil || decoded.NodeID == "" || decoded.Browser != browser {
+		return nil, false, false
 	}
-	cookie, err := g.cookies.Decode(raw, 240)
-	if err != nil || cookie.NodeID == "" {
-		return nil, false
+	// The cookie opens the one relay it was made for, to the relay's agent
+	if decoded.RelayID != relayID || meta.PeerID == "" || g.MeshNodeID(meta.PeerID) != decoded.NodeID {
+		return nil, false, false
 	}
-	meta := g.getRelayMeta(relayID)
-	if meta == nil || meta.PeerID == "" || g.MeshNodeID(meta.PeerID) != cookie.NodeID {
-		return nil, false
+	if p := q.Get("p"); p != "" && p != strconv.Itoa(meta.Protocol) {
+		return nil, false, false
 	}
-	return cookie, true
+	return decoded, browser, true
 }
 
 func isKvmRelayProto(proto string) bool {
@@ -299,6 +321,15 @@ func (g *Gateway) pipeSession(ctx context.Context, relayID, proto string, peer1,
 func pipeRelay(ctx context.Context, a, b *relayPeer, recorder *relayRecorder) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	// One guard watches the browser's frames toward the device, from the
+	// relay the browser socket was accepted onto.
+	var guard *tunnelGuard
+	switch {
+	case a.browser:
+		guard = newTunnelGuard(a.meta)
+	case b.browser:
+		guard = newTunnelGuard(b.meta)
+	}
 	var wg sync.WaitGroup
 	copyFrames := func(dst, src *relayPeer) {
 		defer wg.Done()
@@ -306,6 +337,14 @@ func pipeRelay(ctx context.Context, a, b *relayPeer, recorder *relayRecorder) {
 		for {
 			select {
 			case f := <-src.frames:
+				if src.browser {
+					if forward, reason := browserFrame(guard, f.typ, f.data); reason != "" {
+						src.ws.Close(websocket.StatusPolicyViolation, reason)
+						return
+					} else if !forward {
+						continue
+					}
+				}
 				if recorder != nil && len(f.data) > 0 {
 					recorder.Write(int(f.typ), f.data)
 				}

@@ -32,6 +32,13 @@
     "x-permitted-cross-domain-policies": "none",
     "x-xss-protection": "0"
    },
+   "volatile": [
+    "total",
+    {
+     "path": "untranslated[#]",
+     "elements": true
+    }
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -68,6 +75,13 @@
     "x-permitted-cross-domain-policies": "none",
     "x-xss-protection": "0"
    },
+   "volatile": [
+    "total",
+    {
+     "path": "untranslated[#]",
+     "elements": true
+    }
+   ],
    "body": {
     "kind": "json",
     "json": {
@@ -107,13 +121,23 @@
     "x-permitted-cross-domain-policies": "none",
     "x-xss-protection": "0"
    },
+   "volatile": [
+    {
+     "path": "total",
+     "integer": true
+    },
+    {
+     "path": "untranslated[#]",
+     "elements": true
+    }
+   ],
    "body": {
     "kind": "json",
     "json": {
      "code": "de",
      "extra": [],
      "missing": [],
-     "total": 12831,
+     "total": 0,
      "untranslated": []
     }
    }

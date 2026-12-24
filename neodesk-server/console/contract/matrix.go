@@ -51,10 +51,6 @@ type MatrixPlan struct {
 	Other int
 }
 
-// headEvery picks the GET routes that are also sent as HEAD: every n-th
-// one, in the order of the route list.
-const headEvery = 12
-
 // PlanMatrix builds the matrix for a route list. The order is the order of
 // the list, so the same list always gives the same requests.
 func PlanMatrix(routes []Route) MatrixPlan {
@@ -74,7 +70,6 @@ func PlanMatrix(routes []Route) MatrixPlan {
 			last[key] = route.ID
 		}
 	}
-	gets := 0
 	for _, route := range routes {
 		if route.App != ConsoleApp {
 			plan.Other++
@@ -103,13 +98,12 @@ func PlanMatrix(routes []Route) MatrixPlan {
 			plan.Writes = append(plan.Writes, write)
 		case http.MethodGet:
 			plan.Reads = append(plan.Reads, entry)
-			if gets%headEvery == 0 {
+			if matrixHeads[route.ID] {
 				head := entry
 				head.Method = http.MethodHead
 				head.ID = http.MethodHead + strings.TrimPrefix(route.ID, http.MethodGet)
 				plan.Reads = append(plan.Reads, head)
 			}
-			gets++
 		case http.MethodHead, http.MethodOptions:
 			plan.Reads = append(plan.Reads, entry)
 		default:

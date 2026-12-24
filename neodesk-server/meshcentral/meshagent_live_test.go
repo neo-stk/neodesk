@@ -108,7 +108,7 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		auth, err := gw.cookies.Encode(&RelayCookieData{RUserID: "test", NodeID: gw.MeshNodeID(req.DeviceID), ExpireMin: 240}, 240)
+		auth, err := gw.cookies.Encode(&RelayCookieData{RUserID: "test", NodeID: gw.MeshNodeID(req.DeviceID), ExpireMin: 240, Browser: true, RelayID: id}, 240)
 		if err != nil {
 			t.Fatal(err)
 		}

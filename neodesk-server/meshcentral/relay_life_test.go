@@ -46,9 +46,20 @@ func (w *relayWorld) tunnel(t *testing.T, protocol int) string {
 	return id
 }
 
-func (w *relayWorld) cookie(t *testing.T, node string) string {
+func (w *relayWorld) cookie(t *testing.T, relayID, node string) string {
 	t.Helper()
-	c, err := w.gw.cookies.Encode(&RelayCookieData{RUserID: "anna", NodeID: node, ExpireMin: 240}, 240)
+	c, err := w.gw.cookies.Encode(&RelayCookieData{RUserID: "anna", NodeID: node, ExpireMin: 240, RelayID: relayID}, 240)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// browserCookie is the console's cookie for a relay and node, which only the
+// browser side may present (as auth).
+func (w *relayWorld) browserCookie(t *testing.T, relayID, node string) string {
+	t.Helper()
+	c, err := w.gw.cookies.Encode(&RelayCookieData{RUserID: "anna", NodeID: node, ExpireMin: 240, Browser: true, RelayID: relayID}, 240)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,20 +109,36 @@ func TestRelayNeedsACookieOfItsNode(t *testing.T) {
 	id := w.tunnel(t, relayProtocolTerminal)
 	for what, query := range map[string]string{
 		"no cookie":           "p=1&id=" + id,
-		"a cookie of another": "p=1&id=" + id + "&auth=" + w.cookie(t, "nodeB"),
-		"a cookie of no node": "p=1&id=" + id + "&rauth=" + w.cookie(t, ""),
-		"an unknown relay":    "p=1&id=" + newRelayID() + "&auth=" + w.cookie(t, "nodeA"),
-		"a broken cookie":     "p=1&id=" + id + "&auth=x" + w.cookie(t, "nodeA"),
+		"a cookie of another": "p=1&id=" + id + "&auth=" + w.cookie(t, id, "nodeB"),
+		"a cookie of no node": "p=1&id=" + id + "&rauth=" + w.cookie(t, id, ""),
+		"an unknown relay":    "p=1&id=" + newRelayID() + "&auth=" + w.cookie(t, id, "nodeA"),
+		"a broken cookie":     "p=1&id=" + id + "&auth=x" + w.cookie(t, id, "nodeA"),
 	} {
 		if c, status := w.open(t, query); c != nil || status != http.StatusForbidden {
 			t.Errorf("%s: %d, want 403", what, status)
 		}
 	}
-	if c, status := w.open(t, "p=1&id="+id+"&rauth="+w.cookie(t, "nodeA")); c == nil {
+	if c, status := w.open(t, "p=1&id="+id+"&rauth="+w.cookie(t, id, "nodeA")); c == nil {
 		t.Fatalf("the agent's cookie: %d", status)
 	}
-	if c, status := w.open(t, "browser=1&p=1&id="+id+"&auth="+w.cookie(t, "nodeA")); c == nil {
+	if c, status := w.open(t, "p=1&id="+id+"&auth="+w.browserCookie(t, id, "nodeA")); c == nil {
 		t.Fatalf("the browser's cookie: %d", status)
+	}
+	// A browser's cookie as rauth, or the agent's as auth, is refused
+	if _, status := w.open(t, "p=1&id="+id+"&rauth="+w.browserCookie(t, id, "nodeA")); status != http.StatusForbidden {
+		t.Errorf("a browser cookie as rauth: %d, want 403", status)
+	}
+	if _, status := w.open(t, "p=1&id="+id+"&auth="+w.cookie(t, id, "nodeA")); status != http.StatusForbidden {
+		t.Errorf("the agent cookie as auth: %d, want 403", status)
+	}
+	// The kind must be the relay's
+	if _, status := w.open(t, "p=2&id="+id+"&auth="+w.browserCookie(t, id, "nodeA")); status != http.StatusForbidden {
+		t.Errorf("a desktop kind on a terminal relay: %d, want 403", status)
+	}
+	// A cookie for another relay to the same computer does not open this one
+	other := w.tunnel(t, relayProtocolTerminal)
+	if _, status := w.open(t, "p=1&id="+id+"&auth="+w.browserCookie(t, other, "nodeA")); status != http.StatusForbidden {
+		t.Errorf("a cookie of another relay: %d, want 403", status)
 	}
 }
 
@@ -121,13 +148,14 @@ func TestRelayNeedsACookieOfItsNode(t *testing.T) {
 func TestRelayHandlersEnd(t *testing.T) {
 	const wait = 400 * time.Millisecond
 	w := newRelayWorld(t, wait)
-	agent := func(id, p string) string { return "p=" + p + "&id=" + id + "&rauth=" + w.cookie(t, "nodeA") }
-	browser := func(id, p string) string { return "browser=1&p=" + p + "&id=" + id + "&auth=" + w.cookie(t, "nodeA") }
+	agent := func(id, p string) string { return "p=" + p + "&id=" + id + "&rauth=" + w.cookie(t, id, "nodeA") }
+	browser := func(id, p string) string { return "p=" + p + "&id=" + id + "&auth=" + w.browserCookie(t, id, "nodeA") }
 
 	// A waiting peer whose client goes away ends at once, long before its
 	// partner's time is over.
 	patient := newRelayWorld(t, time.Minute)
-	c, _ := patient.open(t, "p=1&id="+patient.tunnel(t, relayProtocolTerminal)+"&rauth="+patient.cookie(t, "nodeA"))
+	pid := patient.tunnel(t, relayProtocolTerminal)
+	c, _ := patient.open(t, "p=1&id="+pid+"&rauth="+patient.cookie(t, pid, "nodeA"))
 	patient.handlers(t, 1, time.Second, "a waiting peer")
 	c.Close(websocket.StatusNormalClosure, "")
 	patient.handlers(t, 0, 2*time.Second, "a waiting peer that closed")
@@ -191,23 +219,31 @@ func TestRelayPipes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	sendBin := func(c *websocket.Conn, data []byte) {
+		t.Helper()
+		if err := c.Write(ctx, websocket.MessageBinary, data); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, p := range []string{"1", "2"} {
 		protocol := relayProtocolTerminal
 		if p == "2" {
 			protocol = relayProtocolKVM
 		}
 		id := w.tunnel(t, protocol)
-		agent := dial("p=" + p + "&id=" + id + "&rauth=" + w.cookie(t, "nodeA"))
+		agent := dial("p=" + p + "&id=" + id + "&rauth=" + w.cookie(t, id, "nodeA"))
 		send(agent, "early")
-		viewer := dial("browser=1&p=" + p + "&id=" + id + "&auth=" + w.cookie(t, "nodeA"))
+		viewer := dial("p=" + p + "&id=" + id + "&auth=" + w.browserCookie(t, id, "nodeA"))
 		signal := RelayConnectSignal(false)
 		expect(viewer, signal)
 		expect(agent, signal)
 		expect(viewer, "early")
 		send(agent, "from agent")
 		expect(viewer, "from agent")
-		send(viewer, "from viewer")
-		expect(agent, "from viewer")
+		// The browser names its kind (the agent needs it), then sends that kind's data
+		send(viewer, p)
+		sendBin(viewer, []byte("from viewer"))
+		expect(agent, p, "from viewer")
 	}
 }
 
@@ -221,14 +257,14 @@ func TestDesktopViewerBeforeItsAgent(t *testing.T) {
 	defer cancel()
 	id := w.tunnel(t, relayProtocolKVM)
 	dial := func(query string) *websocket.Conn {
-		c, _, err := websocket.Dial(ctx, w.url+"?p=2&id="+id+"&"+query+w.cookie(t, "nodeA"), nil)
+		c, _, err := websocket.Dial(ctx, w.url+"?p=2&id="+id+"&"+query, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { c.CloseNow() })
 		return c
 	}
-	viewer := dial("browser=1&auth=")
+	viewer := dial("auth=" + w.browserCookie(t, id, "nodeA"))
 	started := make(chan error, 1)
 	go func() {
 		_, _, err := viewer.Read(ctx)
@@ -239,7 +275,7 @@ func TestDesktopViewerBeforeItsAgent(t *testing.T) {
 	}()
 	w.handlers(t, 1, time.Second, "a viewer alone")
 	time.Sleep(200 * time.Millisecond)
-	agent := dial("rauth=")
+	agent := dial("rauth=" + w.cookie(t, id, "nodeA"))
 	if err := <-started; err != nil {
 		t.Fatal(err)
 	}

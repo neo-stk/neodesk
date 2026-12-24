@@ -33,9 +33,9 @@
    "body": {
     "kind": "bytes",
     "type": "text/html",
-    "length": 2884,
-    "sha256": "b9fbe7556510a2cfcb5774f96a8f537d16626760c459e6d6553b7503fc1d3089",
-    "head": "<!doctype html>\n<html lang=\"en\" dir=\"ltr\" data-theme=\"light\" data-theme-mode=\"system\">\n\t<head><meta name=\"bd-error\" content=\"403\" data-message=\"Invalid or missing CSRF token. Please refresh the page and try again. If you recently disabled SSL, clear your browser cookies for this site and reload.\">\n\t"
+    "length": 218,
+    "sha256": "acf9515bf6e42098d97ad7bc421df18073a5c498664205d96dc593108cc74563",
+    "head": "<web-app-page><meta name=\"bd-error\" content=\"403\" data-message=\"Invalid or missing CSRF token. Please refresh the page and try again. If you recently disabled SSL, clear your browser cookies for this site and reload.\">"
    }
   }
  ]
