@@ -1,21 +1,40 @@
 ## [Unreleased]
 
+### Changed
+- _(none yet)_
+
+---
+
+## [4.3.2] — 2026-12-25
+
 ### Added
-- Two computers behind home routers can connect directly over UDP when **UDP hole punching** is on in the caller's app. Until now these sessions went over the relay. Tunnels follow with a later version of the apps (#1313).
+- Two computers behind home routers can connect directly over UDP when **UDP hole punching** is on in the caller's app. Until now these sessions went over the relay. It takes effect with a later version of the apps (#1313).
+- An organization's policy can block IP ranges: nobody connects from them, also when they are allowed. It takes effect with a later version of the apps (#1299).
+- **Companion updates:** the source new versions are imported from (GitHub, a folder or a mirror), a fixed version, and a hold until somebody approves (#1239).
+- The new server of a computer that moved can take over or remove the Wazuh agent its former server installed (#1256).
+- An administrator approves the key of a managed Mac's background service before it gets tasks that need administrator rights. It takes effect with a later version of the apps (#885).
+- A managed Mac's page says when its app was deleted while its service still runs. It takes effect with a later version of the apps (#1285).
+- Devices with a NeoDesk Headless older than the newest release are marked, on the device's page and as a filter (#1340).
+- When a network has too many relay connections open, the server tells the app the reason. It takes effect with a later version of the apps (#1290).
 
 ### Changed
 - From the first release of 2027, versions are year, release and fix: `27.1.0` is the first release of 2027, `27.1.1` a fix for it.
   The server and the apps of a release share the first two numbers.
+- An account that is limited to some devices sees only the entries about its devices in the audit log.
 - The session events for webhooks, syslog and Wazuh say where a tunnel leads and, at its end, how many connections it carried, once the device's app reports it (#1290).
+- A computer with a MeshCentral agent that waits for approval keeps one connection open and comes online right after **Approve** (#1348). Commands, terminal, files and desktop wait until its agent is ready, or say that it isn't yet (#1351).
+- At most 1000 computers can wait for approval at once. An app that finds the queue full asks again later.
 - **Add devices**, **Servers** says that NeoDesk Headless doesn't update itself, and how to update it (#1335).
 
 ### Fixed
 - A desktop, terminal or file session with a MeshCentral agent carries only the kind of data it was opened for, on the server side (#1333).
-- The remote desktop of computers with an unmodified MeshCentral agent opens. Screens with a photo or much detail show too, the picture keeps its proportions, and **Scaling** works for these computers (#1333).
-- View only links show the desktop of computers with a MeshCentral agent (#1333).
-- **Files** works with computers that have a MeshCentral agent: folders open, files arrive whole in both directions, and a broken transfer says so (#1333).
+- Computers with an unmodified MeshCentral agent can be controlled: commands, terminal, files, desktop, port relays and power actions (#1333).
+- The remote desktop of these computers shows screens with a photo or much detail too, keeps its proportions, and **Scaling** works. View only links show it as well (#1333).
+- **Files** works with these computers: folders open, files arrive whole in both directions, and a broken transfer says so (#1333).
 - MeshCentral agents on Windows connect. The server refused their signature (#1333).
-- The terminal of computers with a MeshCentral agent works on Linux and Windows, with the window's size. The first command no longer fails because the size went to the shell. Agents on Windows have no terminal module, so the server sends MeshCentral's unchanged with the agent core (#1333).
+- The terminal of these computers works on Linux and Windows, with the window's size. Agents on Windows have no terminal module, so the server sends MeshCentral's unchanged with the agent core (#1333).
+- Tasks run on a computer that moved here from another server or after a backup was restored. The app could take a new task for one it had already done (#1256).
+- Accounts with the role **Pro license (client API only)** can sign in to the client API through the console's address too (#1369).
 
 ---
 
@@ -1186,3 +1205,4 @@ Second release candidate, and the first as NeoDesk.
 [4.2.1]: https://github.com/neo-stk/neodesk/compare/v4.2.0...v4.2.1
 [4.3.0]: https://github.com/neo-stk/neodesk/compare/v4.2.1...v4.3.0
 [4.3.1]: https://github.com/neo-stk/neodesk/compare/v4.3.0...v4.3.1
+[4.3.2]: https://github.com/neo-stk/neodesk/compare/v4.3.1...v4.3.2
