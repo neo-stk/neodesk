@@ -205,9 +205,16 @@ func (h *relayHub) readAgent(agent *relayPeer, recorder *relayRecorder) {
 // readViewer sends a viewer's messages to the agent until the viewer
 // leaves or the hub ends.
 func (h *relayHub) readViewer(viewer *relayPeer) {
+	guard := newTunnelGuard(viewer.meta)
 	for {
 		select {
 		case f := <-viewer.frames:
+			if forward, reason := browserFrame(guard, f.typ, f.data); reason != "" {
+				viewer.ws.Close(websocket.StatusPolicyViolation, reason)
+				return
+			} else if !forward {
+				continue
+			}
 			h.mu.Lock()
 			agent, recorder := h.agent, h.recorder
 			h.mu.Unlock()
