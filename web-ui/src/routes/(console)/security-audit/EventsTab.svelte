@@ -159,7 +159,9 @@
 
 <section class="section" aria-labelledby="{uid}-title">
 	<h2 id="{uid}-title" class="sr-only">{t('security_audit.tab_server_events')}</h2>
-	<p class="section-note">{limited ? t('security_audit.limited_note') : t('security_audit.server_events_note')}</p>
+	<p class="section-note">
+		{limited ? t('security_audit.limited_note') : t('security_audit.server_events_note')}
+	</p>
 
 	{#if range}
 		<section class="section" aria-labelledby="{uid}-chart">

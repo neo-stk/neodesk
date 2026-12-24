@@ -232,7 +232,9 @@
 
 <section class="section" aria-labelledby="{uid}-title">
 	<h2 id="{uid}-title" class="sr-only">{t('security_audit.tab_audit_log')}</h2>
-	<p class="section-note">{limited ? t('security_audit.limited_note') : t('security_audit.audit_log_note')}</p>
+	<p class="section-note">
+		{limited ? t('security_audit.limited_note') : t('security_audit.audit_log_note')}
+	</p>
 	<Toolbar>
 		{#snippet search()}<SearchField
 				label={t('security_audit.audit_search')}
