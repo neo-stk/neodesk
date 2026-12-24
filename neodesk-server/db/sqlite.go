@@ -2156,6 +2156,8 @@ func (s *SQLiteDB) cascadePeerIDInTx(tx *sql.Tx, oldID, newID string) error {
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"device_packet_key_" + newID, "device_packet_key_" + oldID}},
 		{`DELETE FROM server_config WHERE key = ?`, []any{"strategy_sent_" + newID}},
 		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
+		{`DELETE FROM server_config WHERE key = ?`, []any{"telemetry_root_seq_" + newID}},
+		{`UPDATE server_config SET key = ? WHERE key = ?`, []any{"telemetry_root_seq_" + newID, "telemetry_root_seq_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = ?`, []any{"pending_device_" + newID}},
@@ -3391,18 +3393,24 @@ func (s *SQLiteDB) QueueTelemetryCommand(command *TelemetryCommand) (int64, erro
 
 // GetPendingTelemetryCommands returns non-expired commands for heartbeat.
 func (s *SQLiteDB) GetPendingTelemetryCommands(deviceID string, limit int) ([]*TelemetryCommand, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
 	if limit <= 0 || limit > 20 {
 		limit = 10
 	}
+	return s.PendingTelemetryCommandsAfter(deviceID, 0, limit)
+}
+
+// PendingTelemetryCommandsAfter returns the next limit of them with an id
+// above after.
+func (s *SQLiteDB) PendingTelemetryCommandsAfter(deviceID string, after int64, limit int) ([]*TelemetryCommand, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
 	rows, err := s.db.Query(`
 		SELECT id, device_id, command, args, status, result, created_at, expires_at, completed_at
 		FROM device_telemetry_commands
-		WHERE device_id = ? AND status = 'pending'
+		WHERE device_id = ? AND status = 'pending' AND id > ?
 		  AND (expires_at = '' OR expires_at > datetime('now'))
-		ORDER BY id ASC LIMIT ?`, deviceID, limit)
+		ORDER BY id ASC LIMIT ?`, deviceID, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -3443,8 +3451,8 @@ func (s *SQLiteDB) CompleteTelemetryCommand(deviceID string, id int64, status, r
 // OpenTelemetryCommands returns which of ids are commands of deviceID
 // that still take an answer (pending or running, and not expired), with
 // the name of each command.
-func (s *SQLiteDB) OpenTelemetryCommands(deviceID string, ids []int64) (map[int64]string, error) {
-	open := map[int64]string{}
+func (s *SQLiteDB) OpenTelemetryCommands(deviceID string, ids []int64) (map[int64]OpenTelemetryCommand, error) {
+	open := map[int64]OpenTelemetryCommand{}
 	if len(ids) == 0 {
 		return open, nil
 	}
@@ -3455,7 +3463,7 @@ func (s *SQLiteDB) OpenTelemetryCommands(deviceID string, ids []int64) (map[int6
 		args = append(args, id)
 	}
 	rows, err := s.db.Query(`
-		SELECT id, command FROM device_telemetry_commands
+		SELECT id, command, args FROM device_telemetry_commands
 		WHERE device_id = ? AND id IN (`+inList(len(ids))+`) AND status IN ('pending', 'running')
 		  AND (expires_at = '' OR expires_at > datetime('now'))`, args...)
 	if err != nil {
@@ -3464,8 +3472,8 @@ func (s *SQLiteDB) OpenTelemetryCommands(deviceID string, ids []int64) (map[int6
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var command string
-		if err := rows.Scan(&id, &command); err != nil {
+		var command OpenTelemetryCommand
+		if err := rows.Scan(&id, &command.Command, &command.Args); err != nil {
 			return nil, err
 		}
 		open[id] = command

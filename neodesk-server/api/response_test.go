@@ -100,7 +100,7 @@ func TestResponseLockIsSealedBoundAndAnsweredOnce(t *testing.T) {
 		t.Fatalf("stored commands %+v; the name of who asked must not go to the device", stored)
 	}
 	// A plain answer carries no command
-	if plain := d.srv.telemetryCommandsForDevice(d.id); len(d.srv.responseCommands(d.id, plain, nil)) != 0 {
+	if plain := d.srv.telemetryCommandsForDevice(d.id, everyCommand); len(d.srv.responseCommands(d.id, plain, nil)) != 0 {
 		t.Fatal("a command went to an answer without a signer")
 	}
 	sealed := d.beat(t, nil)

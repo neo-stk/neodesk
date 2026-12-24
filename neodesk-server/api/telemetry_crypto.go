@@ -24,7 +24,12 @@ import (
 var telemetrySequenceMu sync.Mutex
 var telemetryLastSequence = make(map[string]uint64)
 
-const telemetrySequenceConfigPrefix = "telemetry_seq_"
+const (
+	telemetrySequenceConfigPrefix = "telemetry_seq_"
+	// The root channel (root_channel.go) counts on its own: another process
+	// of the device numbers its requests
+	rootSequenceConfigPrefix = "telemetry_root_seq_"
+)
 
 type telemetryEnvelope struct {
 	Version            int    `json:"version"`
@@ -36,6 +41,9 @@ type telemetryEnvelope struct {
 	Nonce              string `json:"nonce"`
 	Ciphertext         string `json:"ciphertext"`
 	Signature          string `json:"signature"`
+	// Channel is empty, or "root" for a request of the device's root service
+	// (root_channel.go). The signature covers it.
+	Channel string `json:"channel,omitempty"`
 	// Format 2 has these in place of the two keys and the nonce
 	// (telemetry_hybrid.go)
 	KEMCiphertext string `json:"kem_ciphertext,omitempty"`
@@ -77,7 +85,8 @@ func (s *Server) forgetSecureDeviceState(deviceID string) {
 		return
 	}
 	telemetrySequenceMu.Lock()
-	delete(telemetryLastSequence, deviceID)
+	delete(telemetryLastSequence, telemetrySequenceConfigPrefix+deviceID)
+	delete(telemetryLastSequence, rootSequenceConfigPrefix+deviceID)
 	telemetrySequenceMu.Unlock()
 }
 
@@ -89,8 +98,10 @@ func (s *Server) resetSecureDeviceState(deviceID string) error {
 	if deviceID == "" {
 		return fmt.Errorf("device ID is required")
 	}
-	if err := s.db.DeleteConfig(telemetrySequenceConfigPrefix + deviceID); err != nil {
-		return fmt.Errorf("delete telemetry sequence for %s: %w", deviceID, err)
+	for _, prefix := range []string{telemetrySequenceConfigPrefix, rootSequenceConfigPrefix} {
+		if err := s.db.DeleteConfig(prefix + deviceID); err != nil {
+			return fmt.Errorf("delete telemetry sequence for %s: %w", deviceID, err)
+		}
 	}
 	if err := s.db.DeleteConfig(packetKeyConfigPrefix + deviceID); err != nil {
 		return fmt.Errorf("delete the packet key of %s: %w", deviceID, err)
@@ -163,6 +174,11 @@ func telemetrySigningMessage(envelope telemetryEnvelope) []byte {
 	if envelope.ResponsePublicKey != "" {
 		message += "|" + envelope.ResponsePublicKey
 	}
+	if envelope.Channel != "" {
+		// In front, where an app's text has its version: no other field can
+		// take the channel's place, and an older server refuses the text
+		message = envelope.Channel + "|" + message
+	}
 	return []byte(message)
 }
 
@@ -171,7 +187,9 @@ func telemetryKeySigningMessage(version int, keyID, publicKey string) []byte {
 }
 
 // openTelemetryEnvelope opens a heartbeat or API request the device sealed.
-// call is what it was sent as, which format 2 is bound to.
+// call is what it was sent as: its channel, which both formats are bound to,
+// and the rest, which format 2 is bound to. An envelope of another channel is
+// refused.
 func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, call sealedCall) (*openedTelemetryEnvelope, error) {
 	if s.telemetryKeys == nil {
 		return nil, fmt.Errorf("telemetry encryption is not initialized")
@@ -179,6 +197,9 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 	var envelope telemetryEnvelope
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return nil, fmt.Errorf("invalid telemetry envelope: %w", err)
+	}
+	if envelope.Channel != call.channel {
+		return nil, fmt.Errorf("telemetry envelope channel mismatch")
 	}
 	if envelope.DeviceID != deviceID {
 		return nil, fmt.Errorf("telemetry envelope identity mismatch")
@@ -193,7 +214,7 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 		if parts, box, ok = requestParts(envelope, call); !ok {
 			return nil, fmt.Errorf("invalid telemetry envelope of format 2")
 		}
-		message = hybrid.Frame(telemetry2Request+signedSuffix, append(slices.Clone(parts), box)...)
+		message = hybrid.Frame(call.label()+signedSuffix, append(slices.Clone(parts), box)...)
 	default:
 		// A newer format, from an app that still has the key of a newer
 		// server: this one's key tells it which format to use
@@ -225,7 +246,7 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 	var plaintext []byte
 	var reply *telemetryReply
 	if envelope.Version == 2 {
-		plaintext, reply, err = openHybridRequest(serverKey, parts, box)
+		plaintext, reply, err = openHybridRequest(serverKey, call.label(), parts, box)
 	} else {
 		plaintext, reply, err = openFirstEnvelope(serverKey, envelope)
 	}
@@ -236,9 +257,23 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 		return nil, fmt.Errorf("telemetry payload too large")
 	}
 
+	if !json.Valid(plaintext) {
+		return nil, fmt.Errorf("decrypted telemetry is not JSON")
+	}
+	if call.channel == envelopeChannelRoot {
+		if reply == nil {
+			return nil, errRootChannelPayload
+		}
+		if err := rootSequenceInTime(envelope.Sequence, time.Now()); err != nil {
+			return nil, err
+		}
+	}
+
+	// Last, when every field holds: what is refused uses up no number
 	telemetrySequenceMu.Lock()
-	last := telemetryLastSequence[deviceID]
-	if stored, err := s.db.GetConfig(telemetrySequenceConfigPrefix + deviceID); err == nil {
+	sequenceKey := call.sequencePrefix() + deviceID
+	last := telemetryLastSequence[sequenceKey]
+	if stored, err := s.db.GetConfig(sequenceKey); err == nil {
 		if storedSequence, err := strconv.ParseUint(stored, 10, 64); err == nil && storedSequence > last {
 			last = storedSequence
 		}
@@ -247,16 +282,13 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 		telemetrySequenceMu.Unlock()
 		return nil, fmt.Errorf("telemetry replay rejected")
 	}
-	telemetryLastSequence[deviceID] = envelope.Sequence
-	if err := s.db.SetConfig(telemetrySequenceConfigPrefix+deviceID, strconv.FormatUint(envelope.Sequence, 10)); err != nil {
+	telemetryLastSequence[sequenceKey] = envelope.Sequence
+	if err := s.db.SetConfig(sequenceKey, strconv.FormatUint(envelope.Sequence, 10)); err != nil {
 		telemetrySequenceMu.Unlock()
 		return nil, fmt.Errorf("telemetry sequence persistence failed: %w", err)
 	}
 	telemetrySequenceMu.Unlock()
 
-	if !json.Valid(plaintext) {
-		return nil, fmt.Errorf("decrypted telemetry is not JSON")
-	}
 	return &openedTelemetryEnvelope{
 		Payload:         json.RawMessage(plaintext),
 		Reply:           reply,

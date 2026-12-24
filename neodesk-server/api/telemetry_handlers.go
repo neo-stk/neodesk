@@ -126,14 +126,25 @@ func (s *Server) saveClientTelemetry(deviceID string, raw json.RawMessage) {
 	for _, snapshot := range envelope.Snapshots {
 		s.saveDeviceSnapshot(deviceID, snapshot)
 	}
-	var open map[int64]string
-	if len(envelope.Results) > 0 {
-		open = s.openTelemetryCommands(deviceID, envelope.Results)
+	// What a device's root service does, only that one answers
+	whose := everyCommand
+	if s.DeviceCapable(deviceID, CapRootChannel) {
+		whose = appCommand
 	}
-	for _, result := range envelope.Results {
+	s.saveCommandResults(deviceID, envelope.Results, whose)
+}
+
+// saveCommandResults stores what a device answered to its commands. whose
+// says which commands the sender may answer.
+func (s *Server) saveCommandResults(deviceID string, results []clientTelemetryCommandResult, whose commandFilter) {
+	if len(results) == 0 {
+		return
+	}
+	open := s.openTelemetryCommands(deviceID, results)
+	for _, result := range results {
 		// A device completes only commands queued for it.
-		command := open[result.ID]
-		if result.ID <= 0 || command == "" {
+		command := open[result.ID].Command
+		if result.ID <= 0 || command == "" || !whose(command, open[result.ID].Args) {
 			continue
 		}
 		var resultObject struct {
@@ -245,9 +256,9 @@ func (s *Server) saveDeviceSnapshot(deviceID string, snapshot clientTelemetrySna
 }
 
 // openTelemetryCommands are the commands of the results that wait for
-// the device's answer, by id with their names: queued for this device,
+// the device's answer, by id with what they are: queued for this device,
 // pending or running, and not expired.
-func (s *Server) openTelemetryCommands(deviceID string, results []clientTelemetryCommandResult) map[int64]string {
+func (s *Server) openTelemetryCommands(deviceID string, results []clientTelemetryCommandResult) map[int64]db.OpenTelemetryCommand {
 	ids := make([]int64, 0, len(results))
 	for _, result := range results {
 		if result.ID > 0 && len(ids) < 64 {
@@ -261,10 +272,29 @@ func (s *Server) openTelemetryCommands(deviceID string, results []clientTelemetr
 	return open
 }
 
-func (s *Server) telemetryCommandsForDevice(deviceID string) []queuedTelemetryCommand {
-	commands, err := s.db.GetPendingTelemetryCommands(deviceID, 10)
-	if err != nil {
-		return nil
+// telemetryCommandsAtOnce is how many commands an answer brings.
+const telemetryCommandsAtOnce = 10
+
+// telemetryCommandsForDevice are the oldest commands that wait for the device
+// and are whose. Those of others don't count for the limit: ten scripts that
+// wait for the app must not hide the work of the root service.
+func (s *Server) telemetryCommandsForDevice(deviceID string, whose commandFilter) []queuedTelemetryCommand {
+	const page = 50
+	var commands []*db.TelemetryCommand
+	for after := int64(0); len(commands) < telemetryCommandsAtOnce; {
+		found, err := s.db.PendingTelemetryCommandsAfter(deviceID, after, page)
+		if err != nil {
+			return nil
+		}
+		for _, command := range found {
+			after = command.ID
+			if len(commands) < telemetryCommandsAtOnce && whose(command.Command, command.Args) {
+				commands = append(commands, command)
+			}
+		}
+		if len(found) < page {
+			break
+		}
 	}
 	result := make([]queuedTelemetryCommand, 0, len(commands))
 	for _, command := range commands {

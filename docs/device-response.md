@@ -52,13 +52,17 @@ it runs with: isolation and screen lock need the privileged process
 `response_isolate_v1` must implement every rule of 5.2, including the
 roll-back. Desktops on Linux and macOS don't list
 `response_block_sessions_v1`: the signed-in person owns what would enforce
-it, so the server blocks on its side alone there (5.1). On Linux a system
+it, so the server blocks on its side alone there (5.1). On a Mac the
+Companion lists `response_lock_screen_v1` and `response_isolate_v1` for its
+background service, which gets `response.lock_screen` and `response_state`
+over its own channel and sends `response_report` there
+(docs/root-channel.md); the app shows the message window (the system's
+alert). NeoDesk Desktop on a Mac lists the message window only. On Linux a system
 without nftables doesn't list `response_isolate_v1` (5.2). On a Linux desktop
 the message window is zenity's, or kdialog's where zenity is missing, in
 the signed-in person's session; a desktop with neither doesn't list
-`response_message_v1`, and NeoDesk Headless never lists it. Not built yet
-(#977): isolation and screen lock on macOS, the message window on macOS,
-and isolation on a Linux desktop; those builds don't list the capability.
+`response_message_v1`, and NeoDesk Headless never lists it. Not built
+yet (#977): isolation on a Linux desktop, which doesn't list the capability.
 
 What the server does for a device that lacks one:
 

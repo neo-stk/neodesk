@@ -329,7 +329,7 @@ func TestWazuhEnrolmentGoesOnlyToTheSignerOfTheHeartbeat(t *testing.T) {
 		t.Fatalf("peer: %v", err)
 	}
 	signer := append([]byte(nil), peer.PK...)
-	if got := srv.wazuhEnrolments(deviceID, srv.telemetryCommandsForDevice(deviceID), signer); len(got) != 1 {
+	if got := srv.wazuhEnrolments(deviceID, srv.telemetryCommandsForDevice(deviceID, everyCommand), signer); len(got) != 1 {
 		t.Fatalf("the heartbeat's own signer gets %d commands", len(got))
 	}
 	// The key is replaced as an approved re-key does: by one that differs
@@ -338,10 +338,10 @@ func TestWazuhEnrolmentGoesOnlyToTheSignerOfTheHeartbeat(t *testing.T) {
 	if err := srv.db.UpsertPeer(peer); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.wazuhEnrolments(deviceID, srv.telemetryCommandsForDevice(deviceID), signer); len(got) != 0 {
+	if got := srv.wazuhEnrolments(deviceID, srv.telemetryCommandsForDevice(deviceID, everyCommand), signer); len(got) != 0 {
 		t.Fatalf("the former signer gets %d commands", len(got))
 	}
-	if got := srv.wazuhEnrolments(deviceID, srv.telemetryCommandsForDevice(deviceID), nil); len(got) != 0 {
+	if got := srv.wazuhEnrolments(deviceID, srv.telemetryCommandsForDevice(deviceID, everyCommand), nil); len(got) != 0 {
 		t.Fatalf("an answer without a signer gets %d commands", len(got))
 	}
 	if len(commandsNamed(t, srv.db, deviceID, fleetRunCommand)) != 1 {
