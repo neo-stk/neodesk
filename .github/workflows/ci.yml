@@ -166,7 +166,7 @@ jobs:
           console=$(part '^(neodesk-server/|web-ui/|\.github/(test-stack|actions/browsers)/)' server)
           # The recorded answers hold nothing of the web app
           contract=$(part '^(neodesk-server/|\.github/test-stack/)' server)
-          if has '^neodesk-server/console/contract/'; then contract=true; fi
+          if has '^neodesk-server/console/(contract/|routes/auth/(flow_test\.go|testdata/flow\.json)$)'; then contract=true; fi
           # Live Wazuh tests depend on the client and routes, the shared
           # delivery, audit, address guard and secret code, the alert
           # engine's wiring of Wazuh alerts (rules, tickets, the source on
@@ -859,7 +859,9 @@ jobs:
   # The case groups run in name order on one instance, because some
   # goldens hold what earlier groups left there. ws-remote, half of the
   # cases' time, needs none of that and runs on an instance of its own,
-  # after the short matrix.
+  # after the short matrix. The sign-in flow (console/routes/auth,
+  # flow_test.go) goes through two-factor sign-in, recovery codes, a password
+  # change and the lockout, on a third instance.
   contract:
     needs: [changes, build]
     if: needs.changes.outputs.contract == 'true'
@@ -872,10 +874,11 @@ jobs:
         part:
           - name: cases
             runs: [{ layer: cases, run: '^TestCases$', skip: '^TestCases$/^ws-remote$' }]
-          - name: matrix and ws-remote
+          - name: matrix, ws-remote and sign-in
             runs:
               - { layer: matrix, run: '^(TestMatrix|TestEveryRouteIsCovered)$' }
               - { layer: remote, run: '^TestCases$/^ws-remote$' }
+              - { layer: signin, run: '^TestSignInFlow$', tags: authflow, package: ../routes/auth }
     env:
       CGO_ENABLED: '0'
       # What contract.sh sets: uncovered routes are listed, not failed
@@ -946,7 +949,8 @@ jobs:
             export ND_SECRETS_DIR="$RUNNER_TEMP/$name/secrets"
             args=(-run "$(part run)")
             [ -z "$(part skip)" ] || args+=(-skip "$(part skip)")
-            go test -tags contract -count=1 -timeout 25m "${args[@]}" || failed=1
+            package=$(part package)
+            go test -tags "$(part tags | grep . || echo contract)" -count=1 -timeout 25m "${args[@]}" ${package:+"$package"} || failed=1
           done
           exit $failed
 

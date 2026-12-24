@@ -25,15 +25,15 @@ import (
 // leaves.
 //
 // The contract suite cannot do this: its cases send fixed bodies. So this
-// test keeps its own recording, testdata/flow.json, made from the Node
-// console before the routes moved. It runs against a test instance:
+// test keeps its own recording, testdata/flow.json. It runs against a fresh
+// test instance (the flow counts on the sign-in attempts and audit entries
+// it finds), in CI in the contract job:
 //
-//	ND_URL=http://bdgo-au2:5000 go test -tags authflow -count=1 -run TestSignInFlow ./console/routes/auth/
+//	ND_URL=http://ndgo-<name>:5000 go test -tags authflow -count=1 -run TestSignInFlow ./console/routes/auth/
 //
-// The recording is fixed: it can't be made again. CONTRACT_REQUIRE_GO=1
-// fails when a sign-in route was not answered by the Go console. Use a
-// fresh instance: the flow counts on the sign-in attempts and audit
-// entries it finds.
+// AUTHFLOW_RECORD=1 writes the recording instead of comparing, for a change
+// that changes an answer on purpose. Read its diff: only what the change is
+// about may differ.
 
 const (
 	flowFile        = "testdata/flow.json"
@@ -62,7 +62,8 @@ type flow struct {
 
 // do sends a request and keeps the answer under name. volatile lists the
 // paths of the body whose values change from run to run; a path may carry
-// what is still checked there after a space: "integer", or the format of a
+// what is still checked there after a space: "integer", "time" for an API
+// time that may be null, or the format of a
 // string ("data:image/png;base64,").
 func (f *flow) do(name string, s *contract.Session, method, path string, body any, volatile ...string) contract.Answer {
 	f.t.Helper()
@@ -96,6 +97,8 @@ func (f *flow) keep(name, request string, answer contract.Answer, volatile ...st
 		switch {
 		case check == "integer":
 			mark.Integer = true
+		case check == "time":
+			mark.Format, mark.Nullable = "9999-99-99A99:99:99.999A", true
 		case check != "":
 			mark.Pattern = check
 		}
@@ -173,8 +176,8 @@ func TestSignInFlow(t *testing.T) {
 		return map[string]any{"username": flowUser, "password": password}
 	}
 	sessionTimes := []string{
-		"data.sessions[*].id", "data.sessions[*].created_at integer", "data.sessions[*].last_activity_at integer",
-		"data.sessions[*].ended_at integer", "data.sessions[*].expires_at integer",
+		"data.sessions[*].id", "data.sessions[*].created_at time", "data.sessions[*].last_activity_at time",
+		"data.sessions[*].ended_at time", "data.sessions[*].expires_at time",
 	}
 
 	// Enrolment.
@@ -215,8 +218,8 @@ func TestSignInFlow(t *testing.T) {
 	f.do("code-missing", browser, "POST", "/api/auth/totp/verify", map[string]any{})
 	f.do("code-right", browser, "POST", "/api/auth/totp/verify", map[string]any{"code": currentCode(t, secret), "return": "/devices"})
 	f.do("verify-after-code", browser, "GET", "/api/auth/verify", nil,
-		"user.id integer", "session.created_at integer", "session.last_activity_at integer",
-		"session.idle_expires_at integer", "session.absolute_expires_at integer", "session.server_now integer")
+		"user.id integer", "session.created_at time", "session.last_activity_at time",
+		"session.idle_expires_at time", "session.absolute_expires_at time", "session.server_now time")
 	f.do("code-after-sign-in", browser, "POST", "/api/auth/totp/verify", map[string]any{"code": currentCode(t, secret)})
 	f.do("sessions-after-code", browser, "GET", "/api/auth/sessions", nil, sessionTimes...)
 	f.do("sign-out-2", browser, "POST", "/api/auth/logout", map[string]any{})
@@ -246,8 +249,8 @@ func TestSignInFlow(t *testing.T) {
 	// The sign-out page refuses a GET and keeps the session; its form posts
 	f.do("sign-out-page", browser, "GET", "/logout", nil)
 	f.do("verify-after-sign-out-page", browser, "GET", "/api/auth/verify", nil,
-		"user.id integer", "session.created_at integer", "session.last_activity_at integer",
-		"session.idle_expires_at integer", "session.absolute_expires_at integer", "session.server_now integer")
+		"user.id integer", "session.created_at time", "session.last_activity_at time",
+		"session.idle_expires_at time", "session.absolute_expires_at time", "session.server_now time")
 	f.do("sign-out-form", browser, "POST", "/logout", nil)
 	f.do("verify-after-sign-out-form", browser, "GET", "/api/auth/verify", nil)
 	f.do("old-password", browser, "POST", "/api/auth/login", credentials(flowPassword))
@@ -259,11 +262,10 @@ func TestSignInFlow(t *testing.T) {
 	f.do("sessions-in-second", second, "GET", "/api/auth/sessions", nil, sessionTimes...)
 	f.do("second-sign-out", second, "POST", "/api/auth/logout", map[string]any{})
 
-	// Ten wrong passwords lock the account: the console's sign-in and the
-	// client API refuse it before they look at the password, the right one
-	// included, so the lockout stays.
-	// The old password above was the first failure
-	for i := 1; i <= 8; i++ {
+	// Ten wrong passwords after the last good sign-in lock the account: the
+	// console's sign-in and the client API refuse it before they look at the
+	// password, the right one included, so the lockout stays.
+	for i := 1; i <= 9; i++ {
 		browser.Do(jsonRequest(t, http.MethodPost, "/api/auth/login", credentials("not-the-password")))
 	}
 	f.do("tenth-wrong-password", browser, "POST", "/api/auth/login", credentials("not-the-password"))
@@ -293,6 +295,19 @@ func TestSignInFlow(t *testing.T) {
 		}
 	}
 
+	if os.Getenv("AUTHFLOW_RECORD") == "1" {
+		var out bytes.Buffer
+		enc := json.NewEncoder(&out)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", " ")
+		if err := enc.Encode(f.steps); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(flowFile, out.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	raw, err := os.ReadFile(flowFile)
 	if err != nil {
 		t.Fatalf("read the recording: %v", err)
@@ -301,7 +316,6 @@ func TestSignInFlow(t *testing.T) {
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatalf("read the recording: %v", err)
 	}
-	fixFlow(t, want)
 	if len(want) != len(f.steps) {
 		t.Fatalf("the recording has %d steps, the flow %d", len(want), len(f.steps))
 	}
