@@ -164,7 +164,8 @@ func (h *handlers) syncedAddressBook(ctx context.Context, user *tokenUser, abTyp
 	devices := h.visibleDevices(ctx, user)
 	merged := jsJSON(devicegroups.MergeAddressBookData(data, devicegroups.MergeOptions{Devices: anyList(devices), KnownOnly: true}))
 
-	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
+	// Removed ones too: an id that is missing here counts as typed
+	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
 	scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user.sessionUser(), all)
 	if err != nil {
 		h.ab.Warn(fmt.Sprintf("Failed to apply device scope to address book for %s:", user.Username), err.Error())

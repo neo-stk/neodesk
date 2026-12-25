@@ -148,8 +148,20 @@ func splitTarget(target string) (p, rest string) {
 	return target, ""
 }
 
+// LowerASCII lowers the letters A to Z and leaves every other character
+// alone, for a check that looks a path up by its text.
+func LowerASCII(s string) string { return asciiLower(s) }
+
+// EqualFoldASCII reports whether two parts of a path are the same when the
+// letters A to Z count in either case. No other letter counts as one of
+// them, which strings.EqualFold allows: every check that compares a path
+// has to read it the way the routes do.
+func EqualFoldASCII(a, b string) bool {
+	return len(a) == len(b) && asciiLower(a) == asciiLower(b)
+}
+
 // StripMount reports whether a raw path is at or under a mount point the
-// way Express matches app.use(mount): in any letter case, and only at a
+// way Express matches app.use(mount): in any ASCII letter case, and only at a
 // slash. rest is the path below the mount and always starts with a slash,
 // base is the mount as the client spelled it.
 func StripMount(rawPath, mount string) (rest, base string, ok bool) {
@@ -157,7 +169,7 @@ func StripMount(rawPath, mount string) (rest, base string, ok bool) {
 	if mount == "" {
 		return rawPath, "", true
 	}
-	if len(rawPath) < len(mount) || !strings.EqualFold(rawPath[:len(mount)], mount) {
+	if len(rawPath) < len(mount) || !EqualFoldASCII(rawPath[:len(mount)], mount) {
 		return "", "", false
 	}
 	tail := rawPath[len(mount):]

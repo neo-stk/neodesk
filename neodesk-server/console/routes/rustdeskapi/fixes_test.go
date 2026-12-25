@@ -91,12 +91,13 @@ func TestUserGroupsAskForUserView(t *testing.T) {
 
 // scopedWorld is a console whose devices nobody was given are hidden, with
 // the devices D1 and D2 in folder 1 and in the device group dg-both, and
-// the operator granted D1 alone. The
+// the operator granted D1 alone; D3 is a removed device. The
 // signal server set up the database, so it has its table peers.
 func scopedWorld(t *testing.T, db *store.DB) *routetest.World {
 	t.Helper()
 	db = storetest.Prepare(t, db, storetest.GoServerFirst)
-	api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`)
+	api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`).
+		On("GET /api/peers?include_deleted=true", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"},{"id":"D3","soft_deleted":true}]}`)
 	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = "restricted" }})
 	mustExec(t, db, `INSERT INTO peer (id, uuid, info) VALUES ('D1', 'u-1', '{}'), ('D2', 'u-2', '{}')`)
 	mustExec(t, db, `INSERT INTO peers (id, uuid) VALUES ('D1', 'u-1'), ('D2', 'u-2')`)
@@ -183,6 +184,29 @@ func TestDeviceListsFollowTheScope(t *testing.T) {
 					t.Errorf("%s /api/group %s: %q, want %q (%s)", c.name, guid, peers, c.want, got.Body)
 				}
 			}
+		}
+	})
+}
+
+// The address book leaves out the entry of a removed device outside the
+// account's scope, like those of the others, and keeps an id the server
+// never knew.
+func TestAddressBookLeavesOutRemovedDevicesOutsideTheScope(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		w := scopedWorld(t, db)
+		operator := clientToken(t, w, "operator")
+		book := `{"peers":[{"id":"D1"},{"id":"D2"},{"id":"D3"},{"id":"TYPED"}],"tags":[]}`
+		mustExec(t, w.DB, `INSERT INTO address_books (username, ab_type, data) VALUES ('e2e_operator', 'legacy', ?)`, book)
+
+		got := w.SignedOut().Do("GET", "/api/ab", "", operator...)
+		var answer struct {
+			Data string `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(got.Body), &answer); err != nil {
+			t.Fatalf("/api/ab: %v %s", err, got.Body)
+		}
+		if found := strings.Join(ids(t, answer.Data, "peers"), ","); found != "D1,TYPED" {
+			t.Errorf("/api/ab: %s, want D1 and TYPED", found)
 		}
 	})
 }

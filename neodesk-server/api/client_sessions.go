@@ -157,13 +157,15 @@ func (s *Server) queueManagedViewerEnrollment(clientID, clientUUID, clientIP str
 	if mode != config.EnrollmentModeManaged {
 		return
 	}
-	if softDeleted, _ := s.db.IsPeerSoftDeleted(clientID); softDeleted {
+	// Nothing is queued for a device whose state can't be read: its next
+	// sign-in asks again
+	if softDeleted, err := s.db.IsPeerSoftDeleted(clientID); err != nil || softDeleted {
 		return
 	}
-	if v, err := s.db.GetConfig("rejected_device_" + clientID); err == nil && v != "" {
+	if v, err := s.db.GetConfig("rejected_device_" + clientID); err != nil || v != "" {
 		return
 	}
-	if peer, err := s.db.GetPeer(clientID); err == nil && peer != nil {
+	if peer, err := s.db.GetPeer(clientID); err != nil || peer != nil {
 		return
 	}
 	pendingKey := "pending_device_" + clientID

@@ -149,6 +149,8 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 	// Computers reach their support chat at the API port, where they send
 	// everything else (L526): the API hands it to the console
 	apiSrv.SetDeviceChat(srv)
+	// Who is in a group, team or direct conversation (api/chat_scope.go)
+	apiSrv.SetChatMembers(srv.Deps().Chat.People)
 	// The end of an unattended session the console vouched for goes to
 	// its audit log (A279)
 	apiSrv.SetRelayEnded(srv.RelayEnded)

@@ -1,9 +1,11 @@
 package signal
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
@@ -88,5 +90,44 @@ func TestQuickSupportLeavesOnWhatThePersonAllowed(t *testing.T) {
 	srv.limitToQuickSupport(&other, "OTHERDEV1", pb.ConnType_DEFAULT_CONN)
 	if other.permissions != nil {
 		t.Errorf("a device without quick support got %#x", other.permissions.GetPermissions())
+	}
+}
+
+// failingReads is a database whose reads fail: "config" those of settings,
+// "peer" those of devices.
+type failingReads struct {
+	db.Database
+	fail string
+}
+
+func (f failingReads) GetConfig(key string) (string, error) {
+	if f.fail == "config" {
+		return "", errors.New("read failed")
+	}
+	return f.Database.GetConfig(key)
+}
+
+func (f failingReads) GetPeer(id string) (*db.Peer, error) {
+	if f.fail == "peer" {
+		return nil, errors.New("read failed")
+	}
+	return f.Database.GetPeer(id)
+}
+
+// TestQuickSupportLimitsHoldWhenTheDatabaseFails: when the server can't read
+// what the person allowed, nothing they have to allow is on.
+func TestQuickSupportLimitsHoldWhenTheDatabaseFails(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	for _, fail := range []string{"config", "peer"} {
+		srv.db = failingReads{database, fail}
+		screen, files := sessionPolicy{}, sessionPolicy{}
+		srv.limitToQuickSupport(&screen, "QUICKSUP3", pb.ConnType_DEFAULT_CONN)
+		srv.limitToQuickSupport(&files, "QUICKSUP3", pb.ConnType_FILE_TRANSFER)
+		if got, want := screen.permissions.GetPermissions(), quickSupportOffBits(); got != want || screen.refusal != "" {
+			t.Errorf("no %s: permissions %#x, refusal %q; want %#x", fail, got, screen.refusal, want)
+		}
+		if files.refusal == "" {
+			t.Errorf("no %s: a file transfer session is not refused", fail)
+		}
 	}
 }

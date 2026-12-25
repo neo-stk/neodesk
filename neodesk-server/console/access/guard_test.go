@@ -68,8 +68,7 @@ var guardPaths = []struct {
 	{"/USERS", "users"}, {"/Users", "users"}, {"/API/users", "users"}, {"/api/Users", "users"}, {"/api/USERS/1", "users"},
 	{"/Settings", ""}, {"/API/SETTINGS/Ldap", "settings"}, {"/Api/Settings/Branding", ""}, {"/API/PANEL/ACCESS/users/1", "users"},
 	{"/API/ND/Transfers", ""}, {"/Api/Nd/Policies/7", "dataguard"}, {"/API/Automation/Rules", "automation"},
-	// only ASCII letters: the routes match the escaped path, where any other
-	// letter is a percent escape
+	// only ASCII letters, as for the routes
 	{"/api/uſers", ""}, {"/api/ticKets", ""}, {"/api/%75sers", ""},
 
 	// the routes for people of the file transfer group answer at /api/files

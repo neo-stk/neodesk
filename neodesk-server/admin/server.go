@@ -119,23 +119,13 @@ func (s *Server) Stop() {
 func (s *Server) serve() {
 	defer s.wg.Done()
 
-	for {
-		conn, err := s.listener.Accept()
-		if err != nil {
-			select {
-			case <-s.ctx.Done():
-				return
-			default:
-				log.Printf("[admin] Accept error: %v", err)
-				continue
-			}
-		}
+	config.ServeConns(s.ctx, s.listener, "[admin]", func(conn net.Conn) {
 		if !s.track(conn) {
 			conn.Close()
 			return
 		}
 		go s.handleConn(conn)
-	}
+	})
 }
 
 // track counts conn as open until handleConn returns. It refuses a
@@ -415,15 +405,15 @@ func (s *Server) cmdBlocklist(conn net.Conn, args []string) {
 		}
 		value := args[1]
 		// Auto-detect type
+		block := s.blocklist.BlockID
 		if ip := net.ParseIP(value); ip != nil {
-			s.blocklist.BlockIP(value, "admin")
+			block = s.blocklist.BlockIP
 		} else if strings.Contains(value, "/") {
-			if err := s.blocklist.BlockCIDR(value, "admin"); err != nil {
-				fmt.Fprintf(conn, "Error: %v\r\n", err)
-				return
-			}
-		} else {
-			s.blocklist.BlockID(value, "admin")
+			block = s.blocklist.BlockCIDR
+		}
+		if err := block(value, "admin"); err != nil {
+			fmt.Fprintf(conn, "Error: %v\r\n", err)
+			return
 		}
 		fmt.Fprintf(conn, "Added %s to blocklist\r\n", value)
 

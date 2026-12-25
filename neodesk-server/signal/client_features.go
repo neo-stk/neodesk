@@ -266,28 +266,39 @@ const quickSupportRefusal = "The person did not allow this in their quick suppor
 
 // quickSupportGrants reports whether target is a quick support device and
 // what the person allowed besides the screen, the mouse and the keyboard.
-func (s *Server) quickSupportGrants(target string) (bool, []string) {
+func (s *Server) quickSupportGrants(target string) (bool, []string, error) {
 	if s.db == nil || target == "" {
-		return false, nil
+		return false, nil, nil
 	}
-	if raw, err := s.db.GetConfig(quickSupportDevicePrefix + target); err == nil && raw != "" {
+	raw, err := s.db.GetConfig(quickSupportDevicePrefix + target)
+	if err != nil {
+		return false, nil, err
+	}
+	if raw != "" {
 		var open struct {
 			Grants []string `json:"grants"`
 		}
 		_ = json.Unmarshal([]byte(raw), &open)
-		return true, open.Grants
+		return true, open.Grants, nil
 	}
-	if p, err := s.db.GetPeer(target); err == nil && p != nil && p.DeviceType == quickSupportDeviceType {
-		return true, nil
+	p, err := s.db.GetPeer(target)
+	if err != nil {
+		return false, nil, err
 	}
-	return false, nil
+	return p != nil && p.DeviceType == quickSupportDeviceType, nil, nil
 }
 
 // limitToQuickSupport narrows policy for a session at target when target
 // is a quick support device: the permissions the person did not allow are
-// off, and a kind of session they did not allow is refused.
+// off, and a kind of session they did not allow is refused. When the server
+// can't read whether it is one, nothing counts as allowed.
 func (s *Server) limitToQuickSupport(policy *sessionPolicy, target string, connType pb.ConnType) {
-	quick, grants := s.quickSupportGrants(target)
+	quick, grants, err := s.quickSupportGrants(target)
+	refusal := quickSupportRefusal
+	if err != nil {
+		log.Printf("[signal] what quick support allows on %s can't be read: %v; only the screen, mouse and keyboard are on for this session", target, err)
+		quick, refusal = true, refuseTargetPaused
+	}
 	if !quick {
 		return
 	}
@@ -309,7 +320,7 @@ func (s *Server) limitToQuickSupport(policy *sessionPolicy, target string, connT
 	policy.permissions = &pb.ControlPermissions{Permissions: bits}
 	if quickSupportRefused[connType] && policy.refusal == "" {
 		if need := quickSupportConnFeature[connType]; need == "" || !slices.Contains(grants, need) {
-			policy.refusal, policy.feature = quickSupportRefusal, "quick_support"
+			policy.refusal, policy.feature = refusal, "quick_support"
 		}
 	}
 }

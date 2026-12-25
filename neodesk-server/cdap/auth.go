@@ -195,6 +195,13 @@ func (g *Gateway) authUserPassword(p AuthPayload, clientIP string) (string, stri
 		})
 		return "", "", fmt.Errorf("invalid credentials")
 	}
+	if user.Disabled {
+		g.auditAction("cdap_auth_failed", clientIP, map[string]string{
+			"username": p.Username,
+			"reason":   "account_disabled",
+		})
+		return "", "", fmt.Errorf("this account is disabled")
+	}
 
 	// Check 2FA if enabled
 	if user.TOTPEnabled {

@@ -26,6 +26,39 @@ func (p dbPermissions) RoleHasPermission(role, permission string) (bool, error) 
 	return auth.RoleHasPermission(role, permission), nil
 }
 
+// TestDisabledAccountRegistersNoDevice: an account that may enroll
+// devices registers none on the CDAP port while it is disabled.
+func TestDisabledAccountRegistersNoDevice(t *testing.T) {
+	w := newCDAPWorld(t)
+	hash, err := auth.HashPassword("right-anna")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := &db.User{Username: "anna", PasswordHash: hash, Role: auth.RoleGlobalAdmin}
+	if err := w.db.CreateUser(user); err != nil {
+		t.Fatal(err)
+	}
+	signIn := func() Message {
+		t.Helper()
+		c := w.dial(t)
+		defer func() {
+			c.conn.CloseNow()
+			w.settle(t, 0)
+		}()
+		c.send("auth", AuthPayload{Method: "user_password", Username: "anna", Password: "right-anna", DeviceID: "plc-1"})
+		return c.read()
+	}
+	if m := signIn(); m.Type != "auth_result" {
+		t.Fatalf("before: %s %s, want auth_result", m.Type, m.Payload)
+	}
+	if err := w.db.SetUserDisabled(user.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if m := signIn(); m.Type != "error" || !strings.Contains(string(m.Payload), "disabled") {
+		t.Errorf("a disabled account: %s %s, want an error naming it", m.Type, m.Payload)
+	}
+}
+
 // TestPasswordAndKeyRegistrationNeedEnrollmentApprove: registering on the
 // CDAP port with an API key or an account's password needs
 // enrollment.approve, as the role overrides decide it; a device token

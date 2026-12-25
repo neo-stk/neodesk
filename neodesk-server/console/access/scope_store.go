@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -270,6 +272,36 @@ func (s *Service) SetDeviceGroupUserAccess(ctx context.Context, guid string, use
 	})
 	if err != nil {
 		return fmt.Errorf("set user access of device group %q: %w", guid, err)
+	}
+	return nil
+}
+
+// setUserGroupAccess puts one account on the access lists of the device
+// groups that are true in access and takes it off those that are false, all
+// or none. An unknown account is left alone.
+func (s *Service) setUserGroupAccess(ctx context.Context, username string, access map[int64]bool) error {
+	err := s.db.InTx(ctx, func(tx *store.Tx) error {
+		var userID int64
+		err := tx.QueryRow(ctx, `SELECT id FROM users WHERE username = ?`, username).Scan(&userID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for _, groupID := range slices.Sorted(maps.Keys(access)) {
+			query := `DELETE FROM device_group_user_access WHERE device_group_id = ? AND user_id = ?`
+			if access[groupID] {
+				query = `INSERT INTO device_group_user_access (device_group_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING`
+			}
+			if _, err := tx.Exec(ctx, query, groupID, userID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("set folder access of %q: %w", username, err)
 	}
 	return nil
 }

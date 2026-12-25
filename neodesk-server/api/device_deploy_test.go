@@ -460,6 +460,22 @@ func TestDeployTokenIsNoDeviceCredential(t *testing.T) {
 	}
 }
 
+// A deploy whose device could not be stored works with the same token on the
+// next try.
+func TestDeployTokenWorksAfterAFailedTry(t *testing.T) {
+	srv, _ := deployFixture(t, config.EnrollmentModeManaged)
+	token, m := addDeployToken(t, srv, nil), newDeployMachine(11)
+	store := &tokenStore{Database: srv.db, createErr: errors.New("database is locked")}
+	srv.db = store
+	if code, _ := deploy(t, srv, token, "AGAIN0001", m); code != http.StatusInternalServerError {
+		t.Fatalf("deploy = %d, want 500", code)
+	}
+	store.createErr = nil
+	if code, result := deploy(t, srv, token, "AGAIN0001", m); code != http.StatusOK || result != deployOK {
+		t.Fatalf("next try = %d %q, want 200 OK", code, result)
+	}
+}
+
 // Open mode admits every device, so a deploy isn't needed.
 func TestDeployInOpenModeIsNotEnabled(t *testing.T) {
 	srv, _ := deployFixture(t, config.EnrollmentModeOpen)

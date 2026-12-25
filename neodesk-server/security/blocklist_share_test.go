@@ -48,3 +48,44 @@ func TestABlockOnOneInstanceReachesAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// slowStore is a store in which something happens right after the entries
+// were read.
+type slowStore struct {
+	*memStore
+	read func()
+}
+
+func (s *slowStore) ListBlocklistEntries() ([]*db.BlocklistEntry, error) {
+	entries, err := s.memStore.ListBlocklistEntries()
+	if then := s.read; then != nil {
+		s.read = nil
+		then()
+	}
+	return entries, err
+}
+
+// TestAnEntryAddedDuringAReloadStays: Reload reads the list, and an entry is
+// added or removed here before it puts the read one in place.
+func TestAnEntryAddedDuringAReloadStays(t *testing.T) {
+	store := &slowStore{memStore: &memStore{rows: map[[2]string]db.BlocklistEntry{}}}
+	b := NewBlocklist()
+	if err := b.UseStore(store); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.BlockID("111111111", "test"); err != nil {
+		t.Fatal(err)
+	}
+	store.read = func() {
+		if err := b.BlockID("123456789", "test"); err != nil {
+			t.Error(err)
+		}
+		b.UnblockID("111111111")
+	}
+	if err := b.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if !b.IsIDBlocked("123456789") || b.IsIDBlocked("111111111") {
+		t.Errorf("after the reload: %+v, want the changes made meanwhile", b.List())
+	}
+}

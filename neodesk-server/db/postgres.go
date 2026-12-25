@@ -2755,12 +2755,16 @@ func (pg *PostgresDB) RevokeDeviceToken(id int64) error {
 	return err
 }
 
-// BindTokenToPeer binds a token to a peer ID after successful enrollment.
-func (pg *PostgresDB) BindTokenToPeer(tokenHash, peerID string) error {
-	_, err := pg.pool.Exec(pg.ctx, `
+// BindTokenToPeer binds a new token to a peer ID; false when the token
+// isn't new any more.
+func (pg *PostgresDB) BindTokenToPeer(tokenHash, peerID string) (bool, error) {
+	tag, err := pg.pool.Exec(pg.ctx, `
 		UPDATE device_tokens SET peer_id=$1, status='active', last_used_at=NOW()
 		WHERE token_hash=$2 AND status='pending' AND kind <> 'rollout'`, peerID, tokenHash)
-	return err
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // IncrementTokenUse increments the use count for a token.

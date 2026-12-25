@@ -237,22 +237,22 @@ func (b abBook) canWrite(w http.ResponseWriter) bool {
 // sharedABEntries are a shared book's entries as a caller gets them:
 // without the sealed passwords, with the password opened for a caller
 // that holds device.connect and sees the device, and without the devices
-// of this server outside the caller's scope.
-func (s *Server) sharedABEntries(r *http.Request, username, role string, book *addressbooks.Shared) []map[string]any {
+// of this server outside the caller's scope. A scope that can't be read is
+// an error.
+func (s *Server) sharedABEntries(r *http.Request, username, role string, book *addressbooks.Shared) ([]map[string]any, error) {
 	peers := s.sharedABService().EntriesFor(book, s.roleHolds(role, auth.PermDeviceConnect), func(id string) bool {
 		visible, err := s.deviceVisible(r, id)
 		return err == nil && visible
 	})
 	raw, err := json.Marshal(map[string]any{"peers": peers})
 	if err != nil {
-		return peers
+		return nil, err
 	}
 	data, err := s.applyDeviceScopeToAddressBook(r, username, role, string(raw))
 	if err != nil {
-		log.Printf("[api] No entries of a shared address book for %s: %v", username, err)
-		return nil
+		return nil, err
 	}
-	return addressbooks.Parse(data).Peers()
+	return addressbooks.Parse(data).Peers(), nil
 }
 
 // changePersonalAB edits the account's own stored book and copies the
@@ -313,7 +313,12 @@ func (s *Server) handleClientABPeers(w http.ResponseWriter, r *http.Request) {
 			delete(p, "password")
 		}
 	} else {
-		peers = s.sharedABEntries(r, username, role, book.shared)
+		var err error
+		if peers, err = s.sharedABEntries(r, username, role, book.shared); err != nil {
+			log.Printf("[api] shared address book %s for %s: %v", book.shared.GUID, username, err)
+			abError(w, http.StatusInternalServerError, "Internal error")
+			return
+		}
 	}
 	from, to := addressbooks.Page(r.URL.Query(), len(peers))
 	writeJSON(w, http.StatusOK, map[string]any{"total": len(peers), "data": peers[from:to]})

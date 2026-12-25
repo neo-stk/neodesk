@@ -63,35 +63,72 @@ func (s *Server) handleDeviceSelfTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	failed := func(err error) {
+		writeInternalError(w, err, "device two-factor code")
+	}
 	enabledKey := "device_totp_enabled_" + body.DeviceID
 	secretKey := "device_totp_secret_" + body.DeviceID
 
+	// A change goes by what is stored now, so no other one comes between
+	s.deviceTOTPMu.Lock()
+	defer s.deviceTOTPMu.Unlock()
+	state, err := s.db.GetConfig(enabledKey)
+	if err != nil {
+		failed(err)
+		return
+	}
+	secret, err := s.db.GetConfig(secretKey)
+	if err != nil {
+		failed(err)
+		return
+	}
+	enabled := state == "true" && secret != ""
+
 	switch strings.ToLower(strings.TrimSpace(body.Action)) {
 	case "setup":
-		secret := auth.GenerateTOTPSecret()
-		_ = s.db.SetConfig(secretKey, secret)
+		// With a code in use, a new secret needs a code of that one. It is
+		// off then until a code of the new secret turns it on.
+		if enabled {
+			if !auth.ValidateTOTP(secret, body.Code) {
+				http.Error(w, "invalid code", http.StatusBadRequest)
+				return
+			}
+			if err := s.db.SetConfig(enabledKey, "false"); err != nil {
+				failed(err)
+				return
+			}
+		}
+		secret = auth.GenerateTOTPSecret()
+		if err := s.db.SetConfig(secretKey, secret); err != nil {
+			failed(err)
+			return
+		}
 		uri := auth.TOTPUri(secret, "NeoDesk", body.DeviceID)
 		writeDeviceJSON(w, deviceTOTPStatus{Secret: secret, URI: uri})
 	case "enable":
-		secret, _ := s.db.GetConfig(secretKey)
 		if secret == "" || !auth.ValidateTOTP(secret, body.Code) {
 			http.Error(w, "invalid code", http.StatusBadRequest)
 			return
 		}
-		_ = s.db.SetConfig(enabledKey, "true")
+		if err := s.db.SetConfig(enabledKey, "true"); err != nil {
+			failed(err)
+			return
+		}
 		writeDeviceJSON(w, deviceTOTPStatus{Enabled: true})
 	case "disable":
-		secret, _ := s.db.GetConfig(secretKey)
 		if secret != "" && !auth.ValidateTOTP(secret, body.Code) {
 			http.Error(w, "invalid code", http.StatusBadRequest)
 			return
 		}
-		_ = s.db.SetConfig(enabledKey, "false")
-		_ = s.db.SetConfig(secretKey, "")
+		for _, change := range [][2]string{{enabledKey, "false"}, {secretKey, ""}} {
+			if err := s.db.SetConfig(change[0], change[1]); err != nil {
+				failed(err)
+				return
+			}
+		}
 		writeDeviceJSON(w, deviceTOTPStatus{Enabled: false})
 	default:
-		enabled, _ := s.db.GetConfig(enabledKey)
-		writeDeviceJSON(w, deviceTOTPStatus{Enabled: enabled == "true"})
+		writeDeviceJSON(w, deviceTOTPStatus{Enabled: enabled})
 	}
 }
 

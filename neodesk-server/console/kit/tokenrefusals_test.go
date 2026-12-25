@@ -155,3 +155,25 @@ func TestRefusedRateLimitsAreLogged(t *testing.T) {
 		t.Errorf("lines %q", lines)
 	}
 }
+
+// TestRefusedRateLimitsForgetOldAddresses: when as many addresses are kept
+// as fit, those whose last line is a minute old make room, also one that
+// was refused more often than it was logged.
+func TestRefusedRateLimitsForgetOldAddresses(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	var lines []string
+	log := &Logger{level: "info", out: func(level, line string) { lines = append(lines, line) }}
+	r := NewRateRefusals(log, func() time.Time { return now }, nil)
+	for i := 0; i < maxTokenAddresses; i++ {
+		address := "2001:db8::" + strconv.FormatInt(int64(i), 16)
+		r.Note(address, "api")
+		r.Note(address, "api")
+	}
+	now = now.Add(time.Minute)
+	lines = nil
+	r.Note("198.51.100.7", "api")
+	r.Note("198.51.100.8", "api")
+	if len(lines) != 2 {
+		t.Errorf("lines %q, want one for each of the two new addresses", lines)
+	}
+}

@@ -440,6 +440,17 @@ func TestScopeStore(t *testing.T) {
 		if !reflect.DeepEqual(mirror.AllowedUsers, []string{"op1", "op2"}) || len(office.AllowedUsers) != 0 {
 			t.Errorf("after the changes: Lab %v, Office %v", mirror.AllowedUsers, office.AllowedUsers)
 		}
+		// Saving one account leaves the rows of the others as they are.
+		mustExec(t, db, `UPDATE device_group_user_access SET created_at = '2001-02-03 04:05:06' WHERE user_id = 2`)
+		for _, folders := range [][]any{{}, {float64(1)}} {
+			if _, err := s.SyncUserFolderAccess(ctx, "op1", folders); err != nil {
+				t.Fatal(err)
+			}
+			var kept int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM device_group_user_access WHERE user_id = 2 AND created_at = '2001-02-03 04:05:06'`).Scan(&kept); err != nil || kept != 1 {
+				t.Errorf("op1 saved with folders %v: %d untouched rows of op2, want 1 (%v)", folders, kept, err)
+			}
+		}
 		// A renamed folder renames its mirror group at the next sync.
 		mustExec(t, db, `UPDATE folders SET name = ? WHERE id = ?`, "Laboratory", 1)
 		if _, err := s.SyncUserFolderAccess(ctx, "op1", []any{float64(1)}); err != nil {

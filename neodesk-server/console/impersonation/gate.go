@@ -156,7 +156,7 @@ const (
 // decide is the gate's rule for a request of an impersonation, with why
 // for a refusal.
 func (g *gate) decide(r *http.Request) (verdict, string) {
-	path := strings.ToLower(strings.TrimSuffix(httpx.RawPath(r), "/"))
+	path := httpx.LowerASCII(strings.TrimSuffix(httpx.RawPath(r), "/"))
 	if path == "" {
 		path = "/"
 	}

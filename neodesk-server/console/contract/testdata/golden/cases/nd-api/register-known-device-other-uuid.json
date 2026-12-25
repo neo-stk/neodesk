@@ -8,7 +8,7 @@
    "uuid": "contract-other-uuid"
   },
   "notes": [
-   "header Authorization: Bearer {secret:device_token}",
+   "header X-Device-Id: 900100001",
    "no CSRF token",
    "no cookies"
   ]

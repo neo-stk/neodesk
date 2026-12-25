@@ -407,6 +407,49 @@ func lookupServerDeviceToken(ctx context.Context, q store.Querier, tokenHash str
 	return nil, fmt.Errorf("look up a device token of the server: %w", err)
 }
 
+// serverDeviceTokens are the device tokens in device_tokens issued for the
+// device, live or not. A database without the table has none.
+func serverDeviceTokens(ctx context.Context, q store.Querier, deviceID string) ([]enrollmentToken, error) {
+	rows, err := store.Select(ctx, q,
+		`SELECT peer_id, status, max_uses, use_count, expires_at FROM device_tokens WHERE peer_id = ? AND created_by = ?`,
+		deviceID, ServerDeviceTokenCreator)
+	if err != nil {
+		if missingTable(q, err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("look up the server's device tokens of %s: %w", deviceID, err)
+	}
+	defer rows.Close()
+	var out []enrollmentToken
+	for rows.Next() {
+		var t enrollmentToken
+		if err := rows.Scan(&t.peerID, &t.status, &t.maxUses, &t.useCount, &t.expiresAt); err != nil {
+			return nil, fmt.Errorf("look up the server's device tokens of %s: %w", deviceID, err)
+		}
+		out = append(out, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("look up the server's device tokens of %s: %w", deviceID, err)
+	}
+	return out, nil
+}
+
+// hasConsoleDeviceToken reports whether access_tokens has a live device
+// token of the device, as an older console issued them.
+func hasConsoleDeviceToken(ctx context.Context, q store.Querier, deviceID string) (bool, error) {
+	live := q.Pick(`revoked = 0 AND expires_at > datetime('now')`, `NOT revoked AND expires_at > NOW()`)
+	var one int
+	err := q.QueryRow(ctx, `SELECT 1 FROM access_tokens WHERE token_kind = ? AND client_id = ? AND `+live+` LIMIT 1`,
+		TokenKindDevice, deviceID).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("look up the device tokens of %s: %w", deviceID, err)
+	}
+	return true, nil
+}
+
 // missingTable reports whether err says a table the statement names is not
 // there.
 func missingTable(q store.Querier, err error) bool {

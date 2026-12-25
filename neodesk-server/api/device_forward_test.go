@@ -221,3 +221,42 @@ func TestAReplayedForwardIsRefused(t *testing.T) {
 	}
 	<-done
 }
+
+// TestAPassedOnRequestKeepsTheClientsAddress: behind a trusted proxy the
+// second instance sees the address the first one counts the client by, for
+// a client in the proxies' own range too, and never one from a header.
+func TestAPassedOnRequestKeepsTheClientsAddress(t *testing.T) {
+	proxies, err := config.ParseTrustedProxies("10.0.0.0/24")
+	if err != nil {
+		t.Fatal(err)
+	}
+	behindProxy := func(cfg *config.Config) { cfg.TrustProxy, cfg.TrustedProxies = true, proxies }
+	podA, _ := newInternalServer(t, behindProxy)
+	podB, _ := newInternalServer(t, behindProxy)
+	podB.mux.once.Do(func() {
+		podB.mux.mux = http.NewServeMux()
+		podB.mux.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(podB.remoteIP(r))) })
+	})
+	podA.SetDeviceRouting(&pipeRouting{pod: podB})
+	podB.SetDeviceRouting(&pipeRouting{nonces: map[string]bool{}})
+	for _, c := range []struct{ remote, forwarded, realIP, want string }{
+		{"10.0.0.2:4000", "203.0.113.9", "", "203.0.113.9"},
+		{"10.0.0.2:4000", "", "203.0.113.9", "203.0.113.9"},
+		{"10.0.0.2:4000", "10.0.0.77", "198.51.100.1", "10.0.0.77"},
+		{"203.0.113.5:4000", "198.51.100.1", "198.51.100.1", "203.0.113.5"},
+		{"[2001:db8::5]:4000", "", "", "2001:db8::5"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/meshrelay.ashx", nil)
+		req.RemoteAddr = c.remote
+		for name, value := range map[string]string{"X-Forwarded-For": c.forwarded, "X-Real-IP": c.realIP} {
+			if value != "" {
+				req.Header.Set(name, value)
+			}
+		}
+		rec := httptest.NewRecorder()
+		podA.forwardRequest(rec, req, "b")
+		if got := rec.Body.String(); rec.Code != http.StatusOK || got != c.want {
+			t.Errorf("%+v: %d %q", c, rec.Code, got)
+		}
+	}
+}

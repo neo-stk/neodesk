@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -302,10 +303,38 @@ func (s *Server) applyDeviceScopeToAddressBook(r *http.Request, username, role, 
 	if user == nil {
 		return data, nil
 	}
-	peerByID, _ := s.loadRustDeskPeerByID(username, role)
-	visible, err := s.rustDeskVisiblePeerSet(user, role, peerByID)
+	known, err := s.addressBookKnownPeers(username, role)
 	if err != nil {
 		return "", err
 	}
-	return filterAddressBookPeersByVisibleSet(data, visible, peerByID), nil
+	visible, err := s.rustDeskVisiblePeerSet(user, role, known)
+	if err != nil {
+		return "", err
+	}
+	return filterAddressBookPeersByVisibleSet(data, visible, known), nil
+}
+
+// addressBookKnownPeers are the server's devices an address book is held
+// against: every one, also banned, disabled and removed ones, as an id that
+// is missing here counts as typed by a person. A member of an organization
+// has no device scope of the server for the book its organization shares,
+// so only the entries of its own books count there.
+func (s *Server) addressBookKnownPeers(username, role string) (map[string]*db.Peer, error) {
+	var own map[string]bool
+	if role == orgTokenRole {
+		if own = s.addressBookPeerIDs(username); len(own) == 0 {
+			return map[string]*db.Peer{}, nil
+		}
+	}
+	peers, err := s.db.ListPeers(true)
+	if err != nil {
+		return nil, fmt.Errorf("list devices: %w", err)
+	}
+	known := make(map[string]*db.Peer, len(peers))
+	for _, p := range peers {
+		if p != nil && (own == nil || own[p.ID]) {
+			known[p.ID] = p
+		}
+	}
+	return known, nil
 }
