@@ -32,10 +32,12 @@ export AGENT_BUILD_WORKER=off
 # No client release: the goldens of Add a computer expect none. The stand-in
 # for GitHub answers 404 for this tag, so the console says
 # release_unavailable.
-export NEODESK_CLIENT_RELEASE_TAG=contract-no-release
 # No Companion release either: the console would import the newest one
-# from GitHub a minute after it starts, and the goldens expect none
-export NEODESK_COMPANION_AUTO_IMPORT=off
+# from GitHub a minute after it starts, and the goldens expect none.
+if [ "${STACK_RELEASES:-}" != "github" ]; then
+    export NEODESK_CLIENT_RELEASE_TAG=contract-no-release
+    export NEODESK_COMPANION_AUTO_IMPORT=off
+fi
 # Test suites send everything from one address: no rate limit may stop them
 export RATE_LIMIT_MAX=1000000 PANEL_READ_RATE_LIMIT_MAX=1000000 WIDGET_RATE_LIMIT_MAX=1000000
 export LOGIN_RATE_LIMIT_MAX=1000000 UPLOAD_RATE_LIMIT_MAX=1000000 FILE_ACCESS_RATE_LIMIT_MAX=1000000
@@ -85,12 +87,16 @@ pids+=($!)
 # GitHub's names point at this instance too: devseed answers the update
 # check with one release, so no suite waits for GitHub (#1216). The server
 # trusts the certificate devseed makes for this instance.
-echo "127.0.0.1 api.github.com github.com" >> /etc/hosts
-/usr/local/bin/devseed github --cert /tmp/github.pem >"$LOGS/github.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 1 100); do [ -s /tmp/github.pem ] && break; sleep 0.1; done
-[ -s /tmp/github.pem ] || { echo "[instance] the stand-in for GitHub did not start"; cat "$LOGS/github.log"; exit 1; }
-cat /tmp/github.pem >> /etc/ssl/certs/ca-certificates.crt
+# STACK_RELEASES=github leaves GitHub as it is: the demo's recording shows
+# the published releases (web-ui/scripts/demo).
+if [ "${STACK_RELEASES:-}" != "github" ]; then
+    echo "127.0.0.1 api.github.com github.com" >> /etc/hosts
+    /usr/local/bin/devseed github --cert /tmp/github.pem >"$LOGS/github.log" 2>&1 &
+    pids+=($!)
+    for _ in $(seq 1 100); do [ -s /tmp/github.pem ] && break; sleep 0.1; done
+    [ -s /tmp/github.pem ] || { echo "[instance] the stand-in for GitHub did not start"; cat "$LOGS/github.log"; exit 1; }
+    cat /tmp/github.pem >> /etc/ssl/certs/ca-certificates.crt
+fi
 
 (cd /opt/rustdesk && CONSOLE_PORT=5000 exec /usr/local/bin/neodesk-server -mode all -api-port 21121 -key-file /opt/rustdesk/id_ed25519) >"$LOGS/go.log" 2>&1 &
 pids+=($!)

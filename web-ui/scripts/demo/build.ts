@@ -85,15 +85,6 @@ function upToDate(body: unknown): unknown {
 	return { ...(body as Obj), data };
 }
 
-/** Answers of pages newer than the recording, as a server without anything waiting gives them */
-const LATER: Record<string, unknown> = {
-	'/api/onboard/service-keys': { success: true, keys: [] },
-	'/api/settings/updates/appliance': {
-		success: true,
-		data: { appliance: false, docker_helper: false, version: VERSION }
-	}
-};
-
 /** A text with the test instance's name, Docker addresses and the sample company's servers made the demo's */
 function presentable(s: string): string {
 	return s
@@ -183,9 +174,6 @@ for (const [key, a] of Object.entries(answers)) {
 			data[key] = { ...a, body: typeof file === 'string' ? file : { base64: file.toString('base64') } };
 	}
 }
-
-for (const [key, body] of Object.entries(LATER))
-	data[key] ??= { status: 200, type: 'application/json', body };
 
 write('demo/data.json', JSON.stringify({ capturedAt, answers: data }));
 console.log(`demo: ${Object.keys(data).length} answers, ${strings} languages, ${files} files in ${OUT}`);

@@ -24,6 +24,9 @@ export interface DemoRequest {
 	body: unknown;
 }
 
+const ROLLOUT = '/api/companion-releases/rollout';
+const COMPANION_SOURCE = '/api/companion-releases/source';
+
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
 const json = (status: number, body: unknown): Answer => ({ status, type: 'application/json', body });
@@ -390,9 +393,70 @@ export class DemoResponder {
 
 	/* ── Requests with a meaning of their own ── */
 
+	/** The key of a Mac's background service: approved, refused, or its approval taken back */
+	private decideServiceKey(id: string, verb: string): void {
+		const path = `/api/devices/${encodeURIComponent(id)}`;
+		const a = clone(this.store.get(path));
+		const device = a && isObj(a.body) && isObj(a.body.data) ? a.body.data : null;
+		if (a && device && isObj(device.service_key)) {
+			const { approved, request } = device.service_key;
+			if (verb === 'approve' && isObj(request))
+				device.service_key = {
+					approved: { ...request, approved_at: new Date().toISOString(), approved_by: 'admin' }
+				};
+			else if (verb === 'refuse' && isObj(request))
+				device.service_key = { ...device.service_key, request: { ...request, refused: true } };
+			else if (verb === 'withdraw' && isObj(approved))
+				device.service_key = { request: { ...approved, refused: true } };
+			this.store.set(path, a);
+		}
+		if (verb !== 'withdraw') this.remove('/api/onboard/service-keys', id);
+	}
+
+	/** The Companions' update groups: a release pinned or promoted, approval turned on or off */
+	private changeRollout(change: Obj): Answer {
+		const a = clone(this.store.get(ROLLOUT));
+		if (!a || !isObj(a.body)) return ok();
+		const body = a.body;
+		const groups = (Array.isArray(body.groups) ? body.groups : []) as Obj[];
+		const group = groups.find((g) => g.name === (change.action === 'promote' ? 'production' : change.group));
+		if (group && typeof change.tag === 'string') {
+			group.rollback_from = change.action === 'rollback' ? group.version : '';
+			group.tag = change.tag;
+			group.version = change.tag.replace(/^companion-v/, '');
+			if (group.name === 'production') body.approved_tag = change.tag;
+		}
+		if (change.action === 'approval') body.require_approval = change.on;
+		if (change.action === 'assign' && Array.isArray(body.devices))
+			for (const d of body.devices as Obj[]) if (d.device_id === change.device_id) d.group = change.group;
+		this.store.set(ROLLOUT, a);
+		// The page reads the approval from the import source
+		const source = clone(this.store.get(COMPANION_SOURCE));
+		if (source && isObj(source.body)) {
+			Object.assign(source.body, {
+				require_approval: body.require_approval,
+				approved_tag: body.approved_tag
+			});
+			this.store.set(COMPANION_SOURCE, source);
+		}
+		return a;
+	}
+
 	private special(req: DemoRequest): Answer | null {
 		const { method, path } = req;
 		const s = this.store;
+		if (path === '/api/onboard/service-keys/approve' && method === 'POST') {
+			const keys = isObj(req.body) && Array.isArray(req.body.keys) ? req.body.keys : [];
+			const ids = keys.map((k) => String(k).split('=')[0] ?? '');
+			for (const id of ids) this.decideServiceKey(id, 'approve');
+			return ok({ results: ids.map((id) => ({ device_id: id })) });
+		}
+		const key = /^\/api\/onboard\/devices\/([^/]+)\/service-key\/(refuse|withdraw)$/.exec(path);
+		if (key && method === 'POST') {
+			this.decideServiceKey(decodeURIComponent(key[1] ?? ''), key[2] ?? '');
+			return ok();
+		}
+		if (path === ROLLOUT && method === 'PUT' && isObj(req.body)) return this.changeRollout(req.body);
 		if (path === '/api/auth/login' && method === 'POST') {
 			s.signedIn = true;
 			s.flush();
