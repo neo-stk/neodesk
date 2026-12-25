@@ -59,7 +59,7 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 	book.Note("KXGONE001", 0, kxseen.SourceSignal)
 
 	status, answer := keyExchangeCall(t, srv, http.MethodGet, "")
-	if status != http.StatusOK || answer.MinVersion != 0 || answer.NewestVersion != 1 || answer.Version2Apps != nil {
+	if status != http.StatusOK || answer.MinVersion != 0 || answer.NewestVersion != 2 || answer.Version2Apps == nil {
 		t.Fatalf("GET = %d %+v", status, answer)
 	}
 	var ids []string
@@ -79,7 +79,7 @@ func TestTheKeyExchangeMinimumListsOldDevicesAndApplies(t *testing.T) {
 		t.Errorf("unseen %d, want 1", answer.UnseenDevicesCount)
 	}
 
-	for _, bad := range []string{`{}`, `{"min_version":2}`, `{"min_version":-1}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `not json`} {
+	for _, bad := range []string{`{}`, `{"min_version":3}`, `{"min_version":-1}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `not json`} {
 		if status, _ := keyExchangeCall(t, srv, http.MethodPut, bad); status != http.StatusBadRequest {
 			t.Errorf("PUT %s = %d, want 400", bad, status)
 		}
