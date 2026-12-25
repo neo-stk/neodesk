@@ -94,6 +94,11 @@ type Entry struct {
 	StatusTier      Status    // Current computed status tier
 	IPHistory       []string  // Recent IP addresses (max 5, for roaming detection)
 	LastDBSync      time.Time // Last time status was synced to database
+
+	// lastUDPAddr is the UDP address the peer had before it registered over
+	// TCP, tried beside the connection until lastUDPUntil (MoveToTCP).
+	lastUDPAddr  *net.UDPAddr
+	lastUDPUntil time.Time
 }
 
 // IsExpired returns true if the peer hasn't sent a heartbeat within timeout.
@@ -435,6 +440,29 @@ func (m *Map) MoveToUDP(id string, addr *net.UDPAddr) bool {
 	return true
 }
 
+// MoveToTCP points a peer at the TCP connection its RegisterPk was accepted
+// on. The app registers on TCP or on UDP, so the UDP address of an earlier
+// registration leads to a closed socket and goes, as does a WebSocket. A peer
+// that uses UDP all the same brings the address back with its next heartbeat
+// (UpdateHeartbeat); for that long, grace, messages go to the old address too
+// (Route.LastUDPAddr).
+func (m *Map) MoveToTCP(id string, grace time.Duration) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.entries[id]
+	if !ok {
+		return false
+	}
+	if e.UDPAddr != nil {
+		e.lastUDPAddr, e.lastUDPUntil = e.UDPAddr, time.Now().Add(grace)
+	}
+	e.UDPAddr = nil
+	e.ConnType = ConnTCP
+	e.WSConn = nil
+	m.markLocked(id)
+	return true
+}
+
 // Keys returns copies of a peer's uuid and public key.
 func (m *Map) Keys(id string) (uuid, pk []byte, ok bool) {
 	m.mu.RLock()
@@ -559,7 +587,8 @@ func (m *Map) WSHeartbeat(id string, serial int32, addr string) (hasPK, ok bool)
 	return len(e.PK) > 0, true
 }
 
-// BindWS makes conn the WebSocket the peer is reached on.
+// BindWS makes conn the WebSocket the peer is reached on. The UDP address of
+// an earlier registration goes (MoveToTCP).
 func (m *Map) BindWS(id string, conn interface{}) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -567,6 +596,7 @@ func (m *Map) BindWS(id string, conn interface{}) bool {
 	if !ok {
 		return false
 	}
+	e.UDPAddr = nil
 	e.ConnType = ConnWS
 	e.WSConn = conn
 	m.markLocked(id)
@@ -579,6 +609,9 @@ type Route struct {
 	UDPAddr  *net.UDPAddr
 	TCPConn  net.Conn
 	WSConn   interface{}
+	// LastUDPAddr is the UDP address of a peer that registered over TCP a
+	// moment ago, nil otherwise (MoveToTCP).
+	LastUDPAddr *net.UDPAddr
 }
 
 // Route returns how the peer is reached.
@@ -589,7 +622,11 @@ func (m *Map) Route(id string) (Route, bool) {
 	if !ok {
 		return Route{}, false
 	}
-	return Route{ConnType: e.ConnType, UDPAddr: e.UDPAddr, TCPConn: e.TCPConn, WSConn: e.WSConn}, true
+	r := Route{ConnType: e.ConnType, UDPAddr: e.UDPAddr, TCPConn: e.TCPConn, WSConn: e.WSConn}
+	if e.UDPAddr == nil && e.ConnType == ConnTCP && time.Now().Before(e.lastUDPUntil) {
+		r.LastUDPAddr = e.lastUDPAddr
+	}
+	return r, true
 }
 
 // OnlyWSPeerAt returns the id and WebSocket of the one WebSocket peer at ip.

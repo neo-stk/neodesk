@@ -875,9 +875,15 @@ func registerPkAccepted(msg *pb.RegisterPk, resp *pb.RendezvousMessage) bool {
 	return rpk != nil && rpk.GetResult() == pb.RegisterPkResponse_OK && !msg.GetNoRegisterDevice()
 }
 
-// handleRegisterPkTCP handles RegisterPk over TCP (returns response).
+// handleRegisterPkTCP handles RegisterPk over TCP (returns response). An ID
+// change comes on a connection of its own while the device stays registered
+// where it is, so it moves nothing.
 func (s *Server) handleRegisterPkTCP(msg *pb.RegisterPk, raddr net.Addr) *pb.RendezvousMessage {
-	return s.processRegisterPk(msg, raddr.String())
+	resp := s.processRegisterPk(msg, raddr.String())
+	if msg.GetOldId() == "" && registerPkAccepted(msg, resp) {
+		s.peers.MoveToTCP(msg.Id, config.RegTimeout)
+	}
+	return resp
 }
 
 // RegisterPk size limits. The pk is an Ed25519 public key (32 bytes); the
