@@ -591,6 +591,15 @@ func (s *Store) Members(ctx context.Context, id string) ([]int64, error) {
 	return out, rows.Err()
 }
 
+// People are Members, and for a direct conversation the two accounts its id
+// names.
+func (s *Store) People(ctx context.Context, id string) ([]int64, error) {
+	if a, b, ok := DirectPeople(id); ok {
+		return []int64{a, b}, nil
+	}
+	return s.Members(ctx, id)
+}
+
 // IsMember reports whether an account is in a direct, group or team
 // conversation.
 func (s *Store) IsMember(ctx context.Context, id string, account int64) (bool, error) {

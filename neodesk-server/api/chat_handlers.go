@@ -40,6 +40,9 @@ func (s *Server) handleChatHistory(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"conversation_id required"}`, http.StatusBadRequest)
 		return
 	}
+	if !s.chatOpen(w, r, convID) {
+		return
+	}
 
 	limit := 100
 	if v := r.URL.Query().Get("limit"); v != "" {
@@ -103,6 +106,13 @@ func (s *Server) handleChatSendMessage(w http.ResponseWriter, r *http.Request) {
 
 	if body.ConversationID == "" || body.FromID == "" || body.Text == "" {
 		http.Error(w, `{"error":"conversation_id, from_id, and text required"}`, http.StatusBadRequest)
+		return
+	}
+	if !s.chatOpen(w, r, body.ConversationID) {
+		return
+	}
+	// The receiver may be any person of the console
+	if body.ToID != "" && body.ToID != body.ConversationID && !strings.HasPrefix(body.ToID, chatOperatorPrefix) && !s.chatOpen(w, r, body.ToID) {
 		return
 	}
 
@@ -180,15 +190,16 @@ func (s *Server) handleChatMarkRead(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"conversation_id and reader_id required"}`, http.StatusBadRequest)
 		return
 	}
-	// A group conversation must be an existing group; a device's
-	// conversation must be a device in the caller's scope.
-	if strings.HasPrefix(body.ConversationID, chatGroupPrefix) {
+	// A group conversation must be an existing group; any other caller
+	// than the console marks only what it may read.
+	if !s.chatOpen(w, r, body.ConversationID) {
+		return
+	}
+	if arrivedInternally(r) && strings.HasPrefix(body.ConversationID, chatGroupPrefix) {
 		if group, err := s.db.GetChatGroup(body.ConversationID); err != nil || group == nil {
 			http.Error(w, `{"error":"group not found"}`, http.StatusNotFound)
 			return
 		}
-	} else if !s.deviceInScope(w, r, body.ConversationID) {
-		return
 	}
 
 	if err := s.db.MarkChatRead(body.ConversationID, body.ReaderID); err != nil {
@@ -209,6 +220,9 @@ func (s *Server) handleChatUnread(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"device_id required"}`, http.StatusBadRequest)
 		return
 	}
+	if !s.chatOpen(w, r, deviceID) {
+		return
+	}
 
 	count, err := s.db.GetUnreadCount(deviceID)
 	if err != nil {
@@ -225,7 +239,8 @@ func (s *Server) handleChatUnread(w http.ResponseWriter, r *http.Request) {
 }
 
 // chatPanelID is the id the console asks for the contacts of its chat
-// inbox with. The console filters that list by the account's device scope.
+// inbox with. The console filters that list by the account's device scope;
+// any other caller gets its own devices here.
 const chatPanelID = "panel"
 
 // chatGroupMates returns the ids of the members of every chat group that
@@ -237,10 +252,7 @@ func (s *Server) chatGroupMates(deviceID string) (map[string]bool, error) {
 	}
 	mates := map[string]bool{}
 	for _, g := range groups {
-		members := strings.Split(g.Members, ",")
-		for i := range members {
-			members[i] = strings.TrimSpace(members[i])
-		}
+		members := chatMemberList(g.Members)
 		// The database matches the id anywhere in the list
 		if !slices.Contains(members, deviceID) {
 			continue
@@ -273,12 +285,18 @@ func (s *Server) chatPeerOnline(p *db.Peer) bool {
 
 // handleChatContacts returns the chat contacts of a device: the operators
 // and the devices it shares a chat group with. The panel's inbox gets every
-// device.
+// device. Both leave out the devices outside the caller's scope.
 // GET /api/chat/contacts/{device_id}
 func (s *Server) handleChatContacts(w http.ResponseWriter, r *http.Request) {
 	deviceID := strings.TrimPrefix(r.URL.Path, "/api/chat/contacts/")
+	if deviceID != chatPanelID && !s.chatOpen(w, r, deviceID) {
+		return
+	}
 
 	peers, err := s.db.ListPeers(false)
+	if err == nil {
+		peers, err = s.visiblePeers(r, peers)
+	}
 	if err != nil {
 		log.Printf("[chat] ListPeers error: %v", err)
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
@@ -386,6 +404,9 @@ func (s *Server) handleChatCreateGroup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"name and members required"}`, http.StatusBadRequest)
 		return
 	}
+	if !s.chatMembersInScope(w, r, body.Members, "") {
+		return
+	}
 
 	// The creator decides who may delete the group, so a caller other
 	// than the console creates it as itself. The console names the
@@ -414,7 +435,8 @@ func (s *Server) handleChatCreateGroup(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(g)
 }
 
-// handleChatListGroups lists groups for a member.
+// handleChatListGroups lists groups for a member: every one for the
+// console, the ones it is in itself for any other caller.
 // GET /api/chat/groups/{member_id}
 func (s *Server) handleChatListGroups(w http.ResponseWriter, r *http.Request) {
 	memberID := strings.TrimPrefix(r.URL.Path, "/api/chat/groups/")
@@ -428,6 +450,20 @@ func (s *Server) handleChatListGroups(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[chat] ListChatGroups error: %v", err)
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
+	}
+	if !arrivedInternally(r) {
+		own := []*db.ChatGroup{}
+		for _, g := range groups {
+			in, err := s.inChatGroup(r, g.ID, g)
+			if err != nil {
+				writeInternalError(w, err, "chat members")
+				return
+			}
+			if in {
+				own = append(own, g)
+			}
+		}
+		groups = own
 	}
 
 	if groups == nil {
@@ -465,6 +501,9 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if !auth.IsSuperAdminRole(getRoleFromCtx(r)) && group.CreatedBy != actorFromCtx(r) {
 		http.Error(w, `{"error":"only the group's creator or an admin may change it"}`, http.StatusForbidden)
+		return
+	}
+	if !s.chatMembersInScope(w, r, body.Members, group.Members) {
 		return
 	}
 

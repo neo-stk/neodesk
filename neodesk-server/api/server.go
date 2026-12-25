@@ -114,6 +114,8 @@ type Server struct {
 	// deviceChat is the console's handler of a computer's support chat
 	// (device_chat.go, L526)
 	deviceChat deviceChatHandler
+	// chatMembers reads who is in a conversation of the console's chat
+	chatMembers atomic.Pointer[ChatMembers]
 	// outside decides what callers outside this machine get on the API
 	// port (outside.go)
 	outside   outsideAPI
