@@ -662,6 +662,7 @@ func (h *handlers) passkeySignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user.Role.String == "pro" {
+		h.auditRefused(r, "Account for the desktop app only (passkey): "+auditlog.RedactUsername(user.Username)+client)
 		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "auth.pro_only_account", nil))
 		return
 	}

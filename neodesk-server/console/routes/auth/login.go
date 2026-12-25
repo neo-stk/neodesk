@@ -284,6 +284,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	// attempt counts as a success, but the console is not theirs.
 	if outcome.Failure == authn.FailureProOnly {
 		h.recordAttempt(r, name, true)
+		h.auditRefused(r, "Account for the desktop app only: "+auditlog.RedactUsername(jsString(username))+client)
 		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "auth.pro_only_account", nil))
 		return
 	}
@@ -678,6 +679,8 @@ func (h *handlers) finishSecondFactor(w http.ResponseWriter, r *http.Request, wh
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "auth.totp_session_expired", nil))
 		return
 	case current.Disabled.True():
+		meta := h.clientMeta(r, body)
+		h.auditRefused(r, "Account disabled: "+auditlog.RedactUsername(who.username)+"; ip="+meta.IP+"; ua="+cutUTF16(meta.UserAgent, 160))
 		endPending(kit.Session(r))
 		refuseDisabled(w, r)
 		return
