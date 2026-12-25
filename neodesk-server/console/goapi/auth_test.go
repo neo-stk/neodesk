@@ -158,6 +158,9 @@ func TestTryGoServerAuth(t *testing.T) {
 		// A disabled account whose credentials were right (L107)
 		{403, `{"code":"account_disabled","error":"This account is disabled"}`, `{"account_disabled":true}`},
 		{403, `{"error":"Forbidden"}`, `null`},
+		// A server that failed says nothing about the credentials
+		{503, `{"code":"sign_in_rules_unavailable","error":"x"}`, `{"unavailable":true}`},
+		{500, `not json`, `{"unavailable":true}`},
 	}
 	for _, c := range cases {
 		api := &signInAPI{status: c.status, body: c.body}
@@ -165,8 +168,8 @@ func TestTryGoServerAuth(t *testing.T) {
 			t.Errorf("status %d body %s: %s, want %s", c.status, c.body, got, c.want)
 		}
 	}
-	if got := New(&signInAPI{hang: true}, WithTimeout(20*time.Millisecond)).TryGoServerAuth(context.Background(), "u", "p"); got != nil {
-		t.Errorf("no answer: %v, want nil", got)
+	if got := New(&signInAPI{hang: true}, WithTimeout(20*time.Millisecond)).TryGoServerAuth(context.Background(), "u", "p"); toJSON(t, got) != `{"unavailable":true}` {
+		t.Errorf("no answer: %v, want unavailable", got)
 	}
 }
 

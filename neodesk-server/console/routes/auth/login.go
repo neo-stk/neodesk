@@ -323,6 +323,14 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The signal server failed or did not answer: no verdict on the
+	// password either, so it does not count towards a lockout
+	if outcome.Failure == authn.FailureUnavailable {
+		h.auditRefused(r, "Password not checked, server error: "+auditlog.RedactUsername(jsString(username))+client)
+		kit.FailCode(w, r, http.StatusServiceUnavailable, kit.T(r, "errors.server_error_message", nil), authn.FailureUnavailable)
+		return
+	}
+
 	// The signal server would not check the password: too many failed
 	// sign-ins from the address. No verdict, so no attempt is recorded
 	if outcome.Failure == authn.FailureTooManyAttempts {

@@ -73,6 +73,9 @@ func (h *handlers) operatorLogin(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusGatewayTimeout, goapi.NewObject(
 			"error", "The directory server took too long to answer", "code", authn.FailureDirectoryTimeout))
 		return
+	case outcome.Failure == authn.FailureUnavailable:
+		kit.JSON(w, r, http.StatusServiceUnavailable, goapi.NewObject("error", authn.UnavailableMessage, "code", authn.FailureUnavailable))
+		return
 	case outcome.Failure == authn.FailureAccountDisabled:
 		refuse(http.StatusForbidden, goapi.NewObject("error", "This account is disabled", "code", authn.FailureAccountDisabled))
 		return

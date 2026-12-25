@@ -667,6 +667,29 @@ func TestLoginSaysTheDirectoryTookTooLong(t *testing.T) {
 	})
 }
 
+// A server that fails while it checks a directory account's password gave
+// no verdict: a temporary error, no failed attempt. The password of a
+// local account did not fit its hash, which counts as before.
+func TestLoginWhenTheSignalServerFails(t *testing.T) {
+	const later = `{"success":false,"error":"The server could not finish this request. Try again in a moment.","code":"sign_in_unavailable"}`
+	eachWorld(t, setup{}, func(t *testing.T, w *world) {
+		w.api.json("GET /api/auth/sso/status", 200, `{"ldap_enabled":true,"oidc_enabled":false,"any_enabled":true}`)
+		w.api.json("POST /api/auth/login", http.StatusServiceUnavailable, `{"error":"x","code":"sign_in_rules_unavailable"}`)
+		w.addUser(user{name: "dora", provider: "ldap"})
+		w.addUser(user{name: "bob"})
+		a := w.agent()
+		for _, name := range []string{"dora", "newcomer"} {
+			want(t, name, a.post("/api/auth/login", login(name, "dir-pass")), http.StatusServiceUnavailable, later)
+			res := a.post("/api/login", login(name, "dir-pass"))
+			want(t, name+" in the app", res, http.StatusServiceUnavailable,
+				`{"error":"The server could not check the sign-in. Try again in a moment.","code":"sign_in_unavailable"}`)
+		}
+		equal(t, "attempts", w.attempts(), []string(nil))
+		want(t, "a local account", a.post("/api/auth/login", login("bob", "wrong")), http.StatusUnauthorized, invalidCredentials)
+		equal(t, "attempts of the local account", w.attempts(), []string{"bob|127.0.0.1|0"})
+	})
+}
+
 func TestLoginOverHTTPS(t *testing.T) {
 	w := newWorld(t, nil, setup{https: true, trustProxy: "loopback"})
 	w.addUser(user{name: "alice"})

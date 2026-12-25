@@ -189,8 +189,8 @@ func (c *Client) GetGoSSOStatus(ctx context.Context) *Object {
 // the account is disabled, {directory_timeout:true} when the directory
 // did not answer in time, {rate_limited:true} when the server refused to
 // check the password after too many failed sign-ins from the address (429),
-// and nil for everything else: wrong credentials and a missing answer look
-// the same.
+// {unavailable:true} when it failed (5xx) or did not answer, which says
+// nothing about the credentials, and nil for everything else.
 func (c *Client) TryGoServerAuth(ctx context.Context, username, password string) *Object {
 	status, parsed, ok := c.signIn(ctx, "/api/auth/login",
 		NewObject("username", username, "password", password), c.signInWait)
@@ -199,6 +199,9 @@ func (c *Client) TryGoServerAuth(ctx context.Context, username, password string)
 	}
 	if ok && directoryTimedOut(status, parsed) {
 		return NewObject("directory_timeout", true)
+	}
+	if status == 0 || status >= http.StatusInternalServerError {
+		return NewObject("unavailable", true)
 	}
 	// Too many failed sign-ins from the address: no verdict on the password
 	if ok && status == http.StatusTooManyRequests {
