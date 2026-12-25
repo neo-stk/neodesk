@@ -28112,7 +28112,7 @@
    "put": {
     "operationId": "neopbxLinkSet",
     "summary": "Change the link to a NeoPBX phone system",
-    "description": "Members left out keep their value. The token is write-only: ******** keeps the stored one and \"\" removes it; an address on another host removes it too. The link can be on only with an address and a token.",
+    "description": "Members left out keep their value. The token is write-only: ******** keeps the stored one and \"\" removes it; an address with another scheme, host or port removes it too. The link can be on only with an address and a token.",
     "tags": [
      "neopbx"
     ],
