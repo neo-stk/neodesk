@@ -816,6 +816,22 @@ describe('RDP and VNC gateway socket', () => {
 			vi.unstubAllGlobals();
 		}
 	});
+
+	test('counts the characters of a field in both directions', async () => {
+		vi.stubGlobal('WebSocket', Object.assign(GatewaySocket, { OPEN: 1 }));
+		try {
+			const s = new RemoteTargetSession(document.createElement('canvas'), { deviceId: 'target-1' });
+			await s.authenticate('pä€🔒');
+			const socket = GatewaySocket.last!;
+			const send = vi.spyOn(socket, 'send');
+			socket.onmessage?.({ data: '4.args,8.password;4.name,4.Bü🔒o;5.ready,1.x;' });
+			expect(send).toHaveBeenCalledWith('7.connect,4.pä€🔒;');
+			expect(s.state).toBe('streaming');
+			s.disconnect();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });
 
 describe('RDP and VNC clipboard', () => {
