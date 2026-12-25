@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
@@ -367,20 +366,13 @@ func (h *handlers) strategyStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row, err := h.store.updateStrategy(ctx, guid, strategyData{enabled: jsbind.Bool(enabled)}, true)
-	if err == nil && row == nil {
-		err = fmt.Errorf("strategy not found")
-	}
 	if err != nil {
-		message := jsbind.Message(err)
-		h.strategyLog.Error("Status error:", message)
-		status := http.StatusInternalServerError
-		if strings.Contains(message, "not found") {
-			status = http.StatusNotFound
-		}
-		if message == "" {
-			message = msgServerError
-		}
-		fail(w, r, status, message)
+		h.strategyLog.Error("Status error:", jsbind.Message(err))
+		fail(w, r, http.StatusInternalServerError, msgServerError)
+		return
+	}
+	if row == nil {
+		fail(w, r, http.StatusNotFound, "strategy not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, statusAnswer{Status: "ok"})

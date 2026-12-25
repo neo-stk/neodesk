@@ -467,3 +467,21 @@ func TestASignInTokenProvesNoDevice(t *testing.T) {
 		}
 	})
 }
+
+// A write the database refuses is the general server error at every
+// strategy route, without the database's text; a strategy that isn't there
+// is a 404.
+func TestStrategyWritesHideTheDatabasesText(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := routetest.New(t, routetest.Options{DB: db})
+		admin := clientToken(t, w, "admin")
+		mustExec(t, db, `INSERT INTO strategies (guid, name) VALUES ('s-1', 'One')`)
+		if got := w.SignedOut().Do("PUT", "/api/strategies/s-2/status", `{"enabled":true}`, admin...); got.Status != 404 {
+			t.Errorf("an unknown strategy: %d %s, want 404", got.Status, got.Body)
+		}
+		mustExec(t, db, `ALTER TABLE strategies RENAME TO strategies_away`)
+		if got := w.SignedOut().Do("PUT", "/api/strategies/s-1/status", `{"enabled":true}`, admin...); got.Status != 500 || got.Body != `{"error":"Server error"}` {
+			t.Errorf("a failed write: %d %s, want the general error", got.Status, got.Body)
+		}
+	})
+}
