@@ -108,6 +108,11 @@ func TestTheDesktopDropsWhatTheAccountMayNotDo(t *testing.T) {
 		`{"type":"input","event":"mouse_move","x":1}`,
 		`{"type":"block_input","enabled":true}`,
 		`{"type":"lock_screen"}`,
+		`{"type":"lock_after_session","enabled":true}`,
+		`{"type":"disable_clipboard","enabled":true}`,
+		`{"type":"a_control_of_later"}`,
+		`{"width":800,"height":600}`,
+		`{"type":"show_cursor","enabled":true}`,
 		`{"type":"clipboard_set","format":"text","data":"x"}`,
 		`{"TYPE":"input"}`,
 		`{"type":"restart_device"}`,
@@ -121,6 +126,7 @@ func TestTheDesktopDropsWhatTheAccountMayNotDo(t *testing.T) {
 	}{
 		{40, []string{
 			`{"type":"cursor_update"}`, `{"type":"clipboard_update"}`,
+			`echo:{"width":800,"height":600}`, `echo:{"type":"show_cursor","enabled":true}`,
 			`echo:{"type":"privacy_mode","enabled":true}`, `echo:{"type":"resize","width":800,"height":600}`, `echo:not json`,
 			`echo:{"type":"resize","binary":true}`,
 		}},
