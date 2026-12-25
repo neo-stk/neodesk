@@ -274,12 +274,12 @@ func iterate(v any) []any {
 }
 
 // syncTags is syncAddressBookTagsToConsole: for an account that may
-// change devices (by the built-in role map), the tags of every peer of the
+// change devices (canSyncDeviceTags), the tags of every peer of the
 // book with a valid device id go to the device on the server. A device the
 // account does not see keeps its tags, and so does one that would leave a tag
 // group closed to the account with them (devicegroups.MayRetag).
 func (h *handlers) syncTags(ctx context.Context, user *tokenUser, data, abType string) {
-	if !canSyncDeviceTags(user) {
+	if !h.canSyncDeviceTags(ctx, user) {
 		return
 	}
 	updates := devicegroups.CollectPeerTagUpdates(data)
