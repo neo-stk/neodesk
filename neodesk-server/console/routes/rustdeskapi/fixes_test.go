@@ -233,6 +233,21 @@ func TestStrategiesFollowTheScopeAndTheProRule(t *testing.T) {
 		if got := w.SignedOut().Do("POST", "/api/strategies/assign", `{"strategy":"`+strategy.GUID+`","peers":["D1","D2"]}`, admin...); got.Status != 200 {
 			t.Fatalf("assign: %d %s", got.Status, got.Body)
 		}
+		if got := w.SignedOut().Do("POST", "/api/strategies/assign", `{"strategy":"","users":["e2e_operator"]}`, admin...); got.Status != 200 {
+			t.Fatalf("unassign: %d %s", got.Status, got.Body)
+		}
+		if got := w.SignedOut().Do("POST", "/api/devices/u-2/assign", `{"type":"strategy_name","value":""}`, admin...); got.Status != 200 {
+			t.Fatalf("take the strategy off D2: %d %s", got.Status, got.Body)
+		}
+		if got := w.SignedOut().Do("POST", "/api/devices/D2/assign", `{"type":"strategy_name","value":"contract"}`, admin...); got.Status != 200 {
+			t.Fatalf("give D2 the strategy again: %d %s", got.Status, got.Body)
+		}
+		var entries int
+		if err := w.DB.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log l LEFT JOIN audit_refs r ON r.seq = l.chain_seq
+			WHERE l.action = 'strategy_unassigned' AND l.user_id = 1 AND (l.details = 'Removed the strategy from account e2e_operator'
+				OR l.details = 'Removed the strategy from device D2' AND r.device_id = 'D2')`).Scan(&entries); err != nil || entries != 2 {
+			t.Errorf("audit entries of the two removals: %d, %v", entries, err)
+		}
 
 		peers := func(auth []string) (int, []string, float64) {
 			got := w.SignedOut().Do("GET", "/api/strategies/"+strategy.GUID, "", auth...)
