@@ -132,7 +132,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	outcome, err := h.d.Authn.AuthenticateClient(authn.WithClientAddress(ctx, ip), username, password)
+	outcome, err := h.d.Authn.AuthenticateClient(authn.WithOwnAudit(authn.WithClientAddress(ctx, ip)), username, password)
 	if err != nil {
 		serverError(err)
 		return

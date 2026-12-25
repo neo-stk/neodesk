@@ -119112,23 +119112,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119186,8 +119193,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",
@@ -119348,23 +119353,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119422,8 +119434,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",
@@ -119762,23 +119772,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119836,8 +119853,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",
@@ -119900,23 +119915,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119974,8 +119996,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",

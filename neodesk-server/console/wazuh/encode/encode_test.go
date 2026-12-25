@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -248,6 +249,32 @@ func TestAServerEventReachesItsRule(t *testing.T) {
 	for p := range v {
 		if _, ok := sample[p]; !ok {
 			t.Errorf("the sample lacks %s", p)
+		}
+	}
+}
+
+// A failed sign-in the server events feed sorted by its reason reaches the
+// rule of its type, with that type's words: a wrong password and a wrong
+// code count as failed sign-ins, a code asked for doesn't.
+func TestAFailedSignInOfTheServerEventsReachesItsTypesRule(t *testing.T) {
+	for ty, failed := range map[integrations.Type]bool{integrations.SignInFailed: true, integrations.SignInSecondFactorFailed: true,
+		integrations.SignInSecondFactorRequired: false} {
+		ev := auditEvent(ty, "auth_login_failed", false, true, &integrations.SignIn{Method: "password", Channel: "client"})
+		ip, details := "198.51.100.7", "target=o***a"
+		ev.Subject = "the type's words"
+		ev.Data["audit"] = integrations.AuditData{ID: 3, Log: integrations.ServerEventsLog, Action: "auth_login_failed", Details: &details,
+			IP: &ip, CreatedAt: "2026-12-05T10:15:00.123000Z"}
+		b := mustEncode(t, queued(t, ev), input())
+		row, _ := catalogue.Lookup(catalogue.Event, string(ty))
+		if got, err := catalogue.Reach(b); err != nil || got != row.Offset {
+			t.Errorf("%s: reaches %d (%v), want %d", ty, got, err, row.Offset)
+		}
+		if slices.Contains(row.Groups, "authentication_failed") != failed {
+			t.Errorf("%s: groups %v", ty, row.Groups)
+		}
+		v := leaves(t, b)
+		if v["neodesk.event.subject"] != "the type's words" || v["neodesk.event.severity"] != catalogue.Severity(row.Level) || v["neodesk.actor.ip"] != ip {
+			t.Errorf("%s: %v", ty, v)
 		}
 	}
 }

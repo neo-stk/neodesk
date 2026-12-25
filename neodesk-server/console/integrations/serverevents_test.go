@@ -2,6 +2,9 @@ package integrations
 
 import (
 	"context"
+	"encoding/json"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +57,7 @@ func TestServerEventsGoOutAsAuditEntries(t *testing.T) {
 		webhook(t, s, newReceiver(t, 200).srv.URL, AuditEntry)
 		log(&db.ServerEvent{Action: "peer_banned", Actor: "olga", Target: "123456789", Details: map[string]string{"reason": "lost", "api_key": "s3cret"}},
 			&db.ServerEvent{Action: "connection_denied", Actor: "198.51.100.7", Target: "123456789"},
-			&db.ServerEvent{Action: "auth_login_failed", Actor: "198.51.100.7", Target: "olga", Details: map[string]string{"reason": "bad_password"}},
+			&db.ServerEvent{Action: "auth_login_failed", Actor: "198.51.100.7", Target: "olga", Details: map[string]string{"via": "console"}},
 			&db.ServerEvent{Action: "blocklist_add", Actor: "api", Target: "203.0.113.0/24"})
 		pass()
 		pass()
@@ -88,6 +91,55 @@ func TestServerEventsGoOutAsAuditEntries(t *testing.T) {
 		}
 		if by["peer_banned"].ID >= by["auth_login_failed"].ID || by["auth_login_failed"].ID >= by["blocklist_add"].ID {
 			t.Error("the events' ids don't follow the order they were recorded in")
+		}
+	})
+}
+
+// A failed sign-in at the API server goes out as the signin.* event of its
+// reason, also to a target that takes nothing else; one the console has in
+// its own audit log does not, so it counts once.
+func TestFailedSignInsAtTheAPIServerGoOutByTheirReason(t *testing.T) {
+	eachWithSignal(t, func(t *testing.T, sdb *store.DB, gdb db.Database) {
+		ctx := context.Background()
+		c := &clock{t: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)}
+		s := newService(t, sdb, c, &audit{})
+		pass := func() {
+			t.Helper()
+			if _, err := s.ForwardServerEvents(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := gdb.CreateUser(&db.User{Username: "olga", PasswordHash: "x", Role: "admin"}); err != nil {
+			t.Fatal(err)
+		}
+		pass() // the cursor starts at the end
+		webhook(t, s, newReceiver(t, 200).srv.URL, SignInFailed, SignInSecondFactorRequired, SignInSecondFactorFailed)
+		var rows []*db.ServerEvent
+		for _, details := range []map[string]string{nil, {"method": "ldap"}, {"reason": "2fa_required", "client_id": "123456789"},
+			{"reason": "invalid_totp", "client_id": "x; reason=2fa_required"}, {"via": "console"}} {
+			rows = append(rows, &db.ServerEvent{Time: c.now(), Action: "auth_login_failed", Actor: "198.51.100.7", Target: "olga", Details: details})
+		}
+		rows = append(rows, &db.ServerEvent{Time: c.now(), Action: "peer_banned", Actor: "olga", Target: "123456789"})
+		if err := gdb.AddServerEvents(rows); err != nil {
+			t.Fatal(err)
+		}
+		pass()
+		var got []string
+		for _, ev := range queued(t, sdb) {
+			a, in := auditOf(t, ev), SignIn{}
+			raw, _ := json.Marshal(ev.Data["signin"])
+			if err := json.Unmarshal(raw, &in); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, strings.Join([]string{string(ev.Type), in.Method, in.SecondFactor, in.Channel}, " "))
+			if a.IP == nil || *a.IP != "198.51.100.7" || a.TargetUsername != "olga" || strings.Contains(*a.Details, "olga") {
+				t.Errorf("%s: %+v, details %q", ev.Type, a, *a.Details)
+			}
+		}
+		sort.Strings(got)
+		if want := []string{"signin.failed ldap  client", "signin.failed password  client", "signin.second_factor_failed password totp client",
+			"signin.second_factor_required password  client"}; !slices.Equal(got, want) {
+			t.Errorf("sent %q, want %q", got, want)
 		}
 	})
 }
