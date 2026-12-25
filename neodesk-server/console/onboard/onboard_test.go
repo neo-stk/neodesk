@@ -129,9 +129,19 @@ type sessionStore struct {
 	mu   sync.Mutex
 	rows map[string]string
 	puts int
+	// onPut, when set, runs before a PUT is stored, without mu; false
+	// answers it with a failure
+	onPut func() bool
 }
 
 func (f *sessionStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	onPut := f.onPut
+	f.mu.Unlock()
+	if r.Method == http.MethodPut && onPut != nil && !onPut() {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	id := strings.TrimPrefix(r.URL.Path, "/api/onboard/sessions/")
@@ -368,6 +378,82 @@ func TestSessionsOutliveARestartAndOldOnesArePruned(t *testing.T) {
 	}
 	if len(store.rows) != 0 {
 		t.Fatalf("records left: %v", store.rows)
+	}
+}
+
+// A session that ends while the app's call is still being stored is stored
+// as ended, whichever of the two writes is slower.
+func TestAnEndIsTheLastThingStored(t *testing.T) {
+	ctx := context.Background()
+	s, store, c := newSessions(t)
+	token, sess, _ := s.Redeem(ctx, supportCode("5555555555555555", 5, c.now))
+	c.now = c.now.Add(seenEvery)
+
+	arrived, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	store.mu.Lock()
+	store.onPut = func() bool {
+		first := false
+		once.Do(func() { first = true })
+		if first {
+			close(arrived)
+			<-release
+		}
+		return true
+	}
+	store.mu.Unlock()
+	called := make(chan struct{})
+	go func() {
+		defer close(called)
+		_, _ = s.ByToken(ctx, token)
+	}()
+	<-arrived
+	ended := make(chan error, 1)
+	go func() {
+		_, err := s.End(ctx, sess.ID, EndedBySupporter)
+		ended <- err
+	}()
+	// The end may only be stored after the call; without that order it is
+	// stored now
+	var err error
+	select {
+	case err = <-ended:
+		close(release)
+	case <-time.After(300 * time.Millisecond):
+		close(release)
+		err = <-ended
+	}
+	<-called
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSessions(goapi.New(store), c.Now).ByToken(ctx, token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the ended session after a restart: %v", err)
+	}
+}
+
+// An end the store didn't take is stored later, so it outlives a restart.
+func TestAnEndThatWasNotStoredIsStoredLater(t *testing.T) {
+	ctx := context.Background()
+	s, store, c := newSessions(t)
+	token, sess, _ := s.Redeem(ctx, supportCode("6666666666666666", 5, c.now))
+	store.mu.Lock()
+	store.onPut = func() bool { return false }
+	store.mu.Unlock()
+	if _, err := s.End(ctx, sess.ID, EndedBySupporter); err == nil {
+		t.Fatal("an end that wasn't stored answers no error")
+	}
+	if err := s.SaveAgain(ctx); err == nil {
+		t.Fatal("SaveAgain hides that the store still fails")
+	}
+	store.mu.Lock()
+	store.onPut = nil
+	store.mu.Unlock()
+	if err := s.SaveAgain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSessions(goapi.New(store), c.Now).ByToken(ctx, token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the ended session after a restart: %v", err)
 	}
 }
 
