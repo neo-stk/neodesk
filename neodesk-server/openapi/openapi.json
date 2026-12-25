@@ -109509,7 +109509,7 @@
       }
      },
      "400": {
-      "description": "Invalid JSON, a negative max_uses, an unknown kind, rollout limits, or a folder or organization that does not exist",
+      "description": "Invalid JSON, a negative max_uses or expires_in_seconds, an unknown kind, rollout limits, or a folder or organization that does not exist",
       "content": {
        "text/plain": {
         "schema": {
@@ -109656,7 +109656,7 @@
       }
      },
      "400": {
-      "description": "Invalid JSON, a count outside 1 to 100, a negative max_uses, or a folder or organization that does not exist",
+      "description": "Invalid JSON, a count outside 1 to 100, a negative max_uses or expires_in_seconds, or a folder or organization that does not exist",
       "content": {
        "text/plain": {
         "schema": {

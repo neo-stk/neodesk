@@ -1374,6 +1374,10 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Name required"})
 		return
 	}
+	if body.ExpiresIn < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "expires_in_days must be a whole number of 0 or more"})
+		return
+	}
 	if body.Role == "" {
 		body.Role = auth.RoleViewer
 	}

@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -78,5 +79,217 @@ func TestRegistrationEndsWithADeviceToken(t *testing.T) {
 		if kept := register("PRFDEV1", body, append(signed("PRFDEV1", "n-3"), "Authorization", "Bearer "+renewed)...); kept != "" || !proves(renewed, "PRFDEV1") {
 			t.Errorf("known device with a proof and its device token: new %q; want none, and its token kept", kept)
 		}
+	})
+}
+
+// TestFirstKeyOfAKnownDevice: a device the server knows without a key of
+// it (the console's row, an approved registration, the signal server's
+// row) takes its first key only with its device token, an approval of that
+// key, or when the signal server has the key, and keeps the key it has.
+func TestFirstKeyOfAKnownDevice(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		w := routetest.New(t, routetest.Options{DB: db, Env: map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}})
+		ctx := context.Background()
+		exec := func(query string, args ...any) {
+			t.Helper()
+			if _, err := w.DB.Exec(ctx, query, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		newKey := func() (string, ed25519.PrivateKey) {
+			public, private, _ := ed25519.GenerateKey(nil)
+			return base64.StdEncoding.EncodeToString(public), private
+		}
+		nonce := 0
+		register := func(device, key string, private ed25519.PrivateKey, headers ...string) int {
+			t.Helper()
+			nonce++
+			n := "first-" + strconv.Itoa(nonce)
+			timestamp := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+			payload := strings.Join([]string{"nd-enrollment-v1", "POST", "/api/nd/register", device, key, timestamp, n}, "\n")
+			got := w.SignedOut().Do("POST", "/api/nd/register", `{"public_key":"`+key+`"}`, append([]string{"X-Device-Id", device,
+				"X-ND-Enrollment-Timestamp", timestamp, "X-ND-Enrollment-Nonce", n,
+				"X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte(payload)))}, headers...)...)
+			if got.Status != 200 && strings.Contains(got.Body, "device_token") {
+				t.Errorf("%s: a refusal with a device token: %s", device, got.Body)
+			}
+			return got.Status
+		}
+		storedKey := func(device string) string {
+			t.Helper()
+			var pk any
+			if err := w.DB.QueryRow(ctx, "SELECT pk FROM peer WHERE id = ?", device).Scan(&pk); err != nil {
+				t.Fatal(err)
+			}
+			switch v := pk.(type) {
+			case string:
+				return v
+			case []byte:
+				return string(v)
+			}
+			return ""
+		}
+
+		other, otherKey := newKey()
+		own, ownKey := newKey()
+		ownBytes, _ := base64.StdEncoding.DecodeString(own)
+		exec("INSERT INTO peer (id, info) VALUES ('ROWDEV1', '{}')")
+		exec("INSERT INTO peer (id, info) VALUES ('SRVDEV1', '{}')")
+		exec("INSERT INTO peer (id, info) VALUES ('APRDEV1', '{}')")
+		exec("INSERT INTO pending_registrations (device_id, status) VALUES ('APRDEV0', 'approved')")
+		exec("INSERT INTO pending_registrations (device_id, public_key, status) VALUES ('APRDEV1', ?, 'approved')", own)
+		exec("INSERT INTO pending_registrations (device_id, public_key, status) VALUES ('APRDEV2', ?, 'approved')", own)
+		for _, id := range []string{"SRVDEV1", "SRVDEV2"} {
+			exec("INSERT INTO peers (id, pk) VALUES (?, ?)", id, ownBytes)
+		}
+
+		for _, device := range []string{"ROWDEV1", "SRVDEV1", "SRVDEV2", "APRDEV0", "APRDEV1", "APRDEV2"} {
+			token := deviceToken(t, w, "tok-"+device, device)
+			for range 2 {
+				if got := register(device, other, otherKey); got != 403 {
+					t.Errorf("%s with another key: %d, want 403", device, got)
+				}
+			}
+			if got, err := w.Server.Deps().Authn.RequireDeviceToken(ctx, "Bearer "+token); err != nil || got.DeviceID != device {
+				t.Errorf("%s lost its token: %v", device, err)
+			}
+			var headers []string
+			if device == "ROWDEV1" || device == "APRDEV0" {
+				headers = []string{"Authorization", "Bearer " + token}
+			}
+			if got := register(device, own, ownKey, headers...); got != 200 {
+				t.Errorf("%s with its own key: %d, want 200", device, got)
+			}
+			if got := storedKey(device); got != own {
+				t.Errorf("%s: stored key %q, want its own", device, got)
+			}
+			for _, value := range []string{`"no key"`, `12`, `["` + other + `"]`} {
+				w.SignedOut().Do("POST", "/api/nd/register", `{"public_key":`+value+`}`, "X-Device-Id", device)
+				if got := storedKey(device); got != own {
+					t.Errorf("%s after public_key %s: stored key %q, want its own", device, value, got)
+				}
+			}
+		}
+		if got := register("FREEDEV1", other, otherKey); got != 200 {
+			t.Errorf("a device nobody knows, with the proof of its key: %d, want 200", got)
+		}
+	})
+}
+
+// TestKnownDeviceRegistersWithoutItsProof: a registration that names a
+// device the server knows, without the device's token, an approval or a
+// key the server has, redeems no enrollment token, gets no device token
+// and leaves the device's own token alone.
+func TestKnownDeviceRegistersWithoutItsProof(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		w := routetest.New(t, routetest.Options{DB: db, Env: map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}})
+		ctx := context.Background()
+		exec := func(query string, args ...any) {
+			t.Helper()
+			if _, err := w.DB.Exec(ctx, query, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		public, private, _ := ed25519.GenerateKey(nil)
+		key := base64.StdEncoding.EncodeToString(public)
+		template := strings.Repeat("k", 64)
+		exec("INSERT INTO agent_templates (name, enrollment_token) VALUES ('kiosk', ?)", template)
+		exec("INSERT INTO peers (id) VALUES ('SRVDEV1')")
+		exec("INSERT INTO peers (id, pk) VALUES ('SRVDEV2', ?)", []byte(public))
+		exec("INSERT INTO pending_registrations (device_id, status) VALUES ('APRDEV1', 'approved')")
+
+		own := map[string]string{}
+		for _, device := range []string{"SRVDEV1", "SRVDEV2", "TOKDEV1", "APRDEV1"} {
+			token, err := w.Server.Deps().Authn.IssueDeviceToken(ctx, device, "test")
+			if err != nil || token == "" {
+				t.Fatalf("token of %s: %q, %v", device, token, err)
+			}
+			own[device] = token
+		}
+		own["OLDTOK1"] = deviceToken(t, w, "tok-OLDTOK1", "OLDTOK1")
+
+		register := func(device, body string, headers ...string) routetest.Answer {
+			return w.SignedOut().Do("POST", "/api/nd/register", body, append([]string{"X-Device-Id", device}, headers...)...)
+		}
+		check := func(device, body string, want int, headers ...string) {
+			t.Helper()
+			got := register(device, body, headers...)
+			if got.Status != want || strings.Contains(got.Body, "device_token") {
+				t.Errorf("%s with %s: %d %s, want %d and no device token", device, body, got.Status, got.Body, want)
+			}
+			if auth, err := w.Server.Deps().Authn.RequireDeviceToken(ctx, "Bearer "+own[device]); err != nil || auth.DeviceID != device {
+				t.Errorf("%s lost its token after %s: %v", device, body, err)
+			}
+			var redeemed int
+			if err := w.DB.QueryRow(ctx, "SELECT COUNT(*) FROM agent_templates WHERE COALESCE(enrolled_device_id, '') <> ''").Scan(&redeemed); err != nil || redeemed != 0 {
+				t.Errorf("%s with %s: %d enrollment tokens redeemed (%v), want none", device, body, redeemed, err)
+			}
+		}
+		for _, device := range []string{"SRVDEV1", "SRVDEV2", "TOKDEV1", "OLDTOK1"} {
+			check(device, `{"enrollment_token":"`+template+`"}`, 403)
+			check(device, `{"enrollment_token":"`+template+`","public_key":"no key"}`, 403)
+		}
+		// The key is no secret: naming it without a signature is no proof
+		check("SRVDEV2", `{"enrollment_token":"`+template+`","public_key":"`+key+`"}`, 403)
+		for _, device := range []string{"TOKDEV1", "OLDTOK1"} {
+			timestamp := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+			payload := strings.Join([]string{"nd-enrollment-v1", "POST", "/api/nd/register", device, key, timestamp, "n-" + device}, "\n")
+			check(device, `{"public_key":"`+key+`"}`, 403, "X-ND-Enrollment-Timestamp", timestamp, "X-ND-Enrollment-Nonce", "n-"+device,
+				"X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte(payload))))
+		}
+		check("APRDEV1", `{"enrollment_token":"`+template+`"}`, 200)
+
+		if got := register("NEWDEV1", `{"enrollment_token":"`+template+`"}`); got.Status != 200 || !strings.Contains(got.Body, "device_token") {
+			t.Errorf("a device nobody knows with the enrollment token: %d %s, want 200 and a device token", got.Status, got.Body)
+		}
+	})
+}
+
+// TestFirstUUIDOfAKnownDevice: the uuid of a known device without one is
+// stored when the request brings the device's token or a proof made with
+// its key, and left out otherwise; the token also changes the uuid of a
+// device without a key.
+func TestFirstUUIDOfAKnownDevice(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		w := routetest.New(t, routetest.Options{DB: db, Env: map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}})
+		ctx := context.Background()
+		exec := func(query string, args ...any) {
+			t.Helper()
+			if _, err := w.DB.Exec(ctx, query, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		public, private, _ := ed25519.GenerateKey(nil)
+		key := base64.StdEncoding.EncodeToString(public)
+		exec("INSERT INTO peer (id, info) VALUES ('ROWDEV1', '{}')")
+		exec("INSERT INTO peer (id, pk, info) VALUES ('KEYDEV1', ?, '{}')", key)
+		exec("INSERT INTO pending_registrations (device_id, status) VALUES ('APRDEV1', 'approved')")
+		register := func(device, uuid string, want int, stored string, headers ...string) {
+			t.Helper()
+			got := w.SignedOut().Do("POST", "/api/nd/register", `{"uuid":"`+uuid+`"}`, append([]string{"X-Device-Id", device}, headers...)...)
+			if got.Status != want {
+				t.Errorf("%s with uuid %s: %d %s, want %d", device, uuid, got.Status, got.Body, want)
+			}
+			var have string
+			if err := w.DB.QueryRow(ctx, "SELECT COALESCE(uuid, '') FROM peer WHERE id = ?", device).Scan(&have); err != nil || have != stored {
+				t.Errorf("%s with uuid %s: stored %q (%v), want %q", device, uuid, have, err, stored)
+			}
+		}
+		for _, device := range []string{"ROWDEV1", "APRDEV1"} {
+			token := []string{"Authorization", "Bearer " + deviceToken(t, w, "tok-"+device, device)}
+			register(device, "uuid-x", 200, "")
+			register(device, "uuid-1", 200, "uuid-1", token...)
+			register(device, "uuid-x", 409, "uuid-1")
+			register(device, "uuid-2", 200, "uuid-2", token...)
+		}
+
+		register("KEYDEV1", "uuid-x", 200, "")
+		timestamp := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+		payload := strings.Join([]string{"nd-enrollment-v1", "POST", "/api/nd/register", "KEYDEV1", key, timestamp, "n-1"}, "\n")
+		register("KEYDEV1", "uuid-1", 200, "uuid-1", "X-ND-Enrollment-Timestamp", timestamp, "X-ND-Enrollment-Nonce", "n-1",
+			"X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte(payload))))
 	})
 }

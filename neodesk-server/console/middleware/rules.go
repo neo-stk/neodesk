@@ -74,7 +74,7 @@ func RequireJSON() func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			p := strings.ToLower(httpx.RawPath(r))
+			p := httpx.LowerASCII(httpx.RawPath(r))
 			if !strings.HasPrefix(p, "/api/") || strings.Contains(p, "/upload") || strings.Contains(p, "/import") || multipartPaths[p] || picturePaths[p] && pictureBody(r) || formPaths[p] && formBody(r) || IsJSON(r) {
 				next.ServeHTTP(w, r)
 				return

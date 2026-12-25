@@ -11,7 +11,6 @@ package devicemount
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -25,7 +24,7 @@ const DeviceMount = "/api/nd"
 // lets the route answer at the group's own mount.
 func Not(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.EqualFold(SpelledMount(r), DeviceMount) {
+		if httpx.EqualFoldASCII(SpelledMount(r), DeviceMount) {
 			kit.PassOn(w, r)
 			return
 		}

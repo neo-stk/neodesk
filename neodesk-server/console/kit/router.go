@@ -61,7 +61,7 @@ type table struct {
 //   - Routes are tried in the order they were added, and the first one
 //     whose method and path fit answers. A more specific pattern added
 //     later does not win.
-//   - Static parts of a path match in any letter case, and a path matches
+//   - Static parts of a path match in any ASCII letter case, and a path matches
 //     with or without one slash at its end.
 //   - A {name} part matches one path segment that is not empty and is
 //     handed on decoded (r.PathValue). {name...} at the end matches the
@@ -568,7 +568,7 @@ func (entry *route) matches(parts []string, trailing bool) bool {
 			}
 			continue
 		}
-		if !strings.EqualFold(seg, part) {
+		if !httpx.EqualFoldASCII(seg, part) {
 			return false
 		}
 	}

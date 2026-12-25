@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,7 +49,8 @@ type ServerConfig struct {
 // What access_token holds on an approved row. An approval stores
 // tokenDue: the device token is issued when the device first asks for its
 // status (DeliverToken), so the token is never stored but as its hash.
-// tokenIssuing marks the row while one status request issues it, and a
+// tokenIssuing marks the row while one status request issues it (since
+// updated_at), and a
 // delivered token is kept as store.StoredAccessToken of its hash. A row an
 // older console approved holds the random token it made, which no route
 // accepts.
@@ -333,26 +335,50 @@ func (s *Service) Approve(ctx context.Context, id jsbind.Value, approvedBy strin
 	return row, changed, nil
 }
 
+// How long the parts of a delivery may take. A row that is still marked as
+// being issued after tokenIssueStale was left behind (the server stopped,
+// or the database did not answer) and is due again; the time to issue and
+// the time to give the row back end well before that.
+const (
+	tokenIssueTimeout   = 20 * time.Second
+	tokenReleaseTimeout = 5 * time.Second
+	tokenIssueStale     = time.Minute
+)
+
 // DeliverToken hands the device of an approved registration its device
 // token, once. The first call for a row whose token is due claims it,
 // has issue make the token (issue gets the name of the approver), keeps
 // only the token's hash in the row and returns the token. Every other call
 // returns "": for a device without an approved registration, for a row
 // whose token was delivered or is being issued, and for a row an older
-// console approved. When issue fails the token is due again.
-func (s *Service) DeliverToken(ctx context.Context, deviceID string, issue func(approvedBy string) (string, error)) (string, error) {
-	res, err := s.db.Exec(ctx, `UPDATE pending_registrations SET access_token = ?
-		WHERE device_id = ? AND status = 'approved' AND access_token = ?`, tokenIssuing, deviceID, tokenDue)
+// console approved. When issue fails, or ctx ends before the token is
+// returned, the token is due again.
+func (s *Service) DeliverToken(ctx context.Context, deviceID string, issue func(ctx context.Context, approvedBy string) (string, error)) (string, error) {
+	seconds := strconv.Itoa(int(tokenIssueStale / time.Second))
+	stale := s.db.Pick(
+		`COALESCE(datetime(updated_at), '') <= datetime('now', '-`+seconds+` seconds')`,
+		`COALESCE(updated_at, 'epoch') <= NOW() - INTERVAL '`+seconds+` seconds'`)
+	res, err := s.db.Exec(ctx, `UPDATE pending_registrations SET access_token = ?, updated_at = `+store.NowSQL(s.db.Dialect())+`
+		WHERE device_id = ? AND status = 'approved' AND (access_token = ? OR access_token = ? AND `+stale+`)`,
+		tokenIssuing, deviceID, tokenDue, tokenIssuing)
 	if err != nil {
 		return "", fmt.Errorf("claim the device token of %q: %w", deviceID, err)
 	}
 	if n, err := res.RowsAffected(); err != nil || n == 0 {
 		return "", err
 	}
+	marked := tokenIssuing
 	token, err := s.issueClaimed(ctx, deviceID, issue)
+	if err == nil && ctx.Err() != nil {
+		// Nobody waits for the token any more
+		marked, err = store.StoredAccessToken(store.HashAccessToken(token)), ctx.Err()
+	}
 	if err != nil {
-		if _, release := s.db.Exec(ctx, `UPDATE pending_registrations SET access_token = ? WHERE device_id = ? AND access_token = ?`,
-			tokenDue, deviceID, tokenIssuing); release != nil {
+		// The request may have ended: the row is given back all the same
+		back, cancel := context.WithTimeout(context.WithoutCancel(ctx), tokenReleaseTimeout)
+		defer cancel()
+		if _, release := s.db.Exec(back, `UPDATE pending_registrations SET access_token = ? WHERE device_id = ? AND access_token = ?`,
+			tokenDue, deviceID, marked); release != nil {
 			err = errors.Join(err, release)
 		}
 		return "", fmt.Errorf("issue the device token of %q: %w", deviceID, err)
@@ -361,12 +387,14 @@ func (s *Service) DeliverToken(ctx context.Context, deviceID string, issue func(
 }
 
 // issueClaimed issues the token of a claimed row and stores its hash.
-func (s *Service) issueClaimed(ctx context.Context, deviceID string, issue func(approvedBy string) (string, error)) (string, error) {
+func (s *Service) issueClaimed(ctx context.Context, deviceID string, issue func(ctx context.Context, approvedBy string) (string, error)) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, tokenIssueTimeout)
+	defer cancel()
 	var approvedBy sql.NullString
 	if err := s.db.QueryRow(ctx, `SELECT approved_by FROM pending_registrations WHERE device_id = ?`, deviceID).Scan(&approvedBy); err != nil {
 		return "", err
 	}
-	token, err := issue(approvedBy.String)
+	token, err := issue(ctx, approvedBy.String)
 	if err != nil {
 		return "", err
 	}
@@ -399,10 +427,10 @@ func (s *Service) ReissueToken(ctx context.Context, deviceID string) (bool, erro
 }
 
 // TokenDue reports whether the access_token a row holds says its device
-// token is due, so that DeliverToken may issue it.
+// token is due or being issued, so that DeliverToken may issue it.
 func TokenDue(stored any) bool {
 	text, ok := stored.(string)
-	return ok && text == tokenDue
+	return ok && (text == tokenDue || text == tokenIssuing)
 }
 
 // DeliveredToken is the token field the status route shows for a row
