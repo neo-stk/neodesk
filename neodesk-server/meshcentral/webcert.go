@@ -1,6 +1,7 @@
 package meshcentral
 
 import (
+	"encoding/hex"
 	"errors"
 	"log"
 	"os"
@@ -47,6 +48,21 @@ func (g *Gateway) knowsWebCert(hash []byte) bool {
 		w.read()
 	}
 	return len(w.hashes) == 0 || slices.ContainsFunc(w.hashes, func(h []byte) bool { return bytesEqual(hash, h) })
+}
+
+// webCertDigest is the SHA-384 of the certificate agents see, in hex; "" when
+// the gateway knows none.
+func (g *Gateway) webCertDigest() string {
+	w := &g.webCert
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.path != "" {
+		w.read()
+	}
+	if len(w.hashes) == 0 {
+		return ""
+	}
+	return hex.EncodeToString(w.hashes[1])
 }
 
 func (w *webCertHashes) set(certBytes []byte) bool {
