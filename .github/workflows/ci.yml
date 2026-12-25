@@ -186,14 +186,13 @@ jobs:
           contrib_parts='[{"name": "Wazuh 4.14.11", "wazuh": "4.14.11", "agent": "yes", "others": "yes"}, {"name": "Wazuh 4.10.5", "wazuh": "4.10.5", "agent": "no", "others": "no"}]'
           shared_state=true
           changed_go=all
+          e2e_shards='[1, 2, 3, 4, 5, 6]'
           if [ "$wide" = true ]; then
             stores='[{"name": "valkey 8", "image": "valkey/valkey:8-alpine"}, {"name": "redis 7", "image": "redis:7-alpine"}]'
-            e2e_shards='[1, 2, 3, 4, 5, 6]'
             browsers='["chromium", "firefox"]'
           else
             stores='[{"name": "valkey 8", "image": "valkey/valkey:8-alpine"}]'
             shared_state=$(part '^neodesk-server/((cluster|clustertest|relay|relaynode|peer|signal|sessiongrant|db)/|go\.(mod|sum)$)')
-            e2e_shards='[1, 2, 3, 4]'
             browsers='["chromium"]'
             versions=$(head -n 1 <<< "$versions")
             contrib_parts=$(jq -c '.[:1]' <<< "$contrib_parts")
