@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
@@ -46,9 +47,13 @@ func (s *Server) handleMeshGroupsList(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "mesh disabled"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"groups": s.meshGw.ListGroups(),
-	})
+	groups, err := s.meshGw.ListGroups()
+	if err != nil {
+		log.Printf("[mesh] %v", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{"groups": groups})
 }
 
 func (s *Server) handleMeshGroupsSave(w http.ResponseWriter, r *http.Request) {
@@ -106,11 +111,6 @@ func (s *Server) handleMeshDownloadMSH(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid mesh_id: 64 or 96 hexadecimal characters"})
 		return
 	}
-	meshID := s.meshGw.ResolveMeshIDHex(explicit)
-	if meshID == "" {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "mesh id unavailable"})
-		return
-	}
 	serverURL := r.URL.Query().Get("mesh_server")
 	if serverURL == "" {
 		host := r.Host
@@ -119,7 +119,12 @@ func (s *Server) handleMeshDownloadMSH(w http.ResponseWriter, r *http.Request) {
 		}
 		serverURL = "wss://" + host + "/agent.ashx"
 	}
-	content := s.meshGw.BuildMSH(meshName, meshID, serverURL)
+	content, err := s.meshGw.BuildMSH(meshName, explicit, serverURL)
+	if err != nil {
+		log.Printf("[mesh] %v", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "mesh id unavailable"})
+		return
+	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Disposition", "attachment; filename=\"meshagents.msh\"")
 	w.Write([]byte(content))
