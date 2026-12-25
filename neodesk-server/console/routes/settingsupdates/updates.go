@@ -1,12 +1,14 @@
 package settingsupdates
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -126,6 +128,16 @@ func (h *handlers) changes(w http.ResponseWriter, r *http.Request) {
 	send(w, r, http.StatusOK, answer{Success: true, Data: result})
 }
 
+// installLimit is how long an install, a repair or a restore may take.
+const installLimit = 30 * time.Minute
+
+// detached is r for work that goes on when the browser or a proxy drops the
+// connection. The page then asks install-status until the work is done.
+func detached(r *http.Request) (*http.Request, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), installLimit)
+	return r.WithContext(ctx), cancel
+}
+
 // dockerRefusal is the answer to an install in a Docker image install.
 type dockerRefusal struct {
 	Success         bool                 `json:"success"`
@@ -163,6 +175,8 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 			backup = false
 		}
 	}
+	r, done := detached(r)
+	defer done()
 	outcome, err := u.Install(r.Context(), updater.InstallOptions{SHA: sha, Backup: backup})
 	if err != nil {
 		var refused *updater.RequestError
@@ -212,6 +226,8 @@ type repairFailure struct {
 // release of the running version is installed again, and under a
 // supervisor the process ends two seconds after the answer.
 func (h *handlers) rebuild(w http.ResponseWriter, r *http.Request) {
+	r, done := detached(r)
+	defer done()
 	result := h.d.Updater.RepairResult(r.Context())
 	outcome := "success"
 	if !result.Success {
@@ -248,6 +264,8 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		send(w, r, http.StatusBadRequest, failure{Error: "backup_name is required"})
 		return
 	}
+	r, done := detached(r)
+	defer done()
 	result, err := h.d.Updater.Restore(r.Context(), name)
 	if err != nil {
 		h.log.Error("Restore error:", err)
