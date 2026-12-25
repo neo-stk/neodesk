@@ -144,6 +144,7 @@ func (pg *PostgresDB) ResolveUserAssignmentKey(ref string) (string, error) {
 	err := pg.pool.QueryRow(pg.ctx, `
 		SELECT id FROM users
 		WHERE guid = $1 OR username = $1 OR id::text = $1
+		ORDER BY CASE WHEN guid = $1 THEN 0 WHEN username = $1 THEN 1 ELSE 2 END
 		LIMIT 1`, ref).Scan(&userID)
 	if err == pgx.ErrNoRows {
 		return "", fmt.Errorf("user not found")
@@ -151,7 +152,7 @@ func (pg *PostgresDB) ResolveUserAssignmentKey(ref string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return pg.ensureUserGUID(userID)
+	return pg.EnsureUserGUID(userID)
 }
 
 func (pg *PostgresDB) ResolveDeviceGroupAssignmentKey(ref string) (string, error) {
@@ -161,7 +162,8 @@ func (pg *PostgresDB) ResolveDeviceGroupAssignmentKey(ref string) (string, error
 	}
 	var guid string
 	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT guid FROM device_groups WHERE guid = $1 OR name = $1 LIMIT 1`, ref).Scan(&guid)
+		`SELECT guid FROM device_groups WHERE guid = $1 OR name = $1
+		 ORDER BY CASE WHEN guid = $1 THEN 0 ELSE 1 END, id LIMIT 1`, ref).Scan(&guid)
 	if err == pgx.ErrNoRows {
 		return "", fmt.Errorf("device group not found")
 	}
@@ -220,7 +222,7 @@ func (pg *PostgresDB) EnsurePeerGUID(id string) (string, error) {
 	return peerGUID, err
 }
 
-func (pg *PostgresDB) ensureUserGUID(userID int64) (string, error) {
+func (pg *PostgresDB) EnsureUserGUID(userID int64) (string, error) {
 	var userGUID string
 	err := pg.pool.QueryRow(pg.ctx,
 		`SELECT COALESCE(guid, '') FROM users WHERE id = $1`, userID).Scan(&userGUID)

@@ -175,3 +175,45 @@ func TestResponseFenceRoute(t *testing.T) {
 		}
 	})
 }
+
+// A fence that can't be read is neither changed nor shown as off, and a
+// change stores only what it changes.
+func TestResponseFenceThatCannotBeRead(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		w := replay.NewWorldWithAPI(t, db, nil, nil, fieldDevices)
+		put := func() replay.Answer {
+			return w.Do(replay.Request{Role: "admin", Method: "PUT", Path: "/api/automation/response/fence", Body: replay.Text(`{"ban_minutes":30}`)})
+		}
+		// A settings table whose value may be missing: the row without one
+		// can be written, not read
+		for _, q := range []string{
+			`ALTER TABLE settings RENAME TO settings_before`,
+			`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)`,
+			`INSERT INTO settings (key) VALUES ('response_auto_isolate')`,
+		} {
+			if _, err := db.Exec(t.Context(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const stored = "SELECT key, value FROM settings WHERE key LIKE 'response_%' ORDER BY key"
+		if got := put(); got.Status != 500 {
+			t.Errorf("a change: %d %s, want 500", got.Status, got.Body)
+		}
+		if rows := w.Rows(stored, nil); rows != `[{"key":"response_auto_isolate","value":null}]` {
+			t.Errorf("stored %s", rows)
+		}
+		if got := w.Do(replay.Request{Role: "admin", Method: "GET", Path: "/api/automation/response"}); got.Status != 500 {
+			t.Errorf("the fence shown: %d %s, want 500", got.Status, got.Body)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE settings SET value = 'true' WHERE key = 'response_auto_isolate'`); err != nil {
+			t.Fatal(err)
+		}
+		if got := put(); got.Status != 200 || !strings.Contains(got.Body, `"auto_isolate":true`) {
+			t.Errorf("a change after that: %d %s", got.Status, got.Body)
+		}
+		if rows := w.Rows(stored, nil); rows != `[{"key":"response_auto_isolate","value":"true"},{"key":"response_ban_minutes","value":"30"}]` {
+			t.Errorf("stored %s", rows)
+		}
+	})
+}

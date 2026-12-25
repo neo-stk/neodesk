@@ -107,7 +107,7 @@ func IsBlockedIP(ip string, opts Options) bool {
 	if err != nil {
 		return true
 	}
-	addr = embeddedIPv4(addr.WithZone(""))
+	addr = EmbeddedIPv4(addr.WithZone(""))
 	for _, r := range alwaysBlocked {
 		if r.Contains(addr) {
 			return true
@@ -124,11 +124,11 @@ func IsBlockedIP(ip string, opts Options) bool {
 	return false
 }
 
-// embeddedIPv4 is the IPv4 address an IPv6 address carries: in its last 32
+// EmbeddedIPv4 is the IPv4 address an IPv6 address carries: in its last 32
 // bits for a mapped address (::ffff:0:0/96), a compatible one (::/96,
 // without :: and ::1), a translated one and the two NAT64 ranges, and in
 // bits 16 to 47 for a 6to4 address. It is the address itself otherwise.
-func embeddedIPv4(addr netip.Addr) netip.Addr {
+func EmbeddedIPv4(addr netip.Addr) netip.Addr {
 	if addr.Is4In6() {
 		return addr.Unmap()
 	}

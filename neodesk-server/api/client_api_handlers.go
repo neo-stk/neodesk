@@ -22,6 +22,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -1416,26 +1417,24 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 	// The organization's update policy goes to every NeoDesk app: Desktop
 	// with its strategy, the Companion as a strategy of only these
 	// options (updatePolicyOptions)
-	updateOptions := s.updatePolicyOptions(deviceID)
-	strategyOptions := s.clientStrategyConfigOptions(deviceID)
-	// The device audit file's options go out like the update policy's:
-	// also to the Companion, which writes the file too
-	for key, value := range s.deviceAuditOptions(deviceID, peer, strategyOptions) {
-		updateOptions[key] = value
-	}
-	for key, value := range updateOptions {
-		strategyOptions[key] = value
-	}
+	updateOptions, strategyOptions, err := s.heartbeatOptions(deviceID, peer)
 	withheld := s.withholdClientStrategy(deviceID, body, peer.DeviceType, envelopeVerified)
 	branding := s.loadBrandingConfig()
 	var dropped []string
-	if stockHeartbeat(body) && !withheld {
+	if err == nil && stockHeartbeat(body) && !withheld {
 		var modifiedAt int64
 		if dropped, modifiedAt = s.droppedStrategyOptions(deviceID, body.ModifiedAt, strategyOptions, branding.Profiles.RustDesk.ConfigOptions); len(dropped) > 0 {
 			resp["modified_at"] = modifiedAt
 		}
 	}
-	if (body.ModifiedAt != serverModifiedAt || len(strategyOptions) > 0 || len(dropped) > 0) && !withheld {
+	if err != nil {
+		// Not known is not none. Without the member an app takes its settings
+		// back from the server; one that is null it can't read, so it keeps
+		// what it has, and its own modified_at asks again
+		log.Printf("[api] strategy options of %s: %v", deviceID, err)
+		resp["strategy"] = nil
+		resp["modified_at"] = body.ModifiedAt
+	} else if (body.ModifiedAt != serverModifiedAt || len(strategyOptions) > 0 || len(dropped) > 0) && !withheld {
 		opts := mergeRustDeskStrategyOptions(
 			branding.Profiles.RustDesk.ConfigOptions,
 			strategyOptions,
@@ -1499,42 +1498,75 @@ const (
 	strategyLevelDevice
 )
 
+// heartbeatOptions are the options a heartbeat's answer gives a device: those
+// of the update policy and the device audit file, which every NeoDesk app
+// gets, and all of them with the device's access rules. The error is a read
+// that failed: then nothing is known of what applies to the device.
+func (s *Server) heartbeatOptions(deviceID string, peer *db.Peer) (update, all map[string]string, err error) {
+	if update, err = s.updatePolicyOptions(deviceID); err != nil {
+		return nil, nil, err
+	}
+	if all, err = s.clientStrategyConfigOptions(deviceID); err != nil {
+		return nil, nil, err
+	}
+	// The device audit file's options go out like the update policy's:
+	// also to the Companion, which writes the file too
+	auditFile, err := s.deviceAuditOptions(deviceID, peer, all)
+	if err != nil {
+		return nil, nil, err
+	}
+	maps.Copy(update, auditFile)
+	maps.Copy(all, update)
+	return update, all, nil
+}
+
 // clientStrategyConfigOptions resolves the access rules the heartbeat hands
 // a device: the enabled rules assigned to the device, to the account
 // signed in on it, or to a device group it is in, and the rules whose Who
 // and where fields (a user group, a device group) take in the device and
 // its account. Options of the device's own rules win over its account's,
 // which win over its groups' (L414). Only the RustDesk option keys pass,
-// so the answer stays safe for stock RustDesk clients.
-func (s *Server) clientStrategyConfigOptions(deviceID string) map[string]string {
+// so the answer stays safe for stock RustDesk clients. A read that fails is
+// an error, never a missing rule.
+func (s *Server) clientStrategyConfigOptions(deviceID string) (map[string]string, error) {
 	out := map[string]string{}
 	if s == nil || s.db == nil {
-		return out
+		return out, nil
 	}
-	peerKey, err := s.db.ResolvePeerAssignmentKey(deviceID)
-	if err != nil || peerKey == "" {
-		return out
+	p, err := s.db.GetPeer(deviceID)
+	if err != nil || p == nil {
+		return out, err
+	}
+	peerKey, err := s.db.EnsurePeerGUID(p.ID)
+	if err != nil {
+		return nil, err
 	}
 	strategies, err := s.db.ListStrategies()
 	if err != nil {
-		return out
+		return nil, err
 	}
-	deviceGroups, userKey, userGroups := s.strategyTargetsOf(deviceID)
+	deviceGroups, userKey, userGroups, err := s.strategyTargetsOf(p)
+	if err != nil {
+		return nil, err
+	}
 	var layers [strategyLevelDevice + 1]map[string]string
 	for _, strategy := range strategies {
 		if strategy == nil || !strategy.Enabled {
 			continue
 		}
 		level := 0
-		if summary, err := s.db.GetStrategyAssignmentSummary(strategy.GUID); err == nil && summary != nil {
-			switch {
-			case containsString(summary.Peers, peerKey):
-				level = strategyLevelDevice
-			case userKey != "" && containsString(summary.Users, userKey):
-				level = strategyLevelUser
-			case anyIn(summary.Groups, deviceGroups):
-				level = strategyLevelGroup
-			}
+		summary, err := s.db.GetStrategyAssignmentSummary(strategy.GUID)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case summary == nil:
+		case containsString(summary.Peers, peerKey):
+			level = strategyLevelDevice
+		case userKey != "" && containsString(summary.Users, userKey):
+			level = strategyLevelUser
+		case anyIn(summary.Groups, deviceGroups):
+			level = strategyLevelGroup
 		}
 		if level == 0 && (strategy.DeviceGroupGUID != "" || strategy.UserGroupGUID != "") &&
 			(strategy.DeviceGroupGUID == "" || deviceGroups[strategy.DeviceGroupGUID]) &&
@@ -1569,7 +1601,7 @@ func (s *Server) clientStrategyConfigOptions(deviceID string) map[string]string 
 			out[key] = value
 		}
 	}
-	return out
+	return out, nil
 }
 
 // strategyTargetsOf is what an access rule can name a device by besides
@@ -1577,26 +1609,29 @@ func (s *Server) clientStrategyConfigOptions(deviceID string) map[string]string 
 // group, the tag groups of its tags and the field groups whose filter it
 // meets, as panelGroupPeerIDs counts them),
 // the assignment key of the account signed in on it, and that account's
-// user groups.
-func (s *Server) strategyTargetsOf(deviceID string) (deviceGroups map[string]bool, userKey string, userGroups map[string]bool) {
+// user groups. A device without an account has none of the last two.
+func (s *Server) strategyTargetsOf(p *db.Peer) (deviceGroups map[string]bool, userKey string, userGroups map[string]bool, err error) {
 	deviceGroups, userGroups = map[string]bool{}, map[string]bool{}
 	if s.panelStore != nil {
-		if guids, err := s.panelStore.ListDeviceGroupGUIDsForPeer(deviceID); err == nil {
-			for _, guid := range guids {
-				deviceGroups[guid] = true
-			}
+		guids, err := s.panelStore.ListDeviceGroupGUIDsForPeer(p.ID)
+		if err != nil {
+			return nil, "", nil, err
 		}
-	}
-	p, err := s.db.GetPeer(deviceID)
-	if err == nil && p != nil && s.panelStore != nil {
-		if groups, err := s.panelStore.ListPanelDeviceGroups(); err == nil {
-			for _, g := range groups {
-				if filter := strings.TrimSpace(g.TagFilter); g.SourceType == "tag" && filter != "" && strings.TrimSpace(p.Tags) != "" && peerHasTag(p, filter) {
-					deviceGroups[g.GUID] = true
-				}
-				var member []string
-				if g.SourceType == devicefields.GroupSource {
-					member, _ = s.fieldGroupMembers(context.Background(), g.TagFilter, []string{deviceID})
+		for _, guid := range guids {
+			deviceGroups[guid] = true
+		}
+		groups, err := s.panelStore.ListPanelDeviceGroups()
+		if err != nil {
+			return nil, "", nil, err
+		}
+		for _, g := range groups {
+			if filter := strings.TrimSpace(g.TagFilter); g.SourceType == "tag" && filter != "" && strings.TrimSpace(p.Tags) != "" && peerHasTag(p, filter) {
+				deviceGroups[g.GUID] = true
+			}
+			if g.SourceType == devicefields.GroupSource {
+				member, err := s.fieldGroupMembers(context.Background(), g.TagFilter, []string{p.ID})
+				if err != nil {
+					return nil, "", nil, err
 				}
 				if len(member) == 1 {
 					deviceGroups[g.GUID] = true
@@ -1604,23 +1639,35 @@ func (s *Server) strategyTargetsOf(deviceID string) (deviceGroups map[string]boo
 			}
 		}
 	}
-	if err != nil || p == nil || strings.TrimSpace(p.User) == "" {
-		return deviceGroups, "", userGroups
-	}
 	username := strings.TrimSpace(p.User)
-	if key, err := s.db.ResolveUserAssignmentKey(username); err == nil {
-		userKey = key
+	if username == "" {
+		return deviceGroups, "", userGroups, nil
+	}
+	u, err := s.db.GetUser(username)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if u != nil {
+		if userKey, err = s.db.EnsureUserGUID(u.ID); err != nil {
+			return nil, "", nil, err
+		}
 	}
 	if s.panelStore != nil {
-		if id, err := s.panelStore.GetUserIDByUsername(username); err == nil && id > 0 {
-			if guids, err := s.panelStore.ListUserGroupGUIDsForUser(id); err == nil {
-				for _, guid := range guids {
-					userGroups[guid] = true
-				}
+		id, err := s.panelStore.GetUserIDByUsername(username)
+		if err != nil && !db.IsNoRows(err) {
+			return nil, "", nil, err
+		}
+		if id > 0 {
+			guids, err := s.panelStore.ListUserGroupGUIDsForUser(id)
+			if err != nil {
+				return nil, "", nil, err
+			}
+			for _, guid := range guids {
+				userGroups[guid] = true
 			}
 		}
 	}
-	return deviceGroups, userKey, userGroups
+	return deviceGroups, userKey, userGroups, nil
 }
 
 // anyIn reports whether one of values is in set.

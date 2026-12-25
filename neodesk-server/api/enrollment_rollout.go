@@ -32,6 +32,10 @@ const (
 // deploy's ID_TAKEN in the style of the registration's codes.
 const enrollmentIDTaken = "id_taken"
 
+// enrollmentFailed stands for a registration the server can't finish now. It
+// is answered 500 and uses nothing of the token, so the app asks again.
+const enrollmentFailed = "enrollment_failed"
+
 // rolloutRefusalMessages are the messages of those refusals. The NeoDesk
 // app shows the message of a refused registration in its status line.
 var rolloutRefusalMessages = map[string]string{
@@ -71,6 +75,11 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 	if s.anotherComputerWaits(req, tok) {
 		return false, "", enrollmentIDTaken
 	}
+	folder, err := s.enrollmentFolder(tok, req.Group)
+	if err != nil {
+		log.Printf("[API] Folder %q for %s: %v", req.Group, req.DeviceID, err)
+		return false, "", enrollmentFailed
+	}
 	claimed, err := s.db.ClaimRolloutJoin(tok.ID)
 	if err != nil {
 		log.Printf("[API] Rollout token %d for %s: %v", tok.ID, req.DeviceID, err)
@@ -90,7 +99,7 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 		}
 		return false, "", ""
 	}
-	s.placeEnrolledDevice(tok, req.DeviceID, req.Group)
+	s.placeEnrolledDevice(tok, req.DeviceID, folder)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
 	if err != nil {
@@ -111,8 +120,13 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 // 409 when another computer waits under its id (enrollmentIDTaken), as
 // deploy answers, else 403 for a rollout token that admits no more
 // computers; in the shape of a refused enrollment token with the refusal's
-// own error code.
+// own error code. A registration that failed (enrollmentFailed) is no
+// refusal: 500.
 func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentRequest, refusal, clientIP, mode string) {
+	if refusal == enrollmentFailed {
+		http.Error(w, "Failed to enroll device", http.StatusInternalServerError)
+		return
+	}
 	status := http.StatusForbidden
 	if refusal == enrollmentIDTaken {
 		status = http.StatusConflict

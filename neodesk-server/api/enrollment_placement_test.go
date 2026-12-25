@@ -173,6 +173,55 @@ func TestEnrollmentGroupNeedsATokenAndLosesToTheTokensFolder(t *testing.T) {
 	})
 }
 
+// unreadableFolders fails the read of the folders.
+type unreadableFolders struct{ *db.SQLiteDB }
+
+func (unreadableFolders) ListPanelFolders() ([]*db.Folder, error) { return nil, errUnreadable }
+
+// A device that names its folder joins when the folders can be read: until
+// then the registration fails, uses nothing of the token, and works again
+// later.
+func TestEnrollmentWaitsUntilTheFolderIsKnown(t *testing.T) {
+	for _, mode := range []string{config.EnrollmentModeOpen, config.EnrollmentModeManaged, config.EnrollmentModeLocked} {
+		for _, kind := range []string{"device", "rollout"} {
+			t.Run(mode+" "+kind, func(t *testing.T) {
+				database := testSetupDB(t).(*db.SQLiteDB)
+				t.Cleanup(func() { database.Close() })
+				folder := &db.Folder{Name: "Lab"}
+				if err := database.CreatePanelFolder(folder); err != nil {
+					t.Fatal(err)
+				}
+				cfg := config.DefaultConfig()
+				cfg.EnrollmentMode = mode
+				f := &placementFixture{srv: New(cfg, database, peer.NewMap(), nil, "test"), folderStore: database}
+				status, raw := asConsole(t, f.srv, http.MethodPost, "/api/tokens", `{"name":"x","max_uses":5,"expires_in_seconds":3600,"kind":"`+kind+`"}`)
+				var token DeviceTokenResponse
+				if err := json.Unmarshal([]byte(raw), &token); err != nil || status != http.StatusCreated {
+					t.Fatalf("create token: %d %s", status, raw)
+				}
+				registration := map[string]any{"device_id": "PLACE0008", "group": "Lab", "token": token.Token}
+				f.srv.db = unreadableFolders{database}
+				if resp := f.register(t, registration); resp.Status != "" {
+					t.Errorf("without the folders: %+v, want a failure", resp)
+				}
+				if p, err := database.GetPeer("PLACE0008"); err != nil || p != nil {
+					t.Errorf("without the folders the device is on the server: %+v, %v", p, err)
+				}
+				f.srv.db = database
+				if tokens, err := database.ListDeviceTokens(false); err != nil || len(tokens) != 1 || tokens[0].UseCount != 0 || tokens[0].PeerID != "" {
+					t.Errorf("the failed registration used the token: %+v, %v", tokens, err)
+				}
+				if resp := f.register(t, registration); resp.Status != "approved" {
+					t.Errorf("with the folders: %+v", resp)
+				}
+				if got := f.folderOf(t, "PLACE0008"); got != folder.ID {
+					t.Errorf("folder = %d, want %d", got, folder.ID)
+				}
+			})
+		}
+	}
+}
+
 // A group without a token in managed mode leaves the device waiting for
 // approval, in no folder.
 func TestEnrollmentGroupWithoutTokenInManagedModeWaits(t *testing.T) {

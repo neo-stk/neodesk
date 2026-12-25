@@ -21656,7 +21656,7 @@
    "patch": {
     "operationId": "mailIntakeUpdate",
     "summary": "Change a mailbox",
-    "description": "Give the fields to change; a password sent as ******** stays as it is. Another host, user name or folder is read from its end again, like a new mailbox. Writes mail_intake_changed, mail_intake_enabled or mail_intake_disabled to the audit log when something changed.",
+    "description": "Give the fields to change; a password left out or sent as ******** stays as it is, but only while the host, port and user name stay and the certificate check is not turned off; else the password must be given. Another host, user name or folder is read from its end again, like a new mailbox. Writes mail_intake_changed, mail_intake_enabled or mail_intake_disabled to the audit log when something changed.",
     "tags": [
      "mail-intake"
     ],
@@ -22795,7 +22795,7 @@
    "patch": {
     "operationId": "integrationsUpdate",
     "summary": "Change a webhook or channel",
-    "description": "Give the fields to change; kind stays. A secret, header value or credential sent as ******** keeps the stored value. Switching it off cancels the deliveries still waiting; switching it on again clears its run of failures. Writes integration_changed, integration_enabled or integration_disabled to the audit log when something changed.",
+    "description": "Give the fields to change; kind stays. A secret, header value or credential left out or sent as ******** keeps the stored value. When the address or a channel's server changes to another scheme, host or port, header values and credentials must be given again. Switching it off cancels the deliveries still waiting; switching it on again clears its run of failures. Writes integration_changed, integration_enabled or integration_disabled to the audit log when something changed.",
     "tags": [
      "integrations"
     ],
@@ -28112,7 +28112,7 @@
    "put": {
     "operationId": "neopbxLinkSet",
     "summary": "Change the link to a NeoPBX phone system",
-    "description": "Members left out keep their value. The token is write-only: ******** keeps the stored one and \"\" removes it; an address on another host removes it too. The link can be on only with an address and a token.",
+    "description": "Members left out keep their value. The token is write-only: ******** keeps the stored one and \"\" removes it; an address with another scheme, host or port removes it too. The link can be on only with an address and a token.",
     "tags": [
      "neopbx"
     ],

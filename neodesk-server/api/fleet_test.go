@@ -525,6 +525,33 @@ func TestFleetSchedulerRunsOnlyOnTheLeaseHolder(t *testing.T) {
 	}
 }
 
+// A task whose devices can't be read when its time comes stays due and
+// starts as soon as they can.
+func TestFleetSchedulerWaitsForReadableDevices(t *testing.T) {
+	srv, database := fleetServer(t)
+	if err := database.UpdatePeerTags("PEERAAA1", "kiosk"); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	status, out := createTask(t, srv, map[string]any{"name": "Once", "type": "update", "targets": "PEERBBB2, tag:kiosk",
+		"schedule_type": "once", "schedule_value": at.Format(time.RFC3339)})
+	if status != http.StatusCreated {
+		t.Fatalf("create: %d %v", status, out)
+	}
+	for _, c := range []struct {
+		fails string
+		want  int
+	}{{"tags", 0}, {"", 1}} {
+		srv.db = unreadableGroups{database.(*db.SQLiteDB), c.fails}
+		srv.fleetTick(at.Add(time.Minute))
+		for _, device := range []string{"PEERAAA1", "PEERBBB2"} {
+			if got := commandsNamed(t, database, device, fleetRunCommand); len(got) != c.want {
+				t.Errorf("%q unreadable: %d commands for %s, want %d", c.fails, len(got), device, c.want)
+			}
+		}
+	}
+}
+
 // The scheduler closes a run its device can no longer answer as timed
 // out.
 func TestFleetSchedulerClosesStaleRuns(t *testing.T) {
@@ -544,6 +571,56 @@ func TestFleetSchedulerClosesStaleRuns(t *testing.T) {
 	runs, _ := database.Fleet().ListFleetRuns(taskID, 0)
 	if len(runs) != 1 || runs[0].Status != "timeout" {
 		t.Errorf("a run whose command expired: %+v", runs)
+	}
+}
+
+// While the devices of a group or a tag can't be read, a device keeps the
+// resources it has, and a target text is refused whole.
+func TestFleetNeverTakesAFailedReadAsNoDevices(t *testing.T) {
+	srv, database := fleetServer(t)
+	real := database.(*db.SQLiteDB)
+	if err := database.UpdatePeerTags("PEERAAA1", "kiosk"); err != nil {
+		t.Fatal(err)
+	}
+	lab := &db.DeviceGroup{Name: "Lab", SourceType: "manual"}
+	kiosks := &db.DeviceGroup{Name: "Kiosks", SourceType: "tag", TagFilter: "kiosk"}
+	for _, g := range []*db.DeviceGroup{lab, kiosks} {
+		if err := database.CreateDeviceGroup(g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := real.SetDeviceGroupPeers(lab.GUID, []string{"PEERAAA1"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, group := range []string{"Lab", "Kiosks"} {
+		if status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a",
+			`{"name":"Printer","type":"printer","address":"`+group+`","scope":"group","scope_value":"`+group+`"}`); status != http.StatusCreated {
+			t.Fatalf("create: %d %s", status, body)
+		}
+	}
+	lists := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	last := lists[len(lists)-1]
+	var args fleetResourcesArgs
+	if err := json.Unmarshal([]byte(last.Args), &args); err != nil || len(args.Resources) != 2 {
+		t.Fatalf("args: %s", last.Args)
+	}
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": last.ID, "status": "ok", "result": map[string]any{"revision": args.Revision, "items": []any{}}})
+	before := len(commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand))
+
+	for fails, targets := range map[string]string{"": "PEERBBB2, tag:kiosk, Lab", "groups": "PEERBBB2, Lab", "members": "PEERBBB2, group:Lab", "tags": "PEERBBB2, tag:kiosk"} {
+		srv.db = unreadableGroups{SQLiteDB: real, fails: fails}
+		delete(srv.fleet.synced, "PEERAAA1")
+		srv.fleetHeartbeat("PEERAAA1")
+		if got := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand); len(got) != before {
+			t.Errorf("%q unreadable: the device gets another list: %s", fails, got[len(got)-1].Args)
+		}
+		want := http.StatusInternalServerError
+		if fails == "" {
+			want = http.StatusOK
+		}
+		if status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/targets/resolve", `{"targets":"`+targets+`"}`); status != want {
+			t.Errorf("%q unreadable: %s resolves to %d %s, want %d", fails, targets, status, body, want)
+		}
 	}
 }
 

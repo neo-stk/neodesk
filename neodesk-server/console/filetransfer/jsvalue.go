@@ -4,13 +4,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io/fs"
 	"math"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
@@ -283,29 +281,4 @@ func baseName(name string) string {
 		return ""
 	}
 	return name[start:end]
-}
-
-// nodeFileError gives a file error the text Node gave it, which a device
-// gets as the error of its chunk: "ENOENT: no such file or directory,
-// open '<path>'".
-func nodeFileError(err error, call, path string) error {
-	var errno syscall.Errno
-	code, text := "", ""
-	switch {
-	case errors.As(err, &errno) && errno == syscall.EISDIR:
-		code, text = "EISDIR", "illegal operation on a directory"
-	case errors.As(err, &errno) && errno == syscall.ENOTDIR:
-		code, text = "ENOTDIR", "not a directory"
-	case errors.As(err, &errno) && errno == syscall.ENOSPC:
-		code, text = "ENOSPC", "no space left on device"
-	case errors.As(err, &errno) && errno == syscall.ENAMETOOLONG:
-		code, text = "ENAMETOOLONG", "name too long"
-	case errors.Is(err, fs.ErrNotExist):
-		code, text = "ENOENT", "no such file or directory"
-	case errors.Is(err, fs.ErrPermission):
-		code, text = "EACCES", "permission denied"
-	default:
-		return err
-	}
-	return errors.New(code + ": " + text + ", " + call + " '" + path + "'")
 }

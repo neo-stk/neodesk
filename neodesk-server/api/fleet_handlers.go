@@ -207,7 +207,11 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 	}
 	groups := &fleetGroups{s: s}
 	for _, id := range ids {
-		items := fleetResourcesFor(id, resources, groups)
+		items, err := fleetResourcesFor(id, resources, groups)
+		if err != nil {
+			writeInternalError(w, err, "list fleet resources")
+			return
+		}
 		applied := false
 		if state := states[id]; state != nil {
 			applied = state.Applied == db.FleetResourceRevision(items)
@@ -223,8 +227,9 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "resources": out})
 }
 
-// fleetResourceFrom checks a resource's fields from body onto res.
-func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) string {
+// fleetResourceFrom checks a resource's fields from body onto res. The text is
+// what is wrong with them, the error a group that can't be read.
+func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) (string, error) {
 	if body.has("name") || res.ID == 0 {
 		res.Name = strings.TrimSpace(body.text("name"))
 	}
@@ -251,21 +256,21 @@ func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) string
 	}
 	switch {
 	case res.Name == "":
-		return "Enter a name"
+		return "Enter a name", nil
 	case len(res.Name) > 120:
-		return "The name is longer than 120 characters"
+		return "The name is longer than 120 characters", nil
 	case !fleetResourceTypes[res.Type]:
-		return "Unknown resource type " + strconv.Quote(res.Type)
+		return "Unknown resource type " + strconv.Quote(res.Type), nil
 	case res.Address == "":
-		return "Enter the address"
+		return "Enter the address", nil
 	case len(res.Address) > 1024:
-		return "The address is longer than 1024 characters"
+		return "The address is longer than 1024 characters", nil
 	case res.Scope != "org" && res.Scope != "group" && res.Scope != "device":
-		return "Applies to is org, group or device"
+		return "Applies to is org, group or device", nil
 	case res.Scope != "org" && res.ScopeValue == "":
-		return "Name the group or the devices"
+		return "Name the group or the devices", nil
 	case len(res.ScopeValue) > 1024:
-		return "The group or devices are longer than 1024 characters"
+		return "The group or devices are longer than 1024 characters", nil
 	}
 	if res.Scope == "org" {
 		res.ScopeValue = ""
@@ -273,19 +278,23 @@ func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) string
 	if res.Scope == "group" {
 		groups := &fleetGroups{s: s}
 		for _, ref := range splitTargets(res.ScopeValue) {
-			if groups.find(ref) == nil {
-				return "Unknown device group " + strconv.Quote(ref)
+			group, err := groups.find(ref)
+			if err != nil {
+				return "", err
+			}
+			if group == nil {
+				return "Unknown device group " + strconv.Quote(ref), nil
 			}
 		}
 	}
 	if res.Scope == "device" {
 		for _, id := range splitTargets(res.ScopeValue) {
 			if od, _ := s.db.GetOrgDevice(res.OrgID, id); od == nil {
-				return "Device " + id + " is not in this organization"
+				return "Device " + id + " is not in this organization", nil
 			}
 		}
 	}
-	return ""
+	return "", nil
 }
 
 func (s *Server) handleCreateFleetResource(w http.ResponseWriter, r *http.Request) {
@@ -299,7 +308,12 @@ func (s *Server) handleCreateFleetResource(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	res := &db.FleetResource{OrgID: orgID, Active: true}
-	if problem := s.fleetResourceFrom(body, res); problem != "" {
+	problem, err := s.fleetResourceFrom(body, res)
+	if err != nil {
+		writeInternalError(w, err, "create fleet resource")
+		return
+	}
+	if problem != "" {
 		badFleetRequest(w, problem)
 		return
 	}
@@ -332,7 +346,12 @@ func (s *Server) handleUpdateFleetResource(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if problem := s.fleetResourceFrom(body, res); problem != "" {
+	problem, err := s.fleetResourceFrom(body, res)
+	if err != nil {
+		writeInternalError(w, err, "update fleet resource")
+		return
+	}
+	if problem != "" {
 		badFleetRequest(w, problem)
 		return
 	}

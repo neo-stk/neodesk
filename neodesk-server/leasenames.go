@@ -9,7 +9,8 @@ const (
 	// peer_availability_events (runAvailabilityHistoryCleanup)
 	leaseAvailabilityCleanup = "availability-cleanup"
 	// leaseConnectionSessionCleanup: the hourly delete of old Metrics
-	// connection sessions (runConnectionSessionCleanup)
+	// connection sessions, ended sign-ins of the desktop apps and
+	// finished commands (runConnectionSessionCleanup)
 	leaseConnectionSessionCleanup = "connection-session-cleanup"
 	// leaseAuditPrune: the hourly delete of server events older than
 	// audit.RetentionDays; every instance still writes its own events

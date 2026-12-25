@@ -23,7 +23,7 @@ func TestKeyExchangeSetting(t *testing.T) {
 		t.Errorf("get: %d %s", res.Status, res.Body)
 	}
 	s.API.Calls()
-	for _, body := range []string{`{}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `{"min_version":-1}`, `{"min_version":2}`, `{"min_version":true}`} {
+	for _, body := range []string{`{}`, `{"min_version":"1"}`, `{"min_version":1.5}`, `{"min_version":-1}`, `{"min_version":3}`, `{"min_version":true}`} {
 		if res := admin.Do("PUT", "/api/settings/key-exchange", body); res.Status != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", body, res.Status, res.Body)
 		}

@@ -138,7 +138,8 @@ func (s *SQLiteDB) ResolveUserAssignmentKey(ref string) (string, error) {
 	err := s.db.QueryRow(`
 		SELECT id FROM users
 		WHERE guid = ? OR username = ? OR CAST(id AS TEXT) = ?
-		LIMIT 1`, ref, ref, ref).Scan(&userID)
+		ORDER BY CASE WHEN guid = ? THEN 0 WHEN username = ? THEN 1 ELSE 2 END
+		LIMIT 1`, ref, ref, ref, ref, ref).Scan(&userID)
 	s.mu.RUnlock()
 	if err == sql.ErrNoRows {
 		return "", fmt.Errorf("user not found")
@@ -146,7 +147,7 @@ func (s *SQLiteDB) ResolveUserAssignmentKey(ref string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return s.ensureUserGUID(userID)
+	return s.EnsureUserGUID(userID)
 }
 
 func (s *SQLiteDB) ResolveDeviceGroupAssignmentKey(ref string) (string, error) {
@@ -157,7 +158,8 @@ func (s *SQLiteDB) ResolveDeviceGroupAssignmentKey(ref string) (string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var guid string
-	err := s.db.QueryRow(`SELECT guid FROM device_groups WHERE guid = ? OR name = ? LIMIT 1`, ref, ref).
+	err := s.db.QueryRow(`SELECT guid FROM device_groups WHERE guid = ? OR name = ?
+		ORDER BY CASE WHEN guid = ? THEN 0 ELSE 1 END, id LIMIT 1`, ref, ref, ref).
 		Scan(&guid)
 	if err == sql.ErrNoRows {
 		return "", fmt.Errorf("device group not found")
@@ -218,7 +220,7 @@ func (s *SQLiteDB) EnsurePeerGUID(id string) (string, error) {
 	return peerGUID, err
 }
 
-func (s *SQLiteDB) ensureUserGUID(userID int64) (string, error) {
+func (s *SQLiteDB) EnsureUserGUID(userID int64) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var userGUID string

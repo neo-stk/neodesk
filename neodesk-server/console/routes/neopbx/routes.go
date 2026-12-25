@@ -13,7 +13,7 @@
 //	                                         with the people the caller's number belongs to
 //
 // Every change writes an audit entry; making a call does too. The token
-// is answered only as set or not, and never leaves for another host.
+// is answered only as set or not, and never leaves for another server.
 package neopbx
 
 import (
@@ -151,8 +151,8 @@ func (h *handlers) put(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	box := h.box()
-	// A token belongs to its host: a new host needs it again
-	if core.Host(s.URL) != core.Host(before.URL) && (b.Token == nil || *b.Token == integrations.Mask) {
+	// A token belongs to its server: another one needs it again
+	if !core.SameServer(s.URL, before.URL) && (b.Token == nil || *b.Token == integrations.Mask) {
 		s.Token = ""
 	}
 	if b.Token != nil && *b.Token != integrations.Mask {

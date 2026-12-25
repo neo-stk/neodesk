@@ -794,7 +794,7 @@ func (s *Server) handleClientUsersList(w http.ResponseWriter, r *http.Request) {
 		statusInt := 1
 		isAdmin := u.Role == "admin" || u.Role == "super_admin" || u.IsServerAdmin
 
-		userGUID, _ := s.db.ResolveUserAssignmentKey(u.Username)
+		userGUID, _ := s.db.EnsureUserGUID(u.ID)
 
 		result = append(result, map[string]any{
 			"name":         u.Username,

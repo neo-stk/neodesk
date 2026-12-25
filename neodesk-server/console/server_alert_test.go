@@ -46,7 +46,7 @@ func TestServerAlertBansAndProposes(t *testing.T) {
 	if len(bans) != 0 {
 		t.Fatalf("banned while the rule is off: %+v", bans)
 	}
-	if err := alerts.WriteResponseFence(ctx, sdb, alerts.ResponseFence{BanFailedSignins: true, BanMinutes: 45}); err != nil {
+	if err := alerts.ChangeResponseFence(ctx, sdb, alerts.ResponseFence{}, alerts.ResponseFence{BanFailedSignins: true, BanMinutes: 45}); err != nil {
 		t.Fatal(err)
 	}
 	reasons := func() []string {

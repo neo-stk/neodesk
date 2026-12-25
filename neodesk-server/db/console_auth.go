@@ -62,7 +62,9 @@ func OpenConsoleAuth(path string) (*ConsoleAuthDB, error) {
 
 // GetUserIDByUsername returns the panel user id from auth.db (for group ACL joins).
 func (c *ConsoleAuthDB) GetUserIDByUsername(username string) (int64, error) {
-	if !c.hasTable("users") {
+	if ok, err := c.hasTables("users"); err != nil {
+		return 0, err
+	} else if !ok {
 		return 0, sql.ErrNoRows
 	}
 	var id int64
@@ -78,18 +80,27 @@ func (c *ConsoleAuthDB) Close() error {
 	return c.db.Close()
 }
 
-func (c *ConsoleAuthDB) hasTable(name string) bool {
-	var n string
-	err := c.db.QueryRow(
-		`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, name,
-	).Scan(&n)
-	return err == nil && n == name
+// hasTables reports whether the database has all the tables. A check that
+// fails is an error, never a missing table.
+func (c *ConsoleAuthDB) hasTables(names ...string) (bool, error) {
+	for _, name := range names {
+		var n int
+		if err := c.db.QueryRow(
+			`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, name,
+		).Scan(&n); err != nil {
+			return false, fmt.Errorf("db: look for the table %s: %w", name, err)
+		}
+		if n == 0 {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // ListPanelDeviceGroups returns custom device groups (excludes folder_* mirror guids).
 func (c *ConsoleAuthDB) ListPanelDeviceGroups() ([]PanelDeviceGroup, error) {
-	if !c.hasTable("device_groups") {
-		return nil, nil
+	if ok, err := c.hasTables("device_groups"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := c.db.Query(`
 		SELECT id, guid, name, COALESCE(note,''), COALESCE(source_type,'manual'), COALESCE(tag_filter,'')
@@ -120,7 +131,9 @@ func (c *ConsoleAuthDB) ListPanelDeviceGroups() ([]PanelDeviceGroup, error) {
 
 func (c *ConsoleAuthDB) loadDeviceGroupAccess(deviceGroupID int64) ([]string, []string, error) {
 	var users []string
-	if c.hasTable("device_group_user_access") && c.hasTable("users") {
+	if ok, err := c.hasTables("device_group_user_access", "users"); err != nil {
+		return nil, nil, err
+	} else if ok {
 		rows, err := c.db.Query(`
 			SELECT u.username FROM device_group_user_access a
 			INNER JOIN users u ON u.id = a.user_id
@@ -138,35 +151,43 @@ func (c *ConsoleAuthDB) loadDeviceGroupAccess(deviceGroupID int64) ([]string, []
 			users = append(users, u)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	var groupGUIDs []string
-	if c.hasTable("device_group_user_group_access") && c.hasTable("user_groups") {
+	if ok, err := c.hasTables("device_group_user_group_access", "user_groups"); err != nil {
+		return nil, nil, err
+	} else if ok {
 		rows, err := c.db.Query(`
 			SELECT ug.guid FROM device_group_user_group_access a
 			INNER JOIN user_groups ug ON ug.id = a.user_group_id
 			WHERE a.device_group_id = ?
 			ORDER BY ug.name ASC`, deviceGroupID)
 		if err != nil {
-			return users, nil, err
+			return nil, nil, err
 		}
 		for rows.Next() {
 			var g string
 			if err := rows.Scan(&g); err != nil {
 				rows.Close()
-				return users, nil, err
+				return nil, nil, err
 			}
 			groupGUIDs = append(groupGUIDs, g)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
 	}
 	return users, groupGUIDs, nil
 }
 
 // ListDeviceGroupMemberPeerIDs returns peer IDs assigned to a device group.
 func (c *ConsoleAuthDB) ListDeviceGroupMemberPeerIDs(deviceGroupID int64) ([]string, error) {
-	if !c.hasTable("device_group_members") {
-		return nil, nil
+	if ok, err := c.hasTables("device_group_members"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := c.db.Query(
 		`SELECT peer_id FROM device_group_members WHERE device_group_id = ? ORDER BY peer_id ASC`,
@@ -192,8 +213,11 @@ func (c *ConsoleAuthDB) ListDeviceGroupMemberPeerIDs(deviceGroupID int64) ([]str
 // ListDeviceGroupGUIDsForPeer returns device-group GUIDs that include the peer.
 func (c *ConsoleAuthDB) ListDeviceGroupGUIDsForPeer(peerID string) ([]string, error) {
 	peerID = strings.TrimSpace(peerID)
-	if peerID == "" || !c.hasTable("device_group_members") || !c.hasTable("device_groups") {
+	if peerID == "" {
 		return nil, nil
+	}
+	if ok, err := c.hasTables("device_group_members", "device_groups"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := c.db.Query(`
 		SELECT g.guid FROM device_groups g
@@ -220,8 +244,8 @@ func (c *ConsoleAuthDB) ListDeviceGroupGUIDsForPeer(peerID string) ([]string, er
 
 // ListUserGroupGUIDsForUser returns user-group GUIDs the user belongs to.
 func (c *ConsoleAuthDB) ListUserGroupGUIDsForUser(userID int64) ([]string, error) {
-	if !c.hasTable("user_group_members") || !c.hasTable("user_groups") {
-		return nil, nil
+	if ok, err := c.hasTables("user_group_members", "user_groups"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := c.db.Query(`
 		SELECT ug.guid FROM user_groups ug
@@ -247,8 +271,8 @@ func (c *ConsoleAuthDB) ListUserGroupGUIDsForUser(userID int64) ([]string, error
 
 // ListFolders returns panel folder definitions.
 func (c *ConsoleAuthDB) ListFolders() ([]PanelFolder, error) {
-	if !c.hasTable("folders") {
-		return nil, nil
+	if ok, err := c.hasTables("folders"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := c.db.Query(`SELECT id, name FROM folders ORDER BY sort_order ASC, name ASC`)
 	if err != nil {
@@ -269,8 +293,8 @@ func (c *ConsoleAuthDB) ListFolders() ([]PanelFolder, error) {
 // ListFolderAssignments returns device_id → folder_id from auth.db.
 func (c *ConsoleAuthDB) ListFolderAssignments() (map[string]int64, error) {
 	out := make(map[string]int64)
-	if !c.hasTable("device_folder_assignments") {
-		return out, nil
+	if ok, err := c.hasTables("device_folder_assignments"); err != nil || !ok {
+		return out, err
 	}
 	rows, err := c.db.Query(`SELECT device_id, folder_id FROM device_folder_assignments`)
 	if err != nil {
@@ -294,8 +318,8 @@ func (c *ConsoleAuthDB) ListFolderAssignments() (map[string]int64, error) {
 // ListPeerSysinfo returns peer_id → sysinfo rows from auth.db when the table exists.
 func (c *ConsoleAuthDB) ListPeerSysinfo() (map[string]ConsolePeerSysinfo, error) {
 	out := make(map[string]ConsolePeerSysinfo)
-	if !c.hasTable("peer_sysinfo") {
-		return out, nil
+	if ok, err := c.hasTables("peer_sysinfo"); err != nil || !ok {
+		return out, err
 	}
 	rows, err := c.db.Query(`SELECT peer_id, hostname, username, platform, version FROM peer_sysinfo`)
 	if err != nil {
@@ -318,8 +342,8 @@ func (c *ConsoleAuthDB) ListPeerSysinfo() (map[string]ConsolePeerSysinfo, error)
 
 // FolderGroupAccess loads allowed_users / allowed_groups for folder_<id> mirror group.
 func (c *ConsoleAuthDB) FolderGroupAccess(folderID int64) ([]string, []string, error) {
-	if !c.hasTable("device_groups") {
-		return nil, nil, nil
+	if ok, err := c.hasTables("device_groups"); err != nil || !ok {
+		return nil, nil, err
 	}
 	var id int64
 	guid := fmt.Sprintf("folder_%d", folderID)
@@ -335,8 +359,11 @@ func (c *ConsoleAuthDB) FolderGroupAccess(folderID int64) ([]string, []string, e
 
 // ListUserPeerGrants returns peer IDs directly granted to a panel user.
 func (c *ConsoleAuthDB) ListUserPeerGrants(userID int64) ([]string, error) {
-	if userID <= 0 || !c.hasTable("user_peer_grants") {
+	if userID <= 0 {
 		return nil, nil
+	}
+	if ok, err := c.hasTables("user_peer_grants"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := c.db.Query(`
 		SELECT peer_id FROM user_peer_grants WHERE user_id = ? ORDER BY peer_id ASC`, userID)
@@ -360,7 +387,9 @@ func (c *ConsoleAuthDB) ListUserPeerGrants(userID int64) ([]string, error) {
 
 // DeviceScopeDefaultRestricted reads panel settings for default-deny device visibility.
 func (c *ConsoleAuthDB) DeviceScopeDefaultRestricted() bool {
-	if !c.hasTable("settings") {
+	if ok, err := c.hasTables("settings"); err != nil {
+		return true // unknown: the strict one
+	} else if !ok {
 		return strings.EqualFold(strings.TrimSpace(os.Getenv("DEVICE_SCOPE_DEFAULT")), "restricted")
 	}
 	var value string

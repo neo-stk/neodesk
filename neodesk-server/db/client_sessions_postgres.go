@@ -147,17 +147,9 @@ func (pg *PostgresDB) RevokeClientSessionsForDevice(userID int64, clientID, clie
 	return err
 }
 
-// CleanupExpiredClientSessions deletes expired or old revoked sessions.
 func (pg *PostgresDB) CleanupExpiredClientSessions() (int64, error) {
-	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour)
-	tag, err := pg.pool.Exec(pg.ctx,
-		`DELETE FROM client_sessions
-		 WHERE expires_at < NOW()
-		    OR (revoked = TRUE AND COALESCE(last_used, created_at) < $1)`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
+	return pg.deleteSome(`client_sessions`, `expires_at < $1
+		OR (revoked = TRUE AND COALESCE(last_used, created_at) < $1)`, time.Now().UTC().AddDate(0, 0, -ClientSessionRetentionDays))
 }
 
 // DropClientSessionsTableForTest removes client_sessions so tests can verify

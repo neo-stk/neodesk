@@ -9,6 +9,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
 type oidcFetchPolicy struct {
@@ -121,7 +123,8 @@ func validateOIDCFetchIPWithPolicy(ip net.IP, policy oidcFetchPolicy) error {
 	if !ok {
 		return fmt.Errorf("OIDC URL host not allowed")
 	}
-	addr = addr.Unmap()
+	// An address that carries an IPv4 address counts as that one
+	addr = ssrfguard.EmbeddedIPv4(addr)
 	if addr.IsLoopback() || addr.IsLinkLocalUnicast() || addr.IsUnspecified() || addr.IsMulticast() {
 		return fmt.Errorf("OIDC URL host not allowed")
 	}
