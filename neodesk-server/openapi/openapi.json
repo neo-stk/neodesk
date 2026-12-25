@@ -93137,7 +93137,7 @@
    "get": {
     "operationId": "serverGetHelpRequests",
     "summary": "List help requests the computers raised",
-    "description": "Newest first. A caller of an organization sees only its organization's requests; one of no organization sees all.",
+    "description": "Newest first. The list holds the requests of the devices the caller sees; a caller of an organization gets its organization's. For a caller that does not see every device it looks through the 500 newest requests.",
     "tags": [
      "server help requests"
     ],
@@ -93216,7 +93216,7 @@
    "post": {
     "operationId": "serverPostHelpRequests",
     "summary": "Raise a help request for a device",
-    "description": "Makes a pending request in the device's organization and tells the console. The console uses it for older clients that send their help request to it; computers raise theirs over CDAP.",
+    "description": "Makes a pending request in the device's organization and tells the console. The device must be in the caller's scope. The console uses it for older clients that send their help request to it; computers raise theirs over CDAP.",
     "tags": [
      "server help requests"
     ],
@@ -93271,7 +93271,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the device is outside the caller's scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "chat.support",
@@ -93347,7 +93354,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the request belongs to another organization",
+      "description": "The role lacks the permission, or the request is of another organization or of a device outside the caller's scope",
       "content": {
        "text/plain": {
         "schema": {
@@ -93441,7 +93448,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the request belongs to another organization",
+      "description": "The role lacks the permission, or the request is of another organization or of a device outside the caller's scope",
       "content": {
        "text/plain": {
         "schema": {
@@ -93545,7 +93552,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the request belongs to another organization",
+      "description": "The role lacks the permission, or the request is of another organization or of a device outside the caller's scope",
       "content": {
        "text/plain": {
         "schema": {
