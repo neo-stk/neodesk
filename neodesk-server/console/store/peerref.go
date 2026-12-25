@@ -59,3 +59,22 @@ func GUIDFreeFor(ctx context.Context, db *DB, id, guid string) (bool, error) {
 		id, strings.ToLower(guid), strings.ToLower(guid)).Scan(&others)
 	return others == 0, err
 }
+
+// UserOfReference returns the id and the guid ("" when it has none) of the
+// account whose guid, user name or id is ref, the best match first: guid,
+// then user name, then id. No such account is sql.ErrNoRows.
+func UserOfReference(ctx context.Context, q Querier, ref string) (id int64, guid string, err error) {
+	err = q.QueryRow(ctx, `SELECT id, COALESCE(guid, '') AS guid FROM users
+		WHERE guid = ? OR username = ? OR CAST(id AS TEXT) = ?
+		ORDER BY CASE WHEN guid = ? THEN 0 WHEN username = ? THEN 1 ELSE 2 END
+		LIMIT 1`, ref, ref, ref, ref, ref).Scan(&id, &guid)
+	return id, guid, err
+}
+
+// DeviceGroupOfReference returns the guid of the device group whose guid or
+// name is ref, the guid first. No such group is sql.ErrNoRows.
+func DeviceGroupOfReference(ctx context.Context, q Querier, ref string) (guid string, err error) {
+	err = q.QueryRow(ctx, `SELECT guid FROM device_groups WHERE guid = ? OR name = ?
+		ORDER BY CASE WHEN guid = ? THEN 0 ELSE 1 END, id LIMIT 1`, ref, ref, ref).Scan(&guid)
+	return guid, err
+}

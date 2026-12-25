@@ -105,8 +105,12 @@ func (s *Server) handlePanelDeviceGroupsList(w http.ResponseWriter, r *http.Requ
 	out := make([]panelGroupView, 0, len(groups))
 	var viewer *devicefields.Viewer
 	for _, g := range groups {
-		acl, aclErr := store.GetDeviceGroupACL(g.GUID)
-		if visible != nil && aclErr == nil && acl != nil && !panelAccessAllowed(user, role, userGroups, acl.AllowedUsers, acl.AllowedUserGroups) {
+		acl, err := store.GetDeviceGroupACL(g.GUID)
+		if err != nil {
+			writeInternalError(w, err, "GetDeviceGroupACL")
+			return
+		}
+		if visible != nil && acl != nil && !panelAccessAllowed(user, role, userGroups, acl.AllowedUsers, acl.AllowedUserGroups) {
 			continue
 		}
 		view := panelGroupView{
@@ -123,10 +127,13 @@ func (s *Server) handlePanelDeviceGroupsList(w http.ResponseWriter, r *http.Requ
 			view.TagFilter, view.FieldFilter, view.FieldFilterHidden = s.fieldFilterView(r, &viewer, g.TagFilter)
 			view.FilterLocked = view.FieldFilterHidden > 0
 		}
-		if peers, err := store.ListDeviceGroupPeerIDs(g.GUID); err == nil {
-			view.MemberCount = len(onlyVisible(peers, visible))
+		peers, err := store.ListDeviceGroupPeerIDs(g.GUID)
+		if err != nil {
+			writeInternalError(w, err, "ListDeviceGroupPeerIDs")
+			return
 		}
-		if aclErr == nil && acl != nil {
+		view.MemberCount = len(onlyVisible(peers, visible))
+		if acl != nil {
 			view.AllowedUsers = acl.AllowedUsers
 			view.AllowedGroups = acl.AllowedUserGroups
 		}
@@ -431,7 +438,11 @@ func (s *Server) handlePanelDeviceGroupPeersPut(w http.ResponseWriter, r *http.R
 		writeInternalError(w, err, "SetDeviceGroupPeers")
 		return
 	}
-	peers, _ := store.ListDeviceGroupPeerIDs(guid)
+	peers, err := store.ListDeviceGroupPeerIDs(guid)
+	if err != nil {
+		writeInternalError(w, err, "ListDeviceGroupPeerIDs")
+		return
+	}
 	if peers == nil {
 		peers = []string{}
 	}
@@ -729,7 +740,11 @@ func (s *Server) handlePanelUserGrantsPut(w http.ResponseWriter, r *http.Request
 		writeInternalError(w, err, "SetUserPeerGrants")
 		return
 	}
-	grants, _ := store.ListPanelUserPeerGrants(id)
+	grants, err := store.ListPanelUserPeerGrants(id)
+	if err != nil {
+		writeInternalError(w, err, "ListPanelUserPeerGrants")
+		return
+	}
 	if grants == nil {
 		grants = []string{}
 	}

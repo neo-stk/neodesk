@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // What the RustDesk client API (console/routes/rustdeskapi) reads and
@@ -126,8 +127,7 @@ func (s *Service) ResolveDeviceGroupAssignmentKey(ctx context.Context, ref strin
 	if key == "" {
 		return "", ErrNotFound{Text: "empty device group reference"}
 	}
-	var guid string
-	err := s.db.QueryRow(ctx, `SELECT guid FROM device_groups WHERE guid = ? OR name = ? LIMIT 1`, key, key).Scan(&guid)
+	guid, err := store.DeviceGroupOfReference(ctx, s.db, key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound{Text: "device group not found"}
 	}

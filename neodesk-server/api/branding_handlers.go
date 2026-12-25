@@ -887,11 +887,16 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		// so it lands in the token's folder and organization. Any other
 		// token changes nothing here: open mode takes the device anyway.
 		if token := strings.TrimSpace(req.Token); token != "" {
-			if ok, deviceToken, _ := s.admitByEnrollmentToken(&req, token, clientIP, "open"); ok {
+			ok, deviceToken, refusal := s.admitByEnrollmentToken(&req, token, clientIP, "open")
+			if ok {
 				resp := s.buildEnrollmentResponse("approved", req.DeviceID, "standard", "")
 				resp.DeviceToken = deviceToken
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(resp)
+				return
+			}
+			if refusal == enrollmentFailed {
+				s.refuseEnrollmentToken(w, &req, refusal, clientIP, "open")
 				return
 			}
 		}
@@ -1068,7 +1073,8 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 // Returns whether admission succeeded, the issued device token, and the
 // error code of a refusal the answer names: for a rollout token that admits
 // no more computers (rolloutRefusal), and enrollmentIDTaken when another
-// computer waits under the id (anotherComputerWaits); "" otherwise.
+// computer waits under the id (anotherComputerWaits), and enrollmentFailed
+// when the folder it names can't be looked up now; "" otherwise.
 func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, clientIP, mode string) (bool, string, string) {
 	tok, err := s.db.ValidateToken(hashToken(rawToken))
 	if err != nil {
@@ -1088,6 +1094,11 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 	if s.anotherComputerWaits(req, tok) {
 		return false, "", enrollmentIDTaken
 	}
+	folder, err := s.enrollmentFolder(tok, req.Group)
+	if err != nil {
+		log.Printf("[API] Folder %q for %s: %v", req.Group, req.DeviceID, err)
+		return false, "", enrollmentFailed
+	}
 	if tok.Status == db.TokenStatusPending {
 		_ = s.db.BindTokenToPeer(tok.TokenHash, req.DeviceID)
 	}
@@ -1096,7 +1107,7 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 		log.Printf("[API] Failed to enroll %s by token: %v", req.DeviceID, err)
 		return false, "", ""
 	}
-	s.placeEnrolledDevice(tok, req.DeviceID, req.Group)
+	s.placeEnrolledDevice(tok, req.DeviceID, folder)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
 	if err != nil {

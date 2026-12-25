@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -258,9 +259,12 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 	if targets == nil {
 		var terr *fleetTargetError
 		if targets, terr = s.resolveFleetTargets(nil, task.Targets, fleetTargetOptions{org: task.OrgID}); terr != nil {
-			// Nothing runs; a schedule still moves on to its next time
-			task.NextRun = nextRun
-			_ = fleet.UpdateFleetTask(task)
+			// Nothing runs; a schedule still moves on to its next time, unless
+			// the devices can't be read now: then the task stays due
+			if terr.status != http.StatusInternalServerError {
+				task.NextRun = nextRun
+				_ = fleet.UpdateFleetTask(task)
+			}
 			return 0, nil, fmt.Errorf("%s", terr.message)
 		}
 	}
@@ -516,40 +520,49 @@ func (s *Server) sweepStaleFleetRuns() {
 
 // fleetResourcesFor are the resources a device of orgID gets, of the
 // organization's resources: the active ones whose scope takes in the
-// device.
-func fleetResourcesFor(deviceID string, resources []*db.FleetResource, groups *fleetGroups) []db.FleetResourceItem {
+// device. The error is a group that can't be read.
+func fleetResourcesFor(deviceID string, resources []*db.FleetResource, groups *fleetGroups) ([]db.FleetResourceItem, error) {
 	items := []db.FleetResourceItem{}
 	for _, r := range resources {
-		if !r.Active || !fleetScopeTakes(r, deviceID, groups) {
+		if !r.Active {
 			continue
 		}
-		items = append(items, db.FleetResourceItem{ID: r.ID, Type: r.Type, Name: r.Name, Address: r.Address})
+		takes, err := fleetScopeTakes(r, deviceID, groups)
+		if err != nil {
+			return nil, err
+		}
+		if takes {
+			items = append(items, db.FleetResourceItem{ID: r.ID, Type: r.Type, Name: r.Name, Address: r.Address})
+		}
 	}
-	return items
+	return items, nil
 }
 
-func fleetScopeTakes(r *db.FleetResource, deviceID string, groups *fleetGroups) bool {
+func fleetScopeTakes(r *db.FleetResource, deviceID string, groups *fleetGroups) (bool, error) {
 	switch r.Scope {
 	case "", "org":
-		return true
+		return true, nil
 	case "device":
-		for _, id := range splitTargets(r.ScopeValue) {
-			if id == deviceID {
-				return true
-			}
-		}
+		return slices.Contains(splitTargets(r.ScopeValue), deviceID), nil
 	case "group":
 		for _, ref := range splitTargets(r.ScopeValue) {
-			if group := groups.find(ref); group != nil {
-				for _, id := range groups.members(group) {
-					if id == deviceID {
-						return true
-					}
-				}
+			group, err := groups.find(ref)
+			if err != nil {
+				return false, err
+			}
+			if group == nil {
+				continue
+			}
+			ids, err := groups.members(group)
+			if err != nil {
+				return false, err
+			}
+			if slices.Contains(ids, deviceID) {
+				return true, nil
 			}
 		}
 	}
-	return false
+	return false, nil
 }
 
 // fleetResourcesArgs are the arguments of fleet.resources.
@@ -564,7 +577,12 @@ type fleetResourcesArgs struct {
 // changes. It reports whether it queued one.
 func (s *Server) syncFleetResources(actor, deviceID string, resources []*db.FleetResource, groups *fleetGroups) bool {
 	fleet := s.db.Fleet()
-	items := fleetResourcesFor(deviceID, resources, groups)
+	items, err := fleetResourcesFor(deviceID, resources, groups)
+	if err != nil {
+		// Not known is not none: the device keeps what it has
+		log.Printf("[fleet] resources of %s: %v", deviceID, err)
+		return false
+	}
 	want := db.FleetResourceRevision(items)
 	state, err := fleet.GetFleetDeviceResources(deviceID)
 	if err != nil {

@@ -70,3 +70,75 @@ func TestPanelGroupWritesKeepOutClosedGroups(t *testing.T) {
 		t.Errorf("PUT acl in process: %d %s, want 200", status, body)
 	}
 }
+
+// unreadableGroups fails the reads of the groups, a group's access list and
+// members, a tag's devices and an account's devices.
+type unreadableGroups struct {
+	*db.SQLiteDB
+	fails string
+}
+
+func (d unreadableGroups) GetDeviceGroupACL(guid string) (*db.DeviceGroupACL, error) {
+	if d.fails == "access list" {
+		return nil, errUnreadable
+	}
+	return d.SQLiteDB.GetDeviceGroupACL(guid)
+}
+
+func (d unreadableGroups) ListDeviceGroups() ([]*db.DeviceGroup, error) {
+	if d.fails == "groups" {
+		return nil, errUnreadable
+	}
+	return d.SQLiteDB.ListDeviceGroups()
+}
+
+func (d unreadableGroups) ListPeersByTag(tag string) ([]*db.Peer, error) {
+	if d.fails == "tags" {
+		return nil, errUnreadable
+	}
+	return d.SQLiteDB.ListPeersByTag(tag)
+}
+
+func (d unreadableGroups) ListDeviceGroupPeerIDs(guid string) ([]string, error) {
+	if d.fails == "members" {
+		return nil, errUnreadable
+	}
+	return d.SQLiteDB.ListDeviceGroupPeerIDs(guid)
+}
+
+func (d unreadableGroups) ListPanelUserPeerGrants(id int64) ([]string, error) {
+	if d.fails == "devices" {
+		return nil, errUnreadable
+	}
+	return d.SQLiteDB.ListPanelUserPeerGrants(id)
+}
+
+// TestPanelGroupsNeverShowAFailedReadAsEmpty: a form saves the lists it
+// shows, so a list that can't be read is an error and not an empty one.
+func TestPanelGroupsNeverShowAFailedReadAsEmpty(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	user := &db.User{Username: "rv_boss", PasswordHash: "hash", Role: auth.RoleOperator}
+	if err := database.CreateUser(user); err != nil {
+		t.Fatal(err)
+	}
+	status, answer := asConsole(t, srv, http.MethodPost, "/api/panel/device-groups", `{"name":"Boss","allowed_users":["rv_boss"]}`)
+	var group struct {
+		GUID string `json:"guid"`
+	}
+	if err := json.Unmarshal([]byte(answer), &group); err != nil || status != http.StatusCreated {
+		t.Fatalf("make a group: %d %s", status, answer)
+	}
+	grants := fmt.Sprintf("/api/panel/users/%d/grants", user.ID)
+	for _, call := range []struct{ fails, method, path, body string }{
+		{"access list", http.MethodGet, "/api/panel/device-groups", ""},
+		{"members", http.MethodGet, "/api/panel/device-groups", ""},
+		{"members", http.MethodPut, "/api/panel/device-groups/" + group.GUID + "/peers", `{"peers":["PEERAAA1"]}`},
+		{"devices", http.MethodGet, grants, ""},
+		{"devices", http.MethodPut, grants, `{"peers":["PEERAAA1"]}`},
+	} {
+		srv.db = unreadableGroups{database.(*db.SQLiteDB), call.fails}
+		if status, body := asConsole(t, srv, call.method, call.path, call.body); status != http.StatusInternalServerError {
+			t.Errorf("%s %s without the %s: %d %s, want 500", call.method, call.path, call.fails, status, body)
+		}
+	}
+}

@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // AssignmentError is a reference to an account that names none; its text
@@ -16,18 +18,13 @@ func (e AssignmentError) Error() string { return e.Text }
 
 // ResolveUserAssignmentKey is resolveUserAssignmentKey of the client API's
 // strategies: the guid of the account whose guid, name or id is ref
-// (trimmed). An account without a guid gets a random one.
+// (trimmed), in this order. An account without a guid gets a random one.
 func (s *Service) ResolveUserAssignmentKey(ctx context.Context, ref string) (string, error) {
 	key := jsTrim(ref)
 	if key == "" {
 		return "", AssignmentError{Text: "empty user reference"}
 	}
-	var id int64
-	var guid string
-	err := s.db.QueryRow(ctx, s.db.Pick(
-		`SELECT id, COALESCE(guid, '') AS guid FROM users WHERE guid = ? OR username = ? OR CAST(id AS TEXT) = ? LIMIT 1`,
-		`SELECT id, COALESCE(guid, '') AS guid FROM users WHERE guid = ? OR username = ? OR id::text = ? LIMIT 1`,
-	), key, key, key).Scan(&id, &guid)
+	id, guid, err := store.UserOfReference(ctx, s.db, key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", AssignmentError{Text: "user not found"}
 	}

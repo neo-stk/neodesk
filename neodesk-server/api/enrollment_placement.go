@@ -22,47 +22,50 @@ const enrollmentGroupMax = 128
 
 // folderNamed is the id of the folder group names: a folder id, or a
 // folder's name in any case; 0 when no folder fits or the database keeps
-// no folders.
-func (s *Server) folderNamed(group string) int64 {
+// no folders. The error is folders that can't be read.
+func (s *Server) folderNamed(group string) (int64, error) {
 	group = strings.TrimSpace(group)
 	if group == "" {
-		return 0
+		return 0, nil
 	}
 	store, err := s.panelGroupStore()
 	if err != nil {
-		return 0
+		return 0, nil
 	}
 	folders, err := store.ListPanelFolders()
 	if err != nil {
-		log.Printf("[API] ListPanelFolders for an enrollment group: %v", err)
-		return 0
+		return 0, err
 	}
 	if id, err := strconv.ParseInt(group, 10, 64); err == nil && id > 0 {
 		for _, f := range folders {
 			if f.ID == id {
-				return id
+				return id, nil
 			}
 		}
 	}
 	for _, f := range folders {
 		if strings.EqualFold(strings.TrimSpace(f.Name), group) {
-			return f.ID
+			return f.ID, nil
 		}
 	}
-	return 0
+	return 0, nil
 }
 
-// placeEnrolledDevice puts a device the token admitted into the token's
-// folder, else into the folder the registration's group names, and into
-// the token's organization. What fails is logged; the device stays
-// enrolled.
-func (s *Server) placeEnrolledDevice(tok *db.DeviceToken, deviceID, group string) {
+// enrollmentFolder is the folder a device the token admits goes into: the
+// token's, else the one the registration's group names; 0 for none.
+func (s *Server) enrollmentFolder(tok *db.DeviceToken, group string) (int64, error) {
+	if tok.FolderID > 0 {
+		return tok.FolderID, nil
+	}
+	return s.folderNamed(group)
+}
+
+// placeEnrolledDevice puts a device the token admitted into the folder
+// (enrollmentFolder) and into the token's organization. What fails is
+// logged; the device stays enrolled.
+func (s *Server) placeEnrolledDevice(tok *db.DeviceToken, deviceID string, folder int64) {
 	if tok == nil {
 		return
-	}
-	folder := tok.FolderID
-	if folder <= 0 {
-		folder = s.folderNamed(group)
 	}
 	if folder > 0 {
 		if store, err := s.panelGroupStore(); err == nil {
