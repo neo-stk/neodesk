@@ -3,6 +3,7 @@ package ndcli
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -328,6 +329,40 @@ func TestLoginChecksTheTokenAndSavesIt(t *testing.T) {
 		t.Errorf("logout: %d", code)
 	}
 	if saved, _ := loadConfig(cfg); saved.Token != "" || saved.URL != f.srv.URL {
+		t.Errorf("after logout %+v", saved)
+	}
+}
+
+// logout --revoke ends the token that is saved, at the console it was
+// saved for, also when the environment names another.
+func TestLogoutRevokesTheSavedToken(t *testing.T) {
+	f, other := newFake(t), newFake(t)
+	f.answer = func(r *http.Request) (int, string) {
+		if r.Header.Get("Authorization") != "Bearer "+testToken {
+			return 401, `{"success":false,"error":"The API token is not valid","code":"token_invalid"}`
+		}
+		return 200, `{"success":true,"data":{"api_token":{"id":"abcdefghijkm","name":"ci"}}}`
+	}
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	tls := httptest.NewUnstartedServer(nil)
+	tls.StartTLS()
+	tls.Close()
+	ca := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tls.Certificate().Raw}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveConfig(cfg, &Config{URL: f.srv.URL, Token: testToken, CACert: ca}); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"NEODESK_CONFIG": cfg, "NEODESK_URL": other.srv.URL, "NEODESK_CA_CERT": filepath.Join(t.TempDir(), "other.pem"), "NEODESK_TOKEN": "ndt_otherotherot_" + strings.Repeat("A", 40)}
+	code, _, stderr := runCLI(t, env, "", "logout", "--revoke")
+	if code != 0 || len(other.reqs) != 0 {
+		t.Fatalf("logout --revoke: %d %s, %d requests to the other console", code, stderr, len(other.reqs))
+	}
+	if last := f.reqs[len(f.reqs)-1]; last.Method != "DELETE" || last.URL.Path != "/api/panel/api-tokens/abcdefghijkm" {
+		t.Errorf("last request %s %s", last.Method, last.URL.Path)
+	}
+	if saved, _ := loadConfig(cfg); saved == nil || saved.Token != "" {
 		t.Errorf("after logout %+v", saved)
 	}
 }
