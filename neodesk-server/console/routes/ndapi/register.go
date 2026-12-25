@@ -26,7 +26,11 @@ import (
 // device registers again freely while its key and uuid stay; changing
 // either needs a proof made with the key it has. The first key of a device
 // the server knows without one (firstKey) needs the device's token, an
-// approval of that key or that the signal server has it.
+// approval of that key or that the signal server has it, and so does an
+// enrollment token for a device the server knows. The first uuid of a
+// known device is stored only when the request carries the device's token
+// or a proof made with its key, and is left out otherwise. While the
+// device has no key, its token also changes the uuid.
 //
 // A device admitted by a template or by the proof of its key gets its
 // device token in the answer (authn.IssueDeviceToken), and so does a
@@ -103,13 +107,13 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 		effective = check.redirectID
 	}
 
-	refused, issue, err := h.registerPolicy(r, effective, uuid, publicKey)
+	policy, err := h.registerPolicy(r, effective, uuid, publicKey)
 	if err != nil {
 		h.serverError(w, r, "Register error:", err, "Registration failed")
 		return
 	}
-	if refused != nil {
-		kit.JSON(w, r, refused.status, refused)
+	if policy.refused != nil {
+		kit.JSON(w, r, policy.refused.status, policy.refused)
 		return
 	}
 
@@ -125,14 +129,18 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 	if _, ok := canonicalKey(publicKey); ok {
 		key = jsbind.Of(raw.Get("public_key"))
 	}
-	err = upsertPeer(ctx, h.d.Store, effective, jsbind.Of(raw.Get("uuid")), key, info, ip)
+	newUUID := jsbind.Of(raw.Get("uuid"))
+	if policy.leaveUUID {
+		newUUID = jsbind.Null
+	}
+	err = upsertPeer(ctx, h.d.Store, effective, newUUID, key, info, ip)
 	if err != nil {
 		h.serverError(w, r, "Register error:", err, "Registration failed")
 		return
 	}
 	_ = updateOnlineStatus(ctx, h.d.Store, jsbind.String(effective))
 	answer := registered{Success: true, DeviceID: effective, ServerTime: httpx.TimeOf(h.now()), HeartbeatInterval: 15}
-	if issue && !callerOf(r).byDeviceToken {
+	if policy.issue && !callerOf(r).byDeviceToken {
 		token, err := h.d.Authn.IssueDeviceToken(ctx, effective, "Issued at the device registration")
 		if err != nil {
 			h.serverError(w, r, "Register error:", err, "Registration failed")
@@ -143,121 +151,162 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 	kit.JSON(w, r, http.StatusOK, answer)
 }
 
-// registerPolicy is evaluateRegisterPolicy: nil when the registration may
-// go on, the refusal otherwise, and whether the device's proof earns it a
-// device token (a template, or the proof of its key). uuid and publicKey
-// are the request's values (uuid || ”, public_key || ”).
-func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey any) (*refusal, bool, error) {
+// policy is what registerPolicy decides about a registration.
+type policy struct {
+	// refused is the refusal, nil when the registration may go on
+	refused *refusal
+	// issue says that the device's proof earns it a device token: a
+	// template, or the proof of its key
+	issue bool
+	// leaveUUID says that the uuid of the request is not stored
+	leaveUUID bool
+}
+
+func refuse(status int, code, message string) policy {
+	return policy{refused: &refusal{status: status, Error: code, Message: message}}
+}
+
+// registerPolicy is evaluateRegisterPolicy. uuid and publicKey are the
+// request's values (uuid || ”, public_key || ”).
+func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey any) (policy, error) {
 	ctx := r.Context()
 	existing, err := registrationState(ctx, h.d.Store, id)
 	if err != nil {
-		return nil, false, err
+		return policy{}, err
 	}
 	incomingKey, hasIncoming := canonicalKey(orValue(publicKey, ""))
+	byToken := carriesTokenOf(r, id)
 	if existing != nil {
 		if existing.banned {
-			return &refusal{status: http.StatusForbidden, Error: "device_banned", Message: "This device is banned"}, false, nil
+			return refuse(http.StatusForbidden, "device_banned", "This device is banned"), nil
 		}
 		if existing.deleted {
-			return &refusal{status: http.StatusForbidden, Error: "device_removed", Message: "This device has been removed"}, false, nil
+			return refuse(http.StatusForbidden, "device_removed", "This device has been removed"), nil
 		}
 		storedKey, hasStored := canonicalKey(orValue(existing.pk, ""))
 		keyChanged := hasIncoming && hasStored && incomingKey != storedKey
 		storedUUID := trim(existing.uuid.ToString())
 		incoming, err := textOr(uuid, "")
 		if err != nil {
-			return nil, false, err
+			return policy{}, err
 		}
 		incoming = trim(incoming)
 		// Compared as the rename guard compares them: without dashes and
 		// letter case
 		sameUUID, err := uuidsEqual(incoming, storedUUID)
 		if err != nil {
-			return nil, false, err
+			return policy{}, err
 		}
 		uuidChanged := storedUUID != "" && incoming != "" && !sameUUID
-		if keyChanged || uuidChanged {
-			if !hasStored {
-				return &refusal{status: http.StatusConflict, Error: "identity_change_not_allowed",
-					Message: "Device identity is already registered; an operator must change it"}, false, nil
+		if !hasStored {
+			if uuidChanged && !byToken {
+				return refuse(http.StatusConflict, "identity_change_not_allowed",
+					"Device identity is already registered; an operator must change it"), nil
 			}
-			if reason := h.verifyProof(r, id, storedKey); reason != "" {
-				return &refusal{status: http.StatusForbidden, Error: "identity_proof_required",
-					Message: "Changing device identity requires proof of possession (" + reason + ")"}, false, nil
+			if hasIncoming {
+				first, err := h.firstKey(r, id, incomingKey)
+				if err != nil {
+					return policy{}, err
+				}
+				if !first.proven {
+					return refuse(http.StatusForbidden, "identity_proof_required",
+						"The first key of a known device requires its device token, an approval of this key, or the key the ID server has"), nil
+				}
 			}
-			return nil, true, nil
+			return policy{leaveUUID: storedUUID == "" && !byToken}, nil
 		}
-		if hasIncoming && !hasStored {
-			_, proven, err := h.firstKey(r, id, incomingKey)
-			if err != nil {
-				return nil, false, err
+		if keyChanged || uuidChanged {
+			if reason := h.verifyProof(r, id, storedKey); reason != "" {
+				return refuse(http.StatusForbidden, "identity_proof_required",
+					"Changing device identity requires proof of possession ("+reason+")"), nil
 			}
-			if !proven {
-				return &refusal{status: http.StatusForbidden, Error: "identity_proof_required",
-					Message: "The first key of a known device requires its device token, an approval of this key, or the key the ID server has"}, false, nil
-			}
+			return policy{issue: true}, nil
 		}
 		// A known device that signs the request with its key proves it is
 		// that device.
-		return nil, hasStored && hasProofHeaders(r) && h.verifyProof(r, id, storedKey) == "", nil
+		signed := hasProofHeaders(r) && h.verifyProof(r, id, storedKey) == ""
+		return policy{issue: signed, leaveUUID: storedUUID == "" && !byToken && !signed}, nil
 	}
 
-	notAdmitted := &refusal{status: http.StatusForbidden, Error: "enrollment_proof_required",
-		Message: "Registration requires operator approval, an enrollment token, or an Ed25519 proof of possession"}
-	if hasIncoming {
-		known, proven, err := h.firstKey(r, id, incomingKey)
-		if err != nil {
-			return nil, false, err
-		}
-		if known && !proven {
-			return notAdmitted, false, nil
-		}
-	}
-	admission, err := h.admitted(r, id, publicKey)
+	notAdmitted := refuse(http.StatusForbidden, "enrollment_proof_required",
+		"Registration requires operator approval, an enrollment token, or an Ed25519 proof of possession")
+	first, err := h.firstKey(r, id, incomingKey)
 	if err != nil {
-		return nil, false, err
+		return policy{}, err
 	}
-	if admission != admittedNot {
-		return nil, admission == admittedByTemplate, nil
+	if first.known && !first.proven {
+		// Without a key the registration changes nothing of the device and
+		// gets no token: an approval without a key and the open
+		// registration let it through, an enrollment token does not
+		if !hasIncoming && (first.approvedWithoutKey || h.allowOpenRegister()) {
+			return policy{leaveUUID: true}, nil
+		}
+		return notAdmitted, nil
 	}
-	if truthyValue(publicKey) && h.verifyProof(r, id, publicKey) == "" {
-		return nil, true, nil
+	// Whoever knows the device's key can name it, so for a known device an
+	// enrollment token counts, and the uuid is stored, only with the
+	// device's token or a proof made with the key
+	signed := truthyValue(publicKey) && h.verifyProof(r, id, publicKey) == ""
+	fromDevice := !first.known || byToken || signed
+	admission, err := h.admitted(r, id, publicKey, fromDevice)
+	if err != nil {
+		return policy{}, err
 	}
-	if !h.allowOpenRegister() {
-		return notAdmitted, false, nil
+	if admission == admittedNot && !signed && !h.allowOpenRegister() {
+		return notAdmitted, nil
 	}
-	return nil, false, nil
+	return policy{issue: admission == admittedByTemplate || admission == admittedNot && signed, leaveUUID: !fromDevice}, nil
+}
+
+// carriesTokenOf reports whether the request carries a device token of the
+// device.
+func carriesTokenOf(r *http.Request, id string) bool {
+	c := callerOf(r)
+	return c.byDeviceToken && c.deviceID == id
+}
+
+// knownDevice is what the server knows of a device the console has no key
+// of.
+type knownDevice struct {
+	// known: besides the console's own row there is an approved
+	// registration, a row in the signal server's table or a live device
+	// token
+	known bool
+	// proven: the request carries the device's token, or its key is the one
+	// the operator approved or the signal server has
+	proven bool
+	// approvedWithoutKey: the approved registration carried no key
+	approvedWithoutKey bool
 }
 
 // firstKey looks at the first key a registration brings for a device the
-// console has no key of. known reports whether the server knows the device
-// besides the console's own row: by an approved registration, or in the
-// signal server's table. proven reports whether the key is the device's:
-// the request carries the device's token, the operator approved this key,
-// or the signal server has it. The proof of possession of the key itself
-// says nothing about the device.
-func (h *handlers) firstKey(r *http.Request, id, key string) (known, proven bool, err error) {
+// console has no key of; key is "" when it brings none. The proof of
+// possession of the key itself says nothing about the device.
+func (h *handlers) firstKey(r *http.Request, id, key string) (knownDevice, error) {
 	ctx := r.Context()
+	d := knownDevice{proven: carriesTokenOf(r, id)}
 	reg, err := h.regs.ByDeviceID(ctx, id)
 	if err != nil {
-		return false, false, err
+		return d, err
 	}
 	if reg != nil && reg.Get("status") == "approved" {
-		known = true
 		reviewed, ok := canonicalKey(orValue(reg.Get("public_key"), ""))
-		proven = ok && reviewed == key
+		d.known, d.approvedWithoutKey = true, !ok
+		d.proven = d.proven || ok && reviewed == key
 	}
 	onServer, serverKey, err := signalServerKey(ctx, h.d.Store, id)
 	if err != nil {
-		return false, false, err
+		return d, err
 	}
 	if onServer {
-		known = true
 		has, ok := canonicalKey(serverKey)
-		proven = proven || ok && has == key
+		d.known = true
+		d.proven = d.proven || ok && has == key
 	}
-	c := callerOf(r)
-	return known, proven || c.byDeviceToken && c.deviceID == id, nil
+	if !d.known {
+		d.known, err = h.d.Authn.HasDeviceToken(ctx, id)
+	}
+	return d, err
 }
 
 // hasProofHeaders reports whether the request carries the three headers
@@ -276,9 +325,9 @@ const (
 
 // admitted is resolveAdmissionGrant: an approval of the operator for the
 // id, with the key the approver reviewed when the request carried one,
-// or an enrollment token in the body that is, or now becomes, bound to
-// the id. A failed lookup of the approval counts as none.
-func (h *handlers) admitted(r *http.Request, id string, publicKey any) (int, error) {
+// or, with redeem, an enrollment token in the body that is, or now
+// becomes, bound to the id. A failed lookup of the approval counts as none.
+func (h *handlers) admitted(r *http.Request, id string, publicKey any, redeem bool) (int, error) {
 	ctx := r.Context()
 	if reg, err := h.regs.ByDeviceID(ctx, id); err == nil && reg != nil && reg.Get("status") == "approved" {
 		reviewed, hasReviewed := canonicalKey(orValue(reg.Get("public_key"), ""))
@@ -288,6 +337,9 @@ func (h *handlers) admitted(r *http.Request, id string, publicKey any) (int, err
 		}
 	}
 
+	if !redeem {
+		return admittedNot, nil
+	}
 	raw, err := textOr(jsreq.Prop(jsreq.Body(r), "enrollment_token"), "")
 	if err != nil {
 		return admittedNot, err

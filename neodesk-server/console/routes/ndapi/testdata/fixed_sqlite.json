@@ -1,5 +1,16 @@
 [
  {
+  "step": "21 uuid change, no stored key POST /api/nd/register",
+  "bugs": [
+   "BD16"
+  ],
+  "status": 200,
+  "header": {
+   "ratelimit-limit": "1000000"
+  },
+  "answer": "{\"success\":true,\"device_id\":\"DEV1\",\"server_time\":\"2026-12-25T14:30:54.920Z\",\"heartbeat_interval_seconds\":15}"
+ },
+ {
   "step": "40 renamed, same uuid in capitals POST /api/nd/register",
   "bugs": [
    "BD10"
@@ -108,11 +119,23 @@
   "answer": "{\"success\":true,\"device_id\":\"DEV2\",\"server_time\":\"2026-12-25T14:06:13.543Z\",\"heartbeat_interval_seconds\":15}"
  },
  {
+  "step": "126 uuid a list POST /api/nd/register",
+  "bugs": [
+   "BD16"
+  ],
+  "status": 200,
+  "header": {
+   "ratelimit-limit": "1000000"
+  },
+  "answer": "{\"success\":true,\"device_id\":\"DEV2\",\"server_time\":\"2026-12-25T14:30:55.177Z\",\"heartbeat_interval_seconds\":15}"
+ },
+ {
   "step": "128 odd values after",
   "bugs": [
-   "BD15"
+   "BD15",
+   "BD16"
   ],
-  "rows": "[{\"id\":\"DEV2\",\"uuid\":\"7.0\",\"pk\":null,\"info\":\"{\\\"hostname\\\":\\\"\\\",\\\"os\\\":\\\"\\\",\\\"version\\\":\\\"\\\",\\\"ip\\\":\\\"127.0.0.1\\\"}\",\"ip\":\"127.0.0.1\",\"status_online\":1,\"is_deleted\":0},{\"id\":\"DEV3\",\"uuid\":\"uuid-3\",\"pk\":\"gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=\",\"info\":\"{\\\"hostname\\\":\\\"\\\",\\\"os\\\":\\\"\\\",\\\"version\\\":\\\"\\\",\\\"ip\\\":\\\"127.0.0.1\\\"}\",\"ip\":\"127.0.0.1\",\"status_online\":1,\"is_deleted\":0}]"
+  "rows": "[{\"id\":\"DEV2\",\"uuid\":\"\",\"pk\":null,\"info\":\"{\\\"hostname\\\":\\\"\\\",\\\"os\\\":\\\"\\\",\\\"version\\\":\\\"\\\",\\\"ip\\\":\\\"127.0.0.1\\\"}\",\"ip\":\"127.0.0.1\",\"status_online\":1,\"is_deleted\":0},{\"id\":\"DEV3\",\"uuid\":\"uuid-3\",\"pk\":\"gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=\",\"info\":\"{\\\"hostname\\\":\\\"\\\",\\\"os\\\":\\\"\\\",\\\"version\\\":\\\"\\\",\\\"ip\\\":\\\"127.0.0.1\\\"}\",\"ip\":\"127.0.0.1\",\"status_online\":1,\"is_deleted\":0}]"
  },
  {
   "step": "131 POST /api/nd/operator/login",
