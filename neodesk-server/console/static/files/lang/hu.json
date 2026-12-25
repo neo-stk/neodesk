@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "E-mail-beállítások módosítva",
     "action_status_transition": "Eszköz állapota módosult",
     "action_strategy_assigned": "Stratégia hozzárendelve",
+    "action_strategy_unassigned": "Stratégia hozzárendelése megszüntetve",
     "action_strategy_created": "Stratégia létrehozva",
     "action_strategy_deleted": "Stratégia törölve",
     "action_strategy_updated": "Stratégia módosítva",

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -56,7 +57,7 @@ const sqlitePeerCopy = `
                     last_online   = COALESCE(excluded.last_online, last_online),
                     info          = CASE WHEN info IS NULL OR info = '{}' OR info = '' THEN excluded.info ELSE info END,
                     is_deleted    = 0,
-                    tags          = COALESCE(NULLIF(excluded.tags, ''), tags)`
+                    tags          = excluded.tags`
 
 // postgresPeerCopy is sqlitePeerCopy for PostgreSQL, where peer has no
 // tags.
@@ -353,7 +354,8 @@ func (s *Service) PeerStats(ctx context.Context) (*goapi.Object, error) {
 
 // AllPeers returns the devices of the console's table that are not
 // deleted, ordered by id, after bringing it up to date, in the shape the
-// old console gave them (parsePeer of the adapter).
+// old console gave them (parsePeer of the adapter). A device scope needs
+// TakeScope on them first.
 func (s *Service) AllPeers(ctx context.Context) ([]*goapi.Object, error) {
 	s.SyncServerPeers(ctx)
 	rows, err := store.Select(ctx, s.db, `SELECT * FROM peer WHERE `+s.db.Pick(`is_deleted = 0`, `NOT is_deleted`)+` ORDER BY id`)
@@ -391,6 +393,45 @@ func (s *Service) AllPeers(ctx context.Context) ([]*goapi.Object, error) {
 		return nil, fmt.Errorf("load devices: %w", err)
 	}
 	return out, nil
+}
+
+// TakeScope gives devices read from the console's table peer what the
+// scope rules go by, from where it is kept: the tags from the server's
+// table peers (the copy has none on PostgreSQL and can be older on SQLite)
+// and the folder from the folder assignments, none without one. A device
+// the server's table does not have, or a database without that table, keeps
+// the copy's tags.
+func TakeScope(ctx context.Context, db *store.DB, devices ...*goapi.Object) error {
+	if len(devices) == 0 {
+		return nil
+	}
+	where, args := func(string) string { return "" }, []any(nil)
+	if len(devices) == 1 {
+		where, args = func(column string) string { return " WHERE " + column + " = ?" }, []any{jsText(devices[0].Get("id"))}
+	}
+	tagged, err := readRows(ctx, db, `SELECT id, tags FROM peers`+where("id"), args...)
+	if err != nil && !strings.Contains(err.Error(), "no such table") && !strings.Contains(err.Error(), "does not exist") {
+		return fmt.Errorf("load the tags of the devices: %w", err)
+	}
+	assigned, err := readRows(ctx, db, `SELECT device_id, folder_id FROM device_folder_assignments`+where("device_id"), args...)
+	if err != nil {
+		return fmt.Errorf("load the folders of the devices: %w", err)
+	}
+	tags, folders := make(map[string][]any, len(tagged)), make(map[string]any, len(assigned))
+	for _, row := range tagged {
+		tags[jsText(row.Get("id"))] = stringsOf(access.NormalizeTags(Plain(row.Get("tags"))))
+	}
+	for _, row := range assigned {
+		folders[jsText(row.Get("device_id"))] = folderValue(row.Get("folder_id"))
+	}
+	for _, device := range devices {
+		id := jsText(device.Get("id"))
+		if list, known := tags[id]; known {
+			device.Set("tags", list)
+		}
+		device.Set("folder_id", folders[id])
+	}
+	return nil
 }
 
 // peerColumn is what a column of peer is scanned into: times as the old

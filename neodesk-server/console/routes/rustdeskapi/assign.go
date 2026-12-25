@@ -75,6 +75,7 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, http.StatusInternalServerError, msgServerError)
 			return
 		}
+		h.logAssignment(r, value, []string{ref}, nil)
 	case "note":
 		ids, err := h.store.assignedPeerIDs(ctx, []string{peerKey})
 		if err != nil {

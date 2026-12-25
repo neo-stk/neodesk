@@ -250,8 +250,7 @@ type rustdeskGroup struct {
 func (h *handlers) deviceGroups(ctx context.Context, user *tokenUser) []rustdeskGroup {
 	groups := []rustdeskGroup{}
 	accessUser := h.d.DeviceGroups.UserAccessContext(ctx, user.sessionUser())
-	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
-	limit := h.deviceLimit(ctx, user, all)
+	all, limit := h.deviceLimit(ctx, user)
 	devices := make([]*goapi.Object, 0, len(all))
 	for _, d := range all {
 		if allowedDevice(limit, deviceID(d)) {
@@ -289,7 +288,12 @@ func (h *handlers) deviceGroups(ctx context.Context, user *tokenUser) []rustdesk
 	for _, folder := range folders {
 		folderID := plain(folder.Get("id"))
 		guid := "folder_" + strOr(folderID)
-		mirror, _ := h.d.DeviceGroups.DeviceGroupByGUID(ctx, guid)
+		mirror, err := h.d.DeviceGroups.DeviceGroupByGUID(ctx, guid)
+		if err != nil && !kit.SeesEveryDevice(user.role()) {
+			// Who may open the folder is not known
+			h.groupLog.Warn("Failed to read the access list of", guid+":", err.Error())
+			continue
+		}
 		lists := goapi.NewObject("allowed_users", []any{}, "allowed_groups", []any{})
 		if mirror != nil {
 			if users, ok := plain(mirror.Get("allowed_users")).([]any); ok {
@@ -399,8 +403,10 @@ func (h *handlers) peerList(ctx context.Context, user *tokenUser, p filterParams
 		// filters.search.toLowerCase() of the device layer threw
 		return listAnswer{}, errors.New("filters.search.toLowerCase is not a function")
 	}
-	devices := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{Search: searchText})
-	devices = h.filterDevices(ctx, user, devices)
+	devices, err := h.filterDevices(ctx, user, goapi.DeviceFilters{Search: searchText})
+	if err != nil {
+		return listAnswer{}, err
+	}
 	accessUser := h.d.DeviceGroups.UserAccessContext(ctx, user.sessionUser())
 
 	kept := make([]*goapi.Object, 0, len(devices))
@@ -851,7 +857,7 @@ func (h *handlers) devices(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusOK, devicesAnswer{Data: []deviceRef{}})
 		return
 	}
-	limit := h.deviceLimit(ctx, user, h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{}))
+	_, limit := h.deviceLimit(ctx, user)
 	rows := []deviceRef{}
 	for _, p := range peers {
 		ref := deviceRef{ID: plain(driverValue(p.id)), GUID: orDriver(plain(driverValue(p.uuid)), "")}

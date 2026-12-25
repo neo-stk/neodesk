@@ -95,10 +95,17 @@ func TestUserGroupsAskForUserView(t *testing.T) {
 // signal server set up the database, so it has its table peers.
 func scopedWorld(t *testing.T, db *store.DB) *routetest.World {
 	t.Helper()
+	return scopedWorldIn(t, db, "restricted")
+}
+
+// scopedWorldIn is scopedWorld with the device scope option in the mode.
+func scopedWorldIn(t *testing.T, db *store.DB, mode string) *routetest.World {
+	t.Helper()
 	db = storetest.Prepare(t, db, storetest.GoServerFirst)
 	api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`).
+		On("GET /api/remote-targets?org_id=&include_disabled=true", http.StatusOK, `{"targets":[]}`).
 		On("GET /api/peers?include_deleted=true", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"},{"id":"D3","soft_deleted":true}]}`)
-	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = "restricted" }})
+	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = mode }})
 	mustExec(t, db, `INSERT INTO peer (id, uuid, info) VALUES ('D1', 'u-1', '{}'), ('D2', 'u-2', '{}')`)
 	mustExec(t, db, `INSERT INTO peers (id, uuid) VALUES ('D1', 'u-1'), ('D2', 'u-2')`)
 	mustExec(t, db, `INSERT INTO folders (id, name) VALUES (1, 'Lab')`)
@@ -188,6 +195,53 @@ func TestDeviceListsFollowTheScope(t *testing.T) {
 	})
 }
 
+// While the account's scope can't be read, or what the access lists of the
+// folders say, a limited account gets no device, no folder and no address
+// book of the server, and the stored book stays as it is.
+func TestDeviceListsWithoutAReadableScope(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		w := scopedWorld(t, db)
+		mustExec(t, db, `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_1', 'Lab', '', '', 'manual', '')`)
+		admin, operator := clientToken(t, w, "admin"), clientToken(t, w, "operator")
+		book := `{"data":"{\"peers\":[{\"id\":\"D2\"}]}"}`
+		if got := w.SignedOut().Do("POST", "/api/ab", book, operator...); got.Status != 200 {
+			t.Fatalf("save the book: %d %s", got.Status, got.Body)
+		}
+		mustExec(t, db, `ALTER TABLE user_peer_grants RENAME TO grants_away`)
+		mustExec(t, db, `ALTER TABLE device_group_user_access RENAME TO access_away`)
+		for path, status := range map[string]int{"/api/peers": 200, "/api/devices": 200, "/api/ab": 500, "/api/ab/personal": 500, "/api/ab/tags": 500} {
+			got := w.SignedOut().Do("GET", path, "", operator...)
+			if got.Status != status || strings.Contains(got.Body, "D2") || strings.Contains(got.Body, "D1") {
+				t.Errorf("operator %s: %d %s, want %d without a device", path, got.Status, got.Body, status)
+			}
+		}
+		if got := w.SignedOut().Do("GET", "/api/group", "", operator...); strings.Contains(got.Body, "Lab") {
+			t.Errorf("operator /api/group: %d %s, want no folder", got.Status, got.Body)
+		}
+		if got := w.SignedOut().Do("GET", "/api/peers", "", admin...); !strings.Contains(got.Body, "D2") {
+			t.Errorf("admin /api/peers: %d %s, want every device", got.Status, got.Body)
+		}
+	})
+}
+
+// The stored default decides, not the server's option, also while the
+// setting can't be read.
+func TestDeviceListsWithoutAReadableDefault(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		w := scopedWorldIn(t, db, "open")
+		mustExec(t, db, `DELETE FROM user_peer_grants`)
+		mustExec(t, db, `INSERT INTO settings (key, value) VALUES ('device_scope_default', 'restricted')`)
+		operator := clientToken(t, w, "operator")
+		mustExec(t, db, `ALTER TABLE settings RENAME TO settings_away`)
+		w.Server.Deps().Access.InvalidateDeviceScopeDefault()
+		for _, path := range []string{"/api/peers", "/api/devices", "/api/ab"} {
+			if got := w.SignedOut().Do("GET", path, "", operator...); strings.Contains(got.Body, "D1") || strings.Contains(got.Body, "D2") {
+				t.Errorf("operator %s: %d %s, want no device", path, got.Status, got.Body)
+			}
+		}
+	})
+}
+
 // The address book leaves out the entry of a removed device outside the
 // account's scope, like those of the others, and keeps an id the server
 // never knew.
@@ -226,6 +280,21 @@ func TestStrategiesFollowTheScopeAndTheProRule(t *testing.T) {
 		}
 		if got := w.SignedOut().Do("POST", "/api/strategies/assign", `{"strategy":"`+strategy.GUID+`","peers":["D1","D2"]}`, admin...); got.Status != 200 {
 			t.Fatalf("assign: %d %s", got.Status, got.Body)
+		}
+		if got := w.SignedOut().Do("POST", "/api/strategies/assign", `{"strategy":"","users":["e2e_operator"]}`, admin...); got.Status != 200 {
+			t.Fatalf("unassign: %d %s", got.Status, got.Body)
+		}
+		if got := w.SignedOut().Do("POST", "/api/devices/u-2/assign", `{"type":"strategy_name","value":""}`, admin...); got.Status != 200 {
+			t.Fatalf("take the strategy off D2: %d %s", got.Status, got.Body)
+		}
+		if got := w.SignedOut().Do("POST", "/api/devices/D2/assign", `{"type":"strategy_name","value":"contract"}`, admin...); got.Status != 200 {
+			t.Fatalf("give D2 the strategy again: %d %s", got.Status, got.Body)
+		}
+		var entries int
+		if err := w.DB.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log l LEFT JOIN audit_refs r ON r.seq = l.chain_seq
+			WHERE l.action = 'strategy_unassigned' AND l.user_id = 1 AND (l.details = 'Removed the strategy from account e2e_operator'
+				OR l.details = 'Removed the strategy from device D2' AND r.device_id = 'D2')`).Scan(&entries); err != nil || entries != 2 {
+			t.Errorf("audit entries of the two removals: %d, %v", entries, err)
 		}
 
 		peers := func(auth []string) (int, []string, float64) {
@@ -458,6 +527,24 @@ func TestASignInTokenProvesNoDevice(t *testing.T) {
 		}
 		if got := agent.Do("POST", "/api/nd/heartbeat", `{"device_id":"900100001"}`, bound...); got.Status == 401 || got.Status == 403 {
 			t.Errorf("heartbeat with the device token: %d %s", got.Status, got.Body)
+		}
+	})
+}
+
+// A write the database refuses is the general server error at every
+// strategy route, without the database's text; a strategy that isn't there
+// is a 404.
+func TestStrategyWritesHideTheDatabasesText(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := routetest.New(t, routetest.Options{DB: db})
+		admin := clientToken(t, w, "admin")
+		mustExec(t, db, `INSERT INTO strategies (guid, name) VALUES ('s-1', 'One')`)
+		if got := w.SignedOut().Do("PUT", "/api/strategies/s-2/status", `{"enabled":true}`, admin...); got.Status != 404 {
+			t.Errorf("an unknown strategy: %d %s, want 404", got.Status, got.Body)
+		}
+		mustExec(t, db, `ALTER TABLE strategies RENAME TO strategies_away`)
+		if got := w.SignedOut().Do("PUT", "/api/strategies/s-1/status", `{"enabled":true}`, admin...); got.Status != 500 || got.Body != `{"error":"Server error"}` {
+			t.Errorf("a failed write: %d %s, want the general error", got.Status, got.Body)
 		}
 	})
 }

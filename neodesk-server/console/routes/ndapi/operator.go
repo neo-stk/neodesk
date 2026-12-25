@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -160,6 +161,9 @@ type devicesAnswer struct {
 func (h *handlers) operatorDevices(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	peers, err := h.d.DeviceGroups.AllPeers(ctx)
+	if err == nil {
+		err = devicegroups.TakeScope(ctx, h.d.Store, peers...)
+	}
 	if err != nil {
 		h.serverError(w, r, "Operator devices error:", err, "Failed to fetch devices")
 		return

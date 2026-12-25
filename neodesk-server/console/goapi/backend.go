@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/http"
 	"sort"
 	"strings"
 
@@ -122,15 +123,23 @@ type DeviceFilters struct {
 // information where the API server has none, filtered and ordered by
 // filters. The order compares the fields as text.
 func (b *Backend) GetAllDevices(ctx context.Context, filters DeviceFilters) []*Object {
-	peers := b.api.GetAllPeers(ctx, filters.IncludeDeleted)
-	peers = append(peers, b.api.GetAllRemoteTargets(ctx, "", true)...)
+	devices, _ := b.ListDevices(ctx, filters)
+	return devices
+}
 
-	if assignments, err := b.store.GetAllFolderAssignments(ctx); err != nil {
-		logging.Logf("goapi", "failed to overlay folder assignments: %v", err)
-	} else {
-		for _, peer := range peers {
-			overlayFolder(peer, assignments)
-		}
+// ListDevices is GetAllDevices for a device scope: the error says that
+// devices are missing from the list, or the folders they are in, so an
+// account with a limited scope can't be held to it by this list.
+func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Object, error) {
+	peers, failed := b.api.listPeers(ctx, filters.IncludeDeleted)
+	targets, err := b.api.listRemoteTargets(ctx, "", true)
+	if failed == nil {
+		failed = err
+	}
+	peers = append(peers, targets...)
+
+	if err := b.overlayFolders(ctx, peers...); err != nil && failed == nil {
+		failed = err
 	}
 
 	if rows, err := b.store.GetAllPeerSysinfo(ctx); err != nil {
@@ -209,15 +218,31 @@ func (b *Backend) GetAllDevices(ctx context.Context, filters DeviceFilters) []*O
 		}
 		return order.compare(z, a) < 0
 	})
-	return peers
+	return peers, failed
+}
+
+// overlayFolders sets folder_id of the devices from the console's folder
+// assignments. When they can't be read the devices are marked (FolderUnread),
+// so that a device scope that goes by folders fails instead of taking them
+// for devices in no folder.
+func (b *Backend) overlayFolders(ctx context.Context, devices ...*Object) error {
+	assignments, err := b.store.GetAllFolderAssignments(ctx)
+	if err != nil {
+		logging.Logf("goapi", "failed to overlay folder assignments: %v", err)
+	}
+	for _, device := range devices {
+		if device == nil {
+			continue
+		}
+		device.folderUnread = err != nil
+		overlayFolder(device, assignments)
+	}
+	return err
 }
 
 // overlayFolder sets folder_id from the console's assignment of the device,
 // as a number when the stored value is one.
 func overlayFolder(peer *Object, assignments map[string]any) {
-	if peer == nil {
-		return
-	}
 	raw, ok := assignments[jsString(peer.Get("id"))]
 	if !ok {
 		return
@@ -229,15 +254,33 @@ func overlayFolder(peer *Object, assignments map[string]any) {
 	peer.Set("folder_id", raw)
 }
 
+// GetRemoteTarget is Client.GetRemoteTarget with folder_id from the
+// console's folder assignments, which a device scope goes by.
+func (b *Backend) GetRemoteTarget(ctx context.Context, id string) *Object {
+	target := b.api.GetRemoteTarget(ctx, id)
+	if target != nil {
+		_ = b.overlayFolders(ctx, target) // the target says so (FolderUnread)
+	}
+	return target
+}
+
+// GetAllRemoteTargets is Client.GetAllRemoteTargets with folder_id as
+// GetRemoteTarget has it.
+func (b *Backend) GetAllRemoteTargets(ctx context.Context, orgID string, includeDisabled bool) []*Object {
+	targets := b.api.GetAllRemoteTargets(ctx, orgID, includeDisabled)
+	_ = b.overlayFolders(ctx, targets...)
+	return targets
+}
+
 // GetDeviceByID returns one device: the remote target with the id when it
 // starts with "rt_" and the API server has such a target
-// (Client.GetRemoteTarget), else the peer (Client.GetPeer, or
+// (GetRemoteTarget), else the peer (Client.GetPeer, or
 // Client.GetPeerIncludingDeleted when includeDeleted is set) with folder_id
 // from the console's folder assignments. A peer's id may start with "rt_"
 // too. Nil when there is none, and for every failed call.
 func (b *Backend) GetDeviceByID(ctx context.Context, id string, includeDeleted bool) *Object {
 	if strings.HasPrefix(id, "rt_") {
-		if target := b.api.GetRemoteTarget(ctx, id); target != nil {
+		if target := b.GetRemoteTarget(ctx, id); target != nil {
 			return target
 		}
 	}
@@ -248,11 +291,68 @@ func (b *Backend) GetDeviceByID(ctx context.Context, id string, includeDeleted b
 		peer = b.api.GetPeer(ctx, id)
 	}
 	if peer != nil {
-		if assignments, err := b.store.GetAllFolderAssignments(ctx); err == nil {
-			overlayFolder(peer, assignments)
-		}
+		_ = b.overlayFolders(ctx, peer) // the device says so (FolderUnread)
 	}
 	return peer
+}
+
+// FindDevice is GetDeviceByID, deleted devices included, for a check that
+// must tell a device nobody has (nil without an error) from a lookup that
+// failed.
+func (b *Backend) FindDevice(ctx context.Context, id string) (*Object, error) {
+	read := func(path string) (any, error) {
+		data, e := b.api.data(ctx, http.MethodGet, path)
+		if e == nil {
+			return data, nil
+		}
+		if e.Status() == http.StatusNotFound {
+			return nil, nil
+		}
+		return nil, e
+	}
+	if strings.HasPrefix(id, "rt_") {
+		data, err := read("/remote-targets/" + seg(id))
+		if err != nil {
+			return nil, err
+		}
+		if data != nil {
+			target := normaliseRemoteTarget(data)
+			if err := b.overlayFolders(ctx, target); err != nil {
+				return nil, err
+			}
+			return target, nil
+		}
+	}
+	data, err := read("/peers/" + seg(id))
+	if err != nil {
+		return nil, err
+	}
+	peer := normalisePeer(data, b.api.now())
+	if peer == nil {
+		if data, err = read("/peers?include_deleted=true"); err != nil {
+			return nil, err
+		}
+		if data == nil {
+			return nil, nil
+		}
+		list, e := listOf(data, "peers")
+		if e != nil {
+			return nil, e
+		}
+		for _, p := range normalisePeers(list, b.api.now()) {
+			if p != nil && p.Get("id") == id {
+				peer = p
+				break
+			}
+		}
+	}
+	if peer == nil {
+		return nil, nil
+	}
+	if err := b.overlayFolders(ctx, peer); err != nil {
+		return nil, err
+	}
+	return peer, nil
 }
 
 // DeleteDevice is Client.DeletePeer.

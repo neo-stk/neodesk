@@ -52,6 +52,10 @@ func TestMeshSessionsTheAccountMayNotOpenAreRefused(t *testing.T) {
 	if got := w.sent(); got != `POST /mesh/devices/d1/power {"action":"Wake"}` {
 		t.Errorf("wake: the API server got %q", got)
 	}
+	w.do("admin", "POST", "/api/mesh/devices/d1/power", `{"action":"wake","Action":"reboot"}`)
+	if got := w.sent(); got != `POST /mesh/devices/d1/power {"action":"wake"}` {
+		t.Errorf("wake with another member: the API server got %q", got)
+	}
 
 	// With every feature on they all go on.
 	w = newWorldWith(t, tunnelAnswer, "", featuresFor(t, "clipboard"))
@@ -70,7 +74,7 @@ func TestMeshDesktopWithoutRemoteControlIsViewOnly(t *testing.T) {
 	if got := w.sent(); got != "POST /mesh/devices/d1/desktop?record=1&view_only=1" {
 		t.Errorf("desktop: the API server got %q", got)
 	}
-	w.do("operator", "POST", "/api/mesh/devices/d1/share", `{"ttl_minutes":30,"view_only":false}`)
+	w.do("operator", "POST", "/api/mesh/devices/d1/share", `{"ttl_minutes":30,"view_only":false,"View_Only":false}`)
 	if got := w.sent(); got != `POST /mesh/devices/d1/share {"ttl_minutes":30,"view_only":true}` {
 		t.Errorf("share: the API server got %q", got)
 	}

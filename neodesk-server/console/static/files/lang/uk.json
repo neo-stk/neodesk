@@ -1182,6 +1182,7 @@
     "action_smtp_config_updated": "Налаштування пошти змінено",
     "action_status_transition": "Стан пристрою змінено",
     "action_strategy_assigned": "Стратегію призначено",
+    "action_strategy_unassigned": "Призначення стратегії скасовано",
     "action_strategy_created": "Стратегію створено",
     "action_strategy_deleted": "Стратегію видалено",
     "action_strategy_updated": "Стратегію змінено",

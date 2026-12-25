@@ -16976,6 +16976,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "The folders or their access lists could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "device.view",
@@ -104198,6 +104208,10 @@
           "policies": {
            "type": "object",
            "description": "The policy groups by name"
+          },
+          "policies_incomplete": {
+           "type": "boolean",
+           "description": "True when a policy group could not be read and is missing here; left out otherwise"
           }
          },
          "required": [

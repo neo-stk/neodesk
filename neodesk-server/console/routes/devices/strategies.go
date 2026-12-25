@@ -658,7 +658,44 @@ func (h *handlers) unassignStrategy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.syncAssignToServer(ctx, "", t)
+	entry, details := h.unassignEntry(r, t)
+	if err := h.d.LogAction(entry, "strategy_unassigned", details); err != nil {
+		h.assignFailure(w, r, "Unassign strategy error:", err)
+		return
+	}
 	answer(w, r, http.StatusOK, done{Success: true})
+}
+
+// unassignEntry is the audit entry of a removal: the devices by their id,
+// the accounts and device groups as the request named them. The entry is
+// about the device when it is the only target.
+func (h *handlers) unassignEntry(r *http.Request, t targets) (*http.Request, string) {
+	var names []string
+	entry := r
+	peers, _ := refs(t.peers)
+	for _, item := range peers {
+		key, _ := item.(string)
+		id, err := peerIDOfReference(r.Context(), h.d.Store, jsTrim(key))
+		if err != nil {
+			id = jsTrim(key)
+		}
+		entry = kit.ForDevice(r, id)
+		names = append(names, "device "+id)
+	}
+	for _, list := range []struct {
+		word string
+		refs any
+	}{{"account", t.users}, {"device group", t.groups}} {
+		items, _ := refs(list.refs)
+		for _, item := range items {
+			key, _ := item.(string)
+			names = append(names, list.word+" "+jsTrim(key))
+		}
+	}
+	if len(names) != 1 {
+		entry = r
+	}
+	return entry, "Removed the strategy from " + strings.Join(names, ", ")
 }
 
 // deleteStrategy answers DELETE /api/panel/strategies/{guid}: the rule and

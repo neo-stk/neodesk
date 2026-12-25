@@ -1176,6 +1176,7 @@
     "action_smtp_config_updated": "Zmieniono ustawienia e-mail",
     "action_status_transition": "Zmieniono stan urządzenia",
     "action_strategy_assigned": "Przypisano strategię",
+    "action_strategy_unassigned": "Usunięto przypisanie strategii",
     "action_strategy_created": "Utworzono strategię",
     "action_strategy_deleted": "Usunięto strategię",
     "action_strategy_updated": "Zmieniono strategię",

@@ -25,6 +25,10 @@ func TestResponseThroughTheConsole(t *testing.T) {
 		if got.Status != http.StatusConflict || !strings.Contains(got.Body, `"capability":"response_isolate_v1"`) {
 			t.Fatalf("admin isolate of a device that can't: %d %s", got.Status, got.Body)
 		}
+		// The action the console checked is the one the API server takes
+		if got = admin.Do(http.MethodPost, "/api/devices/SIGNC1/response", `{"action":"none","Action":"isolate"}`); got.Status != http.StatusBadRequest {
+			t.Fatalf("an unknown action: %d %s, want 400", got.Status, got.Body)
+		}
 		got = admin.Do(http.MethodGet, "/api/devices/SIGNC1/response", "")
 		if got.Status != http.StatusOK || !strings.Contains(got.Body, `"capabilities"`) || !strings.Contains(got.Body, `"isolation":"none"`) {
 			t.Fatalf("admin view: %d %s", got.Status, got.Body)

@@ -49,6 +49,14 @@ func newWorld(t *testing.T, roles routetest.Overrides) *routetest.World {
 			return routetest.Reply{Status: 200, Body: body + `}`}
 		case c.Target == "/api/peers/PC3/policy":
 			return routetest.Reply{Status: 200, Body: `{"device_id":"PC3","org_id":"org-3","policies":{"features":{"allow_recording":false},"security":{"allow_uninstall":true}},"shell":{"user":"","allowed":true,"login":"account","files_allowed":true}}`}
+		case c.Target == "/api/peers/PC4/policy":
+			return routetest.Reply{Status: 500, Body: `{"error":"internal"}`}
+		case c.Target == "/api/peers/PC5/policy":
+			return routetest.Reply{Status: 200, Body: `{"device_id":"PC5","org_id":"org-3","policies":{},"policies_incomplete":true}`}
+		case c.Target == "/api/peers/PC6/policy":
+			return routetest.Reply{Status: 404, Body: `{"error":"not found"}`}
+		case strings.HasPrefix(c.Target, "/api/peers/PC4"), strings.HasPrefix(c.Target, "/api/peers/PC5"), strings.HasPrefix(c.Target, "/api/peers/PC6"):
+			return routetest.Reply{Status: 200, Body: `{"id":"` + strings.TrimPrefix(c.Target, "/api/peers/") + `","org_id":"acme"}`}
 		case strings.HasSuffix(c.Target, "/policy"):
 			return routetest.Reply{Status: 200, Body: `{}`}
 		case strings.HasPrefix(c.Target, "/api/peers/PC1"):
@@ -246,6 +254,15 @@ func TestRulesDecide(t *testing.T) {
 	}
 	if r := rule("PC3"); r["mode"] != "off" || r["policy_forbids"] != true || r["must_record"] != false {
 		t.Fatalf("PC3: %v", r)
+	}
+	// A policy that can't be read, or not all of it, may forbid it too
+	for _, device := range []string{"PC4", "PC5"} {
+		if r := rule(device); r["mode"] != "off" || r["policy_forbids"] != true {
+			t.Errorf("%s, whose policy can't be read: %v", device, r)
+		}
+	}
+	if r := rule("PC6"); r["mode"] != "always" || r["policy_forbids"] == true {
+		t.Errorf("PC6, which has no policy: %v", r)
 	}
 	got := op.Do("POST", "/api/recordings", `{"device_id":"PC2","kind":"screen"}`)
 	if e := read(t, got); got.Status != 409 || e.Code != "recording_off" {

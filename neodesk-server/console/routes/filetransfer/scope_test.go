@@ -19,11 +19,16 @@ import (
 )
 
 // peersOf is the API server's peer lookup of the device layer: it knows
-// the devices of the list, every other id is unknown.
+// the devices of the list, can't read dev-unread, and every other id is
+// unknown.
 func peersOf(known ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		id := strings.TrimPrefix(r.URL.Path, "/api/peers/")
+		if id == "dev-unread" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		for _, device := range known {
 			if r.Method == http.MethodGet && id == device {
 				_, _ = io.WriteString(w, `{"id":"`+id+`","hostname":"h"}`)
@@ -150,5 +155,9 @@ func TestTransfersKeepToTheScope(t *testing.T) {
 	}
 	if status, body := do(operator, "POST", "/api/files/transfers/"+mine+"/cancel", &empty); status != http.StatusOK {
 		t.Errorf("the operator's cancel of dev-1's transfer: %d %s", status, body)
+	}
+	unread := completed("dev-unread")
+	if status, body := do(operator, "GET", "/api/files/transfers/"+unread+"/download", nil); status != http.StatusInternalServerError {
+		t.Errorf("the operator's download from a device that can't be looked up: %d %s", status, body)
 	}
 }

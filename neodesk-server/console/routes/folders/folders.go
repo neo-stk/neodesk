@@ -109,8 +109,8 @@ func bindable(v any) jsbind.Value {
 
 // list answers GET /api/folders: every folder with device_count, the
 // number of its devices the account may see, and the folder's access
-// lists. When the counts cannot be made the folders go out as far as
-// they got.
+// lists. Without them it answers 500: a list that is left out would read
+// as an open folder, and a save could store it.
 func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	folders, err := h.groups.AllFolders(r.Context())
 	if err != nil {
@@ -118,7 +118,8 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.countAndLists(r, folders); err != nil {
-		h.log.Error("Failed to compute folder device counts:", err.Error())
+		h.serverError(w, r, "Get folders error:", err)
+		return
 	}
 	// The site each folder is pinned to, on a server that has sites
 	if h.d.Sites.Finder() != nil {
@@ -175,16 +176,22 @@ func (h *handlers) countAndLists(r *http.Request, folders []*goapi.Object) error
 	}
 	for _, f := range folders {
 		f.Set("device_count", counts[jsreq.Number(plainOf(f.Get("id")))])
-		h.accessLists(ctx, f)
+		if err := h.accessLists(ctx, f); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 // accessLists sets allowed_users and allowed_groups on a folder from its
-// device group; both are empty when there is none or it cannot be read.
-func (h *handlers) accessLists(ctx context.Context, folder *goapi.Object) {
+// device group; both are empty when there is none.
+func (h *handlers) accessLists(ctx context.Context, folder *goapi.Object) error {
 	users, groups := []any{}, []any{}
-	if group, err := h.groups.DeviceGroupByGUID(ctx, groupGUID(folder.Get("id"))); err == nil && group != nil {
+	group, err := h.groups.DeviceGroupByGUID(ctx, groupGUID(folder.Get("id")))
+	if err != nil {
+		return err
+	}
+	if group != nil {
 		if list, ok := group.Get("allowed_users").([]any); ok {
 			users = list
 		}
@@ -194,6 +201,7 @@ func (h *handlers) accessLists(ctx context.Context, folder *goapi.Object) {
 	}
 	folder.Set("allowed_users", users)
 	folder.Set("allowed_groups", groups)
+	return nil
 }
 
 // ensureGroup creates or refreshes the device group that carries a
@@ -394,7 +402,10 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Create folder error:", err)
 		return
 	}
-	h.accessLists(ctx, folder)
+	// The folder is there: an answer without its lists is no failure
+	if err := h.accessLists(ctx, folder); err != nil {
+		h.log.Error("Read the access lists of a new folder:", err.Error())
+	}
 	if err := h.d.LogAction(r, "folder_created", "Created folder: "+text); err != nil {
 		h.serverError(w, r, "Create folder error:", err)
 		return

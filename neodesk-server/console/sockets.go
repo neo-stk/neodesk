@@ -49,7 +49,7 @@ func registerSockets(d *kit.Deps, signalProof func(userID int64, consoleSession 
 	// services/remoteTargetGateway.js: /ws/remote-target/<id>, on the API
 	// server's tunnel in this process
 	remotetarget.New(remotetarget.Options{
-		RemoteTarget: d.GoAPI.GetRemoteTarget,
+		RemoteTarget: d.Backend.GetRemoteTarget,
 		CanAccess:    d.DeviceGroups.UserCanAccessDevice,
 		FeaturesOff:  d.Access.ClientFeaturesOff,
 		API:          d.GoAPI.Handler(),

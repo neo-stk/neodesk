@@ -830,6 +830,14 @@ func TestAssignChecksTheDeviceScope(t *testing.T) {
 				}
 			}
 		}
+		// A device that can't be looked up may be one of a closed folder
+		if _, err := db.Exec(ctx, `INSERT INTO peers (id, uuid, guid) VALUES ('D9', '', '')`); err != nil {
+			t.Fatal(err)
+		}
+		api.On("GET /api/peers/D9", 503, `{"error":"unavailable"}`)
+		if got := operator.Do("POST", assign, `{"peers":["D9"]}`); got.Status != http.StatusInternalServerError || written() != nothing {
+			t.Errorf("a device that can't be looked up: %d %s, then %s", got.Status, got.Body, written())
+		}
 		// A reference that names nothing is still the 400 it was
 		if got := operator.Do("POST", assign, `{"peers":["C","nope"]}`); got.Status != http.StatusBadRequest {
 			t.Errorf("an unknown device as operator: %d %s, want 400", got.Status, got.Body)
@@ -842,6 +850,83 @@ func TestAssignChecksTheDeviceScope(t *testing.T) {
 		}
 		if got := operator.Do("POST", "/api/panel/strategies/unassign", `{"peers":["A"]}`); got.Status != http.StatusOK {
 			t.Errorf("unassign of a device in the operator's scope: %d %s", got.Status, got.Body)
+		}
+		if got := admin.Do("POST", "/api/panel/strategies/unassign", `{"peers":["A","C"],"groups":["g-viewer"]}`); got.Status != http.StatusOK {
+			t.Errorf("unassign of two devices and a group: %d %s", got.Status, got.Body)
+		}
+		if got := auditOf(t, db, "strategy_unassigned"); got != "A Removed the strategy from device A\n Removed the strategy from device A, device C, device group g-viewer" {
+			t.Errorf("audit entries of the removals: %q", got)
+		}
+	})
+}
+
+// TestDevicesOfAnUnreadableFolder: while the folder assignments can't be
+// read, an account a folder is closed to gets an error for the list and for
+// a device, and an account that sees every device goes on.
+func TestDevicesOfAnUnreadableFolder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w, _ := world(t, db, nil, nil)
+		ctx := context.Background()
+		for _, q := range []string{
+			`INSERT INTO folders (id, name) VALUES (91, 'Board')`,
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_91', 'Board', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT g.id, u.id FROM device_groups g, users u WHERE g.guid = 'folder_91' AND u.username = 'e2e_admin'`,
+			`INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('A', 91)`,
+		} {
+			if _, err := db.Exec(ctx, q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		admin, operator := w.As("admin"), w.As("operator")
+		if got := operator.Do("GET", "/api/devices/A", ""); got.Status != http.StatusForbidden {
+			t.Fatalf("a device of the closed folder: %d %s", got.Status, got.Body)
+		}
+		if _, err := db.Exec(ctx, `ALTER TABLE device_folder_assignments RENAME TO assignments_away`); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/api/devices", "/api/devices/A"} {
+			if got := operator.Do("GET", path, ""); got.Status != http.StatusInternalServerError {
+				t.Errorf("operator %s: %d %s, want 500", path, got.Status, got.Body)
+			}
+			if got := admin.Do("GET", path, ""); got.Status != http.StatusOK {
+				t.Errorf("admin %s: %d %s, want 200", path, got.Status, got.Body)
+			}
+		}
+	})
+}
+
+// TestRemoteTargetsFollowTheirFolder: a remote target in a folder closed to
+// an account is outside its scope on the target's own routes too.
+func TestRemoteTargetsFollowTheirFolder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w, api := world(t, db, nil, nil)
+		const inside, outside = `{"id":"rt_inside01","name":"Inside","protocol":"rdp"}`, `{"id":"rt_outside1","name":"Outside","protocol":"rdp"}`
+		api.On("GET /api/remote-targets/rt_inside01", 200, inside).On("GET /api/remote-targets/rt_outside1", 200, outside)
+		api.On("GET /api/remote-targets?org_id=&include_disabled=false", 200, `{"targets":[`+inside+`,`+outside+`]}`)
+		for _, q := range []string{
+			`INSERT INTO folders (id, name) VALUES (91, 'Board')`,
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_91', 'Board', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT g.id, u.id FROM device_groups g, users u WHERE g.guid = 'folder_91' AND u.username = 'e2e_admin'`,
+			`INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('rt_outside1', 91)`,
+		} {
+			if _, err := db.Exec(context.Background(), q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		operator := w.As("operator")
+		for path, status := range map[string]int{
+			"/api/remote-targets/rt_inside01": 200, "/api/remote-targets/rt_outside1": 403,
+			"/api/devices/rt_inside01": 200, "/api/devices/rt_outside1": 403,
+		} {
+			if got := operator.Do("GET", path, ""); got.Status != status {
+				t.Errorf("operator %s: %d %s, want %d", path, got.Status, got.Body, status)
+			}
+		}
+		if got := operator.Do("GET", "/api/remote-targets", ""); got.Status != 200 || !strings.Contains(got.Body, "rt_inside01") || strings.Contains(got.Body, "rt_outside1") {
+			t.Errorf("operator's targets: %d %s", got.Status, got.Body)
+		}
+		if got := w.As("admin").Do("GET", "/api/remote-targets/rt_outside1", ""); got.Status != 200 || strings.Contains(got.Body, "folder_id") {
+			t.Errorf("admin: %d %s", got.Status, got.Body)
 		}
 	})
 }
@@ -1066,4 +1151,27 @@ func TestAuditFileNamesNeedServerConfig(t *testing.T) {
 			t.Errorf("the refused change was written: %s", got.Body)
 		}
 	})
+}
+
+// auditOf is the entries of an action, oldest first, each as the device it
+// is about and its text.
+func auditOf(t *testing.T, db *store.DB, action string) string {
+	t.Helper()
+	rows, err := db.Query(context.Background(), `SELECT COALESCE(r.device_id, ''), l.details FROM audit_log l LEFT JOIN audit_refs r ON r.seq = l.chain_seq WHERE l.action = ? ORDER BY l.id`, action)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var device, details string
+		if err := rows.Scan(&device, &details); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, device+" "+details)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(out, "\n")
 }

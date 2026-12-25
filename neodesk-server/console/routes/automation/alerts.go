@@ -23,7 +23,8 @@ type alertList struct {
 //
 // Each filter is one text, and an empty one does not filter. acknowledged
 // is "true" for the acknowledged alerts and "false" for the rest. The
-// limit is limitOf's. Anything else is refused with 400.
+// limit is limitOf's. Anything else is refused with 400. An account with a
+// limited device scope gets the alerts about its devices and about none.
 func (h *handlers) alerts(w http.ResponseWriter, r *http.Request) {
 	var filter alertFilter
 	if !readFilters(w, r, filterInto{"device_id", &filter.DeviceID}, filterInto{"severity", &filter.Severity}) {
@@ -49,6 +50,12 @@ func (h *handlers) alerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filter.Limit = limit
+	scope, err := h.deviceScope(r)
+	if err != nil {
+		h.serverError(w, r, "Alerts list error", err)
+		return
+	}
+	filter.Scope = scope
 	alerts, err := listAlerts(r.Context(), h.db, filter)
 	if err != nil {
 		h.serverError(w, r, "Alerts list error", err)
@@ -82,6 +89,15 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusNotFound, "Alert not found")
 		return
 	}
+	visible, err := h.seesAlert(r, id)
+	if err != nil {
+		h.serverError(w, r, "Ack error", err)
+		return
+	}
+	if !visible {
+		fail(w, r, http.StatusNotFound, "Alert not found")
+		return
+	}
 	found, changed, err := acknowledgeAlert(r.Context(), h.db, id, username)
 	if err != nil {
 		h.serverError(w, r, "Ack error", err)
@@ -104,6 +120,19 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 	}
 	h.emitAcknowledged(r, r.PathValue("id"), username)
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
+}
+
+// seesAlert reports whether the alert is about no device or one in the
+// account's device scope; an alert that isn't there passes.
+func (h *handlers) seesAlert(r *http.Request, id jsbind.Value) (bool, error) {
+	var q query
+	q.add("SELECT device_id FROM alert_history WHERE id = ?", id)
+	alert, err := q.row(r.Context(), h.db, "load alert "+id.ToString())
+	if err != nil || alert == nil || alert.text("device_id") == "" {
+		return err == nil, err
+	}
+	scope, err := h.deviceScope(r)
+	return err == nil && scope.Has(alert.text("device_id")), err
 }
 
 // emitAcknowledged queues alert.acknowledged for the integrations, once

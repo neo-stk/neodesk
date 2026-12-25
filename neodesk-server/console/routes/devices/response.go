@@ -32,7 +32,7 @@ func (h *handlers) response(w http.ResponseWriter, r *http.Request) {
 // its members (title, text, wait_seconds, duration_minutes,
 // override_protected).
 func (h *handlers) takeResponse(w http.ResponseWriter, r *http.Request) {
-	body := goapipath.RequestBody(r)
+	body := goapipath.ExactNames(goapipath.RequestBody(r), "action")
 	action := ""
 	if o, ok := body.(*goapi.Object); ok && o != nil {
 		action = o.Str("action")

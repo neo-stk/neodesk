@@ -1174,6 +1174,7 @@
     "action_smtp_config_updated": "Setări de e-mail modificate",
     "action_status_transition": "Stare dispozitiv modificată",
     "action_strategy_assigned": "Strategie atribuită",
+    "action_strategy_unassigned": "Atribuirea strategiei eliminată",
     "action_strategy_created": "Strategie creată",
     "action_strategy_deleted": "Strategie ștearsă",
     "action_strategy_updated": "Strategie modificată",

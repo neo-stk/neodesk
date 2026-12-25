@@ -39,6 +39,13 @@ func abFail(w http.ResponseWriter, r *http.Request, status int, msg string) {
 	kit.JSON(w, r, status, abError{Error: msg})
 }
 
+// bookUnread answers a book, or the device scope over it, that could not be
+// read.
+func (h *handlers) bookUnread(w http.ResponseWriter, r *http.Request, err error) {
+	h.ab.Error("Error reading address book:", err.Error())
+	abFail(w, r, http.StatusInternalServerError, "Internal error")
+}
+
 // abChangeFailed answers the error of an entry or tag change.
 func (h *handlers) abChangeFailed(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
@@ -162,31 +169,32 @@ func (h *handlers) abSharedProfiles(w http.ResponseWriter, r *http.Request) {
 }
 
 // ownBookView is the account's own book as GET /api/ab shows it.
-func (h *handlers) ownBookView(ctx context.Context, user *tokenUser) *addressbooks.Doc {
+func (h *handlers) ownBookView(ctx context.Context, user *tokenUser) (*addressbooks.Doc, error) {
 	data, err := h.syncedAddressBook(ctx, user, "legacy")
 	if err != nil {
-		h.ab.Error("Error reading legacy address book:", err.Error())
-		data = "{}"
+		return nil, err
 	}
-	return addressbooks.Parse(data)
+	return addressbooks.Parse(data), nil
 }
 
 // sharedEntries are a shared book's entries as the account gets them:
 // passwords only with device.connect for devices it sees, and without the
 // server's devices outside its scope.
-func (h *handlers) sharedEntries(ctx context.Context, user *tokenUser, book *addressbooks.Shared) []map[string]any {
+func (h *handlers) sharedEntries(ctx context.Context, user *tokenUser, book *addressbooks.Shared) ([]map[string]any, error) {
 	// Removed ones too: an id that is missing here counts as typed
-	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
-	limit := h.deviceLimit(ctx, user, all)
+	all, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{IncludeDeleted: true})
+	if err != nil {
+		return nil, err
+	}
+	limit := h.limitOf(ctx, user, all, scope)
 	mayConnect := false
 	if h.d.Access != nil && !user.isPro() {
 		ok, err := h.d.Access.RoleHasEffectivePermission(ctx, user.role(), "device.connect")
 		mayConnect = err == nil && ok
 	}
 	peers := h.d.AddressBooks.EntriesFor(book, mayConnect, func(id string) bool { return allowedDevice(limit, id) })
-	scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user.sessionUser(), all)
-	if err != nil || scope == nil {
-		return peers
+	if scope == nil {
+		return peers, nil
 	}
 	known := make([]any, len(all))
 	for i, d := range all {
@@ -196,9 +204,9 @@ func (h *handlers) sharedEntries(ctx context.Context, user *tokenUser, book *add
 	}
 	raw, err := json.Marshal(map[string]any{"peers": peers})
 	if err != nil {
-		return peers
+		return nil, err
 	}
-	return addressbooks.Parse(devicegroups.FilterAddressBookPeersByScope(string(raw), scope.Has, known)).Peers()
+	return addressbooks.Parse(devicegroups.FilterAddressBookPeersByScope(string(raw), scope.Has, known)).Peers(), nil
 }
 
 // abPeers answers POST /api/ab/peers?ab=<guid>: a page of the book's
@@ -214,13 +222,22 @@ func (h *handlers) abPeers(w http.ResponseWriter, r *http.Request) {
 	}
 	var peers []map[string]any
 	if book.own {
-		peers = h.ownBookView(r.Context(), user).Peers()
+		view, err := h.ownBookView(r.Context(), user)
+		if err != nil {
+			h.bookUnread(w, r, err)
+			return
+		}
+		peers = view.Peers()
 		for _, p := range peers {
 			// The apps take a password only from a shared book's entry
 			delete(p, "password")
 		}
 	} else {
-		peers = h.sharedEntries(r.Context(), user, book.shared)
+		var err error
+		if peers, err = h.sharedEntries(r.Context(), user, book.shared); err != nil {
+			h.bookUnread(w, r, err)
+			return
+		}
 	}
 	from, to := addressbooks.Page(r.URL.Query(), len(peers))
 	kit.JSON(w, r, http.StatusOK, abList[map[string]any]{Total: len(peers), Data: peers[from:to]})
@@ -237,7 +254,12 @@ func (h *handlers) abTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if book.own {
-		kit.JSON(w, r, http.StatusOK, h.ownBookView(r.Context(), user).Tags())
+		view, err := h.ownBookView(r.Context(), user)
+		if err != nil {
+			h.bookUnread(w, r, err)
+			return
+		}
+		kit.JSON(w, r, http.StatusOK, view.Tags())
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, addressbooks.Parse(book.shared.Data).Tags())
@@ -326,7 +348,12 @@ func (h *handlers) abPeerUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	var merged map[string]any
 	if book.own {
-		for _, p := range h.ownBookView(r.Context(), user).Peers() {
+		view, err := h.ownBookView(r.Context(), user)
+		if err != nil {
+			h.bookUnread(w, r, err)
+			return
+		}
+		for _, p := range view.Peers() {
 			if addressbooks.PeerID(p) == addressbooks.PeerID(change) {
 				delete(p, "password")
 				merged = p

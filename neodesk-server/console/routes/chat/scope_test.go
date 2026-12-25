@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
@@ -66,20 +68,20 @@ func realScope(t *testing.T, db *store.DB) Scope {
 		return d
 	}
 	return Scope{
-		Device: func(_ context.Context, id string) *goapi.Object {
+		Device: func(_ context.Context, id string) (*goapi.Object, error) {
 			for _, known := range scopeDevices {
 				if id == known {
-					return device(id)
+					return device(id), nil
 				}
 			}
-			return nil
+			return nil, nil
 		},
-		Devices: func(context.Context) []*goapi.Object {
+		Devices: func(context.Context) ([]*goapi.Object, error) {
 			var all []*goapi.Object
 			for _, id := range scopeDevices {
 				all = append(all, device(id))
 			}
-			return all
+			return all, nil
 		},
 		Of: groups.DeviceScopeForUser,
 	}
@@ -309,6 +311,82 @@ func TestDownloadFollowsTheConversation(t *testing.T) {
 		anna.send(t, `{"type":"file_share","conversation_id":"dev1","file_id":"`+secondID+`"}`)
 		anna.sync(t)
 		expect(t, "a file without links shared by an account that may not download it", download(secondID, "cleo"), 404, missing)
+	})
+}
+
+// TestConversationsWhileDevicesCanNotBeLookedUp: a device that can't be
+// looked up is not a conversation of no device. An account with a limit
+// doesn't see it until the lookup works again, one without a limit does.
+func TestConversationsWhileDevicesCanNotBeLookedUp(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		scope := realScope(t, db)
+		device, devices, down := scope.Device, scope.Devices, true
+		scope.Device = func(ctx context.Context, id string) (*goapi.Object, error) {
+			if down {
+				return nil, errors.New("unavailable")
+			}
+			return device(ctx, id)
+		}
+		scope.Devices = func(ctx context.Context) ([]*goapi.Object, error) {
+			if down {
+				return nil, errors.New("unavailable")
+			}
+			return devices(ctx)
+		}
+		hub := NewHub(HubOptions{Scope: scope})
+		anna, admin := scopeAccounts["anna"], scopeAccounts["admin"]
+		m := &member{user: &anna}
+		if hub.sees(ctx, m, "dev1") || hub.sees(ctx, m, "dev2") || !scope.viewOf(ctx, &anna).hides("dev2") {
+			t.Error("a limited account sees a device that can't be looked up")
+		}
+		if !hub.sees(ctx, &member{user: &admin}, "dev2") {
+			t.Error("an account without a limit doesn't see the device")
+		}
+		down = false
+		if !hub.sees(ctx, m, "dev1") || hub.sees(ctx, m, "dev2") {
+			t.Error("the failed answer was kept")
+		}
+	})
+}
+
+// A file of a direct conversation is shared on by its two people only.
+func TestSharedFilesStayWithTheirPeople(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		files := t.TempDir()
+		if err := os.WriteFile(filepath.Join(files, firstID+".txt"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := chatstore.Ensure(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		st, scope := chatstore.New(db, nil), realScope(t, db)
+		hub := NewHub(HubOptions{Store: st, Scope: scope, IsAdmin: func(role string) bool { return role == "admin" }})
+		relay := startRelay(t, RelayOptions{Scope: scope, Hub: hub, FilesDir: files})
+		direct, err := st.Direct(ctx, scopeAccounts["anna"].ID, scopeAccounts["admin"].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := addLink(files, firstID, link{Conversation: direct.ID}); err != nil {
+			t.Fatal(err)
+		}
+		share := func(who, room string) string {
+			s := relay.open(t, who, "panel")
+			s.send(t, `{"type":"file_share","conversation_id":"`+room+`","file_id":"`+firstID+`"}`)
+			s.sync(t)
+			links, err := readLinks(files, firstID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return strings.Join(links.conversations, " ")
+		}
+		if got := share("ben", "dev2"); got != direct.ID {
+			t.Errorf("after ben's share the file is in %q, want %q", got, direct.ID)
+		}
+		if got := share("anna", "dev1"); got != direct.ID+" dev1" {
+			t.Errorf("after anna's share the file is in %q, want %q", got, direct.ID+" dev1")
+		}
 	})
 }
 

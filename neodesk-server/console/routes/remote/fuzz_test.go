@@ -51,7 +51,7 @@ func FuzzRequests(f *testing.F) {
 	bundle.Load()
 	api := goapi.New(http.HandlerFunc(fuzzAPI))
 	d := &kit.Deps{
-		Router: kit.NewRouter(), Early: kit.NewRouter(), GoAPI: api, Log: kit.NewLogger("silent", true),
+		Router: kit.NewRouter(), Early: kit.NewRouter(), GoAPI: api, Backend: goapi.NewBackend(api, nil), Log: kit.NewLogger("silent", true),
 		Limits:      limits.NewSet(limits.Options{ClientIP: httpx.SocketIP, UserKey: func(*http.Request) string { return "" }, Getenv: func(string) string { return "100000000" }}),
 		WebUI:       webui.New(webui.Options{}),
 		GuestAccess: guestaccess.New(guestaccess.Options{GoAPI: api}),

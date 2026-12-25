@@ -176,9 +176,18 @@ func (h *handlers) proxy(w http.ResponseWriter, r *http.Request, method, target 
 // whether the API server took the change (an answer with a 2xx status),
 // so that the route can write its audit entry.
 func (h *handlers) write(w http.ResponseWriter, r *http.Request, method, target string, withBody bool) (any, bool) {
-	var opts []goapi.CallOption
 	if withBody {
-		opts = append(opts, goapipath.Body(goapipath.RequestBody(r)))
+		return h.send(w, r, method, target, goapipath.RequestBody(r))
+	}
+	return h.send(w, r, method, target, nil)
+}
+
+// send is write with the body given; nil sends none.
+func (h *handlers) send(w http.ResponseWriter, r *http.Request, method, target string, body any) (any, bool) {
+	var opts []goapi.CallOption
+	if body != nil {
+		// The members the routes and their audit entries read
+		opts = append(opts, goapipath.Body(goapipath.ExactNames(body, "device_id", "user_id", "username", "display_name", "email", "password", "key", "role")))
 	}
 	resp, err := h.api.Request(r.Context(), method, target, opts...)
 	if err != nil {

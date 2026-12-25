@@ -81,7 +81,7 @@ func Register(d *kit.Deps) {
 // server stores what the agent reports for that device only.
 func (h *handlers) fromDevice(path string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		body := spread(goapipath.RequestBody(r))
+		body := spread(requestBody(r))
 		if device := kit.Device(r); device != nil {
 			body.Set("device_id", device.DeviceID)
 		}
@@ -118,15 +118,21 @@ func (h *handlers) pass(method, pattern string) http.HandlerFunc {
 // passBody is pass with the request's body sent along.
 func (h *handlers) passBody(method, pattern string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		goapipath.ProxyToGo(h.api, w, r, method, goapipath.PathOf(r, pattern), goapipath.Body(goapipath.RequestBody(r)))
+		goapipath.ProxyToGo(h.api, w, r, method, goapipath.PathOf(r, pattern), goapipath.Body(requestBody(r)))
 	}
+}
+
+// requestBody is the request's body with the members the console checks or
+// sets under their own names only.
+func requestBody(r *http.Request) any {
+	return goapipath.ExactNames(goapipath.RequestBody(r), "nodes", "targets", "device_id", "created_by")
 }
 
 // create is a POST route that adds who is signed in to the body, as
 // created_by, before it passes the call on.
 func (h *handlers) create(path string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		body := spread(goapipath.RequestBody(r))
+		body := spread(requestBody(r))
 		creator := "admin"
 		if user := kit.User(r); user != nil && user.Username != "" {
 			creator = user.Username

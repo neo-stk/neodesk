@@ -81,8 +81,10 @@ func TestServiceKeysKeepToTheAccountsDevices(t *testing.T) {
 			t.Fatalf("the operator approves both: %d %s", res.status, res.body)
 		}
 		for _, path := range []string{"service-key/refuse", "service-key/withdraw", "approve-key"} {
-			if res := operator.do(http.MethodPost, "/api/onboard/devices/289485452/"+path, `{"fingerprint":"`+closed+`"}`); res.status != http.StatusForbidden {
-				t.Errorf("%s by the operator: %d %s", path, res.status, res.body)
+			for _, id := range []string{"289485452", "%20289485452", "289485452%20", "%C2%85289485452"} {
+				if res := operator.do(http.MethodPost, "/api/onboard/devices/"+id+"/"+path, `{"fingerprint":"`+closed+`"}`); res.status != http.StatusForbidden {
+					t.Errorf("%s of %s by the operator: %d %s", path, id, res.status, res.body)
+				}
 			}
 		}
 		if list := admin.do(http.MethodGet, "/api/onboard/service-keys", ""); strings.Contains(list.body, open) || !strings.Contains(list.body, closed) {

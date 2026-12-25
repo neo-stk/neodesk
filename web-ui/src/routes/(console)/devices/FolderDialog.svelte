@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { createFolder, updateFolder, type Folder } from '#lib/api/devices.ts';
+	import { createFolder, updateFolder, type Folder, type FolderInput } from '#lib/api/devices.ts';
 	import { nameTaken } from '#lib/devices/model.ts';
 	import { listSites, setFolderSite, type Site } from '#lib/api/sites.ts';
 	import { listUserGroups, type UserGroup } from '#lib/api/users.ts';
@@ -55,7 +55,7 @@
 
 	let userGroups = $state.raw<UserGroup[]>([]);
 	let groupsLoaded = $state(false);
-	/** Who may see the folder is managing accounts: user.edit. Without it the lists go back as they are */
+	/** Who may see the folder is managing accounts: user.edit */
 	const editsAccess = can('user.edit');
 
 	$effect(() => {
@@ -85,6 +85,21 @@
 		...sites.map((s) => ({ value: s.id, label: s.org_name ? `${s.name} (${s.org_name})` : s.name }))
 	]);
 
+	/** The access lists the dialog opened with */
+	const listed = untrack(() => ({
+		users: (folder?.allowed_users ?? []).join(', '),
+		groups: [...(folder?.allowed_groups ?? [])]
+	}));
+
+	/** The access lists that changed: one nobody touched stays as the server has it */
+	function changedLists(users: string, groups: string[]): FolderInput {
+		const same = groups.length === listed.groups.length && groups.every((g) => listed.groups.includes(g));
+		return {
+			...(users !== listed.users && { allowed_users: users }),
+			...(!same && { allowed_groups: groups })
+		};
+	}
+
 	const form = createForm({
 		initial: untrack(() => ({
 			name: folder?.name ?? '',
@@ -92,8 +107,8 @@
 				folder?.color && COLORS.includes(folder.color)
 					? folder.color
 					: (folder?.color ?? COLORS[0] ?? '#6366f1'),
-			allowedUsers: (folder?.allowed_users ?? []).join(', '),
-			allowedGroups: [...(folder?.allowed_groups ?? [])],
+			allowedUsers: listed.users,
+			allowedGroups: [...listed.groups],
 			site: folder?.site_id ?? ''
 		})),
 		validate: (v) => ({ name: v.name.trim() ? undefined : t('folders.name_required') }),
@@ -101,8 +116,7 @@
 			const body = {
 				name: v.name.trim(),
 				color: v.color,
-				allowed_users: v.allowedUsers,
-				allowed_groups: v.allowedGroups
+				...changedLists(v.allowedUsers, v.allowedGroups)
 			};
 			let id = folder?.id;
 			if (folder) await updateFolder(folder.id, body);

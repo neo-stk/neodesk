@@ -88,7 +88,7 @@ func (h *handlers) requireRemoteAccess(next http.Handler) http.Handler {
 		deviceID := r.PathValue("deviceId")
 		g := &grants{}
 		if strings.HasPrefix(deviceID, "rt_") {
-			g.target = h.d.GoAPI.GetRemoteTarget(r.Context(), deviceID)
+			g.target = h.d.Backend.GetRemoteTarget(r.Context(), deviceID)
 		}
 		target := g.target != nil
 		permission := "device.connect"

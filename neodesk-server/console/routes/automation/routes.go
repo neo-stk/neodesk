@@ -132,7 +132,7 @@ type ruleList struct {
 func (h *handlers) rules(w http.ResponseWriter, r *http.Request) {
 	rules, err := listRules(r.Context(), h.db)
 	if err == nil {
-		rules, err = withSnoozes(r.Context(), h.db, rules)
+		rules, err = h.withSnoozes(r, rules)
 	}
 	if err == nil {
 		rules, err = withQuietHours(r.Context(), h.db, rules)

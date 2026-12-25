@@ -1160,6 +1160,7 @@
     "action_smtp_config_updated": "邮件设置已更改",
     "action_status_transition": "设备状态已更改",
     "action_strategy_assigned": "策略已分配",
+    "action_strategy_unassigned": "策略分配已取消",
     "action_strategy_created": "策略已创建",
     "action_strategy_deleted": "策略已删除",
     "action_strategy_updated": "策略已更改",

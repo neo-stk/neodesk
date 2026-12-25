@@ -29,14 +29,14 @@ func postsAfter(t *testing.T, tr *testRelay, n int) []string {
 // device's and its groups' conversations. Its messages carry its device's
 // name, whatever name the frame gives (BUGS RV163).
 func TestAgentWritesIntoItsOwnConversations(t *testing.T) {
-	relay := startRelay(t, RelayOptions{Scope: Scope{Device: func(_ context.Context, id string) *goapi.Object {
+	relay := startRelay(t, RelayOptions{Scope: Scope{Device: func(_ context.Context, id string) (*goapi.Object, error) {
 		if id != "devA" {
-			return nil
+			return nil, nil
 		}
 		o := goapi.NewObject()
 		o.Set("id", "devA")
 		o.Set("hostname", "office-pc")
-		return o
+		return o, nil
 	}}})
 	relay.api.answer("GET /chat/groups/devA", `{"groups":[{"id":"group:g1","members":"devA,devB"},{"id":"group:g2","members":"xdevAx,devC"}]}`)
 	relay.api.answer("POST /chat/messages", `{"ok":true}`)

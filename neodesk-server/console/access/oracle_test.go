@@ -1233,12 +1233,12 @@ func TestOracleScope(t *testing.T) {
 		label := "scope case " + jsJSON(t, i)
 
 		// PA9: where Node read a failed members, user groups or grants
-		// lookup as none, Go fails the scope.
+		// lookup as none, or the setting as its option, Go fails the scope.
 		failsInGo := func(err error) bool {
 			if err == nil {
 				return false
 			}
-			if c.Failing == nil || (*c.Failing != "members" && *c.Failing != "userGroups" && *c.Failing != "grants") {
+			if c.Failing == nil || (*c.Failing != "setting" && *c.Failing != "members" && *c.Failing != "userGroups" && *c.Failing != "grants") {
 				t.Fatalf("%s: %v", label, err)
 			}
 			failedReads++

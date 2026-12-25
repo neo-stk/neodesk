@@ -47,6 +47,9 @@ type Device struct {
 	ID string
 	// FolderID is the folder the device is in, nil for none.
 	FolderID *int64
+	// FolderUnread says that the folder could not be read, so FolderID
+	// says nothing. A scope that goes by folders fails then.
+	FolderUnread bool
 	// Tags are the device's tags, as NormalizeTags returns them.
 	Tags []string
 }
@@ -294,24 +297,29 @@ func (s *Service) withUserGroups(ctx context.Context, user *ScopeUser) (*ScopeUs
 // that mirrors a folder has the devices of that folder and nothing else.
 // Any other group has its stored members and, when it follows a tag, every
 // device carrying the tag, and when it selects by device fields, every
-// device whose values meet its filter. A failed read of the stored members counts as
-// none here, where the answer is only counted.
+// device whose values meet its filter. What can't be read (the stored
+// members, a device's folder) counts as none here, where the answer is only
+// counted.
 func (s *Service) GroupPeerIDs(ctx context.Context, group DeviceGroup, devices []Device) map[string]struct{} {
 	ids, _ := s.groupPeerIDs(ctx, group, devices)
 	return ids
 }
 
-// groupPeerIDs is GroupPeerIDs with a failed read of the stored members as
-// an error.
+// groupPeerIDs is GroupPeerIDs with a failed read of the stored members or
+// of a device's folder as an error.
 func (s *Service) groupPeerIDs(ctx context.Context, group DeviceGroup, devices []Device) (map[string]struct{}, error) {
 	ids := make(map[string]struct{})
 	if folderID, ok := groupFolderID(group); ok {
+		var unread error
 		for _, device := range devices {
+			if device.FolderUnread && unread == nil {
+				unread = fmt.Errorf("the folder of device %s could not be read", device.ID)
+			}
 			if device.FolderID != nil && float64(*device.FolderID) == folderID {
 				ids[device.ID] = struct{}{}
 			}
 		}
-		return ids, nil
+		return ids, unread
 	}
 	var err error
 	if group.GUID != "" {
@@ -361,25 +369,26 @@ func (s *Service) EnrichGroups(ctx context.Context, groups []DeviceGroup, device
 // DeviceScopeRestrictedDefault reports whether devices nobody was given
 // are hidden: the stored setting device_scope_default when it has a value,
 // else the DEVICE_SCOPE_DEFAULT option. The answer is reused for 30
-// seconds; a failed read answers the option and is not kept.
-func (s *Service) DeviceScopeRestrictedDefault(ctx context.Context) bool {
+// seconds. A failed read is an error: the option can be the open mode while
+// the stored setting is the restricted one.
+func (s *Service) DeviceScopeRestrictedDefault(ctx context.Context) (bool, error) {
 	s.scopeMu.Lock()
 	if s.scopeCached && s.now().Sub(s.scopeAt) < scopeDefaultCacheTTL {
 		restricted := s.scopeRestricted
 		s.scopeMu.Unlock()
-		return restricted
+		return restricted, nil
 	}
 	s.scopeMu.Unlock()
 
 	now := s.now()
 	restricted, _, err := s.DeviceScopeDefault(ctx)
 	if err != nil {
-		return restricted
+		return false, err
 	}
 	s.scopeMu.Lock()
 	s.scopeCached, s.scopeRestricted, s.scopeAt = true, restricted, now
 	s.scopeMu.Unlock()
-	return restricted
+	return restricted, nil
 }
 
 // DeviceScopeDefault reads the device scope default in force, uncached:
@@ -417,14 +426,17 @@ func (s *Service) DeviceScopeEnvRestricted() bool { return s.scopeEnvRestricted 
 // in a group closed to the account, plus those in a group open to it or
 // granted to it.
 //
-// A failed read of the device groups, a group's members, the account's
-// user groups or its grants is an error: without them the devices of a
-// group closed to the account could show.
+// A failed read of the default mode, the device groups, a group's members,
+// a device's folder, the account's user groups or its grants is an error:
+// without them devices closed to the account could show.
 func (s *Service) DeviceScopeForUser(ctx context.Context, user *ScopeUser, devices []Device) (*DeviceScope, error) {
 	if user == nil || user.ID == 0 || scopeExempt(user.Role) {
 		return nil, nil
 	}
-	restrictedDefault := s.DeviceScopeRestrictedDefault(ctx)
+	restrictedDefault, err := s.DeviceScopeRestrictedDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
 	accessUser, err := s.withUserGroups(ctx, user)
 	if err != nil {
 		return nil, err
@@ -540,7 +552,11 @@ func (s *Service) groupRights(ctx context.Context, user *ScopeUser, group *Devic
 		return GroupRights{Change: true, ChangeAccess: manages}, nil
 	}
 	if group == nil || !hasAccessList(*group) {
-		return GroupRights{Change: !s.DeviceScopeRestrictedDefault(ctx), Limited: true}, nil
+		restricted, err := s.DeviceScopeRestrictedDefault(ctx)
+		if err != nil {
+			return GroupRights{}, err
+		}
+		return GroupRights{Change: !restricted, Limited: true}, nil
 	}
 	accessUser, err := s.withUserGroups(ctx, user)
 	if err != nil {

@@ -50,6 +50,7 @@
 		type DeviceGroup,
 		type Folder
 	} from '#lib/api/devices.ts';
+	import { ApiError } from '#lib/api/client.ts';
 	import { heldDevices, type HeldDevices } from '#lib/api/maintenance.ts';
 	import { listDeviceFields, type FieldDef } from '#lib/api/deviceFieldList.ts';
 	import {
@@ -208,7 +209,13 @@
 	/** Pushes held while live updates are paused: the list stays as it is until shown */
 	const held = new HeldPushes(loadDevices);
 	let listEl = $state<HTMLElement | null>(null);
-	const loadFolders = () => quiet(first('folders', () => listFolders()).then((f) => (folders = f)));
+	const loadFolders = () =>
+		first('folders', () => listFolders()).then(
+			(f) => (folders = f),
+			(err: unknown) => {
+				if (err instanceof ApiError && err.status >= 500) toast.error(err.message);
+			}
+		);
 	const loadGroups = () => quiet(first('groups', () => listDeviceGroups()).then((g) => (groups = g)));
 	const loadTags = () => quiet(first('tags', () => listTags()).then((x) => (knownTags = x)));
 

@@ -1160,6 +1160,7 @@
     "action_smtp_config_updated": "E-mailinstellingen gewijzigd",
     "action_status_transition": "Apparaatstatus gewijzigd",
     "action_strategy_assigned": "Strategie toegewezen",
+    "action_strategy_unassigned": "Strategietoewijzing verwijderd",
     "action_strategy_created": "Strategie aangemaakt",
     "action_strategy_deleted": "Strategie verwijderd",
     "action_strategy_updated": "Strategie gewijzigd",

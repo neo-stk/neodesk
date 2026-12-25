@@ -124,7 +124,7 @@ func TestResolveOperatorUsernamesForDevice(t *testing.T) {
 
 // A tag group takes the tags of the server's device table peers, which
 // has them on both databases: the console's copy peer has no tags on
-// PostgreSQL, and on SQLite it keeps a tag the server has dropped. A
+// PostgreSQL, and on SQLite it can be older. A
 // deleted device has no tags (BUGS D4).
 func TestTagGroupOperatorsTakeTheServersTags(t *testing.T) {
 	eachInstall(t, func(t *testing.T, db *store.DB) {
@@ -148,6 +148,47 @@ func TestTagGroupOperatorsTakeTheServersTags(t *testing.T) {
 			got, err := devicegroups.ResolveOperatorUsernamesForDevice(ctx, db, id)
 			if err != nil || strings.Join(got, " ") != want {
 				t.Errorf("operators of %s: %q, %v; want %q", id, got, err, want)
+			}
+		}
+	})
+}
+
+// The devices of the console's table come with the tags and the folder in
+// force, so a tag that was taken off, or a folder with an access list,
+// counts for the account's scope at once.
+func TestListedDevicesHaveTheTagsAndFolderInForce(t *testing.T) {
+	eachInstall(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newService(t, db)
+		folder := seedOperators(t, db)
+		exec(t, db, `INSERT INTO peers (id, tags) VALUES ('dev-3', 'office,printer'), ('dev-4', 'printer')`)
+		s.SyncServerPeers(ctx)
+		exec(t, db, `UPDATE peers SET tags = '' WHERE id = 'dev-4'`)
+		exec(t, db, `INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('dev-4', ?)`, folder)
+		exec(t, db, `UPDATE peer SET folder_id = ? WHERE id = 'dev-3'`, folder)
+
+		peers, err := s.AllPeers(ctx)
+		mustDo(t, "list the devices", err)
+		mustDo(t, "take the scope", devicegroups.TakeScope(ctx, db, peers...))
+		got := map[string]string{}
+		for _, d := range devicegroups.ScopeDevices(peers) {
+			at := "none"
+			if d.FolderID != nil && *d.FolderID == folder {
+				at = "the folder"
+			}
+			got[d.ID] = strings.Join(d.Tags, ",") + " in " + at
+		}
+		if got["dev-3"] != "office,printer in none" || got["dev-4"] != " in the folder" {
+			t.Errorf("devices with tags and folder: %v", got)
+		}
+		if !db.IsPostgres() {
+			exec(t, db, `UPDATE peers SET tags = NULL WHERE id = 'dev-3'`)
+			fresh := newService(t, db)
+			fresh.SyncServerPeers(ctx)
+			var tags string
+			mustDo(t, "read the copy", db.QueryRow(ctx, `SELECT tags FROM peer WHERE id = 'dev-3'`).Scan(&tags))
+			if tags != "" {
+				t.Errorf("the copy keeps the tags %q", tags)
 			}
 		}
 	})

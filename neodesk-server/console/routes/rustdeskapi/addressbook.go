@@ -60,18 +60,32 @@ func (h *handlers) addressBookPeerIDs(ctx context.Context, user *tokenUser) map[
 	return ids
 }
 
+// listDevices are the devices of the device layer with the account's
+// device scope over them, nil without a limit. An account with a limited
+// scope gets an error when the scope or the list can't be read.
+func (h *handlers) listDevices(ctx context.Context, user *tokenUser, filters goapi.DeviceFilters) ([]*goapi.Object, *access.DeviceScope, error) {
+	devices, listed := h.d.Backend.ListDevices(ctx, filters)
+	scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user.sessionUser(), devices)
+	if err == nil && scope != nil {
+		err = listed
+	}
+	if err != nil {
+		h.peersLog.Warn(fmt.Sprintf("Failed to apply device group scope for %s:", user.Username), err.Error())
+		return nil, nil, err
+	}
+	return devices, scope, nil
+}
+
 // filterDevices is filterDevicesForRustDeskUser: the devices of the
 // account's device scope, and for an account that may not browse the
-// inventory only those in its address books. A failure of the scope keeps
-// every device.
-func (h *handlers) filterDevices(ctx context.Context, user *tokenUser, devices []*goapi.Object) []*goapi.Object {
-	scoped := devices
-	if scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user.sessionUser(), devices); err != nil {
-		h.peersLog.Warn(fmt.Sprintf("Failed to apply device group scope for %s:", user.Username), err.Error())
-	} else {
-		scoped = access.FilterByScope(devices, scope, deviceID)
+// inventory only those in its address books. A failure of the scope is an
+// error.
+func (h *handlers) filterDevices(ctx context.Context, user *tokenUser, filters goapi.DeviceFilters) ([]*goapi.Object, error) {
+	devices, scope, err := h.listDevices(ctx, user, filters)
+	if err != nil {
+		return nil, err
 	}
-	return h.inAddressBooks(ctx, user, scoped)
+	return h.inAddressBooks(ctx, user, access.FilterByScope(devices, scope, deviceID)), nil
 }
 
 // inAddressBooks keeps every device for an account that may browse the
@@ -93,17 +107,21 @@ func (h *handlers) inAddressBooks(ctx context.Context, user *tokenUser, devices 
 	return out
 }
 
-// deviceLimit is the set of device ids among devices that the account may
-// see through the client API, nil when it may see every device: its device
-// scope, and for an account that may not browse the inventory the devices
-// of its address books. Where filterDevices keeps every device when the
-// scope cannot be read, deviceLimit keeps none.
-func (h *handlers) deviceLimit(ctx context.Context, user *tokenUser, devices []*goapi.Object) map[string]bool {
-	scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user.sessionUser(), devices)
+// deviceLimit is every device and the set of device ids among them that
+// the account may see through the client API, nil when it may see every
+// device: its device scope, and for an account that may not browse the
+// inventory the devices of its address books. It keeps none when the scope
+// cannot be read.
+func (h *handlers) deviceLimit(ctx context.Context, user *tokenUser) ([]*goapi.Object, map[string]bool) {
+	devices, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{})
 	if err != nil {
-		h.peersLog.Warn(fmt.Sprintf("Failed to apply device group scope for %s:", user.Username), err.Error())
-		return map[string]bool{}
+		return nil, map[string]bool{}
 	}
+	return devices, h.limitOf(ctx, user, devices, scope)
+}
+
+// limitOf is deviceLimit for devices and a scope read before.
+func (h *handlers) limitOf(ctx context.Context, user *tokenUser, devices []*goapi.Object, scope *access.DeviceScope) map[string]bool {
 	if scope.Unlimited() && canBrowseDeviceInventory(user) {
 		return nil
 	}
@@ -133,8 +151,8 @@ func deviceID(d *goapi.Object) string {
 // visibleDevices is the devices part of getConsoleDeviceContext: every
 // device of the device layer, cut to the account's scope. The folders and
 // assignments it also read played no part in what its callers answered.
-func (h *handlers) visibleDevices(ctx context.Context, user *tokenUser) []*goapi.Object {
-	return h.filterDevices(ctx, user, h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{}))
+func (h *handlers) visibleDevices(ctx context.Context, user *tokenUser) ([]*goapi.Object, error) {
+	return h.filterDevices(ctx, user, goapi.DeviceFilters{})
 }
 
 func anyList(devices []*goapi.Object) []any {
@@ -161,15 +179,16 @@ func (h *handlers) syncedAddressBook(ctx context.Context, user *tokenUser, abTyp
 	if user.isPro() {
 		return data, nil
 	}
-	devices := h.visibleDevices(ctx, user)
+	devices, err := h.visibleDevices(ctx, user)
+	if err != nil {
+		return "", err
+	}
 	merged := jsJSON(devicegroups.MergeAddressBookData(data, devicegroups.MergeOptions{Devices: anyList(devices), KnownOnly: true}))
 
 	// Removed ones too: an id that is missing here counts as typed
-	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
-	scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user.sessionUser(), all)
+	all, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{IncludeDeleted: true})
 	if err != nil {
-		h.ab.Warn(fmt.Sprintf("Failed to apply device scope to address book for %s:", user.Username), err.Error())
-		return merged, nil
+		return "", err
 	}
 	if scope != nil {
 		known := make([]any, len(all))
@@ -187,27 +206,31 @@ func (h *handlers) syncedAddressBook(ctx context.Context, user *tokenUser, abTyp
 // its legacy address book, else the tags of the visible devices with the
 // address book's own added, in either case trimmed, without empty ones
 // and sorted.
-func (h *handlers) syncedTags(ctx context.Context, user *tokenUser) []string {
+func (h *handlers) syncedTags(ctx context.Context, user *tokenUser) ([]string, error) {
 	if user.isPro() {
 		raw, err := h.d.DeviceGroups.AddressBookTags(ctx, user.id())
 		list, isList := raw.([]any)
 		if err != nil || !isList {
-			return []string{}
+			return []string{}, nil
 		}
 		tags := []string{}
 		for _, tag := range list {
 			text, err := str(or(tag, ""))
 			if err != nil {
-				return []string{}
+				return []string{}, nil
 			}
 			if text = jsTrim(text); text != "" {
 				tags = append(tags, text)
 			}
 		}
 		devicegroups.SortLikeLocaleCompare(tags)
-		return tags
+		return tags, nil
 	}
-	tags := devicegroups.CollectVisibleTags(anyList(h.visibleDevices(ctx, user)))
+	devices, err := h.visibleDevices(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	tags := devicegroups.CollectVisibleTags(anyList(devices))
 	seen := map[string]bool{}
 	for _, tag := range tags {
 		if key := lowerJS(jsTrim(tag)); key != "" {
@@ -230,7 +253,7 @@ func (h *handlers) syncedTags(ctx context.Context, user *tokenUser) []string {
 		}
 	}
 	devicegroups.SortLikeLocaleCompare(tags)
-	return tags
+	return tags, nil
 }
 
 // iterate is what for...of visits of a value: the items of a list, the
@@ -290,8 +313,11 @@ func (h *handlers) readAddressBook(abType string) http.HandlerFunc {
 		}
 		data, err := h.syncedAddressBook(r.Context(), user, abType)
 		if err != nil {
+			// No empty book: the app would take it for the account's and may
+			// send it back
 			h.ab.Error(fmt.Sprintf("Error reading %s address book:", abType), err.Error())
-			data = "{}"
+			fail(w, r, http.StatusInternalServerError, msgServerError)
+			return
 		}
 		if abType == "personal" {
 			kit.JSON(w, r, http.StatusOK, personalBook{Data: data})
@@ -345,7 +371,12 @@ func (h *handlers) addressBookTags(w http.ResponseWriter, r *http.Request) {
 	if user == nil {
 		return
 	}
-	kit.JSON(w, r, http.StatusOK, tagsAnswer{Data: h.syncedTags(r.Context(), user)})
+	tags, err := h.syncedTags(r.Context(), user)
+	if err != nil {
+		h.serverFailure(w, r, "Error reading address book tags:", err)
+		return
+	}
+	kit.JSON(w, r, http.StatusOK, tagsAnswer{Data: tags})
 }
 
 // jsJSON writes JSON text again the way JSON.stringify writes it. The
