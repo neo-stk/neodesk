@@ -158,6 +158,8 @@ func TestTryGoServerAuth(t *testing.T) {
 		// A disabled account whose credentials were right (L107)
 		{403, `{"code":"account_disabled","error":"This account is disabled"}`, `{"account_disabled":true}`},
 		{403, `{"error":"Forbidden"}`, `null`},
+		// An account that signs in with a passkey, its password was right
+		{403, `{"code":"passkey_required","error":"x","username":"alice","auth_provider":"ldap"}`, `{"passkey_due":true,"auth_provider":"ldap","username":"alice"}`},
 		// A server that failed says nothing about the credentials
 		{503, `{"code":"sign_in_rules_unavailable","error":"x"}`, `{"unavailable":true}`},
 		{500, `not json`, `{"unavailable":true}`},

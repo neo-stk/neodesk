@@ -147,7 +147,10 @@ func TestPasskeyAccountsAtTheAPI(t *testing.T) {
 		// A passkey is the second factor where two-factor sign-in is required
 		"ron": {Passkeys: 1, TwoFactorRequired: false},
 	}}
-	const due = `{"code":"passkey_required","error":"This account signs in with a passkey or security key. Sign in through the web console instead (Sign in with NeoDesk in the desktop app)."}`
+	// The answer names the account the passkey is asked of
+	due := func(name string) string {
+		return `{"auth_provider":"local","code":"passkey_required","error":"This account signs in with a passkey or security key. Sign in through the web console instead (Sign in with NeoDesk in the desktop app).","username":"` + name + `"}`
+	}
 	check := func(name string, wantStatus int, want string) {
 		t.Helper()
 		status, body := listenerCall(t, srv, http.MethodPost, "/api/auth/login", `{"username":"`+name+`","password":"`+name+`-pass-1"}`, nil)
@@ -159,12 +162,12 @@ func TestPasskeyAccountsAtTheAPI(t *testing.T) {
 			t.Errorf("client sign-in of %s: %d %s", name, status, body)
 		}
 	}
-	check("pia", http.StatusForbidden, due)
+	check("pia", http.StatusForbidden, due("pia"))
 	check("otto", http.StatusOK, "")
 	if err := database.SetConfig(configPasskeyRoles, `["operator"]`); err != nil {
 		t.Fatal(err)
 	}
-	check("otto", http.StatusForbidden, due)
+	check("otto", http.StatusForbidden, due("otto"))
 	if err := database.SetConfig(configRequireTwoFactor, "true"); err != nil {
 		t.Fatal(err)
 	}

@@ -188,6 +188,9 @@ type goAccept struct {
 	username string
 	// requires2FA says it asks for a second factor.
 	requires2FA bool
+	// passkeyDue says the credentials are right and the account signs in
+	// with a passkey, or adds one first. The server names no role then.
+	passkeyDue bool
 	// disabled says the credentials are right and the account is
 	// disabled: the server signs nobody in.
 	disabled bool
@@ -200,6 +203,10 @@ type goAccept struct {
 	// unavailable says the server failed or did not answer.
 	unavailable bool
 }
+
+// secondStepDue reports whether the server accepted the credentials and
+// signed nobody in, since another step is due. Its answer names no role.
+func (a *goAccept) secondStepDue() bool { return a.requires2FA || a.passkeyDue }
 
 // tryGoServerAuth asks the signal server to check the credentials. It
 // returns nil when the server refuses them.
@@ -214,7 +221,7 @@ func (s *Service) tryGoServerAuth(ctx context.Context, username, password string
 	if answer.Bool("unavailable") {
 		return &goAccept{unavailable: true}
 	}
-	accept := &goAccept{requires2FA: answer.Bool("requires2fa"), disabled: answer.Bool("account_disabled"), timedOut: answer.Bool("directory_timeout")}
+	accept := &goAccept{requires2FA: answer.Bool("requires2fa"), passkeyDue: answer.Bool("passkey_due"), disabled: answer.Bool("account_disabled"), timedOut: answer.Bool("directory_timeout")}
 	if role, ok := answer.Get("role").(string); ok {
 		accept.role = role
 	}
@@ -266,10 +273,10 @@ func (s *Service) unusablePasswordHash(ctx context.Context) (string, error) {
 // when password is given for a local account. An account that turns into
 // a directory or single sign-on account gets an unusable hash. A provider
 // the answer does not name stays as the row has it, and an answer that asks
-// for a second factor changes nothing: it names no role.
+// for a second factor or a passkey changes nothing: it names no role.
 // It returns the account as it is afterwards.
 func (s *Service) syncLocalUserFromGo(ctx context.Context, local *Account, accept *goAccept, password string) (*Account, error) {
-	if accept.requires2FA {
+	if accept.secondStepDue() {
 		return local, nil
 	}
 	localProvider := normalizeAuthProvider(local.AuthProvider.String)
@@ -465,6 +472,12 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 		result.TOTPRequired = true
 	}
 	result.PasskeySetupRequired = factors.PasskeyRequired && factors.Passkeys == 0
+	if accept != nil && accept.passkeyDue && !result.TOTPRequired && !result.PasskeySetupRequired {
+		// The server asks for a passkey the row knows nothing of (a change
+		// at this moment): nobody signs in without it
+		s.log.Warn(fmt.Sprintf("[AUTH] Login refused: the server asks for a passkey of '%s' and none is due here", logName(user.Username)))
+		return Outcome{Failure: FailureUnavailable}, nil
+	}
 	if normalizeAuthProvider(user.AuthProvider.String) == providerLocal {
 		policy, err := s.AccountPolicy(ctx, user.ID.V)
 		if err != nil {
@@ -496,8 +509,8 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 //     with a password.
 //   - A directory account (provider "ldap") is checked by the signal
 //     server every time, and its role and provider are copied from the
-//     server's answer. An answer that asks for a second factor changes
-//     nothing on the row. The account is the one the answer names, when
+//     server's answer. An answer that asks for a second factor or a
+//     passkey changes nothing on the row. The account is the one the answer names, when
 //     that is another directory account than the typed name's.
 //   - A local account is checked against its stored hash. When that fails
 //     the signal server is asked, because it may hold a newer hash; if it
@@ -732,9 +745,10 @@ func (s *Service) authenticateUnknown(ctx context.Context, username, password st
 			return Outcome{Failure: FailureAccountDisabled}, nil
 		} else if accept != nil {
 			ctx = context.WithoutCancel(ctx)
-			if accept.requires2FA {
-				// The account has a second factor, so it exists: under the
-				// name the server gives it, never under the typed one
+			if accept.secondStepDue() {
+				// The account has a second factor or needs a passkey, so it
+				// exists: under the name the server gives it, never under
+				// the typed one
 				named, err := s.directoryAccountOf(ctx, accept)
 				if err != nil {
 					return Outcome{}, err

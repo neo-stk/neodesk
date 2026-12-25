@@ -522,15 +522,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		notePending2FA(r)
 		// The account's name and provider, as with a token: a directory
 		// may name the account other than it was typed
-		provider := user.AuthProvider
-		if provider == "" {
-			provider = db.AuthProviderLocal
-		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"requires_2fa":  true,
 			"partial_token": partialToken,
 			"username":      user.Username,
-			"auth_provider": provider,
+			"auth_provider": providerOf(user),
 		})
 		return
 	}
@@ -1329,10 +1325,10 @@ func (s *Server) handleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type keyView struct {
-		ID        int64  `json:"id"`
-		KeyPrefix string `json:"key_prefix"`
-		Name      string `json:"name"`
-		Role      string `json:"role"`
+		ID        int64      `json:"id"`
+		KeyPrefix string     `json:"key_prefix"`
+		Name      string     `json:"name"`
+		Role      string     `json:"role"`
 		CreatedAt httpx.Time `json:"created_at"`
 		ExpiresAt httpx.Time `json:"expires_at"`
 		LastUsed  httpx.Time `json:"last_used"`

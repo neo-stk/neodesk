@@ -185,7 +185,9 @@ func (c *Client) GetGoSSOStatus(ctx context.Context) *Object {
 // with the deadline of a sign-in (WithSignInWait). It returns {role,
 // auth_provider, username} when the API server signed the user in,
 // {requires2fa:true, auth_provider, username} when it asks for a second
-// factor (an older server names neither), {account_disabled:true} when the credentials are right and
+// factor (an older server names neither), the same with passkey_due instead
+// of requires2fa when the credentials are right and the account signs in
+// with a passkey, {account_disabled:true} when the credentials are right and
 // the account is disabled, {directory_timeout:true} when the directory
 // did not answer in time, {rate_limited:true} when the server refused to
 // check the password after too many failed sign-ins from the address (429),
@@ -202,6 +204,9 @@ func (c *Client) TryGoServerAuth(ctx context.Context, username, password string)
 	}
 	if status == 0 || status >= http.StatusInternalServerError {
 		return NewObject("unavailable", true)
+	}
+	if ok && status == http.StatusForbidden && prop(parsed, "code") == "passkey_required" {
+		return withSignedInAccount(NewObject("passkey_due", true), parsed)
 	}
 	// Too many failed sign-ins from the address: no verdict on the password
 	if ok && status == http.StatusTooManyRequests {

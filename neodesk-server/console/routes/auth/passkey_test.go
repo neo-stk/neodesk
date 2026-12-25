@@ -290,6 +290,42 @@ func TestPasskeyRequiredForRole(t *testing.T) {
 	})
 }
 
+// A directory account that must use a passkey adds its first one after its
+// password and then signs in with it, under the name the server gives it;
+// the server's answer changes nothing on the account.
+func TestPasskeyOfADirectoryAccount(t *testing.T) {
+	eachWorld(t, behindProxy, func(t *testing.T, w *world) {
+		setConfig(w, "passkey_required_roles", `["operator"]`)
+		w.api.json("GET /api/auth/sso/status", 200, `{"ldap_enabled":true,"oidc_enabled":false,"any_enabled":true}`)
+		w.api.json("POST /api/auth/login", http.StatusForbidden, `{"error":"x","code":"passkey_required","username":"dora","auth_provider":"ldap"}`)
+		dora := w.addUser(user{name: "dora", provider: "ldap", role: "operator"})
+		a := w.passkeyAgent()
+		want(t, "without a passkey", a.post("/api/auth/login", login("dora@example.org", "dir-pass")), http.StatusOK,
+			`{"success":true,"passkey_setup_required":true}`)
+		want(t, "not signed in yet", a.get("/api/auth/verify"), http.StatusUnauthorized, notSignedIn)
+		if res := addPasskey(t, a, passkeytest.New(passkeyOrigin), "Key", `{}`); res.status != http.StatusOK || !strings.Contains(res.body, `"username":"dora"`) {
+			t.Fatalf("passkey at sign-in: %d %s", res.status, res.body)
+		}
+		b := w.passkeyAgent()
+		if res := b.post("/api/auth/login", login("dora", "dir-pass")); res.status != http.StatusOK || !strings.Contains(res.body, `"totp_required":true,"methods":["passkey"`) {
+			t.Errorf("with a passkey: %d %s", res.status, res.body)
+		}
+		// The rule went away at this moment: nobody signs in without the
+		// passkey the server asked for
+		w.exec(`DELETE FROM passkey_credentials`)
+		setConfig(w, "passkey_required_roles", `[]`)
+		if res := w.agent().post("/api/auth/login", login("dora", "dir-pass")); res.status != http.StatusServiceUnavailable {
+			t.Errorf("no passkey due here: %d %s", res.status, res.body)
+		}
+		if got := w.text(`SELECT role || '|' || auth_provider FROM users WHERE id = ?`, dora); got != "operator|ldap" {
+			t.Errorf("the account afterwards: %s", got)
+		}
+		if n := w.text(`SELECT COUNT(*) FROM users`); n != "1" {
+			t.Errorf("%s accounts", n)
+		}
+	})
+}
+
 // A confirmation with a passkey gives a proof that counts once, for its
 // account, where the app's code counts: here for new recovery codes.
 func TestPasskeyProof(t *testing.T) {

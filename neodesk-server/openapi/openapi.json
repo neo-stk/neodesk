@@ -81494,11 +81494,36 @@
       }
      },
      "403": {
-      "description": "The account is disabled, or must set up two-factor sign-in or a new password in the web console; code says which",
+      "description": "The account is disabled, or must set up two-factor sign-in, choose a new password or use a passkey in the web console; code says which",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/ServerError"
+         "type": "object",
+         "properties": {
+          "error": {
+           "type": "string"
+          },
+          "code": {
+           "type": "string",
+           "description": "Such as account_disabled or passkey_required"
+          },
+          "username": {
+           "type": "string",
+           "description": "With passkey_required: the account that signs in with a passkey; a directory may name it other than it was typed"
+          },
+          "auth_provider": {
+           "type": "string",
+           "enum": [
+            "local",
+            "ldap",
+            "oidc"
+           ],
+           "description": "With passkey_required"
+          }
+         },
+         "required": [
+          "error"
+         ]
         }
        }
       }
@@ -94005,7 +94030,7 @@
       }
      },
      "403": {
-      "description": "The account is disabled, or must set up a second factor or change its password first",
+      "description": "The account is disabled, or must set up a second factor, change its password or use a passkey first",
       "content": {
        "application/json": {
         "schema": {
@@ -94017,6 +94042,19 @@
           "code": {
            "type": "string",
            "description": "Such as account_disabled"
+          },
+          "username": {
+           "type": "string",
+           "description": "With code passkey_required: the account that signs in with a passkey; a directory may name it other than it was typed"
+          },
+          "auth_provider": {
+           "type": "string",
+           "enum": [
+            "local",
+            "ldap",
+            "oidc"
+           ],
+           "description": "With code passkey_required"
           }
          },
          "required": [

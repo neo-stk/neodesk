@@ -27,7 +27,7 @@ func (s *Server) writeSignInRefusal(w http.ResponseWriter, user *db.User) bool {
 	}{
 		{s.twoFactorSetupDue, writeTwoFactorSetupDue},
 		{s.passwordChangeDue, writePasswordChangeDue},
-		{s.passkeyDue, writePasskeyDue},
+		{s.passkeyDue, func(w http.ResponseWriter) { writePasskeyDue(w, user) }},
 	} {
 		due, err := rule.due(user)
 		if err != nil {
@@ -153,10 +153,23 @@ func (s *Server) passkeyDue(user *db.User) (bool, error) {
 	return false, nil
 }
 
-// writePasskeyDue answers a sign-in that passkeyDue refuses.
-func writePasskeyDue(w http.ResponseWriter) {
+// writePasskeyDue answers a sign-in that passkeyDue refuses. It names the
+// account, as the answer that asks for a code does: the web console, which
+// asks this API to check a directory account's password, asks that account
+// for its passkey.
+func writePasskeyDue(w http.ResponseWriter, user *db.User) {
 	writeJSON(w, http.StatusForbidden, map[string]string{
-		"error": "This account signs in with a passkey or security key. Sign in through the web console instead (Sign in with NeoDesk in the desktop app).",
-		"code":  "passkey_required",
+		"error":         "This account signs in with a passkey or security key. Sign in through the web console instead (Sign in with NeoDesk in the desktop app).",
+		"code":          "passkey_required",
+		"username":      user.Username,
+		"auth_provider": providerOf(user),
 	})
+}
+
+// providerOf is the provider an account belongs to; one without is local.
+func providerOf(user *db.User) string {
+	if user.AuthProvider == "" {
+		return db.AuthProviderLocal
+	}
+	return user.AuthProvider
 }
