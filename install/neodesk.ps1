@@ -1531,6 +1531,15 @@ function Test-BinaryVerifiesReleases {
     return [bool](Select-String -Path $Path -Pattern 'verify-release --manifest FILE' -SimpleMatch -Quiet)
 }
 
+# True when the binary's own updater gives a new program 10 seconds for its
+# first start (up to 4.3.3). With Microsoft Defender on that can take half a
+# minute.
+function Test-BinaryHurriesNewProgram {
+    param([string]$Path = (Get-ServerBinaryPath))
+    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    return [bool](Select-String -Path $Path -Pattern 'it did not answer within 10 seconds' -SimpleMatch -Quiet)
+}
+
 # Checks the downloaded $Dir\$Asset against the signed manifest of the
 # release at $Base with the installed neodesk-server (verify-release).
 # Windows has no tool for an ed25519 signature before the server is
@@ -2290,8 +2299,9 @@ function Update-GoInstall {
     # An installed binary without verify-release is older than the release
     # key, and its updater would take a release without checking the
     # signature: this installer downloads the release itself and says what
-    # it checked
-    if ($script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe)) {
+    # it checked. It does so too, with the signature checked by the installed
+    # binary, for one whose updater stops a slow first start
+    if ($script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe) -or (Test-BinaryHurriesNewProgram -Path $serverExe)) {
         if (-not (Get-StagedServerBinary)) {
             Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
             return $false
