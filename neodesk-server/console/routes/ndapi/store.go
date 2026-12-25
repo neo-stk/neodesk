@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -160,6 +161,43 @@ func enrolledKey(ctx context.Context, db *store.DB, id string) (known bool, key 
 		return true, nil, nil
 	}
 	return true, enrolled.String, nil
+}
+
+// letIn reports whether a device the console has with this key was admitted:
+// its registration was approved with the key, an agent template admitted it,
+// the signal server or its enrollment holds the key, or it has a live token of
+// its registration (authn.EndRegistrationTokens).
+func letIn(ctx context.Context, db *store.DB, id, key string) (bool, error) {
+	var reviewed, enrolled sql.NullString
+	var pk any
+	err := db.QueryRow(ctx, "SELECT public_key FROM pending_registrations WHERE device_id = ? AND status = 'approved'", id).Scan(&reviewed)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("read the approval of %s: %w", id, err)
+	}
+	if approved, ok := canonicalKey(reviewed.String); ok && approved == key {
+		return true, nil
+	}
+	if in, err := db.Exists(ctx, "SELECT 1 FROM agent_templates WHERE enrolled_device_id = ?", id); err != nil || in {
+		return in, err
+	}
+	if ok, err := tableExists(ctx, db, "peers"); err != nil || !ok {
+		return false, err
+	}
+	err = db.QueryRow(ctx, "SELECT pk, (SELECT value FROM server_config WHERE key = ?) FROM peers WHERE id = ?", "device_public_key_"+id, id).Scan(&pk, &enrolled)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("read the server's keys of %s: %w", id, err)
+	}
+	for _, held := range []any{pk, enrolled.String} {
+		if has, ok := canonicalKey(held); ok && has == key {
+			return true, nil
+		}
+	}
+	in, err := db.Exists(ctx, "SELECT 1 FROM device_tokens WHERE peer_id = ? AND created_by = ? AND note = ? AND status = 'active'",
+		id, authn.ServerDeviceTokenCreator, authn.NoteRegistrationToken)
+	if err != nil {
+		return false, fmt.Errorf("read the token of %s: %w", id, err)
+	}
+	return in, nil
 }
 
 // waitsOrRejected reports whether the API server has a join request that

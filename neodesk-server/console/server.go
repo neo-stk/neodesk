@@ -983,6 +983,8 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		})
 	})
 
+	s.jobs.Add("registration tokens", func(ctx context.Context) { s.runRegistrationTokens(ctx, opts.Data) })
+
 	s.jobs.Add("session cleanup", sessions.RunCleanup)
 	s.deps.Sockets = ws.New(ws.Options{
 		Session:       ws.SessionOf(sessions),

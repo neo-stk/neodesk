@@ -271,7 +271,8 @@ func TestStoredKeyAsBytes(t *testing.T) {
 	storedText := base64.StdEncoding.EncodeToString(stored)
 	otherText := base64.StdEncoding.EncodeToString(other)
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := routetest.New(t, routetest.Options{DB: db})
+		api := routetest.NewAPI().On("GET /api/enrollment/mode", 200, `{"mode":"open"}`)
+		w := routetest.New(t, routetest.Options{DB: db, API: api})
 		ctx := context.Background()
 		for id, pk := range map[string][]byte{"RAWKEY1": stored, "TEXTKEY1": []byte(storedText)} {
 			if _, err := w.DB.Exec(ctx, "INSERT INTO peer (id, uuid, pk, info) VALUES (?, 'uuid-1', ?, '{}')", id, pk); err != nil {
