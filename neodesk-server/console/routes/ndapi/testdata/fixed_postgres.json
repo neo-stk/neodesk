@@ -119,6 +119,13 @@
   ]
  },
  {
+  "step": "128 odd values after",
+  "bugs": [
+   "BD15"
+  ],
+  "rows": "[{\"id\":\"DEV2\",\"uuid\":\"7\",\"pk\":null,\"info\":{\"ip\":\"127.0.0.1\",\"os\":\"\",\"version\":\"\",\"hostname\":\"\"},\"ip\":\"127.0.0.1\",\"status_online\":true,\"is_deleted\":false},{\"id\":\"DEV3\",\"uuid\":\"uuid-3\",\"pk\":\"gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=\",\"info\":{\"ip\":\"127.0.0.1\",\"os\":\"\",\"version\":\"\",\"hostname\":\"\"},\"ip\":\"127.0.0.1\",\"status_online\":true,\"is_deleted\":false}]"
+ },
+ {
   "step": "131 POST /api/nd/operator/login",
   "bugs": [
    "S4"
