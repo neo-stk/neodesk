@@ -21,12 +21,18 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 		invalid(w, r, err)
 		return
 	}
-	id, isText := kit.Body(r).Get("device_id").Str()
-	if isText && id != "" && !h.mayUse(w, r, id) {
+	given, _ := kit.Body(r).Get("device_id").Str()
+	id := strings.TrimSpace(given)
+	if id == "" {
+		goapipath.WriteJSON(w, r, http.StatusBadRequest, goapipath.ErrorBody{Error: "device_id is required"})
 		return
 	}
-	if _, ok := h.write(w, r, http.MethodPost, target, true); ok {
-		h.audit(kit.ForDevice(r, strings.TrimSpace(id)), "org_device_assigned", "Organization "+h.named(r)+": device "+strings.TrimSpace(id)+" assigned")
+	if !h.mayUse(w, r, id) {
+		return
+	}
+	body, _ := goapipath.RequestBody(r).(*goapi.Object)
+	if _, ok := h.send(w, r, http.MethodPost, target, body.Set("device_id", id)); ok {
+		h.audit(kit.ForDevice(r, id), "org_device_assigned", "Organization "+h.named(r)+": device "+id+" assigned")
 	}
 }
 
@@ -38,11 +44,12 @@ func (h *handlers) unassignDevice(w http.ResponseWriter, r *http.Request) {
 		invalid(w, r, err)
 		return
 	}
-	if !h.mayUse(w, r, r.PathValue("did")) {
+	id, _ := goapipath.AssertSafeAPIID(r.PathValue("did"), "deviceId")
+	if !h.mayUse(w, r, id) {
 		return
 	}
 	if _, ok := h.write(w, r, http.MethodDelete, target, false); ok {
-		h.audit(kit.ForDevice(r, r.PathValue("did")), "org_device_unassigned", "Organization "+h.named(r)+": device "+r.PathValue("did")+" removed")
+		h.audit(kit.ForDevice(r, id), "org_device_unassigned", "Organization "+h.named(r)+": device "+id+" removed")
 	}
 }
 
@@ -68,7 +75,7 @@ func (h *handlers) setCredential(w http.ResponseWriter, r *http.Request) {
 		invalid(w, r, err)
 		return
 	}
-	if !h.mayUse(w, r, r.PathValue("peerId")) {
+	if id, _ := goapipath.AssertSafeAPIID(r.PathValue("peerId"), "peerId"); !h.mayUse(w, r, id) {
 		return
 	}
 	h.proxy(w, r, r.Method, target, r.Method == http.MethodPut)
@@ -120,21 +127,10 @@ func (h *handlers) scopedList(w http.ResponseWriter, r *http.Request, suffix, ke
 }
 
 // mayUse reports whether the account may see the device. An id no device
-// has passes, as for the device routes (kit.RequireDeviceInScope). It
-// answers a refusal itself.
+// has passes, as for the device routes (kit.MayReachDevice). It answers a
+// refusal itself.
 func (h *handlers) mayUse(w http.ResponseWriter, r *http.Request, id string) bool {
-	ctx := r.Context()
-	user := kit.User(r)
-	scope, err := h.groups.DeviceScopeForUser(ctx, user, nil)
-	if err == nil && scope == nil {
-		return true
-	}
-	allowed := true
-	if err == nil {
-		if device := h.backend.GetDeviceByID(ctx, id, true); device != nil {
-			allowed, err = h.groups.UserCanAccessDevice(ctx, user, device)
-		}
-	}
+	allowed, err := h.d.MayReachDevice(r, id)
 	if err != nil {
 		h.scopeFailed(w, r, err)
 		return false

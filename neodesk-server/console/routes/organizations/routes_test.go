@@ -305,8 +305,11 @@ func TestOrganizationDevicesFollowTheDeviceScope(t *testing.T) {
 	rolegrant.Grant(t, "operator", "user.view", "org.manage_devices")
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		api := routetest.NewAPI()
+		lookupFails := false
 		api.Fallback = func(c routetest.Call) routetest.Reply {
 			switch {
+			case lookupFails && strings.HasPrefix(c.Target, "/api/peers"):
+				return routetest.Reply{Status: 503, Body: `{"error":"unavailable"}`}
 			case c.Target == "/api/peers" || c.Target == "/api/peers?include_deleted=true":
 				return routetest.Reply{Status: 200, Body: `{"peers":[{"id":"A","hostname":"a"},{"id":"B","hostname":"b"}]}`}
 			case c.Target == "/api/peers/A" || c.Target == "/api/peers/B":
@@ -334,12 +337,21 @@ func TestOrganizationDevicesFollowTheDeviceScope(t *testing.T) {
 
 		want(t, "put a closed device in", operator.Do("POST", "/api/panel/org/o1/devices", `{"device_id":"A","department":"rv"}`), 403, refused)
 		want(t, "take a closed device out", operator.Do("DELETE", "/api/panel/org/o1/devices/A", ""), 403, refused)
+		want(t, "put it in with spaces around its id", operator.Do("POST", "/api/panel/org/o1/devices", `{"device_id":" A "}`), 403, refused)
+		want(t, "put it in under another member name", operator.Do("POST", "/api/panel/org/o1/devices", `{"DEVICE_ID":"A"}`), 400, `{"error":"device_id is required"}`)
+		want(t, "take it out with a space in front of its id", operator.Do("DELETE", "/api/panel/org/o1/devices/%20A", ""), 403, refused)
+		lookupFails = true
+		want(t, "put a device in that can't be looked up", operator.Do("POST", "/api/panel/org/o1/devices", `{"device_id":"A"}`), 500, `{"success":false,"error":"Server error"}`)
+		lookupFails = false
 		for _, call := range api.Calls() {
 			if strings.Contains(call, "/api/org/") {
 				t.Errorf("a refused change reached the API server: %s", call)
 			}
 		}
-		want(t, "put an open device in", operator.Do("POST", "/api/panel/org/o1/devices", `{"device_id":"B"}`), 201, `{"org_id":"o1"}`)
+		want(t, "put an open device in", operator.Do("POST", "/api/panel/org/o1/devices", `{"device_id":" B","DEVICE_ID":"A"}`), 201, `{"org_id":"o1"}`)
+		if calls := strings.Join(api.Calls(), "\n"); !strings.Contains(calls, `POST /api/org/o1/devices {"device_id":"B"}`) {
+			t.Errorf("the API server got another device than the one checked: %s", calls)
+		}
 		want(t, "put an unknown device in", operator.Do("POST", "/api/panel/org/o1/devices", `{"device_id":"Z"}`), 201, `{"org_id":"o1"}`)
 		if got := operator.Do("DELETE", "/api/panel/org/o1/devices/B", ""); got.Status != 204 {
 			t.Errorf("take an open device out: %d %s", got.Status, got.Body)
@@ -392,6 +404,7 @@ func TestPeerCredentialsFollowTheDeviceScope(t *testing.T) {
 			`{"credentials":[{"org_id":"o1","peer_id":"A","password_set":true},{"org_id":"o1","peer_id":"B","password_set":true}]}`)
 		want(t, "set a closed device's password", operator.Do("PUT", "/api/panel/org/o1/peer-credentials/A", `{"password":"x"}`), 403, refused)
 		want(t, "clear a closed device's password", operator.Do("DELETE", "/api/panel/org/o1/peer-credentials/A", ""), 403, refused)
+		want(t, "clear it with a space in front of its id", operator.Do("DELETE", "/api/panel/org/o1/peer-credentials/%20A", ""), 403, refused)
 		for _, call := range api.Calls() {
 			if strings.Contains(call, "/peer-credentials/") {
 				t.Errorf("a refused change reached the API server: %s", call)

@@ -1,6 +1,10 @@
 package kit
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+	"unicode"
+)
 
 // RequireDeviceInScope is requireDeviceInScope of the device routes: the
 // device scope check for every address below /api/devices/{id}. The device
@@ -16,6 +20,8 @@ import "net/http"
 //	server_admin                              goes on: they see every device
 //	no such device, a deleted one included    goes on: the route decides
 //	a device the account may not see          403 {"success":false,"error":"errors.forbidden"}
+//	an id with white space around it, for
+//	an account with a limited scope           403, as above
 //	the scope check failed                    500 {"success":false,"error":<errors.server_error>}
 //
 // The refusal's text is the key itself: the language files have no
@@ -28,16 +34,7 @@ func (d *Deps) RequireDeviceInScope(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if SeesEveryDevice(user.Role) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		device := d.Backend.GetDeviceByID(r.Context(), id, true)
-		if device == nil {
-			next.ServeHTTP(w, r)
-			return
-		}
-		allowed, err := d.DeviceGroups.UserCanAccessDevice(r.Context(), user, device)
+		allowed, err := d.MayReachDevice(r, id)
 		if err != nil {
 			d.Log.Error("Device scope guard error:", err.Error())
 			Fail(w, r, http.StatusInternalServerError, T(r, "errors.server_error", nil))
@@ -49,6 +46,37 @@ func (d *Deps) RequireDeviceInScope(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// MayReachDevice reports whether the account of the request may act on the
+// device with the id: every device without a limited scope, else one the
+// account may see, or an id no device has, for the route to decide. An id
+// with white space around it is no device id and is refused under a limited
+// scope. A lookup that fails is an error, not an unknown device.
+func (d *Deps) MayReachDevice(r *http.Request, id string) (bool, error) {
+	ctx, user := r.Context(), User(r)
+	if user != nil && SeesEveryDevice(user.Role) {
+		return true, nil
+	}
+	device, failed := d.Backend.FindDevice(ctx, id)
+	if device != nil && !spaceAround(id) {
+		return d.DeviceGroups.UserCanAccessDevice(ctx, user, device)
+	}
+	if failed == nil && !spaceAround(id) {
+		return true, nil
+	}
+	// Only an account that sees every device goes on without the answer
+	scope, err := d.DeviceGroups.DeviceScopeForUser(ctx, user, nil)
+	if err != nil || scope == nil {
+		return err == nil, err
+	}
+	return false, failed
+}
+
+// spaceAround reports white space at either end of an id, by the rules of
+// Go and of JavaScript.
+func spaceAround(id string) bool {
+	return strings.TrimFunc(id, func(r rune) bool { return unicode.IsSpace(r) || r == 0xFEFF }) != id
 }
 
 // SeesEveryDevice reports whether accounts of the role see every device,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/http"
 	"sort"
 	"strings"
 
@@ -253,6 +254,63 @@ func (b *Backend) GetDeviceByID(ctx context.Context, id string, includeDeleted b
 		}
 	}
 	return peer
+}
+
+// FindDevice is GetDeviceByID, deleted devices included, for a check that
+// must tell a device nobody has (nil without an error) from a lookup that
+// failed.
+func (b *Backend) FindDevice(ctx context.Context, id string) (*Object, error) {
+	read := func(path string) (any, error) {
+		data, e := b.api.data(ctx, http.MethodGet, path)
+		if e == nil {
+			return data, nil
+		}
+		if e.Status() == http.StatusNotFound {
+			return nil, nil
+		}
+		return nil, e
+	}
+	if strings.HasPrefix(id, "rt_") {
+		data, err := read("/remote-targets/" + seg(id))
+		if err != nil {
+			return nil, err
+		}
+		if data != nil {
+			return normaliseRemoteTarget(data), nil
+		}
+	}
+	data, err := read("/peers/" + seg(id))
+	if err != nil {
+		return nil, err
+	}
+	peer := normalisePeer(data, b.api.now())
+	if peer == nil {
+		if data, err = read("/peers?include_deleted=true"); err != nil {
+			return nil, err
+		}
+		if data == nil {
+			return nil, nil
+		}
+		list, e := listOf(data, "peers")
+		if e != nil {
+			return nil, e
+		}
+		for _, p := range normalisePeers(list, b.api.now()) {
+			if p != nil && p.Get("id") == id {
+				peer = p
+				break
+			}
+		}
+	}
+	if peer == nil {
+		return nil, nil
+	}
+	assignments, err := b.store.GetAllFolderAssignments(ctx)
+	if err != nil {
+		return nil, err
+	}
+	overlayFolder(peer, assignments)
+	return peer, nil
 }
 
 // DeleteDevice is Client.DeletePeer.
