@@ -149,6 +149,13 @@ func TestActivateKeepsToTheDeviceScope(t *testing.T) {
 		if got := rowsOf(t, db, "SELECT device_id || ':' || folder_id FROM device_folder_assignments ORDER BY device_id"); got != "agent-closed:1,agent-new:2" {
 			t.Errorf("folder assignments: %q", got)
 		}
+		// Access to the device alone doesn't open its folder
+		if _, err := db.Exec(context.Background(), "INSERT INTO user_peer_grants (user_id, peer_id) SELECT id, 'agent-closed' FROM users WHERE username = 'e2e_operator'"); err != nil {
+			t.Fatal(err)
+		}
+		if res := activate(`{"device_id":"agent-closed","display_name":"Desk","folder_id":2}`); res.Status != http.StatusForbidden || res.Body != noFolder {
+			t.Errorf("move out of a closed folder: %d %s", res.Status, res.Body)
+		}
 	})
 }
 

@@ -7,9 +7,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
+	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -251,25 +256,143 @@ func (s *mcpServer) answer(line []byte) {
 	s.enc.Encode(resp)
 }
 
+// shownValue is how many characters of one value a question to the person
+// shows; a longer one says that it is cut.
+const shownValue = 4000
+
+var (
+	plainWord = regexp.MustCompile(`^[A-Za-z0-9_.:@/-]+$`)
+	// secretField matches fields no flag describes whose value is a secret.
+	secretField = regexp.MustCompile(`(?i)(password|passphrase|secret|token|(api|private)[_-]?key)$|^pass$`)
+)
+
+// questionText is a value as JSON on one line, with every character that
+// doesn't show, or that changes how the text around it shows, escaped.
+func questionText(v any) string {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return "(a value that can't be shown)"
+	}
+	var b strings.Builder
+	n, total := 0, utf8.RuneCount(buf.Bytes())-1 // without the line break
+	for _, r := range strings.TrimSuffix(buf.String(), "\n") {
+		if n == shownValue {
+			fmt.Fprintf(&b, "... (cut: %d of %d characters shown)", n, total)
+			break
+		}
+		n++
+		if unicode.IsPrint(r) {
+			b.WriteRune(r)
+			continue
+		}
+		for _, u := range utf16.Encode([]rune{r}) {
+			fmt.Fprintf(&b, "\\u%04x", u)
+		}
+	}
+	return b.String()
+}
+
+// questionWord is a name or an argument in a question: as it is when it
+// can't be taken for the question's own text, else quoted.
+func questionWord(s string) string {
+	if plainWord.MatchString(s) {
+		return s
+	}
+	return questionText(s)
+}
+
+// holdsSecret reports whether a secret field's value has something to
+// hide: an empty one, a switch and a number (a length, a count) don't.
+func holdsSecret(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return x != ""
+	case []any, []string, map[string]any:
+		return true
+	}
+	return false
+}
+
+// hideSecrets is a value with those of secret fields in it replaced.
+func hideSecrets(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, item := range x {
+			if secretField.MatchString(k) && holdsSecret(item) {
+				out[k] = "(hidden)"
+			} else {
+				out[k] = hideSecrets(item)
+			}
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = hideSecrets(item)
+		}
+		return out
+	}
+	return v
+}
+
+// sentValues lists what a request sends beside its path, a line for each
+// value of the query and the body. A secret shows only that it is set.
+func sentValues(cmd *Command, req request) string {
+	secret := map[string]bool{}
+	for _, f := range cmd.Flags {
+		secret[f.Key()] = f.Secret
+	}
+	var b strings.Builder
+	line := func(key string, v any) {
+		hide, known := secret[key]
+		if !known {
+			hide = secretField.MatchString(key)
+		}
+		shown := "(hidden)"
+		if !hide || !holdsSecret(v) {
+			shown = questionText(hideSecrets(v))
+		}
+		b.WriteString("\n" + questionWord(key) + ": " + shown)
+	}
+	for _, key := range slices.Sorted(maps.Keys(req.query)) {
+		for _, v := range req.query[key] {
+			line(key, v)
+		}
+	}
+	body, _ := req.body.(map[string]any)
+	for _, key := range slices.Sorted(maps.Keys(body)) {
+		line(key, body[key])
+	}
+	return b.String()
+}
+
 // ask puts the question whether to run cmd to the person through the
 // client (elicitation/create) and waits for the answer: only an accepted
-// yes runs it. What the client sends meanwhile is handled afterwards. It
-// returns why nothing runs, "" for a yes.
-func (s *mcpServer) ask(cmd *Command, args map[string]any) string {
+// yes runs it. The question names the arguments and every value the
+// request sends. What the client sends meanwhile is handled afterwards.
+// It returns why nothing runs, "" for a yes.
+func (s *mcpServer) ask(cmd *Command, args []string, req request) string {
 	s.asked++
 	id := "elicit-" + strconv.Itoa(s.asked)
 	what := "neodesk " + cmd.Name
-	for _, a := range cmd.Args {
-		if v, ok := args[a.Name]; ok {
-			what += " " + visible(fmt.Sprint(v))
-		}
+	for _, a := range args {
+		what += " " + questionWord(a)
+	}
+	question := fmt.Sprintf("The agent wants to run %s, which %s.", what, asksFirstWhy(cmd))
+	if sent := sentValues(cmd, req); sent != "" {
+		question += " It sends:" + sent + "\n"
+	} else {
+		question += " "
 	}
 	s.enc.Encode(map[string]any{
 		"jsonrpc": "2.0",
 		"id":      id,
 		"method":  "elicitation/create",
 		"params": map[string]any{
-			"message": fmt.Sprintf("The agent wants to run %s, which %s. Run it?", what, asksFirstWhy(cmd)),
+			"message": question + "Run it?",
 			"requestedSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -567,12 +690,8 @@ func (s *mcpServer) run(cmd *Command, args map[string]any) map[string]any {
 		return toolResult("This "+asksFirstWhy(cmd)+", so it runs only after the person's yes, and this MCP client cannot ask the person (MCP elicitation): nothing was done."+
 			" The person can run it in the console or with the neodesk command line, or start neodesk mcp with --allow-agent-confirm.", true)
 	}
-	if cmd.AsksFirst() {
-		if s.asks {
-			if why := s.ask(cmd, args); why != "" {
-				return toolResult(why, true)
-			}
-		} else if confirmed, _ := args["confirm"].(bool); !confirmed {
+	if cmd.AsksFirst() && !s.asks {
+		if confirmed, _ := args["confirm"].(bool); !confirmed {
 			return toolResult("This "+asksFirstWhy(cmd)+". Ask the person first, then call again with confirm: true.", true)
 		}
 	}
@@ -624,6 +743,11 @@ func (s *mcpServer) run(cmd *Command, args map[string]any) map[string]any {
 	req, err := buildRequest(cmd, o, strings.NewReader(""))
 	if err != nil {
 		return toolResult(err.Error(), true)
+	}
+	if cmd.AsksFirst() && s.asks {
+		if why := s.ask(cmd, o.positional, req); why != "" {
+			return toolResult(why, true)
+		}
 	}
 	failed, err := s.conn.mergeCurrent(context.Background(), cmd, &req)
 	if err != nil {

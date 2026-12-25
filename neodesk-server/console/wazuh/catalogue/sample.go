@@ -132,12 +132,12 @@ func Sample(r Row) []byte {
 func signInSample(action string) map[string]any {
 	s := map[string]any{"method": "password", "channel": "console"}
 	switch {
-	case strings.HasPrefix(action, "api_login"):
+	case strings.HasPrefix(action, "api_login"), action == "api_tfa_failed":
 		s["channel"] = "client"
 	case action == "operator_login":
 		s["channel"] = "operator"
 	}
-	if strings.HasPrefix(action, "totp_") {
+	if strings.HasPrefix(action, "totp_") || action == "api_tfa_failed" {
 		s["second_factor"] = "totp"
 	}
 	return s

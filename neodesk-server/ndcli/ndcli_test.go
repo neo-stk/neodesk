@@ -3,6 +3,7 @@ package ndcli
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -69,6 +70,35 @@ func runCLI(t *testing.T, env map[string]string, stdin string, args ...string) (
 	}
 	code = Main(args, e)
 	return code, out.String(), errOut.String()
+}
+
+// An agent asks before it changes who may sign in or reach what: every
+// settings route of a sign-in method and the lists of who has access.
+func TestChangingAccessAsksFirst(t *testing.T) {
+	tab, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for _, route := range []string{"settings/ldap", "settings/oidc", "settings/saml", "settings/passkeys",
+		"settings/password-signin", "settings/inactive-accounts", "settings/impersonation", "settings/console-allow-from",
+		"address-books/{guid}/members", "devices/{id}/access-policy"} {
+		want["/api/"+route] = false
+	}
+	for _, c := range tab.Commands {
+		if _, listed := want[c.Path()]; !listed || c.ReadOnly() {
+			continue
+		}
+		want[c.Path()] = true
+		if !c.AsksFirst() {
+			t.Errorf("%s (%s) runs without a question", c.Name, c.Route)
+		}
+	}
+	for path, found := range want {
+		if !found {
+			t.Errorf("no command writes %s", path)
+		}
+	}
 }
 
 func TestTheTableIsValidAndCoversItsGroups(t *testing.T) {
@@ -328,6 +358,40 @@ func TestLoginChecksTheTokenAndSavesIt(t *testing.T) {
 		t.Errorf("logout: %d", code)
 	}
 	if saved, _ := loadConfig(cfg); saved.Token != "" || saved.URL != f.srv.URL {
+		t.Errorf("after logout %+v", saved)
+	}
+}
+
+// logout --revoke ends the token that is saved, at the console it was
+// saved for, also when the environment names another.
+func TestLogoutRevokesTheSavedToken(t *testing.T) {
+	f, other := newFake(t), newFake(t)
+	f.answer = func(r *http.Request) (int, string) {
+		if r.Header.Get("Authorization") != "Bearer "+testToken {
+			return 401, `{"success":false,"error":"The API token is not valid","code":"token_invalid"}`
+		}
+		return 200, `{"success":true,"data":{"api_token":{"id":"abcdefghijkm","name":"ci"}}}`
+	}
+	cfg := filepath.Join(t.TempDir(), "config.json")
+	tls := httptest.NewUnstartedServer(nil)
+	tls.StartTLS()
+	tls.Close()
+	ca := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: tls.Certificate().Raw}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveConfig(cfg, &Config{URL: f.srv.URL, Token: testToken, CACert: ca}); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"NEODESK_CONFIG": cfg, "NEODESK_URL": other.srv.URL, "NEODESK_CA_CERT": filepath.Join(t.TempDir(), "other.pem"), "NEODESK_TOKEN": "ndt_otherotherot_" + strings.Repeat("A", 40)}
+	code, _, stderr := runCLI(t, env, "", "logout", "--revoke")
+	if code != 0 || len(other.reqs) != 0 {
+		t.Fatalf("logout --revoke: %d %s, %d requests to the other console", code, stderr, len(other.reqs))
+	}
+	if last := f.reqs[len(f.reqs)-1]; last.Method != "DELETE" || last.URL.Path != "/api/panel/api-tokens/abcdefghijkm" {
+		t.Errorf("last request %s %s", last.Method, last.URL.Path)
+	}
+	if saved, _ := loadConfig(cfg); saved == nil || saved.Token != "" {
 		t.Errorf("after logout %+v", saved)
 	}
 }

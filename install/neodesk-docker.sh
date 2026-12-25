@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.3.3-dev.21 (Docker)
+#   NeoDesk Console Manager v4.3.3-dev.22 (Docker)
 #
 #   Installs, updates and removes NeoDesk on Docker: one container that
 #   runs the published image ghcr.io/neo-stk/neodesk (signal,
@@ -20,7 +20,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="4.3.3-dev.21"
+VERSION="4.3.3-dev.22"
 # Where people ask for help: the NeoDesk Discord
 NEODESK_HELP_URL="https://discord.gg/nwERSawufr"
 # The console's host port when .env names none: 3375 since 3.6.0-rc.5
@@ -1869,8 +1869,8 @@ new_secret() {
     fi
 }
 
-# postgres_url PASSWORD: the server's address of the postgres service
-postgres_url() { printf 'postgres://neodesk:%s@postgres:5432/neodesk?sslmode=disable\n' "$1"; }
+# postgres_url [PASSWORD]: the server's address of the postgres service
+postgres_url() { printf 'postgres://neodesk%s@postgres:5432/neodesk?sslmode=disable\n' "${1:+:$1}"; }
 
 # use_database ADDRESS: the server's database in .env, DATABASE_URL alone
 # (the type follows from the address); the DB_TYPE of an older .env goes
@@ -2500,10 +2500,10 @@ do_postgres() {
     step "Moving the data (the server's sqlite2pg)"
     uid=$(env_get PUID)
     gid=$(env_get PGID)
-    # The address reaches the tool through the container's environment,
-    # not its arguments on this machine
-    if ! out=$(DATABASE_URL="$(postgres_url "$pass")" compose run --rm --no-deps -T --user "${uid:-10001}:${gid:-10001}" \
-        --entrypoint sh neodesk -c "exec $MIGRATE_TOOL -mode sqlite2pg -src \"\$DB_PATH\" -dst \"\$DATABASE_URL\"" 2>&1); then
+    # The password reaches the tool through the container's environment,
+    # beside the address, not in any command's arguments
+    if ! out=$(DATABASE_URL="$(postgres_url)" PGPASSWORD="$pass" compose run --rm --no-deps -T --user "${uid:-10001}:${gid:-10001}" \
+        -e PGPASSWORD --entrypoint sh neodesk -c "exec $MIGRATE_TOOL -mode sqlite2pg -src \"\$DB_PATH\" -dst \"\$DATABASE_URL\"" 2>&1); then
         printf '%s\n' "$out" >&2
         back_to_sqlite "The move failed (output above); the install stays on SQLite and nothing of it changed." \
             "Run it again after the cause is fixed: $(manager_cmd) postgres --overwrite-postgres"

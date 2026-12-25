@@ -165,9 +165,9 @@ func (c *Command) Path() string { _, p, _ := strings.Cut(c.Route, " "); return p
 func (c *Command) ReadOnly() bool { return c.Method() == "GET" }
 
 // changesAccess matches the routes whose writes change who may do what:
-// accounts, roles, panel access, organization and tenant members, the
-// sign-in settings and guest links.
-var changesAccess = regexp.MustCompile(`^/api/(users|panel/(user-groups|access|role-permissions|roles)|panel/org/[^/]+/(users|members|invite|invitations)|tenants/[^/]+/users|settings/(ldap|oidc|two-factor|console-sessions|device-scope|client-sessions|enrollment)|guest/access-links)(/|$)`)
+// accounts, roles, panel access, organization, tenant and address book
+// members, the sign-in settings, a device's access policy and guest links.
+var changesAccess = regexp.MustCompile(`^/api/(users|panel/(user-groups|access|role-permissions|roles)|panel/org/[^/]+/(users|members|invite|invitations)|tenants/[^/]+/users|settings/(ldap|oidc|saml|two-factor|passkeys|password-signin|inactive-accounts|impersonation|console-allow-from|console-sessions|device-scope|client-sessions|enrollment)|guest/access-links|address-books/[^/]+/members|devices/[^/]+/access-policy)(/|$)`)
 
 // AsksFirst reports whether an AI agent needs the person's yes before
 // the command runs (confirm: true in MCP): it deletes or ends something,

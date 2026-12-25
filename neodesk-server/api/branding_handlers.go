@@ -1718,6 +1718,16 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The tags of the approval, else the ones the device enrolled with
+	tags := normalizeEnrollmentTags(pending.Tags)
+	operatorTags := normalizeEnrollmentTags(req.Tags)
+	if operatorTags != "" {
+		tags = operatorTags
+	}
+	if tags != "" && !s.retagOpen(w, r, pending.DeviceID, tags) {
+		return
+	}
+
 	// Create the peer. A request without a device type only the signal
 	// server queued: a stock RustDesk client, which sends no enrollment of
 	// its own (a NeoDesk client names its type).
@@ -1759,9 +1769,7 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 
 	// Preserve enrollment-provided tags unless the approving operator supplied
 	// an explicit replacement.
-	tags := normalizeEnrollmentTags(pending.Tags)
-	if operatorTags := normalizeEnrollmentTags(req.Tags); operatorTags != "" {
-		tags = operatorTags
+	if operatorTags != "" {
 		s.db.UpdatePeerFields(deviceID, map[string]string{"tags": tags})
 	}
 

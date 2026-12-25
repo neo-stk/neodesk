@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -53,5 +54,33 @@ func TestBuildRustDeskPeerManualGroupNames(t *testing.T) {
 	}
 	if got["P2"] != "Servers" || got["P3"] != "Servers" {
 		t.Fatalf("unexpected manual map: %#v", got)
+	}
+}
+
+// foldersStore is a panel store with one folder, whose access list can be
+// read reads times only.
+type foldersStore struct {
+	mockPanelACLStore
+	reads int
+}
+
+func (f *foldersStore) ListFolders() ([]db.PanelFolder, error) {
+	return []db.PanelFolder{{ID: 1, Name: "Boss"}}, nil
+}
+
+func (f *foldersStore) FolderGroupAccess(int64) ([]string, []string, error) {
+	if f.reads--; f.reads < 0 {
+		return nil, nil, errors.New("database is locked")
+	}
+	return []string{"boss"}, nil, nil
+}
+
+// A folder whose access list can't be read is left out of the groups of a
+// RustDesk client, as one that is closed to the account.
+func TestFolderWithoutItsAccessListIsLeftOut(t *testing.T) {
+	srv := &Server{panelStore: &foldersStore{reads: 1}} // the devices' scope reads it, the list can't
+	user := &db.User{ID: 7, Username: "operator1", Role: auth.RoleOperator}
+	if groups := srv.buildRustDeskDeviceGroupsFromContext(user, user.Role, map[string]*db.Peer{}, map[string]int64{}); len(groups) != 0 {
+		t.Errorf("groups: %+v, want none", groups)
 	}
 }

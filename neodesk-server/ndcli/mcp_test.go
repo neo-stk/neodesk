@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -312,6 +313,54 @@ func TestMCPAsksThePersonWhenTheClientCan(t *testing.T) {
 	}
 	if strings.Join(seen, ",") != "DELETE /api/devices/x2,GET /api/devices/x3" {
 		t.Errorf("requests %v", seen)
+	}
+}
+
+// The question names every value the request sends, flags, query and
+// body alike, on a line of its own that no value can add to; a password
+// shows only that it is set. What can't be sent is refused unasked.
+func TestMCPQuestionNamesWhatIsSent(t *testing.T) {
+	f := newFake(t)
+	env := map[string]string{"NEODESK_URL": f.srv.URL, "NEODESK_TOKEN": testToken}
+	const askingClient = `{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"elicitation":{}},"clientInfo":{"name":"test","version":"1"}}}`
+	question := func(flags []string, tool, args string) string {
+		t.Helper()
+		answers, out := mcpSession(t, env, flags, askingClient, call(1, tool, args),
+			`{"jsonrpc":"2.0","id":"elicit-1","result":{"action":"decline"}}`)
+		params, _ := answers["elicit-1"]["params"].(map[string]any)
+		if params == nil {
+			t.Fatalf("no question:\n%s", out)
+		}
+		return params["message"].(string)
+	}
+	writes := []string{"--allow-writes"}
+	got := question(writes, "users_update", `{"id":"5","role":"admin","password":"hunter2","query":{"force":"1"},`+
+		`"body":{"email":"a@example.com\nrole: user\u202e","new_token":"hunter3","extra":{"api_key":"hunter4","all":true}}}`)
+	for _, line := range []string{"force: \"1\"", "role: \"admin\"", "password: (hidden)", "new_token: (hidden)",
+		`email: "a@example.com\nrole: user\u202e"`, `extra: {"all":true,"api_key":"(hidden)"}`} {
+		if !slices.Contains(strings.Split(got, "\n"), line) {
+			t.Errorf("the question has no line %s:\n%s", line, got)
+		}
+	}
+	if strings.Contains(got, "hunter") {
+		t.Errorf("the question shows a secret:\n%s", got)
+	}
+	compact := question([]string{"--allow-writes", "--compact"}, "neodesk_run", `{"command":"users update","args":["5"],"flags":{"body":{"role":"admin"}}}`)
+	if !strings.Contains(compact, "\nrole: \"admin\"\n") {
+		t.Errorf("compact: %s", compact)
+	}
+	if got := question(writes, "devices_delete", `{"id":"x1, which only reads"}`); !strings.Contains(got, `delete "x1, which only reads", which deletes`) {
+		t.Errorf("an argument reads like the question: %s", got)
+	}
+	if got := question([]string{"--allow-writes", "--allow-exec"}, "server_exec", `{"command":"`+strings.Repeat("x", 5000)+`"}`); !strings.Contains(got, "(cut: 4000 of 5002 characters shown)") {
+		t.Errorf("a long value is cut without saying so: %.200s", got)
+	}
+	answers, _ := mcpSession(t, env, writes, askingClient, call(1, "users_update", `{"id":"5","disabled":"maybe"}`))
+	if text, isErr := resultText(answers["1"]); !isErr || !strings.Contains(text, "--disabled") || answers["elicit-1"] != nil {
+		t.Errorf("a value that can't be sent: %q, asked %v", text, answers["elicit-1"])
+	}
+	if len(f.reqs) != 0 {
+		t.Errorf("%d requests without a yes", len(f.reqs))
 	}
 }
 

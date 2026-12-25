@@ -96,7 +96,7 @@ docker() {
                 start) touch "$TEST_DIR/running" ;;
                 config) [ "${3:-}" = --hash ] && printf 'neodesk newhash\n' ;;
                 run)
-                    printf '%s\n' "${DATABASE_URL:-}" > "$TEST_DIR/run-env"
+                    printf '%s %s\n' "${DATABASE_URL:-}" "${PGPASSWORD:-}" > "$TEST_DIR/run-env"
                     if [ -f "$TEST_DIR/move-fails" ]; then printf 'ERROR: the move broke\n' >&2; return 1; fi
                     printf 'Migration complete: 12 rows in 30 tables moved to PostgreSQL\n' ;;
             esac
@@ -797,8 +797,8 @@ test_help_lists_every_option() (
 
 # L43: the switch to PostgreSQL stops NeoDesk, backs the volumes up,
 # starts the postgres service, moves the data with the server's sqlite2pg
-# and starts NeoDesk on PostgreSQL. The database address reaches the
-# tool through the environment, never the command line.
+# and starts NeoDesk on PostgreSQL. The database's password reaches the
+# tool through the environment, never a command line.
 test_postgres_switch_moves_the_data() (
     load
     mgr 'COMMAND=install; do_install' > /dev/null 2>&1 || fail "the install failed"
@@ -816,9 +816,11 @@ test_postgres_switch_moves_the_data() (
         || fail "DATABASE_URL after the switch: $(env_get DATABASE_URL)"
     [ "$(env_get COMPOSE_PROFILES)" = guacd,postgres ] || fail "COMPOSE_PROFILES after the switch: $(env_get COMPOSE_PROFILES)"
     # L446: the SQLite file where the image keeps it (DB_PATH)
-    grep -qF 'compose run --rm --no-deps -T --user 10001:10001 --entrypoint sh neodesk -c exec /usr/local/bin/neodesk-server migrate -mode sqlite2pg -src "$DB_PATH"' "$CALLS" \
+    grep -qF 'compose run --rm --no-deps -T --user 10001:10001 -e PGPASSWORD --entrypoint sh neodesk -c exec /usr/local/bin/neodesk-server migrate -mode sqlite2pg -src "$DB_PATH"' "$CALLS" \
         || fail "the data was not moved with sqlite2pg: $(cat "$CALLS")"
-    [ "$(cat "$TEST_DIR/run-env")" = "$(env_get DATABASE_URL)" ] || fail "the tool did not get the address in its environment"
+    # The address is an argument of the tool; the password goes in beside it
+    [ "$(cat "$TEST_DIR/run-env")" = "postgres://neodesk@postgres:5432/neodesk?sslmode=disable $pass" ] \
+        || fail "the tool did not get the address and the password apart from each other in its environment"
     if grep -qF "$pass" "$CALLS"; then fail "the PostgreSQL password is on a command line"; fi
     if printf '%s' "$out" | grep -qF "$pass"; then fail "the PostgreSQL password was printed"; fi
     stop_line=$(grep -n 'compose stop -t 30 neodesk' "$CALLS" | head -n 1 | cut -d: -f1)

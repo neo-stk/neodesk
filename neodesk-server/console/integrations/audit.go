@@ -53,6 +53,7 @@ var signInTypes = map[string]Type{
 	"login_second_factor":             SignInSecondFactorRequired,
 	"api_login_tfa_required":          SignInSecondFactorRequired,
 	"totp_failed":                     SignInSecondFactorFailed,
+	"api_tfa_failed":                  SignInSecondFactorFailed,
 	"totp_unavailable":                SignInSecondFactorFailed,
 }
 
@@ -87,7 +88,7 @@ func signInOf(action, details, provider string) SignIn {
 	d := strings.ToLower(details)
 	s := SignIn{Channel: "console", Method: "password"}
 	switch {
-	case strings.HasPrefix(action, "api_login"):
+	case strings.HasPrefix(action, "api_login"), action == "api_tfa_failed":
 		s.Channel = "client"
 	case action == "operator_login":
 		s.Channel = "operator"
@@ -123,7 +124,7 @@ func signInOf(action, details, provider string) SignIn {
 			}
 		}
 	}
-	if s.SecondFactor == "" && (action == "totp_failed" || action == "totp_unavailable") {
+	if s.SecondFactor == "" && (action == "totp_failed" || action == "api_tfa_failed" || action == "totp_unavailable") {
 		s.SecondFactor = "totp"
 	}
 	return s

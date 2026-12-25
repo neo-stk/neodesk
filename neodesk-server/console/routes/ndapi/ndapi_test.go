@@ -515,6 +515,9 @@ func TestOperatorLoginNamesTheClientsAddressToTheAPIServer(t *testing.T) {
 	api := http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/auth/login" {
 			ip, _ := apiserver.SignInAddress(r.Context())
+			if apiserver.SignInRecorded(r.Context()) {
+				t.Error("the operator sign-in writes no failure, but says it does")
+			}
 			mu.Lock()
 			addrs = append(addrs, ip)
 			mu.Unlock()

@@ -40,9 +40,11 @@ const (
 )
 
 // apiCall is one request the fake signal server got. Addr is the address
-// of the sign-in it was asked for, "" when the call names none.
+// of the sign-in it was asked for, "" when the call names none. Recorded
+// says that the console writes a failure to its audit log.
 type apiCall struct {
 	Method, Path, Query, Body, Addr string
+	Recorded                        bool
 }
 
 // fakeAPI stands in for the signal server's API. A test sets the answer
@@ -57,7 +59,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(r.Body)
 	f.mu.Lock()
 	addr, _ := api.SignInAddress(r.Context())
-	f.calls = append(f.calls, apiCall{r.Method, r.URL.Path, r.URL.RawQuery, string(raw), addr})
+	f.calls = append(f.calls, apiCall{r.Method, r.URL.Path, r.URL.RawQuery, string(raw), addr, api.SignInRecorded(r.Context())})
 	answer := f.answers[r.Method+" "+r.URL.Path]
 	f.mu.Unlock()
 	if answer == nil {

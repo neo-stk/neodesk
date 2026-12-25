@@ -9,7 +9,9 @@
     "heartbeat_seconds": 15
   },
   "http": {
+    "webhook_host": "127.0.0.1",
     "webhook_port": 8090,
+    "webhook_secret": "",
     "webhook_path": "/webhook",
     "poll_interval_seconds": 10
   },

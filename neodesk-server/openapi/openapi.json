@@ -7487,7 +7487,7 @@
    "post": {
     "operationId": "pairingActivate",
     "summary": "Approve a waiting NeoDesk Companion under a name",
-    "description": "A Companion that waits for approval is approved under the name; a device the server knows already gets the name. With folder_id the device goes into that folder, which must be open to the account. A known device must be one the account sees. A refusal of the server API is answered with 502 and its answer.",
+    "description": "A Companion that waits for approval is approved under the name; a device the server knows already gets the name. With folder_id the device goes into that folder, which must be open to the account, as must the one the device is in now. A known device must be one the account sees. A refusal of the server API is answered with 502 and its answer.",
     "tags": [
      "pairing"
     ],
@@ -10532,6 +10532,13 @@
             "type": "string"
            },
            "description": "The linked devices deleted with it"
+          },
+          "cascade_failed": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Only when set: the linked devices that could not be deleted, or not blocked with revoke"
           }
          },
          "required": [
@@ -14618,6 +14625,16 @@
         }
        }
       }
+     },
+     "500": {
+      "description": "The server could not withdraw it, and it is still open",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "security": [
@@ -15427,7 +15444,7 @@
    "put": {
     "operationId": "devicesTagsSet",
     "summary": "Replace a device's tags",
-    "description": "Tags are trimmed, empty ones dropped, and each cut to 50 characters.",
+    "description": "Tags are trimmed, empty ones dropped, and each cut to 50 characters. Tags with which a device leaves a tag group closed to the account answer 403.",
     "tags": [
      "devices"
     ],
@@ -17284,7 +17301,7 @@
    "post": {
     "operationId": "foldersAddDevices",
     "summary": "Put devices into a folder (folder 0 takes them out of theirs)",
-    "description": "Every device must exist and be one the account may see, or none is moved.",
+    "description": "Every device must exist and be one the account may see, and the folder it is in now must be open to the account, or none is moved.",
     "tags": [
      "folders"
     ],
@@ -41781,7 +41798,7 @@
         "properties": {
          "key": {
           "type": "string",
-          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min"
+          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min, and no key that starts with policy_"
          },
          "value": {
           "type": "string"
@@ -41806,7 +41823,7 @@
       }
      },
      "400": {
-      "description": "No key, a retired key, or an id a path can't take",
+      "description": "No key, a retired key, the key of a policy, or an id a path can't take",
       "content": {
        "application/json": {
         "schema": {
@@ -62014,7 +62031,7 @@
    "put": {
     "operationId": "settingsLdapSet",
     "summary": "Set the LDAP sign-in settings (give them as --data JSON)",
-    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked bind password keeps the stored one; an empty one clears it. Switched on, the settings must be usable for a sign-in. Logs the change in the audit log.",
+    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked bind password keeps the stored one; an empty one clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Switched on, the settings must be usable for a sign-in. Logs the change in the audit log.",
     "tags": [
      "settings"
     ],
@@ -62176,7 +62193,7 @@
    "post": {
     "operationId": "settingsLdapTest",
     "summary": "Test the LDAP settings",
-    "description": "The server API connects and binds with the settings of the body; a masked or empty password stands for the stored one. A failed test answers 200 with success false.",
+    "description": "The server API connects and binds with the settings of the body; a masked or empty password stands for the stored one, but only for the stored host, port and bind_dn. With the mask, others are refused with the field bind_password. A failed test answers 200 with success false.",
     "tags": [
      "settings"
     ],
@@ -62922,7 +62939,7 @@
    "put": {
     "operationId": "settingsOidcSet",
     "summary": "Set the single sign-on (OIDC) settings (give them as --data JSON)",
-    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked client_secret keeps the stored one; an empty one clears it. Switched on, it needs a redirect_url with the path of the callback, and settings a sign-in can use. Logs the change in the audit log.",
+    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked client_secret keeps the stored one; an empty one clears it. Another issuer_url or token_url needs the secret again: 400 with the field client_secret. Switched on, it needs a redirect_url with the path of the callback, and settings a sign-in can use. Logs the change in the audit log.",
     "tags": [
      "settings"
     ],
@@ -70065,7 +70082,7 @@
    "post": {
     "operationId": "tagsDelete",
     "summary": "Remove a tag from every device the account may see",
-    "description": "The tag groups the account may see that select by the tag lose their filter.",
+    "description": "The tag groups the account may see that select by the tag lose their filter. A device that would leave a tag group closed to the account keeps its tags and is listed in failed_devices.",
     "tags": [
      "tags"
     ],
@@ -70162,7 +70179,7 @@
    "post": {
     "operationId": "tagsRename",
     "summary": "Rename a tag on every device the account may see",
-    "description": "The tag groups the account may see that select by the tag get the new name too.",
+    "description": "The tag groups the account may see that select by the tag get the new name too. A device that would leave a tag group closed to the account keeps its tags and is listed in failed_devices.",
     "tags": [
      "tags"
     ],
@@ -81051,6 +81068,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -81066,7 +81093,7 @@
    "put": {
     "operationId": "serverPutAuthLdapConfig",
     "summary": "Save the LDAP settings",
-    "description": "The body replaces the settings. Without bind_password, or with the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022, the stored password stays; \"\" clears it. Without allow_signup it stays as it is. Settings that are on are checked first: a broken filter or role map line is refused with its field.",
+    "description": "The body replaces the settings. Without bind_password, or with the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022, the stored password stays; \"\" clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Without allow_signup it stays as it is. Settings that are on are checked first: a broken filter or role map line is refused with its field.",
     "tags": [
      "server single sign-on"
     ],
@@ -81194,6 +81221,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read or the new ones not be stored; nothing changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -81230,7 +81267,7 @@
    "post": {
     "operationId": "serverPostAuthLdapTest",
     "summary": "Test LDAP settings against the directory without saving them",
-    "description": "The body is the settings to test. Without a password, or with the mask, the stored one is used, but only for the stored host and bind DN. A failed test answers 200 with success false.",
+    "description": "The body is the settings to test. Without a password, or with the mask, the stored one is used, but only for the stored host, port and bind DN; with the mask, others are refused with the field bind_password. A failed test answers 200 with success false.",
     "tags": [
      "server single sign-on"
     ],
@@ -81903,6 +81940,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -81918,7 +81965,7 @@
    "put": {
     "operationId": "serverPutAuthOidcConfig",
     "summary": "Save the single sign-on (OpenID Connect) settings",
-    "description": "The body replaces the settings: a field left out is cleared, the client secret too unless the body has the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022. An issuer that is no address or that the server may not reach, missing endpoints without auto_discovery and unknown roles are refused with their field.",
+    "description": "The body replaces the settings: a field left out is cleared, the client secret too unless the body has the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022. An issuer that is no address or that the server may not reach, missing endpoints without auto_discovery and unknown roles are refused with their field. Another issuer_url or token_url needs the secret again: 400 with the field client_secret.",
     "tags": [
      "server single sign-on"
     ],
@@ -82044,6 +82091,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read or the new ones not be stored; nothing changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -87027,7 +87084,7 @@
    "put": {
     "operationId": "serverPutConfigKey",
     "summary": "Store one server setting by its key",
-    "description": "Writes the value to the server_config table as it is, with no check of the key's meaning, and logs the change in the audit log. Keys that hold a secret answer 403. A setting takes effect only where the server reads it again.",
+    "description": "Writes the value to the server_config table as it is, with no check of the key's meaning, and logs the change in the audit log. Keys that hold a secret answer 403. The ldap. and oidc. settings answer 400: /auth/ldap/config and /auth/oidc/config store them. A setting takes effect only where the server reads it again.",
     "tags": [
      "server settings"
     ],
@@ -99059,7 +99116,7 @@
    "put": {
     "operationId": "serverPutOrgIdSettings",
     "summary": "Store one setting of an organization",
-    "description": "Nothing checks the key against a list, nor that the organization exists. Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\").",
+    "description": "Nothing checks the key against a list, nor that the organization exists. The policies have their own route. Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\").",
     "tags": [
      "server organizations"
     ],
@@ -99083,7 +99140,7 @@
         "properties": {
          "key": {
           "type": "string",
-          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min"
+          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min, and no key that starts with policy_"
          },
          "value": {
           "type": "string"
@@ -99108,7 +99165,7 @@
       }
      },
      "400": {
-      "description": "No key, or a retired key (\"this setting is no longer stored\")",
+      "description": "No key, a retired key (\"this setting is no longer stored\"), or the key of a policy",
       "content": {
        "application/json": {
         "schema": {
@@ -100823,7 +100880,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The device is not in your scope, or the folder is not open to you",
+      "description": "The device is not in your scope, or the folder or the one the device is in now is not open to you",
       "content": {
        "application/json": {
         "schema": {
@@ -102134,6 +102191,13 @@
             "type": "string"
            },
            "description": "Only when set: the linked devices deleted with it"
+          },
+          "cascade_failed": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Only when set: the linked devices that could not be deleted, or not blocked with revoke"
           }
          },
          "required": [
@@ -102227,7 +102291,7 @@
    "patch": {
     "operationId": "serverPatchPeersId",
     "summary": "Change a device's note, user, tags, display name or link",
-    "description": "Give only what changes. An account limited to an organization or to device groups gets 403 for a device outside them.",
+    "description": "Give only what changes. An account limited to an organization or to device groups gets 403 for a device outside them. Tags with which a device leaves a tag group closed to the account answer 403.",
     "tags": [
      "server devices"
     ],
@@ -103837,6 +103901,16 @@
         }
        }
       }
+     },
+     "500": {
+      "description": "The server could not withdraw it, and it is still open",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "device.view, and device.respond or device.isolate for the action",
@@ -105191,7 +105265,7 @@
    "put": {
     "operationId": "serverPutPeersIdTags",
     "summary": "Replace a device's tags",
-    "description": "An account limited to an organization or to device groups gets 403 for a device outside them.",
+    "description": "An account limited to an organization or to device groups gets 403 for a device outside them. Tags with which a device leaves a tag group closed to the account answer 403.",
     "tags": [
      "server devices"
     ],
@@ -112756,7 +112830,7 @@
    "post": {
     "operationId": "deviceFieldsBulk",
     "summary": "Set or clear one field on many devices",
-    "description": "Every device must be one the account sees. Devices outside the field's organization are skipped and listed. One audit entry per changed value.",
+    "description": "Every device must be one the account sees. Devices outside the field's organization are skipped and listed. One audit entry per changed value. Values with which a device leaves a field group closed to the account answer 403.",
     "tags": [
      "device-fields"
     ],
@@ -115247,7 +115321,7 @@
    "put": {
     "operationId": "deviceFieldsSetOnDevice",
     "summary": "Set or clear a device's field values",
-    "description": "Every value is checked first; one that doesn't fit changes nothing. A required field can't be cleared. One audit entry per changed value (a restricted field's without the values).",
+    "description": "Every value is checked first; one that doesn't fit changes nothing. A required field can't be cleared. One audit entry per changed value (a restricted field's without the values). Values with which a device leaves a field group closed to the account answer 403.",
     "tags": [
      "device-fields"
     ],
@@ -116368,7 +116442,7 @@
    "post": {
     "operationId": "deviceFieldsImport",
     "summary": "Import device field values from a CSV file; try it with dry_run first",
-    "description": "The file: id (or device_id), then one column per field key; a comma, a semicolon or a tab between cells; at most 2 MB and 10,000 lines. An empty cell leaves the value as it is, a cell with just - clears it, a choice field's several values are separated by ;. A dry run changes nothing and answers the plan. The import works the plan out again and sets what it lists, in one transaction: it refuses columns that are no field the account sees (device_field_unknown_field, the same for a field it may not see), lines with problems unless skip_bad_rows=true, and a plan_id that doesn't match (409 device_field_import_changed). One audit entry per changed value (a restricted field's without the values).",
+    "description": "The file: id (or device_id), then one column per field key; a comma, a semicolon or a tab between cells; at most 2 MB and 10,000 lines. An empty cell leaves the value as it is, a cell with just - clears it, a choice field's several values are separated by ;. A dry run changes nothing and answers the plan. The import works the plan out again and sets what it lists, in one transaction: it refuses columns that are no field the account sees (device_field_unknown_field, the same for a field it may not see), lines with problems unless skip_bad_rows=true, and a plan_id that doesn't match (409 device_field_import_changed). One audit entry per changed value (a restricted field's without the values). Values with which a device leaves a field group closed to the account answer 403.",
     "tags": [
      "device-fields"
     ],
@@ -119112,23 +119186,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119186,8 +119267,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",
@@ -119348,23 +119427,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119422,8 +119508,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",
@@ -119762,23 +119846,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119836,8 +119927,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",
@@ -119900,23 +119989,30 @@
     "properties": {
      "audit": {
       "type": "object",
-      "description": "The sealed audit entry.",
+      "description": "The sealed audit entry, or an entry of the server's own events, which has no place in the audit chain.",
       "properties": {
        "id": {
         "type": "integer",
         "description": "Id of the entry."
        },
+       "log": {
+        "type": "string",
+        "description": "server_events for an entry of the server's own events; left out for the audit log's.",
+        "enum": [
+         "server_events"
+        ]
+       },
        "seq": {
         "type": "integer",
-        "description": "Its number in the audit chain."
+        "description": "Its number in the audit chain; left out for an entry of the server's own events."
        },
        "hash": {
         "type": "string",
-        "description": "Hash of the entry in the chain, hex."
+        "description": "Hash of the entry in the chain, hex; left out for an entry of the server's own events."
        },
        "prev_hash": {
         "type": "string",
-        "description": "Hash of the entry before it, hex."
+        "description": "Hash of the entry before it, hex; empty for an entry of the server's own events."
        },
        "action": {
         "type": "string",
@@ -119974,8 +120070,6 @@
       },
       "required": [
        "id",
-       "seq",
-       "hash",
        "prev_hash",
        "action",
        "details",

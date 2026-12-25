@@ -20,6 +20,13 @@ func WithClientAddress(ctx context.Context, ip string) context.Context {
 	return api.WithSignInAddress(ctx, ip)
 }
 
+// WithOwnAudit returns ctx for a sign-in whose failure the caller writes to
+// the audit log. The API server, when Authenticate asks it, marks its own
+// record of the failure, so the sign-in counts once.
+func WithOwnAudit(ctx context.Context) context.Context {
+	return api.WithSignInRecorded(ctx)
+}
+
 // The providers an account can belong to.
 const (
 	providerLocal = "local"
