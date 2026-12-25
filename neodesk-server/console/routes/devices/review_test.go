@@ -464,7 +464,7 @@ func TestDeleteAndBanRevokeTheDeviceTokens(t *testing.T) {
 		w, api := world(t, db, nil, nil)
 		ctx := context.Background()
 		authn := w.Server.Deps().Authn
-		devices := []string{"dev-ban", "dev-soft", "dev-hard", "dev-linked", "dev-bulk1", "dev-bulk2", "dev-keep"}
+		devices := []string{"dev-ban", "dev-soft", "dev-hard", "dev-linked", "dev-bulk1", "dev-bulk2", "dev-revoke", "dev-blocked", "dev-keep", "dev-stays"}
 		tokens := map[string]string{}
 		for _, id := range devices {
 			api.On("GET /api/peers/"+id, 200, `{"id":"`+id+`","hostname":"h"}`)
@@ -483,6 +483,9 @@ func TestDeleteAndBanRevokeTheDeviceTokens(t *testing.T) {
 		api.On("POST /api/peers/dev-keep/ban", 500, `{"error":"ban failed"}`)
 		api.On("DELETE /api/peers/dev-keep", 500, `{"error":"delete failed"}`)
 		api.On("DELETE /api/peers/dev-hard?cascade=true&hard=true", 200, `{"status":"deleted","id":"dev-hard","revoked":false,"cascaded":["dev-linked"]}`)
+		// A linked device that could not be deleted is still blocked with revoke
+		api.On("DELETE /api/peers/dev-revoke?revoke=true&cascade=true", 200, `{"status":"deleted","id":"dev-revoke","revoked":true,"cascade_failed":["dev-blocked"]}`)
+		api.On("DELETE /api/peers/dev-soft?cascade=true", 200, `{"status":"deleted","id":"dev-soft","revoked":false,"cascade_failed":["dev-stays"]}`)
 		for _, c := range []struct {
 			method, path, body string
 			status             int
@@ -491,7 +494,8 @@ func TestDeleteAndBanRevokeTheDeviceTokens(t *testing.T) {
 			{"DELETE", "/api/devices/dev-keep", ``, http.StatusInternalServerError},
 			{"POST", "/api/devices/dev-ban/ban", `{"reason":"stolen"}`, http.StatusOK},
 			{"POST", "/api/devices/dev-ban/unban", `{}`, http.StatusOK},
-			{"DELETE", "/api/devices/dev-soft", ``, http.StatusOK},
+			{"DELETE", "/api/devices/dev-soft?cascade=true", ``, http.StatusOK},
+			{"DELETE", "/api/devices/dev-revoke?revoke=true&cascade=true", ``, http.StatusOK},
 			{"DELETE", "/api/devices/dev-hard?cascade=true&hard=true", ``, http.StatusOK},
 			{"POST", "/api/devices/bulk-delete", `{"ids":["dev-bulk1","dev-bulk2"]}`, http.StatusOK},
 		} {
@@ -500,7 +504,7 @@ func TestDeleteAndBanRevokeTheDeviceTokens(t *testing.T) {
 			}
 		}
 		for _, id := range devices {
-			if want := id == "dev-keep"; live(id) != want {
+			if want := id == "dev-keep" || id == "dev-stays"; live(id) != want {
 				t.Errorf("device token of %s live: %v, want %v", id, !want, want)
 			}
 		}

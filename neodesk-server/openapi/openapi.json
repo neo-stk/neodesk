@@ -10535,6 +10535,13 @@
             "type": "string"
            },
            "description": "The linked devices deleted with it"
+          },
+          "cascade_failed": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Only when set: the linked devices that could not be deleted, or not blocked with revoke"
           }
          },
          "required": [
@@ -102027,6 +102034,13 @@
             "type": "string"
            },
            "description": "Only when set: the linked devices deleted with it"
+          },
+          "cascade_failed": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           },
+           "description": "Only when set: the linked devices that could not be deleted, or not blocked with revoke"
           }
          },
          "required": [

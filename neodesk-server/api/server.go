@@ -1834,7 +1834,8 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	revoke := r.URL.Query().Get("revoke") == "true"
 	cascade := r.URL.Query().Get("cascade") == "true"
 
-	// Collect linked peers before deletion (for cascade and response).
+	// Collect linked peers before deletion. While they can't be read, nothing
+	// is deleted.
 	// cascade_only=ID,ID limits the cascade to the linked peers it names:
 	// the console checks an account's scope on the linked peers it read,
 	// and a peer linked after that read is not deleted with this one.
@@ -1846,12 +1847,15 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var linkedIDs []string
-	if revoke || cascade {
-		if linked, err := s.db.GetLinkedPeers(id); err == nil {
-			for _, lp := range linked {
-				if cascadeOnly == nil || cascadeOnly[lp.ID] {
-					linkedIDs = append(linkedIDs, lp.ID)
-				}
+	if cascade {
+		linked, err := s.db.GetLinkedPeers(id)
+		if err != nil {
+			writeInternalError(w, err, "GetLinkedPeers")
+			return
+		}
+		for _, lp := range linked {
+			if cascadeOnly == nil || cascadeOnly[lp.ID] {
+				linkedIDs = append(linkedIDs, lp.ID)
 			}
 		}
 	}
@@ -1899,31 +1903,14 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Cascade: revoke linked devices (e.g., paired mobile→desktop).
-	var cascadedIDs []string
-	if cascade && len(linkedIDs) > 0 {
-		for _, lid := range linkedIDs {
-			if hard {
-				s.responseDeviceGone(lid)
-				if err := s.db.HardDeletePeer(lid); err == nil {
-					s.forgetSecureDeviceState(lid)
-				}
-			} else {
-				s.db.DeletePeer(lid)
-				if revoke {
-					s.db.BanPeer(lid, "revoked via cascade")
-				}
-			}
-			s.peers.Remove(lid)
-			if revoke && s.blocklist != nil {
-				if err := s.blocklist.BlockID(lid, "revoked via cascade"); err != nil {
-					log.Printf("[API] RevokePeer: the ban of linked device %s was not stored: %v", lid, err)
-				}
-			}
-			if revoke && s.cdapGw != nil {
-				s.cdapRevoke(r.Context(), lid, "revoked via cascade")
-			}
-			cascadedIDs = append(cascadedIDs, lid)
+	var cascadedIDs, failedIDs []string
+	for _, lid := range linkedIDs {
+		if err := s.deleteLinkedPeer(r.Context(), lid, hard, revoke); err != nil {
+			log.Printf("[API] DeletePeer: linked device %s: %v", lid, err)
+			failedIDs = append(failedIDs, lid)
+			continue
 		}
+		cascadedIDs = append(cascadedIDs, lid)
 	}
 
 	// Publish event.
@@ -1932,15 +1919,16 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if revoke {
 			action = eventsModule.EventPeerRevoked
 		}
-		s.eventBus.Publish(eventsModule.Event{
-			Type: action,
-			Data: map[string]string{
-				"id":      id,
-				"hard":    fmt.Sprintf("%v", hard),
-				"revoke":  fmt.Sprintf("%v", revoke),
-				"cascade": fmt.Sprintf("%v", cascadedIDs),
-			},
-		})
+		data := map[string]string{
+			"id":      id,
+			"hard":    fmt.Sprintf("%v", hard),
+			"revoke":  fmt.Sprintf("%v", revoke),
+			"cascade": fmt.Sprintf("%v", cascadedIDs),
+		}
+		if len(failedIDs) > 0 {
+			data["cascade_failed"] = fmt.Sprintf("%v", failedIDs)
+		}
+		s.eventBus.Publish(eventsModule.Event{Type: action, Data: data})
 	}
 
 	// Audit log.
@@ -1957,6 +1945,9 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if len(cascadedIDs) > 0 {
 			details["cascaded_ids"] = fmt.Sprintf("%v", cascadedIDs)
 		}
+		if len(failedIDs) > 0 {
+			details["cascade_failed_ids"] = fmt.Sprintf("%v", failedIDs)
+		}
 		s.auditLog.Log(action, s.eventActor(r), id, details)
 	}
 
@@ -1968,7 +1959,41 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if len(cascadedIDs) > 0 {
 		resp["cascaded"] = cascadedIDs
 	}
+	if len(failedIDs) > 0 {
+		resp["cascade_failed"] = failedIDs
+	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// deleteLinkedPeer deletes a device that is linked to a deleted one, as
+// handleDeletePeer deletes that one. An error means that not all of it was
+// done; a revoked device that is on the blocklist by then loses its
+// connections all the same.
+func (s *Server) deleteLinkedPeer(ctx context.Context, id string, hard, revoke bool) error {
+	if revoke && s.blocklist != nil {
+		if err := s.blocklist.BlockID(id, "revoked via cascade"); err != nil {
+			return fmt.Errorf("block: %w", err)
+		}
+	}
+	var err error
+	if hard {
+		s.responseDeviceGone(id)
+		if err = s.db.HardDeletePeer(id); err == nil {
+			s.forgetSecureDeviceState(id)
+		}
+	} else {
+		err = s.db.DeletePeer(id)
+		if err == nil && revoke {
+			err = s.db.BanPeer(id, "revoked via cascade")
+		}
+	}
+	if err == nil || revoke {
+		s.peers.Remove(id)
+	}
+	if revoke && s.cdapGw != nil {
+		_ = s.cdapRevoke(ctx, id, "revoked via cascade") // it may have no connection there
+	}
+	return err
 }
 
 func (s *Server) handleBanPeer(w http.ResponseWriter, r *http.Request) {

@@ -249,6 +249,14 @@ func TestDeleteNamesCascadedDevices(t *testing.T) {
 	if got := admin.Do("DELETE", "/api/devices/A?cascade=true", ""); got.Status != http.StatusOK || got.Body != `{"success":true,"revoked":false,"hard":false,"cascaded":["X","Y"]}` {
 		t.Errorf("delete with cascade: %d %s", got.Status, got.Body)
 	}
+	// One the server could not delete is named as failed, here and in the audit log
+	api.On("DELETE /api/peers/A?cascade=true", 200, `{"status":"deleted","id":"A","revoked":false,"cascaded":["X"],"cascade_failed":["Y"]}`)
+	if got := admin.Do("DELETE", "/api/devices/A?cascade=true", ""); got.Status != http.StatusOK || got.Body != `{"success":true,"revoked":false,"hard":false,"cascaded":["X"],"cascade_failed":["Y"]}` {
+		t.Errorf("delete with cascade that failed for one: %d %s", got.Status, got.Body)
+	}
+	if rows := w.AuditRows(); len(rows) == 0 || !strings.HasPrefix(rows[len(rows)-1], "device_deleted|Device A deleted; linked devices that could not be deleted: Y|") {
+		t.Errorf("audit after a cascade that failed for one: %q", rows)
+	}
 	// The server leaves cascaded out when nothing was linked
 	api.On("DELETE /api/peers/A?cascade=true", 200, `{"status":"deleted","id":"A","revoked":false}`)
 	if got := admin.Do("DELETE", "/api/devices/A?cascade=true", ""); got.Status != http.StatusOK || got.Body != `{"success":true,"revoked":false,"hard":false,"cascaded":[]}` {

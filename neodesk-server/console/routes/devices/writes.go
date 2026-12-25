@@ -83,7 +83,8 @@ func changesOf(result *goapi.Object) any {
 // account may not see one of them; one linked after that check stays),
 // hard deletes it for good
 // (also one that is soft-deleted already) and clears what the console
-// keeps of it. Every device the server deleted loses its device tokens.
+// keeps of it. Every device the server deleted or blocked loses its device
+// tokens.
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
@@ -133,9 +134,16 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	failed, _ := dig(result.Get("data"), "cascade_failed").([]any)
 	// A deleted device keeps no device token, also when it is only in the
 	// bin: a restored one registers again
 	h.revokeDeviceTokens(r, gone...)
+	if opts.Revoke {
+		// A linked device the server only blocked keeps none either
+		for _, item := range failed {
+			h.revokeDeviceTokens(r, jsreq.String(item))
+		}
+	}
 	// A soft-deleted device can come back and keeps what the console holds
 	// of it; after a hard delete there is nothing to come back to, also for
 	// the devices deleted with it
@@ -156,11 +164,18 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	case opts.Hard:
 		details += " permanently"
 	}
+	if len(failed) > 0 {
+		names := make([]string, len(failed))
+		for i, item := range failed {
+			names[i] = jsreq.String(item)
+		}
+		details += "; linked devices that could not be deleted: " + strings.Join(names, ", ")
+	}
 	if err := h.d.LogAction(kit.ForDevice(r, id), action, details); err != nil {
 		h.serverError(w, r, "Delete device error:", err)
 		return
 	}
-	answer(w, r, http.StatusOK, deleted{Success: true, Revoked: opts.Revoke, Hard: opts.Hard, Cascaded: cascaded})
+	answer(w, r, http.StatusOK, deleted{Success: true, Revoked: opts.Revoke, Hard: opts.Hard, Cascaded: cascaded, CascadeFailed: failed})
 }
 
 // linkedInScope reports whether the account may see every device linked
@@ -206,6 +221,8 @@ type deleted struct {
 	Revoked  bool `json:"revoked"`
 	Hard     bool `json:"hard"`
 	Cascaded any  `json:"cascaded"`
+	// CascadeFailed are the linked devices the server could not delete
+	CascadeFailed []any `json:"cascade_failed,omitempty"`
 }
 
 // restore answers POST /api/devices/{id}/restore: a soft-deleted device
