@@ -287,6 +287,107 @@ func isRecordUpload(r *http.Request) bool {
 	return r.Method == http.MethodPost && httpx.RawPath(r) == wanRecordUpload
 }
 
+// Uploads bounds the bytes of recording uploads that are in memory at once:
+// an address gets wanUploadsPerAddress of wanUploads, a device
+// wanUploadsPerDevice. The ports that take uploads share one. The apps end a
+// recording when a part is refused, so a part waits for room before its body
+// is read, and is refused only when there was none for Wait.
+type Uploads struct {
+	// Wait is how long an upload waits for room
+	Wait time.Duration
+
+	mu    sync.Mutex
+	total int64
+	// by is what an address ("address|...") and a device ("device|...") hold
+	by map[string]int64
+	// freed is closed when an upload gave its room back
+	freed chan struct{}
+}
+
+const (
+	wanUploads           = 8 * wanRecordUploadLimit
+	wanUploadsPerAddress = 4 * wanRecordUploadLimit
+	// wanUploadsPerDevice is a part that arrives and one that is being
+	// stored: the apps send the parts of a session one after the other
+	wanUploadsPerDevice = 2 * wanRecordUploadLimit
+	// wanUploadWait stays below the 30 seconds the apps wait for an answer
+	wanUploadWait = 15 * time.Second
+)
+
+// NewUploads is the bound of one server.
+func NewUploads() *Uploads {
+	return &Uploads{Wait: wanUploadWait, by: map[string]int64{}, freed: make(chan struct{})}
+}
+
+// uploadHeld marks a request whose body has its room already.
+type uploadHeld struct{}
+
+// Hold waits for room for r's body, of which at most limit bytes are read,
+// from address and device ("" counts for none). held is r with the room
+// noted, so that the next handler that asks for the same request takes no
+// second one; done gives the room back. Without room ok is false: the body
+// was not read and the connection has to close.
+func (u *Uploads) Hold(r *http.Request, address, device string, limit int64) (held *http.Request, done func(), ok bool) {
+	if r.Context().Value(uploadHeld{}) != nil {
+		return r, func() {}, true
+	}
+	size := r.ContentLength
+	if size < 0 || size > limit {
+		size = limit
+	}
+	if address = bucketKey(address); address == "" {
+		address = "unknown"
+	}
+	if done, ok = u.take(r.Context(), address, device, size); !ok {
+		return r, nil, false
+	}
+	return r.WithContext(context.WithValue(r.Context(), uploadHeld{}, true)), done, true
+}
+
+// take waits up to Wait for room for size bytes of address and device; done
+// gives it back.
+func (u *Uploads) take(ctx context.Context, address, device string, size int64) (done func(), ok bool) {
+	address, device = "address|"+address, "device|"+device
+	perDevice := int64(wanUploadsPerDevice)
+	if device == "device|" {
+		perDevice = wanUploads
+	}
+	timer := time.NewTimer(u.Wait)
+	defer timer.Stop()
+	for {
+		u.mu.Lock()
+		if u.total+size <= wanUploads && u.by[address]+size <= wanUploadsPerAddress && u.by[device]+size <= perDevice {
+			u.total += size
+			u.by[address] += size
+			u.by[device] += size
+			u.mu.Unlock()
+			return func() { u.release(address, device, size) }, true
+		}
+		freed := u.freed
+		u.mu.Unlock()
+		select {
+		case <-freed:
+		case <-timer.C:
+			return nil, false
+		case <-ctx.Done():
+			return nil, false
+		}
+	}
+}
+
+func (u *Uploads) release(address, device string, size int64) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.total -= size
+	for _, key := range []string{address, device} {
+		if u.by[key] -= size; u.by[key] <= 0 {
+			delete(u.by, key)
+		}
+	}
+	close(u.freed)
+	u.freed = make(chan struct{})
+}
+
 // wanSignInPollPath is where the desktop app asks every second whether a
 // browser sign-in was allowed.
 const wanSignInPollPath = "/api/oidc/auth-query"
@@ -382,6 +483,13 @@ type WANOptions struct {
 	// Timeout is how long a request may take to be answered. Zero means
 	// WANRequestTimeout.
 	Timeout time.Duration
+	// UploadToken names the device whose live token a recording upload
+	// carries, and answers the request when it carries none (ok false). It is
+	// asked before the body is read. nil leaves the check to the route.
+	UploadToken func(w http.ResponseWriter, r *http.Request) (device string, ok bool)
+	// Uploads is the room for recording uploads, shared with the other ports
+	// that take them. nil gives the port its own.
+	Uploads *Uploads
 	// Log gets one line per request; warn is true for a status of 400 and
 	// above. nil writes through the logging package.
 	Log func(warn bool, line string)
@@ -418,7 +526,10 @@ type wanMessage struct {
 //     post names one, else per address.
 //  6. POST needs the media type application/json (any letter case) in
 //     its Content-Type, or it gets 415; a recording upload carries bytes.
-//  7. The body limit: 1024 bytes, or the path's own, and for a request in an
+//  7. A recording upload needs a live device token (UploadToken) and room
+//     for its body (Uploads), or it gets 401 or 503 and the connection is
+//     closed before the body is read.
+//  8. The body limit: 1024 bytes, or the path's own, and for a request in an
 //     envelope what its content needs (sealedLimit). A heartbeat with an
 //     envelope may have heartbeatsize.Sealed bytes; those above
 //     heartbeatsize.Plain are read after the limiters, and a few at once
@@ -432,6 +543,9 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 	}
 	if opts.Timeout <= 0 {
 		opts.Timeout = WANRequestTimeout
+	}
+	if opts.Uploads == nil {
+		opts.Uploads = NewUploads()
 	}
 	if opts.ClientIP == nil {
 		opts.ClientIP = httpx.SocketIP
@@ -546,6 +660,25 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			if r.Method == http.MethodPost && !isJSON(r.Header.Get("Content-Type")) && !isRecordUpload(r) {
 				httpx.WriteJSON(w, r, http.StatusUnsupportedMediaType, wanMessage{"Content-Type must be application/json"})
 				return
+			}
+			if isRecordUpload(r) {
+				// What is refused here has not sent its body yet
+				w.Header().Set("Connection", "close")
+				device := ""
+				if opts.UploadToken != nil {
+					var live bool
+					if device, live = opts.UploadToken(w, r); !live {
+						return
+					}
+				}
+				held, done, ok := opts.Uploads.Hold(r, opts.ClientIP(r), device, limit)
+				if !ok {
+					httpx.WriteJSON(w, r, http.StatusServiceUnavailable, wanMessage{"Too many large requests"})
+					return
+				}
+				defer done()
+				r = held
+				w.Header().Del("Connection")
 			}
 			if sealed {
 				done, ok := large.take(key(r))

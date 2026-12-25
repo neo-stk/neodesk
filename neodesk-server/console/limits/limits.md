@@ -165,3 +165,9 @@ which carries the 512,000 bytes of telemetry and results the server takes;
 one without has 8192. Of a longer one the first 8192 bytes name the device,
 and the rest is read after the limiters. At most 32 of these are in memory at
 once, 8 of one address; one more gets 503 `{"error":"Too many large requests"}`.
+
+A recording upload (`POST /api/record`) needs a live device token before its
+body is read. At most 128,000,000 bytes of these are in memory at once,
+64,000,000 of one address and 32,000,000 of one device. The client API port,
+the API port and the console's port share this room. One more waits up to 15 seconds for room and then
+gets 503 `{"error":"Too many large requests"}`.
