@@ -366,8 +366,8 @@ func (s *Server) handleOnboardCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.auditLog != nil {
 		// The code itself is never logged.
-		s.auditLog.Log("onboard_code_created", s.remoteIP(r), record.CreatedBy, map[string]string{
-			"id": record.ID, "kind": record.Kind,
+		s.auditLog.Log("onboard_code_created", s.eventActor(r), record.ID, map[string]string{
+			"id": record.ID, "kind": record.Kind, "ip": s.remoteIP(r),
 		})
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"success": true, "code": code, "record": onboardView(record)})
@@ -407,8 +407,8 @@ func (s *Server) handleOnboardRevoke(w http.ResponseWriter, r *http.Request) {
 			s.deletePairingRecord(entry.Hash)
 			_ = s.db.DeleteConfig(onboardJoinsPrefix + id)
 			if s.auditLog != nil {
-				s.auditLog.Log("onboard_code_revoked", s.remoteIP(r), actorFromCtx(r), map[string]string{
-					"id": id, "kind": entry.Record.Kind,
+				s.auditLog.Log("onboard_code_revoked", s.eventActor(r), id, map[string]string{
+					"id": id, "kind": entry.Record.Kind, "ip": s.remoteIP(r),
 				})
 			}
 			writeJSON(w, http.StatusOK, map[string]any{"success": true, "record": onboardView(&entry.Record)})
@@ -703,8 +703,8 @@ func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved 
 		if dev.Temporary {
 			mode = "quick_support"
 		}
-		s.auditLog.Log("device_enrolled", s.remoteIP(r), req.DeviceID, map[string]string{
-			"mode": mode, "hostname": req.Hostname,
+		s.auditLog.Log("device_enrolled", s.codeActor(r), req.DeviceID, map[string]string{
+			"mode": mode, "hostname": req.Hostname, "ip": s.remoteIP(r),
 		})
 	}
 	return created, nil
@@ -801,11 +801,13 @@ func (s *Server) handleOnboardRedeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.auditLog != nil {
-		actor := record.Kind
+		target := record.ID
 		if body.Device != nil {
-			actor = body.Device.DeviceID
+			target = strings.TrimSpace(body.Device.DeviceID)
 		}
-		s.auditLog.Log("onboard_code_redeemed", s.remoteIP(r), actor, map[string]string{"id": record.ID, "kind": record.Kind})
+		s.auditLog.Log("onboard_code_redeemed", s.codeActor(r), target, map[string]string{
+			"id": record.ID, "kind": record.Kind, "ip": s.remoteIP(r),
+		})
 	}
 	answer := map[string]any{"success": true, "record": onboardView(record)}
 	if body.Device != nil {
@@ -823,6 +825,16 @@ func (s *Server) onboardAdmitFailed(w http.ResponseWriter, deviceID string, err 
 		return
 	}
 	onboardFail(w, http.StatusInternalServerError, "admit_failed")
+}
+
+// codeActor is who used a code, or came or went with one, for the audit log:
+// the person the console names, else the address. A computer and its user
+// have no account, and the console that passes them on did nothing itself.
+func (s *Server) codeActor(r *http.Request) string {
+	if person := actorOf(r); person != "" {
+		return person
+	}
+	return s.remoteIP(r)
 }
 
 // How long an instance holds a code at most, and how long another one waits
@@ -923,7 +935,7 @@ func (s *Server) handleOnboardRemoveDevice(w http.ResponseWriter, r *http.Reques
 	}
 	_ = s.db.DeleteConfig("device_display_name_" + id)
 	if s.auditLog != nil {
-		s.auditLog.Log("quick_support_device_removed", s.remoteIP(r), id, map[string]string{"id": id})
+		s.auditLog.Log("quick_support_device_removed", s.codeActor(r), id, map[string]string{"id": id, "ip": s.remoteIP(r)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "removed": true})
 }
