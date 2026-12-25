@@ -29,8 +29,6 @@ type LegMesh interface {
 type meetLink struct {
 	mesh LegMesh
 	kv   cluster.KV
-	// forwarded counts legs streamed to another pod, for tests and logs.
-	forwarded sync.Map // uuid -> pod
 }
 
 const (
@@ -109,7 +107,6 @@ func (s *Server) forwardTCPLeg(conn net.Conn, uuid, remote, pod string) bool {
 		return false
 	}
 	log.Printf("[relay] Leg of UUID %s from %s handed to pod %s (stream opened in %s)", relayUUIDLogID(uuid), remote, pod, took)
-	s.meet.forwarded.Store(uuid, pod)
 	s.ForwardedLegs.Add(1)
 	defer s.ForwardedLegs.Add(-1)
 	pipeBoth(s.baseCtx(), conn, stream)
@@ -127,7 +124,6 @@ func (s *Server) forwardWSLeg(ws *websocket.Conn, uuid, remote, pod string) bool
 		return false
 	}
 	log.Printf("[relay] WS leg of UUID %s from %s handed to pod %s (stream opened in %s)", relayUUIDLogID(uuid), remote, pod, took)
-	s.meet.forwarded.Store(uuid, pod)
 	s.ForwardedLegs.Add(1)
 	defer s.ForwardedLegs.Add(-1)
 	ws.SetReadLimit(MaxWSRelayMessage)
