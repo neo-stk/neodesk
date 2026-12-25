@@ -2,9 +2,6 @@ package api
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"encoding/hex"
 	"fmt"
 	"log"
 	"net"
@@ -51,12 +48,6 @@ func (s *Server) handleRemoteTargetTunnel(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "remote target is not allowed"})
 		return
 	}
-	if target.CertFingerprint != "" {
-		if err := verifyRemoteTargetCertificate(resolvedHost, target.Port, originalHost, target.CertFingerprint); err != nil {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "remote certificate fingerprint mismatch"})
-			return
-		}
-	}
 	// Pin the resolved address for the lifetime of this session to prevent a
 	// DNS-rebinding race between validation and guacd's own connection.
 	target.Host = resolvedHost
@@ -75,6 +66,16 @@ func (s *Server) handleRemoteTargetTunnel(w http.ResponseWriter, r *http.Request
 	}
 	defer ws.CloseNow()
 
+	security, err := checkRemoteTargetSecurity(r.Context(), target, resolvedHost, originalHost)
+	if err != nil {
+		log.Printf("[remote-target] session to %s refused: %v", target.ID, err)
+		writeCtx, cancel := context.WithTimeout(r.Context(), remoteTargetCheckTimeout)
+		defer cancel()
+		_ = ws.Write(writeCtx, websocket.MessageText, guacError(err.Error()))
+		_ = ws.Close(websocket.StatusNormalClosure, "session refused")
+		return
+	}
+
 	guacd, err := net.DialTimeout("tcp", s.cfg.GuacdAddress, remoteTargetDialTimeout)
 	if err != nil {
 		_ = ws.Close(websocket.StatusBadGateway, "gateway unavailable")
@@ -91,7 +92,7 @@ func (s *Server) handleRemoteTargetTunnel(w http.ResponseWriter, r *http.Request
 	args := newGuacdArgs()
 
 	go func() {
-		errCh <- s.remoteTargetBrowserToGuacd(ctx, ws, guacd, target, args, limits)
+		errCh <- s.remoteTargetBrowserToGuacd(ctx, ws, guacd, target, security, args, limits)
 	}()
 	go func() {
 		errCh <- s.remoteTargetGuacdToBrowser(ctx, guacd, ws, args)
@@ -137,7 +138,7 @@ func (a *guacdArgs) wait(ctx context.Context) ([]string, error) {
 	}
 }
 
-func (s *Server) remoteTargetBrowserToGuacd(ctx context.Context, ws *websocket.Conn, guacd net.Conn, target *db.RemoteTarget, args *guacdArgs, limits remoteTargetLimits) error {
+func (s *Server) remoteTargetBrowserToGuacd(ctx context.Context, ws *websocket.Conn, guacd net.Conn, target *db.RemoteTarget, security remoteTargetSecurity, args *guacdArgs, limits remoteTargetLimits) error {
 	parser := &guacInstructionParser{}
 	for {
 		messageType, data, err := ws.Read(ctx)
@@ -164,7 +165,7 @@ func (s *Server) remoteTargetBrowserToGuacd(ctx context.Context, ws *websocket.C
 				if err != nil {
 					return err
 				}
-				instruction.args = rewriteRemoteTargetConnect(instruction.args, names, target, password, limits)
+				instruction.args = rewriteRemoteTargetConnect(instruction.args, names, target, password, security, limits)
 			}
 			_ = guacd.SetWriteDeadline(time.Now().Add(remoteTargetIdleTimeout))
 			if _, err := guacd.Write(encodeGuacInstruction(instruction)); err != nil {
@@ -311,7 +312,7 @@ func (l remoteTargetLimits) forced(name string) (string, bool) {
 // name, so the browser cannot map folders, write recordings or reach
 // other hosts through the gateway. limits set their parameters over the
 // browser's values.
-func rewriteRemoteTargetConnect(values, names []string, target *db.RemoteTarget, savedPassword string, limits remoteTargetLimits) []string {
+func rewriteRemoteTargetConnect(values, names []string, target *db.RemoteTarget, savedPassword string, security remoteTargetSecurity, limits remoteTargetLimits) []string {
 	out := make([]string, len(names))
 	for index, name := range names {
 		browser := ""
@@ -341,8 +342,10 @@ func rewriteRemoteTargetConnect(values, names []string, target *db.RemoteTarget,
 				out[index] = savedPassword
 			}
 		case lower == "ignore-cert":
-			// Never enable trust-all implicitly.
-			out[index] = "false"
+			// Only for a certificate the server checked itself
+			out[index] = strconv.FormatBool(security.certificateChecked)
+		case lower == "security":
+			out[index] = security.mode
 		case remoteTargetBrowserArgs[lower]:
 			out[index] = browser
 		}
@@ -358,30 +361,6 @@ func validateGuacdAddress(address string) error {
 	ip := net.ParseIP(host)
 	if ip == nil || !ip.IsLoopback() {
 		return fmt.Errorf("guacd must bind to loopback")
-	}
-	return nil
-}
-
-func verifyRemoteTargetCertificate(host string, port int, serverName, expected string) error {
-	dialer := &net.Dialer{Timeout: remoteTargetDialTimeout}
-	conn, err := tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(host, strconv.Itoa(port)), &tls.Config{
-		MinVersion:         tls.VersionTLS12,
-		ServerName:         serverName,
-		InsecureSkipVerify: true, // fingerprint validation below is the trust decision
-	})
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	state := conn.ConnectionState()
-	if len(state.PeerCertificates) == 0 {
-		return fmt.Errorf("remote target did not provide a certificate")
-	}
-	sum := sha256.Sum256(state.PeerCertificates[0].Raw)
-	actual := hex.EncodeToString(sum[:])
-	want := strings.NewReplacer(":", "", " ", "", "-", "").Replace(strings.ToLower(expected))
-	if actual != want {
-		return fmt.Errorf("certificate fingerprint mismatch")
 	}
 	return nil
 }
