@@ -830,6 +830,14 @@ func TestAssignChecksTheDeviceScope(t *testing.T) {
 				}
 			}
 		}
+		// A device that can't be looked up may be one of a closed folder
+		if _, err := db.Exec(ctx, `INSERT INTO peers (id, uuid, guid) VALUES ('D9', '', '')`); err != nil {
+			t.Fatal(err)
+		}
+		api.On("GET /api/peers/D9", 503, `{"error":"unavailable"}`)
+		if got := operator.Do("POST", assign, `{"peers":["D9"]}`); got.Status != http.StatusInternalServerError || written() != nothing {
+			t.Errorf("a device that can't be looked up: %d %s, then %s", got.Status, got.Body, written())
+		}
 		// A reference that names nothing is still the 400 it was
 		if got := operator.Do("POST", assign, `{"peers":["C","nope"]}`); got.Status != http.StatusBadRequest {
 			t.Errorf("an unknown device as operator: %d %s, want 400", got.Status, got.Body)

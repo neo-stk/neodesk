@@ -366,8 +366,8 @@ func (h *handlers) inScope(w http.ResponseWriter, r *http.Request, device *goapi
 
 // allInScope reports whether the account may see every device of ids.
 // Each is looked up with the deleted ones; a device the device layer does
-// not know is checked by its id alone. The roles that see every device
-// pass without a lookup.
+// not know is checked by its id alone, and a lookup that fails is an
+// error. The roles that see every device pass without a lookup.
 func (h *handlers) allInScope(r *http.Request, ids []string) (bool, error) {
 	ctx := r.Context()
 	user := kit.User(r)
@@ -376,9 +376,14 @@ func (h *handlers) allInScope(r *http.Request, ids []string) (bool, error) {
 	}
 	devices := make([]*goapi.Object, len(ids))
 	for i, id := range ids {
-		if devices[i] = h.backend.GetDeviceByID(ctx, id, true); devices[i] == nil {
-			devices[i] = goapi.NewObject("id", id)
+		device, err := h.backend.FindDevice(ctx, id)
+		if err != nil {
+			return false, err
 		}
+		if device == nil {
+			device = goapi.NewObject("id", id)
+		}
+		devices[i] = device
 	}
 	scope, err := h.groups.DeviceScopeForUser(ctx, user, devices)
 	if err != nil {
