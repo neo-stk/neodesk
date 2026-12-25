@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"sort"
@@ -524,22 +525,21 @@ const hiddenFieldTarget = "field:(hidden)"
 // target on a field it doesn't see is replaced by hiddenFieldTarget (one
 // on a key no field has stays: it hides nothing). With
 // no request it is the text the audit log keeps, without targets on
-// restricted fields. A text without field targets stays as it is.
-func (s *Server) maskFleetTargets(r *http.Request, text string) string {
+// restricted fields. A text without field targets stays as it is. When the
+// fields can't be read, every field target is replaced and err says why.
+func (s *Server) maskFleetTargets(r *http.Request, text string) (masked string, err error) {
 	if !strings.Contains(strings.ToLower(text), "field:") {
-		return text
+		return text, nil
 	}
-	fields := s.fields()
 	var all, visible []*devicefields.Field
-	if fields != nil {
-		var err error
-		if all, err = fields.Fields(context.Background()); err == nil {
-			viewer := &devicefields.Viewer{AllOrgs: true}
-			if r != nil {
-				viewer = s.fieldViewer(r)
-			}
-			visible = devicefields.Visible(all, viewer)
+	if fields := s.fields(); fields == nil {
+		err = errors.New("the device fields are not available")
+	} else if all, err = fields.Fields(context.Background()); err == nil {
+		viewer := &devicefields.Viewer{AllOrgs: true}
+		if r != nil {
+			viewer = s.fieldViewer(r)
 		}
+		visible = devicefields.Visible(all, viewer)
 	}
 	tokens := splitTargets(text)
 	changed := false
@@ -550,13 +550,13 @@ func (s *Server) maskFleetTargets(r *http.Request, text string) string {
 		}
 		key, _, _ := strings.Cut(strings.TrimSpace(value), ":")
 		key = strings.TrimSpace(key)
-		if devicefields.ByKey(all, key) != nil && devicefields.ByKey(visible, key) == nil {
+		if err != nil || devicefields.ByKey(all, key) != nil && devicefields.ByKey(visible, key) == nil {
 			tokens[i] = hiddenFieldTarget
 			changed = true
 		}
 	}
 	if !changed {
-		return text
+		return text, err
 	}
-	return strings.Join(tokens, ", ")
+	return strings.Join(tokens, ", "), err
 }

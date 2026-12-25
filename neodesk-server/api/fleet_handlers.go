@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -419,9 +420,16 @@ func (s *Server) fleetTaskFrom(w http.ResponseWriter, r *http.Request, body flee
 	}
 	// A task that targets devices by a field the caller doesn't see is
 	// changed only by an account that sees it
-	if !fresh && s.maskFleetTargets(r, task.Targets) != task.Targets {
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": "This task targets devices by device fields you can't see", "code": "device_field_targets_locked"})
-		return nil
+	if !fresh {
+		masked, err := s.maskFleetTargets(r, task.Targets)
+		if err != nil {
+			writeInternalError(w, err, "device fields of a fleet task")
+			return nil
+		}
+		if masked != task.Targets {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "This task targets devices by device fields you can't see", "code": "device_field_targets_locked"})
+			return nil
+		}
 	}
 	set("targets", &task.Targets, true)
 	if task.Targets == "" && body.has("device_id") {
@@ -1207,7 +1215,10 @@ func (s *Server) handleFleetAgentSoftware(w http.ResponseWriter, r *http.Request
 // read them (maskFleetTargets); with no request, as the audit log keeps
 // them.
 func (s *Server) fleetTaskMasked(r *http.Request, task *db.FleetTask) *db.FleetTask {
-	masked := s.maskFleetTargets(r, task.Targets)
+	masked, err := s.maskFleetTargets(r, task.Targets)
+	if err != nil {
+		log.Printf("[api] Device fields of fleet task %d, its field targets stay hidden: %v", task.ID, err)
+	}
 	if masked == task.Targets {
 		return task
 	}
