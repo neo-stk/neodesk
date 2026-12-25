@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Cứ mỗi {hours} giờ, bảng điều khiển tìm bản phát hành có chữ ký mới trên GitHub và nhập nó. Sau đó các Companion đã cài sẽ tự cập nhật.",
+    "auto_hint_approval": "Cứ mỗi {hours} giờ, bảng điều khiển tìm bản phát hành có chữ ký mới trên GitHub và nhập nó. Các Companion chưa có nhóm chỉ nhận được sau khi được phê duyệt.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Lần kiểm tra cuối",
     "auto_last_import": "Lần nhập cuối",

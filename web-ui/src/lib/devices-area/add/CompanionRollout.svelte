@@ -144,7 +144,7 @@
 							<td>
 								<Version
 									version={group.tag}
-									empty={group.name
+									empty={group.name || data.require_approval
 										? t('companion.rollout_unpinned')
 										: t('companion.rollout_result_automatic')}
 								/>

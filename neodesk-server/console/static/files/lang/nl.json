@@ -3010,6 +3010,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Elke {hours} uur zoekt de console op GitHub naar een nieuwe ondertekende release en importeert die. Geïnstalleerde Companions werken zichzelf daarna bij.",
+    "auto_hint_approval": "Elke {hours} uur zoekt de console op GitHub naar een nieuwe ondertekende release en importeert die. Companions zonder groep krijgen die pas na goedkeuring.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Laatste controle",
     "auto_last_import": "Laatste import",

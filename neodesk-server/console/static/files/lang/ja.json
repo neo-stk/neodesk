@@ -3010,6 +3010,7 @@
   "companion": {
     "auto_check_line": "{date}、{result}",
     "auto_hint": "コンソールは {hours} 時間ごとに GitHub で新しい署名付きリリースを探してインポートします。インストール済みの Companion はその後、自動で更新されます。",
+    "auto_hint_approval": "コンソールは {hours} 時間ごとに GitHub で新しい署名付きリリースを探してインポートします。未割り当ての Companion には、承認後にのみ配布されます。",
     "auto_import_line": "{version}、{date}",
     "auto_last_check": "最終確認",
     "auto_last_import": "最終インポート",

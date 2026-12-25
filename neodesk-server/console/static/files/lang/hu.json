@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "{hours} óránként a konzol új aláírt kiadást keres a GitHubon, és importálja. A telepített Companionok ezután maguktól frissülnek.",
+    "auto_hint_approval": "{hours} óránként a konzol új aláírt kiadást keres a GitHubon, és importálja. A csoport nélküli Companionok csak jóváhagyás után kapják meg.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Utolsó ellenőrzés",
     "auto_last_import": "Utolsó importálás",

@@ -660,7 +660,9 @@
 				{#if canImport}
 					<section class="section companion-auto" aria-labelledby="companion-auto-title">
 						<div class="section-head"><h2 id="companion-auto-title">{t('companion.auto_title')}</h2></div>
-						<p class="section-note">{t('companion.auto_hint', { hours })}</p>
+						<p class="section-note">
+							{t(requireApproval ? 'companion.auto_hint_approval' : 'companion.auto_hint', { hours })}
+						</p>
 
 						{#if autoError}
 							<States kind="error" message={autoError} onretry={() => void loadAuto()} />
@@ -708,12 +710,14 @@
 											>{t('companion.auto_never')}</span
 										>{/if}
 								</dd>
-								<dt>{t('companion.auto_offered')}</dt>
-								<dd class="companion-auto-offered">
-									{#if auto.offered}<Version version={auto.offered} />{:else}<span class="text-muted"
-											>{t('companion.auto_offered_none')}</span
-										>{/if}
-								</dd>
+								{#if !requireApproval}
+									<dt>{t('companion.auto_offered')}</dt>
+									<dd class="companion-auto-offered">
+										{#if auto.offered}<Version version={auto.offered} />{:else}<span class="text-muted"
+												>{t('companion.auto_offered_none')}</span
+											>{/if}
+									</dd>
+								{/if}
 							</dl>
 
 							<h3 id="companion-versions-title">{t('companion.versions_title')}</h3>

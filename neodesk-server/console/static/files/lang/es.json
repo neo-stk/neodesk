@@ -3010,6 +3010,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Cada {hours} horas la consola busca en GitHub una nueva versión firmada y la importa. Después, los Companions instalados se actualizan solos.",
+    "auto_hint_approval": "Cada {hours} horas la consola busca en GitHub una nueva versión firmada y la importa. Los Companions sin grupo la reciben solo cuando se aprueba.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Última comprobación",
     "auto_last_import": "Última importación",

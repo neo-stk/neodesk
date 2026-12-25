@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Konsoli etsii {hours} tunnin välein GitHubista uutta allekirjoitettua julkaisua ja tuo sen. Asennetut Companionit päivittyvät sen jälkeen itsestään.",
+    "auto_hint_approval": "Konsoli etsii {hours} tunnin välein GitHubista uutta allekirjoitettua julkaisua ja tuo sen. Ryhmättömät Companionit saavat sen vasta hyväksynnän jälkeen.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Viimeisin tarkistus",
     "auto_last_import": "Viimeisin tuonti",

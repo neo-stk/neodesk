@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Konsol her {hours} saatte bir GitHub'da yeni bir imzalı sürüm arar ve onu içe aktarır. Yüklü Companion'lar ardından kendiliğinden güncellenir.",
+    "auto_hint_approval": "Konsol her {hours} saatte bir GitHub'da yeni bir imzalı sürüm arar ve onu içe aktarır. Grupsuz Companion'lar onu ancak onaylandıktan sonra alır.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Son kontrol",
     "auto_last_import": "Son içe aktarma",
