@@ -80974,6 +80974,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -81117,6 +81127,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read or the new ones not be stored; nothing changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -81779,6 +81799,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -81920,6 +81950,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The stored settings could not be read or the new ones not be stored; nothing changed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",

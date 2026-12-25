@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -2194,6 +2195,31 @@ func (pg *PostgresDB) SetConfigContext(ctx context.Context, key, value string) e
 		}
 	}
 	return err
+}
+
+// SetConfigValues stores all of values in one transaction. The keys go in
+// sorted, so that two saves at once wait for each other instead of locking
+// each other out.
+func (pg *PostgresDB) SetConfigValues(values map[string]string) error {
+	tx, err := pg.pool.Begin(pg.ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(pg.ctx)
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		if _, err := tx.Exec(pg.ctx,
+			`INSERT INTO server_config (key, value) VALUES ($1, $2)
+			 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, key, values[key]); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(pg.ctx); err != nil {
+		return err
+	}
+	if pg.gate != nil {
+		pg.gate.invalidate()
+	}
+	return nil
 }
 
 // DeleteConfigKeys deletes the entries of keys in one statement.

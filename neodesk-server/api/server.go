@@ -188,6 +188,7 @@ type Server struct {
 	meshGw                *meshcentral.Gateway // MeshCentral compat (nil if disabled)
 	ldapProvider          ldapAuthProvider     // LDAP auth provider (nil if not configured)
 	oidcProvider          *auth.OIDCProvider   // OIDC/OAuth2 auth provider (nil if not configured)
+	stopping              atomic.Bool          // Stop was called
 	clientTFASessions     *tfaSessionStore
 	panelStore            db.PanelSyncStore // device groups, folders, ACL (PostgreSQL or legacy auth.db)
 	panelTrustSecret      []byte            // HMAC key for panel-originated requests (nil = bridge off)
@@ -512,27 +513,49 @@ func (s *Server) SetMeshGateway(gw *meshcentral.Gateway) {
 	}
 }
 
-// InitLDAP initializes the LDAP provider from the database configuration.
-// Should be called after the database is ready, before Start().
+// InitLDAP initializes the LDAP provider from the database configuration,
+// or gives the running one the settings another instance changed. While
+// they can't be read, a new provider is off and a running one keeps what it
+// has. Should be called after the database is ready, before Start().
 func (s *Server) InitLDAP() {
-	cfg := s.loadLDAPConfigFromDB()
-	s.ldapProvider = auth.NewLDAPProvider(cfg)
-	if cfg.Enabled {
-		log.Printf("[LDAP] Provider initialized (host=%s, port=%d, tls=%v)", cfg.Host, cfg.Port, cfg.UseTLS)
+	if s.ldapProvider == nil {
+		s.ldapProvider = auth.NewLDAPProvider(&auth.LDAPConfig{})
 	}
+	s.loadProvider("LDAP", func() error {
+		cfg, err := s.loadLDAPConfig()
+		if err != nil {
+			return err
+		}
+		s.ldapProvider.UpdateConfig(cfg)
+		if cfg.Enabled {
+			log.Printf("[LDAP] Provider initialized (host=%s, port=%d, tls=%v)", cfg.Host, cfg.Port, cfg.UseTLS)
+		}
+		return nil
+	})
 }
 
-// InitOIDC initializes the OIDC provider from the database configuration.
-// Should be called after the database is ready, before Start().
+// InitOIDC initializes the OIDC provider from the database configuration,
+// or gives the running one the settings another instance changed. While
+// they can't be read, a new provider is off and a running one keeps what it
+// has. Should be called after the database is ready, before Start().
 func (s *Server) InitOIDC() {
-	cfg := s.loadOIDCConfigFromDB()
-	s.oidcProvider = auth.NewOIDCProvider(cfg)
-	if s.sharedKV != nil {
-		s.oidcProvider.SetKV(s.sharedKV)
+	if s.oidcProvider == nil {
+		s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{})
+		if s.sharedKV != nil {
+			s.oidcProvider.SetKV(s.sharedKV)
+		}
 	}
-	if cfg.Enabled {
-		log.Printf("[OIDC] Provider initialized (issuer=%s, client_id=%s)", cfg.IssuerURL, cfg.ClientID)
-	}
+	s.loadProvider("OIDC", func() error {
+		cfg, err := s.loadOIDCConfig()
+		if err != nil {
+			return err
+		}
+		s.oidcProvider.UpdateConfig(cfg)
+		if cfg.Enabled {
+			log.Printf("[OIDC] Provider initialized (issuer=%s, client_id=%s)", cfg.IssuerURL, cfg.ClientID)
+		}
+		return nil
+	})
 }
 
 // routes registers every route on a new mux. Start and InternalHandler share
@@ -1169,6 +1192,7 @@ func (s *Server) startDerivedListener(useTLS bool) {
 // Stop gracefully shuts down the HTTP server.
 func (s *Server) Stop() {
 	log.Printf("[api] Shutting down...")
+	s.stopping.Store(true)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	s.httpSrv.Shutdown(ctx)

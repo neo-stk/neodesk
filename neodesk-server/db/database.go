@@ -755,6 +755,8 @@ type Database interface {
 	ListConfigByPrefix(prefix string) ([]ServerConfig, error)
 	// SetConfigContext is SetConfig that stops waiting when ctx ends.
 	SetConfigContext(ctx context.Context, key, value string) error
+	// SetConfigValues stores all of values, or none of them.
+	SetConfigValues(values map[string]string) error
 	// DeleteConfigKeys deletes the entries of keys in one statement and
 	// stops waiting when ctx ends.
 	DeleteConfigKeys(ctx context.Context, keys []string) error

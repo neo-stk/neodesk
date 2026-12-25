@@ -18,7 +18,7 @@ func TestPartialOIDCSaveKeepsTheRest(t *testing.T) {
 	if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/oidc/config", `{"panel_url":"https://console.example.org"}`); status != http.StatusOK {
 		t.Fatalf("partial save: %d %s", status, body)
 	}
-	got := srv.loadOIDCConfigFromDB()
+	got := storedOIDC(t, srv)
 	if got.PanelURL != "https://console.example.org" {
 		t.Errorf("panel_url not saved: %q", got.PanelURL)
 	}
@@ -34,7 +34,7 @@ func TestPartialOIDCSaveKeepsTheRest(t *testing.T) {
 		if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/oidc/config", c.body); status != http.StatusOK {
 			t.Fatalf("save %s: %d %s", c.body, status, body)
 		}
-		if got := srv.loadOIDCConfigFromDB().ClientSecret; got != c.want {
+		if got := storedOIDC(t, srv).ClientSecret; got != c.want {
 			t.Errorf("client secret after %s: %q, want %q", c.body, got, c.want)
 		}
 	}
@@ -51,7 +51,7 @@ func TestPartialLDAPSaveKeepsTheRest(t *testing.T) {
 	if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/ldap/config", `{"default_role":"operator"}`); status != http.StatusOK {
 		t.Fatalf("partial save: %d %s", status, body)
 	}
-	got := srv.loadLDAPConfigFromDB()
+	got := storedLDAP(t, srv)
 	if got.DefaultRole != "operator" {
 		t.Errorf("default_role not saved: %q", got.DefaultRole)
 	}
