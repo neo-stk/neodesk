@@ -66,7 +66,10 @@ describe("the kit's packages", () => {
 			'svelte/package.json'
 		);
 		expect(fromKit).toBe(fromConsole);
-		expect(fs.existsSync(path.join(KIT, 'node_modules'))).toBe(false);
+		// svelte-check writes generated files there ($app, .vite-temp), which are no packages
+		const own = path.join(KIT, 'node_modules');
+		const packages = fs.existsSync(own) ? fs.readdirSync(own).filter((n) => n !== '$app' && !n.startsWith('.')) : [];
+		expect(packages).toEqual([]);
 	});
 });
 
