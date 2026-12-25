@@ -48,6 +48,16 @@ const corner = (page: Page) =>
 		];
 	});
 
+/** Presses and lets go of the key of each character; Playwright's own keyboard has only the US ones */
+const type = (page: Page, text: string) =>
+	page.locator('canvas.session-canvas').evaluate((canvas, chars) => {
+		for (const key of chars)
+			for (const name of ['keydown', 'keyup'])
+				canvas.dispatchEvent(
+					new KeyboardEvent(name, { key, code: `Key${key}`, bubbles: true, cancelable: true })
+				);
+	}, Array.from(text));
+
 async function signIn(page: Page): Promise<void> {
 	const field = page.locator('.session-panel input[type=password]');
 	await expect(field).toBeVisible({ timeout: 20_000 });
@@ -57,11 +67,16 @@ async function signIn(page: Page): Promise<void> {
 
 async function work(page: Page, user: string, colour: number[]): Promise<void> {
 	const canvas = page.locator('canvas.session-canvas');
-	await expect.poll(() => corner(page), { timeout: 30_000 }).toEqual(colour);
+	// xrdp sends colours in 16 bits, so each part may be a step off
+	await expect
+		.poll(async () => Math.max(...(await corner(page)).map((part, i) => Math.abs(part - colour[i]!))), {
+			timeout: 30_000
+		})
+		.toBeLessThan(8);
 	await expect(async () => {
 		// The window takes the keys once clicked
 		await canvas.click({ position: { x: 300, y: 160 } });
-		await page.keyboard.type('Grün 42 @#/');
+		await type(page, 'Grün 42 @#/');
 		await page.keyboard.press('Enter');
 		await expect.poll(() => typed(user), { timeout: 3_000 }).toContain('Grün 42 @#/\n');
 	}).toPass({ timeout: 30_000 });

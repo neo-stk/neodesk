@@ -203,6 +203,20 @@ describe('an RDP or VNC session with guacd', () => {
 		]);
 	});
 
+	test('sends Ctrl+Alt+Del and text as keys', async () => {
+		const { s, guacd } = await running();
+		s.sendCtrlAltDel();
+		const keys = [0xffe3, 0xffe9, 0xffff].map(String);
+		expect(guacd.take()).toEqual([
+			...keys.map((key) => ['key', key, '1']),
+			...keys.toReversed().map((key) => ['key', key, '0'])
+		]);
+		expect(s.sendText('ü\r\n')).toBe(true);
+		expect(guacd.take()).toEqual(
+			['252', '252', '65293', '65293'].map((key, i) => ['key', key, i % 2 ? '0' : '1'])
+		);
+	});
+
 	test('view only sends neither mouse nor keys nor the clipboard', async () => {
 		const { s, canvas, guacd } = await running();
 		s.setViewOnly(true);
