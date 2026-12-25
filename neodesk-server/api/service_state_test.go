@@ -398,3 +398,30 @@ func (f faultyMgmtRead) GetConfig(key string) (string, error) {
 	}
 	return f.Database.GetConfig(key)
 }
+
+// A replayed approved root-channel envelope is rejected for its stale sequence
+// before it can spend the approved service's own budget, so a captured request
+// replayed in bulk can't 429 the real service.
+func TestAReplayedApprovedEnvelopeKeepsTheServiceBudget(t *testing.T) {
+	m := newIsolatedMac(t)
+	seq := uint64(9000)
+	raw := m.service.seal(seq, map[string]any{"response_report": m.report}, m.rpub)
+	if got := openSealedHeartbeat(t, m.srv, postHeartbeat(t, m.srv, m.id, m.uuid, raw), m.rpriv); got["service_key"] != serviceKeyApproved {
+		t.Fatalf("the first request: %v", got)
+	}
+	if got := postHeartbeat(t, m.srv, m.id, m.uuid, raw); got["error"] != "root_channel_rejected" {
+		t.Fatalf("a replay should be rejected: %v", got)
+	}
+	for i := 0; i < 45; i++ {
+		postHeartbeat(t, m.srv, m.id, m.uuid, raw)
+	}
+	// The real service, at a fresh sequence, still gets its answer
+	fresh := m.service.seal(seq+1, map[string]any{"response_report": m.report}, m.rpub)
+	resp := postHeartbeat(t, m.srv, m.id, m.uuid, fresh)
+	if resp["error"] != nil {
+		t.Fatalf("the service after the replays was refused: %v", resp)
+	}
+	if got := openSealedHeartbeat(t, m.srv, resp, m.rpriv); got["service_key"] != serviceKeyApproved || isolationIn(got) == nil {
+		t.Fatalf("the service after the replays: %v", got)
+	}
+}

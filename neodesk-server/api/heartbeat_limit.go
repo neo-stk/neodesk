@@ -72,7 +72,7 @@ func (s *Server) allowRootUnauth(w http.ResponseWriter, deviceID, ip string) boo
 	if ok {
 		return true
 	}
-	s.dropClientAPICall(w, "device", ip, "heartbeat", wait)
+	s.dropClientAPICall(w, "root", ip, "heartbeat", wait)
 	return false
 }
 
@@ -84,10 +84,10 @@ func (s *Server) allowRootUnauth(w http.ResponseWriter, deviceID, ip string) boo
 // neodesk_client_api_dropped_total.
 func (s *Server) dropClientAPICall(w http.ResponseWriter, limit, ip, route string, wait time.Duration) {
 	if s.metrics != nil {
-		if limit == "device" {
-			s.metrics.ClientAPIDropsDevice.Add(1)
-		} else {
+		if limit == "address" {
 			s.metrics.ClientAPIDropsAddress.Add(1)
+		} else {
+			s.metrics.ClientAPIDropsDevice.Add(1)
 		}
 	}
 	now := time.Now()
@@ -109,6 +109,8 @@ func (s *Server) dropClientAPICall(w http.ResponseWriter, limit, ip, route strin
 		ceiling := s.heartbeatLimiter.Limit()
 		if limit == "device" {
 			ceiling = s.heartbeatDeviceLimiter.Limit()
+		} else if limit == "root" {
+			ceiling = s.rootUnauthLimiter.Limit()
 		}
 		log.Printf("[api] client API %s from %s refused: over the %s limit of %d a minute (further drops from it are not logged for a minute)",
 			route, ip, limit, ceiling)
