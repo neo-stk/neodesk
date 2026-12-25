@@ -41,14 +41,18 @@ func TestChatHistoryIsTheTokensDevice(t *testing.T) {
 
 // The operator's device list holds the devices of the account's scope:
 // with devices nobody was given hidden, the operator granted D1 sees D1
-// alone, the admin both (BUGS RV4).
+// and D3, which is in a folder open to it, the admin all (BUGS RV4).
 func TestOperatorDevicesFollowTheScope(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := routetest.New(t, routetest.Options{DB: db, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = "restricted" }})
 		ctx := context.Background()
 		for _, q := range []string{
-			`INSERT INTO peer (id, uuid, info) VALUES ('D1', 'u-1', '{}'), ('D2', 'u-2', '{}')`,
+			`INSERT INTO peer (id, uuid, info) VALUES ('D1', 'u-1', '{}'), ('D2', 'u-2', '{}'), ('D3', 'u-3', '{}')`,
 			`INSERT INTO user_peer_grants (user_id, peer_id) VALUES (5, 'D1')`,
+			`INSERT INTO folders (id, name) VALUES (7, 'Lab')`,
+			`INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('D3', 7)`,
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_7', 'Lab', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 5 FROM device_groups WHERE guid = 'folder_7'`,
 		} {
 			if _, err := db.Exec(ctx, q); err != nil {
 				t.Fatalf("%s: %v", q, err)
@@ -58,7 +62,7 @@ func TestOperatorDevicesFollowTheScope(t *testing.T) {
 			role string
 			user int64
 			want string
-		}{{"admin", 1, "D1,D2"}, {"operator", 5, "D1"}} {
+		}{{"admin", 1, "D1,D2,D3"}, {"operator", 5, "D1,D3"}} {
 			token := "tok-operator-devices-" + c.role
 			sum := sha256.Sum256([]byte(token))
 			if _, err := db.Exec(ctx, `INSERT INTO access_tokens (token, token_hash, user_id, client_id, client_uuid, expires_at)

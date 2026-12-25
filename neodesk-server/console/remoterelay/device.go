@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -30,15 +31,23 @@ var errNullInfoOS = errors.New("Cannot read properties of null (reading 'os')")
 // Device is db.getPeerById(id) as parsePeer shaped it: the device of the
 // console's table, copied from the signal server's table first when only
 // that one has it; nil when neither has it. A failed copy is logged and
-// counts as no device.
+// counts as no device. Its tags and folder are the ones in force, for the
+// device scope of the account that asks (devicegroups.TakeScope).
 func (s *Service) Device(ctx context.Context, id string) (*goapi.Object, error) {
 	if s.opts.DB == nil {
 		return nil, nil
 	}
-	return PeerByID(ctx, s.opts.DB, id)
+	device, err := PeerByID(ctx, s.opts.DB, id)
+	if err != nil || device == nil {
+		return nil, err
+	}
+	if err := devicegroups.TakeScope(ctx, s.opts.DB, device); err != nil {
+		return nil, err
+	}
+	return device, nil
 }
 
-// PeerByID is Device for a database.
+// PeerByID is the device as the console's table holds it.
 func PeerByID(ctx context.Context, db *store.DB, id string) (*goapi.Object, error) {
 	row, err := readPeer(ctx, db, id)
 	if err != nil || row != nil {
@@ -361,7 +370,7 @@ func copyOnSQLite(ctx context.Context, db *store.DB, id string) (bool, error) {
                                 status_online = excluded.status_online,
                                 last_online = COALESCE(excluded.last_online, last_online),
                                 is_deleted = 0,
-                                tags = COALESCE(NULLIF(excluded.tags, ''), tags)
+                                tags = excluded.tags
                         `, args...)
 	if err != nil {
 		return false, fmt.Errorf("copy device %s: %w", id, err)
