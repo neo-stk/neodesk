@@ -100,6 +100,9 @@ type serviceKeyRecord struct {
 	// Shell is what the approved service said about the Mac's shell
 	// (shell_signed_out.go)
 	Shell *rootShell `json:"shell,omitempty"`
+	// State says that the approved service applies the response state: its
+	// last request brought a report of it
+	State bool `json:"state,omitempty"`
 }
 
 func fingerprintOf(key string) string {
@@ -145,6 +148,26 @@ func (s *Server) storeServiceKey(deviceID string, record serviceKeyRecord) error
 func (s *Server) hasRootService(deviceID string) bool {
 	record := s.loadServiceKey(deviceID)
 	return record.Approved != nil || record.Request != nil || s.DeviceCapable(deviceID, CapRootChannel)
+}
+
+// serviceTakesState reports whether the device's approved service applies the
+// response state.
+func (s *Server) serviceTakesState(deviceID string) bool {
+	record := s.loadServiceKey(deviceID)
+	return record.Approved != nil && record.State
+}
+
+// noteServiceState keeps whether the approved service reports a response
+// state, which it does where it can isolate the computer.
+func (s *Server) noteServiceState(deviceID string, reports bool) error {
+	serviceKeyMu.Lock()
+	defer serviceKeyMu.Unlock()
+	record := s.loadServiceKey(deviceID)
+	if record.Approved == nil || record.State == reports {
+		return nil
+	}
+	record.State = reports
+	return s.storeServiceKey(deviceID, record)
 }
 
 // pendingDevice reports whether the computer waits for approval itself.
@@ -298,7 +321,7 @@ func (s *Server) decideServiceKey(r *http.Request, deviceID, verb, fingerprint, 
 			return errServiceKeyChanged
 		}
 		record.Refused = slices.DeleteFunc(record.Refused, func(k string) bool { return k == key.Key })
-		record.Approved, record.Request, record.Shell = key, nil, nil
+		record.Approved, record.Request, record.Shell, record.State = key, nil, nil, false
 		record.Approved.Refused, record.Approved.Changed = false, false
 		record.ApprovedAt, record.ApprovedBy = httpx.ISOTime(s.now()), actor
 	case "refuse", "withdraw":

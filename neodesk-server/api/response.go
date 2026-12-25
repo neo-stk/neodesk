@@ -237,7 +237,7 @@ func (s *Server) IssueResponse(req ResponseRequest) (*db.ResponseAction, error) 
 	default:
 		return nil, ErrResponseKind
 	}
-	if capability := ResponseCapabilityOf(req.Kind); capability != "" && !s.DeviceCapable(req.DeviceID, capability) {
+	if capability := ResponseCapabilityOf(req.Kind); capability != "" && !s.responseCapable(req.DeviceID, capability) {
 		return nil, &ResponseCapabilityError{Capability: capability}
 	}
 	// An isolation is stored with its allow list, which goes out even when
@@ -416,8 +416,18 @@ type allowSnapshot struct{ list, version string }
 
 // responseStateTaker reports whether the device applies response_state.
 func (s *Server) responseStateTaker(deviceID string) bool {
-	caps := s.verifiedIdentity(deviceID).Capabilities
-	return slices.Contains(caps, CapResponseBlockSessions) || slices.Contains(caps, CapResponseIsolate)
+	return s.responseCapable(deviceID, CapResponseBlockSessions) || s.responseCapable(deviceID, CapResponseIsolate)
+}
+
+// responseCapable is DeviceCapable for the response actions. What the
+// device's background service carries out it says itself (noteServiceState):
+// the list of the signed-in person's app, which passes it on, may be without
+// it for a while.
+func (s *Server) responseCapable(deviceID, capability string) bool {
+	if s.DeviceCapable(deviceID, capability) {
+		return true
+	}
+	return (capability == CapResponseIsolate || capability == CapResponseLockScreen) && s.serviceTakesState(deviceID)
 }
 
 // nudgeForResponse asks the device for a heartbeat now when it takes the
@@ -491,7 +501,7 @@ func (s *Server) responseCommands(deviceID string, commands []queuedTelemetryCom
 			s.withdrawResponse(action, code)
 			continue
 		}
-		if capability := ResponseCapabilityOf(action.Kind); capability != "" && !s.DeviceCapable(deviceID, capability) {
+		if capability := ResponseCapabilityOf(action.Kind); capability != "" && !s.responseCapable(deviceID, capability) {
 			s.withdrawResponse(action, "capability_missing")
 			continue
 		}
@@ -1278,9 +1288,10 @@ func validAllowHost(host string) bool {
 // without it, which the device would count as a silent server.
 var ErrResponseStateUnavailable = errors.New("response: the device's state could not be built")
 
-// responseStateWire is the response_state of a sealed answer: nil for a
-// device that doesn't take it or a heartbeat not signed by its pinned
-// key, ErrResponseStateUnavailable when it can't be built.
+// responseStateWire is the response_state of the sealed answer to a
+// device's heartbeat: nil for a device that doesn't take it or a heartbeat
+// not signed by its pinned key, ErrResponseStateUnavailable when it can't be
+// built.
 func (s *Server) responseStateWire(deviceID string, signer []byte) (map[string]any, error) {
 	if !s.responseStateTaker(deviceID) {
 		return nil, nil
@@ -1292,6 +1303,23 @@ func (s *Server) responseStateWire(deviceID string, signer []byte) (map[string]a
 	if peer == nil || len(signer) == 0 || responseKeyFP(peer.PK) != responseKeyFP(signer) {
 		return nil, nil
 	}
+	return s.buildResponseState(deviceID, signer)
+}
+
+// serviceResponseState is the response_state for the device's approved
+// background service. Every answer to it has one, or fails: the service
+// takes answers without one for a server that no longer speaks this, and
+// ends the isolation (docs/device-response.md 5).
+func (s *Server) serviceResponseState(deviceID string, deviceKey []byte) (map[string]any, error) {
+	if len(deviceKey) == 0 {
+		return nil, ErrResponseStateUnavailable
+	}
+	return s.buildResponseState(deviceID, deviceKey)
+}
+
+// buildResponseState is the device's state, bound to its key. Never nil
+// without an error.
+func (s *Server) buildResponseState(deviceID string, deviceKey []byte) (map[string]any, error) {
 	st, err := s.db.Response().GetResponseState(deviceID)
 	if err != nil {
 		return nil, ErrResponseStateUnavailable
@@ -1299,7 +1327,7 @@ func (s *Server) responseStateWire(deviceID string, signer []byte) (map[string]a
 	if st == nil {
 		st = &db.ResponseState{DeviceID: deviceID}
 	}
-	wire := map[string]any{"v": 1, "device_id": deviceID, "key_fp": responseKeyFP(peer.PK), "revision": st.Revision,
+	wire := map[string]any{"v": 1, "device_id": deviceID, "key_fp": responseKeyFP(deviceKey), "revision": st.Revision,
 		"server_time": responseTime(time.Now()), "it_name": s.responseITName(deviceID),
 		"block_sessions": nil, "isolation": nil}
 	if st.Blocked {

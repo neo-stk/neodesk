@@ -1,0 +1,237 @@
+package api
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
+)
+
+// isolatedMac is a computer isolated through its approved background service.
+type isolatedMac struct {
+	*responseDevice
+	service *rootService
+	seq     uint64
+	report  map[string]any
+}
+
+func newIsolatedMac(t *testing.T) *isolatedMac {
+	t.Helper()
+	d := newResponseDevice(t, CapRootChannel, CapResponseIsolate, CapResponseLockScreen)
+	m := &isolatedMac{responseDevice: d, service: newRootService(t, d.srv, d.id, d.priv), seq: 1}
+	m.service.approved(func(raw json.RawMessage) map[string]any {
+		return openSealedHeartbeat(t, d.srv, postHeartbeat(t, d.srv, d.id, d.uuid, raw), d.rpriv)
+	}, d.rpub)
+	m.report = map[string]any{"v": 1, "revision": 0, "outcome": "done", "isolated": false}
+	m.ask(t)
+	if _, err := d.srv.IssueResponse(ResponseRequest{DeviceID: d.id, Kind: db.ResponseIsolate, By: "admin"}); err != nil {
+		t.Fatal(err)
+	}
+	m.ask(t)
+	m.report = map[string]any{"v": 1, "revision": 1, "outcome": "done", "isolated": true, "confirmed": true}
+	if isolationIn(m.ask(t)) == nil {
+		t.Fatal("the service was not told of the isolation")
+	}
+	return m
+}
+
+// answerOf is what a request of the service gets, sealed or not.
+func (m *isolatedMac) answerOf(t *testing.T) map[string]any {
+	t.Helper()
+	m.seq++
+	return postHeartbeat(t, m.srv, m.id, m.uuid, m.service.seal(m.seq, map[string]any{"response_report": m.report}, m.rpub))
+}
+
+// ask is a request of the service with its opened answer.
+func (m *isolatedMac) ask(t *testing.T) map[string]any {
+	t.Helper()
+	return openSealedHeartbeat(t, m.srv, m.answerOf(t), m.rpriv)
+}
+
+func isolationIn(answer map[string]any) any {
+	state, _ := answer["response_state"].(map[string]any)
+	return state["isolation"]
+}
+
+// The service of an isolated computer hears of the isolation with every
+// answer, whatever the app of the signed-in person says or doesn't.
+func TestTheServiceGetsTheStateWhateverTheAppLists(t *testing.T) {
+	m := newIsolatedMac(t)
+	app := func(payload map[string]any) map[string]any {
+		payload["id"] = m.id
+		m.responseDevice.seq++
+		return openSealedHeartbeat(t, m.srv, postHeartbeat(t, m.srv, m.id, m.uuid,
+			sealClientHeartbeat(t, m.srv, m.id, m.priv, m.responseDevice.seq, payload, m.rpub)), m.rpriv)
+	}
+	for name, payload := range map[string]map[string]any{
+		"without the capability": {"product_sku": "neodesk-companion", "capabilities": []string{CapRootChannel}},
+		"of an older version":    {"product_sku": "neodesk-companion", "version": "1.0.0", "capabilities": []string{"telemetry"}},
+		"without any list":       {"product_sku": "neodesk-companion"},
+		"of a paused app":        {"paused": true},
+		"with a report of its own": {"product_sku": "neodesk-companion", "capabilities": []string{"telemetry"},
+			"response_report": map[string]any{"v": 1, "revision": 1, "outcome": "done", "isolated": false, "released_by": "local_admin"}},
+	} {
+		if got := app(payload); got["response_state"] != nil {
+			t.Errorf("a heartbeat %s got root's state: %v", name, got)
+		}
+		if isolationIn(m.ask(t)) == nil {
+			t.Errorf("after a heartbeat %s the service was not told of the isolation", name)
+		}
+		if view := m.srv.responseCapabilities(m.id); view["isolate"] != true {
+			t.Errorf("after a heartbeat %s the console shows %v", name, view)
+		}
+	}
+	// One without a signature
+	postHeartbeat(t, m.srv, m.id, m.uuid, nil)
+	if isolationIn(m.ask(t)) == nil {
+		t.Error("after a plain heartbeat the service was not told of the isolation")
+	}
+
+	// The release waits for the service's word, too, and the app learns that
+	// there is something for the service
+	release, err := m.srv.IssueResponse(ResponseRequest{DeviceID: m.id, Kind: db.ResponseRelease, By: "admin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := action(t, m.srv, release.ActionID); !db.ResponseOpen(got.Status) {
+		t.Fatalf("the release ended before the service took it: %+v", got)
+	}
+	if got := app(map[string]any{"product_sku": "neodesk-companion", "capabilities": []string{"telemetry"}}); got["root_check"] != true {
+		t.Fatalf("the app heard of no work for the service: %v", got)
+	}
+	if st, _ := m.ask(t)["response_state"].(map[string]any); st == nil || st["isolation"] != nil || st["revision"] != float64(2) {
+		t.Fatalf("the release as the service got it: %v", st)
+	}
+	m.report = map[string]any{"v": 1, "revision": 2, "outcome": "done", "isolated": false}
+	m.ask(t)
+	if got := action(t, m.srv, release.ActionID); got.Status != db.ResponseDone || got.Code != "" {
+		t.Fatalf("the release %+v", got)
+	}
+	// It can be isolated again without the app's word
+	if _, err := m.srv.IssueResponse(ResponseRequest{DeviceID: m.id, Kind: db.ResponseIsolate, By: "admin"}); err != nil {
+		t.Fatalf("isolating again: %v", err)
+	}
+	// A service that no longer reports a state can't
+	m.report = nil
+	m.ask(t)
+	var missing *ResponseCapabilityError
+	if _, err := m.srv.IssueResponse(ResponseRequest{DeviceID: m.id, Kind: db.ResponseLockScreen}); !errors.As(err, &missing) {
+		t.Fatalf("an action nobody on the computer takes: %v", err)
+	}
+}
+
+// What the computer's own keys and ID go through leaves the service with the
+// state, or without an answer that counts.
+func TestTheServiceKeepsTheStateThroughNewKeysAndIDs(t *testing.T) {
+	t.Run("a new key that waits", func(t *testing.T) {
+		m := newIsolatedMac(t)
+		other := newRootService(t, m.srv, m.id, m.priv)
+		m.srv.storeDeviceKeyRequest(&EnrollmentRequest{DeviceID: m.id, UUID: m.uuid, PublicKey: other.text()}, "198.51.100.7")
+		if m.srv.loadDeviceKeyRequest(m.id) == nil {
+			t.Fatal("no key waits")
+		}
+		if isolationIn(m.ask(t)) == nil {
+			t.Fatal("the service was not told of the isolation")
+		}
+	})
+	t.Run("a new ID", func(t *testing.T) {
+		m := newIsolatedMac(t)
+		if err := m.srv.db.ChangePeerID(m.id, "renamed-2", "test"); err != nil {
+			t.Fatal(err)
+		}
+		// Until root has the new ID, too, its request is answered in clear
+		if got := m.answerOf(t); got["neodesk_envelope"] != nil {
+			t.Fatalf("a request under the old ID: %v", got)
+		}
+		m.id, m.service.id = "renamed-2", "renamed-2"
+		if isolationIn(m.ask(t)) == nil {
+			t.Fatal("the service was not told of the isolation")
+		}
+	})
+	t.Run("a computer that has not registered its key yet", func(t *testing.T) {
+		m := newIsolatedMac(t)
+		peer, err := m.srv.db.GetPeer(m.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.srv.storeNdMgmtPublicKey(m.id, base64.StdEncoding.EncodeToString(peer.PK)); err != nil {
+			t.Fatal(err)
+		}
+		m.srv.db = withoutRegisteredKey{m.srv.db}
+		if isolationIn(m.ask(t)) == nil {
+			t.Fatal("the service was not told of the isolation")
+		}
+	})
+	t.Run("a computer added again", func(t *testing.T) {
+		m := newIsolatedMac(t)
+		peer, err := m.srv.db.GetPeer(m.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.srv.db.HardDeletePeer(m.id); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.answerOf(t); got["neodesk_envelope"] != nil {
+			t.Fatalf("a deleted computer's service: %v", got)
+		}
+		if err := m.srv.db.UpsertPeer(&db.Peer{ID: m.id, UUID: m.uuid, PK: peer.PK}); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.ask(t); got["service_key"] != serviceKeyWaiting || got["response_state"] != nil {
+			t.Fatalf("before a new approval: %v", got)
+		}
+		if err := m.service.decide("approve", m.service.fingerprint()); err != nil {
+			t.Fatal(err)
+		}
+		if isolationIn(m.ask(t)) == nil {
+			t.Fatal("the service was not told of the isolation it reports")
+		}
+	})
+}
+
+// withoutRegisteredKey is a database whose devices never registered with the
+// ID server.
+type withoutRegisteredKey struct{ db.Database }
+
+func (d withoutRegisteredKey) GetPeer(id string) (*db.Peer, error) {
+	peer, err := d.Database.GetPeer(id)
+	if peer != nil {
+		peer.PK = nil
+	}
+	return peer, err
+}
+
+// An approval that was taken back ends the channel: the service hears that,
+// and nothing about the state.
+func TestTheStateGoesWithTheApproval(t *testing.T) {
+	m := newIsolatedMac(t)
+	if err := m.service.decide("withdraw", m.service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.ask(t); got["service_key"] != serviceKeyRefused || got["response_state"] != nil || got["commands"] != nil {
+		t.Fatalf("after the approval was taken back: %v", got)
+	}
+	if err := m.service.decide("approve", m.service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	if isolationIn(m.ask(t)) == nil {
+		t.Fatal("approved again, the service was not told of the isolation")
+	}
+}
+
+// A state that can't be built fails the service's answer.
+func TestAServicesAnswerWithoutAStateFails(t *testing.T) {
+	m := newIsolatedMac(t)
+	whole := m.srv.db
+	m.srv.db = failingStates{whole}
+	if got := m.answerOf(t); got["neodesk_envelope"] != nil || got["error"] != "response_state_unavailable" {
+		t.Fatalf("with an unreadable state: %v", got)
+	}
+	m.srv.db = whole
+	// Nor without the device's key, as when its row can't be read
+	if state, err := m.srv.serviceResponseState(m.id, nil); err == nil || state != nil {
+		t.Fatalf("without a key: %v, %v", state, err)
+	}
+}

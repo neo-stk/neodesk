@@ -143,8 +143,7 @@ func sameHostName(a, b string) bool {
 
 // responseCapabilities says what the device can do, for the console.
 func (s *Server) responseCapabilities(deviceID string) map[string]any {
-	caps := s.verifiedIdentity(deviceID).Capabilities
-	has := func(c string) bool { return slices.Contains(caps, c) }
+	has := func(c string) bool { return s.responseCapable(deviceID, c) }
 	endSessions, block := "legacy", "server_only"
 	if has(CapResponseEndSessions) {
 		endSessions = "typed"
