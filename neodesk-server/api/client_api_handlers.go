@@ -1609,8 +1609,10 @@ func (s *Server) strategyTargetsOf(deviceID string) (deviceGroups map[string]boo
 		return deviceGroups, "", userGroups
 	}
 	username := strings.TrimSpace(p.User)
-	if key, err := s.db.ResolveUserAssignmentKey(username); err == nil {
-		userKey = key
+	if u, err := s.db.GetUser(username); err == nil && u != nil {
+		if key, err := s.db.EnsureUserGUID(u.ID); err == nil {
+			userKey = key
+		}
 	}
 	if s.panelStore != nil {
 		if id, err := s.panelStore.GetUserIDByUsername(username); err == nil && id > 0 {

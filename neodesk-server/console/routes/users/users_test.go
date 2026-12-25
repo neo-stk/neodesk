@@ -601,6 +601,30 @@ func TestListWritesNothing(t *testing.T) {
 	})
 }
 
+// The API server is told the strategy of the account it was chosen for.
+func TestStrategyGoesToTheChosenAccount(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		api := routetest.NewAPI()
+		w := world(t, storetest.Prepare(t, db, storetest.GoServerFirst), routetest.Options{API: api})
+		for _, q := range []string{
+			`INSERT INTO strategies (guid, name) VALUES ('st-1', 'Strategy one')`,
+			`INSERT INTO users (id, username, password_hash, role, guid) VALUES (123, 'other', 'x', 'operator', 'guid-other'), (900, '123', 'x', 'operator', 'guid-chosen')`,
+		} {
+			if _, err := db.Exec(context.Background(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		admin := w.As("admin")
+		api.Calls()
+		if got := admin.Do("PATCH", "/api/users/900", `{"strategy_guid":"st-1"}`); got.Status != http.StatusOK {
+			t.Fatalf("assign: %d %s", got.Status, got.Body)
+		}
+		if calls := strings.Join(api.Calls(), "\n"); !strings.Contains(calls, `POST /api/strategies/assign {"strategy":"st-1","users":["guid-chosen"]}`) {
+			t.Errorf("the API server was told:\n%s", calls)
+		}
+	})
+}
+
 // A deleted account leaves the list of who has a picture at once, not
 // when the list's 30 seconds run out (BUGS AV2).
 func TestDeletedUserLeavesTheAvatarList(t *testing.T) {

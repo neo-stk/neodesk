@@ -10,7 +10,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -128,7 +127,7 @@ func (h *handlers) applyScope(ctx context.Context, userID int64, username string
 			return err
 		}
 		if h.d.Backend.IsNeoDesk() {
-			h.tellStrategy(ctx, username, assigned)
+			h.tellStrategy(ctx, userID, assigned)
 		}
 	}
 	return nil
@@ -143,8 +142,11 @@ type strategyAssignment struct {
 
 // tellStrategy hands an account's strategy to the API server. A failure
 // is logged and changes nothing: the assignment is stored already.
-func (h *handlers) tellStrategy(ctx context.Context, username, strategy string) {
-	key, err := assignmentKey(ctx, h.d.Store, jsbind.Trim(username))
+func (h *handlers) tellStrategy(ctx context.Context, userID int64, strategy string) {
+	key, err := ensureAccountGUID(ctx, h.d.Store, userID)
+	if err == nil && key == "" {
+		err = errUserNotFound
+	}
 	if err == nil {
 		_, err = h.d.GoAPI.Post(ctx, "/strategies/assign", goapi.Body(strategyAssignment{Strategy: strategy, Users: []string{key}}))
 	}

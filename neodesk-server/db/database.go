@@ -1100,6 +1100,10 @@ type Database interface {
 	ResolveUserAssignmentKey(ref string) (string, error)
 	ResolveDeviceGroupAssignmentKey(ref string) (string, error)
 	EnsurePeerGUID(id string) (string, error)
+	// EnsureUserGUID is the assignment key of exactly the account with this
+	// ID. ResolveUserAssignmentKey takes what a person typed, and an
+	// account's name can read like another account's guid or ID.
+	EnsureUserGUID(userID int64) (string, error)
 	GetPeerIDByGUID(guid string) (string, error)
 	SetStrategyEnabled(guid string, enabled bool) error
 	ListProDeviceRefs(idFilter string, limit, offset int) ([]ProDeviceRef, int, error)

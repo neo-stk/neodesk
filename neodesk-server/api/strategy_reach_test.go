@@ -2,6 +2,7 @@ package api
 
 import (
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
@@ -102,6 +103,57 @@ func TestAccessRulesReachGroupsAndUsers(t *testing.T) {
 	} {
 		if got := srv.clientStrategyConfigOptions(c.device); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s gets %v, want %v", c.device, got, c.want)
+		}
+	}
+}
+
+// TestAccessRulesTakeTheAccountByItsName: the account of a device is the one
+// with exactly the name the device gives, also when the name reads like
+// another account's guid; a name that is only an account's ID is nobody's.
+func TestAccessRulesTakeTheAccountByItsName(t *testing.T) {
+	database := testSetupDB(t)
+	t.Cleanup(func() { database.Close() })
+	alice := &db.User{Username: "alice", PasswordHash: "x", Role: "operator"}
+	if err := database.CreateUser(alice); err != nil {
+		t.Fatal(err)
+	}
+	aliceKey, err := database.EnsureUserGUID(alice.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	twin := &db.User{Username: aliceKey, PasswordHash: "x", Role: "operator"}
+	if err := database.CreateUser(twin); err != nil {
+		t.Fatal(err)
+	}
+	twinKey, err := database.EnsureUserGUID(twin.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for guid, rule := range map[string]struct{ key, permissions string }{
+		"s-alice": {aliceKey, `{"enable-audio":"N"}`},
+		"s-twin":  {twinKey, `{"enable-tunnel":"N"}`},
+	} {
+		if err := database.CreateStrategy(&db.Strategy{GUID: guid, Name: guid, Enabled: true, Permissions: rule.permissions}); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.AssignStrategy(guid, nil, []string{rule.key}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+	for device, c := range map[string]struct {
+		user string
+		want map[string]string
+	}{
+		"PEERAAA1": {"alice", map[string]string{"enable-audio": "N"}},
+		"PEERBBB2": {aliceKey, map[string]string{"enable-tunnel": "N"}},
+		"PEERCCC3": {strconv.FormatInt(alice.ID, 10), map[string]string{}},
+	} {
+		if err := database.UpsertPeer(&db.Peer{ID: device, User: c.user}); err != nil {
+			t.Fatal(err)
+		}
+		if got := srv.clientStrategyConfigOptions(device); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("the device of %q gets %v, want %v", c.user, got, c.want)
 		}
 	}
 }

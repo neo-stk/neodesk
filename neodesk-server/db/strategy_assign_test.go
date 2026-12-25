@@ -63,3 +63,23 @@ func TestAssignStrategy(t *testing.T) {
 		t.Fatalf("DeleteStrategy: %v", err)
 	}
 }
+
+// TestAssignmentReferencesTakeTheBestMatch: an account goes by its guid, then
+// its user name, then its id; a device group goes by its guid before its name.
+func TestAssignmentReferencesTakeTheBestMatch(t *testing.T) {
+	freshStores(t, func(t *testing.T, database Database) {
+		rawExec(t, database, `INSERT INTO users (id, username, password_hash, role, guid) VALUES (100, 'zoe', 'x', 'viewer', 'g-zoe'), (101, 'g-bob', 'x', 'viewer', 'g-other'),
+			(200, '100', 'x', 'viewer', 'g-hundred'), (201, 'bob', 'x', 'viewer', 'g-bob')`)
+		rawExec(t, database, `INSERT INTO device_groups (id, guid, name) VALUES (1, 'dg-1', 'dg-2'), (2, 'dg-2', 'Lab')`)
+		for ref, want := range map[string]string{"100": "g-hundred", "g-bob": "g-bob", "zoe": "g-zoe", "201": "g-bob"} {
+			if guid, err := database.ResolveUserAssignmentKey(ref); err != nil || guid != want {
+				t.Errorf("account %q: %s, %v; want %s", ref, guid, err, want)
+			}
+		}
+		for ref, want := range map[string]string{"dg-2": "dg-2", "Lab": "dg-2"} {
+			if guid, err := database.ResolveDeviceGroupAssignmentKey(ref); err != nil || guid != want {
+				t.Errorf("device group %q: %s, %v; want %s", ref, guid, err, want)
+			}
+		}
+	})
+}
