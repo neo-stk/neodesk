@@ -45,6 +45,10 @@ type deviceKeyRequest struct {
 	Version     string `json:"version"`
 	IP          string `json:"ip"`
 	RequestedAt string `json:"requested_at"`
+	// Source is "id_server" for a key the ID server refused and noted
+	// (signal requestKey), which takes it back once the device registers
+	// with the key the server has; "" for one a join brought.
+	Source string `json:"source,omitempty"`
 }
 
 // storeDeviceKeyRequest keeps the key of a computer an invite redeem

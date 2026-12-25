@@ -26,8 +26,8 @@ import (
 // device registers again freely while its key and uuid stay; changing
 // either needs a proof made with the key it has. The first key of a device
 // the server knows without one (firstKey) needs the device's token, an
-// approval of that key or that the signal server has it, and so does an
-// enrollment token for a device the server knows. The first uuid of a
+// approval of that key or that the device was enrolled with it, and so does
+// an enrollment token for a device the server knows. The first uuid of a
 // known device is stored only when the request carries the device's token
 // or a proof made with its key, and is left out otherwise. While the
 // device has no key, its token also changes the uuid.
@@ -210,7 +210,7 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 				}
 				if !first.proven {
 					return refuse(http.StatusForbidden, "identity_proof_required",
-						"The first key of a known device requires its device token, an approval of this key, or the key the ID server has"), nil
+						"The first key of a known device requires its device token, an approval of this key, or the key it was enrolled with"), nil
 				}
 			}
 			return policy{leaveUUID: storedUUID == "" && !byToken}, nil
@@ -273,7 +273,7 @@ type knownDevice struct {
 	// token
 	known bool
 	// proven: the request carries the device's token, or its key is the one
-	// the operator approved or the signal server has
+	// the operator approved or the device was enrolled with
 	proven bool
 	// approvedWithoutKey: the approved registration carried no key
 	approvedWithoutKey bool
@@ -294,12 +294,12 @@ func (h *handlers) firstKey(r *http.Request, id, key string) (knownDevice, error
 		d.known, d.approvedWithoutKey = true, !ok
 		d.proven = d.proven || ok && reviewed == key
 	}
-	onServer, serverKey, err := signalServerKey(ctx, h.d.Store, id)
+	onServer, enrolled, err := enrolledKey(ctx, h.d.Store, id)
 	if err != nil {
 		return d, err
 	}
 	if onServer {
-		has, ok := canonicalKey(serverKey)
+		has, ok := canonicalKey(enrolled)
 		d.known = true
 		d.proven = d.proven || ok && has == key
 	}

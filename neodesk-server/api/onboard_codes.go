@@ -686,6 +686,15 @@ func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved 
 	case existing.DeviceType == onboardDeviceType:
 		// A computer that had quick support joins for good: it stops
 		// being temporary.
+		// The session named no key: the one it joins with is its first. It
+		// goes before the type, so a join that fails here can be made again.
+		if _, err := s.loadNdMgmtPublicKey(req.DeviceID); errors.Is(err, errDeviceKeyUnread) {
+			return false, fmt.Errorf("keep device: %w", err)
+		} else if err != nil && req.PublicKey != "" {
+			if err := s.storeNdMgmtPublicKey(req.DeviceID, req.PublicKey); err != nil {
+				return false, fmt.Errorf("keep the key of the device: %w", err)
+			}
+		}
 		if err := s.db.UpdatePeerFields(req.DeviceID, map[string]string{"device_type": "neodesk", "tags": ""}); err != nil {
 			return false, fmt.Errorf("keep device: %w", err)
 		}

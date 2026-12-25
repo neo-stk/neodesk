@@ -140,20 +140,26 @@ func tableExists(ctx context.Context, db *store.DB, name string) (bool, error) {
 	return err == nil, err
 }
 
-// signalServerKey returns the key the signal server has of a device, and
-// whether it knows the device at all.
-func signalServerKey(ctx context.Context, db *store.DB, id string) (known bool, pk any, err error) {
+// enrolledKey returns the key a device in the signal server's table was
+// enrolled with (api storeNdMgmtPublicKey), nil without one, and whether the
+// signal server knows the device at all. The key it registers with there
+// (peers.pk) is not read.
+func enrolledKey(ctx context.Context, db *store.DB, id string) (known bool, key any, err error) {
 	if ok, err := tableExists(ctx, db, "peers"); err != nil || !ok {
 		return false, nil, err
 	}
-	err = db.QueryRow(ctx, "SELECT pk FROM peers WHERE id = ?", id).Scan(&pk)
+	var enrolled sql.NullString
+	err = db.QueryRow(ctx, "SELECT (SELECT value FROM server_config WHERE key = ?) FROM peers WHERE id = ?", "device_public_key_"+id, id).Scan(&enrolled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil, nil
 	}
 	if err != nil {
-		return false, nil, fmt.Errorf("read the ID server's key of %s: %w", id, err)
+		return false, nil, fmt.Errorf("read the key %s was enrolled with: %w", id, err)
 	}
-	return true, pk, nil
+	if !enrolled.Valid {
+		return true, nil, nil
+	}
+	return true, enrolled.String, nil
 }
 
 // successor is the row of the id a device was renamed to.

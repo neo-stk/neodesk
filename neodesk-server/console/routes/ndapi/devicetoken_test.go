@@ -85,7 +85,7 @@ func TestRegistrationEndsWithADeviceToken(t *testing.T) {
 // TestFirstKeyOfAKnownDevice: a device the server knows without a key of
 // it (the console's row, an approved registration, the signal server's
 // row) takes its first key only with its device token, an approval of that
-// key, or when the signal server has the key, and keeps the key it has.
+// key, or when it was enrolled with the key, and keeps the key it has.
 func TestFirstKeyOfAKnownDevice(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)
@@ -141,10 +141,12 @@ func TestFirstKeyOfAKnownDevice(t *testing.T) {
 		exec("INSERT INTO pending_registrations (device_id, public_key, status) VALUES ('APRDEV1', ?, 'approved')", own)
 		exec("INSERT INTO pending_registrations (device_id, public_key, status) VALUES ('APRDEV2', ?, 'approved')", own)
 		for _, id := range []string{"SRVDEV1", "SRVDEV2"} {
-			exec("INSERT INTO peers (id, pk) VALUES (?, ?)", id, ownBytes)
+			exec("INSERT INTO peers (id) VALUES (?)", id)
+			exec("INSERT INTO server_config (key, value) VALUES (?, ?)", "device_public_key_"+id, own)
 		}
+		exec("INSERT INTO peers (id, pk) VALUES ('SRVDEV3', ?)", ownBytes)
 
-		for _, device := range []string{"ROWDEV1", "SRVDEV1", "SRVDEV2", "APRDEV0", "APRDEV1", "APRDEV2"} {
+		for _, device := range []string{"ROWDEV1", "SRVDEV1", "SRVDEV2", "SRVDEV3", "APRDEV0", "APRDEV1", "APRDEV2"} {
 			token := deviceToken(t, w, "tok-"+device, device)
 			for range 2 {
 				if got := register(device, other, otherKey); got != 403 {
@@ -155,7 +157,12 @@ func TestFirstKeyOfAKnownDevice(t *testing.T) {
 				t.Errorf("%s lost its token: %v", device, err)
 			}
 			var headers []string
-			if device == "ROWDEV1" || device == "APRDEV0" {
+			if device == "SRVDEV3" {
+				if got := register(device, own, ownKey); got != 403 {
+					t.Errorf("%s with only the signal server's key: %d, want 403", device, got)
+				}
+			}
+			if device == "ROWDEV1" || device == "APRDEV0" || device == "SRVDEV3" {
 				headers = []string{"Authorization", "Bearer " + token}
 			}
 			if got := register(device, own, ownKey, headers...); got != 200 {

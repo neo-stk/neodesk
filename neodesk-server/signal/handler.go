@@ -809,8 +809,8 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 		}
 	}
 	// A key refused before a restart or before the entry expired stays
-	// refused until the peer registers with the stored key
-	entry.KeyRefused = len(entry.PK) > 0 && s.keyRefusedStored(id)
+	// refused until the peer registers with a key the server takes
+	entry.KeyRefused = dbPeer != nil && s.keyRefusedStored(id)
 
 	movedFrom := s.remotePeerOwner(entry.ID)
 	s.peers.Put(entry)
@@ -819,6 +819,7 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 		s.sendUDP(registerPeerResponse(true), raddr)
 		return
 	}
+	s.deviceIsBack(dbPeer, clientHost)
 
 	// The stored key signs relay answers at once, but the peer is asked for
 	// its key all the same, as hbbs and the WebSocket path do: a computer
@@ -981,6 +982,11 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 			log.Printf("[signal] Failed to check the enrollment of %s before RegisterPk: %v", id, err)
 			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 		}
+		// An approval in between made the device's row
+		if existingPeer, err = s.db.GetPeer(id); err != nil {
+			log.Printf("[signal] Failed to check peer %s after its enrollment check: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
 	}
 	if !allowed {
 		s.enrollmentLogf(id, "Rejected new peer PK registration: %s from %s (enrollment policy)", id, clientHost)
@@ -1008,8 +1014,8 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	}
 
 	// The identity stored for the id, live or persisted. After a restart
-	// peer.Map is empty; the persisted identity still binds the id. Empty
-	// stored fields remain enrollable for legacy rows and first enrollment.
+	// peer.Map is empty; the persisted identity still binds the id. A device
+	// without a stored key gets its first one below (isFirstKey).
 	storedUUID, storedPK, _ := s.peers.Keys(id)
 	if existingPeer != nil {
 		if len(storedUUID) == 0 && existingPeer.UUID != "" {
@@ -1039,7 +1045,36 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 			log.Printf("[signal] PK mismatch for %s", id)
 			s.securityEvent(events.SecurityKeyMismatch, clientHost, id, "key_mismatch")
 			s.refuseKey(id, addrStr)
+			if existingPeer != nil && len(storedUUID) > 0 && !s.onlineWithKey(id, storedPK) {
+				// The computer itself, reset or installed anew
+				s.requestKey(existingPeer, msg.Pk, clientHost)
+			}
 			return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
+		}
+	}
+	if existingPeer != nil && len(storedPK) == 0 {
+		enrolled, err := s.enrolledKey(id)
+		if err != nil {
+			log.Printf("[signal] Failed to load the enrolled key of %s: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
+		first, err := s.isFirstKey(existingPeer, enrolled, msg.Uuid, msg.Pk)
+		if err != nil {
+			log.Printf("[signal] Failed to load the quick support session of %s: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
+		if !first {
+			s.refuseFirstKey(existingPeer, enrolled, msg.Pk, addrStr)
+			return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
+		}
+	}
+	if existingPeer != nil {
+		s.dropRequestedKey(id, "")
+	} else {
+		// The key of an enrollment that ended before it made the device
+		if err := s.db.DeleteConfig(enrolledKeyConfigPrefix + id); err != nil {
+			log.Printf("[signal] Failed to remove an earlier key of %s: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 		}
 	}
 	s.acceptKey(id)
@@ -1098,7 +1133,9 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 // (see `change_id_shared` in the client), so an empty pk must stay valid — but
 // only when the caller proves the identity another way. This now mirrors hbbs:
 // accept a change when the supplied pk matches the stored pk, or when the
-// supplied UUID matches the stored UUID. Everything else is rejected.
+// supplied UUID matches the stored UUID. Everything else is rejected. For a
+// device that has not registered a key yet, the key it was enrolled with is
+// the stored one. The change sets no key.
 func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.RendezvousMessage {
 	oldID := msg.OldId
 	newID := msg.Id
@@ -1124,10 +1161,14 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 	// RustDesk 1.4.x change-ID sends RegisterPk without pk (see change_id_shared).
 	// A supplied pk must match; an omitted pk is only acceptable together with a
 	// matching UUID below (audit C2).
-	effectivePK := msg.Pk
-	if len(effectivePK) == 0 {
-		effectivePK = oldPeer.PK
-	} else if len(oldPeer.PK) > 0 && !bytes.Equal(oldPeer.PK, effectivePK) {
+	storedPK := oldPeer.PK
+	if len(storedPK) == 0 {
+		if storedPK, err = s.enrolledKey(oldID); err != nil {
+			log.Printf("[signal] Failed to load the enrolled key of %s before ID change: %v", oldID, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
+	}
+	if len(msg.Pk) > 0 && !bytes.Equal(storedPK, msg.Pk) {
 		log.Printf("[signal] Rejected ID change %s → %s: PK mismatch", oldID, newID)
 		s.securityEvent(events.SecurityKeyMismatch, hostFromAddrString(addrStr), oldID, "id_change_key_mismatch")
 		return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
@@ -1137,11 +1178,9 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 	// The UUID comparison used to be limited to 16-byte wire values, which let
 	// any caller skip the check by sending a different length.
 	storedUUID := peerUUIDFromDB(oldPeer.UUID)
-	pkProven := len(msg.Pk) > 0 && len(oldPeer.PK) > 0 && bytes.Equal(oldPeer.PK, msg.Pk)
+	pkProven := len(msg.Pk) > 0 && len(storedPK) > 0 && bytes.Equal(storedPK, msg.Pk)
 	uuidProven := len(msg.Uuid) > 0 && len(storedUUID) > 0 && peerUUIDEqual(storedUUID, msg.Uuid)
-	// A row with no stored identity has nothing to steal; keep legacy rows working.
-	noStoredIdentity := len(oldPeer.PK) == 0 && len(storedUUID) == 0
-	if !pkProven && !uuidProven && !noStoredIdentity {
+	if !pkProven && !uuidProven {
 		log.Printf("[signal] Rejected ID change %s → %s: no matching PK or UUID", oldID, newID)
 		s.auditRefusal(audit.ActionPeerRegistrationRejected, hostFromAddrString(addrStr), oldID, map[string]string{
 			"reason": "id_change_without_identity_proof",
@@ -1212,7 +1251,7 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 		if len(msg.Uuid) > 0 {
 			newUUID = normalizePeerUUIDBytes(msg.Uuid)
 		}
-		s.peers.SetKeys(newID, newUUID, effectivePK)
+		s.peers.SetKeys(newID, newUUID, oldPeer.PK)
 	}
 
 	log.Printf("[signal] ID changed: %s → %s", oldID, newID)

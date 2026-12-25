@@ -1286,7 +1286,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 			s.writeHeartbeatResponse(w, deviceID, paused, reply, verifiedDeviceKey)
 			return
 		}
-		s.rememberVerifiedIdentity(deviceID, body)
+		s.rememberVerifiedIdentity(peer, body)
 		s.unsealed.sealed(deviceID)
 		if body.UptimeSeconds != nil {
 			s.noteDeviceStarted(deviceID, *body.UptimeSeconds, time.Now())
@@ -1298,7 +1298,7 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 		packetKeyWanted = s.notePacketKey(deviceID, verifiedDeviceKey, body.PacketKey)
 	} else {
-		s.rememberUnverifiedIdentity(deviceID, body)
+		s.rememberUnverifiedIdentity(peer, body)
 		// Counts only for a device that sealed them before (reportsStalledOf),
 		// and changes nothing but a note on its page: anyone can send one
 		if s.hasSignedHeartbeats(deviceID) {
@@ -1812,7 +1812,7 @@ func (s *Server) handleClientSysinfo(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ID_NOT_FOUND")) //nolint:errcheck
 		return
 	}
-	s.classifyPeerFromClient(deviceID, body.ProductSKU, body.ConnMode, false)
+	s.classifyPeerFromClient(peer, body.ProductSKU, body.ConnMode, false)
 
 	// Use platform or os field (RustDesk client may send either)
 	osValue := body.Platform

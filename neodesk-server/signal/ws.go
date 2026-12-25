@@ -628,6 +628,9 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 	movedFrom := s.remotePeerOwner(entry.ID)
 	s.peers.Put(entry)
 	s.notePeerHere(entry.ID, movedFrom)
+	if !s.keyRefusedStored(id) {
+		s.deviceIsBack(dbPeer, clientHost)
+	}
 
 	log.Printf("[signal] New WS peer registered: %s from %s", id, remoteAddr)
 	s.db.UpdatePeerStatus(id, "ONLINE", remoteAddr, "signal")

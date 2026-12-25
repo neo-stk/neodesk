@@ -1450,12 +1450,18 @@ type pendingEnrollmentMeta struct {
 	ServiceKey string `json:"service_key,omitempty"`
 }
 
+// parsePendingEnrollmentMeta reads a waiting request. The type of a quick
+// support session's device counts as none, since the session makes that
+// device itself (admitOnboardDevice).
 func parsePendingEnrollmentMeta(raw string) pendingEnrollmentMeta {
 	var meta pendingEnrollmentMeta
 	if raw == "" {
 		return meta
 	}
 	_ = json.Unmarshal([]byte(raw), &meta)
+	if strings.EqualFold(strings.TrimSpace(meta.DeviceType), onboardDeviceType) {
+		meta.DeviceType = ""
+	}
 	return meta
 }
 
@@ -2119,6 +2125,7 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 	if req == nil || req.DeviceID == "" {
 		return fmt.Errorf("device enrollment requires a device ID")
 	}
+	fresh := false
 	if resetSecureState {
 		state, err := s.db.GetPeerIDState(req.DeviceID)
 		if err != nil {
@@ -2126,6 +2133,7 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		}
 		switch state {
 		case db.PeerIDMissing:
+			fresh = true
 			// Only an authorized fresh enrollment may clear an orphaned
 			// sequence. Never infer key rotation from a PK mismatch.
 			if err := s.resetSecureDeviceState(req.DeviceID); err != nil {
@@ -2142,6 +2150,18 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 	}
 	tags := normalizeEnrollmentTags(req.Tags)
 
+	// The key goes first: the ID server refuses a device whose key it doesn't
+	// find here, while a try without a device can be made again. That one then
+	// replaces the key or, bringing none, removes it.
+	if req.PublicKey != "" {
+		if err := s.storeNdMgmtPublicKey(req.DeviceID, req.PublicKey); err != nil {
+			return fmt.Errorf("store the key of the device: %w", err)
+		}
+	} else if fresh {
+		if err := s.db.DeleteConfig(ndMgmtPublicKeyConfigPref + req.DeviceID); err != nil {
+			return fmt.Errorf("remove an earlier key of the device: %w", err)
+		}
+	}
 	if err := s.db.UpsertPeer(&db.Peer{
 		ID:         req.DeviceID,
 		UUID:       req.UUID,
@@ -2154,6 +2174,11 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		Tags:       tags,
 		Status:     "ONLINE",
 	}); err != nil {
+		if fresh && req.PublicKey != "" {
+			if derr := s.db.DeleteConfig(ndMgmtPublicKeyConfigPref + req.DeviceID); derr != nil {
+				log.Printf("[API] The key of %s stays although the device wasn't created: %v", req.DeviceID, derr)
+			}
+		}
 		return fmt.Errorf("create enrolled peer: %w", err)
 	}
 
@@ -2176,11 +2201,6 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		}
 	}
 
-	if req.PublicKey != "" {
-		if err := s.storeNdMgmtPublicKey(req.DeviceID, req.PublicKey); err != nil {
-			log.Printf("[API] Failed to persist enrollment public key for %s: %v", req.DeviceID, err)
-		}
-	}
 	return nil
 }
 

@@ -399,9 +399,12 @@ func TestTemporaryDeviceIsTakenOverOrKeptForGood(t *testing.T) {
 	}
 	code := makeOnboardCode(t, srv, map[string]any{"kind": "join"}).Code
 	if status, out := onboardCall(t, srv, http.MethodPost, "/api/onboard/codes/redeem", map[string]any{
-		"code": code, "kind": "join", "device": map[string]any{"device_id": "600000001"},
+		"code": code, "kind": "join", "device": map[string]any{"device_id": "600000001", "public_key": newJoinKey(t).b64},
 	}); status != http.StatusOK || out.Device.Created {
 		t.Fatalf("join: %d %+v", status, out)
+	}
+	if _, err := srv.loadNdMgmtPublicKey("600000001"); err != nil {
+		t.Errorf("the joined device has no key: %v", err)
 	}
 	if p, _ := srv.db.GetPeer("600000001"); p == nil || p.DeviceType == onboardDeviceType {
 		t.Fatalf("the joined device is still temporary: %+v", p)
