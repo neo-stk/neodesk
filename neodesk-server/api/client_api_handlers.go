@@ -817,6 +817,9 @@ func (s *Server) syncAddressBookTagsToPeers(r *http.Request, abType, data string
 			continue
 		}
 		seenPeers[id] = true
+		if p, err := s.db.GetPeer(id); err != nil || p == nil {
+			continue // no device of this server, or a removed one
+		}
 		if visible, err := s.deviceVisible(r, id); err != nil || !visible {
 			continue
 		}
