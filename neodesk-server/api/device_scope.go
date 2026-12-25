@@ -61,7 +61,8 @@ func (s *Server) heldByOrg(orgID, id string) (bool, error) {
 }
 
 // deviceVisible reports whether the device groups, folders and grants let
-// the caller see the device or remote target.
+// the caller see the device, a removed one too, or remote target. An id the
+// server has neither for is visible.
 func (s *Server) deviceVisible(r *http.Request, peerID string) (bool, error) {
 	if s.panelStore == nil {
 		return true, nil
@@ -76,7 +77,7 @@ func (s *Server) deviceVisible(r *http.Request, peerID string) (bool, error) {
 			return false, fmt.Errorf("load remote target %s: %w", peerID, err)
 		}
 		if target == nil {
-			return true, nil
+			return s.anyDeviceVisible(r, peerID, true)
 		}
 		visible, err := s.visibleRemoteTargets(r, []*db.RemoteTarget{target})
 		return len(visible) == 1, err
