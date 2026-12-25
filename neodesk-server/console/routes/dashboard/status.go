@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
@@ -48,6 +49,10 @@ type statusData struct {
 	// "unreadable" or "differs" (from the one of another server of the
 	// installation); said to accounts with server.config
 	KeyFileProblem string `json:"key_file_problem,omitempty"`
+	// SignOnAccountsWaiting counts the accounts that need an email address
+	// before they can sign in with single sign-on, of those the caller may
+	// change; said to accounts with user.edit
+	SignOnAccountsWaiting int `json:"signon_accounts_waiting_count,omitempty"`
 }
 
 // serverStatus answers GET /api/server/status: whether the API, the
@@ -106,6 +111,7 @@ func (h *handlers) serverStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	kit.OK(w, r, statusData{
 		KeyFileProblem:         keyFileProblem,
+		SignOnAccountsWaiting:  h.signOnAccountsWaiting(r),
 		WazuhAgentSync:         wazuhAgentSync,
 		WazuhVulnerabilitySync: wazuhVulnerabilitySync,
 		WazuhAlertImport:       wazuhAlertImport,
@@ -124,6 +130,40 @@ func (h *handlers) serverStatus(w http.ResponseWriter, r *http.Request) {
 		ClientAPIPort:          clientAPIPort,
 		ConsolePort:            cfg.Port,
 	})
+}
+
+// signOnAccountsWaiting counts the accounts waiting for an email address
+// (kit.Deps.SignOnWaiting) that the caller may change. A failure is logged,
+// and the status goes out without them.
+func (h *handlers) signOnAccountsWaiting(r *http.Request) int {
+	caller := kit.User(r)
+	if h.d.SignOnWaiting == nil || caller == nil || !kit.HasPermission(r, "user.edit") {
+		return 0
+	}
+	waiting, err := h.d.SignOnWaiting()
+	if err != nil {
+		h.log.Error("Accounts waiting for an email address:", err)
+		return 0
+	}
+	count := 0
+	mayChange := map[string]bool{} // by role, asked once each
+	for _, u := range waiting {
+		may, known := mayChange[u.Role]
+		if !known || u.ID == caller.ID {
+			may, err = h.d.Access.MayChangeAccount(r.Context(), caller.ID, caller.Role, access.PolicyUser{ID: u.ID, Role: u.Role})
+			if err != nil {
+				h.log.Error("Accounts waiting for an email address:", err)
+				return 0
+			}
+			if u.ID != caller.ID {
+				mayChange[u.Role] = may
+			}
+		}
+		if may {
+			count++
+		}
+	}
+	return count
 }
 
 // probe reports whether something accepts TCP connections on a port:

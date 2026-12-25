@@ -31,6 +31,7 @@ const signOnHelp = `If it is this person's, enter the address on the account und
 // belongs to this address, whatever it is named; oidcAccountOfSeveral
 // decides when there are more. A new account is named like the address.
 func (s *Server) oidcAccount(result *auth.OIDCResult, signup bool) (user *db.User, username, errCode string) {
+	s.noteSignOn(result)
 	if !result.NameFromAddress {
 		user, err := s.db.GetUser(result.Username)
 		if err != nil {

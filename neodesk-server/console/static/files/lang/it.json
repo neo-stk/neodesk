@@ -3713,7 +3713,10 @@
     "widget_title_hint": "Lascia vuoto per usare il nome del widget.",
     "widget_width": "Larghezza",
     "key_file_unreadable": "Il server non riesce a leggere il file della chiave .device_vault_key. Controlla il file e i suoi permessi, poi riavvia il server.",
-    "key_file_differs": "I server di questa installazione hanno file .device_vault_key diversi. Conserva una copia di ogni file, poi metti quello che apre le password salvate su tutti i server e riavviali."
+    "key_file_differs": "I server di questa installazione hanno file .device_vault_key diversi. Conserva una copia di ogni file, poi metti quello che apre le password salvate su tutti i server e riavviali.",
+    "signon_address_how": "Inseriscilo in Persone, oppure per tutti insieme sul server: {command}",
+    "signon_address_many": "{count} account hanno bisogno di un indirizzo email prima di poter accedere con l’accesso singolo.",
+    "signon_address_one": "{count} account ha bisogno di un indirizzo email prima di poter accedere con l’accesso singolo."
   },
   "dataguard": {
     "action": "Azione",

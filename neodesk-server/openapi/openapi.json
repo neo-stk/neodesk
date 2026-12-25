@@ -55453,6 +55453,10 @@
              ],
              "description": "What is wrong with the server's .device_vault_key: unreadable, or differs when another running server of the installation has another one. Left out while nothing is wrong. Only supplied with server.config."
             },
+            "signon_accounts_waiting_count": {
+             "type": "integer",
+             "description": "How many accounts need an email address before they can sign in with single sign-on, of those you may change. Left out while there are none. Only supplied with user.edit."
+            },
             "wazuh_agent_sync": {
              "type": "boolean",
              "description": "Present and true when the account can read connection coverage and a Wazuh connection syncs agents."

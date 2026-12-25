@@ -446,6 +446,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Sites:          sitedata.New(opts.Data),
 		AddressBooks:   addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
 	}
+	if opts.Data != nil {
+		s.deps.SignOnWaiting = func() ([]*db.User, error) { return db.SignOnWaiting(opts.Data) }
+	}
 	s.deps.ServerInfo = serverinfo.New(serverinfo.Options{
 		PubKeyPath: cfg.PubKeyPath,
 		APIKeyPath: cfg.APIKeyPath,

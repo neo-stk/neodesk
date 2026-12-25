@@ -3713,7 +3713,10 @@
     "widget_title_hint": "비워 두면 위젯의 기본 이름을 사용합니다.",
     "widget_width": "너비",
     "key_file_unreadable": "서버가 키 파일 .device_vault_key를 읽을 수 없습니다. 파일과 권한을 확인한 후 서버를 다시 시작하세요.",
-    "key_file_differs": "이 설치의 서버마다 .device_vault_key 파일이 다릅니다. 각 파일의 사본을 보관하고, 저장된 비밀번호를 여는 파일을 모든 서버에 넣은 후 다시 시작하세요."
+    "key_file_differs": "이 설치의 서버마다 .device_vault_key 파일이 다릅니다. 각 파일의 사본을 보관하고, 저장된 비밀번호를 여는 파일을 모든 서버에 넣은 후 다시 시작하세요.",
+    "signon_address_how": "사용자에서 입력하거나 서버에서 한 번에 입력하세요: {command}",
+    "signon_address_many": "계정 {count}개가 통합 로그인으로 로그인하려면 이메일 주소가 필요합니다.",
+    "signon_address_one": "계정 {count}개가 통합 로그인으로 로그인하려면 이메일 주소가 필요합니다."
   },
   "dataguard": {
     "action": "동작",

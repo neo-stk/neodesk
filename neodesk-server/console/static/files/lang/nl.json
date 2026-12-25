@@ -3713,7 +3713,10 @@
     "widget_title_hint": "Laat leeg voor de eigen naam van de widget.",
     "widget_width": "Breedte",
     "key_file_unreadable": "De server kan het sleutelbestand .device_vault_key niet lezen. Controleer het bestand en de rechten en start de server opnieuw.",
-    "key_file_differs": "De servers van deze installatie hebben verschillende .device_vault_key-bestanden. Bewaar een kopie van elk bestand, zet het bestand dat je opgeslagen wachtwoorden opent op alle servers en start ze opnieuw."
+    "key_file_differs": "De servers van deze installatie hebben verschillende .device_vault_key-bestanden. Bewaar een kopie van elk bestand, zet het bestand dat je opgeslagen wachtwoorden opent op alle servers en start ze opnieuw.",
+    "signon_address_how": "Vul het in onder Personen, of voor alle tegelijk op de server: {command}",
+    "signon_address_many": "{count} accounts hebben een e-mailadres nodig voordat ze zich met single sign-on kunnen aanmelden.",
+    "signon_address_one": "{count} account heeft een e-mailadres nodig voordat het zich met single sign-on kan aanmelden."
   },
   "dataguard": {
     "action": "Actie",

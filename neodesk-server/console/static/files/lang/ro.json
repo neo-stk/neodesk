@@ -3738,7 +3738,11 @@
     "widget_title_hint": "Lasă gol pentru numele propriu al widgetului.",
     "widget_width": "Lățime",
     "key_file_unreadable": "Serverul nu poate citi fișierul cu cheia .device_vault_key. Verificați fișierul și permisiunile lui, apoi reporniți serverul.",
-    "key_file_differs": "Serverele acestei instalări au fișiere .device_vault_key diferite. Păstrați o copie a fiecărui fișier, puneți-l pe cel care deschide parolele salvate pe toate serverele și reporniți-le."
+    "key_file_differs": "Serverele acestei instalări au fișiere .device_vault_key diferite. Păstrați o copie a fiecărui fișier, puneți-l pe cel care deschide parolele salvate pe toate serverele și reporniți-le.",
+    "signon_address_how": "Introdu adresa la Persoane sau pentru toate odată pe server: {command}",
+    "signon_address_many": "{count} de conturi au nevoie de o adresă de e-mail înainte să se poată conecta prin autentificare unică.",
+    "signon_address_many#few": "{count} conturi au nevoie de o adresă de e-mail înainte să se poată conecta prin autentificare unică.",
+    "signon_address_one": "{count} cont are nevoie de o adresă de e-mail înainte să se poată conecta prin autentificare unică."
   },
   "dataguard": {
     "action": "Acțiune",

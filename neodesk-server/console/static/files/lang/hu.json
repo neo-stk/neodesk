@@ -3719,7 +3719,10 @@
     "widget_title_hint": "Hagyja üresen a widget saját nevéhez.",
     "widget_width": "Szélesség",
     "key_file_unreadable": "A szerver nem tudja olvasni a .device_vault_key kulcsfájlt. Ellenőrizze a fájlt és a jogosultságait, majd indítsa újra a szervert.",
-    "key_file_differs": "A telepítés szerverei eltérő .device_vault_key fájlokat használnak. Őrizzen meg egy másolatot minden fájlról, tegye a mentett jelszavakat megnyitó fájlt minden szerverre, és indítsa újra őket."
+    "key_file_differs": "A telepítés szerverei eltérő .device_vault_key fájlokat használnak. Őrizzen meg egy másolatot minden fájlról, tegye a mentett jelszavakat megnyitó fájlt minden szerverre, és indítsa újra őket.",
+    "signon_address_how": "Add meg a Személyek oldalon, vagy mindegyikhez egyszerre a kiszolgálón: {command}",
+    "signon_address_many": "{count} fióknak e-mail-címre van szüksége, mielőtt egyszeri bejelentkezéssel bejelentkezhet.",
+    "signon_address_one": "{count} fióknak e-mail-címre van szüksége, mielőtt egyszeri bejelentkezéssel bejelentkezhet."
   },
   "dataguard": {
     "action": "Művelet",

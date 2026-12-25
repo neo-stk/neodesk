@@ -3751,7 +3751,12 @@
     "widget_title_hint": "Zostaw puste, aby użyć nazwy widżetu.",
     "widget_width": "Szerokość",
     "key_file_unreadable": "Serwer nie może odczytać pliku klucza .device_vault_key. Sprawdź plik i jego uprawnienia, a potem uruchom serwer ponownie.",
-    "key_file_differs": "Serwery tej instalacji mają różne pliki .device_vault_key. Zachowaj kopię każdego pliku, umieść ten, który otwiera zapisane hasła, na wszystkich serwerach i uruchom je ponownie."
+    "key_file_differs": "Serwery tej instalacji mają różne pliki .device_vault_key. Zachowaj kopię każdego pliku, umieść ten, który otwiera zapisane hasła, na wszystkich serwerach i uruchom je ponownie.",
+    "signon_address_how": "Wpisz go w sekcji Osoby albo dla wszystkich naraz na serwerze: {command}",
+    "signon_address_many": "Konta, które potrzebują adresu e-mail, zanim będą mogły zalogować się przez logowanie jednokrotne: {count}.",
+    "signon_address_many#few": "{count} konta potrzebują adresu e-mail, zanim będą mogły zalogować się przez logowanie jednokrotne.",
+    "signon_address_many#many": "{count} kont potrzebuje adresu e-mail, zanim będzie mogło zalogować się przez logowanie jednokrotne.",
+    "signon_address_one": "{count} konto potrzebuje adresu e-mail, zanim będzie mogło zalogować się przez logowanie jednokrotne."
   },
   "dataguard": {
     "action": "Działanie",

@@ -3713,7 +3713,10 @@
     "widget_title_hint": "Déjalo vacío para usar el nombre propio del widget.",
     "widget_width": "Ancho",
     "key_file_unreadable": "El servidor no puede leer su archivo de clave .device_vault_key. Comprueba el archivo y sus permisos y reinicia el servidor.",
-    "key_file_differs": "Los servidores de esta instalación tienen archivos .device_vault_key distintos. Guarda una copia de cada archivo, pon el que abre tus contraseñas guardadas en todos los servidores y reinícialos."
+    "key_file_differs": "Los servidores de esta instalación tienen archivos .device_vault_key distintos. Guarda una copia de cada archivo, pon el que abre tus contraseñas guardadas en todos los servidores y reinícialos.",
+    "signon_address_how": "Introdúcela en Personas, o para todas a la vez en el servidor: {command}",
+    "signon_address_many": "{count} cuentas necesitan una dirección de correo antes de poder iniciar sesión con el inicio de sesión único.",
+    "signon_address_one": "{count} cuenta necesita una dirección de correo antes de poder iniciar sesión con el inicio de sesión único."
   },
   "dataguard": {
     "action": "Acción",

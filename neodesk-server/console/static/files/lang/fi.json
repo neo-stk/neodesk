@@ -3719,7 +3719,10 @@
     "widget_title_hint": "Jätä tyhjäksi, niin widget käyttää omaa nimeään.",
     "widget_width": "Leveys",
     "key_file_unreadable": "Palvelin ei voi lukea avaintiedostoaan .device_vault_key. Tarkista tiedosto ja sen oikeudet ja käynnistä palvelin uudelleen.",
-    "key_file_differs": "Tämän asennuksen palvelimilla on eri .device_vault_key-tiedostot. Säilytä kopio jokaisesta tiedostosta, laita tallennetut salasanasi avaava tiedosto kaikille palvelimille ja käynnistä ne uudelleen."
+    "key_file_differs": "Tämän asennuksen palvelimilla on eri .device_vault_key-tiedostot. Säilytä kopio jokaisesta tiedostosta, laita tallennetut salasanasi avaava tiedosto kaikille palvelimille ja käynnistä ne uudelleen.",
+    "signon_address_how": "Anna se kohdassa Henkilöt tai kaikille kerralla palvelimella: {command}",
+    "signon_address_many": "{count} tiliä tarvitsee sähköpostiosoitteen, ennen kuin niillä voi kirjautua kertakirjautumisella.",
+    "signon_address_one": "{count} tili tarvitsee sähköpostiosoitteen, ennen kuin sillä voi kirjautua kertakirjautumisella."
   },
   "dataguard": {
     "action": "Toiminto",

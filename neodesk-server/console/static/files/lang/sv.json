@@ -3719,7 +3719,10 @@
     "widget_title_hint": "Lämna tomt för widgetens eget namn.",
     "widget_width": "Bredd",
     "key_file_unreadable": "Servern kan inte läsa sin nyckelfil .device_vault_key. Kontrollera filen och dess behörigheter och starta om servern.",
-    "key_file_differs": "Servrarna i den här installationen har olika .device_vault_key-filer. Spara en kopia av varje fil, lägg den som öppnar dina sparade lösenord på alla servrar och starta om dem."
+    "key_file_differs": "Servrarna i den här installationen har olika .device_vault_key-filer. Spara en kopia av varje fil, lägg den som öppnar dina sparade lösenord på alla servrar och starta om dem.",
+    "signon_address_how": "Ange den under Personer, eller för alla på en gång på servern: {command}",
+    "signon_address_many": "{count} konton behöver en e-postadress innan de kan logga in med enkel inloggning.",
+    "signon_address_one": "{count} konto behöver en e-postadress innan det kan logga in med enkel inloggning."
   },
   "dataguard": {
     "action": "Åtgärd",

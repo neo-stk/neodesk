@@ -936,6 +936,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		apiSrv.InitLDAP()
 		// OIDC/OAuth2 provider (loads config from DB, hot-reloadable via API)
 		apiSrv.InitOIDC()
+		apiSrv.LogSignOnWaiting()
 
 		// CDAP Gateway (optional — custom device automation protocol)
 		var cdapGw *cdap.Gateway

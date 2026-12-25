@@ -3719,7 +3719,10 @@
     "widget_title_hint": "La stå tomt for widgetens eget navn.",
     "widget_width": "Bredde",
     "key_file_unreadable": "Serveren kan ikke lese nøkkelfilen .device_vault_key. Kontroller filen og rettighetene, og start serveren på nytt.",
-    "key_file_differs": "Serverne i denne installasjonen har ulike .device_vault_key-filer. Ta vare på en kopi av hver fil, legg den som åpner de lagrede passordene dine, på alle serverne og start dem på nytt."
+    "key_file_differs": "Serverne i denne installasjonen har ulike .device_vault_key-filer. Ta vare på en kopi av hver fil, legg den som åpner de lagrede passordene dine, på alle serverne og start dem på nytt.",
+    "signon_address_how": "Skriv den inn under Personer, eller for alle på én gang på serveren: {command}",
+    "signon_address_many": "{count} kontoer trenger en e-postadresse før de kan logge på med enkel pålogging.",
+    "signon_address_one": "{count} konto trenger en e-postadresse før den kan logge på med enkel pålogging."
   },
   "dataguard": {
     "action": "Handling",

@@ -3713,7 +3713,10 @@
     "widget_title_hint": "留空則使用小組件本身的名稱。",
     "widget_width": "寬度",
     "key_file_unreadable": "伺服器無法讀取金鑰檔案 .device_vault_key。請檢查該檔案及其權限，然後重新啟動伺服器。",
-    "key_file_differs": "此安裝的各伺服器使用了不同的 .device_vault_key 檔案。請保留每個檔案的副本，然後將能開啟已儲存密碼的那個檔案放到所有伺服器上並重新啟動它們。"
+    "key_file_differs": "此安裝的各伺服器使用了不同的 .device_vault_key 檔案。請保留每個檔案的副本，然後將能開啟已儲存密碼的那個檔案放到所有伺服器上並重新啟動它們。",
+    "signon_address_how": "請在「人員」中輸入，或在伺服器上為所有帳戶一次輸入：{command}",
+    "signon_address_many": "{count} 個帳戶需要先有電子郵件地址，才能使用單一登入。",
+    "signon_address_one": "{count} 個帳戶需要先有電子郵件地址，才能使用單一登入。"
   },
   "dataguard": {
     "action": "動作",

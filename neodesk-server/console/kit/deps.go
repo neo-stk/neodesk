@@ -221,6 +221,10 @@ type Deps struct {
 	// Sites is the server's sites and relay nodes (package sitedata); nil
 	// for a console without the server's database.
 	Sites *sitedata.Service
+	// SignOnWaiting returns the accounts that need an email address before
+	// they can sign in with single sign-on (db.SignOnWaiting); nil for a
+	// console without the server's database.
+	SignOnWaiting func() ([]*db.User, error)
 	// AddressBooks is the server's shared address books (package
 	// addressbooks); nil for a console without the server's database.
 	AddressBooks *addressbooks.Service
