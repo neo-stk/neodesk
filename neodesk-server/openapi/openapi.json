@@ -41774,7 +41774,7 @@
         "properties": {
          "key": {
           "type": "string",
-          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min"
+          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min, and no key that starts with policy_"
          },
          "value": {
           "type": "string"
@@ -41799,7 +41799,7 @@
       }
      },
      "400": {
-      "description": "No key, a retired key, or an id a path can't take",
+      "description": "No key, a retired key, the key of a policy, or an id a path can't take",
       "content": {
        "application/json": {
         "schema": {
@@ -98952,7 +98952,7 @@
    "put": {
     "operationId": "serverPutOrgIdSettings",
     "summary": "Store one setting of an organization",
-    "description": "Nothing checks the key against a list, nor that the organization exists. Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\").",
+    "description": "Nothing checks the key against a list, nor that the organization exists. The policies have their own route. Super admins and global admins reach every organization; anyone else only one they are a member of, or the organization of their organization sign-in (403 \"Not a member of this organization\").",
     "tags": [
      "server organizations"
     ],
@@ -98976,7 +98976,7 @@
         "properties": {
          "key": {
           "type": "string",
-          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min"
+          "description": "Not one of the retired connection_policy, allow_file_transfer, allow_clipboard and max_session_duration_min, and no key that starts with policy_"
          },
          "value": {
           "type": "string"
@@ -99001,7 +99001,7 @@
       }
      },
      "400": {
-      "description": "No key, or a retired key (\"this setting is no longer stored\")",
+      "description": "No key, a retired key (\"this setting is no longer stored\"), or the key of a policy",
       "content": {
        "application/json": {
         "schema": {

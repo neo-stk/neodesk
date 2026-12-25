@@ -769,6 +769,12 @@ func (s *Server) handleSetOrgSetting(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"this setting is no longer stored"}`, http.StatusBadRequest)
 		return
 	}
+	// The policies are in the same table, but only handleSetOrgPolicy, which
+	// checks them, stores one
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(body.Key)), "policy_") {
+		http.Error(w, `{"error":"this is a policy: change it with PUT /api/org/{id}/policy/{category}"}`, http.StatusBadRequest)
+		return
+	}
 
 	if err := s.db.SetOrgSetting(orgID, body.Key, body.Value); err != nil {
 		log.Printf("[org] SetOrgSetting error: %v", err)
