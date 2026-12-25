@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"net/textproto"
+	"net/url"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -198,7 +199,22 @@ func (s *Service) Delete(ctx context.Context, id string) (*Target, error) {
 }
 
 // apply checks in against t and writes it into t, sealing the secrets.
+//
+// A header value and a credential go only to the server they were given
+// for: with another one they have to be given again.
 func (s *Service) apply(ctx context.Context, t *Target, in Input, opened Opened) error {
+	address, server := originOf(t.URL), originOf(t.Settings["server"])
+	keptHeader, keptSecret := "", ""
+	if in.Headers == nil {
+		for name := range opened.Headers {
+			keptHeader = name
+		}
+	}
+	if in.Secrets == nil {
+		for name := range opened.Secrets {
+			keptSecret = name
+		}
+	}
 	if in.Name != nil {
 		name := strings.TrimSpace(*in.Name)
 		if name == "" || utf8.RuneCountInString(name) > 80 {
@@ -291,7 +307,7 @@ func (s *Service) apply(ctx context.Context, t *Target, in Input, opened Opened)
 				if !ok {
 					return invalid("headers", "Enter a value for the header "+name+".")
 				}
-				value = old
+				value, keptHeader = old, canon
 			}
 			if err := CheckHeaderValue(value); err != nil {
 				return invalid("headers", err.Error())
@@ -320,7 +336,9 @@ func (s *Service) apply(ctx context.Context, t *Target, in Input, opened Opened)
 		secrets := map[string]string{}
 		for k, v := range *in.Secrets {
 			if Keep(v) {
-				v = opened.Secrets[k]
+				if v = opened.Secrets[k]; v != "" {
+					keptSecret = k
+				}
 			}
 			if v != "" {
 				secrets[k] = v
@@ -344,11 +362,32 @@ func (s *Service) apply(ctx context.Context, t *Target, in Input, opened Opened)
 			return err
 		}
 	}
+	if keptHeader != "" && originOf(t.URL) != address {
+		return invalid("headers", "The address leads to another server: enter the value of the header "+keptHeader+" again.")
+	}
+	if keptSecret != "" && originOf(t.Settings["server"]) != server {
+		return invalid("secrets."+keptSecret, "The address leads to another server: enter the token again.")
+	}
 	if _, stored := t.Settings["framing"]; stored && t.Kind == KindSyslog && strings.HasPrefix(t.URL, "udp://") {
 		t.Settings = maps.Clone(t.Settings)
 		delete(t.Settings, "framing")
 	}
 	return s.seal(t, opened)
+}
+
+// originOf is the server an address leads to: scheme, host and port, "" for
+// no address.
+func originOf(address any) string {
+	raw, _ := address.(string)
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	port := u.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	}
+	return u.Scheme + "://" + strings.ToLower(u.Hostname()) + ":" + port
 }
 
 func lookupHeader(h map[string]string, canon string) (string, bool) {

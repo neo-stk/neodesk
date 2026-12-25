@@ -367,7 +367,17 @@ func (s *Service) apply(m *Mailbox, in Input) ([]string, error) {
 		m.Category = *in.Category
 		changed = append(changed, "category")
 	}
-	if in.Password != nil && !integrations.Keep(*in.Password) {
+	// The stored password goes only to the server and the account it was
+	// given for, with the certificate checked as before
+	given := in.Password != nil && !integrations.Keep(*in.Password)
+	switch {
+	case given || before.PasswordSealed == "":
+	case !strings.EqualFold(before.Host, m.Host) || before.Port != m.Port || before.Username != m.Username:
+		return nil, invalid("password", "The password is required when the host, port or username changes.")
+	case before.TLSVerify && !m.TLSVerify:
+		return nil, invalid("password", "The password is required when the certificate check is turned off.")
+	}
+	if given {
 		if *in.Password == "" || len(*in.Password) > 1000 || strings.ContainsAny(*in.Password, "\r\n\x00") {
 			return nil, invalid("password", "The password is required.")
 		}

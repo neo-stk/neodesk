@@ -5,7 +5,8 @@
   has), custom headers as name and value rows, and whether it is on.
 
   Stored header values come back as ********; a row left so keeps its
-  value, a row whose name changed needs a value of its own. The signing
+  value, a row whose name changed needs a value of its own, and so does
+  every row when the address leads to another server. The signing
   secret is made by the server: shown once after Add, and after New
   secret, which this sheet offers for a webhook that exists. Refusals of
   the server go on their field (code invalid_<field>).
@@ -29,6 +30,7 @@
 	import EventPicker from './EventPicker.svelte';
 	import ScopeFields, { type ScopeChoice } from './ScopeFields.svelte';
 	import {
+		hasMoved,
 		headerProblem,
 		MAX_HEADERS,
 		MAX_NAME,
@@ -64,13 +66,15 @@
 	/** The target being changed; '' for a new one */
 	const editId = untrack(() => target?.id ?? '');
 	const creating = !editId;
+	const storedUrl = untrack(() => target?.url ?? '');
 
 	const form = createForm<WebhookValues>({
 		id: 'webhook-form',
 		initial: untrack(() => webhookValues(target)),
 		validate: (v) => {
 			const out: Record<string, string> = {};
-			for (const [field, p] of Object.entries(webhookProblems(v))) if (p) out[field] = problemText(p);
+			for (const [field, p] of Object.entries(webhookProblems(v, storedUrl)))
+				if (p) out[field] = problemText(p);
 			return Object.keys(out).length ? out : null;
 		},
 		submit: async (v) => {
@@ -90,7 +94,7 @@
 	});
 
 	const v = $derived(form.values);
-	const headerAt = $derived(headerProblem(v.headers));
+	const headerAt = $derived(headerProblem(v.headers, hasMoved(v, storedUrl)));
 
 	function addHeader() {
 		form.values.headers = [...v.headers, { name: '', value: '', stored: '' }];
