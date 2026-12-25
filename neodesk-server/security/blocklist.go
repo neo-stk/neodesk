@@ -46,6 +46,7 @@ type Blocklist struct {
 	filePath string                 // Path to blocklist file (optional)
 	store    Store                  // Keeps the runtime additions (optional)
 	onChange func()                 // hears runtime changes (OnChange)
+	changes  uint64                 // counts the changes, for Reload
 }
 
 // Store keeps the entries added at run time (BlockIP, BlockID,
@@ -267,6 +268,7 @@ func (b *Blocklist) BlockIP(ip, reason string) error {
 	if old, ok := b.ips[ipKey(ip)]; ok && old.Value != ip {
 		b.drop(BlockIP, old.Value)
 	}
+	b.changes++
 	b.ips[ipKey(ip)] = entry
 	return nil
 }
@@ -286,6 +288,7 @@ func (b *Blocklist) BlockID(id, reason string) error {
 	if err := b.keep(entry); err != nil {
 		return err
 	}
+	b.changes++
 	b.ids[id] = entry
 	return nil
 }
@@ -310,6 +313,7 @@ func (b *Blocklist) BlockCIDR(cidr, reason string) error {
 	if err := b.keep(entry); err != nil {
 		return err
 	}
+	b.changes++
 	b.networks = append(b.networks, &networkEntry{net: ipNet, entry: entry})
 	return nil
 }
@@ -320,6 +324,7 @@ func (b *Blocklist) UnblockIP(ip string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if e, ok := b.ips[ipKey(ip)]; ok {
+		b.changes++
 		delete(b.ips, ipKey(ip))
 		b.drop(BlockIP, e.Value)
 		return true
@@ -333,6 +338,7 @@ func (b *Blocklist) UnblockID(id string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if _, ok := b.ids[id]; ok {
+		b.changes++
 		delete(b.ids, id)
 		b.drop(BlockID, id)
 		return true
@@ -347,6 +353,7 @@ func (b *Blocklist) UnblockCIDR(cidr string) bool {
 	defer b.mu.Unlock()
 	for i, ne := range b.networks {
 		if ne.entry.Value == cidr {
+			b.changes++
 			b.networks = append(b.networks[:i], b.networks[i+1:]...)
 			b.drop(BlockNet, cidr)
 			return true
@@ -446,24 +453,33 @@ func (b *Blocklist) changed() {
 
 // Reload reads the blocklist again from its file and its store: another
 // instance changed the entries. The new entries replace the old ones at
-// once, so no check runs against a half-loaded list.
+// once, so no check runs against a half-loaded list. What was read before
+// an entry changed here is not used but read again.
 func (b *Blocklist) Reload() error {
-	b.mu.RLock()
-	path, store := b.filePath, b.store
-	b.mu.RUnlock()
-	fresh := NewBlocklist()
-	if path != "" {
-		if err := fresh.LoadFromFile(path); err != nil {
-			return err
+	for {
+		b.mu.RLock()
+		path, store, changes := b.filePath, b.store, b.changes
+		b.mu.RUnlock()
+		fresh := NewBlocklist()
+		if path != "" {
+			if err := fresh.LoadFromFile(path); err != nil {
+				return err
+			}
+		}
+		if store != nil {
+			if err := fresh.UseStore(store); err != nil {
+				return err
+			}
+		}
+		b.mu.Lock()
+		current := b.changes == changes
+		if current {
+			b.ips, b.ids, b.networks = fresh.ips, fresh.ids, fresh.networks
+			b.changes++
+		}
+		b.mu.Unlock()
+		if current {
+			return nil
 		}
 	}
-	if store != nil {
-		if err := fresh.UseStore(store); err != nil {
-			return err
-		}
-	}
-	b.mu.Lock()
-	b.ips, b.ids, b.networks = fresh.ips, fresh.ids, fresh.networks
-	b.mu.Unlock()
-	return nil
 }
