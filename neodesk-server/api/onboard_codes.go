@@ -19,6 +19,7 @@ package api
 // a wrong code from an expired, used or revoked one.
 
 import (
+	"context"
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
@@ -33,6 +34,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
@@ -751,6 +753,13 @@ func (s *Server) handleOnboardRedeem(w http.ResponseWriter, r *http.Request) {
 
 	s.onboardMu.Lock()
 	defer s.onboardMu.Unlock()
+	letGo, err := s.holdOnboardCode(r.Context(), body.Code)
+	if err != nil {
+		log.Printf("[API] A code could not be held for its use: %v", err)
+		onboardFail(w, http.StatusServiceUnavailable, "database_busy")
+		return
+	}
+	defer letGo()
 	hash, record := s.liveOnboardRecord(body.Code)
 	if record == nil || record.Kind != body.Kind {
 		onboardUnusable(w)
@@ -782,9 +791,8 @@ func (s *Server) handleOnboardRedeem(w http.ResponseWriter, r *http.Request) {
 	if record.Kind == onboardKindJoin && body.Device != nil {
 		s.noteOnboardJoin(record, strings.TrimSpace(body.Device.DeviceID), "")
 	}
-	if record.UsesLeft <= 0 {
-		s.deletePairingRecord(hash)
-	} else if err := s.storePairingRecord(hash, record); err != nil {
+	// A code revoked meanwhile stays revoked
+	if _, err := s.spendPairingUse(hash); err != nil {
 		if sqliteuri.IsBusy(err) {
 			onboardFail(w, http.StatusServiceUnavailable, "database_busy")
 			return
@@ -815,6 +823,40 @@ func (s *Server) onboardAdmitFailed(w http.ResponseWriter, deviceID string, err 
 		return
 	}
 	onboardFail(w, http.StatusInternalServerError, "admit_failed")
+}
+
+// How long an instance holds a code at most, and how long another one waits
+// for it.
+const (
+	onboardHoldFor  = time.Minute
+	onboardHoldWait = 5 * time.Second
+)
+
+// holdOnboardCode keeps the other instances of the installation from the
+// code while this one admits a device with it, as onboardMu keeps other
+// requests here: the code is read, and its use taken off, with the device
+// admitted in between. letGo ends it. A server alone has nobody to keep out.
+func (s *Server) holdOnboardCode(ctx context.Context, code string) (letGo func(), err error) {
+	if s.sharedKV == nil {
+		return func() {}, nil
+	}
+	key, me := "onboard:redeem:"+pairingCodeHash(code), uuid.NewString()
+	ctx, cancel := context.WithTimeout(ctx, onboardHoldWait)
+	defer cancel()
+	for {
+		_, held, err := s.sharedKV.SetNX(ctx, key, me, onboardHoldFor)
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			return func() { _ = s.sharedKV.DelIf(context.Background(), key, me) }, nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errors.New("another instance holds it")
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 }
 
 // handleOnboardPrune deletes expired and used codes.
