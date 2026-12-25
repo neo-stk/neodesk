@@ -71,8 +71,8 @@ func TestPanelGroupWritesKeepOutClosedGroups(t *testing.T) {
 	}
 }
 
-// unreadableGroups fails the reads of a group's access list, members and
-// an account's devices.
+// unreadableGroups fails the reads of the groups, a group's access list and
+// members, a tag's devices and an account's devices.
 type unreadableGroups struct {
 	*db.SQLiteDB
 	fails string
@@ -83,6 +83,20 @@ func (d unreadableGroups) GetDeviceGroupACL(guid string) (*db.DeviceGroupACL, er
 		return nil, errUnreadable
 	}
 	return d.SQLiteDB.GetDeviceGroupACL(guid)
+}
+
+func (d unreadableGroups) ListDeviceGroups() ([]*db.DeviceGroup, error) {
+	if d.fails == "groups" {
+		return nil, errUnreadable
+	}
+	return d.SQLiteDB.ListDeviceGroups()
+}
+
+func (d unreadableGroups) ListPeersByTag(tag string) ([]*db.Peer, error) {
+	if d.fails == "tags" {
+		return nil, errUnreadable
+	}
+	return d.SQLiteDB.ListPeersByTag(tag)
 }
 
 func (d unreadableGroups) ListDeviceGroupPeerIDs(guid string) ([]string, error) {
