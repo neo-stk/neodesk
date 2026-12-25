@@ -16,11 +16,13 @@ import (
 func TestLoginNamesTheClientsAddressToTheAPIServer(t *testing.T) {
 	var mu sync.Mutex
 	var addrs []string
+	recorded := false
 	h, _ := directConsole(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/auth/login" {
 			ip, _ := api.SignInAddress(r.Context())
 			mu.Lock()
 			addrs = append(addrs, ip)
+			recorded = api.SignInRecorded(r.Context())
 			mu.Unlock()
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -34,6 +36,9 @@ func TestLoginNamesTheClientsAddressToTheAPIServer(t *testing.T) {
 	defer mu.Unlock()
 	if len(addrs) != 1 || addrs[0] != "192.0.2.1" {
 		t.Errorf("the API server's sign-in calls named %q; want the client's address", addrs)
+	}
+	if !recorded {
+		t.Error("the API server isn't told that the console records the failure")
 	}
 }
 

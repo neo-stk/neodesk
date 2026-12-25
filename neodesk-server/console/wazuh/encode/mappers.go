@@ -523,7 +523,9 @@ func audit(e *event) error {
 		return errors.New("audit entry without its action")
 	}
 	e.action = action
-	if row, ok := catalogue.Lookup(catalogue.AuditAction, action); ok {
+	// A sign-in the server events feed sorted by its reason has a type its
+	// action's row doesn't name, and keeps the type's own words and level
+	if row, ok := catalogue.Lookup(catalogue.AuditAction, action); ok && (row.Type == "" || row.Type == string(e.ev.Type)) {
 		// the event's own subject is the action or the sign-in type's
 		// fixed text; the row's description says it in words
 		e.category, e.level, e.subject = string(row.Category), row.Level, row.Description

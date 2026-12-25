@@ -469,6 +469,7 @@ var signInActions = map[string]string{
 	"login_second_factor":             "signin.second_factor_required",
 	"api_login_tfa_required":          "signin.second_factor_required",
 	"totp_failed":                     "signin.second_factor_failed",
+	"api_tfa_failed":                  "signin.second_factor_failed",
 	"totp_unavailable":                "signin.second_factor_failed",
 }
 

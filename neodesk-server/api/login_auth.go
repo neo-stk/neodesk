@@ -31,6 +31,35 @@ func SignInAddress(ctx context.Context) (string, bool) {
 	return ip, ok && ip != ""
 }
 
+// signInRecordedKey marks an in-process sign-in whose caller records a
+// failure itself.
+type signInRecordedKey struct{}
+
+// WithSignInRecorded returns ctx for an in-process sign-in whose failure
+// the console writes to its own audit log. The server event of that failure
+// says so (audit.ViaConsole), so the two entries of one sign-in don't count
+// twice.
+func WithSignInRecorded(ctx context.Context) context.Context {
+	return context.WithValue(ctx, signInRecordedKey{}, true)
+}
+
+// SignInRecorded reports whether WithSignInRecorded marked ctx.
+func SignInRecorded(ctx context.Context) bool { return ctx.Value(signInRecordedKey{}) != nil }
+
+// noteFailedSignIn records a refused user name and password.
+func (s *Server) noteFailedSignIn(ctx context.Context, clientIP, username string, details map[string]string) {
+	if s.auditLog == nil {
+		return
+	}
+	if SignInRecorded(ctx) {
+		if details == nil {
+			details = map[string]string{}
+		}
+		details["via"] = audit.ViaConsole
+	}
+	s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, details)
+}
+
 // signInIP is the address a sign-in counts against: the one an in-process
 // caller names, else the request's.
 func (s *Server) signInIP(r *http.Request) string {
@@ -181,14 +210,12 @@ func writeAccountDisabled(w http.ResponseWriter) {
 
 // refuseDisabled is the outcome for an account whose credentials were
 // right but that is disabled; the audit log notes the refusal.
-func (s *Server) refuseDisabled(user *db.User, clientIP, method string) passwordLoginResult {
-	if s.auditLog != nil {
-		details := map[string]string{"reason": "account_disabled"}
-		if method != "" {
-			details["method"] = method
-		}
-		s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, user.Username, details)
+func (s *Server) refuseDisabled(ctx context.Context, user *db.User, clientIP, method string) passwordLoginResult {
+	details := map[string]string{"reason": "account_disabled"}
+	if method != "" {
+		details["method"] = method
 	}
+	s.noteFailedSignIn(ctx, clientIP, user.Username, details)
 	return passwordLoginResult{Status: passwordLoginDisabled}
 }
 
@@ -231,9 +258,7 @@ func (s *Server) authenticatePasswordLoginContext(ctx context.Context, username,
 	}
 
 	if user != nil && (provider == db.AuthProviderOIDC || provider == db.AuthProviderSAML || provider == db.AuthProviderSCIM) {
-		if s.auditLog != nil {
-			s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, map[string]string{"reason": "oidc_account_password_login"})
-		}
+		s.noteFailedSignIn(ctx, clientIP, username, map[string]string{"reason": "oidc_account_password_login"})
 		return passwordLoginResult{Status: passwordLoginOIDC}
 	}
 
@@ -245,9 +270,7 @@ func (s *Server) authenticatePasswordLoginContext(ctx context.Context, username,
 		ldapResult, ldapErr := s.ldapAuthenticate(dirCtx, username, password)
 		if errors.Is(ldapErr, errDirectoryTimeout) {
 			log.Printf("[LDAP] No answer for %s before the sign-in's deadline", username)
-			if s.auditLog != nil {
-				s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, map[string]string{"method": "ldap", "reason": directoryTimeoutCode})
-			}
+			s.noteFailedSignIn(ctx, clientIP, username, map[string]string{"method": "ldap", "reason": directoryTimeoutCode})
 			return passwordLoginResult{Status: passwordLoginTimeout}
 		}
 		if ldapErr != nil {
@@ -272,9 +295,7 @@ func (s *Server) authenticatePasswordLoginContext(ctx context.Context, username,
 				// A local or single sign-on account of that name is never
 				// turned into a directory account by a sign-in.
 				if user != nil && user.AuthProvider != db.AuthProviderLDAP {
-					if s.auditLog != nil {
-						s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, map[string]string{"method": "ldap", "reason": "username_collision"})
-					}
+					s.noteFailedSignIn(ctx, clientIP, username, map[string]string{"method": "ldap", "reason": "username_collision"})
 					return passwordLoginResult{Status: passwordLoginInvalid}
 				}
 			}
@@ -293,21 +314,17 @@ func (s *Server) authenticatePasswordLoginContext(ctx context.Context, username,
 				case len(others) == 1 && others[0].AuthProvider == db.AuthProviderLDAP:
 					user = others[0]
 				case len(others) > 0:
-					if s.auditLog != nil {
-						s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, map[string]string{"method": "ldap", "reason": "username_collision"})
-					}
+					s.noteFailedSignIn(ctx, clientIP, username, map[string]string{"method": "ldap", "reason": "username_collision"})
 					return passwordLoginResult{Status: passwordLoginInvalid}
 				}
 			}
 
 			if user != nil && user.Disabled {
-				return s.refuseDisabled(user, clientIP, "ldap")
+				return s.refuseDisabled(ctx, user, clientIP, "ldap")
 			}
 			if user == nil && !s.ldapProvider.Config().AllowSignup {
 				log.Printf("[LDAP] No account for %s and Auto-create users is off", username)
-				if s.auditLog != nil {
-					s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, map[string]string{"method": "ldap", "reason": "no_account"})
-				}
+				s.noteFailedSignIn(ctx, clientIP, username, map[string]string{"method": "ldap", "reason": "no_account"})
 				return passwordLoginResult{Status: passwordLoginInvalid}
 			}
 			if user == nil {
@@ -367,22 +384,18 @@ func (s *Server) authenticatePasswordLoginContext(ctx context.Context, username,
 		}
 
 		if user != nil && provider == db.AuthProviderLDAP {
-			if s.auditLog != nil {
-				s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, map[string]string{"method": "ldap"})
-			}
+			s.noteFailedSignIn(ctx, clientIP, username, map[string]string{"method": "ldap"})
 			return passwordLoginResult{Status: passwordLoginInvalid}
 		}
 	}
 
 	if user == nil || provider != db.AuthProviderLocal || !auth.VerifyPassword(user.PasswordHash, password) {
-		if s.auditLog != nil {
-			s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, username, nil)
-		}
+		s.noteFailedSignIn(ctx, clientIP, username, nil)
 		return passwordLoginResult{Status: passwordLoginInvalid}
 	}
 
 	if user.Disabled {
-		return s.refuseDisabled(user, clientIP, "")
+		return s.refuseDisabled(ctx, user, clientIP, "")
 	}
 
 	if auth.NeedsRehash(user.PasswordHash) {

@@ -180,6 +180,7 @@ func TestSignInOf(t *testing.T) {
 		{"totp_failed", "Method: recovery", "", SignIn{Method: "password", SecondFactor: "recovery", Channel: "console"}},
 		{"totp_failed", "Method: passkey", "", SignIn{Method: "password", SecondFactor: "passkey", Channel: "console"}},
 		{"totp_failed", "Go server rejected TOTP", "", SignIn{Method: "password", SecondFactor: "totp", Channel: "console"}},
+		{"api_tfa_failed", "Client: abc", "", SignIn{Method: "password", SecondFactor: "totp", Channel: "client"}},
 		{"api_login_failed", "Client: abc", "", SignIn{Method: "password", Channel: "client"}},
 		{"api_login_success_totp_bypassed", "Client: abc (RUSTDESK_API_DISABLE_TOTP=true)", "", SignIn{Method: "password", Channel: "client"}},
 		{"operator_login", "Operator login from NeoDesk Desktop (x)", "", SignIn{Method: "password", Channel: "operator"}},
@@ -195,6 +196,7 @@ func TestSignInOf(t *testing.T) {
 	}
 	for action, want := range map[string]Type{"login": SignInSucceeded, "login_failed": SignInFailed, "login_locked_out": SignInLockedOut,
 		"login_blocked": SignInBlocked, "login_second_factor": SignInSecondFactorRequired, "totp_failed": SignInSecondFactorFailed,
+		"api_tfa_failed":      SignInSecondFactorFailed,
 		"integration_created": AuditEntry, "logout": AuditEntry,
 		// a client sign-in on a server that skips TOTP (RUSTDESK_API_DISABLE_TOTP)
 		"api_login_success_totp_bypassed": SignInSucceeded} {

@@ -797,15 +797,20 @@ func sequencesOf(c CorrelationRow) []Sequence {
 	at := func(addr, server string) map[string]any {
 		return map[string]any{"neodesk.actor.ip": addr, instance: server}
 	}
-	failKeys := []string{"login_failed", "api_login_failed", "totp_failed", "api_login_blocked"}
+	failKeys := []string{"login_failed", "api_login_failed", "totp_failed", "api_login_blocked", "api_tfa_failed"}
 	// failures are n failed sign-ins; the last of six raises 900
 	failures := func(n int, set func(i int) map[string]any) []Step {
 		return repeat(n, func(i int) Step {
 			if i == failedSignIns-1 && set(0)["neodesk.actor.ip"] == set(i)["neodesk.actor.ip"] && set(0)[instance] == set(i)[instance] && set(i)["neodesk.actor.ip"] != nil {
-				return step(AuditAction, failKeys[i%4], set(i), 900)
+				return step(AuditAction, failKeys[i%len(failKeys)], set(i), 900)
 			}
-			return step(AuditAction, failKeys[i%4], set(i), none)
+			return step(AuditAction, failKeys[i%len(failKeys)], set(i), none)
 		})
+	}
+	// atTheAPIServer is a sign-in step the server events feed sent as typ
+	atTheAPIServer := func(typ, addr string, offset int) Step {
+		return step(Event, typ, map[string]any{"neodesk.actor": map[string]any{"ip": addr}, instance: "nd-1",
+			"neodesk.audit": map[string]any{"action": "auth_login_failed", "details": "target=o***a"}, "neodesk.event.action": "auth_login_failed"}, offset)
 	}
 	one := func(addr string) func(int) map[string]any {
 		return func(int) map[string]any { return at(addr, "nd-1") }
@@ -821,6 +826,15 @@ func sequencesOf(c CorrelationRow) []Sequence {
 			})},
 			{Name: "as many failed sign-ins without an address", Steps: failures(failedSignIns, func(int) map[string]any {
 				return map[string]any{"neodesk.actor": nil}
+			})},
+			{Name: "failed sign-ins at the API server from one address", Fires: true, Steps: repeat(failedSignIns, func(i int) Step {
+				if i == failedSignIns-1 {
+					return atTheAPIServer("signin.second_factor_failed", ip(13), 900)
+				}
+				return atTheAPIServer([]string{"signin.failed", "signin.second_factor_failed"}[i%2], ip(13), none)
+			})},
+			{Name: "as many second factors asked for by the API server from one address", Steps: repeat(failedSignIns, func(int) Step {
+				return atTheAPIServer("signin.second_factor_required", ip(14), none)
 			})},
 		}
 	case 901:

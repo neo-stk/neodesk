@@ -92,8 +92,8 @@ func TestLoginNamesTheBrowsersAddressToTheAPIServer(t *testing.T) {
 	want(t, "wrong password", w.agentFrom("198.51.100.42").post("/api/auth/login", login("alice", "not-the-password")),
 		http.StatusUnauthorized, invalidCredentials)
 	calls := w.api.seen("POST /api/auth/login")
-	if len(calls) != 1 || calls[0].Addr != "198.51.100.42" {
-		t.Errorf("the API server's sign-in calls: %+v; want one naming the browser's address", calls)
+	if len(calls) != 1 || calls[0].Addr != "198.51.100.42" || !calls[0].Recorded {
+		t.Errorf("the API server's sign-in calls: %+v; want one naming the browser's address and the console's own entry", calls)
 	}
 }
 

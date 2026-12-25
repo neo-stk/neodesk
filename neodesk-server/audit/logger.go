@@ -138,6 +138,10 @@ type Logger struct {
 const defaultMaxEvents = 10000
 const maxRecentLimit = 500
 
+// ViaConsole is the detail "via" of a failed sign-in that the console has
+// in its own audit log too.
+const ViaConsole = "console"
+
 // NewLogger creates a new audit logger.
 // If filePath is non-empty, events are also appended to that file as JSON lines.
 func NewLogger(filePath string) *Logger {
