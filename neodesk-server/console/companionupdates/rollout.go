@@ -176,15 +176,21 @@ func (s *Service) changeRollout(ctx context.Context, change func(*store.Tx, pins
 // something to follow at once; with nothing imported yet Production stays
 // empty and they wait.
 func (s *Service) SetApproval(ctx context.Context, on bool) error {
+	var newest releasePin
+	if on {
+		if signed, ok := s.opts.Releases.Updates().LatestSigned(); ok {
+			pin, err := s.releasePin(ctx, signed.Tag)
+			if err != nil && !errors.Is(err, ErrRollout) {
+				return err
+			}
+			newest = pin
+		}
+	}
 	return s.changeDoc(ctx, func(tx *store.Tx, doc *rolloutDoc) error {
 		doc.RequireApproval = on
-		if on {
-			if signed, ok := s.opts.Releases.Updates().LatestSigned(); ok {
-				if pin, err := s.releasePin(ctx, signed.Tag); err == nil {
-					pin.At = s.opts.Now().UnixMilli()
-					doc.Groups[Production] = pin
-				}
-			}
+		if newest.Tag != "" {
+			newest.At = s.opts.Now().UnixMilli()
+			doc.Groups[Production] = newest
 		}
 		return nil
 	})
@@ -208,7 +214,7 @@ func (s *Service) Assign(ctx context.Context, deviceID, group string) error {
 			return rolloutError("The device has not reported support for Companion update groups.")
 		}
 		if pin := current[group]; pin.Tag != "" && group != "" {
-			if err := s.checkDevice(ctx, pin, devices[0]); err != nil {
+			if err := s.checkDevice(ctx, tx, pin, devices[0]); err != nil {
 				return err
 			}
 		}
@@ -269,7 +275,7 @@ func (s *Service) Promote(ctx context.Context, pilotTag, productionTag string) e
 		}
 		tested := false
 		for _, device := range devices {
-			if device.SeenAt.UnixMilli() >= pilot.At && s.result(ctx, pilot, device) == "installed" {
+			if device.SeenAt.UnixMilli() >= pilot.At && s.result(ctx, tx, pilot, device) == "installed" {
 				tested = true
 				break
 			}
@@ -292,15 +298,15 @@ func (s *Service) checkGroup(ctx context.Context, tx *store.Tx, group string, pi
 		return err
 	}
 	for _, device := range devices {
-		if err := s.checkDevice(ctx, pin, device); err != nil {
+		if err := s.checkDevice(ctx, tx, pin, device); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Service) checkDevice(ctx context.Context, pin releasePin, device RolloutDevice) error {
-	if s.targetFor(ctx, pin, device) == nil {
+func (s *Service) checkDevice(ctx context.Context, q store.Querier, pin releasePin, device RolloutDevice) error {
+	if s.targetFor(ctx, q, pin, device) == nil {
 		return rolloutError("The release has no compatible signed package for " + device.DeviceID + ".")
 	}
 	if pin.From != "" && device.Version == pin.From && !device.canRollback() {
@@ -403,7 +409,7 @@ func (s *Service) Rollout(ctx context.Context) (Rollout, error) {
 		if group := doc.followed(d.Group); group == "" {
 			d.Result = "automatic"
 		} else {
-			d.Result = s.result(ctx, current[group], *d)
+			d.Result = s.result(ctx, s.opts.Store, current[group], *d)
 		}
 		groups[d.Group][d.Result]++
 	}
@@ -489,7 +495,8 @@ func normalArch(arch string) string {
 
 // targetFor checks exactly the asset the installed updater would select.
 // The updater verifies the package checksum again before installing it.
-func (s *Service) targetFor(ctx context.Context, pin releasePin, d RolloutDevice) *Update {
+// It reads with q, the caller's transaction when there is one.
+func (s *Service) targetFor(ctx context.Context, q store.Querier, pin releasePin, d RolloutDevice) *Update {
 	var body []byte
 	var file func(string) string
 	var base, expected string
@@ -507,7 +514,7 @@ func (s *Service) targetFor(ctx context.Context, pin releasePin, d RolloutDevice
 		if !ok || s.opts.Generator == nil {
 			return nil
 		}
-		release, ok, err := s.opts.Generator.EmbeddedUpdateGeneration(ctx, d.bundle, build.Generation)
+		release, ok, err := s.opts.Generator.EmbeddedUpdateGeneration(ctx, q, d.bundle, build.Generation)
 		if err != nil || !ok {
 			return nil
 		}
@@ -598,14 +605,14 @@ func (doc rolloutDoc) followed(group string) string {
 }
 
 // result is how far a device that follows pin is.
-func (s *Service) result(ctx context.Context, pin releasePin, d RolloutDevice) string {
+func (s *Service) result(ctx context.Context, q store.Querier, pin releasePin, d RolloutDevice) string {
 	switch {
 	case !d.SeenAt.After(s.recentCutoff()):
 		return "offline"
 	case pin.Tag == "":
 		return "unpinned"
 	}
-	target := s.targetFor(ctx, pin, d)
+	target := s.targetFor(ctx, q, pin, d)
 	switch {
 	case target == nil:
 		return "incompatible"
@@ -650,7 +657,7 @@ func (s *Service) rolloutAnswer(ctx context.Context, q Query) (*Update, bool) {
 	if order <= 0 && !rollback {
 		return nil, true
 	}
-	target := s.targetFor(ctx, pin, d)
+	target := s.targetFor(ctx, s.opts.Store, pin, d)
 	if target != nil {
 		target.Rollback = rollback
 		target.From = q.Version

@@ -17,6 +17,7 @@
 #   - the shared state on Redis 7, and on Valkey when nothing near it changed
 #   - every Wazuh version but the newest, and Wazuh at all when only the
 #     code around it changed
+#   - the PostgreSQL tests with one database connection per server
 #
 # A failed nightly run opens the issue "Nightly CI failed", the next green
 # one closes it. Nothing runs again on the push to main: the pull request
@@ -212,17 +213,23 @@ jobs:
 
           mode=plain
           race=
+          # Code that asks for a second database connection while it holds
+          # one stops a busy server. With one connection it fails at once
+          # (neodesk-server/internal/pgpool/pgpooltest)
+          one_conn='[range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres", one_conn: "1"}]'
           if [ "$full" = true ]; then
             mode=race
             race=-race
             tests=$(jq -nc '{include: (
               [range(1;13) | {db: "sqlite", shard: ., shards: 12, set: "go-race-sqlite"}] +
-              [range(1;13) | {db: "postgres", shard: ., shards: 12, set: "go-race-postgres"}]
+              [range(1;13) | {db: "postgres", shard: ., shards: 12, set: "go-race-postgres"}] +
+              '"$one_conn"'
             )}')
           elif [ "$wide" = true ]; then
             tests=$(jq -nc '{include: (
               [range(1;5) | {db: "sqlite", shard: ., shards: 4, set: "go-sqlite"}] +
-              [range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres"}]
+              [range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres"}] +
+              '"$one_conn"'
             )}')
           else
             tests=$(jq -nc '{include: (
@@ -519,7 +526,7 @@ jobs:
   go-test:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    name: go test (${{ matrix.db }} ${{ matrix.shard }} of ${{ matrix.shards }})
+    name: go test (${{ matrix.db }}${{ matrix.one_conn && ' with one connection' || '' }} ${{ matrix.shard }} of ${{ matrix.shards }})
     runs-on: ubuntu-latest
     # The race build of a full run takes about nine minutes when the
     # day's test cache isn't there yet (a new go.sum, or evicted), and a
@@ -561,10 +568,10 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/go-build
-          key: go-test-${{ needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}
+          key: go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}
           restore-keys: |
-            go-test-${{ needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}-
-            go-test-${{ needs.changes.outputs.mode }}-
+            go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}-
+            go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-
 
       # The tests open many connections side by side, and need no
       # durability. The server is reached as bdgo-testpg, the name of the
@@ -599,7 +606,8 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
           SELECT: ${{ matrix.select }}
-          RACE: ${{ needs.changes.outputs.race }}
+          RACE: ${{ !matrix.one_conn && needs.changes.outputs.race || '' }}
+          NEODESK_TEST_POSTGRES_ONE_CONN: ${{ matrix.one_conn }}
           # Go ends a hung test by then and prints its stack, before the
           # job's own limit ends the job without a word
           TIME_LIMIT: ${{ needs.changes.outputs.full == 'true' && '34m' || '24m' }}
@@ -614,7 +622,7 @@ jobs:
           exec "$RUNNER_TEMP/repotool" test-shards run "${args[@]}" --time-limit "$TIME_LIMIT" -- $RACE -count=1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: always() && !matrix.one_conn
         with:
           name: test-times-${{ matrix.set }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/test-times.json
