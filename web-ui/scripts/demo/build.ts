@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { forbidden } from './contents.ts';
 import { DEMO_HOST, DOCKER_ADDRESS, SAMPLE_HOST, TEST_HOST } from './hosts.ts';
 
 type Obj = Record<string, unknown>;
@@ -39,6 +40,16 @@ const snap = JSON.parse((SRC.endsWith('.gz') ? zlib.gunzipSync(raw) : raw).toStr
 	answers: Record<string, Answer>;
 };
 const { capturedAt, answers } = snap;
+
+// Before anything is written: the demo is public
+const refused = Object.entries(answers).flatMap(([key, a]) => {
+	const what = forbidden(a.body);
+	return what ? [`${key} holds ${what}`] : [];
+});
+if (refused.length)
+	throw new Error(
+		`the recording must not be published: ${refused.join(', ')}; leave the route out in crawl.ts and record again`
+	);
 
 /* ── Tidy ── */
 
