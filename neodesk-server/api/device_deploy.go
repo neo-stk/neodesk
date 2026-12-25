@@ -310,7 +310,7 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 			log.Printf("[API] deploy: count the use of token %d: %v", tok.ID, err)
 		}
 	}
-	s.placeEnrolledDevice(tok, id, "")
+	s.placeEnrolledDevice(tok, id, tok.FolderID)
 	s.db.SetConfig("device_sync_mode_"+id, "standard")
 	s.db.DeleteConfig(pendingDevicePrefix + id)
 

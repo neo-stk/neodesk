@@ -1070,7 +1070,8 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 // error code of a refusal the answer names: for a rollout token that admits
 // no more computers (rolloutRefusal), enrollmentIDTaken when another
 // computer waits under the id (anotherComputerWaits), and
-// enrollmentUncheckedCode when the database failed; "" otherwise.
+// enrollmentUncheckedCode when the database failed, also for the folder it
+// names; "" otherwise.
 func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, clientIP, mode string) (bool, string, string) {
 	tok, err := s.db.ValidateToken(hashToken(rawToken))
 	if err != nil {
@@ -1093,6 +1094,11 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 	} else if waits {
 		return false, "", enrollmentIDTaken
 	}
+	folder, err := s.enrollmentFolder(tok, req.Group)
+	if err != nil {
+		log.Printf("[API] Folder %q for %s: %v", req.Group, req.DeviceID, err)
+		return false, "", enrollmentUncheckedCode
+	}
 	if tok.Status == db.TokenStatusPending {
 		// Of two devices with one new token at once, only the one the token
 		// now names goes on
@@ -1112,7 +1118,7 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 	// Counted once the device is there: a token for one use still works for
 	// its device after a failed try
 	_ = s.db.IncrementTokenUse(tok.TokenHash)
-	s.placeEnrolledDevice(tok, req.DeviceID, req.Group)
+	s.placeEnrolledDevice(tok, req.DeviceID, folder)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
 	if err != nil {

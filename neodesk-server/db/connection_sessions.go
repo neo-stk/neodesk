@@ -17,6 +17,10 @@ const (
 
 	// DefaultConnectionSessionRetentionDays keeps session rows for Metrics history.
 	DefaultConnectionSessionRetentionDays = 90
+
+	// TelemetryCommandRetentionDays keeps the commands of devices and their
+	// results.
+	TelemetryCommandRetentionDays = 90
 )
 
 // A connection session is one connection attempt of a controller to a

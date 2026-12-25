@@ -79,6 +79,11 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 	} else if waits {
 		return false, "", enrollmentIDTaken
 	}
+	folder, err := s.enrollmentFolder(tok, req.Group)
+	if err != nil {
+		log.Printf("[API] Folder %q for %s: %v", req.Group, req.DeviceID, err)
+		return false, "", enrollmentUncheckedCode
+	}
 	claimed, err := s.db.ClaimRolloutJoin(tok.ID)
 	if err != nil {
 		log.Printf("[API] Rollout token %d for %s: %v", tok.ID, req.DeviceID, err)
@@ -98,7 +103,7 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 		}
 		return false, "", notCreatedCode(err)
 	}
-	s.placeEnrolledDevice(tok, req.DeviceID, req.Group)
+	s.placeEnrolledDevice(tok, req.DeviceID, folder)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
 	if err != nil {

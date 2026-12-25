@@ -789,7 +789,7 @@ func (s *Server) handleClientUsersList(w http.ResponseWriter, r *http.Request) {
 		statusInt := 1
 		isAdmin := u.Role == "admin" || u.Role == "super_admin" || u.IsServerAdmin
 
-		userGUID, _ := s.db.ResolveUserAssignmentKey(u.Username)
+		userGUID, _ := s.db.EnsureUserGUID(u.ID)
 
 		result = append(result, map[string]any{
 			"name":         u.Username,
@@ -1320,10 +1320,10 @@ func (s *Server) handleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type keyView struct {
-		ID        int64  `json:"id"`
-		KeyPrefix string `json:"key_prefix"`
-		Name      string `json:"name"`
-		Role      string `json:"role"`
+		ID        int64      `json:"id"`
+		KeyPrefix string     `json:"key_prefix"`
+		Name      string     `json:"name"`
+		Role      string     `json:"role"`
 		CreatedAt httpx.Time `json:"created_at"`
 		ExpiresAt httpx.Time `json:"expires_at"`
 		LastUsed  httpx.Time `json:"last_used"`

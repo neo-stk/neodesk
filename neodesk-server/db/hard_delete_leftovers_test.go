@@ -8,9 +8,11 @@ import (
 // deviceKeys are the server_config keys the server keeps per device:
 // credentials and bindings of that install.
 var deviceKeys = []string{
-	"device_public_key_", "device_key_request_", "device_key_refused_", "device_totp_secret_",
+	"device_public_key_", "device_key_request_", "device_key_refused_", "device_totp_secret_", "device_totp_enabled_",
 	"device_display_name_", "device_sync_mode_", "device_bundle_id_", "cdap_manifest_",
-	"mesh_group_id_", "quick_support_device_", "telemetry_seq_", "device_packet_key_",
+	"mesh_node_id_", "mesh_group_id_", "mesh_last_msg_", "mesh_coreinfo_", "quick_support_device_",
+	"telemetry_seq_", "telemetry_service_seq_", "telemetry_root_seq_", "device_packet_key_", "device_service_key_",
+	"strategy_sent_", "kx_seen_", "app_missing_",
 }
 
 // deviceRows are the tables with a row per device that a new install
