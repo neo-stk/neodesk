@@ -2462,6 +2462,31 @@ func (s *SQLiteDB) SetConfigContext(ctx context.Context, key, value string) erro
 	return err
 }
 
+// SetConfigValues stores all of values in one transaction.
+func (s *SQLiteDB) SetConfigValues(values map[string]string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for key, value := range values {
+		if _, err := tx.Exec(
+			`INSERT INTO server_config (key, value) VALUES (?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if s.gate != nil {
+		s.gate.invalidate()
+	}
+	return nil
+}
+
 // DeleteConfigKeys deletes the entries of keys in one statement. The keys
 // go in as one JSON array, so their number isn't bound by SQLite's limit
 // of parameters in a statement.

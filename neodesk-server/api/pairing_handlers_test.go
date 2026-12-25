@@ -7,7 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -175,6 +178,55 @@ func TestPairingRedeemConsumesCode(t *testing.T) {
 	if unknown.Body.String() != second.Body.String() {
 		t.Fatalf("used and unknown codes are distinguishable:\nused=%s\nunknown=%s",
 			second.Body.String(), unknown.Body.String())
+	}
+}
+
+// waitsForAll holds the reads of a pairing code until as many as wait have
+// read it, so that all of them find it usable, or until goOn.
+type waitsForAll struct {
+	db.Database
+	left *atomic.Int32
+	all  chan struct{}
+	once *sync.Once
+}
+
+func newWaitsForAll(database db.Database, wait int32) waitsForAll {
+	w := waitsForAll{Database: database, left: &atomic.Int32{}, all: make(chan struct{}), once: &sync.Once{}}
+	w.left.Store(wait)
+	return w
+}
+
+func (w waitsForAll) goOn() { w.once.Do(func() { close(w.all) }) }
+
+func (w waitsForAll) GetConfig(key string) (string, error) {
+	value, err := w.Database.GetConfig(key)
+	if strings.HasPrefix(key, pairingCodePrefix) {
+		if w.left.Add(-1) <= 0 {
+			w.goOn()
+		}
+		<-w.all
+	}
+	return value, err
+}
+
+// A code for one use pairs one device, also when two ask at the same moment.
+func TestPairingCodePairsOneDevice(t *testing.T) {
+	srv := newPairingTestServer(t)
+	code := mintCode(t, srv, "desk")
+	srv.db = newWaitsForAll(srv.db, 2)
+	answers := make(chan int, 2)
+	for _, id := range []string{"100200311", "100200312"} {
+		go func() {
+			req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"code":"`+code+`","device_id":"`+id+`"}`))
+			rec := httptest.NewRecorder()
+			srv.handlePairingRedeem(rec, req)
+			answers <- rec.Code
+		}()
+	}
+	got := []int{<-answers, <-answers}
+	slices.Sort(got)
+	if !slices.Equal(got, []int{http.StatusOK, http.StatusUnauthorized}) {
+		t.Errorf("two redeems of one use: %v, want one 200 and one 401", got)
 	}
 }
 

@@ -9,7 +9,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
 )
 
@@ -478,12 +477,11 @@ func (s *Server) handleUnifiedPeerExec(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusBadRequest, map[string]string{"error": "device not connected via mesh or cdap"})
 }
 
+// usernameFromRequest is who acts on a MeshCentral device: the person the
+// console acts for, else the caller (actorFromCtx).
 func usernameFromRequest(r *http.Request) string {
-	if u, ok := r.Context().Value(ctxKeyUser).(*db.User); ok && u != nil {
-		return u.Username
-	}
-	if u, ok := r.Context().Value(ctxKeyUsername).(string); ok {
-		return u
+	if actor := actorFromCtx(r); actor != "" {
+		return actor
 	}
 	return "operator"
 }

@@ -278,7 +278,10 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 		failure(w, r, http.StatusForbidden, kit.T(r, "errors.forbidden", nil))
 		return
 	}
-	if !h.folderOpen(w, r, jsreq.Prop(body, "folder_id")) {
+	if !h.folderOpen(w, r, reg.Get("device_id"), jsreq.Prop(body, "folder_id")) {
+		return
+	}
+	if !h.tagsOpen(w, r, device, tags) {
 		return
 	}
 	if device != nil && jsreq.Prop(body, "confirm_existing_device") != true {
@@ -443,10 +446,11 @@ func splitHost(s string) (host, port string) {
 // folderOpen reports whether an approval may put the device into the
 // folder of the body: no folder (what assignFolder leaves alone), or one
 // that is there and open to the approver for putting devices into it
-// (access.GroupRightsForUser), as an invite and a move ask. It answers
-// 404 for a folder that is not there, 403 for a closed one, and then
-// returns false.
-func (h *handlers) folderOpen(w http.ResponseWriter, r *http.Request, folderID any) bool {
+// (access.GroupRightsForUser), as an invite and a move ask. A device that
+// is in a folder already has to be one the approver may take out of it.
+// folderOpen answers 404 for a folder that is not there, 403 for a closed
+// one, and then returns false.
+func (h *handlers) folderOpen(w http.ResponseWriter, r *http.Request, deviceID, folderID any) bool {
 	n, ok := jsreq.ParseInt(folderID, 10)
 	if !ok || !(n > 0) {
 		return true
@@ -470,11 +474,15 @@ func (h *handlers) folderOpen(w http.ResponseWriter, r *http.Request, folderID a
 	if err == nil {
 		rights, err = h.d.Access.GroupRightsForUser(ctx, devicegroups.ScopeUser(kit.User(r)), group)
 	}
+	may := rights.Change
+	if err == nil && may && goapi.Truthy(deviceID) {
+		may, err = h.d.DeviceGroups.MayTakeFromFolder(ctx, kit.User(r), jsreq.String(deviceID))
+	}
 	if err != nil {
 		h.serverError(w, r, "Approve registration error:", err)
 		return false
 	}
-	if !rights.Change {
+	if !may {
 		failure(w, r, http.StatusForbidden, kit.T(r, "errors.no_permission", nil))
 		return false
 	}
@@ -487,6 +495,29 @@ func (h *handlers) assignFolder(r *http.Request, deviceID string, folderID any) 
 		return nil
 	}
 	return h.d.DeviceGroups.AssignDeviceToFolder(r.Context(), jsbind.String(deviceID), jsbind.Number(n))
+}
+
+// tagsOpen reports whether an approval may give the device it has already
+// (nil for none) the tags, a text split at commas: not when it leaves a tag
+// group closed to the approver with them (devicegroups.MayRetag). No tags
+// change nothing. It answers a refusal or a failure itself.
+func (h *handlers) tagsOpen(w http.ResponseWriter, r *http.Request, device *goapi.Object, tags string) bool {
+	if device == nil || strings.Trim(tags, ", ") == "" {
+		return true
+	}
+	mayRetag, err := h.d.DeviceGroups.MayRetag(r.Context(), kit.User(r))
+	may := false
+	if err == nil {
+		may, err = mayRetag(device, strings.Split(tags, ","))
+	}
+	if err != nil {
+		h.serverError(w, r, "Approve registration error:", err)
+		return false
+	}
+	if !may {
+		failure(w, r, http.StatusForbidden, kit.T(r, "errors.no_permission", nil))
+	}
+	return may
 }
 
 // applyPeerFields gives a device the API server knows the display name

@@ -21,7 +21,7 @@ func TestSaveLDAPConfigClearsAnEmptyPassword(t *testing.T) {
 		if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/ldap/config", c.body); status != http.StatusOK {
 			t.Fatalf("save %s: %d %s", c.body, status, body)
 		}
-		if got := srv.loadLDAPConfigFromDB().BindPassword; got != c.want {
+		if got := storedLDAP(t, srv).BindPassword; got != c.want {
 			t.Errorf("bind password after saving %s: %q, want %q", c.body, got, c.want)
 		}
 	}
@@ -37,7 +37,7 @@ func TestSavedLDAPConfigIsWhatARestartLoads(t *testing.T) {
 	if status, out := asConsole(t, srv, http.MethodPut, "/api/auth/ldap/config", body); status != http.StatusOK {
 		t.Fatalf("save: %d %s", status, out)
 	}
-	running, loaded := srv.ldapProvider.Config(), *srv.loadLDAPConfigFromDB()
+	running, loaded := srv.ldapProvider.Config(), *storedLDAP(t, srv)
 	if !reflect.DeepEqual(running, loaded) {
 		t.Errorf("in use after the save:\n%+v\nafter a restart:\n%+v", running, loaded)
 	}

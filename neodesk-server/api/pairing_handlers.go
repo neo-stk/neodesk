@@ -471,24 +471,59 @@ func (s *Server) lookupPairingCode(w http.ResponseWriter, code string) *pairingR
 	return record
 }
 
-// consumePairingCode deletes a single-use code before the caller acts on it, so two
-// concurrent redeem requests cannot both succeed.
+// consumePairingCode spends one use of a code before the caller acts on it, so two
+// concurrent redeem requests, also on two instances, cannot both succeed with the last one.
 func (s *Server) consumePairingCode(w http.ResponseWriter, code string) *pairingRecord {
 	record := s.lookupPairingCode(w, code)
 	if record == nil {
 		return nil
 	}
-	hash := pairingCodeHash(code)
-	record.UsesLeft--
-	if record.UsesLeft <= 0 {
-		s.deletePairingRecord(hash)
-		return record
-	}
-	if err := s.storePairingRecord(hash, record); err != nil {
+	record, err := s.spendPairingUse(pairingCodeHash(code))
+	if err != nil {
+		log.Printf("[API] The use of a pairing code was not stored: %v", err)
 		http.Error(w, "failed to update pairing code", http.StatusInternalServerError)
 		return nil
 	}
+	if record == nil {
+		pairingReject(w)
+	}
 	return record
+}
+
+// spendPairingUse takes one use of the stored code and returns the record as
+// it is then, nil when no use was left. It writes only over the record it
+// read, so each use goes to one request.
+func (s *Server) spendPairingUse(hash string) (*pairingRecord, error) {
+	key := pairingCodePrefix + hash
+	for {
+		raw, err := s.db.GetConfig(key)
+		if err != nil || raw == "" {
+			return nil, err
+		}
+		var record pairingRecord
+		if err := json.Unmarshal([]byte(raw), &record); err != nil {
+			return nil, err
+		}
+		if record.UsesLeft <= 0 {
+			return nil, nil
+		}
+		record.UsesLeft--
+		next, err := json.Marshal(&record)
+		if err != nil {
+			return nil, err
+		}
+		spent, err := s.db.CompareAndSwapConfig(key, raw, string(next))
+		if err != nil {
+			return nil, err
+		}
+		if spent {
+			if record.UsesLeft == 0 {
+				s.deletePairingRecord(hash)
+			}
+			return &record, nil
+		}
+		// Another request took a use, or the code was revoked: look again
+	}
 }
 
 // handlePairingConfigPreview lets the client show the server it is about to join without

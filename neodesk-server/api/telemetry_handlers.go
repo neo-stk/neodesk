@@ -423,7 +423,7 @@ func (s *Server) queueTelemetryCommand(w http.ResponseWriter, r *http.Request, c
 		return
 	}
 	if s.auditLog != nil {
-		s.auditLog.Log(audit.ActionTelemetryCommandQueued, "operator", deviceID,
+		s.auditLog.Log(audit.ActionTelemetryCommandQueued, s.eventActor(r), deviceID,
 			map[string]string{"command": command, "command_id": fmt.Sprint(commandID)})
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{
