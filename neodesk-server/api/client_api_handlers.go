@@ -320,7 +320,7 @@ func (s *Server) handleClientLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.loginLimiter != nil && !s.loginLimiter.Allow("user:"+strings.ToLower(body.Username)) {
+	if s.loginLimiter != nil && !s.loginLimiter.Allow(signInAccountKey(body.Username)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{
 			"error": "Too many login attempts. Please try again later.",
 		})
