@@ -107,6 +107,23 @@ All bridges use a shared configuration pattern:
   `scada`, the SNMP bridge as `network` and the REST bridge as `iot`.
 - The API key's role needs the Approve enrollment permission.
 
+The REST bridge takes webhooks only from senders that know
+`http.webhook_secret`, and doesn't start without one while `webhooks` has
+entries. Make one with `openssl rand -hex 32`. A sender gives it in one of
+these ways:
+
+- `Authorization: Bearer <secret>`
+- the password of HTTP basic authentication, with any user name, as in
+  `http://bridge:<secret>@192.0.2.10:8090/webhook`
+- `X-Hub-Signature-256: sha256=<hex>`, the body's HMAC-SHA256 with the
+  secret as the key, as GitHub sends it
+
+It listens on `http.webhook_host`, by default `127.0.0.1`, so only programs
+on the same machine reach it. For senders on other machines, and in a
+container, set it to the machine's address or to `0.0.0.0`. The bridge
+speaks plain HTTP: put a reverse proxy with HTTPS in front of it when the
+senders come through a network you don't trust.
+
 In the REST bridge, a webhook entry with `alert_severity` (`critical`,
 `warning` or `info`) adds an alert: once a matching webhook has set the
 widget, the alert shows under **Active alerts** with `alert_message`, until
