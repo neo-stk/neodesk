@@ -35,11 +35,12 @@ const (
 
 // github answers what the updater asks GitHub: a release of version 3.6.0
 // with its manifest and binary when release is set, 404 otherwise, or a
-// rate limit.
+// rate limit. onBinary, when set, runs before the binary is answered.
 type github struct {
 	mu        sync.Mutex
 	release   bool
 	rateLimit bool
+	onBinary  func(*http.Request)
 }
 
 func binaryFor(version, commit string) []byte {
@@ -53,8 +54,14 @@ func hexSum(b []byte) string {
 
 func (g *github) RoundTrip(req *http.Request) (*http.Response, error) {
 	g.mu.Lock()
-	release, limited := g.release, g.rateLimit
+	release, limited, onBinary := g.release, g.rateLimit, g.onBinary
 	g.mu.Unlock()
+	if onBinary != nil && strings.HasSuffix(req.URL.Path, "/"+asset) {
+		onBinary(req)
+		if err := req.Context().Err(); err != nil {
+			return nil, err
+		}
+	}
 	reply := func(status int, body string) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	}
@@ -322,6 +329,33 @@ func TestInstallRoute(t *testing.T) {
 	}
 	if rows := strings.Join(w.AuditRows(), "\n"); !strings.Contains(rows, "system_update|Updated to 2222222 (1 applied, 0 failed)") {
 		t.Errorf("audit %s", rows)
+	}
+}
+
+// An install goes on when the browser goes away in the middle of it, and is
+// logged like any other.
+func TestInstallGoesOnWithoutTheBrowser(t *testing.T) {
+	w := newWorld(t, false)
+	ctx, leave := context.WithCancel(context.Background())
+	defer leave()
+	w.gh.release = true
+	w.gh.onBinary = func(req *http.Request) {
+		leave()
+		select {
+		case <-req.Context().Done():
+		case <-time.After(time.Second):
+		}
+	}
+	if _, err := w.As("admin").TryContext(ctx, "POST", "/api/settings/updates/install", `{"remote_sha":"`+newCommit+`","create_backup":false}`); err == nil {
+		t.Fatal("the browser got an answer")
+	}
+	for wait := time.Now().Add(20 * time.Second); !strings.Contains(strings.Join(w.AuditRows(), "\n"), "system_update|Updated to 2222222"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the install did not go on: %s", strings.Join(w.AuditRows(), "\n"))
+		}
+	}
+	if got, _ := os.ReadFile(w.binary); string(got) != string(binaryFor("3.6.0", newCommit)) {
+		t.Errorf("the binary is %s", got)
 	}
 }
 
