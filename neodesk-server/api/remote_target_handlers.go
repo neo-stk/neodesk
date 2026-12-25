@@ -92,6 +92,10 @@ func (s *Server) handleListRemoteTargets(w http.ResponseWriter, r *http.Request)
 		writeInternalError(w, err, "ListRemoteTargets")
 		return
 	}
+	if targets, err = s.visibleRemoteTargets(r, targets); err != nil {
+		writeInternalError(w, err, "remote target scope")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"targets": targets})
 }
 

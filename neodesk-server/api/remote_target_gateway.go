@@ -37,7 +37,7 @@ const (
 // query can only narrow the session (remoteTargetLimitsOf).
 func (s *Server) handleRemoteTargetTunnel(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
-	limits := remoteTargetLimitsOf(r.URL.Query())
+	limits := remoteTargetLimitsOf(r.URL.Query()).and(s.accountLimits(r))
 	target, err := s.db.GetRemoteTarget(id)
 	if err != nil || target == nil || !target.Enabled {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
@@ -276,6 +276,15 @@ func remoteTargetLimitsOf(query url.Values) remoteTargetLimits {
 		readOnly:    query.Get("read_only") == "1",
 		noClipboard: query.Get("no_clipboard") == "1",
 		noAudio:     query.Get("no_audio") == "1",
+	}
+}
+
+// and is both limits together.
+func (l remoteTargetLimits) and(more remoteTargetLimits) remoteTargetLimits {
+	return remoteTargetLimits{
+		readOnly:    l.readOnly || more.readOnly,
+		noClipboard: l.noClipboard || more.noClipboard,
+		noAudio:     l.noAudio || more.noAudio,
 	}
 }
 

@@ -105720,7 +105720,7 @@
    "get": {
     "operationId": "serverGetRemoteTargets",
     "summary": "List remote targets",
-    "description": "The route does not check the caller's organization or device scope.",
+    "description": "Lists the targets of the caller's organization and device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106149,7 +106149,6 @@
    "delete": {
     "operationId": "serverDeleteRemoteTargetsId",
     "summary": "Delete a remote target",
-    "description": "The route does not check the caller's organization or device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106188,7 +106187,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target, or it could not be deleted",
@@ -106214,7 +106220,6 @@
    "get": {
     "operationId": "serverGetRemoteTargetsId",
     "summary": "Show one remote target",
-    "description": "The route does not check the caller's organization or device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106244,7 +106249,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106270,7 +106282,7 @@
    "patch": {
     "operationId": "serverPatchRemoteTargetsId",
     "summary": "Change a remote target",
-    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears. The route does not check the caller's organization or device scope.",
+    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears.",
     "tags": [
      "server remote targets"
     ],
@@ -106376,7 +106388,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106491,7 +106510,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106578,7 +106604,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106649,7 +106682,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106747,7 +106787,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106804,7 +106851,7 @@
    "get": {
     "operationId": "serverGetRemoteTargetsIdTunnel",
     "summary": "Open a session to a remote target",
-    "description": "Opens a WebSocket that speaks the Guacamole protocol to guacd. The server fills in host, port and the saved sign-in of the target in the connect instruction; the browser never sees them. The query can only narrow the session. A target with a trusted fingerprint is checked first.",
+    "description": "Opens a WebSocket that speaks the Guacamole protocol to guacd. The server fills in host, port and the saved sign-in of the target in the connect instruction; the browser never sees them. The query and the client features turned off for the caller's account can only narrow the session. A target with a trusted fingerprint is checked first.",
     "tags": [
      "server remote targets"
     ],
@@ -106863,7 +106910,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target, or it is turned off",
