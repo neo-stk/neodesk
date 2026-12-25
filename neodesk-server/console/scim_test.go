@@ -215,6 +215,15 @@ func TestSCIMGroups(t *testing.T) {
 	wantStatus(t, "okta rename", scimSend(sc, "PATCH", "/scim/v2/Groups/"+gid, scimFixture(t, "okta/patch-group-rename.json", user, gid)), 200, `"displayName":"Test SCIMv2 renamed"`)
 	wantStatus(t, "filter", sc.get(`/scim/v2/Groups?filter=`+urlEscape(`displayName eq "test scimv2 renamed"`)), 200, `"totalResults":1`)
 
+	// A password account an administrator added stays in the group
+	if _, err := w.db.Exec(context.Background(), `INSERT INTO user_group_members (user_group_id, user_id) VALUES (?, 5)`, gid); err != nil {
+		t.Fatal(err)
+	}
+	wantStatus(t, "remove an account SCIM doesn't see", scimSend(sc, "PATCH", "/scim/v2/Groups/"+gid, `{"Operations":[{"op":"remove","path":"members[value eq \"5\"]"}]}`), 200, `"members":[]`)
+	if n := w.number(`SELECT COUNT(*) FROM user_group_members WHERE user_group_id = ? AND user_id = 5`, gid); n != 1 {
+		t.Error("the administrator's member left the group")
+	}
+
 	// A group an administrator made is not SCIM's
 	if _, err := w.db.Exec(context.Background(), `INSERT INTO user_groups (guid, name) VALUES ('g-admin', 'Admins')`); err != nil {
 		t.Fatal(err)

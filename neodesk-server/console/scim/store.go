@@ -369,6 +369,19 @@ func addMembers(ctx context.Context, q store.Querier, groupID int64, ids []int64
 	return nil
 }
 
+// removeMembers takes the ids out of the group. Other members (password or
+// directory accounts an administrator added) stay, as an id that is no
+// member does: SCIM sees neither in the group.
+func removeMembers(ctx context.Context, q store.Querier, groupID int64, ids []int64) error {
+	for _, id := range ids {
+		if _, err := q.Exec(ctx, `DELETE FROM user_group_members WHERE user_group_id = ? AND user_id IN
+			(SELECT id FROM users WHERE id = ? AND LOWER(COALESCE(auth_provider, 'local')) IN ('saml', 'oidc', 'scim'))`, groupID, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // setMembers makes the SCIM-visible members of the group exactly ids;
 // other members (password or directory accounts an administrator added)
 // stay.
@@ -405,10 +418,8 @@ func (s *Store) ChangeGroup(ctx context.Context, id int64, c GroupChange) error 
 		if err := addMembers(ctx, tx, id, c.Add); err != nil {
 			return err
 		}
-		for _, m := range c.Remove {
-			if _, err := tx.Exec(ctx, `DELETE FROM user_group_members WHERE user_group_id = ? AND user_id = ?`, id, m); err != nil {
-				return err
-			}
+		if err := removeMembers(ctx, tx, id, c.Remove); err != nil {
+			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE scim_groups SET updated_ms = ? WHERE group_id = ?`, now, id)
 		return err
