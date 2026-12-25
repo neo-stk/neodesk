@@ -2,10 +2,15 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool"
 )
 
 // smallPool is a fresh PostgreSQL whose pool has two connections, fewer
@@ -119,4 +124,60 @@ func TestDevicesWithoutAGUIDAreListedByManyAtOnce(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// TestAWaitForAConnectionEnds: a query that finds every connection in use
+// fails at the limit, on the server's side and on the console's, which
+// share the pool, and leaves a line in the log. Later ones work again.
+func TestAWaitForAConnectionEnds(t *testing.T) {
+	limit, late := pgpool.WaitLimit, pgpool.Late
+	t.Cleanup(func() { pgpool.WaitLimit, pgpool.Late = limit, late })
+	pgpool.WaitLimit = time.Second
+	var lines []string
+	pgpool.Late = func(line, _ string) { lines = append(lines, line) }
+
+	database := smallPool(t)
+	console := store.OpenPostgres(database.Pool())
+	t.Cleanup(func() { _ = console.Close() })
+	ctx := context.Background()
+	var held []*pgxpool.Conn
+	for range 2 {
+		conn, err := database.Pool().Acquire(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, conn)
+	}
+	queries := map[string]func() error{
+		"server": func() error { _, err := database.GetUser("amy"); return err },
+		"console": func() error {
+			var n int
+			return console.QueryRow(ctx, `SELECT 1`).Scan(&n)
+		},
+	}
+	for name, query := range queries {
+		lines = nil
+		start := time.Now()
+		if err := query(); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 10*time.Second {
+			t.Errorf("%s: %v after %s, want an error at the limit", name, err, time.Since(start))
+		}
+		if len(lines) != 1 || !strings.Contains(lines[0], "2 of 2 are in use") || !strings.Contains(lines[0], "pool_test.go") && !strings.Contains(lines[0], "GetUser") {
+			t.Errorf("%s: logged %q", name, lines)
+		}
+	}
+	// A caller's own shorter limit is not the server's trouble
+	lines = nil
+	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	if _, err := console.Exec(short, `SELECT 1`); err == nil || len(lines) != 0 {
+		t.Errorf("a caller with a limit of its own: %v, logged %q", err, lines)
+	}
+	for _, conn := range held {
+		conn.Release()
+	}
+	for name, query := range queries {
+		if err := query(); err != nil {
+			t.Errorf("%s, with free connections: %v", name, err)
+		}
+	}
 }

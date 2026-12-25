@@ -49,7 +49,8 @@ type PostgresDB struct {
 //	postgres://...?pool_max_conns=20
 //
 // A cluster needs its servers' pools together to stay below PostgreSQL's
-// max_connections.
+// max_connections. Whoever finds no free connection waits for one up to
+// pgpool.WaitLimit.
 func OpenPostgres(dsn string) (*PostgresDB, error) {
 	ctx := context.Background()
 
@@ -67,6 +68,7 @@ func OpenPostgres(dsn string) (*PostgresDB, error) {
 	if m := queryMetrics.Load(); m != nil && config.ConnConfig.Tracer == nil {
 		config.ConnConfig.Tracer = pgTracer{m}
 	}
+	pgpool.LimitWait(config, pgpool.WaitLimit, pgpool.Late)
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
