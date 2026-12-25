@@ -47,6 +47,13 @@ func TestConfigRoutesKeepSecrets(t *testing.T) {
 	if status, body := asConsole(t, srv, http.MethodPut, "/api/config/cdap_enabled", `{"value":"true"}`); status != http.StatusOK {
 		t.Errorf("console PUT cdap_enabled: %d %s", status, body)
 	}
+	// The switch of the mail about a changed password is no secret
+	if status, body := asConsole(t, srv, http.MethodPut, "/api/config/security_notice_password_changed", `{"value":"false"}`); status != http.StatusOK {
+		t.Errorf("console PUT security_notice_password_changed: %d %s", status, body)
+	}
+	if status, body := asConsole(t, srv, http.MethodGet, "/api/config/security_notice_password_changed", ""); status != http.StatusOK || !strings.Contains(body, `"false"`) {
+		t.Errorf("console GET security_notice_password_changed: %d %s, want false", status, body)
+	}
 	if status, body := asConsole(t, srv, http.MethodGet, "/api/config/jwt_secret", ""); status != http.StatusForbidden {
 		t.Errorf("console GET jwt_secret: %d %s, want 403", status, body)
 	}
