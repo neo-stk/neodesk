@@ -879,14 +879,17 @@ func TestClientAPIBodyLimits(t *testing.T) {
 		t.Errorf("heartbeat over its limit: %d %s", rec.Code, rec.Body.String())
 	}
 	// oversized bodies on paths without their own limit are rejected
-	if rec := post("/api/devices/register", 1024); rec.Code != 200 || rec.Body.String() != "reached 1024" {
+	if rec := post("/api/restart-notice", 1024); rec.Code != 200 || rec.Body.String() != "reached 1024" {
 		t.Errorf("default limit, exactly: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := post("/api/devices/register", 1025); rec.Code != 413 {
+	if rec := post("/api/restart-notice", 1025); rec.Code != 413 {
 		t.Errorf("default limit, one over: %d", rec.Code)
 	}
-	if rec := post("/api/devices/register", 2048); rec.Code != 413 {
+	if rec := post("/api/restart-notice", 2048); rec.Code != 413 {
 		t.Errorf("default limit, 2048 bytes: %d", rec.Code)
+	}
+	if rec := post("/api/devices/register", 8193); rec.Code != 413 || !strings.Contains(rec.Body.String(), "at most 8192 bytes") {
+		t.Errorf("a registration over its limit: %d %s", rec.Code, rec.Body.String())
 	}
 	// POST without JSON in its type
 	r := wanRequest("POST", "/api/heartbeat", 2)

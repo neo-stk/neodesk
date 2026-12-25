@@ -315,7 +315,8 @@ func TestConsoleLimitersAgainstNode(t *testing.T) {
 // counts against a limiter of its own, so its RateLimit headers differ.
 // A device's assign route takes a POST, which the apps send, and no GET.
 // A strategy takes the methods its routes serve, DELETE and a PUT of its
-// status, where Node's list let GET alone through (#649).
+// status, where Node's list let GET alone through (#649). Registrations and
+// audit records may be larger.
 var intendedWAN = map[string]int{
 	"wan-35":  http.StatusOK,                   // GET /api/oidc/auth-query
 	"wan-63":  http.StatusOK,                   // GET /api/telemetry/key
@@ -327,6 +328,15 @@ var intendedWAN = map[string]int{
 	"wan-412": http.StatusOK,                   // APPLICATION/JSON
 	"wan-414": http.StatusUnsupportedMediaType, // text/plain; x=application/json
 	"wan-416": http.StatusUnsupportedMediaType, // application/jsonx
+	// Larger than Node took them, see wanBodyLimits
+	"wan-459": http.StatusOK, // POST /api/audit/conn
+	"wan-460": http.StatusOK,
+	"wan-463": http.StatusOK, // POST /api/audit/file
+	"wan-464": http.StatusOK,
+	"wan-467": http.StatusOK, // POST /api/audit/alarm
+	"wan-468": http.StatusOK,
+	"wan-495": http.StatusOK, // POST /api/devices/register
+	"wan-496": http.StatusOK,
 }
 
 type wanVectors struct {
