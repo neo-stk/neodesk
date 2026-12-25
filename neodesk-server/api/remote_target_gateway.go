@@ -26,6 +26,9 @@ const (
 	// this long; guacd sends a keep-alive every few seconds.
 	remoteTargetIdleTimeout = 60 * time.Second
 	remoteTargetMaxMessage  = 16 << 20
+	// remoteTargetMaxInstruction is how much of an unfinished instruction is
+	// kept; guacd itself takes none over 32 KB.
+	remoteTargetMaxInstruction = 64 << 10
 )
 
 // handleRemoteTargetTunnel is a narrow browser -> guacd bridge. The browser
@@ -181,7 +184,9 @@ func (s *Server) remoteTargetGuacdToBrowser(ctx context.Context, guacd net.Conn,
 		}
 		n, err := guacd.Read(buf)
 		if n > 0 {
-			if instructions, parseErr := parser.Feed(buf[:n]); parseErr == nil {
+			// Only the handshake is read; what follows goes through as it is.
+			if !connected {
+				instructions, parseErr := parser.Feed(buf[:n])
 				for _, instruction := range instructions {
 					switch instruction.opcode {
 					case "args":
@@ -189,6 +194,11 @@ func (s *Server) remoteTargetGuacdToBrowser(ctx context.Context, guacd net.Conn,
 					case "ready":
 						connected = true
 					}
+				}
+				if connected {
+					parser = nil
+				} else if parseErr != nil {
+					return parseErr
 				}
 			}
 			var text []byte
@@ -394,6 +404,8 @@ type guacInstructionParser struct {
 	buffer []byte
 }
 
+// Feed returns the instructions data completes, with an error also the ones
+// before it. After an error the parser is of no more use.
 func (p *guacInstructionParser) Feed(data []byte) ([]guacInstruction, error) {
 	p.buffer = append(p.buffer, data...)
 	var out []guacInstruction
@@ -403,16 +415,16 @@ func (p *guacInstructionParser) Feed(data []byte) ([]guacInstruction, error) {
 		}
 		instruction, consumed, complete, err := parseGuacInstruction(p.buffer)
 		if err != nil {
-			return nil, err
+			return out, err
 		}
 		if !complete {
 			break
 		}
 		p.buffer = p.buffer[consumed:]
 		out = append(out, instruction)
-		if len(p.buffer) > remoteTargetMaxMessage {
-			return nil, fmt.Errorf("Guacamole instruction too large")
-		}
+	}
+	if len(p.buffer) > remoteTargetMaxInstruction {
+		return out, fmt.Errorf("Guacamole instruction too large")
 	}
 	return out, nil
 }
