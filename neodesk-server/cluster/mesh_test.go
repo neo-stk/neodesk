@@ -7,7 +7,11 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,5 +134,96 @@ func TestMeshRefusesCallsSignedWithAnotherSecret(t *testing.T) {
 func TestMeshNeedsASecret(t *testing.T) {
 	if _, err := NewMesh(Config{Name: "x", PodIP: "127.0.0.1"}, NewForTest(nil, "p:")); err == nil {
 		t.Fatal("mesh without a secret")
+	}
+}
+
+// TestMeshTakesASignedRequestOnce: a request counts for the pod and the
+// start of it that it was signed for, and only the first time.
+func TestMeshTakesASignedRequestOnce(t *testing.T) {
+	v := testValkey(t)
+	const secret = "0123456789abcdef0123456789abcdef"
+	a := startMesh(t, v, "pod-a", secret)
+	b := startMesh(t, v, "pod-b", secret)
+	c := startMesh(t, v, "pod-c", secret)
+	ran := 0
+	for _, m := range []*Mesh{b, c} {
+		m.Handle("note", func(context.Context, string, []byte) ([]byte, error) { ran++; return nil, nil })
+	}
+	toB, err := a.pod(t.Context(), "pod-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed := func(sign func(r *http.Request)) http.Header {
+		r, _ := http.NewRequest(http.MethodPost, "http://pod/", nil)
+		sign(r)
+		return r.Header
+	}
+	send := func(m *Mesh, h http.Header) int {
+		t.Helper()
+		r, _ := http.NewRequest(http.MethodPost, "http://"+m.addr+"/v1/call/note", strings.NewReader("x"))
+		r.Header = h.Clone()
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	want := func(what string, got, code, runs int) {
+		t.Helper()
+		if got != code || ran != runs {
+			t.Errorf("%s: answer %d after %d calls ran, want %d after %d", what, got, ran, code, runs)
+		}
+	}
+
+	h := signed(func(r *http.Request) { a.sign(r, "pod-b", toB, "call", "note", []byte("x")) })
+	want("another pod", send(c, h), http.StatusForbidden, 0)
+	want("the pod it is for", send(b, h), http.StatusOK, 1)
+	want("the same again", send(b, h), http.StatusForbidden, 1)
+
+	// A pod of an older version signs without the pod's name; no other may
+	plain := func(from string) http.Header {
+		return signed(func(r *http.Request) {
+			ts := strconv.FormatInt(time.Now().Unix(), 10)
+			r.Header.Set("X-Neodesk-From", from)
+			r.Header.Set("X-Neodesk-Time", ts)
+			r.Header.Set("X-Neodesk-Sig", a.signPlain(from, ts, "call", "note", []byte("x")))
+		})
+	}
+	old := plain("pod-old")
+	want("an older pod", send(b, old), http.StatusOK, 2)
+	want("an older pod's again", send(b, old), http.StatusForbidden, 2)
+	want("the older form of a new pod", send(b, plain("pod-a")), http.StatusForbidden, 2)
+
+	// The pod restarts: what was signed for its last start is refused, and
+	// the next call finds the new one
+	h = signed(func(r *http.Request) { a.sign(r, "pod-b", toB, "call", "note", []byte("x")) })
+	b.run = "restarted"
+	b.writeRegistration(t.Context())
+	want("signed before the restart", send(b, h), http.StatusForbidden, 2)
+	if _, err := a.Call(t.Context(), "pod-b", "note", []byte("x")); err != nil {
+		t.Errorf("a call after the restart: %v", err)
+	}
+}
+
+// TestMeshCallsAPodOfAnOlderVersion: during an update a pod that registered
+// no start gets the signature it knows.
+func TestMeshCallsAPodOfAnOlderVersion(t *testing.T) {
+	v := testValkey(t)
+	a := startMesh(t, v, "pod-a", "0123456789abcdef0123456789abcdef")
+	older := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if r.Header.Get("X-Neodesk-Sig") != a.signPlain("pod-a", r.Header.Get("X-Neodesk-Time"), "call", "echo", body) {
+			http.Error(w, "bad signature", http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer older.Close()
+	if err := v.Client.Set(t.Context(), v.Key("pod", "pod-old"), older.Listener.Addr().String(), time.Minute).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := a.Call(t.Context(), "pod-old", "echo", []byte("hi")); err != nil || string(out) != "hi" {
+		t.Errorf("call = %q, %v", out, err)
 	}
 }

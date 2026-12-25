@@ -5,12 +5,14 @@ import (
 	"bytes"
 	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"sort"
@@ -30,6 +32,7 @@ import (
 type Mesh struct {
 	self   string
 	addr   string // ip:port other pods dial
+	run    string // names this start of the pod (podsign:<name>)
 	secret []byte
 	rdb    redis.UniversalClient
 	prefix string
@@ -45,12 +48,18 @@ type Mesh struct {
 	wg     sync.WaitGroup
 
 	addrMu    sync.Mutex
-	addrCache map[string]cachedAddr
+	addrCache map[string]podEntry
+
+	seenMu sync.Mutex
+	seen   map[string]time.Time // signatures taken, until they are too old anyway
+	swept  time.Time
 }
 
-type cachedAddr struct {
-	addr string
-	at   time.Time
+// podEntry is what a pod registered: where to call it and which start of it
+// a request is signed for, "" for a pod of a version that doesn't say.
+type podEntry struct {
+	addr, run string
+	at        time.Time
 }
 
 // CallHandler answers a call from another pod.
@@ -65,6 +74,8 @@ var (
 	ErrNoPod = errors.New("cluster: pod not registered")
 	// ErrSelf means a call named this pod.
 	ErrSelf = errors.New("cluster: call to self")
+	// errRefused means the other pod didn't take the signature.
+	errRefused = errors.New("refused")
 )
 
 const (
@@ -74,6 +85,9 @@ const (
 	podKeyRefresh = 10 * time.Second
 	// signSkew is how far the clock of a calling pod may be off.
 	signSkew = 30 * time.Second
+	// podSignTTL is how long a pod's start stays registered without a
+	// refresh: longer than the address and what it signed last.
+	podSignTTL = podKeyTTL + 2*signSkew
 	// addrCacheTTL keeps a looked-up pod address for a few seconds so a
 	// burst of calls doesn't ask Valkey each time.
 	addrCacheTTL = 5 * time.Second
@@ -104,7 +118,9 @@ func NewMesh(cfg Config, v *Valkey) (*Mesh, error) {
 		prefix:    v.Prefix(),
 		calls:     map[string]CallHandler{},
 		streams:   map[string]StreamHandler{},
-		addrCache: map[string]cachedAddr{},
+		addrCache: map[string]podEntry{},
+		run:       rand.Text(),
+		seen:      map[string]time.Time{},
 		client: &http.Client{
 			Timeout: callTimeout,
 			Transport: &http.Transport{
@@ -185,11 +201,16 @@ func (m *Mesh) Stop() {
 }
 
 // writeRegistration writes pod:<name> = address, TTL podKeyTTL: a pod
-// that dies drops out of the registry within 30 s.
+// that dies drops out of the registry within 30 s. podsign:<name> = run
+// comes first, so nobody signs for a pod of an older version in between.
 func (m *Mesh) writeRegistration(ctx context.Context) {
 	c, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	if err := m.rdb.Set(c, m.prefix+"pod:"+m.self, m.addr, podKeyTTL).Err(); err != nil && ctx.Err() == nil {
+	err := m.rdb.Set(c, m.prefix+"podsign:"+m.self, m.run, podSignTTL).Err()
+	if err == nil {
+		err = m.rdb.Set(c, m.prefix+"pod:"+m.self, m.addr, podKeyTTL).Err()
+	}
+	if err != nil && ctx.Err() == nil {
 		log.Printf("[cluster] could not register pod %s: %v", m.self, err)
 	}
 }
@@ -219,24 +240,39 @@ func (m *Mesh) Pods(ctx context.Context) ([]string, error) {
 	return names, iter.Err()
 }
 
-func (m *Mesh) podAddr(ctx context.Context, pod string) (string, error) {
+func (m *Mesh) pod(ctx context.Context, pod string) (podEntry, error) {
 	m.addrMu.Lock()
 	if c, ok := m.addrCache[pod]; ok && time.Since(c.at) < addrCacheTTL {
 		m.addrMu.Unlock()
-		return c.addr, nil
+		return c, nil
 	}
 	m.addrMu.Unlock()
 	addr, err := m.rdb.Get(ctx, m.prefix+"pod:"+pod).Result()
 	if errors.Is(err, redis.Nil) {
-		return "", fmt.Errorf("%w: %s", ErrNoPod, pod)
+		return podEntry{}, fmt.Errorf("%w: %s", ErrNoPod, pod)
 	}
 	if err != nil {
-		return "", err
+		return podEntry{}, err
 	}
+	run, err := m.podRun(ctx, pod)
+	if err != nil {
+		return podEntry{}, err
+	}
+	entry := podEntry{addr: addr, run: run, at: time.Now()}
 	m.addrMu.Lock()
-	m.addrCache[pod] = cachedAddr{addr: addr, at: time.Now()}
+	m.addrCache[pod] = entry
 	m.addrMu.Unlock()
-	return addr, nil
+	return entry, nil
+}
+
+// podRun is what pod registered as its start, "" for one of a version that
+// registers none.
+func (m *Mesh) podRun(ctx context.Context, pod string) (string, error) {
+	run, err := m.rdb.Get(ctx, m.prefix+"podsign:"+pod).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", nil
+	}
+	return run, err
 }
 
 func (m *Mesh) forgetAddr(pod string) {
@@ -245,47 +281,112 @@ func (m *Mesh) forgetAddr(pod string) {
 	m.addrMu.Unlock()
 }
 
-// sign is the signature of one request: the secret's HMAC over the
-// caller, the time, the kind and name, and a hash of the body.
-func (m *Mesh) sign(from, ts, kind, name string, body []byte) string {
-	sum := sha256.Sum256(body)
+// sign signs a request to the pod to: the secret's HMAC over the caller, the
+// pod and its start, the time, a value of its own, the kind and name, and a
+// hash of the body. During an update a pod may still run a version that knows
+// only signPlain.
+func (m *Mesh) sign(req *http.Request, pod string, to podEntry, kind, name string, body []byte) {
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	req.Header.Set("X-Neodesk-From", m.self)
+	req.Header.Set("X-Neodesk-Time", ts)
+	if to.run == "" {
+		req.Header.Set("X-Neodesk-Sig", m.signPlain(m.self, ts, kind, name, body))
+		return
+	}
+	nonce := rand.Text()
+	req.Header.Set("X-Neodesk-Nonce", nonce)
+	req.Header.Set("X-Neodesk-Sig", m.signOnce(m.self, pod, to.run, ts, nonce, kind, name, body))
+}
+
+func (m *Mesh) signOnce(from, pod, run, ts, nonce, kind, name string, body []byte) string {
 	mac := hmac.New(sha256.New, m.secret)
-	fmt.Fprintf(mac, "%s\n%s\n%s\n%s\n%x", from, ts, kind, name, sum)
+	fmt.Fprintf(mac, "once\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%x", from, pod, run, ts, nonce, kind, name, sha256.Sum256(body))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+// signPlain is the signature of a version that names no pod in it.
+func (m *Mesh) signPlain(from, ts, kind, name string, body []byte) string {
+	mac := hmac.New(sha256.New, m.secret)
+	fmt.Fprintf(mac, "%s\n%s\n%s\n%s\n%x", from, ts, kind, name, sha256.Sum256(body))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// verify reports who sent a request that is signed for this pod and comes
+// for the first time.
 func (m *Mesh) verify(r *http.Request, kind, name string, body []byte) (string, bool) {
 	from := r.Header.Get("X-Neodesk-From")
 	ts := r.Header.Get("X-Neodesk-Time")
+	nonce := r.Header.Get("X-Neodesk-Nonce")
 	sig := r.Header.Get("X-Neodesk-Sig")
 	unix, err := strconv.ParseInt(ts, 10, 64)
 	if err != nil || from == "" {
 		return "", false
 	}
-	if d := time.Since(time.Unix(unix, 0)); d > signSkew || d < -signSkew {
+	signed := time.Unix(unix, 0)
+	if d := time.Since(signed); d > signSkew || d < -signSkew {
 		return "", false
 	}
-	want := m.sign(from, ts, kind, name, body)
-	return from, hmac.Equal([]byte(want), []byte(sig))
+	want := m.signOnce(from, m.self, m.run, ts, nonce, kind, name, body)
+	if nonce == "" {
+		want = m.signPlain(from, ts, kind, name, body)
+	}
+	if !hmac.Equal([]byte(want), []byte(sig)) {
+		return "", false
+	}
+	if nonce == "" {
+		// Only a pod of an older version signs so
+		if run, err := m.podRun(r.Context(), from); err != nil || run != "" {
+			return "", false
+		}
+	}
+	return from, m.firstTime(sig, signed.Add(signSkew))
+}
+
+// firstTime reports whether the signature, valid until until, is new here.
+func (m *Mesh) firstTime(sig string, until time.Time) bool {
+	now := time.Now()
+	m.seenMu.Lock()
+	defer m.seenMu.Unlock()
+	if now.Sub(m.swept) >= signSkew {
+		m.swept = now
+		maps.DeleteFunc(m.seen, func(_ string, until time.Time) bool { return now.After(until) })
+	}
+	if _, known := m.seen[sig]; known {
+		return false
+	}
+	m.seen[sig] = until
+	return true
+}
+
+// again runs do, and once more when the pod refused the signature: it
+// restarted since its entry was read. A refused request did nothing there.
+func again[T any](m *Mesh, pod string, do func() (T, error)) (T, error) {
+	out, err := do()
+	if errors.Is(err, errRefused) {
+		m.forgetAddr(pod)
+		return do()
+	}
+	return out, err
 }
 
 // Call sends body to the handler name on pod and returns its answer.
 func (m *Mesh) Call(ctx context.Context, pod, name string, body []byte) ([]byte, error) {
+	return again(m, pod, func() ([]byte, error) { return m.call(ctx, pod, name, body) })
+}
+
+func (m *Mesh) call(ctx context.Context, pod, name string, body []byte) ([]byte, error) {
 	if pod == m.self {
 		return nil, ErrSelf
 	}
-	addr, err := m.podAddr(ctx, pod)
+	to, err := m.pod(ctx, pod)
 	if err != nil {
 		return nil, err
 	}
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+"/v1/call/"+name, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+to.addr+"/v1/call/"+name, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-Neodesk-From", m.self)
-	req.Header.Set("X-Neodesk-Time", ts)
-	req.Header.Set("X-Neodesk-Sig", m.sign(m.self, ts, "call", name, body))
+	m.sign(req, pod, to, "call", name, body)
 	resp, err := m.client.Do(req)
 	if err != nil {
 		m.forgetAddr(pod)
@@ -295,6 +396,9 @@ func (m *Mesh) Call(ctx context.Context, pod, name string, body []byte) ([]byte,
 	out, err := io.ReadAll(io.LimitReader(resp.Body, maxCallBody))
 	if err != nil {
 		return nil, err
+	}
+	if resp.StatusCode == http.StatusForbidden {
+		return nil, fmt.Errorf("call %s on %s %w: %s", name, pod, errRefused, strings.TrimSpace(string(out)))
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("call %s on %s: %s: %s", name, pod, resp.Status, strings.TrimSpace(string(out)))
@@ -311,7 +415,7 @@ func (m *Mesh) serveCall(w http.ResponseWriter, r *http.Request) {
 	}
 	from, ok := m.verify(r, "call", name, body)
 	if !ok {
-		log.Printf("[cluster] refused a call %q from %s: bad signature", name, r.RemoteAddr)
+		log.Printf("[cluster] refused a call %q from %s: bad signature or sent before", name, r.RemoteAddr)
 		http.Error(w, "bad signature", http.StatusForbidden)
 		return
 	}
@@ -336,28 +440,29 @@ const streamProtocol = "neodesk-cluster"
 // Stream opens a byte stream to the handler name on pod, carrying meta.
 // The returned conn is the raw TCP connection after the handshake.
 func (m *Mesh) Stream(ctx context.Context, pod, name string, meta map[string]string) (net.Conn, error) {
+	return again(m, pod, func() (net.Conn, error) { return m.stream(ctx, pod, name, meta) })
+}
+
+func (m *Mesh) stream(ctx context.Context, pod, name string, meta map[string]string) (net.Conn, error) {
 	if pod == m.self {
 		return nil, ErrSelf
 	}
-	addr, err := m.podAddr(ctx, pod)
+	to, err := m.pod(ctx, pod)
 	if err != nil {
 		return nil, err
 	}
 	d := net.Dialer{Timeout: 2 * time.Second}
-	conn, err := d.DialContext(ctx, "tcp", addr)
+	conn, err := d.DialContext(ctx, "tcp", to.addr)
 	if err != nil {
 		m.forgetAddr(pod)
 		return nil, fmt.Errorf("stream %s to %s: %w", name, pod, err)
 	}
 	metaLine := encodeMeta(meta)
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
-	req, _ := http.NewRequest(http.MethodGet, "http://"+addr+"/v1/stream/"+name, nil)
+	req, _ := http.NewRequest(http.MethodGet, "http://"+to.addr+"/v1/stream/"+name, nil)
 	req.Header.Set("Connection", "Upgrade")
 	req.Header.Set("Upgrade", streamProtocol)
-	req.Header.Set("X-Neodesk-From", m.self)
-	req.Header.Set("X-Neodesk-Time", ts)
 	req.Header.Set("X-Neodesk-Meta", metaLine)
-	req.Header.Set("X-Neodesk-Sig", m.sign(m.self, ts, "stream", name, []byte(metaLine)))
+	m.sign(req, pod, to, "stream", name, []byte(metaLine))
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	} else {
@@ -376,6 +481,9 @@ func (m *Mesh) Stream(ctx context.Context, pod, name string, meta map[string]str
 	if resp.StatusCode != http.StatusSwitchingProtocols {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 		conn.Close()
+		if resp.StatusCode == http.StatusForbidden {
+			return nil, fmt.Errorf("stream %s to %s %w: %s", name, pod, errRefused, strings.TrimSpace(string(body)))
+		}
 		return nil, fmt.Errorf("stream %s to %s: %s: %s", name, pod, resp.Status, strings.TrimSpace(string(body)))
 	}
 	_ = conn.SetDeadline(time.Time{})
@@ -390,7 +498,7 @@ func (m *Mesh) serveStream(w http.ResponseWriter, r *http.Request) {
 	metaLine := r.Header.Get("X-Neodesk-Meta")
 	from, ok := m.verify(r, "stream", name, []byte(metaLine))
 	if !ok || !strings.EqualFold(r.Header.Get("Upgrade"), streamProtocol) {
-		log.Printf("[cluster] refused a stream %q from %s: bad signature or upgrade", name, r.RemoteAddr)
+		log.Printf("[cluster] refused a stream %q from %s: bad signature or upgrade, or sent before", name, r.RemoteAddr)
 		http.Error(w, "bad signature", http.StatusForbidden)
 		return
 	}
