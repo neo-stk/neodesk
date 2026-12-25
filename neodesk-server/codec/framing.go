@@ -122,6 +122,10 @@ func readHeader(conn net.Conn) (headerLen int, payloadLen int, err error) {
 	return headLen, payloadLen, nil
 }
 
+// ErrEmptyFrame is what reading a message returns for a frame without a
+// payload: the answer of an app to the signal server's sign of life.
+var ErrEmptyFrame = errors.New("codec: zero-length payload")
+
 // ReadRawProto reads a variable-length-framed protobuf message from a TCP connection.
 // This matches RustDesk's hbb_common::bytes_codec::BytesCodec format.
 func ReadRawProto(conn net.Conn, timeout time.Duration) (*pb.RendezvousMessage, error) {
@@ -138,7 +142,7 @@ func ReadRawProto(conn net.Conn, timeout time.Duration) (*pb.RendezvousMessage, 
 	}
 
 	if payloadLen == 0 {
-		return nil, fmt.Errorf("codec: zero-length payload")
+		return nil, ErrEmptyFrame
 	}
 	if payloadLen > MaxFrameSize {
 		return nil, fmt.Errorf("codec: payload too large (%d > %d)", payloadLen, MaxFrameSize)
