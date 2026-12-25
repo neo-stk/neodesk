@@ -3346,24 +3346,48 @@ install_golang() {
     
     local go_tarball="go${go_version}.linux-${go_arch}.tar.gz"
     local go_url="https://go.dev/dl/$go_tarball"
+    # Go publishes each archive's SHA-256 next to it
+    local go_sum_url="https://dl.google.com/go/$go_tarball.sha256"
     
     print_info "Downloading Go $go_version for $go_arch..."
     
-    cd /tmp
+    # The archive is checked and unpacked in a folder of its own
+    local dir expected actual
+    dir=$(mktemp -d "${TMPDIR:-/tmp}/neodesk-go.XXXXXX") || { print_error "Could not make a temporary folder"; return 1; }
     if command -v wget &> /dev/null; then
-        wget -q --show-progress "$go_url" -O "$go_tarball" || wget "$go_url" -O "$go_tarball"
+        wget -q --show-progress "$go_url" -O "$dir/$go_tarball" || wget "$go_url" -O "$dir/$go_tarball"
+        expected=$(wget -q "$go_sum_url" -O -) || expected=""
     elif command -v curl &> /dev/null; then
-        curl -fSL --progress-bar "$go_url" -o "$go_tarball"
+        curl -fSL --progress-bar "$go_url" -o "$dir/$go_tarball"
+        expected=$(curl -fsSL "$go_sum_url") || expected=""
     else
+        rm -rf "$dir"
         print_error "Neither wget nor curl available"
         return 1
     fi
-    
+    if [ ! -s "$dir/$go_tarball" ]; then
+        rm -rf "$dir"
+        print_error "Could not download $go_url"
+        return 1
+    fi
+    expected="${expected%%[[:space:]]*}"
+    if ! [[ "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+        rm -rf "$dir"
+        print_error "Could not download the SHA-256 of $go_tarball ($go_sum_url)"
+        return 1
+    fi
+    actual=$(sha256sum "$dir/$go_tarball" | awk '{ print $1 }')
+    if [ "$actual" != "$expected" ]; then
+        rm -rf "$dir"
+        print_error "SHA-256 of $go_tarball does not match $go_sum_url; nothing was installed"
+        return 1
+    fi
+
     print_info "Installing Go to /usr/local/go..."
     rm -rf /usr/local/go
-    tar -C /usr/local -xzf "$go_tarball"
-    rm "$go_tarball"
-    
+    tar -C /usr/local -xzf "$dir/$go_tarball"
+    rm -rf "$dir"
+
     # Add to PATH for current session
     export PATH=$PATH:/usr/local/go/bin
     
@@ -3753,11 +3777,14 @@ embed_web_ui_build() {
                 return 1
             fi
         fi
+        local build_log
+        build_log=$(mktemp /tmp/neodesk-web-ui-build.XXXXXX) || { print_error "Could not make a temporary file"; return 1; }
         print_step "Building the web app (npm, a few minutes)..."
-        if ! (cd "$web_ui" && npx -y npm@11.6.2 ci --no-audit --no-fund && npm run build) > /tmp/neodesk-web-ui-build.log 2>&1; then
-            print_error "The web app build failed (log: /tmp/neodesk-web-ui-build.log)"
+        if ! (cd "$web_ui" && npx -y npm@11.6.2 ci --no-audit --no-fund && npm run build) > "$build_log" 2>&1; then
+            print_error "The web app build failed (log: $build_log)"
             return 1
         fi
+        rm -f "$build_log"
     fi
     if ! _run_go_command_bounded "embedding the web app" "$GO_MODULE_GRAPH_TIMEOUT" \
         "$go_bin" run ./cmd/embed-webui -from "$web_ui/build"; then
@@ -7502,8 +7529,8 @@ do_build_legacy_rust() {
     print_info "Rust: $(cargo --version)"
     echo ""
 
-    local build_dir="/tmp/neodesk_build_$$"
-    mkdir -p "$build_dir"
+    local build_dir
+    build_dir=$(mktemp -d /tmp/neodesk_build.XXXXXX) || { print_error "Could not make a temporary folder"; press_enter; return; }
     cd "$build_dir"
 
     print_step "Downloading RustDesk Server sources..."

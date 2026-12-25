@@ -828,12 +828,57 @@ test_public_addresses() (
         || fail "install.sh's comment does not show the install command"
 )
 
+# The Go toolchain is unpacked only when it has the SHA-256 Go publishes,
+# from a folder of its own.
+test_go_archive_is_checked() (
+    local temp_dir sum
+    temp_dir=$(mktemp -d)
+    trap 'rm -rf "$temp_dir"' EXIT
+
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    LOG_FILE="$temp_dir/log"
+    ARCH_NAME=x86_64
+    export TMPDIR="$temp_dir"
+    check_go_installed() { return 1; }
+    # wget [-q ...] URL -O FILE|-
+    wget() {
+        local url="" out="" previous="" arg
+        for arg in "$@"; do
+            [ "$previous" = -O ] && out="$arg"
+            case "$arg" in https://*) url="$arg" ;; esac
+            previous="$arg"
+        done
+        case "$url" in
+            *.sha256) [ -n "$sum" ] || return 8; printf '%s' "$sum" ;;
+            *) printf 'the archive' > "$out" ;;
+        esac
+    }
+    rm() { case "$*" in */usr/local/go*) echo removed >> "$temp_dir/done" ;; *) command rm "$@" ;; esac; }
+    tar() {
+        local archive="${!#}"
+        [ "$(cat "$archive")" = "the archive" ] && [ "$(stat -c %a "$(dirname "$archive")")" = 700 ] && echo unpacked >> "$temp_dir/done"
+        exit 0
+    }
+
+    for sum in "" "<html>" "$(printf 'another archive' | sha256sum | cut -d' ' -f1)"; do
+        if (install_golang) > /dev/null 2>&1; then fail "Go was installed with the sum '$sum'"; fi
+        [ ! -e "$temp_dir/done" ] || fail "with the sum '$sum': $(cat "$temp_dir/done")"
+        [ -z "$(find "$temp_dir" -name 'neodesk-go.*')" ] || fail "the refused archive stays behind"
+    done
+    sum=$(printf 'the archive' | sha256sum | cut -d' ' -f1)
+    (install_golang) > /dev/null 2>&1 || true
+    [ "$(paste -sd ' ' "$temp_dir/done")" = "removed unpacked" ] || fail "an archive with the published sum was not unpacked"
+)
+
 test_bounded_go_commands
 test_dirty_native_clone
 test_native_update_channel
 test_native_relay_arguments
 test_migration_menus
 test_postgresql_switch
+test_go_archive_is_checked
 test_migration_menu_keeps_the_live_database
 test_install_sh_uses_the_fork
 test_public_addresses
