@@ -21,7 +21,7 @@ var (
 		ActionTelemetryCommandQueued, ActionFleetScanRequested,
 		ActionOrgPeerCredentialSet, ActionOrgPeerCredentialClear, ActionOrgPeerCredentialFetch,
 		ActionGuestSessionOpened, ActionGuestSessionClosed, ActionUSBStoragePluggedIn, ActionDiscDriveUsed,
-		ActionHelpRequestCreated, ActionChatMessage,
+		ActionAuditRecordsMissing, ActionHelpRequestCreated, ActionChatMessage,
 		"device_enrolled", "device_pending", "device_approved", "device_rejected", "enrollment_rejection_cleared",
 		"cdap_command_sent", "cdap_revoke", "clipboard_sync", "cdap_register_refused", "cdap_register",
 		"cdap_command_response", "cdap_unregister",
@@ -30,7 +30,7 @@ var (
 	// byDevice: the actor is a device, and the event is about it
 	byDevice = actions(
 		ActionTelemetrySnapshotError, ActionTelemetryCommandResult, ActionSysinfoUpdated, ActionSysinfoError,
-		ActionEnrollmentPending, ActionUSBStoragePluggedIn, ActionDiscDriveUsed,
+		ActionEnrollmentPending, ActionUSBStoragePluggedIn, ActionDiscDriveUsed, ActionAuditRecordsMissing,
 	)
 	// inDetails: the details name the device as device_id, and the target
 	// is the account

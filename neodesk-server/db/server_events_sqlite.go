@@ -1,6 +1,8 @@
 package db
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -77,4 +79,25 @@ func (s *SQLiteDB) PruneServerEvents(cutoff time.Time) (int64, error) {
 		return 0, fmt.Errorf("db: prune server events: %w", err)
 	}
 	return n, nil
+}
+
+// UpdateServerEvent changes the details of the newest event of action about
+// device recorded since then; false when there is none.
+func (s *SQLiteDB) UpdateServerEvent(action, device string, since time.Time, change func(map[string]string) map[string]string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var id int64
+	var details string
+	err := s.db.QueryRow(`SELECT id, details FROM server_events WHERE device = ? AND action = ? AND created_at >= ? ORDER BY id DESC LIMIT 1`,
+		device, action, since.UTC().Format(sqliteEventTime)).Scan(&id, &details)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err == nil {
+		_, err = s.db.Exec(`UPDATE server_events SET details = ? WHERE id = ?`, eventDetails(change(parseEventDetails(details))), id)
+	}
+	if err != nil {
+		return false, fmt.Errorf("db: update a server event: %w", err)
+	}
+	return true, nil
 }

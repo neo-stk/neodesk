@@ -299,6 +299,46 @@ func ParseAlarm(body map[string]any) (Alarm, string) {
 	return a, ""
 }
 
+// TypeMissing is the typ of a report that isn't an alarm: the app tells
+// that the server, or a proxy in front of it, refused an audit record for
+// its size (HTTP 413) and that the record is lost. ParseAlarm refuses the
+// type, so only a listener that knows who sealed the report takes it.
+const TypeMissing = 12
+
+// Missing is a device's report of an audit record that got lost.
+type Missing struct {
+	HostID string
+	// Kind is the lost record's: conn, file or alarm, as in its path.
+	Kind string
+	// Size is how large it was in bytes, 0 when the report doesn't say it.
+	Size int64
+}
+
+// IsMissing reports whether body is a report of a lost record.
+func IsMissing(body map[string]any) bool {
+	t, ok := first(body["alarm_type"], body["typ"]).(float64)
+	return ok && t == TypeMissing
+}
+
+// ParseMissing reads the report of a lost record; the second result is why
+// it is refused, "" when it is taken.
+func ParseMissing(body map[string]any) (Missing, string) {
+	m := Missing{HostID: Cut(Text(first(body["host_id"], body["id"])), MaxIDLen)}
+	var info struct {
+		Kind string  `json:"kind"`
+		Size float64 `json:"size"`
+	}
+	text, _ := body["info"].(string)
+	if json.Unmarshal([]byte(text), &info) != nil || info.Kind != "conn" && info.Kind != "file" && info.Kind != "alarm" {
+		return m, "Invalid kind of the missing record (conn, file or alarm)"
+	}
+	m.Kind = info.Kind
+	if info.Size >= 1 && info.Size < 1<<40 {
+		m.Size = int64(info.Size)
+	}
+	return m, ""
+}
+
 // Address is the address an alarm's details name ("ip"), the one the
 // device refused; "" when they name none.
 func (a Alarm) Address() string {

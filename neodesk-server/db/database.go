@@ -722,6 +722,9 @@ type Database interface {
 	ListServerEvents(view *AuditView, action string, limit, offset int) ([]*ServerEvent, error)
 	CountServerEvents(view *AuditView, action string) (int64, error)
 	PruneServerEvents(cutoff time.Time) (int64, error)
+	// UpdateServerEvent changes the details of the newest event of an action
+	// about a device recorded since then; false when there is none.
+	UpdateServerEvent(action, device string, since time.Time, change func(details map[string]string) map[string]string) (bool, error)
 
 	// ID change
 	ChangePeerID(oldID, newID, reason string) error

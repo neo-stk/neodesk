@@ -377,6 +377,10 @@ func (s *Server) handleAuditAlarmPost(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON"})
 		return
 	}
+	if clientaudit.IsMissing(body) {
+		s.auditRecordMissing(w, r, body)
+		return
+	}
 	a, problem := clientaudit.ParseAlarm(body)
 	if problem != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
@@ -414,6 +418,43 @@ func (s *Server) handleAuditAlarmPost(w http.ResponseWriter, r *http.Request) {
 	if stored && s.eventBus != nil {
 		s.eventBus.Publish(a.Event())
 	}
+	writeJSON(w, http.StatusOK, map[string]any{})
+}
+
+// auditRecordMissing takes a device's word that a record of it was refused
+// for its size and is lost (clientaudit.TypeMissing). A refusal for size
+// comes before anyone knows who sent the request, so this is the only trace
+// of the record, and only the device itself can leave it, sealed. The
+// server events get one entry per device and hour that counts the records.
+func (s *Server) auditRecordMissing(w http.ResponseWriter, r *http.Request, body map[string]any) {
+	m, problem := clientaudit.ParseMissing(body)
+	if !sealedBy(r, m.HostID) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Only the device itself can report this, sealed"})
+		return
+	}
+	if !s.auditFromKnownDevice(w, m.HostID, body) {
+		return
+	}
+	if problem != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
+		return
+	}
+	at := reportRecord(r, m.HostID, body).At
+	if at.IsZero() {
+		at = time.Now()
+	}
+	claim, ok := s.claimReport(w, r, "missing", m.HostID, coerceStr(body["nonce"]))
+	if !ok {
+		return
+	}
+	defer claim.Release()
+	if s.auditLog != nil {
+		if err := s.auditLog.LogMissingRecord(m.HostID, m.Kind, m.Size, at); err != nil {
+			writeInternalError(w, err, "LogMissingRecord")
+			return
+		}
+	}
+	claim.Commit()
 	writeJSON(w, http.StatusOK, map[string]any{})
 }
 
