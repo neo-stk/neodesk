@@ -1,6 +1,7 @@
 package db
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -88,4 +89,31 @@ func (pg *PostgresDB) PruneServerEvents(cutoff time.Time) (int64, error) {
 		return 0, fmt.Errorf("db: prune server events: %w", err)
 	}
 	return tag.RowsAffected(), nil
+}
+
+// UpdateServerEvent changes the details of the newest event of action about
+// device recorded since then; false when there is none.
+func (pg *PostgresDB) UpdateServerEvent(action, device string, since time.Time, change func(map[string]string) map[string]string) (bool, error) {
+	ctx, cancel := pg.opCtx()
+	defer cancel()
+	found := false
+	err := pgx.BeginFunc(ctx, pg.pool, func(tx pgx.Tx) error {
+		var id int64
+		var details string
+		err := tx.QueryRow(ctx, `SELECT id, details FROM server_events WHERE device = $1 AND action = $2 AND created_at >= $3 ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+			device, action, since.UTC()).Scan(&id, &details)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		_, err = tx.Exec(ctx, `UPDATE server_events SET details = $1 WHERE id = $2`, eventDetails(change(parseEventDetails(details))), id)
+		return err
+	})
+	if err != nil {
+		return false, fmt.Errorf("db: update a server event: %w", err)
+	}
+	return found, nil
 }
