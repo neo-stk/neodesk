@@ -228,9 +228,13 @@ func (h *handlers) signedInAnswer(r *http.Request, who account, replaced int, bo
 }
 
 // sessionFailure answers a sign-in whose session could not be set up or
-// whose bookkeeping failed: always in English.
+// whose bookkeeping failed: always in English. The sign-in failed, so it
+// leaves no session.
 func (h *handlers) sessionFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
 	h.log.Error(what, err)
+	if err := kit.Session(r).Destroy(); err != nil {
+		h.log.Warn("Ending the session of a failed sign-in failed:", err)
+	}
 	kit.Fail(w, r, http.StatusInternalServerError, sessionFailureText)
 }
 
