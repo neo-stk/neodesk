@@ -319,7 +319,9 @@ def main() -> None:
     if cfg.get("webhooks") and (not isinstance(secret, str) or not secret):
         logger.error(
             "%s: webhooks need http.webhook_secret, which their senders give as a bearer token, "
-            "as the password of basic authentication or as a signature. Make one with: openssl rand -hex 32",
+            "as the password of basic authentication or as a signature. Make one with: openssl rand -hex 32. "
+            "Senders on other machines also need http.webhook_host, for example 0.0.0.0: without it the "
+            "bridge listens on this machine only",
             path,
         )
         sys.exit(1)
