@@ -181,7 +181,7 @@ func (h *handlers) resendInvite(w http.ResponseWriter, r *http.Request) {
 		failKey(w, r, http.StatusBadGateway, "users.link_mail_failed")
 		return
 	}
-	if err := h.d.LogAction(r, "user_invite_sent", "Sent an invite to user: "+user.username()); err != nil {
+	if err := h.d.LogAccountAction(r, user.ID.V, "user_invite_sent", "Sent an invite to user: "+user.username()); err != nil {
 		h.serverError(w, r, "Resend invite error:", err)
 		return
 	}
