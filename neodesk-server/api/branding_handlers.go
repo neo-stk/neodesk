@@ -751,33 +751,16 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 	// existing peer row. In particular, reject+ban creates a peer solely to
 	// retain audit metadata, so checking it after the existing-peer fast path
 	// would incorrectly approve that device and could reissue a credential.
-	if banned, _ := s.db.IsPeerBanned(req.DeviceID); banned {
-		resp := EnrollmentResponse{
-			Status:   "rejected",
-			DeviceID: req.DeviceID,
-			Message:  "Device is banned",
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusForbidden)
-		json.NewEncoder(w).Encode(resp)
+	refusal, err := s.keptOut(req.DeviceID)
+	if err != nil {
+		enrollmentUnchecked(w, req.DeviceID, err)
 		return
 	}
-	if removed, _ := s.db.IsPeerSoftDeleted(req.DeviceID); removed {
+	if refusal != "" {
 		resp := EnrollmentResponse{
 			Status:   "rejected",
 			DeviceID: req.DeviceID,
-			Message:  "Device has been removed",
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusForbidden)
-		json.NewEncoder(w).Encode(resp)
-		return
-	}
-	if rejected, _ := s.db.GetConfig(rejectedDevicePrefix + req.DeviceID); rejected != "" {
-		resp := EnrollmentResponse{
-			Status:   "rejected",
-			DeviceID: req.DeviceID,
-			Message:  "Device enrollment was rejected",
+			Message:  refusal,
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -786,7 +769,11 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check if device already exists (re-registration = always approve)
-	existing, _ := s.db.GetPeer(req.DeviceID)
+	existing, err := s.db.GetPeer(req.DeviceID)
+	if err != nil {
+		enrollmentUnchecked(w, req.DeviceID, err)
+		return
+	}
 	if existing != nil {
 		if req.UUID != "" && existing.UUID != "" && !sameDeviceUUID(existing.UUID, req.UUID) {
 			resp := EnrollmentResponse{
@@ -818,6 +805,10 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			_, boundKeyErr = s.loadNdMgmtPublicKey(req.DeviceID)
+		}
+		if errors.Is(boundKeyErr, errDeviceKeyUnread) {
+			enrollmentUnchecked(w, req.DeviceID, boundKeyErr)
+			return
 		}
 		if isCompanionEnrollment(&req) {
 			bundleID := normalizeEnrollmentBundleID(req.BundleID)
@@ -979,6 +970,9 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				"message": "Too many computers wait for approval on this server",
 			})
 			return
+		} else if errors.Is(err, errWaitingUnread) {
+			enrollmentUnchecked(w, req.DeviceID, err)
+			return
 		} else if err != nil {
 			resp := EnrollmentResponse{
 				Status:            "rejected",
@@ -1069,12 +1063,12 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 // error code of a refusal the answer names: for a rollout token that admits
 // no more computers (rolloutRefusal), enrollmentIDTaken when another
 // computer waits under the id (anotherComputerWaits), and
-// enrollmentTokenUnchecked when the database failed; "" otherwise.
+// enrollmentUncheckedCode when the database failed; "" otherwise.
 func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, clientIP, mode string) (bool, string, string) {
 	tok, err := s.db.ValidateToken(hashToken(rawToken))
 	if err != nil {
 		log.Printf("[API] Failed to read the enrollment token of %s: %v", req.DeviceID, err)
-		return false, "", enrollmentTokenUnchecked
+		return false, "", enrollmentUncheckedCode
 	}
 	if tok == nil {
 		return false, "", s.rolloutRefusal(hashToken(rawToken))
@@ -1087,7 +1081,9 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 	if tok.PeerID != "" && tok.PeerID != req.DeviceID {
 		return false, "", ""
 	}
-	if s.anotherComputerWaits(req, tok) {
+	if waits, err := s.anotherComputerWaits(req, tok); err != nil {
+		return false, "", enrollmentUncheckedCode
+	} else if waits {
 		return false, "", enrollmentIDTaken
 	}
 	if tok.Status == db.TokenStatusPending {
@@ -1096,7 +1092,7 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 		bound, err := s.bindDeviceToken(tok.TokenHash, req.DeviceID)
 		if err != nil {
 			log.Printf("[API] Failed to bind token %d to %s: %v", tok.ID, req.DeviceID, err)
-			return false, "", enrollmentTokenUnchecked
+			return false, "", enrollmentUncheckedCode
 		}
 		if !bound {
 			return false, "", ""
@@ -1158,7 +1154,11 @@ func (s *Server) bindDeviceToken(tokenHash, peerID string) (bool, error) {
 // closeAdmittedPendingEnrollment).
 func (s *Server) closeAdmittedRequest(req *EnrollmentRequest, clientIP, actor string) {
 	deviceID := req.DeviceID
-	raw, whose := s.waitingRequest(req)
+	raw, whose, err := s.waitingRequest(req)
+	if err != nil {
+		log.Printf("[API] Could not read the approval request of %s after its token admitted it: %v", deviceID, err)
+		return
+	}
 	if whose == queuedForNobody {
 		return
 	}
@@ -1217,16 +1217,19 @@ const (
 
 // waitingRequest is the join request that waits under req's id, as it
 // stands, and whose it is.
-func (s *Server) waitingRequest(req *EnrollmentRequest) (string, queuedFor) {
+func (s *Server) waitingRequest(req *EnrollmentRequest) (string, queuedFor, error) {
 	raw, err := s.db.GetConfig(pendingDevicePrefix + req.DeviceID)
-	if err != nil || raw == "" {
-		return "", queuedForNobody
+	if err != nil {
+		return "", queuedForUnknown, fmt.Errorf("read waiting request: %w", err)
+	}
+	if raw == "" {
+		return "", queuedForNobody, nil
 	}
 	var queued pendingDeployEntry
 	if json.Unmarshal([]byte(raw), &queued) != nil {
-		return raw, queuedForUnknown
+		return raw, queuedForUnknown, nil
 	}
-	return raw, requestQueuedFor(queued, req)
+	return raw, requestQueuedFor(queued, req), nil
 }
 
 // requestQueuedFor compares the waiting request queued with the
@@ -1257,6 +1260,17 @@ func requestQueuedFor(queued pendingDeployEntry, req *EnrollmentRequest) queuedF
 	return queuedForThisComputer
 }
 
+// enrollmentUnchecked answers a registration the server could not check
+// because the database failed. It is no refusal: the computer asks again.
+func enrollmentUnchecked(w http.ResponseWriter, deviceID string, err error) {
+	log.Printf("[API] Enrollment of %s could not be checked: %v", deviceID, err)
+	w.Header().Set("Retry-After", "30")
+	writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+		"error":   enrollmentUncheckedCode,
+		"message": "The server could not check this device right now",
+	})
+}
+
 // handleDeviceRegisterStatus lets the client poll its enrollment status.
 // GET /api/devices/register/status?device_id=X
 func (s *Server) handleDeviceRegisterStatus(w http.ResponseWriter, r *http.Request) {
@@ -1269,33 +1283,16 @@ func (s *Server) handleDeviceRegisterStatus(w http.ResponseWriter, r *http.Reque
 	// A banned, removed, or explicitly rejected device must not use the
 	// otherwise-public status endpoint to obtain an approved response or a
 	// replacement token.
-	if banned, _ := s.db.IsPeerBanned(deviceID); banned {
-		resp := EnrollmentResponse{
-			Status:   "rejected",
-			DeviceID: deviceID,
-			Message:  "Device is banned",
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusForbidden)
-		json.NewEncoder(w).Encode(resp)
+	refusal, err := s.keptOut(deviceID)
+	if err != nil {
+		enrollmentUnchecked(w, deviceID, err)
 		return
 	}
-	if removed, _ := s.db.IsPeerSoftDeleted(deviceID); removed {
+	if refusal != "" {
 		resp := EnrollmentResponse{
 			Status:   "rejected",
 			DeviceID: deviceID,
-			Message:  "Device has been removed",
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusForbidden)
-		json.NewEncoder(w).Encode(resp)
-		return
-	}
-	if rejected, _ := s.db.GetConfig(rejectedDevicePrefix + deviceID); rejected != "" {
-		resp := EnrollmentResponse{
-			Status:   "rejected",
-			DeviceID: deviceID,
-			Message:  "Device enrollment was rejected",
+			Message:  refusal,
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -1304,7 +1301,12 @@ func (s *Server) handleDeviceRegisterStatus(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Check if approved (exists in peers table)
-	if peer, _ := s.db.GetPeer(deviceID); peer != nil {
+	peer, err := s.db.GetPeer(deviceID)
+	if err != nil {
+		enrollmentUnchecked(w, deviceID, err)
+		return
+	}
+	if peer != nil {
 		if peer.Banned || peer.Disabled || peer.SoftDeleted {
 			resp := EnrollmentResponse{
 				Status:     "rejected",
@@ -2183,12 +2185,20 @@ const defaultMaxWaitingDevices = 1000
 // already keeps its place.
 var errWaitingFull = errors.New("enrollment_queue_full")
 
+// errWaitingUnread is a list of waiting computers the database could not
+// give: nothing was queued, and the computer can ask again.
+var errWaitingUnread = errors.New("the waiting computers could not be read")
+
 // storePendingDevice keeps the first identity submission immutable. Otherwise
 // a later unauthenticated retry could replace the public key used to recover a
 // token after operator approval. Empty display metadata from an earlier signal
 // queue may be enriched when a later HTTP enrollment supplies hostname/os/version.
 func (s *Server) storePendingDevice(req *EnrollmentRequest, clientIP string) error {
-	if raw, err := s.db.GetConfig(pendingDevicePrefix + req.DeviceID); err == nil && raw != "" {
+	raw, err := s.db.GetConfig(pendingDevicePrefix + req.DeviceID)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errWaitingUnread, err)
+	}
+	if raw != "" {
 		existing := parsePendingEnrollmentMeta(raw)
 		if existing.DeviceID == "" {
 			existing.DeviceID = req.DeviceID
@@ -2255,7 +2265,7 @@ func (s *Server) storePendingDevice(req *EnrollmentRequest, clientIP string) err
 	}
 
 	if queued, err := s.db.ListConfigByPrefix(pendingDevicePrefix); err != nil {
-		return fmt.Errorf("count waiting computers: %w", err)
+		return fmt.Errorf("%w: %w", errWaitingUnread, err)
 	} else if len(queued) >= s.maxWaitingDevices {
 		return errWaitingFull
 	}

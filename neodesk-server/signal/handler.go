@@ -906,7 +906,11 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	// RegisterPk can be the first persistence point for stock RustDesk clients.
 	// Enforce enrollment before creating a new peer row, otherwise managed/locked
 	// mode can be bypassed by sending PK registration without a prior heartbeat.
-	softDeleted, _ := s.db.IsPeerSoftDeleted(id)
+	softDeleted, err := s.db.IsPeerSoftDeleted(id)
+	if err != nil {
+		log.Printf("[signal] Failed to check whether peer %s was deleted before RegisterPk enrollment: %v", id, err)
+		return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+	}
 
 	// SECURITY (GHSA-3v82-3gf8-fxx8): Reject PK registration for soft-deleted
 	// peers. UpsertPeer would otherwise silently restore the row AND overwrite
@@ -3366,7 +3370,12 @@ func (s *Server) finalizeAuthorizedInitiator(initiatorID string, raddr *net.UDPA
 			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_banned")
 			return "", false
 		}
-		if softDeleted, _ := s.db.IsPeerSoftDeleted(initiatorID); softDeleted {
+		softDeleted, err := s.db.IsPeerSoftDeleted(initiatorID)
+		if err != nil {
+			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_ban_check_failed")
+			return "", false
+		}
+		if softDeleted {
 			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_soft_deleted")
 			return "", false
 		}
@@ -3895,9 +3904,15 @@ func mustParseCIDR(s string) *net.IPNet {
 
 // rejectIfPeerSoftDeleted rejects registration for administrator-removed peers.
 // SECURITY (GHSA-3v82-3gf8-fxx8): soft-deleted IDs must not re-enroll via any
-// signal path; restoration is explicit via the API/UI only.
+// signal path; restoration is explicit via the API/UI only. While the
+// database can't say it, the device waits for its next heartbeat.
 func (s *Server) rejectIfPeerSoftDeleted(id, clientHost string) bool {
-	if softDeleted, _ := s.db.IsPeerSoftDeleted(id); softDeleted {
+	softDeleted, err := s.db.IsPeerSoftDeleted(id)
+	if err != nil {
+		log.Printf("[signal] Failed to check whether peer %s was deleted: %v", id, err)
+		return true
+	}
+	if softDeleted {
 		log.Printf("[signal] Rejected registration of deleted peer: %s from %s", id, clientHost)
 		s.auditRefusal(audit.ActionPeerRegistrationRejected, clientHost, id, map[string]string{
 			"reason": "soft_deleted",

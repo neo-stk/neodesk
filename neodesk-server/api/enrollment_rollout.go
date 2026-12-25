@@ -11,6 +11,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -32,9 +33,10 @@ const (
 // deploy's ID_TAKEN in the style of the registration's codes.
 const enrollmentIDTaken = "id_taken"
 
-// enrollmentTokenUnchecked is the error code of a token registration while
-// the database fails: the token may be good, so the computer asks again.
-const enrollmentTokenUnchecked = "database_busy"
+// enrollmentUncheckedCode is the error code of a registration while the
+// database fails: the device or its token may be good, so the computer asks
+// again.
+const enrollmentUncheckedCode = "database_busy"
 
 // rolloutRefusalMessages are the messages of those refusals. The NeoDesk
 // app shows the message of a refused registration in its status line.
@@ -72,13 +74,15 @@ func (s *Server) rolloutRefusal(tokenHash string) string {
 // device token. A join that fails after the claim gives the place back.
 // The result is that of admitByEnrollmentToken.
 func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken, clientIP, mode string) (bool, string, string) {
-	if s.anotherComputerWaits(req, tok) {
+	if waits, err := s.anotherComputerWaits(req, tok); err != nil {
+		return false, "", enrollmentUncheckedCode
+	} else if waits {
 		return false, "", enrollmentIDTaken
 	}
 	claimed, err := s.db.ClaimRolloutJoin(tok.ID)
 	if err != nil {
 		log.Printf("[API] Rollout token %d for %s: %v", tok.ID, req.DeviceID, err)
-		return false, "", enrollmentTokenUnchecked
+		return false, "", enrollmentUncheckedCode
 	}
 	if !claimed {
 		refusal := s.rolloutRefusal(tok.TokenHash)
@@ -117,12 +121,8 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 // computers; in the shape of a refused enrollment token with the refusal's
 // own error code. A token that couldn't be checked is no refusal: 503.
 func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentRequest, refusal, clientIP, mode string) {
-	if refusal == enrollmentTokenUnchecked {
-		w.Header().Set("Retry-After", "30")
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
-			"error":   enrollmentTokenUnchecked,
-			"message": "The server could not check the enrollment token right now",
-		})
+	if refusal == enrollmentUncheckedCode {
+		enrollmentUnchecked(w, req.DeviceID, errors.New("its token could not be read or bound"))
 		return
 	}
 	status := http.StatusForbidden
@@ -155,10 +155,15 @@ func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentReq
 // an installer, can't take the id of a computer an admin has yet to decide
 // on, and the request stays for the admin. The computer whose own request
 // waits gets in, and so does one whose request names no uuid or key.
-func (s *Server) anotherComputerWaits(req *EnrollmentRequest, tok *db.DeviceToken) bool {
-	if _, whose := s.waitingRequest(req); whose != queuedForAnotherComputer {
-		return false
+func (s *Server) anotherComputerWaits(req *EnrollmentRequest, tok *db.DeviceToken) (bool, error) {
+	_, whose, err := s.waitingRequest(req)
+	if err != nil {
+		log.Printf("[API] Registration of %s with token %d could not be checked: %v", req.DeviceID, tok.ID, err)
+		return false, err
+	}
+	if whose != queuedForAnotherComputer {
+		return false, nil
 	}
 	log.Printf("[API] Registration of %s with token %d refused: another computer waits in Join requests under this id", req.DeviceID, tok.ID)
-	return true
+	return true, nil
 }

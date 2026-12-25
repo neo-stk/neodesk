@@ -87,13 +87,17 @@ func (s *Server) storeNdMgmtPublicKey(deviceID, encoded string) error {
 	return s.db.SetConfig(ndMgmtPublicKeyConfigPref+deviceID, canonical)
 }
 
+// errDeviceKeyUnread is a device key the database could not give: whether the
+// device has one is not known.
+var errDeviceKeyUnread = errors.New("the device's key could not be read")
+
 func (s *Server) loadNdMgmtPublicKey(deviceID string) ([]byte, error) {
 	// An explicit management key is an Ed25519 identity bound during
 	// enrollment. Prefer it over a generic peer PK, which may be a different
 	// protocol's 32-byte key and therefore is not necessarily an Ed25519 key.
 	stored, err := s.db.GetConfig(ndMgmtPublicKeyConfigPref + deviceID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", errDeviceKeyUnread, err)
 	}
 	if stored != "" {
 		decoded, err := base64.StdEncoding.DecodeString(stored)
@@ -106,7 +110,11 @@ func (s *Server) loadNdMgmtPublicKey(deviceID string) ([]byte, error) {
 		return decoded, nil
 	}
 
-	if peerInfo, err := s.db.GetPeer(deviceID); err == nil && peerInfo != nil && len(peerInfo.PK) == ed25519.PublicKeySize {
+	peerInfo, err := s.db.GetPeer(deviceID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errDeviceKeyUnread, err)
+	}
+	if peerInfo != nil && len(peerInfo.PK) == ed25519.PublicKeySize {
 		pk := make([]byte, len(peerInfo.PK))
 		copy(pk, peerInfo.PK)
 		return pk, nil
@@ -260,12 +268,22 @@ func (s *Server) handleNdMgmt(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verify the device exists, is not banned, and is not deleted.
-	if banned, _ := s.db.IsPeerBanned(deviceID); banned {
+	banned, err := s.db.IsPeerBanned(deviceID)
+	if err != nil {
+		http.Error(w, "device lookup failed", http.StatusInternalServerError)
+		return
+	}
+	if banned {
 		log.Printf("[nd-mgmt] Rejected connection from %s — device %s is banned", clientIP, deviceID)
 		http.Error(w, "device banned", http.StatusForbidden)
 		return
 	}
-	if deleted, _ := s.db.IsPeerSoftDeleted(deviceID); deleted {
+	deleted, err := s.db.IsPeerSoftDeleted(deviceID)
+	if err != nil {
+		http.Error(w, "device lookup failed", http.StatusInternalServerError)
+		return
+	}
+	if deleted {
 		log.Printf("[nd-mgmt] Rejected connection from %s — device %s is deleted", clientIP, deviceID)
 		http.Error(w, "device deleted", http.StatusForbidden)
 		return
