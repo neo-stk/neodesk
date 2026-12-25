@@ -136,6 +136,11 @@ func (sc *SecureTCPConn) ReadMessage(timeout time.Duration) (*pb.RendezvousMessa
 		return nil, err
 	}
 
+	if len(ciphertext) == 0 {
+		// Apps send it as it is and don't count it (Encrypt::dec in hbb_common)
+		return nil, codec.ErrEmptyFrame
+	}
+
 	// Decrypt — RustDesk uses pre-increment: first message uses nonce=1
 	sc.recvMu.Lock()
 	sc.recvNonce++
