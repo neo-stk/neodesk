@@ -1799,6 +1799,9 @@ func (s *Server) handleUpdatePeerFields(w http.ResponseWriter, r *http.Request) 
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 			return
 		}
+		if !s.retagOpen(w, r, id, tags) {
+			return
+		}
 		fields["tags"] = tags
 	}
 	if body.DisplayName != nil {
@@ -2662,6 +2665,9 @@ func (s *Server) handleSetPeerTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.retagOpen(w, r, id, tagsStr) {
+		return
+	}
 	if err := s.db.UpdatePeerTags(id, tagsStr); err != nil {
 		writeInternalError(w, err, "UpdatePeerTags")
 		return

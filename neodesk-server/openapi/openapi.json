@@ -15447,7 +15447,7 @@
    "put": {
     "operationId": "devicesTagsSet",
     "summary": "Replace a device's tags",
-    "description": "Tags are trimmed, empty ones dropped, and each cut to 50 characters.",
+    "description": "Tags are trimmed, empty ones dropped, and each cut to 50 characters. Tags with which a device leaves a tag group closed to the account answer 403.",
     "tags": [
      "devices"
     ],
@@ -70005,7 +70005,7 @@
    "post": {
     "operationId": "tagsDelete",
     "summary": "Remove a tag from every device the account may see",
-    "description": "The tag groups the account may see that select by the tag lose their filter.",
+    "description": "The tag groups the account may see that select by the tag lose their filter. A device that would leave a tag group closed to the account keeps its tags and is listed in failed_devices.",
     "tags": [
      "tags"
     ],
@@ -70102,7 +70102,7 @@
    "post": {
     "operationId": "tagsRename",
     "summary": "Rename a tag on every device the account may see",
-    "description": "The tag groups the account may see that select by the tag get the new name too.",
+    "description": "The tag groups the account may see that select by the tag get the new name too. A device that would leave a tag group closed to the account keeps its tags and is listed in failed_devices.",
     "tags": [
      "tags"
     ],
@@ -102144,7 +102144,7 @@
    "patch": {
     "operationId": "serverPatchPeersId",
     "summary": "Change a device's note, user, tags, display name or link",
-    "description": "Give only what changes. An account limited to an organization or to device groups gets 403 for a device outside them.",
+    "description": "Give only what changes. An account limited to an organization or to device groups gets 403 for a device outside them. Tags with which a device leaves a tag group closed to the account answer 403.",
     "tags": [
      "server devices"
     ],
@@ -105114,7 +105114,7 @@
    "put": {
     "operationId": "serverPutPeersIdTags",
     "summary": "Replace a device's tags",
-    "description": "An account limited to an organization or to device groups gets 403 for a device outside them.",
+    "description": "An account limited to an organization or to device groups gets 403 for a device outside them. Tags with which a device leaves a tag group closed to the account answer 403.",
     "tags": [
      "server devices"
     ],
@@ -112625,7 +112625,7 @@
    "post": {
     "operationId": "deviceFieldsBulk",
     "summary": "Set or clear one field on many devices",
-    "description": "Every device must be one the account sees. Devices outside the field's organization are skipped and listed. One audit entry per changed value.",
+    "description": "Every device must be one the account sees. Devices outside the field's organization are skipped and listed. One audit entry per changed value. Values with which a device leaves a field group closed to the account answer 403.",
     "tags": [
      "device-fields"
     ],
@@ -115116,7 +115116,7 @@
    "put": {
     "operationId": "deviceFieldsSetOnDevice",
     "summary": "Set or clear a device's field values",
-    "description": "Every value is checked first; one that doesn't fit changes nothing. A required field can't be cleared. One audit entry per changed value (a restricted field's without the values).",
+    "description": "Every value is checked first; one that doesn't fit changes nothing. A required field can't be cleared. One audit entry per changed value (a restricted field's without the values). Values with which a device leaves a field group closed to the account answer 403.",
     "tags": [
      "device-fields"
     ],
@@ -116237,7 +116237,7 @@
    "post": {
     "operationId": "deviceFieldsImport",
     "summary": "Import device field values from a CSV file; try it with dry_run first",
-    "description": "The file: id (or device_id), then one column per field key; a comma, a semicolon or a tab between cells; at most 2 MB and 10,000 lines. An empty cell leaves the value as it is, a cell with just - clears it, a choice field's several values are separated by ;. A dry run changes nothing and answers the plan. The import works the plan out again and sets what it lists, in one transaction: it refuses columns that are no field the account sees (device_field_unknown_field, the same for a field it may not see), lines with problems unless skip_bad_rows=true, and a plan_id that doesn't match (409 device_field_import_changed). One audit entry per changed value (a restricted field's without the values).",
+    "description": "The file: id (or device_id), then one column per field key; a comma, a semicolon or a tab between cells; at most 2 MB and 10,000 lines. An empty cell leaves the value as it is, a cell with just - clears it, a choice field's several values are separated by ;. A dry run changes nothing and answers the plan. The import works the plan out again and sets what it lists, in one transaction: it refuses columns that are no field the account sees (device_field_unknown_field, the same for a field it may not see), lines with problems unless skip_bad_rows=true, and a plan_id that doesn't match (409 device_field_import_changed). One audit entry per changed value (a restricted field's without the values). Values with which a device leaves a field group closed to the account answer 403.",
     "tags": [
      "device-fields"
     ],

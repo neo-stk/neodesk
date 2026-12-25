@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -53,9 +54,15 @@ func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 	if !h.folderOpen(w, r, deviceID, field("folder_id")) {
 		return
 	}
+	tags := tagList(field("tags"))
+	text, _ := tags.(string)
+	if user := kit.User(r); text != "" && user != nil && !access.IsAdminRole(user.Role) &&
+		!h.tagsOpen(w, r, h.d.Backend.GetDeviceByID(r.Context(), deviceID, true), text) {
+		return
+	}
 	// The fingerprint of its background service's key, approved with it
 	serviceKey, _ := field("service_key").(string)
-	result := h.d.GoAPI.ApproveEnrollmentWith(r.Context(), deviceID, field("display_name"), syncMode, tagList(field("tags")), strings.TrimSpace(serviceKey))
+	result := h.d.GoAPI.ApproveEnrollmentWith(r.Context(), deviceID, field("display_name"), syncMode, tags, strings.TrimSpace(serviceKey))
 	var unassigned []string
 	if result.Bool("success") {
 		if err := h.assignFolder(r, deviceID, field("folder_id")); err != nil {

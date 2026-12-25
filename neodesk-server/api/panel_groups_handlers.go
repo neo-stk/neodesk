@@ -31,6 +31,7 @@ import (
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -834,6 +835,56 @@ func (s *Server) panelFolderOpenTo(w http.ResponseWriter, r *http.Request, folde
 		return false
 	}
 	return true
+}
+
+// mayRetag reports whether the caller may give the device the tags, joined
+// with commas: not when the device leaves a tag group closed to the caller
+// with them, and with it the group's access list.
+func (s *Server) mayRetag(r *http.Request, peerID, tags string) (bool, error) {
+	if s.panelStore == nil {
+		return true, nil
+	}
+	p, err := s.db.GetPeer(peerID)
+	if err != nil {
+		return false, fmt.Errorf("load device %s: %w", peerID, err)
+	}
+	if p == nil || p.Tags == "" {
+		return true, nil
+	}
+	groups, err := s.panelStore.ListPanelDeviceGroups()
+	if err != nil {
+		return false, fmt.Errorf("read the device groups: %w", err)
+	}
+	user, role := s.panelCaller(r)
+	mine := s.consoleUserGroupGUIDs(user.ID)
+	for _, g := range groups {
+		if g.SourceType != "tag" || !db.HasTag(p.Tags, g.TagFilter) || db.HasTag(tags, g.TagFilter) || panelGroupAllowedForUser(g, user, role, mine) {
+			continue
+		}
+		// A stored member stays one without the tag
+		members, err := s.panelStore.ListDeviceGroupMemberPeerIDs(g.ID)
+		if err != nil {
+			return false, fmt.Errorf("read the devices of group %d: %w", g.ID, err)
+		}
+		if !slices.Contains(members, peerID) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// retagOpen is mayRetag for a route: it answers a refusal with 403 and a
+// failure with 500 itself.
+func (s *Server) retagOpen(w http.ResponseWriter, r *http.Request, peerID, tags string) bool {
+	may, err := s.mayRetag(r, peerID, tags)
+	if err != nil {
+		writeInternalError(w, err, "device tags")
+		return false
+	}
+	if !may {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "This device group is not open to you"})
+	}
+	return may
 }
 
 // mayDropAccessList reports whether the caller may delete the device group

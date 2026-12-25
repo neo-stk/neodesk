@@ -155,6 +155,35 @@ func (s *Service) MayTakeFromFolder(ctx context.Context, user *session.User, dev
 	return true, nil
 }
 
+// MayRetag returns whether the account may give a device the tags: not when
+// the device leaves a tag group with an access list that keeps the account
+// out (access.TagsLeaveGroup). The groups are read once, for a change to
+// several devices.
+func (s *Service) MayRetag(ctx context.Context, user *session.User) (func(device *goapi.Object, tags []string) (bool, error), error) {
+	closed, err := s.access.ClosedGroups(ctx, ScopeUser(user))
+	if err != nil {
+		return nil, err
+	}
+	return func(device *goapi.Object, tags []string) (bool, error) {
+		for _, d := range ScopeDevices([]*goapi.Object{device}) {
+			if leaves, err := s.access.TagsLeaveGroup(ctx, closed, d, tags); err != nil || leaves {
+				return false, err
+			}
+		}
+		return true, nil
+	}, nil
+}
+
+// MaySetFields is MayRetag for device field values and the field groups.
+func (s *Service) MaySetFields(ctx context.Context, user *session.User, sets []devicefields.Set) (bool, error) {
+	closed, err := s.access.ClosedGroups(ctx, ScopeUser(user))
+	if err != nil {
+		return false, err
+	}
+	leaves, err := s.access.FieldsLeaveGroup(ctx, closed, sets)
+	return err == nil && !leaves, err
+}
+
 // assignment is the statement that puts one device into a folder or takes
 // it out of its folder.
 func (s *Service) assignment(q store.Querier, deviceID, folderID jsbind.Value) (string, []any, error) {

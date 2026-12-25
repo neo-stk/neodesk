@@ -148,3 +148,64 @@ func TestPanelGroupsNeverShowAFailedReadAsEmpty(t *testing.T) {
 		}
 	}
 }
+
+// A device stays in a tag group closed to the caller: tags that take it out
+// are refused, other changes to them are not.
+func TestTagWritesKeepClosedTagGroups(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	srv.SetPanelStore(&mockPanelACLStore{
+		userIDs: map[string]int64{"rv_boss": 7, "apikey:operator-key": 8},
+		groups: []db.PanelDeviceGroup{
+			{ID: 1, GUID: "boss", Name: "Boss", SourceType: "tag", TagFilter: "Boss", AllowedUsers: []string{"rv_boss"}},
+			{ID: 2, GUID: "all", Name: "All", SourceType: "tag", TagFilter: "open"},
+		},
+		members:    map[int64][]string{1: {"PEERBBB2"}},
+		peerGrants: map[int64][]string{8: {"PEERAAA1", "PEERBBB2"}},
+	})
+	for _, id := range []string{"PEERAAA1", "PEERBBB2"} {
+		if err := database.UpdatePeerTags(id, "boss,open"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := database.SetConfig(pendingDevicePrefix+"PEERAAA1", `{"device_id":"PEERAAA1","hostname":"host-a"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.SetRolePermission(auth.RoleOperator, auth.PermEnrollmentApprove, true); err != nil {
+		t.Fatal(err)
+	}
+	key := map[string]string{"X-API-Key": testOperatorKey}
+	const book = `{"data":"{\"peers\":[{\"id\":\"PEERAAA1\",\"tags\":[%s]}]}"}`
+	for _, c := range []struct {
+		method, path, body string
+		status             int
+		tags               string
+	}{
+		{http.MethodPatch, "/api/peers/PEERAAA1", `{"tags":"","note":"x"}`, http.StatusForbidden, "boss,open"},
+		{http.MethodPatch, "/api/peers/PEERAAA1", `{"tags":["open"]}`, http.StatusForbidden, "boss,open"},
+		{http.MethodPut, "/api/peers/PEERAAA1/tags", `{"tags":null}`, http.StatusForbidden, "boss,open"},
+		{http.MethodPut, "/api/peers/PEERAAA1/tags", `{"tags":["[\"boss\"]"]}`, http.StatusForbidden, "boss,open"},
+		{http.MethodPost, "/api/enrollment/approve/PEERAAA1", `{"tags":"other"}`, http.StatusForbidden, "boss,open"},
+		{http.MethodPost, "/api/ab", fmt.Sprintf(book, `\"open\"`), http.StatusOK, "boss,open"},
+		{http.MethodPost, "/api/ab", fmt.Sprintf(book, `\"boss\"`), http.StatusOK, "boss"},
+		{http.MethodPut, "/api/peers/PEERAAA1/tags", `{"tags":["BOSS","new"]}`, http.StatusOK, "BOSS,new"},
+		{http.MethodPatch, "/api/peers/PEERAAA1", `{"note":"x"}`, http.StatusOK, "BOSS,new"},
+		{http.MethodPost, "/api/enrollment/approve/PEERAAA1", `{"tags":"boss,other"}`, http.StatusOK, "boss,other"},
+	} {
+		status, body := listenerCall(t, srv, c.method, c.path, c.body, key)
+		p, err := database.GetPeer("PEERAAA1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status != c.status || p.Tags != c.tags {
+			t.Errorf("%s %s %s: %d %s, tags %q; want %d and %q", c.method, c.path, c.body, status, body, p.Tags, c.status, c.tags)
+		}
+	}
+	// A stored member of the group stays in it without the tag, and an account
+	// that sees every device changes any
+	if status, body := listenerCall(t, srv, http.MethodPut, "/api/peers/PEERBBB2/tags", `{"tags":[]}`, key); status != http.StatusOK {
+		t.Errorf("tags of a stored member: %d %s", status, body)
+	}
+	if status, body := asConsole(t, srv, http.MethodPut, "/api/peers/PEERAAA1/tags", `{"tags":[]}`); status != http.StatusOK {
+		t.Errorf("tags in process: %d %s", status, body)
+	}
+}

@@ -388,6 +388,54 @@ func TestBulkDeleteIsNoDeviceID(t *testing.T) {
 	}
 }
 
+// A device stays in a tag group closed to the account: tags that take it out
+// are refused, and a rename or delete of the tag names the device as failed.
+func TestTagsKeepClosedTagGroups(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w, api := world(t, db, nil, nil)
+		const device = `{"id":"A","hostname":"a","tags":["Boss","x"]}`
+		api.On("GET /api/peers", http.StatusOK, `{"peers":[`+device+`]}`).On("GET /api/peers/A", http.StatusOK, device)
+		for _, q := range []string{
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-boss', 'Boss', '', '', 'tag', 'boss')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 6 FROM device_groups WHERE guid = 'g-boss'`,
+			`INSERT INTO user_peer_grants (user_id, peer_id) VALUES (5, 'A')`,
+		} {
+			if _, err := db.Exec(context.Background(), q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		operator, admin := w.As("operator"), w.As("admin")
+		writes := func() int {
+			n := 0
+			for _, call := range api.Calls() {
+				if strings.HasPrefix(call, "PUT /api/peers/A/tags") {
+					n++
+				}
+			}
+			return n
+		}
+		for _, c := range []struct {
+			who                *routetest.Agent
+			method, path, body string
+			status, writes     int
+			want               string
+		}{
+			{operator, "PUT", "/api/devices/A/tags", `{"tags":["x"]}`, http.StatusForbidden, 0, ""},
+			{operator, "POST", "/api/tags/rename", `{"from":"boss","to":"y"}`, http.StatusOK, 0, `"failed_devices":["A"]`},
+			{operator, "POST", "/api/tags/delete", `{"tag":"boss"}`, http.StatusOK, 0, `"failed_devices":["A"]`},
+			{operator, "PUT", "/api/devices/A/tags", `{"tags":["BOSS","y"]}`, http.StatusOK, 1, ""},
+			{operator, "POST", "/api/tags/delete", `{"tag":"x"}`, http.StatusOK, 1, `"failed_devices":[]`},
+			{admin, "PUT", "/api/devices/A/tags", `{"tags":["x"]}`, http.StatusOK, 1, ""},
+		} {
+			writes()
+			got := c.who.Do(c.method, c.path, c.body)
+			if n := writes(); got.Status != c.status || n != c.writes || !strings.Contains(got.Body, c.want) {
+				t.Errorf("%s %s: %d %s with %d writes, want %d with %d and %s", c.path, c.body, got.Status, got.Body, n, c.status, c.writes, c.want)
+			}
+		}
+	})
+}
+
 // TestSetTagsKeepsWholeCharacters: a tag cut to 50 UTF-16 units stops
 // before a character outside the Basic Multilingual Plane that does not
 // fit whole, so the server stores no half of it (BUGS DGR2).

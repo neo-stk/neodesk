@@ -281,6 +281,9 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 	if !h.folderOpen(w, r, reg.Get("device_id"), jsreq.Prop(body, "folder_id")) {
 		return
 	}
+	if !h.tagsOpen(w, r, device, tags) {
+		return
+	}
 	if device != nil && jsreq.Prop(body, "confirm_existing_device") != true {
 		kit.JSON(w, r, http.StatusConflict, goapi.NewObject(
 			"success", false,
@@ -489,6 +492,29 @@ func (h *handlers) assignFolder(r *http.Request, deviceID string, folderID any) 
 		return nil
 	}
 	return h.d.DeviceGroups.AssignDeviceToFolder(r.Context(), jsbind.String(deviceID), jsbind.Number(n))
+}
+
+// tagsOpen reports whether an approval may give the device it has already
+// (nil for none) the tags, a text split at commas: not when it leaves a tag
+// group closed to the approver with them (devicegroups.MayRetag). No tags
+// change nothing. It answers a refusal or a failure itself.
+func (h *handlers) tagsOpen(w http.ResponseWriter, r *http.Request, device *goapi.Object, tags string) bool {
+	if device == nil || strings.Trim(tags, ", ") == "" {
+		return true
+	}
+	mayRetag, err := h.d.DeviceGroups.MayRetag(r.Context(), kit.User(r))
+	may := false
+	if err == nil {
+		may, err = mayRetag(device, strings.Split(tags, ","))
+	}
+	if err != nil {
+		h.serverError(w, r, "Approve registration error:", err)
+		return false
+	}
+	if !may {
+		failure(w, r, http.StatusForbidden, kit.T(r, "errors.no_permission", nil))
+	}
+	return may
 }
 
 // applyPeerFields gives a device the API server knows the display name
