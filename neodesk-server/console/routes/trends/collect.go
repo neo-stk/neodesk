@@ -18,7 +18,8 @@ import (
 // since 1970.
 //
 // One collection is kept for every account. It notes on which device each
-// session ran, which devices were read and which were listed, so that
+// session ran, which device each help request is from, which devices were
+// read and which were listed, so that
 // visibleTo can cut it to the devices of an account.
 type collection struct {
 	Days           int             `json:"days"`
@@ -30,6 +31,8 @@ type collection struct {
 
 	// reporters holds, for each session, the device it ran on
 	reporters [][]string
+	// askers holds, for each help request, the device it is from
+	askers []string
 	// checked are the devices whose sessions were read
 	checked []string
 	// listed are the ids of the API server's devices; a device without
@@ -38,17 +41,23 @@ type collection struct {
 }
 
 // visibleTo is the part of the collection an account with the device
-// scope sees: the sessions a device of the scope reported, and the
-// devices of the scope among those read and listed. A nil scope sees all
+// scope sees: the sessions a device of the scope reported, the help
+// requests of such a device, and the devices of the scope among those read
+// and listed. A nil scope sees all
 // of it.
 func (c *collection) visibleTo(scope *access.DeviceScope) *collection {
 	if scope == nil {
 		return c
 	}
-	out := &collection{Days: c.Days, Since: c.Since, Sessions: []sessionSpan{}, Help: c.Help}
+	out := &collection{Days: c.Days, Since: c.Since, Sessions: []sessionSpan{}, Help: []helpActivity{}}
 	for i, span := range c.Sessions {
 		if slices.ContainsFunc(c.reporters[i], scope.Has) {
 			out.Sessions = append(out.Sessions, span)
+		}
+	}
+	for i, request := range c.Help {
+		if scope.Has(c.askers[i]) {
+			out.Help = append(out.Help, request)
 		}
 	}
 	for _, id := range c.checked {
@@ -140,6 +149,7 @@ func collect(ctx context.Context, api source, stored sessionSource, days int, no
 	}
 
 	help := []helpActivity{}
+	var askers []string
 	rows, err := iterable(api.ListHelpRequests(ctx, goapi.NewObject("limit", float64(helpLimit))).Get("data"))
 	if err != nil {
 		return nil, err
@@ -162,12 +172,13 @@ func collect(ctx context.Context, api source, stored sessionSource, days int, no
 			entry.Updated = (*httpx.MilliTime)(&updated)
 		}
 		help = append(help, entry)
+		askers = append(askers, jsreq.StringOr(r.Get("device_id"), ""))
 	}
 
 	return &collection{
 		Days: days, Since: httpx.MilliTime(since), Sessions: sessions, Help: help,
 		DevicesChecked: len(ids), DevicesTotal: len(peers),
-		reporters: reporters, checked: ids, listed: listed,
+		reporters: reporters, askers: askers, checked: ids, listed: listed,
 	}, nil
 }
 

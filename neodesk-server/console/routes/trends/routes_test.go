@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,7 +192,7 @@ func TestTrendsNeedsAuditView(t *testing.T) {
 
 // TestTrendsCountOnlyDevicesInScope closes devices a and c to the viewer
 // with a device group whose access list names the operator: it gets the
-// sessions b reported and counts b alone, also from the result kept for
+// sessions b reported and b's help request and counts b alone, also from the result kept for
 // every account, while the admin keeps seeing every device.
 func TestTrendsCountOnlyDevicesInScope(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
@@ -201,6 +202,11 @@ func TestTrendsCountOnlyDevicesInScope(t *testing.T) {
 	}
 	api := routetest.NewAPI()
 	api.On("GET /api/peers", 200, `[{"id":"a"},{"id":"b"},{"id":"c"}]`)
+	var requests []string
+	for status, device := range map[string]string{"pending": "a", "accepted": "b", "resolved": "c"} {
+		requests = append(requests, `{"id":1,"device_id":"`+device+`","status":"`+status+`","created_at":"`+stamp(started)+`"}`)
+	}
+	api.On("GET /api/help/requests?limit=5000", 200, `{"requests":[`+strings.Join(requests, ",")+`]}`)
 	w := routetest.New(t, routetest.Options{API: api})
 	sessionsTable(t, w, session(1, "a"), session(2, "b"), session(3, "c"))
 	ctx := context.Background()
@@ -238,6 +244,9 @@ func TestTrendsCountOnlyDevicesInScope(t *testing.T) {
 		if !reflect.DeepEqual(starts(got), wantSessions) || got.Data.DevicesChecked != wantDevices || got.Data.DevicesTotal != wantDevices {
 			t.Errorf("request %d as %s: sessions %v, checked %d, total %d; want sessions %v and %d devices",
 				i+1, role, starts(got), got.Data.DevicesChecked, got.Data.DevicesTotal, wantSessions, wantDevices)
+		}
+		if help := got.Data.Help; len(help) != wantDevices || role == "viewer" && help[0].Status != "accepted" {
+			t.Errorf("request %d as %s: help requests %v, want those of %d devices", i+1, role, help, wantDevices)
 		}
 	}
 }
