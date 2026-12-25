@@ -56,6 +56,10 @@ var subcommands = map[string]subcommand{
 		usage: "password-sign-in on | status             turn password sign-in back on after it was turned off in the console",
 		run:   withEnv(cli.PasswordSignIn),
 	},
+	"signon-address": {
+		usage: "signon-address ACCOUNT [ADDRESS]         enter or print the email address of a single sign-on account",
+		run:   withEnv(cli.SignOnAddress),
+	},
 	"console-allow-from": {
 		usage: "console-allow-from clear | status        let every network sign in to the console again after a list in Settings, Sign-in locked you out",
 		run:   withEnv(cli.ConsoleAllowFrom),

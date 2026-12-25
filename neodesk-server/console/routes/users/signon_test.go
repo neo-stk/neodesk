@@ -1,6 +1,7 @@
 package users_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/cli"
 	serverconfig "github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
@@ -65,76 +68,140 @@ func newIdentityProvider(t *testing.T) *identityProvider {
 	return nil
 }
 
+// signOnServer is an API server whose people sign in at an identityProvider.
+type signOnServer struct {
+	t   *testing.T
+	srv *api.Server
+	log *audit.Logger
+	idp *identityProvider
+}
+
+func newSignOnServer(t *testing.T, database db.Database) *signOnServer {
+	t.Helper()
+	idp := newIdentityProvider(t)
+	for key, value := range map[string]string{
+		"oidc.enabled": "true", "oidc.auto_discovery": "false", "oidc.allow_signup": "false", "oidc.client_id": "console",
+		"oidc.issuer_url": idp.base, "oidc.authorization_url": idp.base + "/authorize", "oidc.token_url": idp.base + "/token",
+		"oidc.redirect_url": "https://desk.example/api/auth/oidc/callback", "oidc.allowed_private_cidrs": strings.Split(strings.TrimPrefix(idp.base, "http://"), ":")[0],
+	} {
+		if err := database.SetConfig(key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &signOnServer{t: t, srv: api.New(serverconfig.DefaultConfig(), database, peer.NewMap(), nil, "test"), log: audit.NewLogger(""), idp: idp}
+	s.srv.SetAuditLogger(s.log)
+	s.srv.SetJWTManager(auth.NewJWTManager("0123456789abcdef0123456789abcdef", time.Hour))
+	s.srv.InitOIDC()
+	return s
+}
+
+func (s *signOnServer) get(target string) *url.URL {
+	s.t.Helper()
+	rec := httptest.NewRecorder()
+	s.srv.ListenerHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+	to, err := url.Parse(rec.Header().Get("Location"))
+	if err != nil || rec.Code != http.StatusFound {
+		s.t.Fatalf("GET %s: %d %s", target, rec.Code, rec.Body)
+	}
+	return to
+}
+
+// signOn signs in with the address and answers the error code and the
+// account the audit log names.
+func (s *signOnServer) signOn(address string) (errCode, account string) {
+	s.t.Helper()
+	start := s.get("/api/auth/oidc/authorize").Query()
+	s.idp.next = map[string]any{"iss": s.idp.base, "aud": "console", "sub": "7", "nonce": start.Get("nonce"), "email": address, "email_verified": true}
+	end := s.get("/api/auth/oidc/callback?code=x&state=" + url.QueryEscape(start.Get("state")))
+	errCode = end.Query().Get("error")
+	action := audit.ActionAuthLogin
+	if errCode != "" {
+		action = audit.ActionAuthLoginFailed
+	}
+	entries := s.log.RecentByAction(action, 1)
+	if len(entries) != 1 || entries[0].Details["method"] != "oidc" || entries[0].Details["reason"] != errCode {
+		s.t.Fatalf("%s: audit entries %+v", address, entries)
+	}
+	return errCode, entries[0].Target
+}
+
+func (s *signOnServer) refused(when, address string) {
+	s.t.Helper()
+	if errCode, account := s.signOn(address); errCode != "oidc_address" || account != "anna" {
+		s.t.Errorf("%s: %q, account %q", when, errCode, account)
+	}
+}
+
+func (s *signOnServer) signsIn(when, address string) {
+	s.t.Helper()
+	if errCode, account := s.signOn(address); errCode != "" || account != "anna" {
+		s.t.Errorf("%s: %q, account %q", when, errCode, account)
+	}
+}
+
+// A server that never had its console: the address entered with the server's
+// command lets the person in.
+func TestSignOnAfterTheServersCommand(t *testing.T) {
+	check := func(t *testing.T, dsn string, env map[string]string) {
+		database, err := db.Open(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { database.Close() })
+		if err := database.Migrate(); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.CreateUser(&db.User{Username: "anna", PasswordHash: "x", Role: auth.RoleViewer, AuthProvider: db.AuthProviderOIDC}); err != nil {
+			t.Fatal(err)
+		}
+		s := newSignOnServer(t, database)
+		s.refused("before the command", "anna@one.example")
+		var out bytes.Buffer
+		if status := cli.SignOnAddress([]string{"anna", "Anna@one.example"}, cli.Env{Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}); status != 0 {
+			t.Fatalf("the command: %d %q", status, out.String())
+		}
+		s.signsIn("after the command", "anna@one.example")
+		s.signsIn("once more", "anna@one.example")
+		s.refused("with another address", "anna@two.example")
+	}
+	t.Run("SQLite", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "db_v2.sqlite3")
+		check(t, file, map[string]string{"DB_PATH": file, "CONSOLE_DIR": t.TempDir()})
+	})
+	t.Run("PostgreSQL", func(t *testing.T) {
+		var schema string
+		if err := storetest.Postgres(t).QueryRow(context.Background(), `SELECT current_schema()`).Scan(&schema); err != nil {
+			t.Fatal(err)
+		}
+		dsn, err := url.Parse(os.Getenv(storetest.PostgresEnv))
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := dsn.Query()
+		q.Set("search_path", schema)
+		dsn.RawQuery = q.Encode()
+		check(t, dsn.String(), map[string]string{"DATABASE_URL": dsn.String(), "CONSOLE_DIR": t.TempDir()})
+	})
+}
+
 // An account of single sign-on without a confirmed address is refused, and
 // the refusal is in the audit log. Once an admin gave the address on the
 // Users page, the person is back in the same account.
 func TestSignOnAfterAnAdminGaveTheAddress(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
 		ctx := context.Background()
-		idp := newIdentityProvider(t)
 		gdb := storetest.GoServer(t, sdb)
-		for key, value := range map[string]string{
-			"oidc.enabled": "true", "oidc.auto_discovery": "false", "oidc.allow_signup": "false", "oidc.client_id": "console",
-			"oidc.issuer_url": idp.base, "oidc.authorization_url": idp.base + "/authorize", "oidc.token_url": idp.base + "/token",
-			"oidc.redirect_url": "https://desk.example/api/auth/oidc/callback", "oidc.allowed_private_cidrs": strings.Split(strings.TrimPrefix(idp.base, "http://"), ":")[0],
-		} {
-			if err := gdb.SetConfig(key, value); err != nil {
-				t.Fatal(err)
-			}
-		}
-		log := audit.NewLogger("")
-		srv := api.New(serverconfig.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
-		srv.SetAuditLogger(log)
-		srv.SetJWTManager(auth.NewJWTManager("0123456789abcdef0123456789abcdef", time.Hour))
-		srv.InitOIDC()
+		s := newSignOnServer(t, gdb)
 		lang, err := filepath.Abs(filepath.Join("..", "..", "static", "files", "lang"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		w := routetest.New(t, routetest.Options{DB: sdb, API: srv.InternalHandler(), Config: func(cfg *config.Config) { cfg.LangDir = lang }})
+		w := routetest.New(t, routetest.Options{DB: sdb, API: s.srv.InternalHandler(), Config: func(cfg *config.Config) { cfg.LangDir = lang }})
 		admin := w.As("admin")
 		viewer := routetest.RoleIDs["viewer"]
 		setColumn(t, w, viewer, "username", "anna")
 		setColumn(t, w, viewer, "auth_provider", "oidc")
 
-		get := func(target string) *url.URL {
-			t.Helper()
-			rec := httptest.NewRecorder()
-			srv.ListenerHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
-			to, err := url.Parse(rec.Header().Get("Location"))
-			if err != nil || rec.Code != http.StatusFound {
-				t.Fatalf("GET %s: %d %s", target, rec.Code, rec.Body)
-			}
-			return to
-		}
-		signOn := func(address string) (errCode, account string) {
-			t.Helper()
-			start := get("/api/auth/oidc/authorize").Query()
-			idp.next = map[string]any{"iss": idp.base, "aud": "console", "sub": "7", "nonce": start.Get("nonce"), "email": address, "email_verified": true}
-			end := get("/api/auth/oidc/callback?code=x&state=" + url.QueryEscape(start.Get("state")))
-			errCode = end.Query().Get("error")
-			action := audit.ActionAuthLogin
-			if errCode != "" {
-				action = audit.ActionAuthLoginFailed
-			}
-			entries := log.RecentByAction(action, 1)
-			if len(entries) != 1 || entries[0].Details["method"] != "oidc" || entries[0].Details["reason"] != errCode {
-				t.Fatalf("%s: audit entries %+v", address, entries)
-			}
-			return errCode, entries[0].Target
-		}
-		refused := func(when, address string) {
-			t.Helper()
-			if errCode, account := signOn(address); errCode != "oidc_address" || account != "anna" {
-				t.Errorf("%s: %q, account %q", when, errCode, account)
-			}
-		}
-		signsIn := func(when, address string) {
-			t.Helper()
-			if errCode, account := signOn(address); errCode != "" || account != "anna" {
-				t.Errorf("%s: %q, account %q", when, errCode, account)
-			}
-		}
 		give := func(address string) {
 			t.Helper()
 			if got := admin.Do("PATCH", "/api/users/6", `{"email":"`+address+`"}`); got.Status != http.StatusOK {
@@ -142,24 +209,24 @@ func TestSignOnAfterAnAdminGaveTheAddress(t *testing.T) {
 			}
 		}
 
-		refused("without an address", "anna@one.example")
+		s.refused("without an address", "anna@one.example")
 		give("anna@one.example")
-		signsIn("with the address given", "anna@one.example")
+		s.signsIn("with the address given", "anna@one.example")
 
-		refused("after a change at the provider", "anna@two.example")
+		s.refused("after a change at the provider", "anna@two.example")
 		give("berg@three.example")
-		signsIn("with another name and domain", "berg@three.example")
+		s.signsIn("with another name and domain", "berg@three.example")
 
 		if err := gdb.StoreSignOn(viewer, "anna@four.example", false, ""); err != nil {
 			t.Fatal(err)
 		}
-		refused("with an unverified address", "anna@four.example")
+		s.refused("with an unverified address", "anna@four.example")
 		if got := admin.Do("PATCH", "/api/users/6", `{"role":"viewer"}`); got.Status != http.StatusOK {
 			t.Fatalf("another change: %d %s", got.Status, got.Body)
 		}
-		refused("after a change of something else", "anna@four.example")
+		s.refused("after a change of something else", "anna@four.example")
 		give("anna@four.example")
-		signsIn("with the same address given again", "anna@four.example")
+		s.signsIn("with the same address given again", "anna@four.example")
 
 		// The note on the address ends with the account
 		if err := gdb.StoreSignOn(viewer, "anna@five.example", false, ""); err != nil {

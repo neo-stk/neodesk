@@ -15,12 +15,12 @@ import (
 const errSignOnAddress = "oidc_address"
 
 // signOnHelp is what the server log tells an administrator to do about a
-// refused single sign-on. It names the way in for a server where nobody
-// else can sign in.
-const signOnHelp = `If it is this person's, enter the address on the account under People. ` +
-	`If no administrator can sign in, make a new one on the server: "neodesk-server password-sign-in on", then ` +
-	`"printf '%s\n' "$PASSWORD" | neodesk-server reset-password rescue". ` +
-	`"neodesk-server console-allow-from clear" lets every network sign in to the console again`
+// refused single sign-on. The command also helps a server without its
+// console and one where nobody can sign in. It shows no name and address
+// to fill in: they come from outside and don't belong in a line somebody
+// copies into a shell.
+const signOnHelp = `If it is this person's, enter the address on the account under People, ` +
+	`or on the server with "neodesk-server signon-address ACCOUNT ADDRESS"`
 
 // oidcAccount finds the account of a single sign-on, or the name a new one
 // gets (the account is nil then). On failure it returns an error code and,
@@ -54,7 +54,7 @@ func (s *Server) oidcAccount(result *auth.OIDCResult, signup bool) (user *db.Use
 		}
 		return user, user.Username, ""
 	case len(named) > 1:
-		log.Printf("[OIDC] Refused sign-on of %q: the accounts %q have this email address. Leave it on one of them under People", address, named)
+		log.Printf("[OIDC] Refused sign-on of %q: the accounts %q have this email address. Leave it on one of them, under People or with \"neodesk-server signon-address ACCOUNT ADDRESS\"", address, named)
 		return nil, named[0], errSignOnAddress
 	}
 

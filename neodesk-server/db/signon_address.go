@@ -1,6 +1,8 @@
 package db
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -219,6 +221,70 @@ func (pg *PostgresDB) SignOnAddresses() (map[string]string, error) {
 		return nil, fmt.Errorf("db: SignOnAddresses: %w", err)
 	}
 	return addresses, nil
+}
+
+// userColumnsIn is userColumns for a command, which has no Database.
+func userColumnsIn(ctx context.Context, q *sql.DB, postgres bool) (func(string) bool, error) {
+	query := `SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = ?`
+	if postgres {
+		query = `SELECT COUNT(*) FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = $1`
+	}
+	return userColumns(func(column string) (n int, err error) {
+		err = q.QueryRowContext(ctx, query, column).Scan(&n)
+		return n, err
+	})
+}
+
+// SignOnAddressesIn is SignOnAddresses for a command, which has no Database.
+func SignOnAddressesIn(ctx context.Context, q *sql.DB, postgres bool) (map[string]string, error) {
+	has, err := userColumnsIn(ctx, q, postgres)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.QueryContext(ctx, signOnAddressesQuery(has))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	addresses, err := readSignOnAddresses(rows.Next, rows.Scan)
+	return addresses, errors.Join(err, rows.Err())
+}
+
+// EnterSignOnAddress makes address the one the account belongs to, for a
+// command, which has no Database: in the profile, or in the note when the
+// database has no profile columns.
+func EnterSignOnAddress(ctx context.Context, q *sql.DB, postgres bool, id int64, address string) error {
+	has, err := userColumnsIn(ctx, q, postgres)
+	if err != nil {
+		return err
+	}
+	email, forget, write := `UPDATE users SET email = ? WHERE id = ?`, `DELETE FROM server_config WHERE key = ?`,
+		`INSERT INTO server_config (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`
+	if postgres {
+		email, forget, write = `UPDATE users SET email = $1 WHERE id = $2`, `DELETE FROM server_config WHERE key = $1`,
+			`INSERT INTO server_config (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`
+	}
+	tx, err := q.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if has("email") {
+		if _, err := tx.ExecContext(ctx, email, address, id); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, forget, SignOnAddressKey(id))
+	} else {
+		var note string
+		if note, err = (signOnAddress{}).after("", address, true); err == nil {
+			_, err = tx.ExecContext(ctx, write, SignOnAddressKey(id), note)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // StoreSignOn stores the email address and display name of a single
