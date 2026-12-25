@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -491,8 +492,8 @@ type downloaded struct {
 // configuration from its files.
 func (s *Service) assertNoExternalConfig(ctx context.Context, name string, body []byte) error {
 	carries := func(entry string) bool {
-		entry = strings.ToLower(strings.ReplaceAll(entry, `\`, "/"))
-		return strings.HasSuffix(entry, "/custom.txt") || strings.HasSuffix(entry, "/.custom-txt-here")
+		file := path.Base(strings.ToLower(strings.ReplaceAll(entry, `\`, "/")))
+		return file == "custom.txt" || file == ".custom-txt-here"
 	}
 	switch {
 	case strings.HasSuffix(name, ".zip"):
