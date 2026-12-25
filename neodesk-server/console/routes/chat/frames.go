@@ -318,9 +318,10 @@ func isFalse(v jsjson.Value) bool {
 // operatorFrame handles one message of an operator. A message for a
 // conversation that has a room other than the operator's goes to that
 // room; otherwise an inbox operator's goes to the other inbox operators
-// and a room operator's to the room. A frame that names a conversation
-// or device the operator does not see is left alone, and the inbox's
-// operators get what concerns a conversation only when they see it.
+// and a room operator's to the room when it is the room's conversation,
+// else to the inbox. A frame that names a conversation the operator does
+// not read (Relay.mayRead) is left alone, and the inbox's operators get
+// what concerns a conversation only when they read it.
 func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 	typ, err := typeOf(frame)
 	if err != nil {
@@ -335,7 +336,7 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 
 	case "get_contacts":
 		target := or(frame.Get("device_id"), id)
-		if !r.sees(c, target) {
+		if !r.lists(c, target) {
 			return nil
 		}
 		c.later(func(ctx context.Context) {
@@ -345,17 +346,17 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 
 	case "get_groups":
 		target := or(frame.Get("device_id"), id)
-		if !r.sees(c, target) {
+		if !r.lists(c, target) {
 			return nil
 		}
 		c.later(func(ctx context.Context) {
 			data, ok := loadGroups(ctx, r.opts.API, target)
-			r.sendGroups(c, data, ok)
+			r.sendGroups(ctx, c, data, ok)
 		})
 
 	case "get_history":
 		asked := frame.Get("conversation_id")
-		if !r.sees(c, conversation) {
+		if !r.reads(c, conversation) {
 			return nil
 		}
 		c.later(func(ctx context.Context) {
@@ -379,7 +380,7 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 		if err != nil {
 			return errDrop
 		}
-		if !r.sees(c, conversation) {
+		if !r.writes(c, conversation) {
 			return nil
 		}
 		msg := newObject().str("type", "message").num("id", msgID).str("from", "operator").str("from_name", c.operator).
@@ -391,7 +392,7 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 		target := r.findLocked(conversation)
 		if target != nil {
 			target.appendLocked([]byte(out))
-		} else {
+		} else if r.opts.Hub == nil {
 			rm.appendLocked([]byte(out))
 		}
 		panel := r.routeLocked(c, rm, target, out)
@@ -403,15 +404,21 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 		c.persist(c.later, conversation, text("operator"), name, conversation, msgText)
 
 	case "typing":
+		if !r.writes(c, conversation) {
+			return nil
+		}
 		r.route(c, conversation, newObject().str("type", "typing").str("from", "operator").str("operator", c.operator).
 			val("conversation_id", conversation))
 
 	case "key_exchange":
+		if !r.writes(c, conversation) {
+			return nil
+		}
 		r.route(c, conversation, newObject().str("type", "key_exchange").str("from", "operator").str("operator", c.operator).
 			val("public_key", frame.Get("public_key")).val("conversation_id", conversation))
 
 	case "read_receipt":
-		if !r.sees(c, conversation) {
+		if !r.reads(c, conversation) {
 			return nil
 		}
 		ids := listOr(frame.Get("message_ids"))
@@ -421,13 +428,15 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 		c.later(func(ctx context.Context) { markRead(ctx, r.opts.API, body) })
 
 	case "mark_read":
-		if asked := frame.Get("conversation_id"); asked.Truthy() && r.sees(c, asked) {
+		if asked := frame.Get("conversation_id"); asked.Truthy() && r.reads(c, asked) {
 			body := newObject().val("conversation_id", asked).str("reader_id", c.operator).json()
 			c.later(func(ctx context.Context) { markRead(ctx, r.opts.API, body) })
 		}
 
 	case "create_group":
-		if frame.Get("name").Truthy() && frame.Get("member_ids").Kind() == jsjson.Array {
+		// With a hub the console makes its groups itself, with their
+		// members (POST /api/chat/team/groups)
+		if r.opts.Hub == nil && frame.Get("name").Truthy() && frame.Get("member_ids").Kind() == jsjson.Array {
 			groupName, err := frame.Get("name").Text()
 			if err != nil {
 				return errDrop
@@ -441,7 +450,7 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 				}
 				c.send(newObject().str("type", "group_created").spread(group))
 				data, ok := loadGroups(ctx, r.opts.API, id)
-				r.sendGroups(c, data, ok)
+				r.sendGroups(ctx, c, data, ok)
 			})
 		}
 
@@ -461,7 +470,7 @@ func (r *Relay) operatorFrame(c *client, frame jsjson.Value) error {
 		return r.reaction(c, frame)
 
 	case "file_share":
-		if !r.sees(c, conversation) {
+		if !r.writes(c, conversation) {
 			return nil
 		}
 		r.linkFile(c, frame.Get("file_id"), conversation)
@@ -488,11 +497,8 @@ func (r *Relay) linkFile(c *client, fileID, conversation jsjson.Value) {
 }
 
 // route sends what an operator says (typing, keys, receipts, files) where
-// its conversation is (see operatorFrame), when the operator sees it.
+// its conversation is (see operatorFrame).
 func (r *Relay) route(c *client, conversation jsjson.Value, o *object) {
-	if !r.sees(c, conversation) {
-		return
-	}
 	out := o.text()
 	r.mu.Lock()
 	panel := r.routeLocked(c, r.roomLocked(c.id), r.findLocked(conversation), out)
@@ -508,7 +514,7 @@ func (r *Relay) routeLocked(c *client, rm, target *room, out string) (toPanel bo
 	switch {
 	case target != nil && target != rm:
 		target.broadcastLocked(out, c.conn)
-	case c.id == panelID:
+	case c.id == panelID, target == nil && r.opts.Hub != nil:
 		return true
 	default:
 		rm.broadcastLocked(out, c.conn)
@@ -545,7 +551,7 @@ func (r *Relay) reaction(c *client, frame jsjson.Value) error {
 		return errDrop
 	}
 	emoji = jsjson.Slice(emoji, 16)
-	if messageID == "" || emoji == "" || !r.sees(c, text(conversation)) {
+	if messageID == "" || emoji == "" || !r.writes(c, text(conversation)) {
 		return nil
 	}
 	reaction := newObject().str("type", "reaction").str("from", c.operator).str("operator", c.operator).
@@ -553,10 +559,11 @@ func (r *Relay) reaction(c *client, frame jsjson.Value) error {
 	out := reaction.text()
 	r.mu.Lock()
 	rm := r.roomLocked(c.id)
-	if target := r.rooms[conversation]; target != nil && target != rm {
+	target := r.rooms[conversation]
+	if target != nil && target != rm {
 		target.broadcastLocked(out, c.conn)
 	}
-	if c.id != panelID {
+	if c.id != panelID && (target == rm || r.opts.Hub == nil) {
 		rm.broadcastLocked(out, c.conn)
 	}
 	r.mu.Unlock()
