@@ -148,6 +148,10 @@ func splitTarget(target string) (p, rest string) {
 	return target, ""
 }
 
+// LowerASCII lowers the letters A to Z and leaves every other character
+// alone, for a check that looks a path up by its text.
+func LowerASCII(s string) string { return asciiLower(s) }
+
 // EqualFoldASCII reports whether two parts of a path are the same when the
 // letters A to Z count in either case. No other letter counts as one of
 // them, which strings.EqualFold allows: every check that compares a path

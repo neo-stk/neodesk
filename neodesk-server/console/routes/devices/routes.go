@@ -36,6 +36,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
 
@@ -173,7 +174,7 @@ func Register(d *kit.Deps) {
 func (h *handlers) deviceInScope(next http.Handler) http.Handler {
 	checked := h.d.RequireDeviceInScope(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && strings.EqualFold(strings.TrimSuffix(kit.RoutePath(r), "/"), "/api/devices/bulk-delete") {
+		if r.Method == http.MethodPost && httpx.EqualFoldASCII(strings.TrimSuffix(kit.RoutePath(r), "/"), "/api/devices/bulk-delete") {
 			next.ServeHTTP(w, r)
 			return
 		}

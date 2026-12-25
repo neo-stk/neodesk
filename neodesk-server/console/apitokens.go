@@ -191,7 +191,7 @@ func routeUserID(segment string) (int64, bool) {
 // stolen token must not lock its owner out), and the console's API key in
 // full (the key no token rule limits). creator is the token's account.
 func deniedToTokens(r *http.Request, creator int64) string {
-	path := strings.ToLower(strings.TrimSuffix(httpx.RawPath(r), "/"))
+	path := httpx.LowerASCII(strings.TrimSuffix(httpx.RawPath(r), "/"))
 	if m := ownAccount.FindStringSubmatch(path); m != nil && !safeMethod(r.Method) {
 		if id, ok := routeUserID(m[1]); ok && id == creator {
 			return "API tokens cannot change their own account: its password, name, role or second factor"
@@ -261,7 +261,7 @@ func (s *Server) tokenAccess(w http.ResponseWriter, r *http.Request, loaded *acc
 	if !use.Full {
 		loaded.DropFromCap(auth.PermServerConfig)
 	}
-	path := strings.ToLower(strings.TrimSuffix(httpx.RawPath(r), "/"))
+	path := httpx.LowerASCII(strings.TrimSuffix(httpx.RawPath(r), "/"))
 	// A SCIM token provisions accounts and does nothing else; the SCIM
 	// routes take no other token
 	scim := path == "/scim/v2" || strings.HasPrefix(path, "/scim/v2/")
