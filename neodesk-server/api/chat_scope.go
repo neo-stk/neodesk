@@ -19,9 +19,11 @@ import (
 // an identity that reaches them all and checks its accounts itself; every
 // other caller goes by the rules here:
 //
-//   - a computer's conversation (its id is the computer's id) needs the
-//     computer in the caller's device scope, a removed computer's too;
-//   - a direct conversation, a group and a team are open to their people;
+//   - a computer's conversation (its id is the computer's id) needs
+//     chat.support and the computer in the caller's device scope, a removed
+//     computer's too;
+//   - a direct conversation, a group and a team need chat.team and are open
+//     to their people;
 //   - "operator:<name>" is that person's;
 //   - messages of version 1 that belong to nobody ("old:<id>") are the
 //     admins';
@@ -58,6 +60,17 @@ func (s *Server) chatOpen(w http.ResponseWriter, r *http.Request, id string) boo
 		return open
 	}
 	switch {
+	case strings.HasPrefix(id, chatGroupPrefix), strings.HasPrefix(id, "dm:"), strings.HasPrefix(id, "team:"):
+		if !s.permitted(w, r, auth.PermChatTeam) {
+			return false
+		}
+	case strings.HasPrefix(id, "old:"), strings.HasPrefix(id, chatOperatorPrefix):
+	default:
+		if !s.permitted(w, r, auth.PermChatSupport) {
+			return false
+		}
+	}
+	switch {
 	case strings.HasPrefix(id, chatGroupPrefix):
 		group, err := s.chatGroup(id)
 		if err != nil {
@@ -78,7 +91,7 @@ func (s *Server) chatOpen(w http.ResponseWriter, r *http.Request, id string) boo
 		name, _, err := s.consoleAccount(r)
 		return refuse(name != "" && id == chatOperatorPrefix+name, err)
 	}
-	if visible, err := s.chatDeviceVisible(r, id, false); err != nil {
+	if visible, err := s.anyDeviceVisible(r, id, false); err != nil {
 		writeInternalError(w, err, "device scope")
 		return false
 	} else if !visible {
@@ -88,10 +101,10 @@ func (s *Server) chatOpen(w http.ResponseWriter, r *http.Request, id string) boo
 	return true
 }
 
-// chatDeviceVisible reports whether the device id is in the caller's scope,
+// anyDeviceVisible reports whether the device id is in the caller's scope,
 // a removed one too. unknown is the answer for an id that is no device's
 // and a caller whose devices are limited.
-func (s *Server) chatDeviceVisible(r *http.Request, id string, unknown bool) (bool, error) {
+func (s *Server) anyDeviceVisible(r *http.Request, id string, unknown bool) (bool, error) {
 	p, err := s.db.GetPeer(id)
 	if err != nil {
 		return false, fmt.Errorf("load device %s: %w", id, err)
@@ -205,7 +218,7 @@ func (s *Server) chatMembersInScope(w http.ResponseWriter, r *http.Request, memb
 		if id == "" || slices.Contains(held, id) {
 			continue
 		}
-		visible, err := s.chatDeviceVisible(r, id, true)
+		visible, err := s.anyDeviceVisible(r, id, true)
 		if err != nil {
 			writeInternalError(w, err, "device scope")
 			return false

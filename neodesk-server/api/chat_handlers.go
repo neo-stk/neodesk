@@ -285,7 +285,8 @@ func (s *Server) chatPeerOnline(p *db.Peer) bool {
 
 // handleChatContacts returns the chat contacts of a device: the operators
 // and the devices it shares a chat group with. The panel's inbox gets every
-// device. Both leave out the devices outside the caller's scope.
+// device. Both leave out the devices outside the caller's scope, and every
+// device for a caller without chat.support.
 // GET /api/chat/contacts/{device_id}
 func (s *Server) handleChatContacts(w http.ResponseWriter, r *http.Request) {
 	deviceID := strings.TrimPrefix(r.URL.Path, "/api/chat/contacts/")
@@ -293,9 +294,23 @@ func (s *Server) handleChatContacts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	peers, err := s.db.ListPeers(false)
-	if err == nil {
-		peers, err = s.visiblePeers(r, peers)
+	// Chatting with a device is chat.support's; with chat.team alone the
+	// contacts are the people
+	support := true
+	if !arrivedInternally(r) {
+		var err error
+		if support, err = s.RoleHasPermission(getRoleFromCtx(r), auth.PermChatSupport); err != nil {
+			log.Printf("[chat] permission lookup error: %v", err)
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Permission service unavailable"})
+			return
+		}
+	}
+	var peers []*db.Peer
+	var err error
+	if support {
+		if peers, err = s.db.ListPeers(false); err == nil {
+			peers, err = s.visiblePeers(r, peers)
+		}
 	}
 	if err != nil {
 		log.Printf("[chat] ListPeers error: %v", err)

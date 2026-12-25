@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -157,5 +158,59 @@ func TestChatGroupTakesDevicesOfTheScope(t *testing.T) {
 	}
 	if status, body := listenerCall(t, srv, http.MethodPut, "/api/chat/groups/group:own", `{"name":"own","members":["PEERBBB2","anna"]}`, key); status != http.StatusOK {
 		t.Errorf("add a person: %d %s, want 200", status, body)
+	}
+}
+
+// TestChatAsksThePermissionOfTheConversation: a device's conversation needs
+// chat.support, a group's, a team's and a direct one chat.team, and a role
+// that holds one of the two gets nothing by the other.
+func TestChatAsksThePermissionOfTheConversation(t *testing.T) {
+	for _, missing := range []string{auth.PermChatSupport, auth.PermChatTeam} {
+		srv := scopedFixture(t)
+		srv.jwtManager = auth.NewJWTManager("test-jwt-secret-0123456789abcdef", time.Hour)
+		if err := srv.db.SetRolePermission(auth.RoleOperator, missing, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.db.CreateUser(&db.User{Username: "anna", PasswordHash: "hash", Role: auth.RoleOperator}); err != nil {
+			t.Fatal(err)
+		}
+		srv.panelStore.(*mockPanelACLStore).userIDs["anna"] = 101
+		srv.SetChatMembers(func(_ context.Context, id string) ([]int64, error) {
+			if id == "PEERBBB2" {
+				return nil, nil
+			}
+			return []int64{101}, nil
+		})
+		if err := srv.db.CreateChatGroup(&db.ChatGroup{ID: "group:own", Name: "own", Members: "operator:anna", CreatedBy: "anna"}); err != nil {
+			t.Fatal(err)
+		}
+		token, err := srv.jwtManager.Generate("anna", auth.RoleOperator)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct{ needs, method, path, body string }{
+			{auth.PermChatSupport, http.MethodGet, "/api/chat/history/PEERBBB2", ""},
+			{auth.PermChatSupport, http.MethodGet, "/api/chat/unread/PEERBBB2", ""},
+			{auth.PermChatSupport, http.MethodPost, "/api/chat/messages", `{"conversation_id":"PEERBBB2","text":"hi"}`},
+			{auth.PermChatTeam, http.MethodGet, "/api/chat/history/group:own", ""},
+			{auth.PermChatTeam, http.MethodGet, "/api/chat/history/dm:101:102", ""},
+			{auth.PermChatTeam, http.MethodPost, "/api/chat/read", `{"conversation_id":"team:1"}`},
+			{auth.PermChatTeam, http.MethodGet, "/api/chat/groups/operator:anna", ""},
+			{auth.PermChatTeam, http.MethodPut, "/api/chat/groups/group:own", `{"name":"own","members":["operator:anna"]}`},
+			{auth.PermChatTeam, http.MethodPost, "/api/chat/groups", `{"name":"new","members":["operator:anna"]}`},
+			{auth.PermChatTeam, http.MethodDelete, "/api/chat/groups/group:own", ""},
+		} {
+			want := http.StatusOK
+			if c.needs == missing {
+				want = http.StatusForbidden
+			}
+			if status, body := listenerCall(t, srv, c.method, c.path, c.body, bearer(token)); status != want {
+				t.Errorf("without %s: %s %s: %d %s, want %d", missing, c.method, c.path, status, body, want)
+			}
+		}
+		status, body := listenerCall(t, srv, http.MethodGet, "/api/chat/contacts/"+chatPanelID, "", bearer(token))
+		if status != http.StatusOK || !strings.Contains(body, "operator:anna") || strings.Contains(body, "PEERBBB2") != (missing != auth.PermChatSupport) {
+			t.Errorf("contacts without %s: %d %s", missing, status, body)
+		}
 	}
 }

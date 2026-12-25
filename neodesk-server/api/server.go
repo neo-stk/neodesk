@@ -619,16 +619,17 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("PUT /api/peers/{id}/tags", s.requirePermission(auth.PermDeviceEdit, s.scopedDevice(s.handleSetPeerTags)))
 	mux.HandleFunc("GET /api/tags/{tag}/peers", s.requirePermission(auth.PermDeviceView, s.handlePeersByTag))
 
-	// Chat (Support chat or Team chat, A242)
+	// Chat (Support chat or Team chat, A242; chatOpen asks the one the
+	// conversation needs)
 	mux.HandleFunc("GET /api/chat/history/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatHistory))
 	mux.HandleFunc("POST /api/chat/messages", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatSendMessage))
 	mux.HandleFunc("POST /api/chat/read", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatMarkRead))
 	mux.HandleFunc("GET /api/chat/unread/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatUnread))
 	mux.HandleFunc("GET /api/chat/contacts/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatContacts))
-	mux.HandleFunc("POST /api/chat/groups", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatCreateGroup))
-	mux.HandleFunc("GET /api/chat/groups/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatListGroups))
-	mux.HandleFunc("PUT /api/chat/groups/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatUpdateGroup))
-	mux.HandleFunc("DELETE /api/chat/groups/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatDeleteGroup))
+	mux.HandleFunc("POST /api/chat/groups", s.requirePermission(auth.PermChatTeam, s.handleChatCreateGroup))
+	mux.HandleFunc("GET /api/chat/groups/", s.requirePermission(auth.PermChatTeam, s.handleChatListGroups))
+	mux.HandleFunc("PUT /api/chat/groups/", s.requirePermission(auth.PermChatTeam, s.handleChatUpdateGroup))
+	mux.HandleFunc("DELETE /api/chat/groups/", s.requirePermission(auth.PermChatTeam, s.handleChatDeleteGroup))
 
 	// Organizations — org membership enforced on org-specific routes; the
 	// reads ask what the console's routes for the same data ask (user.view,
