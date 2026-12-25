@@ -37631,7 +37631,7 @@
    "post": {
     "operationId": "fleetResourceCreate",
     "summary": "Add a resource to an organization",
-    "description": "Sends every device of the organization whose resource list changed its new list. The caller must be a member of the organization, unless a super admin or global admin.",
+    "description": "Sends every device of the organization whose resource list changed its new list. An account that sees only some devices names the devices that get the resource (scope device), each in its device scope; anything else is refused with 403. The caller must be a member of the organization, unless a super admin or global admin.",
     "tags": [
      "fleet"
     ],
@@ -37780,7 +37780,7 @@
    "delete": {
     "operationId": "fleetResourceDelete",
     "summary": "Delete a resource of an organization",
-    "description": "The devices that had it are sent their new list. The caller must be a member of the organization, unless a super admin or global admin.",
+    "description": "The devices that had it are sent their new list. An account that sees only some devices deletes only a resource that goes to none outside its device scope, else the answer is 403. The caller must be a member of the organization, unless a super admin or global admin.",
     "tags": [
      "fleet"
     ],
@@ -37861,7 +37861,7 @@
    "put": {
     "operationId": "fleetResourceSet",
     "summary": "Change a resource of an organization",
-    "description": "Changes the fields the body has and sends the devices whose resource list changed their new list. The caller must be a member of the organization, unless a super admin or global admin.",
+    "description": "Changes the fields the body has and sends the devices whose resource list changed their new list. An account that sees only some devices changes only a resource that goes to none outside its device scope, and names the devices that get it (scope device); anything else is refused with 403. The caller must be a member of the organization, unless a super admin or global admin.",
     "tags": [
      "fleet"
     ],
@@ -90123,7 +90123,7 @@
    "post": {
     "operationId": "serverPostFleetResourcesOrgId",
     "summary": "Add a resource to an organization",
-    "description": "Sends every device of the organization whose resource list changed its new list. The caller must be a member of the organization, unless a super admin or global admin.",
+    "description": "Sends every device of the organization whose resource list changed its new list. An account that sees only some devices names the devices that get the resource (scope device), each in its device scope; anything else is refused with 403. The caller must be a member of the organization, unless a super admin or global admin.",
     "tags": [
      "server fleet"
     ],
@@ -90289,7 +90289,7 @@
    "delete": {
     "operationId": "serverDeleteFleetResourcesOrgIdResourceId",
     "summary": "Delete a resource of an organization",
-    "description": "The devices that had it are sent their new list. The caller must be a member of the organization, unless a super admin or global admin.",
+    "description": "The devices that had it are sent their new list. An account that sees only some devices deletes only a resource that goes to none outside its device scope, else the answer is 403. The caller must be a member of the organization, unless a super admin or global admin.",
     "tags": [
      "server fleet"
     ],
@@ -90367,7 +90367,7 @@
    "put": {
     "operationId": "serverPutFleetResourcesOrgIdResourceId",
     "summary": "Change a resource of an organization",
-    "description": "Changes the fields the body has and sends the devices whose resource list changed their new list. The caller must be a member of the organization, unless a super admin or global admin.",
+    "description": "Changes the fields the body has and sends the devices whose resource list changed their new list. An account that sees only some devices changes only a resource that goes to none outside its device scope, and names the devices that get it (scope device); anything else is refused with 403. The caller must be a member of the organization, unless a super admin or global admin.",
     "tags": [
      "server fleet"
     ],

@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // The console holds an account to its device scope when the account
@@ -189,4 +192,95 @@ func splitByScope(devices []string, allowed func(string) bool) (in, out []string
 		}
 	}
 	return in, out
+}
+
+// A resource of an organization names no account, and one for the
+// organization or a group goes to every device that joins later. So an
+// account with a device scope gives resources to devices it names, and
+// changes or deletes those that go to its devices alone.
+
+// fleetResourceScope answers which devices the caller may give resources to,
+// allowed nil for every device: the device scope of the account the console
+// names, else the caller's own at the API port.
+func (s *Server) fleetResourceScope(r *http.Request) (allowed func(deviceID string) bool, err error) {
+	if account := actorOf(r); account != "" {
+		allowed, _, err = s.fleetOutsideScope(account)
+		return allowed, err
+	}
+	username, role := getUsernameFromCtx(r), getRoleFromCtx(r)
+	limit, err := s.rustDeskVisiblePeerSet(s.rustDeskUserForGroups(r, username, role), role, nil)
+	if err != nil || limit == nil {
+		return nil, err
+	}
+	peers, err := s.db.ListPeers(true)
+	if err != nil {
+		return nil, err
+	}
+	visible, err := s.visiblePeerSet(r, peers)
+	if err != nil {
+		return nil, err
+	}
+	return func(deviceID string) bool { return visible[deviceID] }, nil
+}
+
+// fleetResourceWithin reports whether every device that gets the resource
+// now, switched on or off, is one allowed reaches.
+func (s *Server) fleetResourceWithin(res *db.FleetResource, allowed func(deviceID string) bool) (bool, error) {
+	if res.Scope == "device" {
+		_, outside := splitByScope(splitTargets(res.ScopeValue), allowed)
+		return len(outside) == 0, nil
+	}
+	devices, err := s.db.ListOrgDevices(res.OrgID)
+	if err != nil {
+		return false, err
+	}
+	groups := &fleetGroups{s: s}
+	for _, d := range devices {
+		takes, err := fleetScopeTakes(res, d.DeviceID, groups)
+		if err != nil {
+			return false, err
+		}
+		if takes && !allowed(d.DeviceID) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// mayChangeFleetResource holds the caller to its device scope when it adds
+// (before nil), changes or deletes (after nil) a resource. When it may not,
+// the refusal has been written.
+func (s *Server) mayChangeFleetResource(w http.ResponseWriter, r *http.Request, before, after *db.FleetResource) bool {
+	allowed, err := s.fleetResourceScope(r)
+	if err != nil {
+		log.Printf("[fleet] device scope of %q: %v", actorFromCtx(r), err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Could not read your device scope"})
+		return false
+	}
+	if allowed == nil {
+		return true
+	}
+	refusal := ""
+	if before != nil {
+		within, err := s.fleetResourceWithin(before, allowed)
+		if err != nil {
+			writeInternalError(w, err, "devices of a fleet resource")
+			return false
+		}
+		if !within {
+			refusal = "This resource also goes to devices outside your device scope"
+		}
+	}
+	if after != nil && refusal == "" {
+		if after.Scope != "device" {
+			refusal = "Your account sees only some devices. Choose Device and enter the IDs of the devices that get it"
+		} else if within, _ := s.fleetResourceWithin(after, allowed); !within {
+			refusal = "Device is outside your device scope"
+		}
+	}
+	if refusal != "" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": refusal})
+		return false
+	}
+	return true
 }

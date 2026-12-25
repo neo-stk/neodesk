@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
@@ -228,9 +229,43 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "resources": out})
 }
 
+// notInText reports a character no name or address has: control characters
+// and line breaks.
+func notInText(c rune) bool {
+	return unicode.IsControl(c) || unicode.Is(unicode.Zl, c) || unicode.Is(unicode.Zp, c)
+}
+
+// fleetAddressRefuses is the first character that can't be in the address of
+// a resource of the type. A share (a network drive, or a printer named
+// \\server\printer) takes what Windows takes in a path. The others are
+// addresses or host names: DNS servers, split by commas, semicolons or spaces,
+// a proxy's address, also as a URL, and the host of a printer or a VPN.
+func fleetAddressRefuses(kind, address string) (rune, bool) {
+	share := kind == "network_drive" || kind == "printer" && (strings.HasPrefix(address, `\\`) || strings.HasPrefix(address, "//"))
+	for _, c := range address {
+		ok := false
+		switch {
+		case notInText(c):
+		case share:
+			ok = !strings.ContainsRune(`"<>|*?`, c)
+		case unicode.IsLetter(c), unicode.IsMark(c), unicode.IsDigit(c), strings.ContainsRune(".-_:", c):
+			ok = true
+		case kind == "dns":
+			ok = strings.ContainsRune(",; ", c)
+		case kind == "proxy":
+			ok = strings.ContainsRune("/[]", c)
+		}
+		if !ok {
+			return c, true
+		}
+	}
+	return 0, false
+}
+
 // fleetResourceFrom checks a resource's fields from body onto res. The text is
 // what is wrong with them, the error a group that can't be read.
 func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) (string, error) {
+	before := *res
 	if body.has("name") || res.ID == 0 {
 		res.Name = strings.TrimSpace(body.text("name"))
 	}
@@ -272,6 +307,15 @@ func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) (strin
 		return "Name the group or the devices", nil
 	case len(res.ScopeValue) > 1024:
 		return "The group or devices are longer than 1024 characters", nil
+	}
+	// A stored text stays as it is until somebody changes it
+	if res.Name != before.Name && strings.ContainsFunc(res.Name, notInText) {
+		return "The name can't contain line breaks or control characters", nil
+	}
+	if res.Address != before.Address || res.Type != before.Type {
+		if c, found := fleetAddressRefuses(res.Type, res.Address); found {
+			return "The address can't contain " + strconv.QuoteRune(c), nil
+		}
 	}
 	if res.Scope == "org" {
 		res.ScopeValue = ""
@@ -318,6 +362,9 @@ func (s *Server) handleCreateFleetResource(w http.ResponseWriter, r *http.Reques
 		badFleetRequest(w, problem)
 		return
 	}
+	if !s.mayChangeFleetResource(w, r, nil, res) {
+		return
+	}
 	if err := s.db.Fleet().CreateFleetResource(res); err != nil {
 		writeInternalError(w, err, "create fleet resource")
 		return
@@ -347,6 +394,7 @@ func (s *Server) handleUpdateFleetResource(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
+	before := *res
 	problem, err := s.fleetResourceFrom(body, res)
 	if err != nil {
 		writeInternalError(w, err, "update fleet resource")
@@ -354,6 +402,9 @@ func (s *Server) handleUpdateFleetResource(w http.ResponseWriter, r *http.Reques
 	}
 	if problem != "" {
 		badFleetRequest(w, problem)
+		return
+	}
+	if !s.mayChangeFleetResource(w, r, &before, res) {
 		return
 	}
 	if err := fleet.UpdateFleetResource(res); err != nil {
@@ -371,7 +422,13 @@ func (s *Server) handleDeleteFleetResource(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	err := s.db.Fleet().DeleteFleetResource(orgID, id)
+	res, err := s.db.Fleet().GetFleetResource(orgID, id)
+	if err == nil {
+		if !s.mayChangeFleetResource(w, r, res, nil) {
+			return
+		}
+		err = s.db.Fleet().DeleteFleetResource(orgID, id)
+	}
 	if errors.Is(err, db.ErrFleetNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Resource not found"})
 		return
