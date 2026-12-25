@@ -1728,6 +1728,7 @@ func (s *Server) handlePunchHoleSent(phs *pb.PunchHoleSent, senderAddr *net.UDPA
 	}
 	route := s.chooseRelay(relayRouteRequest{
 		base: s.sanitizeClientRelayAddress(phs.RelayServer), a: senderAddr, b: initiatorAddr,
+		policyPeers: []string{punchInitiator, targetID},
 		initiatorID: punchInitiator, targetID: targetID, targetIsA: true,
 	})
 	relayServer, sameNetwork, hairpin := route.Addr, route.SameNetwork, route.Hairpin
@@ -2360,6 +2361,7 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 	// that is a relay node, the ticket goes there and no fallback exists
 	routeReq := relayRouteRequest{
 		base: s.getRelayServer(), a: senderAddr, b: initiatorAddr, relayHint: strings.TrimSpace(rr.RelayServer),
+		policyPeers: []string{initiatorID, targetID},
 		initiatorID: initiatorID, targetID: targetID, targetIsA: true,
 	}
 	route := s.chooseRelay(routeReq)
@@ -3555,11 +3557,19 @@ func (s *Server) shouldForceRelayForPeers(peerIDs ...string) bool {
 	return s.networkPolicy.ShouldForceRelay(peerIDs...)
 }
 
-func (s *Server) applyNetworkRelayPolicy(defaultRelay string, peerIDs ...string) string {
+// applyNetworkRelayPolicy is the relay the peers' organizations allow:
+// defaultRelay when they do, else another. False when they allow none in
+// common, or their rules can't be read: then the session gets no relay.
+func (s *Server) applyNetworkRelayPolicy(defaultRelay string, peerIDs ...string) (string, bool) {
 	if s.networkPolicy == nil {
-		return defaultRelay
+		return defaultRelay, true
 	}
-	return s.networkPolicy.ResolveRelay(defaultRelay, peerIDs...)
+	addr, err := s.networkPolicy.ResolveRelay(defaultRelay, peerIDs...)
+	if err != nil {
+		log.Printf("[signal] relay %s not allowed: %v", defaultRelay, err)
+		return defaultRelay, false
+	}
+	return addr, true
 }
 
 // getRelayServer returns the relay server address to advertise to clients.

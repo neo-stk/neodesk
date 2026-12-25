@@ -3,11 +3,17 @@ package signal
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
+	"github.com/neodeskapp/neodesk/neodesk-server/policy"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 )
@@ -160,5 +166,61 @@ func TestChooseRelayNamesTheTargetsOwnRelay(t *testing.T) {
 	}
 	if route.Tickets == nil {
 		t.Fatal("route names no ticket store")
+	}
+}
+
+// Two devices whose organizations allow no relay in common get none: the
+// request is refused and no ticket is issued. With one in common both
+// directions of the exchange name it.
+func TestASessionKeepsToTheRelaysBothOrganizationsAllow(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	srv.localIP.Store("198.51.100.20")
+	store := &recordingTickets{}
+	srv.SetTickets(store)
+	allow := func(org, relays string) {
+		t.Helper()
+		if err := database.SetOrgSetting(org, "policy_network", `{"allowed_relay_servers":[`+relays+`]}`); err != nil {
+			t.Fatal(err)
+		}
+		srv.networkPolicy = policy.NewNetworkResolver(database)
+	}
+	for id, addr := range map[string]string{"BOTHINIT1": "198.51.100.45", "BOTHTGT1": "203.0.113.65"} {
+		if err := database.CreateOrganization(&db.Organization{ID: "org" + id, Name: id, Slug: strings.ToLower(id)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org" + id, DeviceID: id}); err != nil {
+			t.Fatal(err)
+		}
+		srv.peers.Put(&peer.Entry{ID: id, UDPAddr: udpAddr(addr, 51000), ConnType: peer.ConnTCP, LastReg: time.Now(), StatusTier: peer.StatusOnline})
+	}
+	request := func(uuid string) *pb.RelayResponse {
+		return srv.handleRequestRelayTCP(&pb.RequestRelay{Id: "BOTHTGT1", Uuid: uuid}, udpAddr("198.51.100.45", 51000), peer.ConnTCP).GetRelayResponse()
+	}
+
+	allow("orgBOTHINIT1", `"relay.a.example"`)
+	allow("orgBOTHTGT1", `"relay.b.example"`)
+	if rr := request("both-none"); rr.GetRefuseReason() != refuseRelayUnavailable || len(store.issuedUUIDs()) != 0 {
+		t.Errorf("no relay in common: %+v, tickets %v", rr, store.issuedUUIDs())
+	}
+	allow("orgBOTHINIT1", `"relay.a.example","relay.b.example"`)
+	if rr := request("both-one"); rr.GetRefuseReason() != "" || rr.GetRelayServer() != "relay.b.example" {
+		t.Errorf("one relay in common: %+v", rr)
+	}
+
+	// The device's answer to a punch hole makes the session's ticket too
+	answer := func(uuid string) *pb.RelayResponse {
+		initiator := udpAddr("198.51.100.45", 51000)
+		srv.storePendingRelay("BOTHTGT1", initiator, initiator, "", "BOTHINIT1")
+		rr := &pb.RelayResponse{SocketAddr: crypto.EncodeAddr(initiator), Uuid: uuid, Union: &pb.RelayResponse_Id{Id: "BOTHTGT1"}}
+		srv.handleRelayResponseForward(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{RelayResponse: rr}}, udpAddr("203.0.113.65", 51000))
+		return rr
+	}
+	if rr := answer("both-answer-one"); rr.RelayServer != "relay.b.example" {
+		t.Errorf("the device's answer names relay %q, want relay.b.example", rr.RelayServer)
+	}
+	allow("orgBOTHINIT1", `"relay.a.example"`)
+	answer("both-answer-none")
+	if got := store.issuedUUIDs(); !slices.Equal(got, []string{"both-one", "both-answer-one"}) {
+		t.Errorf("tickets %v, want none for a session without an allowed relay", got)
 	}
 }

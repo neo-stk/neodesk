@@ -133,7 +133,7 @@ func (req relayRouteRequest) peerIPs() (initiatorIP, targetIP net.IP, ok bool) {
 func (s *Server) nodeAllowed(r NodeRelay, req relayRouteRequest) bool {
 	peers := []string{req.initiatorID, req.targetID}
 	for _, addr := range []string{r.Addr, r.TargetAddr} {
-		if s.applyNetworkRelayPolicy(addr, peers...) != addr {
+		if allowed, ok := s.applyNetworkRelayPolicy(addr, peers...); !ok || allowed != addr {
 			log.Printf("[signal] relay node %s excluded by allowed_relay_servers for %s -> %s", addr, req.initiatorID, req.targetID)
 			return false
 		}
@@ -196,7 +196,7 @@ func (s *Server) admitRouteSecret(route *RelayRoute, req relayRouteRequest, rela
 		}
 	}()
 	if route.Blocked {
-		log.Printf("[signal] relay for uuid=%s refused: %s -> %s has a peer behind a relay node and no node route",
+		log.Printf("[signal] relay for uuid=%s refused: %s -> %s has no relay it can or may use",
 			relayUUIDShort(relayUUID), initiatorID, targetID)
 		return refuseRelayUnavailable, ""
 	}
@@ -215,7 +215,7 @@ func (s *Server) admitRouteSecret(route *RelayRoute, req relayRouteRequest, rela
 		req.noNodes = true
 		*route = s.chooseRelay(req)
 		if route.Blocked {
-			log.Printf("[signal] relay for uuid=%s refused: a peer behind a relay node can't use the central relay", relayUUIDShort(relayUUID))
+			log.Printf("[signal] relay for uuid=%s refused: it can't or may not use the central relay", relayUUIDShort(relayUUID))
 			return refuseRelayUnavailable, ""
 		}
 		refuse = s.admitSessionErr(route.Tickets, relayUUID, initiatorID, targetID, account, consoleSession)
