@@ -2,6 +2,8 @@ package registration_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"strings"
 	"testing"
@@ -85,6 +87,34 @@ func TestHelpRequestsKeepToTheScope(t *testing.T) {
 				}
 			}
 		}
+		// The routes NeoDesk Desktop uses, with an access token
+		sum := sha256.Sum256([]byte("desktop-token"))
+		if _, err := db.Exec(context.Background(), `INSERT INTO access_tokens (token, token_hash, user_id, client_id, client_uuid, expires_at)
+			SELECT 'desktop-token', ?, id, 'OPDESK', '', '2999-01-01 00:00:00' FROM users WHERE username = 'e2e_operator'`, hex.EncodeToString(sum[:])); err != nil {
+			t.Fatal(err)
+		}
+		desktop := func(method, path string) routetest.Answer {
+			return w.SignedOut().Do(method, path, "", "Authorization", "Bearer desktop-token")
+		}
+		if got := desktop(http.MethodGet, "/api/nd/help-requests"); got.Status != http.StatusOK || strings.Contains(got.Body, "secret of C") || !strings.Contains(got.Body, "printer of A") {
+			t.Errorf("Desktop's list: %d %s, want the request of A alone", got.Status, got.Body)
+		}
+		api.Calls()
+		for request, want := range map[string]int{
+			"POST /api/nd/help-requests/2/accept": 404, "POST /api/nd/help-requests/2/resolve": 404, "DELETE /api/nd/help-requests/2": 404,
+			"POST /api/nd/help-requests/1/accept": 200, "POST /api/nd/help-requests/1/resolve": 200, "DELETE /api/nd/help-requests/1": 200,
+		} {
+			method, path, _ := strings.Cut(request, " ")
+			if got := desktop(method, path); got.Status != want {
+				t.Errorf("%s from Desktop: %d %s, want %d", request, got.Status, got.Body, want)
+			}
+		}
+		for _, call := range api.Calls() {
+			if strings.HasPrefix(call, "POST /api/help/requests/2/") {
+				t.Errorf("Desktop changed the request of C: %s", call)
+			}
+		}
+
 		if got := w.As("viewer").Do(http.MethodPost, "/api/help/requests/2/resolve", "{}"); got.Status != http.StatusOK {
 			t.Errorf("resolve the request of C as viewer: %d %s", got.Status, got.Body)
 		}

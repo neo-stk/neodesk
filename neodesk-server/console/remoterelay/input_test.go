@@ -116,3 +116,72 @@ func TestAViewerWithoutRemoteControlOnlyWatches(t *testing.T) {
 		})
 	}
 }
+
+// Remote control that is taken away while the viewer is open stops its
+// input with the next check, and given back lets it through again.
+func TestAnOpenViewerFollowsRemoteControl(t *testing.T) {
+	var mu sync.Mutex
+	var off []string
+	checks := make(chan struct{}, 1)
+	_, addr, stop := testRelay(t, func(o *Options) {
+		o.SessionCheck = 10 * time.Millisecond
+		o.FeaturesOff = func(context.Context, int64) ([]string, error) {
+			select {
+			case checks <- struct{}{}:
+			default:
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			return off, nil
+		}
+	})
+	defer stop()
+	set := func(features ...string) {
+		mu.Lock()
+		off = features
+		mu.Unlock()
+		// The third check from here starts after one that saw this
+		for range 3 {
+			<-checks
+		}
+	}
+	agent := dial(t, addr, "/ws/remote-agent/dev1?token=tok-dev1-good", nil)
+	viewer := dial(t, addr, "/ws/remote-viewer/dev1", operator)
+	move := func(x string) {
+		t.Helper()
+		if err := viewer.Text(`{"type":"input","event_type":"mouse_move","x":` + x + `,"y":2}`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	arrives := func(x string) {
+		t.Helper()
+		if !agent.Wait(5*time.Second, func(f []wstest.Frame, _ bool) bool { return strings.Contains(f[len(f)-1].Text(), `"x":`+x) }) {
+			t.Fatalf("the agent got %q", texts(agent.Frames()))
+		}
+	}
+	if !agent.Wait(time.Second, func(f []wstest.Frame, _ bool) bool { return len(f) == 1 }) {
+		t.Fatalf("the agent got %q", texts(agent.Frames()))
+	}
+	move("11")
+	arrives("11")
+	set("remote_control")
+	move("12")
+	// The viewer's messages are read in order: once this one ended the
+	// stream, the one before it was handled
+	if err := viewer.Text(`{"type":"stop"}`); err != nil {
+		t.Fatal(err)
+	}
+	if !agent.Wait(5*time.Second, func(f []wstest.Frame, _ bool) bool { return strings.Contains(f[len(f)-1].Text(), "stop") }) {
+		t.Fatalf("the agent got %q", texts(agent.Frames()))
+	}
+	set()
+	move("13")
+	arrives("13")
+	for _, got := range texts(agent.Frames()) {
+		if strings.Contains(got, `"x":12`) {
+			t.Errorf("the agent got %s without remote control", got)
+		}
+	}
+	agent.Close(1000)
+	viewer.Close(1000)
+}

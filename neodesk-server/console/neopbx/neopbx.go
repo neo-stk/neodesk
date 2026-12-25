@@ -133,6 +133,18 @@ func Host(raw string) string {
 	return strings.ToLower(u.Host)
 }
 
+// SameServer reports whether two addresses lead to the same server: the
+// same scheme, host and port.
+func SameServer(a, b string) bool {
+	scheme := func(raw string) string {
+		if u, err := url.Parse(strings.TrimSpace(raw)); err == nil {
+			return u.Scheme
+		}
+		return ""
+	}
+	return Host(a) == Host(b) && scheme(a) == scheme(b)
+}
+
 // ErrAddress is an address that is not http or https with a host.
 var ErrAddress = errors.New("neopbx: the address must be http or https with a host")
 

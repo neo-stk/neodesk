@@ -1320,10 +1320,10 @@ func (s *Server) handleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type keyView struct {
-		ID        int64  `json:"id"`
-		KeyPrefix string `json:"key_prefix"`
-		Name      string `json:"name"`
-		Role      string `json:"role"`
+		ID        int64      `json:"id"`
+		KeyPrefix string     `json:"key_prefix"`
+		Name      string     `json:"name"`
+		Role      string     `json:"role"`
 		CreatedAt httpx.Time `json:"created_at"`
 		ExpiresAt httpx.Time `json:"expires_at"`
 		LastUsed  httpx.Time `json:"last_used"`
@@ -1372,6 +1372,10 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Name == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Name required"})
+		return
+	}
+	if body.ExpiresIn < 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "expires_in_days must be a whole number of 0 or more"})
 		return
 	}
 	if body.Role == "" {

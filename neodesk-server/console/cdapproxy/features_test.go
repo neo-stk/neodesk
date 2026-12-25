@@ -5,11 +5,15 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
 )
 
@@ -108,6 +112,11 @@ func TestTheDesktopDropsWhatTheAccountMayNotDo(t *testing.T) {
 		`{"type":"input","event":"mouse_move","x":1}`,
 		`{"type":"block_input","enabled":true}`,
 		`{"type":"lock_screen"}`,
+		`{"type":"lock_after_session","enabled":true}`,
+		`{"type":"disable_clipboard","enabled":true}`,
+		`{"type":"a_control_of_later"}`,
+		`{"width":800,"height":600}`,
+		`{"type":"show_cursor","enabled":true}`,
 		`{"type":"clipboard_set","format":"text","data":"x"}`,
 		`{"TYPE":"input"}`,
 		`{"type":"restart_device"}`,
@@ -121,6 +130,7 @@ func TestTheDesktopDropsWhatTheAccountMayNotDo(t *testing.T) {
 	}{
 		{40, []string{
 			`{"type":"cursor_update"}`, `{"type":"clipboard_update"}`,
+			`echo:{"width":800,"height":600}`, `echo:{"type":"show_cursor","enabled":true}`,
 			`echo:{"type":"privacy_mode","enabled":true}`, `echo:{"type":"resize","width":800,"height":600}`, `echo:not json`,
 			`echo:{"type":"resize","binary":true}`,
 		}},
@@ -161,5 +171,87 @@ func TestTheDesktopDropsWhatTheAccountMayNotDo(t *testing.T) {
 			t.Errorf("account %d: the browser got\n%s\nwant\n%s", c.account, strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}
 		conn.Close(1000)
+	}
+}
+
+// An open socket follows the account's features: the desktop drops input
+// once remote control is off and passes it again once it is on, and a
+// channel whose own feature is off closes.
+func TestOpenSocketsFollowTheAccountsFeatures(t *testing.T) {
+	var mu sync.Mutex
+	var off []string
+	checks := make(chan struct{}, 1)
+	set := func(features ...string) {
+		mu.Lock()
+		off = features
+		mu.Unlock()
+		// The third check from here starts after one of the desktop's saw this
+		for range 3 {
+			<-checks
+		}
+	}
+	addr := proxyAt(t, Options{Devices: knownDevices{}, CanAccess: everyDevice, SessionCheck: 10 * time.Millisecond,
+		FeaturesOff: func(_ context.Context, userID int64) ([]string, error) {
+			if userID == 50 {
+				select {
+				case checks <- struct{}{}:
+				default:
+				}
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			return off, nil
+		}})
+	desktop, _ := open(t, addr, "/api/cdap/devices/dev1/desktop", onChannel(50, "desktop"))
+	terminal, _ := open(t, addr, "/api/cdap/devices/dev1/terminal", onChannel(51, "terminal"))
+	if desktop == nil || terminal == nil {
+		t.Fatal("refused")
+	}
+	send := func(text string) {
+		t.Helper()
+		if err := desktop.Text(text); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reached := func(n int) {
+		t.Helper()
+		if !desktop.Wait(5*time.Second, func(f []wstest.Frame, _ bool) bool { return len(f) >= n }) {
+			t.Fatalf("%d messages came back, want %d", len(desktop.Frames()), n)
+		}
+	}
+	send(`{"type":"input","x":1}`)
+	reached(1)
+	set("remote_control", "terminal")
+	send(`{"type":"input","x":2}`)
+	send(`{"type":"resize","width":800,"height":600}`)
+	reached(2)
+	if got := desktop.Frames()[1].Text(); !strings.Contains(got, "resize") {
+		t.Errorf("without remote control the device got %s", got)
+	}
+	if !terminal.Wait(5*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
+		t.Error("the terminal stays open without its feature")
+	}
+	set()
+	send(`{"type":"input","x":3}`)
+	reached(3)
+	desktop.Close(1000)
+}
+
+// An open socket ends with what the upgrade asked for: here the device
+// leaves the account's scope.
+func TestOpenSocketsEndWithTheAccountsAccess(t *testing.T) {
+	var outside atomic.Bool
+	addr := proxyAt(t, Options{Devices: knownDevices{}, SessionCheck: 10 * time.Millisecond,
+		CanAccess: func(context.Context, *session.User, *goapi.Object) (bool, error) { return !outside.Load(), nil }})
+	video, _ := open(t, addr, "/api/cdap/devices/dev1/video", onChannel(50, "video"))
+	if video == nil {
+		t.Fatal("refused")
+	}
+	outside.Store(true)
+	if !video.Wait(5*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
+		t.Fatal("the socket stays open")
+	}
+	if _, code, reason := video.Closed(); code != 1008 || reason != "Session ended" {
+		t.Errorf("closed with %d %q", code, reason)
 	}
 }

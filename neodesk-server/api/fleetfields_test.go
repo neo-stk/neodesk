@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 func fleetDevices(t *testing.T, out map[string]any) string {
@@ -79,6 +80,38 @@ func TestFleetTargetsByDeviceFields(t *testing.T) {
 		if strings.Contains(e.Details["targets"], "price") {
 			t.Errorf("the audit log holds the restricted condition: %+v", e.Details)
 		}
+	}
+}
+
+// While the device fields can't be read, a task's field targets are hidden
+// from everybody, the audit log included, and the task takes no change.
+func TestFleetTargetsHideFieldsThatCannotBeRead(t *testing.T) {
+	srv, database := fieldServer(t)
+	if err := database.SetRolePermission(auth.RoleOperator, auth.PermOrgManageDevices, true); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(map[string]any{"name": "Who", "type": "script", "script": "whoami", "schedule_type": "once",
+		"schedule_value": time.Now().Add(24 * time.Hour).Format("2006-01-02T15:04"), "targets": "PEERCCC3, field:price:min:100"})
+	status, body := callAs(t, srv, fieldAdmin, http.MethodPost, "/api/fleet/tasks", string(raw))
+	if status != http.StatusCreated {
+		t.Fatalf("create: %d %s", status, body)
+	}
+	path := "/api/fleet/tasks/" + jsonID(int64(decode(t, body)["id"].(float64)))
+	if err := srv.fields().DB().Close(); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := callAs(t, srv, fieldOperator, http.MethodGet, path, ""); status != http.StatusOK || strings.Contains(body, "price") || !strings.Contains(body, "PEERCCC3, field:(hidden)") {
+		t.Errorf("the operator reads the task: %d %s", status, body)
+	}
+	if status, body := callAs(t, srv, fieldOperator, http.MethodPut, path, `{"name":"Renamed"}`); status != http.StatusInternalServerError {
+		t.Errorf("the operator changes the task: %d %s, want 500", status, body)
+	}
+	if _, body := callAs(t, srv, fieldAdmin, http.MethodGet, path, ""); strings.Contains(body, "Renamed") {
+		t.Errorf("the refused change was saved: %s", body)
+	}
+	task := &db.FleetTask{Targets: "field:price:min:100"}
+	if got := srv.fleetTaskMasked(nil, task).Targets; got != hiddenFieldTarget {
+		t.Errorf("the targets for the audit log: %q", got)
 	}
 }
 

@@ -1,5 +1,16 @@
 [
  {
+  "step": "21 uuid change, no stored key POST /api/nd/register",
+  "bugs": [
+   "BD16"
+  ],
+  "status": 200,
+  "header": {
+   "ratelimit-limit": "1000000"
+  },
+  "answer": "{\"success\":true,\"device_id\":\"DEV1\",\"server_time\":\"2026-12-25T14:30:54.920Z\",\"heartbeat_interval_seconds\":15}"
+ },
+ {
   "step": "40 renamed, same uuid in capitals POST /api/nd/register",
   "bugs": [
    "BD10"
@@ -86,6 +97,47 @@
   ]
  },
  {
+  "step": "123 key true POST /api/nd/register",
+  "bugs": [
+   "BD15"
+  ],
+  "status": 200,
+  "header": {
+   "ratelimit-limit": "1000000"
+  },
+  "answer": "{\"success\":true,\"device_id\":\"DEV2\",\"server_time\":\"2026-12-25T14:06:13.541Z\",\"heartbeat_interval_seconds\":15}"
+ },
+ {
+  "step": "124 key an object POST /api/nd/register",
+  "bugs": [
+   "BD15"
+  ],
+  "status": 200,
+  "header": {
+   "ratelimit-limit": "1000000"
+  },
+  "answer": "{\"success\":true,\"device_id\":\"DEV2\",\"server_time\":\"2026-12-25T14:06:13.543Z\",\"heartbeat_interval_seconds\":15}"
+ },
+ {
+  "step": "126 uuid a list POST /api/nd/register",
+  "bugs": [
+   "BD16"
+  ],
+  "status": 200,
+  "header": {
+   "ratelimit-limit": "1000000"
+  },
+  "answer": "{\"success\":true,\"device_id\":\"DEV2\",\"server_time\":\"2026-12-25T14:30:55.177Z\",\"heartbeat_interval_seconds\":15}"
+ },
+ {
+  "step": "128 odd values after",
+  "bugs": [
+   "BD15",
+   "BD16"
+  ],
+  "rows": "[{\"id\":\"DEV2\",\"uuid\":\"\",\"pk\":null,\"info\":\"{\\\"hostname\\\":\\\"\\\",\\\"os\\\":\\\"\\\",\\\"version\\\":\\\"\\\",\\\"ip\\\":\\\"127.0.0.1\\\"}\",\"ip\":\"127.0.0.1\",\"status_online\":1,\"is_deleted\":0},{\"id\":\"DEV3\",\"uuid\":\"uuid-3\",\"pk\":\"gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=\",\"info\":\"{\\\"hostname\\\":\\\"\\\",\\\"os\\\":\\\"\\\",\\\"version\\\":\\\"\\\",\\\"ip\\\":\\\"127.0.0.1\\\"}\",\"ip\":\"127.0.0.1\",\"status_online\":1,\"is_deleted\":0}]"
+ },
+ {
   "step": "131 POST /api/nd/operator/login",
   "bugs": [
    "S4"
@@ -108,18 +160,20 @@
  {
   "step": "132 GET /api/nd/operator/devices",
   "bugs": [
-   "BD10"
+   "BD10",
+   "BD15"
   ],
   "status": 200,
-  "answer": "{\"success\":true,\"devices\":[{\"id\":\"900100001\",\"hostname\":5,\"platform\":[\"w\"],\"online\":false,\"last_online\":\"\"},{\"id\":\"APPROVED1\",\"hostname\":\"ap\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"BANNED1\",\"hostname\":\"\",\"platform\":\"\",\"online\":false,\"last_online\":\"\"},{\"id\":\"DEV1\",\"hostname\":\"Front desk\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"DEV2\",\"hostname\":{\"a\":[1,\"é\"]},\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:18\"},{\"id\":\"DEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:18\"},{\"id\":\"KEYDEV\",\"hostname\":\"Keyed\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"NEWID1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"NEWID2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"PROOF1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF10\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF5\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF8\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"TOKDEV1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"TOKDEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"TOKDEV4\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"}]}"
+  "answer": "{\"success\":true,\"devices\":[{\"id\":\"900100001\",\"hostname\":5,\"platform\":[\"w\"],\"online\":false,\"last_online\":null},{\"id\":\"APPROVED1\",\"hostname\":\"ap\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"BANNED1\",\"hostname\":\"\",\"platform\":\"\",\"online\":false,\"last_online\":null},{\"id\":\"DEV1\",\"hostname\":\"Front desk\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"DEV2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"DEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"KEYDEV\",\"hostname\":\"Keyed\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"NEWID1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"NEWID2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF10\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF5\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF8\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"TOKDEV1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"TOKDEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"TOKDEV4\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"}]}"
  },
  {
   "step": "135 token with spaces GET /api/nd/operator/devices",
   "bugs": [
-   "BD10"
+   "BD10",
+   "BD15"
   ],
   "status": 200,
-  "answer": "{\"success\":true,\"devices\":[{\"id\":\"900100001\",\"hostname\":5,\"platform\":[\"w\"],\"online\":false,\"last_online\":\"\"},{\"id\":\"APPROVED1\",\"hostname\":\"ap\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"BANNED1\",\"hostname\":\"\",\"platform\":\"\",\"online\":false,\"last_online\":\"\"},{\"id\":\"DEV1\",\"hostname\":\"Front desk\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"DEV2\",\"hostname\":{\"a\":[1,\"é\"]},\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:18\"},{\"id\":\"DEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:18\"},{\"id\":\"KEYDEV\",\"hostname\":\"Keyed\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"NEWID1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"NEWID2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"PROOF1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF10\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF5\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"PROOF8\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:17\"},{\"id\":\"TOKDEV1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"TOKDEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"},{\"id\":\"TOKDEV4\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-11-19 01:25:16\"}]}"
+  "answer": "{\"success\":true,\"devices\":[{\"id\":\"900100001\",\"hostname\":5,\"platform\":[\"w\"],\"online\":false,\"last_online\":null},{\"id\":\"APPROVED1\",\"hostname\":\"ap\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"BANNED1\",\"hostname\":\"\",\"platform\":\"\",\"online\":false,\"last_online\":null},{\"id\":\"DEV1\",\"hostname\":\"Front desk\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"DEV2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"DEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"KEYDEV\",\"hostname\":\"Keyed\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"NEWID1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"NEWID2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF10\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF2\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF5\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"PROOF8\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"TOKDEV1\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"TOKDEV3\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"},{\"id\":\"TOKDEV4\",\"hostname\":\"\",\"platform\":\"\",\"online\":true,\"last_online\":\"2026-12-25T14:06:13.000Z\"}]}"
  },
  {
   "step": "137 GET /api/nd/help-requests",

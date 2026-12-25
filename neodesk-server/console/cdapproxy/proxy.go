@@ -6,7 +6,8 @@
 // signed-in session, the channel's permission with the role overrides
 // applied, the account's device scope, the account's client features
 // (features.go), and a limit of sockets per account. An open socket is
-// pinged, and closed when its client stops answering (limits.go).
+// pinged, and closed when its client stops answering (limits.go); every
+// SessionCheck the checks of the account run again (watch.go).
 package cdapproxy
 
 import (
@@ -68,6 +69,8 @@ type Options struct {
 	FeaturesOff func(ctx context.Context, userID int64) ([]string, error)
 	// PingInterval overrides PingInterval (tests).
 	PingInterval time.Duration
+	// SessionCheck overrides SessionCheck (tests).
+	SessionCheck time.Duration
 }
 
 // Devices finds a device by id; nil when there is none.
@@ -85,6 +88,9 @@ type Proxy struct {
 func New(opts Options) *Proxy {
 	if opts.PingInterval <= 0 {
 		opts.PingInterval = PingInterval
+	}
+	if opts.SessionCheck <= 0 {
+		opts.SessionCheck = SessionCheck
 	}
 	return &Proxy{opts: opts}
 }
@@ -149,6 +155,9 @@ func (p *Proxy) serve(u *ws.Upgrade, ch Channel) {
 	}
 	defer conn.Wait()
 	conn.KeepAlive(p.opts.PingInterval)
+	features := &featureSet{}
+	features.store(off)
+	defer p.watch(u, conn, ch, session.UserID(), deviceID, features)()
 	defer client.closeSilent(conn, 2*p.opts.PingInterval)()
 	logf("[CDAP %s] Proxy started for device %s (role=%s)", ch.Label, deviceID, role)
 	target := "/api/cdap/devices/" + deviceID + "/" + ch.Name
@@ -170,7 +179,7 @@ func (p *Proxy) serve(u *ws.Upgrade, ch Channel) {
 		},
 	}
 	if ch.Name == "desktop" {
-		pass.ToUpstream, pass.ToSocket = desktopFilters(off)
+		pass.ToUpstream, pass.ToSocket = desktopFilters(features.load)
 	}
 	ws.Pass(conn, pass)
 }

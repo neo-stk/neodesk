@@ -4,13 +4,16 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 )
 
 // Help requests live on the API server. A device raises one here (newer
@@ -201,9 +204,53 @@ func randomUUID(random io.Reader) string {
 	return string(out)
 }
 
+// helpScope is the device scope of an account, nil when it sees every
+// device. The device list, removed devices too, is read only for an account
+// that has a limit.
+func (h *handlers) helpScope(ctx context.Context, user *session.User) (*access.DeviceScope, error) {
+	return h.d.DeviceGroups.LimitedScope(ctx, user, func() []*goapi.Object {
+		return h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
+	})
+}
+
+// callerHelpScope is helpScope of the operator an access token names.
+func (h *handlers) callerHelpScope(r *http.Request) (*access.DeviceScope, error) {
+	user := callerOf(r).user
+	return h.helpScope(r.Context(), &session.User{ID: user.ID.V, Username: user.Username, Role: user.Role.String})
+}
+
+// helpInScope keeps the requests of the devices in the scope.
+func helpInScope(items []*helpItem, scope *access.DeviceScope) []*helpItem {
+	return access.FilterByScope(items, scope, func(item *helpItem) string { return jsreq.String(item.obj.Get("device_id")) })
+}
+
+// helpRequestOpen reports whether the request the address names is about a
+// device in the operator's scope, as the console's own help request routes
+// decide it: a request the API server can't give counts as outside. When
+// not, it answers 404, as for a request that is not there, or message when
+// the scope can't be read, and returns false.
+func (h *handlers) helpRequestOpen(w http.ResponseWriter, r *http.Request, message string) bool {
+	scope, err := h.callerHelpScope(r)
+	if err != nil {
+		h.serverError(w, r, message+":", err, message)
+		return false
+	}
+	if scope.Unlimited() {
+		return true
+	}
+	resp, err := h.d.GoAPI.Get(r.Context(), "/help/requests/"+url.PathEscape(r.PathValue("id")))
+	if err == nil {
+		if device, _ := goapi.Dig(resp.Data(), "device_id").(string); device != "" && scope.Has(device) {
+			return true
+		}
+	}
+	fail(w, r, http.StatusNotFound, "not found")
+	return false
+}
+
 // helpRequests answers GET /api/nd/help-requests?status=&device_id= for an
-// operator: at most 200 requests of the API server, newest first. A list
-// the API server refused is empty.
+// operator: at most 200 requests of the API server, newest first, of the
+// devices in the account's scope. A list the API server refused is empty.
 func (h *handlers) helpRequests(w http.ResponseWriter, r *http.Request) {
 	filter := goapi.NewObject("limit", float64(200))
 	for _, name := range []string{"status", "device_id"} {
@@ -224,6 +271,12 @@ func (h *handlers) helpRequests(w http.ResponseWriter, r *http.Request) {
 	if !listed {
 		h.log.Warn("List help requests Go proxy failed")
 	}
+	scope, err := h.callerHelpScope(r)
+	if err != nil {
+		h.serverError(w, r, "List help requests error:", err, "Failed to list help requests")
+		return
+	}
+	items = helpInScope(items, scope)
 	out := make([]any, len(items))
 	for i, item := range items {
 		out[i] = item.obj
@@ -245,6 +298,9 @@ func (h *handlers) resolveHelp(w http.ResponseWriter, r *http.Request) {
 // it does not, and writes the operator's audit entry; a failure to write
 // it is the route's 500.
 func (h *handlers) helpAction(w http.ResponseWriter, r *http.Request, call func(context.Context, string) *goapi.Object, action, details, message string) {
+	if !h.helpRequestOpen(w, r, message) {
+		return
+	}
 	id := r.PathValue("id")
 	result := call(r.Context(), id)
 	if !result.Bool("success") {
@@ -267,6 +323,9 @@ func (h *handlers) helpAction(w http.ResponseWriter, r *http.Request, call func(
 // cannot delete a help request; resolving it takes it off the active
 // list.
 func (h *handlers) deleteHelp(w http.ResponseWriter, r *http.Request) {
+	if !h.helpRequestOpen(w, r, "Failed to delete help request") {
+		return
+	}
 	result := h.d.GoAPI.ResolveHelpRequest(r.Context(), r.PathValue("id"))
 	if !result.Bool("success") {
 		h.log.Warn("Delete help request Go proxy failed:", jsreq.String(result.Get("error")))

@@ -80,8 +80,8 @@ func TestMailboxesNeedServerConfigAndKeepThePasswordMasked(t *testing.T) {
 			t.Fatalf("listed: %+v", listed)
 		}
 		var got view
-		data(t, a.Do("PATCH", base+"/"+made.ID, `{"name":"Helpdesk","password":"********","security":"starttls","port":143}`), &got)
-		if got.Name != "Helpdesk" || got.Port != 143 || got.Security != "starttls" || got.Password != integrations.Mask {
+		data(t, a.Do("PATCH", base+"/"+made.ID, `{"name":"Helpdesk","password":"********","folder":"Support"}`), &got)
+		if got.Name != "Helpdesk" || got.Folder != "Support" || got.Password != integrations.Mask {
 			t.Fatalf("changed: %+v", got)
 		}
 		svc := w.Server.Deps().MailIntake
@@ -128,6 +128,36 @@ func TestMailboxesNeedServerConfigAndKeepThePasswordMasked(t *testing.T) {
 		if strings.Contains(rows, password) {
 			t.Errorf("the password is in the audit log:\n%s", rows)
 		}
+	})
+}
+
+// The stored password stays with the server and the account it was given
+// for: another host, port or user name, or no certificate check any more,
+// needs it again, left out or masked.
+func TestAMailboxOnAnotherServerNeedsItsPasswordAgain(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := routetest.New(t, routetest.Options{DB: db})
+		a := w.As("admin")
+		var made view
+		data(t, a.Do("POST", base, `{"name":"Support","address":"support@fernhill-it.example","host":"imap.fernhill-it.invalid",
+			"username":"support","password":"first-password"}`), &made)
+		at := base + "/" + made.ID
+		before, err := w.Server.Deps().MailIntake.Mailbox(t.Context(), made.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, change := range []string{`"host":"imap.other.invalid"`, `"port":1993`, `"username":"other"`, `"tls_verify":false`} {
+			for _, password := range []string{``, `,"password":"********"`} {
+				if res := a.Do("PATCH", at, `{`+change+password+`}`); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"invalid_password"`) {
+					t.Errorf("%s%s: %d %s", change, password, res.Status, res.Body)
+				}
+			}
+		}
+		if now, err := w.Server.Deps().MailIntake.Mailbox(t.Context(), made.ID); err != nil || *now != *before {
+			t.Errorf("a refused change is stored: %+v %v", now, err)
+		}
+		data(t, a.Do("PATCH", at, `{"host":"imap.other.invalid","tls_verify":false,"password":"second-password"}`), nil)
+		data(t, a.Do("PATCH", at, `{"host":"IMAP.other.invalid","tls_verify":true,"password":"********"}`), nil)
 	})
 }
 

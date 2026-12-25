@@ -179,12 +179,17 @@ func (h *handlers) syncedAddressBook(ctx context.Context, user *tokenUser, abTyp
 	if user.isPro() {
 		return data, nil
 	}
-	all, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{})
+	devices, err := h.visibleDevices(ctx, user)
 	if err != nil {
 		return "", err
 	}
-	devices := h.inAddressBooks(ctx, user, access.FilterByScope(all, scope, deviceID))
 	merged := jsJSON(devicegroups.MergeAddressBookData(data, devicegroups.MergeOptions{Devices: anyList(devices), KnownOnly: true}))
+
+	// Removed ones too: an id that is missing here counts as typed
+	all, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{IncludeDeleted: true})
+	if err != nil {
+		return "", err
+	}
 	if scope != nil {
 		known := make([]any, len(all))
 		for i, d := range all {

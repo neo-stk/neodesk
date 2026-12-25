@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -317,5 +320,52 @@ func TestSealedCallsAndClientSocketsKeepApart(t *testing.T) {
 		if got := w.agent().do(http.MethodGet, c.target, "", c.header...); got.body != c.want {
 			t.Errorf("%s with %v: %d %s, want %s", c.target, c.header, got.status, got.body, c.want)
 		}
+	}
+}
+
+// The client API port asks for a recording upload's device token before it
+// reads the upload, and passes one with a live token on whole.
+func TestRecordingUploadOnTheClientPort(t *testing.T) {
+	seen := make(chan string, 4)
+	db := storetest.Migrated(t)
+	storetest.GoServer(t, db)
+	w := newWorld(t, setup{
+		db:        db,
+		configure: func(cfg *consoleconfig.Config) { cfg.APIEnabled, cfg.ClientAPIProxy = true, true },
+		listener: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			seen <- string(body)
+		}),
+	})
+	const token = "a-devices-token"
+	if _, err := w.db.Exec(context.Background(), `INSERT INTO peers (id) VALUES ('900100001')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.db.Exec(context.Background(), `INSERT INTO device_tokens (token_hash, peer_id, status, max_uses, use_count, created_by) VALUES (?, '900100001', 'active', 0, 0, 'system')`,
+		authn.HashDeviceToken(token)); err != nil {
+		t.Fatal(err)
+	}
+	send := func(authorization string) (int, int) {
+		body := strings.NewReader("part")
+		r := httptest.NewRequest(http.MethodPost, "/api/record?type=part", body)
+		r.Header.Set("Content-Type", "application/octet-stream")
+		r.Header.Set("Content-Length", "4")
+		if authorization != "" {
+			r.Header.Set("Authorization", authorization)
+		}
+		rec := httptest.NewRecorder()
+		w.s.net.clientAPI.Handler().ServeHTTP(rec, r)
+		return rec.Code, 4 - body.Len()
+	}
+	for _, authorization := range []string{"", "Bearer unknown"} {
+		if code, read := send(authorization); code != http.StatusUnauthorized || read != 0 {
+			t.Errorf("Authorization %q: %d after %d bytes, want 401 unread", authorization, code, read)
+		}
+	}
+	if code, _ := send("Bearer " + token); code != http.StatusOK {
+		t.Fatalf("with the device's token: %d", code)
+	}
+	if got := <-seen; got != "part" {
+		t.Errorf("the API got %q", got)
 	}
 }

@@ -75,7 +75,10 @@ func (g *Gateway) handleRegister(ctx context.Context, dc *DeviceConn) error {
 	}
 
 	// Check if device is banned
-	banned, _ := g.db.IsPeerBanned(dc.ID)
+	banned, err := g.db.IsPeerBanned(dc.ID)
+	if err != nil {
+		return fmt.Errorf("ban check: %w", err)
+	}
 	if banned {
 		return fmt.Errorf("device is banned")
 	}

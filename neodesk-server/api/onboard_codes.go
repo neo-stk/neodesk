@@ -536,78 +536,109 @@ func (d *onboardDevice) enrollment() *EnrollmentRequest {
 // joins without a proof, as older clients do.
 //
 // unproved names why a join under a known ID was refused for its proof
-// (no_proof, bad_proof, replayed, empty_key, empty_uuid), "" otherwise.
-func (s *Server) admissionRefusal(dev *onboardDevice, proved bool) (refusal, unproved string) {
+// (no_proof, bad_proof, replayed, empty_key, empty_uuid), "" otherwise. An
+// error means that the server could not check the device, so it stays out.
+func (s *Server) admissionRefusal(dev *onboardDevice, proved bool) (refusal, unproved string, err error) {
 	req := dev.enrollment()
 	// The signal server refuses a blocked ID's registration: a device
 	// admitted under it could never be reached (L550)
 	switch s.blockedReason(req.DeviceID) {
 	case "device_revoked":
-		return revokedRefusal, ""
+		return revokedRefusal, "", nil
 	case "device_blocked":
-		return blockedRefusal, ""
+		return blockedRefusal, "", nil
 	}
-	if banned, _ := s.db.IsPeerBanned(req.DeviceID); banned {
-		return "Device is banned", ""
+	if refusal, err := s.keptOut(req.DeviceID); err != nil || refusal != "" {
+		return refusal, "", err
 	}
-	if removed, _ := s.db.IsPeerSoftDeleted(req.DeviceID); removed {
-		return "Device has been removed", ""
+	existing, err := s.db.GetPeer(req.DeviceID)
+	if err != nil {
+		return "", "", fmt.Errorf("load device: %w", err)
 	}
-	if rejected, _ := s.db.GetConfig(rejectedDevicePrefix + req.DeviceID); rejected != "" {
-		return "Device enrollment was rejected", ""
-	}
-	existing, _ := s.db.GetPeer(req.DeviceID)
 	if existing == nil {
-		return "", ""
+		return "", "", nil
 	}
 	if proved && existing.DeviceType == onboardDeviceType {
 		// A quick support session's device came in without a key the
 		// server keeps (appDevice), so there is nothing to prove; the
 		// computer that had quick support joins for good with the key it
 		// brings now
-		if bound, err := s.loadNdMgmtPublicKey(req.DeviceID); err != nil || len(bound) == 0 {
+		bound, err := s.loadNdMgmtPublicKey(req.DeviceID)
+		if errors.Is(err, errDeviceKeyUnread) {
+			return "", "", err
+		}
+		if err != nil || len(bound) == 0 {
 			proved = false
 		}
 	}
 	if proved && strings.TrimSpace(req.PublicKey) == "" {
-		return joinProofRefusal, "empty_key"
+		return joinProofRefusal, "empty_key", nil
 	}
 	if proved && strings.TrimSpace(req.UUID) == "" {
-		return joinProofRefusal, "empty_uuid"
+		return joinProofRefusal, "empty_uuid", nil
 	}
 	if req.UUID != "" && existing.UUID != "" && !sameDeviceUUID(existing.UUID, req.UUID) {
-		return "Device ID is already registered to a different machine", ""
+		return "Device ID is already registered to a different machine", "", nil
 	}
 	if req.PublicKey == "" {
-		return "", ""
+		return "", "", nil
 	}
 	incoming, err := canonicalizeDevicePublicKey(req.PublicKey)
 	if err != nil {
 		if proved {
-			return joinProofRefusal, "bad_proof"
+			return joinProofRefusal, "bad_proof", nil
 		}
-		return "", ""
+		return "", "", nil
 	}
 	bound, err := s.loadNdMgmtPublicKey(req.DeviceID)
 	switch {
+	case errors.Is(err, errDeviceKeyUnread):
+		return "", "", err
 	case err == nil && base64.StdEncoding.EncodeToString(bound) != incoming:
-		return keyChangedRefusal, ""
+		return keyChangedRefusal, "", nil
 	case !proved:
-		return "", ""
+		return "", "", nil
 	case err != nil:
-		return keyChangedRefusal, ""
+		return keyChangedRefusal, "", nil
 	}
 	if err := s.verifyJoinProof(req.DeviceID, bound, dev.Proof); err != nil {
 		log.Printf("[API] Join of enrolled device %s refused: %v", req.DeviceID, err)
 		switch {
 		case errors.Is(err, errNoJoinProof):
-			return joinProofRefusal, "no_proof"
+			return joinProofRefusal, "no_proof", nil
 		case errors.Is(err, errJoinProofReplayed):
-			return joinProofRefusal, "replayed"
+			return joinProofRefusal, "replayed", nil
 		}
-		return joinProofRefusal, "bad_proof"
+		return joinProofRefusal, "bad_proof", nil
 	}
-	return "", ""
+	return "", "", nil
+}
+
+// keptOut is why the server keeps a device ID out whoever comes with it: it
+// is banned, was removed or its enrollment was rejected; "" when it doesn't.
+func (s *Server) keptOut(id string) (string, error) {
+	banned, err := s.db.IsPeerBanned(id)
+	if err != nil {
+		return "", fmt.Errorf("ban check: %w", err)
+	}
+	if banned {
+		return "Device is banned", nil
+	}
+	removed, err := s.db.IsPeerSoftDeleted(id)
+	if err != nil {
+		return "", fmt.Errorf("removal check: %w", err)
+	}
+	if removed {
+		return "Device has been removed", nil
+	}
+	rejected, err := s.db.GetConfig(rejectedDevicePrefix + id)
+	if err != nil {
+		return "", fmt.Errorf("rejection check: %w", err)
+	}
+	if rejected != "" {
+		return "Device enrollment was rejected", nil
+	}
+	return "", nil
 }
 
 // admitOnboardDevice makes the device approved: a device the server does
@@ -619,7 +650,11 @@ func (s *Server) admissionRefusal(dev *onboardDevice, proved bool) (refusal, unp
 // for the proof of its key (a join, admissionRefusal).
 func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved bool) (created bool, err error) {
 	req := dev.enrollment()
-	if reason, unproved := s.admissionRefusal(dev, proved); reason != "" {
+	reason, unproved, err := s.admissionRefusal(dev, proved)
+	if err != nil {
+		return false, fmt.Errorf("check device: %w", err)
+	}
+	if reason != "" {
 		refused := &refusedJoin{reason: reason, code: refusalCode(reason), unproved: unproved}
 		if unproved != "" {
 			refused.audit, refused.repeats = s.auditJoinUnproved(req.DeviceID, s.remoteIP(r), unproved)
@@ -629,7 +664,10 @@ func (s *Server) admitOnboardDevice(r *http.Request, dev *onboardDevice, proved 
 		}
 		return false, refused
 	}
-	existing, _ := s.db.GetPeer(req.DeviceID)
+	existing, err := s.db.GetPeer(req.DeviceID)
+	if err != nil {
+		return false, fmt.Errorf("load device: %w", err)
+	}
 	switch {
 	case existing == nil:
 		if err := s.createPeerFromEnrollment(req, s.remoteIP(r), true); err != nil {
@@ -733,7 +771,7 @@ func (s *Server) handleOnboardRedeem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			onboardFail(w, http.StatusInternalServerError, "admit_failed")
+			s.onboardAdmitFailed(w, body.Device.DeviceID, err)
 			return
 		}
 		if record.Kind == onboardKindJoin {
@@ -768,6 +806,17 @@ func (s *Server) handleOnboardRedeem(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, answer)
 }
 
+// onboardAdmitFailed answers a device the server could not admit: nothing was
+// spent, and trying again can work.
+func (s *Server) onboardAdmitFailed(w http.ResponseWriter, deviceID string, err error) {
+	log.Printf("[API] Device %s was not admitted: %v", strings.TrimSpace(deviceID), err)
+	if sqliteuri.IsBusy(err) {
+		onboardFail(w, http.StatusServiceUnavailable, "database_busy")
+		return
+	}
+	onboardFail(w, http.StatusInternalServerError, "admit_failed")
+}
+
 // handleOnboardPrune deletes expired and used codes.
 // POST /api/onboard/codes/prune
 func (s *Server) handleOnboardPrune(w http.ResponseWriter, _ *http.Request) {
@@ -800,7 +849,7 @@ func (s *Server) handleOnboardAdmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		onboardFail(w, http.StatusInternalServerError, "admit_failed")
+		s.onboardAdmitFailed(w, dev.DeviceID, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "created": created})

@@ -140,6 +140,22 @@ func tableExists(ctx context.Context, db *store.DB, name string) (bool, error) {
 	return err == nil, err
 }
 
+// signalServerKey returns the key the signal server has of a device, and
+// whether it knows the device at all.
+func signalServerKey(ctx context.Context, db *store.DB, id string) (known bool, pk any, err error) {
+	if ok, err := tableExists(ctx, db, "peers"); err != nil || !ok {
+		return false, nil, err
+	}
+	err = db.QueryRow(ctx, "SELECT pk FROM peers WHERE id = ?", id).Scan(&pk)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil, nil
+	}
+	if err != nil {
+		return false, nil, fmt.Errorf("read the ID server's key of %s: %w", id, err)
+	}
+	return true, pk, nil
+}
+
 // successor is the row of the id a device was renamed to.
 type successor struct {
 	pk, uuid any

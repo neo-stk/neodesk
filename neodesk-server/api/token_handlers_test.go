@@ -154,6 +154,30 @@ func TestEnrollmentModeSaysWhereItComesFrom(t *testing.T) {
 	}
 }
 
+// TestNegativeLifetimesAreRefused: a lifetime below 0 is refused with the
+// name of the field for one token, for several and for an API key, and
+// nothing is stored; 0 is no end, as before.
+func TestNegativeLifetimesAreRefused(t *testing.T) {
+	srv, _ := newInternalServer(t, nil)
+	for _, c := range []struct{ path, body, field string }{
+		{"/api/tokens", `{"name":"bad","max_uses":1,"expires_in_seconds":-1}`, "expires_in_seconds"},
+		{"/api/tokens/generate-bulk", `{"count":2,"name_prefix":"bad","expires_in_seconds":-1}`, "expires_in_seconds"},
+		{"/api/keys", `{"name":"bad","role":"viewer","expires_in_days":-1}`, "expires_in_days"},
+	} {
+		if status, body := asConsole(t, srv, http.MethodPost, c.path, c.body); status != http.StatusBadRequest || !strings.Contains(body, c.field) {
+			t.Errorf("POST %s %s: %d %s, want 400 naming %s", c.path, c.body, status, body, c.field)
+		}
+	}
+	for _, path := range []string{"/api/tokens", "/api/keys"} {
+		if _, body := asConsole(t, srv, http.MethodGet, path, ""); strings.Contains(body, `"bad`) {
+			t.Errorf("GET %s: a refused one was stored: %s", path, body)
+		}
+	}
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/tokens", `{"name":"open","max_uses":1,"expires_in_seconds":0}`); status != http.StatusCreated {
+		t.Errorf("a token without an end: %d %s, want 201", status, body)
+	}
+}
+
 // TestDeviceTokenRefusesNegativeUses: Uses allowed below 0 is refused with
 // a reason on create, edit and bulk create, and nothing is stored; an edit
 // keeps the limit it had (BUGS L380).

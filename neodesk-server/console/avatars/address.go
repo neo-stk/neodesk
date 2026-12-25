@@ -3,6 +3,8 @@ package avatars
 import (
 	"net/netip"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // refusedV4 are the IPv4 ranges the console never fetches a picture from.
@@ -82,9 +84,6 @@ func refusedAddr(addr netip.Addr, private bool) bool {
 		}
 		return true
 	}
-	v4 := func(hi, lo uint16) bool {
-		return refusedV4Addr(netip.AddrFrom4([4]byte{byte(hi >> 8), byte(hi), byte(lo >> 8), byte(lo)}), private)
-	}
 	switch {
 	case zeroUpTo(8): // ::
 		return true
@@ -100,15 +99,8 @@ func refusedAddr(addr netip.Addr, private bool) bool {
 		return true
 	}
 	// Addresses that carry an IPv4 address are judged by that address
-	switch {
-	case zeroUpTo(5) && g[5] == 0xffff: // ::ffff:a.b.c.d
-		return v4(g[6], g[7])
-	case zeroUpTo(6): // ::a.b.c.d
-		return v4(g[6], g[7])
-	case g[0] == 0x64 && g[1] == 0xff9b && g[2] == 0 && g[3] == 0 && g[4] == 0 && g[5] == 0: // NAT64
-		return v4(g[6], g[7])
-	case g[0] == 0x2002: // 6to4
-		return v4(g[1], g[2])
+	if carried := ssrfguard.EmbeddedIPv4(addr.WithZone("")); carried.Is4() {
+		return refusedV4Addr(carried, private)
 	}
 	return false
 }

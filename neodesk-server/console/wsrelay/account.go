@@ -2,6 +2,7 @@ package wsrelay
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -118,8 +119,9 @@ func (a *account) addTarget(id string) {
 // with each kind it opened, and its device scope
 // still holding every device the bridge sent a request for. An account
 // that had no scope at the upgrade, whose frames were not read, must
-// still have none. A failed lookup counts as no, as at the upgrade. The
-// account of that read replaces the bridge's for later scope checks.
+// still have none. The session keeps the client features the signal server
+// gave it at its start, so one taken away since ends it. A failed lookup
+// counts as no, as at the upgrade. The account of that read replaces the bridge's for later scope checks.
 func (b *bridge) stillAllowed(parent context.Context) bool {
 	a := b.account
 	ctx, cancel := context.WithTimeout(parent, validateTimeout)
@@ -151,6 +153,9 @@ func (b *bridge) stillAllowed(parent context.Context) bool {
 	if lost {
 		return false
 	}
+	if off, err := b.featureLost(ctx); err != nil || off {
+		return false
+	}
 	if !b.s.hasLimit(ctx, user) {
 		return true
 	}
@@ -163,6 +168,37 @@ func (b *bridge) stillAllowed(parent context.Context) bool {
 		}
 	}
 	return true
+}
+
+// user is the account whose client features hold the bridge's session: the
+// signed-in one, for a guest the one that made the link, 0 for none.
+func (b *bridge) user() int64 {
+	switch {
+	case b.account != nil:
+		return b.account.userID
+	case b.guest != nil:
+		return b.guest.creatorID()
+	}
+	return 0
+}
+
+func (s *Service) featuresOffOf(ctx context.Context, userID int64) ([]string, error) {
+	if s.opts.FeaturesOff == nil || userID == 0 {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, validateTimeout)
+	defer cancel()
+	return s.opts.FeaturesOff(ctx, userID)
+}
+
+// featureLost reports whether a client feature was taken away from the
+// bridge's account since the bridge opened.
+func (b *bridge) featureLost(ctx context.Context) (bool, error) {
+	off, err := b.s.featuresOffOf(ctx, b.user())
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(off, func(key string) bool { return !slices.Contains(b.featuresOff, key) }), nil
 }
 
 // watchSession looks at a signed-in bridge's session every SessionCheck

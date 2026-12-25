@@ -181,7 +181,8 @@ func (h *handlers) ownBookView(ctx context.Context, user *tokenUser) (*addressbo
 // passwords only with device.connect for devices it sees, and without the
 // server's devices outside its scope.
 func (h *handlers) sharedEntries(ctx context.Context, user *tokenUser, book *addressbooks.Shared) ([]map[string]any, error) {
-	all, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{})
+	// Removed ones too: an id that is missing here counts as typed
+	all, scope, err := h.listDevices(ctx, user, goapi.DeviceFilters{IncludeDeleted: true})
 	if err != nil {
 		return nil, err
 	}

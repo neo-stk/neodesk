@@ -1,6 +1,7 @@
 package registration
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"regexp"
@@ -201,8 +202,7 @@ func (h *handlers) deviceToken(r *http.Request, deviceID string, stored any) str
 	if !registrations.TokenDue(stored) {
 		return registrations.DeliveredToken(stored)
 	}
-	ctx := r.Context()
-	token, err := h.regs.DeliverToken(ctx, deviceID, func(string) (string, error) {
+	token, err := h.regs.DeliverToken(r.Context(), deviceID, func(ctx context.Context, _ string) (string, error) {
 		return h.d.Authn.IssueDeviceToken(ctx, deviceID, "Issued at the approval of its registration")
 	})
 	if err != nil {

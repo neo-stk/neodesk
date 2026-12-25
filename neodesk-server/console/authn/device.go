@@ -131,6 +131,22 @@ func (s *Service) ServerDeviceToken(ctx context.Context, token string) (string, 
 	return device, nil
 }
 
+// HasDeviceToken reports whether a live device token is bound to the
+// device: one in device_tokens (ServerDeviceToken) or one an older console
+// issued.
+func (s *Service) HasDeviceToken(ctx context.Context, deviceID string) (bool, error) {
+	rows, err := serverDeviceTokens(ctx, s.db, deviceID)
+	if err != nil {
+		return false, err
+	}
+	for _, row := range rows {
+		if row.status.String == "active" && s.enrollmentValid(&row, deviceID) {
+			return true, nil
+		}
+	}
+	return hasConsoleDeviceToken(ctx, s.db, deviceID)
+}
+
 // DeviceClaim is one place where a request can name the device it speaks
 // for: the body's device_id, the query's device_id, the header
 // X-Device-Id.
