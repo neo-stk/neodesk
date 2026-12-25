@@ -158,7 +158,7 @@ func mayDownload(ctx context.Context, dir string, scope Scope, user *session.Use
 				return true, nil
 			}
 		default:
-			if scope.sees(ctx, user, conversation) {
+			if seen, _ := scope.sees(ctx, user, conversation); seen {
 				return true, nil
 			}
 		}

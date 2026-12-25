@@ -274,7 +274,8 @@ func (h *Hub) Online() map[int64]string {
 	return out
 }
 
-// sees reports whether a user sees a device, remembered for a minute.
+// sees reports whether a user sees a device, remembered for a minute
+// unless the check failed.
 func (h *Hub) sees(ctx context.Context, m *member, device string) bool {
 	m.scopeMu.Lock()
 	defer m.scopeMu.Unlock()
@@ -284,8 +285,10 @@ func (h *Hub) sees(ctx context.Context, m *member, device string) bool {
 	if v, ok := m.scope[device]; ok {
 		return v
 	}
-	v := h.opts.Scope.sees(ctx, m.user, device)
-	m.scope[device] = v
+	v, err := h.opts.Scope.sees(ctx, m.user, device)
+	if err == nil {
+		m.scope[device] = v
+	}
 	return v
 }
 

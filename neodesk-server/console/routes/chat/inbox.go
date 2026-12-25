@@ -146,7 +146,7 @@ func (h *inboxRoutes) devicesSeen(ctx context.Context, user *session.User) map[s
 	scope := h.hub.opts.Scope
 	var all []*goapi.Object
 	if scope.Devices != nil {
-		all = scope.Devices(ctx)
+		all, _ = scope.Devices(ctx) // the view below hides them all then
 	}
 	folders := map[string]string{}
 	if rows, err := h.d.Store.Query(ctx, `SELECT id, name FROM folders`); err == nil {

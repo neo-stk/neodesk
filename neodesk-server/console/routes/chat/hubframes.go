@@ -186,7 +186,7 @@ func (h *Hub) sessionLine(ctx context.Context, m *member, f map[string]json.RawM
 	}
 	name := conv
 	if h.opts.Scope.Device != nil {
-		if d := h.opts.Scope.Device(ctx, conv); d != nil {
+		if d, _ := h.opts.Scope.Device(ctx, conv); d != nil {
 			if host, _ := d.Get("hostname").(string); strings.TrimSpace(host) != "" {
 				name = host
 			}

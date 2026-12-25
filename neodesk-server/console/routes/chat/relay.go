@@ -189,7 +189,7 @@ func (r *Relay) deviceName(ctx context.Context, id string) string {
 	if r.opts.Scope.Device == nil {
 		return id
 	}
-	if device := r.opts.Scope.Device(ctx, id); device != nil {
+	if device, _ := r.opts.Scope.Device(ctx, id); device != nil {
 		if name, _ := device.Get("hostname").(string); strings.TrimSpace(name) != "" {
 			return name
 		}
@@ -450,9 +450,9 @@ func (r *Relay) toPanel(ctx context.Context, subject string, except *ws.Conn, rm
 	if len(targets) == 0 {
 		return
 	}
-	device := r.opts.Scope.device(ctx, subject)
+	device, failed := r.opts.Scope.device(ctx, subject)
 	for _, op := range targets {
-		if !r.opts.Scope.reaches(ctx, op.user, device) {
+		if seen, _ := r.opts.Scope.reaches(ctx, op.user, device, failed); !seen {
 			continue
 		}
 		for _, text := range texts {
@@ -657,7 +657,11 @@ func (r *Relay) sees(c *client, id jsjson.Value) bool {
 		return true
 	}
 	text, err := id.Text()
-	return err == nil && r.opts.Scope.sees(c.conn.Context(), c.user, text)
+	if err != nil {
+		return false
+	}
+	seen, _ := r.opts.Scope.sees(c.conn.Context(), c.user, text)
+	return seen
 }
 
 // sendGroups sends the groups when the answer has some.

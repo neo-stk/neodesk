@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -67,20 +68,20 @@ func realScope(t *testing.T, db *store.DB) Scope {
 		return d
 	}
 	return Scope{
-		Device: func(_ context.Context, id string) *goapi.Object {
+		Device: func(_ context.Context, id string) (*goapi.Object, error) {
 			for _, known := range scopeDevices {
 				if id == known {
-					return device(id)
+					return device(id), nil
 				}
 			}
-			return nil
+			return nil, nil
 		},
-		Devices: func(context.Context) []*goapi.Object {
+		Devices: func(context.Context) ([]*goapi.Object, error) {
 			var all []*goapi.Object
 			for _, id := range scopeDevices {
 				all = append(all, device(id))
 			}
-			return all
+			return all, nil
 		},
 		Of: groups.DeviceScopeForUser,
 	}
@@ -310,6 +311,42 @@ func TestDownloadFollowsTheConversation(t *testing.T) {
 		anna.send(t, `{"type":"file_share","conversation_id":"dev1","file_id":"`+secondID+`"}`)
 		anna.sync(t)
 		expect(t, "a file without links shared by an account that may not download it", download(secondID, "cleo"), 404, missing)
+	})
+}
+
+// TestConversationsWhileDevicesCanNotBeLookedUp: a device that can't be
+// looked up is not a conversation of no device. An account with a limit
+// doesn't see it until the lookup works again, one without a limit does.
+func TestConversationsWhileDevicesCanNotBeLookedUp(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		scope := realScope(t, db)
+		device, devices, down := scope.Device, scope.Devices, true
+		scope.Device = func(ctx context.Context, id string) (*goapi.Object, error) {
+			if down {
+				return nil, errors.New("unavailable")
+			}
+			return device(ctx, id)
+		}
+		scope.Devices = func(ctx context.Context) ([]*goapi.Object, error) {
+			if down {
+				return nil, errors.New("unavailable")
+			}
+			return devices(ctx)
+		}
+		hub := NewHub(HubOptions{Scope: scope})
+		anna, admin := scopeAccounts["anna"], scopeAccounts["admin"]
+		m := &member{user: &anna}
+		if hub.sees(ctx, m, "dev1") || hub.sees(ctx, m, "dev2") || !scope.viewOf(ctx, &anna).hides("dev2") {
+			t.Error("a limited account sees a device that can't be looked up")
+		}
+		if !hub.sees(ctx, &member{user: &admin}, "dev2") {
+			t.Error("an account without a limit doesn't see the device")
+		}
+		down = false
+		if !hub.sees(ctx, m, "dev1") || hub.sees(ctx, m, "dev2") {
+			t.Error("the failed answer was kept")
+		}
 	})
 }
 

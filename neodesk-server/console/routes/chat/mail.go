@@ -215,7 +215,7 @@ func (h *Hub) waitMail(ctx context.Context, c chatstore.Conversation, server, la
 	t func(key string, vars map[string]any) string, zone brandmail.Reader) brandmail.Mail {
 	name := c.ID
 	if h.opts.Scope.Device != nil {
-		if d := h.opts.Scope.Device(ctx, c.ID); d != nil {
+		if d, _ := h.opts.Scope.Device(ctx, c.ID); d != nil {
 			for _, key := range []string{"display_name", "hostname"} {
 				if v, _ := d.Get(key).(string); strings.TrimSpace(v) != "" {
 					name = strings.TrimSpace(v)
