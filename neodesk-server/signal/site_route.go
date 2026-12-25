@@ -3,9 +3,11 @@ package signal
 import (
 	"errors"
 	"log"
+	"maps"
 	"net"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 )
@@ -230,12 +232,53 @@ func isNodeVia(via string) bool {
 	return len(via) > 5 && (via[:5] == "node:" || (len(via) > 6 && via[:6] == "nodes:"))
 }
 
-// relayVia remembers how each admitted relay session travels, for the
-// session record and live sessions.
-var relayVia sync.Map // uuid -> via
+const (
+	// centralViaKept is how long the route over the server's own relay is
+	// remembered: the session record needs it once, soon after.
+	centralViaKept = time.Hour
+	// nodeViaKept is how long one over a relay node is, which live sessions
+	// need while they run: as long as the hub keeps one whose end the node
+	// never reported.
+	nodeViaKept = 7 * 24 * time.Hour
+	// relayViaSweep is how often the old ones are removed.
+	relayViaSweep = time.Minute
+)
+
+// relayVias remembers how each admitted relay session travels, for the
+// session record and live sessions, until it ends or its time has passed.
+type relayVias struct {
+	mu    sync.Mutex
+	byID  map[string]relayViaEntry
+	swept time.Time
+}
+
+type relayViaEntry struct {
+	via   string
+	until time.Time
+}
+
+var relayVia relayVias
+
+func (v *relayVias) note(uuid, via string) {
+	now := time.Now()
+	kept := centralViaKept
+	if isNodeVia(via) {
+		kept = nodeViaKept
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.byID == nil {
+		v.byID = map[string]relayViaEntry{}
+	}
+	if now.Sub(v.swept) >= relayViaSweep {
+		v.swept = now
+		maps.DeleteFunc(v.byID, func(_ string, e relayViaEntry) bool { return now.After(e.until) })
+	}
+	v.byID[uuid] = relayViaEntry{via: via, until: now.Add(kept)}
+}
 
 func (s *Server) noteRelayVia(uuid, via string) {
-	relayVia.Store(uuid, via)
+	relayVia.note(uuid, via)
 	if s.db != nil {
 		if err := s.db.SetConnectionSessionRelayVia(uuid, via); err != nil {
 			log.Printf("[signal] relay via not recorded for uuid=%s: %v", relayUUIDShort(uuid), err)
@@ -246,14 +289,17 @@ func (s *Server) noteRelayVia(uuid, via string) {
 // RelayVia is how the relay session uuid travels ("central", "lan",
 // "node:<id>", ...), "" when signal did not admit it.
 func RelayVia(uuid string) string {
-	if v, ok := relayVia.Load(uuid); ok {
-		return v.(string)
-	}
-	return ""
+	relayVia.mu.Lock()
+	defer relayVia.mu.Unlock()
+	return relayVia.byID[uuid].via
 }
 
 // ForgetRelayVia drops the entry of an ended session.
-func ForgetRelayVia(uuid string) { relayVia.Delete(uuid) }
+func ForgetRelayVia(uuid string) {
+	relayVia.mu.Lock()
+	defer relayVia.mu.Unlock()
+	delete(relayVia.byID, uuid)
+}
 
 // IsOwnRelay reports whether addr is one of the relay addresses this
 // server hands out.

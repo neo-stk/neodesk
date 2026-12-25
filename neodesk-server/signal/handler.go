@@ -2976,6 +2976,10 @@ func (s *Server) admitSession(tickets relay.Tickets, relayUUID, initiatorID, tar
 	return s.admitSessionErr(tickets, relayUUID, initiatorID, targetID, account, consoleSession).reason
 }
 
+// maxRelayUUID is the longest relay session uuid the server takes. The apps
+// send 36 characters.
+const maxRelayUUID = 128
+
 // admission is admitSession's answer with the ticket store's error, and
 // the caller secret of a ticket that names an account (caller_secret.go;
 // "" for none), which only the initiator may get, over a secure channel.
@@ -3002,6 +3006,10 @@ func (s *Server) admitSessionErr(tickets relay.Tickets, relayUUID, initiatorID, 
 	}
 	if relayUUID == "" {
 		return admission{}
+	}
+	if len(relayUUID) > maxRelayUUID {
+		log.Printf("[signal] Rejected a relay session to %s: its uuid has %d bytes", targetID, len(relayUUID))
+		return admission{reason: refuseRelayTicketRejected}
 	}
 	if s.billing != nil {
 		if err := s.billing.PrepareRelay(relayUUID, targetID, initiatorID, s.accountName(account)); err != nil {
