@@ -224,24 +224,22 @@ func (s *Server) fleetResourceScope(r *http.Request) (allowed func(deviceID stri
 }
 
 // fleetResourceWithin reports whether every device that gets the resource
-// now, switched on or off, is one allowed reaches.
-func (s *Server) fleetResourceWithin(res *db.FleetResource, allowed func(deviceID string) bool) (bool, error) {
+// now, switched on or off, is one allowed reaches (nil: every device).
+// devices are those of the resource's organization.
+func fleetResourceWithin(res *db.FleetResource, allowed func(deviceID string) bool, devices []*db.OrgDevice, groups *fleetGroups) (bool, error) {
+	if allowed == nil {
+		return true, nil
+	}
 	if res.Scope == "device" {
 		_, outside := splitByScope(splitTargets(res.ScopeValue), allowed)
 		return len(outside) == 0, nil
 	}
-	devices, err := s.db.ListOrgDevices(res.OrgID)
-	if err != nil {
-		return false, err
-	}
-	groups := &fleetGroups{s: s}
 	for _, d := range devices {
-		takes, err := fleetScopeTakes(res, d.DeviceID, groups)
-		if err != nil {
-			return false, err
+		if allowed(d.DeviceID) {
+			continue
 		}
-		if takes && !allowed(d.DeviceID) {
-			return false, nil
+		if takes, err := fleetScopeTakes(res, d.DeviceID, groups); err != nil || takes {
+			return false, err
 		}
 	}
 	return true, nil
@@ -262,7 +260,11 @@ func (s *Server) mayChangeFleetResource(w http.ResponseWriter, r *http.Request, 
 	}
 	refusal := ""
 	if before != nil {
-		within, err := s.fleetResourceWithin(before, allowed)
+		devices, err := s.db.ListOrgDevices(before.OrgID)
+		within := false
+		if err == nil {
+			within, err = fleetResourceWithin(before, allowed, devices, &fleetGroups{s: s})
+		}
 		if err != nil {
 			writeInternalError(w, err, "devices of a fleet resource")
 			return false
@@ -273,8 +275,8 @@ func (s *Server) mayChangeFleetResource(w http.ResponseWriter, r *http.Request, 
 	}
 	if after != nil && refusal == "" {
 		if after.Scope != "device" {
-			refusal = "Your account sees only some devices. Choose Device and enter the IDs of the devices that get it"
-		} else if within, _ := s.fleetResourceWithin(after, allowed); !within {
+			refusal = "Your account has a device scope: a resource needs the IDs of the devices that get it"
+		} else if _, outside := splitByScope(splitTargets(after.ScopeValue), allowed); len(outside) > 0 {
 			refusal = "Device is outside your device scope"
 		}
 	}

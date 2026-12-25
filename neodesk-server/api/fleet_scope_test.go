@@ -316,11 +316,23 @@ func TestFleetResourcesKeepToTheAccountsScope(t *testing.T) {
 	if got := lists("PEERBBB2"); got != others {
 		t.Errorf("the device outside the scope got %d lists, want still %d", got, others)
 	}
-	if status, body := resourceCall(t, srv, "alice", http.MethodGet, "", ""); status != http.StatusOK || len(decode(t, body)["resources"].([]any)) != 3 {
-		t.Errorf("alice reads the list: %d %s, want all three", status, body)
+	// The list is whole for everybody and says what the account may change
+	list := func(account, limited, want string) {
+		t.Helper()
+		status, body := resourceCall(t, srv, account, http.MethodGet, "", "")
+		out, got := decode(t, body), ""
+		for _, entry := range out["resources"].([]any) {
+			got += strconv.FormatBool(entry.(map[string]any)["can_edit"].(bool)) + " "
+		}
+		if status != http.StatusOK || got != want || strconv.FormatBool(out["limited"].(bool)) != limited {
+			t.Errorf("%s reads the list: %d %s, want limited %s and can_edit %s", account, status, body, limited, want)
+		}
 	}
+	list("alice", "true", "false false true ")
+	list("bob", "false", "true true true ")
 
 	srv.SetFleetScope(func(context.Context, string) (func(string) bool, error) { return nil, errUnreadable })
+	list("alice", "true", "false false false ")
 	for method, id := range map[string]string{http.MethodPost: "", http.MethodPut: own, http.MethodDelete: own} {
 		if status, body := resourceCall(t, srv, "alice", method, id, `{"name":"DNS","type":"dns","address":"192.0.2.4","scope":"device","scope_value":"PEERAAA1"}`); status != http.StatusInternalServerError {
 			t.Errorf("%s without a readable scope: %d %s, want 500", method, status, body)

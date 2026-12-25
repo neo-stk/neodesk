@@ -1,7 +1,7 @@
 <!--
   Add or edit a resource (old fleet.js resourceForm): name, type, the
   address (its label and example follow the type), and which devices get
-  it. Without fleet on the server the sheet still opens to show what can
+  it; an account with a device scope names the devices. Without fleet on the server the sheet still opens to show what can
   be set, with a note, and Save is off (described by the note).
 -->
 <script lang="ts">
@@ -25,25 +25,31 @@
 		org: string;
 		orgName: string;
 		unavailable: boolean;
+		/** The account has a device scope: it gives resources only to devices */
+		limited: boolean;
 		onclose: () => void;
 		onsaved: () => void;
 	}
 
-	let { resource, org, orgName, unavailable, onclose, onsaved }: Props = $props();
+	let { resource, org, orgName, unavailable, limited, onclose, onsaved }: Props = $props();
 
 	const uid = $props.id();
 	const noteId = `${uid}-note`;
 	const editing = untrack(() => resource);
+	const devicesOnly = untrack(() => limited);
 
 	const form = createForm({
 		initial: {
 			name: editing?.name ?? '',
 			type: editing?.type || 'printer',
 			address: editing?.address || editing?.value || '',
-			scope: editing?.scope || 'org',
-			scope_value: editing?.scope_value ?? ''
+			scope: devicesOnly ? 'device' : editing?.scope || 'org',
+			scope_value: devicesOnly && editing?.scope !== 'device' ? '' : (editing?.scope_value ?? '')
 		},
-		validate: (v) => ({ name: v.name.trim() ? undefined : t('fleet.name_required') }),
+		validate: (v) => ({
+			name: v.name.trim() ? undefined : t('fleet.name_required'),
+			scope_value: devicesOnly && !v.scope_value.trim() ? t('organizations.device_id_required') : undefined
+		}),
 		submit: async (v) => {
 			const body = {
 				name: v.name.trim(),
@@ -114,15 +120,21 @@
 				/>{/snippet}
 		</Field>
 		<FormSection title={t('fleet.col_scope')}>
-			<Field label={t('fleet.scope_label')}>
-				{#snippet children(f)}<Select
-						{...f}
-						width="medium"
-						options={scopeOptions}
-						bind:value={form.values.scope}
-					/>{/snippet}
-			</Field>
-			<Field label={t('fleet.scope_value')} hint={t('fleet.scope_value_hint')}>
+			{#if !devicesOnly}
+				<Field label={t('fleet.scope_label')}>
+					{#snippet children(f)}<Select
+							{...f}
+							width="medium"
+							options={scopeOptions}
+							bind:value={form.values.scope}
+						/>{/snippet}
+				</Field>
+			{/if}
+			<Field
+				label={devicesOnly ? t('fleet.scope_label') : t('fleet.scope_value')}
+				hint={devicesOnly ? t('users.user_direct_devices_placeholder') : t('fleet.scope_value_hint')}
+				error={form.errors.scope_value}
+			>
 				{#snippet children(f)}<Input
 						{...f}
 						width="host"

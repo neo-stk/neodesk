@@ -168,11 +168,13 @@ func fleetOrgOf(r *http.Request) string { return getOrgIDFromCtx(r) }
 var fleetResourceTypes = map[string]bool{"printer": true, "network_drive": true, "dns": true, "vpn": true, "proxy": true}
 
 // fleetResourceJSON is a resource with how many of the devices that get
-// it applied its current list.
+// it applied its current list. CanEdit says whether the caller may change or
+// delete it (mayChangeFleetResource).
 type fleetResourceJSON struct {
 	*db.FleetResource
-	Devices int `json:"devices"`
-	Applied int `json:"applied"`
+	Devices int  `json:"devices"`
+	Applied int  `json:"applied"`
+	CanEdit bool `json:"can_edit"`
 }
 
 func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request) {
@@ -203,11 +205,23 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 	}
 	out := make([]fleetResourceJSON, len(resources))
 	index := map[int64]int{}
-	for i, res := range resources {
-		out[i] = fleetResourceJSON{FleetResource: res}
-		index[res.ID] = i
+	// The list stays whole for an account with a device scope; it says which
+	// resources the account may change. None while the scope can't be read
+	allowed, err := s.fleetResourceScope(r)
+	if err != nil {
+		log.Printf("[fleet] device scope of %q: %v", actorFromCtx(r), err)
+		allowed = func(string) bool { return false }
 	}
 	groups := &fleetGroups{s: s}
+	for i, res := range resources {
+		canEdit, err := fleetResourceWithin(res, allowed, devices, groups)
+		if err != nil {
+			writeInternalError(w, err, "list fleet resources")
+			return
+		}
+		out[i] = fleetResourceJSON{FleetResource: res, CanEdit: canEdit}
+		index[res.ID] = i
+	}
 	for _, id := range ids {
 		items, err := fleetResourcesFor(id, resources, groups)
 		if err != nil {
@@ -226,7 +240,7 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "resources": out})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "resources": out, "limited": allowed != nil})
 }
 
 // notInText reports a character no name or address has: control characters
