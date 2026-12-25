@@ -84383,7 +84383,7 @@
    "get": {
     "operationId": "serverGetCdapAlerts",
     "summary": "List the CDAP alerts that are firing",
-    "description": "The list is not narrowed to the devices the caller sees.",
+    "description": "Lists the firing alerts of the devices the caller sees.",
     "tags": [
      "server cdap"
     ],
@@ -84791,7 +84791,7 @@
    "get": {
     "operationId": "serverGetCdapDevices",
     "summary": "List the connected CDAP devices",
-    "description": "Lists every connected device; the list is not narrowed to the devices the caller sees.",
+    "description": "Lists the connected devices the caller sees.",
     "tags": [
      "server cdap"
     ],
@@ -110372,7 +110372,7 @@
    "get": {
     "operationId": "serverGetUserGroup",
     "summary": "Show the user groups as the RustDesk client reads them",
-    "description": "name and guid are the first group's; without groups, and for a pro account, they are Default and default.",
+    "description": "Names the groups the account is in; name and guid are the first one's. For an account in no group, a member of an organization, a pro account and an API key they are Default and default.",
     "tags": [
      "server user groups"
     ],
