@@ -6,14 +6,17 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 )
 
@@ -453,6 +456,39 @@ func TestClientUploadIsTheRustDeskRecordUpload(t *testing.T) {
 	}
 	if status, body := clientPost(t, w, "tok-pc1", "type=new&file=../../etc/passwd.webm", nil); status != 400 {
 		t.Fatalf("a path as file name: %d %s", status, body)
+	}
+}
+
+// Parts count against the room for uploads on this port too: without room a
+// part is refused before it is read, and one that came through the client
+// API port isn't counted twice.
+func TestClientUploadNeedsRoom(t *testing.T) {
+	w := newWorld(t, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	const file = "incoming_PC1_1_display0_vp9.webm"
+	if status, body := clientPost(t, w, "tok-pc1", "type=new&file="+file, nil); status != 200 {
+		t.Fatalf("new: %d %s", status, body)
+	}
+	room := w.Server.Deps().Limits.Uploads
+	room.Wait = time.Millisecond
+	other := httptest.NewRequest("POST", "/api/record", nil)
+	other.ContentLength = 2 * recordings.MaxPiece
+	held, done, ok := room.Hold(other, "203.0.113.5", "PC1", other.ContentLength)
+	if !ok {
+		t.Fatal("no room at the start")
+	}
+	if _, _, again := room.Hold(held, "203.0.113.5", "PC1", other.ContentLength); !again {
+		t.Error("a request that has its room is counted again")
+	}
+	const part = "type=part&file=" + file + "&offset=0&length=4"
+	if status, body := clientPost(t, w, "tok-pc1", part, []byte("part")); status != 503 || !strings.Contains(body, `"error"`) {
+		t.Errorf("without room: %d %s", status, body)
+	}
+	done()
+	for range 2 {
+		if status, body := clientPost(t, w, "tok-pc1", part, []byte("part")); status != 200 {
+			t.Errorf("with room: %d %s", status, body)
+		}
 	}
 }
 

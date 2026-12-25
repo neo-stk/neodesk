@@ -24,6 +24,7 @@ type changingWorld struct {
 	revoked  bool
 	outside  bool
 	gone     bool
+	off      []string
 }
 
 func (c *changingWorld) session(r *http.Request) ws.Session {
@@ -44,8 +45,9 @@ func (c *changingWorld) permission(_ context.Context, role, permission string) (
 // A remote target socket looks at its session every SessionCheck and ends
 // with 1008 "Session ended", taking the tunnel with it, once the account
 // signed out, another account holds the session, the role lost
-// remote_target.connect, or the target is gone or outside the account's
-// scope; while all of that holds it stays open (RM4).
+// remote_target.connect, the target is gone or outside the account's
+// scope, or a client feature the tunnel has is taken away; while all of
+// that holds it stays open (RM4).
 func TestRemoteTargetEndsWithItsSession(t *testing.T) {
 	const olga = `{"userId":7,"user":{"id":7,"username":"olga","role":"operator"}}`
 	for _, c := range []struct {
@@ -61,11 +63,13 @@ func TestRemoteTargetEndsWithItsSession(t *testing.T) {
 		{"permission taken away", func(c *changingWorld) { c.revoked = true }, true},
 		{"target out of the scope", func(c *changingWorld) { c.outside = true }, true},
 		{"target gone", func(c *changingWorld) { c.gone = true }, true},
+		{"remote control taken away", func(c *changingWorld) { c.off = []string{"audio", "remote_control"} }, true},
+		{"audio given back", func(c *changingWorld) { c.off = nil }, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			check := wstest.Goroutines(t)
 			tunnels := &world{}
-			changing := &changingWorld{sessions: map[string]string{"s1": olga}}
+			changing := &changingWorld{sessions: map[string]string{"s1": olga}, off: []string{"audio"}}
 			g := New(Options{
 				RemoteTarget: func(_ context.Context, id string) *goapi.Object {
 					changing.mu.Lock()
@@ -81,6 +85,11 @@ func TestRemoteTargetEndsWithItsSession(t *testing.T) {
 					changing.mu.Lock()
 					defer changing.mu.Unlock()
 					return !changing.outside, nil
+				},
+				FeaturesOff: func(context.Context, int64) ([]string, error) {
+					changing.mu.Lock()
+					defer changing.mu.Unlock()
+					return changing.off, nil
 				},
 				API:          http.HandlerFunc(tunnels.api),
 				SessionCheck: 30 * time.Millisecond,

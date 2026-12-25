@@ -41,7 +41,17 @@ func (s *Server) SetRuleResponder(fn func(context.Context, alerts.RuleResponse))
 
 // ResponseFence is the fence in force now.
 func (s *Server) ResponseFence() alerts.ResponseFence {
-	return alerts.ReadResponseFence(context.Background(), s.deps.Store)
+	return s.readFence(context.Background())
+}
+
+// readFence reads the fence for an automatic action. One that can't be read
+// is off, and the log says so.
+func (s *Server) readFence(ctx context.Context) alerts.ResponseFence {
+	f, err := alerts.ReadResponseFence(ctx, s.deps.Store)
+	if err != nil {
+		logging.Logf("console", "WARN: the fence of automatic responses can't be read, none is taken now: %v", err)
+	}
+	return f
 }
 
 // ResponseCapHit raises the alert of a cap of automatic actions that was
@@ -124,7 +134,7 @@ func (s *Server) ServerAlert(ctx context.Context, a wazuh.ServerAlert) {
 	}
 	switch a.RuleID {
 	case "117900":
-		f := alerts.ReadResponseFence(ctx, s.deps.Store)
+		f := s.readFence(ctx)
 		fn := s.banner.fn.Load()
 		if !f.BanFailedSignins || fn == nil || ip == "" {
 			return

@@ -5,7 +5,8 @@
  *
  * Header values come back from the server as MASK. A row that still holds
  * MASK keeps the stored value when it is sent; a row whose name changed
- * is a new header and needs a value of its own.
+ * is a new header and needs a value of its own. On another server the
+ * stored values don't count: every row needs its value again.
  */
 
 import { formatMilliseconds, formatNumber } from '#lib/i18n/format.ts';
@@ -166,8 +167,23 @@ export function keepsStored(r: HeaderRow): boolean {
 	return r.value === MASK && !!r.stored && r.stored.toLowerCase() === r.name.trim().toLowerCase();
 }
 
-/** The first row that can't be sent, with what is wrong */
-export function headerProblem(rows: readonly HeaderRow[]): { index: number; problem: HeaderProblem } | null {
+/** Whether an address leads to the server of the stored one: the same scheme, host and port */
+export function sameServer(url: string, stored: string): boolean {
+	try {
+		return new URL(url.trim()).origin === new URL(stored).origin;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * The first row that can't be sent, with what is wrong. moved: the address
+ * leads to another server than the stored one.
+ */
+export function headerProblem(
+	rows: readonly HeaderRow[],
+	moved = false
+): { index: number; problem: HeaderProblem } | null {
 	const used = rows.filter((r) => !isEmpty(r));
 	const extra = used[MAX_HEADERS];
 	if (extra) return { index: rows.indexOf(extra), problem: 'too_many' };
@@ -181,7 +197,7 @@ export function headerProblem(rows: readonly HeaderRow[]): { index: number; prob
 		if (RESERVED.has(low) || low.startsWith('x-neodesk-')) return { index, problem: 'header_reserved' };
 		if (seen.has(low)) return { index, problem: 'header_duplicate' };
 		seen.add(low);
-		if (r.value === MASK && !keepsStored(r)) return { index, problem: 'header_value_missing' };
+		if (r.value === MASK && (moved || !keepsStored(r))) return { index, problem: 'header_value_missing' };
 		if (!r.value) return { index, problem: 'header_value_missing' };
 		if (/[\r\n\0]/.test(r.value)) return { index, problem: 'header_value_invalid' };
 	}
@@ -246,9 +262,15 @@ export type WebhookField = 'name' | 'url' | 'events' | 'scope_id' | 'headers';
 export type WebhookProblem =
 	'name_missing' | 'name_long' | 'url_missing' | 'url_invalid' | 'events_missing' | 'scope_missing';
 
-/** What is wrong before anything is sent, per field */
+/** Whether a changed webhook's address leads to another server than the stored one, '' for a new webhook */
+export function hasMoved(v: Pick<WebhookValues, 'url'>, storedUrl: string): boolean {
+	return !!storedUrl && isHttpUrl(v.url.trim()) && !sameServer(v.url, storedUrl);
+}
+
+/** What is wrong before anything is sent, per field; storedUrl is the address the server has, '' for a new webhook */
 export function webhookProblems(
-	v: WebhookValues
+	v: WebhookValues,
+	storedUrl = ''
 ): Partial<Record<WebhookField, WebhookProblem | HeaderProblem>> {
 	const out: Partial<Record<WebhookField, WebhookProblem | HeaderProblem>> = {};
 	const name = v.name.trim();
@@ -259,7 +281,7 @@ export function webhookProblems(
 	else if (!isHttpUrl(url)) out.url = 'url_invalid';
 	if (!v.events.length) out.events = 'events_missing';
 	if (v.scope_type && !v.scope_id) out.scope_id = 'scope_missing';
-	const h = headerProblem(v.headers);
+	const h = headerProblem(v.headers, hasMoved(v, storedUrl));
 	if (h) out.headers = h.problem;
 	return out;
 }

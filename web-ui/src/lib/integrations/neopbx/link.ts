@@ -1,7 +1,7 @@
 /**
  * The logic of the NeoPBX sheet: what is wrong before a save, and what a
  * save sends. The token is write-only: an empty field keeps the stored
- * one, unless the address moves to another host, which needs it again.
+ * one, unless the address moves to another server, which needs it again.
  */
 import type { NeoPBXLink, NeoPBXLinkInput } from '#lib/api/neopbx.ts';
 
@@ -14,10 +14,10 @@ export interface LinkValues {
 	extensions: Record<string, string>;
 }
 
-/** The host of an address with its port, in lower case; '' when it does not read. */
-export function hostOf(url: string): string {
+/** The scheme, host and port of an address, in lower case; '' when it does not read. */
+export function serverOf(url: string): string {
 	try {
-		return new URL(url.trim()).host.toLowerCase();
+		return new URL(url.trim()).origin.toLowerCase();
 	} catch {
 		return '';
 	}
@@ -35,7 +35,7 @@ export function linkProblems(v: LinkValues, before: NeoPBXLink): Partial<Record<
 	const url = v.url.trim();
 	if (url && !/^https?:\/\/[^\s/?#]+[^\s?#]*$/i.test(url)) out.url = 'address';
 	if (v.enabled && !url) out.url = 'address';
-	const keeps = before.token_set && hostOf(url) === hostOf(before.url);
+	const keeps = before.token_set && serverOf(url) === serverOf(before.url);
 	if (v.enabled && !v.token.trim() && !keeps) out.token = 'token';
 	return out;
 }

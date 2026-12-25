@@ -867,6 +867,17 @@ var fixes = []fix{
 		{"api":"POST /guest/access-links/consume","body":"{\"token\":\"tok-valid\",\"peer_id\":\"TARGET01\"}","answer":{"status":200,"data":{"valid":true,"id":"g1","token_prefix":"tok-","peer_ids":["TARGET01"],"view_only":false,"label":"oracle","expires_at":"2023-11-14T22:23:20.000Z"}}},
 		{"tcp":"hbbr#4","data":"VJIBEgoIVEFSR0VUMDESBnV1aWQtMQ=="},
 		{"api":"POST /guest/access-links/events","body":"{\"event\":\"opened\",\"grant_id\":\"g1\",\"peer_id\":\"TARGET01\",\"session_id\":\"s4\",\"transport\":\"relay\",\"source_ip\":\"127.0.0.1\",\"duration_ms\":0,\"reason\":\"\"}","answer":{"status":200,"data":{"success":true}}}]`},
+	// Without transport=message the relay reads the browser's bytes as
+	// frames, and so does the check: socket c's framed request goes on with
+	// what follows it, and socket e's, which has no header, waits for the
+	// rest of the frame its first bytes announce
+	{bug: "relay frames", scenario: "guest relay", step: 7, events: `[
+		{"api":"POST /guest/access-links/consume","body":"{\"token\":\"tok-valid\",\"peer_id\":\"TARGET01\"}","answer":{"status":200,"data":{"valid":true,"id":"g1","token_prefix":"tok-","peer_ids":["TARGET01"],"view_only":false,"label":"oracle","expires_at":"2023-11-14T22:23:20.000Z"}}},
+		{"tcp":"hbbr#3","data":"VJIBEgoIVEFSR0VUMDESBnV1aWQtMQ=="},
+		{"api":"POST /guest/access-links/events","body":"{\"event\":\"opened\",\"grant_id\":\"g1\",\"peer_id\":\"TARGET01\",\"session_id\":\"s3\",\"transport\":\"relay\",\"source_ip\":\"127.0.0.1\",\"duration_ms\":0,\"reason\":\"\"}","answer":{"status":200,"data":{"success":true}}}]`},
+	{bug: "relay frames", scenario: "guest relay", step: 8, events: `[{"tcp":"hbbr#3","data":{"length":1048476,"sha256":"36ebca408a987c4b746d856d0fe50d3dba158b5ab874d75a188cfeb6d3c9c8c3"}}]`},
+	{bug: "relay frames", scenario: "guest relay", step: 9, events: `[{"tcp":"hbbr#3","data":"/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w=="}]`},
+	{bug: "relay frames", scenario: "guest relay", step: 15, events: `[]`},
 	// The address is the one TRUST_PROXY gives (a proxy on loopback here):
 	// " 10.0.0.1 , 10.0.0.9" is 10.0.0.9, the address the trusted proxy
 	// saw, not the first entry, so the socket gets a budget of its own and

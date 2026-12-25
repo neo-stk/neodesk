@@ -91,6 +91,11 @@ func TestValidateOIDCAllowedPrivateCIDRs(t *testing.T) {
 	if err := validateOIDCFetchHostWithPolicy("10.21.30.40", policy); err == nil {
 		t.Fatal("private IP outside allowlist was accepted")
 	}
+	for _, host := range []string{"64:ff9b::7f00:1", "64:ff9b:1::a9fe:a9fe", "2002:7f00:1::", "64:ff9b::a15:1e28"} {
+		if err := validateOIDCFetchHostWithPolicy(host, policy); err == nil {
+			t.Errorf("%s is let through", host)
+		}
+	}
 	if err := validateOIDCFetchHostWithPolicy("127.0.0.1", policy); err == nil {
 		t.Fatal("loopback IP was accepted by private allowlist")
 	}

@@ -150,7 +150,18 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 	}
 	// In proxy mode a request still waiting for the server's API when the
 	// port's time is up gets 504, as the forward's own timeout answers
-	stack := limits.WANStack(limits.WANOptions{ClientIP: clientIP, Now: opts.Now, GatewayTimeout: opts.Proxy})(inner)
+	wan := limits.WANOptions{ClientIP: clientIP, Now: opts.Now, GatewayTimeout: opts.Proxy}
+	if d.Limits != nil {
+		wan.Uploads = d.Limits.Uploads
+	}
+	if d.Authn != nil {
+		wan.UploadToken = func(w http.ResponseWriter, r *http.Request) (device string, ok bool) {
+			d.RequireDeviceToken(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { device, ok = kit.Device(r).DeviceID, true })).
+				ServeHTTP(w, kit.Begin(r, trust, nil))
+			return device, ok
+		}
+	}
+	stack := limits.WANStack(wan)(inner)
 	c.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		Served(r)
 		if r.Method == http.MethodConnect {

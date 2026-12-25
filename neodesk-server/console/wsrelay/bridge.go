@@ -30,6 +30,9 @@ type bridge struct {
 	background context.Context
 	cancel     context.CancelFunc
 	unregister func()
+	// featuresOff are the client features the account behind the bridge
+	// (user) could not use when it opened.
+	featuresOff []string
 
 	// Used by the socket's reader only. frames reads the rendezvous frames
 	// of a guest or of an account with a device scope.
@@ -86,6 +89,9 @@ func (s *Service) bridge(conn *ws.Conn, ip, label, target string, messageTranspo
 	if messageTransport {
 		b.tcpDecoder = &frameDecoder{}
 	}
+	// A failed lookup leaves none noted: the next check then ends the
+	// bridge unless the account has every feature
+	b.featuresOff, _ = s.featuresOffOf(ctx, b.user())
 	if (guest != nil || signedIn.reads()) && label == "rendezvous" {
 		b.frames = &frameDecoder{}
 	}
@@ -199,11 +205,10 @@ func (b *bridge) onMessage(data []byte) {
 // rendezvous message the web client sends (see rendezvousMessage.WebClient)
 // whose request (punch_hole_request, else request_relay) names a device
 // the link or the scope holds, or none. On
-// /ws/relay the first bytes must decode to a rendezvous message: for a
-// guest a relay request for the link's device, for an account a relay
-// request for a device of its scope or no relay request. They are held
-// until they decode and then go on together, as one message; later bytes
-// are not read. send is what goes on to the server when pass is true
+// /ws/relay the first bytes must decode to a relay request (firstRequest):
+// for a guest one for the link's device, for an account one for a device
+// of its scope. They are held until they decode and then go on together,
+// as one message; later bytes are not read. send is what goes on to the server when pass is true
 // (false: the bytes wait for more, or the bridge ended); opening says it
 // holds a request that opens a connection.
 func (b *bridge) readTargets(data []byte) (send []byte, pass, opening bool) {
@@ -234,14 +239,17 @@ func (b *bridge) readTargets(data []byte) (send []byte, pass, opening bool) {
 		return nil, false, false
 	}
 	b.relayBuffer = append(b.relayBuffer, data...)
-	msg, err := decodeRendezvous(b.relayBuffer)
-	if err != nil {
+	msg, whole := b.firstRequest()
+	if !whole {
 		return nil, false, false
 	}
-	var allowed bool
-	if b.guest != nil {
-		allowed = msg.RequestRelay != nil && msg.RequestRelay.ID == b.guest.peerID
-	} else if allowed = msg.RequestRelay == nil || b.s.inScope(b.conn.Context(), b.account, msg.RequestRelay.ID); allowed && msg.RequestRelay != nil {
+	allowed := false
+	switch {
+	case msg == nil || msg.RequestRelay == nil:
+	case b.guest != nil:
+		allowed = msg.RequestRelay.ID == b.guest.peerID
+	case b.s.inScope(b.conn.Context(), b.account, msg.RequestRelay.ID):
+		allowed = true
 		b.account.addTarget(msg.RequestRelay.ID)
 	}
 	if !allowed {
@@ -251,6 +259,29 @@ func (b *bridge) readTargets(data []byte) (send []byte, pass, opening bool) {
 	b.relayValidated = true
 	send, b.relayBuffer = b.relayBuffer, nil
 	return send, true, true
+}
+
+// firstRequest reads the held bytes of /ws/relay as the relay will: with
+// ?transport=message they are one message, which the bridge puts into a
+// frame, otherwise a stream whose first frame is the message. whole is
+// false while they need more; msg is nil for a first frame that is no
+// rendezvous message.
+func (b *bridge) firstRequest() (msg *rendezvousMessage, whole bool) {
+	if b.messageTransport {
+		msg, err := decodeRendezvous(b.relayBuffer)
+		return msg, err == nil
+	}
+	frames, err := (&frameDecoder{}).feed(b.relayBuffer)
+	if err != nil {
+		return nil, true
+	}
+	if len(frames) == 0 {
+		return nil, false
+	}
+	if msg, err = decodeRendezvous(frames[0]); err != nil {
+		return nil, true
+	}
+	return msg, true
 }
 
 // targetAllowed reports whether a rendezvous message's request names a
@@ -313,15 +344,11 @@ func (b *bridge) dialAndRead(ctx context.Context) {
 	defer b.wg.Done()
 	tcp, err := b.s.opts.Dial(ctx, "tcp", b.target)
 	if err == nil && b.label == "rendezvous" && b.s.opts.SignalProof != nil {
-		var userID int64
 		var consoleSession string
-		switch {
-		case b.account != nil:
-			userID, consoleSession = b.account.userID, b.account.session
-		case b.guest != nil:
-			userID = b.guest.creatorID()
+		if b.account != nil {
+			consoleSession = b.account.session
 		}
-		if proof := b.s.opts.SignalProof(userID, consoleSession, b.https, b.ip); len(proof) > 0 {
+		if proof := b.s.opts.SignalProof(b.user(), consoleSession, b.https, b.ip); len(proof) > 0 {
 			if _, err = tcp.Write(proof); err != nil {
 				_ = tcp.Close()
 			}
@@ -442,7 +469,8 @@ func (b *bridge) resetIdleLocked() {
 // comes sooner. A link the API server no longer finds good, or one past
 // its end, ends the bridge; a link whose uses are all counted stays good
 // for a guest session whose use the console counted. A check that fails
-// is not taken as a refusal: the link stays until its end.
+// is not taken as a refusal: the link stays until its end. A client
+// feature taken away from the account that made the link ends it too.
 func (b *bridge) revalidate() {
 	if b.isCleaned() {
 		return
@@ -453,6 +481,12 @@ func (b *bridge) revalidate() {
 		logf("WARN: WS proxy [%s]: guest grant revalidation failed: %s", b.label, err.Error())
 	} else if !goapi.Truthy(goapi.Dig(data, "valid")) && !(useLimitReached(data) && b.s.countedGrant(g.token, g.sessionID, g.peerID) != nil) {
 		b.cleanup("guest-grant-invalid", "")
+		return
+	}
+	if lost, err := b.featureLost(b.background); err != nil {
+		logf("WARN: WS proxy [%s]: client features of the link's account: %s", b.label, err.Error())
+	} else if lost {
+		b.cleanup("guest-feature-off", "")
 		return
 	}
 	b.mu.Lock()

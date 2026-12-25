@@ -35,6 +35,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -469,7 +470,8 @@ func matches(filter, value any) bool {
 // failed", "Transfer is completed" for a chunk index 0 after the end,
 // "Chunk too large (max 262144 bytes)", "Chunk goes beyond the size of
 // the transfer (<size> bytes)", the text JavaScript gave for a chunk that
-// is no text, and errors of the file. A refused chunk writes nothing.
+// is no text, and "The server could not save the chunk" with the reason
+// for an error of the file (notSaved). A refused chunk writes nothing.
 func (s *Service) ReceiveChunk(transferID any, chunkIndex any, data any) (*ChunkProgress, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -541,14 +543,14 @@ func (s *Service) receive(id string, t *Transfer, chunkIndex any, data any) (*Ch
 	}
 	file, err := os.OpenFile(t.TempPath, flags, 0o666)
 	if err != nil {
-		return nil, nodeFileError(err, "open", t.TempPath)
+		return nil, s.notSaved(id, err)
 	}
 	_, err = file.Write(chunk)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
-		return nil, nodeFileError(err, "write", t.TempPath)
+		return nil, s.notSaved(id, err)
 	}
 
 	t.BytesTransferred += int64(len(chunk))
@@ -567,6 +569,18 @@ func (s *Service) receive(id string, t *Transfer, chunkIndex any, data any) (*Ch
 		Percent:          percent(t),
 		Status:           t.Status,
 	}, nil
+}
+
+// notSaved is the error of a chunk whose file failed, for the device that
+// sent it: the reason without the server's folder, which only the log
+// names.
+func (s *Service) notSaved(id string, err error) error {
+	s.opts.Logger.Warn(fmt.Sprintf("[FileTransfer] a chunk of transfer %s was not saved: %v", id, err))
+	var errno syscall.Errno
+	if errors.As(err, &errno) {
+		return fmt.Errorf("The server could not save the chunk: %s", errno.Error())
+	}
+	return errors.New("The server could not save the chunk")
 }
 
 // ChunkProgress is the answer to a chunk.

@@ -155,6 +155,9 @@ type Options struct {
 	// for an account without a limit. nil: every account sees every
 	// device.
 	CanAccess func(ctx context.Context, user *session.User, device *goapi.Object) (bool, error)
+	// FeaturesOff returns the client features the account may not use
+	// (access.Service.ClientFeaturesOff); nil turns no feature off.
+	FeaturesOff func(ctx context.Context, userID int64) ([]string, error)
 	// SessionCheck overrides SessionCheck (tests).
 	SessionCheck time.Duration
 }
