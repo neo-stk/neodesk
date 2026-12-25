@@ -55,11 +55,17 @@ type erased struct {
 }
 
 // nameMatcher finds the person's names in free text: whole names only,
-// so "ann" in "annual" stays, in any case.
+// so "ann" in "annual" and in "ann.lee" stays, in any case.
 type nameMatcher struct{ res []*regexp.Regexp }
 
-// namePart is a character that can belong to a username or an address.
-const namePart = `A-Za-z0-9_.@+-`
+// nameChar is a character of a username or an address, and nameJoint one
+// that stands between two of them. At the edge of a name a joint belongs to
+// the sentence ("Asked ann.", "@ann"), unless another name character
+// follows it.
+const (
+	nameChar  = `A-Za-z0-9_`
+	nameJoint = `.@+-`
+)
 
 func newNameMatcher(names ...string) nameMatcher {
 	var m nameMatcher
@@ -71,7 +77,7 @@ func newNameMatcher(names ...string) nameMatcher {
 			continue
 		}
 		seen[key] = true
-		m.res = append(m.res, regexp.MustCompile(`(?i)(^|[^`+namePart+`])`+regexp.QuoteMeta(n)+`($|[^`+namePart+`])`))
+		m.res = append(m.res, regexp.MustCompile(`(?i)(^|[^`+nameChar+nameJoint+`])([`+nameJoint+`]*)`+regexp.QuoteMeta(n)+`([`+nameJoint+`]*)($|[^`+nameChar+nameJoint+`])`))
 	}
 	return m
 }
@@ -82,7 +88,7 @@ func (m nameMatcher) replace(s string) string {
 		// A match takes the character after the name, so a name right
 		// after another one is found by the next round
 		for i := 0; i < 8; i++ {
-			next := re.ReplaceAllString(s, "${1}"+erasedName+"${2}")
+			next := re.ReplaceAllString(s, "${1}${2}"+erasedName+"${3}${4}")
 			if next == s {
 				break
 			}
