@@ -232,7 +232,7 @@ func (h *handlers) assignOrganization(w http.ResponseWriter, r *http.Request) {
 	}
 	rec := &answerStatus{ResponseWriter: w}
 	goapipath.ProxyToGo(h.d.GoAPI, rec, r, http.MethodPost, goapipath.Fixed("/users/"+id+"/organizations"),
-		goapipath.Body(goapipath.RequestBody(r)))
+		goapipath.Body(goapipath.ExactNames(goapipath.RequestBody(r), "org_id")))
 	if rec.status < 200 || rec.status >= 300 {
 		return
 	}

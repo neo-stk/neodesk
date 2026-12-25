@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
@@ -58,6 +59,9 @@ func (h *handlers) needsFeature(feature string) kit.Middleware {
 	}
 }
 
+// checkedMembers are the body members the routes below look at.
+var checkedMembers = []string{"action", "view_only"}
+
 // wakeActions are the power actions that only wake a device; the API
 // server reads the action trimmed and in any letter case.
 var wakeActions = []string{"wake", "wakeup", "on"}
@@ -89,7 +93,7 @@ func (h *handlers) share(w http.ResponseWriter, r *http.Request) {
 	if slices.Contains(h.featuresOff(r), "remote_control") {
 		if value, err := goapi.Parse(middleware.BodyValue(r).Raw()); err == nil {
 			if object, ok := value.(*goapi.Object); ok && object != nil {
-				body = goapi.Body(object.Set("view_only", true))
+				body = goapi.Body(goapipath.ExactNames(object.Set("view_only", true), checkedMembers...))
 			}
 		}
 	}
