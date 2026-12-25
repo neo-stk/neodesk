@@ -11,7 +11,8 @@
  * - the server's own files the pages load by address (the boot script,
  *   branding.css, flags, OS icons, avatars), at their paths
  *
- * and tidies the recording on the way: the test accounts go, devices get
+ * and tidies the recording on the way: the demo runs this tree's version and
+ * finds no newer one, the test accounts go, devices get
  * addresses that look like a real network, the test instance's name, Docker
  * addresses and the sample company's servers become the demo's (hosts.ts), and
  * the boot script starts no requests of its own (the demo's responder isn't
@@ -60,9 +61,43 @@ const LOOPBACK = /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/;
 /** The test instance's console address: the demo's on the console's default port, plain HTTP as recorded */
 const TEST_CONSOLE = new RegExp(String.raw`https?://(?:${TEST_HOST.source}):5000`, 'g');
 
+/** The version of this tree, which the demo shows instead of the recorded one */
+const VERSION = fs.readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim();
+const bodyOf = (key: string) => (isObj(answers[key]?.body) ? answers[key].body : {});
+const RECORDED = bodyOf('/api/auth/login-page').app_version;
+if (typeof RECORDED !== 'string' || !RECORDED)
+	throw new Error('the recording does not say its version (app_version of /api/auth/login-page)');
+
+/** Update pages: the newest release is the version that runs */
+function upToDate(body: unknown): unknown {
+	const d = isObj(body) && isObj(body.data) ? body.data : null;
+	if (!d) return body;
+	const data: Obj = { ...d };
+	if ('latest_version' in d)
+		Object.assign(data, {
+			latest_version: VERSION,
+			release_tag: `v${VERSION}`,
+			latest_message: `NeoDesk ${VERSION}`,
+			compare_error: null
+		});
+	if ('issues' in d) data.issues = [];
+	if (isObj(d.release)) data.release = { ...d.release, tag: `v${VERSION}`, version: VERSION };
+	return { ...(body as Obj), data };
+}
+
+/** Answers of pages newer than the recording, as a server without anything waiting gives them */
+const LATER: Record<string, unknown> = {
+	'/api/onboard/service-keys': { success: true, keys: [] },
+	'/api/settings/updates/appliance': {
+		success: true,
+		data: { appliance: false, docker_helper: false, version: VERSION }
+	}
+};
+
 /** A text with the test instance's name, Docker addresses and the sample company's servers made the demo's */
 function presentable(s: string): string {
 	return s
+		.replaceAll(RECORDED as string, VERSION)
 		.replace(TEST_CONSOLE, `http://${DEMO_HOST}:3375`)
 		.replace(TEST_HOST, DEMO_HOST)
 		.replace(SAMPLE_HOST, DEMO_HOST)
@@ -132,7 +167,7 @@ for (const [key, a] of Object.entries(answers)) {
 		continue;
 	}
 	if (p.startsWith('/api/') && /json/.test(a.type)) {
-		data[key] = { ...a, body: tidy(a.body) };
+		data[key] = { ...a, body: tidy(p.startsWith('/api/settings/updates/') ? upToDate(a.body) : a.body) };
 		continue;
 	}
 	// Files the pages load by address (<img src>, <link href>); API files stay in the data too
@@ -148,6 +183,9 @@ for (const [key, a] of Object.entries(answers)) {
 			data[key] = { ...a, body: typeof file === 'string' ? file : { base64: file.toString('base64') } };
 	}
 }
+
+for (const [key, body] of Object.entries(LATER))
+	data[key] ??= { status: 200, type: 'application/json', body };
 
 write('demo/data.json', JSON.stringify({ capturedAt, answers: data }));
 console.log(`demo: ${Object.keys(data).length} answers, ${strings} languages, ${files} files in ${OUT}`);
