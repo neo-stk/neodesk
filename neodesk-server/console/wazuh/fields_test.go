@@ -41,6 +41,7 @@ func choiceText(v any) string {
 // devices without code of its own.
 func TestKeptFieldsAreWrittenByTheSyncAndRefusedToPeople(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		storetest.OneConnection(t, db)
 		fl, df := fieldFleet(t, db)
 		fl.device("100000001", "pc-01", "", "acme")
 		fl.device("100000002", "pc-02", "", "acme")
@@ -240,7 +241,7 @@ func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 		}
 		fl.exec(`DELETE FROM org_devices WHERE org_id = 'acme'`)
 		fl.exec(`DELETE FROM organizations WHERE id = 'acme'`)
-		if !fl.s.Keeps(context.Background(), keeperOf(other.ID)) || fl.s.Keeps(ctx, keeperOf(acme.ID)) {
+		if !fl.s.Keeps(context.Background(), db, keeperOf(other.ID)) || fl.s.Keeps(ctx, db, keeperOf(acme.ID)) {
 			t.Error("an orphaned connection still keeps its fields")
 		}
 		// The minute's look at organizations releases them at once: values

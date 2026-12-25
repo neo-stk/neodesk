@@ -72,11 +72,11 @@ func (s *Service) managerVersion(ctx context.Context, c *Connection) int64 {
 	return n
 }
 
+// managerAgentOf is the ID of the manager's own agent, which depends only
+// on the version the last test found. It reads nothing from the database:
+// links are written in transactions that ask for it.
 func (s *Service) managerAgentOf(c *Connection) string {
-	if cl, err := s.clientFor(c); err == nil {
-		return cl.ManagerAgent()
-	}
-	return newestClient().ManagerAgent()
+	return clientForVersion(storedVersion(c)).ManagerAgent()
 }
 
 func (s *Service) viewOf(a *AgentRow, managerNum int64, managerID, deviceName string) AgentView {

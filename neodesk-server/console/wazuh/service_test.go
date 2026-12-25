@@ -500,3 +500,21 @@ func TestAFailedMembershipReadReachesNothing(t *testing.T) {
 		}
 	})
 }
+
+// TestTheManagersOwnAgentIsKnownInATransaction: a link of an
+// organization's connection asks for the manager's own agent within its
+// transaction, which needs no second connection for it.
+func TestTheManagersOwnAgentIsKnownInATransaction(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		storetest.OneConnection(t, db)
+		s := testService(t, db)
+		if err := db.InTx(t.Context(), func(*store.Tx) error {
+			if id := s.managerAgentOf(&Connection{Scope: ScopeOrganization, OrgID: "acme", Version: "4.14.11"}); id != "000" {
+				t.Errorf("the manager's own agent is %q", id)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

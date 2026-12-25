@@ -1106,11 +1106,16 @@ var errOrgGone = &InvalidError{Field: "org_id", Message: "The organization of th
 // missing for its connections: the connection then stops working, which
 // can't lose anything; deleting waits for a day of it.
 func (s *Service) orgMissing(ctx context.Context, c *Connection) bool {
+	return orgMissing(ctx, s.o.DB, c)
+}
+
+// orgMissing is Service.orgMissing with q, the database or a transaction.
+func orgMissing(ctx context.Context, q store.Querier, c *Connection) bool {
 	if c.Scope != ScopeOrganization {
 		return false
 	}
 	var one int
-	return s.o.DB.QueryRow(ctx, `SELECT 1 FROM organizations WHERE id = ?`, c.OrgID).Scan(&one) != nil
+	return q.QueryRow(ctx, `SELECT 1 FROM organizations WHERE id = ?`, c.OrgID).Scan(&one) != nil
 }
 
 // PruneOrganizations looks at the connections of organizations: one whose
