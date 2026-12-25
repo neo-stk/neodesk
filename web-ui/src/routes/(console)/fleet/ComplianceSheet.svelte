@@ -2,7 +2,7 @@
   A device's last compliance scan in a wide details sheet: each check
   (passed or failed, with what the device said about it), then the
   installed software the device reported. A device without a scan says
-  so.
+  so, with the software below it when it has reported some.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -79,6 +79,19 @@
 {#snippet nameCell(s: Software)}{s.name}{/snippet}
 {#snippet versionCell(s: Software)}<span class="mono">{s.version || '–'}</span>{/snippet}
 {#snippet publisherCell(s: Software)}{s.publisher || '–'}{/snippet}
+{#snippet softwareList()}
+	<p class="muted" aria-live="polite">
+		<CountLine text={t('fleet.count_software')} values={{ count: software.length }} />
+	</p>
+	<Table
+		rows={software}
+		columns={softwareColumns}
+		key={softwareKey}
+		label={t('fleet.software_title')}
+		labelVisible
+		emptyText={t('fleet.no_software')}
+	/>
+{/snippet}
 
 <Sheet {title} wide {onclose}>
 	{#if failed}
@@ -86,7 +99,10 @@
 	{:else if details === null}
 		<States kind="loading" message={t('fleet.loading_details')} />
 	{:else if !details.last_scan}
-		<p class="muted">{t('fleet.no_scan_yet')}</p>
+		<div class="details">
+			<p class="muted">{t('fleet.no_scan_yet')}</p>
+			{#if software.length}{@render softwareList()}{/if}
+		</div>
 	{:else}
 		<div class="details">
 			<p class="muted">{t('fleet.col_last_scan')}: <Time value={details.last_scan} /></p>
@@ -98,17 +114,7 @@
 				labelVisible
 				emptyText={t('fleet.no_checks')}
 			/>
-			<p class="muted" aria-live="polite">
-				<CountLine text={t('fleet.count_software')} values={{ count: software.length }} />
-			</p>
-			<Table
-				rows={software}
-				columns={softwareColumns}
-				key={softwareKey}
-				label={t('fleet.software_title')}
-				labelVisible
-				emptyText={t('fleet.no_software')}
-			/>
+			{@render softwareList()}
 		</div>
 	{/if}
 	{#snippet footer()}

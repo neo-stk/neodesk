@@ -1166,3 +1166,50 @@ func TestFleetScanReachesANewOrganizationDeviceAtTheNextRound(t *testing.T) {
 		t.Errorf("org-b compliance: %d %s, want both devices pending", status, body)
 	}
 }
+
+// A device's software list is no scan: the score, the last scan and a scan
+// that is still open stay as they are, and the next round still scans a
+// device that only reported its software.
+func TestFleetSoftwareReportIsNoScan(t *testing.T) {
+	srv, database := fleetServer(t)
+	report := func(name string) {
+		t.Helper()
+		if status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/software", `{"device_id":"PEERAAA1","software":[{"name":"`+name+`"}]}`); status != http.StatusOK {
+			t.Fatalf("report: %d %s", status, body)
+		}
+	}
+	read := func() map[string]any {
+		t.Helper()
+		_, body := asConsole(t, srv, http.MethodGet, "/api/fleet/compliance/PEERAAA1", "")
+		return decode(t, body)
+	}
+	program := func(one map[string]any) any {
+		list := one["software"].([]any)
+		if len(list) != 1 {
+			return list
+		}
+		return list[0].(map[string]any)["name"]
+	}
+	report("7-Zip")
+	if one := read(); one["score"] != nil || one["last_scan"] != "" || program(one) != "7-Zip" {
+		t.Errorf("never scanned: %v", one)
+	}
+	if n := srv.scheduleFleetScans(time.Now(), true); n != 3 {
+		t.Errorf("the round for new devices queued %d scans, want 3", n)
+	}
+	report("Git")
+	cmd := commandsNamed(t, database, "PEERAAA1", fleetComplianceCommand)
+	if len(cmd) != 1 {
+		t.Fatalf("%d scans", len(cmd))
+	}
+	deviceAnswers(t, srv, "PEERAAA1", map[string]any{"id": cmd[0].ID, "status": "ok", "result": map[string]any{
+		"software": []map[string]any{{"name": "Vim"}}, "checks": []map[string]any{{"key": "firewall", "ok": true}, {"key": "antivirus", "ok": false}}}})
+	scanned := read()
+	if scanned["score"] != 50.0 || program(scanned) != "Vim" {
+		t.Errorf("the answer of the open scan: %v", scanned)
+	}
+	report("Nano")
+	if one := read(); one["score"] != 50.0 || one["last_scan"] != scanned["last_scan"] || len(one["checks"].([]any)) != 2 || program(one) != "Nano" {
+		t.Errorf("after a later report: %v", one)
+	}
+}
