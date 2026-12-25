@@ -1357,7 +1357,13 @@
     "action_security_detections_changed": "Zmieniono progi nietypowej aktywności",
     "action_device_service_key_approved": "Usługa w tle zatwierdzona",
     "action_device_service_key_refused": "Usługa w tle odrzucona",
-    "action_device_service_key_withdrawn": "Cofnięto zatwierdzenie usługi w tle"
+    "action_device_service_key_withdrawn": "Cofnięto zatwierdzenie usługi w tle",
+    "field_signed_in": "zalogowany",
+    "value_nobody": "nikt",
+    "value_signed_out_off": "terminal i pliki bez zalogowanej osoby są wyłączone przez zasady",
+    "value_no_approved_key": "klucz usługi w tle na Macu nie jest zatwierdzony",
+    "value_proof_invalid": "dowód Maca jest nieprawidłowy",
+    "value_root_not_allowed": "Mac nie pozwala na powłokę jako root"
   },
   "auditforward": {
     "action_failed": "Nie udało się: {reason}",
@@ -5467,7 +5473,14 @@
     "terminal_exited": "Powłoka zakończyła działanie (kod wyjścia {code}).",
     "terminal_label": "Powłoka na {name}",
     "terminal_not_opened": "Urządzenie nie otworzyło terminala.",
-    "add_update_text": "NeoDesk Headless nie aktualizuje się sam. Aby go zaktualizować, zainstaluj nowszy pakiet w ten sam sposób. Serwer zachowuje swój identyfikator i pozostaje dołączony."
+    "add_update_text": "NeoDesk Headless nie aktualizuje się sam. Aby go zaktualizować, zainstaluj nowszy pakiet w ten sam sposób. Serwer zachowuje swój identyfikator i pozostaje dołączony.",
+    "mac_signed_out": "Także gdy nikt nie jest zalogowany",
+    "mac_effect": "Gdy nikt nie jest zalogowany, sesje terminala i plików na {device} działają z uprawnieniami tego konta.",
+    "mac_named": "Podane na Macu: {user}. Używane, gdy pole jest puste.",
+    "mac_named_none": "Na Macu nie podano konta.",
+    "mac_root_not_allowed": "Ten Mac nie uruchamia powłoki jako root. Zainstaluj ponownie jego usługę z --allow-root-shell, aby na to pozwolić.",
+    "mac_off": "Wyłączone, dopóki każda organizacja tego Maca nie włączy terminala i plików, gdy nikt nie jest zalogowany.",
+    "mac_blocked": "Wyłączone, ponieważ te organizacje Maca tego nie włączyły: {orgs}"
   },
   "help": {
     "panel": {
@@ -7742,7 +7755,9 @@
     "ip_blocklist": "Zablokowane zakresy IP",
     "help_blocked_ranges": "Z tych adresów ani zakresów nikt się nie połączy, nawet jeśli są dozwolone powyżej.",
     "add_blocked_range": "Zablokuj zakres IP",
-    "blocked_range_n": "Zablokowany zakres IP {n}"
+    "blocked_range_n": "Zablokowany zakres IP {n}",
+    "allow_shell_signed_out": "Terminal i pliki, gdy nikt nie jest zalogowany na Macu",
+    "help_allow_shell_signed_out": "Włączone: konta, które mogą otworzyć powłokę, otwierają terminal i wysyłają pliki na zarządzanych Macach, na których nikt nie jest zalogowany, z uprawnieniami użytkownika powłoki tego Maca. Sesja kończy się, gdy ktoś się zaloguje; to, co uruchomiono przez sudo, może działać dalej. Sesja w tle po przełączeniu użytkownika liczy się jako zalogowana. Brak ustawienia pozostawia to wyłączone."
   },
   "portal": {
     "description": "Zainstaluj tę małą aplikację na swoim komputerze, aby twój zespół wsparcia mógł pomóc ci zdalnie.",

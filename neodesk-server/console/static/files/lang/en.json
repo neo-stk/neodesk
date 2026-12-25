@@ -1341,7 +1341,13 @@
         "action_security_detections_changed": "Thresholds for unusual activity changed",
         "action_device_service_key_approved": "Background service approved",
         "action_device_service_key_refused": "Background service refused",
-        "action_device_service_key_withdrawn": "Approval of background service taken back"
+        "action_device_service_key_withdrawn": "Approval of background service taken back",
+        "field_signed_in": "signed in",
+        "value_nobody": "nobody",
+        "value_signed_out_off": "terminal and files while nobody is signed in are off by policy",
+        "value_no_approved_key": "the key of the Mac's background service isn't approved",
+        "value_proof_invalid": "the Mac's proof doesn't hold",
+        "value_root_not_allowed": "the Mac allows no shell as root"
     },
     "auditforward": {
         "action_failed": "That didn't work: {reason}",
@@ -5421,7 +5427,14 @@
         "terminal_exited": "The shell ended (exit code {code}).",
         "terminal_label": "Shell on {name}",
         "terminal_not_opened": "The device did not open a terminal.",
-        "add_update_text": "NeoDesk Headless doesn't update itself. To update it, install the newer package the same way. The server keeps its ID and stays joined."
+        "add_update_text": "NeoDesk Headless doesn't update itself. To update it, install the newer package the same way. The server keeps its ID and stays joined.",
+        "mac_signed_out": "Also while nobody is signed in",
+        "mac_effect": "While nobody is signed in, terminal and file sessions on {device} run with the rights of this account.",
+        "mac_named": "Named on the Mac: {user}. Used when this is empty.",
+        "mac_named_none": "No account is named on the Mac.",
+        "mac_root_not_allowed": "This Mac doesn't run a shell as root. Install its service again with --allow-root-shell to allow it.",
+        "mac_off": "Off until every organization of this Mac switches on terminal and files while nobody is signed in.",
+        "mac_blocked": "Off, because these organizations of this Mac haven't switched it on: {orgs}"
     },
     "help": {
         "panel": {
@@ -7668,7 +7681,9 @@
         "ip_blocklist": "Blocked IP ranges",
         "help_blocked_ranges": "Nobody connects from these addresses or ranges, also when they are allowed above.",
         "add_blocked_range": "Block an IP range",
-        "blocked_range_n": "Blocked IP range {n}"
+        "blocked_range_n": "Blocked IP range {n}",
+        "allow_shell_signed_out": "Terminal and files while nobody is signed in to a Mac",
+        "help_allow_shell_signed_out": "On: accounts that may open a shell open a terminal and send files on managed Macs where nobody is signed in, with the rights of the Mac's shell user. The session ends when somebody signs in; what was started with sudo can go on. A session in the background after switching users counts as signed in. Not set keeps it off."
     },
     "portal": {
         "description": "Install this small app on your computer so your support team can help you remotely.",

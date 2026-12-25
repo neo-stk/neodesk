@@ -1355,7 +1355,13 @@
     "action_security_detections_changed": "Pragurile pentru activitate neobișnuită au fost modificate",
     "action_device_service_key_approved": "Serviciu în fundal aprobat",
     "action_device_service_key_refused": "Serviciu în fundal respins",
-    "action_device_service_key_withdrawn": "Aprobarea serviciului în fundal retrasă"
+    "action_device_service_key_withdrawn": "Aprobarea serviciului în fundal retrasă",
+    "field_signed_in": "autentificat",
+    "value_nobody": "nimeni",
+    "value_signed_out_off": "terminalul și fișierele fără cineva autentificat sunt dezactivate prin politică",
+    "value_no_approved_key": "cheia serviciului din fundal al Mac-ului nu este aprobată",
+    "value_proof_invalid": "dovada Mac-ului nu este validă",
+    "value_root_not_allowed": "Mac-ul nu permite un shell ca root"
   },
   "auditforward": {
     "action_failed": "Nu a funcționat: {reason}",
@@ -5450,7 +5456,14 @@
     "terminal_exited": "Shell-ul s-a încheiat (cod de ieșire {code}).",
     "terminal_label": "Shell pe {name}",
     "terminal_not_opened": "Dispozitivul nu a deschis un terminal.",
-    "add_update_text": "NeoDesk Headless nu se actualizează singur. Pentru actualizare, instalați pachetul mai nou în același mod. Serverul își păstrează ID-ul și rămâne asociat."
+    "add_update_text": "NeoDesk Headless nu se actualizează singur. Pentru actualizare, instalați pachetul mai nou în același mod. Serverul își păstrează ID-ul și rămâne asociat.",
+    "mac_signed_out": "Și cât timp nimeni nu este autentificat",
+    "mac_effect": "Cât timp nimeni nu este autentificat, sesiunile de terminal și fișiere pe {device} rulează cu drepturile acestui cont.",
+    "mac_named": "Numit pe Mac: {user}. Se folosește când câmpul este gol.",
+    "mac_named_none": "Pe Mac nu este numit niciun cont.",
+    "mac_root_not_allowed": "Acest Mac nu rulează un shell ca root. Instalați-i din nou serviciul cu --allow-root-shell pentru a permite.",
+    "mac_off": "Dezactivat până când fiecare organizație a acestui Mac activează terminalul și fișierele cât timp nimeni nu este autentificat.",
+    "mac_blocked": "Dezactivat, deoarece aceste organizații ale Mac-ului nu l-au activat: {orgs}"
   },
   "help": {
     "panel": {
@@ -7711,7 +7724,9 @@
     "ip_blocklist": "Intervale IP blocate",
     "help_blocked_ranges": "Nimeni nu se conectează de la aceste adrese sau intervale, chiar dacă sunt permise mai sus.",
     "add_blocked_range": "Blochează un interval IP",
-    "blocked_range_n": "Interval IP blocat {n}"
+    "blocked_range_n": "Interval IP blocat {n}",
+    "allow_shell_signed_out": "Terminal și fișiere cât timp nimeni nu este autentificat pe un Mac",
+    "help_allow_shell_signed_out": "Activat: conturile care pot deschide un shell deschid un terminal și trimit fișiere pe Mac-urile administrate unde nu este nimeni autentificat, cu drepturile utilizatorului de shell al Mac-ului. Sesiunea se încheie când se autentifică cineva; ce a fost pornit cu sudo poate continua. O sesiune în fundal după schimbarea utilizatorului contează ca autentificată. Nesetat îl lasă dezactivat."
   },
   "portal": {
     "description": "Instalați această aplicație mică pe computerul dvs., ca echipa de asistență să vă poată ajuta de la distanță.",

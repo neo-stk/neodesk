@@ -24,6 +24,10 @@ import (
 // client features, the organization's shell settings and its and the
 // device's allowed operators. Session approval and the schedule don't
 // apply: they are about a person at the computer.
+//
+// A managed Mac asks the same way while nobody is signed in (#1283), when
+// its organizations switched that on and its background service proves that
+// the app is at the login window (api/shell_signed_out.go).
 
 // shellAnswer is POST /api/nd/shell/caller when the server vouches for
 // the caller.
@@ -59,6 +63,11 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 		Session string `json:"session"`
 		Secret  string `json:"secret"`
 		Kind    string `json:"kind"`
+		// SignedOut: the app asks at a Mac's login window (#1283), the
+		// second time with the challenge and the service's signature
+		SignedOut bool   `json:"signed_out"`
+		Challenge string `json:"challenge"`
+		Proof     string `json:"proof"`
 	}
 	if err := kit.Bind(r, &body); err != nil {
 		appFail(w, r, http.StatusBadRequest, "invalid_body", "")
@@ -78,10 +87,26 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	pair, refused, account, err := h.sessions.UnattendedCaller(ctx, device, relaySession, strings.TrimSpace(body.Secret))
+	var (
+		pair               *onboard.UnattendedPair
+		refused, challenge string
+		account            int64
+		err                error
+	)
+	if secret := strings.TrimSpace(body.Secret); body.SignedOut {
+		pair, refused, challenge, account, err = h.sessions.SignedOutCaller(ctx, device, relaySession, secret,
+			onboard.SignedOut{Kind: body.Kind, Challenge: body.Challenge, Proof: body.Proof})
+	} else {
+		pair, refused, account, err = h.sessions.UnattendedCaller(ctx, device, relaySession, secret)
+	}
 	if err != nil {
 		h.log.Error("Shell caller:", err)
 		appFail(w, r, http.StatusInternalServerError, "server_error", "")
+		return
+	}
+	if refused == onboard.ErrProofRequired {
+		// Nothing is decided yet, and the session isn't claimed
+		kit.JSON(w, r, http.StatusConflict, map[string]string{"error": refused, "challenge": challenge})
 		return
 	}
 	who := func(username string) string {
@@ -129,11 +154,14 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 	}
 	shell := pair.Shell
 	switch {
-	case !shell.Headless:
+	case !shell.Headless && !shell.SignedOut:
 		refuse("not_headless", account, acct.Username)
 		return
 	case shell.Login == "device_password":
 		refuse("password_login", account, acct.Username)
+		return
+	case shell.SignedOut && !shell.SignedOutAllowed:
+		refuse("signed_out_off", account, acct.Username)
 		return
 	case body.Kind == "terminal" && !shell.Allowed:
 		refuse("shell_off", account, acct.Username)
@@ -187,12 +215,19 @@ func (h *handlers) shellCaller(w http.ResponseWriter, r *http.Request) {
 		refuse("no_shell_user", account, acct.Username)
 		return
 	}
+	if shell.SignedOut && runAs == "root" && !shell.RootAllowed {
+		refuse("root_not_allowed", account, acct.Username)
+		return
+	}
 	if h.d.Audit == nil {
 		appFail(w, r, http.StatusInternalServerError, "audit_failed", "")
 		return
 	}
 	now := h.now()
 	fields := []string{"helper=" + who(acct.Username), "via=" + pair.Via, "run_as=" + runAs}
+	if shell.SignedOut {
+		fields = append(fields, "signed_in=no_one")
+	}
 	details := shellDetails(body.Kind, device, "started", append(fields, "relay_session="+relaySession)...)
 	if err := h.d.Audit.ForDevice(device).WriteAbout(ctx, account, account, shellAction(body.Kind, "started"), details, kit.ClientIP(r)); err != nil {
 		h.log.Error("Shell caller audit:", err)

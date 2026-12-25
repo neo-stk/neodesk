@@ -13,6 +13,7 @@
 	import { APP_NAMES } from '#lib/util/app-links.ts';
 	import { ICONS } from '#lib/util/icons.ts';
 	import * as actions from '../actions.svelte.ts';
+	import { opensSignedOutShell } from '../model.ts';
 	import { identityOf, panelActions, type ActionId, type PanelDevice } from '../panel-logic.ts';
 	import PanelSection from './PanelSection.svelte';
 	import ResponseSection from './ResponseSection.svelte';
@@ -37,6 +38,7 @@
 	}
 
 	const d = $derived(device);
+	const signedOutShell = $derived(opensSignedOutShell(device));
 	const defs = $derived<Record<ActionId, Def>>({
 		'run-task': {
 			label: t('fleet.create_task'),
@@ -157,13 +159,17 @@
 		},
 		'shell-terminal': {
 			label: tf('headless.terminal', 'Terminal'),
-			desc: tf('headless.terminal_desc', 'A shell on this server, as the account it names'),
+			desc: signedOutShell
+				? tf('headless.mac_signed_out', 'Also while nobody is signed in')
+				: tf('headless.terminal_desc', 'A shell on this server, as the account it names'),
 			icon: ICONS.terminal,
 			go: () => actions.openTerminal(d)
 		},
 		'shell-files': {
 			label: tf('headless.files', 'Files'),
-			desc: tf('headless.files_desc', 'The files of this server, with the rights of its shell account'),
+			desc: signedOutShell
+				? tf('headless.mac_signed_out', 'Also while nobody is signed in')
+				: tf('headless.files_desc', 'The files of this server, with the rights of its shell account'),
 			icon: ICONS.files,
 			go: () => actions.openTerminal(d, { files: true })
 		},

@@ -558,13 +558,23 @@ Another `kind` is `400 {"error":"invalid_body"}`. The checks, in order:
 | Check | Refusal `reason` |
 |---|---|
 | HTTPS, the live relay session to the token's device, the caller secret, the first 60 seconds, one claim (shared with the unattended and quick support checks), an account on the ticket | as for the unattended check |
-| The device's last signed heartbeat names the service-only package | `not_headless` |
+| The device's last signed heartbeat names the service-only package, or a managed Mac proved that it asks at the login window (below) | `not_headless` |
 | The organization's `security.shell_login` is not `device_password` (then the device asks its password) | `password_login` |
+| A managed Mac: each of its organizations has `security.allow_shell_signed_out` | `signed_out_off` |
 | terminal: `security.allow_shell` is not false; files: `features.allow_file_transfer` is not false | `shell_off`, `files_off` |
 | The account exists, is not disabled, has Open a shell on devices (both kinds: files act with the shell account's rights) and sees the device | `no_permission` |
 | The account's client features leave terminal (terminal) or file transfer (files) on | `feature_off` |
 | The account is in the organization's and the device's allowed operators, where those have names | `operator_not_allowed` |
 | The device has a shell user (the console's, else the one it was joined with) | `no_shell_user` |
+| A managed Mac: the shell user is not root, or the Mac allows root | `root_not_allowed` |
+
+A managed Mac at its login window sends `"signed_out": true` and asks
+twice. The first question gets `409 {"error":"proof_required",
+"challenge":"..."}` and claims nothing; the second one brings `challenge`
+and `proof`, the signature of the Mac's background service
+(docs/root-channel.md, "While nobody is signed in"). Without an approved
+key of that service the reason is `no_approved_key`, for a wrong or late
+proof `proof_invalid`; both leave the session unclaimed.
 
 Session approval and the schedule don't apply: they are about a person
 at the computer. Vouched:

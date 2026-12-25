@@ -138,7 +138,11 @@ var policySettings = map[string]map[string]policyRule{
 		// the device password instead of the server's vouch. Unset:
 		// allowed, with the vouch
 		"allow_shell": policySwitch,
-		"shell_login": policyChoice("account", "device_password"),
+		// Managed Macs (#1283): allow_shell_signed_out true opens
+		// terminal and file sessions there while nobody is signed in.
+		// Unset: off
+		"allow_shell_signed_out": policySwitch,
+		"shell_login":            policyChoice("account", "device_password"),
 	},
 	"network": {
 		"block_direct_p2p":      policySwitch,

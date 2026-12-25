@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "Limites de atividade incomum alterados",
     "action_device_service_key_approved": "Serviço em segundo plano aprovado",
     "action_device_service_key_refused": "Serviço em segundo plano rejeitado",
-    "action_device_service_key_withdrawn": "Aprovação do serviço em segundo plano retirada"
+    "action_device_service_key_withdrawn": "Aprovação do serviço em segundo plano retirada",
+    "field_signed_in": "conectado",
+    "value_nobody": "ninguém",
+    "value_signed_out_off": "terminal e arquivos sem ninguém conectado estão desligados pela política",
+    "value_no_approved_key": "a chave do serviço em segundo plano do Mac não está aprovada",
+    "value_proof_invalid": "a prova do Mac não é válida",
+    "value_root_not_allowed": "o Mac não permite um shell como root"
   },
   "auditforward": {
     "action_failed": "Não funcionou: {reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "O shell terminou (código de saída {code}).",
     "terminal_label": "Shell em {name}",
     "terminal_not_opened": "O dispositivo não abriu um terminal.",
-    "add_update_text": "O NeoDesk Headless não se atualiza sozinho. Para atualizá-lo, instale o pacote mais novo da mesma forma. O servidor mantém seu ID e continua vinculado."
+    "add_update_text": "O NeoDesk Headless não se atualiza sozinho. Para atualizá-lo, instale o pacote mais novo da mesma forma. O servidor mantém seu ID e continua vinculado.",
+    "mac_signed_out": "Também enquanto ninguém está conectado",
+    "mac_effect": "Enquanto ninguém está conectado, as sessões de terminal e arquivos em {device} rodam com os direitos desta conta.",
+    "mac_named": "Indicado no Mac: {user}. Usado quando este campo está vazio.",
+    "mac_named_none": "Nenhuma conta está indicada no Mac.",
+    "mac_root_not_allowed": "Este Mac não executa um shell como root. Instale o serviço de novo com --allow-root-shell para permitir.",
+    "mac_off": "Desligado até que todas as organizações deste Mac liguem terminal e arquivos enquanto ninguém está conectado.",
+    "mac_blocked": "Desligado porque estas organizações do Mac não o ligaram: {orgs}"
   },
   "help": {
     "panel": {
@@ -7668,7 +7681,9 @@
     "ip_blocklist": "Intervalos de IP bloqueados",
     "help_blocked_ranges": "Ninguém se conecta a partir destes endereços ou intervalos, mesmo que sejam permitidos acima.",
     "add_blocked_range": "Bloquear um intervalo de IP",
-    "blocked_range_n": "Intervalo de IP bloqueado {n}"
+    "blocked_range_n": "Intervalo de IP bloqueado {n}",
+    "allow_shell_signed_out": "Terminal e arquivos enquanto ninguém está conectado a um Mac",
+    "help_allow_shell_signed_out": "Ligado: contas que podem abrir um shell abrem um terminal e enviam arquivos em Macs gerenciados onde ninguém está conectado, com os direitos do usuário do shell do Mac. A sessão termina quando alguém entra; o que foi iniciado com sudo pode continuar. Uma sessão em segundo plano após a troca de usuário conta como conectada. Não definido mantém desligado."
   },
   "portal": {
     "description": "Instale esta pequena aplicação no seu computador para que a sua equipa de suporte o possa ajudar à distância.",

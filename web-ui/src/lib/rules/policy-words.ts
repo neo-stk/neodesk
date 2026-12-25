@@ -29,6 +29,7 @@ export const FIELD_LABEL: Readonly<Record<string, string>> = {
 	'security.allowed_operators': 'policies.allowed_operators',
 	'security.allow_uninstall': 'policies.allow_uninstall',
 	'security.allow_shell': 'policies.allow_shell',
+	'security.allow_shell_signed_out': 'policies.allow_shell_signed_out',
 	'security.shell_login': 'policies.shell_login',
 	'network.block_direct_p2p': 'policies.block_direct_p2p',
 	'network.allowed_relay_servers': 'policies.allowed_relays',

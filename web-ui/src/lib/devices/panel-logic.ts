@@ -9,7 +9,14 @@
 import type { DeviceDetail } from '#lib/api/devices.ts';
 import type { AvailabilityEvent } from '#lib/api/device-agent.ts';
 import { dayKey, dayStart, parseDate, shiftDay } from '#lib/i18n/format.ts';
-import { OFFER_ACCESS_POLICY, deviceState, isHeadless, isMesh, type DeviceLike } from './model.ts';
+import {
+	OFFER_ACCESS_POLICY,
+	deviceState,
+	isHeadless,
+	isMesh,
+	opensSignedOutShell,
+	type DeviceLike
+} from './model.ts';
 
 type Can = (permission: string) => boolean;
 type Obj = Record<string, unknown>;
@@ -247,6 +254,10 @@ export function panelActions(d: PanelDevice, can: Can): PanelActions {
 	} else {
 		if (connect) out.connect.push('connect-web', 'connect-desktop', 'connect-rustdesk', 'cdap-viewer');
 		if (can('guest.create')) out.connect.push('guest-access');
+		if (opensSignedOutShell(d) && can('device.shell')) {
+			out.connect.push('shell-terminal', 'shell-files');
+			if (can('device.edit')) out.manage.push('shell-user');
+		}
 	}
 
 	if (isCompanion(identityOf(d))) {

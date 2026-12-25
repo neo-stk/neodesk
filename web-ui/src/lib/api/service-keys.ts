@@ -21,7 +21,18 @@ const Key = {
 };
 
 export const DeviceServiceKey = v.object({
-	approved: v.optional(v.nullable(v.object({ ...Key, approved_at: Str, approved_by: Str })), null),
+	approved: v.optional(
+		v.nullable(
+			v.object({
+				...Key,
+				approved_at: Str,
+				approved_by: Str,
+				/** The service opens terminal and file sessions while nobody is signed in */
+				signed_out_shell: v.optional(v.boolean(), false)
+			})
+		),
+		null
+	),
 	request: v.optional(
 		v.nullable(
 			v.object({

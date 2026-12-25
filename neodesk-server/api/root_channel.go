@@ -44,6 +44,9 @@ type rootChannelRequest struct {
 	// means the service didn't report it; it is taken only from an
 	// approved service.
 	AppMissing *bool `json:"app_missing"`
+	// Shell is the Mac's own word on terminal and file sessions while
+	// nobody is signed in (shell_signed_out.go)
+	Shell *rootShell `json:"shell"`
 }
 
 // isRootEnvelope reports whether an envelope names the root channel. It
@@ -170,6 +173,9 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 	s.noteResponseReport(deviceID, body.ResponseReport)
 	if body.AppMissing != nil {
 		s.reportAppMissing(deviceID, *body.AppMissing)
+	}
+	if err := s.noteRootShell(deviceID, body.Shell); err != nil {
+		log.Printf("[shell] word of %s on its shell: %v", deviceID, err)
 	}
 
 	// What is made for the device's own key goes to its approved service

@@ -108,7 +108,7 @@ func TestPolicyFieldsAreTheCheckedSettings(t *testing.T) {
 	want := []PolicyGroupFields{
 		{"connection", []string{"idle_lock_timeout_minutes", "max_session_duration_minutes", "mode", "wallpaper"}},
 		{"features", []string{"allow_audio", "allow_clipboard", "allow_file_transfer", "allow_printing", "allow_recording"}},
-		{"security", []string{"allow_shell", "allow_uninstall", "allowed_operators", "password_max_age_days", "password_min_length", "password_require_special", "require_2fa", "shell_login"}},
+		{"security", []string{"allow_shell", "allow_shell_signed_out", "allow_uninstall", "allowed_operators", "password_max_age_days", "password_min_length", "password_require_special", "require_2fa", "shell_login"}},
 		{"network", []string{"allowed_relay_servers", "block_direct_p2p", "ip_allowlist", "ip_blocklist"}},
 		{"update", []string{"auto_update", "channel"}},
 	}

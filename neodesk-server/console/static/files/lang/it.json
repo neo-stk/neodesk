@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "Soglie delle attività insolite modificate",
     "action_device_service_key_approved": "Servizio in background approvato",
     "action_device_service_key_refused": "Servizio in background rifiutato",
-    "action_device_service_key_withdrawn": "Approvazione del servizio in background ritirata"
+    "action_device_service_key_withdrawn": "Approvazione del servizio in background ritirata",
+    "field_signed_in": "accesso effettuato",
+    "value_nobody": "nessuno",
+    "value_signed_out_off": "terminale e file senza accesso effettuato sono disattivati dal criterio",
+    "value_no_approved_key": "la chiave del servizio in background del Mac non è approvata",
+    "value_proof_invalid": "la prova del Mac non è valida",
+    "value_root_not_allowed": "il Mac non consente una shell come root"
   },
   "auditforward": {
     "action_failed": "Non ha funzionato: {reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "La shell è terminata (codice di uscita {code}).",
     "terminal_label": "Shell su {name}",
     "terminal_not_opened": "Il dispositivo non ha aperto un terminale.",
-    "add_update_text": "NeoDesk Headless non si aggiorna da solo. Per aggiornarlo, installa il pacchetto più recente nello stesso modo. Il server mantiene il suo ID e resta collegato."
+    "add_update_text": "NeoDesk Headless non si aggiorna da solo. Per aggiornarlo, installa il pacchetto più recente nello stesso modo. Il server mantiene il suo ID e resta collegato.",
+    "mac_signed_out": "Anche quando nessuno ha effettuato l'accesso",
+    "mac_effect": "Quando nessuno ha effettuato l'accesso, le sessioni di terminale e file su {device} girano con i diritti di questo account.",
+    "mac_named": "Indicato sul Mac: {user}. Usato se questo campo è vuoto.",
+    "mac_named_none": "Sul Mac non è indicato alcun account.",
+    "mac_root_not_allowed": "Questo Mac non esegue una shell come root. Installa di nuovo il suo servizio con --allow-root-shell per consentirlo.",
+    "mac_off": "Disattivato finché ogni organizzazione di questo Mac non attiva terminale e file quando nessuno ha effettuato l'accesso.",
+    "mac_blocked": "Disattivato perché queste organizzazioni del Mac non l'hanno attivato: {orgs}"
   },
   "help": {
     "panel": {
@@ -7668,7 +7681,9 @@
     "ip_blocklist": "Intervalli IP bloccati",
     "help_blocked_ranges": "Nessuno si connette da questi indirizzi o intervalli, anche se sono consentiti sopra.",
     "add_blocked_range": "Blocca un intervallo IP",
-    "blocked_range_n": "Intervallo IP bloccato {n}"
+    "blocked_range_n": "Intervallo IP bloccato {n}",
+    "allow_shell_signed_out": "Terminale e file quando nessuno ha effettuato l'accesso a un Mac",
+    "help_allow_shell_signed_out": "Attivato: gli account che possono aprire una shell aprono un terminale e inviano file sui Mac gestiti dove nessuno ha effettuato l'accesso, con i diritti dell'utente della shell del Mac. La sessione termina quando qualcuno accede; ciò che è stato avviato con sudo può continuare. Una sessione in background dopo un cambio utente conta come accesso effettuato. Non impostato lo lascia disattivato."
   },
   "portal": {
     "description": "Installa questa piccola app sul tuo computer, così il tuo team di assistenza può aiutarti a distanza.",

@@ -36,7 +36,25 @@ type ShellFacts struct {
 	Allowed      bool   `json:"allowed"`
 	Login        string `json:"login"`
 	FilesAllowed bool   `json:"files_allowed"`
+	// SignedOut: the service of a managed Mac proved that the app asks at
+	// the login window (#1283), and SignedOutAllowed that the Mac's
+	// organizations let such sessions in
+	SignedOut        bool `json:"signed_out"`
+	SignedOutAllowed bool `json:"signed_out_allowed"`
 }
+
+// SignedOut is what an app at a Mac's login window adds to its question:
+// the kind of the session, and the second time the challenge it got and the
+// signature of the Mac's background service.
+type SignedOut struct {
+	Kind      string `json:"kind"`
+	Challenge string `json:"challenge"`
+	Proof     string `json:"proof"`
+}
+
+// ErrProofRequired is the refusal of a question without a proof; it comes
+// with the challenge to sign and leaves the session unclaimed.
+const ErrProofRequired = "proof_required"
 
 // MarkShellSession tells the API server that the session of a device
 // without a desktop was vouched for as kind ("terminal" or "files"), so
@@ -60,27 +78,45 @@ func (s *Sessions) MarkShellSession(ctx context.Context, deviceID, session, kind
 // the session names when the refusal carries one. The API server answers
 // once per session, shared with CallerAccount.
 func (s *Sessions) UnattendedCaller(ctx context.Context, deviceID, session, secret string) (*UnattendedPair, string, int64, error) {
-	resp, err := s.api.Request(ctx, http.MethodPost, "/unattended/caller",
-		goapi.Body(map[string]string{"device_id": deviceID, "session": session, "secret": secret}),
+	answer, err := s.caller(ctx, map[string]any{"device_id": deviceID, "session": session, "secret": secret})
+	return answer.pair, answer.refused, answer.account, err
+}
+
+// SignedOutCaller is UnattendedCaller for an app at a Mac's login window.
+// The refusal ErrProofRequired comes with a challenge.
+func (s *Sessions) SignedOutCaller(ctx context.Context, deviceID, session, secret string, q SignedOut) (pair *UnattendedPair, refused, challenge string, account int64, err error) {
+	answer, err := s.caller(ctx, map[string]any{"device_id": deviceID, "session": session, "secret": secret, "signed_out": q})
+	return answer.pair, answer.refused, answer.challenge, answer.account, err
+}
+
+type callerAnswer struct {
+	pair               *UnattendedPair
+	refused, challenge string
+	account            int64
+}
+
+func (s *Sessions) caller(ctx context.Context, question map[string]any) (callerAnswer, error) {
+	resp, err := s.api.Request(ctx, http.MethodPost, "/unattended/caller", goapi.Body(question),
 		goapi.ValidateStatus(func(int) bool { return true }))
 	if err != nil {
-		return nil, "", 0, fmt.Errorf("POST /unattended/caller: %w", err)
+		return callerAnswer{}, fmt.Errorf("POST /unattended/caller: %w", err)
 	}
 	var out struct {
 		UnattendedPair
-		Error string `json:"error"`
+		Error     string `json:"error"`
+		Challenge string `json:"challenge"`
 	}
 	if err := resp.Decode(&out); err != nil {
-		return nil, "", 0, fmt.Errorf("POST /unattended/caller: answer %d is no JSON: %w", resp.Status, err)
+		return callerAnswer{}, fmt.Errorf("POST /unattended/caller: answer %d is no JSON: %w", resp.Status, err)
 	}
 	switch {
 	case resp.Status == http.StatusOK && out.Account > 0 && out.Via != "":
 		pair := out.UnattendedPair
-		return &pair, "", pair.Account, nil
+		return callerAnswer{pair: &pair, account: pair.Account}, nil
 	case resp.Status == http.StatusConflict && out.Error != "":
-		return nil, out.Error, out.Account, nil
+		return callerAnswer{refused: out.Error, challenge: out.Challenge, account: out.Account}, nil
 	}
-	return nil, "", 0, fmt.Errorf("POST /unattended/caller: the API server answered %d %s", resp.Status, out.Error)
+	return callerAnswer{}, fmt.Errorf("POST /unattended/caller: the API server answered %d %s", resp.Status, out.Error)
 }
 
 // Vouched is an unattended session the server vouched for, from the vouch

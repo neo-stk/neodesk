@@ -3736,7 +3736,7 @@
   },
   {
    "name": "devices shell",
-   "summary": "Show who a device without a desktop runs its shell as, and where that comes from.",
+   "summary": "Show who a device without a desktop, or a managed Mac nobody is signed in on, runs its shell as.",
    "route": "GET /api/devices/{id}/shell",
    "args": [
     {

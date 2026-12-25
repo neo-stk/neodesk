@@ -46,6 +46,23 @@ describe('a device without a desktop', () => {
 		expect(panelActions(server(), operator).manage).not.toContain('shell-user');
 	});
 
+	test('a managed Mac offers both beside Connect once its service says it opens them', () => {
+		const admin = canOf(['device.view', 'device.connect', 'device.shell', 'device.edit']);
+		const mac = (signed_out_shell: boolean) =>
+			({
+				...desktop(),
+				service_key: { approved: { fingerprint: 'AA', signed_out_shell }, request: null }
+			}) as PanelDevice;
+		expect(panelActions(mac(true), admin).connect).toEqual(
+			expect.arrayContaining(['connect-web', 'shell-terminal', 'shell-files'])
+		);
+		expect(panelActions(mac(true), admin).manage).toContain('shell-user');
+		expect(panelActions(mac(false), admin).connect).not.toContain('shell-terminal');
+		const operator = canOf(['device.view', 'device.connect', 'device.edit']);
+		expect(panelActions(mac(true), operator).connect).not.toContain('shell-terminal');
+		expect(panelActions(mac(true), operator).manage).not.toContain('shell-user');
+	});
+
 	test('the footer opens a terminal for accounts with the shell permission', () => {
 		expect(footerSlots(server(), canOf(['device.shell']))).toMatchObject({ connect: true, terminal: true });
 		expect(footerSlots(server(), canOf(['device.connect']))).toMatchObject({ connect: false });

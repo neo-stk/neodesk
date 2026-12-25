@@ -1349,7 +1349,13 @@
     "action_security_detections_changed": "Prahy neobvyklé aktivity změněny",
     "action_device_service_key_approved": "Služba na pozadí schválena",
     "action_device_service_key_refused": "Služba na pozadí zamítnuta",
-    "action_device_service_key_withdrawn": "Schválení služby na pozadí odvoláno"
+    "action_device_service_key_withdrawn": "Schválení služby na pozadí odvoláno",
+    "field_signed_in": "přihlášen",
+    "value_nobody": "nikdo",
+    "value_signed_out_off": "terminál a soubory bez přihlášeného jsou vypnuty zásadou",
+    "value_no_approved_key": "klíč služby Macu na pozadí není schválen",
+    "value_proof_invalid": "důkaz Macu neplatí",
+    "value_root_not_allowed": "Mac nepovoluje shell jako root"
   },
   "auditforward": {
     "action_failed": "Nepodařilo se: {reason}",
@@ -5444,7 +5450,14 @@
     "terminal_exited": "Shell skončil (návratový kód {code}).",
     "terminal_label": "Shell na {name}",
     "terminal_not_opened": "Zařízení neotevřelo terminál.",
-    "add_update_text": "NeoDesk Headless se sám neaktualizuje. Chcete-li ho aktualizovat, nainstalujte stejným způsobem novější balíček. Server si ponechá své ID a zůstane připojený."
+    "add_update_text": "NeoDesk Headless se sám neaktualizuje. Chcete-li ho aktualizovat, nainstalujte stejným způsobem novější balíček. Server si ponechá své ID a zůstane připojený.",
+    "mac_signed_out": "I když není nikdo přihlášen",
+    "mac_effect": "Když není nikdo přihlášen, relace terminálu a souborů na {device} běží s právy tohoto účtu.",
+    "mac_named": "Uvedeno na Macu: {user}. Použije se, když je pole prázdné.",
+    "mac_named_none": "Na Macu není uveden žádný účet.",
+    "mac_root_not_allowed": "Tento Mac nespouští shell jako root. Nainstalujte jeho službu znovu s --allow-root-shell, abyste to povolili.",
+    "mac_off": "Vypnuto, dokud každá organizace tohoto Macu nezapne terminál a soubory, když není nikdo přihlášen.",
+    "mac_blocked": "Vypnuto, protože to tyto organizace Macu nezapnuly: {orgs}"
   },
   "help": {
     "panel": {
@@ -7705,7 +7718,9 @@
     "ip_blocklist": "Blokované rozsahy IP",
     "help_blocked_ranges": "Z těchto adres ani rozsahů se nikdo nepřipojí, ani když jsou výše povolené.",
     "add_blocked_range": "Zablokovat rozsah IP",
-    "blocked_range_n": "Blokovaný rozsah IP {n}"
+    "blocked_range_n": "Blokovaný rozsah IP {n}",
+    "allow_shell_signed_out": "Terminál a soubory, když na Macu není nikdo přihlášen",
+    "help_allow_shell_signed_out": "Zapnuto: účty, které smějí otevřít shell, otevírají terminál a posílají soubory na spravovaných Macích, kde není nikdo přihlášen, s právy uživatele shellu daného Macu. Relace skončí, když se někdo přihlásí; co bylo spuštěno přes sudo, může běžet dál. Relace na pozadí po přepnutí uživatele se počítá jako přihlášení. Nenastaveno to nechává vypnuté."
   },
   "portal": {
     "description": "Nainstalujte si do počítače tuto malou aplikaci, aby vám váš tým podpory mohl pomoci na dálku.",

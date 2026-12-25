@@ -1341,7 +1341,13 @@
     "action_security_detections_changed": "Schwellenwerte für ungewöhnliche Aktivitäten geändert",
     "action_device_service_key_approved": "Hintergrunddienst genehmigt",
     "action_device_service_key_refused": "Hintergrunddienst abgelehnt",
-    "action_device_service_key_withdrawn": "Genehmigung des Hintergrunddienstes zurückgenommen"
+    "action_device_service_key_withdrawn": "Genehmigung des Hintergrunddienstes zurückgenommen",
+    "field_signed_in": "angemeldet",
+    "value_nobody": "niemand",
+    "value_signed_out_off": "Terminal und Dateien ohne Anmeldung sind per Richtlinie aus",
+    "value_no_approved_key": "der Schlüssel des Hintergrunddienstes des Macs ist nicht freigegeben",
+    "value_proof_invalid": "der Nachweis des Macs stimmt nicht",
+    "value_root_not_allowed": "der Mac erlaubt keine Shell als root"
   },
   "auditforward": {
     "action_failed": "Das hat nicht geklappt: {reason}",
@@ -5421,7 +5427,14 @@
     "terminal_exited": "Die Shell wurde beendet (Exit-Code {code}).",
     "terminal_label": "Shell auf {name}",
     "terminal_not_opened": "Das Gerät hat kein Terminal geöffnet.",
-    "add_update_text": "NeoDesk Headless aktualisiert sich nicht selbst. Installiere zum Aktualisieren das neuere Paket auf demselben Weg. Der Server behält seine ID und bleibt verbunden."
+    "add_update_text": "NeoDesk Headless aktualisiert sich nicht selbst. Installiere zum Aktualisieren das neuere Paket auf demselben Weg. Der Server behält seine ID und bleibt verbunden.",
+    "mac_signed_out": "Auch während niemand angemeldet ist",
+    "mac_effect": "Während niemand angemeldet ist, laufen Terminal- und Dateisitzungen auf {device} mit den Rechten dieses Kontos.",
+    "mac_named": "Auf dem Mac genannt: {user}. Gilt, wenn das Feld leer ist.",
+    "mac_named_none": "Auf dem Mac ist kein Konto genannt.",
+    "mac_root_not_allowed": "Dieser Mac führt keine Shell als root aus. Installiere seinen Dienst mit --allow-root-shell erneut, um es zu erlauben.",
+    "mac_off": "Aus, bis jede Organisation dieses Macs Terminal und Dateien einschaltet, während niemand angemeldet ist.",
+    "mac_blocked": "Aus, weil diese Organisationen des Macs es nicht eingeschaltet haben: {orgs}"
   },
   "help": {
     "panel": {
@@ -7668,7 +7681,9 @@
     "ip_blocklist": "Gesperrte IP-Bereiche",
     "help_blocked_ranges": "Von diesen Adressen oder Bereichen verbindet sich niemand, auch wenn sie oben erlaubt sind.",
     "add_blocked_range": "IP-Bereich sperren",
-    "blocked_range_n": "Gesperrter IP-Bereich {n}"
+    "blocked_range_n": "Gesperrter IP-Bereich {n}",
+    "allow_shell_signed_out": "Terminal und Dateien, während an einem Mac niemand angemeldet ist",
+    "help_allow_shell_signed_out": "An: Konten, die eine Shell öffnen dürfen, öffnen ein Terminal und übertragen Dateien auf verwalteten Macs, an denen niemand angemeldet ist, mit den Rechten des Shell-Benutzers des Macs. Die Sitzung endet, wenn sich jemand anmeldet; was mit sudo gestartet wurde, kann weiterlaufen. Eine Sitzung im Hintergrund nach einem Benutzerwechsel gilt als angemeldet. Nicht gesetzt lässt es aus."
   },
   "portal": {
     "description": "Installiere diese kleine App auf deinem Computer, damit dein Support-Team dir aus der Ferne helfen kann.",
