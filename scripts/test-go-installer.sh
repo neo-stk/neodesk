@@ -492,6 +492,27 @@ test_server_folder_mode() (
     rm -rf "$TEST_DIR"
 )
 
+# On the VM image the binary root's units run is root's own, in a folder
+# where the service account can replace only its own files; the database and
+# the keys stay the service account's.
+test_appliance_binary_is_roots() (
+    load
+    local owned="$TEST_DIR/owned" mode
+    SERVICE_USER=neodesk
+    APPLIANCE_MODE=true
+    chown() { printf '%s\n' "chown $*" >> "$owned"; }
+    own_by_service_user() { printf 'service %s\n' "$@" >> "$owned"; }
+    printf 'x' | tee "$RUSTDESK_PATH/db_v2.sqlite3" "$RUSTDESK_PATH/neodesk-server" "$RUSTDESK_PATH/neodesk-server.prev" >/dev/null
+    set_server_folder_permissions
+    grep -qxF "chown root:root $RUSTDESK_PATH/neodesk-server" "$owned" || fail "the binary is not root's: $(cat "$owned")"
+    grep -qxF "chown root:root $RUSTDESK_PATH/neodesk-server.prev" "$owned" || fail "the binary's copy is not root's: $(cat "$owned")"
+    grep -qxF "service $RUSTDESK_PATH/db_v2.sqlite3" "$owned" || fail "the database is not the service account's: $(cat "$owned")"
+    if grep -q '^service .*neodesk-server' "$owned"; then fail "the binary goes to the service account: $(cat "$owned")"; fi
+    mode=$(stat -c %a "$RUSTDESK_PATH")
+    [ "$mode" = 3770 ] || fail "the server folder has mode $mode, want 3770"
+    rm -rf "$TEST_DIR"
+)
+
 # The console's language files, themes and images come from the binary:
 # an update copies none from a web-nodejs folder an older release left in
 # the checkout, and the console folder keeps its .env, data, installed
@@ -2678,6 +2699,7 @@ test_update_channel_in_env
 test_update_channel_before_server_update
 test_update_channel_kept_without_one
 test_server_folder_mode
+test_appliance_binary_is_roots
 test_console_home_copies_no_console_files
 test_releases_come_from_the_fork
 test_update_keeps_the_admins_ports

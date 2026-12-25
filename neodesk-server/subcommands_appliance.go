@@ -305,7 +305,7 @@ func restoreApplianceRollbackSnapshot(ctx context.Context, cfg *consoleconfig.Co
 			for _, suffix := range []string{"", "-wal", "-shm"} {
 				p := meta.DBPath + suffix
 				if _, err := os.Stat(p); err == nil {
-					_ = exec.CommandContext(ctx, "chown", "neodesk:neodesk", p).Run()
+					_ = exec.CommandContext(ctx, "chown", "-h", "neodesk:neodesk", p).Run()
 				}
 			}
 		}
@@ -378,27 +378,33 @@ func waitForApplianceHealth(ctx context.Context, cfg *consoleconfig.Config, want
 	return lastErr
 }
 
+// copyFileExact copies src to dst with mode. The copy is a new file that takes
+// dst's place whole: some of these folders are the server account's too, and
+// what has the name dst there is replaced, not written to.
 func copyFileExact(src, dst string, mode os.FileMode) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	out, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*")
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
-		_ = os.Remove(dst)
-		return err
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Chmod(mode)
 	}
-	if err := out.Chmod(mode); err != nil {
-		out.Close()
-		_ = os.Remove(dst)
-		return err
+	if cerr := out.Close(); err == nil {
+		err = cerr
 	}
-	return out.Close()
+	if err == nil {
+		err = os.Rename(out.Name(), dst)
+	}
+	if err != nil {
+		_ = os.Remove(out.Name())
+	}
+	return err
 }
 
 func resolveApplianceDBPath(cfg *consoleconfig.Config) string {

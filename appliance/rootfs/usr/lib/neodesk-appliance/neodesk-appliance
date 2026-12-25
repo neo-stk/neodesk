@@ -45,6 +45,16 @@ refuse() {
 	die "$(t "$@")"
 }
 
+# as_server COMMAND...: the command as the server's account, for what lies in
+# folders that account may write
+as_server() {
+	if [ -n "$ROOT" ]; then
+		"$@"
+	else
+		setpriv --reuid="$SERVER_USER" --regid="$SERVER_USER" --init-groups -- "$@"
+	fi
+}
+
 usage() {
 	sed -n '3,18s/^# \{0,1\}//p' "$0"
 	exit 2
@@ -92,20 +102,19 @@ ensure_env_secret() {
 }
 
 ensure_tls_and_keys() {
-	install -d -m 0750 "$SSL_DIR"
-	if [ ! -f "$SSL_DIR/neodesk.crt" ] || [ ! -f "$SSL_DIR/neodesk.key" ]; then
+	[ -d "$SSL_DIR" ] || install -d -m 0750 "$SSL_DIR"
+	chown -hR "$SERVER_USER:$SERVER_USER" "$SSL_DIR" 2>/dev/null || true
+	if ! as_server test -f "$SSL_DIR/neodesk.crt" || ! as_server test -f "$SSL_DIR/neodesk.key"; then
 		if [ -x "$SERVER_BIN" ] && [ -z "$ROOT" ]; then
-			"$SERVER_BIN" cert --out "$SSL_DIR" --host "$(hostname 2>/dev/null || echo neodesk)" --host localhost --host 127.0.0.1 >/dev/null
+			as_server "$SERVER_BIN" cert --out "$SSL_DIR" --host "$(hostname 2>/dev/null || echo neodesk)" --host localhost --host 127.0.0.1 >/dev/null
 		fi
 	fi
-	chown -R "$SERVER_USER:$SERVER_USER" "$SSL_DIR" 2>/dev/null || true
-	[ ! -f "$SSL_DIR/neodesk.key" ] || chmod 0600 "$SSL_DIR/neodesk.key"
+	! as_server test -f "$SSL_DIR/neodesk.key" || as_server chmod 0600 "$SSL_DIR/neodesk.key"
 
-	if [ ! -s "$API_KEY_FILE" ]; then
-		install -d -m 2770 "$(dirname "$API_KEY_FILE")"
-		(umask 077 && od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$API_KEY_FILE")
-		chown "$SERVER_USER:$SERVER_USER" "$API_KEY_FILE" 2>/dev/null || true
-		chmod 0600 "$API_KEY_FILE"
+	if ! as_server test -s "$API_KEY_FILE"; then
+		# shellcheck disable=SC2016 # the inner shell expands its argument
+		as_server sh -c 'umask 077
+			od -An -N32 -tx1 /dev/urandom | tr -d " \n" >"$1.tmp" && mv -f "$1.tmp" "$1"' sh "$API_KEY_FILE"
 	fi
 
 	ensure_env_secret SESSION_SECRET
@@ -319,7 +328,7 @@ cmd_new_password() {
 	[[ $user =~ ^[A-Za-z0-9._@-]{1,64}$ ]] || refuse error_user "{value} is no user name." value="$user"
 	# Meets password rules: upper, lower, digit, symbol, 16+ chars.
 	pw="Nd!$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')9A"
-	printf '%s\n' "$pw" | NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" reset-password "${only[@]}" "$user" >/dev/null 2>&1 || status=$?
+	printf '%s\n' "$pw" | NEODESK_ENV_FILE="$ENV_FILE" as_server "$SERVER_BIN" reset-password "${only[@]}" "$user" >/dev/null 2>&1 || status=$?
 	if [ "$status" -eq 4 ]; then
 		echo "neodesk-appliance: there is no account $user. To make a new administrator with this name, add --create." >&2
 		exit 4

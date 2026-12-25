@@ -4981,7 +4981,7 @@ install_staged_binary() {
     bin=$(server_binary_path)
     mkdir -p "$RUSTDESK_PATH"
     if [ -f "$bin" ]; then
-        cp -p "$bin" "$bin$suffix"
+        cp -p --remove-destination "$bin" "$bin$suffix"
     fi
     if ! install -m 0755 "$STAGED_SERVER_BINARY" "$bin.new.$$" || ! mv -f "$bin.new.$$" "$bin"; then
         rm -f "$bin.new.$$"
@@ -5022,18 +5022,33 @@ own_by_service_user() {
 
 # The server folder belongs to root with the service's group, which may
 # write it, and nobody else may list or read it (2770): the server makes
-# its database, keys and the binary's .prev there. Its files belong to the service account, except the copies
-# kept for a rollback, the admin credentials and a source checkout.
+# its database, keys and the binary's .prev there. Its files belong to the
+# service account, except the copies kept for a rollback, the admin
+# credentials and a source checkout. On the VM image the binary is root's
+# too, and in a sticky folder (3770) it stays that: updates come through
+# root there (appliance/apply.sh), and root's own units run the binary.
 set_server_folder_permissions() {
+    local mode=2770 bin f
+    local -a entries keep=()
+    bin=$(server_binary_path)
+    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
+        mode=3770
+        keep=(! -name "$(basename "$bin")" ! -name "$(basename "$bin").prev")
+    fi
     mkdir -p "$RUSTDESK_PATH/ssl"
     chown root:"$SERVICE_USER" "$RUSTDESK_PATH" 2>/dev/null || true
-    chmod 2770 "$RUSTDESK_PATH" 2>/dev/null || true
-    local -a entries
+    chmod "$mode" "$RUSTDESK_PATH" 2>/dev/null || true
+    if [ "$mode" = 3770 ]; then
+        for f in "$bin" "$bin.prev"; do
+            [ -f "$f" ] && [ ! -L "$f" ] || continue
+            chown root:root "$f" 2>/dev/null || true
+            chmod 755 "$f" 2>/dev/null || true
+        done
+    fi
     mapfile -t entries < <(find "$RUSTDESK_PATH" -mindepth 1 -maxdepth 1 ! -name '.admin_credentials' \
-        ! -name '*.pre-go' ! -name 'source')
+        ! -name '*.pre-go' ! -name 'source' "${keep[@]}")
     [ "${#entries[@]}" -gt 0 ] && own_by_service_user "${entries[@]}"
     chmod 750 "$RUSTDESK_PATH/ssl" 2>/dev/null || true
-    local f
     for f in .api_key id_ed25519 ssl/neodesk.key; do
         [ -f "$RUSTDESK_PATH/$f" ] && chmod 600 "$RUSTDESK_PATH/$f"
     done
@@ -6121,7 +6136,7 @@ update_go_install() {
         if [ "$before" != "$after" ] && [ -f "$bin.prev" ]; then
             print_error "The new binary did not come up; putting the previous one back"
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
-            cp -a "$bin.prev" "$bin"
+            cp -a --remove-destination "$bin.prev" "$bin"
             # systemd stops restarting a unit that failed too often in a
             # row (StartLimitBurst), as the new binary may have
             systemctl reset-failed "$SERVER_SERVICE" 2>/dev/null || true

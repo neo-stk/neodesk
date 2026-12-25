@@ -227,6 +227,15 @@ if run_ssh "$work/good_key" root true 2>/dev/null; then
 fi
 pass "SSH refuses unauthorized keys and root"
 
+# Root's units run the server's binary: the server's account can't replace it
+if run_ssh "$work/good_key" admin "sudo runuser -u neodesk -- sh -c 'cp /bin/true /opt/neodesk/other && mv -f /opt/neodesk/other /opt/neodesk/neodesk-server'" 2>/dev/null; then
+	fail "the account neodesk replaced the server's binary"
+fi
+run_ssh "$work/good_key" admin "sudo runuser -u neodesk -- rm /opt/neodesk/other" || fail "the account neodesk can't write its folder"
+owner=$(run_ssh "$work/good_key" admin "sudo stat -c '%U %a' /opt/neodesk/neodesk-server")
+[ "$owner" = "root 755" ] || fail "the server's binary is $owner, want root 755"
+pass "the server's binary is root's own"
+
 # Check root filesystem grew past 34 GiB (32G base + 8G overlay)
 root_gb=$(run_ssh "$work/good_key" admin "df -BG --output=size / | tail -n 1 | tr -dc '0-9'")
 [ "$root_gb" -ge 34 ] || fail "root filesystem did not grow to +8G overlay (${root_gb}G)"

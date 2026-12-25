@@ -67,6 +67,21 @@ else
 	fail "/etc/neodesk/appliance marker missing"
 fi
 
+# Root's units run the server's binary, so it is root's, in a folder where
+# the server's account replaces only its own files (sticky)
+bin=$(dbg "stat /opt/neodesk/neodesk-server")
+folder=$(dbg "stat /opt/neodesk")
+if grep -qE 'Mode: +0755' <<<"$bin" && grep -qE 'User: +0 ' <<<"$bin"; then
+	pass "the server's binary belongs to root"
+else
+	fail "/opt/neodesk/neodesk-server: $(grep -E 'Mode:|User:' <<<"$bin" | tr '\n' ' ')"
+fi
+if grep -qE 'Mode: +03770' <<<"$folder" && grep -qE 'User: +0 ' <<<"$folder"; then
+	pass "the server's folder is root's and sticky"
+else
+	fail "/opt/neodesk: $(grep -E 'Mode:|User:' <<<"$folder" | tr '\n' ' ')"
+fi
+
 # Verify no baked secrets in /etc/neodesk/neodesk.env
 dbg "dump /etc/neodesk/neodesk.env $work/neodesk.env" >/dev/null
 if grep -qE '^(SESSION_SECRET|REMOTE_TARGET_VAULT_KEY|DEFAULT_ADMIN_PASSWORD|INIT_ADMIN_PASS)=.+' "$work/neodesk.env"; then
