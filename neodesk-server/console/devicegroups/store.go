@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -123,6 +124,35 @@ func (s *Service) AssignDeviceToFolder(ctx context.Context, deviceID, folderID j
 		return fmt.Errorf("assign device to folder: %w", err)
 	}
 	return nil
+}
+
+// MayTakeFromFolder reports whether the account may take the devices out of
+// the folders they are in now (access.MayTakeOut), as every move does.
+func (s *Service) MayTakeFromFolder(ctx context.Context, user *session.User, deviceIDs ...string) (bool, error) {
+	// An account the device scope doesn't limit may, whatever the folders are
+	if scope, err := s.access.DeviceScopeForUser(ctx, ScopeUser(user), nil); err != nil || scope == nil {
+		return err == nil, err
+	}
+	asked := map[string]bool{}
+	for _, id := range deviceIDs {
+		folder, in, err := s.folderOf(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		guid := "folder_" + jsText(folder)
+		if !in || asked[guid] {
+			continue
+		}
+		asked[guid] = true
+		group, err := s.access.DeviceGroupByGUID(ctx, guid)
+		if err != nil {
+			return false, err
+		}
+		if may, err := s.access.MayTakeOut(ctx, ScopeUser(user), group); err != nil || !may {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // assignment is the statement that puts one device into a folder or takes

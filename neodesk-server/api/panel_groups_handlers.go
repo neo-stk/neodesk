@@ -659,6 +659,8 @@ func (s *Server) handlePanelFoldersDelete(w http.ResponseWriter, r *http.Request
 }
 
 // handlePanelDeviceFolder assigns a device to a folder (folder_id 0 clears it).
+// Both the folder and the one the device is in now have to be open to the
+// caller: a device that leaves a folder leaves its access list.
 func (s *Server) handlePanelDeviceFolder(w http.ResponseWriter, r *http.Request) {
 	store, ok := s.requirePanelGroupStore(w)
 	if !ok {
@@ -677,6 +679,14 @@ func (s *Server) handlePanelDeviceFolder(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if body.FolderID > 0 && !s.panelFolderOpenTo(w, r, body.FolderID) {
+		return
+	}
+	assignments, err := store.ListPanelDeviceFolderAssignments()
+	if err != nil {
+		writeInternalError(w, err, "ListPanelDeviceFolderAssignments")
+		return
+	}
+	if now := assignments[peerID]; now > 0 && !s.panelFolderOpenTo(w, r, now) {
 		return
 	}
 	if err := store.SetDevicePanelFolder(peerID, body.FolderID); err != nil {

@@ -50,7 +50,7 @@ func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 		failure(w, r, http.StatusBadRequest, problem)
 		return
 	}
-	if !h.folderOpen(w, r, field("folder_id")) {
+	if !h.folderOpen(w, r, deviceID, field("folder_id")) {
 		return
 	}
 	// The fingerprint of its background service's key, approved with it

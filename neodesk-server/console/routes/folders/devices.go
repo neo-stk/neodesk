@@ -34,9 +34,9 @@ type movedCount struct {
 // assignDevices answers POST /api/folders/{id}/devices with {device_ids}:
 // the devices go into the folder, or out of their folder for the id 0.
 // Every device has to exist and be one the account may see, and the
-// folder has to be open to the account. The id of the
-// device that was found is stored, as text, whatever JSON type the body
-// gave it as.
+// folder has to be open to the account, as the ones the devices are in now.
+// The id of the device that was found is stored, as text, whatever JSON type
+// the body gave it as.
 func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 	if refused := renamed.Refusal(renamed.Device, kit.Body(r).Has); refused != "" {
 		kit.Fail(w, r, http.StatusBadRequest, refused)
@@ -94,6 +94,13 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	names := make([]string, len(devices))
+	for i, device := range devices {
+		names[i] = jsreq.String(plainOf(device.Get("id")))
+	}
+	if !h.mayTakeOut(w, r, "Assign devices error:", names...) {
+		return
+	}
 	target := id
 	if unassign {
 		target = jsbind.Null
@@ -113,7 +120,8 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 // assignDevice answers PATCH /api/devices/{id}/folder with {folder_id}: the
 // device goes into the folder, or out of its folder for null or no
 // folder_id. A folder_id that is no whole number (as a number or in
-// digits) is refused with 400, a folder closed to the account with 403.
+// digits) is refused with 400, a folder closed to the account with 403,
+// also when it is the one the device is in now.
 // The move goes into the audit log as devices_moved.
 func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 	if refused := renamed.Refusal(renamed.Device, kit.Body(r).Has); refused != "" {
@@ -158,6 +166,9 @@ func (h *handlers) assignDevice(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if !h.mayTakeOut(w, r, "Assign device folder error:", deviceID) {
+		return
+	}
 	if err := h.groups.AssignDeviceToFolder(ctx, jsbind.String(deviceID), folder); err != nil {
 		h.serverError(w, r, "Assign device folder error:", err)
 		return
@@ -187,6 +198,21 @@ func (h *handlers) mayFill(w http.ResponseWriter, r *http.Request, id jsbind.Val
 		fail(w, r, http.StatusForbidden, "errors.no_permission")
 	}
 	return rights.Change
+}
+
+// mayTakeOut reports whether the account may take the devices out of the
+// folders they are in now (devicegroups.MayTakeFromFolder). It answers a
+// refusal or a failure itself.
+func (h *handlers) mayTakeOut(w http.ResponseWriter, r *http.Request, what string, deviceIDs ...string) bool {
+	may, err := h.groups.MayTakeFromFolder(r.Context(), kit.User(r), deviceIDs...)
+	if err != nil {
+		h.serverError(w, r, what, err)
+		return false
+	}
+	if !may {
+		fail(w, r, http.StatusForbidden, "errors.no_permission")
+	}
+	return may
 }
 
 // movedDetails is the audit detail of a move into a folder by its name,

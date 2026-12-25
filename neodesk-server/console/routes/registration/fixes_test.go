@@ -372,6 +372,13 @@ func TestApprovalKeepsToTheApproversFolders(t *testing.T) {
 		if err := db.QueryRow(ctx, "SELECT status FROM pending_registrations WHERE id = 1").Scan(&status); err != nil || status != "pending" {
 			t.Errorf("the refused registration: %q %v", status, err)
 		}
+		// A device that is in the closed folder already stays there
+		if _, err := db.Exec(ctx, "INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('DEV-E', 1)"); err != nil {
+			t.Fatal(err)
+		}
+		if got := operator.Do(http.MethodPost, "/api/enrollment/approve/DEV-E", `{"folder_id":2}`); got.Status != http.StatusForbidden {
+			t.Errorf("approval that takes the device out of the closed folder: %d %s", got.Status, got.Body)
+		}
 		// The folder open to the operator, and the closed one for the admin
 		if got := operator.Do(http.MethodPut, "/api/registrations/1/approve", `{"folder_id":2}`); got.Status != http.StatusOK {
 			t.Errorf("approval into the open folder: %d %s", got.Status, got.Body)

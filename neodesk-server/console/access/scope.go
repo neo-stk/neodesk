@@ -524,6 +524,17 @@ func (s *Service) GroupRightsForUser(ctx context.Context, user *ScopeUser, group
 	return rights, err
 }
 
+// MayTakeOut reports whether the account may take devices out of the
+// group: they leave its access list, so a group with one has to be open to
+// the account.
+func (s *Service) MayTakeOut(ctx context.Context, user *ScopeUser, group *DeviceGroup) (bool, error) {
+	if group == nil || !hasAccessList(*group) {
+		return true, nil
+	}
+	rights, err := s.groupRights(ctx, user, group)
+	return rights.Change, err
+}
+
 // groupRights is GroupRightsForUser without Delete.
 func (s *Service) groupRights(ctx context.Context, user *ScopeUser, group *DeviceGroup) (GroupRights, error) {
 	scope, err := s.DeviceScopeForUser(ctx, user, nil)

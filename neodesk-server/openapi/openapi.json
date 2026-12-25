@@ -7490,7 +7490,7 @@
    "post": {
     "operationId": "pairingActivate",
     "summary": "Approve a waiting NeoDesk Companion under a name",
-    "description": "A Companion that waits for approval is approved under the name; a device the server knows already gets the name. With folder_id the device goes into that folder, which must be open to the account. A known device must be one the account sees. A refusal of the server API is answered with 502 and its answer.",
+    "description": "A Companion that waits for approval is approved under the name; a device the server knows already gets the name. With folder_id the device goes into that folder, which must be open to the account, as must the one the device is in now. A known device must be one the account sees. A refusal of the server API is answered with 502 and its answer.",
     "tags": [
      "pairing"
     ],
@@ -17277,7 +17277,7 @@
    "post": {
     "operationId": "foldersAddDevices",
     "summary": "Put devices into a folder (folder 0 takes them out of theirs)",
-    "description": "Every device must exist and be one the account may see, or none is moved.",
+    "description": "Every device must exist and be one the account may see, and the folder it is in now must be open to the account, or none is moved.",
     "tags": [
      "folders"
     ],
@@ -100716,7 +100716,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The device is not in your scope, or the folder is not open to you",
+      "description": "The device is not in your scope, or the folder or the one the device is in now is not open to you",
       "content": {
        "application/json": {
         "schema": {

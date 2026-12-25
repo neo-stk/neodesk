@@ -41,6 +41,10 @@ func TestPanelGroupWritesKeepOutClosedGroups(t *testing.T) {
 		folderUsers: map[int64][]string{folder: {"rv_boss"}},
 	})
 	key := map[string]string{"X-API-Key": testOperatorKey}
+	mine := int64(create("/api/panel/folders", `{"name":"Everyone's folder"}`)["id"].(float64))
+	if status, body := asConsole(t, srv, http.MethodPut, "/api/panel/devices/PEERBBB2/folder", fmt.Sprintf(`{"folder_id":%d}`, folder)); status != http.StatusOK {
+		t.Fatalf("put a device into the folder: %d %s", status, body)
+	}
 
 	refused := []struct{ method, path, body string }{
 		{http.MethodPut, "/api/panel/device-groups/" + closed + "/acl", `{"allowed_users":["rv_boss","apikey:operator-key"]}`},
@@ -53,6 +57,8 @@ func TestPanelGroupWritesKeepOutClosedGroups(t *testing.T) {
 		{http.MethodPut, fmt.Sprintf("/api/panel/folders/%d", folder), `{"name":"Mine"}`},
 		{http.MethodDelete, fmt.Sprintf("/api/panel/folders/%d", folder), ""},
 		{http.MethodPut, "/api/panel/devices/PEERBBB2/folder", fmt.Sprintf(`{"folder_id":%d}`, folder)},
+		{http.MethodPut, "/api/panel/devices/PEERBBB2/folder", `{"folder_id":0}`},
+		{http.MethodPut, "/api/panel/devices/PEERBBB2/folder", fmt.Sprintf(`{"folder_id":%d}`, mine)},
 	}
 	for _, rt := range refused {
 		if status, body := listenerCall(t, srv, rt.method, rt.path, rt.body, key); status != http.StatusForbidden {

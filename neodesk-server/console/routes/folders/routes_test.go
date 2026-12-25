@@ -297,7 +297,7 @@ func TestDeletingAFolderWithAnAccessListNeedsUserEdit(t *testing.T) {
 
 // RV11: an account the device scope limits puts devices only into a
 // folder that is open to it, so it cannot hide a device it may see in a
-// folder closed to it. Taking a device out of its folder stays allowed.
+// folder closed to it. Taking a device out of its own folder stays allowed.
 func TestLimitedScopeMovesOnlyIntoItsFolders(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
@@ -318,6 +318,21 @@ func TestLimitedScopeMovesOnlyIntoItsFolders(t *testing.T) {
 		want(t, "take B out", operator.Do("POST", "/api/folders/0/devices", `{"device_ids":["B"]}`), 200, `{"success":true,"data":{"count":1}}`)
 		want(t, "take C out", operator.Do("PATCH", "/api/devices/C/folder", `{"folder_id":null}`), 200, ok)
 		want(t, "the admin fills the closed folder", admin.Do("POST", "/api/folders/1/devices", `{"device_ids":["B"]}`), 200, `{"success":true,"data":{"count":1}}`)
+
+		// Access to the device alone, not to its folder
+		if _, err := db.Exec(context.Background(), `INSERT INTO user_peer_grants (user_id, peer_id) SELECT id, 'B' FROM users WHERE username = 'e2e_operator'`); err != nil {
+			t.Fatal(err)
+		}
+		for _, body := range []string{`{}`, `{"folder_id":2}`} {
+			want(t, "take B out of the closed folder with "+body, operator.Do("PATCH", "/api/devices/B/folder", body), 403, refused)
+		}
+		for _, folder := range []string{"0", "2"} {
+			want(t, "move B with others to folder "+folder, operator.Do("POST", "/api/folders/"+folder+"/devices", `{"device_ids":["C","B"]}`), 403, refused)
+		}
+		if got := rows(t, db, `SELECT device_id || ':' || folder_id FROM device_folder_assignments`); got != "B:1" {
+			t.Errorf("assignments after the refusals: %q", got)
+		}
+		want(t, "the admin takes B out", admin.Do("PATCH", "/api/devices/B/folder", `{}`), 200, ok)
 	})
 }
 
