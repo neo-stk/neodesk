@@ -59,7 +59,7 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"sync": "svelte-kit sync",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --config ./vite.config.ts --fail-on-warnings",
 		"check:fast": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --tsgo --incremental",
 		"lint": "svelte-kit sync && eslint . && prettier --check .",
 		"format": "prettier --write .",
