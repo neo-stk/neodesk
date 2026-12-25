@@ -50,6 +50,7 @@ var CTRL = '102938';
 var tunnels = {};
 var nextTunnelIndex = 1;
 var cmdChild = null;
+var reconnectTimer = null; // held here: a timer nobody holds may be collected
 var rtcModule = null;
 
 try { rtcModule = require('ILibWebRTC'); } catch (ex1) {
@@ -106,19 +107,26 @@ function getServerTargetUrlEx(url) {
     return url;
 }
 
+function certDigest(cert) {
+    return cert.digest.split(':').join('').toLowerCase();
+}
+
+// A tunnel goes to the server the control channel goes to, so it shows the
+// same certificate, or the one the server names: that is a renewed one.
 function tunnel_checkServerIdentity(certs) {
     if (certs == null || certs.length === 0 || certs[0].digest == null) {
         throw new Error('BadCert');
     }
-    var ma = require('MeshAgent');
-    if (ma.ServerInfo == null || ma.ServerInfo.ControlChannelCertificate == null) return;
-    var controlDigest = ma.ServerInfo.ControlChannelCertificate.digest.split(':').join('').toLowerCase();
-    var tunnelDigest = certs[0].digest.split(':').join('').toLowerCase();
-    if (controlDigest === tunnelDigest) return;
-    if (tunnel_checkServerIdentity.servertlshash != null &&
-        tunnel_checkServerIdentity.servertlshash.toLowerCase() !== tunnelDigest) {
-        throw new Error('BadCert');
-    }
+    var tunnelDigest = certDigest(certs[0]);
+    var named = tunnel_checkServerIdentity.servertlshash;
+    if (named != null && named.toLowerCase() === tunnelDigest) return;
+    var info = require('MeshAgent').ServerInfo;
+    if (info != null && info.ControlChannelCertificate != null &&
+        certDigest(info.ControlChannelCertificate) === tunnelDigest) return;
+    // Without a named one the certificate may have been renewed since the
+    // control channel was opened: opened again, it shows the present one.
+    if (named == null) reconnectTimer = setTimeout(function () { mesh.disconnect(); }, 1000);
+    throw new Error('BadCert');
 }
 
 function tunnel_onError(e) {

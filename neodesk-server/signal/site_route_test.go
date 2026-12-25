@@ -3,8 +3,11 @@ package signal
 import (
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	cryptopkg "github.com/neodeskapp/neodesk/neodesk-server/crypto"
@@ -292,5 +295,39 @@ func TestABanRevokesOnRelayNodesToo(t *testing.T) {
 	f.srv.revokeBannedPeerAccess("SITEBAN1", nil)
 	if len(f.router.revoked) != 1 || f.router.revoked[0] != "SITEBAN1" {
 		t.Fatalf("nodes revoked %v, want [SITEBAN1]", f.router.revoked)
+	}
+}
+
+// TestRelayViaIsForgotten: a route is remembered until its session ends or
+// its time has passed, and a uuid no app sends is refused.
+func TestRelayViaIsForgotten(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var v relayVias
+		v.note("central", viaCentral)
+		v.note("node", "node:n1")
+		time.Sleep(centralViaKept + time.Second)
+		v.note("new", viaCentral)
+		if _, kept := v.byID["central"]; kept || len(v.byID) != 2 {
+			t.Errorf("after an hour %v are remembered, want the node's and the new one", v.byID)
+		}
+		time.Sleep(nodeViaKept)
+		v.note("new", viaCentral)
+		if len(v.byID) != 1 {
+			t.Errorf("after a week %v are remembered", v.byID)
+		}
+	})
+
+	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
+	long := strings.Repeat("a", maxRelayUUID+1)
+	store := &recordingTickets{}
+	route := RelayRoute{Tickets: store, Via: viaCentral}
+	if refuse := srv.admitRoute(&route, relayRouteRequest{}, long, "VIAINIT1", "VIATGT01", 0, ""); refuse != refuseRelayTicketRejected || RelayVia(long) != "" || len(store.issued) != 0 {
+		t.Errorf("a uuid of %d bytes: refusal %q", len(long), refuse)
+	}
+	if refuse := srv.admitRoute(&route, relayRouteRequest{}, "via-ends", "VIAINIT1", "VIATGT01", 0, ""); refuse != "" || RelayVia("via-ends") != viaCentral {
+		t.Errorf("a session: refusal %q, via %q", refuse, RelayVia("via-ends"))
+	}
+	if ForgetRelayVia("via-ends"); RelayVia("via-ends") != "" {
+		t.Error("the route of an ended session is remembered")
 	}
 }

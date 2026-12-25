@@ -252,27 +252,13 @@ func isLoopbackOrigin(origin string) bool {
 // startWSRelay runs a message-boundary-preserving bidirectional pipe between
 // two WebSocket relay peers.
 func (s *Server) startWSRelay(ws1, ws2 *websocket.Conn, addr1, addr2, uuid string) {
-	if s.sessionLimiter != nil {
-		ips := make([]string, 0, 2)
-		for _, addr := range []string{addr1, addr2} {
-			ip, _, err := net.SplitHostPort(addr)
-			if err != nil {
-				ip = addr
-			}
-			if !s.sessionLimiter.Acquire(ip) {
-				log.Printf("[relay] Active session limit exceeded for %s (UUID %s)", ip, relayUUIDLogID(uuid))
-				_ = ws1.Close(websocket.StatusNormalClosure, "")
-				_ = ws2.Close(websocket.StatusNormalClosure, "")
-				return
-			}
-			ips = append(ips, ip)
-		}
-		defer func() {
-			for _, ip := range ips {
-				s.sessionLimiter.Release(ip)
-			}
-		}()
+	release, ok := s.takeSessionPlaces(uuid, addr1, addr2)
+	if !ok {
+		_ = ws1.Close(websocket.StatusNormalClosure, "")
+		_ = ws2.Close(websocket.StatusNormalClosure, "")
+		return
 	}
+	defer release()
 
 	s.ActiveSessions.Add(1)
 	s.TotalRelayed.Add(1)

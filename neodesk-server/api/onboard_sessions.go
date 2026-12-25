@@ -9,6 +9,7 @@ package api
 import (
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"regexp"
 	"slices"
@@ -73,10 +74,11 @@ func (f supportSessionFields) open() bool {
 // step with the record: written while the session is open, removed once
 // it ended. A note of another session of the device stays. The record keeps
 // the ID the device had when the session began, and the note moves along when
-// that ID changes.
-func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) {
+// that ID changes. The error is that of a note that couldn't be written: the
+// device then has no limits.
+func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) error {
 	if rec.DeviceID == "" {
-		return
+		return nil
 	}
 	ids := s.idsSince(rec.DeviceID)
 	if rec.open() {
@@ -85,12 +87,13 @@ func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) {
 			grants = []string{}
 		}
 		deviceID := rec.DeviceID
-		if renamed, err := s.db.IsRenamedPeerID(deviceID); err == nil && renamed {
+		if renamed, err := s.db.IsRenamedPeerID(deviceID); err != nil {
+			return err
+		} else if renamed {
 			deviceID = ids[len(ids)-1]
 		}
 		data, _ := json.Marshal(map[string]any{"session": id, "grants": grants})
-		_ = s.db.SetConfig(quickSupportDevicePrefix+deviceID, string(data))
-		return
+		return s.db.SetConfig(quickSupportDevicePrefix+deviceID, string(data))
 	}
 	for _, deviceID := range ids {
 		var note struct {
@@ -103,6 +106,7 @@ func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) {
 		}
 		_ = s.db.DeleteConfig(key)
 	}
+	return nil
 }
 
 // idsSince are deviceID and the IDs its device changed to since, the one it
@@ -140,7 +144,11 @@ func (s *Server) handleSupportSessionPut(w http.ResponseWriter, r *http.Request)
 	}
 	var rec supportSessionFields
 	if json.Unmarshal(data, &rec) == nil {
-		s.noteQuickSupportDevice(id, rec)
+		if err := s.noteQuickSupportDevice(id, rec); err != nil {
+			log.Printf("[API] quick support session %s: its device %s couldn't be noted: %v", id, rec.DeviceID, err)
+			onboardFail(w, http.StatusInternalServerError, "store_failed")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true})
 }
@@ -157,7 +165,7 @@ func (s *Server) handleSupportSessionDelete(w http.ResponseWriter, r *http.Reque
 		var rec supportSessionFields
 		if json.Unmarshal([]byte(raw), &rec) == nil {
 			rec.Status = "ended"
-			s.noteQuickSupportDevice(id, rec)
+			_ = s.noteQuickSupportDevice(id, rec)
 		}
 	}
 	if err := s.db.DeleteConfig(supportSessionPrefix + id); err != nil {

@@ -841,6 +841,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 				if err := database.EndPeerConnectionSessionByRelay(uuid); err != nil {
 					log.Printf("[warn] end connection session for relay %s: %v", uuid, err)
 				}
+				sigServer.ForgetRelayVia(uuid)
 			},
 		})
 		if err := relaySrv.Start(ctx); err != nil {

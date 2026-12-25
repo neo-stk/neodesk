@@ -163,3 +163,41 @@ func TestLANExchangeStopsForABlockedDevice(t *testing.T) {
 		}
 	}
 }
+
+// eventDuringRead is a database in which something happens right after a
+// response state was read.
+type eventDuringRead struct {
+	db.Database
+	then func()
+}
+
+type eventDuringReadStore struct {
+	db.ResponseStore
+	d *eventDuringRead
+}
+
+func (d *eventDuringRead) Response() db.ResponseStore {
+	return eventDuringReadStore{d.Database.Response(), d}
+}
+
+func (r eventDuringReadStore) GetResponseState(id string) (*db.ResponseState, error) {
+	st, err := r.ResponseStore.GetResponseState(id)
+	if then := r.d.then; then != nil {
+		r.d.then = nil
+		then()
+	}
+	return st, err
+}
+
+// A block that comes while the state is read counts for that session and the
+// next: the answer read before it is not kept.
+func TestABlockDuringTheReadCounts(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	srv.db = &eventDuringRead{Database: database, then: func() {
+		setBlocked(t, database, "RACED1", true)
+		srv.forgetBlock("RACED1")
+	}}
+	if first, next := srv.sessionsBlocked("RACED1"), srv.sessionsBlocked("RACED1"); !first || !next {
+		t.Errorf("blocked: %v, then %v", first, next)
+	}
+}

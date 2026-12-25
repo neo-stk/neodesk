@@ -1774,6 +1774,7 @@ func (s *Server) handlePunchHoleSent(phs *pb.PunchHoleSent, senderAddr *net.UDPA
 	}
 	route := s.chooseRelay(relayRouteRequest{
 		base: s.sanitizeClientRelayAddress(phs.RelayServer), a: senderAddr, b: initiatorAddr,
+		policyPeers: []string{punchInitiator, targetID},
 		initiatorID: punchInitiator, targetID: targetID, targetIsA: true,
 	})
 	relayServer, sameNetwork, hairpin := route.Addr, route.SameNetwork, route.Hairpin
@@ -2406,6 +2407,7 @@ func (s *Server) handleRelayResponseForward(msg *pb.RendezvousMessage, senderAdd
 	// that is a relay node, the ticket goes there and no fallback exists
 	routeReq := relayRouteRequest{
 		base: s.getRelayServer(), a: senderAddr, b: initiatorAddr, relayHint: strings.TrimSpace(rr.RelayServer),
+		policyPeers: []string{initiatorID, targetID},
 		initiatorID: initiatorID, targetID: targetID, targetIsA: true,
 	}
 	route := s.chooseRelay(routeReq)
@@ -3020,6 +3022,10 @@ func (s *Server) admitSession(tickets relay.Tickets, relayUUID, initiatorID, tar
 	return s.admitSessionErr(tickets, relayUUID, initiatorID, targetID, account, consoleSession).reason
 }
 
+// maxRelayUUID is the longest relay session uuid the server takes. The apps
+// send 36 characters.
+const maxRelayUUID = 128
+
 // admission is admitSession's answer with the ticket store's error, and
 // the caller secret of a ticket that names an account (caller_secret.go;
 // "" for none), which only the initiator may get, over a secure channel.
@@ -3046,6 +3052,10 @@ func (s *Server) admitSessionErr(tickets relay.Tickets, relayUUID, initiatorID, 
 	}
 	if relayUUID == "" {
 		return admission{}
+	}
+	if len(relayUUID) > maxRelayUUID {
+		log.Printf("[signal] Rejected a relay session to %s: its uuid has %d bytes", targetID, len(relayUUID))
+		return admission{reason: refuseRelayTicketRejected}
 	}
 	if s.billing != nil {
 		if err := s.billing.PrepareRelay(relayUUID, targetID, initiatorID, s.accountName(account)); err != nil {
@@ -3322,8 +3332,11 @@ func (s *Server) peerIDBySessionAddr(addrStr string) string {
 
 var opaqueClientTokenRegexp = regexp.MustCompile(`(?i)^[a-f0-9]{64}$`)
 
+// hashOpaqueClientToken is the hash a client session is stored under. The
+// token counts in lower case and without spaces around it, as
+// opaqueClientTokenRegexp takes it.
 func hashOpaqueClientToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
+	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(token))))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -3523,10 +3536,8 @@ func (s *Server) logAuthorizedInitiator(raddr *net.UDPAddr, initiatorID, targetI
 	if s.auditLog == nil {
 		return
 	}
-	clientHost := ""
-	if raddr != nil {
-		clientHost = raddr.IP.String()
-	}
+	// the browser's address for the console's web client, as in a refusal
+	clientHost := s.operatorIP(raddr)
 	details := map[string]string{
 		"reason":       "initiator_authorized",
 		"initiator_id": initiatorID,
@@ -3615,11 +3626,19 @@ func (s *Server) shouldForceRelayForPeers(peerIDs ...string) bool {
 	return s.networkPolicy.ShouldForceRelay(peerIDs...)
 }
 
-func (s *Server) applyNetworkRelayPolicy(defaultRelay string, peerIDs ...string) string {
+// applyNetworkRelayPolicy is the relay the peers' organizations allow:
+// defaultRelay when they do, else another. False when they allow none in
+// common, or their rules can't be read: then the session gets no relay.
+func (s *Server) applyNetworkRelayPolicy(defaultRelay string, peerIDs ...string) (string, bool) {
 	if s.networkPolicy == nil {
-		return defaultRelay
+		return defaultRelay, true
 	}
-	return s.networkPolicy.ResolveRelay(defaultRelay, peerIDs...)
+	addr, err := s.networkPolicy.ResolveRelay(defaultRelay, peerIDs...)
+	if err != nil {
+		log.Printf("[signal] relay %s not allowed: %v", defaultRelay, err)
+		return defaultRelay, false
+	}
+	return addr, true
 }
 
 // getRelayServer returns the relay server address to advertise to clients.

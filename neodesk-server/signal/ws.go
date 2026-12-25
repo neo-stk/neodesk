@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -584,6 +585,9 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 		return nil, false
 	} else if !allowed {
 		s.enrollmentLogf(id, "Rejected new WS peer %s from %s (enrollment policy)", id, clientHost)
+		s.auditRefusal(audit.ActionPeerRegistrationRejected, clientHost, id, map[string]string{
+			"reason": "enrollment_policy",
+		})
 		if s.isPendingEnrollment(id) {
 			// Keep the authenticated WS transport alive while approval is
 			// pending. Session delivery remains blocked by
@@ -602,6 +606,9 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 			return nil, false
 		}
 		s.refuseBannedPeer("WS registration", id, clientHost)
+		s.auditRefusal(audit.ActionPeerRegistrationRejected, clientHost, id, map[string]string{
+			"reason": "banned",
+		})
 		return nil, false
 	}
 

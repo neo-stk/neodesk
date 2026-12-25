@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -416,5 +417,37 @@ func TestARefusedSessionReachesNoDevice(t *testing.T) {
 			}
 			expectNothingAt(t, recv)
 		})
+	}
+}
+
+// TestASessionNamesItsAccountHoweverTheTokenIsWritten: a token in upper case
+// or with a space around it signs in, and the audit entry and the session
+// record name the account too.
+func TestASessionNamesItsAccountHoweverTheTokenIsWritten(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	srv.localIP.Store("198.51.100.20")
+	srv.SetAuditLogger(audit.NewLogger(""))
+	user := &db.User{Username: "caller", PasswordHash: "hash", Role: "operator"}
+	if err := database.CreateUser(user); err != nil {
+		t.Fatal(err)
+	}
+	token := strings.Repeat("ab", 32)
+	if err := database.CreateClientSession(&db.ClientSession{
+		TokenHash: hashOpaqueClientToken(token), UserID: user.ID,
+		CreatedAt: httpx.TimeOf(time.Now()), ExpiresAt: httpx.TimeOf(time.Now().Add(time.Hour)),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	putOnlinePeer(srv, "TOKENTGT1", "203.0.113.91", 52000, peer.ConnTCP)
+	rr := srv.handleRequestRelayTCP(&pb.RequestRelay{Id: "TOKENTGT1", Uuid: "token-form", Token: " " + strings.ToUpper(token) + " "},
+		udpAddr("198.51.100.91", 51000), peer.ConnTCP).GetRelayResponse()
+	if rr == nil || rr.RefuseReason != "" {
+		t.Fatalf("the relay request: %+v", rr)
+	}
+	if got := srv.auditLog.RecentByAction(audit.ActionConnectionAllowed, 5); len(got) != 1 || got[0].Details["username"] != "caller" {
+		t.Errorf("the audit entry doesn't name the account: %+v", got)
+	}
+	if list, err := database.ListPeerConnectionSessions("TOKENTGT1", 5); err != nil || len(list) != 1 || list[0].Username != "caller" {
+		t.Errorf("the session record doesn't name the account: %+v, %v", list, err)
 	}
 }
