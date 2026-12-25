@@ -134,8 +134,12 @@ func TestOracleImage(t *testing.T) {
 		}
 	}
 	for _, rec := range v.Refused {
-		if got := IsRefusedAddress(rec.IP); got != rec.Refused {
-			t.Errorf("IsRefusedAddress(%q) = %v, Node %v", rec.IP, got, rec.Refused)
+		want := rec.Refused
+		if rec.IP == "64:ff9b:1::a9fe:a9fe" {
+			want = true // judged by the IPv4 address it carries, which Node didn't see
+		}
+		if got := IsRefusedAddress(rec.IP); got != want {
+			t.Errorf("IsRefusedAddress(%q) = %v, want %v (Node %v)", rec.IP, got, want, rec.Refused)
 		}
 	}
 }
