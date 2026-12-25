@@ -54,7 +54,10 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msh := gw.BuildMSH("NeoDeskInterop", meshID, strings.Replace(srv.URL, "https://", "wss://", 1)+"/agent.ashx")
+	msh, err := gw.BuildMSH("NeoDeskInterop", meshID, strings.Replace(srv.URL, "https://", "wss://", 1)+"/agent.ashx")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(dir, "meshagent.msh"), []byte(msh), 0600); err != nil {
 		t.Fatal(err)
 	}
