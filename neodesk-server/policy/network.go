@@ -106,8 +106,12 @@ func (r *NetworkResolver) settingsOf(orgIDs []string) (NetworkSettings, error) {
 		}
 	}
 	settings := NetworkSettings{}
-	if raw, err := json.Marshal(Merge(policies)["network"]); err == nil {
-		_ = json.Unmarshal(raw, &settings)
+	raw, err := json.Marshal(Merge(policies)["network"])
+	if err == nil {
+		err = json.Unmarshal(raw, &settings)
+	}
+	if err != nil {
+		log.Printf("[policy] a rule in the network policy of organizations %s has a value of the wrong type and doesn't count: %v", strings.Join(orgIDs, ", "), err)
 	}
 	return settings, nil
 }
