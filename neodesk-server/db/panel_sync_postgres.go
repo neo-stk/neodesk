@@ -12,16 +12,24 @@ import (
 // PostgresDB implements PanelSyncStore when panel tables are in the consolidated database.
 var _ PanelSyncStore = (*PostgresDB)(nil)
 
-// pgHasTable reports whether the table is in the connection's current
-// schema, where Migrate and the console create their tables.
-func (pg *PostgresDB) pgHasTable(name string) bool {
-	var exists bool
-	err := pg.pool.QueryRow(pg.ctx,
-		`SELECT EXISTS (
-			SELECT 1 FROM information_schema.tables
-			WHERE table_schema = current_schema() AND table_name = $1
-		)`, name).Scan(&exists)
-	return err == nil && exists
+// hasTables reports whether all the tables are in the connection's current
+// schema, where Migrate and the console create their tables. A check that
+// fails is an error, never a missing table.
+func (pg *PostgresDB) hasTables(names ...string) (bool, error) {
+	for _, name := range names {
+		var exists bool
+		if err := pg.pool.QueryRow(pg.ctx,
+			`SELECT EXISTS (
+				SELECT 1 FROM information_schema.tables
+				WHERE table_schema = current_schema() AND table_name = $1
+			)`, name).Scan(&exists); err != nil {
+			return false, fmt.Errorf("db: look for the table %s: %w", name, err)
+		}
+		if !exists {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // GetUserIDByUsername returns the user id from the consolidated users table.
@@ -37,8 +45,8 @@ func (pg *PostgresDB) GetUserIDByUsername(username string) (int64, error) {
 
 // ListPanelDeviceGroups returns custom device groups (excludes folder_* mirror guids).
 func (pg *PostgresDB) ListPanelDeviceGroups() ([]PanelDeviceGroup, error) {
-	if !pg.pgHasTable("device_groups") {
-		return nil, nil
+	if ok, err := pg.hasTables("device_groups"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx, `
 		SELECT id, guid, name, COALESCE(note,''), COALESCE(source_type,'manual'), COALESCE(tag_filter,'')
@@ -70,7 +78,9 @@ func (pg *PostgresDB) ListPanelDeviceGroups() ([]PanelDeviceGroup, error) {
 
 func (pg *PostgresDB) loadDeviceGroupAccess(deviceGroupID int64) ([]string, []string, error) {
 	var users []string
-	if pg.pgHasTable("device_group_user_access") {
+	if ok, err := pg.hasTables("device_group_user_access"); err != nil {
+		return nil, nil, err
+	} else if ok {
 		rows, err := pg.pool.Query(pg.ctx, `
 			SELECT u.username FROM device_group_user_access a
 			INNER JOIN users u ON u.id = a.user_id
@@ -90,10 +100,15 @@ func (pg *PostgresDB) loadDeviceGroupAccess(deviceGroupID int64) ([]string, []st
 			}
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	var groupGUIDs []string
-	if pg.pgHasTable("device_group_user_group_access") && pg.pgHasTable("user_groups") {
+	if ok, err := pg.hasTables("device_group_user_group_access", "user_groups"); err != nil {
+		return nil, nil, err
+	} else if ok {
 		rows, err := pg.pool.Query(pg.ctx, `
 			SELECT ug.guid FROM device_group_user_group_access a
 			INNER JOIN user_groups ug ON ug.id = a.user_group_id
@@ -113,14 +128,17 @@ func (pg *PostgresDB) loadDeviceGroupAccess(deviceGroupID int64) ([]string, []st
 			}
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
 	}
 	return users, groupGUIDs, nil
 }
 
 // ListDeviceGroupMemberPeerIDs returns peer IDs assigned to a device group.
 func (pg *PostgresDB) ListDeviceGroupMemberPeerIDs(deviceGroupID int64) ([]string, error) {
-	if !pg.pgHasTable("device_group_members") {
-		return nil, nil
+	if ok, err := pg.hasTables("device_group_members"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx,
 		`SELECT peer_id FROM device_group_members WHERE device_group_id = $1 ORDER BY peer_id ASC`,
@@ -146,8 +164,11 @@ func (pg *PostgresDB) ListDeviceGroupMemberPeerIDs(deviceGroupID int64) ([]strin
 // ListDeviceGroupGUIDsForPeer returns device-group GUIDs that include the peer.
 func (pg *PostgresDB) ListDeviceGroupGUIDsForPeer(peerID string) ([]string, error) {
 	peerID = strings.TrimSpace(peerID)
-	if peerID == "" || !pg.pgHasTable("device_group_members") || !pg.pgHasTable("device_groups") {
+	if peerID == "" {
 		return nil, nil
+	}
+	if ok, err := pg.hasTables("device_group_members", "device_groups"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx, `
 		SELECT g.guid FROM device_groups g
@@ -174,8 +195,8 @@ func (pg *PostgresDB) ListDeviceGroupGUIDsForPeer(peerID string) ([]string, erro
 
 // ListUserGroupGUIDsForUser returns user-group GUIDs the user belongs to.
 func (pg *PostgresDB) ListUserGroupGUIDsForUser(userID int64) ([]string, error) {
-	if !pg.pgHasTable("user_group_members") || !pg.pgHasTable("user_groups") {
-		return nil, nil
+	if ok, err := pg.hasTables("user_group_members", "user_groups"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx, `
 		SELECT ug.guid FROM user_groups ug
@@ -201,8 +222,8 @@ func (pg *PostgresDB) ListUserGroupGUIDsForUser(userID int64) ([]string, error) 
 
 // ListFolders returns panel folder definitions.
 func (pg *PostgresDB) ListFolders() ([]PanelFolder, error) {
-	if !pg.pgHasTable("folders") {
-		return nil, nil
+	if ok, err := pg.hasTables("folders"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx,
 		`SELECT id, name FROM folders ORDER BY sort_order ASC, name ASC`)
@@ -224,8 +245,8 @@ func (pg *PostgresDB) ListFolders() ([]PanelFolder, error) {
 // ListFolderAssignments returns device_id → folder_id.
 func (pg *PostgresDB) ListFolderAssignments() (map[string]int64, error) {
 	out := make(map[string]int64)
-	if !pg.pgHasTable("device_folder_assignments") {
-		return out, nil
+	if ok, err := pg.hasTables("device_folder_assignments"); err != nil || !ok {
+		return out, err
 	}
 	rows, err := pg.pool.Query(pg.ctx, `SELECT device_id, folder_id FROM device_folder_assignments`)
 	if err != nil {
@@ -249,8 +270,8 @@ func (pg *PostgresDB) ListFolderAssignments() (map[string]int64, error) {
 // ListPeerSysinfo returns peer_id → sysinfo from peer_sysinfo when present.
 func (pg *PostgresDB) ListPeerSysinfo() (map[string]ConsolePeerSysinfo, error) {
 	out := make(map[string]ConsolePeerSysinfo)
-	if !pg.pgHasTable("peer_sysinfo") {
-		return out, nil
+	if ok, err := pg.hasTables("peer_sysinfo"); err != nil || !ok {
+		return out, err
 	}
 	rows, err := pg.pool.Query(pg.ctx,
 		`SELECT peer_id, hostname, username, platform, version FROM peer_sysinfo`)
@@ -274,8 +295,8 @@ func (pg *PostgresDB) ListPeerSysinfo() (map[string]ConsolePeerSysinfo, error) {
 
 // FolderGroupAccess loads allowed_users / allowed_groups for folder_<id> mirror group.
 func (pg *PostgresDB) FolderGroupAccess(folderID int64) ([]string, []string, error) {
-	if !pg.pgHasTable("device_groups") {
-		return nil, nil, nil
+	if ok, err := pg.hasTables("device_groups"); err != nil || !ok {
+		return nil, nil, err
 	}
 	var id int64
 	guid := fmt.Sprintf("folder_%d", folderID)
@@ -291,8 +312,11 @@ func (pg *PostgresDB) FolderGroupAccess(folderID int64) ([]string, []string, err
 
 // ListUserPeerGrants returns peer IDs directly granted to a panel user.
 func (pg *PostgresDB) ListUserPeerGrants(userID int64) ([]string, error) {
-	if userID <= 0 || !pg.pgHasTable("user_peer_grants") {
+	if userID <= 0 {
 		return nil, nil
+	}
+	if ok, err := pg.hasTables("user_peer_grants"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx, `
 		SELECT peer_id FROM user_peer_grants WHERE user_id = $1 ORDER BY peer_id ASC`, userID)
@@ -316,7 +340,9 @@ func (pg *PostgresDB) ListUserPeerGrants(userID int64) ([]string, error) {
 
 // DeviceScopeDefaultRestricted reads panel settings for default-deny device visibility.
 func (pg *PostgresDB) DeviceScopeDefaultRestricted() bool {
-	if pg.pgHasTable("settings") {
+	if ok, err := pg.hasTables("settings"); err != nil {
+		return true // unknown: the strict one
+	} else if ok {
 		var value string
 		err := pg.pool.QueryRow(pg.ctx, `SELECT value FROM settings WHERE key = 'device_scope_default' LIMIT 1`).Scan(&value)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {

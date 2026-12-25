@@ -21,8 +21,8 @@ func (pg *PostgresDB) deviceGroupIDPostgres(guid string) (int64, error) {
 
 // ListDeviceGroupPeerIDs returns the peer IDs assigned to a device group.
 func (pg *PostgresDB) ListDeviceGroupPeerIDs(groupGUID string) ([]string, error) {
-	if !pg.pgHasTable("device_group_members") {
-		return nil, nil
+	if ok, err := pg.hasTables("device_group_members"); err != nil || !ok {
+		return nil, err
 	}
 	id, err := pg.deviceGroupIDPostgres(groupGUID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -134,7 +134,9 @@ func (pg *PostgresDB) GetDeviceGroupACL(groupGUID string) (*DeviceGroupACL, erro
 	if err != nil {
 		return nil, err
 	}
-	if pg.pgHasTable("device_group_user_access") {
+	if ok, err := pg.hasTables("device_group_user_access"); err != nil {
+		return nil, err
+	} else if ok {
 		rows, err := pg.pool.Query(pg.ctx, `
 			SELECT u.username FROM device_group_user_access a
 			INNER JOIN users u ON u.id = a.user_id
@@ -149,7 +151,9 @@ func (pg *PostgresDB) GetDeviceGroupACL(groupGUID string) (*DeviceGroupACL, erro
 		}
 		acl.AllowedUsers = users
 	}
-	if pg.pgHasTable("device_group_user_group_access") {
+	if ok, err := pg.hasTables("device_group_user_group_access"); err != nil {
+		return nil, err
+	} else if ok {
 		rows, err := pg.pool.Query(pg.ctx, `
 			SELECT ug.guid FROM device_group_user_group_access a
 			INNER JOIN user_groups ug ON ug.id = a.user_group_id
@@ -211,8 +215,8 @@ func (pg *PostgresDB) SetDeviceGroupACL(groupGUID string, acl *DeviceGroupACL) e
 
 // ListFolders returns every panel folder.
 func (pg *PostgresDB) ListPanelFolders() ([]*Folder, error) {
-	if !pg.pgHasTable("folders") {
-		return nil, nil
+	if ok, err := pg.hasTables("folders"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx, `
 		SELECT id, name, COALESCE(color,''), COALESCE(icon,''), COALESCE(sort_order,0), COALESCE(created_at::text,'')
@@ -285,8 +289,8 @@ func (pg *PostgresDB) SetDevicePanelFolder(peerID string, folderID int64) error 
 // ListDeviceFolderAssignments returns device id → folder id.
 func (pg *PostgresDB) ListPanelDeviceFolderAssignments() (map[string]int64, error) {
 	out := make(map[string]int64)
-	if !pg.pgHasTable("device_folder_assignments") {
-		return out, nil
+	if ok, err := pg.hasTables("device_folder_assignments"); err != nil || !ok {
+		return out, err
 	}
 	rows, err := pg.pool.Query(pg.ctx, `SELECT device_id, folder_id FROM device_folder_assignments`)
 	if err != nil {
@@ -310,8 +314,11 @@ func (pg *PostgresDB) ListPanelDeviceFolderAssignments() (map[string]int64, erro
 
 // ListUserPeerGrants returns the peer IDs granted directly to one user.
 func (pg *PostgresDB) ListPanelUserPeerGrants(userID int64) ([]string, error) {
-	if userID <= 0 || !pg.pgHasTable("user_peer_grants") {
+	if userID <= 0 {
 		return nil, nil
+	}
+	if ok, err := pg.hasTables("user_peer_grants"); err != nil || !ok {
+		return nil, err
 	}
 	rows, err := pg.pool.Query(pg.ctx,
 		`SELECT peer_id FROM user_peer_grants WHERE user_id = $1 ORDER BY peer_id ASC`, userID)
