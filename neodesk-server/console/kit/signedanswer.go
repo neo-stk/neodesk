@@ -3,9 +3,11 @@ package kit
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"strconv"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/signedanswer"
 )
@@ -53,17 +55,66 @@ func (d *Deps) SignedAnswerTo(kind string, deviceOf func(r *http.Request) string
 			plain.Header.Del("If-None-Match")
 			answer := &heldAnswer{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(answer, plain)
+			// The server takes the service channel for the rule reads, so it
+			// says so inside what the signature covers, not only in the
+			// strippable hint of GET /api/telemetry/key: the app learns the
+			// capability here at the latest and then won't be talked out of
+			// sealing these calls (docs/hybrid-encryption.md, "The service
+			// channel"). An older app ignores the extra field.
+			body := answer.body.Bytes()
+			if sealsRuleReadsKind(kind) && d.SealsRuleReads != nil && d.SealsRuleReads() {
+				if sealed, ok := withSealsRuleReads(body); ok {
+					body = sealed
+					// The handler set Content-Length and the ETag from the
+					// shorter body (httpx.WriteJSONBytes); set them anew, or Go
+					// refuses the longer Write and sends nothing.
+					w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+					w.Header().Set("ETag", httpx.ETag(body))
+				}
+			}
 			signature, at := d.SignAnswer(signedanswer.Answer{
-				Kind: kind, DeviceID: device, Nonce: nonce, Request: request, Status: answer.status, Body: answer.body.Bytes(),
+				Kind: kind, DeviceID: device, Nonce: nonce, Request: request, Status: answer.status, Body: body,
 			})
 			if signature != nil {
 				w.Header().Set(SignatureHeader, base64.StdEncoding.EncodeToString(signature))
 				w.Header().Set(SignedAtHeader, strconv.FormatUint(at, 10))
 			}
 			w.WriteHeader(answer.status)
-			_, _ = w.Write(answer.body.Bytes())
+			_, _ = w.Write(body)
 		})
 	}
+}
+
+// sealsRuleReadsKind reports whether a signed answer of this kind carries the
+// signed "seals_rule_reads" word: the rule reads a device's background
+// service may seal on its own channel (api.serviceSealedCalls).
+func sealsRuleReadsKind(kind string) bool {
+	switch kind {
+	case "resource-policy", "device-policy", "recording-rule":
+		return true
+	}
+	return false
+}
+
+// withSealsRuleReads adds "seals_rule_reads": true to a JSON-object answer
+// body, so the signature that covers the body covers the word too. It
+// reports false, and the body is left as it is, when the body is not a JSON
+// object or already has the field; the app then learns the capability from
+// another signed read.
+func withSealsRuleReads(body []byte) ([]byte, bool) {
+	var object map[string]json.RawMessage
+	if json.Unmarshal(body, &object) != nil || object == nil {
+		return nil, false
+	}
+	if _, has := object["seals_rule_reads"]; has {
+		return nil, false
+	}
+	object["seals_rule_reads"] = json.RawMessage("true")
+	out, err := json.Marshal(object)
+	if err != nil {
+		return nil, false
+	}
+	return out, true
 }
 
 // heldAnswer keeps an answer's status and body back until it is signed.

@@ -1,8 +1,10 @@
 package kit
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -68,6 +70,89 @@ func TestSignedAnswer(t *testing.T) {
 		}
 		if w.Header().Get(SignatureHeader) != "c2lnbmF0dXJl" || w.Header().Get(SignedAtHeader) != "1800000000000" {
 			t.Errorf("%s: headers %v", c.name, w.Header())
+		}
+	}
+}
+
+// A rule read carries the "seals_rule_reads" word inside what the signature
+// covers, so the app can't be talked out of sealing these calls. It goes
+// only into a JSON object and only for a rule-read kind
+// (neodeskapp/neodesk#1297).
+func TestSignedAnswerCarriesSealsRuleReads(t *testing.T) {
+	nonce := strings.Repeat("n", 32)
+	query := "?nonce=" + base64.RawURLEncoding.EncodeToString([]byte(nonce))
+	run := func(kind string, seals bool, write func(w http.ResponseWriter, r *http.Request)) signedanswer.Answer {
+		var got signedanswer.Answer
+		d := &Deps{
+			SignAnswer:     func(a signedanswer.Answer) ([]byte, uint64) { got = a; return []byte("signature"), 1 },
+			SealsRuleReads: func() bool { return seals },
+		}
+		handler := middleware.Bodies(middleware.BodyOptions{})(d.SignedAnswer(kind)(http.HandlerFunc(write)))
+		r := httptest.NewRequest(http.MethodGet, "/api/nd/"+kind+query, nil)
+		r = r.WithContext(context.WithValue(r.Context(), deviceKey{}, &authn.DeviceAuth{DeviceID: "123456789"}))
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		// The bytes the app reads are the bytes that were signed.
+		if w.Body.String() != string(got.Body) {
+			t.Fatalf("%s: sent %q, signed %q", kind, w.Body.String(), got.Body)
+		}
+		return got
+	}
+
+	object := func(w http.ResponseWriter, r *http.Request) { JSON(w, r, http.StatusOK, map[string]any{"policy": nil}) }
+	if got := run("resource-policy", true, object); !strings.Contains(string(got.Body), `"seals_rule_reads":true`) {
+		t.Errorf("a rule read's signed body lacks the word: %s", got.Body)
+	}
+	// Only when the server seals, only for a rule-read kind, and only into a
+	// JSON object.
+	if got := run("resource-policy", false, object); strings.Contains(string(got.Body), "seals_rule_reads") {
+		t.Errorf("a server that can't seal still carried the word: %s", got.Body)
+	}
+	if got := run("some-rule", true, object); strings.Contains(string(got.Body), "seals_rule_reads") {
+		t.Errorf("a kind that isn't a rule read carried the word: %s", got.Body)
+	}
+	array := func(w http.ResponseWriter, r *http.Request) { JSON(w, r, http.StatusOK, []int{1, 2}) }
+	if got := run("recording-rule", true, array); strings.Contains(string(got.Body), "seals_rule_reads") {
+		t.Errorf("a non-object body was changed: %s", got.Body)
+	}
+}
+
+// Over a real connection the whole, longer body arrives — Content-Length and
+// the ETag are set anew for it — and it is the body that was signed. This
+// fails on a version that lengthens the body after httpx set Content-Length
+// from the shorter one.
+func TestSignedAnswerSealsRuleReadsOverTheWire(t *testing.T) {
+	nonce := strings.Repeat("n", 32)
+	query := "?nonce=" + base64.RawURLEncoding.EncodeToString([]byte(nonce))
+	for _, kind := range []string{"resource-policy", "device-policy", "recording-rule"} {
+		var signed []byte
+		d := &Deps{
+			SignAnswer: func(a signedanswer.Answer) ([]byte, uint64) {
+				signed = append([]byte(nil), a.Body...)
+				return []byte("sig"), 1
+			},
+			SealsRuleReads: func() bool { return true },
+		}
+		inner := d.SignedAnswer(kind)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			JSON(w, r, http.StatusOK, map[string]any{"policy": nil})
+		}))
+		withDevice := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			inner.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), deviceKey{}, &authn.DeviceAuth{DeviceID: "123456789"})))
+		})
+		srv := httptest.NewServer(middleware.Bodies(middleware.BodyOptions{})(withDevice))
+		resp, err := http.Get(srv.URL + "/api/nd/" + kind + query)
+		if err != nil {
+			srv.Close()
+			t.Fatalf("%s: %v", kind, err)
+		}
+		got, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		srv.Close()
+		if !bytes.Equal(got, signed) {
+			t.Errorf("%s: the body over the wire %q is not the signed body %q", kind, got, signed)
+		}
+		if !strings.Contains(string(got), `"seals_rule_reads":true`) {
+			t.Errorf("%s: the body over the wire lacks the word: %q", kind, got)
 		}
 	}
 }

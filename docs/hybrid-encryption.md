@@ -188,15 +188,26 @@ With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 6827 bytes, 
 
 An app without an accepted server key holds its records back, in the order they happened, and sends them in that order. Later ones wait for earlier ones.
 
+### The service channel
+
+The rules a computer reads — `GET /api/nd/resource-policy`, `/api/nd/resource-policy/events`, `POST /api/nd/resource-policy/report`, `GET /api/nd/device-policy` and `GET /api/nd/recording-rule` — are sealed in format 2 as well, so the policy a computer is governed by stays closed on the way, not only signed ([signed-answers.md](signed-answers.md)). On Windows and Headless the one full-rights process seals them with the device's key and the device's sequence, as any other request.
+
+On a Linux or macOS desktop the background service reads these itself, in another process than the one that keeps that sequence. It has the device's key, so it seals with it, but marks the envelope `"channel": "service"` and numbers it with a sequence of its own, and the request's label is `neodesk telemetry2 service request` (`neodesk telemetry2 service request signed` for the signature) in place of `neodesk telemetry2 request`. The server keeps a third number per device, beside the device's and the root channel's, so a request of one channel never passes for another. The channel seals only the calls above; the server refuses it for anything else, before it takes a number.
+
+The channel is no proof that root sent the request. The heartbeat process holds the device's key too and could sign the same, and it could already read these rules with the account's token; the label only keeps the service's count apart. Nothing should read it as authority.
+
+A server that takes the channel says so two ways. The signed rule answers carry `"seals_rule_reads": true` in their body, so the word is inside what the server's signature covers ([signed-answers.md](signed-answers.md)); an older app ignores the unknown field. The answer of `GET /api/telemetry/key` carries the same word beside its hybrid key, but there it is unsigned, so whoever can read inside the TLS connection — the very reader this sealing is against — could strip it; it is only an early hint. The app remembers the capability for the server, as it remembers the hybrid key, for 24 hours after the last signed one. It learns it from a signed rule answer at the latest, and from then seals these calls or holds them, never sending them unsealed, even if the key answer later lacks the word. An older server leaves both out and the calls go signed over HTTPS as before; a server put back to an older version is still reached, because the app keeps expecting the seal for a day at most and then falls back, as the heartbeat does.
+
 ### What stays open
 
 - An app that has not had an answer of this server for 24 hours can be given one from before the server's update.
+- The very first rule read of an app that doesn't yet know a server can go unsealed: the app has no signed answer from it yet, so it has only the key answer's hint, and someone who strips that there sends the read in the clear once. Every read after the first signed answer is held to the seal.
 - Neither format seals the `Authorization` header. Over `http://` it can be read.
 - The apps seal their heartbeats and the reads of the Devices tab: `/api/peers`, `/api/users` and `/api/device-group/accessible`. These calls have no envelope, so use HTTPS for them:
   - signing in, enrollment, pairing, joining and assigning a computer (`--assign`)
   - system information, the address book, the branding and the update check
   - the chat with its files, tickets and support sessions
-  - recordings and the rule for them, device policy and resource policy with their reports
+  - the recordings a session uploads, and the note that the recording rule refused a session
   - the time without input in a billed session
   - the question for the answer to a device's password check, and the mail after a restart
 

@@ -82,7 +82,20 @@ func (s *Server) secureEnvelopeMiddleware(next http.Handler) http.Handler {
 			// neodesk_envelope object used by heartbeat responses.
 			envelopeRaw = wrapped.NeoDeskEnvelope
 		}
-		opened, err := s.openTelemetryEnvelope(deviceID, envelopeRaw, callOf(r))
+		call := callOf(r)
+		// The background service seals a rule read or report with the device's
+		// key but a count of its own, marked by the service channel. It may do
+		// so only for those calls; anything else on this channel is refused
+		// before a number is taken.
+		if channelOf(envelopeRaw) == envelopeChannelService {
+			if !serviceChannelAllows(call.method, call.path) {
+				sealedRejections.rejected("secure HTTP", deviceID, errServiceChannelPath)
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "secure_envelope_rejected"})
+				return
+			}
+			call.channel = envelopeChannelService
+		}
+		opened, err := s.openTelemetryEnvelope(deviceID, envelopeRaw, call)
 		if err != nil {
 			sealedRejections.rejected("secure HTTP", deviceID, err)
 			answer := map[string]any{"error": "secure_envelope_rejected"}

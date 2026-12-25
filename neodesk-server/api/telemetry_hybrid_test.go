@@ -356,3 +356,77 @@ func TestHybridMessageVectors(t *testing.T) {
 		}
 	}
 }
+
+// The background service seals a rule read with the device's key but a count
+// of its own, so it never shares the heartbeat's number, and a request of one
+// channel can't be replayed as the other. The server announces that it takes
+// the channel (neodeskapp/neodesk#1297).
+func TestServiceChannelSealsRuleReads(t *testing.T) {
+	srv, id, _, device, _, _ := newConnectionModeFixture(t)
+	app := newHybridApp(t, srv, id, device)
+	const read = "/api/nd/resource-policy"
+	serviceCall := sealedCall{method: "GET", path: read, channel: envelopeChannelService}
+	heartbeat := `{"id":"` + id + `"}`
+	service := func(seq uint64, method, path string) json.RawMessage {
+		return app.sealAs(telemetry2Service, envelopeChannelService, seq, method, path, "", `{"a":1}`)
+	}
+
+	if _, err := srv.openTelemetryEnvelope(id, service(1, "GET", read), serviceCall); err != nil {
+		t.Fatalf("a service-channel rule read is refused: %v", err)
+	}
+	// The same number still opens on the heartbeat's own count.
+	if _, err := srv.openTelemetryEnvelope(id, app.seal(1, "POST", "/api/heartbeat", "", heartbeat), heartbeatCall); err != nil {
+		t.Errorf("the service used up the heartbeat's number: %v", err)
+	}
+	// A service number, once taken, is not taken again.
+	if _, err := srv.openTelemetryEnvelope(id, service(1, "GET", read), serviceCall); err == nil {
+		t.Error("a used service number was taken again")
+	}
+	// The channel is signed, so neither opens as the other.
+	if _, err := srv.openTelemetryEnvelope(id, service(2, "GET", read), heartbeatCall); err == nil {
+		t.Error("a service request opened as a heartbeat")
+	}
+	// Even with the channel stripped and the heartbeat's own path, the label
+	// in the signature keeps a service request from passing for a heartbeat.
+	var e map[string]any
+	if err := json.Unmarshal(service(3, "POST", "/api/heartbeat"), &e); err != nil {
+		t.Fatal(err)
+	}
+	delete(e, "channel")
+	raw, _ := json.Marshal(e)
+	if _, err := srv.openTelemetryEnvelope(id, raw, heartbeatCall); err == nil {
+		t.Error("a relabelled service request opened as a heartbeat")
+	}
+
+	if a := keyAnswer(t, srv, "?nonce="+base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))); a["seals_rule_reads"] != true {
+		t.Errorf("the server doesn't announce that it takes rule reads: %#v", a["seals_rule_reads"])
+	}
+}
+
+// The service channel may seal only the rule reads and their reports; any
+// other call on it is refused before a number is taken.
+func TestServiceChannelOnlyRuleReads(t *testing.T) {
+	srv, id, _, device, _, _ := newConnectionModeFixture(t)
+	app := newHybridApp(t, srv, id, device)
+	ran := false
+	h := srv.secureEnvelopeMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ran = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	send := func(seq uint64, method, path string) int {
+		ran = false
+		body, _ := json.Marshal(map[string]any{"neodesk_envelope": app.sealAs(telemetry2Service, envelopeChannelService, seq, method, path, "", `{}`)})
+		req := httptest.NewRequest(method, path, bytes.NewReader(body))
+		req.Header.Set(secureHTTPEnvelopeHeader, "1")
+		req.Header.Set("X-NeoDesk-Device", id)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := send(1, "GET", "/api/nd/resource-policy"); !ran || code != http.StatusOK {
+		t.Errorf("an allowed service read didn't run: ran=%v code=%d", ran, code)
+	}
+	if code := send(2, "GET", "/api/peers"); ran || code != http.StatusUnauthorized {
+		t.Errorf("a service-channel call to another path ran: ran=%v code=%d", ran, code)
+	}
+}
