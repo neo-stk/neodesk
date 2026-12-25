@@ -831,7 +831,6 @@ type Database interface {
 	SavePeerUsage(peerID string, usage PeerUsage) error
 	GetPeerMetrics(peerID string, limit int) ([]*PeerMetric, error)
 	GetLatestPeerMetric(peerID string) (*PeerMetric, error)
-	CleanupOldMetrics(maxAge time.Duration) (int64, error) // Delete metrics older than maxAge
 
 	// NeoDesk device telemetry and heartbeat-delivered commands.
 	SaveTelemetrySnapshot(snapshot *TelemetrySnapshot) error
@@ -840,6 +839,7 @@ type Database interface {
 	// by device id; a device without one is missing.
 	GetTelemetrySnapshots(kind string, deviceIDs []string) (map[string]*TelemetrySnapshot, error)
 	QueueTelemetryCommand(command *TelemetryCommand) (int64, error)
+	CleanupOldTelemetryCommands(maxAge time.Duration) (int64, error)
 	// RaiseTelemetryCommandIDs makes the next command's id at least the
 	// microseconds of now. A device answers an id it knows with the result
 	// it had, so no server may use one that another server, or this one
@@ -1100,6 +1100,10 @@ type Database interface {
 	ResolveUserAssignmentKey(ref string) (string, error)
 	ResolveDeviceGroupAssignmentKey(ref string) (string, error)
 	EnsurePeerGUID(id string) (string, error)
+	// EnsureUserGUID is the assignment key of exactly the account with this
+	// ID. ResolveUserAssignmentKey takes what a person typed, and an
+	// account's name can read like another account's guid or ID.
+	EnsureUserGUID(userID int64) (string, error)
 	GetPeerIDByGUID(guid string) (string, error)
 	SetStrategyEnabled(guid string, enabled bool) error
 	ListProDeviceRefs(idFilter string, limit, offset int) ([]ProDeviceRef, int, error)
@@ -1150,6 +1154,8 @@ type Database interface {
 	TouchClientSession(id int64, expiresAt, lastUsed string) error
 	RevokeClientSessionByTokenHash(tokenHash string) error
 	RevokeClientSessionsForDevice(userID int64, clientID, clientUUID string) error
+	// CleanupExpiredClientSessions deletes the sessions that ended more than
+	// ClientSessionRetentionDays ago.
 	CleanupExpiredClientSessions() (int64, error)
 
 	UpsertBillingPeriodTotal(t *BillingPeriodTotal) error

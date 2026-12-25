@@ -18,11 +18,21 @@ func (noLease) Close()           {}
 // cleanupCounter counts the deletes the cleanup loops ask for.
 type cleanupCounter struct {
 	db.Database
-	sessions, availability int
+	sessions, availability, signIns, commands int
 }
 
 func (c *cleanupCounter) CleanupOldPeerConnectionSessions(time.Duration) (int64, error) {
 	c.sessions++
+	return 0, nil
+}
+
+func (c *cleanupCounter) CleanupExpiredClientSessions() (int64, error) {
+	c.signIns++
+	return 0, nil
+}
+
+func (c *cleanupCounter) CleanupOldTelemetryCommands(time.Duration) (int64, error) {
+	c.commands++
 	return 0, nil
 }
 
@@ -39,14 +49,14 @@ func TestCleanupLoopsRunOnlyOnTheLeaseHolder(t *testing.T) {
 	other := &cleanupCounter{}
 	cleanupConnectionSessions(other, noLease{}, nil)
 	cleanupAvailabilityHistory(other, noLease{}, nil)
-	if other.sessions != 0 || other.availability != 0 {
-		t.Errorf("without the leases: %d session and %d availability cleanups, want none", other.sessions, other.availability)
+	if *other != (cleanupCounter{}) {
+		t.Errorf("without the leases: %+v, want none", *other)
 	}
 
 	solo := &cleanupCounter{}
 	cleanupConnectionSessions(solo, cluster.Solo{}, nil)
 	cleanupAvailabilityHistory(solo, cluster.Solo{}, nil)
-	if solo.sessions != 1 || solo.availability != 1 {
-		t.Errorf("alone: %d session and %d availability cleanups, want one each", solo.sessions, solo.availability)
+	if *solo != (cleanupCounter{sessions: 1, availability: 1, signIns: 1, commands: 1}) {
+		t.Errorf("alone: %+v, want one each", *solo)
 	}
 }
