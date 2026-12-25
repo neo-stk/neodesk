@@ -14,7 +14,7 @@
 // theirs. Taking the address away, or only changing its case, needs no
 // confirmation either. Your account and the operator profile ask the
 // person's password (or a passkey or the app's code) before their own
-// new address (Changer.Reconfirm). An account from a
+// address changes or goes (Changer.Reconfirm). An account from a
 // directory or single sign-on gets its address from there and is refused.
 //
 // Every change that takes effect ends the account's other sessions and
@@ -106,12 +106,11 @@ type Changer struct {
 	// proves the address.
 	Invited    func(ctx context.Context, t Target) (bool, error)
 	SendInvite func(r *http.Request, t Target, email string) error
-	// Reconfirm makes a new address of the account's own ask the person
-	// to prove again that it is them, with the "password" or "code" of the
-	// request's body (stepup.Reconfirm): password links go to the address.
-	// Taking the address away, or changing only its case, sends them
-	// nowhere new and asks nothing. A missing or wrong one is a Refusal
-	// with stepup's reason as its code.
+	// Reconfirm makes a new address of the account's own, or none, ask the
+	// person to prove again that it is them, with the "password" or "code"
+	// of the request's body (stepup.Reconfirm): password links and notices
+	// go to the address. Changing only its case asks nothing. A missing or
+	// wrong one is a Refusal with stepup's reason as its code.
 	Reconfirm bool
 }
 
@@ -156,6 +155,26 @@ func Refuse(t Target, email string) error {
 	return nil
 }
 
+// caseOnly reports whether two addresses differ only in the case of the
+// letters A to Z. Any other letter makes another address.
+func caseOnly(a, b string) bool {
+	lower := func(c byte) byte {
+		if 'A' <= c && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		return c
+	}
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		if lower(a[i]) != lower(b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 // Request asks for the account's address to become email (normalized,
 // "" to take it away). self says the account changes its own.
 func (c *Changer) Request(r *http.Request, t Target, email string, self bool) (Outcome, error) {
@@ -167,11 +186,11 @@ func (c *Changer) Request(r *http.Request, t Target, email string, self bool) (O
 		return Outcome{}, err
 	}
 	ready := accountmail.Ready(ctx, c.D)
-	confirmable := email != "" && !strings.EqualFold(email, t.Email)
+	confirmable := email != "" && !caseOnly(email, t.Email)
 	if self && confirmable && !ready {
 		return Outcome{}, &Refusal{Status: http.StatusConflict, Code: NeedsMail, Key: "users.email_change_needs_mail"}
 	}
-	if self && confirmable && c.Reconfirm {
+	if self && c.Reconfirm && (confirmable || email == "") {
 		if err := c.reconfirm(r, t); err != nil {
 			return Outcome{}, err
 		}
@@ -181,7 +200,7 @@ func (c *Changer) Request(r *http.Request, t Target, email string, self bool) (O
 		switch {
 		case email == "":
 			how = "removed"
-		case strings.EqualFold(email, t.Email):
+		case caseOnly(email, t.Email):
 			how = HowCaseOnly
 		}
 		if err := c.apply(r, t, email, self, how); err != nil {

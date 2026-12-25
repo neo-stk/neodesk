@@ -8,7 +8,8 @@
   with a link to the email settings for those who may open them, and has
   no form (the server refuses the change with email_change_needs_mail,
   A272). A new address asks for the account's password again, since
-  password links go to it. A directory or single sign-on account gets
+  password links go to it, and so does Remove, an action of its own next
+  to the address. A directory or single sign-on account gets
   its address from there: the part says so and has no form.
 -->
 <script lang="ts">
@@ -32,6 +33,7 @@
 	import SaveBar from '#lib/ui/SaveBar.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
+	import { prompt } from '#lib/ui/dialogs.svelte.ts';
 	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { EMAIL_NEEDS_MAIL, emailRefusal } from '#lib/account/email-refusal.ts';
 
@@ -61,10 +63,8 @@
 	const form = createForm({
 		initial: { email: '', password: '' },
 		validate: (v) => ({
-			email:
-				v.email.trim() && !/^[^\s@]+@[^\s@]+$/.test(v.email.trim()) ? t('users.invalid_email') : undefined,
-			// Taking the address away asks no password
-			password: v.email.trim() && !v.password ? t('auth.password_required') : undefined
+			email: /^[^\s@]+@[^\s@]+$/.test(v.email.trim()) ? undefined : t('users.invalid_email'),
+			password: v.password ? undefined : t('auth.password_required')
 		}),
 		submit: async (v) => {
 			let next: OwnEmail;
@@ -101,6 +101,19 @@
 			busy = false;
 		}
 	}
+
+	async function remove(address: string) {
+		const password = await prompt({
+			title: t('account.passkey_remove_title', { name: address }),
+			message: t('account.email_note'),
+			label: t('settings.current_password'),
+			hint: t('account.passkey_password_hint'),
+			type: 'password',
+			required: true,
+			confirmLabel: t('actions.remove')
+		});
+		if (password !== null) await act(() => changeOwnEmail('', password), t('ui_form.saved'));
+	}
 </script>
 
 <section class="section" id="email" aria-labelledby="email-title">
@@ -112,9 +125,17 @@
 		<States kind="loading" />
 	{:else}
 		<p class="email-now">
-			{#if current.email}<span class="email-value">{current.email}</span>{:else}<span class="text-muted"
-					>{t('account.email_none')}</span
-				>{/if}
+			{#if current.email}
+				{@const address = current.email}
+				<span class="email-value">{address}</span>
+				{#if !external && current.mail_ready}
+					<Button size="sm" variant="danger-quiet" disabled={busy} onclick={() => void remove(address)}
+						>{t('actions.remove')}</Button
+					>
+				{/if}
+			{:else}
+				<span class="text-muted">{t('account.email_none')}</span>
+			{/if}
 		</p>
 		{#if current.email_pending}
 			{@const pending = current.email_pending}
@@ -199,6 +220,10 @@
 
 <style>
 	.email-now {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 		margin: 0 0 var(--space-3);
 	}
 	.email-value {

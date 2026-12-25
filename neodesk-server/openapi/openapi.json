@@ -75322,7 +75322,7 @@
    "put": {
     "operationId": "accountSetProfile",
     "summary": "Change the account's own profile: name, email, phone, picture, time zone, Formats and Clock",
-    "description": "Give only what changes; a field left out keeps its value, and a body with none of them changes nothing. Text fields are cut to 200 characters, null saves \"\". A new email address needs the account's password (or its sign-in code) and waits for a confirmation mail; when that is refused, the other fields are saved anyway and the answer is the refusal with saved naming them. Only the console calls it, in a signed-in session: an API token can't change its account's profile.",
+    "description": "Give only what changes; a field left out keeps its value, and a body with none of them changes nothing. Text fields are cut to 200 characters, null saves \"\". A new email address, or none, needs the account's password (or its sign-in code), and a new one waits for a confirmation mail; when that is refused, the other fields are saved anyway and the answer is the refusal with saved naming them. Only the console calls it, in a signed-in session: an API token can't change its account's profile.",
     "tags": [
      "account"
     ],
