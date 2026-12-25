@@ -18,7 +18,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -35,6 +34,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/webui"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sourcetree"
 )
 
 // Answer is what the API server says to every call during one request.
@@ -123,6 +123,10 @@ type World struct {
 // NewWorld builds a World and lets register add the routes.
 func NewWorld(t *testing.T, register func(d *kit.Deps)) *World {
 	t.Helper()
+	languages, err := consoleLanguages()
+	if err != nil {
+		t.Fatalf("the console's English texts: %v", err)
+	}
 	w := &World{t: t, cookies: map[string]string{}}
 	db := storetest.Migrated(t)
 	sessions, err := session.New(context.Background(), session.Options{DB: db, Secret: "proxytest-secret-0123456789abcdef0123456789"})
@@ -152,7 +156,7 @@ func NewWorld(t *testing.T, register func(d *kit.Deps)) *World {
 		}
 	})
 	w.steps = middleware.Bodies(middleware.BodyOptions{})(sessions.Middleware(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if !w.Deps.Router.Serve(rw, kit.Begin(r, httpx.TrustProxy{}, consoleLanguages())) {
+		if !w.Deps.Router.Serve(rw, kit.Begin(r, httpx.TrustProxy{}, languages)) {
 			httpx.WriteBody(rw, r, http.StatusNotFound, "text/plain; charset=utf-8", []byte("no route"))
 		}
 	})))
@@ -508,30 +512,33 @@ func describeAnswer(a *Answer) string {
 // consoleLanguages hold the api_errors texts of the console's English
 // language file, so the routes answer their errors in English as the
 // console does; every other key answers with itself, as without languages.
-var consoleLanguages = sync.OnceValue(func() *i18n.Bundle {
-	_, here, _, _ := runtime.Caller(0)
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(here), "..", "..", "static", "files", "lang", "en.json"))
+var consoleLanguages = sync.OnceValues(func() (*i18n.Bundle, error) {
+	server, err := sourcetree.Server()
 	if err != nil {
-		return nil
+		return nil, err
+	}
+	raw, err := os.ReadFile(filepath.Join(server, "console", "static", "files", "lang", "en.json"))
+	if err != nil {
+		return nil, err
 	}
 	var texts struct {
 		APIErrors json.RawMessage `json:"api_errors"`
 	}
-	if json.Unmarshal(raw, &texts) != nil {
-		return nil
+	if err := json.Unmarshal(raw, &texts); err != nil {
+		return nil, err
 	}
 	dir, err := os.MkdirTemp("", "proxytest-lang")
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	content := `{"meta":{"lang":"en","name":"English","native_name":"English"},"api_errors":` + string(texts.APIErrors) + `}`
-	if os.WriteFile(filepath.Join(dir, "en.json"), []byte(content), 0o644) != nil {
-		return nil
+	if err := os.WriteFile(filepath.Join(dir, "en.json"), []byte(content), 0o644); err != nil {
+		return nil, err
 	}
 	b := i18n.New(dir, "en")
 	b.Logf = func(string, ...any) {}
 	b.Load()
-	return b
+	return b, nil
 })
 
 // renameQuery gives the query parameters of v's request their new names,
