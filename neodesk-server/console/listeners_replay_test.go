@@ -661,6 +661,15 @@ func firstBody(rs []reply) string {
 	return string(rs[0].body)
 }
 
+// notTooLarge is a request the port no longer refuses for its size; what its
+// route answers to it doesn't matter here.
+func notTooLarge(_ *testing.T, got []reply, _ bool) string {
+	if len(got) != 1 || got[0].status == http.StatusRequestEntityTooLarge {
+		return fmt.Sprintf("want one answer other than 413, got %v", statuses(got))
+	}
+	return ""
+}
+
 // knownClientAPI are the exchanges of the client API port where Go
 // answers otherwise than Node on purpose.
 var knownClientAPI = map[string]func(t *testing.T, got []reply, closed bool) string{
@@ -708,9 +717,17 @@ var knownClientAPI = map[string]func(t *testing.T, got []reply, closed bool) str
 	"two content lengths":   statusIs(http.StatusBadRequest),
 	"bad method token":      statusIs(http.StatusBadRequest),
 	"not http":              statusIs(http.StatusBadRequest),
-	"header size 17000":     statusIs(http.StatusRequestHeaderFieldsTooLarge),
-	"header size 70000":     statusIs(http.StatusRequestHeaderFieldsTooLarge),
-	"many headers":          statusIs(http.StatusRequestHeaderFieldsTooLarge),
+	// Registrations and audit records may be larger than Node took them
+	// (console/limits, wanBodyLimits)
+	"size 1025 POST /api/devices/register": notTooLarge,
+	"size 2049 POST /api/audit/conn":       notTooLarge,
+	"size 2049 POST /api/audit/alarm":      notTooLarge,
+	"size 4097 POST /api/audit/file":       notTooLarge,
+	"size over PUT /api/audit/conn":        notTooLarge,
+	"size over DELETE /api/audit/conn":     notTooLarge,
+	"header size 17000":                    statusIs(http.StatusRequestHeaderFieldsTooLarge),
+	"header size 70000":                    statusIs(http.StatusRequestHeaderFieldsTooLarge),
+	"many headers":                         statusIs(http.StatusRequestHeaderFieldsTooLarge),
 	// Content-Length and chunked together: Node refused the request,
 	// net/http reads it chunked and drops the length (RFC 9112 6.3); the
 	// forward sends it chunked
