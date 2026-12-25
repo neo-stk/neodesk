@@ -77,18 +77,86 @@ func TestHeartbeatFromAnotherIPDoesNotMoveKeyedPeer(t *testing.T) {
 	}
 }
 
-func TestHeartbeatFromNewPortOfSameIPMovesKeyedPeer(t *testing.T) {
+// TestANewPortOnTheSameIPShowsItsKey: a heartbeat from another port on the IP
+// of a live peer asks for the key and leaves the peer where it is. The app
+// answers on that socket, which moves it at once. A peer that isn't live
+// any more comes back at its new port.
+func TestANewPortOnTheSameIPShowsItsKey(t *testing.T) {
 	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
 	recv, newAddr := attachTestUDPPair(t, srv)
-	putKeyedVictim(t, srv, database, "ROAMING01", udpAddr(newAddr.IP.String(), 1))
-
-	srv.handleRegisterPeer(&pb.RegisterPeer{Id: "ROAMING01", Serial: 1}, newAddr)
-
-	if registerPeerAsksForKey(t, readUDPRendezvous(t, recv)) {
-		t.Fatal("a NAT port change must not ask for the key again")
+	known := udpAddr(newAddr.IP.String(), 1)
+	putKeyedVictim(t, srv, database, "ROAMING01", known)
+	heartbeat := func(asks bool, at *net.UDPAddr) {
+		t.Helper()
+		srv.handleRegisterPeer(&pb.RegisterPeer{Id: "ROAMING01", Serial: 1}, newAddr)
+		if got := registerPeerAsksForKey(t, readUDPRendezvous(t, recv)); got != asks {
+			t.Errorf("the heartbeat asks for the key: %v, want %v", got, asks)
+		}
+		if route, _ := srv.peers.Route("ROAMING01"); route.UDPAddr.Port != at.Port {
+			t.Errorf("the peer is reached at %s, want %s", route.UDPAddr, at)
+		}
 	}
-	if entry := srv.peers.Get("ROAMING01"); entry.UDPAddr.Port != newAddr.Port {
-		t.Fatalf("UDP address = %s, want %s", entry.UDPAddr, newAddr)
+	heartbeat(true, known)
+	srv.handleRegisterPk(&pb.RegisterPk{Id: "ROAMING01", Uuid: victimUUID, Pk: victimPK}, newAddr)
+	if got := registerPkResult(readUDPRendezvous(t, recv)); got != pb.RegisterPkResponse_OK {
+		t.Fatalf("matching RegisterPk = %v, want OK", got)
+	}
+	heartbeat(false, newAddr)
+
+	srv.peers.Put(&peer.Entry{ID: "ROAMING01", UUID: victimUUID, PK: victimPK, IP: known.String(), UDPAddr: known,
+		ConnType: peer.ConnUDP, LastReg: time.Now().Add(-config.RegTimeout - time.Second)})
+	heartbeat(false, newAddr)
+}
+
+// upserts counts the device rows written whole.
+type upserts struct {
+	db.Database
+	n int
+}
+
+func (u *upserts) UpsertPeer(p *db.Peer) error { u.n++; return u.Database.UpsertPeer(p) }
+
+// TestAKeyShownAgainWritesOnceAMinute: a live device that shows its key from
+// port after port of its IP moves each time. Its row is written once a minute,
+// with when it was seen.
+func TestAKeyShownAgainWritesOnceAMinute(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	written := &upserts{Database: database}
+	srv.db = written
+	putKeyedVictim(t, srv, database, "ROAMING02", udpAddr("203.0.113.87", 40000))
+	for port := 41000; port < 41004; port++ {
+		addr := udpAddr("203.0.113.87", port)
+		srv.handleRegisterPk(&pb.RegisterPk{Id: "ROAMING02", Uuid: victimUUID, Pk: victimPK}, addr)
+		if route, _ := srv.peers.Route("ROAMING02"); route.UDPAddr == nil || route.UDPAddr.Port != port {
+			t.Errorf("the device is reached at %s, want %s", route.UDPAddr, addr)
+		}
+	}
+	if written.n != 1 {
+		t.Errorf("the row was written %d times, want once", written.n)
+	}
+	row, err := database.GetPeer("ROAMING02")
+	if err != nil || row == nil || row.Status != "ONLINE" || row.IP != "203.0.113.87" || time.Since(row.LastOnline.Time) > time.Minute {
+		t.Errorf("the row: %+v, %v; want it online there just now", row, err)
+	}
+	srv.handleRegisterPk(&pb.RegisterPk{Id: "ROAMING02", Uuid: victimUUID, Pk: victimPK}, udpAddr("203.0.113.88", 41000))
+	if written.n != 2 {
+		t.Errorf("from another IP the row was written %d times, want it written again", written.n)
+	}
+}
+
+// TestAnotherWebSocketOfTheSameIPShowsItsKey: a heartbeat on a second WebSocket
+// from the IP of a peer that is live on one leaves the peer on the first.
+func TestAnotherWebSocketOfTheSameIPShowsItsKey(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	putKeyedVictim(t, srv, database, "SOCKETS06", udpAddr("203.0.113.86", 40000))
+	srv.peers.BindWS("SOCKETS06", "a WebSocket")
+	for remote, accepted := range map[string]bool{"203.0.113.86:40000": true, "203.0.113.86:41000": false} {
+		if resp, ok := srv.handleRegisterPeerWS(&pb.RegisterPeer{Id: "SOCKETS06", Serial: 1}, remote); ok != accepted || registerPeerAsksForKey(t, resp) == accepted {
+			t.Errorf("heartbeat from %s: %+v, taken as the peer's %v, want %v", remote, resp, ok, accepted)
+		}
+	}
+	if entry := srv.peers.Get("SOCKETS06"); entry.IP != "203.0.113.86:40000" {
+		t.Errorf("the peer moved to %s", entry.IP)
 	}
 }
 
@@ -235,5 +303,40 @@ func TestRegisterPkNeedsBothFieldsWhenOneIsStored(t *testing.T) {
 	}
 	if got := registerPkResult(srv.processRegisterPk(&pb.RegisterPk{Id: "PKONLY001", Uuid: victimUUID, Pk: victimPK}, "198.51.100.26:5002")); got != pb.RegisterPkResponse_OK {
 		t.Fatalf("RegisterPk with the stored pk and a uuid = %v, want OK", got)
+	}
+}
+
+// onePeerElsewhere is the directory of a cluster in which one peer is live on
+// another pod.
+type onePeerElsewhere struct{ entry peer.Entry }
+
+func (d *onePeerElsewhere) Publish([]*peer.Entry) peer.PublishResult { return peer.PublishResult{} }
+func (d *onePeerElsewhere) Withdraw([]string)                        {}
+func (d *onePeerElsewhere) ByIP(string) []*peer.Entry                { return nil }
+func (d *onePeerElsewhere) LookupAddr(string) (*peer.Entry, bool)    { return nil, false }
+func (d *onePeerElsewhere) Lookup(id string) (*peer.Entry, bool) {
+	e := d.entry
+	return &e, id == e.ID
+}
+
+// TestAPeerOfAnotherPodShowsItsKey: a heartbeat here for a peer that is live on
+// another pod at another port asks for the key before the peer moves here.
+func TestAPeerOfAnotherPodShowsItsKey(t *testing.T) {
+	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+	recv, newAddr := attachTestUDPPair(t, srv)
+	known := udpAddr(newAddr.IP.String(), 1)
+	putKeyedVictim(t, srv, database, "OTHERPOD1", known)
+	entry := srv.peers.Get("OTHERPOD1")
+	srv.peers.Remove("OTHERPOD1")
+	entry.Owner = "pod-b"
+	srv.peers.SetDirectory(&onePeerElsewhere{*entry}, "pod-a")
+
+	srv.handleRegisterPeer(&pb.RegisterPeer{Id: "OTHERPOD1", Serial: 1}, newAddr)
+	if !registerPeerAsksForKey(t, readUDPRendezvous(t, recv)) || srv.peers.GetLocal("OTHERPOD1") != nil {
+		t.Errorf("after the heartbeat: %+v, want the question for the key and the peer where it was", srv.peers.GetLocal("OTHERPOD1"))
+	}
+	srv.handleRegisterPk(&pb.RegisterPk{Id: "OTHERPOD1", Uuid: victimUUID, Pk: victimPK}, newAddr)
+	if got := registerPkResult(readUDPRendezvous(t, recv)); got != pb.RegisterPkResponse_OK || srv.peers.GetLocal("OTHERPOD1") == nil {
+		t.Errorf("after its key: %v, %+v", got, srv.peers.GetLocal("OTHERPOD1"))
 	}
 }

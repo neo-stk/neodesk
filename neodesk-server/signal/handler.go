@@ -578,12 +578,15 @@ func hostFromAddrString(addrStr string) string {
 }
 
 // keyedPeerMoves reports whether a heartbeat from remote (ip:port) over
-// transport would move a live peer whose key is stored to another IP, to or
-// from a relay node, or between WebSocket and the native transports. Such a
-// peer moves only after a RegisterPk whose uuid and
-// pk match: hbbs asks for the key again when the address changes. A new port
-// on the same IP (NAT rebinding) is not a move. While the stored key can't be
-// read, the peer counts as one that has a key.
+// transport would move a live peer whose key is stored: to another address, to
+// or from a relay node, or between WebSocket and the native transports. Such a
+// peer moves only after a RegisterPk whose uuid and pk match.
+//
+// Other computers share a public IP, so another port on it is another address
+// too. Every app answers the question on the socket it was asked on, so one
+// whose NAT gave it a new port moves at once. A peer that was silent for
+// RegTimeout isn't live any more and has no port to move from. While the stored
+// key can't be read, the peer counts as one that has a key.
 func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, remote string, transport peer.ConnType) bool {
 	if pk, err := s.readPeerPublicKey(id, existing); err != nil {
 		log.Printf("[signal] Failed to load PK for %s from database: %v", id, err)
@@ -597,8 +600,15 @@ func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, remote string, 
 	if (knownType == peer.ConnWS) != (transport == peer.ConnWS) {
 		return true
 	}
-	return !knownIP.Equal(net.ParseIP(hostFromAddrString(remote))) ||
-		s.forwardNodeKey(normalizeAddrKey(existing.IP)) != s.forwardNodeKey(normalizeAddrKey(remote))
+	if !knownIP.Equal(net.ParseIP(hostFromAddrString(remote))) ||
+		s.forwardNodeKey(normalizeAddrKey(existing.IP)) != s.forwardNodeKey(normalizeAddrKey(remote)) {
+		return true
+	}
+	known := existing.IP
+	if existing.ConnType != peer.ConnWS && existing.UDPAddr != nil {
+		known = existing.UDPAddr.String()
+	}
+	return normalizeAddrKey(known) != normalizeAddrKey(remote) && !existing.IsExpired(config.RegTimeout)
 }
 
 // storedPeerMoves is keyedPeerMoves for a peer that is not live: its stored
@@ -611,6 +621,12 @@ func (s *Server) storedPeerMoves(stored *db.Peer, remote string) bool {
 	knownIP := net.ParseIP(hostFromAddrString(strings.TrimSpace(stored.IP)))
 	return knownIP != nil && !knownIP.Equal(net.ParseIP(hostFromAddrString(remote))) ||
 		s.forwardNodeKey(normalizeAddrKey(remote)) != ""
+}
+
+// movesFromAnotherPod is keyedPeerMoves for a peer that is live on another pod.
+func (s *Server) movesFromAnotherPod(id, remote string, transport peer.ConnType) bool {
+	held := s.peers.Get(id)
+	return held != nil && held.Owner != "" && s.keyedPeerMoves(id, held, remote, transport)
 }
 
 func registerPeerResponse(requestPk bool) *pb.RendezvousMessage {
@@ -782,7 +798,7 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 			return
 		}
 	}
-	if s.storedPeerMoves(dbPeer, raddr.String()) {
+	if s.storedPeerMoves(dbPeer, raddr.String()) || s.movesFromAnotherPod(id, raddr.String(), peer.ConnUDP) {
 		log.Printf("[signal] Heartbeat for stored peer %s from new address %s: asking for its key before registering it", id, raddr)
 		s.sendUDP(registerPeerResponse(true), raddr)
 		return
@@ -1027,6 +1043,11 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	// peer.Map is empty; the persisted identity still binds the id. A device
 	// without a stored key gets its first one below (isFirstKey).
 	storedUUID, storedPK, _ := s.peers.Keys(id)
+	// A live device that shows its key again from the same IP, as one does
+	// whose NAT gives it a new port for every heartbeat
+	live := s.peers.GetLocal(id)
+	again := existingPeer != nil && live != nil && !live.IsExpired(config.RegTimeout) &&
+		len(storedUUID) > 0 && len(storedPK) > 0 && hostFromAddrString(live.IP) == clientHost
 	if existingPeer != nil {
 		if len(storedUUID) == 0 && existingPeer.UUID != "" {
 			storedUUID = peerUUIDFromDB(existingPeer.UUID)
@@ -1061,6 +1082,13 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 			}
 			return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
 		}
+	}
+	// Its row is written once a minute, as for heartbeats
+	if again && !s.peers.DBSyncDue(id, 60*time.Second) {
+		s.acceptKey(id)
+		s.peers.RecordRegisterPk(id, storedUUID, storedPK, addrStr)
+		s.bindTCPSessionPeer(addrStr, id)
+		return registerPkOK()
 	}
 	if existingPeer != nil && len(storedPK) == 0 {
 		enrolled, err := s.enrolledKey(id)
@@ -1119,9 +1147,17 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 		// Bind peers.user when an active RustDesk client login exists for this device.
 		db.ApplyActiveSessionOwner(s.db, id, dbPeer.UUID)
 	}
+	if again {
+		// None of its heartbeats may get as far as this
+		s.db.UpdatePeerStatus(id, "ONLINE", clientHost, "signal")
+	}
 
 	log.Printf("[signal] PK registered for %s (pk=%d bytes)", id, len(msg.Pk))
+	return registerPkOK()
+}
 
+// registerPkOK is the answer to an accepted RegisterPk.
+func registerPkOK() *pb.RendezvousMessage {
 	return &pb.RendezvousMessage{
 		Union: &pb.RendezvousMessage_RegisterPkResponse{
 			RegisterPkResponse: &pb.RegisterPkResponse{
