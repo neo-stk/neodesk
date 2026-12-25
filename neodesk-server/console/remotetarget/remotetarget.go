@@ -126,9 +126,10 @@ func (g *Gateway) serve(u *ws.Upgrade) {
 		return
 	}
 	defer browser.Wait()
-	stopWatch := g.watch(u, browser, sn.UserID(), id)
+	limits := g.limits(u.R.Context(), sn.UserID())
+	tunnel := tunnelPath(id, limits)
+	stopWatch := g.watch(u, browser, sn.UserID(), id, limits)
 	defer stopWatch()
-	tunnel := g.tunnelPath(u.R.Context(), sn.UserID(), id)
 	// Messages wait while the tunnel opens; a failed tunnel or one that
 	// ends closes the browser's socket without a status code, and the
 	// browser's end closes the tunnel the same way. Close codes are not
@@ -147,10 +148,11 @@ func (g *Gateway) serve(u *ws.Upgrade) {
 // watch looks at the socket's session every SessionCheck while it is open,
 // and closes it with 1008 "Session ended" (which ends the tunnel) once the
 // session has ended or belongs to another account, its role no longer has
-// remote_target.connect, or the target is gone or outside the account's
-// scope. A failed lookup counts as no, as at the upgrade. The returned
-// function stops the watch and waits for it.
-func (g *Gateway) watch(u *ws.Upgrade, browser *ws.Conn, userID int64, id string) (stop func()) {
+// remote_target.connect, the target is gone or outside the account's
+// scope, or the account's client features ask for a limit the tunnel was
+// not opened with. A failed lookup counts as no, as at the upgrade. The
+// returned function stops the watch and waits for it.
+func (g *Gateway) watch(u *ws.Upgrade, browser *ws.Conn, userID int64, id string, limits []string) (stop func()) {
 	done, stopped := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -163,7 +165,7 @@ func (g *Gateway) watch(u *ws.Upgrade, browser *ws.Conn, userID int64, id string
 			case <-browser.Context().Done():
 				return
 			case <-tick.C:
-				if !g.stillAllowed(u, browser.Context(), userID, id) {
+				if !g.stillAllowed(u, browser.Context(), userID, id, limits) {
 					browser.Close(1008, "Session ended")
 					return
 				}
@@ -178,7 +180,7 @@ func (g *Gateway) watch(u *ws.Upgrade, browser *ws.Conn, userID int64, id string
 
 // stillAllowed reads the socket's session again and runs the checks of the
 // upgrade on it.
-func (g *Gateway) stillAllowed(u *ws.Upgrade, parent context.Context, userID int64, id string) bool {
+func (g *Gateway) stillAllowed(u *ws.Upgrade, parent context.Context, userID int64, id string, limits []string) bool {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	check := *u
@@ -194,22 +196,27 @@ func (g *Gateway) stillAllowed(u *ws.Upgrade, parent context.Context, userID int
 	if target == nil {
 		return false
 	}
-	visible, err := g.opts.CanAccess(ctx, sn.User(), target)
-	return err == nil && visible
+	if visible, err := g.opts.CanAccess(ctx, sn.User(), target); err != nil || !visible {
+		return false
+	}
+	for _, limit := range g.limits(ctx, userID) {
+		if !slices.Contains(limits, limit) {
+			return false
+		}
+	}
+	return true
 }
 
 // everyFeature is what an account may not use when its features cannot be
 // looked up.
 var everyFeature = []string{"remote_control", "file_transfer", "clipboard", "audio", "tunnel", "terminal", "reboot", "privacy_mode"}
 
-// tunnelPath is the API server's tunnel of the target, with the limits the
-// account's client features set: read_only without remote control,
-// no_clipboard without the clipboard, no_audio without audio. A failed
-// lookup sets them all.
-func (g *Gateway) tunnelPath(ctx context.Context, userID int64, id string) string {
-	path := "/api/remote-targets/" + goapi.EncodeURIComponent(id) + "/tunnel"
+// limits are the query parameters that narrow a tunnel to the account's
+// client features: read_only without remote control, no_clipboard without
+// the clipboard, no_audio without audio. A failed lookup sets them all.
+func (g *Gateway) limits(ctx context.Context, userID int64) []string {
 	if g.opts.FeaturesOff == nil {
-		return path
+		return nil
 	}
 	off, err := g.opts.FeaturesOff(ctx, userID)
 	if err != nil {
@@ -224,6 +231,12 @@ func (g *Gateway) tunnelPath(ctx context.Context, userID int64, id string) strin
 			limits = append(limits, l.param+"=1")
 		}
 	}
+	return limits
+}
+
+// tunnelPath is the API server's tunnel of the target, with the limits.
+func tunnelPath(id string, limits []string) string {
+	path := "/api/remote-targets/" + goapi.EncodeURIComponent(id) + "/tunnel"
 	if len(limits) == 0 {
 		return path
 	}

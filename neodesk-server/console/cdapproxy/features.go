@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"sync/atomic"
 )
 
 // The account's client features (the switches of the access sheet) apply
@@ -29,6 +30,14 @@ func (p *Proxy) featuresOff(ctx context.Context, userID int64) []string {
 	}
 	return off
 }
+
+// featureSet is the client features the account of an open socket may not
+// use, as the last check found them.
+type featureSet struct{ off atomic.Pointer[[]string] }
+
+func (f *featureSet) store(off []string) { f.off.Store(&off) }
+
+func (f *featureSet) load() []string { return *f.off.Load() }
 
 // desktopToDevice are the messages of the browser's desktop the API server
 // knows (api handleCDAPDesktop) with the feature each needs: input and the
@@ -66,16 +75,17 @@ var desktopToBrowser = map[string]string{
 }
 
 // desktopFilters returns the filters of a desktop socket for the features
-// in off: each drops the messages whose type needs one of them. Toward
+// off answers now: each drops the messages whose type needs one of them. Toward
 // the device that is text and binary messages alike, since the API server
 // reads both kinds as JSON, and a type desktopToDevice doesn't list is
 // dropped too; toward the browser only text, its binary messages are the
-// screen. Nil when nothing is off.
-func desktopFilters(off []string) (toDevice, toBrowser func(binary bool, data []byte) bool) {
-	if len(off) == 0 {
-		return nil, nil
-	}
+// screen. With no feature off everything passes.
+func desktopFilters(features func() []string) (toDevice, toBrowser func(binary bool, data []byte) bool) {
 	allowed := func(needs map[string]string, data []byte, unlisted bool) bool {
+		off := features()
+		if len(off) == 0 {
+			return true
+		}
 		var msg struct {
 			Type string `json:"type"`
 		}
