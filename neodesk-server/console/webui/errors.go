@@ -144,8 +144,15 @@ func (h *Host) isSecure(r *http.Request) bool {
 	return r.TLS != nil
 }
 
-// fail answers a request Handle could not serve.
+// fail answers a request Handle could not serve. The encoding and the
+// caching set for a file go: the answer is a text, and no cache keeps it in
+// the file's place.
 func (h *Host) fail(w http.ResponseWriter, r *http.Request, err *httpError) {
+	header := w.Header()
+	header.Del("Content-Encoding")
+	if header.Get("Cache-Control") != "" {
+		header.Set("Cache-Control", "no-store")
+	}
 	h.ServerError(w, r, err, err.status)
 }
 
