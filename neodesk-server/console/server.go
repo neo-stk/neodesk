@@ -114,6 +114,9 @@ type Options struct {
 	// SignAnswer signs an answer to a device with the server's key
 	// (api.Server.SignAnswer). nil signs none.
 	SignAnswer func(a signedanswer.Answer) (signature []byte, at uint64)
+	// SealsRuleReads reports whether the server takes the service channel
+	// (api.Server.SealsRuleReads). nil or false announces nothing.
+	SealsRuleReads func() bool
 	// Events is the server's event bus. nil turns the event stream of
 	// GoAPI off.
 	Events *events.Bus
@@ -433,14 +436,15 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Log:        kit.NewLogger(cfg.LogLevel, cfg.Production),
 		Jobs:       s.jobs,
 
-		Leases:        opts.Leases,
-		Clustered:     opts.Clustered,
-		KV:            kvOrMemory(opts.KV),
-		AuditNonces:   opts.AuditNonces,
-		ClientSession: opts.ClientSession,
-		SignAnswer:    opts.SignAnswer,
-		Sites:         sitedata.New(opts.Data),
-		AddressBooks:  addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
+		Leases:         opts.Leases,
+		Clustered:      opts.Clustered,
+		KV:             kvOrMemory(opts.KV),
+		AuditNonces:    opts.AuditNonces,
+		ClientSession:  opts.ClientSession,
+		SignAnswer:     opts.SignAnswer,
+		SealsRuleReads: opts.SealsRuleReads,
+		Sites:          sitedata.New(opts.Data),
+		AddressBooks:   addressbooks.New(opts.Data).WithVault(opts.DeviceVault),
 	}
 	s.deps.ServerInfo = serverinfo.New(serverinfo.Options{
 		PubKeyPath: cfg.PubKeyPath,

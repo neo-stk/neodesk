@@ -253,6 +253,10 @@ type Deps struct {
 	// key and gives the time it signed, in milliseconds (SignedAnswer). nil
 	// for a console without the server's API in its process.
 	SignAnswer func(a signedanswer.Answer) (signature []byte, at uint64)
+	// SealsRuleReads reports whether the server takes the service channel, so
+	// a signed rule answer may carry the "seals_rule_reads" word (telemetry2
+	// service channel, api.Server.SealsRuleReads). nil or false adds nothing.
+	SealsRuleReads func() bool
 	// MailIntake reads mailboxes into tickets and mails the people who
 	// wrote in (package mailintake); nil for a console without it.
 	MailIntake *mailintake.Service

@@ -26,6 +26,11 @@ var telemetryLastSequence = make(map[string]uint64)
 
 const (
 	telemetrySequenceConfigPrefix = "telemetry_seq_"
+	// serviceSequenceConfigPrefix keeps the last number of a device's
+	// service-channel reads and reports: the background service signs them
+	// with the device's key but a count apart from the heartbeat's, so two
+	// processes never share one.
+	serviceSequenceConfigPrefix = "telemetry_service_seq_"
 	// The root channel (root_channel.go) counts on its own: another process
 	// of the device numbers its requests
 	rootSequenceConfigPrefix = "telemetry_root_seq_"
@@ -92,6 +97,7 @@ func (s *Server) forgetSecureDeviceState(deviceID string) {
 	}
 	telemetrySequenceMu.Lock()
 	delete(telemetryLastSequence, telemetrySequenceConfigPrefix+deviceID)
+	delete(telemetryLastSequence, serviceSequenceConfigPrefix+deviceID)
 	delete(telemetryLastSequence, rootSequenceConfigPrefix+deviceID)
 	telemetrySequenceMu.Unlock()
 }
@@ -104,7 +110,7 @@ func (s *Server) resetSecureDeviceState(deviceID string) error {
 	if deviceID == "" {
 		return fmt.Errorf("device ID is required")
 	}
-	for _, prefix := range []string{telemetrySequenceConfigPrefix, rootSequenceConfigPrefix} {
+	for _, prefix := range []string{telemetrySequenceConfigPrefix, serviceSequenceConfigPrefix, rootSequenceConfigPrefix} {
 		if err := s.db.DeleteConfig(prefix + deviceID); err != nil {
 			return fmt.Errorf("delete telemetry sequence for %s: %w", deviceID, err)
 		}
