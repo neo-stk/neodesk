@@ -17,7 +17,8 @@ type RelayRoute struct {
 	Addr string
 	// TargetAddr is the relay address in the RequestRelay sent to the
 	// target. Stock clients compare it with the relay they configured
-	// (relayAdvertisedToTarget), so it can differ from Addr.
+	// (relayAdvertisedToTarget), so it can differ from Addr, unless the
+	// network policy chose Addr.
 	TargetAddr string
 	// Tickets is where admitSession issues the session's ticket.
 	Tickets relay.Tickets
@@ -92,7 +93,7 @@ func (s *Server) chooseRelay(req relayRouteRequest) RelayRoute {
 		sameNetwork = req.fwdA == req.fwdB && isSameNetwork(req.a, req.b, s.lanNet)
 		hairpin = false
 	}
-	allowed := true
+	allowed, chosen := true, addr
 	if len(req.policyPeers) > 0 {
 		addr, allowed = s.applyNetworkRelayPolicy(addr, req.policyPeers...)
 	}
@@ -110,7 +111,13 @@ func (s *Server) chooseRelay(req relayRouteRequest) RelayRoute {
 		route.Via = viaLAN
 	}
 	if req.target != nil {
-		route.TargetAddr = relayAdvertisedToTarget(req.target, addr)
+		target := req.target
+		if addr != chosen {
+			// The policy named another relay: both sides meet there, not
+			// at the one the target reported last
+			target = nil
+		}
+		route.TargetAddr = relayAdvertisedToTarget(target, addr)
 	}
 	// A relay node at the peers' site replaces the server's relay; the
 	// target gets the node address as it is (its RequestRelay dials what

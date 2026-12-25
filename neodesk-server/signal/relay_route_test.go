@@ -206,6 +206,14 @@ func TestASessionKeepsToTheRelaysBothOrganizationsAllow(t *testing.T) {
 	if rr := request("both-one"); rr.GetRefuseReason() != "" || rr.GetRelayServer() != "relay.b.example" {
 		t.Errorf("one relay in common: %+v", rr)
 	}
+	// The device is told the same relay, whichever it reported before
+	route := srv.chooseRelay(relayRouteRequest{
+		base: "relay.a.example:21117", target: &peer.Entry{ID: "BOTHTGT1", RelayServer: "relay.a.example"},
+		policyPeers: []string{"BOTHINIT1", "BOTHTGT1"},
+	})
+	if route.Addr != "relay.b.example" || route.TargetAddr != "relay.b.example" {
+		t.Errorf("the two sides are told %q and %q, want relay.b.example", route.Addr, route.TargetAddr)
+	}
 
 	// The device's answer to a punch hole makes the session's ticket too
 	answer := func(uuid string) *pb.RelayResponse {
