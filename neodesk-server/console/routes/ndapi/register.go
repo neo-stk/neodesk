@@ -1,6 +1,8 @@
 package ndapi
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -19,7 +21,9 @@ import (
 //     carried a key, the registration brings the same key;
 //  2. an enrollment token of an agent template (POST /api/nd/enroll), which
 //     admits one device: the first one that redeems it;
-//  3. an Ed25519 proof of possession of the key it registers (proof.go).
+//  3. in open enrollment mode, an Ed25519 proof of possession of the key it
+//     registers (proof.go), unless the id waits for approval or was
+//     rejected. The answer is 503 while the mode can't be read.
 //
 // Without one the registration is refused, unless ND_REGISTER_ALLOW_OPEN
 // is true, 1 or yes. A banned or removed device is always refused. A known
@@ -252,10 +256,33 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 	if err != nil {
 		return policy{}, err
 	}
-	if admission == admittedNot && !signed && !h.allowOpenRegister() {
+	byProof := admission == admittedNot && signed
+	if byProof && !first.known {
+		if byProof, err = h.proofAdmits(ctx, id); err != nil && !h.allowOpenRegister() {
+			h.log.Error("Registration of "+id+" not checked:", err)
+			return refuse(http.StatusServiceUnavailable, "enrollment_unchecked", "The server could not check this device right now"), nil
+		}
+	}
+	if admission == admittedNot && !byProof && !h.allowOpenRegister() {
 		return notAdmitted, nil
 	}
-	return policy{issue: admission == admittedByTemplate || admission == admittedNot && signed, leaveUUID: !fromDevice}, nil
+	return policy{issue: admission == admittedByTemplate || byProof, leaveUUID: !fromDevice}, nil
+}
+
+// proofAdmits reports whether the proof of its key admits a new device: in
+// open mode, unless the id waits for approval or was rejected. An error says
+// that the server could not tell.
+func (h *handlers) proofAdmits(ctx context.Context, id string) (bool, error) {
+	res := h.d.GoAPI.GetEnrollmentMode(ctx)
+	mode, _ := goapi.Dig(res, "data", "mode").(string)
+	if !goapi.Truthy(res.Get("success")) || res.Has("status") || mode == "" {
+		return false, fmt.Errorf("read the enrollment mode: %v", res.Get("error"))
+	}
+	if mode != "open" {
+		return false, nil
+	}
+	held, err := waitsOrRejected(ctx, h.d.Store, id)
+	return err == nil && !held, err
 }
 
 // carriesTokenOf reports whether the request carries a device token of the

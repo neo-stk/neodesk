@@ -162,6 +162,19 @@ func enrolledKey(ctx context.Context, db *store.DB, id string) (known bool, key 
 	return true, enrolled.String, nil
 }
 
+// waitsOrRejected reports whether the API server has a join request that
+// waits under the id or a rejection of it.
+func waitsOrRejected(ctx context.Context, db *store.DB, id string) (bool, error) {
+	if ok, err := tableExists(ctx, db, "server_config"); err != nil || !ok {
+		return false, err
+	}
+	var n int
+	if err := db.QueryRow(ctx, "SELECT COUNT(*) FROM server_config WHERE key IN (?, ?) AND value <> ''", "pending_device_"+id, "rejected_device_"+id).Scan(&n); err != nil {
+		return false, fmt.Errorf("read the join request of %s: %w", id, err)
+	}
+	return n > 0, nil
+}
+
 // successor is the row of the id a device was renamed to.
 type successor struct {
 	pk, uuid any

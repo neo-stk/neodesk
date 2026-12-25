@@ -23,7 +23,8 @@ import (
 func TestRegistrationEndsWithADeviceToken(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)
-		w := routetest.New(t, routetest.Options{DB: db, Env: map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}})
+		api := routetest.NewAPI()
+		w := routetest.New(t, routetest.Options{DB: db, API: api, Env: map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}})
 		ctx := context.Background()
 		template := strings.Repeat("k", 64)
 		if _, err := w.DB.Exec(ctx, "INSERT INTO agent_templates (name, enrollment_token) VALUES ('kiosk', ?)", template); err != nil {
@@ -67,6 +68,7 @@ func TestRegistrationEndsWithADeviceToken(t *testing.T) {
 			return []string{"X-ND-Enrollment-Timestamp", timestamp, "X-ND-Enrollment-Nonce", nonce,
 				"X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte(payload)))}
 		}
+		api.On("GET /api/enrollment/mode", 200, `{"mode":"open"}`)
 		body := `{"public_key":"` + key + `","uuid":"uuid-proof"}`
 		byProof := register("PRFDEV1", body, signed("PRFDEV1", "n-1")...)
 		if byProof == "" || !proves(byProof, "PRFDEV1") {
@@ -89,7 +91,8 @@ func TestRegistrationEndsWithADeviceToken(t *testing.T) {
 func TestFirstKeyOfAKnownDevice(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)
-		w := routetest.New(t, routetest.Options{DB: db, Env: map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}})
+		api := routetest.NewAPI()
+		w := routetest.New(t, routetest.Options{DB: db, API: api, Env: map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}})
 		ctx := context.Background()
 		exec := func(query string, args ...any) {
 			t.Helper()
@@ -178,6 +181,7 @@ func TestFirstKeyOfAKnownDevice(t *testing.T) {
 				}
 			}
 		}
+		api.On("GET /api/enrollment/mode", 200, `{"mode":"open"}`)
 		if got := register("FREEDEV1", other, otherKey); got != 200 {
 			t.Errorf("a device nobody knows, with the proof of its key: %d, want 200", got)
 		}
@@ -299,4 +303,83 @@ func TestFirstUUIDOfAKnownDevice(t *testing.T) {
 		register("KEYDEV1", "uuid-1", 200, "uuid-1", "X-ND-Enrollment-Timestamp", timestamp, "X-ND-Enrollment-Nonce", "n-1",
 			"X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte(payload))))
 	})
+}
+
+// TestNewDeviceInEachEnrollmentMode: a new device registers with the proof of
+// its key in open mode, and with an approval or an enrollment token in the
+// other modes. A refused one leaves nothing behind. ND_REGISTER_ALLOW_OPEN
+// lets it in without a device token.
+func TestNewDeviceInEachEnrollmentMode(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) { proofOfANewKey(t, db, false) })
+	storetest.Each(t, func(t *testing.T, db *store.DB) { proofOfANewKey(t, db, true) })
+}
+
+func proofOfANewKey(t *testing.T, db *store.DB, allowOpen bool) {
+	t.Helper()
+	db = storetest.Prepare(t, db, storetest.GoServerFirst)
+	ctx := context.Background()
+	public, private, _ := ed25519.GenerateKey(nil)
+	key := base64.StdEncoding.EncodeToString(public)
+	template := strings.Repeat("k", 64)
+	api := routetest.NewAPI()
+	env := map[string]string{"ND_REGISTER_RATE_LIMIT_MAX": "1000"}
+	if allowOpen {
+		env["ND_REGISTER_ALLOW_OPEN"] = "true"
+	}
+	w := routetest.New(t, routetest.Options{DB: db, API: api, Env: env})
+	nonce := 0
+	register := func(device, extra string) routetest.Answer {
+		nonce++
+		n := "mode-" + strconv.Itoa(nonce)
+		timestamp := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+		payload := strings.Join([]string{"nd-enrollment-v1", "POST", "/api/nd/register", device, key, timestamp, n}, "\n")
+		return w.SignedOut().Do("POST", "/api/nd/register", `{"public_key":"`+key+`"`+extra+`}`, "X-Device-Id", device,
+			"X-ND-Enrollment-Timestamp", timestamp, "X-ND-Enrollment-Nonce", n,
+			"X-ND-Enrollment-Signature", base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte(payload))))
+	}
+	count := func(query, device string) (n int) {
+		t.Helper()
+		if err := w.DB.QueryRow(ctx, query, device).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	check := func(name, device string, got routetest.Answer, status int, token bool) {
+		t.Helper()
+		if got.Status != status || strings.Contains(got.Body, "device_token") != token {
+			t.Errorf("%s: %d %s, want %d and a device token %v", name, got.Status, got.Body, status, token)
+		}
+		tokens := count("SELECT COUNT(*) FROM device_tokens WHERE peer_id = ?", device)
+		rows := count("SELECT COUNT(*) FROM peer WHERE id = ?", device)
+		if (tokens > 0) != token || (rows > 0) != (status == 200) {
+			t.Errorf("%s: %d device tokens and %d device rows", name, tokens, rows)
+		}
+	}
+
+	if allowOpen {
+		api.On("GET /api/enrollment/mode", 200, `{"mode":"locked"}`)
+		check("ND_REGISTER_ALLOW_OPEN", "ALLOWDEV1", register("ALLOWDEV1", ""), 200, false)
+		return
+	}
+	for _, statement := range []string{
+		"INSERT INTO agent_templates (name, enrollment_token) VALUES ('kiosk', '" + template + "')",
+		"INSERT INTO pending_registrations (device_id, public_key, status) VALUES ('LANDEV1', '" + key + "', 'approved')",
+		"INSERT INTO server_config (key, value) VALUES ('pending_device_WAITDEV1', '{}'), ('rejected_device_REJDEV1', '{}')",
+	} {
+		if _, err := w.DB.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, mode := range []string{"managed", "locked"} {
+		api.On("GET /api/enrollment/mode", 200, `{"mode":"`+mode+`"}`)
+		check(mode, "NEW"+mode, register("NEW"+mode, ""), 403, false)
+	}
+	check("locked, approved with its key", "LANDEV1", register("LANDEV1", ""), 200, false)
+	check("locked, with an enrollment token", "TPLDEV1", register("TPLDEV1", `,"enrollment_token":"`+template+`"`), 200, true)
+	api.On("GET /api/enrollment/mode", 500, `{"error":"unread"}`)
+	check("mode unread", "NEWUNREAD", register("NEWUNREAD", ""), 503, false)
+	api.On("GET /api/enrollment/mode", 200, `{"mode":"open"}`)
+	check("open", "NEWOPEN", register("NEWOPEN", ""), 200, true)
+	check("open, waits for approval", "WAITDEV1", register("WAITDEV1", ""), 403, false)
+	check("open, rejected", "REJDEV1", register("REJDEV1", ""), 403, false)
 }
