@@ -163,7 +163,7 @@ func (s *Server) oidcAccountNamed(name string) (*db.User, string) {
 // name has no address to compare: it is refused until an administrator
 // enters the address.
 func (s *Server) oidcAccountWithoutAddress(user *db.User, address string) (*db.User, string, string) {
-	log.Printf("[OIDC] Refused sign-on of %q: the account %q has no confirmed email address. %s", address, user.Username, signOnHelp)
+	log.Printf("[OIDC] Refused sign-on of %q: the account %q has no confirmed email address. %s. For all accounts without one: \"neodesk-server signon-address --domain DOMAIN --dry-run\"", address, user.Username, signOnHelp)
 	return nil, user.Username, errSignOnAddress
 }
 

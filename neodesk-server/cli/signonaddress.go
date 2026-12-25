@@ -4,12 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"maps"
 	"net/mail"
 	"os"
 	"os/user"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,7 +22,14 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-const signOnAddressUsage = "Usage: neodesk-server signon-address <account> [<email address>]"
+const signOnAddressUsage = `Usage: neodesk-server signon-address <account> [<email address>]
+       neodesk-server signon-address --domain <domain> --dry-run
+       neodesk-server signon-address --domain <domain>
+
+With --domain every account without an address gets NAME@<domain>. First
+enter the address of everybody whose address is not NAME@<domain>: the
+command leaves an account alone once it has one, and a wrong address is
+changed only one account at a time. --dry-run shows the list.`
 
 // SignOnAddress is "signon-address <account> [<email address>]": it enters
 // the email address of a single sign-on account, as an administrator does
@@ -36,7 +46,11 @@ const signOnAddressUsage = "Usage: neodesk-server signon-address <account> [<ema
 // where the server has an audit log. Entering the stored address again only
 // ends the sign-ins, for a run that could not end them.
 //
-// It exits with 0 on success and 1 otherwise.
+// "signon-address --domain <domain> [--dry-run]" does that for every
+// account without an address at once, see signOnDomain.
+//
+// It exits with 0 on success and 1 otherwise, also when --domain had to
+// skip an account.
 func SignOnAddress(args []string, env Env) int {
 	cwd, _ := os.Getwd()
 	return signOnAddress(args, env, resetOptions{exists: func(path string) bool {
@@ -47,7 +61,16 @@ func SignOnAddress(args []string, env Env) int {
 
 func signOnAddress(args []string, env Env, opts resetOptions) int {
 	o, e := env.Stdout, env.Stderr
-	if len(args) < 1 || len(args) > 2 || args[0] == "" || strings.HasPrefix(args[0], "-") {
+	flags := flag.NewFlagSet("signon-address", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	domain := flags.String("domain", "", "")
+	dryRun := flags.Bool("dry-run", false, "")
+	newDomain := flags.Bool("new-domain", false, "")
+	err := flags.Parse(args)
+	args = flags.Args()
+	forAll := *domain != "" && len(args) == 0
+	forOne := *domain == "" && !*dryRun && !*newDomain && (len(args) == 1 || len(args) == 2) && args[0] != ""
+	if err != nil || !forAll && !forOne {
 		fmt.Fprintln(e, signOnAddressUsage)
 		return 1
 	}
@@ -70,6 +93,20 @@ func signOnAddress(args []string, env Env, opts resetOptions) int {
 			query = strings.Replace(query, "?", fmt.Sprintf("$%d", n), 1)
 		}
 		return query
+	}
+	if forAll {
+		skipped, err := signOnDomain(ctx, users, postgres, bind, strings.ToLower(strings.TrimSpace(*domain)), *newDomain, *dryRun, o)
+		if changedMeanwhile(err) {
+			fmt.Fprintln(e, "The database changed meanwhile, nothing was entered. Run the command again.")
+			return 1
+		}
+		if err != nil {
+			return fail(err)
+		}
+		if skipped > 0 {
+			return 1
+		}
+		return 0
 	}
 
 	account := args[0]
@@ -102,7 +139,7 @@ func signOnAddress(args []string, env Env, opts resetOptions) int {
 	}
 
 	address := strings.TrimSpace(args[1])
-	if parsed, err := mail.ParseAddress(address); err != nil || parsed.Address != address || parsed.Name != "" {
+	if !isAddress(address) {
 		fmt.Fprintf(e, "%q is no email address. Nothing was changed.\n", address)
 		return 1
 	}
@@ -140,8 +177,145 @@ func signOnAddress(args []string, env Env, opts resetOptions) int {
 	return 0
 }
 
+// isAddress reports whether address is a bare email address.
+func isAddress(address string) bool {
+	parsed, err := mail.ParseAddress(address)
+	return err == nil && parsed.Address == address && parsed.Name == ""
+}
+
+// domainOf returns the domain of an address in lower case.
+func domainOf(address string) string {
+	return strings.ToLower(strings.TrimSpace(address[strings.LastIndex(address, "@")+1:]))
+}
+
+// changedMeanwhile reports whether err ended a transaction because another
+// one changed or holds the database.
+func changedMeanwhile(err error) bool {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return pg.Code == "40001" // serialization_failure
+	}
+	return err != nil && strings.Contains(err.Error(), "database is locked")
+}
+
+// signOnDomain enters an address on every account of OpenID Connect or SCIM
+// that has none: the account's name when it is an address of the domain,
+// else NAME@domain. An account with any address stays as it is, and one
+// whose new address another account has or would get is skipped, except for
+// an account of OpenID Connect next to one of SCIM. No sign-in ends,
+// because no address changes hands.
+//
+// When other accounts have addresses and none is of the domain, it is taken
+// for a slip and refused, unless newDomain is set: a wrong domain can't be
+// corrected by another run.
+//
+// All addresses are entered, each with its audit entry, or none. dryRun
+// only prints them. It returns how many accounts were skipped.
+func signOnDomain(ctx context.Context, users *sql.DB, postgres bool, bind func(string) string, domain string, newDomain, dryRun bool, o io.Writer) (skipped int, err error) {
+	if !isAddress("name@" + domain) {
+		return 0, fmt.Errorf("%q is no mail domain. Nothing was changed", domain)
+	}
+	_, err = users.ExecContext(ctx, `SELECT 1 FROM audit_log WHERE 1 = 0`)
+	audited := !noSuchTable(err)
+	if err != nil && audited {
+		return 0, err
+	}
+	// An address a sign-in stores meanwhile makes this fail, not disappear
+	tx, err := users.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	accounts, err := db.SignOnAccounts(ctx, tx, postgres)
+	if err != nil {
+		return 0, err
+	}
+
+	planned := make([]string, len(accounts))
+	known := map[string]bool{}
+	for i, a := range accounts {
+		if a.Address != "" {
+			known[domainOf(a.Address)] = true
+		}
+		if a.Address != "" || a.Unconfirmed {
+			continue
+		}
+		address := a.Name
+		if !strings.Contains(address, "@") {
+			address += "@" + domain
+		}
+		if isAddress(address) && domainOf(address) == domain {
+			planned[i] = address
+		}
+	}
+	if len(known) > 0 && !known[domain] && !newDomain {
+		return 0, fmt.Errorf("no account has an address at %s yet, the others are at %q. Nothing was changed. If it is right, add --new-domain", domain, slices.Sorted(maps.Keys(known)))
+	}
+	var list strings.Builder
+	entered := 0
+	for i, a := range accounts {
+		if a.Address != "" {
+			continue
+		}
+		why := ""
+		switch {
+		case a.Unconfirmed:
+			why = "it has an address the provider did not confirm"
+		case planned[i] == "":
+			why = "its name gives no address of " + domain
+		}
+		for j, b := range accounts {
+			if why != "" || i == j {
+				continue
+			}
+			switch {
+			case auth.SameAddress(b.Address, planned[i]) && (a.Provider != db.AuthProviderOIDC || b.Provider != db.AuthProviderSCIM):
+				why = fmt.Sprintf("%q has the address %s", b.Name, planned[i])
+			case auth.SameAddress(planned[j], planned[i]) && a.Provider == b.Provider:
+				why = fmt.Sprintf("%q would get the address %s too", b.Name, planned[i])
+			}
+		}
+		name := strconv.Quote(a.Name)
+		if a.Disabled {
+			name += " (disabled)"
+		}
+		if why != "" {
+			skipped++
+			fmt.Fprintf(&list, "%s: skipped, %s\n", name, why)
+			continue
+		}
+		entered++
+		fmt.Fprintf(&list, "%s: %s\n", name, planned[i])
+		if dryRun {
+			continue
+		}
+		if err := db.EnterSignOnAddressIn(ctx, tx, postgres, a.ID, planned[i]); err != nil {
+			return 0, err
+		}
+		if audited {
+			if err := noteSignOnAddress(ctx, tx, bind, a.ID, a.Name, "", planned[i]); err != nil {
+				return 0, err
+			}
+		}
+	}
+	if dryRun {
+		fmt.Fprintf(o, "%sTo enter: %d at %s. To skip: %d. Nothing was changed.\n", list.String(), entered, domain, skipped)
+		return skipped, nil
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	fmt.Fprintf(o, "%sEntered: %d at %s. Skipped: %d. A wrong address is changed with \"signon-address ACCOUNT ADDRESS\".\n", list.String(), entered, domain, skipped)
+	if !audited {
+		fmt.Fprintln(o, "This server has no audit log, so there is no entry about it.")
+	}
+	return skipped, nil
+}
+
 // noteSignOnAddress writes the audit entry about a changed address.
-func noteSignOnAddress(ctx context.Context, users *sql.DB, bind func(string) string, id int64, account, from, to string) error {
+func noteSignOnAddress(ctx context.Context, users interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}, bind func(string) string, id int64, account, from, to string) error {
 	who := "unknown"
 	if u, err := user.Current(); err == nil && u.Username != "" {
 		who = u.Username

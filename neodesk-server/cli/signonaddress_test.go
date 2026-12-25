@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -143,5 +145,138 @@ func checkSignOnAddress(t *testing.T, users *sql.DB, postgres, console bool, cwd
 
 	if _, out := run("anna", "anna@three.example"); console == strings.Contains(out, "This server has no audit log") {
 		t.Errorf("with the console %v: %q", console, out)
+	}
+
+	exec(`DELETE FROM users`)
+	if console {
+		exec(`DELETE FROM audit_log`)
+	}
+	checkSignOnDomain(t, users, postgres, console, exec, run)
+}
+
+// --domain enters NAME@domain on the accounts without an address and leaves
+// every other one, and one whose address isn't clear, as it is.
+func checkSignOnDomain(t *testing.T, users *sql.DB, postgres, console bool, exec func(string), run func(...string) (int, string)) {
+	t.Helper()
+	addresses := func() map[string]string {
+		t.Helper()
+		all, err := db.SignOnAddressesIn(context.Background(), users, postgres)
+		if err != nil {
+			t.Fatal(err)
+		}
+		maps.DeleteFunc(all, func(_, address string) bool { return address == "" })
+		return all
+	}
+	count := func(query string) (n int) {
+		t.Helper()
+		if err := users.QueryRow(query).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for _, account := range [][3]string{
+		{"anna", "oidc"}, {"Bert@One.example", "oidc"}, {"cora@two.example", "scim"}, {"carl", "local"},
+		{"dora", "oidc", "dora@two.example"},
+		{"emil", "oidc"}, {"emil@one.example", "oidc"},
+		{"fred", "oidc"}, {"fred@one.example", "scim"},
+		{"gina", "scim"}, {"g", "oidc", "gina@one.example"},
+		{"hugo", "oidc"}, {"h", "scim", "Hugo@one.example"},
+		{"ida", "oidc"}, {"jan berg", "oidc"},
+	} {
+		exec(`INSERT INTO users (username, password_hash, role, auth_provider) VALUES ('` + account[0] + `', 'x', 'viewer', '` + account[1] + `')`)
+		if account[2] != "" {
+			if status, out := run(account[0], account[2]); status != 0 {
+				t.Fatalf("%q: %d %q", account, status, out)
+			}
+		}
+	}
+	profile := ""
+	if console {
+		profile = "ida@one.example"
+		exec(`UPDATE users SET email = '` + profile + `' WHERE username = 'ida'`)
+		exec(`DELETE FROM audit_log`)
+	}
+	exec(`INSERT INTO server_config (key, value) SELECT 'signon_address_' || CAST(id AS TEXT), '{"profile":"` + profile + `","verified":""}' FROM users WHERE username = 'ida'`)
+	disabled := "1"
+	if postgres {
+		disabled = "TRUE"
+	}
+	exec(`UPDATE users SET disabled = ` + disabled + ` WHERE username IN ('hugo', 'jan berg')`)
+	exec(`UPDATE users SET credentials_changed_at = 0`)
+	before := addresses()
+
+	list := []string{
+		`"Bert@One.example": Bert@One.example`,
+		`"anna": anna@one.example`,
+		`"cora@two.example": skipped, its name gives no address of one.example`,
+		`"emil": skipped, "emil@one.example" would get the address emil@one.example too`,
+		`"emil@one.example": skipped, "emil" would get the address emil@one.example too`,
+		`"fred": fred@one.example`,
+		`"fred@one.example": fred@one.example`,
+		`"gina": skipped, "g" has the address gina@one.example`,
+		`"hugo" (disabled): hugo@one.example`,
+		`"ida": skipped, it has an address the provider did not confirm`,
+		`"jan berg" (disabled): skipped, its name gives no address of one.example`,
+	}
+	check := func(what string, want []string, last string, args ...string) {
+		t.Helper()
+		status, out := run(args...)
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		if n := len(lines); n > 0 && lines[n-1] == "This server has no audit log, so there is no entry about it." && !console {
+			lines = lines[:n-1]
+		}
+		end := lines[len(lines)-1]
+		lines = lines[:len(lines)-1]
+		slices.Sort(lines)
+		if status != 1 || end != last || !slices.Equal(lines, want) {
+			t.Errorf("%s: %d\n%s", what, status, out)
+		}
+	}
+	check("the dry run", list, "To enter: 5 at one.example. To skip: 6. Nothing was changed.", "--domain", "one.example", "--dry-run")
+	if console {
+		// Without a place for the audit entry none of the addresses is entered
+		exec(`ALTER TABLE audit_log RENAME COLUMN details TO away`)
+		if status, out := run("--domain", "one.example"); status != 1 || !strings.HasPrefix(out, "Error: ") {
+			t.Errorf("without a place for the audit entry: %d %q", status, out)
+		}
+		exec(`ALTER TABLE audit_log RENAME COLUMN away TO details`)
+	}
+	// A domain nobody has yet is taken for a slip
+	for _, args := range [][]string{{"--domain", "one.exmaple"}, {"--domain", "one.exmaple", "--dry-run"}} {
+		if status, out := run(args...); status != 1 || !strings.Contains(out, `no account has an address at one.exmaple yet, the others are at ["one.example" "two.example"]. Nothing was changed`) {
+			t.Errorf("%q: %d %q", args, status, out)
+		}
+	}
+	if _, out := run("--domain", "three.example", "--new-domain", "--dry-run"); !strings.Contains(out, "To enter: 5 at three.example.") {
+		t.Errorf("a new domain: %q", out)
+	}
+	if now := addresses(); !maps.Equal(now, before) {
+		t.Errorf("the dry run or the broken off one changed %v to %v", before, now)
+	}
+
+	check("the command", list, `Entered: 5 at one.example. Skipped: 6. A wrong address is changed with "signon-address ACCOUNT ADDRESS".`, "--domain", "ONE.example")
+	want := maps.Clone(before)
+	for name, address := range map[string]string{"anna": "anna@one.example", "Bert@One.example": "Bert@One.example", "fred": "fred@one.example", "fred@one.example": "fred@one.example", "hugo": "hugo@one.example"} {
+		want[name] = address
+	}
+	if now := addresses(); !maps.Equal(now, want) {
+		t.Errorf("the addresses are %v, want %v", now, want)
+	}
+	if n := count(`SELECT COUNT(*) FROM users WHERE credentials_changed_at > 0`); n != 0 {
+		t.Errorf("the sign-ins of %d accounts were ended", n)
+	}
+	if console {
+		if n := count(`SELECT COUNT(*) FROM audit_log a JOIN users u ON u.id = a.target_user_id WHERE a.action = 'email_changed' AND a.details LIKE '%from (none) to %'`); n != 5 {
+			t.Errorf("%d audit entries, want 5", n)
+		}
+	}
+	for want, args := range map[string][]string{
+		"is no mail domain":  {"--domain", "@one.example"},
+		signOnAddressUsage:   {"--domain", "one.example", "anna"},
+		"Usage: neodesk-ser": {"--dry-run", "anna"},
+	} {
+		if status, out := run(args...); status != 1 || !strings.Contains(out, want) {
+			t.Errorf("%q: %d %q", args, status, out)
+		}
 	}
 }

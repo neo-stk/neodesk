@@ -224,7 +224,9 @@ func (pg *PostgresDB) SignOnAddresses() (map[string]string, error) {
 }
 
 // userColumnsIn is userColumns for a command, which has no Database.
-func userColumnsIn(ctx context.Context, q *sql.DB, postgres bool) (func(string) bool, error) {
+func userColumnsIn(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, postgres bool) (func(string) bool, error) {
 	query := `SELECT COUNT(*) FROM pragma_table_info('users') WHERE name = ?`
 	if postgres {
 		query = `SELECT COUNT(*) FROM information_schema.columns
@@ -251,11 +253,65 @@ func SignOnAddressesIn(ctx context.Context, q *sql.DB, postgres bool) (map[strin
 	return addresses, errors.Join(err, rows.Err())
 }
 
-// EnterSignOnAddress makes address the one the account belongs to, for a
+// SignOnAccount is an account of OpenID Connect or SCIM.
+type SignOnAccount struct {
+	ID       int64
+	Name     string
+	Provider string
+	// Address is the one the account belongs to, "" when none is known.
+	Address  string
+	Disabled bool
+	// Unconfirmed: an address is stored, but the provider did not vouch
+	// for it, or the note about it can't be read.
+	Unconfirmed bool
+}
+
+// SignOnAccounts returns the accounts of OpenID Connect and SCIM by name,
+// for a command, which has no Database.
+func SignOnAccounts(ctx context.Context, tx *sql.Tx, postgres bool) ([]SignOnAccount, error) {
+	has, err := userColumnsIn(ctx, tx, postgres)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT users.id, username, auth_provider, users.disabled, `+emailColumn(has)+`, COALESCE(c.value, '') FROM users
+		LEFT JOIN server_config c ON c.key = 'signon_address_' || CAST(users.id AS TEXT)
+		WHERE auth_provider IN ('`+AuthProviderOIDC+`', '`+AuthProviderSCIM+`') ORDER BY username`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var accounts []SignOnAccount
+	for rows.Next() {
+		var account SignOnAccount
+		var a signOnAddress
+		if err := rows.Scan(&account.ID, &account.Name, &account.Provider, &account.Disabled, &a.profile, &a.note); err != nil {
+			return nil, err
+		}
+		account.Address, _ = a.verified()
+		account.Unconfirmed = account.Address == "" && (a.profile != "" || a.note != "")
+		accounts = append(accounts, account)
+	}
+	return accounts, rows.Err()
+}
+
+// EnterSignOnAddress is EnterSignOnAddressIn in a transaction of its own.
+func EnterSignOnAddress(ctx context.Context, q *sql.DB, postgres bool, id int64, address string) error {
+	tx, err := q.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := EnterSignOnAddressIn(ctx, tx, postgres, id, address); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// EnterSignOnAddressIn makes address the one the account belongs to, for a
 // command, which has no Database: in the profile, or in the note when the
 // database has no profile columns.
-func EnterSignOnAddress(ctx context.Context, q *sql.DB, postgres bool, id int64, address string) error {
-	has, err := userColumnsIn(ctx, q, postgres)
+func EnterSignOnAddressIn(ctx context.Context, tx *sql.Tx, postgres bool, id int64, address string) error {
+	has, err := userColumnsIn(ctx, tx, postgres)
 	if err != nil {
 		return err
 	}
@@ -265,11 +321,6 @@ func EnterSignOnAddress(ctx context.Context, q *sql.DB, postgres bool, id int64,
 		email, forget, write = `UPDATE users SET email = $1 WHERE id = $2`, `DELETE FROM server_config WHERE key = $1`,
 			`INSERT INTO server_config (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`
 	}
-	tx, err := q.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
 	if has("email") {
 		if _, err := tx.ExecContext(ctx, email, address, id); err != nil {
 			return err
@@ -281,10 +332,7 @@ func EnterSignOnAddress(ctx context.Context, q *sql.DB, postgres bool, id int64,
 			_, err = tx.ExecContext(ctx, write, SignOnAddressKey(id), note)
 		}
 	}
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	return err
 }
 
 // StoreSignOn stores the email address and display name of a single

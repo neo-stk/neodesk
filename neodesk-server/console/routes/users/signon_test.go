@@ -74,6 +74,8 @@ type signOnServer struct {
 	srv *api.Server
 	log *audit.Logger
 	idp *identityProvider
+	// account is the one signsIn and refused expect
+	account string
 }
 
 func newSignOnServer(t *testing.T, database db.Database) *signOnServer {
@@ -88,7 +90,7 @@ func newSignOnServer(t *testing.T, database db.Database) *signOnServer {
 			t.Fatal(err)
 		}
 	}
-	s := &signOnServer{t: t, srv: api.New(serverconfig.DefaultConfig(), database, peer.NewMap(), nil, "test"), log: audit.NewLogger(""), idp: idp}
+	s := &signOnServer{t: t, srv: api.New(serverconfig.DefaultConfig(), database, peer.NewMap(), nil, "test"), log: audit.NewLogger(""), idp: idp, account: "anna"}
 	s.srv.SetAuditLogger(s.log)
 	s.srv.SetJWTManager(auth.NewJWTManager("0123456789abcdef0123456789abcdef", time.Hour))
 	s.srv.InitOIDC()
@@ -127,14 +129,14 @@ func (s *signOnServer) signOn(address string) (errCode, account string) {
 
 func (s *signOnServer) refused(when, address string) {
 	s.t.Helper()
-	if errCode, account := s.signOn(address); errCode != "oidc_address" || account != "anna" {
+	if errCode, account := s.signOn(address); errCode != "oidc_address" || account != s.account {
 		s.t.Errorf("%s: %q, account %q", when, errCode, account)
 	}
 }
 
 func (s *signOnServer) signsIn(when, address string) {
 	s.t.Helper()
-	if errCode, account := s.signOn(address); errCode != "" || account != "anna" {
+	if errCode, account := s.signOn(address); errCode != "" || account != s.account {
 		s.t.Errorf("%s: %q, account %q", when, errCode, account)
 	}
 }
@@ -151,18 +153,35 @@ func TestSignOnAfterTheServersCommand(t *testing.T) {
 		if err := database.Migrate(); err != nil {
 			t.Fatal(err)
 		}
-		if err := database.CreateUser(&db.User{Username: "anna", PasswordHash: "x", Role: auth.RoleViewer, AuthProvider: db.AuthProviderOIDC}); err != nil {
-			t.Fatal(err)
+		for _, name := range []string{"anna", "bert", "cora"} {
+			if err := database.CreateUser(&db.User{Username: name, PasswordHash: "x", Role: auth.RoleViewer, AuthProvider: db.AuthProviderOIDC}); err != nil {
+				t.Fatal(err)
+			}
 		}
 		s := newSignOnServer(t, database)
 		s.refused("before the command", "anna@one.example")
-		var out bytes.Buffer
-		if status := cli.SignOnAddress([]string{"anna", "Anna@one.example"}, cli.Env{Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}); status != 0 {
-			t.Fatalf("the command: %d %q", status, out.String())
+		command := func(args ...string) {
+			t.Helper()
+			var out bytes.Buffer
+			if status := cli.SignOnAddress(args, cli.Env{Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}); status != 0 {
+				t.Fatalf("%q: %d %q", args, status, out.String())
+			}
 		}
+		command("anna", "Anna@one.example")
 		s.signsIn("after the command", "anna@one.example")
 		s.signsIn("once more", "anna@one.example")
 		s.refused("with another address", "anna@two.example")
+
+		s.account = "bert"
+		s.refused("before the command for a domain", "bert@one.example")
+		command("cora", "cora@two.example")
+		command("--domain", "one.example", "--dry-run")
+		command("--domain", "one.example")
+		s.signsIn("after the command for a domain", "bert@one.example")
+		s.refused("with an address of another domain", "bert@two.example")
+		s.account = "cora"
+		s.signsIn("the account of another domain", "cora@two.example")
+		s.refused("with an address of this domain", "cora@one.example")
 	}
 	t.Run("SQLite", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "db_v2.sqlite3")

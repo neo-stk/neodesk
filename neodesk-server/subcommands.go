@@ -57,7 +57,7 @@ var subcommands = map[string]subcommand{
 		run:   withEnv(cli.PasswordSignIn),
 	},
 	"signon-address": {
-		usage: "signon-address ACCOUNT [ADDRESS]         enter or print the email address of a single sign-on account",
+		usage: "signon-address ACCOUNT [ADDRESS] | --domain DOMAIN [--dry-run]   enter or print the email address of a single sign-on account; --domain does it for all accounts without one",
 		run:   withEnv(cli.SignOnAddress),
 	},
 	"console-allow-from": {
