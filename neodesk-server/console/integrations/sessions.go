@@ -164,7 +164,7 @@ func (s *Service) sessionData(ctx context.Context, r sessionRow) map[string]any 
 // sessionRecording is the id of the recording of a session, "" for none.
 func (s *Service) sessionRecording(ctx context.Context, session int64) string {
 	var id sql.NullString
-	if err := s.o.DB.QueryRow(ctx, `SELECT id FROM recording_recordings WHERE session_id = ? ORDER BY started_ms, id LIMIT 1`, session).Scan(&id); err != nil {
+	if err := s.o.DB.QueryRow(ctx, `SELECT id FROM recording_recordings WHERE session_id = ? AND state <> 'deleting' ORDER BY started_ms, id LIMIT 1`, session).Scan(&id); err != nil {
 		return "" // none, or a console without recordings
 	}
 	return id.String
