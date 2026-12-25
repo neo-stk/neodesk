@@ -24,6 +24,8 @@ import (
 
 func TestCompanionRolloutPinsPromotesAndRollsBack(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		// Pins, assignments and promotions must do with their transaction
+		storetest.OneConnection(t, db)
 		ctx := context.Background()
 		must := func(err error) {
 			t.Helper()

@@ -816,7 +816,7 @@ func (s *Service) Unlink(ctx context.Context, connID, agentID, by string, expect
 			return err
 		}
 		if wasOrg == "" {
-			wasOrg = s.deviceOrgOf(ctx, c, was)
+			wasOrg = deviceOrgOf(ctx, tx, c, was)
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO wazuh_link_suggestions (connection_id, agent_id, device_id, org_id, score, reasons, state,
 			created_ms, updated_ms, decided_ms, decided_by) VALUES (?, ?, ?, ?, 0, '', 'rejected', ?, ?, ?, ?)
@@ -950,7 +950,7 @@ func (s *Service) Reject(ctx context.Context, connID string, pairs []Pair, by st
 	now := s.o.Now().UnixMilli()
 	out := make([]Outcome, 0, len(pairs))
 	for _, p := range pairs {
-		o := Outcome{AgentID: p.AgentID, DeviceID: p.DeviceID, Outcome: "rejected", OrgID: s.deviceOrgOf(ctx, c, p.DeviceID)}
+		o := Outcome{AgentID: p.AgentID, DeviceID: p.DeviceID, Outcome: "rejected", OrgID: deviceOrgOf(ctx, s.o.DB, c, p.DeviceID)}
 		err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 			if err := lockConnection(c.ID)(ctx, tx); err != nil {
 				return err
@@ -1040,15 +1040,15 @@ func (s *Service) visibleDevice(ctx context.Context, c *Connection, id string) (
 // DeviceOrg is the organization a device's rows of the connection carry:
 // the connection's, or for a connection of the server the device's own.
 func (s *Service) DeviceOrg(ctx context.Context, c *Connection, id string) string {
-	return s.deviceOrgOf(ctx, c, id)
+	return deviceOrgOf(ctx, s.o.DB, c, id)
 }
 
-func (s *Service) deviceOrgOf(ctx context.Context, c *Connection, id string) string {
+func deviceOrgOf(ctx context.Context, q store.Querier, c *Connection, id string) string {
 	if c.Scope == ScopeOrganization {
 		return c.OrgID
 	}
 	var org string
-	_ = s.o.DB.QueryRow(ctx, `SELECT `+deviceOrg+` FROM peers p WHERE p.id = ?`, id).Scan(&org)
+	_ = q.QueryRow(ctx, `SELECT `+deviceOrg+` FROM peers p WHERE p.id = ?`, id).Scan(&org)
 	return org
 }
 

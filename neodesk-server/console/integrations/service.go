@@ -310,7 +310,7 @@ func (s *Service) emit(ctx context.Context, ev Event) (Event, error) {
 	if ev.Source == "" {
 		ev.Source = auditlog.SourceOf(ctx)
 	}
-	ev = s.prepare(ctx, ev)
+	ev = s.prepare(ctx, s.o.DB, ev)
 	if _, err := s.insertEvent(ctx, s.o.DB, ev); err != nil {
 		return ev, err
 	}
@@ -319,8 +319,9 @@ func (s *Service) emit(ctx context.Context, ev Event) (Event, error) {
 }
 
 // prepare fills what Emit fills: the id, the time, the device's name and
-// organization, the absolute link.
-func (s *Service) prepare(ctx context.Context, ev Event) Event {
+// organization, the absolute link. It reads with q, the database or the
+// transaction the event is written in.
+func (s *Service) prepare(ctx context.Context, q store.Querier, ev Event) Event {
 	if ev.ID == "" {
 		// time-ordered: events emitted one after the other sort in that
 		// order (the ordered sinks deliver by it)
@@ -338,7 +339,7 @@ func (s *Service) prepare(ctx context.Context, ev Event) Event {
 	}
 	if ev.Device != nil && ev.Device.ID != "" {
 		if ev.Device.Name == "" {
-			ev.Device.Name = s.deviceName(ctx, ev.Device.ID)
+			ev.Device.Name = deviceName(ctx, q, ev.Device.ID)
 		}
 		// an audit entry or sign-in belongs to the organization its sealed
 		// reference names, or to none: never to the device's organization
@@ -346,7 +347,7 @@ func (s *Service) prepare(ctx context.Context, ev Event) Event {
 		// device's organizations, except where it names one: a run of an
 		// organization's fleet task, what came from a Wazuh connection
 		if ev.OrganizationID == "" && !IsAuditType(ev.Type) || ev.Type == HelpRequestOpened {
-			orgs := s.deviceOrgs(ctx, ev.Device.ID)
+			orgs := deviceOrgs(ctx, q, ev.Device.ID)
 			if ev.OrganizationID == "" && len(orgs) > 0 {
 				ev.OrganizationID = orgs[0]
 			}
@@ -391,9 +392,9 @@ func (s *Service) insertEvent(ctx context.Context, q store.Querier, ev Event) (b
 	return n > 0, nil
 }
 
-func (s *Service) deviceName(ctx context.Context, id string) string {
+func deviceName(ctx context.Context, q store.Querier, id string) string {
 	var name sql.NullString
-	if err := s.o.DB.QueryRow(ctx, `SELECT hostname FROM peers WHERE id = ?`, id).Scan(&name); err != nil {
+	if err := q.QueryRow(ctx, `SELECT hostname FROM peers WHERE id = ?`, id).Scan(&name); err != nil {
 		return ""
 	}
 	return name.String
@@ -401,15 +402,15 @@ func (s *Service) deviceName(ctx context.Context, id string) string {
 
 // deviceOrg is the first of a device's organizations by ID, "" for none.
 func (s *Service) deviceOrg(ctx context.Context, id string) string {
-	if orgs := s.deviceOrgs(ctx, id); len(orgs) > 0 {
+	if orgs := deviceOrgs(ctx, s.o.DB, id); len(orgs) > 0 {
 		return orgs[0]
 	}
 	return ""
 }
 
 // deviceOrgs are a device's organizations, ordered by ID.
-func (s *Service) deviceOrgs(ctx context.Context, id string) []string {
-	rows, err := s.o.DB.Query(ctx, `SELECT org_id FROM org_devices WHERE device_id = ? ORDER BY org_id`, id)
+func deviceOrgs(ctx context.Context, q store.Querier, id string) []string {
+	rows, err := q.Query(ctx, `SELECT org_id FROM org_devices WHERE device_id = ? ORDER BY org_id`, id)
 	if err != nil {
 		return nil
 	}

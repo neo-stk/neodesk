@@ -48,7 +48,7 @@ func (s *Service) QueueHeartbeat(ctx context.Context, sink, target, org, nonce s
 	}
 	id := "dlv_" + orderedID()
 	now := ms(s.o.Now())
-	ev := s.prepare(ctx, Event{Type: IntegrationHeartbeat, OrganizationID: org, Data: map[string]any{"nonce": nonce}})
+	ev := s.prepare(ctx, s.o.DB, Event{Type: IntegrationHeartbeat, OrganizationID: org, Data: map[string]any{"nonce": nonce}})
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		inserted, err := s.insertEvent(ctx, tx, ev)
 		if err != nil {

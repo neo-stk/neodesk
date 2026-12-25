@@ -369,7 +369,7 @@ func (s *Service) EmitSecurityIn(ctx context.Context, tx *store.Tx, sec Security
 	if s == nil || !oneShot(sec.Type) {
 		return false, nil
 	}
-	queued, err := s.insertEvent(ctx, tx, s.prepare(ctx, securityEventOf(sec, 0)))
+	queued, err := s.insertEvent(ctx, tx, s.prepare(ctx, tx, securityEventOf(sec, 0)))
 	if err == nil {
 		s.poke()
 	}

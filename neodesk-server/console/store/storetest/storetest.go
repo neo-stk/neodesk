@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool"
 )
 
 // PostgresEnv is the environment variable with the DSN of a PostgreSQL
@@ -72,10 +73,7 @@ func randomHex(t *testing.T) string {
 // ends.
 func adminPool(t *testing.T, ctx context.Context) *pgxpool.Pool {
 	t.Helper()
-	pool, err := pgxpool.New(ctx, os.Getenv(PostgresEnv))
-	if err != nil {
-		t.Fatalf("connect to postgres: %v", err)
-	}
+	pool := newPool(t, ctx, poolConfig(t))
 	t.Cleanup(pool.Close)
 	return pool
 }
@@ -84,14 +82,53 @@ func adminPool(t *testing.T, ctx context.Context) *pgxpool.Pool {
 // the database of its DSN. The caller closes it.
 func schemaPool(t *testing.T, ctx context.Context, database, schema string) *pgxpool.Pool {
 	t.Helper()
-	cfg, err := pgxpool.ParseConfig(os.Getenv(PostgresEnv))
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg := poolConfig(t)
 	if database != "" {
 		cfg.ConnConfig.Database = database
 	}
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	return newPool(t, ctx, cfg)
+}
+
+// poolConfig is a pool on the test server, set up like the server's.
+func poolConfig(t *testing.T) *pgxpool.Config {
+	t.Helper()
+	cfg, err := pgpool.ParseConfig(os.Getenv(PostgresEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pgpool.LimitWait(cfg, pgpool.WaitLimit, pgpool.Late)
+	return cfg
+}
+
+// OneConnection leaves a PostgreSQL test database a single connection and
+// fails the test when something waits for it longer than five seconds.
+// Code that asks for a second connection while it holds one stands still
+// there at its first call, not only once many callers do it at the same
+// time. SQLite stays as it is. Nothing else may use sdb meanwhile.
+func OneConnection(t *testing.T, sdb *store.DB) {
+	t.Helper()
+	if !sdb.IsPostgres() {
+		return
+	}
+	cfg, err := pgpool.ParseConfig(DSN(t, sdb))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxConns = 1
+	pgpool.LimitWait(cfg, 5*time.Second, func(line, _ string) { t.Error(line) })
+	pool := newPool(t, context.Background(), cfg)
+	db := store.OpenPostgres(pool)
+	db.CopyMigrated(sdb)
+	_ = sdb.TakeOver(db)
+	t.Cleanup(func() {
+		_ = sdb.Close()
+		pool.Close()
+	})
+}
+
+func newPool(t *testing.T, ctx context.Context, cfg *pgxpool.Config) *pgxpool.Pool {
+	t.Helper()
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("connect to postgres: %v", err)

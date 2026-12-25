@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
 // fieldFleet is a fleet whose service keeps device fields, with the
@@ -138,6 +139,7 @@ func isKept(err error) bool {
 // keeps them; another connection can't take the keys.
 func TestKeptFieldsWhenTheSwitchTheLinkOrTheConnectionGoes(t *testing.T) {
 	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		storetest.OneConnection(t, db)
 		fl, df := fieldFleet(t, db)
 		fl.device("100000001", "pc-01", "", "acme")
 		c, _ := fl.connection(ScopeServer, "", active("001", "pc-01", ""))

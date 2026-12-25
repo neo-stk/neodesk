@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // reSafeFileName is a public id, a generation or a file name that may go
@@ -267,9 +269,10 @@ func (s *Service) EmbeddedUpdate(ctx context.Context, bundleID string) (Embedded
 }
 
 // EmbeddedUpdateGeneration looks up an immutable build of a live profile and
-// verifies that its update manifest was signed with this console's key.
-func (s *Service) EmbeddedUpdateGeneration(ctx context.Context, bundleID, generation string) (EmbeddedRelease, bool, error) {
-	b, err := s.GetBundle(ctx, bundleID)
+// verifies that its update manifest was signed with this console's key. It
+// reads the profile with q, the database or the caller's transaction.
+func (s *Service) EmbeddedUpdateGeneration(ctx context.Context, q store.Querier, bundleID, generation string) (EmbeddedRelease, bool, error) {
+	b, err := bundleIn(ctx, q, bundleID)
 	if err != nil || b == nil || b.IsRevoked() {
 		return EmbeddedRelease{}, false, err
 	}

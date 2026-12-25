@@ -102,11 +102,23 @@ func (s *Service) ListBundles(ctx context.Context, includeRevoked bool) ([]*Bund
 
 // GetBundle is getAgentBundle.
 func (s *Service) GetBundle(ctx context.Context, bundleID string) (*Bundle, error) {
-	b, err := s.oneBundle(ctx, "SELECT "+bundleColumns+" FROM agent_bundles WHERE bundle_id = ?", bundleID)
+	return bundleIn(ctx, s.opts.DB, bundleID)
+}
+
+// bundleIn is GetBundle with q, the database or a transaction.
+func bundleIn(ctx context.Context, q store.Querier, bundleID string) (*Bundle, error) {
+	rows, err := store.Select(ctx, q, "SELECT "+bundleColumns+" FROM agent_bundles WHERE bundle_id = ?", bundleID)
 	if err != nil {
 		return nil, fmt.Errorf("load agent bundle %s: %w", bundleID, err)
 	}
-	return b, nil
+	list, err := scanBundles(rows)
+	if err != nil {
+		return nil, fmt.Errorf("load agent bundle %s: %w", bundleID, err)
+	}
+	if len(list) == 0 {
+		return nil, nil
+	}
+	return list[0], nil
 }
 
 // GetBundleByPublicID finds a bundle by its slug or its id.

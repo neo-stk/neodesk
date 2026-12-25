@@ -129,6 +129,8 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 		where, args = where+" AND outcome = ?", append(args, v)
 	}
 	args = append(args, limit)
+	// Read before the list: its open rows keep their connection
+	out := responseAnswer{Success: true, Fence: h.fenceViewOf(r, fence), Entries: []autoEntry{}}
 	rows, err := h.db.Query(r.Context(), `SELECT id, created_at, device_id, kind, source, source_name, account, alert, outcome, reason,
 		action_id, until FROM device_response_auto WHERE 1 = 1`+where+` ORDER BY id DESC LIMIT ?`, args...)
 	if err != nil {
@@ -136,7 +138,6 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-	out := responseAnswer{Success: true, Fence: h.fenceViewOf(r, fence), Entries: []autoEntry{}}
 	for rows.Next() {
 		var e autoEntry
 		var created, until string
