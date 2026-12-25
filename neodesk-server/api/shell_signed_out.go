@@ -134,7 +134,10 @@ func (s *Server) noteRootShell(deviceID string, said *rootShell) error {
 	}
 	serviceKeyMu.Lock()
 	defer serviceKeyMu.Unlock()
-	record := s.loadServiceKey(deviceID)
+	record, err := s.loadServiceKeyErr(deviceID)
+	if err != nil {
+		return err
+	}
 	if record.Approved == nil {
 		return nil
 	}

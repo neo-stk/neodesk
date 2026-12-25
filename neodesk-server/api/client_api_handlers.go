@@ -1268,8 +1268,9 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 			s.markPeerPaused(deviceID, clientIP)
 			paused := map[string]any{"modified_at": s.clientBrandingModifiedAt()}
 			// A sealed answer to a device that takes the response state
-			// carries it, paused or not (docs/device-response.md 5)
-			if reply != nil {
+			// carries it, paused or not (docs/device-response.md 5). A
+			// background service gets its own
+			if reply != nil && !s.hasRootService(deviceID) {
 				state, err := s.responseStateWire(deviceID, verifiedDeviceKey)
 				if err != nil {
 					log.Printf("[response] state of %s: %v", deviceID, err)

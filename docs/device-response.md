@@ -77,7 +77,10 @@ What the server does for a device that lacks one:
 - **Lock, message, isolate** without their capability: the request is
   refused at once with HTTP 409 and the code `capability_missing`, naming
   the capability. Nothing is queued.
-- The server reads capabilities from the last verified identity. A device
+- The server reads capabilities from the last verified identity. A
+  background service (docs/root-channel.md) says for itself what it takes: an
+  approved one whose last request brought a `response_report` takes the
+  isolation and the lock, also while the app doesn't list them. A device
   whose capability disappears (downgrade) while a command waits gets the
   command withdrawn (result `withdrawn`, see 4.3).
 
@@ -324,7 +327,8 @@ Rules for the device:
   Companion's update check and to any other route doesn't. A plain answer
   or one that doesn't open counts for nothing. The server never sends a
   sealed answer without `response_state` to a device that lists a lasting
-  capability because of an error of its own: when it can't read the
+  capability, or to an approved background service, because of an error of
+  its own: when it can't read the
   state, the heartbeat answer fails (HTTP 503), which counts for nothing
   too. The allow list is stored with the isolation when it is issued, so
   the server sends that list when it can't build one later.

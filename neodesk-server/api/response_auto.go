@@ -257,7 +257,7 @@ func (s *Server) RunAutoResponse(a AutoResponse) AutoResult {
 			return finish(db.ResponseAutoSkipped, "the device is not in the organization of the rule's connection")
 		}
 	}
-	if capability := ResponseCapabilityOf(a.Kind); capability != "" && !s.DeviceCapable(a.DeviceID, capability) {
+	if capability := ResponseCapabilityOf(a.Kind); capability != "" && !s.responseCapable(a.DeviceID, capability) {
 		return finish(db.ResponseAutoSkipped, "capability missing: "+capability)
 	}
 	req := ResponseRequest{DeviceID: a.DeviceID, Kind: a.Kind, By: a.Account, Title: a.Title, Text: a.Text}
