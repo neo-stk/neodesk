@@ -75,7 +75,7 @@ func (s *Server) chatOpen(w http.ResponseWriter, r *http.Request, id string) boo
 	case strings.HasPrefix(id, "old:"):
 		return refuse(auth.IsServerLevel(getRoleFromCtx(r)), nil)
 	case strings.HasPrefix(id, chatOperatorPrefix):
-		name, _, err := s.chatAccount(r)
+		name, _, err := s.consoleAccount(r)
 		return refuse(name != "" && id == chatOperatorPrefix+name, err)
 	}
 	if visible, err := s.chatDeviceVisible(r, id, false); err != nil {
@@ -167,13 +167,13 @@ func (s *Server) inConsoleChat(r *http.Request, id string) (kept, in bool, err e
 	if err != nil || len(accounts) == 0 {
 		return false, false, err
 	}
-	_, account, err := s.chatAccount(r)
+	_, account, err := s.consoleAccount(r)
 	return true, account > 0 && slices.Contains(accounts, account), err
 }
 
-// chatAccount is the caller's account of the server: its name and its
+// consoleAccount is the caller's account of the server: its name and its
 // number in the console. "" for an API key and a member of an organization.
-func (s *Server) chatAccount(r *http.Request) (name string, account int64, err error) {
+func (s *Server) consoleAccount(r *http.Request) (name string, account int64, err error) {
 	if getOrgIDFromCtx(r) != "" {
 		return "", 0, nil
 	}

@@ -1,7 +1,9 @@
 package api
 
 import (
+	"log"
 	"net/http"
+	"slices"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -27,7 +29,9 @@ func (s *Server) handleClientSoftwareDownloadLink(w http.ResponseWriter, r *http
 }
 
 // handleClientUserGroup returns the caller's user-group info in the singular
-// {data:{name,guid,groups:[...]}} envelope the Flutter client expects.
+// {data:{name,guid,groups:[...]}} envelope the Flutter client expects: the
+// groups the caller's account is in, as the console's route of this name
+// answers it, else the group Default.
 // GET /api/user/group — requires authentication (enforced by authMiddleware).
 func (s *Server) handleClientUserGroup(w http.ResponseWriter, r *http.Request) {
 	if getRoleFromCtx(r) == auth.RolePro {
@@ -36,7 +40,10 @@ func (s *Server) handleClientUserGroup(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	groups, err := s.db.ListUserGroups()
+	groups, err := s.userGroupsOf(r)
+	if err != nil {
+		log.Printf("[api] user groups of %s: %v", getUsernameFromCtx(r), err)
+	}
 	if err != nil || len(groups) == 0 {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"data": map[string]any{"name": "Default", "guid": "default"},
@@ -59,6 +66,30 @@ func (s *Server) handleClientUserGroup(w http.ResponseWriter, r *http.Request) {
 			"groups": out,
 		},
 	})
+}
+
+// userGroupsOf are the user groups the caller's account is in, by name; none
+// for an API key and a member of an organization.
+func (s *Server) userGroupsOf(r *http.Request) ([]*db.UserGroup, error) {
+	_, account, err := s.consoleAccount(r)
+	if err != nil || account == 0 {
+		return nil, err
+	}
+	in, err := s.panelStore.ListUserGroupGUIDsForUser(account)
+	if err != nil || len(in) == 0 {
+		return nil, err
+	}
+	all, err := s.db.ListUserGroups()
+	if err != nil {
+		return nil, err
+	}
+	var own []*db.UserGroup
+	for _, g := range all {
+		if slices.Contains(in, g.GUID) {
+			own = append(own, g)
+		}
+	}
+	return own, nil
 }
 
 // handleClientAuditSummary returns a combined recent-audit snapshot used by the
