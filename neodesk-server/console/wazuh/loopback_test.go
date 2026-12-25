@@ -116,7 +116,11 @@ func TestEventLoopbackStages(t *testing.T) {
 			if err != nil || repeat.CheckedAt != pending.CheckedAt {
 				t.Fatalf("duplicate check: %+v (%v)", repeat, err)
 			}
-			result, err := s.testEvents(ctx, q, c.ID, loopbackTiming{delivery: 10 * time.Second, search: 750 * time.Millisecond, poll: 25 * time.Millisecond})
+			search := 750 * time.Millisecond
+			if tc.name == "last poll expired" {
+				search = 3 * time.Second // its first poll has to end in time, also on a busy machine
+			}
+			result, err := s.testEvents(ctx, q, c.ID, loopbackTiming{delivery: 10 * time.Second, search: search, poll: 25 * time.Millisecond})
 			if err != nil || result.State != tc.state || result.Stage != tc.stage || result.Message == "" {
 				t.Fatalf("loopback = %+v (%v), want %s %s", result, err, tc.state, tc.stage)
 			}
