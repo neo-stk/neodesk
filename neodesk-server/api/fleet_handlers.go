@@ -1075,10 +1075,11 @@ func (s *Server) handleGetFleetCompliance(w http.ResponseWriter, r *http.Request
 	out := map[string]any{"success": true, "id": p.ID, "device_id": p.ID, "hostname": p.Hostname, "os": p.OS,
 		"score": nil, "issues": nil, "last_scan": "", "status": "", "checks": []any{}, "software": []any{}}
 	if c != nil {
-		out["status"] = c.Status
+		// A device may report its software without a scan
+		out["status"], out["software"] = c.Status, json.RawMessage(c.Software)
 		if c.LastScan != "" {
 			out["score"], out["issues"], out["last_scan"] = c.Score, c.Issues, c.LastScan
-			out["checks"], out["software"] = json.RawMessage(c.Checks), json.RawMessage(c.Software)
+			out["checks"] = json.RawMessage(c.Checks)
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -1204,26 +1205,11 @@ func (s *Server) handleFleetAgentSoftware(w http.ResponseWriter, r *http.Request
 		badFleetRequest(w, "The request needs device_id and software")
 		return
 	}
-	fleet := s.db.Fleet()
-	current, err := fleet.GetFleetCompliance(body.DeviceID)
-	if err != nil {
-		writeInternalError(w, err, "fleet software")
-		return
-	}
 	if body.Software == nil {
 		body.Software = []fleetSoftware{}
 	}
 	software, _ := json.Marshal(body.Software)
-	// The list goes in as the answer to a scan of its own
-	if err := fleet.SaveFleetComplianceRequest(body.DeviceID, 0, false); err != nil {
-		writeInternalError(w, err, "fleet software")
-		return
-	}
-	record := &db.FleetCompliance{DeviceID: body.DeviceID, CommandID: 0, Score: 100, Software: string(software)}
-	if current != nil && current.LastScan != "" {
-		record.Score, record.Issues, record.Checks = current.Score, current.Issues, current.Checks
-	}
-	if err := fleet.SaveFleetComplianceResult(record); err != nil {
+	if err := s.db.Fleet().SaveFleetSoftware(body.DeviceID, string(software)); err != nil {
 		writeInternalError(w, err, "fleet software")
 		return
 	}

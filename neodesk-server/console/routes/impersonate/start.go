@@ -121,7 +121,14 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 	} else {
 		data.Allowed = true
 	}
-	data.NoticeMail = h.svc.NoticeMail(ctx) && h.emailOf(r, target.ID.V) != ""
+	if h.svc.NoticeMail(ctx) {
+		to, err := h.emailOf(ctx, target.ID.V)
+		if err != nil {
+			h.serverError(w, r, "Impersonation check error:", err)
+			return
+		}
+		data.NoticeMail = to != ""
+	}
 	kit.JSON(w, r, http.StatusOK, checkAnswer{Success: true, Data: data})
 }
 

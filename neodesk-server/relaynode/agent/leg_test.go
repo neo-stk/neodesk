@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neodeskapp/neodesk/neodesk-server/relay"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 )
 
@@ -334,4 +335,23 @@ func (g *gate) plainClaims(uuid string) int {
 		return lt.plain
 	}
 	return -1
+}
+
+// TestAFailedLegIsForgottenAfterItsTime: the next ticket clears the expired
+// ones that nobody can use, also those whose leg failed, and keeps the one
+// of a session that runs.
+func TestAFailedLegIsForgottenAfterItsTime(t *testing.T) {
+	g := newGate(nil, relay.NewAuthorizationRegistry())
+	past, later := time.Now().Add(-time.Second), time.Now().Add(time.Minute)
+	g.add("failed", &legTicket{expires: past, leg: true})
+	g.add("failed just now", &legTicket{expires: later, leg: true})
+	g.add("running", &legTicket{expires: past, leg: true})
+	g.cancel("failed")
+	g.cancel("failed just now")
+	g.add("next", &legTicket{expires: later})
+	for uuid, want := range map[string]bool{"failed": false, "failed just now": true, "running": true, "next": true} {
+		if g.has(uuid) != want {
+			t.Errorf("%s: kept %v, want %v", uuid, !want, want)
+		}
+	}
 }

@@ -795,7 +795,7 @@ func (s *Server) scheduleFleetScans(now time.Time, onlyNew bool) int {
 	queued := 0
 	for _, device := range devices {
 		if c := records[device]; c != nil {
-			if onlyNew {
+			if onlyNew && c.RequestedAt.String() != "" {
 				continue
 			}
 			if last, err := time.Parse(time.RFC3339, c.LastScan); err == nil && now.Sub(last) < fleetComplianceEvery {

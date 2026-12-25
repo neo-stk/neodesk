@@ -37214,7 +37214,7 @@
    "get": {
     "operationId": "fleetComplianceDevice",
     "summary": "Show a device's last compliance scan",
-    "description": "checks and software are empty before the first scan.",
+    "description": "checks is empty before the first scan. software is the list of the last scan, or the one the device reported since.",
     "tags": [
      "fleet"
     ],
@@ -89639,7 +89639,7 @@
    "get": {
     "operationId": "serverGetFleetComplianceDeviceId",
     "summary": "Show a device's last compliance scan",
-    "description": "checks and software are empty before the first scan.",
+    "description": "checks is empty before the first scan. software is the list of the last scan, or the one the device reported since.",
     "tags": [
      "server fleet"
     ],

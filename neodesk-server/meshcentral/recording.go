@@ -1,13 +1,16 @@
 package meshcentral
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -46,9 +49,44 @@ func (g *Gateway) getRelayMeta(relayID string) *relayMeta {
 	return nil
 }
 
+// relayRecorder writes the messages of a relay to a file until the relay
+// ends or a write fails.
 type relayRecorder struct {
-	file *os.File
 	mu   sync.Mutex
+	file *os.File
+	// failed is why the recording stopped before the session did
+	failed error
+}
+
+// startRecording opens the recording of a relay that asked for one. Without
+// one it answers nil, and err says why a relay that asked gets none.
+func (g *Gateway) startRecording(relayID string, meta *relayMeta) (r *relayRecorder, path string, err error) {
+	if meta == nil || !meta.Record {
+		return nil, "", nil
+	}
+	if g.cfg == nil {
+		err = errors.New("the server has no data folder")
+	} else {
+		r, path, err = openRelayRecorder(g.cfg.ServerDataDir(), meta.PeerID, relayID, meta.SessionType)
+	}
+	if err != nil {
+		log.Printf("[mesh] The session of %s with %s is not recorded: %v", meta.UserID, meta.PeerID, err)
+	}
+	return r, path, err
+}
+
+// recordingFailedNotice tells a browser that its session is not recorded
+// any more. It goes on the channel of MeshCentral's own control messages, so
+// a page that doesn't know it leaves it out.
+const recordingFailedNotice = `{"ctrlChannel":"` + relayCtrlChannel + `","type":"recording","state":"failed"}`
+
+// sayNotRecorded sends recordingFailedNotice to the browsers among peers.
+func sayNotRecorded(peers ...*relayPeer) {
+	for _, p := range peers {
+		if p.browser {
+			_ = p.ws.Write(p.ctx, websocket.MessageText, []byte(recordingFailedNotice))
+		}
+	}
 }
 
 func openRelayRecorder(dataDir, peerID, relayID, sessionType string) (*relayRecorder, string, error) {
@@ -105,24 +143,57 @@ func pathWithinDir(dir, target string) bool {
 	return strings.HasPrefix(cleanTarget, cleanDir+sep)
 }
 
-func (r *relayRecorder) Write(messageType int, data []byte) {
-	if r == nil || r.file == nil || len(data) == 0 {
-		return
+// Write adds a message. It reports false once, when the recording stops
+// because the file can't be written.
+func (r *relayRecorder) Write(messageType int, data []byte) bool {
+	if r == nil || len(data) == 0 {
+		return true
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.file == nil {
+		return true
+	}
 	// Simple container: ASCII line prefix + payload (NeoDesk raw capture, not MC-native mcrec).
 	header := []byte{byte('T'), byte(messageType), byte(len(data) >> 16), byte(len(data) >> 8), byte(len(data))}
-	r.file.Write(header)
-	r.file.Write(data)
+	_, err := r.file.Write(header)
+	if err == nil {
+		_, err = r.file.Write(data)
+	}
+	if err == nil {
+		return true
+	}
+	r.failed = err
+	log.Printf("[mesh] The recording %s stopped: %v", r.file.Name(), err)
+	r.file.Close()
+	r.file = nil
+	return false
 }
 
-func (r *relayRecorder) Close() {
-	if r == nil || r.file == nil {
-		return
+// Close ends the recording and answers why it is not complete, nil when it
+// is.
+func (r *relayRecorder) Close() error {
+	if r == nil {
+		return nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.file.Close()
-	r.file = nil
+	if r.file != nil {
+		if err := r.file.Close(); err != nil {
+			r.failed = err
+			log.Printf("[mesh] The recording %s is not complete: %v", r.file.Name(), err)
+		}
+		r.file = nil
+	}
+	return r.failed
+}
+
+// recording reports whether the messages still go into the file.
+func (r *relayRecorder) recording() bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.file != nil
 }
