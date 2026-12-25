@@ -74,7 +74,7 @@ func (s *SQLiteDB) CountServerEvents(view *AuditView, action string) (int64, err
 // PruneServerEvents deletes the events recorded before cutoff and
 // returns how many went.
 func (s *SQLiteDB) PruneServerEvents(cutoff time.Time) (int64, error) {
-	n, err := s.deleteSome(`server_events WHERE created_at < ?`, cutoff.UTC().Format(sqliteEventTime))
+	n, err := s.deleteSome(`server_events`, `created_at < ?`, cutoff.UTC().Format(sqliteEventTime))
 	if err != nil {
 		return 0, fmt.Errorf("db: prune server events: %w", err)
 	}

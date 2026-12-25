@@ -145,16 +145,12 @@ func (s *SQLiteDB) RevokeClientSessionsForDevice(userID int64, clientID, clientU
 	return err
 }
 
-// CleanupExpiredClientSessions deletes expired or revoked sessions older than 7 days.
+// ClientSessionRetentionDays is how long a session of a desktop app stays
+// after it expired, or after the last use of a revoked one.
+const ClientSessionRetentionDays = 7
+
 func (s *SQLiteDB) CleanupExpiredClientSessions() (int64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format("2006-01-02 15:04:05")
-	res, err := s.db.Exec(`DELETE FROM client_sessions
-		WHERE expires_at < datetime('now')
-		   OR (revoked = 1 AND COALESCE(last_used, created_at) < ?)`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	cutoff := time.Now().UTC().AddDate(0, 0, -ClientSessionRetentionDays).Format("2006-01-02 15:04:05")
+	return s.deleteSome(`client_sessions`, `expires_at < ?
+		OR (revoked = 1 AND COALESCE(last_used, created_at) < ?)`, cutoff, cutoff)
 }

@@ -1701,18 +1701,23 @@ func (s *SQLiteDB) GetPeerAvailabilityEvents(peerID string, from, to time.Time) 
 
 func (s *SQLiteDB) CleanupOldAvailabilityEvents(maxAge time.Duration) (int64, error) {
 	cutoff := time.Now().UTC().Add(-maxAge).Format("2006-01-02 15:04:05")
-	return s.deleteSome(`peer_availability_events WHERE created_at < ?`, cutoff)
+	return s.deleteSome(`peer_availability_events`, `created_at < ?`, cutoff)
 }
 
-// deleteSome deletes the rows of "table WHERE ..." when a read finds one,
-// and returns how many went. The hourly clean-ups usually find none, and
+// cleanupPortion is how many rows a clean-up deletes in one statement: the
+// first run after an update can find years of them. A variable for the tests.
+var cleanupPortion = 5000
+
+// deleteSome deletes the rows of the table that fit where, when a read finds
+// one, and returns how many went. The hourly clean-ups usually find none, and
 // a delete waits for the file's write lock while another connection (the
 // console's) holds it, with every request of this server behind it on
-// the one connection; a read in WAL mode doesn't wait.
-func (s *SQLiteDB) deleteSome(tableWhere string, args ...any) (int64, error) {
+// the one connection; a read in WAL mode doesn't wait. The requests go on
+// between the portions.
+func (s *SQLiteDB) deleteSome(table, where string, args ...any) (int64, error) {
 	s.mu.RLock()
 	var one int
-	err := s.db.QueryRow(`SELECT 1 FROM `+tableWhere+` LIMIT 1`, args...).Scan(&one)
+	err := s.db.QueryRow(`SELECT 1 FROM `+table+` WHERE `+where+` LIMIT 1`, args...).Scan(&one)
 	s.mu.RUnlock()
 	if err == sql.ErrNoRows {
 		return 0, nil
@@ -1720,13 +1725,29 @@ func (s *SQLiteDB) deleteSome(tableWhere string, args ...any) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	res, err := s.db.Exec(`DELETE FROM `+tableWhere, args...)
-	if err != nil {
-		return 0, err
+	portion := fmt.Sprintf(`DELETE FROM %s WHERE rowid IN (SELECT rowid FROM %s WHERE %s LIMIT %d)`, table, table, where, cleanupPortion)
+	return deletePortions(func() (int64, error) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		res, err := s.db.Exec(portion, args...)
+		if err != nil {
+			return 0, err
+		}
+		return res.RowsAffected()
+	})
+}
+
+// deletePortions repeats a delete of at most cleanupPortion rows until none is
+// left, and returns how many went.
+func deletePortions(del func() (int64, error)) (int64, error) {
+	var total int64
+	for {
+		n, err := del()
+		total += n
+		if err != nil || n < int64(cleanupPortion) {
+			return total, err
+		}
 	}
-	return res.RowsAffected()
 }
 
 func parseSQLiteDateTime(raw string) time.Time {
@@ -1971,7 +1992,7 @@ func (s *SQLiteDB) ListPeerConnectionSessions(hostID string, limit int) ([]*Peer
 
 func (s *SQLiteDB) CleanupOldPeerConnectionSessions(maxAge time.Duration) (int64, error) {
 	cutoff := time.Now().UTC().Add(-maxAge).Format("2006-01-02 15:04:05")
-	return s.deleteSome(`peer_connection_sessions WHERE started_at < ? AND ended_at IS NOT NULL AND reported >= ?`,
+	return s.deleteSome(`peer_connection_sessions`, `started_at < ? AND ended_at IS NOT NULL AND reported >= ?`,
 		cutoff, SessionReportedAll)
 }
 
@@ -3306,29 +3327,12 @@ func (s *SQLiteDB) GetLatestPeerMetric(peerID string) (*PeerMetric, error) {
 	return metrics[0], nil
 }
 
-// CleanupOldMetrics deletes metric records older than maxAge.
-// Returns the number of deleted rows.
-func (s *SQLiteDB) CleanupOldMetrics(maxAge time.Duration) (int64, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	cutoff := time.Now().Add(-maxAge).UTC().Format("2006-01-02 15:04:05")
-	result, err := s.db.Exec(
-		`DELETE FROM peer_metrics WHERE created_at < ?`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := s.db.Exec(
-		`DELETE FROM device_telemetry_commands
-		 WHERE completed_at IS NOT NULL AND completed_at < ?`,
-		cutoff); err != nil {
-		rows, rowsErr := result.RowsAffected()
-		if rowsErr != nil {
-			return 0, rowsErr
-		}
-		return rows, err
-	}
-	return result.RowsAffected()
+// CleanupOldTelemetryCommands deletes the commands older than maxAge that no
+// device answers any more: finished, cancelled or expired.
+func (s *SQLiteDB) CleanupOldTelemetryCommands(maxAge time.Duration) (int64, error) {
+	cutoff := time.Now().UTC().Add(-maxAge).Format("2006-01-02 15:04:05")
+	return s.deleteSome(`device_telemetry_commands`, `created_at < ?
+		AND (status NOT IN ('pending', 'running') OR (expires_at <> '' AND expires_at < ?))`, cutoff, cutoff)
 }
 
 // SaveTelemetrySnapshot stores the latest bounded snapshot for a device and

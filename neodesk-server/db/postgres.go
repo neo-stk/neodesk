@@ -2913,20 +2913,27 @@ func (pg *PostgresDB) GetLatestPeerMetric(peerID string) (*PeerMetric, error) {
 	return metrics[0], nil
 }
 
-// CleanupOldMetrics deletes metrics older than maxAge. Returns deleted count.
-func (pg *PostgresDB) CleanupOldMetrics(maxAge time.Duration) (int64, error) {
-	cutoff := time.Now().Add(-maxAge)
-	result, err := pg.pool.Exec(pg.ctx,
-		`DELETE FROM peer_metrics WHERE created_at < $1`, cutoff)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := pg.pool.Exec(pg.ctx,
-		`DELETE FROM device_telemetry_commands
-		 WHERE completed_at IS NOT NULL AND completed_at < $1`, cutoff); err != nil {
-		return result.RowsAffected(), err
-	}
-	return result.RowsAffected(), nil
+// CleanupOldTelemetryCommands deletes the commands older than maxAge that no
+// device answers any more: finished, cancelled or expired.
+func (pg *PostgresDB) CleanupOldTelemetryCommands(maxAge time.Duration) (int64, error) {
+	return pg.deleteSome(`device_telemetry_commands`, `created_at < $1
+		AND (status NOT IN ('pending', 'running') OR expires_at < $1)`, time.Now().Add(-maxAge))
+}
+
+// deleteSome deletes the rows of the table that fit where, by their id, and
+// returns how many went. Every portion has a time limit of its own, so a
+// table too big for one delete gets empty all the same.
+func (pg *PostgresDB) deleteSome(table, where string, args ...any) (int64, error) {
+	portion := fmt.Sprintf(`DELETE FROM %s WHERE id IN (SELECT id FROM %s WHERE %s LIMIT %d)`, table, table, where, cleanupPortion)
+	return deletePortions(func() (int64, error) {
+		ctx, cancel := pg.opCtx()
+		defer cancel()
+		tag, err := pg.pool.Exec(ctx, portion, args...)
+		if err != nil {
+			return 0, err
+		}
+		return tag.RowsAffected(), nil
+	})
 }
 
 // SaveTelemetrySnapshot stores the latest bounded snapshot for a device and
