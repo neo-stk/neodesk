@@ -893,7 +893,7 @@
     "action_devices_moved": "Apparaten verplaatst",
     "action_disc_drive_used": "Schijfstation gebruikt",
     "action_audit_records_missing": "Auditrecords ontbreken, te groot voor de server",
-    "field_count": "records",
+    "field_count": "registraties",
     "field_sessions": "sessies",
     "field_file_transfers": "bestandsoverdrachten",
     "field_alarms": "alarmen",
