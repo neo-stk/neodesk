@@ -11,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
-	"modernc.org/sqlite"
 )
 
 // queryMetrics records the server database's statements (METRICS_DB);
@@ -57,11 +56,16 @@ func statementOp(query string) string {
 // openSQLiteDB opens dsn with the SQLite driver, timing every statement
 // when metrics are on.
 func openSQLiteDB(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", dsn)
 	m := queryMetrics.Load()
-	if m == nil {
-		return sql.Open("sqlite", dsn)
+	if err != nil || m == nil {
+		return db, err
 	}
-	return sql.OpenDB(observedConnector{dsn: dsn, d: &sqlite.Driver{}, m: m}), nil
+	// The registered driver, which has the SQL functions of this process
+	// (sqliteuri.FoldCase); db has opened no connection yet
+	registered := db.Driver()
+	_ = db.Close()
+	return sql.OpenDB(observedConnector{dsn: dsn, d: registered, m: m}), nil
 }
 
 // observedConnector opens SQLite connections that time their statements.

@@ -262,6 +262,20 @@ func TestResolveRole(t *testing.T) {
 			[]string{"admins"},
 			"viewer",
 		},
+		{
+			"mapped role below the default role",
+			"helpers=viewer|ops=operator",
+			"server_admin",
+			[]string{"helpers"},
+			"viewer",
+		},
+		{
+			"mapped role on the default role's level",
+			"desk=guest_issuer",
+			"viewer",
+			[]string{"desk"},
+			"guest_issuer",
+		},
 	}
 
 	for _, tt := range tests {

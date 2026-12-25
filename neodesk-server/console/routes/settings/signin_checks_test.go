@@ -116,6 +116,35 @@ func TestPartialDirectorySaveCheckedWithStoredSettings(t *testing.T) {
 	}
 }
 
+// A setting the server can't read is an error, never its default: the form
+// would save the default over the stored value.
+func TestUnreadSettingsAreAnError(t *testing.T) {
+	s := newSite(t, nil, nil, nil)
+	admin := s.As("admin")
+	for path, keys := range map[string][]string{
+		"passkeys":             {"passkey_signin", "passkey_required_roles"},
+		"two-factor":           {"require_two_factor"},
+		"client-sessions":      {"client_session_expiry_days", "client_session_sliding", "client_session_max_days"},
+		"inactive-accounts":    {"inactive_disable_days"},
+		"security-notices":     {"security_notice_new_signin", "security_notice_password_changed", "security_notice_two_factor_changed", "security_notice_email_changed"},
+		"availability-history": {"availability_history_enabled", "availability_history_retention_days"},
+	} {
+		for _, key := range keys {
+			s.API.On("GET /api/config/"+key, http.StatusOK, `{"value":""}`)
+		}
+		if res := admin.Do("GET", "/api/settings/"+path, ""); res.Status != http.StatusOK {
+			t.Errorf("%s, every key read: %d %s", path, res.Status, res.Body)
+		}
+		for _, key := range keys {
+			s.API.On("GET /api/config/"+key, http.StatusInternalServerError, `{"error":"Internal server error"}`)
+			if res := admin.Do("GET", "/api/settings/"+path, ""); res.Status != http.StatusBadGateway {
+				t.Errorf("%s without %s: %d %s", path, key, res.Status, res.Body)
+			}
+			s.API.On("GET /api/config/"+key, http.StatusOK, `{"value":""}`)
+		}
+	}
+}
+
 // Client session numbers out of range are refused with the field, not
 // replaced by a default or the nearest limit (L418).
 func TestClientSessionNumbersRefused(t *testing.T) {

@@ -11,6 +11,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -23,6 +24,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -772,9 +774,12 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 	if err != nil {
 		log.Printf("[OIDC] UserInfo fetch failed (non-fatal): %v", err)
 	} else {
-		// Merge userinfo claims (userinfo takes precedence)
+		// Merge userinfo claims (userinfo takes precedence); a null one is
+		// missing and leaves the ID token's
 		for k, v := range userinfoClaims {
-			claims[k] = v
+			if v != nil {
+				claims[k] = v
+			}
 		}
 	}
 
@@ -939,11 +944,7 @@ func (p *OIDCProvider) fetchUserInfo(ctx context.Context, accessToken string) (m
 		return nil, err
 	}
 
-	var claims map[string]interface{}
-	if err := json.Unmarshal(body, &claims); err != nil {
-		return nil, err
-	}
-	return claims, nil
+	return decodeClaims(body)
 }
 
 // resolveRole maps OIDC groups to a NeoDesk role using the configured group-role map.
@@ -977,11 +978,7 @@ func ResolveGroupRole(groupRoleMap, defaultRole string, groups []string) (role s
 		return defaultRole, false
 	}
 
-	bestRole := defaultRole
-	if bestRole == "" {
-		bestRole = RoleViewer
-	}
-	bestLevel := roleLevel(bestRole)
+	bestLevel := -1
 	member := make(map[string]bool, len(groups))
 	for _, group := range groups {
 		member[group] = true
@@ -990,11 +987,17 @@ func ResolveGroupRole(groupRoleMap, defaultRole string, groups []string) (role s
 	// wins, whatever order the provider lists the groups in
 	for _, e := range entries {
 		if lvl := roleLevel(e.role); member[e.group] && lvl > bestLevel {
-			bestRole = e.role
+			role = e.role
 			bestLevel = lvl
 		}
 	}
-	return bestRole, true
+	if role == "" {
+		role = defaultRole
+	}
+	if role == "" {
+		role = RoleViewer
+	}
+	return role, true
 }
 
 // CompleteClientPending marks a RustDesk client OIDC poll code as authenticated.
@@ -1245,24 +1248,46 @@ func parseJWTPayload(token string) (map[string]interface{}, error) {
 		}
 	}
 
-	var claims map[string]interface{}
-	if err := json.Unmarshal(decoded, &claims); err != nil {
+	claims, err := decodeClaims(decoded)
+	if err != nil {
 		return nil, fmt.Errorf("parse JWT claims: %w", err)
 	}
 	return claims, nil
 }
 
-// getStringClaim extracts a string value from a claims map.
+// decodeClaims parses the JSON of a claims set. Numbers keep the digits
+// the provider sent (json.Number).
+func decodeClaims(raw []byte) (map[string]interface{}, error) {
+	var claims map[string]interface{}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&claims); err != nil {
+		return nil, err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("data after the claims")
+	}
+	return claims, nil
+}
+
+// getStringClaim is a claim's text, or a number's digits without an
+// exponent. Anything else (null, a blank text, true, a list, an object)
+// names nobody and counts as a missing claim: "".
 func getStringClaim(claims map[string]interface{}, key string) string {
-	v, ok := claims[key]
-	if !ok {
-		return ""
+	switch v := claims[key].(type) {
+	case string:
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	case json.Number:
+		if !strings.ContainsAny(v.String(), ".eE") {
+			return v.String()
+		}
+		if f, err := v.Float64(); err == nil {
+			return strconv.FormatFloat(f, 'f', -1, 64)
+		}
 	}
-	s, ok := v.(string)
-	if ok {
-		return s
-	}
-	return fmt.Sprintf("%v", v)
+	return ""
 }
 
 // emailVerified reports whether the claims say the e-mail address is

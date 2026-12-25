@@ -3,6 +3,7 @@ package auth_test
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -24,6 +25,9 @@ func TestDisabledAccountAtTheSignIn(t *testing.T) {
 		w.exec(`UPDATE users SET disabled = `+w.db.Pick("1", "TRUE")+` WHERE id = ?`, tina)
 		want(t, "code of a disabled account", a.post("/api/auth/totp/verify", fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret))),
 			http.StatusForbidden, accountDisabled)
+		if rows := w.audit(); !strings.HasPrefix(rows[len(rows)-1], "login_failed|Account disabled: t***a; ip=127.0.0.1; ua=auth-test/1|") {
+			t.Errorf("audit of the refused code: %v", rows)
+		}
 		want(t, "verify afterwards", a.get("/api/auth/verify"), http.StatusUnauthorized, notSignedIn)
 		want(t, "a second code", a.post("/api/auth/totp/verify", `{"code":"123456"}`), http.StatusBadRequest, noPendingSignIn)
 	})

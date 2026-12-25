@@ -283,13 +283,13 @@ func (h *handlers) oidcSession(w http.ResponseWriter, r *http.Request) {
 	client := "; ip=" + kit.ClientIP(r)
 	if !exchange.Bool("success") || !data.Bool("token") || !data.Bool("username") {
 		h.log.Warn("[OIDC] Exchange rejected by Go server")
-		h.auditOIDCRefused(r, "OIDC sign-in refused: the code was not accepted"+client)
+		h.auditRefused(r, "OIDC sign-in refused: the code was not accepted"+client)
 		kit.Redirect(w, r, oidcInvalid)
 		return
 	}
 	if state, _ := data.Get("state").(string); !sameText(held, code) && !sameText(held, state) {
 		h.log.Warn("[OIDC] Session code of a sign-in this browser did not start")
-		h.auditOIDCRefused(r, "OIDC sign-in refused: started in another browser"+client)
+		h.auditRefused(r, "OIDC sign-in refused: started in another browser"+client)
 		kit.Redirect(w, r, oidcInvalid)
 		return
 	}
@@ -303,12 +303,12 @@ func (h *handlers) oidcSession(w http.ResponseWriter, r *http.Request) {
 	role, _ := data.Get("role").(string)
 	user, err := h.authn.OIDCUser(r.Context(), exchangeText(data.Get("username")), role)
 	if errors.Is(err, authn.ErrUsernameCollision) {
-		h.auditOIDCRefused(r, "OIDC username collision: "+auditlog.RedactUsername(exchangeText(data.Get("username")))+client)
+		h.auditRefused(r, "OIDC username collision: "+auditlog.RedactUsername(exchangeText(data.Get("username")))+client)
 		kit.Redirect(w, r, oidcCollision)
 		return
 	}
 	if errors.Is(err, authn.ErrAccountDisabled) {
-		h.auditOIDCRefused(r, "Account disabled (OIDC): "+auditlog.RedactUsername(exchangeText(data.Get("username")))+client)
+		h.auditRefused(r, "Account disabled (OIDC): "+auditlog.RedactUsername(exchangeText(data.Get("username")))+client)
 		kit.Redirect(w, r, oidcDisabled)
 		return
 	}
@@ -337,6 +337,7 @@ func (h *handlers) oidcSession(w http.ResponseWriter, r *http.Request) {
 	// Accounts for NeoDesk Desktop only get no console session, as at
 	// the password sign-in
 	if sessionRole.String == "pro" {
+		h.auditRefused(r, "Account for the desktop app only (OIDC): "+auditlog.RedactUsername(user.Username)+client)
 		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "auth.pro_only_account", nil))
 		return
 	}
@@ -371,10 +372,11 @@ func (h *handlers) oidcSession(w http.ResponseWriter, r *http.Request) {
 	kit.Redirect(w, r, returnTo)
 }
 
-// auditOIDCRefused writes the audit entry of a single sign-on the console
-// refused after the identity provider let it through.
-func (h *handlers) auditOIDCRefused(r *http.Request, details string) {
+// auditRefused writes the audit entry of a sign-in the console refused
+// after the credentials, or the identity provider, let it through. The
+// refusal stands when the entry can't be written.
+func (h *handlers) auditRefused(r *http.Request, details string) {
 	if err := h.audit(r, 0, "login_failed", details); err != nil {
-		h.log.Warn("Audit entry of a refused single sign-on failed:", err)
+		h.log.Warn("Audit entry of a refused sign-in failed:", err)
 	}
 }

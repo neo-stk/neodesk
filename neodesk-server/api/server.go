@@ -77,6 +77,10 @@ func configKeyIsSecret(key string) bool {
 			return true
 		}
 	}
+	// A switch, although one is named after the password
+	if strings.HasPrefix(k, "security_notice_") {
+		return false
+	}
 	for _, part := range []string{"password", "secret", "private"} {
 		if strings.Contains(k, part) {
 			return true

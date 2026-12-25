@@ -56856,6 +56856,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -58916,6 +58926,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -60790,6 +60810,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read the mode",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -60918,6 +60948,16 @@
           "success",
           "error"
          ]
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "A save without a mode could not read the mode; nothing was saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
         }
        }
       }
@@ -61499,6 +61539,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -63183,6 +63233,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -64779,6 +64839,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -81396,6 +81466,18 @@
             "partial_token": {
              "type": "string",
              "description": "For POST /api/auth/login/2fa, valid for 5 minutes"
+            },
+            "username": {
+             "type": "string",
+             "description": "The account the code is asked of; a directory may name it other than it was typed"
+            },
+            "auth_provider": {
+             "type": "string",
+             "enum": [
+              "local",
+              "ldap",
+              "oidc"
+             ]
             }
            },
            "required": [
@@ -81422,7 +81504,42 @@
       }
      },
      "403": {
-      "description": "The account is disabled, or must set up two-factor sign-in or a new password in the web console; code says which",
+      "description": "The account is disabled, or must set up two-factor sign-in, choose a new password or use a passkey in the web console; code says which",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "error": {
+           "type": "string"
+          },
+          "code": {
+           "type": "string",
+           "description": "Such as account_disabled or passkey_required"
+          },
+          "username": {
+           "type": "string",
+           "description": "With passkey_required: the account that signs in with a passkey; a directory may name it other than it was typed"
+          },
+          "auth_provider": {
+           "type": "string",
+           "enum": [
+            "local",
+            "ldap",
+            "oidc"
+           ],
+           "description": "With passkey_required"
+          }
+         },
+         "required": [
+          "error"
+         ]
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many sign-in attempts",
       "content": {
        "application/json": {
         "schema": {
@@ -81431,8 +81548,8 @@
        }
       }
      },
-     "429": {
-      "description": "Too many sign-in attempts",
+     "503": {
+      "description": "The sign-in rules could not be read from the database, so nobody is signed in; try again (code sign_in_rules_unavailable)",
       "content": {
        "application/json": {
         "schema": {
@@ -93985,7 +94102,7 @@
       }
      },
      "403": {
-      "description": "The account is disabled, or must set up a second factor or change its password first",
+      "description": "The account is disabled, or must set up a second factor, change its password or use a passkey first",
       "content": {
        "application/json": {
         "schema": {
@@ -93997,6 +94114,19 @@
           "code": {
            "type": "string",
            "description": "Such as account_disabled"
+          },
+          "username": {
+           "type": "string",
+           "description": "With code passkey_required: the account that signs in with a passkey; a directory may name it other than it was typed"
+          },
+          "auth_provider": {
+           "type": "string",
+           "enum": [
+            "local",
+            "ldap",
+            "oidc"
+           ],
+           "description": "With code passkey_required"
           }
          },
          "required": [
@@ -94008,6 +94138,16 @@
      },
      "429": {
       "description": "Too many sign-in attempts",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The sign-in rules could not be read from the database, so nobody is signed in; try again (code sign_in_rules_unavailable)",
       "content": {
        "application/json": {
         "schema": {
@@ -120061,7 +120201,17 @@
           "session_ended_by_admin",
           "user_disabled",
           "user_enabled",
-          "impersonation_started"
+          "impersonation_started",
+          "two_factor_reset",
+          "recovery_codes_invalidated",
+          "temporary_password_set",
+          "password_change_required",
+          "password_change_requirement_removed",
+          "two_factor_required",
+          "two_factor_requirement_removed",
+          "passkey_added",
+          "passkey_removed",
+          "passkey_removed_by_admin"
          ]
         },
         "at": {

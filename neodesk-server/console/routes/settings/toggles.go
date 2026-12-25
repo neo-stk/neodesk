@@ -110,13 +110,15 @@ func parseTruthy(v any) bool {
 // whether the server records when devices come and go, and for how many
 // days (the server keeps both).
 func (g *general) getAvailabilityHistory(w http.ResponseWriter, r *http.Request) {
-	enabled := g.d.GoAPI.GetConfig(r.Context(), availabilityEnabledKey)
-	retention := g.d.GoAPI.GetConfig(r.Context(), availabilityRetentionKey)
+	saved, ok := g.savedConfig(w, r, availabilityEnabledKey, availabilityRetentionKey)
+	if !ok {
+		return
+	}
 	days := float64(defaultRetentionDays)
-	if parsed, ok := retentionDays(configValue(retention, nil)); ok {
+	if parsed, ok := retentionDays(saved[1]); ok {
 		days = parsed
 	}
-	kit.OK(w, r, availabilityData{Enabled: parseTruthy(configValue(enabled, "")), RetentionDays: days})
+	kit.OK(w, r, availabilityData{Enabled: parseTruthy(saved[0]), RetentionDays: days})
 }
 
 // retentionDays is the saved number of days of the availability history,
@@ -187,6 +189,23 @@ func wholeNumber(v any) (float64, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+// savedConfig reads settings from the server's configuration, in order; an
+// unset one is the empty text. When one can't be read it answers the
+// request with the error and ok is false: a form must not show a default
+// as the saved value, since its save would write it.
+func (g *general) savedConfig(w http.ResponseWriter, r *http.Request, keys ...string) (values []any, ok bool) {
+	for _, key := range keys {
+		res := g.d.GoAPI.GetConfig(r.Context(), key)
+		if !goapi.Truthy(res.Get("success")) {
+			g.log.Error("Reading the setting "+key+" failed:", res.Get("error"))
+			kit.JSON(w, r, http.StatusBadGateway, failure{Error: kit.T(r, "errors.server_error", nil)})
+			return nil, false
+		}
+		values = append(values, goapi.Dig(res, "data", "value"))
+	}
+	return values, true
 }
 
 // configPair is a key of the server's configuration with a value.
@@ -276,11 +295,28 @@ func modeOf(result *goapi.Object, fallback any) any {
 	return fallback
 }
 
+// savedMode reads the server's enrollment mode; an answer without one is
+// the default. When it can't be read it answers the request with the error and
+// ok is false, as savedConfig does.
+func (g *general) savedMode(w http.ResponseWriter, r *http.Request) (mode any, ok bool) {
+	res := g.d.GoAPI.GetEnrollmentMode(r.Context())
+	// A failed call has a status, also when its body says no error
+	if !goapi.Truthy(res.Get("success")) || res.Has("status") {
+		g.log.Error("Reading the enrollment mode failed:", res.Get("error"))
+		kit.JSON(w, r, http.StatusBadGateway, failure{Error: kit.T(r, "errors.server_error", nil)})
+		return nil, false
+	}
+	return modeOf(res, defaultEnrollmentMode), true
+}
+
 // getEnrollment answers GET /api/settings/enrollment: the server's
 // enrollment mode, the two switches of the approval dialog and the number
 // of devices that wait.
 func (g *general) getEnrollment(w http.ResponseWriter, r *http.Request) {
-	mode := modeOf(g.d.GoAPI.GetEnrollmentMode(r.Context()), defaultEnrollmentMode)
+	mode, ok := g.savedMode(w, r)
+	if !ok {
+		return
+	}
 	rich, tags, err := g.enrollmentToggles(r)
 	if err != nil {
 		g.serverError(w, r, "Get enrollment settings error", err)
@@ -307,7 +343,8 @@ func orAny(value, fallback any) any {
 // setEnrollment answers PUT /api/settings/enrollment with {mode,
 // require_approval, rich_approve, tag_picker}, each optional:
 // require_approval true means "managed", false means "open" unless another
-// mode than "managed" is given.
+// mode than "managed" is given. A save without a mode reads the mode first,
+// for its answer: when it can't be read, nothing is saved.
 func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 	body, _ := jsreq.Body(r).(*goapi.Object)
 	mode, hasMode := body.Get("mode"), body.Has("mode")
@@ -324,6 +361,13 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 		}
 		if result := g.d.GoAPI.SetEnrollmentMode(r.Context(), mode); !goapi.Truthy(result.Get("success")) || result.Has("status") {
 			kit.JSON(w, r, http.StatusInternalServerError, failure{Error: orText(result.Get("error"), "Failed to set enrollment mode")})
+			return
+		}
+	}
+	current := mode
+	if !hasMode {
+		var ok bool
+		if current, ok = g.savedMode(w, r); !ok {
 			return
 		}
 	}
@@ -344,11 +388,9 @@ func (g *general) setEnrollment(w http.ResponseWriter, r *http.Request) {
 		g.serverError(w, r, "Set enrollment settings error", err)
 		return
 	}
-	var fallback any = "open"
-	if goapi.Truthy(mode) {
-		fallback = mode
+	if hasMode {
+		current = modeOf(g.d.GoAPI.GetEnrollmentMode(r.Context()), mode)
 	}
-	current := modeOf(g.d.GoAPI.GetEnrollmentMode(r.Context()), fallback)
 	rich, tags, err := g.enrollmentToggles(r)
 	if err != nil {
 		g.serverError(w, r, "Set enrollment settings error", err)
@@ -441,25 +483,17 @@ type clientSessionsData struct {
 	MaxDays    float64 `json:"max_days"`
 }
 
-// sessionConfig is the value of a GetConfig answer, the empty text when
-// the call failed.
-func sessionConfig(result *goapi.Object) any {
-	if goapi.Truthy(result.Get("success")) {
-		return goapi.Dig(result, "data", "value")
-	}
-	return ""
-}
-
 // getClientSessions answers GET /api/settings/client-sessions: how long
 // the sign-in of a RustDesk client lasts (the server keeps the values).
 func (g *general) getClientSessions(w http.ResponseWriter, r *http.Request) {
-	expiry := g.d.GoAPI.GetConfig(r.Context(), "client_session_expiry_days")
-	sliding := g.d.GoAPI.GetConfig(r.Context(), "client_session_sliding")
-	maxDays := g.d.GoAPI.GetConfig(r.Context(), "client_session_max_days")
+	saved, ok := g.savedConfig(w, r, "client_session_expiry_days", "client_session_sliding", "client_session_max_days")
+	if !ok {
+		return
+	}
 	kit.OK(w, r, clientSessionsData{
-		ExpiryDays: clampSessionDays(sessionConfig(expiry), defaultSessionExpiryDays),
-		Sliding:    parseSessionBool(sessionConfig(sliding), defaultSessionSliding),
-		MaxDays:    clampSessionDays(sessionConfig(maxDays), defaultSessionMaxDays),
+		ExpiryDays: clampSessionDays(saved[0], defaultSessionExpiryDays),
+		Sliding:    parseSessionBool(saved[1], defaultSessionSliding),
+		MaxDays:    clampSessionDays(saved[2], defaultSessionMaxDays),
 	})
 }
 

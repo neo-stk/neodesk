@@ -261,6 +261,11 @@ func (s *Session) Delete(key string) {
 func (s *Session) Destroy() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.destroyLocked()
+}
+
+// destroyLocked is Destroy; s.mu is held.
+func (s *Session) destroyLocked() error {
 	if s.destroyed {
 		return nil
 	}
@@ -323,8 +328,9 @@ type Established struct {
 
 // EstablishWith is Establish that tells which sessions the limit ended
 // (reason "replaced" with a limit of one, "limit" with more) and the
-// limit in force.
-func (s *Session) EstablishWith(user User, meta Meta) (Established, error) {
+// limit in force. When it can't store the session or apply the limit the
+// session is destroyed: a sign-in that failed signs nobody in.
+func (s *Session) EstablishWith(user User, meta Meta) (_ Established, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.ephemeral {
@@ -336,6 +342,14 @@ func (s *Session) EstablishWith(user User, meta Meta) (Established, error) {
 	if s.destroyed {
 		return Established{}, errors.New("session: Establish on a destroyed session")
 	}
+	defer func() {
+		if err == nil {
+			return
+		}
+		if derr := s.destroyLocked(); derr != nil {
+			logging.Logf("session", "WARN: ending the session of a failed sign-in failed: %v", derr)
+		}
+	}()
 	now := s.m.now()
 	at := now.UnixMilli()
 	s.data.set("userId", mustJSON(user.ID))

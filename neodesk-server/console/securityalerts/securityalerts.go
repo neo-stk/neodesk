@@ -410,7 +410,9 @@ func (s *Service) FailedSignIns(ctx context.Context, l authn.FailureLimit) {
 	switch {
 	case l.Account != "":
 		var name string
-		err := s.opts.DB.QueryRow(ctx, `SELECT username FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1`, l.Account).Scan(&name)
+		d := s.opts.DB.Dialect()
+		err := s.opts.DB.QueryRow(ctx, `SELECT username FROM users WHERE `+
+			store.FoldCaseSQL(d, `username`)+` = `+store.FoldCaseSQL(d, `?`)+` LIMIT 1`, l.Account).Scan(&name)
 		if err != nil {
 			if err != sql.ErrNoRows {
 				s.log.Warn("Looking up the account of failed sign-ins failed:", err.Error())

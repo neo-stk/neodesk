@@ -1,9 +1,11 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -364,5 +366,32 @@ func TestLDAPSignInUsesTheDirectoryName(t *testing.T) {
 	}
 	if u, _ := database.GetUser("carol"); u == nil || u.AuthProvider != db.AuthProviderLocal || u.Role != auth.RoleAdmin {
 		t.Errorf("the local account carol after the refused sign-in: %+v", u)
+	}
+}
+
+// The answer that asks for a second factor names the account it is asked
+// of, as the answer with a token does: the directory's name for it, not
+// the one that was typed.
+func TestSecondFactorAnswerNamesTheAccount(t *testing.T) {
+	srv, database := newInternalServer(t, nil)
+	srv.SetJWTManager(auth.NewJWTManager("second-factor-name-test-secret", time.Hour))
+	if err := database.CreateUser(&db.User{Username: "alice", PasswordHash: "x", Role: auth.RoleOperator, AuthProvider: db.AuthProviderLDAP,
+		TOTPSecret: auth.GenerateTOTPSecret(), TOTPEnabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	srv.ldapProvider = &mockLDAPProvider{enabled: true, fn: func(string, string) (*auth.LDAPResult, error) {
+		return &auth.LDAPResult{Authenticated: true, Username: "alice", Role: auth.RoleOperator}, nil
+	}}
+	status, body := listenerCall(t, srv, http.MethodPost, "/api/auth/login", `{"username":"alice@example.org","password":"dir-pass"}`, nil)
+	var answer struct {
+		Requires2FA bool   `json:"requires_2fa"`
+		Username    string `json:"username"`
+		Provider    string `json:"auth_provider"`
+	}
+	if err := json.Unmarshal([]byte(body), &answer); err != nil || status != http.StatusOK || !answer.Requires2FA {
+		t.Fatalf("%d %s", status, body)
+	}
+	if answer.Username != "alice" || answer.Provider != db.AuthProviderLDAP {
+		t.Errorf("the answer names %q of %q, want alice of ldap", answer.Username, answer.Provider)
 	}
 }

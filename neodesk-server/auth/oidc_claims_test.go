@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"testing"
 )
 
@@ -18,19 +19,34 @@ const oidcIssuer = "https://idp.example.com"
 // right values unless claims names them itself (nil leaves one out).
 func exchangeClaims(t *testing.T, claims map[string]any) (*OIDCResult, error) {
 	t.Helper()
+	return exchangeClaimsWithUserInfo(t, claims, "")
+}
+
+// exchangeClaimsWithUserInfo is exchangeClaims for a provider whose
+// userinfo endpoint answers userinfo; "" is a provider without one.
+func exchangeClaimsWithUserInfo(t *testing.T, claims map[string]any, userinfo string) (*OIDCResult, error) {
+	t.Helper()
 	var idToken string
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/userinfo" {
+			_, _ = w.Write([]byte(userinfo))
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "access-token", "id_token": idToken})
 	}))
 	t.Cleanup(tokenSrv.Close)
-	p := newTestOIDCProvider(t, &OIDCConfig{
+	cfg := &OIDCConfig{
 		Enabled:          true,
 		ClientID:         "console",
 		IssuerURL:        oidcIssuer,
 		RedirectURL:      "http://localhost/callback",
 		AuthorizationURL: "https://idp.example.com/authorize",
 		TokenURL:         tokenSrv.URL + "/token",
-	})
+	}
+	if userinfo != "" {
+		cfg.UserinfoURL = tokenSrv.URL + "/userinfo"
+	}
+	p := newTestOIDCProvider(t, cfg)
 	authURL, state, err := p.BuildAuthURL("/")
 	if err != nil {
 		t.Fatal(err)
@@ -97,6 +113,42 @@ func TestExchangeCodeEmailPrefixNeedsAVerifiedAddress(t *testing.T) {
 	}
 	if result, err := exchangeClaims(t, map[string]any{"email": "admin@attacker.example"}); err == nil {
 		t.Errorf("an unverified address and no sub gave the user name %q", result.Username)
+	}
+}
+
+// A name claim without a name in it counts as missing, and a number keeps
+// its digits.
+func TestExchangeCodeReadsOnlyNamesFromClaims(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		claim any
+		want  string
+	}{
+		{"null", json.RawMessage("null"), "idp-42"},
+		{"blank", " ", "idp-42"},
+		{"true", true, "idp-42"},
+		{"list", []string{"a", "b"}, "idp-42"},
+		{"object", map[string]string{"a": "b"}, "idp-42"},
+		{"number", 12345678, "12345678"},
+		{"number past a double", json.RawMessage("12345678901234567891"), "12345678901234567891"},
+		{"number with an exponent", json.RawMessage("1.2345678e7"), "12345678"},
+	} {
+		result, err := exchangeClaims(t, map[string]any{"preferred_username": tc.claim, "sub": "idp-42"})
+		if err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		} else if result.Username != tc.want {
+			t.Errorf("%s: user name %q, want %q", tc.name, result.Username, tc.want)
+		}
+	}
+	if result, err := exchangeClaims(t, map[string]any{"sub": json.RawMessage("null")}); err == nil {
+		t.Errorf("claims without a name gave the user name %q", result.Username)
+	}
+	// A null claim of the userinfo answer leaves the ID token's
+	result, err := exchangeClaimsWithUserInfo(t,
+		map[string]any{"preferred_username": "alice", "groups": []string{"support"}, "sub": "idp-42"},
+		`{"preferred_username":null,"groups":null,"email":"alice@corp.example"}`)
+	if err != nil || result.Username != "alice" || result.Email != "alice@corp.example" || !slices.Equal(result.Groups, []string{"support"}) {
+		t.Errorf("null claims in the userinfo answer: %+v, %v", result, err)
 	}
 }
 

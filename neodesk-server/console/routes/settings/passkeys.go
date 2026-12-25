@@ -24,10 +24,12 @@ type passkeyData struct {
 // in without a password, and which roles must use one (the server keeps
 // both).
 func (g *general) getPasskeys(w http.ResponseWriter, r *http.Request) {
-	signIn := sessionConfig(g.d.GoAPI.GetConfig(r.Context(), authn.PasskeySignInKey))
-	roles := sessionConfig(g.d.GoAPI.GetConfig(r.Context(), authn.PasskeyRequiredRolesKey))
-	text, _ := roles.(string)
-	kit.OK(w, r, passkeyData{SignIn: signIn != "false", RequiredRoles: authn.ParsePasskeyRoles(text)})
+	saved, ok := g.savedConfig(w, r, authn.PasskeySignInKey, authn.PasskeyRequiredRolesKey)
+	if !ok {
+		return
+	}
+	text, _ := saved[1].(string)
+	kit.OK(w, r, passkeyData{SignIn: saved[0] != "false", RequiredRoles: authn.ParsePasskeyRoles(text)})
 }
 
 // setPasskeys answers PUT /api/settings/passkeys with {signin?,
