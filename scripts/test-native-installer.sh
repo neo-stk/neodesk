@@ -701,6 +701,8 @@ FAKE_SERVER
     LOG_FILE="$temp_dir/log"
     local src="$RUSTDESK_PATH/db_v2.sqlite3" env="$CONSOLE_PATH/.env"
     local uri="postgres://u:p&q@h/db?sslmode=disable"
+    # the tool gets the password in the environment
+    local dst="postgres://u@h/db?sslmode=disable"
     printf 'db' > "$src"
 
     # run_switch EXIT CREATED AUTO INPUT: the switch as the install runs it,
@@ -717,7 +719,7 @@ FAKE_SERVER
 
     # a database the install just created
     run_switch 0 true true ""
-    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $uri -overwrite" ] \
+    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $dst -overwrite" ] \
         || fail "the switch into a database it created ran as: $(moves)"
     grep -q -- "-mode backup -src $src" "$calls" || fail "the switch made no backup first: $(cat "$calls")"
     [ "$USE_POSTGRESQL" = true ] || fail "after a move the install does not use PostgreSQL"
@@ -727,13 +729,13 @@ FAKE_SERVER
 
     # a database that was there: -overwrite only after a yes
     run_switch 0 false true ""
-    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $uri" ] \
+    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $dst" ] \
         || fail "the unattended switch into an existing database ran as: $(moves)"
     run_switch 0 false false $'y\ny'
-    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $uri -overwrite" ] \
+    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $dst -overwrite" ] \
         || fail "the switch after an agreed replace ran as: $(moves)"
     run_switch 0 false false $'y\nn'
-    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $uri" ] \
+    [ "$(moves)" = "-mode sqlite2pg -src $src -dst $dst" ] \
         || fail "the switch after a declined replace ran as: $(moves)"
 
     # L60: a declined move keeps the install on SQLite
@@ -828,6 +830,94 @@ test_public_addresses() (
         || fail "install.sh's comment does not show the install command"
 )
 
+# The PostgreSQL password goes to psql and the migrate command in the
+# environment and to CREATE USER on standard input, never in arguments.
+test_postgresql_password_stays_out_of_the_arguments() (
+    local temp_dir calls case_line address want_address want_password
+    temp_dir=$(mktemp -d)
+    trap 'rm -rf "$temp_dir"' EXIT
+    calls="$temp_dir/calls"
+    mkdir -p "$temp_dir/rustdesk" "$temp_dir/console"
+    cat > "$temp_dir/rustdesk/neodesk-server" <<FAKE_SERVER
+#!/usr/bin/env bash
+# Stands in for the binary: migrate -mode sqlite2pg|pg2sqlite (its commands)
+printf '%s|%s\n' "\$*" "\${PGPASSWORD-unset}" >> "$calls"
+FAKE_SERVER
+    chmod +x "$temp_dir/rustdesk/neodesk-server"
+
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    SCRIPT_DIR="$temp_dir"
+    RUSTDESK_PATH="$temp_dir/rustdesk"
+    CONSOLE_PATH="$temp_dir/console"
+    DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3"
+    LOG_FILE="$temp_dir/log"
+    unset PGPASSWORD
+    print_header() { :; }
+    press_enter() { :; }
+    menu_choose() { MENU_CHOICE="$TEST_MENU_CHOICE"; }
+    own_by_service_user() { :; }
+    systemctl() { :; }
+    psql() { printf 'psql %s|%s\n' "$*" "${PGPASSWORD-unset}" >> "$calls"; }
+    # no_password WHERE: no call has the password s3/cr@t in its arguments,
+    # and at least one got it in the environment
+    no_password() {
+        if cut -d'|' -f1 "$calls" | grep -qE 's3|cr(@|%40)t'; then fail "$1 has the password in the arguments: $(cat "$calls")"; fi
+        grep -qF '|s3/cr@t' "$calls" || fail "$1 did not get the password in the environment: $(cat "$calls")"
+    }
+
+    local uri='postgres://nd:s3%2Fcr%40t@db.example.com/nd?sslmode=disable'
+    printf 'db' > "$DB_PATH"
+    local choice
+    for choice in 1 2 3; do
+        : > "$calls"
+        case "$choice" in
+            1) TEST_MENU_CHOICE=1 do_migrate_database <<< $'\n'"$uri" > /dev/null 2>&1 ;;
+            2) TEST_MENU_CHOICE=2 do_migrate_database <<< $'\n'"$uri"$'\nn' > /dev/null 2>&1 ;;
+            3) TEST_MENU_CHOICE=3 do_migrate_database <<< "$uri"$'\n'"$temp_dir/new.sqlite3" > /dev/null 2>&1 ;;
+        esac
+        no_password "choice $choice of the migration menu"
+        grep -qF 'postgres://nd@db.example.com/nd?sslmode=disable' "$calls" || fail "choice $choice lost a part of the address: $(cat "$calls")"
+    done
+
+    printf 'DATABASE_URL=%s\n' "$uri" > "$CONSOLE_PATH/.env"
+    local command
+    for command in detect_installation do_validate do_diagnostics; do
+        : > "$calls"
+        ("$command") > /dev/null 2>&1 < /dev/null || true
+        no_password "$command"
+    done
+
+    while IFS=' ' read -r address want_address want_password; do
+        : > "$calls"
+        with_postgres "$address" psql {} || fail "$address was refused"
+        [ "$(cat "$calls")" = "psql $want_address|$want_password" ] || fail "$address reached psql as $(cat "$calls")"
+    done <<'CASES'
+postgresql://nd@db/nd postgresql://nd@db/nd unset
+postgres://db/nd?user=nd&password=s3&sslmode=require postgres://db/nd?user=nd&sslmode=require s3
+postgres://nd:a:b@c@[::1]:5433/nd postgres://nd@[::1]:5433/nd a:b@c
+postgres://nd:a\\nb%25@db postgres://nd@db a\\nb%
+postgres://h:5432/db?user=me@corp&password=s3 postgres://h:5432/db?user=me@corp s3
+postgres://[::1]/db?password=s3&user=me@corp postgres://[::1]/db?user=me@corp s3
+postgres://h:5432,h2/db?user=me@corp postgres://h:5432,h2/db?user=me@corp unset
+CASES
+    : > "$calls"
+    for address in 'postgres://nd:s3/x@db/nd' 'postgres://nd:s3?x@db/nd' 'postgres://nd:s3#x@db/nd' 'postgres://nd:12/x@db/nd' 'postgres://nd:12?x@db/nd'; do
+        if with_postgres "$address" psql {} 2> /dev/null; then fail "$address can't be read, but was used"; fi
+    done
+    [ ! -s "$calls" ] || fail "an address that can't be read reached psql: $(cat "$calls")"
+
+    # The database's own account
+    : > "$calls"
+    sudo() { printf 'sudo %s\n' "$*" >> "$calls"; [ -t 0 ] || cat >> "$temp_dir/sql"; }
+    ensure_postgresql_local_hba_rules() { return 0; }
+    POSTGRESQL_USER=nd POSTGRESQL_DB=nd POSTGRESQL_HOST=localhost POSTGRESQL_PORT=5432 POSTGRESQL_PASS="s3/cr@t"
+    setup_postgresql_database > /dev/null 2>&1 < /dev/null || fail "setting up the database failed"
+    no_password "setting up the database"
+    grep -qF "CREATE USER \"nd\" WITH PASSWORD 's3/cr@t'" "$temp_dir/sql" || fail "CREATE USER did not reach psql: $(cat "$temp_dir/sql")"
+)
+
 # The Go toolchain is unpacked only when it has the SHA-256 Go publishes,
 # from a folder of its own.
 test_go_archive_is_checked() (
@@ -878,6 +968,7 @@ test_native_update_channel
 test_native_relay_arguments
 test_migration_menus
 test_postgresql_switch
+test_postgresql_password_stays_out_of_the_arguments
 test_go_archive_is_checked
 test_migration_menu_keeps_the_live_database
 test_install_sh_uses_the_fork

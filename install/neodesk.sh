@@ -2765,7 +2765,7 @@ detect_installation() {
             pg_uri=$(env_database_url "$CONSOLE_PATH/.env")
             if [ -n "$pg_uri" ]; then
                 if command -v psql >/dev/null 2>&1; then
-                    if PGCONNECT_TIMEOUT=3 psql "$pg_uri" -c "SELECT 1" &>/dev/null 2>&1; then
+                    if PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1" &>/dev/null 2>&1; then
                         DATABASE_OK=true
                     fi
                 else
@@ -4040,10 +4040,11 @@ setup_postgresql_database() {
     local pg_pass_sql
     pg_pass_sql=$(sql_escape_literal "$POSTGRESQL_PASS")
 
+    # The statements with the password go in on standard input
     print_step "Creating PostgreSQL user '$POSTGRESQL_USER'..."
-    sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql' CREATEDB;" 2>/dev/null || {
+    printf '%s\n' "CREATE USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql' CREATEDB;" | sudo -u postgres psql -v ON_ERROR_STOP=1 2>/dev/null || {
         print_warning "User might already exist, trying to update password..."
-        sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql';" 2>/dev/null || true
+        printf '%s\n' "ALTER USER \"$POSTGRESQL_USER\" WITH PASSWORD '$pg_pass_sql';" | sudo -u postgres psql -v ON_ERROR_STOP=1 2>/dev/null || true
     }
     
     print_step "Creating PostgreSQL database '$POSTGRESQL_DB'..."
@@ -4211,7 +4212,7 @@ migrate_sqlite_to_postgresql() {
     backup_migration_source "$migrate_bin" "$sqlite_db"
 
     print_step "Moving the SQLite install to PostgreSQL..."
-    if "$migrate_bin" -mode sqlite2pg -src "$sqlite_db" -dst "$POSTGRESQL_URI" ${overwrite:+"$overwrite"} 2>&1; then
+    if with_postgres "$POSTGRESQL_URI" "$migrate_bin" -mode sqlite2pg -src "$sqlite_db" -dst {} ${overwrite:+"$overwrite"} 2>&1; then
         use_database_in_env postgres "$POSTGRESQL_URI"
         print_success "The install now runs on $(describe_database "$(install_database)")"
     else
@@ -5300,6 +5301,74 @@ is_postgres_url() {
         postgres://*|postgresql://*) return 0 ;;
     esac
     return 1
+}
+
+# with_postgres ADDRESS COMMAND ARG...: runs COMMAND with ADDRESS in place
+# of the argument {}. The password of a postgres:// ADDRESS goes in the
+# environment (PGPASSWORD, which psql and the server's migrate command both
+# read), not in the arguments. What is no postgres:// address (a SQLite
+# file) stays as it is.
+with_postgres() {
+    local address="$1" scheme rest authority userinfo password="" decoded="" has_password=false item param
+    local host='(\[[^]]*\]|[^]:,[]+)(:[0-9]*)?'
+    local hosts="^$host(,$host)*\$"
+    local -a words=() params=() kept=()
+    shift
+    if is_postgres_url "$address"; then
+        scheme="${address%%://*}://"
+        rest="${address#*://}"
+        authority="${rest%%[/?#]*}"
+        rest="${rest:${#authority}}"
+        case "$authority" in
+            *@*)
+                userinfo="${authority%@*}"
+                authority="${authority##*@}"
+                case "$userinfo" in
+                    *:*) has_password=true; password="${userinfo#*:}"; userinfo="${userinfo%%:*}" ;;
+                esac
+                authority="$userinfo@$authority"
+                ;;
+            *:*)
+                # A / ? or # in the password ends the address too early: an @
+                # may follow only in a parameter, after hosts and ports
+                if [[ "$rest" == *@* ]] && { ! [[ "$authority" =~ $hosts ]] || [[ "${rest%%\?*}" == *@* ]] ||
+                    ! [[ "${rest#*\?}" =~ ^[^@]*=[^=]*@ ]]; }; then
+                    print_error "The PostgreSQL address can't be read: write special characters in the password as %XX (/ is %2F, ? is %3F, # is %23)" >&2
+                    return 1
+                fi
+                ;;
+        esac
+        # ?password= counts before the one in front of the host
+        case "$rest" in
+            *\?*)
+                IFS='&' read -r -a params <<< "${rest#*\?}"
+                rest="${rest%%\?*}"
+                for param in "${params[@]}"; do
+                    case "$param" in
+                        password=*) has_password=true; password="${param#password=}" ;;
+                        *) kept+=("$param") ;;
+                    esac
+                done
+                if [ ${#kept[@]} -gt 0 ]; then
+                    rest="$rest?$(IFS='&'; printf '%s' "${kept[*]}")"
+                fi
+                ;;
+        esac
+        address="$scheme$authority$rest"
+        if [ "$has_password" = true ]; then
+            while [[ "$password" =~ ^([^%]*)%([0-9A-Fa-f]{2})(.*)$ ]]; do
+                printf -v item '%b' "\\x${BASH_REMATCH[2]}"
+                decoded+="${BASH_REMATCH[1]}$item"
+                password="${BASH_REMATCH[3]}"
+            done
+            local -x PGPASSWORD="$decoded$password"
+        fi
+    fi
+    for item in "$@"; do
+        [ "$item" = '{}' ] && item="$address"
+        words+=("$item")
+    done
+    "${words[@]}"
 }
 
 # env_database_url FILE: the database the server opens with this env file,
@@ -6856,18 +6925,18 @@ do_validate() {
     if [ "$(env_database_type "$CONSOLE_PATH/.env")" = "postgres" ]; then
         local pg_uri
         pg_uri=$(env_database_url "$CONSOLE_PATH/.env")
-        if [ -n "$pg_uri" ] && PGCONNECT_TIMEOUT=3 psql "$pg_uri" -c "SELECT 1" &>/dev/null 2>&1; then
+        if [ -n "$pg_uri" ] && PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1" &>/dev/null 2>&1; then
             echo -e "${GREEN}✓ PostgreSQL${NC}"
             # Check tables in PostgreSQL
             echo -n "    - Table peers: "
-            if PGCONNECT_TIMEOUT=3 psql "$pg_uri" -c "SELECT 1 FROM peers LIMIT 1" &>/dev/null 2>&1; then
+            if PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1 FROM peers LIMIT 1" &>/dev/null 2>&1; then
                 echo -e "${GREEN}✓${NC}"
             else
                 echo -e "${YELLOW}! Empty or not found (will be created on first start)${NC}"
                 warnings=$((warnings + 1))
             fi
             echo -n "    - Table users: "
-            if PGCONNECT_TIMEOUT=3 psql "$pg_uri" -c "SELECT 1 FROM users LIMIT 1" &>/dev/null 2>&1; then
+            if PGCONNECT_TIMEOUT=3 with_postgres "$pg_uri" psql {} -c "SELECT 1 FROM users LIMIT 1" &>/dev/null 2>&1; then
                 echo -e "${GREEN}✓${NC}"
             else
                 echo -e "${YELLOW}! Empty or not found (will be created on first start)${NC}"
@@ -7745,11 +7814,11 @@ do_diagnostics() {
         echo -e "  Database type:     ${CYAN}PostgreSQL${NC}"
         echo -e "  Connection:        ${DIM}$diag_pg_display${NC}"
         if command -v psql &>/dev/null; then
-            if PGCONNECT_TIMEOUT=3 psql "$diag_pg_uri" -tAc "SELECT 1" &>/dev/null; then
+            if PGCONNECT_TIMEOUT=3 with_postgres "$diag_pg_uri" psql {} -tAc "SELECT 1" &>/dev/null; then
                 local device_count online_count user_count
-                device_count=$(PGCONNECT_TIMEOUT=3 psql "$diag_pg_uri" -tAc "SELECT COUNT(*) FROM peers WHERE soft_deleted = FALSE" 2>/dev/null || echo "0")
-                online_count=$(PGCONNECT_TIMEOUT=3 psql "$diag_pg_uri" -tAc "SELECT COUNT(*) FROM peers WHERE soft_deleted = FALSE AND status = 'ONLINE'" 2>/dev/null || echo "0")
-                user_count=$(PGCONNECT_TIMEOUT=3 psql "$diag_pg_uri" -tAc "SELECT COUNT(*) FROM users" 2>/dev/null || echo "0")
+                device_count=$(PGCONNECT_TIMEOUT=3 with_postgres "$diag_pg_uri" psql {} -tAc "SELECT COUNT(*) FROM peers WHERE soft_deleted = FALSE" 2>/dev/null || echo "0")
+                online_count=$(PGCONNECT_TIMEOUT=3 with_postgres "$diag_pg_uri" psql {} -tAc "SELECT COUNT(*) FROM peers WHERE soft_deleted = FALSE AND status = 'ONLINE'" 2>/dev/null || echo "0")
+                user_count=$(PGCONNECT_TIMEOUT=3 with_postgres "$diag_pg_uri" psql {} -tAc "SELECT COUNT(*) FROM users" 2>/dev/null || echo "0")
                 echo -e "  Status:            ${GREEN}Connected${NC}"
                 echo "  Devices:           ${device_count:-0}"
                 echo "  Online:            ${online_count:-0}"
@@ -9024,7 +9093,7 @@ do_migrate_database() {
             fi
 
             print_step "Running Rust → Go migration..."
-            if "$migrate_bin" -mode rust2go -src "$src_db" -dst "$dst_db" ${MIGRATE_OVERWRITE:+"$MIGRATE_OVERWRITE"} 2>&1; then
+            if with_postgres "$dst_db" "$migrate_bin" -mode rust2go -src "$src_db" -dst {} ${MIGRATE_OVERWRITE:+"$MIGRATE_OVERWRITE"} 2>&1; then
                 migrate_sqlite_dst_done "$dst_db"
                 print_success "Rust → Go migration completed successfully!"
             else
@@ -9106,7 +9175,7 @@ do_migrate_database() {
             fi
 
             print_step "Running SQLite → PostgreSQL migration..."
-            if "$migrate_bin" -mode sqlite2pg -src "$src_db" -dst "$pg_uri" ${pg_overwrite:+"$pg_overwrite"} 2>&1; then
+            if with_postgres "$pg_uri" "$migrate_bin" -mode sqlite2pg -src "$src_db" -dst {} ${pg_overwrite:+"$pg_overwrite"} 2>&1; then
                 print_success "SQLite → PostgreSQL migration completed successfully!"
                 if [ "$own_db" = true ]; then
                     use_database_in_env postgres "$pg_uri"
@@ -9186,7 +9255,7 @@ do_migrate_database() {
             fi
 
             print_step "Running PostgreSQL → SQLite migration..."
-            if "$migrate_bin" -mode pg2sqlite -src "$pg_uri" -dst "$dst_db" ${MIGRATE_OVERWRITE:+"$MIGRATE_OVERWRITE"} 2>&1; then
+            if with_postgres "$pg_uri" "$migrate_bin" -mode pg2sqlite -src {} -dst "$dst_db" ${MIGRATE_OVERWRITE:+"$MIGRATE_OVERWRITE"} 2>&1; then
                 migrate_sqlite_dst_done "$dst_db"
                 print_success "PostgreSQL → SQLite migration completed successfully!"
                 if [ "$own_pg" = true ]; then
