@@ -56846,6 +56846,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -58906,6 +58916,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -60780,6 +60800,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read the mode",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -60908,6 +60938,16 @@
           "success",
           "error"
          ]
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "A save without a mode could not read the mode; nothing was saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
         }
        }
       }
@@ -61489,6 +61529,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -63173,6 +63223,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -64769,6 +64829,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",

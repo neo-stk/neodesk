@@ -27,9 +27,17 @@ var noticeFields = []struct{ field, key string }{
 // {new_signin, password_changed, two_factor_changed, email_changed}, each
 // true or false.
 func (g *general) getSecurityNotices(w http.ResponseWriter, r *http.Request) {
+	keys := make([]string, len(noticeFields))
+	for i, f := range noticeFields {
+		keys[i] = f.key
+	}
+	saved, ok := g.savedConfig(w, r, keys...)
+	if !ok {
+		return
+	}
 	out := goapi.NewObject()
-	for _, f := range noticeFields {
-		out.Set(f.field, parseSessionBool(sessionConfig(g.d.GoAPI.GetConfig(r.Context(), f.key)), true))
+	for i, f := range noticeFields {
+		out.Set(f.field, parseSessionBool(saved[i], true))
 	}
 	kit.OK(w, r, out)
 }
