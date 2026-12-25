@@ -419,15 +419,20 @@ func (s *Server) responseStateTaker(deviceID string) bool {
 	return s.responseCapable(deviceID, CapResponseBlockSessions) || s.responseCapable(deviceID, CapResponseIsolate)
 }
 
-// responseCapable is DeviceCapable for the response actions. What the
-// device's background service carries out it says itself (noteServiceState):
-// the list of the signed-in person's app, which passes it on, may be without
-// it for a while.
+// responseCapable is DeviceCapable for the response actions. Isolation and the
+// screen lock on a device with a background service (docs/root-channel.md) are
+// the service's to carry out, not the app's: the signed-in person's heartbeat
+// may list them while no approved service stands behind them, and then neither
+// the app nor the service would enforce the action. There only the service's
+// own word counts (noteServiceState), so an action nobody carries out is
+// refused with capability_missing instead of accepted and silently dropped.
 func (s *Server) responseCapable(deviceID, capability string) bool {
-	if s.DeviceCapable(deviceID, capability) {
-		return true
+	if capability == CapResponseIsolate || capability == CapResponseLockScreen {
+		if s.hasRootService(deviceID) {
+			return s.serviceTakesState(deviceID)
+		}
 	}
-	return (capability == CapResponseIsolate || capability == CapResponseLockScreen) && s.serviceTakesState(deviceID)
+	return s.DeviceCapable(deviceID, capability)
 }
 
 // nudgeForResponse asks the device for a heartbeat now when it takes the
@@ -666,13 +671,13 @@ type responseReport struct {
 
 // noteResponseReport stores the response_report of a verified heartbeat
 // and settles the lasting actions it answers.
-func (s *Server) noteResponseReport(deviceID string, raw json.RawMessage) {
+func (s *Server) noteResponseReport(deviceID string, raw json.RawMessage) bool {
 	if len(raw) == 0 || len(raw) > responseReportMax {
-		return
+		return false
 	}
 	var rep responseReport
 	if json.Unmarshal(raw, &rep) != nil || rep.V != 1 || rep.Revision < 0 {
-		return
+		return false
 	}
 	if !responseReleasedBy[rep.ReleasedBy] {
 		rep.ReleasedBy = ""
@@ -682,13 +687,14 @@ func (s *Server) noteResponseReport(deviceID string, raw json.RawMessage) {
 	store := s.db.Response()
 	if err := store.SaveResponseReport(deviceID, string(stored), responseTime(time.Now())); err != nil {
 		log.Printf("[response] report of %s: %v", deviceID, err)
-		return
+		return false
 	}
 	s.adoptReportedState(deviceID, rep)
 	s.settleByReport(deviceID, rep)
 	if rep.ReleasedBy != "" {
 		s.releasedOnDevice(deviceID, rep)
 	}
+	return true
 }
 
 // settleByReport ends the open lasting actions a report answers.

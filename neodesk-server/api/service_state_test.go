@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -233,5 +234,114 @@ func TestAServicesAnswerWithoutAStateFails(t *testing.T) {
 	// Nor without the device's key, as when its row can't be read
 	if state, err := m.srv.serviceResponseState(m.id, nil); err == nil || state != nil {
 		t.Fatalf("without a key: %v, %v", state, err)
+	}
+}
+
+// failingServiceKeyReads is a database whose reads of the service-key record
+// fail. The device-key row, the sequence counters and everything else work.
+type failingServiceKeyReads struct {
+	db.Database
+	on bool
+}
+
+func (f *failingServiceKeyReads) GetConfig(key string) (string, error) {
+	if f.on && strings.HasPrefix(key, "device_service_key_") {
+		return "", errors.New("config read on fire")
+	}
+	return f.Database.GetConfig(key)
+}
+
+// A database fault reading the service-key record must not erase the
+// approval: the request is refused and, once the fault clears, the service is
+// still approved and gets the isolation.
+func TestAReadFaultDoesNotDropTheApproval(t *testing.T) {
+	m := newIsolatedMac(t)
+	faulty := &failingServiceKeyReads{Database: m.srv.db, on: true}
+	m.srv.db = faulty
+
+	// The approved service's own request, and a different key arriving
+	// meanwhile, are both refused while the fault lasts, and nothing is stored
+	if got := m.answerOf(t); got["error"] != "root_channel_rejected" {
+		t.Fatalf("the approved service's request during the fault: %v", got)
+	}
+	other := newRootService(t, m.srv, m.id, m.priv)
+	if got := postHeartbeat(t, m.srv, m.id, m.uuid, other.seal(1, nil, m.rpub)); got["error"] != "root_channel_rejected" {
+		t.Fatalf("another key's request during the fault: %v", got)
+	}
+
+	// The fault clears: the service is still approved and gets the isolation,
+	// and no stray request took its place
+	faulty.on = false
+	if view := m.srv.serviceKeyView(m.id); view == nil || view["approved"] == nil || view["request"] != nil {
+		t.Fatalf("after the fault the console shows %v", view)
+	}
+	if isolationIn(m.ask(t)) == nil {
+		t.Fatal("after the fault the service was not told of the isolation")
+	}
+}
+
+// Isolation and the lock on a device with a background service follow the
+// service's own word, not the app's list. An app that lists them while no
+// approved, reporting service stands behind them cannot have them issued:
+// nobody would carry them out.
+func TestARootServiceGovernsIsolateAndLock(t *testing.T) {
+	d := newResponseDevice(t, CapRootChannel, CapResponseIsolate, CapResponseLockScreen)
+	var missing *ResponseCapabilityError
+	refused := func(when string) {
+		t.Helper()
+		if caps := d.srv.responseCapabilities(d.id); caps["isolate"] != false || caps["lock_screen"] != false {
+			t.Fatalf("%s: the console shows %v", when, caps)
+		}
+		for _, kind := range []string{db.ResponseIsolate, db.ResponseLockScreen} {
+			if _, err := d.srv.IssueResponse(ResponseRequest{DeviceID: d.id, Kind: kind, By: "admin"}); !errors.As(err, &missing) {
+				t.Fatalf("%s: issuing %s: %v", when, kind, err)
+			}
+		}
+	}
+	// The app lists both (a Mac Companion reports its service's), but no
+	// service stands behind them yet
+	refused("no service")
+	service := newRootService(t, d.srv, d.id, d.priv)
+	postHeartbeat(t, d.srv, d.id, d.uuid, service.seal(1, nil, d.rpub))
+	refused("a service that waits for approval")
+	if err := service.decide("approve", service.fingerprint()); err != nil {
+		t.Fatal(err)
+	}
+	refused("approved but before a report")
+
+	// Once the service reports a state, both are the device's to do
+	postHeartbeat(t, d.srv, d.id, d.uuid, service.seal(2, map[string]any{
+		"response_report": map[string]any{"v": 1, "revision": 0, "outcome": "done", "isolated": false}}, d.rpub))
+	if caps := d.srv.responseCapabilities(d.id); caps["isolate"] != true || caps["lock_screen"] != true {
+		t.Fatalf("after a report the console shows %v", caps)
+	}
+	if _, err := d.srv.IssueResponse(ResponseRequest{DeviceID: d.id, Kind: db.ResponseIsolate, By: "admin"}); err != nil {
+		t.Fatalf("issuing isolate after a report: %v", err)
+	}
+}
+
+// A stale request of a service key replaced since does not flip the new key's
+// state, and only a valid report sets it.
+func TestServiceStateBindsToTheApprovedKey(t *testing.T) {
+	m := newIsolatedMac(t)
+	// The approved key reports no state (a malformed report counts as none):
+	// a report the server can't read must not mark it as taking state
+	m.report = map[string]any{"v": 2, "revision": 1}
+	m.ask(t)
+	if m.srv.serviceTakesState(m.id) {
+		t.Fatal("a malformed report marked the service as taking state")
+	}
+	// A real report sets it again
+	m.report = map[string]any{"v": 1, "revision": 1, "outcome": "done", "isolated": true, "confirmed": true}
+	m.ask(t)
+	if !m.srv.serviceTakesState(m.id) {
+		t.Fatal("a valid report did not mark the service as taking state")
+	}
+	// A different key's word never writes onto the approved record
+	if err := m.srv.noteServiceState(m.id, "AA==", false); err != nil {
+		t.Fatal(err)
+	}
+	if !m.srv.serviceTakesState(m.id) {
+		t.Fatal("another key's word cleared the approved service's state")
 	}
 }

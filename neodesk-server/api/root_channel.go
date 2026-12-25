@@ -170,8 +170,8 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 			s.saveDeviceSnapshot(deviceID, snapshot)
 		}
 	}
-	s.noteResponseReport(deviceID, body.ResponseReport)
-	if err := s.noteServiceState(deviceID, len(body.ResponseReport) > 0 && string(body.ResponseReport) != "null"); err != nil {
+	accepted := s.noteResponseReport(deviceID, body.ResponseReport)
+	if err := s.noteServiceState(deviceID, serviceKey, accepted); err != nil {
 		log.Printf("[response] report of the service of %s: %v", deviceID, err)
 	}
 	if body.AppMissing != nil {
