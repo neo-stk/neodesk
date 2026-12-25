@@ -331,8 +331,8 @@ func TestDeliverTokenOnce(t *testing.T) {
 			t.Fatal(changed, err)
 		}
 		var calls []string
-		issue := func(token string, err error) func(string) (string, error) {
-			return func(approvedBy string) (string, error) {
+		issue := func(token string, err error) func(context.Context, string) (string, error) {
+			return func(_ context.Context, approvedBy string) (string, error) {
 				calls = append(calls, approvedBy)
 				return token, err
 			}
@@ -349,7 +349,7 @@ func TestDeliverTokenOnce(t *testing.T) {
 		if got, err := s.DeliverToken(ctx, "dev-1", issue("", errors.New("no account"))); got != "" || err == nil {
 			t.Fatalf("failed issue: %q, %v", got, err)
 		}
-		if !TokenDue(stored("dev-1")) {
+		if stored("dev-1") != tokenDue {
 			t.Fatalf("after a failed issue the row holds %v", stored("dev-1"))
 		}
 		const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
@@ -378,6 +378,57 @@ func TestDeliverTokenOnce(t *testing.T) {
 		}
 		if got := DeliveredToken(stored("bare")); got != "" {
 			t.Errorf("no token shows as %q", got)
+		}
+	})
+}
+
+// A delivery whose request ends leaves the token due, also when the token
+// was made already, and a row left marked as being issued is due again
+// after a while.
+func TestDeliverTokenAfterABrokenDelivery(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := New(db, nil)
+		if _, err := db.Exec(ctx, "INSERT INTO pending_registrations (device_id, status, access_token) VALUES ('dev-1', 'approved', '')"); err != nil {
+			t.Fatal(err)
+		}
+		stored := func() any {
+			t.Helper()
+			reg, err := s.ByDeviceID(ctx, "dev-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return reg.Get("access_token")
+		}
+		for name, failure := range map[string]error{"the issue fails": context.Canceled, "the token is made": nil} {
+			request, end := context.WithCancel(ctx)
+			got, err := s.DeliverToken(request, "dev-1", func(context.Context, string) (string, error) {
+				end()
+				return "lost", failure
+			})
+			if got != "" || err == nil {
+				t.Errorf("the request ended while %s: %q, %v", name, got, err)
+			}
+			if stored() != tokenDue {
+				t.Errorf("the request ended while %s: the row holds %q, want the token due", name, stored())
+			}
+		}
+
+		issue := func(context.Context, string) (string, error) { return "delivered", nil }
+		if _, err := db.Exec(ctx, "UPDATE pending_registrations SET access_token = ?, updated_at = "+store.NowSQL(db.Dialect()), tokenIssuing); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.DeliverToken(ctx, "dev-1", issue); got != "" || err != nil {
+			t.Errorf("while another request issues it: %q, %v", got, err)
+		}
+		if _, err := db.Exec(ctx, "UPDATE pending_registrations SET updated_at = '2001-02-03 04:05:06'"); err != nil {
+			t.Fatal(err)
+		}
+		if !TokenDue(stored()) {
+			t.Error("a row left in work is not offered to DeliverToken")
+		}
+		if got, err := s.DeliverToken(ctx, "dev-1", issue); got != "delivered" || err != nil {
+			t.Errorf("a row left in work: %q, %v", got, err)
 		}
 	})
 }
