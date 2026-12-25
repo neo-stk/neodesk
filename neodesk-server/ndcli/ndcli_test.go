@@ -72,6 +72,35 @@ func runCLI(t *testing.T, env map[string]string, stdin string, args ...string) (
 	return code, out.String(), errOut.String()
 }
 
+// An agent asks before it changes who may sign in or reach what: every
+// settings route of a sign-in method and the lists of who has access.
+func TestChangingAccessAsksFirst(t *testing.T) {
+	tab, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for _, route := range []string{"settings/ldap", "settings/oidc", "settings/saml", "settings/passkeys",
+		"settings/password-signin", "settings/inactive-accounts", "settings/impersonation", "settings/console-allow-from",
+		"address-books/{guid}/members", "devices/{id}/access-policy"} {
+		want["/api/"+route] = false
+	}
+	for _, c := range tab.Commands {
+		if _, listed := want[c.Path()]; !listed || c.ReadOnly() {
+			continue
+		}
+		want[c.Path()] = true
+		if !c.AsksFirst() {
+			t.Errorf("%s (%s) runs without a question", c.Name, c.Route)
+		}
+	}
+	for path, found := range want {
+		if !found {
+			t.Errorf("no command writes %s", path)
+		}
+	}
+}
+
 func TestTheTableIsValidAndCoversItsGroups(t *testing.T) {
 	tab, err := Load()
 	if err != nil {
