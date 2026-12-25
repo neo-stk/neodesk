@@ -3108,14 +3108,19 @@ func (s *SQLiteDB) RevokeDeviceToken(id int64) error {
 	return err
 }
 
-// BindTokenToPeer binds a token to a peer ID after successful enrollment.
-func (s *SQLiteDB) BindTokenToPeer(tokenHash, peerID string) error {
+// BindTokenToPeer binds a new token to a peer ID; false when the token
+// isn't new any more.
+func (s *SQLiteDB) BindTokenToPeer(tokenHash, peerID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.db.Exec(`
+	res, err := s.db.Exec(`
 		UPDATE device_tokens SET peer_id=?, status='active', last_used_at=datetime('now')
 		WHERE token_hash=? AND status='pending' AND kind <> 'rollout'`, peerID, tokenHash)
-	return err
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // IncrementTokenUse increments the use count for a token.

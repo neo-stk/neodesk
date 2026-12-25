@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -325,6 +326,62 @@ func TestRequestQueuedFor(t *testing.T) {
 	} {
 		if got := requestQueuedFor(c.queued, &c.req); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// tokenStore runs between once, after a token was read, and fails the
+// binding of a token with bindErr.
+type tokenStore struct {
+	db.Database
+	between func()
+	bindErr error
+}
+
+func (d *tokenStore) ValidateToken(hash string) (*db.DeviceToken, error) {
+	tok, err := d.Database.ValidateToken(hash)
+	if f := d.between; f != nil {
+		d.between = nil
+		f()
+	}
+	return tok, err
+}
+
+func (d *tokenStore) BindTokenToPeer(hash, peerID string) (bool, error) {
+	if d.bindErr != nil {
+		return false, d.bindErr
+	}
+	return d.Database.BindTokenToPeer(hash, peerID)
+}
+
+// TestNewTokenAdmitsOneDevice: of two devices that come with one new token
+// at once, only the one the token is bound to joins, and a failed binding
+// admits nobody and asks the device to come again.
+func TestNewTokenAdmitsOneDevice(t *testing.T) {
+	for _, mode := range []string{config.EnrollmentModeManaged, config.EnrollmentModeLocked} {
+		srv, _ := enrollmentTokenFixture(t, mode)
+		token := "new-token-for-one-device"
+		if err := srv.db.CreateDeviceToken(&db.DeviceToken{Token: token, TokenHash: hashToken(token), Name: "one", Status: db.TokenStatusPending}); err != nil {
+			t.Fatal(err)
+		}
+		store := &tokenStore{Database: srv.db, bindErr: errors.New("database is locked")}
+		srv.db = store
+		if rec := registerWithToken(t, srv, "FAILED01", token); rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") == "" {
+			t.Errorf("%s, binding failed: %d %s, want 503 with Retry-After", mode, rec.Code, rec.Body)
+		}
+		store.bindErr = nil
+		store.between = func() {
+			if rec := registerWithToken(t, srv, "FIRST001", token); rec.Code != http.StatusOK {
+				t.Errorf("%s, first device: %d %s, want 200", mode, rec.Code, rec.Body)
+			}
+		}
+		if rec := registerWithToken(t, srv, "SECOND02", token); rec.Code != http.StatusForbidden {
+			t.Errorf("%s, second device: %d %s, want 403", mode, rec.Code, rec.Body)
+		}
+		for id, want := range map[string]bool{"FAILED01": false, "FIRST001": true, "SECOND02": false} {
+			if p, err := srv.db.GetPeer(id); err != nil || (p != nil) != want {
+				t.Errorf("%s: device %s there: %v (%v), want %v", mode, id, p != nil, err, want)
+			}
 		}
 	}
 }

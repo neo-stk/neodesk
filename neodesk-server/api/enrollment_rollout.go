@@ -32,6 +32,10 @@ const (
 // deploy's ID_TAKEN in the style of the registration's codes.
 const enrollmentIDTaken = "id_taken"
 
+// enrollmentTokenUnchecked is the error code of a token registration while
+// the database fails: the token may be good, so the computer asks again.
+const enrollmentTokenUnchecked = "database_busy"
+
 // rolloutRefusalMessages are the messages of those refusals. The NeoDesk
 // app shows the message of a refused registration in its status line.
 var rolloutRefusalMessages = map[string]string{
@@ -74,7 +78,7 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 	claimed, err := s.db.ClaimRolloutJoin(tok.ID)
 	if err != nil {
 		log.Printf("[API] Rollout token %d for %s: %v", tok.ID, req.DeviceID, err)
-		return false, "", ""
+		return false, "", enrollmentTokenUnchecked
 	}
 	if !claimed {
 		refusal := s.rolloutRefusal(tok.TokenHash)
@@ -111,8 +115,16 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 // 409 when another computer waits under its id (enrollmentIDTaken), as
 // deploy answers, else 403 for a rollout token that admits no more
 // computers; in the shape of a refused enrollment token with the refusal's
-// own error code.
+// own error code. A token that couldn't be checked is no refusal: 503.
 func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentRequest, refusal, clientIP, mode string) {
+	if refusal == enrollmentTokenUnchecked {
+		w.Header().Set("Retry-After", "30")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"error":   enrollmentTokenUnchecked,
+			"message": "The server could not check the enrollment token right now",
+		})
+		return
+	}
 	status := http.StatusForbidden
 	if refusal == enrollmentIDTaken {
 		status = http.StatusConflict

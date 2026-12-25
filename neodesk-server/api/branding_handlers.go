@@ -1067,12 +1067,14 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 //
 // Returns whether admission succeeded, the issued device token, and the
 // error code of a refusal the answer names: for a rollout token that admits
-// no more computers (rolloutRefusal), and enrollmentIDTaken when another
-// computer waits under the id (anotherComputerWaits); "" otherwise.
+// no more computers (rolloutRefusal), enrollmentIDTaken when another
+// computer waits under the id (anotherComputerWaits), and
+// enrollmentTokenUnchecked when the database failed; "" otherwise.
 func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, clientIP, mode string) (bool, string, string) {
 	tok, err := s.db.ValidateToken(hashToken(rawToken))
 	if err != nil {
-		return false, "", ""
+		log.Printf("[API] Failed to read the enrollment token of %s: %v", req.DeviceID, err)
+		return false, "", enrollmentTokenUnchecked
 	}
 	if tok == nil {
 		return false, "", s.rolloutRefusal(hashToken(rawToken))
@@ -1089,7 +1091,16 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 		return false, "", enrollmentIDTaken
 	}
 	if tok.Status == db.TokenStatusPending {
-		_ = s.db.BindTokenToPeer(tok.TokenHash, req.DeviceID)
+		// Of two devices with one new token at once, only the one the token
+		// now names goes on
+		bound, err := s.bindDeviceToken(tok.TokenHash, req.DeviceID)
+		if err != nil {
+			log.Printf("[API] Failed to bind token %d to %s: %v", tok.ID, req.DeviceID, err)
+			return false, "", enrollmentTokenUnchecked
+		}
+		if !bound {
+			return false, "", ""
+		}
 	}
 	_ = s.db.IncrementTokenUse(tok.TokenHash)
 	if err := s.createPeerFromEnrollment(req, clientIP, true); err != nil {
@@ -1111,6 +1122,20 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 		})
 	}
 	return true, deviceToken, ""
+}
+
+// bindDeviceToken binds a new token to the device and reports whether the
+// token names the device now: also when an earlier or a simultaneous
+// request of the same device bound it.
+func (s *Server) bindDeviceToken(tokenHash, peerID string) (bool, error) {
+	if bound, err := s.db.BindTokenToPeer(tokenHash, peerID); err != nil || bound {
+		return bound, err
+	}
+	tok, err := s.db.GetDeviceTokenByHash(tokenHash)
+	if err != nil {
+		return false, err
+	}
+	return tok != nil && tok.PeerID == peerID, nil
 }
 
 // closeAdmittedRequest closes the approval request of a device that an

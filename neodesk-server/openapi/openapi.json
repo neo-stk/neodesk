@@ -48751,7 +48751,7 @@
       "$ref": "#/components/responses/ConsoleNotFound"
      },
      "409": {
-      "description": "The token is revoked, is a rollout token, or is tied to another device",
+      "description": "The token is revoked or expired, is a rollout token, or is tied to another device",
       "content": {
        "application/json": {
         "schema": {

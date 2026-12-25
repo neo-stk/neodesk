@@ -809,7 +809,9 @@ type Database interface {
 	// EndDeviceTokensExcept ends the device tokens of the device but the
 	// device_tokens row keep: a new token for a device ends the others.
 	EndDeviceTokensExcept(peerID string, keep int64) error
-	BindTokenToPeer(tokenHash, peerID string) error
+	// BindTokenToPeer binds a new token to a device. false: the token isn't
+	// new any more, so the device got nothing.
+	BindTokenToPeer(tokenHash, peerID string) (bool, error)
 	IncrementTokenUse(tokenHash string) error
 	// ClaimRolloutJoin takes one place of a rollout token atomically
 	// (false: revoked, expired or used up); ReleaseRolloutJoin gives it
