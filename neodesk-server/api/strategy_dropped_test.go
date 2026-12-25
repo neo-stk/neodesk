@@ -119,3 +119,99 @@ func TestStockClientLosesTheOptionsOfARemovedStrategy(t *testing.T) {
 	change(`{"enable-audio":"N"}`, true)
 	expect("and is back", stock, map[string]string{"enable-audio": "N"})
 }
+
+// unreadableStrategies fails one read of what an access rule applies to.
+type unreadableStrategies struct {
+	db.Database
+	fails string
+}
+
+func (d *unreadableStrategies) ListStrategies() ([]*db.Strategy, error) {
+	if d.fails == "rules" {
+		return nil, errUnreadable
+	}
+	return d.Database.ListStrategies()
+}
+
+func (d *unreadableStrategies) GetStrategyAssignmentSummary(guid string) (*db.StrategyAssignmentSummary, error) {
+	if d.fails == "assignments" {
+		return nil, errUnreadable
+	}
+	return d.Database.GetStrategyAssignmentSummary(guid)
+}
+
+func (d *unreadableStrategies) DeviceOrgIDs(deviceID string) ([]string, error) {
+	if d.fails == "organizations" {
+		return nil, errUnreadable
+	}
+	return d.Database.DeviceOrgIDs(deviceID)
+}
+
+func (d *unreadableStrategies) WazuhAuditFileWanted(deviceID string) (bool, error) {
+	if d.fails == "audit file" {
+		return false, errUnreadable
+	}
+	return d.Database.WazuhAuditFileWanted(deviceID)
+}
+
+// unreadablePanelGroups fails the read of a device's groups.
+type unreadablePanelGroups struct {
+	groupedPanelStore
+	database *unreadableStrategies
+}
+
+func (g *unreadablePanelGroups) ListDeviceGroupGUIDsForPeer(peerID string) ([]string, error) {
+	if g.database.fails == "groups" {
+		return nil, errUnreadable
+	}
+	return g.groupedPanelStore.ListDeviceGroupGUIDsForPeer(peerID)
+}
+
+// TestAFailedReadLeavesTheDeviceItsOptions: while the server can't read what
+// applies to a device, its answer names no option, says so with a strategy
+// that is null, which every app skips, and keeps what a RustDesk client got.
+func TestAFailedReadLeavesTheDeviceItsOptions(t *testing.T) {
+	real := testSetupDB(t)
+	t.Cleanup(func() { real.Close() })
+	const id, uuid = "PEERAAA1", "dXVpZC1h"
+	if err := real.UpsertPeer(&db.Peer{ID: id, UUID: uuid, Hostname: "pc", OS: "Windows"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := real.CreateStrategy(&db.Strategy{GUID: "s1", Name: "s1", Enabled: true, Permissions: `{"enable-file-transfer":"N"}`, DeviceGroupGUID: "dg-1"}); err != nil {
+		t.Fatal(err)
+	}
+	database := &unreadableStrategies{Database: real}
+	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+	srv.SetPanelStore(&unreadablePanelGroups{groupedPanelStore{deviceGroups: map[string][]string{id: {"dg-1"}}}, database})
+	heartbeat := func() map[string]json.RawMessage {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		srv.handleClientHeartbeat(rec, httptest.NewRequest(http.MethodPost, "/api/heartbeat", strings.NewReader(`{"id":"`+id+`","uuid":"`+uuid+`","modified_at":77,"ver":1005005}`)))
+		var answer map[string]json.RawMessage
+		if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+			t.Fatalf("%v: %s", err, rec.Body)
+		}
+		return answer
+	}
+	const options = `{"config_options":{"enable-file-transfer":"N"}}`
+	if got := string(heartbeat()["strategy"]); got != options {
+		t.Fatalf("the device gets %s, want %s", got, options)
+	}
+	sent, err := real.GetConfig(strategySentPrefix + id)
+	if err != nil || sent == "" {
+		t.Fatalf("options sent: %q, %v", sent, err)
+	}
+	for _, fails := range []string{"rules", "assignments", "groups", "organizations", "audit file"} {
+		database.fails = fails
+		if answer := heartbeat(); string(answer["strategy"]) != "null" || string(answer["modified_at"]) != "77" {
+			t.Errorf("%s unreadable: strategy %s, modified_at %s; want null and the client's own 77", fails, answer["strategy"], answer["modified_at"])
+		}
+		if now, err := real.GetConfig(strategySentPrefix + id); err != nil || now != sent {
+			t.Errorf("%s unreadable: options sent %q, %v; want them unchanged", fails, now, err)
+		}
+	}
+	database.fails = ""
+	if got := string(heartbeat()["strategy"]); got != options {
+		t.Errorf("readable again: the device gets %s, want %s", got, options)
+	}
+}

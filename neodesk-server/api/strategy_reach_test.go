@@ -101,7 +101,7 @@ func TestAccessRulesReachGroupsAndUsers(t *testing.T) {
 		// the device's user is in the rule's user group
 		{"PEERCCC3", map[string]string{"enable-tunnel": "N"}},
 	} {
-		if got := srv.clientStrategyConfigOptions(c.device); !reflect.DeepEqual(got, c.want) {
+		if got, _ := srv.clientStrategyConfigOptions(c.device); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s gets %v, want %v", c.device, got, c.want)
 		}
 	}
@@ -152,7 +152,7 @@ func TestAccessRulesTakeTheAccountByItsName(t *testing.T) {
 		if err := database.UpsertPeer(&db.Peer{ID: device, User: c.user}); err != nil {
 			t.Fatal(err)
 		}
-		if got := srv.clientStrategyConfigOptions(device); !reflect.DeepEqual(got, c.want) {
+		if got, _ := srv.clientStrategyConfigOptions(device); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("the device of %q gets %v, want %v", c.user, got, c.want)
 		}
 	}
@@ -200,7 +200,7 @@ func TestAccessRulesReachTagGroups(t *testing.T) {
 		{"PEERBBB2", map[string]string{"enable-audio": "N"}},
 		{"PEERCCC3", map[string]string{}},
 	} {
-		if got := srv.clientStrategyConfigOptions(c.device); !reflect.DeepEqual(got, c.want) {
+		if got, _ := srv.clientStrategyConfigOptions(c.device); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s gets %v, want %v", c.device, got, c.want)
 		}
 	}
@@ -242,7 +242,7 @@ func TestAccessRulesDeliverPrivacyModeAndBlockInput(t *testing.T) {
 		{"PEERAAA1", map[string]string{"enable-privacy-mode": "Y", "enable-block-input": "Y"}},
 		{"PEERBBB2", map[string]string{"enable-privacy-mode": "N", "enable-block-input": "N"}},
 	} {
-		got := srv.clientStrategyConfigOptions(c.device)
+		got, _ := srv.clientStrategyConfigOptions(c.device)
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s gets %v, want %v", c.device, got, c.want)
 		}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"strings"
 )
@@ -106,17 +107,20 @@ const (
 // allow-auto-update, Update channel Stable or Beta into update-channel.
 // The channel Development builds has no counterpart in the apps and is left
 // out, as is a setting the policy doesn't set; the app keeps its own value
-// then.
-func (s *Server) updatePolicyOptions(deviceID string) map[string]string {
+// then. The error is a policy that can't be read.
+func (s *Server) updatePolicyOptions(deviceID string) (map[string]string, error) {
 	out := map[string]string{}
 	if s == nil || s.db == nil {
-		return out
+		return out, nil
 	}
 	orgIDs, err := s.db.DeviceOrgIDs(deviceID)
 	if err != nil || len(orgIDs) == 0 {
-		return out
+		return out, err
 	}
-	policies, _ := s.policiesOfOrgs(orgIDs)
+	policies, err := s.policiesOfOrgs(orgIDs)
+	if errors.Is(err, errPolicyUnread) {
+		return nil, err
+	}
 	update, _ := policies["update"].(map[string]interface{})
 	if auto, ok := update["auto_update"].(bool); ok {
 		if auto {
@@ -128,7 +132,7 @@ func (s *Server) updatePolicyOptions(deviceID string) map[string]string {
 	if channel, ok := update["channel"].(string); ok && (channel == "stable" || channel == "beta") {
 		out[optionUpdateChannel] = channel
 	}
-	return out
+	return out, nil
 }
 
 // companionUpdatePrefix is where the update files are, below the API.

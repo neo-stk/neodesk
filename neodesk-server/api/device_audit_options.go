@@ -1,8 +1,6 @@
 package api
 
 import (
-	"log"
-
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -29,8 +27,9 @@ const (
 //     when it is one whose app has no such file (Android, iOS).
 //
 // The options go out with the update policy's options, which reach the
-// Companion as well: it writes the file like NeoDesk Desktop.
-func (s *Server) deviceAuditOptions(deviceID string, peer *db.Peer, strategy map[string]string) map[string]string {
+// Companion as well: it writes the file like NeoDesk Desktop. The error is
+// a connection that can't be read.
+func (s *Server) deviceAuditOptions(deviceID string, peer *db.Peer, strategy map[string]string) (map[string]string, error) {
 	out := map[string]string{}
 	for _, key := range []string{optionAuditFile, optionAuditFileNames} {
 		if v, ok := strategy[key]; ok {
@@ -39,17 +38,18 @@ func (s *Server) deviceAuditOptions(deviceID string, peer *db.Peer, strategy map
 		}
 	}
 	if auditFileHeldBack(peer) {
-		return map[string]string{}
+		return map[string]string{}, nil
 	}
 	if _, set := out[optionAuditFile]; !set && s.db != nil {
 		wanted, err := s.db.WazuhAuditFileWanted(deviceID)
 		if err != nil {
-			log.Printf("[audit file] %s: %v", deviceID, err)
-		} else if wanted {
+			return nil, err
+		}
+		if wanted {
 			out[optionAuditFile] = "Y"
 		}
 	}
-	return out
+	return out, nil
 }
 
 // auditFileHeldBack reports whether the server holds the audit file

@@ -1158,6 +1158,10 @@ func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// errPolicyUnread marks the error of a stored policy that can't be read now,
+// unlike one that is no JSON and stays so.
+var errPolicyUnread = errors.New("read policy")
+
 // orgPoliciesOf is the stored policy groups of an organization, each as
 // its parsed JSON; none for "" and for groups never stored or empty. A
 // group that can't be read or isn't JSON is left out and named in the
@@ -1172,7 +1176,7 @@ func (s *Server) orgPoliciesOf(orgID string) (map[string]interface{}, error) {
 		value, err := s.db.GetOrgSetting(orgID, "policy_"+category)
 		if err != nil {
 			if !db.IsNoRows(err) {
-				problems = append(problems, fmt.Errorf("read policy %s: %w", category, err))
+				problems = append(problems, fmt.Errorf("%w %s: %w", errPolicyUnread, category, err))
 			}
 			continue
 		}

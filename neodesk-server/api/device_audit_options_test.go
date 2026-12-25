@@ -94,7 +94,7 @@ func TestAuditFileOptionsReachEveryDesktopSystem(t *testing.T) {
 	want := map[string]bool{"windows": true, "linux-head": true, "linux-desktop": true, "linux-companion": true, "macos": true}
 	for name, p := range peers {
 		strategy := options(optionAuditFile, "Y", optionAuditFileNames, "N", "enable-audio", "Y")
-		got := srv.deviceAuditOptions(p.ID, p, strategy)
+		got, _ := srv.deviceAuditOptions(p.ID, p, strategy)
 		if want[name] {
 			if !reflect.DeepEqual(got, options(optionAuditFile, "Y", optionAuditFileNames, "N")) {
 				t.Errorf("%s: got %v", name, got)
@@ -114,22 +114,22 @@ func TestAuditFileOptionsReachEveryDesktopSystem(t *testing.T) {
 func TestAuditFileFollowsTheConnectionSwitch(t *testing.T) {
 	srv, peers := auditServer(t, false)
 	win := peers["windows"]
-	if got := srv.deviceAuditOptions(win.ID, win, map[string]string{}); len(got) != 0 {
+	if got, _ := srv.deviceAuditOptions(win.ID, win, map[string]string{}); len(got) != 0 {
 		t.Fatalf("switch off (the default): got %v", got)
 	}
 
 	srv, peers = auditServer(t, true)
 	win = peers["windows"]
 	for _, p := range []*db.Peer{win, peers["linux-head"], peers["linux-desktop"], peers["macos"]} {
-		if got := srv.deviceAuditOptions(p.ID, p, map[string]string{}); !reflect.DeepEqual(got, options(optionAuditFile, "Y")) {
+		if got, _ := srv.deviceAuditOptions(p.ID, p, map[string]string{}); !reflect.DeepEqual(got, options(optionAuditFile, "Y")) {
 			t.Errorf("%s with the switch on: got %v", p.ID, got)
 		}
 	}
-	if got := srv.deviceAuditOptions(win.ID, win, options(optionAuditFile, "N")); !reflect.DeepEqual(got, options(optionAuditFile, "N")) {
+	if got, _ := srv.deviceAuditOptions(win.ID, win, options(optionAuditFile, "N")); !reflect.DeepEqual(got, options(optionAuditFile, "N")) {
 		t.Errorf("a rule's N: got %v", got)
 	}
 	other := &db.Peer{ID: "AUDWIN99", OS: "Windows 11", DeviceType: "neodesk"}
-	if got := srv.deviceAuditOptions(other.ID, other, map[string]string{}); len(got) != 0 {
+	if got, _ := srv.deviceAuditOptions(other.ID, other, map[string]string{}); len(got) != 0 {
 		t.Errorf("a device without a registration: got %v", got)
 	}
 }
@@ -158,7 +158,7 @@ func TestAccessRulesCarryTheAuditFileOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := &Server{db: database}
-	if got := srv.clientStrategyConfigOptions("AUDWIN01"); !reflect.DeepEqual(got, options(optionAuditFile, "Y", optionAuditFileNames, "N")) {
+	if got, _ := srv.clientStrategyConfigOptions("AUDWIN01"); !reflect.DeepEqual(got, options(optionAuditFile, "Y", optionAuditFileNames, "N")) {
 		t.Errorf("the device's rule options are %v", got)
 	}
 }
@@ -184,11 +184,11 @@ func TestAuditFileFollowsTheSwitchForAgentsNeoDeskTookOver(t *testing.T) {
 		}
 	}
 	taken := &db.Peer{ID: "AUDWIN50", OS: "Windows 11", DeviceType: "neodesk"}
-	if got := srv.deviceAuditOptions(taken.ID, taken, map[string]string{}); !reflect.DeepEqual(got, options(optionAuditFile, "Y")) {
+	if got, _ := srv.deviceAuditOptions(taken.ID, taken, map[string]string{}); !reflect.DeepEqual(got, options(optionAuditFile, "Y")) {
 		t.Errorf("an agent NeoDesk took over: got %v", got)
 	}
 	pending := &db.Peer{ID: "AUDWIN51", OS: "Windows 11", DeviceType: "neodesk"}
-	if got := srv.deviceAuditOptions(pending.ID, pending, map[string]string{}); len(got) != 0 {
+	if got, _ := srv.deviceAuditOptions(pending.ID, pending, map[string]string{}); len(got) != 0 {
 		t.Errorf("a takeover not confirmed yet: got %v", got)
 	}
 }
