@@ -321,3 +321,28 @@ func TestAWaitingRegistrationEndsWhenItsDeviceLeaves(t *testing.T) {
 		}
 	})
 }
+
+// A sync that can't read which registrations still wait for their group
+// stores no agent at all and says why: one of them may be another
+// organization's.
+func TestTheSyncStoresNothingWithoutTheWaitingRegistrations(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl, c, f, _ := groupWorld(t, db)
+		view, err := fl.s.InstallAgent(t.Context(), InstallRequest{ConnectionID: c.ID, DeviceID: "100000001", Account: "admin"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.set(Agent{ID: view.AgentID, Name: "globex-pc-200000001", Status: "active", Groups: []string{"default", "neodesk-acme"}, DateAdd: fl.now.UTC().Format(time.RFC3339)})
+		// Only the read of the waiting registrations names this column
+		fl.exec(`ALTER TABLE wazuh_registrations RENAME COLUMN device_key TO device_key_away`)
+		fl.next()
+		res := fl.sync(c)
+		var n int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM wazuh_agents WHERE connection_id = ?`, c.ID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n != 0 || res.Complete || !strings.Contains(res.Error, "waiting for the group") {
+			t.Errorf("%d agents stored, %+v", n, res)
+		}
+	})
+}

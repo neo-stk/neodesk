@@ -91,16 +91,17 @@ func (s *Service) groupWaiting(ctx context.Context, connID, deviceID, agentID st
 // groupWaitBound, is given up and listed for removal.
 //
 // It answers the agents the sync must not store this time: the waiting
-// registrations not checked yet, and the agents taken out again.
-func (s *Service) moveWaitingRegistrations(wazuhCtx, dbCtx context.Context, cl Client, c *Connection, res *SyncResult) map[string]bool {
+// registrations not checked yet, and the agents taken out again. An error
+// means that nobody knows which those are, so the sync stores none.
+func (s *Service) moveWaitingRegistrations(wazuhCtx, dbCtx context.Context, cl Client, c *Connection, res *SyncResult) (map[string]bool, error) {
 	hold := map[string]bool{}
 	group := RoleGroup(c)
 	if group == "" {
-		return hold
+		return hold, nil
 	}
 	waiting, err := s.waitingRegistrations(dbCtx, c)
 	if err != nil {
-		return hold
+		return nil, fmt.Errorf("the agents waiting for the group %s can't be read: %w", group, err)
 	}
 	now := s.o.Now()
 	for _, w := range waiting {
@@ -157,7 +158,7 @@ func (s *Service) moveWaitingRegistrations(wazuhCtx, dbCtx context.Context, cl C
 		}
 		res.Notes = append(res.Notes, msg)
 	}
-	return hold
+	return hold, nil
 }
 
 // givenUp reports whether NeoDesk stops waiting for the registration:

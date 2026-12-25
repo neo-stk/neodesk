@@ -313,7 +313,12 @@ func (s *Service) syncAgents(wazuhCtx, dbCtx context.Context, c *Connection, run
 		// group join it once they connected; the next sync lists them. An
 		// agent whose check isn't done, or that was taken out again, is
 		// not stored, also when the group listed it this time
-		for id := range s.moveWaitingRegistrations(wazuhCtx, dbCtx, cl, c, res) {
+		hold, err := s.moveWaitingRegistrations(wazuhCtx, dbCtx, cl, c, res)
+		if err != nil {
+			res.Error, res.Complete = err.Error(), false
+			return res
+		}
+		for id := range hold {
 			delete(seen, id)
 		}
 	}
