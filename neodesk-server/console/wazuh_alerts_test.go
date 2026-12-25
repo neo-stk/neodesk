@@ -201,16 +201,14 @@ func TestWazuhWorkRunsWithoutAnImport(t *testing.T) {
 	defer cancel()
 	done := make(chan struct{})
 	go func() { s.deps.Alerts.RunWazuhWork(ctx, 50*time.Millisecond, func() bool { return true }); close(done) }()
-	for ctx.Err() == nil {
-		if got := sourcesOf(t, db, "alert.raised"); got["queued"] == "wazuh" {
-			break
-		}
+	// the event is sent first and its step removed after that
+	left := 1
+	for ctx.Err() == nil && left != 0 {
 		time.Sleep(20 * time.Millisecond)
+		_ = db.QueryRow(context.Background(), `SELECT COUNT(*) FROM alert_work`).Scan(&left)
 	}
 	cancel()
 	<-done
-	var left int
-	_ = db.QueryRow(context.Background(), `SELECT COUNT(*) FROM alert_work`).Scan(&left)
 	if got := sourcesOf(t, db, "alert.raised"); got["queued"] != "wazuh" || left != 0 {
 		t.Fatalf("events %v, %d steps left", got, left)
 	}
