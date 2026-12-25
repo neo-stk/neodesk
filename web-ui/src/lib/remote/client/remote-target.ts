@@ -156,8 +156,7 @@ export class RemoteTargetSession {
 
 	_open(): Promise<void> {
 		// The session before this one ends without a word: only the new one counts
-		if (this.socket) this.socket.onmessage = this.socket.onerror = this.socket.onclose = null;
-		this.disconnect();
+		this._end();
 		this.parser = new GuacamoleParser();
 		this.streams.clear();
 		this.display.reset();
@@ -274,11 +273,16 @@ export class RemoteTargetSession {
 		this.emit('clipboard_remote', { text: new TextDecoder().decode(bytes) });
 	}
 
+	/** Ends the connection without telling the page */
+	_end(): void {
+		if (this.socket) this.socket.onmessage = this.socket.onerror = this.socket.onclose = null;
+		this.disconnect();
+	}
+
 	/** Asks for the password and ends this try; authenticate starts the next one */
 	_ask(): void {
 		this.failed = true;
-		if (this.socket) this.socket.onclose = null;
-		this.disconnect();
+		this._end();
 		this.setState('waiting_password');
 		this.emit('password_required');
 	}
@@ -293,8 +297,15 @@ export class RemoteTargetSession {
 				?.replace(/[^a-f0-9]/gi, '')
 				.toLowerCase() || '';
 		if (fingerprint) this.emit('certificate_required', { message, fingerprint });
-		if (status === GUAC_UNAUTHORIZED) this.emit('login_error', message);
-		else this.emit('error', message);
+		// A password someone typed was wrong: they get another try, and nothing says the session ended
+		if (status === GUAC_UNAUTHORIZED && this.password) {
+			this.password = '';
+			this._end();
+			this.setState('waiting_password');
+			this.emit('login_error', message);
+			return;
+		}
+		this.emit('error', message);
 		this.setState('error');
 	}
 
