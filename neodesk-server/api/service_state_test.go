@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -343,5 +345,83 @@ func TestServiceStateBindsToTheApprovedKey(t *testing.T) {
 	}
 	if !m.srv.serviceTakesState(m.id) {
 		t.Fatal("another key's word cleared the approved service's state")
+	}
+}
+
+// A flood of self-signed root-channel envelopes for a known id, with keys
+// that are not the approved one, does not use up the approved service's budget:
+// it spends a smaller one of its own.
+func TestAFloodDoesNotStarveTheApprovedService(t *testing.T) {
+	m := newIsolatedMac(t)
+	_, stranger, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flood := newRootService(t, m.srv, m.id, stranger) // its device_proof won't verify
+	limited := false
+	for i := uint64(1); i <= 45; i++ {
+		if got := postHeartbeat(t, m.srv, m.id, m.uuid, flood.seal(i, nil, m.rpub)); got["error"] == "rate_limited" {
+			limited = true
+		}
+	}
+	if !limited {
+		t.Fatal("the flood of self-signed envelopes was never rate limited")
+	}
+	// The approved service, from the same address, still gets its answer
+	if got := m.ask(t); got["service_key"] != serviceKeyApproved || isolationIn(got) == nil {
+		t.Fatalf("the approved service after the flood got %v", got)
+	}
+}
+
+// deviceKeyLookup tells a read fault of the management key from a device that
+// has none, so a blip never lets the approval be dropped.
+func TestDeviceKeyLookupTellsAFaultFromNoKey(t *testing.T) {
+	srv, id, _, _, _, _ := newConnectionModeFixture(t)
+	// A peer key that is not Ed25519 sends the lookup to the management key
+	if err := srv.db.UpsertPeer(&db.Peer{ID: id, PK: bytes.Repeat([]byte{1}, 16)}); err != nil {
+		t.Fatal(err)
+	}
+	if key, ok := srv.deviceKeyLookup(id); key != "" || !ok {
+		t.Fatalf("a device with no management key: %q %v, want \"\" true", key, ok)
+	}
+	srv.db = faultyMgmtRead{srv.db}
+	if key, ok := srv.deviceKeyLookup(id); key != "" || ok {
+		t.Fatalf("a read fault of the management key: %q %v, want \"\" false", key, ok)
+	}
+}
+
+type faultyMgmtRead struct{ db.Database }
+
+func (f faultyMgmtRead) GetConfig(key string) (string, error) {
+	if strings.HasPrefix(key, ndMgmtPublicKeyConfigPref) {
+		return "", errors.New("management key read on fire")
+	}
+	return f.Database.GetConfig(key)
+}
+
+// A replayed approved root-channel envelope is rejected for its stale sequence
+// before it can spend the approved service's own budget, so a captured request
+// replayed in bulk can't 429 the real service.
+func TestAReplayedApprovedEnvelopeKeepsTheServiceBudget(t *testing.T) {
+	m := newIsolatedMac(t)
+	seq := uint64(9000)
+	raw := m.service.seal(seq, map[string]any{"response_report": m.report}, m.rpub)
+	if got := openSealedHeartbeat(t, m.srv, postHeartbeat(t, m.srv, m.id, m.uuid, raw), m.rpriv); got["service_key"] != serviceKeyApproved {
+		t.Fatalf("the first request: %v", got)
+	}
+	if got := postHeartbeat(t, m.srv, m.id, m.uuid, raw); got["error"] != "root_channel_rejected" {
+		t.Fatalf("a replay should be rejected: %v", got)
+	}
+	for i := 0; i < 45; i++ {
+		postHeartbeat(t, m.srv, m.id, m.uuid, raw)
+	}
+	// The real service, at a fresh sequence, still gets its answer
+	fresh := m.service.seal(seq+1, map[string]any{"response_report": m.report}, m.rpub)
+	resp := postHeartbeat(t, m.srv, m.id, m.uuid, fresh)
+	if resp["error"] != nil {
+		t.Fatalf("the service after the replays was refused: %v", resp)
+	}
+	if got := openSealedHeartbeat(t, m.srv, resp, m.rpriv); got["service_key"] != serviceKeyApproved || isolationIn(got) == nil {
+		t.Fatalf("the service after the replays: %v", got)
 	}
 }

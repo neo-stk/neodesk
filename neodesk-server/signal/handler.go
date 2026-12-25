@@ -1159,6 +1159,25 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 		}
 	}
 
+	// A device under a block or an isolation may not rename itself: its
+	// response state is bound to its id (docs/device-response.md 5.4), so a
+	// rename would move the state out of the server's reach while the device
+	// keeps enforcing it. Only an administrator's rename in the console does
+	// this, never the device's own request. A state that can't be read
+	// refuses as well, as it does for a session.
+	if st, rerr := s.db.Response().GetResponseState(oldID); rerr != nil {
+		log.Printf("[signal] Failed to read the response state of %s before ID change: %v", oldID, rerr)
+		return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+	} else if st != nil && (st.Blocked || st.Isolated) {
+		log.Printf("[signal] Rejected ID change %s -> %s: the device is blocked or isolated by its administrator", oldID, newID)
+		s.auditRefusal(audit.ActionPeerRegistrationRejected, hostFromAddrString(addrStr), oldID, map[string]string{
+			"reason": "id_change_while_responded",
+			"stage":  "id_change",
+			"new_id": newID,
+		})
+		return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
+	}
+
 	// Validate new ID doesn't exist
 	existing := s.peers.Get(newID)
 	if existing != nil {

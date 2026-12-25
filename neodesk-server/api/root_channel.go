@@ -134,8 +134,15 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		refuse(errRootChannelPayload)
 		return
 	}
-	if !s.allowClientAPIDevice(w, "root|"+deviceID, clientIP, "heartbeat") {
-		return
+	// Everything that is not the approved service's own key (an unknown key,
+	// one that waits, a wrong proof) spends the smaller budget of its device
+	// and address before any further work, so a flood of self-signed envelopes
+	// for a known id can't drive the proof check. The per-address ceiling
+	// already bounded the crypto before the envelope was opened.
+	if !s.isApprovedServiceKey(deviceID, serviceKey) {
+		if !s.allowRootUnauth(w, deviceID, clientIP) {
+			return
+		}
 	}
 	if banned() {
 		return
@@ -147,6 +154,15 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 	if err != nil {
 		refuse(err)
 		return
+	}
+	// The approved service spends a budget of its own, which no other key can
+	// reach, and only once the request is authorized and its sequence is
+	// fresh, so a replayed envelope is rejected above before it can take the
+	// service's share.
+	if state == serviceKeyApproved {
+		if !s.allowClientAPIDevice(w, "root-service|"+deviceID, clientIP, "heartbeat") {
+			return
+		}
 	}
 	sealedRejections.opened("root channel", deviceID)
 	answer := map[string]any{

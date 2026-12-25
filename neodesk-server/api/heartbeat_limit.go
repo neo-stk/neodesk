@@ -27,6 +27,14 @@ import (
 const (
 	heartbeatsPerDevice  = 40
 	heartbeatsPerAddress = 6000
+	// rootRequestsUnauth is how many root-channel requests not signed by the
+	// approved service's key one device and address may send a minute. The
+	// approved service spends a budget of its own (allowClientAPIDevice with
+	// a "root-service|" key), which these never touch, so a flood of
+	// self-signed envelopes for a known id can't take the service's share.
+	// The per-address ceiling (heartbeatsPerAddress) already bounds the
+	// crypto in front of the signature check.
+	rootRequestsUnauth = 12
 )
 
 // heartbeatDropLogGap is how often a drop is logged per address and limit.
@@ -57,6 +65,17 @@ func (s *Server) allowClientAPIDevice(w http.ResponseWriter, key, ip, route stri
 	return false
 }
 
+// allowRootUnauth counts a root-channel request that is not the approved
+// service's against the smaller budget of its device and address.
+func (s *Server) allowRootUnauth(w http.ResponseWriter, deviceID, ip string) bool {
+	ok, wait := s.rootUnauthLimiter.Allow(deviceID+"|"+ratelimit.AddressKey(ip), time.Now())
+	if ok {
+		return true
+	}
+	s.dropClientAPICall(w, "root", ip, "heartbeat", wait)
+	return false
+}
+
 // dropClientAPICall answers a refused call with 429 and the seconds until
 // its window ends. NeoDesk and RustDesk clients read the body of a 4xx
 // answer like any other: the heartbeat finds no instructions in it and
@@ -65,10 +84,10 @@ func (s *Server) allowClientAPIDevice(w http.ResponseWriter, key, ip, route stri
 // neodesk_client_api_dropped_total.
 func (s *Server) dropClientAPICall(w http.ResponseWriter, limit, ip, route string, wait time.Duration) {
 	if s.metrics != nil {
-		if limit == "device" {
-			s.metrics.ClientAPIDropsDevice.Add(1)
-		} else {
+		if limit == "address" {
 			s.metrics.ClientAPIDropsAddress.Add(1)
+		} else {
+			s.metrics.ClientAPIDropsDevice.Add(1)
 		}
 	}
 	now := time.Now()
@@ -90,6 +109,8 @@ func (s *Server) dropClientAPICall(w http.ResponseWriter, limit, ip, route strin
 		ceiling := s.heartbeatLimiter.Limit()
 		if limit == "device" {
 			ceiling = s.heartbeatDeviceLimiter.Limit()
+		} else if limit == "root" {
+			ceiling = s.rootUnauthLimiter.Limit()
 		}
 		log.Printf("[api] client API %s from %s refused: over the %s limit of %d a minute (further drops from it are not logged for a minute)",
 			route, ip, limit, ceiling)

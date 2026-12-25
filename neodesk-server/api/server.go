@@ -149,6 +149,10 @@ type Server struct {
 	// device (L498); see heartbeatsPerAddress.
 	heartbeatLimiter       *ratelimit.WindowCounter
 	heartbeatDeviceLimiter *ratelimit.WindowCounter
+	// rootUnauthLimiter is the smaller budget, per device and address, of
+	// root-channel requests not signed by the approved service's key
+	// (heartbeat_limit.go)
+	rootUnauthLimiter *ratelimit.WindowCounter
 	// heartbeatDropLog is when a drop was last logged, per address and limit
 	heartbeatDropMu  sync.Mutex
 	heartbeatDropLog map[string]time.Time
@@ -309,6 +313,7 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		loginLimiter:           ratelimit.NewIPLimiter(5, 5*time.Minute, 10*time.Minute),
 		heartbeatLimiter:       ratelimit.NewWindowCounter(heartbeatsPerAddress, time.Minute),
 		heartbeatDeviceLimiter: ratelimit.NewWindowCounter(heartbeatsPerDevice, time.Minute),
+		rootUnauthLimiter:      ratelimit.NewWindowCounter(rootRequestsUnauth, time.Minute),
 		heartbeatDropLog:       make(map[string]time.Time),
 		maxWaitingDevices:      defaultMaxWaitingDevices,
 		enrollmentLimiter:      ratelimit.NewIPLimiter(20, 1*time.Minute, 5*time.Minute), // M-07: 20/min per IP, 5-min block

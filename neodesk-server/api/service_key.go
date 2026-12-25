@@ -162,6 +162,13 @@ func (s *Server) hasRootService(deviceID string) bool {
 	return record.Approved != nil || record.Request != nil || s.DeviceCapable(deviceID, CapRootChannel)
 }
 
+// isApprovedServiceKey reports whether serviceKey is the device's approved
+// service key, a cheap read for the rate limiter before the proof is checked.
+func (s *Server) isApprovedServiceKey(deviceID, serviceKey string) bool {
+	record := s.loadServiceKey(deviceID)
+	return record.Approved != nil && record.Approved.Key == serviceKey
+}
+
 // serviceTakesState reports whether the device's approved service applies the
 // response state.
 func (s *Server) serviceTakesState(deviceID string) bool {
@@ -245,16 +252,22 @@ func (s *Server) deviceKeyLookup(deviceID string) (string, bool) {
 	if peer == nil {
 		return "", true
 	}
-	key := peer.PK
-	if len(key) != ed25519.PublicKeySize {
-		mgmt, err := s.loadNdMgmtPublicKey(deviceID)
-		if err != nil {
-			// No management key either: the device has none yet
-			return "", true
-		}
-		key = mgmt
+	if len(peer.PK) == ed25519.PublicKeySize {
+		return base64.StdEncoding.EncodeToString(peer.PK), true
 	}
-	return base64.StdEncoding.EncodeToString(key), true
+	// peer.PK is not an Ed25519 key: a management key bound at enrollment may
+	// stand in. A read fault here is a fault, not an absent key, so the
+	// approval is kept; a stored key that is missing or malformed is a real
+	// absence.
+	stored, err := s.db.GetConfig(ndMgmtPublicKeyConfigPref + deviceID)
+	if err != nil {
+		return "", false
+	}
+	decoded, derr := base64.StdEncoding.DecodeString(strings.TrimSpace(stored))
+	if stored == "" || derr != nil || len(decoded) != ed25519.PublicKeySize {
+		return "", true
+	}
+	return base64.StdEncoding.EncodeToString(decoded), true
 }
 
 // deviceKeysOf are the keys that may vouch for the device's service: the
