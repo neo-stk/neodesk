@@ -100,11 +100,19 @@ func parseDuration(v string) (time.Duration, error) {
 	return time.ParseDuration(v)
 }
 
-// RedactURL is u without its password, for logs and error messages.
+// RedactURL is the scheme, address and database of u, for logs and error
+// messages: no user, whose place a password without a name can stand in, and
+// no options. Without a scheme there is no user part to tell, so only what
+// follows the last @ is left.
 func RedactURL(u string) string {
 	parsed, err := url.Parse(u)
 	if err != nil {
 		return "(unparsable URL)"
 	}
-	return parsed.Redacted()
+	if at := strings.LastIndex(u, "@"); parsed.User == nil && at >= 0 {
+		address, _, _ := strings.Cut(u[at+1:], "?")
+		return address
+	}
+	parsed.User, parsed.RawQuery = nil, ""
+	return parsed.String()
 }

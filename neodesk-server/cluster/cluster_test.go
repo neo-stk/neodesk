@@ -37,15 +37,21 @@ func TestFromEnvReadsValkeyOrRedisAndDefaults(t *testing.T) {
 }
 
 func TestABadValkeyURLNamesItWithoutThePassword(t *testing.T) {
-	_, err := FromEnv(envOf(map[string]string{"VALKEY_URL": "http://admin:hunter2@cache:6379"}))
-	if err == nil {
-		t.Fatal("http:// URL accepted")
-	}
-	if strings.Contains(err.Error(), "hunter2") {
-		t.Fatalf("error carries the password: %v", err)
-	}
-	if !strings.Contains(err.Error(), "VALKEY_URL") {
-		t.Fatalf("error doesn't name the setting: %v", err)
+	for _, u := range []string{
+		"http://admin:hunter2@cache:6379", "admin:hunter2@cache:6379", ":hunter2@cache:6379",
+		"http://hunter2@cache:6379", "redis://cache:6379?password=hunter2", "admin:hunter2@cache:6379?password=hunter2",
+	} {
+		_, err := FromEnv(envOf(map[string]string{"VALKEY_URL": u}))
+		if err == nil {
+			t.Errorf("%s accepted", u)
+			continue
+		}
+		if strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("error carries the password: %v", err)
+		}
+		if !strings.Contains(err.Error(), "VALKEY_URL") || u[0] != ':' && !strings.Contains(err.Error(), "cache:6379") {
+			t.Errorf("error doesn't name the setting and the address: %v", err)
+		}
 	}
 }
 
