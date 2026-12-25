@@ -2495,24 +2495,35 @@ func (s *SQLiteDB) UpdatePeerTags(id, tags string) error {
 	return nil
 }
 
-// ListPeersByTag returns all non-deleted peers that have the given tag.
-// Tags are stored as comma-separated strings; the query uses LIKE matching.
+// HasTag reports whether tags, a peer's tags joined with commas, hold the
+// tag: a whole tag, without spaces around it and in any case.
+func HasTag(tags, tag string) bool {
+	tag = strings.TrimSpace(tag)
+	if tag == "" {
+		return false
+	}
+	for _, t := range strings.Split(tags, ",") {
+		if strings.EqualFold(strings.TrimSpace(t), tag) {
+			return true
+		}
+	}
+	return false
+}
+
+// ListPeersByTag returns all non-deleted peers that have the given tag
+// (HasTag).
 func (s *SQLiteDB) ListPeersByTag(tag string) ([]*Peer, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	// M1: Escape SQL LIKE wildcards to prevent pattern injection.
-	// '%' and '_' in user-supplied tag could match unintended rows.
-	escaped := strings.NewReplacer("%", "\\%", "_", "\\_").Replace(tag)
-	pattern := "%" + escaped + "%"
 	rows, err := s.db.Query(`
 		SELECT id, uuid, pk, ip, user, hostname, os, version, status, nat_type,
 		       last_online, created_at, disabled, banned, ban_reason, banned_at,
 		       soft_deleted, deleted_at, note, tags, heartbeat_seq,
 		       device_type, linked_peer_id, display_name
 		FROM peers
-		WHERE soft_deleted = 0 AND tags LIKE ? ESCAPE '\'
-		ORDER BY id`, pattern)
+		WHERE soft_deleted = 0 AND tags <> ''
+		ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("db: ListPeersByTag: %w", err)
 	}
@@ -2531,6 +2542,9 @@ func (s *SQLiteDB) ListPeersByTag(tag string) ([]*Peer, error) {
 			&p.DeviceType, &p.LinkedPeerID, &p.DisplayName,
 		); err != nil {
 			return nil, fmt.Errorf("db: ListPeersByTag scan: %w", err)
+		}
+		if !HasTag(p.Tags, tag) {
+			continue
 		}
 		p.LastOnline = httpx.TimeOf(parseTime(lastOnline))
 		p.CreatedAt = httpx.TimeOf(parseTime(createdAt))

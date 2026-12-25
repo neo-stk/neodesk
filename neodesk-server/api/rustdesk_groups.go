@@ -236,12 +236,7 @@ func (s *Server) panelGroupPeerIDs(g db.PanelDeviceGroup, peerByID map[string]*d
 }
 
 func peerHasTag(p *db.Peer, tagLower string) bool {
-	for _, t := range strings.Split(p.Tags, ",") {
-		if strings.EqualFold(strings.TrimSpace(t), tagLower) {
-			return true
-		}
-	}
-	return false
+	return db.HasTag(p.Tags, tagLower)
 }
 
 // rustDeskVisiblePeerSet implements device group scope (restricted groups). nil = all peers visible.

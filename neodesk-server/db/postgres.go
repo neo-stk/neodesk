@@ -2109,18 +2109,14 @@ func (pg *PostgresDB) UpdatePeerTags(id, tags string) error {
 	return nil
 }
 
-// ListPeersByTag returns all non-deleted peers that have the given tag.
-// Uses LIKE with escaped wildcards to prevent SQL injection via pattern chars.
+// ListPeersByTag returns all non-deleted peers that have the given tag
+// (HasTag).
 func (pg *PostgresDB) ListPeersByTag(tag string) ([]*Peer, error) {
-	// Escape SQL LIKE wildcards (M1)
-	escaped := strings.NewReplacer("%", "\\%", "_", "\\_").Replace(tag)
-	pattern := "%" + escaped + "%"
-
 	rows, err := pg.pool.Query(pg.ctx, `
 		SELECT `+peerColumns+`
 		FROM peers
-		WHERE soft_deleted = FALSE AND tags LIKE $1 ESCAPE '\'
-		ORDER BY id`, pattern)
+		WHERE soft_deleted = FALSE AND tags <> ''
+		ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("db: ListPeersByTag: %w", err)
 	}
@@ -2132,7 +2128,9 @@ func (pg *PostgresDB) ListPeersByTag(tag string) ([]*Peer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("db: ListPeersByTag scan: %w", err)
 		}
-		peers = append(peers, p)
+		if HasTag(p.Tags, tag) {
+			peers = append(peers, p)
+		}
 	}
 	return peers, rows.Err()
 }
