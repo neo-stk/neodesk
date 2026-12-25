@@ -514,12 +514,18 @@ func (s *Server) responseCommands(deviceID string, commands []queuedTelemetryCom
 	return out
 }
 
-// withdrawResponse ends an open action before it reached the device.
-func (s *Server) withdrawResponse(action *db.ResponseAction, code string) {
+// withdrawResponse ends an open action before it reached the device; false
+// when it had ended already or could not be ended. Its command goes with it:
+// one that stays is cancelled when the device asks for its commands
+// (responseCommands).
+func (s *Server) withdrawResponse(action *db.ResponseAction, code string) bool {
+	if !s.finishResponse(action, db.ResponseWithdrawn, code, "", "") {
+		return false
+	}
 	if action.CommandID > 0 {
 		_ = s.db.CompleteTelemetryCommand(action.DeviceID, action.CommandID, "cancelled", "")
 	}
-	s.finishResponse(action, db.ResponseWithdrawn, code, "", "")
+	return true
 }
 
 // finishResponse ends an open action and tells responseEnded.

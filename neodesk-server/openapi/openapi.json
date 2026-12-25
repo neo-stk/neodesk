@@ -14628,6 +14628,16 @@
         }
        }
       }
+     },
+     "500": {
+      "description": "The server could not withdraw it, and it is still open",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "security": [
@@ -103741,6 +103751,16 @@
            "type": "string"
           }
          }
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "The server could not withdraw it, and it is still open",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
         }
        }
       }

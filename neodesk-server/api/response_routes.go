@@ -548,7 +548,19 @@ func (s *Server) handleCancelPeerResponse(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_open"})
 		return
 	}
-	s.withdrawResponse(a, "cancelled")
+	if !s.withdrawResponse(a, "cancelled") {
+		// It ended since it was read above, or the database refused
+		now, err := s.db.Response().GetResponseAction(a.ActionID)
+		if err == nil && now != nil && db.ResponseOpen(now.Status) {
+			err = errors.New("the action could not be withdrawn and is still open")
+		}
+		if err != nil {
+			writeInternalError(w, err, "cancel response action")
+			return
+		}
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "not_open"})
+		return
+	}
 	s.responseAudit(ResponseAuditEvent{Actor: actorFromCtx(r), DeviceID: id, Action: "device_response_requested",
 		Details: auditLine("Response action "+a.Kind+" on "+id+" cancelled", "action=cancel", "cancels="+a.Kind,
 			"action_id="+a.ActionID, "status="+db.ResponseDone), IP: s.remoteIP(r)})
