@@ -322,6 +322,69 @@ func TestAWaitingRegistrationEndsWhenItsDeviceLeaves(t *testing.T) {
 	})
 }
 
+// An agent that an earlier sync put into the group before its device left is
+// taken out of it again and not stored, also when Wazuh refuses that once.
+func TestAGivenUpAgentLeavesTheGroupUnlisted(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl, c, f, _ := groupWorld(t, db)
+		ctx := t.Context()
+		view, err := fl.s.InstallAgent(ctx, InstallRequest{ConnectionID: c.ID, DeviceID: "100000001", Account: "admin"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		agent := view.AgentID
+		f.set(Agent{ID: agent, Name: "globex-pc-200000001", Status: "active", Groups: []string{"default"}, DateAdd: fl.now.UTC().Format(time.RFC3339)})
+		f.reg.failIDReads = 1
+		fl.next()
+		fl.sync(c)
+		if got := f.groupsOf(agent); !slices.Contains(got, "neodesk-acme") {
+			t.Fatalf("the agent isn't in the group, so this proves nothing: %v", got)
+		}
+		fl.exec(`DELETE FROM org_devices WHERE device_id = '100000001' AND org_id = 'acme'`)
+		f.reg.failUngroup = 1
+		for i, waits := range []bool{true, false, false} {
+			fl.next()
+			fl.sync(c)
+			var stored int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM wazuh_agents WHERE connection_id = ? AND agent_id = ?`, c.ID, agent).Scan(&stored); err != nil {
+				t.Fatal(err)
+			}
+			if w, _ := fl.waiting(c, agent); w != waits || stored != 0 || slices.Contains(f.groupsOf(agent), "neodesk-acme") != waits {
+				t.Errorf("sync %d: waiting %v, stored %d, groups %v", i+1, w, stored, f.groupsOf(agent))
+			}
+		}
+	})
+}
+
+// Another agent under the noted id that can't be taken out of the group at
+// once is not stored by any sync until it is out.
+func TestAnotherAgentStaysUnlistedUntilItLeftTheGroup(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl, c, f, _ := groupWorld(t, db)
+		ctx := t.Context()
+		view, err := fl.s.InstallAgent(ctx, InstallRequest{ConnectionID: c.ID, DeviceID: "100000001", Account: "admin"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.set(Agent{ID: view.AgentID, Name: "globex-pc-200000001", Status: "active", Groups: []string{"default"}, DateAdd: fl.now.UTC().Format(time.RFC3339)})
+		f.reg.failUngroup = 2
+		for i := range 4 {
+			fl.next()
+			fl.sync(c)
+			var stored int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM wazuh_agents WHERE connection_id = ? AND agent_id = ?`, c.ID, view.AgentID).Scan(&stored); err != nil {
+				t.Fatal(err)
+			}
+			if stored != 0 {
+				t.Errorf("sync %d stored the other agent", i+1)
+			}
+		}
+		if got := f.groupsOf(view.AgentID); slices.Contains(got, "neodesk-acme") {
+			t.Errorf("still in the group: %v", got)
+		}
+	})
+}
+
 // A sync that can't read which registrations still wait for their group
 // stores no agent at all and says why: one of them may be another
 // organization's.

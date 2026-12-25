@@ -18,7 +18,7 @@ import (
 // connection with the full role) and the agents sync's step for the
 // registrations NeoDesk noted as waiting for their group
 // (moveWaitingRegistrations, on a waiting registration's id: into the
-// group, out of default, and the undo), and only that step names default.
+// group, out of default, the undo, and out again when it is given up), and only that step names default.
 // No route or job (a link, a confirmed suggestion, "manage", the rollout)
 // can have NeoDesk move another agent out of default.
 func TestOnlyTheWaitingRegistrationsLeaveTheDefaultGroup(t *testing.T) {
@@ -80,8 +80,8 @@ func TestOnlyTheWaitingRegistrationsLeaveTheDefaultGroup(t *testing.T) {
 			})
 		}
 	}
-	if len(calls) != 4 {
-		t.Errorf("the group is changed %d times, want four times (registerFor, and moveWaitingRegistrations's move, leaving default and undo): %v", len(calls), calls)
+	if len(calls) != 5 {
+		t.Errorf("the group is changed %d times, want five times (registerFor, and moveWaitingRegistrations's move, leaving default, undo and giving up): %v", len(calls), calls)
 	}
 	// and a waiting registration is one NeoDesk noted as waiting
 	src, err := os.ReadFile("group_wait.go")
