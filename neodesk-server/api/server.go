@@ -335,19 +335,15 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 }
 
 // rateLimitPublic wraps a public (no-auth) handler with the supplied IP limiter.
-// Returns HTTP 429 with a JSON body when the per-IP budget is exhausted.
+// Returns HTTP 429 with a JSON body when the per-IP budget is exhausted. The
+// address is the client's (remoteIP), so that the clients behind a trusted
+// reverse proxy don't share one budget.
 // Used by audit fix M-07 (enrollment, branding endpoints).
 func (s *Server) rateLimitPublic(lim *ratelimit.IPLimiter, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if lim != nil {
-			ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-			if ip == "" {
-				ip = r.RemoteAddr
-			}
-			if !lim.Allow(ip) {
-				writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
-				return
-			}
+		if lim != nil && !lim.Allow(s.remoteIP(r)) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
+			return
 		}
 		h(w, r)
 	}
