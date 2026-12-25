@@ -33,8 +33,8 @@ test('the console background shows behind the console pages, under their content
 	await withRules(page, wallpaper('body:has(> #bd-root .shell)', '#bd-root .shell', '#203040'));
 	await page.goto(`${UI}/devices`);
 	await expect(page.locator('.shell')).toBeVisible();
-	expect(await pseudo(page, '::before')).toBe('rgb(32, 48, 64)');
-	expect(await pseudo(page, '::after')).toBe('rgba(0, 0, 0, 0.4)');
+	await expect.poll(() => pseudo(page, '::before')).toBe('rgb(32, 48, 64)');
+	await expect.poll(() => pseudo(page, '::after')).toBe('rgba(0, 0, 0, 0.4)');
 	await expect(page.locator('.shell')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 	// the layer is under the page: the heading is what a click there reaches
 	const heading = page.getByRole('heading', { level: 1 });
@@ -52,7 +52,7 @@ test("NeoDesk Viewer's background shows behind its device list", async ({ page }
 	await withRules(page, wallpaper('body:has(> #bd-root .desk)', '#bd-root .desk', '#304050'));
 	await page.goto(`${UI}/remote`);
 	await expect(page.locator('.desk')).toBeVisible();
-	expect(await pseudo(page, '::before')).toBe('rgb(48, 64, 80)');
+	await expect.poll(() => pseudo(page, '::before')).toBe('rgb(48, 64, 80)');
 	await expect(page.locator('.desk')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
@@ -63,6 +63,6 @@ test('the text font is the font of the console text', async ({ page }) => {
 	);
 	await page.goto(`${UI}/devices`);
 	await expect(page.locator('.shell')).toBeVisible();
-	expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?Courier New"?,/);
+	await expect(page.locator('body')).toHaveCSS('font-family', /^"?Courier New"?,/);
 	await expect(page.locator('.area-nav .area-list')).toHaveCSS('font-family', /^"?Courier New"?,/);
 });
