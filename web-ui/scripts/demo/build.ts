@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { forbidden } from './contents.ts';
+import { forbiddenAnswers, forbiddenInBuild } from './contents.ts';
 import { DEMO_HOST, DOCKER_ADDRESS, SAMPLE_HOST, TEST_HOST } from './hosts.ts';
 
 type Obj = Record<string, unknown>;
@@ -41,14 +41,11 @@ const snap = JSON.parse((SRC.endsWith('.gz') ? zlib.gunzipSync(raw) : raw).toStr
 };
 const { capturedAt, answers } = snap;
 
-// Before anything is written: the demo is public
-const refused = Object.entries(answers).flatMap(([key, a]) => {
-	const what = forbidden(a.body);
-	return what ? [`${key} holds ${what}`] : [];
-});
+// The demo is public: nothing is written from a recording with a backup or a key in it
+const refused = forbiddenAnswers(answers);
 if (refused.length)
 	throw new Error(
-		`the recording must not be published: ${refused.join(', ')}; leave the route out in crawl.ts and record again`
+		`the recording must not be published: ${refused.join(', ')}. Leave the route out in crawl.ts and record again`
 	);
 
 /* ── Tidy ── */
@@ -187,4 +184,7 @@ for (const [key, a] of Object.entries(answers)) {
 }
 
 write('demo/data.json', JSON.stringify({ capturedAt, answers: data }));
+// Whatever way it came in, also from an earlier build in the same folder
+const left = forbiddenInBuild(OUT);
+if (left.length) throw new Error(`do not publish ${OUT}: ${left.join(', ')}`);
 console.log(`demo: ${Object.keys(data).length} answers, ${strings} languages, ${files} files in ${OUT}`);

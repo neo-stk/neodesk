@@ -1,31 +1,49 @@
 // @vitest-environment node
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { forbidden } from '../../../scripts/demo/contents.ts';
+import { forbidden, forbiddenInBuild } from '../../../scripts/demo/contents.ts';
 
 const PEM = ['-----BEGIN EC', 'PRIVATE KEY-----'].join(' ') + '\nAAAA\n';
-const DATABASE = 'SQLite format 3\0' + 'x'.repeat(40);
-const ZIP = 'PK\x03\x04' + 'x'.repeat(40);
-const file = (data: string | Buffer) => ({
-	base64: Buffer.from(data as string, 'latin1').toString('base64')
-});
+const tar = Buffer.alloc(512);
+tar.write('ustar', 257);
 
 test.each([
-	['a private key', file(PEM)],
-	['a private key', { data: { tls_key: PEM } }],
-	['a private key', { data: { tls_key: file(PEM).base64 } }],
-	['a database', file(DATABASE)],
-	['a database', { file: file(DATABASE).base64 }],
-	['a gzip archive', { base64: gzipSync('backup'.repeat(20)).toString('base64') }],
-	['a gzip archive', { file: gzipSync('backup'.repeat(20)).toString('base64') }],
-	['a zip archive', file(ZIP)],
-	['a zip archive', { file: file(ZIP).base64 }]
-])('the demo build refuses %s (%#)', (what, body) => {
-	expect(forbidden(body)).toBe(what);
+	['a private key', Buffer.from(PEM)],
+	['a database', Buffer.from('SQLite format 3\0' + 'x'.repeat(40))],
+	['a gzip archive', gzipSync('backup')],
+	['a zip archive', Buffer.from('PK\x03\x04' + 'x'.repeat(40))],
+	['a tar archive', tar]
+])('the demo build refuses %s, as a file and in an answer', (what, data) => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nd-demo-'));
+	try {
+		const write = (file: string, content: string | Buffer) => {
+			fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+			fs.writeFileSync(path.join(dir, file), content);
+		};
+		const answers = (body: unknown) => JSON.stringify({ answers: { '/api/settings/backup': { body } } });
+		// The page itself with its compressed copy is fine
+		write('index.html', '<p>Paste the private key</p>');
+		write('index.html.gz', gzipSync('<p>Paste the private key</p>'));
+		write(
+			'demo/data.json',
+			answers({ hint: '-----BEGIN PUBLIC KEY-----', base64: 'iVBORw0KGgoAAAANSUhEUg==' })
+		);
+		expect(forbiddenInBuild(dir)).toEqual([]);
+
+		write('api/settings/backup', data);
+		write('demo/data.json', answers({ base64: data.toString('base64') }));
+		expect(forbiddenInBuild(dir)).toEqual([
+			`api/settings/backup is or holds ${what}`,
+			`demo/data.json: /api/settings/backup holds ${what}`
+		]);
+	} finally {
+		fs.rmSync(dir, { recursive: true });
+	}
 });
 
-test('the demo build takes texts, public keys and images', () => {
-	const image = { base64: 'iVBORw0KGgoAAAANSUhEUg==' };
-	for (const body of [{ hint: 'Paste the private key' }, '-----BEGIN PUBLIC KEY-----', image, null, 'PK'])
-		expect(forbidden(body)).toBeNull();
+test('the demo build finds a key in a text of an answer', () => {
+	expect(forbidden({ data: [{ tls_key: PEM }] })).toBe('a private key');
 });
