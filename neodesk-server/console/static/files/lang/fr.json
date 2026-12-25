@@ -1560,6 +1560,7 @@
     "oidc_failed": "L'authentification OIDC a échoué. Réessayez.",
     "oidc_invalid": "Réponse OIDC non valide. Réessayez.",
     "oidc_no_account": "Votre compte est introuvable et l'inscription automatique est désactivée.",
+    "oidc_address": "Un administrateur doit confirmer votre compte avant que vous puissiez vous connecter.",
     "or": "ou",
     "passkey_cancelled": "La fenêtre de la clé d’accès a été fermée avant la fin.",
     "passkey_known": "Cette clé d’accès est déjà ajoutée.",

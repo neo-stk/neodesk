@@ -58,8 +58,13 @@ func serverSignIn(e ServerEvent) (Type, SignIn) {
 		return AuditEntry, SignIn{}
 	}
 	in := SignIn{Method: "password", Channel: "client"}
-	if e.Details["method"] == "ldap" {
+	switch e.Details["method"] {
+	case "ldap":
 		in.Method = "ldap"
+	case "oidc":
+		in.Method, in.Channel = "oidc", "console"
+	case "oidc_client":
+		in.Method = "oidc"
 	}
 	switch e.Details["reason"] {
 	case "2fa_required":

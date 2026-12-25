@@ -679,8 +679,8 @@ func (h *handlers) updateAccount(r *http.Request, userID float64) (*listedAccoun
 		if normalized, err = normalizeEmail(email); err != nil {
 			return nil, err
 		}
-		// A directory or single sign-on gives the address
-		if err := emailchange.Refuse(targetOf(user), textOf(normalized)); err != nil {
+		// A directory or SAML gives the address
+		if err := emailchange.Refuse(targetOf(user), textOf(normalized), isSessionAccount(r, user.ID.V)); err != nil {
 			return nil, changeRefusal(r, err)
 		}
 	}

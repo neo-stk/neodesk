@@ -15,7 +15,10 @@
 // confirmation either. Your account and the operator profile ask the
 // person's password (or a passkey or the app's code) before their own
 // address changes or goes (Changer.Reconfirm). An account from a
-// directory or single sign-on gets its address from there and is refused.
+// directory or single sign-on gets its address from there and is refused,
+// except that an admin may change the one of another account OpenID
+// Connect signs in: its sign-in goes by the address. Giving the
+// address the account has confirms one its provider did not vouch for.
 //
 // Every change that takes effect ends the account's other sessions and
 // its client access tokens, and its password links (a reset link went to
@@ -146,10 +149,17 @@ func (t Target) providerName() string {
 	return "single sign-on"
 }
 
+// ownerByAddress reports whether the account signs in by its address: one
+// OpenID Connect or SCIM made.
+func (t Target) ownerByAddress() bool {
+	p := strings.ToLower(strings.TrimSpace(t.Provider))
+	return p == "oidc" || p == "scim"
+}
+
 // Refuse is the refusal of a change of an account from a directory or
-// single sign-on, or nil.
-func Refuse(t Target, email string) error {
-	if t.External() && email != t.Email {
+// single sign-on, or nil. self says the account changes its own.
+func Refuse(t Target, email string, self bool) error {
+	if t.External() && email != t.Email && (self || !t.ownerByAddress()) {
 		return &Refusal{Status: http.StatusBadRequest, Key: "users.email_from_provider", Vars: map[string]any{"provider": t.providerName()}}
 	}
 	return nil
@@ -180,9 +190,12 @@ func caseOnly(a, b string) bool {
 func (c *Changer) Request(r *http.Request, t Target, email string, self bool) (Outcome, error) {
 	ctx := r.Context()
 	if email == t.Email {
+		if email != "" && !self && t.ownerByAddress() {
+			return Outcome{}, c.vouch(r, t)
+		}
 		return Outcome{}, nil
 	}
-	if err := Refuse(t, email); err != nil {
+	if err := Refuse(t, email, self); err != nil {
 		return Outcome{}, err
 	}
 	ready := accountmail.Ready(ctx, c.D)
@@ -274,10 +287,24 @@ func (c *Changer) Cancel(r *http.Request, t Target) error {
 	return c.D.LogAccountAction(r, t.ID, "email_change_cancelled", "Cancelled the email address change of user "+t.Username)
 }
 
+// vouch makes the address the account has its confirmed one, for an admin
+// who gives the same address again. One the provider
+// vouched for already stays as it is.
+func (c *Changer) vouch(r *http.Request, t Target) error {
+	noted, err := lifecycle.ForgetSignOnAddress(r.Context(), c.D.Store, t.ID)
+	if err != nil || !noted {
+		return err
+	}
+	return c.D.LogAccountAction(r, t.ID, "email_changed", "Confirmed the email address of user "+t.Username+": "+t.Email)
+}
+
 // apply sets the address at once.
 func (c *Changer) apply(r *http.Request, t Target, email string, self bool, how string) error {
 	ctx := r.Context()
 	if _, err := c.D.Store.Exec(ctx, `UPDATE users SET email = ? WHERE id = ?`, email, t.ID); err != nil {
+		return err
+	}
+	if _, err := lifecycle.ForgetSignOnAddress(ctx, c.D.Store, t.ID); err != nil {
 		return err
 	}
 	if _, err := c.Life.CancelEmailChange(ctx, t.ID); err != nil {

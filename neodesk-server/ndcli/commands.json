@@ -11921,7 +11921,7 @@
     "neodesk users update 7 --disabled true",
     "neodesk users update 7 --expires-at 2026-12-31"
    ],
-   "description": "A new email address waits for its confirmation: see users resend-email-change and users cancel-email-change. Accounts from LDAP or single sign-on keep the address their provider gives."
+   "description": "A new email address waits for its confirmation: see users resend-email-change and users cancel-email-change. Accounts from LDAP or SAML keep the address their provider gives. For an account OpenID Connect or SCIM made, give the address the person signs in with; giving the one it has confirms it."
   },
   {
    "name": "users show",

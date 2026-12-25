@@ -1566,6 +1566,7 @@
     "oidc_failed": "A OIDC hitelesítés sikertelen. Kérjük, próbálja újra.",
     "oidc_invalid": "Érvénytelen OIDC visszahívás. Kérjük, próbálja újra.",
     "oidc_no_account": "Fiókja nem található, és az automatikus regisztráció le van tiltva.",
+    "oidc_address": "A bejelentkezés előtt egy rendszergazdának meg kell erősítenie a fiókját.",
     "or": "vagy",
     "passkey_cancelled": "A jelkulcs ablaka bezárult, mielőtt végzett volna.",
     "passkey_known": "Ez a jelkulcs már hozzá van adva.",

@@ -75899,7 +75899,7 @@
    "patch": {
     "operationId": "usersUpdate",
     "summary": "Change an account: name, role, email, groups, disabled. Give only what changes",
-    "description": "Only an account whose role you could give, or your own. A new name or role ends every session of the account and revokes its access tokens; a new password does too, but keeps your own session when you change your own. Disabling ends its sessions and access tokens; turning off two-factor sign-in deletes its secret and recovery codes. Your own groups, folders, devices and strategy you can change only when you could give your own role. A new email address waits for its confirmation; accounts from LDAP or single sign-on keep the address their provider gives. When the mail server refuses the confirmation mail, the other fields are saved all the same and the answer is the error.",
+    "description": "Only an account whose role you could give, or your own. A new name or role ends every session of the account and revokes its access tokens; a new password does too, but keeps your own session when you change your own. Disabling ends its sessions and access tokens; turning off two-factor sign-in deletes its secret and recovery codes. Your own groups, folders, devices and strategy you can change only when you could give your own role. A new email address waits for its confirmation; accounts from LDAP or SAML keep the address their provider gives. You can change the address of an account OpenID Connect or SCIM made, but not your own; giving the address it has confirms it. When the mail server refuses the confirmation mail, the other fields are saved all the same and the answer is the error.",
     "tags": [
      "users"
     ],

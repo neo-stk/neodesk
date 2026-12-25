@@ -72,7 +72,7 @@ func configKeyIsSecret(key string) bool {
 	case "jwt_secret", "api_key", telemetrykeys.LegacyKey:
 		return true
 	}
-	for _, prefix := range []string{"device_totp_secret_", ndMgmtPublicKeyConfigPref, pairingCodePrefix, supportSessionPrefix, "mesh_share_"} {
+	for _, prefix := range []string{"device_totp_secret_", "signon_address_", ndMgmtPublicKeyConfigPref, pairingCodePrefix, supportSessionPrefix, "mesh_share_"} {
 		if strings.HasPrefix(k, prefix) {
 			return true
 		}

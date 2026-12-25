@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 func account(t *testing.T, db *store.DB, name string) int64 {
@@ -103,6 +104,34 @@ func TestLifecycle(t *testing.T) {
 		}
 		if st, _ := s.Get(ctx, ada); st != (State{}) {
 			t.Errorf("after forget: %+v", st)
+		}
+	})
+}
+
+// A confirmed address removes the signal server's note on the address
+// before.
+func TestSignOnNoteGoesWithTheAddress(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		ctx := context.Background()
+		storetest.GoServer(t, sdb)
+		s := New(sdb, nil)
+		if err := Ensure(ctx, sdb); err != nil {
+			t.Fatal(err)
+		}
+		ada := account(t, sdb, "ada")
+		if _, err := sdb.Exec(ctx, `INSERT INTO server_config (key, value) VALUES (?, 'x')`, db.SignOnAddressKey(ada)); err != nil {
+			t.Fatal(err)
+		}
+		token, _, err := s.IssueEmailChange(ctx, ada, "new@example.test", "admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ConfirmEmailChange(ctx, token); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		if err := sdb.QueryRow(ctx, `SELECT COUNT(*) FROM server_config WHERE key = ?`, db.SignOnAddressKey(ada)).Scan(&n); err != nil || n != 0 {
+			t.Errorf("%d notes, %v", n, err)
 		}
 	})
 }

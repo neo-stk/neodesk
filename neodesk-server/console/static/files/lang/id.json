@@ -1566,6 +1566,7 @@
     "oidc_failed": "Otentikasi OIDC gagal. Silakan coba lagi.",
     "oidc_invalid": "Panggilan balik OIDC tidak valid. Silakan coba lagi.",
     "oidc_no_account": "Akun Anda tidak ditemukan dan pendaftaran otomatis dinonaktifkan.",
+    "oidc_address": "Administrator harus mengonfirmasi akun Anda sebelum Anda dapat masuk.",
     "or": "atau",
     "passkey_cancelled": "Dialog passkey ditutup sebelum selesai.",
     "passkey_known": "Passkey ini sudah ditambahkan.",

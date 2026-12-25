@@ -1568,6 +1568,7 @@
     "oidc_failed": "Ověření OIDC se nezdařilo. Zkuste to prosím znovu.",
     "oidc_invalid": "Neplatné zpětné volání OIDC. Zkuste to prosím znovu.",
     "oidc_no_account": "Váš účet nebyl nalezen a automatická registrace je vypnutá.",
+    "oidc_address": "Než se budete moci přihlásit, musí váš účet potvrdit správce.",
     "or": "nebo",
     "passkey_cancelled": "Dialog přístupového klíče byl zavřen dřív, než skončil.",
     "passkey_known": "Tento přístupový klíč už je přidaný.",

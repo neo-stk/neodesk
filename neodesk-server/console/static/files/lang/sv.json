@@ -1566,6 +1566,7 @@
     "oidc_failed": "OIDC-autentisering misslyckades. Försök igen.",
     "oidc_invalid": "Ogiltig OIDC återuppringning. Försök igen.",
     "oidc_no_account": "Ditt konto hittades inte och automatisk registrering är inaktiverad.",
+    "oidc_address": "En administratör måste bekräfta ditt konto innan du kan logga in.",
     "or": "eller",
     "passkey_cancelled": "Nyckeldialogen stängdes innan den var klar.",
     "passkey_known": "Den här nyckeln är redan tillagd.",

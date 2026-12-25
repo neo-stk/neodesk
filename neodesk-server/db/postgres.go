@@ -2504,8 +2504,19 @@ func (pg *PostgresDB) DeleteUser(id int64) error {
 	if _, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key LIKE $1 ESCAPE '\'`, tokenAccountNotes(id)); err != nil && !noRulesTable(err) {
 		return fmt.Errorf("db: DeleteUser token notes: %w", err)
 	}
-	_, err := pg.pool.Exec(pg.ctx, `DELETE FROM users WHERE id = $1`, id)
-	return err
+	// The account and the note on its address go together
+	tx, err := pg.pool.Begin(pg.ctx)
+	if err != nil {
+		return fmt.Errorf("db: DeleteUser: %w", err)
+	}
+	defer func() { _ = tx.Rollback(pg.ctx) }()
+	if err := pgExecInSavepoint(pg.ctx, tx, `DELETE FROM server_config WHERE key = $1`, SignOnAddressKey(id)); err != nil && !noRulesTable(err) {
+		return fmt.Errorf("db: DeleteUser address note: %w", err)
+	}
+	if _, err := tx.Exec(pg.ctx, `DELETE FROM users WHERE id = $1`, id); err != nil {
+		return err
+	}
+	return tx.Commit(pg.ctx)
 }
 
 // UpdateUserFromProvider stores the email address and display name of a

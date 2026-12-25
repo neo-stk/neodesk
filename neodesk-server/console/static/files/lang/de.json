@@ -1560,6 +1560,7 @@
     "oidc_failed": "OIDC-Authentifizierung fehlgeschlagen. Bitte versuche es erneut.",
     "oidc_invalid": "Ungültiger OIDC-Rückruf. Bitte versuche es erneut.",
     "oidc_no_account": "Dein Konto wurde nicht gefunden und die automatische Registrierung ist deaktiviert.",
+    "oidc_address": "Ein Administrator muss dein Konto bestätigen, bevor du dich anmelden kannst.",
     "or": "oder",
     "passkey_cancelled": "Der Passkey-Dialog wurde geschlossen, bevor er fertig war.",
     "passkey_known": "Dieser Passkey ist schon hinzugefügt.",

@@ -1560,6 +1560,7 @@
     "oidc_failed": "A autenticação OIDC falhou. Tente novamente.",
     "oidc_invalid": "Callback OIDC inválido. Tente novamente.",
     "oidc_no_account": "Sua conta não foi encontrada e o registro automático está desativado.",
+    "oidc_address": "Um administrador precisa confirmar a sua conta antes que você possa entrar.",
     "or": "ou",
     "passkey_cancelled": "A janela da chave de acesso foi fechada antes de terminar.",
     "passkey_known": "Esta chave de acesso já foi adicionada.",

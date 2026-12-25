@@ -184,15 +184,15 @@ func (s *Server) ensureOIDCUser(result *auth.OIDCResult, cfg *auth.OIDCConfig) (
 		return nil, "oidc_error"
 	}
 
-	user, err := s.db.GetUser(result.Username)
-	if err != nil {
-		log.Printf("[OIDC] DB error looking up user %s: %v", result.Username, err)
-		return nil, "oidc_error"
+	user, username, errCode := s.oidcAccount(result, cfg != nil && cfg.AllowSignup)
+	result.Account = username
+	if errCode != "" {
+		return nil, errCode
 	}
 
 	if user == nil {
 		if cfg == nil || !cfg.AllowSignup {
-			log.Printf("[OIDC] User %s not found and auto-signup disabled", result.Username)
+			log.Printf("[OIDC] User %s not found and auto-signup disabled", username)
 			return nil, "oidc_no_account"
 		}
 
@@ -213,34 +213,40 @@ func (s *Server) ensureOIDCUser(result *auth.OIDCResult, cfg *auth.OIDCConfig) (
 		}
 
 		newUser := &db.User{
-			Username:     result.Username,
+			Username:     username,
 			PasswordHash: hash,
 			Role:         role,
 			AuthProvider: db.AuthProviderOIDC,
 		}
 		if createErr := s.db.CreateUser(newUser); createErr != nil {
-			log.Printf("[OIDC] Failed to create user %s: %v", result.Username, createErr)
+			log.Printf("[OIDC] Failed to create user %s: %v", username, createErr)
 			return nil, "oidc_error"
 		}
 
-		user, _ = s.db.GetUser(result.Username)
+		user, _ = s.db.GetUser(username)
 		if user == nil {
 			return nil, "oidc_error"
 		}
-		log.Printf("[OIDC] Auto-provisioned user %s with role %s", result.Username, role)
-		s.storeProviderFields(user, result.Email, result.DisplayName)
+		log.Printf("[OIDC] Auto-provisioned user %s with role %s", username, role)
+		if err := s.storeSignOn(user, result); err != nil && result.NameFromAddress {
+			// The next sign-in could not find the account without its address
+			if err := s.db.DeleteUser(user.ID); err != nil {
+				log.Printf("[OIDC] Removing the new account %s without its address failed: %v", username, err)
+			}
+			return nil, "oidc_error"
+		}
 		return user, ""
 	}
 
 	// A single sign-on never takes over a local or directory account of the
 	// same name, like the password sign-in, which refuses such a name. An
 	// account SCIM provisioning made is the provider's to sign in.
-	if user.AuthProvider != db.AuthProviderOIDC && user.AuthProvider != db.AuthProviderSCIM {
-		log.Printf("[OIDC] Refused sign-on as %q: the account signs in with %q", result.Username, user.AuthProvider)
+	if !signsInWithOIDC(user) {
+		log.Printf("[OIDC] Refused sign-on as %q: the account signs in with %q", username, user.AuthProvider)
 		return nil, "username_collision"
 	}
 	if user.Disabled {
-		log.Printf("[OIDC] Refused sign-on as %q: the account is disabled", result.Username)
+		log.Printf("[OIDC] Refused sign-on as %q: the account is disabled", username)
 		return nil, "account_disabled"
 	}
 
@@ -252,12 +258,12 @@ func (s *Server) ensureOIDCUser(result *auth.OIDCResult, cfg *auth.OIDCConfig) (
 	if result.RoleFromGroup && result.Role != "" && result.Role != user.Role {
 		user.Role = result.Role
 		changed = true
-		log.Printf("[OIDC] Updated role for %s to %s", result.Username, result.Role)
+		log.Printf("[OIDC] Updated role for %s to %s", username, result.Role)
 	}
 	if changed {
 		_ = s.db.UpdateUser(user)
 	}
-	s.storeProviderFields(user, result.Email, result.DisplayName)
+	_ = s.storeSignOn(user, result)
 	return user, ""
 }
 
@@ -306,6 +312,8 @@ func clientOIDCErrorMessage(code string) string {
 		return "OIDC authentication failed. Check client secret and redirect URL."
 	case "oidc_no_account":
 		return "Your account was not found and auto-provisioning is disabled."
+	case errSignOnAddress:
+		return "An administrator has to confirm your account before you can sign in."
 	case "username_collision":
 		return "An account with this name exists and does not sign in through SSO."
 	case "account_disabled":
@@ -318,7 +326,7 @@ func clientOIDCErrorMessage(code string) string {
 // finishClientOIDCCallback ends the desktop-client branch after code
 // exchange with the question whether the app may be signed in.
 func (s *Server) finishClientOIDCCallback(w http.ResponseWriter, r *http.Request, result *auth.OIDCResult, cfg *auth.OIDCConfig) {
-	user, errCode := s.ensureOIDCUser(result, cfg)
+	user, errCode := s.oidcSignOn(r, result, cfg, "oidc_client")
 	if errCode != "" {
 		s.oidcProvider.FailClientPending(result.State)
 		s.writeClientOIDCResultPage(w, false, clientOIDCErrorMessage(errCode))

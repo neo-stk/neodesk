@@ -352,7 +352,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, oidcLoginRedirectURL(cfg, code), http.StatusFound)
 	}
 
-	user, errCode := s.ensureOIDCUser(result, cfg)
+	user, errCode := s.oidcSignOn(r, result, cfg, "oidc")
 	if errCode != "" {
 		loginErr(errCode)
 		return

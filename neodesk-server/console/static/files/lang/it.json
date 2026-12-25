@@ -1560,6 +1560,7 @@
     "oidc_failed": "Autenticazione OIDC non riuscita. Riprova.",
     "oidc_invalid": "Callback OIDC non valida. Riprova.",
     "oidc_no_account": "Account non trovato e registrazione automatica disabilitata.",
+    "oidc_address": "Un amministratore deve confermare il tuo account prima che tu possa accedere.",
     "or": "oppure",
     "passkey_cancelled": "La finestra della passkey è stata chiusa prima di terminare.",
     "passkey_known": "Questa passkey è già stata aggiunta.",

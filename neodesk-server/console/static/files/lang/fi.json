@@ -1566,6 +1566,7 @@
     "oidc_failed": "OIDC-todennus epäonnistui. Yritä uudelleen.",
     "oidc_invalid": "Virheellinen OIDC takaisinsoitto. Yritä uudelleen.",
     "oidc_no_account": "Tiliäsi ei löytynyt, ja automaattinen rekisteröinti on poistettu käytöstä.",
+    "oidc_address": "Ylläpitäjän on vahvistettava tilisi, ennen kuin voit kirjautua sisään.",
     "or": "tai",
     "passkey_cancelled": "Pääsyavaimen ikkuna suljettiin ennen kuin se valmistui.",
     "passkey_known": "Tämä pääsyavain on jo lisätty.",

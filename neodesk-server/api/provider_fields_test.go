@@ -18,6 +18,11 @@ func (d *providerFieldsDB) UpdateUserFromProvider(id int64, email, displayName s
 	return d.Database.UpdateUserFromProvider(id, email, displayName)
 }
 
+func (d *providerFieldsDB) StoreSignOn(id int64, address string, verified bool, displayName string) error {
+	d.stored = append(d.stored, address+"|"+displayName)
+	return d.Database.StoreSignOn(id, address, verified, displayName)
+}
+
 // TestSignInsStoreTheProvidersEmailAndName: a directory sign-in, for a new
 // and for an existing account, and a single sign-on store the email
 // address and display name the provider gave (L113).

@@ -2847,8 +2847,19 @@ func (s *SQLiteDB) DeleteUser(id int64) error {
 	if _, err := s.db.Exec(`DELETE FROM server_config WHERE key LIKE ? ESCAPE '\'`, tokenAccountNotes(id)); err != nil && !noRulesTable(err) {
 		return fmt.Errorf("db: DeleteUser token notes: %w", err)
 	}
-	_, err := s.db.Exec(`DELETE FROM users WHERE id=?`, id)
-	return err
+	// The account and the note on its address go together
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("db: DeleteUser: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM server_config WHERE key = ?`, SignOnAddressKey(id)); err != nil && !noRulesTable(err) {
+		return fmt.Errorf("db: DeleteUser address note: %w", err)
+	}
+	if _, err := tx.Exec(`DELETE FROM users WHERE id=?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // tokenAccountNotes is the LIKE pattern of the console's notes on the API

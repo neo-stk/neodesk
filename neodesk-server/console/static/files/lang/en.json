@@ -1560,6 +1560,7 @@
         "oidc_failed": "OIDC authentication failed. Please try again.",
         "oidc_invalid": "Invalid OIDC callback. Please try again.",
         "oidc_no_account": "Your account was not found and auto-registration is disabled.",
+        "oidc_address": "An administrator has to confirm your account before you can sign in.",
         "or": "or",
         "passkey_cancelled": "The passkey dialog was closed before it finished.",
         "passkey_known": "This passkey is added already.",

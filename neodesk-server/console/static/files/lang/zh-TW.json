@@ -1560,6 +1560,7 @@
     "oidc_failed": "OIDC 身份驗證失敗。請重試。",
     "oidc_invalid": "無效的 OIDC 回調。請重試。",
     "oidc_no_account": "未找到您的帳戶，且自動註冊已禁用。",
+    "oidc_address": "管理員需要先確認您的帳戶，您才能登入。",
     "or": "或",
     "passkey_cancelled": "通行金鑰對話框在完成前已關閉。",
     "passkey_known": "此通行金鑰已加入。",

@@ -1576,6 +1576,7 @@
     "oidc_failed": "Uwierzytelnianie OIDC nie powiodło się. Spróbuj ponownie.",
     "oidc_invalid": "Nieprawidłowe wywołanie zwrotne OIDC. Spróbuj ponownie.",
     "oidc_no_account": "Twoje konto nie zostało znalezione, a automatyczna rejestracja jest wyłączona.",
+    "oidc_address": "Zanim się zalogujesz, administrator musi potwierdzić Twoje konto.",
     "or": "lub",
     "passkey_cancelled": "Okno klucza dostępu zostało zamknięte przed zakończeniem.",
     "passkey_known": "Ten klucz dostępu jest już dodany.",

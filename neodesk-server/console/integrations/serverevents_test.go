@@ -115,7 +115,7 @@ func TestFailedSignInsAtTheAPIServerGoOutByTheirReason(t *testing.T) {
 		pass() // the cursor starts at the end
 		webhook(t, s, newReceiver(t, 200).srv.URL, SignInFailed, SignInSecondFactorRequired, SignInSecondFactorFailed)
 		var rows []*db.ServerEvent
-		for _, details := range []map[string]string{nil, {"method": "ldap"}, {"reason": "2fa_required", "client_id": "123456789"},
+		for _, details := range []map[string]string{nil, {"method": "ldap"}, {"method": "oidc", "reason": "oidc_address"}, {"reason": "2fa_required", "client_id": "123456789"},
 			{"reason": "invalid_totp", "client_id": "x; reason=2fa_required"}, {"via": "console"}} {
 			rows = append(rows, &db.ServerEvent{Time: c.now(), Action: "auth_login_failed", Actor: "198.51.100.7", Target: "olga", Details: details})
 		}
@@ -137,7 +137,7 @@ func TestFailedSignInsAtTheAPIServerGoOutByTheirReason(t *testing.T) {
 			}
 		}
 		sort.Strings(got)
-		if want := []string{"signin.failed ldap  client", "signin.failed password  client", "signin.second_factor_failed password totp client",
+		if want := []string{"signin.failed ldap  client", "signin.failed oidc  console", "signin.failed password  client", "signin.second_factor_failed password totp client",
 			"signin.second_factor_required password  client"}; !slices.Equal(got, want) {
 			t.Errorf("sent %q, want %q", got, want)
 		}

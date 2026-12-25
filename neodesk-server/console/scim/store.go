@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -179,6 +180,9 @@ func (s *Store) SetProfile(ctx context.Context, userID int64, email, name *strin
 	}
 	if email != nil {
 		if _, err := s.db.Exec(ctx, `UPDATE users SET email = ? WHERE id = ?`, cut(*email), userID); err != nil {
+			return err
+		}
+		if _, err := lifecycle.ForgetSignOnAddress(ctx, s.db, userID); err != nil {
 			return err
 		}
 	}

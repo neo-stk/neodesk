@@ -203,6 +203,16 @@ func (s *Server) storeProviderFields(user *db.User, email, displayName string) {
 	}
 }
 
+// storeSignOn is storeProviderFields for a single sign-on, whose provider
+// may not vouch for the address; the failure is logged and returned.
+func (s *Server) storeSignOn(user *db.User, result *auth.OIDCResult) error {
+	err := s.db.StoreSignOn(user.ID, strings.TrimSpace(result.Email), result.EmailVerified, strings.TrimSpace(result.DisplayName))
+	if err != nil {
+		log.Printf("[auth] Storing the email and name of %s from the provider failed: %v", user.Username, err)
+	}
+	return err
+}
+
 // writeAccountDisabled answers a sign-in of a disabled account.
 func writeAccountDisabled(w http.ResponseWriter) {
 	writeJSON(w, http.StatusForbidden, map[string]string{"error": "This account is disabled", "code": "account_disabled"})

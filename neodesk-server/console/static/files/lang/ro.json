@@ -1574,6 +1574,7 @@
     "oidc_failed": "Autentificarea OIDC a eșuat. Vă rugăm să încercați din nou.",
     "oidc_invalid": "Reapelare OIDC nevalidă. Vă rugăm să încercați din nou.",
     "oidc_no_account": "Contul dvs. nu a fost găsit și înregistrarea automată este dezactivată.",
+    "oidc_address": "Un administrator trebuie să vă confirme contul înainte de a vă putea conecta.",
     "or": "sau",
     "passkey_cancelled": "Fereastra cheii de acces s-a închis înainte să termine.",
     "passkey_known": "Această cheie de acces este deja adăugată.",

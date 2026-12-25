@@ -1566,6 +1566,7 @@
     "oidc_failed": "Xác thực OIDC không thành công. Vui lòng thử lại.",
     "oidc_invalid": "Lệnh gọi lại OIDC không hợp lệ. Vui lòng thử lại.",
     "oidc_no_account": "Không tìm thấy tài khoản của bạn và tính năng đăng ký tự động bị tắt.",
+    "oidc_address": "Quản trị viên phải xác nhận tài khoản của bạn thì bạn mới có thể đăng nhập.",
     "or": "hoặc",
     "passkey_cancelled": "Hộp thoại khóa truy cập đã đóng trước khi xong.",
     "passkey_known": "Khóa truy cập này đã được thêm.",

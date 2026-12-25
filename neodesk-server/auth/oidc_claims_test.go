@@ -250,3 +250,57 @@ func TestAuthCodeKeepsTheState(t *testing.T) {
 		t.Errorf("entry without a state: %+v", entry)
 	}
 }
+
+// A name taken from the address says so, and the address counts as
+// verified only when the provider says so of this very address.
+func TestExchangeCodeSaysWhatTheAddressIsWorth(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		claims             map[string]any
+		userinfo           string
+		verified, fromAddr bool
+	}{
+		{"verified, no name", map[string]any{"email": "anna@one.example", "email_verified": true, "sub": "7"}, "", true, true},
+		{"verified and a name", map[string]any{"preferred_username": "anna", "email": "anna@one.example", "email_verified": true}, "", true, false},
+		{"not verified", map[string]any{"email": "anna@one.example", "sub": "7"}, "", false, false},
+		{"another address in the userinfo answer", map[string]any{"email": "anna@one.example", "email_verified": true, "sub": "7"},
+			`{"sub":"7","email":"anna@two.example"}`, false, false},
+		{"the same one in another case", map[string]any{"email": "anna@one.example", "email_verified": true, "sub": "7"},
+			`{"sub":"7","email":"Anna@One.example"}`, true, true},
+	} {
+		result, err := exchangeClaimsWithUserInfo(t, tc.claims, tc.userinfo)
+		if err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		} else if result.EmailVerified != tc.verified || result.NameFromAddress != tc.fromAddr {
+			t.Errorf("%s: verified %v, name from the address %v", tc.name, result.EmailVerified, result.NameFromAddress)
+		}
+	}
+	claims := map[string]interface{}{"email": "anna@one.example", "email_verified": true, "contact": "anna@two.example"}
+	if addressVerified(claims, "anna@two.example") {
+		t.Error("the address of another claim counts as verified")
+	}
+}
+
+// The userinfo answer is used only for the subject of the ID token.
+func TestExchangeCodeComparesTheUserInfoSubject(t *testing.T) {
+	claims := map[string]any{"preferred_username": "anna", "email": "anna@one.example", "email_verified": true, "sub": "7"}
+	other, err := exchangeClaimsWithUserInfo(t, claims, `{"sub":"8","preferred_username":"bert","email":"bert@one.example","email_verified":true}`)
+	if err != nil || other.Username != "anna" || other.Email != "anna@one.example" {
+		t.Errorf("answer about another subject: %+v, %v", other, err)
+	}
+	same, err := exchangeClaimsWithUserInfo(t, claims, `{"sub":"7","email":"anna.berg@one.example","email_verified":true}`)
+	if err != nil || same.Email != "anna.berg@one.example" || !same.EmailVerified {
+		t.Errorf("answer about the same subject: %+v, %v", same, err)
+	}
+}
+
+func TestSameAddress(t *testing.T) {
+	if !SameAddress(" Änne@One.example ", "änne@one.EXAMPLE") {
+		t.Error("case and spaces make another address")
+	}
+	for _, other := range []string{"\u212Aim@one.example", "kim@two.example", ""} {
+		if SameAddress(other, "kim@one.example") {
+			t.Errorf("%q counts as the same address", other)
+		}
+	}
+}

@@ -1566,6 +1566,7 @@
     "oidc_failed": "OIDC-autentisering mislyktes. Vennligst prøv igjen.",
     "oidc_invalid": "Ugyldig OIDC tilbakeringing. Vennligst prøv igjen.",
     "oidc_no_account": "Kontoen din ble ikke funnet og automatisk registrering er deaktivert.",
+    "oidc_address": "En administrator må bekrefte kontoen din før du kan logge på.",
     "or": "eller",
     "passkey_cancelled": "Dialogen for passnøkkelen ble lukket før den var ferdig.",
     "passkey_known": "Denne passnøkkelen er allerede lagt til.",
