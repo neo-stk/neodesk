@@ -187,7 +187,9 @@ const Rollout = v.object({
 			seen_at: v.string()
 		})
 	),
-	releases: v.array(v.string())
+	releases: v.array(v.string()),
+	/** Companions without a group follow Production's release while it is on */
+	require_approval: v.optional(v.boolean(), false)
 });
 export type Rollout = v.InferOutput<typeof Rollout>;
 

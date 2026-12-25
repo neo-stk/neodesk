@@ -3010,6 +3010,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "콘솔은 {hours}시간마다 GitHub에서 서명된 새 릴리스를 찾아 가져옵니다. 그다음 설치된 Companion이 스스로 업데이트합니다.",
+    "auto_hint_approval": "콘솔은 {hours}시간마다 GitHub에서 서명된 새 릴리스를 찾아 가져옵니다. 그룹이 없는 Companion은 승인된 후에만 받습니다.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "마지막 확인",
     "auto_last_import": "마지막 가져오기",

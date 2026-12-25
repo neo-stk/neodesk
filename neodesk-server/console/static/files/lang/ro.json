@@ -3029,6 +3029,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "La fiecare {hours} ore, consola caută pe GitHub o versiune semnată nouă și o importă. Apoi aplicațiile Companion instalate se actualizează singure.",
+    "auto_hint_approval": "La fiecare {hours} ore, consola caută pe GitHub o versiune semnată nouă și o importă. Aplicațiile Companion fără grup o primesc doar după aprobare.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Ultima verificare",
     "auto_last_import": "Ultimul import",

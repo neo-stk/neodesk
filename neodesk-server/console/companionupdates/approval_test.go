@@ -71,6 +71,24 @@ func TestApprovalGatesUngroupedDevices(t *testing.T) {
 		if got := s.Answer(ctx, q); got != nil {
 			t.Fatalf("ungrouped device offered an update with nothing approved: %+v", got)
 		}
+		// The device is known to the server, so the update groups list it
+		if _, err := db.Exec(ctx, "INSERT INTO peer (id, pk) VALUES (?, ?)", q.DeviceID, []byte(devPub)); err != nil {
+			t.Fatal(err)
+		}
+		shown := func(result, tag string) {
+			t.Helper()
+			state, err := s.Rollout(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(state.Devices) != 1 || state.Devices[0].Result != result {
+				t.Fatalf("devices %+v, want one with the result %s", state.Devices, result)
+			}
+			if group := state.Groups[2]; group.Name != "" || group.Tag != tag || group.Results[result] != 1 {
+				t.Fatalf("devices without a group: %+v, want tag %q and one %s", group, tag, result)
+			}
+		}
+		shown("unpinned", "")
 
 		// A newer release is imported, but it is not approved yet: still waits.
 		release(t, s.Releases(), "companion-v"+version, true)
@@ -87,6 +105,7 @@ func TestApprovalGatesUngroupedDevices(t *testing.T) {
 		if got == nil || got.Version != version || got.Digest != digest(manifest) {
 			t.Fatalf("approved update not offered: %+v", got)
 		}
+		shown("pending", "companion-v"+version)
 		state, err := s.Rollout(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -104,6 +123,7 @@ func TestApprovalGatesUngroupedDevices(t *testing.T) {
 		if got == nil || got.Version != version || got.Digest != "" {
 			t.Fatalf("automatic update after approval off: %+v", got)
 		}
+		shown("automatic", "")
 		if state, err := s.Rollout(ctx); err != nil || state.RequireApproval {
 			t.Fatalf("approval still on after toggling off: %+v, %v", state.RequireApproval, err)
 		}

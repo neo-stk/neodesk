@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Hver {hours}. time ser konsollen etter en ny signert utgivelse på GitHub og importerer den. Installerte Companions oppdaterer seg deretter selv.",
+    "auto_hint_approval": "Hver {hours}. time ser konsollen etter en ny signert utgivelse på GitHub og importerer den. Companions uten gruppe får den først etter godkjenning.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Siste sjekk",
     "auto_last_import": "Siste import",

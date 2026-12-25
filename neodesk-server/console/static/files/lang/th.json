@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "ทุก {hours} ชั่วโมง คอนโซลจะค้นหารุ่นใหม่ที่ลงลายเซ็นบน GitHub และนำเข้า จากนั้น Companion ที่ติดตั้งไว้จะอัปเดตตัวเอง",
+    "auto_hint_approval": "ทุก {hours} ชั่วโมง คอนโซลจะค้นหารุ่นใหม่ที่ลงลายเซ็นบน GitHub และนำเข้า Companion ที่ไม่มีกลุ่มจะได้รับหลังจากอนุมัติแล้วเท่านั้น",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "ตรวจสอบล่าสุด",
     "auto_last_import": "นำเข้าล่าสุด",

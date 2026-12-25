@@ -3010,6 +3010,7 @@
     "companion": {
         "auto_check_line": "{date}, {result}",
         "auto_hint": "Every {hours} hours the console looks for a new signed release on GitHub and imports it. Unassigned Companions follow automatic updates.",
+        "auto_hint_approval": "Every {hours} hours the console looks for a new signed release on GitHub and imports it. Unassigned Companions get it only after approval.",
         "auto_import_line": "{version}, {date}",
         "auto_last_check": "Last check",
         "auto_last_import": "Last import",

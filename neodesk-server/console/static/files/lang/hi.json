@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "हर {hours} घंटे में कंसोल GitHub पर नई हस्ताक्षरित रिलीज़ खोजता है और उसे इम्पोर्ट करता है। इसके बाद इंस्टॉल किए गए Companion अपने आप अपडेट हो जाते हैं।",
+    "auto_hint_approval": "हर {hours} घंटे में कंसोल GitHub पर नई हस्ताक्षरित रिलीज़ खोजता है और उसे इम्पोर्ट करता है। बिना समूह वाले Companion को यह स्वीकृति के बाद ही मिलती है।",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "पिछली जाँच",
     "auto_last_import": "पिछला इम्पोर्ट",

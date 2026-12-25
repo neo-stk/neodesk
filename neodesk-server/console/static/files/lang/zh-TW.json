@@ -3010,6 +3010,7 @@
   "companion": {
     "auto_check_line": "{date}，{result}",
     "auto_hint": "主控台每 {hours} 小時會在 GitHub 上尋找新的已簽章發行版並匯入。之後，已安裝的 Companion 會自行更新。",
+    "auto_hint_approval": "主控台每 {hours} 小時會在 GitHub 上尋找新的已簽章發行版並匯入。未分組的 Companion 只有在批准後才會收到。",
     "auto_import_line": "{version}，{date}",
     "auto_last_check": "上次檢查",
     "auto_last_import": "上次匯入",

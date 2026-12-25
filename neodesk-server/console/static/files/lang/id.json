@@ -3016,6 +3016,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Setiap {hours} jam konsol mencari rilis bertanda tangan baru di GitHub dan mengimpornya. Setelah itu Companion yang terpasang memperbarui dirinya sendiri.",
+    "auto_hint_approval": "Setiap {hours} jam konsol mencari rilis bertanda tangan baru di GitHub dan mengimpornya. Companion tanpa grup baru menerimanya setelah disetujui.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Pemeriksaan terakhir",
     "auto_last_import": "Impor terakhir",

@@ -3056,6 +3056,7 @@
   "companion": {
     "auto_check_line": "{date}، {result}",
     "auto_hint": "كل {hours} ساعات تبحث الوحدة على GitHub عن إصدار موقّع جديد وتستورده. بعد ذلك تُحدّث تطبيقات Companion المثبتة نفسها.",
+    "auto_hint_approval": "كل {hours} ساعات تبحث الوحدة على GitHub عن إصدار موقّع جديد وتستورده. لا تحصل عليه تطبيقات Companion التي بلا مجموعة إلا بعد الموافقة.",
     "auto_import_line": "{version}، {date}",
     "auto_last_check": "آخر فحص",
     "auto_last_import": "آخر استيراد",

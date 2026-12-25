@@ -400,7 +400,11 @@ func (s *Service) Rollout(ctx context.Context) (Rollout, error) {
 	groups := map[string]map[string]int{Pilot: {}, Production: {}, "": {}}
 	for i := range out.Devices {
 		d := &out.Devices[i]
-		d.Result = s.result(ctx, current[d.Group], *d)
+		if group := doc.followed(d.Group); group == "" {
+			d.Result = "automatic"
+		} else {
+			d.Result = s.result(ctx, current[group], *d)
+		}
 		groups[d.Group][d.Result]++
 	}
 	tags := map[string]bool{}
@@ -428,7 +432,7 @@ func (s *Service) Rollout(ctx context.Context) (Rollout, error) {
 		return order > 0
 	})
 	for _, group := range []string{Pilot, Production, ""} {
-		pin := current[group]
+		pin := current[doc.followed(group)]
 		rollbackTags := []string{}
 		for _, tag := range out.Releases {
 			if companionreleases.CompareVersions(companionreleases.TagVersion(tag), pin.Version) < 0 {
@@ -583,10 +587,19 @@ func (d RolloutDevice) canRollback() bool {
 
 func (s *Service) recentCutoff() time.Time { return s.opts.Now().Add(-RecentDays * 24 * time.Hour) }
 
+// followed is the group whose pin the devices of group follow: Production
+// for those without a group while approval is on, "" when they update by
+// themselves.
+func (doc rolloutDoc) followed(group string) string {
+	if group == "" && doc.RequireApproval {
+		return Production
+	}
+	return group
+}
+
+// result is how far a device that follows pin is.
 func (s *Service) result(ctx context.Context, pin releasePin, d RolloutDevice) string {
 	switch {
-	case d.Group == "":
-		return "automatic"
 	case !d.SeenAt.After(s.recentCutoff()):
 		return "offline"
 	case pin.Tag == "":
@@ -624,14 +637,9 @@ func (s *Service) rolloutAnswer(ctx context.Context, q Query) (*Update, bool) {
 	if err != nil {
 		return nil, true
 	}
-	group := d.Group
+	group := doc.followed(d.Group)
 	if group == "" {
-		// Without approval an ungrouped device updates itself (automatic);
-		// with it on, it follows the Production pin like a Production device.
-		if !doc.RequireApproval {
-			return nil, false
-		}
-		group = Production
+		return nil, false
 	}
 	pin := doc.Groups[group]
 	if pin.Tag == "" {

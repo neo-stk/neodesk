@@ -3023,6 +3023,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Každých {hours} h konzole hledá na GitHubu nové podepsané vydání a importuje ho. Nainstalované aplikace Companion se pak aktualizují samy.",
+    "auto_hint_approval": "Každých {hours} h konzole hledá na GitHubu nové podepsané vydání a importuje ho. Aplikace Companion bez skupiny ho dostanou až po schválení.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Poslední kontrola",
     "auto_last_import": "Poslední import",

@@ -3036,6 +3036,7 @@
   "companion": {
     "auto_check_line": "{date}, {result}",
     "auto_hint": "Co {hours} godz. konsola sprawdza w GitHub, czy jest nowe podpisane wydanie, i je importuje. Zainstalowane aplikacje Companion same się potem aktualizują.",
+    "auto_hint_approval": "Co {hours} godz. konsola sprawdza w GitHub, czy jest nowe podpisane wydanie, i je importuje. Aplikacje Companion bez grupy otrzymują je dopiero po zatwierdzeniu.",
     "auto_import_line": "{version}, {date}",
     "auto_last_check": "Ostatnie sprawdzenie",
     "auto_last_import": "Ostatni import",
