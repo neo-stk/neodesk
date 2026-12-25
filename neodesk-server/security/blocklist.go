@@ -121,8 +121,10 @@ func (b *Blocklist) LoadFromFile(path string) error {
 			CreatedAt: httpx.TimeOf(time.Now()),
 		}
 
-		if strings.HasPrefix(value, "id:") {
-			entry.Value = strings.TrimSpace(strings.TrimPrefix(value, "id:"))
+		// No IPv6 address starts with "id:"
+		prefix, id, _ := strings.Cut(value, ":")
+		if id = strings.TrimSpace(id); id != "" && strings.EqualFold(strings.TrimSpace(prefix), "id") {
+			entry.Value = id
 			entry.Type = BlockID
 			b.ids[entry.Value] = entry
 		} else if strings.Contains(value, "/") {
@@ -134,6 +136,10 @@ func (b *Blocklist) LoadFromFile(path string) error {
 			entry.Type = BlockNet
 			b.networks = append(b.networks, &networkEntry{net: ipNet, entry: entry})
 		} else {
+			if _, err := netip.ParseAddr(value); err != nil {
+				log.Printf("[blocklist] %q in %s is no IP address, network or id:DEVICE_ID and blocks nothing", value, path)
+				continue
+			}
 			entry.Type = BlockIP
 			b.ips[ipKey(value)] = entry
 		}
