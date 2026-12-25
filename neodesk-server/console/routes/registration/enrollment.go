@@ -56,9 +56,15 @@ func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 	}
 	tags := tagList(field("tags"))
 	text, _ := tags.(string)
-	if user := kit.User(r); text != "" && user != nil && !access.IsAdminRole(user.Role) &&
-		!h.tagsOpen(w, r, h.d.Backend.GetDeviceByID(r.Context(), deviceID, true), text) {
-		return
+	if user := kit.User(r); text != "" && user != nil && !access.IsAdminRole(user.Role) {
+		device, err := h.d.Backend.FindDevice(r.Context(), deviceID)
+		if err != nil {
+			h.serverError(w, r, "Approve enrollment error:", err)
+			return
+		}
+		if !h.tagsOpen(w, r, device, text) {
+			return
+		}
 	}
 	// The fingerprint of its background service's key, approved with it
 	serviceKey, _ := field("service_key").(string)

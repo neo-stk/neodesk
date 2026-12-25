@@ -424,6 +424,28 @@ func TestApprovalKeepsToTheApproversFolders(t *testing.T) {
 	})
 }
 
+// An approval with tags reads the device the server has for the computer
+// first, and answers 500 when it can't.
+func TestApprovalWithTagsReadsTheDevice(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		reads := 0
+		api := routetest.NewAPI().On("POST /api/enrollment/approve/DEV-R", http.StatusOK, `{"success":true,"device_id":"DEV-R"}`)
+		api.Fallback = func(c routetest.Call) routetest.Reply {
+			if c.Method == http.MethodGet && c.Target == "/api/peers/DEV-R" {
+				if reads++; reads == 1 {
+					return routetest.Reply{Status: http.StatusOK, Body: `{"id":"DEV-R","tags":["a"]}`}
+				}
+			}
+			return routetest.Reply{Status: http.StatusInternalServerError, Body: `{"error":"unavailable"}`}
+		}
+		w := routetest.New(t, routetest.Options{DB: db, API: api, Roles: routetest.Overrides{"operator": {"enrollment.approve": true}}})
+		got := w.As("operator").Do(http.MethodPost, "/api/enrollment/approve/DEV-R", `{"tags":["x"]}`)
+		if got.Status != http.StatusInternalServerError || strings.Contains(strings.Join(api.Calls(), "\n"), "POST /api/enrollment/approve/DEV-R") {
+			t.Errorf("approval without a readable device: %d %s, want 500 and no approval", got.Status, got.Body)
+		}
+	})
+}
+
 // The command line sends the tags of an approval as a list
 // (neodesk enrollment approve --tags a,b) up to version 3.7: the
 // enrollment approval passes it on as the text of tags the API server
