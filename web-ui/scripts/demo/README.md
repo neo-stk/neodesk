@@ -26,7 +26,7 @@ How it works:
 
 ## Build
 
-From the repository root, in the dev image:
+From the repository root, with `web-ui`'s dependencies installed:
 
 ```sh
 cd web-ui
@@ -34,31 +34,52 @@ ND_DEMO=1 npm run build
 node scripts/demo/build.ts demo/snapshot.json.gz build
 ```
 
-`build/` is then the whole site. Check it with nginx and `check.ts`,
-which opens every page, tab and first row and lists missing answers,
-unexpected answers, page errors and any request that left the page:
+`build/` is then the whole site, and shows the version of the tree it was
+built from (`VERSION`). Check it with nginx and `check.ts`, which opens
+every page, tab and first row and lists missing answers, unexpected answers,
+page errors and any request that left the page:
 
 ```sh
-docker run -d --name nd-demo-web --network bdgo -v "$PWD/build:/usr/share/nginx/html:ro" \
+docker network create nd-demo
+docker run -d --name nd-demo-web --network nd-demo -v "$PWD/build:/usr/share/nginx/html:ro" \
   -v "$PWD/scripts/demo/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
-docker run --rm --network bdgo -v "$PWD:/work" -v bdgo-webui-nm:/work/node_modules -w /work \
+docker run --rm --network nd-demo -v "$PWD:/work" -w /work \
   -e ND_URL=http://nd-demo-web mcr.microsoft.com/playwright:v1.64.1-noble node scripts/demo/check.ts
 ```
 
 ## Record again
 
-When pages or API answers change, record a new snapshot from a test
-instance with the demo seed (lead/go/tools/stack.sh), renamed to Fernhill
-IT (lead/docs-pass/rename.py), with a normal build of this tree:
+When pages or API answers change, record a new snapshot. It needs a build
+of this tree in `web-ui/build` (for its list of pages), and in `<bin dir>`
+the `neodesk-server` and `devseed` of this tree, the server with its web
+app embedded. CI's artifact `test-server` has both. From the repository
+root:
 
 ```sh
-stack.sh up demosnap ND_DEV_MOCK_REMOTE=1
-docker run --rm --network bdgo -v "$PWD:/work" -v bdgo-webui-nm:/work/node_modules \
-  -v bdgo-demosnap-secrets:/stack/secrets:ro -e ND_URL=http://bdgo-demosnap:5000 -w /work \
+export RUNNER_TEMP=/tmp/nd-demo GITHUB_WORKSPACE=$PWD
+ND_DEV_MOCK_REMOTE=1 STACK_RELEASES=github SESSION_MAX_PER_USER= \
+  .github/test-stack/up.sh start demosnap <bin dir>
+until docker exec ndgo-demosnap test -f /stack/ready; do sleep 2; done
+docker exec ndgo-demosnap node /repo/web-ui/scripts/demo/fill.ts
+sudo chmod -R a+rX $RUNNER_TEMP/ndgo-demosnap/secrets
+cd web-ui
+docker run --rm --network ndgo --shm-size 1g -v "$PWD:/work" -w /work \
+  -v $RUNNER_TEMP/ndgo-demosnap/secrets:/stack/secrets:ro -e ND_URL=http://ndgo-demosnap:5000 \
   mcr.microsoft.com/playwright:v1.64.1-noble node scripts/demo/crawl.ts demo/snapshot.json.gz
+docker rm -f ndgo-demosnap
 ```
+
+`fill.ts` renames the seed to Fernhill IT and adds what only the demo
+shows, such as an update that waits for approval or a Mac whose app was
+deleted. New sample data for the demo goes there, not into
+`cmd/devseed`: the goldens and browser tests use that seed.
+`STACK_RELEASES=github` shows the published NeoDesk releases.
 
 The crawl blocks every write, signs in as the admin, opens every page,
 tab, row and link, then asks every GET path the source names with the IDs
-the lists hold, and the bootstrap in every language. It takes about 25
-minutes.
+the lists hold, and the bootstrap in every language. `ND_PAGES` browser
+pages (6) share the work, which takes a few minutes. Facts about the
+machine it ran on are replaced by those of an invented server.
+
+Before committing the snapshot, search it for names, addresses and IDs that
+aren't invented.

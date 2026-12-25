@@ -7,6 +7,7 @@
  * the browser (src/lib/demo), so demo.neode.sk needs no server.
  *
  * Writes are blocked while it crawls, so the instance keeps its data.
+ * ND_PAGES browser pages (6 by default) share the work.
  *
  *   ND_URL=http://bdgo-demo:5000 ND_PASSWORD_FILE=/stack/secrets/admin_password \
  *     node scripts/demo/crawl.ts demo/snapshot.json.gz
@@ -14,7 +15,7 @@
  * Runs in the Playwright image (mcr.microsoft.com/playwright) with the
  * web-ui's node_modules; see scripts/demo/README.md.
  */
-import { chromium, type Response } from '@playwright/test';
+import { chromium, type Page, type Response } from '@playwright/test';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 
@@ -79,20 +80,25 @@ await ctx.route('**/*', (route) => {
 		return route.continue();
 	return route.fulfill({ status: 409, contentType: 'application/json', body: '{"error":"crawl"}' });
 });
-const page = await ctx.newPage();
-page.on('response', (r) => void record(r));
-page.on('dialog', (d) => void d.dismiss());
+async function newPage(): Promise<Page> {
+	const page = await ctx.newPage();
+	page.on('response', (r) => void record(r));
+	page.on('dialog', (d) => void d.dismiss());
+	return page;
+}
 
-async function signIn() {
+async function signIn(page: Page) {
 	await page.goto('/login?autoLaunch=0');
 	await page.fill('#username', USER);
 	await page.fill('#password', PASSWORD);
 	await page.press('#password', 'Enter');
 	await page.waitForURL((u) => !/\/login$/.test(u.pathname), { timeout: 20_000 });
 }
-await signIn();
+const pagesOpen = [await newPage()];
+await signIn(pagesOpen[0] as Page);
+while (pagesOpen.length < Number(process.env.ND_PAGES ?? 6)) pagesOpen.push(await newPage());
 
-const settle = async () => {
+const settle = async (page: Page) => {
 	await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => null);
 	await page.waitForTimeout(300);
 };
@@ -120,54 +126,72 @@ for (const id of ['900100001', '900100002', '900100003', '900100004', '900100005
 	add(`/remote/session/${id}`);
 }
 
-async function clickAll(selector: string, limit: number, after?: () => Promise<void>): Promise<void> {
+async function clickAll(
+	page: Page,
+	selector: string,
+	limit: number,
+	after?: () => Promise<void>
+): Promise<void> {
 	const n = Math.min(await page.locator(selector).count(), limit);
 	for (let i = 0; i < n; i++) {
 		const el = page.locator(selector).nth(i);
 		if (!(await el.isVisible().catch(() => false))) continue;
 		await el.click({ timeout: 2000 }).catch(() => null);
-		await settle();
+		await settle(page);
 		if (after) await after();
 	}
 }
 
 let pages = 0;
-async function crawlQueue(): Promise<void> {
-	while (queue.length && pages < 400) {
-		const path = queue.shift() ?? '/';
-		visited.add(path);
-		pages++;
-		console.log(`[${pages}] ${path} (${queue.length} queued, ${Object.keys(answers).length} answers)`);
-		await page.goto(path).catch(() => null);
-		await settle();
-		if (/\/login$/.test(new URL(page.url()).pathname)) {
-			console.log('  signed out, signing in again');
-			await signIn();
-			await page.goto(path).catch(() => null);
-			await settle();
-		}
-		for (const a of await page
-			.locator('a[href]')
-			.evaluateAll((els) => els.map((e) => e.getAttribute('href')))) {
-			if (a) add(a);
-		}
-		if (/^\/remote\//.test(path)) {
-			await page.waitForTimeout(3000);
-			continue;
-		}
-		// Tabs (settings sections, device tabs) and the rows that open a panel
-		await clickAll('main [role="tab"]', 30, async () => {
-			for (const a of await page
-				.locator('a[href]')
-				.evaluateAll((els) => els.map((e) => e.getAttribute('href')))) {
-				if (a) add(a);
-			}
-		});
-		await clickAll('main table tbody tr', 6, async () => {
-			await clickAll('[role="dialog"] [role="tab"], aside [role="tab"]', 15);
-			await page.keyboard.press('Escape').catch(() => null);
-		});
+async function addLinks(page: Page): Promise<void> {
+	for (const a of await page
+		.locator('a[href]')
+		.evaluateAll((els) => els.map((e) => e.getAttribute('href')))) {
+		if (a) add(a);
 	}
+}
+
+async function crawlPath(page: Page, path: string): Promise<void> {
+	await page.goto(path).catch(() => null);
+	await settle(page);
+	if (/\/login$/.test(new URL(page.url()).pathname)) {
+		console.log('  signed out, signing in again');
+		await signIn(page);
+		await page.goto(path).catch(() => null);
+		await settle(page);
+	}
+	await addLinks(page);
+	if (/^\/remote\//.test(path)) {
+		await page.waitForTimeout(3000);
+		return;
+	}
+	// Tabs (settings sections, device tabs) and the rows that open a panel
+	await clickAll(page, 'main [role="tab"]', 30, () => addLinks(page));
+	await clickAll(page, 'main table tbody tr', 6, async () => {
+		await clickAll(page, '[role="dialog"] [role="tab"], aside [role="tab"]', 15);
+		await page.keyboard.press('Escape').catch(() => null);
+	});
+}
+
+async function crawlQueue(): Promise<void> {
+	let busy = 0;
+	await Promise.all(
+		pagesOpen.map(async (page) => {
+			while (pages < 400 && (queue.length || busy)) {
+				const path = queue.shift();
+				if (path === undefined) {
+					// Another page may still find links
+					await new Promise((r) => setTimeout(r, 200));
+					continue;
+				}
+				visited.add(path);
+				pages++;
+				console.log(`[${pages}] ${path} (${queue.length} queued, ${Object.keys(answers).length} answers)`);
+				busy++;
+				await crawlPath(page, path).finally(() => busy--);
+			}
+		})
+	);
 }
 if (!PROBE_ONLY) await crawlQueue();
 
@@ -198,9 +222,8 @@ const walk = (dir: string): void => {
 };
 walk('src');
 
-/** IDs found in the list answer of `listPath` (objects with an id, a device id, a code or a name) */
-function idsOf(listPath: string): string[] {
-	const out = new Set<string>();
+/** IDs in a list answer (objects with an id, a device id, a code or a name) */
+function idsIn(body: unknown, out = new Set<string>()): string[] {
 	const visit = (v: unknown, depth: number): void => {
 		if (depth > 4 || out.size >= 30 || v == null) return;
 		if (Array.isArray(v)) return v.forEach((x) => visit(x, depth + 1));
@@ -215,8 +238,15 @@ function idsOf(listPath: string): string[] {
 		}
 		for (const x of Object.values(o)) if (x && typeof x === 'object') visit(x, depth + 1);
 	};
+	visit(body, 0);
+	return [...out];
+}
+
+/** The IDs in the recorded answers of `listPath` */
+function idsOf(listPath: string): string[] {
+	const out = new Set<string>();
 	for (const [key, a] of Object.entries(answers)) {
-		if (key.split('?')[0] === listPath && a.status < 400) visit(a.body, 0);
+		if (key.split('?')[0] === listPath && a.status < 400) idsIn(a.body, out);
 	}
 	return [...out];
 }
@@ -228,6 +258,8 @@ const bootAnswer = answers['/api/console/bootstrap']?.body as
 const langCodes = (bootAnswer?.lang?.available ?? []).map((l) => l.code);
 const probes = new Set<string>();
 for (const p of srcPaths) {
+	// A full backup: the instance's database and keys
+	if (p === '/api/settings/backup') continue;
 	// A GET that ends the session or starts something
 	if (/speed-test|logout|sign-?out|\/(revoke|restart|execute|deploy|sync|test)$/.test(p)) continue;
 	if (!p.includes('{}')) {
@@ -257,12 +289,12 @@ const boot = answers['/api/console/bootstrap']?.body as
 for (const l of boot?.lang?.available ?? []) probes.add(`/api/console/strings/${l.code}`);
 console.log(`probing ${probes.size} paths`);
 let found = 0;
-for (const path of probes) {
-	if (answers[path]) continue;
+async function probe(path: string): Promise<void> {
+	if (answers[path]) return;
 	const r = await ctx.request
 		.get(path, { headers: { Accept: 'application/json' }, maxRedirects: 0 })
 		.catch(() => null);
-	if (!r || r.status() >= 300) continue;
+	if (!r || r.status() >= 300) return;
 	const type = (r.headers()['content-type'] ?? '').split(';')[0] ?? '';
 	const buf = await r.body();
 	try {
@@ -273,6 +305,18 @@ for (const path of probes) {
 	} catch {
 		/* not JSON after all */
 	}
+}
+const left = [...probes];
+await Promise.all(
+	pagesOpen.map(async () => {
+		for (let path = left.shift(); path !== undefined; path = left.shift()) await probe(path);
+	})
+);
+// A webhook's delivery log and its events, which open from a menu
+for (const id of idsOf('/api/integrations/targets')) {
+	const log = `/api/integrations/targets/${id}/deliveries?limit=50`;
+	await probe(log);
+	for (const d of idsIn(answers[log]?.body)) await probe(`/api/integrations/deliveries/${d}`);
 }
 console.log(`probe added ${found} answers`);
 
@@ -286,6 +330,63 @@ for (const l of boot?.lang?.available ?? []) {
 	if (r.ok()) keep(`${BASE}/api/console/bootstrap?lang=${l.code}`, 200, 'application/json', await r.json());
 }
 await ctx.request.post(`/api/i18n/set/${boot?.lang?.code ?? 'en'}`, { headers: csrf, data: {} });
+
+/* ── The machine it ran on: an invented server instead ── */
+const GB = 1024 ** 3;
+const DISK = { total_bytes: 200 * GB, used_bytes: 61 * GB, free_bytes: 139 * GB };
+function inventServer(): void {
+	const snapshot = (
+		answers['/api/server-management/resources']?.body as { snapshot?: Record<string, unknown> }
+	)?.snapshot;
+	const info = answers['/api/system/info']?.body as Record<string, unknown> | undefined;
+	if (!snapshot || !info)
+		throw new Error('the answers about the server are missing; look for their new path');
+	Object.assign(snapshot, {
+		cpu_percent: 7,
+		mem: { total_bytes: 16 * GB, free_bytes: 11 * GB, used_bytes: 5 * GB, used_percent: 31.3 },
+		swap: { total_bytes: 4 * GB, used_bytes: 0, free_bytes: 4 * GB },
+		load: [0.31, 0.27, 0.22],
+		uptime_seconds: 1_900_800,
+		cpu_count: 4,
+		cpu_model: 'Virtual CPU',
+		release: '6.8.0-generic',
+		disks: [
+			{
+				mount: '/',
+				fstype: 'ext4',
+				size_bytes: DISK.total_bytes,
+				used_bytes: DISK.used_bytes,
+				avail_bytes: DISK.free_bytes
+			}
+		],
+		history: [{ at: snapshot.at, cpu_percent: 7, mem_percent: 31.3 }]
+	});
+	for (const n of (snapshot.network ?? []) as Record<string, unknown>[]) n.mac = '02:00:00:00:00:10';
+	info.disks = [{ mount: '/', ...DISK }];
+}
+inventServer();
+
+/**
+ * The server counts the installed Companions from their heartbeats, which
+ * nobody sends here: count those of the update groups (fill.ts). The older
+ * of the two releases was imported last; the newer one is the news.
+ */
+function countCompanions(): void {
+	const auto = answers['/api/companion-releases/auto-import']?.body as Record<string, unknown> | undefined;
+	const rollout = answers['/api/companion-releases/rollout']?.body as
+		{ devices?: { kind: string; version: string }[] } | undefined;
+	if (!auto || !rollout?.devices?.length)
+		throw new Error('no Companions in the recording; run fill.ts first');
+	const counts = new Map<string, { kind: string; version: string; count: number }>();
+	for (const { kind, version } of rollout.devices) {
+		const seen = counts.get(kind + version) ?? { kind, version, count: 0 };
+		seen.count++;
+		counts.set(kind + version, seen);
+	}
+	auto.versions = [...counts.values()].sort((a, b) => b.version.localeCompare(a.version));
+	auto.last_import = auto.offered;
+}
+countCompanions();
 
 await browser.close();
 fs.mkdirSync(OUT.replace(/\/[^/]+$/, ''), { recursive: true });

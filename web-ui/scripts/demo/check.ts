@@ -11,7 +11,7 @@
  *
  *   ND_URL=http://nd-demo-web node scripts/demo/check.ts
  */
-import { chromium } from '@playwright/test';
+import { chromium, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { DEMO_HOST, testTraces } from './hosts.ts';
 
@@ -29,9 +29,9 @@ const orgIds = Object.keys(DATA.answers)
 
 const problems = new Map<string, string>();
 let where = '';
-const note = (text: string) => {
+const note = (text: string, at = where) => {
 	const key = text.slice(0, 300);
-	if (!problems.has(key)) problems.set(key, where);
+	if (!problems.has(key)) problems.set(key, at);
 };
 
 // The demo shows its own server, never the test instance it was recorded from
@@ -54,39 +54,53 @@ for (const t of new Set(testTraces(fs.readFileSync('build/console-boot.js', 'utf
 	note(`real server in the recording: ${t}`);
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 1440, height: 900 } });
-const page = await ctx.newPage();
-page.on('console', (m) => {
-	if (m.type() === 'error' || m.type() === 'warning') note(`${m.type()}: ${m.text()}`);
-});
-page.on('pageerror', (e) => note(`pageerror: ${e.message}`));
-page.on('request', (r) => {
-	const u = new URL(r.url());
-	if (u.origin !== new URL(BASE).origin) note(`left the page: ${r.method()} ${r.url()}`);
-	else if (r.method() !== 'GET') note(`sent: ${r.method()} ${u.pathname}`);
-	else if (u.pathname.startsWith('/api/') && r.resourceType() !== 'image')
-		note(`reached the host: GET ${u.pathname}`);
-});
-page.on('response', (r) => {
-	if (r.status() >= 400) note(`http ${r.status()}: ${new URL(r.url()).pathname}`);
-});
-page.on('dialog', (d) => void d.accept());
-
-const settle = async () => {
+const settle = async (page: Page) => {
 	await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => null);
 	await page.waitForTimeout(400);
 };
 
-where = '/login';
-await page.goto('/login');
-await settle();
-if (SHOTS) await page.screenshot({ path: `${SHOTS}/login.png` });
-await page
+/**
+ * A browser page that notes what goes wrong on it, and where it is. Each has
+ * a context of its own: pages that share one fail to cache the demo's data
+ * when they load it at the same moment.
+ */
+async function newPage(signedIn?: Awaited<ReturnType<BrowserContext['storageState']>>) {
+	const ctx = await browser.newContext({
+		baseURL: BASE,
+		viewport: { width: 1440, height: 900 },
+		storageState: signedIn
+	});
+	const page = await ctx.newPage();
+	const on = { page, where: '/login' };
+	const add = (text: string) => note(text, on.where);
+	page.on('console', (m) => {
+		if (m.type() === 'error' || m.type() === 'warning') add(`${m.type()}: ${m.text()}`);
+	});
+	page.on('pageerror', (e) => add(`pageerror: ${e.message}`));
+	page.on('request', (r) => {
+		const u = new URL(r.url());
+		if (u.origin !== new URL(BASE).origin) add(`left the page: ${r.method()} ${r.url()}`);
+		else if (r.method() !== 'GET') add(`sent: ${r.method()} ${u.pathname}`);
+		else if (u.pathname.startsWith('/api/') && r.resourceType() !== 'image')
+			add(`reached the host: GET ${u.pathname}`);
+	});
+	page.on('response', (r) => {
+		if (r.status() >= 400) add(`http ${r.status()}: ${new URL(r.url()).pathname}`);
+	});
+	page.on('dialog', (d) => void d.accept());
+	return on;
+}
+
+const first = await newPage();
+await first.page.goto('/login');
+await settle(first.page);
+if (SHOTS) await first.page.screenshot({ path: `${SHOTS}/login.png` });
+await first.page
 	.getByRole('button', { name: /sign in/i })
 	.first()
 	.click();
-await page.waitForURL((u) => !/\/login$/.test(u.pathname), { timeout: 15_000 });
-await settle();
+await first.page.waitForURL((u) => !/\/login$/.test(u.pathname), { timeout: 15_000 });
+await settle(first.page);
 
 const paths = ROUTES.filter((r) => !/\[|\(public\)|\(remote\)/.test(r.id)).map(
 	(r) => r.id.replace(/\/\([^)]+\)/g, '') || '/'
@@ -95,28 +109,40 @@ paths.push('/remote/900100001', '/remote/session/900100002', '/users/2');
 
 for (const id of orgIds) paths.push(`/organizations/${id}`);
 
-for (const path of paths) {
-	where = path;
-	await page.goto(path).catch((e) => note(`goto failed: ${e.message}`));
-	await settle();
-	if (/\/login$/.test(new URL(page.url()).pathname)) note('signed out');
+async function checkPath(on: { page: Page; where: string }, path: string): Promise<void> {
+	const { page } = on;
+	on.where = path;
+	await page.goto(path).catch((e) => note(`goto failed: ${e.message}`, path));
+	await settle(page);
+	if (/\/login$/.test(new URL(page.url()).pathname)) note('signed out', path);
 	if (SHOTS) await page.screenshot({ path: `${SHOTS}/${path.replace(/\W+/g, '_') || 'home'}.png` });
 	const tabs = Math.min(await page.locator('main [role="tab"]').count(), 25);
 	for (let i = 0; i < tabs; i++) {
 		const tab = page.locator('main [role="tab"]').nth(i);
 		if (!(await tab.isVisible().catch(() => false))) continue;
-		where = `${path} tab ${(await tab.textContent())?.trim()}`;
+		on.where = `${path} tab ${(await tab.textContent())?.trim()}`;
 		await tab.click({ timeout: 2000 }).catch(() => null);
-		await settle();
+		await settle(page);
 	}
-	where = `${path} first row`;
+	on.where = `${path} first row`;
 	const row = page.locator('main table tbody tr').first();
 	if (await row.isVisible().catch(() => false)) {
 		await row.click({ timeout: 2000 }).catch(() => null);
-		await settle();
+		await settle(page);
 		await page.keyboard.press('Escape');
 	}
 }
+
+// ND_PAGES browser pages share the paths
+const open = [first];
+const signedIn = await first.page.context().storageState();
+while (open.length < Number(process.env.ND_PAGES ?? 6)) open.push(await newPage(signedIn));
+console.log(`checking ${paths.length} pages`);
+await Promise.all(
+	open.map(async (on) => {
+		for (let path = paths.shift(); path !== undefined; path = paths.shift()) await checkPath(on, path);
+	})
+);
 
 await browser.close();
 for (const [p, at] of problems) console.log(`${at}\n    ${p}`);
