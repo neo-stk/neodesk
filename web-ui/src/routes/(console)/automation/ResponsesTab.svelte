@@ -49,6 +49,9 @@
 	let wholeServer = $state(false);
 	let outcome = $state('');
 	let saving = $state(false);
+	// What the two switches show; the stored state again when a save fails
+	let isolateOn = $state(false);
+	let banOn = $state(false);
 	let perHour = $state<number | null>(null);
 	let perSource = $state<number | null>(null);
 	let actionsPerHour = $state<number | null>(null);
@@ -62,6 +65,12 @@
 		actionsPerHour = f.actions_per_hour_count;
 		actionsPerSource = f.actions_per_source_hour_count;
 		banMinutes = f.ban_minutes;
+		showStored();
+	}
+
+	function showStored() {
+		isolateOn = fence?.auto_isolate ?? false;
+		banOn = fence?.ban_failed_signins ?? false;
 	}
 
 	async function load() {
@@ -88,14 +97,15 @@
 			takeFence(await setResponseFence(body));
 			toast.success(t('auto_response.saved'));
 		} catch (err) {
+			showStored();
 			toast.error(`${t('auto_response.save_failed')} ${message(err)}`.trim());
 		} finally {
 			saving = false;
 		}
 	}
 
-	async function toggleIsolation(box: HTMLInputElement) {
-		if (!box.checked || !fence) return save({ auto_isolate: false });
+	async function toggleIsolation() {
+		if (!isolateOn || !fence) return save({ auto_isolate: false });
 		// The caps that hold are the stored ones, not what the fields hold unsaved
 		const ok = await confirm({
 			title: t('auto_response.confirm_title'),
@@ -107,11 +117,11 @@
 			danger: true
 		});
 		if (ok) await save({ auto_isolate: true, confirm: true });
-		else box.checked = false;
+		else showStored();
 	}
 
-	async function toggleBan(box: HTMLInputElement) {
-		if (!box.checked || !fence) return save({ ban_failed_signins: false });
+	async function toggleBan() {
+		if (!banOn || !fence) return save({ ban_failed_signins: false });
 		const ok = await confirm({
 			title: t('auto_response.ban_confirm_title'),
 			message: t('auto_response.ban_confirm_message', { minutes: formatNumber(fence.ban_minutes) }),
@@ -119,7 +129,7 @@
 			danger: true
 		});
 		if (ok) await save({ ban_failed_signins: true, confirm: true });
-		else box.checked = false;
+		else showStored();
 	}
 
 	const capPairInvalid = (all: number | null, own: number | null) =>
@@ -176,9 +186,9 @@
 			<Switch
 				label={t('auto_response.auto_isolate')}
 				hint={t('auto_response.auto_isolate_hint')}
-				checked={fence.auto_isolate}
+				bind:checked={isolateOn}
 				disabled={!canEdit || saving || (!fence.auto_isolate && !canIsolate)}
-				onchange={(e) => void toggleIsolation(e.currentTarget)}
+				onchange={() => void toggleIsolation()}
 			/>
 			{#if needsIsolate}<p class="hint">{needsIsolate}</p>{/if}
 			<div class="row">
@@ -269,9 +279,9 @@
 			<Switch
 				label={t('auto_response.ban_on')}
 				hint={t('auto_response.ban_hint')}
-				checked={fence.ban_failed_signins}
+				bind:checked={banOn}
 				disabled={!canEdit || saving || (!fence.ban_failed_signins && (!canIsolate || !fence.ban_file_mode))}
-				onchange={(e) => void toggleBan(e.currentTarget)}
+				onchange={() => void toggleBan()}
 			/>
 			{#if !fence.ban_file_mode}<p class="hint">
 					{t('auto_response.ban_needs_file_mode', {
