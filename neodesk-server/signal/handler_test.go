@@ -2949,3 +2949,51 @@ func TestResolveRegistrationPeerIDAfterTheCompanionMoved(t *testing.T) {
 		t.Errorf("another key took an ID the panel renamed: (%q, %v)", effective, ok)
 	}
 }
+
+// A device whose administrator has isolated it may not rename itself: the
+// response state is bound to its id, so a client-driven ID change is refused
+// while a block or an isolation is in force. An administrator's rename in the
+// console changes the id directly and is not this path.
+func TestProcessIDChangeRefusedWhileResponded(t *testing.T) {
+	for _, in := range []struct {
+		name string
+		st   db.ResponseState
+	}{
+		{"isolated", db.ResponseState{Isolated: true, Revision: 1}},
+		{"blocked", db.ResponseState{Blocked: true, Revision: 1}},
+	} {
+		t.Run(in.name, func(t *testing.T) {
+			srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
+			uuid := "aabbccddeeff00112233445566778899"
+			if err := database.UpsertPeer(&db.Peer{ID: "MACPRO1", Status: "ONLINE",
+				PK: bytes.Repeat([]byte{0x42}, 32), UUID: uuid}); err != nil {
+				t.Fatal(err)
+			}
+			st := in.st
+			st.DeviceID = "MACPRO1"
+			if err := database.Response().SaveResponseState(&st, 0); err != nil {
+				t.Fatal(err)
+			}
+			msg := &pb.RegisterPk{Id: "MACPRO", OldId: "MACPRO1", Uuid: []byte(uuid)}
+			if got := registerPkResult(srv.processIDChange(msg, "")); got != pb.RegisterPkResponse_NOT_SUPPORT {
+				t.Fatalf("ID change while %s = %v, want NOT_SUPPORT", in.name, got)
+			}
+			if peer, err := database.GetPeer("MACPRO1"); err != nil || peer == nil {
+				t.Fatalf("the device kept its id: %v %+v", err, peer)
+			}
+			if moved, _ := database.GetPeer("MACPRO"); moved != nil {
+				t.Fatalf("the device renamed itself while responded: %+v", moved)
+			}
+
+			// Once released, the same change goes through (an admin's console
+			// rename never reaches this path at all)
+			cleared := db.ResponseState{DeviceID: "MACPRO1", Revision: 2}
+			if err := database.Response().SaveResponseState(&cleared, 1); err != nil {
+				t.Fatal(err)
+			}
+			if got := registerPkResult(srv.processIDChange(msg, "")); got != pb.RegisterPkResponse_OK {
+				t.Fatalf("ID change after release = %v, want OK", got)
+			}
+		})
+	}
+}

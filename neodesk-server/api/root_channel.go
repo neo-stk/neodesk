@@ -134,7 +134,17 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		refuse(errRootChannelPayload)
 		return
 	}
-	if !s.allowClientAPIDevice(w, "root|"+deviceID, clientIP, "heartbeat") {
+	// The approved service spends a budget of its own, which no other key can
+	// reach; every other request (an unknown key, one that waits, a wrong
+	// proof) spends the smaller budget of its device and address, so a flood
+	// of self-signed envelopes for a known id never takes the service's share.
+	// The per-address ceiling already bounded the crypto before the envelope
+	// was opened.
+	if s.isApprovedServiceKey(deviceID, serviceKey) {
+		if !s.allowClientAPIDevice(w, "root-service|"+deviceID, clientIP, "heartbeat") {
+			return
+		}
+	} else if !s.allowRootUnauth(w, deviceID, clientIP) {
 		return
 	}
 	if banned() {

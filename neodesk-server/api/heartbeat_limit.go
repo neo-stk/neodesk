@@ -27,6 +27,14 @@ import (
 const (
 	heartbeatsPerDevice  = 40
 	heartbeatsPerAddress = 6000
+	// rootRequestsUnauth is how many root-channel requests not signed by the
+	// approved service's key one device and address may send a minute. The
+	// approved service spends a budget of its own (allowClientAPIDevice with
+	// a "root-service|" key), which these never touch, so a flood of
+	// self-signed envelopes for a known id can't take the service's share.
+	// The per-address ceiling (heartbeatsPerAddress) already bounds the
+	// crypto in front of the signature check.
+	rootRequestsUnauth = 12
 )
 
 // heartbeatDropLogGap is how often a drop is logged per address and limit.
@@ -54,6 +62,17 @@ func (s *Server) allowClientAPIDevice(w http.ResponseWriter, key, ip, route stri
 		return true
 	}
 	s.dropClientAPICall(w, "device", ip, route, wait)
+	return false
+}
+
+// allowRootUnauth counts a root-channel request that is not the approved
+// service's against the smaller budget of its device and address.
+func (s *Server) allowRootUnauth(w http.ResponseWriter, deviceID, ip string) bool {
+	ok, wait := s.rootUnauthLimiter.Allow(deviceID+"|"+ratelimit.AddressKey(ip), time.Now())
+	if ok {
+		return true
+	}
+	s.dropClientAPICall(w, "device", ip, "heartbeat", wait)
 	return false
 }
 
