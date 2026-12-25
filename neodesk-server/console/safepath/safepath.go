@@ -63,6 +63,15 @@ func comparable(value string) string {
 	var missing []string
 	existing := normalized
 	for !exists(existing) {
+		if isLink(existing) {
+			// A link whose target is missing: the path is where a file
+			// written through it would end up
+			if target, ok := follow(existing); ok {
+				normalized = filepath.Join(append([]string{target}, missing...)...)
+				existing = ""
+				break
+			}
+		}
 		parent := filepath.Dir(existing)
 		if parent == existing {
 			break
@@ -70,7 +79,7 @@ func comparable(value string) string {
 		missing = append([]string{filepath.Base(existing)}, missing...)
 		existing = parent
 	}
-	if exists(existing) {
+	if existing != "" && exists(existing) {
 		if real, err := filepath.EvalSymlinks(existing); err == nil {
 			normalized = filepath.Join(append([]string{real}, missing...)...)
 		}
@@ -79,6 +88,57 @@ func comparable(value string) string {
 		normalized = strings.ToLower(strings.TrimPrefix(normalized, `\\?\`))
 	}
 	return normalized
+}
+
+func isLink(p string) bool {
+	info, err := os.Lstat(p)
+	return err == nil && info.Mode()&os.ModeSymlink != 0
+}
+
+// maxLinks is more links than any system follows in one path.
+const maxLinks = 255
+
+// follow returns the absolute path p with every link in it replaced by its
+// target, one part after another as the system does it, also where the
+// target is missing. It answers false for links that lead back to
+// themselves: the system opens nothing there.
+func follow(p string) (string, bool) {
+	split := func(p string) (string, []string) {
+		root := filepath.VolumeName(p) + string(filepath.Separator)
+		return root, strings.Split(filepath.ToSlash(p[len(filepath.VolumeName(p)):]), "/")
+	}
+	at, rest := split(p)
+	for links := 0; len(rest) > 0; {
+		part := rest[0]
+		rest = rest[1:]
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			at = filepath.Dir(at)
+			continue
+		}
+		next := filepath.Join(at, part)
+		if !isLink(next) {
+			at = next
+			continue
+		}
+		if links++; links > maxLinks {
+			return "", false
+		}
+		target, err := os.Readlink(next)
+		if err != nil {
+			return "", false
+		}
+		if filepath.IsAbs(target) {
+			var parts []string
+			at, parts = split(target)
+			rest = append(parts, rest...)
+		} else {
+			rest = append(strings.Split(filepath.ToSlash(target), "/"), rest...)
+		}
+	}
+	return at, true
 }
 
 // IsInsideRoot reports whether path is root or lies below it, after

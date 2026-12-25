@@ -240,6 +240,11 @@ func TestAnswersMatchNode(t *testing.T) {
 // bug fix changed it on purpose, and names the bug ("" for an answer no
 // fix changed). failing holds the targets of failingTargets.
 func intended(base string, c *goldenCase, failing map[string]bool) string {
+	// The error for a file isn't cached the way the file is. It counts to
+	// S17 where that changes the message too
+	if c.Status >= http.StatusBadRequest && strings.HasPrefix(c.Answer["cache-control"], "public") {
+		c.Answer["cache-control"] = "no-store"
+	}
 	// S15: a file of the build replaces the Cache-Control the steps before
 	// set (the recording's preset) with its own hour
 	if preset := c.Headers["X-Test-Preset"]; preset != "" && c.Answer["cache-control"] == preset && c.Answer["last-modified"] != "" {

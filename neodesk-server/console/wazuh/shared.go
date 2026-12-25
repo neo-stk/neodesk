@@ -171,7 +171,11 @@ const (
 	refusalGroupTaken      = "Another connection reads the agent group %s on this Wazuh manager: give this connection its organization's own group."
 )
 
-// SharedRefusalKey names the api_errors string of a one-manager refusal
+// refusalNoGroup refuses to read through an organization's connection that
+// names no agent group (groupMissing).
+const refusalNoGroup = "An organization's connection reads the agents of one Wazuh group: name the group, %s by default."
+
+// SharedRefusalKey names the api_errors string of a refusal of this file
 // stored as text, with the group it names; ok is false for any other text.
 func SharedRefusalKey(text string) (key, group string, ok bool) {
 	switch text {
@@ -182,10 +186,14 @@ func SharedRefusalKey(text string) (key, group string, ok bool) {
 	case refusalServerOnManager:
 		return "wazuh_shared_server_on_manager", "", true
 	}
-	head, tail, _ := strings.Cut(refusalGroupTaken, "%s")
-	if group, found := strings.CutPrefix(text, head); found {
-		if group, found = strings.CutSuffix(group, tail); found && wazuhName.MatchString(group) {
-			return "wazuh_shared_group_taken", group, true
+	for _, t := range []struct{ key, text string }{
+		{"wazuh_shared_group_taken", refusalGroupTaken}, {"wazuh_agent_group_required", refusalNoGroup},
+	} {
+		head, tail, _ := strings.Cut(t.text, "%s")
+		if group, found := strings.CutPrefix(text, head); found {
+			if group, found = strings.CutSuffix(group, tail); found && wazuhName.MatchString(group) {
+				return t.key, group, true
+			}
 		}
 	}
 	return "", "", false

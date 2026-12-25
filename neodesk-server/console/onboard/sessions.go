@@ -147,16 +147,27 @@ type Sessions struct {
 	api *goapi.Client
 	now func() time.Time
 
-	loadMu sync.Mutex
-	loaded bool
+	// readMu keeps two reads of the store apart
+	readMu sync.Mutex
 
-	mu   sync.Mutex
-	byID map[string]*Session
+	mu     sync.Mutex
+	loaded bool
+	byID   map[string]*Session
 	// byToken finds a session by its token's hash, also after the end:
 	// ByToken opens only open sessions, FeedbackSession ended ones for
 	// FeedbackWindow
 	byToken   map[string]string
 	passwords map[string]string
+	// saving has a lock per session, so its changes are stored one after
+	// another
+	saving map[string]*sync.Mutex
+	// changes counts the changes and the writes to the store. unsaved has
+	// the count of a session's last change while that isn't stored,
+	// written the count of its last write: a read of the store that began
+	// before it may show an older state
+	changes uint64
+	unsaved map[string]uint64
+	written map[string]uint64
 }
 
 // NewSessions returns the sessions stored through api.
@@ -164,7 +175,8 @@ func NewSessions(api *goapi.Client, now func() time.Time) *Sessions {
 	if now == nil {
 		now = time.Now
 	}
-	return &Sessions{api: api, now: now, byID: map[string]*Session{}, byToken: map[string]string{}, passwords: map[string]string{}}
+	return &Sessions{api: api, now: now, byID: map[string]*Session{}, byToken: map[string]string{}, passwords: map[string]string{},
+		saving: map[string]*sync.Mutex{}, unsaved: map[string]uint64{}, written: map[string]uint64{}}
 }
 
 func stamp(t time.Time) string { return httpx.ISOTime(t) }
@@ -176,11 +188,24 @@ func parseStamp(s string) (time.Time, bool) {
 
 // load reads the stored sessions once.
 func (s *Sessions) load(ctx context.Context) error {
-	s.loadMu.Lock()
-	defer s.loadMu.Unlock()
-	if s.loaded {
+	s.mu.Lock()
+	loaded := s.loaded
+	s.mu.Unlock()
+	if loaded {
 		return nil
 	}
+	return s.Refresh(ctx)
+}
+
+// Refresh reads the stored sessions, so this console knows what the other
+// consoles on the database did with them. A session with a change of this
+// console that the read can't show yet stays as it is here.
+func (s *Sessions) Refresh(ctx context.Context) error {
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	s.mu.Lock()
+	began := s.changes
+	s.mu.Unlock()
 	resp, err := s.api.Request(ctx, http.MethodGet, "/onboard/sessions")
 	if err != nil {
 		return fmt.Errorf("load quick support sessions: %w", err)
@@ -192,34 +217,145 @@ func (s *Sessions) load(ctx context.Context) error {
 		return fmt.Errorf("load quick support sessions: %w", err)
 	}
 	s.mu.Lock()
-	for i := range out.Sessions {
-		sess := out.Sessions[i]
-		if sess.ID == "" {
+	defer s.mu.Unlock()
+	for _, sess := range out.Sessions {
+		if _, waits := s.unsaved[sess.ID]; sess.ID == "" || waits || s.written[sess.ID] > began {
 			continue
 		}
-		if _, known := s.byID[sess.ID]; known {
-			continue
-		}
-		s.byID[sess.ID] = &sess
-		if sess.TokenHash != "" {
-			s.byToken[sess.TokenHash] = sess.ID
+		s.adopt(sess)
+	}
+	for id, at := range s.written {
+		if at <= began {
+			delete(s.written, id)
 		}
 	}
-	s.mu.Unlock()
 	s.loaded = true
 	return nil
 }
 
-// save writes a session to the store.
-func (s *Sessions) save(ctx context.Context, sess Session) error {
-	if _, err := s.api.Request(ctx, http.MethodPut, "/onboard/sessions/"+sess.ID, goapi.Body(sess)); err != nil {
-		return fmt.Errorf("store quick support session %s: %w", sess.ID, err)
+// adopt takes over a session as the store has it. What only this console
+// knows stays and is stored again: the end of a session another console
+// stored as open, and the device of one another console ended without
+// knowing it. The caller holds s.mu.
+func (s *Sessions) adopt(stored Session) {
+	cur := s.byID[stored.ID]
+	if cur == nil {
+		cur = &Session{}
+		s.byID[stored.ID] = cur
 	}
-	return nil
+	if cur.DeviceID != "" && stored.DeviceID == "" {
+		s.changed(stored.ID)
+		if stored.Open() {
+			return
+		}
+		stored.DeviceID, stored.Hostname, stored.Platform = cur.DeviceID, cur.Hostname, cur.Platform
+		stored.TemporaryDevice, stored.Granted = cur.TemporaryDevice, cur.Granted
+		stored.DeviceRemoved = cur.DeviceRemoved
+	}
+	if cur.ID != "" && !cur.Open() && stored.Open() {
+		s.changed(stored.ID)
+		stored.Status, stored.EndedAt, stored.EndedBy, stored.EndReason = cur.Status, cur.EndedAt, cur.EndedBy, cur.EndReason
+		stored.DeviceRemoved = stored.DeviceRemoved || cur.DeviceRemoved
+	}
+	*cur = stored
+	if cur.TokenHash != "" {
+		s.byToken[cur.TokenHash] = cur.ID
+	}
+	if !cur.Open() {
+		delete(s.passwords, cur.ID)
+	}
+}
+
+// changed notes that a session has a change to store. The caller holds
+// s.mu.
+func (s *Sessions) changed(id string) {
+	s.changes++
+	s.unsaved[id] = s.changes
+}
+
+// wrote notes a write to the store. The caller holds s.mu.
+func (s *Sessions) wrote(id string) {
+	s.changes++
+	s.written[id] = s.changes
+}
+
+// lockSaving takes the lock a session is stored under. It is never taken
+// by a caller that holds s.mu.
+func (s *Sessions) lockSaving(id string) (unlock func()) {
+	s.mu.Lock()
+	l := s.saving[id]
+	if l == nil {
+		l = &sync.Mutex{}
+		s.saving[id] = l
+	}
+	s.mu.Unlock()
+	l.Lock()
+	return l.Unlock
+}
+
+// save writes a session to the store as it is now. Two changes that come
+// together are stored one after the other, so an older state never
+// replaces a newer one. A session the store knows as ended ends here too
+// and answers ErrState. What can't be stored now is stored by SaveAgain.
+func (s *Sessions) save(ctx context.Context, id string) error {
+	unlock := s.lockSaving(id)
+	defer unlock()
+	s.mu.Lock()
+	cur, ok := s.byID[id]
+	if !ok {
+		s.mu.Unlock()
+		return nil
+	}
+	sess, change := *cur, s.unsaved[id]
+	s.mu.Unlock()
+	_, err := s.api.Request(ctx, http.MethodPut, "/onboard/sessions/"+id, goapi.Body(sess))
+	ended := goapi.AsError(err).Status() == http.StatusConflict
+	if err != nil && !ended {
+		return fmt.Errorf("store quick support session %s: %w", id, err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.wrote(id)
+	if s.unsaved[id] == change {
+		delete(s.unsaved, id)
+	}
+	if !ended {
+		return nil
+	}
+	var refused struct {
+		Session Session `json:"session"`
+	}
+	if err := goapi.AsError(err).Response.Decode(&refused); err != nil || refused.Session.ID != id || refused.Session.Open() {
+		// It has ended, though how can't be read
+		refused.Session = *cur
+		refused.Session.Status, refused.Session.EndedAt = StatusEnded, stamp(s.now())
+	}
+	s.adopt(refused.Session)
+	return ErrState
+}
+
+// SaveAgain stores the sessions whose last change could not be stored
+// when it was made, so an end is not lost with the next restart.
+func (s *Sessions) SaveAgain(ctx context.Context) error {
+	s.mu.Lock()
+	var ids []string
+	for id := range s.unsaved {
+		ids = append(ids, id)
+	}
+	s.mu.Unlock()
+	sort.Strings(ids)
+	var errs []error
+	for _, id := range ids {
+		if err := s.save(ctx, id); err != nil && !errors.Is(err, ErrState) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // change applies fn to the session under the lock and stores the result.
-// fn returns an error to change nothing.
+// fn returns an error to change nothing. A session that had ended on another
+// console comes back as it ended, with ErrState.
 func (s *Sessions) change(ctx context.Context, id string, fn func(sess *Session) error) (Session, error) {
 	if err := s.load(ctx); err != nil {
 		return Session{}, err
@@ -236,11 +372,19 @@ func (s *Sessions) change(ctx context.Context, id string, fn func(sess *Session)
 		return Session{}, err
 	}
 	*cur = next
+	s.changed(id)
 	if !next.Open() {
 		delete(s.passwords, next.ID)
 	}
 	s.mu.Unlock()
-	return next, s.save(ctx, next)
+	if err := s.save(ctx, id); !errors.Is(err, ErrState) {
+		return next, err
+	}
+	ended, err := s.Get(ctx, id)
+	if err != nil {
+		return next, err
+	}
+	return ended, ErrState
 }
 
 // Create stores a new waiting session for a support code.
@@ -255,8 +399,9 @@ func (s *Sessions) Create(ctx context.Context, code Code) (Session, error) {
 	}
 	s.mu.Lock()
 	s.byID[sess.ID] = &sess
+	s.changed(sess.ID)
 	s.mu.Unlock()
-	return sess, s.save(ctx, sess)
+	return sess, s.save(ctx, sess.ID)
 }
 
 // Get returns a session.
@@ -404,11 +549,14 @@ func (s *Sessions) ByToken(ctx context.Context, token string) (Session, error) {
 	write := now.Sub(last) >= seenEvery
 	if write {
 		sess.LastSeenAt = stamp(now)
+		s.changed(id)
 	}
 	out := *sess
 	s.mu.Unlock()
 	if write {
-		if err := s.save(ctx, out); err != nil {
+		if err := s.save(ctx, out.ID); errors.Is(err, ErrState) {
+			return Session{}, ErrNotFound
+		} else if err != nil {
 			return out, err
 		}
 	}
@@ -460,17 +608,28 @@ func (s *Sessions) FeedbackSession(ctx context.Context, token string) (Session, 
 
 // SetDevice records the device the app runs on and moves the session to
 // asking. temporary marks a device the session made; granted a peer grant
-// it gave the supporter.
+// it gave the supporter. A session that ended before its temporary device
+// was recorded keeps the device, so it is removed, and comes back with
+// ErrState.
 func (s *Sessions) SetDevice(ctx context.Context, id string, dev Device, temporary, granted bool) (Session, error) {
-	return s.change(ctx, id, func(sess *Session) error {
-		if sess.Status != StatusOpened {
+	late := false
+	sess, err := s.change(ctx, id, func(sess *Session) error {
+		switch {
+		case sess.Status == StatusOpened:
+			sess.Status = StatusAsking
+		case !sess.Open() && sess.DeviceID == "" && temporary:
+			late = true
+		default:
 			return ErrState
 		}
-		sess.Status = StatusAsking
 		sess.DeviceID, sess.Hostname, sess.Platform = dev.DeviceID, dev.Hostname, dev.Platform
 		sess.TemporaryDevice, sess.Granted = temporary, granted
 		return nil
 	})
+	if late && err == nil {
+		err = ErrState
+	}
+	return sess, err
 }
 
 // Refuse ends an opened session whose computer the server refused, with
@@ -608,6 +767,14 @@ func (s *Sessions) OpenOnDevice(ctx context.Context, deviceID string, userID int
 // End ends an open session; by says who. The token stops working and the
 // password is forgotten.
 func (s *Sessions) End(ctx context.Context, id, by string) (Session, error) {
+	// Another console may have taken the session further. When that can't be
+	// read, the session ends as it is known here
+	_ = s.Refresh(ctx)
+	return s.end(ctx, id, by)
+}
+
+// end is End for the session as it is known here.
+func (s *Sessions) end(ctx context.Context, id, by string) (Session, error) {
 	now := stamp(s.now())
 	return s.change(ctx, id, func(sess *Session) error {
 		if !sess.Open() {
@@ -630,8 +797,11 @@ func (s *Sessions) EndMadeWith(ctx context.Context, token string) ([]string, err
 	if token == "" {
 		return nil, nil
 	}
-	if err := s.load(ctx); err != nil {
-		return nil, err
+	var ended []string
+	var errs []error
+	// The sessions known here end also when the others can't be read
+	if err := s.Refresh(ctx); err != nil {
+		errs = append(errs, err)
 	}
 	var ids []string
 	s.mu.Lock()
@@ -642,10 +812,8 @@ func (s *Sessions) EndMadeWith(ctx context.Context, token string) ([]string, err
 	}
 	s.mu.Unlock()
 	sort.Strings(ids)
-	var ended []string
-	var errs []error
 	for _, id := range ids {
-		if _, err := s.End(ctx, id, EndedByTokenEnd); err != nil && !errors.Is(err, ErrState) {
+		if _, err := s.end(ctx, id, EndedByTokenEnd); err != nil && !errors.Is(err, ErrState) {
 			errs = append(errs, err)
 			continue
 		}
@@ -659,7 +827,8 @@ func (s *Sessions) EndMadeWith(ctx context.Context, token string) ([]string, err
 // sessions whose temporary device is due for removal (DeviceRemoveAfter
 // after the end).
 func (s *Sessions) Sweep(ctx context.Context) ([]Session, error) {
-	if err := s.load(ctx); err != nil {
+	// The app may call another console, so time counts from what is stored
+	if err := s.Refresh(ctx); err != nil {
 		return nil, err
 	}
 	now := s.now()
@@ -701,12 +870,12 @@ func (s *Sessions) Sweep(ctx context.Context) ([]Session, error) {
 		}
 	}
 	for _, id := range expire {
-		if _, err := s.End(ctx, id, EndedByTimeout); err != nil && !errors.Is(err, ErrState) {
+		if _, err := s.end(ctx, id, EndedByTimeout); err != nil && !errors.Is(err, ErrState) {
 			errs = append(errs, err)
 		}
 	}
 	for _, id := range idle {
-		if _, err := s.End(ctx, id, EndedByTimeout); err != nil && !errors.Is(err, ErrState) {
+		if _, err := s.end(ctx, id, EndedByTimeout); err != nil && !errors.Is(err, ErrState) {
 			errs = append(errs, err)
 		}
 	}
@@ -753,16 +922,28 @@ func (s *Sessions) Prune(ctx context.Context, keep time.Duration) error {
 	s.mu.Unlock()
 	var errs []error
 	for _, id := range old {
-		if _, err := s.api.Request(ctx, http.MethodDelete, "/onboard/sessions/"+id); err != nil {
-			errs = append(errs, fmt.Errorf("delete quick support session %s: %w", id, err))
-			continue
+		if err := s.forget(ctx, id); err != nil {
+			errs = append(errs, err)
 		}
-		s.mu.Lock()
-		if sess := s.byID[id]; sess != nil && s.byToken[sess.TokenHash] == id {
-			delete(s.byToken, sess.TokenHash)
-		}
-		delete(s.byID, id)
-		s.mu.Unlock()
 	}
 	return errors.Join(errs...)
+}
+
+// forget deletes the record of a session, in the store and here.
+func (s *Sessions) forget(ctx context.Context, id string) error {
+	unlock := s.lockSaving(id)
+	defer unlock()
+	if _, err := s.api.Request(ctx, http.MethodDelete, "/onboard/sessions/"+id); err != nil {
+		return fmt.Errorf("delete quick support session %s: %w", id, err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sess := s.byID[id]; sess != nil && s.byToken[sess.TokenHash] == id {
+		delete(s.byToken, sess.TokenHash)
+	}
+	s.wrote(id)
+	delete(s.byID, id)
+	delete(s.unsaved, id)
+	delete(s.saving, id)
+	return nil
 }

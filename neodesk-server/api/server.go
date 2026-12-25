@@ -186,6 +186,9 @@ type Server struct {
 	// onboardMu makes making, spending and pruning join and support codes
 	// one step each (onboard_codes.go).
 	onboardMu sync.Mutex
+	// supportSessionMu makes reading a session record and storing the next
+	// one a single step
+	supportSessionMu sync.Mutex
 	// The single sign-on start routes are public and each call keeps a
 	// pending entry for minutes.
 	oidcStartLimiter *ratelimit.IPLimiter

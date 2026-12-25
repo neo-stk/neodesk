@@ -165,6 +165,10 @@ func TestInviteByMail(t *testing.T) {
 
 	// A new invite ends the first link
 	expect(t, "resend", admin.Do("POST", "/api/users/"+id+"/invite", "{}"), 200, `{"success":true}`)
+	// Both are in the account's own history
+	if about := strings.Join(auditRowsAbout(t, w, id), "\n"); strings.Count(about, "user_invite_sent|") != 2 {
+		t.Errorf("the account's history after a second invite:\n%s", about)
+	}
 	second := tokenOf(t, box.last(t))
 	if second == first {
 		t.Fatal("the same link again")

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -312,4 +313,33 @@ func FuzzResolve(f *testing.F) {
 			inside(t, "ResolveWithinAnyRoot", name, got)
 		}
 	})
+}
+
+// TestLinksToMissingFiles: a link whose target doesn't exist yet counts as
+// the place it points to, which is where a write through it would land.
+func TestLinksToMissingFiles(t *testing.T) {
+	dir := tree(t, append(slices.Clone(smallTree), [][]string{
+		{"link", "root/new-out", "../outside/new.txt"},
+		{"link", "root/new-abs", "/nonexistent-safepath/new.txt"},
+		{"link", "root/new-in", "sub/new.txt"},
+		{"link", "root/new-dir", "../outside/new"},
+		{"link", "root/twice", "new-out"},
+		{"link", "root/through", "link-out/../new.txt"},
+		{"link", "root/back", "../root/sub/new.txt"},
+	}...))
+	root := filepath.Join(dir, "root")
+	for name, want := range map[string]error{
+		"new-out": ErrOutside, "new-abs": ErrOutside, "twice": ErrOutside, "through": ErrOutside,
+		"new-in": nil, "back": nil,
+	} {
+		if _, err := ResolveChild(root, name); !errors.Is(err, want) {
+			t.Errorf("ResolveChild(%s): %v, want %v", name, err, want)
+		}
+		if _, err := ResolveWithinRoot(filepath.Join(root, name), root); !errors.Is(err, want) {
+			t.Errorf("ResolveWithinRoot(%s): %v, want %v", name, err, want)
+		}
+	}
+	if _, err := ResolveWithinRoot(filepath.Join(root, "new-dir", "file.txt"), root); !errors.Is(err, ErrOutside) {
+		t.Errorf("a file below a link to a missing folder outside: %v", err)
+	}
 }

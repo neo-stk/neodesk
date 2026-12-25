@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // How long a recording may go without a piece before it counts as broken
@@ -17,6 +19,15 @@ const (
 // sweepBatch is how many expired recordings of an organization one sweep
 // deletes at most; the next sweep, a minute later, goes on.
 var sweepBatch = 500
+
+// How often the files of a deleted recording are tried again, how many
+// one sweep takes on, and after how many failures it leaves the rest to
+// the next, so a bucket that doesn't answer can't hold it up.
+const (
+	deleteAgainAfter = 15 * time.Minute
+	deleteAgainBatch = 100
+	deleteAgainFails = 3
+)
 
 // SweepResult is what a sweep did.
 type SweepResult struct {
@@ -54,6 +65,10 @@ func (s *Service) Sweep(ctx context.Context) (SweepResult, error) {
 		}
 	}
 
+	if err := s.sweepDeleted(ctx, now); err != nil {
+		return out, err
+	}
+
 	if err := s.sweepEmptyClientRecordings(ctx, now, &out); err != nil {
 		return out, err
 	}
@@ -74,7 +89,7 @@ func (s *Service) Sweep(ctx context.Context) (SweepResult, error) {
 		cutoff := now.Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()
 		// Held recordings stay out of the query, not after its limit, so
 		// many of them can't keep the others from going
-		old, err := s.query(ctx, `WHERE org_id = ? AND state <> ? AND started_ms < ? AND `+notHeldSQL+` ORDER BY started_ms LIMIT ?`,
+		old, err := s.query(ctx, `WHERE org_id = ? AND state <> ? AND started_ms < ? AND `+notHeldSQL+` AND `+notDeletingSQL+` ORDER BY started_ms LIMIT ?`,
 			org, StateRecording, cutoff, sweepBatch)
 		if err != nil {
 			return out, err
@@ -94,8 +109,39 @@ func (s *Service) Sweep(ctx context.Context) (SweepResult, error) {
 	return out, nil
 }
 
+// sweepDeleted goes on with the deleted recordings whose files are still
+// on the storage: it refused or didn't answer, or the console stopped in
+// the middle. One that fails again goes to the end of the line.
+func (s *Service) sweepDeleted(ctx context.Context, now time.Time) error {
+	left, err := s.query(ctx, `WHERE state = ? AND last_ms < ? ORDER BY last_ms, id LIMIT ?`,
+		stateDeleting, now.Add(-deleteAgainAfter).UnixMilli(), deleteAgainBatch)
+	if err != nil {
+		return err
+	}
+	fails := 0
+	for _, r := range left {
+		if fails == deleteAgainFails {
+			break
+		}
+		unlock := s.lock(r.ID)
+		if !s.removeDeleted(ctx, r) {
+			fails++
+			_, err = s.db.Exec(ctx, `UPDATE recording_recordings SET last_ms = ? WHERE id = ? AND state = ?`, now.UnixMilli(), r.ID, stateDeleting)
+		}
+		unlock()
+		if err != nil {
+			return fmt.Errorf("recordings: deleted recordings: %w", err)
+		}
+	}
+	return nil
+}
+
 func (s *Service) query(ctx context.Context, where string, args ...any) ([]*Recording, error) {
-	rows, err := s.db.Query(ctx, `SELECT `+recordingColumns+` FROM recording_recordings `+where, args...)
+	return queryRecordings(ctx, s.db, where, args...)
+}
+
+func queryRecordings(ctx context.Context, q store.Querier, where string, args ...any) ([]*Recording, error) {
+	rows, err := q.Query(ctx, `SELECT `+recordingColumns+` FROM recording_recordings `+where, args...)
 	if err != nil {
 		return nil, fmt.Errorf("recordings: query: %w", err)
 	}
@@ -148,7 +194,7 @@ func (s *Service) sweepEmptyClientRecordings(ctx context.Context, now time.Time,
 	for _, r := range empty {
 		var n int
 		if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM recording_recordings WHERE device_id = ? AND source = 'browser' AND id <> ?
-			AND started_ms <= ? AND (ended_ms IS NULL OR ended_ms >= ?)`,
+			AND `+notDeletingSQL+` AND started_ms <= ? AND (ended_ms IS NULL OR ended_ms >= ?)`,
 			r.DeviceID, r.ID, int64(r.StartedMS)+60_000, int64(r.StartedMS)).Scan(&n); err != nil {
 			return fmt.Errorf("recordings: overlapping recordings: %w", err)
 		}

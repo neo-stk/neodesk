@@ -245,7 +245,7 @@ type UpgradeRequest struct {
 // UpgradeAgent has Wazuh upgrade the agent NeoDesk manages on one device
 // to the rollout's version (the manager's when it names none).
 func (s *Service) UpgradeAgent(ctx context.Context, req UpgradeRequest) (*AgentJobView, error) {
-	c, err := s.usableConnection(ctx, req.ConnectionID)
+	c, err := s.agentConnection(ctx, req.ConnectionID)
 	if err != nil {
 		return nil, err
 	}

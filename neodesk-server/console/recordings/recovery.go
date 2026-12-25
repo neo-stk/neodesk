@@ -48,6 +48,7 @@ func CopyForRecovery(ctx context.Context, db store.Querier, keyPath string, dst 
 	}
 	rows, err := db.Query(ctx, `SELECT r.id, r.storage, r.location, r.key_id, r.head_len, p.pos, p.length
 		FROM recording_recordings r LEFT JOIN recording_pieces p ON p.recording_id = r.id
+		WHERE r.`+notDeletingSQL+`
 		ORDER BY r.id, p.pos`)
 	if err != nil {
 		return false, err

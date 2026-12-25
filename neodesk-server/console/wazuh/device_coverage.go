@@ -72,7 +72,7 @@ func (s *Service) countDeviceCoverage(ctx context.Context, devices []string, lim
 	type agentOf struct{ linked, disconnected, outdated bool }
 	seen := map[string]agentOf{}
 	for _, c := range conns {
-		if !c.Enabled || !c.Sync.Agents || (connections != nil && !reads[c.ID]) || s.orgMissing(ctx, c) {
+		if !c.Enabled || !c.Sync.Agents || (connections != nil && !reads[c.ID]) || s.showsNothing(ctx, c) {
 			continue
 		}
 		s.expireReports(ctx, c.ID)
@@ -146,7 +146,7 @@ type DeviceWithoutAgentList struct {
 // without an agent. search matches a device's id or name. devices, when
 // limited, are the only ones listed.
 func (s *Service) DevicesWithoutAgent(ctx context.Context, connID, search string, offset, limit int, devices []string, limited bool) (*DeviceWithoutAgentList, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, err
 	}
@@ -204,6 +204,9 @@ func (s *Service) DevicesWithoutAgent(ctx context.Context, connID, search string
 // connection of the server the row's organization is none or still one
 // of the device's (W98).
 func linkFitsSQL(c *Connection) string {
+	if groupMissing(c) {
+		return "1 = 0"
+	}
 	if c.Scope != ScopeServer {
 		return "1 = 1"
 	}

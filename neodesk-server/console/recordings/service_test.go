@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -658,6 +659,8 @@ type fakeS3 struct {
 	mu      sync.Mutex
 	objects map[string][]byte
 	down    bool
+	// keeps answers a delete with 200 and an Error for every object
+	keeps bool
 }
 
 func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -712,6 +715,14 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if r.Header.Get("Content-MD5") == "" || xml.Unmarshal(body, &req) != nil {
 			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if f.keeps {
+			_, _ = w.Write([]byte("<DeleteResult>"))
+			for _, o := range req.Objects {
+				_, _ = w.Write([]byte("<Error><Key>" + o.Key + "</Key><Code>AccessDenied</Code><Message>Access Denied</Message></Error>"))
+			}
+			_, _ = w.Write([]byte("</DeleteResult>"))
 			return
 		}
 		for _, o := range req.Objects {
@@ -773,6 +784,136 @@ func TestS3KeepsTheRecording(t *testing.T) {
 		s.forgetProbe()
 		if _, err := s.Begin(ctx, Start{DeviceID: "1", Kind: KindTerminal, Source: "browser", Format: "cast"}); !errors.Is(err, ErrStorageUnreachable) {
 			t.Fatalf("begin with the bucket down: %v", err)
+		}
+	})
+}
+
+// TestFilesTheBucketKeepsAreTriedAgain: a bucket that answers a delete
+// with 200 and keeps the files is logged; the recording is gone for
+// everyone, takes no room, and a later sweep removes its files.
+func TestFilesTheBucketKeepsAreTriedAgain(t *testing.T) {
+	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+		ctx := context.Background()
+		fake := &fakeS3{objects: map[string][]byte{}, keeps: true}
+		srv := httptest.NewServer(fake)
+		defer srv.Close()
+		var warned []string
+		s.warn = func(args ...any) { warned = append(warned, fmt.Sprint(args...)) }
+		storage, secret := "s3", "SECRET"
+		cfg := S3Config{Endpoint: srv.URL, Bucket: "bucket", Prefix: "nd", PathStyle: true, AccessKey: "AK"}
+		if err := s.SaveSettings(ctx, SettingsChange{Storage: &storage, S3: &cfg, S3Secret: &secret}); err != nil {
+			t.Fatal(err)
+		}
+		r := finished(t, s, "1", "acme")
+		if err := s.Delete(ctx, r); err != nil {
+			t.Fatal(err)
+		}
+		if len(warned) != 1 || !strings.Contains(warned[0], "AccessDenied") {
+			t.Fatalf("logged: %q", warned)
+		}
+		if _, err := s.Get(ctx, r.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("a deleted recording reads: %v", err)
+		}
+		if list, total, err := s.List(ctx, Filter{}); err != nil || total != 0 || len(list) != 0 {
+			t.Fatalf("a deleted recording is listed: %v %d %v", list, total, err)
+		}
+		if u, err := s.Usage(ctx, false); err != nil || u.Bytes != 0 || u.Count != 0 {
+			t.Fatalf("usage: %+v %v", u, err)
+		}
+		name := "nd/" + r.ID + "/p/000000000000000"
+		c.add(deleteAgainAfter + time.Second)
+		if _, err := s.Sweep(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := fake.objects[name]; !ok || len(warned) != 2 {
+			t.Fatalf("second try: file there %v, logged %q", ok, warned)
+		}
+		fake.mu.Lock()
+		fake.keeps = false
+		fake.mu.Unlock()
+		c.add(deleteAgainAfter + time.Second)
+		if _, err := s.Sweep(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := fake.objects[name]; ok {
+			t.Fatal("the file is still in the bucket")
+		}
+		var rows int
+		if err := s.db.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM recording_recordings) + (SELECT COUNT(*) FROM recording_pieces)`).Scan(&rows); err != nil || rows != 0 {
+			t.Fatalf("rows left: %d %v", rows, err)
+		}
+	})
+}
+
+// TestTheStartStaysAfterTheEnd: a recording that has ended takes only the
+// start it already has, also when Finish wrote the length into it; one
+// that broke off takes the start the app closes its file with once, and
+// none under a hold.
+func TestTheStartStaysAfterTheEnd(t *testing.T) {
+	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+		ctx := context.Background()
+		running := func(first []byte) *Recording {
+			r := begin(t, s, Start{DeviceID: "1", Kind: KindClient, Source: "client", Format: "webm"})
+			if _, err := s.AddPiece(ctx, r, 0, first, 0); err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		start := appWebMStart(1000)
+		other := bytes.Repeat([]byte("x"), len(start))
+
+		r := running(start)
+		if err := s.SetHead(ctx, r, start, int64(len(start))); err != nil {
+			t.Fatal(err)
+		}
+		c.add(time.Minute)
+		if _, err := s.Finish(ctx, r, StateFinished, "closed", 60_000); err != nil {
+			t.Fatal(err)
+		}
+		want := readAll(t, s, r.ID)
+		if bytes.Equal(want, start) {
+			t.Fatal("the end didn't write the length, so this proves nothing")
+		}
+		if err := s.SetHead(ctx, r, start, int64(len(start))); err != nil {
+			t.Fatalf("the same start again: %v", err)
+		}
+		if err := s.SetHead(ctx, r, other, int64(len(other))); !errors.Is(err, ErrEnded) {
+			t.Fatalf("another start after the end: %v", err)
+		}
+		if got := readAll(t, s, r.ID); !bytes.Equal(got, want) {
+			t.Fatal("the finished recording changed")
+		}
+
+		for _, held := range []bool{false, true} {
+			r := running(start)
+			if _, err := s.Finish(ctx, r, StateInterrupted, "no_pieces", 0); err != nil {
+				t.Fatal(err)
+			}
+			if held {
+				hold(t, s, r, "case")
+				if err := s.SetHead(ctx, r, other, int64(len(other))); !errors.Is(err, ErrEnded) {
+					t.Fatalf("the start of a held recording: %v", err)
+				}
+				continue
+			}
+			if err := s.SetHead(ctx, r, start, int64(len(start))); err != nil {
+				t.Fatalf("the app's own start of one that broke off: %v", err)
+			}
+			if err := s.SetHead(ctx, r, other, int64(len(other))); !errors.Is(err, ErrEnded) {
+				t.Fatalf("a second start: %v", err)
+			}
+		}
+
+		r = running(start)
+		if err := s.SetHead(ctx, r, make([]byte, 1025), 1025); !errors.Is(err, ErrPieceSize) {
+			t.Fatalf("a start longer than the apps send: %v", err)
+		}
+		if _, err := s.Finish(ctx, r, StateInterrupted, "no_pieces", 0); err != nil {
+			t.Fatal(err)
+		}
+		c.add(25 * time.Hour)
+		if err := s.SetHead(ctx, r, start, int64(len(start))); !errors.Is(err, ErrEnded) {
+			t.Fatalf("a start long after the last piece: %v", err)
 		}
 	})
 }

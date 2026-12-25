@@ -105,6 +105,33 @@ func TestHoldKeepsTheRecording(t *testing.T) {
 	})
 }
 
+// TestHoldOfAnotherConsoleKeepsTheRecording: a hold another console on the
+// same database sets right after Delete looked for one keeps the recording
+// whole, and a recording Delete has marked takes no hold any more.
+func TestHoldOfAnotherConsoleKeepsTheRecording(t *testing.T) {
+	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+		ctx := context.Background()
+		other := New(s.db, Options{KeyPath: filepath.Join(dir, KeyFileName), DefaultFolder: filepath.Join(dir, "recordings"), Now: c.now})
+		r := finished(t, s, "111", "acme")
+		s.afterHoldCheck = func() { hold(t, other, r, "case") }
+		if err := s.Delete(ctx, r); !errors.Is(err, ErrHeld) {
+			t.Fatalf("delete with a hold set meanwhile: %v", err)
+		}
+		if data := readAll(t, s, r.ID); string(data) != "x" {
+			t.Fatalf("the held recording reads %q", data)
+		}
+
+		s.afterHoldCheck = nil
+		gone := finished(t, s, "111", "acme")
+		if marked, err := s.markDeleting(ctx, s.db, gone.ID); err != nil || !marked {
+			t.Fatalf("mark: %v %v", marked, err)
+		}
+		if _, _, err := other.Hold(ctx, gone, "case", HoldBy{Name: "anna"}); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("a hold on a recording that is being deleted: %v", err)
+		}
+	})
+}
+
 // TestHoldNeedsAReason: an empty reason, one of white space only and one
 // over 500 characters are refused; 500 characters are taken.
 func TestHoldNeedsAReason(t *testing.T) {

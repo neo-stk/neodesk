@@ -7,10 +7,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -227,7 +229,17 @@ type fileChange struct {
 //   - SM13: without NEODESK_PATH, RUSTDESK_DIR and RUSTDESK_PATH the
 //     server's folder is /opt/neodesk, as for the update and management
 //     routes, not /opt/rustdesk.
+//   - dangling: a link whose missing target lies outside the folders is
+//     treated like any other link out of them: not listed, not read.
 var fileChanges = map[string]map[int]fileChange{
+	"standard reads": {
+		1:  {bug: "dangling", result: withoutDanglingOut},
+		2:  {bug: "dangling", result: withoutDanglingOut},
+		3:  {bug: "dangling", result: withoutDanglingOut},
+		14: {bug: "dangling", err: "Path outside allowed directory roots"},
+		41: {bug: "dangling", result: withoutDanglingOut},
+		81: {bug: "dangling", err: "Path outside allowed directory roots"},
+	},
 	"roots by default": {
 		0: {bug: "SM13", result: serverDefault},
 		3: {bug: "SM13", err: "Path outside allowed directory roots"},
@@ -240,6 +252,15 @@ var fileChanges = map[string]map[int]fileChange{
 
 // answer is a change's answer that does not depend on the recorded one.
 func answer(v any) func(any) any { return func(any) any { return v } }
+
+// withoutDanglingOut is a recorded folder without its link dangling-out.
+func withoutDanglingOut(recorded any) any {
+	out := maps.Clone(recorded.(map[string]any))
+	out["items"] = slices.DeleteFunc(slices.Clone(out["items"].([]any)), func(item any) bool {
+		return item.(map[string]any)["name"] == "dangling-out"
+	})
+	return out
+}
 
 // serverDefault is a recorded pair of folder lists with /opt/neodesk as
 // the server's default folder.

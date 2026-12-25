@@ -98,7 +98,7 @@ func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err erro
 //	type=new&file=<name>                        a new recording
 //	type=part&file=&offset=&length= <bytes>     the next bytes of the file
 //	type=tail&file=&offset=0&length= <bytes>    the file's rewritten header; the recording ends
-//	type=remove&file=                           the app dropped the file (too short)
+//	type=remove&file=                           the app dropped the file (too short) of a recording that still runs
 //	type=unrecorded                             a session ran unrecorded: the computer doesn't allow recording
 //
 // Every answer is JSON; a refusal has "error", which stops the app's
@@ -239,6 +239,12 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 	case "remove":
 		rec, err := h.rec.ByClientFile(ctx, device.DeviceID, file)
 		if err == nil {
+			// The app drops the file of a recording that still runs. One
+			// that has ended with something in it is the server's to keep
+			if rec.State != recordings.StateRecording && rec.Size > 0 {
+				h.clientRefuse(w, r, recordings.ErrEnded)
+				return
+			}
 			if err := h.rec.Delete(ctx, rec); err != nil {
 				h.clientRefuse(w, r, err)
 				return

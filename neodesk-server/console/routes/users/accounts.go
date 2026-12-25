@@ -783,7 +783,7 @@ func (h *handlers) updateAccount(r *http.Request, userID float64) (*listedAccoun
 			return nil, err
 		}
 	}
-	if err := h.d.LogAction(r, "user_updated", "Updated user: "+user.username()); err != nil {
+	if err := h.d.LogAccountAction(r, user.ID.V, "user_updated", "Updated user: "+user.username()); err != nil {
 		return nil, err
 	}
 	if emailRefused != nil {
@@ -964,7 +964,7 @@ func (h *handlers) rename(r *http.Request, user *account, next string) error {
 	case outcome == renameMissing:
 		return sayKey(r, http.StatusNotFound, "users.not_found")
 	}
-	if err := h.d.LogAction(r, "user_renamed", "Renamed user "+user.username()+" -> "+next); err != nil {
+	if err := h.d.LogAccountAction(r, user.ID.V, "user_renamed", "Renamed user "+user.username()+" -> "+next); err != nil {
 		return err
 	}
 	user.Username = jsbind.CellOf(next)
