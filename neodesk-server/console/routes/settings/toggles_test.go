@@ -35,8 +35,8 @@ func TestDeviceScope(t *testing.T) {
 		}
 		// The default is read once and kept: a save must drop it
 		access := s.Server.Deps().Access
-		if access.DeviceScopeRestrictedDefault(ctx) {
-			t.Fatal("restricted before the save")
+		if restricted, err := access.DeviceScopeRestrictedDefault(ctx); restricted || err != nil {
+			t.Fatal("restricted before the save", err)
 		}
 		for _, c := range []struct{ body, want, stored string }{
 			{`{"mode":"RESTRICTED"}`, `200 {"success":true,"data":{"mode":"restricted"}}`, "restricted"},
@@ -58,8 +58,8 @@ func TestDeviceScope(t *testing.T) {
 			if got := setting(t, db, "device_scope_default"); got != c.stored {
 				t.Errorf("%s: stored %q", c.body, got)
 			}
-			if got := access.DeviceScopeRestrictedDefault(ctx); got != (c.stored == "restricted") {
-				t.Errorf("%s: the cached default says restricted=%v", c.body, got)
+			if got, err := access.DeviceScopeRestrictedDefault(ctx); err != nil || got != (c.stored == "restricted") {
+				t.Errorf("%s: the cached default says restricted=%v, %v", c.body, got, err)
 			}
 		}
 		if row := lastAudit(t, s.World); row != "device_scope_default_updated|Device scope default: open|127.0.0.1|1" {

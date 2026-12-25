@@ -860,6 +860,41 @@ func TestAssignChecksTheDeviceScope(t *testing.T) {
 	})
 }
 
+// TestDevicesOfAnUnreadableFolder: while the folder assignments can't be
+// read, an account a folder is closed to gets an error for the list and for
+// a device, and an account that sees every device goes on.
+func TestDevicesOfAnUnreadableFolder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w, _ := world(t, db, nil, nil)
+		ctx := context.Background()
+		for _, q := range []string{
+			`INSERT INTO folders (id, name) VALUES (91, 'Board')`,
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_91', 'Board', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT g.id, u.id FROM device_groups g, users u WHERE g.guid = 'folder_91' AND u.username = 'e2e_admin'`,
+			`INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('A', 91)`,
+		} {
+			if _, err := db.Exec(ctx, q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		admin, operator := w.As("admin"), w.As("operator")
+		if got := operator.Do("GET", "/api/devices/A", ""); got.Status != http.StatusForbidden {
+			t.Fatalf("a device of the closed folder: %d %s", got.Status, got.Body)
+		}
+		if _, err := db.Exec(ctx, `ALTER TABLE device_folder_assignments RENAME TO assignments_away`); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/api/devices", "/api/devices/A"} {
+			if got := operator.Do("GET", path, ""); got.Status != http.StatusInternalServerError {
+				t.Errorf("operator %s: %d %s, want 500", path, got.Status, got.Body)
+			}
+			if got := admin.Do("GET", path, ""); got.Status != http.StatusOK {
+				t.Errorf("admin %s: %d %s, want 200", path, got.Status, got.Body)
+			}
+		}
+	})
+}
+
 // TestAssignNamesOnlyItselfWithALimitedScope: an account whose device
 // scope is limited may name only its own account in the users list of an
 // assignment, by name, guid or id; any other account is refused with 403

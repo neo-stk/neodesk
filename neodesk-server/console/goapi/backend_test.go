@@ -198,8 +198,14 @@ func TestGetAllDevicesListsDisabledTargets(t *testing.T) {
 
 func TestGetAllDevicesSurvivesAFailingStoreAndAPI(t *testing.T) {
 	b, _ := deviceBackend(&fakeStore{failFolders: true, failSysinfo: true})
-	if got := ids(b.GetAllDevices(context.Background(), DeviceFilters{})); got != "A1,B2,C3,rt_9" {
+	devices := b.GetAllDevices(context.Background(), DeviceFilters{})
+	if got := ids(devices); got != "A1,B2,C3,rt_9" {
 		t.Errorf("with a failing store: %s", got)
+	}
+	for _, d := range devices {
+		if !d.Clone().FolderUnread() {
+			t.Errorf("%s doesn't say that its folder is unknown", d.Str("id"))
+		}
 	}
 	down := NewBackend(New(&fakeAPI{answer: noAnswer}), &fakeStore{})
 	if got := toJSON(t, down.GetAllDevices(context.Background(), DeviceFilters{})); got != `[]` {
@@ -242,7 +248,7 @@ func TestGetDeviceByID(t *testing.T) {
 		t.Errorf("unknown peer = %s", toJSON(t, got))
 	}
 	store.failFolders = true
-	if got := b.GetDeviceByID(ctx, "A1", false); got == nil || toJSON(t, got.Get("folder_id")) != "null" {
+	if got := b.GetDeviceByID(ctx, "A1", false); got == nil || toJSON(t, got.Get("folder_id")) != "null" || !got.FolderUnread() {
 		t.Errorf("peer with a failing store = %s", toJSON(t, got))
 	}
 }

@@ -95,10 +95,16 @@ func TestUserGroupsAskForUserView(t *testing.T) {
 // signal server set up the database, so it has its table peers.
 func scopedWorld(t *testing.T, db *store.DB) *routetest.World {
 	t.Helper()
+	return scopedWorldIn(t, db, "restricted")
+}
+
+// scopedWorldIn is scopedWorld with the device scope option in the mode.
+func scopedWorldIn(t *testing.T, db *store.DB, mode string) *routetest.World {
+	t.Helper()
 	db = storetest.Prepare(t, db, storetest.GoServerFirst)
 	api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`).
 		On("GET /api/remote-targets?org_id=&include_disabled=true", http.StatusOK, `{"targets":[]}`)
-	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = "restricted" }})
+	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = mode }})
 	mustExec(t, db, `INSERT INTO peer (id, uuid, info) VALUES ('D1', 'u-1', '{}'), ('D2', 'u-2', '{}')`)
 	mustExec(t, db, `INSERT INTO peers (id, uuid) VALUES ('D1', 'u-1'), ('D2', 'u-2')`)
 	mustExec(t, db, `INSERT INTO folders (id, name) VALUES (1, 'Lab')`)
@@ -213,6 +219,24 @@ func TestDeviceListsWithoutAReadableScope(t *testing.T) {
 		}
 		if got := w.SignedOut().Do("GET", "/api/peers", "", admin...); !strings.Contains(got.Body, "D2") {
 			t.Errorf("admin /api/peers: %d %s, want every device", got.Status, got.Body)
+		}
+	})
+}
+
+// The stored default decides, not the server's option, also while the
+// setting can't be read.
+func TestDeviceListsWithoutAReadableDefault(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		w := scopedWorldIn(t, db, "open")
+		mustExec(t, db, `DELETE FROM user_peer_grants`)
+		mustExec(t, db, `INSERT INTO settings (key, value) VALUES ('device_scope_default', 'restricted')`)
+		operator := clientToken(t, w, "operator")
+		mustExec(t, db, `ALTER TABLE settings RENAME TO settings_away`)
+		w.Server.Deps().Access.InvalidateDeviceScopeDefault()
+		for _, path := range []string{"/api/peers", "/api/devices", "/api/ab"} {
+			if got := w.SignedOut().Do("GET", path, "", operator...); strings.Contains(got.Body, "D1") || strings.Contains(got.Body, "D2") {
+				t.Errorf("operator %s: %d %s, want no device", path, got.Status, got.Body)
+			}
 		}
 	})
 }

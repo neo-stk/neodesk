@@ -138,15 +138,8 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 	}
 	peers = append(peers, targets...)
 
-	if assignments, err := b.store.GetAllFolderAssignments(ctx); err != nil {
-		logging.Logf("goapi", "failed to overlay folder assignments: %v", err)
-		if failed == nil {
-			failed = err
-		}
-	} else {
-		for _, peer := range peers {
-			overlayFolder(peer, assignments)
-		}
+	if err := b.overlayFolders(ctx, peers...); err != nil && failed == nil {
+		failed = err
 	}
 
 	if rows, err := b.store.GetAllPeerSysinfo(ctx); err != nil {
@@ -228,12 +221,28 @@ func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Ob
 	return peers, failed
 }
 
+// overlayFolders sets folder_id of the devices from the console's folder
+// assignments. When they can't be read the devices are marked (FolderUnread),
+// so that a device scope that goes by folders fails instead of taking them
+// for devices in no folder.
+func (b *Backend) overlayFolders(ctx context.Context, devices ...*Object) error {
+	assignments, err := b.store.GetAllFolderAssignments(ctx)
+	if err != nil {
+		logging.Logf("goapi", "failed to overlay folder assignments: %v", err)
+	}
+	for _, device := range devices {
+		if device == nil {
+			continue
+		}
+		device.folderUnread = err != nil
+		overlayFolder(device, assignments)
+	}
+	return err
+}
+
 // overlayFolder sets folder_id from the console's assignment of the device,
 // as a number when the stored value is one.
 func overlayFolder(peer *Object, assignments map[string]any) {
-	if peer == nil {
-		return
-	}
 	raw, ok := assignments[jsString(peer.Get("id"))]
 	if !ok {
 		return
@@ -264,9 +273,7 @@ func (b *Backend) GetDeviceByID(ctx context.Context, id string, includeDeleted b
 		peer = b.api.GetPeer(ctx, id)
 	}
 	if peer != nil {
-		if assignments, err := b.store.GetAllFolderAssignments(ctx); err == nil {
-			overlayFolder(peer, assignments)
-		}
+		_ = b.overlayFolders(ctx, peer) // the device says so (FolderUnread)
 	}
 	return peer
 }
@@ -320,11 +327,9 @@ func (b *Backend) FindDevice(ctx context.Context, id string) (*Object, error) {
 	if peer == nil {
 		return nil, nil
 	}
-	assignments, err := b.store.GetAllFolderAssignments(ctx)
-	if err != nil {
+	if err := b.overlayFolders(ctx, peer); err != nil {
 		return nil, err
 	}
-	overlayFolder(peer, assignments)
 	return peer, nil
 }
 

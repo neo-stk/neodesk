@@ -37,13 +37,6 @@ func (d *Deps) AuditViewOf(ctx context.Context, user *session.User) (auditlog.Vi
 		return auditlog.View{}, fmt.Errorf("the account's devices: %w", err)
 	}
 	if limited == nil {
-		// A failed read of the default visibility answers the server's
-		// setting, which can be the open one
-		if d.Access != nil {
-			if _, _, err := d.Access.DeviceScopeDefault(ctx); err != nil {
-				return auditlog.View{}, fmt.Errorf("the default device visibility: %w", err)
-			}
-		}
 		return auditlog.View{All: true, UserID: user.ID}, nil
 	}
 	devices := d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})

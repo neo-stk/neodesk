@@ -21,7 +21,14 @@ import (
 type Object struct {
 	keys []string
 	vals map[string]any
+	// folderUnread marks a device whose folder could not be read
+	folderUnread bool
 }
+
+// FolderUnread reports that the folder of a device could not be read when
+// Backend read the device: its folder_id says nothing then. It is not in
+// the JSON.
+func (o *Object) FolderUnread() bool { return o != nil && o.folderUnread }
 
 // NewObject builds an object from key and value pairs, in order:
 //
@@ -139,6 +146,7 @@ func (o *Object) Clone() *Object {
 		return c
 	}
 	c.keys = append(c.keys, o.keys...)
+	c.folderUnread = o.folderUnread
 	for k, v := range o.vals {
 		c.vals[k] = v
 	}
