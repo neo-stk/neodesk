@@ -3465,10 +3465,8 @@ func (s *Server) logAuthorizedInitiator(raddr *net.UDPAddr, initiatorID, targetI
 	if s.auditLog == nil {
 		return
 	}
-	clientHost := ""
-	if raddr != nil {
-		clientHost = raddr.IP.String()
-	}
+	// the browser's address for the console's web client, as in a refusal
+	clientHost := s.operatorIP(raddr)
 	details := map[string]string{
 		"reason":       "initiator_authorized",
 		"initiator_id": initiatorID,

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -55,6 +56,13 @@ func TestSessionsRecordTheOperatorsAddress(t *testing.T) {
 	}
 	if attempts["TGTADDR01"].ref == attempts["TGTADDR02"].ref {
 		t.Error("two attempts share a reference")
+	}
+
+	// The audit entry of an allowed session names the same address
+	srv.SetAuditLogger(audit.NewLogger(""))
+	srv.logAuthorizedInitiator(console, panelWebRemoteInitiatorID, "TGTADDR01", "", "punch_hole")
+	if got := srv.auditLog.RecentByAction(audit.ActionConnectionAllowed, 5); len(got) != 1 || got[0].Actor != "198.51.100.7" {
+		t.Errorf("audit entry %+v, want the address 198.51.100.7", got)
 	}
 }
 
