@@ -2,6 +2,7 @@ package detections
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -29,6 +30,8 @@ type site struct {
 	told  []integrations.Security
 	keys  map[string]bool
 	alert int
+	// failing makes the write of the next alert fail
+	failing bool
 }
 
 func newSite(t *testing.T, db *store.DB) *site {
@@ -52,6 +55,10 @@ func (s *site) instance() *Service {
 	return New(Options{
 		DB: s.db,
 		Emit: func(_ context.Context, _ *store.Tx, sec integrations.Security) (bool, error) {
+			if s.failing {
+				s.failing = false
+				return false, errors.New("the database is busy")
+			}
 			if s.keys[sec.Key] {
 				return false, nil
 			}
@@ -265,6 +272,86 @@ func TestABreakOfTheAuditChain(t *testing.T) {
 		s.wait(24 * time.Hour)
 		s.CheckChain(ctx)
 		s.want(t, "found again")
+	})
+}
+
+// Each break after another end is told, also one at an entry told before.
+func TestEachBreakOfTheAuditChainIsTold(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newSite(t, db)
+		log := auditlog.New(db)
+		write := func(details string) {
+			t.Helper()
+			if err := log.Write(ctx, 0, "test_action", details, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		look := func() {
+			s.wait(time.Hour)
+			s.CheckChain(ctx)
+		}
+		write("one")
+		write("two")
+		for range 2 {
+			write("three")
+			look()
+			s.want(t, "a log that grows")
+			exec(t, db, `DELETE FROM audit_log WHERE details = 'three'`)
+			look()
+			if sec := s.want(t, "went back", integrations.SecurityAuditChainBroken)[0]; sec.Reason != "went_back" {
+				t.Fatalf("told %+v", sec)
+			}
+		}
+		// The last entry replaced by another one
+		for _, d := range []string{"four", "five"} {
+			exec(t, db, `DELETE FROM audit_log WHERE details IN ('two', 'four')`)
+			write(d)
+			look()
+			if sec := s.want(t, "changed", integrations.SecurityAuditChainBroken)[0]; sec.Reason != "changed" {
+				t.Fatalf("told %+v", sec)
+			}
+		}
+	})
+}
+
+// An alert about the chain that couldn't be saved is told by the next look.
+func TestABreakIsToldAfterAFailedWrite(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newSite(t, db)
+		log := auditlog.New(db)
+		for _, d := range []string{"one", "two", "three"} {
+			if err := log.Write(ctx, 0, "test_action", d, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.CheckChain(ctx)
+		exec(t, db, `DELETE FROM audit_log WHERE details = 'three'`)
+		s.wait(time.Hour)
+		s.failing = true
+		s.CheckChain(ctx)
+		s.want(t, "the write failed")
+		s.wait(time.Minute)
+		s.CheckChain(ctx)
+		if sec := s.want(t, "went back", integrations.SecurityAuditChainBroken)[0]; sec.Reason != "went_back" {
+			t.Fatalf("told %+v", sec)
+		}
+
+		// The daily check of the whole chain
+		exec(t, db, `UPDATE audit_log SET details = 'nothing' WHERE details = 'one'`)
+		s.wait(24 * time.Hour)
+		s.failing = true
+		s.CheckChain(ctx)
+		s.want(t, "the write failed")
+		s.wait(time.Minute)
+		s.CheckChain(ctx)
+		if sec := s.want(t, "changed", integrations.SecurityAuditChainBroken)[0]; sec.Reason != "changed" {
+			t.Fatalf("told %+v", sec)
+		}
+		s.wait(time.Hour)
+		s.CheckChain(ctx)
+		s.want(t, "told once")
 	})
 }
 
