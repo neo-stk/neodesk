@@ -655,3 +655,4 @@
 756	audit_action	device_service_key_refused
 757	audit_action	device_service_key_withdrawn
 758	audit_action	audit_records_missing
+759	audit_action	strategy_unassigned

@@ -843,6 +843,12 @@ func TestAssignChecksTheDeviceScope(t *testing.T) {
 		if got := operator.Do("POST", "/api/panel/strategies/unassign", `{"peers":["A"]}`); got.Status != http.StatusOK {
 			t.Errorf("unassign of a device in the operator's scope: %d %s", got.Status, got.Body)
 		}
+		if got := admin.Do("POST", "/api/panel/strategies/unassign", `{"peers":["A","C"],"groups":["g-viewer"]}`); got.Status != http.StatusOK {
+			t.Errorf("unassign of two devices and a group: %d %s", got.Status, got.Body)
+		}
+		if got := auditOf(t, db, "strategy_unassigned"); got != "A Removed the strategy from device A\n Removed the strategy from device A, device C, device group g-viewer" {
+			t.Errorf("audit entries of the removals: %q", got)
+		}
 	})
 }
 
@@ -1066,4 +1072,27 @@ func TestAuditFileNamesNeedServerConfig(t *testing.T) {
 			t.Errorf("the refused change was written: %s", got.Body)
 		}
 	})
+}
+
+// auditOf is the entries of an action, oldest first, each as the device it
+// is about and its text.
+func auditOf(t *testing.T, db *store.DB, action string) string {
+	t.Helper()
+	rows, err := db.Query(context.Background(), `SELECT COALESCE(r.device_id, ''), l.details FROM audit_log l LEFT JOIN audit_refs r ON r.seq = l.chain_seq WHERE l.action = ? ORDER BY l.id`, action)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var device, details string
+		if err := rows.Scan(&device, &details); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, device+" "+details)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return strings.Join(out, "\n")
 }

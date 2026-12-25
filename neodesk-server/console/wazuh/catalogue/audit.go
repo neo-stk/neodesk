@@ -567,4 +567,5 @@ var auditRows = []def{
 	row(756, "device_service_key_refused", Device, 3, tDeviceChange, "Background service of a Mac refused").bothFeeds(),
 	row(757, "device_service_key_withdrawn", Device, 5, tDeviceChange, "Approval of a Mac's background service taken back").bothFeeds(),
 	row(758, "audit_records_missing", Device, 7, tAuditCheck, "Audit records of a device refused for their size and lost").serverEvents(),
+	row(759, "strategy_unassigned", Device, 3, tNone, "Strategy removed from a device, account or device group"),
 }
