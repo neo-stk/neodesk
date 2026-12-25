@@ -151,9 +151,16 @@ func (r *Relay) serveAgent(u *ws.Upgrade) {
 		refuseOldVersion(u)
 		return
 	}
-	if wantsV3(u) && r.opts.Hub != nil && !r.opts.Hub.ComputersOn(u.R.Context()) {
-		refuseChatOff(u)
-		return
+	if wantsV3(u) && r.opts.Hub != nil {
+		on, err := r.opts.Hub.ComputersOn(u.R.Context())
+		if err != nil {
+			u.Refuse(http.StatusInternalServerError)
+			return
+		}
+		if !on {
+			refuseChatOff(u)
+			return
+		}
 	}
 	key := tokenKey(token)
 	if !r.agentTokens.take(key, MaxAgentSocketsPerToken) {

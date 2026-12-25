@@ -6400,8 +6400,8 @@
    },
    "put": {
     "operationId": "chatSettingsSet",
-    "summary": "Change the chat's mail (-F mail_after_minutes=15, 0 is off; -F mail_preview=false) and chat with computers (-F computers=false turns it off; left out keeps it)",
-    "description": "mail_after_minutes and mail_preview are always written: left out they are 0 and false. computers left out keeps its setting. Writes an audit entry; turning computers off or on tells the open chats.",
+    "summary": "Change the chat's mail (-F mail_after_minutes=15, 0 is off; -F mail_preview=false) and chat with computers (-F computers=false turns it off)",
+    "description": "A setting that is left out stays as it is. Writes an audit entry; turning computers off or on tells the open chats.",
     "tags": [
      "chat"
     ],
@@ -6416,16 +6416,13 @@
           "type": "integer",
           "description": "0 is never",
           "minimum": 0,
-          "maximum": 10080,
-          "default": 0
+          "maximum": 10080
          },
          "mail_preview": {
-          "type": "boolean",
-          "default": false
+          "type": "boolean"
          },
          "computers": {
-          "type": "boolean",
-          "description": "Left out keeps it"
+          "type": "boolean"
          }
         }
        }

@@ -75,19 +75,26 @@ test('turning the mail off saves 0 minutes and the toast names it', async () => 
 	const onclose = show(15);
 	await user.click(await screen.findByRole('checkbox', { name: /Mail when a person waits for an answer/ }));
 	await user.click(screen.getByRole('button', { name: 'actions.save' }));
-	await vi.waitFor(() =>
-		expect(apiMock.saveServerSettings).toHaveBeenCalledWith({
-			mail_after_minutes: 0,
-			mail_preview: true,
-			computers: true
-		})
-	);
+	await vi.waitFor(() => expect(apiMock.saveServerSettings).toHaveBeenCalledWith({ mail_after_minutes: 0 }));
 	await vi.waitFor(() =>
 		expect(toastMock.show).toHaveBeenCalledWith(
 			expect.objectContaining({ message: 'Saved: Mail when a person waits for an answer off.' })
 		)
 	);
 	expect(onclose).toHaveBeenCalled();
+});
+
+test('settings that cannot be read are no form to save, and a retry shows them', async () => {
+	const user = userEvent.setup();
+	apiMock.loadServerSettings.mockRejectedValueOnce(new Error('No answer'));
+	render(ChatServerDialog, { onclose: vi.fn() });
+	expect(await screen.findByText('No answer')).toBeTruthy();
+	expect(screen.queryByRole('checkbox')).toBeNull();
+	expect(screen.getByRole('button', { name: 'actions.save' })).toBeDisabled();
+	await user.click(screen.getByRole('button', { name: 'Retry' }));
+	expect(
+		await screen.findByRole('checkbox', { name: /Mail when a person waits for an answer/ })
+	).toBeChecked();
 });
 
 test('a wrong number is named at its field and nothing is saved', async () => {

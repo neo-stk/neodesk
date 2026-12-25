@@ -7,9 +7,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The kinds of a conversation.
@@ -147,12 +150,22 @@ func (s *Store) Setting(ctx context.Context, key string) (string, error) {
 
 // SetSetting writes a setting.
 func (s *Store) SetSetting(ctx context.Context, key, value string) error {
+	return s.SetSettings(ctx, map[string]string{key: value})
+}
+
+// SetSettings writes settings, all of them or, when one fails, none.
+func (s *Store) SetSettings(ctx context.Context, values map[string]string) error {
 	q := s.db.Pick(`INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 		`INSERT INTO chat_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
-	if _, err := s.db.Exec(ctx, q, key, value); err != nil {
-		return fmt.Errorf("chat: write setting %s: %w", key, err)
-	}
-	return nil
+	return s.db.InTx(ctx, func(tx *store.Tx) error {
+		// In one order, so that two saves don't wait for each other
+		for _, key := range slices.Sorted(maps.Keys(values)) {
+			if _, err := tx.Exec(ctx, q, key, values[key]); err != nil {
+				return fmt.Errorf("chat: write setting %s: %w", key, err)
+			}
+		}
+		return nil
+	})
 }
 
 // CatchUp brings the conversations up to the newest message: messages the
