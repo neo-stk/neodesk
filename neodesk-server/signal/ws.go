@@ -519,7 +519,13 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 	knownPeer := existing != nil
 	var dbPeer *db.Peer
 	if !knownPeer {
-		if loaded, err := s.db.GetPeer(id); err == nil && loaded != nil {
+		loaded, err := s.db.GetPeer(id)
+		if err != nil {
+			// Its next heartbeat asks again
+			log.Printf("[signal] Failed to load peer %s for its WS heartbeat: %v", id, err)
+			return nil, false
+		}
+		if loaded != nil {
 			dbPeer = loaded
 			knownPeer = true
 		}
@@ -573,7 +579,10 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 		return nil, false
 	}
 
-	if !s.checkEnrollmentPermission(id, clientHost) {
+	if allowed, err := s.checkEnrollmentPermission(id, clientHost); err != nil {
+		log.Printf("[signal] Failed to check the enrollment of WS peer %s: %v", id, err)
+		return nil, false
+	} else if !allowed {
 		s.enrollmentLogf(id, "Rejected new WS peer %s from %s (enrollment policy)", id, clientHost)
 		if s.isPendingEnrollment(id) {
 			// Keep the authenticated WS transport alive while approval is
