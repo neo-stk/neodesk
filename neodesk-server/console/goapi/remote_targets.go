@@ -11,6 +11,12 @@ import (
 // empty) and include_disabled=true or false, and returns the targets as
 // devices (see normaliseRemoteTarget). Every failure gives an empty list.
 func (c *Client) GetAllRemoteTargets(ctx context.Context, orgID string, includeDisabled bool) []*Object {
+	targets, _ := c.listRemoteTargets(ctx, orgID, includeDisabled)
+	return targets
+}
+
+// listRemoteTargets is GetAllRemoteTargets with the failure as an error.
+func (c *Client) listRemoteTargets(ctx context.Context, orgID string, includeDisabled bool) ([]*Object, error) {
 	include := "false"
 	if includeDisabled {
 		include = "true"
@@ -22,13 +28,13 @@ func (c *Client) GetAllRemoteTargets(ctx context.Context, orgID string, includeD
 	}
 	if e != nil {
 		logging.Logf("goapi", "getAllRemoteTargets error: %s", e.Message)
-		return []*Object{}
+		return []*Object{}, e
 	}
 	out := make([]*Object, len(targets))
 	for i, t := range targets {
 		out[i] = normaliseRemoteTarget(t)
 	}
-	return out
+	return out, nil
 }
 
 // TestRemoteTarget calls POST /api/remote-targets/test with payload. W or

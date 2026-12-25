@@ -123,11 +123,26 @@ type DeviceFilters struct {
 // information where the API server has none, filtered and ordered by
 // filters. The order compares the fields as text.
 func (b *Backend) GetAllDevices(ctx context.Context, filters DeviceFilters) []*Object {
-	peers := b.api.GetAllPeers(ctx, filters.IncludeDeleted)
-	peers = append(peers, b.api.GetAllRemoteTargets(ctx, "", true)...)
+	devices, _ := b.ListDevices(ctx, filters)
+	return devices
+}
+
+// ListDevices is GetAllDevices for a device scope: the error says that
+// devices are missing from the list, or the folders they are in, so an
+// account with a limited scope can't be held to it by this list.
+func (b *Backend) ListDevices(ctx context.Context, filters DeviceFilters) ([]*Object, error) {
+	peers, failed := b.api.listPeers(ctx, filters.IncludeDeleted)
+	targets, err := b.api.listRemoteTargets(ctx, "", true)
+	if failed == nil {
+		failed = err
+	}
+	peers = append(peers, targets...)
 
 	if assignments, err := b.store.GetAllFolderAssignments(ctx); err != nil {
 		logging.Logf("goapi", "failed to overlay folder assignments: %v", err)
+		if failed == nil {
+			failed = err
+		}
 	} else {
 		for _, peer := range peers {
 			overlayFolder(peer, assignments)
@@ -210,7 +225,7 @@ func (b *Backend) GetAllDevices(ctx context.Context, filters DeviceFilters) []*O
 		}
 		return order.compare(z, a) < 0
 	})
-	return peers
+	return peers, failed
 }
 
 // overlayFolder sets folder_id from the console's assignment of the device,

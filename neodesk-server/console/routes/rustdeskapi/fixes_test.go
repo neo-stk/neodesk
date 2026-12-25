@@ -96,7 +96,8 @@ func TestUserGroupsAskForUserView(t *testing.T) {
 func scopedWorld(t *testing.T, db *store.DB) *routetest.World {
 	t.Helper()
 	db = storetest.Prepare(t, db, storetest.GoServerFirst)
-	api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`)
+	api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`).
+		On("GET /api/remote-targets?org_id=&include_disabled=true", http.StatusOK, `{"targets":[]}`)
 	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = "restricted" }})
 	mustExec(t, db, `INSERT INTO peer (id, uuid, info) VALUES ('D1', 'u-1', '{}'), ('D2', 'u-2', '{}')`)
 	mustExec(t, db, `INSERT INTO peers (id, uuid) VALUES ('D1', 'u-1'), ('D2', 'u-2')`)
@@ -183,6 +184,35 @@ func TestDeviceListsFollowTheScope(t *testing.T) {
 					t.Errorf("%s /api/group %s: %q, want %q (%s)", c.name, guid, peers, c.want, got.Body)
 				}
 			}
+		}
+	})
+}
+
+// While the account's scope can't be read, or what the access lists of the
+// folders say, a limited account gets no device, no folder and no address
+// book of the server, and the stored book stays as it is.
+func TestDeviceListsWithoutAReadableScope(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		w := scopedWorld(t, db)
+		mustExec(t, db, `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_1', 'Lab', '', '', 'manual', '')`)
+		admin, operator := clientToken(t, w, "admin"), clientToken(t, w, "operator")
+		book := `{"data":"{\"peers\":[{\"id\":\"D2\"}]}"}`
+		if got := w.SignedOut().Do("POST", "/api/ab", book, operator...); got.Status != 200 {
+			t.Fatalf("save the book: %d %s", got.Status, got.Body)
+		}
+		mustExec(t, db, `ALTER TABLE user_peer_grants RENAME TO grants_away`)
+		mustExec(t, db, `ALTER TABLE device_group_user_access RENAME TO access_away`)
+		for path, status := range map[string]int{"/api/peers": 200, "/api/devices": 200, "/api/ab": 500, "/api/ab/personal": 500, "/api/ab/tags": 500} {
+			got := w.SignedOut().Do("GET", path, "", operator...)
+			if got.Status != status || strings.Contains(got.Body, "D2") || strings.Contains(got.Body, "D1") {
+				t.Errorf("operator %s: %d %s, want %d without a device", path, got.Status, got.Body, status)
+			}
+		}
+		if got := w.SignedOut().Do("GET", "/api/group", "", operator...); strings.Contains(got.Body, "Lab") {
+			t.Errorf("operator /api/group: %d %s, want no folder", got.Status, got.Body)
+		}
+		if got := w.SignedOut().Do("GET", "/api/peers", "", admin...); !strings.Contains(got.Body, "D2") {
+			t.Errorf("admin /api/peers: %d %s, want every device", got.Status, got.Body)
 		}
 	})
 }

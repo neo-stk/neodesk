@@ -207,7 +207,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 // visibleAssignments cuts the devices of an assignment summary to those
 // the account may see; peer_count counts what is left.
 func (h *handlers) visibleAssignments(ctx context.Context, user *tokenUser, summary assignmentSummary) (assignmentSummary, error) {
-	limit := h.deviceLimit(ctx, user, h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{}))
+	_, limit := h.deviceLimit(ctx, user)
 	if limit == nil || len(summary.Peers) == 0 {
 		return summary, nil
 	}
