@@ -211,6 +211,43 @@ func TestAddressBookLeavesOutRemovedDevicesOutsideTheScope(t *testing.T) {
 	})
 }
 
+// The tags of an address book go to the devices of the account's scope only,
+// and not to one that would leave a tag group closed to the account.
+func TestAddressBookTagsFollowTheScope(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"DEV001","tags":["a"]},{"id":"DEV002","tags":["boss"]},{"id":"DEV003","tags":["boss"]}]}`)
+		for _, id := range []string{"DEV001", "DEV002", "DEV003", "DEV009"} {
+			api.On("PUT /api/peers/"+id+"/tags", http.StatusOK, `{"status":"updated"}`)
+		}
+		w := routetest.New(t, routetest.Options{DB: db, API: api})
+		mustExec(t, db, `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-boss', 'Boss', '', '', 'tag', 'boss')`)
+		mustExec(t, db, `INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-boss'`)
+		mustExec(t, db, `INSERT INTO user_peer_grants (user_id, peer_id) VALUES (?, 'DEV003')`, routetest.RoleIDs["operator"])
+		for _, c := range []struct{ role, want string }{
+			{"operator", "DEV001"},
+			{"admin", "DEV001,DEV002,DEV003,DEV009"},
+		} {
+			token := clientToken(t, w, c.role)
+			api.Calls()
+			body := `{"data":"{\"peers\":[{\"id\":\"DEV001\",\"tags\":[\"x\"]},{\"id\":\"DEV002\",\"tags\":[\"x\"]},{\"id\":\"DEV003\",\"tags\":[\"x\"]},{\"id\":\"DEV009\",\"tags\":[\"x\"]}]}"}`
+			if got := w.SignedOut().Do("POST", "/api/ab", body, token...); got.Status != http.StatusOK {
+				t.Fatalf("save as %s: %d %s", c.role, got.Status, got.Body)
+			}
+			var tagged []string
+			for _, call := range api.Calls() {
+				if id, ok := strings.CutPrefix(call, "PUT /api/peers/"); ok {
+					id, _, _ = strings.Cut(id, "/")
+					tagged = append(tagged, id)
+				}
+			}
+			if got := strings.Join(tagged, ","); got != c.want {
+				t.Errorf("devices tagged by the %s's book: %s, want %s", c.role, got, c.want)
+			}
+		}
+	})
+}
+
 // The strategies are read with device.view, so never by a pro account,
 // and a strategy's devices are those of the account's scope (BUGS RV4).
 func TestStrategiesFollowTheScopeAndTheProRule(t *testing.T) {

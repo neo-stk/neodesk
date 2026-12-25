@@ -155,6 +155,13 @@ var fixedSteps = []fixedStep{
 	// The user groups are listed only to an account with user.view:
 	// guest_issuer and viewer get the empty list, as pro does.
 	{"node", "526 GET /api/user-groups", "L52"},
+	// The tags of the operator's address book go only to devices of its
+	// scope: not to one of a group closed to it, nor to an id that is no
+	// device.
+	{"node", "74 POST /api/ab", "scope"},
+	{"node", "95 POST /api/ab", "scope"},
+	{"node", "98 POST /api/ab", "scope"},
+	{"node", "134 POST /api/ab/personal", "scope"},
 }
 
 // fixedStep is a step of the recordings of both databases ("node") or of
