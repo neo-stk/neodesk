@@ -677,3 +677,21 @@ func TestOpenTransfersAreCapped(t *testing.T) {
 		t.Errorf("an unknown action: status %d", status)
 	}
 }
+
+// A chunk the server can't save is answered with the reason, without the
+// server's folder.
+func TestAChunkThatIsNotSavedNamesNoFolder(t *testing.T) {
+	s, _ := newService(t)
+	record, err := s.CreateTransfer(Params{Filename: "note.txt", Size: float64(5), DeviceID: "dev"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(s.opts.Dir); err != nil {
+		t.Fatal(err)
+	}
+	answer := s.HandleMessage("dev", goapi.NewObject("action", "chunk", "transfer_id", record.ID, "data", "aGVsbG8="))
+	text, _ := answer.Get("error").(string)
+	if answer.Get("action") != "error" || !strings.HasPrefix(text, "The server could not save the chunk") || strings.Contains(text, "transfers") || strings.Contains(text, record.ID) {
+		t.Errorf("answered %q", text)
+	}
+}
