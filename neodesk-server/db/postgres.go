@@ -1866,10 +1866,7 @@ func (pg *PostgresDB) UpdatePeerFields(id string, fields map[string]string) erro
 // ── ID Change ─────────────────────────────────────────────────────────
 
 func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, newID string) error {
-	stmts := []struct {
-		query string
-		args  []any
-	}{
+	stmts := []peerIDStatement{
 		{`UPDATE device_tokens SET peer_id = $1 WHERE peer_id = $2`, []any{newID, oldID}},
 		{`UPDATE org_devices SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`UPDATE peers SET linked_peer_id = $1 WHERE linked_peer_id = $2`, []any{newID, oldID}},
@@ -1890,6 +1887,8 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		// The saved sign-in is sealed for the device's ID: it does not open
 		// under another one, so it goes, and so does one the new ID left
 		{`DELETE FROM device_signin WHERE device_id = $1 OR device_id = $2`, []any{oldID, newID}},
+		// and so are the device's passwords stored for organizations
+		{`DELETE FROM org_peer_credentials WHERE peer_id = $1 OR peer_id = $2`, []any{oldID, newID}},
 		// So is the console's device password; the device keeps the
 		// password it took, and its policy follows it
 		{`DELETE FROM device_passwords WHERE device_id = $1 OR device_id = $2`, []any{oldID, newID}},
@@ -1927,23 +1926,26 @@ func (pg *PostgresDB) cascadePeerIDInTx(ctx context.Context, tx pgx.Tx, oldID, n
 		{`UPDATE fleet_compliance SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`UPDATE device_connection_policies SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
 		{`UPDATE device_connection_mode_commands SET device_id = $1 WHERE device_id = $2`, []any{newID, oldID}},
-		// What its heartbeats left. A row under the new ID is of a device that
-		// had it before, stored by a heartbeat that was still under way
-		{`DELETE FROM server_config WHERE key = $1`, []any{"telemetry_seq_" + newID}},
-		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"telemetry_seq_" + newID, "telemetry_seq_" + oldID}},
-		{`DELETE FROM server_config WHERE key = $1`, []any{"device_packet_key_" + newID}},
-		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"device_packet_key_" + newID, "device_packet_key_" + oldID}},
-		{`DELETE FROM server_config WHERE key = $1`, []any{"strategy_sent_" + newID}},
-		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"strategy_sent_" + newID, "strategy_sent_" + oldID}},
-		{`DELETE FROM server_config WHERE key = $1`, []any{"telemetry_root_seq_" + newID}},
-		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"telemetry_root_seq_" + newID, "telemetry_root_seq_" + oldID}},
-		{`DELETE FROM server_config WHERE key = $1`, []any{"device_service_key_" + newID}},
-		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"device_service_key_" + newID, "device_service_key_" + oldID}},
-		{`DELETE FROM server_config WHERE key = $1`, []any{"app_missing_" + newID}},
-		{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{"app_missing_" + newID, "app_missing_" + oldID}},
 		// The new id is now an existing device's: an enrollment that a
 		// device queued under it meanwhile is stale
 		{`DELETE FROM server_config WHERE key = $1`, []any{"pending_device_" + newID}},
+	}
+	// What the server keeps of the device in its settings. A row under the
+	// new ID is of a device that had it before, also one stored by a heartbeat
+	// that was still under way
+	for _, prefix := range deviceConfigPrefixes {
+		stmts = append(stmts,
+			peerIDStatement{`DELETE FROM server_config WHERE key = $1`, []any{prefix + newID}},
+			peerIDStatement{`UPDATE server_config SET key = $1 WHERE key = $2`, []any{prefix + newID, prefix + oldID}})
+	}
+	var decision string
+	if err := tx.QueryRow(ctx, `SELECT value FROM server_config WHERE key = $1`, enrollmentDecisionPrefix+oldID).Scan(&decision); err != nil && err != pgx.ErrNoRows {
+		return fmt.Errorf("db: cascadePeerID %s→%s: %w", oldID, newID, err)
+	}
+	if moved, ok := movedApproval(decision, newID); ok {
+		stmts = append(stmts,
+			peerIDStatement{`DELETE FROM server_config WHERE key = $1`, []any{enrollmentDecisionPrefix + newID}},
+			peerIDStatement{`UPDATE server_config SET key = $1, value = $2 WHERE key = $3`, []any{enrollmentDecisionPrefix + newID, moved, enrollmentDecisionPrefix + oldID}})
 	}
 	for _, st := range stmts {
 		if _, err := tx.Exec(ctx, st.query, st.args...); err != nil {
