@@ -199,11 +199,10 @@ func (b *bridge) onMessage(data []byte) {
 // rendezvous message the web client sends (see rendezvousMessage.WebClient)
 // whose request (punch_hole_request, else request_relay) names a device
 // the link or the scope holds, or none. On
-// /ws/relay the first bytes must decode to a rendezvous message: for a
-// guest a relay request for the link's device, for an account a relay
-// request for a device of its scope or no relay request. They are held
-// until they decode and then go on together, as one message; later bytes
-// are not read. send is what goes on to the server when pass is true
+// /ws/relay the first bytes must decode to a relay request (firstRequest):
+// for a guest one for the link's device, for an account one for a device
+// of its scope. They are held until they decode and then go on together,
+// as one message; later bytes are not read. send is what goes on to the server when pass is true
 // (false: the bytes wait for more, or the bridge ended); opening says it
 // holds a request that opens a connection.
 func (b *bridge) readTargets(data []byte) (send []byte, pass, opening bool) {
@@ -234,14 +233,17 @@ func (b *bridge) readTargets(data []byte) (send []byte, pass, opening bool) {
 		return nil, false, false
 	}
 	b.relayBuffer = append(b.relayBuffer, data...)
-	msg, err := decodeRendezvous(b.relayBuffer)
-	if err != nil {
+	msg, whole := b.firstRequest()
+	if !whole {
 		return nil, false, false
 	}
-	var allowed bool
-	if b.guest != nil {
-		allowed = msg.RequestRelay != nil && msg.RequestRelay.ID == b.guest.peerID
-	} else if allowed = msg.RequestRelay == nil || b.s.inScope(b.conn.Context(), b.account, msg.RequestRelay.ID); allowed && msg.RequestRelay != nil {
+	allowed := false
+	switch {
+	case msg == nil || msg.RequestRelay == nil:
+	case b.guest != nil:
+		allowed = msg.RequestRelay.ID == b.guest.peerID
+	case b.s.inScope(b.conn.Context(), b.account, msg.RequestRelay.ID):
+		allowed = true
 		b.account.addTarget(msg.RequestRelay.ID)
 	}
 	if !allowed {
@@ -251,6 +253,29 @@ func (b *bridge) readTargets(data []byte) (send []byte, pass, opening bool) {
 	b.relayValidated = true
 	send, b.relayBuffer = b.relayBuffer, nil
 	return send, true, true
+}
+
+// firstRequest reads the held bytes of /ws/relay as the relay will: with
+// ?transport=message they are one message, which the bridge puts into a
+// frame, otherwise a stream whose first frame is the message. whole is
+// false while they need more; msg is nil for a first frame that is no
+// rendezvous message.
+func (b *bridge) firstRequest() (msg *rendezvousMessage, whole bool) {
+	if b.messageTransport {
+		msg, err := decodeRendezvous(b.relayBuffer)
+		return msg, err == nil
+	}
+	frames, err := (&frameDecoder{}).feed(b.relayBuffer)
+	if err != nil {
+		return nil, true
+	}
+	if len(frames) == 0 {
+		return nil, false
+	}
+	if msg, err = decodeRendezvous(frames[0]); err != nil {
+		return nil, true
+	}
+	return msg, true
 }
 
 // targetAllowed reports whether a rendezvous message's request names a
