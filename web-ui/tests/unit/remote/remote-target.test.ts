@@ -253,6 +253,9 @@ describe('an RDP or VNC session with guacd', () => {
 		const refused = await session();
 		refused.guacd.says(['error', 'Authentication failure', '769']);
 		expect(refused.events).toEqual([['login_error', 'Authentication failure']]);
+		expect(refused.s.state).toBe('waiting_password');
+		refused.guacd.onclose?.();
+		expect(refused.s.state).toBe('waiting_password');
 		const asked = await session();
 		asked.guacd.says(['required', 'password']);
 		expect(asked.events).toEqual([['password_required']]);
