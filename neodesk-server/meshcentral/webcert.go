@@ -16,6 +16,8 @@ type webCertHashes struct {
 	// path is the certificate's file, "" for one set with SetWebCert.
 	path   string
 	hashes [][]byte
+	// unknown: that no certificate is known is in the log.
+	unknown bool
 	// failed: the file couldn't be read the last time, which is in the log.
 	failed bool
 }
@@ -46,6 +48,9 @@ func (g *Gateway) knowsWebCert(hash []byte) bool {
 	defer w.mu.Unlock()
 	if w.path != "" {
 		w.read()
+	} else if len(w.hashes) == 0 && !w.unknown {
+		w.unknown = true
+		log.Printf("[mesh] warning: agents can't be checked for the web certificate they see: set MESH_WEB_CERT_FILE to the certificate your reverse proxy uses")
 	}
 	return len(w.hashes) == 0 || slices.ContainsFunc(w.hashes, func(h []byte) bool { return bytesEqual(hash, h) })
 }
