@@ -1267,14 +1267,18 @@ func (s *Service) accountReaches(ctx context.Context, account string, c *Connect
 	if c.Scope != ScopeOrganization {
 		return false, nil
 	}
-	// the membership the way devicefields.Memberships reads it, with its
-	// error: a failed read refuses this run and doesn't stop the rollout
-	var n int
-	err = s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM org_users WHERE org_id = ? AND server_user_id = ? AND server_user_id > 0`, c.OrgID, id).Scan(&n)
+	// the membership the way MembershipsOf reads it, but a missing table is
+	// an error too: a failed read refuses this run and doesn't stop the
+	// rollout
+	linked, err := columnCount(ctx, s.o.DB, "org_users", "server_user_id")
 	if err != nil {
-		if err = s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM org_users WHERE org_id = ? AND username = ?`, c.OrgID, account).Scan(&n); err != nil {
-			return false, err
-		}
+		return false, err
 	}
-	return n > 0, nil
+	var n int
+	if linked > 0 {
+		err = s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM org_users WHERE org_id = ? AND server_user_id = ? AND server_user_id > 0`, c.OrgID, id).Scan(&n)
+	} else {
+		err = s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM org_users WHERE org_id = ? AND username = ?`, c.OrgID, account).Scan(&n)
+	}
+	return err == nil && n > 0, err
 }

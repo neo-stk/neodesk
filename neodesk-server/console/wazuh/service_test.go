@@ -406,3 +406,21 @@ func TestTheAuditFileSwitchIsStored(t *testing.T) {
 		}
 	})
 }
+
+// Whether the account of a rollout still belongs to the organization is
+// asked by the account, never by a row that only has its name because the
+// first read failed.
+func TestAFailedMembershipReadReachesNothing(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl := newFleet(t, db)
+		c, _ := fl.connection(ScopeOrganization, "acme")
+		fl.exec(`INSERT INTO users (username, password_hash, role) VALUES ('olga', 'x', 'operator')`)
+		fl.exec(`ALTER TABLE org_users RENAME TO org_users_away`)
+		// A row with the name of the account; reading whose it is fails
+		fl.exec(`CREATE VIEW org_users AS SELECT id AS org_id, CAST('olga' AS TEXT) AS username, ` +
+			db.Pick(`json('{' || id)`, `1 / (length(id) - length(id))`) + ` AS server_user_id FROM organizations WHERE id = 'acme'`)
+		if ok, err := fl.s.accountReaches(t.Context(), "olga", c); ok || err == nil {
+			t.Errorf("reaches %v, %v; want the error", ok, err)
+		}
+	})
+}
