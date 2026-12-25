@@ -67,4 +67,7 @@ test("the Mac's service key and the Companion release that wait can be approved"
 		expected_tag: before
 	});
 	expect(send('GET', '/api/companion-releases/source')).toMatchObject({ approved_tag: pilot?.tag });
+	// The Companions without a group get it now
+	const after = send('GET', '/api/companion-releases/rollout').groups as { name: string }[];
+	expect(after.find((g) => g.name === '')).toMatchObject({ tag: pilot?.tag, results: { pending: 2 } });
 });

@@ -413,6 +413,26 @@ export class DemoResponder {
 		if (verb !== 'withdraw') this.remove('/api/onboard/service-keys', id);
 	}
 
+	/** How far each Companion is after a change, as the server says it */
+	private rolloutResults(body: Obj, groups: Obj[]): void {
+		for (const g of groups) g.results = {};
+		for (const d of (Array.isArray(body.devices) ? body.devices : []) as Obj[]) {
+			const g = groups.find((x) => x.name === d.group);
+			if (!g) continue;
+			if (!d.group && !body.require_approval) d.result = 'automatic';
+			else if (!g.tag) d.result = 'unpinned';
+			else if (d.version === g.version) d.result = 'installed';
+			else if (d.version === g.rollback_from) d.result = 'rollback_pending';
+			else
+				d.result =
+					String(d.version).localeCompare(String(g.version), 'en', { numeric: true }) < 0
+						? 'pending'
+						: 'ahead';
+			const results = g.results as Record<string, number>;
+			results[String(d.result)] = (results[String(d.result)] ?? 0) + 1;
+		}
+	}
+
 	/** The Companions' update groups: a release pinned or promoted, approval turned on or off */
 	private changeRollout(change: Obj): Answer {
 		const a = clone(this.store.get(ROLLOUT));
@@ -429,6 +449,16 @@ export class DemoResponder {
 		if (change.action === 'approval') body.require_approval = change.on;
 		if (change.action === 'assign' && Array.isArray(body.devices))
 			for (const d of body.devices as Obj[]) if (d.device_id === change.device_id) d.group = change.group;
+		// Companions without a group follow Production's release while approval is on
+		const production = groups.find((g) => g.name === 'production');
+		const ungrouped = groups.find((g) => g.name === '');
+		if (production && ungrouped) {
+			const { tag, version, rollback_from } = body.require_approval
+				? production
+				: { tag: '', version: '', rollback_from: '' };
+			Object.assign(ungrouped, { tag, version, rollback_from });
+			this.rolloutResults(body, groups);
+		}
 		this.store.set(ROLLOUT, a);
 		// The page reads the approval from the import source
 		const source = clone(this.store.get(COMPANION_SOURCE));
