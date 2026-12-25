@@ -22,7 +22,7 @@ type Service struct {
 	now func() time.Time
 	// keeps reports whether the integration a kept_by mark names still
 	// keeps its fields (SetKeeper); nil: every mark keeps.
-	keeps func(ctx context.Context, keptBy string) bool
+	keeps func(ctx context.Context, q store.Querier, keptBy string) bool
 }
 
 // New returns the service on a migrated database.
@@ -382,7 +382,7 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (*Change, erro
 		if err != nil {
 			return err
 		}
-		if s.kept(ctx, before) {
+		if s.kept(ctx, tx, before) {
 			return keptRefusal(before)
 		}
 		if in.Key != nil && strings.TrimSpace(*in.Key) != before.Key {
@@ -568,7 +568,7 @@ func (s *Service) Delete(ctx context.Context, id int64) (*Field, int, error) {
 		if f, err = fieldOf(ctx, tx, id); err != nil {
 			return err
 		}
-		if s.kept(ctx, f) {
+		if s.kept(ctx, tx, f) {
 			return keptRefusal(f)
 		}
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM device_field_values WHERE field_id = ?`, id).Scan(&n); err != nil {
