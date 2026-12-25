@@ -99,7 +99,10 @@ func (h *handlers) maySee(ctx context.Context, user *session.User, device any) (
 	if !isText || id == "" {
 		return true, nil
 	}
-	row := h.d.Backend.GetDeviceByID(ctx, id, true)
+	row, err := h.d.Backend.FindDevice(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("look device %s up: %w", id, err)
+	}
 	if row == nil {
 		return true, nil
 	}

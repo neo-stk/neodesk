@@ -363,7 +363,10 @@ func (h *handlers) knownDevice(r *http.Request, deviceID any) (*goapi.Object, bo
 	if !goapi.Truthy(deviceID) {
 		return nil, true, nil
 	}
-	device := h.d.Backend.GetDeviceByID(r.Context(), jsreq.String(deviceID), true)
+	device, err := h.d.Backend.FindDevice(r.Context(), jsreq.String(deviceID))
+	if err != nil {
+		return nil, false, err
+	}
 	if device == nil {
 		return nil, true, nil
 	}
