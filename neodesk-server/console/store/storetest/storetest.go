@@ -15,6 +15,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool"
+	_ "github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool/pgpooltest" // one connection on request
 )
 
 // PostgresEnv is the environment variable with the DSN of a PostgreSQL
