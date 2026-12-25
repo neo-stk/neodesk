@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
 	"regexp"
 	"strings"
@@ -269,6 +270,10 @@ func (s *Service) SyncAgentsNow(ctx context.Context, connID string) (*SyncResult
 // suggests from what is stored.
 func (s *Service) syncAgents(wazuhCtx, dbCtx context.Context, c *Connection, run *syncRun, requests *int64) *SyncResult {
 	res := &SyncResult{ConnectionID: c.ID, Notes: []string{}}
+	if groupMissing(c) {
+		res.Error = fmt.Sprintf(refusalNoGroup, OrgGroupName(c.OrgID))
+		return res
+	}
 	cl, err := s.clientFor(c)
 	if err != nil {
 		res.Error = err.Error()

@@ -68,6 +68,10 @@ func (s *Service) SetUp(ctx context.Context, id string, admin AdminLogin) (*Setu
 	if s.orgMissing(ctx, c) {
 		return nil, errOrgGone
 	}
+	// Without its group the role would reach every agent of the manager
+	if groupMissing(c) {
+		return nil, groupRefusal(c)
+	}
 
 	token, err := newToken()
 	if err != nil {

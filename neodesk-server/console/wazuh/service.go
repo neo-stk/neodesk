@@ -280,6 +280,25 @@ func OneGroup(c *Connection) bool {
 	return c.Scope == ScopeOrganization && !c.WholeManager
 }
 
+// groupMissing reports whether a one-group connection names no group. It
+// may read nothing then: a list without a group is every organization's.
+func groupMissing(c *Connection) bool { return OneGroup(c) && c.AgentGroup == "" }
+
+// groupRefusal asks for the group of a connection that names none
+// (groupMissing).
+func groupRefusal(c *Connection) error {
+	group := OrgGroupName(c.OrgID)
+	return invalidKey("agent_group", "wazuh_agent_group_required", fmt.Sprintf(refusalNoGroup, group), group)
+}
+
+// showsNothing reports whether nothing stored of a connection's agents may
+// be shown or read again: its organization is gone, or it names no group,
+// so its agents may be any organization's. They stay stored until the
+// group is named (forgetAgents).
+func (s *Service) showsNothing(ctx context.Context, c *Connection) bool {
+	return groupMissing(c) || s.orgMissing(ctx, c)
+}
+
 // RoleGroup is the agent group a connection's role is narrowed to: an
 // organization's connection's group, "" for a connection of the server.
 func RoleGroup(c *Connection) string {
@@ -733,7 +752,7 @@ func (s *Service) apply(ctx context.Context, c *Connection, in Input, creating b
 		// organization's
 		if !creating && !contains(changed, "whole_manager") {
 			return nil, invalidKey("agent_group", "wazuh_agent_group_required",
-				"An organization's connection reads the agents of one Wazuh group: name the group, "+OrgGroupName(c.OrgID)+" by default.",
+				fmt.Sprintf(refusalNoGroup, OrgGroupName(c.OrgID)),
 				OrgGroupName(c.OrgID))
 		}
 		c.AgentGroup = OrgGroupName(c.OrgID)
@@ -823,14 +842,17 @@ func (s *Service) Create(ctx context.Context, in Input, by string) (*Connection,
 	if _, err := s.apply(ctx, c, in, true); err != nil {
 		return nil, err
 	}
-	if err := insertConnection(ctx, s.o.DB, c); err != nil {
-		return nil, err
-	}
-	if c.AgentGroup != "" || c.AuditFile || c.SCAPolicy || c.ClientMinVersion != "" || c.WholeManager {
-		if _, err := s.o.DB.Exec(ctx, `UPDATE wazuh_connections SET agent_group = ?, audit_file = ?, sca_policy = ?, client_min_version = ?, whole_manager = ? WHERE id = ?`,
-			c.AgentGroup, boolInt(c.AuditFile), boolInt(c.SCAPolicy), c.ClientMinVersion, boolInt(c.WholeManager), c.ID); err != nil {
-			return nil, err
+	// Both or neither: a connection without its group would read every
+	// organization's agents
+	if err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		if err := insertConnection(ctx, tx, c); err != nil {
+			return err
 		}
+		_, err := tx.Exec(ctx, `UPDATE wazuh_connections SET agent_group = ?, audit_file = ?, sca_policy = ?, client_min_version = ?, whole_manager = ? WHERE id = ?`,
+			c.AgentGroup, boolInt(c.AuditFile), boolInt(c.SCAPolicy), c.ClientMinVersion, boolInt(c.WholeManager), c.ID)
+		return err
+	}); err != nil {
+		return nil, err
 	}
 	return c, nil
 }

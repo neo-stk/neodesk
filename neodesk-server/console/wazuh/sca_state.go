@@ -294,7 +294,7 @@ func (s *Service) ReadSCANow(ctx context.Context, connID string) (*SCAReadResult
 	if err != nil {
 		return nil, err
 	}
-	if !stateEnabled(c, SyncSCA) || s.orgMissing(ctx, c) {
+	if !stateEnabled(c, SyncSCA) || s.showsNothing(ctx, c) {
 		return nil, ErrSyncOff
 	}
 	if err := resetSCASchedule(ctx, s.o.DB, c.ID, ""); err != nil {

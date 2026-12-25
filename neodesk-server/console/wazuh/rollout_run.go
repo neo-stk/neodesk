@@ -354,7 +354,7 @@ const maxPlanList = 200
 // would do after that change, run as by (a change makes its author the
 // account the rollout runs as): what a person is asked to confirm.
 func (s *Service) RolloutDryRun(ctx context.Context, connID string, in RolloutInput, by string) (*RolloutPlan, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, err
 	}
@@ -419,7 +419,7 @@ func (s *Service) RolloutsDue(ctx context.Context) {
 // a second run, here or on another instance, finds it held and does
 // nothing (ErrRolloutBusy).
 func (s *Service) RunRollout(ctx context.Context, connID string) (*RolloutPlan, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, err
 	}

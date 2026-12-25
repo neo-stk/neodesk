@@ -407,6 +407,82 @@ func TestTheAuditFileSwitchIsStored(t *testing.T) {
 	})
 }
 
+// A connection is stored with its group or not at all, and an
+// organization's connection without a group, from before groups were
+// required, reads no agents and is not set up.
+func TestAnOrganizationsConnectionNeedsItsGroup(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl := newFleet(t, db)
+		ctx := t.Context()
+		c, _ := fl.connection(ScopeOrganization, "acme", active("001", "pc-01", ""))
+		count := func(table string) (n int) {
+			t.Helper()
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM `+table).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+
+		fl.exec(`UPDATE wazuh_connections SET agent_group = '' WHERE id = ?`, c.ID)
+		res := fl.sync(c)
+		if key, group, ok := SharedRefusalKey(res.Error); !ok || key != "wazuh_agent_group_required" || group != OrgGroupName("acme") || count("wazuh_agents") != 0 {
+			t.Errorf("a sync without the group: %+v, %d agents", res, count("wazuh_agents"))
+		}
+		_, err := fl.s.SetUp(ctx, c.ID, AdminLogin{APIUser: "wazuh", APIPassword: "Adm1n-Secr3t."})
+		if bad, ok := IsInvalid(err); !ok || bad.Field != "agent_group" {
+			t.Errorf("a setup without the group: %v", err)
+		}
+		fl.exec(`UPDATE wazuh_connections SET agent_group = 'default' WHERE id = ?`, c.ID)
+		if res := fl.sync(c); res.Error != "" || count("wazuh_agents") != 1 {
+			t.Errorf("a sync with the group: %+v", res)
+		}
+
+		// What was stored before is shown to nobody while the group is missing
+		fl.device("100000001", "pc-01", "", "acme")
+		fl.exec(`UPDATE wazuh_agents SET device_id = '100000001', link_kind = 'manual'`)
+		shown := func() (agents, onDevice, counted int, readable bool) {
+			t.Helper()
+			list, err := fl.s.Agents(ctx, c.ID, AgentFilter{Gone: "all"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, one := fl.s.Agent(ctx, c.ID, "001")
+			dev, err := fl.s.DeviceAgents(ctx, "100000001")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cov, err := fl.s.Coverage(ctx, c.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return list.Total + len(list.Agents), len(dev), cov.Agents, one == nil
+		}
+		if agents, onDevice, counted, readable := shown(); agents != 2 || onDevice != 1 || counted != 1 || !readable {
+			t.Fatalf("with the group: %d agents, %d on the device, %d counted, readable %v", agents, onDevice, counted, readable)
+		}
+		fl.exec(`UPDATE wazuh_connections SET agent_group = '', sync_vulnerabilities = 1 WHERE id = ?`, c.ID)
+		if agents, onDevice, counted, readable := shown(); agents+onDevice+counted != 0 || readable {
+			t.Errorf("without the group: %d agents, %d on the device, %d counted, readable %v", agents, onDevice, counted, readable)
+		}
+		stateless, err := loadConnection(ctx, db, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fl.s.runDeviceState(ctx, stateless, SyncVulnerabilities, nil); !errors.Is(err, ErrSyncOff) {
+			t.Errorf("the state read without the group: %v", err)
+		}
+
+		// The second of the two writes fails
+		fl.exec(`ALTER TABLE wazuh_connections RENAME COLUMN sca_policy TO sca_policy_away`)
+		if _, err := fl.s.Create(ctx, Input{Name: ptr("Acme 2"), Scope: ptr(ScopeOrganization), OrgID: ptr("acme"), APIURL: ptr("https://10.0.0.7:55000"), Sync: syncAgents(true)}, "x"); err == nil {
+			t.Fatal("the connection was made without its second write")
+		}
+		if n := count("wazuh_connections"); n != 1 {
+			t.Errorf("%d connections after the failed create, want 1", n)
+		}
+	})
+}
+
 // Whether the account of a rollout still belongs to the organization is
 // asked by the account, never by a row that only has its name because the
 // first read failed.
