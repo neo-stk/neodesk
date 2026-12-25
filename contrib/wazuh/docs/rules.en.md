@@ -622,3 +622,4 @@
 | 117755 | 5 | `audit.entry` | `device_service_key_approved` | `neodesk`, `neodesk_device`, `neodesk_audit_chain` | `hipaa_164.312.a.1`, `nist_800_53_AC.3`, `tsc_CC6.1` | – |
 | 117756 | 3 | `audit.entry` | `device_service_key_refused` | `neodesk`, `neodesk_device`, `neodesk_audit_chain` | `nist_800_53_CM.8`, `tsc_CC6.1` | – |
 | 117757 | 5 | `audit.entry` | `device_service_key_withdrawn` | `neodesk`, `neodesk_device`, `neodesk_audit_chain` | `nist_800_53_CM.8`, `tsc_CC6.1` | – |
+| 117758 | 7 | `audit.entry` | `audit_records_missing` | `neodesk`, `neodesk_device` | `pci_dss_10.2.3`, `hipaa_164.312.b`, `nist_800_53_AU.9`, `tsc_CC7.2` | – |

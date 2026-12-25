@@ -11,7 +11,7 @@ import { failureKey } from '../../../src/lib/api/neopbx.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import NeoPBXSection from '../../../src/lib/integrations/neopbx/NeoPBXSection.svelte';
 import NeoPBXSheet from '../../../src/lib/integrations/neopbx/NeoPBXSheet.svelte';
-import { hostOf, linkBody, linkProblems } from '../../../src/lib/integrations/neopbx/link.ts';
+import { linkBody, linkProblems, serverOf } from '../../../src/lib/integrations/neopbx/link.ts';
 import CallButton from '../../../src/lib/neopbx/CallButton.svelte';
 import { callable } from '../../../src/lib/neopbx/call.ts';
 import IncomingCalls from '../../../src/lib/neopbx/IncomingCalls.svelte';
@@ -43,7 +43,7 @@ const stored: NeoPBXLink = {
 };
 
 describe('the sheet', () => {
-	test('a stored token stays for the same host and is needed again for another', () => {
+	test('a stored token stays for the same server and is needed again for another', () => {
 		expect(
 			linkProblems(
 				{ url: 'https://pbx.fernhill.example/', token: '', enabled: true, matchEmail: false, extensions: {} },
@@ -58,6 +58,12 @@ describe('the sheet', () => {
 		).toEqual({
 			token: 'token'
 		});
+		expect(
+			linkProblems(
+				{ url: 'http://pbx.fernhill.example', token: '', enabled: true, matchEmail: false, extensions: {} },
+				stored
+			)
+		).toEqual({ token: 'token' });
 		expect(
 			linkProblems(
 				{
@@ -86,7 +92,7 @@ describe('the sheet', () => {
 		).toEqual({
 			url: 'address'
 		});
-		expect(hostOf('https://PBX.example:8443/x')).toBe('pbx.example:8443');
+		expect(serverOf('https://PBX.example:8443/x')).toBe('https://pbx.example:8443');
 	});
 
 	test('the body carries the token only when one was typed', () => {

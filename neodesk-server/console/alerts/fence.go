@@ -37,19 +37,21 @@ type ResponseFence struct {
 	BanMinutes       int
 }
 
-// ReadResponseFence reads the fence; a fence that can't be read is off.
-func ReadResponseFence(ctx context.Context, db *store.DB) ResponseFence {
+// ReadResponseFence reads the fence. With an error it is the zero fence,
+// which is off: who acts on it does nothing then, and who changes or shows
+// it reports the error.
+func ReadResponseFence(ctx context.Context, db *store.DB) (ResponseFence, error) {
 	var f ResponseFence
 	rows, err := db.Query(ctx, `SELECT key, value FROM settings WHERE key IN (?, ?, ?, ?, ?, ?, ?)`, FenceAutoIsolateKey, FencePerHourKey,
 		FencePerSourceHourKey, FenceActionsPerHourKey, FenceActionsPerSourceHourKey, BanFailedSigninsKey, BanMinutesKey)
 	if err != nil {
-		return ResponseFence{}
+		return ResponseFence{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var key, value string
-		if rows.Scan(&key, &value) != nil {
-			return ResponseFence{}
+		if err := rows.Scan(&key, &value); err != nil {
+			return ResponseFence{}, err
 		}
 		switch key {
 		case FenceAutoIsolateKey:
@@ -68,24 +70,34 @@ func ReadResponseFence(ctx context.Context, db *store.DB) ResponseFence {
 			f.BanMinutes, _ = strconv.Atoi(value)
 		}
 	}
-	if rows.Err() != nil {
-		return ResponseFence{}
+	if err := rows.Err(); err != nil {
+		return ResponseFence{}, err
 	}
-	return f
+	return f, nil
 }
 
-// WriteResponseFence stores the fence.
-func WriteResponseFence(ctx context.Context, db *store.DB, f ResponseFence) error {
+// values are the fence's rows in the settings table.
+func (f ResponseFence) values() map[string]string {
+	return map[string]string{
+		FenceAutoIsolateKey:          strconv.FormatBool(f.AutoIsolate),
+		FencePerHourKey:              strconv.Itoa(f.PerHour),
+		FencePerSourceHourKey:        strconv.Itoa(f.PerSourceHour),
+		FenceActionsPerHourKey:       strconv.Itoa(f.ActionsPerHour),
+		FenceActionsPerSourceHourKey: strconv.Itoa(f.ActionsPerSourceHour),
+		BanFailedSigninsKey:          strconv.FormatBool(f.BanFailedSignins),
+		BanMinutesKey:                strconv.Itoa(f.BanMinutes),
+	}
+}
+
+// ChangeResponseFence stores what to changes of the fence from, and leaves
+// the other settings as they are.
+func ChangeResponseFence(ctx context.Context, db *store.DB, from, to ResponseFence) error {
+	stored := from.values()
 	return db.InTx(ctx, func(tx *store.Tx) error {
-		for key, value := range map[string]string{
-			FenceAutoIsolateKey:          strconv.FormatBool(f.AutoIsolate),
-			FencePerHourKey:              strconv.Itoa(f.PerHour),
-			FencePerSourceHourKey:        strconv.Itoa(f.PerSourceHour),
-			FenceActionsPerHourKey:       strconv.Itoa(f.ActionsPerHour),
-			FenceActionsPerSourceHourKey: strconv.Itoa(f.ActionsPerSourceHour),
-			BanFailedSigninsKey:          strconv.FormatBool(f.BanFailedSignins),
-			BanMinutesKey:                strconv.Itoa(f.BanMinutes),
-		} {
+		for key, value := range to.values() {
+			if value == stored[key] {
+				continue
+			}
 			if _, err := tx.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 				key, value); err != nil {
 				return err

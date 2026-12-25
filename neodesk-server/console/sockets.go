@@ -32,6 +32,7 @@ func registerSockets(d *kit.Deps, signalProof func(userID int64, consoleSession 
 		GuestCookie: d.GuestAccess.CookieName(),
 		Devices:     d.RemoteRelay.Device,
 		CanAccess:   d.DeviceGroups.UserCanAccessDevice,
+		FeaturesOff: d.Access.ClientFeaturesOff,
 	})
 	d.GuestAccess.OnRevoke(webClient.InvalidateGuestGrant)
 	webClient.Register(d.Sockets)

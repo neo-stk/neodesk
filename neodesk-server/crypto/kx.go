@@ -32,12 +32,11 @@ const (
 	kxWireLatest uint32 = KxVersion1
 )
 
-// The first released version of each app that runs version 2, such as
-// "1.7.0". Fill them in when the apps are released: until both are there an
-// admin can't require version 2, which no installed app could meet.
+// The first released version of each app that runs version 2. While one is
+// empty an admin can't require version 2, which no installed app could meet.
 const (
-	kx2DesktopVersion   = ""
-	kx2CompanionVersion = ""
+	kx2DesktopVersion   = "1.7.1"
+	kx2CompanionVersion = "1.7.1"
 )
 
 // KxApps are the app versions an exchange version needs at least.

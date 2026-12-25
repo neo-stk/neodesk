@@ -779,4 +779,33 @@ func TestWazuhBrakeAnnouncesOnce(t *testing.T) {
 	})
 }
 
+// Every pause of the brake has its own audit entry, also one that looks like
+// the pause before.
+func TestWazuhBrakeAuditsEveryPause(t *testing.T) {
+	eachWazuhWorld(t, func(t *testing.T, w *wazuhWorld) {
+		ctx := context.Background()
+		id := w.rule(WazuhRule{MinLevel: 7, BrakePerHour: 2}, nil)
+		rules, err := w.engine.store.enabledRules(ctx, RuleTypeWazuh)
+		if err != nil || len(rules) != 1 {
+			t.Fatalf("rules %v %v", rules, err)
+		}
+		for pause := 1; pause <= 2; pause++ {
+			for i := range 3 {
+				w.exec(`INSERT INTO alert_history (rule_id, device_id, severity, message, triggered_at, source, external_id)
+					VALUES (?, 'P', 'critical', 'm', ?, 'wazuh', ?)`, id, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), strconv.Itoa(pause)+"x"+strconv.Itoa(i))
+			}
+			if stop, err := w.engine.brake(ctx, rules[0], &WazuhRule{MinLevel: 7, BrakePerHour: 2}); err != nil || !stop {
+				t.Fatalf("pause %d: %v %v", pause, stop, err)
+			}
+			w.work()
+			if len(w.audits) != pause {
+				t.Fatalf("after pause %d: audits %q", pause, w.audits)
+			}
+			// A person resumes it, and the hour passes
+			w.exec(`DELETE FROM maintenance_snoozes WHERE rule_id = ?`, id)
+			w.exec(`UPDATE alert_history SET triggered_at = '2026-01-01 00:00:00' WHERE rule_id = ?`, id)
+		}
+	})
+}
+
 var _ = time.Second

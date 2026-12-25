@@ -6,6 +6,7 @@ package signal
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -46,6 +47,7 @@ type tcpPunchConn struct {
 	writeMu   sync.Mutex
 	createdAt time.Time // M2: track creation time for TTL eviction
 	peerID    string    // set after RegisterPk on this TCP session
+	alive     tcpAlive  // tcp_alive.go
 	// panel marks the console's bridge of the browser viewer (a plain
 	// connection from a trusted proxy address with the panel proof);
 	// panelTLS that the proof says the browser's upgrade came over HTTPS.
@@ -752,6 +754,7 @@ func (s *Server) handleTCPConn(conn net.Conn) {
 // handleSecureTCPConn handles a TCP connection with NaCl encryption active.
 func (s *Server) handleSecureTCPConn(sc *crypto.SecureTCPConn, addrKey string) {
 	pc := &tcpPunchConn{conn: sc, secure: sc, createdAt: time.Now()}
+	defer pc.stopKeepAlive()
 	registered := false
 	defer func() {
 		if registered {
@@ -762,6 +765,12 @@ func (s *Server) handleSecureTCPConn(sc *crypto.SecureTCPConn, addrKey string) {
 
 	for {
 		msg, err := sc.ReadMessage(30 * time.Second)
+		if errors.Is(err, codec.ErrEmptyFrame) {
+			if s.answeredKeepAlive(pc) {
+				continue
+			}
+			return
+		}
 		if err != nil {
 			if !isNormalClose(err) {
 				log.Printf("[signal] Secure TCP read from %s: %v", addrKey, err)
@@ -803,6 +812,7 @@ func (s *Server) handleSecureTCPConn(sc *crypto.SecureTCPConn, addrKey string) {
 				return
 			}
 		}
+		s.keepAliveAfter(pc, msg, resp)
 
 		if !keepAlive {
 			return
@@ -815,6 +825,7 @@ func (s *Server) handleSecureTCPConn(sc *crypto.SecureTCPConn, addrKey string) {
 // for the browser's web client, whose first message is the panel proof.
 func (s *Server) handlePlainTCPConn(conn net.Conn, addrKey string, firstMsg *pb.RendezvousMessage) {
 	pc := &tcpPunchConn{conn: conn, createdAt: time.Now()}
+	defer pc.stopKeepAlive()
 	registered := false
 	defer func() {
 		if registered {
@@ -861,6 +872,7 @@ func (s *Server) handlePlainTCPConn(conn net.Conn, addrKey string, firstMsg *pb.
 					return
 				}
 			}
+			s.keepAliveAfter(pc, firstMsg, resp)
 
 			if !keepAlive {
 				return
@@ -871,6 +883,12 @@ func (s *Server) handlePlainTCPConn(conn net.Conn, addrKey string, firstMsg *pb.
 	// Continue reading subsequent messages.
 	for {
 		msg, err := codec.ReadRawProto(conn, 30*time.Second)
+		if errors.Is(err, codec.ErrEmptyFrame) {
+			if s.answeredKeepAlive(pc) {
+				continue
+			}
+			return
+		}
 		if err != nil {
 			if !isNormalClose(err) {
 				log.Printf("[signal] TCP read from %s: %v", addrKey, err)
@@ -901,6 +919,7 @@ func (s *Server) handlePlainTCPConn(conn net.Conn, addrKey string, firstMsg *pb.
 				return
 			}
 		}
+		s.keepAliveAfter(pc, msg, resp)
 
 		if !keepAlive {
 			return
@@ -1264,7 +1283,7 @@ func (s *Server) cleanupTCPPunchConns() {
 	defer s.wg.Done()
 
 	const (
-		maxTTL     = 2 * time.Minute // hard TTL per entry (well beyond 30s read timeout)
+		maxTTL     = 2 * time.Minute // per entry, since a registered device last answered (well beyond 30s read timeout)
 		maxEntries = 10000           // hard cap on total pending connections
 	)
 
@@ -1284,8 +1303,8 @@ func (s *Server) cleanupTCPPunchConns() {
 				count++
 				pc := value.(*tcpPunchConn)
 
-				// Evict entries older than maxTTL
-				if now.Sub(pc.createdAt) > maxTTL {
+				// Evict entries nobody was heard on for maxTTL
+				if now.Sub(pc.lastSeen()) > maxTTL {
 					s.tcpPunchConns.Delete(key)
 					pc.conn.Close()
 					evicted++
@@ -1293,7 +1312,7 @@ func (s *Server) cleanupTCPPunchConns() {
 				}
 
 				// If over capacity, evict oldest first (simple approach: evict all over TTL/2)
-				if count > maxEntries && now.Sub(pc.createdAt) > maxTTL/2 {
+				if count > maxEntries && now.Sub(pc.lastSeen()) > maxTTL/2 {
 					s.tcpPunchConns.Delete(key)
 					pc.conn.Close()
 					evicted++

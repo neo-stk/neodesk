@@ -123,6 +123,43 @@ func TestWebhooksNeedServerConfigAndKeepSecretsMasked(t *testing.T) {
 	})
 }
 
+// Header values and tokens stay with the server they were given for:
+// another one needs them again, left out or masked.
+func TestStoredValuesStayWithTheirServer(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		a := routetest.New(t, routetest.Options{DB: db}).As("admin")
+		for _, c := range []struct {
+			name, make, code string
+			refused, stored  []string
+		}{
+			{"webhook", `{"kind":"webhook","name":"Ops","url":"https://hooks.example.com/in","events":["alert.raised"],"headers":{"Authorization":"Bearer t"}}`,
+				"invalid_headers",
+				[]string{`{"url":"https://other.example.com/in"}`, `{"url":"http://hooks.example.com/in"}`, `{"url":"https://hooks.example.com:8443/in"}`,
+					`{"url":"https://other.example.com/in","headers":{"Authorization":"********","X-Team":"blue"}}`},
+				[]string{`{"url":"https://HOOKS.example.com:443/out"}`, `{"url":"https://other.example.com/in","headers":{"Authorization":"Bearer u"}}`,
+					`{"headers":{}}`, `{"url":"https://hooks.example.com/in"}`}},
+			{"gotify", `{"kind":"gotify","name":"Ops","settings":{"server":"https://gotify.example.com"},"secrets":{"token":"AbC123"}}`,
+				"invalid_secrets.token",
+				[]string{`{"settings":{"server":"https://other.example.com"}}`, `{"settings":{"server":"https://other.example.com"},"secrets":{"token":"********"}}`},
+				[]string{`{"settings":{"server":"https://gotify.example.com/push"},"secrets":{"token":"********"}}`,
+					`{"settings":{"server":"https://other.example.com"},"secrets":{"token":"DeF456"}}`}},
+		} {
+			var made view
+			data(t, a.Do("POST", "/api/integrations/targets", c.make), &made)
+			for _, body := range c.refused {
+				if res := a.Do("PATCH", "/api/integrations/targets/"+made.ID, body); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"`+c.code+`"`) {
+					t.Errorf("%s: %s: %d %s", c.name, body, res.Status, res.Body)
+				}
+			}
+			for _, body := range c.stored {
+				if res := a.Do("PATCH", "/api/integrations/targets/"+made.ID, body); res.Status != http.StatusOK {
+					t.Errorf("%s: %s: %d %s", c.name, body, res.Status, res.Body)
+				}
+			}
+		}
+	})
+}
+
 // The address rule: loopback, link-local, multicast, unspecified and the
 // metadata service are refused when a webhook is saved.
 func TestWebhookAddressesAreChecked(t *testing.T) {

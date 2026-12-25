@@ -16,6 +16,7 @@ type Store interface {
 	ListServerEvents(view *db.AuditView, action string, limit, offset int) ([]*db.ServerEvent, error)
 	CountServerEvents(view *db.AuditView, action string) (int64, error)
 	PruneServerEvents(cutoff time.Time) (int64, error)
+	UpdateServerEvent(action, device string, since time.Time, change func(details map[string]string) map[string]string) (bool, error)
 }
 
 // RetentionDays is how long the store keeps an event where no retention

@@ -57,3 +57,37 @@ func TestServerEventsAreKeptAndPaged(t *testing.T) {
 		}
 	})
 }
+
+// TestUpdateServerEvent: only the newest event of the action about the
+// device changes, and none recorded before since.
+func TestUpdateServerEvent(t *testing.T) {
+	freshStores(t, func(t *testing.T, store Database) {
+		now := time.Now()
+		event := func(ago time.Duration, action, device string) *ServerEvent {
+			return &ServerEvent{Time: now.Add(-ago), Action: action, Target: device, Device: device, Details: map[string]string{"n": "1"}}
+		}
+		if err := store.AddServerEvents([]*ServerEvent{
+			event(50*time.Minute, "missing", "a"), event(40*time.Minute, "missing", "a"), event(30*time.Minute, "other", "a"),
+			event(20*time.Minute, "missing", "b"), event(61*time.Minute, "missing", "c"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		add := func(details map[string]string) map[string]string { return map[string]string{"n": details["n"] + "1"} }
+		for device, want := range map[string]bool{"a": true, "c": false, "d": false} {
+			if found, err := store.UpdateServerEvent("missing", device, now.Add(-time.Hour), add); err != nil || found != want {
+				t.Errorf("%s: %v, %v, want %v", device, found, err, want)
+			}
+		}
+		all, err := store.ListServerEvents(nil, "", 10, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, e := range all {
+			got = append(got, e.Details["n"])
+		}
+		if want := []string{"1", "1", "1", "11", "1"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("details, newest first: %v, want %v", got, want)
+		}
+	})
+}

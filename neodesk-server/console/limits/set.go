@@ -175,6 +175,9 @@ type Set struct {
 	// PasswordLink is the limit of looking up and using the links that set
 	// a password (invites and resets by mail), signed in or not.
 	PasswordLink *Limiter
+	// Uploads is the room for recording uploads (POST /api/record), one for
+	// every port that takes them.
+	Uploads *Uploads
 
 	opts Options
 }
@@ -215,7 +218,7 @@ func NewSet(opts Options) *Set {
 	window := env("RATE_LIMIT_WINDOW_MS", minute)
 	panelReads := env("PANEL_READ_RATE_LIMIT_MAX", 600)
 
-	s := &Set{opts: opts}
+	s := &Set{opts: opts, Uploads: NewUploads()}
 	signedInRead := func(r *http.Request) bool { return isRead(r) && opts.UserKey(r) != "" }
 	limiter := func(name string, windowMs, maximum int64, text string, key func(*http.Request) string, skip func(*http.Request, string) bool) *Limiter {
 		return New(Config{Name: name, WindowMs: windowMs, Max: maximum, Message: message{Error: text}, Key: key, Skip: skip, Now: opts.Now,

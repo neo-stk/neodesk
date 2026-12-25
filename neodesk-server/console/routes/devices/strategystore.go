@@ -227,12 +227,7 @@ func assignmentUser(ctx context.Context, db *store.DB, key string) (int64, strin
 	if key == "" {
 		return 0, "", refusal("empty user reference")
 	}
-	var id int64
-	var guid string
-	query := db.Pick(
-		`SELECT id, COALESCE(guid, '') AS guid FROM users WHERE guid = ? OR username = ? OR CAST(id AS TEXT) = ? LIMIT 1`,
-		`SELECT id, COALESCE(guid, '') AS guid FROM users WHERE guid = ? OR username = ? OR id::text = ? LIMIT 1`)
-	err := db.QueryRow(ctx, query, key, key, key).Scan(&id, &guid)
+	id, guid, err := store.UserOfReference(ctx, db, key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, "", refusal("user not found")
 	}
@@ -248,8 +243,7 @@ func resolveDeviceGroupAssignmentKey(ctx context.Context, db *store.DB, key stri
 	if key == "" {
 		return "", refusal("empty device group reference")
 	}
-	var guid string
-	err := db.QueryRow(ctx, `SELECT guid FROM device_groups WHERE guid = ? OR name = ? LIMIT 1`, key, key).Scan(&guid)
+	guid, err := store.DeviceGroupOfReference(ctx, db, key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", refusal("device group not found")
 	}

@@ -44,10 +44,10 @@ link `neopbx_call_started`.
 One row of the settings table (`neopbx_link`): whether the link is on, the NeoPBX console's
 address, NeoPBX's API token, extension numbers set by hand per account, and whether accounts
 without one find their extension by e-mail address (`match_email`, off by default). The token is sealed
-with the integrations' key and bound to the address's host: it opens only for that host, a new
-host removes it, and the routes answer only whether one is stored (`token_set`). Requests to
-NeoPBX go through the integrations' address guard and follow no redirect, so the token never
-reaches another host.
+with the integrations' key and bound to the address's host: it opens only for that host, another
+scheme, host or port removes it, and the routes answer only whether one is stored (`token_set`).
+Requests to NeoPBX go through the integrations' address guard and follow no redirect, so the token
+never reaches another host.
 
 The token at NeoPBX needs `extension.view` and `account.view` (to find a person's extension),
 `call.control` (to call), `call.view` and `device.view` (to read the ringing calls and whose phones

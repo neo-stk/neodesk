@@ -52,7 +52,7 @@ func TestRewriteRemoteTargetConnectPinsServerValues(t *testing.T) {
 }
 
 func TestResolveRemoteTargetHostBlocksMetadataAndLoopback(t *testing.T) {
-	for _, host := range []string{"127.0.0.1", "::1", "169.254.169.254", "localhost"} {
+	for _, host := range []string{"127.0.0.1", "::1", "169.254.169.254", "localhost", "64:ff9b::7f00:1", "64:ff9b:1::a9fe:a9fe"} {
 		if _, err := resolveRemoteTargetHost(host); err == nil {
 			t.Fatalf("host %q was not blocked", host)
 		}

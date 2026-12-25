@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"slices"
 )
 
 const (
@@ -71,31 +72,57 @@ func (f supportSessionFields) open() bool {
 
 // noteQuickSupportDevice keeps the device's note of its open session in
 // step with the record: written while the session is open, removed once
-// it ended. A note of another session of the device stays. The error is
-// that of a note that couldn't be written: the device then has no limits.
+// it ended. A note of another session of the device stays. The record keeps
+// the ID the device had when the session began, and the note moves along when
+// that ID changes. The error is that of a note that couldn't be written: the
+// device then has no limits.
 func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) error {
 	if rec.DeviceID == "" {
 		return nil
 	}
-	key := quickSupportDevicePrefix + rec.DeviceID
+	ids := s.idsSince(rec.DeviceID)
 	if rec.open() {
 		grants := rec.Grants
 		if grants == nil {
 			grants = []string{}
 		}
+		deviceID := rec.DeviceID
+		if renamed, err := s.db.IsRenamedPeerID(deviceID); err != nil {
+			return err
+		} else if renamed {
+			deviceID = ids[len(ids)-1]
+		}
 		data, _ := json.Marshal(map[string]any{"session": id, "grants": grants})
-		return s.db.SetConfig(key, string(data))
+		return s.db.SetConfig(quickSupportDevicePrefix+deviceID, string(data))
 	}
-	var note struct {
-		Session string `json:"session"`
-	}
-	if raw, err := s.db.GetConfig(key); err == nil && raw != "" {
-		if json.Unmarshal([]byte(raw), &note) == nil && note.Session != id {
-			return nil
+	for _, deviceID := range ids {
+		var note struct {
+			Session string `json:"session"`
+		}
+		key := quickSupportDevicePrefix + deviceID
+		raw, err := s.db.GetConfig(key)
+		if err != nil || raw == "" || json.Unmarshal([]byte(raw), &note) == nil && note.Session != id {
+			continue
 		}
 		_ = s.db.DeleteConfig(key)
 	}
 	return nil
+}
+
+// idsSince are deviceID and the IDs its device changed to since, the one it
+// has now last, also when that is one it had before.
+func (s *Server) idsSince(deviceID string) []string {
+	ids := []string{deviceID}
+	for {
+		to, err := s.db.GetLatestRenameTarget(ids[len(ids)-1])
+		if err != nil || to == "" {
+			return ids
+		}
+		if had := slices.Index(ids, to); had >= 0 {
+			return append(slices.Delete(ids, had, had+1), to)
+		}
+		ids = append(ids, to)
+	}
 }
 
 // handleSupportSessionPut stores a record as it is sent.

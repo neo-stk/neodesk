@@ -7,9 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
+	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 )
 
 // scopedOptions are a device table with TARGET01 and OTHER01 and a device
@@ -55,6 +58,9 @@ func TestScopedAccountReachesOnlyItsDevices(t *testing.T) {
 		{"health check", "/ws/rendezvous", scopedHeader(), framedBytes([]byte{0xd2, 0x01, 0x00}), true},
 		{"relay inside", "/ws/relay?transport=message", scopedHeader(), rendezvousBytes(18, "TARGET01"), true},
 		{"relay outside", "/ws/relay?transport=message", scopedHeader(), rendezvousBytes(18, "OTHER01"), false},
+		{"framed relay request inside", "/ws/relay", scopedHeader(), framedBytes(relayRequest("TARGET01")), true},
+		{"framed relay request outside", "/ws/relay", scopedHeader(), framedBytes(relayRequest("OTHER01")), false},
+		{"no relay request first", "/ws/relay", scopedHeader(), append(framedBytes([]byte{0xd2, 0x01, 0x00}), framedBytes(relayRequest("OTHER01"))...), false},
 		{"without a limit", "/ws/rendezvous", adminHeader(), framedBytes(rendezvousBytes(8, "OTHER01")), true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -83,6 +89,16 @@ func TestScopedAccountReachesOnlyItsDevices(t *testing.T) {
 			client.Drop()
 		})
 	}
+}
+
+// relayRequest is a request_relay as the web client sends it, with a uuid.
+func relayRequest(id string) []byte {
+	b, err := proto.Marshal(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RequestRelay{
+		RequestRelay: &pb.RequestRelay{Id: id, Uuid: "8f14e45f-ceea-467f-9a51-2f3b8c1d7e90"}}})
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 // framedBytes is a payload with the BytesCodec header.
