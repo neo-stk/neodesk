@@ -689,9 +689,8 @@ export function getOwnEmail(signal?: AbortSignal): Promise<OwnEmail> {
  * console's email settings it is refused (409 email_change_needs_mail), and
  * a mail server that doesn't take the link refuses it too (502
  * email_confirmation_not_sent; lib/account/email-refusal.ts). "" takes the
- * address away.
+ * address away. Both ask for the account's password again.
  */
-/** A new address asks for the account's password again */
 export function changeOwnEmail(email: string, password: string): Promise<OwnEmail> {
 	return api(wrapped(OwnEmail), '/api/users/me/email', { method: 'POST', body: { email, password } });
 }

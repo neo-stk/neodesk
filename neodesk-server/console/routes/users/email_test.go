@@ -278,9 +278,28 @@ func TestOwnEmailChangeWithoutMailIsRefused(t *testing.T) {
 		t.Errorf("phone after the refused address: %q %v", phone, err)
 	}
 
+	// The same address in capitals needs neither, with a letter outside A to
+	// Z it is another address
+	if got := operator.Do("POST", "/api/users/me/email", `{"email":"OP@example.test"}`); got.Status != http.StatusOK || emailOf(t, w, operatorID) != "OP@example.test" {
+		t.Errorf("capitals: %d %s", got.Status, got.Body)
+	}
+	setColumn(t, w, operatorID, "email", "ops@example.test")
+	refused("another letter", operator.Do("POST", "/api/users/me/email", `{"email":"opſ@example.test"}`))
+	setColumn(t, w, operatorID, "email", "op@example.test")
+
 	expect(t, "profile with the same address", operator.Do("PUT", "/api/users/me/profile", `{"email":"op@example.test","phone":"556"}`), 200, "")
-	// Taking it away sends password links nowhere new: no password
-	expectHas(t, "take the address away", operator.Do("POST", "/api/users/me/email", `{"email":""}`), 200, `"email":""`)
+	// Taking it away needs no mail, but the password, like a new address
+	setPassword(t, w, operatorID)
+	for name, got := range map[string]routetest.Answer{
+		"Your account":     operator.Do("POST", "/api/users/me/email", `{"email":""}`),
+		"operator profile": operator.Do("PUT", "/api/users/me/profile", `{"email":""}`),
+	} {
+		expectHas(t, "take the address away without the password, "+name, got, 400, `"code":"password_required"`)
+	}
+	if e := emailOf(t, w, operatorID); e != "op@example.test" {
+		t.Errorf("taken away without the password: %q", e)
+	}
+	expectHas(t, "take the address away", operator.Do("POST", "/api/users/me/email", `{"email":"","password":"`+myPassword+`"}`), 200, `"email":""`)
 	if e := emailOf(t, w, operatorID); e != "" {
 		t.Errorf("after taking it away: %q", e)
 	}

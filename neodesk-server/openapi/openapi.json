@@ -6400,8 +6400,8 @@
    },
    "put": {
     "operationId": "chatSettingsSet",
-    "summary": "Change the chat's mail (-F mail_after_minutes=15, 0 is off; -F mail_preview=false) and chat with computers (-F computers=false turns it off; left out keeps it)",
-    "description": "mail_after_minutes and mail_preview are always written: left out they are 0 and false. computers left out keeps its setting. Writes an audit entry; turning computers off or on tells the open chats.",
+    "summary": "Change the chat's mail (-F mail_after_minutes=15, 0 is off; -F mail_preview=false) and chat with computers (-F computers=false turns it off)",
+    "description": "A setting that is left out stays as it is. Writes an audit entry; turning computers off or on tells the open chats.",
     "tags": [
      "chat"
     ],
@@ -6416,16 +6416,13 @@
           "type": "integer",
           "description": "0 is never",
           "minimum": 0,
-          "maximum": 10080,
-          "default": 0
+          "maximum": 10080
          },
          "mail_preview": {
-          "type": "boolean",
-          "default": false
+          "type": "boolean"
          },
          "computers": {
-          "type": "boolean",
-          "description": "Left out keeps it"
+          "type": "boolean"
          }
         }
        }
@@ -75405,7 +75402,7 @@
    "put": {
     "operationId": "accountSetProfile",
     "summary": "Change the account's own profile: name, email, phone, picture, time zone, Formats and Clock",
-    "description": "Give only what changes; a field left out keeps its value, and a body with none of them changes nothing. Text fields are cut to 200 characters, null saves \"\". A new email address needs the account's password (or its sign-in code) and waits for a confirmation mail; when that is refused, the other fields are saved anyway and the answer is the refusal with saved naming them. Only the console calls it, in a signed-in session: an API token can't change its account's profile.",
+    "description": "Give only what changes; a field left out keeps its value, and a body with none of them changes nothing. Text fields are cut to 200 characters, null saves \"\". A new email address, or none, needs the account's password (or its sign-in code), and a new one waits for a confirmation mail; when that is refused, the other fields are saved anyway and the answer is the refusal with saved naming them. Only the console calls it, in a signed-in session: an API token can't change its account's profile.",
     "tags": [
      "account"
     ],
@@ -105936,7 +105933,7 @@
    "get": {
     "operationId": "serverGetRemoteTargets",
     "summary": "List remote targets",
-    "description": "The route does not check the caller's organization or device scope.",
+    "description": "Lists the targets of the caller's organization and device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106365,7 +106362,6 @@
    "delete": {
     "operationId": "serverDeleteRemoteTargetsId",
     "summary": "Delete a remote target",
-    "description": "The route does not check the caller's organization or device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106404,7 +106400,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target, or it could not be deleted",
@@ -106430,7 +106433,6 @@
    "get": {
     "operationId": "serverGetRemoteTargetsId",
     "summary": "Show one remote target",
-    "description": "The route does not check the caller's organization or device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106460,7 +106462,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106486,7 +106495,7 @@
    "patch": {
     "operationId": "serverPatchRemoteTargetsId",
     "summary": "Change a remote target",
-    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears. The route does not check the caller's organization or device scope.",
+    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears.",
     "tags": [
      "server remote targets"
     ],
@@ -106592,7 +106601,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106707,7 +106723,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106794,7 +106817,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106865,7 +106895,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106963,7 +107000,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -107020,7 +107064,7 @@
    "get": {
     "operationId": "serverGetRemoteTargetsIdTunnel",
     "summary": "Open a session to a remote target",
-    "description": "Opens a WebSocket that speaks the Guacamole protocol to guacd. The server fills in host, port and the saved sign-in of the target in the connect instruction; the browser never sees them. The query can only narrow the session. A target with a trusted fingerprint is checked first.",
+    "description": "Opens a WebSocket that speaks the Guacamole protocol to guacd. The server fills in host, port and the saved sign-in of the target in the connect instruction; the browser never sees them. The query and the client features turned off for the caller's account can only narrow the session. A target with a trusted fingerprint is checked first.",
     "tags": [
      "server remote targets"
     ],
@@ -107079,7 +107123,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target, or it is turned off",

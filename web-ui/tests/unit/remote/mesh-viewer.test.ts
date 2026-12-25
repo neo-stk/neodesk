@@ -4,6 +4,7 @@
  * messages go straight into its stream parser, and the remote viewer runs
  * the real mesh client over a fake relay socket. No relay or agent runs.
  */
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { NeoViewer } from '../../../src/lib/remote/client/neoviewer.ts';
 import { FileTransferModal } from '../../../src/lib/remote/client/file-modal.ts';
@@ -325,6 +326,46 @@ describe('remote viewer with a mesh session', () => {
 		expect(desktopOf(s)._statsTimer).not.toBeNull();
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', keyCode: 65 }));
 		expect(FakeSocket.made[0]!.keyPackets()).toHaveLength(1);
+	});
+
+	test('keys typed in a field of the page stay there, and a click on the picture sends them again', async () => {
+		const { open } = meshViewer();
+		const s = open('mesh01');
+		await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+		const socket = FakeSocket.made[0]!;
+		socket.receive('c');
+		await tick();
+		const canvas = desktopOf(s).canvas as HTMLCanvasElement;
+		canvas.tabIndex = 0;
+		const field = document.createElement('input');
+		// jsdom has no layout: a field that shows has an offsetParent
+		Object.defineProperty(field, 'offsetParent', { value: document.body });
+		document.body.append(canvas, field);
+		const key = (type: string, code = 65) => {
+			const e = new KeyboardEvent(type, { key: 'a', keyCode: code, bubbles: true, cancelable: true });
+			document.activeElement!.dispatchEvent(e);
+			return e.defaultPrevented;
+		};
+		try {
+			canvas.focus();
+			key('keydown', 17);
+			field.focus();
+			expect(key('keydown')).toBe(false);
+			expect(key('keyup')).toBe(false);
+			// Only the key held on the device when the focus moved: down and up
+			key('keyup', 17);
+			expect(socket.keyPackets().map((p) => [...(p as Uint8Array)].slice(-2))).toEqual([
+				[0, 17],
+				[1, 17]
+			]);
+			canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+			expect(document.activeElement).toBe(canvas);
+			expect(key('keydown')).toBe(true);
+			expect(socket.keyPackets()).toHaveLength(3);
+		} finally {
+			canvas.remove();
+			field.remove();
+		}
 	});
 
 	test('keys go only to the active tab, and closing a tab removes its key listeners', async () => {

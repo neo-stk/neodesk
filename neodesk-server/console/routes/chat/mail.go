@@ -84,7 +84,10 @@ func RunWaitMail(ctx context.Context, d *kit.Deps) {
 // off. server is the server's name.
 func (h *Hub) mailWaiting(ctx context.Context, mailer waitMailer, server string, texts mailTexts, now time.Time) error {
 	st := h.opts.Store
-	settings := LoadServerSettings(ctx, st)
+	settings, err := LoadServerSettings(ctx, st)
+	if err != nil {
+		return err
+	}
 	if settings.MailAfterMinutes <= 0 {
 		return nil
 	}

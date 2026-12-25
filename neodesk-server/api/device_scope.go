@@ -15,17 +15,23 @@ import (
 // with an organization scope only on its organization's devices, and every
 // caller only on a device that the device groups, folders and grants let it
 // see, the scope GET /api/peers filters by. Super admins and global admins
-// (the console's in-process identity among them) see every device. A device
-// the server has no row for passes the device group check, so the handler
-// answers for it as before. When the device is out of scope it writes 403
-// and returns false.
+// (the console's in-process identity among them) see every device. The id
+// may be a remote target's, which the same scope holds for. An id the server
+// has neither for passes the device group check, so the handler answers for
+// it as before. When the device is out of scope it writes 403 and returns
+// false.
 func (s *Server) deviceInScope(w http.ResponseWriter, r *http.Request, peerID string) bool {
 	role := getRoleFromCtx(r)
 	if auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin {
 		return true
 	}
 	if orgID := getOrgIDFromCtx(r); orgID != "" {
-		if od, _ := s.db.GetOrgDevice(orgID, peerID); od == nil {
+		held, err := s.heldByOrg(orgID, peerID)
+		if err != nil {
+			writeInternalError(w, err, "device scope")
+			return false
+		}
+		if !held {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Device not in your organization"})
 			return false
 		}
@@ -42,8 +48,20 @@ func (s *Server) deviceInScope(w http.ResponseWriter, r *http.Request, peerID st
 	return true
 }
 
+// heldByOrg reports whether a device or remote target is the organization's.
+func (s *Server) heldByOrg(orgID, id string) (bool, error) {
+	if device, _ := s.db.GetOrgDevice(orgID, id); device != nil {
+		return true, nil
+	}
+	target, err := s.db.GetRemoteTarget(id)
+	if err != nil {
+		return false, fmt.Errorf("load remote target %s: %w", id, err)
+	}
+	return target != nil && target.OrgID == orgID, nil
+}
+
 // deviceVisible reports whether the device groups, folders and grants let
-// the caller see the device.
+// the caller see the device or remote target.
 func (s *Server) deviceVisible(r *http.Request, peerID string) (bool, error) {
 	if s.panelStore == nil {
 		return true, nil
@@ -53,7 +71,15 @@ func (s *Server) deviceVisible(r *http.Request, peerID string) (bool, error) {
 		return false, fmt.Errorf("load device %s: %w", peerID, err)
 	}
 	if p == nil {
-		return true, nil
+		target, err := s.db.GetRemoteTarget(peerID)
+		if err != nil {
+			return false, fmt.Errorf("load remote target %s: %w", peerID, err)
+		}
+		if target == nil {
+			return true, nil
+		}
+		visible, err := s.visibleRemoteTargets(r, []*db.RemoteTarget{target})
+		return len(visible) == 1, err
 	}
 	visible, err := s.visiblePeerSet(r, []*db.Peer{p})
 	if err != nil {

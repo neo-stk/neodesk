@@ -122,7 +122,12 @@ function openAudio(deviceId: string, widgetId: string, opts?: CDAPAudioOptions):
 	};
 	activeSessions.set(key, session);
 
+	// The events of a session that was closed no longer count: its socket may
+	// open or end later, when another session has its place
+	const isCurrent = () => activeSessions.get(key) === session;
+
 	ws.onopen = () => {
+		if (!isCurrent()) return;
 		ws.send(
 			JSON.stringify({
 				codec: codec,
@@ -134,6 +139,7 @@ function openAudio(deviceId: string, widgetId: string, opts?: CDAPAudioOptions):
 	};
 
 	ws.onmessage = (event) => {
+		if (!isCurrent()) return;
 		try {
 			const msg: unknown = JSON.parse(event.data);
 			handleMessage(session, asMessage(msg));
@@ -147,7 +153,7 @@ function openAudio(deviceId: string, widgetId: string, opts?: CDAPAudioOptions):
 	};
 
 	ws.onclose = () => {
-		if (activeSessions.get(key)) {
+		if (isCurrent()) {
 			setDisconnected(session);
 			activeSessions.delete(key);
 		}
@@ -428,8 +434,9 @@ function closeAudio(deviceId: string, widgetId: string): void {
 
 	if (session.ws && session.ws.readyState === WebSocket.OPEN) {
 		session.ws.send(JSON.stringify({ type: 'close' }));
-		session.ws.close();
 	}
+	// Also while it is still connecting
+	session.ws?.close();
 	setDisconnected(session);
 	activeSessions.delete(key);
 }

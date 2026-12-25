@@ -252,7 +252,7 @@ export async function loadServerSettings(): Promise<ServerSettings> {
 	};
 }
 
-export async function saveServerSettings(settings: ServerSettings): Promise<void> {
+export async function saveServerSettings(settings: Partial<ServerSettings>): Promise<void> {
 	await request('/api/chat/settings', { method: 'PUT', body: settings });
 }
 

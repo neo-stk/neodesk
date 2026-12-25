@@ -526,18 +526,19 @@ func refuseNoHub(u *ws.Upgrade) { u.Refuse(http.StatusNotFound) }
 
 // ComputersOn reports whether computers may open the chat ("Chat with
 // computers", A259; on unless an admin turned it off).
-func (h *Hub) ComputersOn(ctx context.Context) bool {
+func (h *Hub) ComputersOn(ctx context.Context) (bool, error) {
 	if h.opts.Store == nil {
-		return true
+		return true, nil
 	}
-	return LoadServerSettings(ctx, h.opts.Store).Computers
+	settings, err := LoadServerSettings(ctx, h.opts.Store)
+	return settings.Computers, err
 }
 
 // ComputersChanged is told when "Chat with computers" changed: off closes
 // the computers' open sockets, which then meet the refusal when they come
-// back.
+// back. They are closed too when the setting can't be read.
 func (h *Hub) ComputersChanged(ctx context.Context) {
-	if h.ComputersOn(ctx) {
+	if on, err := h.ComputersOn(ctx); on && err == nil {
 		return
 	}
 	for _, m := range h.all() {

@@ -70,6 +70,27 @@ afterEach(() => {
 	Reflect.deleteProperty(navigator, 'mediaDevices');
 });
 
+describe('CDAP audio switched off while it connects', () => {
+	test('closes the socket and takes nothing from it any more', () => {
+		CDAPAudio.open('dev1', 'w1');
+		const first = FakeSocket.last!;
+		first.readyState = 0;
+		CDAPAudio.close('dev1', 'w1');
+		expect(first.readyState).toBe(3);
+
+		const context = vi.spyOn(FakeAudioContext.prototype, 'createGain');
+		first.onopen!();
+		first.onmessage!({ data: JSON.stringify({ type: 'ready', session_id: 's1' }) });
+		expect(first.sent).toEqual([]);
+		expect(context).not.toHaveBeenCalled();
+
+		// Its end does not end the session opened since
+		CDAPAudio.open('dev1', 'w1');
+		first.onclose!();
+		expect(CDAPAudio.isActive('dev1', 'w1')).toBe(true);
+	});
+});
+
 describe('CDAP audio: the operator microphone', () => {
 	test('is let go when the session ended while the browser asked for it', async () => {
 		CDAPAudio.open('dev1', 'w1', { direction: 'bidirectional' });

@@ -362,7 +362,7 @@ export class RemoteTargetSession {
 	}
 }
 
-/** Reads Guacamole instructions (length.value fields, ',' between, ';' at the end) from the text received so far */
+/** Reads Guacamole instructions (length.value fields, ',' between, ';' at the end; the length counts Unicode characters) from the text received so far */
 class Parser {
 	buffer: string;
 
@@ -384,7 +384,7 @@ class Parser {
 				const length = Number(this.buffer.slice(index, dot));
 				if (!Number.isInteger(length) || length < 0) throw new Error('Invalid Guacamole field');
 				const start = dot + 1;
-				const end = start + length;
+				const end = fieldEnd(this.buffer, start, length);
 				if (end >= this.buffer.length) break;
 				const separator = this.buffer[end];
 				fields.push(this.buffer.slice(start, end));
@@ -404,12 +404,21 @@ class Parser {
 	}
 }
 
+/** The index after `length` Unicode characters from `start`, or the text's length when it holds fewer */
+function fieldEnd(text: string, start: number, length: number): number {
+	if (length >= text.length - start) return text.length;
+	let end = start;
+	for (let i = 0; i < length && end < text.length; i++) end += (text.codePointAt(end) ?? 0) > 0xffff ? 2 : 1;
+	return end;
+}
+
+/** The length of a field counts Unicode characters, as the gateway does */
 function encodeInstruction(fields: unknown[]): string {
 	return (
 		fields
 			.map((value) => {
 				const text = String(value ?? '');
-				return `${new TextEncoder().encode(text).length}.${text}`;
+				return `${Array.from(text).length}.${text}`;
 			})
 			.join(',') + ';'
 	);

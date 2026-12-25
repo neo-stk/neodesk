@@ -21,6 +21,7 @@ import { CDAPAudio } from './cdap-audio.ts';
 import { CDAPFileTransfer } from './cdap-filetransfer.ts';
 import * as log from './log.ts';
 import { page } from './page.ts';
+import { pageControlFocused } from './page-focus.ts';
 import { RDVideo, type RDDecodedFrame } from './video.ts';
 
 function debugLog(...args: unknown[]): void {
@@ -1531,15 +1532,7 @@ export class CDAPSession {
 	}
 
 	_isInputFocused(): boolean {
-		const el = document.activeElement;
-		if (!el) return false;
-		// Hidden inputs (e.g. password field after authenticate) do
-		// not block keyboard capture.
-		if ('offsetParent' in el && el.offsetParent === null) return false;
-		const tag = el.tagName;
-		return (
-			tag === 'INPUT' || tag === 'TEXTAREA' || ('isContentEditable' in el && el.isContentEditable === true)
-		);
+		return pageControlFocused(document, this.canvas);
 	}
 
 	_coords(e: MouseEvent): { x: number; y: number } {
@@ -1624,10 +1617,12 @@ export class CDAPSession {
 	}
 	_handleKeyUp(e: KeyboardEvent): void {
 		if (!this._connected) return;
-		if (this._isInputFocused()) return;
-		this._pressedKeys.delete(e.code);
+		// A key pressed on the device is let go there, wherever the focus went since
+		const held = this._pressedKeys.delete(e.code);
+		const onPage = this._isInputFocused();
+		if (onPage && !held) return;
 		this._sendKeyEvent(e, false);
-		e.preventDefault();
+		if (!onPage) e.preventDefault();
 	}
 
 	_sendKeyEvent(e: KeyboardEvent, down: boolean): void {

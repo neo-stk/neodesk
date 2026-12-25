@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
@@ -27,6 +28,9 @@ const (
 	// this long; guacd sends a keep-alive every few seconds.
 	remoteTargetIdleTimeout = 60 * time.Second
 	remoteTargetMaxMessage  = 16 << 20
+	// remoteTargetMaxInstruction is how much of an unfinished instruction is
+	// kept; guacd itself takes none over 32 KB.
+	remoteTargetMaxInstruction = 64 << 10
 )
 
 // handleRemoteTargetTunnel is a narrow browser -> guacd bridge. The browser
@@ -35,7 +39,7 @@ const (
 // query can only narrow the session (remoteTargetLimitsOf).
 func (s *Server) handleRemoteTargetTunnel(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
-	limits := remoteTargetLimitsOf(r.URL.Query())
+	limits := remoteTargetLimitsOf(r.URL.Query()).and(s.accountLimits(r))
 	target, err := s.db.GetRemoteTarget(id)
 	if err != nil || target == nil || !target.Enabled {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "remote target not found"})
@@ -174,6 +178,7 @@ func (s *Server) remoteTargetGuacdToBrowser(ctx context.Context, guacd net.Conn,
 	buf := make([]byte, 64*1024)
 	parser := &guacInstructionParser{}
 	connected := false
+	var held []byte // the start of a character whose rest has not arrived
 	for {
 		// After the handshake a read waits at most the idle timeout.
 		if connected {
@@ -181,8 +186,9 @@ func (s *Server) remoteTargetGuacdToBrowser(ctx context.Context, guacd net.Conn,
 		}
 		n, err := guacd.Read(buf)
 		if n > 0 {
-			data := append([]byte(nil), buf[:n]...)
-			if instructions, parseErr := parser.Feed(data); parseErr == nil {
+			// Only the handshake is read; what follows goes through as it is.
+			if !connected {
+				instructions, parseErr := parser.Feed(buf[:n])
 				for _, instruction := range instructions {
 					switch instruction.opcode {
 					case "args":
@@ -191,15 +197,40 @@ func (s *Server) remoteTargetGuacdToBrowser(ctx context.Context, guacd net.Conn,
 						connected = true
 					}
 				}
+				if connected {
+					parser = nil
+				} else if parseErr != nil {
+					return parseErr
+				}
 			}
-			if err := ws.Write(ctx, websocket.MessageText, data); err != nil {
-				return err
+			var text []byte
+			text, held = wholeCharacters(append(held, buf[:n]...))
+			if len(text) > 0 {
+				if err := ws.Write(ctx, websocket.MessageText, text); err != nil {
+					return err
+				}
 			}
 		}
 		if err != nil {
 			return err
 		}
 	}
+}
+
+// wholeCharacters splits data before a character at its end that has not
+// arrived in full: a browser ends the session on a text message that holds
+// half a character.
+func wholeCharacters(data []byte) (text, rest []byte) {
+	cut := len(data)
+	for i := cut - 1; i >= 0 && i > cut-utf8.UTFMax; i-- {
+		if utf8.RuneStart(data[i]) {
+			if !utf8.FullRune(data[i:]) {
+				cut = i
+			}
+			break
+		}
+	}
+	return data[:cut], data[cut:]
 }
 
 func (s *Server) remoteTargetPassword(target *db.RemoteTarget) (string, error) {
@@ -247,6 +278,15 @@ func remoteTargetLimitsOf(query url.Values) remoteTargetLimits {
 		readOnly:    query.Get("read_only") == "1",
 		noClipboard: query.Get("no_clipboard") == "1",
 		noAudio:     query.Get("no_audio") == "1",
+	}
+}
+
+// and is both limits together.
+func (l remoteTargetLimits) and(more remoteTargetLimits) remoteTargetLimits {
+	return remoteTargetLimits{
+		readOnly:    l.readOnly || more.readOnly,
+		noClipboard: l.noClipboard || more.noClipboard,
+		noAudio:     l.noAudio || more.noAudio,
 	}
 }
 
@@ -379,6 +419,8 @@ type guacInstructionParser struct {
 	buffer []byte
 }
 
+// Feed returns the instructions data completes, with an error also the ones
+// before it. After an error the parser is of no more use.
 func (p *guacInstructionParser) Feed(data []byte) ([]guacInstruction, error) {
 	p.buffer = append(p.buffer, data...)
 	var out []guacInstruction
@@ -388,16 +430,16 @@ func (p *guacInstructionParser) Feed(data []byte) ([]guacInstruction, error) {
 		}
 		instruction, consumed, complete, err := parseGuacInstruction(p.buffer)
 		if err != nil {
-			return nil, err
+			return out, err
 		}
 		if !complete {
 			break
 		}
 		p.buffer = p.buffer[consumed:]
 		out = append(out, instruction)
-		if len(p.buffer) > remoteTargetMaxMessage {
-			return nil, fmt.Errorf("Guacamole instruction too large")
-		}
+	}
+	if len(p.buffer) > remoteTargetMaxInstruction {
+		return out, fmt.Errorf("Guacamole instruction too large")
 	}
 	return out, nil
 }
@@ -424,9 +466,9 @@ func parseGuacInstruction(data []byte) (guacInstruction, int, bool, error) {
 			return guacInstruction{}, 0, false, fmt.Errorf("invalid Guacamole field length")
 		}
 		start := dot + 1
-		end := start + length
-		if end >= len(data) {
-			return guacInstruction{}, 0, false, nil
+		end, complete, err := guacFieldEnd(data, start, length)
+		if err != nil || !complete {
+			return guacInstruction{}, 0, false, err
 		}
 		fields = append(fields, string(data[start:end]))
 		switch data[end] {
@@ -446,6 +488,32 @@ func parseGuacInstruction(data []byte) (guacInstruction, int, bool, error) {
 	}
 }
 
+// guacFieldEnd returns the index after the field of length characters that
+// starts at start; complete is false while the field or the separator after
+// it has not arrived. guacd counts a field in Unicode characters and ends
+// its text at a zero byte, so a field that is no valid text or holds one is
+// an error.
+func guacFieldEnd(data []byte, start, length int) (end int, complete bool, err error) {
+	// A character has at least one byte
+	if length >= len(data)-start {
+		return 0, false, nil
+	}
+	end = start
+	for range length {
+		if end >= len(data) || !utf8.FullRune(data[end:]) {
+			return 0, false, nil
+		}
+		char, size := utf8.DecodeRune(data[end:])
+		if char == 0 || (char == utf8.RuneError && size == 1) {
+			return 0, false, fmt.Errorf("invalid text in a Guacamole field")
+		}
+		end += size
+	}
+	return end, end < len(data), nil
+}
+
+// encodeGuacInstruction writes an instruction for guacd, the length of each
+// field in Unicode characters.
 func encodeGuacInstruction(instruction guacInstruction) []byte {
 	fields := append([]string{instruction.opcode}, instruction.args...)
 	var builder strings.Builder
@@ -453,7 +521,9 @@ func encodeGuacInstruction(instruction guacInstruction) []byte {
 		if index > 0 {
 			builder.WriteByte(',')
 		}
-		builder.WriteString(strconv.Itoa(len([]byte(field))))
+		// Bytes that are no text would make guacd's count another one
+		field = strings.ToValidUTF8(field, string(utf8.RuneError))
+		builder.WriteString(strconv.Itoa(utf8.RuneCountInString(field)))
 		builder.WriteByte('.')
 		builder.WriteString(field)
 	}

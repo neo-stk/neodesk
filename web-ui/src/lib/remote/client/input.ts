@@ -5,6 +5,7 @@
 import type { MessageInit } from './generated/protos.ts';
 import { RDKeyboardEncoder, type RDKeyboardMode } from './keyboard-encoder.ts';
 import { RDKeyboardScancode } from './keyboard-scancode.ts';
+import { pageControlFocused } from './page-focus.ts';
 import { WheelAccumulator } from './wheel.ts';
 
 /**
@@ -444,13 +445,15 @@ export class RDInput {
 
 	_handleKeyUp(e: KeyboardEvent): void {
 		if (!this.enabled) return;
-		if (this._isInputFocused()) return;
+		// A key pressed on the device is let go there, wherever the focus went since
+		const onPage = this._isInputFocused();
+		if (onPage && !this.pressedKeys.has(e.code)) return;
 
 		const wasDead = this._deadCodes.has(e.code) || e.key === 'Dead';
-		if (!wasDead) {
-			e.preventDefault();
+		if (!onPage) {
+			if (!wasDead) e.preventDefault();
+			e.stopPropagation();
 		}
-		e.stopPropagation();
 
 		this.pressedKeys.delete(e.code);
 		if (wasDead) {
@@ -621,22 +624,7 @@ export class RDInput {
 	}
 
 	_isInputFocused(): boolean {
-		const el = this.doc.activeElement;
-		if (!el || el === this.canvas) return false;
-		if ('isContentEditable' in el && el.isContentEditable) return true;
-		const tag = el.tagName?.toLowerCase();
-		if (tag === 'input' || tag === 'textarea' || tag === 'select') {
-			if (('type' in el && el.type === 'hidden') || ('offsetParent' in el && el.offsetParent === null)) {
-				return false;
-			}
-			return true;
-		}
-		// A focused viewer control (tab, button, link, menu item, disclosure) keeps
-		// its keys, so Enter, Space and the arrow keys work on it. The remote
-		// screen gets the keys while it (or nothing in particular) has focus.
-		if (tag === 'button' || tag === 'a' || tag === 'summary') return true;
-		if (typeof el.getAttribute === 'function' && el.getAttribute('role')) return true;
-		return false;
+		return pageControlFocused(this.doc, this.canvas);
 	}
 
 	close(): void {
