@@ -92,7 +92,7 @@ func init() {
 			Body: map[string]any{"device_id": "900100002"},
 		}),
 		dev(contract.Case{
-			Name: "register-known-device-other-uuid", Method: "POST", Path: "/api/nd/register", Headers: device,
+			Name: "register-known-device-other-uuid", Method: "POST", Path: "/api/nd/register", Headers: header("900100001"),
 			Body: map[string]any{"device_id": "900100001", "uuid": "contract-other-uuid"},
 		}),
 		dev(contract.Case{
