@@ -2,7 +2,9 @@ package users_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -242,5 +244,34 @@ func TestPasskeyOnlyAccountCanBeReset(t *testing.T) {
 	rows := strings.Join(auditRowsAbout(t, w, id), "\n")
 	if !strings.Contains(rows, "passkey_removed_by_admin|Removed 1 passkey of user: pia|1") {
 		t.Errorf("audit:\n%s", rows)
+	}
+}
+
+// What an admin does to an account's sign-in is in its security events,
+// also where two-factor sign-in stays required.
+func TestSecurityEventsListTheAdminsChanges(t *testing.T) {
+	w, _ := mailWorld(t, true)
+	admin := w.As("admin")
+	id := makeAccount(t, w, admin, "carol", "carol@example.test")
+	expect(t, "require", admin.Do("PUT", "/api/users/"+id+"/two-factor-required", `{"required":true}`), 200, "")
+	withTwoFactor(t, w, id)
+	expect(t, "recovery codes", admin.Do("POST", "/api/users/"+id+"/recovery-codes/invalidate", `{}`), 200, "")
+	expect(t, "reset", admin.Do("POST", "/api/users/"+id+"/two-factor/reset", `{}`), 200, `{"success":true,"data":{"set_up_again":true}}`)
+	expect(t, "temporary password", admin.Do("POST", "/api/users/"+id+"/temporary-password", `{}`), 200, "")
+	var out struct {
+		Data struct {
+			Events []struct{ Action, Actor string }
+		}
+	}
+	got := admin.Do("GET", "/api/users/"+id+"/security-events", "")
+	if err := json.Unmarshal([]byte(got.Body), &out); err != nil {
+		t.Fatalf("%d %s", got.Status, got.Body)
+	}
+	var actions []string
+	for _, e := range out.Data.Events {
+		actions = append(actions, e.Action)
+	}
+	if want := []string{"temporary_password_set", "two_factor_reset", "recovery_codes_invalidated", "two_factor_required"}; !slices.Equal(actions, want) {
+		t.Errorf("events %q, want %q", actions, want)
 	}
 }

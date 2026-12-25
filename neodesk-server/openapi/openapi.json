@@ -120087,7 +120087,17 @@
           "session_ended_by_admin",
           "user_disabled",
           "user_enabled",
-          "impersonation_started"
+          "impersonation_started",
+          "two_factor_reset",
+          "recovery_codes_invalidated",
+          "temporary_password_set",
+          "password_change_required",
+          "password_change_requirement_removed",
+          "two_factor_required",
+          "two_factor_requirement_removed",
+          "passkey_added",
+          "passkey_removed",
+          "passkey_removed_by_admin"
          ]
         },
         "at": {
