@@ -3,7 +3,9 @@ package admin
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"testing"
@@ -272,5 +274,35 @@ func TestBanWritesThePeerUnderTheMapLock(t *testing.T) {
 	}
 	if snap, ok := srv.peers.GetSnapshot("LOCKBAN1", config.DegradedThreshold, config.CriticalThreshold); !ok || !snap.Banned {
 		t.Fatalf("live peer after ban: %+v", snap)
+	}
+}
+
+// brokenBlocklistStore can't keep an entry.
+type brokenBlocklistStore struct{ db.Database }
+
+func (brokenBlocklistStore) SaveBlocklistEntry(*db.BlocklistEntry) error {
+	return errors.New("database is locked")
+}
+
+// TestAdminReportsAnEntryThatIsNotBlocked: an entry the database didn't
+// take is not blocked, and the command says so.
+func TestAdminReportsAnEntryThatIsNotBlocked(t *testing.T) {
+	srv, _ := setupTestAdmin(t)
+	if err := srv.blocklist.UseStore(brokenBlocklistStore{srv.db}); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"203.0.113.9", "123456789", "203.0.113.0/24"} {
+		client, server := net.Pipe()
+		go func() {
+			srv.cmdBlocklist(server, []string{"add", value})
+			server.Close()
+		}()
+		out, err := io.ReadAll(client)
+		if err != nil || !strings.Contains(string(out), "database is locked") {
+			t.Errorf("%s: %q (%v), want the error", value, out, err)
+		}
+	}
+	if n := srv.blocklist.Count(); n != 0 {
+		t.Errorf("%d entries, want none", n)
 	}
 }

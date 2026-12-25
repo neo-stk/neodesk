@@ -405,15 +405,15 @@ func (s *Server) cmdBlocklist(conn net.Conn, args []string) {
 		}
 		value := args[1]
 		// Auto-detect type
+		block := s.blocklist.BlockID
 		if ip := net.ParseIP(value); ip != nil {
-			s.blocklist.BlockIP(value, "admin")
+			block = s.blocklist.BlockIP
 		} else if strings.Contains(value, "/") {
-			if err := s.blocklist.BlockCIDR(value, "admin"); err != nil {
-				fmt.Fprintf(conn, "Error: %v\r\n", err)
-				return
-			}
-		} else {
-			s.blocklist.BlockID(value, "admin")
+			block = s.blocklist.BlockCIDR
+		}
+		if err := block(value, "admin"); err != nil {
+			fmt.Fprintf(conn, "Error: %v\r\n", err)
+			return
 		}
 		fmt.Fprintf(conn, "Added %s to blocklist\r\n", value)
 
