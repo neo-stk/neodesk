@@ -254,15 +254,33 @@ func overlayFolder(peer *Object, assignments map[string]any) {
 	peer.Set("folder_id", raw)
 }
 
+// GetRemoteTarget is Client.GetRemoteTarget with folder_id from the
+// console's folder assignments, which a device scope goes by.
+func (b *Backend) GetRemoteTarget(ctx context.Context, id string) *Object {
+	target := b.api.GetRemoteTarget(ctx, id)
+	if target != nil {
+		_ = b.overlayFolders(ctx, target) // the target says so (FolderUnread)
+	}
+	return target
+}
+
+// GetAllRemoteTargets is Client.GetAllRemoteTargets with folder_id as
+// GetRemoteTarget has it.
+func (b *Backend) GetAllRemoteTargets(ctx context.Context, orgID string, includeDisabled bool) []*Object {
+	targets := b.api.GetAllRemoteTargets(ctx, orgID, includeDisabled)
+	_ = b.overlayFolders(ctx, targets...)
+	return targets
+}
+
 // GetDeviceByID returns one device: the remote target with the id when it
 // starts with "rt_" and the API server has such a target
-// (Client.GetRemoteTarget), else the peer (Client.GetPeer, or
+// (GetRemoteTarget), else the peer (Client.GetPeer, or
 // Client.GetPeerIncludingDeleted when includeDeleted is set) with folder_id
 // from the console's folder assignments. A peer's id may start with "rt_"
 // too. Nil when there is none, and for every failed call.
 func (b *Backend) GetDeviceByID(ctx context.Context, id string, includeDeleted bool) *Object {
 	if strings.HasPrefix(id, "rt_") {
-		if target := b.api.GetRemoteTarget(ctx, id); target != nil {
+		if target := b.GetRemoteTarget(ctx, id); target != nil {
 			return target
 		}
 	}
@@ -298,7 +316,11 @@ func (b *Backend) FindDevice(ctx context.Context, id string) (*Object, error) {
 			return nil, err
 		}
 		if data != nil {
-			return normaliseRemoteTarget(data), nil
+			target := normaliseRemoteTarget(data)
+			if err := b.overlayFolders(ctx, target); err != nil {
+				return nil, err
+			}
+			return target, nil
 		}
 	}
 	data, err := read("/peers/" + seg(id))

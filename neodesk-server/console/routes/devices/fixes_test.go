@@ -895,6 +895,42 @@ func TestDevicesOfAnUnreadableFolder(t *testing.T) {
 	})
 }
 
+// TestRemoteTargetsFollowTheirFolder: a remote target in a folder closed to
+// an account is outside its scope on the target's own routes too.
+func TestRemoteTargetsFollowTheirFolder(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w, api := world(t, db, nil, nil)
+		const inside, outside = `{"id":"rt_inside01","name":"Inside","protocol":"rdp"}`, `{"id":"rt_outside1","name":"Outside","protocol":"rdp"}`
+		api.On("GET /api/remote-targets/rt_inside01", 200, inside).On("GET /api/remote-targets/rt_outside1", 200, outside)
+		api.On("GET /api/remote-targets?org_id=&include_disabled=false", 200, `{"targets":[`+inside+`,`+outside+`]}`)
+		for _, q := range []string{
+			`INSERT INTO folders (id, name) VALUES (91, 'Board')`,
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_91', 'Board', '', '', 'manual', '')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT g.id, u.id FROM device_groups g, users u WHERE g.guid = 'folder_91' AND u.username = 'e2e_admin'`,
+			`INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('rt_outside1', 91)`,
+		} {
+			if _, err := db.Exec(context.Background(), q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		operator := w.As("operator")
+		for path, status := range map[string]int{
+			"/api/remote-targets/rt_inside01": 200, "/api/remote-targets/rt_outside1": 403,
+			"/api/devices/rt_inside01": 200, "/api/devices/rt_outside1": 403,
+		} {
+			if got := operator.Do("GET", path, ""); got.Status != status {
+				t.Errorf("operator %s: %d %s, want %d", path, got.Status, got.Body, status)
+			}
+		}
+		if got := operator.Do("GET", "/api/remote-targets", ""); got.Status != 200 || !strings.Contains(got.Body, "rt_inside01") || strings.Contains(got.Body, "rt_outside1") {
+			t.Errorf("operator's targets: %d %s", got.Status, got.Body)
+		}
+		if got := w.As("admin").Do("GET", "/api/remote-targets/rt_outside1", ""); got.Status != 200 || strings.Contains(got.Body, "folder_id") {
+			t.Errorf("admin: %d %s", got.Status, got.Body)
+		}
+	})
+}
+
 // TestAssignNamesOnlyItselfWithALimitedScope: an account whose device
 // scope is limited may name only its own account in the users list of an
 // assignment, by name, guid or id; any other account is refused with 403

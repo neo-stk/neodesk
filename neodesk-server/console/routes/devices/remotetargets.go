@@ -17,7 +17,7 @@ import (
 // targets the account may see, each with its device groups.
 func (h *handlers) remoteTargets(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	targets, err := h.visible(r, h.api.GetAllRemoteTargets(ctx, "", jsreq.Query(r, "include_disabled") == "true"))
+	targets, err := h.visible(r, h.backend.GetAllRemoteTargets(ctx, "", jsreq.Query(r, "include_disabled") == "true"))
 	if err != nil {
 		h.serverError(w, r, "Get remote targets error:", err)
 		return
@@ -28,6 +28,7 @@ func (h *handlers) remoteTargets(w http.ResponseWriter, r *http.Request) {
 			groups = nil
 		}
 		target.Set("groups", rowsOf(groups))
+		target.Delete("folder_id") // for the scope only
 	}
 	answer(w, r, http.StatusOK, withData{Success: true, Data: targetList{Targets: targets, Total: len(targets)}})
 }
@@ -71,7 +72,7 @@ func (h *handlers) remoteTargetReadiness(w http.ResponseWriter, r *http.Request)
 // target looks the remote target of the path up and answers 404 or 403
 // when it is none or one the account may not see.
 func (h *handlers) target(w http.ResponseWriter, r *http.Request, what string) (*goapi.Object, bool) {
-	target := h.api.GetRemoteTarget(r.Context(), r.PathValue("id"))
+	target := h.backend.GetRemoteTarget(r.Context(), r.PathValue("id"))
 	if target == nil {
 		fail(w, r, http.StatusNotFound, "devices.not_found")
 		return nil, false
@@ -96,6 +97,7 @@ func (h *handlers) remoteTarget(w http.ResponseWriter, r *http.Request) {
 		groups = nil
 	}
 	target.Set("groups", rowsOf(groups))
+	target.Delete("folder_id") // for the scope only
 	answer(w, r, http.StatusOK, withData{Success: true, Data: target})
 }
 

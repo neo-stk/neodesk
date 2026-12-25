@@ -226,9 +226,15 @@ func TestGetDeviceByID(t *testing.T) {
 	if got := b.GetDeviceByID(ctx, "A1", false); got.Str("hostname") != "alpha" || toJSON(t, got.Get("folder_id")) != "4" {
 		t.Errorf("peer = %s", toJSON(t, got))
 	}
-	// A target is not given a folder.
-	if got := b.GetDeviceByID(ctx, "rt_9", false); !got.Bool("remote_target") || got.Has("folder_id") {
-		t.Errorf("target = %s", toJSON(t, got))
+	// A target has its folder too, however it is looked up.
+	found, err := b.FindDevice(ctx, "rt_9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range []*Object{b.GetDeviceByID(ctx, "rt_9", false), b.GetRemoteTarget(ctx, "rt_9"), found} {
+		if !got.Bool("remote_target") || toJSON(t, got.Get("folder_id")) != "5" {
+			t.Errorf("target = %s", toJSON(t, got))
+		}
 	}
 	api.requests = nil
 	if got := b.GetDeviceByID(ctx, "GONE1", false); got != nil {
@@ -273,7 +279,7 @@ func TestAnIDWithTheTargetPrefixIsAPeerWhenNoTargetHasIt(t *testing.T) {
 		t.Errorf("a deleted peer whose id starts with rt_: %s", toJSON(t, got))
 	}
 	api.requests = nil
-	if got := b.GetDeviceByID(ctx, "rt_9", false); !got.Bool("remote_target") || got.Has("folder_id") {
+	if got := b.GetDeviceByID(ctx, "rt_9", false); !got.Bool("remote_target") {
 		t.Errorf("a target: %s", toJSON(t, got))
 	}
 	if got := strings.Join(api.requests, " | "); got != "GET /api/remote-targets/rt_9" {
