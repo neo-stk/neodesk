@@ -520,9 +520,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		notePending2FA(r)
+		// The account's name and provider, as with a token: a directory
+		// may name the account other than it was typed
+		provider := user.AuthProvider
+		if provider == "" {
+			provider = db.AuthProviderLocal
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"requires_2fa":  true,
 			"partial_token": partialToken,
+			"username":      user.Username,
+			"auth_provider": provider,
 		})
 		return
 	}

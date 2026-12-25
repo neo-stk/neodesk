@@ -183,9 +183,9 @@ func (c *Client) GetGoSSOStatus(ctx context.Context) *Object {
 
 // TryGoServerAuth calls POST /api/auth/login with {username, password},
 // with the deadline of a sign-in (WithSignInWait). It returns {role,
-// auth_provider} when the API server signed the user in, {requires2fa:true}
-// when it asks for a second factor (that answer names neither role nor
-// provider), {account_disabled:true} when the credentials are right and
+// auth_provider, username} when the API server signed the user in,
+// {requires2fa:true, auth_provider, username} when it asks for a second
+// factor (an older server names neither), {account_disabled:true} when the credentials are right and
 // the account is disabled, {directory_timeout:true} when the directory
 // did not answer in time, {rate_limited:true} when the server refused to
 // check the password after too many failed sign-ins from the address (429),
@@ -208,21 +208,25 @@ func (c *Client) TryGoServerAuth(ctx context.Context, username, password string)
 		return nil
 	}
 	if Truthy(prop(parsed, "token")) && Truthy(prop(parsed, "role")) {
-		o := NewObject("role", prop(parsed, "role"))
-		if body, isObject := parsed.(*Object); isObject && body.Has("auth_provider") {
-			o.Set("auth_provider", body.Get("auth_provider"))
-		}
-		// The account the server signed in: a directory names it by the
-		// entry's User name attribute, which may differ from what was typed
-		if name, isText := prop(parsed, "username").(string); isText && name != "" {
-			o.Set("username", name)
-		}
-		return o
+		return withSignedInAccount(NewObject("role", prop(parsed, "role")), parsed)
 	}
 	if Truthy(prop(parsed, "requires_2fa")) {
-		return NewObject("requires2fa", true)
+		return withSignedInAccount(NewObject("requires2fa", true), parsed)
 	}
 	return nil
+}
+
+// withSignedInAccount adds the provider and the name of the account the
+// server's answer is about to o: a directory names it by the entry's User
+// name attribute, which may differ from what was typed.
+func withSignedInAccount(o *Object, parsed any) *Object {
+	if body, isObject := parsed.(*Object); isObject && body.Has("auth_provider") {
+		o.Set("auth_provider", body.Get("auth_provider"))
+	}
+	if name, isText := prop(parsed, "username").(string); isText && name != "" {
+		o.Set("username", name)
+	}
+	return o
 }
 
 // TryLDAPVerifyOnGo calls POST /api/auth/ldap/verify with {username,

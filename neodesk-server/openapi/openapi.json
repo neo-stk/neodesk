@@ -81386,6 +81386,18 @@
             "partial_token": {
              "type": "string",
              "description": "For POST /api/auth/login/2fa, valid for 5 minutes"
+            },
+            "username": {
+             "type": "string",
+             "description": "The account the code is asked of; a directory may name it other than it was typed"
+            },
+            "auth_provider": {
+             "type": "string",
+             "enum": [
+              "local",
+              "ldap",
+              "oidc"
+             ]
             }
            },
            "required": [

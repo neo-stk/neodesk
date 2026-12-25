@@ -251,7 +251,7 @@ func (s *Service) unusablePasswordHash(ctx context.Context) (string, error) {
 // when password is given for a local account. An account that turns into
 // a directory or single sign-on account gets an unusable hash. A provider
 // the answer does not name stays as the row has it, and an answer that asks
-// for a second factor changes nothing: it names neither role nor provider.
+// for a second factor changes nothing: it names no role.
 // It returns the account as it is afterwards.
 func (s *Service) syncLocalUserFromGo(ctx context.Context, local *Account, accept *goAccept, password string) (*Account, error) {
 	if accept.requires2FA {
@@ -382,6 +382,19 @@ func (s *Service) provisionLocalUserFromGo(ctx context.Context, username, passwo
 	return user, nil
 }
 
+// directoryAccountOf returns the directory account the signal server's
+// answer names, nil when it names none or none that exists here.
+func (s *Service) directoryAccountOf(ctx context.Context, accept *goAccept) (*Account, error) {
+	if accept.username == "" {
+		return nil, nil
+	}
+	user, err := getUserByUsername(ctx, s.db, accept.username)
+	if err != nil || user == nil || normalizeAuthProvider(user.AuthProvider.String) != providerLDAP {
+		return nil, err
+	}
+	return user, nil
+}
+
 // authSuccessFromUser builds the answer for an account whose credentials
 // were accepted. accept is the signal server's answer when it was the one
 // that accepted.
@@ -468,8 +481,9 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 //     with a password.
 //   - A directory account (provider "ldap") is checked by the signal
 //     server every time, and its role and provider are copied from the
-//     server's answer. An answer that asks for a second factor names
-//     neither and changes nothing on the row.
+//     server's answer. An answer that asks for a second factor changes
+//     nothing on the row. The account is the one the answer names, when
+//     that is another directory account than the typed name's.
 //   - A local account is checked against its stored hash. When that fails
 //     the signal server is asked, because it may hold a newer hash; if it
 //     accepts through a directory or single sign-on, or if the directory
@@ -483,7 +497,9 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 //   - An unknown user is refused, unless single sign-on is on or
 //     Settings.AutoCreate is set and the signal server accepts the
 //     credentials: then a local row is made, for a directory or single
-//     sign-on account under the name lower-cased and trimmed.
+//     sign-on account under the name lower-cased and trimmed. While a
+//     second factor is due no row is made: the account is the one the
+//     answer names.
 //
 // An account with the role "pro" is refused: with FailureProOnly when its
 // credentials were accepted, plainly otherwise (AuthenticateClient takes
@@ -600,6 +616,11 @@ func (s *Service) authenticate(ctx context.Context, username, password string) (
 			s.log.Info(fmt.Sprintf("[AUTH] Login refused: '%s' is disabled", logName(username)))
 			return Outcome{Failure: FailureAccountDisabled}, nil
 		}
+		if named, err := s.directoryAccountOf(ctx, accept); err != nil {
+			return Outcome{}, err
+		} else if named != nil {
+			user = named
+		}
 		s.log.Info(fmt.Sprintf("[AUTH] Go server accepted LDAP login for '%s' — syncing local account", logName(username)))
 		user, err = s.syncLocalUserFromGo(ctx, user, accept, "")
 		if err != nil {
@@ -689,6 +710,19 @@ func (s *Service) authenticateUnknown(ctx context.Context, username, password st
 			return Outcome{Failure: FailureAccountDisabled}, nil
 		} else if accept != nil {
 			ctx = context.WithoutCancel(ctx)
+			if accept.requires2FA {
+				// The account has a second factor, so it exists: under the
+				// name the server gives it, never under the typed one
+				named, err := s.directoryAccountOf(ctx, accept)
+				if err != nil {
+					return Outcome{}, err
+				}
+				if named == nil {
+					s.log.Warn(fmt.Sprintf("[AUTH] Login failed: the server asks for the second factor of '%s' and names no account that exists here", logName(username)))
+					return Outcome{}, nil
+				}
+				return s.finish(ctx, named, accept)
+			}
 			reason := "OIDC enabled on Go server"
 			switch {
 			case s.set.AutoCreate:

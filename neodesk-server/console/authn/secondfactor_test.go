@@ -11,7 +11,7 @@ import (
 )
 
 // The API server's answer to a password that is right for an account with
-// two-factor sign-in: it names neither role nor provider.
+// two-factor sign-in, as a server that names no account writes it.
 var goAsksSecondFactor = json.RawMessage(`{"status":200,"body":{"requires_2fa":true,"partial_token":"partial"}}`)
 
 // TestLDAPAccountWithTOTPKeepsRoleAndProvider: when the API server asks for
@@ -68,22 +68,40 @@ func TestLDAPAccountWithTOTPKeepsRoleAndProvider(t *testing.T) {
 	}
 }
 
-// A new account the API server signs in with a second factor gets no role
-// from that answer: it starts as viewer, as any new account without one.
-func TestNewAccountFromASecondFactorAnswerIsViewer(t *testing.T) {
+// A sign-in whose second factor is due belongs to the account the API
+// server names, whatever was typed; it makes no account, also when the
+// answer names none or one that does not exist here.
+func TestSecondFactorIsAskedOfTheNamedAccount(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s, stub, _ := testService(t, db, func(o *Options) { o.Settings = Settings{AutoCreate: true} })
-		stub.load(&goScript{Login: []json.RawMessage{goAsksSecondFactor}})
-		if _, err := s.Authenticate(ctx, "newcomer", "pw"); err != nil {
-			t.Fatal(err)
+		alice := addUser(t, s, "alice", "pw", "operator", "ldap")
+		// A directory account under the mail address, made by an older server
+		addUser(t, s, "alice@old.example", "pw", "viewer", "ldap")
+		addUser(t, s, "bob", "pw", "operator", "local")
+		named := func(name string) json.RawMessage {
+			return json.RawMessage(`{"status":200,"body":{"requires_2fa":true,"partial_token":"p","username":"` + name + `","auth_provider":"ldap"}}`)
 		}
-		user, err := getUserByUsername(ctx, db, "newcomer")
-		if err != nil || user == nil {
-			t.Fatalf("no row for the new account: %v", err)
+		for _, sso := range []string{ldapOn, `{"status":200,"body":{"ldap_enabled":true,"oidc_enabled":true,"any_enabled":true}}`} {
+			for _, typed := range []string{"alice@example.org", "alice@old.example", "alice"} {
+				stub.load(&goScript{SSO: json.RawMessage(sso), Login: []json.RawMessage{named("alice")}})
+				outcome, err := s.Authenticate(ctx, typed, "pw")
+				if err != nil || outcome.User == nil || outcome.User.ID.V != alice || !outcome.User.TOTPRequired {
+					t.Errorf("%q: %+v, %v; want the second factor of alice", typed, outcome.User, err)
+				}
+			}
+			for name, answer := range map[string]json.RawMessage{
+				"no name": goAsksSecondFactor, "an unknown name": named("carol"), "a local account's name": named("bob"),
+			} {
+				stub.load(&goScript{SSO: json.RawMessage(sso), Login: []json.RawMessage{answer}})
+				if outcome, err := s.Authenticate(ctx, "newcomer", "pw"); err != nil || outcome.User != nil {
+					t.Errorf("%s in the answer: %+v, %v; want a refusal", name, outcome.User, err)
+				}
+			}
 		}
-		if user.Role.String != "viewer" {
-			t.Errorf("role of the new row %q, want viewer", user.Role.String)
+		var n int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM users`).Scan(&n); err != nil || n != 3 {
+			t.Errorf("%d accounts afterwards, want 3: %v", n, err)
 		}
 	})
 }
