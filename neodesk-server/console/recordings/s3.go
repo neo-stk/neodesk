@@ -247,29 +247,67 @@ func (s *S3) deleteKeys(ctx context.Context, keys []string) error {
 	if resp.StatusCode/100 != 2 {
 		return s3Error(resp)
 	}
-	_, _ = io.Copy(io.Discard, resp.Body)
+	return deleteResult(resp.Body)
+}
+
+// deleteResult reads the answer of DeleteObjects: S3 answers 200 also when
+// it kept objects, and names each of them as an Error.
+func deleteResult(body io.Reader) error {
+	var out struct {
+		XMLName xml.Name
+		// Code and Message are the answer's own when it is one Error
+		Code    string `xml:"Code"`
+		Message string `xml:"Message"`
+		Errors  []struct {
+			Key     string `xml:"Key"`
+			Code    string `xml:"Code"`
+			Message string `xml:"Message"`
+		} `xml:"Error"`
+	}
+	if err := xml.NewDecoder(io.LimitReader(body, 8<<20)).Decode(&out); err != nil {
+		return fmt.Errorf("S3 answered the delete with something unreadable: %w", err)
+	}
+	if out.XMLName.Local != "DeleteResult" {
+		return fmt.Errorf("S3 answered the delete with %s %s: %s", out.XMLName.Local, out.Code, out.Message)
+	}
+	kept := 0
+	var first string
+	for _, e := range out.Errors {
+		if e.Code == "NoSuchKey" {
+			continue
+		}
+		if kept == 0 {
+			first = fmt.Sprintf("%s: %s %s", e.Key, e.Code, e.Message)
+		}
+		kept++
+	}
+	if kept > 0 {
+		return fmt.Errorf("S3 kept %d objects, the first is %s", kept, first)
+	}
 	return nil
 }
 
-// DeleteAll removes every object of a recording.
+// DeleteAll removes every object of a recording. An object S3 keeps does
+// not stop the others from going; the error names the first problem.
 func (s *S3) DeleteAll(ctx context.Context, recordingID string) error {
 	if !validID(recordingID) {
 		return fmt.Errorf("recordings: bad recording id %q", recordingID)
 	}
 	prefix := s.key(recordingID + "/")
 	token := ""
+	var kept error
 	for {
 		keys, next, err := s.list(ctx, prefix, token)
 		if err != nil {
 			return err
 		}
 		if len(keys) > 0 {
-			if err := s.deleteKeys(ctx, keys); err != nil {
-				return err
+			if err := s.deleteKeys(ctx, keys); err != nil && kept == nil {
+				kept = err
 			}
 		}
 		if next == "" {
-			return nil
+			return kept
 		}
 		token = next
 	}

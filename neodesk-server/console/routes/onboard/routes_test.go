@@ -19,6 +19,7 @@ import (
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
@@ -481,6 +482,31 @@ func TestQuickSupportFlow(t *testing.T) {
 		}
 		if s := operator.do(http.MethodGet, "/api/support/sessions/"+id, "").json(t); str(s, "session", "status") != "ended" || str(s, "session", "ended_by") != "customer" {
 			t.Fatalf("after the end: %v", s)
+		}
+	})
+}
+
+// A session that ended on another console before the app reported its
+// computer leaves neither the computer nor the supporter's access to it.
+func TestDeviceOfAnEndedQuickSupportSessionIsRemoved(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, sdb *store.DB) {
+		w := newWorld(t, sdb)
+		made := w.browser("operator").do(http.MethodPost, "/api/support/sessions", `{"name":"Ana"}`).json(t)
+		app := w.app()
+		token := str(app.do(http.MethodPost, "/api/support/redeem", `{"code":"`+str(made, "code")+`"}`).json(t), "session_token")
+		if _, err := onboard.NewSessions(w.deps.GoAPI, time.Now).End(context.Background(), str(made, "session", "id"), onboard.EndedBySupporter); err != nil {
+			t.Fatal(err)
+		}
+		res := app.do(http.MethodPost, "/api/support/session/device", `{"device_id":"423456789","hostname":"ana-laptop"}`, "Authorization", "Bearer "+token)
+		if res.status != http.StatusConflict {
+			t.Fatalf("device: %d %s", res.status, res.body)
+		}
+		if p, err := w.gdb.GetPeer("423456789"); err != nil || p != nil {
+			t.Errorf("the temporary device stays: %+v %v", p, err)
+		}
+		var grants int
+		if err := sdb.QueryRow(context.Background(), `SELECT COUNT(*) FROM user_peer_grants WHERE peer_id = '423456789'`).Scan(&grants); err != nil || grants != 0 {
+			t.Errorf("the supporter keeps %d grants: %v", grants, err)
 		}
 	})
 }

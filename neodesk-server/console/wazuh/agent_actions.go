@@ -168,7 +168,7 @@ func (s *Service) queueAction(ctx context.Context, req ActionRequest, action str
 	if s.fleet == nil {
 		return nil, ErrNoFleet
 	}
-	c, err := s.usableConnection(ctx, req.ConnectionID)
+	c, err := s.agentConnection(ctx, req.ConnectionID)
 	if err != nil {
 		return nil, err
 	}

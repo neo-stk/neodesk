@@ -31,6 +31,7 @@ var settingMessages = map[string]string{
 	"host_invalid":          "Enter only the host name or address, without ldap:// and without a port.",
 	"port_range":            "Enter a port from 1 to 65535.",
 	"timeout_range":         "Enter a whole number of seconds from 1 to 120.",
+	"bind_password_again":   "The stored bind password belongs to the previous server or account. Enter the password again.",
 	"base_dn_required":      "Enter the Base DN under which people are searched.",
 	"dn_invalid":            "This is not a valid DN, for example dc=example,dc=com.",
 	"template_required":     "Enter the DN template, with {{username}} where the name goes.",
@@ -41,6 +42,7 @@ var settingMessages = map[string]string{
 	"map_line":              "Entry {line} of the role map needs the form group=role: {text}",
 	"map_role":              "Entry {line} of the role map names a role that does not exist: {text}",
 	"client_id_required":    "Enter the client ID from your identity provider.",
+	"client_secret_again":   "The stored client secret belongs to the previous identity provider address. Enter the secret again.",
 	"issuer_required":       "Enter the issuer URL, or turn off Auto-discovery and enter the endpoints.",
 	"endpoint_required":     "Without Auto-discovery, enter this endpoint.",
 	"url_invalid":           "Enter a full address that starts with https:// or http://.",
@@ -312,4 +314,54 @@ func checkIssuerHost(ctx context.Context, issuer, allowed string) *SettingError 
 		return refused("issuer_url", "issuer_private")
 	}
 	return refused("issuer_url", "issuer_not_allowed")
+}
+
+// HiddenSecret stands in an answer for a stored password or secret. A save
+// or a test that sends it back means the stored one.
+const HiddenSecret = "••••••••"
+
+// CheckKeptBindPassword refuses to go on with the stored bind password when
+// next would send it somewhere it was not entered for: to another host,
+// port or account, or over a connection that no longer proves the server.
+// Settings that send no password pass.
+func CheckKeptBindPassword(stored, next *LDAPConfig) *SettingError {
+	if stored.BindPassword == "" || next.DirectBind || strings.TrimSpace(next.Host) == "" || strings.TrimSpace(next.BindDN) == "" ||
+		SameLDAPAccount(stored, next) {
+		return nil
+	}
+	return refused("bind_password", "bind_password_again")
+}
+
+// SameLDAPAccount reports whether next names the server and the service
+// account of stored and checks the server as well as stored does.
+func SameLDAPAccount(stored, next *LDAPConfig) bool {
+	port := func(cfg *LDAPConfig) int {
+		switch {
+		case cfg.Port != 0:
+			return cfg.Port
+		case cfg.UseTLS:
+			return 636
+		}
+		return 389
+	}
+	encrypted := func(cfg *LDAPConfig) bool { return cfg.UseTLS || cfg.StartTLS }
+	return strings.TrimSpace(stored.Host) == strings.TrimSpace(next.Host) && port(stored) == port(next) &&
+		strings.TrimSpace(stored.BindDN) == strings.TrimSpace(next.BindDN) &&
+		(encrypted(next) || !encrypted(stored)) && (stored.SkipTLSVerify || !next.SkipTLSVerify)
+}
+
+// CheckKeptClientSecret is CheckKeptBindPassword for the client secret of
+// single sign-on, which goes to the token endpoint: the one that is
+// entered, else the one the issuer names.
+func CheckKeptClientSecret(stored, next *OIDCConfig) *SettingError {
+	address := func(cfg *OIDCConfig) string {
+		if token := strings.TrimSpace(cfg.TokenURL); token != "" {
+			return token
+		}
+		return strings.TrimRight(strings.TrimSpace(cfg.IssuerURL), "/")
+	}
+	if to := address(next); stored.ClientSecret == "" || to == "" || to == address(stored) {
+		return nil
+	}
+	return refused("client_secret", "client_secret_again")
 }

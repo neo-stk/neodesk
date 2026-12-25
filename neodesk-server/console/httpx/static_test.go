@@ -273,7 +273,12 @@ func TestStaticAgainstExpress(t *testing.T) {
 		if got := rec.Body.Bytes(); string(got) != string(wantBody) {
 			t.Errorf("%s: body %q, want %q", name, got, wantBody)
 		}
-		if d := diffHeaders(comparableHeaders(v.Answer.Headers), recordedHeaders(rec.Header())); d != "" {
+		want := comparableHeaders(v.Answer.Headers)
+		if cc := want["cache-control"]; cc != "" && v.Answer.Status >= 400 && !strings.Contains(cc, "max-age=0") {
+			// Express kept the file's caching on the error
+			want["cache-control"] = "no-store"
+		}
+		if d := diffHeaders(want, recordedHeaders(rec.Header())); d != "" {
 			t.Errorf("%s: headers: %s", name, d)
 		}
 		got, called := errorsSeen.Load(v.ID)

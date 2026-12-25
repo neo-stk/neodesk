@@ -268,6 +268,10 @@ func (q *staticRequest) fail(status int, err error) {
 		q.next.ServeHTTP(q.w, q.r)
 		return
 	}
+	// The answer isn't the file, so no cache keeps it as long as the file
+	if h := q.w.Header(); q.s.maxAge > 0 && h.Get("Cache-Control") != "" && !strings.Contains(h.Get("Cache-Control"), "no-store") {
+		h.Set("Cache-Control", "no-store")
+	}
 	if q.s.opts.AnswerClientErrors && (status == http.StatusPreconditionFailed || status == http.StatusRequestedRangeNotSatisfiable) {
 		h := q.w.Header()
 		h.Del("Content-Type")

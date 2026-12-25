@@ -453,6 +453,17 @@ func TestClientUploadIsTheRustDeskRecordUpload(t *testing.T) {
 	if status, body := clientPost(t, w, "tok-pc1", "type=tail&file="+file+"&offset=0&length=10", []byte("NEWHEADER!")); status != 200 {
 		t.Fatalf("tail: %d %s", status, body)
 	}
+	// The app may send its tail again when the answer got lost; the finished
+	// recording takes no other one and isn't the app's to remove
+	if status, body := clientPost(t, w, "tok-pc1", "type=tail&file="+file+"&offset=0&length=10", []byte("NEWHEADER!")); status != 200 {
+		t.Fatalf("the same tail again: %d %s", status, body)
+	}
+	if status, body := clientPost(t, w, "tok-pc1", "type=tail&file="+file+"&offset=0&length=10", []byte("ANOTHERONE")); status != 409 || !strings.Contains(body, `"recording_ended"`) {
+		t.Fatalf("another tail: %d %s", status, body)
+	}
+	if status, body := clientPost(t, w, "tok-pc1", "type=remove&file="+file, nil); status != 409 || !strings.Contains(body, `"recording_ended"`) {
+		t.Fatalf("remove after the end: %d %s", status, body)
+	}
 	list := w.As("super_admin").Do("GET", "/api/recordings?device_id=PC1", "")
 	var data struct {
 		Recordings []recording `json:"recordings"`

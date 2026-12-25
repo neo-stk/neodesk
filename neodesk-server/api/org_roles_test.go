@@ -76,13 +76,14 @@ func TestOrganizationRolesAreNotStored(t *testing.T) {
 
 // The connection settings of an organization (policy, file transfer,
 // clipboard, session length) were stored and applied nowhere; the settings
-// route refuses them now and keeps every other key (BUGS L119).
+// route refuses them now and keeps every other key (BUGS L119). The policies
+// have a route of their own, which checks them.
 func TestOrganizationConnectionSettingsAreRefused(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
 	if err := database.CreateOrganization(&db.Organization{ID: "org-s", Name: "Settings", Slug: "settings", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"connection_policy", "allow_file_transfer", "allow_clipboard", "max_session_duration_min"} {
+	for _, key := range []string{"connection_policy", "allow_file_transfer", "allow_clipboard", "max_session_duration_min", "policy_security", "Policy_network"} {
 		if status, body := asConsole(t, srv, http.MethodPut, "/api/org/org-s/settings", `{"key":"`+key+`","value":"1"}`); status != http.StatusBadRequest {
 			t.Errorf("%s: %d %s, want 400", key, status, body)
 		}

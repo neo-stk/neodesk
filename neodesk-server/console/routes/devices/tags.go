@@ -38,11 +38,26 @@ type tagList struct {
 	Tags []string `json:"tags"`
 }
 
-// setPeerTags stores a device's tags on the server; ok is false when the
-// server refused.
-func (h *handlers) setPeerTags(ctx context.Context, deviceID any, tags []string) (bool, error) {
-	result := h.backend.SetPeerTags(ctx, jsTextOf(deviceID), tags)
-	return result.Get("success") != false, nil
+// setPeerTags stores the tags of the devices given on the server; ok is
+// false for a device whose tags the account may not change so
+// (devicegroups.MayRetag) and when the server refused.
+func (h *handlers) setPeerTags(r *http.Request, devices []*goapi.Object) (devicegroups.SetPeerTags, error) {
+	mayRetag, err := h.groups.MayRetag(r.Context(), kit.User(r))
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]*goapi.Object, len(devices))
+	for _, device := range devices {
+		byID[idText(device)] = device
+	}
+	return func(ctx context.Context, deviceID any, tags []string) (bool, error) {
+		id := jsTextOf(deviceID)
+		if may, err := mayRetag(byID[id], tags); err != nil || !may {
+			return false, err
+		}
+		result := h.backend.SetPeerTags(ctx, id, tags)
+		return result.Get("success") != false, nil
+	}, nil
 }
 
 // jsTextOf is String(v) for a device id, which is text.
@@ -116,7 +131,12 @@ func (h *handlers) renameTag(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Rename tag error:", err)
 		return
 	}
-	result, err := devicegroups.RenameTagAcrossScope(ctx, devices, scopeGroups(groups), from, to, h.setPeerTags, h.setTagFilter)
+	setPeerTags, err := h.setPeerTags(r, devices)
+	if err != nil {
+		h.serverError(w, r, "Rename tag error:", err)
+		return
+	}
+	result, err := devicegroups.RenameTagAcrossScope(ctx, devices, scopeGroups(groups), from, to, setPeerTags, h.setTagFilter)
 	if err != nil {
 		h.serverError(w, r, "Rename tag error:", err)
 		return
@@ -165,7 +185,12 @@ func (h *handlers) deleteTag(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "Delete tag error:", err)
 		return
 	}
-	result, err := devicegroups.DeleteTagAcrossScope(ctx, devices, scopeGroups(groups), tag, h.setPeerTags, h.setTagFilter)
+	setPeerTags, err := h.setPeerTags(r, devices)
+	if err != nil {
+		h.serverError(w, r, "Delete tag error:", err)
+		return
+	}
+	result, err := devicegroups.DeleteTagAcrossScope(ctx, devices, scopeGroups(groups), tag, setPeerTags, h.setTagFilter)
 	if err != nil {
 		h.serverError(w, r, "Delete tag error:", err)
 		return
@@ -192,7 +217,8 @@ type tagDeleted struct {
 // setTags answers PUT /api/devices/{id}/tags with {tags: [...]}: the
 // device's tags become the texts of the list, trimmed, without empty ones,
 // each cut to 50 UTF-16 units before a character that does not fit whole
-// and trimmed again, at most 20.
+// and trimmed again, at most 20. Tags with which the device would leave a
+// tag group closed to the account are refused with 403.
 func (h *handlers) setTags(w http.ResponseWriter, r *http.Request) {
 	list, isList := value(r, "tags").([]any)
 	if !isList {
@@ -209,7 +235,21 @@ func (h *handlers) setTags(w http.ResponseWriter, r *http.Request) {
 		answer(w, r, http.StatusBadRequest, failure{Error: "Maximum 20 tags allowed"})
 		return
 	}
-	if _, ok := h.found(w, r, "Set tags error:"); !ok {
+	device, ok := h.found(w, r, "Set tags error:")
+	if !ok {
+		return
+	}
+	mayRetag, err := h.groups.MayRetag(r.Context(), kit.User(r))
+	may := false
+	if err == nil {
+		may, err = mayRetag(device, cleaned)
+	}
+	if err != nil {
+		h.serverError(w, r, "Set tags error:", err)
+		return
+	}
+	if !may {
+		fail(w, r, http.StatusForbidden, "errors.no_permission")
 		return
 	}
 	id := r.PathValue("id")

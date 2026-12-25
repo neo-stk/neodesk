@@ -126,11 +126,39 @@ func (s *Service) CheckGroupFilter(ctx context.Context, v *Viewer, conds []Condi
 // filter that names a field that is gone, or no longer fits it, takes in
 // no device.
 func (s *Service) GroupMembers(ctx context.Context, filter string, candidates []string) ([]string, error) {
+	return s.groupMembers(ctx, filter, candidates, nil)
+}
+
+// LeavingMembers are the devices of candidates that a field group's stored
+// filter takes in now and no longer once sets are written.
+func (s *Service) LeavingMembers(ctx context.Context, filter string, candidates []string, sets []Set) ([]string, error) {
+	now, err := s.groupMembers(ctx, filter, candidates, nil)
+	if err != nil || len(now) == 0 {
+		return nil, err
+	}
+	next, err := s.groupMembers(ctx, filter, now, sets)
+	if err != nil {
+		return nil, err
+	}
+	stays := make(map[string]bool, len(next))
+	for _, id := range next {
+		stays[id] = true
+	}
+	var leaving []string
+	for _, id := range now {
+		if !stays[id] {
+			leaving = append(leaving, id)
+		}
+	}
+	return leaving, nil
+}
+
+func (s *Service) groupMembers(ctx context.Context, filter string, candidates []string, sets []Set) ([]string, error) {
 	conds, err := ParseGroupFilter(filter)
 	if err != nil || len(conds) == 0 {
 		return nil, nil
 	}
-	out, err := s.Match(ctx, System, conds, candidates)
+	out, err := s.matchWith(ctx, System, conds, candidates, sets)
 	if IsRefusal(err) != nil {
 		return nil, nil
 	}

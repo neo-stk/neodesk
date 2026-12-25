@@ -820,8 +820,11 @@ func (s *Server) syncAddressBookTagsToPeers(r *http.Request, abType, data string
 		if visible, err := s.deviceVisible(r, id); err != nil || !visible {
 			continue
 		}
-		tags := normalizeClientTags(peer["tags"])
-		if err := s.db.UpdatePeerTags(id, strings.Join(tags, ",")); err != nil {
+		tags := strings.Join(normalizeClientTags(peer["tags"]), ",")
+		if may, err := s.mayRetag(r, id, tags); err != nil || !may {
+			continue
+		}
+		if err := s.db.UpdatePeerTags(id, tags); err != nil {
 			log.Printf("[api] Address book tag sync failed for peer %s user=%s: %v", id, username, err)
 			continue
 		}

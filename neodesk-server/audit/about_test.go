@@ -16,6 +16,7 @@ func TestWhoAnEventIsAbout(t *testing.T) {
 		device, account, by string
 	}{
 		{"a device that was banned", Event{Action: ActionPeerBanned, Actor: "anna", Target: "PC-1"}, "PC-1", "", "anna"},
+		{"a device's new key", Event{Action: "device_key_replaced", Actor: "anna", Target: "PC-1"}, "PC-1", "", "anna"},
 		{"a sign-in", Event{Action: ActionAuthLogin, Actor: "10.0.0.1", Target: "anna"}, "", "anna", ""},
 		{"a setting", Event{Action: ActionConfigChanged, Actor: "anna", Target: "PC-1"}, "", "", "anna"},
 		{"a device that reports", Event{Action: ActionSysinfoError, Actor: "PC-1", Target: "sysinfo"}, "PC-1", "", ""},

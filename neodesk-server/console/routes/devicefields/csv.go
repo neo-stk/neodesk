@@ -292,6 +292,9 @@ func (h *handlers) importValues(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, refusal(http.StatusConflict, "import_changed", "The values changed since the dry run; run it again"))
 		return
 	}
+	if !h.maySet(w, r, plan.ImportSets()) {
+		return
+	}
 	changed, err := h.fields.ApplyImport(r.Context(), plan, in.skipBad, kit.UserID(r))
 	if err != nil {
 		h.refuse(w, r, err)
