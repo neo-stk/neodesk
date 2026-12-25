@@ -17,12 +17,13 @@ import (
 // (between operators, of a group, the inbox's own) is no device's, and
 // every account with chat sees it. The zero Scope has no limits.
 type Scope struct {
-	// Device is the device of an id, deleted ones included; nil when
-	// there is none (goapi.Backend.GetDeviceByID).
-	Device func(ctx context.Context, id string) *goapi.Object
+	// Device is the device of an id, deleted ones included; nil without an
+	// error when there is none (goapi.Backend.FindDevice).
+	Device func(ctx context.Context, id string) (*goapi.Object, error)
 	// Devices are every device, deleted ones included, for the lists that
-	// name many (goapi.Backend.GetAllDevices).
-	Devices func(ctx context.Context) []*goapi.Object
+	// name many (goapi.Backend.ListDevices). An error says that some are
+	// missing.
+	Devices func(ctx context.Context) ([]*goapi.Object, error)
 	// Of is the account's scope over a list of devices, nil without a
 	// limit (devicegroups.Service.DeviceScopeForUser).
 	Of func(ctx context.Context, user *session.User, devices []*goapi.Object) (*access.DeviceScope, error)
@@ -32,9 +33,9 @@ type Scope struct {
 // layer and device groups.
 func ScopeOf(d *kit.Deps) Scope {
 	return Scope{
-		Device: func(ctx context.Context, id string) *goapi.Object { return d.Backend.GetDeviceByID(ctx, id, true) },
-		Devices: func(ctx context.Context) []*goapi.Object {
-			return d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
+		Device: d.Backend.FindDevice,
+		Devices: func(ctx context.Context) ([]*goapi.Object, error) {
+			return d.Backend.ListDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
 		},
 		Of: d.DeviceGroups.DeviceScopeForUser,
 	}
@@ -42,32 +43,45 @@ func ScopeOf(d *kit.Deps) Scope {
 
 // device is the device of id, nil when there is none or the scope has no
 // limits.
-func (s Scope) device(ctx context.Context, id string) *goapi.Object {
+func (s Scope) device(ctx context.Context, id string) (*goapi.Object, error) {
 	if s.Of == nil || s.Device == nil || id == "" {
-		return nil
+		return nil, nil
 	}
 	return s.Device(ctx, id)
 }
 
-// reaches reports whether the account sees the device; nil is no device,
-// which every account sees. A failed check sees nothing.
-func (s Scope) reaches(ctx context.Context, user *session.User, device *goapi.Object) bool {
-	if s.Of == nil || device == nil {
-		return true
+// reaches reports whether the account sees what device returned: a
+// device, nil for no device, which every account sees, or the error of a
+// lookup that failed, which only an account without a limit goes on after.
+// A failed check sees nothing and says so.
+func (s Scope) reaches(ctx context.Context, user *session.User, device *goapi.Object, failed error) (bool, error) {
+	if s.Of == nil || (device == nil && failed == nil) {
+		return true, nil
 	}
 	if user == nil {
-		return false
+		return false, nil
 	}
-	scope, err := s.Of(ctx, user, []*goapi.Object{device})
-	if err != nil {
-		return false
+	var devices []*goapi.Object
+	if device != nil {
+		devices = []*goapi.Object{device}
 	}
-	return scope == nil || scope.Has(devicegroups.ScopeDevices([]*goapi.Object{device})[0].ID)
+	scope, err := s.Of(ctx, user, devices)
+	switch {
+	case err != nil:
+		return false, err
+	case scope == nil:
+		return true, nil
+	case failed != nil:
+		return false, failed
+	}
+	return scope.Has(devicegroups.ScopeDevices(devices)[0].ID), nil
 }
 
-// sees reports whether the account sees the conversation id.
-func (s Scope) sees(ctx context.Context, user *session.User, id string) bool {
-	return s.reaches(ctx, user, s.device(ctx, id))
+// sees reports whether the account sees the conversation id. The error is
+// that of a check that could not be made; the answer is no then.
+func (s Scope) sees(ctx context.Context, user *session.User, id string) (bool, error) {
+	device, err := s.device(ctx, id)
+	return s.reaches(ctx, user, device, err)
 }
 
 // room reports whether the account may open the room of id: it is a
@@ -76,8 +90,12 @@ func (s Scope) room(ctx context.Context, user *session.User, id string) bool {
 	if s.Of == nil || s.Device == nil {
 		return true
 	}
-	device := s.Device(ctx, id)
-	return device != nil && s.reaches(ctx, user, device)
+	device, err := s.Device(ctx, id)
+	if err != nil || device == nil {
+		return false
+	}
+	seen, _ := s.reaches(ctx, user, device, nil)
+	return seen
 }
 
 // unlimited reports whether the account sees every device. A failed
@@ -113,7 +131,10 @@ func (s Scope) viewOf(ctx context.Context, user *session.User) *view {
 	if user == nil || s.Devices == nil {
 		return &view{blind: true}
 	}
-	devices := s.Devices(ctx)
+	devices, err := s.Devices(ctx)
+	if err != nil {
+		return &view{blind: true}
+	}
 	scope, err := s.Of(ctx, user, devices)
 	if err != nil {
 		return &view{blind: true}

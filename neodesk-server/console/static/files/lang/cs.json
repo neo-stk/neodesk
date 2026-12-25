@@ -1168,6 +1168,7 @@
     "action_smtp_config_updated": "Nastavení e-mailu změněno",
     "action_status_transition": "Stav zařízení změněn",
     "action_strategy_assigned": "Strategie přiřazena",
+    "action_strategy_unassigned": "Přiřazení strategie odebráno",
     "action_strategy_created": "Strategie vytvořena",
     "action_strategy_deleted": "Strategie smazána",
     "action_strategy_updated": "Strategie změněna",

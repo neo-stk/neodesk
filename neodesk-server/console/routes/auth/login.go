@@ -228,9 +228,13 @@ func (h *handlers) signedInAnswer(r *http.Request, who account, replaced int, bo
 }
 
 // sessionFailure answers a sign-in whose session could not be set up or
-// whose bookkeeping failed: always in English.
+// whose bookkeeping failed: always in English. The sign-in failed, so it
+// leaves no session.
 func (h *handlers) sessionFailure(w http.ResponseWriter, r *http.Request, what string, err error) {
 	h.log.Error(what, err)
+	if err := kit.Session(r).Destroy(); err != nil {
+		h.log.Warn("Ending the session of a failed sign-in failed:", err)
+	}
 	kit.Fail(w, r, http.StatusInternalServerError, sessionFailureText)
 }
 
@@ -284,6 +288,7 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	// attempt counts as a success, but the console is not theirs.
 	if outcome.Failure == authn.FailureProOnly {
 		h.recordAttempt(r, name, true)
+		h.auditRefused(r, "Account for the desktop app only: "+auditlog.RedactUsername(jsString(username))+client)
 		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "auth.pro_only_account", nil))
 		return
 	}
@@ -315,6 +320,14 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		kit.FailCode(w, r, http.StatusGatewayTimeout, kit.T(r, "auth.directory_timeout", nil), authn.FailureDirectoryTimeout)
+		return
+	}
+
+	// The signal server failed or did not answer: no verdict on the
+	// password either, so it does not count towards a lockout
+	if outcome.Failure == authn.FailureUnavailable {
+		h.auditRefused(r, "Password not checked, server error: "+auditlog.RedactUsername(jsString(username))+client)
+		kit.FailCode(w, r, http.StatusServiceUnavailable, kit.T(r, "errors.server_error_message", nil), authn.FailureUnavailable)
 		return
 	}
 
@@ -678,6 +691,8 @@ func (h *handlers) finishSecondFactor(w http.ResponseWriter, r *http.Request, wh
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "auth.totp_session_expired", nil))
 		return
 	case current.Disabled.True():
+		meta := h.clientMeta(r, body)
+		h.auditRefused(r, "Account disabled: "+auditlog.RedactUsername(who.username)+"; ip="+meta.IP+"; ua="+cutUTF16(meta.UserAgent, 160))
 		endPending(kit.Session(r))
 		refuseDisabled(w, r)
 		return

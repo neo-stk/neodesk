@@ -125,7 +125,7 @@ var fixedSteps = []fixedStep{
 	// and L47, with the access policy changes (A279), and with a move of
 	// one device to another folder (#313), and with group changes that
 	// name the groups instead of their guids
-	{"node", "459 audit", "DE5, DE6, DGR2, DGR5, UM33, RV59, L47, #313, sweep, #635"},
+	{"node", "459 audit", "DE5, DE6, DGR2, DGR5, UM33, RV59, L47, #313, sweep, #635, strategy_unassigned"},
 	// The scope check does not take bulk-delete for a device id: no lookup
 	// of a device of that name, and the made-up server's bulk-delete device
 	// outside the operator's scope no longer refuses the bulk delete before

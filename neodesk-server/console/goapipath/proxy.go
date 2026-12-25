@@ -59,6 +59,26 @@ func RequestBody(r *http.Request) any {
 	return value
 }
 
+// ExactNames returns a body that has the members in names under exactly
+// these names, as the API document writes them, with every other member as
+// it came. A route that reads or sets a member itself passes the body on
+// through this. A value that is no object comes back as it is.
+func ExactNames(body any, names ...string) any {
+	object, ok := body.(*goapi.Object)
+	if !ok || object == nil {
+		return body
+	}
+	out := object.Clone()
+	for _, key := range object.Keys() {
+		for _, name := range names {
+			if key != name && strings.EqualFold(key, name) {
+				out.Delete(key)
+			}
+		}
+	}
+	return out
+}
+
 // Body is the body of a call for the value v, a parsed JSON value
 // (RequestBody, goapi.Parse), written as JSON.stringify writes it, with
 // every member it has.

@@ -375,18 +375,7 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 // its device scope lets it see. An id no device has passes; the API
 // server refuses it. A refusal is answered here.
 func (h *handlers) mayRename(w http.ResponseWriter, r *http.Request, deviceID string) bool {
-	ctx := r.Context()
-	user := kit.User(r)
-	scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user, nil)
-	if err == nil && scope == nil {
-		return true
-	}
-	allowed := true
-	if err == nil {
-		if device := h.d.Backend.GetDeviceByID(ctx, deviceID, true); device != nil {
-			allowed, err = h.d.DeviceGroups.UserCanAccessDevice(ctx, user, device)
-		}
-	}
+	allowed, err := h.d.MayReachDevice(r, deviceID)
 	if err != nil {
 		h.d.Log.Error("Agent activation scope error:", err.Error())
 		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))

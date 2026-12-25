@@ -1,10 +1,10 @@
 package automation
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -14,7 +14,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // snoozeBody is what pause and mute take: the end as ends_at (RFC 3339
@@ -201,6 +200,15 @@ func (h *handlers) unmuteRule(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, "device_id is required")
 		return
 	}
+	scope, err := h.deviceScope(r)
+	if err != nil {
+		h.serverError(w, r, "Rule unmute error", err)
+		return
+	}
+	if !scope.Has(device) {
+		fail(w, r, http.StatusForbidden, "Device is outside your device scope")
+		return
+	}
 	was, err := maintenance.ClearSnooze(r.Context(), h.db, id, device, h.now())
 	if err != nil {
 		h.serverError(w, r, "Rule unmute error", err)
@@ -216,14 +224,29 @@ func (h *handlers) unmuteRule(w http.ResponseWriter, r *http.Request) {
 }
 
 // snoozes answers GET snoozes: the pauses and mutes that last, the ones
-// that end first first, each with its rule's name.
+// that end first first, each with its rule's name. An account with a
+// limited device scope gets the mutes of its devices.
 func (h *handlers) snoozes(w http.ResponseWriter, r *http.Request) {
-	list, err := maintenance.ActiveSnoozes(r.Context(), h.db, h.now())
+	list, err := h.activeSnoozes(r)
 	if err != nil {
 		h.serverError(w, r, "Snoozes error", err)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, map[string]any{"snoozes": list, "total": len(list)})
+}
+
+// activeSnoozes are the pauses that last, and the mutes of the devices in
+// the account's scope.
+func (h *handlers) activeSnoozes(r *http.Request) ([]*maintenance.Snooze, error) {
+	list, err := maintenance.ActiveSnoozes(r.Context(), h.db, h.now())
+	if err != nil || !slices.ContainsFunc(list, func(sz *maintenance.Snooze) bool { return sz.DeviceID != "" }) {
+		return list, err
+	}
+	scope, err := h.deviceScope(r)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(list, func(sz *maintenance.Snooze) bool { return sz.DeviceID != "" && !scope.Has(sz.DeviceID) }), nil
 }
 
 func (h *handlers) invalidate() {
@@ -233,9 +256,10 @@ func (h *handlers) invalidate() {
 }
 
 // withSnoozes adds to each rule that is paused pause_ends_at and
-// paused_by, and to each rule muted for devices muted_devices (how many).
-func withSnoozes(ctx context.Context, db *store.DB, rules []record) ([]record, error) {
-	list, err := maintenance.ActiveSnoozes(ctx, db, time.Now())
+// paused_by, and to each rule muted for devices muted_devices (how many
+// the account sees).
+func (h *handlers) withSnoozes(r *http.Request, rules []record) ([]record, error) {
+	list, err := h.activeSnoozes(r)
 	if err != nil || len(list) == 0 {
 		return rules, err
 	}

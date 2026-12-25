@@ -136,7 +136,9 @@ func TestStartRefusesAWiderPanelAccess(t *testing.T) {
 // device outside them. (The operator gets user.edit too: Sign in as asks
 // the users section at write, A274.)
 func TestStartRefusesAWiderDeviceScope(t *testing.T) {
+	api := routetest.NewAPI().On("GET /api/peers", 200, `{"peers":[]}`).On("GET /api/remote-targets?org_id=&include_disabled=true", 200, `{"targets":[]}`)
 	w, _ := newWorld(t, options{
+		api: api,
 		// The viewer's audit.view and metrics.view too: the technician role
 		// lacks them since it got the support pages only, and the operator
 		// here stands for an admin limited to some devices
@@ -147,6 +149,12 @@ func TestStartRefusesAWiderDeviceScope(t *testing.T) {
 	exec(t, w, `INSERT INTO user_peer_grants (user_id, peer_id) VALUES (?, '100100100')`, idViewer)
 	// Inside the operator's devices: allowed
 	start(t, w, "operator", idViewer)
+	// Not while the list of devices can't be read
+	api.On("GET /api/peers", 503, `{"error":"unavailable"}`)
+	if res := w.As("operator").Do("POST", fmt.Sprintf("/api/users/%d/impersonate", idViewer), startBody("check")); res.Status != 500 {
+		t.Fatalf("without the list of devices: %d %s", res.Status, res.Body)
+	}
+	api.On("GET /api/peers", 200, `{"peers":[]}`)
 	exec(t, w, `INSERT INTO user_peer_grants (user_id, peer_id) VALUES (?, '200200200')`, idViewer)
 	res := w.As("operator").Do("POST", fmt.Sprintf("/api/users/%d/impersonate", idViewer), startBody("check"))
 	if res.Status != 403 || code(t, res) != "impersonation_scope" {

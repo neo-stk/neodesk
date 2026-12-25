@@ -215,6 +215,14 @@ func TestLockoutAnswersOfNode(t *testing.T) {
 				}
 				got = kept
 			}
+			if name == "attempts" {
+				// A name no account has counts in lower case
+				for i, line := range want {
+					if strings.HasPrefix(line, "İ|") {
+						want[i] = "i|" + strings.TrimPrefix(line, "İ|")
+					}
+				}
+			}
 			equal(t, name, got, want)
 		}
 		// The console writes no lockouts: the seeded ones are left

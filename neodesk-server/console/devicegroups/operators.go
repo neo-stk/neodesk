@@ -189,7 +189,7 @@ type OperatorEmail struct {
 
 // ResolveOperatorEmailsForDevice is ResolveOperatorUsernamesForDevice with
 // the mail addresses of the accounts, in the same order: accounts without
-// an address are left out, and an address goes once, with the first
+// an address and disabled ones are left out, and an address goes once, with the first
 // account that has it.
 func ResolveOperatorEmailsForDevice(ctx context.Context, db *store.DB, deviceID string) ([]OperatorEmail, error) {
 	names, err := ResolveOperatorUsernamesForDevice(ctx, db, deviceID)
@@ -205,7 +205,8 @@ func ResolveOperatorEmailsForDevice(ctx context.Context, db *store.DB, deviceID 
 		args[i] = name
 	}
 	rows, err := readRows(ctx, db, `SELECT username, email FROM users
-		WHERE username IN (`+strings.TrimSuffix(strings.Repeat("?,", len(names)), ",")+`) AND email IS NOT NULL AND email != ''`, args...)
+		WHERE username IN (`+strings.TrimSuffix(strings.Repeat("?,", len(names)), ",")+`) AND email IS NOT NULL AND email != ''
+		AND `+db.Pick(`COALESCE(disabled, 0) = 0`, `COALESCE(disabled, FALSE) = FALSE`), args...)
 	if err != nil {
 		return nil, fmt.Errorf("load the mail addresses of the operators: %w", err)
 	}

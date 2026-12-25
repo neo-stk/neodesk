@@ -35,8 +35,8 @@ func TestDeviceScope(t *testing.T) {
 		}
 		// The default is read once and kept: a save must drop it
 		access := s.Server.Deps().Access
-		if access.DeviceScopeRestrictedDefault(ctx) {
-			t.Fatal("restricted before the save")
+		if restricted, err := access.DeviceScopeRestrictedDefault(ctx); restricted || err != nil {
+			t.Fatal("restricted before the save", err)
 		}
 		for _, c := range []struct{ body, want, stored string }{
 			{`{"mode":"RESTRICTED"}`, `200 {"success":true,"data":{"mode":"restricted"}}`, "restricted"},
@@ -58,8 +58,8 @@ func TestDeviceScope(t *testing.T) {
 			if got := setting(t, db, "device_scope_default"); got != c.stored {
 				t.Errorf("%s: stored %q", c.body, got)
 			}
-			if got := access.DeviceScopeRestrictedDefault(ctx); got != (c.stored == "restricted") {
-				t.Errorf("%s: the cached default says restricted=%v", c.body, got)
+			if got, err := access.DeviceScopeRestrictedDefault(ctx); err != nil || got != (c.stored == "restricted") {
+				t.Errorf("%s: the cached default says restricted=%v, %v", c.body, got, err)
 			}
 		}
 		if row := lastAudit(t, s.World); row != "device_scope_default_updated|Device scope default: open|127.0.0.1|1" {
@@ -80,7 +80,6 @@ func TestAvailabilityHistory(t *testing.T) {
 		{`{"value":"on"}`, `{"value":99999}`, `{"enabled":true,"retention_days":3650}`},
 		{`{"value":"no"}`, `{"value":"0"}`, `{"enabled":false,"retention_days":30}`},
 		{`{"value":1}`, `{"value":"12days"}`, `{"enabled":true,"retention_days":12}`},
-		{`{"error":"gone"}`, `{"error":"gone"}`, `{"enabled":false,"retention_days":30}`},
 		{`{}`, `{"value":null}`, `{"enabled":false,"retention_days":30}`},
 	} {
 		s.API.On("GET /api/config/availability_history_enabled", http.StatusOK, c.enabled)
@@ -158,12 +157,23 @@ func TestEnrollment(t *testing.T) {
 		if res.Body != `{"success":true,"data":{"mode":"managed","require_approval":true,"rich_approve":true,"tag_picker":true,"pending_count":3}}` {
 			t.Errorf("get: %s", res.Body)
 		}
-		s.API.On("GET /api/enrollment/mode", http.StatusInternalServerError, `{}`)
-		s.API.On("GET /api/enrollment/pending", http.StatusInternalServerError, `{}`)
 		exec(t, db, "INSERT INTO settings (key, value) VALUES ('enrollment_rich_approve', 'No'), ('enrollment_tag_picker', '')")
+		// A mode that can't be read is an error, not the default, also for
+		// a save without a mode, which then saves nothing
+		s.API.On("GET /api/enrollment/mode", http.StatusInternalServerError, `{}`)
+		for method, body := range map[string]string{"GET": "", "PUT": `{"rich_approve":true}`} {
+			if res := admin.Do(method, "/api/settings/enrollment", body); res.Status != http.StatusBadGateway {
+				t.Errorf("%s without the mode: %d %s", method, res.Status, res.Body)
+			}
+		}
+		if got := setting(t, db, "enrollment_rich_approve"); got != "No" {
+			t.Errorf("the refused save stored %q", got)
+		}
+		s.API.On("GET /api/enrollment/mode", http.StatusOK, `{}`)
+		s.API.On("GET /api/enrollment/pending", http.StatusInternalServerError, `{}`)
 		res = admin.Do("GET", "/api/settings/enrollment", "")
 		if res.Body != `{"success":true,"data":{"mode":"open","require_approval":false,"rich_approve":false,"tag_picker":true,"pending_count":0}}` {
-			t.Errorf("get without the server: %s", res.Body)
+			t.Errorf("get of a server without a mode: %s", res.Body)
 		}
 
 		s.API.On("PUT /api/enrollment/mode", http.StatusOK, `{"status":"ok"}`)
@@ -336,7 +346,7 @@ func TestClientSessions(t *testing.T) {
 		t.Errorf("get: %s", res.Body)
 	}
 	s.API.On("GET /api/config/client_session_sliding", http.StatusOK, `{"value":"maybe"}`)
-	s.API.On("GET /api/config/client_session_expiry_days", http.StatusNotFound, `{}`)
+	s.API.On("GET /api/config/client_session_expiry_days", http.StatusOK, `{"value":""}`)
 	if res := admin.Do("GET", "/api/settings/client-sessions", ""); res.Body != `{"success":true,"data":{"expiry_days":7,"sliding":true,"max_days":30}}` {
 		t.Errorf("get with odd values: %s", res.Body)
 	}

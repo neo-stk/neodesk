@@ -24,7 +24,10 @@ func TestLoginRefusesProWith403(t *testing.T) {
 		want(t, "wrong password", a.post("/api/auth/login", login("pia", "not-the-password")), http.StatusUnauthorized, invalidCredentials)
 
 		equal(t, "attempts", w.attempts(), []string{"pia|127.0.0.1|1", "pia|127.0.0.1|0"})
-		equal(t, "audit", w.audit(), []string{"login_failed|Username: p***a; ip=127.0.0.1; ua=auth-test/1|127.0.0.1|0"})
+		equal(t, "audit", w.audit(), []string{
+			"login_failed|Account for the desktop app only: p***a; ip=127.0.0.1; ua=auth-test/1|127.0.0.1|0",
+			"login_failed|Username: p***a; ip=127.0.0.1; ua=auth-test/1|127.0.0.1|0",
+		})
 		if n := w.int(`SELECT COUNT(*) FROM panel_sessions WHERE user_id = ?`, pia); n != 0 {
 			t.Errorf("%d sessions of the pro account", n)
 		}
@@ -57,9 +60,11 @@ func TestOIDCSessionRefusesPro(t *testing.T) {
 	if n := w.int(`SELECT COUNT(*) FROM panel_sessions WHERE user_id IS NOT NULL`); n != 0 {
 		t.Errorf("%d signed-in sessions after the refusals", n)
 	}
-	if rows := w.audit(); len(rows) != 0 {
-		t.Errorf("audit entries of refused sign-ons: %v", rows)
-	}
+	equal(t, "audit", w.audit(), []string{
+		"login_failed|Account for the desktop app only (OIDC): d***k; ip=127.0.0.1|127.0.0.1|0",
+		"login_failed|Account for the desktop app only (OIDC): o***s; ip=127.0.0.1|127.0.0.1|0",
+		"login_failed|Account for the desktop app only (OIDC): f***h; ip=127.0.0.1|127.0.0.1|0",
+	})
 	if at := w.text(`SELECT CAST(last_login AS TEXT) FROM users WHERE id = ?`, desk); at != "" {
 		t.Errorf("the refusal noted a sign-in on the account: %q", at)
 	}

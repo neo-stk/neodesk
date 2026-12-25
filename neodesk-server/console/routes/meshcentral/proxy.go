@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
@@ -65,14 +66,15 @@ func (h *handlers) passKept(w http.ResponseWriter, r *http.Request, keep func(*h
 
 // requestBody is the request's JSON body as the call option that sends it
 // on: the parsed value written out again, so the API server gets what
-// JSON.stringify(req.body) gave it.
+// JSON.stringify(req.body) gave it. The members the account's features are
+// checked by go on under their own names only.
 func requestBody(r *http.Request) goapi.CallOption {
 	raw := middleware.BodyValue(r).Raw()
 	value, err := goapi.Parse(raw)
 	if err != nil {
 		return goapi.RawBody(raw)
 	}
-	return goapi.Body(value)
+	return goapi.Body(goapipath.ExactNames(value, checkedMembers...))
 }
 
 // get answers a GET route that stands for one path of the API server.

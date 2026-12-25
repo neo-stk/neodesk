@@ -118,3 +118,58 @@ func TestLockoutCountsWithinTheWindow(t *testing.T) {
 		}
 	})
 }
+
+// The spellings that sign in to one directory account count together for
+// its lockout and its alert, and Unlock clears them all. An account with
+// exactly the typed name, and a name of no directory account, count alone.
+func TestLockoutCountsEverySpellingOfADirectoryAccount(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s, _, _ := testService(t, db, func(o *Options) {
+			o.Settings = Settings{MaxFailedAttempts: 3, LockoutMinutes: 15, IPRateLimit: 50, AttemptWindowMinutes: 15}
+		})
+		var told []string
+		s.OnFailureLimit(func(_ context.Context, l FailureLimit) { told = append(told, l.Account) })
+		addUser(t, s, "alice", "pw", "viewer", "ldap")
+		addUser(t, s, "bob", "pw", "viewer", "local")
+		const ip = "203.0.113.7"
+		fail := func(names ...string) {
+			t.Helper()
+			for _, name := range names {
+				if err := s.RecordAttempt(ctx, name, ip, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		blocked := func(name string) bool {
+			t.Helper()
+			got, err := s.CheckBruteForce(ctx, name, ip)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got.Blocked
+		}
+		fail("alice", "Alice", " alice")
+		for _, name := range []string{"alice", "ALICE", "alice "} {
+			if !blocked(name) {
+				t.Errorf("%q is not locked after three failures of the account", name)
+			}
+		}
+		if len(told) != 1 || told[0] != "alice" {
+			t.Errorf("alerts for %q, want one for alice", told)
+		}
+		if n, err := s.Unlock(ctx, "alice"); err != nil || n != 3 || blocked("Alice") {
+			t.Errorf("unlock cleared %d attempts, %v; want 3 and no lockout", n, err)
+		}
+		fail("bob", "Bob", "Bob")
+		if blocked("bob") {
+			t.Error("another spelling, which does not sign in to a local account, locked it")
+		}
+		// A mail address a directory takes for a name is no account's name
+		// here: its spellings count together too
+		fail("Alice@example.org", "alice@example.org", " alice@example.org")
+		if !blocked("ALICE@example.org") {
+			t.Error("the spellings of a mail address do not count together")
+		}
+	})
+}

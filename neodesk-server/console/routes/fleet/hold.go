@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
 )
 
 // holdTypes are the task types that can hold the alerts of their devices
@@ -30,7 +31,7 @@ func (h *handlers) createTask(d *kit.Deps) http.HandlerFunc {
 	path := "/fleet/tasks"
 	plain := h.create(path)
 	return func(w http.ResponseWriter, r *http.Request) {
-		body := spread(goapipath.RequestBody(r))
+		body := spread(requestBody(r))
 		taskType, _ := body.Get("type").(string)
 		if !goapi.Truthy(body.Get("hold_alerts")) || !holdTypes[taskType] || d.Maintenance == nil {
 			// without the option the route is the plain create, answers
@@ -148,13 +149,16 @@ func holdFailed(d *kit.Deps, taskID string, err error) {
 	}
 }
 
-// textOf is a JSON value as text: a text as it is, a number in digits.
+// textOf is a JSON value as the API server reads it as text: a text as it
+// is, a number in digits, a list or an object as JSON, none as "".
 func textOf(v any) string {
 	switch x := v.(type) {
 	case string:
 		return x
 	case float64:
 		return strconv.FormatFloat(x, 'f', -1, 64)
+	case nil:
+		return ""
 	}
-	return ""
+	return jsreq.Stringify(v)
 }

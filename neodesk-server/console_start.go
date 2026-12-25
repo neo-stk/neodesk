@@ -137,6 +137,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		return nil, err
 	}
 	setFeatures(srv.Deps().Access.ClientFeaturesOff)
+	apiSrv.SetClientFeatures(srv.Deps().Access.ClientFeaturesOff)
 	// Field groups and fleet targets by device field select on the API
 	// server too (api/fieldgroups.go)
 	apiSrv.SetDeviceFields(srv.Deps().DeviceFields)

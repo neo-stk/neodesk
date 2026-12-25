@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -222,9 +223,11 @@ func (h *handlers) samlACS(w http.ResponseWriter, r *http.Request) {
 	user, err := h.authn.SAMLUser(ctx, id.Username, id.Role, id.RoleFromMap, c.AllowSignup)
 	switch {
 	case errors.Is(err, authn.ErrUsernameCollision):
+		h.auditRefused(r, "SAML username collision: "+auditlog.RedactUsername(id.Username)+client)
 		kit.Redirect(w, r, samlCollision)
 		return
 	case errors.Is(err, authn.ErrAccountDisabled):
+		h.auditRefused(r, "Account disabled (SAML): "+auditlog.RedactUsername(id.Username)+client)
 		kit.Redirect(w, r, samlDisabled)
 		return
 	case errors.Is(err, authn.ErrNoAccount):
@@ -237,6 +240,7 @@ func (h *handlers) samlACS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user.Role.String == "pro" {
+		h.auditRefused(r, "Account for the desktop app only (SAML): "+auditlog.RedactUsername(user.Username)+client)
 		kit.Redirect(w, r, samlFailed)
 		return
 	}

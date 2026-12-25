@@ -54,6 +54,15 @@ const FailureAccountDisabled = "account_disabled"
 // for it.
 const FailureDirectoryTimeout = "directory_timeout"
 
+// FailureUnavailable is the failure code of a sign-in the signal server
+// could not check: it answered with a server error or not at all. That
+// says nothing about the password.
+const FailureUnavailable = "sign_in_unavailable"
+
+// UnavailableMessage is the answer of the desktop client's and the API's
+// sign-ins for it.
+const UnavailableMessage = "The server could not check the sign-in. Try again in a moment."
+
 // FailurePasswordSignInOff is a password sign-in while a super admin has
 // turned password sign-in off for everyone (PasswordSignInOffKey, A286).
 // The password is not looked at.
@@ -139,8 +148,9 @@ type Outcome struct {
 	// User is the account that signed in, nil when sign-in was refused.
 	User *User
 	// Failure is the code of a refusal that has its own answer:
-	// FailureUsernameCollision, FailureProOnly, FailureAccountDisabled or
-	// FailureTooManyAttempts.
+	// FailureUsernameCollision, FailureProOnly, FailureAccountDisabled,
+	// FailureDirectoryTimeout, FailureUnavailable, FailurePasswordSignInOff
+	// or FailureTooManyAttempts.
 	// Empty otherwise.
 	Failure string
 }
@@ -178,6 +188,9 @@ type goAccept struct {
 	username string
 	// requires2FA says it asks for a second factor.
 	requires2FA bool
+	// passkeyDue says the credentials are right and the account signs in
+	// with a passkey, or adds one first. The server names no role then.
+	passkeyDue bool
 	// disabled says the credentials are right and the account is
 	// disabled: the server signs nobody in.
 	disabled bool
@@ -187,10 +200,16 @@ type goAccept struct {
 	// rateLimited says the server refused to check the credentials: too
 	// many failed sign-ins from the address.
 	rateLimited bool
+	// unavailable says the server failed or did not answer.
+	unavailable bool
 }
 
+// secondStepDue reports whether the server accepted the credentials and
+// signed nobody in, since another step is due. Its answer names no role.
+func (a *goAccept) secondStepDue() bool { return a.requires2FA || a.passkeyDue }
+
 // tryGoServerAuth asks the signal server to check the credentials. It
-// returns nil when the server refuses or does not answer.
+// returns nil when the server refuses them.
 func (s *Service) tryGoServerAuth(ctx context.Context, username, password string) *goAccept {
 	answer := s.goAPI.TryGoServerAuth(ctx, username, password)
 	if answer == nil {
@@ -199,7 +218,10 @@ func (s *Service) tryGoServerAuth(ctx context.Context, username, password string
 	if answer.Bool("rate_limited") {
 		return &goAccept{rateLimited: true}
 	}
-	accept := &goAccept{requires2FA: answer.Bool("requires2fa"), disabled: answer.Bool("account_disabled"), timedOut: answer.Bool("directory_timeout")}
+	if answer.Bool("unavailable") {
+		return &goAccept{unavailable: true}
+	}
+	accept := &goAccept{requires2FA: answer.Bool("requires2fa"), passkeyDue: answer.Bool("passkey_due"), disabled: answer.Bool("account_disabled"), timedOut: answer.Bool("directory_timeout")}
 	if role, ok := answer.Get("role").(string); ok {
 		accept.role = role
 	}
@@ -251,10 +273,10 @@ func (s *Service) unusablePasswordHash(ctx context.Context) (string, error) {
 // when password is given for a local account. An account that turns into
 // a directory or single sign-on account gets an unusable hash. A provider
 // the answer does not name stays as the row has it, and an answer that asks
-// for a second factor changes nothing: it names neither role nor provider.
+// for a second factor or a passkey changes nothing: it names no role.
 // It returns the account as it is afterwards.
 func (s *Service) syncLocalUserFromGo(ctx context.Context, local *Account, accept *goAccept, password string) (*Account, error) {
-	if accept.requires2FA {
+	if accept.secondStepDue() {
 		return local, nil
 	}
 	localProvider := normalizeAuthProvider(local.AuthProvider.String)
@@ -382,6 +404,19 @@ func (s *Service) provisionLocalUserFromGo(ctx context.Context, username, passwo
 	return user, nil
 }
 
+// directoryAccountOf returns the directory account the signal server's
+// answer names, nil when it names none or none that exists here.
+func (s *Service) directoryAccountOf(ctx context.Context, accept *goAccept) (*Account, error) {
+	if accept.username == "" {
+		return nil, nil
+	}
+	user, err := getUserByUsername(ctx, s.db, accept.username)
+	if err != nil || user == nil || normalizeAuthProvider(user.AuthProvider.String) != providerLDAP {
+		return nil, err
+	}
+	return user, nil
+}
+
 // authSuccessFromUser builds the answer for an account whose credentials
 // were accepted. accept is the signal server's answer when it was the one
 // that accepted.
@@ -437,6 +472,12 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 		result.TOTPRequired = true
 	}
 	result.PasskeySetupRequired = factors.PasskeyRequired && factors.Passkeys == 0
+	if accept != nil && accept.passkeyDue && !result.TOTPRequired && !result.PasskeySetupRequired {
+		// The server asks for a passkey the row knows nothing of (a change
+		// at this moment): nobody signs in without it
+		s.log.Warn(fmt.Sprintf("[AUTH] Login refused: the server asks for a passkey of '%s' and none is due here", logName(user.Username)))
+		return Outcome{Failure: FailureUnavailable}, nil
+	}
 	if normalizeAuthProvider(user.AuthProvider.String) == providerLocal {
 		policy, err := s.AccountPolicy(ctx, user.ID.V)
 		if err != nil {
@@ -468,8 +509,9 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 //     with a password.
 //   - A directory account (provider "ldap") is checked by the signal
 //     server every time, and its role and provider are copied from the
-//     server's answer. An answer that asks for a second factor names
-//     neither and changes nothing on the row.
+//     server's answer. An answer that asks for a second factor or a
+//     passkey changes nothing on the row. The account is the one the answer names, when
+//     that is another directory account than the typed name's.
 //   - A local account is checked against its stored hash. When that fails
 //     the signal server is asked, because it may hold a newer hash; if it
 //     accepts through a directory or single sign-on, or if the directory
@@ -483,7 +525,9 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 //   - An unknown user is refused, unless single sign-on is on or
 //     Settings.AutoCreate is set and the signal server accepts the
 //     credentials: then a local row is made, for a directory or single
-//     sign-on account under the name lower-cased and trimmed.
+//     sign-on account under the name lower-cased and trimmed. While a
+//     second factor is due no row is made: the account is the one the
+//     answer names.
 //
 // An account with the role "pro" is refused: with FailureProOnly when its
 // credentials were accepted, plainly otherwise (AuthenticateClient takes
@@ -503,9 +547,11 @@ func (s *Service) finish(ctx context.Context, user *Account, accept *goAccept) (
 // (api.SignInDeadline): the console's call waits that long, and the signal
 // server stops waiting for the directory before it. A directory that took
 // too long is the failure FailureDirectoryTimeout, and nothing was made
-// for it. Once the signal server accepted, the console finishes the
-// sign-in also when the request goes away: the account may exist there
-// already.
+// for it. A signal server that failed or did not answer is the failure
+// FailureUnavailable; for a local account it changes nothing, since the
+// password did not fit the stored hash. Once the signal server accepted,
+// the console finishes the sign-in also when the request goes away: the
+// account may exist there already.
 func (s *Service) Authenticate(ctx context.Context, username, password string) (Outcome, error) {
 	outcome, err := s.checkCredentials(ctx, username, password)
 	if err == nil && outcome.User.isPro() {
@@ -595,10 +641,18 @@ func (s *Service) authenticate(ctx context.Context, username, password string) (
 		if accept.timedOut {
 			return s.directoryTimeout(username), nil
 		}
+		if accept.unavailable {
+			return s.unavailable(username), nil
+		}
 		ctx = context.WithoutCancel(ctx)
 		if accept.disabled {
 			s.log.Info(fmt.Sprintf("[AUTH] Login refused: '%s' is disabled", logName(username)))
 			return Outcome{Failure: FailureAccountDisabled}, nil
+		}
+		if named, err := s.directoryAccountOf(ctx, accept); err != nil {
+			return Outcome{}, err
+		} else if named != nil {
+			user = named
 		}
 		s.log.Info(fmt.Sprintf("[AUTH] Go server accepted LDAP login for '%s' — syncing local account", logName(username)))
 		user, err = s.syncLocalUserFromGo(ctx, user, accept, "")
@@ -632,9 +686,9 @@ func (s *Service) authenticateLocal(ctx context.Context, user *Account, username
 
 	if !valid {
 		accept := s.tryGoServerAuth(ctx, username, password)
-		// The local password was wrong; a server that would not check it
-		// changes nothing about that
-		if accept != nil && accept.rateLimited {
+		// The local password was wrong; a server that would not or could
+		// not check it changes nothing about that, and the attempt counts
+		if accept != nil && (accept.rateLimited || accept.unavailable) {
 			accept = nil
 		}
 		if accept != nil && !accept.timedOut {
@@ -682,6 +736,8 @@ func (s *Service) authenticateUnknown(ctx context.Context, username, password st
 	if s.set.AutoCreate || sso.any {
 		if accept := s.tryGoServerAuth(ctx, username, password); accept != nil && accept.timedOut {
 			return s.directoryTimeout(username), nil
+		} else if accept != nil && accept.unavailable {
+			return s.unavailable(username), nil
 		} else if accept != nil && accept.rateLimited {
 			s.log.Info(fmt.Sprintf("[AUTH] Login refused: too many failed sign-ins for '%s' at the server", logName(username)))
 			return Outcome{Failure: FailureTooManyAttempts}, nil
@@ -689,6 +745,20 @@ func (s *Service) authenticateUnknown(ctx context.Context, username, password st
 			return Outcome{Failure: FailureAccountDisabled}, nil
 		} else if accept != nil {
 			ctx = context.WithoutCancel(ctx)
+			if accept.secondStepDue() {
+				// The account has a second factor or needs a passkey, so it
+				// exists: under the name the server gives it, never under
+				// the typed one
+				named, err := s.directoryAccountOf(ctx, accept)
+				if err != nil {
+					return Outcome{}, err
+				}
+				if named == nil {
+					s.log.Warn(fmt.Sprintf("[AUTH] Login failed: the server asks for the second factor of '%s' and names no account that exists here", logName(username)))
+					return Outcome{}, nil
+				}
+				return s.finish(ctx, named, accept)
+			}
 			reason := "OIDC enabled on Go server"
 			switch {
 			case s.set.AutoCreate:
@@ -717,6 +787,13 @@ func (s *Service) authenticateUnknown(ctx context.Context, username, password st
 func (s *Service) directoryTimeout(username string) Outcome {
 	s.log.Info(fmt.Sprintf("[AUTH] Login failed: the directory did not answer for '%s' in time", logName(username)))
 	return Outcome{Failure: FailureDirectoryTimeout}
+}
+
+// unavailable is the outcome of a sign-in the signal server could not
+// check.
+func (s *Service) unavailable(username string) Outcome {
+	s.log.Warn(fmt.Sprintf("[AUTH] Login failed: the server could not check the sign-in of '%s'", logName(username)))
+	return Outcome{Failure: FailureUnavailable}
 }
 
 // logName is a user name as the sign-in log lines print it: shortened to

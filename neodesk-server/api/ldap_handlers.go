@@ -246,7 +246,7 @@ func (s *Server) handleLDAPVerifyCredentials(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	userKey := "user:" + strings.ToLower(body.Username)
+	userKey := signInAccountKey(body.Username)
 	if s.signInBlocked(userKey) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{
 			"error": "Too many login attempts. Please try again later.",

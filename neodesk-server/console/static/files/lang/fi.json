@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "Sähköpostiasetuksia muutettu",
     "action_status_transition": "Laitteen tila muuttui",
     "action_strategy_assigned": "Strategia määritetty",
+    "action_strategy_unassigned": "Strategian määritys poistettu",
     "action_strategy_created": "Strategia luotu",
     "action_strategy_deleted": "Strategia poistettu",
     "action_strategy_updated": "Strategiaa muutettu",

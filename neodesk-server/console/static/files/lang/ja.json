@@ -1160,6 +1160,7 @@
     "action_smtp_config_updated": "メール設定を変更",
     "action_status_transition": "デバイスの状態が変化",
     "action_strategy_assigned": "ストラテジーを割り当て",
+    "action_strategy_unassigned": "ストラテジーの割り当てを解除",
     "action_strategy_created": "ストラテジーを作成",
     "action_strategy_deleted": "ストラテジーを削除",
     "action_strategy_updated": "ストラテジーを変更",

@@ -1142,9 +1142,10 @@ func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "device is outside your organization"})
 		return
 	}
-	// A group that can't be read or parsed is left out here, as before; the
-	// unattended caller check refuses instead (orgPoliciesOf's error)
-	orgPolicies, _ := s.policiesOfDevice(deviceID, orgIDs)
+	// A group that can't be read or parsed is left out here, and
+	// policies_incomplete says so; the unattended caller check refuses
+	// instead (orgPoliciesOf's error)
+	orgPolicies, unread := s.policiesOfDevice(deviceID, orgIDs)
 	shell := shellPolicyOf(orgPolicies)
 	withDeviceDefaults(orgPolicies)
 	// A device without a desktop applies the shell block (A283); a
@@ -1155,13 +1156,18 @@ func (s *Server) handleGetPeerPolicy(w http.ResponseWriter, r *http.Request) {
 		consoleUser = ""
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	answer := map[string]interface{}{
 		"device_id": deviceID,
 		"org_id":    orgID,
 		"policies":  orgPolicies,
 		"shell":     deviceShellBlock(consoleUser, shell),
-	})
+	}
+	if unread != nil {
+		log.Printf("[org] policies of device %s: %v", deviceID, unread)
+		answer["policies_incomplete"] = true
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(answer)
 }
 
 // errPolicyUnread marks the error of a stored policy that can't be read now,

@@ -21,9 +21,12 @@ import (
 func TestApprovalOfAKnownDeviceAsksForTheScope(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		api := routetest.NewAPI()
+		unread := false
 		api.Fallback = func(c routetest.Call) routetest.Reply {
 			path, _, _ := strings.Cut(c.Target, "?")
 			switch {
+			case unread && strings.HasPrefix(path, "/api/peers"):
+				return routetest.Reply{Status: http.StatusServiceUnavailable, Body: `{"error":"unavailable"}`}
 			case path == "/api/peers":
 				return routetest.Reply{Status: http.StatusOK, Body: `[{"id":"DEV-HID"}]`}
 			case path == "/api/peers/DEV-HID":
@@ -51,6 +54,11 @@ func TestApprovalOfAKnownDeviceAsksForTheScope(t *testing.T) {
 		if got := operator.Do(http.MethodPut, "/api/registrations/1/approve", body); got.Status != http.StatusForbidden {
 			t.Errorf("a known device outside the scope: %d %s", got.Status, got.Body)
 		}
+		unread = true
+		if got := operator.Do(http.MethodPut, "/api/registrations/1/approve", body); got.Status != http.StatusInternalServerError {
+			t.Errorf("a device that can't be looked up: %d %s", got.Status, got.Body)
+		}
+		unread = false
 		for _, call := range api.Calls() {
 			if !strings.HasPrefix(call, "GET ") {
 				t.Errorf("the API server was asked to change something: %s", call)

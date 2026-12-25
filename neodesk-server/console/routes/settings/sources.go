@@ -152,7 +152,7 @@ func (g *general) serverConfigSources(ctx context.Context, out map[string]settin
 		if !goapi.Truthy(res.Get("success")) {
 			return "", false
 		}
-		if takes(sessionConfig(res)) {
+		if takes(goapi.Dig(res, "data", "value")) {
 			return sourceStored, true
 		}
 		return sourceDefault, true

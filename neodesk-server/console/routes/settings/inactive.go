@@ -26,8 +26,11 @@ type inactiveData struct {
 
 // getInactive answers GET /api/settings/inactive-accounts.
 func (g *general) getInactive(w http.ResponseWriter, r *http.Request) {
-	value := jsreq.String(sessionConfig(g.d.GoAPI.GetConfig(r.Context(), lifecycle.InactiveDaysKey)))
-	kit.OK(w, r, inactiveData{Days: lifecycle.ParseInactiveDays(value), NoticeDays: lifecycle.InactiveNoticeDays,
+	saved, ok := g.savedConfig(w, r, lifecycle.InactiveDaysKey)
+	if !ok {
+		return
+	}
+	kit.OK(w, r, inactiveData{Days: lifecycle.ParseInactiveDays(jsreq.String(saved[0])), NoticeDays: lifecycle.InactiveNoticeDays,
 		MinDays: lifecycle.MinInactiveDays, MaxDays: lifecycle.MaxInactiveDays})
 }
 

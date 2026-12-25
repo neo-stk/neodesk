@@ -673,6 +673,15 @@ func TestBlocklistEndpoints(t *testing.T) {
 	if bl.IsIPBlocked("10.0.0.1") {
 		t.Error("10.0.0.1 should be unblocked after removal")
 	}
+
+	// A space around a value is no part of it
+	req, _ = http.NewRequest("POST", baseURL+"/api/blocklist", strings.NewReader(`{"value":" 123456789 ","type":"id"}`))
+	testAuthReq(req)
+	resp, _ = http.DefaultClient.Do(req)
+	resp.Body.Close()
+	if !bl.IsIDBlocked("123456789") {
+		t.Errorf("123456789 is not blocked, the answer was %d", resp.StatusCode)
+	}
 }
 
 func TestServerStatsWithBandwidthAndBlocklist(t *testing.T) {

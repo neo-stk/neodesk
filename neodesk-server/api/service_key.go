@@ -100,6 +100,9 @@ type serviceKeyRecord struct {
 	// Shell is what the approved service said about the Mac's shell
 	// (shell_signed_out.go)
 	Shell *rootShell `json:"shell,omitempty"`
+	// State says that the approved service applies the response state: its
+	// last request brought a report of it
+	State bool `json:"state,omitempty"`
 }
 
 func fingerprintOf(key string) string {
@@ -111,24 +114,36 @@ func fingerprintOf(key string) string {
 }
 
 func (s *Server) loadServiceKey(deviceID string) serviceKeyRecord {
+	record, _ := s.loadServiceKeyErr(deviceID)
+	return record
+}
+
+// loadServiceKeyErr reads the record and reports a read error of the record
+// itself. A caller that then stores must not overwrite on an error, or a
+// momentary database fault would erase the approval. A fault reading the
+// device's own key likewise keeps the approval and the request as they are
+// (deviceKeyLookup ok == false), so a blip never drops them.
+func (s *Server) loadServiceKeyErr(deviceID string) (serviceKeyRecord, error) {
 	var record serviceKeyRecord
 	raw, err := s.db.GetConfig(serviceKeyPrefix + deviceID)
-	if err != nil || raw == "" {
-		return record
+	if err != nil {
+		return record, err
+	}
+	if raw == "" {
+		return record, nil
 	}
 	_ = json.Unmarshal([]byte(raw), &record)
-	if record.Approved != nil {
+	key, ok := s.deviceKeyLookup(deviceID)
+	if record.Approved != nil && ok && key != record.Approved.DeviceKey {
 		// It counts while the device has the key that vouched for it. Another
 		// one may be another computer's
-		if s.deviceKeyOf(deviceID) != record.Approved.DeviceKey {
-			record.Approved, record.ApprovedAt, record.ApprovedBy = nil, "", ""
-		}
+		record.Approved, record.ApprovedAt, record.ApprovedBy = nil, "", ""
 	}
-	if record.Request != nil && !slices.Contains(s.deviceKeysOf(deviceID), record.Request.DeviceKey) {
+	if record.Request != nil && ok && !slices.Contains(s.deviceKeysOf(deviceID), record.Request.DeviceKey) {
 		// The computer came in with another key than the one that vouched
 		record.Request = nil
 	}
-	return record
+	return record, nil
 }
 
 func (s *Server) storeServiceKey(deviceID string, record serviceKeyRecord) error {
@@ -145,6 +160,38 @@ func (s *Server) storeServiceKey(deviceID string, record serviceKeyRecord) error
 func (s *Server) hasRootService(deviceID string) bool {
 	record := s.loadServiceKey(deviceID)
 	return record.Approved != nil || record.Request != nil || s.DeviceCapable(deviceID, CapRootChannel)
+}
+
+// isApprovedServiceKey reports whether serviceKey is the device's approved
+// service key, a cheap read for the rate limiter before the proof is checked.
+func (s *Server) isApprovedServiceKey(deviceID, serviceKey string) bool {
+	record := s.loadServiceKey(deviceID)
+	return record.Approved != nil && record.Approved.Key == serviceKey
+}
+
+// serviceTakesState reports whether the device's approved service applies the
+// response state.
+func (s *Server) serviceTakesState(deviceID string) bool {
+	record := s.loadServiceKey(deviceID)
+	return record.Approved != nil && record.State
+}
+
+// noteServiceState keeps whether the approved service reports a response
+// state, which it does where it can isolate the computer. serviceKey is the
+// key that signed the request: a stale request of a key that was replaced
+// since must not write onto the new one's record.
+func (s *Server) noteServiceState(deviceID, serviceKey string, reports bool) error {
+	serviceKeyMu.Lock()
+	defer serviceKeyMu.Unlock()
+	record, err := s.loadServiceKeyErr(deviceID)
+	if err != nil {
+		return err
+	}
+	if record.Approved == nil || record.Approved.Key != serviceKey || record.State == reports {
+		return nil
+	}
+	record.State = reports
+	return s.storeServiceKey(deviceID, record)
 }
 
 // pendingDevice reports whether the computer waits for approval itself.
@@ -190,17 +237,37 @@ func (s *Server) serviceKeyView(deviceID string) map[string]any {
 // deviceKeyOf is the key of an enrolled device: the one it registers with, or
 // until it first did, the one it was enrolled with. "" for none.
 func (s *Server) deviceKeyOf(deviceID string) string {
+	key, _ := s.deviceKeyLookup(deviceID)
+	return key
+}
+
+// deviceKeyLookup is the device's enrolled key; ok is false only when it
+// could not be read (a momentary database fault), told apart from a device
+// that has none yet (ok, "").
+func (s *Server) deviceKeyLookup(deviceID string) (string, bool) {
 	peer, err := s.db.GetPeer(deviceID)
-	if err != nil || peer == nil {
-		return ""
+	if err != nil {
+		return "", false
 	}
-	key := peer.PK
-	if len(key) != ed25519.PublicKeySize {
-		if key, err = s.loadNdMgmtPublicKey(deviceID); err != nil {
-			return ""
-		}
+	if peer == nil {
+		return "", true
 	}
-	return base64.StdEncoding.EncodeToString(key)
+	if len(peer.PK) == ed25519.PublicKeySize {
+		return base64.StdEncoding.EncodeToString(peer.PK), true
+	}
+	// peer.PK is not an Ed25519 key: a management key bound at enrollment may
+	// stand in. A read fault here is a fault, not an absent key, so the
+	// approval is kept; a stored key that is missing or malformed is a real
+	// absence.
+	stored, err := s.db.GetConfig(ndMgmtPublicKeyConfigPref + deviceID)
+	if err != nil {
+		return "", false
+	}
+	decoded, derr := base64.StdEncoding.DecodeString(strings.TrimSpace(stored))
+	if stored == "" || derr != nil || len(decoded) != ed25519.PublicKeySize {
+		return "", true
+	}
+	return base64.StdEncoding.EncodeToString(decoded), true
 }
 
 // deviceKeysOf are the keys that may vouch for the device's service: the
@@ -244,7 +311,10 @@ func (s *Server) vouchedBy(deviceID, key, proof string) string {
 func (s *Server) seenServiceKey(deviceID, key, proof, ip string, sequence uint64, computer serviceComputer) (string, error) {
 	serviceKeyMu.Lock()
 	defer serviceKeyMu.Unlock()
-	record := s.loadServiceKey(deviceID)
+	record, err := s.loadServiceKeyErr(deviceID)
+	if err != nil {
+		return "", err
+	}
 	if record.Approved != nil && record.Approved.Key == key {
 		return serviceKeyApproved, nil
 	}
@@ -279,7 +349,10 @@ func (s *Server) seenServiceKey(deviceID, key, proof, ip string, sequence uint64
 func (s *Server) decideServiceKey(r *http.Request, deviceID, verb, fingerprint, actor string) error {
 	serviceKeyMu.Lock()
 	defer serviceKeyMu.Unlock()
-	record := s.loadServiceKey(deviceID)
+	record, err := s.loadServiceKeyErr(deviceID)
+	if err != nil {
+		return err
+	}
 	key := record.Request
 	if verb == "withdraw" {
 		key = record.Approved
@@ -298,7 +371,7 @@ func (s *Server) decideServiceKey(r *http.Request, deviceID, verb, fingerprint, 
 			return errServiceKeyChanged
 		}
 		record.Refused = slices.DeleteFunc(record.Refused, func(k string) bool { return k == key.Key })
-		record.Approved, record.Request, record.Shell = key, nil, nil
+		record.Approved, record.Request, record.Shell, record.State = key, nil, nil, false
 		record.Approved.Refused, record.Approved.Changed = false, false
 		record.ApprovedAt, record.ApprovedBy = httpx.ISOTime(s.now()), actor
 	case "refuse", "withdraw":

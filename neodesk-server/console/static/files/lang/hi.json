@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "ईमेल सेटिंग बदली गई",
     "action_status_transition": "डिवाइस की स्थिति बदली",
     "action_strategy_assigned": "रणनीति असाइन की गई",
+    "action_strategy_unassigned": "रणनीति असाइनमेंट हटाया गया",
     "action_strategy_created": "रणनीति बनाई गई",
     "action_strategy_deleted": "रणनीति हटाई गई",
     "action_strategy_updated": "रणनीति बदली गई",

@@ -1160,6 +1160,7 @@
     "action_smtp_config_updated": "이메일 설정 변경됨",
     "action_status_transition": "장치 상태 변경됨",
     "action_strategy_assigned": "전략 할당됨",
+    "action_strategy_unassigned": "전략 할당 해제됨",
     "action_strategy_created": "전략 생성됨",
     "action_strategy_deleted": "전략 삭제됨",
     "action_strategy_updated": "전략 변경됨",

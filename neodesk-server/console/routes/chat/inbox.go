@@ -146,7 +146,7 @@ func (h *inboxRoutes) devicesSeen(ctx context.Context, user *session.User) map[s
 	scope := h.hub.opts.Scope
 	var all []*goapi.Object
 	if scope.Devices != nil {
-		all = scope.Devices(ctx)
+		all, _ = scope.Devices(ctx) // the view below hides them all then
 	}
 	folders := map[string]string{}
 	if rows, err := h.d.Store.Query(ctx, `SELECT id, name FROM folders`); err == nil {
@@ -1042,21 +1042,27 @@ type AccountSettings struct {
 }
 
 // LoadServerSettings reads the chat's settings: a mail after 15 minutes
-// with a preview unless an admin changed them (A242 c).
-func LoadServerSettings(ctx context.Context, s *chatstore.Store) ServerSettings {
+// with a preview unless an admin changed them (A242 c). A failed read is an
+// error and never a default.
+func LoadServerSettings(ctx context.Context, s *chatstore.Store) (ServerSettings, error) {
 	out := ServerSettings{MailAfterMinutes: 15, MailPreview: true, Computers: true}
-	if v, err := s.Setting(ctx, settingMailAfter); err == nil && v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			out.MailAfterMinutes = n
+	after, err := s.Setting(ctx, settingMailAfter)
+	if err != nil {
+		return ServerSettings{}, err
+	}
+	if n, err := strconv.Atoi(after); err == nil && n >= 0 {
+		out.MailAfterMinutes = n
+	}
+	for key, on := range map[string]*bool{settingMailPreview: &out.MailPreview, settingComputers: &out.Computers} {
+		v, err := s.Setting(ctx, key)
+		if err != nil {
+			return ServerSettings{}, err
+		}
+		if v != "" {
+			*on = v == "1"
 		}
 	}
-	if v, err := s.Setting(ctx, settingMailPreview); err == nil && v != "" {
-		out.MailPreview = v == "1"
-	}
-	if v, err := s.Setting(ctx, settingComputers); err == nil && v != "" {
-		out.Computers = v == "1"
-	}
-	return out
+	return out, nil
 }
 
 // LoadAccountSettings reads an account's chat notifications: browser
@@ -1099,35 +1105,46 @@ func (h *inboxRoutes) setMySettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *inboxRoutes) settings(w http.ResponseWriter, r *http.Request) {
-	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "settings": LoadServerSettings(r.Context(), h.store())})
+	settings, err := LoadServerSettings(r.Context(), h.store())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	kit.JSON(w, r, http.StatusOK, map[string]any{"success": true, "settings": settings})
 }
 
 func (h *inboxRoutes) setSettings(w http.ResponseWriter, r *http.Request) {
+	// A setting that is left out stays as it is
 	var body struct {
-		MailAfterMinutes int  `json:"mail_after_minutes"`
-		MailPreview      bool `json:"mail_preview"`
-		// Computers left out keeps the setting (an older page)
-		Computers *bool `json:"computers"`
+		MailAfterMinutes *int  `json:"mail_after_minutes"`
+		MailPreview      *bool `json:"mail_preview"`
+		Computers        *bool `json:"computers"`
 	}
-	if err := kit.Bind(r, &body); err != nil || body.MailAfterMinutes < 0 || body.MailAfterMinutes > 7*24*60 {
+	if err := kit.Bind(r, &body); err != nil || body.MailAfterMinutes != nil && (*body.MailAfterMinutes < 0 || *body.MailAfterMinutes > 7*24*60) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.mail_after_minutes_must_between_0", nil))
 		return
 	}
 	ctx := r.Context()
-	before := LoadServerSettings(ctx, h.store())
-	saved := ServerSettings{MailAfterMinutes: body.MailAfterMinutes, MailPreview: body.MailPreview, Computers: before.Computers}
+	before, err := LoadServerSettings(ctx, h.store())
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	saved := before
+	values := map[string]string{}
 	if body.Computers != nil {
 		saved.Computers = *body.Computers
+		values[settingComputers] = bit(saved.Computers)
 	}
-	if err := h.store().SetSetting(ctx, settingComputers, bit(saved.Computers)); err != nil {
-		h.fail(w, r, err)
-		return
+	if body.MailAfterMinutes != nil {
+		saved.MailAfterMinutes = *body.MailAfterMinutes
+		values[settingMailAfter] = strconv.Itoa(saved.MailAfterMinutes)
 	}
-	if err := h.store().SetSetting(ctx, settingMailAfter, strconv.Itoa(body.MailAfterMinutes)); err != nil {
-		h.fail(w, r, err)
-		return
+	if body.MailPreview != nil {
+		saved.MailPreview = *body.MailPreview
+		values[settingMailPreview] = bit(saved.MailPreview)
 	}
-	if err := h.store().SetSetting(ctx, settingMailPreview, bit(body.MailPreview)); err != nil {
+	if err := h.store().SetSettings(ctx, values); err != nil {
 		h.fail(w, r, err)
 		return
 	}

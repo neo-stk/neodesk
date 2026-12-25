@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -76,6 +77,10 @@ func (s *Service) CheckBruteForce(ctx context.Context, username, ip string) (Bru
 // lockout, as a NULL finds none.
 func (s *Service) CheckBruteForceFor(ctx context.Context, name any, ip string) (BruteForce, error) {
 	ip = attemptAddress(ip)
+	name, err := s.attemptName(ctx, name)
+	if err != nil {
+		return BruteForce{}, err
+	}
 	if name != nil {
 		answer, err := s.addressLockout(ctx, name, ip)
 		if err != nil || answer.Blocked {
@@ -168,6 +173,10 @@ func (s *Service) RecordAttempt(ctx context.Context, username, ip string, succes
 // name fails like the NULL it stands for.
 func (s *Service) RecordAttemptFor(ctx context.Context, name any, ip string, success bool) error {
 	address := attemptAddress(ip)
+	name, err := s.attemptName(ctx, name)
+	if err != nil {
+		return err
+	}
 	if err := recordLoginAttempt(ctx, s.db, name, address, success); err != nil {
 		return err
 	}
@@ -225,6 +234,39 @@ func (s *Service) checkFailureLimits(ctx context.Context, name any, address stri
 			f(ctx, FailureLimit{Address: address, Failures: n, WindowMinutes: window, Limit: s.set.IPRateLimit})
 		}
 	}
+}
+
+// attemptName is the name a sign-in attempt counts for: the account's own
+// for another spelling of a directory account's name, which signs in to it
+// (directoryAccountNamed). So its attempts count together, and its lockout,
+// alert, unlock and renaming cover them all. A name no account has in any
+// spelling (a directory may take a mail address) counts in lower case and
+// without spaces at the ends; the name of any other account as typed.
+func (s *Service) attemptName(ctx context.Context, name any) (any, error) {
+	typed, ok := name.(string)
+	if !ok || typed == "" {
+		return name, nil
+	}
+	folded := strings.ToLower(strings.TrimSpace(typed))
+	if folded == "" || folded == typed {
+		return name, nil
+	}
+	// An account of exactly the typed name is its own
+	own, err := getUserByUsername(ctx, s.db, typed)
+	if err != nil || own != nil {
+		return name, err
+	}
+	named, err := directoryAccountNamed(ctx, s.db, typed)
+	if err != nil {
+		return name, err
+	}
+	if named != nil {
+		return named.Username, nil
+	}
+	if other, err := otherSpellingExists(ctx, s.db, typed); err != nil || other {
+		return name, err
+	}
+	return folded, nil
 }
 
 // attemptAddress is the address a sign-in attempt counts for. An IPv6

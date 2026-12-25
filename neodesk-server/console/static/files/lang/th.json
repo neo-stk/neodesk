@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "เปลี่ยนการตั้งค่าอีเมลแล้ว",
     "action_status_transition": "สถานะอุปกรณ์เปลี่ยนแล้ว",
     "action_strategy_assigned": "กำหนดกลยุทธ์แล้ว",
+    "action_strategy_unassigned": "ยกเลิกการกำหนดกลยุทธ์แล้ว",
     "action_strategy_created": "สร้างกลยุทธ์แล้ว",
     "action_strategy_deleted": "ลบกลยุทธ์แล้ว",
     "action_strategy_updated": "เปลี่ยนกลยุทธ์แล้ว",

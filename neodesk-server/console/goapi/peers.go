@@ -15,6 +15,12 @@ import (
 // and returns the peers normalised (NormalisePeer). Every failure gives an
 // empty list.
 func (c *Client) GetAllPeers(ctx context.Context, includeDeleted bool) []*Object {
+	peers, _ := c.listPeers(ctx, includeDeleted)
+	return peers
+}
+
+// listPeers is GetAllPeers with the failure as an error.
+func (c *Client) listPeers(ctx context.Context, includeDeleted bool) ([]*Object, error) {
 	path := "/peers"
 	if includeDeleted {
 		path += "?include_deleted=true"
@@ -26,9 +32,9 @@ func (c *Client) GetAllPeers(ctx context.Context, includeDeleted bool) []*Object
 	}
 	if e != nil {
 		logging.Logf("goapi", "getAllPeers error: %s", e.Message)
-		return []*Object{}
+		return []*Object{}, e
 	}
-	return normalisePeers(peers, c.now())
+	return normalisePeers(peers, c.now()), nil
 }
 
 // GetPeerIncludingDeleted returns the peer like GetPeer, and looks for it

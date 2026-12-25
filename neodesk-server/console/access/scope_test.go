@@ -141,7 +141,7 @@ func TestDeviceScopeFailsOnEveryReadError(t *testing.T) {
 	if err != nil || scope.Has("secret") || !scope.Has("public") {
 		t.Fatalf("readable members: %v, %v", scope.IDs(), err)
 	}
-	for _, failing := range []string{"members", "userGroups", "grants"} {
+	for _, failing := range []string{"setting", "members", "userGroups", "grants"} {
 		data.failing = failing
 		s := fakeService(data, &fakeRoles{})
 		if scope, err := s.DeviceScopeForUser(ctx, someone, devices); err == nil {
@@ -153,6 +153,16 @@ func TestDeviceScopeFailsOnEveryReadError(t *testing.T) {
 		if _, err := s.CountEffectiveScope(ctx, someone, devices); err == nil {
 			t.Errorf("unreadable %s: the count must fail", failing)
 		}
+	}
+	// So does a folder that could not be read, for an account a folder is
+	// closed to; one no folder limits goes on.
+	unread := []Device{{ID: "secret", FolderUnread: true}}
+	lab := &fakeData{deviceGroups: []DeviceGroup{{GUID: "folder_1", AllowedUsers: []string{"ceo"}}}}
+	if scope, err := fakeService(lab, &fakeRoles{}).DeviceScopeForUser(ctx, someone, unread); err == nil {
+		t.Errorf("unreadable folder: scope %v, want an error", scope.IDs())
+	}
+	if scope, err := fakeService(&fakeData{}, &fakeRoles{}).DeviceScopeForUser(ctx, someone, unread); err != nil || scope != nil {
+		t.Errorf("unreadable folder without access lists: %v, %v", scope.IDs(), err)
 	}
 	// Admin roles read nothing and see everything.
 	data.failing = "members"
@@ -210,6 +220,16 @@ func TestFilterByScope(t *testing.T) {
 	}
 }
 
+// isRestricted is the default mode in force.
+func isRestricted(t *testing.T, s *Service) bool {
+	t.Helper()
+	restricted, err := s.DeviceScopeRestrictedDefault(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return restricted
+}
+
 func TestDeviceScopeDefault(t *testing.T) {
 	ctx := context.Background()
 	clk := &clock{now: time.Unix(1_800_000_000, 0)}
@@ -218,19 +238,19 @@ func TestDeviceScopeDefault(t *testing.T) {
 	s.now = clk.Now
 
 	// Nothing stored: the environment decides.
-	if s.DeviceScopeRestrictedDefault(ctx) {
+	if isRestricted(t, s) {
 		t.Fatal("open by default")
 	}
 	s.scopeEnvRestricted = true
-	if s.DeviceScopeRestrictedDefault(ctx) {
+	if isRestricted(t, s) {
 		t.Fatal("the answer is reused for 30 seconds")
 	}
 	clk.Advance(30*time.Second - time.Millisecond)
-	if s.DeviceScopeRestrictedDefault(ctx) {
+	if isRestricted(t, s) {
 		t.Fatal("still within 30 seconds")
 	}
 	clk.Advance(time.Millisecond)
-	if !s.DeviceScopeRestrictedDefault(ctx) || !s.DeviceScopeEnvRestricted() {
+	if !isRestricted(t, s) || !s.DeviceScopeEnvRestricted() {
 		t.Fatal("after 30 seconds the environment's value is read")
 	}
 
@@ -238,20 +258,20 @@ func TestDeviceScopeDefault(t *testing.T) {
 	for value, want := range map[string]bool{"open": false, "restricted": true, "RESTRICTED": true, "Open": false, "": true, "other": false} {
 		data.settingValue = value
 		s.InvalidateDeviceScopeDefault()
-		if got := s.DeviceScopeRestrictedDefault(ctx); got != want {
+		if got := isRestricted(t, s); got != want {
 			t.Errorf("setting %q: restricted %v, want %v", value, got, want)
 		}
 	}
 
-	// A failed read answers the environment and is not kept.
+	// A failed read is an error and is not kept.
 	data.settingValue = "open"
 	data.failing = "setting"
 	s.InvalidateDeviceScopeDefault()
-	if !s.DeviceScopeRestrictedDefault(ctx) {
-		t.Fatal("a failed read must answer the environment's value")
+	if restricted, err := s.DeviceScopeRestrictedDefault(ctx); err == nil {
+		t.Fatalf("a failed read answers restricted=%v", restricted)
 	}
 	data.failing = ""
-	if s.DeviceScopeRestrictedDefault(ctx) {
+	if isRestricted(t, s) {
 		t.Fatal("the failed read was kept")
 	}
 
@@ -486,12 +506,12 @@ func TestScopeStore(t *testing.T) {
 		}
 
 		// The stored default mode.
-		if s.DeviceScopeRestrictedDefault(ctx) {
+		if isRestricted(t, s) {
 			t.Error("no setting: open")
 		}
 		mustExec(t, db, `INSERT INTO settings (key, value) VALUES (?, ?)`, "device_scope_default", "restricted")
 		s.InvalidateDeviceScopeDefault()
-		if !s.DeviceScopeRestrictedDefault(ctx) {
+		if !isRestricted(t, s) {
 			t.Error("the stored setting must be read")
 		}
 		count, err := s.CountEffectiveScope(ctx, &ScopeUser{ID: 2, Username: "op2", Role: "operator"}, devices)

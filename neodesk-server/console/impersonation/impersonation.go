@@ -248,7 +248,10 @@ func (s *Service) seesMoreDevices(ctx context.Context, admin, target *Account) (
 	}
 	var all []*goapi.Object
 	if s.d.Backend != nil {
-		all = s.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
+		// A device missing from the list would not count as one the target sees
+		if all, err = s.d.Backend.ListDevices(ctx, goapi.DeviceFilters{}); err != nil {
+			return false, fmt.Errorf("the list of devices: %w", err)
+		}
 	}
 	devices := devicegroups.ScopeDevices(all)
 	mine, err := s.d.Access.DeviceScopeForUser(ctx, adminUser, devices)

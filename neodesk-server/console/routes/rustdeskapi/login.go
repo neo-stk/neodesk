@@ -158,6 +158,13 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusGatewayTimeout, collisionAnswer{Error: "The directory server took too long to answer", Code: authn.FailureDirectoryTimeout})
 		return
 	}
+	if outcome.Failure == authn.FailureUnavailable {
+		if err := h.audit(ctx, 0, "api_login_failed", "Password not checked, server error: "+username, ip); err != nil {
+			h.log.Warn("Audit entry of a sign-in that could not be checked failed:", err)
+		}
+		kit.JSON(w, r, http.StatusServiceUnavailable, collisionAnswer{Error: authn.UnavailableMessage, Code: authn.FailureUnavailable})
+		return
+	}
 	if outcome.Failure == authn.FailureAccountDisabled {
 		_ = h.d.Authn.RecordAttempt(ctx, username, ip, false)
 		if err := h.audit(ctx, 0, "api_login_failed", "Account disabled: "+username, ip); err != nil {

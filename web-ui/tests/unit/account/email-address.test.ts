@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import EmailAddress from '../../../src/lib/account/EmailAddress.svelte';
 import { session } from '../../../src/lib/state/session.svelte.ts';
+import { dialogRequests } from '#lib/ui/dialogs.svelte.ts';
 
 let sent: { method: string; path: string; body: unknown }[] = [];
 let own: Record<string, unknown> = {};
@@ -64,6 +65,33 @@ describe('own email address', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'users.email_change_cancel' }));
 		await vi.waitFor(() => expect(screen.queryByText('users.email_pending')).toBeNull());
 		expect(sent.at(-1)).toEqual({ method: 'DELETE', path: '/api/users/me/email-change', body: null });
+	});
+
+	test('an empty form changes nothing, and Remove asks for the password first', async () => {
+		own = { email: 'old@example.com', auth_provider: 'local', email_pending: null, mail_ready: true };
+		render(EmailAddress);
+		await screen.findByText('old@example.com');
+		await userEvent.type(screen.getByLabelText('settings.current_password'), 'secret');
+		await userEvent.click(screen.getByRole('button', { name: 'account.email_change' }));
+		expect(await screen.findByText('users.invalid_email')).toBeTruthy();
+
+		const remove = screen.getByRole('button', { name: 'actions.remove' });
+		const answer = async (value: string | null) => {
+			await userEvent.click(remove);
+			await vi.waitFor(() => expect(dialogRequests.items).toHaveLength(1));
+			const [asked] = dialogRequests.items;
+			if (asked?.kind !== 'prompt') throw new Error('no question for the password');
+			expect(asked.options).toMatchObject({ type: 'password', required: true });
+			asked.settle(value);
+		};
+		await answer(null);
+		expect(sent).toEqual([]);
+		await answer('secret');
+		await vi.waitFor(() =>
+			expect(sent).toEqual([
+				{ method: 'POST', path: '/api/users/me/email', body: { email: '', password: 'secret' } }
+			])
+		);
 	});
 
 	test('a confirmation the mail server refuses: why, by the code and not the server English (A274)', async () => {

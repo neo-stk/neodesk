@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/stepup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
@@ -58,10 +59,9 @@ func writeReleaseCache(t *testing.T, dataDir string) {
 // with their headers and the portal's installers. The audit log and the
 // stored pictures are compared after the requests.
 //
-// A profile save that takes the email address away notes email_changed
-// in the audit log too, which Node didn't; the comparison leaves those
-// out. One that gives another address is refused (A272: this console has
-// no email settings, so nothing could confirm it), where Node set it: the
+// A profile save that gives another email address is refused (A272: this
+// console has no email settings, so nothing could confirm it), and so is
+// one that takes it away without the password, where Node set it: the
 // other fields are saved as Node saved them, and the test sets the
 // address as Node did, so the steps after it compare with Node's.
 //
@@ -79,9 +79,6 @@ func TestNodeAnswers(t *testing.T) {
 			}
 		}()
 		rec := replay.Load(t, db, "node")
-		// A profile save that takes the address away changes it as Your
-		// account does (package emailchange), which notes email_changed
-		// beside Node's profile_updated
 		// #621: a template's delete deletes it, where Node answered 501
 		// db_backend_missing_run after the id's check (BUGS C2). The steps
 		// whose id passed the check delete an id no template has, so the
@@ -100,9 +97,6 @@ func TestNodeAnswers(t *testing.T) {
 				rec.Steps[i].Path = "/api/companion-templates/987654321"
 				rec.Steps[i].Status, rec.Steps[i].Answer = http.StatusNotFound, `{"success":false,"error":"template_not_found"}`
 				deletes++
-			}
-			if step.SQL == "SELECT action, details, user_id FROM audit_log ORDER BY id" {
-				rec.Steps[i].SQL = "SELECT action, details, user_id FROM audit_log WHERE action <> 'email_changed' ORDER BY id"
 			}
 		}
 		refused := 0
@@ -273,18 +267,20 @@ func deref(s *string) any {
 
 // newAddressRefused reports whether the step is a profile save Node took
 // that gave the person another email address, which this console refuses
-// without email settings (A272). It then checks the refusal and that the
-// address really was another one, and sets it as Node did.
+// without email settings (A272), or none, which it refuses without the
+// password. It then checks the refusal and that the address really was
+// another one, and sets it as Node did.
 func newAddressRefused(t *testing.T, w *replay.World, step replay.Step, got replay.Answer) bool {
 	t.Helper()
-	if step.Method != http.MethodPut || step.Path != "/api/users/me/profile" || step.Status != http.StatusOK || got.Status != http.StatusConflict {
+	if step.Method != http.MethodPut || step.Path != "/api/users/me/profile" || step.Status != http.StatusOK || got.Status == http.StatusOK {
 		return false
 	}
 	var answer struct {
 		Success bool   `json:"success"`
 		Code    string `json:"code"`
 	}
-	if json.Unmarshal([]byte(got.Body), &answer) != nil || answer.Success || answer.Code != "email_change_needs_mail" {
+	if json.Unmarshal([]byte(got.Body), &answer) != nil || answer.Success ||
+		answer.Code != "email_change_needs_mail" && answer.Code != stepup.PasswordRequired {
 		return false
 	}
 	var body map[string]json.RawMessage
@@ -302,6 +298,9 @@ func newAddressRefused(t *testing.T, w *replay.World, step replay.Step, got repl
 		t.Fatalf("step %q: %v", step.Name, err)
 	}
 	address := goapipath.Slice(text, 200)
+	if want := map[bool]string{false: "email_change_needs_mail", true: stepup.PasswordRequired}[address == ""]; answer.Code != want {
+		t.Errorf("step %q: refused %q with %s, want %s", step.Name, address, answer.Code, want)
+	}
 	user := "e2e_" + step.Role
 	var rows []struct {
 		Email *string `json:"email"`

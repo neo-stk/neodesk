@@ -77,6 +77,10 @@ func configKeyIsSecret(key string) bool {
 			return true
 		}
 	}
+	// A switch, although one is named after the password
+	if strings.HasPrefix(k, "security_notice_") {
+		return false
+	}
 	for _, part := range []string{"password", "secret", "private"} {
 		if strings.Contains(k, part) {
 			return true
@@ -105,6 +109,9 @@ type Server struct {
 	// deviceFields are the console's device fields (SetDeviceFields), which
 	// field groups select by; nil until the console starts.
 	deviceFields atomic.Pointer[devicefields.Service]
+	// clientFeatures looks up what an account may not use in a remote
+	// session (SetClientFeatures)
+	clientFeatures atomic.Pointer[ClientFeatures]
 	// deviceRouting passes device requests to the instance that holds the
 	// device (SetDeviceRouting); nil keeps them here.
 	deviceRouting DeviceRouting
@@ -149,6 +156,10 @@ type Server struct {
 	// device (L498); see heartbeatsPerAddress.
 	heartbeatLimiter       *ratelimit.WindowCounter
 	heartbeatDeviceLimiter *ratelimit.WindowCounter
+	// rootUnauthLimiter is the smaller budget, per device and address, of
+	// root-channel requests not signed by the approved service's key
+	// (heartbeat_limit.go)
+	rootUnauthLimiter *ratelimit.WindowCounter
 	// heartbeatDropLog is when a drop was last logged, per address and limit
 	heartbeatDropMu  sync.Mutex
 	heartbeatDropLog map[string]time.Time
@@ -310,6 +321,7 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		loginLimiter:           ratelimit.NewIPLimiter(5, 5*time.Minute, 10*time.Minute),
 		heartbeatLimiter:       ratelimit.NewWindowCounter(heartbeatsPerAddress, time.Minute),
 		heartbeatDeviceLimiter: ratelimit.NewWindowCounter(heartbeatsPerDevice, time.Minute),
+		rootUnauthLimiter:      ratelimit.NewWindowCounter(rootRequestsUnauth, time.Minute),
 		heartbeatDropLog:       make(map[string]time.Time),
 		maxWaitingDevices:      defaultMaxWaitingDevices,
 		enrollmentLimiter:      ratelimit.NewIPLimiter(20, 1*time.Minute, 5*time.Minute), // M-07: 20/min per IP, 5-min block
@@ -620,14 +632,14 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api/remote-targets", s.requirePermission(auth.PermRemoteTargetEdit, s.handleCreateRemoteTarget))
 	mux.HandleFunc("POST /api/remote-targets/test", s.requirePermission(auth.PermRemoteTargetTest, s.handleTestRemoteTarget))
 	mux.HandleFunc("GET /api/remote-targets/readiness", s.requirePermission(auth.PermRemoteTargetView, s.handleRemoteTargetReadiness))
-	mux.HandleFunc("GET /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetView, s.handleGetRemoteTargetCredentialStatus))
-	mux.HandleFunc("PUT /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetEdit, s.handleSetRemoteTargetCredentials))
-	mux.HandleFunc("DELETE /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetEdit, s.handleClearRemoteTargetCredentials))
-	mux.HandleFunc("POST /api/remote-targets/{id}/certificate/accept", s.requirePermission(auth.PermRemoteTargetConnect, s.handleAcceptRemoteTargetCertificate))
-	mux.HandleFunc("GET /api/remote-targets/{id}/tunnel", s.requirePermission(auth.PermRemoteTargetConnect, s.handleRemoteTargetTunnel))
-	mux.HandleFunc("GET /api/remote-targets/{id}", s.requirePermission(auth.PermRemoteTargetView, s.handleGetRemoteTarget))
-	mux.HandleFunc("PATCH /api/remote-targets/{id}", s.requirePermission(auth.PermRemoteTargetEdit, s.handleUpdateRemoteTarget))
-	mux.HandleFunc("DELETE /api/remote-targets/{id}", s.requirePermission(auth.PermRemoteTargetDelete, s.handleDeleteRemoteTarget))
+	mux.HandleFunc("GET /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetView, s.scopedRemoteTarget(s.handleGetRemoteTargetCredentialStatus)))
+	mux.HandleFunc("PUT /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetEdit, s.scopedRemoteTarget(s.handleSetRemoteTargetCredentials)))
+	mux.HandleFunc("DELETE /api/remote-targets/{id}/credentials", s.requirePermission(auth.PermRemoteTargetEdit, s.scopedRemoteTarget(s.handleClearRemoteTargetCredentials)))
+	mux.HandleFunc("POST /api/remote-targets/{id}/certificate/accept", s.requirePermission(auth.PermRemoteTargetConnect, s.scopedRemoteTarget(s.handleAcceptRemoteTargetCertificate)))
+	mux.HandleFunc("GET /api/remote-targets/{id}/tunnel", s.requirePermission(auth.PermRemoteTargetConnect, s.scopedRemoteTarget(s.handleRemoteTargetTunnel)))
+	mux.HandleFunc("GET /api/remote-targets/{id}", s.requirePermission(auth.PermRemoteTargetView, s.scopedRemoteTarget(s.handleGetRemoteTarget)))
+	mux.HandleFunc("PATCH /api/remote-targets/{id}", s.requirePermission(auth.PermRemoteTargetEdit, s.scopedRemoteTarget(s.handleUpdateRemoteTarget)))
+	mux.HandleFunc("DELETE /api/remote-targets/{id}", s.requirePermission(auth.PermRemoteTargetDelete, s.scopedRemoteTarget(s.handleDeleteRemoteTarget)))
 
 	// Blocklist management
 	mux.HandleFunc("GET /api/blocklist", s.requirePermission(auth.PermBlocklistEdit, s.handleListBlocklist))
@@ -2513,7 +2525,9 @@ func (s *Server) handleAddBlocklist(w http.ResponseWriter, r *http.Request) {
 		Type   string `json:"type"` // "ip", "id", or "cidr"
 		Reason string `json:"reason"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Value == "" {
+	err := json.NewDecoder(r.Body).Decode(&body)
+	body.Value = strings.TrimSpace(body.Value)
+	if err != nil || body.Value == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "value is required"})
 		return
 	}

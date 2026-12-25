@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // Access control strategies: a name, a user group and a device group, a
@@ -207,7 +209,7 @@ func (h *handlers) strategy(w http.ResponseWriter, r *http.Request) {
 // visibleAssignments cuts the devices of an assignment summary to those
 // the account may see; peer_count counts what is left.
 func (h *handlers) visibleAssignments(ctx context.Context, user *tokenUser, summary assignmentSummary) (assignmentSummary, error) {
-	limit := h.deviceLimit(ctx, user, h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{}))
+	_, limit := h.deviceLimit(ctx, user)
 	if limit == nil || len(summary.Peers) == 0 {
 		return summary, nil
 	}
@@ -348,7 +350,45 @@ func (h *handlers) assignStrategy(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, assignmentText(err))
 		return
 	}
+	h.logAssignment(r, strategy, named(body, "peers", ""), append(named(body, "users", "account "), named(body, "groups", "device group ")...))
 	kit.JSON(w, r, http.StatusOK, statusAnswer{Status: "ok"})
+}
+
+// logAssignment writes the audit entry of an assignment: the strategy the
+// targets got, or with "" that they lost theirs. The devices are named by
+// their id, whatever the request referred to them by, and the entry is
+// about the device when it is the only target.
+func (h *handlers) logAssignment(r *http.Request, strategy string, peers, others []string) {
+	ctx := r.Context()
+	targets := make([]string, 0, len(peers)+len(others))
+	for _, ref := range peers {
+		id, err := store.PeerOfReference(ctx, h.d.Store, ref)
+		if err != nil || id == "" {
+			id = ref
+		}
+		targets = append(targets, "device "+id)
+		if len(peers) == 1 && len(others) == 0 {
+			ctx = auditlog.ForDevice(ctx, id)
+		}
+	}
+	names := strings.Join(append(targets, others...), ", ")
+	action, details := "strategy_unassigned", "Removed the strategy from "+names
+	if strategy != "" {
+		action, details = "strategy_assigned", "Assigned strategy: "+strategy+" to "+names
+	}
+	if err := h.audit(ctx, authUser(r).id(), action, details, kit.ClientIP(r)); err != nil {
+		h.strategyLog.Warn("Assignment not in the audit log:", err.Error())
+	}
+}
+
+// named are the targets of a list of an assignment body as the request named
+// them, each with kind in front, for the audit entry.
+func named(body middleware.JSONObject, list, kind string) []string {
+	var names []string
+	for _, item := range iterate(member(body, list)) {
+		names = append(names, kind+jsTrim(strOr(item)))
+	}
+	return names
 }
 
 // strategyStatus answers PUT /api/strategies/:guid/status with the body
@@ -367,20 +407,13 @@ func (h *handlers) strategyStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row, err := h.store.updateStrategy(ctx, guid, strategyData{enabled: jsbind.Bool(enabled)}, true)
-	if err == nil && row == nil {
-		err = fmt.Errorf("strategy not found")
-	}
 	if err != nil {
-		message := jsbind.Message(err)
-		h.strategyLog.Error("Status error:", message)
-		status := http.StatusInternalServerError
-		if strings.Contains(message, "not found") {
-			status = http.StatusNotFound
-		}
-		if message == "" {
-			message = msgServerError
-		}
-		fail(w, r, status, message)
+		h.strategyLog.Error("Status error:", jsbind.Message(err))
+		fail(w, r, http.StatusInternalServerError, msgServerError)
+		return
+	}
+	if row == nil {
+		fail(w, r, http.StatusNotFound, "strategy not found")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, statusAnswer{Status: "ok"})

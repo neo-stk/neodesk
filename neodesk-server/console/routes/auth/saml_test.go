@@ -112,6 +112,33 @@ func TestSAMLSignIn(t *testing.T) {
 	})
 }
 
+// A SAML sign-in the console refuses is a failed sign-in in the audit log,
+// the name masked.
+func TestSAMLRefusalsAreAudited(t *testing.T) {
+	eachWorld(t, setup{}, func(t *testing.T, w *world) {
+		idp := samlWorld(t, w, true)
+		w.addUser(user{name: "carol"})
+		w.addUser(user{name: "erika", provider: "saml"})
+		w.exec(`UPDATE users SET disabled = ` + w.db.Pick("1", "TRUE") + ` WHERE username = 'erika'`)
+		// The map gives everyone else in these groups the desktop's role
+		w.exec(`UPDATE server_config SET value = 'neodesk-admins=pro' WHERE key = 'saml.group_role_map'`)
+		for _, c := range []struct{ user, location, details string }{
+			{"carol", "/login?error=username_collision", "SAML username collision: c***l"},
+			{"erika", "/login?error=account_disabled", "Account disabled (SAML): e***a"},
+			{"paula", "/login?error=saml_failed", "Account for the desktop app only (SAML): p***a"},
+		} {
+			idp.Session.UserName = c.user
+			if res := samlSignIn(t, w.agent(), idp, "/api/auth/saml/login"); res.header.Get("Location") != c.location {
+				t.Errorf("%s: %d %s, want %s", c.user, res.status, res.header.Get("Location"), c.location)
+			}
+			rows := w.audit()
+			if len(rows) == 0 || !strings.HasPrefix(rows[len(rows)-1], "login_failed|"+c.details+"; ip=") {
+				t.Errorf("%s: audit %v, want login_failed with %q", c.user, rows, c.details)
+			}
+		}
+	})
+}
+
 func TestSAMLWithoutSignUp(t *testing.T) {
 	eachWorld(t, setup{}, func(t *testing.T, w *world) {
 		idp := samlWorld(t, w, false)

@@ -238,6 +238,29 @@ func TestLimitedScopeKeepsToItsFolders(t *testing.T) {
 	})
 }
 
+// A folder whose access lists can't be read is not listed as an open one:
+// the list is an error, and works again afterwards.
+func TestFoldersAreNotListedWithoutTheirAccessLists(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		admin := newWorld(t, db).As("admin")
+		if got := admin.Do("POST", "/api/folders", `{"name":"Lab","allowed_users":"e2e_operator"}`); got.Status != 200 {
+			t.Fatalf("create: %d %s", got.Status, got.Body)
+		}
+		for _, c := range []struct {
+			rename string
+			status int
+		}{{"device_group_user_access RENAME TO away", 500}, {"away RENAME TO device_group_user_access", 200}} {
+			if _, err := db.Exec(context.Background(), "ALTER TABLE "+c.rename); err != nil {
+				t.Fatal(err)
+			}
+			got := admin.Do("GET", "/api/folders", "")
+			if got.Status != c.status || strings.Contains(got.Body, `"allowed_users":["e2e_operator"]`) != (c.status == 200) {
+				t.Errorf("after %s: %d %s, want %d", c.rename, got.Status, got.Body, c.status)
+			}
+		}
+	})
+}
+
 // TestFolderAccessListsNeedUserEdit: an operator who sees every device
 // (device.edit, no user.edit) creates, renames and deletes folders and
 // saves one with its lists as they are, but sets, changes and clears no

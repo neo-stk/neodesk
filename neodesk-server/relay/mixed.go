@@ -19,27 +19,13 @@ import (
 // Web Remote proxies to :21117 while the target connects on :21119.
 // Naive byte copy between transports corrupts the E2E handshake.
 func (s *Server) startMixedRelay(tcpConn net.Conn, ws *websocket.Conn, tcpAddr, wsAddr, uuid string) {
-	if s.sessionLimiter != nil {
-		ips := make([]string, 0, 2)
-		for _, addr := range []string{tcpAddr, wsAddr} {
-			ip, _, err := net.SplitHostPort(addr)
-			if err != nil {
-				ip = addr
-			}
-			if !s.sessionLimiter.Acquire(ip) {
-				log.Printf("[relay] Active session limit exceeded for %s (UUID %s)", ip, relayUUIDLogID(uuid))
-				tcpConn.Close()
-				_ = ws.Close(websocket.StatusNormalClosure, "")
-				return
-			}
-			ips = append(ips, ip)
-		}
-		defer func() {
-			for _, ip := range ips {
-				s.sessionLimiter.Release(ip)
-			}
-		}()
+	release, ok := s.takeSessionPlaces(uuid, tcpAddr, wsAddr)
+	if !ok {
+		tcpConn.Close()
+		_ = ws.Close(websocket.StatusNormalClosure, "")
+		return
 	}
+	defer release()
 
 	s.ActiveSessions.Add(1)
 	s.TotalRelayed.Add(1)

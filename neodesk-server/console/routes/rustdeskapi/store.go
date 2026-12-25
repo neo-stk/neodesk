@@ -322,7 +322,7 @@ func (s *clientStore) copyPeer(ctx context.Context, id string) error {
                                 status_online = excluded.status_online,
                                 last_online = COALESCE(excluded.last_online, last_online),
                                 is_deleted = 0,
-                                tags = COALESCE(NULLIF(excluded.tags, ''), tags)
+                                tags = excluded.tags
                         `, g.id, orDriver(g.uuid, ""), orDriver(g.pk, nil), stringify(info), orDriver(g.ip, ""), orDriver(g.user, ""),
 		onlineFlag, orDriver(g.lastOnline, nil), orDriver(g.createdAt, httpx.ISOTime(s.now())), bannedFlag, orDriver(g.bannedAt, nil), orDriver(g.banReason, ""), orDriver(g.tags, ""))
 	return err
@@ -530,7 +530,7 @@ func (s *clientStore) copyGoPeers(ctx context.Context) error {
                     last_online   = COALESCE(excluded.last_online, last_online),
                     info          = CASE WHEN info IS NULL OR info = '{}' OR info = '' THEN excluded.info ELSE info END,
                     is_deleted    = 0,
-                    tags          = COALESCE(NULLIF(excluded.tags, ''), tags)
+                    tags          = excluded.tags
             `); err != nil {
 		return err
 	}

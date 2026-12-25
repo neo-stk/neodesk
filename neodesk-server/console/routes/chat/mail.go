@@ -84,7 +84,10 @@ func RunWaitMail(ctx context.Context, d *kit.Deps) {
 // off. server is the server's name.
 func (h *Hub) mailWaiting(ctx context.Context, mailer waitMailer, server string, texts mailTexts, now time.Time) error {
 	st := h.opts.Store
-	settings := LoadServerSettings(ctx, st)
+	settings, err := LoadServerSettings(ctx, st)
+	if err != nil {
+		return err
+	}
 	if settings.MailAfterMinutes <= 0 {
 		return nil
 	}
@@ -152,9 +155,11 @@ type account struct {
 	Lang string
 }
 
+// accounts are the accounts that can sign in.
 func (h *Hub) accounts(ctx context.Context) ([]account, error) {
 	db := h.opts.Store.DB()
-	rows, err := db.Query(ctx, `SELECT id, username, role, email, preferred_language FROM users`)
+	rows, err := db.Query(ctx, `SELECT id, username, role, email, preferred_language FROM users
+		WHERE `+db.Pick(`COALESCE(disabled, 0) = 0`, `COALESCE(disabled, FALSE) = FALSE`))
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +186,9 @@ func (h *Hub) accounts(ctx context.Context) ([]account, error) {
 	return out, nil
 }
 
-// waitRecipients are the accounts a waiting conversation's mail goes to.
+// waitRecipients are the accounts a waiting conversation's mail goes to:
+// whoever has it, else (also when that account is disabled or gone) those
+// who may assign it.
 func (h *Hub) waitRecipients(ctx context.Context, c chatstore.Conversation) ([]account, error) {
 	all, err := h.accounts(ctx)
 	if err != nil {
@@ -192,13 +199,13 @@ func (h *Hub) waitRecipients(ctx context.Context, c chatstore.Conversation) ([]a
 			h.MayRead(ctx, &session.User{ID: a.ID, Username: a.Username, Role: a.Role}, c.ID)
 	}
 	var to []account
-	if c.AssigneeID != 0 {
-		for _, a := range all {
-			if a.ID == c.AssigneeID && wants(a) {
+	for _, a := range all {
+		if a.ID == c.AssigneeID {
+			if wants(a) {
 				to = append(to, a)
 			}
+			return to, nil
 		}
-		return to, nil
 	}
 	for _, a := range all {
 		if h.holds(ctx, a.Role, permAssign) && wants(a) {
@@ -215,7 +222,7 @@ func (h *Hub) waitMail(ctx context.Context, c chatstore.Conversation, server, la
 	t func(key string, vars map[string]any) string, zone brandmail.Reader) brandmail.Mail {
 	name := c.ID
 	if h.opts.Scope.Device != nil {
-		if d := h.opts.Scope.Device(ctx, c.ID); d != nil {
+		if d, _ := h.opts.Scope.Device(ctx, c.ID); d != nil {
 			for _, key := range []string{"display_name", "hostname"} {
 				if v, _ := d.Get(key).(string); strings.TrimSpace(v) != "" {
 					name = strings.TrimSpace(v)

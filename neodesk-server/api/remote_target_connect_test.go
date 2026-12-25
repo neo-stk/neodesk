@@ -3,6 +3,8 @@ package api
 import (
 	"bufio"
 	"context"
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -167,6 +169,71 @@ func TestRemoteTargetTunnelOutlivesTheHandshake(t *testing.T) {
 		if strings.Contains(string(data), "sync") && time.Since(start) > remoteTargetDialTimeout+2*time.Second {
 			return
 		}
+	}
+}
+
+// guacdConn is a connection to guacd whose reads a function answers.
+type guacdConn struct {
+	net.Conn
+	read func(p []byte) (int, error)
+}
+
+func (c guacdConn) Read(p []byte) (int, error)      { return c.read(p) }
+func (c guacdConn) SetReadDeadline(time.Time) error { return nil }
+
+// TestRemoteTargetKeepsNoUnreadAnswers: what guacd sends and the server
+// cannot read ends the session while it starts, and goes through without
+// being kept once it runs.
+func TestRemoteTargetKeepsNoUnreadAnswers(t *testing.T) {
+	flood := func(first string, chunks int) func(p []byte) (int, error) {
+		sent := 0
+		return func(p []byte) (int, error) {
+			if sent++; sent == 1 {
+				return copy(p, first), nil
+			}
+			if sent > chunks {
+				return 0, io.EOF
+			}
+			return copy(p, strings.Repeat("x", 1024)), nil
+		}
+	}
+	for _, c := range []struct {
+		name, first string
+		ends        bool
+	}{
+		{"unreadable before ready", "4.name,1.xx;", true},
+		{"no end before ready", "4.blob,900000.", true},
+		{"unreadable after ready", "5.ready,1.x;4.name,1.xx;", false},
+	} {
+		passed := make(chan error, 1)
+		srv := &Server{}
+		web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ws, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				passed <- err
+				return
+			}
+			defer ws.CloseNow()
+			passed <- srv.remoteTargetGuacdToBrowser(r.Context(), guacdConn{read: flood(c.first, 200)}, ws, newGuacdArgs())
+		}))
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(web.URL, "http"), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			for {
+				if _, _, err := ws.Read(ctx); err != nil {
+					return
+				}
+			}
+		}()
+		if err := <-passed; errors.Is(err, io.EOF) == c.ends {
+			t.Errorf("%s: the session ended with %v", c.name, err)
+		}
+		_ = ws.CloseNow()
+		cancel()
+		web.Close()
 	}
 }
 

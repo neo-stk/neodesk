@@ -78,7 +78,7 @@ func triggerTargets(nodes any) []string {
 			out = append(out, "")
 			continue
 		}
-		out = append(out, config.Str("targets"))
+		out = append(out, textOf(config.Get("targets")))
 	}
 	return out
 }
@@ -205,9 +205,9 @@ func (h *handlers) bodyTargets(next http.HandlerFunc) http.HandlerFunc {
 		if body == nil {
 			return true
 		}
-		targets := strings.TrimSpace(body.Str("targets"))
+		targets := strings.TrimSpace(textOf(body.Get("targets")))
 		if targets == "" {
-			targets = strings.TrimSpace(body.Str("device_id"))
+			targets = strings.TrimSpace(textOf(body.Get("device_id")))
 		}
 		if targets != "" && !h.covers(r.Context(), scope, targets) {
 			fail(w, r, http.StatusForbidden, outOfScope)

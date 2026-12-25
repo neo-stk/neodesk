@@ -4,6 +4,8 @@
  * Copyright (c) BetterDesk contributors
  */
 
+import { pageControlFocused } from './page-focus.ts';
+
 const CMD_TILE = 3;
 const CMD_SCREEN = 7;
 const CMD_GET_DISPLAYS = 11;
@@ -99,6 +101,8 @@ export class NeoViewer {
 	_inputListeners: InputListener[];
 	/** Only the active tab of the viewer sends keys and mouse input */
 	_active: boolean;
+	/** The keys (keyCode) pressed on the device and not yet let go */
+	_keysDown: Set<number>;
 	_pressedKeys: number[];
 	_viewOnly: boolean;
 	_scaleMode = 'fit';
@@ -130,6 +134,7 @@ export class NeoViewer {
 		this._inputGrabbed = false;
 		this._inputListeners = [];
 		this._active = true;
+		this._keysDown = new Set();
 		this._pressedKeys = [];
 		this._viewOnly = !!(opts && opts.viewOnly);
 		this.setScaleMode(this.opts.scaleMode || 'fit');
@@ -450,6 +455,8 @@ export class NeoViewer {
 			const btn = e.button === 2 ? MOUSE_RIGHT : e.button === 1 ? MOUSE_MIDDLE : MOUSE_LEFT;
 			this._sendMouse(KEY_DOWN, c.x, c.y, btn);
 			e.preventDefault();
+			// preventDefault keeps the focus where it was: the keys are for the device now
+			this.canvas.focus({ preventScroll: true });
 		});
 		this._listen(this.canvas, 'mouseup', (e) => {
 			if (!this._sendsInput()) return;
@@ -478,14 +485,18 @@ export class NeoViewer {
 		);
 
 		this._listen(document, 'keydown', (e) => {
-			if (!this._sendsInput()) return;
+			if (!this._sendsInput() || pageControlFocused(document, this.canvas)) return;
+			this._keysDown.add(e.keyCode);
 			this._sendKeyKC(KEY_DOWN, e.keyCode, false);
 			e.preventDefault();
 		});
 		this._listen(document, 'keyup', (e) => {
-			if (!this._sendsInput()) return;
+			// A key pressed on the device is let go there, wherever the focus went since
+			const held = this._keysDown.delete(e.keyCode);
+			const onPage = pageControlFocused(document, this.canvas);
+			if (!this._sendsInput() || (onPage && !held)) return;
 			this._sendKeyKC(KEY_UP, e.keyCode, false);
-			e.preventDefault();
+			if (!onPage) e.preventDefault();
 		});
 	}
 
@@ -516,6 +527,7 @@ export class NeoViewer {
 			l[0].removeEventListener(l[1], l[2], l[3]);
 		}
 		this._inputListeners = [];
+		this._keysDown.clear();
 		this._inputGrabbed = false;
 	}
 

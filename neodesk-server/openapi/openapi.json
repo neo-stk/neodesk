@@ -6400,8 +6400,8 @@
    },
    "put": {
     "operationId": "chatSettingsSet",
-    "summary": "Change the chat's mail (-F mail_after_minutes=15, 0 is off; -F mail_preview=false) and chat with computers (-F computers=false turns it off; left out keeps it)",
-    "description": "mail_after_minutes and mail_preview are always written: left out they are 0 and false. computers left out keeps its setting. Writes an audit entry; turning computers off or on tells the open chats.",
+    "summary": "Change the chat's mail (-F mail_after_minutes=15, 0 is off; -F mail_preview=false) and chat with computers (-F computers=false turns it off)",
+    "description": "A setting that is left out stays as it is. Writes an audit entry; turning computers off or on tells the open chats.",
     "tags": [
      "chat"
     ],
@@ -6416,16 +6416,13 @@
           "type": "integer",
           "description": "0 is never",
           "minimum": 0,
-          "maximum": 10080,
-          "default": 0
+          "maximum": 10080
          },
          "mail_preview": {
-          "type": "boolean",
-          "default": false
+          "type": "boolean"
          },
          "computers": {
-          "type": "boolean",
-          "description": "Left out keeps it"
+          "type": "boolean"
          }
         }
        }
@@ -16993,6 +16990,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "The folders or their access lists could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "device.view",
@@ -56863,6 +56870,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -58923,6 +58940,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -60797,6 +60824,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read the mode",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -60925,6 +60962,16 @@
           "success",
           "error"
          ]
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "A save without a mode could not read the mode; nothing was saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
         }
        }
       }
@@ -61506,6 +61553,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -63190,6 +63247,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -64786,6 +64853,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "502": {
+      "description": "The server API could not read a saved value",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "server.config",
@@ -75342,7 +75419,7 @@
    "put": {
     "operationId": "accountSetProfile",
     "summary": "Change the account's own profile: name, email, phone, picture, time zone, Formats and Clock",
-    "description": "Give only what changes; a field left out keeps its value, and a body with none of them changes nothing. Text fields are cut to 200 characters, null saves \"\". A new email address needs the account's password (or its sign-in code) and waits for a confirmation mail; when that is refused, the other fields are saved anyway and the answer is the refusal with saved naming them. Only the console calls it, in a signed-in session: an API token can't change its account's profile.",
+    "description": "Give only what changes; a field left out keeps its value, and a body with none of them changes nothing. Text fields are cut to 200 characters, null saves \"\". A new email address, or none, needs the account's password (or its sign-in code), and a new one waits for a confirmation mail; when that is refused, the other fields are saved anyway and the answer is the refusal with saved naming them. Only the console calls it, in a signed-in session: an API token can't change its account's profile.",
     "tags": [
      "account"
     ],
@@ -81423,6 +81500,18 @@
             "partial_token": {
              "type": "string",
              "description": "For POST /api/auth/login/2fa, valid for 5 minutes"
+            },
+            "username": {
+             "type": "string",
+             "description": "The account the code is asked of; a directory may name it other than it was typed"
+            },
+            "auth_provider": {
+             "type": "string",
+             "enum": [
+              "local",
+              "ldap",
+              "oidc"
+             ]
             }
            },
            "required": [
@@ -81449,7 +81538,42 @@
       }
      },
      "403": {
-      "description": "The account is disabled, or must set up two-factor sign-in or a new password in the web console; code says which",
+      "description": "The account is disabled, or must set up two-factor sign-in, choose a new password or use a passkey in the web console; code says which",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "error": {
+           "type": "string"
+          },
+          "code": {
+           "type": "string",
+           "description": "Such as account_disabled or passkey_required"
+          },
+          "username": {
+           "type": "string",
+           "description": "With passkey_required: the account that signs in with a passkey; a directory may name it other than it was typed"
+          },
+          "auth_provider": {
+           "type": "string",
+           "enum": [
+            "local",
+            "ldap",
+            "oidc"
+           ],
+           "description": "With passkey_required"
+          }
+         },
+         "required": [
+          "error"
+         ]
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too many sign-in attempts",
       "content": {
        "application/json": {
         "schema": {
@@ -81458,8 +81582,8 @@
        }
       }
      },
-     "429": {
-      "description": "Too many sign-in attempts",
+     "503": {
+      "description": "The sign-in rules could not be read from the database, so nobody is signed in; try again (code sign_in_rules_unavailable)",
       "content": {
        "application/json": {
         "schema": {
@@ -94032,7 +94156,7 @@
       }
      },
      "403": {
-      "description": "The account is disabled, or must set up a second factor or change its password first",
+      "description": "The account is disabled, or must set up a second factor, change its password or use a passkey first",
       "content": {
        "application/json": {
         "schema": {
@@ -94044,6 +94168,19 @@
           "code": {
            "type": "string",
            "description": "Such as account_disabled"
+          },
+          "username": {
+           "type": "string",
+           "description": "With code passkey_required: the account that signs in with a passkey; a directory may name it other than it was typed"
+          },
+          "auth_provider": {
+           "type": "string",
+           "enum": [
+            "local",
+            "ldap",
+            "oidc"
+           ],
+           "description": "With code passkey_required"
           }
          },
          "required": [
@@ -94055,6 +94192,16 @@
      },
      "429": {
       "description": "Too many sign-in attempts",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The sign-in rules could not be read from the database, so nobody is signed in; try again (code sign_in_rules_unavailable)",
       "content": {
        "application/json": {
         "schema": {
@@ -104272,6 +104419,10 @@
           "policies": {
            "type": "object",
            "description": "The policy groups by name"
+          },
+          "policies_incomplete": {
+           "type": "boolean",
+           "description": "True when a policy group could not be read and is missing here; left out otherwise"
           }
          },
          "required": [
@@ -105856,7 +106007,7 @@
    "get": {
     "operationId": "serverGetRemoteTargets",
     "summary": "List remote targets",
-    "description": "The route does not check the caller's organization or device scope.",
+    "description": "Lists the targets of the caller's organization and device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106285,7 +106436,6 @@
    "delete": {
     "operationId": "serverDeleteRemoteTargetsId",
     "summary": "Delete a remote target",
-    "description": "The route does not check the caller's organization or device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106324,7 +106474,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target, or it could not be deleted",
@@ -106350,7 +106507,6 @@
    "get": {
     "operationId": "serverGetRemoteTargetsId",
     "summary": "Show one remote target",
-    "description": "The route does not check the caller's organization or device scope.",
     "tags": [
      "server remote targets"
     ],
@@ -106380,7 +106536,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106406,7 +106569,7 @@
    "patch": {
     "operationId": "serverPatchRemoteTargetsId",
     "summary": "Change a remote target",
-    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears. The route does not check the caller's organization or device scope.",
+    "description": "Fields that are missing or empty keep their value, except platform, which a change without it clears.",
     "tags": [
      "server remote targets"
     ],
@@ -106512,7 +106675,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106627,7 +106797,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106714,7 +106891,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106785,7 +106969,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106883,7 +107074,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target",
@@ -106940,7 +107138,7 @@
    "get": {
     "operationId": "serverGetRemoteTargetsIdTunnel",
     "summary": "Open a session to a remote target",
-    "description": "Opens a WebSocket that speaks the Guacamole protocol to guacd. The server fills in host, port and the saved sign-in of the target in the connect instruction; the browser never sees them. The query can only narrow the session. A target with a trusted fingerprint is checked first.",
+    "description": "Opens a WebSocket that speaks the Guacamole protocol to guacd. The server fills in host, port and the saved sign-in of the target in the connect instruction; the browser never sees them. The query and the client features turned off for the caller's account can only narrow the session. A target with a trusted fingerprint is checked first.",
     "tags": [
      "server remote targets"
     ],
@@ -106999,7 +107197,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the target is outside the caller's organization or scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      },
      "404": {
       "description": "No such remote target, or it is turned off",
@@ -120121,7 +120326,17 @@
           "session_ended_by_admin",
           "user_disabled",
           "user_enabled",
-          "impersonation_started"
+          "impersonation_started",
+          "two_factor_reset",
+          "recovery_codes_invalidated",
+          "temporary_password_set",
+          "password_change_required",
+          "password_change_requirement_removed",
+          "two_factor_required",
+          "two_factor_requirement_removed",
+          "passkey_added",
+          "passkey_removed",
+          "passkey_removed_by_admin"
          ]
         },
         "at": {

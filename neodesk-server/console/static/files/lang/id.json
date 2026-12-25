@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "Pengaturan email diubah",
     "action_status_transition": "Status perangkat berubah",
     "action_strategy_assigned": "Strategi ditetapkan",
+    "action_strategy_unassigned": "Penetapan strategi dihapus",
     "action_strategy_created": "Strategi dibuat",
     "action_strategy_deleted": "Strategi dihapus",
     "action_strategy_updated": "Strategi diubah",

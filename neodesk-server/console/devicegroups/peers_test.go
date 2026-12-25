@@ -113,7 +113,8 @@ func TestPeerSyncAgainstNode(t *testing.T) {
 			}
 			want := ""
 			if step.Result != nil {
-				want = *step.Result
+				// The copy takes the server's tags, also when it has none
+				want = strings.NewReplacer(`"tags":"keep"`, `"tags":""`, `"tags":["keep"]`, `"tags":[]`).Replace(*step.Result)
 				if step.Op != "rows" {
 					// Node's times as the API writes them now (the formats standard)
 					want = storetest.APITimes(want)

@@ -73,15 +73,15 @@ func ScopeUser(user *session.User) *access.ScopeUser {
 }
 
 // ScopeDevices turns devices as the device layer lists them into what the
-// scope rules read: the id as text, the folder as parseInt read it, the
-// tags.
+// scope rules read: the id as text, the folder as parseInt read it (or
+// that it could not be read), the tags.
 func ScopeDevices(devices []*goapi.Object) []access.Device {
 	out := make([]access.Device, 0, len(devices))
 	for _, device := range devices {
 		if device == nil {
 			continue
 		}
-		d := access.Device{ID: jsText(device.Get("id")), Tags: access.NormalizeTags(Plain(device.Get("tags")))}
+		d := access.Device{ID: jsText(device.Get("id")), Tags: access.NormalizeTags(Plain(device.Get("tags"))), FolderUnread: device.FolderUnread()}
 		if folder, ok := parseIntOf(device.Get("folder_id")); ok && folder >= -(1<<63) && folder < 1<<63 {
 			id := int64(folder)
 			d.FolderID = &id

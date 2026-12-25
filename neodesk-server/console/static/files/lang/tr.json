@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "E-posta ayarları değiştirildi",
     "action_status_transition": "Cihaz durumu değişti",
     "action_strategy_assigned": "Strateji atandı",
+    "action_strategy_unassigned": "Strateji ataması kaldırıldı",
     "action_strategy_created": "Strateji oluşturuldu",
     "action_strategy_deleted": "Strateji silindi",
     "action_strategy_updated": "Strateji değiştirildi",

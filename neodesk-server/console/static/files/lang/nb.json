@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "E-postinnstillinger endret",
     "action_status_transition": "Enhetsstatus endret",
     "action_strategy_assigned": "Strategi tildelt",
+    "action_strategy_unassigned": "Strategitildeling fjernet",
     "action_strategy_created": "Strategi opprettet",
     "action_strategy_deleted": "Strategi slettet",
     "action_strategy_updated": "Strategi endret",

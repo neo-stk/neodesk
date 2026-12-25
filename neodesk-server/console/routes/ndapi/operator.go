@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -72,6 +73,9 @@ func (h *handlers) operatorLogin(w http.ResponseWriter, r *http.Request) {
 	case outcome.Failure == authn.FailureDirectoryTimeout:
 		kit.JSON(w, r, http.StatusGatewayTimeout, goapi.NewObject(
 			"error", "The directory server took too long to answer", "code", authn.FailureDirectoryTimeout))
+		return
+	case outcome.Failure == authn.FailureUnavailable:
+		kit.JSON(w, r, http.StatusServiceUnavailable, goapi.NewObject("error", authn.UnavailableMessage, "code", authn.FailureUnavailable))
 		return
 	case outcome.Failure == authn.FailureAccountDisabled:
 		refuse(http.StatusForbidden, goapi.NewObject("error", "This account is disabled", "code", authn.FailureAccountDisabled))
@@ -160,6 +164,9 @@ type devicesAnswer struct {
 func (h *handlers) operatorDevices(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	peers, err := h.d.DeviceGroups.AllPeers(ctx)
+	if err == nil {
+		err = devicegroups.TakeScope(ctx, h.d.Store, peers...)
+	}
 	if err != nil {
 		h.serverError(w, r, "Operator devices error:", err, "Failed to fetch devices")
 		return

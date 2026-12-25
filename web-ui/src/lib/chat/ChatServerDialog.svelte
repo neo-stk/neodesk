@@ -47,10 +47,12 @@
 	);
 
 	let loaded = $state(false);
+	let loadError = $state('');
 	let minutesText = $state('15');
 	let minutesError = $state('');
 
 	async function load() {
+		loadError = '';
 		const channels = showChannels ? subs.load() : Promise.resolve([]);
 		try {
 			const s = await api.loadServerSettings();
@@ -62,9 +64,9 @@
 				computers: s.computers,
 				channels: await channels
 			});
-		} catch {
-			// The defaults the server uses until something is saved
-			draft.load({ ...draft.values, channels: await channels });
+		} catch (err) {
+			loadError = err instanceof Error && err.message ? err.message : t('errors.server_error');
+			return;
 		}
 		minutesText = String(draft.values.minutes);
 		loaded = true;
@@ -89,11 +91,12 @@
 		}
 		const ok = await saveAndConfirm(draft, async (changes) => {
 			const others = changes.filter((c) => c.field !== 'channels').map((c) => c.field);
+			const changed = (field: keyof Values) => others.some((name) => name === field);
 			if (others.length)
 				await api.saveServerSettings({
-					mail_after_minutes: draft.values.mail ? n : 0,
-					mail_preview: draft.values.preview,
-					computers: draft.values.computers
+					...((changed('mail') || changed('minutes')) && { mail_after_minutes: draft.values.mail ? n : 0 }),
+					...(changed('preview') && { mail_preview: draft.values.preview }),
+					...(changed('computers') && { computers: draft.values.computers })
 				});
 			if (others.length === changes.length) return;
 			try {
@@ -112,7 +115,9 @@
 </script>
 
 <Dialog open title={t('chat.server_settings')} beforeclose={() => !draft.busy} {onclose}>
-	{#if !loaded}
+	{#if loadError}
+		<States kind="error" message={loadError} onretry={() => void load()} />
+	{:else if !loaded}
 		<States kind="loading" />
 	{:else}
 		<p class="cs-effect">

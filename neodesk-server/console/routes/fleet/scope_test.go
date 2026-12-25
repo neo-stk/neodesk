@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -34,8 +35,12 @@ func (a *scopeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/api")
 	if r.Method != http.MethodGet && path != "/fleet/targets/resolve" {
+		change := r.Method + " " + path
+		if raw, _ := io.ReadAll(r.Body); strings.Contains(string(raw), "D2") {
+			change += " about D2"
+		}
 		a.mu.Lock()
-		a.changes = append(a.changes, r.Method+" "+path)
+		a.changes = append(a.changes, change)
 		a.mu.Unlock()
 	}
 	switch {
@@ -67,6 +72,8 @@ func (a *scopeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		write(200, `{"success":true,"data":{"id":7,"nodes":[{"id":"n1","type":"trigger_manual","config":{"targets":"D2"}}],"connections":[]}}`)
 	case strings.HasPrefix(path, "/fleet/workflows"):
 		write(200, `{"success":true,"output":"ran"}`)
+	case path == "/fleet/software":
+		write(200, `{"success":true}`)
 	case path == "/fleet/compliance":
 		write(200, `{"success":true,"devices":[{"id":"D1","device_id":"D1"},{"id":"D2","device_id":"D2"}]}`)
 	case strings.HasPrefix(path, "/fleet/compliance/"):
@@ -144,6 +151,10 @@ func TestFleetKeepsToTheDeviceScope(t *testing.T) {
 		if got := do("operator", "PUT", "/api/panel/fleet/tasks/1", `{"targets":"D2"}`); got.Status != 403 || got.Body != outside {
 			t.Errorf("the operator moves its task to D2: %d %s, want 403", got.Status, got.Body)
 		}
+		// The API server takes a number for the ID it writes
+		if got := do("operator", "POST", "/api/panel/fleet/tasks", `{"name":"x","type":"script","script":"id","targets":123456789}`); got.Status != 403 || got.Body != outside {
+			t.Errorf("the operator's task on a device given as a number: %d %s, want 403", got.Status, got.Body)
+		}
 		if got := do("operator", "POST", "/api/panel/fleet/tasks", `{"name":"x","type":"script","script":"id","targets":"D1"}`); got.Status != 201 {
 			t.Errorf("the operator's task on D1: %d %s", got.Status, got.Body)
 		}
@@ -169,6 +180,12 @@ func TestFleetKeepsToTheDeviceScope(t *testing.T) {
 			}
 		}
 
+		// What was checked is what the API server gets
+		onD1 := `[{"id":"n1","type":"trigger_manual","config":{"targets":"D1"}}]`
+		if got := do("operator", "POST", "/api/panel/fleet/workflows", `{"name":"x","nodes":`+onD1+`,"Nodes":`+strings.Replace(onD1, "D1", "D2", 1)+`}`); got.Status != 200 {
+			t.Errorf("the operator's workflow on D1: %d %s", got.Status, got.Body)
+		}
+
 		// A step that starts workflow 7 would run it on D2
 		chain := `{"dry_run":false,"nodes":[{"id":"n1","type":"trigger_manual","config":{"targets":"D1"}},{"id":"n2","type":"result_chain","config":{"workflow_id":"7"}}],"connections":[{"from":"n1","to":"n2"}]}`
 		for _, path := range []string{"/api/panel/fleet/workflows/draft/execute", "/api/panel/fleet/workflows"} {
@@ -190,9 +207,24 @@ func TestFleetKeepsToTheDeviceScope(t *testing.T) {
 		changes := strings.Join(api.changes, ", ")
 		api.changes = nil
 		api.mu.Unlock()
-		if changes != "POST /fleet/tasks" {
-			t.Errorf("the operator's calls changed %q at the API server, want only its task on D1", changes)
+		if changes != "POST /fleet/tasks, POST /fleet/workflows" {
+			t.Errorf("the operator's calls changed %q at the API server, want only its task and its workflow on D1", changes)
 		}
+
+		// An agent reports for the device of its token
+		if _, err := db.Exec(context.Background(), "INSERT INTO access_tokens (token, token_hash, user_id, client_id, client_uuid, expires_at, token_kind) VALUES ('tok-device-d1', ?, ?, 'DEV1', '', '2999-01-01 00:00:00', 'device')",
+			authn.HashAccessToken("tok-device-d1"), replay.Users["operator"].ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.Do(replay.Request{Method: "POST", Path: "/api/nd/fleet/software", Body: replay.Text(`{"DEVICE_ID":"D2","software":[]}`),
+			Headers: map[string]string{"Authorization": "Bearer tok-device-d1"}}); got.Status != 200 {
+			t.Errorf("the software DEV1 reports: %d %s", got.Status, got.Body)
+		}
+		api.mu.Lock()
+		if changes := strings.Join(api.changes, ", "); changes != "POST /fleet/software" {
+			t.Errorf("the API server got %q, want the software of DEV1", changes)
+		}
+		api.mu.Unlock()
 
 		// The admin goes straight on
 		for _, c := range []struct{ method, path, body string }{

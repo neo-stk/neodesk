@@ -39,3 +39,23 @@ func TestDevicePolicySaysWhetherTheAppMayBeRemoved(t *testing.T) {
 		}
 	})
 }
+
+// A policy group that can't be read is missing in the answer, which says
+// so.
+func TestDevicePolicySaysWhenAGroupIsMissing(t *testing.T) {
+	placementStores(t, config.EnrollmentModeOpen, func(t *testing.T, f *placementFixture) {
+		f.register(t, map[string]any{"device_id": "ORG000001", "token": f.token(t, 0, f.org)})
+		for value, incomplete := range map[string]bool{`{"allow_recording":false}`: false, `{"allow_rec`: true} {
+			if err := f.srv.db.SetOrgSetting(f.org, "policy_features", value); err != nil {
+				t.Fatal(err)
+			}
+			status, raw := asConsole(t, f.srv, http.MethodGet, "/api/peers/ORG000001/policy", "")
+			var out struct {
+				Incomplete bool `json:"policies_incomplete"`
+			}
+			if err := json.Unmarshal([]byte(raw), &out); err != nil || status != http.StatusOK || out.Incomplete != incomplete {
+				t.Errorf("policy with the features %s: %d %s, want incomplete %v", value, status, raw, incomplete)
+			}
+		}
+	})
+}

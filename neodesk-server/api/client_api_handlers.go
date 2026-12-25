@@ -321,7 +321,7 @@ func (s *Server) handleClientLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.loginLimiter != nil && !s.loginLimiter.Allow("user:"+strings.ToLower(body.Username)) {
+	if s.loginLimiter != nil && !s.loginLimiter.Allow(signInAccountKey(body.Username)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{
 			"error": "Too many login attempts. Please try again later.",
 		})
@@ -339,6 +339,9 @@ func (s *Server) handleClientLogin(w http.ResponseWriter, r *http.Request) {
 	case passwordLoginOff:
 		writePasswordSignInOff(w)
 		return
+	case passwordLoginRulesUnread:
+		writeSignInRulesUnread(w)
+		return
 	case passwordLoginOIDC:
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "This account uses single sign-on. Please log in with your identity provider."})
 		return
@@ -351,16 +354,7 @@ func (s *Server) handleClientLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := login.User
-	if s.twoFactorSetupDue(user) {
-		writeTwoFactorSetupDue(w)
-		return
-	}
-	if s.passwordChangeDue(user) {
-		writePasswordChangeDue(w)
-		return
-	}
-	if s.passkeyDue(user) {
-		writePasskeyDue(w)
+	if s.writeSignInRefusal(w, user) {
 		return
 	}
 
@@ -425,11 +419,15 @@ func (s *Server) handleClientLogin(w http.ResponseWriter, r *http.Request) {
 
 // handleClientTFAVerify completes the TOTP step for a RustDesk client login.
 func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode, secret string) {
-	sess := s.clientTFASessions.take(secret)
-	if s.passwordSignInOff() {
+	if off, err := s.passwordSignInOff(); err != nil {
+		log.Printf("[auth] Reading whether password sign-in is off failed: %v", err)
+		writeSignInRulesUnread(w)
+		return
+	} else if off {
 		writePasswordSignInOff(w)
 		return
 	}
+	sess := s.clientTFASessions.take(secret)
 	if sess == nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid or expired TFA session"})
 		return
@@ -494,7 +492,8 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 // answer has no method and says why.
 func (s *Server) handleClientLoginOptions(w http.ResponseWriter, r *http.Request) {
 	options := make([]string, 0, 2)
-	passwordOff := s.passwordSignInOff()
+	// Unread, the form is offered: its sign-in then says what failed
+	passwordOff, _ := s.passwordSignInOff()
 	if !passwordOff {
 		options = append(options, "")
 	}
@@ -1271,8 +1270,9 @@ func (s *Server) handleClientHeartbeat(w http.ResponseWriter, r *http.Request) {
 			s.markPeerPaused(deviceID, clientIP)
 			paused := map[string]any{"modified_at": s.clientBrandingModifiedAt()}
 			// A sealed answer to a device that takes the response state
-			// carries it, paused or not (docs/device-response.md 5)
-			if reply != nil {
+			// carries it, paused or not (docs/device-response.md 5). A
+			// background service gets its own
+			if reply != nil && !s.hasRootService(deviceID) {
 				state, err := s.responseStateWire(deviceID, verifiedDeviceKey)
 				if err != nil {
 					log.Printf("[response] state of %s: %v", deviceID, err)

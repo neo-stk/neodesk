@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,6 +44,7 @@ var scenarioFixes = []scenarioFix{
 	{"RV128", tokensKeptAsTheirHash},
 	{"L351", stopAtOtherServerNames},
 	{"L352", stopAtServerSignInLimits},
+	{"unchecked sign-ins", sayTheServerDidNotCheck},
 	{"#625", sessionsInUseLast},
 }
 
@@ -162,6 +164,35 @@ func stopAtServerSignInLimits(sc *scenarioVector) bool {
 		}
 		return false
 	})
+}
+
+// sayTheServerDidNotCheck: a sign-in only the signal server can check, and
+// which it answered with a server error or not at all, is refused as not
+// checked; Node called the password wrong.
+func sayTheServerDidNotCheck(sc *scenarioVector) bool {
+	changed := false
+	for i := range sc.Steps {
+		step := &sc.Steps[i]
+		asked := slices.ContainsFunc(step.GoCalls, func(c goCall) bool { return c.Path == "/api/auth/login" })
+		if step.Fn != "authenticate" || !asked || string(step.Result) != "null" || len(step.Logs) == 0 || step.Go == nil || len(step.Go.Login) == 0 {
+			continue
+		}
+		var noAnswer string
+		if json.Unmarshal(step.Go.Login[0], &noAnswer) != nil && recordedLogins(step)[0].Status < 500 {
+			continue
+		}
+		last := step.Logs[len(step.Logs)-1]
+		for _, re := range []*regexp.Regexp{
+			regexp.MustCompile(`^\[AUTH\] Login failed: LDAP credentials rejected for '(.*)'$`),
+			regexp.MustCompile(`^\[AUTH\] Login failed: user '(.*)' not found in database$`),
+		} {
+			if m := re.FindStringSubmatch(last[1]); m != nil {
+				last[0], last[1] = "warn", "[AUTH] Login failed: the server could not check the sign-in of '"+m[1]+"'"
+				step.Result, changed = json.RawMessage(`{"__authFailure":"sign_in_unavailable"}`), true
+			}
+		}
+	}
+	return changed
 }
 
 // fixScenario applies every fix to sc and counts the ones that changed it.

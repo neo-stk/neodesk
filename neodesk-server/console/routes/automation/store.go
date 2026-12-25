@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicenames"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -325,6 +326,8 @@ type alertFilter struct {
 	// Held is "" to leave out the alerts a maintenance window held,
 	// "include" to list them with the others and "only" for them alone.
 	Held string
+	// Scope keeps the alerts about its devices, and those about none
+	Scope *access.DeviceScope
 }
 
 // listAlerts returns the alert history with the name of each alert's
@@ -428,6 +431,13 @@ func listAlertRows(ctx context.Context, db *store.DB, filter alertFilter) ([]rec
 		q.add(" AND h.id NOT IN (" + heldAlerts + ")")
 	case "only":
 		q.add(" AND h.id IN (" + heldAlerts + ")")
+	}
+	if !filter.Scope.Unlimited() {
+		ids, err := json.Marshal(append([]string{""}, filter.Scope.IDs()...))
+		if err != nil {
+			return nil, err
+		}
+		q.add(" AND COALESCE(h.device_id, '') "+db.Pick("IN (SELECT value FROM json_each(?))", "= ANY(ARRAY(SELECT jsonb_array_elements_text(?::jsonb)))"), jsbind.String(string(ids)))
 	}
 	q.add(" ORDER BY h.triggered_at DESC LIMIT ?", jsbind.Number(float64(filter.Limit)))
 	return q.rows(ctx, db, "list the alert history")

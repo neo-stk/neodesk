@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // The value types in this file make a row look in JSON as it always did.
@@ -333,6 +334,16 @@ func NowSQL(dialect Dialect) string {
 		return "NOW()"
 	}
 	return "datetime('now')"
+}
+
+// FoldCaseSQL is the SQL expression for expr, a column or a placeholder, in
+// lower case in every script: two names that differ only in case, also in
+// that of an umlaut, give one text.
+func FoldCaseSQL(dialect Dialect, expr string) string {
+	if dialect == Postgres {
+		return "LOWER(" + expr + ")"
+	}
+	return sqliteuri.FoldCase + "(" + expr + ")"
 }
 
 // timeColumnNames are the columns that hold an instant without being

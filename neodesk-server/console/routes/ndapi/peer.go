@@ -162,7 +162,7 @@ func copyOnSQLite(ctx context.Context, db *store.DB, lookup []any) (bool, error)
                                 status_online = excluded.status_online,
                                 last_online = COALESCE(excluded.last_online, last_online),
                                 is_deleted = 0,
-                                tags = COALESCE(NULLIF(excluded.tags, ''), tags)
+                                tags = excluded.tags
                         `, args...)
 	if err != nil {
 		return false, fmt.Errorf("copy the device: %w", err)

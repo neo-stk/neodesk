@@ -4,7 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
@@ -81,6 +83,39 @@ func TestRefusedRegistrationsReachTheBus(t *testing.T) {
 		}
 		if len(list[i]) != len(w) {
 			t.Errorf("event %d: %v", i, list[i])
+		}
+	}
+}
+
+// TestRefusedRegistrationsAreInTheAuditLogOnEveryTransport: a device the
+// enrollment policy refuses and a banned one leave the same entries over
+// UDP and over the WebSocket.
+func TestRefusedRegistrationsAreInTheAuditLogOnEveryTransport(t *testing.T) {
+	const ip = "198.51.100.47"
+	for name, register := range map[string]func(srv *Server, id string){
+		"UDP": func(srv *Server, id string) { srv.handleRegisterPeer(&pb.RegisterPeer{Id: id}, udpAddr(ip, 40000)) },
+		"WebSocket": func(srv *Server, id string) {
+			if _, ok := srv.handleRegisterPeerWS(&pb.RegisterPeer{Id: id}, ip+":40000"); ok {
+				t.Errorf("%s registered", id)
+			}
+		},
+	} {
+		srv, database := newTestSignalServer(t, config.EnrollmentModeLocked)
+		srv.SetAuditLogger(audit.NewLogger(""))
+		if err := database.UpsertPeer(&db.Peer{ID: "AUDBANNED"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.BanPeer("AUDBANNED", "test ban"); err != nil {
+			t.Fatal(err)
+		}
+		register(srv, "AUDUNKNOWN")
+		register(srv, "AUDBANNED")
+		got := map[string]string{}
+		for _, e := range srv.auditLog.RecentByAction(audit.ActionPeerRegistrationRejected, 10) {
+			got[e.Target] = e.Details["reason"] + " " + e.Actor
+		}
+		if len(got) != 2 || got["AUDUNKNOWN"] != "enrollment_policy "+ip || got["AUDBANNED"] != "banned "+ip {
+			t.Errorf("over %s: %v", name, got)
 		}
 	}
 }

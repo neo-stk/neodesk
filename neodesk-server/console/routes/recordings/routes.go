@@ -13,6 +13,7 @@ package recordings
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -276,7 +277,9 @@ func (h *handlers) ruleFor(ctx context.Context, t *target) (recordings.Resolved,
 
 // policyForbids says the device's organization policy has "Allow session
 // recording" off. GET /api/peers/{id}/policy has the groups under
-// "policies" ({device_id, org_id, policies: {features: {...}}, shell}).
+// "policies" ({device_id, org_id, policies: {features: {...}}, shell}). A
+// device the API server doesn't know has no policy. When the policy can't be
+// read, or only in part (policies_incomplete), it counts as forbidding.
 func (h *handlers) policyForbids(ctx context.Context, deviceID string) bool {
 	if h.d.GoAPI == nil || strings.HasPrefix(deviceID, "rt_") {
 		return false
@@ -284,8 +287,15 @@ func (h *handlers) policyForbids(ctx context.Context, deviceID string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	resp, err := h.d.GoAPI.Get(ctx, "/peers/"+goapi.EncodeURIComponent(deviceID)+"/policy")
-	if err != nil {
+	if goapi.AsError(err).Status() == http.StatusNotFound {
 		return false
+	}
+	if err == nil && goapi.Truthy(goapi.Dig(resp.Data(), "policies_incomplete")) {
+		err = errors.New("the API server could not read all of it")
+	}
+	if err != nil {
+		h.log.Warn("The session of device "+deviceID+" is not recorded, its organization's policy could not be read:", err.Error())
+		return true
 	}
 	allowed, isBool := goapi.Dig(resp.Data(), "policies", "features", "allow_recording").(bool)
 	return isBool && !allowed

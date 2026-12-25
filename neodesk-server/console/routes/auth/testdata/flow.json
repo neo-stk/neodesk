@@ -2280,6 +2280,12 @@
       "details": "Username: f***p; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
       "ip_address": "\u003cclient-ip\u003e",
       "username": null
+     },
+     {
+      "action": "login_failed",
+      "details": "Account for the desktop app only: e***o; ip=\u003cclient-ip\u003e; ua=bd-contract/1",
+      "ip_address": "\u003cclient-ip\u003e",
+      "username": null
      }
     ]
    }

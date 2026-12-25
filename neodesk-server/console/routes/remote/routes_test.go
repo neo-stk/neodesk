@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/guestaccess"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -172,6 +173,7 @@ func newWorld(t *testing.T, db *store.DB, appVersion string, mockOn bool) *world
 		Store:    db,
 		Sessions: sessions,
 		GoAPI:    api,
+		Backend:  goapi.NewBackend(api, devicegroups.DeviceStore{Groups: devicegroups.New(devicegroups.Options{DB: db})}),
 		Audit:    auditlog.New(db),
 		Log:      kit.NewLogger("silent", true),
 		Limits: limits.NewSet(limits.Options{

@@ -578,6 +578,9 @@ func (g *Gateway) SendTunnel(peerID, tunnelURL string, rights uint32, viewOnly b
 		"username": "NeoDesk",
 		"realname": "NeoDesk Operator",
 	}
+	if digest := g.webCertDigest(); digest != "" {
+		msg["servertlshash"] = digest
+	}
 	if viewOnly {
 		msg["desktopviewonly"] = true
 	}

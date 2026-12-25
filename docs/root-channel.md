@@ -111,7 +111,11 @@ the device has to be one the account may see.
   approval can take both. It names the service's fingerprint as well.
 - A refused key stays refused until somebody approves that key after all. The
   same goes for an approval that was taken back: the channel is off with the
-  next request, and waiting work goes on waiting.
+  next request, and waiting work goes on waiting. An isolation in force stays,
+  since the answers no longer say anything about it; it ends once the key is
+  approved again and the server releases it, at its set time, or through an
+  administrator of the computer. The same goes for a device deleted on the
+  server.
 - The approval holds as long as the device keeps the key that vouched for the
   service's. It moves along with a new ID and goes with the device.
 - Approving, refusing and taking back stand in the audit log, with the
@@ -197,7 +201,9 @@ every sealed answer:
 
 `service_key` is `approved`, `waiting` or `refused`. Only an approved one gets
 the last two members, and only then has the server taken the results. `commands`
-and `response_state` have the shape they have in a heartbeat's answer. The
+and `response_state` have the shape they have in a heartbeat's answer.
+`response_state` is in every answer to an approved service, whatever the app
+lists; an answer that can't have it fails with HTTP 503. The
 service answers `unsupported` to a command it doesn't know.
 
 ## What each side checks

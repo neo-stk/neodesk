@@ -134,8 +134,15 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 		refuse(errRootChannelPayload)
 		return
 	}
-	if !s.allowClientAPIDevice(w, "root|"+deviceID, clientIP, "heartbeat") {
-		return
+	// Everything that is not the approved service's own key (an unknown key,
+	// one that waits, a wrong proof) spends the smaller budget of its device
+	// and address before any further work, so a flood of self-signed envelopes
+	// for a known id can't drive the proof check. The per-address ceiling
+	// already bounded the crypto before the envelope was opened.
+	if !s.isApprovedServiceKey(deviceID, serviceKey) {
+		if !s.allowRootUnauth(w, deviceID, clientIP) {
+			return
+		}
 	}
 	if banned() {
 		return
@@ -147,6 +154,15 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 	if err != nil {
 		refuse(err)
 		return
+	}
+	// The approved service spends a budget of its own, which no other key can
+	// reach, and only once the request is authorized and its sequence is
+	// fresh, so a replayed envelope is rejected above before it can take the
+	// service's share.
+	if state == serviceKeyApproved {
+		if !s.allowClientAPIDevice(w, "root-service|"+deviceID, clientIP, "heartbeat") {
+			return
+		}
 	}
 	sealedRejections.opened("root channel", deviceID)
 	answer := map[string]any{
@@ -170,7 +186,10 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 			s.saveDeviceSnapshot(deviceID, snapshot)
 		}
 	}
-	s.noteResponseReport(deviceID, body.ResponseReport)
+	accepted := s.noteResponseReport(deviceID, body.ResponseReport)
+	if err := s.noteServiceState(deviceID, serviceKey, accepted); err != nil {
+		log.Printf("[response] report of the service of %s: %v", deviceID, err)
+	}
 	if body.AppMissing != nil {
 		s.reportAppMissing(deviceID, *body.AppMissing)
 	}
@@ -179,19 +198,14 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 	}
 
 	// What is made for the device's own key goes to its approved service
-	var signer []byte
-	if peer, err := s.db.GetPeer(deviceID); err == nil && peer != nil {
-		signer = peer.PK
-	}
-	lasting, err := s.responseStateWire(deviceID, signer)
+	signer, _ := base64.StdEncoding.DecodeString(s.deviceKeyOf(deviceID))
+	lasting, err := s.serviceResponseState(deviceID, signer)
 	if err != nil {
 		log.Printf("[response] state of %s: %v", deviceID, err)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "response_state_unavailable"})
 		return
 	}
-	if lasting != nil {
-		answer["response_state"] = lasting
-	}
+	answer["response_state"] = lasting
 	commands := s.telemetryCommandsForDevice(deviceID, rootCommand)
 	commands = s.responseCommands(deviceID, s.wazuhEnrolments(deviceID, commands, signer), signer)
 	if len(commands) > 0 {

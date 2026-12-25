@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // SignIn is what the notice of a new sign-in says about it.
@@ -160,25 +161,36 @@ func passwordSignInNotice(off bool, how string, at time.Time) notice {
 	}
 }
 
+// superAdmins are the super admins that can sign in and have an address.
+func superAdmins(ctx context.Context, db *store.DB) ([]int64, error) {
+	rows, err := db.Query(ctx, `SELECT id FROM users WHERE role IN ('super_admin', 'admin') AND COALESCE(email, '') <> ''
+		AND `+db.Pick(`COALESCE(disabled, 0) = 0`, `COALESCE(disabled, FALSE) = FALSE`)+` ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // PasswordSignInChanged mails every enabled super admin with an address
 // that password sign-in was turned off or back on (A286). how is
 // "console" (Settings, Sign-in) or "server" (the server's command line).
 func (n *Notices) PasswordSignInChanged(ctx context.Context, off bool, how string) {
-	rows, err := n.d.Store.Query(ctx, `SELECT id FROM users WHERE role IN ('super_admin', 'admin') AND COALESCE(email, '') <> ''`)
+	ids, err := superAdmins(ctx, n.d.Store)
 	if err != nil {
 		if n.d.Log != nil {
 			n.d.Log.Warn("[security notice] super admins not read:", err.Error())
 		}
 		return
 	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	rows.Close()
 	nt := passwordSignInNotice(off, how, n.now())
 	for _, id := range ids {
 		n.send(ctx, id, nt)

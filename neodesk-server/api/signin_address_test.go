@@ -48,6 +48,15 @@ func TestConsoleSignInsCountPerBrowser(t *testing.T) {
 		if statuses[4] == http.StatusTooManyRequests || statuses[5] != http.StatusTooManyRequests {
 			t.Errorf("%s six times from one browser: %v; want the sixth refused", path, statuses)
 		}
+		// One account from six addresses, in other spellings that a
+		// directory takes for the same name
+		names := [][]string{{"ada", "Ada", " ada", "ada ", "ADA", "  ada"}, {"bea", "Bea", " bea", "bea ", "BEA", "  bea"}}[n]
+		for i, name := range names {
+			status := call(path, name, fmt.Sprintf("192.0.2.%d", 10*n+i+1))
+			if refused := status == http.StatusTooManyRequests; refused != (i == 5) {
+				t.Errorf("%s as %q: %d; want only the sixth refused", path, name, status)
+			}
+		}
 	}
 }
 

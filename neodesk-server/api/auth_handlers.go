@@ -471,7 +471,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// SECURITY (audit fix H-03, 2026-04-10): per-username rate limiting in
 	// addition to per-IP. Defeats credential-stuffing from a rotating IP pool
 	// hammering a single high-value account (e.g. "admin").
-	userKey := "user:" + strings.ToLower(body.Username)
+	userKey := signInAccountKey(body.Username)
 	if s.signInBlocked(userKey) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{
 			"error": "Too many login attempts. Please try again later.",
@@ -490,6 +490,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	case passwordLoginOff:
 		writePasswordSignInOff(w)
 		return
+	case passwordLoginRulesUnread:
+		writeSignInRulesUnread(w)
+		return
 	case passwordLoginOIDC:
 		s.countFailedSignIn(clientIP, userKey)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "This account uses single sign-on. Please log in with your identity provider."})
@@ -504,16 +507,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := login.User
-	if s.twoFactorSetupDue(user) {
-		writeTwoFactorSetupDue(w)
-		return
-	}
-	if s.passwordChangeDue(user) {
-		writePasswordChangeDue(w)
-		return
-	}
-	if s.passkeyDue(user) {
-		writePasskeyDue(w)
+	if s.writeSignInRefusal(w, user) {
 		return
 	}
 
@@ -526,9 +520,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		notePending2FA(r)
+		// The account's name and provider, as with a token: a directory
+		// may name the account other than it was typed
 		writeJSON(w, http.StatusOK, map[string]any{
 			"requires_2fa":  true,
 			"partial_token": partialToken,
+			"username":      user.Username,
+			"auth_provider": providerOf(user),
 		})
 		return
 	}
@@ -542,6 +540,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 	_ = s.db.UpdateUserLogin(user.ID)
 	writeLoginSuccess(w, user, token)
+}
+
+// signInAccountKey is the limiter's key for a user name: one for every
+// letter case and for spaces at the ends, since a directory signs all of
+// them in to one account.
+func signInAccountKey(username string) string {
+	return "user:" + strings.ToLower(strings.TrimSpace(username))
 }
 
 // signInBlocked reports whether too many failed sign-ins came from an
@@ -609,7 +614,7 @@ func (s *Server) handleLogin2FA(w http.ResponseWriter, r *http.Request) {
 
 	// H-03: per-username 2FA rate limiting (in addition to per-IP).
 	if claims != nil && claims.Sub != "" {
-		if s.loginLimiter != nil && !s.loginLimiter.Allow("user:"+strings.ToLower(claims.Sub)) {
+		if s.loginLimiter != nil && !s.loginLimiter.Allow(signInAccountKey(claims.Sub)) {
 			writeJSON(w, http.StatusTooManyRequests, map[string]string{
 				"error": "Too many 2FA attempts. Please try again later.",
 			})

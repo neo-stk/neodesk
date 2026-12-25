@@ -1166,6 +1166,7 @@
     "action_smtp_config_updated": "Đã thay đổi cài đặt email",
     "action_status_transition": "Trạng thái thiết bị đã thay đổi",
     "action_strategy_assigned": "Đã gán chiến lược",
+    "action_strategy_unassigned": "Đã gỡ gán chiến lược",
     "action_strategy_created": "Đã tạo chiến lược",
     "action_strategy_deleted": "Đã xóa chiến lược",
     "action_strategy_updated": "Đã thay đổi chiến lược",

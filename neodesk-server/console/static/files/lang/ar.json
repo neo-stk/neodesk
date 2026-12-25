@@ -1191,6 +1191,7 @@
     "action_smtp_config_updated": "تم تغيير إعدادات البريد الإلكتروني",
     "action_status_transition": "تغيّرت حالة الجهاز",
     "action_strategy_assigned": "تم تعيين استراتيجية",
+    "action_strategy_unassigned": "تمت إزالة تعيين الاستراتيجية",
     "action_strategy_created": "تم إنشاء استراتيجية",
     "action_strategy_deleted": "تم حذف استراتيجية",
     "action_strategy_updated": "تم تغيير استراتيجية",

@@ -1160,6 +1160,7 @@
     "action_smtp_config_updated": "E-Mail-Einstellungen geändert",
     "action_status_transition": "Gerätestatus geändert",
     "action_strategy_assigned": "Strategie zugewiesen",
+    "action_strategy_unassigned": "Strategiezuweisung entfernt",
     "action_strategy_created": "Strategie erstellt",
     "action_strategy_deleted": "Strategie gelöscht",
     "action_strategy_updated": "Strategie geändert",

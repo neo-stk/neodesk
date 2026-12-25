@@ -37,6 +37,8 @@ type blockEntry struct {
 type blockCache struct {
 	mu sync.Mutex
 	m  map[string]blockEntry
+	// forgotten counts forgetBlock: what was read before one may be old
+	forgotten uint64
 }
 
 // sessionsBlocked reports whether an administrator blocked new sessions
@@ -47,34 +49,50 @@ func (s *Server) sessionsBlocked(targetID string) bool {
 		return false
 	}
 	c := &s.blocks
-	c.mu.Lock()
-	if e, ok := c.m[targetID]; ok && time.Since(e.at) < blockCacheTTL {
+	blocked := false
+	// An event during the read makes the answer old: it is read again, and
+	// never kept
+	for range 3 {
+		c.mu.Lock()
+		if e, ok := c.m[targetID]; ok && time.Since(e.at) < blockCacheTTL {
+			c.mu.Unlock()
+			return e.blocked
+		}
+		forgotten := c.forgotten
 		c.mu.Unlock()
-		return e.blocked
+		st, err := s.db.Response().GetResponseState(targetID)
+		if err != nil {
+			log.Printf("[signal] Target %s response state lookup failed: %v", targetID, err)
+			return true
+		}
+		blocked = st != nil && st.Blocked
+		if c.keep(targetID, blocked, forgotten) {
+			break
+		}
 	}
-	c.mu.Unlock()
-	st, err := s.db.Response().GetResponseState(targetID)
-	if err != nil {
-		log.Printf("[signal] Target %s response state lookup failed: %v", targetID, err)
-		return true
-	}
-	blocked := st != nil && st.Blocked
+	return blocked
+}
+
+// keep holds the answer read when forgotten was the count; false when an
+// event came since.
+func (c *blockCache) keep(targetID string, blocked bool, forgotten uint64) bool {
 	c.mu.Lock()
-	if c.m == nil {
-		c.m = map[string]blockEntry{}
+	defer c.mu.Unlock()
+	if c.forgotten != forgotten {
+		return false
 	}
-	if len(c.m) > 100000 {
+	if c.m == nil || len(c.m) > 100000 {
 		c.m = map[string]blockEntry{}
 	}
 	c.m[targetID] = blockEntry{blocked: blocked, at: time.Now()}
-	c.mu.Unlock()
-	return blocked
+	return true
 }
 
 // forgetBlock drops the device's copy of its block.
 func (s *Server) forgetBlock(id string) {
 	s.blocks.mu.Lock()
 	delete(s.blocks.m, id)
+	s.blocks.forgotten++
 	s.blocks.mu.Unlock()
 }
 
