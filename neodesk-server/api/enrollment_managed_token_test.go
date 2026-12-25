@@ -331,11 +331,19 @@ func TestRequestQueuedFor(t *testing.T) {
 }
 
 // tokenStore runs between once, after a token was read, and fails the
-// binding of a token with bindErr.
+// binding of a token with bindErr and the storing of a device with
+// createErr.
 type tokenStore struct {
 	db.Database
-	between func()
-	bindErr error
+	between            func()
+	bindErr, createErr error
+}
+
+func (d *tokenStore) UpsertPeer(p *db.Peer) error {
+	if d.createErr != nil {
+		return d.createErr
+	}
+	return d.Database.UpsertPeer(p)
 }
 
 func (d *tokenStore) ValidateToken(hash string) (*db.DeviceToken, error) {
@@ -355,10 +363,10 @@ func (d *tokenStore) BindTokenToPeer(hash, peerID string) (bool, error) {
 }
 
 // TestNewTokenAdmitsOneDevice: of two devices that come with one new token
-// at once, only the one the token is bound to joins, and a failed binding
-// admits nobody and asks the device to come again.
+// at once, only the one the token is bound to joins by it, and a failed
+// binding admits nobody and asks the device to come again.
 func TestNewTokenAdmitsOneDevice(t *testing.T) {
-	for _, mode := range []string{config.EnrollmentModeManaged, config.EnrollmentModeLocked} {
+	for _, mode := range []string{config.EnrollmentModeManaged, config.EnrollmentModeLocked, config.EnrollmentModeOpen} {
 		srv, _ := enrollmentTokenFixture(t, mode)
 		token := "new-token-for-one-device"
 		if err := srv.db.CreateDeviceToken(&db.DeviceToken{Token: token, TokenHash: hashToken(token), Name: "one", Status: db.TokenStatusPending}); err != nil {
@@ -375,12 +383,47 @@ func TestNewTokenAdmitsOneDevice(t *testing.T) {
 				t.Errorf("%s, first device: %d %s, want 200", mode, rec.Code, rec.Body)
 			}
 		}
-		if rec := registerWithToken(t, srv, "SECOND02", token); rec.Code != http.StatusForbidden {
-			t.Errorf("%s, second device: %d %s, want 403", mode, rec.Code, rec.Body)
+		// Open mode takes the second device without its token
+		second := http.StatusForbidden
+		if mode == config.EnrollmentModeOpen {
+			second = http.StatusOK
 		}
-		for id, want := range map[string]bool{"FAILED01": false, "FIRST001": true, "SECOND02": false} {
+		if rec := registerWithToken(t, srv, "SECOND02", token); rec.Code != second {
+			t.Errorf("%s, second device: %d %s, want %d", mode, rec.Code, rec.Body, second)
+		}
+		for id, want := range map[string]bool{"FAILED01": false, "FIRST001": true, "SECOND02": second == http.StatusOK} {
 			if p, err := srv.db.GetPeer(id); err != nil || (p != nil) != want {
 				t.Errorf("%s: device %s there: %v (%v), want %v", mode, id, p != nil, err, want)
+			}
+		}
+		if tok, err := srv.db.GetDeviceTokenByHash(hashToken(token)); err != nil || tok.PeerID != "FIRST001" {
+			t.Errorf("%s: the token names %+v (%v), want FIRST001", mode, tok, err)
+		}
+	}
+}
+
+// TestTokenWorksAfterADeviceCouldNotBeStored: a device that could not be
+// stored is asked to come again, and the token for one device lets it in
+// then.
+func TestTokenWorksAfterADeviceCouldNotBeStored(t *testing.T) {
+	for _, mode := range []string{config.EnrollmentModeManaged, config.EnrollmentModeLocked, config.EnrollmentModeOpen} {
+		for _, kind := range []string{db.TokenKindDevice, db.TokenKindRollout} {
+			srv, _ := enrollmentTokenFixture(t, mode)
+			token := "new-token-of-kind-" + kind
+			if err := srv.db.CreateDeviceToken(&db.DeviceToken{Token: token, TokenHash: hashToken(token), Name: "one", Status: db.TokenStatusPending, Kind: kind, MaxUses: 1}); err != nil {
+				t.Fatal(err)
+			}
+			store := &tokenStore{Database: srv.db, createErr: errors.New("database is locked")}
+			srv.db = store
+			if rec := registerWithToken(t, srv, "AGAIN001", token); rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Retry-After") == "" {
+				t.Errorf("%s, %s token: %d %s, want 503 with Retry-After", mode, kind, rec.Code, rec.Body)
+			}
+			store.createErr = nil
+			if rec := registerWithToken(t, srv, "AGAIN001", token); rec.Code != http.StatusOK {
+				t.Errorf("%s, %s token, next try: %d %s, want 200", mode, kind, rec.Code, rec.Body)
+			}
+			if tok, err := srv.db.GetDeviceTokenByHash(hashToken(token)); err != nil || tok.UseCount != 1 {
+				t.Errorf("%s, %s token: %+v (%v), want one use", mode, kind, tok, err)
 			}
 		}
 	}

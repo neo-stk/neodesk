@@ -878,11 +878,18 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		// so it lands in the token's folder and organization. Any other
 		// token changes nothing here: open mode takes the device anyway.
 		if token := strings.TrimSpace(req.Token); token != "" {
-			if ok, deviceToken, _ := s.admitByEnrollmentToken(&req, token, clientIP, "open"); ok {
+			ok, deviceToken, refusal := s.admitByEnrollmentToken(&req, token, clientIP, "open")
+			if ok {
 				resp := s.buildEnrollmentResponse("approved", req.DeviceID, "standard", "")
 				resp.DeviceToken = deviceToken
 				w.Header().Set("Content-Type", "application/json")
 				json.NewEncoder(w).Encode(resp)
+				return
+			}
+			// Admitted without its token now, the device would stay out of
+			// the token's folder and organization
+			if refusal == enrollmentUncheckedCode {
+				s.refuseEnrollmentToken(w, &req, refusal, clientIP, "open")
 				return
 			}
 		}
@@ -1098,11 +1105,13 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 			return false, "", ""
 		}
 	}
-	_ = s.db.IncrementTokenUse(tok.TokenHash)
 	if err := s.createPeerFromEnrollment(req, clientIP, true); err != nil {
 		log.Printf("[API] Failed to enroll %s by token: %v", req.DeviceID, err)
-		return false, "", ""
+		return false, "", notCreatedCode(err)
 	}
+	// Counted once the device is there: a token for one use still works for
+	// its device after a failed try
+	_ = s.db.IncrementTokenUse(tok.TokenHash)
 	s.placeEnrolledDevice(tok, req.DeviceID, req.Group)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
@@ -1118,6 +1127,16 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 		})
 	}
 	return true, deviceToken, ""
+}
+
+// notCreatedCode is the error code of a registration whose device could not
+// be created: none for a removed device, which stays out, else
+// enrollmentUncheckedCode, so the computer keeps its token and asks again.
+func notCreatedCode(err error) string {
+	if errors.Is(err, db.ErrPeerIDSoftDeleted) {
+		return ""
+	}
+	return enrollmentUncheckedCode
 }
 
 // bindDeviceToken binds a new token to the device and reports whether the

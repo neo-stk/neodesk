@@ -280,11 +280,6 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !tok.IsRollout() {
-		if err := s.db.IncrementTokenUse(tok.TokenHash); err != nil {
-			log.Printf("[API] deploy: count the use of token %d: %v", tok.ID, err)
-		}
-	}
 
 	deviceType := strings.TrimSpace(pending.DeviceType)
 	if deviceType == "" {
@@ -307,6 +302,13 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[API] deploy: create peer %s: %v", id, err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})
 		return
+	}
+	// Counted once the device is there: a token for one use still works for
+	// its device after a failed try
+	if !tok.IsRollout() {
+		if err := s.db.IncrementTokenUse(tok.TokenHash); err != nil {
+			log.Printf("[API] deploy: count the use of token %d: %v", tok.ID, err)
+		}
 	}
 	s.placeEnrolledDevice(tok, id, "")
 	s.db.SetConfig("device_sync_mode_"+id, "standard")

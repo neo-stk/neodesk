@@ -96,7 +96,7 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 		if err := s.db.ReleaseRolloutJoin(tok.ID); err != nil {
 			log.Printf("[API] Give back the place of rollout token %d: %v", tok.ID, err)
 		}
-		return false, "", ""
+		return false, "", notCreatedCode(err)
 	}
 	s.placeEnrolledDevice(tok, req.DeviceID, req.Group)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
@@ -122,7 +122,7 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 // own error code. A token that couldn't be checked is no refusal: 503.
 func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentRequest, refusal, clientIP, mode string) {
 	if refusal == enrollmentUncheckedCode {
-		enrollmentUnchecked(w, req.DeviceID, errors.New("its token could not be read or bound"))
+		enrollmentUnchecked(w, req.DeviceID, errors.New("its token could not be read or bound, or the device not be stored"))
 		return
 	}
 	status := http.StatusForbidden
