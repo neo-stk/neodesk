@@ -2,7 +2,8 @@
 //
 //	POST /api/oidc/auth       — start OAuth; returns {code, url}
 //	GET  /api/oidc/auth-query — poll until access_token is ready
-//	GET  /api/oidc/callback   — alias of /api/auth/oidc/callback (same Redirect URL)
+//	GET  /api/oidc/callback   — alias of /api/auth/oidc/callback (same Redirect URL);
+//	                            asks the person before the token is ready (client_oidc_confirm.go)
 package api
 
 import (
@@ -65,6 +66,7 @@ func (s *Server) handleClientOIDCAuth(w http.ResponseWriter, r *http.Request) {
 		Name: body.DeviceInfo.Name,
 		OS:   body.DeviceInfo.OS,
 		Type: body.DeviceInfo.Type,
+		IP:   s.remoteIP(r),
 	})
 	if err != nil {
 		log.Printf("[OIDC] client auth URL failed: %v", err)
@@ -313,7 +315,8 @@ func clientOIDCErrorMessage(code string) string {
 	}
 }
 
-// finishClientOIDCCallback completes the desktop-client branch after code exchange.
+// finishClientOIDCCallback ends the desktop-client branch after code
+// exchange with the question whether the app may be signed in.
 func (s *Server) finishClientOIDCCallback(w http.ResponseWriter, r *http.Request, result *auth.OIDCResult, cfg *auth.OIDCConfig) {
 	user, errCode := s.ensureOIDCUser(result, cfg)
 	if errCode != "" {
@@ -322,18 +325,5 @@ func (s *Server) finishClientOIDCCallback(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if !s.oidcProvider.CompleteClientPending(result.State, user.ID, user.Username, user.Role) {
-		log.Printf("[OIDC] client pending missing for state after auth (user=%s)", user.Username)
-		s.writeClientOIDCResultPage(w, false, "Login session expired. Please try again from the RustDesk client.")
-		return
-	}
-
-	if s.auditLog != nil {
-		s.auditLog.Log(audit.ActionAuthLogin, s.signInIP(r), user.Username, map[string]string{
-			"method": "oidc_client_callback",
-		})
-	}
-	_ = s.db.UpdateUserLogin(user.ID)
-
-	s.writeClientOIDCResultPage(w, true, "You can close this window and return to RustDesk.")
+	s.askClientSignIn(w, r, result.State, user)
 }

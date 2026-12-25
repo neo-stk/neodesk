@@ -269,10 +269,17 @@ func (s *Server) handleOIDCAuthorize(w http.ResponseWriter, r *http.Request) {
 // handleOIDCCallback handles the IdP callback with the authorization code.
 // GET /api/auth/oidc/callback and GET /api/oidc/callback
 // Public endpoint — exchanges code for tokens, creates/updates user.
-// Panel flow issues a one-time panel auth code; client flow completes pending poll.
+// Panel flow issues a one-time panel auth code; client flow asks the person
+// first (client_oidc_confirm.go).
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if s.oidcProvider == nil || !s.oidcProvider.IsEnabled() {
 		http.Error(w, "OIDC is not enabled", http.StatusBadRequest)
+		return
+	}
+
+	// The answer of the page a desktop client's sign-in ends with
+	if r.URL.Query().Has(clientConfirmParam) {
+		s.answerClientSignIn(w, r)
 		return
 	}
 

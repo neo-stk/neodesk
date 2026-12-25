@@ -114,6 +114,7 @@ type ClientOIDCPending struct {
 	DeviceName string
 	DeviceOS   string
 	DeviceType string
+	IP         string // the address the app asked from
 	UserID     int64
 	Username   string
 	Role       string
@@ -546,6 +547,7 @@ type ClientDeviceInfo struct {
 	Name string
 	OS   string
 	Type string
+	IP   string // the address the client asked from
 }
 
 // BuildClientAuthURL starts OIDC for the stock RustDesk desktop client.
@@ -577,6 +579,7 @@ func (p *OIDCProvider) BuildClientAuthURL(clientID, clientUUID string, device Cl
 		DeviceName: device.Name,
 		DeviceOS:   device.OS,
 		DeviceType: device.Type,
+		IP:         device.IP,
 		CreatedAt:  now,
 	}, oidcClientLifetime); err != nil {
 		p.clientCap.Remove(code)
