@@ -170,7 +170,10 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 			s.saveDeviceSnapshot(deviceID, snapshot)
 		}
 	}
-	s.noteResponseReport(deviceID, body.ResponseReport)
+	accepted := s.noteResponseReport(deviceID, body.ResponseReport)
+	if err := s.noteServiceState(deviceID, serviceKey, accepted); err != nil {
+		log.Printf("[response] report of the service of %s: %v", deviceID, err)
+	}
 	if body.AppMissing != nil {
 		s.reportAppMissing(deviceID, *body.AppMissing)
 	}
@@ -179,19 +182,14 @@ func (s *Server) answerRootChannel(w http.ResponseWriter, deviceID, clientIP str
 	}
 
 	// What is made for the device's own key goes to its approved service
-	var signer []byte
-	if peer, err := s.db.GetPeer(deviceID); err == nil && peer != nil {
-		signer = peer.PK
-	}
-	lasting, err := s.responseStateWire(deviceID, signer)
+	signer, _ := base64.StdEncoding.DecodeString(s.deviceKeyOf(deviceID))
+	lasting, err := s.serviceResponseState(deviceID, signer)
 	if err != nil {
 		log.Printf("[response] state of %s: %v", deviceID, err)
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "response_state_unavailable"})
 		return
 	}
-	if lasting != nil {
-		answer["response_state"] = lasting
-	}
+	answer["response_state"] = lasting
 	commands := s.telemetryCommandsForDevice(deviceID, rootCommand)
 	commands = s.responseCommands(deviceID, s.wazuhEnrolments(deviceID, commands, signer), signer)
 	if len(commands) > 0 {

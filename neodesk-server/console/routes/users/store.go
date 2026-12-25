@@ -467,33 +467,3 @@ func assignStrategy(ctx context.Context, db *store.DB, id int64, strategyGUID st
 	}
 	return strategyGUID, nil
 }
-
-// assignmentKey returns the guid an account is assigned strategies by,
-// found by its guid, its username or its id as text, and gives the account
-// a random guid when it has none (resolveUserAssignmentKey).
-func assignmentKey(ctx context.Context, db *store.DB, ref string) (string, error) {
-	if ref == "" {
-		return "", errors.New("empty user reference")
-	}
-	var id int64
-	var guid string
-	err := db.QueryRow(ctx, `SELECT id, COALESCE(guid, '') AS guid FROM users
-		WHERE guid = ? OR username = ? OR CAST(id AS TEXT) = ?
-		LIMIT 1`, ref, ref, ref).Scan(&id, &guid)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", errUserNotFound
-	}
-	if err != nil {
-		return "", fmt.Errorf("load user %q: %w", ref, err)
-	}
-	if guid != "" {
-		return guid, nil
-	}
-	if guid, err = newGUID(); err != nil {
-		return "", err
-	}
-	if _, err := db.Exec(ctx, `UPDATE users SET guid = ? WHERE id = ?`, guid, id); err != nil {
-		return "", fmt.Errorf("store guid of user %d: %w", id, err)
-	}
-	return guid, nil
-}

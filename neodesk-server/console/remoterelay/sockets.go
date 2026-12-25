@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -135,7 +136,8 @@ func (s *Service) serveAgent(u *ws.Upgrade) {
 // After the handshake, a sixth viewer of a device is closed with 1008
 // "Max viewers reached", and the others are checked again every
 // SessionCheck (watchViewer). A viewer whose account may not use remote
-// control (canControl) watches: its input never reaches the agent.
+// control (canControl, read again with each check) watches: its input
+// never reaches the agent.
 func (s *Service) serveViewer(u *ws.Upgrade) {
 	if !u.CheckOrigin("remote-viewer " + u.Path) {
 		return
@@ -173,7 +175,8 @@ func (s *Service) serveViewer(u *ws.Upgrade) {
 	if s.refuseBlocked(u, deviceID) {
 		return
 	}
-	control := s.canControl(u.R.Context(), sn.UserID(), deviceID)
+	var control atomic.Bool
+	control.Store(s.canControl(u.R.Context(), sn.UserID(), deviceID))
 	conn, ok := u.Accept(ws.AcceptOptions{MaxPayload: MaxViewerMessage})
 	if !ok {
 		return
@@ -196,7 +199,7 @@ func (s *Service) serveViewer(u *ws.Upgrade) {
 	}
 	s.mu.Unlock()
 	conn.KeepAlive(s.opts.PingInterval)
-	stopWatch := s.watchViewer(u, conn, sn.UserID(), deviceID)
+	stopWatch := s.watchViewer(u, conn, sn.UserID(), deviceID, &control)
 	defer stopWatch()
 
 read:
@@ -218,7 +221,7 @@ read:
 			s.pauseViewerLocked(sess, deviceID, conn)
 			s.mu.Unlock()
 		case forward, tooDeep:
-			if !control {
+			if !control.Load() {
 				continue
 			}
 			s.mu.Lock()
@@ -258,9 +261,10 @@ read:
 // socket is open, and closes the socket with 1008 "Session ended" once
 // the session has ended or belongs to another account, its role no longer
 // has device.connect, or the device is gone or outside the account's
-// scope. A failed lookup counts as no, as at the upgrade. The returned
-// function stops the watch and waits for it.
-func (s *Service) watchViewer(u *ws.Upgrade, conn *ws.Conn, userID int64, deviceID string) (stop func()) {
+// scope. It keeps control as the account's client features are now. A
+// failed lookup counts as no, as at the upgrade. The returned function
+// stops the watch and waits for it.
+func (s *Service) watchViewer(u *ws.Upgrade, conn *ws.Conn, userID int64, deviceID string, control *atomic.Bool) (stop func()) {
 	done, stopped := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -277,6 +281,9 @@ func (s *Service) watchViewer(u *ws.Upgrade, conn *ws.Conn, userID int64, device
 					conn.Close(1008, "Session ended")
 					return
 				}
+				ctx, cancel := context.WithTimeout(conn.Context(), 5*time.Second)
+				control.Store(s.canControl(ctx, userID, deviceID))
+				cancel()
 			}
 		}
 	}()

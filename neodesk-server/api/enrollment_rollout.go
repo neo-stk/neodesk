@@ -11,6 +11,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -31,6 +32,11 @@ const (
 // of another computer that waits in Join requests (anotherComputerWaits):
 // deploy's ID_TAKEN in the style of the registration's codes.
 const enrollmentIDTaken = "id_taken"
+
+// enrollmentUncheckedCode is the error code of a registration while the
+// database fails: the device or its token may be good, so the computer asks
+// again.
+const enrollmentUncheckedCode = "database_busy"
 
 // rolloutRefusalMessages are the messages of those refusals. The NeoDesk
 // app shows the message of a refused registration in its status line.
@@ -68,13 +74,20 @@ func (s *Server) rolloutRefusal(tokenHash string) string {
 // device token. A join that fails after the claim gives the place back.
 // The result is that of admitByEnrollmentToken.
 func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken, clientIP, mode string) (bool, string, string) {
-	if s.anotherComputerWaits(req, tok) {
+	if waits, err := s.anotherComputerWaits(req, tok); err != nil {
+		return false, "", enrollmentUncheckedCode
+	} else if waits {
 		return false, "", enrollmentIDTaken
+	}
+	folder, err := s.enrollmentFolder(tok, req.Group)
+	if err != nil {
+		log.Printf("[API] Folder %q for %s: %v", req.Group, req.DeviceID, err)
+		return false, "", enrollmentUncheckedCode
 	}
 	claimed, err := s.db.ClaimRolloutJoin(tok.ID)
 	if err != nil {
 		log.Printf("[API] Rollout token %d for %s: %v", tok.ID, req.DeviceID, err)
-		return false, "", ""
+		return false, "", enrollmentUncheckedCode
 	}
 	if !claimed {
 		refusal := s.rolloutRefusal(tok.TokenHash)
@@ -88,9 +101,9 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 		if err := s.db.ReleaseRolloutJoin(tok.ID); err != nil {
 			log.Printf("[API] Give back the place of rollout token %d: %v", tok.ID, err)
 		}
-		return false, "", ""
+		return false, "", notCreatedCode(err)
 	}
-	s.placeEnrolledDevice(tok, req.DeviceID, req.Group)
+	s.placeEnrolledDevice(tok, req.DeviceID, folder)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
 	if err != nil {
@@ -111,8 +124,12 @@ func (s *Server) admitByRolloutToken(req *EnrollmentRequest, tok *db.DeviceToken
 // 409 when another computer waits under its id (enrollmentIDTaken), as
 // deploy answers, else 403 for a rollout token that admits no more
 // computers; in the shape of a refused enrollment token with the refusal's
-// own error code.
+// own error code. A token that couldn't be checked is no refusal: 503.
 func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentRequest, refusal, clientIP, mode string) {
+	if refusal == enrollmentUncheckedCode {
+		enrollmentUnchecked(w, req.DeviceID, errors.New("its token could not be read or bound, or the device not be stored"))
+		return
+	}
 	status := http.StatusForbidden
 	if refusal == enrollmentIDTaken {
 		status = http.StatusConflict
@@ -143,10 +160,15 @@ func (s *Server) refuseEnrollmentToken(w http.ResponseWriter, req *EnrollmentReq
 // an installer, can't take the id of a computer an admin has yet to decide
 // on, and the request stays for the admin. The computer whose own request
 // waits gets in, and so does one whose request names no uuid or key.
-func (s *Server) anotherComputerWaits(req *EnrollmentRequest, tok *db.DeviceToken) bool {
-	if _, whose := s.waitingRequest(req); whose != queuedForAnotherComputer {
-		return false
+func (s *Server) anotherComputerWaits(req *EnrollmentRequest, tok *db.DeviceToken) (bool, error) {
+	_, whose, err := s.waitingRequest(req)
+	if err != nil {
+		log.Printf("[API] Registration of %s with token %d could not be checked: %v", req.DeviceID, tok.ID, err)
+		return false, err
+	}
+	if whose != queuedForAnotherComputer {
+		return false, nil
 	}
 	log.Printf("[API] Registration of %s with token %d refused: another computer waits in Join requests under this id", req.DeviceID, tok.ID)
-	return true
+	return true, nil
 }

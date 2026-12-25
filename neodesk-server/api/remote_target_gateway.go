@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -394,6 +396,10 @@ func resolveRemoteTargetHost(host string) (string, error) {
 		return "", fmt.Errorf("host resolution failed")
 	}
 	for _, ip := range ips {
+		// An address that carries an IPv4 address counts as that one
+		if addr, ok := netip.AddrFromSlice(ip); ok {
+			ip = net.IP(ssrfguard.EmbeddedIPv4(addr).AsSlice())
+		}
 		if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast() {
 			return "", fmt.Errorf("blocked address")
 		}

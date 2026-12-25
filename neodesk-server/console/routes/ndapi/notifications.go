@@ -63,20 +63,11 @@ func (h *handlers) bellHelp(r *http.Request) ([]*helpItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx := r.Context()
-	scope, err := h.d.DeviceGroups.LimitedScope(ctx, kit.User(r), func() []*goapi.Object {
-		return h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
-	})
-	if err != nil || scope.Unlimited() {
-		return help, err
+	scope, err := h.helpScope(r.Context(), kit.User(r))
+	if err != nil {
+		return nil, err
 	}
-	var seen []*helpItem
-	for _, item := range help {
-		if scope.Has(jsreq.String(item.obj.Get("device_id"))) {
-			seen = append(seen, item)
-		}
-	}
-	return seen, nil
+	return helpInScope(help, scope), nil
 }
 
 // registrationNotifications are the registrations waiting for approval,

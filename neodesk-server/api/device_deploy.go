@@ -266,23 +266,18 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else if tok.PeerID == "" {
-		if err := s.db.BindTokenToPeer(tok.TokenHash, deployTokenPeer(id)); err != nil {
+		// Of two deploys with one new token at once, only the one whose id
+		// the token now names goes on.
+		bound, err := s.bindDeviceToken(tok.TokenHash, deployTokenPeer(id))
+		if err != nil {
 			log.Printf("[API] deploy: bind token %d to %s: %v", tok.ID, id, err)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})
 			return
 		}
-		// Only a new token binds. Of two deploys with one new token at
-		// once, only the one whose id the token now names goes on.
-		bound, err := s.db.GetDeviceTokenByHash(tok.TokenHash)
-		if err != nil || bound == nil || bound.PeerID != deployTokenPeer(id) {
+		if !bound {
 			s.auditDeployRefusal(clientIP, id, "deploy_token_bound_elsewhere", tok)
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "This device token belongs to another device"})
 			return
-		}
-	}
-	if !tok.IsRollout() {
-		if err := s.db.IncrementTokenUse(tok.TokenHash); err != nil {
-			log.Printf("[API] deploy: count the use of token %d: %v", tok.ID, err)
 		}
 	}
 
@@ -308,7 +303,14 @@ func (s *Server) handleDeviceDeploy(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal server error"})
 		return
 	}
-	s.placeEnrolledDevice(tok, id, "")
+	// Counted once the device is there: a token for one use still works for
+	// its device after a failed try
+	if !tok.IsRollout() {
+		if err := s.db.IncrementTokenUse(tok.TokenHash); err != nil {
+			log.Printf("[API] deploy: count the use of token %d: %v", tok.ID, err)
+		}
+	}
+	s.placeEnrolledDevice(tok, id, tok.FolderID)
 	s.db.SetConfig("device_sync_mode_"+id, "standard")
 	s.db.DeleteConfig(pendingDevicePrefix + id)
 

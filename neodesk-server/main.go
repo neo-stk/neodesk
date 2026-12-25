@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -840,6 +841,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 				if err := database.EndPeerConnectionSessionByRelay(uuid); err != nil {
 					log.Printf("[warn] end connection session for relay %s: %v", uuid, err)
 				}
+				sigServer.ForgetRelayVia(uuid)
 			},
 		})
 		if err := relaySrv.Start(ctx); err != nil {
@@ -1326,7 +1328,8 @@ func cleanupAvailabilityHistory(database db.Database, leases cluster.Leases, job
 }
 
 // runConnectionSessionCleanup deletes old Metrics connection-session rows,
-// at the start and every hour.
+// ended sign-ins of the desktop apps and finished commands of devices, at
+// the start and every hour.
 func runConnectionSessionCleanup(database db.Database, leases cluster.Leases, jobs *metrics.JobMetrics) {
 	ticker := time.NewTicker(1 * time.Hour)
 	defer ticker.Stop()
@@ -1343,18 +1346,30 @@ func cleanupConnectionSessions(database db.Database, leases cluster.Leases, jobs
 	if !leases.Held(leaseConnectionSessionCleanup) {
 		return
 	}
-	n, err := database.CleanupOldPeerConnectionSessions(
-		time.Duration(db.DefaultConnectionSessionRetentionDays) * 24 * time.Hour,
-	)
-	jobs.Ran("connection_session_cleanup", err)
-	if err != nil {
-		log.Printf("WARN: connection session cleanup: %v", err)
-		return
+	const day = 24 * time.Hour
+	var failed error
+	for _, c := range []struct {
+		what   string
+		days   int
+		delete func() (int64, error)
+	}{
+		{"connection sessions", db.DefaultConnectionSessionRetentionDays, func() (int64, error) {
+			return database.CleanupOldPeerConnectionSessions(db.DefaultConnectionSessionRetentionDays * day)
+		}},
+		{"ended sign-ins of desktop apps", db.ClientSessionRetentionDays, database.CleanupExpiredClientSessions},
+		{"device commands", db.TelemetryCommandRetentionDays, func() (int64, error) {
+			return database.CleanupOldTelemetryCommands(db.TelemetryCommandRetentionDays * day)
+		}},
+	} {
+		n, err := c.delete()
+		if err != nil {
+			failed = errors.Join(failed, fmt.Errorf("%s: %w", c.what, err))
+			log.Printf("WARN: cleanup of old %s: %v", c.what, err)
+		} else if n > 0 {
+			log.Printf("Cleanup: removed %d %s older than %d days", n, c.what, c.days)
+		}
 	}
-	if n > 0 {
-		log.Printf("Connection session cleanup: removed %d rows older than %d days",
-			n, db.DefaultConnectionSessionRetentionDays)
-	}
+	jobs.Ran("connection_session_cleanup", failed)
 }
 
 func ensureScopedAPIKey(database db.Database, apiKey string) error {

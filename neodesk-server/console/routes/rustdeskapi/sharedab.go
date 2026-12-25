@@ -175,7 +175,8 @@ func (h *handlers) ownBookView(ctx context.Context, user *tokenUser) *addressboo
 // passwords only with device.connect for devices it sees, and without the
 // server's devices outside its scope.
 func (h *handlers) sharedEntries(ctx context.Context, user *tokenUser, book *addressbooks.Shared) []map[string]any {
-	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
+	// Removed ones too: an id that is missing here counts as typed
+	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{IncludeDeleted: true})
 	limit := h.deviceLimit(ctx, user, all)
 	mayConnect := false
 	if h.d.Access != nil && !user.isPro() {

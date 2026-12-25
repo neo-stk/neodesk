@@ -324,7 +324,8 @@ func (s *Server) handleCDAPSendCommand(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleCDAPListDevices returns all connected CDAP devices with their info.
+// handleCDAPListDevices returns the connected CDAP devices the caller may
+// see, with their info.
 // GET /api/cdap/devices
 func (s *Server) handleCDAPListDevices(w http.ResponseWriter, r *http.Request) {
 	if s.cdapGw == nil {
@@ -332,7 +333,12 @@ func (s *Server) handleCDAPListDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ids := s.cdapGw.ListConnectedDevices()
+	visible, err := s.visibleDeviceIDs(r)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	ids := onlyVisible(s.cdapGw.ListConnectedDevices(), visible)
 	devices := make([]any, 0, len(ids))
 	for _, id := range ids {
 		if info := s.cdapGw.GetDeviceInfo(id); info != nil {
@@ -366,7 +372,8 @@ func (s *Server) handleCDAPStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleCDAPAlerts returns all currently firing CDAP alerts.
+// handleCDAPAlerts returns the currently firing CDAP alerts of the devices
+// the caller may see.
 // GET /api/cdap/alerts?device_id=optional
 func (s *Server) handleCDAPAlerts(w http.ResponseWriter, r *http.Request) {
 	if s.cdapGw == nil {
@@ -375,9 +382,17 @@ func (s *Server) handleCDAPAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	deviceID := r.URL.Query().Get("device_id")
-	alerts := s.cdapGw.GetActiveAlerts(deviceID)
-	if alerts == nil {
-		alerts = make([]*cdap.AlertState, 0)
+	visible, err := s.visibleDeviceIDs(r)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	firing := s.cdapGw.GetActiveAlerts(deviceID)
+	alerts := make([]*cdap.AlertState, 0, len(firing))
+	for _, a := range firing {
+		if visible == nil || visible[a.DeviceID] {
+			alerts = append(alerts, a)
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{

@@ -109,6 +109,11 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
+	fence, err := alerts.ReadResponseFence(r.Context(), h.db)
+	if err != nil {
+		h.serverError(w, r, "Fence error", err)
+		return
+	}
 	where, args := "", []any{}
 	if v := q.Get("source"); v != "" {
 		where, args = where+" AND source = ?", append(args, v)
@@ -131,7 +136,7 @@ func (h *handlers) responseLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
-	out := responseAnswer{Success: true, Fence: h.fenceViewOf(r, alerts.ReadResponseFence(r.Context(), h.db)), Entries: []autoEntry{}}
+	out := responseAnswer{Success: true, Fence: h.fenceViewOf(r, fence), Entries: []autoEntry{}}
 	for rows.Next() {
 		var e autoEntry
 		var created, until string
@@ -198,7 +203,12 @@ func (h *handlers) setFence(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, invalid)
 		return
 	}
-	f := alerts.ReadResponseFence(r.Context(), h.db)
+	stored, err := alerts.ReadResponseFence(r.Context(), h.db)
+	if err != nil {
+		h.serverError(w, r, "Fence error", err)
+		return
+	}
+	f := stored
 	before := viewOf(f)
 	if body.AutoIsolate != nil {
 		f.AutoIsolate = *body.AutoIsolate
@@ -276,7 +286,7 @@ func (h *handlers) setFence(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.response_ban_confirm", kit.Vars("minutes", after.BanMinutes)))
 		return
 	}
-	if err := alerts.WriteResponseFence(r.Context(), h.db, f); err != nil {
+	if err := alerts.ChangeResponseFence(r.Context(), h.db, stored, f); err != nil {
 		h.serverError(w, r, "Fence error", err)
 		return
 	}

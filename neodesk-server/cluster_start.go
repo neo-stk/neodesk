@@ -236,6 +236,8 @@ func (rt *clusterRuntime) shareSettings(ctx context.Context, apiSrv *api.Server,
 	bus.Join(ctx, rt.cfg.Name, cluster.NewSettingsLink(rt.valkey))
 	apiSrv.SetSettingsBus(bus)
 	blocklist.OnChange(func() { events.SettingsChanged(bus, events.SettingsBlocklist, nil) })
+	blocklistChanged := make(chan struct{}, 1)
+	go reloadOnChange(ctx, "blocklist", blocklistChanged, time.Second, blocklist.Reload)
 	events.OnSettingsChanged(ctx, bus, func(what string, _ map[string]string) {
 		var err error
 		switch what {
@@ -246,7 +248,11 @@ func (rt *clusterRuntime) shareSettings(ctx context.Context, apiSrv *api.Server,
 		case events.SettingsOIDC:
 			apiSrv.InitOIDC()
 		case events.SettingsBlocklist:
-			err = blocklist.Reload()
+			select {
+			case blocklistChanged <- struct{}{}:
+			default:
+			}
+			return
 		default:
 			return
 		}
@@ -256,4 +262,34 @@ func (rt *clusterRuntime) shareSettings(ctx context.Context, apiSrv *api.Server,
 			log.Printf("[cluster] Read the %s settings again: another instance changed them", what)
 		}
 	})
+}
+
+// reloadOnChange reads settings another instance changed again, one read at
+// a time. A failed read is repeated after a pause that doubles up to a
+// minute, or at once when they change again.
+func reloadOnChange(ctx context.Context, what string, changed <-chan struct{}, pause time.Duration, reload func() error) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-changed:
+		}
+		for wait := pause; ; {
+			err := reload()
+			if err == nil {
+				log.Printf("[cluster] Read the %s settings again: another instance changed them", what)
+				break
+			}
+			log.Printf("[cluster] Reading the %s settings again failed, next try in %s: %v", what, wait, err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-changed:
+			case <-time.After(wait):
+			}
+			if wait *= 2; wait > time.Minute {
+				wait = time.Minute
+			}
+		}
+	}
 }

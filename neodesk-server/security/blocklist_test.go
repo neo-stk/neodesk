@@ -95,6 +95,11 @@ func TestBlocklistLoadFromFile(t *testing.T) {
 192.168.1.1,brute force
 10.0.0.0/8,internal
 id:BADDEV,malware
+id: 123456789 , with a space
+ID : 222222222
+333333333
+id:
+2001:DB8::7
 
 # Comment line
 172.16.0.1
@@ -108,8 +113,8 @@ id:BADDEV,malware
 		t.Fatal(err)
 	}
 
-	if bl.Count() != 4 {
-		t.Fatalf("expected 4 entries, got %d", bl.Count())
+	if bl.Count() != 7 {
+		t.Fatalf("expected 7 entries, got %d: %+v", bl.Count(), bl.List())
 	}
 
 	if !bl.IsIPBlocked("192.168.1.1") {
@@ -121,8 +126,17 @@ id:BADDEV,malware
 	if !bl.IsIDBlocked("BADDEV") {
 		t.Error("BADDEV should be blocked")
 	}
+	if !bl.IsIDBlocked("123456789") {
+		t.Error("the ID after a space should be blocked")
+	}
+	if !bl.IsIDBlocked("222222222") {
+		t.Error("the ID after ID in capitals should be blocked")
+	}
 	if !bl.IsIPBlocked("172.16.0.1") {
 		t.Error("172.16.0.1 should be blocked")
+	}
+	if !bl.IsIPBlocked("2001:db8::7") {
+		t.Error("2001:db8::7 should be blocked")
 	}
 }
 

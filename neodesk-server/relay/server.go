@@ -13,7 +13,6 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -538,25 +537,7 @@ func (s *Server) Stop() {
 func (s *Server) serveTCP() {
 	defer s.wg.Done()
 
-	for {
-		conn, err := s.tcpLn.Accept()
-		if err != nil {
-			select {
-			case <-s.ctx.Done():
-				return
-			default:
-				// Filter noisy but harmless accept errors (scanners, TLS probes, resets)
-				if errors.Is(err, io.EOF) ||
-					strings.Contains(err.Error(), "connection reset") ||
-					strings.Contains(err.Error(), "use of closed") {
-					continue
-				}
-				log.Printf("[relay] TCP accept error: %v", err)
-				continue
-			}
-		}
-		go s.handleConn(conn)
-	}
+	config.ServeConns(s.ctx, s.tcpLn, "[relay] TCP", func(conn net.Conn) { go s.handleConn(conn) })
 }
 
 // ServeConn handles a relay connection that arrived on a foreign listener
@@ -715,29 +696,43 @@ func (s *Server) pairIncomingConn(pc *pendingConn, uuid string) {
 	}
 }
 
+// takeSessionPlaces counts a session against the session limit of the
+// addresses of its sides; release gives the places back. False when one of
+// them is at its limit: then none is taken.
+func (s *Server) takeSessionPlaces(uuid string, addrs ...string) (release func(), ok bool) {
+	if s.sessionLimiter == nil {
+		return func() {}, true
+	}
+	var taken []string
+	release = func() {
+		for _, ip := range taken {
+			s.sessionLimiter.Release(ip)
+		}
+	}
+	for _, addr := range addrs {
+		ip, _, err := net.SplitHostPort(addr)
+		if err != nil {
+			ip = addr
+		}
+		if !s.sessionLimiter.Acquire(ip) {
+			log.Printf("[relay] Active session limit exceeded for %s (UUID %s)", ip, relayUUIDLogID(uuid))
+			release()
+			return nil, false
+		}
+		taken = append(taken, ip)
+	}
+	return release, true
+}
+
 // startRelay runs the bidirectional byte copy between two paired connections.
 func (s *Server) startRelay(conn1, conn2 net.Conn, uuid string) {
-	if s.sessionLimiter != nil {
-		ips := make([]string, 0, 2)
-		for _, c := range []net.Conn{conn1, conn2} {
-			ip, _, err := net.SplitHostPort(c.RemoteAddr().String())
-			if err != nil {
-				ip = c.RemoteAddr().String()
-			}
-			if !s.sessionLimiter.Acquire(ip) {
-				log.Printf("[relay] Active session limit exceeded for %s (UUID %s)", ip, relayUUIDLogID(uuid))
-				conn1.Close()
-				conn2.Close()
-				return
-			}
-			ips = append(ips, ip)
-		}
-		defer func() {
-			for _, ip := range ips {
-				s.sessionLimiter.Release(ip)
-			}
-		}()
+	release, ok := s.takeSessionPlaces(uuid, conn1.RemoteAddr().String(), conn2.RemoteAddr().String())
+	if !ok {
+		conn1.Close()
+		conn2.Close()
+		return
 	}
+	defer release()
 
 	s.ActiveSessions.Add(1)
 	s.TotalRelayed.Add(1)

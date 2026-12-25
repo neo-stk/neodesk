@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
@@ -478,6 +479,16 @@ func TestTheServersSecretsNeedAFullReadWriteToken(t *testing.T) {
 	}
 	if res := w.bearer(server).get("/api/settings/backup/schedule"); res.status != 200 {
 		t.Errorf("full server admin token, settings: %d %s", res.status, res.body)
+	}
+	// Other spellings of the letters are other addresses
+	for _, path := range []string{"/api/\u017fettings/backup", "/api/\u017ferver-management/file\u017f", "/api/\u017fettings/advanced/files"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+fullRead)
+		rec := httptest.NewRecorder()
+		w.s.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("full read-only token GET %s: %d, want 404", path, rec.Code)
+		}
 	}
 	audit := strings.Join(w.auditRows(), "\n")
 	if !strings.Contains(audit, "api_token_refused|") || !strings.Contains(audit, "the server's secrets") {

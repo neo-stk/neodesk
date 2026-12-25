@@ -583,14 +583,19 @@ func (s *Server) handlePairingRedeem(w http.ResponseWriter, r *http.Request) {
 // It calls the same helpers as handleDeviceRegister so the pairing response can carry the
 // connection bundle in one round trip instead of duplicating admission logic.
 func (s *Server) enrollPairedDevice(r *http.Request, req *EnrollmentRequest) EnrollmentResponse {
-	if banned, _ := s.db.IsPeerBanned(req.DeviceID); banned {
-		return EnrollmentResponse{Status: "rejected", DeviceID: req.DeviceID, Message: "Device is banned"}
+	unchecked := func(err error) EnrollmentResponse {
+		log.Printf("[API] Pairing of %s could not be checked: %v", req.DeviceID, err)
+		return EnrollmentResponse{
+			Status: "rejected", DeviceID: req.DeviceID, Error: enrollmentUncheckedCode,
+			Message: "The server could not check this device right now",
+		}
 	}
-	if removed, _ := s.db.IsPeerSoftDeleted(req.DeviceID); removed {
-		return EnrollmentResponse{Status: "rejected", DeviceID: req.DeviceID, Message: "Device has been removed"}
+	refusal, err := s.keptOut(req.DeviceID)
+	if err != nil {
+		return unchecked(err)
 	}
-	if rejected, _ := s.db.GetConfig(rejectedDevicePrefix + req.DeviceID); rejected != "" {
-		return EnrollmentResponse{Status: "rejected", DeviceID: req.DeviceID, Message: "Device enrollment was rejected"}
+	if refusal != "" {
+		return EnrollmentResponse{Status: "rejected", DeviceID: req.DeviceID, Message: refusal}
 	}
 
 	mode := s.cfg.EnrollmentMode
@@ -598,7 +603,11 @@ func (s *Server) enrollPairedDevice(r *http.Request, req *EnrollmentRequest) Enr
 		mode = "open"
 	}
 
-	if existing, _ := s.db.GetPeer(req.DeviceID); existing != nil {
+	existing, err := s.db.GetPeer(req.DeviceID)
+	if err != nil {
+		return unchecked(err)
+	}
+	if existing != nil {
 		if req.UUID != "" && existing.UUID != "" && !sameDeviceUUID(existing.UUID, req.UUID) {
 			return EnrollmentResponse{
 				Status: "rejected", DeviceID: req.DeviceID, Error: "identity_conflict",
@@ -608,7 +617,11 @@ func (s *Server) enrollPairedDevice(r *http.Request, req *EnrollmentRequest) Enr
 		// Never rotate the bound key through an unauthenticated pairing request.
 		if req.PublicKey != "" {
 			if incoming, err := canonicalizeDevicePublicKey(req.PublicKey); err == nil {
-				if bound, err := s.loadNdMgmtPublicKey(req.DeviceID); err == nil {
+				bound, err := s.loadNdMgmtPublicKey(req.DeviceID)
+				if errors.Is(err, errDeviceKeyUnread) {
+					return unchecked(err)
+				}
+				if err == nil {
 					if base64.StdEncoding.EncodeToString(bound) != incoming {
 						return EnrollmentResponse{
 							Status: "rejected", DeviceID: req.DeviceID,
@@ -646,6 +659,8 @@ func (s *Server) enrollPairedDevice(r *http.Request, req *EnrollmentRequest) Enr
 				Status: "rejected", DeviceID: req.DeviceID, Error: errWaitingFull.Error(),
 				Message: "Too many computers wait for approval on this server",
 			}
+		} else if errors.Is(err, errWaitingUnread) {
+			return unchecked(err)
 		} else if err != nil {
 			return EnrollmentResponse{
 				Status: "rejected", DeviceID: req.DeviceID, Error: "identity_conflict",

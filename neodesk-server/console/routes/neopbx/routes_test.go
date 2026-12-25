@@ -222,6 +222,9 @@ func TestTheSettingsNeedServerConfigAndNeverShowTheToken(t *testing.T) {
 	if a := admin.Do("PUT", base, `{"url":"https://pbx.other.example"}`); a.Status != http.StatusBadRequest {
 		t.Errorf("a new host keeps the token: %d %s", a.Status, a.Body)
 	}
+	if a := admin.Do("PUT", base, `{"url":"`+strings.Replace(f.URL, "http://", "https://", 1)+`","token":"********"}`); a.Status != http.StatusBadRequest {
+		t.Errorf("another scheme keeps the token: %d %s", a.Status, a.Body)
+	}
 	if a := admin.Do("PUT", base, `{"enabled":false,"url":"https://pbx.other.example"}`); a.Status != 200 || !strings.Contains(a.Body, `"token_set":false`) {
 		t.Errorf("a new host: %d %s", a.Status, a.Body)
 	}

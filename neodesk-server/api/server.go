@@ -117,6 +117,11 @@ type Server struct {
 	// deviceChat is the console's handler of a computer's support chat
 	// (device_chat.go, L526)
 	deviceChat deviceChatHandler
+	// chatMembers reads who is in a conversation of the console's chat
+	chatMembers atomic.Pointer[ChatMembers]
+	// deviceTOTPMu keeps the changes of the devices' own two-factor codes
+	// apart (device_totp_handlers.go)
+	deviceTOTPMu sync.Mutex
 	// outside decides what callers outside this machine get on the API
 	// port (outside.go)
 	outside   outsideAPI
@@ -617,16 +622,17 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("PUT /api/peers/{id}/tags", s.requirePermission(auth.PermDeviceEdit, s.scopedDevice(s.handleSetPeerTags)))
 	mux.HandleFunc("GET /api/tags/{tag}/peers", s.requirePermission(auth.PermDeviceView, s.handlePeersByTag))
 
-	// Chat (Support chat or Team chat, A242)
+	// Chat (Support chat or Team chat, A242; chatOpen asks the one the
+	// conversation needs)
 	mux.HandleFunc("GET /api/chat/history/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatHistory))
 	mux.HandleFunc("POST /api/chat/messages", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatSendMessage))
 	mux.HandleFunc("POST /api/chat/read", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatMarkRead))
 	mux.HandleFunc("GET /api/chat/unread/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatUnread))
 	mux.HandleFunc("GET /api/chat/contacts/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatContacts))
-	mux.HandleFunc("POST /api/chat/groups", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatCreateGroup))
-	mux.HandleFunc("GET /api/chat/groups/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatListGroups))
-	mux.HandleFunc("PUT /api/chat/groups/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatUpdateGroup))
-	mux.HandleFunc("DELETE /api/chat/groups/", s.requireAnyPermission([]string{auth.PermChatSupport, auth.PermChatTeam}, s.handleChatDeleteGroup))
+	mux.HandleFunc("POST /api/chat/groups", s.requirePermission(auth.PermChatTeam, s.handleChatCreateGroup))
+	mux.HandleFunc("GET /api/chat/groups/", s.requirePermission(auth.PermChatTeam, s.handleChatListGroups))
+	mux.HandleFunc("PUT /api/chat/groups/", s.requirePermission(auth.PermChatTeam, s.handleChatUpdateGroup))
+	mux.HandleFunc("DELETE /api/chat/groups/", s.requirePermission(auth.PermChatTeam, s.handleChatDeleteGroup))
 
 	// Organizations — org membership enforced on org-specific routes; the
 	// reads ask what the console's routes for the same data ask (user.view,
@@ -2457,7 +2463,9 @@ func (s *Server) handleAddBlocklist(w http.ResponseWriter, r *http.Request) {
 		Type   string `json:"type"` // "ip", "id", or "cidr"
 		Reason string `json:"reason"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Value == "" {
+	err := json.NewDecoder(r.Body).Decode(&body)
+	body.Value = strings.TrimSpace(body.Value)
+	if err != nil || body.Value == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "value is required"})
 		return
 	}

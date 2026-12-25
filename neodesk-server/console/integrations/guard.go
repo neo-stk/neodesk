@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ssrfguard"
 )
 
 // BlockedError is the refusal of an outgoing address. Its message can be
@@ -64,25 +66,7 @@ var DefaultGuard = &Guard{}
 
 // BlockedAddr reports whether a connection to addr must be refused.
 func (g *Guard) BlockedAddr(addr netip.Addr) bool {
-	addr = addr.WithZone("")
-	if addr.Is4In6() {
-		addr = addr.Unmap()
-	}
-	if addr.Is6() {
-		b := addr.As16()
-		// IPv4-compatible (::a.b.c.d), NAT64 (64:ff9b::/96) and IPv4-
-		// translated (::ffff:0:a.b.c.d) addresses carry an IPv4 address in
-		// their last 32 bits
-		v4tail := netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]})
-		compatible := isZero(b[:12]) && !isZero(b[12:])
-		nat64 := netip.MustParsePrefix("64:ff9b::/96").Contains(addr)
-		translated := netip.MustParsePrefix("::ffff:0:0:0/96").Contains(addr)
-		if compatible || nat64 || translated {
-			addr = v4tail
-		} else if netip.MustParsePrefix("2002::/16").Contains(addr) {
-			addr = netip.AddrFrom4([4]byte{b[2], b[3], b[4], b[5]})
-		}
-	}
+	addr = ssrfguard.EmbeddedIPv4(addr.WithZone(""))
 	if !addr.IsValid() || addr.IsUnspecified() || addr.IsMulticast() ||
 		addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() || addr.IsInterfaceLocalMulticast() {
 		return true
@@ -102,15 +86,6 @@ func (g *Guard) BlockedAddr(addr netip.Addr) bool {
 		}
 	}
 	return false
-}
-
-func isZero(b []byte) bool {
-	for _, c := range b {
-		if c != 0 {
-			return false
-		}
-	}
-	return true
 }
 
 func refused(host string) *BlockedError {

@@ -21653,7 +21653,7 @@
    "patch": {
     "operationId": "mailIntakeUpdate",
     "summary": "Change a mailbox",
-    "description": "Give the fields to change; a password sent as ******** stays as it is. Another host, user name or folder is read from its end again, like a new mailbox. Writes mail_intake_changed, mail_intake_enabled or mail_intake_disabled to the audit log when something changed.",
+    "description": "Give the fields to change; a password left out or sent as ******** stays as it is, but only while the host, port and user name stay and the certificate check is not turned off; else the password must be given. Another host, user name or folder is read from its end again, like a new mailbox. Writes mail_intake_changed, mail_intake_enabled or mail_intake_disabled to the audit log when something changed.",
     "tags": [
      "mail-intake"
     ],
@@ -22792,7 +22792,7 @@
    "patch": {
     "operationId": "integrationsUpdate",
     "summary": "Change a webhook or channel",
-    "description": "Give the fields to change; kind stays. A secret, header value or credential sent as ******** keeps the stored value. Switching it off cancels the deliveries still waiting; switching it on again clears its run of failures. Writes integration_changed, integration_enabled or integration_disabled to the audit log when something changed.",
+    "description": "Give the fields to change; kind stays. A secret, header value or credential left out or sent as ******** keeps the stored value. When the address or a channel's server changes to another scheme, host or port, header values and credentials must be given again. Switching it off cancels the deliveries still waiting; switching it on again clears its run of failures. Writes integration_changed, integration_enabled or integration_disabled to the audit log when something changed.",
     "tags": [
      "integrations"
     ],
@@ -28109,7 +28109,7 @@
    "put": {
     "operationId": "neopbxLinkSet",
     "summary": "Change the link to a NeoPBX phone system",
-    "description": "Members left out keep their value. The token is write-only: ******** keeps the stored one and \"\" removes it; an address on another host removes it too. The link can be on only with an address and a token.",
+    "description": "Members left out keep their value. The token is write-only: ******** keeps the stored one and \"\" removes it; an address with another scheme, host or port removes it too. The link can be on only with an address and a token.",
     "tags": [
      "neopbx"
     ],
@@ -48748,7 +48748,7 @@
       "$ref": "#/components/responses/ConsoleNotFound"
      },
      "409": {
-      "description": "The token is revoked, is a rollout token, or is tied to another device",
+      "description": "The token is revoked or expired, is a rollout token, or is tied to another device",
       "content": {
        "application/json": {
         "schema": {
@@ -84380,7 +84380,7 @@
    "get": {
     "operationId": "serverGetCdapAlerts",
     "summary": "List the CDAP alerts that are firing",
-    "description": "The list is not narrowed to the devices the caller sees.",
+    "description": "Lists the firing alerts of the devices the caller sees.",
     "tags": [
      "server cdap"
     ],
@@ -84788,7 +84788,7 @@
    "get": {
     "operationId": "serverGetCdapDevices",
     "summary": "List the connected CDAP devices",
-    "description": "Lists every connected device; the list is not narrowed to the devices the caller sees.",
+    "description": "Lists the connected devices the caller sees.",
     "tags": [
      "server cdap"
     ],
@@ -85866,7 +85866,7 @@
    "get": {
     "operationId": "serverGetChatContacts",
     "summary": "List whom a device can chat with",
-    "description": "Gives the devices it shares a chat group with and every account that has chat.support or chat.team, with the messages from each it has not read. With panel after the slash it gives every device; the console narrows that list to the account's device scope. The route itself does not check the scope.",
+    "description": "Gives the devices it shares a chat group with and every account that has chat.support or chat.team, with the messages from each it has not read. With panel after the slash it gives all devices in place of those of its groups. The list holds only the devices the caller sees, and none for a caller without chat.support.",
     "tags": [
      "server chat"
     ],
@@ -85943,7 +85943,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the device is outside the caller's scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "chat.support or chat.team",
@@ -85960,7 +85967,7 @@
       "name": "rest",
       "in": "path",
       "required": true,
-      "description": "The device ID, or panel for every device; the route takes the rest of the path",
+      "description": "The device ID, or panel for all devices the caller sees; the route takes the rest of the path",
       "schema": {
        "type": "string"
       }
@@ -85991,7 +85998,7 @@
    "post": {
     "operationId": "serverPostChatGroups",
     "summary": "Make a chat group",
-    "description": "A caller other than the console itself is recorded as the creator. Only the creator or a super admin may change or delete the group.",
+    "description": "The members are people and devices the caller sees. A caller other than the console itself is recorded as the creator. Only the creator or a super admin may change or delete the group.",
     "tags": [
      "server chat"
     ],
@@ -86051,10 +86058,17 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or a member is a device outside the caller's scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
-    "x-permission": "chat.support or chat.team",
+    "x-permission": "chat.team",
     "security": [
      {
       "serverApiKey": []
@@ -86145,7 +86159,7 @@
       }
      }
     },
-    "x-permission": "chat.support or chat.team",
+    "x-permission": "chat.team",
     "security": [
      {
       "serverApiKey": []
@@ -86169,7 +86183,7 @@
    "get": {
     "operationId": "serverGetChatGroups",
     "summary": "List the chat groups of a member",
-    "description": "The member is looked for anywhere in a group's member list, so a part of an ID matches too.",
+    "description": "Gives the groups of the member that the caller is in too, as a member or the creator. A part of the member's ID matches as well.",
     "tags": [
      "server chat"
     ],
@@ -86212,7 +86226,7 @@
       "$ref": "#/components/responses/ServerForbidden"
      }
     },
-    "x-permission": "chat.support or chat.team",
+    "x-permission": "chat.team",
     "security": [
      {
       "serverApiKey": []
@@ -86236,7 +86250,7 @@
    "put": {
     "operationId": "serverPutChatGroups",
     "summary": "Rename a chat group or change its members",
-    "description": "Writes both fields: a field left out becomes empty. Only the creator or a super admin may change it.",
+    "description": "Writes both fields: a field left out becomes empty. Only the creator or a super admin may change it, and a new member that is a device must be one the caller sees.",
     "tags": [
      "server chat"
     ],
@@ -86295,7 +86309,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the caller is neither the group's creator nor a super admin",
+      "description": "The role lacks the permission, the caller is neither the group's creator nor a super admin, or a new member is a device outside the caller's scope",
       "content": {
        "text/plain": {
         "schema": {
@@ -86315,7 +86329,7 @@
       }
      }
     },
-    "x-permission": "chat.support or chat.team",
+    "x-permission": "chat.team",
     "security": [
      {
       "serverApiKey": []
@@ -86360,7 +86374,7 @@
    "get": {
     "operationId": "serverGetChatHistory",
     "summary": "Show the messages of a chat conversation",
-    "description": "Gives the newest messages, oldest first. The route checks neither the device scope nor group membership.",
+    "description": "Gives the newest messages, oldest first. A device's conversation needs chat.support and a device in the caller's scope, a direct, group or team conversation chat.team and the caller among its people.",
     "tags": [
      "server chat"
     ],
@@ -86434,7 +86448,24 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission the conversation needs, the device is outside the caller's scope, or the caller is not in the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such group",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "chat.support or chat.team",
@@ -86471,7 +86502,7 @@
    "post": {
     "operationId": "serverPostChatMessages",
     "summary": "Save a chat message and send it to a computer",
-    "description": "Stores the message and tells the console. With to_id the message also goes to that computer over CDAP when it is connected; a failed delivery does not fail the call. A caller other than the console itself writes as itself: from_id and from_name become its user name.",
+    "description": "Stores the message and tells the console. With to_id the message also goes to that computer over CDAP when it is connected; a failed delivery does not fail the call. A device's conversation needs chat.support and a device in the caller's scope, a direct, group or team conversation chat.team and the caller among its people. The same goes for to_id, which may also name any person as operator:<name>. A caller other than the console itself writes as itself: from_id and from_name become its user name.",
     "tags": [
      "server chat"
     ],
@@ -86536,7 +86567,24 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission the conversation needs, the device is outside the caller's scope, or the caller is not in the conversation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such group",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "chat.support or chat.team",
@@ -86573,7 +86621,7 @@
    "post": {
     "operationId": "serverPostChatRead",
     "summary": "Mark the messages of a conversation as read",
-    "description": "Marks every unread message in the conversation that someone else sent. A group conversation must be a group that exists, a device's conversation a device in the caller's organization and scope. A caller other than the console itself reads as itself.",
+    "description": "Marks every unread message in the conversation that someone else sent. A group conversation must be a group that exists. A device's conversation needs chat.support and a device in the caller's scope, a direct, group or team conversation chat.team and the caller among its people. A caller other than the console itself reads as itself.",
     "tags": [
      "server chat"
     ],
@@ -86633,7 +86681,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the device is outside the caller's organization or scope",
+      "description": "The role lacks the permission the conversation needs, the device is outside the caller's scope, or the caller is not in the conversation",
       "content": {
        "application/json": {
         "schema": {
@@ -86687,7 +86735,7 @@
    "get": {
     "operationId": "serverGetChatUnread",
     "summary": "Count the unread chat messages of a device",
-    "description": "Counts the unread messages in its conversation or sent to it that it did not send itself. The route does not check the device scope.",
+    "description": "Counts the unread messages in its conversation or sent to it that it did not send itself. The device must be in the caller's scope.",
     "tags": [
      "server chat"
     ],
@@ -86728,7 +86776,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks chat.support, or the device is outside the caller's scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "chat.support or chat.team",
@@ -93079,7 +93134,7 @@
    "get": {
     "operationId": "serverGetHelpRequests",
     "summary": "List help requests the computers raised",
-    "description": "Newest first. A caller of an organization sees only its organization's requests; one of no organization sees all.",
+    "description": "Newest first. The list holds the requests of the devices the caller sees; a caller of an organization gets its organization's. For a caller that does not see every device it looks through the 500 newest requests.",
     "tags": [
      "server help requests"
     ],
@@ -93158,7 +93213,7 @@
    "post": {
     "operationId": "serverPostHelpRequests",
     "summary": "Raise a help request for a device",
-    "description": "Makes a pending request in the device's organization and tells the console. The console uses it for older clients that send their help request to it; computers raise theirs over CDAP.",
+    "description": "Makes a pending request in the device's organization and tells the console. The device must be in the caller's scope. The console uses it for older clients that send their help request to it; computers raise theirs over CDAP.",
     "tags": [
      "server help requests"
     ],
@@ -93213,7 +93268,14 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "$ref": "#/components/responses/ServerForbidden"
+      "description": "The role lacks the permission, or the device is outside the caller's scope",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "chat.support",
@@ -93289,7 +93351,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the request belongs to another organization",
+      "description": "The role lacks the permission, or the request is of another organization or of a device outside the caller's scope",
       "content": {
        "text/plain": {
         "schema": {
@@ -93383,7 +93445,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the request belongs to another organization",
+      "description": "The role lacks the permission, or the request is of another organization or of a device outside the caller's scope",
       "content": {
        "text/plain": {
         "schema": {
@@ -93487,7 +93549,7 @@
       "$ref": "#/components/responses/ServerUnauthorized"
      },
      "403": {
-      "description": "The role lacks the permission, or the request belongs to another organization",
+      "description": "The role lacks the permission, or the request is of another organization or of a device outside the caller's scope",
       "content": {
        "text/plain": {
         "schema": {
@@ -109560,7 +109622,7 @@
       }
      },
      "400": {
-      "description": "Invalid JSON, a negative max_uses, an unknown kind, rollout limits, or a folder or organization that does not exist",
+      "description": "Invalid JSON, a negative max_uses or expires_in_seconds, an unknown kind, rollout limits, or a folder or organization that does not exist",
       "content": {
        "text/plain": {
         "schema": {
@@ -109707,7 +109769,7 @@
       }
      },
      "400": {
-      "description": "Invalid JSON, a count outside 1 to 100, a negative max_uses, or a folder or organization that does not exist",
+      "description": "Invalid JSON, a count outside 1 to 100, a negative max_uses or expires_in_seconds, or a folder or organization that does not exist",
       "content": {
        "text/plain": {
         "schema": {
@@ -110361,7 +110423,7 @@
    "get": {
     "operationId": "serverGetUserGroup",
     "summary": "Show the user groups as the RustDesk client reads them",
-    "description": "name and guid are the first group's; without groups, and for a pro account, they are Default and default.",
+    "description": "Names the groups the account is in; name and guid are the first one's. For an account in no group, a member of an organization, a pro account and an API key they are Default and default.",
     "tags": [
      "server user groups"
     ],

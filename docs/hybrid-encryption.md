@@ -186,6 +186,16 @@ With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 15,019 bytes
 - **Longest age:** the sealed answer to a heartbeat says it, `"audit_max_age_seconds": 604800`, never a plain one. The app sends no older record, because it would get a wrong time, and drops it with a line in its log. 4.3.0 says nothing and takes 48 hours. Servers up to 4.2.1 know no age and give a record the time it came, so the app sends them none older than one hour.
 - **Sessions:** records change the session they belong to at the time they happened, also after the server has taken the next session of the same two computers for the end of this one. An end never lies before the start.
 
+A record that is too large gets 413 before anyone has checked who sent it, so the server can't note whose it was. The app reports the loss itself, with a record to `/api/audit/alarm`:
+
+| Field | |
+|---|---|
+| `id`, `uuid`, `nonce`, `age_seconds` | as in every record; the age is the lost record's |
+| `typ` | 12 |
+| `info` | JSON text with `kind`, the lost record's (`conn`, `file` or `alarm`), and `size`, its bytes |
+
+The server takes it only in an envelope of the computer it is about and answers 403 otherwise. It isn't stored as an alarm: the server events get the entry `audit_records_missing`, which counts the lost records of that computer for an hour. SIEM and Wazuh get the entry once, as it was with its first record. Servers up to 4.3.2 refuse the type with 400, and the app drops the report then.
+
 An app without an accepted server key holds its records back, in the order they happened, and sends them in that order. Later ones wait for earlier ones.
 
 ### The service channel

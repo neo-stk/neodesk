@@ -175,6 +175,19 @@ describe('the webhook sheet', () => {
 		expect(isHttpUrl('https://')).toBe(false);
 	});
 
+	test('stored header values are needed again for another server, not for another path', () => {
+		const stored = 'https://hooks.example.com/in';
+		const v = webhookValues(target({ url: stored, headers: { Authorization: MASK } }));
+		for (const url of ['https://hooks.example.com/out', ' https://HOOKS.example.com:443/in '])
+			expect(webhookProblems({ ...v, url }, stored)).toEqual({});
+		for (const url of ['https://other.example.com/in', 'http://hooks.example.com/in'])
+			expect(webhookProblems({ ...v, url }, stored)).toEqual({ headers: 'header_value_missing' });
+		const typed = [{ name: 'Authorization', value: 'Bearer u', stored: 'Authorization' }];
+		expect(webhookProblems({ ...v, url: 'https://other.example.com/in', headers: typed }, stored)).toEqual(
+			{}
+		);
+	});
+
 	test('a new webhook is sent with its kind, a change without it', () => {
 		const v = {
 			...webhookValues(null),

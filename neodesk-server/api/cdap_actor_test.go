@@ -66,6 +66,7 @@ func connectCDAPDevice(t *testing.T, database db.Database) (*cdap.Gateway, *cdap
 		"device":       map[string]string{"name": "Actor test", "type": "iot"},
 		"capabilities": []string{"commands"},
 		"widgets":      []map[string]any{{"type": "button", "id": "b1", "label": "Go", "permissions": map[string]string{"control": "admin"}}},
+		"alerts":       []map[string]string{{"id": "hot", "label": "Hot", "severity": "critical", "condition": "b1 > 5", "message": "hot"}},
 	}})
 	d.expect("registered")
 	return gw, d

@@ -146,3 +146,32 @@ func TestWriterKeepsEventsForTheSetRetention(t *testing.T) {
 		})
 	}
 }
+
+// TestMissingRecordsAreCountedPerHour: the lost records of a device within
+// an hour of the first are one entry, the next one makes a new entry, and
+// another device has its own.
+func TestMissingRecordsAreCountedPerHour(t *testing.T) {
+	database := storeForTest(t)
+	l := NewLogger("")
+	l.UseStore(database)
+	defer l.Close()
+	for _, ago := range []time.Duration{61 * time.Minute, 59 * time.Minute} {
+		device := map[bool]string{true: "a", false: "b"}[ago > time.Hour]
+		if err := database.AddServerEvents([]*db.ServerEvent{{Time: time.Now().Add(-ago), Action: string(ActionAuditRecordsMissing),
+			Actor: device, Target: device, Device: device, Details: map[string]string{"count": "4", "alarms": "4"}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, device := range []string{"a", "a", "b"} {
+		if err := l.LogMissingRecord(device, "alarm", 0, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	for _, e := range l.RecentByAction(ActionAuditRecordsMissing, 10) {
+		got = append(got, e.Target+e.Details["count"])
+	}
+	if want := "a2 b5 a4"; strings.Join(got, " ") != want {
+		t.Errorf("entries %v, want %s", got, want)
+	}
+}

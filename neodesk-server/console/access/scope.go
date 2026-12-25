@@ -686,8 +686,9 @@ func (s *Service) ensureFolderMirrorGroup(ctx context.Context, folder Folder) (*
 // SyncUserFolderAccess gives an account exactly the folders in folderIDs (a
 // submitted list, read by NormalizeFolderIDs): its username is added to the
 // access list of each selected folder's mirror group and removed from the
-// others. Every folder gets its mirror group on the way. It returns the
-// selected ids.
+// others. The other accounts on the lists are left alone, so two accounts
+// can be saved at the same time. Every folder gets its mirror group on the
+// way. It returns the selected ids.
 func (s *Service) SyncUserFolderAccess(ctx context.Context, username string, folderIDs any) ([]int64, error) {
 	if username == "" {
 		return []int64{}, nil
@@ -701,6 +702,7 @@ func (s *Service) SyncUserFolderAccess(ctx context.Context, username string, fol
 	if err != nil {
 		return nil, err
 	}
+	access := make(map[int64]bool, len(folders))
 	for _, folder := range folders {
 		group, err := s.ensureFolderMirrorGroup(ctx, folder)
 		if err != nil {
@@ -709,26 +711,10 @@ func (s *Service) SyncUserFolderAccess(ctx context.Context, username string, fol
 		if group == nil {
 			continue
 		}
-		current := uniqueTrimmed(group.AllowedUsers, 0)
-		has := false
-		without := make([]string, 0, len(current))
-		for _, name := range current {
-			if name == username {
-				has = true
-				continue
-			}
-			without = append(without, name)
-		}
-		_, wanted := want[folder.ID]
-		switch {
-		case wanted && !has:
-			err = s.SetDeviceGroupUserAccess(ctx, group.GUID, append(current, username))
-		case !wanted && has:
-			err = s.SetDeviceGroupUserAccess(ctx, group.GUID, without)
-		}
-		if err != nil {
-			return nil, err
-		}
+		_, access[group.ID] = want[folder.ID]
+	}
+	if err := s.setUserGroupAccess(ctx, username, access); err != nil {
+		return nil, err
 	}
 	return selected, nil
 }

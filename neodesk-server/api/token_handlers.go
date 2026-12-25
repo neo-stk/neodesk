@@ -148,6 +148,10 @@ func (s *Server) handleListDeviceTokens(w http.ResponseWriter, r *http.Request) 
 // negative limit means nothing.
 const errNegativeUses = "Uses allowed must be a whole number of 0 or more"
 
+// errNegativeExpiry refuses a lifetime below 0: only 0 is a token without
+// an end.
+const errNegativeExpiry = "expires_in_seconds must be a whole number of 0 or more"
+
 // The bounds of a rollout token (A278): how many computers may join with
 // it, and how long it can be open. Both are required.
 const (
@@ -200,6 +204,10 @@ func (s *Server) handleCreateDeviceToken(w http.ResponseWriter, r *http.Request)
 	kind, ok := tokenKind(req.Kind)
 	if !ok {
 		http.Error(w, errTokenKind, http.StatusBadRequest)
+		return
+	}
+	if kind != db.TokenKindRollout && req.ExpiresIn < 0 {
+		http.Error(w, errNegativeExpiry, http.StatusBadRequest)
 		return
 	}
 	if kind == db.TokenKindRollout {
@@ -455,6 +463,10 @@ func (s *Server) handleBulkGenerateTokens(w http.ResponseWriter, r *http.Request
 		http.Error(w, errNegativeUses, http.StatusBadRequest)
 		return
 	}
+	if req.ExpiresIn < 0 {
+		http.Error(w, errNegativeExpiry, http.StatusBadRequest)
+		return
+	}
 	if req.MaxUses == 0 {
 		req.MaxUses = 1
 	}
@@ -581,9 +593,15 @@ func (s *Server) handleBindTokenToPeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Bind token to peer ID
-	if err := s.db.BindTokenToPeer(token.TokenHash, req.PeerID); err != nil {
+	bound, err := s.bindDeviceToken(token.TokenHash, req.PeerID)
+	if err != nil {
 		log.Printf("[API] BindTokenToPeer %d -> %s: %v", id, req.PeerID, err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	if !bound {
+		// Expired or revoked, or a device took it in the meantime
+		http.Error(w, "Token is not new any more", http.StatusConflict)
 		return
 	}
 

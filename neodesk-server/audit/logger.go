@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -92,6 +93,9 @@ const (
 	// drive, while its resource rules log them (#710).
 	ActionUSBStoragePluggedIn Action = "usb_storage_plugged_in"
 	ActionDiscDriveUsed       Action = "disc_drive_used"
+	// Audit records of a device that were refused for their size and are
+	// lost, as the device reports them (LogMissingRecord).
+	ActionAuditRecordsMissing Action = "audit_records_missing"
 )
 
 // Event represents a single audit log entry.
@@ -117,6 +121,10 @@ type Logger struct {
 	logged   atomic.Int64
 	file     *os.File
 	filePath string
+
+	// missing is held from looking for an entry to its making
+	// (LogMissingRecord)
+	missing sync.Mutex
 
 	// qmu guards the store and the queue: Log and the readers send under
 	// the read lock, Close closes the queue under the write lock.
@@ -186,6 +194,59 @@ func (l *Logger) Log(action Action, actor, target string, details map[string]str
 	l.mu.Unlock()
 
 	log.Printf("[audit] %s actor=%s target=%s %v", action, actor, target, redactDetailsForLog(details))
+}
+
+// missingEvery is how long one entry counts a device's lost audit records.
+const missingEvery = time.Hour
+
+// missingKinds are the details that count the kinds of records.
+var missingKinds = map[string]string{"conn": "sessions", "file": "file_transfers", "alarm": "alarms"}
+
+// LogMissingRecord notes that an audit record of the device was refused for
+// its size: its kind (conn, file or alarm), its size in bytes, 0 for
+// unknown, and when it happened. The first one makes an entry, the others
+// of the hour after it are counted in it. Without a store each is an entry.
+func (l *Logger) LogMissingRecord(device, kind string, size int64, at time.Time) error {
+	add := func(old map[string]string) map[string]string { return countMissing(old, kind, size, at) }
+	l.missing.Lock()
+	defer l.missing.Unlock()
+	store := l.storeOf()
+	if store == nil {
+		l.Log(ActionAuditRecordsMissing, device, device, add(nil))
+		return nil
+	}
+	counted, err := store.UpdateServerEvent(string(ActionAuditRecordsMissing), device, time.Now().Add(-missingEvery), add)
+	if err != nil {
+		return err
+	}
+	if !counted {
+		l.Log(ActionAuditRecordsMissing, device, device, add(nil))
+	}
+	return nil
+}
+
+// countMissing is the entry's details with one more record in them.
+func countMissing(old map[string]string, kind string, size int64, at time.Time) map[string]string {
+	out := make(map[string]string, len(old)+5)
+	for k, v := range old {
+		out[k] = v
+	}
+	number := func(key string) int64 { n, _ := strconv.ParseInt(out[key], 10, 64); return n }
+	for _, key := range []string{"count", missingKinds[kind]} {
+		out[key] = strconv.FormatInt(number(key)+1, 10)
+	}
+	if size > number("largest_bytes") {
+		out["largest_bytes"] = strconv.FormatInt(size, 10)
+	}
+	// In UTC and one length, so they compare as text
+	when := at.UTC().Format(time.RFC3339)
+	if first := out["first_at"]; first == "" || when < first {
+		out["first_at"] = when
+	}
+	if when > out["last_at"] {
+		out["last_at"] = when
+	}
+	return out
 }
 
 func redactDetailsForLog(details map[string]string) map[string]string {

@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
 	"slices"
 	"sort"
@@ -88,6 +90,13 @@ func (e *fleetTargetError) write(w http.ResponseWriter) {
 	writeJSON(w, e.status, body)
 }
 
+// fleetDevicesUnread is the error of a target text whose devices or groups
+// can't be read: a task never runs on the part that could.
+func fleetDevicesUnread(err error) *fleetTargetError {
+	log.Printf("[fleet] targets: %v", err)
+	return &fleetTargetError{status: http.StatusInternalServerError, message: "Could not read the devices"}
+}
+
 // fleetTargets is what a target text resolved to.
 type fleetTargets struct {
 	// Devices are the device ids, each once, in the order they came.
@@ -124,44 +133,54 @@ type fleetGroups struct {
 	groups []*db.DeviceGroup
 }
 
-func (g *fleetGroups) find(ref string) *db.DeviceGroup {
+// find is the group, nil when there is none.
+func (g *fleetGroups) find(ref string) (*db.DeviceGroup, error) {
 	if !g.loaded {
-		g.loaded = true
-		g.groups, _ = g.s.db.ListDeviceGroups()
+		groups, err := g.s.db.ListDeviceGroups()
+		if err != nil {
+			return nil, err
+		}
+		g.groups, g.loaded = groups, true
 	}
 	for _, group := range g.groups {
 		if group.GUID == ref {
-			return group
+			return group, nil
 		}
 	}
 	for _, group := range g.groups {
 		if strings.EqualFold(group.Name, ref) {
-			return group
+			return group, nil
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // members are the device ids of a group: its members, the devices with
 // its tag for a tag group, or the devices whose field values meet its
 // filter for a field group.
-func (g *fleetGroups) members(group *db.DeviceGroup) []string {
-	var ids []string
+func (g *fleetGroups) members(group *db.DeviceGroup) ([]string, error) {
 	if group.SourceType == devicefields.GroupSource {
-		ids, _ := g.s.fieldGroupMembers(context.Background(), group.TagFilter, g.s.allPeerIDs())
-		return ids
+		all, err := g.s.allPeerIDs()
+		if err != nil {
+			return nil, err
+		}
+		return g.s.fieldGroupMembers(context.Background(), group.TagFilter, all)
 	}
 	if group.SourceType == "tag" && group.TagFilter != "" {
-		peers, _ := g.s.db.ListPeersByTag(group.TagFilter)
+		peers, err := g.s.db.ListPeersByTag(group.TagFilter)
+		if err != nil {
+			return nil, err
+		}
+		var ids []string
 		for _, p := range peers {
 			ids = append(ids, p.ID)
 		}
-		return ids
+		return ids, nil
 	}
 	if store, ok := g.s.db.(db.PanelGroupStore); ok {
-		ids, _ = store.ListDeviceGroupPeerIDs(group.GUID)
+		return store.ListDeviceGroupPeerIDs(group.GUID)
 	}
-	return ids
+	return nil, nil
 }
 
 // fleetTargetOptions change what resolveFleetTargets keeps. The zero value
@@ -230,7 +249,9 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 		if kind, value, ok := strings.Cut(whole, ":"); ok && strings.EqualFold(kind, "group") {
 			name = strings.TrimSpace(value)
 		}
-		if groups.find(name) != nil {
+		if group, err := groups.find(name); err != nil {
+			return nil, fleetDevicesUnread(err)
+		} else if group != nil {
 			tokens = []string{whole}
 		}
 	}
@@ -257,25 +278,42 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 				unknown = append(unknown, token)
 				continue
 			}
-			if org, err := s.db.GetOrganization(value); err != nil || org == nil {
+			org, err := s.db.GetOrganization(value)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
+			if org == nil {
 				unknown = append(unknown, token)
 				continue
 			}
-			devices, _ := s.db.ListOrgDevices(value)
+			devices, err := s.db.ListOrgDevices(value)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
 			for _, d := range devices {
 				picks = append(picks, pick{id: d.DeviceID})
 			}
 		case kind == "group" && value != "":
-			group := groups.find(value)
+			group, err := groups.find(value)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
 			if group == nil {
 				unknown = append(unknown, token)
 				continue
 			}
-			for _, id := range groups.members(group) {
+			ids, err := groups.members(group)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
+			for _, id := range ids {
 				picks = append(picks, pick{id: id})
 			}
 		case kind == "tag" && value != "":
-			peers, _ := s.db.ListPeersByTag(value)
+			peers, err := s.db.ListPeersByTag(value)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
 			for _, p := range peers {
 				picks = append(picks, pick{id: p.ID})
 			}
@@ -288,17 +326,29 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 				picks = append(picks, pick{id: id})
 			}
 		default:
-			if p, err := s.db.GetPeer(token); err == nil && p != nil && !p.SoftDeleted {
+			p, err := s.db.GetPeer(token)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
+			if p != nil && !p.SoftDeleted {
 				picks = append(picks, pick{id: p.ID, explicit: true})
 				continue
 			}
-			if group := groups.find(token); group != nil {
-				for _, id := range groups.members(group) {
-					picks = append(picks, pick{id: id})
-				}
+			group, err := groups.find(token)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
+			if group == nil {
+				unknown = append(unknown, token)
 				continue
 			}
-			unknown = append(unknown, token)
+			ids, err := groups.members(group)
+			if err != nil {
+				return nil, fleetDevicesUnread(err)
+			}
+			for _, id := range ids {
+				picks = append(picks, pick{id: id})
+			}
 		}
 	}
 
@@ -309,7 +359,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 	}
 	known, err := s.db.GetPeersByIDs(ids)
 	if err != nil {
-		return nil, &fleetTargetError{status: http.StatusInternalServerError, message: "Could not read the devices"}
+		return nil, fleetDevicesUnread(err)
 	}
 	var visible map[string]bool
 	if r != nil {
@@ -318,7 +368,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 			peers = append(peers, p)
 		}
 		if visible, err = s.visiblePeerSet(r, peers); err != nil {
-			return nil, &fleetTargetError{status: http.StatusInternalServerError, message: "Could not read the devices"}
+			return nil, fleetDevicesUnread(err)
 		}
 	}
 	out := &fleetTargets{}
@@ -338,7 +388,7 @@ func (s *Server) resolveFleetTargets(r *http.Request, text string, opts ...fleet
 		}
 		orgs, err := s.db.DeviceOrgIDs(p.id)
 		if err != nil {
-			return nil, &fleetTargetError{status: http.StatusInternalServerError, message: "Could not read the devices"}
+			return nil, fleetDevicesUnread(err)
 		}
 		if opt.org != "" && !slices.Contains(orgs, opt.org) {
 			continue
@@ -473,17 +523,17 @@ func (s *Server) fleetOrgDevices(orgID string) ([]string, map[string]string, err
 }
 
 // allPeerIDs are the ids of the devices that are not deleted, in order.
-func (s *Server) allPeerIDs() []string {
+func (s *Server) allPeerIDs() ([]string, error) {
 	peers, err := s.db.ListPeers(false)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	ids := make([]string, 0, len(peers))
 	for _, p := range peers {
 		ids = append(ids, p.ID)
 	}
 	sort.Strings(ids)
-	return ids
+	return ids, nil
 }
 
 // fleetFieldTarget resolves a target field:<key>:<op>:<value>: the devices
@@ -509,7 +559,11 @@ func (s *Server) fleetFieldTarget(r *http.Request, token, condition string) ([]s
 	if r != nil {
 		viewer = s.fieldViewer(r)
 	}
-	ids, err := fields.Match(context.Background(), viewer, conds, s.allPeerIDs())
+	all, err := s.allPeerIDs()
+	if err != nil {
+		return nil, fleetDevicesUnread(err)
+	}
+	ids, err := fields.Match(context.Background(), viewer, conds, all)
 	if err != nil {
 		return nil, refused(err)
 	}
@@ -524,22 +578,21 @@ const hiddenFieldTarget = "field:(hidden)"
 // target on a field it doesn't see is replaced by hiddenFieldTarget (one
 // on a key no field has stays: it hides nothing). With
 // no request it is the text the audit log keeps, without targets on
-// restricted fields. A text without field targets stays as it is.
-func (s *Server) maskFleetTargets(r *http.Request, text string) string {
+// restricted fields. A text without field targets stays as it is. When the
+// fields can't be read, every field target is replaced and err says why.
+func (s *Server) maskFleetTargets(r *http.Request, text string) (masked string, err error) {
 	if !strings.Contains(strings.ToLower(text), "field:") {
-		return text
+		return text, nil
 	}
-	fields := s.fields()
 	var all, visible []*devicefields.Field
-	if fields != nil {
-		var err error
-		if all, err = fields.Fields(context.Background()); err == nil {
-			viewer := &devicefields.Viewer{AllOrgs: true}
-			if r != nil {
-				viewer = s.fieldViewer(r)
-			}
-			visible = devicefields.Visible(all, viewer)
+	if fields := s.fields(); fields == nil {
+		err = errors.New("the device fields are not available")
+	} else if all, err = fields.Fields(context.Background()); err == nil {
+		viewer := &devicefields.Viewer{AllOrgs: true}
+		if r != nil {
+			viewer = s.fieldViewer(r)
 		}
+		visible = devicefields.Visible(all, viewer)
 	}
 	tokens := splitTargets(text)
 	changed := false
@@ -550,13 +603,13 @@ func (s *Server) maskFleetTargets(r *http.Request, text string) string {
 		}
 		key, _, _ := strings.Cut(strings.TrimSpace(value), ":")
 		key = strings.TrimSpace(key)
-		if devicefields.ByKey(all, key) != nil && devicefields.ByKey(visible, key) == nil {
+		if err != nil || devicefields.ByKey(all, key) != nil && devicefields.ByKey(visible, key) == nil {
 			tokens[i] = hiddenFieldTarget
 			changed = true
 		}
 	}
 	if !changed {
-		return text
+		return text, err
 	}
-	return strings.Join(tokens, ", ")
+	return strings.Join(tokens, ", "), err
 }

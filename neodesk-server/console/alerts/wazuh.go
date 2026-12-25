@@ -852,8 +852,10 @@ func (e *Engine) brake(ctx context.Context, rule Rule, wr *WazuhRule) (stop bool
 		if err := enqueueWork(ctx, tx, id, wr.ConnectionID, workEvent, workEventBody{Event: ev}); err != nil {
 			return err
 		}
+		// The notice's number tells this pause's entry from an earlier one's
+		// (auditOnce)
 		details := "Rule #" + rule.ID.ToString() + ": " + name + ", paused by the brake: it raised " + strconv.Itoa(n) +
-			" alerts from Wazuh within an hour, more than its brake of " + strconv.Itoa(limit)
+			" alerts from Wazuh within an hour, more than its brake of " + strconv.Itoa(limit) + " (alert #" + strconv.FormatInt(id, 10) + ")"
 		if err := enqueueWork(ctx, tx, id, wr.ConnectionID, workAudit, workAuditBody{Action: "alert_rule_paused", Details: details}); err != nil {
 			return err
 		}

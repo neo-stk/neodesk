@@ -61,7 +61,12 @@ func (s *Server) handleIssueSupportSessionGrant(w http.ResponseWriter, r *http.R
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "peer is unavailable"})
 		return
 	}
-	if banned, _ := s.db.IsPeerBanned(deviceID); banned {
+	banned, err := s.db.IsPeerBanned(deviceID)
+	if err != nil {
+		writeInternalError(w, err, "ban check")
+		return
+	}
+	if banned {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "peer is banned"})
 		return
 	}

@@ -482,42 +482,57 @@ func (s *Service) CheckChain(ctx context.Context) {
 		s.o.Warn("The audit log's chain can't be checked:", err.Error())
 		return
 	}
-	if err := mark(ctx, s.o.DB, "chain", "checked", "", now, ""); err != nil {
-		s.o.Warn("The check of the audit log can't be noted:", err.Error())
-	}
+	noted := func(q store.Querier) error { return mark(ctx, q, "chain", "checked", "", now, "") }
 	if rep.Problem != nil {
-		s.chainBroken(ctx, rep.Problem.Reason, rep.Problem.Seq)
+		// The same break is found every day and told once
+		s.chainBroken(ctx, rep.Problem.Reason, rep.Problem.Seq, "", noted)
+	} else if err := noted(s.o.DB); err != nil {
+		s.o.Warn("The check of the audit log can't be noted:", err.Error())
 	}
 }
 
 // checkHead compares the end of the log with the one last seen: the log
 // only grows, and the entry seen last stays what it was until the
-// retention deletes it.
+// retention deletes it. The new end is noted with the alert, if there is
+// one: when either can't be written, the next look compares with the same
+// end again.
 func (s *Service) checkHead(ctx context.Context, now time.Time, seen auditlog.Link) {
 	head, err := auditlog.Head(ctx, s.o.DB)
 	if err != nil {
 		return // a log without a chain
 	}
+	raw, _ := json.Marshal(head)
+	noted := func(q store.Querier) error { return mark(ctx, q, "chain", "head", "", now, string(raw)) }
+	// Each break after another end is one of its own
+	since := fmt.Sprintf(":%d:%s", seen.Seq, seen.Hash)
 	switch {
 	case head.Seq < seen.Seq:
-		s.chainBroken(ctx, "went_back", head.Seq)
+		s.chainBroken(ctx, "went_back", head.Seq, since, noted)
+		return
 	case seen.Seq > 0:
 		var hash string
 		err := s.o.DB.QueryRow(ctx, `SELECT COALESCE(entry_hash, '') FROM audit_log WHERE chain_seq = ?`, seen.Seq).Scan(&hash)
-		if err == nil && hash != seen.Hash {
-			s.chainBroken(ctx, "changed", seen.Seq)
+		switch {
+		case err == nil && hash != seen.Hash:
+			s.chainBroken(ctx, "changed", seen.Seq, since, noted)
+			return
+		case err != nil && !errors.Is(err, sql.ErrNoRows):
+			s.o.Warn("The audit log's entry seen last can't be read:", err.Error())
+			return
 		}
 	}
-	raw, _ := json.Marshal(head)
-	if err := mark(ctx, s.o.DB, "chain", "head", "", now, string(raw)); err != nil {
+	if err := noted(s.o.DB); err != nil {
 		s.o.Warn("The end of the audit log can't be noted:", err.Error())
 	}
 }
 
-func (s *Service) chainBroken(ctx context.Context, reason string, seq int64) {
+// chainBroken tells that the chain is broken and notes what was looked at
+// (noted) with it, both or neither. It is told once per reason, entry and
+// since.
+func (s *Service) chainBroken(ctx context.Context, reason string, seq int64, since string, noted func(q store.Querier) error) {
 	s.tell(ctx, integrations.Security{Type: integrations.SecurityAuditChainBroken, Reason: reason, Seq: seq, At: s.o.Now(),
-		Key: fmt.Sprintf("%s:%d:%s", integrations.SecurityAuditChainBroken, seq, reason)},
-		func(*store.Tx) (bool, error) { return true, nil })
+		Key: fmt.Sprintf("%s:%d:%s%s", integrations.SecurityAuditChainBroken, seq, reason, since)},
+		func(tx *store.Tx) (bool, error) { return true, noted(tx) })
 }
 
 // Run checks the audit log and forgets old marks, every minute until ctx

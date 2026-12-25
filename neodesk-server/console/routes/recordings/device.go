@@ -197,6 +197,15 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		if q.Get("type") == "tail" {
 			limit = recordings.MaxHead
 		}
+		// The room for uploads in memory; one that came through the client
+		// API port has it already
+		_, done, ok := h.d.Limits.Uploads.Hold(r, kit.ClientIP(r), device.DeviceID, limit)
+		if !ok {
+			w.Header().Set("Connection", "close")
+			httpx.WriteJSON(w, r, http.StatusServiceUnavailable, clientError{Error: "Too many large requests"})
+			return
+		}
+		defer done()
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit+1))
 		if err != nil || int64(len(data)) > limit {
 			h.clientRefuse(w, r, recordings.ErrPieceSize)

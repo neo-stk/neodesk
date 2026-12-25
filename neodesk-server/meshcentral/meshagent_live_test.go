@@ -5,8 +5,11 @@ package meshcentral
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -256,5 +259,57 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	}
 	if sent, err := os.ReadFile(filepath.Join(share, "sent")); err != nil || !bytes.Equal(sent, content) {
 		t.Errorf("%d of %d bytes arrived, or others: %v", len(sent), len(content), err)
+	}
+
+	// A tunnel to a server with another certificate than the control channel's
+	// is refused, unless the gateway names that certificate as its own
+	key, der, _ := generateAgentKeyAndCert(t)
+	reached := make(chan struct{}, 8)
+	other := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached <- struct{}{} }))
+	other.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}}
+	shaken := make(chan struct{}, 8)
+	other.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateClosed {
+			shaken <- struct{}{}
+		}
+	}
+	other.StartTLS()
+	defer other.Close()
+	tunnel := func() {
+		t.Helper()
+		if err := gw.SendTunnel(req.DeviceID, strings.Replace(other.URL, "https://", "wss://", 1)+"/meshrelay.ashx?p=1", 0, false, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tunnel()
+	select {
+	case <-reached:
+		t.Error("the agent opens a tunnel to a server with a foreign certificate")
+	case <-shaken:
+	case <-ctx.Done():
+		t.Fatal("the agent doesn't try the tunnel")
+	}
+	gw.SetWebCert(der)
+	tunnel()
+	select {
+	case <-reached:
+	case <-shaken:
+		t.Error("the agent refuses the renewed certificate the gateway names")
+	case <-ctx.Done():
+		t.Fatal("the agent doesn't try the tunnel with the renewed certificate")
+	}
+	gw.SetWebCert(srv.Certificate().Raw)
+
+	// Without a named certificate a refused tunnel makes the agent sign in
+	// again, so that it sees the present one
+	gw.webCert = webCertHashes{}
+	before, _ := gw.agents.Load(req.DeviceID)
+	tunnel()
+	wait("it signed in again", func() bool {
+		now, in := gw.agents.Load(req.DeviceID)
+		return in && now != before || len(reached) > 0
+	})
+	if len(reached) > 0 {
+		t.Error("the agent opens a tunnel to a server with a foreign certificate when none is named")
 	}
 }

@@ -145,7 +145,8 @@ func more(skipped int) string {
 // RateRefusals logs the requests the console's rate limits refuse (429):
 // a line per address and limiter a minute that says how many more there
 // were, and a count in the metrics. It keeps maxTokenAddresses keys apart
-// and counts the rest in one overflow bucket.
+// and counts the rest in one overflow bucket; when they are used up, the
+// keys whose last line is a minute old go.
 type RateRefusals struct {
 	mu    sync.Mutex
 	byKey map[string]*tokenWindow
@@ -176,7 +177,7 @@ func (r *RateRefusals) Note(address, limiter string) {
 	w := r.byKey[key]
 	if w == nil && len(r.byKey) >= maxTokenAddresses {
 		for k, old := range r.byKey {
-			if now.Sub(old.logged) >= tokenLogEvery && old.skipped == 0 {
+			if now.Sub(old.logged) >= tokenLogEvery {
 				delete(r.byKey, k)
 			}
 		}

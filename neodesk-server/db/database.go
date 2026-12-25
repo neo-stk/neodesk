@@ -722,6 +722,9 @@ type Database interface {
 	ListServerEvents(view *AuditView, action string, limit, offset int) ([]*ServerEvent, error)
 	CountServerEvents(view *AuditView, action string) (int64, error)
 	PruneServerEvents(cutoff time.Time) (int64, error)
+	// UpdateServerEvent changes the details of the newest event of an action
+	// about a device recorded since then; false when there is none.
+	UpdateServerEvent(action, device string, since time.Time, change func(details map[string]string) map[string]string) (bool, error)
 
 	// ID change
 	ChangePeerID(oldID, newID, reason string) error
@@ -809,7 +812,9 @@ type Database interface {
 	// EndDeviceTokensExcept ends the device tokens of the device but the
 	// device_tokens row keep: a new token for a device ends the others.
 	EndDeviceTokensExcept(peerID string, keep int64) error
-	BindTokenToPeer(tokenHash, peerID string) error
+	// BindTokenToPeer binds a new token to a device. false: the token isn't
+	// new any more, so the device got nothing.
+	BindTokenToPeer(tokenHash, peerID string) (bool, error)
 	IncrementTokenUse(tokenHash string) error
 	// ClaimRolloutJoin takes one place of a rollout token atomically
 	// (false: revoked, expired or used up); ReleaseRolloutJoin gives it
@@ -828,7 +833,6 @@ type Database interface {
 	SavePeerUsage(peerID string, usage PeerUsage) error
 	GetPeerMetrics(peerID string, limit int) ([]*PeerMetric, error)
 	GetLatestPeerMetric(peerID string) (*PeerMetric, error)
-	CleanupOldMetrics(maxAge time.Duration) (int64, error) // Delete metrics older than maxAge
 
 	// NeoDesk device telemetry and heartbeat-delivered commands.
 	SaveTelemetrySnapshot(snapshot *TelemetrySnapshot) error
@@ -837,6 +841,7 @@ type Database interface {
 	// by device id; a device without one is missing.
 	GetTelemetrySnapshots(kind string, deviceIDs []string) (map[string]*TelemetrySnapshot, error)
 	QueueTelemetryCommand(command *TelemetryCommand) (int64, error)
+	CleanupOldTelemetryCommands(maxAge time.Duration) (int64, error)
 	// RaiseTelemetryCommandIDs makes the next command's id at least the
 	// microseconds of now. A device answers an id it knows with the result
 	// it had, so no server may use one that another server, or this one
@@ -1097,6 +1102,10 @@ type Database interface {
 	ResolveUserAssignmentKey(ref string) (string, error)
 	ResolveDeviceGroupAssignmentKey(ref string) (string, error)
 	EnsurePeerGUID(id string) (string, error)
+	// EnsureUserGUID is the assignment key of exactly the account with this
+	// ID. ResolveUserAssignmentKey takes what a person typed, and an
+	// account's name can read like another account's guid or ID.
+	EnsureUserGUID(userID int64) (string, error)
 	GetPeerIDByGUID(guid string) (string, error)
 	SetStrategyEnabled(guid string, enabled bool) error
 	ListProDeviceRefs(idFilter string, limit, offset int) ([]ProDeviceRef, int, error)
@@ -1147,6 +1156,8 @@ type Database interface {
 	TouchClientSession(id int64, expiresAt, lastUsed string) error
 	RevokeClientSessionByTokenHash(tokenHash string) error
 	RevokeClientSessionsForDevice(userID int64, clientID, clientUUID string) error
+	// CleanupExpiredClientSessions deletes the sessions that ended more than
+	// ClientSessionRetentionDays ago.
 	CleanupExpiredClientSessions() (int64, error)
 
 	UpsertBillingPeriodTotal(t *BillingPeriodTotal) error

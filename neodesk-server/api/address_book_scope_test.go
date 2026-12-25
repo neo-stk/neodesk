@@ -104,3 +104,68 @@ func TestAddressBookPasswordsNeedConnect(t *testing.T) {
 		t.Errorf("GET /api/ab of a viewer: %s, want the entry without the password", body)
 	}
 }
+
+// unreadableDevices fails the reads of the device table.
+type unreadableDevices struct{ db.Database }
+
+func (unreadableDevices) ListPeers(bool) ([]*db.Peer, error) { return nil, errUnreadable }
+
+func (unreadableDevices) GetPeersByIDs([]string) (map[string]*db.Peer, error) {
+	return nil, errUnreadable
+}
+
+// TestAddressBookLeavesOutEveryDeviceOutsideTheScope: the entry of a device
+// outside the scope stays away also while the device is banned or removed,
+// an id a person typed stays, and a device table that can't be read is an
+// error, for the own book, the personal one and a shared one.
+func TestAddressBookLeavesOutEveryDeviceOutsideTheScope(t *testing.T) {
+	srv := scopedFixture(t)
+	database := srv.db
+	owner := &db.User{Username: "rv_op", PasswordHash: "x", Role: auth.RoleOperator}
+	if err := database.CreateUser(owner); err != nil {
+		t.Fatal(err)
+	}
+	book := `{"tags":[],"peers":[{"id":"PEERAAA1","alias":"a"},{"id":"PEERBBB2","alias":"b"},{"id":"TYPED003","alias":"c"}]}`
+	for _, kind := range []string{"legacy", "personal"} {
+		if err := database.SaveAddressBook("rv_op", kind, book); err != nil {
+			t.Fatal(err)
+		}
+	}
+	shared := &db.SharedAddressBook{GUID: "ab-shared", Name: "Shared", OwnerID: owner.ID, Data: book}
+	if err := database.CreateSharedAddressBook(shared); err != nil {
+		t.Fatal(err)
+	}
+	read := func(method, path string) (int, string) {
+		t.Helper()
+		return callAs(t, srv, Identity{Username: "rv_op", Role: auth.RoleOperator}, method, path, "")
+	}
+	routes := map[string]string{
+		"/api/ab":                    http.MethodGet,
+		"/api/ab/personal":           http.MethodGet,
+		"/api/ab/peers?ab=ab-shared": http.MethodPost,
+	}
+	for _, state := range []struct {
+		name string
+		set  func() error
+	}{
+		{"active", func() error { return nil }},
+		{"banned", func() error { return database.BanPeer("PEERAAA1", "test") }},
+		{"removed", func() error { return database.DeletePeer("PEERAAA1") }},
+	} {
+		if err := state.set(); err != nil {
+			t.Fatal(err)
+		}
+		for path, method := range routes {
+			status, body := read(method, path)
+			if status != http.StatusOK || strings.Contains(body, "PEERAAA1") || !strings.Contains(body, "PEERBBB2") || !strings.Contains(body, "TYPED003") {
+				t.Errorf("%s, device %s: %d %s, want the entries without PEERAAA1", path, state.name, status, body)
+			}
+		}
+	}
+	srv.db = unreadableDevices{database}
+	for path, method := range routes {
+		if status, body := read(method, path); status != http.StatusInternalServerError {
+			t.Errorf("%s without the device table: %d %s, want 500", path, status, body)
+		}
+	}
+}
