@@ -2454,7 +2454,9 @@ func (s *Server) handleAddBlocklist(w http.ResponseWriter, r *http.Request) {
 		Type   string `json:"type"` // "ip", "id", or "cidr"
 		Reason string `json:"reason"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Value == "" {
+	err := json.NewDecoder(r.Body).Decode(&body)
+	body.Value = strings.TrimSpace(body.Value)
+	if err != nil || body.Value == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "value is required"})
 		return
 	}

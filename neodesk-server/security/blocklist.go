@@ -122,7 +122,7 @@ func (b *Blocklist) LoadFromFile(path string) error {
 		}
 
 		if strings.HasPrefix(value, "id:") {
-			entry.Value = strings.TrimPrefix(value, "id:")
+			entry.Value = strings.TrimSpace(strings.TrimPrefix(value, "id:"))
 			entry.Type = BlockID
 			b.ids[entry.Value] = entry
 		} else if strings.Contains(value, "/") {
