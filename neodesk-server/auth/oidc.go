@@ -978,11 +978,7 @@ func ResolveGroupRole(groupRoleMap, defaultRole string, groups []string) (role s
 		return defaultRole, false
 	}
 
-	bestRole := defaultRole
-	if bestRole == "" {
-		bestRole = RoleViewer
-	}
-	bestLevel := roleLevel(bestRole)
+	bestLevel := -1
 	member := make(map[string]bool, len(groups))
 	for _, group := range groups {
 		member[group] = true
@@ -991,11 +987,17 @@ func ResolveGroupRole(groupRoleMap, defaultRole string, groups []string) (role s
 	// wins, whatever order the provider lists the groups in
 	for _, e := range entries {
 		if lvl := roleLevel(e.role); member[e.group] && lvl > bestLevel {
-			bestRole = e.role
+			role = e.role
 			bestLevel = lvl
 		}
 	}
-	return bestRole, true
+	if role == "" {
+		role = defaultRole
+	}
+	if role == "" {
+		role = RoleViewer
+	}
+	return role, true
 }
 
 // CompleteClientPending marks a RustDesk client OIDC poll code as authenticated.
