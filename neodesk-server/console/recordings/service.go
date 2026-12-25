@@ -21,6 +21,7 @@
 package recordings
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -44,8 +45,13 @@ const MaxPiece = 16_000_000
 // maxStoredPiece is the largest object a piece becomes on the storage.
 const maxStoredPiece = MaxPiece + 1024
 
-// MaxHead is the largest head that replaces the start of a recording.
-const MaxHead = 1 << 20
+// MaxHead is the largest head that replaces the start of a recording: the
+// apps send the first 1024 bytes of their file.
+const MaxHead = 1024
+
+// headWait is how long after its last piece a recording the server ended
+// itself still takes the head the app closes its file with.
+const headWait = 24 * time.Hour
 
 // The states of a recording.
 const (
@@ -499,7 +505,11 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 // SetHead replaces the first `replaces` bytes of the recording with
 // data. The NeoDesk app rewrites the header of its file this way when the
 // recording ends (the RustDesk "tail"); data and replaces have the same
-// length there.
+// length there. A recording that has ended refuses it with ErrEnded, and
+// takes only the head it already has, sent again after a lost answer. One
+// the server ended itself because no piece came (StateInterrupted) takes
+// the head the app closes its file with once within headWait, unless it is
+// held.
 func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replaces int64) error {
 	if len(data) > MaxHead || replaces < 0 {
 		return ErrPieceSize
@@ -510,10 +520,44 @@ func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replac
 	if err != nil {
 		return err
 	}
+	closes := cur.State == StateInterrupted && cur.Source == "client" && cur.headLen == 0 && !cur.Held &&
+		s.now().Sub(time.UnixMilli(int64(cur.LastMS))) <= headWait
+	if cur.State != StateRecording && !closes {
+		if same, err := s.hasHead(ctx, cur, data, replaces); err != nil || same {
+			return err
+		}
+		return ErrEnded
+	}
 	if replaces > cur.plain {
 		return ErrPieceOrder
 	}
 	return s.setHead(ctx, cur, data, replaces)
+}
+
+// hasHead reports whether data is the head the recording has, as it was
+// sent or with the length Finish wrote into it.
+func (s *Service) hasHead(ctx context.Context, cur *Recording, data []byte, replaces int64) (bool, error) {
+	if cur.headLen == 0 || cur.headReplaces != replaces {
+		return false, nil
+	}
+	st, err := s.storageOf(ctx, cur)
+	if err != nil {
+		return false, ErrStorageUnreachable
+	}
+	name := headName(cur.ID)
+	stored, err := st.Get(ctx, name)
+	if err != nil {
+		return false, ErrStorageUnreachable
+	}
+	head, err := s.open(cur, name, stored)
+	if err != nil {
+		return false, err
+	}
+	if bytes.Equal(head, data) {
+		return true, nil
+	}
+	stretched, ok := webmStretchedDuration(data, float64(cur.DurationMS))
+	return ok && bytes.Equal(head, stretched), nil
 }
 
 func (s *Service) setHead(ctx context.Context, cur *Recording, data []byte, replaces int64) error {
@@ -763,8 +807,8 @@ func (s *Service) Get(ctx context.Context, id string) (*Recording, error) {
 	return r, nil
 }
 
-// ByClientFile is the open recording the app uploads under a file name,
-// for its device; ErrNotFound when there is none.
+// ByClientFile is the newest recording the app uploaded under a file name,
+// for its device, also one that has ended; ErrNotFound when there is none.
 func (s *Service) ByClientFile(ctx context.Context, deviceID, file string) (*Recording, error) {
 	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings
 		WHERE device_id = ? AND client_file = ? AND source = 'client' ORDER BY started_ms DESC LIMIT 1`, deviceID, file).Scan)

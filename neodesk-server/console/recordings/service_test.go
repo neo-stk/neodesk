@@ -777,6 +777,79 @@ func TestS3KeepsTheRecording(t *testing.T) {
 	})
 }
 
+// TestTheStartStaysAfterTheEnd: a recording that has ended takes only the
+// start it already has, also when Finish wrote the length into it; one
+// that broke off takes the start the app closes its file with once, and
+// none under a hold.
+func TestTheStartStaysAfterTheEnd(t *testing.T) {
+	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+		ctx := context.Background()
+		running := func(first []byte) *Recording {
+			r := begin(t, s, Start{DeviceID: "1", Kind: KindClient, Source: "client", Format: "webm"})
+			if _, err := s.AddPiece(ctx, r, 0, first, 0); err != nil {
+				t.Fatal(err)
+			}
+			return r
+		}
+		start := appWebMStart(1000)
+		other := bytes.Repeat([]byte("x"), len(start))
+
+		r := running(start)
+		if err := s.SetHead(ctx, r, start, int64(len(start))); err != nil {
+			t.Fatal(err)
+		}
+		c.add(time.Minute)
+		if _, err := s.Finish(ctx, r, StateFinished, "closed", 60_000); err != nil {
+			t.Fatal(err)
+		}
+		want := readAll(t, s, r.ID)
+		if bytes.Equal(want, start) {
+			t.Fatal("the end didn't write the length, so this proves nothing")
+		}
+		if err := s.SetHead(ctx, r, start, int64(len(start))); err != nil {
+			t.Fatalf("the same start again: %v", err)
+		}
+		if err := s.SetHead(ctx, r, other, int64(len(other))); !errors.Is(err, ErrEnded) {
+			t.Fatalf("another start after the end: %v", err)
+		}
+		if got := readAll(t, s, r.ID); !bytes.Equal(got, want) {
+			t.Fatal("the finished recording changed")
+		}
+
+		for _, held := range []bool{false, true} {
+			r := running(start)
+			if _, err := s.Finish(ctx, r, StateInterrupted, "no_pieces", 0); err != nil {
+				t.Fatal(err)
+			}
+			if held {
+				hold(t, s, r, "case")
+				if err := s.SetHead(ctx, r, other, int64(len(other))); !errors.Is(err, ErrEnded) {
+					t.Fatalf("the start of a held recording: %v", err)
+				}
+				continue
+			}
+			if err := s.SetHead(ctx, r, start, int64(len(start))); err != nil {
+				t.Fatalf("the app's own start of one that broke off: %v", err)
+			}
+			if err := s.SetHead(ctx, r, other, int64(len(other))); !errors.Is(err, ErrEnded) {
+				t.Fatalf("a second start: %v", err)
+			}
+		}
+
+		r = running(start)
+		if err := s.SetHead(ctx, r, make([]byte, 1025), 1025); !errors.Is(err, ErrPieceSize) {
+			t.Fatalf("a start longer than the apps send: %v", err)
+		}
+		if _, err := s.Finish(ctx, r, StateInterrupted, "no_pieces", 0); err != nil {
+			t.Fatal(err)
+		}
+		c.add(25 * time.Hour)
+		if err := s.SetHead(ctx, r, start, int64(len(start))); !errors.Is(err, ErrEnded) {
+			t.Fatalf("a start long after the last piece: %v", err)
+		}
+	})
+}
+
 // TestSettingsChecks: wrong settings are refused with the setting's name;
 // S3 needs its endpoint, bucket, access key and secret before it can be
 // chosen.
