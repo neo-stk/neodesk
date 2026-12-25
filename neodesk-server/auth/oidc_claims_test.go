@@ -100,6 +100,8 @@ func TestExchangeCodeEmailPrefixNeedsAVerifiedAddress(t *testing.T) {
 		{"verified as text false", map[string]any{"email": "admin@attacker.example", "email_verified": "false", "sub": "idp-42"}, "idp-42"},
 		{"verified", map[string]any{"email": "alice@corp.example", "email_verified": true, "sub": "idp-42"}, "alice"},
 		{"verified as text", map[string]any{"email": "alice@corp.example", "email_verified": "true", "sub": "idp-42"}, "alice"},
+		{"verified, with spaces", map[string]any{"email": " alice@corp.example ", "email_verified": true, "sub": "idp-42"}, "alice"},
+		{"verified, nothing before the @", map[string]any{"email": " @corp.example", "email_verified": true, "sub": "idp-42"}, "idp-42"},
 		{"name claim first", map[string]any{"preferred_username": "bob", "email": "alice@corp.example", "email_verified": true}, "bob"},
 	} {
 		result, err := exchangeClaims(t, tc.claims)

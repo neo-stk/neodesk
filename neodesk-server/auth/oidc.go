@@ -827,8 +827,9 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 	// can put any address into an account at some providers.
 	result.EmailVerified = result.Email != "" && addressVerified(claims, result.Email)
 	if result.Username == "" && result.EmailVerified {
-		if idx := strings.Index(result.Email, "@"); idx > 0 {
-			result.Username = result.Email[:idx]
+		address := strings.TrimSpace(result.Email)
+		if idx := strings.Index(address, "@"); idx > 0 {
+			result.Username = address[:idx]
 			result.NameFromAddress = true
 		}
 	}

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -25,11 +27,14 @@ const signOnAddressUsage = "Usage: neodesk-server signon-address <account> [<ema
 // the way for a server without its console, and for one where nobody can
 // sign in. It works on the database the server uses, found as
 // reset-password finds it, and only for accounts of OpenID Connect and
-// SCIM. An address another of these accounts has is refused.
+// SCIM. An address another of these accounts has is refused, except for an
+// account of OpenID Connect next to one of SCIM: the person signs in to the
+// first.
 //
 // A new address ends the account's console sessions and app sign-ins and
 // drops a change that waits for its link, and it writes an audit entry
-// where the server has an audit log.
+// where the server has an audit log. Entering the stored address again only
+// ends the sign-ins, for a run that could not end them.
 //
 // It exits with 0 on success and 1 otherwise.
 func SignOnAddress(args []string, env Env) int {
@@ -69,7 +74,8 @@ func signOnAddress(args []string, env Env, opts resetOptions) int {
 
 	account := args[0]
 	var id int64
-	err = users.QueryRowContext(ctx, bind(`SELECT id FROM users WHERE username = ?`), account).Scan(&id)
+	var provider string
+	err = users.QueryRowContext(ctx, bind(`SELECT id, COALESCE(auth_provider, '') FROM users WHERE username = ?`), account).Scan(&id, &provider)
 	if errors.Is(err, sql.ErrNoRows) {
 		fmt.Fprintf(e, "There is no account %s.\n", account)
 		return 1
@@ -101,42 +107,52 @@ func signOnAddress(args []string, env Env, opts resetOptions) int {
 		return 1
 	}
 	for _, name := range slices.Sorted(maps.Keys(addresses)) {
-		if name != account && auth.SameAddress(addresses[name], address) {
+		if name == account || !auth.SameAddress(addresses[name], address) {
+			continue
+		}
+		var other string
+		if err := users.QueryRowContext(ctx, bind(`SELECT auth_provider FROM users WHERE username = ?`), name).Scan(&other); err != nil {
+			return fail(err)
+		}
+		if provider != db.AuthProviderOIDC || other != db.AuthProviderSCIM {
 			fmt.Fprintf(e, "%s has this email address already. Nothing was changed.\n", name)
 			return 1
 		}
 	}
-	if auth.SameAddress(stored, address) {
-		fmt.Fprintf(o, "%s has this email address already. Nothing was changed.\n", account)
-		return 0
-	}
-	if err := db.EnterSignOnAddress(ctx, users, postgres, id, address); err != nil {
-		return fail(err)
+	when := "already"
+	if !auth.SameAddress(stored, address) {
+		when = "now"
+		if err := db.EnterSignOnAddress(ctx, users, postgres, id, address); err != nil {
+			return fail(err)
+		}
+		if err := noteSignOnAddress(ctx, users, bind, id, account, stored, address); noSuchTable(err) {
+			fmt.Fprintln(e, "This server has no audit log, so there is no entry about it.")
+		} else if err != nil {
+			fmt.Fprintf(e, "Warning: the audit entry was not written: %s\n", sqliteMessage(err))
+		}
 	}
 	// The account's sign-ins end with the old address
 	if err := endSignIns(ctx, users, dialect, bind, id); err != nil {
-		return fail(err)
+		fmt.Fprintf(e, "%s has the email address %s %s, but its console sessions and app sign-ins were not ended: %s\nRun the command again to end them.\n", account, address, when, sqliteMessage(err))
+		return 1
 	}
+	fmt.Fprintf(o, "%s has the email address %s %s. Its console sessions and app sign-ins were ended.\n", account, address, when)
+	return 0
+}
 
+// noteSignOnAddress writes the audit entry about a changed address.
+func noteSignOnAddress(ctx context.Context, users *sql.DB, bind func(string) string, id int64, account, from, to string) error {
 	who := "unknown"
 	if u, err := user.Current(); err == nil && u.Username != "" {
 		who = u.Username
 	}
 	host, _ := os.Hostname()
-	from := stored
 	if from == "" {
 		from = "(none)"
 	}
-	details := fmt.Sprintf("Changed the email address of user %s from %s to %s from the server's command line (system user %s on %s)", account, from, address, who, host)
-	_, err = users.ExecContext(ctx, bind(`INSERT INTO audit_log (user_id, action, details, ip_address, target_user_id) VALUES (NULL, ?, ?, ?, ?)`), "email_changed", details, "local", id)
-	switch {
-	case noSuchTable(err):
-		fmt.Fprintln(e, "This server has no audit log, so there is no entry about it.")
-	case err != nil:
-		fmt.Fprintf(e, "Warning: the audit entry was not written: %s\n", sqliteMessage(err))
-	}
-	fmt.Fprintf(o, "%s has the email address %s now. Its console sessions and app sign-ins were ended.\n", account, address)
-	return 0
+	details := fmt.Sprintf("Changed the email address of user %s from %s to %s from the server's command line (system user %s on %s)", account, from, to, who, host)
+	_, err := users.ExecContext(ctx, bind(`INSERT INTO audit_log (user_id, action, details, ip_address, target_user_id) VALUES (NULL, ?, ?, ?, ?)`), "email_changed", details, "local", id)
+	return err
 }
 
 // endSignIns ends the account's console sessions and app sign-ins, and
@@ -154,8 +170,9 @@ func endSignIns(ctx context.Context, users *sql.DB, dialect string, bind func(st
 		query string
 		args  []any
 	}{
-		// Sign-ins from before this time are refused
-		{`UPDATE users SET credentials_changed_at = ? WHERE id = ?`, []any{time.Now().Unix(), id}},
+		// Sign-ins from before this time are refused. It counts in seconds,
+		// so the next one covers a sign-in of this second.
+		{`UPDATE users SET credentials_changed_at = ? WHERE id = ?`, []any{time.Now().Unix() + 1, id}},
 		{`UPDATE access_tokens SET revoked = ` + revoked + ` WHERE user_id = ? AND token_kind <> 'device'`, []any{id}},
 		{`DELETE FROM email_changes WHERE user_id = ? AND used_ms IS NULL`, []any{id}},
 	} {
@@ -166,7 +183,11 @@ func endSignIns(ctx context.Context, users *sql.DB, dialect string, bind func(st
 	return nil
 }
 
-// noSuchTable reports whether err is a table or column the database lacks.
+// noSuchTable reports whether err is about a table the database lacks.
 func noSuchTable(err error) bool {
-	return err != nil && (strings.Contains(err.Error(), "no such table") || strings.Contains(err.Error(), "does not exist"))
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return pg.Code == "42P01" // undefined_table
+	}
+	return err != nil && strings.Contains(err.Error(), "no such table")
 }

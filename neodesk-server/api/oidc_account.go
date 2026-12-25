@@ -28,8 +28,8 @@ const signOnHelp = `If it is this person's, enter the address on the account und
 //
 // A name the provider gave is the account's. Without one the verified email
 // address decides: the person's account is the single sign-on account that
-// belongs to this address, whatever it is named. Two accounts with the
-// address are refused. A new account is named like the address.
+// belongs to this address, whatever it is named; oidcAccountOfSeveral
+// decides when there are more. A new account is named like the address.
 func (s *Server) oidcAccount(result *auth.OIDCResult, signup bool) (user *db.User, username, errCode string) {
 	if !result.NameFromAddress {
 		user, err := s.db.GetUser(result.Username)
@@ -47,15 +47,13 @@ func (s *Server) oidcAccount(result *auth.OIDCResult, signup bool) (user *db.Use
 		log.Printf("[OIDC] DB error looking up the account of %s: %v", address, err)
 		return nil, "", "oidc_error"
 	case len(named) == 1:
-		user, err := s.db.GetUser(named[0])
-		if err != nil || user == nil || !signsInWithOIDC(user) {
-			log.Printf("[OIDC] DB error looking up user %s: %v", named[0], err)
-			return nil, "", "oidc_error"
+		user, errCode := s.oidcAccountNamed(named[0])
+		if errCode != "" {
+			return nil, "", errCode
 		}
 		return user, user.Username, ""
 	case len(named) > 1:
-		log.Printf("[OIDC] Refused sign-on of %q: the accounts %q have this email address. Leave it on one of them, under People or with \"neodesk-server signon-address ACCOUNT ADDRESS\"", address, named)
-		return nil, named[0], errSignOnAddress
+		return s.oidcAccountOfSeveral(named, address)
 	}
 
 	// Nobody has the address. An account named like it may be this person's
@@ -117,6 +115,48 @@ func (s *Server) oidcAccountsOf(address string) ([]string, error) {
 	}
 	slices.Sort(names)
 	return names, nil
+}
+
+// oidcAccountOfSeveral decides between accounts that all have the address.
+// A person SCIM provisioning made an account for can have a second one from
+// OpenID Connect; they sign in to that one. Without exactly one account
+// from OpenID Connect the sign-on is refused, and also while one of the
+// accounts is disabled.
+func (s *Server) oidcAccountOfSeveral(names []string, address string) (*db.User, string, string) {
+	var own []*db.User
+	for _, name := range names {
+		user, errCode := s.oidcAccountNamed(name)
+		if errCode != "" {
+			return nil, "", errCode
+		}
+		if user.Disabled {
+			log.Printf("[OIDC] Refused sign-on of %q: the accounts %q have this email address, and %q is disabled. If this person may sign in, enable it under People", address, names, user.Username)
+			return nil, user.Username, "account_disabled"
+		}
+		if user.AuthProvider == db.AuthProviderOIDC {
+			own = append(own, user)
+		}
+	}
+	if len(own) != 1 {
+		log.Printf("[OIDC] Refused sign-on of %q: the accounts %q have this email address. Leave it only on this person's, under People", address, names)
+		return nil, names[0], errSignOnAddress
+	}
+	log.Printf("[OIDC] Sign-on of %q as %q, the only account from OpenID Connect among %q, which all have this email address", address, own[0].Username, names)
+	return own[0], own[0].Username, ""
+}
+
+// oidcAccountNamed reads a single sign-on account by its name.
+func (s *Server) oidcAccountNamed(name string) (*db.User, string) {
+	user, err := s.db.GetUser(name)
+	if err != nil {
+		log.Printf("[OIDC] DB error looking up user %s: %v", name, err)
+		return nil, "oidc_error"
+	}
+	if user == nil || !signsInWithOIDC(user) {
+		log.Printf("[OIDC] The account %s was removed or changed during the sign-on", name)
+		return nil, "oidc_error"
+	}
+	return user, ""
 }
 
 // oidcAccountWithoutAddress decides about a sign-on whose only account by

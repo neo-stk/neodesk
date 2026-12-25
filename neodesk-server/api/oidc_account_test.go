@@ -131,8 +131,8 @@ func TestSignOnLeavesAccountsNamedLikeTheAddress(t *testing.T) {
 
 // An address that changed at the provider and was entered on the account
 // brings the person back to it, whatever the account is named. Two accounts
-// with the address are nobody's, and neither is one whose provider did not
-// vouch for it.
+// of OpenID Connect with the address are nobody's, and neither is one whose
+// provider did not vouch for it.
 func TestSignOnFindsTheAccountByAnAddressThatChanged(t *testing.T) {
 	eachSignOnServer(t, func(t *testing.T, srv *Server, add func(name, provider, address string) int64) {
 		domain := add("eva.smith@old.example", db.AuthProviderOIDC, "Eva.Smith@new.example")
@@ -166,6 +166,62 @@ func TestSignOnFindsTheAccountByAnAddressThatChanged(t *testing.T) {
 				t.Errorf("%s: %+v, %q", short, user, code)
 			}
 		}
+	})
+}
+
+// A person with an account from SCIM and one from OpenID Connect signs in to
+// the second, also after an update back and forward, as long as neither is
+// disabled and no other one has the address.
+func TestSignOnWithAnAccountFromSCIM(t *testing.T) {
+	eachSignOnServer(t, func(t *testing.T, srv *Server, add func(name, provider, address string) int64) {
+		signsIn := func(when string, want int64) {
+			t.Helper()
+			for _, cfg := range []*auth.OIDCConfig{signupOff, signupOn} {
+				if user, code := srv.ensureOIDCUser(byAddress("anna", "anna@one.example"), cfg); code != "" || user.ID != want {
+					t.Errorf("%s: %+v, %q, want account %d", when, user, code, want)
+				}
+			}
+		}
+		refused := func(when, want string) {
+			t.Helper()
+			if user, code := srv.ensureOIDCUser(byAddress("anna", "anna@one.example"), signupOn); user != nil || code != want {
+				t.Errorf("%s: %+v, %q, want %q", when, user, code, want)
+			}
+		}
+		disable := func(id int64, disabled bool) {
+			t.Helper()
+			if err := srv.db.SetUserDisabled(id, disabled); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		scim := add("anna@one.example", db.AuthProviderSCIM, "Anna@one.example")
+		signsIn("with the account from SCIM", scim)
+		// An account can have a shorter name
+		own := add("anna", db.AuthProviderOIDC, "anna@one.example")
+		signsIn("with both", own)
+
+		for _, id := range []int64{scim, own} {
+			disable(id, true)
+			refused("with one of them disabled", "account_disabled")
+			disable(id, false)
+			signsIn("with both enabled again", own)
+		}
+
+		second := add("anna.berg", db.AuthProviderSCIM, "anna@one.example")
+		signsIn("with two from SCIM", own)
+		third := add("a.berg", db.AuthProviderOIDC, "anna@one.example")
+		refused("with two from OpenID Connect", errSignOnAddress)
+		for _, id := range []int64{own, third} {
+			if err := srv.db.DeleteUser(id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		refused("with two from SCIM alone", errSignOnAddress)
+		if err := srv.db.DeleteUser(second); err != nil {
+			t.Fatal(err)
+		}
+		signsIn("with the first one alone", scim)
 	})
 }
 

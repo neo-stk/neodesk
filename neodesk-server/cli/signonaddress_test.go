@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -70,7 +71,7 @@ func checkSignOnAddress(t *testing.T, users *sql.DB, postgres, console bool, cwd
 			resetOptions{exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: cwd})
 		return status, out.String()
 	}
-	for name, provider := range map[string]string{"anna": "oidc", "bert": "scim", "carl": "local", "dora": "ldap", "emil": "saml"} {
+	for name, provider := range map[string]string{"anna": "oidc", "bert": "scim", "carl": "local", "dora": "ldap", "emil": "saml", "fred": "oidc", "gina": "scim"} {
 		if _, err := users.Exec(`INSERT INTO users (username, password_hash, role, auth_provider) VALUES ('` + name + `', 'x', 'viewer', '` + provider + `')`); err != nil {
 			t.Fatal(err)
 		}
@@ -90,11 +91,15 @@ func checkSignOnAddress(t *testing.T, users *sql.DB, postgres, console bool, cwd
 		{[]string{"anna", "Anna <anna@one.example>"}, 1, "is no email address"},
 		{[]string{"anna", "anna@one.example"}, 0, "anna has the email address anna@one.example now"},
 		{[]string{"anna"}, 0, "anna@one.example\n"},
-		{[]string{"anna", "ANNA@one.example"}, 0, "Nothing was changed"},
+		{[]string{"anna", "ANNA@one.example"}, 0, "already. Its console sessions and app sign-ins were ended"},
 		{[]string{"bert", "Anna@One.example"}, 1, "anna has this email address already"},
 		{[]string{"bert"}, 0, "bert has no confirmed email address"},
 		{[]string{"anna", "anna@two.example"}, 0, "anna has the email address anna@two.example now"},
 		{[]string{"bert", "anna@one.example"}, 0, "bert has the email address anna@one.example now"},
+		{[]string{"gina", "anna@one.example"}, 1, "bert has this email address already"},
+		{[]string{"fred", "anna@two.example"}, 1, "anna has this email address already"},
+		{[]string{"anna", "anna@one.example"}, 0, "anna has the email address anna@one.example now"},
+		{[]string{"anna", "anna@two.example"}, 0, "anna has the email address anna@two.example now"},
 	} {
 		if status, out := run(step.args...); status != step.status || !strings.Contains(out, step.out) {
 			t.Errorf("%q: %d %q, want %d %q", step.args, status, out, step.status, step.out)
@@ -110,9 +115,32 @@ func checkSignOnAddress(t *testing.T, users *sql.DB, postgres, console bool, cwd
 	}
 	var entries int
 	err = users.QueryRow(`SELECT COUNT(*) FROM audit_log a JOIN users u ON u.id = a.target_user_id WHERE a.action = 'email_changed' AND a.details LIKE '%command line%'`).Scan(&entries)
-	if console && (err != nil || entries != 3) {
-		t.Errorf("%d audit entries (%v), want 3", entries, err)
+	if console && (err != nil || entries != 5) {
+		t.Errorf("%d audit entries (%v), want 5", entries, err)
 	}
+
+	// A run that could not end the sign-ins says so, and the next one ends them
+	exec := func(query string) {
+		t.Helper()
+		if _, err := users.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE users SET credentials_changed_at = 0`)
+	exec(`ALTER TABLE users RENAME COLUMN credentials_changed_at TO away`)
+	if status, out := run("anna", "anna@four.example"); status != 1 || !strings.Contains(out, "Run the command again") {
+		t.Errorf("while the sign-ins can't be ended: %d %q", status, out)
+	}
+	exec(`ALTER TABLE users RENAME COLUMN away TO credentials_changed_at`)
+	started := time.Now().Unix()
+	if status, out := run("anna", "anna@four.example"); status != 0 {
+		t.Errorf("the second run: %d %q", status, out)
+	}
+	var from int64
+	if err := users.QueryRow(`SELECT credentials_changed_at FROM users WHERE username = 'anna'`).Scan(&from); err != nil || from <= started {
+		t.Errorf("sign-ins count from %d (%v), want after %d", from, err, started)
+	}
+
 	if _, out := run("anna", "anna@three.example"); console == strings.Contains(out, "This server has no audit log") {
 		t.Errorf("with the console %v: %q", console, out)
 	}
