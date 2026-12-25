@@ -5,6 +5,70 @@
 
 ---
 
+## [4.3.3] — 2026-12-25
+
+### Added
+- A managed Mac can open a terminal and send files while nobody is signed in, off by default. It takes effect with a later version of the apps (#1283).
+- Under the oldest key exchange, **Version 2** (quantum-safe) can be required now. It needs Desktop, Headless or Companion 1.7.1 on every computer.
+- The server events show when an audit record of a computer was too large for the server and is missing, one entry per computer and hour with a count. Needs the next version of the apps (#1389).
+- The audit log has an entry for every sign-in the console refuses, also for single sign-on and passkeys (#1402).
+- The account history shows an invite that was sent again, a changed name and sessions an administrator ended (#1409).
+
+### Changed
+- Single sign-on (OIDC and SAML): the role of a person's mapped group always counts, and the default role only applies when no group matches. People whose default role was higher than their group's role get the group's role at their next sign-in, so check your group mapping before the update (#1402).
+- Enrollment tokens and API keys refuse a negative lifetime (#1394).
+- Client features and remote control taken away from an account count for open sessions within seconds (#1396).
+- The console asks for a stored password, token or header value again when the address of that mail server, webhook, notification channel or NeoPBX changes (#1396).
+- A session uses only a relay that the network rules of both organizations allow, and is refused when there is none. A stored rule that isn't valid is in the log (#1403).
+- Ended sign-ins of the desktop apps are deleted after 7 days and finished device commands after 90 (#1395).
+- Removing your email address asks first and wants your password (#1405).
+- The console asks for the directory's or identity provider's password again when the address in the LDAP or OIDC settings changes, or when encryption or the certificate check is turned off. The general config API no longer takes `ldap.*` and `oidc.*` keys and names the right route (#1407).
+- Behind a reverse proxy (`TRUST_PROXY`, `TRUSTED_PROXIES`), enrollment, pairing and the other public requests are counted per client, no longer all together (#1407).
+- `neodesk mcp` shows the person every value a command sends when it asks, and also asks before changes to SAML, passkeys, password sign-in, address book members and a device's access policy (#1408).
+- Wazuh and other event targets get wrong second factor codes of the apps as sign-in events, like those of the console (#1408).
+- The installers check the SHA-256 of the Go archive, and hand the PostgreSQL password to other programs in the environment, not in their arguments (#1408).
+- When the storage keeps the files of a deleted recording, the server tries again until they are gone. The recording itself disappears from the console at once (#1409).
+- The data protection page says that no app applies its policies yet (#1409).
+
+### Fixed
+- Computers with long names, a folder or a token can register: the server takes registrations up to 8 kB, 1 kB until now, and says so when one is larger. Audit records may be larger too (#1380).
+- Companions without an update group no longer show "Automatic updates" while approval before rollout is on; the page shows the approved release and how far each one is (#1379).
+- Devices that can't use UDP keep their connection to the server instead of starting it anew every 19 seconds (#1381).
+- The switch for the mail about a changed password can be saved (#1402).
+- Blocklist file: spaces and capitals around `id:` are read, and a line that is no entry is named in the log (#1403).
+- A device keeps its second factor, key, notes and mesh group when its ID changes (#1395).
+- The chat settings say when they can't be read, and saving changes only what you changed (#1405).
+- Text typed into a field of the viewer page stays out of a MeshCentral session (#1405).
+- LDAP and single sign-on: the settings page says when the stored settings can't be read, where it showed defaults before, and sign-in keeps the settings it has until they can be read again (#1407).
+- Deleting a device names the linked devices that could not be deleted with it (#1407).
+- The audit log names the person for actions on MeshCentral devices and agents, and the account and device for invites and device keys (#1407).
+- Cancelling a response action says when it was too late (#1407).
+- `neodesk logout --revoke` ends the saved token at its own server, whatever the environment names (#1408).
+- An ended support session stays ended after a restart (#1409).
+- Erasing a person also takes their name out of the audit log where a sentence ends with it (#1409).
+
+### Security
+- A managed Mac's isolation no longer depends on what the app of the signed-in person reports: the background service always hears its state from the server (#1400).
+- A computer that is blocked or isolated can't change its own ID, and its background service has request limits of its own (#1404).
+- Single sign-on: an empty name claim counts as missing, and the verified email address or the ID of the account is used instead. Without either, the sign-in is refused (#1402).
+- Accounts limited to some devices see and use only those devices everywhere: chat, address books, help requests, CDAP devices and alerts, remote targets, alert mutes and the organization page, on the console and on the API port. When the server can't read what an account may see, it answers with an error instead of showing too much (#1395, #1399, #1401).
+- A device that loses a tag also loses the access that tag gave (#1399).
+- Tasks and scripts for a tag run only on devices with exactly that tag (#1395).
+- API tokens: every console address goes through the token's rules, however it is written (#1394).
+- A known device without a stored key needs its device token or an approval for its first one (#1394).
+- Recording uploads need the device's token before anything is read, and only as many run at once as the server has room for (#1396).
+- MeshCentral agents open a session only to the server's own certificate. Behind a reverse proxy set MESH_WEB_CERT_FILE; the log says when no certificate is known (#1403).
+- RDP and VNC sessions work with any letter in a name or password. Accounts limited to some devices open only the remote targets they may see, also through the API (#1405).
+- A pairing or invite code admits exactly as many devices as it was made for, also when several ask at the same time (#1407).
+- Accounts limited to some devices can't take a device out of a folder, tag group or field group that is closed to them. An address book's tags go only to devices the account may see (#1407).
+- An organization's policies change only through the policy route; its general settings refuse them (#1407).
+- REST bridge: webhooks need a secret (`http.webhook_secret`), and the bridge listens only on its own machine unless `http.webhook_host` says otherwise. Set both before you update the bridge (#1408).
+- A recording that has ended stays as it is: the app can't change or remove it any more (#1409).
+- The console's file browser, transfers, tickets and restores judge a link by the place it points to, also when nothing is there yet (#1409).
+- Wazuh: a connection is stored together with its agent group, and without a group it reads and shows nothing. A sync stops when it can't tell which agents still wait for their group (#1409).
+
+---
+
 ## [4.3.2] — 2026-12-25
 
 ### Added
