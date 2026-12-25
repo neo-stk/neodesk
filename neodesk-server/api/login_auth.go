@@ -139,6 +139,9 @@ const (
 	// passwordLoginOff: a super admin turned password sign-in off for
 	// everyone (Settings, Sign-in; A286). The password is not looked at.
 	passwordLoginOff
+	// passwordLoginRulesUnread: the database did not say whether password
+	// sign-in is off. The password is not looked at.
+	passwordLoginRulesUnread
 )
 
 // configPasswordSignInOff is the server_config key of the switch that
@@ -146,12 +149,12 @@ const (
 const configPasswordSignInOff = "password_signin_off"
 
 // passwordSignInOff reports whether password sign-in is off.
-func (s *Server) passwordSignInOff() bool {
+func (s *Server) passwordSignInOff() (bool, error) {
 	if s.db == nil {
-		return false
+		return false, nil
 	}
 	v, err := s.db.GetConfig(configPasswordSignInOff)
-	return err == nil && v == "true"
+	return v == "true", err
 }
 
 // writePasswordSignInOff answers a password sign-in while it is off.
@@ -211,7 +214,10 @@ func (s *Server) authenticatePasswordLogin(username, password, clientIP string) 
 // deadline of ctx (directoryContext): a directory that answers too late
 // gives passwordLoginTimeout, and nothing is written for it.
 func (s *Server) authenticatePasswordLoginContext(ctx context.Context, username, password, clientIP string) passwordLoginResult {
-	if s.passwordSignInOff() {
+	if off, err := s.passwordSignInOff(); err != nil {
+		log.Printf("[auth] Reading whether password sign-in is off failed: %v", err)
+		return passwordLoginResult{Status: passwordLoginRulesUnread}
+	} else if off {
 		return passwordLoginResult{Status: passwordLoginOff}
 	}
 	user, err := s.db.GetUser(username)

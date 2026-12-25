@@ -490,6 +490,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	case passwordLoginOff:
 		writePasswordSignInOff(w)
 		return
+	case passwordLoginRulesUnread:
+		writeSignInRulesUnread(w)
+		return
 	case passwordLoginOIDC:
 		s.countFailedSignIn(clientIP, userKey)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "This account uses single sign-on. Please log in with your identity provider."})
@@ -504,16 +507,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := login.User
-	if s.twoFactorSetupDue(user) {
-		writeTwoFactorSetupDue(w)
-		return
-	}
-	if s.passwordChangeDue(user) {
-		writePasswordChangeDue(w)
-		return
-	}
-	if s.passkeyDue(user) {
-		writePasskeyDue(w)
+	if s.writeSignInRefusal(w, user) {
 		return
 	}
 

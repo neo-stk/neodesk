@@ -386,7 +386,7 @@ func (s *Server) SetConsoleSignIn(usable func(ctx context.Context) bool) {
 // page. While password sign-in is off, that takes single sign-on or a
 // passkey. A console in another process isn't asked and counts as usable.
 func (s *Server) consoleCanSignIn(ctx context.Context) bool {
-	if !s.passwordSignInOff() || s.providerAvailable() {
+	if off, _ := s.passwordSignInOff(); !off || s.providerAvailable() {
 		return true
 	}
 	s.consoleAddressMu.RLock()
@@ -548,7 +548,13 @@ func (s *Server) pollConsoleLogin(w http.ResponseWriter, r *http.Request, code s
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "User not found"})
 		return
 	}
-	if refuse := s.consoleLoginRefusal(user); refuse != nil {
+	refuse, err := s.consoleLoginRefusal(user)
+	if err != nil {
+		log.Printf("[console sign-in] reading the sign-in rules of %q failed: %v", user.Username, err)
+		writeSignInRulesUnread(w)
+		return
+	}
+	if refuse != nil {
 		if s.auditLog != nil {
 			s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, user.Username, map[string]string{
 				"method": consoleLoginMethod, "reason": refuse.code, "client_id": l.deviceID,
@@ -587,17 +593,22 @@ func (e *consoleLoginRefused) Error() string { return e.code }
 
 // consoleLoginRefusal is the refusal the desktop password sign-in makes
 // for this account (disabled, two-factor setup due, password change due),
-// nil when it may sign in.
-func (s *Server) consoleLoginRefusal(user *db.User) *consoleLoginRefused {
-	switch {
-	case user.Disabled:
-		return &consoleLoginRefused{code: "account_disabled", write: writeAccountDisabled}
-	case s.twoFactorSetupDue(user):
-		return &consoleLoginRefused{code: "totp_setup_required", write: writeTwoFactorSetupDue}
-	case s.passwordChangeDue(user):
-		return &consoleLoginRefused{code: "password_change_required", write: writePasswordChangeDue}
+// nil when it may sign in. An error says the rules could not be read.
+func (s *Server) consoleLoginRefusal(user *db.User) (*consoleLoginRefused, error) {
+	if user.Disabled {
+		return &consoleLoginRefused{code: "account_disabled", write: writeAccountDisabled}, nil
 	}
-	return nil
+	if due, err := s.twoFactorSetupDue(user); err != nil {
+		return nil, err
+	} else if due {
+		return &consoleLoginRefused{code: "totp_setup_required", write: writeTwoFactorSetupDue}, nil
+	}
+	if due, err := s.passwordChangeDue(user); err != nil {
+		return nil, err
+	} else if due {
+		return &consoleLoginRefused{code: "password_change_required", write: writePasswordChangeDue}, nil
+	}
+	return nil, nil
 }
 
 // consoleLoginView is a request as the console's page shows it.
@@ -680,7 +691,11 @@ func (s *Server) handleConsoleLoginDecide(allow bool) http.HandlerFunc {
 				if user == nil {
 					return &consoleLoginRefused{code: "account_unknown"}
 				}
-				if refuse := s.consoleLoginRefusal(user); refuse != nil {
+				refuse, err := s.consoleLoginRefusal(user)
+				if err != nil {
+					return err
+				}
+				if refuse != nil {
 					return refuse
 				}
 				return nil

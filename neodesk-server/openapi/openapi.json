@@ -81431,6 +81431,16 @@
        }
       }
      },
+     "503": {
+      "description": "The sign-in rules could not be read from the database, so nobody is signed in; try again (code sign_in_rules_unavailable)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
      "504": {
       "description": "The directory did not answer in time",
       "content": {
@@ -93936,6 +93946,16 @@
      },
      "429": {
       "description": "Too many sign-in attempts",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "The sign-in rules could not be read from the database, so nobody is signed in; try again (code sign_in_rules_unavailable)",
       "content": {
        "application/json": {
         "schema": {
