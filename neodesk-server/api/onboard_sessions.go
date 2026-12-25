@@ -9,6 +9,7 @@ package api
 import (
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"regexp"
 )
@@ -70,10 +71,11 @@ func (f supportSessionFields) open() bool {
 
 // noteQuickSupportDevice keeps the device's note of its open session in
 // step with the record: written while the session is open, removed once
-// it ended. A note of another session of the device stays.
-func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) {
+// it ended. A note of another session of the device stays. The error is
+// that of a note that couldn't be written: the device then has no limits.
+func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) error {
 	if rec.DeviceID == "" {
-		return
+		return nil
 	}
 	key := quickSupportDevicePrefix + rec.DeviceID
 	if rec.open() {
@@ -82,18 +84,18 @@ func (s *Server) noteQuickSupportDevice(id string, rec supportSessionFields) {
 			grants = []string{}
 		}
 		data, _ := json.Marshal(map[string]any{"session": id, "grants": grants})
-		_ = s.db.SetConfig(key, string(data))
-		return
+		return s.db.SetConfig(key, string(data))
 	}
 	var note struct {
 		Session string `json:"session"`
 	}
 	if raw, err := s.db.GetConfig(key); err == nil && raw != "" {
 		if json.Unmarshal([]byte(raw), &note) == nil && note.Session != id {
-			return
+			return nil
 		}
 		_ = s.db.DeleteConfig(key)
 	}
+	return nil
 }
 
 // handleSupportSessionPut stores a record as it is sent.
@@ -115,7 +117,11 @@ func (s *Server) handleSupportSessionPut(w http.ResponseWriter, r *http.Request)
 	}
 	var rec supportSessionFields
 	if json.Unmarshal(data, &rec) == nil {
-		s.noteQuickSupportDevice(id, rec)
+		if err := s.noteQuickSupportDevice(id, rec); err != nil {
+			log.Printf("[API] quick support session %s: its device %s couldn't be noted: %v", id, rec.DeviceID, err)
+			onboardFail(w, http.StatusInternalServerError, "store_failed")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true})
 }
@@ -132,7 +138,7 @@ func (s *Server) handleSupportSessionDelete(w http.ResponseWriter, r *http.Reque
 		var rec supportSessionFields
 		if json.Unmarshal([]byte(raw), &rec) == nil {
 			rec.Status = "ended"
-			s.noteQuickSupportDevice(id, rec)
+			_ = s.noteQuickSupportDevice(id, rec)
 		}
 	}
 	if err := s.db.DeleteConfig(supportSessionPrefix + id); err != nil {
