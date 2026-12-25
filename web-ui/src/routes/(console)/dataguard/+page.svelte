@@ -270,8 +270,10 @@
 			<h1>{t('nav.dataguard')}</h1>
 			<p class="page-description">{t('dataguard.page_description')}</p>
 		</div>
-		<!-- Only the NeoDesk client fetches the policies (L413): true for the whole page, said once at the top -->
-		<div class="client-note"><Notice id="dg-client-note" message={t('dataguard.client_note')} /></div>
+		<!-- No app fetches the policies: true for the whole page, said once at the top -->
+		<div class="client-note">
+			<Notice id="dg-client-note" tone="warning" message={t('dataguard.client_note')} />
+		</div>
 
 		<Tabs {tabs} value={shownTab} label={t('dataguard.views_label')} onchange={selectTab}>
 			{#snippet children(id)}
