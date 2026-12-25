@@ -170,7 +170,7 @@ An empty request of format 2 has 3.5 kB, its answer 1.7 kB. The body limits of t
 | Any other request with `X-NeoDesk-Envelope: 1` | the path's own limit, times 4/3, plus 4096 bytes, rounded up |
 | Requests without an envelope | as before |
 
-With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 6827 bytes, `/api/audit/file` 9558, and `GET /api/peers` 5462.
+With that a sealed `/api/audit/conn` or `/api/audit/alarm` may have 15,019 bytes, `/api/audit/file` 25,942, and `GET /api/peers` 5462. Servers up to 4.3.2 take 6827 and 9558 bytes of the records, and 1024 bytes of a registration.
 
 ### Audit records
 

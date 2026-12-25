@@ -118,9 +118,10 @@ func TestSealedRequestsHaveRoomForTheirEnvelope(t *testing.T) {
 		method, path  string
 		plain, sealed int
 	}{
-		{"POST", "/api/audit/conn", 2048, 6827},
-		{"POST", "/api/audit/alarm", 2048, 6827},
-		{"POST", "/api/audit/file", 4096, 9558},
+		{"POST", "/api/audit/conn", 8192, 15019},
+		{"POST", "/api/audit/alarm", 8192, 15019},
+		{"POST", "/api/audit/file", 16384, 25942},
+		{"POST", "/api/devices/register", 8192, 15019},
 		{"GET", "/api/peers", 1024, 5462},
 	} {
 		for _, sealed := range []bool{false, true} {

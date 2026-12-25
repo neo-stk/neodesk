@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -106,6 +107,12 @@ var wanPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^/api/companion-update/(generic|embedded)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$`),
 }
 
+// wanAssignPath is the app's --assign, with up to a dozen names and a note
+// the administrator writes.
+var wanAssignPath = regexp.MustCompile(`^/api/devices/[A-Za-z0-9_-]{1,36}/assign$`)
+
+const wanAssignBodyLimit = 8192
+
 // wanWritePatterns are the paths with a parameter that take a write, with
 // the methods each takes: the app's --assign and RustDesk Pro scripts post
 // to a device's assign route with its ID or its GUID, and RustDesk's
@@ -115,7 +122,7 @@ var wanWritePatterns = []struct {
 	pattern *regexp.Regexp
 	methods []string
 }{
-	{regexp.MustCompile(`^/api/devices/[A-Za-z0-9_-]{1,36}/assign$`), []string{http.MethodPost}},
+	{wanAssignPath, []string{http.MethodPost}},
 	{regexp.MustCompile(`(?i)^/api/strategies/[0-9a-f-]{36}$`), []string{http.MethodGet, http.MethodDelete}},
 	{regexp.MustCompile(`(?i)^/api/strategies/[0-9a-f-]{36}/status$`), []string{http.MethodPut}},
 }
@@ -179,15 +186,20 @@ var wanBodyLimits = map[string]int64{
 	"/api/pairing/config": 512,
 	"/api/ab":             524288,
 	"/api/ab/personal":    524288,
-	"/api/audit/conn":     2048,
-	"/api/audit/file":     4096,
-	"/api/audit/alarm":    2048,
-	"/api/device-group":   2048,
-	"/api/user-groups":    2048,
-	"/api/strategies":     4096,
-	"/api/group":          2048,
-	"/api/group/get":      2048,
-	"/api/peers/list":     2048,
+	// the names, IDs and addresses the other side sent, and for files a path
+	// and the names of ten of them
+	"/api/audit/conn":  8192,
+	"/api/audit/file":  16384,
+	"/api/audit/alarm": 8192,
+	// every field at its longest (enrollmentFieldCaps in package api), as
+	// JSON writes quotes, and what the apps say about themselves
+	"/api/devices/register": 8192,
+	"/api/device-group":     2048,
+	"/api/user-groups":      2048,
+	"/api/strategies":       4096,
+	"/api/group":            2048,
+	"/api/group/get":        2048,
+	"/api/peers/list":       2048,
 	// a state and a detail of up to 200 characters per kind of rule
 	"/api/nd/resource-policy/report": 4096,
 	// up to 50 drives with a label of up to 100 characters each
@@ -202,6 +214,10 @@ const wanDefaultBodyLimit = 1024
 // the two keys and the signature beside it.
 func sealedLimit(limit int64) int64 { return (limit*4+2)/3 + 4096 }
 
+// BodyLimit is the most bytes the client API port takes for path without an
+// envelope.
+func BodyLimit(path string) int64 { return bodyLimit(path) }
+
 // bodyLimit is the limit of a body for path without an envelope.
 func bodyLimit(path string) int64 {
 	if _, book := wanAddressBookPath(path); book {
@@ -209,6 +225,9 @@ func bodyLimit(path string) int64 {
 	}
 	if limit, ok := wanBodyLimits[path]; ok {
 		return limit
+	}
+	if wanAssignPath.MatchString(path) {
+		return wanAssignBodyLimit
 	}
 	return wanDefaultBodyLimit
 }
@@ -559,7 +578,11 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			}
 			if int64(len(body)) > limit {
 				w.Header().Set("Connection", "close")
-				httpx.WriteJSON(w, r, http.StatusRequestEntityTooLarge, wanMessage{"Request too large"})
+				message := "Request too large"
+				if p == "/api/devices/register" {
+					message = fmt.Sprintf("This computer's registration is too large, the server takes at most %d bytes", limit)
+				}
+				httpx.WriteJSON(w, r, http.StatusRequestEntityTooLarge, wanMessage{message})
 				return
 			}
 			if tw, ok := w.(*timeoutWriter); ok {
