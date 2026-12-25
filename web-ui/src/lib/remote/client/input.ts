@@ -445,13 +445,15 @@ export class RDInput {
 
 	_handleKeyUp(e: KeyboardEvent): void {
 		if (!this.enabled) return;
-		if (this._isInputFocused()) return;
+		// A key pressed on the device is let go there, wherever the focus went since
+		const onPage = this._isInputFocused();
+		if (onPage && !this.pressedKeys.has(e.code)) return;
 
 		const wasDead = this._deadCodes.has(e.code) || e.key === 'Dead';
-		if (!wasDead) {
-			e.preventDefault();
+		if (!onPage) {
+			if (!wasDead) e.preventDefault();
+			e.stopPropagation();
 		}
-		e.stopPropagation();
 
 		this.pressedKeys.delete(e.code);
 		if (wasDead) {

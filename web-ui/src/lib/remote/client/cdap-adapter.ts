@@ -1617,10 +1617,12 @@ export class CDAPSession {
 	}
 	_handleKeyUp(e: KeyboardEvent): void {
 		if (!this._connected) return;
-		if (this._isInputFocused()) return;
-		this._pressedKeys.delete(e.code);
+		// A key pressed on the device is let go there, wherever the focus went since
+		const held = this._pressedKeys.delete(e.code);
+		const onPage = this._isInputFocused();
+		if (onPage && !held) return;
 		this._sendKeyEvent(e, false);
-		e.preventDefault();
+		if (!onPage) e.preventDefault();
 	}
 
 	_sendKeyEvent(e: KeyboardEvent, down: boolean): void {

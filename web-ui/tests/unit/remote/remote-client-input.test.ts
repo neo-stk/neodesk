@@ -5,6 +5,7 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import type { MessageInit } from '../../../src/lib/remote/client/generated/protos.ts';
+import { CDAPSession } from '../../../src/lib/remote/client/cdap-adapter.ts';
 import { RDCliprdr, type RDCliprdrClient } from '../../../src/lib/remote/client/cliprdr.ts';
 import { RDInput } from '../../../src/lib/remote/client/input.ts';
 import { RDProtocol } from '../../../src/lib/remote/client/protocol.ts';
@@ -51,6 +52,58 @@ describe('mouse buttons', () => {
 		input.stop();
 		expect(masks(sent)).toEqual([DOWN_LEFT, UP_LEFT]);
 		expect(sent[1]!.mouseEvent).toMatchObject({ x: 20, y: 30 });
+	});
+});
+
+describe('a key held while the focus moves to a control of the page', () => {
+	/** Presses Control on the picture and lets it go on a button, and types on the button in between */
+	function holdAndMove(canvas: HTMLCanvasElement) {
+		const button = document.createElement('button');
+		document.body.append(canvas, button);
+		canvas.tabIndex = 0;
+		const key = (type: string, code: string, name: string) => {
+			const e = new KeyboardEvent(type, { code, key: name, bubbles: true, cancelable: true });
+			document.activeElement!.dispatchEvent(e);
+			return e.defaultPrevented;
+		};
+		canvas.focus();
+		key('keydown', 'ControlLeft', 'Control');
+		button.focus();
+		const kept = [
+			key('keydown', 'Enter', 'Enter'),
+			key('keyup', 'Enter', 'Enter'),
+			key('keyup', 'ControlLeft', 'Control')
+		];
+		canvas.remove();
+		button.remove();
+		// The page's control gets every event
+		expect(kept).toEqual([false, false, false]);
+	}
+
+	test('is let go on the device in a RustDesk session', () => {
+		const sent: Sent[] = [];
+		const canvas = document.createElement('canvas');
+		const input = new g.RDInput(canvas, renderer, (m: Sent) => sent.push(m));
+		input.start();
+		holdAndMove(canvas);
+		expect(sent.map((m) => !!m.keyEvent?.down)).toEqual([true, false]);
+		expect(input.pressedKeys.size).toBe(0);
+		input.stop();
+	});
+
+	test('is let go on the device in a CDAP session', () => {
+		const canvas = document.createElement('canvas');
+		const session = new CDAPSession(canvas, { deviceId: 'cdap-1' });
+		const sent: unknown[] = [];
+		session._send = (m: unknown) => void sent.push(m);
+		session._connected = true;
+		session._bindInput();
+		holdAndMove(canvas);
+		expect(sent).toMatchObject([
+			{ code: 'ControlLeft', down: true },
+			{ code: 'ControlLeft', down: false }
+		]);
+		session._unbindInput();
 	});
 });
 
