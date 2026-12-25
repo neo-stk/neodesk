@@ -82,6 +82,8 @@ type options struct {
 	env   map[string]string
 	// db is the database to run on; nil is a new SQLite one.
 	db *store.DB
+	// api answers for the API server; nil knows no devices
+	api *routetest.API
 }
 
 // newWorld is a console with the real language files, a made-up mail
@@ -114,6 +116,7 @@ func newWorld(t *testing.T, o options) (*routetest.World, *outbox) {
 		opts.Roles = o.roles
 	}
 	opts.DB = o.db
+	opts.API = o.api
 	w := routetest.New(t, opts)
 	box := &outbox{}
 	w.Server.Deps().Mail = mail.New(mail.Options{DB: w.DB, Transport: box, Getenv: func(name string) string { return env[name] }})
