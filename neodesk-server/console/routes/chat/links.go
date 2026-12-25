@@ -167,9 +167,9 @@ func mayDownload(ctx context.Context, dir string, scope Scope, user *session.Use
 }
 
 // shareFile notes that file id was shared into a conversation, when the
-// account that shared it may download it and the file is there. A share
-// of anything else changes nothing.
-func shareFile(ctx context.Context, dir string, scope Scope, user *session.User, id, conversation string) error {
+// account that shared it may download it (mayDownload, with the same
+// members) and the file is there. A share of anything else changes nothing.
+func shareFile(ctx context.Context, dir string, scope Scope, user *session.User, id, conversation string, members func(ctx context.Context, user *session.User, conv string) bool) error {
 	if dir == "" || !isFileID(id) || conversation == "" {
 		return nil
 	}
@@ -177,7 +177,7 @@ func shareFile(ctx context.Context, dir string, scope Scope, user *session.User,
 	if err != nil || name == "" {
 		return err
 	}
-	allowed, err := mayDownload(ctx, dir, scope, user, id, nil)
+	allowed, err := mayDownload(ctx, dir, scope, user, id, members)
 	if err != nil || !allowed {
 		return err
 	}
