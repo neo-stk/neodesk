@@ -36,7 +36,7 @@ func TestGuacFieldsCountCharacters(t *testing.T) {
 	target := &db.RemoteTarget{Host: "10.9.9.9", Port: 3389, CredentialMode: "saved"}
 	names := []string{"timezone", "hostname", "password", "read-only"}
 	zone := "ä€🔒,Zürich"
-	args := rewriteRemoteTargetConnect([]string{zone, "x", "", "false"}, names, target, "pässword", remoteTargetLimits{readOnly: true})
+	args := rewriteRemoteTargetConnect([]string{zone, "x", "", "false"}, names, target, "pässword", remoteTargetSecurity{}, remoteTargetLimits{readOnly: true})
 	wire := encodeGuacInstruction(guacInstruction{opcode: "connect", args: args})
 	if want := "7.connect,10." + zone + ",8.10.9.9.9,8.pässword,4.true;"; string(wire) != want {
 		t.Fatalf("on the wire %q, want %q", wire, want)
@@ -94,7 +94,7 @@ func TestRewriteRemoteTargetConnectPinsServerValues(t *testing.T) {
 		[]string{"hostname", "port", "username", "password", "ignore-cert"},
 		target,
 		"secret",
-		remoteTargetLimits{},
+		remoteTargetSecurity{}, remoteTargetLimits{},
 	)
 	want := []string{"192.168.10.5", "3389", "operator", "secret", "false"}
 	for index := range want {

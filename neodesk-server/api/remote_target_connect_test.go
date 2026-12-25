@@ -30,7 +30,7 @@ func TestRewriteRemoteTargetConnectAllowlist(t *testing.T) {
 		"gateway-hostname", "dest-host", "wol-send-packet", "ignore-cert", "disable-copy"}
 	values := []string{"VERSION_1_5_0", "127.0.0.1", "6379", "alice", "pw", "1280", "96",
 		"true", "/", "/etc/cron.d", "true", "evil.example", "evil.example", "127.0.0.1", "true", "true", "true", "extra"}
-	got := rewriteRemoteTargetConnect(values, names, target, "", remoteTargetLimits{})
+	got := rewriteRemoteTargetConnect(values, names, target, "", remoteTargetSecurity{}, remoteTargetLimits{})
 	want := []string{"VERSION_1_5_0", "10.9.9.9", "5900", "alice", "pw", "1280", "96",
 		"", "", "", "", "", "", "", "", "false", "true"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
@@ -255,7 +255,7 @@ func TestRemoteTargetLimitsOverTheBrowser(t *testing.T) {
 		{"no clipboard", remoteTargetLimits{noClipboard: true}, "10.9.9.9|false|true|true|false|1280"},
 		{"no audio", remoteTargetLimits{noAudio: true}, "10.9.9.9|false|false||true|1280"},
 	} {
-		if got := strings.Join(rewriteRemoteTargetConnect(values, names, target, "", c.limits), "|"); got != c.want {
+		if got := strings.Join(rewriteRemoteTargetConnect(values, names, target, "", remoteTargetSecurity{}, c.limits), "|"); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
