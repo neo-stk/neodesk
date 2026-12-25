@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -987,7 +988,7 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 		// Keep it so approval can authorize the existing connection; an
 		// untracked registration is still removed as before.
 		if s.isPendingEnrollment(id) {
-			s.notePendingRegisterUUID(id, msg.Uuid)
+			s.notePendingRegisterPk(id, clientHost, msg.Uuid, msg.Pk)
 		}
 		if !s.isPendingEnrollment(id) || s.peers.Get(id) == nil {
 			s.peers.Remove(id)
@@ -4194,40 +4195,106 @@ func (s *Server) closeAdmittedPendingEnrollment(id string, uuid []byte, clientIP
 	}
 }
 
-// pendingRegisterUUIDField holds, in a waiting request, the uuid of the
-// first RegisterPk the device sent for it (hex). The API fills the
-// request's name, system and version from system information that carries
-// the same uuid (a stock RustDesk client sends nothing else before it is
-// approved). Approval does not read it: the key and uuid are still bound by
-// the first RegisterPk after approval.
-const pendingRegisterUUIDField = "register_uuid"
+// pendingRegisterUUIDField and pendingRegisterPKField hold, in a waiting
+// request, the uuid (hex) and the key (base64) of the RegisterPk the device
+// sent for it. The approval binds both to the device, and the API adds the
+// details that computer sends (api/pending_identity.go).
+const (
+	pendingRegisterUUIDField = "register_uuid"
+	pendingRegisterPKField   = "register_pk"
+)
 
-// notePendingRegisterUUID keeps the uuid of the first RegisterPk of a
-// waiting device in its request.
-func (s *Server) notePendingRegisterUUID(peerID string, uuid []byte) {
-	if s.db == nil || len(uuid) == 0 || len(uuid) > maxRegisterPkUUID {
+// notePendingRegisterPk keeps the uuid and the key of a waiting device's
+// RegisterPk in its request (takesRegisterPk).
+func (s *Server) notePendingRegisterPk(peerID, clientIP string, uuid, pk []byte) {
+	if s.db == nil || len(uuid) == 0 || len(uuid) > maxRegisterPkUUID || len(pk) != maxRegisterPkKey {
 		return
 	}
 	key := "pending_device_" + peerID
-	raw, err := s.db.GetConfig(key)
-	if err != nil || raw == "" {
-		return
+	// Written only over the request that was read: the API changes it too
+	for range 3 {
+		raw, err := s.db.GetConfig(key)
+		if err != nil || raw == "" {
+			return
+		}
+		request := map[string]any{}
+		if json.Unmarshal([]byte(raw), &request) != nil || !takesRegisterPk(request, clientIP, uuid, pk) {
+			return
+		}
+		request[pendingRegisterUUIDField] = fmt.Sprintf("%x", normalizePeerUUIDBytes(uuid))
+		request[pendingRegisterPKField] = base64.StdEncoding.EncodeToString(pk)
+		data, err := json.Marshal(request)
+		if err != nil {
+			return
+		}
+		written, err := s.db.CompareAndSwapConfig(key, raw, string(data))
+		if err != nil {
+			log.Printf("[signal] Enrollment: could not note the key of %s: %v", peerID, err)
+			return
+		}
+		if written {
+			return
+		}
 	}
-	request := map[string]any{}
-	if json.Unmarshal([]byte(raw), &request) != nil {
-		return
+}
+
+// takesRegisterPk reports whether a waiting request notes this RegisterPk: it
+// has no key noted yet, and its key, its uuid or else its address match. A
+// uuid and key of its own that differ from the uuid noted before go.
+func takesRegisterPk(request map[string]any, clientIP string, uuid, pk []byte) bool {
+	field := func(name string) string {
+		text, _ := request[name].(string)
+		return strings.TrimSpace(text)
 	}
-	if current, _ := request[pendingRegisterUUIDField].(string); current != "" {
-		return
+	if field(pendingRegisterPKField) != "" || field("device_type") == "mesh_agent" {
+		return false
 	}
-	request[pendingRegisterUUIDField] = fmt.Sprintf("%x", normalizePeerUUIDBytes(uuid))
-	data, err := json.Marshal(request)
-	if err != nil {
-		return
+	noted := field(pendingRegisterUUIDField)
+	if noted != "" && !strings.EqualFold(noted, fmt.Sprintf("%x", normalizePeerUUIDBytes(uuid))) {
+		return false
 	}
-	if err := s.db.SetConfig(key, string(data)); err != nil {
-		log.Printf("[signal] Enrollment: could not note the uuid of %s: %v", peerID, err)
+	ownKey, ownUUID := field("public_key"), field("uuid")
+	if ownKey != "" && keyTextIs(ownKey, pk) {
+		return true
 	}
+	if ownUUID != "" && !uuidTextIs(ownUUID, uuid) {
+		if noted == "" {
+			return false
+		}
+		delete(request, "uuid")
+		delete(request, "public_key")
+		return true
+	}
+	if ownKey != "" {
+		return false
+	}
+	return ownUUID != "" || noted != "" || sameHost(field("ip"), clientIP)
+}
+
+// keyTextIs reports whether text, the base64 of a key, is the key pk.
+func keyTextIs(text string, pk []byte) bool {
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(text))
+	return err == nil && len(decoded) == maxRegisterPkKey && bytes.Equal(decoded, pk)
+}
+
+// uuidTextIs reports whether text, a uuid as the API keeps it, is the uuid of
+// a RegisterPk: as it is, in hex or in base64.
+func uuidTextIs(text string, uuid []byte) bool {
+	if peerUUIDEqual(peerUUIDFromDB(text), uuid) {
+		return true
+	}
+	decoded, err := base64.StdEncoding.DecodeString(text)
+	return err == nil && len(decoded) > 0 && peerUUIDEqual(decoded, uuid)
+}
+
+// sameHost reports whether the address a waiting request came from is host;
+// a request without one has no other.
+func sameHost(requestIP, host string) bool {
+	if requestIP == "" || requestIP == host {
+		return true
+	}
+	a, b := net.ParseIP(hostFromAddrString(requestIP)), net.ParseIP(host)
+	return a != nil && b != nil && a.Equal(b)
 }
 
 // pendingRegisterUUIDIs reports whether uuid is the one the device's

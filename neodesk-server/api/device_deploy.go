@@ -60,11 +60,12 @@ type deployRequest struct {
 }
 
 // pendingDeployEntry is the part of a waiting request that tells which
-// machine it is: the uuid of the signal server's first RegisterPk, or the
-// uuid a NeoDesk client sent with its registration.
+// machine it is: the uuid and key of the signal server's first RegisterPk, or
+// the uuid a NeoDesk client sent with its registration.
 type pendingDeployEntry struct {
 	pendingEnrollmentMeta
 	RegisterUUID string `json:"register_uuid"`
+	RegisterPK   string `json:"register_pk"`
 }
 
 func writeDeployResult(w http.ResponseWriter, status int, result string) {
