@@ -13,7 +13,6 @@ import (
 	"math"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -538,25 +537,7 @@ func (s *Server) Stop() {
 func (s *Server) serveTCP() {
 	defer s.wg.Done()
 
-	for {
-		conn, err := s.tcpLn.Accept()
-		if err != nil {
-			select {
-			case <-s.ctx.Done():
-				return
-			default:
-				// Filter noisy but harmless accept errors (scanners, TLS probes, resets)
-				if errors.Is(err, io.EOF) ||
-					strings.Contains(err.Error(), "connection reset") ||
-					strings.Contains(err.Error(), "use of closed") {
-					continue
-				}
-				log.Printf("[relay] TCP accept error: %v", err)
-				continue
-			}
-		}
-		go s.handleConn(conn)
-	}
+	config.ServeConns(s.ctx, s.tcpLn, "[relay] TCP", func(conn net.Conn) { go s.handleConn(conn) })
 }
 
 // ServeConn handles a relay connection that arrived on a foreign listener

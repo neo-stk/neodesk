@@ -6,7 +6,6 @@ package signal
 import (
 	"context"
 	"crypto/tls"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -679,39 +678,19 @@ func (s *Server) recoverMessagePanic(transport, remote string, fn func()) {
 func (s *Server) serveTCP() {
 	defer s.wg.Done()
 
-	for {
-		conn, err := s.tcpLn.Accept()
-		if err != nil {
-			if s.draining.Load() {
-				return
-			}
-			select {
-			case <-s.ctx.Done():
-				return
-			default:
-				// Filter noisy but harmless accept errors (scanners, TLS probes, resets)
-				if errors.Is(err, io.EOF) ||
-					strings.Contains(err.Error(), "connection reset") ||
-					strings.Contains(err.Error(), "use of closed") {
-					continue
-				}
-				log.Printf("[signal] TCP accept error: %v", err)
-				continue
-			}
-		}
-
+	config.ServeConns(s.ctx, s.tcpLn, "[signal] TCP", func(conn net.Conn) {
 		// M4: Rate-limit TCP signal connections per address to prevent
 		// resource exhaustion (known_addresses.go).
 		if s.limiter != nil {
 			host, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
 			if !s.allowSignalConnection(host) {
 				conn.Close()
-				continue
+				return
 			}
 		}
 
 		go s.recoverMessagePanic("TCP", conn.RemoteAddr().String(), func() { s.handleTCPConn(conn) })
-	}
+	})
 }
 
 // normalizeAddrKey produces a canonical "ip:port" string suitable for use as
@@ -1156,30 +1135,17 @@ func (s *Server) forwardToWSInitiator(initiatorAddr string, msg *pb.RendezvousMe
 func (s *Server) serveNAT() {
 	defer s.wg.Done()
 
-	for {
-		conn, err := s.natLn.Accept()
-		if err != nil {
-			if s.draining.Load() {
-				return
-			}
-			select {
-			case <-s.ctx.Done():
-				return
-			default:
-				log.Printf("[signal] NAT accept error: %v", err)
-				continue
-			}
-		}
+	config.ServeConns(s.ctx, s.natLn, "[signal] NAT", func(conn net.Conn) {
 		host := hostFromAddrString(conn.RemoteAddr().String())
 		if !s.natConns.acquire(host) {
 			conn.Close()
-			continue
+			return
 		}
 		go func() {
 			defer s.natConns.release(host)
 			s.recoverMessagePanic("NAT", conn.RemoteAddr().String(), func() { s.handleNATConn(conn) })
 		}()
-	}
+	})
 }
 
 // handleNATConn handles a single NAT test / online query connection.

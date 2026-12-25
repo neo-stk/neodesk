@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/wire"
 )
 
@@ -226,26 +227,13 @@ func (h *Hub) Stop() {
 
 func (h *Hub) accept() {
 	defer h.wg.Done()
-	for {
-		c, err := h.ln.Accept()
-		if err != nil {
-			if h.ctx.Err() != nil {
-				return
-			}
-			var ne net.Error
-			if errors.As(err, &ne) && ne.Timeout() {
-				continue
-			}
-			h.cfg.Logf("[nodes] accept: %v", err)
-			time.Sleep(50 * time.Millisecond)
-			continue
-		}
+	config.ServeConns(h.ctx, h.ln, "[nodes]", func(c net.Conn) {
 		h.wg.Add(1)
 		go func() {
 			defer h.wg.Done()
 			h.serve(c)
 		}()
-	}
+	})
 }
 
 func (h *Hub) audit(event string, fields map[string]string) {

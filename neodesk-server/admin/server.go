@@ -119,23 +119,13 @@ func (s *Server) Stop() {
 func (s *Server) serve() {
 	defer s.wg.Done()
 
-	for {
-		conn, err := s.listener.Accept()
-		if err != nil {
-			select {
-			case <-s.ctx.Done():
-				return
-			default:
-				log.Printf("[admin] Accept error: %v", err)
-				continue
-			}
-		}
+	config.ServeConns(s.ctx, s.listener, "[admin]", func(conn net.Conn) {
 		if !s.track(conn) {
 			conn.Close()
 			return
 		}
 		go s.handleConn(conn)
-	}
+	})
 }
 
 // track counts conn as open until handleConn returns. It refuses a
