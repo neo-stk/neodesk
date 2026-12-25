@@ -20,7 +20,17 @@ import (
 // role, and a route that reports what it sees of the request.
 func tokenWorld(t *testing.T) *world {
 	t.Helper()
-	w := newWorld(t, setup{})
+	// The API server has no setting saved, and nothing else
+	api := http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		key, isSetting := strings.CutPrefix(req.URL.Path, "/api/config/")
+		if !isSetting || req.Method != http.MethodGet {
+			http.NotFound(rw, req)
+			return
+		}
+		rw.Header().Set("Content-Type", "application/json")
+		_, _ = rw.Write([]byte(`{"key":"` + key + `","value":""}`))
+	})
+	w := newWorld(t, setup{api: api})
 	d := w.s.Deps()
 	r := w.s.Router()
 	seen := func(rw http.ResponseWriter, req *http.Request) {
