@@ -3278,8 +3278,11 @@ func (s *Server) peerIDBySessionAddr(addrStr string) string {
 
 var opaqueClientTokenRegexp = regexp.MustCompile(`(?i)^[a-f0-9]{64}$`)
 
+// hashOpaqueClientToken is the hash a client session is stored under. The
+// token counts in lower case and without spaces around it, as
+// opaqueClientTokenRegexp takes it.
 func hashOpaqueClientToken(token string) string {
-	sum := sha256.Sum256([]byte(token))
+	sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(token))))
 	return hex.EncodeToString(sum[:])
 }
 
