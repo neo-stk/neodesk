@@ -116,6 +116,12 @@ func TestResolveOperatorUsernamesForDevice(t *testing.T) {
 		if got := fmt.Sprint(emails); got != "[{alice alice@example.org} {erin erin@example.org} {bob bob@example.org}]" {
 			t.Errorf("addresses of dev-1: %s", got)
 		}
+		// A disabled account gets no mail; its address goes to the other
+		// account that has it
+		exec(t, db, `UPDATE users SET disabled = `+db.Pick("1", "TRUE")+` WHERE username IN ('alice', 'bob')`)
+		if emails, err := devicegroups.ResolveOperatorEmailsForDevice(ctx, db, "dev-1"); err != nil || fmt.Sprint(emails) != "[{erin erin@example.org} {dave bob@example.org}]" {
+			t.Errorf("addresses of dev-1 with alice and bob disabled: %v, %v", emails, err)
+		}
 		if emails, err := devicegroups.ResolveOperatorEmailsForDevice(ctx, db, "dev-2"); err != nil || emails == nil || len(emails) != 0 {
 			t.Errorf("addresses of dev-2: %v, %v", emails, err)
 		}

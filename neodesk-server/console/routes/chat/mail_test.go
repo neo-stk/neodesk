@@ -121,6 +121,15 @@ func TestWaitMail(t *testing.T) {
 			t.Errorf("second mail to %v: %+v", m.To, m.Mail)
 		}
 
+		// A disabled account gets no mail: the conversation it has counts
+		// as nobody's
+		if _, err := db.Exec(ctx, `UPDATE users SET disabled = `+db.Pick("1", "TRUE")+` WHERE username = 'ben'`); err != nil {
+			t.Fatal(err)
+		}
+		if to, err := hub.waitRecipients(ctx, chatstore.Conversation{ID: "dev1", AssigneeID: 6}); err != nil || len(to) != 1 || to[0].Username != "anna" {
+			t.Errorf("a disabled assignee: mail to %+v, %v; want anna", to, err)
+		}
+
 		if err := st.SetSetting(ctx, settingMailAfter, "0"); err != nil {
 			t.Fatal(err)
 		}
