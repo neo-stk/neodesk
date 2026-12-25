@@ -78,7 +78,7 @@ func (s *Store) Users(ctx context.Context, f *Filter, startIndex, count int) ([]
 	if f != nil {
 		switch f.Attr {
 		case "username":
-			where, args = ` AND LOWER(u.username) = ?`, []any{strings.ToLower(f.Value)}
+			where, args = ` AND `+store.FoldCaseSQL(s.db.Dialect(), `u.username`)+` = `+store.FoldCaseSQL(s.db.Dialect(), `?`), []any{f.Value}
 		case "externalid":
 			where, args = ` AND s.external_id = ?`, []any{f.Value}
 		case "id":
@@ -144,7 +144,9 @@ func (s *Store) groupsOf(ctx context.Context, userID int64) ([]Ref, error) {
 // NameTaken reports whether an account of any kind has the user name.
 func (s *Store) NameTaken(ctx context.Context, username string, except int64) (bool, error) {
 	var n int
-	err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE LOWER(username) = ? AND id <> ?`, strings.ToLower(username), except).Scan(&n)
+	d := s.db.Dialect()
+	err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE `+
+		store.FoldCaseSQL(d, `username`)+` = `+store.FoldCaseSQL(d, `?`)+` AND id <> ?`, username, except).Scan(&n)
 	return n > 0, err
 }
 

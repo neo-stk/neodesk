@@ -2586,7 +2586,7 @@ func (s *SQLiteDB) CreateUser(u *User) error {
 		u.AuthProvider = AuthProviderLocal
 	}
 	var taken int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE LOWER(username) = LOWER(?) AND username <> ?`, u.Username, u.Username).Scan(&taken); err != nil {
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE `+sqliteuri.FoldCase+`(username) = `+sqliteuri.FoldCase+`(?) AND username <> ?`, u.Username, u.Username).Scan(&taken); err != nil {
 		return fmt.Errorf("db: CreateUser collision check: %w", err)
 	}
 	if taken > 0 {

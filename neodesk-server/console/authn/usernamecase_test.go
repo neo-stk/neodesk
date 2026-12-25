@@ -44,3 +44,22 @@ func TestNoAccountNextToANameInAnotherCase(t *testing.T) {
 		addUser(t, s, "bob", "Strong-Pass-1!", "viewer", providerLocal)
 	})
 }
+
+// The same holds for letters outside A to Z, on both databases.
+func TestNoAccountNextToANameInAnotherUmlautCase(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s, _, _ := testService(t, db, nil)
+		addUser(t, s, "änne", "Strong-Pass-1!", "viewer", providerOIDC)
+		if user, err := s.OIDCUser(ctx, "Änne", "viewer"); !errors.Is(err, ErrUsernameCollision) || user != nil {
+			t.Errorf("OIDCUser: %+v %v, want ErrUsernameCollision", user, err)
+		}
+		if other, err := otherSpellingExists(ctx, s.db, " ÄNNE"); err != nil || !other {
+			t.Errorf("otherSpellingExists: %v %v, want true", other, err)
+		}
+		if user, err := s.OIDCUser(ctx, "änne", "viewer"); err != nil || user == nil {
+			t.Errorf("the account itself: %+v %v", user, err)
+		}
+		addUser(t, s, "anne", "Strong-Pass-1!", "viewer", providerLocal)
+	})
+}

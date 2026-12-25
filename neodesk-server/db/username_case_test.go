@@ -40,6 +40,13 @@ func TestUsernamesDifferingOnlyInCase(t *testing.T) {
 		if u, _ := database.GetUserByID(admin.ID); u == nil || u.Username != "Case398Admin" {
 			t.Errorf("the admin after renaming itself: %+v", u)
 		}
+		// Letters outside A to Z too
+		if err := database.CreateUser(&User{Username: "jörg", PasswordHash: "x", Role: "viewer"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.CreateUser(&User{Username: "JÖRG", PasswordHash: "x", Role: "viewer"}); !errors.Is(err, ErrUsernameTaken) {
+			t.Errorf("CreateUser of a name with an umlaut in capitals: %v, want ErrUsernameTaken", err)
+		}
 	})
 }
 
