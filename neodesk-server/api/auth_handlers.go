@@ -1482,14 +1482,25 @@ func orgTokenSubject(orgID, username string) string {
 
 // orgTokenPrincipal resolves an organization token: the organization user
 // must still exist, and the organization role never becomes a server role.
-func (s *Server) orgTokenPrincipal(claims *auth.Claims) (username, role string, ok bool) {
+func (s *Server) orgTokenPrincipal(claims *auth.Claims) (username, role string, ok bool, err error) {
 	if s.db == nil {
-		return "", "", false
+		return "", "", false, nil
 	}
 	if u, err := s.db.GetOrgUserByUsername(claims.OrgID, claims.Sub); err != nil || u == nil {
-		return "", "", false
+		return "", "", false, unread(err)
 	}
-	return orgTokenSubject(claims.OrgID, claims.Sub), orgTokenRole, true
+	return orgTokenSubject(claims.OrgID, claims.Sub), orgTokenRole, true, nil
+}
+
+// unread is the error of a read a sign-in is checked by, nil for a row that
+// does not exist. A check that could not be made refuses the request like a
+// wrong credential, but must not be answered like one: the apps forget
+// their sign-in on a 401.
+func unread(err error) error {
+	if err == nil || db.IsNoRows(err) {
+		return nil
+	}
+	return err
 }
 
 // serverTokenPrincipal resolves a server sign-in token to the account it
@@ -1498,18 +1509,18 @@ func (s *Server) orgTokenPrincipal(claims *auth.Claims) (username, role string, 
 // factor changed and one of a disabled account, and the role is the stored
 // one, not the claim. A device token keeps its device role, which
 // authMiddleware refuses.
-func (s *Server) serverTokenPrincipal(claims *auth.Claims) (username, role string, ok bool) {
+func (s *Server) serverTokenPrincipal(claims *auth.Claims) (username, role string, ok bool, err error) {
 	if auth.IsDeviceRole(claims.Role) {
-		return claims.Sub, claims.Role, true
+		return claims.Sub, claims.Role, true, nil
 	}
 	if s.db == nil {
-		return "", "", false
+		return "", "", false, nil
 	}
 	user, err := s.db.GetUser(claims.Sub)
 	if err != nil || user == nil || user.Disabled || !auth.ValidRole(user.Role) || issuedBeforeCredentialsChanged(claims, user) {
-		return "", "", false
+		return "", "", false, unread(err)
 	}
-	return user.Username, user.Role, true
+	return user.Username, user.Role, true, nil
 }
 
 // issuedBeforeCredentialsChanged reports whether the token was issued
@@ -1524,46 +1535,47 @@ func issuedBeforeCredentialsChanged(claims *auth.Claims, user *db.User) bool {
 // organization token.
 // Auth order: Bearer JWT → X-API-Key (scoped DB lookup).
 func (s *Server) authenticateRequest(r *http.Request) (username, role, orgID string, ok bool) {
-	username, role, orgID, _, ok = s.authenticate(r)
+	username, role, orgID, _, ok, _ = s.authenticate(r)
 	return username, role, orgID, ok
 }
 
 // authenticate is authenticateRequest that also says whether the
-// credential was an API key rather than a person's sign-in.
-func (s *Server) authenticate(r *http.Request) (username, role, orgID string, byKey, ok bool) {
-	username, role, orgID, ok = s.authenticatePerson(r)
-	if ok || r.Header.Get("X-API-Key") == "" {
-		return username, role, orgID, false, ok
+// credential was an API key rather than a person's sign-in. An error is a
+// credential that could not be checked, with ok false.
+func (s *Server) authenticate(r *http.Request) (username, role, orgID string, byKey, ok bool, err error) {
+	username, role, orgID, ok, err = s.authenticatePerson(r)
+	if ok || err != nil || r.Header.Get("X-API-Key") == "" {
+		return username, role, orgID, false, ok, err
 	}
 	if r.Header.Get(PanelTrustHeader) != "" && s.panelTrustEnabled() && s.panelTrustPeerAllowed(r) {
 		// A panel trust statement that failed is no reason to try the key
-		return "", "", "", false, false
+		return "", "", "", false, false, nil
 	}
 	if bearer := r.Header.Get("Authorization"); len(bearer) > 7 && strings.EqualFold(bearer[:7], "Bearer ") && isOpaqueClientToken(strings.TrimSpace(bearer[7:])) {
-		return "", "", "", false, false
+		return "", "", "", false, false, nil
 	}
-	username, role, ok = s.apiKeyPrincipal(r.Header.Get("X-API-Key"))
-	return username, role, "", ok, ok
+	username, role, ok, err = s.apiKeyPrincipal(r.Header.Get("X-API-Key"))
+	return username, role, "", ok, ok, err
 }
 
 // apiKeyPrincipal resolves an X-API-Key value to the key's name and role.
-func (s *Server) apiKeyPrincipal(apiKey string) (username, role string, ok bool) {
+func (s *Server) apiKeyPrincipal(apiKey string) (username, role string, ok bool, err error) {
 	keyHash := hashAPIKey(apiKey)
 	k, err := s.db.GetAPIKeyByHash(keyHash)
 	if err != nil || k == nil {
-		return "", "", false
+		return "", "", false, unread(err)
 	}
 	if !k.ExpiresAt.IsZero() && k.ExpiresAt.Before(time.Now()) {
-		return "", "", false
+		return "", "", false, nil
 	}
 	// Update last_used in background
 	go func() { _ = s.db.TouchAPIKey(k.ID) }()
-	return "apikey:" + k.Name, k.Role, true
+	return "apikey:" + k.Name, k.Role, true, nil
 }
 
 // authenticatePerson checks the credentials that stand for a person or a
 // client: the panel trust statement and a bearer token.
-func (s *Server) authenticatePerson(r *http.Request) (username, role, orgID string, ok bool) {
+func (s *Server) authenticatePerson(r *http.Request) (username, role, orgID string, ok bool, err error) {
 	// 0. Panel trust bridge — a statement signed by the Node console for a
 	//    signed-in operator. Only accepted on the loopback hop (unless the
 	//    operator explicitly allows remote panel hosts) and only when the
@@ -1573,40 +1585,38 @@ func (s *Server) authenticatePerson(r *http.Request) (username, role, orgID stri
 		claim, err := s.verifyPanelTrust(r)
 		if err != nil {
 			log.Printf("[panel-trust] rejected %s %q: %v", r.Method, redactPathSegment(r.URL.Path), err)
-			return "", "", "", false
+			return "", "", "", false, nil
 		}
 		role := s.resolvePanelRole(claim)
 		if role == "" {
-			return "", "", "", false
+			return "", "", "", false, nil
 		}
-		return claim.Subject, role, "", true
+		return claim.Subject, role, "", true, nil
 	}
 
 	// 1. Bearer token — opaque client session (RustDesk desktop) or JWT (panel/API)
 	if bearer := r.Header.Get("Authorization"); len(bearer) > 7 && strings.EqualFold(bearer[:7], "Bearer ") {
 		token := strings.TrimSpace(bearer[7:])
 		if isOpaqueClientToken(token) {
-			if username, role, ok := s.authenticateClientSession(token); ok {
-				return username, role, "", true
-			}
-			return "", "", "", false
+			username, role, ok, err := s.clientSessionPrincipal(token)
+			return username, role, "", ok, err
 		}
 		if s.jwtManager != nil {
 			claims, err := s.jwtManager.Validate(token)
 			if err == nil && claims.Role != "__2fa_pending__" {
 				if claims.OrgID != "" {
-					username, role, ok := s.orgTokenPrincipal(claims)
-					return username, role, claims.OrgID, ok
+					username, role, ok, err := s.orgTokenPrincipal(claims)
+					return username, role, claims.OrgID, ok, err
 				}
-				username, role, ok := s.serverTokenPrincipal(claims)
-				return username, role, "", ok
+				username, role, ok, err := s.serverTokenPrincipal(claims)
+				return username, role, "", ok, err
 			}
 		}
 	}
 
 	// 2. The X-API-Key header follows in authenticate (query param removed:
 	// query transport leaks keys in logs/proxies)
-	return "", "", "", false
+	return "", "", "", false, nil
 }
 
 // redactPathSegment masks high-cardinality identifiers in URL paths so that
@@ -1727,7 +1737,12 @@ func (s *Server) authMiddlewareStrict(next http.Handler) http.Handler {
 			}
 		}
 
-		username, role, orgID, byKey, ok := s.authenticate(r)
+		username, role, orgID, byKey, ok, err := s.authenticate(r)
+		if err != nil {
+			log.Printf("[api] a sign-in could not be checked: %v", err)
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Sign-in service unavailable"})
+			return
+		}
 		if !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid or missing credentials"})
 			return

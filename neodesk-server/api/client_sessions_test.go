@@ -5,9 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -322,5 +324,49 @@ func TestIssueClientSessionRecoversMissingTable(t *testing.T) {
 	token, _ := resp["access_token"].(string)
 	if !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(token) {
 		t.Fatalf("access_token = %q, want 64-hex", token)
+	}
+}
+
+// TestASignInThatCannotBeCheckedIsNoRefusal: while the database does not
+// answer, a request with a token or a key is answered 503. The desktop
+// apps sign out on a 401, which a wrong token still gets.
+func TestASignInThatCannotBeCheckedIsNoRefusal(t *testing.T) {
+	database := testSetupDB(t)
+	defer database.Close()
+	createClientLoginTestUser(t, database, "admin", "correct-password", false)
+	srv := newClientLoginTestServer(database)
+	_, resp := postClientLogin(t, srv, map[string]any{
+		"username": "admin", "password": "correct-password", "type": "account", "id": "testdev4", "uuid": "test-uuid-4",
+	})
+	token, _ := resp["access_token"].(string)
+	jwt, err := srv.jwtManager.Generate("admin", auth.RoleAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := srv.authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	status := func(header, value string) int {
+		req := httptest.NewRequest(http.MethodGet, "/api/currentUser", nil)
+		req.Header.Set(header, value)
+		rec := httptest.NewRecorder()
+		served.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if got := status("Authorization", "Bearer "+token); got != http.StatusNoContent {
+		t.Fatalf("the app's token: %d", got)
+	}
+	if got := status("Authorization", "Bearer "+strings.Repeat("0", 64)); got != http.StatusUnauthorized {
+		t.Fatalf("a wrong token: %d, want 401", got)
+	}
+	if err := database.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for name, credential := range map[string][2]string{
+		"the app's token": {"Authorization", "Bearer " + token},
+		"a signed token":  {"Authorization", "Bearer " + jwt},
+		"an API key":      {"X-API-Key", "some-key"},
+	} {
+		if got := status(credential[0], credential[1]); got != http.StatusServiceUnavailable {
+			t.Errorf("%s without a database: %d, want 503", name, got)
+		}
 	}
 }

@@ -225,24 +225,32 @@ func (s *Server) ClientSessionUser(token string) (username, role string, ok bool
 }
 
 func (s *Server) authenticateClientSession(token string) (username, role string, ok bool) {
+	username, role, ok, _ = s.clientSessionPrincipal(token)
+	return username, role, ok
+}
+
+// clientSessionPrincipal resolves the sign-in token of a desktop app to its
+// account's name and role. An error is a token that could not be checked,
+// with ok false.
+func (s *Server) clientSessionPrincipal(token string) (username, role string, ok bool, err error) {
 	if !isOpaqueClientToken(token) {
-		return "", "", false
+		return "", "", false, nil
 	}
 
 	sess, err := s.db.GetClientSessionByTokenHash(hashClientToken(token))
 	if err != nil || sess == nil {
-		return "", "", false
+		return "", "", false, unread(err)
 	}
 
 	user, err := s.db.GetUserByID(sess.UserID)
 	if err != nil || user == nil || user.Disabled {
-		return "", "", false
+		return "", "", false, unread(err)
 	}
 	// A session opened before the account's password or second factor
 	// changed ends with that change (whole seconds on both sides).
 	if user.CredentialsChangedAt > 0 {
 		if sess.CreatedAt.IsZero() || sess.CreatedAt.Unix() < user.CredentialsChangedAt {
-			return "", "", false
+			return "", "", false, nil
 		}
 	}
 
@@ -265,7 +273,7 @@ func (s *Server) authenticateClientSession(token string) (username, role string,
 		_ = s.db.TouchClientSession(sess.ID, formatClientSessionTime(sess.ExpiresAt.Time), formatClientSessionTime(now))
 	}
 
-	return user.Username, user.Role, true
+	return user.Username, user.Role, true, nil
 }
 
 func (s *Server) revokeClientSessionToken(token string) {
