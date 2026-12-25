@@ -1,6 +1,9 @@
 package relay
 
-import "testing"
+import (
+	"net"
+	"testing"
+)
 
 // TestAddressAtLimit: the peek the signal server reads to name the refusal
 // reports the address is at its limit only once it holds as many sessions as
@@ -43,5 +46,33 @@ func TestAddressAtLimit(t *testing.T) {
 	s.claimedLimiter.Release(ip)
 	if s.AddressAtLimit(ip) {
 		t.Error("the address is under its limit again once a session closes")
+	}
+}
+
+// addressedConn is a connection from an address.
+type addressedConn struct {
+	net.Conn
+	from string
+}
+
+func (c addressedConn) RemoteAddr() net.Addr {
+	return &net.TCPAddr{IP: net.ParseIP(c.from), Port: 40000}
+}
+
+// A session refused because one side's address is at its limit takes no
+// place of the other side's.
+func TestARefusedSessionTakesNoPlace(t *testing.T) {
+	var s Server
+	s.SetAddressLimit(1)
+	free, full := "198.51.100.4", "198.51.100.5"
+	for s.sessionLimiter.Acquire(full) {
+	}
+	a, b := net.Pipe()
+	s.startRelay(addressedConn{a, free}, addressedConn{b, full}, "refused-session")
+	if n := s.sessionLimiter.ActiveCount(free); n != 0 {
+		t.Errorf("%s has %d places taken after a refused session, want none", free, n)
+	}
+	if n := s.TotalRelayed.Load(); n != 0 {
+		t.Errorf("%d sessions ran", n)
 	}
 }
