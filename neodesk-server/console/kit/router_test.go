@@ -66,6 +66,9 @@ func TestRouterServe(t *testing.T) {
 		{"DELETE", "/any", "any", "", ""},
 		{"OPTIONS", "/any", "any", "", ""},
 
+		// Only the letters A to Z have two cases
+		{"GET", "/api/device\u017f", "", "", ""},
+		{"GET", "/api/device\u017f/stats", "", "", ""},
 		{"POST", "/api/devices", "", "", ""},
 		{"GET", "/api/devices/7/ban", "", "", ""},
 		{"GET", "/api/devices//", "", "", ""},
