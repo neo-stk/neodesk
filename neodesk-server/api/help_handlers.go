@@ -15,8 +15,10 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -24,7 +26,12 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 )
 
-// handleListHelpRequests returns help requests, scoped to the caller's org.
+// helpRequestReach is how many of the newest help requests a list looks
+// through for the ones of the caller's devices.
+const helpRequestReach = 500
+
+// handleListHelpRequests returns the help requests the caller may access
+// (helpReach).
 // GET /api/help/requests?status=pending&device_id=...&limit=100
 func (s *Server) handleListHelpRequests(w http.ResponseWriter, r *http.Request) {
 	filter := db.HelpRequestFilter{
@@ -40,12 +47,26 @@ func (s *Server) handleListHelpRequests(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	reaches, err := s.helpReach(r)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return
+	}
+	limit := filter.Limit
+	if limit <= 0 || limit > helpRequestReach {
+		limit = 100
+	}
+	if !arrivedInternally(r) {
+		filter.Limit = helpRequestReach
+	}
 	reqs, err := s.db.ListHelpRequests(filter)
 	if err != nil {
 		log.Printf("[help] ListHelpRequests error: %v", err)
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return
 	}
+	reqs = slices.DeleteFunc(reqs, func(req *db.HelpRequest) bool { return !reaches(req) })
+	reqs = reqs[:min(len(reqs), limit)]
 	if reqs == nil {
 		reqs = []*db.HelpRequest{}
 	}
@@ -60,7 +81,8 @@ func (s *Server) handleListHelpRequests(w http.ResponseWriter, r *http.Request) 
 // Modern agents raise help requests over CDAP (handleHelpRequest). This REST
 // endpoint exists so the Node.js panel can proxy legacy desktop clients that
 // still POST to the panel. It is gated by chat.support permission (the panel
-// authenticates with its API key), not exposed to anonymous callers.
+// authenticates with its API key), not exposed to anonymous callers. Any
+// other caller raises one only for a device it sees.
 func (s *Server) handleCreateHelpRequest(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		DeviceID string `json:"device_id"`
@@ -76,6 +98,17 @@ func (s *Server) handleCreateHelpRequest(w http.ResponseWriter, r *http.Request)
 	if body.DeviceID == "" {
 		http.Error(w, `{"error":"device_id required"}`, http.StatusBadRequest)
 		return
+	}
+	if !arrivedInternally(r) {
+		visible, err := s.anyDeviceVisible(r, body.DeviceID, false)
+		if err != nil {
+			writeInternalError(w, err, "device scope")
+			return
+		}
+		if !visible {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Device not in your scope"})
+			return
+		}
 	}
 	if len(body.Message) > 2048 {
 		body.Message = body.Message[:2048]
@@ -188,8 +221,7 @@ func (s *Server) handleGetHelpRequest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
 		return
 	}
-	if !helpRequestInScope(r, req) {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+	if !s.helpRequestInScope(w, r, req) {
 		return
 	}
 
@@ -221,8 +253,7 @@ func (s *Server) updateHelpRequestStatus(w http.ResponseWriter, r *http.Request,
 		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
 		return
 	}
-	if !helpRequestInScope(r, req) {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+	if !s.helpRequestInScope(w, r, req) {
 		return
 	}
 
@@ -298,13 +329,58 @@ func parseHelpRequestID(w http.ResponseWriter, r *http.Request, prefix string) (
 	return id, true
 }
 
-// helpRequestInScope returns true if the caller may access the given request.
-// Global users (empty org) may access anything; org users only requests of
-// devices that were in their organization.
-func helpRequestInScope(r *http.Request, req *db.HelpRequest) bool {
-	orgID := getOrgIDFromCtx(r)
-	if orgID == "" {
-		return true
+// helpRequestInScope reports whether the caller may access the given
+// request (helpReach). When not, it writes the refusal and returns false.
+func (s *Server) helpRequestInScope(w http.ResponseWriter, r *http.Request, req *db.HelpRequest) bool {
+	reaches, err := s.helpReach(r)
+	if err != nil {
+		writeInternalError(w, err, "device scope")
+		return false
 	}
-	return req.InOrg(orgID)
+	if !reaches(req) {
+		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+// helpReach tells which help requests the caller may access: those of the
+// devices it sees, removed ones too. A caller of an organization reaches
+// only requests its devices raised, also after the device moved. Requests
+// of a device the server doesn't know are for callers without a limit on
+// their devices. The console checks its accounts itself.
+func (s *Server) helpReach(r *http.Request) (func(*db.HelpRequest) bool, error) {
+	orgID := getOrgIDFromCtx(r)
+	inOrg := func(req *db.HelpRequest) bool { return orgID == "" || req.InOrg(orgID) }
+	if arrivedInternally(r) {
+		return inOrg, nil
+	}
+	if limited, err := s.scopeLimited(r); err != nil {
+		return nil, err
+	} else if !limited {
+		return inOrg, nil
+	}
+	peers, err := s.db.ListPeers(true)
+	if orgID != "" {
+		peers, err = s.db.ListPeersForOrg(orgID, true)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list devices: %w", err)
+	}
+	visible, err := s.visiblePeerSet(r, peers)
+	if err != nil {
+		return nil, err
+	}
+	known := make(map[string]bool, len(peers))
+	for _, p := range peers {
+		if p != nil {
+			known[p.ID] = true
+		}
+	}
+	return func(req *db.HelpRequest) bool {
+		if !known[req.DeviceID] {
+			return orgID != "" && inOrg(req)
+		}
+		return inOrg(req) && (visible == nil || visible[req.DeviceID])
+	}, nil
 }

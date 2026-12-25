@@ -1320,10 +1320,10 @@ func (s *Server) handleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type keyView struct {
-		ID        int64  `json:"id"`
-		KeyPrefix string `json:"key_prefix"`
-		Name      string `json:"name"`
-		Role      string `json:"role"`
+		ID        int64      `json:"id"`
+		KeyPrefix string     `json:"key_prefix"`
+		Name      string     `json:"name"`
+		Role      string     `json:"role"`
 		CreatedAt httpx.Time `json:"created_at"`
 		ExpiresAt httpx.Time `json:"expires_at"`
 		LastUsed  httpx.Time `json:"last_used"`

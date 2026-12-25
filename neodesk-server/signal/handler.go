@@ -253,7 +253,12 @@ func (s *Server) targetAcceptsInboundSession(targetID string) bool {
 	// Keep a pending signal transport alive so approval can take effect
 	// immediately, but never allow that transport to receive sessions before
 	// the durable managed-enrollment approval exists.
-	if s.isPendingEnrollment(targetID) {
+	pending, err := s.pendingEnrollment(targetID)
+	if err != nil {
+		log.Printf("[signal] Target %s approval request lookup failed: %v", targetID, err)
+		return false
+	}
+	if pending {
 		return false
 	}
 	if p != nil {
@@ -275,11 +280,17 @@ func (s *Server) targetAcceptsInboundSession(targetID string) bool {
 // operator approval. It is intentionally based on the durable queue rather
 // than the in-memory peer map, which can be empty after a restart.
 func (s *Server) isPendingEnrollment(peerID string) bool {
+	pending, err := s.pendingEnrollment(peerID)
+	return err == nil && pending
+}
+
+// pendingEnrollment is isPendingEnrollment with a failed read as an error.
+func (s *Server) pendingEnrollment(peerID string) (bool, error) {
 	if s == nil || s.db == nil || peerID == "" || s.cfg.EnrollmentMode != config.EnrollmentModeManaged {
-		return false
+		return false, nil
 	}
 	pending, err := s.db.GetConfig("pending_device_" + peerID)
-	return err == nil && pending != ""
+	return err == nil && pending != "", err
 }
 
 // pendingEnrollmentIDs returns the ids in the managed approval queue, read
@@ -348,27 +359,35 @@ func (s *Server) retainPendingSignalPeer(id, remoteAddr string, udpAddr *net.UDP
 // signal-server restart). A persisted key is only used when the in-memory
 // entry is empty; an active entry can never be replaced by database data.
 func (s *Server) peerPublicKey(peerID string, entry *peer.Entry) []byte {
+	pk, err := s.readPeerPublicKey(peerID, entry)
+	if err != nil {
+		log.Printf("[signal] Failed to load PK for %s from database: %v", peerID, err)
+	}
+	return pk
+}
+
+// readPeerPublicKey is peerPublicKey with a failed read as an error.
+func (s *Server) readPeerPublicKey(peerID string, entry *peer.Entry) ([]byte, error) {
 	if entry != nil && len(entry.PK) > 0 {
-		return entry.PK
+		return entry.PK, nil
 	}
 	if s == nil || s.db == nil || peerID == "" {
-		return nil
+		return nil, nil
 	}
 
 	stored, err := s.db.GetPeer(peerID)
 	if err != nil {
-		log.Printf("[signal] Failed to load PK for %s from database: %v", peerID, err)
-		return nil
+		return nil, err
 	}
 	if stored == nil || len(stored.PK) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	pk := append([]byte(nil), stored.PK...)
 	if s.peers != nil && s.peers.SetPKIfEmpty(peerID, pk) {
 		log.Printf("[signal] Loaded PK from database for %s (%d bytes)", peerID, len(pk))
 	}
-	return pk
+	return pk, nil
 }
 
 // requiresRelayOnlyCompatibility keeps the temporary RustDesk-compatible
@@ -561,9 +580,12 @@ func hostFromAddrString(addrStr string) string {
 // a live peer whose key is stored to another IP, or between WebSocket and the
 // native transports. Such a peer moves only after a RegisterPk whose uuid and
 // pk match: hbbs asks for the key again when the address changes. A new port
-// on the same IP (NAT rebinding) is not a move.
+// on the same IP (NAT rebinding) is not a move. While the stored key can't be
+// read, the peer counts as one that has a key.
 func (s *Server) keyedPeerMoves(id string, existing *peer.Entry, ip net.IP, transport peer.ConnType) bool {
-	if len(s.peerPublicKey(id, existing)) == 0 {
+	if pk, err := s.readPeerPublicKey(id, existing); err != nil {
+		log.Printf("[signal] Failed to load PK for %s from database: %v", id, err)
+	} else if len(pk) == 0 {
 		return false
 	}
 	knownIP, knownType, ok := s.peers.Endpoint(id)
@@ -636,7 +658,13 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 	var dbPeer *db.Peer
 	knownPeer := existing != nil
 	if !knownPeer {
-		if loadedPeer, err := s.db.GetPeer(id); err == nil && loadedPeer != nil {
+		loadedPeer, err := s.db.GetPeer(id)
+		if err != nil {
+			// Its next heartbeat asks again
+			log.Printf("[signal] Failed to load peer %s for its heartbeat: %v", id, err)
+			return
+		}
+		if loadedPeer != nil {
 			dbPeer = loadedPeer
 			knownPeer = true
 		}
@@ -706,7 +734,10 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 	}
 
 	// NEW PEER — Dual Key System enrollment check.
-	if !s.checkEnrollmentPermission(id, raddr.IP.String()) {
+	if allowed, err := s.checkEnrollmentPermission(id, raddr.IP.String()); err != nil {
+		log.Printf("[signal] Failed to check the enrollment of %s: %v", id, err)
+		return
+	} else if !allowed {
 		s.enrollmentLogf(id, "Rejected new peer %s from %s (enrollment policy)", id, raddr.IP)
 		if s.isPendingEnrollment(id) {
 			// Keep the UDP endpoint registered, but do not request its key
@@ -740,7 +771,11 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 	}
 
 	if dbPeer == nil {
-		dbPeer, _ = s.db.GetPeer(id)
+		var err error
+		if dbPeer, err = s.db.GetPeer(id); err != nil {
+			log.Printf("[signal] Failed to load peer %s for its registration: %v", id, err)
+			return
+		}
 	}
 	if storedPeerMoves(dbPeer, raddr.IP) {
 		log.Printf("[signal] Heartbeat for stored peer %s from new address %s: asking for its key before registering it", id, raddr)
@@ -906,7 +941,11 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	// RegisterPk can be the first persistence point for stock RustDesk clients.
 	// Enforce enrollment before creating a new peer row, otherwise managed/locked
 	// mode can be bypassed by sending PK registration without a prior heartbeat.
-	softDeleted, _ := s.db.IsPeerSoftDeleted(id)
+	softDeleted, err := s.db.IsPeerSoftDeleted(id)
+	if err != nil {
+		log.Printf("[signal] Failed to check whether peer %s was deleted before RegisterPk enrollment: %v", id, err)
+		return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+	}
 
 	// SECURITY (GHSA-3v82-3gf8-fxx8): Reject PK registration for soft-deleted
 	// peers. UpsertPeer would otherwise silently restore the row AND overwrite
@@ -935,7 +974,14 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 		s.securityEvent(events.SecurityRateLimited, clientHost, id, "registration")
 		return registerPkResponse(pb.RegisterPkResponse_TOO_FREQUENT)
 	}
-	if existingPeer == nil && !s.checkEnrollmentPermission(id, clientHost) {
+	allowed := true
+	if existingPeer == nil {
+		if allowed, err = s.checkEnrollmentPermission(id, clientHost); err != nil {
+			log.Printf("[signal] Failed to check the enrollment of %s before RegisterPk: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
+	}
+	if !allowed {
 		s.enrollmentLogf(id, "Rejected new peer PK registration: %s from %s (enrollment policy)", id, clientHost)
 		// A pending managed peer may already have a retained signal transport.
 		// Keep it so approval can authorize the existing connection; an
@@ -3366,12 +3412,22 @@ func (s *Server) finalizeAuthorizedInitiator(initiatorID string, raddr *net.UDPA
 			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_banned")
 			return "", false
 		}
-		if softDeleted, _ := s.db.IsPeerSoftDeleted(initiatorID); softDeleted {
+		softDeleted, err := s.db.IsPeerSoftDeleted(initiatorID)
+		if err != nil {
+			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_ban_check_failed")
+			return "", false
+		}
+		if softDeleted {
 			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_soft_deleted")
 			return "", false
 		}
 		// Defense in depth: still queued for approval must not initiate.
-		if pending, _ := s.db.GetConfig("pending_device_" + initiatorID); pending != "" {
+		pending, err := s.db.GetConfig("pending_device_" + initiatorID)
+		if err != nil {
+			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_ban_check_failed")
+			return "", false
+		}
+		if pending != "" {
 			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_pending_enrollment")
 			return "", false
 		}
@@ -3387,7 +3443,11 @@ func (s *Server) finalizeAuthorizedInitiator(initiatorID string, raddr *net.UDPA
 			return "", false
 		}
 		dbPeer, err := s.db.GetPeer(initiatorID)
-		if err != nil || dbPeer == nil {
+		if err != nil {
+			s.logUnauthorizedInitiator(raddr, initiatorID, targetID, "initiator_type_lookup_failed")
+			return "", false
+		}
+		if dbPeer == nil {
 			// Viewer-only clients never RegisterPeer/Pk; queue only from trusted
 			// login-token claims so operators can approve them.
 			if mode == config.EnrollmentModeManaged && queueManagedClaim && initiatorID != "" {
@@ -3895,9 +3955,15 @@ func mustParseCIDR(s string) *net.IPNet {
 
 // rejectIfPeerSoftDeleted rejects registration for administrator-removed peers.
 // SECURITY (GHSA-3v82-3gf8-fxx8): soft-deleted IDs must not re-enroll via any
-// signal path; restoration is explicit via the API/UI only.
+// signal path; restoration is explicit via the API/UI only. While the
+// database can't say it, the device waits for its next heartbeat.
 func (s *Server) rejectIfPeerSoftDeleted(id, clientHost string) bool {
-	if softDeleted, _ := s.db.IsPeerSoftDeleted(id); softDeleted {
+	softDeleted, err := s.db.IsPeerSoftDeleted(id)
+	if err != nil {
+		log.Printf("[signal] Failed to check whether peer %s was deleted: %v", id, err)
+		return true
+	}
+	if softDeleted {
 		log.Printf("[signal] Rejected registration of deleted peer: %s from %s", id, clientHost)
 		s.auditRefusal(audit.ActionPeerRegistrationRejected, clientHost, id, map[string]string{
 			"reason": "soft_deleted",
@@ -3914,7 +3980,10 @@ func (s *Server) rejectIfPeerSoftDeleted(id, clientHost string) bool {
 //   - "open" (default): All devices can register
 //   - "managed": New devices need to be pre-approved (exist in DB) or have a token
 //   - "locked": Only devices with a valid token binding can register
-func (s *Server) checkEnrollmentPermission(peerID, clientIP string) bool {
+//
+// While the database can't say whether the device or a token of it exists,
+// it returns the error and queues nothing: the device asks again.
+func (s *Server) checkEnrollmentPermission(peerID, clientIP string) (bool, error) {
 	mode := s.cfg.EnrollmentMode
 	if mode == "" {
 		mode = config.EnrollmentModeOpen
@@ -3923,22 +3992,30 @@ func (s *Server) checkEnrollmentPermission(peerID, clientIP string) bool {
 	// Open mode — always allow (backward compatible)
 	if mode == config.EnrollmentModeOpen {
 		s.closePendingEnrollmentInOpenMode(peerID, clientIP)
-		return true
+		return true, nil
 	}
 
 	// Check if peer already exists in database (re-registration is always allowed)
-	if existingPeer, err := s.db.GetPeer(peerID); err == nil && existingPeer != nil {
-		return true
+	existingPeer, err := s.db.GetPeer(peerID)
+	if err != nil {
+		return false, fmt.Errorf("load device: %w", err)
+	}
+	if existingPeer != nil {
+		return true, nil
 	}
 
 	// Managed mode — allow if there's a pending token with this peer ID pre-bound
 	// Admin can pre-bind tokens to specific peer IDs before they register
 	if mode == config.EnrollmentModeManaged {
-		if token, err := s.db.GetDeviceTokenByPeerID(peerID); err == nil && token != nil {
+		token, err := s.db.GetDeviceTokenByPeerID(peerID)
+		if err != nil {
+			return false, fmt.Errorf("load its token: %w", err)
+		}
+		if token != nil {
 			if token.Status == db.TokenStatusPending || token.Status == db.TokenStatusActive {
 				// Token is valid — activate and bind to peer
 				log.Printf("[signal] Enrollment: peer %s matched token %s (managed mode)", peerID, token.Name)
-				return true
+				return true, nil
 			}
 		}
 		// In managed mode, unknown devices are placed into the pending
@@ -3946,22 +4023,26 @@ func (s *Server) checkEnrollmentPermission(peerID, clientIP string) bool {
 		// The connection is still denied until approval.
 		s.recordPendingEnrollment(peerID, clientIP, pendingEnrollmentMeta{})
 		s.enrollmentLogf(peerID, "Enrollment: %s from %s waits for approval (managed mode)", peerID, clientIP)
-		return false
+		return false, nil
 	}
 
 	// Locked mode — only devices with a valid token binding can register
 	if mode == config.EnrollmentModeLocked {
-		if token, err := s.db.GetDeviceTokenByPeerID(peerID); err == nil && token != nil {
+		token, err := s.db.GetDeviceTokenByPeerID(peerID)
+		if err != nil {
+			return false, fmt.Errorf("load its token: %w", err)
+		}
+		if token != nil {
 			if token.Status == db.TokenStatusPending || token.Status == db.TokenStatusActive {
 				log.Printf("[signal] Enrollment: peer %s matched token %s (locked mode)", peerID, token.Name)
-				return true
+				return true, nil
 			}
 		}
 		s.enrollmentLogf(peerID, "Enrollment: rejected peer %s from %s (locked mode, no valid token)", peerID, clientIP)
-		return false
+		return false, nil
 	}
 
-	return true
+	return true, nil
 }
 
 // closePendingEnrollmentInOpenMode closes the approval request of a device

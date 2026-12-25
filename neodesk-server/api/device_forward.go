@@ -174,13 +174,15 @@ func (s *Server) deviceConnectedAnywhere(ctx context.Context, kind, id string) b
 	return s.deviceRouting != nil && s.deviceRouting.Owner(ctx, kind, id) != ""
 }
 
-func callerOf(r *http.Request) forwardedCaller {
+// callerOf is the caller of r for the instance it is passed on to, with the
+// client's address as this instance's proxy settings give it.
+func (s *Server) callerOf(r *http.Request) forwardedCaller {
 	c := forwardedCaller{
 		Username: getUsernameFromCtx(r),
 		Role:     getRoleFromCtx(r),
 		OrgID:    getOrgIDFromCtx(r),
 		APIKey:   viaAPIKey(r),
-		Remote:   r.RemoteAddr,
+		Remote:   s.remoteIP(r),
 	}
 	if arrivedInternally(r) {
 		c.Internal = true
@@ -194,7 +196,7 @@ func callerOf(r *http.Request) forwardedCaller {
 // forwardRequest passes r to pod and copies the answer back. A websocket
 // upgrade becomes a byte pipe between the client and pod once pod agrees.
 func (s *Server) forwardRequest(w http.ResponseWriter, r *http.Request, pod string) {
-	caller, _ := json.Marshal(callerOf(r))
+	caller, _ := json.Marshal(s.callerOf(r))
 	nonce := make([]byte, 16)
 	_, _ = rand.Read(nonce)
 	dctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
@@ -209,7 +211,9 @@ func (s *Server) forwardRequest(w http.ResponseWriter, r *http.Request, pod stri
 
 	out := r.Clone(context.Background())
 	out.RequestURI = ""
-	out.Header.Del("X-Forwarded-For") // the caller's address travels in the meta
+	// The caller's address travels in the meta
+	out.Header.Del("X-Forwarded-For")
+	out.Header.Del("X-Real-IP")
 	if err := out.Write(conn); err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "The server instance that holds this device does not answer"})
 		return

@@ -593,9 +593,15 @@ func (s *Server) handleBindTokenToPeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Bind token to peer ID
-	if err := s.db.BindTokenToPeer(token.TokenHash, req.PeerID); err != nil {
+	bound, err := s.bindDeviceToken(token.TokenHash, req.PeerID)
+	if err != nil {
 		log.Printf("[API] BindTokenToPeer %d -> %s: %v", id, req.PeerID, err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	if !bound {
+		// Expired or revoked, or a device took it in the meantime
+		http.Error(w, "Token is not new any more", http.StatusConflict)
 		return
 	}
 
