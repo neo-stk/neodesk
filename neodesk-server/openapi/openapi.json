@@ -61957,7 +61957,7 @@
    "put": {
     "operationId": "settingsLdapSet",
     "summary": "Set the LDAP sign-in settings (give them as --data JSON)",
-    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked bind password keeps the stored one; an empty one clears it. Switched on, the settings must be usable for a sign-in. Logs the change in the audit log.",
+    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked bind password keeps the stored one; an empty one clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Switched on, the settings must be usable for a sign-in. Logs the change in the audit log.",
     "tags": [
      "settings"
     ],
@@ -62119,7 +62119,7 @@
    "post": {
     "operationId": "settingsLdapTest",
     "summary": "Test the LDAP settings",
-    "description": "The server API connects and binds with the settings of the body; a masked or empty password stands for the stored one. A failed test answers 200 with success false.",
+    "description": "The server API connects and binds with the settings of the body; a masked or empty password stands for the stored one, but only for the stored host, port and bind_dn. With the mask, others are refused with the field bind_password. A failed test answers 200 with success false.",
     "tags": [
      "settings"
     ],
@@ -62865,7 +62865,7 @@
    "put": {
     "operationId": "settingsOidcSet",
     "summary": "Set the single sign-on (OIDC) settings (give them as --data JSON)",
-    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked client_secret keeps the stored one; an empty one clears it. Switched on, it needs a redirect_url with the path of the callback, and settings a sign-in can use. Logs the change in the audit log.",
+    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked client_secret keeps the stored one; an empty one clears it. Another issuer_url or token_url needs the secret again: 400 with the field client_secret. Switched on, it needs a redirect_url with the path of the callback, and settings a sign-in can use. Logs the change in the audit log.",
     "tags": [
      "settings"
     ],
@@ -80999,7 +80999,7 @@
    "put": {
     "operationId": "serverPutAuthLdapConfig",
     "summary": "Save the LDAP settings",
-    "description": "The body replaces the settings. Without bind_password, or with the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022, the stored password stays; \"\" clears it. Without allow_signup it stays as it is. Settings that are on are checked first: a broken filter or role map line is refused with its field.",
+    "description": "The body replaces the settings. Without bind_password, or with the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022, the stored password stays; \"\" clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Without allow_signup it stays as it is. Settings that are on are checked first: a broken filter or role map line is refused with its field.",
     "tags": [
      "server single sign-on"
     ],
@@ -81173,7 +81173,7 @@
    "post": {
     "operationId": "serverPostAuthLdapTest",
     "summary": "Test LDAP settings against the directory without saving them",
-    "description": "The body is the settings to test. Without a password, or with the mask, the stored one is used, but only for the stored host and bind DN. A failed test answers 200 with success false.",
+    "description": "The body is the settings to test. Without a password, or with the mask, the stored one is used, but only for the stored host, port and bind DN; with the mask, others are refused with the field bind_password. A failed test answers 200 with success false.",
     "tags": [
      "server single sign-on"
     ],
@@ -81824,7 +81824,7 @@
    "put": {
     "operationId": "serverPutAuthOidcConfig",
     "summary": "Save the single sign-on (OpenID Connect) settings",
-    "description": "The body replaces the settings: a field left out is cleared, the client secret too unless the body has the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022. An issuer that is no address or that the server may not reach, missing endpoints without auto_discovery and unknown roles are refused with their field.",
+    "description": "The body replaces the settings: a field left out is cleared, the client secret too unless the body has the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022. An issuer that is no address or that the server may not reach, missing endpoints without auto_discovery and unknown roles are refused with their field. Another issuer_url or token_url needs the secret again: 400 with the field client_secret.",
     "tags": [
      "server single sign-on"
     ],
@@ -86943,7 +86943,7 @@
    "put": {
     "operationId": "serverPutConfigKey",
     "summary": "Store one server setting by its key",
-    "description": "Writes the value to the server_config table as it is, with no check of the key's meaning, and logs the change in the audit log. Keys that hold a secret answer 403. A setting takes effect only where the server reads it again.",
+    "description": "Writes the value to the server_config table as it is, with no check of the key's meaning, and logs the change in the audit log. Keys that hold a secret answer 403. The ldap. and oidc. settings answer 400: /auth/ldap/config and /auth/oidc/config store them. A setting takes effect only where the server reads it again.",
     "tags": [
      "server settings"
     ],

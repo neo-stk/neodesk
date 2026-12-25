@@ -2228,6 +2228,11 @@ func (s *Server) handleSetConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if k := strings.ToLower(key); strings.HasPrefix(k, "ldap.") || strings.HasPrefix(k, "oidc.") {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Change this setting with PUT /api/auth/" + k[:4] + "/config, which checks it"})
+		return
+	}
+
 	var body struct {
 		Value string `json:"value"`
 	}

@@ -127,7 +127,7 @@ func (s *Server) handleGetOIDCConfig(w http.ResponseWriter, r *http.Request) {
 
 	// Mask client secret for display
 	if cfg.ClientSecret != "" {
-		cfg.ClientSecret = "••••••••"
+		cfg.ClientSecret = auth.HiddenSecret
 	}
 
 	writeJSON(w, http.StatusOK, cfg)
@@ -139,7 +139,8 @@ func (s *Server) handleGetOIDCConfig(w http.ResponseWriter, r *http.Request) {
 // A save changes the fields the body names and keeps the others as they
 // are stored: a body with only panel_url leaves the issuer, the client
 // and its secret alone. The masked secret, a missing one or null keep the
-// stored secret; an empty one clears it.
+// stored secret, but only for the address it was entered for
+// (auth.CheckKeptClientSecret); an empty one clears it.
 func (s *Server) handleSaveOIDCConfig(w http.ResponseWriter, r *http.Request) {
 	existing, err := s.loadOIDCConfig()
 	if err != nil {
@@ -147,12 +148,17 @@ func (s *Server) handleSaveOIDCConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg := *existing
+	cfg.ClientSecret = auth.HiddenSecret
 	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		return
 	}
 
-	if cfg.ClientSecret == "••••••••" {
+	if cfg.ClientSecret == auth.HiddenSecret {
+		if err := auth.CheckKeptClientSecret(existing, &cfg); err != nil {
+			writeSettingError(w, http.StatusBadRequest, err)
+			return
+		}
 		cfg.ClientSecret = existing.ClientSecret
 	}
 

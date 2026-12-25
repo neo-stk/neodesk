@@ -65,7 +65,14 @@ func ldapConfigOf(stored storedSettings) *auth.LDAPConfig {
 		cfg.ConnTimeoutSec = 10
 	}
 	stored.flag("ldap.allow_signup", &cfg.AllowSignup)
+	trimLDAPAccount(cfg)
 	return cfg
+}
+
+// trimLDAPAccount takes the spaces around the host and the bind DN off, so
+// that the settings mean the same server and account wherever they are read.
+func trimLDAPAccount(cfg *auth.LDAPConfig) {
+	cfg.Host, cfg.BindDN = strings.TrimSpace(cfg.Host), strings.TrimSpace(cfg.BindDN)
 }
 
 // ldapSettings are the entries of the server_config table that hold cfg.
@@ -108,7 +115,7 @@ func (s *Server) handleGetLDAPConfig(w http.ResponseWriter, r *http.Request) {
 	// Mask bind password in response
 	maskedCfg := *cfg
 	if maskedCfg.BindPassword != "" {
-		maskedCfg.BindPassword = "••••••••"
+		maskedCfg.BindPassword = auth.HiddenSecret
 	}
 
 	writeJSON(w, http.StatusOK, maskedCfg)
@@ -119,7 +126,10 @@ func (s *Server) handleGetLDAPConfig(w http.ResponseWriter, r *http.Request) {
 //
 // A save changes the fields the body names and keeps the others as they
 // are stored. The masked bind password, a missing one or null keep the
-// stored password; an empty one clears it.
+// stored password, but only for the server and the account it was entered
+// for: settings that would send it elsewhere are refused
+// (auth.CheckKeptBindPassword), settings for another server or account that
+// send none clear it. An empty password clears it too.
 func (s *Server) handleSaveLDAPConfig(w http.ResponseWriter, r *http.Request) {
 	current, err := s.loadLDAPConfig()
 	if err != nil {
@@ -127,6 +137,7 @@ func (s *Server) handleSaveLDAPConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg := *current
+	cfg.BindPassword = auth.HiddenSecret
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
@@ -140,8 +151,18 @@ func (s *Server) handleSaveLDAPConfig(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		return
 	}
-	if cfg.BindPassword == "••••••••" {
+	trimLDAPAccount(&cfg)
+	if cfg.BindPassword == auth.HiddenSecret {
+		if err := auth.CheckKeptBindPassword(current, &cfg); err != nil {
+			writeSettingError(w, http.StatusBadRequest, err)
+			return
+		}
 		cfg.BindPassword = current.BindPassword
+		if !auth.SameLDAPAccount(current, &cfg) {
+			// A password is stored only beside the server and the account it
+			// was entered for, also while nothing sends it
+			cfg.BindPassword = ""
+		}
 	}
 
 	// A directory that is on must have settings a sign-in can use: a
@@ -279,19 +300,23 @@ func (s *Server) handleTestLDAPConnection(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	trimLDAPAccount(&cfg)
+
 	// A masked or empty password stands for the stored one, but only for the
-	// stored host and bind DN: a test against another host or account must
-	// bring its own password, or the stored one would go to that host.
-	if cfg.BindPassword == "••••••••" || cfg.BindPassword == "" {
+	// stored server and account: a test against another one must bring its
+	// own password, or the stored one would go there.
+	if kept := cfg.BindPassword; kept == auth.HiddenSecret || kept == "" {
 		cfg.BindPassword = ""
 		stored, err := s.loadLDAPConfig()
 		if err != nil {
 			writeSettingsUnread(w, err)
 			return
 		}
-		if strings.EqualFold(strings.TrimSpace(cfg.Host), strings.TrimSpace(stored.Host)) &&
-			strings.TrimSpace(cfg.BindDN) == strings.TrimSpace(stored.BindDN) {
+		if auth.SameLDAPAccount(stored, &cfg) {
 			cfg.BindPassword = stored.BindPassword
+		} else if err := auth.CheckKeptBindPassword(stored, &cfg); err != nil && kept == auth.HiddenSecret {
+			writeJSON(w, http.StatusOK, map[string]any{"success": false, "error": err.Error(), "field": err.Field})
+			return
 		}
 	}
 
