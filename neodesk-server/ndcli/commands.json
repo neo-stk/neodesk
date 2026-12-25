@@ -2911,17 +2911,27 @@
      "required": true
     },
     {
+     "name": "kind",
+     "in": "body",
+     "type": "string",
+     "enum": [
+      "device",
+      "rollout"
+     ],
+     "help": "device: works only for the first device that joins with it (the default); rollout: for many computers, needs --max-uses and --expires-in"
+    },
+    {
      "name": "max-uses",
      "in": "body",
      "type": "int",
-     "help": "how many devices may use it (0: no limit)",
+     "help": "how often the one device may join with it, for example again after a reinstall (0: no limit); with --kind rollout how many computers may join",
      "field": "max_uses"
     },
     {
      "name": "expires-in",
      "in": "body",
      "type": "int",
-     "help": "seconds it lasts (0: never)",
+     "help": "seconds it lasts (0: no end); a rollout token needs one",
      "field": "expires_in_seconds"
     },
     {
@@ -2939,6 +2949,9 @@
     }
    ],
    "secrets": true,
+   "examples": [
+    "neodesk device-tokens create --name \"Lab rollout\" --kind rollout --max-uses 50 --expires-in 604800"
+   ],
    "description": "Field presets fill device fields that have no value on the computer yet; a field of an organization only on a token of that organization."
   },
   {
@@ -2965,7 +2978,7 @@
      "name": "max-uses",
      "in": "body",
      "type": "int",
-     "help": "uses each",
+     "help": "how often the one device of each token may join",
      "field": "max_uses"
     },
     {
@@ -3028,7 +3041,7 @@
      "name": "max-uses",
      "in": "body",
      "type": "int",
-     "help": "uses",
+     "help": "how often its device may join; for a rollout token how many computers",
      "field": "max_uses"
     },
     {
