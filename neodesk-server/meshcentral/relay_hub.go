@@ -23,6 +23,7 @@ type relayHub struct {
 	viewers     []*relayPeer
 	recorder    *relayRecorder
 	recPath     string
+	recErr      error // why a session that asked for a recording got none
 	auditUser   string
 	auditPeer   string
 	sessionType string
@@ -81,8 +82,11 @@ func (h *relayHub) attach(peer *relayPeer) bool {
 		// only once: without the agent that message would be lost and the
 		// desktop never start. The first viewers get it with the agent.
 		if h.started {
-			sig := RelayConnectSignal(h.recorder != nil)
-			peer.ws.Write(peer.ctx, websocket.MessageText, []byte(sig))
+			recording := h.recorder.recording()
+			peer.ws.Write(peer.ctx, websocket.MessageText, []byte(RelayConnectSignal(recording)))
+			if !recording && (h.recorder != nil || h.recErr != nil) {
+				sayNotRecorded(peer)
+			}
 		} else if h.agent != nil {
 			h.startPipingLocked()
 		}
@@ -125,7 +129,6 @@ func (h *relayHub) startPipingLocked() {
 	h.started = true
 
 	meta := h.gateway.getRelayMeta(h.relayID)
-	recording := meta != nil && meta.Record
 	h.auditUser = h.relayID
 	h.auditPeer = h.relayID
 	h.sessionType = h.proto
@@ -139,21 +142,18 @@ func (h *relayHub) startPipingLocked() {
 		if meta.SessionType != "" {
 			h.sessionType = meta.SessionType
 		}
-		if recording && h.gateway.cfg != nil {
-			dataDir := h.gateway.cfg.ServerDataDir()
-			if r, path, err := openRelayRecorder(dataDir, meta.PeerID, h.relayID, meta.SessionType); err == nil {
-				h.recorder = r
-				h.recPath = path
-			}
-		}
 	}
+	h.recorder, h.recPath, h.recErr = h.gateway.startRecording(h.relayID, meta)
 
-	sig := RelayConnectSignal(recording)
+	sig := RelayConnectSignal(h.recorder != nil)
 	if h.agent != nil {
 		h.agent.ws.Write(h.agent.ctx, websocket.MessageText, []byte(sig))
 	}
 	for _, v := range h.viewers {
 		v.ws.Write(v.ctx, websocket.MessageText, []byte(sig))
+	}
+	if h.recErr != nil {
+		sayNotRecorded(h.viewers...)
 	}
 
 	if h.gateway.auditLog != nil {
@@ -183,12 +183,13 @@ func (h *relayHub) readAgent(agent *relayPeer, recorder *relayRecorder) {
 	for {
 		select {
 		case f := <-agent.frames:
-			if recorder != nil && len(f.data) > 0 {
-				recorder.Write(int(f.typ), f.data)
-			}
+			recorded := recorder.Write(int(f.typ), f.data)
 			h.mu.Lock()
 			viewers := append([]*relayPeer{}, h.viewers...)
 			h.mu.Unlock()
+			if !recorded {
+				sayNotRecorded(viewers...)
+			}
 			for _, v := range viewers {
 				if err := v.ws.Write(v.ctx, f.typ, f.data); err != nil {
 					v.ws.Close(websocket.StatusGoingAway, "")
@@ -221,8 +222,11 @@ func (h *relayHub) readViewer(viewer *relayPeer) {
 			if agent == nil {
 				continue
 			}
-			if recorder != nil && len(f.data) > 0 {
-				recorder.Write(int(f.typ), f.data)
+			if !recorder.Write(int(f.typ), f.data) {
+				h.mu.Lock()
+				viewers := append([]*relayPeer{}, h.viewers...)
+				h.mu.Unlock()
+				sayNotRecorded(viewers...)
 			}
 			if err := agent.ws.Write(agent.ctx, f.typ, f.data); err != nil {
 				return
@@ -243,12 +247,12 @@ func (h *relayHub) finish() {
 	if h.idle != nil {
 		h.idle.Stop()
 	}
-	recorder, recPath := h.recorder, h.recPath
+	recorder, recPath, recErr := h.recorder, h.recPath, h.recErr
 	auditUser, auditPeer, sessionType := h.auditUser, h.auditPeer, h.sessionType
 	h.mu.Unlock()
 	close(h.ended)
-	if recorder != nil {
-		recorder.Close()
+	if err := recorder.Close(); err != nil {
+		recErr = err
 	}
 	h.gateway.relayHubs.CompareAndDelete(h.relayID, h)
 	h.gateway.setRelayMeta(h.relayID, nil)
@@ -260,6 +264,9 @@ func (h *relayHub) finish() {
 		}
 		if recPath != "" {
 			fields["recording"] = recPath
+		}
+		if recErr != nil {
+			fields["recording_error"] = recErr.Error()
 		}
 		h.gateway.auditLog.Log(audit.ActionPeerUpdated, auditUser, auditPeer, fields)
 	}

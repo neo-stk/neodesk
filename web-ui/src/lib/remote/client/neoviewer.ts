@@ -39,6 +39,16 @@ export function shortToBytes(v: number): number[] {
 	return [(v >> 8) & 0xff, v & 0xff];
 }
 
+/** The server's word that it does not record the session any more (meshcentral/recording.go) */
+function saysRecordingFailed(text: string): boolean {
+	try {
+		const msg = JSON.parse(text) as { ctrlChannel?: unknown; type?: unknown; state?: unknown } | null;
+		return msg?.ctrlChannel === '102938' && msg.type === 'recording' && msg.state === 'failed';
+	} catch {
+		return false;
+	}
+}
+
 export interface NeoViewerOptions {
 	/** Send no keyboard or mouse input */
 	viewOnly?: boolean;
@@ -169,6 +179,8 @@ export class NeoViewer {
 			if (typeof ev.data === 'string') {
 				if (ev.data === 'c' || ev.data === 'cr') {
 					this._onRelayReady();
+				} else if (saysRecordingFailed(ev.data)) {
+					this._emit('recording_failed');
 				}
 				return;
 			}

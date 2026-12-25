@@ -10,6 +10,7 @@ import { NeoViewer } from '../../../src/lib/remote/client/neoviewer.ts';
 import { FileTransferModal } from '../../../src/lib/remote/client/file-modal.ts';
 import { MeshFileTransfer } from '../../../src/lib/remote/client/mesh-files.ts';
 import { MeshSession, type MeshSessionOptions } from '../../../src/lib/remote/client/mesh-adapter.ts';
+import { toast } from '#lib/ui/toasts.svelte.ts';
 
 const g = { NeoViewer, MeshSession };
 
@@ -326,6 +327,19 @@ describe('remote viewer with a mesh session', () => {
 		expect(desktopOf(s)._statsTimer).not.toBeNull();
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', keyCode: 65 }));
 		expect(FakeSocket.made[0]!.keyPackets()).toHaveLength(1);
+	});
+
+	test('a session the server stops recording says so and goes on', async () => {
+		const { open } = meshViewer();
+		const said = vi.spyOn(toast, 'error');
+		const s = open('mesh01');
+		await vi.waitFor(() => expect(FakeSocket.made).toHaveLength(1));
+		FakeSocket.made[0]!.receive('cr');
+		FakeSocket.made[0]!.receive('{"ctrlChannel":"102938","type":"other"}');
+		expect(said).not.toHaveBeenCalled();
+		FakeSocket.made[0]!.receive('{"ctrlChannel":"102938","type":"recording","state":"failed"}');
+		expect(said).toHaveBeenCalledOnce();
+		expect(s.view).toBe('streaming');
 	});
 
 	test('keys typed in a field of the page stay there, and a click on the picture sends them again', async () => {
