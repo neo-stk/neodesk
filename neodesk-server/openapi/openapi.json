@@ -16976,6 +16976,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "500": {
+      "description": "The folders or their access lists could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
      }
     },
     "x-permission": "device.view",
