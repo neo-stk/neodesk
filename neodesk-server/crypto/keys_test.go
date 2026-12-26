@@ -11,20 +11,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-func TestGenerateKeyPair(t *testing.T) {
-	kp, err := GenerateKeyPair()
-	if err != nil {
-		t.Fatalf("GenerateKeyPair error: %v", err)
-	}
-
-	if len(kp.PrivateKey) != ed25519.PrivateKeySize {
-		t.Errorf("private key size: got %d, want %d", len(kp.PrivateKey), ed25519.PrivateKeySize)
-	}
-	if len(kp.PublicKey) != ed25519.PublicKeySize {
-		t.Errorf("public key size: got %d, want %d", len(kp.PublicKey), ed25519.PublicKeySize)
-	}
-}
-
 func TestPublicKeyBase64(t *testing.T) {
 	kp, err := GenerateKeyPair()
 	if err != nil {

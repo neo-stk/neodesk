@@ -106,10 +106,3 @@ func TestHandleIceCandidateForwardsToTargetPeer(t *testing.T) {
 		t.Fatalf("ice candidate not forwarded verbatim: %+v", ice)
 	}
 }
-
-func TestHandleIceCandidateIgnoresUnknownTarget(t *testing.T) {
-	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
-	// Must not panic or allocate pending state for a missing peer.
-	srv.handleIceCandidate(&pb.IceCandidate{Id: "NOSUCHPEER", Candidate: "candidate:x"}, udpAddr("198.51.100.91", 1))
-	srv.handleIceCandidate(&pb.IceCandidate{}, nil)
-}

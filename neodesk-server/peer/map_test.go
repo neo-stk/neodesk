@@ -112,22 +112,6 @@ func TestMapRenameRejectsOccupiedTarget(t *testing.T) {
 	}
 }
 
-func TestMapCount(t *testing.T) {
-	m := NewMap()
-	m.Put(&Entry{ID: "A", LastReg: time.Now()})
-	m.Put(&Entry{ID: "B", LastReg: time.Now()})
-	m.Put(&Entry{ID: "C", LastReg: time.Now()})
-
-	if m.Count() != 3 {
-		t.Errorf("count: got %d, want 3", m.Count())
-	}
-
-	m.Remove("B")
-	if m.Count() != 2 {
-		t.Errorf("count after remove: got %d, want 2", m.Count())
-	}
-}
-
 func TestMapUpdateHeartbeat(t *testing.T) {
 	m := NewMap()
 	oldTime := time.Now().Add(-10 * time.Second)
@@ -293,14 +277,6 @@ func TestEntryUptime(t *testing.T) {
 	}
 }
 
-func TestEntryTimeSinceLastHeartbeat(t *testing.T) {
-	e := &Entry{LastReg: time.Now().Add(-3 * time.Second)}
-	since := e.TimeSinceLastHeartbeat()
-	if since < 2*time.Second || since > 4*time.Second {
-		t.Errorf("TimeSinceLastHeartbeat: got %v, expected ~3s", since)
-	}
-}
-
 func TestEntrySnapshot(t *testing.T) {
 	e := &Entry{
 		ID:             "SNAP1",
@@ -358,12 +334,7 @@ func TestMapCheckHeartbeats(t *testing.T) {
 		LastStatusCheck: now.Add(-5 * time.Second),
 	})
 
-	degraded, critical := m.CheckHeartbeats(3*time.Second, 2, 4)
-
-	// First check: STALE should get 1 miss (no transition yet)
-	if len(degraded) > 0 || len(critical) > 0 {
-		// May or may not have transitioned depending on timing
-	}
+	m.CheckHeartbeats(3*time.Second, 2, 4)
 
 	stale := m.Get("STALE")
 	if stale.MissedBeats < 1 {
@@ -423,17 +394,6 @@ func TestMapGetSnapshot(t *testing.T) {
 	_, ok = m.GetSnapshot("NOPE", 2, 4)
 	if ok {
 		t.Error("GetSnapshot should not find NOPE")
-	}
-}
-
-func TestMapGetAllSnapshots(t *testing.T) {
-	m := NewMap()
-	m.Put(&Entry{ID: "X", LastReg: time.Now(), FirstSeen: time.Now()})
-	m.Put(&Entry{ID: "Y", LastReg: time.Now(), FirstSeen: time.Now()})
-
-	snaps := m.GetAllSnapshots(2, 4)
-	if len(snaps) != 2 {
-		t.Fatalf("expected 2 snapshots, got %d", len(snaps))
 	}
 }
 

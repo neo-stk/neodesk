@@ -1091,8 +1091,12 @@ func TestWSPunchHoleSentExactPortNotSiblingNAT(t *testing.T) {
 
 	readCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 	defer cancel()
-	_, data, err := wsB.Read(readCtx)
-	if err == nil {
+	for {
+		// Also an empty keepalive can come before
+		_, data, err := wsB.Read(readCtx)
+		if err != nil {
+			break
+		}
 		var msg pb.RendezvousMessage
 		_ = proto.Unmarshal(data, &msg)
 		if msg.GetPunchHoleResponse() != nil {
