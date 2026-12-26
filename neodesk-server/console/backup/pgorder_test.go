@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -129,5 +130,56 @@ func TestRestoreMovesSequences(t *testing.T) {
 	// an empty table leaves its sequence where it was
 	if err := in.db.QueryRow(ctx, `INSERT INTO user_groups (guid, name) VALUES ('g', 'n') RETURNING id`).Scan(&id); err != nil || id < 2 {
 		t.Errorf("user group after an empty restore: %d %v", id, err)
+	}
+}
+
+// A table of another role in the schema is in the backup when the server
+// may read it, and costs the backup nothing when it may not. A table of
+// the server itself that it may no longer read fails the backup.
+func TestBackupBesideTablesOfAnotherRole(t *testing.T) {
+	needPostgres(t)
+	in := newInstall(t, "postgres")
+	admin := in.db
+	in.db = in.asOrdinaryRole(t)
+	other := randomName("bk_other_")
+	mustExec(t, admin, `CREATE ROLE `+other)
+	t.Cleanup(func() {
+		mustExec(t, admin, `DROP OWNED BY `+other)
+		mustExec(t, admin, `DROP ROLE `+other)
+	})
+	mustExec(t, admin, `CREATE TABLE somebody_elses (a TEXT)`)
+	mustExec(t, admin, `ALTER TABLE somebody_elses OWNER TO `+other)
+
+	tables := func() []string {
+		t.Helper()
+		archive, _, err := in.service(t, "x").CreateFullBackup(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		files, err := ExtractTarGz(archive, Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dump, _ := files.Get("console/data.json")
+		names, err := DumpTables(dump)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return names
+	}
+	if names := tables(); slices.Contains(names, "somebody_elses") || !slices.Contains(names, "users") || !slices.Contains(names, "peers") {
+		t.Errorf("beside a table it may not read: %v", names)
+	}
+	mustExec(t, admin, `GRANT SELECT ON somebody_elses TO PUBLIC`)
+	if names := tables(); !slices.Contains(names, "somebody_elses") {
+		t.Errorf("a table it may read is missing: %v", names)
+	}
+	var role string
+	if err := in.db.QueryRow(t.Context(), `SELECT current_user::text`).Scan(&role); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, admin, `REVOKE SELECT ON peers FROM `+role)
+	if _, _, err := in.service(t, "x").CreateFullBackup(t.Context()); err == nil || !strings.Contains(err.Error(), "read table peers: ") {
+		t.Errorf("without the right on its own table: %v", err)
 	}
 }

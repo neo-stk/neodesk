@@ -110,8 +110,13 @@ func dumpAllTables(ctx context.Context, db store.Querier) ([]byte, error) {
 	query := `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`
 	if db.Dialect() == store.Postgres {
 		engine = "postgres"
-		// information_schema.tables hides a table the server has no right on
-		query = `SELECT tablename FROM pg_tables WHERE schemaname = current_schema() ORDER BY tablename`
+		// A table somebody else put into the schema and the server may not
+		// read is none of the backup's. One with the owner of the server's
+		// tables stays in the list, so losing the right on it is noticed.
+		query = `SELECT relname::text FROM pg_class
+			WHERE relkind IN ('r', 'p') AND relnamespace = current_schema()::regnamespace
+				AND (has_table_privilege(oid, 'SELECT') OR relowner = (SELECT relowner FROM pg_class WHERE oid = to_regclass('users')))
+			ORDER BY relname`
 	}
 	names, err := readStrings(ctx, db, query)
 	if err != nil {
