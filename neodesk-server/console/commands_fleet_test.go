@@ -137,6 +137,28 @@ func TestACommandGoesOutAsAFleetTask(t *testing.T) {
 	}
 }
 
+// A command that is answered with a failure doesn't run: when it can't be
+// stored no task is made, and when its task can't be noted the task is
+// cancelled.
+func TestACommandThatIsNotStoredDoesNotRun(t *testing.T) {
+	for name, breaks := range map[string]string{
+		"the command": "ALTER TABLE remote_commands RENAME TO remote_commands_gone",
+		"its task":    "ALTER TABLE remote_commands RENAME COLUMN fleet_task_id TO fleet_task_gone",
+	} {
+		w, gdb := commandsWorld(t)
+		admin := w.agent().signIn("admin")
+		if _, err := w.db.Exec(context.Background(), breaks); err != nil {
+			t.Fatal(err)
+		}
+		if got := admin.post("/api/automation/commands", `{"device_id":"CMDDESK1","payload":"hostname"}`); got.status != http.StatusInternalServerError {
+			t.Errorf("%s can't be stored: %d %s, want 500", name, got.status, got.body)
+		}
+		if queued, err := gdb.GetPendingTelemetryCommands("CMDDESK1", 10); err != nil || len(queued) != 0 {
+			t.Errorf("%s can't be stored: the device still gets %+v (%v)", name, queued, err)
+		}
+	}
+}
+
 // A command that can never finish ends as not delivered: its fleet task
 // was deleted, its device was deleted for good, or it is older than eight
 // days. A list settles only the commands it shows, and a command follows
