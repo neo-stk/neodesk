@@ -2,7 +2,7 @@
  "id": "permissions/delete-again",
  "request": {
   "method": "DELETE",
-  "path": "/api/panel/role-permissions/pro/device.view"
+  "path": "/api/panel/role-permissions/pro/user.view"
  },
  "recordings": 2,
  "answers": [
