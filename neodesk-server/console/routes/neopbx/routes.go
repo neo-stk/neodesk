@@ -270,8 +270,14 @@ func (h *handlers) open(w http.ResponseWriter, r *http.Request, needEnabled bool
 	return &core.Client{Base: s.URL, Token: tok, HTTP: h.client(s.URL, tok)}, s, true
 }
 
-// refused answers a failed request to NeoPBX with its code.
-func refused(w http.ResponseWriter, r *http.Request, err error) {
+// refused answers a failed request to NeoPBX with its code. Any other
+// error is the console's own, such as its database's.
+func (h *handlers) refused(w http.ResponseWriter, r *http.Request, err error) {
+	var e *core.Error
+	if !errors.As(err, &e) {
+		h.fail(w, r, err)
+		return
+	}
 	code := core.CodeOf(err)
 	status := http.StatusBadGateway
 	if code == core.FailNoExtension {
@@ -533,7 +539,12 @@ func (h *handlers) me(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), core.Timeout)
 	defer cancel()
 	if _, number, err := h.extensionOf(ctx, c, s, kit.UserID(r)); err != nil {
-		out["error"] = core.CodeOf(err)
+		var e *core.Error
+		if !errors.As(err, &e) {
+			h.fail(w, r, err)
+			return
+		}
+		out["error"] = e.Code
 	} else {
 		out["extension"] = number
 	}
@@ -592,7 +603,7 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	extID, ext, err := h.extensionOf(ctx, c, s, kit.UserID(r))
 	if err != nil {
-		refused(w, r, err)
+		h.refused(w, r, err)
 		return
 	}
 	callID, err := c.Call(ctx, extID, number)
@@ -604,7 +615,7 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 			delete(h.exts, kit.UserID(r))
 			h.mu.Unlock()
 		}
-		refused(w, r, err)
+		h.refused(w, r, err)
 		return
 	}
 	_ = h.d.LogAction(r, "neopbx_call_started", "Call to "+number+" from extension "+ext)
@@ -638,12 +649,12 @@ func (h *handlers) incoming(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	extID, ext, err := h.extensionOf(ctx, c, s, kit.UserID(r))
 	if err != nil {
-		refused(w, r, err)
+		h.refused(w, r, err)
 		return
 	}
 	calls, err := h.state.Get(ctx, c)
 	if err != nil {
-		refused(w, r, err)
+		h.refused(w, r, err)
 		return
 	}
 	mayLook := kit.HasPermission(r, "user.view") && kit.HasPermission(r, "device.view")

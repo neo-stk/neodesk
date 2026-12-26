@@ -556,6 +556,21 @@ func TestEmailMatchingNeedsTheOnlyEnabledAccountWithTheAddress(t *testing.T) {
 	}
 }
 
+// A failure of the console's own database is no unreachable NeoPBX.
+func TestADatabaseFailureIsAServerError(t *testing.T) {
+	w, f := world(t)
+	admin := w.As("admin")
+	link(t, w, f, `,"match_email":true`)
+	if _, err := w.DB.Exec(context.Background(), `ALTER TABLE audit_log RENAME COLUMN target_user_id TO gone`); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []routetest.Answer{admin.Do("GET", base+"/me", ""), admin.Do("POST", base+"/call", `{"number":"+493023125700"}`), admin.Do("GET", base+"/incoming", "")} {
+		if a.Status != http.StatusInternalServerError || strings.Contains(a.Body, "unreachable") {
+			t.Errorf("%d %s", a.Status, a.Body)
+		}
+	}
+}
+
 func TestEmailMatchingSkipsAnAddressSetWithoutConfirmation(t *testing.T) {
 	w, f := world(t)
 	link(t, w, f, `,"match_email":true`)
