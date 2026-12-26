@@ -10,9 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
@@ -185,7 +187,7 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.log.Error("Update install error:", err)
-		send(w, r, http.StatusInternalServerError, failure{Error: "Update failed: " + err.Error()})
+		send(w, r, http.StatusInternalServerError, failure{Error: installError(r, err)})
 		return
 	}
 	result, installed := outcome.(*updater.InstallResult)
@@ -201,6 +203,17 @@ func (h *handlers) install(w http.ResponseWriter, r *http.Request) {
 	if result.ConsoleRestartBlocked == nil {
 		h.d.Restart.ExitLater(exitDelay, "[UPDATE] Restarting console after update to "+first7(sha)+"...")
 	}
+}
+
+// installError is why an install failed. When the backup before it lacks
+// something, it says how to update without one.
+func installError(r *http.Request, err error) string {
+	var incomplete *backup.IncompleteError
+	if !errors.As(err, &incomplete) {
+		return "Update failed: " + err.Error()
+	}
+	return kit.T(r, "backups_page.incomplete_update", kit.Vars("missing", settingsbackup.MissingText(r, incomplete.Missing),
+		"option", kit.T(r, "updates.create_backup", nil), "command", "neodesk-server update --no-backup"))
 }
 
 func first7(s string) string {

@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 )
 
 func installed(t *testing.T, in *install, sha string) *InstallResult {
@@ -125,6 +127,24 @@ func TestInstallMakesTheDataBackup(t *testing.T) {
 	in.readJSON(filepath.Join(*result.BackupPath, "manifest.json"), &bm)
 	if bm.DataBackup != "neodesk-backup-2026-11-18-12-00-00.tar.gz" {
 		t.Errorf("manifest %+v", bm)
+	}
+}
+
+// An archive that lacks a table stops the install, which leaves nothing.
+func TestInstallStopsForAnIncompleteBackup(t *testing.T) {
+	in := newInstall(t, func(o *Options) {
+		o.DataBackup = fakeBackup{data: []byte("archive"), name: "neodesk-backup-2026-11-18-12-00-00-incomplete.tar.gz",
+			err: &backup.IncompleteError{Missing: []backup.Missing{{Table: "peers", Reason: "malformed"}}}}
+	})
+	in.gh.serve(newTestRelease("3.6.0", newCommit, BranchStable))
+	_, err := in.svc.Install(context.Background(), InstallOptions{SHA: newCommit, Backup: true})
+	var incomplete *backup.IncompleteError
+	if !errors.As(err, &incomplete) || !strings.Contains(err.Error(), "peers (malformed)") {
+		t.Fatalf("error %v", err)
+	}
+	in.assertUntouched()
+	if entries, _ := os.ReadDir(filepath.Join(in.dataDir, backupsDir)); len(entries) != 0 {
+		t.Errorf("a half-made backup stays: %d", len(entries))
 	}
 }
 

@@ -68,6 +68,12 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	archive, filename, err := h.backups.CreateFullBackup(ctx)
 	if err != nil {
 		h.log.Error("Backup download error:", err)
+		var incomplete *backup.IncompleteError
+		if errors.As(err, &incomplete) {
+			kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "backups_page.incomplete_download",
+				kit.Vars("missing", MissingText(r, incomplete.Missing), "button", kit.T(r, "settings.backup_tab.run_now", nil))))
+			return
+		}
 		kit.Fail(w, r, http.StatusInternalServerError, errText(err))
 		return
 	}
@@ -79,6 +85,22 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	httpx.WriteBody(w, r, http.StatusOK, "application/gzip", archive)
+}
+
+// tableTexts are the words the console has for the tables that matter most.
+var tableTexts = map[string]string{"users": "backup.stat_users", "peers": "nav.devices", "audit_log": "auditforward.group_audit"}
+
+// MissingText lists what a backup could not read, and why, in the
+// language of r.
+func MissingText(r *http.Request, missing []backup.Missing) string {
+	items := make([]string, len(missing))
+	for i, m := range missing {
+		items[i] = m.Name() + ": " + m.Reason
+		if key := tableTexts[m.Table]; key != "" {
+			items[i] = kit.T(r, key, nil) + " (" + m.Table + "): " + m.Reason
+		}
+	}
+	return strings.Join(items, "; ")
 }
 
 // store10 is the date of the snapshot: new Date().toISOString().slice(0, 10).

@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -20,6 +22,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/settingsbackup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
 const backupUsage = "backup [--out DIR] [--db DSN] [--recordings] | backup --offsite FILE [--db DSN]  write a local or encrypted off-site backup"
@@ -34,7 +37,8 @@ const backupTimeout = 30 * time.Minute
 // standard output. The database is --db, else DATABASE_URL (DB_URL and
 // DB_TYPE as the server reads them), else DB_PATH; the other paths come
 // from the environment as the console reads it. Exit status 0 when the
-// archive is written, 1 when it is not, 2 for wrong arguments.
+// archive is written, 1 when it is not or lacks something, 2 for wrong
+// arguments. The last line on standard error is then the reason.
 func runBackup(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("backup", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -52,24 +56,37 @@ func runBackup(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	if *dsn == "" {
 		envvar.DatabaseFrom(os.Getenv).Warn(stderr)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), backupTimeout)
+	// Ctrl+C ends the backup and removes what it has written so far
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, backupTimeout)
 	defer cancel()
-	path, err := writeBackup(ctx, os.Getenv, *dsn, *out)
-	if err != nil {
-		fmt.Fprintf(stderr, "neodesk-server backup: %v\n", err)
+	path, err := writeBackup(ctx, os.Getenv, *dsn, *out, 0)
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "neodesk-server backup: "+strings.Join(strings.Fields(err.Error()), " "))
 		return 1
+	}
+	var incomplete *backup.IncompleteError
+	if err != nil && !errors.As(err, &incomplete) {
+		return fail(err)
 	}
 	fmt.Fprintln(stdout, path)
 	if *withRecordings {
 		dir, note, err := copyRecordings(ctx, os.Getenv, *dsn, path)
 		if err != nil {
-			fmt.Fprintf(stderr, "neodesk-server backup: recordings: %v\n", err)
-			return 1
+			err = fmt.Errorf("recordings: %w", err)
+			if incomplete != nil {
+				err = fmt.Errorf("%w; %w", incomplete, err)
+			}
+			return fail(err)
 		}
 		fmt.Fprintln(stdout, dir)
 		if note != "" {
 			fmt.Fprintln(stderr, note)
 		}
+	}
+	if incomplete != nil {
+		return fail(incomplete)
 	}
 	return 0
 }
@@ -102,7 +119,7 @@ func copyRecordings(ctx context.Context, getenv func(string) string, dsn, archiv
 	if err != nil {
 		return "", "", err
 	}
-	dir = strings.TrimSuffix(archive, ".tar.gz") + "-recordings"
+	dir = backup.RecordingsBeside(archive)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", "", err
 	}
@@ -134,8 +151,13 @@ func copyRecordings(ctx context.Context, getenv func(string) string, dsn, archiv
 // writeBackup makes the console's full backup of the install getenv
 // describes and writes it into out. A running server keeps running: the
 // dump reads every table in one snapshot and the SQLite file is copied
-// with VACUUM INTO, both consistent while the server writes.
-func writeBackup(ctx context.Context, getenv func(string) string, dsn, out string) (string, error) {
+// with VACUUM INTO, both consistent while the server writes. An archive that
+// lacks something is written too, and the error is a *backup.IncompleteError
+// that names the file. In the default folder only the newest of those stays,
+// with keep also in out, where the newest complete ones up to that number
+// stay too (backup.Prune). Another folder may hold the backups of other
+// servers: there nothing is deleted.
+func writeBackup(ctx context.Context, getenv func(string) string, dsn, out string, keep int) (string, error) {
 	cfg, err := consoleconfig.Load(getenv)
 	if err != nil {
 		return "", fmt.Errorf("configuration: %w", err)
@@ -155,9 +177,11 @@ func writeBackup(ctx context.Context, getenv func(string) string, dsn, out strin
 	opts := settingsbackup.FileOptions(cfg, dsn)
 	opts.Store = sdb
 	archive, name, err := backup.New(opts).CreateFullBackup(ctx)
-	if err != nil {
+	var incomplete *backup.IncompleteError
+	if err != nil && !errors.As(err, &incomplete) {
 		return "", fmt.Errorf("make the archive: %w", err)
 	}
+	prune := out == "" || keep > 0
 	if out == "" {
 		out = filepath.Join(cfg.DataDir, "scheduled-backups")
 	}
@@ -177,6 +201,15 @@ func writeBackup(ctx context.Context, getenv func(string) string, dsn, out strin
 	if err != nil {
 		_ = os.Remove(tmp.Name())
 		return "", fmt.Errorf("write the archive %s: %w", path, err)
+	}
+	if prune {
+		if _, err := backup.Prune(ctx, sdb, out, keep, nil); err != nil {
+			logging.Logf("backup", "No old backup deleted: %s", err.Error())
+		}
+	}
+	if incomplete != nil {
+		incomplete.File = path
+		return path, incomplete
 	}
 	return path, nil
 }
