@@ -107,6 +107,42 @@ describe('a key held while the focus moves to a control of the page', () => {
 	});
 });
 
+describe('a mouse button held on a CDAP device', () => {
+	function pressed() {
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = 100;
+		canvas.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+		const session = new CDAPSession(canvas, { deviceId: 'cdap-1' });
+		const sent: unknown[] = [];
+		session._send = (m: unknown) => void sent.push(m);
+		session._connected = true;
+		session._bindInput();
+		// A click on the page beside the picture is none on the device
+		window.dispatchEvent(new MouseEvent('mouseup'));
+		expect(sent).toEqual([]);
+		canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 7, clientY: 9 }));
+		sent.length = 0;
+		return { session, sent };
+	}
+
+	test('is let go when it is let go outside the picture', () => {
+		const { session, sent } = pressed();
+		window.dispatchEvent(new MouseEvent('mouseup', { clientX: 300, clientY: 50 }));
+		session._unbindInput();
+		expect(sent).toEqual([{ type: 'input', input_type: 'mouse', x: 99, y: 50, button: UP_LEFT }]);
+	});
+
+	test.each([
+		['the window loses the focus', () => window.dispatchEvent(new Event('blur'))],
+		['the session stops taking input', (s: CDAPSession) => s._unbindInput()]
+	])('is let go where it was pressed when %s', (_when, leave) => {
+		const { session, sent } = pressed();
+		leave(session);
+		session._unbindInput();
+		expect(sent).toEqual([{ type: 'input', input_type: 'mouse', x: 7, y: 9, button: UP_LEFT }]);
+	});
+});
+
 describe('touch drag', () => {
 	const touch = (x: number, y: number) => ({ identifier: 1, clientX: x, clientY: y });
 	type Point = ReturnType<typeof touch>;
