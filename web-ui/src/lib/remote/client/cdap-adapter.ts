@@ -336,6 +336,8 @@ export interface CDAPInputShim {
 	resetKeyboard(): void;
 	blockInput(): boolean;
 	setBlockInput(b: boolean): void;
+	_handleKeyDown(e: KeyboardEvent): void;
+	_handleKeyUp(e: KeyboardEvent): void;
 }
 
 /**
@@ -469,7 +471,9 @@ export class CDAPSession {
 				this._releaseAllKeys(true);
 			},
 			blockInput: () => this._blockInput,
-			setBlockInput: (b) => this.setBlockInput(b)
+			setBlockInput: (b) => this.setBlockInput(b),
+			_handleKeyDown: (e) => this._handleKeyDown(e),
+			_handleKeyUp: (e) => this._handleKeyUp(e)
 		};
 		this.fileTransfer = new CDAPFileTransfer({
 			deviceId: this.deviceId,
