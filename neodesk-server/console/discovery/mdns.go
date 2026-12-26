@@ -301,8 +301,8 @@ func (s Settings) mdnsEnabled() bool { return envvar.SwitchOr(s.MDNS, true) }
 
 // prepare works out the service from the settings, as the old console
 // did before it published: nothing when PANEL_MDNS is off or the
-// console's address is no URL, the reason in the log when the service
-// cannot be described or there is no address to announce.
+// service cannot be described or there is no address to announce, with the
+// reason in the log.
 func (m *MDNS) prepare() (*service, bool) {
 	if !m.settings.mdnsEnabled() {
 		return nil, false
@@ -323,6 +323,7 @@ func (m *MDNS) prepare() (*service, bool) {
 	}
 	parsed, ok := ssrfguard.ParseURL(panelURL)
 	if !ok {
+		m.logf("WARN: [server] mDNS console discovery disabled: the console's address %q is no URL (PANEL_PUBLIC_URL, PANEL_PUBLIC_HOST, HOST)", panelURL)
 		return nil, false
 	}
 	port := 80.0
