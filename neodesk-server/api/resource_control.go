@@ -250,6 +250,13 @@ func restricts(p *db.ResourcePolicy) bool {
 		// A rule the server can't read is not one it lets go
 		return true
 	}
+	// The log of what is used limits nothing
+	switch r := rule.(type) {
+	case *usbRule:
+		r.AuditLog = true
+	case *opticalRule:
+		r.AuditLog = true
+	}
 	allowAll := defaultResourceRule(p.Kind)
 	_ = checkResourceRule(allowAll)
 	return resourceRuleJSON(rule) != resourceRuleJSON(allowAll)

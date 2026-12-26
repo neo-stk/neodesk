@@ -210,6 +210,7 @@ func TestResourceCompliance(t *testing.T) {
 	asConsole(t, srv, http.MethodPost, "/api/devices/PEERAAA1/resources/usb", `{"storage_policy":"blocked"}`)
 	// Allows everything: limits nothing
 	asConsole(t, srv, http.MethodPost, "/api/devices/PEERBBB2/resources/optical", `{"policy":"allowed"}`)
+	asConsole(t, srv, http.MethodPost, "/api/devices/PEERBBB2/resources/usb", `{"storage_policy":"allowed","audit_log":false}`)
 	c = compliance()
 	if c["with_policy"] != 1.0 || c["no_policy"] != 2.0 || category(c, "usb") != `{"enforced":1,"total":3}` || category(c, "optical") != `{"enforced":0,"total":3}` {
 		t.Fatalf("with one device's rule: %v", c)
