@@ -69,6 +69,32 @@ describe('values between inputs and the API', () => {
 		expect(inputOf({ ...tier, multiple: true }, 'Gold')).toEqual(['Gold']);
 	});
 
+	test("a number is read with the marks of the reader's Formats", () => {
+		const f = field({ type: 'number' });
+		const read = (formats: string, text: string) => {
+			setFormatPrefs({ formats });
+			return valueProblem(f, text, LIMITS) || valueOf(f, text);
+		};
+		expect(read('en-US', '1,000')).toBe(1000);
+		expect(read('en-US', '1,234,567.5')).toBe(1234567.5);
+		expect(read('en-US', '1.234')).toBe(1.234);
+		expect(read('en-US', '0,125')).toBe(0.125);
+		expect(read('en-IN', '12,34,567')).toBe(1234567);
+		expect(read('de-DE', '1.000')).toBe(1000);
+		expect(read('de-DE', '1.234,5')).toBe(1234.5);
+		expect(read('de-DE', '1,234')).toBe(1.234);
+		expect(read('de-DE', '1.5')).toBe(1.5);
+		// French writes neither mark between thousands
+		expect(read('fr-FR', '1.000')).toBe('not_number');
+		expect(read('fr-FR', '1 000,5')).toBe(1000.5);
+		// A stored value goes into the input and back unchanged
+		for (const formats of ['en-US', 'de-DE', 'fr-FR', 'ar-EG']) {
+			setFormatPrefs({ formats });
+			expect(read(formats, inputOf(f, 1.234) as string)).toBe(1.234);
+		}
+		setFormatPrefs({ formats: 'auto' });
+	});
+
 	test('an empty input clears the value', () => {
 		expect(valueOf(field(), '  ')).toBeNull();
 		expect(valueOf({ ...tier, multiple: true }, [])).toBeNull();

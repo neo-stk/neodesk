@@ -66,6 +66,8 @@ export function inputOf(f: Pick<FieldLike, 'type' | 'multiple'>, value: Value): 
 	if (value === null || value === undefined) return '';
 	if (typeof value === 'boolean') return value ? 'yes' : 'no';
 	if (Array.isArray(value)) return value[0] ?? '';
+	// Written with the decimal mark normalNumber reads, so 1.234 does not come back as 1234
+	if (typeof value === 'number') return String(value).replace('.', numberMarks().decimal);
 	return String(value);
 }
 
@@ -92,10 +94,28 @@ export function valueOf(f: Pick<FieldLike, 'type' | 'multiple'>, input: ValueInp
 	}
 }
 
-/** 1,5 and 1 000 are numbers as people type them; the server takes 1.5 and 1000 */
+/** The marks of the reader's Formats: 1,234,567.5 (en) has a comma between thousands and a decimal point */
+function numberMarks(): { thousands: string; decimal: ',' | '.' } {
+	const marks = formatNumber(1234567.5).replace(/\p{Nd}/gu, '');
+	return { thousands: marks.charAt(0), decimal: marks.endsWith(',') ? ',' : '.' };
+}
+
+/**
+ * A number as people type it, as the server takes it: 1,5 and 1 000 are 1.5
+ * and 1000, and 1,000 is 1000 where the reader's Formats write it so. ''
+ * for 1,000 where the comma is neither the thousands nor the decimal mark.
+ */
 function normalNumber(s: string): string {
 	const t = s.replace(/[\s\u00a0\u202f]/g, '');
-	return /^-?\d+,\d+$/.test(t) ? t.replace(',', '.') : t;
+	const { thousands, decimal } = numberMarks();
+	// Groups of two before the last three digits: 12,34,567 in India
+	const grouped = new RegExp(
+		`^[+-]?[1-9]\\d{0,2}(?:[${thousands}]\\d{2,3})*[${thousands}]\\d{3}(?:[${decimal}]\\d*)?$`
+	);
+	if (grouped.test(t)) return t.replaceAll(thousands, '').replace(decimal, '.');
+	const other = decimal === ',' ? '.' : ',';
+	if (t.includes(other) && /^[+-]?[1-9]\d{0,2}[.,]\d{3}$/.test(t)) return '';
+	return t.replace(',', '.');
 }
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
