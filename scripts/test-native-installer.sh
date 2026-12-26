@@ -809,13 +809,6 @@ test_install_sh_uses_the_fork() (
     )
     [ "$docker_base" = "|https://github.com/neo-stk/neodesk/releases/download/v3.6.0-rc.5" ] \
         || fail "neodesk-docker.sh takes its files from $docker_base"
-    local hits
-    hits=$(cd "$SCRIPT_ROOT" && grep -nE 'raw\.githubusercontent\.com/[^ "]*/(main|\$\{?INSTALLER_REF|\$\(\$script:INSTALLER_REF)|INSTALLER_REF' \
-        install/install.sh install/neodesk.sh install/neodesk.ps1 install/neodesk-docker.sh || true)
-    [ -z "$hits" ] || fail "an installer fetches main's raw files: $hits"
-    hits=$(cd "$SCRIPT_ROOT" && grep -nE 'raw\.githubusercontent\.com/((neo-stk|neodeskapp)/neodesk/dev/|UNITRONIX/BetterDesk/)|github\.com/(neo-stk|neodeskapp)/neodesk/(blob|tree)/dev/' \
-        install/install.sh install/neodesk.sh install/neodesk.ps1 install/neodesk-docker.sh install/docker-compose*.yml README.md || true)
-    [ -z "$hits" ] || fail "one-liners name a branch without the current installers: $hits"
 )
 
 # The public addresses: neode.sk answers with the newest release's

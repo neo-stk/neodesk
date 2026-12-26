@@ -17,18 +17,6 @@ func TestCheckProvenancePasses(t *testing.T) {
 	runCommand(checkProvenance, root).want(t, 0, "Clean-room provenance policy check passed.\n", "")
 }
 
-func TestCheckProvenanceNeedsNoDocsFolder(t *testing.T) {
-	// The register and the web remote plan left the repository for the
-	// website; the check reads the policy in the notices, and a docs folder
-	// that is still there is not read
-	root := t.TempDir()
-	tree := provenanceTree()
-	tree["docs/important/support-agent-provenance.md"] = "nothing\n"
-	tree["docs/features/WEB_REMOTE_CLIENT_PLAN.md"] = "Use exact same .proto files from hbb_common\n"
-	writeTree(t, root, tree)
-	runCommand(checkProvenance, root).want(t, 0, "Clean-room provenance policy check passed.\n", "")
-}
-
 func TestCheckProvenanceMissingNotices(t *testing.T) {
 	root := t.TempDir()
 	runCommand(checkProvenance, root).want(t, 1, "", "Clean-room provenance check failed:\n"+

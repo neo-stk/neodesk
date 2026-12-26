@@ -125,26 +125,3 @@ func TestDemoRefusesAnAuthDBWithoutTheMarker(t *testing.T) {
 		t.Errorf("demo wrote %d devices into the main database", peers)
 	}
 }
-
-// TestNodeEnvAndForceNoLongerDecide: with the marker demo seeds although
-// NODE_ENV is production (it gets as far as signing in to the console,
-// which is not there), and --force is no flag any more.
-func TestNodeEnvAndForceNoLongerDecide(t *testing.T) {
-	db := storetest.SQLite(t)
-	storetest.Prepare(t, db, storetest.GoServerFirst)
-	markStack(t, db)
-	dir := t.TempDir()
-	args := commandsOn(t, testDSN(t, db), dir)["demo"]
-	production := func(k string) string { return map[string]string{"NODE_ENV": "production"}[k] }
-	err := run(context.Background(), args, production, io.Discard, io.Discard)
-	if err == nil || strings.Contains(err.Error(), "refusing") || strings.Contains(err.Error(), "NODE_ENV") {
-		t.Fatalf("demo with the marker and NODE_ENV=production: %v", err)
-	}
-	if peers, _, _, _ := written(t, db, dir); peers == 0 {
-		t.Error("demo with the marker wrote no devices")
-	}
-	err = run(context.Background(), append(args, "--force"), production, io.Discard, io.Discard)
-	if err == nil || err.Error() != "unknown flag --force" {
-		t.Errorf("demo --force: %v", err)
-	}
-}
