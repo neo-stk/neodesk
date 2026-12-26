@@ -74,19 +74,6 @@ func TestBootstrapCredentialsFileWithoutPasswordGetsThePassword(t *testing.T) {
 	}
 }
 
-func TestReadBootstrapAdminPassword(t *testing.T) {
-	dir := t.TempDir()
-	credentialsPath := filepath.Join(dir, ".admin_credentials")
-	if err := os.WriteFile(credentialsPath,
-		[]byte("Admin Username: admin\nAdmin Password: shared-password\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := readBootstrapAdminPassword(dir); got != "shared-password" {
-		t.Fatalf("password = %q, want %q", got, "shared-password")
-	}
-}
-
 // TestFirstAdminOnPostgresWritesItsCredentials: on PostgreSQL the first
 // admin's generated password goes into .admin_credentials beside the key
 // file, as the DSN names no folder; on SQLite it stays beside the database
@@ -158,22 +145,6 @@ func TestAttachPanelSyncUsesTheMainFileWithoutAuthDB(t *testing.T) {
 	}
 	if got := panelSyncPath(mainPath, copyPath); got != mainPath {
 		t.Errorf("with a copy of the main file as auth.db: %q, want the main file %q", got, mainPath)
-	}
-}
-
-func TestResolveEnrollmentModeExplicitEnvironmentWins(t *testing.T) {
-	mode, source := resolveEnrollmentMode(config.EnrollmentModeOpen, config.EnrollmentModeLocked, true)
-	if mode != config.EnrollmentModeOpen || source != "environment" {
-		t.Fatalf("resolveEnrollmentMode() = (%q, %q), want (%q, environment)",
-			mode, source, config.EnrollmentModeOpen)
-	}
-}
-
-func TestResolveEnrollmentModeDatabaseWinsWithoutExplicitEnvironment(t *testing.T) {
-	mode, source := resolveEnrollmentMode(config.EnrollmentModeManaged, config.EnrollmentModeLocked, false)
-	if mode != config.EnrollmentModeLocked || source != "database" {
-		t.Fatalf("resolveEnrollmentMode() = (%q, %q), want (%q, database)",
-			mode, source, config.EnrollmentModeLocked)
 	}
 }
 

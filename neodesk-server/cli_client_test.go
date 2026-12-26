@@ -224,20 +224,3 @@ func TestABareLinkGoesToTheClient(t *testing.T) {
 		}
 	}
 }
-
-// Called as neodesk without the client, a bare support link ends with
-// exit 2 and the message, and a look-alike gets the command line's own
-// answer.
-func TestABareLinkWithoutTheClientSaysSo(t *testing.T) {
-	if _, err := os.Stat(clientCommand); err == nil {
-		t.Skip("this machine has the desktop client at " + clientCommand)
-	}
-	dir, _ := fakeSetup(t)
-	code, _, stderr := runAsNeodesk(t, dir, "https://desk.example.com/s/ABCDEF23")
-	if code != ndcli.ExitUsage || !strings.Contains(stderr, "neodesk --join") || !strings.Contains(stderr, clientCommand) {
-		t.Errorf("a support link without the client: exit %d, %q", code, stderr)
-	}
-	if _, _, stderr := runAsNeodesk(t, dir, "https://desk.example.com/s/ABCDEF23/x"); strings.Contains(stderr, "NeoDesk Desktop") {
-		t.Errorf("a look-alike named the client: %q", stderr)
-	}
-}

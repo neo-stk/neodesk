@@ -102,11 +102,6 @@ func TestFormatCommandRedactsCredentials(t *testing.T) {
 
 func TestRedactSensitive(t *testing.T) {
 	got := redactSensitive("password=plain-secret token:plain-token Authorization: Bearer bearer-secret \"api_key\": \"k1\" postgres://u:pw@h/db")
-	for _, secret := range []string{"plain-secret", "plain-token", "bearer-secret", "k1", ":pw@"} {
-		if strings.Contains(got, secret) {
-			t.Errorf("%q left in %q", secret, got)
-		}
-	}
 	if want := `password=[REDACTED] token:[REDACTED] Authorization: Bearer [REDACTED] "api_key": "[REDACTED]" postgres://u:[REDACTED]@h/db`; got != want {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
