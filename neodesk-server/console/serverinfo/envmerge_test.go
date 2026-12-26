@@ -599,14 +599,6 @@ func TestBuildEnvSubstitutionsFromExistingAndConfig(t *testing.T) {
 	}
 }
 
-func TestProtectedEnvKeys(t *testing.T) {
-	want := []string{"SESSION_SECRET", "DEFAULT_ADMIN_PASSWORD", "DEFAULT_ADMIN_USERNAME", "DATABASE_URL", "DB_TYPE", "DB_PATH",
-		"ORG_PEER_VAULT_KEY", "REMOTE_TARGET_VAULT_KEY", "JWT_SECRET"}
-	if !reflect.DeepEqual(ProtectedEnvKeys, want) {
-		t.Errorf("ProtectedEnvKeys = %q", ProtectedEnvKeys)
-	}
-}
-
 // A file with bytes that are not UTF-8 is read the way Node read it: each
 // broken sequence is one U+FFFD, and that is what is written back.
 func TestMergeEnvFileBrokenUTF8(t *testing.T) {

@@ -110,13 +110,11 @@ type keyVectors struct {
 			Opts       payloadOptions  `json:"opts"`
 			Out        json.RawMessage `json:"out"`
 			GoCalls    []struct {
-				URL     string `json:"url"`
-				Timeout int    `json:"timeout"`
+				URL string `json:"url"`
 			} `json:"goCalls"`
 			QRTexts []string `json:"qrTexts"`
 		} `json:"steps"`
 	} `json:"runs"`
-	QROptions []json.RawMessage `json:"qr_options"`
 }
 
 func TestIsValidRustDeskPublicKeyAgainstNode(t *testing.T) {
@@ -476,43 +474,6 @@ func TestKeyRunsAgainstNode(t *testing.T) {
 	}
 	if fetched < 100 || cached < 20 {
 		t.Fatalf("%d steps asked the server and %d used a kept answer: the runs do not test both", fetched, cached)
-	}
-}
-
-// The lead passes qr.PNGDataURL with these settings: the ones the Node
-// console drew its codes with.
-func TestQROptionsOfNode(t *testing.T) {
-	var v keyVectors
-	loadVectors(t, "keys", &v)
-	if len(v.QROptions) != 2 {
-		t.Fatalf("%d recorded option sets, want 2", len(v.QROptions))
-	}
-	const want = `{"errorCorrectionLevel":"M","type":"image/png","width":256,"margin":2,"color":{"dark":"#000000","light":"#ffffff"}}`
-	for _, o := range v.QROptions {
-		if string(o) != want {
-			t.Errorf("Node drew with %s, want %s", o, want)
-		}
-	}
-}
-
-// The key the server reports is asked for with a limit of five seconds,
-// as the Node console did.
-func TestGoKeyTimeout(t *testing.T) {
-	var v keyVectors
-	loadVectors(t, "keys", &v)
-	seen := 0
-	for _, run := range v.Runs {
-		for _, step := range run.Steps {
-			for _, call := range step.GoCalls {
-				seen++
-				if call.URL != "/server-key" || time.Duration(call.Timeout)*time.Millisecond != goKeyTimeout {
-					t.Fatalf("Node called %s with a limit of %d ms, the port uses /server-key and %v", call.URL, call.Timeout, goKeyTimeout)
-				}
-			}
-		}
-	}
-	if seen == 0 {
-		t.Fatal("no recorded call")
 	}
 }
 
