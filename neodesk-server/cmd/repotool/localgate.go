@@ -1026,11 +1026,7 @@ func (g *gate) runInstallerChecks(tools gateTools) {
 
 func (g *gate) runSecurityChecks(tools gateTools) {
 	g.runCheck("gitleaks", "Scan repository for secrets with gitleaks", tools["gitleaks"], []string{
-		"detect", "--source", ".", "--config", ".github/gitleaks.toml",
-		"--exclude", ".local-test-results/**",
-		"--exclude", "**/node_modules/**",
-		"--exclude", "**/*_old/**",
-		"--exclude", ".cargo-cache/**",
+		"detect", "--source", ".", "--no-git", "--redact", "--config", ".github/gitleaks.toml", "--exit-code", "1",
 	}, runOptions{cwd: g.root, timeout: securityTimeout})
 	g.runCheck("sensitive-paths", "Scan for operator-specific sensitive paths", tools["bash"],
 		[]string{"scripts/check-no-sensitive-paths.sh"}, runOptions{cwd: g.root, timeout: 2 * time.Minute})
