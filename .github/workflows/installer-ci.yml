@@ -38,6 +38,7 @@ on:
       - 'neodesk-server/console/updater/**'
       - 'neodesk-server/console/discovery/**'
       - 'neodesk-server/internal/binderr/**'
+      - 'neodesk-server/internal/fixedpath/**'
       - '.dockerignore'
       - 'docker/**'
       - '.github/workflows/installer-ci.yml'
@@ -78,6 +79,7 @@ on:
       - 'neodesk-server/console/updater/**'
       - 'neodesk-server/console/discovery/**'
       - 'neodesk-server/internal/binderr/**'
+      - 'neodesk-server/internal/fixedpath/**'
       - '.dockerignore'
       - 'docker/**'
       - '.github/workflows/installer-ci.yml'
@@ -229,6 +231,10 @@ jobs:
         working-directory: neodesk-server
         shell: pwsh
         run: go test -count=1 -run 'TestReasons|TestResponderOn' ./internal/binderr ./console/discovery
+      - name: Test who may change the folders the server knows by name
+        working-directory: neodesk-server
+        shell: pwsh
+        run: go test -count=1 ./internal/fixedpath/...
       - name: The server's log
         if: always()
         shell: pwsh

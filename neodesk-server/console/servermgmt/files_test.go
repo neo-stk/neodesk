@@ -3,6 +3,7 @@
 package servermgmt
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/managedconfig"
@@ -23,8 +24,14 @@ func TestServerFolderFollowsManagedConfig(t *testing.T) {
 			t.Errorf("%v: read %v, want %s first", env, read, want)
 		}
 	}
-	win := New(Options{Getenv: func(string) string { return "" }, GOOS: "windows", WorkDir: `C:\console`})
+	home := map[string]string{"USERPROFILE": `C:\Users\admin`}
+	win := New(Options{Getenv: func(k string) string { return home[k] }, GOOS: "windows", WorkDir: `C:\console`})
 	if got := win.ReadRoots()[0]; got != `C:\NeoDesk` {
 		t.Errorf("windows: %s", got)
+	}
+	for _, root := range win.ReadRoots() {
+		if root == "" || strings.HasPrefix(root, "/") {
+			t.Errorf("windows: %q is no folder there", root)
+		}
 	}
 }

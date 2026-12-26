@@ -18,7 +18,9 @@ func (s *Service) ReadRoots() []string {
 	roots.add(s.serverPath())
 	roots.add(s.consolePath())
 	roots.add(s.resolve(s.home()))
-	roots.add(s.opts.LogDir)
+	if s.opts.LogDir != "" {
+		roots.add(s.opts.LogDir)
+	}
 	roots.add(s.tempDir())
 	for _, dir := range s.opts.TempDirs {
 		roots.add(dir)

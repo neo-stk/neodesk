@@ -494,6 +494,7 @@ func TestKeysPathSearch(t *testing.T) {
 		{"Windows, nothing found", nil, windows(), `C:\NeoDesk`},
 		{"Windows, the newer folder", nil, windows(`C:\NeoDesk\id_ed25519`, `C:\RustDesk\id_ed25519`), `C:\NeoDesk`},
 		{"Windows, the older folder", nil, windows(`C:\RustDesk\id_ed25519`), `C:\RustDesk`},
+		{"Windows, /.dockerenv is no container", nil, windows("/.dockerenv"), `C:\NeoDesk`},
 	}
 	for _, c := range cases {
 		cfg, err := load(env(c.env), c.on)
@@ -511,6 +512,25 @@ func TestKeysPathSearch(t *testing.T) {
 		}
 		if want := filepath.Join(c.want, "db_v2.sqlite3"); cfg.DBPath != want {
 			t.Errorf("%s: DBPath = %q, want %q", c.name, cfg.DBPath, want)
+		}
+	}
+}
+
+// The folders used for want of a setting are asked about, the keys folder
+// by its key where it has one.
+func TestDefaultFoldersOnWindowsAreAskedAbout(t *testing.T) {
+	for key, want := range map[string]string{
+		"":                       `C:\NeoDeskConsole CONSOLE_DIR, C:\NeoDesk KEYS_PATH`,
+		`C:\RustDesk\id_ed25519`: `C:\NeoDeskConsole CONSOLE_DIR, C:\RustDesk\id_ed25519 KEYS_PATH`,
+	} {
+		var asked []string
+		on := probe{windows: true, exists: func(p string) bool { return p == key },
+			warn: func(path, setting string) { asked = append(asked, path+" "+setting) }}
+		if _, err := load(env(nil), on); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(asked, ", "); got != want {
+			t.Errorf("with %q: %s, want %s", key, got, want)
 		}
 	}
 }

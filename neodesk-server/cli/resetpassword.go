@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
@@ -206,7 +207,10 @@ func resetPassword(args []string, env Env, opts resetOptions) (status int) {
 		}
 		users = stdlib.OpenDB(*cfg)
 	} else {
-		dsn = sqlitePath(database.DSN, getenv, opts)
+		if dsn, err = sqlitePath(database.DSN, getenv, opts); err != nil {
+			fmt.Fprintf(e, "Error: %v\n", err)
+			return 1
+		}
 		dbLine = fmt.Sprintf("Auth database (SQLite): %s\n", dsn)
 		if !opts.exists(filepath.Dir(dsn)) {
 			fmt.Fprintln(e, "Error: Cannot open database because the directory does not exist")
@@ -363,7 +367,7 @@ func removeFirstPassword(env Env, getenv func(string) string, opts resetOptions,
 		now = env.Now
 	}
 	set := authn.SettingsFromEnv(getenv, dataDir, keysPath)
-	docker := envvar.SwitchOr(getenv("DOCKER"), false) || files.Exists("/.dockerenv")
+	docker := envvar.SwitchOr(getenv("DOCKER"), false) || env.GOOS != "windows" && files.Exists("/.dockerenv")
 	for _, f := range authn.RemoveFirstPassword(files, set, username, now(), "after a password reset") {
 		switch {
 		case f.Unread:
@@ -447,24 +451,33 @@ func firstLine(r io.Reader) (line string, ok bool, err error) {
 // sqlitePath is the SQLite file of the server and the console: the one the
 // environment names (envvar.DatabaseFrom), else DB_PATH, else
 // db_v2.sqlite3 in KEYS_PATH, RUSTDESK_DIR or the data folder.
-func sqlitePath(named string, getenv func(string) string, opts resetOptions) string {
+func sqlitePath(named string, getenv func(string) string, opts resetOptions) (string, error) {
 	if p := orElse(named, getenv("DB_PATH")); p != "" {
-		return p
+		return p, nil
 	}
-	dir := orElse(getenv("KEYS_PATH"), getenv("RUSTDESK_DIR"))
+	dir := orElse(orElse(getenv("KEYS_PATH"), getenv("RUSTDESK_DIR")), getenv("DATA_DIR"))
 	if dir == "" {
-		dir = orElse(getenv("DATA_DIR"), findDataDir(getenv, opts))
+		var err error
+		if dir, err = findDataDir(getenv, opts); err != nil {
+			return "", err
+		}
 	}
-	return filepath.Join(dir, "db_v2.sqlite3")
+	return filepath.Join(dir, "db_v2.sqlite3"), nil
 }
+
+// usable is fixedpath.Usable. Tests replace it.
+var usable = fixedpath.Usable
 
 // findDataDir is the script's search for a data folder: the first of these
 // that exists, else data in the working folder. The Windows names are
-// looked up as they are on every system.
-func findDataDir(getenv func(string) string, opts resetOptions) string {
+// looked up as they are on every system. When the database in one of them
+// may not be used (fixedpath), the search ends there: the next folder
+// would hold another one than the server's.
+func findDataDir(getenv func(string) string, opts resetOptions) (string, error) {
+	if p := getenv("RUSTDESK_DATA"); p != "" && opts.exists(p) {
+		return p, nil
+	}
 	for _, p := range []string{
-		getenv("RUSTDESK_DATA"),
-		getenv("DATA_DIR"),
 		`C:\NeoDeskConsole\data`,
 		`C:\NeoDesk\NeoDeskConsole\data`,
 		`C:\NeoDesk\data`,
@@ -473,13 +486,23 @@ func findDataDir(getenv func(string) string, opts resetOptions) string {
 		"/opt/rustdesk",
 		"/var/lib/rustdesk",
 		`C:\RustDesk`,
-		filepath.Join(opts.cwd, "data"),
 	} {
-		if p != "" && opts.exists(p) {
-			return p
+		if !opts.exists(p) {
+			continue
+		}
+		used := p
+		if db := filepath.Join(p, "db_v2.sqlite3"); opts.exists(db) {
+			used = db
+		}
+		if usable(used, "DATA_DIR") {
+			return p, nil
+		}
+		// A Linux name is nothing on Windows
+		if !strings.HasPrefix(p, "/") {
+			return "", fmt.Errorf("%s is not used, and no other folder is tried. Set DATA_DIR to the folder of the server's database and start the command again", p)
 		}
 	}
-	return filepath.Join(opts.cwd, "data")
+	return filepath.Join(opts.cwd, "data"), nil
 }
 
 func openResetSQLite(ctx context.Context, path string) (*sql.DB, error) {

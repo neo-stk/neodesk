@@ -732,8 +732,12 @@ func TestSystemdPaths(t *testing.T) {
 		t.Errorf("drop-in path %q", DefaultSystemdDropIn)
 	}
 	s := New(Options{})
+	marker := "/.dockerenv"
+	if runtime.GOOS == "windows" {
+		marker = ""
+	}
 	if s.opts.SystemdUnit != "/etc/systemd/system/neodesk-server.service" || s.opts.SystemdDropIn != DefaultSystemdDropIn ||
-		s.opts.DockerEnvFile != "/.dockerenv" {
+		s.opts.DockerEnvFile != marker {
 		t.Errorf("defaults %+v", s.opts)
 	}
 }

@@ -160,7 +160,7 @@ type logAnswer struct {
 	Lines  []jsText `json:"lines"`
 }
 
-// logFiles are read when the journal has nothing.
+// logFiles are read when the journal has nothing, but not on Windows.
 var logFiles = map[bool][]string{
 	true:  {"/opt/rustdesk/neodesk-server.log", "/opt/neodesk/server.log", "/var/log/neodesk-server.log"},
 	false: {"/opt/rustdesk/console.log", "/var/log/neodesk-console.log"},
@@ -170,8 +170,8 @@ var logFiles = map[bool][]string{
 // lines of the server's or the console's log, at most 200, from the
 // journal or else from the first log file that exists. A limit below 1 is
 // the default of 50. Any source but "go" is the console's log, and the
-// source goes back as it came. A limit that cannot be read as text
-// (limit[toString]=1) is answered with 500.
+// source goes back as it came. On Windows there are no lines. A limit that
+// cannot be read as text (limit[toString]=1) is answered with 500.
 func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 	var source any = "console"
 	if given := queryValue(r.URL.RawQuery, "source"); given != nil && given != "" {
@@ -196,7 +196,7 @@ func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 			lines = strings.Split(raw, "\n")
 		}
 	}
-	if len(lines) == 0 {
+	if len(lines) == 0 && !h.win {
 		for _, path := range logFiles[server] {
 			tail, err := h.tail(path, int(limit))
 			if errors.Is(err, fs.ErrNotExist) {

@@ -79,6 +79,11 @@ func TestAuditLogPath(t *testing.T) {
 	if got := s.auditLogPath(); got != keysLog {
 		t.Errorf("in the keys folder: %s", got)
 	}
+	s.opts.KeysPath, s.opts.Platform = filepath.Join(root, "other"), "win32"
+	if got := s.auditLogPath(); got != filepath.Join(root, "other", "audit.jsonl") {
+		t.Errorf("windows, nothing there: %s", got)
+	}
+	s.opts.KeysPath, s.opts.Platform = filepath.Join(root, "keys"), "linux"
 	env["AUDIT_LOG_FILE"] = "relative/audit.jsonl"
 	if got := s.auditLogPath(); got != keysLog {
 		t.Errorf("relative AUDIT_LOG_FILE: %s", got)

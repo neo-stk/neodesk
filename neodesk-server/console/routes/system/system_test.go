@@ -333,7 +333,12 @@ func TestLogsFromFiles(t *testing.T) {
 	}
 	// Nothing anywhere, and no journal on other systems
 	other := &shell{}
-	elsewhere := newSite(t, Options{Run: other.run, Platform: "win32", OpenFile: opener(noFiles), Process: fixedProcess})
+	elsewhere := newSite(t, Options{Run: other.run, Platform: "darwin", OpenFile: opener(noFiles), Process: fixedProcess})
+	if rec := elsewhere.call(elsewhere.signIn("server_admin"), "GET", "/api/logs/recent?source=go", ""); rec.Body.String() != `{"source":"go","lines":[]}` || len(other.ran) != 0 {
+		t.Errorf("another system: %s, commands %q", rec.Body.String(), other.ran)
+	}
+	// The files have Linux names, so none is opened on Windows
+	elsewhere = newSite(t, Options{Run: other.run, Platform: "win32", OpenFile: opener(func(string) ([]byte, error) { return []byte("line\n"), nil }), Process: fixedProcess})
 	if rec := elsewhere.call(elsewhere.signIn("server_admin"), "GET", "/api/logs/recent?source=go", ""); rec.Body.String() != `{"source":"go","lines":[]}` || len(other.ran) != 0 {
 		t.Errorf("windows: %s, commands %q", rec.Body.String(), other.ran)
 	}

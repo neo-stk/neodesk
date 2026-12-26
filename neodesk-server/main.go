@@ -39,6 +39,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/productversion"
 	"github.com/neodeskapp/neodesk/neodesk-server/kxseen"
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
@@ -1625,37 +1626,46 @@ func loadAPIKey(cfg *config.Config, database db.Database) {
 	}
 }
 
-// resolveAuthDBPath finds legacy console auth.db (SQLite-only deployments).
+// usable is fixedpath.Usable. Tests replace it.
+var usable = fixedpath.Usable
+
+// resolveAuthDBPath finds legacy console auth.db (SQLite-only deployments):
+// the one a setting names, the one beside the database, or one in a usual
+// folder that may be used (fixedpath).
 // PostgreSQL deployments use PanelSyncStore on the primary database instead.
 func resolveAuthDBPath(explicit, dbPath string) string {
 	if strings.TrimSpace(explicit) != "" {
 		return explicit
 	}
-	candidates := []string{
-		"/opt/NeoDeskConsole/data/auth.db",
-		"/opt/rustdesk/../NeoDeskConsole/data/auth.db",
+	type place struct {
+		path  string
+		fixed bool
+	}
+	places := []place{
+		{"/opt/NeoDeskConsole/data/auth.db", true},
+		{"/opt/rustdesk/../NeoDeskConsole/data/auth.db", true},
 	}
 	if v := os.Getenv("CONSOLE_DATA_DIR"); v != "" {
-		candidates = append(candidates, filepath.Join(v, "auth.db"))
+		places = append(places, place{filepath.Join(v, "auth.db"), false})
 	}
 	if v := os.Getenv("DATA_DIR"); v != "" {
-		candidates = append(candidates, filepath.Join(v, "auth.db"))
+		places = append(places, place{filepath.Join(v, "auth.db"), false})
 	}
 	if v := os.Getenv("NEODESK_AUTH_DB_PATH"); v != "" {
-		candidates = append(candidates, v)
+		places = append(places, place{v, false})
 	}
 	if dbPath != "" && !strings.HasPrefix(dbPath, "postgres") {
 		dir := filepath.Dir(dbPath)
-		candidates = append(candidates,
-			filepath.Join(dir, "auth.db"),
-			filepath.Join(dir, "../data/auth.db"),
-			filepath.Join(dir, "../../NeoDeskConsole/data/auth.db"),
-			filepath.Join(dir, "../NeoDeskConsole/data/auth.db"),
+		places = append(places,
+			place{filepath.Join(dir, "auth.db"), false},
+			place{filepath.Join(dir, "../data/auth.db"), true},
+			place{filepath.Join(dir, "../../NeoDeskConsole/data/auth.db"), true},
+			place{filepath.Join(dir, "../NeoDeskConsole/data/auth.db"), true},
 		)
 	}
-	for _, p := range candidates {
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return p
+	for _, p := range places {
+		if isFile(p.path) && (!p.fixed || usable(p.path, "AUTH_DB_PATH")) {
+			return p.path
 		}
 	}
 	return explicit

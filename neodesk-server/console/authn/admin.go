@@ -14,6 +14,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/fixedpath"
 )
 
 // The first account. EnsureDefaultAdmin runs once at start.
@@ -69,30 +70,39 @@ func credentialDirsFor(fsys FS, set Settings, windows bool) []string {
 		}
 	}
 	add(set.KeysPath)
-	add("/opt/rustdesk")
-	add(filepath.Join(set.KeysPath, "data"))
-	add(set.DataDir)
-	add("/opt/neodesk")
-	add("/opt/neodesk/data")
-	add("/opt/rustdesk/data")
 	if windows {
-		add(`C:\NeoDesk`)
-		add(`C:\NeoDesk\data`)
-		add(`C:\RustDesk`)
-		add(`C:\RustDesk\data`)
+		add(filepath.Join(set.KeysPath, "data"))
+		add(set.DataDir)
+		for _, dir := range []string{`C:\NeoDesk`, `C:\NeoDesk\data`, `C:\RustDesk`, `C:\RustDesk\data`} {
+			if file := filepath.Join(dir, credentialsFile); fsys.Exists(file) && usable(file, "KEYS_PATH") {
+				add(dir)
+			}
+		}
+	} else {
+		add("/opt/rustdesk")
+		add(filepath.Join(set.KeysPath, "data"))
+		add(set.DataDir)
+		add("/opt/neodesk")
+		add("/opt/neodesk/data")
+		add("/opt/rustdesk/data")
 	}
-	if fsys.Exists("/.dockerenv") || set.Docker == "true" {
+	if !windows && fsys.Exists("/.dockerenv") || set.Docker == "true" {
 		add("/app/data")
 	}
 	return dirs
 }
 
+// usable is fixedpath.Usable. Tests replace it.
+var usable = fixedpath.Usable
+
 // ReadAdminCredentialsFile returns the admin password from the first
 // .admin_credentials file that has one, or "". The folders, in order:
 // KeysPath, /opt/rustdesk, <KeysPath>/data, DataDir, /opt/neodesk,
-// /opt/neodesk/data, /opt/rustdesk/data, on Windows C:\NeoDesk,
-// C:\NeoDesk\data, C:\RustDesk and C:\RustDesk\data, and in Docker
-// /app/data. A file that cannot be read is skipped.
+// /opt/neodesk/data, /opt/rustdesk/data, and in Docker /app/data. On
+// Windows, instead of the /opt folders, C:\NeoDesk, C:\NeoDesk\data,
+// C:\RustDesk and C:\RustDesk\data, where only administrators and the
+// server may change them (fixedpath). A file that cannot be read is
+// skipped.
 func (s *Service) ReadAdminCredentialsFile() string {
 	for _, dir := range s.credentialDirs() {
 		path := filepath.Join(dir, credentialsFile)

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -90,7 +91,7 @@ type Options struct {
 	// connection mode: docker-compose.yml in the folder above the console.
 	// "docker compose" runs in its folder.
 	ComposePath string
-	// DockerEnvFile marks a container. Default /.dockerenv.
+	// DockerEnvFile marks a container. Default /.dockerenv, on Windows none.
 	DockerEnvFile string
 
 	// CanUsePrivileged reports whether the privileged update helper can be
@@ -174,7 +175,7 @@ func New(opts Options) *Service {
 	if s.opts.SystemdDropIn == "" {
 		s.opts.SystemdDropIn = DefaultSystemdDropIn
 	}
-	if s.opts.DockerEnvFile == "" {
+	if s.opts.DockerEnvFile == "" && runtime.GOOS != "windows" {
 		s.opts.DockerEnvFile = defaultDockerEnvFile
 	}
 	if s.opts.RunShell == nil {

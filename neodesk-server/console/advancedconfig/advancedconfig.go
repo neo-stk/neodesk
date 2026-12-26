@@ -14,7 +14,8 @@
 //	go-audit-log             AUDIT_LOG_FILE when absolute, else the    may be created
 //	                         first of /var/log/neodesk/audit.jsonl
 //	                         and <keys>/audit.jsonl that exists, else
-//	                         /var/log/neodesk/audit.jsonl
+//	                         /var/log/neodesk/audit.jsonl. On Windows
+//	                         <keys>/audit.jsonl
 //	systemd-console          /etc/systemd/system/neodesk-console.service   Linux only
 //	systemd-server           /etc/systemd/system/neodesk-server.service    Linux only
 //	build-env                NEODESK_BUILD_ENV_FILE, else           may be created, Linux only
@@ -274,15 +275,15 @@ func (s *Service) blocklistPath() string {
 const defaultAuditLog = "/var/log/neodesk/audit.jsonl"
 
 // auditLogPath is AUDIT_LOG_FILE when it is absolute, else the first of
-// the usual places that exists, else the first usual place.
+// the usual places that exists, else the first usual place. On Windows
+// that is the keys folder alone.
 func (s *Service) auditLogPath() string {
 	if p := s.opts.Getenv("AUDIT_LOG_FILE"); p != "" && isAbsolute(p) {
 		return p
 	}
-	for _, p := range []string{defaultAuditLog, filepath.Join(s.opts.KeysPath, "audit.jsonl")} {
-		if exists(p) {
-			return p
-		}
+	keysLog := filepath.Join(s.opts.KeysPath, "audit.jsonl")
+	if s.opts.Platform == "win32" || !exists(defaultAuditLog) && exists(keysLog) {
+		return keysLog
 	}
 	return defaultAuditLog
 }

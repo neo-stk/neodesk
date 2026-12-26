@@ -39,8 +39,8 @@ type Options struct {
 	// Default: the working directory.
 	WorkDir string
 	// LogDir and TempDirs are the folders every install may read besides
-	// the configured ones: /var/log, and /tmp and /var/tmp. Tests point
-	// them elsewhere.
+	// the configured ones: /var/log, and /tmp and /var/tmp, on Windows
+	// none. Tests point them elsewhere.
 	LogDir   string
 	TempDirs []string
 	// GOOS is the operating system the service acts for. Default
@@ -81,14 +81,14 @@ func New(opts Options) *Service {
 	if opts.WorkDir == "" {
 		opts.WorkDir, _ = os.Getwd()
 	}
-	if opts.LogDir == "" {
-		opts.LogDir = "/var/log"
-	}
-	if opts.TempDirs == nil {
-		opts.TempDirs = []string{"/tmp", "/var/tmp"}
-	}
 	if opts.GOOS == "" {
 		opts.GOOS = runtime.GOOS
+	}
+	if opts.LogDir == "" && opts.GOOS != "windows" {
+		opts.LogDir = "/var/log"
+	}
+	if opts.TempDirs == nil && opts.GOOS != "windows" {
+		opts.TempDirs = []string{"/tmp", "/var/tmp"}
 	}
 	if opts.Run == nil {
 		opts.Run = runCommand
