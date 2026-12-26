@@ -176,6 +176,31 @@ func TestAgentNeedsTheMeshIDOfAGroup(t *testing.T) {
 	if !strings.Contains(stored, "00:11:22:33:44:55") {
 		t.Errorf("stored message %.80q, want the small one", stored)
 	}
+
+	// The addresses of the agent's networks stay when another message comes.
+	// The device is woken by the one with the default gateway.
+	for _, msg := range []string{
+		`{"action":"netinfo","netif2":{
+			"docker0":[{"mac":"02:42:AC:11:00:01","type":"ethernet","address":"172.17.0.1"}],
+			"eth0":[{"mac":"BC:24:11:F0:CC:F0","type":"ethernet","address":"10.0.0.5","gateway":"10.0.0.1"},{"mac":"BC:24:11:F0:CC:F0","type":"ethernet","address":"fe80::1"}],
+			"lo":[{"mac":"00:00:00:00:00:00","type":"ethernet","address":"127.0.0.1"}],
+			"tun0":[{"address":"100.64.0.2"}],
+			"wlan0":[{"mac":"A0:B1:C2:D3:E4:F5","type":"wireless","address":"10.0.0.6","gateway":"10.0.0.1"}]}}`,
+		`{"action":"sysinfo"}`, `{"action":"ping"}`,
+	} {
+		if err := conn.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, data, err := conn.Read(ctx); err != nil || string(data) != `{"action":"pong"}` {
+		t.Fatalf("answer %q, %v", data, err)
+	}
+	if got := MeshMACFromPeerConfig(gw.db, agent.ID); got != "bc:24:11:f0:cc:f0" {
+		t.Errorf("the device is woken by %q, want the address of eth0", got)
+	}
+	if got := PeersWithMAC(gw.db, "A0-B1-C2-D3-E4-F5"); len(got) != 1 || got[0] != agent.ID {
+		t.Errorf("the devices with the address of wlan0: %v", got)
+	}
 }
 
 // TestKnownMeshWantsZerosAfterAShortID: a group's 32-byte mesh id matches

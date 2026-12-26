@@ -116,6 +116,9 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 	}
 	wait("it ran a second command beside the first", func() bool { _, err := os.Stat(second); return err == nil })
 
+	// The agent names the address to wake it by
+	wait("it sent its network addresses", func() bool { return MeshMACFromPeerConfig(gw.db, req.DeviceID) != "" })
+
 	// The browser names the protocol of its tunnel and sends its window's
 	// size, as the console does: in a terminal tunnel a terminal of that size
 	// starts, in a desktop tunnel it ends the tunnel.

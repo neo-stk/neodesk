@@ -891,6 +891,10 @@ function handleServerConnection(state) {
     if (state !== 0) {
         meshCoreObj.value = 'NeoCore';
         meshCoreObjChanged();
+        // The hardware addresses, to wake the device by when it is off
+        try {
+            mesh.SendCommand({ action: 'netinfo', netif2: require('os').networkInterfaces() });
+        } catch (ex) { /* ignore */ }
     }
 }
 
