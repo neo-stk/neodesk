@@ -157,7 +157,8 @@ services:
       - NEODESK_UPDATE_MODE=image
       - NEODESK_DOCKER_LAYOUT=single
       - NEODESK_IMAGE_TAG=${NEODESK_IMAGE_TAG:-latest}
-      - DB_TYPE=${DB_TYPE:-sqlite}
+      # The type follows from DATABASE_URL: postgres:// is PostgreSQL, empty is SQLite
+      - DB_TYPE=${DB_TYPE:-}
       - DATABASE_URL=${DATABASE_URL:-}
       - DB_URL=${DATABASE_URL:-}
       # The address clients reach this server at: the host's public IP or

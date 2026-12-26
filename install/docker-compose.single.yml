@@ -17,10 +17,10 @@
 #   docker compose -f install/docker-compose.single.yml up -d --build
 #
 # With PostgreSQL:
-#   PG_PASSWORD=YourStrongPasswordHere #   DB_TYPE=postgres DATABASE_URL=postgres://neodesk:YourStrongPasswordHere@postgres:5432/neodesk #     docker compose -f install/docker-compose.single.yml --profile postgres up -d --build
+#   PG_PASSWORD=YourStrongPasswordHere DATABASE_URL=postgres://neodesk:YourStrongPasswordHere@postgres:5432/neodesk \
+#     docker compose -f install/docker-compose.single.yml --profile postgres up -d --build
 #
 #   Or create a .env file next to this file (install/.env):
-#     DB_TYPE=postgres
 #     DATABASE_URL=postgres://neodesk:YourStrongPasswordHere@postgres:5432/neodesk
 #     PG_PASSWORD=YourStrongPasswordHere
 #   Then: docker compose -f install/docker-compose.single.yml --profile postgres up -d --build
@@ -113,8 +113,8 @@ services:
       # Optional: map neodesk to host bind-mount owner (Synology etc.). Default 10001.
       - PUID=${PUID:-10001}
       - PGID=${PGID:-10001}
-      # Database — defaults to SQLite; set via .env or command line for PostgreSQL
-      - DB_TYPE=${DB_TYPE:-sqlite}
+      # Database: SQLite, or PostgreSQL with a postgres:// address in DATABASE_URL
+      - DB_TYPE=${DB_TYPE:-}
       - DATABASE_URL=${DATABASE_URL:-}
       - DB_URL=${DATABASE_URL:-}
       # Relay server address (public IP or domain).
