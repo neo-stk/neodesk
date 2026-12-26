@@ -120,4 +120,21 @@ describe('chat composer', () => {
 		show();
 		expect(field()).toHaveValue('');
 	});
+
+	test('a draft is back when an edit ends by answering a message', async () => {
+		const props = {
+			conv: 'c1',
+			target: 'Ana',
+			replyTo: null,
+			editing: null,
+			oncancel() {},
+			onmanagecanned() {}
+		};
+		const { rerender } = render(Composer, { props });
+		await userEvent.setup().type(field(), 'Half a thought');
+		await rerender({ ...props, editing: mine });
+		expect(field()).toHaveValue('Old text');
+		await rerender({ ...props, replyTo: mine });
+		expect(field()).toHaveValue('Half a thought');
+	});
 });

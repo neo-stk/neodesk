@@ -73,13 +73,13 @@
 
 	let draft = $state('');
 	let lastConv = '';
+	let wasEditing = false;
 	$effect.pre(() => {
-		// Another conversation: take its draft
-		if (conv !== lastConv) {
-			draft = drafts.get(conv) ?? '';
-			files = [];
-			lastConv = conv;
-		}
+		// Another conversation, or an edit that ended: take the stored draft
+		if (conv !== lastConv || (wasEditing && !editing)) draft = drafts.get(conv) ?? '';
+		if (conv !== lastConv) files = [];
+		lastConv = conv;
+		wasEditing = !!editing;
 	});
 	$effect(() => {
 		if (!editing) drafts.set(conv, draft);
@@ -141,12 +141,6 @@
 	const uploading = $derived(files.some((f) => f.state === 'uploading'));
 	const canSend = $derived(!uploading && (draft.trim() !== '' || files.some((f) => f.state === 'done')));
 
-	/** Leaves the edit or the reply; after an edit the draft from before it is back */
-	function cancel() {
-		if (editing) draft = drafts.get(conv) ?? '';
-		oncancel();
-	}
-
 	function send() {
 		if (editing) {
 			const text = draft.trim();
@@ -154,7 +148,7 @@
 				toast.error(t('chat.not_connected'));
 				return;
 			}
-			cancel();
+			oncancel();
 			return;
 		}
 		if (!canSend) return;
@@ -194,7 +188,7 @@
 		}
 		if (e.key === 'Escape' && (replyTo || editing)) {
 			e.preventDefault();
-			cancel();
+			oncancel();
 			return;
 		}
 		chat.typingIn(conv);
@@ -254,7 +248,7 @@
 					<span class="composer-quote">{replyTo.text || replyTo.attachments[0]?.name || ''}</span>
 				{/if}
 			</span>
-			<IconButton icon="close" label={t('chat.cancel_reply')} onclick={cancel} />
+			<IconButton icon="close" label={t('chat.cancel_reply')} onclick={oncancel} />
 		</div>
 	{/if}
 	{#if files.length}
