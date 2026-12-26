@@ -2,6 +2,7 @@ package ndcli
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,7 +60,7 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 
 	// Secrets from standard input, one line each, in the order given
 	if len(o.fromStdin) > 0 {
-		reader := bufio.NewReader(stdin)
+		reader := pipedText(stdin)
 		for _, name := range o.fromStdin {
 			line, err := reader.ReadString('\n')
 			line = strings.TrimRight(line, "\r\n")
@@ -144,6 +145,19 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 	return req, nil
 }
 
+// pipedText reads what another program hands over on standard input, without
+// the byte order mark Windows PowerShell puts in front when its console is
+// in UTF-8.
+func pipedText(r io.Reader) *bufio.Reader {
+	reader := bufio.NewReader(r)
+	if start, _ := reader.Peek(len(byteOrderMark)); string(start) == byteOrderMark {
+		_, _ = reader.Discard(len(byteOrderMark))
+	}
+	return reader
+}
+
+const byteOrderMark = "\uFEFF"
+
 func readData(data string) ([]byte, error) {
 	switch {
 	case data == "-":
@@ -153,7 +167,7 @@ func readData(data string) ([]byte, error) {
 		if err != nil {
 			return nil, usagef("--data: %v", err)
 		}
-		return b, nil
+		return bytes.TrimPrefix(b, []byte(byteOrderMark)), nil
 	}
 	return []byte(data), nil
 }

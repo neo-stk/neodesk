@@ -830,7 +830,8 @@ func TestResetPasswordTakesThePasswordFromStandardInputOnly(t *testing.T) {
 			t.Fatalf("%v: the database was opened", c.args)
 		}
 	}
-	status, out := run([]string{"admin"}, "Secret-123\r\nsecond line\n", false)
+	// as Windows PowerShell pipes it with its console in UTF-8
+	status, out := run([]string{"admin"}, "\uFEFFSecret-123\r\nsecond line\n", false)
 	if status != 0 || strings.Contains(out, "Secret-123") {
 		t.Fatalf("%d %q", status, out)
 	}
@@ -844,7 +845,7 @@ func TestResetPasswordTakesThePasswordFromStandardInputOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ok, _ := authn.CheckPassword(context.Background(), "Secret-123", hash); !ok {
-		t.Errorf("the first line without its line end is not the password: %s", hash[:7])
+		t.Errorf("the first line without its line end and byte order mark is not the password: %s", hash[:7])
 	}
 }
 

@@ -427,8 +427,10 @@ func consoleEnv(getenv func(string) string) func(string) string {
 	}
 }
 
-// firstLine reads the first line of r without its line end. ok is false
-// when r has nothing at all.
+// firstLine reads the first line of r without its line end, and without the
+// byte order mark Windows PowerShell puts in front when its console is in
+// UTF-8: it can't be typed at a sign-in. ok is false when r has nothing at
+// all.
 func firstLine(r io.Reader) (line string, ok bool, err error) {
 	reader := bufio.NewReader(io.LimitReader(r, 1<<20))
 	text, err := reader.ReadString('\n')
@@ -438,6 +440,7 @@ func firstLine(r io.Reader) (line string, ok bool, err error) {
 	if text == "" {
 		return "", false, nil
 	}
+	text = strings.TrimPrefix(text, "\uFEFF")
 	text = strings.TrimSuffix(text, "\n")
 	text = strings.TrimSuffix(text, "\r")
 	// What is no UTF-8 reached the script as U+FFFD
