@@ -94,6 +94,12 @@
 			if (deviceId) q.device_id = deviceId;
 			const out = await listRecordings(q, ctl.signal);
 			if (ctl.signal.aborted) return;
+			// The last recording of the last page is gone: the page before it loads
+			const last = Math.max(1, Math.ceil(out.total / PAGE_SIZE));
+			if (pageNo > last) {
+				pageNo = last;
+				return;
+			}
 			rows = out.recordings;
 			total = out.total;
 			loadError = null;
