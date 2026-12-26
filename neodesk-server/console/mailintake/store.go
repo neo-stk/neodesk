@@ -306,9 +306,13 @@ func clip(s string, n int) string {
 // After it another poll takes the mail over: the instance died half way.
 const workingStale = 10 * time.Minute
 
+// errInWork: another poll started on the mail and has not finished, or
+// died less than workingStale ago.
+var errInWork = errors.New("mail intake: the mail is being worked on")
+
 // claim notes that this poll works on a mail, by its Message-ID. It is
-// false for a mail that was handled before or that another instance is
-// working on, so a mail read twice opens one ticket.
+// false for a mail that was handled before, so a mail read twice opens one
+// ticket, and errInWork for one another poll is working on.
 func claim(ctx context.Context, db *store.DB, m *Message, now time.Time) (bool, error) {
 	m.Outcome, m.ms = outcomeWorking, now.UnixMilli()
 	res, err := db.Exec(ctx, `INSERT INTO mailintake_messages (`+messageColumns+`)
@@ -327,8 +331,17 @@ func claim(ctx context.Context, db *store.DB, m *Message, now time.Time) (bool, 
 	if err != nil {
 		return false, err
 	}
-	n, _ := res.RowsAffected()
-	return n > 0, nil
+	if n, _ := res.RowsAffected(); n > 0 {
+		return true, nil
+	}
+	var outcome string
+	err = db.QueryRow(ctx, `SELECT outcome FROM mailintake_messages WHERE mailbox_id = ? AND direction = ? AND message_id = ?`,
+		m.MailboxID, m.Direction, m.MessageID).Scan(&outcome)
+	if errors.Is(err, sql.ErrNoRows) || outcome == outcomeWorking {
+		// no row: given back a moment ago
+		return false, errInWork
+	}
+	return false, err
 }
 
 // finish writes how a claimed mail ended.
@@ -340,7 +353,7 @@ func finish(ctx context.Context, db *store.DB, m *Message) error {
 
 // release gives a claimed mail back, so the next poll tries it again.
 func release(ctx context.Context, db *store.DB, m *Message) {
-	_, _ = db.Exec(ctx, `DELETE FROM mailintake_messages WHERE id = ? AND outcome = ?`, m.ID, outcomeWorking)
+	_, _ = db.Exec(context.WithoutCancel(ctx), `DELETE FROM mailintake_messages WHERE id = ? AND outcome = ?`, m.ID, outcomeWorking)
 }
 
 // record writes a mail's row at once: a mail sent, or a mail read that

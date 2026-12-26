@@ -341,21 +341,26 @@ func reopenTicket(ctx context.Context, db *store.DB, id jsbind.Value, status, du
 	return n > 0, nil
 }
 
-// deleteTicket removes a ticket with its comments and attachment rows, in
-// three statements that are not one transaction.
+// deleteTicket removes a ticket with its comments and attachment rows, or
+// nothing when it fails.
 func deleteTicket(ctx context.Context, db *store.DB, id jsbind.Value) error {
-	for _, query := range []string{
-		"DELETE FROM ticket_comments WHERE ticket_id = ?",
-		"DELETE FROM ticket_attachments WHERE ticket_id = ?",
-		"DELETE FROM tickets WHERE id = ?",
-	} {
-		args, err := jsbind.Args(db.Dialect(), 1, id)
-		if err == nil {
-			_, err = db.Exec(ctx, query, args...)
-		}
-		if err != nil {
-			return fmt.Errorf("delete ticket %s: %w", id.ToString(), err)
-		}
+	args, err := jsbind.Args(db.Dialect(), 1, id)
+	if err == nil {
+		err = db.InTx(ctx, func(tx *store.Tx) error {
+			for _, query := range []string{
+				"DELETE FROM ticket_comments WHERE ticket_id = ?",
+				"DELETE FROM ticket_attachments WHERE ticket_id = ?",
+				"DELETE FROM tickets WHERE id = ?",
+			} {
+				if _, err := tx.Exec(ctx, query, args...); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	}
+	if err != nil {
+		return fmt.Errorf("delete ticket %s: %w", id.ToString(), err)
 	}
 	return nil
 }
