@@ -50,8 +50,8 @@ export type MeshTransfer = MeshDownload | MeshUpload;
 export interface MeshFileEvents {
 	file_browsing: { path: string };
 	file_browse_timeout: { path: string };
+	file_connect_error: { error: unknown };
 	file_dir: { path: string; entries: MeshFileEntry[] };
-	error: { message: unknown };
 	file_transfer_start: { id: number; type: 'download' | 'upload'; fileName: string; fileSize: number };
 	/** The fields the file sheet reads */
 	file_transfer_progress: { id: number; transferred: number; fileSize: number; percent: number };
@@ -452,9 +452,14 @@ export class MeshFileTransfer {
 				const reqid = this._nextReqId++;
 				this._sendJson({ action: 'ls', path: dir, reqid: reqid });
 			})
-			.catch((err: unknown) => {
-				this._emit('error', { message: errorMessage(err) });
-			});
+			.catch((err: unknown) => this._connectFailed(err));
+	}
+
+	/** The files connection could not be opened: the file sheet says why */
+	_connectFailed(err: unknown): void {
+		this._browseTimedOut = true;
+		if (this._browseTimeout) clearTimeout(this._browseTimeout);
+		this._emit('file_connect_error', { error: errorMessage(err) });
 	}
 
 	browseParent(): void {
@@ -469,7 +474,7 @@ export class MeshFileTransfer {
 				this._sendJson({ action: 'mkdir', path: path });
 				this._emit('file_action', undefined);
 			})
-			.catch(() => {});
+			.catch((err: unknown) => this._connectFailed(err));
 	}
 
 	removeFile(path: string): void {
@@ -481,7 +486,7 @@ export class MeshFileTransfer {
 				this._sendJson({ action: 'rm', path: dir, delfiles: [name] });
 				this._emit('file_action', undefined);
 			})
-			.catch(() => {});
+			.catch((err: unknown) => this._connectFailed(err));
 	}
 
 	removeDir(path: string, recursive?: boolean): void {
@@ -493,7 +498,7 @@ export class MeshFileTransfer {
 				this._sendJson({ action: 'rm', path: dir, delfiles: [name], rec: recursive ? 1 : 0 });
 				this._emit('file_action', undefined);
 			})
-			.catch(() => {});
+			.catch((err: unknown) => this._connectFailed(err));
 	}
 
 	downloadFile(remotePath: string, fileEntry: MeshRemoteFile): number {

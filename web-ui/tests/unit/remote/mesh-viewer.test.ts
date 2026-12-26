@@ -503,6 +503,28 @@ describe('mesh file transfer', () => {
 		expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-1');
 	});
 
+	test.each([
+		['a folder is opened', (ft: MeshFileTransfer) => ft.browseDir('/tmp')],
+		['a folder is made', (ft: MeshFileTransfer) => ft.createDir('/tmp/new')],
+		['a file is deleted', (ft: MeshFileTransfer) => ft.removeFile('/tmp/a.txt')],
+		['a folder is deleted', (ft: MeshFileTransfer) => ft.removeDir('/tmp/old', true)]
+	])('the file sheet says why the device is not reached when %s', async (_what, act) => {
+		vi.useFakeTimers();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => ({ ok: false, json: async () => ({ error: 'mesh agent not connected' }) }))
+		);
+		const events: [string, unknown][] = [];
+		const ft = new f.MeshFileTransfer('mesh01', (ev: string, data: unknown) => events.push([ev, data]));
+		ft.enable();
+		act(ft);
+		// Past the time a folder's list may take: that message must not replace this one
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(events.filter(([ev]) => ev !== 'file_browsing')).toEqual([
+			['file_connect_error', { error: 'mesh agent not connected' }]
+		]);
+	});
+
 	test('an upload sends each chunk once, in order, then says it is done', async () => {
 		const sent: unknown[] = [];
 		const events: [string, Record<string, unknown>][] = [];
