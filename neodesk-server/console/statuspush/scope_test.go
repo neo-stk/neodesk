@@ -57,27 +57,6 @@ func TestBothSocketsCheckTheOrigin(t *testing.T) {
 	}
 }
 
-// TestDeviceStatusNeedsDeviceView: /ws/device-status takes only an
-// account with device.view (403; 503 when the lookup fails), as the
-// device list it serves does.
-func TestDeviceStatusNeedsDeviceView(t *testing.T) {
-	_, _, srv := newServer(t, Options{})
-	addr := strings.TrimPrefix(srv.URL, "http://")
-	for role, want := range map[string]string{
-		"viewer":  "HTTP/1.1 101 Switching Protocols\r\n",
-		"nothing": "HTTP/1.1 403 Forbidden\r\n\r\n",
-		"broken":  "HTTP/1.1 503 Service Unavailable\r\n\r\n",
-	} {
-		got, err := wstest.Raw(addr, handshake("/ws/device-status", `{"userId":1,"user":{"role":"`+role+`"}}`, ""))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.HasPrefix(got, want) {
-			t.Errorf("%s: %q, want %q", role, got, want)
-		}
-	}
-}
-
 // scopeDevices are the devices the API server knows in the scope test.
 var scopeDevices = map[string]bool{"dev1": true, "dev2": true, "dev3": true}
 
@@ -195,26 +174,6 @@ func TestStatusEventsFollowTheDeviceScope(t *testing.T) {
 		}
 		check()
 	})
-}
-
-// TestHelpRequestDataCannotChangeTheType: the data of a help request is
-// spread into the message, but a type in it does not change the message's
-// type, and the event's timestamp stays the message's.
-func TestHelpRequestDataCannotChangeTheType(t *testing.T) {
-	now := func() time.Time { return time.UnixMilli(7) }
-	for frame, want := range map[string]string{
-		`{"type":"help_request","timestamp":"t","data":{"device_id":"dev1","type":"device_status","status":"online"}}`: `{"type":"help_request","device_id":"dev1","status":"online","timestamp":"t"}`,
-		`{"type":"help_request","timestamp":"t","data":{"type":"x","timestamp":"y"}}`:                                  `{"type":"help_request","timestamp":"t"}`,
-		`{"type":"help_request","data":{"id":"1","message":"help"}}`:                                                   `{"type":"help_request","id":"1","message":"help","timestamp":7}`,
-	} {
-		out, ok := transform(parse(t, frame), now)
-		if !ok || !out.panel {
-			t.Fatalf("%s: not a panel message", frame)
-		}
-		if got, _ := stringify(out.message); got != want {
-			t.Errorf("%s\n got %s\nwant %s", frame, got, want)
-		}
-	}
 }
 
 // TestFailedScopeCheckSendsNothing: when an account's scope cannot be

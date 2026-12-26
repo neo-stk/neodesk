@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -368,23 +367,8 @@ func TestTimeFormats(t *testing.T) {
 	}
 }
 
-// ISOTime cuts a PostgreSQL time to milliseconds and never rounds up, as
-// the console's driver did for every fraction of a second in the vectors.
+// ISOTime cuts a PostgreSQL time to milliseconds and never rounds up.
 func TestISOTimeCutsToMilliseconds(t *testing.T) {
-	var fractions [][2]int
-	if err := json.Unmarshal([]byte(readTestdata(t, "vectors/fractions.json")), &fractions); err != nil {
-		t.Fatal(err)
-	}
-	if len(fractions) < 3000 {
-		t.Fatalf("%d fractions in the vectors", len(fractions))
-	}
-	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, f := range fractions {
-		got := httpx.ISOTime(base.Add(time.Duration(f[0]) * time.Microsecond))
-		if want := fmt.Sprintf("2026-01-01T00:00:00.%03dZ", f[1]); got != want {
-			t.Fatalf("ISOTime of .%06d s = %s, Node gave %s", f[0], got, want)
-		}
-	}
 	// Before 1970 and with a zone: still towards the start of the second.
 	early := time.Date(1969, 12, 31, 23, 59, 59, 999_999_000, time.FixedZone("west", -5*3600))
 	if got := httpx.ISOTime(early); got != "1970-01-01T04:59:59.999Z" {

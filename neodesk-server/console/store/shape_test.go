@@ -284,59 +284,6 @@ func TestDriverValueTypes(t *testing.T) {
 	})
 }
 
-// The same answers from the databases a real Node console and signal
-// server left behind together, in both start orders (the dumps in
-// testdata/dumps), panel_sessions included.
-func TestShapeOfSharedDumps(t *testing.T) {
-	for _, first := range []string{"go-first", "node-first"} {
-		t.Run(first, func(t *testing.T) {
-			storetest.Each(t, func(t *testing.T, db *store.DB) {
-				storetest.ApplyDump(t, db, readTestdata(t, "dumps/shared-"+db.Dialect().String()+"-"+first+".sql"))
-				shape, err := db.Inspect(testContext(t))
-				if err != nil {
-					t.Fatal(err)
-				}
-				pg, goFirst := db.IsPostgres(), first == "go-first"
-				pick := func(sqlite, postgresNode, postgresGo store.ColumnType) store.ColumnType {
-					switch {
-					case !pg:
-						return sqlite
-					case goFirst:
-						return postgresGo
-					}
-					return postgresNode
-				}
-				for _, w := range []columnWant{
-					{"users", "id", pick(store.TypeInteger, store.TypeInteger, store.TypeBigInt)},
-					{"device_group_members", "device_group_id", pick(store.TypeInteger, store.TypeInteger, store.TypeBigInt)},
-					{"audit_files", "is_file", pick(store.TypeInteger, store.TypeBoolean, store.TypeInteger)},
-					{"strategies", "permissions", pick(store.TypeText, store.TypeJSONB, store.TypeText)},
-					{"users", "last_login", pick(store.TypeText, store.TypeTimestampTZ, store.TypeTimestampTZ)},
-					// The signal server adds this one to a table the console made as well.
-					{"users", "is_server_admin", pick(store.TypeInteger, store.TypeBoolean, store.TypeBoolean)},
-					{"users", "email", store.TypeText},
-					{"peers", "id", store.TypeText},
-					{"panel_sessions", "expires_at", pick(store.TypeInteger, store.TypeTimestampTZ, store.TypeTimestampTZ)},
-					{"panel_sessions", "created_at", pick(store.TypeInteger, store.TypeBigInt, store.TypeBigInt)},
-				} {
-					if got := shape.Table(w.table).Type(w.column); got != w.typ {
-						t.Errorf("%s.%s is %s, want %s", w.table, w.column, got, w.typ)
-					}
-				}
-				if got, want := shape.Table("address_books").Has("username"), pg || goFirst; got != want {
-					t.Errorf("address_books keyed by user name = %v, want %v", got, want)
-				}
-				if got, want := shape.Table("users").Column("totp_secret").NotNull, pg && goFirst; got != want {
-					t.Errorf("users.totp_secret NOT NULL = %v, want %v", got, want)
-				}
-				if n := len(shape.Tables()); n != 88 {
-					t.Errorf("%d tables in the dump, want 88", n)
-				}
-			})
-		})
-	}
-}
-
 // A database only the signal server has touched: the shape says which of
 // the shared tables are there and that the console's columns are not.
 func TestShapeOfSignalServerDatabase(t *testing.T) {

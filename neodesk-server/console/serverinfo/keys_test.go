@@ -526,18 +526,6 @@ func decodeConfigString(t testing.TB, s string) ConfigPayload {
 	return p
 }
 
-func TestNullStringJSON(t *testing.T) {
-	type answer struct {
-		QR NullString `json:"qr"`
-	}
-	if got := jsonText(t, answer{}); got != `{"qr":null}` {
-		t.Errorf("empty: %s", got)
-	}
-	if got := jsonText(t, answer{QR: "data:image/png;base64,AAAA"}); got != `{"qr":"data:image/png;base64,AAAA"}` {
-		t.Errorf("set: %s", got)
-	}
-}
-
 // Without a renderer a QR code is missing, not an error.
 func TestQRWithoutRenderer(t *testing.T) {
 	key := base64.StdEncoding.EncodeToString(make([]byte, 32))

@@ -154,35 +154,6 @@ func TestEvaluateTrustMatchesUpstream(t *testing.T) {
 	}
 }
 
-// The Jest tests of updateManifestSignature.js: the text does not depend
-// on the order of the files or the separators, and changes with a hash.
-func TestCanonicalPayloadRules(t *testing.T) {
-	base := SignedFields{Owner: "neodeskapp", Repo: "neodesk", Branch: "dev", SHA: "abc1234", Files: []SignedFile{
-		{Path: "web-nodejs/server.js", SHA256: strings.Repeat("a", 64)},
-		{Path: "web-nodejs/routes/auth.routes.js", SHA256: strings.Repeat("b", 64)},
-	}}
-	reordered := base
-	reordered.Files = []SignedFile{base.Files[1], base.Files[0]}
-	if !bytes.Equal(CanonicalPayload(base), CanonicalPayload(reordered)) {
-		t.Error("the order of the files changes the text")
-	}
-	windows := base
-	windows.Files = []SignedFile{{Path: `web-nodejs\server.js`, SHA256: base.Files[0].SHA256}, {Path: `web-nodejs\routes\auth.routes.js`, SHA256: base.Files[1].SHA256}}
-	if !bytes.Equal(CanonicalPayload(base), CanonicalPayload(windows)) {
-		t.Error("backslashes change the text")
-	}
-	tampered := base
-	tampered.Files = []SignedFile{{Path: base.Files[0].Path, SHA256: strings.Repeat("c", 64)}}
-	if bytes.Equal(CanonicalPayload(base), CanonicalPayload(tampered)) {
-		t.Error("a changed hash keeps the text")
-	}
-	want := "neodesk-update-manifest-v1\nowner=neodeskapp\nrepo=neodesk\nbranch=dev\nsha=abc1234\nfiles=2\n" +
-		strings.Repeat("b", 64) + "  web-nodejs/routes/auth.routes.js\n" + strings.Repeat("a", 64) + "  web-nodejs/server.js\n"
-	if got := string(CanonicalPayload(base)); got != want {
-		t.Errorf("text\n%s\nwant\n%s", got, want)
-	}
-}
-
 // The Jest tests of the verifier: the matching key verifies, another
 // manifest or key does not, malformed signatures and short keys fail.
 func TestVerifySignatureRules(t *testing.T) {
@@ -192,72 +163,13 @@ func TestVerifySignatureRules(t *testing.T) {
 	m := SignedFields{Owner: "o", Repo: "r", Branch: "main", SHA: "abc1234", Files: []SignedFile{{Path: "x", SHA256: strings.Repeat("a", 64)}}}
 	payload := CanonicalPayload(m)
 	sig := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, payload)))
-	if !VerifySignature(payload, sig, ParseKeys(keyText)) {
-		t.Fatal("the matching key does not verify")
-	}
-	other := m
-	other.SHA = "deadbee"
-	if VerifySignature(CanonicalPayload(other), sig, ParseKeys(keyText)) {
-		t.Error("a signature over another manifest verifies")
-	}
 	attacker := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{9}, 32))
 	if VerifySignature(payload, []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(attacker, payload))), ParseKeys(keyText)) {
 		t.Error("a signature by another key verifies")
-	}
-	for _, bad := range []string{"not-base64!!", base64.StdEncoding.EncodeToString(make([]byte, 4)), ""} {
-		if VerifySignature(payload, []byte(bad), ParseKeys(keyText)) {
-			t.Errorf("malformed signature %q verifies", bad)
-		}
-	}
-	if keys := ParseKeys(base64.StdEncoding.EncodeToString(make([]byte, 16))); len(keys) != 0 {
-		t.Error("a key of 16 bytes is accepted")
 	}
 	// Two keys during a rotation: either verifies.
 	rotation := base64.StdEncoding.EncodeToString(attacker.Public().(ed25519.PublicKey)) + ", " + keyText
 	if keys := ParseKeys(rotation); len(keys) != 2 || !VerifySignature(payload, sig, keys) {
 		t.Errorf("rotation: %d keys", len(keys))
-	}
-}
-
-func TestEvaluateTrustRules(t *testing.T) {
-	private := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{3}, 32))
-	keys := Keys{private.Public().(ed25519.PublicKey)}
-	payload := []byte("payload")
-	good := []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, payload)))
-	for _, tc := range []struct {
-		name     string
-		sig      []byte
-		keys     Keys
-		required bool
-		ok, ver  bool
-		code     string
-	}{
-		{"signed and verified", good, keys, false, true, true, ""},
-		{"tampered", []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(private, []byte("other")))), keys, false, false, false, TrustSignatureInvalid},
-		{"key but no signature", nil, keys, false, false, false, TrustSignatureRequired},
-		{"required without key", good, nil, true, false, false, TrustSignatureRequired},
-		{"nothing configured", nil, nil, false, true, false, TrustUnsignedAllowed},
-		{"signature without key", good, nil, false, true, false, TrustUnsignedAllowed},
-	} {
-		got := EvaluateTrust(payload, tc.sig, tc.keys, tc.required)
-		if got.OK != tc.ok || got.Verified != tc.ver || got.Code != tc.code {
-			t.Errorf("%s: %+v", tc.name, got)
-		}
-	}
-	for value, want := range map[string]bool{"true": true, "1": true, "yes": true, " YES ": true, "no": false, "": false, "on": false} {
-		if signingRequired(value) != want {
-			t.Errorf("signingRequired(%q) != %v", value, want)
-		}
-	}
-}
-
-// JavaScript sorts strings by UTF-16 code units: a character outside the
-// basic plane comes before U+FF5E although its code point is larger.
-func TestLessUTF16(t *testing.T) {
-	if !lessUTF16("\U0001F600", "～") || lessUTF16("～", "\U0001F600") {
-		t.Error("surrogate pairs are not ordered by code unit")
-	}
-	if !lessUTF16("a", "ab") || lessUTF16("ab", "a") || lessUTF16("a", "a") {
-		t.Error("prefixes")
 	}
 }

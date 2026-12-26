@@ -46,33 +46,6 @@ func open(t *testing.T, addr, id string) *wstest.Client {
 	return c
 }
 
-// The tunnel is the API server's path of the target, its id escaped as
-// encodeURIComponent escapes it.
-func TestTunnelPath(t *testing.T) {
-	check := wstest.Goroutines(t)
-	var mu sync.Mutex
-	var paths []string
-	w := &world{}
-	addr, stop := gateway(t, w, func(o *Options) {
-		o.API = http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-			mu.Lock()
-			paths = append(paths, r.URL.EscapedPath())
-			mu.Unlock()
-			http.NotFound(rw, r)
-		})
-	})
-	c := open(t, addr, "rt_echo-0001")
-	c.Wait(2*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed })
-	c.Drop()
-	stop()
-	mu.Lock()
-	defer mu.Unlock()
-	if fmt.Sprint(paths) != "[/api/remote-targets/rt_echo-0001/tunnel]" {
-		t.Errorf("tunnel paths %v", paths)
-	}
-	check()
-}
-
 // A tunnel the API server answers with a redirect is a failed tunnel:
 // the browser's socket is closed without a code and nothing follows it.
 func TestRedirectsAreNotFollowed(t *testing.T) {

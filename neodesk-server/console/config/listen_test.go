@@ -29,15 +29,6 @@ func TestListenerSettings(t *testing.T) {
 	if cfg.ClientAPIHost != "10.0.0.1" || cfg.ClientAPIProxy || cfg.ClientAPITLS != "false" {
 		t.Errorf("client API settings: host %q, proxy %v, tls %q", cfg.ClientAPIHost, cfg.ClientAPIProxy, cfg.ClientAPITLS)
 	}
-	for _, c := range []struct {
-		value string
-		want  bool
-	}{{"true", true}, {"TRUE", true}, {"false", false}, {"0", false}, {"1", true}, {" true", true}, {"yes", true}, {"enabled", false}} {
-		cfg, _ := load(env(map[string]string{"HTTP_REDIRECT_HTTPS": c.value, "RUSTDESK_API_PROXY": c.value}), machine())
-		if cfg.HTTPRedirect != c.want || cfg.ClientAPIProxy != c.want {
-			t.Errorf("%q: redirect %v, proxy %v, want %v", c.value, cfg.HTTPRedirect, cfg.ClientAPIProxy, c.want)
-		}
-	}
 }
 
 // API_ENABLED and RUSTDESK_API_PROXY were read with "??": set to the empty

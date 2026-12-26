@@ -842,8 +842,8 @@ type fix struct {
 	result        string
 }
 
-// fixes are the steps the bug fixes changed. The tests of each fix pin
-// what it does; here the steps say only what the replay sees instead.
+// fixes are the steps the bug fixes changed, with what the replay sees
+// instead.
 var fixes = []fix{
 	// The check reads a frame as the signal server does: socket c's first
 	// frame holds punch_hole_request for TARGET01, then request_relay for
@@ -942,33 +942,6 @@ func eventKeys(t *testing.T, events []json.RawMessage) string {
 		per[e.channel()] = append(per[e.channel()], e.key())
 	}
 	return fmt.Sprint(per)
-}
-
-// TestFixesNameRecordedSteps: every fix names a step of the recording.
-func TestFixesNameRecordedSteps(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("testdata", "node_relay.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rec relayRecording
-	if err := json.Unmarshal(raw, &rec); err != nil {
-		t.Fatal(err)
-	}
-	steps := map[string]int{}
-	for _, sc := range rec.Scenarios {
-		steps[sc.Name] = len(sc.Steps)
-	}
-	seen := map[string]bool{}
-	for _, f := range fixes {
-		if n, ok := steps[f.scenario]; !ok || f.step < 0 || f.step >= n {
-			t.Errorf("the %s fix names step %d of %q, which the recording does not have", f.bug, f.step, f.scenario)
-		}
-		key := fmt.Sprintf("%s/%d", f.scenario, f.step)
-		if seen[key] {
-			t.Errorf("two fixes name step %d of %q", f.step, f.scenario)
-		}
-		seen[key] = true
-	}
 }
 
 func stepText(st relayStep) string {

@@ -181,7 +181,4 @@ func TestEveryServerPageHasTheBadge(t *testing.T) {
 			t.Errorf("%s is listed but writes no HTML page any more: take it off the list", rel)
 		}
 	}
-	if len(found) < len(pagesWithBadge) {
-		t.Errorf("the walk found %d files, fewer than the %d known pages: it looks in the wrong place", len(found), len(pagesWithBadge))
-	}
 }

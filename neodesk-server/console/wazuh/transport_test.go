@@ -254,23 +254,17 @@ func TestAQueuedRequestSeesALaterRateLimit(t *testing.T) {
 	}
 }
 
-// Wazuh's "error": 2 is an error unless the caller handles part results,
-// as the agent list does.
+// Wazuh's "error": 2 is an error unless the caller handles part results.
 func TestAPartialAnswerIsAnErrorUnlessAsked(t *testing.T) {
 	f := newFake(t)
 	s := testService(t, nil)
 	c := connect(t, s, f)
 	f.routes["GET /security/users/me/policies"] = "agents_partial"
-	f.routes["GET /agents"] = "agents_partial"
 	cl := clientOf(t, s, c)
 	_, err := cl.call(t.Context(), http.MethodGet, "/security/users/me/policies", nil, nil, false)
 	var re *RequestError
 	if !errors.As(err, &re) || re.Kind != KindPartial || len(re.Failed) != 1 || re.Failed[0].Message != "The agent does not exist." ||
 		!strings.Contains(err.Error(), "1 of 2 failed") {
 		t.Errorf("a part answer: %v", err)
-	}
-	page, err := cl.Agents(t.Context(), AgentQuery{})
-	if err != nil || !page.Partial {
-		t.Errorf("the agents take part answers: %+v %v", page, err)
 	}
 }

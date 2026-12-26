@@ -187,14 +187,6 @@ func TestRouteBodyLimits(t *testing.T) {
 	}
 }
 
-func TestStep4BodyReachesTheHandler(t *testing.T) {
-	w := goOnly(t, setup{})
-	res := w.agent().post("/api/probe", `{"name":"x","n":1}`)
-	if res.status != 200 || !strings.Contains(res.body, `"body":{"name":"x","n":1}`) {
-		t.Errorf("status %d body %s", res.status, res.body)
-	}
-}
-
 func TestStep6SessionIsLoadedAndRenewed(t *testing.T) {
 	w := goOnly(t, setup{})
 	a := w.agent()

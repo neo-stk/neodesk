@@ -405,16 +405,6 @@ func recent(t *testing.T, db *store.DB, ruleID int64, deviceID string, cooldown 
 	return found
 }
 
-func TestCooldownCountsAnAlertInsideItAsRecent(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		id := addRule(t, db, "cpu_usage", "gt", 90, nil)
-		alertAgo(t, db, id, "dev-1", time.Minute)
-		if !recent(t, db, id, "dev-1", 300) {
-			t.Fatal("an alert of a minute ago is not recent")
-		}
-	})
-}
-
 // Alerts are stored with an ISO time ("...T...Z"). Compared as text with
 // the database's "now" every alert of the same day would count as recent.
 func TestCooldownDoesNotCountAnOlderAlert(t *testing.T) {

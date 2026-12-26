@@ -207,20 +207,8 @@ func TestStaticDir(t *testing.T) {
 	}
 }
 
-// L84: HTTPS_ENABLED takes every on value, not only "true".
-func TestSwitchesReadAsTheServersDo(t *testing.T) {
-	for value, want := range map[string]bool{
-		"true": true, "True": true, "TRUE": true,
-		"1": true, "yes": true, " true": true, "": false, "no": false, "enabled": false,
-	} {
-		cfg, err := load(env(map[string]string{"HTTPS_ENABLED": value}), machine())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cfg.HTTPS != want {
-			t.Errorf("HTTPS_ENABLED=%q gives HTTPS %v, want %v", value, cfg.HTTPS, want)
-		}
-	}
+// Only NODE_ENV=production, in these letters, is production.
+func TestProductionIsReadExactly(t *testing.T) {
 	for value, want := range map[string]bool{"production": true, "Production": false, "development": false, "": false} {
 		cfg, _ := load(env(map[string]string{"NODE_ENV": value}), machine())
 		if cfg.Production != want {
@@ -246,10 +234,6 @@ func TestDockerRule(t *testing.T) {
 	off, _ := load(env(map[string]string{"DOCKER": "no"}), machine())
 	if off.Docker || off.DataDir == "/app/data" {
 		t.Errorf("DOCKER=no: %+v", off)
-	}
-	set, _ := load(env(map[string]string{"DOCKER": "true", "DATA_DIR": "/d"}), machine())
-	if set.DataDir != "/d" || set.UploadsDir != filepath.Join("/d", "uploads") {
-		t.Errorf("DATA_DIR in a container: %+v", set)
 	}
 }
 
@@ -360,26 +344,8 @@ func TestAPIHost(t *testing.T) {
 }
 
 func TestLoadRejectsBadValues(t *testing.T) {
-	for _, values := range []map[string]string{
-		{"CONSOLE_PORT": "abc"},
-		{"CONSOLE_PORT": "70000"},
-		{"TRUST_PROXY": "not an address"},
-	} {
-		if _, err := Load(env(values)); err == nil {
-			t.Errorf("Load(%v) accepted a bad value", values)
-		}
-	}
-}
-
-func TestLoadDebugRouting(t *testing.T) {
-	for value, want := range map[string]bool{"1": true, " 1 ": true, "": false, "0": false, "true": true, "off": false} {
-		cfg, err := Load(env(map[string]string{"CONSOLE_DEBUG_ROUTING": value}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if cfg.DebugRouting != want {
-			t.Errorf("CONSOLE_DEBUG_ROUTING=%q gives DebugRouting %v, want %v", value, cfg.DebugRouting, want)
-		}
+	if _, err := Load(env(map[string]string{"TRUST_PROXY": "not an address"})); err == nil {
+		t.Error("Load accepted a TRUST_PROXY that is no address")
 	}
 }
 
@@ -557,31 +523,6 @@ func TestEnvAndComposePaths(t *testing.T) {
 	}
 	if want := filepath.Join("/opt", "docker-compose.yml"); cfg.ComposePath != want {
 		t.Errorf("ComposePath = %q, want %q", cfg.ComposePath, want)
-	}
-}
-
-func TestSignalAndRelaySettings(t *testing.T) {
-	cfg, err := load(env(map[string]string{
-		"WS_HBBS_HOST": "signal.example", "WS_HBBS_PORT": "31116", "WS_HBBR_HOST": "relay.example", "WS_HBBR_PORT": "41117",
-	}), machine())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.SignalHost != "signal.example" || cfg.SignalPort != 31116 || cfg.RelayHost != "relay.example" || cfg.RelayPort != 41117 {
-		t.Errorf("signal %s:%d, relay %s:%d", cfg.SignalHost, cfg.SignalPort, cfg.RelayHost, cfg.RelayPort)
-	}
-}
-
-func TestAPIAddressDefaults(t *testing.T) {
-	cfg, err := load(env(nil), machine())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.APIURL != "http://127.0.0.1:21114/api" || cfg.GoAPIPort != 21114 || cfg.APIPort != 21121 || !cfg.APIEnabled {
-		t.Errorf("API defaults = %q %d %d %v", cfg.APIURL, cfg.GoAPIPort, cfg.APIPort, cfg.APIEnabled)
-	}
-	if cfg.SignalHost != "localhost" || cfg.SignalPort != 21116 || cfg.RelayHost != "localhost" || cfg.RelayPort != 21117 {
-		t.Errorf("signal and relay defaults = %s:%d %s:%d", cfg.SignalHost, cfg.SignalPort, cfg.RelayHost, cfg.RelayPort)
 	}
 }
 

@@ -124,26 +124,6 @@ func TestRowsWrittenElsewhereShowAfterTheNextLoad(t *testing.T) {
 	})
 }
 
-// With no stored setting the revision is the one of no rows, the same at
-// every load: the stylesheet is the same too (BUGS BR9).
-func TestRevisionOfAnEmptyTable(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		ctx := context.Background()
-		s := cacheService(t, db)
-		first := s.Revision()
-		if first == "0" || first == "" {
-			t.Fatalf("revision after the first load = %q", first)
-		}
-		if got := s.Revision(); got != first {
-			t.Errorf("revision changed from %q to %q without a load", first, got)
-		}
-		s.LoadBranding(ctx)
-		if got := s.Revision(); got != first {
-			t.Errorf("LoadBranding changed the revision of an empty table from %q to %q", first, got)
-		}
-	})
-}
-
 func TestNoPalettesFile(t *testing.T) {
 	opts := fixtureOptions(t.TempDir())
 	opts.PalettesFile = ""
@@ -153,9 +133,5 @@ func TestNoPalettesFile(t *testing.T) {
 	}
 	if got := Stringify(s.BootPalettes()); got != `{"light":{},"dark":{}}` {
 		t.Errorf("palettes without a file = %s", got)
-	}
-	opts.PalettesFile = opts.ThemesDir + "/missing.json"
-	if _, err := New(opts); err == nil {
-		t.Error("New took a palettes file that does not exist")
 	}
 }

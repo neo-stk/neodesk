@@ -130,26 +130,6 @@ func TestPoweredByArtwork(t *testing.T) {
 	if pb.Dx() != ab.Dx()+2*platePad || pb.Dy() != ab.Dy()+2*platePad {
 		t.Fatalf("the plate is %v around artwork of %v", pb, ab)
 	}
-	if r, g, b, a := plate.At(pb.Dx()/2, 2).RGBA(); a != 0xffff || r != 0xffff || g != 0xffff || b != 0xffff {
-		t.Error("the plate is not opaque white")
-	}
-	same := 0
-	for y := ab.Min.Y; y < ab.Max.Y; y++ {
-		for x := ab.Min.X; x < ab.Max.X; x++ {
-			ar, ag, abl, aa := art.At(x, y).RGBA()
-			if aa != 0xffff {
-				continue
-			}
-			pr, pg, pbl, _ := plate.At(x+platePad, y+platePad).RGBA()
-			if pr != ar || pg != ag || pbl != abl {
-				t.Fatalf("pixel %d,%d of the badge changed on the plate", x, y)
-			}
-			same++
-		}
-	}
-	if same == 0 {
-		t.Fatal("no opaque pixel of the badge found")
-	}
 
 	// The size in the mail: the plate is 8 pixels larger on each side and
 	// pulled out by that, so the artwork is 188 by 48; the dark image

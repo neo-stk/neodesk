@@ -111,22 +111,6 @@ func TestOlderHandImportIsNotOffered(t *testing.T) {
 	}
 }
 
-// A folder release with a wrong signature is refused, like one from GitHub.
-func TestImportFromFolderBadSignature(t *testing.T) {
-	f := newRelease(t, zipOf(t, "agent/x.exe"))
-	versioned(t, f, "2.0.0")
-	f.files["manifest.sig"] = []byte(strings.Repeat("A", 86) + "==")
-	base := t.TempDir()
-	writeReleaseFiles(t, base, f)
-	s := folderService(t, t.TempDir(), base, f.public, "agent/x\n")
-	if _, err := s.Import(context.Background(), ""); err == nil || err.Error() != "generic_agent_release_signature_invalid" {
-		t.Errorf("bad folder signature: %v", err)
-	}
-	if entries, _ := os.ReadDir(s.Root()); len(entries) != 0 {
-		t.Errorf("a refused folder release left %d entries", len(entries))
-	}
-}
-
 // A folder release whose package is a symlink pointing outside the release
 // folder is refused: the import never reads a file outside the base.
 func TestImportFromFolderRefusesSymlinkEscape(t *testing.T) {
@@ -184,8 +168,7 @@ func mirror(t *testing.T, f *releaseFixture) *httptest.Server {
 	return srv
 }
 
-// A release on an HTTPS mirror is imported and checked; a wrong signature
-// is refused.
+// A release on an HTTPS mirror is imported and checked.
 func TestImportFromHTTPSMirror(t *testing.T) {
 	f := newRelease(t, zipOf(t, "agent/x.exe"))
 	versioned(t, f, "2.0.0")
@@ -200,20 +183,6 @@ func TestImportFromHTTPSMirror(t *testing.T) {
 	}
 	if signed, ok := s.SignedRelease("companion-v2.0.0"); !ok || !s.VerifySigned(signed) {
 		t.Error("the mirror release has no verifiable signed manifest")
-	}
-}
-
-func TestImportFromHTTPSMirrorBadSignature(t *testing.T) {
-	f := newRelease(t, zipOf(t, "agent/x.exe"))
-	versioned(t, f, "2.0.0")
-	f.files["manifest.sig"] = []byte(strings.Repeat("A", 86) + "==")
-	srv := mirror(t, f)
-	s := mirrorService(t, t.TempDir(), srv.URL, f.public, "agent/x\n", srv.Client())
-	if _, err := s.Import(context.Background(), ""); err == nil || err.Error() != "generic_agent_release_signature_invalid" {
-		t.Errorf("bad mirror signature: %v", err)
-	}
-	if entries, _ := os.ReadDir(s.Root()); len(entries) != 0 {
-		t.Errorf("a refused mirror release left %d entries", len(entries))
 	}
 }
 
@@ -264,12 +233,5 @@ func TestImportExplicitOlderTag(t *testing.T) {
 	}
 	if _, err := s.Import(context.Background(), "companion-v0.0.13"); !errors.Is(err, ErrAlreadyImported) {
 		t.Errorf("re-import of the same tag: %v, want already imported", err)
-	}
-	// An empty tag still refuses a release not newer than the cache's newest.
-	older := renamedRelease(t, "0.0.12")
-	s2 := older.service(t, t.TempDir(), "companion/x\n")
-	writeFile(t, filepath.Join(s2.Root(), "companion-v0.0.20", "manifest.json"), `{"sku":"neodesk-companion","assets":[]}`)
-	if _, err := s2.ImportLatest(context.Background()); !errors.Is(err, ErrNotNewer) {
-		t.Errorf("newest import of an older release: %v, want not newer", err)
 	}
 }

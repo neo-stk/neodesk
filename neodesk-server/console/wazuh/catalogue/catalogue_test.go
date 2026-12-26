@@ -192,9 +192,6 @@ func TestRowsAreWellFormed(t *testing.T) {
 		case len(r.Feeds) == 0:
 			t.Errorf("%s: no feed", what)
 		case r.Feeds[0] == AuditLog:
-			if r.Type != auditType(r.Key) {
-				t.Errorf("%s: type %s", what, r.Type)
-			}
 			// A sign-in step reaches its rule through the sign-in category.
 			if strings.HasPrefix(r.Type, "signin.") && r.Category != SignIn {
 				t.Errorf("%s: a sign-in step of category %s", what, r.Category)

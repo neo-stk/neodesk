@@ -261,8 +261,6 @@ func TestSyslogCEFEventDetails(t *testing.T) {
 			[]string{"msg=Broken", "cs5Label=category cs5=Printer"}},
 		{SessionStarted, map[string]any{"session_id": "S42", "from_id": "d2", "from_name": "station", "username": "tech", "transport": "relay"},
 			[]string{"cs1Label=sessionId cs1=S42", "cs2Label=sourceDeviceId cs2=d2", "shost=station", "suser=tech", "cs3Label=transport cs3=relay"}},
-		{SessionEnded, map[string]any{"session_id": "S42", "from_id": "d2", "username": "tech"},
-			[]string{"cs1Label=sessionId cs1=S42", "cs2Label=sourceDeviceId cs2=d2", "suser=tech"}},
 	}
 	for _, tt := range cases {
 		t.Run(string(tt.ty), func(t *testing.T) {

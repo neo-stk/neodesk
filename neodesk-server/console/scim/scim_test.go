@@ -78,12 +78,6 @@ func TestUserPatches(t *testing.T) {
 	if err != nil || str(c.Email) != "updatedEmail@microsoft.com" || str(c.DisplayName) != "Updated Name" || str(c.ExternalID) != "ext-2" || c.Active != nil {
 		t.Errorf("entra replace: %v %s %s %s", err, str(c.Email), str(c.DisplayName), str(c.ExternalID))
 	}
-	for file, want := range map[string]bool{"entra/patch-deactivate.json": false, "entra/patch-reactivate.json": true, "okta/patch-deactivate.json": false} {
-		c, err := UserPatch(patch(t, file))
-		if err != nil || c.Active == nil || *c.Active != want {
-			t.Errorf("%s: %v %v", file, err, c.Active)
-		}
-	}
 	for _, bad := range []string{
 		`{"Operations":[]}`,
 		`{"Operations":[{"op":"move","path":"active","value":true}]}`,

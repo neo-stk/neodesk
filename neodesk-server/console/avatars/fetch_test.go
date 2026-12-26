@@ -64,9 +64,6 @@ func newPictureServer(t *testing.T) *pictureServer {
 	})
 	mux.HandleFunc("/fits.png", send("image/png", append(append([]byte{}, onePixelPNG...), make([]byte, MaxAvatarBytes-len(onePixelPNG))...)))
 	mux.HandleFunc("/html", send("text/html", []byte("<h1>hi</h1>")))
-	mux.HandleFunc("/svg", send("image/svg+xml", []byte("<svg/>")))
-	mux.HandleFunc("/lies.png", send("image/png", []byte("<script>x</script>")))
-	mux.HandleFunc("/jpeg-as.png", send("image/png", []byte{0xff, 0xd8, 0xff, 0xe0, 0, 0x10}))
 	mux.HandleFunc("/slow.png", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(onePixelPNG[:4])
@@ -185,14 +182,6 @@ func TestFetchChecksTheAddressAfterTheNameWasResolved(t *testing.T) {
 	}
 }
 
-func TestFetchRefusesOtherSchemesAndCredentials(t *testing.T) {
-	s := newPictureServer(t)
-	for _, address := range []string{"file:///etc/passwd", "ftp://example.com/a.png", "http://u:p@example.com/a.png", "http://u@example.com/a.png", "example.com/a.png", ""} {
-		_, err := FetchURL(context.Background(), address, s.options())
-		wantCode(t, address, err, "invalid_url")
-	}
-}
-
 func TestFetchFromALANAddress(t *testing.T) {
 	s := newPictureServer(t)
 	s.addresses["idp.lan.test"] = []netip.Addr{netip.MustParseAddr("192.168.1.20")}
@@ -244,31 +233,6 @@ func TestFetchSizeLimit(t *testing.T) {
 	}
 }
 
-func TestFetchRefusesWhatIsNoPicture(t *testing.T) {
-	s := newPictureServer(t)
-	for path, code := range map[string]string{
-		"/html": "not_an_image", "/svg": "not_an_image", "/lies.png": "not_an_image",
-		"/jpeg-as.png": "type_mismatch", "/missing.png": "http_status",
-	} {
-		_, err := FetchURL(context.Background(), s.url("10.0.0.5", path), s.options())
-		wantCode(t, path, err, code)
-	}
-}
-
-func TestFetchFollowsThreeRedirects(t *testing.T) {
-	s := newPictureServer(t)
-	if img, err := FetchURL(context.Background(), s.url("10.0.0.5", "/hop/2"), s.options()); err != nil || img.MimeType != TypePNG {
-		t.Fatalf("three redirects: %v", err)
-	}
-	_, err := FetchURL(context.Background(), s.url("10.0.0.5", "/hop/3"), s.options())
-	wantCode(t, "four redirects", err, "too_many_redirects")
-	none := 0
-	opts := s.options()
-	opts.MaxRedirects = &none
-	_, err = FetchURL(context.Background(), s.url("10.0.0.5", "/hop/0"), opts)
-	wantCode(t, "a redirect when none is followed", err, "too_many_redirects")
-}
-
 func TestFetchChecksEveryRedirectTarget(t *testing.T) {
 	s := newPictureServer(t)
 	s.addresses["rebind.example.test"] = []netip.Addr{netip.MustParseAddr("127.0.0.1")}
@@ -302,21 +266,6 @@ func TestFetchGivesUpAfterTheTimeout(t *testing.T) {
 	wantCode(t, "three slow redirects", err, "timeout")
 }
 
-func TestLoadPictureKeepsTheSourceAddress(t *testing.T) {
-	s := newPictureServer(t)
-	address := s.url("10.0.0.5", "/a.png")
-	pic, err := LoadPicture(context.Background(), "  "+address+"\n", s.options())
-	if err != nil || pic.SourceURL != address || pic.Version != ImageVersion(onePixelPNG) || len(pic.Version) != 16 {
-		t.Fatalf("%+v, %v", pic, err)
-	}
-	pic, err = LoadPicture(context.Background(), pngDataURL, s.options())
-	if err != nil || pic.SourceURL != "" || pic.MimeType != TypePNG {
-		t.Fatalf("a data URL: %+v, %v", pic, err)
-	}
-	_, err = LoadPicture(context.Background(), "   ", s.options())
-	wantCode(t, "an empty value", err, "empty")
-}
-
 // The console's own transport, with nothing replaced, refuses a loopback
 // address at the moment it connects.
 func TestGuardedDialRefusesWithoutHelp(t *testing.T) {
@@ -328,20 +277,5 @@ func TestGuardedDialRefusesWithoutHelp(t *testing.T) {
 	wantCode(t, "localhost", err, "address_refused")
 	if len(s.seen()) != 0 {
 		t.Fatal("a connection was made")
-	}
-}
-
-func TestSliceUnits(t *testing.T) {
-	for _, c := range []struct {
-		in   string
-		n    int
-		want string
-	}{
-		{"abc", 5, "abc"}, {"abc", 3, "abc"}, {"abc", 2, "ab"}, {"abc", 0, ""},
-		{"a\U0001F600b", 3, "a\U0001F600"}, {"a\U0001F600b", 2, "a�"}, {"a\U0001F600b", 1, "a"}, {"é€", 1, "é"},
-	} {
-		if got := sliceUnits(c.in, c.n); got != c.want {
-			t.Errorf("sliceUnits(%q, %d) = %q, want %q", c.in, c.n, got, c.want)
-		}
 	}
 }

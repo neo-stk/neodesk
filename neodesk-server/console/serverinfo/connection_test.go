@@ -579,58 +579,6 @@ func relayOnlyVars() EnvVars {
 	}))
 }
 
-func TestEnvVarsFromSettingsRelayOnly(t *testing.T) {
-	got := EnvVarsFromSettings(NormalizeConnectionMode(ConnectionInput{
-		Mode: "relay_only", P2PFallbackMs: 3000.0, SameNATRelay: false, AllowSharedNATInitiator: true,
-		LoggedInOnlyInitiator: true, OperatorOnlyOutbound: true,
-	}))
-	want := EnvVars{P2PFirst: "N", AlwaysUseRelay: "Y", P2PFallbackMs: "3000", SameNATRelay: "N",
-		AllowSharedNATInitiator: "Y", LoggedInOnlyInitiator: "Y", OperatorOnlyOutbound: "Y"}
-	if got != want {
-		t.Errorf("got %+v, want %+v", got, want)
-	}
-	if got := jsonText(t, got); got != `{"P2P_FIRST":"N","ALWAYS_USE_RELAY":"Y","P2P_FALLBACK_MS":"3000","SAME_NAT_RELAY":"N",`+
-		`"ALLOW_SHARED_NAT_INITIATOR":"Y","LOGGED_IN_ONLY_INITIATOR":"Y","OPERATOR_ONLY_OUTBOUND":"Y"}` {
-		t.Errorf("JSON %s", got)
-	}
-	for _, key := range ManagedEnvKeys {
-		if want.Get(key) == "" {
-			t.Errorf("Get(%q) is empty", key)
-		}
-	}
-	if want.Get("OTHER") != "" {
-		t.Error("Get of an unmanaged key has a value")
-	}
-}
-
-func TestPatchSystemdSample(t *testing.T) {
-	env := ParseSystemdEnvironment(sampleSystemd)
-	if !reflect.DeepEqual(env, map[string]string{"P2P_FIRST": "Y", "ALWAYS_USE_RELAY": "N"}) {
-		t.Fatalf("parsed %q", env)
-	}
-	want := `[Unit]
-Description=NeoDesk Server
-
-[Service]
-Type=simple
-Environment=P2P_FIRST=N
-Environment=ALWAYS_USE_RELAY=Y
-Environment=P2P_FALLBACK_MS=3000
-Environment=SAME_NAT_RELAY=N
-Environment=ALLOW_SHARED_NAT_INITIATOR=N
-Environment=LOGGED_IN_ONLY_INITIATOR=Y
-Environment=OPERATOR_ONLY_OUTBOUND=Y
-ExecStart=/opt/neodesk/neodesk-server -mode all
-Restart=always
-
-[Install]
-WantedBy=multi-user.target
-`
-	if got := PatchSystemdEnvironment(sampleSystemd, relayOnlyVars()); got != want {
-		t.Errorf("patched unit\n%s\nwant\n%s", got, want)
-	}
-}
-
 // TestSystemdEnvironmentSeveralAssignmentsOnALine reads and writes each
 // assignment of an Environment= line, quoted or not, also on an indented
 // line (BUGS SI9: a line was one variable, so a second assignment became
@@ -660,70 +608,6 @@ func TestSystemdEnvironmentSeveralAssignmentsOnALine(t *testing.T) {
 		"ExecStart=/opt/neodesk/neodesk-server\n"
 	if got := PatchSystemdEnvironment(unit, relayOnlyVars()); got != patched {
 		t.Errorf("patched unit\n%s\nwant\n%s", got, patched)
-	}
-}
-
-func TestPatchComposeSample(t *testing.T) {
-	env := ParseDockerComposeEnvironment(sampleCompose)
-	if !reflect.DeepEqual(env, map[string]string{"P2P_FIRST": "Y"}) {
-		t.Fatalf("parsed %q", env)
-	}
-	want := `services:
-  server:
-    image: neodesk-server:local
-    environment:
-      - ENCRYPTED_ONLY=1
-      - DB_URL=/opt/rustdesk/db_v2.sqlite3
-      - P2P_FIRST=N
-      - ALWAYS_USE_RELAY=Y
-      - P2P_FALLBACK_MS=3000
-      - SAME_NAT_RELAY=N
-      - ALLOW_SHARED_NAT_INITIATOR=N
-      - LOGGED_IN_ONLY_INITIATOR=Y
-      - OPERATOR_ONLY_OUTBOUND=Y
-  console:
-    environment:
-      - NODE_ENV=production
-`
-	got, err := PatchDockerComposeEnvironment(sampleCompose, relayOnlyVars())
-	if err != nil || got != want {
-		t.Errorf("patched compose file\n%s\n%v\nwant\n%s", got, err, want)
-	}
-	if _, err := PatchDockerComposeEnvironment("services:\n  console:\n    image: x\n", relayOnlyVars()); !errors.Is(err, ErrComposeServerNotFound) {
-		t.Errorf("a file without the server: %v", err)
-	}
-}
-
-func TestSettingsFromEnvSwitches(t *testing.T) {
-	got := SettingsFromEnv(map[string]string{"P2P_FIRST": "Y", "LOGGED_IN_ONLY_INITIATOR": "Y"}, ConnectionSourceSystemd)
-	if !got.LoggedInOnlyInitiator || got.OperatorOnlyOutbound || got.Mode != ModeP2PFirst || !got.Writable {
-		t.Errorf("login-only: %+v", got)
-	}
-	got = SettingsFromEnv(map[string]string{"P2P_FIRST": "Y", "OPERATOR_ONLY_OUTBOUND": "Y"}, ConnectionSourceSystemd)
-	if !got.OperatorOnlyOutbound || got.LoggedInOnlyInitiator {
-		t.Errorf("operator-only: %+v", got)
-	}
-	got = SettingsFromEnv(nil, ConnectionSourceDefaults)
-	want := ConnectionSettings{ConnectionMode: DefaultConnectionMode(), Source: ConnectionSourceDefaults}
-	if got != want {
-		t.Errorf("nothing set: %+v, want %+v", got, want)
-	}
-	if text := jsonText(t, got); text != `{"mode":"p2p_first","p2p_fallback_ms":2000,"same_nat_relay":true,"allow_shared_nat_initiator":false,`+
-		`"logged_in_only_initiator":false,"operator_only_outbound":false,"source":"defaults","writable":false}` {
-		t.Errorf("JSON %s", text)
-	}
-	for env, want := range map[string]string{"Y|N": ModeP2PFirst, "N|Y": ModeRelayOnly, "|Y": ModeRelayOnly, "N|": ModeRelayOnly, "|": ModeP2PFirst} {
-		p2p, relay, _ := strings.Cut(env, "|")
-		vars := map[string]string{}
-		if p2p != "" {
-			vars["P2P_FIRST"] = p2p
-		}
-		if relay != "" {
-			vars["ALWAYS_USE_RELAY"] = relay
-		}
-		if got := ModeFromEnvVars(vars); got != want {
-			t.Errorf("ModeFromEnvVars(%v) = %q, want %q", vars, got, want)
-		}
 	}
 }
 

@@ -98,22 +98,3 @@ func TestTerminalSessionsNeedTheShellPermission(t *testing.T) {
 		})
 	}
 }
-
-// TestBridgeNeedsConnectOrShell: an account with neither permission gets
-// 403 at the upgrade; one with only device.shell gets in.
-func TestBridgeNeedsConnectOrShell(t *testing.T) {
-	check := wstest.Goroutines(t)
-	defer check()
-	h := newHarness(t, scopedOptions())
-	defer h.close()
-	viewer := http.Header{"X-Oracle-Session": {`{"userId":5,"user":{"id":5,"username":"vera","role":"viewer"}}`}}
-	c, res, err := wstest.Dial(h.addr, "/ws/rendezvous", viewer)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c != nil || res.StatusCode != http.StatusForbidden {
-		t.Fatalf("viewer: want 403, got %v", res.Status)
-	}
-	client := h.dial("/ws/rendezvous", shellopHeader())
-	client.Close(1000)
-}

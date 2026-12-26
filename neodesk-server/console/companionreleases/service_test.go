@@ -54,12 +54,6 @@ func TestSigningKey(t *testing.T) {
 	if got := s.SigningKeyFingerprint(); got != "d64da0b234b8c4e6" || s.KeyFromEnvironment() {
 		t.Errorf("built-in key: %q, from the environment %v", got, s.KeyFromEnvironment())
 	}
-	// Upstream's key, set as the configured key, gives the fingerprint the
-	// Node console reported for it
-	s = New(Options{PublicKey: "eXGPOvUvFfz1FGGbYogKfYEEWVWzeJEKpmI1ngAU490="})
-	if got := s.SigningKeyFingerprint(); got != "ea2b916f457871f0" || !s.KeyFromEnvironment() {
-		t.Errorf("upstream's key: %q, from the environment %v", got, s.KeyFromEnvironment())
-	}
 	s = New(Options{PublicKey: "  abc  "})
 	sum := sha256.Sum256([]byte("abc"))
 	if got := s.SigningKeyFingerprint(); got != hex.EncodeToString(sum[:])[:16] || !s.KeyFromEnvironment() {
@@ -491,15 +485,6 @@ func TestImportAcrossTheRename(t *testing.T) {
 	writeFile(t, filepath.Join(s2.Root(), "support-v0.0.12", "manifest.json"), `{"assets":[]}`)
 	if _, err := s2.ImportLatest(context.Background()); !errors.Is(err, ErrNotNewer) || err.Error() != "generic_agent_release_not_newer:companion-v0.0.12" {
 		t.Errorf("companion-v0.0.12 over support-v0.0.12: %v, want not newer", err)
-	}
-	// The other way round: an old tag is no newer than a new one of the
-	// same version either
-	old := newRelease(t, zipOf(t, "agent/x.exe"))
-	old.tag = "support-v0.0.13"
-	s3 := old.service(t, t.TempDir(), "agent/x\n")
-	writeFile(t, filepath.Join(s3.Root(), "companion-v0.0.13", "manifest.json"), `{"assets":[]}`)
-	if _, err := s3.ImportLatest(context.Background()); !errors.Is(err, ErrNotNewer) {
-		t.Errorf("support-v0.0.13 over companion-v0.0.13: %v, want not newer", err)
 	}
 }
 

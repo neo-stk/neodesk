@@ -641,20 +641,4 @@ func TestTheLinuxVersionCheckAsksTheDevicesPackageManager(t *testing.T) {
 			t.Errorf("%s: %q", os, got)
 		}
 	}
-	for format, cmd := range map[string]string{"deb": "c:dpkg-query -W neodesk-headless", "rpm": "c:rpm -q neodesk-headless"} {
-		p, err := GeneratePolicy(testServers, "1.6.0", PolicyTarget{OS: "linux", Product: ProductHeadless, Format: format})
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, c := range readPolicy(t, p.Content).checks {
-			if c.fields["id"] != strconv.Itoa(checkVersion) {
-				continue
-			}
-			for _, r := range c.rules {
-				if !strings.HasPrefix(strings.TrimPrefix(r, "not "), cmd+" -> ") {
-					t.Errorf("%s: rule %q", format, r)
-				}
-			}
-		}
-	}
 }

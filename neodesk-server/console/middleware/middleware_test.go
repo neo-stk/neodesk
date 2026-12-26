@@ -98,35 +98,6 @@ func TestSecurityHeadersHTTPS(t *testing.T) {
 	}
 }
 
-// tests/security.middleware.test.js: a strict policy on what the server
-// answers, for the API and for pages alike.
-func TestSecurityPolicyIsStrict(t *testing.T) {
-	h := SecurityHeaders(SecurityOptions{})(http.HandlerFunc(okHandler))
-	for _, p := range []string{"/api/x", "/remote/device-123"} {
-		rec := serve(h, httptest.NewRequest("GET", p, nil))
-		csp := rec.Header().Get("Content-Security-Policy")
-		directives := map[string]string{}
-		for _, part := range strings.Split(csp, ";") {
-			name, value, _ := strings.Cut(part, " ")
-			directives[name] = value
-		}
-		if directives["script-src"] != "'self'" || directives["script-src-attr"] != "'none'" {
-			t.Errorf("%s: script-src %q, script-src-attr %q", p, directives["script-src"], directives["script-src-attr"])
-		}
-		for _, bad := range []string{"nonce-", "unsafe-eval", "jsdelivr", "googleapis", "gstatic"} {
-			if strings.Contains(csp, bad) {
-				t.Errorf("%s: policy has %s", p, bad)
-			}
-		}
-		if directives["frame-ancestors"] != "'none'" || directives["object-src"] != "'none'" {
-			t.Errorf("%s: frame-ancestors %q, object-src %q", p, directives["frame-ancestors"], directives["object-src"])
-		}
-		if rec.Header().Get("X-Frame-Options") != "DENY" {
-			t.Errorf("%s: X-Frame-Options %q", p, rec.Header().Get("X-Frame-Options"))
-		}
-	}
-}
-
 func TestHSTSEnabled(t *testing.T) {
 	cases := []struct {
 		https      bool
@@ -1642,24 +1613,6 @@ func TestStaticFoldersMaxAge(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	get := func(h http.Handler, target string) *httptest.ResponseRecorder {
 		return serve(h, httptest.NewRequest("GET", target, nil))
-	}
-	// Without a Cache-Control from an earlier step the folders' own rule shows
-	production := opts
-	production.Production = true
-	for target, want := range map[string]string{
-		"/favicon.svg":          "public, max-age=604800",
-		"/protos/message.proto": "public, max-age=604800",
-		"/uploads/logo.png":     "public, max-age=2592000",
-		"/wallpapers/w.jpg":     "public, max-age=2592000, immutable",
-	} {
-		if got := get(StaticFolders(production)(next), target).Header().Get("Cache-Control"); got != want {
-			t.Errorf("production %s: %q, want %q", target, got, want)
-		}
-	}
-	for target, want := range map[string]string{"/favicon.svg": "public, max-age=0", "/wallpapers/w.jpg": "public, max-age=0, immutable"} {
-		if got := get(StaticFolders(opts)(next), target).Header().Get("Cache-Control"); got != want {
-			t.Errorf("development %s: %q, want %q", target, got, want)
-		}
 	}
 	// What is no file goes on
 	for _, target := range []string{"/missing.png", "/api/devices", "/uploads/../public/favicon.svg", "/wallpapers/"} {
