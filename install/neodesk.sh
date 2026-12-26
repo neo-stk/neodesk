@@ -674,11 +674,23 @@ print_header() {
     printf '\n'
 }
 
-print_success() { echo -e "${GREEN}✓${NC} $1"; log "SUCCESS: $1"; }
-print_error() { echo -e "${RED}✗${NC} $1"; log "ERROR: $1"; }
-print_warning() { echo -e "${YELLOW}!${NC} $1"; log "WARNING: $1"; }
-print_info() { echo -e "${CYAN}i${NC} $1"; log "INFO: $1"; }
-print_step() { echo -e "${BOLD}▶${NC} $1"; log "STEP: $1"; }
+# plain_text: standard input without control characters other than line ends
+# and tabs, so a terminal shows it and does nothing else.
+plain_text() { LC_ALL=C sed -e 's/[\x01-\x08\x0b-\x1f\x7f]//g' -e 's/\xc2[\x80-\x9f]//g'; }
+
+# say LEVEL MARK TEXT: TEXT behind MARK on the screen, and in the log.
+say() {
+    local text
+    text=$(printf '%s\n' "$3" | plain_text)
+    printf '%b %s\n' "$2" "$text"
+    log "$1: $text"
+}
+
+print_success() { say SUCCESS "${GREEN}✓${NC}" "$1"; }
+print_error() { say ERROR "${RED}✗${NC}" "$1"; }
+print_warning() { say WARNING "${YELLOW}!${NC}" "$1"; }
+print_info() { say INFO "${CYAN}i${NC}" "$1"; }
+print_step() { say STEP "${BOLD}▶${NC}" "$1"; }
 
 #===============================================================================
 # Management capabilities and allowlisted runtime configuration
@@ -699,14 +711,137 @@ binary_has_subcommands() {
 }
 
 # run_as_service_user CMD...: runs a command as the service account, with the
-# rights the running server has.
+# rights the running server has, in a session of its own and away from this
+# terminal: its input is /dev/null there, its output goes through
+# plain_text. Of the environment it gets what the server's commands read.
 run_as_service_user() {
-    if [ "$(id -u)" -ne 0 ] || ! id "$SERVICE_USER" &>/dev/null; then
+    local name user="$SERVICE_USER"
+    local -a session=(setsid -w)
+    if [ "$(id -u)" -ne 0 ] || ! id "$user" &>/dev/null; then
         "$@"
-    elif command -v runuser &>/dev/null; then
-        runuser -u "$SERVICE_USER" -- "$@"
+    elif [ -t 0 ]; then
+        run_as_service_user "$@" < /dev/null
+    elif [ -t 1 ]; then
+        run_as_service_user "$@" 2>&1 | plain_text
+        return "${PIPESTATUS[0]}"
+    elif [ -t 2 ]; then
+        run_as_service_user "$@" 2> >(plain_text >&2)
     else
-        setpriv --reuid="$SERVICE_USER" --regid="$SERVICE_USER" --init-groups -- "$@"
+        (
+            # util-linux before 2.24 (CentOS 7) has no -w. This subshell leads
+            # no process group, so setsid runs in its place there and is waited for
+            setsid -w true 2>/dev/null || session=(setsid)
+            for name in $(compgen -e); do
+                case "$name" in
+                    PATH|LANG|LC_*|TZ|SSL_CERT_*|*_proxy|*_PROXY|NEODESK_*|ND_SUBST_*|UPDATE_GITHUB_*|SETTING|PGPASSWORD) ;;
+                    *) unset "$name" 2>/dev/null || true ;;
+                esac
+            done
+            command -v runuser &>/dev/null && exec "${session[@]}" runuser -u "$user" -- "$@"
+            HOME=$(getent passwd "$user" | cut -d: -f6) \
+                exec "${session[@]}" setpriv --reuid="$user" --regid="$user" --init-groups -- "$@"
+        )
+    fi
+}
+
+# on_appliance: this is the VM image. The server binary and the settings
+# file (/etc/neodesk/neodesk.env) are root's own there.
+on_appliance() {
+    [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]
+}
+
+# as_binary_owner CMD...: runs a command as the account the server binary
+# belongs to: root on the VM image and for a relay node, else the service
+# account.
+as_binary_owner() {
+    if on_appliance || [ "$RUSTDESK_PATH" = "$NODE_INSTALL_DIR" ]; then
+        "$@"
+    else
+        run_as_service_user "$@"
+    fi
+}
+
+# put_service_file FILE MODE [RUNNER]: standard input becomes FILE, in the
+# server's or the console's folder. The service account (or RUNNER) writes
+# it beside FILE and renames it, so what has the name is replaced, never
+# written to, a link too.
+put_service_file() {
+    "${3:-run_as_service_user}" sh -c 'umask 077
+        tmp=$(mktemp "$1.XXXXXX") || exit 1
+        cat > "$tmp" && chmod "$2" "$tmp" && mv -fT "$tmp" "$1" && exit 0
+        rm -f "$tmp"
+        exit 1' sh "$1" "$2"
+}
+
+# settings_run FILE SCRIPT [ARG]...: runs the shell SCRIPT on the settings
+# file FILE ($1; the ARGs follow) as the service account, which the
+# console's .env belongs to. The VM image's settings and a relay node's are
+# root's own, so root runs it there, on the file itself.
+settings_run() {
+    local file="$1" script="$2"
+    shift 2
+    if [ "$file" = "$CONSOLE_PATH/.env" ] && on_appliance; then
+        file=/etc/neodesk/neodesk.env
+    fi
+    case "$file" in
+        /etc/neodesk/neodesk.env|"$NODE_ENV_FILE") sh -c "$script" sh "$file" "$@" ;;
+        *) run_as_service_user sh -c "$script" sh "$file" "$@" ;;
+    esac
+}
+
+# read_settings FILE: what the settings file FILE holds. Where a link has its
+# name the service account reads it; the VM image's file is root's own.
+read_settings() {
+    local file="$1"
+    if [ "$file" = "$CONSOLE_PATH/.env" ] && on_appliance; then file=/etc/neodesk/neodesk.env; fi
+    if [ -L "$file" ]; then
+        run_as_service_user cat "$file" 2>/dev/null
+    else
+        dd if="$file" iflag=nofollow,nonblock bs=64k status=none 2>/dev/null
+    fi
+}
+
+# read_for_service FILE: FILE, a certificate or key that goes to the service
+# account, 1 MB of it at most. The account reads it itself when the path as
+# given or the folder it leads to is below the server's or the console's.
+read_for_service() {
+    local given dir own
+    given=$(realpath -ms -- "$1") && dir=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || return 1
+    for own in "$RUSTDESK_PATH" "${CONSOLE_PATH:-$RUSTDESK_PATH}"; do
+        case "$given" in "$(realpath -ms -- "$own")"/*) run_as_service_user head -c 1M "$1"; return ;; esac
+        case "$dir/" in "$(readlink -f "$own")"/*) run_as_service_user head -c 1M "$1"; return ;; esac
+    done
+    head -c 1M "$1"
+}
+
+# close_settings: only the service account reads the console's .env. The VM
+# image's settings are root's, and the service's group reads them.
+close_settings() {
+    if on_appliance; then
+        chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
+        chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
+    else
+        run_as_service_user chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
+    fi
+}
+
+# save_admin_credentials FILE PASSWORD BY: the admin's sign-in in FILE, which
+# is root's own (0600), in the server's folder or the console's data folder.
+# A link in that folder's place gets nothing.
+save_admin_credentials() {
+    local tmp dir
+    dir=$(dirname "$1")
+    tmp=$(mktemp) || return 1
+    cat > "$tmp" << CREDEOF
+Admin Username: admin
+Admin Password: $2
+Generated by: $3
+Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+CREDEOF
+    if ! (cd -P "${dir%/data}" && top=$PWD && cd -P "$dir" && { [ "$PWD" = "$top" ] || [ "$PWD" = "$top/data" ]; } \
+        && mv -fT "$tmp" "./$(basename "$1")"); then
+        rm -f "$tmp"
+        print_warning "The admin's sign-in could not be saved in $1"
     fi
 }
 
@@ -752,13 +887,8 @@ repair_management_permissions() {
     ensure_service_user || true
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
-        chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
-            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
-        else
-            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
-        fi
+        run_as_service_user chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
+        close_settings
     fi
     if [ -d "$RUSTDESK_PATH" ]; then
         set_server_folder_permissions
@@ -1688,20 +1818,17 @@ set_panel_http_port() {
 }
 
 _upsert_env_line() {
-    local file="$1" key="$2" value="$3"
-    [ -L "$file" ] && file="$(readlink -f "$file")"
-    [ -f "$file" ] || touch "$file"
-    if grep -q "^${key}=" "$file" 2>/dev/null; then
-        sed -i "s|^${key}=.*|${key}=${value}|" "$file"
-    else
-        echo "${key}=${value}" >> "$file"
-    fi
+    # The value goes in the environment, not in the arguments
+    SETTING="$3" settings_run "$1" '
+        if grep -q "^$2=" "$1" 2>/dev/null; then
+            sed -i --follow-symlinks "s|^$2=.*|$2=$SETTING|" "$1"
+        else
+            printf "%s\n" "$2=$SETTING" >> "$1"
+        fi' "$2"
 }
 
 _remove_env_line() {
-    local file="$1" key="$2"
-    [ -L "$file" ] && file="$(readlink -f "$file")"
-    [ -f "$file" ] && sed -i "/^${key}=/d" "$file"
+    [ ! -f "$1" ] || settings_run "$1" 'sed -i --follow-symlinks "/^$2=/d" "$1"' "$2"
 }
 
 _upsert_systemd_env() {
@@ -1733,69 +1860,73 @@ infer_tls_mode_from_cert() {
     fi
 }
 
-# Resolve Let's Encrypt live/ dir from .env, paths, symlinks, LE_CERT_DOMAIN, or cert SAN.
+# certbot's hook and root's note beside it: the folders and, in
+# LE_CERT_LIVE_DIR, the certificate folder the administrator chose.
+LE_HOOK="/etc/letsencrypt/renewal-hooks/deploy/neodesk-reload.sh"
+LE_NOTE="${LE_HOOK%.sh}.conf"
+
+# resolve_le_cert_live_dir: the noted certificate folder; empty without one.
 resolve_le_cert_live_dir() {
-    local env_file="${1:-${CONSOLE_PATH}/.env}"
-    local cert_hint="${2:-$RUSTDESK_PATH/ssl/neodesk.crt}"
-    local ssl_key_env ssl_cert_env le_live_dir le_domain dns_name
-
-    le_live_dir=$(grep -m1 '^LE_CERT_LIVE_DIR=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-    ssl_cert_env=$(grep -m1 '^SSL_CERT_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-    ssl_key_env=$(grep -m1 '^SSL_KEY_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-
-    if [ -z "$le_live_dir" ] && [[ "$ssl_cert_env" == *"/etc/letsencrypt/"* ]]; then
-        le_live_dir=$(dirname "$(readlink -f "$ssl_cert_env" 2>/dev/null || echo "$ssl_cert_env")")
-    fi
-    if [ -z "$le_live_dir" ] && [[ "$ssl_key_env" == *"/etc/letsencrypt/"* ]]; then
-        le_live_dir=$(dirname "$(readlink -f "$ssl_key_env" 2>/dev/null || echo "$ssl_key_env")")
-    fi
-    if [ -z "$le_live_dir" ] && [ -L "$cert_hint" ]; then
-        le_live_dir=$(dirname "$(readlink -f "$cert_hint" 2>/dev/null || echo "")")
-    fi
-    if [ -z "$le_live_dir" ]; then
-        le_domain=$(grep -m1 '^LE_CERT_DOMAIN=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-        if [ -n "$le_domain" ] && [ -d "/etc/letsencrypt/live/$le_domain" ]; then
-            le_live_dir="/etc/letsencrypt/live/$le_domain"
-        fi
-    fi
-    if [ -z "$le_live_dir" ] && [ -f "$cert_hint" ] && command -v openssl &>/dev/null; then
-        dns_name=$(openssl x509 -in "$cert_hint" -noout -ext subjectAltName 2>/dev/null | \
-            grep -oE 'DNS:[^, ]+' | head -1 | cut -d: -f2- || true)
-        if [ -n "$dns_name" ] && [ -d "/etc/letsencrypt/live/$dns_name" ]; then
-            le_live_dir="/etc/letsencrypt/live/$dns_name"
-        fi
-    fi
-    echo "$le_live_dir"
+    [ -f "$LE_NOTE" ] || return 0
+    (LE_CERT_LIVE_DIR="" && . "$LE_NOTE" && printf '%s\n' "$LE_CERT_LIVE_DIR")
 }
 
-# Copy a TLS file to dest as a real file (not a symlink).
-# - If dest is already the same real file as src (self-signed generated in place),
-#   do nothing — deleting dest would remove src and break cp.
-# - If dest is a symlink that resolves to src (LE live dir), remove the symlink
-#   and copy content so the console user can read it.
-_safe_cp_tls_file() {
-    local src="$1"
-    local dest="$2"
-    local src_real dest_real tmp
+# only_root_writes FOLDER: FOLDER and those above it, also behind links, are
+# root's and nobody else may write them.
+only_root_writes() {
+    local dir
+    case "$1" in *..*|[!/]*) return 1 ;; esac
+    for dir in "$1" "$(readlink -f "$1")"; do
+        while :; do
+            [ -d "$dir" ] && [ -z "$(find -L "$dir" -maxdepth 0 \( ! -uid 0 -o -perm /022 \) 2>&1)" ] || return 1
+            [ "$dir" != / ] || break
+            dir=$(dirname "$dir")
+        done
+    done
+}
 
-    [ -f "$src" ] || return 1
-    src_real=$(readlink -f "$src" 2>/dev/null || echo "$src")
-    if [ -e "$dest" ]; then
-        dest_real=$(readlink -f "$dest" 2>/dev/null || echo "$dest")
-        if [ "$src_real" = "$dest_real" ]; then
-            if [ -L "$dest" ]; then
-                # Symlink to src → replace with a real copy
-                rm -f "$dest"
-            else
-                # Already a real file at dest (self-signed path) — no copy needed
-                return 0
-            fi
+# check_le_folder: certificates are taken from the noted folder only. An
+# install whose hook is from before the note gets the folder .env names
+# noted, once, when only root writes there. Another folder in .env gets a
+# warning that says what to do. Writes the hook again when there is one.
+check_le_folder() {
+    local named noted
+    named=$(env_file_value "$CONSOLE_PATH/.env" LE_CERT_LIVE_DIR)
+    noted=$(resolve_le_cert_live_dir)
+    if [ -f "$LE_HOOK" ]; then
+        if [ -n "$named" ] && ! grep -q '^LE_CERT_LIVE_DIR=' "$LE_NOTE" 2>/dev/null && only_root_writes "$named"; then
+            noted="$named"
+            print_warning "The certificate is renewed from $noted from now on, the folder in .env (noted in $LE_NOTE)"
+            print_info "  Is that not this server's certificate? Put the right folder into LE_CERT_LIVE_DIR= there,"
+            print_info "  or choose the certificate again in the menu: sudo $(basename "$MANAGER_COMMAND"), Configure SSL certificates"
         fi
+        install_le_certbot_renew_hook "$noted"
     fi
-    tmp="${dest}.neodesk.$$.tmp"
-    cp -L "$src" "$tmp" || return 1
-    mv -f "$tmp" "$dest" || { rm -f "$tmp"; return 1; }
+    if [ -n "$named" ] && [ "$named" != "$noted" ]; then
+        print_warning "No certificate is taken from $named, the folder in .env: it is not the noted one${noted:+ ($noted)}"
+        print_info "  To renew from it, put LE_CERT_LIVE_DIR=$named into $LE_NOTE and run this again,"
+        print_info "  or choose the certificate again in the menu: sudo $(basename "$MANAGER_COMMAND"), Configure SSL certificates"
+    fi
     return 0
+}
+
+# _safe_cp_tls_file SRC DEST: DEST in the server's folder becomes a copy of
+# SRC, a file and no link, the service account's. SRC and DEST may be the
+# same file: a link there becomes a copy of what the account may read.
+_safe_cp_tls_file() {
+    local tmp rc=0
+    [ -f "$1" ] || return 1
+    if [ "$1" = "$2" ]; then
+        run_as_service_user sh -c '[ ! -L "$1" ] || cp --remove-destination "$(readlink -f "$1")" "$1" 2>/dev/null
+            [ -f "$1" ] && [ -r "$1" ]' sh "$1" && return 0
+        print_error "The account $SERVICE_USER can't read $1. It is behind a link: remove that, then make the certificate again"
+        return 1
+    fi
+    tmp=$(mktemp) || return 1
+    # What fills the limit is no certificate
+    { read_for_service "$1" > "$tmp" && [ -s "$tmp" ] && [ "$(stat -c %s "$tmp")" -lt 1048576 ] && put_service_file "$2" 640 < "$tmp"; } || rc=1
+    rm -f "$tmp"
+    return "$rc"
 }
 
 # The server reads PORT as its signal port when SIGNAL_PORT is missing, and
@@ -1847,7 +1978,6 @@ deploy_ssl_material_to_rustdesk_dir() {
     local key_src="$2"
     local le_live_dir="${3:-}"
     local ssl_dir="$RUSTDESK_PATH/ssl"
-    local svc_user="neodesk"
     local env_file="${CONSOLE_PATH}/.env"
 
     if [ ! -f "$cert_src" ] || [ ! -f "$key_src" ]; then
@@ -1855,7 +1985,8 @@ deploy_ssl_material_to_rustdesk_dir() {
         return 1
     fi
 
-    mkdir -p "$ssl_dir"
+    # What stands in its place says the copy below
+    run_as_service_user mkdir -p "$ssl_dir" 2>/dev/null || true
     if ! _safe_cp_tls_file "$cert_src" "$ssl_dir/neodesk.crt"; then
         print_error "Failed to deploy certificate to $ssl_dir/neodesk.crt"
         return 1
@@ -1865,76 +1996,60 @@ deploy_ssl_material_to_rustdesk_dir() {
         return 1
     fi
 
-    if id "$svc_user" &>/dev/null; then
-        chown root:"$svc_user" "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" 2>/dev/null || true
-    fi
-    chmod 640 "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" 2>/dev/null || true
+    run_as_service_user chmod 640 "$ssl_dir/neodesk.crt" "$ssl_dir/neodesk.key" 2>/dev/null || true
 
     if [ -n "$le_live_dir" ]; then
         _upsert_env_line "$env_file" LE_CERT_LIVE_DIR "$le_live_dir"
         _upsert_env_line "$env_file" LE_CERT_DOMAIN "$(basename "$le_live_dir")"
-        install_le_certbot_renew_hook
+        install_le_certbot_renew_hook "$le_live_dir"
     fi
 
     return 0
 }
 
-# certbot deploy hook: re-copy renewed LE certs then restart NeoDesk services.
+# install_le_certbot_renew_hook FOLDER: certbot's deploy hook and root's note
+# with FOLDER, the certificate folder it copies from (empty: none).
 install_le_certbot_renew_hook() {
-    local hook_dir="/etc/letsencrypt/renewal-hooks/deploy"
-    local hook="$hook_dir/neodesk-reload.sh"
-    local conf="$hook_dir/neodesk-reload.conf"
-    mkdir -p "$hook_dir"
+    mkdir -p "$(dirname "$LE_HOOK")"
+    printf 'RUSTDESK_PATH=%q\nCONSOLE_PATH=%q\nLE_CERT_LIVE_DIR=%q\n' "$RUSTDESK_PATH" "$CONSOLE_PATH" "$1" > "$LE_NOTE"
+    chmod 640 "$LE_NOTE"
 
-    cat > "$conf" <<EOF
-RUSTDESK_PATH=${RUSTDESK_PATH}
-CONSOLE_PATH=${CONSOLE_PATH}
-EOF
-    chmod 640 "$conf"
-
-    cat > "$hook" <<'HOOK'
+    cat > "$LE_HOOK" <<'HOOK'
 #!/bin/bash
+# Copies a renewed certificate into the server's folder and restarts NeoDesk
 set -euo pipefail
-CONF="/etc/letsencrypt/renewal-hooks/deploy/neodesk-reload.conf"
-[ -f "$CONF" ] && . "$CONF"
-RUSTDESK_PATH="${RUSTDESK_PATH:-/opt/neodesk}"
-CONSOLE_PATH="${CONSOLE_PATH:-/opt/neodesk}"
-ENV_FILE="$CONSOLE_PATH/.env"
-SSL_DIR="$RUSTDESK_PATH/ssl"
+NOTE="${0%.sh}.conf"
+LE_CERT_LIVE_DIR=""
+[ -f "$NOTE" ] && . "$NOTE"
+SSL_DIR="${RUSTDESK_PATH:-/opt/neodesk}/ssl"
 SVC_USER="neodesk"
 
-le_live_dir=""
-if [ -f "$ENV_FILE" ]; then
-    le_live_dir=$(grep -m1 '^LE_CERT_LIVE_DIR=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
-fi
-if [ -z "$le_live_dir" ] || [ ! -d "$le_live_dir" ]; then
-    echo "neodesk-reload: LE_CERT_LIVE_DIR missing or invalid — skipping cert copy" >&2
-    systemctl restart neodesk-server 2>/dev/null || true
+as_service_user() {
+    if command -v runuser >/dev/null; then
+        setsid runuser -u "$SVC_USER" -- "$@"
+    else
+        setsid setpriv --reuid="$SVC_USER" --regid="$SVC_USER" --init-groups -- "$@"
+    fi
+}
+
+if [ -z "$LE_CERT_LIVE_DIR" ] || [ ! -d "$LE_CERT_LIVE_DIR" ]; then
+    named=$(as_service_user sed -n 's/^LE_CERT_LIVE_DIR=//p' "${CONSOLE_PATH:-/opt/NeoDeskConsole}/.env" 2>/dev/null | head -n 1 | tr -dc '[:print:]') || true
+    echo "neodesk-reload: no certificate copied for NeoDesk: ${LE_CERT_LIVE_DIR:-${named:-its folder}} is not there or not noted in $NOTE. Put LE_CERT_LIVE_DIR=FOLDER there, or choose the certificate again: sudo neodesk-setup, Configure SSL certificates" >&2
     exit 0
 fi
+# certbot runs this for each certificate of the machine and names its folder
+case "$LE_CERT_LIVE_DIR" in
+    /etc/letsencrypt/*) [ -z "${RENEWED_LINEAGE:-}" ] || [ "${RENEWED_LINEAGE%/}" = "${LE_CERT_LIVE_DIR%/}" ] || exit 0 ;;
+esac
 
-mkdir -p "$SSL_DIR"
+# The files belong to the service account, which writes them itself
 for pair in "fullchain.pem:neodesk.crt" "privkey.pem:neodesk.key"; do
-    src_name="${pair%%:*}"
-    dest_name="${pair##*:}"
-    src="$le_live_dir/$src_name"
-    dest="$SSL_DIR/$dest_name"
-    src_real=$(readlink -f "$src" 2>/dev/null || echo "$src")
-    if [ -e "$dest" ]; then
-        dest_real=$(readlink -f "$dest" 2>/dev/null || echo "$dest")
-        [ "$src_real" = "$dest_real" ] && rm -f "$dest"
-    fi
-    tmp="${dest}.neodesk.$$.tmp"
-    cp -L "$src" "$tmp"
-    mv -f "$tmp" "$dest"
+    as_service_user sh -c 'umask 077; mkdir -p "${1%/*}" && tmp=$(mktemp "$1.XXXXXX") \
+        && cat > "$tmp" && chmod 640 "$tmp" && mv -fT "$tmp" "$1"' sh "$SSL_DIR/${pair##*:}" < "$LE_CERT_LIVE_DIR/${pair%%:*}"
 done
-if id "$SVC_USER" &>/dev/null; then
-    chown root:"$SVC_USER" "$SSL_DIR/neodesk.crt" "$SSL_DIR/neodesk.key"
-fi
-chmod 640 "$SSL_DIR/neodesk.crt" "$SSL_DIR/neodesk.key"
 systemctl restart neodesk-server 2>/dev/null || true
 HOOK
-    chmod +x "$hook"
+    chmod +x "$LE_HOOK"
 }
 
 # Repair installs that symlinked LE certs into ssl/ (console user cannot read privkey).
@@ -1957,8 +2072,8 @@ maybe_repair_le_ssl_symlinks() {
         fi
     done
 
-    ssl_key_env=$(grep -m1 '^SSL_KEY_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
-    ssl_cert_env=$(grep -m1 '^SSL_CERT_PATH=' "$env_file" 2>/dev/null | cut -d= -f2- || true)
+    ssl_key_env=$(env_file_value "$env_file" SSL_KEY_PATH)
+    ssl_cert_env=$(env_file_value "$env_file" SSL_CERT_PATH)
     if [[ "$ssl_key_env" == *"/etc/letsencrypt/"* ]] || [[ "$ssl_cert_env" == *"/etc/letsencrypt/"* ]]; then
         needs_redeploy="yes"
     fi
@@ -1972,10 +2087,10 @@ maybe_repair_le_ssl_symlinks() {
     fi
 
     local le_live_dir
-    le_live_dir=$(resolve_le_cert_live_dir "$env_file" "$crt")
+    le_live_dir=$(resolve_le_cert_live_dir)
 
     if [ -z "$le_live_dir" ] || [ ! -f "$le_live_dir/fullchain.pem" ] || [ ! -f "$le_live_dir/privkey.pem" ]; then
-        print_warning "LE certificate symlinks detected but live dir not found — manual repair may be needed"
+        print_warning "The certificate can't be read by the server, and no folder to take it from is noted: choose it again under Configure SSL certificates"
         return 1
     fi
 
@@ -2060,7 +2175,7 @@ _sync_deployed_ssl_paths_to_env() {
 }
 
 # When HTTPS is enabled, ensure the console user can read the TLS private key.
-# Re-copies from LE_CERT_LIVE_DIR when symlinks, unreadable keys, or /etc/letsencrypt paths remain.
+# Re-copies from the noted certificate folder when symlinks, unreadable keys, or /etc/letsencrypt paths remain.
 ensure_console_tls_material_readable() {
     local https_enabled console_user="neodesk"
     local env_file="${CONSOLE_PATH}/.env"
@@ -2087,10 +2202,7 @@ ensure_console_tls_material_readable() {
     fi
 
     local le_live_dir
-    le_live_dir=$(resolve_le_cert_live_dir "$env_file" "$ssl_key_path")
-    if [ -z "$le_live_dir" ] && [ -n "$ssl_cert_path" ]; then
-        le_live_dir=$(resolve_le_cert_live_dir "$env_file" "$ssl_cert_path")
-    fi
+    le_live_dir=$(resolve_le_cert_live_dir)
 
     if [ -n "$le_live_dir" ] && [ -f "$le_live_dir/fullchain.pem" ] && [ -f "$le_live_dir/privkey.pem" ]; then
         print_info "Re-deploying Let's Encrypt certificate for console user"
@@ -2395,8 +2507,9 @@ generate_reverse_proxy_config() {
     fi
     [ -z "$server_id" ] && server_id="$panel_host"
 
-    local out_dir="$RUSTDESK_PATH/reverse-proxy"
-    mkdir -p "$out_dir"
+    # Written in a folder of root's own, then handed to the server's folder
+    local out_dir snippet
+    out_dir=$(mktemp -d) || return 1
 
     local ws_origins="https://${panel_host}"
     [ "$panel_host" != "$server_id" ] && ws_origins="${ws_origins},https://${server_id}"
@@ -2595,7 +2708,12 @@ curl -i -N --max-time 8 \
   "https://${PANEL_HOST}/ws/nd-signal" 2>/dev/null | head -8 || true
 VERIFYEOF
     chmod +x "$out_dir/verify.sh"
-    # Inject hostname into verify script usage (already passed as arg)
+    run_as_service_user mkdir -p "$RUSTDESK_PATH/reverse-proxy"
+    for snippet in "$out_dir"/*; do
+        put_service_file "$RUSTDESK_PATH/reverse-proxy/${snippet##*/}" "$(stat -c %a "$snippet")" < "$snippet" || return 1
+    done
+    rm -rf -- "${out_dir:?}"
+    out_dir="$RUSTDESK_PATH/reverse-proxy"
 
     echo ""
     print_info "Reverse-proxy files written to: $out_dir"
@@ -2973,19 +3091,19 @@ merge_console_env() {
     # A file that names none gets it; an older binary reads DB_URL instead
     # (its template still writes DB_TYPE), which the old units passed as -db
     if ! binary_reads_database_url "$bin"; then
-        grep -q '^DB_URL=' "$env_file" || printf 'DB_URL=%s\n' "$database_url" >> "$env_file"
+        grep -q '^DB_URL=' "$env_file" || printf 'DB_URL=%s\n' "$database_url" | settings_run "$env_file" 'cat >> "$1"'
     elif [ -z "$(env_database_url "$env_file")" ]; then
         use_database_in_env "$db_type" "$database_url"
     fi
     # The server makes the first admin before the console starts, and the
     # console keeps an admin it did not make: both take the same password
     if [ "$fresh_install" = "true" ] && [ "$NO_SETUP" != true ] && ! grep -q '^INIT_ADMIN_PASS=' "$env_file"; then
-        printf 'INIT_ADMIN_PASS=%s\n' "$admin_password" >> "$env_file"
+        printf 'INIT_ADMIN_PASS=%s\n' "$admin_password" | settings_run "$env_file" 'cat >> "$1"'
     fi
     # A new install starts in Managed: new clients wait for approval. This
     # is only the first default; a mode saved in the console wins.
     if [ "$fresh_install" = "true" ] && ! grep -q '^ENROLLMENT_MODE=' "$env_file"; then
-        printf 'ENROLLMENT_MODE=managed\n' >> "$env_file"
+        _upsert_env_line "$env_file" ENROLLMENT_MODE managed
     fi
     # The update channel the installer was given, over the template's main
     save_given_update_channel
@@ -2996,13 +3114,7 @@ merge_console_env() {
     fi
     # A fresh file has no older version to keep
     [ "$fresh_install" = "true" ] && rm -f "$env_file.pre-go"
-
-    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-        chown root:"$SERVICE_USER" "$env_file" 2>/dev/null || true
-        chmod 640 "$env_file" 2>/dev/null || true
-    else
-        chmod 600 "$env_file" 2>/dev/null || true
-    fi
+    close_settings
     if [ "$fresh_install" = "true" ]; then
         print_info "Created .env configuration file (fresh install)"
     else
@@ -4282,12 +4394,14 @@ use_database_in_env() {
         _remove_env_line "$env_file" "$key"
     done
     [ "$current" = true ] && _remove_env_line "$env_file" DB_PATH
-    [ -z "$(tail -c1 "$env_file")" ] || echo >> "$env_file"
-    if [ "$current" = true ]; then
-        printf 'DATABASE_URL=%s\n' "$2" >> "$env_file"
-    else
-        printf 'DB_TYPE=%s\nDATABASE_URL=%s\nDB_URL=%s\n' "$1" "$url" "$2" >> "$env_file"
-    fi
+    {
+        [ -z "$(tail -c1 "$env_file")" ] || echo
+        if [ "$current" = true ]; then
+            printf 'DATABASE_URL=%s\n' "$2"
+        else
+            printf 'DB_TYPE=%s\nDATABASE_URL=%s\nDB_URL=%s\n' "$1" "$url" "$2"
+        fi
+    } | settings_run "$env_file" 'cat >> "$1"'
 }
 
 # keep_sqlite_install PATH: the install stays on its SQLite file after the
@@ -4980,11 +5094,14 @@ install_staged_binary() {
     local suffix="${1:-.prev}" bin
     bin=$(server_binary_path)
     mkdir -p "$RUSTDESK_PATH"
-    if [ -f "$bin" ]; then
-        cp -p --remove-destination "$bin" "$bin$suffix"
+    if [ "$RUSTDESK_PATH" != "$NODE_INSTALL_DIR" ]; then
+        ensure_service_user || return 1
+        set_server_folder_permissions
     fi
-    if ! install -m 0755 "$STAGED_SERVER_BINARY" "$bin.new.$$" || ! mv -f "$bin.new.$$" "$bin"; then
-        rm -f "$bin.new.$$"
+    if [ -f "$bin" ]; then
+        as_binary_owner cp -pT --remove-destination "$bin" "$bin$suffix"
+    fi
+    if ! put_service_file "$bin" 755 as_binary_owner < "$STAGED_SERVER_BINARY"; then
         print_error "Could not install $bin"
         return 1
     fi
@@ -5013,11 +5130,38 @@ ensure_service_user() {
     chown "$SERVICE_USER:$SERVICE_USER" /var/lib/neodesk 2>/dev/null || true
 }
 
+# prepare_service_account: the service account is there, this machine runs
+# programs as it, and the install's folders are its own. Where that can't
+# be it says why and returns 1, before anything has changed.
+prepare_service_account() {
+    local dir="$RUSTDESK_PATH" status=0
+    while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir=$(dirname "$dir"); done
+    if findmnt -no OPTIONS -T "$dir" 2>/dev/null | grep -qw noexec; then
+        print_error "$dir is mounted with noexec, so neodesk-server can't run there. Nothing was changed."
+        return 1
+    fi
+    if ! command -v setsid &>/dev/null || ! { command -v runuser || command -v setpriv; } &>/dev/null || ! ensure_service_user; then
+        print_error "This machine can't run programs as the account $SERVICE_USER. Nothing was changed."
+        print_info "That takes setsid and runuser or setpriv: install the package util-linux, then run this again"
+        return 1
+    fi
+    run_as_service_user sh -c 'exit 7' || status=$?
+    if [ "$status" != 7 ]; then
+        print_error "A program run as the account $SERVICE_USER does not give its exit status back (7 came as $status). Nothing was changed."
+        print_info "Try it: sudo runuser -u $SERVICE_USER -- sh -c 'exit 7'; echo \$?"
+        return 1
+    fi
+    [ ! -d "$CONSOLE_PATH" ] || own_by_service_user "$CONSOLE_PATH"
+    [ ! -d "$RUSTDESK_PATH" ] || set_server_folder_permissions
+}
+
 # own_by_service_user PATH...: hands files and folders below PATH to the
-# service account, touching only those another account owns.
+# service account, touching only those another account owns, and not the
+# admin's sign-in, which is root's. find changes each in its own folder
+# (-execdir, which takes no relative folder in PATH).
 own_by_service_user() {
-    find "$@" \( ! -user "$SERVICE_USER" -o ! -group "$SERVICE_USER" \) \
-        -exec chown -h "$SERVICE_USER:$SERVICE_USER" {} + 2>/dev/null || true
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin find "$@" \( ! -user "$SERVICE_USER" -o ! -group "$SERVICE_USER" \) \
+        ! -name .admin_credentials -execdir chown -h "$SERVICE_USER:$SERVICE_USER" {} + 2>/dev/null || true
 }
 
 # The server folder belongs to root with the service's group, which may
@@ -5035,31 +5179,33 @@ set_server_folder_permissions() {
         mode=3770
         keep=(! -name "$(basename "$bin")" ! -name "$(basename "$bin").prev")
     fi
-    mkdir -p "$RUSTDESK_PATH/ssl"
+    mkdir -p "$RUSTDESK_PATH"
     chown root:"$SERVICE_USER" "$RUSTDESK_PATH" 2>/dev/null || true
     chmod "$mode" "$RUSTDESK_PATH" 2>/dev/null || true
+    run_as_service_user mkdir -p "$RUSTDESK_PATH/ssl"
     if [ "$mode" = 3770 ]; then
         for f in "$bin" "$bin.prev"; do
             [ -f "$f" ] && [ ! -L "$f" ] || continue
-            chown root:root "$f" 2>/dev/null || true
-            chmod 755 "$f" 2>/dev/null || true
+            chown -h root:root "$f" 2>/dev/null || true
+            # In the sticky folder root's entry stays what it is from here on
+            [ -L "$f" ] || chmod 755 "$f" 2>/dev/null || true
         done
     fi
-    mapfile -t entries < <(find "$RUSTDESK_PATH" -mindepth 1 -maxdepth 1 ! -name '.admin_credentials' \
-        ! -name '*.pre-go' ! -name 'source' "${keep[@]}")
+    # mapfile -d needs bash 4.4
+    while IFS= read -r -d '' f; do entries+=("$f"); done < <(find "$RUSTDESK_PATH" -mindepth 1 -maxdepth 1 \
+        ! -name '.admin_credentials' ! -name '*.pre-go' ! -name 'source' "${keep[@]}" -print0)
     [ "${#entries[@]}" -gt 0 ] && own_by_service_user "${entries[@]}"
-    chmod 750 "$RUSTDESK_PATH/ssl" 2>/dev/null || true
-    for f in .api_key id_ed25519 ssl/neodesk.key; do
-        [ -f "$RUSTDESK_PATH/$f" ] && chmod 600 "$RUSTDESK_PATH/$f"
-    done
-    return 0
+    run_as_service_user sh -c 'cd "$1" && chmod 750 ssl
+        for f in .api_key id_ed25519 ssl/neodesk.key; do [ ! -f "$f" ] || chmod 600 "$f"; done' sh "$RUSTDESK_PATH" 2>/dev/null || true
 }
 
 # setup_console_home: the console's folder with its .env and data folder.
 setup_console_home() {
     print_step "Setting up the web console's folder $CONSOLE_PATH..."
     ensure_service_user || return 1
-    mkdir -p "$CONSOLE_PATH/data"
+    mkdir -p "$CONSOLE_PATH"
+    own_by_service_user "$CONSOLE_PATH"
+    run_as_service_user mkdir -p "$CONSOLE_PATH/data"
 
     local is_fresh=false
     if [ ! -f "$CONSOLE_PATH/.env" ]; then
@@ -5074,7 +5220,7 @@ setup_console_home() {
         else
             print_info "Using custom admin password from ADMIN_PASSWORD env var"
         fi
-        [ "$NO_SETUP" = true ] || touch "$CONSOLE_PATH/data/.force_password_update"
+        [ "$NO_SETUP" = true ] || run_as_service_user touch "$CONSOLE_PATH/data/.force_password_update"
     else
         print_info "Keeping the existing .env and accounts"
         ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
@@ -5097,9 +5243,8 @@ setup_console_home() {
         _upsert_env_line "$app_env" DEFAULT_ADMIN_PASSWORD ""
         _upsert_env_line "$app_env" SESSION_SECRET ""
         _upsert_env_line "$app_env" REMOTE_TARGET_VAULT_KEY ""
-        chown root:"$SERVICE_USER" "$app_env" 2>/dev/null || true
-        chmod 640 "$app_env" 2>/dev/null || true
-        ln -sf "$app_env" "$CONSOLE_PATH/.env"
+        close_settings
+        run_as_service_user ln -sfT "$app_env" "$CONSOLE_PATH/.env"
     fi
     if [ "$MINIMAL_MODE" = true ]; then
         _upsert_env_line "$CONSOLE_PATH/.env" CONSOLE_PORT 0
@@ -5107,34 +5252,19 @@ setup_console_home() {
     fi
 
     if [ -d "$REPO_DIR/remote-gateway" ]; then
-        mkdir -p "$CONSOLE_PATH/remote-gateway"
-        cp -a "$REPO_DIR/remote-gateway/." "$CONSOLE_PATH/remote-gateway/"
+        run_as_service_user mkdir -p "$CONSOLE_PATH/remote-gateway"
+        tar -C "$REPO_DIR/remote-gateway" -cf - . | run_as_service_user tar -C "$CONSOLE_PATH/remote-gateway" -xf -
     fi
     if [ -f "$REPO_DIR/VERSION" ]; then
-        cp -a "$REPO_DIR/VERSION" "$CONSOLE_PATH/VERSION" 2>/dev/null || true
-    fi
-
-    if [ "$STORE_ADMIN_CREDENTIALS" = "true" ] && [ "$is_fresh" = true ] && [ -n "$ADMIN_PASSWORD" ]; then
-        (umask 077 && cat > "$CONSOLE_PATH/data/.admin_credentials") << CREDEOF
-Admin Username: admin
-Admin Password: $ADMIN_PASSWORD
-Generated by: NeoDesk installer
-Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-CREDEOF
+        put_service_file "$CONSOLE_PATH/VERSION" 644 < "$REPO_DIR/VERSION" || true
     fi
 
     own_by_service_user "$CONSOLE_PATH"
     chmod 750 "$CONSOLE_PATH"
-    chmod 700 "$CONSOLE_PATH/data"
-    if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-        chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
-        chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
-    else
-        chmod 600 "$CONSOLE_PATH/.env"
-    fi
-    if [ -f "$CONSOLE_PATH/data/.admin_credentials" ]; then
-        chown root:root "$CONSOLE_PATH/data/.admin_credentials"
-        chmod 600 "$CONSOLE_PATH/data/.admin_credentials"
+    run_as_service_user chmod 700 "$CONSOLE_PATH/data"
+    close_settings
+    if [ "$STORE_ADMIN_CREDENTIALS" = "true" ] && [ "$is_fresh" = true ] && [ -n "$ADMIN_PASSWORD" ]; then
+        save_admin_credentials "$CONSOLE_PATH/data/.admin_credentials" "$ADMIN_PASSWORD" "NeoDesk installer"
     fi
     CONSOLE_TYPE="go"
     print_success "Web console folder ready"
@@ -5174,7 +5304,7 @@ generate_ssl_certificates() {
         return 0
     fi
     
-    mkdir -p "$ssl_dir"
+    run_as_service_user mkdir -p "$ssl_dir"
     
     # Detect server IPs for SAN (Subject Alternative Name)
     local server_ip
@@ -5237,7 +5367,7 @@ generate_ssl_certificates() {
             return 1
         fi
         # Generate certificate with SAN extension (valid for 10 years for self-signed)
-        openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+        run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
             -keyout "$ssl_dir/neodesk.key" \
             -out "$ssl_dir/neodesk.crt" \
             -subj "/CN=$cn/O=NeoDesk/C=PL" \
@@ -5245,7 +5375,7 @@ generate_ssl_certificates() {
             >/dev/null 2>&1 || {
             print_warning "Certificate generation failed (openssl too old for -addext?)"
             # Fallback without SAN for older openssl
-            openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk/C=PL" \
@@ -5266,11 +5396,9 @@ generate_ssl_certificates() {
         # HTTPS for the web console (5443, a redirect on its HTTP port) and
         # the client API port
         local env_file="$CONSOLE_PATH/.env"
-        [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
         if [ -f "$env_file" ]; then
-            sed -i "s|^HTTPS_ENABLED=.*|HTTPS_ENABLED=true|" "$env_file"
-            sed -i "s|^SSL_CERT_PATH=.*|SSL_CERT_PATH=$ssl_dir/neodesk.crt|" "$env_file"
-            sed -i "s|^SSL_KEY_PATH=.*|SSL_KEY_PATH=$ssl_dir/neodesk.key|" "$env_file"
+            _upsert_env_line "$env_file" HTTPS_ENABLED true
+            _sync_deployed_ssl_paths_to_env
             # RustDesk clients refuse a self-signed certificate: the client
             # API port stays on HTTP until a trusted certificate is set up
             _upsert_env_line "$env_file" RUSTDESK_API_TLS false
@@ -5279,13 +5407,8 @@ generate_ssl_certificates() {
             # Enterprise TLS compatibility: Go API must remain HTTP because
             # RustDesk desktop clients use plain HTTP on signal_port-2.
             if [ "${ENTERPRISE_TLS:-false}" = "true" ]; then
-                if grep -q '^ALLOW_SELF_SIGNED_CERTS=' "$env_file" 2>/dev/null; then
-                    sed -i "s|^ALLOW_SELF_SIGNED_CERTS=.*|ALLOW_SELF_SIGNED_CERTS=true|" "$env_file"
-                else
-                    echo "ALLOW_SELF_SIGNED_CERTS=true" >> "$env_file"
-                fi
-                sed -i "s|^HBBS_API_URL=https://localhost|HBBS_API_URL=http://localhost|" "$env_file"
-                sed -i "s|^NEODESK_API_URL=https://localhost|NEODESK_API_URL=http://localhost|" "$env_file"
+                _upsert_env_line "$env_file" ALLOW_SELF_SIGNED_CERTS true
+                settings_run "$env_file" 'sed -i --follow-symlinks -E "s,^(HBBS|NEODESK)_API_URL=https://localhost,\1_API_URL=http://localhost," "$1"'
                 print_info "Enterprise TLS: Go API stays HTTP for RustDesk client compatibility"
             fi
         fi
@@ -5306,7 +5429,7 @@ generate_ssl_certificates() {
 # env_file_value FILE KEY: the value the first line setting KEY has, trimmed.
 env_file_value() {
     [ -f "$1" ] || return 0
-    { grep -m1 "^$2=" "$1" 2>/dev/null || true; } | cut -d= -f2- | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+    { read_settings "$1" | grep -m1 "^$2=" || true; } | cut -d= -f2- | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
 }
 
 # url_encode TEXT: TEXT with every byte other than letters, digits and
@@ -5871,8 +5994,7 @@ setup_services() {
     fi
 
     if [ ! -s "$RUSTDESK_PATH/.api_key" ]; then
-        (umask 077 && openssl rand -hex 32 > "$RUSTDESK_PATH/.api_key")
-        chmod 600 "$RUSTDESK_PATH/.api_key"
+        openssl rand -hex 32 | put_service_file "$RUSTDESK_PATH/.api_key" 600
     fi
 
     write_server_unit "-mode all${relay_arg} -key-file $RUSTDESK_PATH/id_ed25519 -api-port ${GO_API_PORT:-21114} -signal-rate-limit-per-ip $signal_rate_limit$tls_arg" \
@@ -6119,6 +6241,7 @@ update_go_install() {
     unit_before=$(file_sum "$SERVER_UNIT")
     merge_console_env false || print_warning ".env merge reported a problem"
     maybe_update_services
+    check_le_folder
     set_server_folder_permissions
     if [ "$before" = "$after" ] && [ "$env_before" = "$(file_sum "$CONSOLE_PATH/.env")" ] \
         && [ "$unit_before" = "$(file_sum "$SERVER_UNIT")" ] && systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
@@ -6136,7 +6259,7 @@ update_go_install() {
         if [ "$before" != "$after" ] && [ -f "$bin.prev" ]; then
             print_error "The new binary did not come up; putting the previous one back"
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
-            cp -a --remove-destination "$bin.prev" "$bin"
+            as_binary_owner cp -aT --remove-destination "$bin.prev" "$bin"
             # systemd stops restarting a unit that failed too often in a
             # row (StartLimitBurst), as the new binary may have
             systemctl reset-failed "$SERVER_SERVICE" 2>/dev/null || true
@@ -6190,14 +6313,7 @@ create_admin_user() {
         echo ""
 
         if [ "$STORE_ADMIN_CREDENTIALS" = "true" ]; then
-            (umask 077 && cat > "$RUSTDESK_PATH/.admin_credentials") << CREDEOF
-Admin Username: admin
-Admin Password: $admin_password
-Generated by: NeoDesk installer
-Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-CREDEOF
-            chown root:root "$RUSTDESK_PATH/.admin_credentials" 2>/dev/null || true
-            chmod 600 "$RUSTDESK_PATH/.admin_credentials"
+            save_admin_credentials "$RUSTDESK_PATH/.admin_credentials" "$admin_password" "NeoDesk installer"
             print_info "Credentials saved in: $RUSTDESK_PATH/.admin_credentials (root-only, 0600)"
         fi
     else
@@ -6219,7 +6335,7 @@ print_install_summary() {
     cmd=$(basename "$MANAGER_COMMAND")
     host=$(env_file_value "$env_file" PANEL_PUBLIC_HOST)
     [ -n "$host" ] || host=$(get_public_ip)
-    key=$(cat "$RUSTDESK_PATH/id_ed25519.pub" 2>/dev/null || true)
+    key=$(run_as_service_user cat "$RUSTDESK_PATH/id_ed25519.pub" 2>/dev/null || true)
     http_port=$(resolve_panel_http_port)
     https_port=$(resolve_panel_https_port)
     if [ "$MINIMAL_MODE" = true ] || [ "$http_port" = 0 ]; then
@@ -6280,10 +6396,9 @@ print_install_summary() {
 forget_first_admin_password() {
     local f
     for f in "$CONSOLE_PATH/.env" "$CONSOLE_PATH"/.env.pre-go*; do
-        [ -L "$f" ] && f="$(readlink -f "$f")"
         [ -f "$f" ] || continue
         if grep -q '^DEFAULT_ADMIN_PASSWORD=.' "$f" || grep -q '^INIT_ADMIN_PASS=' "$f"; then
-            sed -i -e 's/^DEFAULT_ADMIN_PASSWORD=.*/DEFAULT_ADMIN_PASSWORD=/' -e '/^INIT_ADMIN_PASS=/d' "$f"
+            settings_run "$f" 'sed -i --follow-symlinks -e "s/^DEFAULT_ADMIN_PASSWORD=.*/DEFAULT_ADMIN_PASSWORD=/" -e "/^INIT_ADMIN_PASS=/d" "$1"'
         fi
     done
     return 0
@@ -6337,6 +6452,7 @@ do_install() {
         [ "$AUTO_MODE" = true ] || press_enter
         return 1
     fi
+    prepare_service_account || return 1
     # Before the install writes .env anew
     INSTALL_DATABASE_BEFORE=$(install_database)
 
@@ -6459,7 +6575,7 @@ read_update_github_branch_from_env() {
     [ -n "${UPDATE_GITHUB_BRANCH_GIVEN:-}" ] && return 0
     if [ -n "$CONSOLE_PATH" ] && [ -f "$env_file" ]; then
         local val
-        val=$(grep -E '^UPDATE_GITHUB_BRANCH=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r"')
+        val=$(read_settings "$env_file" | grep -E '^UPDATE_GITHUB_BRANCH=' | tail -1 | cut -d= -f2- | tr -d '\r"')
         if [ -n "$val" ]; then
             UPDATE_GITHUB_BRANCH="$val"
             export UPDATE_GITHUB_BRANCH
@@ -6469,20 +6585,11 @@ read_update_github_branch_from_env() {
 
 write_update_github_branch_to_env() {
     local branch="$1"
-    local env_file="${CONSOLE_PATH:-}/.env"
-    [ -L "$env_file" ] && env_file="$(readlink -f "$env_file")"
     if [ -z "$CONSOLE_PATH" ]; then
         print_error "Console path unknown — cannot save update channel"
         return 1
     fi
-    if [ ! -f "$env_file" ]; then
-        touch "$env_file"
-    fi
-    if grep -qE '^UPDATE_GITHUB_BRANCH=' "$env_file" 2>/dev/null; then
-        sed -i "s/^UPDATE_GITHUB_BRANCH=.*/UPDATE_GITHUB_BRANCH=${branch}/" "$env_file"
-    else
-        printf '\nUPDATE_GITHUB_BRANCH=%s\n' "$branch" >> "$env_file"
-    fi
+    _upsert_env_line "$CONSOLE_PATH/.env" UPDATE_GITHUB_BRANCH "$branch"
     UPDATE_GITHUB_BRANCH="$branch"
     UPDATE_GITHUB_BRANCH_GIVEN="${UPDATE_GITHUB_BRANCH_GIVEN:+$branch}"
     export UPDATE_GITHUB_BRANCH
@@ -6725,6 +6832,8 @@ do_update() {
         fi
     fi
 
+    prepare_service_account || return 1
+
     # CRITICAL: Preserve database configuration before the .env is merged
     # This prevents PostgreSQL → SQLite switch during updates
     preserve_database_config
@@ -6769,6 +6878,8 @@ do_repair() {
     echo ""
     
     detect_installation
+    prepare_service_account || { press_enter; return 1; }
+    check_le_folder
     check_management_capabilities || print_warning "Repair will report permission blockers before changing protected files"
     
     # CRITICAL: Preserve database configuration before any repair operation
@@ -6898,13 +7009,8 @@ repair_permissions() {
     ensure_service_user || return 1
     if [ -d "$CONSOLE_PATH" ]; then
         own_by_service_user "$CONSOLE_PATH"
-        chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
-        if [ "$APPLIANCE_MODE" = true ] || [ -f /etc/neodesk/appliance ]; then
-            chown root:"$SERVICE_USER" /etc/neodesk/neodesk.env 2>/dev/null || true
-            chmod 640 /etc/neodesk/neodesk.env 2>/dev/null || true
-        else
-            chmod 600 "$CONSOLE_PATH/.env" 2>/dev/null || true
-        fi
+        run_as_service_user chmod 700 "$CONSOLE_PATH/data" 2>/dev/null || true
+        close_settings
     fi
     set_server_folder_permissions
     repair_https_stuck_state yes
@@ -7186,6 +7292,7 @@ do_backup() {
     echo -e "${WHITE}${BOLD}══════════ BACKUP ══════════${NC}"
     echo ""
     
+    prepare_service_account || { press_enter; return 1; }
     if do_backup_silent; then
         print_success "Backup completed!"
     else
@@ -7425,13 +7532,7 @@ do_reset_password() {
 
         # Persist credentials only when explicitly requested.
         if [ "$STORE_ADMIN_CREDENTIALS" = "true" ]; then
-            (umask 077 && cat > "$RUSTDESK_PATH/.admin_credentials") << CREDEOF
-Admin Username: admin
-Admin Password: $new_password
-Generated by: NeoDesk password reset
-Timestamp: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-CREDEOF
-            chmod 600 "$RUSTDESK_PATH/.admin_credentials"
+            save_admin_credentials "$RUSTDESK_PATH/.admin_credentials" "$new_password" "NeoDesk password reset"
         fi
     else
         print_error "Failed to reset password!"
@@ -7573,7 +7674,7 @@ do_rebuild_go_server() {
     local ts
     ts=$(date +%Y%m%d_%H%M%S)
     if [ -f "$installed_binary" ]; then
-        cp "$installed_binary" "${installed_binary}.backup.${ts}"
+        as_binary_owner cp -T --remove-destination "$installed_binary" "${installed_binary}.backup.${ts}"
         print_info "Backup: ${installed_binary}.backup.${ts}"
     else
         print_info "No existing binary to backup"
@@ -7585,9 +7686,7 @@ do_rebuild_go_server() {
 
     # Step 4: Replace binary
     print_step "[4/5] Deploying new binary..."
-    mkdir -p "$RUSTDESK_PATH"
-    cp "$new_binary" "$installed_binary"
-    chmod +x "$installed_binary"
+    put_service_file "$installed_binary" 755 as_binary_owner < "$new_binary"
     local size
     size=$(du -h "$installed_binary" | cut -f1)
     print_success "Deployed: $installed_binary ($size)"
@@ -7607,8 +7706,7 @@ do_rebuild_go_server() {
         echo ""
         echo -e "${YELLOW}Rolling back to previous binary...${NC}"
         if [ -f "${installed_binary}.backup.${ts}" ]; then
-            cp "${installed_binary}.backup.${ts}" "$installed_binary"
-            chmod +x "$installed_binary"
+            as_binary_owner cp -pT --remove-destination "${installed_binary}.backup.${ts}" "$installed_binary"
             systemctl start neodesk-server 2>/dev/null || true
             sleep 2
             if systemctl is-active --quiet neodesk-server 2>/dev/null; then
@@ -8100,7 +8198,7 @@ do_diagnostics() {
         local console_api_url=""
         # Check what URL the console is configured to use
         if [ -f "$CONSOLE_PATH/.env" ]; then
-            console_api_url=$(grep -m1 '^NEODESK_API_URL=' "$CONSOLE_PATH/.env" 2>/dev/null | cut -d= -f2-)
+            console_api_url=$(env_file_value "$CONSOLE_PATH/.env" NEODESK_API_URL)
         fi
         
         if [ -n "$console_api_url" ] && echo "$console_api_url" | grep -q '^http://'; then
@@ -8289,6 +8387,7 @@ do_configure_ssl() {
         press_enter
         return
     fi
+    prepare_service_account || { press_enter; return; }
 
     local ssl_dir="$RUSTDESK_PATH/ssl"
     local env_file="$CONSOLE_PATH/.env"
@@ -8379,7 +8478,7 @@ do_configure_ssl() {
             local deploy_crt="$cert_path" merged_crt=""
             if [ -n "$ca_path" ] && [ -f "$ca_path" ]; then
                 merged_crt=$(mktemp)
-                cat "$cert_path" "$ca_path" > "$merged_crt"
+                { read_for_service "$cert_path" && read_for_service "$ca_path"; } > "$merged_crt"
                 deploy_crt="$merged_crt"
             fi
             if ! deploy_ssl_material_to_rustdesk_dir "$deploy_crt" "$key_path"; then
@@ -8400,7 +8499,7 @@ do_configure_ssl() {
             print_success "Custom SSL certificate configured"
             ;;
         3)
-            mkdir -p "$ssl_dir"
+            run_as_service_user mkdir -p "$ssl_dir"
             echo ""
             read -p "Enter domain name (optional, press Enter to skip): " cert_domain
 
@@ -8415,12 +8514,12 @@ do_configure_ssl() {
 
             print_step "Generating self-signed certificate..."
             print_info "SANs: $san_list"
-            openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk/C=PL" \
                 -addext "subjectAltName=$san_list" 2>/dev/null || \
-            openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk/C=PL" 2>/dev/null
@@ -8450,7 +8549,7 @@ do_configure_ssl() {
             print_warning "IMPORTANT: Go API port ${GO_API_PORT:-21114} stays HTTP for RustDesk client compatibility."
             echo ""
 
-            mkdir -p "$ssl_dir"
+            run_as_service_user mkdir -p "$ssl_dir"
             read -p "Enter domain name (optional, press Enter to skip): " cert_domain
 
             local server_ip lan_ip san_list cn
@@ -8464,12 +8563,12 @@ do_configure_ssl() {
 
             print_step "Generating Enterprise certificate..."
             print_info "SANs: $san_list"
-            openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk Enterprise/C=PL" \
                 -addext "subjectAltName=$san_list" 2>/dev/null || \
-            openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+            run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                 -keyout "$ssl_dir/neodesk.key" \
                 -out "$ssl_dir/neodesk.crt" \
                 -subj "/CN=$cn/O=NeoDesk Enterprise/C=PL" 2>/dev/null
@@ -8837,6 +8936,7 @@ do_toggle_protocol() {
     local env_file="$CONSOLE_PATH/.env"
     local go_svc_file="$SERVER_UNIT"
     local ssl_dir="$RUSTDESK_PATH/ssl"
+    prepare_service_account || { press_enter; return; }
 
     # Detect current mode (effective runtime: systemd overrides .env)
     local current_mode="HTTP"
@@ -8910,7 +9010,7 @@ do_toggle_protocol() {
                     print_info "Using existing certificate at $ssl_dir/neodesk.crt"
                     ;;
                 2)
-                    mkdir -p "$ssl_dir"
+                    run_as_service_user mkdir -p "$ssl_dir"
                     local server_ip lan_ip san_list
                     server_ip=$(get_public_ip 2>/dev/null || echo "127.0.0.1")
                     lan_ip=$(ip route get 1 2>/dev/null | awk '{print $7; exit}')
@@ -8919,12 +9019,12 @@ do_toggle_protocol() {
                     read -p "Optional DNS domain for the certificate (blank to skip): " ss_domain
                     [ -n "$ss_domain" ] && san_list="$san_list,DNS:$ss_domain"
                     print_step "Generating self-signed certificate..."
-                    openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+                    run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                         -keyout "$ssl_dir/neodesk.key" \
                         -out "$ssl_dir/neodesk.crt" \
                         -subj "/CN=${ss_domain:-$server_ip}/O=NeoDesk/C=PL" \
                         -addext "subjectAltName=$san_list" 2>/dev/null || \
-                    openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+                    run_as_service_user openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
                         -keyout "$ssl_dir/neodesk.key" \
                         -out "$ssl_dir/neodesk.crt" \
                         -subj "/CN=${ss_domain:-$server_ip}/O=NeoDesk/C=PL" 2>/dev/null
@@ -8991,7 +9091,7 @@ do_toggle_protocol() {
                     local deploy_crt="$custom_crt" merged_crt=""
                     if [ -n "$custom_ca" ] && [ -f "$custom_ca" ]; then
                         merged_crt=$(mktemp)
-                        cat "$custom_crt" "$custom_ca" > "$merged_crt"
+                        { read_for_service "$custom_crt" && read_for_service "$custom_ca"; } > "$merged_crt"
                         deploy_crt="$merged_crt"
                     fi
                     if ! deploy_ssl_material_to_rustdesk_dir "$deploy_crt" "$custom_key"; then
@@ -9122,6 +9222,7 @@ do_migrate_database() {
         press_enter
         return
     fi
+    prepare_service_account || { press_enter; return; }
     print_info "Migration tool: $(server_binary_path) migrate"
     echo ""
     local _menu_items=(

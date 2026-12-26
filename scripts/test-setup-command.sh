@@ -16,7 +16,7 @@
 # they moved into install/ and keeps itself, and by the one manual step
 # its release notes give (the new neodesk.sh once, from neode.sk), an
 # update whose binary does not start (it goes back to the binary from
-# before), and the uninstall. neodesk-setup comes from the release each
+# before), who reads the files in the server's folders, and the uninstall. neodesk-setup comes from the release each
 # run installs, never from main's raw files. The backups go to
 # /opt/neodesk-backups, and the old manager's backups in
 # /opt/rustdesk-backups move there, with nothing left at the old place
@@ -290,6 +290,71 @@ new_layout "after neodesk --update" "$WORK/newest.sh"
 cmp -s "$CLI" "$WORK/neodesk-server-next" || fail "the update did not copy the new binary to $CLI"
 ls "$BACKUPS"/neodesk_backup_*.tar.gz >/dev/null 2>&1 || fail "the update left no backup in $BACKUPS"
 [ ! -e "$OLD_BACKUPS" ] || fail "$OLD_BACKUPS is there after a fresh install and an update"
+
+echo "== files in the server's folders are read as its account"
+# in_installer CODE: CODE with the installer's functions, for this install
+in_installer() {
+    { printf 'set --\nsource %q\nRUSTDESK_PATH=/opt/neodesk CONSOLE_PATH=/opt/NeoDeskConsole\n' "$SCRIPT_ROOT/install/neodesk.sh"; printf '%s\n' "$1"; } > "$WORK/in-installer.sh"
+    bash "$WORK/in-installer.sh" < /dev/null 2>&1
+}
+SECRET=/root/nd-only-root-reads
+printf 'DATABASE_URL=only root reads this\n' > "$SECRET"
+chmod 600 "$SECRET"
+# not_shown WHAT: the text of $SECRET is in no file below the server's folders
+not_shown() {
+    if grep -rlsa 'only root reads this' /opt/neodesk /opt/NeoDeskConsole; then fail "$1 (files above)"; fi
+}
+as_account() { runuser -u neodesk -- "$@"; }
+as_account cp -p /opt/neodesk/ssl/neodesk.key /opt/neodesk/ssl/key.kept
+as_account ln -sfn "$SECRET" /opt/neodesk/ssl/neodesk.key
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/neodesk.key"') \
+    && fail "a key the account can't read was put in: $out"
+not_shown "the certificate made in place took a file the account can't read"
+as_account ln -sfn "$SECRET" /opt/neodesk/ssl/given.key
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/given.key"') \
+    && fail "a given key the account can't read was put in: $out"
+not_shown "a given key below the server's folder was not read as the service account"
+as_account rm -f /opt/neodesk/ssl/given.key
+# The same behind a link above it, and with the folder ssl as one
+mkdir -m 700 /root/nd-given
+cp "$SECRET" /root/nd-given/neodesk.crt
+cp "$SECRET" /root/nd-given/neodesk.key
+as_account ln -s /root/nd-given /opt/neodesk/given
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/given/neodesk.crt" "$RUSTDESK_PATH/given/neodesk.key"') \
+    && fail "a given certificate behind a link was put in: $out"
+not_shown "a given certificate behind a link was not read as the service account"
+as_account mv /opt/neodesk/ssl /opt/neodesk/ssl.kept
+as_account ln -s /root/nd-given /opt/neodesk/ssl
+out=$(in_installer 'deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/neodesk.key"') \
+    && fail "a certificate folder behind a link counts as put in: $out"
+case "$out" in *"can't read /opt/neodesk/ssl/neodesk.crt"*) ;; *) fail "the link is not said: $out" ;; esac
+as_account rm /opt/neodesk/ssl /opt/neodesk/given
+as_account mv /opt/neodesk/ssl.kept /opt/neodesk/ssl
+rm -rf /root/nd-given
+as_account mv -fT /opt/neodesk/ssl/key.kept /opt/neodesk/ssl/neodesk.key
+# The settings behind a link are what the account may read
+as_account mv /opt/NeoDeskConsole/.env /opt/NeoDeskConsole/env.kept
+as_account ln -s "$SECRET" /opt/NeoDeskConsole/.env
+out=$(in_installer 'env_database_url "$CONSOLE_PATH/.env"')
+case "$out" in *"only root reads this"*) fail "the settings were not read as the service account" ;; esac
+as_account mv -fT /opt/NeoDeskConsole/env.kept /opt/NeoDeskConsole/.env
+# Root's environment stays with root, the commands get their settings
+out=$(ND_ROOTS_TOKEN=token UPDATE_GITHUB_BRANCH=dev in_installer 'run_as_service_user env')
+case "$out" in *ND_ROOTS_TOKEN*) fail "root's environment went along: $out" ;; esac
+case "$out" in *UPDATE_GITHUB_BRANCH=dev*HOME=/*|*HOME=/*UPDATE_GITHUB_BRANCH=dev*) ;; *) fail "the settings of the commands did not go along: $out" ;; esac
+# The admin's sign-in goes into the data folder itself
+as_account mv /opt/NeoDeskConsole/data /opt/NeoDeskConsole/data.kept
+as_account ln -s /tmp /opt/NeoDeskConsole/data
+in_installer 'save_admin_credentials "$CONSOLE_PATH/data/.admin_credentials" secret test' > /dev/null || true
+[ ! -e /tmp/.admin_credentials ] || fail "the admin's sign-in went behind a link"
+as_account rm /opt/NeoDeskConsole/data
+as_account mv /opt/NeoDeskConsole/data.kept /opt/NeoDeskConsole/data
+in_installer 'save_admin_credentials "$CONSOLE_PATH/data/.admin_credentials" secret test' > /dev/null
+[ "$(stat -c '%U %a' /opt/NeoDeskConsole/data/.admin_credentials)" = "root 600" ] || fail "the admin's sign-in was not saved"
+rm -f /opt/NeoDeskConsole/data/.admin_credentials "$SECRET"
+# Only a folder root alone may write counts as certbot's
+in_installer 'only_root_writes /etc/ssl && ! only_root_writes /opt/neodesk/ssl && ! only_root_writes /tmp && ! only_root_writes /etc/../tmp' \
+    || fail "the folders only root writes are told apart wrongly"
 
 echo "== an update whose binary does not come up goes back"
 # A binary that answers -version and names the commands of a release, but

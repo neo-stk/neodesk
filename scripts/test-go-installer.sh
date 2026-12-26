@@ -26,6 +26,9 @@ load() {
     mkdir -p "$RUSTDESK_PATH" "$CONSOLE_PATH"
     LOG_FILE=/dev/null
     print_info() { :; }
+    # No account is made on the machine that runs the tests
+    prepare_service_account() { :; }
+    ensure_service_user() { :; }
 }
 
 # fake_current_binary: an installed binary that checks release signatures
@@ -49,6 +52,11 @@ commands_in_test_dir() {
     MANAGER_COMMAND="$TEST_DIR/sbin/neodesk-setup"
     OLD_MANAGER_COMMAND="$TEST_DIR/sbin/neodesk"
     CLI_COMMAND="$TEST_DIR/bin/neodesk"
+}
+
+# as_marked: what runs as the service account sees AS_SERVICE=1.
+as_marked() {
+    run_as_service_user() { AS_SERVICE=1 "$@"; }
 }
 
 # The units an install with the Node.js console has (neodesk.sh 3.5.221).
@@ -504,8 +512,8 @@ test_appliance_binary_is_roots() (
     own_by_service_user() { printf 'service %s\n' "$@" >> "$owned"; }
     printf 'x' | tee "$RUSTDESK_PATH/db_v2.sqlite3" "$RUSTDESK_PATH/neodesk-server" "$RUSTDESK_PATH/neodesk-server.prev" >/dev/null
     set_server_folder_permissions
-    grep -qxF "chown root:root $RUSTDESK_PATH/neodesk-server" "$owned" || fail "the binary is not root's: $(cat "$owned")"
-    grep -qxF "chown root:root $RUSTDESK_PATH/neodesk-server.prev" "$owned" || fail "the binary's copy is not root's: $(cat "$owned")"
+    grep -qxF "chown -h root:root $RUSTDESK_PATH/neodesk-server" "$owned" || fail "the binary is not root's: $(cat "$owned")"
+    grep -qxF "chown -h root:root $RUSTDESK_PATH/neodesk-server.prev" "$owned" || fail "the binary's copy is not root's: $(cat "$owned")"
     grep -qxF "service $RUSTDESK_PATH/db_v2.sqlite3" "$owned" || fail "the database is not the service account's: $(cat "$owned")"
     if grep -q '^service .*neodesk-server' "$owned"; then fail "the binary goes to the service account: $(cat "$owned")"; fi
     mode=$(stat -c %a "$RUSTDESK_PATH")
@@ -2576,6 +2584,242 @@ FAKE
     rm -rf "$TEST_DIR"
 )
 
+# A machine that can't run programs as the service account, or not in the
+# server's folder, keeps everything as it is.
+test_nothing_changes_without_the_service_account() (
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    TEST_DIR=$(mktemp -d)
+    RUSTDESK_PATH="$TEST_DIR/server"
+    CONSOLE_PATH="$TEST_DIR/console"
+    LOG_FILE=/dev/null
+    ensure_service_user() { :; }
+    own_by_service_user() { touch "$TEST_DIR/changed"; }
+    set_server_folder_permissions() { touch "$TEST_DIR/changed"; }
+    mkdir -p "$RUSTDESK_PATH" "$CONSOLE_PATH"
+    local out
+    findmnt() { echo rw,nosuid,noexec; }
+    out=$(prepare_service_account 2>&1) && fail "a folder mounted noexec went on"
+    case "$out" in *noexec*"Nothing was changed"*) ;; *) fail "the noexec folder is not said: $out" ;; esac
+    findmnt() { echo rw,relatime; }
+    out=$(command() { [ "${2:-}" != runuser ] && [ "${2:-}" != setpriv ] && builtin command "$@"; }; prepare_service_account 2>&1) \
+        && fail "a machine without runuser went on"
+    case "$out" in *util-linux*"Nothing was changed"*|*"Nothing was changed"*util-linux*) ;; *) fail "the missing runuser is not said: $out" ;; esac
+    out=$(run_as_service_user() { "$@" || true; }; prepare_service_account 2>&1) && fail "a machine that loses the exit status went on"
+    case "$out" in *"exit status"*"Nothing was changed"*) ;; *) fail "the lost exit status is not said: $out" ;; esac
+    [ ! -e "$TEST_DIR/changed" ] || fail "something changed before the check"
+    prepare_service_account || fail "a machine that has all of it was refused"
+    [ -e "$TEST_DIR/changed" ] || fail "the folders were not handed to the service account"
+    rm -rf "$TEST_DIR"
+)
+
+# A program run as the service account is waited for, gives its exit status
+# and output back and has no terminal, with a setsid that has -w and with an
+# older one (util-linux 2.23).
+test_service_account_programs_are_waited_for() (
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    TEST_DIR=$(mktemp -d)
+    local form rc out real forms="with without"
+    real=$(command -v setsid)
+    setsid -w true 2>/dev/null || forms=without
+    # Stand-ins for root and runuser; setsid is the real one
+    id() { [ "$1" != -u ] || echo 0; }
+    mkdir -p "$TEST_DIR/with" "$TEST_DIR/without"
+    printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$TEST_DIR/with/runuser"
+    cp "$TEST_DIR/with/runuser" "$TEST_DIR/without/runuser"
+    printf '#!/bin/sh\necho "$1" >> "%s/forms"\nexec %s "$@"\n' "$TEST_DIR" "$real" > "$TEST_DIR/with/setsid"
+    printf '#!/bin/sh\n[ "$1" != -w ] || { echo "invalid option" >&2; exit 1; }\necho "$1" >> "%s/forms"\nexec %s "$@"\n' "$TEST_DIR" "$real" > "$TEST_DIR/without/setsid"
+    chmod +x "$TEST_DIR"/with*/*
+    for form in $forms; do
+        rm -f "$TEST_DIR/forms"
+        PATH="$TEST_DIR/$form:$PATH"
+        for want in 0 3 143; do
+            rc=0
+            if [ "$want" = 143 ]; then out='kill -TERM $$'; else out="exit $want"; fi
+            run_as_service_user sh -c "$out" || rc=$?
+            [ "$rc" = "$want" ] || fail "$form -w: $out gave $rc"
+        done
+        rc=0
+        out=$(echo in | run_as_service_user sh -c 'read -r x; sleep 1; echo "$x out"; [ "$(ps -o sid= -p $$ | tr -d " ")" != "$1" ] || echo same; exit 5' sh "$(ps -o sid= -p $$ | tr -d ' ')") || rc=$?
+        [ "$rc $out" = "5 in out" ] || fail "$form -w: a program of a second gave $rc: $out"
+        [ "$(sort -u "$TEST_DIR/forms" | tail -n 1)" = "$([ "$form" = with ] && echo -w || echo runuser)" ] || fail "$form -w ran as: $(sort -u "$TEST_DIR/forms")"
+    done
+    rm -rf "$TEST_DIR"
+)
+
+# What the installer writes into the server's folders it writes as the
+# service account, and a name there is replaced, never written through.
+# Root's own files (a relay node's settings, the admin's sign-in) stay so.
+test_files_are_written_as_the_service_account() (
+    load
+    as_marked
+    print_success() { :; }
+    print_step() { :; }
+    local real_sh ran="$TEST_DIR/ran" f
+    # sh and tar say who ran them
+    mkdir -p "$TEST_DIR/stub"
+    real_sh=$(command -v sh)
+    printf '#!%s\necho "${AS_SERVICE:-root}" >> "%s"\nexec %s "$@"\n' "$real_sh" "$ran" "$real_sh" > "$TEST_DIR/stub/sh"
+    chmod +x "$TEST_DIR/stub/sh"
+    PATH="$TEST_DIR/stub:$PATH"
+    printf 'PORT=1\n' > "$CONSOLE_PATH/.env"
+    _upsert_env_line "$CONSOLE_PATH/.env" PORT 'a\n|b'  2>/dev/null || true
+    _upsert_env_line "$CONSOLE_PATH/.env" HOST 'c:\new'
+    grep -qxF 'HOST=c:\new' "$CONSOLE_PATH/.env" || fail "a value changed on its way: $(cat "$CONSOLE_PATH/.env")"
+    _remove_env_line "$CONSOLE_PATH/.env" HOST
+    use_database_in_env postgres 'postgres://u:p&|@h/db'
+    grep -qF 'postgres://u:p&|@h/db' "$CONSOLE_PATH/.env" || fail "the database did not reach .env: $(cat "$CONSOLE_PATH/.env")"
+    if grep root "$ran"; then fail ".env was not written as the service account"; fi
+    : > "$ran"
+    NODE_ENV_FILE="$TEST_DIR/node.env"
+    _upsert_env_line "$NODE_ENV_FILE" MODE node
+    [ "$(cat "$ran")" = root ] && grep -qx MODE=node "$NODE_ENV_FILE" || fail "a relay node's settings were not written as root"
+
+    # Links and files that have the names already
+    local kept="$TEST_DIR/kept"
+    STAGED_SERVER_BINARY="$TEST_DIR/staged"
+    printf 'new server\n' > "$STAGED_SERVER_BINARY"
+    printf 'cert\n' > "$TEST_DIR/cert"
+    printf 'key\n' > "$TEST_DIR/key"
+    printf 'old server\n' > "$RUSTDESK_PATH/neodesk-server"
+    mkdir -p "$RUSTDESK_PATH/ssl"
+    printf 'kept\n' > "$kept"
+    chmod 644 "$kept"
+    ln -s "$kept" "$RUSTDESK_PATH/neodesk-server.prev"
+    install_staged_binary || fail "the binary was not installed"
+    for f in .api_key .admin_credentials ssl/neodesk.crt ssl/neodesk.key; do ln -s "$kept" "$RUSTDESK_PATH/$f"; done
+    printf 'api\n' | put_service_file "$RUSTDESK_PATH/.api_key" 600
+    save_admin_credentials "$RUSTDESK_PATH/.admin_credentials" secret test
+    deploy_ssl_material_to_rustdesk_dir "$TEST_DIR/cert" "$TEST_DIR/key" || fail "the certificate was not put in"
+    # The same name twice: a link becomes a file with what the account reads there
+    ln -sf "$TEST_DIR/key" "$RUSTDESK_PATH/ssl/neodesk.key"
+    deploy_ssl_material_to_rustdesk_dir "$RUSTDESK_PATH/ssl/neodesk.crt" "$RUSTDESK_PATH/ssl/neodesk.key" || fail "a certificate made in place was refused"
+    [ ! -L "$RUSTDESK_PATH/ssl/neodesk.key" ] || fail "the key is still a link"
+    [ "$(cat "$kept") $(stat -c %a "$kept")" = "kept 644" ] || fail "the file behind the links changed: $(ls -l "$kept"; cat "$kept")"
+    [ "$(cat "$RUSTDESK_PATH/neodesk-server" "$RUSTDESK_PATH/neodesk-server.prev" "$RUSTDESK_PATH/.api_key" "$RUSTDESK_PATH/ssl/neodesk.key" | tr '\n' ,)" = "new server,old server,api,key," ] \
+        || fail "the files are not the ones written"
+    for f in .api_key .admin_credentials; do
+        [ "$(stat -c %a "$RUSTDESK_PATH/$f")" = 600 ] && [ ! -L "$RUSTDESK_PATH/$f" ] || fail "$f: $(ls -l "$RUSTDESK_PATH/$f")"
+    done
+    rm -rf "$TEST_DIR"
+)
+
+# Each entry of the server's folder is handed over under its whole name. A
+# settings file and a file for the account that are below its folders are
+# read as the account.
+test_names_from_the_servers_folders() (
+    load
+    local got
+    own_by_service_user() { for got in "$@"; do case "$got" in "$RUSTDESK_PATH"/*) ;; *) fail "handed over: $got" ;; esac; done; }
+    touch "$RUSTDESK_PATH/a"$'\n'"b"
+    set_server_folder_permissions
+    mkdir -p "$TEST_DIR/elsewhere" "$RUSTDESK_PATH/own"
+    printf 'cert\n' | tee "$TEST_DIR/elsewhere/x.pem" > "$RUSTDESK_PATH/own/x.pem"
+    ln -s "$TEST_DIR/elsewhere" "$RUSTDESK_PATH/given"
+    ln -s "$RUSTDESK_PATH/own" "$TEST_DIR/into"
+    run_as_service_user() { echo "account"; }
+    printf 'PORT=1\n' > "$TEST_DIR/other"
+    printf 'PORT=2\n' > "$CONSOLE_PATH/.env"
+    [ "$(env_file_value "$CONSOLE_PATH/.env" PORT)" = 2 ] || fail "the settings were not read"
+    ln -sf "$TEST_DIR/other" "$CONSOLE_PATH/.env"
+    [ "$(run_as_service_user() { echo PORT=account; }; env_file_value "$CONSOLE_PATH/.env" PORT)" = account ] || fail "a link was not read as the account"
+    [ "$(read_for_service "$TEST_DIR/other")" = PORT=1 ] || fail "a file elsewhere was not read"
+    [ "$(read_for_service "$RUSTDESK_PATH/x.pem")" = account ] && [ "$(read_for_service "$TEST_DIR/./opt-neodesk/x.pem")" = account ] \
+        || fail "a file in the server's folder was not read as the account"
+    for got in "$RUSTDESK_PATH/given/x.pem" "$TEST_DIR/./opt-neodesk//given/x.pem" "$TEST_DIR/into/x.pem"; do
+        [ "$(read_for_service "$got")" = account ] || fail "$got was not read as the account"
+    done
+    [ "$(cd "$RUSTDESK_PATH" && read_for_service given/x.pem)" = account ] || fail "a relative path was not read as the account"
+    [ "$(read_for_service "$TEST_DIR/elsewhere/x.pem")" = cert ] || fail "a file elsewhere was not read"
+    truncate -s 3M "$TEST_DIR/elsewhere/large.pem"
+    [ "$(read_for_service "$TEST_DIR/elsewhere/large.pem" | wc -c)" = 1048576 ] || fail "a large file has no end"
+    print_error() { echo "$1"; }
+    if _safe_cp_tls_file "$TEST_DIR/elsewhere/large.pem" "$RUSTDESK_PATH/ssl/neodesk.crt"; then fail "a file of 3 MB was taken for a certificate"; fi
+    # The same name twice, behind a link the account can't follow
+    run_as_service_user() { return 1; }
+    if got=$(_safe_cp_tls_file "$RUSTDESK_PATH/own/x.pem" "$RUSTDESK_PATH/own/x.pem"); then fail "a file the account can't read counts as put in"; fi
+    case "$got" in *"can't read $RUSTDESK_PATH/own/x.pem"*remove*) ;; *) fail "the link is not said: $got" ;; esac
+    rm -rf "$TEST_DIR"
+)
+
+# Certificates are taken from the folder in root's note. An install without
+# a note gets the one of .env noted once, when only root writes there;
+# another one in .env is named with what to do. The hook copies when certbot
+# renewed that folder.
+test_certificate_folder_is_noted() (
+    load
+    local out hook run
+    print_info() { echo "$1"; }
+    print_warning() { echo "$1"; }
+    LE_HOOK="$TEST_DIR/hooks/neodesk-reload.sh"
+    LE_NOTE="$TEST_DIR/hooks/neodesk-reload.conf"
+    mkdir -p "$TEST_DIR/hooks" "$TEST_DIR/live/a" "$TEST_DIR/live/b" "$RUSTDESK_PATH/ssl" "$TEST_DIR/stub"
+    for f in a b; do printf 'crt %s\n' $f > "$TEST_DIR/live/$f/fullchain.pem"; printf 'key %s\n' $f > "$TEST_DIR/live/$f/privkey.pem"; done
+    only_root_writes() { [ "$1" != "$TEST_DIR/live/open" ]; }
+    in_env() { printf 'LE_CERT_LIVE_DIR=%s\n' "$1" > "$CONSOLE_PATH/.env"; }
+
+    # Without a hook nothing is noted
+    in_env "$TEST_DIR/live/a"
+    out=$(check_le_folder)
+    [ -z "$(resolve_le_cert_live_dir)" ] && [ ! -e "$LE_HOOK" ] || fail "a folder was noted without a hook"
+    case "$out" in *"$TEST_DIR/live/a"*"LE_CERT_LIVE_DIR="*) ;; *) fail "the folder that isn't noted is not named: $out" ;; esac
+    # The hook and the note of an older installer: once
+    touch "$LE_HOOK"
+    printf 'RUSTDESK_PATH=/x\nCONSOLE_PATH=/y\n' > "$LE_NOTE"
+    out=$(check_le_folder)
+    [ "$(resolve_le_cert_live_dir)" = "$TEST_DIR/live/a" ] || fail "the folder of .env was not noted"
+    case "$out" in *"renewed from $TEST_DIR/live/a from now on"*"not this server's certificate?"*"LE_CERT_LIVE_DIR="*) ;; *) fail "the noted folder is not said: $out" ;; esac
+    [ -z "$(check_le_folder)" ] || fail "the noted folder is said again"
+    in_env "$TEST_DIR/live/b"
+    out=$(check_le_folder)
+    [ "$(resolve_le_cert_live_dir)" = "$TEST_DIR/live/a" ] || fail "the note follows .env"
+    case "$out" in *"$TEST_DIR/live/b"*) ;; *) fail "the other folder in .env is not named: $out" ;; esac
+    # A folder others may write is not noted, and not at the next run either
+    printf 'RUSTDESK_PATH=/x\n' > "$LE_NOTE"
+    in_env "$TEST_DIR/live/open"
+    out=$(check_le_folder)
+    in_env "$TEST_DIR/live/b"
+    out+=$(check_le_folder)
+    [ -z "$(resolve_le_cert_live_dir)" ] || fail "noted: $(resolve_le_cert_live_dir)"
+
+    # The hook, with stand-ins for runuser and systemctl
+    printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$TEST_DIR/stub/runuser"
+    printf '#!/bin/sh\necho "$*" >> "%s/restarts"\n' "$TEST_DIR" > "$TEST_DIR/stub/systemctl"
+    chmod +x "$TEST_DIR/stub/runuser" "$TEST_DIR/stub/systemctl"
+    renew() { rm -f "$TEST_DIR/restarts"; run=$(PATH="$TEST_DIR/stub:$PATH" "$@" "$LE_HOOK" 2>&1) || fail "the hook failed: $run"; }
+    in_env "$TEST_DIR/live/b"
+    renew env
+    case "$run" in *"$TEST_DIR/live/b is not there or not noted"*"LE_CERT_LIVE_DIR="*) ;; *) fail "the hook does not name the folder: $run" ;; esac
+    [ ! -e "$RUSTDESK_PATH/ssl/neodesk.key" ] || fail "the hook copied from a folder that is not noted"
+    install_le_certbot_renew_hook "$TEST_DIR/live/a"
+    renew env RENEWED_LINEAGE=/etc/letsencrypt/live/other
+    [ "$(cat "$RUSTDESK_PATH/ssl/neodesk.key" "$RUSTDESK_PATH/ssl/neodesk.crt" | tr '\n' ,)" = "key a,crt a," ] && [ -s "$TEST_DIR/restarts" ] \
+        || fail "the hook did not copy from the noted folder outside /etc/letsencrypt: $run"
+    # One of certbot's own is copied when certbot renewed that one
+    sed -i "s#^case .*#case /etc/letsencrypt/live/a in#; s#{LE_CERT_LIVE_DIR%/}#{LE_CERT_LIVE_DIR\#\#*/}#; s#{RENEWED_LINEAGE%/}#{RENEWED_LINEAGE\#\#*/}#" "$LE_HOOK"
+    rm -f "$RUSTDESK_PATH/ssl/neodesk.key"
+    renew env RENEWED_LINEAGE=/etc/letsencrypt/live/b
+    [ ! -e "$RUSTDESK_PATH/ssl/neodesk.key" ] && [ ! -e "$TEST_DIR/restarts" ] || fail "the hook ran for another certificate"
+    renew env RENEWED_LINEAGE=/etc/letsencrypt/live/a
+    [ -e "$RUSTDESK_PATH/ssl/neodesk.key" ] && [ -s "$TEST_DIR/restarts" ] || fail "the hook did not run for its certificate"
+    rm -rf "$TEST_DIR"
+)
+
+# What a message shows has no control characters.
+test_messages_are_plain_text() (
+    set --
+    # shellcheck disable=SC1091
+    source "$SCRIPT_ROOT/install/neodesk.sh"
+    LOG_FILE=/dev/null
+    local got
+    got=$(print_info $'a\033]0;t\007b \\033[2J ä \xc2\x9b1m\tz')
+    [ "$got" = $'i a]0;tb \\033[2J ä 1m\tz' ] || fail "printed: $(printf '%q' "$got")"
+    [ "$(print_info $'one\ntwo')" = $'i one\ntwo' ] || fail "a text of two lines changed"
+)
+
 # A152: the download checks SHA256SUMS and the signature, installs nothing
 # when one fails or can't be checked and says so; --skip-verify takes a
 # release without the signature, by its SHA-256.
@@ -2752,6 +2996,12 @@ test_pg_uri_is_used_as_given
 test_self_signed_keeps_the_client_api_on_http
 test_port_taken_by_another_program
 test_release_signature
+test_nothing_changes_without_the_service_account
+test_service_account_programs_are_waited_for
+test_files_are_written_as_the_service_account
+test_names_from_the_servers_folders
+test_certificate_folder_is_noted
+test_messages_are_plain_text
 test_download_checks_the_signature
 test_older_binary_updates_through_the_installer
 test_appliance_auto_detect_console_path
