@@ -8902,6 +8902,7 @@
     "rec_sessions_high": "Øktbruken er over {pct}. Legg til en relay-server eller hev grensene.",
     "relay_add": "Legg til relay-server",
     "relay_address_hint": "Vertsnavn eller IP-adresse og port, for eksempel relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Skriv inn et tall fra {min} til {max}.",
     "relay_delete_failed_reason": "Kunne ikke slette relay-serveren: {error}",
     "relay_deleted_named": "{name} er slettet.",
     "relay_edit": "Rediger relay-server",

@@ -8902,6 +8902,7 @@
     "rec_sessions_high": "Istuntojen käyttö on yli {pct}. Lisää välityspalvelin tai nosta rajoja.",
     "relay_add": "Lisää välityspalvelin",
     "relay_address_hint": "Isäntänimi tai IP-osoite ja portti, esimerkiksi relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Anna luku väliltä {min}–{max}.",
     "relay_delete_failed_reason": "Välityspalvelinta ei voitu poistaa: {error}",
     "relay_deleted_named": "{name} poistettu.",
     "relay_edit": "Muokkaa välityspalvelinta",

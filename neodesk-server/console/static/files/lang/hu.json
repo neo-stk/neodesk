@@ -8902,6 +8902,7 @@
     "rec_sessions_high": "A munkamenet-használat {pct} felett van. Adjon hozzá relay-szervert, vagy emelje a korlátokat.",
     "relay_add": "Relay-szerver hozzáadása",
     "relay_address_hint": "Gépnév vagy IP-cím és port, például relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Adjon meg egy számot {min} és {max} között.",
     "relay_delete_failed_reason": "Nem sikerült törölni a relay-szervert: {error}",
     "relay_deleted_named": "{name} törölve.",
     "relay_edit": "Relay-szerver szerkesztése",

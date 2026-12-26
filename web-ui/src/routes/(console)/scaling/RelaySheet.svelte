@@ -6,7 +6,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { saveRelay, type Relay } from '#lib/api/scaling.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { wholeInRange } from '#lib/settings/numbers.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
@@ -20,6 +22,16 @@
 
 	const uid = $props.id();
 
+	const MAX_SESSIONS = 100_000;
+	const MAX_MBPS = 1_000_000;
+
+	const sessions = (typed: unknown) => wholeInRange(typed, 1, MAX_SESSIONS);
+	/** The typed Mbit/s, decimals too, in bit/s; null when they are out of range */
+	const bandwidth = (typed: unknown) =>
+		typed === '' || typed === null
+			? null
+			: wholeInRange(Math.round(Number(typed) * 1e6), 1e6, MAX_MBPS * 1e6);
+
 	const form = createForm({
 		initial: untrack(() => ({
 			name: relay?.name ?? '',
@@ -30,15 +42,25 @@
 		})),
 		validate: (v) => {
 			const missing = t('scaling.relay_name_address_required');
-			return { name: v.name.trim() ? undefined : missing, address: v.address.trim() ? undefined : missing };
+			const range = (max: number) => ({ min: formatNumber(1), max: formatNumber(max) });
+			return {
+				name: v.name.trim() ? undefined : missing,
+				address: v.address.trim() ? undefined : missing,
+				maxSessions:
+					sessions(v.maxSessions) === null ? t('wazuh_alerts.out_of_range', range(MAX_SESSIONS)) : undefined,
+				maxBandwidth:
+					bandwidth(v.maxBandwidth) === null
+						? t('scaling.relay_bandwidth_invalid', range(MAX_MBPS))
+						: undefined
+			};
 		},
 		submit: async (v) => {
 			const body = {
 				name: v.name.trim(),
 				address: v.address.trim(),
 				location: v.location.trim(),
-				max_sessions: parseInt(v.maxSessions, 10) || 50,
-				max_bandwidth_bps: Math.round((Number(v.maxBandwidth) || 100) * 1e6)
+				max_sessions: sessions(v.maxSessions) ?? 50,
+				max_bandwidth_bps: bandwidth(v.maxBandwidth) ?? 100e6
 			};
 			try {
 				await saveRelay(relay?.id ?? null, body);
@@ -93,11 +115,11 @@
 		</Field>
 		<FormSection title={t('scaling.col_limits')}>
 			<p class="hint" id="{uid}-limits">{t('scaling.relay_limits_hint')}</p>
-			<Field label={t('scaling.relay_max_sessions')}>
+			<Field label={t('scaling.relay_max_sessions')} error={form.errors.maxSessions}>
 				{#snippet children(f)}
 					<Input
 						{...f}
-						describedby="{uid}-limits"
+						describedby={[`${uid}-limits`, f.describedby].filter(Boolean).join(' ')}
 						width="short"
 						type="number"
 						min={1}
@@ -106,15 +128,16 @@
 					/>
 				{/snippet}
 			</Field>
-			<Field label={t('scaling.relay_max_bandwidth')}>
+			<Field label={t('scaling.relay_max_bandwidth')} error={form.errors.maxBandwidth}>
 				{#snippet children(f)}
 					<Input
 						{...f}
-						describedby="{uid}-limits"
+						describedby={[`${uid}-limits`, f.describedby].filter(Boolean).join(' ')}
 						width="short"
 						type="number"
 						min={1}
-						inputmode="numeric"
+						step="any"
+						inputmode="decimal"
 						bind:value={form.values.maxBandwidth}
 					/>
 				{/snippet}

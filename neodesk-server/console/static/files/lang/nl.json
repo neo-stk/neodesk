@@ -8896,6 +8896,7 @@
     "rec_sessions_high": "Het sessiegebruik ligt boven {pct}. Voeg een relayserver toe of verhoog de limieten.",
     "relay_add": "Relayserver toevoegen",
     "relay_address_hint": "Hostnaam of IP-adres en poort, bijvoorbeeld relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Voer een getal van {min} tot {max} in.",
     "relay_delete_failed_reason": "Kan de relayserver niet verwijderen: {error}",
     "relay_deleted_named": "{name} verwijderd.",
     "relay_edit": "Relayserver bewerken",

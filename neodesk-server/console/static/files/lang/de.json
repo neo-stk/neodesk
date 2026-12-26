@@ -8896,6 +8896,7 @@
     "rec_sessions_high": "Die Sitzungsauslastung liegt über {pct}. Füge einen Relay-Server hinzu oder erhöhe die Grenzen.",
     "relay_add": "Relay-Server hinzufügen",
     "relay_address_hint": "Hostname oder IP-Adresse und Port, zum Beispiel relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Gib eine Zahl von {min} bis {max} ein.",
     "relay_delete_failed_reason": "Relay-Server konnte nicht gelöscht werden: {error}",
     "relay_deleted_named": "{name} gelöscht.",
     "relay_edit": "Relay-Server bearbeiten",

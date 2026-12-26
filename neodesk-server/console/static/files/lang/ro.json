@@ -8943,6 +8943,7 @@
     "rec_sessions_high": "Utilizarea sesiunilor depășește {pct}. Adăugați un server relay sau măriți limitele.",
     "relay_add": "Adaugă server relay",
     "relay_address_hint": "Nume de gazdă sau adresă IP și port, de exemplu relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Introduceți un număr de la {min} la {max}.",
     "relay_delete_failed_reason": "Serverul relay nu s-a putut șterge: {error}",
     "relay_deleted_named": "{name} a fost șters.",
     "relay_edit": "Editează serverul relay",
