@@ -37,6 +37,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/diskfree"
 )
 
@@ -495,11 +496,29 @@ func (s *Service) open(r *Recording, name string, stored []byte) ([]byte, error)
 	return s.key.Open(r.ID, name, stored)
 }
 
+// signOfLife lets the recording of a computer go on that has nothing new to
+// send, as while the picture stands still: it counts as a piece for the sweep.
+// It does so as long as the session can still run, so an app that forgot to
+// close a recording doesn't hold it open: a session of the computer is open,
+// or the recording's own ended only because the server lost sight of the
+// computer.
+func (s *Service) signOfLife(ctx context.Context, r *Recording) error {
+	_, err := s.db.Exec(ctx, `UPDATE recording_recordings SET last_ms = ? WHERE id = ? AND state = ? AND source = 'client' AND EXISTS (
+		SELECT 1 FROM peer_connection_sessions c WHERE c.host_id = recording_recordings.device_id
+			AND (c.ended_at IS NULL OR c.id = recording_recordings.session_id AND c.end_reason = ?))`,
+		s.now().UnixMilli(), r.ID, StateRecording, db.SessionEndHostOffline)
+	if err != nil && !missingTable(err) {
+		return fmt.Errorf("recordings: sign of life: %w", err)
+	}
+	return nil
+}
+
 // AddPiece stores the piece of a recording that starts at pos, the size
 // the server has. mediaMS is the recording's length up to the piece's
 // end, 0 when the sender doesn't know it. A piece sent again (same place,
 // same length) is taken as stored. Any other place is refused with
-// ErrPieceOrder; Size of the recording says where to go on.
+// ErrPieceOrder; Size of the recording says where to go on. No data at that
+// place is a sign of life (signOfLife).
 func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []byte, mediaMS int64) (*Recording, error) {
 	if len(data) > MaxPiece {
 		return nil, ErrPieceSize
@@ -522,7 +541,7 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 		return nil, ErrPieceOrder
 	}
 	if len(data) == 0 {
-		return cur, nil
+		return cur, s.signOfLife(ctx, cur)
 	}
 	set, err := s.Settings(ctx)
 	if err != nil {

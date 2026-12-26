@@ -108,7 +108,7 @@ func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err erro
 // computer uploads the recording it makes of a session there.
 //
 //	type=new&file=<name>                        a new recording
-//	type=part&file=&offset=&length= <bytes>     the next bytes of the file
+//	type=part&file=&offset=&length= <bytes>     the next bytes of the file; none, at its end, say that the session goes on
 //	type=tail&file=&offset=0&length= <bytes>    the file's rewritten header; the recording ends
 //	type=remove&file=                           the app dropped the file (too short); a recording with something in it stays
 //	type=unrecorded                             a session ran unrecorded: the computer doesn't allow recording

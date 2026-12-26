@@ -235,6 +235,9 @@ func TestSealedRecordingArrivesWhole(t *testing.T) {
 			}
 			w.upload(w.ports()[name], call("part", len(first)+len(second), len(third)), third, http.StatusOK)
 			w.upload(w.ports()[name], call("part", 3, len(third)), third, http.StatusConflict)
+			// A sign of life, and one from another place than the end
+			w.upload(w.ports()[name], call("part", len(first)+len(second)+len(third), 0), nil, http.StatusOK)
+			w.upload(w.ports()[name], call("part", 3, 0), nil, http.StatusConflict)
 			for range 2 {
 				w.upload(w.ports()[name], call("tail", 0, len(head)), head, http.StatusOK)
 			}
