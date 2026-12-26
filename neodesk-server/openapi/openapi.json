@@ -20885,7 +20885,7 @@
       }
      },
      "400": {
-      "description": "No file, a file that is not JSON, an unknown language code, or languages that ship with the server",
+      "description": "No file, a file that is not a JSON object, an unknown language code, or languages that ship with the server",
       "content": {
        "application/json": {
         "schema": {
