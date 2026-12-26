@@ -29,6 +29,8 @@
 	let ws: WebSocket | null = null;
 	let ready = false;
 	let seq = 0;
+	/** Counts up with each try and each end: a try that waits for its address then knows it is over */
+	let attempt = 0;
 
 	function log(line: string, error = false) {
 		lines.push({ id: ++seq, text: line, error });
@@ -41,6 +43,7 @@
 	}
 
 	function disconnect() {
+		attempt++;
 		const s = ws;
 		ws = null;
 		ready = false;
@@ -61,10 +64,12 @@
 			return;
 		}
 		disconnect();
+		const mine = attempt;
 		const connecting = t('mesh.port_connecting');
 		say(connecting);
 		try {
 			const url = await meshRelayUrl(device.id, udp, host.trim() || '127.0.0.1', n);
+			if (mine !== attempt) return;
 			const s = new WebSocket(url);
 			s.binaryType = 'arraybuffer';
 			ws = s;
@@ -106,6 +111,7 @@
 				say(msg);
 			};
 		} catch (err) {
+			if (mine !== attempt) return;
 			const msg = err instanceof Error ? err.message : String(err);
 			log(msg, true);
 			say(msg, 'error');
