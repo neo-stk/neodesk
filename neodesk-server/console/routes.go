@@ -159,6 +159,7 @@ func registerRoutes(d *kit.Deps, backups *backup.Service) {
 	registrationRoutes := registration.New()
 	registrationRoutes.Register(d)
 	registrationRoutes.Register(d.At("/api/nd"))
+	registration.StartKept(d)
 	pages.Register(d)                         // routes/pages.routes.js
 	cdap.Register(d)                          // routes/cdap.routes.js
 	meshcentral.Register(d)                   // routes/meshcentral.routes.js

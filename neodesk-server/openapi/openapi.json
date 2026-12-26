@@ -16173,7 +16173,7 @@
       }
      },
      "400": {
-      "description": "sync_mode is not text or group_guids is not a list of text",
+      "description": "sync_mode is not text, or group_guids is not a list of text or names more than 100 groups",
       "content": {
        "application/json": {
         "schema": {
@@ -50925,7 +50925,7 @@
    "put": {
     "operationId": "registrationsApprove",
     "summary": "Approve a registration",
-    "description": "Approves a waiting registration. The device gets the console address, the signal server address and the server key when it polls, and its device token on the first poll. When the server already has the device, it goes into the folder and device groups and gets the display name and tags. A device ID that is already a device of the server, also a deleted one, needs confirm_existing_device; without it the route answers 409 with code existing_device. The account must see that device, or the route answers 403. When the folder or the device groups can't be assigned, the registration stays approved and the route answers 500 with the registration in data.",
+    "description": "Approves a waiting registration. The device gets the console address, the signal server address and the server key when it polls, and its device token on the first poll. The device goes into the folder and device groups and gets the display name and tags; when the server does not have the device yet, it gets the name and tags once it connects. A device ID that is already a device of the server, also a deleted one, needs confirm_existing_device; without it the route answers 409 with code existing_device. The account must see that device, or the route answers 403. When the folder, the device groups, the name or the tags can't be assigned, the registration stays approved and the route answers 500 with the registration in data.",
     "tags": [
      "registrations"
     ],
@@ -51000,7 +51000,7 @@
       }
      },
      "400": {
-      "description": "The registration is not waiting, or display_name or tags is not text",
+      "description": "The registration is not waiting, display_name or tags is not text, or group_guids is not a list or names more than 100 groups",
       "content": {
        "application/json": {
         "schema": {
@@ -51044,7 +51044,7 @@
       }
      },
      "500": {
-      "description": "Approved, but the folder or the device groups could not be assigned",
+      "description": "Approved, but the folder, the device groups, the name or the tags could not be assigned",
       "content": {
        "application/json": {
         "schema": {

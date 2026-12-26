@@ -42,6 +42,9 @@ const (
 	// LeaseAccountLifeCycle: end dates, expiry notices and the rule for
 	// inactive accounts
 	LeaseAccountLifeCycle = "account-life-cycle"
+	// LeaseApprovedNames: giving approved computers their name and tags
+	// once they appear (routes/registration)
+	LeaseApprovedNames = "approved-names"
 	// LeaseScheduledBackups: the scheduled backup
 	LeaseScheduledBackups = "scheduled-backups"
 	// LeaseNetworkMonitor: the network monitor's polls

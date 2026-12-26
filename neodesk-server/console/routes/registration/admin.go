@@ -231,10 +231,11 @@ func (h *handlers) one(w http.ResponseWriter, r *http.Request) {
 // {folder_id, group_guids, display_name, tags}. The pending registration
 // becomes approved with the server configuration its device polls for
 // (serverConfig). Then the device goes into the folder and the device groups, and
-// gets the display name and the tags when the API server knows it. A
-// display name or tags that are truthy but no text answer 400 before
-// anything is stored, so an approval always has its event and its audit
-// entry. A registration whose device id is already a device, also a
+// gets the display name and the tags; those of a device the API server
+// doesn't have yet are kept until it appears (ApplyKept). A display name
+// or tags that are truthy but no text, and group_guids that are no list or
+// name too many groups, answer 400 before anything is stored, so an
+// approval always has its event and its audit entry. A registration whose device id is already a device, also a
 // deleted one, needs confirm_existing_device true in the body: without it
 // the route answers 409 with code existing_device and the device
 // (existingDevice) before anything is stored.
@@ -267,6 +268,11 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 	tags, err := textOr(jsreq.Prop(body, "tags"), "")
 	if err != nil {
 		failure(w, r, http.StatusBadRequest, "Invalid tags")
+		return
+	}
+	groupGUIDs := jsreq.Prop(body, "group_guids")
+	if _, err := groupGUIDList(groupGUIDs); err != nil {
+		failure(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	device, allowed, err := h.knownDevice(r, reg.Get("device_id"))
@@ -310,7 +316,7 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 
 	var unassigned []string
 	if deviceID := reg.Get("device_id"); goapi.Truthy(deviceID) {
-		device := jsreq.String(deviceID)
+		known, device := device, jsreq.String(deviceID)
 		// Approved with an API token: its revoke dialog lists the computer
 		if use := admintoken.FromRequest(r); use != nil && h.d.AdminTokens != nil {
 			if err := h.d.AdminTokens.NoteAdmission(ctx, use.Token.ID, device, admintoken.AdmittedByApproval); err != nil {
@@ -321,11 +327,11 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 			h.log.Error("Assign folder on LAN approve:", err)
 			unassigned = append(unassigned, "folder")
 		}
-		if err := h.applyGroups(r, device, jsreq.Prop(body, "group_guids")); err != nil {
+		if err := h.applyGroups(r, device, groupGUIDs); err != nil {
 			h.log.Error("Assign groups on LAN approve:", err)
 			unassigned = append(unassigned, "device groups")
 		}
-		h.applyPeerFields(r, device, jsbind.Trim(displayName), jsbind.Trim(tags))
+		unassigned = append(unassigned, h.giveFields(r, known, device, jsbind.Trim(displayName), tags)...)
 	}
 
 	h.publish(goapi.NewObject(
@@ -349,7 +355,8 @@ func (h *handlers) approve(w http.ResponseWriter, r *http.Request) {
 }
 
 // unassignedMessage is the answer to an approval that was stored while
-// the folder or the device groups (parts) could not be assigned.
+// the folder, the device groups, the name or the tags (parts) could not
+// be assigned.
 func unassignedMessage(parts []string) string {
 	return "Approved, but the " + strings.Join(parts, " and ") + " could not be assigned"
 }
@@ -520,27 +527,36 @@ func (h *handlers) tagsOpen(w http.ResponseWriter, r *http.Request, device *goap
 	return may
 }
 
-// applyPeerFields gives a device the API server knows the display name
-// (also as its note) and the tags of a text list split at commas.
-func (h *handlers) applyPeerFields(r *http.Request, deviceID, displayName, tags string) {
+// giveFields gives the approved device the display name and the tags of a
+// text list split at commas: at once when the API server has the device
+// (known), else when it appears (ApplyKept). It returns the names of the
+// parts that could not be saved.
+func (h *handlers) giveFields(r *http.Request, known *goapi.Object, deviceID, displayName, tags string) []string {
 	ctx := r.Context()
-	if h.d.Backend.GetDeviceByID(ctx, deviceID, false) == nil {
-		return
-	}
-	if displayName != "" {
-		h.d.GoAPI.UpdatePeer(ctx, deviceID, goapi.NewObject("note", displayName, "display_name", displayName))
-	}
-	if tags != "" {
-		var list []any
-		for _, tag := range strings.Split(tags, ",") {
-			if tag = jsbind.Trim(tag); tag != "" {
-				list = append(list, tag)
-			}
-		}
-		if len(list) > 0 {
-			h.d.GoAPI.SetPeerTags(ctx, deviceID, list)
+	f := registrations.Fields{DisplayName: displayName, Replace: known != nil}
+	for _, tag := range strings.Split(tags, ",") {
+		if tag = jsbind.Trim(tag); tag != "" {
+			f.Tags = append(f.Tags, tag)
 		}
 	}
+	var parts []string
+	if f.DisplayName != "" {
+		parts = append(parts, "name")
+	}
+	if len(f.Tags) > 0 {
+		parts = append(parts, "tags")
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	if known != nil && !known.Bool("soft_deleted") {
+		return applyFields(ctx, h.d, known, deviceID, f)
+	}
+	if err := h.regs.KeepFields(ctx, deviceID, f); err != nil {
+		h.log.Error("Keep the name and tags on LAN approve:", err)
+		return parts
+	}
+	return nil
 }
 
 // reject answers PUT /api/registrations/{id}/reject with the body
@@ -616,6 +632,9 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	if _, err := h.regs.Delete(ctx, id); err != nil {
 		h.serverError(w, r, "Delete registration error:", err)
 		return
+	}
+	if err := h.regs.ForgetFields(ctx, jsreq.String(reg.Get("device_id"))); err != nil {
+		h.log.Error("Forget the name and tags of a deleted registration:", err)
 	}
 	kit.JSON(w, r, http.StatusOK, goapi.NewObject("success", true))
 }
