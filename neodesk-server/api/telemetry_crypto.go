@@ -17,6 +17,7 @@ import (
 	"golang.org/x/crypto/nacl/box"
 	"golang.org/x/crypto/nacl/secretbox"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/hybrid"
 	"github.com/neodeskapp/neodesk/neodesk-server/telemetrykeys"
 )
@@ -34,7 +35,13 @@ const (
 	// The root channel (root_channel.go) counts on its own: another process
 	// of the device numbers its requests
 	rootSequenceConfigPrefix = "telemetry_root_seq_"
+	// The recording uploads count on their own as well
+	// (envelopeChannelRecording)
+	recordingSequenceConfigPrefix = "telemetry_recording_seq_"
 )
+
+// sequencePrefixes are the counts a device has, one per channel.
+var sequencePrefixes = []string{telemetrySequenceConfigPrefix, serviceSequenceConfigPrefix, rootSequenceConfigPrefix, recordingSequenceConfigPrefix}
 
 type telemetryEnvelope struct {
 	Version            int    `json:"version"`
@@ -56,6 +63,8 @@ type telemetryEnvelope struct {
 	// (telemetry_hybrid.go)
 	KEMCiphertext string `json:"kem_ciphertext,omitempty"`
 	ResponseKey   string `json:"response_key,omitempty"`
+	// box is Ciphertext decoded already, nil when it isn't (openUpload)
+	box []byte
 }
 
 // errTelemetryKeyUnknown is the error for an envelope the device signed that
@@ -96,9 +105,9 @@ func (s *Server) forgetSecureDeviceState(deviceID string) {
 		return
 	}
 	telemetrySequenceMu.Lock()
-	delete(telemetryLastSequence, telemetrySequenceConfigPrefix+deviceID)
-	delete(telemetryLastSequence, serviceSequenceConfigPrefix+deviceID)
-	delete(telemetryLastSequence, rootSequenceConfigPrefix+deviceID)
+	for _, prefix := range sequencePrefixes {
+		delete(telemetryLastSequence, prefix+deviceID)
+	}
 	telemetrySequenceMu.Unlock()
 }
 
@@ -110,7 +119,7 @@ func (s *Server) resetSecureDeviceState(deviceID string) error {
 	if deviceID == "" {
 		return fmt.Errorf("device ID is required")
 	}
-	for _, prefix := range []string{telemetrySequenceConfigPrefix, serviceSequenceConfigPrefix, rootSequenceConfigPrefix} {
+	for _, prefix := range sequencePrefixes {
 		if err := s.db.DeleteConfig(prefix + deviceID); err != nil {
 			return fmt.Errorf("delete telemetry sequence for %s: %w", deviceID, err)
 		}
@@ -205,12 +214,21 @@ func telemetryKeySigningMessage(version int, keyID, publicKey string) []byte {
 // the key the envelope names, and the number isn't counted yet: whether that
 // key counts is for the caller to say (answerRootChannel).
 func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, call sealedCall) (*openedTelemetryEnvelope, error) {
-	if s.telemetryKeys == nil {
-		return nil, fmt.Errorf("telemetry encryption is not initialized")
-	}
 	var envelope telemetryEnvelope
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return nil, fmt.Errorf("invalid telemetry envelope: %w", err)
+	}
+	return s.openEnvelope(deviceID, envelope, call)
+}
+
+// openEnvelope is openTelemetryEnvelope for an envelope that is read already.
+func (s *Server) openEnvelope(deviceID string, envelope telemetryEnvelope, call sealedCall) (*openedTelemetryEnvelope, error) {
+	if s.telemetryKeys == nil {
+		return nil, fmt.Errorf("telemetry encryption is not initialized")
+	}
+	upload := call.channel == envelopeChannelRecording
+	if upload && envelope.Version != 2 {
+		return nil, fmt.Errorf("a recording upload has format 2, whose signature covers its query")
 	}
 	if envelope.Channel != call.channel {
 		return nil, fmt.Errorf("telemetry envelope channel mismatch")
@@ -266,11 +284,15 @@ func (s *Server) openTelemetryEnvelope(deviceID string, raw json.RawMessage, cal
 	if err != nil {
 		return nil, err
 	}
-	if len(plaintext) > telemetryMaxPayloadBytes {
+	most := telemetryMaxPayloadBytes
+	if upload {
+		most = limits.SealedPiece
+	}
+	if len(plaintext) > most {
 		return nil, fmt.Errorf("telemetry payload too large")
 	}
 
-	if !json.Valid(plaintext) {
+	if !upload && !json.Valid(plaintext) {
 		return nil, fmt.Errorf("decrypted telemetry is not JSON")
 	}
 	if call.channel == envelopeChannelRoot {

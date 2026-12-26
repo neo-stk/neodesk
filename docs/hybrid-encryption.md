@@ -167,6 +167,7 @@ An empty request of format 2 has 3.5 kB, its answer 1.7 kB. The body limits of t
 | Request | Limit |
 |---|---|
 | Heartbeat with an envelope | 700,000 bytes, enough for 512,000 bytes of telemetry in either format |
+| A recording upload with an envelope | 5,337,430 bytes, enough for 4,000,000 bytes of the recording |
 | Any other request with `X-NeoDesk-Envelope: 1` | the path's own limit, times 4/3, plus 4096 bytes, rounded up |
 | Requests without an envelope | as before |
 
@@ -208,6 +209,20 @@ The channel is no proof that root sent the request. The heartbeat process holds 
 
 A server that takes the channel says so two ways. The signed rule answers carry `"seals_rule_reads": true` in their body, so the word is inside what the server's signature covers ([signed-answers.md](signed-answers.md)); an older app ignores the unknown field. The answer of `GET /api/telemetry/key` carries the same word beside its hybrid key, but there it is unsigned, so whoever can read inside the TLS connection — the very reader this sealing is against — could strip it; it is only an early hint. The app remembers the capability for the server, as it remembers the hybrid key, for 24 hours after the last signed one. It learns it from a signed rule answer at the latest, and from then seals these calls or holds them, never sending them unsealed, even if the key answer later lacks the word. An older server leaves both out and the calls go signed over HTTPS as before; a server put back to an older version is still reached, because the app keeps expecting the seal for a day at most and then falls back, as the heartbeat does.
 
+### Recordings
+
+The calls that upload a session's recording, `POST /api/record?type=...`, can go in an envelope. The answer to `GET /api/nd/recording-rule` says so with `"takes_sealed_recordings": true` and `"sealed_piece_max_bytes": 4000000`. The app counts the two only from a signed or sealed answer.
+
+- **Envelope:** format 2 only, with `"channel": "recording"`. The label is `neodesk telemetry2 recording request`, and `neodesk telemetry2 recording request signed` for the signature. The path in both has the whole query, so a piece opens only as the file, offset and length it was sealed for. The request keeps its device token, and its media type doesn't matter.
+- **Content:** the bytes of the piece as they are, no JSON, at most 4,000,000. Nothing for `new`, `remove`, `refused` and `unrecorded`. No other call may carry anything but JSON.
+- **Number:** the server keeps one more sequence per device for this channel, because a heartbeat can overtake a large piece on a slow line. A computer sends its uploads one after another, also when it records two screens.
+- **A sealed answer** is the server's word. 200 means done, 503 means the same call again after `Retry-After`, and any other answer with `error` ends the upload.
+- **An unsealed answer** means later, whatever it says: 429 and 503 with the code `recording_busy` and `Retry-After`, 503 `starting` while the server starts, 401 (fetch the server's key and look at the token first), or none at all. An unsealed 413 comes from a reverse proxy that takes no request of this size, nginx's default is 1 MB: smaller pieces get through.
+- **Again** means the same call with the same content under a new number. The server counts a piece it has at that offset with that length as done, also after a restart. `new` sent again for a file nothing has come of answers with the recording it made.
+- **Time:** a piece may take five minutes to arrive. When nothing comes for 30 minutes, the server ends the recording, answers `recording_ended` and takes only its `tail` after that.
+
+What stands in front of the opening, in this order: the limit for recording uploads, the device token, room for the request in memory, and a turn to be opened ([limits.md](../neodesk-server/console/limits/limits.md)). A smaller piece holds its room for a shorter time, so an app sends what it has about once a second or a megabyte, and up to 4 MB when it has to catch up.
+
 ### What stays open
 
 - An app that has not had an answer of this server for 24 hours can be given one from before the server's update.
@@ -217,7 +232,7 @@ A server that takes the channel says so two ways. The signed rule answers carry 
   - signing in, enrollment, pairing, joining and assigning a computer (`--assign`)
   - system information, the address book, the branding and the update check
   - the chat with its files, tickets and support sessions
-  - the recordings a session uploads, and the note that the recording rule refused a session
+  - the recordings a session uploads, and the note that the recording rule refused a session, from an app that doesn't seal them yet
   - the time without input in a billed session
   - the question for the answer to a device's password check, and the mail after a restart
 

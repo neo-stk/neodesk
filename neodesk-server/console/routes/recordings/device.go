@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"path"
 	"strconv"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
 )
 
@@ -33,6 +33,9 @@ func (h *handlers) deviceRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := deviceAnswer{ruleAnswer: answerOf(t.id, res, forbids), CanRecord: true}
+	if h.d.SealsRuleReads != nil && h.d.SealsRuleReads() {
+		answer.TakesSealed, answer.SealedPiece = true, limits.SealedPiece
+	}
 	if answer.MayRecord {
 		if err := h.rec.Ready(ctx, t.id); err != nil {
 			answer.CanRecord = false
@@ -54,6 +57,11 @@ type deviceAnswer struct {
 	CanRecord  bool   `json:"can_record"`
 	Reason     string `json:"reason,omitempty"`
 	ReasonText string `json:"reason_text,omitempty"`
+	// TakesSealed says that POST /api/record takes a piece in an envelope
+	// (docs/hybrid-encryption.md, Recordings), of SealedPiece bytes at most.
+	// The app counts it only from a signed or sealed answer.
+	TakesSealed bool  `json:"takes_sealed_recordings,omitempty"`
+	SealedPiece int64 `json:"sealed_piece_max_bytes,omitempty"`
 }
 
 // clientError is what the RustDesk record upload reads: any answer with
@@ -85,6 +93,9 @@ func clientFile(name string) (string, bool) {
 
 func (h *handlers) clientRefuse(w http.ResponseWriter, r *http.Request, err error) {
 	if ref := recordings.IsRefusal(err); ref != nil {
+		if ref.Status == http.StatusServiceUnavailable {
+			w.Header().Set("Retry-After", "30")
+		}
 		httpx.WriteJSON(w, r, ref.Status, clientError{Error: ref.English, Code: ref.Code})
 		return
 	}
@@ -141,6 +152,11 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		}
 		if res.Mode == recordings.ModeOff {
 			h.clientRefuse(w, r, recordings.ErrOff)
+			return
+		}
+		// "new" sent again after a lost answer: nothing came of the file yet
+		if rec, err := h.rec.ByClientFile(ctx, device.DeviceID, file); err == nil && rec.State == recordings.StateRecording && rec.Size == 0 {
+			httpx.WriteJSON(w, r, http.StatusOK, map[string]any{"id": rec.ID})
 			return
 		}
 		session := h.sessionOf(ctx, t.id)
@@ -203,11 +219,11 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 		_, done, ok := h.d.Limits.Uploads.Hold(r, kit.ClientIP(r), device.DeviceID, limit)
 		if !ok {
 			w.Header().Set("Connection", "close")
-			httpx.WriteJSON(w, r, http.StatusServiceUnavailable, clientError{Error: "Too many large requests"})
+			limits.RefuseBusy(w, r)
 			return
 		}
 		defer done()
-		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit+1))
+		data, err := httpx.ReadHeld(r.Body, r.ContentLength, limit+1)
 		if err != nil || int64(len(data)) > limit {
 			h.clientRefuse(w, r, recordings.ErrPieceSize)
 			return

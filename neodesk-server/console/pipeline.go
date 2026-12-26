@@ -86,12 +86,59 @@ func (s *Server) sealedRequests(next http.Handler) http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, limits.SealedBody(httpx.RawPath(r)))
 		opened.ServeHTTP(w, r)
 	}))
+	upload := s.sealedUpload(opened)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("X-NeoDesk-Envelope") == "1" {
+			if limits.IsRecordUpload(r) {
+				upload.ServeHTTP(w, r)
+				return
+			}
 			limited.ServeHTTP(w, r)
 			return
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+// sealedUpload is sealedRequests for a recording upload: it has a budget of its
+// own, shows its token before its body is read, and waits for its turn to be
+// opened. What is refused here isn't sealed, and means "later" to the app.
+func (s *Server) sealedUpload(opened http.Handler) http.Handler {
+	d := s.deps
+	upload := d.RequireDeviceToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		address, device, limit := kit.ClientIP(r), kit.Device(r).DeviceID, limits.SealedBody(httpx.RawPath(r))
+		w.Header().Set("Connection", "close") // while the body is not read
+		r, done, ok := d.Limits.Uploads.Hold(r, address, device, limit)
+		if !ok {
+			limits.RefuseBusy(w, r)
+			return
+		}
+		defer done()
+		body, err := httpx.ReadHeld(r.Body, r.ContentLength, limit+1)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Del("Connection")
+		r.Body = httpx.Held(body)
+		turn, ok := d.Limits.Openings.Turn(r.Context(), address, device)
+		if !ok {
+			limits.RefuseBusy(w, r)
+			return
+		}
+		defer turn()
+		opened.ServeHTTP(w, r)
+	}))
+	// Without a live token it is refused, and counts as any sealed request
+	refused := d.Limits.Sealed.Middleware(upload)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r, own, ok := d.Limits.TakeRecording(w, r)
+		switch {
+		case own:
+			upload.ServeHTTP(w, r)
+		case ok:
+			refused.ServeHTTP(w, r)
+		}
 	})
 }
 

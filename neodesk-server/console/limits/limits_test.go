@@ -125,7 +125,11 @@ func TestEveryLimiterHasItsOwnAnswer(t *testing.T) {
 		for i := int64(0); i <= l.Max(); i++ {
 			last = hit(h, newRequest())
 		}
-		if last.Code != 429 || last.Body.String() != `{"success":false,"error":"`+want[l.Name()]+`"}` {
+		code := ""
+		if strings.HasPrefix(l.Name(), "recording") {
+			code = `,"code":"recording_busy"`
+		}
+		if last.Code != 429 || last.Body.String() != `{"success":false,"error":"`+want[l.Name()]+`"`+code+`}` {
 			t.Errorf("%s: %d %s", l.Name(), last.Code, last.Body.String())
 		}
 	}

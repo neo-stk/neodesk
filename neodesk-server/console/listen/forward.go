@@ -1,12 +1,12 @@
 package listen
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -99,14 +99,14 @@ func (f *apiForward) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if _, ok := out.Header["User-Agent"]; !ok {
 		out.Header["User-Agent"] = []string{""}
 	}
-	body, _ := io.ReadAll(r.Body)
+	body, _ := httpx.ReadHeld(r.Body, 0, math.MaxInt64)
 	switch {
 	case hasLength:
 		out.ContentLength = int64(len(body))
-		out.Body = io.NopCloser(bytes.NewReader(body))
+		out.Body = httpx.Held(body)
 	case len(r.TransferEncoding) > 0 && !bodylessMethods[r.Method]:
 		out.ContentLength = -1
-		out.Body = io.NopCloser(bytes.NewReader(body))
+		out.Body = httpx.Held(body)
 	}
 	if f.api != nil {
 		f.serveInProcess(w, r, out, ip)

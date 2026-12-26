@@ -36,7 +36,9 @@ const (
 	// it: the heartbeat process has the device's key too and could sign the
 	// same (docs/hybrid-encryption.md, "The service channel").
 	telemetry2Service = "neodesk telemetry2 service request"
-	telemetry2Answer  = "neodesk telemetry2 answer"
+	// telemetry2Recording is an upload of a recording (openUpload)
+	telemetry2Recording = "neodesk telemetry2 recording request"
+	telemetry2Answer    = "neodesk telemetry2 answer"
 	// signedSuffix makes the label of a signature from the one of its key
 	signedSuffix = " signed"
 )
@@ -44,6 +46,11 @@ const (
 // envelopeChannelService marks an envelope the background service seals for a
 // rule read or report, with the device's key and the service sequence.
 const envelopeChannelService = "service"
+
+// envelopeChannelRecording marks a recording upload (POST /api/record), which
+// carries any content. It has a count of its own, since the next heartbeat can
+// overtake a large piece on a slow line.
+const envelopeChannelRecording = "recording"
 
 // hybridMarkerBit is set in the last byte of the published X25519 key when the
 // server has a hybrid key too. X25519 ignores the bit and the signature of
@@ -66,6 +73,8 @@ func (c sealedCall) label() string {
 		return telemetry2Root
 	case envelopeChannelService:
 		return telemetry2Service
+	case envelopeChannelRecording:
+		return telemetry2Recording
 	default:
 		return telemetry2Request
 	}
@@ -79,6 +88,8 @@ func (c sealedCall) sequencePrefix() string {
 		return rootSequenceConfigPrefix
 	case envelopeChannelService:
 		return serviceSequenceConfigPrefix
+	case envelopeChannelRecording:
+		return recordingSequenceConfigPrefix
 	default:
 		return telemetrySequenceConfigPrefix
 	}
@@ -162,7 +173,10 @@ func requestParts(e telemetryEnvelope, call sealedCall) (parts [][]byte, box []b
 	}
 	kem, err1 := base64.StdEncoding.DecodeString(e.KEMCiphertext)
 	responseKey, err2 := base64.StdEncoding.DecodeString(e.ResponseKey)
-	box, err3 := base64.StdEncoding.DecodeString(e.Ciphertext)
+	box, err3 := e.box, error(nil)
+	if box == nil {
+		box, err3 = base64.StdEncoding.DecodeString(e.Ciphertext)
+	}
 	if err1 != nil || err2 != nil || err3 != nil || len(responseKey) != hybrid.PublicKeySize {
 		return nil, nil, false
 	}

@@ -34,7 +34,8 @@ read" is a GET or HEAD with a session.
 | `recordings` | `recordingLimiter` (Go only) | 60 s | 240, fixed | device token or recording, and address | everything but `POST /api/record` with a bearer token and `PUT /api/recordings/{id}/upload/{pos}` | Too many requests. Please try again later. |
 | `recordings` | `recordingAddressLimiter` (Go only) | 60 s | 6000, fixed | address | everything but `POST /api/record` with a bearer token and `PUT /api/recordings/{id}/upload/{pos}` | Too many requests. Please try again later. |
 
-Every 429 body is `{"success":false,"error":"<text>"}`.
+Every 429 body is `{"success":false,"error":"<text>"}`, with
+`"code":"recording_busy"` for a recording upload.
 
 A variable that is not a number, or zero, gives the default. Text after
 the digits is ignored (`7.9` and `7abc` are 7). A negative maximum refuses
@@ -51,6 +52,8 @@ viewer's it is the session of the account the recording is of, or the upload
 token of a guest link's recording. It is looked up after the two have counted.
 An upload that came through the client API port was counted there
 (`wanRecordingLimiter`, `wanRecordingAddressLimiter`) and isn't counted again.
+One in an envelope counts here before it is opened and not against `Sealed`, but
+for one without a live token.
 
 Node mounted these in `server.js` (step 11 of the pipeline) with
 `app.use(path, limiter)`: the path itself and everything below it, in any
@@ -160,8 +163,8 @@ Sign-in and enrollment paths (`/api/login`, `/api/logout`,
 | `wanAddressBookLimiter` | 600 | the address book entry API (`/api/ab/settings`, `/api/ab/shared/profiles`, `/api/ab/peers` and the paths with a book's GUID) with a bearer token, per device and address: the apps send one request per entry or tag they change | `{"error":"Too many requests"}` |
 | `wanCompanionUpdateLimiter` | 3000 | `GET /api/companion-update/...` (an update's manifest, signature and package) that names no device, per address and outside the 60: installed Companions name no device there, and those behind one office address check at about the same time after start-up | `{"error":"Too many requests"}` |
 | `wanTelemetryKeyLimiter` | 600 | `GET /api/telemetry/key` that names no device, per address and outside the 60: without the server's key an app seals nothing | `{"error":"Too many requests"}` |
-| `wanRecordingLimiter` | 240 | `POST /api/record` with a bearer token, per token and address. With a live device token the upload counts against this and the next limiter only | `{"error":"Too many requests"}` |
-| `wanRecordingAddressLimiter` | 6000 | the same uploads, all computers of the address together | `{"error":"Too many requests"}` |
+| `wanRecordingLimiter` | 240 | `POST /api/record` with a bearer token, per token and address. With a live device token the upload counts against this and the next limiter only | `{"success":false,"error":"Too many requests","code":"recording_busy"}` |
+| `wanRecordingAddressLimiter` | 6000 | the same uploads, all computers of the address together | `{"success":false,"error":"Too many requests","code":"recording_busy"}` |
 | `wanSignInPollLimiter` | 180 | `GET /api/oidc/auth-query`, which the desktop app asks every second during a browser sign-in | `{"error":"Too many requests"}` |
 | `wanAuditLimiter` | 20 | POST below `/api/audit/`, per device and address when it names a device | `{"error":"Audit rate limit exceeded"}` |
 | `wanLoginLimiter` | 5 | `/api/login`, `/api/logout` | `{"error":"Too many requests, please try again later"}` |
@@ -185,5 +188,12 @@ body is read. At most 128,000,000 bytes of these are in memory at once,
 64,000,000 of one address and 32,000,000 of one device. The client API port,
 the API port and the console's port share this room, also with the browser
 viewer's uploads, where a recording counts like a device. One more waits up to
-15 seconds for room and then gets 503 `{"error":"Too many large requests"}`, a
-piece of the viewer's 503 `{"success":false,"error":"<text>"}`.
+15 seconds for room and then gets 503
+`{"success":false,"error":"Too many large requests","code":"recording_busy"}`
+with `Retry-After`, a piece of the viewer's 503
+`{"success":false,"error":"<text>"}`.
+
+An upload in an envelope has 5,337,430 bytes at most, which carry 4,000,000 of
+the recording: opening one takes several times that in memory. Once it has
+arrived it waits up to 10 seconds for a turn (`Openings`), and then gets the
+same 503. Four are opened at once, three of one address and one of one device.

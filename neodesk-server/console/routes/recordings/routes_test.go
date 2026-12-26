@@ -373,6 +373,12 @@ func TestAlwaysWithStorageUnreachable(t *testing.T) {
 	if len(audit(w, "recording_unavailable")) != 1 {
 		t.Fatalf("audit: %v", w.AuditRows())
 	}
+	// The app is told when to send its call again
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	app := w.SignedOut().Do("POST", "/api/record?type=new&file=incoming_PC1_1_display0_vp9.webm", "", "Authorization", "Bearer tok-pc1")
+	if app.Status != 503 || app.Header.Get("Retry-After") != "30" {
+		t.Errorf("the app's start: %d %s, Retry-After %q", app.Status, app.Body, app.Header.Get("Retry-After"))
+	}
 	check := admin.Do("POST", "/api/recordings/storage/check", "{}")
 	if !strings.Contains(check.Body, `"ok":false`) {
 		t.Fatalf("check: %s", check.Body)
