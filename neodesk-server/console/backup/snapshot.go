@@ -221,7 +221,7 @@ type SnapshotOptions struct {
 //     dropped;
 //   - folders: those whose name is not taken yet are added;
 //   - groups: user groups, device groups and rules whose guid is not taken
-//     yet are added, failures of single ones are ignored;
+//     yet are added, one that fails leaves a warning that names it;
 //   - address books: saved for the account the row names by user_id, or
 //     by username in a snapshot made on PostgreSQL; a row for an account
 //     that does not exist is skipped.
@@ -292,7 +292,7 @@ func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions
 	}
 
 	if o.Groups {
-		if err := s.restoreGroups(ctx, cons); err != nil {
+		if err := s.restoreGroups(ctx, cons, &res); err != nil {
 			res.Warnings = append(res.Warnings, "Groups restore failed: "+driverMessage(err))
 		} else {
 			res.Restored = append(res.Restored, "groups")
@@ -402,8 +402,18 @@ func (s *Service) restoreFolders(ctx context.Context, folders []any) error {
 	return nil
 }
 
-func (s *Service) restoreGroups(ctx context.Context, cons any) error {
+// errNoGUID is why a group or rule without a guid is not added.
+var errNoGUID = errors.New("it has no guid")
+
+func (s *Service) restoreGroups(ctx context.Context, cons any, res *RestoreResult) error {
 	db := s.o.Store
+	// warn names an entry that could not be added, by its guid when it has
+	// no name
+	warn := func(kind string, entry any, err error) {
+		if err != nil {
+			res.Warnings = append(res.Warnings, kind+" "+jsString(orValue(prop(entry, "name"), prop(entry, "guid")))+" restore failed: "+driverMessage(err))
+		}
+	}
 	guidsOf := func(rows []*goapi.Object) map[any]bool {
 		set := map[any]bool{}
 		for _, r := range rows {
@@ -424,8 +434,10 @@ func (s *Service) restoreGroups(ctx context.Context, cons any) error {
 			if err != nil {
 				return err
 			}
-			if truthy(guid) && !inSet(have, guid) {
-				_ = createUserGroup(ctx, db, guid, prop(g, "name"), orValue(prop(g, "note"), ""))
+			if !truthy(guid) {
+				warn("User group", g, errNoGUID)
+			} else if !inSet(have, guid) {
+				warn("User group", g, createUserGroup(ctx, db, guid, prop(g, "name"), orValue(prop(g, "note"), "")))
 			}
 		}
 	}
@@ -440,8 +452,10 @@ func (s *Service) restoreGroups(ctx context.Context, cons any) error {
 			if err != nil {
 				return err
 			}
-			if truthy(guid) && !inSet(have, guid) {
-				_ = createDeviceGroup(ctx, db, guid, prop(g, "name"), orValue(prop(g, "note"), ""))
+			if !truthy(guid) {
+				warn("Device group", g, errNoGUID)
+			} else if !inSet(have, guid) {
+				warn("Device group", g, createDeviceGroup(ctx, db, guid, prop(g, "name"), orValue(prop(g, "note"), "")))
 			}
 		}
 	}
@@ -456,14 +470,18 @@ func (s *Service) restoreGroups(ctx context.Context, cons any) error {
 			if err != nil {
 				return err
 			}
-			if !truthy(guid) || inSet(have, guid) {
+			if !truthy(guid) {
+				warn("Rule", r, errNoGUID)
+				continue
+			}
+			if inSet(have, guid) {
 				continue
 			}
 			enabled := prop(r, "enabled")
 			if enabled == branding.Undefined {
 				enabled = float64(1)
 			}
-			_ = createStrategy(ctx, db, guid, prop(r, "name"), prop(r, "user_group_guid"), prop(r, "device_group_guid"), enabled, prop(r, "permissions"))
+			warn("Rule", r, createStrategy(ctx, db, guid, prop(r, "name"), prop(r, "user_group_guid"), prop(r, "device_group_guid"), enabled, prop(r, "permissions")))
 		}
 	}
 	return nil
