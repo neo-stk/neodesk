@@ -18,19 +18,6 @@ func zonedStores(t *testing.T, zone string, test func(t *testing.T, store Databa
 	})
 }
 
-// parseStoredTime reads a time the database hands back as text, with or
-// without a zone; text without a zone is UTC.
-func parseStoredTime(t *testing.T, text string) time.Time {
-	t.Helper()
-	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02 15:04:05Z07", "2006-01-02 15:04:05.999999Z07", time.RFC3339} {
-		if tm, err := time.Parse(layout, text); err == nil {
-			return tm
-		}
-	}
-	t.Fatalf("unreadable time %q", text)
-	return time.Time{}
-}
-
 // TestTimesAsTextKeepTheirInstant: the API server passes UTC times as text
 // without a zone. They mean the same instant on a PostgreSQL whose time zone
 // is not UTC: a telemetry command queued for ten minutes is pending, and a
@@ -63,7 +50,7 @@ func TestTimesAsTextKeepTheirInstant(t *testing.T) {
 				if len(pending) != 1 {
 					t.Fatalf("%d pending commands, want the one queued for ten minutes", len(pending))
 				}
-				if got := parseStoredTime(t, pending[0].ExpiresAt.String()); !got.Equal(expires) {
+				if got := pending[0].ExpiresAt; !got.Equal(expires) {
 					t.Errorf("command expires %s, written %s", got.UTC(), expires)
 				}
 
@@ -93,8 +80,8 @@ func TestTimesAsTextKeepTheirInstant(t *testing.T) {
 					if err != nil || got == nil {
 						t.Fatalf("session after %d touches: %v %v", touch, got, err)
 					}
-					if at := parseStoredTime(t, got.ExpiresAt.String()); !at.Equal(sessionExpiry) {
-						t.Fatalf("session expiry after %d touches %s, written %s", touch, at.UTC(), sessionExpiry)
+					if !got.ExpiresAt.Equal(sessionExpiry) {
+						t.Fatalf("session expiry after %d touches %s, written %s", touch, got.ExpiresAt.UTC(), sessionExpiry)
 					}
 					now := time.Now().UTC().Format("2006-01-02 15:04:05")
 					if err := database.TouchClientSession(got.ID, got.ExpiresAt.String(), now); err != nil {
