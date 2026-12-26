@@ -132,7 +132,16 @@ func CheckSettings(updates, current any) (problems []Problem) {
 		refuse(field, RefusedColor)
 	}
 
-	flat := flattenAppearanceInput(updates)
+	flat, err := FlattenAppearanceInput(updates)
+	if err != nil {
+		// only a background size without a text fails there
+		for _, size := range [][2]string{{"console", "bg_size"}, {"rdclient", "rdclient_bg_size"}} {
+			if _, err := ToString(sentSetting(updates, size[0], size[1])); err != nil {
+				refuse(size[1], RefusedChoice)
+			}
+		}
+		return problems
+	}
 	defer func() { problems = withoutStored(problems, updates, flat, current) }()
 	for _, key := range flat.Keys() {
 		value, _ := flat.Get(key)
