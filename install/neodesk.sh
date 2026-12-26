@@ -123,10 +123,10 @@ replace_file() {
 }
 
 # place_manager_commands SRC BIN: the installer SRC as neodesk-setup, the
-# command line neodesk as a copy of the server binary BIN, and the old
-# manager at /usr/local/sbin/neodesk gone, since it comes first in root's
-# PATH. Returns 0 for that, 1 when neodesk-setup could not be written, 2
-# when BIN does not hand the installer's options over yet and 3 when
+# command line neodesk as a copy of BIN, a server binary that was checked
+# (checked_server_binary), and the old manager at /usr/local/sbin/neodesk
+# gone, since it comes first in root's PATH. Returns 0 for that, 1 when
+# neodesk-setup could not be written, 2 when BIN does not hand the installer's options over yet and 3 when
 # another program has neodesk's place. With 2 and 3 an old manager stays,
 # as the newest installer, so sudo neodesk keeps working.
 place_manager_commands() {
@@ -149,25 +149,14 @@ place_manager_commands() {
     return "$rc"
 }
 
-# installed_server_binary: the binary the service runs (the ExecStart of
-# its unit), else the default place
-installed_server_binary() {
-    local unit="${SERVER_UNIT:-/etc/systemd/system/neodesk-server.service}" bin=""
-    [ ! -f "$unit" ] || bin=$(sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "$unit" | head -n 1)
-    printf '%s\n' "${bin:-/opt/neodesk/neodesk-server}"
-}
-
 # Run from the manager's old place: an update by an older copy (3.6.0-rc.4
 # or older) saved this installer as /usr/local/sbin/neodesk. As root, it
-# finishes the move before anything else and hands this call to neodesk,
-# which gives the installer's options back to neodesk-setup. The file it
-# runs from is unlinked, never written over.
+# goes on as neodesk-setup, whose next update removes the old place.
 if [ -n "$NEODESK_SELF" ] && [ "$EUID" -eq 0 ] \
-    && [ "$(readlink -f "$NEODESK_SELF" 2>/dev/null)" = "$(readlink -f "$OLD_MANAGER_COMMAND" 2>/dev/null)" ]; then
-    if place_manager_commands "$NEODESK_SELF" "$(installed_server_binary)"; then
-        echo "The installer's manager is neodesk-setup now, and neodesk is the command line (neodesk --help)." >&2
-        exec "$CLI_COMMAND" "$@"
-    fi
+    && [ "$(readlink -f "$NEODESK_SELF" 2>/dev/null)" = "$(readlink -f "$OLD_MANAGER_COMMAND" 2>/dev/null)" ] \
+    && replace_file "$NEODESK_SELF" "$MANAGER_COMMAND"; then
+    echo "The installer's manager is neodesk-setup now: sudo neodesk-setup --update brings the command line neodesk." >&2
+    exec "$MANAGER_COMMAND" "$@"
 fi
 
 # Auto mode flag
@@ -207,10 +196,12 @@ NODE_PUBLIC_ADDR="${NODE_PUBLIC_ADDR:-}"
 NODE_FORWARD=false
 # The release key (DECISIONS A152): the public half of the ed25519 key
 # that signs each release's manifest. A binary with verify-release carries
-# the same key; without one, openssl checks a download with this copy.
+# the same key; openssl checks a download with this copy.
 RELEASE_PUBLIC_KEY_PEM='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAiwissiXvSjeFFsG8SdKEZq11uAtRLWCrD7Ky1vfY2n4=
 -----END PUBLIC KEY-----'
+# The project's own releases, whatever repository .env names
+OWN_RELEASES="https://github.com/neo-stk/neodesk/releases/download"
 
 # Relay server selection mode:
 #   auto   - detect public IP (default, best for internet-facing servers)
@@ -701,13 +692,19 @@ server_binary_path() {
     printf '%s\n' "$RUSTDESK_PATH/neodesk-server"
 }
 
+# binary_says BIN TEXT: the program BIN has TEXT in it. What is no file, or
+# has no end, says nothing.
+binary_says() {
+    [ -f "$1" ] && timeout 60 grep -a -q -F -- "$2" "$1" 2>/dev/null
+}
+
 # True when the installed binary carries the commands of the release with
 # the console inside (upgrade-env, env merge, config, reset-password, check,
 # update). Read from the file: an older binary would take an unknown
 # command for its own arguments and start a server.
 binary_has_subcommands() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'upgrade-env --from FILE' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'upgrade-env --from FILE'
 }
 
 # run_as_service_user CMD...: runs a command as the service account, with the
@@ -1019,23 +1016,70 @@ installer_release_base() {
     printf '%s\n' "$releases/v$version"
 }
 
+# openssl_checks_releases: openssl here checks ed25519 signatures, as
+# OpenSSL 3 does; else RELEASE_CHECK_PROBLEM says why not.
+openssl_checks_releases() {
+    local work rc=0
+    if ! ensure_openssl; then
+        RELEASE_CHECK_PROBLEM="openssl is missing and could not be installed"
+    elif openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
+        # Where it only knows the option (FIPS mode), it refuses a good signature too
+        work=$(mktemp -d) || return 1
+        printf '%s\n' '-----BEGIN PUBLIC KEY-----' 'MCowBQYDK2VwAyEA6i32c+aPw1b8i8C4x0Qy6zcssKO+ebxUcgPKzf2SgGg=' '-----END PUBLIC KEY-----' > "$work/key.pem"
+        printf 'neodesk' > "$work/text"
+        printf '%s' 'HFangtsxyQODKbjL8c/UvpZ6d+OkrDjnV0pMg2ktNao5ijeFb2OD63/HzzjsFA91MJtb740TeFDCdg4agSlJDA==' | base64 -d > "$work/sig"
+        openssl pkeyutl -verify -pubin -inkey "$work/key.pem" -rawin -in "$work/text" -sigfile "$work/sig" >/dev/null 2>&1 || rc=1
+        rm -rf -- "${work:?}"
+        [ "$rc" != 0 ] || return 0
+        RELEASE_CHECK_PROBLEM="$(openssl version 2>/dev/null | cut -d' ' -f1-2) refuses ed25519 signatures here (FIPS mode?)"
+    else
+        RELEASE_CHECK_PROBLEM="$(openssl version 2>/dev/null | cut -d' ' -f1-2) checks no ed25519 signatures (OpenSSL 3 does)"
+    fi
+    return 1
+}
+
+# release_checker: a server binary that checks releases (verify-release) on
+# a machine without OpenSSL 3, one that only root may replace: a relay
+# node's, else the command line neodesk, when the release neodesk-setup is
+# of lists its SHA-256. Fails when there is none.
+release_checker() {
+    local bin version sums
+    bin=$(server_binary_path)
+    if [ -n "$(find "$bin" "$(dirname "$bin")" -maxdepth 0 \( ! -uid 0 -o -type l -o -perm /022 \) 2>&1)" ] \
+        || ! binary_says "$bin" 'verify-release --sums FILE'; then
+        bin="$CLI_COMMAND"
+        [ ! -L "$bin" ] && binary_says "$bin" 'verify-release --sums FILE' || return 1
+        version=$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' "$MANAGER_COMMAND" 2>/dev/null | head -n 1)
+        sums=$(mktemp) || return 1
+        fetch_release_file "$OWN_RELEASES/v$version" SHA256SUMS "$sums" >/dev/null
+        [ "$(listed_sum "$sums" "$(release_asset_name)")" = "$(file_sum "$bin")" ] || bin=""
+        rm -f "$sums"
+    fi
+    [ -n "$bin" ] && printf '%s\n' "$bin"
+}
+
+# listed_sum LIST NAME: the SHA-256 the SHA256SUMS file LIST has for NAME
+listed_sum() {
+    awk -v name="$2" '$2 == name || $2 == "*" name { print tolower($1); exit }' "$1" 2>/dev/null
+}
+
 # verify_release_list DIR NAME: DIR/NAME is the file of that name the
 # release's SHA256SUMS (DIR/SHA256SUMS) lists, and the list's signature
-# (DIR/SHA256SUMS.sig) verifies: by the installed neodesk-server when it
-# can (verify-release --sums), else by openssl with RELEASE_PUBLIC_KEY_PEM.
+# (DIR/SHA256SUMS.sig) verifies: by openssl with RELEASE_PUBLIC_KEY_PEM,
+# without OpenSSL 3 by release_checker (verify-release --sums).
 # Returns 0 when checked, 1 when refused, 2 when this machine cannot check
 # an ed25519 signature.
 verify_release_list() {
-    local dir="$1" name="$2" installed work rc=0
-    installed=$(server_binary_path)
-    if [ -x "$installed" ] && grep -a -q -F 'verify-release --sums FILE' "$installed" 2>/dev/null; then
-        "$installed" verify-release --sums "$dir/SHA256SUMS" --signature "$dir/SHA256SUMS.sig" \
-            --name "$name" "$dir/$name" >/dev/null 2>&1 || return 1
+    local dir="$1" name="$2" checker work rc=0
+    [ -s "$dir/SHA256SUMS.sig" ] || return 1
+    [ "$(file_sum "$dir/$name")" = "$(listed_sum "$dir/SHA256SUMS" "$name")" ] || return 1
+    if ! openssl_checks_releases; then
+        checker=$(release_checker) || return 2
+        # Called neodesk, the binary knows the command line only
+        (exec -a neodesk-server "$checker" verify-release --sums "$dir/SHA256SUMS" --signature "$dir/SHA256SUMS.sig" \
+            --name "$name" "$dir/$name") >/dev/null 2>&1 || return 1
         return 0
     fi
-    [ -s "$dir/SHA256SUMS.sig" ] || return 1
-    ensure_openssl || return 2
-    openssl pkeyutl -help 2>&1 | grep -q -- '-rawin' || return 2
     work=$(mktemp -d) || return 1
     printf '%s\n' "$RELEASE_PUBLIC_KEY_PEM" > "$work/key.pem"
     { printf 'neodesk-release-files-v1\n'; cat "$dir/SHA256SUMS"; } > "$work/payload"
@@ -1047,14 +1091,65 @@ verify_release_list() {
     return "$rc"
 }
 
-# fetch_release_installer DEST: neodesk.sh of the release
-# (installer_release_base) into DEST, when the release's SHA256SUMS names
+# checked_server_binary DEST: the server binary for the command line neodesk
+# into DEST, a file of root's own, open to others once it is checked: the
+# installed one when this run put it in or the signed SHA256SUMS of its
+# release lists it, else that release's own. The release is one of the
+# project's: the installed one's when that is newer than this installer,
+# else this installer's.
+checked_server_binary() {
+    local dest="$1" version tag base asset work code rc
+    local -a tags=("v$VERSION")
+    # As the service account, no more than a server binary has, and not for ever
+    run_as_service_user timeout 60 head -c 400M "$(server_binary_path)" > "$dest" 2>/dev/null || true
+    version=$(printf '%s\n' "${STAGED_SERVER_VERSION:-}" | awk '{ print $2 }')
+    if [ "$(file_sum "$dest")" = "${CHECKED_SERVER_SUM:-none}" ] && ! version_newer "$VERSION" "$version"; then
+        chmod 755 "$dest"
+        return 0
+    fi
+    asset=$(release_asset_name) || return 1
+    [[ "$VERSION" != *-dev* ]] || tags=(dev)
+    version=$(installed_version | awk '{ print $2 }')
+    if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && version_newer "$version" "$VERSION"; then
+        if [[ "$version" == *-dev* ]]; then tags=(dev "${tags[@]}"); else tags=("v$version" "${tags[@]}"); fi
+    fi
+    for tag in "${tags[@]}"; do
+        base="$OWN_RELEASES/$tag"
+        work=$(mktemp -d) || return 1
+        rc=1
+        code=$(fetch_release_file "$base" SHA256SUMS "$work/SHA256SUMS")
+        if [ "$code" = 200 ] \
+            && [ "$(fetch_release_file "$base" SHA256SUMS.sig "$work/SHA256SUMS.sig")" = 200 ]; then
+            if [ "$(listed_sum "$work/SHA256SUMS" "$asset")" = "$(file_sum "$dest")" ]; then
+                cp "$dest" "$work/$asset"
+            else
+                fetch_release_file "$base" "$asset" "$work/$asset" >/dev/null
+            fi
+            rc=0
+            verify_release_list "$work" "$asset" || rc=$?
+            if [ "$rc" = 2 ] && [ "$tag" = "v$VERSION" ]; then
+                print_warning "The command line neodesk is checked by its SHA-256 over HTTPS only ($RELEASE_CHECK_PROBLEM)"
+                rc=0
+            fi
+            [ "$rc" != 0 ] || { cat "$work/$asset" > "$dest" && chmod 755 "$dest"; }
+        fi
+        rm -rf -- "${work:?}"
+        [ "$rc" != 0 ] || return 0
+        # GitHub can't be reached
+        [ "$code" != 000 ] || break
+    done
+    return 1
+}
+
+# fetch_release_installer DEST [BASE]: neodesk.sh of the release at BASE
+# (installer_release_base unless given) into DEST, when the release's SHA256SUMS names
 # it and the list's signature verifies (verify_release_list; with
 # --skip-verify its SHA-256 only). Returns 1 when the release has no
 # neodesk.sh (3.6.0-rc.4 and older), 2 when a check refused it.
 fetch_release_installer() {
     local dest="$1" base work code expected rc=0
-    base=$(installer_release_base) || return 1
+    base="${2:-}"
+    [ -n "$base" ] || base=$(installer_release_base) || return 1
     work=$(mktemp -d) || return 1
     code=$(fetch_release_file "$base" SHA256SUMS "$work/SHA256SUMS")
     expected=""
@@ -1087,16 +1182,22 @@ fetch_release_installer() {
 # copy (a download, a checkout), it takes itself. Run as neodesk-setup (an
 # update) or piped from curl, it takes neodesk.sh of the release it
 # installs (fetch_release_installer), and keeps itself when that release
-# has none or it does not pass the check.
+# has none, an older one, or one that does not pass the check.
 install_manager_command() {
-    local self="$NEODESK_SELF" tmp real rc=0 got=0
+    local self="$NEODESK_SELF" tmp bin base real rc=0 got=0
     tmp=$(mktemp) || return 0
     real=$(readlink -f "$self" 2>/dev/null || true)
     if [ -n "$self" ] && [ -f "$self" ] && [ "$real" != "$(readlink -f "$MANAGER_COMMAND" 2>/dev/null)" ] \
         && [ "$real" != "$(readlink -f "$OLD_MANAGER_COMMAND" 2>/dev/null)" ]; then
         cp "$self" "$tmp"
     else
-        fetch_release_installer "$tmp" || got=$?
+        # Never an installer older than this one: its own release's then
+        for base in "" "$OWN_RELEASES/v$VERSION"; do
+            got=0
+            fetch_release_installer "$tmp" "$base" || got=$?
+            if [ "$got" = 0 ] && version_newer "$VERSION" "$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' "$tmp" | head -n 1)"; then got=1; fi
+            [ "$got" != 0 ] || break
+        done
     fi
     if [ "$got" != 0 ]; then
         if [ "$got" = 2 ]; then
@@ -1110,13 +1211,20 @@ install_manager_command() {
             return 0
         fi
     fi
-    place_manager_commands "$tmp" "$(server_binary_path)" || rc=$?
-    rm -f "$tmp"
+    # Beside the command line: a program can't run from every /tmp
+    mkdir -p "$(dirname "$CLI_COMMAND")"
+    bin=$(mktemp "$(dirname "$CLI_COMMAND")/.neodesk.XXXXXX") || return 0
+    checked_server_binary "$bin" || rm -f "$bin"
+    place_manager_commands "$tmp" "$bin" || rc=$?
+    [ -f "$bin" ] || rc=5
+    rm -f "$tmp" "$bin"
+    local cli="sudo runuser -u $SERVICE_USER -- $(server_binary_path) cli"
     case "$rc" in
         0) print_info "Manage this install with: sudo $(basename "$MANAGER_COMMAND"); the command line: neodesk --help" ;;
         2) print_info "Manage this install with: sudo $(basename "$MANAGER_COMMAND") (the command line neodesk comes with the next server update)" ;;
-        3) print_warning "$CLI_COMMAND is another program, so it stays; the command line is $(server_binary_path) cli" ;;
-        4) print_warning "Could not copy the server binary to $CLI_COMMAND; the command line is $(server_binary_path) cli (as root)" ;;
+        3) print_warning "$CLI_COMMAND is another program, so it stays; the command line: $cli" ;;
+        4) print_warning "Could not copy the server binary to $CLI_COMMAND; the command line: $cli" ;;
+        5) print_warning "$CLI_COMMAND stays as it is: no signed release could be read and checked for it. The next update tries again" ;;
         *) print_warning "Could not save the neodesk-setup command; run this installer again for updates" ;;
     esac
     return 0
@@ -4562,7 +4670,7 @@ download_release_binary() {
             2)
                 print_error "The release signature cannot be checked on this machine: $RELEASE_CHECK_PROBLEM."
                 print_info "Nothing was installed. Run this again with --skip-verify to take the release by its SHA-256"
-                print_info "alone, or install OpenSSL 3. Later updates are checked by the installed neodesk-server."
+                print_info "alone, or install OpenSSL 3. Later updates are checked by the command neodesk."
                 return 1
                 ;;
             *)
@@ -4580,7 +4688,7 @@ download_release_binary() {
 # signature itself, with the release key it carries (verify-release).
 binary_verifies_releases() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'verify-release --manifest FILE' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'verify-release --manifest FILE'
 }
 
 # manifest_field MANIFEST KEY CHARS: the value of the field KEY of
@@ -4634,44 +4742,33 @@ ensure_openssl() {
 
 # verify_release_files DIR ASSET BRANCH: DIR/ASSET is a binary the signed
 # manifest of the release (DIR/manifest.json and DIR/manifest.sig) names,
-# and the release is of the channel's BRANCH. The installed binary checks
-# it when it can (verify-release, with the release key it carries), else
-# openssl with RELEASE_PUBLIC_KEY_PEM. Returns 0 when checked, 1 when
+# and the release is of the channel's BRANCH. openssl checks it with
+# RELEASE_PUBLIC_KEY_PEM, without OpenSSL 3 release_checker (verify-release,
+# with the release key it carries). Returns 0 when checked, 1 when
 # refused, 2 when this machine cannot check an ed25519 signature
 # (RELEASE_CHECK_PROBLEM says why).
 verify_release_files() {
-    local dir="$1" asset="$2" branch="$3" installed out rc=0 work sum
+    local dir="$1" asset="$2" branch="$3" checker out rc=0 work sum
     RELEASE_CHECK_PROBLEM=""
-    installed=$(server_binary_path)
     if [ ! -s "$dir/manifest.json" ] || [ ! -s "$dir/manifest.sig" ]; then
         print_error "The release has no signed manifest (manifest.json and manifest.sig), so $asset is not installed"
         return 1
     fi
-    if binary_verifies_releases "$installed"; then
-        out=$("$installed" verify-release --manifest "$dir/manifest.json" --signature "$dir/manifest.sig" \
-            --name "$asset" "$dir/$asset" 2>&1) || rc=$?
-        case "$rc" in
-            0)
-                if [ "$(manifest_field "$dir/manifest.json" branch '[A-Za-z0-9_./-]+' || true)" != "$branch" ]; then
-                    print_error "The release is not one of the $branch channel, so $asset is not installed"
-                    return 1
-                fi
-                print_success "Release signature checked by the installed neodesk-server (${out#verified: })"
-                return 0
-                ;;
-            1)
-                print_error "The installed neodesk-server refused the release: ${out#neodesk-server verify-release: }"
-                return 1
-                ;;
-        esac
-    fi
-    if ! ensure_openssl; then
-        RELEASE_CHECK_PROBLEM="openssl is missing and could not be installed"
-        return 2
-    fi
-    if ! openssl pkeyutl -help 2>&1 | grep -q -- '-rawin'; then
-        RELEASE_CHECK_PROBLEM="$(openssl version 2>/dev/null | cut -d' ' -f1-2) checks no ed25519 signatures (OpenSSL 3 does)"
-        return 2
+    if ! openssl_checks_releases; then
+        if ! checker=$(release_checker); then
+            [ ! -e "$CLI_COMMAND" ] || RELEASE_CHECK_PROBLEM+=", and $CLI_COMMAND can't stand in, it is not the file of the release neodesk-setup is of"
+            return 2
+        fi
+        if ! out=$(exec -a neodesk-server "$checker" verify-release --manifest "$dir/manifest.json" --signature "$dir/manifest.sig" \
+            --name "$asset" "$dir/$asset" 2>&1); then
+            print_error "$checker refused the release: ${out#neodesk-server verify-release: }"
+            return 1
+        elif [ "$(manifest_field "$dir/manifest.json" branch '[A-Za-z0-9_./-]+' || true)" != "$branch" ]; then
+            print_error "The release is not one of the $branch channel, so $asset is not installed"
+            return 1
+        fi
+        print_success "Release signature checked by $checker (${out#verified: })"
+        return 0
     fi
     work=$(mktemp -d) || return 1
     printf '%s\n' "$RELEASE_PUBLIC_KEY_PEM" > "$work/key.pem"
@@ -4889,8 +4986,8 @@ find_binary_release() {
 
 # check_binary_release FILE: FILE, found in the release
 # find_binary_release named, is the binary for this machine and the
-# release's SHA256SUMS carries a good signature (verify_release_list, by
-# the installed neodesk-server when it can). Nothing has run FILE yet.
+# release's SHA256SUMS carries a good signature (verify_release_list).
+# Nothing has run FILE yet.
 # Returns 1 when refused.
 check_binary_release() {
     local file="$1" asset rc=0
@@ -4918,8 +5015,8 @@ check_binary_release() {
 # verify_binary_file FILE VERSION: FILE, a binary given with --binary, is
 # checked the way a download is when VERSION names a release of
 # UPDATE_GITHUB_OWNER/UPDATE_GITHUB_REPO: its SHA-256 is one the release's
-# SHA256SUMS lists, and the list's signature verifies (verify_release_list,
-# by the installed neodesk-server when it can). A version without a
+# SHA256SUMS lists, and the list's signature verifies
+# (verify_release_list). A version without a
 # release (a build of main, a fork's) or no answer (offline) leaves the
 # file unchecked and says so (binary_not_checked); --skip-verify checks
 # nothing. Returns 1 when the release refuses the file.
@@ -5066,6 +5163,7 @@ obtain_server_binary() {
         verify_binary_file "$STAGED_SERVER_BINARY" "$(printf '%s\n' "$line" | awk 'NR == 1 { print $2 }')" || return 1
     fi
     STAGED_SERVER_VERSION="$line"
+    CHECKED_SERVER_SUM=$(file_sum "$STAGED_SERVER_BINARY")
     print_success "New binary: $line"
     note_server_version "$line"
 }
@@ -5344,7 +5442,7 @@ generate_ssl_certificates() {
     # without the cert command leaves it to openssl
     local bin
     bin=$(server_binary_path)
-    if [ -x "$bin" ] && grep -q 'cert --out DIR' "$bin" 2>/dev/null; then
+    if [ -x "$bin" ] && binary_says "$bin" 'cert --out DIR'; then
         local -a cert_args=(cert --out "$ssl_dir" --force)
         [ -n "${SSL_DOMAIN:-}" ] && cert_args+=(--host "$SSL_DOMAIN")
         [ -n "$relay_host" ] && cert_args+=(--host "$relay_host")
@@ -5687,14 +5785,14 @@ backup_migration_source() {
 # (sqlite2pg, pg2sqlite, rust2go and backup of a SQLite file).
 binary_migrates() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'migrate -mode sqlite2pg' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'migrate -mode sqlite2pg'
 }
 
 # binary_backs_up [BIN]: true when the binary carries the backup command
 # (the console's full backup, also of PostgreSQL, while the server runs).
 binary_backs_up() {
     local bin="${1:-$(server_binary_path)}"
-    [ -x "$bin" ] && grep -a -q -F 'backup [--out DIR]' "$bin" 2>/dev/null
+    [ -x "$bin" ] && binary_says "$bin" 'backup [--out DIR]'
 }
 
 # server_migrate ARGS...: the installed binary's migrate command, as the
@@ -5717,7 +5815,7 @@ migration_can_use() {
 # from DATABASE_URL; older ones read DB_URL and DB_TYPE only.
 binary_reads_database_url() {
     local bin="${1:-$(server_binary_path)}"
-    [ -f "$bin" ] && grep -a -q -F 'Remove DB_TYPE to use DATABASE_URL' "$bin" 2>/dev/null
+    [ -f "$bin" ] && binary_says "$bin" 'Remove DB_TYPE to use DATABASE_URL'
 }
 
 # unit_environment UNIT: the KEY=VALUE pairs of a unit's Environment= lines,
@@ -6166,7 +6264,8 @@ note_console_port_move() {
 
 # file_sum FILE: the SHA-256 of FILE, empty when there is none.
 file_sum() {
-    sha256sum "$1" 2>/dev/null | awk '{ print $1 }'
+    [ -f "$1" ] || return 0
+    timeout 120 sha256sum "$1" 2>/dev/null | awk '{ print $1 }'
 }
 
 # server_update_args: what update_go_install passes to neodesk-server
@@ -6175,7 +6274,7 @@ file_sum() {
 # itself).
 server_update_args() {
     printf '%s\n' --yes
-    grep -a -q -F -- '--no-restart-hint' "$(server_binary_path)" 2>/dev/null && printf '%s\n' --no-restart-hint
+    binary_says "$(server_binary_path)" '--no-restart-hint' && printf '%s\n' --no-restart-hint
     return 0
 }
 
@@ -6695,7 +6794,7 @@ running_as_installed_manager() {
 # one (an older installer has fewer checks, never more). The release's
 # neodesk.sh must be the one
 # its SHA256SUMS lists and the list's signature must verify
-# (verify_release_list, by the installed neodesk-server when it can);
+# (verify_release_list);
 # then it runs with this run's options, and this run ends with its exit
 # status. Nothing is stopped, backed up or
 # installed before. Returns when this installer goes on itself: it is the
@@ -6868,6 +6967,8 @@ do_update() {
     local rc=0
     update_go_install || rc=$?
     if [ "$rc" -ne 0 ]; then
+        # The commands don't depend on what the installed binary answered
+        install_manager_command
         print_error "Update failed"
     fi
     [ "$AUTO_MODE" = true ] || [ "$UPDATE_MODE" = true ] || press_enter
@@ -7554,7 +7655,7 @@ do_reset_password() {
     # the password goes in on standard input, never in the arguments
     local -a reset_args=(reset-password)
     if [ "$RESET_TWO_FACTOR" = true ]; then
-        if ! grep -a -q -F -- '--reset-two-factor' "$(server_binary_path)" 2>/dev/null; then
+        if ! binary_says "$(server_binary_path)" '--reset-two-factor'; then
             print_error "This neodesk-server can't turn off two-factor sign-in; update it first: sudo $(basename "$MANAGER_COMMAND") --update"
             press_enter
             return 1

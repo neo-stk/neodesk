@@ -16,7 +16,8 @@
 # they moved into install/ and keeps itself, and by the one manual step
 # its release notes give (the new neodesk.sh once, from neode.sk), an
 # update whose binary does not start (it goes back to the binary from
-# before), who reads the files in the server's folders, and the uninstall. neodesk-setup comes from the release each
+# before), who runs the server's program and reads the files in its folders,
+# and the uninstall. neodesk-setup comes from the release each
 # run installs, never from main's raw files. The backups go to
 # /opt/neodesk-backups, and the old manager's backups in
 # /opt/rustdesk-backups move there, with nothing left at the old place
@@ -351,10 +352,50 @@ as_account rm /opt/NeoDeskConsole/data
 as_account mv /opt/NeoDeskConsole/data.kept /opt/NeoDeskConsole/data
 in_installer 'save_admin_credentials "$CONSOLE_PATH/data/.admin_credentials" secret test' > /dev/null
 [ "$(stat -c '%U %a' /opt/NeoDeskConsole/data/.admin_credentials)" = "root 600" ] || fail "the admin's sign-in was not saved"
-rm -f /opt/NeoDeskConsole/data/.admin_credentials "$SECRET"
+rm -f /opt/NeoDeskConsole/data/.admin_credentials
 # Only a folder root alone may write counts as certbot's
 in_installer 'only_root_writes /etc/ssl && ! only_root_writes /opt/neodesk/ssl && ! only_root_writes /tmp && ! only_root_writes /etc/../tmp' \
     || fail "the folders only root writes are told apart wrongly"
+
+echo "== the server's program runs as its own account"
+# One that notes who runs it, on which terminal, and goes on as the binary
+printf '#!/bin/sh\n# upgrade-env --from FILE, backup [--out DIR], verify-release --manifest FILE, neodesk-setup\necho "$(id -u) $(ps -o tty= -p $$)" >> /var/lib/neodesk/ran\nexec /opt/neodesk/real/neodesk-server "$@"\n' > "$WORK/noting-server"
+runuser -u neodesk -- sh -c 'cd /opt/neodesk && mkdir -p real && mv neodesk-server real/ && cat > neodesk-server && chmod 755 neodesk-server' < "$WORK/noting-server"
+script -qec 'neodesk --check-permissions' /dev/null > /dev/null 2>&1 < /dev/null || fail "neodesk --check-permissions on a terminal failed"
+RELEASE_BASE_URL="$NEXT" neodesk --update --binary "$WORK/neodesk-server-next" --skip-verify < /dev/null > "$WORK/noting-update.log" 2>&1 \
+    || fail "the update failed: $(tail -n 40 "$WORK/noting-update.log")"
+[ -s /var/lib/neodesk/ran ] || fail "the server's program did not run"
+if grep -v "^$(id -u neodesk) ?$" /var/lib/neodesk/ran; then fail "the server's program ran as another account or on the terminal (lines above)"; fi
+rm -rf /var/lib/neodesk/ran /opt/neodesk/real
+new_layout "after the update of that program" "$WORK/newest.sh"
+# The copy for the command line is read as the account, has an end, and is
+# readable by others once it is checked
+printf 'only root reads this\n' > "$SECRET"
+chmod 600 "$SECRET"
+as_account mv "$BIN" "$BIN.kept"
+for target in "$SECRET" /dev/zero; do
+    as_account ln -sfn "$target" "$BIN"
+    out=$(in_installer "copy=$WORK/copy; : > \$copy; chmod 600 \$copy
+        fetch_release_file() { stat -c 'mode %a' \$copy; head -c 100 \$copy | tr -d '\\0'; echo 404; }
+        installed_version() { :; }
+        fetch_release_file x y z
+        checked_server_binary \$copy && echo checked
+        stat -c 'size %s' \$copy") || true
+    case "$out" in *"only root reads this"*|*checked*) fail "the copy took $target: $out" ;; esac
+    case "$out" in *"mode 600"*) ;; *) fail "the copy was open before its check: $out" ;; esac
+    [ "$(stat -c %a "$WORK/copy")" = 600 ] || fail "the copy is open before it is checked"
+    [ "$(stat -c %s "$WORK/copy")" -le 419430400 ] || fail "the copy has no end"
+    rm -f "$WORK/copy"
+done
+# A pipe in the program's place says nothing and holds nothing up
+as_account rm -f "$BIN"
+as_account mkfifo -m 755 "$BIN"
+out=$(timeout 20 bash -c "$(declare -f in_installer); SCRIPT_ROOT='$SCRIPT_ROOT' WORK='$WORK'
+    in_installer 'binary_has_subcommands || binary_verifies_releases || echo \"no program\"; echo \"sum \$(file_sum \"\$(server_binary_path)\")\"'") || fail "a pipe in the program's place held the installer up: $out"
+case "$out" in *"no program"*"sum"*) ;; *) fail "a pipe in the program's place: $out" ;; esac
+as_account rm -f "$BIN"
+rm -f "$SECRET"
+as_account mv -fT "$BIN.kept" "$BIN"
 
 echo "== an update whose binary does not come up goes back"
 # A binary that answers -version and names the commands of a release, but

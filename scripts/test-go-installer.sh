@@ -52,6 +52,8 @@ commands_in_test_dir() {
     MANAGER_COMMAND="$TEST_DIR/sbin/neodesk-setup"
     OLD_MANAGER_COMMAND="$TEST_DIR/sbin/neodesk"
     CLI_COMMAND="$TEST_DIR/bin/neodesk"
+    # The installed binary counts as checked (test_command_line_is_a_checked_binary)
+    checked_server_binary() { cp "$(server_binary_path)" "$1" && chmod 755 "$1"; }
 }
 
 # as_marked: what runs as the service account sees AS_SERVICE=1.
@@ -737,6 +739,9 @@ test_installer_comes_from_the_release() (
     install -m 0755 "$SCRIPT_ROOT/install/neodesk.sh" "$MANAGER_COMMAND"
     install_manager_command >/dev/null 2>&1
     cmp -s "$MANAGER_COMMAND" "$rel/neodesk.sh" || fail "the installed neodesk-setup did not update itself from the release"
+    sed -i 's/^VERSION=".*"/VERSION="3.6.0"/' "$rel/neodesk.sh"
+    sign_list "$TEST_DIR/key.pem"
+    kept "a neodesk.sh older than this one"
     rm -f "$rel/neodesk.sh" "$rel/SHA256SUMS" "$rel/SHA256SUMS.sig"
     kept "a release without neodesk.sh"
     unset -f curl
@@ -2516,9 +2521,9 @@ sign_release() {
 
 # A152: a downloaded binary is installed only when the release's manifest
 # carries a valid signature of the release key and names that binary for
-# the channel. The installed neodesk-server checks it when it has
-# verify-release, else openssl with the key in the script; an openssl that
-# cannot check ed25519 is said plainly.
+# the channel. openssl checks it with the key in the script; one that
+# cannot check ed25519 is said plainly, and the command line neodesk checks
+# then (verify-release).
 test_release_signature() (
     load
     if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
@@ -2571,11 +2576,23 @@ test_release_signature() (
     [ "$rc" = 2 ] || fail "an openssl without ed25519 gave $rc: $(cat "$TEST_DIR/out")"
     case "$RELEASE_CHECK_PROBLEM" in *"OpenSSL 1.1.1w"*) ;; *) fail "the reason names no OpenSSL version: $RELEASE_CHECK_PROBLEM" ;; esac
 
-    # An installed binary with verify-release checks the release itself,
-    # with the release key it carries
-    cat > "$RUSTDESK_PATH/neodesk-server" <<'FAKE'
+    # An openssl that knows the option and refuses ed25519 (FIPS mode) checks nothing
+    openssl() { [ "$1 ${2:-}" != "pkeyutl -verify" ] || return 1; command openssl "$@"; }
+    rc=0
+    verify_release_files "$rel" "$asset" dev > "$TEST_DIR/out" 2>&1 || rc=$?
+    unset -f openssl
+    [ "$rc" = 2 ] || fail "an openssl that refuses ed25519 gave $rc: $(cat "$TEST_DIR/out")"
+    case "$RELEASE_CHECK_PROBLEM" in *"refuses ed25519"*) ;; *) fail "the reason is: $RELEASE_CHECK_PROBLEM" ;; esac
+
+    # Without OpenSSL 3 a binary with verify-release checks it, with the
+    # release key it carries: the command line neodesk, when the release
+    # neodesk-setup is of lists its SHA-256. The installed one is not asked.
+    commands_in_test_dir
+    mkdir -p "$TEST_DIR/bin" "$TEST_DIR/sbin"
+    printf 'VERSION="4.3.4"\n' > "$MANAGER_COMMAND"
+    cat > "$CLI_COMMAND" <<'FAKE'
 #!/bin/sh
-# Stands in for the binary: verify-release --manifest FILE (the commands it has)
+# Stands in for the binary: verify-release --sums FILE (the commands it has)
 printf '%s\n' "$*" > "$(dirname "$0")/verify-args"
 if [ -f "$(dirname "$0")/refuse" ]; then
     echo "neodesk-server verify-release: the signature of the manifest does not verify against the release key" >&2
@@ -2583,19 +2600,138 @@ if [ -f "$(dirname "$0")/refuse" ]; then
 fi
 echo "verified: neodesk-server 3.6.0 (0123456), $7"
 FAKE
-    chmod +x "$RUSTDESK_PATH/neodesk-server"
+    printf '#!/bin/sh\n# verify-release --sums FILE, --manifest FILE\necho asked > "%s/installed"\n' "$TEST_DIR" > "$RUSTDESK_PATH/neodesk-server"
+    chmod +x "$CLI_COMMAND" "$RUSTDESK_PATH/neodesk-server"
+    release_asset_name() { echo "$asset"; }
+    fetch_release_file() {
+        [ "$1/$2" = "https://github.com/neo-stk/neodesk/releases/download/v4.3.4/SHA256SUMS" ] || fail "asked for $1/$2"
+        printf '%s  %s\n' "$listed" "$asset" > "$3"
+    }
+    old_openssl() { openssl_checks_releases() { RELEASE_CHECK_PROBLEM="OpenSSL 1.1.1w"; return 1; }; }
     sign_release "$rel" "$TEST_DIR/other.pem" dev
     check dev
-    [ "$rc" = 0 ] || fail "the installed binary's check was not used ($rc): $out"
-    [ "$(cat "$RUSTDESK_PATH/verify-args")" = "verify-release --manifest $rel/manifest.json --signature $rel/manifest.sig --name $asset $rel/$asset" ] \
-        || fail "verify-release ran as: $(cat "$RUSTDESK_PATH/verify-args")"
-    case "$out" in *"installed neodesk-server"*"3.6.0"*) ;; *) fail "the check does not say who checked it: $out" ;; esac
-    check main
-    [ "$rc" = 1 ] || fail "the installed binary's check let another channel's release pass ($rc): $out"
-    touch "$RUSTDESK_PATH/refuse"
+    [ "$rc" = 1 ] || fail "with OpenSSL 3, openssl did not check the release ($rc): $out"
+    old_openssl
+    local listed
+    listed=$(file_sum "$CLI_COMMAND")
     check dev
-    [ "$rc" = 1 ] || fail "a release the installed binary refused passed ($rc): $out"
+    [ "$rc" = 0 ] || fail "without OpenSSL 3 the command line did not check the release ($rc): $out"
+    [ "$(cat "$TEST_DIR/bin/verify-args")" = "verify-release --manifest $rel/manifest.json --signature $rel/manifest.sig --name $asset $rel/$asset" ] \
+        || fail "verify-release ran as: $(cat "$TEST_DIR/bin/verify-args")"
+    case "$out" in *"$CLI_COMMAND"*"3.6.0"*) ;; *) fail "the check does not say who checked it: $out" ;; esac
+    check main
+    [ "$rc" = 1 ] || fail "the command line's check let another channel's release pass ($rc): $out"
+    touch "$TEST_DIR/bin/refuse"
+    check dev
+    [ "$rc" = 1 ] || fail "a release the command line refused passed ($rc): $out"
     case "$out" in *"does not verify"*) ;; *) fail "the refusal does not say why: $out" ;; esac
+    rm -f "$TEST_DIR/bin/refuse" "$TEST_DIR/bin/verify-args"
+    listed=$(file_sum "$rel/$asset")
+    check dev
+    [ "$rc" = 2 ] && [ ! -e "$TEST_DIR/bin/verify-args" ] || fail "a command line its release does not list was asked ($rc): $out"
+    verify_release_files "$rel" "$asset" dev >/dev/null 2>&1 || true
+    case "$RELEASE_CHECK_PROBLEM" in *"$CLI_COMMAND can't stand in"*) ;; *) fail "the command line that was not accepted is not said: $RELEASE_CHECK_PROBLEM" ;; esac
+    [ ! -e "$TEST_DIR/installed" ] || fail "another program than the command line checked the release"
+    rm -rf "$TEST_DIR"
+)
+
+# The command line neodesk is a copy of a checked server binary: the
+# installed one when this run put it in or a release's signed list has it,
+# else the release's own. When no list can be checked, neodesk stays.
+test_command_line_is_a_checked_binary() (
+    load
+    if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
+        echo "skipped: no OpenSSL 3"
+        exit 0
+    fi
+    print_warning() { echo "$1"; }
+    MANAGER_COMMAND="$TEST_DIR/sbin/neodesk-setup"
+    OLD_MANAGER_COMMAND="$TEST_DIR/sbin/neodesk"
+    CLI_COMMAND="$TEST_DIR/bin/neodesk"
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/key.pem" 2>/dev/null
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/other.pem" 2>/dev/null
+    RELEASE_PUBLIC_KEY_PEM=$(openssl pkey -in "$TEST_DIR/key.pem" -pubout 2>/dev/null)
+    local rel="$TEST_DIR/releases/v4.3.4" bin="$RUSTDESK_PATH/neodesk-server" out tag
+    VERSION=4.3.4
+    release_asset_name() { echo neodesk-server-linux-amd64; }
+    fetch_release_file() {
+        case "$1" in "https://github.com/neo-stk/neodesk/releases/download/"*) ;; *) fail "asked $1" ;; esac
+        echo "${1##*/}/$2" >> "$TEST_DIR/fetched"
+        if [ -f "$TEST_DIR/releases/${1##*/}/$2" ]; then cp "$TEST_DIR/releases/${1##*/}/$2" "$3"; echo 200; else echo 404; fi
+    }
+    # server FILE VERSION TEXT: a binary whose command line hands over
+    server() { printf '#!/bin/sh\n# neodesk-setup, %s\necho neodesk-server %s\n' "$3" "$2" > "$1"; chmod 755 "$1"; }
+    # sign TAG KEY: the release's SHA256SUMS, signed with KEY
+    sign() {
+        (cd "$TEST_DIR/releases/$1" && sha256sum neodesk-server-linux-amd64 > SHA256SUMS)
+        { printf 'neodesk-release-files-v1\n'; cat "$TEST_DIR/releases/$1/SHA256SUMS"; } > "$TEST_DIR/payload"
+        openssl pkeyutl -sign -inkey "$2" -rawin -in "$TEST_DIR/payload" | base64 -w0 > "$TEST_DIR/releases/$1/SHA256SUMS.sig"
+    }
+    # place: neodesk before the run is another one
+    place() { mkdir -p "$TEST_DIR/bin"; server "$CLI_COMMAND" 1.0.0 another; : > "$TEST_DIR/fetched"; out=$(install_manager_command 2>&1); }
+    # is_from TAG WHAT: the command line is that release's file, open to all
+    is_from() {
+        cmp -s "$CLI_COMMAND" "$TEST_DIR/releases/$1/neodesk-server-linux-amd64" || fail "$2: the command line is not the one of $1: $out"
+        [ "$(stat -c %a "$CLI_COMMAND")" = 755 ] || fail "$2: the command line has mode $(stat -c %a "$CLI_COMMAND")"
+    }
+
+    for tag in v4.0.0 v4.3.4 v4.4.0; do
+        mkdir -p "$TEST_DIR/releases/$tag"
+        server "$TEST_DIR/releases/$tag/neodesk-server-linux-amd64" "${tag#v}" "the release's"
+        sign "$tag" "$TEST_DIR/key.pem"
+    done
+    cp -p "$rel/neodesk-server-linux-amd64" "$bin"
+    place
+    is_from v4.3.4 "the installed binary of a release"
+    if grep -q neodesk-server-linux "$TEST_DIR/fetched"; then fail "a listed binary was downloaded again"; fi
+    cp -p "$TEST_DIR/releases/v4.4.0/neodesk-server-linux-amd64" "$bin"
+    place
+    is_from v4.4.0 "an installed binary newer than the installer"
+    # Never a release older than the installer, whatever .env names
+    printf 'UPDATE_GITHUB_OWNER=another\n' > "$CONSOLE_PATH/.env"
+    cp -p "$TEST_DIR/releases/v4.0.0/neodesk-server-linux-amd64" "$bin"
+    place
+    is_from v4.3.4 "an installed binary older than the installer"
+    CHECKED_SERVER_SUM=$(file_sum "$bin") STAGED_SERVER_VERSION="neodesk-server 4.0.0"
+    place
+    is_from v4.3.4 "an older one this run put in"
+
+    server "$bin" 4.3.4 "in no list"
+    CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
+    place
+    is_from v4.3.4 "beside a binary in no list"
+    CHECKED_SERVER_SUM=$(file_sum "$bin") STAGED_SERVER_VERSION="neodesk-server 4.3.4"
+    place
+    cmp -s "$CLI_COMMAND" "$bin" || fail "the binary this run put in is not the command line: $out"
+    CHECKED_SERVER_SUM="" STAGED_SERVER_VERSION=""
+
+    sign v4.3.4 "$TEST_DIR/other.pem"
+    place
+    grep -q another "$CLI_COMMAND" || fail "a list signed with another key changed the command line"
+    case "$out" in *"$CLI_COMMAND stays as it is"*) ;; *) fail "the command line that stays is not said: $out" ;; esac
+    [ -z "$(find "$TEST_DIR/bin" -name '.neodesk*')" ] || fail "something is left beside the command line: $(ls -A "$TEST_DIR/bin")"
+
+    # Without OpenSSL 3 the list of this installer's own release counts by HTTPS
+    openssl_checks_releases() { RELEASE_CHECK_PROBLEM="OpenSSL 1.1.1w"; return 1; }
+    place
+    is_from v4.3.4 "without OpenSSL 3"
+    case "$out" in *"SHA-256 over HTTPS only"*) ;; *) fail "the check without a signature is not said: $out" ;; esac
+    rm -rf "$TEST_DIR"
+)
+
+# neodesk-setup and neodesk are placed after an update that failed too.
+test_failed_update_places_the_commands() (
+    load
+    print_header() { :; }
+    print_error() { :; }
+    detect_installation() { INSTALL_STATUS=complete; }
+    preserve_database_config() { :; }
+    hand_over_update() { :; }
+    update_go_install() { return 1; }
+    install_manager_command() { touch "$TEST_DIR/placed"; }
+    AUTO_MODE=true
+    if do_update > /dev/null; then fail "a failed update reported success"; fi
+    [ -e "$TEST_DIR/placed" ] || fail "the commands were not placed after the failed update"
     rm -rf "$TEST_DIR"
 )
 
@@ -3057,6 +3193,8 @@ test_pg_uri_is_used_as_given
 test_self_signed_keeps_the_client_api_on_http
 test_port_taken_by_another_program
 test_release_signature
+test_command_line_is_a_checked_binary
+test_failed_update_places_the_commands
 test_server_binary_runs_as_the_service_account
 test_nothing_changes_without_the_service_account
 test_service_account_programs_are_waited_for
