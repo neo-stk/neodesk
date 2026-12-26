@@ -2037,6 +2037,8 @@
     "restore_not_in": "Nie ma w tej kopii zapasowej: {tables}. To, co ten serwer tam ma, pozostanie. Tabeli dodanej w nowszej wersji nie może być w starszej kopii.",
     "restore_no_accounts": "Ta kopia zapasowa nie zawiera kont, więc po przywróceniu na nowym serwerze nikt nie mógłby się zalogować. Aby mimo to ją przywrócić, ustaw allow_missing_accounts na true (--allow-missing-accounts).",
     "restore_without_accounts": "Przywróć bez kont. Na nowym serwerze nikt nie mógłby się potem zalogować.",
+    "last_failed": "Kopia zapasowa z {when} nie powiodła się: {error}",
+    "last_incomplete": "Kopia zapasowa z {when} jest niepełna. Nie udało się odczytać: {missing}",
     "confirm_signed_out": "Wszyscy zostaną wylogowani. To, co ten serwer zna jako cofnięte, wyłączone lub użyte, takie pozostaje: tokeny API, konta, zaproszenia i tokeny urządzeń. Linki do ustawienia hasła trzeba wysłać ponownie.",
     "confirm_accounts": "Potem zaloguj się kontem i hasłem z kopii zapasowej. Jeśli kopia powstała na tym serwerze, twoje własne konto pozostaje takie, jakie jest teraz.",
     "restored_signed_out": "Wszyscy zostali wylogowani. Zaloguj się ponownie, aby kontynuować.",
@@ -10564,7 +10566,6 @@
       "turned_on": "Urządzenia potrzebują teraz klucza serwera, aby się połączyć."
     },
     "side": {
-      "backup_failed": "Ostatnia zaplanowana kopia nie powiodła się: {error}",
       "backup_soon": "W ciągu minuty",
       "clock_title": "Zegar serwera",
       "email_off": "Nieskonfigurowane. Konsola nie wysyła e-maili.",

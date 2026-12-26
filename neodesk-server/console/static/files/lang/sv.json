@@ -2021,6 +2021,8 @@
     "restore_not_in": "Inte i den här säkerhetskopian: {tables}. Det som servern har där blir kvar. En tabell som kom med en nyare version kan inte finnas i en äldre säkerhetskopia.",
     "restore_no_accounts": "Den här säkerhetskopian innehåller inga konton, så ingen skulle kunna logga in på en ny server efter återställningen. Sätt allow_missing_accounts till true för att återställa den ändå (--allow-missing-accounts).",
     "restore_without_accounts": "Återställ utan konton. På en ny server skulle ingen kunna logga in efteråt.",
+    "last_failed": "Säkerhetskopian från {when} misslyckades: {error}",
+    "last_incomplete": "Säkerhetskopian från {when} är ofullständig. Detta gick inte att läsa: {missing}",
     "confirm_signed_out": "Alla loggas ut. Det som den här servern känner som återkallat, inaktiverat eller använt förblir så: API-token, konton, inbjudningar och enhetstoken. Länkar för att välja lösenord måste skickas igen.",
     "confirm_accounts": "Logga sedan in med ett konto och lösenord från säkerhetskopian. Om den gjordes på den här servern förblir ditt eget konto som det är nu.",
     "restored_signed_out": "Alla är utloggade. Logga in igen för att fortsätta.",
@@ -10486,7 +10488,6 @@
       "turned_on": "Enheter behöver nu servernyckeln för att ansluta."
     },
     "side": {
-      "backup_failed": "Den senaste schemalagda säkerhetskopian misslyckades: {error}",
       "backup_soon": "Inom en minut",
       "clock_title": "Serverns klocka",
       "email_off": "Inte konfigurerat. Konsolen skickar ingen e-post.",

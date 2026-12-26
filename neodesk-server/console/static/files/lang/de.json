@@ -2015,6 +2015,8 @@
     "restore_not_in": "Nicht in dieser Sicherung: {tables}. Was dieser Server dort hat, bleibt. Eine Tabelle, die erst mit einer neueren Version kam, kann in einer älteren Sicherung nicht sein.",
     "restore_no_accounts": "Diese Sicherung enthält keine Konten. Auf einem neuen Server könnte sich nach dem Wiederherstellen niemand anmelden. Um sie trotzdem wiederherzustellen, setze allow_missing_accounts auf true (--allow-missing-accounts).",
     "restore_without_accounts": "Ohne Konten wiederherstellen. Auf einem neuen Server könnte sich danach niemand anmelden.",
+    "last_failed": "Die Sicherung vom {when} ist fehlgeschlagen: {error}",
+    "last_incomplete": "Die Sicherung vom {when} ist unvollständig. Das war nicht lesbar: {missing}",
     "confirm_signed_out": "Alle werden abgemeldet. Was dieser Server als widerrufen, deaktiviert oder benutzt kennt, bleibt so: API-Tokens, Konten, Einladungen und Gerätetokens. Links zum Setzen eines Passworts müssen neu verschickt werden.",
     "confirm_accounts": "Melde dich danach mit einem Konto und Passwort aus der Sicherung an. Wurde die Sicherung auf diesem Server gemacht, bleibt dein eigenes Konto, wie es jetzt ist.",
     "restored_signed_out": "Alle sind abgemeldet. Melde dich wieder an, um weiterzumachen.",
@@ -10480,7 +10482,6 @@
       "turned_on": "Geräte brauchen jetzt den Server-Schlüssel zum Verbinden."
     },
     "side": {
-      "backup_failed": "Die letzte geplante Sicherung ist fehlgeschlagen: {error}",
       "backup_soon": "Innerhalb einer Minute",
       "clock_title": "Serveruhr",
       "email_off": "Nicht eingerichtet. Die Konsole versendet keine E-Mails.",

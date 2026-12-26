@@ -78,7 +78,15 @@ export const ScheduleStatus = v.looseObject({
 	last_attempt_at: NullableText,
 	last_success_at: NullableText,
 	last_file: NullableText,
-	last_error: NullableText
+	last_error: NullableText,
+	/** `missing` is what an incomplete backup could not read, and why */
+	last_validation: v.optional(
+		v.nullable(
+			v.looseObject({
+				missing: v.optional(v.array(v.looseObject({ name: v.string(), reason: v.string() })))
+			})
+		)
+	)
 });
 export type ScheduleStatus = v.InferOutput<typeof ScheduleStatus>;
 

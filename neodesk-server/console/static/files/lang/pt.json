@@ -2015,6 +2015,8 @@
     "restore_not_in": "Não está nesta cópia de segurança: {tables}. Este servidor mantém o que tem aí. Uma tabela que chegou com uma versão mais recente não pode estar numa cópia mais antiga.",
     "restore_no_accounts": "Esta cópia de segurança não contém contas, por isso ninguém conseguiria iniciar sessão num servidor novo depois do restauro. Para a restaurar mesmo assim, defina allow_missing_accounts como true (--allow-missing-accounts).",
     "restore_without_accounts": "Restaurar sem contas. Num servidor novo, ninguém conseguiria depois iniciar sessão.",
+    "last_failed": "A cópia de segurança de {when} falhou: {error}",
+    "last_incomplete": "A cópia de segurança de {when} está incompleta. Não foi possível ler: {missing}",
     "confirm_signed_out": "Todos são desconectados. O que este servidor conhece como revogado, desativado ou usado continua assim: tokens de API, contas, convites e tokens de dispositivos. Os links para definir uma senha têm de ser enviados de novo.",
     "confirm_accounts": "Depois, inicie sessão com uma conta e uma senha do backup. Se o backup foi feito neste servidor, a sua própria conta fica como está agora.",
     "restored_signed_out": "Todos foram desconectados. Inicie sessão de novo para continuar.",
@@ -10480,7 +10482,6 @@
       "turned_on": "Agora os dispositivos precisam da chave do servidor para se conectar."
     },
     "side": {
-      "backup_failed": "A última cópia agendada falhou: {error}",
       "backup_soon": "Dentro de um minuto",
       "clock_title": "Relógio do servidor",
       "email_off": "Não configurado. A consola não envia e-mails.",

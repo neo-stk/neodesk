@@ -47,6 +47,7 @@
 		backupValues,
 		canRestore,
 		fileKind,
+		lastBackupProblem,
 		nextBackup,
 		partRows,
 		pruneCount,
@@ -531,6 +532,7 @@
 			value: stats ? (stats.db_type === 'postgres' ? 'PostgreSQL' : 'SQLite') : undefined
 		}
 	]);
+	const lastProblem = $derived(lastBackupProblem(scheduleStatus, t, (at) => formatDateTime(at)));
 	/** The group's state, beside its heading: when the last scheduled backup ran */
 	const lastRunWords = $derived(
 		scheduleStatus?.last_success_at
@@ -653,10 +655,8 @@
 				status={lastRunWords}
 			>
 				{#snippet note()}
-					{#if scheduleStatus?.last_error}
-						<p class="state-error" id="scheduled-backup-error">
-							{t('settings.side.backup_failed', { error: scheduleStatus.last_error })}
-						</p>
+					{#if lastProblem}
+						<p class="state-error" id="scheduled-backup-error">{lastProblem}</p>
 					{/if}
 				{/snippet}
 				<SettingRow

@@ -2015,6 +2015,8 @@
     "restore_not_in": "Non in questo backup: {tables}. Questo server mantiene ciò che ha lì. Una tabella arrivata con una versione più recente non può essere in un backup precedente.",
     "restore_no_accounts": "Questo backup non contiene account, quindi su un nuovo server nessuno potrebbe accedere dopo il ripristino. Per ripristinarlo comunque, imposta allow_missing_accounts su true (--allow-missing-accounts).",
     "restore_without_accounts": "Ripristina senza account. Su un nuovo server nessuno potrebbe poi accedere.",
+    "last_failed": "Il backup del {when} non è riuscito: {error}",
+    "last_incomplete": "Il backup del {when} è incompleto. Non è stato possibile leggere: {missing}",
     "confirm_signed_out": "Tutti vengono disconnessi. Ciò che questo server conosce come revocato, disattivato o usato resta tale: token API, account, inviti e token dei dispositivi. I link per impostare una password vanno inviati di nuovo.",
     "confirm_accounts": "Dopo, accedi con un account e una password del backup. Se il backup è stato fatto su questo server, il tuo account resta com'è ora.",
     "restored_signed_out": "Tutti sono stati disconnessi. Accedi di nuovo per continuare.",
@@ -10480,7 +10482,6 @@
       "turned_on": "Ora i dispositivi hanno bisogno della chiave del server per connettersi."
     },
     "side": {
-      "backup_failed": "L'ultimo backup pianificato non è riuscito: {error}",
       "backup_soon": "Entro un minuto",
       "clock_title": "Orologio del server",
       "email_off": "Non configurato. La console non invia email.",

@@ -2021,6 +2021,8 @@
     "restore_not_in": "Không có trong bản sao lưu này: {tables}. Máy chủ này giữ lại những gì đang có ở đó. Bảng có từ phiên bản mới hơn không thể nằm trong bản sao lưu cũ.",
     "restore_no_accounts": "Bản sao lưu này không có tài khoản nào, nên sau khi khôi phục sẽ không ai đăng nhập được trên máy chủ mới. Để vẫn khôi phục, hãy đặt allow_missing_accounts thành true (--allow-missing-accounts).",
     "restore_without_accounts": "Khôi phục không có tài khoản. Trên máy chủ mới, sau đó sẽ không ai đăng nhập được.",
+    "last_failed": "Lần sao lưu lúc {when} thất bại: {error}",
+    "last_incomplete": "Bản sao lưu lúc {when} không đầy đủ. Không đọc được: {missing}",
     "confirm_signed_out": "Mọi người đều bị đăng xuất. Những gì máy chủ này biết là đã thu hồi, đã tắt hoặc đã dùng vẫn giữ nguyên: token API, tài khoản, lời mời và token thiết bị. Liên kết đặt mật khẩu phải được gửi lại.",
     "confirm_accounts": "Sau đó hãy đăng nhập bằng một tài khoản và mật khẩu trong bản sao lưu. Nếu bản sao lưu được tạo trên máy chủ này, tài khoản của bạn vẫn giữ nguyên như hiện tại.",
     "restored_signed_out": "Mọi người đã bị đăng xuất. Đăng nhập lại để tiếp tục.",
@@ -10486,7 +10488,6 @@
       "turned_on": "Giờ thiết bị cần khóa máy chủ để kết nối."
     },
     "side": {
-      "backup_failed": "Lần sao lưu theo lịch gần nhất thất bại: {error}",
       "backup_soon": "Trong vòng một phút",
       "clock_title": "Đồng hồ máy chủ",
       "email_off": "Chưa thiết lập. Bảng điều khiển không gửi email.",

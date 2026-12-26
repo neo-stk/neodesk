@@ -2015,6 +2015,8 @@
     "restore_not_in": "此備份中沒有：{tables}。這台伺服器會保留那裡現有的內容。新版本才加入的資料表不可能在舊備份中。",
     "restore_no_accounts": "此備份不包含任何帳戶，因此還原後在新伺服器上將無人能登入。如仍要還原，請將 allow_missing_accounts 設為 true（--allow-missing-accounts）。",
     "restore_without_accounts": "在沒有帳戶的情況下還原。在新伺服器上，之後將無人能登入。",
+    "last_failed": "{when} 的備份失敗：{error}",
+    "last_incomplete": "{when} 的備份不完整。無法讀取：{missing}",
     "confirm_signed_out": "所有人都會被登出。此伺服器已知為已撤銷、已停用或已使用的項目維持不變：API 權杖、帳戶、邀請和裝置權杖。設定密碼的連結必須重新傳送。",
     "confirm_accounts": "之後請使用備份中的帳戶和密碼登入。如果備份是在此伺服器上建立的，您自己的帳戶會維持現狀。",
     "restored_signed_out": "所有人都已登出。請重新登入以繼續。",
@@ -10484,7 +10486,6 @@
       "turned_on": "裝置現在需要伺服器金鑰才能連線。"
     },
     "side": {
-      "backup_failed": "上次排程備份失敗：{error}",
       "backup_soon": "一分鐘內",
       "clock_title": "伺服器時鐘",
       "email_off": "未設定。主控台不會寄送郵件。",
