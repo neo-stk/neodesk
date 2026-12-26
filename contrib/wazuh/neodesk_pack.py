@@ -460,7 +460,7 @@ def conf_block(lists=LISTS):
                    [CONF_INDENT + CONF_END + "\n"])
 
 
-def list_path(path, root="/var/ossec"):
+def list_path(path, root):
     """A <list> path as Wazuh resolves it: relative to its folder, the
     compiled .cdb naming the same list."""
     p = path.strip()
@@ -472,10 +472,11 @@ def list_path(path, root="/var/ossec"):
     return p
 
 
-def conf_find(text):
+def conf_find(text, root):
     """Where the pack's lines are in ossec.conf: (ruleset_close, block)
     with the position of the line of </ruleset> and (start, end) of the
-    marked lines or None. Refuses what it can't change safely."""
+    marked lines or None. root is Wazuh's folder. Refuses what it can't
+    change safely."""
     spans = comment_spans(text)
     opens, closes = tags_outside(text, "<ruleset>", spans), tags_outside(text, "</ruleset>", spans)
     if len(opens) != 1 or len(closes) != 1 or closes[0] < opens[0]:
@@ -502,18 +503,18 @@ def conf_find(text):
     for m in re.finditer(r"<list>([^<]*)</list>", text):
         if in_comment(spans, m.start()) or (block is not None and block[0] <= m.start() < block[1]):
             continue
-        if list_path(m.group(1)) in ours:
+        if list_path(m.group(1), root) in ours:
             raise Refused("etc/ossec.conf declares %s outside the NeoDesk lines, which Wazuh reads as one of the pack's "
                           "lists; take that line out (install.sh declares the pack's lists itself), then run this again"
                           % m.group(1).strip())
     return line_start, block
 
 
-def conf_change(text, record_block_sha, want):
+def conf_change(text, record_block_sha, want, root="/var/ossec"):
     """ossec.conf with the pack's lines (want) or without them, after
     checking that what is there is what the record names. Returns the
     new text, or the same text when nothing changes."""
-    line_start, block = conf_find(text)
+    line_start, block = conf_find(text, root)
     if block is None and record_block_sha is not None:
         raise Refused("etc/ossec.conf lacks the NeoDesk lines the last install added; they were removed by hand. "
                       "Put them back (%s) or remove the record, then run this again" % CONF_BEGIN)
@@ -536,9 +537,9 @@ class Conflict(Exception):
     """A file changed by someone else since this run wrote it."""
 
 
-def block_of(text):
+def block_of(text, root):
     """The marked lines of ossec.conf text, or None."""
-    _, block = conf_find(text)
+    _, block = conf_find(text, root)
     return text[block[0]:block[1]] if block else None
 
 
@@ -550,6 +551,7 @@ class ConfTarget:
 
     def __init__(self, wazuh):
         self.name = "ossec.conf"
+        self.root = wazuh.root
         self.path = os.path.join(wazuh.root, "etc", "ossec.conf")
         self.dir_fd = wazuh.folder("etc")
         got = read_at(self.dir_fd, self.name)
@@ -557,7 +559,7 @@ class ConfTarget:
             raise Refused("there is no %s" % self.path)
         self.old, self.old_st = got
         self.text = self.decode(self.old)
-        self.old_block = block_of(self.text)
+        self.old_block = block_of(self.text, wazuh.root)
         self.new_block = None
         self.wrote = False
 
@@ -570,7 +572,7 @@ class ConfTarget:
     def write(self, data):
         st = self.old_st
         write_at(self.dir_fd, self.name, data, stat.S_IMODE(st.st_mode), st.st_uid, st.st_gid)
-        self.new_block = block_of(data.decode("utf-8"))
+        self.new_block = block_of(data.decode("utf-8"), self.root)
         self.wrote = True
 
     def put_back(self):
@@ -581,7 +583,7 @@ class ConfTarget:
             raise Conflict("%s is gone; not making a new one" % self.path)
         text = self.decode(got[0])
         try:
-            line_start, block = conf_find(text)
+            line_start, block = conf_find(text, self.root)
         except Refused as e:
             raise Conflict("%s changed since this run wrote it (%s); the NeoDesk lines stay as they are" % (self.path, e))
         if (text[block[0]:block[1]] if block else None) != self.new_block:
@@ -1515,7 +1517,7 @@ def install(args):
     if args.uninstall:
         present = [t for t in targets if t.old is not None]
         if not present and record is None:
-            conf_change(conf.text, None, False)  # refuses NeoDesk lines nobody can account for
+            conf_change(conf.text, None, False, wazuh.root)  # refuses NeoDesk lines nobody can account for
             state.remove()
             say("the pack is not installed; nothing to remove")
             return 0
@@ -1531,7 +1533,7 @@ def install(args):
                 removed.append(t.name)
             else:
                 kept.append(t.name)
-        new_conf = conf_change(conf.text, block_sha, False)
+        new_conf = conf_change(conf.text, block_sha, False, wazuh.root)
         if new_conf != conf.text:
             writes = [(backup, conf.old)] + writes + [(conf, new_conf.encode())]
         say("removing %s" % (", ".join([t.path for t in present] + ["etc/lists/" + n for n in removed] +
@@ -1576,7 +1578,7 @@ def install(args):
             else:
                 kept.append(t.name)
                 list_record[t.name] = entry
-        new_conf = conf_change(conf.text, block_sha, True)
+        new_conf = conf_change(conf.text, block_sha, True, wazuh.root)
         if new_conf != conf.text:
             writes = [(backup, conf.old)] + writes + [(conf, new_conf.encode())]
         new_record = {"schema": RECORD_SCHEMA, "version": m["version"], "base": m["base"], "sha256": m["sha256"],
@@ -1736,6 +1738,8 @@ def selftest():
         conf.replace("<rule_dir>", "<list>etc/lists/neodesk-critical-devices.cdb</list>\n    <rule_dir>"), None, True))
     expect_refused("a pack list declared by hand with the full path", lambda: conf_change(
         conf.replace("<rule_dir>", "<list>/var/ossec/etc/lists/./neodesk-work-hours</list>\n    <rule_dir>"), None, True))
+    expect_refused("a pack list declared by hand with the full path of another folder", lambda: conf_change(
+        conf.replace("<rule_dir>", "<list>/opt/wazuh/etc/lists/neodesk-servers</list>\n    <rule_dir>"), None, True, "/opt/wazuh"))
     if conf_change(conf.replace("<rule_dir>", "<list>etc/lists/site-list</list>\n    <rule_dir>"), None, True).count("site-list") != 1:
         problems.append("a site's own list declaration was not left alone")
     expect_refused("</ruleset> on the line of other text", lambda: conf_change(conf.replace("\n  </ruleset>", " </ruleset>"), None, True))
