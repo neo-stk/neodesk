@@ -4,40 +4,14 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { LoginPage } from '../../../src/lib/api/signin.ts';
 import { readLoginQuery } from '../../../src/lib/public/login.ts';
+import { loginPage } from './login-page.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 
 const LoginView = (await import('../../../src/lib/public/LoginView.svelte')).default;
 
-function setupPage(): LoginPage {
-	return {
-		success: true,
-		csrf_token: 'tok',
-		app_name: 'NeoDesk',
-		app_version: '4.1.0',
-		desktop_mode: false,
-		signed_in: false,
-		setup_needed: true,
-		branding: {
-			logo_type: 'default',
-			logo_svg: '',
-			logo_url: '',
-			logo_text: '',
-			logo_text_accent: '',
-			logo_icon: '',
-			login_title: '',
-			login_subtitle: '',
-			login_promo_mode: 'classic',
-			login_slides: [],
-			footer_text: '',
-			show_powered_by: true
-		},
-		languages: [{ code: 'en', name: 'English', native: 'English', flag: '', rtl: false }],
-		attestation: null
-	};
-}
+const setupPage = () => loginPage({ setup_needed: true });
 
 /** The sign-in after the setup fails */
 let loginFails = false;

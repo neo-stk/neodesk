@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
 	creationOptions,
 	credentialJSON,
@@ -8,45 +8,12 @@ import {
 	requestOptions,
 	toBase64url
 } from '../../../src/lib/api/passkeys.ts';
-import type { LoginPage } from '../../../src/lib/api/signin.ts';
 import { readLoginQuery } from '../../../src/lib/public/login.ts';
+import { loginPage, posted, reply, serveLogin } from './login-page.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 
 const LoginView = (await import('../../../src/lib/public/LoginView.svelte')).default;
-
-function page(): LoginPage {
-	return {
-		success: true,
-		csrf_token: 'tok',
-		app_name: 'NeoDesk',
-		app_version: '3.6.0',
-		desktop_mode: false,
-		signed_in: false,
-		branding: {
-			logo_type: 'default',
-			logo_svg: '',
-			logo_url: '',
-			logo_text: '',
-			logo_text_accent: '',
-			logo_icon: '',
-			login_title: '',
-			login_subtitle: '',
-			login_promo_mode: 'classic',
-			login_slides: [],
-			footer_text: '',
-			show_powered_by: true
-		},
-		languages: [{ code: 'en', name: 'English', native: 'English', flag: '', rtl: false }],
-		attestation: null
-	};
-}
-
-type Reply = { status?: number; body: unknown };
-let replies: Record<string, Reply[]>;
-let sent: { url: string; body: Record<string, unknown> | null }[];
-const reply = (path: string, ...r: Reply[]) => (replies[path] = [...(replies[path] ?? []), ...r]);
-const posted = (path: string) => sent.filter((s) => s.url === path).map((s) => s.body);
 
 /** A browser answer as navigator.credentials.get returns it */
 function assertion(): PublicKeyCredential {
@@ -71,33 +38,14 @@ const OPTIONS = {
 	options: { publicKey: { challenge: 'AAEC', rpId: 'console.example.com', allowCredentials: [] } }
 };
 
+serveLogin();
 beforeEach(() => {
-	replies = {};
-	sent = [];
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(async (input: string, init?: RequestInit) => {
-			const url = new URL(input, 'http://localhost');
-			sent.push({ url: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : null });
-			const next = replies[url.pathname]?.shift() ?? { status: 404, body: { success: false } };
-			return new Response(JSON.stringify(next.body), {
-				status: next.status ?? 200,
-				headers: { 'Content-Type': 'application/json' }
-			});
-		})
-	);
 	vi.stubGlobal('isSecureContext', true);
 	vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {});
 	Object.defineProperty(navigator, 'credentials', {
 		configurable: true,
 		value: { get: vi.fn(async () => assertion()), create: vi.fn() }
 	});
-});
-
-afterEach(() => {
-	cleanup();
-	vi.unstubAllGlobals();
-	document.body.className = '';
 });
 
 describe('the WebAuthn glue', () => {
@@ -149,7 +97,7 @@ describe('signing in with a passkey', () => {
 			body: { success: true, user: { username: 'ada' }, redirect: '/devices' }
 		});
 		const go = vi.fn();
-		render(LoginView, { page: page(), query: readLoginQuery(''), go });
+		render(LoginView, { page: loginPage(), query: readLoginQuery(''), go });
 		await userEvent.click(screen.getByRole('button', { name: 'auth.passkey_sign_in' }));
 		await vi.waitFor(() => expect(go).toHaveBeenCalledWith('/devices'));
 		expect(posted('/api/auth/passkeys/signin/options')).toEqual([{}]);
@@ -166,7 +114,7 @@ describe('signing in with a passkey', () => {
 		reply('/api/auth/passkeys/signin/options', { body: OPTIONS });
 		reply('/api/auth/passkeys/signin', { body: { success: true, user: { username: 'ada' }, redirect: '/' } });
 		const go = vi.fn();
-		render(LoginView, { page: page(), query: readLoginQuery(''), go });
+		render(LoginView, { page: loginPage(), query: readLoginQuery(''), go });
 		await userEvent.type(screen.getByLabelText('auth.username'), 'ada');
 		await userEvent.type(screen.getByLabelText('auth.password'), 'secret');
 		await userEvent.click(screen.getByRole('button', { name: 'auth.login' }));
@@ -182,7 +130,7 @@ describe('signing in with a passkey', () => {
 	test('a server before passkeys names no methods: the code field as before, no passkey button', async () => {
 		reply('/api/auth/oidc/status', { body: { enabled: false } });
 		reply('/api/auth/login', { body: { success: true, totp_required: true } });
-		render(LoginView, { page: page(), query: readLoginQuery(''), go: vi.fn() });
+		render(LoginView, { page: loginPage(), query: readLoginQuery(''), go: vi.fn() });
 		await userEvent.type(screen.getByLabelText('auth.username'), 'ada');
 		await userEvent.type(screen.getByLabelText('auth.password'), 'secret');
 		await userEvent.click(screen.getByRole('button', { name: 'auth.login' }));
@@ -197,7 +145,7 @@ describe('signing in with a passkey', () => {
 			new DOMException('closed', 'NotAllowedError')
 		);
 		const go = vi.fn();
-		render(LoginView, { page: page(), query: readLoginQuery(''), go });
+		render(LoginView, { page: loginPage(), query: readLoginQuery(''), go });
 		await userEvent.click(screen.getByRole('button', { name: 'auth.passkey_sign_in' }));
 		await screen.findByText('auth.passkey_cancelled');
 		expect(go).not.toHaveBeenCalled();
@@ -225,7 +173,7 @@ describe('signing in with a passkey', () => {
 			}
 		});
 		const go = vi.fn();
-		render(LoginView, { page: page(), query: readLoginQuery(''), go });
+		render(LoginView, { page: loginPage(), query: readLoginQuery(''), go });
 		await userEvent.type(screen.getByLabelText('auth.username'), 'ada');
 		await userEvent.type(screen.getByLabelText('auth.password'), 'secret');
 		await userEvent.click(screen.getByRole('button', { name: 'auth.login' }));

@@ -7,39 +7,12 @@
  */
 import { cleanup, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { LoginPage } from '../../../src/lib/api/signin.ts';
 import { readLoginQuery } from '../../../src/lib/public/login.ts';
+import { loginPage } from './login-page.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 
 const LoginView = (await import('../../../src/lib/public/LoginView.svelte')).default;
-
-function page(): LoginPage {
-	return {
-		success: true,
-		csrf_token: 'tok',
-		app_name: 'NeoDesk',
-		app_version: '3.6.0',
-		desktop_mode: false,
-		signed_in: false,
-		branding: {
-			logo_type: 'default',
-			logo_svg: '',
-			logo_url: '',
-			logo_text: '',
-			logo_text_accent: '',
-			logo_icon: '',
-			login_title: '',
-			login_subtitle: '',
-			login_promo_mode: 'classic',
-			login_slides: [],
-			footer_text: '',
-			show_powered_by: true
-		},
-		languages: [{ code: 'en', name: 'English', native: 'English', flag: '', rtl: false }],
-		attestation: null
-	};
-}
 
 let replies: Record<string, { status?: number; body: unknown }>;
 
@@ -69,7 +42,7 @@ describe('SAML on the sign-in page', () => {
 		replies['/api/auth/saml/status'] = {
 			body: { success: true, enabled: true, display_name: 'Example', password_signin: true }
 		};
-		render(LoginView, { page: page(), query: readLoginQuery('?return=%2Fdevices'), go: vi.fn() });
+		render(LoginView, { page: loginPage(), query: readLoginQuery('?return=%2Fdevices'), go: vi.fn() });
 		const button = await screen.findByRole('link', { name: 'auth.login_sso_with' });
 		expect(button.getAttribute('href')).toBe('/api/auth/saml/login?return=%2Fdevices');
 		expect(screen.getByLabelText('auth.password')).toBeVisible();
@@ -80,7 +53,7 @@ describe('SAML on the sign-in page', () => {
 			body: { success: true, enabled: true, display_name: '', password_signin: false }
 		};
 		replies['/api/auth/password-reset/available'] = { body: { success: true, available: true } };
-		render(LoginView, { page: page(), query: readLoginQuery(''), go: vi.fn() });
+		render(LoginView, { page: loginPage(), query: readLoginQuery(''), go: vi.fn() });
 		expect(await screen.findByText('auth.saml_password_signin_off')).toBeVisible();
 		expect(screen.getByLabelText('auth.password')).not.toBeVisible();
 		expect(screen.queryByRole('link', { name: 'auth.forgot_password' })).toBeNull();
@@ -90,7 +63,7 @@ describe('SAML on the sign-in page', () => {
 	});
 
 	test('a server without SAML, or older than it, changes nothing', async () => {
-		render(LoginView, { page: page(), query: readLoginQuery(''), go: vi.fn() });
+		render(LoginView, { page: loginPage(), query: readLoginQuery(''), go: vi.fn() });
 		expect(await screen.findByLabelText('auth.password')).toBeVisible();
 		await new Promise((r) => setTimeout(r, 20));
 		expect(screen.queryByRole('link', { name: /auth\.login_sso/ })).toBeNull();
@@ -98,7 +71,7 @@ describe('SAML on the sign-in page', () => {
 	});
 
 	test('an error the identity provider sign-in sent back is shown', async () => {
-		render(LoginView, { page: page(), query: readLoginQuery('?error=saml_no_account'), go: vi.fn() });
+		render(LoginView, { page: loginPage(), query: readLoginQuery('?error=saml_no_account'), go: vi.fn() });
 		expect(await screen.findByText('auth.oidc_error')).toBeVisible();
 	});
 });

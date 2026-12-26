@@ -9,45 +9,15 @@ import { cleanup, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { LoginPage } from '../../../src/lib/api/signin.ts';
 import { readLoginQuery } from '../../../src/lib/public/login.ts';
+import { loginBranding, loginPage } from './login-page.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 
 const LoginView = (await import('../../../src/lib/public/LoginView.svelte')).default;
 const LoginBrand = (await import('../../../src/lib/public/LoginBrand.svelte')).default;
 
-type Branding = LoginPage['branding'];
-
-function branding(over: Partial<Branding> = {}): Branding {
-	return {
-		logo_type: 'default',
-		logo_icon: '',
-		logo_svg: '',
-		logo_url: '',
-		logo_text: '',
-		logo_text_accent: '',
-		login_title: '',
-		login_subtitle: '',
-		login_promo_mode: 'classic',
-		login_slides: [],
-		footer_text: '',
-		show_powered_by: true,
-		...over
-	};
-}
-
-function page(over: Partial<Branding> = {}): LoginPage {
-	return {
-		success: true,
-		csrf_token: 'tok',
-		app_name: 'Acme Remote',
-		app_version: '3.6.3',
-		desktop_mode: false,
-		signed_in: false,
-		branding: branding(over),
-		languages: [{ code: 'en', name: 'English', native: 'English', flag: '', rtl: false }],
-		attestation: null
-	};
-}
+const page = (branding: Partial<LoginPage['branding']> = {}) =>
+	loginPage({ app_name: 'Acme Remote', app_version: '3.6.3' }, branding);
 
 beforeEach(() => {
 	vi.stubGlobal(
@@ -68,7 +38,7 @@ afterEach(() => {
 describe('logo', () => {
 	test('the sign-in page shows the icon logo with its icon', () => {
 		render(LoginBrand, {
-			branding: branding({ logo_type: 'icon', logo_icon: 'cloud' }),
+			branding: loginBranding({ logo_type: 'icon', logo_icon: 'cloud' }),
 			appName: 'Acme Remote'
 		});
 		const brand = document.querySelector('.login-brand')!;
@@ -78,7 +48,7 @@ describe('logo', () => {
 
 	test('the second line of a text logo is a line of its own on the sign-in page', () => {
 		render(LoginBrand, {
-			branding: branding({ logo_type: 'text', logo_text: 'Example', logo_text_accent: 'Core Server' }),
+			branding: loginBranding({ logo_type: 'text', logo_text: 'Example', logo_text_accent: 'Core Server' }),
 			appName: 'x'
 		});
 		const login = document.querySelector('.brand-text-logo')!;
