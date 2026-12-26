@@ -201,6 +201,9 @@ func (s *Store) CatchUp(ctx context.Context) error {
 			batch = append(batch, m)
 		}
 		rows.Close()
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("chat: catch up: %w", err)
+		}
 		if len(batch) == 0 {
 			return nil
 		}
