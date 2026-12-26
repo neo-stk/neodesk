@@ -951,6 +951,18 @@ func TestSettingsChecks(t *testing.T) {
 	})
 }
 
+// TestSettingsThatCantBeRead: a read that fails is an error, not the
+// default folder without a size cap.
+func TestSettingsThatCantBeRead(t *testing.T) {
+	each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if set, err := s.Settings(ctx); err == nil {
+			t.Fatalf("no error, storage %q", set.Storage)
+		}
+	})
+}
+
 // TestSettingsKeepTheBucketInUseComplete: while S3 is the storage, a
 // change of only the bucket or only its secret is checked like choosing
 // S3; while the folder is, an unfinished bucket may be saved.
