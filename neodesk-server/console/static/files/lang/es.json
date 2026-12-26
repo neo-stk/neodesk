@@ -1987,7 +1987,11 @@
     "where_help": "La carpeta de datos de NeoDesk, o una carpeta propia. Un recurso compartido de red debe montarlo antes el sistema operativo.",
     "incomplete_kept": "La copia de seguridad está incompleta. No se pudo leer: {missing}. El resto está guardado en {file}.",
     "incomplete_download": "Sin descarga: la copia de seguridad estaría incompleta. No se pudo leer: {missing}. \"{button}\" guarda el resto en el servidor.",
-    "incomplete_update": "No se actualizó nada: la copia de seguridad previa a la actualización estaría incompleta. No se pudo leer: {missing}. Para actualizar sin copia, desactive \"{option}\" o ejecute {command} en el servidor."
+    "incomplete_update": "No se actualizó nada: la copia de seguridad previa a la actualización estaría incompleta. No se pudo leer: {missing}. Para actualizar sin copia, desactive \"{option}\" o ejecute {command} en el servidor.",
+    "restore_incomplete": "Esta copia de seguridad está incompleta. Falta: {tables}. Este servidor conserva lo que tiene ahí.",
+    "restore_not_in": "No está en esta copia de seguridad: {tables}. Este servidor conserva lo que tiene ahí. Una tabla que llegó con una versión más reciente no puede estar en una copia anterior.",
+    "restore_no_accounts": "Esta copia de seguridad no contiene cuentas, así que nadie podría iniciar sesión en un servidor nuevo después de restaurarla. Para restaurarla de todos modos, ponga allow_missing_accounts en true (--allow-missing-accounts).",
+    "restore_without_accounts": "Restaurar sin cuentas. En un servidor nuevo nadie podría iniciar sesión después."
   },
   "branding": {
     "app_name": "Nombre de la aplicación",

@@ -1993,7 +1993,11 @@
     "where_help": "NeoDeskin datakansio tai oma kansio. Käyttöjärjestelmän on ensin liitettävä verkkojako.",
     "incomplete_kept": "Varmuuskopio on vajaa. Tätä ei voitu lukea: {missing}. Muu on tallennettu tiedostoon {file}.",
     "incomplete_download": "Ei latausta: varmuuskopio olisi vajaa. Tätä ei voitu lukea: {missing}. ”{button}” tallentaa muun palvelimelle.",
-    "incomplete_update": "Mitään ei päivitetty: päivitystä edeltävä varmuuskopio olisi vajaa. Tätä ei voitu lukea: {missing}. Jos haluat päivittää ilman varmuuskopiota, poista ”{option}” käytöstä tai suorita palvelimella {command}."
+    "incomplete_update": "Mitään ei päivitetty: päivitystä edeltävä varmuuskopio olisi vajaa. Tätä ei voitu lukea: {missing}. Jos haluat päivittää ilman varmuuskopiota, poista ”{option}” käytöstä tai suorita palvelimella {command}.",
+    "restore_incomplete": "Tämä varmuuskopio on vajaa. Siitä puuttuu: {tables}. Tämän palvelimen tiedot niissä säilyvät.",
+    "restore_not_in": "Ei tässä varmuuskopiossa: {tables}. Tämän palvelimen tiedot niissä säilyvät. Uudemman version lisäämä taulu ei voi olla vanhemmassa varmuuskopiossa.",
+    "restore_no_accounts": "Tässä varmuuskopiossa ei ole tilejä, joten kukaan ei voisi kirjautua uudelle palvelimelle palautuksen jälkeen. Jos haluat silti palauttaa sen, aseta allow_missing_accounts arvoon true (--allow-missing-accounts).",
+    "restore_without_accounts": "Palauta ilman tilejä. Uudelle palvelimelle ei voisi sen jälkeen kirjautua kukaan."
   },
   "branding": {
     "app_name": "Sovelluksen nimi",

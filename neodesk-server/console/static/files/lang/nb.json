@@ -1993,7 +1993,11 @@
     "where_help": "NeoDesk-datamappen eller en egen mappe. En nettverksressurs må først monteres av operativsystemet.",
     "incomplete_kept": "Sikkerhetskopien er ufullstendig. Dette kunne ikke leses: {missing}. Resten er lagret i {file}.",
     "incomplete_download": "Ingen nedlasting: sikkerhetskopien ville vært ufullstendig. Dette kunne ikke leses: {missing}. «{button}» lagrer resten på serveren.",
-    "incomplete_update": "Ingenting ble oppdatert: sikkerhetskopien før oppdateringen ville vært ufullstendig. Dette kunne ikke leses: {missing}. For å oppdatere uten sikkerhetskopi, slå av «{option}» eller kjør {command} på serveren."
+    "incomplete_update": "Ingenting ble oppdatert: sikkerhetskopien før oppdateringen ville vært ufullstendig. Dette kunne ikke leses: {missing}. For å oppdatere uten sikkerhetskopi, slå av «{option}» eller kjør {command} på serveren.",
+    "restore_incomplete": "Denne sikkerhetskopien er ufullstendig. Den mangler: {tables}. Det serveren har der, blir værende.",
+    "restore_not_in": "Ikke i denne sikkerhetskopien: {tables}. Det serveren har der, blir værende. En tabell som kom med en nyere versjon, kan ikke være i en eldre sikkerhetskopi.",
+    "restore_no_accounts": "Denne sikkerhetskopien inneholder ingen kontoer, så ingen kunne logge på en ny server etter gjenopprettingen. For å gjenopprette den likevel, sett allow_missing_accounts til true (--allow-missing-accounts).",
+    "restore_without_accounts": "Gjenopprett uten kontoer. På en ny server kunne ingen logge på etterpå."
   },
   "branding": {
     "app_name": "Søknadsnavn",

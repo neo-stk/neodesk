@@ -1993,7 +1993,11 @@
     "where_help": "NeoDesk veri klasörü veya kendi klasörünüz. Ağ paylaşımı önce işletim sistemi tarafından bağlanmalıdır.",
     "incomplete_kept": "Yedek eksik. Şunlar okunamadı: {missing}. Geri kalanı {file} içine kaydedildi.",
     "incomplete_download": "İndirme yok: yedek eksik olurdu. Şunlar okunamadı: {missing}. \"{button}\" geri kalanını sunucuya kaydeder.",
-    "incomplete_update": "Hiçbir şey güncellenmedi: güncellemeden önceki yedek eksik olurdu. Şunlar okunamadı: {missing}. Yedeksiz güncellemek için \"{option}\" seçeneğini kapatın veya sunucuda {command} komutunu çalıştırın."
+    "incomplete_update": "Hiçbir şey güncellenmedi: güncellemeden önceki yedek eksik olurdu. Şunlar okunamadı: {missing}. Yedeksiz güncellemek için \"{option}\" seçeneğini kapatın veya sunucuda {command} komutunu çalıştırın.",
+    "restore_incomplete": "Bu yedek eksik. Bulunmayanlar: {tables}. Bu sunucuda orada olanlar kalır.",
+    "restore_not_in": "Bu yedekte yok: {tables}. Bu sunucuda orada olanlar kalır. Daha yeni bir sürümle gelen tablo eski bir yedekte bulunamaz.",
+    "restore_no_accounts": "Bu yedekte hesap yok, bu yüzden geri yüklemeden sonra yeni bir sunucuda kimse oturum açamaz. Yine de geri yüklemek için allow_missing_accounts değerini true yapın (--allow-missing-accounts).",
+    "restore_without_accounts": "Hesaplar olmadan geri yükle. Yeni bir sunucuda sonrasında kimse oturum açamaz."
   },
   "branding": {
     "app_name": "Uygulama Adı",

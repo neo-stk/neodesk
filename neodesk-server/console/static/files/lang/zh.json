@@ -1987,7 +1987,11 @@
     "where_help": "NeoDesk 数据文件夹，或您自己的文件夹。网络共享必须先由操作系统挂载。",
     "incomplete_kept": "备份不完整。无法读取：{missing}。其余内容已保存在 {file}。",
     "incomplete_download": "未下载：备份会不完整。无法读取：{missing}。“{button}”会将其余内容保存在服务器上。",
-    "incomplete_update": "未更新任何内容：更新前的备份会不完整。无法读取：{missing}。要在没有备份的情况下更新，请关闭“{option}”，或在服务器上运行 {command}。"
+    "incomplete_update": "未更新任何内容：更新前的备份会不完整。无法读取：{missing}。要在没有备份的情况下更新，请关闭“{option}”，或在服务器上运行 {command}。",
+    "restore_incomplete": "此备份不完整。缺少：{tables}。此服务器会保留那里现有的内容。",
+    "restore_not_in": "此备份中没有：{tables}。此服务器会保留那里现有的内容。新版本才加入的表不可能在旧备份中。",
+    "restore_no_accounts": "此备份不包含任何账户，因此恢复后在新服务器上将无人能登录。如仍要恢复，请将 allow_missing_accounts 设为 true（--allow-missing-accounts）。",
+    "restore_without_accounts": "在没有账户的情况下恢复。在新服务器上，之后将无人能登录。"
   },
   "branding": {
     "app_name": "应用名称",

@@ -681,6 +681,9 @@ type RestoreOptions struct {
 	Secrets  bool // session secret, server keys, API key, mesh certificate; default off
 	Env      bool // the .env; default off
 	GoDB     bool // the SQLite file of the server; default off
+	// WithoutAccounts lets a restore of the database go on when the archive
+	// has no accounts.
+	WithoutAccounts bool
 }
 
 // RestoreResult is what Restore did.
@@ -689,10 +692,61 @@ type RestoreResult struct {
 	Skipped         []string
 	Warnings        []string
 	RequiresRestart bool
+	Gaps
 }
+
+// Gaps are what an archive lacks: Missing names its tables and parts, the
+// accounts, the devices and the audit log first. Incomplete says that the
+// backup could not read them. Otherwise the archive was made before 4.3.5
+// and Missing are the tables this server has and the archive has not, which
+// may have come with a newer version.
+type Gaps struct {
+	Missing    []string
+	Incomplete bool
+}
+
+// ErrNoAccounts refuses a restore of the database from an archive without
+// the accounts: on a new server nobody could sign in afterwards.
+var ErrNoAccounts = errors.New("the backup holds no accounts (table users)")
 
 // serverDBEntry is the copy of the SQLite file in an archive.
 const serverDBEntry = "goserver/db_v2.sqlite3"
+
+// ArchiveGaps checks an archive as a restore does and says what it lacks.
+func (s *Service) ArchiveGaps(ctx context.Context, buf []byte) (Gaps, error) {
+	v := s.ValidateFullBackup(buf)
+	if len(v.Errors) > 0 {
+		return Gaps{}, &ErrInvalidArchive{Errors: v.Errors}
+	}
+	return s.gaps(ctx, v)
+}
+
+func (s *Service) gaps(ctx context.Context, v Validation) (Gaps, error) {
+	var g Gaps
+	if v.Listed {
+		for _, m := range v.Missing {
+			// no table comes back from the copy when the dump has them
+			if m.Part != serverDBEntry {
+				g.Missing = append(g.Missing, m.Name())
+			}
+		}
+		g.Incomplete = len(g.Missing) > 0
+		return g, nil
+	}
+	live, err := tableNames(ctx, s.o.Store)
+	if err != nil {
+		return g, err
+	}
+	// an older install's server tables come back with its SQLite file
+	inFile := v.Files.Has(serverDBEntry) && !slices.ContainsFunc(v.Tables, func(table string) bool { return serverTables[table] })
+	for _, table := range live {
+		if !slices.Contains(v.Tables, table) && !(inFile && serverTables[table]) {
+			g.Missing = append(g.Missing, table)
+		}
+	}
+	slices.SortFunc(g.Missing, coreFirst)
+	return g, nil
+}
 
 // ErrInvalidArchive is the error of a restore that the check refused
 // before anything was written.
@@ -704,7 +758,7 @@ func (e *ErrInvalidArchive) Error() string {
 
 // RestoreFullBackup puts an archive back (restoreFullBackup). The whole
 // archive is unpacked and checked first; an archive that fails the check
-// changes nothing. Then, in this order and each part on its own, so that
+// changes nothing, nor does one without the accounts (ErrNoAccounts). Then, in this order and each part on its own, so that
 // a part that fails leaves a warning and the next one still runs:
 //
 //  1. the logical dump, table by table (ImportAllTables): with Database
@@ -734,6 +788,15 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 	v := s.ValidateFullBackup(buf)
 	if len(v.Errors) > 0 {
 		return res, &ErrInvalidArchive{Errors: v.Errors}
+	}
+	if o.Database || o.GoDB {
+		var err error
+		if res.Gaps, err = s.gaps(ctx, v); err != nil {
+			return res, err
+		}
+		if o.Database && !o.WithoutAccounts && !slices.Contains(v.Tables, "users") {
+			return res, ErrNoAccounts
+		}
 	}
 	files := v.Files
 	p := s.paths()

@@ -1138,6 +1138,7 @@ console-http	POST /api/settings/restart/cancel	console/routes/settings/routes.go
 console-http	POST /api/settings/restart/complete	console/routes/settings/routes.go	tenant-resource
 console-http	POST /api/settings/restart/confirm	console/routes/settings/routes.go	tenant-resource
 console-http	POST /api/settings/restore	console/routes/settingsbackup/routes.go	tenant-resource
+console-http	POST /api/settings/restore/check	console/routes/settingsbackup/routes.go	tenant-resource
 console-http	POST /api/settings/themes/{id}/apply	console/routes/settings/routes.go	tenant-resource
 console-http	POST /api/settings/updates/appliance/go-back	console/routes/settingsupdates/routes.go	platform
 console-http	POST /api/settings/updates/appliance/install	console/routes/settingsupdates/routes.go	platform

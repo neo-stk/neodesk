@@ -84,6 +84,7 @@ var routes = []struct{ method, path, body string }{
 	{"POST", "/api/settings/backup/schedule/run", "{}"},
 	{"POST", "/api/settings/backup/destination/test", "{}"},
 	{"POST", "/api/settings/restore", "{}"},
+	{"POST", "/api/settings/restore/check", "{}"},
 	{"GET", "/api/settings/backup/retention", ""},
 	{"PUT", "/api/settings/backup/retention", `{"count":1}`},
 }
@@ -446,7 +447,7 @@ func TestRestoreArchiveLimits(t *testing.T) {
 		{nil, cut.Bytes(), `Backup archive entry cut.bin extends past the end of the archive"}`},
 	} {
 		w := newWorld(t, nil, c.env)
-		body, ct := multipartBody(t, "backup", "b.tar.gz", c.body, nil)
+		body, ct := multipartBody(t, "backup", "b.tar.gz", c.body, map[string]string{"allow_missing_accounts": "true"})
 		res := w.As("admin").Do("POST", "/api/settings/restore", body, "Content-Type", ct)
 		if c.want == "" {
 			if res.Status != 200 || !strings.HasPrefix(res.Body, `{"success":true,"data":{"type":"full",`) {
@@ -461,7 +462,9 @@ func TestRestoreArchiveLimits(t *testing.T) {
 }
 
 // TestIncompleteBackups: "Back up now" and the download answer with the
-// table that can't be read, and Back up now keeps the file.
+// table that can't be read, and Back up now keeps the file. The check of
+// a backup says what it lacks, and the restore refuses one without the
+// accounts until the caller says yes.
 func TestIncompleteBackups(t *testing.T) {
 	w := newWorldWith(t, nil, nil, func(cfg *config.Config) { cfg.LangDir = filepath.Join("..", "..", "static", "files", "lang") })
 	ctx := t.Context()
@@ -482,6 +485,37 @@ func TestIncompleteBackups(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join(w.DataDir, "scheduled-backups", "neodesk-backup-*-incomplete.tar.gz"))
 	if res.Status != 400 || !strings.Contains(res.Body, "unreadable: ") || len(files) != 1 {
 		t.Fatalf("run: %d %s, files %q", res.Status, res.Body, files)
+	}
+
+	withoutAccounts, err := backup.CreateTarGz([]backup.Entry{
+		{Name: "manifest.json", Data: []byte(`{"_format":"neodesk-full-backup","_version":2,"tables":["folders"],"missing":[{"table":"users","reason":"x"}]}`)},
+		{Name: "console/data.json", Data: []byte(`{"tables":{"folders":[]}}`)},
+	}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := []byte(`{"_format":"neodesk-backup","_version":2,"console":{"folders":[{"name":"From the file"}]}}`)
+	send := func(path, name string, file []byte, fields map[string]string) routetest.Answer {
+		body, ct := multipartBody(t, "backup", name, file, fields)
+		return admin.Do("POST", path, body, "Content-Type", ct)
+	}
+	const restore, check = "/api/settings/restore", "/api/settings/restore/check"
+	audit := len(w.AuditRows())
+	if res := send(check, "b.tar.gz", withoutAccounts, nil); res.Status != 200 || res.Body != `{"success":true,"data":{"missing":["users"],"incomplete":true}}` {
+		t.Errorf("check: %d %s", res.Status, res.Body)
+	}
+	if res := send(check, "b.json", settings, nil); res.Status != 400 {
+		t.Errorf("check of a settings file: %d %s", res.Status, res.Body)
+	}
+	if res := send(restore, "b.tar.gz", withoutAccounts, nil); res.Status != 409 || !strings.Contains(res.Body, `"code":"accounts_missing"`) {
+		t.Errorf("restore without accounts: %d %s", res.Status, res.Body)
+	}
+	var folders int
+	if err := w.DB.QueryRow(ctx, `SELECT COUNT(*) FROM folders WHERE name = 'From the file'`).Scan(&folders); err != nil || folders != 0 || len(w.AuditRows()) != audit {
+		t.Errorf("a check or a refused restore changed something: %d folders, %v", folders, err)
+	}
+	if res := send(restore, "b.tar.gz", withoutAccounts, map[string]string{"allow_missing_accounts": "true"}); res.Status != 200 || !strings.Contains(res.Body, `"missing":["users"],"incomplete":true`) {
+		t.Errorf("restore after a yes: %d %s", res.Status, res.Body)
 	}
 }
 
@@ -662,6 +696,7 @@ func TestFullBackupIsForSuperAdmins(t *testing.T) {
 	for _, r := range []struct{ method, path, body string }{
 		{"GET", "/api/settings/backup", ""},
 		{"POST", "/api/settings/restore", `{}`},
+		{"POST", "/api/settings/restore/check", `{}`},
 		{"PUT", "/api/settings/backup/schedule", `{"enabled":true}`},
 		{"POST", "/api/settings/backup/schedule/run", `{}`},
 		{"POST", "/api/settings/backup/destination/test", `{}`},

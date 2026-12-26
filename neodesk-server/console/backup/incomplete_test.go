@@ -3,6 +3,7 @@ package backup
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,7 +55,8 @@ func (in *install) hideTable(t *testing.T, table string) {
 }
 
 // A table that can't be read makes an incomplete backup with everything
-// else, which its name, its manifest and every check of it say.
+// else, which its name, its manifest and every check of it say. A restore
+// says it too, and wants a yes when the accounts are missing.
 func TestATableThatCannotBeReadMakesTheBackupIncomplete(t *testing.T) {
 	dialects(t, func(t *testing.T, dialect string) {
 		ctx := t.Context()
@@ -92,6 +94,23 @@ func TestATableThatCannotBeReadMakesTheBackupIncomplete(t *testing.T) {
 		}
 		if !slices.Contains(v.Tables, "peers") || !slices.Contains(v.Tables, "folders") || slices.Contains(v.Tables, "users") {
 			t.Errorf("tables %q", v.Tables)
+		}
+
+		to := newInstall(t, dialect)
+		restore := to.service(t, "x")
+		if gaps, err := restore.ArchiveGaps(ctx, archive); err != nil || !gaps.Incomplete || !slices.Equal(gaps.Missing, []string{"users"}) {
+			t.Errorf("before the restore: %+v %v", gaps, err)
+		}
+		before := snapshot(t, to.db)
+		if _, err := restore.RestoreFullBackup(ctx, archive, RestoreOptions{Database: true}); !errors.Is(err, ErrNoAccounts) {
+			t.Errorf("a restore without accounts: %v", err)
+		}
+		if after := snapshot(t, to.db); fmt.Sprint(after) != fmt.Sprint(before) {
+			t.Error("the refused restore changed the database")
+		}
+		res, err := restore.RestoreFullBackup(ctx, archive, RestoreOptions{Database: true, WithoutAccounts: true})
+		if err != nil || !res.Incomplete || !slices.Equal(res.Missing, []string{"users"}) || len(snapshot(t, to.db)["folders"]) == 0 {
+			t.Errorf("the restore after a yes: %+v %v", res, err)
 		}
 	})
 }
@@ -152,6 +171,32 @@ func TestAFileThatCannotBeReadMakesTheBackupIncomplete(t *testing.T) {
 	s.o.HTTPS = true
 	if _, _, err := s.CreateFullBackup(t.Context()); !errors.As(err, &incomplete) || len(incomplete.Missing) != 3 {
 		t.Errorf("a key that can't be opened with HTTPS on: %v", err)
+	}
+}
+
+// An archive of an older version doesn't say what it lacks: a restore
+// compares it with the tables of this server and names the accounts, the
+// devices and the audit log first.
+func TestGapsOfAnOlderArchive(t *testing.T) {
+	in := newInstall(t, "sqlite")
+	s := in.service(t, "x")
+	live, err := tableNames(t.Context(), in.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := func(without ...string) []byte {
+		return unlistedArchive(t, "2026-11-01", "4.3.4", slices.DeleteFunc(slices.Clone(live), func(name string) bool { return slices.Contains(without, name) }))
+	}
+	for _, c := range []struct {
+		without, want []string
+	}{
+		{nil, nil},
+		{[]string{"audit_log", "chat_messages", "peers", "users"}, []string{"users", "peers", "audit_log", "chat_messages"}},
+	} {
+		gaps, err := s.ArchiveGaps(t.Context(), old(c.without...))
+		if err != nil || gaps.Incomplete || !slices.Equal(gaps.Missing, c.want) {
+			t.Errorf("without %q: %+v %v", c.without, gaps, err)
+		}
 	}
 }
 

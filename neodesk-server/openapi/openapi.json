@@ -64317,7 +64317,7 @@
    "post": {
     "operationId": "backupsRestore",
     "summary": "Restore a backup file. Replaces the current data",
-    "description": "Only a super admin may restore. Takes a multipart form with the file in the field backup, at most 200 MB, and the parts to restore as text fields \"true\" or \"false\". A gzip file is a full backup: restore_database and restore_uploads are on unless \"false\", restore_secrets, restore_env and restore_go_db off unless \"true\". Anything else is read as a settings snapshot: restore_users is off unless \"true\", the other parts on unless \"false\". The restore runs to its end even when the caller goes away, for at most 30 minutes, and goes into the audit log.",
+    "description": "Only a super admin may restore. Takes a multipart form with the file in the field backup, at most 200 MB, and the parts to restore as text fields \"true\" or \"false\". A gzip file is a full backup: restore_database and restore_uploads are on unless \"false\", restore_secrets, restore_env and restore_go_db off unless \"true\". Anything else is read as a settings snapshot: restore_users is off unless \"true\", the other parts on unless \"false\". The restore runs to its end even when the caller goes away, for at most 30 minutes, and goes into the audit log. A full backup without the accounts restores the database only with allow_missing_accounts=true.",
     "tags": [
      "backups"
     ],
@@ -64409,6 +64409,14 @@
            "true",
            "false"
           ]
+         },
+         "allow_missing_accounts": {
+          "type": "string",
+          "enum": [
+           "true",
+           "false"
+          ],
+          "description": "Restore the database also when the backup holds no accounts. On a new server nobody could sign in afterwards"
          }
         },
         "required": [
@@ -64472,6 +64480,17 @@
             "backup_version": {
              "type": "string",
              "description": "Settings snapshots only: the console version that made it"
+            },
+            "missing": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "Full backups only: the tables and parts the backup lacks, the accounts (users), the devices (peers) and the audit log first. Absent after a restore when it lacks none"
+            },
+            "incomplete": {
+             "type": "boolean",
+             "description": "Whether the backup could not read what is missing. false: an older version made it, and what is missing are tables this server has, which may have come with a newer version"
             }
            },
            "required": [
@@ -64492,6 +64511,132 @@
      },
      "400": {
       "description": "No file, a file named .gz that is no gzip file, a backup that is not valid, or the restore failed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "description": "The account may not do this, or is not a super admin: a full backup holds every secret of the server",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The backup holds no accounts and allow_missing_accounts is not true. Nothing was restored",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "The file is over 200 MB",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "server.config",
+    "x-command": "neodesk backups restore",
+    "x-destructive": true
+   }
+  },
+  "/api/settings/restore/check": {
+   "post": {
+    "operationId": "backupsCheck",
+    "summary": "Show which tables a backup file lacks, before a restore. Changes nothing",
+    "description": "Only a super admin may check one. Takes a multipart form with the full backup in the field backup, at most 200 MB.",
+    "tags": [
+     "backups"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "backup": {
+          "type": "string",
+          "format": "binary",
+          "description": "The backup file, a .tar.gz full backup"
+         }
+        },
+        "required": [
+         "backup"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "missing": {
+             "type": "array",
+             "items": {
+              "type": "string"
+             },
+             "description": "The tables and parts the backup lacks, the accounts (users), the devices (peers) and the audit log first"
+            },
+            "incomplete": {
+             "type": "boolean",
+             "description": "Whether the backup could not read what is missing. false: an older version made it, and what is missing are tables this server has, which may have come with a newer version"
+            }
+           },
+           "required": [
+            "missing",
+            "incomplete"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "No file, or a file that is no valid full backup",
       "content": {
        "application/json": {
         "schema": {
@@ -64534,8 +64679,7 @@
      }
     ],
     "x-permission": "server.config",
-    "x-command": "neodesk backups restore",
-    "x-destructive": true
+    "x-command": "neodesk backups check"
    }
   },
   "/api/settings/saml": {

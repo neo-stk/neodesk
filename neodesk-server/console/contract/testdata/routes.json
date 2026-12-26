@@ -679,6 +679,7 @@
   {"id":"POST /api/settings/restart/confirm","method":"POST","path":"/api/settings/restart/confirm","app":"console","group":"settings","csrf":"gate","file":"routes/settings.routes.js"},
   {"id":"GET /api/settings/restart/pending","method":"GET","path":"/api/settings/restart/pending","app":"console","group":"settings","csrf":"gate","file":"routes/settings.routes.js"},
   {"id":"POST /api/settings/restore","method":"POST","path":"/api/settings/restore","app":"console","group":"settings","csrf":"gate","file":"routes/settings.routes.js"},
+  {"id":"POST /api/settings/restore/check","method":"POST","path":"/api/settings/restore/check","app":"console","group":"settings","csrf":"gate","file":"routes/settings.routes.js"},
   {"id":"GET /api/settings/server-info","method":"GET","path":"/api/settings/server-info","app":"console","group":"settings","csrf":"gate","file":"routes/settings.routes.js"},
   {"id":"GET /api/settings/themes","method":"GET","path":"/api/settings/themes","app":"console","group":"settings","csrf":"gate","file":"routes/settings.routes.js"},
   {"id":"POST /api/settings/themes/:id/apply","method":"POST","path":"/api/settings/themes/:id/apply","app":"console","group":"settings","csrf":"gate","file":"routes/settings.routes.js"},

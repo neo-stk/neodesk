@@ -1987,7 +1987,11 @@
         "where_help": "The NeoDesk data folder, or a folder of your own. A network share must be mounted by the operating system first.",
         "incomplete_kept": "The backup is incomplete. This could not be read: {missing}. The rest is saved in {file}.",
         "incomplete_download": "No download: the backup would be incomplete. This could not be read: {missing}. \"{button}\" saves the rest on the server.",
-        "incomplete_update": "Nothing was updated: the backup before the update would be incomplete. This could not be read: {missing}. To update without a backup, turn off \"{option}\" or run {command} on the server."
+        "incomplete_update": "Nothing was updated: the backup before the update would be incomplete. This could not be read: {missing}. To update without a backup, turn off \"{option}\" or run {command} on the server.",
+        "restore_incomplete": "This backup is incomplete. It lacks: {tables}. This server keeps what it has there.",
+        "restore_not_in": "Not in this backup: {tables}. This server keeps what it has there. A backup made before a newer version added a table can't hold it.",
+        "restore_no_accounts": "This backup holds no accounts, so nobody could sign in on a new server after the restore. To restore it anyway, set allow_missing_accounts to true (--allow-missing-accounts).",
+        "restore_without_accounts": "Restore without accounts. On a new server nobody could sign in afterwards."
     },
     "branding": {
         "app_name": "Application name",

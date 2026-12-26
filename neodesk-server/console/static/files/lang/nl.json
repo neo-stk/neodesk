@@ -1987,7 +1987,11 @@
     "where_help": "De NeoDesk-gegevensmap, of een eigen map. Een netwerkshare moet eerst door het besturingssysteem worden gekoppeld.",
     "incomplete_kept": "De back-up is onvolledig. Dit kon niet worden gelezen: {missing}. De rest is opgeslagen in {file}.",
     "incomplete_download": "Geen download: de back-up zou onvolledig zijn. Dit kon niet worden gelezen: {missing}. \"{button}\" slaat de rest op de server op.",
-    "incomplete_update": "Er is niets bijgewerkt: de back-up vóór de update zou onvolledig zijn. Dit kon niet worden gelezen: {missing}. Zet \"{option}\" uit of voer {command} uit op de server om zonder back-up bij te werken."
+    "incomplete_update": "Er is niets bijgewerkt: de back-up vóór de update zou onvolledig zijn. Dit kon niet worden gelezen: {missing}. Zet \"{option}\" uit of voer {command} uit op de server om zonder back-up bij te werken.",
+    "restore_incomplete": "Deze back-up is onvolledig. Er ontbreekt: {tables}. Wat deze server daar heeft, blijft staan.",
+    "restore_not_in": "Niet in deze back-up: {tables}. Wat deze server daar heeft, blijft staan. Een tabel die met een nieuwere versie kwam, kan niet in een oudere back-up zitten.",
+    "restore_no_accounts": "Deze back-up bevat geen accounts, dus op een nieuwe server zou na het terugzetten niemand kunnen inloggen. Zet allow_missing_accounts op true om hem toch terug te zetten (--allow-missing-accounts).",
+    "restore_without_accounts": "Terugzetten zonder accounts. Op een nieuwe server zou daarna niemand kunnen inloggen."
   },
   "branding": {
     "app_name": "Applicatienaam",
