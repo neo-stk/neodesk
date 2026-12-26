@@ -15,6 +15,7 @@ import adminNav from '../../fixtures/nav-admin.json';
 import type { NavArea } from '../../../src/lib/api/console.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import { session, type User } from '#lib/state/session.svelte.ts';
+import { stubMatchMedia } from '../match-media.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 const pageState = {
@@ -51,12 +52,7 @@ async function open(path = '/devices', search = '', routeId = '/(console)/device
 
 beforeEach(() => {
 	signIn();
-	vi.stubGlobal('matchMedia', (query: string) => ({
-		matches: false,
-		media: query,
-		addEventListener: () => {},
-		removeEventListener: () => {}
-	}));
+	stubMatchMedia();
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async () => Response.json({ success: true, data: { items: [], unread: 0, sessions: [] } }))

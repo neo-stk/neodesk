@@ -37,8 +37,6 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** Text people type that must stay text */
-
 describe('Platform', () => {
 	test('picks the OS mark from the sprite', () => {
 		const { container } = render(Platform, { platform: 'Ubuntu 24.04' });

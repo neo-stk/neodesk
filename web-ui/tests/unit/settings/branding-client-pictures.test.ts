@@ -1,10 +1,16 @@
 /**
- * Settings › Branding, the square icon (console/branding/storage.md): one
- * row that writes to both stores. A new icon that is a PNG of at most
- * 512 KiB is the desktop client's icon too; any other file leaves the
- * client its icon, and the row says so; Remove picture removes it from
- * the client as well. The client's stored icon has no row of its own and
- * goes back as it is with a save that leaves the icon alone.
+ * Settings › Branding, the pictures of the console and of the desktop
+ * clients (console/branding/storage.md). The square icon is one row that
+ * writes to both stores. A new icon that is a PNG of at most 512 KiB is
+ * the desktop client's icon too; any other file leaves the client its
+ * icon, and the row says so; Remove picture removes it from the client as
+ * well. The client's stored icon has no row of its own and goes back as it
+ * is with a save that leaves the icon alone.
+ *
+ * The clients' logo has no row of its own, so the logo row removes it too.
+ * When the logo was a picture and is none any more, the save clears the
+ * clients' logo; a save that leaves the logo alone, or gives it a new
+ * picture, does not.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
@@ -100,7 +106,8 @@ const save = async (user: ReturnType<typeof userEvent.setup>) => {
 	await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull());
 };
 
-const sentToClient = () => vi.mocked(clientApi.saveClientBranding).mock.calls[0]![0];
+const sentToClient = (call = 0) => vi.mocked(clientApi.saveClientBranding).mock.calls[call]![0];
+const address = () => screen.getByLabelText('branding.logo_image_url');
 
 describe('the square icon and the desktop client', () => {
 	test('a new PNG icon of at most 512 KiB is the client app icon too', async () => {
@@ -157,5 +164,87 @@ describe('the square icon and the desktop client', () => {
 		await save(user);
 		expect(sentToClient()).toMatchObject({ phone: '+49 40 5555', icon: STORED_ICON });
 		expect(sentToClient()).not.toHaveProperty('clear_icon');
+	}, 20_000);
+});
+
+describe("the clients' logo goes with the console's", () => {
+	test("NeoDesk's own logo again: the clients lose theirs", async () => {
+		const user = userEvent.setup();
+		await loaded();
+		await user.click(screen.getByRole('radio', { name: 'branding.logo_type_default' }));
+		await save(user);
+		expect(vi.mocked(settingsApi.saveBranding).mock.calls[0]![0]).toMatchObject({ logo_type: 'default' });
+		expect(sentToClient()).toMatchObject({ clear_logo: true });
+		expect(sentToClient()).not.toHaveProperty('logo');
+		// The icon is another picture and stays
+		expect(sentToClient()).toMatchObject({ icon: STORED_ICON });
+		expect(sentToClient()).not.toHaveProperty('clear_icon');
+	}, 20_000);
+
+	test('another picture in its place is no removal', async () => {
+		const user = userEvent.setup();
+		await loaded();
+		await user.clear(address());
+		const picker = screen.getByLabelText('branding.logo_image_upload', {
+			selector: 'input[type=file]'
+		}) as HTMLInputElement;
+		Object.defineProperty(picker, 'files', {
+			value: [new File(['png!'], 'logo.png', { type: 'image/png' })],
+			writable: true,
+			configurable: true
+		});
+		await fireEvent.change(picker);
+		await save(user);
+		expect(sentToClient()).toMatchObject({ logo: { mime: 'image/png', data_base64: btoa('png!') } });
+		expect(sentToClient()).not.toHaveProperty('clear_logo');
+	}, 20_000);
+
+	test('a save that leaves the logo alone sends the clients their logo back', async () => {
+		const user = userEvent.setup();
+		await loaded();
+		await user.type(screen.getByLabelText('client_branding.phone'), '+49 40 5555');
+		await save(user);
+		expect(sentToClient()).toMatchObject({ logo: { mime: 'image/png', data_base64: 'b2xk' } });
+		expect(sentToClient()).not.toHaveProperty('clear_logo');
+	}, 20_000);
+
+	test('clients without a logo are not saved for it', async () => {
+		const user = userEvent.setup();
+		vi.mocked(clientApi.getClientBranding).mockImplementation(async () => client({ logo: null }));
+		await loaded();
+		await user.click(screen.getByRole('radio', { name: 'branding.logo_type_default' }));
+		await save(user);
+		expect(settingsApi.saveBranding).toHaveBeenCalledTimes(1);
+		expect(clientApi.saveClientBranding).not.toHaveBeenCalled();
+	}, 20_000);
+
+	test('a logo that was no picture before leaves the clients theirs', async () => {
+		const user = userEvent.setup();
+		vi.mocked(settingsApi.getBranding).mockImplementation(async () =>
+			answer({ logo_type: 'text', logo_text: 'Nordlicht', logo_url: '' })
+		);
+		await loaded();
+		await user.click(screen.getByRole('radio', { name: 'branding.logo_type_default' }));
+		await save(user);
+		expect(settingsApi.saveBranding).toHaveBeenCalledTimes(1);
+		expect(clientApi.saveClientBranding).not.toHaveBeenCalled();
+	}, 20_000);
+
+	test('a removal the clients did not get stays unsaved, and the next Save sends it', async () => {
+		const user = userEvent.setup();
+		vi.mocked(clientApi.saveClientBranding).mockImplementationOnce(async () => {
+			throw new Error('502');
+		});
+		await loaded();
+		await user.click(screen.getByRole('radio', { name: 'branding.logo_type_default' }));
+		await user.click(screen.getByRole('button', { name: 'Save changes' }));
+		await vi.waitFor(() => expect(clientApi.saveClientBranding).toHaveBeenCalledTimes(1));
+		const bar = await screen.findByRole('region', { name: 'Unsaved changes' });
+		await vi.waitFor(() => expect(bar).toHaveTextContent('client_branding.logo'));
+		await save(user);
+		expect(clientApi.saveClientBranding).toHaveBeenCalledTimes(2);
+		expect(sentToClient(1)).toMatchObject({ clear_logo: true });
+		// The appearance is not sent a second time
+		expect(settingsApi.saveBranding).toHaveBeenCalledTimes(1);
 	}, 20_000);
 });

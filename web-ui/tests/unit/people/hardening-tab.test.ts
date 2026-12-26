@@ -37,15 +37,7 @@ beforeEach(() => {
 						]
 					}
 				: { success: false };
-		return {
-			ok: true,
-			status: 200,
-			redirected: false,
-			url: url.href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data);
 	});
 });
 

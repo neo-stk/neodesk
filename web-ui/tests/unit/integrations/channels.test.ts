@@ -22,6 +22,7 @@ import {
 	withKind,
 	type ChannelValues
 } from '../../../src/lib/integrations/channels.ts';
+import { target } from './target.ts';
 
 const ALL = [
 	'alert.raised',
@@ -39,32 +40,8 @@ const ALL = [
 	'workflow.message'
 ];
 
-function channel(over: Partial<Target> = {}): Target {
-	return {
-		id: 'int_9',
-		kind: 'slack',
-		name: 'Ops',
-		url: '',
-		events: ['alert.raised'],
-		scope_type: '',
-		scope_id: '',
-		headers: {},
-		secret: '',
-		secrets: {},
-		settings: {},
-		enabled: true,
-		disabled_reason: '',
-		notice: '',
-		failures: 0,
-		failing_since: null,
-		last_success_at: null,
-		last_failure_at: null,
-		created_by: 'admin',
-		created_at: null,
-		updated_at: null,
-		...over
-	} as Target;
-}
+const channel = (over: Partial<Target> = {}) =>
+	target({ id: 'int_9', kind: 'slack', name: 'Ops', url: '', ...over });
 
 const fresh = (over: Partial<ChannelValues>): ChannelValues => ({ ...channelValues(null, ALL), ...over });
 

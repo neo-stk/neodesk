@@ -29,10 +29,8 @@ const kitPkg = JSON.parse(fs.readFileSync(path.join(KIT, 'package.json'), 'utf8'
 };
 
 function files(dir: string): string[] {
-	return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-		const full = path.join(dir, e.name);
-		return e.isDirectory() ? files(full) : [full];
-	});
+	const all = fs.readdirSync(dir, { recursive: true, withFileTypes: true });
+	return all.filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
 }
 
 const kitLib = path.join(KIT, 'src', 'lib');

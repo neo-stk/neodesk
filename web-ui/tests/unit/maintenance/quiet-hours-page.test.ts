@@ -49,15 +49,7 @@ beforeEach(() => {
 		calls.push({ method, path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : null });
 		const data =
 			url.pathname === '/api/automation/rules' ? { rules: RULES, total: RULES.length } : { success: true };
-		return {
-			ok: true,
-			status: 200,
-			redirected: false,
-			url: url.href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data);
 	});
 	session.isSuperAdmin = false;
 	session.permissions = ['server.config', 'device.view', 'audit.view'];

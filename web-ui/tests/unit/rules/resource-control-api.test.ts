@@ -8,7 +8,7 @@ import {
 import { defaultRulesBody, rcValuesFrom } from '../../../src/lib/rules/resourceControl.ts';
 
 function reply(status: number, body: unknown) {
-	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+	return Response.json(body, { status });
 }
 
 afterEach(() => vi.unstubAllGlobals());

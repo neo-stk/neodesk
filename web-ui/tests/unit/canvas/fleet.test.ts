@@ -48,7 +48,7 @@ const resource = (extra: Partial<Resource> = {}): Resource =>
 	v.parse(Resource, { id: 1, name: 'Printer', ...extra });
 
 function reply(status: number, body: unknown) {
-	return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+	return Response.json(body, { status });
 }
 
 afterEach(() => vi.unstubAllGlobals());

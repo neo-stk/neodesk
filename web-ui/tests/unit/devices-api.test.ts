@@ -87,11 +87,7 @@ describe('device list schema', () => {
 });
 
 describe('folders on a PostgreSQL database the Go server created (ids as text)', () => {
-	const answer = (data: unknown) =>
-		new Response(JSON.stringify({ success: true, data }), {
-			status: 200,
-			headers: { 'Content-Type': 'application/json' }
-		});
+	const answer = (data: unknown) => Response.json({ success: true, data });
 	afterEach(() => vi.unstubAllGlobals());
 
 	test('the list takes ids, order and counts as numbers or numeric text', async () => {
@@ -201,8 +197,7 @@ describe('a disabled RDP or VNC target (the server marks it soft_deleted)', () =
 describe('a new device token', () => {
 	afterEach(() => vi.unstubAllGlobals());
 
-	const answer = (status: number, body: unknown) =>
-		new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+	const answer = (status: number, body: unknown) => Response.json(body, { status });
 
 	test('posts to the device-token route of the encoded ID', async () => {
 		const seen: [string, string | undefined][] = [];

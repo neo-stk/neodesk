@@ -22,8 +22,7 @@ import { session } from '../../../src/lib/state/session.svelte.ts';
 
 beforeEach(() => {
 	session.isSuperAdmin = true;
-	vi.stubGlobal('fetch', async (input: string) => {
-		const url = new URL(input, location.origin);
+	vi.stubGlobal('fetch', async () => {
 		const data = {
 			success: true,
 			languages: [
@@ -48,15 +47,7 @@ beforeEach(() => {
 			],
 			ref_key_count: 10
 		};
-		return {
-			ok: true,
-			status: 200,
-			redirected: false,
-			url: url.href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data);
 	});
 });
 

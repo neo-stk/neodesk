@@ -60,15 +60,7 @@ beforeEach(() => {
 		const data =
 			answers[`${method} ${url.pathname}`] ??
 			(method === 'PUT' ? { success: true, data: body } : (answers[url.pathname] ?? { success: true }));
-		return {
-			ok: true,
-			status: 200,
-			redirected: false,
-			url: url.href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data);
 	});
 	pageUrl.url = new URL('http://localhost/app');
 	session.isSuperAdmin = false;

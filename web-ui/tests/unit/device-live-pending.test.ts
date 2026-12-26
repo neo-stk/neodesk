@@ -45,15 +45,7 @@ beforeEach(() => {
 		const handler = routes[key];
 		const data = handler ? handler() : { success: false, error: 'not found' };
 		const status = handler ? 200 : 404;
-		return {
-			ok: status < 400,
-			status,
-			redirected: false,
-			url: url.href,
-			headers: new Headers({ 'content-type': 'application/json' }),
-			json: async () => data,
-			text: async () => JSON.stringify(data)
-		} as unknown as Response;
+		return Response.json(data, { status });
 	});
 });
 
