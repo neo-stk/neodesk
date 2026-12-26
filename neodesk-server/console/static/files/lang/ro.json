@@ -3676,6 +3676,7 @@
     "reset_message": "Tablourile tale de bord proprii se șterg, iar Acasă revine la starea inițială, cu toate tablourile partajate afișate.",
     "reset_title": "Resetezi tablourile tale de bord?",
     "saved": "Tablou de bord salvat.",
+    "load_failed": "Tablourile tale de bord nu au putut fi încărcate.",
     "server_status": "Stare server",
     "server_uptime": "Consola web rulează de",
     "share": "Partajează",

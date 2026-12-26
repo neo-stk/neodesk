@@ -7,6 +7,7 @@
   password where the authenticator verifies the person. The first passkey
   of an account without a second factor brings recovery codes, shown once;
   "New recovery codes" makes new ones after a confirmation with a passkey.
+  New codes stay on the page when the list can't be read again after them.
   Passkeys need the console at a host name over HTTPS; elsewhere the part
   says so and offers nothing.
 -->
@@ -31,6 +32,7 @@
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import States from '#lib/ui/States.svelte';
 	import Tag from '#lib/ui/Tag.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import { confirm, prompt } from '#lib/ui/dialogs.svelte.ts';
@@ -177,7 +179,7 @@
 	<p class="section-note">{t('account.passkeys_note')}</p>
 
 	{#if loadError}
-		<Notice tone="danger" message={loadError} />
+		<States kind="error" message={loadError} onretry={() => void load()} />
 	{:else if list}
 		{#if !supported || !list.available}
 			<Notice tone="warning" message={t('auth.passkey_unavailable')} />
@@ -225,14 +227,16 @@
 		{:else}
 			<p class="passkey-none">{t('account.passkeys_none')}</p>
 		{/if}
+	{/if}
 
-		{#if codes.length}
-			<div class="passkey-codes">
-				<Notice tone="warning" message={t('settings.totp_recovery_warning')} />
-				<CodeBlock code={codes.join('\n')} title={t('settings.signin.recovery_codes')} />
-			</div>
-		{/if}
+	{#if codes.length}
+		<div class="passkey-codes">
+			<Notice tone="warning" message={t('settings.totp_recovery_warning')} />
+			<CodeBlock code={codes.join('\n')} title={t('settings.signin.recovery_codes')} />
+		</div>
+	{/if}
 
+	{#if list && !loadError}
 		{#if supported && list.available}
 			{#if adding}
 				<form class="passkey-add" novalidate onsubmit={submitAdd}>
@@ -263,8 +267,8 @@
 				</div>
 			{/if}
 		{/if}
-		<FormStatus message={line.message} tone={line.tone} />
 	{/if}
+	<FormStatus message={line.message} tone={line.tone} />
 </section>
 
 <style>

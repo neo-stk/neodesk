@@ -3657,6 +3657,7 @@
     "reset_message": "Dina egna instrumentpaneler tas bort och Hem blir som från början, med alla delade instrumentpaneler synliga.",
     "reset_title": "Återställ dina instrumentpaneler?",
     "saved": "Instrumentpanelen har sparats.",
+    "load_failed": "Det gick inte att läsa in dina instrumentpaneler.",
     "server_status": "Serverstatus",
     "server_uptime": "Webbkonsolen har körts i",
     "share": "Dela",

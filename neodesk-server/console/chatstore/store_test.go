@@ -191,7 +191,7 @@ func TestSupportConversation(t *testing.T) {
 		if len(due) != 1 || due[0].ID != "dev1" {
 			t.Errorf("unanswered: %+v", due)
 		}
-		if err := s.MarkMailed(ctx, "dev1"); err != nil {
+		if err := s.MarkMailed(ctx, "dev1", due[0].WaitingSinceMs); err != nil {
 			t.Fatal(err)
 		}
 		if due := must(s.Unanswered(ctx, c.now().UnixMilli())); len(due) != 0 {
@@ -221,6 +221,73 @@ func TestSupportConversation(t *testing.T) {
 		}
 		if _, err := s.Assign(ctx, DirectID(5, 6), 5); !errors.Is(err, ErrNotFound) {
 			t.Errorf("assigning a direct conversation: %v", err)
+		}
+	})
+}
+
+// TestAnActionKeepsAMessageThatComesInMeanwhile: a device writes between
+// the moment an action read the conversation and the moment it saves it.
+// The message still counts as the last one, and as waiting for an answer.
+func TestAnActionKeepsAMessageThatComesInMeanwhile(t *testing.T) {
+	each(t, func(t *testing.T, s *Store, c *clock) {
+		ctx := context.Background()
+		post(t, s, "dev1", dev1, "help")
+		must(s.Close(ctx, "dev1", "anna", ""))
+		// Reopen asks for the time twice: to read the conversation, then to save it
+		var again Message
+		asked := 0
+		s.now = func() time.Time {
+			if asked++; asked == 2 {
+				again = post(t, s, "dev1", dev1, "it is back")
+			}
+			return c.now()
+		}
+		conv := must(s.Reopen(ctx, "dev1"))
+		if again.ID == 0 {
+			t.Fatal("no message came in between")
+		}
+		if conv.State != StateOpen || conv.WaitingSinceMs != again.CreatedMs || conv.LastMessageID != again.ID {
+			t.Errorf("after the message and the reopening: %+v", conv)
+		}
+	})
+}
+
+// TestAWaitAfterAnAnswerGetsItsOwnMail: somebody answers while the mail
+// about the wait goes out, and the person writes again.
+func TestAWaitAfterAnAnswerGetsItsOwnMail(t *testing.T) {
+	each(t, func(t *testing.T, s *Store, c *clock) {
+		ctx := context.Background()
+		first := post(t, s, "dev1", dev1, "help")
+		post(t, s, "dev1", anna, "on it")
+		must(s.Conversation(ctx, "dev1"))
+		if err := s.MarkMailed(ctx, "dev1", first.CreatedMs); err != nil {
+			t.Fatal(err)
+		}
+		c.add(time.Minute)
+		post(t, s, "dev1", dev1, "still broken")
+		if due := must(s.Unanswered(ctx, c.now().UnixMilli())); len(due) != 1 {
+			t.Errorf("unanswered after the second message: %+v", due)
+		}
+	})
+}
+
+// TestAFailedGroupChangeKeepsTheGroup: when a new member can't be saved,
+// the group keeps its title and everyone who was in it.
+func TestAFailedGroupChangeKeepsTheGroup(t *testing.T) {
+	each(t, func(t *testing.T, s *Store, _ *clock) {
+		ctx := context.Background()
+		g := must(s.NewGroup(ctx, "Night shift", 5, []int64{6}))
+		must(s.db.Exec(ctx, s.db.Pick(
+			`CREATE TRIGGER no_cleo BEFORE INSERT ON chat_members WHEN NEW.account_id = 8 BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END`,
+			`ALTER TABLE chat_members ADD CONSTRAINT no_cleo CHECK (account_id <> 8)`)))
+		if _, err := s.SetGroup(ctx, g.ID, "Day shift", []int64{5, 8}); err == nil {
+			t.Fatal("the change went through")
+		}
+		if m := must(s.Members(ctx, g.ID)); !slices.Equal(m, []int64{5, 6}) {
+			t.Errorf("members after the failure: %v, want 5 and 6", m)
+		}
+		if after := must(s.Conversation(ctx, g.ID)); after.Title != "Night shift" {
+			t.Errorf("title after the failure: %q", after.Title)
 		}
 	})
 }

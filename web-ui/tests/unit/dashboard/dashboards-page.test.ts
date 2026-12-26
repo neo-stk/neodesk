@@ -2,7 +2,8 @@
  * Customizing the overview: adding, setting up, moving and removing
  * widgets saves the account's own dashboards only on Done; shared
  * dashboards show for the accounts they are for, can be hidden, and are
- * published by people with server.config.
+ * published by people with server.config. While they can't be loaded,
+ * nothing can be saved over them.
  */
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
@@ -97,6 +98,22 @@ type Saved = {
 	boards: { id: string; name: string; widgets: { type: string; config?: unknown }[] }[];
 	hidden: string[];
 };
+
+test('while the dashboards could not be loaded, nothing can be saved over them', async () => {
+	const saved = answers['/api/dashboards'];
+	answers['/api/dashboards'] = { success: true, data: 'broken' };
+	const user = userEvent.setup();
+	render(Page, early());
+	await loaded();
+	expect(screen.getByText('Could not load your dashboards.')).toBeInTheDocument();
+	expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+	expect(screen.queryByRole('button', { name: 'Dashboard options' })).toBeNull();
+
+	answers['/api/dashboards'] = saved;
+	await user.click(screen.getByRole('button', { name: 'Retry' }));
+	expect(await screen.findByRole('button', { name: 'Customize' })).toBeInTheDocument();
+	expect(screen.queryByText('Could not load your dashboards.')).toBeNull();
+});
 
 describe('customizing the built-in dashboard', () => {
 	test('Customize and the dashboard menu sit in the page header, with no intro text', async () => {

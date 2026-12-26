@@ -112,6 +112,26 @@ test('adds a passkey with the password and shows the recovery codes of a first s
 	});
 });
 
+test('new recovery codes stay when the list cannot be read again', async () => {
+	reply('GET /api/auth/passkeys', list([]), { status: 500, body: { success: false } }, list([laptop]));
+	reply('POST /api/auth/passkeys/register/options', {
+		body: { success: true, options: { publicKey: { challenge: 'AAEC', user: { id: 'AQID', name: 'ada' } } } }
+	});
+	reply('POST /api/auth/passkeys/register', {
+		body: { success: true, data: laptop, recovery_codes: ['AAAA-BBBB'] }
+	});
+	render(Passkeys);
+	const user = userEvent.setup();
+	await user.click(await screen.findByRole('button', { name: 'account.passkey_add' }));
+	await user.type(screen.getByLabelText('auth.password'), 'secret');
+	await user.click(screen.getByRole('button', { name: 'account.passkey_add' }));
+	const retry = await screen.findByRole('button', { name: 'Retry' });
+	expect(screen.getByText(/AAAA-BBBB/)).toBeTruthy();
+	await user.click(retry);
+	await screen.findByText('Laptop');
+	expect(screen.getByText(/AAAA-BBBB/)).toBeTruthy();
+});
+
 test('removes a passkey only with the password', async () => {
 	reply('GET /api/auth/passkeys', list([laptop]), list([]));
 	reply('DELETE /api/auth/passkeys/7', { body: { success: true } });

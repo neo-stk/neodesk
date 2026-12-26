@@ -3651,6 +3651,7 @@
     "reset_message": "Os seus próprios painéis são eliminados e Início volta ao estado original, com todos os painéis partilhados visíveis.",
     "reset_title": "Repor os seus painéis?",
     "saved": "Painel guardado.",
+    "load_failed": "Não foi possível carregar os seus painéis.",
     "server_status": "Estado do servidor",
     "server_uptime": "A consola web está a funcionar há",
     "share": "Partilhar",

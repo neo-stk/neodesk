@@ -299,29 +299,51 @@ func (s *Store) ensure(ctx context.Context, id, kind string, at int64, old bool)
 	}
 	insert := s.db.Pick(`INSERT OR IGNORE INTO chat_conversations (id, kind, state, opened_ms, closed_ms) VALUES (?, ?, ?, ?, ?)`,
 		`INSERT INTO chat_conversations (id, kind, state, opened_ms, closed_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`)
-	if _, err := s.db.Exec(ctx, insert, id, kind, c.State, at, nullInt(c.ClosedMs)); err != nil {
-		return c, fmt.Errorf("chat: make conversation %s: %w", id, err)
-	}
-	if kind == ConvDirect {
-		if a, b, ok := DirectPeople(id); ok {
-			if err := s.addMembers(ctx, id, []int64{a, b}); err != nil {
-				return c, err
-			}
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if _, err := tx.Exec(ctx, insert, id, kind, c.State, at, nullInt(c.ClosedMs)); err != nil {
+			return err
 		}
+		a, b, ok := DirectPeople(id)
+		if !ok {
+			return nil
+		}
+		return addMembers(ctx, tx, id, []int64{a, b})
+	})
+	if err != nil {
+		return c, fmt.Errorf("chat: make conversation %s: %w", id, err)
 	}
 	return scanConversation(s.db.QueryRow(ctx, convSelect+` WHERE id = ?`, id))
 }
 
-// save writes a conversation's state.
+// save writes what a message changes of a conversation. Only the catch-up
+// calls it, under the store's lock.
 func (s *Store) save(ctx context.Context, c Conversation) error {
-	_, err := s.db.Exec(ctx, `UPDATE chat_conversations SET state = ?, title = ?, assignee_id = ?, opened_ms = ?, closed_ms = ?, closed_by = ?, close_note = ?,
-		last_message_id = ?, last_message_ms = ?, waiting_since_ms = ?, mail_sent_ms = ?, help_request_id = ?, ticket_id = ? WHERE id = ?`,
-		c.State, c.Title, nullInt(c.AssigneeID), c.OpenedMs, nullInt(c.ClosedMs), c.ClosedBy, c.CloseNote,
-		c.LastMessageID, c.LastMessageMs, nullInt(c.WaitingSinceMs), nullInt(c.MailSentMs), nullInt(c.HelpRequestID), nullInt(c.TicketID), c.ID)
+	_, err := s.db.Exec(ctx, `UPDATE chat_conversations SET state = ?, assignee_id = ?, opened_ms = ?, closed_ms = ?, closed_by = ?, close_note = ?,
+		last_message_id = ?, last_message_ms = ?, waiting_since_ms = ?, mail_sent_ms = ?, help_request_id = ? WHERE id = ?`,
+		c.State, nullInt(c.AssigneeID), c.OpenedMs, nullInt(c.ClosedMs), c.ClosedBy, c.CloseNote,
+		c.LastMessageID, c.LastMessageMs, nullInt(c.WaitingSinceMs), nullInt(c.MailSentMs), nullInt(c.HelpRequestID), c.ID)
 	if err != nil {
 		return fmt.Errorf("chat: save conversation %s: %w", c.ID, err)
 	}
 	return nil
+}
+
+// set writes the named columns of a conversation and returns it. It takes
+// the store's lock, because the catch-up writes back what it read before.
+func (s *Store) set(ctx context.Context, id, columns string, args ...any) (c Conversation, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE chat_conversations SET `+columns+` WHERE id = ?`, append(args, id)...); err != nil {
+			return err
+		}
+		c, err = scanConversation(tx.QueryRow(ctx, convSelect+` WHERE id = ?`, id))
+		return err
+	})
+	if err != nil {
+		return c, fmt.Errorf("chat: save conversation %s: %w", id, err)
+	}
+	return c, nil
 }
 
 // Conversation returns a conversation's state, made when it has none yet
@@ -434,8 +456,7 @@ func (s *Store) Assign(ctx context.Context, id string, account int64) (Conversat
 	if err != nil {
 		return c, err
 	}
-	c.AssigneeID = account
-	return c, s.save(ctx, c)
+	return s.set(ctx, id, `assignee_id = ?`, nullInt(account))
 }
 
 // Close closes a support conversation with an optional note.
@@ -444,9 +465,8 @@ func (s *Store) Close(ctx context.Context, id, by, note string) (Conversation, e
 	if err != nil {
 		return c, err
 	}
-	c.State, c.ClosedMs, c.ClosedBy, c.CloseNote = StateClosed, s.nowMs(), by, cutRunes(strings.TrimSpace(note), 1000)
-	c.WaitingSinceMs, c.MailSentMs = 0, 0
-	return c, s.save(ctx, c)
+	return s.set(ctx, id, `state = ?, closed_ms = ?, closed_by = ?, close_note = ?, waiting_since_ms = NULL, mail_sent_ms = NULL`,
+		StateClosed, s.nowMs(), by, cutRunes(strings.TrimSpace(note), 1000))
 }
 
 // Reopen opens a closed support conversation again, keeping its
@@ -459,8 +479,7 @@ func (s *Store) Reopen(ctx context.Context, id string) (Conversation, error) {
 	if c.State == StateOpen {
 		return c, nil
 	}
-	c.State, c.OpenedMs, c.ClosedMs, c.ClosedBy, c.CloseNote = StateOpen, s.nowMs(), 0, "", ""
-	return c, s.save(ctx, c)
+	return s.set(ctx, id, `state = ?, opened_ms = ?, closed_ms = NULL, closed_by = '', close_note = ''`, StateOpen, s.nowMs())
 }
 
 // Link notes the help request and the ticket of a support conversation
@@ -470,19 +489,20 @@ func (s *Store) Link(ctx context.Context, id string, helpRequest, ticket int64) 
 	if err != nil {
 		return c, err
 	}
-	if helpRequest != 0 {
-		c.HelpRequestID = helpRequest
-	}
-	if ticket != 0 {
-		c.TicketID = ticket
-	}
-	return c, s.save(ctx, c)
+	return s.set(ctx, id, `help_request_id = COALESCE(?, help_request_id), ticket_id = COALESCE(?, ticket_id)`,
+		nullInt(helpRequest), nullInt(ticket))
 }
 
-// MarkMailed notes that the no-answer mail of a conversation went out.
-func (s *Store) MarkMailed(ctx context.Context, id string) error {
-	_, err := s.db.Exec(ctx, `UPDATE chat_conversations SET mail_sent_ms = ? WHERE id = ?`, s.nowMs(), id)
-	return err
+// MarkMailed notes that the no-answer mail about the wait since
+// waitingSince (ms) went out. When an answer ended that wait meanwhile,
+// nothing is noted, so the next wait gets its own mail.
+func (s *Store) MarkMailed(ctx context.Context, id string, waitingSince int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.db.Exec(ctx, `UPDATE chat_conversations SET mail_sent_ms = ? WHERE id = ? AND waiting_since_ms = ?`, s.nowMs(), id, waitingSince); err != nil {
+		return fmt.Errorf("chat: note the mail: %w", err)
+	}
+	return nil
 }
 
 // Unanswered are the open support conversations whose person has waited
@@ -532,15 +552,18 @@ func (s *Store) NewGroup(ctx context.Context, title string, creator int64, membe
 	}
 	id := "group:" + hex.EncodeToString(b)
 	title = cutRunes(strings.TrimSpace(title), 120)
-	if _, err := s.db.Exec(ctx, `INSERT INTO chat_conversations (id, kind, state, title, created_by, opened_ms) VALUES (?, 'group', 'open', ?, ?, ?)`,
-		id, title, creator, s.nowMs()); err != nil {
-		return Conversation{}, fmt.Errorf("chat: make a group: %w", err)
-	}
 	if !slices.Contains(members, creator) {
 		members = append(members, creator)
 	}
-	if err := s.addMembers(ctx, id, members); err != nil {
-		return Conversation{}, err
+	err := s.db.InTx(ctx, func(tx *store.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO chat_conversations (id, kind, state, title, created_by, opened_ms) VALUES (?, 'group', 'open', ?, ?, ?)`,
+			id, title, creator, s.nowMs()); err != nil {
+			return err
+		}
+		return addMembers(ctx, tx, id, members)
+	})
+	if err != nil {
+		return Conversation{}, fmt.Errorf("chat: make a group: %w", err)
 	}
 	return s.Conversation(ctx, id)
 }
@@ -554,32 +577,45 @@ func (s *Store) SetGroup(ctx context.Context, id, title string, members []int64)
 	if c.Kind != ConvGroup {
 		return c, ErrNotFound
 	}
-	if t := cutRunes(strings.TrimSpace(title), 120); t != "" {
-		c.Title = t
+	if title = cutRunes(strings.TrimSpace(title), 120); title != "" {
+		c.Title = title
 	}
-	if err := s.save(ctx, c); err != nil {
-		return c, err
-	}
-	if members != nil {
-		if _, err := s.db.Exec(ctx, `DELETE FROM chat_members WHERE conversation_id = ?`, id); err != nil {
-			return c, err
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := setTitle(ctx, tx, id, title); err != nil {
+			return err
 		}
-		if err := s.addMembers(ctx, id, members); err != nil {
-			return c, err
+		if members == nil {
+			return nil
 		}
+		if _, err := tx.Exec(ctx, `DELETE FROM chat_members WHERE conversation_id = ?`, id); err != nil {
+			return err
+		}
+		return addMembers(ctx, tx, id, members)
+	})
+	if err != nil {
+		return c, fmt.Errorf("chat: change group %s: %w", id, err)
 	}
 	return c, nil
 }
 
-func (s *Store) addMembers(ctx context.Context, id string, members []int64) error {
-	insert := s.db.Pick(`INSERT OR IGNORE INTO chat_members (conversation_id, account_id) VALUES (?, ?)`,
+// setTitle names a group or a team; an empty title keeps the one it has.
+func setTitle(ctx context.Context, tx *store.Tx, id, title string) error {
+	if title == "" {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE chat_conversations SET title = ? WHERE id = ?`, title, id)
+	return err
+}
+
+func addMembers(ctx context.Context, tx *store.Tx, id string, members []int64) error {
+	insert := tx.Pick(`INSERT OR IGNORE INTO chat_members (conversation_id, account_id) VALUES (?, ?)`,
 		`INSERT INTO chat_members (conversation_id, account_id) VALUES (?, ?) ON CONFLICT DO NOTHING`)
 	for _, m := range members {
 		if m <= 0 {
 			continue
 		}
-		if _, err := s.db.Exec(ctx, insert, id, m); err != nil {
-			return fmt.Errorf("chat: add a member to %s: %w", id, err)
+		if _, err := tx.Exec(ctx, insert, id, m); err != nil {
+			return err
 		}
 	}
 	return nil

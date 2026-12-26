@@ -300,7 +300,7 @@
 						>{tf('dashboard.customize', 'Customize')}</Button
 					>
 				{/if}
-				{#if current}
+				{#if boards.ready && current}
 					<MenuButton kebab label={tf('dashboard.board_menu', 'Dashboard options')} align="end">
 						<MenuItem icon={ICONS.add} onselect={() => (boardForm = { kind: 'new' })}
 							>{tf('dashboard.new_board', 'New dashboard')}</MenuItem
@@ -396,6 +396,13 @@
 	{#if !boards.loaded}
 		<States kind="loading" message={t('status.checking')} />
 	{:else if board}
+		{#if boards.failed}
+			<States
+				kind="error"
+				message={tf('dashboard.load_failed', 'Could not load your dashboards.')}
+				onretry={() => void boards.load()}
+			/>
+		{/if}
 		<BoardView
 			{board}
 			editing={!!editing}

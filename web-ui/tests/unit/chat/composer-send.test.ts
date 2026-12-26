@@ -1,9 +1,11 @@
 /**
  * The composer (A242): Send is an icon button named by its word, the field is named
  * and says who reads it, Enter sends, and onsend runs once after a new
- * message went out, not when it couldn't be sent and not after an edit.
+ * message went out, not when it couldn't be sent and not after an edit. A
+ * draft stays with its conversation, and an edit that couldn't be saved
+ * stays open.
  */
-import { render, screen } from '@testing-library/svelte';
+import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { chat } from '../../../src/lib/chat/client.svelte.ts';
@@ -25,7 +27,7 @@ const mine: Message = {
 	reactions: {}
 };
 
-function show(editing: Message | null = null) {
+function show(editing: Message | null = null, oncancel = () => {}) {
 	const onsend = vi.fn();
 	render(Composer, {
 		props: {
@@ -33,7 +35,7 @@ function show(editing: Message | null = null) {
 			target: 'Ana',
 			replyTo: null,
 			editing,
-			oncancel: () => {},
+			oncancel,
 			onmanagecanned: () => {},
 			onsend
 		}
@@ -54,7 +56,7 @@ describe('chat composer', () => {
 		expect(send).toBeDisabled();
 		await user.type(field(), 'Hello');
 		await user.click(send);
-		expect(sendMessage).toHaveBeenCalledWith('c1', 'Hello', { replyTo: undefined, attachments: [] });
+		expect(sendMessage).toHaveBeenCalledWith('c1', 'Hello', { replyTo: null, attachments: [] });
 		expect(onsend).toHaveBeenCalledTimes(1);
 		expect(field()).toHaveValue('');
 	});
@@ -84,5 +86,55 @@ describe('chat composer', () => {
 		expect(edit).toHaveBeenCalledWith('1001', 'New text');
 		expect(sendMessage).not.toHaveBeenCalled();
 		expect(onsend).not.toHaveBeenCalled();
+	});
+
+	test('an edit that could not be sent stays open with its text', async () => {
+		vi.spyOn(chat, 'edit').mockReturnValue(false);
+		const oncancel = vi.fn();
+		show(mine, oncancel);
+		const user = userEvent.setup();
+		await user.clear(field());
+		await user.type(field(), 'New text{Enter}');
+		expect(oncancel).not.toHaveBeenCalled();
+		expect(field()).toHaveValue('New text');
+	});
+
+	test('a draft is back when its conversation opens again, also after an edit', async () => {
+		vi.spyOn(chat, 'sendMessage').mockReturnValue(true);
+		vi.spyOn(chat, 'edit').mockReturnValue(true);
+		const user = userEvent.setup();
+		show();
+		await user.clear(field());
+		await user.type(field(), 'Half a thought');
+		cleanup();
+
+		show(mine);
+		await user.type(field(), ' changed{Enter}');
+		cleanup();
+
+		show();
+		expect(field()).toHaveValue('Half a thought');
+		await user.type(field(), '{Enter}');
+		cleanup();
+
+		show();
+		expect(field()).toHaveValue('');
+	});
+
+	test('a draft is back when an edit ends by answering a message', async () => {
+		const props = {
+			conv: 'c1',
+			target: 'Ana',
+			replyTo: null,
+			editing: null,
+			oncancel() {},
+			onmanagecanned() {}
+		};
+		const { rerender } = render(Composer, { props });
+		await userEvent.setup().type(field(), 'Half a thought');
+		await rerender({ ...props, editing: mine });
+		expect(field()).toHaveValue('Old text');
+		await rerender({ ...props, replyTo: mine });
+		expect(field()).toHaveValue('Half a thought');
 	});
 });

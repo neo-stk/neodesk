@@ -3657,6 +3657,7 @@
     "reset_message": "Omat koontinäyttösi poistetaan ja Etusivu palaa alkuperäiseksi, kaikki jaetut koontinäytöt näkyvissä.",
     "reset_title": "Palautetaanko koontinäyttösi?",
     "saved": "Koontinäyttö tallennettu.",
+    "load_failed": "Koontinäyttöjäsi ei voitu ladata.",
     "server_status": "Palvelimen tila",
     "server_uptime": "Verkkokonsoli ollut käynnissä",
     "share": "Jaa",

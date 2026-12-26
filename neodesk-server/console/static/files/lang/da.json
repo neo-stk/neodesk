@@ -3657,6 +3657,7 @@
     "reset_message": "Dine egne dashboards slettes, og Hjem er tilbage, som den var fra start, med alle delte dashboards vist.",
     "reset_title": "Nulstil dine dashboards?",
     "saved": "Dashboard gemt.",
+    "load_failed": "Dine dashboards kunne ikke indlæses.",
     "server_status": "Serverstatus",
     "server_uptime": "Webkonsollen har kørt i",
     "share": "Del",

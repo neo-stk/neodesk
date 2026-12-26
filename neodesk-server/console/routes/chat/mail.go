@@ -132,7 +132,7 @@ func (h *Hub) mailWaiting(ctx context.Context, mailer waitMailer, server string,
 			}
 		}
 		// One mail per wait, also when nobody could be told
-		if err := st.MarkMailed(ctx, c.ID); err != nil {
+		if err := st.MarkMailed(ctx, c.ID, c.WaitingSinceMs); err != nil {
 			return err
 		}
 	}

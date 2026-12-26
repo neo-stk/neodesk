@@ -42,6 +42,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 	import SaveBar from '#lib/ui/SaveBar.svelte';
+	import States from '#lib/ui/States.svelte';
 	import Time from '#lib/ui/Time.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { createForm } from '#lib/ui/form.svelte.ts';
@@ -199,14 +200,20 @@
 			string
 		>;
 
+	/** The form shows once the stored names are known: saving replaces every one of them */
+	let badgeLoaded = $state(false);
+	let badgeError = $state('');
+
 	async function loadBadge() {
+		badgeError = '';
 		try {
 			const b = await getBadge();
 			saved = b.config.tier_labels;
 			brand = b.presentation?.brand || '';
 			form.reset({ title: b.config.badge_title, ...pick(b.config.tier_labels) });
-		} catch {
-			/* the fields stay empty: the defaults apply */
+			badgeLoaded = true;
+		} catch (err) {
+			badgeError = err instanceof Error && err.message ? err.message : t('errors.server_error');
 		}
 	}
 
@@ -352,42 +359,46 @@
 
 				{#if canEdit}
 					<Disclosure class="section" title={t('server_attestation.badge_settings_title')}>
-						<form id={form.id} class="badge-form" onsubmit={form.onsubmit} novalidate>
-							<p class="section-note">{t('server_attestation.badge_settings_desc')}</p>
-							<div class="preview" role="group" aria-labelledby="{uid}-preview">
-								<p class="label" id="{uid}-preview">{t('server_attestation.badge_preview')}</p>
-								<div class="badge" title={previewTitle}>
-									<span class="badge-brand">{brand || session.appName}</span>
-									<span class="badge-tier">{previewTier}</span>
+						{#if badgeError}
+							<States kind="error" message={badgeError} onretry={() => void loadBadge()} />
+						{:else if badgeLoaded}
+							<form id={form.id} class="badge-form" onsubmit={form.onsubmit} novalidate>
+								<p class="section-note">{t('server_attestation.badge_settings_desc')}</p>
+								<div class="preview" role="group" aria-labelledby="{uid}-preview">
+									<p class="label" id="{uid}-preview">{t('server_attestation.badge_preview')}</p>
+									<div class="badge" title={previewTitle}>
+										<span class="badge-brand">{brand || session.appName}</span>
+										<span class="badge-tier">{previewTier}</span>
+									</div>
+									<p class="hint">{t('server_attestation.badge_hover', { title: previewTitle })}</p>
 								</div>
-								<p class="hint">{t('server_attestation.badge_hover', { title: previewTitle })}</p>
-							</div>
-							<Field
-								label={t('server_attestation.badge_title')}
-								hint={t('server_attestation.badge_title_hint')}
-							>
-								{#snippet children(f)}
-									<Input {...f} maxlength={96} autocomplete="off" bind:value={form.values.title} />
-								{/snippet}
-							</Field>
-							<p class="hint" id="{uid}-tier-hint">{t('server_attestation.tier_names_hint')}</p>
-							{#each TIERS as tier (tier)}
-								<Field label={t(`server_attestation.tier_name_${tier}`)}>
+								<Field
+									label={t('server_attestation.badge_title')}
+									hint={t('server_attestation.badge_title_hint')}
+								>
 									{#snippet children(f)}
-										<Input
-											{...f}
-											describedby="{uid}-tier-hint"
-											width="medium"
-											maxlength={32}
-											autocomplete="off"
-											bind:value={form.values[tier]}
-										/>
+										<Input {...f} maxlength={96} autocomplete="off" bind:value={form.values.title} />
 									{/snippet}
 								</Field>
-							{/each}
-							<p class="effect">{t('server_attestation.badge_effect')}</p>
-							<SaveBar {form} label={t('server_attestation.save_badge_settings')} />
-						</form>
+								<p class="hint" id="{uid}-tier-hint">{t('server_attestation.tier_names_hint')}</p>
+								{#each TIERS as tier (tier)}
+									<Field label={t(`server_attestation.tier_name_${tier}`)}>
+										{#snippet children(f)}
+											<Input
+												{...f}
+												describedby="{uid}-tier-hint"
+												width="medium"
+												maxlength={32}
+												autocomplete="off"
+												bind:value={form.values[tier]}
+											/>
+										{/snippet}
+									</Field>
+								{/each}
+								<p class="effect">{t('server_attestation.badge_effect')}</p>
+								<SaveBar {form} label={t('server_attestation.save_badge_settings')} />
+							</form>
+						{/if}
 					</Disclosure>
 				{/if}
 			</aside>

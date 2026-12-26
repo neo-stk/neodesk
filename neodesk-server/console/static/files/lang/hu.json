@@ -3657,6 +3657,7 @@
     "reset_message": "A saját irányítópultjai törlődnek, a Kezdőlap pedig visszakerül az eredeti állapotába, minden megosztott irányítópulttal.",
     "reset_title": "Visszaállítja az irányítópultjait?",
     "saved": "Irányítópult mentve.",
+    "load_failed": "Az irányítópultjait nem sikerült betölteni.",
     "server_status": "Szerver állapota",
     "server_uptime": "A webkonzol ennyi ideje fut",
     "share": "Megosztás",

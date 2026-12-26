@@ -3651,6 +3651,7 @@
     "reset_message": "Vos propres tableaux de bord sont supprimés et Accueil retrouve son état d'origine, avec tous les tableaux de bord partagés affichés.",
     "reset_title": "Réinitialiser vos tableaux de bord ?",
     "saved": "Tableau de bord enregistré.",
+    "load_failed": "Impossible de charger vos tableaux de bord.",
     "server_status": "État du serveur",
     "server_uptime": "Console web active depuis",
     "share": "Partager",

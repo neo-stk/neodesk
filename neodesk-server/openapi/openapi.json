@@ -86467,7 +86467,7 @@
    "put": {
     "operationId": "serverPutChatGroups",
     "summary": "Rename a chat group or change its members",
-    "description": "Writes both fields: a field left out becomes empty. Only the creator or a super admin may change it, and a new member that is a device must be one the caller sees.",
+    "description": "A field left out stays as it is. Only the creator or a super admin may change it, and a new member that is a device must be one the caller sees.",
     "tags": [
      "server chat"
     ],
@@ -86479,10 +86479,12 @@
         "type": "object",
         "properties": {
          "name": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
          },
          "members": {
           "type": "array",
+          "minItems": 1,
           "description": "Device IDs or operator:<name>",
           "items": {
            "type": "string"
@@ -86513,7 +86515,7 @@
       }
      },
      "400": {
-      "description": "No group after the slash, or the body is no JSON",
+      "description": "No group after the slash, the body is no JSON, or the name or the list of members is empty",
       "content": {
        "text/plain": {
         "schema": {

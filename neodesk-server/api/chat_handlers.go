@@ -491,7 +491,8 @@ func (s *Server) handleChatListGroups(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleChatUpdateGroup updates a chat group.
+// handleChatUpdateGroup changes a chat group's name, its members or both.
+// What the body leaves out stays as it is.
 // PUT /api/chat/groups/{id}
 func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request) {
 	groupID := strings.TrimPrefix(r.URL.Path, "/api/chat/groups/")
@@ -501,11 +502,15 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Name    string   `json:"name"`
+		Name    *string  `json:"name"`
 		Members []string `json:"members"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
+		return
+	}
+	if (body.Name != nil && *body.Name == "") || (body.Members != nil && len(body.Members) == 0) {
+		http.Error(w, `{"error":"name and members can't be empty"}`, http.StatusBadRequest)
 		return
 	}
 	// Like delete: only an existing group, by its creator or an admin.
@@ -522,13 +527,14 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	g := &db.ChatGroup{
-		ID:      groupID,
-		Name:    body.Name,
-		Members: strings.Join(body.Members, ","),
+	if body.Name != nil {
+		group.Name = *body.Name
+	}
+	if body.Members != nil {
+		group.Members = strings.Join(body.Members, ",")
 	}
 
-	if err := s.db.UpdateChatGroup(g); err != nil {
+	if err := s.db.UpdateChatGroup(group); err != nil {
 		log.Printf("[chat] UpdateChatGroup error: %v", err)
 		http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)
 		return

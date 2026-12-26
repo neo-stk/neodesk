@@ -8,7 +8,7 @@
   emoji button inserts an emoji (not on touch screens, whose keyboard has
   them), the canned replies button a reply's text. After a new message
   went out (not after an edit) it calls onsend. A draft stays with its
-  conversation while another one is open.
+  conversation while another one is open or a message is being edited.
 -->
 <script lang="ts" module>
 	/** Drafts by conversation, for this tab */
@@ -73,14 +73,16 @@
 
 	let draft = $state('');
 	let lastConv = '';
+	let wasEditing = false;
 	$effect.pre(() => {
-		// Another conversation: keep this draft, take that one's
-		if (conv !== lastConv) {
-			if (lastConv) drafts.set(lastConv, draft);
-			draft = drafts.get(conv) ?? '';
-			files = [];
-			lastConv = conv;
-		}
+		// Another conversation, or an edit that ended: take the stored draft
+		if (conv !== lastConv || (wasEditing && !editing)) draft = drafts.get(conv) ?? '';
+		if (conv !== lastConv) files = [];
+		lastConv = conv;
+		wasEditing = !!editing;
+	});
+	$effect(() => {
+		if (!editing) drafts.set(conv, draft);
 	});
 	$effect(() => {
 		if (editing) {
@@ -142,21 +144,38 @@
 	function send() {
 		if (editing) {
 			const text = draft.trim();
-			if (text && text !== editing.text) chat.edit(editing.id, text);
-			draft = '';
+			if (text && text !== editing.text && !chat.edit(editing.id, text)) {
+				toast.error(t('chat.not_connected'));
+				return;
+			}
 			oncancel();
 			return;
 		}
 		if (!canSend) return;
 		const ok = chat.sendMessage(conv, draft.trim(), {
-			replyTo: replyTo?.id,
-			attachments: files.filter((f) => f.state === 'done').map((f) => f.id)
+			replyTo: replyTo && {
+				id: replyTo.id,
+				from_name: replyTo.from.name,
+				preview: replyTo.text || (replyTo.attachments[0]?.name ?? '')
+			},
+			attachments: files
+				.filter((f) => f.state === 'done')
+				.map((f) => ({
+					id: f.id,
+					name: f.file.name,
+					type: f.file.type,
+					size_bytes: f.file.size,
+					url: `/api/chat/files/${f.id}`
+				}))
 		});
-		if (!ok) toast.error(t('chat.not_connected'));
+		if (!ok) {
+			toast.error(t('chat.not_connected'));
+			// Never connected yet: the thread holds no failed message to send again
+			if (!chat.me) return;
+		}
 		for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview);
 		files = [];
 		draft = '';
-		drafts.delete(conv);
 		if (replyTo) oncancel();
 		if (ok) onsend?.();
 	}
@@ -169,7 +188,6 @@
 		}
 		if (e.key === 'Escape' && (replyTo || editing)) {
 			e.preventDefault();
-			if (editing) draft = '';
 			oncancel();
 			return;
 		}
@@ -230,14 +248,7 @@
 					<span class="composer-quote">{replyTo.text || replyTo.attachments[0]?.name || ''}</span>
 				{/if}
 			</span>
-			<IconButton
-				icon="close"
-				label={t('chat.cancel_reply')}
-				onclick={() => {
-					if (editing) draft = '';
-					oncancel();
-				}}
-			/>
+			<IconButton icon="close" label={t('chat.cancel_reply')} onclick={oncancel} />
 		</div>
 	{/if}
 	{#if files.length}

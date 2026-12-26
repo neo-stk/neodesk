@@ -3689,6 +3689,7 @@
     "reset_message": "Twoje własne pulpity zostaną usunięte, a strona Start wróci do stanu początkowego, ze wszystkimi udostępnionymi pulpitami widocznymi.",
     "reset_title": "Zresetować twoje pulpity?",
     "saved": "Pulpit zapisany.",
+    "load_failed": "Nie udało się wczytać twoich pulpitów.",
     "server_status": "Status serwera",
     "server_uptime": "Konsola WWW działa od",
     "share": "Udostępnij",

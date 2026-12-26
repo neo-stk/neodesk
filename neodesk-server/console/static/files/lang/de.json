@@ -3651,6 +3651,7 @@
     "reset_message": "Deine eigenen Dashboards werden gelöscht und Start ist wieder wie ausgeliefert, mit allen geteilten Dashboards.",
     "reset_title": "Deine Dashboards zurücksetzen?",
     "saved": "Dashboard gespeichert.",
+    "load_failed": "Deine Dashboards konnten nicht geladen werden.",
     "server_status": "Serverstatus",
     "server_uptime": "Web-Konsole läuft seit",
     "share": "Teilen",
