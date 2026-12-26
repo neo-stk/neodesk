@@ -19,11 +19,6 @@ import (
 // the Node recordings in testdata say otherwise. The replays take the
 // fixed answers from the helpers here.
 
-var (
-	reStoredUpload   = regexp.MustCompile(`"url":"/uploads/((?:logo|bg)-[0-9a-f]{16})([^"]*)"`)
-	reRecordedUpload = regexp.MustCompile(`"url":"/uploads/(?:logo|bg)-<HEX>([^"]*)"`)
-)
-
 // The rules of the CSS cleaners, in the order Node ran each of them once:
 // those of the custom CSS, and those of a colour or gradient.
 var (
@@ -194,27 +189,6 @@ func fixedPure(t testing.TB, name string, a []any, got, want string) string {
 	return ""
 }
 
-var reAppliedUpload = regexp.MustCompile(`^\{"success":true,"url":"(/uploads/(bg-<HEX>[^"]*))","applied":true,`)
-
-// fixedUploadAnswer is the answer and the audit entries Node recorded for
-// a step of the uploads, with the fixes applied, and the bug that changed
-// them. BR10: a background whose target is named like something every
-// object has ("constructor") is not applied.
-func fixedUploadAnswer(entry any) (body, audit any, bug string) {
-	body, audit = property(entry, "body"), property(entry, "audit")
-	fields, _ := property(property(entry, "step"), "fields").(*Object)
-	target, isText := "", false
-	if fields != nil {
-		target, isText = property(fields, "target").(string)
-	}
-	m := reAppliedUpload.FindStringSubmatch(toString(or(body, "")))
-	if _, own := backgroundTargets[trim(target)]; !isText || m == nil || own {
-		return body, audit, ""
-	}
-	return `{"success":true,"url":"` + m[1] + `","applied":false,"data":null}`,
-		[]any{[]any{"branding_bg_upload", "Uploaded background: " + m[2]}}, "BR10"
-}
-
 // nodeFontKind is how Node stored an installed font: by the name the file
 // came with, as <name>.ttf when it ends in .ttf and as <name>-400.woff2
 // otherwise, whatever the bytes were.
@@ -334,22 +308,6 @@ func (r *filesReplay) refusedRedirect(step, entry, value any, err error) bool {
 	}
 	r.write(filepath.Join(r.fontsDir(), safeName, "font.css"), []byte(strings.Join(faces, "\n\n")))
 	return true
-}
-
-// tmpAfterUploads is BR3 in the replay of the uploads: the temporary
-// folder Node left, without the files of refused font uploads, which the
-// console removes. fixed says that there were such files.
-func tmpAfterUploads(recorded any) (names []any, fixed bool) {
-	list, _ := recorded.([]any)
-	names = []any{}
-	for _, name := range list {
-		if strings.HasPrefix(toString(name), "font-upload-<MS>") {
-			fixed = true
-			continue
-		}
-		names = append(names, name)
-	}
-	return names, fixed
 }
 
 // noFontFolder is the answer of Node for a font name without an ASCII
@@ -729,38 +687,6 @@ func anyValue(v any, test func(any) bool) bool {
 		}
 	}
 	return false
-}
-
-// renameAsNode is BUGS I9 in the replay of the uploads. The console
-// stores a logo or background under the extension of its content type,
-// where Node took the one of the client's file name. When the two
-// differ, the stored file gets Node's name, so the later steps see the
-// folder Node saw, and the answer and the audit entries name it as Node
-// did. It checks that the console took the type's extension and returns
-// the answer with Node's name.
-func (r *filesReplay) renameAsNode(body string, audit []any, recorded any, mimeType string) string {
-	r.t.Helper()
-	got := reStoredUpload.FindStringSubmatch(body)
-	want := reRecordedUpload.FindStringSubmatch(toString(recorded))
-	if got == nil || want == nil {
-		return body
-	}
-	if got[2] != imageExtensions[mimeType] {
-		r.t.Errorf("stored as %s%s, want the extension %s of the type %s", got[1], got[2], imageExtensions[mimeType], mimeType)
-	}
-	from, to := got[1]+got[2], got[1]+want[1]
-	if from == to {
-		return body
-	}
-	r.renamed++
-	if err := os.Rename(filepath.Join(r.uploadsDir(), from), filepath.Join(r.uploadsDir(), to)); err != nil {
-		r.t.Fatal(err)
-	}
-	for _, entry := range audit {
-		pair := entry.([]any)
-		pair[1] = strings.ReplaceAll(toString(pair[1]), from, to)
-	}
-	return strings.ReplaceAll(body, from, to)
 }
 
 // TestStoreLogoTakesTheExtensionOfItsType: the stored name of a logo or

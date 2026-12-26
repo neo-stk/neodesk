@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
-	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,17 +15,16 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
-// testdata/files.json.gz recorded everything that touches files:
-// the font service on a scratch folder, uploads through the Node routes,
-// the background list and the built-in themes. The tests here do the
-// same with this package and compare answers and folders.
+// testdata/files.json.gz recorded everything that touches files. The tests
+// here do the same with the font service on a scratch folder and with the
+// built-in themes, and compare answers and folders; the uploads are
+// replayed by TestUploadsLikeNode in console/routes/settings.
 
 var (
 	reRandomName = regexp.MustCompile(`\b(logo|bg)-[0-9a-f]{16}`)
@@ -187,9 +185,6 @@ type filesReplay struct {
 	google *fakeGoogle
 	data   any
 	clock  time.Time
-	// renamed counts the uploads stored under another name than Node's
-	// (BUGS I9, see renameAsNode)
-	renamed int
 	// fixed counts the steps whose answer a fix changes, by bug
 	// (fixedFontStep)
 	fixed map[string]int
@@ -262,9 +257,8 @@ func (r *filesReplay) result(value any, err error) string {
 	return reCopyPaths.ReplaceAllLiteralString(text, "'<FROM>' -> '<TO>'")
 }
 
-func (r *filesReplay) fontsDir() string   { return filepath.Join(r.dir, "public", "fonts") }
-func (r *filesReplay) uploadsDir() string { return filepath.Join(r.dir, "data", "uploads") }
-func (r *filesReplay) tempDir() string    { return filepath.Join(r.dir, "data", "tmp") }
+func (r *filesReplay) fontsDir() string { return filepath.Join(r.dir, "public", "fonts") }
+func (r *filesReplay) tempDir() string  { return filepath.Join(r.dir, "data", "tmp") }
 
 // fontSteps replays the steps on the font service.
 func (r *filesReplay) fontSteps() {
@@ -396,241 +390,6 @@ func failure(status int, message string) (int, string) {
 	return status, Stringify(object("success", false, "error", message))
 }
 
-// uploadLogo does what POST /api/settings/branding/upload-logo does with
-// one file in the field "logo".
-func (r *filesReplay) uploadLogo(mimeType string, content []byte, audit *[]any) (int, string) {
-	if !AcceptImageUpload(mimeType) {
-		return failure(400, "Invalid file type")
-	}
-	stored, err := r.s.StoreLogo(mimeType, bytes.NewReader(content))
-	if errors.Is(err, ErrFileTooLarge) {
-		return failure(400, "File too large (max 2 MB)")
-	}
-	if err != nil {
-		return failure(400, orText(Message(err), "Upload failed"))
-	}
-	r.s.RemovePreviousLogo(context.Background(), stored)
-	*audit = append(*audit, []any{"branding_logo_upload", "Uploaded logo: " + stored})
-	return 200, Stringify(object("success", true, "url", "/uploads/"+stored))
-}
-
-// uploadBackground does what POST
-// /api/settings/branding/upload-background does.
-func (r *filesReplay) uploadBackground(mimeType string, content []byte, target any, audit *[]any) (int, string) {
-	if !AcceptImageUpload(mimeType) {
-		return failure(400, "Invalid file type")
-	}
-	stored, err := r.s.StoreBackground(mimeType, bytes.NewReader(content))
-	if errors.Is(err, ErrFileTooLarge) {
-		return failure(400, "File too large (max 8 MB)")
-	}
-	if err != nil {
-		return failure(400, orText(Message(err), "Upload failed"))
-	}
-	url := "/uploads/" + stored
-	wanted := trim(toString(or(target, "")))
-	branding, applied, err := r.s.ApplyBackground(context.Background(), wanted, url)
-	if err != nil {
-		r.t.Fatalf("apply background: %v", err)
-	}
-	answer := object("success", true, "url", url, "applied", applied)
-	if applied {
-		*audit = append(*audit, []any{"branding_bg_upload", "Uploaded and applied background: " + stored + " (" + wanted + ")"})
-		answer.Set("data", branding)
-		answer.Set("revision", r.s.Revision())
-	} else {
-		*audit = append(*audit, []any{"branding_bg_upload", "Uploaded background: " + stored})
-		answer.Set("data", nil)
-	}
-	return 200, Stringify(answer)
-}
-
-// uploadFont does what POST /api/settings/fonts/upload does. nodeStored
-// is whether Node installed the font.
-func (r *filesReplay) uploadFont(name, mimeType string, content []byte, family any, audit *[]any, nodeStored bool) (int, string) {
-	if !AcceptFontUpload(name, mimeType) {
-		return failure(400, "Invalid font file type")
-	}
-	if len(content) > FontMaxBytes {
-		return failure(400, "File too large (max 5 MB)")
-	}
-	before := tree(r.t, r.fontsDir())
-	font, err := r.s.UploadFont(family, name, content)
-	if nodeStored {
-		if nodeFont, fixed := r.fixedFontFile(fontUploadFamily(family, name), content, name, before, font, err); fixed {
-			r.fixed["BR4"]++
-			if err != nil {
-				font, err = nodeFont, nil
-			}
-		}
-	}
-	if err != nil {
-		return failure(400, orText(Message(err), "Upload failed"))
-	}
-	logged := trim(toString(or(family, basenameWithout(name, posixExtname(name)))))
-	*audit = append(*audit, []any{"font_upload", "Uploaded font: " + logged})
-	return 200, Stringify(object("success", true, "data", font))
-}
-
-func (r *filesReplay) uploadSteps() {
-	t, s := r.t, r.s
-	ctx := context.Background()
-	steps, _ := property(r.data, "uploads").([]any)
-	if len(steps) < 150 {
-		t.Errorf("%d upload steps recorded, expected more than 150", len(steps))
-	}
-	last := ""
-	for i, entry := range steps {
-		step := property(entry, "step")
-		get := func(key string) string { return toString(property(step, key)) }
-		var audit []any
-		status, body := 0, ""
-		switch op := get("op"); op {
-		case "upload":
-			var content []byte
-			described := property(step, "content")
-			if text, ok := property(described, "base64").(string); ok {
-				content, _ = base64.StdEncoding.DecodeString(text)
-			} else {
-				size, _ := property(described, "size").(float64)
-				fill, _ := property(described, "fill").(float64)
-				content = bytes.Repeat([]byte{byte(fill)}, atDecimalLimit(get("kind"), int(size)))
-			}
-			probe := property(entry, "probe")
-			if probe == Undefined {
-				// The upload reader of the Node routes found no file in
-				// the request (a file named ".." is none for it). That
-				// is the route's business, not this package's.
-				status, body = failure(400, "No file provided")
-				break
-			}
-			name, mimeType := toString(property(probe, "originalname")), toString(property(probe, "mimetype"))
-			fields := property(step, "fields")
-			switch kind := get("kind"); kind {
-			case "logo":
-				status, body = r.uploadLogo(mimeType, content, &audit)
-			case "background":
-				status, body = r.uploadBackground(mimeType, content, property(fields, "target"), &audit)
-			case "font":
-				status, body = r.uploadFont(name, mimeType, content, property(fields, "family"), &audit, property(entry, "status") == float64(200))
-			default:
-				t.Fatalf("step %d: unknown kind %s", i, kind)
-			}
-			body = r.renameAsNode(body, audit, property(entry, "body"), mimeType)
-			if parsed, err := parseJSON(body); err == nil {
-				if url, ok := property(parsed, "url").(string); ok {
-					last = url
-				}
-			}
-		case "save":
-			updates, err := parseJSON(strings.Replace(Stringify(property(step, "updates")), "$last", last, 1))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := s.SaveBranding(ctx, updates); err != nil {
-				t.Fatalf("step %d: save: %v", i, err)
-			}
-		case "file":
-			r.write(filepath.Join(r.uploadsDir(), get("name")), []byte(get("text")))
-		case "dir":
-			if err := os.Mkdir(filepath.Join(r.uploadsDir(), get("name")), 0o755); err != nil {
-				t.Fatal(err)
-			}
-		case "link":
-			if err := os.Symlink(filepath.Join(r.uploadsDir(), get("target")), filepath.Join(r.uploadsDir(), get("name"))); err != nil {
-				t.Fatal(err)
-			}
-		case "mtime":
-			// Node sets file times in whole microseconds
-			seconds, _ := property(step, "seconds").(float64)
-			whole := math.Floor(seconds)
-			when := time.Unix(int64(whole), int64((seconds-whole)*1e9)/1000*1000)
-			if err := os.Chtimes(filepath.Join(r.uploadsDir(), get("name")), when, when); err != nil {
-				t.Fatal(err)
-			}
-		case "backgrounds":
-			list, err := s.ListBackgrounds()
-			if err != nil {
-				t.Fatalf("step %d: list backgrounds: %v", i, err)
-			}
-			status = 200
-			for j := 1; j < len(list); j++ {
-				if list[j-1].(*Object).Text("updated_at") < list[j].(*Object).Text("updated_at") {
-					t.Errorf("step %d: the background list is not newest first: %s", i, Stringify(list))
-				}
-			}
-			for _, item := range list {
-				o := item.(*Object)
-				o.Set("name", maskNames(o.Text("name")))
-				o.Set("url", maskNames(o.Text("url")))
-			}
-			sort.SliceStable(list, func(a, b int) bool {
-				x, y := list[a].(*Object), list[b].(*Object)
-				if x.Text("updated_at") != y.Text("updated_at") {
-					return x.Text("updated_at") > y.Text("updated_at")
-				}
-				return lessUTF16(x.Text("name"), y.Text("name"))
-			})
-			for _, item := range list {
-				if o := item.(*Object); strings.Contains(o.Text("name"), "<HEX>") {
-					o.Set("updated_at", "<T>")
-				}
-			}
-			body = Stringify(list)
-			if property(entry, "inTimeOrder") != true {
-				t.Errorf("step %d: the recorded list was not in time order", i)
-			}
-		default:
-			t.Fatalf("step %d: unknown op %s", i, op)
-		}
-
-		what := "upload step " + strconv.Itoa(i) + " " + clip(Stringify(step))
-		if recorded, ok := property(entry, "status").(float64); ok && int(recorded) != status {
-			t.Errorf("%s: status %d, want %d (body %s)", what, status, int(recorded), clip(body))
-		}
-		wantBody, wantAudit, fixed := fixedUploadAnswer(entry)
-		if fixed != "" {
-			r.fixed[fixed]++
-		}
-		if recorded, ok := wantBody.(string); ok {
-			// the settings newer than the recording are left out (recordedOnly)
-			if got := fontNames.Replace(maskNames(maskRevision(recordedJSON(body)))); got != decimalListing(fontNames.Replace(recorded)) {
-				t.Errorf("%s: body\n got  %s\n want %s", what, clip(got), clip(recorded))
-			}
-		}
-		if got, want := maskNames(Stringify(or(audit, []any{}))), Stringify(or(wantAudit, []any{})); got != want {
-			t.Errorf("%s: audit entries\n got  %s\n want %s", what, got, want)
-		}
-		if got, want := Stringify(tree(t, r.uploadsDir())), decimalListing(Stringify(property(entry, "uploads"))); got != want {
-			t.Errorf("%s: the uploads folder\n got  %s\n want %s", what, clip(got), clip(want))
-		}
-		if got, want := maskNames(s.GetBranding().Text("logo_url")), toString(property(entry, "logo_url")); got != want {
-			t.Errorf("%s: logo_url %q, want %q", what, got, want)
-		}
-		if recorded := property(entry, "fonts"); recorded != Undefined {
-			if got, want := Stringify(tree(t, r.fontsDir())), decimalListing(Stringify(recorded)); got != want {
-				t.Errorf("%s: the fonts folder\n got  %s\n want %s", what, clip(got), clip(want))
-			}
-			seen := map[string]bool{}
-			names := []any{}
-			for _, line := range tree(t, r.tempDir()) {
-				name, _, _ := strings.Cut(line.(string), " = ")
-				if !seen[name] {
-					seen[name] = true
-					names = append(names, name)
-				}
-			}
-			wantTmp, fixed := tmpAfterUploads(property(entry, "tmp"))
-			if fixed {
-				r.fixed["BR3"]++
-			}
-			if got, want := Stringify(names), Stringify(wantTmp); got != want {
-				t.Errorf("%s: the temporary folder\n got  %s\n want %s", what, got, want)
-			}
-		}
-	}
-}
-
 func (r *filesReplay) themes() {
 	t, s := r.t, r.s
 	ctx := context.Background()
@@ -696,59 +455,8 @@ func TestOracleFiles(t *testing.T) {
 			t.Errorf("%d installed fonts are no font or named as another kind, the recording has more (BUGS BR4)", r.fixed["BR4"])
 		}
 	})
-	t.Run("uploads", func(t *testing.T) {
-		r.t = t
-		registered := r.fixed["BR4"]
-		r.uploadSteps()
-		if uploaded := r.fixed["BR4"] - registered; uploaded < 10 {
-			t.Errorf("%d uploaded fonts are no font or named as another kind, the recording has more (BUGS BR4)", uploaded)
-		}
-		if r.renamed < 10 {
-			t.Errorf("%d uploads stored under another name than Node's, the recording has more (BUGS I9)", r.renamed)
-		}
-		if r.fixed["BR10"] < 3 {
-			t.Errorf("%d background uploads name a target every object has, the recording has more (BUGS BR10)", r.fixed["BR10"])
-		}
-		if r.fixed["BR3"] == 0 {
-			t.Error("no refused font upload left a temporary file in the recording, it has some (BUGS BR3)")
-		}
-	})
 	t.Run("themes", func(t *testing.T) { r.t = t; r.themes() })
 }
-
-// atDecimalLimit moves a recorded upload size next to Node's binary limit
-// (2 MiB for a logo, 8 MiB for a background, 5 MiB for a font) to the
-// same distance from the decimal limit of today (2 MB, 8 MB, 5 MB), so
-// the steps at the limit and one byte over it keep testing the limit.
-func atDecimalLimit(kind string, size int) int {
-	limits := map[string][2]int{"logo": {2 << 20, LogoMaxBytes}, "background": {8 << 20, BackgroundMaxBytes}, "font": {5 << 20, FontMaxBytes}}
-	if l, ok := limits[kind]; ok && size >= l[0]-16 && size <= l[0]+16 {
-		return size - l[0] + l[1]
-	}
-	return size
-}
-
-// decimalListing is a recorded listing of the uploads folder with a file
-// of the letter a at Node's binary limit (the steps at the limit) written
-// as the file the decimal limit makes: its size and its SHA-256.
-func decimalListing(listing string) string {
-	return nodeSize.ReplaceAllString(decimalSizes().Replace(listing), `"size_bytes":$1`)
-}
-
-// nodeSize is a picture's size as Node named it; the API names it with
-// its unit (the formats standard).
-var nodeSize = regexp.MustCompile(`"size":([0-9])`)
-
-var decimalSizes = sync.OnceValue(func() *strings.Replacer {
-	var pairs []string
-	for _, l := range [][2]int{{2 << 20, LogoMaxBytes}, {8 << 20, BackgroundMaxBytes}, {5 << 20, FontMaxBytes}} {
-		for _, d := range []int{0, 1, -1} {
-			oldSum, nowSum := sha256.Sum256(bytes.Repeat([]byte("a"), l[0]+d)), sha256.Sum256(bytes.Repeat([]byte("a"), l[1]+d))
-			pairs = append(pairs, hex.EncodeToString(oldSum[:]), hex.EncodeToString(nowSum[:]), strconv.Itoa(l[0]+d), strconv.Itoa(l[1]+d))
-		}
-	}
-	return strings.NewReplacer(pairs...)
-})
 
 // fontNames are the members of a font as Node named them, under their
 // names now (docs/api-renames-4.0.0.md).
