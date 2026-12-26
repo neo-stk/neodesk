@@ -21,6 +21,8 @@ type outbox struct {
 	mu   sync.Mutex
 	sent []mail.Outgoing
 	fail bool
+	// onSend, when set, is asked before each mail; its error is the server's
+	onSend func(to string) error
 }
 
 func (o *outbox) Send(_ context.Context, _ mail.Settings, m mail.Outgoing) error {
@@ -28,6 +30,11 @@ func (o *outbox) Send(_ context.Context, _ mail.Settings, m mail.Outgoing) error
 	defer o.mu.Unlock()
 	if o.fail {
 		return errMailDown
+	}
+	if o.onSend != nil {
+		if err := o.onSend(strings.Join(m.To, ",")); err != nil {
+			return err
+		}
 	}
 	o.sent = append(o.sent, m)
 	return nil

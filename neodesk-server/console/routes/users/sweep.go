@@ -2,6 +2,7 @@ package users
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
@@ -13,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jobs"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/accountmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/securitymail"
 )
@@ -106,18 +108,33 @@ func Sweep(ctx context.Context, d *kit.Deps, now time.Time) error {
 		if st.ExpiresAt.IsZero() || !st.ExpiredAt.IsZero() {
 			continue
 		}
-		switch {
-		case !now.Before(st.ExpiresAt):
+		if !now.Before(st.ExpiresAt) {
 			if err := expire(ctx, d, life, a, st, now); err != nil {
-				return err
-			}
-		case st.ExpiresAt.Sub(now) <= ExpiryNotice && st.ExpiryNoticeAt.IsZero() && !a.Disabled:
-			if err := expiryNotice(ctx, d, life, a, st, accounts, now); err != nil {
 				return err
 			}
 		}
 	}
-	return sweepInactive(ctx, d, life, accounts, states, now)
+	// The notices come last: a mail server that does not answer holds up
+	// nothing else
+	return errors.Join(sweepInactive(ctx, d, life, accounts, states, now), expiryNotices(ctx, d, life, accounts, states, now))
+}
+
+// expiryNotices tells the admins about every account that ends within a
+// week. It stops at the first mail server failure; the next run goes on.
+func expiryNotices(ctx context.Context, d *kit.Deps, life *lifecycle.Store, accounts []sweepAccount, states map[int64]lifecycle.State, now time.Time) error {
+	if !accountmail.Ready(ctx, d) {
+		return nil
+	}
+	for _, a := range accounts {
+		st := states[a.ID]
+		if a.Disabled || st.ExpiresAt.IsZero() || !st.ExpiryNoticeAt.IsZero() || !now.Before(st.ExpiresAt) || st.ExpiresAt.Sub(now) > ExpiryNotice {
+			continue
+		}
+		if down, err := expiryNotice(ctx, d, life, a, st, accounts, now); err != nil || down {
+			return err
+		}
+	}
+	return nil
 }
 
 // disableBySystem disables an account for the job: its sessions and
@@ -183,28 +200,32 @@ func noticeRecipients(ctx context.Context, d *kit.Deps, target sweepAccount, acc
 
 // expiryNotice tells the admins once that an account ends within a week.
 // Until a mail went out nothing is noted, so the next run tries again.
-func expiryNotice(ctx context.Context, d *kit.Deps, life *lifecycle.Store, a sweepAccount, st lifecycle.State, accounts []sweepAccount, now time.Time) error {
-	if !accountmail.Ready(ctx, d) {
-		return nil
-	}
+// down reports that the mail server could not be used at all, unlike one
+// that refused an admin's address.
+func expiryNotice(ctx context.Context, d *kit.Deps, life *lifecycle.Store, a sweepAccount, st lifecycle.State, accounts []sweepAccount, now time.Time) (down bool, err error) {
 	admins, err := noticeRecipients(ctx, d, a, accounts, now)
 	if err != nil {
-		return err
+		return false, err
 	}
 	base := accountmail.Base(d, "")
 	told := false
 	for _, admin := range admins {
 		t, lang, zone := securitymail.ReaderOf(ctx, d, admin.ID)
-		sent, err := accountmail.Send(ctx, d, admin.Email, ExpiryMail(t, lang, zone, base, a.Username, st.ExpiresAt))
-		if err != nil {
-			d.Log.Error("Expiry notice error:", err.Error())
+		err := d.Mail.SendWithFiles(ctx, admin.Email, ExpiryMail(t, lang, zone, base, a.Username, st.ExpiresAt), nil)
+		if err == nil {
+			told = true
+			continue
 		}
-		told = told || sent && err == nil
+		var wire *smtpwire.Error
+		if !errors.As(err, &wire) || wire.Code != "EENVELOPE" && wire.Code != "EMESSAGE" {
+			down = true
+			break
+		}
 	}
 	if !told {
-		return nil
+		return down, nil
 	}
-	return life.Update(ctx, a.ID, func(s *lifecycle.State) { s.ExpiryNoticeAt = now.UTC() })
+	return down, life.Update(ctx, a.ID, func(s *lifecycle.State) { s.ExpiryNoticeAt = now.UTC() })
 }
 
 // ExpiryMail is the notice to an admin that an account ends on a day.

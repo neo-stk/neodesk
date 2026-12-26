@@ -6,12 +6,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/smtpwire"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/users"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -211,6 +213,85 @@ func TestEndDateNoticeIsTriedAgain(t *testing.T) {
 		if n := len(box.mailTo("admin@example.test")); n != run.want {
 			t.Fatalf("mail server down %v: %d notices, want %d", run.down, n, run.want)
 		}
+	}
+}
+
+// A mail server that is down holds up nothing: the accounts past their end
+// date are disabled first, and the run tries one notice only. An address
+// the server refuses does not keep the notice from the other admins.
+func TestEndDateNoticeWithoutAMailServer(t *testing.T) {
+	w, box := mailWorld(t, true)
+	ctx := context.Background()
+	setColumn(t, w, routetest.RoleIDs["admin"], "email", "admin@example.test")
+	setColumn(t, w, routetest.RoleIDs["global_admin"], "email", "global@example.test")
+	life := lifecycle.New(w.DB, nil)
+	past := routetest.RoleIDs["viewer"]
+	for id, end := range map[int64]time.Duration{5: 48 * time.Hour, 7: 72 * time.Hour, past: -time.Minute} {
+		if err := life.SetExpiry(ctx, id, time.Now().Add(end)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tried := 0
+	box.onSend = func(string) error {
+		tried++
+		if !disabled(t, w, past) {
+			t.Error("a notice was tried before the account past its end date was disabled")
+		}
+		return errMailDown
+	}
+	if err := users.Sweep(ctx, w.Server.Deps(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if tried != 1 || !disabled(t, w, past) {
+		t.Errorf("%d notices tried, want 1; past its end date and disabled: %v", tried, disabled(t, w, past))
+	}
+
+	box.onSend = func(to string) error {
+		if to == "admin@example.test" {
+			return &smtpwire.Error{Message: "no such mailbox", Code: "EENVELOPE", ResponseCode: 550}
+		}
+		return nil
+	}
+	if err := users.Sweep(ctx, w.Server.Deps(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(box.mailTo("global@example.test")); n != 2 {
+		t.Errorf("%d notices to the other admin, want 2", n)
+	}
+}
+
+// The console session of an account past its end date is over while the mail
+// server still keeps the job waiting with a notice about another account.
+func TestSessionEndsOnTheEndDateWhileTheMailServerHangs(t *testing.T) {
+	w, box := mailWorld(t, true)
+	ctx := context.Background()
+	setColumn(t, w, routetest.RoleIDs["admin"], "email", "admin@example.test")
+	viewer := w.As("viewer")
+	const open = "/api/auth/totp/status"
+	expect(t, "before the end date", viewer.Do("GET", open, ""), 200, "")
+	life := lifecycle.New(w.DB, nil)
+	for id, end := range map[int64]time.Duration{5: 48 * time.Hour, routetest.RoleIDs["viewer"]: -time.Minute} {
+		if err := life.SetExpiry(ctx, id, time.Now().Add(end)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hangs, goOn, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	waits := sync.OnceFunc(func() { close(hangs) })
+	box.onSend = func(string) error {
+		waits()
+		<-goOn
+		return errMailDown
+	}
+	go func() { done <- users.Sweep(ctx, w.Server.Deps(), time.Now()) }()
+	select {
+	case <-hangs:
+	case <-time.After(30 * time.Second):
+		t.Error("no notice was tried")
+	}
+	expect(t, "while the mail server hangs", viewer.Do("GET", open, ""), 401, "")
+	close(goOn)
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
 
