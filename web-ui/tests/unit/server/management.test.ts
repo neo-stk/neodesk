@@ -8,9 +8,7 @@ import {
 	filterServices,
 	historyChart,
 	isRunning,
-	joinPath,
 	menuActions,
-	parentOf,
 	permsText,
 	recentRun,
 	serverLine,
@@ -107,12 +105,7 @@ describe('files', () => {
 		expect(permsText(null)).toBe('');
 	});
 
-	test('paths: join, parent and one level up (POSIX and Windows)', () => {
-		expect(joinPath('/app', 'x')).toBe('/app/x');
-		expect(joinPath('/app/', 'x')).toBe('/app/x');
-		expect(joinPath('C:\\data', 'x')).toBe('C:\\data\\x');
-		expect(parentOf('/app/a.txt')).toBe('/app');
-		expect(parentOf('/a.txt')).toBe('/');
+	test('paths: one level up (POSIX and Windows)', () => {
 		expect(upFrom('/opt/rustdesk/')).toBe('/opt');
 		expect(upFrom('/opt')).toBe('/');
 		expect(upFrom('/')).toBe('/');

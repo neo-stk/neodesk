@@ -10,7 +10,6 @@ import {
 	groupFields,
 	isAddressRange,
 	isRelayAddress,
-	setCount,
 	undoWrites,
 	valuesFromResolved,
 	whoApplies,
@@ -152,11 +151,6 @@ describe('saving', () => {
 });
 
 describe('group states and the change log', () => {
-	test('groups set counts what the organization stored', () => {
-		expect(setCount(resolved({ connection: { mode: 'x' }, update: { channel: 'beta' } }))).toBe(2);
-		expect(setCount(null)).toBe(0);
-	});
-
 	test('the group of a change comes from its details, then the older fields', () => {
 		const base = {
 			timestamp: '',

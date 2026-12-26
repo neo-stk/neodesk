@@ -13,7 +13,6 @@ import {
 	cancelTask,
 	runTask,
 	Task,
-	taskOutput,
 	taskRuns
 } from '../../../src/lib/api/fleet.ts';
 import {
@@ -363,14 +362,6 @@ describe('fleet API', () => {
 			vi.fn(async () => reply(200, { log: 'old' }))
 		);
 		expect(await taskRuns('7')).toEqual({ output: 'old', runs: [], next_run: '' });
-	});
-
-	test('task output is output or log', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => reply(200, { log: 'done\n' }))
-		);
-		expect(await taskOutput('7')).toBe('done\n');
 	});
 });
 

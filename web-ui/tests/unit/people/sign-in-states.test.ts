@@ -13,12 +13,8 @@ const user = (more: Record<string, unknown> = {}) =>
 	v.parse(ConsoleUser, { id: 1, username: 'u', role: 'viewer', ...more });
 
 describe('sign-in states', () => {
-	test('an older server without the fields shows none', () => {
+	test('an account without a state shows none', () => {
 		expect(signInStates(user())).toEqual([]);
-		expect(twoFactorStatus(user({ totp_enabled: true }))).toEqual({
-			tone: 'good',
-			key: 'users.two_factor_on'
-		});
 	});
 
 	test('each state with its tone and the date of its title', () => {

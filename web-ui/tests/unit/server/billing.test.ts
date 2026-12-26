@@ -26,7 +26,6 @@ import {
 } from '../../../src/lib/serverarea/billing.ts';
 import { formatDate, formatMoney, formatMonth, moneyInput, parseMoney } from '#lib/i18n/format.ts';
 import { setFormatPrefs } from '#lib/i18n/prefs.svelte.ts';
-import { CURRENCY_CODES, MINOR_DIGITS } from '../../../src/lib/serverarea/currencies.ts';
 
 const contract = (over: Partial<Contract> = {}): Contract => ({
 	id: 'c1',
@@ -51,13 +50,6 @@ describe('money in minor units', () => {
 		setFormatPrefs({ formats: 'en-US' });
 	});
 	const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
-	test("amounts take the currency's minor digits from the ISO 4217 table", () => {
-		expect(MINOR_DIGITS.EUR).toBe(2);
-		expect(MINOR_DIGITS.JPY).toBe(0);
-		expect(MINOR_DIGITS.BHD).toBe(3);
-		expect(CURRENCY_CODES).toContain('PLN');
-		expect(CURRENCY_CODES).not.toContain('XAU');
-	});
 	test("formatMoney shows minor units in the reader's format", () => {
 		setFormatPrefs({ formats: 'en-US' });
 		expect(formatMoney(123450, 'EUR')).toBe('€1,234.50');

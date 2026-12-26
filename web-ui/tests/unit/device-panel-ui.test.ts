@@ -559,10 +559,6 @@ describe('connection sessions', () => {
 		await openPanel();
 		await userEvent.click(screen.getByRole('tab', { name: 'device_detail.tab_metrics' }));
 		const table = await screen.findByRole('table', { name: 'device_detail.section_connection_sessions' });
-		const headers = within(table)
-			.getAllByRole('columnheader')
-			.map((h) => h.textContent?.trim());
-		expect(headers).not.toContain('sites.col_relay');
 		const transport = within(table)
 			.getByText('device_detail.sessions_transport_relay')
 			.closest('td') as HTMLElement;

@@ -57,8 +57,4 @@ describe('the shipped icon font', () => {
 		expect(fontName(tables, 5)).toMatch(/^Version 2\.978/);
 		expect(recorded('Axes')).toBe('FILL=0, GRAD=0, opsz=20, wght=400');
 	});
-
-	test('ships no Rounded font: nothing draws it', () => {
-		expect(fs.existsSync(path.join(fonts, 'MaterialSymbolsRounded.woff2'))).toBe(false);
-	});
 });

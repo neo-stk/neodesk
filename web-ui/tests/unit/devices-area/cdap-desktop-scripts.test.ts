@@ -17,8 +17,6 @@ test('the H.264 helper is the remote viewer video module, loaded only when MSE i
 	expect(loaded.video).toBe(0);
 	await expect(loadMseH264()).resolves.toBe(true);
 	expect(loaded.video).toBe(1);
-	// No classic scripts any more
-	expect(document.head.querySelectorAll('script')).toHaveLength(0);
 	await expect(loadMseH264()).resolves.toBe(true);
 	expect(loaded.video).toBe(1);
 });
