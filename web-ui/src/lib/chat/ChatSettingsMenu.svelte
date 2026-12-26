@@ -22,23 +22,32 @@
 
 	const permission = $derived(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 
-	async function set(change: Partial<AccountSettings>) {
-		const old = chat.settings;
-		const next = { ...chat.settings, ...change };
-		if (change.browser && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+	// One save at a time, so that a failed one takes back its own option only
+	let saves = Promise.resolve();
+
+	async function toggle(option: keyof AccountSettings) {
+		if (
+			option === 'browser' &&
+			!chat.settings.browser &&
+			typeof Notification !== 'undefined' &&
+			Notification.permission === 'default'
+		) {
 			try {
 				await Notification.requestPermission();
 			} catch {
 				/* the browser said no */
 			}
 		}
-		chat.settings = next;
-		try {
-			await api.saveMySettings(next);
-		} catch {
-			chat.settings = old;
-			toast.error(t('chat.action_failed'));
-		}
+		saves = saves.then(async () => {
+			const old = chat.settings;
+			chat.settings = { ...old, [option]: !old[option] };
+			try {
+				await api.saveMySettings(chat.settings);
+			} catch {
+				chat.settings = old;
+				toast.error(t('chat.action_failed'));
+			}
+		});
 	}
 
 	let teams = $state(false);
@@ -51,20 +60,14 @@
 </script>
 
 <MenuButton kebab label={t('chat.notifications')} align="end">
-	<MenuItem
-		type="checkbox"
-		checked={chat.settings.browser}
-		onselect={() => void set({ browser: !chat.settings.browser })}>{t('chat.notify_browser')}</MenuItem
+	<MenuItem type="checkbox" checked={chat.settings.browser} onselect={() => void toggle('browser')}
+		>{t('chat.notify_browser')}</MenuItem
 	>
-	<MenuItem
-		type="checkbox"
-		checked={chat.settings.sound}
-		onselect={() => void set({ sound: !chat.settings.sound })}>{t('chat.notify_sound')}</MenuItem
+	<MenuItem type="checkbox" checked={chat.settings.sound} onselect={() => void toggle('sound')}
+		>{t('chat.notify_sound')}</MenuItem
 	>
-	<MenuItem
-		type="checkbox"
-		checked={chat.settings.mail}
-		onselect={() => void set({ mail: !chat.settings.mail })}>{t('chat.notify_mail')}</MenuItem
+	<MenuItem type="checkbox" checked={chat.settings.mail} onselect={() => void toggle('mail')}
+		>{t('chat.notify_mail')}</MenuItem
 	>
 	{#if chat.settings.browser && permission === 'denied'}
 		<MenuItem disabled>{t('chat.notify_blocked')}</MenuItem>
