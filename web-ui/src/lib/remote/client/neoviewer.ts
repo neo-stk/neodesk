@@ -114,6 +114,8 @@ export class NeoViewer {
 	/** The keys (keyCode) pressed on the device and not yet let go */
 	_keysDown: Set<number>;
 	_pressedKeys: number[];
+	/** The mouse buttons pressed on the device and not yet let go, and where */
+	_buttonsDown: Map<number, { x: number; y: number }>;
 	_viewOnly: boolean;
 	_scaleMode = 'fit';
 
@@ -146,6 +148,7 @@ export class NeoViewer {
 		this._active = true;
 		this._keysDown = new Set();
 		this._pressedKeys = [];
+		this._buttonsDown = new Map();
 		this._viewOnly = !!(opts && opts.viewOnly);
 		this.setScaleMode(this.opts.scaleMode || 'fit');
 	}
@@ -465,17 +468,19 @@ export class NeoViewer {
 			if (!this._sendsInput()) return;
 			const c = this._canvasCoords(e);
 			const btn = e.button === 2 ? MOUSE_RIGHT : e.button === 1 ? MOUSE_MIDDLE : MOUSE_LEFT;
+			this._buttonsDown.set(btn, c);
 			this._sendMouse(KEY_DOWN, c.x, c.y, btn);
 			e.preventDefault();
 			// preventDefault keeps the focus where it was: the keys are for the device now
 			this.canvas.focus({ preventScroll: true });
 		});
-		this._listen(this.canvas, 'mouseup', (e) => {
-			if (!this._sendsInput()) return;
-			const c = this._canvasCoords(e);
+		// A button pressed on the picture may be let go anywhere
+		this._listen(window, 'mouseup', (e) => {
 			const btn = e.button === 2 ? MOUSE_RIGHT : e.button === 1 ? MOUSE_MIDDLE : MOUSE_LEFT;
+			if (!this._buttonsDown.delete(btn)) return;
+			const c = this._canvasCoords(e);
 			this._sendMouse(KEY_UP, c.x, c.y, btn * 2);
-			e.preventDefault();
+			if (e.target === this.canvas) e.preventDefault();
 		});
 		this._listen(this.canvas, 'mousemove', (e) => {
 			if (!this._sendsInput()) return;
@@ -510,6 +515,16 @@ export class NeoViewer {
 			this._sendKeyKC(KEY_UP, e.keyCode, false);
 			if (!onPage) e.preventDefault();
 		});
+		// The page does not see a key or button let go after it lost the focus
+		this._listen(window, 'blur', () => this._letGo());
+	}
+
+	/** Let go of every key and mouse button still held on the device */
+	_letGo(): void {
+		for (const kc of this._keysDown) this._sendKeyKC(KEY_UP, kc, false);
+		this._keysDown.clear();
+		for (const [btn, c] of this._buttonsDown) this._sendMouse(KEY_UP, c.x, c.y, btn * 2);
+		this._buttonsDown.clear();
 	}
 
 	_listen<K extends keyof HTMLElementEventMap>(
@@ -524,6 +539,7 @@ export class NeoViewer {
 		fn: (e: DocumentEventMap[K]) => void,
 		opts?: AddEventListenerOptions
 	): void;
+	_listen<K extends keyof WindowEventMap>(target: Window, type: K, fn: (e: WindowEventMap[K]) => void): void;
 	_listen(target: EventTarget, type: string, fn: EventListener, opts?: AddEventListenerOptions): void {
 		target.addEventListener(type, fn, opts);
 		this._inputListeners.push([target, type, fn, opts]);
@@ -539,16 +555,18 @@ export class NeoViewer {
 			l[0].removeEventListener(l[1], l[2], l[3]);
 		}
 		this._inputListeners = [];
-		this._keysDown.clear();
+		this._letGo();
 		this._inputGrabbed = false;
 	}
 
 	setViewOnly(viewOnly: boolean): void {
+		if (viewOnly) this._letGo();
 		this._viewOnly = !!viewOnly;
 	}
 
 	/** The viewer's active tab: only that one takes keyboard and mouse input */
 	setActive(active: boolean): void {
+		if (!active) this._letGo();
 		this._active = !!active;
 	}
 

@@ -382,6 +382,44 @@ describe('remote viewer with a mesh session', () => {
 		}
 	});
 
+	test.each([
+		['the window loses the focus', () => window.dispatchEvent(new Event('blur'))],
+		['another tab is opened', (nv: NeoViewer) => nv.setActive(false)],
+		['the session goes to view only', (nv: NeoViewer) => nv.setViewOnly(true)],
+		['the session ends', (nv: NeoViewer) => nv.disconnect()]
+	])('a held key and mouse button are let go on the device when %s', (_when, leave) => {
+		const nv = new g.NeoViewer(document.createElement('canvas'), {});
+		nv.canvas.width = nv.canvas.height = 100;
+		nv.canvas.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+		nv._onRelayReady();
+		const send = vi.spyOn(nv, '_sendRaw').mockImplementation(() => {});
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', keyCode: 18 }));
+		nv.canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 7, clientY: 9 }));
+		send.mockClear();
+		leave(nv);
+		expect(send.mock.calls.map(([packet]) => [...packet])).toEqual([
+			[0, 1, 0, 6, 1, 18],
+			[0, 2, 0, 10, 0, 4, 0, 7, 0, 9]
+		]);
+		nv.disconnect();
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	test('a mouse button let go outside the picture is let go on the device', () => {
+		const nv = new g.NeoViewer(document.createElement('canvas'), {});
+		nv.canvas.width = nv.canvas.height = 100;
+		nv.canvas.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+		nv._onRelayReady();
+		const mouse = vi.spyOn(nv, '_sendMouse');
+		// A click on the page beside the picture is none on the device
+		document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+		expect(mouse).not.toHaveBeenCalled();
+		nv.canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 50, clientY: 50 }));
+		document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 300, clientY: 50 }));
+		expect(mouse).toHaveBeenLastCalledWith(2, 99, 50, 4);
+		nv.disconnect();
+	});
+
 	test('keys go only to the active tab, and closing a tab removes its key listeners', async () => {
 		const add = vi.spyOn(document, 'addEventListener');
 		const remove = vi.spyOn(document, 'removeEventListener');
