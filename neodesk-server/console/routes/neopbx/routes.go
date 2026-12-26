@@ -548,6 +548,7 @@ func callNumber(raw string) (string, bool) {
 	if raw == "" || len(raw) > 32 {
 		return "", false
 	}
+	raw = core.WithoutTrunkZero(raw)
 	var b strings.Builder
 	for i, ch := range raw {
 		switch {

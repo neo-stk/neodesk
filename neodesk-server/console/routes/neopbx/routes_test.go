@@ -294,6 +294,16 @@ func TestContactsFindPeopleByTheirPhoneWithTheirComputers(t *testing.T) {
 	if page.Total != 1 || page.Items[0].Name != "Emil Hartmann" || len(page.Items[0].Devices) != 1 {
 		t.Errorf("emil: %+v", page)
 	}
+	// "(0)" after the country is not part of the number
+	for _, spelling := range []string{"+49 (0) 30 23125700", "0049(0)30 23125700"} {
+		if _, err := w.DB.Exec(context.Background(), `UPDATE users SET phone = ? WHERE id = 101`, spelling); err != nil {
+			t.Fatal(err)
+		}
+		decode(t, admin.Do("GET", base+"/contacts?number=%2B493023125700", ""), &page)
+		if page.Total != 1 || page.Items[0].ID != "101" {
+			t.Errorf("nora as %s: %+v", spelling, page)
+		}
+	}
 	decode(t, admin.Do("GET", base+"/contacts?number=%2B493023125799", ""), &page)
 	if page.Total != 0 {
 		t.Errorf("nobody: %+v", page)
@@ -355,8 +365,8 @@ func TestClickToCallUsesThePersonsExtension(t *testing.T) {
 	if a := admin.Do("PUT", base, `{"extensions":{"`+operator+`":"201"}}`); a.Status != 200 {
 		t.Fatalf("extensions: %d %s", a.Status, a.Body)
 	}
-	decode(t, op.Do("POST", base+"/call", `{"number":"+493023125700"}`), &started)
-	if made := f.madeCalls(); len(made) != 2 || made[1]["extension_id"] != "4" || started.Extension != "201" {
+	decode(t, op.Do("POST", base+"/call", `{"number":"+49 (0) 30 23125700"}`), &started)
+	if made := f.madeCalls(); len(made) != 2 || made[1]["number"] != "+493023125700" || made[1]["extension_id"] != "4" || started.Extension != "201" {
 		t.Errorf("operator's call %v, %+v", made, started)
 	}
 	if a := admin.Do("PUT", base, `{"extensions":{"x":"201"}}`); a.Status != http.StatusBadRequest {
