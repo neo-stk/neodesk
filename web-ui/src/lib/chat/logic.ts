@@ -103,7 +103,7 @@ export function seen(thread: Thread, msg: Message): boolean {
 	const sender = readerKey(msg.from);
 	// A computer's conversation: only the computer's read counts, a
 	// colleague who opened it is not the person at the computer (L532)
-	const toComputer = !/^(dm|group|old):/.test(msg.conversation_id);
+	const toComputer = !/^(dm|group|team|old):/.test(msg.conversation_id);
 	return Object.entries(thread.reads).some(
 		([who, upTo]) => who !== sender && upTo >= id && (!toComputer || who.startsWith('d:'))
 	);
