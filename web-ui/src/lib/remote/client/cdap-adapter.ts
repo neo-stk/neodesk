@@ -23,6 +23,7 @@ import * as log from './log.ts';
 import { page } from './page.ts';
 import { pageControlFocused } from './page-focus.ts';
 import { RDVideo, type RDDecodedFrame } from './video.ts';
+import { WheelAccumulator } from './wheel.ts';
 
 function debugLog(...args: unknown[]): void {
 	if (page().NeoDesk?.debugRemote === true) {
@@ -38,26 +39,6 @@ const MOUSE_TYPE_WHEEL = 3;
 const MOUSE_BUTTON_LEFT = 1;
 const MOUSE_BUTTON_RIGHT = 2;
 const MOUSE_BUTTON_MIDDLE = 4;
-
-/** Normalize browser wheel deltas to ±1 (Windows agent multiplies by 120). */
-function normalizeWheelDelta(e: WheelEvent): { dx: number; dy: number } | null {
-	let rawDx = e.deltaX;
-	let rawDy = e.deltaY;
-	if (e.shiftKey && rawDy !== 0 && rawDx === 0) {
-		rawDx = rawDy;
-		rawDy = 0;
-	}
-	if (rawDx === 0 && rawDy === 0) return null;
-	let dx = 0;
-	let dy = 0;
-	if (Math.abs(rawDx) > Math.abs(rawDy)) {
-		dx = rawDx > 0 ? -1 : 1;
-	} else if (rawDy !== 0) {
-		dy = rawDy > 0 ? -1 : 1;
-	}
-	if (dx === 0 && dy === 0) return null;
-	return { dx, dy };
-}
 
 const PRESENCE_PING_MS = 15000;
 const STATS_INTERVAL_MS = 1000;
@@ -401,6 +382,8 @@ export class CDAPSession {
 	_connected: boolean;
 	_inputBound: boolean;
 	_pressedKeys: Set<string>;
+	/** Wheel events to notches: a touchpad's small deltas add up (wheel.ts) */
+	_wheel: WheelAccumulator;
 	/** The mouse buttons pressed on the device and not yet let go, and where */
 	_buttonsDown: Map<number, { x: number; y: number }>;
 	_presenceTimer: ReturnType<typeof setInterval> | null;
@@ -488,6 +471,7 @@ export class CDAPSession {
 		this._connected = false;
 		this._inputBound = false;
 		this._pressedKeys = new Set();
+		this._wheel = new WheelAccumulator();
 		this._buttonsDown = new Map();
 		this._presenceTimer = null;
 		this._statsTimer = null;
@@ -1602,9 +1586,14 @@ export class CDAPSession {
 	}
 	_handleWheel(e: WheelEvent): void {
 		if (!this._connected) return;
-		const { x, y } = this._coords(e);
-		const delta = normalizeWheelDelta(e);
+		// Shift turns a vertical wheel sideways
+		const sideways = e.shiftKey && e.deltaX === 0;
+		const [dx, dy] = sideways ? [e.deltaY, 0] : [e.deltaX, e.deltaY];
+		if (!dx && !dy) return;
+		e.preventDefault();
+		const delta = this._wheel.push(dx, dy, e.deltaMode, e.timeStamp);
 		if (!delta) return;
+		const { x, y } = this._coords(e);
 		this._send({
 			type: 'input',
 			input_type: 'mouse',
@@ -1614,7 +1603,6 @@ export class CDAPSession {
 			deltaY: delta.dy,
 			button: MOUSE_TYPE_WHEEL
 		});
-		e.preventDefault();
 	}
 
 	_handleKeyDown(e: KeyboardEvent): void {

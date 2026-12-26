@@ -8,7 +8,6 @@ import {
 	keyMessage,
 	mouseMask,
 	qualityReport,
-	wheelStep,
 	type StreamState
 } from '../../../src/lib/devices-area/cdap/desktop.ts';
 import {
@@ -99,13 +98,6 @@ describe('desktop protocol', () => {
 		expect(canvasPoint(100 + 10, 20 + 10, rect, 1000, 1000)).toEqual({ x: 0, y: 11 });
 		expect(canvasPoint(5000, 5000, rect, 1000, 1000)).toEqual({ x: 999, y: 999 });
 		expect(canvasPoint(0, 0, { left: 0, top: 0, width: 0, height: 0 }, 10, 10)).toEqual({ x: 0, y: 0 });
-	});
-
-	test('wheel: one step per event, Shift scrolls sideways', () => {
-		expect(wheelStep(0, 120, false)).toEqual({ deltaX: 0, deltaY: -1 });
-		expect(wheelStep(0, -3, false)).toEqual({ deltaX: 0, deltaY: 1 });
-		expect(wheelStep(0, 120, true)).toEqual({ deltaX: -1, deltaY: 0 });
-		expect(wheelStep(0, 0, false)).toEqual({ deltaX: 0, deltaY: 0 });
 	});
 
 	test('keys: letters and digits as keys, other characters as text, shortcuts as keys', () => {
@@ -238,6 +230,20 @@ describe('desktop session', () => {
 		expect(ws.sent).toEqual([]);
 		ws.serverClose();
 		expect(states.at(-1)![0]).toBe('error');
+	});
+
+	test('the wheel: a touchpad gives a step per 50 pixels, Shift scrolls sideways', () => {
+		const { ws, s } = start();
+		ws.serverOpen();
+		ws.serverSend({ type: 'ready', session_id: 's1' });
+		const at = { clientX: 0, clientY: 0, deltaX: 0, deltaMode: 0 };
+		const before = ws.sent.length;
+		for (let i = 0; i <= 10; i++)
+			expect(s.wheel({ ...at, deltaY: 10, shiftKey: false, timeStamp: 1000 + i * 10 })).toBe(true);
+		expect(ws.sent.slice(before)).toHaveLength(3);
+		expect(ws.sent.at(-1)).toMatchObject({ deltaX: 0, deltaY: -1 });
+		s.wheel({ ...at, deltaY: 120, shiftKey: true, timeStamp: 5000 });
+		expect(ws.sent.at(-1)).toMatchObject({ deltaX: -1, deltaY: 0 });
 	});
 
 	test('monitor list and selection', () => {
