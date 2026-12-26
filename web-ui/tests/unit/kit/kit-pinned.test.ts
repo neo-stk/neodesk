@@ -88,6 +88,14 @@ test('a kit with commits of its own past the pin stops the build', () => {
 	expect(git(dir, 'rev-parse', 'HEAD')).toBe(own);
 }, 30_000);
 
+test('a kit with a commit of its own on top of the old pin stops the build', () => {
+	const { product } = setup();
+	const dir = path.join(product, 'web-ui', 'kit');
+	const own = commit(dir, 'package.json', '{"v":"mine"}');
+	expect(() => ensureKit(dir)).toThrow('(the kit has commits that are on no remote branch)');
+	expect(git(dir, 'rev-parse', 'HEAD')).toBe(own);
+}, 30_000);
+
 test('an old kit with changes stops the build and keeps them', () => {
 	const { product, first } = setup();
 	const dir = path.join(product, 'web-ui', 'kit');
