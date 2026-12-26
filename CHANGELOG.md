@@ -5,6 +5,50 @@
 
 ---
 
+## [4.3.4] — 2026-12-26
+
+### Added
+- `neodesk-server signon-address` shows or enters the email address of a single sign-on account, with `--domain` for all accounts without one at once.
+- The overview and the server's log say how many accounts need an email address before they can sign in with single sign-on. They say it after the first sign-in without a user name from the provider.
+- `neodesk device-tokens create` can make rollout tokens that many computers join with (`--kind rollout`) (#1406).
+- For an RDP computer with a certificate nobody vouches for, the viewer shows the fingerprint and asks whether you trust it (#1417).
+
+### Changed
+- Signing in to the desktop app through single sign-on shows in the browser which computer asks. You allow or deny it there. The apps need no update.
+- An account with only the right for team chat no longer has the chat in the viewer of CDAP devices. It needs the right for support chat.
+- The list of printers, network drives, DNS, VPN and proxy settings shows an account which entries it can change.
+- An administrator can change the email address of another person's OpenID Connect or SCIM account. With mail set up it counts once the link in the mail was opened.
+- Every refused single sign-on is in the audit log, with the account and the reason.
+- `reset-password` says so when an account signs in with a directory or single sign-on and a password would not help.
+- When the database doesn't answer, the API says so (503) and the desktop apps stay signed in. Before, they signed out (#1422).
+- A database query on PostgreSQL that gets no connection within 30 seconds fails, and the log names what waited (#1422).
+
+### Fixed
+- **RDP and VNC targets** show their screen in the browser and take mouse, keyboard and clipboard. After a wrong password the viewer asks again. Tried with Windows Server 2022, xrdp and TigerVNC (#1414).
+- **PostgreSQL:** the server no longer stops answering when many devices report at the same moment (#1413).
+- Approving a computer covers its key too. A RustDesk client is online right after the approval.
+- A computer on which NeoDesk or RustDesk was installed anew shows **New key** on its page, so that you can let it back in there.
+- A computer that changes from UDP to TCP can be reached right away.
+- The temporary device of a quick support session is removed after the session.
+- Chat uses the same members and rights everywhere, also for files.
+- Tags from an address book follow the rights of the account, and a removed device comes back with the tags it had.
+- Updates from the console finish on servers where the first start of the new version is slow, and go on when the browser is closed (#1415).
+- **Docker with PostgreSQL:** `neodesk-docker.sh reset-password` sets the password in the database the server uses. Before, it could put it into an unused SQLite file, and signing in with it failed (#1430).
+- **VM image:** the menu on the VM's own screen (network, time zone, new password) shows again. Before, Enter opened it without anything to see (#1427).
+- Off-site backups work with `pool_max_conns` in the database address (#1422).
+- Compliance: a device that only reported its software no longer shows a perfect score. The page says that there was no scan yet. Devices that have such a score already get the right one with the next daily scan (#1418).
+- When a session with a MeshCentral agent can't be recorded, the viewer, the log and the audit entry say so. The session goes on (#1418).
+- The switches for automatic isolation and the sign-in ban show the stored state again when saving fails, and a device's shell user can only be saved once the stored one has loaded (#1418).
+- Clusters and relay nodes: the memory no longer grows with every session handed over and every failed connection (#1418).
+- When the mail about viewing NeoDesk as a user can't go out, the log says why (#1418).
+- Importing a Companion release refuses an archive with a `custom.txt` at its top too (#1418).
+- The REST bridge says when it needs `http.webhook_host` for senders on other machines (#1406).
+
+### Security
+- This release closes holes in how computers join, in the sign-in with single sign-on, in the chat and in the limits of accounts that see only some devices. Some of them need no account.
+
+---
+
 ## [4.3.3] — 2026-12-25
 
 ### Added
@@ -58,7 +102,7 @@
 - A known device without a stored key needs its device token or an approval for its first one (#1394).
 - Recording uploads need the device's token before anything is read, and only as many run at once as the server has room for (#1396).
 - MeshCentral agents open a session only to the server's own certificate. Behind a reverse proxy set MESH_WEB_CERT_FILE; the log says when no certificate is known (#1403).
-- RDP and VNC sessions work with any letter in a name or password. Accounts limited to some devices open only the remote targets they may see, also through the API (#1405).
+- RDP and VNC targets take any letter in a name or password. The picture came with 4.3.4. Accounts limited to some devices open only the remote targets they may see, also through the API (#1405).
 - A pairing or invite code admits exactly as many devices as it was made for, also when several ask at the same time (#1407).
 - Accounts limited to some devices can't take a device out of a folder, tag group or field group that is closed to them. An address book's tags go only to devices the account may see (#1407).
 - An organization's policies change only through the policy route; its general settings refuse them (#1407).
