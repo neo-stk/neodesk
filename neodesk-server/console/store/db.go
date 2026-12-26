@@ -259,6 +259,29 @@ func (d *DB) InSnapshot(ctx context.Context, fn func(tx *Tx) error) error {
 	return fn(&Tx{tx: sqlTx, dialect: d.dialect})
 }
 
+// NoTimeLimits lifts the time limits a role or a database on PostgreSQL may
+// set (statement_timeout and the two for transactions) for the rest of the
+// transaction, which reads whole tables. A table another connection keeps
+// locked fails after two minutes. On SQLite it does nothing.
+func (t *Tx) NoTimeLimits(ctx context.Context) error {
+	if t.dialect != Postgres {
+		return nil
+	}
+	// PostgreSQL before 17 has no transaction_timeout: only what exists is set
+	rows, err := t.Query(ctx, `SELECT set_config(name, CASE name WHEN 'lock_timeout' THEN '2min' ELSE '0' END, true) FROM pg_settings
+		WHERE name IN ('statement_timeout', 'transaction_timeout', 'idle_in_transaction_session_timeout', 'lock_timeout')`)
+	if err != nil {
+		return fmt.Errorf("lift the time limits: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("lift the time limits: %w", err)
+	}
+	return nil
+}
+
 // CopySQLiteTo writes a consistent copy of the SQLite database to a new
 // file with VACUUM INTO, on a connection of its own that reads beside the
 // others. On the one write connection the copy held up every write of the
