@@ -2262,15 +2262,26 @@ do_backup() {
     ok "Backup: $file"
 }
 
+# container_names_postgres: DATABASE_URL in the running container is a
+# PostgreSQL address, from .env or from a compose file changed by hand
+container_names_postgres() {
+    docker container inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" 2>/dev/null \
+        | grep -E '^DATABASE_URL=postgres(ql)?://' >/dev/null
+}
+
 do_reset_password() {
     require_install
     container_running || die "NeoDesk is not running." "Start it: cd $NEODESK_DIR && docker compose up -d"
-    local password args=()
+    local password args=() exec_env=()
     password=$(new_secret 12)
     [ "$RESET_TWO_FACTOR" != true ] || args+=(--reset-two-factor)
+    # A compose file from before 4.3.4 names SQLite beside a PostgreSQL
+    # address. The image's start script corrects that for the server, a
+    # command run in the container has to be told.
+    if container_names_postgres; then exec_env=(-e DB_TYPE=); fi
     # reset-password also removes the first password in the volume, which
     # signs nobody in any more
-    if ! printf '%s\n' "$password" | docker exec -i -u neodesk "$CONTAINER" \
+    if ! printf '%s\n' "$password" | docker exec -i -u neodesk "${exec_env[@]}" "$CONTAINER" \
         /usr/local/bin/neodesk-server reset-password "${args[@]}" "$RESET_USER" >/dev/null; then
         [ "$RESET_TWO_FACTOR" != true ] || die "The password of $RESET_USER was not changed (does the account exist?)." \
             "An image older than --reset-two-factor refuses the option: update first, $(manager_cmd) update"

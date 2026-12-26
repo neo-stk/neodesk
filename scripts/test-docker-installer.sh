@@ -112,6 +112,7 @@ docker() {
                 *working_dir*) cat "$TEST_DIR/dir" 2>/dev/null || printf '%s\n' "$NEODESK_DIR" ;;
                 *config-hash*) printf 'oldhash\n' ;;
                 *Config.Image*) printf 'ghcr.io/neo-stk/neodesk:latest\n' ;;
+                *Config.Env*) cat "$TEST_DIR/container-env" 2>/dev/null || true ;;
                 *Image*) cat "$TEST_DIR/current-image" ;;
             esac
             return 0 ;;
@@ -1678,6 +1679,28 @@ test_reset_password_two_factor() (
     rm -rf "$TEST_DIR"
 )
 
+# On PostgreSQL reset-password tells the server's command to go by
+# DATABASE_URL: older compose files name SQLite beside it, and the command
+# then made an admin in a file nobody uses. An install on SQLite is left as
+# it is, and the compose files name no type of their own any more.
+test_reset_password_finds_postgres() (
+    load
+    mgr 'COMMAND=install; do_install' > /dev/null 2>&1 || fail "the install failed"
+    printf 'DB_TYPE=sqlite\nDATABASE_URL=postgres://neodesk:x@postgres:5432/neodesk\n' > "$TEST_DIR/container-env"
+    : > "$CALLS"
+    mgr 'parse_args reset-password; do_reset_password' > /dev/null 2>&1 || fail "reset-password on PostgreSQL failed"
+    grep -qE '^exec .*-e DB_TYPE= .*reset-password admin$' "$CALLS" || fail "reset-password on PostgreSQL keeps DB_TYPE=sqlite: $(cat "$CALLS")"
+    printf 'DB_TYPE=sqlite\nDATABASE_URL=\n' > "$TEST_DIR/container-env"
+    : > "$CALLS"
+    mgr 'parse_args reset-password; do_reset_password' > /dev/null 2>&1 || fail "reset-password on SQLite failed"
+    if grep -q 'DB_TYPE' "$CALLS"; then fail "reset-password on SQLite changes the database type: $(cat "$CALLS")"; fi
+    local file
+    for file in docker-compose.quick.single.yml docker-compose.single.yml; do
+        grep -qxF '      - DB_TYPE=${DB_TYPE:-}' "$SCRIPT_ROOT/install/$file" || fail "$file names a database type beside DATABASE_URL"
+    done
+    rm -rf "$TEST_DIR"
+)
+
 # W113: --build brings the shared UI kit (web-ui/kit) to the commit the
 # checkout pins before docker build: in a clone without
 # --recurse-submodules, and after a git pull that moved the pin. A folder
@@ -1752,6 +1775,7 @@ test_firewall_with_traefik_and_old_rules
 test_firewall_left_alone
 test_import_keys
 test_reset_password_two_factor
+test_reset_password_finds_postgres
 test_traefik_with_letsencrypt
 test_traefik_errors_say_what_to_do
 test_install_sh_passes_the_domain
