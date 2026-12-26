@@ -21,9 +21,10 @@ var realLangDir = func() string {
 }()
 
 // vectors reads a file of test vectors recorded from the Node console
-// with i18n-dump.js, which is kept with the notes of the port. The
-// package's own JSON reader is used so
-// lone surrogates in the vectors survive.
+// with i18n-dump.js, which is kept with the notes of the port. Where a fix
+// in BUGS.md changed an answer, the file holds the console's answer. The
+// package's own JSON reader is used so lone surrogates in the vectors
+// survive.
 func vectors(t testing.TB, name string) any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", name))

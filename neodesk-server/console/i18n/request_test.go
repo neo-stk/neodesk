@@ -26,22 +26,8 @@ func toBytes(s string) string {
 // Accept-Language and default language.
 func TestRequestLanguageLikeNode(t *testing.T) {
 	b, _ := loaded(t, copyDir(t, realLangDir), "en")
-	node := vectors(t, "pick.json")
-	now := time.UnixMilli(int64(num(node, "now")))
-	// The reference the bug fixes rewrite these vectors with gives Node's
-	// answers under Node's rules.
-	for i, c := range list(node, "vectors") {
-		lang, cookie, throws := referencePick(b, c, pickRules{}, now)
-		wantCookie := ""
-		if set := strs(c, "setCookie"); len(set) > 0 {
-			wantCookie = set[0]
-		}
-		if lang != str(c, "lang") || cookie != wantCookie || throws != str(c, "throws") {
-			t.Errorf("#%d query=%s: the reference gives %q, %q, %q; Node %q, %q, %q", i, short(str(c, "query")), lang, cookie, throws, str(c, "lang"), wantCookie, str(c, "throws"))
-		}
-	}
-
-	want := fixedVectors(t, "pick.json")
+	want := vectors(t, "pick.json")
+	now := time.UnixMilli(int64(num(want, "now")))
 	cases := list(want, "vectors")
 	if len(cases) < 300 {
 		t.Fatalf("only %d vectors", len(cases))

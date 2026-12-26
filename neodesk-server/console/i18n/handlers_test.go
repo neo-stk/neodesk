@@ -176,7 +176,7 @@ var nodeTempDir = regexp.MustCompile(`/tmp/i18n-[a-z]+-[A-Za-z0-9]+`)
 func TestRoutesLikeNode(t *testing.T) {
 	for _, name := range []string{"routes-edge.json", "routes-upload.json"} {
 		t.Run(name, func(t *testing.T) {
-			want := fixedVectors(t, name)
+			want := vectors(t, name)
 			now := time.UnixMilli(int64(num(want, "now")))
 			fixture := filepath.Join("testdata", str(want, "label"))
 			cases := list(want, "vectors")
@@ -286,7 +286,7 @@ func segments(c any) []byte {
 // The upload route against multer and busboy: about 140 forms, good and
 // broken, with the answer, the files written and the audit entry.
 func TestUploadLikeNode(t *testing.T) {
-	cases := list(fixedVectors(t, "upload.json"))
+	cases := list(vectors(t, "upload.json"))
 	if len(cases) < 130 {
 		t.Fatalf("only %d vectors", len(cases))
 	}
@@ -512,7 +512,7 @@ func mustParse(t testing.TB, text string) any {
 // The translations page's routes against Node, on the odd fixture files
 // and with files added and removed.
 func TestPanelRoutesLikeNode(t *testing.T) {
-	cases := list(fixedVectors(t, "panel-edge.json"))
+	cases := list(vectors(t, "panel-edge.json"))
 	if len(cases) < 40 {
 		t.Fatalf("only %d vectors", len(cases))
 	}

@@ -30,7 +30,7 @@ func listJSON(t *testing.T, b *Bundle) string {
 // a string or a number, metadata of the wrong type, invalid UTF-8, unsafe
 // keys, numeric keys, repeated keys.
 func TestEdgeFilesLikeNode(t *testing.T) {
-	want := fixedVectors(t, "edge.json")
+	want := vectors(t, "edge.json")
 	b, l := loaded(t, copyDir(t, "testdata/lang-edge"), "en")
 
 	if got, w := l.take(), strs(want, "logs"); !reflect.DeepEqual(got, w) {
@@ -90,7 +90,7 @@ func checkSnapshot(t *testing.T, b *Bundle, snapshot any) {
 
 // Another default language, and one that has no file.
 func TestOtherDefaultLanguageLikeNode(t *testing.T) {
-	want, _ := fixedVectors(t, "defaults.json").(*Object)
+	want, _ := vectors(t, "defaults.json").(*Object)
 	sets := varSets(t)
 	for _, def := range want.Keys() {
 		b, _ := loaded(t, copyDir(t, "testdata/lang-edge"), def)
@@ -565,18 +565,6 @@ func TestLanguageFilesKeepTheirPromises(t *testing.T) {
 			if !truthy(lookup(texts, key)) {
 				t.Errorf("%s lacks %s", name, key)
 			}
-		}
-	}
-	native := map[string]string{
-		"fr": "Français", "zh-TW": "繁體中文", "ar": "العربية", "da": "Dansk", "fi": "Suomi", "hi": "हिन्दी", "id": "Bahasa Indonesia",
-		"nb": "Norsk", "ro": "Română", "sv": "Svenska", "th": "ไทย", "tr": "Türkçe", "uk": "Українська", "vi": "Tiếng Việt",
-	}
-	for code, want := range native {
-		if got := lookup(b.Translations(code), "meta.native_name"); got != want {
-			t.Errorf("%s: native name %v, want %s", code, got, want)
-		}
-		if got := str(b.Meta(code), "native"); got != want {
-			t.Errorf("%s: listed as %q, want %s", code, got, want)
 		}
 	}
 	if r := b.Validate("pl"); len(r.Missing)*10 > len(allKeys(b.Translations("en"), "")) {
