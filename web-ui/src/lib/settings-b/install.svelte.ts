@@ -142,18 +142,27 @@ export class InstallRun {
 		const started = this.#deps.now();
 		let sawRunning = false;
 		while (this.#deps.now() - started < RECOVERY_MAX_MS && !this.#stopped) {
+			let st: InstallStatus | null = null;
 			try {
-				const st = await this.#deps.status();
-				if (st.in_progress) {
-					if (!sawRunning)
-						this.logLine(say('updates.install_still_running', 'Update is still running on the server…'));
-					sawRunning = true;
-					this.setPhase(
-						'console',
-						'active',
-						say('updates.install_still_running', 'Update is still running on the server…')
-					);
-				} else if (sawRunning || shaMatches(st.local_sha, sha)) {
+				st = await this.#deps.status();
+			} catch {
+				// The console may be restarting in the middle: keep waiting
+				this.setPhase('restart', 'active', say('updates.restarting', 'Waiting for console to restart…'));
+			}
+			if (st?.in_progress) {
+				if (!sawRunning)
+					this.logLine(say('updates.install_still_running', 'Update is still running on the server…'));
+				sawRunning = true;
+				this.setPhase(
+					'console',
+					'active',
+					say('updates.install_still_running', 'Update is still running on the server…')
+				);
+			} else if (st) {
+				const last = st.last_result;
+				const failure = shaMatches(String(last?.sha ?? ''), sha) ? last?.failed[0] : undefined;
+				if (failure) throw new Error(failure.error);
+				if (st.pending || shaMatches(st.local_sha, sha)) {
 					this.logLine(
 						say(
 							'updates.install_recovered',
@@ -162,9 +171,8 @@ export class InstallRun {
 					);
 					return recoveredResult(st, sha);
 				}
-			} catch {
-				// The console may be restarting in the middle: keep waiting
-				this.setPhase('restart', 'active', say('updates.restarting', 'Waiting for console to restart…'));
+				// It ran, has ended, and the old version is still in place
+				if (sawRunning) throw new Error(say('updates.install_failed', 'Update installation failed'));
 			}
 			await this.#deps.sleep(RECOVERY_STEP_MS);
 		}

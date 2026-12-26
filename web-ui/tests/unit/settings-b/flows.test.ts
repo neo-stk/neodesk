@@ -191,6 +191,45 @@ describe('update install', () => {
 		expect(run.outcome?.applied).toHaveLength(4);
 	});
 
+	test.each([
+		[
+			'with the reason',
+			{ sha: 'eb84feff61c2', failed: [{ file: 'server', error: 'disk full' }] },
+			'disk full'
+		],
+		['without a result', null, 'Update installation failed']
+	])('a cut-off install that failed on the server ends in error, %s', async (_name, last, message) => {
+		const idle = {
+			local_sha: '1111111',
+			last_result: last && { services_failed: [], services_restarted: [], ...last }
+		};
+		const status = vi
+			.fn<InstallDeps['status']>()
+			.mockResolvedValueOnce({ in_progress: true, local_sha: '1111111', last_result: null })
+			.mockResolvedValue({ in_progress: false, ...idle } as InstallStatus);
+		const run = new InstallRun(deps({ install: vi.fn().mockRejectedValue({ status: 504 }), status }));
+		await run.run('eb84feff61c2', true);
+		expect(run.state).toBe('error');
+		expect(run.outcome?.errorMessage).toBe(message);
+	});
+
+	test('a cut-off install that waits for its first start is followed through the restart', async () => {
+		const status = vi
+			.fn<InstallDeps['status']>()
+			.mockResolvedValueOnce({ in_progress: true, local_sha: '1111111', last_result: null })
+			.mockResolvedValue({ in_progress: false, local_sha: '1111111', last_result: null, pending: {} });
+		const run = new InstallRun(
+			deps({
+				install: vi.fn().mockRejectedValue({ status: 504 }),
+				status,
+				consoleVersion: vi.fn().mockResolvedValueOnce('v1').mockResolvedValue('v2')
+			})
+		);
+		await run.run('eb84feff61c2', true);
+		expect(run.state).toBe('success_reload');
+		expect(run.phases.server).toBe('done');
+	});
+
 	test('an install that fails marks the running step and ends in error', async () => {
 		const d = deps({
 			install: vi.fn(async () => {
