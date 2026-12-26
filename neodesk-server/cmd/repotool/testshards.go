@@ -63,9 +63,10 @@ const (
 // everything the times do not name, so a new test always runs once.
 //
 // run starts one go test -json per package or part in --dir (default
-// neodesk-server), the longest first and one per CPU at a time,
-// prints the results of the packages and the output of failed tests, and
-// writes the times of this run to --times-out. Every two minutes it names
+// neodesk-server), the longest first and one per CPU at a time, the
+// parts of one package one after the other. It prints the results of the
+// packages and the output of failed tests, and writes the times of this
+// run to --times-out. Every two minutes it names
 // the parts that take longer than that and the tests they are in. With
 // --time-limit, go test's own timeout ends a hung test when the shard has
 // run that long (each part gets the time that is left, builds not
@@ -303,7 +304,7 @@ func splitPackage(pkg string, pt *pkgTime, splitOver float64) []shardPart {
 // its package (two test binaries of one package side by side could share
 // a port or a file). When every shard has a part of it, the part goes
 // where the package has the least time: the parts of a package in one
-// shard run in a row, as one test binary.
+// shard run one after the other.
 func planShards(times map[string]*pkgTime, pkgs []string, shards int, splitOver float64) [][]shardPart {
 	var parts []shardPart
 	for _, pkg := range pkgs {
@@ -612,6 +613,25 @@ func shardRuns(parts []shardPart, goFlags []string) [][]string {
 	return runs
 }
 
+// packageQueues are the places of a shard's parts, one queue per package:
+// the parts in a queue run one after the other, so two test binaries of a
+// package never share a port or a file. A queue stands where its longest
+// part does.
+func packageQueues(parts []shardPart) [][]int {
+	var queues [][]int
+	index := map[string]int{}
+	for i, p := range parts {
+		q, seen := index[p.pkg]
+		if !seen {
+			q = len(queues)
+			index[p.pkg] = q
+			queues = append(queues, nil)
+		}
+		queues[q] = append(queues[q], i)
+	}
+	return queues
+}
+
 // inPool calls do(i) for i from 0 to n-1 in that order, at most slots of
 // them at a time.
 func inPool(n, slots int, do func(i int)) {
@@ -645,7 +665,8 @@ func timeoutFlag(limit, elapsed time.Duration) string {
 }
 
 // runShard runs the go test calls of a shard, longest first and one test
-// binary per CPU at a time, as go test runs the packages of one call.
+// binary per CPU at a time, as go test runs the packages of one call, but
+// never two of the same package.
 func runShard(dir string, f *shardFlags, parts []shardPart, stdout, stderr io.Writer) int {
 	runs := shardRuns(parts, f.goFlags)
 	module, err := goOutput(dir, "list", "-m")
@@ -663,7 +684,7 @@ func runShard(dir string, f *shardFlags, parts []shardPart, stdout, stderr io.Wr
 	failed := make([]bool, len(runs))
 	go func() {
 		defer close(done)
-		inPool(len(runs), runtime.NumCPU(), func(i int) {
+		run := func(i int) {
 			args := runs[i]
 			if f.timeLimit > 0 {
 				last := len(args) - 1
@@ -691,6 +712,12 @@ func runShard(dir string, f *shardFlags, parts []shardPart, stdout, stderr io.Wr
 				failed[i] = true
 			}
 			out.end(i)
+		}
+		queues := packageQueues(parts)
+		inPool(len(queues), runtime.NumCPU(), func(q int) {
+			for _, i := range queues[q] {
+				run(i)
+			}
 		})
 	}()
 	tick := time.NewTicker(reportEvery)
