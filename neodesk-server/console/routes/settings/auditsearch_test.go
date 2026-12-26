@@ -313,6 +313,28 @@ func TestAuditExportIsInTheLog(t *testing.T) {
 	})
 }
 
+// TestAuditExportThatBreaksOffFails: when an entry can't be read on the way
+// the download fails instead of ending like a whole file, and the log says
+// that the export broke off.
+func TestAuditExportThatBreaksOffFails(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := auditSearchSite(t, db)
+	// The name of account 5 can't be read; one entry of October is newer than its last
+	exec(t, db, `ALTER TABLE users RENAME COLUMN last_name TO last_name_was`)
+	exec(t, db, `ALTER TABLE users ADD COLUMN last_name TEXT GENERATED ALWAYS AS (CASE WHEN id = 5 THEN json('{') END) VIRTUAL`)
+	if res, err := s.As("admin").Try(http.MethodGet, "/api/settings/audit/export?to=2026-10-31", ""); err == nil {
+		t.Errorf("the download ended well: %d, %d bytes", res.Status, len(res.Body))
+	}
+	// The client may try a dropped request again, so there can be two entries
+	var details string
+	if err := db.QueryRow(t.Context(), `SELECT details FROM audit_log WHERE action = 'audit_log_exported' LIMIT 1`).Scan(&details); err != nil {
+		t.Fatalf("no entry of the broken export: %v", err)
+	}
+	if want := "Exported 1 audit log entries (to 2026-10-31T23:59:59.999Z), then the export broke off"; details != want {
+		t.Errorf("entry %q, want %q", details, want)
+	}
+}
+
 // otherDayZone makes a zone whose date differs from UTC's right now the
 // server's time zone, and returns it: Kiritimati (UTC+14) from 10:00 UTC
 // on, Pago Pago (UTC-11) before.

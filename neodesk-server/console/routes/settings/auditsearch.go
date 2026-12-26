@@ -320,7 +320,9 @@ var auditCSVHeader = []string{"id", "time", "username", "name", "action", "detai
 // so that spreadsheets read it as UTF-8. Times are in UTC (RFC 3339), and
 // a text a spreadsheet would read as a formula starts with a single quote.
 // The export itself is an entry of the log (audit_log_exported), written
-// after the file, with how many entries went out and the filters.
+// after the file, with how many entries went out and the filters. When
+// reading fails on the way the connection is dropped, so the download fails
+// too, and the entry says that the export broke off.
 func (g *general) auditExport(w http.ResponseWriter, r *http.Request) {
 	f, ok := readAuditFilterOr400(w, r)
 	if !ok {
@@ -357,12 +359,13 @@ func (g *general) auditExport(w http.ResponseWriter, r *http.Request) {
 	c := exportfile.NewWriter(out)
 	_ = c.Write(auditCSVHeader)
 	exported := 0
+	var broke error
 	for rows.Next() {
 		var id int64
 		var at store.Time
 		var username, fullName, action, details, ip string
 		if err := rows.Scan(&id, &at, &username, &fullName, &action, &details, &ip); err != nil {
-			g.log.Error("Export audit logs error:", err)
+			broke = err
 			break
 		}
 		if view.Limited() {
@@ -376,8 +379,19 @@ func (g *general) auditExport(w http.ResponseWriter, r *http.Request) {
 			exportfile.Text(action), exportfile.Text(details), exportfile.Text(ip)})
 		exported++
 	}
-	if err := rows.Err(); err != nil {
-		g.log.Error("Export audit logs error:", err)
+	if broke == nil {
+		broke = rows.Err()
+	}
+	if broke != nil {
+		g.log.Error("Export audit logs error:", broke)
+		_ = rows.Close()
+		// Also for a client that is gone: it has the entries sent so far
+		r = r.WithContext(context.WithoutCancel(r.Context()))
+		if err := g.d.LogAction(r, "audit_log_exported", f.exportDetails(exported)+", then the export broke off"); err != nil {
+			g.log.Error("Export audit logs error:", err)
+		}
+		// Status 200 is out: only a dropped connection makes the download fail
+		panic(http.ErrAbortHandler)
 	}
 	_ = c.Flush()
 	_ = out.Flush()
