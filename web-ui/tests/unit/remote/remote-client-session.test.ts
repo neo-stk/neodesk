@@ -11,6 +11,7 @@ import { RDSession } from '../../../src/lib/remote/client/client.ts';
 import { RDClipboard } from '../../../src/lib/remote/client/clipboard.ts';
 import { RDCompress } from '../../../src/lib/remote/client/compress.ts';
 import { RDFileConnection } from '../../../src/lib/remote/client/file-connection.ts';
+import { RDConnection } from '../../../src/lib/remote/client/connection.ts';
 import { RDConnectionParams } from '../../../src/lib/remote/client/connection-params.ts';
 import { LoginResponse } from '../../../src/lib/remote/client/generated/protos.ts';
 import { hybridKey } from '../../../src/lib/remote/client/hybrid.ts';
@@ -915,6 +916,24 @@ describe('the file transfer session asks for a second factor', () => {
 		await Promise.resolve();
 		expect(t.seen).toEqual(['2fa_required']);
 		expect(t.outcome()).toBe('pending');
+	});
+
+	test('a relay that closes while the operator types the code ends the login', async () => {
+		const proto: Proto = (await client()).proto;
+		const f = new g.RDFileConnection({ deviceId: '900100012', proto });
+		vi.spyOn(RDConnection.prototype, 'connectRendezvous').mockResolvedValue({} as WebSocket);
+		vi.spyOn(RDConnection.prototype, 'connectRelay').mockResolvedValue({} as WebSocket);
+		vi.spyOn(RDConnection.prototype, 'sendRendezvous').mockImplementation(() => {});
+		vi.spyOn(RDConnection.prototype, 'sendRelay').mockImplementation(() => {});
+		vi.spyOn(f, '_waitForRendezvousResponse').mockResolvedValue({ uuid: 'u', relayServer: 'r' });
+		const outcome = f.connect('pw').then(
+			() => 'signed in',
+			(e: Error) => e.message
+		);
+		await vi.waitFor(() => expect(f._loginReject).not.toBeNull());
+		f._handleLoginResponse(LoginResponse.fromObject({ error: '2FA Required' }));
+		f.conn._emit('relay:close', 1006, '', {} as never);
+		expect(await outcome).toBe('The connection to 900100012 dropped.');
 	});
 
 	test('the login waits while the operator types the code, then for the answer to it', async () => {
