@@ -483,6 +483,26 @@ func TestDelete(t *testing.T) {
 	}
 }
 
+// A file the console may not look at is not deleted, and the language
+// stays.
+func TestDeleteSaysWhenTheFolderCannotBeRead(t *testing.T) {
+	dir := copyDir(t, "testdata/lang-upload")
+	b, _ := loaded(t, dir, "en")
+	if err := os.Chmod(dir, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if _, err := os.Stat(filepath.Join(dir, "de.json")); err == nil {
+		t.Skip("the folder's rights don't hold for this account")
+	}
+	if r := b.Delete("de"); r.Success || r.NotFound || r.Error == "" {
+		t.Errorf("Delete(de) = %+v", r)
+	}
+	if !b.Has("de") {
+		t.Error("de is gone from the list although its file stays")
+	}
+}
+
 // A native name or name that is not text is passed over for sorting: the
 // next of native name, name and code that is text counts, and the list and
 // GET /api/i18n/languages answer (BUGS.md L16).
