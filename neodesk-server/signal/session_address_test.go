@@ -77,12 +77,7 @@ func TestAForcedRelayIsRecordedOnItsAttempt(t *testing.T) {
 		ID: "FRCTGT01", IP: targetAddr.String(), UDPAddr: targetAddr,
 		ConnType: peer.ConnUDP, LastReg: time.Now(), StatusTier: peer.StatusOnline,
 	})
-	initiator, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { initiator.Close() })
-	initiatorAddr := initiator.LocalAddr().(*net.UDPAddr)
+	initiator, initiatorAddr := openLANInitiator(t)
 	putOnlinePeer(srv, "FRCINI01", "127.0.0.1", initiatorAddr.Port, peer.ConnUDP)
 
 	srv.handlePunchHoleRequest(&pb.PunchHoleRequest{Id: "FRCTGT01", ForceRelay: true}, initiatorAddr)

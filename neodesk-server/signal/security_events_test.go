@@ -12,8 +12,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/security"
 )
 
-// securityEvents collects the security events of a server's bus.
-func securityEvents(t *testing.T, srv *Server) func() []map[string]string {
+// collectEvents collects the events of a type on a server's bus.
+func collectEvents(t *testing.T, srv *Server, eventType events.EventType) func() []map[string]string {
 	t.Helper()
 	sub := srv.EventBus().SubscribeBuffered("", 64)
 	t.Cleanup(func() { srv.EventBus().Unsubscribe(sub) })
@@ -23,7 +23,7 @@ func securityEvents(t *testing.T, srv *Server) func() []map[string]string {
 		for {
 			select {
 			case ev := <-sub.Ch:
-				if ev.Type == events.EventSecurity {
+				if ev.Type == eventType {
 					out = append(out, ev.Data)
 				}
 			case <-deadline:
@@ -44,7 +44,7 @@ func TestRefusedRegistrationsReachTheBus(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.SetBlocklist(bl)
-	got := securityEvents(t, srv)
+	got := collectEvents(t, srv, events.EventSecurity)
 
 	srv.handleRegisterPeer(&pb.RegisterPeer{Id: "SECBLK01"}, udpAddr("192.0.2.66", 40000))
 

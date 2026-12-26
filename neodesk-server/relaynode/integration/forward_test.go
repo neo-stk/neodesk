@@ -49,7 +49,7 @@ func claimOn(prefix string) func(net.Addr) string {
 func (s *server) online(id string) bool {
 	s.t.Helper()
 	asker := newDevice("ASK")
-	s.registerTarget(asker)
+	s.registerTargetAt(asker, s.signalAddr)
 	c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", s.cfg.NATTestPort()), 3*time.Second)
 	if err != nil {
 		s.t.Fatal(err)
@@ -72,16 +72,7 @@ func (s *server) refusedRelay(ini device, iniSig string, tgt device) (reason, id
 	s.t.Helper()
 	sig := s.dialInitiatorAt(ini, iniSig)
 	id = fmt.Sprintf("refuse-%d", time.Now().UnixNano())
-	if err := codec.WriteRawProto(sig, &pb.RendezvousMessage{Union: &pb.RendezvousMessage_RequestRelay{RequestRelay: &pb.RequestRelay{
-		Id: tgt.id, Uuid: id, LicenceKey: s.kp.PublicKeyBase64(),
-	}}}); err != nil {
-		s.t.Fatal(err)
-	}
-	m, err := codec.ReadRawProto(sig, 5*time.Second)
-	if err != nil {
-		s.t.Fatalf("RelayResponse: %v", err)
-	}
-	return m.GetRelayResponse().GetRefuseReason(), id
+	return s.askRelay(sig, tgt, id).GetRefuseReason(), id
 }
 
 // checkSignedBy checks that signed is the IdPk of d signed with central's

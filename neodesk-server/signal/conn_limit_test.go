@@ -15,7 +15,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-func startLimitTestServer(t *testing.T, signalPort int, configure func(*Server)) *Server {
+// startTestSignalServer starts a signal server of its own on signalPort,
+// changed by configure before the start, until the test ends.
+func startTestSignalServer(t *testing.T, signalPort int, configure func(*Server)) *Server {
 	t.Helper()
 	cfg := config.DefaultConfig()
 	cfg.SignalPort = signalPort
@@ -65,7 +67,7 @@ func wsClosedWithin(t *testing.T, ws *websocket.Conn, limit time.Duration) bool 
 func TestWSSignalClosesSilentConnection(t *testing.T) {
 	old := atomic.SwapInt64(&wsSignalFirstReadNs, int64(300*time.Millisecond))
 	t.Cleanup(func() { atomic.StoreInt64(&wsSignalFirstReadNs, old) })
-	srv := startLimitTestServer(t, 29220, nil)
+	srv := startTestSignalServer(t, 29220, nil)
 
 	ws, _, err := websocket.Dial(t.Context(), fmt.Sprintf("ws://127.0.0.1:%d/", srv.cfg.WSSignalPort()), nil)
 	if err != nil {
@@ -79,7 +81,7 @@ func TestWSSignalClosesSilentConnection(t *testing.T) {
 }
 
 func TestWSSignalLimitsOpenConnectionsPerAddress(t *testing.T) {
-	srv := startLimitTestServer(t, 29230, func(s *Server) { s.wsConns = newConnLimiter(2, 100) })
+	srv := startTestSignalServer(t, 29230, func(s *Server) { s.wsConns = newConnLimiter(2, 100) })
 	url := fmt.Sprintf("ws://127.0.0.1:%d/", srv.cfg.WSSignalPort())
 
 	for i := 0; i < 2; i++ {
@@ -98,7 +100,7 @@ func TestWSSignalLimitsOpenConnectionsPerAddress(t *testing.T) {
 func TestNATPortLimitsAndClosesSilentConnections(t *testing.T) {
 	old := atomic.SwapInt64(&natReadNs, int64(300*time.Millisecond))
 	t.Cleanup(func() { atomic.StoreInt64(&natReadNs, old) })
-	srv := startLimitTestServer(t, 29240, func(s *Server) { s.natConns = newConnLimiter(1, 100) })
+	srv := startTestSignalServer(t, 29240, func(s *Server) { s.natConns = newConnLimiter(1, 100) })
 	addr := fmt.Sprintf("127.0.0.1:%d", srv.cfg.NATTestPort())
 
 	first, err := net.Dial("tcp", addr)

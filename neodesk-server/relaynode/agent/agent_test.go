@@ -84,10 +84,14 @@ func (e *env) join(token string) string {
 	return wire.Join{Server: e.hub.Addr().String(), Pin: e.pin, Token: token}.Encode()
 }
 
-func (e *env) agent(dir, join string) *Agent {
+func (e *env) agent(dir, join string, mods ...func(*Config)) *Agent {
 	e.t.Helper()
-	a, err := New(Config{Join: join, DataDir: dir, PublicAddr: "203.0.113.5:21117", Version: "test", Logf: e.logs.Logf,
-		BackoffMin: 20 * time.Millisecond, BackoffMax: 100 * time.Millisecond})
+	cfg := Config{Join: join, DataDir: dir, PublicAddr: "203.0.113.5:21117", Version: "test", Logf: e.logs.Logf,
+		BackoffMin: 20 * time.Millisecond, BackoffMax: 100 * time.Millisecond}
+	for _, mod := range mods {
+		mod(&cfg)
+	}
+	a, err := New(cfg)
 	if err != nil {
 		e.t.Fatal(err)
 	}

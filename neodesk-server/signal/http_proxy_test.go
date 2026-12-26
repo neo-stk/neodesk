@@ -1,20 +1,13 @@
 package signal
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
 	"io"
-	"net"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/codec"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
-	"golang.org/x/crypto/nacl/box"
-	"golang.org/x/crypto/nacl/secretbox"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -207,125 +200,15 @@ func TestHandleEmptyOrUnknownUnion(t *testing.T) {
 func TestSecureTCPHttpProxyRoundTrip(t *testing.T) {
 	// End-to-end: KeyExchange → encrypted HttpProxyRequest → HttpProxyResponse error.
 	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
-	kp, err := crypto.GenerateKeyPair()
-	if err != nil {
-		t.Fatalf("GenerateKeyPair: %v", err)
-	}
-	srv.kp = kp
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	defer ln.Close()
-
-	errCh := make(chan error, 1)
-	go func() {
-		conn, err := ln.Accept()
-		if err != nil {
-			errCh <- err
-			return
-		}
-		srv.handleTCPConn(conn)
-		errCh <- nil
-	}()
-
-	client, err := net.DialTimeout("tcp", ln.Addr().String(), 3*time.Second)
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	defer client.Close()
-
-	// Read server KeyExchange
-	keIn, err := codec.ReadRawProto(client, 5*time.Second)
-	if err != nil {
-		t.Fatalf("read KeyExchange: %v", err)
-	}
-	if keIn.GetKeyExchange() == nil || len(keIn.GetKeyExchange().GetKeys()) < 1 {
-		t.Fatalf("expected server KeyExchange, got %T", keIn.Union)
-	}
-	signed := keIn.GetKeyExchange().GetKeys()[0]
-	if len(signed) != 96 {
-		t.Fatalf("signed pubkey len=%d, want 96", len(signed))
-	}
-	sig, serverCurvePubBytes := signed[:64], signed[64:]
-	if !ed25519.Verify(srv.kp.PublicKey, serverCurvePubBytes, sig) {
-		t.Fatal("server KeyExchange signature invalid")
-	}
-	var serverCurvePub [32]byte
-	copy(serverCurvePub[:], serverCurvePubBytes)
-
-	clientPub, clientPriv, err := box.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatalf("GenerateKey: %v", err)
-	}
-	var symKey [32]byte
-	for i := range symKey {
-		symKey[i] = byte(i + 1)
-	}
-	var zeroNonce [24]byte
-	sealed := box.Seal(nil, symKey[:], &zeroNonce, &serverCurvePub, clientPriv)
-
-	keOut := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_KeyExchange{
-			KeyExchange: &pb.KeyExchange{
-				Keys: [][]byte{clientPub[:], sealed},
-			},
-		},
-	}
-	if err := codec.WriteRawProto(client, keOut); err != nil {
-		t.Fatalf("write client KeyExchange: %v", err)
-	}
-
-	// Send encrypted HttpProxyRequest (nonce=1)
-	req := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_HttpProxyRequest{
-			HttpProxyRequest: &pb.HttpProxyRequest{
-				Method: "GET",
-				Path:   "/api/current-user",
-			},
-		},
-	}
-	plain, err := proto.Marshal(req)
-	if err != nil {
-		t.Fatalf("marshal req: %v", err)
-	}
-	var sendNonce [24]byte
-	sendNonce[0] = 1 // little-endian u64 = 1
-	ct := secretbox.Seal(nil, plain, &sendNonce, &symKey)
-	if err := codec.WriteRawBytes(client, ct); err != nil {
-		t.Fatalf("write encrypted HttpProxyRequest: %v", err)
-	}
-
-	// Read encrypted HttpProxyResponse
-	respCT, err := codec.ReadRawBytes(client, 5*time.Second)
-	if err != nil {
-		t.Fatalf("read response ciphertext: %v", err)
-	}
-	var recvNonce [24]byte
-	recvNonce[0] = 1
-	respPlain, ok := secretbox.Open(nil, respCT, &recvNonce, &symKey)
-	if !ok {
-		t.Fatal("decrypt response failed")
-	}
-	resp := &pb.RendezvousMessage{}
-	if err := proto.Unmarshal(respPlain, resp); err != nil {
-		t.Fatalf("unmarshal response: %v", err)
-	}
+	addr := serveTCPOnLoopback(t, srv)
+	c := dialKx(t, addr, srv.kp.PublicKey, 0)
+	c.write(t, httpProxyMessage("GET", "/api/current-user", nil))
+	resp := c.read(t)
 	hr := resp.GetHttpProxyResponse()
 	if hr == nil {
-		t.Fatalf("expected HttpProxyResponse, got %T (field 27 left Union nil)", resp.Union)
+		t.Fatalf("expected HttpProxyResponse, got %v (field 27 left Union nil)", resp)
 	}
 	if hr.GetError() != "not supported" {
 		t.Fatalf("error = %q", hr.GetError())
-	}
-
-	select {
-	case err := <-errCh:
-		if err != nil {
-			t.Fatalf("server handleTCPConn: %v", err)
-		}
-	case <-time.After(15 * time.Second):
-		t.Fatal("server goroutine timeout")
 	}
 }

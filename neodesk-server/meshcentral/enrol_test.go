@@ -26,6 +26,16 @@ func agentHandshake(t *testing.T, ctx context.Context, url string, meshRaw []byt
 // an agent the test made.
 func agentHandshakeAs(t *testing.T, ctx context.Context, url string, agentKey *rsa.PrivateKey, agentCert, meshRaw []byte, hostname string) (*websocket.Conn, bool) {
 	t.Helper()
+	conn, read := sendAgentHandshake(t, ctx, url, agentKey, agentCert, meshRaw, hostname)
+	_, ok := read(cmdAuthConfirm)
+	return conn, ok
+}
+
+// sendAgentHandshake sends the agent side of the handshake up to its auth
+// info. It returns the open socket and a function that reads up to the next
+// message of a command, or false when the socket closes.
+func sendAgentHandshake(t *testing.T, ctx context.Context, url string, agentKey *rsa.PrivateKey, agentCert, meshRaw []byte, hostname string) (*websocket.Conn, func(want uint16) ([]byte, bool)) {
+	t.Helper()
 	conn, _, err := websocket.Dial(ctx, url, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -71,8 +81,7 @@ func agentHandshakeAs(t *testing.T, ctx context.Context, url string, agentKey *r
 	if err := conn.Write(ctx, websocket.MessageBinary, buildAuthInfoPacket(meshRaw, hostname)); err != nil {
 		t.Fatal(err)
 	}
-	_, ok = read(cmdAuthConfirm)
-	return conn, ok
+	return conn, read
 }
 
 // approveAgent creates the device of an agent as approving its pending

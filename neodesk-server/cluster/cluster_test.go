@@ -267,14 +267,7 @@ func TestDialFailsFastWithoutThePassword(t *testing.T) {
 }
 
 func TestDialMarksTheConnectionHealthy(t *testing.T) {
-	url := os.Getenv("NEODESK_TEST_VALKEY_URL")
-	if url == "" {
-		if os.Getenv("NEODESK_TEST_REQUIRE_VALKEY") == "1" {
-			t.Fatal("NEODESK_TEST_VALKEY_URL not set")
-		}
-		t.Skip("NEODESK_TEST_VALKEY_URL not set")
-	}
-	v, err := Dial(context.Background(), Config{ValkeyURL: url, KeyPrefix: "t:", Name: "t"})
+	v, err := Dial(context.Background(), Config{ValkeyURL: valkeyURL(t), KeyPrefix: "t:", Name: "t"})
 	if err != nil {
 		t.Fatal(err)
 	}

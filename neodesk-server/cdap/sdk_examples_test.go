@@ -9,8 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/rand/v2"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +22,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testports"
 )
 
 // The SDKs in sdks/ and the reference bridges in bridges/ run here against
@@ -543,24 +542,10 @@ func (r *sdkRun) startBridge(py, kind, script string, edit func(cfg map[string]a
 	return id
 }
 
-// freePort is a TCP port that nothing listens on, below the ephemeral
-// range.
+// freePort is a TCP port that nothing listens on.
 func freePort(t *testing.T) int {
 	t.Helper()
-	// Below the ephemeral range (32768 and up on Linux): a port the kernel
-	// hands to every bind(0) of the job, a test server or a client socket,
-	// can be taken between this check and the program's own bind
-	for range 200 {
-		port := 20000 + rand.IntN(12000)
-		ln, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", port))
-		if err != nil {
-			continue
-		}
-		ln.Close()
-		return port
-	}
-	t.Fatal("no free port below the ephemeral range")
-	return 0
+	return testports.Block(t, []int{0}, nil)
 }
 
 // TestModbusBridge runs the Modbus bridge with its example config, and a

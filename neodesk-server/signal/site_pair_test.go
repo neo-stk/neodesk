@@ -5,7 +5,6 @@ import (
 	"net"
 	"testing"
 
-	cryptopkg "github.com/neodeskapp/neodesk/neodesk-server/crypto"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/relay"
@@ -112,12 +111,7 @@ func TestAPairAndItsNodeDownMoveToTheCentralRelay(t *testing.T) {
 func TestARelayResponseNamingTheTargetsNodeKeepsThePair(t *testing.T) {
 	f, r := newPairFixture(t, nil, nil)
 	f.srv.storePendingUUID("SITETGT1", f.iniA, "site-pair-hint", "SITEINI1")
-	f.srv.handleRelayResponseForward(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{
-		RelayResponse: &pb.RelayResponse{
-			SocketAddr: cryptopkg.EncodeAddr(f.iniA), Uuid: "site-pair-hint",
-			RelayServer: pairTargetAddr, Union: &pb.RelayResponse_Id{Id: "SITETGT1"},
-		},
-	}}, f.tgtA)
+	f.forwardResponse("site-pair-hint", pairTargetAddr)
 	if got := readUDPRendezvous(t, f.ini).GetRelayResponse().GetRelayServer(); got != pairInitiatorAddr {
 		t.Fatalf("initiator told %q, want node A %q", got, pairInitiatorAddr)
 	}
@@ -128,12 +122,7 @@ func TestARelayResponseNamingTheTargetsNodeKeepsThePair(t *testing.T) {
 	// The pair can't take it: node B alone, never the central relay
 	f2, r2 := newPairFixture(t, unavailable(), nil)
 	f2.srv.storePendingUUID("SITETGT1", f2.iniA, "site-pair-hint2", "SITEINI1")
-	f2.srv.handleRelayResponseForward(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{
-		RelayResponse: &pb.RelayResponse{
-			SocketAddr: cryptopkg.EncodeAddr(f2.iniA), Uuid: "site-pair-hint2",
-			RelayServer: pairTargetAddr, Union: &pb.RelayResponse_Id{Id: "SITETGT1"},
-		},
-	}}, f2.tgtA)
+	f2.forwardResponse("site-pair-hint2", pairTargetAddr)
 	if got := readUDPRendezvous(t, f2.ini).GetRelayResponse().GetRelayServer(); got != pairTargetAddr {
 		t.Fatalf("after the pair failed the initiator was told %q, want node B %q", got, pairTargetAddr)
 	}

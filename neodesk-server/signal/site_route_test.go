@@ -74,17 +74,23 @@ func newSiteFixture(t *testing.T, nodeErr error) *siteFixture {
 	central := &recordingTickets{}
 	srv.SetTickets(central)
 	ini, iniA := attachTestUDPPair(t, srv)
-	tgt, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { tgt.Close() })
-	tgtA := tgt.LocalAddr().(*net.UDPAddr)
+	tgt, tgtA := openLANInitiator(t)
 	putOnlinePeer(srv, "SITETGT1", "127.0.0.1", tgtA.Port, peer.ConnUDP)
 	putOnlinePeer(srv, "SITEINI1", "127.0.0.1", iniA.Port, peer.ConnUDP)
 	router := &fakeSiteRouter{ini: "SITEINI1", tgt: "SITETGT1", store: &recordingTickets{err: nodeErr}}
 	srv.SetSiteRouter(router)
 	return &siteFixture{srv: srv, router: router, central: central, ini: ini, tgt: tgt, iniA: iniA, tgtA: tgtA}
+}
+
+// forwardResponse hands the server the target's RelayResponse for the
+// session uuid, naming relay.
+func (f *siteFixture) forwardResponse(uuid, relay string) {
+	f.srv.handleRelayResponseForward(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{
+		RelayResponse: &pb.RelayResponse{
+			SocketAddr: cryptopkg.EncodeAddr(f.iniA), Uuid: uuid,
+			RelayServer: relay, Union: &pb.RelayResponse_Id{Id: "SITETGT1"},
+		},
+	}}, f.tgtA)
 }
 
 // expectNodeSession checks that the node, not the central store, got the
@@ -188,12 +194,7 @@ func TestEveryRelayCallSiteUsesTheSiteNode(t *testing.T) {
 	t.Run("relay response forward to a node the target dials", func(t *testing.T) {
 		f := newSiteFixture(t, nil)
 		f.srv.storePendingUUID("SITETGT1", f.iniA, "site-fwd", "SITEINI1")
-		f.srv.handleRelayResponseForward(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{
-			RelayResponse: &pb.RelayResponse{
-				SocketAddr: cryptopkg.EncodeAddr(f.iniA), Uuid: "site-fwd",
-				RelayServer: nodeTargetAddr, Union: &pb.RelayResponse_Id{Id: "SITETGT1"},
-			},
-		}}, f.tgtA)
+		f.forwardResponse("site-fwd", nodeTargetAddr)
 		if got := readUDPRendezvous(t, f.ini).GetRelayResponse().GetRelayServer(); got != nodeInitiatorAddr {
 			t.Fatalf("initiator told relay %q, want %q", got, nodeInitiatorAddr)
 		}
@@ -212,12 +213,7 @@ func TestARelayAddressOfAnotherPairStaysCentral(t *testing.T) {
 	f := newSiteFixture(t, nil)
 	f.router.ini = "SOMEONE1"
 	f.srv.storePendingUUID("SITETGT1", f.iniA, "site-other", "SITEINI1")
-	f.srv.handleRelayResponseForward(&pb.RendezvousMessage{Union: &pb.RendezvousMessage_RelayResponse{
-		RelayResponse: &pb.RelayResponse{
-			SocketAddr: cryptopkg.EncodeAddr(f.iniA), Uuid: "site-other",
-			RelayServer: nodeTargetAddr, Union: &pb.RelayResponse_Id{Id: "SITETGT1"},
-		},
-	}}, f.tgtA)
+	f.forwardResponse("site-other", nodeTargetAddr)
 	if got := readUDPRendezvous(t, f.ini).GetRelayResponse().GetRelayServer(); got == nodeInitiatorAddr {
 		t.Fatalf("initiator told the node relay %q", got)
 	}
