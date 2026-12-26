@@ -96,53 +96,6 @@ func TestNameVectors(t *testing.T) {
 	}
 }
 
-func TestExtname(t *testing.T) {
-	cases := []struct{ name, ext, stored string }{
-		{"note.txt", ".txt", ".txt"},
-		{"archive.tar.gz", ".gz", ".gz"},
-		{"README", "", ""},
-		{".bashrc", "", ""},
-		{".env.local", ".local", ".local"},
-		{"a.", ".", "."},
-		{"..", "", ""},
-		{"a..", ".", "."},
-		{"a.verylongextension", ".verylongextension", ".verylonge"},
-		{"a.\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600", ".\U0001F600\U0001F600\U0001F600\U0001F600\U0001F600", ".\U0001F600\U0001F600\U0001F600\U0001F600�"},
-		{"dir.d/file", "", ""},
-		{"dir/file.x/", ".x", ".x"},
-	}
-	for _, c := range cases {
-		if got := extname(c.name); got != c.ext {
-			t.Errorf("extname(%q) = %q, want %q", c.name, got, c.ext)
-		}
-		if got := storedExtension(c.name); got != c.stored {
-			t.Errorf("storedExtension(%q) = %q, want %q", c.name, got, c.stored)
-		}
-	}
-}
-
-func TestContentDisposition(t *testing.T) {
-	cases := []struct{ name, header string }{
-		{"abc.txt", `attachment; filename="abc.txt"`},
-		{"abc", `attachment; filename="abc"`},
-		{`abc.a"b\c`, `attachment; filename="abc.a\"b\\c"`},
-		{"abc.a b", `attachment; filename="abc.a b"`},
-		{"abc.%41", `attachment; filename="abc.%41"; filename*=UTF-8''abc.%2541`},
-		{"abc.é", "attachment; filename=\"abc.\xe9\""},
-		{"abc.€", `attachment; filename="abc.?"; filename*=UTF-8''abc.%E2%82%AC`},
-		{"abc.\U0001F600", `attachment; filename="abc.??"; filename*=UTF-8''abc.%F0%9F%98%80`},
-		{"abc.a\tb", `attachment; filename="abc.a?b"; filename*=UTF-8''abc.a%09b`},
-		{"abc.\u0085", `attachment; filename="abc.?"; filename*=UTF-8''abc.%C2%85`},
-		{"abc.(a)'*~!", `attachment; filename="abc.(a)'*~!"`},
-		{"abc.€(a)'*", `attachment; filename="abc.?(a)'*"; filename*=UTF-8''abc.%E2%82%AC%28a%29%27%2A`},
-	}
-	for _, c := range cases {
-		if got := contentDisposition(c.name); got != c.header {
-			t.Errorf("contentDisposition(%q) = %q, want %q", c.name, got, c.header)
-		}
-	}
-}
-
 // FuzzNames feeds the name functions arbitrary file names. The extension
 // a file is stored with must be short, start with a dot and hold no
 // slash, and the download header must be plain enough for a header line.

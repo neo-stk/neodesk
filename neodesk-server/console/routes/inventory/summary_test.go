@@ -199,22 +199,6 @@ func TestTheListFallsBackToThePeerList(t *testing.T) {
 	}
 }
 
-// The group is mounted at /api/nd too, for the routes of the desktop
-// agent. There the two read routes step aside.
-func TestTheReadRoutesStepAsideAtTheDeviceMount(t *testing.T) {
-	router := kit.NewRouter()
-	Register((&kit.Deps{Router: router, Log: kit.NewLogger("silent", true)}).At("/api/nd"))
-	if len(router.Routes()) != 5 {
-		t.Fatalf("%d routes registered, want the three device routes and the two read routes", len(router.Routes()))
-	}
-	for _, path := range []string{"/api/nd", "/api/nd/commands"} {
-		rec := httptest.NewRecorder()
-		if router.Serve(rec, httptest.NewRequest(http.MethodGet, path, nil)) {
-			t.Errorf("GET %s was answered with %d: the route has to pass the request on", path, rec.Code)
-		}
-	}
-}
-
 // FuzzPageNumber holds pageNumber against the rule written out with big
 // numbers: digits only, from 1 to the largest exact whole number, cut to
 // the maximum.

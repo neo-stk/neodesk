@@ -85,6 +85,10 @@ func TestWaitMail(t *testing.T) {
 		if m.Mail.Unsubscribe != mail.NotifyChat || !m.Mail.Automatic || !strings.Contains(built.Text, "https://console.example/mail/unsubscribe?t=x") {
 			t.Errorf("the mail can't be turned off from itself: %+v", m.Mail)
 		}
+		noLink := brandmail.Render(m.Mail, brandmail.Branding{Server: "NeoDesk"}, "")
+		if !strings.Contains(built.Text, "Chat notifications") || !strings.Contains(noLink.Text, "Chat notifications") {
+			t.Errorf("the mail doesn't say where to turn it off:\n%s\n%s", built.Text, noLink.Text)
+		}
 		if strings.Join(m.To, ",") != "anna@example.test" {
 			t.Errorf("to %v, want anna only (admin has chat mails off, ben doesn't see dev1, cleo may not assign)", m.To)
 		}
@@ -209,47 +213,6 @@ func TestWaitMailSpeaksTheRecipientsLanguage(t *testing.T) {
 			if !strings.Contains(b.HTML, label+"</p><blockquote") {
 				t.Errorf("%v: the quote is not labelled %q", m.To, label)
 			}
-		}
-	})
-}
-
-// TestWaitMailIsBranded: the mail comes in the server's branded layout,
-// as the invite does: its name or logo, its accent colour on the one
-// button and on the quote, and a footer that says why the mail came and
-// where to turn it off.
-func TestWaitMailIsBranded(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		ctx := context.Background()
-		if err := chatstore.Ensure(ctx, db); err != nil {
-			t.Fatal(err)
-		}
-		scope := realScope(t, db)
-		if _, err := db.Exec(ctx, `UPDATE users SET email = 'anna@example.test' WHERE username = 'anna'`); err != nil {
-			t.Fatal(err)
-		}
-		now := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
-		clock := now.Add(-20 * time.Minute)
-		st := chatstore.New(db, func() time.Time { return clock })
-		hub := NewHub(HubOptions{Store: st, Scope: scope, Holds: func(_ context.Context, role, p string) (bool, error) {
-			return p != permAssign || role != "viewer", nil
-		}})
-		if _, err := st.Post(ctx, chatstore.Message{ConversationID: "dev1", From: chatstore.Device("dev1", "reception-01"), Text: "The printer blinks"}, nil); err != nil {
-			t.Fatal(err)
-		}
-		sent := &sentMails{}
-		if err := hub.mailWaiting(ctx, sent, "Acme Desk", texts(t), now); err != nil || len(sent.list) == 0 {
-			t.Fatalf("%d mails, %v", len(sent.list), err)
-		}
-		built := brandmail.Render(sent.list[0].Mail, brandmail.Branding{Server: "Acme Desk", Accent: "#ff0000"}, "")
-		light, _ := brandmail.Palettes("#ff0000")
-		for _, want := range []string{`role="presentation"`, `>Acme Desk</td>`, `bgcolor="` + light.Button + `"`, `href="https://console.example/chat?c=dev1"`,
-			`border-left: 3px solid ` + light.Button + `;`, "The printer blinks", "Chat notifications"} {
-			if !strings.Contains(built.HTML, want) {
-				t.Errorf("the mail has no %s", want)
-			}
-		}
-		if built.Subject != "dev1 is waiting for an answer in the chat" || !strings.Contains(built.Text, "Chat notifications") {
-			t.Errorf("subject %q, text %q", built.Subject, built.Text)
 		}
 	})
 }

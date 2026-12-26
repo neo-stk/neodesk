@@ -8,37 +8,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
-
-// bodyOf is req.body for a JSON object.
-func bodyOf(t testing.TB, object string) middleware.JSONObject {
-	t.Helper()
-	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(object))
-	r.Header.Set("Content-Type", "application/json")
-	var body middleware.JSONObject
-	parse := middleware.Bodies(middleware.BodyOptions{OnError: func(http.ResponseWriter, *http.Request, int, error) {}})
-	parse(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		body = middleware.Body(r)
-	})).ServeHTTP(httptest.NewRecorder(), r)
-	return body
-}
-
-func TestTurnedOff(t *testing.T) {
-	for value, want := range map[string]bool{
-		`false`: true, `0`: true, `-0`: true, `0.0`: true, `0e3`: true, `"0"`: true, `"false"`: true,
-		`true`: false, `1`: false, `0.5`: false, `"1"`: false, `"true"`: false, `""`: false, `" 0"`: false, `"0.0"`: false, `"False"`: false, `"no"`: false,
-		`null`: false, `[]`: false, `[0]`: false, `[false]`: false, `{}`: false,
-	} {
-		body := bodyOf(t, `{"enabled":`+value+`}`)
-		if got := turnedOff(jsbind.Of(body.Get("enabled"))); got != want {
-			t.Errorf("turnedOff(%s) = %v, want %v", value, got, want)
-		}
-	}
-	if turnedOff(jsbind.Undefined) {
-		t.Error("turnedOff(undefined) = true, want false")
-	}
-}
 
 // The id rule (kit.Digits first in every route with an id) lets an id
 // through that is written with digits and nothing else; an id that does

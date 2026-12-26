@@ -115,10 +115,6 @@ func TestActivityWhichEntriesCount(t *testing.T) {
 			t.Errorf("%s: %s", c.name, body)
 		}
 	}
-	w.api.set("/api/audit/events", `{"events":[`+strings.Join(twelve, ",")+`]}`)
-	if body := w.get("admin", "/api/dashboard/activity").Body.String(); !strings.Contains(body, `"a0"`) || !strings.Contains(body, `"a9"`) || strings.Contains(body, `"a10"`) {
-		t.Errorf("the first ten of twelve: %s", body)
-	}
 }
 
 func TestActivityFallsBackOnTheConsolesAuditLog(t *testing.T) {

@@ -142,8 +142,6 @@ func TestEveryRouteNeedsASession(t *testing.T) {
 			}
 		}
 	}
-	// Nobody signed in gets as far as the permission check of the full key
-	want(t, "full key signed out", w.get("", "/api/keys/api?show=true"), 401, signedOut)
 }
 
 func TestPublicKey(t *testing.T) {

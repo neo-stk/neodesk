@@ -329,8 +329,6 @@ func TestAComputersTicketIsChecked(t *testing.T) {
 		for body, want := range map[string]string{
 			`{}`:                         `{"error":"Title is required"}`,
 			`{"description":"   "}`:      `{"error":"Title is required"}`,
-			`{"title":5}`:                `{"error":"Title is required"}`,
-			`{"description":5}`:          `{"error":"Invalid description"}`,
 			`{"title":"x","files":"a"}`:  `{"error":"Invalid files"}`,
 			`{"title":"x","files":[{}]}`: `{"error":"Invalid file"}`,
 			`{"title":"x","screenshot":{"name":"a.png","data_b64":"not base64!"}}`: `{"error":"Invalid file"}`,

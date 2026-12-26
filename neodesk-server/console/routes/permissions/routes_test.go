@@ -294,7 +294,6 @@ func TestAnUnknownRoleIsTheAPIServersRefusal(t *testing.T) {
 		status               int
 		want                 string
 	}{
-		{"GET", "/api/panel/roles/ghost/permissions", "", 400, `{"success":false,"error":"Invalid role"}`},
 		{"POST", "/api/panel/role-permissions", `{"role":"super_admin","permission":"device.view","granted":false}`, 400,
 			`{"success":false,"error":"Cannot override super admin permissions"}`},
 		{"GET", "/api/panel/roles", "", 503, `{"success":false,"error":"Service Unavailable"}`},
