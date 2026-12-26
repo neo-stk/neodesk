@@ -214,19 +214,9 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 		kit.JSON(w, r, http.StatusServiceUnavailable, pendingAnswer{Error: "build_pending", Status: "pending"})
 		return
 	}
-	if err := h.gen.IncrementDownload(r.Context(), row.BundleID); err != nil {
-		h.failBare(w, r, "download", err)
-		return
-	}
 	abs, err := filepath.Abs(build.ArtifactPath)
 	if err != nil {
 		abs = filepath.Clean(build.ArtifactPath)
-	}
-	if inHiddenFolder(abs) {
-		// The old file sender treated every part of an absolute path
-		// like a file name and did not send from below a dot folder.
-		h.errors.ServerError(w, r, errNotFound, http.StatusNotFound)
-		return
 	}
 	root, err := filepath.Abs(h.gen.ArtifactDir())
 	if err != nil {
@@ -234,6 +224,14 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	}
 	rel, err := filepath.Rel(root, abs)
 	if err != nil {
+		h.failBare(w, r, "download", err)
+		return
+	}
+	if inHiddenFolder(rel) {
+		h.errors.ServerError(w, r, errNotFound, http.StatusNotFound)
+		return
+	}
+	if err := h.gen.IncrementDownload(r.Context(), row.BundleID); err != nil {
 		h.failBare(w, r, "download", err)
 		return
 	}
@@ -247,8 +245,8 @@ func (notFoundError) Error() string { return "Not Found" }
 var errNotFound error = notFoundError{}
 
 // inHiddenFolder reports a path with a part that starts with a dot.
-func inHiddenFolder(abs string) bool {
-	for _, part := range strings.Split(filepath.ToSlash(abs), "/") {
+func inHiddenFolder(path string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(path), "/") {
 		if len(part) > 1 && part[0] == '.' {
 			return true
 		}
