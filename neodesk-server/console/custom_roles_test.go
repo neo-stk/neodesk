@@ -8,14 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // roleWorld is a console with its API server and its role store on one
@@ -24,10 +21,7 @@ func roleWorld(t *testing.T) (*world, db.Database) {
 	t.Helper()
 	auth.SetCustomRoles(nil)
 	t.Cleanup(func() { auth.SetCustomRoles(nil) })
-	sdb := storetest.Migrated(t)
-	gdb := storetest.GoServer(t, sdb)
-	apiSrv := api.New(config.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
-	w := newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler(), options: func(o *Options) { o.Roles = gdb }})
+	w, gdb, _ := apiWorld(t, storetest.Migrated(t), true)
 	d := w.s.Deps()
 	w.s.Router().Get("/__test/signin-account/{id}/{role}", func(rw http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)

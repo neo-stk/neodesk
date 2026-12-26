@@ -1,8 +1,6 @@
 package console
 
 import (
-	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -46,37 +44,25 @@ func TestClientAPIServerLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exchange := func(text string, wait time.Duration) (string, time.Duration) {
-		conn, err := net.Dial("tcp", g.ports["api"])
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer conn.Close()
-		start := time.Now()
-		_, _ = io.WriteString(conn, text)
-		_ = conn.SetReadDeadline(start.Add(wait))
-		got, _ := io.ReadAll(conn)
-		return string(got), time.Since(start)
-	}
 	type result struct {
 		got   string
 		after time.Duration
 	}
 	headers, idle := make(chan result), make(chan result)
 	go func() {
-		got, after := exchange("GET /api/health HTTP/1.1\r\nHost: x\r\n", 20*time.Second)
+		got, _, after := timedExchange(t, g.ports["api"], []string{"GET /api/health HTTP/1.1\r\nHost: x\r\n"}, 0, 20*time.Second)
 		headers <- result{got, after}
 	}()
 	go func() {
-		got, after := exchange("OPTIONS /api/login HTTP/1.1\r\nHost: x\r\n\r\n", 20*time.Second)
+		got, _, after := timedExchange(t, g.ports["api"], []string{"OPTIONS /api/login HTTP/1.1\r\nHost: x\r\n\r\n"}, 0, 20*time.Second)
 		idle <- result{got, after}
 	}()
 	big := "GET /api/health HTTP/1.1\r\nHost: x\r\nX-Big: " + strings.Repeat("b", 17000) + "\r\nConnection: close\r\n\r\n"
-	if got, _ := exchange(big, 5*time.Second); !strings.HasPrefix(got, "HTTP/1.1 431 ") {
+	if got, _, _ := timedExchange(t, g.ports["api"], []string{big}, 0, 5*time.Second); !strings.HasPrefix(got, "HTTP/1.1 431 ") {
 		t.Errorf("17 KB of headers: %q", got)
 	}
 	small := "OPTIONS /api/login HTTP/1.1\r\nHost: x\r\nX-Big: " + strings.Repeat("b", 15000) + "\r\nConnection: close\r\n\r\n"
-	if got, _ := exchange(small, 5*time.Second); !strings.HasPrefix(got, "HTTP/1.1 204 ") {
+	if got, _, _ := timedExchange(t, g.ports["api"], []string{small}, 0, 5*time.Second); !strings.HasPrefix(got, "HTTP/1.1 204 ") {
 		t.Errorf("15 KB of headers: %q", got)
 	}
 	h := <-headers

@@ -22,17 +22,7 @@ import (
 // TestAlertSweepRuns pins that the offline sweep is a job of the console
 // and that the mail service and the alert engine are in Deps.
 func TestAlertSweepRuns(t *testing.T) {
-	cfg := &config.Config{
-		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
-		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: func(key string) string {
-			if key == "SESSION_SECRET" {
-				return testSecret
-			}
-			return ""
-		},
-	}
-	s, err := New(context.Background(), Options{Config: cfg, Store: storetest.Migrated(t), API: http.NotFoundHandler()})
+	s, err := New(context.Background(), Options{Config: testConfig(t), Store: storetest.Migrated(t), API: http.NotFoundHandler()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,18 +38,8 @@ func TestAlertSweepRuns(t *testing.T) {
 // TestSecurityAlertsRun pins that the security alerts are a job of every
 // console, with their table made at start: they need no setting.
 func TestSecurityAlertsRun(t *testing.T) {
-	cfg := &config.Config{
-		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
-		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: func(key string) string {
-			if key == "SESSION_SECRET" {
-				return testSecret
-			}
-			return ""
-		},
-	}
 	db := storetest.Migrated(t)
-	s, err := New(context.Background(), Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
+	s, err := New(context.Background(), Options{Config: testConfig(t), Store: db, API: http.NotFoundHandler()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,17 +4,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/avatars"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
 )
 
 // TestRouteMatchesLikeExpress: a route takes its path in any letter case
@@ -74,25 +73,8 @@ func testEnv(key string) string {
 func TestStartAndStopLeaveNothingRunning(t *testing.T) {
 	db := storetest.Migrated(t)
 	client := &http.Client{Transport: &http.Transport{}}
-	settle := func() int {
-		client.CloseIdleConnections()
-		best := runtime.NumGoroutine()
-		for i := 0; i < 100; i++ {
-			time.Sleep(20 * time.Millisecond)
-			if n := runtime.NumGoroutine(); n < best {
-				best = n
-			}
-		}
-		return best
-	}
-	before := settle()
-
-	cfg := &config.Config{
-		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
-		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: testEnv,
-	}
-	s, err := New(context.Background(), Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
+	check := wstest.Goroutines(t)
+	s, err := New(context.Background(), Options{Config: testConfig(t), Store: db, API: http.NotFoundHandler()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,10 +116,8 @@ func TestStartAndStopLeaveNothingRunning(t *testing.T) {
 	if _, err := client.Get("http://" + s.Addr() + "/health"); err == nil {
 		t.Error("the server still answers after Stop")
 	}
-	if after := settle(); after > before {
-		buf := make([]byte, 1<<16)
-		t.Errorf("%d goroutines before Start, %d after Stop:\n%s", before, after, buf[:runtime.Stack(buf, true)])
-	}
+	client.CloseIdleConnections()
+	check()
 }
 
 // roundTripFunc is an http.RoundTripper made of a function.
@@ -147,12 +127,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestStopWaitsForPictureSyncs(t *testing.T) {
 	db := storetest.Migrated(t)
-	cfg := &config.Config{
-		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
-		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: testEnv,
-	}
-	s, err := New(context.Background(), Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
+	s, err := New(context.Background(), Options{Config: testConfig(t), Store: db, API: http.NotFoundHandler()})
 	if err != nil {
 		t.Fatal(err)
 	}

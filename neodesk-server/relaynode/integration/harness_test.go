@@ -93,14 +93,7 @@ func (u *uuidLog) count(id string) int {
 }
 
 func (u *uuidLog) has(id string) bool {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	for _, x := range u.list {
-		if x == id {
-			return true
-		}
-	}
-	return false
+	return u.count(id) > 0
 }
 
 // fakeBilling is the billing service the glue and the central relay

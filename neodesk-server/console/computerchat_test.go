@@ -49,25 +49,26 @@ func computerChatWorld(t *testing.T, configure ...func(*consoleconfig.Config)) (
 				change(c)
 			}
 		}})
-	ctx := context.Background()
-	for _, q := range []string{
-		`INSERT INTO peers (id) VALUES ('` + chatDevice + `')`,
-	} {
-		if _, err := db.Exec(ctx, q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// The computer's access token, as it gets one when it signs in: bound
-	// to its id, of the kind device
-	if _, err := db.Exec(ctx, `INSERT INTO access_tokens (token, token_hash, user_id, client_id, client_uuid, expires_at, token_kind) VALUES (?, ?, 1, ?, 'u', `+
-		db.Pick("datetime('now', '+1 day')", "NOW() + INTERVAL '1 day'")+`, 'device')`,
-		store.StoredAccessToken(authn.HashAccessToken(chatDeviceToken)), authn.HashAccessToken(chatDeviceToken), chatDevice); err != nil {
-		t.Fatal(err)
-	}
+	addComputer(t, db, chatDevice, chatDeviceToken)
 	apiSrv.SetDeviceChat(w.s.DeviceChatHandler())
 	front := httptest.NewServer(apiSrv.ListenerHandler())
 	t.Cleanup(front.Close)
 	return w, front, apiSrv
+}
+
+// addComputer adds a computer and its access token, as it gets one when it
+// signs in: bound to its id, of the kind device.
+func addComputer(t *testing.T, db *store.DB, id, token string) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `INSERT INTO peers (id) VALUES (?)`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO access_tokens (token, token_hash, user_id, client_id, client_uuid, expires_at, token_kind) VALUES (?, ?, 1, ?, ?, `+
+		db.Pick("datetime('now', '+1 day')", "NOW() + INTERVAL '1 day'")+`, 'device')`,
+		store.StoredAccessToken(authn.HashAccessToken(token)), authn.HashAccessToken(token), id, "u-"+id); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func dialChat(t *testing.T, addr, path string, header http.Header) (*wstest.Client, int) {

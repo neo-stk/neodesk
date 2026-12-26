@@ -2,7 +2,6 @@ package console
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"mime/multipart"
@@ -13,8 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
 )
@@ -29,16 +26,7 @@ const (
 func twoComputersWorld(t *testing.T) (*world, *httptest.Server) {
 	t.Helper()
 	w, front, _ := computerChatWorld(t)
-	ctx := context.Background()
-	db := w.s.Deps().Store
-	if _, err := db.Exec(ctx, `INSERT INTO peers (id) VALUES ('`+otherDevice+`')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(ctx, `INSERT INTO access_tokens (token, token_hash, user_id, client_id, client_uuid, expires_at, token_kind) VALUES (?, ?, 1, ?, 'u2', `+
-		db.Pick("datetime('now', '+1 day')", "NOW() + INTERVAL '1 day'")+`, 'device')`,
-		store.StoredAccessToken(authn.HashAccessToken(otherDeviceToken)), authn.HashAccessToken(otherDeviceToken), otherDevice); err != nil {
-		t.Fatal(err)
-	}
+	addComputer(t, w.s.Deps().Store, otherDevice, otherDeviceToken)
 	return w, front
 }
 

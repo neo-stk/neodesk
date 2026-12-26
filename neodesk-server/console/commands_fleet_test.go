@@ -8,13 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // commandsWorld is a console with the real API server, a NeoDesk Desktop
@@ -22,10 +19,7 @@ import (
 // fleet work until it is updated.
 func commandsWorld(t *testing.T) (*world, db.Database) {
 	t.Helper()
-	sdb := storetest.Migrated(t)
-	gdb := storetest.GoServer(t, sdb)
-	apiSrv := api.New(config.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
-	w := newWorld(t, setup{db: sdb, api: apiSrv.InternalHandler(), options: func(o *Options) { o.Roles = gdb }})
+	w, gdb, apiSrv := apiWorld(t, storetest.Migrated(t), true)
 	apiSrv.SetFleetScope(w.s.FleetScope)
 	apiSrv.SetFleetPermission(w.s.FleetPermission)
 	for device, sku := range map[string]string{"CMDDESK1": "neodesk-desktop", "CMDCOMP1": "neodesk-companion"} {

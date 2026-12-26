@@ -10,20 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/api"
-	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
-	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // madeWorld is a console with its API server on the same database, so a
 // token's calls make real guest links, codes and device tokens.
 func madeWorld(t *testing.T, db *store.DB) *world {
 	t.Helper()
-	gdb := storetest.GoServer(t, db)
-	apiSrv := api.New(config.DefaultConfig(), gdb, peer.NewMap(), nil, "test")
-	w := newWorld(t, setup{db: db, api: apiSrv.InternalHandler()})
+	w, _, _ := apiWorld(t, db, false)
 	for _, q := range []string{
 		`INSERT INTO organizations (id, name, slug) VALUES ('org-1', 'Org', 'org')`,
 		// The device the guest links are for: a link needs one that exists

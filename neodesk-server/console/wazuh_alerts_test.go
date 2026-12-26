@@ -14,7 +14,6 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/alerts"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/maintenance"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -25,18 +24,8 @@ import (
 // wazuhConsole is a console on a migrated database.
 func wazuhConsole(t *testing.T) (*Server, *store.DB) {
 	t.Helper()
-	cfg := &config.Config{
-		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
-		LangDir: "static/files/lang", WebUIDir: t.TempDir(), DefaultLanguage: "en",
-		Getenv: func(key string) string {
-			if key == "SESSION_SECRET" {
-				return testSecret
-			}
-			return ""
-		},
-	}
 	db := storetest.Migrated(t)
-	s, err := New(context.Background(), Options{Config: cfg, Store: db, API: http.NotFoundHandler()})
+	s, err := New(context.Background(), Options{Config: testConfig(t), Store: db, API: http.NotFoundHandler()})
 	if err != nil {
 		t.Fatal(err)
 	}
