@@ -1,6 +1,7 @@
 package wazuh_test
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"os"
@@ -35,10 +36,7 @@ func liveActiveResponse(t *testing.T, w *routetest.World, device string, version
 	// A documentation address of its own per run, and the log's lines
 	// with it counted before, so a line of an earlier run never counts
 	addr := "192.0.2." + strconv.Itoa(2+int(time.Now().UnixNano()%250))
-	prefix := os.Getenv("WZ_PREFIX")
-	if prefix == "" {
-		prefix = "wz-conn"
-	}
+	prefix := cmp.Or(os.Getenv("WZ_PREFIX"), "wz-conn")
 	ranFor := func() (int, string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()

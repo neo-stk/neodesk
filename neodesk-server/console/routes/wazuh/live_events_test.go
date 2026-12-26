@@ -2,6 +2,7 @@ package wazuh_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -37,10 +38,7 @@ func liveDocker(ctx context.Context, input []byte, args ...string) ([]byte, erro
 
 func liveManager(t *testing.T, env map[string]string) string {
 	t.Helper()
-	prefix := os.Getenv("WZ_PREFIX")
-	if prefix == "" {
-		prefix = "wz-conn"
-	}
+	prefix := cmp.Or(os.Getenv("WZ_PREFIX"), "wz-conn")
 	name := prefix + "-manager"
 	u, _ := url.Parse(env["WAZUH_API_URL"])
 	addr, err := liveDocker(t.Context(), nil, "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)
@@ -365,10 +363,6 @@ func readLiveEventAlerts(t *testing.T, adm *admin, q *integrations.Service, vers
 		}
 		time.Sleep(time.Second)
 	}
-	table := map[string]catalogue.FieldType{}
-	for _, field := range catalogue.Fields() {
-		table[field.Path] = field.Type
-	}
 	for _, id := range ids {
 		alert, ok := alerts[id]
 		ev := sent[id]
@@ -434,7 +428,7 @@ func readLiveEventAlerts(t *testing.T, adm *admin, q *integrations.Service, vers
 			if !stringField || actual != expected {
 				t.Errorf("%s %s %s: %s = %#v, want keyword string %q", version, mode, ev.Type, field, got[field], expected)
 			}
-			types = append(types, field+"=string (catalogue "+string(table[field])+")")
+			types = append(types, field)
 		}
 		for field := range got {
 			if _, expected := want[field]; !expected {
