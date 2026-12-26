@@ -3,7 +3,6 @@ package api
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -14,14 +13,10 @@ import (
 // previewCall answers GET path on the internal handler as the console.
 func previewCall(t *testing.T, srv *Server, path string) (int, map[string]any) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, path, nil)
-	req.RemoteAddr = "127.0.0.1:50000"
-	req = req.WithContext(WithIdentity(req.Context(), consoleBridge))
-	rec := httptest.NewRecorder()
-	srv.InternalHandler().ServeHTTP(rec, req)
+	status, body := asConsole(t, srv, http.MethodGet, path, "")
 	var out map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &out)
-	return rec.Code, out
+	_ = json.Unmarshal([]byte(body), &out)
+	return status, out
 }
 
 func previewPackage(t *testing.T, database db.Database) {

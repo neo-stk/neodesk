@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
@@ -35,7 +36,7 @@ func TestForceHTTPSHonoursForwardedProtoOnlyFromATrustedProxy(t *testing.T) {
 	req.Header.Set("X-Forwarded-Host", "evil.example")
 	req.RemoteAddr = "198.51.100.9:1234"
 	endpoints := srv.connectionEndpoints(req)
-	if got, want := endpoints["api"], "http://api.example.org:"+itoa(uint64(srv.cfg.APIPort)); got != want {
+	if got, want := endpoints["api"], "http://api.example.org:"+strconv.Itoa(srv.cfg.APIPort); got != want {
 		t.Errorf("api endpoint from an untrusted address: %v, want %s", got, want)
 	}
 }

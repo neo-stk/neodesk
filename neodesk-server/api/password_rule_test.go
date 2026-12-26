@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +44,7 @@ func TestAccountRoutesKeepThePasswordRule(t *testing.T) {
 	if err != nil || user == nil {
 		t.Fatalf("rule_ok: %v, %v", user, err)
 	}
-	if status, body := call(http.MethodPut, "/api/users/"+itoa(uint64(user.ID)), `{"password":"sixsix7"}`); status != http.StatusBadRequest || body != tooShort {
+	if status, body := call(http.MethodPut, "/api/users/"+strconv.FormatInt(user.ID, 10), `{"password":"sixsix7"}`); status != http.StatusBadRequest || body != tooShort {
 		t.Errorf("change to 7 characters: %d %s", status, body)
 	}
 	if after, _ := database.GetUser("rule_ok"); after.PasswordHash != user.PasswordHash {

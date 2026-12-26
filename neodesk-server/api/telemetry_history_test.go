@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -20,7 +21,7 @@ func TestTelemetryMetricsKeepAHistory(t *testing.T) {
 		payload := desktopIdentity(deviceID, deviceUUID, "")
 		payload["telemetry"] = map[string]any{
 			"telemetry_schema": 1,
-			"sample_id":        "s" + itoa(seq),
+			"sample_id":        "s" + strconv.FormatUint(seq, 10),
 			"collected_at":     "2026-11-24T22:00:00Z",
 			"metrics":          metrics,
 			"status":           map[string]any{"metrics": status},

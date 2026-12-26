@@ -3,40 +3,19 @@ package auth
 import (
 	"context"
 	"errors"
-	"net"
 	"testing"
 	"time"
 )
-
-// silentDirectory accepts connections and never answers.
-func silentDirectory(t *testing.T) *LDAPConfig {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = ln.Close() })
-	go func() {
-		for {
-			conn, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			t.Cleanup(func() { _ = conn.Close() })
-		}
-	}()
-	return &LDAPConfig{
-		Enabled: true, Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port,
-		BindDN: "cn=svc,dc=corp,dc=example", BindPassword: "svc", BaseDN: "dc=corp,dc=example",
-		UserFilter: "(uid={{username}})", ConnTimeoutSec: 10,
-	}
-}
 
 // TestADirectoryStopsAtTheSignInsDeadline: a directory that does not
 // answer is given up at the sign-in's deadline, not after the connection
 // timeout of every request (L336).
 func TestADirectoryStopsAtTheSignInsDeadline(t *testing.T) {
-	p := NewLDAPProvider(silentDirectory(t))
+	p := NewLDAPProvider(&LDAPConfig{
+		Enabled: true, Host: "127.0.0.1", Port: silentServer(t),
+		BindDN: "cn=svc,dc=corp,dc=example", BindPassword: "svc", BaseDN: "dc=corp,dc=example",
+		UserFilter: "(uid={{username}})", ConnTimeoutSec: 10,
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	start := time.Now()

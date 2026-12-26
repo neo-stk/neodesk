@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -65,7 +66,7 @@ func TestHeartbeatWithoutEnvelopeIsMetricsOnly(t *testing.T) {
 	if body := postPlainHeartbeat(t, srv, `{"id":"`+deviceID+`"}`); strings.Contains(body, "telemetry_commands") || strings.Contains(body, "secret.txt") {
 		t.Errorf("a heartbeat without credential got the device's commands: %s", body)
 	}
-	forged := `{"id":"PEERBBB2","cpu":12.5,"telemetry":{"results":[{"id":` + itoa(uint64(own)) + `,"status":"ok","result":{"forged":true}}],` +
+	forged := `{"id":"PEERBBB2","cpu":12.5,"telemetry":{"results":[{"id":` + strconv.FormatInt(own, 10) + `,"status":"ok","result":{"forged":true}}],` +
 		`"snapshots":[{"kind":"identity_verified","status":"ok","data":{"forged":true}},{"kind":"hardware","status":"ok","data":{"cpu":"forged"}}]}}`
 	postPlainHeartbeat(t, srv, forged)
 	if !pendingIDs(t, srv, deviceID)[own] {

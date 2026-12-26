@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -52,17 +53,12 @@ func TestCheckGroupRoleMap(t *testing.T) {
 	} {
 		got := ""
 		if err := CheckGroupRoleMap(raw); err != nil {
-			got = err.Code + " " + itoa(err.Line) + " " + err.Text
+			got = err.Code + " " + strconv.Itoa(err.Line) + " " + err.Text
 		}
 		if got != want {
 			t.Errorf("%q: %q, want %q", raw, got, want)
 		}
 	}
-}
-
-func itoa(n int) string {
-	b, _ := json.Marshal(n)
-	return string(b)
 }
 
 // Every address of an issuer must be allowed, as at a sign-in.

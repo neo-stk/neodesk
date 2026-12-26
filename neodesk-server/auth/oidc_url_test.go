@@ -36,24 +36,16 @@ func TestValidateOIDCFetchURL(t *testing.T) {
 
 func TestValidateOIDCFetchHost(t *testing.T) {
 	ctx := context.Background()
-	tests := []struct {
-		name    string
-		host    string
-		wantErr bool
-	}{
-		{name: "metadata IP", host: "169.254.169.254", wantErr: true},
-		{name: "private IP", host: "10.0.0.1", wantErr: true},
-		{name: "localhost", host: "localhost", wantErr: true},
-		{name: "loopback IP", host: "127.0.0.1", wantErr: true},
+	tests := []struct{ name, host string }{
+		{name: "metadata IP", host: "169.254.169.254"},
+		{name: "private IP", host: "10.0.0.1"},
+		{name: "localhost", host: "localhost"},
+		{name: "loopback IP", host: "127.0.0.1"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := resolveOIDCFetchHost(ctx, tc.host)
-			if tc.wantErr && err == nil {
+			if err := resolveOIDCFetchHost(ctx, tc.host); err == nil {
 				t.Fatal("expected error")
-			}
-			if !tc.wantErr && err != nil {
-				t.Fatalf("unexpected error: %v", err)
 			}
 		})
 	}

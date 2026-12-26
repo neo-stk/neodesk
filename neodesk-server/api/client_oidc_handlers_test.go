@@ -246,16 +246,24 @@ func TestHandleClientOIDCAuthRequiresEnabled(t *testing.T) {
 	}
 }
 
-func TestHandleClientOIDCAuthQueryWaiting(t *testing.T) {
+// pendingClientSignIn is a provider with a sign-in the app on the device
+// has begun, and that sign-in's code.
+func pendingClientSignIn(t *testing.T, clientID, clientUUID string) (*auth.OIDCProvider, string) {
+	t.Helper()
 	p := auth.NewOIDCProvider(&auth.OIDCConfig{
 		Enabled: true, ClientID: "c",
 		AuthorizationURL: "https://idp.example.com/a",
 		RedirectURL:      "http://localhost/cb",
 	})
-	_, code, err := p.BuildClientAuthURL("dev", "uuid", auth.ClientDeviceInfo{})
+	_, code, err := p.BuildClientAuthURL(clientID, clientUUID, auth.ClientDeviceInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	return p, code
+}
+
+func TestHandleClientOIDCAuthQueryWaiting(t *testing.T) {
+	p, code := pendingClientSignIn(t, "dev", "uuid")
 	s := &Server{oidcProvider: p}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/oidc/auth-query?code="+code+"&id=dev&uuid=uuid", nil)
@@ -272,15 +280,7 @@ func TestHandleClientOIDCAuthQueryWaiting(t *testing.T) {
 }
 
 func TestHandleClientOIDCAuthQueryDeviceMismatch(t *testing.T) {
-	p := auth.NewOIDCProvider(&auth.OIDCConfig{
-		Enabled: true, ClientID: "c",
-		AuthorizationURL: "https://idp.example.com/a",
-		RedirectURL:      "http://localhost/cb",
-	})
-	_, code, err := p.BuildClientAuthURL("dev", "uuid", auth.ClientDeviceInfo{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p, code := pendingClientSignIn(t, "dev", "uuid")
 	if !p.CompleteClientPending(code, 1, "alice", "viewer") {
 		t.Fatal("complete failed")
 	}
@@ -297,15 +297,7 @@ func TestHandleClientOIDCAuthQueryDeviceMismatch(t *testing.T) {
 }
 
 func TestHandleClientOIDCAuthQueryOmittingDeviceRejected(t *testing.T) {
-	p := auth.NewOIDCProvider(&auth.OIDCConfig{
-		Enabled: true, ClientID: "c",
-		AuthorizationURL: "https://idp.example.com/a",
-		RedirectURL:      "http://localhost/cb",
-	})
-	_, code, err := p.BuildClientAuthURL("dev", "uuid", auth.ClientDeviceInfo{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p, code := pendingClientSignIn(t, "dev", "uuid")
 	if !p.CompleteClientPending(code, 1, "alice", "viewer") {
 		t.Fatal("complete failed")
 	}
@@ -376,15 +368,7 @@ func TestHandleClientOIDCAuthQuerySuccessIncludesUserInfo(t *testing.T) {
 		t.Fatalf("GetUser: %v", err)
 	}
 
-	p := auth.NewOIDCProvider(&auth.OIDCConfig{
-		Enabled: true, ClientID: "c",
-		AuthorizationURL: "https://idp.example.com/a",
-		RedirectURL:      "http://localhost/cb",
-	})
-	_, code, err := p.BuildClientAuthURL("dev1", "uuid1", auth.ClientDeviceInfo{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p, code := pendingClientSignIn(t, "dev1", "uuid1")
 	if !p.CompleteClientPending(code, user.ID, user.Username, user.Role) {
 		t.Fatal("complete failed")
 	}

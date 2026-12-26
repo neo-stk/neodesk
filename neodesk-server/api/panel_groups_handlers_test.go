@@ -44,30 +44,7 @@ func panelGroupTestServer(t *testing.T, port int) (*Server, string) {
 
 func doPanelJSON(t *testing.T, method, url string, body any) (*http.Response, map[string]any) {
 	t.Helper()
-	var reader *bytes.Reader
-	if body == nil {
-		reader = bytes.NewReader(nil)
-	} else {
-		raw, err := json.Marshal(body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		reader = bytes.NewReader(raw)
-	}
-	req, err := http.NewRequest(method, url, reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("X-API-Key", testAPIKey)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	var parsed map[string]any
-	_ = json.NewDecoder(resp.Body).Decode(&parsed)
-	return resp, parsed
+	return doPanelJSONWithKey(t, method, url, body, testAPIKey)
 }
 
 func TestPanelGroupLifecycle(t *testing.T) {

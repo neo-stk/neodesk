@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -29,11 +30,7 @@ var connectionModeDeviceSeq atomic.Uint64
 
 func newConnectionModeFixture(t *testing.T) (*Server, string, string, ed25519.PrivateKey, *[32]byte, *[32]byte) {
 	t.Helper()
-	n := connectionModeDeviceSeq.Add(1)
-	deviceID := "cm" + itoa(n) + "desk"
-	if len(deviceID) < 6 || len(deviceID) > 16 {
-		t.Fatalf("device id %q has invalid length", deviceID)
-	}
+	deviceID := "cm" + strconv.FormatUint(connectionModeDeviceSeq.Add(1), 10) + "desk"
 	deviceUUID := "dXVpZC1maXh0dXJlLTE"
 	database := testSetupDB(t)
 	t.Cleanup(func() { database.Close() })
@@ -56,20 +53,6 @@ func newConnectionModeFixture(t *testing.T) (*Server, string, string, ed25519.Pr
 		t.Fatalf("response key: %v", err)
 	}
 	return srv, deviceID, deviceUUID, priv, responsePub, responsePriv
-}
-
-func itoa(n uint64) string {
-	if n == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(buf[i:])
 }
 
 func publishedTelemetryKey(t *testing.T, srv *Server) telemetrykeys.Key {
@@ -316,7 +299,7 @@ func TestConnectionModeBadSignatureStaysQueued(t *testing.T) {
 	if _, ok := response["neodesk_envelope"]; ok || response["connection_mode_command"] != nil {
 		t.Fatalf("bad signature delivered a command: %#v", response)
 	}
-	if bytes.Contains([]byte(mustJSON(response)), []byte("connection_mode_command")) {
+	if raw, _ := json.Marshal(response); bytes.Contains(raw, []byte("connection_mode_command")) {
 		t.Fatal("bad signature response contained the command")
 	}
 	latest, err := srv.db.LatestConnectionModeCommand(deviceID)
@@ -412,11 +395,6 @@ func TestConnectionModeViewerForbidden(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("viewer status %d %s", rec.Code, rec.Body.String())
 	}
-}
-
-func mustJSON(value any) string {
-	raw, _ := json.Marshal(value)
-	return string(raw)
 }
 
 // unreadTickets is a database whose computer has n tickets with an answer

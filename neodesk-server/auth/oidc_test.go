@@ -14,8 +14,6 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	orig := oidcHostResolver
-	origLookup := oidcHostLookup
 	oidcHostResolver = func(ctx context.Context, host string) error {
 		if host == "127.0.0.1" || strings.EqualFold(host, "localhost") {
 			return nil
@@ -28,10 +26,7 @@ func TestMain(m *testing.M) {
 		}
 		return lookupOIDCFetchHostAddrs(ctx, host, policy)
 	}
-	code := m.Run()
-	oidcHostResolver = orig
-	oidcHostLookup = origLookup
-	os.Exit(code)
+	os.Exit(m.Run())
 }
 
 // newTestOIDCProvider creates a provider and registers Close on t.Cleanup so
@@ -41,6 +36,23 @@ func newTestOIDCProvider(t *testing.T, cfg *OIDCConfig) *OIDCProvider {
 	p := NewOIDCProvider(cfg)
 	t.Cleanup(p.Close)
 	return p
+}
+
+// tokenServer is a provider's token endpoint, which gives out *idToken.
+func tokenServer(t *testing.T, idToken *string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/token" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"access_token": "access-token",
+			"id_token":     *idToken,
+		})
+	}))
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 // TestOIDCProviderDisabled verifies IsEnabled returns false without client_id.
@@ -408,17 +420,7 @@ func TestBuildOIDCSessionURL(t *testing.T) {
 func TestExchangeCodePreservesReturnURL(t *testing.T) {
 	var idToken string
 
-	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/token" {
-			http.NotFound(w, r)
-			return
-		}
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"access_token": "access-token",
-			"id_token":     idToken,
-		})
-	}))
-	defer tokenSrv.Close()
+	tokenSrv := tokenServer(t, &idToken)
 
 	cfg := &OIDCConfig{
 		Enabled:          true,
@@ -540,17 +542,7 @@ func TestDenyClientPendingBlocksComplete(t *testing.T) {
 func TestExchangeCodePreservesClientFlow(t *testing.T) {
 	var idToken string
 
-	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/token" {
-			http.NotFound(w, r)
-			return
-		}
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"access_token": "access-token",
-			"id_token":     idToken,
-		})
-	}))
-	defer tokenSrv.Close()
+	tokenSrv := tokenServer(t, &idToken)
 
 	p := newTestOIDCProvider(t, &OIDCConfig{
 		Enabled: true, ClientID: "client",
