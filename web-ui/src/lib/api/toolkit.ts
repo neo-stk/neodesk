@@ -188,11 +188,17 @@ export const SystemInfo = v.looseObject({
 	),
 	disks: v.optional(
 		v.array(v.looseObject({ mount: OptStr, name: OptStr, total_bytes: NumLikeOpt, used_bytes: NumLikeOpt }))
-	)
+	),
+	processes_error: OptStr,
+	disks_error: OptStr
 });
 export type SystemInfo = v.InferOutput<typeof SystemInfo>;
-export function systemInfo() {
-	return api(SystemInfo, '/api/system/info');
+/** The machine for one of its lists; throws the reason when the server could not read that one */
+export async function systemInfo(list: 'processes' | 'disks') {
+	const info = await api(SystemInfo, '/api/system/info');
+	const problem = info[`${list}_error`];
+	if (problem) throw new ApiError(problem, 200);
+	return info;
 }
 
 export const DbStats = v.pipe(

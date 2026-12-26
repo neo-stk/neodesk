@@ -1,10 +1,10 @@
 package servermgmt
 
 import (
+	"context"
 	"os"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // readHost reads /proc, df and the network interfaces, as Node's os module
@@ -29,7 +29,8 @@ func readHost() hostReading {
 	if raw, err := os.ReadFile("/proc/sys/kernel/osrelease"); err == nil {
 		in.release = strings.TrimSpace(string(raw))
 	}
-	in.disks = parseDF(commandOutput(4*time.Second, "df", "-B1", "--output=target,fstype,size,used,avail"))
+	disks, _ := Disks(context.Background())
+	in.disks = realDisks(disks)
 	in.network = networkAddresses()
 	return in
 }

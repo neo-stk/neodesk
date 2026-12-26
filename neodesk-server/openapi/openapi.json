@@ -70985,6 +70985,14 @@
             ]
            }
           },
+          "processes_error": {
+           "type": "string",
+           "description": "Why the processes could not be read, only then"
+          },
+          "disks_error": {
+           "type": "string",
+           "description": "Why the disks could not be read, only then"
+          },
           "disks": {
            "type": "array",
            "items": {

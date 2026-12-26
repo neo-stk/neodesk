@@ -269,9 +269,9 @@
 
 	/* Server */
 	const procRun = $state(idle<tk.SystemInfo>());
-	const doProc = () => void run(procRun, () => tk.systemInfo());
+	const doProc = () => void run(procRun, () => tk.systemInfo('processes'));
 	const diskRun = $state(idle<tk.SystemInfo>());
-	const doDisk = () => void run(diskRun, () => tk.systemInfo());
+	const doDisk = () => void run(diskRun, () => tk.systemInfo('disks'));
 	const dbRun = $state(idle<Awaited<ReturnType<typeof tk.databaseStats>>>());
 	const doDb = () => void run(dbRun, () => tk.databaseStats());
 	const dockerRun = $state(idle<tk.Containers>());
