@@ -170,7 +170,8 @@ func (h *handlers) deleteOverride(w http.ResponseWriter, r *http.Request) {
 }
 
 // change checks the two names, makes the call, writes the audit entry
-// and answers. A name that is no plain word answers 400, a call the API
+// and answers. A name that is no plain word and a permission the code
+// fixes for the role answer 400, a call the API
 // server refused its status and reason, and an error the API server named
 // in a good answer 400; fallback stands in for a reason that is empty. A
 // custom role is
@@ -186,6 +187,13 @@ func (h *handlers) change(w http.ResponseWriter, r *http.Request, role, permissi
 	if err != nil {
 		kit.Fail(w, r, http.StatusBadRequest, err.Error())
 		return
+	}
+	// Putting back the default is what the code does already
+	if granted != nil {
+		if err := fixedNamed(safeRole, []string{safePermission}); err != nil {
+			kit.Fail(w, r, http.StatusBadRequest, err.Error())
+			return
+		}
 	}
 	if auth.IsCustomRole(safeRole) {
 		if !auth.ValidPermission(safePermission) {
