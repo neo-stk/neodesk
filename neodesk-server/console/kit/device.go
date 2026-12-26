@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/limits"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 )
 
@@ -81,6 +82,21 @@ func (d *Deps) RequireDeviceToken(next http.Handler) http.Handler {
 func (d *Deps) LiveDeviceToken(r *http.Request) bool {
 	_, err := d.Authn.RequireDeviceToken(r.Context(), httpx.Latin1(r.Header.Get("Authorization")))
 	return err == nil
+}
+
+// MayRecord reports whether r, an upload of a recording, has the right its
+// route asks for: a live device token, or for the browser viewer's upload the
+// session or the upload token of that recording. It answers nothing.
+func (d *Deps) MayRecord(r *http.Request) bool {
+	id := limits.ViewerRecording(r)
+	if id == "" {
+		return d.LiveDeviceToken(r)
+	}
+	if d.Recordings == nil {
+		return false
+	}
+	rec, err := d.Recordings.Get(r.Context(), id)
+	return err == nil && rec.TakesFrom(r.Header.Get("X-Recording-Token"), UserID(r))
 }
 
 // RequireTokenDeviceMatch refuses a request that names another device than

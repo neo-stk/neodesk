@@ -31,8 +31,8 @@ read" is a GET or HEAD with a session.
 | `FileAccess` | `fileAccessLimiter` | 60 s | `FILE_ACCESS_RATE_LIMIT_MAX`, 120 | address | nothing | Too many file requests. Please try again later. |
 | `Register` | `registerLimiter` | 60 s | `ND_REGISTER_RATE_LIMIT_MAX`, 20 | address | nothing | Too many registration requests. Please slow down. |
 | `Invitation` | `invitationLimiter` (Go only) | 15 min | 20, fixed | address | nothing | Too many invitation requests. Please try again later. |
-| `recordings` | `recordingLimiter` (Go only) | 60 s | 240, fixed | device token and address | everything but `POST /api/record` with a bearer token | Too many requests. Please try again later. |
-| `recordings` | `recordingAddressLimiter` (Go only) | 60 s | 6000, fixed | address | everything but `POST /api/record` with a bearer token | Too many requests. Please try again later. |
+| `recordings` | `recordingLimiter` (Go only) | 60 s | 240, fixed | device token or recording, and address | everything but `POST /api/record` with a bearer token and `PUT /api/recordings/{id}/upload/{pos}` | Too many requests. Please try again later. |
+| `recordings` | `recordingAddressLimiter` (Go only) | 60 s | 6000, fixed | address | everything but `POST /api/record` with a bearer token and `PUT /api/recordings/{id}/upload/{pos}` | Too many requests. Please try again later. |
 
 Every 429 body is `{"success":false,"error":"<text>"}`.
 
@@ -42,10 +42,14 @@ every request.
 
 ## In front of every route: `Set.AppLevel()`
 
-A recording upload (`POST /api/record`) passes the two `recordings` limiters
-first. With a live device token it passes none of those below; without one it
-counts against them like any other request. The token is looked up after the two
-have counted. An upload that came through the client API port was counted there
+A recording upload passes the two `recordings` limiters first: the apps'
+(`POST /api/record`) and the browser viewer's
+(`PUT /api/recordings/{id}/upload/{pos}`). With the right to its recording it
+passes none of those below; without it, it counts against them like any other
+request. The right is a live device token for the apps' uploads. For the
+viewer's it is the session of the account the recording is of, or the upload
+token of a guest link's recording. It is looked up after the two have counted.
+An upload that came through the client API port was counted there
 (`wanRecordingLimiter`, `wanRecordingAddressLimiter`) and isn't counted again.
 
 Node mounted these in `server.js` (step 11 of the pipeline) with
@@ -179,5 +183,7 @@ once, 8 of one address; one more gets 503 `{"error":"Too many large requests"}`.
 A recording upload (`POST /api/record`) needs a live device token before its
 body is read. At most 128,000,000 bytes of these are in memory at once,
 64,000,000 of one address and 32,000,000 of one device. The client API port,
-the API port and the console's port share this room. One more waits up to 15 seconds for room and then
-gets 503 `{"error":"Too many large requests"}`.
+the API port and the console's port share this room, also with the browser
+viewer's uploads, where a recording counts like a device. One more waits up to
+15 seconds for room and then gets 503 `{"error":"Too many large requests"}`, a
+piece of the viewer's 503 `{"success":false,"error":"<text>"}`.

@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
@@ -93,5 +94,68 @@ func TestRecordingUploadsHaveALimitOfTheirOwn(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestViewerRecordingsHaveALimitOfTheirOwn: the browser viewer's uploads count
+// per recording and apart from everything else. Ten supporters and a guest
+// behind one address send a piece a second each, and nobody has to wait.
+func TestViewerRecordingsHaveALimitOfTheirOwn(t *testing.T) {
+	w, _ := roleWorld(t)
+	begin := func(start recordings.Start) string {
+		start.DeviceID, start.Kind, start.Format, start.Mode = "PC1", "terminal", "cast", recordings.ModeAlways
+		rec, err := w.s.deps.Recordings.Begin(context.Background(), start)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec.ID
+	}
+	type viewer struct {
+		*agent
+		recording, token string
+		sent             int
+	}
+	var viewers []*viewer
+	for i := range 12 {
+		id := int64(9100 + i)
+		viewers = append(viewers, &viewer{agent: w.account(id, "operator"), recording: begin(recordings.Start{Source: "browser", UserID: &id})})
+	}
+	token, hash := recordings.NewUploadToken()
+	guest := &viewer{agent: w.agent(), token: token, recording: begin(recordings.Start{Source: "guest", GuestLink: "link-1", UploadTokenHash: hash})}
+	// uploads sends n pieces to a recording and counts the answers
+	uploads := func(v *viewer, recording string, n int) map[int]int {
+		answers := map[int]int{}
+		for range n {
+			header := []string{"Content-Type", "application/octet-stream", "X-CSRF-Token", v.csrf()}
+			if v.token != "" {
+				header = append(header, "X-Recording-Token", v.token)
+			}
+			status := v.do("PUT", fmt.Sprintf("/api/recordings/%s/upload/%d", recording, v.sent), "x", header...).status
+			if answers[status]++; status == http.StatusOK {
+				v.sent++
+			}
+		}
+		return answers
+	}
+
+	for i, v := range append(viewers[:10:10], guest) {
+		if got := uploads(v, v.recording, 60); got[http.StatusOK] != 60 {
+			t.Fatalf("viewer %d of eleven, 60 pieces: %v", i+1, got)
+		}
+	}
+	if got := uploads(viewers[10], viewers[10].recording, 300); got[http.StatusOK] != 240 || got[http.StatusTooManyRequests] != 60 {
+		t.Errorf("one recording alone, 300 pieces: %v, want 240 let in", got)
+	}
+
+	// Without the right to the recording a piece counts as any other request
+	another := viewers[11].recording
+	if got := uploads(viewers[0], another, 60); got[http.StatusForbidden] != 60 {
+		t.Errorf("60 pieces for another account's recording: %v", got)
+	}
+	if got := uploads(&viewer{agent: w.agent(), token: "no-token-of-this-server"}, another, 60); got[http.StatusTooManyRequests] < 20 {
+		t.Errorf("60 more with an unknown token: %v, want at most 40 let in", got)
+	}
+	if got := uploads(viewers[11], another, 60); got[http.StatusOK] != 60 {
+		t.Errorf("60 pieces of the account itself after that: %v", got)
 	}
 }

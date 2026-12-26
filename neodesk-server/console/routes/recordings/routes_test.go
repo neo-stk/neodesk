@@ -661,3 +661,31 @@ func TestUnrecordedSessionsAreOnRecord(t *testing.T) {
 		t.Fatalf("audit entries: %d %v", n, w.AuditRows())
 	}
 }
+
+// TestViewerPiecesTakeRoomInMemory: a piece of the browser viewer is read
+// when there is room for it beside the other recording uploads of its
+// address.
+func TestViewerPiecesTakeRoomInMemory(t *testing.T) {
+	w := newWorld(t, nil)
+	op := w.As("operator")
+	rec := startRecording(t, op, "PC1", "screen")
+	room := w.Server.Deps().Limits.Uploads
+	room.Wait = 20 * time.Millisecond
+	full := httptest.NewRequest("POST", "/api/record", http.NoBody)
+	full.ContentLength = recordings.MaxPiece
+	var done []func()
+	for i := range 4 {
+		_, free, ok := room.Hold(full, "127.0.0.1", "computer-"+strconv.Itoa(i), recordings.MaxPiece)
+		if !ok {
+			t.Fatalf("no room for upload %d", i+1)
+		}
+		done = append(done, free)
+	}
+	if got := upload(op, rec.ID, 0, "frame", 100); got.Status != 503 {
+		t.Errorf("a piece without room: %d %s", got.Status, got.Body)
+	}
+	done[0]()
+	if got := upload(op, rec.ID, 0, "frame", 100); got.Status != 200 {
+		t.Errorf("the piece again with room: %d %s", got.Status, got.Body)
+	}
+}
