@@ -423,6 +423,18 @@ func ParsePatch(raw []byte) (*Patch, error) {
 // and value; name.formatted gives name and formatted.
 var attrPath = regexp.MustCompile(`^([A-Za-z:.0-9]*?:)?([A-Za-z]+)(\[[^\]]*\])?(?:\.([A-Za-z]+))?$`)
 
+// workEmail is a filter that means the address the account keeps.
+var workEmail = regexp.MustCompile(`(?i)\btype\s+eq\s+"work"|\bprimary\s+eq\s+"?true\b`)
+
+// otherEmail reports whether a path names something else than the work or
+// primary address: another address (emails[type eq "home"].value) or
+// another part of one (emails[type eq "work"].type). The account keeps one
+// address, so such a change is taken and ignored.
+func otherEmail(key, filter, sub string) bool {
+	return strings.EqualFold(key, "emails") &&
+		(filter != "" && !workEmail.MatchString(filter) || sub != "" && !strings.EqualFold(sub, "value"))
+}
+
 // UserPatch turns a PATCH into a user change.
 func UserPatch(p *Patch) (UserChange, error) {
 	var c UserChange
@@ -441,6 +453,9 @@ func UserPatch(p *Patch) (UserChange, error) {
 				sub := ""
 				if parts := attrPath.FindStringSubmatch(key); parts != nil {
 					key, sub = parts[2], parts[4]
+					if otherEmail(key, parts[3], sub) {
+						continue
+					}
 				}
 				if strings.EqualFold(sub, "formatted") {
 					// As in the name object, so a display name beside it counts first
@@ -457,6 +472,9 @@ func UserPatch(p *Patch) (UserChange, error) {
 			return c, bad("invalidPath", "The path %q is not understood", op.Path)
 		}
 		key, sub := parts[2], parts[4]
+		if otherEmail(key, parts[3], sub) {
+			continue
+		}
 		if op.Op == "remove" {
 			// Only what can be emptied: the address, the name, the id
 			empty := ""

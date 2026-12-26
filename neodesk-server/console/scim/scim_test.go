@@ -130,6 +130,25 @@ func TestPatchedNameParts(t *testing.T) {
 	}
 }
 
+// A change of another address than the work or primary one leaves the
+// account's address alone.
+func TestPatchedOtherAddress(t *testing.T) {
+	for ops, want := range map[string]string{
+		`{"op":"replace","path":"emails[type eq \"home\"].value","value":"h@example.test"}`:   "<nil>",
+		`{"op":"remove","path":"emails[type eq \"home\"]"}`:                                   "<nil>",
+		`{"op":"replace","path":"emails[type eq \"work\"].primary","value":true}`:             "<nil>",
+		`{"op":"replace","value":{"emails[type eq \"home\"].value":"h@example.test"}}`:        "<nil>",
+		`{"op":"replace","path":"emails[type eq \"work\"].value","value":"w@example.test"}`:   "w@example.test",
+		`{"op":"replace","path":"emails[primary eq true].value","value":"p@example.test"}`:    "p@example.test",
+		`{"op":"remove","path":"emails[type eq \"work\"]"}`:                                   "",
+		`{"op":"replace","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`: "w@example.test",
+	} {
+		if c := userPatch(t, ops); str(c.Email) != want {
+			t.Errorf("%s: %q, want %q", ops, str(c.Email), want)
+		}
+	}
+}
+
 // Group changes: Entra ID adds and removes members with a value list,
 // Okta removes by a member filter and renames without a path.
 func TestGroupChanges(t *testing.T) {
