@@ -801,7 +801,8 @@ type ConnectionWrite struct {
 	// empty for "go-api".
 	Path string
 	Vars EnvVars
-	// Method is "privileged_dropin" or "unit_direct" for "systemd".
+	// Method is "privileged_dropin" or "unit_direct" for "systemd", the last also
+	// when Path is the drop-in.
 	Method string
 }
 
@@ -829,7 +830,8 @@ func (w *ConnectionWrite) Object() *goapi.Object {
 // API, which keeps them in its database and applies them at once. Otherwise it
 // writes the server's variables to the systemd drop-in through the
 // privileged helper, to the systemd unit itself when there is no helper,
-// or to the compose file; the server reads them at its next start.
+// or the drop-in where that sets them, or to the compose file; the server
+// reads them at its next start.
 //
 // Errors: ErrNotConfigurable without a unit or compose file,
 // ErrComposeServerNotFound for a compose file without the server's
@@ -888,23 +890,31 @@ func (s *Service) writeSystemdSettings(ctx context.Context, vars EnvVars) (path,
 	unit := s.opts.SystemdUnit
 	content, err := readText(s.fs, unit)
 	if err != nil {
-		return "", "", s.systemdWriteError(nodeReadError(err, unit))
+		return "", "", systemdWriteError(unit, nodeReadError(err, unit))
+	}
+	// What the drop-in sets wins over the unit, so it goes there then
+	dropIn, err := readText(s.fs, s.opts.SystemdDropIn)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", "", systemdWriteError(s.opts.SystemdDropIn, nodeReadError(err, s.opts.SystemdDropIn))
+	}
+	if len(ParseSystemdEnvironment(dropIn)) > 0 {
+		unit, content = s.opts.SystemdDropIn, dropIn
 	}
 	if err := s.fs.WriteFile(unit, []byte(PatchSystemdEnvironment(content, vars)), 0o644); err != nil {
-		return "", "", s.systemdWriteError(nodeError(err, "open", unit))
+		return "", "", systemdWriteError(unit, nodeError(err, "open", unit))
 	}
 	return unit, "unit_direct", nil
 }
 
-// systemdWriteError explains a refused write of the unit: the console
-// usually runs as a user that may not change it.
-func (s *Service) systemdWriteError(err error) error {
+// systemdWriteError explains a refused write of the unit or its drop-in:
+// the console usually runs as a user that may not change them.
+func systemdWriteError(path string, err error) error {
 	if !errors.Is(err, fs.ErrPermission) {
 		return err
 	}
 	return &FileError{
 		Code: "EACCES",
-		msg: "Cannot write systemd connection settings (permission denied on " + s.opts.SystemdUnit + "). " +
+		msg: "Cannot write systemd connection settings (permission denied on " + path + "). " +
 			"Run once as root: sudo neodesk-setup --update " +
 			"then retry \u2014 or set ALLOW_SHARED_NAT_INITIATOR via a systemd drop-in.",
 		err: err,

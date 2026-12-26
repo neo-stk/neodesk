@@ -406,7 +406,7 @@ func TestConnectionServiceAgainstNode(t *testing.T) {
 	ctx := context.Background()
 	m := &mismatches{t: t}
 	sources, setKinds, restartKinds := map[string]int{}, map[string]int{}, map[string]int{}
-	throughServer := 0
+	throughServer, inDropIn := 0, 0
 	all := m
 	for i, c := range v.Service {
 		label := "case " + strconv.Itoa(i)
@@ -437,6 +437,14 @@ func TestConnectionServiceAgainstNode(t *testing.T) {
 					m.errorf("%s get: called %s %s, Node called %s %s", label, call.Method, call.Path, c.GetCalls[j].Method, c.GetCalls[j].URL)
 				}
 			}
+		}
+
+		if c.Set.JSON != nil && strings.Contains(*c.Set.JSON, `"method":"unit_direct"`) &&
+			(c.State.DropIn.Dir || len(ParseSystemdEnvironment(c.State.DropIn.Text)) > 0) {
+			// Node wrote the unit, whose values the drop-in took back
+			// (TestAModeTheDropInSetsIsWrittenThere)
+			inDropIn++
+			continue
 		}
 
 		st = stageConnection(t, root, c.State)
@@ -509,6 +517,9 @@ func TestConnectionServiceAgainstNode(t *testing.T) {
 		if !reflect.DeepEqual(st.shellCalls, wantShell) {
 			m.errorf("%s restart: shell calls %q, Node made %q", label, st.shellCalls, wantShell)
 		}
+	}
+	if inDropIn != 21 {
+		t.Errorf("%d cases whose drop-in sets the mode, want 21", inDropIn)
 	}
 	if throughServer != 52 {
 		t.Errorf("%d cases now saved through the server, want the 50 without a unit or compose file and 2 in a container", throughServer)
@@ -920,6 +931,29 @@ func TestFileErrorMessages(t *testing.T) {
 	}
 	if nodeError(nil, "open", "/x") != nil || nodeReadError(nil, "/x") != nil {
 		t.Error("no error became one")
+	}
+}
+
+// The drop-in wins over the unit, so a mode it sets is written there and
+// applies.
+func TestAModeTheDropInSetsIsWrittenThere(t *testing.T) {
+	dir := t.TempDir()
+	unit, dropIn := filepath.Join(dir, "unit"), filepath.Join(dir, "drop-in")
+	for path, text := range map[string]string{unit: sampleSystemd, dropIn: "[Service]\nEnvironment=ALWAYS_USE_RELAY=N\n"} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := New(Options{SystemdUnit: unit, SystemdDropIn: dropIn, DockerEnvFile: filepath.Join(dir, "none"), Getenv: envMap(nil)})
+	write, err := s.SetConnectionMode(context.Background(), ConnectionInput{Mode: "relay_only", P2PFallbackMs: 2000.0})
+	if err != nil || write.Path != dropIn {
+		t.Fatalf("wrote %+v, %v", write, err)
+	}
+	if mode, err := s.GetConnectionMode(context.Background()); err != nil || mode.Mode != ModeRelayOnly {
+		t.Errorf("after the save: %+v, %v", mode, err)
+	}
+	if got, _ := os.ReadFile(unit); string(got) != sampleSystemd {
+		t.Error("the unit changed")
 	}
 }
 
