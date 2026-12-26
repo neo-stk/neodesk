@@ -1,6 +1,7 @@
 /**
  * The capacity test page after Stop: a stopped run stores no result, so
  * the status brings the earlier one back; the page says the test stopped.
+ * The badge form shows only once the stored names are known.
  */
 import { cleanup, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
@@ -34,6 +35,7 @@ vi.mock('#lib/ui/toasts.svelte.ts', async (orig) => ({
 	toast: toastMock
 }));
 
+import { getBadge } from '#lib/api/serverAttestation.ts';
 import Page from '../../../src/routes/(console)/server-attestation/+page.svelte';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 
@@ -59,4 +61,21 @@ describe('capacity test page', () => {
 			'Capacity test stopped. The result shown is from the test before.'
 		);
 	}, 15_000);
+
+	test('the badge form waits for the stored names, so a save cannot empty them', async () => {
+		vi.mocked(getBadge)
+			.mockRejectedValueOnce(new Error('No connection'))
+			.mockResolvedValueOnce({
+				config: { badge_title: 'Tested', tier_labels: { iron: 'Steel' } },
+				presentation: null
+			} as unknown as Awaited<ReturnType<typeof getBadge>>);
+		const user = userEvent.setup();
+		render(Page);
+		await user.click(await screen.findByText('server_attestation.badge_settings_title'));
+		expect(await screen.findByText('No connection')).toBeInTheDocument();
+		expect(screen.queryByLabelText('server_attestation.badge_title')).toBeNull();
+
+		await user.click(screen.getByRole('button', { name: 'Retry' }));
+		expect(await screen.findByLabelText('server_attestation.tier_name_iron')).toHaveValue('Steel');
+	});
 });
