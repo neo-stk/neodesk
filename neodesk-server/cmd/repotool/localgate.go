@@ -1000,7 +1000,7 @@ func (g *gate) runInstallerChecks(tools gateTools) {
 	}
 	slices.Sort(files)
 	files = slices.Compact(files)
-	g.runCheck("bash-syntax", "Parse Bash installers and local wrappers", tools["bash"], append([]string{"-n"}, files...), runOptions{timeout: time.Minute})
+	// ShellCheck parses every script too; bash -n would read only the first
 	g.runCheck("shellcheck", "Run ShellCheck on installers and wrappers", tools["shellcheck"], append([]string{"--severity=error"}, files...), runOptions{timeout: 2 * time.Minute})
 
 	for _, c := range [][3]string{
