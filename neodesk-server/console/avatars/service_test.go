@@ -510,3 +510,29 @@ func TestOIDCSyncKeepsAPictureUploadedMeanwhile(t *testing.T) {
 		}
 	})
 }
+
+// A picture stored while the list of pictures is read shows in the next
+// list.
+func TestAPictureStoredDuringAReadShowsAtOnce(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	user := addUser(t, db, "alice")
+	uploaded := append([]byte("\xff\xd8\xff"), make([]byte, 40)...)
+	var svc *Service
+	var once sync.Once
+	// The clock is read right after the list
+	svc = New(Options{DB: db, Now: func() time.Time {
+		once.Do(func() {
+			if _, err := svc.SetUploadedPicture(ctx, user, "image/jpeg", uploaded); err != nil {
+				t.Error(err)
+			}
+		})
+		return time.Now()
+	}})
+	if _, err := svc.GetVersionMap(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if v := svc.GetAvatarVersion(ctx, user); v.String != ImageVersion(uploaded) {
+		t.Errorf("version %+v, want the new picture's", v)
+	}
+}

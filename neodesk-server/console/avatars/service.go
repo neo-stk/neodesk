@@ -79,6 +79,7 @@ type Service struct {
 	directory []DirectoryEntry
 	cached    bool
 	loadedAt  time.Time
+	changes   int64 // counts what forget dropped
 	pending   map[int64]*pendingSync
 	running   sync.WaitGroup
 }
@@ -116,6 +117,7 @@ type Result struct {
 
 func (s *Service) forget() {
 	s.mu.Lock()
+	s.changes++
 	s.cached = false
 	s.directory = nil
 	s.mu.Unlock()
@@ -353,7 +355,8 @@ func (v Versions) Fields(userID int64) (hasAvatar bool, version store.NullString
 }
 
 // loadDirectory returns the list of who has a picture, read from the
-// database when the kept one is older than 30 seconds or was dropped.
+// database when the kept one is older than 30 seconds or was dropped. A
+// list read while a picture changed is not kept: it may lack the change.
 func (s *Service) loadDirectory(ctx context.Context) ([]DirectoryEntry, error) {
 	s.mu.Lock()
 	if s.cached && s.now().Sub(s.loadedAt) <= directoryTTL {
@@ -361,13 +364,17 @@ func (s *Service) loadDirectory(ctx context.Context) ([]DirectoryEntry, error) {
 		s.mu.Unlock()
 		return entries, nil
 	}
+	changes := s.changes
 	s.mu.Unlock()
 	entries, err := listUserAvatarVersions(ctx, s.db)
 	if err != nil {
 		return nil, err
 	}
+	loadedAt := s.now()
 	s.mu.Lock()
-	s.directory, s.cached, s.loadedAt = entries, true, s.now()
+	if s.changes == changes {
+		s.directory, s.cached, s.loadedAt = entries, true, loadedAt
+	}
 	s.mu.Unlock()
 	return entries, nil
 }
