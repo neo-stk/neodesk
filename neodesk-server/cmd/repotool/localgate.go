@@ -122,12 +122,11 @@ func parseGateArgs(args []string, getenv func(string) string, root string) (gate
 		case "--preflight-only":
 			opts.preflightOnly = true
 		case "--report-dir":
-			value := ""
-			if i+1 < len(args) {
-				i++
-				value = args[i]
+			i++
+			if i >= len(args) || args[i] == "" {
+				return opts, errors.New("--report-dir needs a folder")
 			}
-			opts.reportDir = fromRoot(root, value)
+			opts.reportDir = fromRoot(root, args[i])
 		case "--help", "-h":
 			opts.help = true
 		default:

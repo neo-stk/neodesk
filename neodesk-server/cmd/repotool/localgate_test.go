@@ -63,6 +63,11 @@ func TestParseGateArgs(t *testing.T) {
 	if !filepath.IsAbs(opts.reportDir) || !strings.HasSuffix(opts.reportDir, filepath.Join("local-test-results", "test")) {
 		t.Errorf("report dir %q", opts.reportDir)
 	}
+	for _, args := range [][]string{{"--report-dir"}, {"--report-dir", ""}} {
+		if _, err := parseGateArgs(args, noEnv, root); err == nil {
+			t.Errorf("%q was taken", args)
+		}
+	}
 	if opts, _ := parseGateArgs(nil, noEnv, root); opts.reportDir != filepath.Join(root, ".local-test-results") {
 		t.Errorf("default report dir %q", opts.reportDir)
 	}
