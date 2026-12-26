@@ -6365,6 +6365,18 @@ server_update_args() {
     return 0
 }
 
+# say_not_updated COMPARED: the backup before the update failed. The repair
+# of the binaries asks whether to go on without one.
+say_not_updated() {
+    local how="sudo $(basename "$MANAGER_COMMAND"), Repair installation, Repair binaries"
+    print_error "Nothing was updated: the backup before the update failed"
+    if [ "$1" = 1 ]; then
+        print_info "  The other file is still in place. To put the release in: $how"
+    else
+        print_info "  To put the newest release in without a backup: $how"
+    fi
+}
+
 # The backup comes only before a new binary: an update that finds the
 # release installed already makes none, and when the unit and .env stay as
 # they were too, the running server is not restarted. A binary that is not
@@ -6401,8 +6413,7 @@ update_go_install() {
             print_info "Creating backup before update..."
             # Another file than the release's isn't run: the release makes the backup
             if [ "$compared" = 1 ]; then backup_with_staged_binary; else do_backup_silent; fi || {
-                print_error "Nothing was updated: the backup before the update failed"
-                [ "$compared" != 1 ] || print_info "  The other file is still in place. To put the release in: sudo $(basename "$MANAGER_COMMAND"), Repair installation, Repair binaries"
+                say_not_updated "$compared"
                 rm -rf "$STAGED_SERVER_DIR"
                 return 1
             }
@@ -6434,7 +6445,7 @@ update_go_install() {
             *"Already up to date"*) ;;
             *)
                 print_info "Creating backup before update..."
-                do_backup_silent || { print_error "Nothing was updated: the backup before the update failed"; return 1; }
+                do_backup_silent || { say_not_updated 0; return 1; }
                 local -a update_args
                 mapfile -t update_args < <(server_update_args)
                 if ! UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" \
@@ -7595,15 +7606,20 @@ postgresql_left_behind() {
 }
 
 # prune_backups: the newest BACKUP_KEEP (5) of the installer's backups stay,
-# older ones are removed; BACKUP_KEEP=0 keeps them all. The names carry the
-# time, so they sort by age.
+# older ones are removed; BACKUP_KEEP=0 keeps them all. Incomplete ones
+# don't count, and only the newest of them stays. The names carry the time,
+# so they sort by age.
 prune_backups() {
     local keep="${BACKUP_KEEP:-5}" old
-    [[ "$keep" =~ ^[0-9]+$ ]] && [ "$keep" -gt 0 ] && [ -d "$BACKUP_DIR" ] || return 0
+    [ -d "$BACKUP_DIR" ] || return 0
     while IFS= read -r old; do
-        [ -n "$old" ] || continue
         rm -f -- "$old" && print_info "Removed the old backup $(basename "$old")"
-    done < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*.tar.gz' | sort | head -n -"$keep")
+    done < <(
+        find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*-incomplete.tar.gz' | sort | head -n -1
+        if [[ "$keep" =~ ^[0-9]+$ ]] && [ "$keep" -gt 0 ]; then
+            find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*.tar.gz' ! -name '*-incomplete.tar.gz' | sort | head -n -"$keep"
+        fi
+    )
 }
 
 # take_service_file FILE DIR: FILE of the server's folder, read as the
@@ -7654,9 +7670,9 @@ backup_with_staged_binary() {
 }
 
 # do_backup_silent: a backup of the install in BACKUP_DIR; not 0 when it
-# has no complete database or could not be written. Without room for the
-# server's own backup it keeps a copy of the database file, and with
-# BACKUP_NEEDS_ROOM=true nothing.
+# has no complete database, which its name says too (-incomplete), or could
+# not be written. Without room for the server's own backup it keeps a copy
+# of the database file, and with BACKUP_NEEDS_ROOM=true nothing.
 do_backup_silent() {
     local backup_name="neodesk_backup_$(date +%Y%m%d_%H%M%S)"
     local backup_path="$BACKUP_DIR/$backup_name"
@@ -7688,7 +7704,8 @@ do_backup_silent() {
             print_warning "This backup has no complete copy of the database"
             complete=false
         elif binary_backs_up; then
-            print_warning "neodesk-server backup failed: $(tail -n 1 "$LOG_FILE" 2>/dev/null | plain_text). This backup has no complete copy of the database"
+            # Where the archive was: it goes into this backup
+            print_warning "neodesk-server backup failed: $(tail -n 1 "$LOG_FILE" 2>/dev/null | sed 's/\. It is kept as .*//' | plain_text). This backup has no complete copy of the database"
             complete=false
         fi
         if [ -f "$DB_PATH" ]; then
@@ -7719,19 +7736,21 @@ do_backup_silent() {
     fi
     
     # Create archive
-    if ! tar -C "$BACKUP_DIR" -czf "$BACKUP_DIR/$backup_name.tar.gz" "$backup_name"; then
+    local archive_path="$backup_path.tar.gz"
+    [ "$complete" = true ] || archive_path="$backup_path-incomplete.tar.gz"
+    if ! tar -C "$BACKUP_DIR" -czf "$archive_path" "$backup_name"; then
         print_error "The backup could not be written to $BACKUP_DIR"
-        rm -rf "$backup_path" "$BACKUP_DIR/$backup_name.tar.gz"
+        rm -rf "$backup_path" "$archive_path"
         umask "$old_umask"
         return 1
     fi
-    chmod 600 "$BACKUP_DIR/$backup_name.tar.gz" 2>/dev/null || true
+    chmod 600 "$archive_path" 2>/dev/null || true
     rm -rf "$backup_path"
     umask "$old_umask"
 
-    print_success "Backup saved: $BACKUP_DIR/$backup_name.tar.gz (readable by root only)"
-    [ "$complete" = true ] || return 1
+    print_success "Backup saved: $archive_path (readable by root only)"
     prune_backups
+    [ "$complete" = true ]
 }
 
 #===============================================================================
