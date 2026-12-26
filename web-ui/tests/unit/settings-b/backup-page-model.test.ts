@@ -10,6 +10,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	backupErrors,
 	backupValues,
+	lastBackupProblem,
 	nextBackup,
 	pruneCount,
 	restoreStep,
@@ -157,4 +158,23 @@ describe('restore steps', () => {
 		// No confirmation without a file the server reads
 		expect(restoreStep('invalid', true)).toBe('file');
 	});
+});
+
+test('the last backup: when it failed or was incomplete, and why', () => {
+	const t = (key: string, params?: Record<string, string | number>) =>
+		[key, ...Object.values(params ?? {})].join('|');
+	const status = { last_attempt_at: '02:00', last_success_at: null, last_file: null, last_error: null };
+	const when = (at: string) => `at ${at}`;
+	expect(lastBackupProblem(null, t, when)).toBe('');
+	expect(lastBackupProblem(status, t, when)).toBe('');
+	expect(lastBackupProblem({ ...status, last_error: 'disk full' }, t, when)).toBe(
+		'backups_page.last_failed|at 02:00|disk full'
+	);
+	const missing = [
+		{ name: 'peers', reason: 'malformed' },
+		{ name: 'chat_messages', reason: 'locked' }
+	];
+	expect(lastBackupProblem({ ...status, last_error: 'x', last_validation: { missing } }, t, when)).toBe(
+		'backups_page.last_incomplete|at 02:00|nav.devices (peers): malformed; chat_messages: locked'
+	);
 });

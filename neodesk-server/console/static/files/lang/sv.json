@@ -1997,7 +1997,9 @@
     "restore_incomplete": "Den här säkerhetskopian är ofullständig. Den saknar: {tables}. Det som servern har där blir kvar.",
     "restore_not_in": "Inte i den här säkerhetskopian: {tables}. Det som servern har där blir kvar. En tabell som kom med en nyare version kan inte finnas i en äldre säkerhetskopia.",
     "restore_no_accounts": "Den här säkerhetskopian innehåller inga konton, så ingen skulle kunna logga in på en ny server efter återställningen. Sätt allow_missing_accounts till true för att återställa den ändå (--allow-missing-accounts).",
-    "restore_without_accounts": "Återställ utan konton. På en ny server skulle ingen kunna logga in efteråt."
+    "restore_without_accounts": "Återställ utan konton. På en ny server skulle ingen kunna logga in efteråt.",
+    "last_failed": "Säkerhetskopian från {when} misslyckades: {error}",
+    "last_incomplete": "Säkerhetskopian från {when} är ofullständig. Detta gick inte att läsa: {missing}"
   },
   "branding": {
     "app_name": "Applikationsnamn",
@@ -10437,7 +10439,6 @@
       "turned_on": "Enheter behöver nu servernyckeln för att ansluta."
     },
     "side": {
-      "backup_failed": "Den senaste schemalagda säkerhetskopian misslyckades: {error}",
       "backup_soon": "Inom en minut",
       "clock_title": "Serverns klocka",
       "email_off": "Inte konfigurerat. Konsolen skickar ingen e-post.",

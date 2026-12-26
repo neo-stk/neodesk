@@ -1991,7 +1991,9 @@
     "restore_incomplete": "Questo backup è incompleto. Mancano: {tables}. Questo server mantiene ciò che ha lì.",
     "restore_not_in": "Non in questo backup: {tables}. Questo server mantiene ciò che ha lì. Una tabella arrivata con una versione più recente non può essere in un backup precedente.",
     "restore_no_accounts": "Questo backup non contiene account, quindi su un nuovo server nessuno potrebbe accedere dopo il ripristino. Per ripristinarlo comunque, imposta allow_missing_accounts su true (--allow-missing-accounts).",
-    "restore_without_accounts": "Ripristina senza account. Su un nuovo server nessuno potrebbe poi accedere."
+    "restore_without_accounts": "Ripristina senza account. Su un nuovo server nessuno potrebbe poi accedere.",
+    "last_failed": "Il backup del {when} non è riuscito: {error}",
+    "last_incomplete": "Il backup del {when} è incompleto. Non è stato possibile leggere: {missing}"
   },
   "branding": {
     "app_name": "Nome applicazione",
@@ -10431,7 +10433,6 @@
       "turned_on": "Ora i dispositivi hanno bisogno della chiave del server per connettersi."
     },
     "side": {
-      "backup_failed": "L'ultimo backup pianificato non è riuscito: {error}",
       "backup_soon": "Entro un minuto",
       "clock_title": "Orologio del server",
       "email_off": "Non configurato. La console non invia email.",

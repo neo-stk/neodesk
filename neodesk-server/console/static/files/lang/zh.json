@@ -1991,7 +1991,9 @@
     "restore_incomplete": "此备份不完整。缺少：{tables}。此服务器会保留那里现有的内容。",
     "restore_not_in": "此备份中没有：{tables}。此服务器会保留那里现有的内容。新版本才加入的表不可能在旧备份中。",
     "restore_no_accounts": "此备份不包含任何账户，因此恢复后在新服务器上将无人能登录。如仍要恢复，请将 allow_missing_accounts 设为 true（--allow-missing-accounts）。",
-    "restore_without_accounts": "在没有账户的情况下恢复。在新服务器上，之后将无人能登录。"
+    "restore_without_accounts": "在没有账户的情况下恢复。在新服务器上，之后将无人能登录。",
+    "last_failed": "{when} 的备份失败：{error}",
+    "last_incomplete": "{when} 的备份不完整。无法读取：{missing}"
   },
   "branding": {
     "app_name": "应用名称",
@@ -10431,7 +10433,6 @@
       "turned_on": "设备现在需要服务器密钥才能连接。"
     },
     "side": {
-      "backup_failed": "上次计划备份失败：{error}",
       "backup_soon": "一分钟内",
       "clock_title": "服务器时钟",
       "email_off": "未设置。控制台不会发送邮件。",

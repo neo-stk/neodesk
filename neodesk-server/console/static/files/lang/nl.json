@@ -1991,7 +1991,9 @@
     "restore_incomplete": "Deze back-up is onvolledig. Er ontbreekt: {tables}. Wat deze server daar heeft, blijft staan.",
     "restore_not_in": "Niet in deze back-up: {tables}. Wat deze server daar heeft, blijft staan. Een tabel die met een nieuwere versie kwam, kan niet in een oudere back-up zitten.",
     "restore_no_accounts": "Deze back-up bevat geen accounts, dus op een nieuwe server zou na het terugzetten niemand kunnen inloggen. Zet allow_missing_accounts op true om hem toch terug te zetten (--allow-missing-accounts).",
-    "restore_without_accounts": "Terugzetten zonder accounts. Op een nieuwe server zou daarna niemand kunnen inloggen."
+    "restore_without_accounts": "Terugzetten zonder accounts. Op een nieuwe server zou daarna niemand kunnen inloggen.",
+    "last_failed": "De back-up van {when} is mislukt: {error}",
+    "last_incomplete": "De back-up van {when} is onvolledig. Dit kon niet worden gelezen: {missing}"
   },
   "branding": {
     "app_name": "Applicatienaam",
@@ -10431,7 +10433,6 @@
       "turned_on": "Apparaten hebben nu de serversleutel nodig om verbinding te maken."
     },
     "side": {
-      "backup_failed": "De laatste geplande back-up is mislukt: {error}",
       "backup_soon": "Binnen een minuut",
       "clock_title": "Serverklok",
       "email_off": "Niet ingesteld. De console verstuurt geen e-mail.",

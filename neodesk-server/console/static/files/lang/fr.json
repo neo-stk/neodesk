@@ -1991,7 +1991,9 @@
     "restore_incomplete": "Cette sauvegarde est incomplète. Il manque : {tables}. Ce serveur garde ce qu'il y a.",
     "restore_not_in": "Absent de cette sauvegarde : {tables}. Ce serveur garde ce qu'il y a. Une table arrivée avec une version plus récente ne peut pas être dans une sauvegarde plus ancienne.",
     "restore_no_accounts": "Cette sauvegarde ne contient aucun compte : personne ne pourrait se connecter à un nouveau serveur après la restauration. Pour la restaurer quand même, mettez allow_missing_accounts à true (--allow-missing-accounts).",
-    "restore_without_accounts": "Restaurer sans les comptes. Sur un nouveau serveur, personne ne pourrait ensuite se connecter."
+    "restore_without_accounts": "Restaurer sans les comptes. Sur un nouveau serveur, personne ne pourrait ensuite se connecter.",
+    "last_failed": "La sauvegarde du {when} a échoué : {error}",
+    "last_incomplete": "La sauvegarde du {when} est incomplète. Impossible de lire : {missing}"
   },
   "branding": {
     "app_name": "Nom de l'application",
@@ -10435,7 +10437,6 @@
       "turned_on": "Les appareils ont désormais besoin de la clé du serveur pour se connecter."
     },
     "side": {
-      "backup_failed": "La dernière sauvegarde planifiée a échoué : {error}",
       "backup_soon": "D'ici une minute",
       "clock_title": "Horloge du serveur",
       "email_off": "Non configuré. La console n'envoie aucun e-mail.",

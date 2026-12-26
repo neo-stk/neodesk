@@ -2008,7 +2008,9 @@
     "restore_incomplete": "Această copie de rezervă este incompletă. Lipsesc: {tables}. Acest server păstrează ce are acolo.",
     "restore_not_in": "Nu se află în această copie de rezervă: {tables}. Acest server păstrează ce are acolo. Un tabel venit cu o versiune mai nouă nu poate fi într-o copie mai veche.",
     "restore_no_accounts": "Această copie de rezervă nu conține conturi, așa că pe un server nou nimeni nu s-ar putea conecta după restaurare. Pentru a o restaura totuși, setați allow_missing_accounts la true (--allow-missing-accounts).",
-    "restore_without_accounts": "Restaurați fără conturi. Pe un server nou nimeni nu s-ar mai putea conecta apoi."
+    "restore_without_accounts": "Restaurați fără conturi. Pe un server nou nimeni nu s-ar mai putea conecta apoi.",
+    "last_failed": "Copia de rezervă din {when} a eșuat: {error}",
+    "last_incomplete": "Copia de rezervă din {when} este incompletă. Nu s-a putut citi: {missing}"
   },
   "branding": {
     "app_name": "Numele aplicației",
@@ -10479,7 +10481,6 @@
       "turned_on": "Dispozitivele au acum nevoie de cheia serverului pentru a se conecta."
     },
     "side": {
-      "backup_failed": "Ultima copie programată a eșuat: {error}",
       "backup_soon": "În cel mult un minut",
       "clock_title": "Ceasul serverului",
       "email_off": "Neconfigurat. Consola nu trimite e-mailuri.",

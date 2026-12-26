@@ -234,6 +234,22 @@ export function restoreGaps(
 	});
 }
 
+/** The last backup failed or is incomplete: when, and why; '' when it did neither */
+export function lastBackupProblem(
+	status: ScheduleStatus | null | undefined,
+	t: Translate,
+	formatWhen: (at: string) => string
+): string {
+	if (!status?.last_error) return '';
+	const when = formatWhen(status.last_attempt_at ?? '');
+	const missing = status.last_validation?.missing;
+	if (!missing?.length) return t('backups_page.last_failed', { when, error: status.last_error });
+	return t('backups_page.last_incomplete', {
+		when,
+		missing: missing.map((m) => `${tableLabel(m.name, t)}: ${m.reason}`).join('; ')
+	});
+}
+
 /** A part of the server's result as the choices name it; others as the server wrote them */
 export function restoredPartLabel(part: string, t: (key: string) => string): string {
 	const id = part.replace(/ \(.*\)$/, '');

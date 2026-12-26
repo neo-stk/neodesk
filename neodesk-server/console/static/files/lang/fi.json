@@ -1997,7 +1997,9 @@
     "restore_incomplete": "Tämä varmuuskopio on vajaa. Siitä puuttuu: {tables}. Tämän palvelimen tiedot niissä säilyvät.",
     "restore_not_in": "Ei tässä varmuuskopiossa: {tables}. Tämän palvelimen tiedot niissä säilyvät. Uudemman version lisäämä taulu ei voi olla vanhemmassa varmuuskopiossa.",
     "restore_no_accounts": "Tässä varmuuskopiossa ei ole tilejä, joten kukaan ei voisi kirjautua uudelle palvelimelle palautuksen jälkeen. Jos haluat silti palauttaa sen, aseta allow_missing_accounts arvoon true (--allow-missing-accounts).",
-    "restore_without_accounts": "Palauta ilman tilejä. Uudelle palvelimelle ei voisi sen jälkeen kirjautua kukaan."
+    "restore_without_accounts": "Palauta ilman tilejä. Uudelle palvelimelle ei voisi sen jälkeen kirjautua kukaan.",
+    "last_failed": "Varmuuskopio {when} epäonnistui: {error}",
+    "last_incomplete": "Varmuuskopio {when} on vajaa. Tätä ei voitu lukea: {missing}"
   },
   "branding": {
     "app_name": "Sovelluksen nimi",
@@ -10437,7 +10439,6 @@
       "turned_on": "Laitteet tarvitsevat nyt palvelimen avaimen yhdistääkseen."
     },
     "side": {
-      "backup_failed": "Viimeisin ajastettu varmuuskopio epäonnistui: {error}",
       "backup_soon": "Minuutin sisällä",
       "clock_title": "Palvelimen kello",
       "email_off": "Ei määritetty. Konsoli ei lähetä sähköpostia.",

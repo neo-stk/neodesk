@@ -1997,7 +1997,9 @@
     "restore_incomplete": "Denne sikkerhetskopien er ufullstendig. Den mangler: {tables}. Det serveren har der, blir værende.",
     "restore_not_in": "Ikke i denne sikkerhetskopien: {tables}. Det serveren har der, blir værende. En tabell som kom med en nyere versjon, kan ikke være i en eldre sikkerhetskopi.",
     "restore_no_accounts": "Denne sikkerhetskopien inneholder ingen kontoer, så ingen kunne logge på en ny server etter gjenopprettingen. For å gjenopprette den likevel, sett allow_missing_accounts til true (--allow-missing-accounts).",
-    "restore_without_accounts": "Gjenopprett uten kontoer. På en ny server kunne ingen logge på etterpå."
+    "restore_without_accounts": "Gjenopprett uten kontoer. På en ny server kunne ingen logge på etterpå.",
+    "last_failed": "Sikkerhetskopien fra {when} mislyktes: {error}",
+    "last_incomplete": "Sikkerhetskopien fra {when} er ufullstendig. Dette kunne ikke leses: {missing}"
   },
   "branding": {
     "app_name": "Søknadsnavn",
@@ -10437,7 +10439,6 @@
       "turned_on": "Enheter trenger nå servernøkkelen for å koble til."
     },
     "side": {
-      "backup_failed": "Den siste planlagte sikkerhetskopien mislyktes: {error}",
       "backup_soon": "Innen ett minutt",
       "clock_title": "Serverklokke",
       "email_off": "Ikke satt opp. Konsollen sender ingen e-post.",
