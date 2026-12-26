@@ -40,18 +40,28 @@ func getUserAvatar(ctx context.Context, q store.Querier, userID int64) (*Avatar,
 	return a, nil
 }
 
-// setUserAvatar stores a user's picture in place of the one they had.
-func setUserAvatar(ctx context.Context, q store.Querier, userID int64, p Picture, source string) error {
-	_, err := q.Exec(ctx, `INSERT INTO user_avatars (user_id, mime_type, data, version, source, source_url, updated_at)
+// setUserAvatar stores a user's picture in place of the one they had and
+// reports whether it did: a picture from single sign-on never takes the
+// place of one the user uploaded.
+func setUserAvatar(ctx context.Context, q store.Querier, userID int64, p Picture, source string) (bool, error) {
+	keep := ""
+	if source == SourceOIDC {
+		keep = ` WHERE user_avatars.source <> '` + SourceUpload + `'`
+	}
+	res, err := q.Exec(ctx, `INSERT INTO user_avatars (user_id, mime_type, data, version, source, source_url, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, `+store.NowSQL(q.Dialect())+`)
 		ON CONFLICT (user_id) DO UPDATE SET mime_type = excluded.mime_type, data = excluded.data,
 			version = excluded.version, source = excluded.source, source_url = excluded.source_url,
-			updated_at = excluded.updated_at`,
+			updated_at = excluded.updated_at`+keep,
 		userID, p.MimeType, p.Data, p.Version, source, p.SourceURL)
 	if err != nil {
-		return fmt.Errorf("store the picture of user %d: %w", userID, err)
+		return false, fmt.Errorf("store the picture of user %d: %w", userID, err)
 	}
-	return nil
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("store the picture of user %d: %w", userID, err)
+	}
+	return n > 0, nil
 }
 
 // deleteUserAvatar removes a user's picture and returns the number of

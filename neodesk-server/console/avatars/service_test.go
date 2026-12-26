@@ -1,10 +1,13 @@
 package avatars
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -473,6 +476,37 @@ func TestOIDCSyncKeepsAnUploadedPicture(t *testing.T) {
 		a, err := svc.GetAvatar(ctx, user)
 		if err != nil || a == nil || a.Source != SourceOIDC {
 			t.Fatalf("after the removal and a sync: %+v, %v", a, err)
+		}
+	})
+}
+
+// uploading is a picture server that is slow enough for the user to upload
+// a picture of their own meanwhile.
+type uploading func()
+
+func (upload uploading) RoundTrip(r *http.Request) (*http.Response, error) {
+	upload()
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"image/png"}},
+		Body: io.NopCloser(bytes.NewReader(onePixelPNG)), Request: r}, nil
+}
+
+// A picture uploaded while the one of the provider is fetched stays.
+func TestOIDCSyncKeepsAPictureUploadedMeanwhile(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		user := addUser(t, db, "alice")
+		uploaded := append([]byte("\xff\xd8\xff"), make([]byte, 40)...)
+		var svc *Service
+		svc, _ = newTestService(t, db, FetchOptions{Transport: uploading(func() {
+			if _, err := svc.SetUploadedPicture(ctx, user, "image/jpeg", uploaded); err != nil {
+				t.Error(err)
+			}
+		})})
+		if got := svc.SyncOIDCPicture(ctx, user, claims{"picture": "http://pictures.example/a.png"}); got.Action != "skipped" {
+			t.Errorf("sync: %+v, want skipped", got)
+		}
+		if a, err := svc.GetAvatar(ctx, user); err != nil || a == nil || a.Source != SourceUpload {
+			t.Errorf("after the sync: %+v, %v, want the uploaded picture", a, err)
 		}
 	})
 }
