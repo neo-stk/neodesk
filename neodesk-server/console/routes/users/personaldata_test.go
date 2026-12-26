@@ -642,6 +642,22 @@ func TestErasureTakesTheScheduleName(t *testing.T) {
 	})
 }
 
+// A name with a capital umlaut is found in the entries of others too, on
+// both databases.
+func TestErasureFindsANameWithAnUmlaut(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newPDWorld(t, routetest.Options{DB: db})
+		exec(t, w.World, `UPDATE users SET username = 'Änne' WHERE id = ?`, pdOperator)
+		exec(t, w.World, `INSERT INTO audit_log (user_id, action, details) VALUES (6, 'umlaut', 'Asked Änne about the printer')`)
+		if got := w.As("admin").Do("POST", "/api/users/5/erase", pdBody(pdPassword, "keep")); got.Status != http.StatusOK {
+			t.Fatalf("erase: %d %s", got.Status, got.Body)
+		}
+		if got := text(t, w.World, `SELECT details FROM audit_log WHERE action = 'umlaut'`); got != "Asked Erased account about the printer" {
+			t.Errorf("the entry after the erasure: %q", got)
+		}
+	})
+}
+
 // Erasing takes the person out of audit entries the hash chain sealed
 // already. The chain's check still passes, counts those entries as
 // changed by the erasure, and still names an entry changed by hand.
