@@ -74,16 +74,3 @@ test('the theme is its three choices side by side: one click picks one', async (
 	expect(theme.choice).toBe('light');
 	expect(dark).not.toBeChecked();
 });
-
-test('each preference is a settings row with its control beside the name', async () => {
-	await show();
-	for (const id of [
-		'preferences-theme',
-		'preferences-language',
-		'preferences-time-zone',
-		'preferences-accessibility'
-	])
-		expect(document.getElementById(id)).toHaveClass('setting-row');
-	expect(screen.getByRole('combobox', { name: 'settings.language' })).toBeTruthy();
-	expect(screen.getByRole('button', { name: 'account.accessibility_open' })).toBeTruthy();
-});

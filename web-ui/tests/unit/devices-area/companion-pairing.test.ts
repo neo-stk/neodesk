@@ -1,6 +1,5 @@
 /**
- * Add computers › NeoDesk Companion, step 3: the Companion pairs with a one-time code. The
- * step is plain text (companion.step3 has no {page} placeholder any more), and
+ * Add computers › NeoDesk Companion, step 3: the Companion pairs with a one-time code.
  * "Pair with code" opens the pairing dialog on the Pairing codes tab, for the people who
  * may create codes (enrollment.approve).
  */
@@ -50,16 +49,6 @@ function as(permissions: string[]) {
 }
 
 describe('pairing on the NeoDesk Companion tab', () => {
-	test('step 3 is the sentence as written, without a link or a leftover placeholder', () => {
-		as(['enrollment.approve']);
-		render(Page);
-		const step = screen.getByText(STEP3);
-		expect(step.closest('li')?.textContent?.trim()).toBe(STEP3);
-		expect(step.closest('li')?.querySelector('a')).toBeNull();
-		expect(document.body.textContent).not.toContain('{page}');
-		expect(screen.queryByRole('link', { name: 'nav.enter_pairing_code' })).toBeNull();
-	});
-
 	test('Pair with code opens the pairing dialog on the Pairing codes tab', () => {
 		as(['enrollment.approve']);
 		render(Page);

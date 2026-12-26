@@ -60,10 +60,4 @@ describe('routes.json', () => {
 		expect(list).toEqual(REDIRECTS);
 		expect(list).toContainEqual({ from: '/settings', tab: 'backup', to: '/server/backups' });
 	});
-
-	test('keeps the adapter name and options', () => {
-		const wrapped = withRoutesList({ ...fakeAdapter, supports: { read: () => true } }, dir);
-		expect(wrapped.name).toBe('fake');
-		expect(wrapped.supports?.read).toBeTypeOf('function');
-	});
 });

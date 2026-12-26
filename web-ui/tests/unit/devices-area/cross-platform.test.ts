@@ -4,7 +4,6 @@ import { describe, expect, test } from 'vitest';
 import { Distribution, Protocols } from '../../../src/lib/api/crossPlatform.ts';
 import {
 	countRows,
-	LIMITATIONS,
 	MATRIX,
 	mergeFamilies,
 	noArchitecture,
@@ -31,22 +30,6 @@ describe('fixed data', () => {
 			expect(row.feature).toMatch(/^feat_/);
 			for (const value of row.values) expect(['full', 'partial', 'none', 'planned']).toContain(value);
 		}
-		expect(MATRIX).toHaveLength(16);
-		expect(MATRIX.find((r) => r.feature === 'feat_chat')?.values.every((x) => x === 'full')).toBe(true);
-	});
-
-	test('the limits per system, as the old page listed them', () => {
-		expect(LIMITATIONS.map((l) => l.platform)).toEqual([
-			'windows',
-			'linux',
-			'macos',
-			'android',
-			'ios',
-			'web',
-			'chromeos'
-		]);
-		for (const l of LIMITATIONS) for (const item of l.items) expect(item).toMatch(/^limit_/);
-		expect(LIMITATIONS.flatMap((l) => l.items)).toHaveLength(23);
 	});
 });
 

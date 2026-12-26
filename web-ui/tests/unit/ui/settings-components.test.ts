@@ -37,12 +37,6 @@ describe('a page with a summary', () => {
 		const scoped = render(SummaryPageFixture, { withScope: true });
 		expect(scoped.container.querySelector('.settings-body')).toHaveClass('has-scope');
 	});
-
-	test('summaryLast puts the summary after the groups on narrow screens', () => {
-		const { container } = render(SummaryPageFixture, { summaryLast: true });
-		expect(container.querySelector('.settings-body')).toHaveClass('summary-last');
-		expect(screen.getByRole('complementary', { name: 'Summary' })).toHaveTextContent('What a backup holds');
-	});
 });
 
 describe('a keep count in a setting row', () => {

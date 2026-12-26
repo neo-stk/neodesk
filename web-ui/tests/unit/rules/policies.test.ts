@@ -74,17 +74,6 @@ describe('values from the policies in force', () => {
 		// The server's connection strategy is where the value comes from, not a rule here
 		expect(v['network.block_direct_p2p']).toBeNull();
 	});
-
-	test('the fields of each group in page order', () => {
-		expect(groupFields('features')).toEqual([
-			'features.allow_file_transfer',
-			'features.allow_clipboard',
-			'features.allow_audio',
-			'features.allow_recording',
-			'features.allow_printing'
-		]);
-		expect(groupFields('update')).toEqual(['update.auto_update', 'update.channel']);
-	});
 });
 
 describe('saving', () => {

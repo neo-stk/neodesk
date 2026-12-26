@@ -174,11 +174,4 @@ describe('alerts and automation page', () => {
 		expect(screen.getAllByText('shell').length).toBe(2);
 		pageState.url = new URL('http://localhost/app/automation');
 	});
-
-	test('the rules tab has one note; when each rule is checked is said in the rule sheet', async () => {
-		signIn('server_admin', ['server.config', 'device.view', 'audit.view']);
-		render(Page);
-		expect(await screen.findByText('automation.rules_note')).toBeVisible();
-		expect(screen.queryByText(/Rules are checked as values come in/)).toBeNull();
-	});
 });

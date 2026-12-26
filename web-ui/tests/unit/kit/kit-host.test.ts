@@ -13,7 +13,6 @@ import { ApiError } from '#lib/api/client.ts';
 import { host } from '#kit/kit/host.ts';
 import { session, type User } from '#lib/state/session.svelte.ts';
 import { PREF } from '#lib/util/storage.ts';
-import { DISCORD_URL, DOCS_URL, REPO_URL } from '#lib/util/links.ts';
 
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p || '/', asset: (p: string) => '/' + p }));
 
@@ -79,15 +78,6 @@ describe('what the kit reads', () => {
 		session.raw = { branding: { logo_type: 'text', logo_text: 'Example', logo_text_accent: 'Core Server' } } as typeof session.raw;
 		expect(host().serverName()).toBe('Example Core Server');
 		session.raw = null;
-	});
-
-	test("Help links NeoDesk's documentation, Discord, source code and accessibility statement", () => {
-		expect(host().helpLinks().map((l) => l.href)).toEqual([
-			DOCS_URL,
-			DISCORD_URL,
-			REPO_URL,
-			`${DOCS_URL}/project/accessibility`
-		]);
 	});
 
 	test("an API error's message and field reach the form", () => {

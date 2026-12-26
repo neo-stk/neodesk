@@ -1,8 +1,7 @@
 /**
  * Settings › Branding on the settings pattern (PATTERN.md): one save bar
  * for the whole tab, the client app's fields too; a logo file waits for
- * Save like any change; examples and empty-field behaviour in the help,
- * not in the fields. The mode and the fields both stores share are in
+ * Save like any change. The mode and the fields both stores share are in
  * branding-mode.test.ts.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
@@ -87,14 +86,6 @@ describe('Settings › Branding', () => {
 		);
 	}, 20_000);
 
-	test('the console preview comes before the groups on a narrow screen, not next to the client app preview', async () => {
-		await loaded();
-		const body = document.querySelector('.settings-body')!;
-		expect(body).not.toHaveClass('summary-last');
-		expect(screen.getByRole('heading', { name: 'Console preview' })).toBeInTheDocument();
-		expect(screen.getByRole('complementary', { name: 'Console preview' })).toBeInTheDocument();
-	}, 20_000);
-
 	test('the client app preview sits in the side column next to the fields and follows them', async () => {
 		const user = userEvent.setup();
 		await loaded();
@@ -171,16 +162,5 @@ describe('Settings › Branding', () => {
 		);
 		expect(settingsApi.saveBranding).not.toHaveBeenCalled();
 		expect(clientApi.saveClientBranding).not.toHaveBeenCalled();
-	}, 20_000);
-
-	test('fields hold no examples; the help says what an empty heading shows', async () => {
-		await loaded();
-		const placeholders = [...document.querySelectorAll<HTMLInputElement>('.branding-tab [placeholder]')]
-			.filter((el) => el.type !== 'search')
-			.map((el) => `${el.id}: ${el.placeholder}`);
-		expect(placeholders).toEqual([]);
-		expect(screen.getByLabelText('branding.login_heading')).toHaveAccessibleDescription(
-			'The big line on the sign-in page. Empty shows "auth.login_title".'
-		);
 	}, 20_000);
 });

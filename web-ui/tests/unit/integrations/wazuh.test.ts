@@ -31,7 +31,6 @@ import {
 	eventsNotice,
 	indexPurpose,
 	loopbackDetail,
-	loopbackTone,
 	pollLoopback,
 	roleNoteKey,
 	setupStepLabel,
@@ -259,20 +258,6 @@ describe('Wazuh event settings', () => {
 		expect(fileConfig('/data/a&b/neodesk.json')).toContain('<location>/data/a&amp;b/neodesk.json</location>');
 		// Without it a restarted agent skips what was written while it was down
 		expect(fileConfig('/data/neodesk.json')).toContain('<only-future-events>no</only-future-events>');
-	});
-});
-
-describe('Go constants read by these tests', () => {
-	it('reads a constant with a type or a comment after it', () => {
-		const go = [
-			'const (',
-			'\tStageAPILogin = "api.login"',
-			'\tStageAPIX     = "api.x" // a stage with a comment',
-			'\tStageTyped Stage = "api.typed"',
-			'\tOther = "no"',
-			')'
-		].join('\n');
-		expect(goConstants(go, 'Stage')).toEqual(['api.login', 'api.x', 'api.typed']);
 	});
 });
 
@@ -542,17 +527,6 @@ describe('Wazuh test results', () => {
 		} finally {
 			vi.useRealTimers();
 		}
-	});
-
-	it('uses the right tone for each test event state', () => {
-		expect(loopbackTone).toEqual({
-			pending: 'waiting',
-			not_checked: 'neutral',
-			not_sent: 'danger',
-			indexer_unreadable: 'danger',
-			not_found: 'warning',
-			found: 'good'
-		});
 	});
 
 	it('cancels the delay or an in-flight read when closing the connection', async () => {

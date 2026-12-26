@@ -116,15 +116,6 @@ test('while the dashboards could not be loaded, nothing can be saved over them',
 });
 
 describe('customizing the built-in dashboard', () => {
-	test('Customize and the dashboard menu sit in the page header, with no intro text', async () => {
-		render(Page, early());
-		await loaded();
-		const head = screen.getByRole('heading', { level: 1, name: 'nav.dashboard' }).parentElement!;
-		expect(within(head).getByRole('button', { name: 'Customize' })).toBeTruthy();
-		expect(within(head).getByRole('button', { name: 'Dashboard options' })).toBeTruthy();
-		expect(screen.queryByText('dashboard.page_intro')).toBeNull();
-	});
-
 	test('a note added and filled in is saved with Done, after the built-in widgets', async () => {
 		const user = userEvent.setup();
 		render(Page, early());

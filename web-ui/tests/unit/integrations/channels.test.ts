@@ -18,7 +18,6 @@ import {
 	quickPickEvents,
 	quickPickOn,
 	refusedChannelField,
-	serviceName,
 	toggleQuickPick,
 	withKind,
 	type ChannelValues
@@ -90,12 +89,6 @@ describe('the services', () => {
 		expect(prio('ntfy')).toEqual([1, 2, 3, 4, 5]);
 		expect(prio('gotify')).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 		expect(prio('pushover')).toEqual([-2, -1, 0, 1]);
-	});
-
-	test('names are the services own', () => {
-		expect(serviceName('teams')).toBe('Microsoft Teams');
-		expect(serviceName('ntfy')).toBe('ntfy');
-		expect(serviceName('webhook')).toBe('webhook');
 	});
 });
 

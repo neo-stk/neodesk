@@ -1,9 +1,8 @@
 /**
  * Settings › Appearance on the settings pattern (PATTERN.md): one save
  * bar that names each change, Discard instead of Revert, a filter, a
- * picked background that waits for Save like any other change, examples in
- * the help instead of in the fields, and a danger zone that names what
- * Reset removes.
+ * picked background that waits for Save like any other change, and a
+ * danger zone that names what Reset removes.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
@@ -113,18 +112,6 @@ describe('Settings › Appearance', () => {
 		expect(document.getElementById('font-heading-search')).not.toBeVisible();
 	}, 20_000);
 
-	test('fields hold no examples; sliders say their value', async () => {
-		await loaded();
-		const placeholders = [...document.querySelectorAll<HTMLInputElement>('.branding-form [placeholder]')]
-			.filter((el) => el.getAttribute('role') !== 'combobox' && el.type !== 'search')
-			.map((el) => `${el.id}: ${el.placeholder}`);
-		expect(placeholders).toEqual([]);
-		expect(screen.getByRole('slider', { name: 'branding.bg_blur', hidden: true })).toHaveAttribute(
-			'aria-valuetext',
-			'0 px'
-		);
-	}, 20_000);
-
 	test('the default theme is one line of choices; the picked one says what it does; Custom still opens its colours', async () => {
 		const user = userEvent.setup();
 		await loaded();
@@ -139,15 +126,6 @@ describe('Settings › Appearance', () => {
 			'aria-controls',
 			'branding-custom-colors'
 		);
-	}, 20_000);
-
-	test('when changes apply is said once, in the preview; rows use the width beside it', async () => {
-		await loaded();
-		expect(document.body).not.toHaveTextContent('settings.appearance.save_effect');
-		expect(screen.getByRole('complementary', { name: 'settings.side.preview_title' })).toHaveTextContent(
-			'After you save, everyone sees them the next time they load a page.'
-		);
-		expect(document.querySelector('.appearance-tab')).toHaveClass('side-rows', 'side-sticky');
 	}, 20_000);
 
 	test('Reset is in the danger zone and its question names what goes and what stays', async () => {

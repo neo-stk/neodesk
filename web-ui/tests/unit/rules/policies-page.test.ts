@@ -386,23 +386,6 @@ describe('policies page', () => {
 		).toBeInTheDocument();
 	});
 
-	test('Session approval says what each mode does in both apps, and when NeoDesk Desktop takes its own password', async () => {
-		signIn('global_admin', EDITOR);
-		await openPage();
-		const row = document.getElementById('pol-connection-mode') as HTMLElement;
-		expect(row).toHaveTextContent(/^.*What NeoDesk does when staff connect\./);
-		expect(row).not.toHaveTextContent('What the receiver app does');
-		expect(row).toHaveTextContent('Always ask: someone at the computer always has to click Allow.');
-		// Where nobody may connect without asking, Desktop's and the
-		// Companion's permanent password lets nobody in either (#1017);
-		// Headless isn't under the setting
-		expect(row).toHaveTextContent(
-			'While nobody may connect without asking, NeoDesk Desktop and NeoDesk Companion take no permanent password either; sessions already running go on.'
-		);
-		expect(row).toHaveTextContent("NeoDesk Headless doesn't follow this setting.");
-		expect(row).not.toHaveTextContent('keeps its own password in the other two modes');
-	});
-
 	test('no internal key is on screen; the filter still finds a setting by it', async () => {
 		signIn('global_admin', EDITOR);
 		const user = userEvent.setup();

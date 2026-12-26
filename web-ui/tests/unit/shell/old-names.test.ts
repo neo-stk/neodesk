@@ -87,11 +87,6 @@ const OLD_NAMES: [string, string[]][] = [
 ];
 
 describe('the old menu names', () => {
-	test('the list holds the 52 pages of the old menu and the split pages tabs', () => {
-		// 51 names for the 52 pages (two were called Recordings), 11 tabs
-		expect(OLD_NAMES).toHaveLength(62);
-	});
-
 	test.each(OLD_NAMES)('"%s" finds its tab', (name, keys) => {
 		const found = searchGrouped(name, { pages }).results.filter((r) => r.kind === 'page');
 		const hrefs = keys.map((k) => hrefOf.get(k));

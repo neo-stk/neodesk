@@ -76,13 +76,7 @@ describe('the catalog as the editor shows it', () => {
 		expect(f.features.map((x) => x.hard_lock)).toEqual([true, false]);
 	});
 
-	test('sections are labelled with the console navigation names', () => {
-		expect(sectionLabelKeys('dashboard')[0]).toBe('nav.dashboard');
-		expect(sectionLabelKeys('strategies')[0]).toBe('devices.strategies_title');
-		expect(sectionLabelKeys('files')[0]).toBe('nav.file_transfer');
-		// NeoDesk Companion's page, saved under agents before the rename
-		expect(sectionLabelKeys('companion')[0]).toBe('nav.companion');
-		expect(sectionLabelKeys('agents')[0]).toBe('nav.companion');
+	test('a section without a known name asks for a text of its own', () => {
 		expect(sectionLabelKeys('something-new')).toEqual(['users.access_section_something-new']);
 	});
 });

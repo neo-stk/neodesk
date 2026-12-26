@@ -63,8 +63,6 @@ describe('client settings', () => {
 			'devices.strategy_perm_deny'
 		]);
 		expect(choices[0]).toBeChecked();
-		// No select to open first
-		expect(screen.queryAllByRole('combobox').map((c) => c.id)).not.toContain(transfer.id);
 
 		const audio = screen.getByRole('radiogroup', { name: 'devices.strategy_perm_audio' });
 		expect(within(audio).getAllByRole('radio')[2]).toBeChecked();

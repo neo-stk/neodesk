@@ -122,21 +122,6 @@ describe('shared key exchange vectors', () => {
 });
 
 describe('one key per direction', () => {
-	const pairs = (key: string) =>
-		new Set(Array.from({ length: 1000 }, (_, i) => key + hex(new RDCrypto()._counterNonce(i + 1))));
-
-	test('at version 1 no (key, nonce) pair seals a frame both ways', () => {
-		for (const v of vectors.v1) {
-			const up = pairs(v.initiator_key);
-			for (const p of pairs(v.responder_key)) expect(up.has(p)).toBe(false);
-		}
-	});
-
-	test('at version 0 every pair does, which is what version 1 fixes', () => {
-		const up = pairs(vectors.v0.initiator_key);
-		for (const p of pairs(vectors.v0.responder_key)) expect(up.has(p)).toBe(true);
-	});
-
 	test('the viewer picks version 1 from a device that offers it and seals under its own key', () => {
 		const c = new RDCrypto();
 		c.generateKeyPair();

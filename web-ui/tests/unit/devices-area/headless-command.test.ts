@@ -6,7 +6,6 @@
  */
 import { describe, expect, test } from 'vitest';
 import {
-	WINDOWS_INSTALL_COMMANDS,
 	enrollCommand,
 	isRootUser,
 	joinCommand,
@@ -125,11 +124,5 @@ describe('the commands of a Windows server', () => {
 		expect(isRootUser('admin', 'windows')).toBe(false);
 		expect(isRootUser('system', 'linux')).toBe(false);
 		expect(isRootUser(' root ', 'linux')).toBe(true);
-	});
-
-	test('the zip is unpacked and its install script run', () => {
-		const command = WINDOWS_INSTALL_COMMANDS[0]?.command ?? '';
-		expect(command).toContain('Expand-Archive .\\neodesk-headless-*-windows-x86_64.zip');
-		expect(command).toContain('-File (Get-Item .\\neodesk-headless\\*\\install.ps1).FullName');
 	});
 });

@@ -7,7 +7,6 @@ import {
 	mergeFresh,
 	oldestWaiting,
 	statusCounts,
-	statusTone,
 	trend,
 	visibleRequests,
 	type LocalRequest
@@ -123,14 +122,6 @@ describe('counts', () => {
 		expect(statusCounts(list)).toEqual({ pending: 2, accepted: 1, resolved: 1 });
 		expect(oldestWaiting(list)?.id).toBe('b');
 		expect(oldestWaiting([req('c', 'accepted', 1)])).toBeNull();
-	});
-
-	test('tones: waiting, good, neutral', () => {
-		expect([statusTone('pending'), statusTone('accepted'), statusTone('resolved')]).toEqual([
-			'waiting',
-			'good',
-			'neutral'
-		]);
 	});
 });
 

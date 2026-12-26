@@ -74,14 +74,6 @@ test('with the saved channel picked, the choice has no line repeating it', async
 	expect(panel.textContent).not.toContain('Now: Stable');
 });
 
-test('the group says once when a change of channel applies', async () => {
-	render(UpdatesTab);
-	const panel = await screen.findByRole('region', { name: 'updates.channel_title' });
-	expect(panel.textContent).toContain('Applies to the next check for updates.');
-	// Software updates above already says nothing is installed before Install
-	expect(panel.textContent).not.toContain('Nothing is installed');
-});
-
 test('picking a channel saves nothing and the save bar names the change', async () => {
 	await pickDevelopment();
 	expect(api.setUpdateChannel).not.toHaveBeenCalled();

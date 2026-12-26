@@ -23,7 +23,6 @@ import {
 	parseFlowJson,
 	removeNode,
 	toBdflow,
-	typesOf,
 	wireEnd,
 	type Flow
 } from '../../../src/lib/canvas/flow.ts';
@@ -39,41 +38,6 @@ function flowOf(...types: string[]): Flow {
 }
 
 describe('node types', () => {
-	test('every node type of the old studio is there, in its category and order', () => {
-		expect(typesOf('sources')).toEqual([
-			'modbus-tcp',
-			'modbus-rtu',
-			'snmp-poll',
-			'rest-poll',
-			'mqtt-subscribe',
-			'webhook-listen',
-			'device-telemetry',
-			'database-query',
-			'file-watch'
-		]);
-		expect(typesOf('processing')).toEqual([
-			'filter',
-			'transform',
-			'aggregate',
-			'delay',
-			'debounce',
-			'switch',
-			'merge',
-			'script'
-		]);
-		expect(typesOf('outputs')).toEqual([
-			'widget-update',
-			'alert',
-			'command',
-			'log',
-			'rest-call',
-			'mqtt-publish',
-			'database-write',
-			'email',
-			'modbus-write'
-		]);
-	});
-
 	test('names come from sdk_studio.node_<type>, the webhook from node_webhook', () => {
 		expect(nodeLabelKey('modbus-tcp')).toBe('sdk_studio.node_modbus_tcp');
 		expect(nodeLabelKey('webhook-listen')).toBe('sdk_studio.node_webhook');

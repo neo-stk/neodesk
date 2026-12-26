@@ -102,7 +102,7 @@ describe('rule sheet', () => {
 		const user = userEvent.setup();
 		const onsaved = vi.fn();
 		render(RuleSheet, { rule: null, onclose: () => {}, onsaved });
-		const scope = screen.getByRole('radiogroup', { name: 'automation.scope_device' });
+		screen.getByRole('radiogroup', { name: 'automation.scope_device' });
 		expect(screen.getByRole('radio', { name: 'automation.scope_all' })).toBeChecked();
 		const id = screen.getByLabelText('Device ID');
 		expect(id).not.toBeVisible();
@@ -117,7 +117,6 @@ describe('rule sheet', () => {
 		await user.click(screen.getByRole('button', { name: 'automation.create_rule' }));
 		await vi.waitFor(() => expect(onsaved).toHaveBeenCalled());
 		expect(writes()[0]?.body).toMatchObject({ scope_device_id: '900100001' });
-		expect(scope).toBeTruthy();
 	});
 
 	test('a date field rule picks a date field the account sees and sends its key, the days and lte', async () => {

@@ -2,7 +2,7 @@
 	import SettingsPage from '#lib/settings/SettingsPage.svelte';
 	import SettingsGroup from '#lib/ui/settings/SettingsGroup.svelte';
 
-	let { summaryLast = false, withScope = false }: { summaryLast?: boolean; withScope?: boolean } = $props();
+	let { withScope = false }: { withScope?: boolean } = $props();
 </script>
 
 {#snippet scopeSnippet()}<label for="fx-org">Organization</label><select id="fx-org"
@@ -14,7 +14,6 @@
 	allowed
 	title="Backups"
 	description="Copies of the server."
-	{summaryLast}
 	scope={withScope ? scopeSnippet : undefined}
 >
 	{#snippet summary()}<p>What a backup holds</p>{/snippet}

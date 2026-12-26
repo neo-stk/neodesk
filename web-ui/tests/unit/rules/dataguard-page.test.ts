@@ -110,15 +110,4 @@ describe('data loss prevention page', () => {
 		);
 		expect(requests).not.toContain('/api/dataguard/events');
 	});
-
-	test('the client note is one notice at the top, and type and action are plain text, not tags', async () => {
-		signIn();
-		render(Page);
-		const table = await screen.findByRole('table', { name: 'dataguard.tab_policies' });
-		await vi.waitFor(() => expect(table).toHaveTextContent('dataguard.action_block'));
-		expect(document.querySelector('.dg-page .tag')).toBeNull();
-		const note = document.getElementById('dg-client-note');
-		expect(note).toHaveTextContent('dataguard.client_note');
-		expect(screen.getAllByText('dataguard.client_note')).toHaveLength(1);
-	});
 });
