@@ -1,6 +1,7 @@
 package integrations_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -389,6 +390,18 @@ func TestRuleChannelsAndChannelNames(t *testing.T) {
 		if res := a.Do("PUT", "/api/integrations/rule-channels/99999", `{"channels":[]}`); res.Status != http.StatusNotFound {
 			t.Errorf("a rule that isn't there: %d", res.Status)
 		}
+		// a database that fails says nothing about the rule
+		rename := func(from, to string) {
+			t.Helper()
+			if _, err := w.DB.Exec(context.Background(), "ALTER TABLE alert_rules RENAME COLUMN "+from+" TO "+to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rename("name", "name_gone")
+		if res := a.Do("GET", at, ""); res.Status != http.StatusInternalServerError {
+			t.Errorf("the channels while the database fails: %d %s, want 500", res.Status, res.Body)
+		}
+		rename("name_gone", "name")
 		if rows := strings.Join(w.AuditRows(), "\n"); !strings.Contains(rows, "alert_rule_channels_changed|") || strings.Contains(rows, "s3cr3t") {
 			t.Errorf("audit:\n%s", rows)
 		}
