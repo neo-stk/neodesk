@@ -940,7 +940,7 @@ func (s *Server) runDueFleetTasks(now time.Time) {
 		if task.ScheduleType == "cron" {
 			next, _ = fleetNextRun("cron", task.ScheduleValue, now)
 		}
-		if _, _, err := s.runFleetTask(fmt.Sprintf("schedule:%s", task.CreatedBy), task, next, nil); err != nil {
+		if _, _, err := s.runFleetTask(fleetSchedulePrefix+fleetAccount(task.CreatedBy, ""), task, next, nil); err != nil {
 			log.Printf("[fleet] scheduled task %d: %v", task.ID, err)
 		}
 	}
