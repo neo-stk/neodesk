@@ -1018,7 +1018,8 @@ test_backup_uses_the_servers_backup() (
     printf 'SESSION_SECRET=kept\n' > "$CONSOLE_PATH/.env"
     cat > "$RUSTDESK_PATH/neodesk-server" <<FAKE
 #!/bin/bash
-# Stands in for the binary: upgrade-env --from FILE, backup [--out DIR] (its commands)
+# Stands in for the binary: upgrade-env --from FILE, backup [--out DIR],
+# verify-release --manifest FILE (its commands)
 printf '%s|%s\n' "\$*" "\$NEODESK_ENV_FILE" > "$TEST_DIR/args"
 [ -f "$TEST_DIR/backup-fails" ] && { echo "open PostgreSQL: refused" >&2; exit 1; }
 printf 'archive\n' > "\$3/neodesk-full-backup.zip"
@@ -1041,7 +1042,7 @@ FAKE
     case "$out" in *"neodesk-server backup failed: open PostgreSQL: refused"*) ;; *) fail "the failed server backup is not said: $out" ;; esac
     # Listed to a file first: grep -q stops at its first match, and with
     # pipefail tar's broken pipe would fail the check
-    tar -tzf "$BACKUP_DIR"/neodesk_backup_*.tar.gz > "$TEST_DIR/backup.list" || fail "the backup can't be listed"
+    tar -tzf "$BACKUP_DIR"/neodesk_backup_*-incomplete.tar.gz > "$TEST_DIR/backup.list" || fail "the backup isn't there as an incomplete one: $(ls "$BACKUP_DIR")"
     grep -q 'db_v2.sqlite3$' "$TEST_DIR/backup.list" || fail "without the server's backup the database file is not in the backup"
 
     cp "$RUSTDESK_PATH/neodesk-server" "$TEST_DIR/before"
@@ -1050,6 +1051,7 @@ FAKE
     systemctl() { fail "the update went on without a backup: systemctl $*"; }
     out=$(update_go_install 2>&1) && fail "an update without a backup reported success: $out"
     case "$out" in *"Nothing was updated: the backup before the update failed"*) ;; *) fail "the update does not say why it stopped: $out" ;; esac
+    case "$out" in *"NEODESK_ENV_FILE=$CONSOLE_PATH/.env $RUSTDESK_PATH/neodesk-server update --no-backup"*) ;; *) fail "the update does not name the way around: $out" ;; esac
     cmp -s "$TEST_DIR/before" "$RUSTDESK_PATH/neodesk-server" || fail "an update without a backup replaced the server"
     rm -rf "$TEST_DIR"
 )
@@ -1102,7 +1104,7 @@ test_backups_are_for_root_only() (
 
 # LINUX-NATIVE-16: the newest BACKUP_KEEP (5) of the installer's backups
 # stay, older ones go; BACKUP_KEEP=0 keeps every one, and other files in the
-# folder stay.
+# folder stay. Incomplete ones don't count, and only the newest of them stays.
 test_old_backups_are_pruned() (
     load
     print_step() { :; }
@@ -1115,8 +1117,14 @@ test_old_backups_are_pruned() (
     for day in 01 02 03 04 05 06; do
         printf 'old\n' > "$BACKUP_DIR/neodesk_backup_202601${day}_000000.tar.gz"
     done
+    for day in 07 08; do
+        printf 'short\n' > "$BACKUP_DIR/neodesk_backup_202601${day}_000000-incomplete.tar.gz"
+    done
     printf 'mine\n' > "$BACKUP_DIR/notes.txt"
     do_backup_silent >/dev/null 2>&1 || fail "the backup failed"
+    [ "$(ls "$BACKUP_DIR" | grep -- -incomplete)" = neodesk_backup_20260108_000000-incomplete.tar.gz ] \
+        || fail "not only the newest incomplete backup stays: $(ls "$BACKUP_DIR")"
+    rm "$BACKUP_DIR"/*-incomplete.tar.gz
     [ "$(ls "$BACKUP_DIR"/neodesk_backup_*.tar.gz | wc -l)" = 5 ] || fail "not five backups stay: $(ls "$BACKUP_DIR")"
     [ ! -e "$BACKUP_DIR/neodesk_backup_20260101_000000.tar.gz" ] && [ ! -e "$BACKUP_DIR/neodesk_backup_20260102_000000.tar.gz" ] \
         || fail "the oldest backups stayed: $(ls "$BACKUP_DIR")"
@@ -1127,6 +1135,15 @@ test_old_backups_are_pruned() (
     sleep 1
     BACKUP_KEEP=0 do_backup_silent >/dev/null 2>&1 || fail "the backup with BACKUP_KEEP=0 failed"
     [ "$(ls "$BACKUP_DIR"/neodesk_backup_*.tar.gz | wc -l)" = 7 ] || fail "BACKUP_KEEP=0 removed backups: $(ls "$BACKUP_DIR")"
+
+    printf 'short\n' > "$BACKUP_DIR/neodesk_backup_20260108_000000-incomplete.tar.gz"
+    printf '#!/bin/bash\n# backup [--out DIR]\nexit 1\n' > "$RUSTDESK_PATH/neodesk-server"
+    chmod +x "$RUSTDESK_PATH/neodesk-server"
+    LOG_FILE="$TEST_DIR/log"
+    sleep 1
+    BACKUP_KEEP=7 do_backup_silent >/dev/null 2>&1 && fail "an incomplete backup counts as complete"
+    [ "$(ls "$BACKUP_DIR"/neodesk_backup_*.tar.gz | wc -l)" = 8 ] && [ ! -e "$BACKUP_DIR/neodesk_backup_20260108_000000-incomplete.tar.gz" ] \
+        || fail "not the seven complete backups and the new incomplete one stay: $(ls "$BACKUP_DIR")"
     rm -rf "$TEST_DIR"
 )
 

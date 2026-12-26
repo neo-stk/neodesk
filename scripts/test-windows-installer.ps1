@@ -1522,6 +1522,21 @@ function Test-BackupUsesTheServersBackup {
     $zip = @(Get-ChildItem -Path $script:BACKUP_DIR -Filter '*.zip')[0]
     $names = Get-ZipNames $zip.FullName
     if ($names -notcontains 'db_v2.sqlite3') { Fail "without the server backup the database file is not in the backup: $($names -join ', ')" }
+
+    # Only the newest incomplete backup stays, also when it is a folder, and
+    # the complete ones stay beside it
+    $whole = Join-Path $script:BACKUP_DIR 'neodesk_backup_20260101_000000.zip'
+    Set-Content -Path $whole -Value 'zip'
+    Rename-Item -Path $zip.FullName -NewName 'neodesk_backup_20260102_000000-incomplete.zip'
+    if ((Do-BackupSilent 6> $null) -ne $false) { Fail 'an incomplete backup counts as complete' }
+    $left = @(Get-ChildItem -Path $script:BACKUP_DIR | Sort-Object Name | ForEach-Object { $_.Name })
+    if ($left.Count -ne 2 -or $left[0] -ne 'neodesk_backup_20260101_000000.zip' -or $left[1] -notlike '*-incomplete.zip' -or $left[1] -like '*20260102*') { Fail "after an incomplete backup: $($left -join ', ')" }
+    Rename-Item -Path (Join-Path $script:BACKUP_DIR $left[1]) -NewName 'neodesk_backup_20260102_000000-incomplete.zip'
+    function Copy-Item { throw 'the disk is full' }
+    if ((Do-BackupSilent 6> $null) -ne $false) { Fail 'a backup that broke off counts as complete' }
+    Remove-Item function:Copy-Item
+    $left = @(Get-ChildItem -Path $script:BACKUP_DIR | Sort-Object Name | ForEach-Object { $_.Name })
+    if (($left -join ' ') -ne 'neodesk_backup_20260101_000000.zip neodesk_backup_20260102_000000-incomplete.zip') { Fail "a backup that copied nothing left: $($left -join ', ')" }
     Remove-Item -Recurse -Force $dir
 }
 
