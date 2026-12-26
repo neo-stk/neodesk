@@ -823,6 +823,23 @@ func (s *Service) releaseSync(ctx context.Context, connID, kind, token string) {
 		connID, kind, token)
 }
 
+// maxStoredNotes is how many notes of a run its record keeps.
+const maxStoredNotes = 50
+
+// notesJSON is the notes as the record keeps them: the first ones, each
+// clipped, and how many more there were.
+func notesJSON(notes []string) string {
+	kept := []string{}
+	for _, n := range notes[:min(len(notes), maxStoredNotes)] {
+		kept = append(kept, clip(n, 1000))
+	}
+	if more := len(notes) - len(kept); more > 0 {
+		kept = append(kept, fmt.Sprintf("and %d more", more))
+	}
+	raw, _ := json.Marshal(kept)
+	return string(raw)
+}
+
 // storeSync writes the run's record, only while the run still holds its
 // claim under the generation it started with. A superseded run writes
 // none: a changed address or group dropped the record with the
@@ -836,12 +853,8 @@ func (s *Service) storeSync(ctx context.Context, c *Connection, run *syncRun, ki
 	if ok {
 		okMS = "?"
 	}
-	notes, _ := json.Marshal(res.Notes)
-	if len(res.Notes) == 0 {
-		notes = []byte("[]")
-	}
 	args := []any{nullable(c.OrgID), started.UnixMilli(), res.DurationMS, res.Requests, boolInt(res.Complete), boolInt(res.Capped),
-		res.Hidden, res.Agents, boolInt(res.Error != ""), res.PageSize, clip(res.Error, 500), clip(string(notes), 8000)}
+		res.Hidden, res.Agents, boolInt(res.Error != ""), res.PageSize, clip(res.Error, 500), notesJSON(res.Notes)}
 	if ok {
 		args = append([]any{s.o.Now().UnixMilli()}, args...)
 	}
