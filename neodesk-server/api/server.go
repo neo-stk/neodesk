@@ -3104,6 +3104,11 @@ func (s *Server) handleGetAccessPolicy(w http.ResponseWriter, r *http.Request) {
 		access = ""
 	}
 	policy, err := s.db.GetAccessPolicy(id)
+	if err != nil && !db.IsNoRows(err) {
+		log.Printf("[API] access policy of %s: %v", id, err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "The access policy could not be read. Please try again."})
+		return
+	}
 	if err != nil {
 		// No policy = defaults (all disabled)
 		writeJSON(w, http.StatusOK, map[string]any{

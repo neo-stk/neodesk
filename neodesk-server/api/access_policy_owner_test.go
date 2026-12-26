@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -229,6 +230,18 @@ func TestGetAccessPolicyNamesTheOrganization(t *testing.T) {
 	}
 	if got := get("BD-ORG-3"); got["org_id"] != "" {
 		t.Errorf("without an organization: %v", got)
+	}
+	// A policy that can't be read is an error: with the defaults in the
+	// form, the next save would replace it
+	srv.db = failingReads{database, "access"}
+	for _, id := range []string{"BD-ORG-1", "BD-ORG-2"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/peers/"+id+"/access-policy", nil)
+		req.SetPathValue("id", id)
+		rec := httptest.NewRecorder()
+		srv.handleGetAccessPolicy(rec, req)
+		if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "unattended_enabled") {
+			t.Errorf("%s with a failed read: %d %s, want 500 without a policy", id, rec.Code, rec.Body.String())
+		}
 	}
 }
 

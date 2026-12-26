@@ -102535,6 +102535,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The access policy could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "device.view",
