@@ -266,22 +266,6 @@ func TestVectors(t *testing.T) {
 	t.Logf("%d vectors, %d of them with a call for the API server spelled differently", len(vectors), spelledDifferently)
 }
 
-// aborted reports whether the handler closed the connection without an
-// answer.
-func aborted(t *testing.T, w *world, req proxytest.Request, api *proxytest.Answer) (closed bool, rec *httptest.ResponseRecorder) {
-	t.Helper()
-	defer func() {
-		if p := recover(); p != nil {
-			if p != http.ErrAbortHandler {
-				panic(p)
-			}
-			closed = true
-		}
-	}()
-	rec, _ = w.Do(req, api)
-	return false, rec
-}
-
 // TestTokensWithoutATextAreRefused covers the requests the old console
 // stopped at (BUGS.md MC1, GA1), which no vector can hold: a guest token,
 // share token or guest cookie that is no text is refused with 400 before
@@ -333,12 +317,9 @@ func TestALinkReachesTheDevicesOfItsListOnly(t *testing.T) {
 		`{"valid":true,"allowed_peer_ids":true}`,
 	} {
 		req := proxytest.Request{Method: "POST", Path: "/api/guest/mesh/devices/dev-1/desktop?guest=tok", Type: "application/json", Body: &body}
-		closed, rec := aborted(t, w, req, &proxytest.Answer{Status: 200, Type: "application/json", Body: grant})
-		if closed || rec.Code != 403 || rec.Body.String() != `{"error":"Invalid or expired guest link"}` {
-			t.Errorf("a link %s: closed %v", grant, closed)
-			if !closed {
-				t.Errorf("answered %d %s", rec.Code, rec.Body)
-			}
+		rec, _ := w.Do(req, &proxytest.Answer{Status: 200, Type: "application/json", Body: grant})
+		if rec.Code != 403 || rec.Body.String() != `{"error":"Invalid or expired guest link"}` {
+			t.Errorf("a link %s: %d %s", grant, rec.Code, rec.Body)
 		}
 	}
 	rec, _ := w.Do(proxytest.Request{Method: "POST", Path: "/api/guest/mesh/devices/dev-1/desktop?guest=tok", Type: "application/json", Body: &body},

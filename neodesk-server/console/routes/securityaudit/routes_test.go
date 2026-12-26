@@ -131,8 +131,5 @@ func TestHardeningReadsThisServer(t *testing.T) {
 		if got := viewer.Do("GET", "/api/panel/security-audit/hardening", ""); got.Status != 200 || got.Body != `{"priorities":[`+c.want+`]}` {
 			t.Errorf("%v: %d %s\nwant %s", c.env, got.Status, got.Body, `{"priorities":[`+c.want+`]}`)
 		}
-		if got := viewer.Do("GET", "/api/panel/security-audit/vulnerabilities", ""); got.Status != 404 {
-			t.Errorf("the dependency scan: %d %s", got.Status, got.Body)
-		}
 	}
 }

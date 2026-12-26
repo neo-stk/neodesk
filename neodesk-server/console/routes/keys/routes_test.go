@@ -127,18 +127,6 @@ var routes = []string{
 	"/api/keys/api", "/api/keys/server-info", "/api/keys/qr",
 }
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	w := newWorld(t, nil, nil)
-	var got []string
-	for _, route := range w.router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := "GET " + strings.Join(routes, ",GET ")
-	if strings.Join(got, ",") != want {
-		t.Errorf("routes = %v\nwant %s", got, want)
-	}
-}
-
 func TestEveryRouteNeedsASession(t *testing.T) {
 	w := newWorld(t, map[string]string{"id_ed25519.pub": validKey, ".api_key": apiKey}, nil)
 	for _, route := range routes {

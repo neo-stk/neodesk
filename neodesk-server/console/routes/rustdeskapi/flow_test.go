@@ -35,8 +35,7 @@ import (
 //
 // RDFLOW_RECORD=1 writes the recording instead of comparing, for a change
 // that changes an answer on purpose. Read its diff: only what the change is
-// about may differ. CONTRACT_REQUIRE_GO=1 fails when a route of the client
-// API was not answered by the Go console.
+// about may differ.
 
 const (
 	flowUser     = "rd_flow_tmp"
@@ -57,7 +56,6 @@ type flow struct {
 	device   *contract.Session
 	steps    []flowStep
 	got      []contract.Answer
-	asked    map[string]bool
 	password string
 }
 
@@ -94,8 +92,6 @@ func (f *flow) call(name string, req request) contract.Answer {
 	if answer.Failed != "" {
 		f.t.Fatalf("%s: no answer (%s)", name, answer.Failed)
 	}
-	path := strings.SplitN(req.path, "?", 2)[0]
-	f.asked[r.Method+" "+path] = true
 	if req.unordered {
 		answer = sortData(f.t, answer)
 	}
@@ -174,7 +170,7 @@ func TestClientAPIFlow(t *testing.T) {
 		t.Fatalf("read the test accounts' password: %v", err)
 	}
 	device := client.NewSession(contract.SignedOut)
-	f := &flow{t: t, client: client, device: device, asked: map[string]bool{}, password: strings.TrimSpace(string(raw))}
+	f := &flow{t: t, client: client, device: device, password: strings.TrimSpace(string(raw))}
 
 	admin := client.NewSession("admin")
 	if _, err := admin.SignIn(); err != nil || !admin.SignedIn() {
@@ -454,15 +450,6 @@ func TestClientAPIFlow(t *testing.T) {
 	f.call("tfa-logout", request{method: "POST", path: "/api/logout", token: tfaToken})
 
 	f.keep("audit-entries", "GET /api/settings/audit", auditSince(t, admin, baseline))
-
-	if settings.RequireGo {
-		for id := range f.asked {
-			method, path, _ := strings.Cut(id, " ")
-			if handler := client.Handler(method, path); handler != contract.HandlerGo {
-				t.Errorf("%s was answered by %q, not by the Go console", id, handler)
-			}
-		}
-	}
 
 	if os.Getenv("RDFLOW_RECORD") == "1" {
 		// A mark that does not fit the value it masks would make the

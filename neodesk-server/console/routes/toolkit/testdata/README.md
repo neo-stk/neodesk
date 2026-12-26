@@ -33,13 +33,14 @@ the request drew (password), the status and the answer as the bytes
 
 ### The certificate vectors
 
-The recorder started a TLS server for each entry of `certs/servers.json`
-and ran the certificate check against it at `0.0.0.0` (which the guard lets
-through), once as it was and once with the test root trusted. The Go test
-hands the same certificates to the certificate check as the result of a
-handshake, so both sides describe the same certificates.
+The recorder started a TLS server for each entry of `testServers`
+(`certs_test.go`) and ran the certificate check against it at `0.0.0.0`
+(which the guard lets through), once as it was and once with the test root
+trusted. The Go test hands the same certificates to the certificate check
+as the result of a handshake, so both sides describe the same
+certificates.
 
-The certificates in `certs/` were made by `TestWriteCerts`
-(`certs_test.go`). Their private keys were needed for this recording only
-and are not kept. Don't make new ones: the recordings were made with these
-certificates, and `TestNodeSSLVectors` fails with any others.
+The private keys of the certificates in `certs/` were needed for this
+recording only and are not kept. Don't make new ones: the recordings were
+made with these certificates, and `TestNodeSSLVectors` fails with any
+others.

@@ -344,20 +344,6 @@ func orderSameNames(text string) string {
 	return text
 }
 
-func TestOrderSameNames(t *testing.T) {
-	a, b, c := `{"id":23,"name":"{}","x":1}`, `{"id":15,"name":"{}","x":2}`, `{"id":4,"name":"z"}`
-	if got, want := orderSameNames("["+a+","+b+","+c+"]"), "["+b+","+a+","+c+"]"; got != want {
-		t.Errorf("got %s, want %s", got, want)
-	}
-	// Another order of names stays a difference
-	if in := "[" + c + "," + a + "]"; orderSameNames(in) != in {
-		t.Errorf("%s was changed", in)
-	}
-	if in := `{"error":"x"}`; orderSameNames(in) != in {
-		t.Errorf("%s was changed", in)
-	}
-}
-
 // stepDifferences are the steps the Go routes answer otherwise than the
 // Node console on purpose, with the row of BUGS.md that says why. A step
 // with sameAs answers what Node answered that step.

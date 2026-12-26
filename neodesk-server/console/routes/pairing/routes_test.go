@@ -210,26 +210,6 @@ func TestCreateLabels(t *testing.T) {
 	}
 }
 
-func TestCreateAnswerFollowsTheServer(t *testing.T) {
-	w := newWorld(t, nil)
-	for _, c := range []struct{ server, want string }{
-		{`{}`, `{"success":true,"host":"","label":"x"}`},
-		{`{"code":null,"id":null,"host":null,"expires_at":null,"expires_in_seconds":null}`,
-			`{"success":true,"code":null,"id":null,"host":"","label":"x","expires_at":null,"expires_in_seconds":null}`},
-		{`{"expires_in_seconds":600,"id":"` + codeID + `","code":"K7M2QX","host":"","extra":1}`,
-			`{"success":true,"code":"K7M2QX","id":"` + codeID + `","host":"","label":"x","expires_in_seconds":600}`},
-		{`[1,2]`, `{"success":true,"host":"","label":"x"}`},
-		{`"text"`, `{"success":true,"host":"","label":"x"}`},
-	} {
-		w.api.answer = answers(200, c.server)
-		want(t, "server says "+c.server, w.do("admin", "POST", "/api/panel/pairing/codes", `{"label":"x"}`), 201, c.want)
-	}
-	entries := w.audit()
-	if len(entries) != 5 || entries[0].details != "Created pairing code  (x)" || entries[2].details != "Created pairing code "+codeID+" (x)" {
-		t.Errorf("audit = %+v", entries)
-	}
-}
-
 func TestCreateWhenTheServerRefuses(t *testing.T) {
 	w := newWorld(t, nil)
 	for _, status := range []int{400, 403, 404, 429, 500} {

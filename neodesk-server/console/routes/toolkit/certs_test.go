@@ -7,8 +7,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/asn1"
-	"encoding/json"
 	"encoding/pem"
 	"math/big"
 	"net"
@@ -22,19 +20,14 @@ import (
 // recording showed (testdata/ssl-vectors-*.json) and what the Go test
 // hands to the certificate check, so both describe the same certificates.
 // Only the certificates are kept: their keys were needed for the
-// recording alone. TestWriteCerts makes new ones, with keys next to them
-// that git ignores:
-//
-//	TOOLKIT_WRITE_CERTS=1 go test ./console/routes/toolkit/ -run TestWriteCerts
-//
-// New certificates no longer match the recordings, which can't be made
-// again, so TestNodeSSLVectors fails with them.
+// recording alone. New ones would not match the recordings, which can't be
+// made again.
 
 // testServer is a TLS server of the recording: the certificates it sent,
 // in order.
 type testServer struct {
-	Name  string   `json:"name"`
-	Chain []string `json:"chain"`
+	Name  string
+	Chain []string
 }
 
 var testServers = []testServer{
@@ -49,10 +42,6 @@ var testServers = []testServer{
 	{"unknown-issuer", []string{"leaf-unknown"}},
 	{"no-cert-sign", []string{"leaf-nocertsign"}},
 	{"empty-cn", []string{"leaf-emptycn"}},
-}
-
-func san(tag int, value []byte) asn1.RawValue {
-	return asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: tag, Bytes: value}
 }
 
 // issued is a certificate with its key.
@@ -92,80 +81,6 @@ func authority(cn string, serial int64) *x509.Certificate {
 	return &x509.Certificate{
 		SerialNumber: big.NewInt(serial), Subject: pkix.Name{CommonName: cn, Organization: []string{"NeoDesk Test"}},
 		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
-	}
-}
-
-func TestWriteCerts(t *testing.T) {
-	if os.Getenv("TOOLKIT_WRITE_CERTS") != "1" {
-		t.Skip("set TOOLKIT_WRITE_CERTS=1 to make the test certificates again")
-	}
-	dir := filepath.Join("testdata", "certs")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	made := map[string]*issuedCert{}
-	write := func(name string, template *x509.Certificate, issuer string) {
-		c := issue(t, template, made[issuer])
-		made[name] = c
-		keyDER, err := x509.MarshalECPrivateKey(c.key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name+".crt"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.cert.Raw}), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name+".key"), pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("root", authority("Toolkit Test Root", 0x0A0B0C), "")
-	write("other-root", authority("Unknown Root", 0x0D0E0F), "")
-	write("inter", authority("Toolkit Test Intermediate", 0x1001), "root")
-
-	directory, err := asn1.Marshal(pkix.Name{CommonName: "dir", Organization: []string{"Dir Org"}, Country: []string{"DE"}}.ToRDNSequence())
-	if err != nil {
-		t.Fatal(err)
-	}
-	names, err := asn1.Marshal([]asn1.RawValue{
-		san(2, []byte("tls.test")), san(2, []byte("*.tls.test")), san(7, net.IPv4zero.To4()), san(7, net.ParseIP("10.1.2.3").To4()),
-		san(7, net.ParseIP("2001:db8::1")), san(1, []byte("admin@tls.test")), san(6, []byte("https://tls.test/x?y=1")),
-		san(2, []byte("odd,name")), san(2, []byte(`quo"te`)), san(2, []byte("tab\there")), san(2, []byte("DNS:inner")), san(6, []byte("http://DNS:8/x")),
-		san(8, []byte{0x2A, 0x03, 0x04}),
-		{Class: asn1.ClassContextSpecific, Tag: 4, IsCompound: true, Bytes: directory},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	serial, _ := new(big.Int).SetString("F1A2B3C4D5E6F708", 16)
-	write("leaf-full", &x509.Certificate{
-		SerialNumber: serial, Subject: pkix.Name{CommonName: "tls.test", Organization: []string{"Leaf Org"}},
-		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-		ExtraExtensions: []pkix.Extension{{Id: oidSubjectAltName, Value: names}},
-	}, "inter")
-	write("leaf-selfsigned", &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{Organization: []string{"Only Org"}}}, "")
-	write("leaf-multicn", &x509.Certificate{
-		SerialNumber: big.NewInt(0x0200),
-		Subject: pkix.Name{ExtraNames: []pkix.AttributeTypeAndValue{
-			{Type: oidCommonName, Value: "first.test"}, {Type: oidCommonName, Value: "second.test"},
-			{Type: oidOrganization, Value: "Multi Org"}, {Type: oidOrganization, Value: "Second Org"},
-		}},
-		DNSNames: []string{"first.test", "second.test"},
-	}, "root")
-	write("leaf-expired", &x509.Certificate{
-		SerialNumber: big.NewInt(0x0300), Subject: pkix.Name{CommonName: "expired.test"},
-		NotBefore: time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC), NotAfter: time.Date(2020, 1, 1, 12, 30, 0, 0, time.UTC),
-		IPAddresses: []net.IP{net.IPv4zero},
-	}, "inter")
-	write("leaf-unknown", &x509.Certificate{SerialNumber: big.NewInt(0x0400), Subject: pkix.Name{CommonName: "unknown.test"}, DNSNames: []string{"unknown.test"}}, "other-root")
-	write("leaf-nocertsign", &x509.Certificate{SerialNumber: big.NewInt(0x0500), Subject: pkix.Name{CommonName: "nocertsign.test"}, KeyUsage: x509.KeyUsageDigitalSignature}, "")
-	write("leaf-emptycn", &x509.Certificate{
-		SerialNumber: big.NewInt(0),
-		Subject:      pkix.Name{ExtraNames: []pkix.AttributeTypeAndValue{{Type: oidCommonName, Value: ""}, {Type: oidOrganization, Value: "Fallback Org"}}},
-	}, "")
-
-	manifest, _ := json.MarshalIndent(testServers, "", " ")
-	if err := os.WriteFile(filepath.Join(dir, "servers.json"), append(manifest, '\n'), 0o644); err != nil {
-		t.Fatal(err)
 	}
 }
 
