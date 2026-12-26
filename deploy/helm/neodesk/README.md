@@ -8,7 +8,9 @@ helm install neodesk deploy/helm/neodesk -n neodesk --create-namespace \
   --set publicHost=neodesk.example.com
 ```
 
-One replica runs as the Docker image does, with SQLite on the volume.
+One replica runs as the Docker image does, with SQLite on the volume. On
+`helm upgrade` the old pod stops before the new one starts, so the server is
+away for that time.
 
 ## Several replicas
 
