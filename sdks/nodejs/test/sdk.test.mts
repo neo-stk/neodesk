@@ -1,8 +1,11 @@
 // Tests the built package (dist) through its own name, as an application
 // that installed it imports it.
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+
+import { WebSocketServer } from 'ws';
 
 import {
   Action,
@@ -23,6 +26,7 @@ interface BridgeInternals {
   _send(type: string, payload: unknown): void;
   _register(): void;
   _registered: boolean;
+  _backoff: number;
   _handleCommand(msg: { id: string | null; payload: Record<string, unknown> }): void;
 }
 
@@ -196,6 +200,58 @@ test('a command gets an answer the gateway reads and its value goes out', async 
       ['command-3', 'error', 'No handler for widget nothing'],
     ],
   );
+});
+
+/** A gateway that answers the sign-in with success or not, and its address */
+async function gateway(signIn: boolean): Promise<{ wss: WebSocketServer; server: string }> {
+  const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+  wss.on('connection', (ws) => {
+    ws.on('message', (raw) => {
+      const { type } = parseMessage(raw as Buffer);
+      if (type === 'auth') ws.send(createMessage('auth_result', { success: signIn, error: 'wrong key' }));
+      if (type === 'register') ws.send(createMessage('registered', {}));
+    });
+  });
+  await once(wss, 'listening');
+  return { wss, server: `ws://127.0.0.1:${(wss.address() as { port: number }).port}/cdap` };
+}
+
+test('stop ends the bridge while it connects and while it waits to reconnect', { timeout: 5000 }, async () => {
+  const { wss, server } = await gateway(true);
+  let connected = false;
+  const connecting = new CDAPBridge({ server, apiKey: 'k', deviceId: 'device-1' });
+  connecting.on('connected', () => (connected = true));
+  const run = connecting.run();
+  connecting.stop();
+  await run;
+  assert.equal(connected, false);
+  wss.close();
+  await once(wss, 'close');
+
+  // Nothing listens there now: the bridge waits a minute to try again
+  const waiting = new CDAPBridge({ server, apiKey: 'k', deviceId: 'device-1', reconnectSeconds: 60 });
+  const refused = new Promise((resolve) => waiting.on('error', resolve));
+  const waited = waiting.run();
+  await refused;
+  waiting.stop();
+  await waited;
+});
+
+test('only a registration sets the wait to reconnect back', { timeout: 5000 }, async () => {
+  for (const signIn of [false, true]) {
+    const { wss, server } = await gateway(signIn);
+    const bridge = new CDAPBridge({ server, apiKey: 'k', deviceId: 'device-1', reconnectSeconds: 60 });
+    const internals = bridge as unknown as BridgeInternals;
+    bridge.on('error', () => {});
+    bridge.on('connected', () => (internals._backoff = 100));
+    const done = new Promise((resolve) => bridge.on(signIn ? 'registered' : 'disconnected', resolve));
+    const run = bridge.run();
+    await done;
+    assert.equal(internals._backoff < 100, signIn);
+    bridge.stop();
+    await run;
+    wss.close();
+  }
 });
 
 test('the package loads with require, as the README shows', () => {
