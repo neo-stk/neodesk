@@ -107,7 +107,10 @@ func inList(n int) string { return strings.TrimSuffix(strings.Repeat("?, ", n), 
 func anonymise(ctx context.Context, q store.Querier, p person) (erased, []string, error) {
 	c := newColumns(q)
 	var out erased
-	var err error
+	err := p.err
+	if err != nil {
+		return out, nil, err
+	}
 	if out.AuditEntries, err = anonymiseAudit(ctx, c, p); err != nil {
 		return out, nil, err
 	}
@@ -161,13 +164,13 @@ func anonymise(ctx context.Context, q store.Querier, p person) (erased, []string
 		}
 		out.OtherRecords += n
 	}
-	return out, files, nil
+	return out, files, c.err
 }
 
 // anonymiseAudit takes the person out of the audit log.
 func anonymiseAudit(ctx context.Context, c *columns, p person) (int64, error) {
 	if !c.has(ctx, "audit_log", "id", "user_id", "details") {
-		return 0, nil
+		return 0, c.err
 	}
 	target := c.has(ctx, "audit_log", "target_user_id")
 	where := []string{`user_id = ?`}

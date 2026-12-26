@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -23,6 +22,10 @@ import (
 type columns struct {
 	q     store.Querier
 	known map[string]bool
+	// err is why a look failed. From then on nothing is there and every
+	// read and write through columns returns it: a table that could not be
+	// looked at must not pass for one that is missing.
+	err error
 }
 
 func newColumns(q store.Querier) *columns {
@@ -30,12 +33,15 @@ func newColumns(q store.Querier) *columns {
 }
 
 // has reports whether the table has all the columns; with none, whether
-// the table exists.
+// the table exists. After a look that failed it is false (columns.err).
 func (c *columns) has(ctx context.Context, table string, cols ...string) bool {
 	if len(cols) == 0 {
 		cols = []string{""}
 	}
 	for _, col := range cols {
+		if c.err != nil {
+			return false
+		}
 		key := table + "." + col
 		ok, seen := c.known[key]
 		if !seen {
@@ -68,6 +74,9 @@ func (c *columns) look(ctx context.Context, table, column string) bool {
 			args = append(args, column)
 		}
 		err = c.q.QueryRow(ctx, query, args...).Scan(&n)
+	}
+	if err != nil {
+		c.err = fmt.Errorf("look for %s: %w", table, err)
 	}
 	return err == nil && n > 0
 }
@@ -139,7 +148,7 @@ func exportValue(v any) (any, bool) {
 // table has the columns the condition names; none when it hasn't.
 func tableRows(ctx context.Context, c *columns, table, where string, need []string, args ...any) ([]row, error) {
 	if !c.has(ctx, table, need...) {
-		return []row{}, nil
+		return []row{}, c.err
 	}
 	out, err := readRows(ctx, c.q, `SELECT * FROM `+table+` WHERE `+where, args...)
 	if err != nil {
@@ -152,7 +161,7 @@ func tableRows(ctx context.Context, c *columns, table, where string, need []stri
 // table lacks the columns.
 func (c *columns) count(ctx context.Context, table, where string, need []string, args ...any) (int64, error) {
 	if !c.has(ctx, table, need...) {
-		return 0, nil
+		return 0, c.err
 	}
 	var n int64
 	if err := c.q.QueryRow(ctx, `SELECT COUNT(*) FROM `+table+` WHERE `+where, args...).Scan(&n); err != nil {
@@ -165,7 +174,7 @@ func (c *columns) count(ctx context.Context, table, where string, need []string,
 // rows it changed.
 func (c *columns) exec(ctx context.Context, table string, need []string, query string, args ...any) (int64, error) {
 	if !c.has(ctx, table, need...) {
-		return 0, nil
+		return 0, c.err
 	}
 	res, err := c.q.Exec(ctx, query, args...)
 	if err != nil {
@@ -254,12 +263,3 @@ const fleetSchedulePrefix = "schedule:"
 // name. The console shows it in the viewer's language
 // (users.erased_account); it is no name an account can have.
 const erasedName = "Erased account"
-
-// columnText is a column's text, "" for NULL.
-func columnText(ctx context.Context, q store.Querier, query string, args ...any) string {
-	var s sql.NullString
-	if err := q.QueryRow(ctx, query, args...).Scan(&s); err != nil {
-		return ""
-	}
-	return strings.TrimSpace(s.String)
-}
