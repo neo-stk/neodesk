@@ -493,10 +493,16 @@ func (s *Store) Link(ctx context.Context, id string, helpRequest, ticket int64) 
 		nullInt(helpRequest), nullInt(ticket))
 }
 
-// MarkMailed notes that the no-answer mail of a conversation went out.
-func (s *Store) MarkMailed(ctx context.Context, id string) error {
-	_, err := s.set(ctx, id, `mail_sent_ms = ?`, s.nowMs())
-	return err
+// MarkMailed notes that the no-answer mail about the wait since
+// waitingSince (ms) went out. When an answer ended that wait meanwhile,
+// nothing is noted, so the next wait gets its own mail.
+func (s *Store) MarkMailed(ctx context.Context, id string, waitingSince int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := s.db.Exec(ctx, `UPDATE chat_conversations SET mail_sent_ms = ? WHERE id = ? AND waiting_since_ms = ?`, s.nowMs(), id, waitingSince); err != nil {
+		return fmt.Errorf("chat: note the mail: %w", err)
+	}
+	return nil
 }
 
 // Unanswered are the open support conversations whose person has waited

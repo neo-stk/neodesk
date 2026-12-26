@@ -191,7 +191,7 @@ func TestSupportConversation(t *testing.T) {
 		if len(due) != 1 || due[0].ID != "dev1" {
 			t.Errorf("unanswered: %+v", due)
 		}
-		if err := s.MarkMailed(ctx, "dev1"); err != nil {
+		if err := s.MarkMailed(ctx, "dev1", due[0].WaitingSinceMs); err != nil {
 			t.Fatal(err)
 		}
 		if due := must(s.Unanswered(ctx, c.now().UnixMilli())); len(due) != 0 {
@@ -248,6 +248,25 @@ func TestAnActionKeepsAMessageThatComesInMeanwhile(t *testing.T) {
 		}
 		if conv.State != StateOpen || conv.WaitingSinceMs != again.CreatedMs || conv.LastMessageID != again.ID {
 			t.Errorf("after the message and the reopening: %+v", conv)
+		}
+	})
+}
+
+// TestAWaitAfterAnAnswerGetsItsOwnMail: somebody answers while the mail
+// about the wait goes out, and the person writes again.
+func TestAWaitAfterAnAnswerGetsItsOwnMail(t *testing.T) {
+	each(t, func(t *testing.T, s *Store, c *clock) {
+		ctx := context.Background()
+		first := post(t, s, "dev1", dev1, "help")
+		post(t, s, "dev1", anna, "on it")
+		must(s.Conversation(ctx, "dev1"))
+		if err := s.MarkMailed(ctx, "dev1", first.CreatedMs); err != nil {
+			t.Fatal(err)
+		}
+		c.add(time.Minute)
+		post(t, s, "dev1", dev1, "still broken")
+		if due := must(s.Unanswered(ctx, c.now().UnixMilli())); len(due) != 1 {
+			t.Errorf("unanswered after the second message: %+v", due)
 		}
 	})
 }
