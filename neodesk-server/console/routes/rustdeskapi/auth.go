@@ -2,6 +2,7 @@ package rustdeskapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -155,20 +156,25 @@ func (h *handlers) tokenOrFail(w http.ResponseWriter, r *http.Request) *tokenUse
 	return user
 }
 
-// The three checks of the route file that ask the built-in role map and
-// not the role's overrides (canSyncDeviceInventory, canBrowseDeviceInventory,
-// canSyncDeviceTags; spec/data.md). A role override that takes device.view
-// from a role still lets its tokens browse the inventory, and one that
-// gives device.edit does not let them change tags.
+// The checks of the route file that ask the built-in role map
+// (canSyncDeviceInventory, canBrowseDeviceInventory; spec/data.md).
 
 // canBrowseDeviceInventory: not pro, and device.view by the built-in map.
 func canBrowseDeviceInventory(u *tokenUser) bool {
 	return u != nil && !u.isPro() && access.RoleHasPermission(u.role(), "device.view")
 }
 
-// canSyncDeviceTags: not pro, and device.edit by the built-in map.
-func canSyncDeviceTags(u *tokenUser) bool {
-	return u != nil && !u.isPro() && access.RoleHasPermission(u.role(), "device.edit")
+// canSyncDeviceTags: not pro, and device.edit with the role's overrides, as
+// on the API server's port. A role that can't be read holds nothing.
+func (h *handlers) canSyncDeviceTags(ctx context.Context, u *tokenUser) bool {
+	if u == nil || u.isPro() {
+		return false
+	}
+	allowed, err := h.d.Access.RoleHasEffectivePermission(ctx, u.role(), "device.edit")
+	if err != nil {
+		h.ab.Warn(fmt.Sprintf("Failed to read the permissions of %s:", u.Username), err.Error())
+	}
+	return err == nil && allowed
 }
 
 // userPayload is buildUserPayload, the user of a sign-in answer.

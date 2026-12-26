@@ -197,23 +197,27 @@ func WithMigrationLock(ctx context.Context, pool *pgxpool.Pool, fn func() error)
 // than one call: instances that start together make the key pair, the
 // stored secrets and the first account one after the other, so all of
 // them end up with the same ones. Without PostgreSQL it takes nothing.
+//
+// The connection that holds the lock leaves the pool, so the steps' own
+// statements find one in a pool of any size.
 func LockInstallation(ctx context.Context, pool *pgxpool.Pool) (func(), error) {
 	if pool == nil {
 		return func() {}, nil
 	}
-	conn, err := pool.Acquire(ctx)
+	pooled, err := pool.Acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
+	conn := pooled.Hijack()
 	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1, 0)`, migrateLockClass); err != nil {
-		conn.Release()
+		_ = conn.Close(context.WithoutCancel(ctx))
 		return nil, err
 	}
 	var once sync.Once
 	return func() {
 		once.Do(func() {
 			_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1, 0)`, migrateLockClass)
-			conn.Release()
+			_ = conn.Close(context.WithoutCancel(ctx))
 		})
 	}, nil
 }

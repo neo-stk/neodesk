@@ -30,18 +30,22 @@ import (
 
 // SetKeeper sets what says whether an integration still keeps the fields
 // of a kept_by mark: a mark of an integration that is gone keeps nothing.
-func (s *Service) SetKeeper(keeps func(ctx context.Context, keptBy string) bool) { s.keeps = keeps }
+// keeps reads with q, the database or the transaction that changes the
+// field.
+func (s *Service) SetKeeper(keeps func(ctx context.Context, q store.Querier, keptBy string) bool) {
+	s.keeps = keeps
+}
 
 // kept reports whether f is kept by an integration now.
-func (s *Service) kept(ctx context.Context, f *Field) bool {
+func (s *Service) kept(ctx context.Context, q store.Querier, f *Field) bool {
 	if f == nil || f.KeptBy == "" {
 		return false
 	}
-	return s.keeps == nil || s.keeps(ctx, f.KeptBy)
+	return s.keeps == nil || s.keeps(ctx, q, f.KeptBy)
 }
 
 // Kept reports whether f is kept by an integration now.
-func (s *Service) Kept(ctx context.Context, f *Field) bool { return s.kept(ctx, f) }
+func (s *Service) Kept(ctx context.Context, f *Field) bool { return s.kept(ctx, s.db, f) }
 
 func keptRefusal(f *Field) *Refusal {
 	r := refuse(http.StatusConflict, "kept", "The field %s is kept by an integration: only it writes the field", f.Key)

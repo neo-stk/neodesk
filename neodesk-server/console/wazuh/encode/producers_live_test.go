@@ -155,7 +155,7 @@ func TestProducersMatchTheFixtures(t *testing.T) {
 		VALUES (5501, '123456789', '987654321', 'OPS-PC', '198.51.100.7', 'olga', 'request_relay', 'r1', 'central',
 			'2026-12-05 09:54:00', '2026-12-05 10:15:00', 'signal', 'remote', 'no', 'closed', 0)`)
 	// the recordings' table as far as the feed reads it
-	exec(`CREATE TABLE IF NOT EXISTS recording_recordings (id TEXT PRIMARY KEY, session_id INTEGER, started_ms INTEGER NOT NULL DEFAULT 0)`)
+	exec(`CREATE TABLE IF NOT EXISTS recording_recordings (id TEXT PRIMARY KEY, session_id INTEGER, state TEXT NOT NULL DEFAULT 'finished', started_ms INTEGER NOT NULL DEFAULT 0)`)
 	exec(`INSERT INTO recording_recordings (id, session_id, started_ms) VALUES ('rec-0193a5b0', 5501, 1)`)
 	if _, err := s.ForwardSessions(ctx); err != nil {
 		t.Fatal(err)

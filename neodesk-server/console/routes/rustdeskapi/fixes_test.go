@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
@@ -95,14 +96,15 @@ func TestUserGroupsAskForUserView(t *testing.T) {
 // signal server set up the database, so it has its table peers.
 func scopedWorld(t *testing.T, db *store.DB) *routetest.World {
 	t.Helper()
-	return scopedWorldIn(t, db, "restricted")
+	return scopedWorldIn(t, db, "restricted", routetest.NewAPI())
 }
 
-// scopedWorldIn is scopedWorld with the device scope option in the mode.
-func scopedWorldIn(t *testing.T, db *store.DB, mode string) *routetest.World {
+// scopedWorldIn is scopedWorld with the device scope option in the mode
+// and api as its API server.
+func scopedWorldIn(t *testing.T, db *store.DB, mode string, api *routetest.API) *routetest.World {
 	t.Helper()
 	db = storetest.Prepare(t, db, storetest.GoServerFirst)
-	api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`).
+	api.On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"}]}`).
 		On("GET /api/remote-targets?org_id=&include_disabled=true", http.StatusOK, `{"targets":[]}`).
 		On("GET /api/peers?include_deleted=true", http.StatusOK, `{"peers":[{"id":"D1"},{"id":"D2"},{"id":"D3","soft_deleted":true}]}`)
 	w := routetest.New(t, routetest.Options{DB: db, API: api, Config: func(cfg *config.Config) { cfg.DeviceScopeDefault = mode }})
@@ -228,7 +230,7 @@ func TestDeviceListsWithoutAReadableScope(t *testing.T) {
 // setting can't be read.
 func TestDeviceListsWithoutAReadableDefault(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		w := scopedWorldIn(t, db, "open")
+		w := scopedWorldIn(t, db, "open", routetest.NewAPI())
 		mustExec(t, db, `DELETE FROM user_peer_grants`)
 		mustExec(t, db, `INSERT INTO settings (key, value) VALUES ('device_scope_default', 'restricted')`)
 		operator := clientToken(t, w, "operator")
@@ -263,6 +265,119 @@ func TestAddressBookLeavesOutRemovedDevicesOutsideTheScope(t *testing.T) {
 			t.Errorf("/api/ab: %s, want D1 and TYPED", found)
 		}
 	})
+}
+
+// The tags of an address book go to the devices of the account's scope only,
+// and not to one that would leave a tag group closed to the account.
+func TestAddressBookTagsFollowTheScope(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"DEV001","tags":["a"]},{"id":"DEV002","tags":["boss"]},{"id":"DEV003","tags":["boss"]}]}`)
+		for _, id := range []string{"DEV001", "DEV002", "DEV003", "DEV009"} {
+			api.On("PUT /api/peers/"+id+"/tags", http.StatusOK, `{"status":"updated"}`)
+		}
+		w := routetest.New(t, routetest.Options{DB: db, API: api})
+		mustExec(t, db, `INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-boss', 'Boss', '', '', 'tag', 'boss')`)
+		mustExec(t, db, `INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-boss'`)
+		mustExec(t, db, `INSERT INTO user_peer_grants (user_id, peer_id) VALUES (?, 'DEV003')`, routetest.RoleIDs["operator"])
+		for _, c := range []struct{ role, want string }{
+			{"operator", "DEV001"},
+			{"admin", "DEV001,DEV002,DEV003,DEV009"},
+		} {
+			token := clientToken(t, w, c.role)
+			api.Calls()
+			body := `{"data":"{\"peers\":[{\"id\":\"DEV001\",\"tags\":[\"x\"]},{\"id\":\"DEV002\",\"tags\":[\"x\"]},{\"id\":\"DEV003\",\"tags\":[\"x\"]},{\"id\":\"DEV009\",\"tags\":[\"x\"]}]}"}`
+			if got := w.SignedOut().Do("POST", "/api/ab", body, token...); got.Status != http.StatusOK {
+				t.Fatalf("save as %s: %d %s", c.role, got.Status, got.Body)
+			}
+			var tagged []string
+			for _, call := range api.Calls() {
+				if id, ok := strings.CutPrefix(call, "PUT /api/peers/"); ok {
+					id, _, _ = strings.Cut(id, "/")
+					tagged = append(tagged, id)
+				}
+			}
+			if got := strings.Join(tagged, ","); got != c.want {
+				t.Errorf("devices tagged by the %s's book: %s, want %s", c.role, got, c.want)
+			}
+		}
+	})
+}
+
+// Saving an address book, whole or entry by entry, passes the tags on for
+// the devices the account may see and change, and stores every entry as it
+// was sent. While the scope can't be read, no device gets them.
+func TestAddressBookTagsKeepToTheAccountsDevices(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		api := routetest.NewAPI()
+		for _, id := range []string{"D1", "D2"} {
+			api.On("PUT /api/peers/"+id+"/tags", http.StatusOK, `{"success":true}`)
+		}
+		w := scopedWorldIn(t, db, "restricted", api)
+		operator := clientToken(t, w, "operator")
+		own := addressbooks.PersonalGUID("e2e_operator")
+		written := func() string {
+			var out []string
+			for _, call := range api.Calls() {
+				if strings.HasPrefix(call, "PUT ") {
+					out = append(out, call)
+				}
+			}
+			return strings.Join(out, "\n")
+		}
+		save := func(name, method, path, body string) {
+			t.Helper()
+			if got := w.SignedOut().Do(method, path, body, append([]string{"Content-Type", "application/json"}, operator...)...); got.Status != 200 {
+				t.Fatalf("%s: %d %s, want 200", name, got.Status, got.Body)
+			}
+		}
+		book := `{"data":"{\"tags\":[\"lab\"],\"peers\":[{\"id\":\"D2\",\"tags\":[\"lab\"]},{\"id\":\"D1\",\"tags\":[\"lab\"]}]}"}`
+		steps := []struct{ name, method, path, body string }{
+			{"whole book", "POST", "/api/ab", book},
+			{"personal book", "POST", "/api/ab/personal", book},
+			{"changed entry", "PUT", "/api/ab/peer/update/" + own, `{"id":"D2","tags":[]}`},
+			{"renamed tag", "PUT", "/api/ab/tag/rename/" + own, `{"old":"lab","new":"office"}`},
+		}
+		for _, step := range steps {
+			api.Calls()
+			save(step.name, step.method, step.path, step.body)
+			if got := written(); !strings.Contains(got, "/D1/tags") || strings.Contains(got, "/D2/tags") {
+				t.Errorf("%s: %q, want the tags of D1 alone", step.name, got)
+			}
+		}
+		var stored string
+		if err := w.DB.QueryRow(context.Background(), `SELECT data FROM address_books WHERE username = 'e2e_operator' AND ab_type = 'personal'`).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		if found := strings.Join(ids(t, stored, "peers"), ","); found != "D2,D1" {
+			t.Errorf("the stored book: %s, want both entries", stored)
+		}
+
+		mustExec(t, w.DB, `ALTER TABLE user_peer_grants RENAME TO grants_away`)
+		api.Calls()
+		save("without a readable scope", "POST", "/api/ab", book)
+		if got := written(); got != "" {
+			t.Errorf("without a readable scope: %q, want no tags written", got)
+		}
+	})
+}
+
+// The tags go to the devices when the account's role, with its overrides, may
+// change devices.
+func TestAddressBookTagsAskForDeviceEdit(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		roles routetest.Overrides
+		want  bool
+	}{{"operator", nil, true}, {"operator without device.edit", routetest.Overrides{"operator": {"device.edit": false}}, false}} {
+		api := routetest.NewAPI().On("GET /api/peers", http.StatusOK, `{"peers":[{"id":"D1"}]}`).
+			On("PUT /api/peers/D1/tags", http.StatusOK, `{"success":true}`)
+		w := routetest.New(t, routetest.Options{API: api, Roles: c.roles})
+		got := w.SignedOut().Do("POST", "/api/ab", `{"data":"{\"peers\":[{\"id\":\"D1\",\"tags\":[\"lab\"]}]}"}`, clientToken(t, w, "operator")...)
+		if written := strings.Contains(strings.Join(api.Calls(), "\n"), "PUT /api/peers/D1/tags"); got.Status != 200 || written != c.want {
+			t.Errorf("%s: %d, tags written %v, want 200 and %v", c.name, got.Status, written, c.want)
+		}
+	}
 }
 
 // The strategies are read with device.view, so never by a pro account,

@@ -365,3 +365,30 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+// Whose organizations an account sees is read by the account. A row that
+// only has its name counts on a database whose org_users doesn't link the
+// accounts, not when the read by the account failed.
+func TestMembershipsGoByTheAccount(t *testing.T) {
+	each(t, func(t *testing.T, _ *devicefields.Service, db *store.DB) {
+		ctx := context.Background()
+		exec := func(q string) {
+			t.Helper()
+			if _, err := db.Exec(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec(`INSERT INTO organizations (id, name, slug) VALUES ('acme', 'Acme', 'acme')`)
+		exec(`ALTER TABLE org_users RENAME TO org_users_away`)
+		row := `CREATE VIEW org_users AS SELECT id AS org_id, CAST('olga' AS TEXT) AS username, CAST('owner' AS TEXT) AS role`
+		exec(row + `, ` + db.Pick(`json('{' || id)`, `1 / (length(id) - length(id))`) + ` AS server_user_id FROM organizations`)
+		if orgs, managed := devicefields.Memberships(ctx, db, 5, "olga"); len(orgs) != 0 || len(managed) != 0 {
+			t.Errorf("after a failed read: %v, %v", orgs, managed)
+		}
+		exec(`DROP VIEW org_users`)
+		exec(row + ` FROM organizations`)
+		if orgs, managed := devicefields.Memberships(ctx, db, 5, "olga"); !orgs["acme"] || !managed["acme"] {
+			t.Errorf("without the column: %v, %v", orgs, managed)
+		}
+	})
+}

@@ -338,10 +338,10 @@ func TestSessionEventsGoOutOnce(t *testing.T) {
 		end := base.Add(30 * time.Second)
 		row.ended = &end
 		// a reads the row, b queues it, then a tries
-		if ok, err := b.queueSession(ctx, row, db.SessionReportedAll, []Event{b.prepare(ctx, b.sessionStartEvent(ctx, row)), b.prepare(ctx, b.sessionEndEvent(ctx, row))}); !ok || err != nil {
+		if ok, err := b.queueSession(ctx, row, db.SessionReportedAll, []Event{b.prepare(ctx, b.o.DB, b.sessionStartEvent(ctx, row)), b.prepare(ctx, b.o.DB, b.sessionEndEvent(ctx, row))}); !ok || err != nil {
 			t.Fatalf("b: %v %v", ok, err)
 		}
-		if ok, err := a.queueSession(ctx, row, db.SessionReportedAll, []Event{a.prepare(ctx, a.sessionStartEvent(ctx, row))}); ok || err != nil {
+		if ok, err := a.queueSession(ctx, row, db.SessionReportedAll, []Event{a.prepare(ctx, a.o.DB, a.sessionStartEvent(ctx, row))}); ok || err != nil {
 			t.Fatalf("a queued the session again: %v %v", ok, err)
 		}
 		var n int

@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool/pgpooltest"
 )
 
 func TestRebind(t *testing.T) {
@@ -189,6 +190,9 @@ func TestConcurrentWriters(t *testing.T) {
 // both databases (a backup of a running server, L73).
 func TestInSnapshotSeesOneState(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		if db.IsPostgres() {
+			pgpooltest.NeedsTwo(t, "a write while the snapshot is open")
+		}
 		ctx := context.Background()
 		if _, err := db.Exec(ctx, `CREATE TABLE snap (n INTEGER)`); err != nil {
 			t.Fatal(err)

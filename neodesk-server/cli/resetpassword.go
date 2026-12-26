@@ -74,6 +74,10 @@ type resetOptions struct {
 // authenticator and the recovery codes. Where two-factor sign-in is
 // required, the account sets it up again at its next sign-in.
 //
+// An account of a directory or single sign-on never signs in with a
+// password of its own, so it gets none: without --reset-two-factor the
+// command changes nothing and exits with 1.
+//
 // It prints one line for the account (updated or created) and exits with
 // 0 when the password was set and 1 otherwise. The database it used is
 // printed when the run fails, and with --verbose also the hash's type and
@@ -240,8 +244,29 @@ func resetPassword(args []string, env Env, opts resetOptions) (status int) {
 		return query
 	}
 	var id any
+	provider := ""
 	err = users.QueryRowContext(ctx, bind("SELECT id FROM users WHERE username = ?"), username).Scan(&id)
+	if err == nil {
+		provider, err = providerOf(ctx, users, bind, id)
+	}
 	switch {
+	case err == nil && provider != "":
+		if !resetTwoFactor {
+			fmt.Fprintf(e, "%s signs in with %s, so a password set here would not sign it in. Nothing was changed.\n", username, provider)
+			fmt.Fprintf(e, "To get in without it, make a new administrator with a name no account has: printf '%%s\\n' \"$PASSWORD\" | neodesk-server reset-password rescue\n"+
+				"If password sign-in is off, turn it on first: neodesk-server password-sign-in on\n")
+			return 1
+		}
+		if err := endConsoleSessions(ctx, users, dialect, bind, id); err != nil {
+			fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))
+			return 1
+		}
+		if err := turnOffTwoFactor(ctx, users, dialect, bind, id); err != nil {
+			fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))
+			return 1
+		}
+		fmt.Fprintf(o, "Two-factor sign-in turned off for %s; its console sessions were signed out. It signs in with %s, so no password was set.\n", username, provider)
+		return 0
 	case err == nil:
 		if _, err := users.ExecContext(ctx, bind("UPDATE users SET password_hash = ? WHERE username = ?"), hash, username); err != nil {
 			fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))
@@ -281,6 +306,27 @@ func resetPassword(args []string, env Env, opts resetOptions) (status int) {
 	}
 	removeFirstPassword(env, getenv, opts, username)
 	return 0
+}
+
+// providerOf names what an account of a directory or single sign-on signs
+// in with, "" for one with a password of its own. A users table without
+// the column has only those.
+func providerOf(ctx context.Context, users *sql.DB, bind func(string) string, id any) (string, error) {
+	var provider sql.NullString
+	err := users.QueryRowContext(ctx, bind("SELECT auth_provider FROM users WHERE id = ?"), id).Scan(&provider)
+	if err != nil && (strings.Contains(err.Error(), "no such column") || strings.Contains(err.Error(), "does not exist")) {
+		return "", nil
+	}
+	switch p := strings.ToLower(strings.TrimSpace(provider.String)); {
+	case err != nil:
+		return "", err
+	case p == "" || p == db.AuthProviderLocal:
+		return "", nil
+	case p == "ldap":
+		return "LDAP", nil
+	default:
+		return "single sign-on", nil
+	}
 }
 
 // removeFirstPassword removes the first password of the account whose

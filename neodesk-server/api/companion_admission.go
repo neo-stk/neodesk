@@ -15,6 +15,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 const (
@@ -102,13 +104,13 @@ func admissionExpired(rec companionAdmission, now time.Time) bool {
 	return err != nil || !now.Before(end)
 }
 
-// spendCompanionAdmission uses up an admission: it reports the session it
-// was made for when the admission exists and its time is not up, and
-// deletes it either way.
-func (s *Server) spendCompanionAdmission(secret string) (string, bool) {
+// spendCompanionAdmission uses up an admission: it reports its record, with
+// the session it was made for, when the admission exists and its time is not
+// up, and deletes it either way.
+func (s *Server) spendCompanionAdmission(secret string) (companionAdmission, bool) {
 	secret = strings.TrimSpace(secret)
 	if secret == "" {
-		return "", false
+		return companionAdmission{}, false
 	}
 	admissionMu.Lock()
 	defer admissionMu.Unlock()
@@ -121,28 +123,42 @@ func (s *Server) spendCompanionAdmission(secret string) (string, bool) {
 		}
 	}
 	if raw == "" {
-		return "", false
+		return companionAdmission{}, false
 	}
 	if err := s.db.DeleteConfig(key); err != nil {
 		log.Printf("[API] Delete a used quick support admission: %v", err)
-		return "", false
+		return companionAdmission{}, false
 	}
 	var rec companionAdmission
 	if json.Unmarshal([]byte(raw), &rec) != nil || admissionExpired(rec, s.clock()) {
-		return "", false
+		return companionAdmission{}, false
 	}
-	return rec.Session, true
+	return rec, true
+}
+
+// giveBackCompanionAdmission makes a spent admission good again, for a device
+// the database failed to store.
+func (s *Server) giveBackCompanionAdmission(secret string, rec companionAdmission) {
+	data, _ := json.Marshal(rec)
+	if err := s.db.SetConfig(companionAdmissionPrefix+hashToken(strings.TrimSpace(secret)), string(data)); err != nil {
+		log.Printf("[API] Give back a quick support admission: %v", err)
+	}
 }
 
 // answerAdmission answers a registration in managed or locked mode that
 // carries an admission: approved with a device token when the admission
-// works, else 403 admission_rejected. The device goes into no folder.
+// works, else 403 admission_rejected. When the device can't be stored it is
+// 503, and the admission stays good. The device goes into no folder.
 func (s *Server) answerAdmission(w http.ResponseWriter, req *EnrollmentRequest, admission, clientIP, mode string) {
-	session, ok := s.spendCompanionAdmission(admission)
+	rec, ok := s.spendCompanionAdmission(admission)
 	if ok {
-		if err := s.createPeerFromEnrollment(req, clientIP, true); err != nil {
+		if err := s.createPeerFromEnrollment(req, clientIP, true); errors.Is(err, db.ErrPeerIDSoftDeleted) {
 			log.Printf("[API] Failed to enroll %s by quick support admission: %v", req.DeviceID, err)
 			ok = false
+		} else if err != nil {
+			s.giveBackCompanionAdmission(admission, rec)
+			enrollmentUnchecked(w, req.DeviceID, err)
+			return
 		}
 	}
 	if !ok {
@@ -162,7 +178,7 @@ func (s *Server) answerAdmission(w http.ResponseWriter, req *EnrollmentRequest, 
 		}
 		return
 	}
-	s.closeAdmittedRequest(req, clientIP, "quick_support:"+session)
+	s.closeAdmittedRequest(req, clientIP, "quick_support:"+rec.Session)
 	resp := s.buildEnrollmentResponse("approved", req.DeviceID, "standard", "")
 	if token, err := s.issueEnrollmentDeviceToken(req.DeviceID); err == nil {
 		resp.DeviceToken = token
@@ -173,7 +189,7 @@ func (s *Server) answerAdmission(w http.ResponseWriter, req *EnrollmentRequest, 
 	json.NewEncoder(w).Encode(resp)
 	if s.auditLog != nil {
 		s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, map[string]string{
-			"mode": mode, "method": "quick_support_admission", "session": session, "hostname": req.Hostname,
+			"mode": mode, "method": "quick_support_admission", "session": rec.Session, "hostname": req.Hostname,
 		})
 	}
 }

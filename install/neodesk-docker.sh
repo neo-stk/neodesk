@@ -1,7 +1,7 @@
 #!/bin/bash
 #===============================================================================
 #
-#   NeoDesk Console Manager v4.3.3-dev.21 (Docker)
+#   NeoDesk Console Manager v4.3.4 (Docker)
 #
 #   Installs, updates and removes NeoDesk on Docker: one container that
 #   runs the published image ghcr.io/neo-stk/neodesk (signal,
@@ -20,7 +20,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="4.3.3-dev.21"
+VERSION="4.3.4"
 # Where people ask for help: the NeoDesk Discord
 NEODESK_HELP_URL="https://discord.gg/nwERSawufr"
 # The console's host port when .env names none: 3375 since 3.6.0-rc.5
@@ -1869,8 +1869,8 @@ new_secret() {
     fi
 }
 
-# postgres_url PASSWORD: the server's address of the postgres service
-postgres_url() { printf 'postgres://neodesk:%s@postgres:5432/neodesk?sslmode=disable\n' "$1"; }
+# postgres_url [PASSWORD]: the server's address of the postgres service
+postgres_url() { printf 'postgres://neodesk%s@postgres:5432/neodesk?sslmode=disable\n' "${1:+:$1}"; }
 
 # use_database ADDRESS: the server's database in .env, DATABASE_URL alone
 # (the type follows from the address); the DB_TYPE of an older .env goes
@@ -2262,15 +2262,26 @@ do_backup() {
     ok "Backup: $file"
 }
 
+# container_names_postgres: DATABASE_URL in the running container is a
+# PostgreSQL address, from .env or from a compose file changed by hand
+container_names_postgres() {
+    docker container inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER" 2>/dev/null \
+        | grep -E '^DATABASE_URL=postgres(ql)?://' >/dev/null
+}
+
 do_reset_password() {
     require_install
     container_running || die "NeoDesk is not running." "Start it: cd $NEODESK_DIR && docker compose up -d"
-    local password args=()
+    local password args=() exec_env=()
     password=$(new_secret 12)
     [ "$RESET_TWO_FACTOR" != true ] || args+=(--reset-two-factor)
+    # A compose file from before 4.3.4 names SQLite beside a PostgreSQL
+    # address. The image's start script corrects that for the server, a
+    # command run in the container has to be told.
+    if container_names_postgres; then exec_env=(-e DB_TYPE=); fi
     # reset-password also removes the first password in the volume, which
     # signs nobody in any more
-    if ! printf '%s\n' "$password" | docker exec -i -u neodesk "$CONTAINER" \
+    if ! printf '%s\n' "$password" | docker exec -i -u neodesk "${exec_env[@]}" "$CONTAINER" \
         /usr/local/bin/neodesk-server reset-password "${args[@]}" "$RESET_USER" >/dev/null; then
         [ "$RESET_TWO_FACTOR" != true ] || die "The password of $RESET_USER was not changed (does the account exist?)." \
             "An image older than --reset-two-factor refuses the option: update first, $(manager_cmd) update"
@@ -2500,10 +2511,10 @@ do_postgres() {
     step "Moving the data (the server's sqlite2pg)"
     uid=$(env_get PUID)
     gid=$(env_get PGID)
-    # The address reaches the tool through the container's environment,
-    # not its arguments on this machine
-    if ! out=$(DATABASE_URL="$(postgres_url "$pass")" compose run --rm --no-deps -T --user "${uid:-10001}:${gid:-10001}" \
-        --entrypoint sh neodesk -c "exec $MIGRATE_TOOL -mode sqlite2pg -src \"\$DB_PATH\" -dst \"\$DATABASE_URL\"" 2>&1); then
+    # The password reaches the tool through the container's environment,
+    # beside the address, not in any command's arguments
+    if ! out=$(DATABASE_URL="$(postgres_url)" PGPASSWORD="$pass" compose run --rm --no-deps -T --user "${uid:-10001}:${gid:-10001}" \
+        -e PGPASSWORD --entrypoint sh neodesk -c "exec $MIGRATE_TOOL -mode sqlite2pg -src \"\$DB_PATH\" -dst \"\$DATABASE_URL\"" 2>&1); then
         printf '%s\n' "$out" >&2
         back_to_sqlite "The move failed (output above); the install stays on SQLite and nothing of it changed." \
             "Run it again after the cause is fixed: $(manager_cmd) postgres --overwrite-postgres"

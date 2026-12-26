@@ -2,6 +2,7 @@ package ndcli
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -152,7 +153,16 @@ func runLogout(_ *Table, args []string, env *Env) int {
 		return ExitOK
 	}
 	if revoke {
-		c, err := connect(&options{config: o.config, timeout: o.timeout, insecure: o.insecure, caCert: o.caCert, allowHTTP: o.allowHTTP}, env, true)
+		// The saved token at its own address and with its certificate,
+		// whatever the environment names
+		saved := *env
+		saved.Getenv = func(name string) string {
+			if name == "NEODESK_URL" || name == "NEODESK_TOKEN" {
+				return ""
+			}
+			return env.Getenv(name)
+		}
+		c, err := connect(&options{config: o.config, timeout: o.timeout, insecure: o.insecure, caCert: cmp.Or(o.caCert, cfg.CACert), allowHTTP: o.allowHTTP}, &saved, true)
 		if err != nil {
 			return reportConnError(env, err)
 		}

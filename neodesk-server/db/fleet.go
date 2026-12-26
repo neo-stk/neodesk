@@ -321,6 +321,9 @@ type FleetStore interface {
 	// SaveFleetComplianceResult stores the scan the device answered
 	// commandID with. An answer to another command changes nothing.
 	SaveFleetComplianceResult(c *FleetCompliance) error
+	// SaveFleetSoftware stores the programs (a JSON list) a device reported
+	// outside a scan. The last scan and an open one stay as they are.
+	SaveFleetSoftware(deviceID, software string) error
 }
 
 // Compile-time checks: both engines give a FleetStore.
@@ -1442,6 +1445,12 @@ func (f *fleetStore) SaveFleetComplianceRequest(deviceID string, commandID int64
 		ON CONFLICT (device_id) DO UPDATE SET command_id = excluded.command_id, requested_at = excluded.requested_at,
 			remediate = excluded.remediate, status = 'pending'`,
 		deviceID, commandID, f.stamp(), boolInt(remediate))
+	return err
+}
+
+func (f *fleetStore) SaveFleetSoftware(deviceID, software string) error {
+	_, err := f.b.exec(`INSERT INTO fleet_compliance (device_id, software) VALUES (?, ?)
+		ON CONFLICT (device_id) DO UPDATE SET software = excluded.software`, deviceID, software)
 	return err
 }
 

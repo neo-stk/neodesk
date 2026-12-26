@@ -92,7 +92,12 @@ func (s *Server) buildRustDeskDeviceGroupsFromContext(
 			log.Printf("[api] ListFolders user=%s: %v", user.Username, folderErr)
 		}
 		for _, folder := range folders {
-			allowedUsers, allowedGroups, _ := s.panelStore.FolderGroupAccess(folder.ID)
+			allowedUsers, allowedGroups, err := s.panelStore.FolderGroupAccess(folder.ID)
+			if err != nil {
+				// Without its access list nobody knows whether it is open
+				log.Printf("[api] Folder %d left out for %s: %v", folder.ID, user.Username, err)
+				continue
+			}
 			if !panelAccessAllowed(user, role, userGroupGUIDs, allowedUsers, allowedGroups) {
 				continue
 			}

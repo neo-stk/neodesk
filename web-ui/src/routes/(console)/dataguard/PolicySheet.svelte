@@ -27,6 +27,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import ChoiceSegments from '#lib/ui/settings/ChoiceSegments.svelte';
 	import ListEditor from '#lib/ui/settings/ListEditor.svelte';
@@ -222,6 +223,8 @@
 			</Disclosure>
 		</FormSection>
 		<FormSection title={t('dataguard.action')} id="{uid}-action">
+			<!-- No app applies the action, so the choices alone would promise too much -->
+			<Notice tone="warning" message={t('dataguard.client_note')} />
 			<ChoiceList
 				labelledby="{uid}-action-title"
 				name="{uid}-action"

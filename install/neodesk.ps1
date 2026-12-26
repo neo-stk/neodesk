@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    NeoDesk Console Manager v4.3.3-dev.21 - All-in-One Interactive Tool for Windows
+    NeoDesk Console Manager v4.3.4 - All-in-One Interactive Tool for Windows
 
 .DESCRIPTION
     Features:
@@ -237,7 +237,7 @@ $script:BOUND_PARAMETERS = @{} + $PSBoundParameters
 # Configuration
 #===============================================================================
 
-$script:VERSION = "4.3.3-dev.21"
+$script:VERSION = "4.3.4"
 # Where people ask for help: the NeoDesk Discord
 $script:HELP_URL = "https://discord.gg/nwERSawufr"
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -1531,6 +1531,15 @@ function Test-BinaryVerifiesReleases {
     return [bool](Select-String -Path $Path -Pattern 'verify-release --manifest FILE' -SimpleMatch -Quiet)
 }
 
+# True when the binary's own updater gives a new program 10 seconds for its
+# first start (up to 4.3.3). With Microsoft Defender on that can take half a
+# minute.
+function Test-BinaryHurriesNewProgram {
+    param([string]$Path = (Get-ServerBinaryPath))
+    if (-not $Path -or -not (Test-Path $Path)) { return $false }
+    return [bool](Select-String -Path $Path -Pattern 'it did not answer within 10 seconds' -SimpleMatch -Quiet)
+}
+
 # Checks the downloaded $Dir\$Asset against the signed manifest of the
 # release at $Base with the installed neodesk-server (verify-release).
 # Windows has no tool for an ed25519 signature before the server is
@@ -2290,8 +2299,9 @@ function Update-GoInstall {
     # An installed binary without verify-release is older than the release
     # key, and its updater would take a release without checking the
     # signature: this installer downloads the release itself and says what
-    # it checked
-    if ($script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe)) {
+    # it checked. It does so too, with the signature checked by the installed
+    # binary, for one whose updater stops a slow first start
+    if ($script:BINARY_FILE -or $script:FROM_SOURCE -or $env:RELEASE_BASE_URL -or -not (Test-BinaryVerifiesReleases -Path $serverExe) -or (Test-BinaryHurriesNewProgram -Path $serverExe)) {
         if (-not (Get-StagedServerBinary)) {
             Remove-Item -Path $script:STAGED_SERVER_DIR -Recurse -Force -ErrorAction SilentlyContinue
             return $false
@@ -3612,14 +3622,28 @@ function Install-Golang {
     
     $goVersion = $script:GO_DOWNLOAD_VERSION
     $goUrl = "https://go.dev/dl/go$goVersion.windows-amd64.zip"
-    $goZip = Join-Path $env:TEMP "go$goVersion.zip"
+    # Go publishes each archive's SHA-256 next to it
+    $goSumUrl = "https://dl.google.com/go/go$goVersion.windows-amd64.zip.sha256"
+    $goDir = Join-Path ([IO.Path]::GetTempPath()) ("neodesk-go-" + [Guid]::NewGuid().ToString("N"))
+    $goZip = Join-Path $goDir "go$goVersion.zip"
+    $goSum = "$goZip.sha256"
     $goRoot = "C:\Go"
     
     Print-Info "Downloading Go $goVersion..."
     try {
+        New-Item -ItemType Directory -Path $goDir -Force | Out-Null
         Invoke-WebRequest -Uri $goUrl -OutFile $goZip -UseBasicParsing
+        Invoke-WebRequest -Uri $goSumUrl -OutFile $goSum -UseBasicParsing
     } catch {
         Print-Error "Failed to download Go: $_"
+        Remove-Item -Path $goDir -Recurse -Force -ErrorAction SilentlyContinue
+        return $false
+    }
+    $expected = ([string](Get-Content -Path $goSum -TotalCount 1)).Trim().ToLower()
+    $actual = (Get-FileHash -Path $goZip -Algorithm SHA256).Hash.ToLower()
+    if ($expected -notmatch '^[0-9a-f]{64}$' -or $actual -ne $expected) {
+        Print-Error "SHA-256 of the Go archive does not match $goSumUrl; nothing was installed"
+        Remove-Item -Path $goDir -Recurse -Force -ErrorAction SilentlyContinue
         return $false
     }
     
@@ -3629,7 +3653,7 @@ function Install-Golang {
     }
     
     Expand-Archive -Path $goZip -DestinationPath "C:\" -Force
-    Remove-Item -Path $goZip -Force
+    Remove-Item -Path $goDir -Recurse -Force
     
     # Add to PATH if not already there
     $envPath = [Environment]::GetEnvironmentVariable("Path", "Machine")

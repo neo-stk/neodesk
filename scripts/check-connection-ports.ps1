@@ -51,8 +51,9 @@ function Test-Loopback([string]$Address) {
 }
 
 try {
-    # Panel ports must never be bound to a WAN interface.
-    foreach ($panelPort in 5000, 5443) {
+    # Panel ports must never be bound to a WAN interface: the console on its
+    # default port (3375; 5000 up to 3.6.0-rc.4) or HTTPS.
+    foreach ($panelPort in 3375, 5000, 5443) {
         $bind = Get-BindAddress $panelPort
         if (-not $bind) { continue }
         if (Test-Loopback $bind) {

@@ -3,6 +3,7 @@ package recordings
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -104,6 +105,35 @@ func TestEraseAccountMakesHoldsWait(t *testing.T) {
 				}
 				if holdErr != nil || getErr != nil || !got.Held || got.UserID != nil || got.Username != "" {
 					t.Fatalf("kept: hold %v, read %+v %v", holdErr, got, getErr)
+				}
+			})
+		})
+	}
+}
+
+// TestEraseAccountStopsAtAHoldOfAnotherConsole: a hold another console on
+// the same database sets after the hold check undoes the whole erasure of
+// the recordings, the ones before it too.
+func TestEraseAccountStopsAtAHoldOfAnotherConsole(t *testing.T) {
+	for _, del := range []bool{true, false} {
+		name := map[bool]string{true: "delete", false: "keep"}[del]
+		t.Run(name, func(t *testing.T) {
+			each(t, func(t *testing.T, s *Service, c *clock, dir string) {
+				ctx := context.Background()
+				other := New(s.db, Options{KeyPath: filepath.Join(dir, KeyFileName), DefaultFolder: filepath.Join(dir, "recordings"), Now: c.now})
+				first, second := ofAccount(t, s, 5, "olga"), ofAccount(t, s, 5, "olga")
+				s.afterHoldCheck = func() { hold(t, other, second, "case") }
+				_, err := s.EraseAccount(ctx, 5, del)
+				var held *HeldError
+				if !errors.As(err, &held) || len(held.Held) != 1 || held.Held[0].ID != second.ID {
+					t.Fatalf("erase with a hold set meanwhile: %v", err)
+				}
+				for _, r := range []*Recording{first, second} {
+					got, err := s.Get(ctx, r.ID)
+					if err != nil || got.Username != "olga" {
+						t.Fatalf("recording %s: %+v %v", r.ID, got, err)
+					}
+					readAll(t, s, r.ID)
 				}
 			})
 		})

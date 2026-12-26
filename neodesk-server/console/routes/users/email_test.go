@@ -13,6 +13,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 var confirmPattern = regexp.MustCompile(`https://desk\.example/confirm-email#([A-Za-z0-9_-]+)`)
@@ -232,6 +233,34 @@ func TestEmailChangeRefusalsAndWithoutMail(t *testing.T) {
 		t.Errorf("audit: %v %d %q", found, target, details)
 	}
 	expect(t, "viewer may not cancel", w.As("viewer").Do("DELETE", "/api/users/5/email-change", ""), 403, "")
+}
+
+// An admin may enter the address of an account OpenID Connect or SCIM made,
+// the person may not, and an account from SAML keeps its provider's.
+func TestAdminEntersTheAddressOfASignOnAccount(t *testing.T) {
+	w, _ := mailWorld(t, false)
+	ctx := context.Background()
+	viewerID := routetest.RoleIDs["viewer"]
+	if _, err := w.DB.Exec(ctx, `CREATE TABLE IF NOT EXISTS server_config (key TEXT PRIMARY KEY, value TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, provider := range []string{"oidc", "scim"} {
+		setColumn(t, w, viewerID, "auth_provider", provider)
+		setColumn(t, w, viewerID, "email", "")
+		if _, err := w.DB.Exec(ctx, `INSERT INTO server_config (key, value) VALUES (?, 'x')`, db.SignOnAddressKey(viewerID)); err != nil {
+			t.Fatal(err)
+		}
+		expectHas(t, provider+" own", w.As("viewer").Do("POST", "/api/users/me/email", `{"email":"x@example.test"}`), 400, "single sign-on")
+		if got := w.As("admin").Do("PATCH", "/api/users/6", `{"email":"viewer@example.test"}`); got.Status != http.StatusOK || emailOf(t, w, viewerID) != "viewer@example.test" {
+			t.Errorf("%s by admin: %d %s, %q", provider, got.Status, got.Body, emailOf(t, w, viewerID))
+		}
+		var notes int
+		if err := w.DB.QueryRow(ctx, `SELECT COUNT(*) FROM server_config WHERE key = ?`, db.SignOnAddressKey(viewerID)).Scan(&notes); err != nil || notes != 0 {
+			t.Errorf("%s: the note on the address before stays: %d, %v", provider, notes, err)
+		}
+	}
+	setColumn(t, w, viewerID, "auth_provider", "saml")
+	expectHas(t, "saml by admin", w.As("admin").Do("PATCH", "/api/users/6", `{"email":"x@example.test"}`), 400, "single sign-on")
 }
 
 // A272: without mail settings nothing can confirm a new address, so a

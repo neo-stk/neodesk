@@ -3,13 +3,19 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	eventsModule "github.com/neodeskapp/neodesk/neodesk-server/events"
+	"github.com/neodeskapp/neodesk/neodesk-server/meshcentral"
+	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 )
 
 // TestWhoMadeItIsThePersonTheConsoleActsFor: what the API server stores
@@ -81,5 +87,42 @@ func TestWhoMadeItIsThePersonTheConsoleActsFor(t *testing.T) {
 	}
 	if len(seen) != 3 {
 		t.Errorf("audit entries seen: %v, want the two connect password ones and remote_target_credential_cleared", seen)
+	}
+}
+
+// What the console asks of a MeshCentral device or of a device's agent is
+// in the audit log with the person it acts for.
+func TestDeviceActionsNameThePersonTheConsoleActsFor(t *testing.T) {
+	dir := t.TempDir()
+	srv, database := newInternalServer(t, func(cfg *config.Config) { cfg.DBPath = filepath.Join(dir, "server.db") })
+	t.Chdir(t.TempDir()) // the gateway writes its agent certificate there
+	gw, err := meshcentral.NewGateway(srv.cfg, database, peer.NewMap(), eventsModule.NewBus(), "test-jwt-secret-0123456789abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(gw.Stop)
+	srv.SetMeshGateway(gw)
+	const recording = "PEERAAA1_desktop_20261201_120000.mcrec"
+	if err := os.MkdirAll(filepath.Join(dir, "mesh-recordings"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mesh-recordings", recording), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bridge := Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin, Actor: "alice"}
+	for _, c := range []struct {
+		method, path, body, target string
+		action                     audit.Action
+	}{
+		{http.MethodGet, "/api/mesh/recordings/" + recording, "", recording, audit.ActionPeerUpdated},
+		{http.MethodPost, "/api/peers/PEERAAA1/telemetry/command", `{"command":"collect.metrics"}`, "PEERAAA1", audit.ActionTelemetryCommandQueued},
+	} {
+		if status, answer := callAs(t, srv, bridge, c.method, c.path, c.body); status >= 300 {
+			t.Fatalf("%s %s: %d %s", c.method, c.path, status, answer)
+		}
+		events := srv.auditLog.RecentByAction(c.action, 1)
+		if len(events) != 1 || events[0].Actor != "alice" || events[0].Target != c.target {
+			t.Errorf("%s: %+v, want one by alice about %s", c.action, events, c.target)
+		}
 	}
 }

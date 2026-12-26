@@ -239,6 +239,11 @@ func (h *handlers) appDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := h.sessions.SetDevice(r.Context(), sess.ID, dev, created, granted)
 	if errors.Is(err, onboard.ErrState) {
+		// The session ended while the server took the device in. What can't
+		// be removed now is removed by the sweep
+		if created && updated.DeviceID == dev.DeviceID && !updated.Open() {
+			h.removeTemporaryDevice(r.Context(), updated)
+		}
 		appFail(w, r, http.StatusConflict, onboard.ErrState.Error(), "")
 		return
 	}

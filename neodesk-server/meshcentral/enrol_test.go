@@ -189,11 +189,11 @@ func TestKnownMeshWantsZerosAfterAShortID(t *testing.T) {
 	raw := make([]byte, 48)
 	id, _ := hex.DecodeString(short)
 	copy(raw, id)
-	if !gw.knownMesh(raw) {
+	if known, err := gw.knownMesh(raw); err != nil || !known {
 		t.Fatal("the group's id followed by zeros was refused")
 	}
 	raw[40] = 1
-	if gw.knownMesh(raw) {
+	if known, err := gw.knownMesh(raw); err != nil || known {
 		t.Fatal("the group's id followed by other bytes was taken")
 	}
 }

@@ -63,7 +63,8 @@
 // An audit action is written to the console's sealed audit log, to the
 // signal server's server events, or to both (Row.Feeds). The audit feed
 // sends the audit log, the server events feed the server events, both as
-// audit.entry (sign-in steps of the audit log as signin.*). An action of
+// audit.entry (sign-in steps of the audit log, and failed sign-ins at the
+// API server that the console doesn't record, as signin.*). An action of
 // the server events that an event type sends with more than the row holds
 // names it (Row.CarriedBy) and has no type, no parent and no vector: one
 // rule for one incident. A row whose action no code writes

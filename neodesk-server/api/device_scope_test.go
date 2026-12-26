@@ -94,3 +94,28 @@ func TestDeviceRoutesKeepToTheScope(t *testing.T) {
 		}
 	}
 }
+
+// A removed device stays in its device scope at the API port.
+func TestRemovedDevicesKeepTheirScope(t *testing.T) {
+	srv := scopedFixture(t)
+	key := map[string]string{"X-API-Key": testOperatorKey}
+	for _, id := range []string{"PEERAAA1", "PEERBBB2"} {
+		if err := srv.db.DeletePeer(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[string]int{"PEERAAA1": http.StatusForbidden, "PEERBBB2": http.StatusOK} {
+		if status, body := listenerCall(t, srv, http.MethodPut, "/api/peers/"+id+"/tags", `{"tags":["new"]}`, key); status != want {
+			t.Errorf("tags of the removed %s: %d %s, want %d", id, status, body, want)
+		}
+	}
+	peers, err := srv.db.ListPeers(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range peers {
+		if p.ID == "PEERAAA1" && p.Tags != "rv" {
+			t.Errorf("tags of PEERAAA1: %q, want rv", p.Tags)
+		}
+	}
+}

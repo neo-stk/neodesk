@@ -3,6 +3,9 @@ package cdap
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -690,6 +693,8 @@ func restAPIs(t *testing.T) string {
 	return srv.URL
 }
 
+const webhookSecret = "bell-0123456789abcdef"
+
 // TestRESTBridge runs the REST and webhook bridge with its example config,
 // its sources pointed at restAPIs with a garage door added, and its webhook
 // on a free port.
@@ -706,6 +711,7 @@ func TestRESTBridge(t *testing.T) {
 			t.Fatal("the example config has no http block or not its two sources")
 		}
 		httpCfg["webhook_port"] = port
+		httpCfg["webhook_secret"] = webhookSecret
 		weather, _ := sources[0].(map[string]any)
 		light, _ := sources[1].(map[string]any)
 		weather["url"] = apis + "/weather"
@@ -736,16 +742,55 @@ func TestRESTBridge(t *testing.T) {
 		t.Fatalf("the garage door shows %v after a refused write%s", v, r.report())
 	}
 
+	// A webhook counts with the secret only: as a bearer token, as the
+	// password of basic authentication or as the key of a signature.
 	url := fmt.Sprintf("http://127.0.0.1:%d/webhook", port)
-	r.waitFor("the webhook", func() bool {
-		resp, err := http.Post(url, "application/json", strings.NewReader(`{"event":"ring","timestamp":"2026-11-22T10:00:00Z"}`))
+	ring := func(at string, sign func(*http.Request, string)) int {
+		body := `{"event":"ring","timestamp":"` + at + `"}`
+		req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(body))
 		if err != nil {
-			return false
+			t.Fatal(err)
+		}
+		sign(req, body)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0
 		}
 		resp.Body.Close()
-		return resp.StatusCode == http.StatusOK
-	})
-	r.hasValue(id, "doorbell", "2026-11-22T10:00:00Z")
+		return resp.StatusCode
+	}
+	signature := func(key, body string) string {
+		mac := hmac.New(sha256.New, []byte(key))
+		mac.Write([]byte(body))
+		return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	}
+	r.waitFor("the webhook server", func() bool { return ring("refused", func(*http.Request, string) {}) != 0 })
+	for name, sign := range map[string]func(*http.Request, string){
+		"nothing":           func(*http.Request, string) {},
+		"another token":     func(q *http.Request, _ string) { q.Header.Set("Authorization", "Bearer "+webhookSecret+"x") },
+		"another password":  func(q *http.Request, _ string) { q.SetBasicAuth(webhookSecret, "") },
+		"no base64":         func(q *http.Request, _ string) { q.Header.Set("Authorization", "Basic %") },
+		"another signature": func(q *http.Request, body string) { q.Header.Set("X-Hub-Signature-256", signature("", body)) },
+	} {
+		if code := ring("refused", sign); code != http.StatusUnauthorized {
+			t.Errorf("a webhook with %s: %d%s", name, code, r.report())
+		}
+	}
+	if v, _ := r.value(id, "doorbell"); v == "refused" {
+		t.Error("a refused webhook set the widget")
+	}
+	for at, sign := range map[string]func(*http.Request, string){
+		"2026-11-22T10:00:00Z": func(q *http.Request, _ string) { q.Header.Set("Authorization", "Bearer "+webhookSecret) },
+		"2026-11-22T10:01:00Z": func(q *http.Request, _ string) { q.SetBasicAuth("bell", webhookSecret) },
+		"2026-11-22T10:02:00Z": func(q *http.Request, body string) {
+			q.Header.Set("X-Hub-Signature-256", signature(webhookSecret, body))
+		},
+	} {
+		if code := ring(at, sign); code != http.StatusOK {
+			t.Fatalf("the webhook of %s: %d%s", at, code, r.report())
+		}
+		r.hasValue(id, "doorbell", at)
+	}
 	r.waitFor("the doorbell alert under Active alerts", func() bool { return r.firing(id, "wh_doorbell") != nil })
 	if a := r.firing(id, "wh_doorbell"); a.Severity != "info" || a.Message != "Doorbell rang" {
 		t.Fatalf("doorbell alert %+v", a)
@@ -754,4 +799,22 @@ func TestRESTBridge(t *testing.T) {
 
 	r.sent("auth", "register", "bulk_update", "state_update", "command_response")
 	r.noErrors()
+}
+
+// Without a secret for its webhooks the REST bridge stops with the name of
+// the setting, as the example config leaves it empty.
+func TestRESTBridgeNeedsAWebhookSecret(t *testing.T) {
+	py := python(t, "websockets", "aiohttp")
+	root := sdkRepoRoot(t)
+	dir := filepath.Join(root, "bridges", "rest-webhook")
+	ctx, cancel := context.WithTimeout(context.Background(), sdkWait)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, py, "bridge_rest.py", "--config", "config.example.json")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), pythonPath(filepath.Join(root, "sdks", "python")))
+	out, err := cmd.CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 || !strings.Contains(string(out), "http.webhook_secret") {
+		t.Errorf("%v: %s", err, out)
+	}
 }

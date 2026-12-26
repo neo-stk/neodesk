@@ -89,6 +89,9 @@ export class MeshSession {
 		desktop.on('inputLock', (locked: boolean) => {
 			this._emit('cursorUpdate', { locked: locked });
 		});
+		desktop.on('recording_failed', () => {
+			this._emit('recording_failed');
+		});
 		desktop.on('keyboardState', (state: unknown) => {
 			this._emit('keyboardState', state);
 		});

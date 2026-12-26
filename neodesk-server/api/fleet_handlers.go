@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
@@ -167,11 +168,13 @@ func fleetOrgOf(r *http.Request) string { return getOrgIDFromCtx(r) }
 var fleetResourceTypes = map[string]bool{"printer": true, "network_drive": true, "dns": true, "vpn": true, "proxy": true}
 
 // fleetResourceJSON is a resource with how many of the devices that get
-// it applied its current list.
+// it applied its current list. CanEdit says whether the caller may change or
+// delete it (mayChangeFleetResource).
 type fleetResourceJSON struct {
 	*db.FleetResource
-	Devices int `json:"devices"`
-	Applied int `json:"applied"`
+	Devices int  `json:"devices"`
+	Applied int  `json:"applied"`
+	CanEdit bool `json:"can_edit"`
 }
 
 func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request) {
@@ -202,11 +205,23 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 	}
 	out := make([]fleetResourceJSON, len(resources))
 	index := map[int64]int{}
-	for i, res := range resources {
-		out[i] = fleetResourceJSON{FleetResource: res}
-		index[res.ID] = i
+	// The list stays whole for an account with a device scope; it says which
+	// resources the account may change. None while the scope can't be read
+	allowed, err := s.fleetResourceScope(r)
+	if err != nil {
+		log.Printf("[fleet] device scope of %q: %v", actorFromCtx(r), err)
+		allowed = func(string) bool { return false }
 	}
 	groups := &fleetGroups{s: s}
+	for i, res := range resources {
+		canEdit, err := fleetResourceWithin(res, allowed, devices, groups)
+		if err != nil {
+			writeInternalError(w, err, "list fleet resources")
+			return
+		}
+		out[i] = fleetResourceJSON{FleetResource: res, CanEdit: canEdit}
+		index[res.ID] = i
+	}
 	for _, id := range ids {
 		items, err := fleetResourcesFor(id, resources, groups)
 		if err != nil {
@@ -225,12 +240,46 @@ func (s *Server) handleListFleetResources(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "resources": out})
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "resources": out, "limited": allowed != nil})
+}
+
+// notInText reports a character no name or address has: control characters
+// and line breaks.
+func notInText(c rune) bool {
+	return unicode.IsControl(c) || unicode.Is(unicode.Zl, c) || unicode.Is(unicode.Zp, c)
+}
+
+// fleetAddressRefuses is the first character that can't be in the address of
+// a resource of the type. A share (a network drive, or a printer named
+// \\server\printer) takes what Windows takes in a path. The others are
+// addresses or host names: DNS servers, split by commas, semicolons or spaces,
+// a proxy's address, also as a URL, and the host of a printer or a VPN.
+func fleetAddressRefuses(kind, address string) (rune, bool) {
+	share := kind == "network_drive" || kind == "printer" && (strings.HasPrefix(address, `\\`) || strings.HasPrefix(address, "//"))
+	for _, c := range address {
+		ok := false
+		switch {
+		case notInText(c):
+		case share:
+			ok = !strings.ContainsRune(`"<>|*?`, c)
+		case unicode.IsLetter(c), unicode.IsMark(c), unicode.IsDigit(c), strings.ContainsRune(".-_:", c):
+			ok = true
+		case kind == "dns":
+			ok = strings.ContainsRune(",; ", c)
+		case kind == "proxy":
+			ok = strings.ContainsRune("/[]", c)
+		}
+		if !ok {
+			return c, true
+		}
+	}
+	return 0, false
 }
 
 // fleetResourceFrom checks a resource's fields from body onto res. The text is
 // what is wrong with them, the error a group that can't be read.
 func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) (string, error) {
+	before := *res
 	if body.has("name") || res.ID == 0 {
 		res.Name = strings.TrimSpace(body.text("name"))
 	}
@@ -272,6 +321,15 @@ func (s *Server) fleetResourceFrom(body fleetBody, res *db.FleetResource) (strin
 		return "Name the group or the devices", nil
 	case len(res.ScopeValue) > 1024:
 		return "The group or devices are longer than 1024 characters", nil
+	}
+	// A stored text stays as it is until somebody changes it
+	if res.Name != before.Name && strings.ContainsFunc(res.Name, notInText) {
+		return "The name can't contain line breaks or control characters", nil
+	}
+	if res.Address != before.Address || res.Type != before.Type {
+		if c, found := fleetAddressRefuses(res.Type, res.Address); found {
+			return "The address can't contain " + strconv.QuoteRune(c), nil
+		}
 	}
 	if res.Scope == "org" {
 		res.ScopeValue = ""
@@ -318,6 +376,9 @@ func (s *Server) handleCreateFleetResource(w http.ResponseWriter, r *http.Reques
 		badFleetRequest(w, problem)
 		return
 	}
+	if !s.mayChangeFleetResource(w, r, nil, res) {
+		return
+	}
 	if err := s.db.Fleet().CreateFleetResource(res); err != nil {
 		writeInternalError(w, err, "create fleet resource")
 		return
@@ -347,6 +408,7 @@ func (s *Server) handleUpdateFleetResource(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
+	before := *res
 	problem, err := s.fleetResourceFrom(body, res)
 	if err != nil {
 		writeInternalError(w, err, "update fleet resource")
@@ -354,6 +416,9 @@ func (s *Server) handleUpdateFleetResource(w http.ResponseWriter, r *http.Reques
 	}
 	if problem != "" {
 		badFleetRequest(w, problem)
+		return
+	}
+	if !s.mayChangeFleetResource(w, r, &before, res) {
 		return
 	}
 	if err := fleet.UpdateFleetResource(res); err != nil {
@@ -371,7 +436,13 @@ func (s *Server) handleDeleteFleetResource(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	err := s.db.Fleet().DeleteFleetResource(orgID, id)
+	res, err := s.db.Fleet().GetFleetResource(orgID, id)
+	if err == nil {
+		if !s.mayChangeFleetResource(w, r, res, nil) {
+			return
+		}
+		err = s.db.Fleet().DeleteFleetResource(orgID, id)
+	}
 	if errors.Is(err, db.ErrFleetNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Resource not found"})
 		return
@@ -1075,10 +1146,11 @@ func (s *Server) handleGetFleetCompliance(w http.ResponseWriter, r *http.Request
 	out := map[string]any{"success": true, "id": p.ID, "device_id": p.ID, "hostname": p.Hostname, "os": p.OS,
 		"score": nil, "issues": nil, "last_scan": "", "status": "", "checks": []any{}, "software": []any{}}
 	if c != nil {
-		out["status"] = c.Status
+		// A device may report its software without a scan
+		out["status"], out["software"] = c.Status, json.RawMessage(c.Software)
 		if c.LastScan != "" {
 			out["score"], out["issues"], out["last_scan"] = c.Score, c.Issues, c.LastScan
-			out["checks"], out["software"] = json.RawMessage(c.Checks), json.RawMessage(c.Software)
+			out["checks"] = json.RawMessage(c.Checks)
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -1204,26 +1276,11 @@ func (s *Server) handleFleetAgentSoftware(w http.ResponseWriter, r *http.Request
 		badFleetRequest(w, "The request needs device_id and software")
 		return
 	}
-	fleet := s.db.Fleet()
-	current, err := fleet.GetFleetCompliance(body.DeviceID)
-	if err != nil {
-		writeInternalError(w, err, "fleet software")
-		return
-	}
 	if body.Software == nil {
 		body.Software = []fleetSoftware{}
 	}
 	software, _ := json.Marshal(body.Software)
-	// The list goes in as the answer to a scan of its own
-	if err := fleet.SaveFleetComplianceRequest(body.DeviceID, 0, false); err != nil {
-		writeInternalError(w, err, "fleet software")
-		return
-	}
-	record := &db.FleetCompliance{DeviceID: body.DeviceID, CommandID: 0, Score: 100, Software: string(software)}
-	if current != nil && current.LastScan != "" {
-		record.Score, record.Issues, record.Checks = current.Score, current.Issues, current.Checks
-	}
-	if err := fleet.SaveFleetComplianceResult(record); err != nil {
+	if err := s.db.Fleet().SaveFleetSoftware(body.DeviceID, string(software)); err != nil {
 		writeInternalError(w, err, "fleet software")
 		return
 	}

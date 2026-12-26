@@ -92,4 +92,24 @@ describe('edit user, life cycle', () => {
 		await vi.waitFor(() => expect(saved).toHaveBeenCalled());
 		expect(writes[0]?.body).not.toHaveProperty('email');
 	});
+
+	test('an admin can enter the address of a single sign-on account', async () => {
+		sheet({ id: 9, username: 'sso', email: '', auth_provider: 'oidc' });
+		await userEvent.type(screen.getByLabelText('users.email'), 'sso@example.com');
+		await userEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+		await vi.waitFor(() => expect(writes[0]?.body?.email).toBe('sso@example.com'));
+	});
+
+	test('the address of a single sign-on account is not sent when it stays', async () => {
+		const saved = vi.fn();
+		sheet({ id: 9, username: 'sso', email: 'sso@intranet', auth_provider: 'oidc' }, saved);
+		await userEvent.click(screen.getByRole('button', { name: 'actions.save' }));
+		await vi.waitFor(() => expect(saved).toHaveBeenCalled());
+		expect(writes[0]?.body).not.toHaveProperty('email');
+	});
+
+	test('the own single sign-on account says where its address comes from', () => {
+		sheet({ id: 1, username: 'root', role: 'super_admin', email: 'root@example.com', auth_provider: 'oidc' });
+		expect(screen.getByText('users.email_from_provider_hint')).toBeTruthy();
+	});
 });

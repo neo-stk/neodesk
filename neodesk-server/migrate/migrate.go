@@ -13,14 +13,15 @@
 // Usage:
 //
 //	neodesk-server migrate -mode rust2go   -src /opt/rustdesk/db_v2.sqlite3
-//	neodesk-server migrate -mode rust2go   -src db_v2.sqlite3 -dst postgres://user:pass@host/db
-//	neodesk-server migrate -mode sqlite2pg -src ./db_v2.sqlite3 -dst postgres://user:pass@host/db
-//	neodesk-server migrate -mode pg2sqlite -src postgres://user:pass@host/db -dst ./db_v2.sqlite3
+//	neodesk-server migrate -mode rust2go   -src db_v2.sqlite3 -dst postgres://user@host/db
+//	neodesk-server migrate -mode sqlite2pg -src ./db_v2.sqlite3 -dst postgres://user@host/db
+//	neodesk-server migrate -mode pg2sqlite -src postgres://user@host/db -dst ./db_v2.sqlite3
 //	neodesk-server migrate -mode backup    -src db_v2.sqlite3
 //
 // An existing SQLite file at -dst is replaced only with -overwrite, and
 // never when it is one of the sources. sqlite2pg writes into a PostgreSQL
-// database that has rows only with -overwrite.
+// database that has rows only with -overwrite. The address of PostgreSQL
+// may leave out the password and take it from PGPASSWORD.
 package migrate
 
 import (
@@ -175,11 +176,12 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "An existing file at -dst is replaced only with -overwrite; a source is never.")
 	fmt.Fprintln(w, "sqlite2pg writes into a PostgreSQL database with rows in it only with -overwrite,")
 	fmt.Fprintln(w, "and both moves stop on tables or columns the server's schema lacks unless -skip-leftovers.")
+	fmt.Fprintln(w, "The PostgreSQL password goes in the environment variable PGPASSWORD, better than in the address.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Examples:")
 	fmt.Fprintln(w, "  neodesk-server migrate -mode rust2go   -src /opt/rustdesk/db_v2.sqlite3")
-	fmt.Fprintln(w, "  neodesk-server migrate -mode sqlite2pg -src ./db_v2.sqlite3 -dst postgres://user:pass@host/neodesk")
-	fmt.Fprintln(w, "  neodesk-server migrate -mode pg2sqlite -src postgres://user:pass@host/neodesk -dst ./db_v2.sqlite3")
+	fmt.Fprintln(w, "  neodesk-server migrate -mode sqlite2pg -src ./db_v2.sqlite3 -dst postgres://user@host/neodesk")
+	fmt.Fprintln(w, "  neodesk-server migrate -mode pg2sqlite -src postgres://user@host/neodesk -dst ./db_v2.sqlite3")
 	fmt.Fprintln(w, "  neodesk-server migrate -mode backup    -src db_v2.sqlite3")
 }
 

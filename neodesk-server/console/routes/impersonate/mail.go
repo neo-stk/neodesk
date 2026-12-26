@@ -3,6 +3,7 @@ package impersonate
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -23,12 +24,12 @@ import (
 // after the start was answered; a mail that can't go out is logged.
 
 // emailOf is the account's email address, "" for none.
-func (h *handlers) emailOf(r *http.Request, id int64) string {
+func (h *handlers) emailOf(ctx context.Context, id int64) (string, error) {
 	var email sql.NullString
-	if err := h.d.Store.QueryRow(r.Context(), `SELECT email FROM users WHERE id = ?`, id).Scan(&email); err != nil {
-		return ""
+	if err := h.d.Store.QueryRow(ctx, `SELECT email FROM users WHERE id = ?`, id).Scan(&email); err != nil {
+		return "", fmt.Errorf("read the email address of account %d: %w", id, err)
 	}
-	return strings.TrimSpace(email.String)
+	return strings.TrimSpace(email.String), nil
 }
 
 // displayName is an account's first and last name, else its username.
@@ -112,7 +113,11 @@ func (h *handlers) notify(r *http.Request, admin, target *authn.Account, reason 
 	if h.d.Mail == nil || !h.svc.NoticeMail(ctx) {
 		return
 	}
-	to := h.emailOf(r, target.ID.V)
+	to, err := h.emailOf(ctx, target.ID.V)
+	if err != nil {
+		h.log.Warn("The mail about viewing NeoDesk as "+target.Username+" did not go out:", err)
+		return
+	}
 	if to == "" {
 		return
 	}

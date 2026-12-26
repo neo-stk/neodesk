@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"sort"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The recordings of one console account, for the export and the erasure
@@ -14,7 +16,7 @@ import (
 // oldest first.
 func (s *Service) OfAccount(ctx context.Context, userID int64) ([]*Recording, error) {
 	rows, err := s.db.Query(ctx, `SELECT `+recordingColumns+` FROM recording_recordings
-		WHERE user_id = ? ORDER BY started_ms, id`, userID)
+		WHERE user_id = ? AND `+notDeletingSQL+` ORDER BY started_ms, id`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("recordings: of account %d: %w", userID, err)
 	}
@@ -50,9 +52,12 @@ func (e *HeldError) Error() string {
 // the account is locked the way Hold, Release and Delete lock it, the
 // holds are read again under those locks, and one recording under hold
 // stops it with *HeldError before anything changes. A hold asked for
-// meanwhile waits until the recordings are done. A recording that
-// started after the list was read loses the account too, unless it is
-// held.
+// meanwhile waits until the recordings are done. Another console on the
+// same database doesn't share the locks: the change is one transaction,
+// which a hold set there meanwhile undoes, and a hold after it finds the
+// deleted recordings gone. A recording that started after the list was
+// read loses the account too. The files of the deleted recordings go
+// after the transaction (removeDeleted).
 func (s *Service) EraseAccount(ctx context.Context, userID int64, del bool) (int64, error) {
 	list, err := s.OfAccount(ctx, userID)
 	if err != nil {
@@ -78,32 +83,65 @@ func (s *Service) EraseAccount(ctx context.Context, userID int64, del bool) (int
 		return 0, err
 	}
 	if len(held) > 0 {
-		sort.Slice(held, func(i, j int) bool {
-			if held[i].StartedMS != held[j].StartedMS {
-				return held[i].StartedMS < held[j].StartedMS
-			}
-			return held[i].ID < held[j].ID
-		})
-		return 0, &HeldError{Held: held}
+		return 0, heldError(held)
 	}
 	if s.afterHoldCheck != nil {
 		s.afterHoldCheck()
 	}
 	var n int64
-	if del {
-		for _, r := range list {
-			if err := s.deleteLocked(ctx, r); err != nil {
-				return n, err
+	var deleted []*Recording
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if del {
+			for _, r := range list {
+				marked, err := s.markDeleting(ctx, tx, r.ID)
+				if err != nil {
+					return err
+				}
+				if marked {
+					deleted = append(deleted, r)
+				}
 			}
-			n++
 		}
-	}
-	res, err := s.db.Exec(ctx, `UPDATE recording_recordings SET user_id = NULL, username = '' WHERE user_id = ? AND `+notHeldSQL, userID)
+		// The deleted ones first, so the second count is of those that stay
+		if _, err := tx.Exec(ctx, `UPDATE recording_recordings SET user_id = NULL, username = '' WHERE user_id = ? AND state = ?`, userID, stateDeleting); err != nil {
+			return fmt.Errorf("recordings: unname account %d: %w", userID, err)
+		}
+		res, err := tx.Exec(ctx, `UPDATE recording_recordings SET user_id = NULL, username = '' WHERE user_id = ? AND `+notHeldSQL, userID)
+		if err != nil {
+			return fmt.Errorf("recordings: unname account %d: %w", userID, err)
+		}
+		if n, err = res.RowsAffected(); err != nil {
+			return fmt.Errorf("recordings: unname account %d: %w", userID, err)
+		}
+		// Whatever still names the account now is held
+		held, err := queryRecordings(ctx, tx, `WHERE user_id = ? AND `+heldSQL, userID)
+		if err != nil {
+			return err
+		}
+		if len(held) > 0 {
+			return heldError(held)
+		}
+		return nil
+	})
 	if err != nil {
-		return n, fmt.Errorf("recordings: unname account %d: %w", userID, err)
+		return 0, err
 	}
 	if !del {
-		n, _ = res.RowsAffected()
+		return n, nil
 	}
-	return n, nil
+	for _, r := range deleted {
+		s.removeDeleted(ctx, r)
+	}
+	return int64(len(deleted)), nil
+}
+
+// heldError is the HeldError of held, put in order.
+func heldError(held []*Recording) *HeldError {
+	sort.Slice(held, func(i, j int) bool {
+		if held[i].StartedMS != held[j].StartedMS {
+			return held[i].StartedMS < held[j].StartedMS
+		}
+		return held[i].ID < held[j].ID
+	})
+	return &HeldError{Held: held}
 }

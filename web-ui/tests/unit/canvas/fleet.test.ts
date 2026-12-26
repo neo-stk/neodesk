@@ -262,8 +262,9 @@ describe('fleet API', () => {
 				'fetch',
 				vi.fn(async () => reply(200, body))
 			);
-			const list = await listResources('org-1');
-			expect(list.map((r) => [r.id, r.name, r.type])).toEqual([['1', 'A', '']]);
+			const { resources, limited } = await listResources('org-1');
+			expect(resources.map((r) => [r.id, r.name, r.type, r.can_edit])).toEqual([['1', 'A', '', true]]);
+			expect(limited).toBe(false);
 		}
 		vi.stubGlobal(
 			'fetch',

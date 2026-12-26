@@ -273,7 +273,7 @@ func (pg *PostgresDB) ListProDeviceRefs(idFilter string, limit, offset int) ([]P
 		return nil, 0, err
 	}
 
-	query := `SELECT id, COALESCE(uuid, ''), COALESCE(guid, '') FROM peers WHERE soft_deleted = FALSE`
+	query := `SELECT id, COALESCE(guid, '') FROM peers WHERE soft_deleted = FALSE`
 	args := []any{}
 	idx := 1
 	if idFilter != "" {
@@ -292,23 +292,27 @@ func (pg *PostgresDB) ListProDeviceRefs(idFilter string, limit, offset int) ([]P
 
 	out := make([]ProDeviceRef, 0)
 	for rows.Next() {
-		var id, peerUUID, peerGUID string
-		if err := rows.Scan(&id, &peerUUID, &peerGUID); err != nil {
+		var ref ProDeviceRef
+		if err := rows.Scan(&ref.ID, &ref.GUID); err != nil {
 			return nil, 0, err
 		}
-		if peerGUID == "" {
-			if isUUIDLike(peerUUID) {
-				peerGUID = strings.ToLower(peerUUID)
-			} else {
-				peerGUID = uuid.NewString()
-			}
-			if _, err := pg.pool.Exec(pg.ctx, `UPDATE peers SET guid = $1 WHERE id = $2`, peerGUID, id); err != nil {
-				return nil, 0, err
-			}
-		}
-		out = append(out, ProDeviceRef{ID: id, GUID: peerGUID})
+		out = append(out, ref)
 	}
-	return out, total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	// Open rows keep their connection: the next statements must not wait
+	// for another one while they do
+	rows.Close()
+	for i := range out {
+		if out[i].GUID != "" {
+			continue
+		}
+		if out[i].GUID, err = pg.EnsurePeerGUID(out[i].ID); err != nil {
+			return nil, 0, err
+		}
+	}
+	return out, total, nil
 }
 
 func (pg *PostgresDB) backfillPeerGUIDs() error {

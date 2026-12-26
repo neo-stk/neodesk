@@ -380,12 +380,68 @@ func TestApprovalKeepsToTheApproversFolders(t *testing.T) {
 		if err := db.QueryRow(ctx, "SELECT status FROM pending_registrations WHERE id = 1").Scan(&status); err != nil || status != "pending" {
 			t.Errorf("the refused registration: %q %v", status, err)
 		}
+		// A device that is in the closed folder already stays there
+		if _, err := db.Exec(ctx, "INSERT INTO device_folder_assignments (device_id, folder_id) VALUES ('DEV-E', 1)"); err != nil {
+			t.Fatal(err)
+		}
+		if got := operator.Do(http.MethodPost, "/api/enrollment/approve/DEV-E", `{"folder_id":2}`); got.Status != http.StatusForbidden {
+			t.Errorf("approval that takes the device out of the closed folder: %d %s", got.Status, got.Body)
+		}
+		// So does one in a closed tag group, by its tags
+		api.On("GET /api/peers/DEV-F", http.StatusOK, `{"id":"DEV-F","tags":["boss"]}`).On("GET /api/peers/DEV-H", http.StatusOK, `{"id":"DEV-H","tags":["boss"]}`)
+		for _, stmt := range []string{
+			"INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-boss', 'Boss', '', '', 'tag', 'boss')",
+			"INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 1 FROM device_groups WHERE guid = 'g-boss'",
+			"INSERT INTO user_peer_grants (user_id, peer_id) SELECT id, 'DEV-F' FROM users WHERE username = 'e2e_operator'",
+			"INSERT INTO user_peer_grants (user_id, peer_id) SELECT id, 'DEV-H' FROM users WHERE username = 'e2e_operator'",
+		} {
+			if _, err := db.Exec(ctx, stmt); err != nil {
+				t.Fatalf("%s: %v", stmt, err)
+			}
+		}
+		for _, rt := range []struct{ method, path, body string }{
+			{http.MethodPut, "/api/registrations/1/approve", `{"tags":"x","confirm_existing_device":true}`},
+			{http.MethodPost, "/api/enrollment/approve/DEV-H", `{"tags":["x"]}`},
+		} {
+			if got := operator.Do(rt.method, rt.path, rt.body); got.Status != http.StatusForbidden {
+				t.Errorf("%s with other tags: %d %s", rt.path, got.Status, got.Body)
+			}
+		}
+		if _, err := db.Exec(ctx, "DELETE FROM user_peer_grants"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, "DELETE FROM device_groups WHERE guid = 'g-boss'"); err != nil {
+			t.Fatal(err)
+		}
+		api.On("GET /api/peers/DEV-F", http.StatusNotFound, `{"error":"not found"}`)
 		// The folder open to the operator, and the closed one for the admin
 		if got := operator.Do(http.MethodPut, "/api/registrations/1/approve", `{"folder_id":2}`); got.Status != http.StatusOK {
 			t.Errorf("approval into the open folder: %d %s", got.Status, got.Body)
 		}
 		if got := w.As("admin").Do(http.MethodPut, "/api/registrations/2/approve", `{"folder_id":1}`); got.Status != http.StatusOK {
 			t.Errorf("the admin's approval into folder 1: %d %s", got.Status, got.Body)
+		}
+	})
+}
+
+// An approval with tags reads the device the server has for the computer
+// first, and answers 500 when it can't.
+func TestApprovalWithTagsReadsTheDevice(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		reads := 0
+		api := routetest.NewAPI().On("POST /api/enrollment/approve/DEV-R", http.StatusOK, `{"success":true,"device_id":"DEV-R"}`)
+		api.Fallback = func(c routetest.Call) routetest.Reply {
+			if c.Method == http.MethodGet && c.Target == "/api/peers/DEV-R" {
+				if reads++; reads == 1 {
+					return routetest.Reply{Status: http.StatusOK, Body: `{"id":"DEV-R","tags":["a"]}`}
+				}
+			}
+			return routetest.Reply{Status: http.StatusInternalServerError, Body: `{"error":"unavailable"}`}
+		}
+		w := routetest.New(t, routetest.Options{DB: db, API: api, Roles: routetest.Overrides{"operator": {"enrollment.approve": true}}})
+		got := w.As("operator").Do(http.MethodPost, "/api/enrollment/approve/DEV-R", `{"tags":["x"]}`)
+		if got.Status != http.StatusInternalServerError || strings.Contains(strings.Join(api.Calls(), "\n"), "POST /api/enrollment/approve/DEV-R") {
+			t.Errorf("approval without a readable device: %d %s, want 500 and no approval", got.Status, got.Body)
 		}
 	})
 }

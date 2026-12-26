@@ -18,7 +18,7 @@ import (
 func TestPresetsNeverWriteAKeptField(t *testing.T) {
 	each(t, func(t *testing.T, s *devicefields.Service, db *store.DB) {
 		ctx := context.Background()
-		s.SetKeeper(func(context.Context, string) bool { return true })
+		s.SetKeeper(func(context.Context, store.Querier, string) bool { return true })
 		text, choice := "text", "choice"
 		state, err := s.Create(ctx, devicefields.Input{Key: ptrS("agent_state"), Label: ptrS("Agent"), Type: &choice,
 			Choices: &[]devicefields.ChoiceInput{{Label: "Active"}, {Label: "Gone"}}})
@@ -70,7 +70,7 @@ func TestKeptWriteReleaseAndPeopleNeverDeadlock(t *testing.T) {
 			t.Skip("SQLite runs one writer at a time")
 		}
 		ctx := context.Background()
-		s.SetKeeper(func(context.Context, string) bool { return true })
+		s.SetKeeper(func(context.Context, store.Querier, string) bool { return true })
 		text := "text"
 		a := create(t, s, devicefields.Input{Key: ptrS("kept_a"), Label: ptrS("A"), Type: &text})
 		b := create(t, s, devicefields.Input{Key: ptrS("kept_b"), Label: ptrS("B"), Type: &text})

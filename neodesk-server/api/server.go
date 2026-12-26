@@ -72,7 +72,7 @@ func configKeyIsSecret(key string) bool {
 	case "jwt_secret", "api_key", telemetrykeys.LegacyKey:
 		return true
 	}
-	for _, prefix := range []string{"device_totp_secret_", ndMgmtPublicKeyConfigPref, pairingCodePrefix, supportSessionPrefix, "mesh_share_"} {
+	for _, prefix := range []string{"device_totp_secret_", "signon_address_", ndMgmtPublicKeyConfigPref, pairingCodePrefix, supportSessionPrefix, "mesh_share_"} {
 		if strings.HasPrefix(k, prefix) {
 			return true
 		}
@@ -186,6 +186,9 @@ type Server struct {
 	// onboardMu makes making, spending and pruning join and support codes
 	// one step each (onboard_codes.go).
 	onboardMu sync.Mutex
+	// supportSessionMu makes reading a session record and storing the next
+	// one a single step
+	supportSessionMu sync.Mutex
 	// The single sign-on start routes are public and each call keeps a
 	// pending entry for minutes.
 	oidcStartLimiter *ratelimit.IPLimiter
@@ -199,6 +202,7 @@ type Server struct {
 	meshGw                *meshcentral.Gateway // MeshCentral compat (nil if disabled)
 	ldapProvider          ldapAuthProvider     // LDAP auth provider (nil if not configured)
 	oidcProvider          *auth.OIDCProvider   // OIDC/OAuth2 auth provider (nil if not configured)
+	stopping              atomic.Bool          // Stop was called
 	clientTFASessions     *tfaSessionStore
 	panelStore            db.PanelSyncStore // device groups, folders, ACL (PostgreSQL or legacy auth.db)
 	panelTrustSecret      []byte            // HMAC key for panel-originated requests (nil = bridge off)
@@ -346,19 +350,15 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 }
 
 // rateLimitPublic wraps a public (no-auth) handler with the supplied IP limiter.
-// Returns HTTP 429 with a JSON body when the per-IP budget is exhausted.
+// Returns HTTP 429 with a JSON body when the per-IP budget is exhausted. The
+// address is the client's (remoteIP), so that the clients behind a trusted
+// reverse proxy don't share one budget.
 // Used by audit fix M-07 (enrollment, branding endpoints).
 func (s *Server) rateLimitPublic(lim *ratelimit.IPLimiter, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if lim != nil {
-			ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-			if ip == "" {
-				ip = r.RemoteAddr
-			}
-			if !lim.Allow(ip) {
-				writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
-				return
-			}
+		if lim != nil && !lim.Allow(s.remoteIP(r)) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
+			return
 		}
 		h(w, r)
 	}
@@ -524,27 +524,49 @@ func (s *Server) SetMeshGateway(gw *meshcentral.Gateway) {
 	}
 }
 
-// InitLDAP initializes the LDAP provider from the database configuration.
-// Should be called after the database is ready, before Start().
+// InitLDAP initializes the LDAP provider from the database configuration,
+// or gives the running one the settings another instance changed. While
+// they can't be read, a new provider is off and a running one keeps what it
+// has. Should be called after the database is ready, before Start().
 func (s *Server) InitLDAP() {
-	cfg := s.loadLDAPConfigFromDB()
-	s.ldapProvider = auth.NewLDAPProvider(cfg)
-	if cfg.Enabled {
-		log.Printf("[LDAP] Provider initialized (host=%s, port=%d, tls=%v)", cfg.Host, cfg.Port, cfg.UseTLS)
+	if s.ldapProvider == nil {
+		s.ldapProvider = auth.NewLDAPProvider(&auth.LDAPConfig{})
 	}
+	s.loadProvider("LDAP", func() error {
+		cfg, err := s.loadLDAPConfig()
+		if err != nil {
+			return err
+		}
+		s.ldapProvider.UpdateConfig(cfg)
+		if cfg.Enabled {
+			log.Printf("[LDAP] Provider initialized (host=%s, port=%d, tls=%v)", cfg.Host, cfg.Port, cfg.UseTLS)
+		}
+		return nil
+	})
 }
 
-// InitOIDC initializes the OIDC provider from the database configuration.
-// Should be called after the database is ready, before Start().
+// InitOIDC initializes the OIDC provider from the database configuration,
+// or gives the running one the settings another instance changed. While
+// they can't be read, a new provider is off and a running one keeps what it
+// has. Should be called after the database is ready, before Start().
 func (s *Server) InitOIDC() {
-	cfg := s.loadOIDCConfigFromDB()
-	s.oidcProvider = auth.NewOIDCProvider(cfg)
-	if s.sharedKV != nil {
-		s.oidcProvider.SetKV(s.sharedKV)
+	if s.oidcProvider == nil {
+		s.oidcProvider = auth.NewOIDCProvider(&auth.OIDCConfig{})
+		if s.sharedKV != nil {
+			s.oidcProvider.SetKV(s.sharedKV)
+		}
 	}
-	if cfg.Enabled {
-		log.Printf("[OIDC] Provider initialized (issuer=%s, client_id=%s)", cfg.IssuerURL, cfg.ClientID)
-	}
+	s.loadProvider("OIDC", func() error {
+		cfg, err := s.loadOIDCConfig()
+		if err != nil {
+			return err
+		}
+		s.oidcProvider.UpdateConfig(cfg)
+		if cfg.Enabled {
+			log.Printf("[OIDC] Provider initialized (issuer=%s, client_id=%s)", cfg.IssuerURL, cfg.ClientID)
+		}
+		return nil
+	})
 }
 
 // routes registers every route on a new mux. Start and InternalHandler share
@@ -1181,6 +1203,7 @@ func (s *Server) startDerivedListener(useTLS bool) {
 // Stop gracefully shuts down the HTTP server.
 func (s *Server) Stop() {
 	log.Printf("[api] Shutting down...")
+	s.stopping.Store(true)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	s.httpSrv.Shutdown(ctx)
@@ -1791,6 +1814,9 @@ func (s *Server) handleUpdatePeerFields(w http.ResponseWriter, r *http.Request) 
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 			return
 		}
+		if !s.retagOpen(w, r, id, tags) {
+			return
+		}
 		fields["tags"] = tags
 	}
 	if body.DisplayName != nil {
@@ -1826,7 +1852,8 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	revoke := r.URL.Query().Get("revoke") == "true"
 	cascade := r.URL.Query().Get("cascade") == "true"
 
-	// Collect linked peers before deletion (for cascade and response).
+	// Collect linked peers before deletion. While they can't be read, nothing
+	// is deleted.
 	// cascade_only=ID,ID limits the cascade to the linked peers it names:
 	// the console checks an account's scope on the linked peers it read,
 	// and a peer linked after that read is not deleted with this one.
@@ -1838,12 +1865,15 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var linkedIDs []string
-	if revoke || cascade {
-		if linked, err := s.db.GetLinkedPeers(id); err == nil {
-			for _, lp := range linked {
-				if cascadeOnly == nil || cascadeOnly[lp.ID] {
-					linkedIDs = append(linkedIDs, lp.ID)
-				}
+	if cascade {
+		linked, err := s.db.GetLinkedPeers(id)
+		if err != nil {
+			writeInternalError(w, err, "GetLinkedPeers")
+			return
+		}
+		for _, lp := range linked {
+			if cascadeOnly == nil || cascadeOnly[lp.ID] {
+				linkedIDs = append(linkedIDs, lp.ID)
 			}
 		}
 	}
@@ -1891,31 +1921,14 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Cascade: revoke linked devices (e.g., paired mobile→desktop).
-	var cascadedIDs []string
-	if cascade && len(linkedIDs) > 0 {
-		for _, lid := range linkedIDs {
-			if hard {
-				s.responseDeviceGone(lid)
-				if err := s.db.HardDeletePeer(lid); err == nil {
-					s.forgetSecureDeviceState(lid)
-				}
-			} else {
-				s.db.DeletePeer(lid)
-				if revoke {
-					s.db.BanPeer(lid, "revoked via cascade")
-				}
-			}
-			s.peers.Remove(lid)
-			if revoke && s.blocklist != nil {
-				if err := s.blocklist.BlockID(lid, "revoked via cascade"); err != nil {
-					log.Printf("[API] RevokePeer: the ban of linked device %s was not stored: %v", lid, err)
-				}
-			}
-			if revoke && s.cdapGw != nil {
-				s.cdapRevoke(r.Context(), lid, "revoked via cascade")
-			}
-			cascadedIDs = append(cascadedIDs, lid)
+	var cascadedIDs, failedIDs []string
+	for _, lid := range linkedIDs {
+		if err := s.deleteLinkedPeer(r.Context(), lid, hard, revoke); err != nil {
+			log.Printf("[API] DeletePeer: linked device %s: %v", lid, err)
+			failedIDs = append(failedIDs, lid)
+			continue
 		}
+		cascadedIDs = append(cascadedIDs, lid)
 	}
 
 	// Publish event.
@@ -1924,15 +1937,16 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if revoke {
 			action = eventsModule.EventPeerRevoked
 		}
-		s.eventBus.Publish(eventsModule.Event{
-			Type: action,
-			Data: map[string]string{
-				"id":      id,
-				"hard":    fmt.Sprintf("%v", hard),
-				"revoke":  fmt.Sprintf("%v", revoke),
-				"cascade": fmt.Sprintf("%v", cascadedIDs),
-			},
-		})
+		data := map[string]string{
+			"id":      id,
+			"hard":    fmt.Sprintf("%v", hard),
+			"revoke":  fmt.Sprintf("%v", revoke),
+			"cascade": fmt.Sprintf("%v", cascadedIDs),
+		}
+		if len(failedIDs) > 0 {
+			data["cascade_failed"] = fmt.Sprintf("%v", failedIDs)
+		}
+		s.eventBus.Publish(eventsModule.Event{Type: action, Data: data})
 	}
 
 	// Audit log.
@@ -1949,6 +1963,9 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		if len(cascadedIDs) > 0 {
 			details["cascaded_ids"] = fmt.Sprintf("%v", cascadedIDs)
 		}
+		if len(failedIDs) > 0 {
+			details["cascade_failed_ids"] = fmt.Sprintf("%v", failedIDs)
+		}
 		s.auditLog.Log(action, s.eventActor(r), id, details)
 	}
 
@@ -1960,7 +1977,41 @@ func (s *Server) handleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if len(cascadedIDs) > 0 {
 		resp["cascaded"] = cascadedIDs
 	}
+	if len(failedIDs) > 0 {
+		resp["cascade_failed"] = failedIDs
+	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// deleteLinkedPeer deletes a device that is linked to a deleted one, as
+// handleDeletePeer deletes that one. An error means that not all of it was
+// done; a revoked device that is on the blocklist by then loses its
+// connections all the same.
+func (s *Server) deleteLinkedPeer(ctx context.Context, id string, hard, revoke bool) error {
+	if revoke && s.blocklist != nil {
+		if err := s.blocklist.BlockID(id, "revoked via cascade"); err != nil {
+			return fmt.Errorf("block: %w", err)
+		}
+	}
+	var err error
+	if hard {
+		s.responseDeviceGone(id)
+		if err = s.db.HardDeletePeer(id); err == nil {
+			s.forgetSecureDeviceState(id)
+		}
+	} else {
+		err = s.db.DeletePeer(id)
+		if err == nil && revoke {
+			err = s.db.BanPeer(id, "revoked via cascade")
+		}
+	}
+	if err == nil || revoke {
+		s.peers.Remove(id)
+	}
+	if revoke && s.cdapGw != nil {
+		_ = s.cdapRevoke(ctx, id, "revoked via cascade") // it may have no connection there
+	}
+	return err
 }
 
 func (s *Server) handleBanPeer(w http.ResponseWriter, r *http.Request) {
@@ -2213,6 +2264,11 @@ func (s *Server) handleSetConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if configKeyIsSecret(key) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "This key holds a secret and is not served here"})
+		return
+	}
+
+	if k := strings.ToLower(key); strings.HasPrefix(k, "ldap.") || strings.HasPrefix(k, "oidc.") {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Change this setting with PUT /api/auth/" + k[:4] + "/config, which checks it"})
 		return
 	}
 
@@ -2626,6 +2682,9 @@ func (s *Server) handleSetPeerTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.retagOpen(w, r, id, tagsStr) {
+		return
+	}
 	if err := s.db.UpdatePeerTags(id, tagsStr); err != nil {
 		writeInternalError(w, err, "UpdatePeerTags")
 		return

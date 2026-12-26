@@ -209,13 +209,17 @@ func proofRank(kind string) int {
 
 // linkFits reports whether a link to a device holds for the connection:
 // the device is one it sees, and for a connection of the server the row's
-// organization is the device's now.
+// organization is the device's now. None holds on a connection that names
+// no group (groupMissing).
 func linkFits(c *Connection, devices map[string]device, a *AgentRow) bool {
 	// An organization's connection sees only its organization's devices.
 	// A connection of the server fits every device (W98): its row fits
 	// while the row's organization is none (the device had none when it
 	// was linked) or still one of the device's; a device moved elsewhere
 	// shows nothing, also before the lifecycle's statements ran
+	if groupMissing(c) {
+		return false
+	}
 	d, ok := devices[a.DeviceID]
 	if !ok || c.Scope == ScopeOrganization || a.OrgID == "" {
 		return ok
@@ -704,7 +708,7 @@ var (
 // linked already, or a device another agent of the connection is linked
 // to, is a conflict: unlink first.
 func (s *Service) Link(ctx context.Context, connID, agentID, deviceID, by string, expected ...string) (*AgentRow, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, err
 	}
@@ -780,7 +784,7 @@ func (s *Service) linkTx(ctx context.Context, tx *store.Tx, c *Connection, agent
 // is refused: the sync doesn't apply the same proof again. The device is
 // not suggested for the agent again either (a rejected suggestion).
 func (s *Service) Unlink(ctx context.Context, connID, agentID, by string, expected ...string) (*AgentRow, string, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -812,7 +816,7 @@ func (s *Service) Unlink(ctx context.Context, connID, agentID, by string, expect
 			return err
 		}
 		if wasOrg == "" {
-			wasOrg = s.deviceOrgOf(ctx, c, was)
+			wasOrg = deviceOrgOf(ctx, tx, c, was)
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO wazuh_link_suggestions (connection_id, agent_id, device_id, org_id, score, reasons, state,
 			created_ms, updated_ms, decided_ms, decided_by) VALUES (?, ?, ?, ?, 0, '', 'rejected', ?, ?, ?, ?)
@@ -901,7 +905,7 @@ type Outcome struct {
 // Confirm links each pair's agent to its device, each in a transaction of
 // its own: a conflict in one leaves the others as they are.
 func (s *Service) Confirm(ctx context.Context, connID string, pairs []Pair, by string) ([]Outcome, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, err
 	}
@@ -939,14 +943,14 @@ func (s *Service) Confirm(ctx context.Context, connID string, pairs []Pair, by s
 
 // Reject marks each pair's open suggestion rejected; it stays so.
 func (s *Service) Reject(ctx context.Context, connID string, pairs []Pair, by string) ([]Outcome, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, err
 	}
 	now := s.o.Now().UnixMilli()
 	out := make([]Outcome, 0, len(pairs))
 	for _, p := range pairs {
-		o := Outcome{AgentID: p.AgentID, DeviceID: p.DeviceID, Outcome: "rejected", OrgID: s.deviceOrgOf(ctx, c, p.DeviceID)}
+		o := Outcome{AgentID: p.AgentID, DeviceID: p.DeviceID, Outcome: "rejected", OrgID: deviceOrgOf(ctx, s.o.DB, c, p.DeviceID)}
 		err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 			if err := lockConnection(c.ID)(ctx, tx); err != nil {
 				return err
@@ -998,6 +1002,16 @@ func (s *Service) usableConnection(ctx context.Context, connID string) (*Connect
 	return c, nil
 }
 
+// agentConnection is usableConnection for what works on the connection's
+// agents: it needs its group as well.
+func (s *Service) agentConnection(ctx context.Context, connID string) (*Connection, error) {
+	c, err := s.usableConnection(ctx, connID)
+	if err == nil && groupMissing(c) {
+		return nil, groupRefusal(c)
+	}
+	return c, err
+}
+
 // visibleDevice reads one device the connection sees.
 func (s *Service) visibleDevice(ctx context.Context, c *Connection, id string) (device, error) {
 	var d device
@@ -1026,22 +1040,22 @@ func (s *Service) visibleDevice(ctx context.Context, c *Connection, id string) (
 // DeviceOrg is the organization a device's rows of the connection carry:
 // the connection's, or for a connection of the server the device's own.
 func (s *Service) DeviceOrg(ctx context.Context, c *Connection, id string) string {
-	return s.deviceOrgOf(ctx, c, id)
+	return deviceOrgOf(ctx, s.o.DB, c, id)
 }
 
-func (s *Service) deviceOrgOf(ctx context.Context, c *Connection, id string) string {
+func deviceOrgOf(ctx context.Context, q store.Querier, c *Connection, id string) string {
 	if c.Scope == ScopeOrganization {
 		return c.OrgID
 	}
 	var org string
-	_ = s.o.DB.QueryRow(ctx, `SELECT `+deviceOrg+` FROM peers p WHERE p.id = ?`, id).Scan(&org)
+	_ = q.QueryRow(ctx, `SELECT `+deviceOrg+` FROM peers p WHERE p.id = ?`, id).Scan(&org)
 	return org
 }
 
 // Relink works the links and suggestions of a connection out again from
 // what is stored, without asking Wazuh.
 func (s *Service) Relink(ctx context.Context, connID string) (*SyncResult, error) {
-	c, err := s.usableConnection(ctx, connID)
+	c, err := s.agentConnection(ctx, connID)
 	if err != nil {
 		return nil, err
 	}

@@ -3,10 +3,12 @@ package integrations
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 )
 
@@ -294,6 +296,36 @@ func TestSecuritySummariesKeepTheirCounts(t *testing.T) {
 		s.FlushSecurity(ctx, true)
 		if n := countType(t, sdb, SecurityRelayRefused); n != before {
 			t.Errorf("the stop sent %d summaries past the budget", n-before)
+		}
+	})
+}
+
+// TestASecurityEventNeedsOnlyTheCallersTransaction: an event queued in a
+// transaction names the device and its organization, and finds them out
+// without a second connection.
+func TestASecurityEventNeedsOnlyTheCallersTransaction(t *testing.T) {
+	eachWithServer(t, func(t *testing.T, db *store.DB) {
+		storetest.OneConnection(t, db)
+		mustExec(t, db, `INSERT INTO organizations (id, name, slug) VALUES ('acme', 'Acme', 'acme')`)
+		mustExec(t, db, `INSERT INTO org_devices (org_id, device_id) VALUES ('acme', '222222220')`)
+		mustExec(t, db, `INSERT INTO peers (id, hostname) VALUES ('222222220', 'OFFICE-PC')`)
+		ctx := context.Background()
+		s := newService(t, db, &clock{t: time.Unix(1_800_000_000, 0)}, &audit{})
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			ok, err := s.EmitSecurityIn(ctx, tx, Security{Type: SecurityNewDevice, DeviceID: "222222220", Key: "new:222222220"})
+			if err == nil && !ok {
+				t.Error("not queued")
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var org, body string
+		if err := db.QueryRow(ctx, `SELECT org_id, body FROM integration_events WHERE type = 'security.new_device'`).Scan(&org, &body); err != nil {
+			t.Fatal(err)
+		}
+		if org != "acme" || !strings.Contains(body, "OFFICE-PC") {
+			t.Errorf("queued for %q: %s", org, body)
 		}
 	})
 }

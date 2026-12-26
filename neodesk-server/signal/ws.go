@@ -279,7 +279,8 @@ func (s *Server) wsSignalLoop(wsc *codec.WSConn) {
 			registerPK := msg.GetRegisterPk()
 			resp := s.processRegisterPk(registerPK, remoteAddr)
 			if resp != nil {
-				if registerPkAccepted(registerPK, resp) {
+				// An ID change comes on a connection of its own (handleRegisterPkTCP)
+				if registerPK.GetOldId() == "" && registerPkAccepted(registerPK, resp) {
 					peerID = registerPK.Id
 					bindPeerWSConn(s, peerID, wsc)
 					s.registerWSPunchConn(remoteAddr, wsc)
@@ -628,6 +629,9 @@ func (s *Server) handleRegisterPeerWS(msg *pb.RegisterPeer, remoteAddr string) (
 	movedFrom := s.remotePeerOwner(entry.ID)
 	s.peers.Put(entry)
 	s.notePeerHere(entry.ID, movedFrom)
+	if !s.keyRefusedStored(id) {
+		s.deviceIsBack(dbPeer, clientHost)
+	}
 
 	log.Printf("[signal] New WS peer registered: %s from %s", id, remoteAddr)
 	s.db.UpdatePeerStatus(id, "ONLINE", remoteAddr, "signal")
@@ -693,10 +697,12 @@ func (s *Server) sendToLocalPeer(id string, msg *pb.RendezvousMessage) bool {
 		return false
 	}
 
+	// A device that registered over TCP just now may still listen on UDP
+	alsoUDP := entry.LastUDPAddr != nil && s.sendUDP(msg, entry.LastUDPAddr)
 	if pc := s.tcpPunchConnForPeer(id); pc != nil {
 		if err := pc.writeProto(msg); err != nil {
 			log.Printf("[signal] TCP punch send to %s: %v", id, err)
-			return false
+			return alsoUDP
 		}
 		return true
 	}
@@ -704,11 +710,13 @@ func (s *Server) sendToLocalPeer(id string, msg *pb.RendezvousMessage) bool {
 	if entry.TCPConn != nil {
 		if err := codec.WriteRawProto(entry.TCPConn, msg); err != nil {
 			log.Printf("[signal] TCP send to %s: %v", id, err)
-			return false
+			return alsoUDP
 		}
 		return true
 	}
 
-	log.Printf("[signal] sendToPeer: no transport for %s (connType=%s)", id, entry.ConnType)
-	return false
+	if !alsoUDP {
+		log.Printf("[signal] sendToPeer: no transport for %s (connType=%s)", id, entry.ConnType)
+	}
+	return alsoUDP
 }

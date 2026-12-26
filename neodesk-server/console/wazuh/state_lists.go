@@ -165,7 +165,7 @@ func (s *Service) stateListLink(ctx context.Context, deviceID, connID string) (*
 		if err != nil {
 			return nil, nil, out, "", err
 		}
-		if s.orgMissing(ctx, c) {
+		if s.showsNothing(ctx, c) {
 			continue
 		}
 		d, err := s.visibleDevice(ctx, c, deviceID)

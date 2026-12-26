@@ -229,6 +229,7 @@ func TestManagedApprovalRetainsSignalTransportAndEnablesInboundRelay(t *testing.
 	if err := database.UpsertPeer(&db.Peer{
 		ID:     "APPROVED1",
 		UUID:   "test-uuid-APPROVED1",
+		PK:     newRegisterPk("APPROVED1").Pk,
 		Status: "ONLINE",
 	}); err != nil {
 		t.Fatalf("approve peer: %v", err)
@@ -449,6 +450,7 @@ func TestProcessRegisterPkManagedAllowsExistingPeer(t *testing.T) {
 	if err := database.UpsertPeer(&db.Peer{ID: "KNOWN1", Status: "OFFLINE"}); err != nil {
 		t.Fatalf("UpsertPeer: %v", err)
 	}
+	enrollWithKey(t, database, "KNOWN1", newRegisterPk("KNOWN1").Pk)
 
 	resp := srv.processRegisterPk(newRegisterPk("KNOWN1"), "203.0.113.10:50123")
 	if got := registerPkResult(resp); got != pb.RegisterPkResponse_OK {
@@ -557,7 +559,7 @@ func TestProcessRegisterPkFirstEnrollmentStoresIdentity(t *testing.T) {
 func TestProcessIDChangeSoftDeletedTargetReturnsIDExists(t *testing.T) {
 	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
 
-	if err := database.UpsertPeer(&db.Peer{ID: "OLD213", Status: "ONLINE"}); err != nil {
+	if err := database.UpsertPeer(&db.Peer{ID: "OLD213", PK: newRegisterPk("OLD213").Pk, Status: "ONLINE"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := database.UpsertPeer(&db.Peer{ID: "MACPRO", Status: "OFFLINE"}); err != nil {
@@ -1918,7 +1920,7 @@ func TestManagedPendingStillRejectedDespitePanelAllowlist(t *testing.T) {
 func TestTCPRegisterPkBindsIPForViewerOnlyPunch(t *testing.T) {
 	// Approved peer, no UDP heartbeat; TCP RegisterPk then PunchHole on same exact addr.
 	srv, database := newTestSignalServer(t, config.EnrollmentModeOpen)
-	if err := database.UpsertPeer(&db.Peer{ID: "VIEWINIT1", Status: "OFFLINE", IP: "198.51.100.40"}); err != nil {
+	if err := database.UpsertPeer(&db.Peer{ID: "VIEWINIT1", PK: []byte("view-pk-bytes-32!!!!!!!!!!!!!!!"), Status: "OFFLINE", IP: "198.51.100.40"}); err != nil {
 		t.Fatalf("UpsertPeer: %v", err)
 	}
 	putOnlinePeer(srv, "TGTVIEW1", "203.0.113.40", 52000, peer.ConnTCP)

@@ -11,6 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
 func deviceKey(t *testing.T) (string, []byte) {
@@ -120,4 +123,59 @@ func TestANewKeyNeedsAnInviteAndAnApproval(t *testing.T) {
 			t.Error("the bound key changed")
 		}
 	})
+}
+
+// The audit entries of codes and keys name the account that acted and the
+// device or the code it was about, with the address in the details; a
+// computer that joins has no account and stands with its address.
+func TestEntriesOfCodesAndKeysNameTheAccountAndTheDevice(t *testing.T) {
+	srv := onboardServer(storetest.GoServer(t, storetest.Migrated(t)))
+	auditLog := audit.NewLogger("")
+	t.Cleanup(func() { auditLog.Close() })
+	srv.SetAuditLogger(auditLog)
+	alice := consoleBridge
+	alice.Actor = "alice"
+	as := func(method, path, body string) onboardAnswer {
+		t.Helper()
+		status, raw := callAs(t, srv, alice, method, path, body)
+		var out onboardAnswer
+		if err := json.Unmarshal([]byte(raw), &out); err != nil || status >= 300 {
+			t.Fatalf("%s %s: %d %s", method, path, status, raw)
+		}
+		return out
+	}
+	entry := func(action audit.Action, actor, target string) {
+		t.Helper()
+		events := auditLog.RecentByAction(action, 1)
+		if len(events) != 1 || events[0].Actor != actor || events[0].Target != target || events[0].Details["ip"] != "127.0.0.1" {
+			t.Errorf("%s: %+v, want it by %q about %q", action, events, actor, target)
+		}
+	}
+	const device = "289485454"
+
+	revoked := as(http.MethodPost, "/api/onboard/codes", `{"kind":"join","ttl_seconds":3600,"max_uses":1}`)
+	entry("onboard_code_created", "alice", revoked.Record.ID)
+	as(http.MethodDelete, "/api/onboard/codes/"+revoked.Record.ID, "")
+	entry("onboard_code_revoked", "alice", revoked.Record.ID)
+
+	oldKey, _ := deviceKey(t)
+	if status, out := rejoinWithKey(t, srv, makeOnboardCode(t, srv, map[string]any{"kind": "join"}).Code, oldKey); status != http.StatusOK {
+		t.Fatalf("join: %d %+v", status, out)
+	}
+	entry("device_enrolled", "127.0.0.1", device)
+	entry("onboard_code_redeemed", "127.0.0.1", device)
+
+	newKey, _ := deviceKey(t)
+	if status, out := rejoinWithKey(t, srv, makeOnboardCode(t, srv, map[string]any{"kind": "join"}).Code, newKey); status != http.StatusForbidden {
+		t.Fatalf("join with a new key: %d %+v", status, out)
+	}
+	as(http.MethodPost, "/api/onboard/devices/"+device+"/key-request/approve", `{}`)
+	entry("device_key_replaced", "alice", device)
+
+	service := &serviceKey{Key: newKey, DeviceKey: srv.deviceKeyOf(device)}
+	if err := srv.storeServiceKey(device, serviceKeyRecord{Request: service}); err != nil {
+		t.Fatal(err)
+	}
+	as(http.MethodPost, "/api/onboard/devices/"+device+"/service-key/approve", `{"fingerprint":"`+fingerprintOf(service.Key)+`"}`)
+	entry("device_service_key_approved", "alice", device)
 }

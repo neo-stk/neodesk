@@ -115,6 +115,10 @@ func TestNodeAnswers(t *testing.T) {
 	})
 }
 
+// enrollmentModeCall is the read of the enrollment mode at a registration,
+// which the recordings don't have.
+const enrollmentModeCall = "GET /api/enrollment/mode"
+
 type replayer struct {
 	t         *testing.T
 	db        *store.DB
@@ -149,6 +153,10 @@ func newReplayer(t *testing.T, db *store.DB, rec recording) *replayer {
 		p.gate.Unlock()
 		if !ok {
 			reply, ok = rec.API[key]
+		}
+		if !ok && key == enrollmentModeCall {
+			// The recordings are replayed in open mode
+			return routetest.Reply{Status: http.StatusOK, Type: "application/json", Body: `{"mode":"open"}`}
 		}
 		if !ok {
 			return routetest.Reply{Status: http.StatusNotFound, Type: "application/json", Body: `{"error":"not found"}`}
@@ -644,7 +652,7 @@ func (p *replayer) calls() []apiCall {
 	for _, line := range p.api.Calls() {
 		method, rest, _ := strings.Cut(line, " ")
 		target, body, _ := strings.Cut(rest, " ")
-		if strings.HasPrefix(target, "/api/roles/") {
+		if strings.HasPrefix(target, "/api/roles/") || line == enrollmentModeCall {
 			continue
 		}
 		out = append(out, apiCall{Method: method, URL: axiosQuery.Replace(target), Body: body})

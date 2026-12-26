@@ -87,6 +87,17 @@ func realScope(t *testing.T, db *store.DB) Scope {
 	}
 }
 
+// scopedHub is the chat of version 3 with the accounts and grants above;
+// holds nil gives every role every permission.
+func scopedHub(t *testing.T, db *store.DB, holds func(ctx context.Context, role, permission string) (bool, error)) (*Hub, *chatstore.Store) {
+	t.Helper()
+	if err := chatstore.Ensure(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	st := chatstore.New(db, nil)
+	return NewHub(HubOptions{Store: st, Scope: realScope(t, db), Holds: holds, IsAdmin: func(role string) bool { return role == "admin" }}), st
+}
+
 // TestScopedOperator: an operator opens the rooms of the devices in its
 // scope only, names no other device's conversation in a frame, and gets
 // in the inbox what concerns its devices only: their status, messages,
@@ -100,10 +111,13 @@ func TestScopedOperator(t *testing.T) {
 		if err := addLink(files, firstID, link{Owner: scopeAccounts["anna"].ID}); err != nil {
 			t.Fatal(err)
 		}
-		relay := startRelay(t, RelayOptions{Scope: realScope(t, db), FilesDir: files})
+		hub, st := scopedHub(t, db, nil)
+		group, err := st.NewGroup(context.Background(), "Shift", scopeAccounts["anna"].ID, []int64{scopeAccounts["ben"].ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		relay := startRelay(t, RelayOptions{Scope: hub.opts.Scope, Hub: hub, FilesDir: files})
 		relay.api.answer("GET /chat/contacts/panel", `{"contacts":[{"id":"dev1"},{"id":"dev2"},{"id":"dev3"},{"id":"operator:admin"}]}`)
-		relay.api.answer("GET /chat/history/operator?limit=100", `{"messages":[{"id":1,"from_id":"dev1"},{"id":2,"from_id":"dev2"},`+
-			`{"id":3,"from_id":"operator:admin","to_id":"dev2"},{"id":4,"from_id":"operator:admin"}]}`)
 
 		for _, refused := range []struct{ who, room string }{{"anna", "dev2"}, {"anna", "dev3"}, {"anna", "nobody"}, {"admin", "nobody"}} {
 			if s, status := relay.dial(t, refused.who, "/ws/chat-operator/"+refused.room); s != nil || status != 404 {
@@ -125,6 +139,8 @@ func TestScopedOperator(t *testing.T) {
 		// Each agent's history and contacts
 		dev1.takeAtLeast(2)
 		dev2.takeAtLeast(2)
+		relay.api.answer("GET /chat/history/dev1?limit=100", `{"messages":[{"id":1,"from_id":"dev1"},{"id":2,"from_id":"dev2"},`+
+			`{"id":3,"from_id":"operator:admin","to_id":"dev2"},{"id":4,"from_id":"operator:admin"}]}`)
 		want(t, "anna sees dev1 come", anna.takeAtLeast(2), `{"type":"status","device_id":"dev1","agent_connected":true}`,
 			`{"type":"presence","device_id":"dev1","online":true}`)
 		want(t, "ben sees dev2 come", ben.takeAtLeast(2), `{"type":"status","device_id":"dev2","agent_connected":true}`,
@@ -161,7 +177,7 @@ func TestScopedOperator(t *testing.T) {
 		}
 
 		// Without the API server's contacts, the connected devices she sees
-		anna.send(t, `{"type":"get_contacts","device_id":"operator:anna"}`)
+		anna.send(t, `{"type":"get_contacts","device_id":"dev1"}`)
 		anna.sync(t)
 		if got := anna.takeAtLeast(1); len(got) != 1 || !strings.Contains(got[0], `"id":"dev1"`) || strings.Contains(got[0], `"id":"dev2"`) {
 			t.Errorf("anna's contacts without the API server: %q, want dev1 and not dev2", got)
@@ -178,15 +194,15 @@ func TestScopedOperator(t *testing.T) {
 		}
 
 		anna.send(t, `{"type":"message","text":"to dev1","conversation_id":"dev1"}`)
-		anna.send(t, `{"type":"typing","conversation_id":"group:team"}`)
-		anna.send(t, `{"type":"get_history","conversation_id":"operator"}`)
+		anna.send(t, `{"type":"typing","conversation_id":"`+group.ID+`"}`)
+		anna.send(t, `{"type":"get_history","conversation_id":"dev1"}`)
 		anna.sync(t)
 		if got := dev1.takeAtLeast(1); len(got) != 1 || !strings.Contains(got[0], `"text":"to dev1"`) {
 			t.Errorf("dev1 got %q, want anna's message", got)
 		}
-		want(t, "ben gets the typing of a group", ben.takeAtLeast(1), `{"type":"typing","from":"operator","operator":"anna","conversation_id":"group:team"}`)
+		want(t, "ben gets the typing of a group", ben.takeAtLeast(1), `{"type":"typing","from":"operator","operator":"anna","conversation_id":"`+group.ID+`"}`)
 		got := anna.takeAtLeast(2)
-		if len(got) != 2 || got[1] != `{"type":"history","conversation_id":"operator","messages":[{"id":1,"from_id":"dev1"},{"id":4,"from_id":"operator:admin"}]}` {
+		if len(got) != 2 || got[1] != `{"type":"history","conversation_id":"dev1","messages":[{"id":1,"from_id":"dev1"},{"id":4,"from_id":"operator:admin"}]}` {
 			t.Errorf("anna got %q, want her message and the history without dev2", got)
 		}
 	})
@@ -276,8 +292,13 @@ func signedIn(name string) []string {
 func TestDownloadFollowsTheConversation(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t)
-		w.h.scope = realScope(t, db)
-		relay := startRelay(t, RelayOptions{Scope: w.h.scope, FilesDir: w.dir})
+		hub, st := scopedHub(t, db, nil)
+		w.h.scope, w.h.members = hub.opts.Scope, hub.MayRead
+		group, err := st.NewGroup(context.Background(), "Shift", scopeAccounts["anna"].ID, []int64{scopeAccounts["ben"].ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		relay := startRelay(t, RelayOptions{Scope: w.h.scope, Hub: hub, FilesDir: w.dir})
 		const missing = `{"success":false,"error":"File not found"}`
 		download := func(id, who string) *httptest.ResponseRecorder {
 			return w.get("", "GET", "/api/chat/files/"+id, signedIn(who)...)
@@ -301,9 +322,9 @@ func TestDownloadFollowsTheConversation(t *testing.T) {
 		anna.sync(t)
 		expect(t, "a viewer of the conversation", download(firstID, "cleo"), 200, "for dev1")
 		expect(t, "an operator who does not see the conversation", download(firstID, "ben"), 404, missing)
-		anna.send(t, `{"type":"file_share","conversation_id":"group:team","file_id":"`+firstID+`"}`)
+		anna.send(t, `{"type":"file_share","conversation_id":"`+group.ID+`","file_id":"`+firstID+`"}`)
 		anna.sync(t)
-		expect(t, "an operator of a conversation that is no device's", download(firstID, "ben"), 200, "for dev1")
+		expect(t, "an operator in a group it was shared into", download(firstID, "ben"), 200, "for dev1")
 
 		w.put(secondID+".txt", "no links")
 		expect(t, "a file without links, an operator", download(secondID, "anna"), 404, missing)
@@ -358,12 +379,8 @@ func TestSharedFilesStayWithTheirPeople(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(files, firstID+".txt"), []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if err := chatstore.Ensure(ctx, db); err != nil {
-			t.Fatal(err)
-		}
-		st, scope := chatstore.New(db, nil), realScope(t, db)
-		hub := NewHub(HubOptions{Store: st, Scope: scope, IsAdmin: func(role string) bool { return role == "admin" }})
-		relay := startRelay(t, RelayOptions{Scope: scope, Hub: hub, FilesDir: files})
+		hub, st := scopedHub(t, db, nil)
+		relay := startRelay(t, RelayOptions{Scope: hub.opts.Scope, Hub: hub, FilesDir: files})
 		direct, err := st.Direct(ctx, scopeAccounts["anna"].ID, scopeAccounts["admin"].ID)
 		if err != nil {
 			t.Fatal(err)
@@ -390,8 +407,8 @@ func TestSharedFilesStayWithTheirPeople(t *testing.T) {
 	})
 }
 
-// testRelay is a relay on a test server where every role may chat, with
-// the accounts of scopeAccounts.
+// testRelay is a relay on a test server where every role may chat unless
+// its hub says otherwise, with the accounts of scopeAccounts.
 type testRelay struct {
 	relay *Relay
 	addr  string
@@ -465,8 +482,10 @@ func startRelay(t *testing.T, opts RelayOptions) *testRelay {
 	}
 	relay := NewRelay(opts)
 	reg := ws.New(ws.Options{
-		Session:    wstest.OracleSession,
-		Permission: func(context.Context, string, string) (bool, error) { return true, nil },
+		Session: wstest.OracleSession,
+		Permission: func(ctx context.Context, role, permission string) (bool, error) {
+			return opts.Hub == nil || opts.Hub.holds(ctx, role, permission), nil
+		},
 	})
 	relay.Register(reg)
 	srv := httptest.NewServer(reg)

@@ -205,7 +205,7 @@ func assertRequestClosedBy(t *testing.T, srv *Server, device, actor string) {
 // queueLikeTheIDServer puts device into the approval queue as the ID server
 // does when a new device checks in in Managed mode (recordPendingEnrollment)
 // and then sends its key registration from the machine with this uuid
-// (notePendingRegisterUUID); "" leaves the request without one.
+// (notePendingRegisterPk); "" leaves the request without one.
 func queueLikeTheIDServer(t *testing.T, srv *Server, device, machineUUID string) {
 	t.Helper()
 	entry := map[string]any{"device_id": device, "hostname": "", "platform": "", "version": "", "ip": "198.51.100.7", "created_at": "2026-11-28T09:00:00Z"}

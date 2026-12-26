@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -808,8 +809,8 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 		}
 	}
 	// A key refused before a restart or before the entry expired stays
-	// refused until the peer registers with the stored key
-	entry.KeyRefused = len(entry.PK) > 0 && s.keyRefusedStored(id)
+	// refused until the peer registers with a key the server takes
+	entry.KeyRefused = dbPeer != nil && s.keyRefusedStored(id)
 
 	movedFrom := s.remotePeerOwner(entry.ID)
 	s.peers.Put(entry)
@@ -818,6 +819,7 @@ func (s *Server) handleRegisterPeer(msg *pb.RegisterPeer, raddr *net.UDPAddr) {
 		s.sendUDP(registerPeerResponse(true), raddr)
 		return
 	}
+	s.deviceIsBack(dbPeer, clientHost)
 
 	// The stored key signs relay answers at once, but the peer is asked for
 	// its key all the same, as hbbs and the WebSocket path do: a computer
@@ -873,9 +875,15 @@ func registerPkAccepted(msg *pb.RegisterPk, resp *pb.RendezvousMessage) bool {
 	return rpk != nil && rpk.GetResult() == pb.RegisterPkResponse_OK && !msg.GetNoRegisterDevice()
 }
 
-// handleRegisterPkTCP handles RegisterPk over TCP (returns response).
+// handleRegisterPkTCP handles RegisterPk over TCP (returns response). An ID
+// change comes on a connection of its own while the device stays registered
+// where it is, so it moves nothing.
 func (s *Server) handleRegisterPkTCP(msg *pb.RegisterPk, raddr net.Addr) *pb.RendezvousMessage {
-	return s.processRegisterPk(msg, raddr.String())
+	resp := s.processRegisterPk(msg, raddr.String())
+	if msg.GetOldId() == "" && registerPkAccepted(msg, resp) {
+		s.peers.MoveToTCP(msg.Id, config.RegTimeout)
+	}
+	return resp
 }
 
 // RegisterPk size limits. The pk is an Ed25519 public key (32 bytes); the
@@ -980,6 +988,11 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 			log.Printf("[signal] Failed to check the enrollment of %s before RegisterPk: %v", id, err)
 			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 		}
+		// An approval in between made the device's row
+		if existingPeer, err = s.db.GetPeer(id); err != nil {
+			log.Printf("[signal] Failed to check peer %s after its enrollment check: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
 	}
 	if !allowed {
 		s.enrollmentLogf(id, "Rejected new peer PK registration: %s from %s (enrollment policy)", id, clientHost)
@@ -987,7 +1000,7 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 		// Keep it so approval can authorize the existing connection; an
 		// untracked registration is still removed as before.
 		if s.isPendingEnrollment(id) {
-			s.notePendingRegisterUUID(id, msg.Uuid)
+			s.notePendingRegisterPk(id, clientHost, msg.Uuid, msg.Pk)
 		}
 		if !s.isPendingEnrollment(id) || s.peers.Get(id) == nil {
 			s.peers.Remove(id)
@@ -1007,8 +1020,8 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 	}
 
 	// The identity stored for the id, live or persisted. After a restart
-	// peer.Map is empty; the persisted identity still binds the id. Empty
-	// stored fields remain enrollable for legacy rows and first enrollment.
+	// peer.Map is empty; the persisted identity still binds the id. A device
+	// without a stored key gets its first one below (isFirstKey).
 	storedUUID, storedPK, _ := s.peers.Keys(id)
 	if existingPeer != nil {
 		if len(storedUUID) == 0 && existingPeer.UUID != "" {
@@ -1038,7 +1051,36 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 			log.Printf("[signal] PK mismatch for %s", id)
 			s.securityEvent(events.SecurityKeyMismatch, clientHost, id, "key_mismatch")
 			s.refuseKey(id, addrStr)
+			if existingPeer != nil && len(storedUUID) > 0 && !s.onlineWithKey(id, storedPK) {
+				// The computer itself, reset or installed anew
+				s.requestKey(existingPeer, msg.Pk, clientHost)
+			}
 			return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
+		}
+	}
+	if existingPeer != nil && len(storedPK) == 0 {
+		enrolled, err := s.enrolledKey(id)
+		if err != nil {
+			log.Printf("[signal] Failed to load the enrolled key of %s: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
+		first, err := s.isFirstKey(existingPeer, enrolled, msg.Uuid, msg.Pk)
+		if err != nil {
+			log.Printf("[signal] Failed to load the quick support session of %s: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
+		if !first {
+			s.refuseFirstKey(existingPeer, enrolled, msg.Pk, addrStr)
+			return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
+		}
+	}
+	if existingPeer != nil {
+		s.dropRequestedKey(id, "")
+	} else {
+		// The key of an enrollment that ended before it made the device
+		if err := s.db.DeleteConfig(enrolledKeyConfigPrefix + id); err != nil {
+			log.Printf("[signal] Failed to remove an earlier key of %s: %v", id, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
 		}
 	}
 	s.acceptKey(id)
@@ -1097,7 +1139,9 @@ func (s *Server) processRegisterPk(msg *pb.RegisterPk, addrStr string) *pb.Rende
 // (see `change_id_shared` in the client), so an empty pk must stay valid — but
 // only when the caller proves the identity another way. This now mirrors hbbs:
 // accept a change when the supplied pk matches the stored pk, or when the
-// supplied UUID matches the stored UUID. Everything else is rejected.
+// supplied UUID matches the stored UUID. Everything else is rejected. For a
+// device that has not registered a key yet, the key it was enrolled with is
+// the stored one. The change sets no key.
 func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.RendezvousMessage {
 	oldID := msg.OldId
 	newID := msg.Id
@@ -1123,10 +1167,14 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 	// RustDesk 1.4.x change-ID sends RegisterPk without pk (see change_id_shared).
 	// A supplied pk must match; an omitted pk is only acceptable together with a
 	// matching UUID below (audit C2).
-	effectivePK := msg.Pk
-	if len(effectivePK) == 0 {
-		effectivePK = oldPeer.PK
-	} else if len(oldPeer.PK) > 0 && !bytes.Equal(oldPeer.PK, effectivePK) {
+	storedPK := oldPeer.PK
+	if len(storedPK) == 0 {
+		if storedPK, err = s.enrolledKey(oldID); err != nil {
+			log.Printf("[signal] Failed to load the enrolled key of %s before ID change: %v", oldID, err)
+			return registerPkResponse(pb.RegisterPkResponse_SERVER_ERROR)
+		}
+	}
+	if len(msg.Pk) > 0 && !bytes.Equal(storedPK, msg.Pk) {
 		log.Printf("[signal] Rejected ID change %s → %s: PK mismatch", oldID, newID)
 		s.securityEvent(events.SecurityKeyMismatch, hostFromAddrString(addrStr), oldID, "id_change_key_mismatch")
 		return registerPkResponse(pb.RegisterPkResponse_NOT_SUPPORT)
@@ -1136,11 +1184,9 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 	// The UUID comparison used to be limited to 16-byte wire values, which let
 	// any caller skip the check by sending a different length.
 	storedUUID := peerUUIDFromDB(oldPeer.UUID)
-	pkProven := len(msg.Pk) > 0 && len(oldPeer.PK) > 0 && bytes.Equal(oldPeer.PK, msg.Pk)
+	pkProven := len(msg.Pk) > 0 && len(storedPK) > 0 && bytes.Equal(storedPK, msg.Pk)
 	uuidProven := len(msg.Uuid) > 0 && len(storedUUID) > 0 && peerUUIDEqual(storedUUID, msg.Uuid)
-	// A row with no stored identity has nothing to steal; keep legacy rows working.
-	noStoredIdentity := len(oldPeer.PK) == 0 && len(storedUUID) == 0
-	if !pkProven && !uuidProven && !noStoredIdentity {
+	if !pkProven && !uuidProven {
 		log.Printf("[signal] Rejected ID change %s → %s: no matching PK or UUID", oldID, newID)
 		s.auditRefusal(audit.ActionPeerRegistrationRejected, hostFromAddrString(addrStr), oldID, map[string]string{
 			"reason": "id_change_without_identity_proof",
@@ -1211,7 +1257,7 @@ func (s *Server) processIDChange(msg *pb.RegisterPk, addrStr string) *pb.Rendezv
 		if len(msg.Uuid) > 0 {
 			newUUID = normalizePeerUUIDBytes(msg.Uuid)
 		}
-		s.peers.SetKeys(newID, newUUID, effectivePK)
+		s.peers.SetKeys(newID, newUUID, oldPeer.PK)
 	}
 
 	log.Printf("[signal] ID changed: %s → %s", oldID, newID)
@@ -4194,40 +4240,106 @@ func (s *Server) closeAdmittedPendingEnrollment(id string, uuid []byte, clientIP
 	}
 }
 
-// pendingRegisterUUIDField holds, in a waiting request, the uuid of the
-// first RegisterPk the device sent for it (hex). The API fills the
-// request's name, system and version from system information that carries
-// the same uuid (a stock RustDesk client sends nothing else before it is
-// approved). Approval does not read it: the key and uuid are still bound by
-// the first RegisterPk after approval.
-const pendingRegisterUUIDField = "register_uuid"
+// pendingRegisterUUIDField and pendingRegisterPKField hold, in a waiting
+// request, the uuid (hex) and the key (base64) of the RegisterPk the device
+// sent for it. The approval binds both to the device, and the API adds the
+// details that computer sends (api/pending_identity.go).
+const (
+	pendingRegisterUUIDField = "register_uuid"
+	pendingRegisterPKField   = "register_pk"
+)
 
-// notePendingRegisterUUID keeps the uuid of the first RegisterPk of a
-// waiting device in its request.
-func (s *Server) notePendingRegisterUUID(peerID string, uuid []byte) {
-	if s.db == nil || len(uuid) == 0 || len(uuid) > maxRegisterPkUUID {
+// notePendingRegisterPk keeps the uuid and the key of a waiting device's
+// RegisterPk in its request (takesRegisterPk).
+func (s *Server) notePendingRegisterPk(peerID, clientIP string, uuid, pk []byte) {
+	if s.db == nil || len(uuid) == 0 || len(uuid) > maxRegisterPkUUID || len(pk) != maxRegisterPkKey {
 		return
 	}
 	key := "pending_device_" + peerID
-	raw, err := s.db.GetConfig(key)
-	if err != nil || raw == "" {
-		return
+	// Written only over the request that was read: the API changes it too
+	for range 3 {
+		raw, err := s.db.GetConfig(key)
+		if err != nil || raw == "" {
+			return
+		}
+		request := map[string]any{}
+		if json.Unmarshal([]byte(raw), &request) != nil || !takesRegisterPk(request, clientIP, uuid, pk) {
+			return
+		}
+		request[pendingRegisterUUIDField] = fmt.Sprintf("%x", normalizePeerUUIDBytes(uuid))
+		request[pendingRegisterPKField] = base64.StdEncoding.EncodeToString(pk)
+		data, err := json.Marshal(request)
+		if err != nil {
+			return
+		}
+		written, err := s.db.CompareAndSwapConfig(key, raw, string(data))
+		if err != nil {
+			log.Printf("[signal] Enrollment: could not note the key of %s: %v", peerID, err)
+			return
+		}
+		if written {
+			return
+		}
 	}
-	request := map[string]any{}
-	if json.Unmarshal([]byte(raw), &request) != nil {
-		return
+}
+
+// takesRegisterPk reports whether a waiting request notes this RegisterPk: it
+// has no key noted yet, and its key, its uuid or else its address match. A
+// uuid and key of its own that differ from the uuid noted before go.
+func takesRegisterPk(request map[string]any, clientIP string, uuid, pk []byte) bool {
+	field := func(name string) string {
+		text, _ := request[name].(string)
+		return strings.TrimSpace(text)
 	}
-	if current, _ := request[pendingRegisterUUIDField].(string); current != "" {
-		return
+	if field(pendingRegisterPKField) != "" || field("device_type") == "mesh_agent" {
+		return false
 	}
-	request[pendingRegisterUUIDField] = fmt.Sprintf("%x", normalizePeerUUIDBytes(uuid))
-	data, err := json.Marshal(request)
-	if err != nil {
-		return
+	noted := field(pendingRegisterUUIDField)
+	if noted != "" && !strings.EqualFold(noted, fmt.Sprintf("%x", normalizePeerUUIDBytes(uuid))) {
+		return false
 	}
-	if err := s.db.SetConfig(key, string(data)); err != nil {
-		log.Printf("[signal] Enrollment: could not note the uuid of %s: %v", peerID, err)
+	ownKey, ownUUID := field("public_key"), field("uuid")
+	if ownKey != "" && keyTextIs(ownKey, pk) {
+		return true
 	}
+	if ownUUID != "" && !uuidTextIs(ownUUID, uuid) {
+		if noted == "" {
+			return false
+		}
+		delete(request, "uuid")
+		delete(request, "public_key")
+		return true
+	}
+	if ownKey != "" {
+		return false
+	}
+	return ownUUID != "" || noted != "" || sameHost(field("ip"), clientIP)
+}
+
+// keyTextIs reports whether text, the base64 of a key, is the key pk.
+func keyTextIs(text string, pk []byte) bool {
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(text))
+	return err == nil && len(decoded) == maxRegisterPkKey && bytes.Equal(decoded, pk)
+}
+
+// uuidTextIs reports whether text, a uuid as the API keeps it, is the uuid of
+// a RegisterPk: as it is, in hex or in base64.
+func uuidTextIs(text string, uuid []byte) bool {
+	if peerUUIDEqual(peerUUIDFromDB(text), uuid) {
+		return true
+	}
+	decoded, err := base64.StdEncoding.DecodeString(text)
+	return err == nil && len(decoded) > 0 && peerUUIDEqual(decoded, uuid)
+}
+
+// sameHost reports whether the address a waiting request came from is host;
+// a request without one has no other.
+func sameHost(requestIP, host string) bool {
+	if requestIP == "" || requestIP == host {
+		return true
+	}
+	a, b := net.ParseIP(hostFromAddrString(requestIP)), net.ParseIP(host)
+	return a != nil && b != nil && a.Equal(b)
 }
 
 // pendingRegisterUUIDIs reports whether uuid is the one the device's

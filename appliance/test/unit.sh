@@ -123,6 +123,25 @@ for sh in "$here"/../*.sh "$here"/*.sh "$here"/../rootfs/usr/lib/neodesk-applian
 	fi
 done
 
+# The menu is drawn on the screen: standard error goes to the journal
+# shellcheck disable=SC2329,SC2034 # the sourced menu calls the stubs and reads the names
+menu_entries() {
+	(
+		# shellcheck disable=SC1090 # the screen's menu alone, without its loop
+		. <(sed -n '/^menu() {/,/^}/p' "$here/../rootfs/usr/lib/neodesk-appliance/neodesk-console")
+		t() { printf '%s' "$2"; }
+		box() { printf '%s\n' "$@"; return 1; }
+		AGENT=/bin/false TITLE=NeoDesk
+		exec 4>&1
+		menu
+	) 2>"$work/journal"
+}
+if grep -qx 'Switch SSH off' <<<"$(menu_entries)" && [ ! -s "$work/journal" ]; then
+	pass "the screen's menu is drawn on the screen"
+else
+	fail "the screen's menu: $(menu_entries)"
+fi
+
 # Verify release-dist.sh and release-check.sh with a fake binary matching VERSION
 ver=$(tr -d '[:space:]' <"$repo/VERSION")
 fake_bin="$work/neodesk-server-linux-amd64"

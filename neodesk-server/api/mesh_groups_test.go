@@ -38,12 +38,15 @@ func TestMeshGroupsKeepTheDefaultAndRefuseBadIDs(t *testing.T) {
 			t.Errorf("%s: %d %s", c.body, status, body)
 		}
 	}
-	before := srv.meshGw.DefaultMeshIDHex()
+	before, err := srv.meshGw.DefaultMeshIDHex()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if status, body := asConsole(t, srv, http.MethodPost, "/api/mesh/groups", `{"groups":[{"id":"default","name":"Default"},{"id":"lab-2.x_y","name":"Lab"}]}`); status != http.StatusOK {
 		t.Errorf("good groups: %d %s", status, body)
 	}
 	// saved again without its MeshID, the default keeps the one it has
-	if after := srv.meshGw.DefaultMeshIDHex(); after != before {
-		t.Errorf("the default group's MeshID changed from %s to %s", before, after)
+	if after, err := srv.meshGw.DefaultMeshIDHex(); err != nil || after != before {
+		t.Errorf("the default group's MeshID changed from %s to %s (%v)", before, after, err)
 	}
 }

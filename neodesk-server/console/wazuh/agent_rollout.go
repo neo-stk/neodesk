@@ -663,7 +663,7 @@ func (s *Service) InstallAgent(ctx context.Context, req InstallRequest) (*AgentJ
 	if s.fleet == nil {
 		return nil, ErrNoFleet
 	}
-	c, err := s.usableConnection(ctx, req.ConnectionID)
+	c, err := s.agentConnection(ctx, req.ConnectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -1366,7 +1366,7 @@ func (s *Service) bindingProblem(ctx context.Context, j *jobRow, deviceKey []byt
 		return "connection_deleted"
 	case err != nil:
 		return ""
-	case !c.Enabled || s.orgMissing(ctx, c):
+	case !c.Enabled || s.showsNothing(ctx, c):
 		return "connection_off"
 	case c.InventoryGen != j.ConnGen:
 		return "connection_changed"
@@ -1838,7 +1838,7 @@ func (s *Service) DeviceAgentStates(ctx context.Context, deviceID string) ([]Age
 	}
 	conns := map[string]*Connection{}
 	for _, c := range all {
-		if !c.Enabled || s.orgMissing(ctx, c) {
+		if !c.Enabled || s.showsNothing(ctx, c) {
 			continue
 		}
 		if _, err := s.visibleDevice(ctx, c, deviceID); err != nil {

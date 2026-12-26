@@ -59,6 +59,7 @@ func (pg *PostgresDB) ListPanelDeviceGroups() ([]PanelDeviceGroup, error) {
 	defer rows.Close()
 
 	var out []PanelDeviceGroup
+	var ids []int64
 	for rows.Next() {
 		var g PanelDeviceGroup
 		if err := rows.Scan(&g.ID, &g.GUID, &g.Name, &g.Note, &g.SourceType, &g.TagFilter); err != nil {
@@ -67,72 +68,78 @@ func (pg *PostgresDB) ListPanelDeviceGroups() ([]PanelDeviceGroup, error) {
 		if g.SourceType == "" {
 			g.SourceType = "manual"
 		}
-		g.AllowedUsers, g.AllowedGroupGUIDs, err = pg.loadDeviceGroupAccess(g.ID)
-		if err != nil {
-			return nil, err
-		}
 		out = append(out, g)
+		ids = append(ids, g.ID)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Open rows keep their connection: the next query must not wait for
+	// another one while they do
+	rows.Close()
+
+	users, groupGUIDs, err := pg.loadDeviceGroupAccess(ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].AllowedUsers, out[i].AllowedGroupGUIDs = users[out[i].ID], groupGUIDs[out[i].ID]
+	}
+	return out, nil
 }
 
-func (pg *PostgresDB) loadDeviceGroupAccess(deviceGroupID int64) ([]string, []string, error) {
-	var users []string
+// loadDeviceGroupAccess returns the usernames and the user-group GUIDs
+// allowed to see each of the device groups, by the group's id and ordered
+// by name.
+func (pg *PostgresDB) loadDeviceGroupAccess(deviceGroupIDs []int64) (users, groupGUIDs map[int64][]string, err error) {
+	if len(deviceGroupIDs) == 0 {
+		return nil, nil, nil
+	}
 	if ok, err := pg.hasTables("device_group_user_access"); err != nil {
 		return nil, nil, err
 	} else if ok {
-		rows, err := pg.pool.Query(pg.ctx, `
-			SELECT u.username FROM device_group_user_access a
+		if users, err = pg.textsByID(`
+			SELECT a.device_group_id, u.username FROM device_group_user_access a
 			INNER JOIN users u ON u.id = a.user_id
-			WHERE a.device_group_id = $1
-			ORDER BY u.username ASC`, deviceGroupID)
-		if err != nil {
-			return nil, nil, err
-		}
-		for rows.Next() {
-			var u string
-			if err := rows.Scan(&u); err != nil {
-				rows.Close()
-				return nil, nil, err
-			}
-			if u != "" {
-				users = append(users, u)
-			}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
+			WHERE a.device_group_id = ANY($1)
+			ORDER BY u.username ASC`, deviceGroupIDs); err != nil {
 			return nil, nil, err
 		}
 	}
-
-	var groupGUIDs []string
 	if ok, err := pg.hasTables("device_group_user_group_access", "user_groups"); err != nil {
 		return nil, nil, err
 	} else if ok {
-		rows, err := pg.pool.Query(pg.ctx, `
-			SELECT ug.guid FROM device_group_user_group_access a
+		if groupGUIDs, err = pg.textsByID(`
+			SELECT a.device_group_id, ug.guid FROM device_group_user_group_access a
 			INNER JOIN user_groups ug ON ug.id = a.user_group_id
-			WHERE a.device_group_id = $1
-			ORDER BY ug.name ASC`, deviceGroupID)
-		if err != nil {
-			return nil, nil, err
-		}
-		for rows.Next() {
-			var g string
-			if err := rows.Scan(&g); err != nil {
-				rows.Close()
-				return nil, nil, err
-			}
-			if g != "" {
-				groupGUIDs = append(groupGUIDs, g)
-			}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
+			WHERE a.device_group_id = ANY($1)
+			ORDER BY ug.name ASC`, deviceGroupIDs); err != nil {
 			return nil, nil, err
 		}
 	}
 	return users, groupGUIDs, nil
+}
+
+// textsByID runs a query for rows of an id and a text and returns the
+// texts that are not empty by id, in the query's order.
+func (pg *PostgresDB) textsByID(query string, args ...any) (map[int64][]string, error) {
+	rows, err := pg.pool.Query(pg.ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64][]string{}
+	for rows.Next() {
+		var id int64
+		var text string
+		if err := rows.Scan(&id, &text); err != nil {
+			return nil, err
+		}
+		if text != "" {
+			out[id] = append(out[id], text)
+		}
+	}
+	return out, rows.Err()
 }
 
 // ListDeviceGroupMemberPeerIDs returns peer IDs assigned to a device group.
@@ -307,7 +314,8 @@ func (pg *PostgresDB) FolderGroupAccess(folderID int64) ([]string, []string, err
 	if err != nil {
 		return nil, nil, err
 	}
-	return pg.loadDeviceGroupAccess(id)
+	users, groupGUIDs, err := pg.loadDeviceGroupAccess([]int64{id})
+	return users[id], groupGUIDs[id], err
 }
 
 // ListUserPeerGrants returns peer IDs directly granted to a panel user.

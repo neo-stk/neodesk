@@ -618,6 +618,9 @@ func (h *handlers) setDevice(w http.ResponseWriter, r *http.Request) {
 		}
 		sets = append(sets, devicefields.Set{Field: f, DeviceID: id, Value: p})
 	}
+	if !h.maySet(w, r, sets) {
+		return
+	}
 	changed, err := h.fields.Write(r.Context(), sets, kit.UserID(r))
 	if err != nil {
 		h.refuse(w, r, err)
@@ -630,6 +633,21 @@ func (h *handlers) setDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, map[string]any{"device_id": id, "fields": fields, "changed": len(changed)})
+}
+
+// maySet reports whether the account may set the values: not when a device
+// leaves a field group closed to the account with them
+// (devicegroups.MaySetFields). It answers a refusal or a failure itself.
+func (h *handlers) maySet(w http.ResponseWriter, r *http.Request, sets []devicefields.Set) bool {
+	may, err := h.d.DeviceGroups.MaySetFields(r.Context(), kit.User(r), sets)
+	if err != nil {
+		h.refuse(w, r, err)
+		return false
+	}
+	if !may {
+		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "errors.no_permission", nil))
+	}
+	return may
 }
 
 func unknownKey(key string) error {
@@ -742,6 +760,9 @@ func (h *handlers) bulk(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		sets = append(sets, devicefields.Set{Field: f, DeviceID: id, Value: parsed[f.ID]})
+	}
+	if !h.maySet(w, r, sets) {
+		return
 	}
 	changed, err := h.fields.Write(r.Context(), sets, kit.UserID(r))
 	if err != nil {

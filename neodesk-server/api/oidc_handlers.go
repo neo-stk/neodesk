@@ -8,14 +8,20 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 )
 
-// loadOIDCConfigFromDB reads OIDC configuration from the server_config table.
-func (s *Server) loadOIDCConfigFromDB() *auth.OIDCConfig {
+// loadOIDCConfig reads the OIDC settings from the server_config table, with
+// the defaults for what is empty or was never saved.
+func (s *Server) loadOIDCConfig() (*auth.OIDCConfig, error) {
+	stored, err := s.readSettings("oidc.")
+	if err != nil {
+		return nil, err
+	}
 	cfg := &auth.OIDCConfig{
 		Scopes:        "openid profile email",
 		ClaimUsername: "preferred_username",
@@ -27,171 +33,59 @@ func (s *Server) loadOIDCConfigFromDB() *auth.OIDCConfig {
 		AutoDiscovery: true,
 		UsePKCE:       true,
 	}
-
-	getString := func(key string) string {
-		v, err := s.db.GetConfig(key)
-		if err != nil || v == "" {
-			return ""
-		}
-		return v
-	}
-	getBool := func(key string) bool {
-		return getString(key) == "true"
-	}
-
-	cfg.Enabled = getBool("oidc.enabled")
-	cfg.PreferSSO = getBool("oidc.prefer_sso")
-	if v := getString("oidc.display_name"); v != "" {
-		cfg.DisplayName = v
-	}
-	cfg.ButtonIcon = getString("oidc.button_icon")
-	if v := getString("oidc.issuer_url"); v != "" {
-		cfg.IssuerURL = v
-	}
-	if v := getString("oidc.client_id"); v != "" {
-		cfg.ClientID = v
-	}
-	if v := getString("oidc.client_secret"); v != "" {
-		cfg.ClientSecret = v
-	}
-	if v := getString("oidc.redirect_url"); v != "" {
-		cfg.RedirectURL = v
-	}
-	if v := getString("oidc.panel_url"); v != "" {
-		cfg.PanelURL = v
-	}
-	if v := getString("oidc.scopes"); v != "" {
-		cfg.Scopes = v
-	}
-	// PKCE is on for a configuration that was never saved; a saved one
-	// keeps its value
-	if v := getString("oidc.use_pkce"); v != "" {
-		cfg.UsePKCE = v == "true"
-	}
-	// auto_discovery defaults to true unless explicitly "false"
-	if v := getString("oidc.auto_discovery"); v != "" {
-		cfg.AutoDiscovery = v == "true"
-	}
-	if v := getString("oidc.authorization_url"); v != "" {
-		cfg.AuthorizationURL = v
-	}
-	if v := getString("oidc.token_url"); v != "" {
-		cfg.TokenURL = v
-	}
-	if v := getString("oidc.userinfo_url"); v != "" {
-		cfg.UserinfoURL = v
-	}
-	if v := getString("oidc.claim_username"); v != "" {
-		cfg.ClaimUsername = v
-	}
-	if v := getString("oidc.claim_email"); v != "" {
-		cfg.ClaimEmail = v
-	}
-	if v := getString("oidc.claim_name"); v != "" {
-		cfg.ClaimName = v
-	}
-	if v := getString("oidc.claim_groups"); v != "" {
-		cfg.ClaimGroups = v
-	}
-	if v := getString("oidc.default_role"); v != "" {
-		cfg.DefaultRole = v
-	}
-	if v := getString("oidc.group_role_map"); v != "" {
-		cfg.GroupRoleMap = v
-	}
-	if v := getString("oidc.allow_signup"); v != "" {
-		cfg.AllowSignup = v == "true"
-	}
-	if v := getString("oidc.allowed_private_cidrs"); v != "" {
-		cfg.AllowedPrivateCIDRs = v
-	}
-
-	return cfg
+	stored.flag("oidc.enabled", &cfg.Enabled)
+	stored.flag("oidc.prefer_sso", &cfg.PreferSSO)
+	stored.text("oidc.display_name", &cfg.DisplayName)
+	stored.text("oidc.button_icon", &cfg.ButtonIcon)
+	stored.text("oidc.issuer_url", &cfg.IssuerURL)
+	stored.text("oidc.client_id", &cfg.ClientID)
+	stored.text("oidc.client_secret", &cfg.ClientSecret)
+	stored.text("oidc.redirect_url", &cfg.RedirectURL)
+	stored.text("oidc.panel_url", &cfg.PanelURL)
+	stored.text("oidc.scopes", &cfg.Scopes)
+	stored.flag("oidc.use_pkce", &cfg.UsePKCE)
+	stored.flag("oidc.auto_discovery", &cfg.AutoDiscovery)
+	stored.text("oidc.authorization_url", &cfg.AuthorizationURL)
+	stored.text("oidc.token_url", &cfg.TokenURL)
+	stored.text("oidc.userinfo_url", &cfg.UserinfoURL)
+	stored.text("oidc.claim_username", &cfg.ClaimUsername)
+	stored.text("oidc.claim_email", &cfg.ClaimEmail)
+	stored.text("oidc.claim_name", &cfg.ClaimName)
+	stored.text("oidc.claim_groups", &cfg.ClaimGroups)
+	stored.text("oidc.default_role", &cfg.DefaultRole)
+	stored.text("oidc.group_role_map", &cfg.GroupRoleMap)
+	stored.flag("oidc.allow_signup", &cfg.AllowSignup)
+	stored.text("oidc.allowed_private_cidrs", &cfg.AllowedPrivateCIDRs)
+	return cfg, nil
 }
 
-// saveOIDCConfigToDB writes OIDC configuration to the server_config table.
-func (s *Server) saveOIDCConfigToDB(cfg *auth.OIDCConfig) error {
-	set := func(key, val string) error {
-		return s.db.SetConfig(key, val)
+// oidcSettings are the entries of the server_config table that hold cfg.
+func oidcSettings(cfg *auth.OIDCConfig) storedSettings {
+	return storedSettings{
+		"oidc.enabled":               strconv.FormatBool(cfg.Enabled),
+		"oidc.prefer_sso":            strconv.FormatBool(cfg.PreferSSO),
+		"oidc.display_name":          cfg.DisplayName,
+		"oidc.button_icon":           cfg.ButtonIcon,
+		"oidc.issuer_url":            cfg.IssuerURL,
+		"oidc.client_id":             cfg.ClientID,
+		"oidc.client_secret":         cfg.ClientSecret,
+		"oidc.redirect_url":          cfg.RedirectURL,
+		"oidc.panel_url":             cfg.PanelURL,
+		"oidc.scopes":                cfg.Scopes,
+		"oidc.use_pkce":              strconv.FormatBool(cfg.UsePKCE),
+		"oidc.auto_discovery":        strconv.FormatBool(cfg.AutoDiscovery),
+		"oidc.authorization_url":     cfg.AuthorizationURL,
+		"oidc.token_url":             cfg.TokenURL,
+		"oidc.userinfo_url":          cfg.UserinfoURL,
+		"oidc.claim_username":        cfg.ClaimUsername,
+		"oidc.claim_email":           cfg.ClaimEmail,
+		"oidc.claim_name":            cfg.ClaimName,
+		"oidc.claim_groups":          cfg.ClaimGroups,
+		"oidc.default_role":          cfg.DefaultRole,
+		"oidc.group_role_map":        cfg.GroupRoleMap,
+		"oidc.allow_signup":          strconv.FormatBool(cfg.AllowSignup),
+		"oidc.allowed_private_cidrs": cfg.AllowedPrivateCIDRs,
 	}
-	setBool := func(key string, val bool) error {
-		v := "false"
-		if val {
-			v = "true"
-		}
-		return s.db.SetConfig(key, v)
-	}
-
-	if err := setBool("oidc.enabled", cfg.Enabled); err != nil {
-		return err
-	}
-	if err := setBool("oidc.prefer_sso", cfg.PreferSSO); err != nil {
-		return err
-	}
-	if err := set("oidc.display_name", cfg.DisplayName); err != nil {
-		return err
-	}
-	if err := set("oidc.button_icon", cfg.ButtonIcon); err != nil {
-		return err
-	}
-	if err := set("oidc.issuer_url", cfg.IssuerURL); err != nil {
-		return err
-	}
-	if err := set("oidc.client_id", cfg.ClientID); err != nil {
-		return err
-	}
-	if err := set("oidc.client_secret", cfg.ClientSecret); err != nil {
-		return err
-	}
-	if err := set("oidc.redirect_url", cfg.RedirectURL); err != nil {
-		return err
-	}
-	if err := set("oidc.panel_url", cfg.PanelURL); err != nil {
-		return err
-	}
-	if err := set("oidc.scopes", cfg.Scopes); err != nil {
-		return err
-	}
-	if err := setBool("oidc.use_pkce", cfg.UsePKCE); err != nil {
-		return err
-	}
-	if err := setBool("oidc.auto_discovery", cfg.AutoDiscovery); err != nil {
-		return err
-	}
-	if err := set("oidc.authorization_url", cfg.AuthorizationURL); err != nil {
-		return err
-	}
-	if err := set("oidc.token_url", cfg.TokenURL); err != nil {
-		return err
-	}
-	if err := set("oidc.userinfo_url", cfg.UserinfoURL); err != nil {
-		return err
-	}
-	if err := set("oidc.claim_username", cfg.ClaimUsername); err != nil {
-		return err
-	}
-	if err := set("oidc.claim_email", cfg.ClaimEmail); err != nil {
-		return err
-	}
-	if err := set("oidc.claim_name", cfg.ClaimName); err != nil {
-		return err
-	}
-	if err := set("oidc.claim_groups", cfg.ClaimGroups); err != nil {
-		return err
-	}
-	if err := set("oidc.default_role", cfg.DefaultRole); err != nil {
-		return err
-	}
-	if err := set("oidc.group_role_map", cfg.GroupRoleMap); err != nil {
-		return err
-	}
-	if err := setBool("oidc.allow_signup", cfg.AllowSignup); err != nil {
-		return err
-	}
-	if err := set("oidc.allowed_private_cidrs", cfg.AllowedPrivateCIDRs); err != nil {
-		return err
-	}
-	return nil
 }
 
 // resolvePanelBaseURL returns the Node.js console origin for OIDC session redirects.
@@ -225,11 +119,15 @@ func oidcLoginRedirectURL(cfg *auth.OIDCConfig, errCode string) string {
 // handleGetOIDCConfig returns the current OIDC configuration.
 // GET /api/auth/oidc/config
 func (s *Server) handleGetOIDCConfig(w http.ResponseWriter, r *http.Request) {
-	cfg := s.loadOIDCConfigFromDB()
+	cfg, err := s.loadOIDCConfig()
+	if err != nil {
+		writeSettingsUnread(w, err)
+		return
+	}
 
 	// Mask client secret for display
 	if cfg.ClientSecret != "" {
-		cfg.ClientSecret = "••••••••"
+		cfg.ClientSecret = auth.HiddenSecret
 	}
 
 	writeJSON(w, http.StatusOK, cfg)
@@ -241,16 +139,26 @@ func (s *Server) handleGetOIDCConfig(w http.ResponseWriter, r *http.Request) {
 // A save changes the fields the body names and keeps the others as they
 // are stored: a body with only panel_url leaves the issuer, the client
 // and its secret alone. The masked secret, a missing one or null keep the
-// stored secret; an empty one clears it.
+// stored secret, but only for the address it was entered for
+// (auth.CheckKeptClientSecret); an empty one clears it.
 func (s *Server) handleSaveOIDCConfig(w http.ResponseWriter, r *http.Request) {
-	existing := s.loadOIDCConfigFromDB()
+	existing, err := s.loadOIDCConfig()
+	if err != nil {
+		writeSettingsUnread(w, err)
+		return
+	}
 	cfg := *existing
+	cfg.ClientSecret = auth.HiddenSecret
 	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		return
 	}
 
-	if cfg.ClientSecret == "••••••••" {
+	if cfg.ClientSecret == auth.HiddenSecret {
+		if err := auth.CheckKeptClientSecret(existing, &cfg); err != nil {
+			writeSettingError(w, http.StatusBadRequest, err)
+			return
+		}
 		cfg.ClientSecret = existing.ClientSecret
 	}
 
@@ -262,7 +170,7 @@ func (s *Server) handleSaveOIDCConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.saveOIDCConfigToDB(&cfg); err != nil {
+	if err := s.db.SetConfigValues(oidcSettings(&cfg)); err != nil {
 		log.Printf("[OIDC] Failed to save config: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to save configuration"})
 		return
@@ -294,7 +202,12 @@ func (s *Server) handleOIDCLoginStatus(w http.ResponseWriter, r *http.Request) {
 	preferSSO := false
 	icon := ""
 	if s.db != nil {
-		cfg := s.loadOIDCConfigFromDB()
+		cfg, err := s.loadOIDCConfig()
+		if err != nil {
+			// The button works without its icon
+			log.Printf("[OIDC] %v", err)
+			cfg = &auth.OIDCConfig{}
+		}
 		preferSSO = cfg.PreferSSO
 		// A stored icon is checked again: only an image leaves here
 		if checked, err := auth.NormalizeButtonIcon(cfg.ButtonIcon); err == nil {
@@ -356,15 +269,33 @@ func (s *Server) handleOIDCAuthorize(w http.ResponseWriter, r *http.Request) {
 // handleOIDCCallback handles the IdP callback with the authorization code.
 // GET /api/auth/oidc/callback and GET /api/oidc/callback
 // Public endpoint — exchanges code for tokens, creates/updates user.
-// Panel flow issues a one-time panel auth code; client flow completes pending poll.
+// Panel flow issues a one-time panel auth code; client flow asks the person
+// first (client_oidc_confirm.go).
 func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 	if s.oidcProvider == nil || !s.oidcProvider.IsEnabled() {
 		http.Error(w, "OIDC is not enabled", http.StatusBadRequest)
 		return
 	}
 
-	cfg := s.loadOIDCConfigFromDB()
+	// The answer of the page a desktop client's sign-in ends with
+	if r.URL.Query().Has(clientConfirmParam) {
+		s.answerClientSignIn(w, r)
+		return
+	}
+
 	stateParam := r.URL.Query().Get("state")
+	cfg, err := s.loadOIDCConfig()
+	if err != nil {
+		// Whether a new person may get an account is one of the settings
+		log.Printf("[OIDC] Sign-in refused: %v", err)
+		if s.oidcProvider.PeekClientPending(stateParam) != nil {
+			s.oidcProvider.FailClientPending(stateParam)
+			s.writeClientOIDCResultPage(w, false, clientOIDCErrorMessage("oidc_error"))
+			return
+		}
+		http.Redirect(w, r, oidcLoginRedirectURL(nil, "oidc_error"), http.StatusFound)
+		return
+	}
 
 	// Check for error from IdP
 	if errCode := r.URL.Query().Get("error"); errCode != "" {
@@ -421,7 +352,7 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, oidcLoginRedirectURL(cfg, code), http.StatusFound)
 	}
 
-	user, errCode := s.ensureOIDCUser(result, cfg)
+	user, errCode := s.oidcSignOn(r, result, cfg, "oidc")
 	if errCode != "" {
 		loginErr(errCode)
 		return
@@ -478,7 +409,12 @@ func (s *Server) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 // port to the Node.js panel. GET /api/auth/oidc/session (public).
 func (s *Server) handleOIDCSessionRedirect(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("code")
-	cfg := s.loadOIDCConfigFromDB()
+	cfg, err := s.loadOIDCConfig()
+	if err != nil {
+		log.Printf("[OIDC] %v", err)
+		http.Redirect(w, r, oidcLoginRedirectURL(nil, "oidc_error"), http.StatusFound)
+		return
+	}
 	panelBase := resolvePanelBaseURL(cfg)
 
 	if code == "" {

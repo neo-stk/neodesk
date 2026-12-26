@@ -29,6 +29,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 )
@@ -83,6 +85,15 @@ type OIDCResult struct {
 	ClientUUID    string
 	State         string // OAuth state (= client poll code for client flow)
 	Picture       string // "picture" claim after SanitizeOIDCPicture, "" when absent or refused
+
+	// EmailVerified: the provider vouches for Email
+	EmailVerified bool
+	// NameFromAddress: the provider gave no name, and Username is the part
+	// of Email before the @
+	NameFromAddress bool
+	// Account is the name of the NeoDesk account the sign-on is about, once
+	// it was looked up
+	Account string
 }
 
 // oidcDiscovery holds discovered OIDC endpoints.
@@ -114,6 +125,7 @@ type ClientOIDCPending struct {
 	DeviceName string
 	DeviceOS   string
 	DeviceType string
+	IP         string // the address the app asked from
 	UserID     int64
 	Username   string
 	Role       string
@@ -546,6 +558,7 @@ type ClientDeviceInfo struct {
 	Name string
 	OS   string
 	Type string
+	IP   string // the address the client asked from
 }
 
 // BuildClientAuthURL starts OIDC for the stock RustDesk desktop client.
@@ -577,6 +590,7 @@ func (p *OIDCProvider) BuildClientAuthURL(clientID, clientUUID string, device Cl
 		DeviceName: device.Name,
 		DeviceOS:   device.OS,
 		DeviceType: device.Type,
+		IP:         device.IP,
 		CreatedAt:  now,
 	}, oidcClientLifetime); err != nil {
 		p.clientCap.Remove(code)
@@ -774,13 +788,7 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 	if err != nil {
 		log.Printf("[OIDC] UserInfo fetch failed (non-fatal): %v", err)
 	} else {
-		// Merge userinfo claims (userinfo takes precedence); a null one is
-		// missing and leaves the ID token's
-		for k, v := range userinfoClaims {
-			if v != nil {
-				claims[k] = v
-			}
-		}
+		mergeUserInfo(claims, userinfoClaims)
 	}
 
 	// Map claims to result
@@ -817,9 +825,12 @@ func (p *OIDCProvider) ExchangeCode(ctx context.Context, code, state string) (*O
 	// Without a name claim the part of the e-mail address before the @ is
 	// the user name, but only for an address the provider verified: anyone
 	// can put any address into an account at some providers.
-	if result.Username == "" && result.Email != "" && emailVerified(claims) {
-		if idx := strings.Index(result.Email, "@"); idx > 0 {
-			result.Username = result.Email[:idx]
+	result.EmailVerified = result.Email != "" && addressVerified(claims, result.Email)
+	if result.Username == "" && result.EmailVerified {
+		address := strings.TrimSpace(result.Email)
+		if idx := strings.Index(address, "@"); idx > 0 {
+			result.Username = address[:idx]
+			result.NameFromAddress = true
 		}
 	}
 
@@ -1301,6 +1312,52 @@ func emailVerified(claims map[string]interface{}) bool {
 		return strings.EqualFold(strings.TrimSpace(v), "true")
 	}
 	return false
+}
+
+// addressVerified reports whether the provider vouches for address:
+// email_verified speaks of the "email" claim, so an address of another
+// claim must be the same one when both are there.
+func addressVerified(claims map[string]interface{}, address string) bool {
+	stated := getStringClaim(claims, "email")
+	return emailVerified(claims) && (stated == "" || SameAddress(stated, address))
+}
+
+// mergeUserInfo puts the userinfo answer's claims over the ID token's. A
+// null claim is missing and leaves the ID token's. An answer about another
+// "sub" than the ID token's is not used (OpenID Connect Core 5.3.2). An
+// address the answer brings is verified only when the answer says so.
+func mergeUserInfo(claims, userinfo map[string]interface{}) {
+	want, got := getStringClaim(claims, "sub"), getStringClaim(userinfo, "sub")
+	if want != "" && got != "" && want != got {
+		log.Printf("[OIDC] UserInfo answer not used: it names another subject than the ID token")
+		return
+	}
+	if address := getStringClaim(userinfo, "email"); address != "" && userinfo["email_verified"] == nil &&
+		!SameAddress(address, getStringClaim(claims, "email")) {
+		delete(claims, "email_verified")
+	}
+	for k, v := range userinfo {
+		if v != nil {
+			claims[k] = v
+		}
+	}
+}
+
+// SameAddress reports whether two email addresses are the same but for
+// upper and lower case and spaces around them. A letter outside A to Z is
+// never the same as one of A to Z, also where Unicode folds them together.
+func SameAddress(a, b string) bool {
+	return foldAddress(a) == foldAddress(b)
+}
+
+func foldAddress(address string) string {
+	return strings.Map(func(r rune) rune {
+		lower := unicode.ToLower(r)
+		if r >= utf8.RuneSelf && lower < utf8.RuneSelf {
+			return r
+		}
+		return lower
+	}, strings.TrimSpace(address))
 }
 
 // getStringSliceClaim extracts a string slice from a claims map.

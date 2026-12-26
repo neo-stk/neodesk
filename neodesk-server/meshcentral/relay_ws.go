@@ -258,15 +258,17 @@ func (g *Gateway) waitAsFirstPeer(ctx context.Context, session *relaySession, pe
 // pipeSession pipes a paired session until one side ends.
 func (g *Gateway) pipeSession(ctx context.Context, relayID, proto string, peer1, peer2 *relayPeer) {
 	meta := g.getRelayMeta(relayID)
-	recording := meta != nil && meta.Record
-	sig := RelayConnectSignal(recording)
+	recorder, recPath, recErr := g.startRecording(relayID, meta)
+	sig := RelayConnectSignal(recorder != nil)
 	peer1.ws.Write(ctx, websocket.MessageText, []byte(sig))
 	peer2.ws.Write(ctx, websocket.MessageText, []byte(sig))
+	if recErr != nil {
+		sayNotRecorded(peer1, peer2)
+	}
 
 	auditUser := peer1.userID
 	auditPeer := relayID
 	sessionType := proto
-	recPath := ""
 	if meta != nil {
 		if meta.UserID != "" {
 			auditUser = meta.UserID
@@ -279,15 +281,6 @@ func (g *Gateway) pipeSession(ctx context.Context, relayID, proto string, peer1,
 		}
 	}
 
-	var recorder *relayRecorder
-	if recording && meta != nil && g.cfg != nil {
-		dataDir := g.cfg.ServerDataDir()
-		if r, path, err := openRelayRecorder(dataDir, meta.PeerID, relayID, meta.SessionType); err == nil {
-			recorder = r
-			recPath = path
-		}
-	}
-
 	if g.auditLog != nil {
 		g.auditLog.Log(audit.ActionPeerUpdated, auditUser, auditPeer, map[string]string{
 			"event": "mesh_relay_paired",
@@ -296,8 +289,8 @@ func (g *Gateway) pipeSession(ctx context.Context, relayID, proto string, peer1,
 	}
 
 	pipeRelay(ctx, peer1, peer2, recorder)
-	if recorder != nil {
-		recorder.Close()
+	if err := recorder.Close(); err != nil {
+		recErr = err
 	}
 	g.relays.Delete(relayID)
 	g.setRelayMeta(relayID, nil)
@@ -310,6 +303,9 @@ func (g *Gateway) pipeSession(ctx context.Context, relayID, proto string, peer1,
 		}
 		if recPath != "" {
 			fields["recording"] = recPath
+		}
+		if recErr != nil {
+			fields["recording_error"] = recErr.Error()
 		}
 		g.auditLog.Log(audit.ActionPeerUpdated, auditUser, auditPeer, fields)
 	}
@@ -345,8 +341,8 @@ func pipeRelay(ctx context.Context, a, b *relayPeer, recorder *relayRecorder) {
 						continue
 					}
 				}
-				if recorder != nil && len(f.data) > 0 {
-					recorder.Write(int(f.typ), f.data)
+				if !recorder.Write(int(f.typ), f.data) {
+					sayNotRecorded(a, b)
 				}
 				if err := dst.ws.Write(ctx, f.typ, f.data); err != nil {
 					return

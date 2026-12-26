@@ -1,11 +1,12 @@
 <!--
   Needs attention: one line for each thing that waits for someone, only
-  while its count is above zero (server problems, join requests, help
-  requests, banned devices), each linking to where it is handled.
+  while its count is above zero (server problems, accounts without an email
+  address for single sign-on, join requests, help requests, banned devices),
+  each linking to where it is handled.
 -->
 <script lang="ts">
-	import { formatBytes } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { formatBytes, formatNumber } from '#lib/i18n/format.ts';
+	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { allNavPages } from '#lib/shell/nav-pages.ts';
 	import { can, session } from '#lib/state/session.svelte.ts';
@@ -119,6 +120,9 @@
 	});
 
 	const keyFileProblem = $derived(data.status?.key_file_problem);
+	const signOnWaiting = $derived(data.status?.signon_accounts_waiting_count ?? 0);
+	/* The form that only lists what it would enter: a person's address can be another one */
+	const signOnCommand = 'neodesk-server signon-address --domain DOMAIN --dry-run'.split(' ');
 	const banned = $derived(canDevices && data.stats ? deviceParts(data.stats).banned : 0);
 	const rows = $derived(
 		(data.problem ? 1 : 0) +
@@ -126,9 +130,17 @@
 			(data.openHelp > 0 ? 1 : 0) +
 			(banned > 0 ? 1 : 0) +
 			(keyFileProblem ? 1 : 0) +
+			(signOnWaiting > 0 ? 1 : 0) +
 			applianceRows.length
 	);
 </script>
+
+{#snippet signOnHow()}
+	{@const [before = '', after = ''] = t('dashboard.signon_address_how').split('{command}')}
+	{before}<span dir="ltr"
+		>{#each signOnCommand as word, i (i)}{i ? ' ' : ''}<span class="word">{word}</span>{/each}</span
+	>{after}
+{/snippet}
 
 <section class="section" aria-labelledby="{uid}-title">
 	<div class="section-head">
@@ -150,6 +162,17 @@
 					title={keyFileProblem === 'differs'
 						? t('dashboard.key_file_differs')
 						: t('dashboard.key_file_unreadable')}
+				/>
+			{/if}
+			{#if signOnWaiting > 0}
+				<ListRow
+					mark="warning"
+					title={t(
+						pluralKey('dashboard.signon_address_one', 'dashboard.signon_address_many', signOnWaiting),
+						{ count: formatNumber(signOnWaiting) }
+					)}
+					sub={signOnHow}
+					href={link('/users?method=oidc')}
 				/>
 			{/if}
 			{#each applianceRows as item (item.id)}
@@ -190,3 +213,10 @@
 		</RowList>
 	</div>
 </section>
+
+<style>
+	/* The command doesn't break at its hyphens */
+	.word {
+		white-space: nowrap;
+	}
+</style>

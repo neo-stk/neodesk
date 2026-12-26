@@ -1,13 +1,24 @@
 /**
  * NeoDesk Remote Target viewer.
  *
- * Minimal Guacamole protocol client kept local to NeoDesk. It deliberately
- * handles only the protocol primitives required for RDP/VNC screen, mouse,
- * keyboard and clipboard sessions; optional Guacamole capabilities are exposed
- * through capability flags instead of being silently emulated.
+ * A Guacamole protocol client for the screen, mouse, keyboard and clipboard
+ * of RDP and VNC sessions (guacd 1.5). It asks for no sound and turns every
+ * other stream down.
  */
 import { browserTimeZone } from '#lib/i18n/format.ts';
+import { GuacamoleDisplay } from './guac-display.ts';
+import { KEYSYM, charKeysym, eventKeysym, rdpLayout } from './guac-keysym.ts';
+import {
+	GUAC_UNAUTHORIZED,
+	GUAC_UNSUPPORTED,
+	GuacamoleParser,
+	blobBytes,
+	encodeInstruction,
+	textBlobs,
+	type GuacamoleInstruction
+} from './guac-protocol.ts';
 import { page } from './page.ts';
+import { WheelAccumulator } from './wheel.ts';
 
 export interface RemoteTargetOptions {
 	deviceId?: string;
@@ -27,41 +38,41 @@ export interface RemoteTargetCapabilities {
 /** An event listener; each event has its own arguments (see the emit calls) */
 export type RemoteTargetListener = (...args: never[]) => void;
 
-/** An image the gateway sends in blobs, drawn at its end */
-export interface RemoteTargetImageStream {
+/** An image guacd sends in blobs, drawn at its end */
+interface ImageStream {
 	kind: 'image';
 	mime: string;
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-	/** base64 */
+	/** base64, each its own */
 	chunks: string[];
+	done: (blob: Blob) => void;
 }
 
 /** The device's clipboard, sent in blobs */
-export interface RemoteTargetClipboardStream {
+interface ClipboardStream {
 	kind: 'clipboard';
 	mime: string;
-	/** base64 */
 	chunks: string[];
 }
 
-export type RemoteTargetStream = RemoteTargetImageStream | RemoteTargetClipboardStream;
+/** How long the size of the page must stay before the remote screen follows it */
+const RESIZE_WAIT_MS = 300;
 
-/** A Guacamole instruction: the opcode, then its arguments */
-export type GuacamoleInstruction = string[];
+/** The mouse buttons of an event as guacd's mask: left 1, middle 2, right 4 */
+function buttonMask(event: MouseEvent): number {
+	return (event.buttons & 1) | (event.buttons & 4 ? 2 : 0) | (event.buttons & 2 ? 4 : 0);
+}
+const WHEEL_UP = 8;
+const WHEEL_DOWN = 16;
 
 export class RemoteTargetSession {
 	canvas: HTMLCanvasElement;
-	ctx: CanvasRenderingContext2D | null;
 	opts: RemoteTargetOptions;
 	listeners: Map<string, RemoteTargetListener[]>;
 	socket: WebSocket | null;
-	parser: Parser;
-	/** The connect arguments the gateway asked for */
-	args: string[];
-	stream: RemoteTargetStream | null;
+	parser: GuacamoleParser;
+	display: GuacamoleDisplay;
+	/** The streams guacd has open, by their number */
+	streams: Map<string, ImageStream | ClipboardStream>;
 	password: string;
 	viewOnly: boolean;
 	// The device's clipboard reaches the operator's only for the active tab, with Disable clipboard off
@@ -70,16 +81,23 @@ export class RemoteTargetSession {
 	state: string;
 	renderer: { resize: () => void };
 	capabilities: RemoteTargetCapabilities;
+	/** The symbols of the keys held down, by KeyboardEvent.code */
+	keys: Map<string, number>;
+	wheel: WheelAccumulator;
+	/** The size the remote was last asked for */
+	private asked = '';
+	private resizeTimer: ReturnType<typeof setTimeout> | undefined;
+	/** guacd said why it ends: what follows is only the end */
+	private failed = false;
 
 	constructor(canvas: HTMLCanvasElement, opts?: RemoteTargetOptions | null) {
 		this.canvas = canvas;
-		this.ctx = canvas.getContext('2d');
 		this.opts = opts || {};
 		this.listeners = new Map();
 		this.socket = null;
-		this.parser = new Parser();
-		this.args = [];
-		this.stream = null;
+		this.parser = new GuacamoleParser();
+		this.display = new GuacamoleDisplay(canvas);
+		this.streams = new Map();
 		this.password = '';
 		this.viewOnly = false;
 		this.clipboardDisabled = false;
@@ -95,6 +113,8 @@ export class RemoteTargetSession {
 			multiMonitor: false,
 			recording: false
 		};
+		this.keys = new Map();
+		this.wheel = new WheelAccumulator();
 		this._bindInput();
 	}
 
@@ -135,7 +155,13 @@ export class RemoteTargetSession {
 	}
 
 	_open(): Promise<void> {
-		this.disconnect();
+		// The session before this one ends without a word: only the new one counts
+		this._end();
+		this.parser = new GuacamoleParser();
+		this.streams.clear();
+		this.display.reset();
+		this.keys.clear();
+		this.failed = false;
 		this.setState('connecting');
 		const id = encodeURIComponent(this.opts.deviceId || '');
 		const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -145,12 +171,6 @@ export class RemoteTargetSession {
 		this.socket = socket;
 		socket.onopen = () => {
 			this._send('select', String(page().__capabilities?.remote_protocol || 'rdp'));
-			this._send(
-				'size',
-				String(this.canvas.clientWidth || 1024),
-				String(this.canvas.clientHeight || 768),
-				'96'
-			);
 		};
 		socket.onmessage = (event: MessageEvent<unknown>) => {
 			const data = event.data;
@@ -176,84 +196,154 @@ export class RemoteTargetSession {
 	}
 
 	_handle(instruction: GuacamoleInstruction): void {
-		const [opcode, ...args] = instruction;
-		if (opcode === 'args') {
-			this.args = args;
-			this._sendConnect();
-		} else if (opcode === 'ready') {
-			this.setState('streaming');
-			this.emit('session_start');
-		} else if (opcode === 'img') {
-			this.stream = {
-				kind: 'image',
-				mime: args[2] || 'image/png',
-				x: Number(args[3] || 0),
-				y: Number(args[4] || 0),
-				width: Number(args[5] || 0),
-				height: Number(args[6] || 0),
-				chunks: []
-			};
-		} else if (opcode === 'clipboard') {
-			this.stream = { kind: 'clipboard', mime: args[1] || 'text/plain', chunks: [] };
-		} else if (opcode === 'blob' && this.stream) {
-			this.stream.chunks.push(args[1] || '');
-		} else if (opcode === 'end' && this.stream) {
-			if (this.stream.kind === 'clipboard') {
-				if (this.clipboardDisabled || !this.sessionActive) {
-					this.stream = null;
-					return;
-				}
-				try {
-					const bytes = Uint8Array.from(atob(this.stream.chunks.join('')), (c) => c.charCodeAt(0));
-					navigator.clipboard?.writeText(new TextDecoder().decode(bytes));
-				} catch {
-					/* clipboard permission is browser-controlled */
-				}
-			} else {
-				this._drawStream(this.stream);
+		const [opcode = '', ...args] = instruction;
+		const [stream = '0'] = args;
+		if (this.display.handle(opcode, args)) return;
+		switch (opcode) {
+			case 'args':
+				this._sendConnect(args);
+				break;
+			case 'img': {
+				// stream, channel mask, layer, type, x, y
+				const mime = args[3] || 'image/png';
+				let done: (blob: Blob) => void = () => {};
+				const image = new Promise<Blob>((resolve) => (done = resolve)).then((blob) =>
+					createImageBitmap(blob)
+				);
+				this.streams.set(stream, { kind: 'image', mime, chunks: [], done });
+				this.display.image(
+					Number(args[1]) || 0,
+					Number(args[2]) || 0,
+					Number(args[4]) || 0,
+					Number(args[5]) || 0,
+					image
+				);
+				break;
 			}
-			this.stream = null;
-		} else if (opcode === 'sync') {
-			this._send('sync', args[0] || '0');
-		} else if (opcode === 'error') {
-			const message = args[1] || args[0] || 'RDP/VNC connection failed';
-			const fingerprint =
-				message
-					.match(/(?:fingerprint|thumbprint)[:=\s]+([a-f0-9: -]{32,128})/i)?.[1]
-					?.replace(/\s+/g, '')
-					.toLowerCase() || '';
-			if (fingerprint) this.emit('certificate_required', { message, fingerprint });
-			this.emit('login_error', message);
-			this.emit('error', message);
-			this.setState('error');
+			case 'clipboard':
+				this.streams.set(stream, { kind: 'clipboard', mime: args[1] || 'text/plain', chunks: [] });
+				break;
+			case 'audio':
+			case 'video':
+			case 'file':
+			case 'pipe':
+			case 'argv':
+				this._send('ack', stream, 'Not supported', GUAC_UNSUPPORTED);
+				break;
+			case 'blob':
+				this.streams.get(stream)?.chunks.push(args[1] || '');
+				break;
+			case 'end':
+				this._endStream(stream);
+				break;
+			case 'sync':
+				// guacd paces its frames by the answer, so it goes once this one is drawn
+				this.display.frame(() => {
+					this._send('sync', args[0] || '0');
+					// The first frame's end: guacd reached the target and signed in there
+					if (this.state === 'connecting') {
+						this.setState('streaming');
+						this.emit('session_start');
+					}
+				});
+				break;
+			case 'required':
+				// The target wants to know more than the server had: the password is what a person can add
+				this._ask();
+				break;
+			case 'error':
+				this._fail(args[0] || 'RDP/VNC connection failed', Number(args[1]) || 0);
+				break;
+			case 'disconnect':
+				this.socket?.close();
+				break;
 		}
 	}
 
-	_sendConnect(): void {
+	_endStream(index: string): void {
+		const stream = this.streams.get(index);
+		if (!stream) return;
+		this.streams.delete(index);
+		const bytes = blobBytes(stream.chunks);
+		if (stream.kind === 'image') {
+			stream.done(new Blob([bytes], { type: stream.mime }));
+			return;
+		}
+		if (this.clipboardDisabled || !this.sessionActive || !stream.mime.startsWith('text/plain')) return;
+		this.emit('clipboard_remote', { text: new TextDecoder().decode(bytes) });
+	}
+
+	/** Ends the connection without telling the page */
+	_end(): void {
+		if (this.socket) this.socket.onmessage = this.socket.onerror = this.socket.onclose = null;
+		this.disconnect();
+	}
+
+	/** Asks for the password and ends this try; authenticate starts the next one */
+	_ask(): void {
+		this.failed = true;
+		this._end();
+		this.setState('waiting_password');
+		this.emit('password_required');
+	}
+
+	_fail(message: string, status: number): void {
+		// guacd tells the cause first, then that the session was aborted
+		if (this.failed) return;
+		this.failed = true;
+		const fingerprint =
+			message
+				.match(/(?:fingerprint|thumbprint)[:=\s]+([a-f0-9: -]{32,128})/i)?.[1]
+				?.replace(/[^a-f0-9]/gi, '')
+				.toLowerCase() || '';
+		if (fingerprint) this.emit('certificate_required', { message, fingerprint });
+		// A password someone typed was wrong: they get another try, and nothing says the session ended
+		if (status === GUAC_UNAUTHORIZED && this.password) {
+			this.password = '';
+			this._end();
+			this.setState('waiting_password');
+			this.emit('login_error', message);
+			return;
+		}
+		this.emit('error', message);
+		this.setState('error');
+	}
+
+	_sendConnect(names: string[]): void {
 		const config = page().__capabilities?.remote_target_config || {};
-		const values = this.args.map((name): unknown => {
-			switch (String(name).toLowerCase()) {
-				case 'hostname':
-				case 'host':
-				case 'server':
-					return '';
-				case 'port':
-					return '';
+		const { width, height } = this._viewport();
+		this.asked = `${width}x${height}`;
+		this._send('size', width, height, 96);
+		// guacd's RDP client ends without a word unless all three came, also when there is none
+		this._send('audio');
+		this._send('video');
+		this._send('image', 'image/png', 'image/jpeg', 'image/webp');
+		const zone = browserTimeZone() || 'UTC';
+		this._send('timezone', zone);
+		const values = names.map((name): unknown => {
+			// The first is the protocol version guacd speaks, which it wants back
+			if (name.startsWith('VERSION_')) return name;
+			switch (name.toLowerCase()) {
+				// The host and port are the server's to fill in
 				case 'username':
 				case 'user':
 					return config.username || '';
 				case 'password':
 					return this.password;
 				case 'width':
-					return String(this.canvas.clientWidth || 1024);
+					return width;
 				case 'height':
-					return String(this.canvas.clientHeight || 768);
+					return height;
 				case 'dpi':
 					return '96';
-				case 'ignore-cert':
-					return 'false';
+				case 'resize-method':
+					return 'display-update';
+				case 'server-layout':
+					return rdpLayout(navigator.language);
+				case 'disable-audio':
+					return 'true';
 				case 'timezone':
-					return browserTimeZone() || 'UTC';
+					return zone;
 				default:
 					return '';
 			}
@@ -266,82 +356,136 @@ export class RemoteTargetSession {
 		this.socket.send(encodeInstruction([opcode, ...args]));
 	}
 
-	_drawStream(stream: RemoteTargetImageStream): void {
-		const binary = Uint8Array.from(atob(stream.chunks.join('')), (c) => c.charCodeAt(0));
-		const blob = new Blob([binary], { type: stream.mime });
-		createImageBitmap(blob)
-			.then((image) => {
-				// Without a 2D context the draw fails: nothing is drawn and the image stays open
-				if (!this.ctx) return;
-				this.ctx.drawImage(
-					image,
-					stream.x,
-					stream.y,
-					stream.width || image.width,
-					stream.height || image.height
-				);
-				image.close();
-			})
-			.catch(() => {});
+	/** Mouse, keys and clipboard go only to a running session that isn't view only */
+	_input(opcode: string, ...args: unknown[]): boolean {
+		if (this.viewOnly || this.state !== 'streaming') return false;
+		this._send(opcode, ...args);
+		return true;
+	}
+
+	_mouse(event: MouseEvent, extra = 0): void {
+		const rect = this.canvas.getBoundingClientRect();
+		const { x, y } = this.display.toRemote(event.clientX - rect.left, event.clientY - rect.top);
+		this._input('mouse', x, y, buttonMask(event) | extra);
 	}
 
 	_bindInput(): void {
-		this.canvas.addEventListener('mousemove', (event) => {
-			if (this.viewOnly) return;
-			const rect = this.canvas.getBoundingClientRect();
-			this._send(
-				'mouse',
-				String(Math.round(event.clientX - rect.left)),
-				String(Math.round(event.clientY - rect.top)),
-				'0'
-			);
+		const { canvas } = this;
+		canvas.addEventListener('pointerdown', (event) => {
+			// A drag that leaves the picture still ends there
+			try {
+				canvas.setPointerCapture?.(event.pointerId);
+			} catch {
+				/* the pointer is gone already */
+			}
 		});
-		this.canvas.addEventListener('mousedown', (event) => {
-			if (this.viewOnly) return;
-			this._send('mouse', String(event.offsetX), String(event.offsetY), String(1 << event.button));
-		});
-		this.canvas.addEventListener('mouseup', (event) => {
-			if (this.viewOnly) return;
-			this._send('mouse', String(event.offsetX), String(event.offsetY), '0');
-		});
-		this.canvas.addEventListener(
+		for (const name of ['mousemove', 'mousedown', 'mouseup'] as const)
+			canvas.addEventListener(name, (event) => this._mouse(event));
+		canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+		canvas.addEventListener(
 			'wheel',
 			(event) => {
 				if (this.viewOnly) return;
 				event.preventDefault();
-				this._send('mouse', String(event.offsetX), String(event.offsetY), event.deltaY < 0 ? '8' : '16');
+				const notch = this.wheel.push(event.deltaX, event.deltaY, event.deltaMode, event.timeStamp);
+				if (!notch?.dy) return;
+				// A notch is a button pressed and let go
+				this._mouse(event, notch.dy > 0 ? WHEEL_UP : WHEEL_DOWN);
+				this._mouse(event);
 			},
 			{ passive: false }
 		);
-		this.canvas.addEventListener('keydown', (event) => {
+		canvas.addEventListener('keydown', (event) => {
 			if (this.viewOnly) return;
 			event.preventDefault();
-			this._send('key', String(event.keyCode || 0), '1');
+			this._keyDown(event);
 		});
-		this.canvas.addEventListener('keyup', (event) => {
+		canvas.addEventListener('keyup', (event) => {
 			if (this.viewOnly) return;
 			event.preventDefault();
-			this._send('key', String(event.keyCode || 0), '0');
+			this._keyUp(event);
 		});
-		this.canvas.addEventListener('paste', (event) => {
-			if (this.viewOnly) return;
-			const text = event.clipboardData?.getData('text/plain') || '';
-			if (!text) return;
-			event.preventDefault();
-			const encoded = btoa(String.fromCharCode(...new TextEncoder().encode(text)));
-			this._send('clipboard', '0', 'text/plain');
-			this._send('blob', '0', encoded);
-			this._send('end', '0');
-		});
+		canvas.addEventListener('blur', () => this.resetKeyboard());
 	}
 
+	_keyDown(event: KeyboardEvent): void {
+		const keysym = eventKeysym(event);
+		if (keysym === null) return;
+		const printable = Array.from(event.key).length === 1;
+		// AltGr made this character, and Windows holds Ctrl for it too: the remote gets the character alone
+		if (printable && event.getModifierState?.('AltGraph')) this._release(/^(Control|Alt)/);
+		// A key that repeats keeps its symbol, so its release fits
+		const held = this.keys.get(event.code);
+		if (held !== undefined && held !== keysym) this._input('key', held, 0);
+		if (this._input('key', keysym, 1)) this.keys.set(event.code, keysym);
+	}
+
+	_keyUp(event: KeyboardEvent): void {
+		// The symbol it went down with: Shift may have been let go in between
+		const keysym = this.keys.get(event.code);
+		this.keys.delete(event.code);
+		if (keysym !== undefined) this._input('key', keysym, 0);
+		// A Mac tells no key up while Cmd is held
+		if (event.key === 'Meta') this.resetKeyboard();
+	}
+
+	/** Lets go of the held keys whose code fits */
+	_release(codes: RegExp): void {
+		for (const [code, keysym] of this.keys) {
+			if (!codes.test(code)) continue;
+			this.keys.delete(code);
+			this._send('key', keysym, 0);
+		}
+	}
+
+	resetKeyboard(): void {
+		this._release(/^/);
+	}
+
+	/** Presses the keys in their order and lets them go in the other */
+	_press(...keysyms: number[]): boolean {
+		for (const keysym of keysyms) if (!this._input('key', keysym, 1)) return false;
+		for (const keysym of keysyms.toReversed()) this._input('key', keysym, 0);
+		return true;
+	}
+
+	sendCtrlAltDel(): void {
+		this._press(KEYSYM.control, KEYSYM.alt, KEYSYM.delete);
+	}
+
+	sendText(text: string): boolean {
+		return Array.from(text.replaceAll('\r\n', '\n')).every((char) => this._press(charKeysym(char)));
+	}
+
+	/** This computer's clipboard to the device's */
+	sendClipboard(text: string): boolean {
+		if (!text || this.clipboardDisabled) return false;
+		if (!this._input('clipboard', 0, 'text/plain')) return false;
+		for (const blob of textBlobs(text)) this._send('blob', 0, blob);
+		this._send('end', 0);
+		return true;
+	}
+
+	_viewport(): { width: number; height: number } {
+		const box = this.canvas.parentElement?.getBoundingClientRect();
+		return { width: Math.round(box?.width || 1024), height: Math.round(box?.height || 768) };
+	}
+
+	/** The page's place for the screen changed: the picture follows at once, an RDP screen's own size after it */
 	resize(): void {
-		const rect = this.canvas.getBoundingClientRect();
-		this.canvas.width = Math.max(1, Math.round(rect.width || 1024));
-		this.canvas.height = Math.max(1, Math.round(rect.height || 768));
+		this.display.resize();
+		clearTimeout(this.resizeTimer);
+		this.resizeTimer = setTimeout(() => {
+			const { width, height } = this._viewport();
+			const size = `${width}x${height}`;
+			if (this.state !== 'streaming' || size === this.asked) return;
+			this.asked = size;
+			this._send('size', width, height);
+		}, RESIZE_WAIT_MS);
 	}
 
 	setViewOnly(value: boolean): void {
+		if (value) this.resetKeyboard();
 		this.viewOnly = !!value;
 	}
 	setDisableClipboard(value: boolean): void {
@@ -350,78 +494,14 @@ export class RemoteTargetSession {
 	setSessionActive(active: boolean): void {
 		this.sessionActive = !!active;
 	}
-	setScaleMode(): void {}
-	setBackgroundFps(): void {}
-	setQualityPreset(): void {}
-	setFpsMode(): void {}
-	setCodec(): void {}
-	setKeyboardMode(): void {}
 	disconnect(): void {
-		if (this.socket && this.socket.readyState < WebSocket.CLOSING) this.socket.close();
+		clearTimeout(this.resizeTimer);
+		if (this.socket && this.socket.readyState < WebSocket.CLOSING) {
+			this._send('disconnect');
+			this.socket.close();
+		}
 		this.socket = null;
 	}
-}
-
-/** Reads Guacamole instructions (length.value fields, ',' between, ';' at the end; the length counts Unicode characters) from the text received so far */
-class Parser {
-	buffer: string;
-
-	constructor() {
-		this.buffer = '';
-	}
-
-	feed(data: string): GuacamoleInstruction[] {
-		this.buffer += data;
-		const output: GuacamoleInstruction[] = [];
-		let offset = 0;
-		while (offset < this.buffer.length) {
-			const fields: string[] = [];
-			let index = offset;
-			let complete = false;
-			while (index < this.buffer.length) {
-				const dot = this.buffer.indexOf('.', index);
-				if (dot < 0) break;
-				const length = Number(this.buffer.slice(index, dot));
-				if (!Number.isInteger(length) || length < 0) throw new Error('Invalid Guacamole field');
-				const start = dot + 1;
-				const end = fieldEnd(this.buffer, start, length);
-				if (end >= this.buffer.length) break;
-				const separator = this.buffer[end];
-				fields.push(this.buffer.slice(start, end));
-				index = end + 1;
-				if (separator === ';') {
-					complete = true;
-					break;
-				}
-				if (separator !== ',') throw new Error('Invalid Guacamole separator');
-			}
-			if (!complete) break;
-			output.push(fields);
-			offset = index;
-		}
-		this.buffer = this.buffer.slice(offset);
-		return output;
-	}
-}
-
-/** The index after `length` Unicode characters from `start`, or the text's length when it holds fewer */
-function fieldEnd(text: string, start: number, length: number): number {
-	if (length >= text.length - start) return text.length;
-	let end = start;
-	for (let i = 0; i < length && end < text.length; i++) end += (text.codePointAt(end) ?? 0) > 0xffff ? 2 : 1;
-	return end;
-}
-
-/** The length of a field counts Unicode characters, as the gateway does */
-function encodeInstruction(fields: unknown[]): string {
-	return (
-		fields
-			.map((value) => {
-				const text = String(value ?? '');
-				return `${Array.from(text).length}.${text}`;
-			})
-			.join(',') + ';'
-	);
 }
 
 /** error.message as the JS read it: undefined when the caught value has none */

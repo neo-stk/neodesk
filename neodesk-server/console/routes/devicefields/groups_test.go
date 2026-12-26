@@ -1,6 +1,7 @@
 package devicefields_test
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -176,5 +177,47 @@ func TestFieldGroupAccessListScopesDevices(t *testing.T) {
 	after := viewer.Do("GET", "/api/devices", "")
 	if after.Status != 200 || strings.Contains(after.Body, `"PC1"`) || !strings.Contains(after.Body, `"PC3"`) {
 		t.Fatalf("after the group the viewer lists %d %s", after.Status, after.Body)
+	}
+}
+
+// A device stays in a field group closed to the account: values that take it
+// out are refused on every way to set them, others are stored.
+func TestValuesKeepClosedFieldGroups(t *testing.T) {
+	w := newWorld(t, routetest.Overrides{"operator": {"device.fields_edit": true, "device.edit": true}})
+	setup(t, w)
+	admin, operator := w.As("super_admin"), w.As("operator")
+	createField(t, admin, `{"key":"level","label":"Level","type":"number","default":5}`)
+	for _, q := range []string{
+		`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-boss', 'Boss', '', '', 'field', 'customer:eq:acme')`,
+		`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-level', 'Level', '', '', 'field', 'level:min:5')`,
+		`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 6 FROM device_groups WHERE guid IN ('g-boss', 'g-level')`,
+		`INSERT INTO user_peer_grants (user_id, peer_id) VALUES (5, 'PC1'), (5, 'PC2')`,
+	} {
+		if _, err := w.DB.Exec(context.Background(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for _, c := range []struct {
+		who                *routetest.Agent
+		method, path, body string
+		status             int
+	}{
+		{operator, "PUT", "/api/devices/PC1/fields", `{"values":{"customer":"Other"}}`, 403},
+		{operator, "PUT", "/api/devices/PC1/fields", `{"values":{"customer":null}}`, 403},
+		{operator, "PUT", "/api/devices/PC1/fields", `{"values":{"level":4}}`, 403},
+		{operator, "POST", "/api/device-fields/bulk", `{"devices":["PC2","PC1"],"key":"customer","value":"Other"}`, 403},
+		{operator, "POST", "/api/device-fields/import", "id,customer\nPC2,Other\nPC1,Other\n", 403},
+		{operator, "PUT", "/api/devices/PC1/fields", `{"values":{"customer":"ACME","level":6,"acme_site":"Bonn"}}`, 200},
+		{operator, "PUT", "/api/devices/PC1/fields", `{"values":{"level":null}}`, 200},
+		{operator, "POST", "/api/device-fields/bulk", `{"devices":["PC2"],"key":"customer","value":"Other"}`, 200},
+		{admin, "PUT", "/api/devices/PC1/fields", `{"values":{"customer":"Other"}}`, 200},
+	} {
+		header := []string{}
+		if strings.HasSuffix(c.path, "/import") {
+			header = []string{"Content-Type", "text/csv"}
+		}
+		if got := c.who.Do(c.method, c.path, c.body, header...); got.Status != c.status {
+			t.Errorf("%s %s: %d %s, want %d", c.path, c.body, got.Status, got.Body, c.status)
+		}
 	}
 }

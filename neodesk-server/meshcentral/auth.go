@@ -26,18 +26,31 @@ type AgentCredentials struct {
 	ServerIDBin []byte // 48-byte binary hash
 }
 
-// LoadOrCreateAgentCredentials loads RSA-3072 agent-server credentials or generates new ones.
+// LoadOrCreateAgentCredentials loads the RSA-3072 agent-server credentials,
+// or makes new ones when certFile does not exist. Every MeshAgent trusts only
+// the key it was set up with, so a file that can't be read is an error and
+// stays as it is.
 func LoadOrCreateAgentCredentials(certFile string) (*AgentCredentials, error) {
 	if certFile != "" {
-		if cred, err := loadAgentCredentials(certFile); err == nil {
+		cred, err := loadAgentCredentials(certFile)
+		if err == nil {
 			return cred, nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("the MeshAgent key %s can't be read and was left as it is. "+
+				"Put it back from a backup, or remove it to make a new one, which every MeshAgent has to be set up with again: %w", certFile, err)
 		}
 	}
 	key, err := rsa.GenerateKey(rand.Reader, 3072)
 	if err != nil {
 		return nil, fmt.Errorf("mesh: generate rsa key: %w", err)
 	}
-	return credentialsFromKey(key, certFile)
+	if certFile != "" {
+		if err := saveAgentKey(certFile, key); err != nil {
+			return nil, fmt.Errorf("store the MeshAgent key: %w", err)
+		}
+	}
+	return credentialsFromKey(key)
 }
 
 func loadAgentCredentials(path string) (*AgentCredentials, error) {
@@ -61,10 +74,10 @@ func loadAgentCredentials(path string) (*AgentCredentials, error) {
 		}
 		key = rk
 	}
-	return credentialsFromKey(key, path)
+	return credentialsFromKey(key)
 }
 
-func credentialsFromKey(key *rsa.PrivateKey, savePath string) (*AgentCredentials, error) {
+func credentialsFromKey(key *rsa.PrivateKey) (*AgentCredentials, error) {
 	serial, err := rand.Int(rand.Reader, big.NewInt(1<<62))
 	if err != nil {
 		return nil, err
@@ -88,20 +101,16 @@ func credentialsFromKey(key *rsa.PrivateKey, savePath string) (*AgentCredentials
 		return nil, err
 	}
 	serverIDHex := strings.ToUpper(fmt.Sprintf("%x", hash))
-	cred := &AgentCredentials{
+	return &AgentCredentials{
 		PrivateKey:  key,
 		CertDER:     certDER,
 		ServerID:    serverIDHex,
 		ServerIDBin: hash,
-	}
-	if savePath != "" {
-		if err := saveAgentKey(savePath, key); err != nil {
-			return nil, err
-		}
-	}
-	return cred, nil
+	}, nil
 }
 
+// saveAgentKey writes the key beside path first, so a write that breaks off
+// leaves no half file there.
 func saveAgentKey(path string, key *rsa.PrivateKey) error {
 	dir := filepath.Dir(path)
 	if dir != "." && dir != "" {
@@ -113,7 +122,18 @@ func saveAgentKey(path string, key *rsa.PrivateKey) error {
 		Type:  "RSA PRIVATE KEY",
 		Bytes: x509.MarshalPKCS1PrivateKey(key),
 	})
-	return os.WriteFile(path, pemBytes, 0600)
+	f, err := os.CreateTemp(dir, filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(pemBytes)
+	if err = errors.Join(err, f.Sync(), f.Close()); err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+	return err
 }
 
 // keyHash is SHA-384 of a certificate's public key as MeshCentral and its

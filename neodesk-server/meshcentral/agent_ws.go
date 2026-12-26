@@ -381,7 +381,13 @@ func (ac *AgentConn) tryCompleteAuth(ctx context.Context) error {
 	}
 	// The mesh id of the .msh file is what enrols an agent: it must be a
 	// stored group's.
-	if !ac.gw.knownMesh(ac.meshRaw) {
+	known, err := ac.gw.knownMesh(ac.meshRaw)
+	if err != nil {
+		// The agent connects again by itself
+		log.Printf("[mesh] agent from %s can't be checked now: %v", ac.clientIP, err)
+		return err
+	}
+	if !known {
 		log.Printf("[mesh] agent from %s refused: unknown mesh id", ac.clientIP)
 		return fmt.Errorf("unknown mesh id")
 	}

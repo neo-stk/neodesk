@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -140,20 +141,76 @@ func tableExists(ctx context.Context, db *store.DB, name string) (bool, error) {
 	return err == nil, err
 }
 
-// signalServerKey returns the key the signal server has of a device, and
-// whether it knows the device at all.
-func signalServerKey(ctx context.Context, db *store.DB, id string) (known bool, pk any, err error) {
+// enrolledKey returns the key a device in the signal server's table was
+// enrolled with (api storeNdMgmtPublicKey), nil without one, and whether the
+// signal server knows the device at all. The key it registers with there
+// (peers.pk) is not read.
+func enrolledKey(ctx context.Context, db *store.DB, id string) (known bool, key any, err error) {
 	if ok, err := tableExists(ctx, db, "peers"); err != nil || !ok {
 		return false, nil, err
 	}
-	err = db.QueryRow(ctx, "SELECT pk FROM peers WHERE id = ?", id).Scan(&pk)
+	var enrolled sql.NullString
+	err = db.QueryRow(ctx, "SELECT (SELECT value FROM server_config WHERE key = ?) FROM peers WHERE id = ?", "device_public_key_"+id, id).Scan(&enrolled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil, nil
 	}
 	if err != nil {
-		return false, nil, fmt.Errorf("read the ID server's key of %s: %w", id, err)
+		return false, nil, fmt.Errorf("read the key %s was enrolled with: %w", id, err)
 	}
-	return true, pk, nil
+	if !enrolled.Valid {
+		return true, nil, nil
+	}
+	return true, enrolled.String, nil
+}
+
+// letIn reports whether a device the console has with this key was admitted:
+// its registration was approved with the key, an agent template admitted it,
+// the signal server or its enrollment holds the key, or it has a live token of
+// its registration (authn.EndRegistrationTokens).
+func letIn(ctx context.Context, db *store.DB, id, key string) (bool, error) {
+	var reviewed, enrolled sql.NullString
+	var pk any
+	err := db.QueryRow(ctx, "SELECT public_key FROM pending_registrations WHERE device_id = ? AND status = 'approved'", id).Scan(&reviewed)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("read the approval of %s: %w", id, err)
+	}
+	if approved, ok := canonicalKey(reviewed.String); ok && approved == key {
+		return true, nil
+	}
+	if in, err := db.Exists(ctx, "SELECT 1 FROM agent_templates WHERE enrolled_device_id = ?", id); err != nil || in {
+		return in, err
+	}
+	if ok, err := tableExists(ctx, db, "peers"); err != nil || !ok {
+		return false, err
+	}
+	err = db.QueryRow(ctx, "SELECT pk, (SELECT value FROM server_config WHERE key = ?) FROM peers WHERE id = ?", "device_public_key_"+id, id).Scan(&pk, &enrolled)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("read the server's keys of %s: %w", id, err)
+	}
+	for _, held := range []any{pk, enrolled.String} {
+		if has, ok := canonicalKey(held); ok && has == key {
+			return true, nil
+		}
+	}
+	in, err := db.Exists(ctx, "SELECT 1 FROM device_tokens WHERE peer_id = ? AND created_by = ? AND note = ? AND status = 'active'",
+		id, authn.ServerDeviceTokenCreator, authn.NoteRegistrationToken)
+	if err != nil {
+		return false, fmt.Errorf("read the token of %s: %w", id, err)
+	}
+	return in, nil
+}
+
+// waitsOrRejected reports whether the API server has a join request that
+// waits under the id or a rejection of it.
+func waitsOrRejected(ctx context.Context, db *store.DB, id string) (bool, error) {
+	if ok, err := tableExists(ctx, db, "server_config"); err != nil || !ok {
+		return false, err
+	}
+	var n int
+	if err := db.QueryRow(ctx, "SELECT COUNT(*) FROM server_config WHERE key IN (?, ?) AND value <> ''", "pending_device_"+id, "rejected_device_"+id).Scan(&n); err != nil {
+		return false, fmt.Errorf("read the join request of %s: %w", id, err)
+	}
+	return n > 0, nil
 }
 
 // successor is the row of the id a device was renamed to.

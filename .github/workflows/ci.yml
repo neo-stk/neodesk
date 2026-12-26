@@ -17,6 +17,7 @@
 #   - the shared state on Redis 7, and on Valkey when nothing near it changed
 #   - every Wazuh version but the newest, and Wazuh at all when only the
 #     code around it changed
+#   - the PostgreSQL tests with one database connection per server
 #
 # A failed nightly run opens the issue "Nightly CI failed", the next green
 # one closes it. Nothing runs again on the push to main: the pull request
@@ -56,6 +57,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      remote_targets: ${{ steps.parts.outputs.remote_targets }}
       go: ${{ steps.parts.outputs.go }}
       web: ${{ steps.parts.outputs.web }}
       console: ${{ steps.parts.outputs.console }}
@@ -174,9 +176,11 @@ jobs:
           # scope, the queue of what raised alerts send, the brake's pause),
           # and the container scripts and versions.
           wazuh=$(part '^(neodesk-server/console/(routes/)?wazuh/|neodesk-server/console/(wazuh_alerts|maintenance_start|server)\.go$|neodesk-server/console/alerts/(wazuh|wazuh_work|engine)\.go$|neodesk-server/console/routes/automation/(wazuh|alerts|snooze)\.go$|neodesk-server/console/routes/tickets/(alerts|events)\.go$|neodesk-server/console/maintenance/snooze\.go$|neodesk-server/console/auditlog/(refs|chain)\.go$|neodesk-server/console/integrations/(guard|secrets|ordered|syslog|audit|webhook|service)\.go$|\.github/test-wazuh/)')
+          # RDP and VNC targets with a real guacd and real desktops
+          remote_targets=$(part '^(web-ui/src/lib/remote/client/(remote-target|guac-[a-z]+)\.ts|web-ui/e2e/remote-targets\.spec\.ts|neodesk-server/api/remote_target_[a-z]+\.go|install/docker-compose\.quick\.single\.yml|\.github/test-stack/targets\.sh)$')
           vm_image=$(part '^(appliance/|install/neodesk\.sh$|neodesk-server/console/updater/|neodesk-server/subcommands_appliance\.go$|neodesk-server/subcommands_texts\.go$|\.github/workflows/vm-.*\.yml$|\.github/actions/vm-image/)')
           build=false
-          if [ "$console" = true ] || [ "$contract" = true ]; then build=true; fi
+          if [ "$console" = true ] || [ "$contract" = true ] || [ "$remote_targets" = true ]; then build=true; fi
 
           wide=$full
           case "$BRANCH" in release/*) wide=true ;; esac
@@ -209,17 +213,23 @@ jobs:
 
           mode=plain
           race=
+          # Code that asks for a second database connection while it holds
+          # one stops a busy server. With one connection it fails at once
+          # (neodesk-server/internal/pgpool/pgpooltest)
+          one_conn='[range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres", one_conn: "1"}]'
           if [ "$full" = true ]; then
             mode=race
             race=-race
             tests=$(jq -nc '{include: (
               [range(1;13) | {db: "sqlite", shard: ., shards: 12, set: "go-race-sqlite"}] +
-              [range(1;13) | {db: "postgres", shard: ., shards: 12, set: "go-race-postgres"}]
+              [range(1;13) | {db: "postgres", shard: ., shards: 12, set: "go-race-postgres"}] +
+              '"$one_conn"'
             )}')
           elif [ "$wide" = true ]; then
             tests=$(jq -nc '{include: (
               [range(1;5) | {db: "sqlite", shard: ., shards: 4, set: "go-sqlite"}] +
-              [range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres"}]
+              [range(1;5) | {db: "postgres", shard: ., shards: 4, set: "go-postgres", select: "--postgres"}] +
+              '"$one_conn"'
             )}')
           else
             tests=$(jq -nc '{include: (
@@ -233,7 +243,7 @@ jobs:
             echo "contrib=$contrib"; echo "monitoring_metrics=$monitoring_metrics"; echo "source_archive=$source_archive"
             echo "wazuh_pack=$wazuh_pack"; echo "contrib_checks=$contrib_checks"; echo "contrib_required=$contrib_required"
             echo "tests=$tests"; echo "wazuh=$wazuh"; echo "wazuh_versions=$wazuh_versions"
-            echo "vm_image=$vm_image"
+            echo "vm_image=$vm_image"; echo "remote_targets=$remote_targets"
             echo "wide=$wide"; echo "web_app=$web_app"; echo "contract=$contract"; echo "changed_go=$changed_go"
             echo "stores=$stores"; echo "e2e_shards=$e2e_shards"; echo "browsers=$browsers"; echo "contrib_parts=$contrib_parts"
           } | tee -a "$GITHUB_OUTPUT"
@@ -516,7 +526,7 @@ jobs:
   go-test:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    name: go test (${{ matrix.db }} ${{ matrix.shard }} of ${{ matrix.shards }})
+    name: go test (${{ matrix.db }}${{ matrix.one_conn && ' with one connection' || '' }} ${{ matrix.shard }} of ${{ matrix.shards }})
     runs-on: ubuntu-latest
     # The race build of a full run takes about nine minutes when the
     # day's test cache isn't there yet (a new go.sum, or evicted), and a
@@ -558,10 +568,10 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/go-build
-          key: go-test-${{ needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}
+          key: go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}
           restore-keys: |
-            go-test-${{ needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}-
-            go-test-${{ needs.changes.outputs.mode }}-
+            go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-${{ hashFiles('neodesk-server/go.sum') }}-
+            go-test-${{ matrix.one_conn && 'plain' || needs.changes.outputs.mode }}-
 
       # The tests open many connections side by side, and need no
       # durability. The server is reached as bdgo-testpg, the name of the
@@ -596,7 +606,8 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
           SELECT: ${{ matrix.select }}
-          RACE: ${{ needs.changes.outputs.race }}
+          RACE: ${{ !matrix.one_conn && needs.changes.outputs.race || '' }}
+          NEODESK_TEST_POSTGRES_ONE_CONN: ${{ matrix.one_conn }}
           # Go ends a hung test by then and prints its stack, before the
           # job's own limit ends the job without a word
           TIME_LIMIT: ${{ needs.changes.outputs.full == 'true' && '34m' || '24m' }}
@@ -611,7 +622,7 @@ jobs:
           exec "$RUNNER_TEMP/repotool" test-shards run "${args[@]}" --time-limit "$TIME_LIMIT" -- $RACE -count=1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: always() && !matrix.one_conn
         with:
           name: test-times-${{ matrix.set }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/test-times.json
@@ -1116,6 +1127,75 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # RDP and VNC targets in the viewer (web-ui/e2e/remote-targets.spec.ts)
+  # with a real guacd, xrdp and TigerVNC: at night, and when a change
+  # touches the way to them
+  e2e-targets:
+    needs: [changes, build]
+    if: needs.changes.outputs.remote_targets == 'true'
+    name: e2e with RDP and VNC targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REMOTE_TARGET_PASSWORD: Pä$$-3.x,
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The shared UI kit (web-ui/kit, neo-stk/ui) the console is built with
+          submodules: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: test-server
+          path: ${{ runner.temp }}/bin
+
+      - name: Start a test instance
+        env:
+          SESSION_MAX_PER_USER: ''
+        run: bash .github/test-stack/up.sh start targets "$RUNNER_TEMP/bin"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web-ui
+        run: npx -y npm@11.6.2 ci --no-audit --no-fund
+
+      - name: Install the browsers
+        uses: ./.github/actions/browsers
+        timeout-minutes: 10
+
+      - name: Start guacd and the desktops
+        run: bash .github/test-stack/targets.sh targets
+
+      - name: Wait for the test instance
+        run: bash .github/test-stack/up.sh wait targets
+
+      - name: Work in the targets
+        working-directory: web-ui
+        run: |
+          export ND_URL=http://ndgo-targets:5000
+          export E2E_PASSWORD_FILE="$RUNNER_TEMP/ndgo-targets/secrets/e2e_password"
+          npx playwright test --project=chromium e2e/remote-targets.spec.ts
+
+      - name: Logs of the instance, guacd and the desktops
+        if: failure()
+        run: |
+          bash .github/test-stack/up.sh logs targets
+          docker logs --tail 60 ndgo-guacd
+          docker exec ndgo-desktop tail -n 40 /var/log/xrdp.log /var/log/xrdp-sesman.log || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: e2e-targets-results
+          path: web-ui/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
   # What contrib/ ships: contrib/<name>/check.sh of each folder the change
   # touches (all of them on main and at night)
   contrib:
@@ -1367,7 +1447,7 @@ jobs:
   # Green when every part that ran passed; parts the change did not touch
   # are skipped and count as passed
   passed:
-    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-cache, shared-state, web-lint, web-unit, build, contract, e2e, e2e-fresh, cdap, contrib, wazuh, wazuh-cluster, source-archive, vm-image]
+    needs: [changes, checks, kubernetes, go-checks, go-test, go-test-cache, shared-state, web-lint, web-unit, build, contract, e2e, e2e-fresh, e2e-targets, cdap, contrib, wazuh, wazuh-cluster, source-archive, vm-image]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

@@ -92,6 +92,8 @@
 	const today = localDate(new Date().toISOString());
 	const provider = untrack(() => (user ? providerOf(user) : 'local'));
 	const isLocal = provider === 'local';
+	/** The address is the console's to change, also for an account OpenID Connect signs in */
+	const ownAddress = isLocal || provider === 'oidc' || provider === 'scim';
 	const choices = $derived(
 		roleChoices(session.user?.role, user).map((c) => ({
 			value: c.role,
@@ -172,12 +174,14 @@
 			};
 			if (user) {
 				// The role only when it changed: an editor may keep a role they could not give.
-				// A directory or single sign-on gives the address, so it is not sent
+				// A directory or SAML gives the address, so it is not sent. The one of an
+				// account OpenID Connect signs in goes out only when it changed: sending it
+				// confirms it
 				const { email, ...rest } = common;
 				refusedEmail = null;
 				try {
 					await updateUser(user.id, {
-						...(isLocal ? common : rest),
+						...(isLocal || (ownAddress && email !== (user.email ?? '')) ? common : rest),
 						...(self ? {} : expiryBody(v.expires, user.expires_at)),
 						...(!self && v.exempt !== !!user.inactive_exempt ? { inactive_exempt: v.exempt } : {}),
 						...(provider !== 'ldap' && v.role !== user.role ? { role: v.role } : {}),
@@ -192,7 +196,7 @@
 				}
 				toast.success(t('users.user_updated_named', { username: user.username }));
 				// A new address waits for its confirmation when mail goes out
-				if (isLocal && mailReady && email && email !== user.email)
+				if (ownAddress && mailReady && email && email !== user.email)
 					toast.info(t('users.email_change_sent_named', { email }));
 			} else if (v.mode === 'invite') {
 				const username = v.username.trim();
@@ -291,7 +295,7 @@
 	const emailHint = $derived(
 		!editing
 			? t('users.email_hint')
-			: !isLocal
+			: !ownAddress || (self && !isLocal)
 				? t('users.email_from_provider_hint', { provider: providerLabel(provider) })
 				: self
 					? t('users.security_own')
@@ -429,7 +433,7 @@
 						width="host"
 						autocomplete="off"
 						spellcheck="false"
-						readonly={editing && (!isLocal || self)}
+						readonly={editing && (!ownAddress || self)}
 						bind:value={form.values.email}
 					/>
 				{/snippet}

@@ -355,6 +355,8 @@ func TestImportRefusals(t *testing.T) {
 		}, want: "generic_agent_release_checksum_mismatch:agent-windows.zip"},
 		{name: "custom.txt in the zip", zip: nil, want: "generic_agent_release_external_config"},
 		{name: "custom.txt in the tar", tar: "agent/Custom.TXT\n", want: "generic_agent_release_external_config"},
+		{name: "custom.txt at the top of the zip", zip: zipOf(t, "x.exe", "custom.txt"), want: "generic_agent_release_external_config"},
+		{name: "the marker at the top of the tar", tar: "x\n.custom-txt-here\n", want: "generic_agent_release_external_config"},
 		{name: "manifest not generic", change: func(t *testing.T, f *releaseFixture) {
 			f.manifest["generic"] = false
 			f.sign(t)
@@ -365,6 +367,9 @@ func TestImportRefusals(t *testing.T) {
 			body := zipOf(t, "agent/x.exe")
 			if c.name == "custom.txt in the zip" {
 				body = zipOf(t, "agent/x.exe", `agent\custom.txt`)
+			}
+			if c.zip != nil {
+				body = c.zip
 			}
 			f := newRelease(t, body)
 			if c.change != nil {

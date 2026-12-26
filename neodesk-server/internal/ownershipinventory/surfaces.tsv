@@ -1808,6 +1808,7 @@ job	onboard sweep	console/routes/onboard/routes	tenant-job
 job	online status sync	console/server	tenant-job
 job	password sign-in notice	console/routes/settings/routes	platform-job
 job	recordings sweep	console/routes/recordings/routes	tenant-job
+job	registration tokens	console/server	platform-job
 job	report schedules	console/routes/reports/routes	tenant-job
 job	restart notices	console/server	tenant-job
 job	scheduled backups	console/routes/settingsbackup/routes	platform-job

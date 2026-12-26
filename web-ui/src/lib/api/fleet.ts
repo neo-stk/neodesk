@@ -77,9 +77,20 @@ export const Resource = v.looseObject({
 	active: v.optional(v.nullable(v.union([v.boolean(), v.number(), v.string()])), null),
 	/** Devices that get the resource, and how many of them applied their current list */
 	devices: OptNum,
-	applied: OptNum
+	applied: OptNum,
+	/** The account may change and delete it */
+	can_edit: v.optional(v.boolean(), true)
 });
 export type Resource = v.InferOutput<typeof Resource>;
+
+const ResourceList = v.pipe(
+	v.unknown(),
+	v.transform((data) => ({
+		resources: data,
+		limited: !!data && typeof data === 'object' && (data as { limited?: unknown }).limited === true
+	})),
+	v.object({ resources: listOf('resources', Resource), limited: v.boolean() })
+);
 
 export interface ResourceInput {
 	name: string;
@@ -89,8 +100,15 @@ export interface ResourceInput {
 	scope_value: string;
 }
 
-export function listResources(orgId: string, signal?: AbortSignal): Promise<Resource[]> {
-	return api(listOf('resources', Resource), `/api/panel/fleet/resources/${enc(orgId)}`, { signal });
+/**
+ * An organization's resources, and whether the account has a device scope
+ * (limited): it then gives resources only to devices it names
+ */
+export function listResources(
+	orgId: string,
+	signal?: AbortSignal
+): Promise<{ resources: Resource[]; limited: boolean }> {
+	return api(ResourceList, `/api/panel/fleet/resources/${enc(orgId)}`, { signal });
 }
 
 export function saveResource(orgId: string, id: string | null, body: ResourceInput) {

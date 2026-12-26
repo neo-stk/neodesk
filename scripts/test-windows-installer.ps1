@@ -1352,6 +1352,19 @@ function Test-ReleaseSignatureOnWindows {
     Update-GoInstall *> $null
     if ($script:updaterRan) { Fail "the older binary's updater ran" }
     if (-not $script:ownDownload) { Fail "the update of an older binary did not download and check the release itself" }
+
+    # Nor does the updater run that gives the new program 10 seconds for its
+    # first start; any other one does
+    function Test-BinaryVerifiesReleases { param($Path) $true }
+    $exe = Join-Path $dir 'installed.exe'
+    function Get-ServerBinaryPath { $exe }
+    foreach ($case in @(@('it did not answer within 10 seconds', $false), @('it did not answer within %.0f minutes', $true))) {
+        Set-Content -Path $exe -Value $case[0]
+        $script:updaterRan = $false
+        $script:ownDownload = $false
+        Update-GoInstall *> $null
+        if ($script:updaterRan -ne $case[1] -or $script:ownDownload -eq $case[1]) { Fail "a binary with '$($case[0])': its updater ran: $($script:updaterRan), own download: $($script:ownDownload)" }
+    }
     Remove-Item -Recurse -Force $dir
 }
 

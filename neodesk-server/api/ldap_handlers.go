@@ -15,34 +15,18 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/renamed"
 )
 
-// ldapConfigKeys are the server_config keys used to store LDAP settings.
-var ldapConfigKeys = []string{
-	"ldap.enabled",
-	"ldap.host",
-	"ldap.port",
-	"ldap.use_tls",
-	"ldap.start_tls",
-	"ldap.skip_tls_verify",
-	"ldap.bind_dn",
-	"ldap.bind_password",
-	"ldap.base_dn",
-	"ldap.user_filter",
-	"ldap.user_attr_id",
-	"ldap.user_attr_email",
-	"ldap.user_attr_name",
-	"ldap.group_base_dn",
-	"ldap.group_filter",
-	"ldap.group_attr_name",
-	"ldap.default_role",
-	"ldap.group_role_map",
-	"ldap.direct_bind",
-	"ldap.direct_bind_dn",
-	"ldap.conn_timeout_sec",
-	"ldap.allow_signup",
+// loadLDAPConfig reads the LDAP settings from the server_config table.
+func (s *Server) loadLDAPConfig() (*auth.LDAPConfig, error) {
+	stored, err := s.readSettings("ldap.")
+	if err != nil {
+		return nil, err
+	}
+	return ldapConfigOf(stored), nil
 }
 
-// loadLDAPConfigFromDB reads LDAP configuration from the server_config table.
-func (s *Server) loadLDAPConfigFromDB() *auth.LDAPConfig {
+// ldapConfigOf are the LDAP settings as they are stored, with the defaults
+// for what is empty or was never saved.
+func ldapConfigOf(stored storedSettings) *auth.LDAPConfig {
 	cfg := &auth.LDAPConfig{
 		Port:           389,
 		UserFilter:     "(sAMAccountName={{username}})",
@@ -53,182 +37,85 @@ func (s *Server) loadLDAPConfigFromDB() *auth.LDAPConfig {
 		GroupAttrName:  "cn",
 		DefaultRole:    "viewer",
 		ConnTimeoutSec: 10,
-		AllowSignup:    true,
+		// A directory that was never saved with the switch creates accounts
+		AllowSignup: true,
 	}
-
-	getString := func(key string) string {
-		v, err := s.db.GetConfig(key)
-		if err != nil || v == "" {
-			return ""
-		}
-		return v
+	stored.flag("ldap.enabled", &cfg.Enabled)
+	stored.text("ldap.host", &cfg.Host)
+	stored.number("ldap.port", &cfg.Port)
+	stored.flag("ldap.use_tls", &cfg.UseTLS)
+	stored.flag("ldap.start_tls", &cfg.StartTLS)
+	stored.flag("ldap.skip_tls_verify", &cfg.SkipTLSVerify)
+	stored.text("ldap.bind_dn", &cfg.BindDN)
+	stored.text("ldap.bind_password", &cfg.BindPassword)
+	stored.text("ldap.base_dn", &cfg.BaseDN)
+	stored.text("ldap.user_filter", &cfg.UserFilter)
+	stored.text("ldap.user_attr_id", &cfg.UserAttrID)
+	stored.text("ldap.user_attr_email", &cfg.UserAttrEmail)
+	stored.text("ldap.user_attr_name", &cfg.UserAttrName)
+	stored.text("ldap.group_base_dn", &cfg.GroupBaseDN)
+	stored.text("ldap.group_filter", &cfg.GroupFilter)
+	stored.text("ldap.group_attr_name", &cfg.GroupAttrName)
+	stored.text("ldap.default_role", &cfg.DefaultRole)
+	stored.text("ldap.group_role_map", &cfg.GroupRoleMap)
+	stored.flag("ldap.direct_bind", &cfg.DirectBind)
+	stored.text("ldap.direct_bind_dn", &cfg.DirectBindDN)
+	stored.number("ldap.conn_timeout_sec", &cfg.ConnTimeoutSec)
+	if cfg.ConnTimeoutSec <= 0 {
+		cfg.ConnTimeoutSec = 10
 	}
-	getBool := func(key string) bool {
-		return getString(key) == "true"
-	}
-	getInt := func(key, fallback string) int {
-		v := getString(key)
-		if v == "" {
-			v = fallback
-		}
-		n, _ := strconv.Atoi(v)
-		return n
-	}
-
-	cfg.Enabled = getBool("ldap.enabled")
-	if v := getString("ldap.host"); v != "" {
-		cfg.Host = v
-	}
-	cfg.Port = getInt("ldap.port", "389")
-	cfg.UseTLS = getBool("ldap.use_tls")
-	cfg.StartTLS = getBool("ldap.start_tls")
-	cfg.SkipTLSVerify = getBool("ldap.skip_tls_verify")
-	if v := getString("ldap.bind_dn"); v != "" {
-		cfg.BindDN = v
-	}
-	if v := getString("ldap.bind_password"); v != "" {
-		cfg.BindPassword = v
-	}
-	if v := getString("ldap.base_dn"); v != "" {
-		cfg.BaseDN = v
-	}
-	if v := getString("ldap.user_filter"); v != "" {
-		cfg.UserFilter = v
-	}
-	if v := getString("ldap.user_attr_id"); v != "" {
-		cfg.UserAttrID = v
-	}
-	if v := getString("ldap.user_attr_email"); v != "" {
-		cfg.UserAttrEmail = v
-	}
-	if v := getString("ldap.user_attr_name"); v != "" {
-		cfg.UserAttrName = v
-	}
-	if v := getString("ldap.group_base_dn"); v != "" {
-		cfg.GroupBaseDN = v
-	}
-	if v := getString("ldap.group_filter"); v != "" {
-		cfg.GroupFilter = v
-	}
-	if v := getString("ldap.group_attr_name"); v != "" {
-		cfg.GroupAttrName = v
-	}
-	if v := getString("ldap.default_role"); v != "" {
-		cfg.DefaultRole = v
-	}
-	if v := getString("ldap.group_role_map"); v != "" {
-		cfg.GroupRoleMap = v
-	}
-	cfg.DirectBind = getBool("ldap.direct_bind")
-	if v := getString("ldap.direct_bind_dn"); v != "" {
-		cfg.DirectBindDN = v
-	}
-	if n := getInt("ldap.conn_timeout_sec", "10"); n > 0 {
-		cfg.ConnTimeoutSec = n
-	}
-	// A directory that was never saved with the switch creates accounts
-	if v := getString("ldap.allow_signup"); v != "" {
-		cfg.AllowSignup = v == "true"
-	}
-
+	stored.flag("ldap.allow_signup", &cfg.AllowSignup)
+	trimLDAPAccount(cfg)
 	return cfg
 }
 
-// saveLDAPConfigToDB writes LDAP configuration to the server_config table.
-func (s *Server) saveLDAPConfigToDB(cfg *auth.LDAPConfig) error {
-	setString := func(key, val string) error {
-		return s.db.SetConfig(key, val)
-	}
-	setBool := func(key string, val bool) error {
-		v := "false"
-		if val {
-			v = "true"
-		}
-		return s.db.SetConfig(key, v)
-	}
-	setInt := func(key string, val int) error {
-		return s.db.SetConfig(key, strconv.Itoa(val))
-	}
+// trimLDAPAccount takes the spaces around the host and the bind DN off, so
+// that the settings mean the same server and account wherever they are read.
+func trimLDAPAccount(cfg *auth.LDAPConfig) {
+	cfg.Host, cfg.BindDN = strings.TrimSpace(cfg.Host), strings.TrimSpace(cfg.BindDN)
+}
 
-	if err := setBool("ldap.enabled", cfg.Enabled); err != nil {
-		return err
+// ldapSettings are the entries of the server_config table that hold cfg.
+func ldapSettings(cfg *auth.LDAPConfig) storedSettings {
+	return storedSettings{
+		"ldap.enabled":          strconv.FormatBool(cfg.Enabled),
+		"ldap.host":             cfg.Host,
+		"ldap.port":             strconv.Itoa(cfg.Port),
+		"ldap.use_tls":          strconv.FormatBool(cfg.UseTLS),
+		"ldap.start_tls":        strconv.FormatBool(cfg.StartTLS),
+		"ldap.skip_tls_verify":  strconv.FormatBool(cfg.SkipTLSVerify),
+		"ldap.bind_dn":          cfg.BindDN,
+		"ldap.bind_password":    cfg.BindPassword,
+		"ldap.base_dn":          cfg.BaseDN,
+		"ldap.user_filter":      cfg.UserFilter,
+		"ldap.user_attr_id":     cfg.UserAttrID,
+		"ldap.user_attr_email":  cfg.UserAttrEmail,
+		"ldap.user_attr_name":   cfg.UserAttrName,
+		"ldap.group_base_dn":    cfg.GroupBaseDN,
+		"ldap.group_filter":     cfg.GroupFilter,
+		"ldap.group_attr_name":  cfg.GroupAttrName,
+		"ldap.default_role":     cfg.DefaultRole,
+		"ldap.group_role_map":   cfg.GroupRoleMap,
+		"ldap.direct_bind":      strconv.FormatBool(cfg.DirectBind),
+		"ldap.direct_bind_dn":   cfg.DirectBindDN,
+		"ldap.conn_timeout_sec": strconv.Itoa(cfg.ConnTimeoutSec),
+		"ldap.allow_signup":     strconv.FormatBool(cfg.AllowSignup),
 	}
-	if err := setString("ldap.host", cfg.Host); err != nil {
-		return err
-	}
-	if err := setInt("ldap.port", cfg.Port); err != nil {
-		return err
-	}
-	if err := setBool("ldap.use_tls", cfg.UseTLS); err != nil {
-		return err
-	}
-	if err := setBool("ldap.start_tls", cfg.StartTLS); err != nil {
-		return err
-	}
-	if err := setBool("ldap.skip_tls_verify", cfg.SkipTLSVerify); err != nil {
-		return err
-	}
-	if err := setString("ldap.bind_dn", cfg.BindDN); err != nil {
-		return err
-	}
-	if err := setString("ldap.bind_password", cfg.BindPassword); err != nil {
-		return err
-	}
-	if err := setString("ldap.base_dn", cfg.BaseDN); err != nil {
-		return err
-	}
-	if err := setString("ldap.user_filter", cfg.UserFilter); err != nil {
-		return err
-	}
-	if err := setString("ldap.user_attr_id", cfg.UserAttrID); err != nil {
-		return err
-	}
-	if err := setString("ldap.user_attr_email", cfg.UserAttrEmail); err != nil {
-		return err
-	}
-	if err := setString("ldap.user_attr_name", cfg.UserAttrName); err != nil {
-		return err
-	}
-	if err := setString("ldap.group_base_dn", cfg.GroupBaseDN); err != nil {
-		return err
-	}
-	if err := setString("ldap.group_filter", cfg.GroupFilter); err != nil {
-		return err
-	}
-	if err := setString("ldap.group_attr_name", cfg.GroupAttrName); err != nil {
-		return err
-	}
-	if err := setString("ldap.default_role", cfg.DefaultRole); err != nil {
-		return err
-	}
-	if err := setString("ldap.group_role_map", cfg.GroupRoleMap); err != nil {
-		return err
-	}
-	if err := setBool("ldap.direct_bind", cfg.DirectBind); err != nil {
-		return err
-	}
-	if err := setString("ldap.direct_bind_dn", cfg.DirectBindDN); err != nil {
-		return err
-	}
-	if err := setInt("ldap.conn_timeout_sec", cfg.ConnTimeoutSec); err != nil {
-		return err
-	}
-	if err := setBool("ldap.allow_signup", cfg.AllowSignup); err != nil {
-		return err
-	}
-
-	return nil
 }
 
 // handleGetLDAPConfig returns the current LDAP configuration (password masked).
 // GET /api/auth/ldap/config
 func (s *Server) handleGetLDAPConfig(w http.ResponseWriter, r *http.Request) {
-	cfg := s.loadLDAPConfigFromDB()
+	cfg, err := s.loadLDAPConfig()
+	if err != nil {
+		writeSettingsUnread(w, err)
+		return
+	}
 
 	// Mask bind password in response
 	maskedCfg := *cfg
 	if maskedCfg.BindPassword != "" {
-		maskedCfg.BindPassword = "••••••••"
+		maskedCfg.BindPassword = auth.HiddenSecret
 	}
 
 	writeJSON(w, http.StatusOK, maskedCfg)
@@ -239,10 +126,18 @@ func (s *Server) handleGetLDAPConfig(w http.ResponseWriter, r *http.Request) {
 //
 // A save changes the fields the body names and keeps the others as they
 // are stored. The masked bind password, a missing one or null keep the
-// stored password; an empty one clears it.
+// stored password, but only for the server and the account it was entered
+// for: settings that would send it elsewhere are refused
+// (auth.CheckKeptBindPassword), settings for another server or account that
+// send none clear it. An empty password clears it too.
 func (s *Server) handleSaveLDAPConfig(w http.ResponseWriter, r *http.Request) {
-	current := s.loadLDAPConfigFromDB()
+	current, err := s.loadLDAPConfig()
+	if err != nil {
+		writeSettingsUnread(w, err)
+		return
+	}
 	cfg := *current
+	cfg.BindPassword = auth.HiddenSecret
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
@@ -256,8 +151,18 @@ func (s *Server) handleSaveLDAPConfig(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
 		return
 	}
-	if cfg.BindPassword == "••••••••" {
+	trimLDAPAccount(&cfg)
+	if cfg.BindPassword == auth.HiddenSecret {
+		if err := auth.CheckKeptBindPassword(current, &cfg); err != nil {
+			writeSettingError(w, http.StatusBadRequest, err)
+			return
+		}
 		cfg.BindPassword = current.BindPassword
+		if !auth.SameLDAPAccount(current, &cfg) {
+			// A password is stored only beside the server and the account it
+			// was entered for, also while nothing sends it
+			cfg.BindPassword = ""
+		}
 	}
 
 	// A directory that is on must have settings a sign-in can use: a
@@ -282,7 +187,8 @@ func (s *Server) handleSaveLDAPConfig(w http.ResponseWriter, r *http.Request) {
 		cfg.ConnTimeoutSec = 10
 	}
 
-	if err := s.saveLDAPConfigToDB(&cfg); err != nil {
+	stored := ldapSettings(&cfg)
+	if err := s.db.SetConfigValues(stored); err != nil {
 		log.Printf("[LDAP] Failed to save config: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to save configuration"})
 		return
@@ -292,7 +198,7 @@ func (s *Server) handleSaveLDAPConfig(w http.ResponseWriter, r *http.Request) {
 	// defaults for empty fields: an empty Group filter is the default
 	// filter now and after a restart alike
 	if s.ldapProvider != nil {
-		s.ldapProvider.UpdateConfig(s.loadLDAPConfigFromDB())
+		s.ldapProvider.UpdateConfig(ldapConfigOf(stored))
 	}
 
 	log.Printf("[LDAP] Configuration saved (enabled=%v, host=%s, port=%d)", cfg.Enabled, cfg.Host, cfg.Port)
@@ -394,15 +300,23 @@ func (s *Server) handleTestLDAPConnection(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	trimLDAPAccount(&cfg)
+
 	// A masked or empty password stands for the stored one, but only for the
-	// stored host and bind DN: a test against another host or account must
-	// bring its own password, or the stored one would go to that host.
-	if cfg.BindPassword == "••••••••" || cfg.BindPassword == "" {
+	// stored server and account: a test against another one must bring its
+	// own password, or the stored one would go there.
+	if kept := cfg.BindPassword; kept == auth.HiddenSecret || kept == "" {
 		cfg.BindPassword = ""
-		stored := s.loadLDAPConfigFromDB()
-		if strings.EqualFold(strings.TrimSpace(cfg.Host), strings.TrimSpace(stored.Host)) &&
-			strings.TrimSpace(cfg.BindDN) == strings.TrimSpace(stored.BindDN) {
+		stored, err := s.loadLDAPConfig()
+		if err != nil {
+			writeSettingsUnread(w, err)
+			return
+		}
+		if auth.SameLDAPAccount(stored, &cfg) {
 			cfg.BindPassword = stored.BindPassword
+		} else if err := auth.CheckKeptBindPassword(stored, &cfg); err != nil && kept == auth.HiddenSecret {
+			writeJSON(w, http.StatusOK, map[string]any{"success": false, "error": err.Error(), "field": err.Field})
+			return
 		}
 	}
 
