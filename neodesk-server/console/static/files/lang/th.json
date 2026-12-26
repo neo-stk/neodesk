@@ -11751,6 +11751,7 @@
     "access_saved": "บันทึกสิทธิ์เข้าถึงแผงควบคุมแล้ว",
     "access_scope_link_joining": "การตั้งค่า › ค่าเริ่มต้นอุปกรณ์ › กฎการเข้าร่วม",
     "access_section_activity": "การใช้งานแอป",
+    "access_section_team_chat": "แชททีม",
     "access_section_agents": "NeoDesk Companion",
     "access_section_automation": "ระบบอัตโนมัติ",
     "access_section_cdap": "CDAP",

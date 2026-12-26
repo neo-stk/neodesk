@@ -3,6 +3,8 @@
  * editor values and back to what the server stores, and the sheet itself
  * for someone who may edit and for someone who may only look.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import * as v from 'valibot';
@@ -83,6 +85,20 @@ describe('the catalog as the editor shows it', () => {
 		expect(sectionLabelKeys('agents')[0]).toBe('nav.companion');
 		expect(sectionLabelKeys('something-new')).toEqual(['users.access_section_something-new']);
 	});
+});
+
+test('every section of the server has a name in the language files', () => {
+	const server = path.resolve(__dirname, '../../../../neodesk-server/console');
+	const source = fs.readFileSync(path.join(server, 'access/catalog.go'), 'utf8');
+	const list = source.slice(source.indexOf('var Catalog = '), source.indexOf('var SectionGroups'));
+	const keys = [...list.matchAll(/^\t\{"([a-z-]+)"/gm)].map((m) => m[1]!);
+	expect(keys).toContain('team-chat');
+	const texts = JSON.parse(fs.readFileSync(path.join(server, 'static/files/lang/en.json'), 'utf8'));
+	const has = (key: string) => {
+		const [section = '', ...rest] = key.split('.');
+		return typeof texts[section]?.[rest.join('.')] === 'string';
+	};
+	expect(keys.filter((key) => !sectionLabelKeys(key).some(has))).toEqual([]);
 });
 
 describe('a policy as editor values and back', () => {
