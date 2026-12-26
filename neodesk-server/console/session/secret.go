@@ -70,7 +70,7 @@ func LoadSecretNotice(getenv func(string) string, dataDir string) (secret, notic
 			logging.Logf("session", "WARN: %s", notice)
 			return good, notice, nil
 		}
-		notice = "The console session secret in " + path + " is empty or holds a control character. The console started with a new secret and wrote it to the file; everyone signs in again."
+		notice = "The console session secret in " + path + " is empty or holds a control character. The console started with a new secret; everyone signs in again."
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -79,6 +79,9 @@ func LoadSecretNotice(getenv func(string) string, dataDir string) (secret, notic
 	secret = hex.EncodeToString(raw)
 	if err := saveSecret(dataDir, path, secret); err != nil {
 		logging.Logf("session", "WARN: could not save the session secret, sessions end with this process: %v", err)
+		if notice != "" {
+			notice += " Writing it to the file failed, so this happens again at the next start: " + err.Error()
+		}
 	} else {
 		rememberGood(dataDir, secret)
 	}
