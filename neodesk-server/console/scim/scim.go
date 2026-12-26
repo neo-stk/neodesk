@@ -231,6 +231,20 @@ type UserChange struct {
 	DisplayName *string
 	Email       *string
 	Active      *bool
+
+	// The parts of a name given one by one (name.givenName,
+	// name.familyName)
+	given, family *string
+}
+
+// joinName makes the name from its parts when both are given and nothing
+// else names the account.
+func (c *UserChange) joinName() {
+	if c.given == nil || c.family == nil || c.DisplayName != nil && *c.DisplayName != "" {
+		return
+	}
+	name := strings.TrimSpace(*c.given + " " + *c.family)
+	c.DisplayName = &name
 }
 
 // GroupChange is what a request sets on a group. Members nil leaves them;
@@ -338,13 +352,18 @@ func setUserAttr(c *UserChange, key, sub string, v any) error {
 			c.DisplayName = &s
 		}
 	case "name":
-		if strings.EqualFold(sub, "formatted") || sub == "" {
-			if sub != "" {
-				s, _ := textOf(v)
-				c.DisplayName = &s
-			} else if s, ok := nameOf(v); ok && s != "" && c.DisplayName == nil {
+		s, _ := textOf(v)
+		switch strings.ToLower(sub) {
+		case "":
+			if s, ok := nameOf(v); ok && s != "" && c.DisplayName == nil {
 				c.DisplayName = &s
 			}
+		case "formatted":
+			c.DisplayName = &s
+		case "givenname":
+			c.given = &s
+		case "familyname":
+			c.family = &s
 		}
 	case "emails":
 		if sub != "" {
@@ -418,7 +437,16 @@ func UserPatch(p *Patch) (UserChange, error) {
 				return c, bad("noTarget", "remove needs a path")
 			}
 			for key, v := range m {
-				if err := setUserAttr(&c, key, "", v); err != nil {
+				// A key can be a path too: "name.givenName" (Entra ID)
+				sub := ""
+				if parts := attrPath.FindStringSubmatch(key); parts != nil {
+					key, sub = parts[2], parts[4]
+				}
+				if strings.EqualFold(sub, "formatted") {
+					// As in the name object, so a display name beside it counts first
+					sub, v = "", map[string]any{"formatted": v}
+				}
+				if err := setUserAttr(&c, key, sub, v); err != nil {
 					return c, err
 				}
 			}
@@ -435,8 +463,15 @@ func UserPatch(p *Patch) (UserChange, error) {
 			switch strings.ToLower(key) {
 			case "emails":
 				c.Email = &empty
-			case "displayname", "name":
+			case "displayname":
 				c.DisplayName = &empty
+			case "name":
+				switch strings.ToLower(sub) {
+				case "", "formatted":
+					c.DisplayName = &empty
+				default:
+					_ = setUserAttr(&c, key, sub, "")
+				}
 			case "externalid":
 				c.ExternalID = &empty
 			}
@@ -446,6 +481,7 @@ func UserPatch(p *Patch) (UserChange, error) {
 			return c, err
 		}
 	}
+	c.joinName()
 	return c, nil
 }
 

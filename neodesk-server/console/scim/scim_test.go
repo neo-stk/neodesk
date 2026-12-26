@@ -98,6 +98,38 @@ func TestUserPatches(t *testing.T) {
 	}
 }
 
+// userPatch is the change a PATCH with these operations makes.
+func userPatch(t *testing.T, operations string) UserChange {
+	t.Helper()
+	p, err := ParsePatch([]byte(`{"Operations":[` + operations + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := UserPatch(p)
+	if err != nil {
+		t.Fatalf("%s: %v", operations, err)
+	}
+	return c
+}
+
+// A first and a last name given one by one make the name, unless a
+// display name comes with them; one part alone never replaces the whole.
+func TestPatchedNameParts(t *testing.T) {
+	const both = `{"op":"replace","path":"name.givenName","value":"Ada"},{"op":"replace","path":"name.familyName","value":"Lovelace"}`
+	for ops, want := range map[string]string{
+		both: "Ada Lovelace",
+		`{"op":"replace","value":{"name.familyName":"Lovelace","name.givenName":"Ada"}}`:              "Ada Lovelace",
+		both + `,{"op":"replace","path":"displayName","value":"Countess"}`:                            "Countess",
+		`{"op":"replace","value":{"name.formatted":"Ada L.","displayName":"Countess"}}`:               "Countess",
+		`{"op":"remove","path":"name.familyName"}`:                                                    "<nil>",
+		`{"op":"remove","path":"name.familyName"},{"op":"add","path":"name.givenName","value":"Ada"}`: "Ada",
+	} {
+		if c := userPatch(t, ops); str(c.DisplayName) != want {
+			t.Errorf("%s: %s, want %s", ops, str(c.DisplayName), want)
+		}
+	}
+}
+
 // Group changes: Entra ID adds and removes members with a value list,
 // Okta removes by a member filter and renames without a path.
 func TestGroupChanges(t *testing.T) {
