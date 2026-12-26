@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 const sqliteSharedAddressBookColumns = `guid, name, note, owner_id, data, rev, self_join, created_at, updated_at`
@@ -59,10 +60,12 @@ func (s *SQLiteDB) GetSharedAddressBook(guid string) (*SharedAddressBook, error)
 }
 
 // sqliteSharedAddressBookNameTaken reports whether a book other than guid
-// has name, in any letter case.
+// has name, in any letter case. A name guid has already stays its own, also
+// beside a book that differs from it in letter case only.
 func sqliteSharedAddressBookNameTaken(tx *sql.Tx, name, guid string) (bool, error) {
 	var n int
-	err := tx.QueryRow(`SELECT COUNT(*) FROM shared_address_books WHERE LOWER(name) = LOWER(?) AND guid <> ?`, name, guid).Scan(&n)
+	err := tx.QueryRow(`SELECT COUNT(*) FROM shared_address_books WHERE `+sqliteuri.FoldCase+`(name) = `+sqliteuri.FoldCase+`(?) AND guid <> ?
+		AND NOT EXISTS (SELECT 1 FROM shared_address_books WHERE guid = ? AND name = ?)`, name, guid, guid, name).Scan(&n)
 	return n > 0, err
 }
 
@@ -147,11 +150,11 @@ func (s *SQLiteDB) SetSharedAddressBookSelfJoin(guid string, on bool) error {
 }
 
 // GetSharedAddressBookByName returns the book with the name in any letter
-// case, or nil when there is none.
+// case, the one in the same case first, or nil when there is none.
 func (s *SQLiteDB) GetSharedAddressBookByName(name string) (*SharedAddressBook, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	b, err := scanSQLiteSharedAddressBook(s.db.QueryRow(`SELECT `+sqliteSharedAddressBookColumns+` FROM shared_address_books WHERE LOWER(name) = LOWER(?)`, name))
+	b, err := scanSQLiteSharedAddressBook(s.db.QueryRow(`SELECT `+sqliteSharedAddressBookColumns+` FROM shared_address_books WHERE `+sqliteuri.FoldCase+`(name) = `+sqliteuri.FoldCase+`(?) ORDER BY name = ? DESC, guid LIMIT 1`, name, name))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
