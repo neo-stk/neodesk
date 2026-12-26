@@ -64,6 +64,11 @@ describe('the view in the URL', () => {
 		expect(isFiltered(withoutFilters(sorted))).toBe(false);
 	});
 
+	test('a role of the own ones stays, also with digits and a long name', () => {
+		const role = `custom_tier_2_${'x'.repeat(33)}`;
+		expect(viewFromParams(new URLSearchParams({ role })).role).toBe(role);
+	});
+
 	test('values the page does not know are left out, so an edited link still opens', () => {
 		const view = viewFromParams(
 			new URLSearchParams('state=sleepy&2fa=maybe&method=kerberos&inactive=7&sort=password&role=<b>&dir=up')
