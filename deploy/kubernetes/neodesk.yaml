@@ -9,7 +9,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.13"
+    app.kubernetes.io/version: "4.3.5-dev.14"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:
@@ -28,7 +28,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.13"
+    app.kubernetes.io/version: "4.3.5-dev.14"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
   annotations:
@@ -49,7 +49,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.13"
+    app.kubernetes.io/version: "4.3.5-dev.14"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:
@@ -78,7 +78,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.13"
+    app.kubernetes.io/version: "4.3.5-dev.14"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:
@@ -99,7 +99,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.13"
+    app.kubernetes.io/version: "4.3.5-dev.14"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
     app.kubernetes.io/component: server
@@ -226,7 +226,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.13"
+    app.kubernetes.io/version: "4.3.5-dev.14"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
 spec:
