@@ -258,9 +258,11 @@ func (g *gate) run(opts gateOptions) *gateReport {
 	}()
 	if postgres.name != "" {
 		if docker := g.executable("docker"); docker != "" {
-			cmd := exec.Command(docker, "rm", "--force", postgres.name)
-			cmd.Dir = g.root
-			_ = cmd.Run()
+			for _, args := range [][]string{{"rm", "--force", postgres.name}, {"network", "rm", postgres.name}} {
+				cmd := exec.Command(docker, args...)
+				cmd.Dir = g.root
+				_ = cmd.Run()
+			}
 		}
 	}
 	finished := isoNow()
@@ -1066,6 +1068,9 @@ func (g *gate) runComposeConfigChecks(tools gateTools) dockerBuilds {
 	return dockerBuilds{singleBuilt: single.Status == "PASS"}
 }
 
+// postgresInstance is the gate's PostgreSQL container, in a Docker network
+// with the same name. dsn reaches it from this machine, containerDSN from a
+// container in that network.
 type postgresInstance struct{ name, dsn, containerDSN string }
 
 var (
@@ -1075,9 +1080,15 @@ var (
 
 func (g *gate) startPostgres(tools gateTools) postgresInstance {
 	p := postgresInstance{name: fmt.Sprintf("neodesk-local-gate-postgres-%d-%d", os.Getpid(), time.Now().UnixMilli())}
+	network := g.runCheck("postgres-network", "Create a Docker network for PostgreSQL", tools["docker"],
+		[]string{"network", "create", "--label", "com.neodesk.local-gate=true", p.name}, runOptions{cwd: g.root})
+	if network.Status != "PASS" {
+		return p
+	}
 	start := g.runCheck("postgres-start", "Start isolated PostgreSQL container", tools["docker"], []string{
 		"run", "--detach",
 		"--name", p.name,
+		"--network", p.name,
 		"--label", "com.neodesk.local-gate=true",
 		"--publish", "127.0.0.1::5432",
 		"--env", "POSTGRES_USER=neodesk",
@@ -1111,7 +1122,7 @@ func (g *gate) startPostgres(tools gateTools) postgresInstance {
 		return p
 	}
 	p.dsn = "postgres://neodesk:" + postgresPassword + "@127.0.0.1:" + m[1] + "/neodesk?sslmode=disable"
-	p.containerDSN = "postgres://neodesk:" + postgresPassword + "@host.docker.internal:" + m[1] + "/neodesk?sslmode=disable"
+	p.containerDSN = "postgres://neodesk:" + postgresPassword + "@" + p.name + ":5432/neodesk?sslmode=disable"
 	g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "PASS", "PostgreSQL is ready on an ephemeral local port "+m[1], internalExtra{})
 	return p
 }
@@ -1125,7 +1136,7 @@ func (g *gate) runDockerRuntimeChecks(tools gateTools, p postgresInstance, build
 	g.runRepotool("docker-smoke-sqlite", "Smoke-test local Docker image with SQLite", []string{"docker-smoke", "--database-type", "sqlite"})
 	if p.containerDSN != "" {
 		g.runRepotool("docker-smoke-postgres", "Smoke-test local Docker image with PostgreSQL",
-			[]string{"docker-smoke", "--database-type", "postgres", "--database-url", p.containerDSN})
+			[]string{"docker-smoke", "--database-type", "postgres", "--database-url", p.containerDSN, "--network", p.name})
 	} else {
 		g.addInternal("docker-smoke-postgres", "Smoke-test local Docker image with PostgreSQL", "BLOCKED", "PostgreSQL container was not ready", internalExtra{})
 	}

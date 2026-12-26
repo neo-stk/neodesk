@@ -29,7 +29,7 @@ import (
 func dockerSmoke(root string, args []string, stdout, stderr io.Writer) int {
 	opts, err := parseSmokeArgs(args)
 	if err == nil && opts.help {
-		fmt.Fprintln(stdout, "Usage: go run ./cmd/repotool docker-smoke [--database-type sqlite|postgres] [--database-url URL] [--keep]")
+		fmt.Fprintln(stdout, "Usage: go run ./cmd/repotool docker-smoke [--database-type sqlite|postgres] [--database-url URL] [--network NAME] [--keep]")
 		return 0
 	}
 	if err == nil {
@@ -65,6 +65,7 @@ const (
 type smokeOptions struct {
 	databaseURL  string
 	databaseType string
+	network      string // the Docker network the container joins, "" for the default one
 	keep         bool
 	help         bool
 }
@@ -86,6 +87,8 @@ func parseSmokeArgs(args []string) (smokeOptions, error) {
 			if o.databaseType = next(&i); o.databaseType == "" {
 				o.databaseType = "sqlite"
 			}
+		case "--network":
+			o.network = next(&i)
 		case "--keep":
 			o.keep = true
 		case "--help", "-h":
@@ -239,6 +242,9 @@ func (s *smoke) run(o smokeOptions) (err error) {
 		"--volume", dataVolume + ":/opt/neodesk/data",
 		"--volume", consoleVolume + ":/app/data",
 		"--add-host", "host.docker.internal:host-gateway",
+	}
+	if o.network != "" {
+		runArgs = append(runArgs, "--network", o.network)
 	}
 	for _, v := range environment {
 		runArgs = append(runArgs, "--env", v)
