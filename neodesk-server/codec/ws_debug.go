@@ -85,7 +85,7 @@ func (c *WSConn) logFirstWriteFrame(data []byte) {
 // SessionSummary returns connection stats for EOF diagnostics.
 func (c *WSConn) SessionSummary() (since time.Duration, readFrames, writeFrames int, readAny, writeAny bool) {
 	readFrames, writeFrames = int(c.framesRead.Load()), int(c.framesWrite.Load())
-	readAny, writeAny = c.gotRead.Load(), c.gotWrite.Load()
+	readAny, writeAny = readFrames > 0, writeFrames > 0
 	if !c.connectedAt.IsZero() {
 		since = time.Since(c.connectedAt)
 	}
