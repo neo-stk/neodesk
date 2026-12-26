@@ -1051,6 +1051,16 @@
    "permission": "server.config"
   },
   {
+   "name": "backups check",
+   "summary": "Show which tables a backup file lacks, before a restore. Changes nothing.",
+   "route": "POST /api/settings/restore/check",
+   "permission": "server.config",
+   "examples": [
+    "neodesk backups check --file neodesk-backup.tar.gz"
+   ],
+   "upload": "backup"
+  },
+  {
    "name": "backups destination-test",
    "summary": "Check that the backup destination can be written.",
    "route": "POST /api/settings/backup/destination/test",
@@ -1070,11 +1080,21 @@
   },
   {
    "name": "backups restore",
-   "summary": "Restore a backup file. Replaces the current data.",
+   "summary": "Restore a backup file. Replaces the current data. Run backups check first: it shows which tables the file lacks.",
    "route": "POST /api/settings/restore",
    "permission": "server.config",
    "destructive": true,
+   "flags": [
+    {
+     "name": "allow-missing-accounts",
+     "in": "body",
+     "type": "bool",
+     "help": "restore the database also when the backup holds no accounts",
+     "field": "allow_missing_accounts"
+    }
+   ],
    "examples": [
+    "neodesk backups check --file neodesk-backup.tar.gz",
     "neodesk backups restore --file neodesk-backup.tar.gz --yes"
    ],
    "upload": "backup"

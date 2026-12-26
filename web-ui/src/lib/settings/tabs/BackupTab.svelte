@@ -19,6 +19,7 @@
 -->
 <script lang="ts">
 	import {
+		checkBackup,
 		downloadBackup,
 		errorText,
 		getBackupRetention,
@@ -46,10 +47,12 @@
 		backupValues,
 		canRestore,
 		fileKind,
+		lastBackupProblem,
 		nextBackup,
 		partRows,
 		pruneCount,
 		restoreFields,
+		restoreGaps,
 		restoreHint,
 		restoreNeedsRestart,
 		restoreOutcome,
@@ -385,6 +388,10 @@
 	let restoreLine = $state<Line>(NONE);
 	let result = $state.raw<RestoreResult | null>(null);
 	let confirming = $state(false);
+	/** What the chosen backup lacks, read before the question */
+	let gaps = $state.raw<Awaited<ReturnType<typeof checkBackup>> | null>(null);
+	let checking = $state(false);
+	let withoutAccounts = $state(false);
 
 	const file = $derived(files?.[0] ?? null);
 	const kind = $derived(fileKind(file?.name));
@@ -395,6 +402,10 @@
 		kind === 'json'
 			? JSON_RESTORE_ITEMS.map((k) => t(k))
 			: RESTORE_PARTS.filter((p) => picked.has(p.field)).map((p) => t(p.label))
+	);
+	/** The database is chosen and the backup has no accounts: the restore needs a yes of its own */
+	const noAccounts = $derived(
+		picked.has('restore_database') && kind === 'archive' && !!gaps?.missing.includes('users')
 	);
 	const fileError = $derived(kind === 'invalid' ? t('backup.invalid_format') : '');
 
@@ -413,13 +424,36 @@
 		picked = nextSet;
 	}
 
+	/** Ask before the restore, with what the backup lacks when tables are chosen */
+	async function review() {
+		if (!file) return;
+		gaps = null;
+		withoutAccounts = false;
+		restoreLine = NONE;
+		if (kind === 'archive' && (picked.has('restore_database') || picked.has('restore_go_db'))) {
+			checking = true;
+			try {
+				gaps = await checkBackup(file);
+			} catch (err) {
+				restoreLine = fail(err);
+				return;
+			} finally {
+				checking = false;
+			}
+		}
+		confirming = true;
+	}
+
 	async function restore() {
 		confirming = false;
 		if (!file || !startable) return;
 		restoring = true;
 		restoreLine = NONE;
 		try {
-			result = await restoreBackup(file, restoreFields(kind === 'archive' ? picked : new Set()));
+			result = await restoreBackup(file, {
+				...restoreFields(kind === 'archive' ? picked : new Set()),
+				...(noAccounts && withoutAccounts ? { allow_missing_accounts: true } : {})
+			});
 			const outcome = restoreOutcome(result, kind === 'archive' ? picked : new Set());
 			restoreLine =
 				outcome === 'ok'
@@ -489,6 +523,7 @@
 			value: stats ? (stats.db_type === 'postgres' ? 'PostgreSQL' : 'SQLite') : undefined
 		}
 	]);
+	const lastProblem = $derived(lastBackupProblem(scheduleStatus, t, (at) => formatDateTime(at)));
 	/** The group's state, beside its heading: when the last scheduled backup ran */
 	const lastRunWords = $derived(
 		scheduleStatus?.last_success_at
@@ -611,10 +646,8 @@
 				status={lastRunWords}
 			>
 				{#snippet note()}
-					{#if scheduleStatus?.last_error}
-						<p class="state-error" id="scheduled-backup-error">
-							{t('settings.side.backup_failed', { error: scheduleStatus.last_error })}
-						</p>
+					{#if lastProblem}
+						<p class="state-error" id="scheduled-backup-error">{lastProblem}</p>
 					{/if}
 				{/snippet}
 				<SettingRow
@@ -850,8 +883,8 @@
 								<Button
 									id="restore-start-btn"
 									disabled={!startable}
-									busy={restoring}
-									onclick={() => (confirming = true)}
+									busy={restoring || checking}
+									onclick={() => void review()}
 									>{restoring
 										? t('settings.backup_tab.restoring')
 										: tf('backups_page.review', 'Review and restore…')}</Button
@@ -892,6 +925,9 @@
 								<dd><Time value={result.backed_up_at} relative={false} /></dd>
 							{/if}
 						</dl>
+					{/if}
+					{#if restoreGaps(result, t)}
+						<Notice tone="warning" message={restoreGaps(result, t)} />
 					{/if}
 					{#if result.warnings.length}
 						<Notice tone="warning">
@@ -985,12 +1021,24 @@
 			)}
 		</p>
 		<p>{t('settings.backup_tab.confirm_undo')}</p>
+		{#if restoreGaps(gaps, t)}
+			<Notice tone="warning" message={restoreGaps(gaps, t)} />
+		{/if}
+		{#if noAccounts}
+			<Checkbox
+				id="restore-without-accounts"
+				label={t('backups_page.restore_without_accounts')}
+				bind:checked={withoutAccounts}
+			/>
+		{/if}
 		{#if restoreNeedsRestart(kind, picked)}
 			<Notice tone="warning" message={t('backup.restart_required')} />
 		{/if}
 		{#snippet footer()}
 			<Button onclick={() => (confirming = false)}>{t('actions.cancel')}</Button>
-			<Button variant="danger" onclick={restore}>{t('settings.backup_tab.confirm_button')}</Button>
+			<Button variant="danger" disabled={noAccounts && !withoutAccounts} onclick={restore}
+				>{t('settings.backup_tab.confirm_button')}</Button
+			>
 		{/snippet}
 	</Dialog>
 {/if}

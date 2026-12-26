@@ -1995,7 +1995,16 @@
     "updates_consequence": "Nový počet platí po příští aktualizaci.",
     "updates_title": "Před aktualizacemi",
     "where": "Kam ukládat",
-    "where_help": "Datová složka NeoDesk, nebo vlastní složka. Síťové sdílení musí nejdřív připojit operační systém."
+    "where_help": "Datová složka NeoDesk, nebo vlastní složka. Síťové sdílení musí nejdřív připojit operační systém.",
+    "incomplete_kept": "Záloha je neúplná. Nešlo přečíst: {missing}. Zbytek je uložen v {file}.",
+    "incomplete_download": "Nic ke stažení: záloha by byla neúplná. Nešlo přečíst: {missing}. „{button}“ uloží zbytek na server.",
+    "incomplete_update": "Nic nebylo aktualizováno: záloha před aktualizací by byla neúplná. Nešlo přečíst: {missing}. Chcete-li aktualizovat bez zálohy, vypněte „{option}“ nebo na serveru spusťte {command}.",
+    "restore_incomplete": "Tato záloha je neúplná. Chybí: {tables}. Co v nich má tento server, zůstane.",
+    "restore_not_in": "V této záloze není: {tables}. Co v nich má tento server, zůstane. Tabulku přidanou novější verzí starší záloha obsahovat nemůže.",
+    "restore_no_accounts": "Tato záloha neobsahuje žádné účty, takže by se po obnovení na novém serveru nikdo nemohl přihlásit. Chcete-li ji přesto obnovit, nastavte allow_missing_accounts na true (--allow-missing-accounts).",
+    "restore_without_accounts": "Obnovit bez účtů. Na novém serveru by se pak nikdo nemohl přihlásit.",
+    "last_failed": "Záloha z {when} selhala: {error}",
+    "last_incomplete": "Záloha z {when} je neúplná. Nešlo přečíst: {missing}"
   },
   "branding": {
     "app_name": "Název aplikace",
@@ -10466,7 +10475,6 @@
       "turned_on": "Zařízení teď k připojení potřebují klíč serveru."
     },
     "side": {
-      "backup_failed": "Poslední plánovaná záloha selhala: {error}",
       "backup_soon": "Do minuty",
       "clock_title": "Hodiny serveru",
       "email_off": "Nenastaveno. Konzole neposílá žádné e-maily.",

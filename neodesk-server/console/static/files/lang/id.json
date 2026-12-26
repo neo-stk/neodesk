@@ -1990,7 +1990,16 @@
     "updates_consequence": "Jumlah baru berlaku setelah pembaruan berikutnya.",
     "updates_title": "Sebelum pembaruan",
     "where": "Tempat menyimpan",
-    "where_help": "Folder data NeoDesk, atau folder Anda sendiri. Berbagi jaringan harus dipasang dulu oleh sistem operasi."
+    "where_help": "Folder data NeoDesk, atau folder Anda sendiri. Berbagi jaringan harus dipasang dulu oleh sistem operasi.",
+    "incomplete_kept": "Cadangan tidak lengkap. Ini tidak dapat dibaca: {missing}. Sisanya disimpan di {file}.",
+    "incomplete_download": "Tidak ada unduhan: cadangan akan tidak lengkap. Ini tidak dapat dibaca: {missing}. \"{button}\" menyimpan sisanya di server.",
+    "incomplete_update": "Tidak ada yang diperbarui: cadangan sebelum pembaruan akan tidak lengkap. Ini tidak dapat dibaca: {missing}. Untuk memperbarui tanpa cadangan, matikan \"{option}\" atau jalankan {command} di server.",
+    "restore_incomplete": "Cadangan ini tidak lengkap. Yang tidak ada: {tables}. Server ini menyimpan apa yang ada di sana.",
+    "restore_not_in": "Tidak ada di cadangan ini: {tables}. Server ini menyimpan apa yang ada di sana. Tabel yang datang bersama versi lebih baru tidak mungkin ada di cadangan lama.",
+    "restore_no_accounts": "Cadangan ini tidak berisi akun, jadi tidak ada yang bisa masuk di server baru setelah pemulihan. Untuk tetap memulihkannya, atur allow_missing_accounts ke true (--allow-missing-accounts).",
+    "restore_without_accounts": "Pulihkan tanpa akun. Di server baru, tidak ada yang bisa masuk setelahnya.",
+    "last_failed": "Pencadangan {when} gagal: {error}",
+    "last_incomplete": "Cadangan {when} tidak lengkap. Ini tidak dapat dibaca: {missing}"
   },
   "branding": {
     "app_name": "Nama Aplikasi",
@@ -10430,7 +10439,6 @@
       "turned_on": "Perangkat kini memerlukan kunci server untuk terhubung."
     },
     "side": {
-      "backup_failed": "Pencadangan terjadwal terakhir gagal: {error}",
       "backup_soon": "Dalam satu menit",
       "clock_title": "Jam server",
       "email_off": "Belum diatur. Konsol tidak mengirim email.",

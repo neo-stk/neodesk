@@ -78,7 +78,15 @@ export const ScheduleStatus = v.looseObject({
 	last_attempt_at: NullableText,
 	last_success_at: NullableText,
 	last_file: NullableText,
-	last_error: NullableText
+	last_error: NullableText,
+	/** `missing` is what an incomplete backup could not read, and why */
+	last_validation: v.optional(
+		v.nullable(
+			v.looseObject({
+				missing: v.optional(v.array(v.looseObject({ name: v.string(), reason: v.string() })))
+			})
+		)
+	)
 });
 export type ScheduleStatus = v.InferOutput<typeof ScheduleStatus>;
 
@@ -134,9 +142,23 @@ export const RestoreResult = v.looseObject({
 	skipped: v.optional(v.array(v.string()), []),
 	warnings: v.optional(v.array(v.string()), []),
 	requires_restart: BoolLike,
-	backed_up_at: NullableText
+	backed_up_at: NullableText,
+	/** The tables the backup lacks; not incomplete: they may have come with a newer version */
+	missing: v.optional(v.array(v.string()), []),
+	incomplete: BoolLike
 });
 export type RestoreResult = v.InferOutput<typeof RestoreResult>;
+
+/** What a .tar.gz archive lacks, read before a restore */
+export function checkBackup(file: File) {
+	const form = new FormData();
+	form.append('backup', file);
+	return api(
+		wrapped(v.looseObject({ missing: v.optional(v.array(v.string()), []), incomplete: BoolLike })),
+		'/api/settings/restore/check',
+		{ method: 'POST', body: form }
+	);
+}
 
 /** Upload a .tar.gz archive or an old .json settings file with the parts to restore */
 export function restoreBackup(file: File, parts: Record<string, boolean>) {

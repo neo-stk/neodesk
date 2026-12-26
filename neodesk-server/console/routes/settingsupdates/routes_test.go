@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -116,12 +117,18 @@ type world struct {
 }
 
 // newWorld is a console whose updater talks to the fake GitHub and swaps
-// a fake binary in a folder of the test.
-func newWorld(t *testing.T, docker bool) *world {
+// a fake binary in a folder of the test. With a change of the updater's
+// options it has the real texts.
+func newWorld(t *testing.T, docker bool, change ...func(*updater.Options)) *world {
 	t.Helper()
 	consoleDir := t.TempDir()
 	w := &world{gh: &github{}, env: map[string]string{}, console: consoleDir, exits: new(int)}
-	w.World = routetest.New(t, routetest.Options{Config: func(cfg *config.Config) { cfg.ConsoleDir = consoleDir }})
+	w.World = routetest.New(t, routetest.Options{Config: func(cfg *config.Config) {
+		cfg.ConsoleDir = consoleDir
+		if len(change) > 0 {
+			cfg.LangDir = filepath.Join("..", "..", "static", "files", "lang")
+		}
+	}})
 	bin := t.TempDir()
 	w.binary = filepath.Join(bin, "neodesk-server")
 	if err := os.WriteFile(w.binary, binaryFor("3.5.0", oldCommit), 0o755); err != nil {
@@ -129,12 +136,16 @@ func newWorld(t *testing.T, docker bool) *world {
 	}
 	aside := false
 	d := w.Server.Deps()
-	d.Updater = updater.New(updater.Options{
+	o := updater.Options{
 		DataDir: w.DataDir, ConsoleDir: consoleDir, Version: "3.5.0", Commit: oldCommit, Docker: docker,
 		Getenv: func(k string) string { return w.env[k] }, Keys: updater.Keys{}, Transport: w.gh,
 		Executable: func() (string, error) { return w.binary, nil }, GOOS: "linux", GOARCH: "amd64", RenameAside: &aside,
 		RunVersion: fakeVersion, FreeSpace: func(string) (int64, error) { return 1 << 40, nil },
-	})
+	}
+	for _, c := range change {
+		c(&o)
+	}
+	d.Updater = updater.New(o)
 	return w
 }
 
@@ -329,6 +340,26 @@ func TestInstallRoute(t *testing.T) {
 	}
 	if rows := strings.Join(w.AuditRows(), "\n"); !strings.Contains(rows, "system_update|Updated to 2222222 (1 applied, 0 failed)") {
 		t.Errorf("audit %s", rows)
+	}
+}
+
+type incompleteBackup struct{}
+
+func (incompleteBackup) CreateFullBackup(context.Context) ([]byte, string, error) {
+	return []byte("archive"), "neodesk-backup-1-incomplete.tar.gz", &backup.IncompleteError{Missing: []backup.Missing{{Table: "peers", Reason: "malformed"}}}
+}
+
+// An update stops when the backup before it lacks a table. The answer names
+// it and the command that updates without a backup.
+func TestInstallStopsForAnIncompleteBackup(t *testing.T) {
+	w := newWorld(t, false, func(o *updater.Options) { o.DataBackup = incompleteBackup{} })
+	w.gh.release = true
+	res := w.As("admin").Do("POST", "/api/settings/updates/install", `{"remote_sha":"`+newCommit+`"}`)
+	if res.Status != 500 || !strings.Contains(res.Body, "Devices (peers): malformed") || !strings.Contains(res.Body, "neodesk-server update --no-backup") {
+		t.Errorf("%d %s", res.Status, res.Body)
+	}
+	if text, _ := os.ReadFile(w.binary); string(text) != string(binaryFor("3.5.0", oldCommit)) {
+		t.Error("the update was installed")
 	}
 }
 

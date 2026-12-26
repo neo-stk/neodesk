@@ -1984,7 +1984,16 @@
     "updates_consequence": "Um novo número aplica-se depois da próxima atualização.",
     "updates_title": "Antes das atualizações",
     "where": "Onde guardar",
-    "where_help": "A pasta de dados do NeoDesk, ou uma pasta sua. Uma partilha de rede tem de ser montada primeiro pelo sistema operativo."
+    "where_help": "A pasta de dados do NeoDesk, ou uma pasta sua. Uma partilha de rede tem de ser montada primeiro pelo sistema operativo.",
+    "incomplete_kept": "A cópia de segurança está incompleta. Não foi possível ler: {missing}. O resto está guardado em {file}.",
+    "incomplete_download": "Sem transferência: a cópia de segurança ficaria incompleta. Não foi possível ler: {missing}. \"{button}\" guarda o resto no servidor.",
+    "incomplete_update": "Nada foi atualizado: a cópia de segurança antes da atualização ficaria incompleta. Não foi possível ler: {missing}. Para atualizar sem cópia, desative \"{option}\" ou execute {command} no servidor.",
+    "restore_incomplete": "Esta cópia de segurança está incompleta. Falta: {tables}. Este servidor mantém o que tem aí.",
+    "restore_not_in": "Não está nesta cópia de segurança: {tables}. Este servidor mantém o que tem aí. Uma tabela que chegou com uma versão mais recente não pode estar numa cópia mais antiga.",
+    "restore_no_accounts": "Esta cópia de segurança não contém contas, por isso ninguém conseguiria iniciar sessão num servidor novo depois do restauro. Para a restaurar mesmo assim, defina allow_missing_accounts como true (--allow-missing-accounts).",
+    "restore_without_accounts": "Restaurar sem contas. Num servidor novo, ninguém conseguiria depois iniciar sessão.",
+    "last_failed": "A cópia de segurança de {when} falhou: {error}",
+    "last_incomplete": "A cópia de segurança de {when} está incompleta. Não foi possível ler: {missing}"
   },
   "branding": {
     "app_name": "Nome da aplicação",
@@ -10424,7 +10433,6 @@
       "turned_on": "Agora os dispositivos precisam da chave do servidor para se conectar."
     },
     "side": {
-      "backup_failed": "A última cópia agendada falhou: {error}",
       "backup_soon": "Dentro de um minuto",
       "clock_title": "Relógio do servidor",
       "email_off": "Não configurado. A consola não envia e-mails.",

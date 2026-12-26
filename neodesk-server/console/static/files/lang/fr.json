@@ -1984,7 +1984,16 @@
     "updates_consequence": "Un nouveau nombre s'applique après la prochaine mise à jour.",
     "updates_title": "Avant les mises à jour",
     "where": "Où enregistrer",
-    "where_help": "Le dossier de données NeoDesk, ou un dossier à vous. Un partage réseau doit d'abord être monté par le système d'exploitation."
+    "where_help": "Le dossier de données NeoDesk, ou un dossier à vous. Un partage réseau doit d'abord être monté par le système d'exploitation.",
+    "incomplete_kept": "La sauvegarde est incomplète. Impossible de lire : {missing}. Le reste est enregistré dans {file}.",
+    "incomplete_download": "Pas de téléchargement : la sauvegarde serait incomplète. Impossible de lire : {missing}. « {button} » enregistre le reste sur le serveur.",
+    "incomplete_update": "Rien n'a été mis à jour : la sauvegarde avant la mise à jour serait incomplète. Impossible de lire : {missing}. Pour mettre à jour sans sauvegarde, désactivez « {option} » ou exécutez {command} sur le serveur.",
+    "restore_incomplete": "Cette sauvegarde est incomplète. Il manque : {tables}. Ce serveur garde ce qu'il y a.",
+    "restore_not_in": "Absent de cette sauvegarde : {tables}. Ce serveur garde ce qu'il y a. Une table arrivée avec une version plus récente ne peut pas être dans une sauvegarde plus ancienne.",
+    "restore_no_accounts": "Cette sauvegarde ne contient aucun compte : personne ne pourrait se connecter à un nouveau serveur après la restauration. Pour la restaurer quand même, mettez allow_missing_accounts à true (--allow-missing-accounts).",
+    "restore_without_accounts": "Restaurer sans les comptes. Sur un nouveau serveur, personne ne pourrait ensuite se connecter.",
+    "last_failed": "La sauvegarde du {when} a échoué : {error}",
+    "last_incomplete": "La sauvegarde du {when} est incomplète. Impossible de lire : {missing}"
   },
   "branding": {
     "app_name": "Nom de l'application",
@@ -10428,7 +10437,6 @@
       "turned_on": "Les appareils ont désormais besoin de la clé du serveur pour se connecter."
     },
     "side": {
-      "backup_failed": "La dernière sauvegarde planifiée a échoué : {error}",
       "backup_soon": "D'ici une minute",
       "clock_title": "Horloge du serveur",
       "email_off": "Non configuré. La console n'envoie aucun e-mail.",

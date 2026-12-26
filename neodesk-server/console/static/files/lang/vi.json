@@ -1990,7 +1990,16 @@
     "updates_consequence": "Số mới áp dụng sau lần cập nhật tiếp theo.",
     "updates_title": "Trước khi cập nhật",
     "where": "Lưu ở đâu",
-    "where_help": "Thư mục dữ liệu NeoDesk, hoặc thư mục riêng của bạn. Thư mục chia sẻ mạng phải được hệ điều hành gắn trước."
+    "where_help": "Thư mục dữ liệu NeoDesk, hoặc thư mục riêng của bạn. Thư mục chia sẻ mạng phải được hệ điều hành gắn trước.",
+    "incomplete_kept": "Bản sao lưu không đầy đủ. Không đọc được: {missing}. Phần còn lại được lưu trong {file}.",
+    "incomplete_download": "Không tải xuống: bản sao lưu sẽ không đầy đủ. Không đọc được: {missing}. \"{button}\" lưu phần còn lại trên máy chủ.",
+    "incomplete_update": "Chưa cập nhật gì: bản sao lưu trước khi cập nhật sẽ không đầy đủ. Không đọc được: {missing}. Để cập nhật mà không sao lưu, hãy tắt \"{option}\" hoặc chạy {command} trên máy chủ.",
+    "restore_incomplete": "Bản sao lưu này không đầy đủ. Còn thiếu: {tables}. Máy chủ này giữ lại những gì đang có ở đó.",
+    "restore_not_in": "Không có trong bản sao lưu này: {tables}. Máy chủ này giữ lại những gì đang có ở đó. Bảng có từ phiên bản mới hơn không thể nằm trong bản sao lưu cũ.",
+    "restore_no_accounts": "Bản sao lưu này không có tài khoản nào, nên sau khi khôi phục sẽ không ai đăng nhập được trên máy chủ mới. Để vẫn khôi phục, hãy đặt allow_missing_accounts thành true (--allow-missing-accounts).",
+    "restore_without_accounts": "Khôi phục không có tài khoản. Trên máy chủ mới, sau đó sẽ không ai đăng nhập được.",
+    "last_failed": "Lần sao lưu lúc {when} thất bại: {error}",
+    "last_incomplete": "Bản sao lưu lúc {when} không đầy đủ. Không đọc được: {missing}"
   },
   "branding": {
     "app_name": "Tên ứng dụng",
@@ -10430,7 +10439,6 @@
       "turned_on": "Giờ thiết bị cần khóa máy chủ để kết nối."
     },
     "side": {
-      "backup_failed": "Lần sao lưu theo lịch gần nhất thất bại: {error}",
       "backup_soon": "Trong vòng một phút",
       "clock_title": "Đồng hồ máy chủ",
       "email_off": "Chưa thiết lập. Bảng điều khiển không gửi email.",

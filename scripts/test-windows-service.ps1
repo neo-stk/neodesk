@@ -48,6 +48,36 @@ function Get-ServerProcessId {
     return 0
 }
 
+# Back up now in the console, which runs under the service's own account:
+# complete, so that account can read all that a backup holds and no update
+# stops at it
+function Test-BackupNow([string]$When) {
+    $word = 'Aa1!' + [guid]::NewGuid().ToString('N')
+    # From a file: a pipe of PowerShell 5.1 starts with a byte order mark
+    # when the console is in UTF-8
+    $file = Join-Path $env:TEMP 'neodesk-password.txt'
+    [IO.File]::WriteAllText($file, "$word`n")
+    $env:NEODESK_ENV_FILE = 'C:\NeoDeskConsole\.env'
+    & cmd.exe /c "`"$exe`" reset-password --existing admin < `"$file`"" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "$When the password could not be set" }
+    $env:NEODESK_ENV_FILE = $null
+    Remove-Item $file
+    $console = @('https://127.0.0.1:5443', 'http://127.0.0.1:3375') | Where-Object { & curl.exe -ksf -o NUL --max-time 5 "$_/health"; $LASTEXITCODE -eq 0 } | Select-Object -First 1
+    $jar = Join-Path $env:TEMP 'neodesk-cookies.txt'
+    $body = Join-Path $env:TEMP 'neodesk-login.json'
+    Remove-Item $jar -ErrorAction SilentlyContinue
+    & curl.exe -ksf -c $jar -b $jar -o NUL "$console/api/auth/login-page"
+    $csrf = ''
+    if ((Get-Content $jar -Raw) -match "\t__csrf\S*\t(\S+)") { $csrf = ($Matches[1] -split '%7C|\|')[0] }
+    [IO.File]::WriteAllText($body, (@{ username = 'admin'; password = $word } | ConvertTo-Json -Compress))
+    $answer = (& curl.exe -ks -c $jar -b $jar -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data "@$body" "$console/api/auth/login") -join ''
+    if ($answer -notlike '*"success":true*') { Fail "$When the admin could not sign in at ${console}: $answer" }
+    [IO.File]::WriteAllText($body, '{}')
+    $answer = (& curl.exe -ks -c $jar -b $jar -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data "@$body" "$console/api/settings/backup/schedule/run") -join ''
+    Remove-Item $jar, $body -ErrorAction SilentlyContinue
+    if ($answer -notlike '*"success":true*') { Fail "$When the backup is not complete: $answer" }
+}
+
 function Get-LogText { if (Test-Path $log) { Get-Content $log -Raw } else { '' } }
 
 Step 'Install with -Auto'
@@ -79,6 +109,7 @@ if ("$($owner.Domain)\$($owner.User)" -ne "NT SERVICE\$name") { Fail "the server
 if ((Get-LogText) -notmatch 'NeoDesk Server') { Fail "the server writes no log to $log" }
 $acl = (& icacls (Join-Path $serverDir '.api_key')) -join "`n"
 if ($acl -notmatch "NT SERVICE\\$name" -or $acl -match 'BUILTIN\\Users') { Fail "the API key's ACL: $acl" }
+Test-BackupNow 'after the install'
 
 Step 'A stop of the service stops the server cleanly and it stays stopped'
 $before = (Get-LogText).Length
@@ -121,6 +152,7 @@ if (-not $svc -or $svc.StartName -ne "NT SERVICE\$name") { Fail "after the updat
 elseif (($svc.PathName -replace '^"[^"]*"\s*', '') -ne $serverArgs) { Fail "the service lost the task's arguments: $($svc.PathName)" }
 if (-not (Wait-Until { (Get-Service $name).Status -eq 'Running' -and (Test-ServerAnswers) } 90)) { Fail 'the service does not answer after the update' }
 if (@(Get-Process -Name 'neodesk-server' -ErrorAction SilentlyContinue).Count -ne 1) { Fail 'more than one server runs after the update' }
+Test-BackupNow 'after the update'
 
 Step 'The uninstall removes the service'
 $code = Invoke-Installer @('-Uninstall', '-Auto', '-Purge')

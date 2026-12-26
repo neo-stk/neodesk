@@ -458,7 +458,7 @@ func TestTheServersSecretsNeedAFullReadWriteToken(t *testing.T) {
 	fullRead, _ := w.makeToken("super_admin", `{"name":"fr","permissions":`+allAdmin+`,"expires_in_days":1}`)
 	server, _ := w.makeToken("server_admin", `{"name":"s","permissions":`+serverAdminAll+`,"read_only":false,"expires_in_days":1}`)
 	secrets := []struct{ method, path string }{
-		{"GET", "/api/settings/backup"}, {"POST", "/api/settings/restore"},
+		{"GET", "/api/settings/backup"}, {"POST", "/api/settings/restore"}, {"POST", "/api/settings/restore/check"},
 		{"GET", "/api/server-management/files?path=/"}, {"GET", "/api/server-management/files/read?path=/etc/hostname"},
 		{"GET", "/api/settings/advanced/files"}, {"GET", "/api/settings/advanced/files/console-session-secret"},
 		{"PUT", "/api/settings/advanced/files/console-env"},

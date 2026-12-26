@@ -1984,7 +1984,16 @@
     "updates_consequence": "Eine neue Anzahl gilt ab dem nächsten Update.",
     "updates_title": "Vor Updates",
     "where": "Wo speichern",
-    "where_help": "Der NeoDesk-Datenordner oder ein eigener Ordner. Eine Netzwerkfreigabe muss das Betriebssystem vorher einbinden."
+    "where_help": "Der NeoDesk-Datenordner oder ein eigener Ordner. Eine Netzwerkfreigabe muss das Betriebssystem vorher einbinden.",
+    "incomplete_kept": "Die Sicherung ist unvollständig. Das war nicht lesbar: {missing}. Der Rest ist in {file} gespeichert.",
+    "incomplete_download": "Kein Download: Die Sicherung wäre unvollständig. Das war nicht lesbar: {missing}. „{button}“ speichert den Rest auf dem Server.",
+    "incomplete_update": "Nichts wurde aktualisiert: Die Sicherung vor dem Update wäre unvollständig. Das war nicht lesbar: {missing}. Um ohne Sicherung zu aktualisieren, schalte „{option}“ aus oder führe {command} auf dem Server aus.",
+    "restore_incomplete": "Diese Sicherung ist unvollständig. Es fehlt: {tables}. Was dieser Server dort hat, bleibt.",
+    "restore_not_in": "Nicht in dieser Sicherung: {tables}. Was dieser Server dort hat, bleibt. Eine Tabelle, die erst mit einer neueren Version kam, kann in einer älteren Sicherung nicht sein.",
+    "restore_no_accounts": "Diese Sicherung enthält keine Konten. Auf einem neuen Server könnte sich nach dem Wiederherstellen niemand anmelden. Um sie trotzdem wiederherzustellen, setze allow_missing_accounts auf true (--allow-missing-accounts).",
+    "restore_without_accounts": "Ohne Konten wiederherstellen. Auf einem neuen Server könnte sich danach niemand anmelden.",
+    "last_failed": "Die Sicherung vom {when} ist fehlgeschlagen: {error}",
+    "last_incomplete": "Die Sicherung vom {when} ist unvollständig. Das war nicht lesbar: {missing}"
   },
   "branding": {
     "app_name": "Anwendungsname",
@@ -10424,7 +10433,6 @@
       "turned_on": "Geräte brauchen jetzt den Server-Schlüssel zum Verbinden."
     },
     "side": {
-      "backup_failed": "Die letzte geplante Sicherung ist fehlgeschlagen: {error}",
       "backup_soon": "Innerhalb einer Minute",
       "clock_title": "Serveruhr",
       "email_off": "Nicht eingerichtet. Die Konsole versendet keine E-Mails.",

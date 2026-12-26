@@ -60,6 +60,13 @@ data_mount() {
     docker container inspect -f '{{range .Mounts}}{{if eq .Name "neodesk-data"}}{{.Destination}}{{end}}{{end}}' neodesk
 }
 
+# backup_complete WHEN: the container's own user can read all that a backup
+# holds, so Back up now in the console is complete
+backup_complete() {
+    in_container 'neodesk-server backup --out /tmp/own-backup' > "$WORK/own-backup.log" 2>&1 \
+        || fail "$1 the server can't make a complete backup: $(tail -n 5 "$WORK/own-backup.log")"
+}
+
 # restore BACKUP: the manager's restore of BACKUP into the volumes of the
 # install, with the container stopped, and the start after it
 restore() {
@@ -134,6 +141,7 @@ wait_up || fail "the image of this checkout under $OLD_TAG's compose file did no
 if in_container 'test -e /opt/neodesk/data/id_ed25519 || test -e /opt/neodesk/data/db_v2.sqlite3'; then
     fail "under $OLD_TAG's compose file the server made a key or database outside the data volume"
 fi
+backup_complete "under $OLD_TAG's compose file"
 docker logs neodesk > "$WORK/start.log" 2>&1
 grep -q 'mounted at /opt/rustdesk' "$WORK/start.log" || fail "the start does not say the data volume is at the old path: $(head -n 20 "$WORK/start.log")"
 cp "$WORK/env-rc4" "$DIR/.env"
@@ -202,6 +210,7 @@ if in_container 'test -e /opt/rustdesk || test -L /opt/rustdesk'; then fail "aft
 [ "$(accounts /opt/neodesk/data)" = "$accounts_before" ] || fail "the accounts in the database changed at the update"
 [ "$(in_container 'sqlite3 /opt/neodesk/data/db_v2.sqlite3 "SELECT COUNT(*) FROM users"')" = "$users" ] || fail "the accounts changed at the update"
 [ "$(in_container 'cat /opt/neodesk/data/marker')" = before ] || fail "a file of the data volume is gone after the update"
+backup_complete "after the update"
 if grep -q '^NEODESK_DATA_PATH=' "$DIR/.env"; then fail "the image of this checkout got NEODESK_DATA_PATH: $(grep NEODESK_DATA_PATH "$DIR/.env")"; fi
 
 echo "== the backup from before the update goes back"

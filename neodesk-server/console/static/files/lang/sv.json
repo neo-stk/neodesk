@@ -1990,7 +1990,16 @@
     "updates_consequence": "Ett nytt antal gäller efter nästa uppdatering.",
     "updates_title": "Före uppdateringar",
     "where": "Var den ska sparas",
-    "where_help": "NeoDesks datamapp, eller en egen mapp. En nätverksresurs måste först monteras av operativsystemet."
+    "where_help": "NeoDesks datamapp, eller en egen mapp. En nätverksresurs måste först monteras av operativsystemet.",
+    "incomplete_kept": "Säkerhetskopian är ofullständig. Detta gick inte att läsa: {missing}. Resten är sparat i {file}.",
+    "incomplete_download": "Ingen nedladdning: säkerhetskopian skulle bli ofullständig. Detta gick inte att läsa: {missing}. ”{button}” sparar resten på servern.",
+    "incomplete_update": "Inget uppdaterades: säkerhetskopian före uppdateringen skulle bli ofullständig. Detta gick inte att läsa: {missing}. Stäng av ”{option}” eller kör {command} på servern för att uppdatera utan säkerhetskopia.",
+    "restore_incomplete": "Den här säkerhetskopian är ofullständig. Den saknar: {tables}. Det som servern har där blir kvar.",
+    "restore_not_in": "Inte i den här säkerhetskopian: {tables}. Det som servern har där blir kvar. En tabell som kom med en nyare version kan inte finnas i en äldre säkerhetskopia.",
+    "restore_no_accounts": "Den här säkerhetskopian innehåller inga konton, så ingen skulle kunna logga in på en ny server efter återställningen. Sätt allow_missing_accounts till true för att återställa den ändå (--allow-missing-accounts).",
+    "restore_without_accounts": "Återställ utan konton. På en ny server skulle ingen kunna logga in efteråt.",
+    "last_failed": "Säkerhetskopian från {when} misslyckades: {error}",
+    "last_incomplete": "Säkerhetskopian från {when} är ofullständig. Detta gick inte att läsa: {missing}"
   },
   "branding": {
     "app_name": "Applikationsnamn",
@@ -10430,7 +10439,6 @@
       "turned_on": "Enheter behöver nu servernyckeln för att ansluta."
     },
     "side": {
-      "backup_failed": "Den senaste schemalagda säkerhetskopian misslyckades: {error}",
       "backup_soon": "Inom en minut",
       "clock_title": "Serverns klocka",
       "email_off": "Inte konfigurerat. Konsolen skickar ingen e-post.",

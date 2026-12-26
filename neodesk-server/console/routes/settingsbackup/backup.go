@@ -68,6 +68,12 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	archive, filename, err := h.backups.CreateFullBackup(ctx)
 	if err != nil {
 		h.log.Error("Backup download error:", err)
+		var incomplete *backup.IncompleteError
+		if errors.As(err, &incomplete) {
+			kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "backups_page.incomplete_download",
+				kit.Vars("missing", MissingText(r, incomplete.Missing), "button", kit.T(r, "settings.backup_tab.run_now", nil))))
+			return
+		}
 		kit.Fail(w, r, http.StatusInternalServerError, errText(err))
 		return
 	}
@@ -79,6 +85,22 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	httpx.WriteBody(w, r, http.StatusOK, "application/gzip", archive)
+}
+
+// tableTexts are the words the console has for the tables that matter most.
+var tableTexts = map[string]string{"users": "backup.stat_users", "peers": "nav.devices", "audit_log": "auditforward.group_audit"}
+
+// MissingText lists what a backup could not read, and why, in the
+// language of r.
+func MissingText(r *http.Request, missing []backup.Missing) string {
+	items := make([]string, len(missing))
+	for i, m := range missing {
+		items[i] = m.Name() + ": " + m.Reason
+		if key := tableTexts[m.Table]; key != "" {
+			items[i] = kit.T(r, key, nil) + " (" + m.Table + "): " + m.Reason
+		}
+	}
+	return strings.Join(items, "; ")
 }
 
 // store10 is the date of the snapshot: new Date().toISOString().slice(0, 10).
@@ -93,13 +115,10 @@ func store10(snapshot *goapi.Object) string {
 // restoreTimeout bounds a restore once its upload is in.
 const restoreTimeout = 30 * time.Minute
 
-// restore answers POST /api/settings/restore: a multipart upload with the
-// file in "backup" and the parts to restore as text fields. A gzip file
-// is a full backup (restore_database and restore_uploads default to on,
-// restore_secrets, restore_env and restore_go_db to off); anything else is
-// read as a settings snapshot (restore_users defaults to off, the other
-// parts to on).
-func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
+// upload reads the backup file of a multipart request, in the field
+// "backup"; ok is false when it answered the request. archive says that the
+// file is gzip, a full backup.
+func (h *handlers) upload(w http.ResponseWriter, r *http.Request) (upload *middleware.Upload, archive, ok bool) {
 	upload, err := middleware.ParseUpload(r, middleware.UploadOptions{Field: "backup", MaxFileSize: maxUpload})
 	if err != nil {
 		// A file over the limit or in another field is the browser's
@@ -114,19 +133,63 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		default:
 			kit.Fail(w, r, http.StatusBadRequest, err.Error())
 		}
-		return
+		return nil, false, false
 	}
 	if upload.File == nil {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "backup.no_file", nil))
-		return
+		return nil, false, false
 	}
-	buf := upload.File.Buffer
 	if refused := renamed.Refusal(renamed.Backup, func(name string) bool {
 		return upload.Fields.Get(name).Kind() != middleware.KindUndefined
 	}); refused != "" {
 		kit.Fail(w, r, http.StatusBadRequest, refused)
+		return nil, false, false
+	}
+	buf := upload.File.Buffer
+	archive = len(buf) > 2 && buf[0] == 0x1f && buf[1] == 0x8b
+	if name := strings.ToLower(upload.File.OriginalName); !archive && (strings.HasSuffix(name, ".gz") || strings.HasSuffix(name, ".tgz")) {
+		// named as an archive, but no gzip file: reading it as a settings
+		// file would answer "not valid JSON" (BUGS L408)
+		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.backup_tab.not_archive", nil))
+		return nil, false, false
+	}
+	return upload, archive, true
+}
+
+// checkRestore answers POST /api/settings/restore/check: what a full backup
+// lacks. It takes the file as the restore does and changes nothing.
+func (h *handlers) checkRestore(w http.ResponseWriter, r *http.Request) {
+	upload, archive, ok := h.upload(w, r)
+	if !ok {
 		return
 	}
+	if !archive {
+		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.backup_tab.not_archive", nil))
+		return
+	}
+	gaps, err := h.backups.ArchiveGaps(r.Context(), upload.File.Buffer)
+	if err != nil {
+		kit.Fail(w, r, http.StatusBadRequest, errText(err))
+		return
+	}
+	data := branding.NewObject()
+	setGaps(data, gaps)
+	writeData(w, r, branding.Stringify(data))
+}
+
+// restore answers POST /api/settings/restore: a multipart upload with the
+// file in "backup" and the parts to restore as text fields. A gzip file
+// is a full backup (restore_database and restore_uploads default to on,
+// restore_secrets, restore_env and restore_go_db to off); anything else is
+// read as a settings snapshot (restore_users defaults to off, the other
+// parts to on). A full backup without the accounts needs
+// allow_missing_accounts=true to restore the database.
+func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
+	upload, archive, ok := h.upload(w, r)
+	if !ok {
+		return
+	}
+	buf := upload.File.Buffer
 	notFalse := func(name string) bool {
 		s, ok := upload.Fields.Get(name).Str()
 		return !ok || s != "false"
@@ -144,32 +207,38 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	r = r.WithContext(ctx)
 
-	gzipped := len(buf) > 2 && buf[0] == 0x1f && buf[1] == 0x8b
-	if name := strings.ToLower(upload.File.OriginalName); !gzipped && (strings.HasSuffix(name, ".gz") || strings.HasSuffix(name, ".tgz")) {
-		// named as an archive, but no gzip file: reading it as a settings
-		// file would answer "not valid JSON" (BUGS L408)
-		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.backup_tab.not_archive", nil))
-		return
-	}
-	if gzipped {
+	if archive {
 		result, err := h.backups.RestoreFullBackup(ctx, buf, backup.RestoreOptions{
 			Database: notFalse("restore_database"),
 			Uploads:  notFalse("restore_uploads"),
 			Secrets:  isTrue("restore_secrets"),
 			Env:      isTrue("restore_env"),
 			GoDB:     isTrue("restore_go_db"),
+
+			WithoutAccounts: isTrue("allow_missing_accounts"),
 		})
+		if errors.Is(err, backup.ErrNoAccounts) {
+			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "backups_page.restore_no_accounts", nil), "accounts_missing")
+			return
+		}
 		if err != nil {
 			kit.Fail(w, r, http.StatusBadRequest, errText(err))
 			return
 		}
-		h.audit(r, "Full restore | Restored: "+strings.Join(result.Restored, ", ")+" | Skipped: "+strings.Join(result.Skipped, ", "))
+		details := "Full restore | Restored: " + strings.Join(result.Restored, ", ") + " | Skipped: " + strings.Join(result.Skipped, ", ")
+		if len(result.Missing) > 0 {
+			details += " | Not in the backup: " + strings.Join(result.Missing, ", ")
+		}
+		h.audit(r, details)
 		data := branding.NewObject()
 		data.Set("type", "full")
 		data.Set("restored", strings2any(result.Restored))
 		data.Set("skipped", strings2any(result.Skipped))
 		data.Set("warnings", strings2any(result.Warnings))
 		data.Set("requires_restart", result.RequiresRestart)
+		if len(result.Missing) > 0 {
+			setGaps(data, result.Gaps)
+		}
 		writeData(w, r, branding.Stringify(data))
 		return
 	}
@@ -201,6 +270,12 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	data.Set("backed_up_at", backupTime(member(parsed, "_created")))
 	data.Set("backup_version", member(parsed, "_console_version"))
 	writeData(w, r, branding.Stringify(data))
+}
+
+// setGaps puts what a backup lacks into an answer.
+func setGaps(data *branding.Object, g backup.Gaps) {
+	data.Set("missing", strings2any(g.Missing))
+	data.Set("incomplete", g.Incomplete)
 }
 
 // backupTime is the time a backup file says it was made as an API time,

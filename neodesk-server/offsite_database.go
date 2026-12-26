@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -29,6 +30,10 @@ func snapshotRecoverySQLite(ctx context.Context, source, dest string) error {
 		return err
 	}
 	if err := backup.CopySQLiteTo(ctx, db, dest); err != nil {
+		// SQLite doesn't say which table is damaged
+		if dump, dumpErr := backup.DumpAllTables(ctx, db); dumpErr == nil && len(dump.Missing) > 0 {
+			return fmt.Errorf("%w: %w", err, &backup.IncompleteError{Missing: dump.Missing})
+		}
 		return err
 	}
 	return os.Chmod(dest, 0o600)
@@ -219,7 +224,15 @@ func runRecoveryPG(ctx context.Context, dsn, tool string, args ...string) error 
 	if password != "" {
 		cmd.Env = append(os.Environ(), "PGPASSWORD="+password)
 	}
+	var said bytes.Buffer
+	if tool == "pg_dump" {
+		// it names the table it could not read; the other tools may print rows
+		cmd.Stderr = &said
+	}
 	if err := cmd.Run(); err != nil {
+		if text := strings.Join(strings.Fields(said.String()), " "); text != "" {
+			return fmt.Errorf("%w: %.600s", err, text)
+		}
 		return fmt.Errorf("%s: %w", tool, err)
 	}
 	return nil

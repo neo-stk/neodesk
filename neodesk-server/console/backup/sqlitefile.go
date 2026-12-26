@@ -50,7 +50,11 @@ func copySQLite(ctx context.Context, db *store.DB, dbPath string) ([]byte, error
 	}
 	data, besideErr := copySQLiteBelow(ctx, db, beside, copyFolder)
 	if besideErr != nil {
-		return nil, fmt.Errorf("%w; beside the database: %w", err, besideErr)
+		first, second := driverMessage(err), driverMessage(besideErr)
+		if first == second {
+			return nil, fmt.Errorf("copy into %s and beside the database: %s", os.TempDir(), first)
+		}
+		return nil, fmt.Errorf("copy into %s: %s; beside the database: %s", os.TempDir(), first, second)
 	}
 	return data, nil
 }

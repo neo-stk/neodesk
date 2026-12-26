@@ -17,6 +17,7 @@ import (
 // multipart/form-data, by exact path.
 var multipartPaths = map[string]bool{
 	"/api/settings/restore":               true,
+	"/api/settings/restore/check":         true,
 	"/api/generator/module/install-local": true,
 }
 

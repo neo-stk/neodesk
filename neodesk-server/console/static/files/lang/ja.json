@@ -1984,7 +1984,16 @@
     "updates_consequence": "新しい数は次の更新の後に適用されます。",
     "updates_title": "更新前",
     "where": "保存先",
-    "where_help": "NeoDesk のデータフォルダー、または任意のフォルダー。ネットワーク共有は、先にオペレーティングシステムでマウントしておく必要があります。"
+    "where_help": "NeoDesk のデータフォルダー、または任意のフォルダー。ネットワーク共有は、先にオペレーティングシステムでマウントしておく必要があります。",
+    "incomplete_kept": "バックアップは不完全です。読み取れなかったもの: {missing}。残りは {file} に保存されています。",
+    "incomplete_download": "ダウンロードできません。バックアップが不完全になります。読み取れなかったもの: {missing}。「{button}」で残りをサーバーに保存できます。",
+    "incomplete_update": "何も更新されていません。更新前のバックアップが不完全になります。読み取れなかったもの: {missing}。バックアップなしで更新するには、「{option}」をオフにするか、サーバーで {command} を実行してください。",
+    "restore_incomplete": "このバックアップは不完全です。含まれていないもの: {tables}。このサーバーにあるその内容はそのまま残ります。",
+    "restore_not_in": "このバックアップにないもの: {tables}。このサーバーにあるその内容はそのまま残ります。新しいバージョンで追加されたテーブルは、古いバックアップには含まれません。",
+    "restore_no_accounts": "このバックアップにはアカウントがないため、新しいサーバーでは復元後に誰もサインインできません。それでも復元するには、allow_missing_accounts を true に設定してください（--allow-missing-accounts）。",
+    "restore_without_accounts": "アカウントなしで復元する。新しいサーバーではその後誰もサインインできません。",
+    "last_failed": "{when} のバックアップは失敗しました: {error}",
+    "last_incomplete": "{when} のバックアップは不完全です。読み取れなかったもの: {missing}"
   },
   "branding": {
     "app_name": "アプリケーション名",
@@ -10424,7 +10433,6 @@
       "turned_on": "デバイスの接続にサーバーキーが必要になりました。"
     },
     "side": {
-      "backup_failed": "前回の定期バックアップは失敗しました: {error}",
       "backup_soon": "1 分以内",
       "clock_title": "サーバーの時計",
       "email_off": "未設定です。コンソールはメールを送信しません。",

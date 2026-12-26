@@ -1990,7 +1990,16 @@
     "updates_consequence": "Yeni sayı bir sonraki güncellemeden sonra geçerli olur.",
     "updates_title": "Güncellemelerden önce",
     "where": "Nereye kaydedilsin",
-    "where_help": "NeoDesk veri klasörü veya kendi klasörünüz. Ağ paylaşımı önce işletim sistemi tarafından bağlanmalıdır."
+    "where_help": "NeoDesk veri klasörü veya kendi klasörünüz. Ağ paylaşımı önce işletim sistemi tarafından bağlanmalıdır.",
+    "incomplete_kept": "Yedek eksik. Şunlar okunamadı: {missing}. Geri kalanı {file} içine kaydedildi.",
+    "incomplete_download": "İndirme yok: yedek eksik olurdu. Şunlar okunamadı: {missing}. \"{button}\" geri kalanını sunucuya kaydeder.",
+    "incomplete_update": "Hiçbir şey güncellenmedi: güncellemeden önceki yedek eksik olurdu. Şunlar okunamadı: {missing}. Yedeksiz güncellemek için \"{option}\" seçeneğini kapatın veya sunucuda {command} komutunu çalıştırın.",
+    "restore_incomplete": "Bu yedek eksik. Bulunmayanlar: {tables}. Bu sunucuda orada olanlar kalır.",
+    "restore_not_in": "Bu yedekte yok: {tables}. Bu sunucuda orada olanlar kalır. Daha yeni bir sürümle gelen tablo eski bir yedekte bulunamaz.",
+    "restore_no_accounts": "Bu yedekte hesap yok, bu yüzden geri yüklemeden sonra yeni bir sunucuda kimse oturum açamaz. Yine de geri yüklemek için allow_missing_accounts değerini true yapın (--allow-missing-accounts).",
+    "restore_without_accounts": "Hesaplar olmadan geri yükle. Yeni bir sunucuda sonrasında kimse oturum açamaz.",
+    "last_failed": "{when} tarihli yedekleme başarısız oldu: {error}",
+    "last_incomplete": "{when} tarihli yedek eksik. Şunlar okunamadı: {missing}"
   },
   "branding": {
     "app_name": "Uygulama Adı",
@@ -10430,7 +10439,6 @@
       "turned_on": "Cihazların bağlanmak için artık sunucu anahtarına ihtiyacı var."
     },
     "side": {
-      "backup_failed": "Son zamanlanmış yedekleme başarısız oldu: {error}",
       "backup_soon": "Bir dakika içinde",
       "clock_title": "Sunucu saati",
       "email_off": "Kurulmadı. Konsol e-posta göndermiyor.",

@@ -199,14 +199,55 @@ export function restoreOutcome(
 		restored: readonly string[];
 		skipped: readonly string[];
 		warnings: readonly string[];
+		incomplete?: unknown;
 	},
 	picked: ReadonlySet<RestorePart['field']>
 ): 'ok' | 'partial' | 'none' {
 	if (!result.restored.length) return 'none';
-	if (result.warnings.length) return 'partial';
+	if (result.warnings.length || result.incomplete) return 'partial';
 	if (result.type !== 'full') return 'ok';
 	const skipped = [...picked].some((field) => result.skipped.includes(PART_IDS[field]));
 	return skipped ? 'partial' : 'ok';
+}
+
+/** The tables the console has a word for */
+const TABLE_LABELS: Record<string, string> = {
+	users: 'backup.stat_users',
+	peers: 'nav.devices',
+	audit_log: 'auditforward.group_audit'
+};
+
+/** A table the backup lacks: "Users (users)", other tables by their name */
+export function tableLabel(name: string, t: (key: string) => string): string {
+	const label = TABLE_LABELS[name];
+	return label ? `${t(label)} (${name})` : name;
+}
+
+/** What a backup lacks, for the question before a restore and its result; '' when nothing */
+export function restoreGaps(
+	gaps: { missing: readonly string[]; incomplete?: unknown } | null | undefined,
+	t: Translate
+): string {
+	if (!gaps?.missing.length) return '';
+	return t(gaps.incomplete ? 'backups_page.restore_incomplete' : 'backups_page.restore_not_in', {
+		tables: gaps.missing.map((name) => tableLabel(name, t)).join(', ')
+	});
+}
+
+/** The last backup failed or is incomplete: when, and why; '' when it did neither */
+export function lastBackupProblem(
+	status: ScheduleStatus | null | undefined,
+	t: Translate,
+	formatWhen: (at: string) => string
+): string {
+	if (!status?.last_error) return '';
+	const when = formatWhen(status.last_attempt_at ?? '');
+	const missing = status.last_validation?.missing;
+	if (!missing?.length) return t('backups_page.last_failed', { when, error: status.last_error });
+	return t('backups_page.last_incomplete', {
+		when,
+		missing: missing.map((m) => `${tableLabel(m.name, t)}: ${m.reason}`).join('; ')
+	});
 }
 
 /** A part of the server's result as the choices name it; others as the server wrote them */

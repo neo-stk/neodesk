@@ -1990,7 +1990,16 @@
     "updates_consequence": "Et nyt antal gælder efter næste opdatering.",
     "updates_title": "Før opdateringer",
     "where": "Hvor der skal gemmes",
-    "where_help": "NeoDesk-datamappen eller en mappe efter eget valg. Et netværksdrev skal først monteres af operativsystemet."
+    "where_help": "NeoDesk-datamappen eller en mappe efter eget valg. Et netværksdrev skal først monteres af operativsystemet.",
+    "incomplete_kept": "Sikkerhedskopien er ufuldstændig. Dette kunne ikke læses: {missing}. Resten er gemt i {file}.",
+    "incomplete_download": "Ingen download: sikkerhedskopien ville være ufuldstændig. Dette kunne ikke læses: {missing}. \"{button}\" gemmer resten på serveren.",
+    "incomplete_update": "Intet blev opdateret: sikkerhedskopien før opdateringen ville være ufuldstændig. Dette kunne ikke læses: {missing}. For at opdatere uden sikkerhedskopi skal du slå \"{option}\" fra eller køre {command} på serveren.",
+    "restore_incomplete": "Denne sikkerhedskopi er ufuldstændig. Den mangler: {tables}. Det, serveren har der, bliver.",
+    "restore_not_in": "Ikke i denne sikkerhedskopi: {tables}. Det, serveren har der, bliver. En tabel, som en nyere version tilføjede, kan ikke være i en ældre sikkerhedskopi.",
+    "restore_no_accounts": "Denne sikkerhedskopi indeholder ingen konti, så ingen kunne logge ind på en ny server efter gendannelsen. Sæt allow_missing_accounts til true for at gendanne den alligevel (--allow-missing-accounts).",
+    "restore_without_accounts": "Gendan uden konti. På en ny server kunne ingen logge ind bagefter.",
+    "last_failed": "Sikkerhedskopien fra {when} mislykkedes: {error}",
+    "last_incomplete": "Sikkerhedskopien fra {when} er ufuldstændig. Dette kunne ikke læses: {missing}"
   },
   "branding": {
     "app_name": "Ansøgningsnavn",
@@ -10430,7 +10439,6 @@
       "turned_on": "Enheder skal nu have servernøglen for at oprette forbindelse."
     },
     "side": {
-      "backup_failed": "Den seneste planlagte sikkerhedskopi mislykkedes: {error}",
       "backup_soon": "Inden for et minut",
       "clock_title": "Serverens ur",
       "email_off": "Ikke sat op. Konsollen sender ingen e-mails.",

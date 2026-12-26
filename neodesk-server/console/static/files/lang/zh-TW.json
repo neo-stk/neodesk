@@ -1984,7 +1984,16 @@
     "updates_consequence": "新數量在下一次更新後生效。",
     "updates_title": "更新前",
     "where": "儲存位置",
-    "where_help": "NeoDesk 資料資料夾，或您自己的資料夾。網路共用必須先由作業系統掛載。"
+    "where_help": "NeoDesk 資料資料夾，或您自己的資料夾。網路共用必須先由作業系統掛載。",
+    "incomplete_kept": "備份不完整。無法讀取：{missing}。其餘內容已儲存在 {file}。",
+    "incomplete_download": "未下載：備份會不完整。無法讀取：{missing}。「{button}」會將其餘內容儲存在伺服器上。",
+    "incomplete_update": "未更新任何內容：更新前的備份會不完整。無法讀取：{missing}。若要在沒有備份的情況下更新，請關閉「{option}」，或在伺服器上執行 {command}。",
+    "restore_incomplete": "此備份不完整。缺少：{tables}。這台伺服器會保留那裡現有的內容。",
+    "restore_not_in": "此備份中沒有：{tables}。這台伺服器會保留那裡現有的內容。新版本才加入的資料表不可能在舊備份中。",
+    "restore_no_accounts": "此備份不包含任何帳戶，因此還原後在新伺服器上將無人能登入。如仍要還原，請將 allow_missing_accounts 設為 true（--allow-missing-accounts）。",
+    "restore_without_accounts": "在沒有帳戶的情況下還原。在新伺服器上，之後將無人能登入。",
+    "last_failed": "{when} 的備份失敗：{error}",
+    "last_incomplete": "{when} 的備份不完整。無法讀取：{missing}"
   },
   "branding": {
     "app_name": "應用名稱",
@@ -10428,7 +10437,6 @@
       "turned_on": "裝置現在需要伺服器金鑰才能連線。"
     },
     "side": {
-      "backup_failed": "上次排程備份失敗：{error}",
       "backup_soon": "一分鐘內",
       "clock_title": "伺服器時鐘",
       "email_off": "未設定。主控台不會寄送郵件。",

@@ -2006,7 +2006,16 @@
     "updates_consequence": "Nowa liczba działa od następnej aktualizacji.",
     "updates_title": "Przed aktualizacjami",
     "where": "Gdzie zapisywać",
-    "where_help": "Folder danych NeoDesk lub własny folder. Udział sieciowy musi najpierw zamontować system operacyjny."
+    "where_help": "Folder danych NeoDesk lub własny folder. Udział sieciowy musi najpierw zamontować system operacyjny.",
+    "incomplete_kept": "Kopia zapasowa jest niepełna. Nie udało się odczytać: {missing}. Reszta jest zapisana w {file}.",
+    "incomplete_download": "Brak pobierania: kopia zapasowa byłaby niepełna. Nie udało się odczytać: {missing}. „{button}” zapisuje resztę na serwerze.",
+    "incomplete_update": "Nic nie zaktualizowano: kopia zapasowa przed aktualizacją byłaby niepełna. Nie udało się odczytać: {missing}. Aby zaktualizować bez kopii, wyłącz „{option}” lub uruchom na serwerze {command}.",
+    "restore_incomplete": "Ta kopia zapasowa jest niepełna. Brakuje: {tables}. To, co ten serwer tam ma, pozostanie.",
+    "restore_not_in": "Nie ma w tej kopii zapasowej: {tables}. To, co ten serwer tam ma, pozostanie. Tabeli dodanej w nowszej wersji nie może być w starszej kopii.",
+    "restore_no_accounts": "Ta kopia zapasowa nie zawiera kont, więc po przywróceniu na nowym serwerze nikt nie mógłby się zalogować. Aby mimo to ją przywrócić, ustaw allow_missing_accounts na true (--allow-missing-accounts).",
+    "restore_without_accounts": "Przywróć bez kont. Na nowym serwerze nikt nie mógłby się potem zalogować.",
+    "last_failed": "Kopia zapasowa z {when} nie powiodła się: {error}",
+    "last_incomplete": "Kopia zapasowa z {when} jest niepełna. Nie udało się odczytać: {missing}"
   },
   "branding": {
     "app_name": "Nazwa aplikacji",
@@ -10508,7 +10517,6 @@
       "turned_on": "Urządzenia potrzebują teraz klucza serwera, aby się połączyć."
     },
     "side": {
-      "backup_failed": "Ostatnia zaplanowana kopia nie powiodła się: {error}",
       "backup_soon": "W ciągu minuty",
       "clock_title": "Zegar serwera",
       "email_off": "Nieskonfigurowane. Konsola nie wysyła e-maili.",

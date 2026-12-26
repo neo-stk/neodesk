@@ -1984,7 +1984,16 @@
     "updates_consequence": "Un nuovo numero si applica dopo il prossimo aggiornamento.",
     "updates_title": "Prima degli aggiornamenti",
     "where": "Dove salvare",
-    "where_help": "La cartella dati di NeoDesk, o una cartella tua. Una condivisione di rete deve prima essere montata dal sistema operativo."
+    "where_help": "La cartella dati di NeoDesk, o una cartella tua. Una condivisione di rete deve prima essere montata dal sistema operativo.",
+    "incomplete_kept": "Il backup è incompleto. Non è stato possibile leggere: {missing}. Il resto è salvato in {file}.",
+    "incomplete_download": "Nessun download: il backup sarebbe incompleto. Non è stato possibile leggere: {missing}. \"{button}\" salva il resto sul server.",
+    "incomplete_update": "Nessun aggiornamento eseguito: il backup prima dell'aggiornamento sarebbe incompleto. Non è stato possibile leggere: {missing}. Per aggiornare senza backup, disattiva \"{option}\" o esegui {command} sul server.",
+    "restore_incomplete": "Questo backup è incompleto. Mancano: {tables}. Questo server mantiene ciò che ha lì.",
+    "restore_not_in": "Non in questo backup: {tables}. Questo server mantiene ciò che ha lì. Una tabella arrivata con una versione più recente non può essere in un backup precedente.",
+    "restore_no_accounts": "Questo backup non contiene account, quindi su un nuovo server nessuno potrebbe accedere dopo il ripristino. Per ripristinarlo comunque, imposta allow_missing_accounts su true (--allow-missing-accounts).",
+    "restore_without_accounts": "Ripristina senza account. Su un nuovo server nessuno potrebbe poi accedere.",
+    "last_failed": "Il backup del {when} non è riuscito: {error}",
+    "last_incomplete": "Il backup del {when} è incompleto. Non è stato possibile leggere: {missing}"
   },
   "branding": {
     "app_name": "Nome applicazione",
@@ -10424,7 +10433,6 @@
       "turned_on": "Ora i dispositivi hanno bisogno della chiave del server per connettersi."
     },
     "side": {
-      "backup_failed": "L'ultimo backup pianificato non è riuscito: {error}",
       "backup_soon": "Entro un minuto",
       "clock_title": "Orologio del server",
       "email_off": "Non configurato. La console non invia email.",

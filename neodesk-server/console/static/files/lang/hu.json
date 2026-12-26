@@ -1990,7 +1990,16 @@
     "updates_consequence": "Az új szám a következő frissítés után érvényes.",
     "updates_title": "Frissítések előtt",
     "where": "Hová mentsen",
-    "where_help": "A NeoDesk adatmappája vagy egy saját mappa. A hálózati megosztást előbb az operációs rendszernek csatolnia kell."
+    "where_help": "A NeoDesk adatmappája vagy egy saját mappa. A hálózati megosztást előbb az operációs rendszernek csatolnia kell.",
+    "incomplete_kept": "A biztonsági mentés hiányos. Ezt nem lehetett beolvasni: {missing}. A többi itt van mentve: {file}.",
+    "incomplete_download": "Nincs letöltés: a biztonsági mentés hiányos lenne. Ezt nem lehetett beolvasni: {missing}. A(z) „{button}” a többit a szerverre menti.",
+    "incomplete_update": "Semmi sem frissült: a frissítés előtti biztonsági mentés hiányos lenne. Ezt nem lehetett beolvasni: {missing}. Mentés nélküli frissítéshez kapcsolja ki ezt: „{option}”, vagy futtassa a szerveren: {command}.",
+    "restore_incomplete": "Ez a biztonsági mentés hiányos. Hiányzik: {tables}. Ami ezen a szerveren ott van, megmarad.",
+    "restore_not_in": "Nincs ebben a biztonsági mentésben: {tables}. Ami ezen a szerveren ott van, megmarad. Egy újabb verzióval érkezett tábla nem lehet benne egy régebbi mentésben.",
+    "restore_no_accounts": "Ez a biztonsági mentés nem tartalmaz fiókokat, ezért a visszaállítás után egy új szerveren senki sem tudna bejelentkezni. Ha mégis visszaállítja, állítsa az allow_missing_accounts értékét true-ra (--allow-missing-accounts).",
+    "restore_without_accounts": "Visszaállítás fiókok nélkül. Egy új szerveren utána senki sem tudna bejelentkezni.",
+    "last_failed": "A mentés nem sikerült ({when}): {error}",
+    "last_incomplete": "A mentés hiányos ({when}). Ezt nem lehetett beolvasni: {missing}"
   },
   "branding": {
     "app_name": "Alkalmazás neve",
@@ -10430,7 +10439,6 @@
       "turned_on": "Az eszközöknek mostantól kell a szerverkulcs a csatlakozáshoz."
     },
     "side": {
-      "backup_failed": "Az utolsó ütemezett mentés nem sikerült: {error}",
       "backup_soon": "Egy percen belül",
       "clock_title": "Szerver órája",
       "email_off": "Nincs beállítva. A konzol nem küld e-mailt.",
