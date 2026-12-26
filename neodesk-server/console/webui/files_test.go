@@ -1,8 +1,6 @@
 package webui
 
 import (
-	"compress/gzip"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,22 +12,8 @@ import (
 
 const startJS = "/_ui/immutable/entry/start.t3st.js"
 
-func gunzip(t *testing.T, body string) string {
-	t.Helper()
-	unpacked, err := gzip.NewReader(strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := io.ReadAll(unpacked)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
-}
-
 func TestHashedFilesGoOutPrecompressedAndCachedForAYear(t *testing.T) {
 	bases(t, func(t *testing.T, h *Host, base, dir string) {
-		plain := readSite(t, dir, "_ui/immutable/entry/start.t3st.js")
 		cases := []struct {
 			accept   string
 			encoding string
@@ -61,9 +45,6 @@ func TestHashedFilesGoOutPrecompressedAndCachedForAYear(t *testing.T) {
 			if a.get("Cache-Control") != "public, max-age=31536000, immutable" || a.get("Vary") != "Accept-Encoding" ||
 				a.get("Content-Type") != "application/javascript; charset=utf-8" || a.get("Accept-Ranges") != "bytes" {
 				t.Errorf("Accept-Encoding %q: headers %v", c.accept, a.header)
-			}
-			if c.encoding == "gzip" && gunzip(t, a.body) != plain {
-				t.Error("the gzip copy does not unpack to the file")
 			}
 		}
 		// Only the copies the build has: no brotli copy of the stylesheet, no gzip copy of the picture

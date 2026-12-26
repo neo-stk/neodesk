@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -378,5 +377,4 @@ func TestCompileJSPattern(t *testing.T) {
 			t.Errorf("%s compiled to %v, want an error", source, re)
 		}
 	}
-	var _ *regexp.Regexp = rest
 }
