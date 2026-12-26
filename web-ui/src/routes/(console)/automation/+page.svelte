@@ -225,13 +225,15 @@
 		const enable = !r.enabled;
 		// Turning a rule off asks first whether a pause would do
 		if (!enable) {
-			snoozeAsk = { question: snoozeQuestion('turn_off', t, { rule: r.name }), rule: r };
+			snoozeAsk = { question: snoozeQuestion('turn_off', t, { rule: ruleNameText(r.name) }), rule: r };
 			return;
 		}
 		try {
 			await updateRule(r.id, { enabled: enable });
 			toast.success(
-				t(enable ? 'automation.rule_enabled_toast' : 'automation.rule_disabled_toast', { name: r.name })
+				t(enable ? 'automation.rule_enabled_toast' : 'automation.rule_disabled_toast', {
+					name: ruleNameText(r.name)
+				})
 			);
 			void loadRules();
 		} catch (err) {
@@ -296,7 +298,7 @@
 	async function resume(r: AlertRule) {
 		try {
 			await resumeRule(r.id);
-			toast.success(t('maintenance.rule_resumed_toast', { name: r.name }));
+			toast.success(t('maintenance.rule_resumed_toast', { name: ruleNameText(r.name) }));
 		} catch (err) {
 			toast.error(`${t('automation.rule_save_failed')} ${message(err)}`.trim());
 		}
@@ -319,7 +321,7 @@
 	async function removeRule(r: AlertRule) {
 		const ok = await confirm({
 			title: t('automation.delete_rule'),
-			message: t('automation.delete_rule_confirm', { name: r.name }),
+			message: t('automation.delete_rule_confirm', { name: ruleNameText(r.name) }),
 			confirmLabel: t('automation.delete_rule_menu'),
 			confirmIcon: ICONS.delete,
 			danger: true
@@ -327,7 +329,7 @@
 		if (!ok) return;
 		try {
 			await deleteRule(r.id);
-			toast.success(t('automation.rule_deleted', { name: r.name }));
+			toast.success(t('automation.rule_deleted', { name: ruleNameText(r.name) }));
 			void loadRules();
 		} catch (err) {
 			toast.error(`${t('automation.rule_delete_failed')} ${message(err)}`.trim());
@@ -730,7 +732,7 @@
 			onclick={() => (ruleSheet = { rule: r })}>{t('actions.edit')}</Button
 		><MenuButton
 			kebab
-			label={t('automation.rule_actions', { name: r.name })}
+			label={t('automation.rule_actions', { name: ruleNameText(r.name) })}
 			bind:open={
 				() => ruleMenuFor === r.id,
 				(v) => (ruleMenuFor = v ? r.id : ruleMenuFor === r.id ? null : ruleMenuFor)
@@ -740,7 +742,8 @@
 				<MenuItem
 					icon="pause"
 					haspopup="dialog"
-					onselect={() => (snoozeAsk = { question: snoozeQuestion('pause', t, { rule: r.name }), rule: r })}
+					onselect={() =>
+						(snoozeAsk = { question: snoozeQuestion('pause', t, { rule: ruleNameText(r.name) }), rule: r })}
 					>{t('maintenance.rule_pause_menu')}…</MenuItem
 				>
 				{#if r.pause_ends_at || r.paused_by}
