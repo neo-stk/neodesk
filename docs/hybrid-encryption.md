@@ -55,7 +55,8 @@ The minimum an admin sets (**Oldest key exchange**, `min_kx_version`) is compare
 | Session without encryption: direct IP access, or a controller that has no key for the device | refused, it runs 0. An installed NeoDesk app refuses it at minimum 0 too | refused |
 | Session of the web viewer | the viewer refuses a device that offers 0 | refuses 0 and 1 |
 | App to ID server over TCP, with the exchange | the server refuses requests over version 0, the app refuses nothing | the server refuses 0 and 1, the app refuses nothing |
-| App to ID server without the exchange: plain TCP, WebSocket, UDP | let in | let in |
+| App to ID server over WebSocket, with the exchange | let in, it runs 2 | let in |
+| App to ID server without the exchange: plain TCP or WebSocket, UDP | let in | let in |
 | The console's own connection to the ID server for the viewer | let in | let in |
 | Heartbeats and API requests | nothing changes | the app takes format 2 only, the server still opens format 1, which old apps need to get their update |
 | RDP, VNC, MeshCentral and CDAP devices | nothing changes | nothing changes |
@@ -86,8 +87,25 @@ The initiator seals with the first key and the responder with the second. Frames
 **What this doesn't cover:**
 
 - On the signal channel a server's signed offer from before its update has no `nd_kem_pk` and carries no time. Someone who sits in between now can present such an offer, and the app runs version 1. With a quantum computer they could later read what went over that connection: who connected to whom, and tokens that have long expired. No setting stops that in the app, because reaching the server counts more. Sessions have no such gap as long as the device's old connection keys are gone.
-- WebSocket signal connections run no key exchange of their own. Over `wss://` TLS protects them, over `ws://` nothing does. The apps use `ws://` when the server is given as an IP address or its API address is not HTTPS.
+- A WebSocket connection to the ID server without the exchange (next section). Over `wss://` TLS protects it, over `ws://` nothing does. The apps use `ws://` when the server is given as an IP address or its API address is not HTTPS.
 - Messages over UDP and direct IP sessions are not encrypted.
+
+### On the ID server's WebSocket
+
+The ID server runs the exchange of its TCP port on its WebSocket too, for an app that asks, on its own port and at `/ws/id` of the console:
+
+1. The app asks for the subprotocol `neodesk-kx` in `Sec-WebSocket-Protocol`.
+2. The server's answer to the upgrade names `neodesk-kx`, and its first message is its `KeyExchange`. An answer without the subprotocol, from an older server or through a proxy that drops the header, means no exchange: messages go as they are.
+3. The app answers with its `KeyExchange`, version 2 only. The server gives all of this 30 seconds. Anything else, an empty message or a key that doesn't fit ends the connection without a message.
+4. Every binary message after that is one sealed `RendezvousMessage`, without the length TCP puts in front. One that doesn't open ends the connection. From here on empty messages keep it open; they are never sealed and don't count.
+
+What the server hands out only over a secure channel, it hands out here as well: the caller secret in a `RelayResponse` that vouches for the signed-in account.
+
+The server says that it can do this with `"ws_kx": true` in the sealed answer to a heartbeat, never in a plain one, and in its key answer, signed ([below](#the-servers-key)).
+
+A reverse proxy has to pass `Sec-WebSocket-Protocol` on, both ways. nginx, Caddy and Traefik do that by themselves. In nginx, leave out a `proxy_set_header` line that empties it.
+
+Between two computers, the relay's WebSocket carries what the session itself encrypts, as the relay's TCP port does.
 
 ## Heartbeats and API requests: format 2
 
@@ -99,8 +117,10 @@ The initiator seals with the first key and the responder with the second. Frames
 |---|---|
 | `kem_public_key` | base64, 1216 bytes |
 | `kem_signature` | base64, the server key's signature over the frame `neodesk telemetry2 key`, nonce, X25519 key (32 bytes, as in `public_key`), hybrid key (1216 bytes) |
+| `ws_kx` | `true`: the ID server's WebSocket runs the key exchange |
+| `ws_kx_signature` | base64, the server key's signature over the frame `neodesk telemetry2 key ws_kx`, nonce. `ws_kx` counts only with it |
 
-Without a valid nonce in the request both are left out. A server that has a hybrid key sets bit 255 of the X25519 key in `public_key`, always. X25519 ignores the bit and the signature of format 1 covers it. `key_id` stays what it is in format 1: the first 16 hex digits of SHA-256 of the X25519 key without that bit.
+Without a valid nonce in the request all four are left out. A server that has a hybrid key sets bit 255 of the X25519 key in `public_key`, always. X25519 ignores the bit and the signature of format 1 covers it. `key_id` stays what it is in format 1: the first 16 hex digits of SHA-256 of the X25519 key without that bit.
 
 The server keeps its hybrid keys like the ones of format 1, sealed with `.device_vault_key` and in no backup, but in a row of their own that an older version doesn't touch. They are renewed on the same schedule.
 

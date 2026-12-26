@@ -348,6 +348,9 @@ func (s *Server) writeHeartbeatResponse(w http.ResponseWriter, deviceID string, 
 	// peers below it in both roles. Only the signed answer carries it, so
 	// nobody in between can lower it (kx_minimum.go)
 	payload["min_kx_version"] = s.cfg.MinKxVersion()
+	// The ID server's WebSocket runs the key exchange for an app that asks
+	// for it (signal/ws.go), so an app that knows it can insist on it
+	payload["ws_kx"] = true
 	// How old an audit record may be for its own time to count: the app drops
 	// an older one, and one of a server that says nothing sooner
 	payload["audit_max_age_seconds"] = int64(clientaudit.MaxHeld.Seconds())

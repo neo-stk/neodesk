@@ -24,6 +24,7 @@ import (
 // bytes are sealed and signed. This file is the server's side of it.
 const (
 	telemetry2Key     = "neodesk telemetry2 key"
+	telemetry2KeyWS   = "neodesk telemetry2 key ws_kx"
 	telemetry2Request = "neodesk telemetry2 request"
 	// telemetry2Root is the request of a device's root service
 	// (root_channel.go)
@@ -248,13 +249,19 @@ func (s *Server) SealsRuleReads() bool {
 	return ok
 }
 
+// keyNonce is the nonce of a request for the key, 32 bytes.
+func keyNonce(nonce string) ([]byte, bool) {
+	raw, err := base64.RawURLEncoding.DecodeString(nonce)
+	return raw, err == nil && len(raw) == 32
+}
+
 // addHybridKey adds the hybrid key to the answer of GET /api/telemetry/key,
 // signed over the app's nonce, so that an old answer can't be given out again.
 // x25519 is the X25519 key as it is published. A request without a nonce is
 // one of an app that knows format 1 only.
 func (s *Server) addHybridKey(answer map[string]any, key telemetrykeys.Key, x25519 []byte, nonce string) {
-	raw, err := base64.RawURLEncoding.DecodeString(nonce)
-	if err != nil || len(raw) != 32 {
+	raw, ok := keyNonce(nonce)
+	if !ok {
 		return
 	}
 	public := key.Hybrid.PublicKey()

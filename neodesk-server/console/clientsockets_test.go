@@ -81,3 +81,31 @@ func TestClientSocketsOnTheConsolePort(t *testing.T) {
 		t.Errorf("/ws/id without an upgrade: %d, want 404", res.StatusCode)
 	}
 }
+
+// TestTheClientSocketPassesTheSubprotocolOn: the subprotocol an app asks for
+// at the console's address reaches the ID server, and its answer the app.
+func TestTheClientSocketPassesTheSubprotocolOn(t *testing.T) {
+	w := newWorld(t, setup{options: func(o *Options) {
+		o.ClientSockets = ClientSockets{Signal: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if c, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"neodesk-kx"}}); err == nil {
+				c.CloseNow()
+			}
+		})}
+	}})
+	srv := httptest.NewServer(w.s)
+	defer srv.Close()
+	for asked, want := range map[string]string{"neodesk-kx": "neodesk-kx", "": ""} {
+		var opts websocket.DialOptions
+		if asked != "" {
+			opts.Subprotocols = []string{asked}
+		}
+		c, _, err := websocket.Dial(t.Context(), "ws"+strings.TrimPrefix(srv.URL, "http")+"/ws/id", &opts)
+		if err != nil {
+			t.Fatalf("asked for %q: %v", asked, err)
+		}
+		if got := c.Subprotocol(); got != want {
+			t.Errorf("asked for %q: the answer names %q", asked, got)
+		}
+		c.CloseNow()
+	}
+}

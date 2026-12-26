@@ -454,5 +454,11 @@ func (s *Server) handleTelemetryKey(w http.ResponseWriter, r *http.Request) {
 	if hasHybrid {
 		s.addHybridKey(answer, hybridKey, public[:], r.URL.Query().Get("nonce"))
 	}
+	if nonce, ok := keyNonce(r.URL.Query().Get("nonce")); ok {
+		// As in the sealed heartbeat (writeHeartbeatResponse), for the apps
+		// that send none
+		answer["ws_kx"] = true
+		answer["ws_kx_signature"] = base64.StdEncoding.EncodeToString(ed25519.Sign(s.keyPair.PrivateKey, hybrid.Frame(telemetry2KeyWS, nonce)))
+	}
 	writeJSON(w, http.StatusOK, answer)
 }

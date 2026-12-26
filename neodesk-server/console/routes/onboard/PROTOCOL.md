@@ -430,10 +430,10 @@ SHA-256 on the ticket (in memory, in Valkey for a cluster, on central for
 a relay node's ticket). The secret goes to the initiator only, in the
 `nd_caller_secret` field (1001) of the RelayResponse signal sends it, and
 only over a channel that is authenticated and encrypted: a TCP connection
-that did the secure handshake with the server key, or the console's
-bridge of a browser whose upgrade came over HTTPS (the bridge's proof
+or WebSocket that did the secure handshake with the server key, or the
+console's bridge of a browser whose upgrade came over HTTPS (the bridge's proof
 says so, as the console's TRUST_PROXY setting reads it). UDP, plain TCP
-and WebSocket connections get none, and signal clears any value a device
+and plain WebSocket connections get none, and signal clears any value a device
 put into its own RelayResponse. The secret goes to the connection the
 request came on and to no other: the answer to a RequestRelay, or, for a
 ticket the device's RelayResponse makes, the connection the pending

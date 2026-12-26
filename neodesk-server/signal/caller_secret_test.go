@@ -42,7 +42,7 @@ func liveHash(t *testing.T, relayUUID string) relay.LivePair {
 // one the address finds: a secure connection that holds the address gets
 // nothing for a request that came on a plain one (second review).
 func TestTheCallerSecretGoesOnlyToTheInitiatorOverASecureChannel(t *testing.T) {
-	secure := &tcpPunchConn{secure: &cryptopkg.SecureTCPConn{}}
+	secure := &tcpPunchConn{secure: &cryptopkg.SecureTCPConn{Cipher: &cryptopkg.Cipher{}}}
 	for _, c := range []struct {
 		name   string
 		from   *tcpPunchConn
@@ -54,7 +54,7 @@ func TestTheCallerSecretGoesOnlyToTheInitiatorOverASecureChannel(t *testing.T) {
 		{"the console's bridge of a browser without HTTPS", &tcpPunchConn{panel: true}, nil, false},
 		{"plain TCP", &tcpPunchConn{}, nil, false},
 		{"WebSocket", nil, nil, false},
-		{"plain TCP while a secure connection holds the address", &tcpPunchConn{}, &tcpPunchConn{secure: &cryptopkg.SecureTCPConn{}}, false},
+		{"plain TCP while a secure connection holds the address", &tcpPunchConn{}, &tcpPunchConn{secure: &cryptopkg.SecureTCPConn{Cipher: &cryptopkg.Cipher{}}}, false},
 		{"WebSocket while the bridge holds the address", nil, &tcpPunchConn{panel: true, panelTLS: true}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
