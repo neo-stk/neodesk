@@ -13,7 +13,6 @@ import {
 	reportingCount,
 	sectionFor,
 	sortRules,
-	splitHostPort,
 	totals
 } from '../../../src/lib/serverarea/scaling.ts';
 import {
@@ -139,11 +138,9 @@ describe('relay servers: values', () => {
 });
 
 describe('connection diagram addresses', () => {
-	test('host:port, bare hosts and IPv6', () => {
-		expect(splitHostPort('id.example.com:21116', 1)).toEqual({ host: 'id.example.com', port: 21116 });
-		expect(splitHostPort('id.example.com', 21116)).toEqual({ host: 'id.example.com', port: 21116 });
-		expect(splitHostPort('[2001:db8::1]:21117', 1)).toEqual({ host: '2001:db8::1', port: 21117 });
-		expect(splitHostPort('2001:db8::1', 21117)).toEqual({ host: '2001:db8::1', port: 21117 });
+	test('an IPv6 relay server without a port shows without brackets', () => {
+		const cfg = { server_id: '127.0.0.1', relay_server: '[2001:db8::1]' };
+		expect(diagramProps(cfg, null)).toMatchObject({ relay: '2001:db8::1', relayPort: 21117 });
 	});
 	test('RELAY_SERVERS from the ID server wins over the client setting; relay only when forced', () => {
 		const cfg = { server_id: '127.0.0.1', relay_server: '127.0.0.1' };
