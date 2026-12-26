@@ -282,6 +282,60 @@ const (
 	wanRecordUploadTime  = 5 * time.Minute
 )
 
+// The recording uploads a minute with a device's live token, apart from every
+// other request (recordingBudget). The apps send a piece a second at most for
+// each screen they record, so a computer's budget is four screens at that
+// rate. At 1080p and the best quality it is 23 pieces a minute, and an
+// address, a reverse proxy's too, carries 260 such computers.
+const (
+	recordingsPerDevice  = 240
+	recordingsPerAddress = 6000
+)
+
+// recordingBudget counts the recording uploads with a live device token. They
+// don't count against the other limits then: a computer that records would
+// use up what the others behind its address have for everything else.
+type recordingBudget struct {
+	limiters []*Limiter
+	// live reports whether a request carries a live device token. The
+	// limiters count in front of it, so nobody has tokens looked up at will
+	live func(r *http.Request) bool
+}
+
+// newRecordingBudget is a budget for the addresses cfg.Key names.
+func newRecordingBudget(cfg Config, live func(*http.Request) bool) *recordingBudget {
+	cfg.WindowMs = 60 * 1000
+	device, address := cfg, cfg
+	device.Max, device.Key = recordingsPerDevice, func(r *http.Request) string { return wanDeviceKey(r, wanRecordUpload, nil) + "|" + cfg.Key(r) }
+	address.Max, address.Name = recordingsPerAddress, strings.TrimSuffix(cfg.Name, "Limiter")+"AddressLimiter"
+	return &recordingBudget{[]*Limiter{New(device), New(address)}, live}
+}
+
+// recordingCounted marks a request a recordingBudget has counted.
+type recordingCounted struct{}
+
+// take counts r when it is a recording upload with a token. own says that the
+// token is live, so no other limit counts r. counted is r with a mark then: an
+// upload from the client API port passes the console's limits as well, and
+// isn't counted twice. When ok is false, take has answered 429.
+func (b *recordingBudget) take(w http.ResponseWriter, r *http.Request) (counted *http.Request, own, ok bool) {
+	if r.Context().Value(recordingCounted{}) != nil {
+		return r, true, true
+	}
+	if b.live == nil || !isRecordUpload(r) || wanDeviceKey(r, wanRecordUpload, nil) == "" {
+		return r, false, true
+	}
+	for _, l := range b.limiters {
+		if !l.allow(w, r, wanRecordUpload) {
+			return r, false, false
+		}
+	}
+	if !b.live(r) {
+		return r, false, true
+	}
+	return r.WithContext(context.WithValue(r.Context(), recordingCounted{}, true)), true, true
+}
+
 // isRecordUpload reports a recording upload.
 func isRecordUpload(r *http.Request) bool {
 	return r.Method == http.MethodPost && httpx.RawPath(r) == wanRecordUpload
@@ -487,6 +541,9 @@ type WANOptions struct {
 	// carries, and answers the request when it carries none (ok false). It is
 	// asked before the body is read. nil leaves the check to the route.
 	UploadToken func(w http.ResponseWriter, r *http.Request) (device string, ok bool)
+	// LiveToken reports whether a request carries a live device token, which
+	// gives a recording upload a budget of its own (recordingBudget).
+	LiveToken func(r *http.Request) bool
 	// Uploads is the room for recording uploads, shared with the other ports
 	// that take them. nil gives the port its own.
 	Uploads *Uploads
@@ -523,7 +580,9 @@ type wanMessage struct {
 //     (wanCompanionUpdates, outside the 60), 600 for GET
 //     /api/telemetry/key (also outside the 60), 5 for /api/login and
 //     /api/logout; 20 for POST under /api/audit/, per device where the
-//     post names one, else per address.
+//     post names one, else per address; a recording upload with a live
+//     device token (LiveToken) outside all of these, 240 per token and
+//     address and 6000 per address (recordingBudget).
 //  6. POST needs the media type application/json (any letter case) in
 //     its Content-Type, or it gets 415; a recording upload carries bytes.
 //  7. A recording upload needs a live device token (UploadToken) and room
@@ -616,6 +675,7 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			return p != "/api/login" && p != "/api/logout"
 		}})
 
+	recordings := newRecordingBudget(Config{Name: "wanRecordingLimiter", Message: wanMessage{"Too many requests"}, Key: key, Now: opts.Now}, opts.LiveToken)
 	large := &largeBodies{by: map[string]int{}}
 	return func(next http.Handler) http.Handler {
 		inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -652,8 +712,12 @@ func WANStack(opts WANOptions) func(http.Handler) http.Handler {
 			if named != "" {
 				r = r.WithContext(context.WithValue(r.Context(), wanDevice{}, named))
 			}
+			var upload, ok bool
+			if r, upload, ok = recordings.take(w, r); !ok {
+				return
+			}
 			for _, l := range []*Limiter{global, companionUpdates, keyFetches, ceiling, perDevice, addressBook, signInPoll, audit, login} {
-				if !l.allow(w, r, p) {
+				if !upload && !l.allow(w, r, p) {
 					return
 				}
 			}

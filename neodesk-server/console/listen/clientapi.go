@@ -155,6 +155,7 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 		wan.Uploads = d.Limits.Uploads
 	}
 	if d.Authn != nil {
+		wan.LiveToken = d.LiveDeviceToken
 		wan.UploadToken = func(w http.ResponseWriter, r *http.Request) (device string, ok bool) {
 			d.RequireDeviceToken(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { device, ok = kit.Device(r).DeviceID, true })).
 				ServeHTTP(w, kit.Begin(r, trust, nil))

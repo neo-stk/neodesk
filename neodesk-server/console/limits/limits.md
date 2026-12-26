@@ -31,6 +31,8 @@ read" is a GET or HEAD with a session.
 | `FileAccess` | `fileAccessLimiter` | 60 s | `FILE_ACCESS_RATE_LIMIT_MAX`, 120 | address | nothing | Too many file requests. Please try again later. |
 | `Register` | `registerLimiter` | 60 s | `ND_REGISTER_RATE_LIMIT_MAX`, 20 | address | nothing | Too many registration requests. Please slow down. |
 | `Invitation` | `invitationLimiter` (Go only) | 15 min | 20, fixed | address | nothing | Too many invitation requests. Please try again later. |
+| `recordings` | `recordingLimiter` (Go only) | 60 s | 240, fixed | device token and address | everything but `POST /api/record` with a bearer token | Too many requests. Please try again later. |
+| `recordings` | `recordingAddressLimiter` (Go only) | 60 s | 6000, fixed | address | everything but `POST /api/record` with a bearer token | Too many requests. Please try again later. |
 
 Every 429 body is `{"success":false,"error":"<text>"}`.
 
@@ -39,6 +41,12 @@ the digits is ignored (`7.9` and `7abc` are 7). A negative maximum refuses
 every request.
 
 ## In front of every route: `Set.AppLevel()`
+
+A recording upload (`POST /api/record`) passes the two `recordings` limiters
+first. With a live device token it passes none of those below; without one it
+counts against them like any other request. The token is looked up after the two
+have counted. An upload that came through the client API port was counted there
+(`wanRecordingLimiter`, `wanRecordingAddressLimiter`) and isn't counted again.
 
 Node mounted these in `server.js` (step 11 of the pipeline) with
 `app.use(path, limiter)`: the path itself and everything below it, in any
@@ -148,6 +156,8 @@ Sign-in and enrollment paths (`/api/login`, `/api/logout`,
 | `wanAddressBookLimiter` | 600 | the address book entry API (`/api/ab/settings`, `/api/ab/shared/profiles`, `/api/ab/peers` and the paths with a book's GUID) with a bearer token, per device and address: the apps send one request per entry or tag they change | `{"error":"Too many requests"}` |
 | `wanCompanionUpdateLimiter` | 3000 | `GET /api/companion-update/...` (an update's manifest, signature and package) that names no device, per address and outside the 60: installed Companions name no device there, and those behind one office address check at about the same time after start-up | `{"error":"Too many requests"}` |
 | `wanTelemetryKeyLimiter` | 600 | `GET /api/telemetry/key` that names no device, per address and outside the 60: without the server's key an app seals nothing | `{"error":"Too many requests"}` |
+| `wanRecordingLimiter` | 240 | `POST /api/record` with a bearer token, per token and address. With a live device token the upload counts against this and the next limiter only | `{"error":"Too many requests"}` |
+| `wanRecordingAddressLimiter` | 6000 | the same uploads, all computers of the address together | `{"error":"Too many requests"}` |
 | `wanSignInPollLimiter` | 180 | `GET /api/oidc/auth-query`, which the desktop app asks every second during a browser sign-in | `{"error":"Too many requests"}` |
 | `wanAuditLimiter` | 20 | POST below `/api/audit/`, per device and address when it names a device | `{"error":"Audit rate limit exceeded"}` |
 | `wanLoginLimiter` | 5 | `/api/login`, `/api/logout` | `{"error":"Too many requests, please try again later"}` |

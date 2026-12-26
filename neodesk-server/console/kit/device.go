@@ -76,6 +76,13 @@ func (d *Deps) RequireDeviceToken(next http.Handler) http.Handler {
 	})
 }
 
+// LiveDeviceToken reports whether r carries a device token RequireDeviceToken
+// takes. It answers nothing and notes no refusal.
+func (d *Deps) LiveDeviceToken(r *http.Request) bool {
+	_, err := d.Authn.RequireDeviceToken(r.Context(), httpx.Latin1(r.Header.Get("Authorization")))
+	return err == nil
+}
+
 // RequireTokenDeviceMatch refuses a request that names another device than
 // the one its token is bound to. It goes behind RequireDeviceToken. The
 // device a request names is the first of these that names one: the body's

@@ -25,6 +25,10 @@ type Options struct {
 	// Refused is told about every request a limiter refuses (429), with
 	// the limiter's name; nil tells nobody.
 	Refused func(r *http.Request, limiter string)
+	// LiveToken reports whether a request carries a live device token, which
+	// gives a recording upload a budget of its own (recordingBudget); nil
+	// leaves the uploads with the other requests.
+	LiveToken func(r *http.Request) bool
 }
 
 // message is the body of a 429 answer of the console.
@@ -179,6 +183,8 @@ type Set struct {
 	// every port that takes them.
 	Uploads *Uploads
 
+	recordings *recordingBudget
+
 	opts Options
 }
 
@@ -254,6 +260,7 @@ func NewSet(opts Options) *Set {
 	s.FileAccess = limiter("fileAccessLimiter", minute, env("FILE_ACCESS_RATE_LIMIT_MAX", 120), "Too many file requests. Please try again later.", s.addressKey, nil)
 	s.Register = limiter("registerLimiter", minute, env("ND_REGISTER_RATE_LIMIT_MAX", 20), "Too many registration requests. Please slow down.", s.addressKey, nil)
 	s.Invitation = limiter("invitationLimiter", 15*minute, 20, "Too many invitation requests. Please try again later.", s.addressKey, nil)
+	s.recordings = newRecordingBudget(Config{Name: "recordingLimiter", Message: message{Error: "Too many requests. Please try again later."}, Key: s.addressKey, Now: opts.Now, Refused: opts.Refused}, opts.LiveToken)
 	s.PasswordLink = limiter("passwordLinkLimiter", 15*minute, 20, "Too many requests. Please try again later.", s.addressKey, nil)
 	return s
 }
@@ -279,7 +286,7 @@ func (s *Set) userOrAddressKey(prefix string, r *http.Request) string {
 
 // All lists the limiters.
 func (s *Set) All() []*Limiter {
-	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation}
+	return []*Limiter{s.API, s.SessionRead, s.TelemetryKey, s.Sealed, s.Widget, s.PanelRead, s.PanelPreference, s.ViewerPage, s.Login, s.TOTPVerify, s.PasswordChange, s.Upload, s.FileAccess, s.Register, s.Invitation, s.recordings.limiters[0], s.recordings.limiters[1]}
 }
 
 // telemetryKeyPath is the server's key the apps seal their requests to.
@@ -316,6 +323,9 @@ type mount struct {
 //  6. TelemetryKey for GET /api/telemetry/key
 //  7. API under /api/
 //
+// A recording upload with a live device token counts against its own budget
+// (recordingBudget) and none of these.
+//
 // "Under" is the path itself and everything below it, in any letter case.
 // The skips of the limiters read the path as the client sent it, so
 // /api//devices is no poll path.
@@ -338,6 +348,14 @@ func (s *Set) AppLevel() func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			raw := httpx.RawPath(r)
 			if _, _, ok := httpx.StripMount(raw, "/api/"); !ok {
+				next.ServeHTTP(w, r)
+				return
+			}
+			r, upload, ok := s.recordings.take(w, r)
+			if !ok {
+				return
+			}
+			if upload {
 				next.ServeHTTP(w, r)
 				return
 			}

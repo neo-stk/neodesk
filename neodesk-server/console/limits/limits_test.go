@@ -83,21 +83,23 @@ func TestEveryLimiterHasItsOwnAnswer(t *testing.T) {
 	set := newSet(c, map[string]string{"RATE_LIMIT_MAX": "1", "LOGIN_RATE_LIMIT_MAX": "1", "PANEL_READ_RATE_LIMIT_MAX": "1", "WIDGET_RATE_LIMIT_MAX": "1",
 		"PANEL_PREFERENCE_RATE_LIMIT_MAX": "1", "RDCLIENT_PAGE_RATE_LIMIT_MAX": "1", "UPLOAD_RATE_LIMIT_MAX": "1", "FILE_ACCESS_RATE_LIMIT_MAX": "1", "ND_REGISTER_RATE_LIMIT_MAX": "1"})
 	want := map[string]string{
-		"apiLimiter":             "Too many requests. Please try again later.",
-		"sessionReadLimiter":     "Too many requests. Please slow down.",
-		"telemetryKeyLimiter":    "Too many requests. Please try again later.",
-		"sealedLimiter":          "Too many requests. Please try again later.",
-		"widgetLimiter":          "Too many widget requests. Please slow down.",
-		"panelReadLimiter":       "Too many panel read requests. Please slow down.",
-		"panelPreferenceLimiter": "Too many layout save requests. Please slow down.",
-		"rdClientPageLimiter":    "Too many remote page requests. Please slow down.",
-		"loginLimiter":           "Too many login attempts. Please try again in a minute.",
-		"totpVerifyLimiter":      "Too many verification attempts. Please try again in a minute.",
-		"passwordChangeLimiter":  "Too many password change attempts. Please try again later.",
-		"uploadLimiter":          "Too many upload requests. Please try again later.",
-		"fileAccessLimiter":      "Too many file requests. Please try again later.",
-		"registerLimiter":        "Too many registration requests. Please slow down.",
-		"invitationLimiter":      "Too many invitation requests. Please try again later.",
+		"apiLimiter":              "Too many requests. Please try again later.",
+		"sessionReadLimiter":      "Too many requests. Please slow down.",
+		"telemetryKeyLimiter":     "Too many requests. Please try again later.",
+		"sealedLimiter":           "Too many requests. Please try again later.",
+		"widgetLimiter":           "Too many widget requests. Please slow down.",
+		"panelReadLimiter":        "Too many panel read requests. Please slow down.",
+		"panelPreferenceLimiter":  "Too many layout save requests. Please slow down.",
+		"rdClientPageLimiter":     "Too many remote page requests. Please slow down.",
+		"loginLimiter":            "Too many login attempts. Please try again in a minute.",
+		"totpVerifyLimiter":       "Too many verification attempts. Please try again in a minute.",
+		"passwordChangeLimiter":   "Too many password change attempts. Please try again later.",
+		"uploadLimiter":           "Too many upload requests. Please try again later.",
+		"fileAccessLimiter":       "Too many file requests. Please try again later.",
+		"registerLimiter":         "Too many registration requests. Please slow down.",
+		"invitationLimiter":       "Too many invitation requests. Please try again later.",
+		"recordingLimiter":        "Too many requests. Please try again later.",
+		"recordingAddressLimiter": "Too many requests. Please try again later.",
 	}
 	if len(set.All()) != len(want) {
 		t.Fatalf("%d limiters, want %d", len(set.All()), len(want))
@@ -338,6 +340,7 @@ func TestSetFromEnvironment(t *testing.T) {
 		"panelPreferenceLimiter": {time.Minute, 30}, "rdClientPageLimiter": {time.Minute, 120}, "loginLimiter": {time.Minute, 5}, "totpVerifyLimiter": {time.Minute, 5},
 		"passwordChangeLimiter": {5 * time.Minute, 3}, "uploadLimiter": {time.Minute, 30}, "fileAccessLimiter": {time.Minute, 120},
 		"registerLimiter": {time.Minute, 20}, "invitationLimiter": {15 * time.Minute, 20}, "telemetryKeyLimiter": {time.Minute, 600}, "sealedLimiter": {time.Minute, 600},
+		"recordingLimiter": {time.Minute, 240}, "recordingAddressLimiter": {time.Minute, 6000},
 	}
 	for _, l := range set.All() {
 		if want := defaults[l.Name()]; l.Window() != want.window || l.Max() != want.max {
@@ -352,6 +355,7 @@ func TestSetFromEnvironment(t *testing.T) {
 		"panelPreferenceLimiter": {time.Minute, 15}, "rdClientPageLimiter": {time.Minute, 16}, "loginLimiter": {2 * time.Second, 12}, "totpVerifyLimiter": {2 * time.Second, 12},
 		"passwordChangeLimiter": {5 * time.Minute, 3}, "uploadLimiter": {time.Minute, 17}, "fileAccessLimiter": {time.Minute, 18},
 		"registerLimiter": {time.Minute, 19}, "invitationLimiter": {15 * time.Minute, 20}, "telemetryKeyLimiter": {2 * time.Second, 600}, "sealedLimiter": {2 * time.Second, 600},
+		"recordingLimiter": {time.Minute, 240}, "recordingAddressLimiter": {time.Minute, 6000},
 	}
 	for _, l := range set.All() {
 		if want := custom[l.Name()]; l.Window() != want.window || l.Max() != want.max {
