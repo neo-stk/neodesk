@@ -10,8 +10,10 @@ import { session, type User } from '../../../src/lib/state/session.svelte.ts';
 vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asset: (p: string) => '/' + p }));
 
 let disableWith: 'password' | 'code';
+let statusFails: boolean;
 
 beforeEach(() => {
+	statusFails = false;
 	session.user = { id: 7, username: 'hank', role: 'viewer' } as User;
 	vi.stubGlobal(
 		'fetch',
@@ -21,6 +23,7 @@ beforeEach(() => {
 				url === '/api/auth/totp/status'
 					? { success: true, enabled: false, disable_with: disableWith }
 					: { success: true };
+			if (statusFails) return new Response('{}', { status: 500 });
 			return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 		})
 	);
@@ -47,4 +50,14 @@ test('a local account keeps the password form', async () => {
 	render(PasswordAndTwoFactor);
 	expect(await screen.findByLabelText('settings.current_password')).toBeInTheDocument();
 	expect(screen.queryByText('settings.signin.password_external')).toBeNull();
+}, 30_000);
+
+test('without an answer about the account there is no form, but a way to try again', async () => {
+	disableWith = 'code';
+	statusFails = true;
+	const PasswordAndTwoFactor = (await import('../../../src/lib/account/PasswordAndTwoFactor.svelte')).default;
+	render(PasswordAndTwoFactor);
+	expect(screen.queryByLabelText('settings.current_password')).toBeNull();
+	expect((await screen.findAllByRole('button', { name: /Retry/ })).length).toBeGreaterThan(0);
+	expect(screen.queryByLabelText('settings.current_password')).toBeNull();
 }, 30_000);

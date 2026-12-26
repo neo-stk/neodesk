@@ -3,7 +3,8 @@
   Sign-in before; the old #account-password and #auth-panel-totp links
   lead here, lib/redirects.ts). A directory or single sign-on account has
   no password of the console's: it gets a note instead of the form, and
-  turns two-factor sign-in off with a current code.
+  turns two-factor sign-in off with a current code. The two-factor status
+  says which kind it is; the form waits for it.
 
   Element ids: #password and #two-factor are the parts; the fields keep
   their old ids (current-password, new-password, confirm-password) for
@@ -234,6 +235,11 @@
 	{#if disableWithCode}
 		<!-- A directory or single sign-on account has no password of the console's -->
 		<p class="form-hint">{t('settings.signin.password_external')}</p>
+	{:else if totpOn === null}
+		<!-- Not known yet whether the account has a password here -->
+		{#if totpView === 'error'}
+			<States kind="error" message={totpError} onretry={() => void loadTotp()} />
+		{/if}
 	{:else}
 		<form id={password.id} class="form-column settings-subgroup" onsubmit={password.onsubmit} novalidate>
 			<Field id="current-password" label={t('settings.current_password')} error={password.errors.current}>
