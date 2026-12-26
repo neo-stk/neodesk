@@ -52,7 +52,8 @@ const maxStoredPiece = MaxPiece + 1024
 const MaxHead = 1024
 
 // headWait is how long after its last piece a recording the server ended
-// itself still takes the head the app closes its file with.
+// itself still goes on, or takes the head the app closes its file with
+// (takesMore).
 const headWait = 24 * time.Hour
 
 // The states of a recording.
@@ -496,21 +497,46 @@ func (s *Service) open(r *Recording, name string, stored []byte) ([]byte, error)
 	return s.key.Open(r.ID, name, stored)
 }
 
+// takesMore reports whether the server ended a computer's recording itself, for
+// lack of pieces (Sweep), so that the computer can still go on with it or close
+// it: within headWait of its last piece, without its head and without a legal
+// hold. One that ended in any other way stays as it is.
+func (s *Service) takesMore(r *Recording) bool {
+	return r.State == StateInterrupted && r.Source == "client" && r.headLen == 0 && !r.Held &&
+		s.now().Sub(time.UnixMilli(int64(r.LastMS))) <= headWait
+}
+
+// goOnSQL makes a recording one that runs, also again, with its length up to
+// now twice as arguments. The length of an earlier end counts no more: the
+// next one counts from the start again (Finish).
+const goOnSQL = `duration_ms = CASE WHEN state = '` + StateRecording + `' AND duration_ms > ? THEN duration_ms ELSE ? END,
+	state = '` + StateRecording + `', ended_ms = NULL, end_reason = ''`
+
+// mayGoOnSQL leaves out a recording that got a legal hold after its end.
+const mayGoOnSQL = `(state = '` + StateRecording + `' OR ` + notHeldSQL + `)`
+
 // signOfLife lets the recording of a computer go on that has nothing new to
 // send, as while the picture stands still: it counts as a piece for the sweep.
 // It does so as long as the session can still run, so an app that forgot to
 // close a recording doesn't hold it open: a session of the computer is open,
 // or the recording's own ended only because the server lost sight of the
 // computer.
-func (s *Service) signOfLife(ctx context.Context, r *Recording) error {
-	_, err := s.db.Exec(ctx, `UPDATE recording_recordings SET last_ms = ? WHERE id = ? AND state = ? AND source = 'client' AND EXISTS (
+func (s *Service) signOfLife(ctx context.Context, r *Recording) (*Recording, error) {
+	res, err := s.db.Exec(ctx, `UPDATE recording_recordings SET last_ms = ?, `+goOnSQL+` WHERE id = ? AND state = ? AND source = 'client' AND `+mayGoOnSQL+` AND EXISTS (
 		SELECT 1 FROM peer_connection_sessions c WHERE c.host_id = recording_recordings.device_id
 			AND (c.ended_at IS NULL OR c.id = recording_recordings.session_id AND c.end_reason = ?))`,
-		s.now().UnixMilli(), r.ID, StateRecording, db.SessionEndHostOffline)
+		s.now().UnixMilli(), 0, 0, r.ID, r.State, db.SessionEndHostOffline)
 	if err != nil && !missingTable(err) {
-		return fmt.Errorf("recordings: sign of life: %w", err)
+		return nil, fmt.Errorf("recordings: sign of life: %w", err)
 	}
-	return nil
+	var n int64
+	if err == nil {
+		n, _ = res.RowsAffected()
+	}
+	if n == 0 && r.State != StateRecording {
+		return nil, ErrEnded
+	}
+	return s.Get(ctx, r.ID)
 }
 
 // AddPiece stores the piece of a recording that starts at pos, the size
@@ -518,7 +544,8 @@ func (s *Service) signOfLife(ctx context.Context, r *Recording) error {
 // end, 0 when the sender doesn't know it. A piece sent again (same place,
 // same length) is taken as stored. Any other place is refused with
 // ErrPieceOrder; Size of the recording says where to go on. No data at that
-// place is a sign of life (signOfLife).
+// place is a sign of life (signOfLife). A piece at the end of a recording that
+// takesMore lets it go on.
 func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []byte, mediaMS int64) (*Recording, error) {
 	if len(data) > MaxPiece {
 		return nil, ErrPieceSize
@@ -534,14 +561,14 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 	if err == nil && have == int64(len(data)) {
 		return cur, nil
 	}
-	if cur.State != StateRecording {
+	if cur.State != StateRecording && !(s.takesMore(cur) && pos == cur.plain) {
 		return nil, ErrEnded
 	}
 	if pos != cur.plain {
 		return nil, ErrPieceOrder
 	}
 	if len(data) == 0 {
-		return cur, s.signOfLife(ctx, cur)
+		return s.signOfLife(ctx, cur)
 	}
 	set, err := s.Settings(ctx)
 	if err != nil {
@@ -575,10 +602,9 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 	}
 	now := s.now().UnixMilli()
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		res, err := tx.Exec(ctx, `UPDATE recording_recordings SET size = size + ?, stored = stored + ?, last_ms = ?,
-			duration_ms = CASE WHEN ? > duration_ms THEN ? ELSE duration_ms END
-			WHERE id = ? AND size = ? AND state = ?`,
-			len(data), len(sealed), now, mediaMS, mediaMS, r.ID, pos, StateRecording)
+		res, err := tx.Exec(ctx, `UPDATE recording_recordings SET size = size + ?, stored = stored + ?, last_ms = ?, `+goOnSQL+`
+			WHERE id = ? AND size = ? AND state = ? AND `+mayGoOnSQL,
+			len(data), len(sealed), now, mediaMS, mediaMS, r.ID, pos, cur.State)
 		if err != nil {
 			return err
 		}
@@ -603,9 +629,8 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 // recording ends (the RustDesk "tail"); data and replaces have the same
 // length there. A recording that has ended refuses it with ErrEnded, and
 // takes only the head it already has, sent again after a lost answer. One
-// the server ended itself because no piece came (StateInterrupted) takes
-// the head the app closes its file with once within headWait, unless it is
-// held.
+// the server ended itself for lack of pieces takes the head the app closes its
+// file with once (takesMore).
 func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replaces int64) error {
 	if len(data) > MaxHead || replaces < 0 {
 		return ErrPieceSize
@@ -616,9 +641,7 @@ func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replac
 	if err != nil {
 		return err
 	}
-	closes := cur.State == StateInterrupted && cur.Source == "client" && cur.headLen == 0 && !cur.Held &&
-		s.now().Sub(time.UnixMilli(int64(cur.LastMS))) <= headWait
-	if cur.State != StateRecording && !closes {
+	if cur.State != StateRecording && !s.takesMore(cur) {
 		if same, err := s.hasHead(ctx, cur, data, replaces); err != nil || same {
 			return err
 		}

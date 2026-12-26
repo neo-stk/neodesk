@@ -526,6 +526,41 @@ func TestClientUploadNeedsRoom(t *testing.T) {
 	}
 }
 
+// TestOnlyItsComputerGoesOnWithARecording: a recording the server ended for lack
+// of pieces goes on with the next piece of its computer, with an audit entry,
+// and with nobody else's.
+func TestOnlyItsComputerGoesOnWithARecording(t *testing.T) {
+	w := newWorld(t, nil)
+	addDeviceToken(t, w, "tok-pc1", "PC1")
+	addDeviceToken(t, w, "tok-pc2", "PC2")
+	const file = "incoming_PC1_1_display0_vp9.webm"
+	const next = "type=part&file=" + file + "&offset=4&length=4"
+	for _, call := range []string{"type=new&file=" + file, "type=part&file=" + file + "&offset=0&length=4"} {
+		if status, body := clientPost(t, w, "tok-pc1", call, []byte("part")[:4*strings.Count(call, "type=part")]); status != 200 {
+			t.Fatalf("%s: %d %s", call, status, body)
+		}
+	}
+	list := func() string { return w.As("super_admin").Do("GET", "/api/recordings?device_id=PC1", "").Body }
+	started := list()[strings.Index(list(), `"started_at"`):][:40]
+	if _, err := w.DB.Exec(context.Background(), `UPDATE recording_recordings SET state = 'interrupted', ended_ms = last_ms, duration_ms = 9, end_reason = 'no_pieces'`); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := clientPost(t, w, "tok-pc2", next, []byte("more")); status != 404 || !strings.Contains(list(), `"state":"interrupted"`) {
+		t.Errorf("another computer: %d %s, list %s", status, body, list())
+	}
+	for range 2 {
+		if status, body := clientPost(t, w, "tok-pc1", next, []byte("more")); status != 200 {
+			t.Errorf("its computer: %d %s", status, body)
+		}
+	}
+	if now := list(); !strings.Contains(now, `"state":"recording"`) || !strings.Contains(now, `"ended_at":null`) || !strings.Contains(now, `"size_bytes":8`) || !strings.Contains(now, started) {
+		t.Errorf("the list: %s, want it as before the end, %s", now, started)
+	}
+	if rows := audit(w, "recording_started"); len(rows) != 2 || !strings.Contains(rows[0]+rows[1], "goes on") {
+		t.Errorf("audit entries: %v", rows)
+	}
+}
+
 // TestDeviceRule: the app reads its own rule with its token.
 func TestDeviceRule(t *testing.T) {
 	w := newWorld(t, nil)

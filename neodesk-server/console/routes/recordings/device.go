@@ -233,9 +233,13 @@ func (h *handlers) clientUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if q.Get("type") == "part" {
-			if _, err := h.rec.AddPiece(ctx, rec, offset, data, 0); err != nil {
+			now, err := h.rec.AddPiece(ctx, rec, offset, data, 0)
+			if err != nil {
 				h.clientRefuse(w, r, err)
 				return
+			}
+			if rec.State != recordings.StateRecording && now.State == recordings.StateRecording {
+				_ = h.d.Audit.ForDevice(rec.DeviceID).Write(ctx, 0, "recording_started", fmt.Sprintf("Recording %s of device %s goes on: the computer sent more (client)", rec.ID, rec.DeviceID), kit.ClientIP(r))
 			}
 			httpx.WriteJSON(w, r, http.StatusOK, map[string]any{})
 			return
