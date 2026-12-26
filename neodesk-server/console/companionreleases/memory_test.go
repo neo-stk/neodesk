@@ -27,7 +27,7 @@ func (z *zeros) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// An import takes a few megabytes of memory however large the packages are,
+// An import doesn't keep the packages in memory, however large they are,
 // from each source (neo-stk/neodesk#1463: a server with 2 GB was ended by
 // the system while it imported 400 MB).
 func TestImportKeepsPackagesOutOfMemory(t *testing.T) {
@@ -96,8 +96,10 @@ func TestImportKeepsPackagesOutOfMemory(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// Everything allocated meanwhile, also what was freed again
-			if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 16 {
+			// Everything allocated meanwhile, also what was freed again. The race
+			// detector drops pooled buffers, also those of the test's own
+			// mirror: 35 MB there. In memory it would be 120 MB at least
+			if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 60 {
 				t.Errorf("an import of %d MB allocated %d MB", len(names)*size>>20, used)
 			}
 			for _, name := range names {
