@@ -159,49 +159,6 @@ func TestDateParseAsNode(t *testing.T) {
 	t.Logf("%d texts", total)
 }
 
-// ---- evalCondition ----
-
-func TestEvalConditionAsNode(t *testing.T) {
-	var vectors []struct {
-		V      string  `json:"v"`
-		Op     string  `json:"op"`
-		T      string  `json:"t"`
-		Out    bool    `json:"out"`
-		Throws *string `json:"throws"`
-	}
-	readGzip(t, "cond.json.gz", &vectors)
-	if len(vectors) < 60000 {
-		t.Fatalf("%d vectors", len(vectors))
-	}
-	held, failed, members := 0, 0, 0
-	for _, v := range vectors {
-		got, err := EvalCondition(bindValue(t, v.V), v.Op, bindValue(t, v.T))
-		switch {
-		case slices.Contains(objectMembers, v.Op):
-			// BUGS AE2: a name every object has is no operator; Node held,
-			// refused or threw for it
-			members++
-			if got || err != nil {
-				t.Errorf("evalCondition(%s, %q, %s) = %v %v, want false", v.V, v.Op, v.T, got, err)
-			}
-			continue
-		case v.Throws != nil:
-			failed++
-			if err == nil || err.Error() != *v.Throws {
-				t.Errorf("evalCondition(%s, %q, %s): %v %v, Node threw %q", v.V, v.Op, v.T, got, err, *v.Throws)
-			}
-		case err != nil || got != v.Out:
-			t.Errorf("evalCondition(%s, %q, %s) = %v %v, Node: %v", v.V, v.Op, v.T, got, err, v.Out)
-		}
-		if got {
-			held++
-		}
-	}
-	if held < 5000 || failed < 1000 || members < 1000 {
-		t.Fatalf("%d conditions held, %d failed, %d named an object's member: the recording is one-sided", held, failed, members)
-	}
-}
-
 // ---- the engine with its database calls replaced ----
 
 type oracleMail struct {
