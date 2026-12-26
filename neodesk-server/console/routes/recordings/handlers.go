@@ -167,15 +167,7 @@ func (h *handlers) own(w http.ResponseWriter, r *http.Request) (*recordings.Reco
 		h.refuse(w, r, err)
 		return nil, false
 	}
-	// A guest link's recording takes pieces with its upload token only
-	if token := r.Header.Get("X-Recording-Token"); token != "" || recordings.HasToken(rec) {
-		if !recordings.TokenMatches(rec, token) {
-			h.refuse(w, r, recordings.ErrNotYours)
-			return nil, false
-		}
-		return rec, true
-	}
-	if rec.Source != "browser" || rec.UserID == nil || *rec.UserID != kit.UserID(r) {
+	if !rec.TakesFrom(r.Header.Get("X-Recording-Token"), kit.UserID(r)) {
 		h.refuse(w, r, recordings.ErrNotYours)
 		return nil, false
 	}
@@ -204,6 +196,14 @@ func (h *handlers) piece(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, r, recordings.ErrPieceOrder)
 		return
 	}
+	// The room for uploads in memory, shared with those of the apps
+	_, done, ok := h.d.Limits.Uploads.Hold(r, kit.ClientIP(r), rec.ID, recordings.MaxPiece)
+	if !ok {
+		w.Header().Set("Connection", "close")
+		kit.Fail(w, r, http.StatusServiceUnavailable, kit.T(r, "errors.server_error_message", nil))
+		return
+	}
+	defer done()
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, recordings.MaxPiece+1))
 	if err != nil {
 		h.refuse(w, r, recordings.ErrPieceSize)

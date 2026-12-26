@@ -282,47 +282,75 @@ const (
 	wanRecordUploadTime  = 5 * time.Minute
 )
 
-// The recording uploads a minute with a device's live token, apart from every
+// viewerUpload is where the browser viewer uploads the recordings it makes,
+// on the console's port only.
+var viewerUpload = regexp.MustCompile(`^/api/recordings/([0-9a-f]{8,64})/upload/[0-9]+$`)
+
+// ViewerRecording is the recording r uploads a piece of for the browser
+// viewer, "" for any other request.
+func ViewerRecording(r *http.Request) string {
+	if m := viewerUpload.FindStringSubmatch(httpx.RawPath(r)); m != nil && r.Method == http.MethodPut {
+		return m[1]
+	}
+	return ""
+}
+
+// recorder is who a recording upload counts for: the token of the computer
+// that records, or the browser viewer's recording. "" is no such upload.
+func recorder(r *http.Request) string {
+	if id := ViewerRecording(r); id != "" {
+		return "recording|" + id
+	}
+	if isRecordUpload(r) {
+		return wanDeviceKey(r, wanRecordUpload, nil)
+	}
+	return ""
+}
+
+// The recording uploads a minute with the right to them, apart from every
 // other request (recordingBudget). The apps send a piece a second at most for
 // each screen they record, so a computer's budget is four screens at that
 // rate. At 1080p and the best quality it is 23 pieces a minute, and an
-// address, a reverse proxy's too, carries 260 such computers.
+// address, a reverse proxy's too, carries 260 such computers. The browser
+// viewer sends a piece a second of a terminal and one in three of a screen,
+// and has the computer's budget for each recording.
 const (
 	recordingsPerDevice  = 240
 	recordingsPerAddress = 6000
 )
 
-// recordingBudget counts the recording uploads with a live device token. They
-// don't count against the other limits then: a computer that records would
-// use up what the others behind its address have for everything else.
+// recordingBudget counts the recording uploads with a live device token or the
+// right to the browser viewer's recording. They don't count against the other
+// limits then: who records would use up what the others behind the address have
+// for everything else.
 type recordingBudget struct {
 	limiters []*Limiter
-	// live reports whether a request carries a live device token. The
-	// limiters count in front of it, so nobody has tokens looked up at will
-	live func(r *http.Request) bool
+	// may reports whether an upload has the right to its recording. The
+	// limiters count in front of it, so nobody has it looked up at will
+	may func(r *http.Request) bool
 }
 
 // newRecordingBudget is a budget for the addresses cfg.Key names.
-func newRecordingBudget(cfg Config, live func(*http.Request) bool) *recordingBudget {
+func newRecordingBudget(cfg Config, may func(*http.Request) bool) *recordingBudget {
 	cfg.WindowMs = 60 * 1000
 	device, address := cfg, cfg
-	device.Max, device.Key = recordingsPerDevice, func(r *http.Request) string { return wanDeviceKey(r, wanRecordUpload, nil) + "|" + cfg.Key(r) }
+	device.Max, device.Key = recordingsPerDevice, func(r *http.Request) string { return recorder(r) + "|" + cfg.Key(r) }
 	address.Max, address.Name = recordingsPerAddress, strings.TrimSuffix(cfg.Name, "Limiter")+"AddressLimiter"
-	return &recordingBudget{[]*Limiter{New(device), New(address)}, live}
+	return &recordingBudget{[]*Limiter{New(device), New(address)}, may}
 }
 
 // recordingCounted marks a request a recordingBudget has counted.
 type recordingCounted struct{}
 
-// take counts r when it is a recording upload with a token. own says that the
-// token is live, so no other limit counts r. counted is r with a mark then: an
+// take counts r when it is a recording upload. own says that it has the right
+// to its recording, so no other limit counts r. counted is r with a mark then: an
 // upload from the client API port passes the console's limits as well, and
 // isn't counted twice. When ok is false, take has answered 429.
 func (b *recordingBudget) take(w http.ResponseWriter, r *http.Request) (counted *http.Request, own, ok bool) {
 	if r.Context().Value(recordingCounted{}) != nil {
 		return r, true, true
 	}
-	if b.live == nil || !isRecordUpload(r) || wanDeviceKey(r, wanRecordUpload, nil) == "" {
+	if b.may == nil || recorder(r) == "" {
 		return r, false, true
 	}
 	for _, l := range b.limiters {
@@ -330,7 +358,7 @@ func (b *recordingBudget) take(w http.ResponseWriter, r *http.Request) (counted 
 			return r, false, false
 		}
 	}
-	if !b.live(r) {
+	if !b.may(r) {
 		return r, false, true
 	}
 	return r.WithContext(context.WithValue(r.Context(), recordingCounted{}, true)), true, true

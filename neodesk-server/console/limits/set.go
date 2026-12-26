@@ -25,10 +25,11 @@ type Options struct {
 	// Refused is told about every request a limiter refuses (429), with
 	// the limiter's name; nil tells nobody.
 	Refused func(r *http.Request, limiter string)
-	// LiveToken reports whether a request carries a live device token, which
-	// gives a recording upload a budget of its own (recordingBudget); nil
-	// leaves the uploads with the other requests.
-	LiveToken func(r *http.Request) bool
+	// MayRecord reports whether a recording upload has a live device token or
+	// the right to the browser viewer's recording (ViewerRecording), which
+	// gives it a budget of its own (recordingBudget); nil leaves the uploads
+	// with the other requests.
+	MayRecord func(r *http.Request) bool
 }
 
 // message is the body of a 429 answer of the console.
@@ -260,7 +261,7 @@ func NewSet(opts Options) *Set {
 	s.FileAccess = limiter("fileAccessLimiter", minute, env("FILE_ACCESS_RATE_LIMIT_MAX", 120), "Too many file requests. Please try again later.", s.addressKey, nil)
 	s.Register = limiter("registerLimiter", minute, env("ND_REGISTER_RATE_LIMIT_MAX", 20), "Too many registration requests. Please slow down.", s.addressKey, nil)
 	s.Invitation = limiter("invitationLimiter", 15*minute, 20, "Too many invitation requests. Please try again later.", s.addressKey, nil)
-	s.recordings = newRecordingBudget(Config{Name: "recordingLimiter", Message: message{Error: "Too many requests. Please try again later."}, Key: s.addressKey, Now: opts.Now, Refused: opts.Refused}, opts.LiveToken)
+	s.recordings = newRecordingBudget(Config{Name: "recordingLimiter", Message: message{Error: "Too many requests. Please try again later."}, Key: s.addressKey, Now: opts.Now, Refused: opts.Refused}, opts.MayRecord)
 	s.PasswordLink = limiter("passwordLinkLimiter", 15*minute, 20, "Too many requests. Please try again later.", s.addressKey, nil)
 	return s
 }
@@ -323,8 +324,8 @@ type mount struct {
 //  6. TelemetryKey for GET /api/telemetry/key
 //  7. API under /api/
 //
-// A recording upload with a live device token counts against its own budget
-// (recordingBudget) and none of these.
+// A recording upload with the right to its recording counts against its own
+// budget (recordingBudget) and none of these.
 //
 // "Under" is the path itself and everything below it, in any letter case.
 // The skips of the limiters read the path as the client sent it, so

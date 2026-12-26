@@ -748,9 +748,15 @@ func TokenMatches(r *Recording, token string) bool {
 	return subtle.ConstantTimeCompare([]byte(hashToken(token)), []byte(r.tokenHash)) == 1
 }
 
-// HasToken says the recording takes pieces with an upload credential (a
-// guest link's) instead of an account's session.
-func HasToken(r *Recording) bool { return r != nil && r.tokenHash != "" }
+// TakesFrom says whether the browser viewer that sends token, "" without one,
+// or is signed in as userID may add to the recording. A guest link's recording
+// takes pieces with its upload token only, any other from its own account.
+func (r *Recording) TakesFrom(token string, userID int64) bool {
+	if token != "" || r.tokenHash != "" {
+		return TokenMatches(r, token)
+	}
+	return r.Source == "browser" && r.UserID != nil && *r.UserID == userID
+}
 
 func truncate(s string, n int) string {
 	if len(s) <= n {

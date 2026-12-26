@@ -422,7 +422,7 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 			UserKey:  userKey,
 			Getenv:   getenv,
 			// s.deps is made by now when a request comes
-			LiveToken: func(r *http.Request) bool { return s.deps.LiveDeviceToken(r) },
+			MayRecord: func(r *http.Request) bool { return s.deps.MayRecord(r) },
 			Refused: func(r *http.Request, limiter string) {
 				s.deps.RateRefusals.Note(cfg.TrustProxy.ClientIP(r), limiter)
 			},
