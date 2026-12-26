@@ -121,6 +121,14 @@ var ipv6Matches = map[string]string{
 	"::ffff:127.0.0.1": "IP Address:0:0:0:0:0:FFFF:7F00:1",
 }
 
+// capitalMatches are hosts with the certificate entry that is the same
+// name in other letter case. The script compared the case, although its
+// TLS check before had let the name pass.
+var capitalMatches = map[string]string{
+	"LOCALHOST":          "DNS:localhost",
+	"panel.example.test": "DNS:PANEL.Example.Test",
+}
+
 func TestCertificateHostnameLikeNode(t *testing.T) {
 	v := loadCheckVectors(t)
 	changed := 0
@@ -129,6 +137,9 @@ func TestCertificateHostnameLikeNode(t *testing.T) {
 		if entry, ok := ipv6Matches[c.Host]; ok && strings.Contains(c.SAN, entry) {
 			want = true
 			changed++
+		}
+		if entry, ok := capitalMatches[c.Host]; ok && strings.Contains(c.SAN, entry) {
+			want = true
 		}
 		if got := certificateHostname(c.SAN, c.Host); got != want {
 			t.Errorf("%q for %q: %v, want %v (Node %v)", c.SAN, c.Host, got, want, c.Match)

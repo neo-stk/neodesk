@@ -365,15 +365,16 @@ var sanPrefix = regexp.MustCompile(`(?i)^(?:DNS|IP Address|IP):`)
 // is one of the names, or matches a "*.name" by its end. hostname is the
 // URL's host name, with the brackets of an IPv6 address or without them:
 // an address is compared as an address, in the form the TLS check uses,
-// so [::1] is the certificate's 0:0:0:0:0:0:0:1.
+// so [::1] is the certificate's 0:0:0:0:0:0:0:1. Capitals in either do
+// not matter.
 func certificateHostname(subjectAltName, hostname string) bool {
-	hostname = strings.TrimSuffix(strings.TrimPrefix(hostname, "["), "]")
+	hostname = strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(hostname, "["), "]"))
 	if hostname == "" {
 		return false
 	}
 	ip := canonicalIP(hostname)
 	for _, name := range strings.Split(subjectAltName, ",") {
-		name = sanPrefix.ReplaceAllString(jsbind.Trim(name), "")
+		name = strings.ToLower(sanPrefix.ReplaceAllString(jsbind.Trim(name), ""))
 		if name == "" {
 			continue
 		}
