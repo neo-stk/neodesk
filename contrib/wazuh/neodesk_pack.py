@@ -797,7 +797,7 @@ class Wazuh:
             got = read_at(fd, "ossec.conf", limit=MAX_FILE)
         finally:
             os.close(fd)
-        conf = got[0].decode("utf-8", "replace") if got else ""
+        conf = re.sub(r"<!--.*?-->", "", got[0].decode("utf-8", "replace") if got else "", flags=re.S)
         for block in re.findall(r"<cluster>(.*?)</cluster>", conf, re.S):
             if re.search(r"<disabled>\s*no\s*</disabled>", block) and re.search(r"<node_type>\s*worker\s*</node_type>", block):
                 return True
