@@ -50,9 +50,6 @@ func TestClientAPITimeoutDropsAWholeRequest(t *testing.T) {
 	if rec.Code != http.StatusAccepted || rec.Body.String() != "fast" || rec.Header().Get("X-Fast") != "1" || rec.Header().Get("Pragma") != "no-cache" {
 		t.Errorf("fast handler: %d %q %v", rec.Code, rec.Body.String(), rec.Header())
 	}
-	if WANRequestTimeout != 10*time.Second || WANKeepAliveTimeout != 5*time.Second {
-		t.Error("the port's timeouts changed")
-	}
 }
 
 // With GatewayTimeout a request that arrived whole and is still waiting

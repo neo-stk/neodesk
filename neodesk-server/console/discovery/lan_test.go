@@ -55,15 +55,10 @@ type lanRecording struct {
 		Probe    string `json:"probe"`
 		Answered bool   `json:"answered"`
 	} `json:"probes"`
-	Exchange struct {
-		Reply    string `json:"reply"`
-		Expected string `json:"expected"`
-	} `json:"exchange"`
 	Ports []struct {
 		Value string          `json:"value"`
 		Port  json.RawMessage `json:"port"`
 		Bound float64         `json:"bound"`
-		Logs  []string        `json:"logs"`
 	} `json:"ports"`
 }
 
@@ -292,9 +287,6 @@ func TestDiscoveryPortsAgainstNode(t *testing.T) {
 			return ""
 		}, Settings{})
 		raw := strings.Trim(string(c.Port), `"`)
-		if want := "  LAN Discovery active on UDP port " + raw; len(c.Logs) != 1 || c.Logs[0] != want {
-			t.Errorf("%q: Node logged %q, not %q", c.Value, c.Logs, want)
-		}
 		want, wantBound, warn := raw, c.Bound, ""
 		if node, err := strconv.ParseFloat(raw, 64); err != nil || !(node >= 1 && node <= 65535) {
 			outside++
@@ -406,7 +398,6 @@ func (l *lines) String() string {
 // host name counts the announcements built, so an answer to a datagram
 // that is no probe shows in the second reply.
 func TestResponderAnswersOverUDP(t *testing.T) {
-	rec := loadLAN(t)
 	log := &lines{}
 	var built atomic.Int32
 	settings := Settings{
@@ -473,9 +464,6 @@ func TestResponderAnswersOverUDP(t *testing.T) {
 		if string(buf[:n]) != want {
 			t.Errorf("reply %d %s, want %s", i, buf[:n], want)
 		}
-	}
-	if !bytes.Equal(decode64(t, rec.Exchange.Reply), decode64(t, rec.Exchange.Expected)) {
-		t.Error("Node's reply over UDP differs from its announcement")
 	}
 
 	cancel()

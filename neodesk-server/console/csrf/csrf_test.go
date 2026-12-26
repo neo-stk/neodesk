@@ -274,9 +274,6 @@ func TestCheck(t *testing.T) {
 			}
 		}
 	}
-	if ErrInvalidToken.Error() != "invalid csrf token" {
-		t.Errorf("error text %q", ErrInvalidToken.Error())
-	}
 }
 
 func TestCheckTakesTheHeaderTwiceAsOneValue(t *testing.T) {

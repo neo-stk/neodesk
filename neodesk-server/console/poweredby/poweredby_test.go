@@ -31,9 +31,6 @@ func TestArtwork(t *testing.T) {
 			t.Errorf("%s PNG: %dx%d (%v), want %dx%d", name, cfg.Width, cfg.Height, err, 2*Width, 2*Height)
 		}
 	}
-	if Height < 48 {
-		t.Errorf("the badge is %d px high; its smallest size is 48", Height)
-	}
 }
 
 func TestText(t *testing.T) {

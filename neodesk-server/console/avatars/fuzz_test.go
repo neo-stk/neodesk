@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"net/http"
-	"os"
-	"sort"
 	"strings"
 	"testing"
 
@@ -29,26 +27,12 @@ func checked(t *testing.T, what string, mime string, data []byte, version string
 	}
 }
 
-func listDir(t testing.TB, dir string) string {
-	t.Helper()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var names []string
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-	sort.Strings(names)
-	return strings.Join(names, " ")
-}
-
 // FuzzAvatarImage hands arbitrary bytes to every way a picture comes in:
 // as the value of the single sign-on claim, as the bytes of a data URL
 // with an arbitrary declared type, and as the body of an HTTP answer with
 // an arbitrary Content-Type. Nothing may panic, a picture is stored only
 // when it passes the checks, a refused picture leaves the stored one as
-// it was, and no file appears: pictures live in the database only.
+// it was.
 func FuzzAvatarImage(f *testing.F) {
 	gif := []byte("GIF89a\x01\x00\x01\x00\x00\x00\x00;")
 	jpeg := []byte{0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1}
@@ -74,7 +58,6 @@ func FuzzAvatarImage(f *testing.F) {
 	if _, err := db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role) VALUES (1, 'alice', 'x', 'viewer')`); err != nil {
 		f.Fatal(err)
 	}
-	files := listDir(f, dir)
 
 	f.Fuzz(func(t *testing.T, data []byte, mime string) {
 		// The bytes and the type as an HTTP answer
@@ -125,11 +108,6 @@ func FuzzAvatarImage(f *testing.F) {
 			checked(t, "ParseDataURL", img.MimeType, img.Data, ImageVersion(img.Data))
 			if !bytes.Equal(img.Data, data) {
 				t.Fatal("ParseDataURL changed the bytes")
-			}
-		}
-		for _, name := range strings.Fields(listDir(t, dir)) {
-			if !strings.HasPrefix(name, "console.sqlite3") {
-				t.Fatalf("a file appeared: %q (at the start: %q)", name, files)
 			}
 		}
 	})

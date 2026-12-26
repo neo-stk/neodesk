@@ -11,7 +11,6 @@ difference with the row id.
 | `image.json.gz` | `lib/avatarImage.js`: `sniffImageType`, `parseAvatarDataUrl` and `isRefusedAvatarAddress` | `TestOracleImage` |
 | `fetch.json.gz` | `lib/avatarImage.js`: `fetchAvatarUrl`, `loadAvatarPicture` and `imageVersion` | `TestOracleFetch` |
 | `store_sqlite.json.gz`, `store_postgres.json.gz` | every call of a scenario of `services/avatarService.js` on a scratch database, per database | `TestOracleStore` (`service_test.go`) |
-| `counts.json` | the module's limits (`MAX_AVATAR_BYTES`, `FETCH_TIMEOUT_MS`, `MAX_REDIRECTS`) and how many records each list holds | `TestLimitsAreTheOldOnes` |
 
 ## What is recorded
 

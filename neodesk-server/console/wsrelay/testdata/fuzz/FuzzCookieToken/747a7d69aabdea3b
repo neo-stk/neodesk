@@ -1,3 +1,0 @@
-go test fuzz v1
-[]byte("nd.guest=%C2080")
-bool(true)

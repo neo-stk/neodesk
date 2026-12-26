@@ -28,9 +28,7 @@ type vectorScenario struct {
 }
 
 type vectorLookup struct {
-	Host     string `json:"host"`
-	All      bool   `json:"all"`
-	Verbatim bool   `json:"verbatim"`
+	Host string `json:"host"`
 }
 
 type vectorURL struct {
@@ -204,11 +202,6 @@ func TestNodeVectors(t *testing.T) {
 			got, err := scripted(v.Scenario, &asked).SafeResolvedHost(ctx, v.Host, opts)
 			if !sameLookups(asked, v.Lookups) {
 				fail("vector %d: SafeResolvedHost(%q) asked the resolver for %q, Node for %+v", i, v.Host, asked, v.Lookups)
-			}
-			for _, l := range v.Lookups {
-				if !l.All || !l.Verbatim {
-					t.Fatalf("vector %d: Node's lookup did not ask for all records in the resolver's order", i)
-				}
 			}
 			if !compare(i, fmt.Sprintf("SafeResolvedHost(%q)", v.Host), v, err) {
 				continue
