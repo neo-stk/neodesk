@@ -13,6 +13,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { passwordRefusal } from './password-refusal.ts';
 
 	let {
 		targetType,
@@ -50,7 +51,7 @@
 				loaded = true;
 			},
 			(err: unknown) => {
-				if (!gone) error = err instanceof Error ? err.message : String(err);
+				if (!gone) error = passwordRefusal(err, t('errors.server_error'));
 			}
 		);
 		return () => {
@@ -76,7 +77,7 @@
 			});
 			toast.success(t('devices.device_password_policy_saved'));
 		} catch (err) {
-			error = err instanceof Error ? err.message : String(err);
+			error = passwordRefusal(err, t('devices.device_password_save_failed'));
 		} finally {
 			busy = false;
 		}
