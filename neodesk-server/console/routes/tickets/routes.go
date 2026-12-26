@@ -715,14 +715,14 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		attachments, err = ticketAttachments(r.Context(), h.db, t.id())
 	}
 	if err == nil {
-		for _, a := range attachments {
-			h.removeFile(a.StoragePath)
-		}
 		err = deleteTicket(r.Context(), h.db, t.id())
 	}
 	if err != nil {
 		h.serverError(w, r, "Delete error", err)
 		return
+	}
+	for _, a := range attachments {
+		h.removeFile(a.StoragePath)
 	}
 	h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_deleted", "Ticket #"+number(t.ID)+": "+t.Title)
 	h.log.Info("#" + number(t.ID) + " deleted by " + kit.User(r).Username)
