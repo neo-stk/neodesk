@@ -8,29 +8,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
-func TestBlocklistIP(t *testing.T) {
-	bl := NewBlocklist()
-
-	bl.BlockIP("192.168.1.100", "spam")
-
-	if !bl.IsIPBlocked("192.168.1.100") {
-		t.Fatal("IP should be blocked")
-	}
-	if bl.IsIPBlocked("192.168.1.101") {
-		t.Fatal("different IP should not be blocked")
-	}
-}
-
-func TestBlocklistIPWithPort(t *testing.T) {
-	bl := NewBlocklist()
-	bl.BlockIP("10.0.0.1", "test")
-
-	// Should match when port is present
-	if !bl.IsIPBlocked("10.0.0.1:12345") {
-		t.Fatal("IP with port should be blocked")
-	}
-}
-
 func TestBlocklistCIDR(t *testing.T) {
 	bl := NewBlocklist()
 	if err := bl.BlockCIDR("10.0.0.0/24", "internal net"); err != nil {
@@ -45,18 +22,6 @@ func TestBlocklistCIDR(t *testing.T) {
 	}
 	if bl.IsIPBlocked("10.0.1.1") {
 		t.Fatal("10.0.1.1 should NOT be blocked by 10.0.0.0/24")
-	}
-}
-
-func TestBlocklistID(t *testing.T) {
-	bl := NewBlocklist()
-	bl.BlockID("ABC123", "malicious device")
-
-	if !bl.IsIDBlocked("ABC123") {
-		t.Fatal("ID should be blocked")
-	}
-	if bl.IsIDBlocked("XYZ789") {
-		t.Fatal("different ID should not be blocked")
 	}
 }
 

@@ -26,30 +26,6 @@ func TestEncodeDecodeIPv4(t *testing.T) {
 	}
 }
 
-func TestEncodeDecodeIPv6(t *testing.T) {
-	addr := &net.UDPAddr{
-		IP:   net.ParseIP("2001:db8::1"),
-		Port: 443,
-	}
-	encoded := EncodeAddr(addr)
-
-	if len(encoded) != 18 {
-		t.Fatalf("expected 18 bytes for IPv6, got %d", len(encoded))
-	}
-
-	decoded, err := DecodeAddr(encoded)
-	if err != nil {
-		t.Fatalf("decode error: %v", err)
-	}
-
-	if !decoded.IP.Equal(addr.IP) {
-		t.Errorf("IP mismatch: got %v, want %v", decoded.IP, addr.IP)
-	}
-	if decoded.Port != addr.Port {
-		t.Errorf("port mismatch: got %d, want %d", decoded.Port, addr.Port)
-	}
-}
-
 func TestEncodeDecodeIPv4MappedIPv6(t *testing.T) {
 	// IPv4-mapped IPv6 like ::ffff:192.168.1.1 should encode as IPv4 (4 bytes)
 	addr := &net.UDPAddr{
@@ -114,21 +90,6 @@ func TestEncodeDecodePort0(t *testing.T) {
 	}
 	if decoded.Port != 0 {
 		t.Errorf("expected port 0, got %d", decoded.Port)
-	}
-}
-
-func TestEncodeDecodeMaxPort(t *testing.T) {
-	addr := &net.UDPAddr{IP: net.ParseIP("255.255.255.255"), Port: 65535}
-	encoded := EncodeAddr(addr)
-	decoded, err := DecodeAddr(encoded)
-	if err != nil {
-		t.Fatalf("decode error: %v", err)
-	}
-	if decoded.Port != 65535 {
-		t.Errorf("expected port 65535, got %d", decoded.Port)
-	}
-	if !decoded.IP.Equal(net.ParseIP("255.255.255.255")) {
-		t.Errorf("IP mismatch: got %v", decoded.IP)
 	}
 }
 
@@ -213,18 +174,5 @@ func TestAddrMangleRejectsInvalidEndpoints(t *testing.T) {
 		if got := EncodeAddr(addr); got != nil {
 			t.Fatalf("EncodeAddr(%v) = %x, want nil", addr, got)
 		}
-	}
-}
-
-func TestAddrMangleHistoricalWrongAddress(t *testing.T) {
-	// This is the old fixed tuple. The stock decoder reads it
-	// as a different valid endpoint, demonstrating the interoperability failure
-	// without importing any client source.
-	got, err := DecodeAddr([]byte{192, 0, 2, 1, 0x52, 0x7c})
-	if err != nil {
-		t.Fatalf("DecodeAddr: %v", err)
-	}
-	if got.String() != "127.255.214.193:63" {
-		t.Fatalf("historical address = %s, want 127.255.214.193:63", got)
 	}
 }

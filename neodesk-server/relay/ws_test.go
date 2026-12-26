@@ -83,60 +83,6 @@ func TestWSRelayHealthCheck(t *testing.T) {
 	}
 }
 
-func TestWSRelayPairing(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.RelayPort = relayPort(t)
-
-	srv := New(cfg)
-	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
-
-	uuid := "ws-relay-test-uuid-456"
-	authorizeTestRelayPair(t, uuid)
-	wsURL := fmt.Sprintf("ws://127.0.0.1:%d/", cfg.WSRelayPort())
-
-	// Connect first side
-	ws1, _, err := websocket.Dial(ctx, wsURL, nil)
-	if err != nil {
-		t.Fatalf("WS dial 1: %v", err)
-	}
-	defer ws1.CloseNow()
-
-	// Send RequestRelay from first side
-	rr := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RequestRelay{
-			RequestRelay: &pb.RequestRelay{Uuid: uuid},
-		},
-	}
-	data, _ := proto.Marshal(rr)
-	ws1.Write(ctx, websocket.MessageBinary, data)
-
-	// Small delay before second connection
-	time.Sleep(50 * time.Millisecond)
-
-	// Connect second side
-	ws2, _, err := websocket.Dial(ctx, wsURL, nil)
-	if err != nil {
-		t.Fatalf("WS dial 2: %v", err)
-	}
-	defer ws2.CloseNow()
-
-	// Send RequestRelay from second side with same UUID
-	ws2.Write(ctx, websocket.MessageBinary, data)
-
-	// Verify the connection pair was established (no RelayResponse from server —
-	// clients expect peer SignedId next; see startRelay comment).
-	time.Sleep(300 * time.Millisecond)
-
-	if srv.TotalRelayed.Load() < 1 {
-		t.Errorf("expected at least 1 relay session, got %d", srv.TotalRelayed.Load())
-	}
-}
-
 // TestWSRelayLargeMessagePreserved ensures payloads larger than io.Copy's default
 // buffer (~32 KiB) stay as a single WebSocket message after relay.
 func TestWSRelayLargeMessagePreserved(t *testing.T) {

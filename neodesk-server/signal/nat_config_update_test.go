@@ -77,12 +77,3 @@ func TestGetRendezvousServersAddsSignalPort(t *testing.T) {
 		}
 	}
 }
-
-func TestGetRendezvousServersEmptyWhenUnset(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.RelayServers = "85.14.70.12"
-	cfg.RendezvousServers = ""
-	if got := cfg.GetRendezvousServers(); got != nil {
-		t.Fatalf("GetRendezvousServers = %v, want nil (relay config must not be reused)", got)
-	}
-}

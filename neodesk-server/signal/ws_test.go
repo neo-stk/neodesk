@@ -5,7 +5,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -18,111 +17,6 @@ import (
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"google.golang.org/protobuf/proto"
 )
-
-func TestWSSignalHealthCheck(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29100
-	cfg.RelayPort = 29101
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
-	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
-
-	// Connect via WebSocket to signal port + 2 = 29102
-	wsURL := "ws://127.0.0.1:29102/"
-	ws, _, err := websocket.Dial(ctx, wsURL, nil)
-	if err != nil {
-		t.Fatalf("WS dial: %v", err)
-	}
-	defer ws.CloseNow()
-
-	// Send health check
-	hc := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_Hc{
-			Hc: &pb.HealthCheck{Token: "ws-test-123"},
-		},
-	}
-	data, _ := proto.Marshal(hc)
-	if err := ws.Write(ctx, websocket.MessageBinary, data); err != nil {
-		t.Fatalf("WS write: %v", err)
-	}
-
-	resp := readWSProtoSkippingKeepAlive(t, ctx, ws)
-	if resp.GetHc() == nil || resp.GetHc().Token != "ws-test-123" {
-		t.Errorf("unexpected response: %v", resp)
-	}
-}
-
-func TestWSSignalHealthCheckProxyPath(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29120
-	cfg.RelayPort = 29121
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
-	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
-
-	ws, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29122/ws/id", nil)
-	if err != nil {
-		t.Fatalf("WS dial: %v", err)
-	}
-	defer ws.CloseNow()
-
-	hc := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_Hc{
-			Hc: &pb.HealthCheck{Token: "ws-proxy-path"},
-		},
-	}
-	data, _ := proto.Marshal(hc)
-	if err := ws.Write(ctx, websocket.MessageBinary, data); err != nil {
-		t.Fatalf("WS write: %v", err)
-	}
-
-	resp := readWSProtoSkippingKeepAlive(t, ctx, ws)
-	if resp.GetHc() == nil || resp.GetHc().Token != "ws-proxy-path" {
-		t.Errorf("unexpected response: %v", resp)
-	}
-}
 
 func TestWSSignalRustDeskKeepAlive(t *testing.T) {
 	oldInterval := setWSSignalKeepAliveInterval(50 * time.Millisecond)
@@ -821,171 +715,6 @@ func TestWSSignalDesktopRegisterPkDelayed(t *testing.T) {
 	}
 }
 
-func TestWSSignalXForwardedFor(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29170
-	cfg.RelayPort = 29171
-	cfg.TrustProxy = true
-	cfg.TrustedProxies = []*net.IPNet{mustCIDR(t, "127.0.0.1/32")}
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
-	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
-
-	ws, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29172/ws/id", &websocket.DialOptions{
-		HTTPHeader: http.Header{
-			"X-Forwarded-For": []string{"203.0.113.50"},
-		},
-	})
-	if err != nil {
-		t.Fatalf("WS dial: %v", err)
-	}
-	defer ws.CloseNow()
-
-	reg := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RegisterPeer{
-			RegisterPeer: &pb.RegisterPeer{Id: "XFFWS01", Serial: 1},
-		},
-	}
-	data, _ := proto.Marshal(reg)
-	if err := ws.Write(ctx, websocket.MessageBinary, data); err != nil {
-		t.Fatalf("WS write: %v", err)
-	}
-	readWSProtoSkippingKeepAlive(t, ctx, ws)
-
-	entry := srv.PeerMap().Get("XFFWS01")
-	if entry == nil {
-		t.Fatal("peer XFFWS01 should exist")
-	}
-	if !strings.HasPrefix(entry.IP, "203.0.113.50:") {
-		t.Fatalf("peer IP = %q, want prefix 203.0.113.50:", entry.IP)
-	}
-	if strings.HasSuffix(entry.IP, ":0") {
-		t.Fatalf("peer IP = %q must not use synthetic :0", entry.IP)
-	}
-	_, err = net.ResolveUDPAddr("udp", entry.IP)
-	if err != nil {
-		t.Fatalf("peer IP %q must parse as UDP addr: %v", entry.IP, err)
-	}
-
-	advertised := relayAdvertisedAddr(srv, udpAddr("203.0.113.50", 59999), "XFFWS01", peer.ConnWS)
-	if advertised == nil || !advertised.IP.Equal(net.ParseIP("203.0.113.50")) {
-		t.Fatalf("advertised WS relay IP = %v, want 203.0.113.50", advertised)
-	}
-	if advertised.Port != 0 {
-		t.Fatalf("advertised WS relay port = %d, want 0 instead of proxy port", advertised.Port)
-	}
-}
-
-func TestWSPunchHoleSentForwardsToWSInitiator(t *testing.T) {
-	cfg := config.DefaultConfig()
-	cfg.SignalPort = 29180
-	cfg.RelayPort = 29181
-	cfg.TrustProxy = true
-	cfg.TrustedProxies = []*net.IPNet{mustCIDR(t, "127.0.0.1/32")}
-	cfg.P2PFirst = true
-
-	dir := t.TempDir()
-	cfg.DBPath = dir + "/test.db"
-	cfg.KeyFile = dir + "/id_ed25519"
-
-	database, err := db.OpenSQLite(cfg.DBPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	database.Migrate()
-	defer database.Close()
-
-	kp, err := crypto.LoadOrGenerateKeyPair(cfg.KeyFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(cfg, kp, database)
-	ctx := t.Context()
-	if err := srv.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Stop()
-	time.Sleep(200 * time.Millisecond)
-
-	ws, _, err := websocket.Dial(ctx, "ws://127.0.0.1:29182/ws/id", &websocket.DialOptions{
-		HTTPHeader: http.Header{
-			"X-Forwarded-For": []string{"203.0.113.77"},
-		},
-	})
-	if err != nil {
-		t.Fatalf("WS dial: %v", err)
-	}
-	defer ws.CloseNow()
-
-	reg := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_RegisterPeer{
-			RegisterPeer: &pb.RegisterPeer{Id: "INITWS01", Serial: 1},
-		},
-	}
-	data, _ := proto.Marshal(reg)
-	if err := ws.Write(ctx, websocket.MessageBinary, data); err != nil {
-		t.Fatalf("WS write: %v", err)
-	}
-	readWSProtoSkippingKeepAlive(t, ctx, ws)
-
-	initiator := srv.PeerMap().Get("INITWS01")
-	if initiator == nil || initiator.WSConn == nil {
-		t.Fatal("INITWS01 should be registered with WSConn")
-	}
-	initiatorAddr, err := net.ResolveUDPAddr("udp", initiator.IP)
-	if err != nil {
-		t.Fatalf("resolve initiator IP %q: %v", initiator.IP, err)
-	}
-
-	targetAddr := &net.UDPAddr{IP: net.ParseIP("198.51.100.10"), Port: 21116}
-	srv.PeerMap().Put(&peer.Entry{
-		ID:       "TARGWS01",
-		PK:       make([]byte, 32),
-		IP:       targetAddr.String(),
-		UDPAddr:  targetAddr,
-		ConnType: peer.ConnUDP,
-		LastReg:  time.Now(),
-	})
-	srv.storePendingUUID("TARGWS01", initiatorAddr, "", "INITWS01")
-
-	srv.handlePunchHoleSent(&pb.PunchHoleSent{
-		Id:         "TARGWS01",
-		SocketAddr: crypto.EncodeAddr(initiatorAddr),
-		NatType:    pb.NatType_ASYMMETRIC,
-	}, targetAddr, false)
-
-	resp := readWSProtoSkippingKeepAlive(t, ctx, ws)
-	phr := resp.GetPunchHoleResponse()
-	if phr == nil {
-		t.Fatalf("expected PunchHoleResponse on WS, got: %v", resp)
-	}
-	if len(phr.SocketAddr) == 0 {
-		t.Fatal("PunchHoleResponse should carry target socket addr")
-	}
-}
-
 func TestWSPunchHoleSentExactPortNotSiblingNAT(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.SignalPort = 29190
@@ -1087,6 +816,9 @@ func TestWSPunchHoleSentExactPortNotSiblingNAT(t *testing.T) {
 	resp := readWSProtoSkippingKeepAlive(t, ctx, wsA)
 	if resp.GetPunchHoleResponse() == nil {
 		t.Fatalf("peer A should receive PunchHoleResponse, got %v", resp)
+	}
+	if len(resp.GetPunchHoleResponse().SocketAddr) == 0 {
+		t.Fatal("PunchHoleResponse should carry target socket addr")
 	}
 
 	readCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)

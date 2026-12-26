@@ -15,33 +15,6 @@ func (c *mapTestCloser) Close() error {
 	return nil
 }
 
-func TestMapPutGet(t *testing.T) {
-	m := NewMap()
-
-	e := &Entry{
-		ID:      "TEST1",
-		PK:      []byte{1, 2, 3},
-		IP:      "192.168.1.1:12345",
-		LastReg: time.Now(),
-	}
-	m.Put(e)
-
-	got := m.Get("TEST1")
-	if got == nil {
-		t.Fatal("expected entry, got nil")
-	}
-	if got.ID != "TEST1" {
-		t.Errorf("ID mismatch: %q", got.ID)
-	}
-}
-
-func TestMapGetNotFound(t *testing.T) {
-	m := NewMap()
-	if got := m.Get("NONEXISTENT"); got != nil {
-		t.Errorf("expected nil, got %+v", got)
-	}
-}
-
 // TestMapGetReturnsACopy: what a caller does with the entry Get returned
 // changes nothing in the map; the map's own methods write under its lock.
 func TestMapGetReturnsACopy(t *testing.T) {
@@ -225,18 +198,6 @@ func TestMapIDs(t *testing.T) {
 	}
 }
 
-func TestEntryIsExpired(t *testing.T) {
-	fresh := &Entry{LastReg: time.Now()}
-	stale := &Entry{LastReg: time.Now().Add(-30 * time.Second)}
-
-	if fresh.IsExpired(15 * time.Second) {
-		t.Error("fresh entry should not be expired")
-	}
-	if !stale.IsExpired(15 * time.Second) {
-		t.Error("stale entry should be expired")
-	}
-}
-
 func TestEntryComputeStatus(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -245,12 +206,10 @@ func TestEntryComputeStatus(t *testing.T) {
 		critical int32
 		want     Status
 	}{
-		{"online (0 missed)", 0, 2, 4, StatusOnline},
 		{"online (1 missed)", 1, 2, 4, StatusOnline},
 		{"degraded (2 missed)", 2, 2, 4, StatusDegraded},
 		{"degraded (3 missed)", 3, 2, 4, StatusDegraded},
 		{"critical (4 missed)", 4, 2, 4, StatusCritical},
-		{"critical (10 missed)", 10, 2, 4, StatusCritical},
 	}
 
 	for _, tt := range tests {

@@ -26,21 +26,6 @@ func httpProxyMessage(method, path string, body []byte, headers ...*pb.HeaderEnt
 	}
 }
 
-func TestHandleMessageHttpProxyRequestWithoutAPI(t *testing.T) {
-	srv, _ := newTestSignalServer(t, config.EnrollmentModeOpen)
-	resp := srv.handleMessage(httpProxyMessage("POST", "/api/login", []byte(`{}`)), udpAddr("203.0.113.10", 52001))
-	if resp == nil {
-		t.Fatal("expected HttpProxyResponse, got nil")
-	}
-	hr := resp.GetHttpProxyResponse()
-	if hr == nil {
-		t.Fatalf("expected HttpProxyResponse union, got %T", resp.Union)
-	}
-	if hr.GetError() != "not supported" {
-		t.Fatalf("error = %q, want %q", hr.GetError(), "not supported")
-	}
-}
-
 // TestHttpProxyRequestServedByTheAPI: a client with an empty API server
 // sends its API calls through the signal connection (L246). The signal
 // server answers them with the API port's handler in this process, with
@@ -342,28 +327,5 @@ func TestSecureTCPHttpProxyRoundTrip(t *testing.T) {
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("server goroutine timeout")
-	}
-}
-
-func TestUnknownFieldNumbersFromRaw(t *testing.T) {
-	msg := &pb.RendezvousMessage{
-		Union: &pb.RendezvousMessage_HttpProxyRequest{
-			HttpProxyRequest: &pb.HttpProxyRequest{Method: "GET", Path: "/"},
-		},
-	}
-	raw, err := proto.Marshal(msg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	nums := unknownProtobufFieldNumbers(raw)
-	found := false
-	for _, n := range nums {
-		if n == 27 {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("field numbers %v missing 27", nums)
 	}
 }

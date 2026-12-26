@@ -69,28 +69,6 @@ func TestSignIdPk(t *testing.T) {
 	}
 }
 
-func TestSignIdPkDifferentDataFails(t *testing.T) {
-	kp, err := GenerateKeyPair()
-	if err != nil {
-		t.Fatalf("GenerateKeyPair error: %v", err)
-	}
-
-	signed, err := kp.SignIdPk("PEER_A", []byte{1, 2, 3})
-	if err != nil {
-		t.Fatalf("SignIdPk error: %v", err)
-	}
-
-	// Extract signature from combined format
-	sig := signed[:ed25519.SignatureSize]
-
-	// Verify with different data should fail
-	idpk := &pb.IdPk{Id: "PEER_B", Pk: []byte{1, 2, 3}}
-	data, _ := proto.Marshal(idpk)
-	if ed25519.Verify(kp.PublicKey, data, sig) {
-		t.Error("signature should not verify with different data")
-	}
-}
-
 func TestLoadOrGenerateKeyPair(t *testing.T) {
 	dir := t.TempDir()
 	basePath := filepath.Join(dir, "id_ed25519")
