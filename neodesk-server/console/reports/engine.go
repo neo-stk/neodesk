@@ -467,15 +467,16 @@ func (e *Engine) security(ctx context.Context, f Filters) (*goapi.Object, error)
 
 	audit, err := e.auditLogs(ctx, 100, 0, f)
 	if err != nil {
-		audit = nil
+		return nil, err
 	}
-	if len(audit) > 100 {
-		audit = audit[:100]
+	total, err := e.auditCount(ctx, f)
+	if err != nil {
+		return nil, err
 	}
 	data := goapi.NewObject(
 		"dlp", goapi.NewObject("stats", stats, "recent_events", objects(recent, 20)),
 		"banned_devices", banned,
-		"audit_log_count", float64(len(audit)),
+		"audit_log_count", total,
 		"recent_audit", objects(audit, 20),
 	)
 	if f.Fields.active() {

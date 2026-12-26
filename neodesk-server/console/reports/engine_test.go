@@ -404,7 +404,8 @@ func unitReport(report string) string {
 // unitCSVNames names the columns of Node's CSV texts as the API does now.
 var unitCSVNames = strings.NewReplacer("total_active_secs", "total_active_seconds",
 	"total_idle_secs", "total_idle_seconds", "total_secs", "total_seconds", "avg_ram_mb", "avg_ram_bytes",
-	"Chrome,browser,14299,4,4", "Chrome,browser,14299,4,3", "Chrome,browser,10700,3,3", "Chrome,browser,10700,3,2") // the rewrite "devices per app"
+	"Chrome,browser,14299,4,4", "Chrome,browser,14299,4,3", "Chrome,browser,10700,3,3", "Chrome,browser,10700,3,2", // the rewrite "devices per app"
+	"audit_log_count\n100", "audit_log_count\n105") // the rewrite "audit count"
 
 var _ = rewriteEngine("formats units", unitReport)
 
@@ -414,6 +415,12 @@ var _ = rewriteEngineOn("postgres", "devices per app", strings.NewReplacer(
 	`"name":"Chrome","category":"browser","total_seconds":14299,"sessions":4,"devices":4`, `"name":"Chrome","category":"browser","total_seconds":14299,"sessions":4,"devices":3`,
 	`"name":"Chrome","category":"browser","total_seconds":10700,"sessions":3,"devices":3`, `"name":"Chrome","category":"browser","total_seconds":10700,"sessions":3,"devices":2`,
 ).Replace)
+
+// The security report counts every entry of the period, where Node counted
+// the 100 it read; the recordings hold 105.
+var _ = rewriteEngine("audit count", func(report string) string {
+	return strings.Replace(report, `"audit_log_count":100,`, `"audit_log_count":105,`, 1)
+})
 
 // avgRAM is the average memory of an inventory report. Node rounded each
 // device to whole megabytes first, so the average in bytes is not Node's
@@ -676,13 +683,14 @@ func (s *statements) Query(ctx context.Context, query string, args ...any) (*sql
 func TestReportsReadBoundedRows(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		var summaries, sessions, alerts []string
+		var summaries, sessions, alerts, audit []string
 		for i := 0; i < 30; i++ {
 			id := fmt.Sprintf("'D%02d'", i)
 			summaries = append(summaries, "("+id+", 10, 1, '2026-11-01T00:00:00.000Z', '2026-11-01 00:00:00')")
 			sessions = append(sessions, "("+id+", 'App', 'work', '2026-11-01T01:00:00.000Z', '2026-11-01T02:00:00.000Z', 5)")
 		}
 		for i := 0; i < 250; i++ {
+			audit = append(audit, "('a', '2026-11-01 00:00:00')")
 			alerts = append(alerts, fmt.Sprintf("(1, 'D00', 'alert %d', '2026-11-01 %02d:%02d:00')", i, i/60, i%60))
 		}
 		for _, q := range []string{
@@ -697,6 +705,7 @@ func TestReportsReadBoundedRows(t *testing.T) {
 			`INSERT INTO device_inventory (device_id, hardware, software) VALUES ('D00', '{"os_name":"Linux"}', '{"apps":"` + strings.Repeat("x", 1000) + `"}')`,
 			"INSERT INTO alert_rules (id, name, condition_type) VALUES (1, 'Offline', 'offline')",
 			"INSERT INTO alert_history (rule_id, device_id, message, triggered_at) VALUES " + strings.Join(alerts, ", "),
+			"INSERT INTO audit_log (action, created_at) VALUES " + strings.Join(audit, ", "),
 		} {
 			if _, err := db.Exec(ctx, q); err != nil {
 				t.Fatal(err)
@@ -720,6 +729,7 @@ func TestReportsReadBoundedRows(t *testing.T) {
 				`"top_applications":[{"name":"Old app","category":"work","total_seconds":500,"sessions":1,"devices":1}]`},
 			{"tickets", jsbind.Undefined, jsbind.Undefined, `"total_tickets":3,"category_distribution":{"network":2,"uncategorized":1},"priority_distribution":{"high":1,"low":1,"normal":1}`},
 			{"inventory", jsbind.Undefined, jsbind.Undefined, `"total_inventoried":1,"os_distribution":{"Linux":1}`},
+			{"security", jsbind.Undefined, jsbind.Undefined, `"audit_log_count":250`},
 			{"alerts", jsbind.Undefined, jsbind.Undefined, `"total_rules":1,"active_rules":1,"total_alerts":200,"alerts_per_rule":{"1":200},"recent_alerts":[{"id":250,`},
 		} {
 			read.queries = nil

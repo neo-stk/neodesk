@@ -335,13 +335,9 @@ func (e *Engine) dlpEvents(ctx context.Context, limit int, f Filters) ([]*goapi.
 // report's period with the account's name, those the account the report is
 // for may read.
 func (e *Engine) auditLogs(ctx context.Context, limit, offset int, f Filters) ([]*goapi.Object, error) {
-	period, args, err := e.inPeriod("a.created_at", f.from, f.to)
+	period, args, err := e.auditWhere(ctx, f)
 	if err != nil {
 		return nil, err
-	}
-	if f.Audit != nil {
-		seen, values := f.Audit.And(ctx, e.db, "a")
-		period, args = period+seen, append(args, values...)
 	}
 	rows, err := e.rows(ctx, `
                 SELECT a.id, a.user_id, a.action, a.details, a.ip_address, a.created_at, u.username FROM audit_log a
@@ -358,6 +354,33 @@ func (e *Engine) auditLogs(ctx context.Context, limit, offset int, f Filters) ([
 		}
 	}
 	return rows, nil
+}
+
+// auditWhere is the conditions on audit_log a of the entries of the
+// report's period that the account the report is for may read.
+func (e *Engine) auditWhere(ctx context.Context, f Filters) (string, []any, error) {
+	period, args, err := e.inPeriod("a.created_at", f.from, f.to)
+	if err != nil {
+		return "", nil, err
+	}
+	if f.Audit != nil {
+		seen, values := f.Audit.And(ctx, e.db, "a")
+		period, args = period+seen, append(args, values...)
+	}
+	return period, args, nil
+}
+
+// auditCount is the number of the entries auditLogs reads a page of.
+func (e *Engine) auditCount(ctx context.Context, f Filters) (float64, error) {
+	where, args, err := e.auditWhere(ctx, f)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := e.rows(ctx, "SELECT COUNT(*) AS n FROM audit_log a WHERE 1=1"+where, args...)
+	if err != nil {
+		return 0, fmt.Errorf("count the audit log: %w", err)
+	}
+	return e.clock.Number(rows[0].Get("n")), nil
 }
 
 // andTicketsInReach is the condition that keeps the tickets the account
