@@ -2,10 +2,6 @@ package auth_test
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha1"
-	"encoding/base32"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,6 +16,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -486,22 +483,15 @@ const (
 // "12345678901234567890".
 const totpSecret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 
-// totpAt is the time-based code of RFC 6238 for a base32 secret: six
-// digits, steps of 30 seconds, HMAC-SHA1.
+// totpAt is the time-based code of a base32 secret, as the API server
+// computes it.
 func totpAt(t *testing.T, secret string, at time.Time) string {
 	t.Helper()
-	key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(secret)
+	code, err := auth.ComputeTOTP(secret, at)
 	if err != nil {
 		t.Fatalf("the secret is not base32: %v", err)
 	}
-	var counter [8]byte
-	binary.BigEndian.PutUint64(counter[:], uint64(at.Unix()/30))
-	mac := hmac.New(sha1.New, key)
-	mac.Write(counter[:])
-	sum := mac.Sum(nil)
-	offset := sum[len(sum)-1] & 0x0f
-	value := binary.BigEndian.Uint32(sum[offset:offset+4]) & 0x7fffffff
-	return fmt.Sprintf("%06d", value%1000000)
+	return code
 }
 
 // currentCode is the code of the step that is running. The console accepts

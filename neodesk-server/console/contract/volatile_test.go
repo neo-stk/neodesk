@@ -223,7 +223,7 @@ func TestMaskVolatile(t *testing.T) {
 		"empty": [],
 		"sessions": {"abc": 1}
 	}`)
-	masked, err := maskVolatile(a, []string{"token", "count", "online", "nothing", "items[*].created", "items[1].id", "log[#]", "empty[#]", "sessions"})
+	masked, err := MaskVolatile(a, []string{"token", "count", "online", "nothing", "items[*].created", "items[1].id", "log[#]", "empty[#]", "sessions"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,14 +233,14 @@ func TestMaskVolatile(t *testing.T) {
 	}
 
 	page := Answer{Status: 200, Body: Body{Kind: BodyBytes, Type: "text/html", Length: 5, SHA256: "aa", Head: "<a>"}}
-	masked, err = maskVolatile(page, []string{"$"})
+	masked, err = MaskVolatile(page, []string{"$"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := (Body{Kind: BodyBytes, Type: "text/html"}); !reflect.DeepEqual(masked.Body, want) {
 		t.Errorf("masked page = %+v, want only kind and type left", masked.Body)
 	}
-	if unmasked, _ := maskVolatile(page, nil); !reflect.DeepEqual(unmasked.Body, page.Body) {
+	if unmasked, _ := MaskVolatile(page, nil); !reflect.DeepEqual(unmasked.Body, page.Body) {
 		t.Errorf("a page without marks changed: %+v", unmasked.Body)
 	}
 }
