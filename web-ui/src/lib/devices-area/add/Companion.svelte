@@ -894,5 +894,8 @@
 			gap: var(--space-6) var(--space-7);
 			align-items: start;
 		}
+		#companion-rollout {
+			grid-column: 1 / -1;
+		}
 	}
 </style>
