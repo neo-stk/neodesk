@@ -73488,7 +73488,7 @@
       }
      },
      "400": {
-      "description": "No filename or data, data that is no base64, or a mimetype that is not text",
+      "description": "No filename or data, a filename or mimetype that is not text, or data that is no base64",
       "content": {
        "application/json": {
         "schema": {
