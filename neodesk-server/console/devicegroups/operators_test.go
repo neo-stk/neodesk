@@ -128,6 +128,27 @@ func TestResolveOperatorUsernamesForDevice(t *testing.T) {
 	})
 }
 
+// Everyone on an access list longer than a form takes is told.
+func TestOperatorsOfALongAccessList(t *testing.T) {
+	eachInstall(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s := newService(t, db)
+		_, err := s.CreateDeviceGroup(ctx, devicegroups.GroupData{GUID: jsbind.String("g-all"), Name: jsbind.String("All")})
+		mustDo(t, "create the group", err)
+		mustDo(t, "add dev-1", s.AddDeviceToGroup(ctx, "g-all", "dev-1"))
+		names := make([]string, 101)
+		for i := range names {
+			names[i] = fmt.Sprintf("user%03d", i)
+			exec(t, db, `INSERT INTO users (username, password_hash, role) VALUES (?, 'x', 'operator')`, names[i])
+		}
+		_, err = s.SetDeviceGroupUserAccess(ctx, "g-all", names)
+		mustDo(t, "access list", err)
+		if got, err := devicegroups.ResolveOperatorUsernamesForDevice(ctx, db, "dev-1"); err != nil || len(got) != len(names) {
+			t.Errorf("%d operators, %v; want %d", len(got), err, len(names))
+		}
+	})
+}
+
 // A tag group takes the tags of the server's device table peers, which
 // has them on both databases: the console's copy peer has no tags on
 // PostgreSQL, and on SQLite it can be older. A
