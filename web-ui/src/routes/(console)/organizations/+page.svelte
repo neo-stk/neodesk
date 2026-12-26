@@ -65,7 +65,8 @@
 			orgs = list;
 			loadError = null;
 			loaded = true;
-			counts.clear();
+			// The counts shown stay until the new ones are there
+			for (const id of [...counts.keys()]) if (!list.some((o) => o.id === id)) counts.delete(id);
 			if (!canView) return;
 			for (const o of list.slice(COUNT_LIMIT)) counts.set(o.id, { users: null, devices: null });
 			void eachLimited(list.slice(0, COUNT_LIMIT), 4, async (o) => {
@@ -82,7 +83,9 @@
 						() => null
 					)
 				]);
-				if (gen === generation && !ctrl.signal.aborted) counts.set(o.id, { users, devices });
+				if (gen !== generation || ctrl.signal.aborted) return;
+				const old = counts.get(o.id);
+				counts.set(o.id, { users: users ?? old?.users ?? null, devices: devices ?? old?.devices ?? null });
 			});
 		} catch {
 			if (gen !== generation) return;
