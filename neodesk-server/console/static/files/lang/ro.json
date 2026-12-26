@@ -665,6 +665,7 @@
       "not_running": "oprit",
       "open": "Deschideți NeoDesk într-un browser:",
       "password_ask": "Numele de utilizator al contului care primește o parolă nouă. Sesiunile lui se încheie.",
+      "password_create_ask": "Nu există contul {user}. Creezi un administrator nou cu acest nume?",
       "password_done": "Parola nouă a lui {user}:\n\n    {password}\n\nConectați-vă cu ea și schimbați-o imediat. Este afișată doar aici.",
       "password_title": "Parolă nouă",
       "press_enter": "Apăsați Enter pentru meniu.",

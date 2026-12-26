@@ -659,6 +659,7 @@
       "not_running": "neběží",
       "open": "Otevřete NeoDesk v prohlížeči:",
       "password_ask": "Uživatelské jméno účtu, který dostane nové heslo. Jeho relace skončí.",
+      "password_create_ask": "Účet {user} neexistuje. Vytvořit nového správce s tímto jménem?",
       "password_done": "Nové heslo účtu {user}:\n\n    {password}\n\nPřihlaste se jím a hned ho změňte. Zobrazí se jen tady.",
       "password_title": "Nové heslo",
       "press_enter": "Stiskněte Enter pro nabídku.",

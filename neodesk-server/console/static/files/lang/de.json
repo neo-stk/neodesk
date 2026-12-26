@@ -652,6 +652,7 @@
       "not_running": "läuft nicht",
       "open": "Öffne NeoDesk im Browser:",
       "password_ask": "Benutzername des Kontos, das ein neues Passwort bekommt. Seine Sitzungen enden.",
+      "password_create_ask": "Es gibt kein Konto {user}. Einen neuen Administrator mit diesem Namen anlegen?",
       "password_done": "Das neue Passwort von {user}:\n\n    {password}\n\nMelde dich damit an und ändere es sofort. Es wird nur hier gezeigt.",
       "password_title": "Neues Passwort",
       "press_enter": "Drück Enter für das Menü.",

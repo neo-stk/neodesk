@@ -658,6 +658,7 @@
       "not_running": "çalışmıyor",
       "open": "NeoDesk'i bir tarayıcıda açın:",
       "password_ask": "Yeni parola alacak hesabın kullanıcı adı. Oturumları sona erer.",
+      "password_create_ask": "{user} adında bir hesap yok. Bu adla yeni bir yönetici oluşturulsun mu?",
       "password_done": "{user} için yeni parola:\n\n    {password}\n\nBununla oturum açın ve hemen değiştirin. Yalnızca burada gösterilir.",
       "password_title": "Yeni parola",
       "press_enter": "Menü için Enter'a basın.",

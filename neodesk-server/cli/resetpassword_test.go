@@ -619,6 +619,40 @@ func runReset(t *testing.T, env map[string]string, cwd string) (int, string) {
 	return status, out.String()
 }
 
+// With --existing an unknown name makes no account and exits with 4; without
+// it the name becomes a new administrator, and then --existing takes it.
+func TestResetPasswordOfAnExistingAccountOnly(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "db_v2.sqlite3")
+	run := func(args ...string) (int, string, int) {
+		t.Helper()
+		var out bytes.Buffer
+		env := map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}
+		e := Env{Stdin: strings.NewReader("Neu-Passw0rd\n"), Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }}
+		status := resetPassword(args, e, resetOptions{random: rand.Reader, terminal: func(io.Reader) bool { return false },
+			exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: root})
+		db, err := sql.Open("sqlite", "file:"+file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		var accounts int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM users WHERE username = 'rescue'`).Scan(&accounts); err != nil {
+			t.Fatal(err)
+		}
+		return status, out.String(), accounts
+	}
+	if status, out, n := run("--existing", "rescue"); status != 4 || n != 0 || !strings.Contains(out, "There is no account rescue.") {
+		t.Errorf("an unknown name: %d %q, %d accounts", status, out, n)
+	}
+	if status, out, n := run("rescue"); status != 0 || n != 1 {
+		t.Errorf("without --existing: %d %q, %d accounts", status, out, n)
+	}
+	if status, out, n := run("--existing", "rescue"); status != 0 || n != 1 {
+		t.Errorf("an account that exists: %d %q, %d accounts", status, out, n)
+	}
+}
+
 // Without a users table, reset-password sets the database up as a server
 // start does, so the account is in the table the server and the console
 // make themselves, with every column the console reads (BN6).

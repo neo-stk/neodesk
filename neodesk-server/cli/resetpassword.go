@@ -30,7 +30,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
-const resetUsage = "Usage: neodesk-server reset-password [--reset-two-factor] [--verbose] [username]   (the new password is the first line of standard input)"
+// resetUsage: neodesk.ps1 finds out by "reset-password [--reset-two-factor]"
+// whether a server has that option, so it stays the first one.
+const resetUsage = "Usage: neodesk-server reset-password [--reset-two-factor] [--verbose] [--existing] [username]   (the new password is the first line of standard input)"
 
 // resetOptions are what reset-password reads besides Env. Tests replace
 // them.
@@ -77,6 +79,9 @@ type resetOptions struct {
 // An account of a directory or single sign-on never signs in with a
 // password of its own, so it gets none: without --reset-two-factor the
 // command changes nothing and exits with 1.
+//
+// With --existing it makes no account: when there is none of that name it
+// changes nothing and exits with 4, so that the caller can ask first.
 //
 // It prints one line for the account (updated or created) and exits with
 // 0 when the password was set and 1 otherwise. The database it used is
@@ -125,7 +130,7 @@ func resetPassword(args []string, env Env, opts resetOptions) (status int) {
 	getenv := consoleEnv(env.Getenv)
 
 	username := "admin"
-	resetTwoFactor, verbose := false, false
+	resetTwoFactor, verbose, existing := false, false, false
 	var names []string
 	for _, a := range args {
 		switch a {
@@ -133,6 +138,8 @@ func resetPassword(args []string, env Env, opts resetOptions) (status int) {
 			resetTwoFactor = true
 		case "--verbose", "-verbose", "-v":
 			verbose = true
+		case "--existing", "-existing":
+			existing = true
 		default:
 			names = append(names, a)
 		}
@@ -287,6 +294,9 @@ func resetPassword(args []string, env Env, opts resetOptions) (status int) {
 			twoFactor = " and two-factor sign-in turned off"
 		}
 		fmt.Fprintf(o, "Password updated%s for %s; its console sessions were signed out.\n", twoFactor, username)
+	case errors.Is(err, sql.ErrNoRows) && existing:
+		fmt.Fprintf(e, "There is no account %s. Nothing was changed.\n", username)
+		return 4
 	case errors.Is(err, sql.ErrNoRows):
 		if _, err := users.ExecContext(ctx, bind("INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)"), username, hash, "admin"); err != nil {
 			fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))

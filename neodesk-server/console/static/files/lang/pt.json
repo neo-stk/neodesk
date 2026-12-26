@@ -652,6 +652,7 @@
       "not_running": "parado",
       "open": "Abra o NeoDesk em um navegador:",
       "password_ask": "Nome de usuário da conta que recebe uma nova senha. As sessões dela terminam.",
+      "password_create_ask": "Não existe a conta {user}. Criar um novo administrador com este nome?",
       "password_done": "A nova senha de {user}:\n\n    {password}\n\nEntre com ela e altere-a logo. Ela é mostrada só aqui.",
       "password_title": "Nova senha",
       "press_enter": "Pressione Enter para o menu.",

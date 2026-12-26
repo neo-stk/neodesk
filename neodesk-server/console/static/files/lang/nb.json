@@ -658,6 +658,7 @@
       "not_running": "kjører ikke",
       "open": "Åpne NeoDesk i en nettleser:",
       "password_ask": "Brukernavnet til kontoen som får et nytt passord. Øktene dens avsluttes.",
+      "password_create_ask": "Det finnes ingen konto {user}. Vil du opprette en ny administrator med dette navnet?",
       "password_done": "Det nye passordet til {user}:\n\n    {password}\n\nLogg på med det og endre det med en gang. Det vises bare her.",
       "password_title": "Nytt passord",
       "press_enter": "Trykk Enter for menyen.",

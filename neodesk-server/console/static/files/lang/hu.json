@@ -658,6 +658,7 @@
       "not_running": "nem fut",
       "open": "Nyissa meg a NeoDesk-et böngészőben:",
       "password_ask": "Annak a fióknak a felhasználóneve, amely új jelszót kap. A munkamenetei véget érnek.",
+      "password_create_ask": "Nincs {user} nevű fiók. Létrehozol egy új rendszergazdát ezzel a névvel?",
       "password_done": "{user} új jelszava:\n\n    {password}\n\nJelentkezzen be vele, és azonnal változtassa meg. Csak itt jelenik meg.",
       "password_title": "Új jelszó",
       "press_enter": "Nyomja meg az Entert a menühöz.",
