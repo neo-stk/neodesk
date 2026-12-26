@@ -128,6 +128,25 @@ func TestStrategyRoutesTakeTheWholeGUID(t *testing.T) {
 	if rec := g.call(http.MethodPut, "/api/strategies/"+st.GUID+"/status", false); rec.Code != http.StatusOK {
 		t.Errorf("PUT /api/strategies/{guid}/status: %d %s", rec.Code, rec.Body.String())
 	}
+	for _, c := range []struct {
+		body    any
+		status  int
+		enabled bool
+	}{
+		{map[string]any{"enabled": true}, http.StatusOK, true},
+		{map[string]any{"enabled": false}, http.StatusOK, false},
+		{true, http.StatusOK, true},
+		{map[string]any{"on": false}, http.StatusBadRequest, true},
+		{map[string]any{"enabled": "no"}, http.StatusBadRequest, true},
+		{"off", http.StatusBadRequest, true},
+		{nil, http.StatusBadRequest, true},
+	} {
+		rec := g.call(http.MethodPut, "/api/strategies/"+st.GUID+"/status", c.body)
+		got, err := g.database.GetStrategy(st.GUID)
+		if err != nil || rec.Code != c.status || got.Enabled != c.enabled {
+			t.Errorf("status with the body %v: %d %s, on %t (%v); want %d and on %t", c.body, rec.Code, rec.Body.String(), got.Enabled, err, c.status, c.enabled)
+		}
+	}
 	if rec := g.call(http.MethodDelete, "/api/strategies/"+st.GUID, nil); rec.Code != http.StatusOK {
 		t.Errorf("DELETE /api/strategies/{guid}: %d %s", rec.Code, rec.Body.String())
 	}

@@ -127,7 +127,8 @@ func resolveStrategyRefs(resolver func(string) (string, error), refs []string, l
 	return out, nil
 }
 
-// handleStrategiesStatus toggles strategy enabled flag. Body is raw JSON true/false.
+// handleStrategiesStatus turns a strategy on or off. The body is the bare
+// JSON value or the object the console's route takes.
 func (s *Server) handleStrategiesStatus(w http.ResponseWriter, r *http.Request) {
 	guid := truncStr(r.PathValue("guid"), maxGUIDLen)
 	if guid == "" {
@@ -135,13 +136,27 @@ func (s *Server) handleStrategiesStatus(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 64))
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1024))
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 		return
 	}
-	enabled := strings.TrimSpace(string(raw)) == "true"
-	if err := s.db.SetStrategyEnabled(guid, enabled); err != nil {
+	var enabled *bool
+	if json.Unmarshal(raw, &enabled) != nil {
+		var body struct {
+			Enabled *bool `json:"enabled"`
+		}
+		// A value of another type leaves a false behind
+		if json.Unmarshal(raw, &body) != nil {
+			body.Enabled = nil
+		}
+		enabled = body.Enabled
+	}
+	if enabled == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "enabled must be true or false"})
+		return
+	}
+	if err := s.db.SetStrategyEnabled(guid, *enabled); err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 			return
