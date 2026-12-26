@@ -125,6 +125,17 @@ describe('assign sheet', () => {
 		expect(writes()).toEqual([]);
 	});
 
+	test('the filter finds a device after the first 500, and a cut list says so', async () => {
+		const user = userEvent.setup();
+		const many = Array.from({ length: 501 }, (_, i) => ({ id: `pc-${i + 1}` })) as Device[];
+		render(StrategyAssignSheet, { rule, groups, devices: many, onclose: () => {}, onsaved: () => {} });
+		expect(screen.getByText('devices.showing_count')).toBeInTheDocument();
+		expect(screen.queryByRole('checkbox', { name: 'pc-501' })).toBeNull();
+		await user.type(screen.getByRole('searchbox'), 'pc-501');
+		expect(box('pc-501')).toBeInTheDocument();
+		expect(screen.queryByText('devices.showing_count')).toBeNull();
+	});
+
 	test('without user.view it skips GET /api/users and still loads devices and groups', async () => {
 		session.permissions = ['device.view', 'device.edit'];
 		render(StrategyAssignSheet, { rule, groups, devices, onclose: () => {}, onsaved: () => {} });
