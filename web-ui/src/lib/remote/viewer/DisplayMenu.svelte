@@ -274,8 +274,6 @@
 		color: var(--text-muted);
 		font-size: var(--text-xs);
 		font-weight: var(--strong);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
 	}
 	.menu-note {
 		margin: 0;
