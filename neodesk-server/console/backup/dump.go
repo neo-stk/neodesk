@@ -54,6 +54,9 @@ func quoteIdent(name string) string { return `"` + strings.ReplaceAll(name, `"`,
 func DumpAllTables(ctx context.Context, db *store.DB) ([]byte, error) {
 	var dump []byte
 	err := db.InSnapshot(ctx, func(tx *store.Tx) error {
+		if err := tx.NoTimeLimits(ctx); err != nil {
+			return err
+		}
 		var err error
 		dump, err = dumpAllTables(ctx, tx)
 		return err

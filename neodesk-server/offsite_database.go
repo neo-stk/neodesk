@@ -64,6 +64,9 @@ func copyRecoveryDatabase(ctx context.Context, dsn, data, keys string, postgres 
 	}
 	defer closeDB()
 	err = db.InSnapshot(ctx, func(tx *store.Tx) error {
+		if err := tx.NoTimeLimits(ctx); err != nil {
+			return err
+		}
 		var id string
 		if err := tx.QueryRow(ctx, `SELECT pg_export_snapshot()`).Scan(&id); err != nil {
 			return err
