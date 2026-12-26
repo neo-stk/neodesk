@@ -357,14 +357,16 @@ export class ClipboardBridge {
 		if (!webkit || !clipboard?.write || !Item) return;
 		const text = new Promise<Blob>((resolve, reject) => {
 			const timer = setTimeout(() => {
-				this.copyWaiter = null;
+				// A second copy key within the wait has its own waiter
+				if (this.copyWaiter === waiter) this.copyWaiter = null;
 				reject(new Error('no copy from the remote'));
 			}, COPY_WAIT_MS);
-			this.copyWaiter = (entry) => {
+			const waiter = (entry: ClipEntry | null) => {
 				clearTimeout(timer);
 				if (entry?.text) resolve(new Blob([entry.text], { type: 'text/plain' }));
 				else reject(new Error('no text'));
 			};
+			this.copyWaiter = waiter;
 		});
 		clipboard.write([new Item({ 'text/plain': text })]).catch(() => {});
 	}
