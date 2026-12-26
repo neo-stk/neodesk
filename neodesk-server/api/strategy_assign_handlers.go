@@ -209,6 +209,13 @@ func (s *Server) handleProDevicesList(w http.ResponseWriter, r *http.Request) {
 			limit = n
 		}
 	}
+	// As many as the database gives out at once, so that the pages follow
+	// each other
+	if limit > 1000 {
+		limit = 1000
+	} else if limit <= 0 {
+		limit = 50
+	}
 	offset := 0
 	if v := r.URL.Query().Get("current"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 1 {

@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -152,5 +153,26 @@ func TestStrategyRoutesTakeTheWholeGUID(t *testing.T) {
 	}
 	if got, err := g.database.GetStrategy(st.GUID); err != nil || got != nil {
 		t.Errorf("strategy after DELETE: %+v, %v", got, err)
+	}
+}
+
+// TestDevicePagesFollowEachOther: a page holds at most 1000 devices, and
+// the next one starts where it ended, also when the caller asks for more.
+func TestDevicePagesFollowEachOther(t *testing.T) {
+	srv, database := fleetServer(t)
+	for i := range 1000 {
+		if err := database.UpsertPeer(&db.Peer{ID: fmt.Sprintf("PAGED%04d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen := map[string]bool{}
+	for page := 1; page <= 2; page++ {
+		_, body := asConsole(t, srv, http.MethodGet, fmt.Sprintf("/api/devices?pageSize=2000&current=%d", page), "")
+		for _, d := range decode(t, body)["data"].([]any) {
+			seen[d.(map[string]any)["id"].(string)] = true
+		}
+	}
+	if len(seen) != 1003 {
+		t.Errorf("two pages name %d devices, want all 1003", len(seen))
 	}
 }
