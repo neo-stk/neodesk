@@ -59761,7 +59761,7 @@
       }
      },
      "400": {
-      "description": "The id is no whole number",
+      "description": "The id is no whole number, or the name is blank",
       "content": {
        "application/json": {
         "schema": {
