@@ -8994,6 +8994,7 @@
     "rec_sessions_high": "Навантаження сеансів понад {pct}. Додайте сервер ретрансляції або підвищте ліміти.",
     "relay_add": "Додати сервер ретрансляції",
     "relay_address_hint": "Ім'я хоста або IP-адреса і порт, наприклад relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Введіть число від {min} до {max}.",
     "relay_delete_failed_reason": "Не вдалося видалити сервер: {error}",
     "relay_deleted_named": "{name} видалено.",
     "relay_edit": "Редагувати сервер ретрансляції",

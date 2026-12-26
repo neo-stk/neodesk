@@ -8897,6 +8897,7 @@
     "rec_sessions_high": "세션 사용량이 {pct}를 넘었습니다. 릴레이 서버를 추가하거나 한도를 올리세요.",
     "relay_add": "릴레이 서버 추가",
     "relay_address_hint": "호스트 이름 또는 IP 주소와 포트. 예: relay.example.com:21117",
+    "relay_bandwidth_invalid": "{min}에서 {max} 사이의 숫자를 입력하세요.",
     "relay_delete_failed_reason": "릴레이 서버를 삭제하지 못했습니다: {error}",
     "relay_deleted_named": "{name} 삭제됨.",
     "relay_edit": "릴레이 서버 편집",

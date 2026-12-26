@@ -8897,6 +8897,7 @@
         "rec_sessions_high": "Session usage is above {pct}. Add a relay server or raise the limits.",
         "relay_add": "Add relay server",
         "relay_address_hint": "Host name or IP address and port, for example relay.example.com:21117.",
+        "relay_bandwidth_invalid": "Enter a number from {min} to {max}.",
         "relay_delete_failed_reason": "Could not delete the relay server: {error}",
         "relay_deleted_named": "{name} deleted.",
         "relay_edit": "Edit relay server",

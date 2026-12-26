@@ -6,6 +6,7 @@
 
 import { formatBitRate, formatList, formatNumber, formatPercent } from '#lib/i18n/format.ts';
 import type { Capacity, Relay, Rule } from '#lib/api/scaling.ts';
+import { splitHostPort } from '#lib/settings/general.ts';
 
 /** ?tab= names the section to scroll to (old links used tabs) */
 export const SECTIONS: Record<string, string> = {
@@ -144,15 +145,6 @@ export const SIZING = [
 	{ key: 'scaling.cap_master_3', devices: 5000, sessions: 150 },
 	{ key: 'scaling.cap_master_10', devices: 20000, sessions: 500 }
 ] as const;
-
-/** "host:port" → host and port; bare IPv6 addresses keep their colons */
-export function splitHostPort(value: string, fallbackPort: number): { host: string; port: number } {
-	const v = String(value || '').trim();
-	const m = v.match(/^\[?([^\]]+?)\]?:(\d{1,5})$/);
-	if (m && m[1] && m[2] && (v.startsWith('[') || v.indexOf(':') === v.lastIndexOf(':')))
-		return { host: m[1], port: Number(m[2]) };
-	return { host: v, port: fallbackPort };
-}
 
 /**
  * What the connection diagram draws: the ID server hands out RELAY_SERVERS

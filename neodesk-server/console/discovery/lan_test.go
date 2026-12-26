@@ -347,6 +347,22 @@ func TestLoopbackConsoleIsNotAnnounced(t *testing.T) {
 	}
 }
 
+// An IPv6 address goes into the announced address with brackets.
+func TestPanelURLOfAnIPv6Address(t *testing.T) {
+	for _, c := range []struct {
+		settings Settings
+		want     string
+	}{
+		{Settings{Host: "2001:db8::5", Port: 5000}, "http://[2001:db8::5]:5000"},
+		{Settings{Host: "[2001:db8::5]", Port: 5000}, "http://[2001:db8::5]:5000"},
+		{Settings{Host: "0.0.0.0", PublicHost: "2001:db8::5", Port: 443, HTTPS: true}, "https://[2001:db8::5]"},
+	} {
+		if got, err := c.settings.PanelURL(nil); got != c.want || err != nil {
+			t.Errorf("HOST %q, PANEL_PUBLIC_HOST %q: %q, %v, want %q", c.settings.Host, c.settings.PublicHost, got, err, c.want)
+		}
+	}
+}
+
 // TestResponderWarnsAboutAPortOutOfRange logs the DISCOVERY_PORT it did
 // not take and binds 21119.
 func TestResponderWarnsAboutAPortOutOfRange(t *testing.T) {

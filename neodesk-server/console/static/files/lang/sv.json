@@ -8903,6 +8903,7 @@
     "rec_sessions_high": "Sessionsanvändningen är över {pct}. Lägg till en reläserver eller höj gränserna.",
     "relay_add": "Lägg till reläserver",
     "relay_address_hint": "Värdnamn eller IP-adress och port, till exempel relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Ange ett tal från {min} till {max}.",
     "relay_delete_failed_reason": "Det gick inte att ta bort reläservern: {error}",
     "relay_deleted_named": "{name} borttagen.",
     "relay_edit": "Redigera reläserver",

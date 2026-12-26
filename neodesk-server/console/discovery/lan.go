@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -149,6 +150,9 @@ func (s Settings) PanelURL(addresses []string) (string, error) {
 			}
 			host = s.Host
 		}
+	}
+	if addr, err := netip.ParseAddr(host); err == nil && addr.Is6() {
+		host = "[" + host + "]"
 	}
 	protocol := s.protocol()
 	url := protocol + "://" + decodeUTF8([]byte(host))

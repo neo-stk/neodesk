@@ -622,3 +622,14 @@ func TestPermissionGuardsOfWrites(t *testing.T) {
 		}
 	}
 }
+
+// An address in the environment that is none is named, instead of the lock
+// on the others.
+func TestSavingNamesTheWrongAddressInTheEnvironment(t *testing.T) {
+	s := newSite(t, nil, nil, map[string]string{"PUBLIC_ENDPOINTS_ENV_OVERRIDE": "Y", "PUBLIC_SERVER_ID": "id.example.org",
+		"PUBLIC_API_URL": "desk.example.com"})
+	res := s.As("admin").Do("PUT", "/api/settings/public-endpoints", `{"public_server_id":"id.example.org"}`)
+	if res.Status != http.StatusConflict || !strings.Contains(res.Body, `"error":"PUBLIC_API_URL: settings.public_endpoints_invalid_api_url"`) {
+		t.Errorf("save: %d %s", res.Status, res.Body)
+	}
+}

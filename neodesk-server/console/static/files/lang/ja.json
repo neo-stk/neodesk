@@ -8897,6 +8897,7 @@
     "rec_sessions_high": "セッションの使用率が {pct} を超えています。リレーサーバーを追加するか、上限を上げてください。",
     "relay_add": "リレーサーバーを追加",
     "relay_address_hint": "ホスト名または IP アドレスとポート。例: relay.example.com:21117",
+    "relay_bandwidth_invalid": "{min} から {max} までの数値を入力してください。",
     "relay_delete_failed_reason": "リレーサーバーを削除できませんでした: {error}",
     "relay_deleted_named": "{name} を削除しました。",
     "relay_edit": "リレーサーバーを編集",

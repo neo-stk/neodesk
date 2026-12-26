@@ -255,6 +255,16 @@ func NormalizeSettings(in PublicEndpointsInput) (PublicEndpoints, error) {
 	return out, nil
 }
 
+// EndpointEnvError says that the environment sets an address that is none
+// while PUBLIC_ENDPOINTS_ENV_OVERRIDE is on: Var is the variable, Err what
+// is wrong with it, as ValidateSettings says it.
+type EndpointEnvError struct {
+	Var string
+	Err error
+}
+
+func (e *EndpointEnvError) Error() string { return e.Var + ": " + e.Err.Error() }
+
 // apiURLError is an error of the API address field.
 type apiURLError struct{ error }
 
@@ -412,18 +422,18 @@ func (s *Service) storePublicEndpoints(in PublicEndpointsInput) (PublicEndpoints
 // name the settings route calls, but a save that changes an address the
 // environment sets while PUBLIC_ENDPOINTS_ENV_OVERRIDE is on fails with
 // ErrEndpointEnvLocked: the next start would put the environment's value
-// back (BUGS L386).
+// back (BUGS L386). An address there that is none fails with an
+// EndpointEnvError first.
 func (s *Service) SavePublicEndpointSettings(in PublicEndpointsInput) (PublicEndpoints, error) {
 	if locked := s.EnvLockedEndpoints(); len(locked) > 0 {
+		env, err := s.lockedEndpoints()
+		if err != nil {
+			return PublicEndpoints{}, err
+		}
 		next, err := ValidateSettings(in)
 		if err != nil {
 			return PublicEndpoints{}, err
 		}
-		env, _ := NormalizeSettings(PublicEndpointsInput{
-			PublicServerID:    jsTrim(s.getenv(EnvPublicServerID)),
-			PublicRelayServer: jsTrim(s.getenv(EnvPublicRelayServer)),
-			PublicAPIURL:      jsTrim(s.getenv(EnvPublicAPIURL)),
-		})
 		for _, field := range locked {
 			if next.field(field) != env.field(field) {
 				return PublicEndpoints{}, ErrEndpointEnvLocked
@@ -431,6 +441,29 @@ func (s *Service) SavePublicEndpointSettings(in PublicEndpointsInput) (PublicEnd
 		}
 	}
 	return s.WritePublicEndpointSettingsToEnv(in)
+}
+
+// lockedEndpoints are the addresses of the environment. An error is an
+// EndpointEnvError.
+func (s *Service) lockedEndpoints() (PublicEndpoints, error) {
+	in := PublicEndpointsInput{
+		PublicServerID:    s.getenv(EnvPublicServerID),
+		PublicRelayServer: s.getenv(EnvPublicRelayServer),
+		PublicAPIURL:      s.getenv(EnvPublicAPIURL),
+	}
+	for _, one := range []struct {
+		key string
+		in  PublicEndpointsInput
+	}{
+		{EnvPublicServerID, PublicEndpointsInput{PublicServerID: in.PublicServerID}},
+		{EnvPublicRelayServer, PublicEndpointsInput{PublicRelayServer: in.PublicRelayServer}},
+		{EnvPublicAPIURL, PublicEndpointsInput{PublicAPIURL: in.PublicAPIURL}},
+	} {
+		if _, err := ValidateSettings(one.in); err != nil {
+			return PublicEndpoints{}, &EndpointEnvError{Var: one.key, Err: err}
+		}
+	}
+	return ValidateSettings(in)
 }
 
 // EnvLockedEndpoints names the addresses (public_server_id,

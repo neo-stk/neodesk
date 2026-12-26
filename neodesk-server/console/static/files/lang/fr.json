@@ -8901,6 +8901,7 @@
     "rec_sessions_high": "L'usage des sessions dépasse {pct}. Ajoutez un serveur relais ou relevez les limites.",
     "relay_add": "Ajouter un serveur relais",
     "relay_address_hint": "Nom d'hôte ou adresse IP et port, par exemple relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Saisissez un nombre de {min} à {max}.",
     "relay_delete_failed_reason": "Impossible de supprimer le serveur relais : {error}",
     "relay_deleted_named": "{name} supprimé.",
     "relay_edit": "Modifier le serveur relais",

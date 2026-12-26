@@ -8938,6 +8938,7 @@
     "rec_sessions_high": "Využití relací je nad {pct}. Přidejte relay server nebo zvyšte limity.",
     "relay_add": "Přidat relay server",
     "relay_address_hint": "Název hostitele nebo IP adresa a port, například relay.example.com:21117.",
+    "relay_bandwidth_invalid": "Zadejte číslo od {min} do {max}.",
     "relay_delete_failed_reason": "Relay server se nepodařilo smazat: {error}",
     "relay_deleted_named": "{name} smazáno.",
     "relay_edit": "Upravit relay server",

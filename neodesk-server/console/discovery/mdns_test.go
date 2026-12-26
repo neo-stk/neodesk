@@ -531,6 +531,10 @@ func TestMDNSScheduleAgainstNode(t *testing.T) {
 			// The log line says console where Node said panel
 			wantLogs = append(wantLogs, strings.Replace(line, "mDNS panel discovery", "mDNS console discovery", 1))
 		}
+		if s.Env["PANEL_PUBLIC_URL"] == "not a url" {
+			// Node said nothing about an address that is no URL
+			wantLogs = []string{`[server] mDNS console discovery disabled: the console's address "not a url" is no URL (PANEL_PUBLIC_URL, PANEL_PUBLIC_HOST, HOST)`}
+		}
 		gotLogs := strings.Split(strings.ReplaceAll(h.logs.String(), "WARN: ", ""), "\n")
 		if h.logs.String() == "" {
 			gotLogs = nil

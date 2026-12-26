@@ -8903,6 +8903,7 @@
     "rec_sessions_high": "การใช้เซสชันเกิน {pct} เพิ่มเซิร์ฟเวอร์รีเลย์หรือเพิ่มขีดจำกัด",
     "relay_add": "เพิ่มเซิร์ฟเวอร์รีเลย์",
     "relay_address_hint": "ชื่อโฮสต์หรือที่อยู่ IP และพอร์ต เช่น relay.example.com:21117",
+    "relay_bandwidth_invalid": "ป้อนตัวเลขตั้งแต่ {min} ถึง {max}",
     "relay_delete_failed_reason": "ลบเซิร์ฟเวอร์รีเลย์ไม่ได้: {error}",
     "relay_deleted_named": "ลบ {name} แล้ว",
     "relay_edit": "แก้ไขเซิร์ฟเวอร์รีเลย์",
