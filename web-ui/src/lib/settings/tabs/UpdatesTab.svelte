@@ -356,7 +356,7 @@
 			clock: () => formatTime(Date.now(), { seconds: true })
 		});
 		run = r;
-		void r.run(remoteSha, create_backup, serverPart).then(() => {
+		void r.run(remoteSha, create_backup).then(() => {
 			void loadLastResult();
 			void loadBinaryStatus();
 		});
