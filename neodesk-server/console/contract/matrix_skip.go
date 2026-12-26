@@ -78,6 +78,7 @@ var matrixSkips = []Skip{
 	{"POST /api/settings/advanced/restart", SkipServer, "Restarts the service a configuration file belongs to."},
 	{"POST /api/settings/connection-mode/restart", SkipServer, "Runs docker compose up for the server and ends the console process when the caller has a pending restart; PUT /api/settings/connection-mode with {} creates one."},
 	{"POST /api/settings/restore", SkipServer, "Restores the console from an uploaded backup."},
+	{"POST /api/settings/restore/check", SkipServer, "Reads an uploaded backup."},
 	{"POST /api/settings/updates/install", SkipServer, "Installs a console update from GitHub."},
 	{"POST /api/settings/updates/restore", SkipServer, "Puts an update backup back and ends the process."},
 	{"POST /api/settings/updates/install-go", SkipServer, "Needs no body: downloads the Go toolchain from go.dev, unpacks and runs it."},

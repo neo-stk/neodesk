@@ -199,14 +199,39 @@ export function restoreOutcome(
 		restored: readonly string[];
 		skipped: readonly string[];
 		warnings: readonly string[];
+		incomplete?: unknown;
 	},
 	picked: ReadonlySet<RestorePart['field']>
 ): 'ok' | 'partial' | 'none' {
 	if (!result.restored.length) return 'none';
-	if (result.warnings.length) return 'partial';
+	if (result.warnings.length || result.incomplete) return 'partial';
 	if (result.type !== 'full') return 'ok';
 	const skipped = [...picked].some((field) => result.skipped.includes(PART_IDS[field]));
 	return skipped ? 'partial' : 'ok';
+}
+
+/** The tables the console has a word for */
+const TABLE_LABELS: Record<string, string> = {
+	users: 'backup.stat_users',
+	peers: 'nav.devices',
+	audit_log: 'auditforward.group_audit'
+};
+
+/** A table the backup lacks: "Users (users)", other tables by their name */
+export function tableLabel(name: string, t: (key: string) => string): string {
+	const label = TABLE_LABELS[name];
+	return label ? `${t(label)} (${name})` : name;
+}
+
+/** What a backup lacks, for the question before a restore and its result; '' when nothing */
+export function restoreGaps(
+	gaps: { missing: readonly string[]; incomplete?: unknown } | null | undefined,
+	t: Translate
+): string {
+	if (!gaps?.missing.length) return '';
+	return t(gaps.incomplete ? 'backups_page.restore_incomplete' : 'backups_page.restore_not_in', {
+		tables: gaps.missing.map((name) => tableLabel(name, t)).join(', ')
+	});
 }
 
 /** A part of the server's result as the choices name it; others as the server wrote them */

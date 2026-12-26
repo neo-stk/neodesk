@@ -524,7 +524,7 @@ func TestRestoreDropsTheListOfPictures(t *testing.T) {
 			if got := listed(av); got != "seed_admin" {
 				t.Fatalf("pictures before the restore: %q", got)
 			}
-			if res, err := s.RestoreFullBackup(ctx, dump, RestoreOptions{Database: true}); err != nil || len(res.Warnings) != 0 {
+			if res, err := s.RestoreFullBackup(ctx, dump, RestoreOptions{Database: true, WithoutAccounts: true}); err != nil || len(res.Warnings) != 0 {
 				t.Fatalf("restore of %s: %+v %v", c.tables, res, err)
 			}
 			if got := listed(av); got == c.unwanted {
@@ -790,7 +790,7 @@ func TestRestoreResetsAttestationCache(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res, err := s.RestoreFullBackup(ctx, dump, RestoreOptions{Database: true}); err != nil || len(res.Warnings) != 0 {
+		if res, err := s.RestoreFullBackup(ctx, dump, RestoreOptions{Database: true, WithoutAccounts: true}); err != nil || len(res.Warnings) != 0 {
 			t.Fatalf("full restore: %+v %v", res, err)
 		}
 		if resets != 1 {
@@ -805,7 +805,7 @@ func TestRestoreResetsAttestationCache(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res, err := s.RestoreFullBackup(ctx, otherDump, RestoreOptions{Database: true}); err != nil || len(res.Warnings) != 0 {
+		if res, err := s.RestoreFullBackup(ctx, otherDump, RestoreOptions{Database: true, WithoutAccounts: true}); err != nil || len(res.Warnings) != 0 {
 			t.Fatalf("other full restore: %+v %v", res, err)
 		}
 		if resets != 1 {

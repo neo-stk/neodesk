@@ -144,9 +144,23 @@ export const RestoreResult = v.looseObject({
 	/** The same when they are back enabled, as no administrator was left to enable them */
 	accounts_back_enabled: v.optional(v.array(v.string()), []),
 	/** The same for accounts of organizations: they are back without a password */
-	org_accounts_back: v.optional(v.array(v.string()), [])
+	org_accounts_back: v.optional(v.array(v.string()), []),
+	/** The tables the backup lacks; not incomplete: they may have come with a newer version */
+	missing: v.optional(v.array(v.string()), []),
+	incomplete: BoolLike
 });
 export type RestoreResult = v.InferOutput<typeof RestoreResult>;
+
+/** What a .tar.gz archive lacks, read before a restore */
+export function checkBackup(file: File) {
+	const form = new FormData();
+	form.append('backup', file);
+	return api(
+		wrapped(v.looseObject({ missing: v.optional(v.array(v.string()), []), incomplete: BoolLike })),
+		'/api/settings/restore/check',
+		{ method: 'POST', body: form }
+	);
+}
 
 /** Upload a .tar.gz archive or an old .json settings file with the parts to restore */
 export function restoreBackup(file: File, parts: Record<string, boolean>) {
