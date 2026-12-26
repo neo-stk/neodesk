@@ -209,14 +209,22 @@ func (h *handlers) helpInScope(r *http.Request) (bool, error) {
 	return device != "" && scope.Has(device), nil
 }
 
+// maxHelpRequests is how many help requests a list shows, and
+// helpRequestReach how many of the newest ones it looks through for the
+// ones of a limited account's devices: the most the API server gives.
+const (
+	maxHelpRequests  = 200
+	helpRequestReach = 500
+)
+
 // helpRequests answers GET /api/help/requests?status=&device_id=: at
-// most 200 requests of the API server, newest first, with the console's
-// names for the ones the console accepted or resolved. An account whose
-// device scope is limited gets only the requests of its devices, as the
-// live help request events reach only the accounts that see the device
-// (statuspush). A list the API server refused is empty.
+// most maxHelpRequests requests of the API server, newest first, with the
+// console's names for the ones the console accepted or resolved. An
+// account whose device scope is limited gets only the requests of its
+// devices, as the live help request events reach only the accounts that
+// see the device (statuspush). A list the API server refused is empty.
 func (h *handlers) helpRequests(w http.ResponseWriter, r *http.Request) {
-	filter := goapi.NewObject("limit", float64(200))
+	filter := goapi.NewObject("limit", float64(maxHelpRequests))
 	for _, name := range []string{"status", "device_id"} {
 		if v := jsreq.Query(r, name); goapi.Truthy(v) {
 			filter.Set(name, jsreq.String(v))
@@ -243,6 +251,13 @@ func (h *handlers) helpRequests(w http.ResponseWriter, r *http.Request) {
 		h.serverError(w, r, "[help] List help requests error:", err)
 		return
 	}
+	if !scope.Unlimited() && len(list) == maxHelpRequests {
+		// Requests of other devices can fill the list: look further back
+		filter.Set("limit", float64(helpRequestReach))
+		if further, ok := h.d.GoAPI.ListHelpRequests(r.Context(), filter).Get("data").([]any); ok {
+			list = further
+		}
+	}
 	now := float64(h.now().UnixMilli())
 	var items []*helpItem
 	for _, entry := range list {
@@ -256,6 +271,7 @@ func (h *handlers) helpRequests(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].created > items[j].created })
+	items = items[:min(len(items), maxHelpRequests)]
 	out := make([]any, len(items))
 	for i, item := range items {
 		if err := h.nameHelpActors(r.Context(), item); err != nil {

@@ -51,6 +51,14 @@ func helpNotification(item *helpItem, read map[string]bool) *goapi.Object {
 	return n
 }
 
+// maxBellHelp is how many help requests the bell takes in, and
+// bellHelpReach how many of the newest ones it looks through for the ones
+// of a limited account's devices: the most the API server gives.
+const (
+	maxBellHelp   = 200
+	bellHelpReach = 500
+)
+
 // bellHelp are the help requests the account's bell shows: none without
 // chat.support, which the help request routes need too, and of the rest
 // those of the devices in the account's scope, as the live help request
@@ -59,7 +67,7 @@ func (h *handlers) bellHelp(r *http.Request) ([]*helpItem, error) {
 	if !kit.HasPermission(r, "chat.support") {
 		return nil, nil
 	}
-	help, _, err := h.helpList(r.Context(), goapi.NewObject("limit", float64(200)))
+	help, _, err := h.helpList(r.Context(), goapi.NewObject("limit", float64(maxBellHelp)))
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +75,18 @@ func (h *handlers) bellHelp(r *http.Request) ([]*helpItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	return helpInScope(help, scope), nil
+	if !scope.Unlimited() && len(help) == maxBellHelp {
+		// Requests of other devices can fill the list: look further back
+		further, listed, err := h.helpList(r.Context(), goapi.NewObject("limit", float64(bellHelpReach)))
+		if err != nil {
+			return nil, err
+		}
+		if listed {
+			help = further
+		}
+	}
+	help = helpInScope(help, scope)
+	return help[:min(len(help), maxBellHelp)], nil
 }
 
 // registrationNotifications are the registrations waiting for approval,
