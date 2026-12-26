@@ -8169,7 +8169,7 @@
    "put": {
     "operationId": "companionRolloutSet",
     "summary": "Assign, pin, promote, roll back or require approval for Companion updates",
-    "description": "Requires an administrator. Assign uses device_id and group (an empty string restores automatic updating). Pin and rollback use group, tag and expected_tag. Promote uses the pilot tag and the expected production tag. For an unpinned group use an empty expected_tag. Approval uses on: turning it on makes ungrouped devices follow the Production pin and pins Production to the newest imported release.",
+    "description": "Requires an administrator. Assign uses device_id and group (an empty string restores automatic updating). Pin and rollback use group, tag and expected_tag. Promote uses the pilot tag and the expected production tag. For an unpinned group use an empty expected_tag. Approval uses on: turning it on makes ungrouped devices follow the Production pin and pins Production to the newest imported release when it has none yet.",
     "tags": [
      "companion"
     ],

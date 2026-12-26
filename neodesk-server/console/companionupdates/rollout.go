@@ -171,10 +171,11 @@ func (s *Service) changeRollout(ctx context.Context, change func(*store.Tx, pins
 	})
 }
 
-// SetApproval turns approval on or off. Turning it on pins Production to the
-// newest imported signed release at that moment, so ungrouped devices have
-// something to follow at once; with nothing imported yet Production stays
-// empty and they wait.
+// SetApproval turns approval on or off. Turning it on pins Production, when
+// it has no release yet, to the newest imported signed release at that
+// moment, so ungrouped devices have something to follow at once; with
+// nothing imported yet Production stays empty and they wait. A release
+// Production is pinned to stays.
 func (s *Service) SetApproval(ctx context.Context, on bool) error {
 	var newest releasePin
 	if on {
@@ -188,7 +189,7 @@ func (s *Service) SetApproval(ctx context.Context, on bool) error {
 	}
 	return s.changeDoc(ctx, func(tx *store.Tx, doc *rolloutDoc) error {
 		doc.RequireApproval = on
-		if newest.Tag != "" {
+		if newest.Tag != "" && doc.Groups[Production].Tag == "" {
 			newest.At = s.opts.Now().UnixMilli()
 			doc.Groups[Production] = newest
 		}

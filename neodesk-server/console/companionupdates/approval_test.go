@@ -214,6 +214,16 @@ func TestApprovalHoldsPinOnAutoImport(t *testing.T) {
 			t.Fatalf("newest imported = %q, want companion-v%s to show as waiting", signed.Tag, newVer)
 		}
 
+		// Nor does turning approval off and on again.
+		for _, on := range []bool{false, true} {
+			if err := s.SetApproval(ctx, on); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if state, err := s.Rollout(ctx); err != nil || state.ApprovedTag != "companion-v"+oldVer {
+			t.Fatalf("turning approval on moved the pinned release to %q (%v)", state.ApprovedTag, err)
+		}
+
 		// Approval off: the device is free to take the newest build.
 		if err := s.SetApproval(ctx, false); err != nil {
 			t.Fatal(err)
