@@ -68,3 +68,15 @@ func markDeviceRead(ctx context.Context, db *store.DB, id jsbind.Value, read boo
 	}
 	return nil
 }
+
+// deleteCommentFiles removes the attachment rows of a comment.
+func deleteCommentFiles(ctx context.Context, db *store.DB, commentID jsbind.Value) error {
+	args, err := jsbind.Args(db.Dialect(), 1, commentID)
+	if err == nil {
+		_, err = db.Exec(ctx, "DELETE FROM ticket_attachments WHERE comment_id = ?", args...)
+	}
+	if err != nil {
+		return fmt.Errorf("delete the files of comment %s: %w", commentID.ToString(), err)
+	}
+	return nil
+}

@@ -212,7 +212,8 @@ func cutTitle(title string) string {
 // description; one needs either. A title over maxTitle is cut (cutTitle). A priority or a category that is not one
 // of the known texts becomes medium or general. The screenshot and the
 // files (25 MB together) become the ticket's files, and computer-info.json
-// with what the server last stored about the computer joins them.
+// with what the server last stored about the computer joins them. A ticket
+// whose files can't all be stored is taken back (takeBack).
 func (h *handlers) createFromAgent(w http.ResponseWriter, r *http.Request) {
 	device := kit.Device(r).DeviceID
 	body := kit.Body(r)
@@ -274,6 +275,7 @@ func (h *handlers) createFromAgent(w http.ResponseWriter, r *http.Request) {
 		Source:      sourceDevice,
 		Reporter:    reporterValue,
 	})
+	stored := err == nil
 	var t *ticket
 	if err == nil {
 		t, err = ticketByID(r.Context(), h.db, id.Value())
@@ -295,12 +297,44 @@ func (h *handlers) createFromAgent(w http.ResponseWriter, r *http.Request) {
 		err = errNoTicket
 	}
 	if err != nil {
+		if stored {
+			h.takeBack(r.Context(), id.Value(), jsbind.Undefined)
+		}
 		h.serverError(w, r, "Agent create error", err)
 		return
 	}
 	h.log.Info("#" + number(id) + " created by agent " + device + ": " + title)
 	h.emit(r, integrations.TicketCreated, id.Value(), originDevice, nil)
 	kit.JSON(w, r, http.StatusCreated, agentCreated{Success: true, TicketID: id, Ticket: out[0]})
+}
+
+// takeBackTimeout is how long takeBack may take.
+const takeBackTimeout = 10 * time.Second
+
+// takeBack removes a ticket the computer could not store whole, or with
+// commentID only that comment of it, along with the files stored so far:
+// the app tries again, and would leave another one behind each time. It
+// goes on when the request has ended.
+func (h *handlers) takeBack(ctx context.Context, ticketID, commentID jsbind.Value) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), takeBackTimeout)
+	defer cancel()
+	files, err := ticketAttachments(ctx, h.db, ticketID)
+	if err == nil {
+		if commentID.IsUndefined() {
+			err = deleteTicket(ctx, h.db, ticketID)
+		} else if err = deleteCommentFiles(ctx, h.db, commentID); err == nil {
+			err = deleteComment(ctx, h.db, commentID, ticketID)
+		}
+	}
+	if err != nil {
+		h.log.Error("Take back what a computer sent for #"+ticketID.ToString()+":", err)
+		return
+	}
+	for _, f := range files {
+		if commentID.IsUndefined() || number(f.CommentID) == commentID.ToString() {
+			h.removeFile(f.StoragePath)
+		}
+	}
 }
 
 // errNoTicket is a ticket that was written and cannot be read back.
@@ -434,8 +468,8 @@ func (h *handlers) staffName(ctx context.Context, username string) string {
 
 // commentFromAgent answers POST /api/tickets/nd/{id}/comments with the
 // body {body, files?: [{name, type, data_b64}]}: a public comment of the
-// person at the computer, with its files (25 MB together). Writing counts
-// as reading the ticket.
+// person at the computer, with its files (25 MB together) or not at
+// all (takeBack). Writing counts as reading the ticket.
 func (h *handlers) commentFromAgent(w http.ResponseWriter, r *http.Request) {
 	t, err := h.deviceTicketOf(r)
 	if err != nil {
@@ -472,6 +506,9 @@ func (h *handlers) commentFromAgent(w http.ResponseWriter, r *http.Request) {
 		comments, err = ticketComments(r.Context(), h.db, t.id())
 	}
 	if err != nil {
+		if id.Value().Truthy() {
+			h.takeBack(r.Context(), t.id(), id.Value())
+		}
 		h.serverError(w, r, "Agent comment error", err)
 		return
 	}
