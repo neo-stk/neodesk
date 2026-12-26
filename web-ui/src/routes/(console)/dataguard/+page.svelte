@@ -348,7 +348,10 @@
 								? t('dataguard.empty_events_filtered')
 								: t('dataguard.empty_events')}
 						/>
-						{#if moreEvents && !eventsError}
+						{#if eventsError && events.length}
+							<Notice tone="danger" role="alert" message={eventsError} />
+						{/if}
+						{#if moreEvents}
 							<div class="more">
 								<Button busy={loadingOlder} onclick={() => void loadOlder()}
 									>{tf('dataguard.older_events', 'Older events')}</Button

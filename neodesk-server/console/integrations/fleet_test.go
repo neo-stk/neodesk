@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -20,13 +21,18 @@ func TestFleetEventsSurviveAStop(t *testing.T) {
 		ctx := context.Background()
 		s := newService(t, sdb, &clock{t: time.Now()}, &audit{})
 		fleet := gdb.Fleet()
+		task := &db.FleetTask{Name: "Disk", Type: "script", Targets: "111111111", ScheduleType: "immediate", Timeout: 60}
+		if err := fleet.CreateFleetTask(task); err != nil {
+			t.Fatal(err)
+		}
+		id := strconv.FormatInt(task.ID, 10)
 		ended := func(attempt, status string) *db.FleetEvent {
 			return &db.FleetEvent{Type: string(events.EventFleetRunFinished), Data: map[string]string{"run_id": "1", "device_id": "111111111",
-				"task_id": "7", "task": "Disk", "batch": "1", "attempt": attempt, "status": status}}
+				"task_id": id, "task": "Disk", "batch": "1", "attempt": attempt, "status": status}}
 		}
-		run := &db.FleetRun{TaskID: 7, Batch: 1, DeviceID: "111111111", Attempt: 1}
-		if err := fleet.StartFleetRuns([]*db.FleetRun{run}, &db.FleetEvent{Type: string(events.EventFleetTaskStarted),
-			Data: map[string]string{"task_id": "7", "task": "Disk", "batch": "1", "device_count": "1"}}); err != nil {
+		run := &db.FleetRun{TaskID: task.ID, Batch: 1, DeviceID: "111111111", Attempt: 1}
+		if err := fleet.StartFleetRuns(task.ID, 1, "", []*db.FleetRun{run}, &db.FleetEvent{Type: string(events.EventFleetTaskStarted),
+			Data: map[string]string{"task_id": id, "task": "Disk", "batch": "1", "device_count": "1"}}); err != nil {
 			t.Fatal(err)
 		}
 		run.Status = db.FleetRunFailed
@@ -51,7 +57,7 @@ func TestFleetEventsSurviveAStop(t *testing.T) {
 			}
 		}
 		got := queued(t, sdb)
-		start, first, second := got["fleet.task_started:7:1"], got["fleet.run_finished:1:1"], got["fleet.run_finished:1:2"]
+		start, first, second := got["fleet.task_started:"+id+":1"], got["fleet.run_finished:1:1"], got["fleet.run_finished:1:2"]
 		if len(got) != 3 || start.ID == "" || first.Data["status"] != "failed" || second.Data["status"] != "success" {
 			t.Fatalf("queued %v: %+v", keysOf(got), got)
 		}

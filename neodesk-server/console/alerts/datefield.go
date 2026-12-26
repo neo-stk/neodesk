@@ -175,7 +175,10 @@ func (e *Engine) CheckDateFieldRule(ctx context.Context, ruleID string) (int, er
 // rule with the id ruleID, or all of them for "". Today is at's day in
 // the server's time zone (or Options.Location).
 func (e *Engine) CheckDateFieldsAt(ctx context.Context, at time.Time, ruleID string) (int, error) {
-	rules := e.loadRules(ctx, RuleTypeDateField)
+	rules, err := e.store.enabledRules(ctx, RuleTypeDateField)
+	if err != nil {
+		return 0, fmt.Errorf("load the rules: %w", err)
+	}
 	if ruleID != "" {
 		kept := rules[:0:0]
 		for _, r := range rules {

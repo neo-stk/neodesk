@@ -162,6 +162,13 @@ func (g *general) setPublicEndpoints(w http.ResponseWriter, r *http.Request) {
 			orDash(saved.PublicRelayServer) + ", api=" + orDash(saved.PublicAPIURL) + ")"
 		err = g.d.LogAction(r, "public_endpoints_changed", details)
 	}
+	invalid := func(err error) string {
+		if errors.Is(err, serverinfo.ErrInvalidPublicAPIURL) {
+			return kit.T(r, "settings.public_endpoints_invalid_api_url", nil)
+		}
+		return kit.T(r, "settings.public_endpoints_invalid_host", nil)
+	}
+	var inEnv *serverinfo.EndpointEnvError
 	switch {
 	case err == nil:
 		kit.JSON(w, r, http.StatusOK, answerMessage{
@@ -172,10 +179,10 @@ func (g *general) setPublicEndpoints(w http.ResponseWriter, r *http.Request) {
 		})
 	case errors.Is(err, serverinfo.ErrEndpointEnvLocked):
 		kit.Fail(w, r, http.StatusConflict, kit.T(r, "settings.public_endpoints_env_locked", nil))
-	case errors.Is(err, serverinfo.ErrInvalidPublicHost):
-		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.public_endpoints_invalid_host", nil))
-	case errors.Is(err, serverinfo.ErrInvalidPublicAPIURL):
-		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "settings.public_endpoints_invalid_api_url", nil))
+	case errors.As(err, &inEnv):
+		kit.Fail(w, r, http.StatusConflict, inEnv.Var+": "+invalid(inEnv.Err))
+	case errors.Is(err, serverinfo.ErrInvalidPublicHost), errors.Is(err, serverinfo.ErrInvalidPublicAPIURL):
+		kit.Fail(w, r, http.StatusBadRequest, invalid(err))
 	default:
 		g.log.Error("Save public endpoints error:", err)
 		kit.Fail(w, r, http.StatusInternalServerError, messageOr(err, kit.T(r, "errors.server_error", nil)))

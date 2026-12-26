@@ -1,6 +1,8 @@
 package api
 
 import (
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -23,14 +25,16 @@ func TestMetricsCountWhatHappened(t *testing.T) {
 	srv.peers.Put(&peer.Entry{ID: "REGNEW2", LastReg: time.Now()})
 	srv.peers.CleanExpired(time.Minute)
 
-	// A global budget of one byte a second: the second read is throttled
-	bw := ratelimit.NewBandwidthLimiter(1, 1<<20)
+	// A global budget of ten bytes a second: the rest of the write waits
+	bw := ratelimit.NewBandwidthLimiter(10, 1<<20)
 	srv.SetBandwidthLimiter(bw)
-	r := bw.WrapReader(strings.NewReader("relayed bytes"))
-	buf := make([]byte, 4)
-	_, _ = r.Read(buf)
-	_, _ = r.Read(buf)
-	bw.SessionDone()
+	if _, err := bw.WrapWriter(io.Discard).Write([]byte("relayed bytes")); err != nil {
+		t.Fatal(err)
+	}
+	throttled := bw.Stats().ThrottleHits
+	if throttled == 0 {
+		t.Fatal("the write was not throttled")
+	}
 
 	srv.auditLog.Log(audit.ActionPeerBanned, "admin", "PEERAAA1", nil)
 	srv.auditLog.Log(audit.ActionPeerUnbanned, "admin", "PEERAAA1", nil)
@@ -45,7 +49,7 @@ func TestMetricsCountWhatHappened(t *testing.T) {
 	for _, want := range []string{
 		"\nneodesk_registrations_total 2\n",
 		"\nneodesk_expired_total 1\n",
-		"\nneodesk_bandwidth_throttle_hits_total 1\n",
+		fmt.Sprintf("\nneodesk_bandwidth_throttle_hits_total %d\n", throttled),
 		"\nneodesk_audit_events_total 3\n",
 		"\nneodesk_peers_banned 1\n",
 	} {

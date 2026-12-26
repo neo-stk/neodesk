@@ -3,16 +3,17 @@ package cli
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"os/user"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
@@ -52,6 +53,7 @@ func passwordSignIn(args []string, env Env, opts resetOptions) int {
 		return 1
 	}
 	ctx := context.Background()
+	opts.stderr = env.Stderr
 	db, dialect, err := openServerDatabase(ctx, consoleEnv(env.Getenv), opts)
 	if err != nil {
 		fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))
@@ -69,7 +71,7 @@ func passwordSignIn(args []string, env Env, opts resetOptions) int {
 	}
 	var value string
 	err = db.QueryRowContext(ctx, bind(`SELECT value FROM server_config WHERE key = ?`), "password_signin_off").Scan(&value)
-	if err != nil && err != sql.ErrNoRows && !strings.Contains(err.Error(), "no such table") && !strings.Contains(err.Error(), "does not exist") {
+	if err != nil && err != sql.ErrNoRows {
 		fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))
 		return 1
 	}
@@ -108,9 +110,15 @@ func passwordSignIn(args []string, env Env, opts resetOptions) int {
 
 // openServerDatabase opens the database the server uses, as
 // reset-password finds it: DATABASE_URL (PostgreSQL) or the SQLite file
-// of DB_PATH, KEYS_PATH, RUSTDESK_DIR or the data folder.
+// of DB_PATH, KEYS_PATH, RUSTDESK_DIR or the data folder. It makes no
+// database: a missing file, or a database without the server's settings,
+// is an error that says where it looked.
 func openServerDatabase(ctx context.Context, getenv func(string) string, opts resetOptions) (*sql.DB, string, error) {
 	database := envvar.DatabaseFrom(getenv)
+	if opts.stderr == nil {
+		opts.stderr = os.Stderr
+	}
+	database.Warn(opts.stderr)
 	if database.Postgres {
 		u, err := url.Parse(database.DSN)
 		if err != nil || u.Scheme == "" {
@@ -120,12 +128,31 @@ func openServerDatabase(ctx context.Context, getenv func(string) string, opts re
 		if err != nil {
 			return nil, "", err
 		}
-		return stdlib.OpenDB(*cfg), "postgres", nil
+		return withServerSettings(ctx, stdlib.OpenDB(*cfg), "postgres", "the one DATABASE_URL names")
 	}
 	dsn := sqlitePath(database.DSN, getenv, opts)
-	if !opts.exists(filepath.Dir(dsn)) {
-		return nil, "", fmt.Errorf("cannot open the database: the directory %s does not exist", filepath.Dir(dsn))
+	if !opts.exists(dsn) {
+		return nil, "", fmt.Errorf("found no database at %s. Set DB_PATH to the server's database, and run the command as a user who may open it", dsn)
 	}
 	db, err := openResetSQLite(ctx, dsn)
-	return db, "sqlite", err
+	if err != nil {
+		return nil, "", err
+	}
+	return withServerSettings(ctx, db, "sqlite", dsn)
+}
+
+// withServerSettings answers db when it has the server_config table, and
+// closes it otherwise. name is what the error calls the database.
+func withServerSettings(ctx context.Context, db *sql.DB, dialect, name string) (*sql.DB, string, error) {
+	var n int
+	err := db.QueryRowContext(ctx, "SELECT count(*) FROM server_config").Scan(&n)
+	if err == nil {
+		return db, dialect, nil
+	}
+	_ = db.Close()
+	var pgErr *pgconn.PgError
+	if strings.Contains(err.Error(), "no such table") || errors.As(err, &pgErr) && pgErr.Code == "42P01" {
+		err = fmt.Errorf("the database is not the server's, it has no server_config table: %s", name)
+	}
+	return nil, "", err
 }

@@ -445,7 +445,13 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, device := range ids {
-		if h.api.GetPeer(r.Context(), device) == nil {
+		peer, err := h.api.FindPeer(r.Context(), device)
+		if err != nil {
+			h.log.Error("POST /:id/devices error:", err)
+			fail(w, r, http.StatusInternalServerError, "Failed to assign devices")
+			return
+		}
+		if peer == nil {
 			fail(w, r, http.StatusBadRequest, "Unknown device")
 			return
 		}

@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"io"
@@ -268,11 +267,9 @@ func (s *Server) startWSRelay(ws1, ws2 *websocket.Conn, addr1, addr2, uuid strin
 
 	s.reportStarted(uuid)
 
-	// Register bandwidth sessions (same accounting as TCP WrapReader x2).
 	var pace1, pace2 io.Writer
 	if s.bwLimiter != nil {
-		_ = s.bwLimiter.WrapReader(bytes.NewReader(nil))
-		_ = s.bwLimiter.WrapReader(bytes.NewReader(nil))
+		s.bwLimiter.SessionStarted()
 		pace1 = s.bwLimiter.WrapWriter(io.Discard)
 		pace2 = s.bwLimiter.WrapWriter(io.Discard)
 	}
@@ -300,7 +297,6 @@ func (s *Server) startWSRelay(ws1, ws2 *websocket.Conn, addr1, addr2, uuid strin
 	_ = ws2.Close(websocket.StatusNormalClosure, "")
 
 	if s.bwLimiter != nil {
-		s.bwLimiter.SessionDone()
 		s.bwLimiter.SessionDone()
 	}
 

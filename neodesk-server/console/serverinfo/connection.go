@@ -3,6 +3,7 @@ package serverinfo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"math"
 	"path/filepath"
@@ -54,6 +55,11 @@ var (
 	ErrComposeServerNotFound = errors.New("docker_compose_server_not_found")
 	// ErrNoRestart: there is no way to restart the server from here.
 	ErrNoRestart = errors.New("no_restart")
+	// ErrNoSupervisor: the server runs from a systemd unit that doesn't say
+	// that systemd starts it again, so it can't end itself for a restart.
+	ErrNoSupervisor = errors.New("NeoDesk can't restart itself: its systemd unit doesn't set NEODESK_SUPERVISOR. " +
+		"Add Environment=NEODESK_SUPERVISOR=systemd and Restart=always to the [Service] section, " +
+		"run systemctl daemon-reload, restart the service and save again.")
 )
 
 // ConnectionMode holds the connection settings.
@@ -801,7 +807,8 @@ type ConnectionWrite struct {
 	// empty for "go-api".
 	Path string
 	Vars EnvVars
-	// Method is "privileged_dropin" or "unit_direct" for "systemd".
+	// Method is "privileged_dropin" or "unit_direct" for "systemd", the last also
+	// when Path is the drop-in.
 	Method string
 }
 
@@ -829,7 +836,8 @@ func (w *ConnectionWrite) Object() *goapi.Object {
 // API, which keeps them in its database and applies them at once. Otherwise it
 // writes the server's variables to the systemd drop-in through the
 // privileged helper, to the systemd unit itself when there is no helper,
-// or to the compose file; the server reads them at its next start.
+// or the drop-in where that sets them, and has systemd load it, or to the
+// compose file; the server reads them at its next start.
 //
 // Errors: ErrNotConfigurable without a unit or compose file,
 // ErrComposeServerNotFound for a compose file without the server's
@@ -888,23 +896,39 @@ func (s *Service) writeSystemdSettings(ctx context.Context, vars EnvVars) (path,
 	unit := s.opts.SystemdUnit
 	content, err := readText(s.fs, unit)
 	if err != nil {
-		return "", "", s.systemdWriteError(nodeReadError(err, unit))
+		return "", "", systemdWriteError(unit, nodeReadError(err, unit))
+	}
+	// What the drop-in sets wins over the unit, so it goes there then
+	dropIn, err := readText(s.fs, s.opts.SystemdDropIn)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", "", systemdWriteError(s.opts.SystemdDropIn, nodeReadError(err, s.opts.SystemdDropIn))
+	}
+	if len(ParseSystemdEnvironment(dropIn)) > 0 {
+		unit, content = s.opts.SystemdDropIn, dropIn
 	}
 	if err := s.fs.WriteFile(unit, []byte(PatchSystemdEnvironment(content, vars)), 0o644); err != nil {
-		return "", "", s.systemdWriteError(nodeError(err, "open", unit))
+		return "", "", systemdWriteError(unit, nodeError(err, "open", unit))
+	}
+	// systemd starts the server with the unit it has loaded, not with the file
+	if err := s.opts.RunShell(context.WithoutCancel(ctx), "/", "systemctl daemon-reload"); err != nil {
+		failed := fmt.Errorf("systemd didn't load the changed %s, so the connection mode wasn't saved: %w", unit, err)
+		if undo := s.fs.WriteFile(unit, []byte(content), 0o644); undo != nil {
+			failed = fmt.Errorf("systemd didn't load the changed %s, and the old text couldn't be put back (%w): %w", unit, undo, err)
+		}
+		return "", "", failed
 	}
 	return unit, "unit_direct", nil
 }
 
-// systemdWriteError explains a refused write of the unit: the console
-// usually runs as a user that may not change it.
-func (s *Service) systemdWriteError(err error) error {
+// systemdWriteError explains a refused write of the unit or its drop-in:
+// the console usually runs as a user that may not change them.
+func systemdWriteError(path string, err error) error {
 	if !errors.Is(err, fs.ErrPermission) {
 		return err
 	}
 	return &FileError{
 		Code: "EACCES",
-		msg: "Cannot write systemd connection settings (permission denied on " + s.opts.SystemdUnit + "). " +
+		msg: "Cannot write systemd connection settings (permission denied on " + path + "). " +
 			"Run once as root: sudo neodesk-setup --update " +
 			"then retry \u2014 or set ALLOW_SHARED_NAT_INITIATOR via a systemd drop-in.",
 		err: err,
@@ -927,8 +951,7 @@ func (s *Service) writeDockerSettings(vars EnvVars) error {
 // RestartResult is what RestartServer did.
 type RestartResult struct {
 	Source string `json:"source"`
-	// DaemonReload is the answer of the systemd reload, null where none
-	// was needed.
+	// DaemonReload is null: no restart of the server reloads systemd.
 	DaemonReload *goapi.Object `json:"daemon_reload"`
 	// Restarts has one entry for the server: component, service, success
 	// and, on failure, what the restart reported.
@@ -936,30 +959,17 @@ type RestartResult struct {
 }
 
 // RestartServer restarts the server so that it reads a changed connection
-// mode: through systemd after a reload of the units, or with "docker
-// compose up -d server" in the folder of the compose file. A failed reload
-// or restart shows in the result, not as an error. The error is
-// ErrNoRestart when there is neither a unit nor a compose file.
+// mode, with "docker compose up -d server" in the folder of the compose
+// file. A failed restart shows in the result, not as an error. The error is
+// ErrNoSupervisor for a systemd unit (one that names its supervisor
+// restarts through restart.SupervisorRestart), and ErrNoRestart when there
+// is neither a unit nor a compose file.
 func (s *Service) RestartServer(ctx context.Context) (RestartResult, error) {
 	result := RestartResult{Source: s.DetectDeploymentSource(), Restarts: []*goapi.Object{}}
 
 	switch result.Source {
 	case ConnectionSourceSystemd:
-		if s.opts.DaemonReload == nil || s.opts.RestartService == nil {
-			return result, errors.New("restart server: no service control configured")
-		}
-		result.DaemonReload = s.opts.DaemonReload(ctx)
-		if !result.DaemonReload.Bool("success") {
-			return result, nil
-		}
-		name := s.opts.ServerServiceName
-		entry := goapi.NewObject("component", "server", "service", name)
-		restarted := s.opts.RestartService(ctx, name)
-		for _, key := range restarted.Keys() {
-			entry.Set(key, restarted.Get(key))
-		}
-		result.Restarts = append(result.Restarts, entry)
-		return result, nil
+		return result, ErrNoSupervisor
 
 	case ConnectionSourceDocker:
 		entry := goapi.NewObject("component", "server", "service", "neodesk-server")

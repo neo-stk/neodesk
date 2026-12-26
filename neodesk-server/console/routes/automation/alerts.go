@@ -107,7 +107,7 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusNotFound, "Alert not found")
 		return
 	}
-	h.log.Info("Alert #" + r.PathValue("id") + " acknowledged by " + username)
+	h.log.Info("Alert #" + id.ToString() + " acknowledged by " + username)
 	// an alert raised from Wazuh keeps its source: the audit entry and the
 	// event of its acknowledgment never go back to a Wazuh target. One
 	// whose source can't be read counts as raised from Wazuh
@@ -117,8 +117,8 @@ func (h *handlers) acknowledge(w http.ResponseWriter, r *http.Request) {
 	}
 	if changed {
 		h.auditAcknowledged(r, id.ToString())
+		h.emitAcknowledged(r, id.ToString(), username)
 	}
-	h.emitAcknowledged(r, r.PathValue("id"), username)
 	kit.JSON(w, r, http.StatusOK, done{Success: true})
 }
 

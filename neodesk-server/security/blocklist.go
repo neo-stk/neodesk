@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -44,6 +45,7 @@ type Blocklist struct {
 	ids      map[string]*BlockEntry // Device ID matches
 	networks []*networkEntry        // CIDR network matches
 	filePath string                 // Path to blocklist file (optional)
+	inFile   map[string]bool        // keys of the entries the file holds (fileKey)
 	store    Store                  // Keeps the runtime additions (optional)
 	onChange func()                 // hears runtime changes (OnChange)
 	changes  uint64                 // counts the changes, for Reload
@@ -77,8 +79,9 @@ func ipKey(ip string) string {
 // NewBlocklist creates a new empty blocklist.
 func NewBlocklist() *Blocklist {
 	return &Blocklist{
-		ips: make(map[string]*BlockEntry),
-		ids: make(map[string]*BlockEntry),
+		ips:    make(map[string]*BlockEntry),
+		ids:    make(map[string]*BlockEntry),
+		inFile: make(map[string]bool),
 	}
 }
 
@@ -86,7 +89,15 @@ func NewBlocklist() *Blocklist {
 // File format: one entry per line, lines starting with # are comments.
 // Lines can be: bare IPs, CIDR notation, or device IDs prefixed with "id:".
 // Optional reason after a comma: "192.168.1.1,brute force attempt"
+// A file loaded before is read again like Reload, so an entry taken out of
+// it goes too.
 func (b *Blocklist) LoadFromFile(path string) error {
+	b.mu.RLock()
+	again := path != "" && b.filePath == path
+	b.mu.RUnlock()
+	if again {
+		return b.Reload()
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -143,6 +154,7 @@ func (b *Blocklist) LoadFromFile(path string) error {
 			entry.Type = BlockIP
 			b.ips[ipKey(value)] = entry
 		}
+		b.inFile[fileKey(entry.Type, entry.Value)] = true
 		loaded++
 	}
 
@@ -150,6 +162,34 @@ func (b *Blocklist) LoadFromFile(path string) error {
 		log.Printf("[blocklist] Loaded %d entries from %s", loaded, path)
 	}
 	return scanner.Err()
+}
+
+// fileKey is the key of an entry in inFile: its type and its value in the
+// one spelling that names the same address or network.
+func fileKey(t BlockType, value string) string {
+	switch t {
+	case BlockIP:
+		value = ipKey(value)
+	case BlockNet:
+		if _, ipNet, err := net.ParseCIDR(value); err == nil {
+			value = ipNet.String()
+		}
+	}
+	return string(t) + " " + value
+}
+
+// File returns the path of the blocklist file when value, an address, a
+// network or a device ID, is an entry in it: unblocked at run time it would
+// be back after the next start or reload. "" when it is not.
+func (b *Blocklist) File(value string) string {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	for _, t := range []BlockType{BlockIP, BlockID, BlockNet} {
+		if b.inFile[fileKey(t, value)] {
+			return b.filePath
+		}
+	}
+	return ""
 }
 
 // UseStore adds the entries store keeps and from then on writes every
@@ -320,8 +360,28 @@ func (b *Blocklist) BlockCIDR(cidr, reason string) error {
 		return err
 	}
 	b.changes++
+	// The same network in another spelling is the same entry
+	for _, old := range b.takeNetwork(ipNet) {
+		if old.Value != cidr {
+			b.drop(BlockNet, old.Value)
+		}
+	}
 	b.networks = append(b.networks, &networkEntry{net: ipNet, entry: entry})
 	return nil
+}
+
+// takeNetwork removes every entry of ipNet from the list and returns them.
+// The caller holds b.mu.
+func (b *Blocklist) takeNetwork(ipNet *net.IPNet) []*BlockEntry {
+	var taken []*BlockEntry
+	b.networks = slices.DeleteFunc(b.networks, func(ne *networkEntry) bool {
+		if ne.net.String() != ipNet.String() {
+			return false
+		}
+		taken = append(taken, ne.entry)
+		return true
+	})
+	return taken
 }
 
 // UnblockIP removes an IP from the blocklist.
@@ -354,18 +414,22 @@ func (b *Blocklist) UnblockID(id string) bool {
 
 // UnblockCIDR removes a CIDR from the blocklist.
 func (b *Blocklist) UnblockCIDR(cidr string) bool {
+	_, ipNet, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return false
+	}
 	defer b.changed()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for i, ne := range b.networks {
-		if ne.entry.Value == cidr {
-			b.changes++
-			b.networks = append(b.networks[:i], b.networks[i+1:]...)
-			b.drop(BlockNet, cidr)
-			return true
-		}
+	taken := b.takeNetwork(ipNet)
+	for _, e := range taken {
+		b.drop(BlockNet, e.Value)
 	}
-	return false
+	if len(taken) == 0 {
+		return false
+	}
+	b.changes++
+	return true
 }
 
 // List returns all current blocklist entries.
@@ -480,7 +544,7 @@ func (b *Blocklist) Reload() error {
 		b.mu.Lock()
 		current := b.changes == changes
 		if current {
-			b.ips, b.ids, b.networks = fresh.ips, fresh.ids, fresh.networks
+			b.ips, b.ids, b.networks, b.inFile = fresh.ips, fresh.ids, fresh.networks, fresh.inFile
 			b.changes++
 		}
 		b.mu.Unlock()

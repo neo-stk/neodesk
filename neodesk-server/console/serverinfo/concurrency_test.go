@@ -29,6 +29,7 @@ func TestConcurrentUse(t *testing.T) {
 	s := New(Options{
 		DataDir: dataDir, EnvPath: envPath, PubKeyPath: filepath.Join(root, "none.pub"), APIURL: "http://127.0.0.1:21114/api",
 		SystemdUnit: unit, DockerEnvFile: filepath.Join(root, "none"), GoAPI: api.client(), Getenv: envMap(nil), Logger: &recordingLogger{},
+		RunShell: func(context.Context, string, string) error { return nil },
 	})
 
 	ctx := context.Background()

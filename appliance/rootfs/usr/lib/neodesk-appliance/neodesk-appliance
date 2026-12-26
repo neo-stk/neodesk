@@ -9,7 +9,9 @@
 #   neodesk-appliance network show|dhcp
 #   neodesk-appliance network static ADDRESS/PREFIX GATEWAY DNS[,DNS]
 #   neodesk-appliance timezone show|set ZONE
-#   neodesk-appliance new-password USER   random password for USER, printed once
+#   neodesk-appliance new-password USER [--create]
+#                                         random password for USER, printed once; exit 4 when there
+#                                         is no such account, which --create makes as an administrator
 #   neodesk-appliance ssh show|off        report SSH state (on/off); switch it off
 
 set -Eeuo pipefail
@@ -42,7 +44,7 @@ refuse() {
 }
 
 usage() {
-	sed -n '3,14s/^# \{0,1\}//p' "$0"
+	sed -n '3,16s/^# \{0,1\}//p' "$0"
 	exit 2
 }
 
@@ -309,14 +311,18 @@ cmd_timezone() {
 # ---- Account password reset ----
 
 cmd_new_password() {
-	[ $# -eq 1 ] || die "usage: new-password USER"
-	local user=$1 pw
+	[ $# -eq 1 ] || [ "$#${2:-}" = 2--create ] || die "usage: new-password USER [--create]"
+	local user=$1 pw status=0 only=(--existing)
+	[ $# -eq 1 ] || only=()
 	[[ $user =~ ^[A-Za-z0-9._@-]{1,64}$ ]] || refuse error_user "{value} is no user name." value="$user"
 	# Meets password rules: upper, lower, digit, symbol, 16+ chars.
 	pw="Nd!$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')9A"
-	if ! printf '%s\n' "$pw" | NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" reset-password "$user" >/dev/null 2>&1; then
-		refuse error_password "The server did not set a new password for {user}." user="$user"
+	printf '%s\n' "$pw" | NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" reset-password "${only[@]}" "$user" >/dev/null 2>&1 || status=$?
+	if [ "$status" -eq 4 ]; then
+		echo "neodesk-appliance: there is no account $user. To make a new administrator with this name, add --create." >&2
+		exit 4
 	fi
+	[ "$status" -eq 0 ] || refuse error_password "The server did not set a new password for {user}." user="$user"
 	printf '%s\n' "$pw"
 }
 

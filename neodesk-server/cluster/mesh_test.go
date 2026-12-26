@@ -109,6 +109,28 @@ func TestMeshCallsAndStreamsBetweenPods(t *testing.T) {
 	}
 }
 
+// TestMeshStaysOffTheListAfterLeave: a pod that shuts down doesn't register
+// again while it waits for its sessions.
+func TestMeshStaysOffTheListAfterLeave(t *testing.T) {
+	v := testValkey(t)
+	port := freePort(t)
+	m, err := NewMesh(Config{Name: "pod-a", PodIP: "127.0.0.1", Port: port, Secret: "0123456789abcdef0123456789abcdef"}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.refresh = 5 * time.Millisecond
+	if err := m.Start(port); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Stop)
+	m.Leave()
+	for end := time.Now().Add(100 * time.Millisecond); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		if pods, err := m.Pods(context.Background()); err != nil || len(pods) != 0 {
+			t.Fatalf("pods after Leave: %v, %v", pods, err)
+		}
+	}
+}
+
 // TestMeshRefusesCallsSignedWithAnotherSecret: a pod with another secret
 // (or anyone on the pod network without it) gets nothing through.
 func TestMeshRefusesCallsSignedWithAnotherSecret(t *testing.T) {

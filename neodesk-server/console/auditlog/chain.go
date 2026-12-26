@@ -523,11 +523,40 @@ func Verify(ctx context.Context, db *store.DB) (Report, error) {
 	if err != nil {
 		return rep, err
 	}
-	rep.Sealed = sealed
-	if rep.Anchor, err = anchor(ctx, db); err != nil {
+	start, err := anchor(ctx, db)
+	if err != nil {
 		return rep, err
 	}
-	prev := rep.Anchor
+	rep, err = verifyFrom(ctx, db, start)
+	rep.Sealed = sealed
+	return rep, err
+}
+
+// verifyFrom is walk from the anchor start, and again from the new anchor
+// when the walk finds a problem and the retention deleted entries
+// meanwhile: then the gap is its own.
+func verifyFrom(ctx context.Context, db *store.DB, start Link) (Report, error) {
+	for {
+		rep, err := walk(ctx, db, start)
+		if err != nil || rep.Problem == nil {
+			return rep, err
+		}
+		now, err := anchor(ctx, db)
+		if err != nil {
+			rep.Problem = nil
+			return rep, err
+		}
+		if now == start {
+			return rep, nil
+		}
+		start = now
+	}
+}
+
+// walk checks every entry after start, up to the first that doesn't fit.
+func walk(ctx context.Context, db *store.DB, start Link) (Report, error) {
+	rep := Report{Anchor: start}
+	prev := start
 	after := int64(-1 << 62)
 	for {
 		rows, err := db.Query(ctx, `SELECT `+storedColumns+` FROM audit_log WHERE chain_seq IS NOT NULL AND chain_seq > ? ORDER BY chain_seq LIMIT 1000`, after)
@@ -548,7 +577,11 @@ func Verify(ctx context.Context, db *store.DB) (Report, error) {
 			return rep, err
 		}
 		for _, s := range batch {
-			if p := check(ctx, db, s, prev); p != nil {
+			p, err := check(ctx, db, s, prev)
+			if err != nil {
+				return rep, err
+			}
+			if p != nil {
 				rep.Problem = p
 				return rep, nil
 			}
@@ -573,7 +606,7 @@ func Verify(ctx context.Context, db *store.DB) (Report, error) {
 }
 
 // check reports how s doesn't follow prev, nil when it does.
-func check(ctx context.Context, db *store.DB, s Stored, prev Link) *Problem {
+func check(ctx context.Context, db *store.DB, s Stored, prev Link) (*Problem, error) {
 	p := &Problem{ID: s.ID, Seq: s.Seq}
 	switch {
 	case s.Seq <= prev.Seq:
@@ -585,27 +618,31 @@ func check(ctx context.Context, db *store.DB, s Stored, prev Link) *Problem {
 	case !s.Redacted && s.Hash != s.expectedHash():
 		p.Reason = "changed"
 		p.Message = "Entry " + chainNum(s.ID) + " (chain number " + chainNum(s.Seq) + ") was changed after it was written."
-	case !sameAccount(ctx, db, s):
+	default:
+		if same, err := sameAccount(ctx, db, s); err != nil || same {
+			return nil, err
+		}
 		p.Reason = "account_changed"
 		p.Message = "Entry " + chainNum(s.ID) + " (chain number " + chainNum(s.Seq) + ") names another account than it was written with."
-	default:
-		return nil
 	}
-	return p
+	return p, nil
 }
 
 // sameAccount reports whether user_id is still the account the entry was
 // sealed with, or empty because that account was deleted.
-func sameAccount(ctx context.Context, db *store.DB, s Stored) bool {
+func sameAccount(ctx context.Context, db *store.DB, s Stored) (bool, error) {
 	switch {
 	case s.ChainUserID == nil:
-		return s.UserID == nil
+		return s.UserID == nil, nil
 	case s.UserID != nil:
-		return *s.UserID == *s.ChainUserID
+		return *s.UserID == *s.ChainUserID, nil
 	}
 	var one int
 	err := db.QueryRow(ctx, `SELECT 1 FROM users WHERE id = ?`, *s.ChainUserID).Scan(&one)
-	return errors.Is(err, sql.ErrNoRows)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return false, err
 }
 
 func chainNum(n int64) string { return strconv.FormatInt(n, 10) }

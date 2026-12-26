@@ -320,6 +320,20 @@ describe('restart prompt flow', () => {
 		expect(toastMock.warning).not.toHaveBeenCalled();
 	});
 
+	test('a refused restart also says what the server needs for one', async () => {
+		api.confirmRestart.mockRejectedValue(new ApiError('Set NEODESK_SUPERVISOR in the unit.', 500));
+		api.getPendingRestart.mockResolvedValue({
+			...ITEM,
+			phase: 'failed',
+			error: 'service_restart_failed_rolled_back'
+		});
+		showRestartPrompt(ITEM);
+		await confirmPendingRestart();
+		expect(restartFlow.reason).toMatch(
+			/previous values were put back\. Set NEODESK_SUPERVISOR in the unit\.$/
+		);
+	});
+
 	test('the failure dialog after a rollback offers Close, not "Keep the saved values"', async () => {
 		vi.useRealTimers();
 		session.permissions = ['server.config'];

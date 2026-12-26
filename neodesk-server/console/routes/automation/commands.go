@@ -54,6 +54,23 @@ func (h *handlers) inFleetSection(next http.Handler) http.Handler {
 	})
 }
 
+// deviceKnown lets a device on that the API server knows. Otherwise it
+// answered: 400 for one it doesn't know, and the API server's failure
+// when the call failed.
+func (h *handlers) deviceKnown(w http.ResponseWriter, r *http.Request, device string) bool {
+	peer, err := h.d.GoAPI.FindPeer(r.Context(), device)
+	if err != nil {
+		status, data := goapipath.FailureOf(err, "Go server unreachable")
+		goapipath.WriteJSON(w, r, status, data)
+		return false
+	}
+	if peer == nil {
+		fail(w, r, http.StatusBadRequest, "Unknown device")
+		return false
+	}
+	return true
+}
+
 type commandSent struct {
 	Success bool    `json:"success"`
 	Command *record `json:"command"`
@@ -100,8 +117,7 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 		}
 		script = jsbind.Trim(payload.Str())
 	}
-	if h.d.GoAPI.GetPeer(r.Context(), device.Str()) == nil {
-		fail(w, r, http.StatusBadRequest, "Unknown device")
+	if !h.deviceKnown(w, r, device.Str()) {
 		return
 	}
 	scope, err := h.deviceScope(r)
@@ -115,6 +131,26 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 	}
 
 	creator := kit.User(r).Username
+	// The command is stored before its task is made: one that can't be
+	// stored never runs. Until its task is known it reads not_delivered
+	command, err := createCommand(r.Context(), h.db, newCommand{
+		DeviceID:    device,
+		CommandType: commandType.Str(),
+		Payload:     script,
+		CreatedBy:   creator,
+	})
+	if err != nil {
+		h.serverError(w, r, "Command create error", err)
+		return
+	}
+	id := command.number("id")
+	// What follows is finished also for a client that is gone
+	ctx := context.WithoutCancel(r.Context())
+	refused := func() {
+		if err := deleteCommand(ctx, h.db, id); err != nil {
+			h.log.Error("Refused command delete error:", err)
+		}
+	}
 	task := goapi.NewObject(
 		"name", "Remote command: "+commandType.Str()+" on "+device.Str(),
 		"type", fleetTypes[commandType.Str()],
@@ -123,25 +159,24 @@ func (h *handlers) sendCommand(w http.ResponseWriter, r *http.Request) {
 		"created_by", creator,
 	)
 	// The API server's route the fleet page creates its tasks with
-	resp, err := h.d.GoAPI.Post(r.Context(), "/fleet/tasks", goapipath.Body(task))
+	resp, err := h.d.GoAPI.Post(ctx, "/fleet/tasks", goapipath.Body(task))
 	if err != nil {
+		refused()
 		status, data := goapipath.FailureOf(err, "Go server unreachable")
 		goapipath.WriteJSON(w, r, status, data)
 		return
 	}
 	var created fleetCreated
 	if err := resp.Decode(&created); err != nil || created.ID <= 0 {
+		refused()
 		h.serverError(w, r, "Command create error", errNoTask)
 		return
 	}
-	command, err := createCommand(r.Context(), h.db, newCommand{
-		DeviceID:    device,
-		CommandType: commandType.Str(),
-		Payload:     script,
-		CreatedBy:   creator,
-		FleetTaskID: created.ID,
-	})
-	if err != nil {
+	if command, err = sendWithTask(ctx, h.db, id, created.ID); err != nil {
+		// The answer is a failure, so the device must not run it
+		if _, cerr := h.d.GoAPI.Post(ctx, "/fleet/tasks/"+strconv.FormatInt(created.ID, 10)+"/cancel"); cerr != nil {
+			h.log.Error("Fleet task "+strconv.FormatInt(created.ID, 10)+" of a failed command can't be cancelled:", cerr)
+		}
 		h.serverError(w, r, "Command create error", err)
 		return
 	}

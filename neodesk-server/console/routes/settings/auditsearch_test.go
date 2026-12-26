@@ -153,6 +153,21 @@ func TestAuditSearchCoversTheWholeLog(t *testing.T) {
 	})
 }
 
+// TestAuditSearchFindsCapitalUmlauts: any case also covers letters SQLite's
+// own LOWER leaves as they are.
+func TestAuditSearchFindsCapitalUmlauts(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		s := newSite(t, db, nil, nil)
+		exec(t, db, `UPDATE users SET first_name = 'Änne', last_name = 'Öztürk' WHERE username = 'e2e_operator'`)
+		exec(t, db, `INSERT INTO audit_log (user_id, action, details) VALUES (5, 'login', 'Ülzen')`)
+		for _, q := range []string{"Änne", "öztürk", "ülzen"} {
+			if got := search(t, s, url.Values{"q": {q}}); !reflect.DeepEqual(actions(got), []string{"login"}) {
+				t.Errorf("%s: %q", q, actions(got))
+			}
+		}
+	})
+}
+
 // TestAuditExportWritesTheFilteredEntries: the export has every entry the
 // filters keep, newest first, and texts a spreadsheet would run as a
 // formula stay text.
@@ -296,6 +311,28 @@ func TestAuditExportIsInTheLog(t *testing.T) {
 			t.Errorf("the unfiltered export's entry: %d %v", n, err)
 		}
 	})
+}
+
+// TestAuditExportThatBreaksOffFails: when an entry can't be read on the way
+// the download fails instead of ending like a whole file, and the log says
+// that the export broke off.
+func TestAuditExportThatBreaksOffFails(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := auditSearchSite(t, db)
+	// The name of account 5 can't be read; one entry of October is newer than its last
+	exec(t, db, `ALTER TABLE users RENAME COLUMN last_name TO last_name_was`)
+	exec(t, db, `ALTER TABLE users ADD COLUMN last_name TEXT GENERATED ALWAYS AS (CASE WHEN id = 5 THEN json('{') END) VIRTUAL`)
+	if res, err := s.As("admin").Try(http.MethodGet, "/api/settings/audit/export?to=2026-10-31", ""); err == nil {
+		t.Errorf("the download ended well: %d, %d bytes", res.Status, len(res.Body))
+	}
+	// The client may try a dropped request again, so there can be two entries
+	var details string
+	if err := db.QueryRow(t.Context(), `SELECT details FROM audit_log WHERE action = 'audit_log_exported' LIMIT 1`).Scan(&details); err != nil {
+		t.Fatalf("no entry of the broken export: %v", err)
+	}
+	if want := "Exported 1 audit log entries (to 2026-10-31T23:59:59.999Z), then the export broke off"; details != want {
+		t.Errorf("entry %q, want %q", details, want)
+	}
 }
 
 // otherDayZone makes a zone whose date differs from UTC's right now the

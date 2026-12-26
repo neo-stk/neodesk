@@ -852,7 +852,7 @@ func TestCoverageNumbers(t *testing.T) {
 		fl.device("100000002", "acme-2", "", "acme")
 		fl.device("100000003", "acme-3", "", "acme")
 		fl.device("100000004", "globex-1", "", "globex")
-		fl.device("100000005", "loose-1", "", "")
+		fl.device("100000005", "Öse-1", "", "")
 		fl.device("100000006", "gone-1", "", "acme")
 		fl.exec(db.Pick(`UPDATE peers SET soft_deleted = 1 WHERE id = '100000006'`, `UPDATE peers SET soft_deleted = TRUE WHERE id = '100000006'`))
 		old := active("002", "acme-2", "")
@@ -924,9 +924,9 @@ func TestCoverageNumbers(t *testing.T) {
 			devices       []string
 			want          string
 		}{
-			{"", 0, 50, nil, "2 100000003=acme-3 100000005=loose-1"},
-			{"", 1, 1, nil, "2 100000005=loose-1"},
-			{"LOOSE", 0, 50, nil, "1 100000005=loose-1"},
+			{"", 0, 50, nil, "2 100000003=acme-3 100000005=Öse-1"},
+			{"", 1, 1, nil, "2 100000005=Öse-1"},
+			{"öSE", 0, 50, nil, "1 100000005=Öse-1"},
 			{"%", 0, 50, nil, "0"},
 			{"", 0, 50, acme, "1 100000003=acme-3"},
 			{"", 1, 50, acme, "1"},

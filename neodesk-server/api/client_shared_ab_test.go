@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -217,6 +218,34 @@ func TestOwnAddressBookThroughTheEntryAPI(t *testing.T) {
 	}
 	if data, _ := database.GetAddressBook("ab_out", "legacy"); strings.Contains(data, "X1") {
 		t.Errorf("another account's write landed: %s", data)
+	}
+}
+
+// An app that stores its whole book while an entry changes waits for that
+// change and is not overwritten by it.
+func TestWholeOwnBookIsKeptBesideAnEntryChange(t *testing.T) {
+	srv, database, _ := sharedABFixture(t)
+	unlock := addressbooks.LockPersonal("ab_rw")
+	saved := make(chan string, 1)
+	go func() {
+		status, body := abAs(t, srv, "ab_rw", auth.RoleOperator, http.MethodPost, "/api/ab", `{"data":"{\"peers\":[{\"id\":\"WHOLE01\"}]}"}`)
+		saved <- fmt.Sprint(status, " ", body)
+	}()
+	select {
+	case got := <-saved:
+		t.Errorf("stored during the change of an entry: %s", got)
+		saved <- got
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := database.SaveAddressBook("ab_rw", "legacy", `{"peers":[{"id":"ENTRY01"}]}`); err != nil {
+		t.Error(err)
+	}
+	unlock()
+	if got := <-saved; !strings.HasPrefix(got, "200 ") {
+		t.Errorf("save: %s", got)
+	}
+	if data, err := database.GetAddressBook("ab_rw", "legacy"); err != nil || !strings.Contains(data, "WHOLE01") {
+		t.Errorf("stored book: %s (%v), want the one the app saved", data, err)
 	}
 }
 
