@@ -23,8 +23,10 @@ import (
 )
 
 const (
-	cacheFor  = 5 * time.Minute
-	helpLimit = 5000
+	cacheFor = 5 * time.Minute
+	// The most help requests the API server gives: it takes a higher limit
+	// as its default of 100.
+	helpLimit = 500
 	dayMillis = 86400000
 
 	defaultDays = 14
