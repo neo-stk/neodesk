@@ -23,6 +23,7 @@
 	const permission = $derived(typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 
 	async function set(change: Partial<AccountSettings>) {
+		const old = chat.settings;
 		const next = { ...chat.settings, ...change };
 		if (change.browser && typeof Notification !== 'undefined' && Notification.permission === 'default') {
 			try {
@@ -35,6 +36,7 @@
 		try {
 			await api.saveMySettings(next);
 		} catch {
+			chat.settings = old;
 			toast.error(t('chat.action_failed'));
 		}
 	}
