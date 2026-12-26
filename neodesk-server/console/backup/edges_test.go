@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
 )
@@ -205,5 +206,70 @@ func TestTablesWithOddNames(t *testing.T) {
 	}
 	if rows := snapshot(t, in.db)["odd-name"]; strings.Join(rows, ",") != "'in the table'" {
 		t.Errorf("odd-name %q", rows)
+	}
+}
+
+// A table that cannot be read fails the backup, which names the table.
+func TestFullBackupFailsOnAnUnreadableTable(t *testing.T) {
+	in := newInstall(t, "sqlite")
+	mustExec(t, in.db, `CREATE TABLE unreadable (a TEXT)`)
+	mustExec(t, in.db, `INSERT INTO unreadable VALUES ('not json')`)
+	mustExec(t, in.db, `ALTER TABLE unreadable ADD COLUMN b TEXT AS (json(a))`)
+	archive, _, err := in.service(t, "x").CreateFullBackup(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "read table unreadable: ") || archive != nil {
+		t.Errorf("%d bytes, error %v", len(archive), err)
+	}
+}
+
+// A temporary folder without room costs the backup nothing: the copy of
+// the SQLite file is made beside the database, and nothing of it stays.
+func TestTheSQLiteCopyGoesBesideTheDatabase(t *testing.T) {
+	in := newInstall(t, "sqlite")
+	beside := filepath.Dir(in.dbPath)
+	left, busy := filepath.Join(beside, copyFolder+"left"), filepath.Join(beside, copyFolder+"busy")
+	for _, dir := range []string{left, busy} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(left, before, before); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, filepath.Join(beside, "missing"))
+	}
+	ctx := context.Background()
+	archive, _, err := in.service(t, "x").CreateFullBackup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := ExtractTarGz(archive, Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := files.Get("goserver/db_v2.sqlite3"); !bytes.HasPrefix(data, []byte(sqliteHeader)) {
+		t.Errorf("the archive has no SQLite file, but %v", files.Names())
+	}
+	if dirs, _ := filepath.Glob(filepath.Join(beside, copyFolder+"*")); len(dirs) != 1 || dirs[0] != busy {
+		t.Errorf("folders beside the database: %v", dirs)
+	}
+	if _, err := copySQLite(ctx, in.db, filepath.Join(beside, "gone", "db.sqlite3")); err == nil || !strings.Contains(err.Error(), "beside the database: ") {
+		t.Errorf("without room in both: %v", err)
+	}
+}
+
+func TestDumpTables(t *testing.T) {
+	const dump = `{"_engine":"sqlite","tables":{"a":[{"tables":"x\"}]:{","n":[1,{"b":2}]},{}],"users":[]}}`
+	if names, err := DumpTables([]byte(dump)); err != nil || strings.Join(names, " ") != "a users" {
+		t.Errorf("tables %v, %v", names, err)
+	}
+	for _, text := range []string{"", dump[:40], dump[:len(dump)-1]} {
+		if _, err := DumpTables([]byte(text)); err == nil {
+			t.Errorf("%q does not count as broken off", text)
+		}
+	}
+	if names, err := DumpTables([]byte(`{"_engine":"sqlite","tables":{}}`)); err != nil || len(names) != 0 {
+		t.Errorf("no tables: %v, %v", names, err)
 	}
 }

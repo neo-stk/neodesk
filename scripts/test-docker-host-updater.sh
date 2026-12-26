@@ -208,7 +208,7 @@ PG_BACK='
     mkdir -p "$before" "$NEODESK_DIR/backups"
     printf "NEODESK_IMAGE_TAG=4.1.0\nDATABASE_URL=postgres://neodesk:x@postgres:5432/neodesk\n" > "$before/.env"
     cp "$NEODESK_DIR/docker-compose.yml" "$before/"
-    touch "$NEODESK_DIR/backups/pre.tar.gz"
+    tar czf "$NEODESK_DIR/backups/pre.tar.gz" -C "$NEODESK_DIR" .env
     save_rollback_state "4.1.0" "sha256:oldimg" "ghcr.io/neo-stk/neodesk:4.1.0" "$NEODESK_DIR/backups/pre.tar.gz" "$before"
     dump() { printf "%s\n" "$@" | gzip > "$NEODESK_DIR/backups/pre.postgres.sql.gz"; }
     ASSUME_YES=true

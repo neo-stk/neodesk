@@ -436,6 +436,10 @@ test_migration_menus() (
 # Stands in for the binary: migrate -mode sqlite2pg|pg2sqlite (its commands)
 [ "\${1:-}" = migrate ] && shift
 printf '%s\n' "\$*" >> "$calls"
+if [[ "\$*" == *"-mode backup"* ]]; then
+    [ ! -f "$temp_dir/no-backup" ] || exit 1
+    echo "Backup created: \${*: -1}.backup"
+fi
 exit 0
 FAKE_SERVER
     chmod +x "$temp_dir/rustdesk/neodesk-server"
@@ -446,6 +450,7 @@ FAKE_SERVER
     SCRIPT_DIR="$temp_dir"
     RUSTDESK_PATH="$temp_dir/rustdesk"
     CONSOLE_PATH="$temp_dir/console"
+    BACKUP_DIR="$temp_dir/backups"
     LOG_FILE="$temp_dir/log"
     print_header() { :; }
     press_enter() { :; }
@@ -490,6 +495,12 @@ FAKE_SERVER
         && grep -qx 'DB_URL=postgres://u@h/db' "$CONSOLE_PATH/.env" || fail "after the menu's move .env does not point at PostgreSQL: $(cat "$CONSOLE_PATH/.env")"
     grep -qx 'SESSION_SECRET=kept' "$CONSOLE_PATH/.env" || fail "the menu's move lost a line of .env"
     grep -q 'systemctl restart neodesk-server' "$calls" || fail "the server was not restarted after the move"
+    # Not when the file it replaces could not be backed up
+    touch "$temp_dir/no-backup"
+    run_menu 3 $'postgres://u@h/db\n\n\ny'
+    [ -z "$(migrations)" ] && grep -qx 'DB_TYPE=postgres' "$CONSOLE_PATH/.env" \
+        || fail "the move back went on without a backup: $(migrations) $(cat "$CONSOLE_PATH/.env")"
+    rm "$temp_dir/no-backup"
     run_menu 3 $'postgres://u@h/db\n\n\ny'
     grep -qx 'DB_TYPE=sqlite' "$CONSOLE_PATH/.env" && grep -qxF "DB_URL=$src" "$CONSOLE_PATH/.env" \
         || fail "after the menu's move back .env does not point at SQLite: $(cat "$CONSOLE_PATH/.env")"

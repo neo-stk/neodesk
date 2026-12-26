@@ -539,7 +539,7 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	if err != nil {
 		return nil, err
 	}
-	first := s.o.Backups.ValidateFullBackup(archive)
+	first := s.check(archive)
 	if !first.Valid {
 		return nil, fmt.Errorf("Generated backup failed validation: %s", strings.Join(first.Errors, "; "))
 	}
@@ -559,7 +559,7 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	if err != nil {
 		return nil, backup.NodeFSError(err, "open", finalPath)
 	}
-	second := s.o.Backups.ValidateFullBackup(persisted)
+	second := s.check(persisted)
 	if !second.Valid {
 		_ = os.Remove(finalPath)
 		return nil, fmt.Errorf("Stored backup failed validation: %s", strings.Join(second.Errors, "; "))
@@ -591,6 +591,27 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 		return nil, err
 	}
 	return &Result{Filename: finalPath, SHA256: digest, Validation: validation, Deleted: deleted}, nil
+}
+
+// check is ValidateFullBackup, and the archive must hold every part its
+// manifest names and a dump with tables in it.
+func (s *Service) check(archive []byte) backup.Validation {
+	v := s.o.Backups.ValidateFullBackup(archive)
+	if !v.Valid {
+		return v
+	}
+	parts, _ := prop(v.Manifest, "components").([]any)
+	for _, part := range parts {
+		if name, _ := part.(string); !v.Files.Has(name) {
+			v.Errors = append(v.Errors, "Archive is missing "+name)
+		}
+	}
+	dump, _ := v.Files.Get("console/data.json")
+	if tables, err := backup.DumpTables(dump); err != nil || len(tables) == 0 {
+		v.Errors = append(v.Errors, "Archive holds no tables of the database (console/data.json)")
+	}
+	v.Valid = len(v.Errors) == 0
+	return v
 }
 
 var archiveName = regexp.MustCompile(`^neodesk-backup-[^\n\r\x{2028}\x{2029}]*\.tar\.gz$`)

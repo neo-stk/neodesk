@@ -372,21 +372,24 @@ type Manifest struct {
 //	goserver/node_control.crt/.key   the certificate relay nodes pin
 //	README.txt                       how to restore by hand
 //
-// A part whose file is missing or unreadable is left out; the dump is
-// left out when it fails. Files and the two dumps are mode 0600 in the
-// archive, uploads, chat files, attachments and the rest 0644.
+// A part whose file is missing or unreadable is left out. The backup fails
+// when the dump or the SQLite copy does, also when one table cannot be
+// read. Files and the two dumps are mode 0600 in the archive, uploads, chat
+// files, attachments and the rest 0644.
 func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) {
 	timestamp := s.isoNow()
 	p := s.paths()
 	var entries []Entry
 	var present []string
 
-	if dump, err := DumpAllTables(ctx, s.o.Store); err == nil {
-		// The dumps hold password hashes, second-factor secrets and
-		// recovery codes: readable by their owner only (L409)
-		entries = append(entries, Entry{Name: "console/data.json", Data: dump, Mode: 0o600})
-		present = append(present, "console/data.json")
+	dump, err := DumpAllTables(ctx, s.o.Store)
+	if err != nil {
+		return nil, "", fmt.Errorf("back up the database: %w", err)
 	}
+	// The dumps hold password hashes, second-factor secrets and
+	// recovery codes: readable by their owner only (L409)
+	entries = append(entries, Entry{Name: "console/data.json", Data: dump, Mode: 0o600})
+	present = append(present, "console/data.json")
 	if goServer := s.goServerData(ctx); goServer != nil {
 		raw, err := httpx.Marshal(goServer)
 		if err != nil {
@@ -397,12 +400,13 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 	}
 
 	// sqliteCopy is the open SQLite file (DB_PATH) on SQLite, one
-	// consistent copy for its entry; nil when the copy failed, which leaves
-	// it out. Older archives hold it a second time as console/auth.db,
-	// which no restore reads.
+	// consistent copy for its entry. Older archives hold it a second time as
+	// console/auth.db, which no restore reads.
 	var sqliteCopy []byte
 	if p.consoleDB != "" {
-		sqliteCopy, _ = copySQLite(ctx, s.o.Store)
+		if sqliteCopy, err = copySQLite(ctx, s.o.Store, p.consoleDB); err != nil {
+			return nil, "", fmt.Errorf("back up the database: %w", err)
+		}
 	}
 	addFile := func(name, path string) {
 		if path == "" {
@@ -410,9 +414,7 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 		}
 		var data []byte
 		if path == p.consoleDB {
-			if data = sqliteCopy; data == nil {
-				return
-			}
+			data = sqliteCopy
 		} else {
 			info, err := os.Stat(path)
 			if err != nil || !info.Mode().IsRegular() {
@@ -452,9 +454,6 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 		}
 	}
 
-	if present == nil {
-		present = []string{}
-	}
 	manifest := Manifest{
 		Format:         FullFormatName,
 		Version:        FullFormatVersion,

@@ -248,3 +248,29 @@ func TestSnapshotLeavesTheSetupGuideOut(t *testing.T) {
 		}
 	})
 }
+
+// A group or rule that cannot be added is named in the warnings, and the
+// others are restored.
+func TestSnapshotNamesTheGroupsItCouldNotRestore(t *testing.T) {
+	dialects(t, func(t *testing.T, dialect string) {
+		in := newInstall(t, dialect)
+		snapshot := parsedJSON(t, `{"_format":"neodesk-backup","_version":2,"console":{
+			"user_groups":[{"guid":"ug-1"},{"guid":"ug-2","name":"Kept"},{"name":"No guid"}],
+			"device_groups":[{"guid":"dg-1"}],
+			"strategies":[{"guid":"st-1"}]}}`)
+		res := in.snapshotService(t).RestoreBackup(t.Context(), snapshot, SnapshotOptions{Groups: true})
+		want := []string{"User group ug-1 ", "User group No guid ", "Device group dg-1 ", "Rule st-1 "}
+		if len(res.Warnings) != len(want) {
+			t.Fatalf("warnings %q", res.Warnings)
+		}
+		for i, start := range want {
+			if !strings.HasPrefix(res.Warnings[i], start+"restore failed: ") {
+				t.Errorf("warning %q, want one for %q", res.Warnings[i], start)
+			}
+		}
+		var n int
+		if err := in.db.QueryRow(t.Context(), `SELECT COUNT(*) FROM user_groups WHERE guid = 'ug-2'`).Scan(&n); err != nil || n != 1 {
+			t.Errorf("%d groups with a name restored, %v", n, err)
+		}
+	})
+}

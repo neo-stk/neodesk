@@ -34,10 +34,30 @@ const RestoredSuffix = ".restored"
 // replaced, kept with its -wal and -shm files.
 const BeforeRestoreSuffix = ".before-restore"
 
+// copyFolder names the folders of the copies beside the database.
+const copyFolder = ".neodesk-backup-"
+
 // copySQLite returns a copy of the open SQLite database, made with VACUUM
-// INTO in a folder of its own below the system's temporary folder.
-func copySQLite(ctx context.Context, db *store.DB) ([]byte, error) {
-	dir, err := os.MkdirTemp("", "neodesk-backup-")
+// INTO in a folder of its own: below the system's temporary folder, or
+// beside the database (dbPath) when that one has no room, as where it lies
+// in memory.
+func copySQLite(ctx context.Context, db *store.DB, dbPath string) ([]byte, error) {
+	beside := filepath.Dir(dbPath)
+	removeOldCopies(beside)
+	data, err := copySQLiteBelow(ctx, db, "", "neodesk-backup-")
+	if err == nil || ctx.Err() != nil {
+		return data, err
+	}
+	data, besideErr := copySQLiteBelow(ctx, db, beside, copyFolder)
+	if besideErr != nil {
+		return nil, fmt.Errorf("%w; beside the database: %w", err, besideErr)
+	}
+	return data, nil
+}
+
+// copySQLiteBelow is copySQLite in one folder; "" is the temporary one.
+func copySQLiteBelow(ctx context.Context, db *store.DB, parent, prefix string) ([]byte, error) {
+	dir, err := os.MkdirTemp(parent, prefix)
 	if err != nil {
 		return nil, fmt.Errorf("make a folder for the database copy: %w", err)
 	}
@@ -51,6 +71,24 @@ func copySQLite(ctx context.Context, db *store.DB) ([]byte, error) {
 		return nil, fmt.Errorf("read the database copy: %w", err)
 	}
 	return data, nil
+}
+
+// removeOldCopies removes the folders that a server which was ended during
+// a backup left beside the database. One in use was written to a moment ago.
+func removeOldCopies(parent string) {
+	dirs, _ := filepath.Glob(filepath.Join(parent, copyFolder+"*"))
+	for _, dir := range dirs {
+		newest := time.Time{}
+		files, _ := filepath.Glob(filepath.Join(dir, "*"))
+		for _, path := range append(files, dir) {
+			if info, err := os.Lstat(path); err == nil && info.ModTime().After(newest) {
+				newest = info.ModTime()
+			}
+		}
+		if time.Since(newest) > time.Hour {
+			_ = os.RemoveAll(dir)
+		}
+	}
 }
 
 // CopySQLiteTo writes a consistent SQLite snapshot to a new file, beside
