@@ -54,6 +54,11 @@ var (
 	ErrComposeServerNotFound = errors.New("docker_compose_server_not_found")
 	// ErrNoRestart: there is no way to restart the server from here.
 	ErrNoRestart = errors.New("no_restart")
+	// ErrNoSupervisor: the server runs from a systemd unit that doesn't say
+	// that systemd starts it again, so it can't end itself for a restart.
+	ErrNoSupervisor = errors.New("NeoDesk can't restart itself: its systemd unit doesn't set NEODESK_SUPERVISOR. " +
+		"Add Environment=NEODESK_SUPERVISOR=systemd and Restart=always to the [Service] section, " +
+		"run systemctl daemon-reload, restart the service and save again.")
 )
 
 // ConnectionMode holds the connection settings.
@@ -937,8 +942,7 @@ func (s *Service) writeDockerSettings(vars EnvVars) error {
 // RestartResult is what RestartServer did.
 type RestartResult struct {
 	Source string `json:"source"`
-	// DaemonReload is the answer of the systemd reload, null where none
-	// was needed.
+	// DaemonReload is null: no restart of the server reloads systemd.
 	DaemonReload *goapi.Object `json:"daemon_reload"`
 	// Restarts has one entry for the server: component, service, success
 	// and, on failure, what the restart reported.
@@ -946,30 +950,17 @@ type RestartResult struct {
 }
 
 // RestartServer restarts the server so that it reads a changed connection
-// mode: through systemd after a reload of the units, or with "docker
-// compose up -d server" in the folder of the compose file. A failed reload
-// or restart shows in the result, not as an error. The error is
-// ErrNoRestart when there is neither a unit nor a compose file.
+// mode, with "docker compose up -d server" in the folder of the compose
+// file. A failed restart shows in the result, not as an error. The error is
+// ErrNoSupervisor for a systemd unit (one that names its supervisor
+// restarts through restart.SupervisorRestart), and ErrNoRestart when there
+// is neither a unit nor a compose file.
 func (s *Service) RestartServer(ctx context.Context) (RestartResult, error) {
 	result := RestartResult{Source: s.DetectDeploymentSource(), Restarts: []*goapi.Object{}}
 
 	switch result.Source {
 	case ConnectionSourceSystemd:
-		if s.opts.DaemonReload == nil || s.opts.RestartService == nil {
-			return result, errors.New("restart server: no service control configured")
-		}
-		result.DaemonReload = s.opts.DaemonReload(ctx)
-		if !result.DaemonReload.Bool("success") {
-			return result, nil
-		}
-		name := s.opts.ServerServiceName
-		entry := goapi.NewObject("component", "server", "service", name)
-		restarted := s.opts.RestartService(ctx, name)
-		for _, key := range restarted.Keys() {
-			entry.Set(key, restarted.Get(key))
-		}
-		result.Restarts = append(result.Restarts, entry)
-		return result, nil
+		return result, ErrNoSupervisor
 
 	case ConnectionSourceDocker:
 		entry := goapi.NewObject("component", "server", "service", "neodesk-server")

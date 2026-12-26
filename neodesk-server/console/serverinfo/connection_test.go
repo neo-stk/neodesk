@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 )
 
 // oracleVars are the variables a script passed to a patch function: any of
@@ -44,12 +42,10 @@ type serviceState struct {
 	PrivilegedResult *struct {
 		Path string `json:"path"`
 	} `json:"privilegedResult"`
-	PrivilegedFail string          `json:"privilegedFail"`
-	APIGet         *apiAnswer      `json:"apiGet"`
-	APIPut         *apiAnswer      `json:"apiPut"`
-	Reload         json.RawMessage `json:"reload"`
-	Restart        json.RawMessage `json:"restart"`
-	ShellError     *string         `json:"shellError"`
+	PrivilegedFail string     `json:"privilegedFail"`
+	APIGet         *apiAnswer `json:"apiGet"`
+	APIPut         *apiAnswer `json:"apiPut"`
+	ShellError     *string    `json:"shellError"`
 }
 
 type outcome struct {
@@ -127,7 +123,6 @@ type connectionVectors struct {
 			Cwd     string `json:"cwd"`
 			Timeout int    `json:"timeout"`
 		} `json:"shellCalls"`
-		ControlCalls []string `json:"controlCalls"`
 	} `json:"service"`
 	Shell []struct {
 		Command   string  `json:"command"`
@@ -284,7 +279,6 @@ type connectionStage struct {
 	service *Service
 
 	privilegedCalls []string
-	controlCalls    []string
 	shellCalls      []string
 }
 
@@ -293,22 +287,6 @@ func (st *connectionStage) path(name string) string { return filepath.Join(st.ro
 // scrub names the files of the stage the way the script named them.
 func (st *connectionStage) scrub(text string) string {
 	return strings.ReplaceAll(text, st.root+string(filepath.Separator), "{ROOT}/")
-}
-
-func jsObject(t testing.TB, raw json.RawMessage, extra ...any) *goapi.Object {
-	t.Helper()
-	parsed, err := goapi.Parse(raw)
-	if err != nil {
-		t.Fatalf("%s: %v", raw, err)
-	}
-	object, ok := parsed.(*goapi.Object)
-	if !ok {
-		t.Fatalf("%s is not an object", raw)
-	}
-	for i := 0; i+1 < len(extra); i += 2 {
-		object.Set(extra[i].(string), extra[i+1])
-	}
-	return object
 }
 
 func stageConnection(t testing.TB, root string, state serviceState) *connectionStage {
@@ -353,14 +331,6 @@ func stageConnection(t testing.TB, root string, state serviceState) *connectionS
 				return state.PrivilegedResult.Path, nil
 			}
 			return "", nil
-		},
-		DaemonReload: func(context.Context) *goapi.Object {
-			st.controlCalls = append(st.controlCalls, "daemonReload")
-			return jsObject(t, state.Reload)
-		},
-		RestartService: func(_ context.Context, name string) *goapi.Object {
-			st.controlCalls = append(st.controlCalls, "restartService "+name)
-			return jsObject(t, state.Restart, "service", name)
 		},
 		RunShell: func(_ context.Context, dir, command string) error {
 			st.shellCalls = append(st.shellCalls, command+" in "+dir)
@@ -489,6 +459,13 @@ func TestConnectionServiceAgainstNode(t *testing.T) {
 		st = stageConnection(t, root, c.State)
 		restart, err := st.service.RestartServer(ctx)
 		switch {
+		case c.Source == ConnectionSourceSystemd:
+			// Node called systemd; the server ends itself where its unit
+			// names the supervisor (restart.SupervisorRestart)
+			restartKinds[restart.Source]++
+			if !errors.Is(err, ErrNoSupervisor) {
+				m.errorf("%s restart: error %v, want ErrNoSupervisor", label, err)
+			}
 		case c.Restart.Err != nil:
 			restartKinds["error"]++
 			if err == nil || err.Error() != *c.Restart.Err || !errors.Is(err, ErrNoRestart) {
@@ -501,9 +478,6 @@ func TestConnectionServiceAgainstNode(t *testing.T) {
 			if text := jsonText(t, restart); text != strings.ReplaceAll(*c.Restart.Out, `"daemonReload":`, `"daemon_reload":`) {
 				m.errorf("%s restart: answer\n%s\nNode answers\n%s", label, text, *c.Restart.Out)
 			}
-		}
-		if !reflect.DeepEqual(st.controlCalls, c.ControlCalls) && (len(st.controlCalls) != 0 || len(c.ControlCalls) != 0) {
-			m.errorf("%s restart: service calls %q, Node made %q", label, st.controlCalls, c.ControlCalls)
 		}
 		var wantShell []string
 		for _, call := range c.ShellCalls {
@@ -756,7 +730,7 @@ func TestSystemdPaths(t *testing.T) {
 	}
 	s := New(Options{})
 	if s.opts.SystemdUnit != "/etc/systemd/system/neodesk-server.service" || s.opts.SystemdDropIn != DefaultSystemdDropIn ||
-		s.opts.DockerEnvFile != "/.dockerenv" || s.opts.ServerServiceName != "neodesk-server" {
+		s.opts.DockerEnvFile != "/.dockerenv" {
 		t.Errorf("defaults %+v", s.opts)
 	}
 }
@@ -954,20 +928,6 @@ func TestAModeTheDropInSetsIsWrittenThere(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(unit); string(got) != sampleSystemd {
 		t.Error("the unit changed")
-	}
-}
-
-// Without a way to reload and restart, a systemd restart is an error, not
-// a silent success.
-func TestRestartServerWithoutServiceControl(t *testing.T) {
-	dir := t.TempDir()
-	unit := filepath.Join(dir, "unit")
-	if err := os.WriteFile(unit, []byte(sampleSystemd), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s := New(Options{SystemdUnit: unit, DockerEnvFile: filepath.Join(dir, "none"), Getenv: envMap(nil)})
-	if _, err := s.RestartServer(context.Background()); err == nil || errors.Is(err, ErrNoRestart) {
-		t.Fatalf("error %v", err)
 	}
 }
 

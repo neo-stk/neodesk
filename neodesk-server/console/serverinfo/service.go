@@ -92,10 +92,6 @@ type Options struct {
 	ComposePath string
 	// DockerEnvFile marks a container. Default /.dockerenv.
 	DockerEnvFile string
-	// ServerServiceName is the name of the server's system service
-	// (updateService.COMPONENTS.server.service): "NeoDeskServer" on
-	// Windows, else "neodesk-server", which is the default.
-	ServerServiceName string
 
 	// CanUsePrivileged reports whether the privileged update helper can be
 	// used (lib/privilegedUpdateHelper canUsePrivilegedUpdate). Nil means
@@ -105,14 +101,6 @@ type Options struct {
 	// variables to the drop-in (its "write_connection_env" action) and
 	// returns the path the helper reports, or "".
 	WritePrivilegedEnv func(ctx context.Context, vars EnvVars) (path string, err error)
-	// DaemonReload reloads the systemd units and returns the object of
-	// the restart result's daemon_reload: {success}, {success, skipped} or
-	// {success, error}.
-	DaemonReload func(ctx context.Context) *goapi.Object
-	// RestartService restarts a system service and returns the object of
-	// updateService.restartService: {success, service} and, on failure,
-	// error, nonCritical and hint.
-	RestartService func(ctx context.Context, service string) *goapi.Object
 	// RunShell runs a command line in a folder with the system's shell and
 	// returns an error whose text is the message Node's
 	// child_process.execSync gives for the failure. Nil means the real
@@ -140,7 +128,6 @@ const (
 	DefaultSystemdUnit   = "/etc/systemd/system/neodesk-server.service"
 	DefaultSystemdDropIn = "/etc/systemd/system/neodesk-server.service.d/50-neodesk-connection.conf"
 	defaultDockerEnvFile = "/.dockerenv"
-	defaultServerService = "neodesk-server"
 )
 
 // Service gives the answers of this package for one console. It is safe
@@ -189,9 +176,6 @@ func New(opts Options) *Service {
 	}
 	if s.opts.DockerEnvFile == "" {
 		s.opts.DockerEnvFile = defaultDockerEnvFile
-	}
-	if s.opts.ServerServiceName == "" {
-		s.opts.ServerServiceName = defaultServerService
 	}
 	if s.opts.RunShell == nil {
 		s.opts.RunShell = runShell
