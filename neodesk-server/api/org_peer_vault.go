@@ -52,7 +52,7 @@ func (s *Server) handleSetOrgPeerCredential(w http.ResponseWriter, r *http.Reque
 		http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
 		return
 	}
-	password := strings.TrimSpace(body.Password)
+	password := body.Password
 	if password == "" {
 		http.Error(w, `{"error":"password required"}`, http.StatusBadRequest)
 		return

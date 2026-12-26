@@ -204,12 +204,12 @@
 			confirmLabel: t('actions.save')
 		});
 		if (password === null) return;
-		if (!password.trim()) {
+		if (!password) {
 			toast.error(t('organizations.address_book_password_required'));
 			return;
 		}
 		try {
-			await setPeerCredential(orgId, id, password.trim());
+			await setPeerCredential(orgId, id, password);
 			if (passwords) passwords = new Set([...passwords, id]);
 			toast.success(t('organizations.address_book_password_saved'));
 		} catch (err) {
