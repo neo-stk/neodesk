@@ -79,7 +79,8 @@ func (h *handlers) completeSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := serverauth.CheckNewPassword(in.Password); err != nil {
-		kit.FailCode(w, r, http.StatusBadRequest, err.Error(), "weak_password")
+		// The sign-in service's refusals have the same English texts
+		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, refusalKeys[authn.Refusal(err.Error())], nil), "weak_password")
 		return
 	}
 
