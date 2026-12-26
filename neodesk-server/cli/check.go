@@ -40,11 +40,10 @@ type checkOptions struct {
 	getenv func(string) string
 	// readFile reads the install's certificate. Nil means os.ReadFile.
 	readFile func(string) ([]byte, error)
-	// ownHTTPS is the install's own HTTPS address when the check chose it,
-	// and ownCert the certificate that is set up for it. Served there, that
+	// own has the install's HTTPS addresses the check chose itself, each
+	// with the certificate that is set up for it. Served there, that
 	// certificate need not name 127.0.0.1.
-	ownHTTPS string
-	ownCert  *x509.Certificate
+	own map[string]*x509.Certificate
 }
 
 // Check is "check", what scripts/installer-protocol-check.js did after an
@@ -58,14 +57,14 @@ type checkOptions struct {
 // --panel-url and --proxy-url, the script's names.
 //
 // Without --api and --panel the addresses are the install's: the client
-// API port (API_PORT), the console's port (CONSOLE_PORT, else PORT, else
+// API port (API_PORT, over HTTPS with TLS_API and a certificate), the console's port (CONSOLE_PORT, else PORT, else
 // 3375; none when it is 0) and, when HTTPS is on with a certificate, the
 // HTTPS port (HTTPS_PORT, else 5443), all on 127.0.0.1, read from the
 // environment and the env file NEODESK_ENV_FILE names (else the console's
 // .env).
 //
 // HTTPS is checked against the system's certificate authorities and the
-// install's own certificate (SSL_CERT_PATH, SSL_CA_PATH), so a
+// install's own certificates (SSL_CERT_PATH, SSL_CA_PATH, TLS_CERT), so a
 // self-signed certificate of the install passes; the script used Node's
 // own list and NODE_EXTRA_CA_CERTS. On the HTTPS address the check chose
 // itself, the install's own certificate passes without naming 127.0.0.1:
@@ -168,7 +167,15 @@ func useInstallAddresses(cfg *checkConfig, opts *checkOptions) {
 			urls = append(urls, cfg.api)
 		}
 	} else if port := orElse(value("API_PORT"), "21121"); port != "0" {
-		urls = append(urls, "http://"+net.JoinHostPort("127.0.0.1", port)+"/api/health")
+		address := net.JoinHostPort("127.0.0.1", port) + "/api/health"
+		cert, key := value("TLS_CERT"), value("TLS_KEY")
+		if envvar.SwitchOr(value("TLS_API"), false) && cert != "" && key != "" {
+			address = "https://" + address
+			trustInstallCertificates(opts, address, cert, "")
+		} else {
+			address = "http://" + address
+		}
+		urls = append(urls, address)
 	}
 	if cfg.panelGiven {
 		if cfg.hasPanel && cfg.panel != "" {
@@ -180,10 +187,9 @@ func useInstallAddresses(cfg *checkConfig, opts *checkOptions) {
 			urls = append(urls, "http://"+net.JoinHostPort("127.0.0.1", port)+"/health")
 			cert, key := value("SSL_CERT_PATH"), value("SSL_KEY_PATH")
 			if envvar.SwitchOr(value("HTTPS_ENABLED"), false) && cert != "" && key != "" {
-				https := orElse(value("HTTPS_PORT"), "5443")
-				opts.ownHTTPS = "https://" + net.JoinHostPort("127.0.0.1", https) + "/health"
-				urls = append(urls, opts.ownHTTPS)
-				trustInstallCertificates(opts, cert, value("SSL_CA_PATH"))
+				address := "https://" + net.JoinHostPort("127.0.0.1", orElse(value("HTTPS_PORT"), "5443")) + "/health"
+				urls = append(urls, address)
+				trustInstallCertificates(opts, address, cert, value("SSL_CA_PATH"))
 			}
 		}
 	}
@@ -195,9 +201,9 @@ func useInstallAddresses(cfg *checkConfig, opts *checkOptions) {
 
 // trustInstallCertificates adds the install's certificate and its CA
 // bundle to the authorities HTTPS is checked against (the system's when
-// none were set), and keeps the certificate as ownCert. A file that cannot
-// be read adds nothing.
-func trustInstallCertificates(opts *checkOptions, cert, ca string) {
+// none were set), and keeps the certificate as the own one of address. A
+// file that cannot be read adds nothing.
+func trustInstallCertificates(opts *checkOptions, address, cert, ca string) {
 	read := opts.readFile
 	if read == nil {
 		read = os.ReadFile
@@ -211,7 +217,10 @@ func trustInstallCertificates(opts *checkOptions, cert, ca string) {
 	}
 	if data, err := read(cert); err == nil {
 		opts.roots.AppendCertsFromPEM(data)
-		opts.ownCert = firstCertificate(data)
+		if opts.own == nil {
+			opts.own = map[string]*x509.Certificate{}
+		}
+		opts.own[address] = firstCertificate(data)
 	}
 	if ca == "" {
 		return
@@ -336,7 +345,8 @@ func checkEndpoint(raw string, cfg checkConfig, opts checkOptions) (checkResult,
 	var peer []*x509.Certificate
 	// own: the install's address answered with the install's certificate
 	own := func() bool {
-		return raw == opts.ownHTTPS && opts.ownCert != nil && len(peer) > 0 && peer[0].Equal(opts.ownCert)
+		cert := opts.own[raw]
+		return cert != nil && len(peer) > 0 && peer[0].Equal(cert)
 	}
 	transport := &http.Transport{
 		Proxy:              nil,

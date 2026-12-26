@@ -200,6 +200,17 @@ func TestCheckTakesTheInstallsOwnCertificate(t *testing.T) {
 	if code, out := run(filepath.Join(certs, "good.pem")); code != 1 || !strings.Contains(out, "does not match certificate's altnames") {
 		t.Errorf("another certificate: exit %d\n%s", code, out)
 	}
+
+	// The API port with TLS_API speaks HTTPS alone
+	settings := map[string]string{
+		"API_PORT": strconv.Itoa(ports["WRONGHOST"]), "TLS_API": "Y", "TLS_CERT": domain, "TLS_KEY": "key.pem",
+		"CONSOLE_PORT": "0", "SSL_CA_PATH": filepath.Join(certs, "ca.pem"),
+	}
+	env, out, _ := testEnv(nil)
+	if code := check(nil, env, checkOptions{now: now, getenv: func(key string) string { return settings[key] }}); code != 0 || !strings.Contains(out.String(), "PASS https://") {
+		t.Errorf("the API with TLS_API: exit %d\n%s", code, out.String())
+	}
+
 	given := "https://localhost:" + strconv.Itoa(ports["WRONGHOST"]) + "/health"
 	if code, out := run(domain, "--proxy", given); code != 1 || !strings.Contains(out, "FAIL "+given) {
 		t.Errorf("an address someone gave: exit %d\n%s", code, out)
