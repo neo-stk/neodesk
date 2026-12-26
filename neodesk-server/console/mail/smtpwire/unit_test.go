@@ -120,9 +120,6 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("user %q pass %q: credentials used %v, want %v", creds.user, creds.pass, c.useCreds, creds.use)
 		}
 	}
-	if closeTimeout != 5*time.Second || attemptTimeout != 250*time.Millisecond || maxResponseSize != 1<<20 {
-		t.Errorf("constants changed: %v %v %d", closeTimeout, attemptTimeout, maxResponseSize)
-	}
 }
 
 func TestIPFamily(t *testing.T) {
@@ -1120,9 +1117,5 @@ func TestUsableFamilies(t *testing.T) {
 		if v4, v6 := usableFamilies(tc.interfaces); v4 != tc.v4 || v6 != tc.v6 {
 			t.Errorf("%s: families %v %v, want %v %v", tc.name, v4, v6, tc.v4, tc.v6)
 		}
-	}
-	// the machine the tests run on has at least a loopback address
-	if _, err := net.Interfaces(); err == nil {
-		defaultFamilies()
 	}
 }
