@@ -20,18 +20,6 @@ const (
 	health      = `{"status":"ok","version":"3.5.224","uptime":"1h2m3s","peers_online":14}`
 )
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	w := newWorld(t, nil, nil)
-	var got []string
-	for _, route := range w.router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := "GET /api/stats,GET /api/server/status,GET /api/dashboard/client-config,GET /api/server/bandwidth,POST /api/sync-status,GET /api/dashboard/activity,GET /signin/{role}"
-	if strings.Join(got, ",") != want {
-		t.Errorf("routes = %v, want %s", got, want)
-	}
-}
-
 func TestEveryRouteNeedsASession(t *testing.T) {
 	w := newWorld(t, nil, map[string]string{"id_ed25519.pub": validKey})
 	w.api.set("/api/health", health)

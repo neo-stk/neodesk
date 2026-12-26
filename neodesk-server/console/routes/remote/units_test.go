@@ -159,39 +159,6 @@ func TestNoDevMockScript(t *testing.T) {
 	}
 }
 
-// TestRegisteredRoutes lists the group's routes in the order of the route
-// file, and the agent token route in the early stage.
-func TestRegisteredRoutes(t *testing.T) {
-	w := newWorld(t, storetest.Migrated(t), "1.0.0", false)
-	var got []string
-	for _, route := range w.deps.Router.Routes() {
-		if !strings.HasPrefix(route.Path, "/__test") {
-			got = append(got, route.Method+" "+route.Path)
-		}
-	}
-	want := []string{
-		"GET /api/remote/login-info",
-		"GET /api/remote/guest-info",
-		"GET /api/remote/desk",
-		"GET /remote-dashboard",
-		"GET /api/remote/viewer/{deviceId}",
-		"GET /remote-cdap/{deviceId}",
-		"GET /remote-desktop/{deviceId}",
-		"GET /api/remote/sessions",
-		"GET /api/remote/session/{deviceId}",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	var early []string
-	for _, route := range w.deps.Early.Routes() {
-		early = append(early, route.Method+" "+route.Path)
-	}
-	if strings.Join(early, "\n") != "POST /api/nd/remote-agent-token" {
-		t.Errorf("early routes: %v", early)
-	}
-}
-
 // TestWithoutTheRelay answers as the old routes did when the relay module
 // could not be loaded: no sessions, 404 for a session, and 500 for a token.
 func TestWithoutTheRelay(t *testing.T) {

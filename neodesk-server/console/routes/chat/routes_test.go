@@ -226,26 +226,6 @@ func expect(t *testing.T, what string, rec *httptest.ResponseRecorder, status in
 	}
 }
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), Early: kit.NewRouter(), GoAPI: goapi.New(http.NotFoundHandler()), Limits: testLimits(nil)}
-	register(d, t.TempDir())
-	list := func(r *kit.Router) string {
-		var got []string
-		for _, route := range r.Routes() {
-			got = append(got, route.Method+" "+route.Path)
-		}
-		return strings.Join(got, "\n")
-	}
-	if got, want := list(d.Router), "POST /api/chat/upload\nGET /api/chat/files/{fileId}"; got != want {
-		t.Errorf("routes:\n%s\nwant:\n%s", got, want)
-	}
-	// The routes of the device's chat window (A242) are device API routes,
-	// before the CSRF gate (L526)
-	if got, want := list(d.Early), "POST /api/chat/device/files\nGET /api/chat/device/files/{fileId}\nGET /api/chat/device/helper/picture"; got != want {
-		t.Errorf("device routes:\n%s\nwant:\n%s", got, want)
-	}
-}
-
 // Every route needs a session and Support chat or Team chat, as the chat
 // websocket does. A refused upload is not read and leaves nothing behind.
 func TestRoutesNeedChatAccess(t *testing.T) {

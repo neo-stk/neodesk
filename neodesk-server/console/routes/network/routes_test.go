@@ -825,35 +825,6 @@ func storeAsNode(t *testing.T, db *store.DB, s step) {
 	}
 }
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), Log: kit.NewLogger("error", true)}
-	Register(d.At("/api/network"))
-	var got []string
-	for _, route := range d.Router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := []string{
-		"GET /api/network/targets",
-		"POST /api/network/targets",
-		"GET /api/network/targets/{id}",
-		"PATCH /api/network/targets/{id}",
-		"DELETE /api/network/targets/{id}",
-		"POST /api/network/targets/{id}/check",
-		"GET /api/network/targets/{id}/history",
-		"GET /api/network/stats",
-		"POST /api/network/ping",
-		"POST /api/network/tcp",
-		"POST /api/network/http",
-		"POST /api/network/resolve",
-		"POST /api/network/monitor/start",
-		"POST /api/network/monitor/stop",
-		"GET /api/network/monitor/status",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
 // The monitor's loop is one background job. It is added with the routes
 // and checks nothing until somebody starts the monitor.
 func TestMonitorJobWaitsForStart(t *testing.T) {

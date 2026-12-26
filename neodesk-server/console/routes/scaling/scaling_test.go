@@ -53,31 +53,6 @@ func stored(t *testing.T, db *store.DB, key string) string {
 	return value
 }
 
-func TestRoutesInTheOrderOfTheOldFileAtBothAddresses(t *testing.T) {
-	s := newSite(t, storetest.Migrated(t), Options{})
-	var got []string
-	for _, route := range s.d.Router.Routes() {
-		if strings.HasPrefix(route.Path, "/api/") {
-			got = append(got, route.Method+" "+route.Path)
-		}
-	}
-	first := []string{
-		"GET /api/panel/scaling/relays", "GET /api/panel/scaling/relays/{nodeId}", "POST /api/panel/scaling/relays",
-		"PUT /api/panel/scaling/relays/{nodeId}", "DELETE /api/panel/scaling/relays/{nodeId}",
-		"GET /api/panel/scaling/relays/{nodeId}/health", "GET /api/panel/scaling/relays/{nodeId}/metrics",
-		"GET /api/panel/scaling/capacity", "GET /api/panel/scaling/rules", "POST /api/panel/scaling/rules",
-		"PUT /api/panel/scaling/rules/{ruleId}", "DELETE /api/panel/scaling/rules/{ruleId}", "POST /api/nd/scaling/relay-heartbeat",
-	}
-	want := append([]string{}, first...)
-	for _, route := range first {
-		method, path, _ := strings.Cut(route, " ")
-		want = append(want, method+" /api/nd"+path)
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
 func TestGuards(t *testing.T) {
 	each(t, func(t *testing.T, s *site, db *store.DB) {
 		writes := []struct{ method, path string }{

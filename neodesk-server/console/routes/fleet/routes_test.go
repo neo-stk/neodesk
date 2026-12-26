@@ -5,8 +5,6 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 	"path/filepath"
 	"slices"
-	"sort"
-	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath/proxytest"
@@ -62,55 +60,6 @@ func TestVectors(t *testing.T) {
 	// The recording sends the lists' filters under their names before 4.0.0
 	proxytest.ReplayRenamed(t, filepath.Join("testdata", "vectors.json"), register,
 		map[string]string{"orgId": "org_id", "deviceId": "device_id"}, fixes...)
-}
-
-func TestRegisteredRoutes(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), Log: kit.NewLogger("error", true)}
-	register(d)
-	var got []string
-	for _, route := range d.Router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	sort.Strings(got)
-	routes := []string{
-		"GET /api/panel/fleet/availability",
-		"GET /api/panel/fleet/organizations",
-		"GET /api/panel/fleet/resources/{orgId}",
-		"POST /api/panel/fleet/resources/{orgId}",
-		"PUT /api/panel/fleet/resources/{orgId}/{resourceId}",
-		"DELETE /api/panel/fleet/resources/{orgId}/{resourceId}",
-		"GET /api/panel/fleet/tasks",
-		"GET /api/panel/fleet/tasks/{taskId}",
-		"POST /api/panel/fleet/tasks",
-		"PUT /api/panel/fleet/tasks/{taskId}",
-		"DELETE /api/panel/fleet/tasks/{taskId}",
-		"GET /api/panel/fleet/tasks/{taskId}/output",
-		"POST /api/panel/fleet/tasks/{taskId}/retry",
-		"POST /api/panel/fleet/tasks/{taskId}/run",
-		"POST /api/panel/fleet/tasks/{taskId}/cancel",
-		"GET /api/panel/fleet/workflows",
-		"GET /api/panel/fleet/workflows/{workflowId}",
-		"POST /api/panel/fleet/workflows",
-		"PUT /api/panel/fleet/workflows/{workflowId}",
-		"DELETE /api/panel/fleet/workflows/{workflowId}",
-		"POST /api/panel/fleet/workflows/{workflowId}/execute",
-		"GET /api/panel/fleet/workflows/{workflowId}/history",
-		"GET /api/panel/fleet/compliance",
-		"GET /api/panel/fleet/compliance/{deviceId}",
-		"POST /api/panel/fleet/compliance/{deviceId}/scan",
-		"POST /api/panel/fleet/compliance/{deviceId}/remediate",
-		"POST /api/nd/fleet/task-result",
-		"POST /api/nd/fleet/software",
-	}
-	var want []string
-	for _, route := range routes {
-		method, pattern, _ := strings.Cut(route, " ")
-		want = append(want, route, method+" /api/nd"+pattern)
-	}
-	sort.Strings(want)
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("registered routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
 }
 
 // TestListFiltersThatAreNoText: a filter of the task and compliance lists

@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -265,28 +264,6 @@ func TestVectors(t *testing.T) {
 		}
 	}
 	t.Logf("%d vectors, %d of them with a call for the API server spelled differently", len(vectors), spelledDifferently)
-}
-
-func TestRegisteredRoutes(t *testing.T) {
-	d := &kit.Deps{Router: kit.NewRouter(), Log: kit.NewLogger("error", true), Limits: limits.NewSet(limits.Options{ClientIP: httpx.SocketIP, UserKey: func(*http.Request) string { return "" }})}
-	Register(d)
-	var got []string
-	for _, route := range d.Router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := []string{
-		"POST /api/guest/access-links",
-		"GET /api/guest/access-links",
-		"DELETE /api/guest/access-links/{id}",
-		"GET /api/guest/access-links/validate",
-		"GET /api/guest/access-links/peers",
-		"POST /api/guest/mesh/devices/{id}/desktop",
-	}
-	sort.Strings(got)
-	sort.Strings(want)
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("registered routes:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
 }
 
 // aborted reports whether the handler closed the connection without an

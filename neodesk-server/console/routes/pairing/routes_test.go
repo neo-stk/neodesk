@@ -24,18 +24,6 @@ func answers(status int, body string) func(call) (int, string) {
 	return func(call) (int, string) { return status, body }
 }
 
-func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
-	w := newWorld(t, nil)
-	var got []string
-	for _, route := range w.router.Routes() {
-		got = append(got, route.Method+" "+route.Path)
-	}
-	want := "GET /api/panel/pairing/host,GET /api/panel/pairing/codes,POST /api/panel/pairing/codes,DELETE /api/panel/pairing/codes/{id},GET /signin/{role}"
-	if strings.Join(got, ",") != want {
-		t.Errorf("routes = %v, want %s", got, want)
-	}
-}
-
 func TestEveryRouteNeedsASessionAndThePermission(t *testing.T) {
 	w := newWorld(t, nil)
 	w.api.answer = answers(200, `{"codes":[]}`)

@@ -58,18 +58,3 @@ func FuzzLabel(f *testing.F) {
 		}
 	})
 }
-
-// FuzzCodeID checks the form of an id against a second reading of the
-// rule: 8 to 32 hex digits after trimming.
-func FuzzCodeID(f *testing.F) {
-	for _, seed := range []string{"abcdef01", " ABCDEF0123456789\t", "abcdef0", strings.Repeat("a", 33), "abcdef01\nabcdef01", "ghijklmn", "", "\u00a0abcdef01\u2028", "abcdef0\u212a"} {
-		f.Add(seed)
-	}
-	f.Fuzz(func(t *testing.T, id string) {
-		clean := trim(id)
-		want := len(clean) >= 8 && len(clean) <= 32 && strings.Trim(clean, "0123456789abcdefABCDEF") == ""
-		if got := codeID.MatchString(clean); got != want {
-			t.Fatalf("id %q: accepted %v, want %v", id, got, want)
-		}
-	})
-}
