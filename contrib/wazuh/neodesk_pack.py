@@ -461,18 +461,20 @@ def conf_block(lists=LISTS):
 
 
 def list_path(path, root):
-    """A <list> path as Wazuh resolves it: relative to its folder, the
-    compiled .cdb naming the same list."""
+    """A <list> path as Wazuh resolves it: relative to its folder (root,
+    which /var/ossec may link to), the compiled .cdb naming the same list."""
     p = path.strip()
-    if p.startswith(root.rstrip("/") + "/"):
-        p = p[len(root.rstrip("/")) + 1:]
+    for folder in (root.rstrip("/") + "/", "/var/ossec/"):
+        if p.startswith(folder):
+            p = p[len(folder):]
+            break
     p = os.path.normpath(p)
     if p.endswith(".cdb"):
         p = p[:-4]
     return p
 
 
-def conf_find(text, root):
+def conf_find(text, root="/var/ossec"):
     """Where the pack's lines are in ossec.conf: (ruleset_close, block)
     with the position of the line of </ruleset> and (start, end) of the
     marked lines or None. root is Wazuh's folder. Refuses what it can't
@@ -1738,8 +1740,9 @@ def selftest():
         conf.replace("<rule_dir>", "<list>etc/lists/neodesk-critical-devices.cdb</list>\n    <rule_dir>"), None, True))
     expect_refused("a pack list declared by hand with the full path", lambda: conf_change(
         conf.replace("<rule_dir>", "<list>/var/ossec/etc/lists/./neodesk-work-hours</list>\n    <rule_dir>"), None, True))
-    expect_refused("a pack list declared by hand with the full path of another folder", lambda: conf_change(
-        conf.replace("<rule_dir>", "<list>/opt/wazuh/etc/lists/neodesk-servers</list>\n    <rule_dir>"), None, True, "/opt/wazuh"))
+    for folder in ("/opt/wazuh", "/var/ossec"):
+        expect_refused("a pack list declared by hand with %s while Wazuh is in /opt/wazuh" % folder, lambda: conf_change(
+            conf.replace("<rule_dir>", "<list>%s/etc/lists/neodesk-servers</list>\n    <rule_dir>" % folder), None, True, "/opt/wazuh"))
     if conf_change(conf.replace("<rule_dir>", "<list>etc/lists/site-list</list>\n    <rule_dir>"), None, True).count("site-list") != 1:
         problems.append("a site's own list declaration was not left alone")
     expect_refused("</ruleset> on the line of other text", lambda: conf_change(conf.replace("\n  </ruleset>", " </ruleset>"), None, True))
