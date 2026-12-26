@@ -110,6 +110,7 @@ func FileOptions(cfg *config.Config, serverDB string) backup.Options {
 		CertFile:       cfg.CertFile,
 		KeyFile:        cfg.KeyFile,
 		CAFile:         cfg.CAFile,
+		HTTPS:          cfg.HTTPS,
 		EndpointsFile:  filepath.Join(cfg.DataDir, serverinfo.DurableBasename),
 		AppVersion:     cfg.Version,
 		Docker:         cfg.Docker,

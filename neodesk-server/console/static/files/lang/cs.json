@@ -1995,7 +1995,10 @@
     "updates_consequence": "Nový počet platí po příští aktualizaci.",
     "updates_title": "Před aktualizacemi",
     "where": "Kam ukládat",
-    "where_help": "Datová složka NeoDesk, nebo vlastní složka. Síťové sdílení musí nejdřív připojit operační systém."
+    "where_help": "Datová složka NeoDesk, nebo vlastní složka. Síťové sdílení musí nejdřív připojit operační systém.",
+    "incomplete_kept": "Záloha je neúplná. Nešlo přečíst: {missing}. Zbytek je uložen v {file}.",
+    "incomplete_download": "Nic ke stažení: záloha by byla neúplná. Nešlo přečíst: {missing}. „{button}“ uloží zbytek na server.",
+    "incomplete_update": "Nic nebylo aktualizováno: záloha před aktualizací by byla neúplná. Nešlo přečíst: {missing}. Chcete-li aktualizovat bez zálohy, vypněte „{option}“ nebo na serveru spusťte {command}."
   },
   "branding": {
     "app_name": "Název aplikace",

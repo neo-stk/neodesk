@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -106,6 +108,9 @@ type Options struct {
 	// CertFile, KeyFile and CAFile are the console's TLS certificate, its
 	// private key and its CA (SSL_CERT_PATH, SSL_KEY_PATH, SSL_CA_PATH).
 	CertFile, KeyFile, CAFile string
+	// HTTPS is the console's HTTPS mode (HTTPS_ENABLED). Without it nothing
+	// needs the certificate, and a backup doesn't miss one it can't read.
+	HTTPS bool
 	// EndpointsFile is the file the console keeps the public client
 	// endpoints in (DATA_DIR/public-endpoints.env).
 	EndpointsFile string
@@ -277,7 +282,7 @@ func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 	}
 	uploads := 0
 	if exists(p.uploadsDir) {
-		_ = walkFiles(p.uploadsDir, "", func(string, string) { uploads++ })
+		walkFiles(p.uploadsDir, "", func(string, string) { uploads++ }, func(string, error) {})
 	}
 	return FullStats{
 		Stats:   backupStats(ctx, s.o.Store),
@@ -299,40 +304,36 @@ func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 }
 
 // walkFiles visits the files below dir (following links), names sorted
-// per folder, with each file's path relative to dir. It stops at the
-// first entry that cannot be read, as the old walk did, after visiting
-// what came before. A name that is not UTF-8 counts as unreadable: Node
+// per folder, with each file's path relative to dir. An entry that can't be
+// read goes to unread, and the walk goes on; one that is gone, or a link to
+// nothing, is left out. A name that is not UTF-8 counts as unreadable: Node
 // read it as other text, which then named no file.
-func walkFiles(dir, rel string, visit func(rel, abs string)) error {
-	abs := filepath.Join(dir, rel)
-	entries, err := os.ReadDir(abs)
+func walkFiles(dir, rel string, visit func(rel, abs string), unread func(rel string, err error)) {
+	entries, err := os.ReadDir(filepath.Join(dir, rel))
 	if err != nil {
-		return err
+		if !errors.Is(err, fs.ErrNotExist) {
+			unread(rel, err)
+		}
+		return
 	}
 	for _, e := range entries {
-		name := e.Name()
-		if nodeUTF8([]byte(name)) != name {
-			return fmt.Errorf("unreadable name in %s", abs)
-		}
-		childRel := name
-		if rel != "" {
-			childRel = filepath.Join(rel, name)
+		childRel := filepath.Join(rel, e.Name())
+		if name := nodeUTF8([]byte(e.Name())); name != e.Name() {
+			unread(filepath.Join(rel, name), errors.New("its name is not UTF-8"))
+			continue
 		}
 		childAbs := filepath.Join(dir, childRel)
 		info, err := os.Stat(childAbs)
-		if err != nil {
-			return err
-		}
 		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			unread(childRel, err)
 		case info.IsDir():
-			if err := walkFiles(dir, childRel, visit); err != nil {
-				return err
-			}
+			walkFiles(dir, childRel, visit, unread)
 		case info.Mode().IsRegular():
 			visit(childRel, childAbs)
 		}
 	}
-	return nil
 }
 
 // ---- Full backup ----
@@ -346,13 +347,19 @@ type Manifest struct {
 	Backend        string   `json:"_backend"`
 	DBType         string   `json:"db_type"`
 	Components     []string `json:"components"`
+	// Tables are the tables of the dump. Archives made before 4.3.5 have
+	// no list.
+	Tables []string `json:"tables"`
+	// Missing is what the backup could not read. An archive with any is
+	// incomplete.
+	Missing []Missing `json:"missing,omitempty"`
 }
 
 // CreateFullBackup makes the full disaster-recovery archive and its file
 // name, neodesk-backup-YYYY-MM-DD-HH-MM-SS.tar.gz (UTC). It holds, in
 // this order:
 //
-//	manifest.json                    format, version, time, product version, backend, database, components
+//	manifest.json                    format, version, time, product version, backend, database, components, tables
 //	console/data.json                the logical dump of every table (DumpAllTables)
 //	goserver/data.json               devices, blocklist, the last 500 audit events and the health of the API server
 //	console/.env                     the console's .env, none on Docker
@@ -372,9 +379,13 @@ type Manifest struct {
 //	goserver/node_control.crt/.key   the certificate relay nodes pin
 //	README.txt                       how to restore by hand
 //
-// A part whose file is missing or unreadable is left out. The backup fails
-// when the dump or the SQLite copy does, also when one table cannot be
-// read. Files and the two dumps are mode 0600 in the archive, uploads, chat
+// A part whose file does not exist is left out, and so is a TLS file that
+// can't be read when HTTPS is off. Another table or file that is
+// there and can't be read makes the backup incomplete: the archive holds
+// everything else, says in its manifest and its name (-incomplete before
+// .tar.gz) that it does, and comes with an *IncompleteError. When the
+// backup can't go on (DumpAllTables, ctx has ended) there is no archive.
+// Files and the two dumps are mode 0600 in the archive, uploads, chat
 // files, attachments and the rest 0644.
 func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) {
 	timestamp := s.isoNow()
@@ -386,9 +397,10 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 	if err != nil {
 		return nil, "", fmt.Errorf("back up the database: %w", err)
 	}
+	missing := dump.Missing
 	// The dumps hold password hashes, second-factor secrets and
 	// recovery codes: readable by their owner only (L409)
-	entries = append(entries, Entry{Name: "console/data.json", Data: dump, Mode: 0o600})
+	entries = append(entries, Entry{Name: "console/data.json", Data: dump.JSON, Mode: 0o600})
 	present = append(present, "console/data.json")
 	if goServer := s.goServerData(ctx); goServer != nil {
 		raw, err := httpx.Marshal(goServer)
@@ -399,57 +411,55 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 		present = append(present, "goserver/data.json")
 	}
 
-	// sqliteCopy is the open SQLite file (DB_PATH) on SQLite, one
-	// consistent copy for its entry. Older archives hold it a second time as
-	// console/auth.db, which no restore reads.
-	var sqliteCopy []byte
-	if p.consoleDB != "" {
-		if sqliteCopy, err = copySQLite(ctx, s.o.Store, p.consoleDB); err != nil {
-			return nil, "", fmt.Errorf("back up the database: %w", err)
+	add := func(name, path string, mode int64) {
+		var data []byte
+		var err error
+		if path == p.consoleDB {
+			// the open SQLite file: one consistent copy. Older archives hold
+			// it a second time as console/auth.db, which no restore reads.
+			data, err = copySQLite(ctx, s.o.Store, path)
+		} else {
+			data, err = os.ReadFile(path)
+		}
+		switch {
+		case err == nil:
+			entries = append(entries, Entry{Name: name, Data: data, Mode: mode})
+			present = append(present, name)
+		case !errors.Is(err, fs.ErrNotExist):
+			missing = append(missing, Missing{Part: name, Reason: oneLine(err)})
 		}
 	}
 	addFile := func(name, path string) {
 		if path == "" {
 			return
 		}
-		var data []byte
-		if path == p.consoleDB {
-			data = sqliteCopy
-		} else {
-			info, err := os.Stat(path)
-			if err != nil || !info.Mode().IsRegular() {
-				return
-			}
-			if data, err = os.ReadFile(path); err != nil {
+		if path != p.consoleDB {
+			if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
 				return
 			}
 		}
-		entries = append(entries, Entry{Name: name, Data: data, Mode: 0o600})
-		present = append(present, name)
+		add(name, path, 0o600)
 	}
 	// addFolder adds the files below dir as prefix/<path below dir>.
 	addFolder := func(prefix, dir string) {
 		if dir == "" {
 			return
 		}
-		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		if info, err := os.Stat(dir); err == nil && !info.IsDir() {
 			return
 		}
-		_ = walkFiles(dir, "", func(rel, abs string) {
-			data, err := os.ReadFile(abs)
-			if err != nil {
-				return
-			}
-			name := prefix + filepath.ToSlash(rel)
-			entries = append(entries, Entry{Name: name, Data: data, Mode: 0o644})
-			present = append(present, name)
+		walkFiles(dir, "", func(rel, abs string) {
+			add(prefix+filepath.ToSlash(rel), abs, 0o644)
+		}, func(rel string, err error) {
+			missing = append(missing, Missing{Part: prefix + filepath.ToSlash(rel), Reason: oneLine(err)})
 		})
 	}
 	// the same plan FullBackupStats counts (parts.go)
 	for _, e := range s.plan(p) {
-		if e.folder {
+		switch {
+		case e.folder:
 			addFolder(e.name, e.path)
-		} else {
+		case e.part != PartTLS || s.o.HTTPS || readableFile(e.path):
 			addFile(e.name, e.path)
 		}
 	}
@@ -462,6 +472,8 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 		Backend:        "neodesk",
 		DBType:         s.dbType(),
 		Components:     present,
+		Tables:         dump.Tables,
+		Missing:        missing,
 	}
 	manifestJSON, err := indentJSON(manifest)
 	if err != nil {
@@ -470,12 +482,19 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 	entries = append([]Entry{{Name: "manifest.json", Data: manifestJSON}}, entries...)
 	entries = append(entries, Entry{Name: "README.txt", Data: []byte(recoveryReadme(manifest))})
 
+	// a file that was not read because the caller went away is not missing
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
 	archive, err := CreateTarGz(entries, s.o.Now().Unix())
 	if err != nil {
 		return nil, "", err
 	}
-	stamp := strings.NewReplacer(":", "-", "T", "-").Replace(timestamp[:19])
-	return archive, "neodesk-backup-" + stamp + ".tar.gz", nil
+	name := "neodesk-backup-" + strings.NewReplacer(":", "-", "T", "-").Replace(timestamp[:19])
+	if len(missing) > 0 {
+		return archive, name + incompleteSuffix, &IncompleteError{Missing: missing}
+	}
+	return archive, name + ".tar.gz", nil
 }
 
 // goServerData is fetchGoServerData: what the API server says, each call
@@ -510,7 +529,11 @@ func indentJSON(v any) ([]byte, error) {
 }
 
 func recoveryReadme(m Manifest) string {
-	return strings.Join([]string{
+	incomplete := ""
+	if len(m.Missing) > 0 {
+		incomplete = "WARNING: " + (&IncompleteError{Missing: m.Missing}).Error() + ".\n\n"
+	}
+	return incomplete + strings.Join([]string{
 		"NeoDesk full backup",
 		"===================",
 		"",
@@ -595,19 +618,27 @@ func recoveryReadme(m Manifest) string {
 	}, "\n")
 }
 
-// Validation is validateFullBackup's answer.
+// Validation is validateFullBackup's answer. Valid is a complete backup;
+// one without Errors can be restored, also an incomplete one.
 type Validation struct {
 	Valid    bool
 	Errors   []string
 	Manifest any
 	Files    *Files
+	// Tables are the tables of the dump, nil when it can't be read.
+	Tables []string
+	// Listed says the manifest lists the tables; an archive made before
+	// 4.3.5 has no list, so nobody knows what it should hold.
+	Listed bool
+	// Missing is what an archive with a list lacks.
+	Missing []Missing
 }
 
 // ValidateFullBackup unpacks an archive and checks its manifest: it must
 // be a JSON object with _format "neodesk-full-backup" and a numeric
 // _version of at most 2; the manifest of version 1 is read with the names
 // of version 2. A manifest that is no object (null, a list, text)
-// has neither.
+// has neither. The tables the manifest lists must be in the dump.
 func (s *Service) ValidateFullBackup(buf []byte) Validation {
 	files, err := ExtractTarGz(buf, s.o.Limits)
 	if err != nil {
@@ -631,7 +662,16 @@ func (s *Service) ValidateFullBackup(buf []byte) Validation {
 	} else if n < 2 {
 		manifest = withNewArchiveNames(manifest)
 	}
-	return Validation{Valid: len(errs) == 0, Errors: errs, Manifest: manifest, Files: files}
+	v := Validation{Errors: errs, Manifest: manifest, Files: files}
+	if dump, ok := files.Get("console/data.json"); ok {
+		v.Tables, _ = DumpTables(bytes.NewReader(dump))
+	}
+	var m Manifest
+	if m, v.Listed = readManifest(raw); v.Listed {
+		v.Missing = m.missingFrom(v.Tables)
+	}
+	v.Valid = len(errs) == 0 && len(v.Missing) == 0
+	return v
 }
 
 // RestoreOptions say which parts of an archive Restore puts back.
@@ -650,6 +690,9 @@ type RestoreResult struct {
 	Warnings        []string
 	RequiresRestart bool
 }
+
+// serverDBEntry is the copy of the SQLite file in an archive.
+const serverDBEntry = "goserver/db_v2.sqlite3"
 
 // ErrInvalidArchive is the error of a restore that the check refused
 // before anything was written.
@@ -689,7 +732,7 @@ func (e *ErrInvalidArchive) Error() string {
 func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOptions) (RestoreResult, error) {
 	res := RestoreResult{Restored: []string{}, Skipped: []string{}, Warnings: []string{}}
 	v := s.ValidateFullBackup(buf)
-	if !v.Valid {
+	if len(v.Errors) > 0 {
 		return res, &ErrInvalidArchive{Errors: v.Errors}
 	}
 	files := v.Files
@@ -800,7 +843,7 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 
 	if serverFromDump {
 		// restored with the dump above
-	} else if data, ok := files.Get("goserver/db_v2.sqlite3"); o.GoDB && ok && p.goDB != "" {
+	} else if data, ok := files.Get(serverDBEntry); o.GoDB && ok && p.goDB != "" {
 		if err := stageServerDatabase(ctx, p.goDB+RestoredSuffix, data); err != nil {
 			res.Warnings = append(res.Warnings, "Go server DB restore failed: "+err.Error())
 		} else {

@@ -112,7 +112,7 @@ func TestAPostgresDumpRestoresIntoSQLite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dump, err := branding.ParseJSON(raw)
+	dump, err := branding.ParseJSON(raw.JSON)
 	if err != nil {
 		t.Fatal(err)
 	}

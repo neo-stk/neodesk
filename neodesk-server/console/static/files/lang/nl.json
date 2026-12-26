@@ -1984,7 +1984,10 @@
     "updates_consequence": "Een nieuw aantal geldt na de volgende update.",
     "updates_title": "Vóór updates",
     "where": "Waar opslaan",
-    "where_help": "De NeoDesk-gegevensmap, of een eigen map. Een netwerkshare moet eerst door het besturingssysteem worden gekoppeld."
+    "where_help": "De NeoDesk-gegevensmap, of een eigen map. Een netwerkshare moet eerst door het besturingssysteem worden gekoppeld.",
+    "incomplete_kept": "De back-up is onvolledig. Dit kon niet worden gelezen: {missing}. De rest is opgeslagen in {file}.",
+    "incomplete_download": "Geen download: de back-up zou onvolledig zijn. Dit kon niet worden gelezen: {missing}. \"{button}\" slaat de rest op de server op.",
+    "incomplete_update": "Er is niets bijgewerkt: de back-up vóór de update zou onvolledig zijn. Dit kon niet worden gelezen: {missing}. Zet \"{option}\" uit of voer {command} uit op de server om zonder back-up bij te werken."
   },
   "branding": {
     "app_name": "Applicatienaam",

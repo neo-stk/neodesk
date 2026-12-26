@@ -1990,7 +1990,10 @@
     "updates_consequence": "Jumlah baru berlaku setelah pembaruan berikutnya.",
     "updates_title": "Sebelum pembaruan",
     "where": "Tempat menyimpan",
-    "where_help": "Folder data NeoDesk, atau folder Anda sendiri. Berbagi jaringan harus dipasang dulu oleh sistem operasi."
+    "where_help": "Folder data NeoDesk, atau folder Anda sendiri. Berbagi jaringan harus dipasang dulu oleh sistem operasi.",
+    "incomplete_kept": "Cadangan tidak lengkap. Ini tidak dapat dibaca: {missing}. Sisanya disimpan di {file}.",
+    "incomplete_download": "Tidak ada unduhan: cadangan akan tidak lengkap. Ini tidak dapat dibaca: {missing}. \"{button}\" menyimpan sisanya di server.",
+    "incomplete_update": "Tidak ada yang diperbarui: cadangan sebelum pembaruan akan tidak lengkap. Ini tidak dapat dibaca: {missing}. Untuk memperbarui tanpa cadangan, matikan \"{option}\" atau jalankan {command} di server."
   },
   "branding": {
     "app_name": "Nama Aplikasi",

@@ -34,6 +34,11 @@ type world struct {
 }
 
 func newWorld(t *testing.T, db *store.DB, env map[string]string) *world {
+	return newWorldWith(t, db, env, nil)
+}
+
+// newWorldWith is newWorld with a change of the configuration.
+func newWorldWith(t *testing.T, db *store.DB, env map[string]string, change func(*config.Config)) *world {
 	t.Helper()
 	keys := filepath.Join(t.TempDir(), "keys")
 	app := filepath.Join(t.TempDir(), "console")
@@ -50,6 +55,9 @@ func newWorld(t *testing.T, db *store.DB, env map[string]string) *world {
 		cfg.PubKeyPath = filepath.Join(keys, "id_ed25519.pub")
 		cfg.APIKeyPath = filepath.Join(keys, ".api_key")
 		cfg.DBPath = filepath.Join(keys, "db_v2.sqlite3")
+		if change != nil {
+			change(cfg)
+		}
 	}})
 	for name, content := range map[string]string{filepath.Join(keys, "id_ed25519"): "private", filepath.Join(keys, ".api_key"): "key", envFile: "A=1\n"} {
 		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
@@ -449,6 +457,31 @@ func TestRestoreArchiveLimits(t *testing.T) {
 		if res.Status != 400 || res.Body != prefix+c.want {
 			t.Errorf("%v: %d %s", c.env, res.Status, res.Body)
 		}
+	}
+}
+
+// TestIncompleteBackups: "Back up now" and the download answer with the
+// table that can't be read, and Back up now keeps the file.
+func TestIncompleteBackups(t *testing.T) {
+	w := newWorldWith(t, nil, nil, func(cfg *config.Config) { cfg.LangDir = filepath.Join("..", "..", "static", "files", "lang") })
+	ctx := t.Context()
+	if _, err := w.DB.Exec(ctx, `CREATE TABLE unreadable (a TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`INSERT INTO unreadable VALUES ('not json')`, `ALTER TABLE unreadable ADD COLUMN b TEXT AS (json(a))`} {
+		if _, err := w.DB.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	admin := w.As("admin")
+	res := admin.Do("GET", "/api/settings/backup", "")
+	if res.Status != 500 || !strings.Contains(res.Body, "unreadable: ") || res.Header.Get("Content-Disposition") != "" {
+		t.Errorf("download: %d %s", res.Status, shown(res))
+	}
+	res = admin.Do("POST", "/api/settings/backup/schedule/run", "{}")
+	files, _ := filepath.Glob(filepath.Join(w.DataDir, "scheduled-backups", "neodesk-backup-*-incomplete.tar.gz"))
+	if res.Status != 400 || !strings.Contains(res.Body, "unreadable: ") || len(files) != 1 {
+		t.Fatalf("run: %d %s, files %q", res.Status, res.Body, files)
 	}
 }
 

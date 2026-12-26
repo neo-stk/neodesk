@@ -57019,7 +57019,7 @@
    "get": {
     "operationId": "backupsDownload",
     "summary": "Download a full backup of the server (use --output). It holds the password hashes and the API key: keep it safe",
-    "description": "Only a super admin may download it. Answers a .tar.gz archive with the database, the keys and the uploaded files; with format=json a settings snapshot instead (settings, branding, folders, groups, users and address books). The download goes into the audit log.",
+    "description": "Only a super admin may download it. Answers a .tar.gz archive with the database, the keys and the uploaded files; with format=json a settings snapshot instead (settings, branding, folders, groups, users and address books). The download goes into the audit log. When a table or a file can't be read there is no download, and the error names it.",
     "tags": [
      "backups"
     ],
@@ -57059,6 +57059,16 @@
      },
      "403": {
       "description": "The account may not do this, or is not a super admin: a full backup holds every secret of the server",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "The backup failed or would be incomplete",
       "content": {
        "application/json": {
         "schema": {
@@ -57516,7 +57526,7 @@
    "post": {
     "operationId": "backupsRun",
     "summary": "Make a backup now, to the scheduled destination",
-    "description": "Only a super admin may run it. Writes a full backup now, whatever the schedule says, checks it, writes its SHA-256 next to it, deletes the oldest backups beyond the retention count and logs it in the audit log. Takes no body.",
+    "description": "Only a super admin may run it. Writes a full backup now, whatever the schedule says, checks it, writes its SHA-256 next to it, deletes the oldest complete backups beyond the retention count and logs it in the audit log. When a table or a file can't be read, the backup is kept with -incomplete in its name and the answer is an error that names what it lacks; of these only the newest stays. Takes no body.",
     "tags": [
      "backups"
     ],
@@ -57584,7 +57594,7 @@
       }
      },
      "400": {
-      "description": "A scheduled backup is running already, or the backup failed",
+      "description": "A scheduled backup is running already, or the backup failed or is incomplete",
       "content": {
        "application/json": {
         "schema": {
@@ -121392,6 +121402,27 @@
            "type": "string"
           },
           "description": "The parts found in the archive"
+         },
+         "missing": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "name": {
+             "type": "string",
+             "description": "A table, or a part of the archive"
+            },
+            "reason": {
+             "type": "string",
+             "description": "Why it can't be read"
+            }
+           },
+           "required": [
+            "name",
+            "reason"
+           ]
+          },
+          "description": "What an incomplete backup lacks; absent otherwise"
          }
         }
        },
@@ -121404,7 +121435,8 @@
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "description": "Why the run at last_attempt_at failed or is incomplete, null when it did neither"
      },
      "last_pruned": {
       "type": "integer",

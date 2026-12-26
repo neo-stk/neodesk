@@ -1984,7 +1984,10 @@
     "updates_consequence": "Un nuovo numero si applica dopo il prossimo aggiornamento.",
     "updates_title": "Prima degli aggiornamenti",
     "where": "Dove salvare",
-    "where_help": "La cartella dati di NeoDesk, o una cartella tua. Una condivisione di rete deve prima essere montata dal sistema operativo."
+    "where_help": "La cartella dati di NeoDesk, o una cartella tua. Una condivisione di rete deve prima essere montata dal sistema operativo.",
+    "incomplete_kept": "Il backup è incompleto. Non è stato possibile leggere: {missing}. Il resto è salvato in {file}.",
+    "incomplete_download": "Nessun download: il backup sarebbe incompleto. Non è stato possibile leggere: {missing}. \"{button}\" salva il resto sul server.",
+    "incomplete_update": "Nessun aggiornamento eseguito: il backup prima dell'aggiornamento sarebbe incompleto. Non è stato possibile leggere: {missing}. Per aggiornare senza backup, disattiva \"{option}\" o esegui {command} sul server."
   },
   "branding": {
     "app_name": "Nome applicazione",

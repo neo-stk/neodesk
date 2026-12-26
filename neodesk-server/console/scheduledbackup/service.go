@@ -5,18 +5,23 @@
 // The archive itself comes from package backup, so a scheduled backup
 // holds what a download holds. This package stores it, checks it twice
 // (as made and as read back from the disk), writes its SHA-256 next to
-// it and removes the oldest archives beyond the retention count.
+// it and removes the oldest archives beyond the retention count
+// (backup.Prune). An archive that lacks a table is kept and reported as an
+// error.
 //
-// Settings live in the settings table as JSON: scheduled_backup_config
-// and scheduled_backup_status. A backup goes to a folder; a network share
+// Settings live in the settings table as JSON: scheduled_backup_config,
+// scheduled_backup_status and scheduled_backup_checked (what was read from
+// archives made before 4.3.5). A backup goes to a folder; a network share
 // is mounted there by the operating system.
 package scheduledbackup
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -24,7 +29,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -45,6 +49,8 @@ import (
 const (
 	ConfigKey = "scheduled_backup_config"
 	StatusKey = "scheduled_backup_status"
+	// checkedKey holds what backup.Prune read, by file name
+	checkedKey = "scheduled_backup_checked"
 
 	DefaultIntervalHours = 24
 	DefaultRetention     = 7
@@ -94,6 +100,9 @@ type Options struct {
 type Service struct {
 	o       Options
 	running atomic.Bool
+	// unsaved is the state of a run that ended while the database was away:
+	// GetStatus stores it once it can
+	unsaved atomic.Pointer[branding.Object]
 }
 
 // New returns a Service.
@@ -456,13 +465,41 @@ func defaultStatus() *branding.Object {
 	return o
 }
 
-// GetStatus reads the state of the last runs, as stored.
+// notFinished is the last_error of a run until it ends. It stays when the
+// server stops meanwhile, and shows an hour after the start: until then
+// another instance of the server may still be at it.
+const notFinished = "the backup has not finished"
+
+// GetStatus reads the state of the last runs.
 func (s *Service) GetStatus(ctx context.Context) (any, error) {
+	if unsaved := s.unsaved.Load(); unsaved != nil {
+		if err := s.saveStatus(ctx, unsaved); err != nil {
+			return nil, err
+		}
+		s.unsaved.CompareAndSwap(unsaved, nil)
+	}
 	stored, err := s.getSetting(ctx, StatusKey)
 	if err != nil {
 		return nil, err
 	}
-	return parseStored(stored, defaultStatus()), nil
+	status := parseStored(stored, defaultStatus())
+	started, _ := parseDate(prop(status, "last_attempt_at"))
+	if prop(status, "last_error") == notFinished && (s.running.Load() || s.o.Now().Sub(time.UnixMilli(started)) < time.Hour) {
+		status = spread(status)
+		status.(*branding.Object).Set("last_error", nil)
+	}
+	return status, nil
+}
+
+// endRun stores the state a run ended with, also when the caller went away
+// or the database is gone, which may be why it failed.
+func (s *Service) endRun(ctx context.Context, status *branding.Object) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := s.saveStatus(ctx, status); err != nil {
+		logging.Logf("backup", "Scheduled backup state not saved yet: %s", err.Error())
+		s.unsaved.Store(status)
+	}
 }
 
 func (s *Service) saveStatus(ctx context.Context, status *branding.Object) error {
@@ -484,11 +521,12 @@ var ErrRunning = errors.New("A scheduled backup is already running")
 
 // CreateScheduledBackup writes one archive now (createScheduledBackup).
 // The attempt is noted first. The archive is checked as made, written to
-// a temporary name and renamed, read back and checked again (a copy that
-// fails this check is removed), and its SHA-256 is written next to it as
-// "<hex>  <name>\n". Then the oldest archives beyond the retention count
-// go. The state records the outcome either way; an error is returned
-// after it is recorded. When the state cannot be read or noted at the
+// a temporary name and renamed, read back and checked again, and its
+// SHA-256 is written next to it as "<hex>  <name>\n". Then the archives go
+// that the retention doesn't keep (backup.Prune). A run that fails leaves
+// no file. An archive that lacks something stays, and the error is a
+// *backup.IncompleteError that names the file. The state records the
+// outcome either way. When the state cannot be read or noted at the
 // start, the error is returned and nothing is written. Either way the
 // service is free for the next run when this one returns.
 func (s *Service) CreateScheduledBackup(ctx context.Context) (*Result, error) {
@@ -503,7 +541,7 @@ func (s *Service) CreateScheduledBackup(ctx context.Context) (*Result, error) {
 	}
 	status := spread(stored)
 	status.Set("last_attempt_at", startedAt)
-	status.Set("last_error", nil)
+	status.Set("last_error", notFinished)
 	if err := s.saveStatus(ctx, status); err != nil {
 		return nil, err
 	}
@@ -513,11 +551,20 @@ func (s *Service) CreateScheduledBackup(ctx context.Context) (*Result, error) {
 		failed := spread(status)
 		validation := branding.NewObject()
 		validation.Set("valid", false)
+		var incomplete *backup.IncompleteError
+		if errors.As(err, &incomplete) {
+			missing := make([]any, len(incomplete.Missing))
+			for i, m := range incomplete.Missing {
+				item := branding.NewObject()
+				item.Set("name", m.Name())
+				item.Set("reason", m.Reason)
+				missing[i] = item
+			}
+			validation.Set("missing", missing)
+		}
 		failed.Set("last_validation", validation)
 		failed.Set("last_error", err.Error())
-		if saveErr := s.saveStatus(ctx, failed); saveErr != nil {
-			return nil, saveErr
-		}
+		s.endRun(ctx, failed)
 		return nil, err
 	}
 	return res, nil
@@ -536,11 +583,12 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 		return nil, backup.NodeFSError(err, "mkdir", destination)
 	}
 	archive, filename, err := s.o.Backups.CreateFullBackup(ctx)
-	if err != nil {
+	var incomplete *backup.IncompleteError
+	if err != nil && !errors.As(err, &incomplete) {
 		return nil, err
 	}
 	first := s.check(archive)
-	if !first.Valid {
+	if len(first.Errors) > 0 {
 		return nil, fmt.Errorf("Generated backup failed validation: %s", strings.Join(first.Errors, "; "))
 	}
 	finalPath := filepath.Join(destination, filename)
@@ -555,13 +603,19 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 		removeFile(tempPath)
 		return nil, backup.NodeFSError(err, "rename", tempPath)
 	}
+	kept := false
+	defer func() {
+		if !kept {
+			removeFile(finalPath)
+			removeFile(finalPath + ".sha256")
+		}
+	}()
 	persisted, err := os.ReadFile(finalPath)
 	if err != nil {
 		return nil, backup.NodeFSError(err, "open", finalPath)
 	}
 	second := s.check(persisted)
-	if !second.Valid {
-		_ = os.Remove(finalPath)
+	if len(second.Errors) > 0 {
 		return nil, fmt.Errorf("Stored backup failed validation: %s", strings.Join(second.Errors, "; "))
 	}
 	sum := sha256.Sum256(persisted)
@@ -569,8 +623,12 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	if err := os.WriteFile(finalPath+".sha256", []byte(digest+"  "+filename+"\n"), 0o600); err != nil {
 		return nil, backup.NodeFSError(err, "open", finalPath+".sha256")
 	}
+	kept = true
 	removeStaleTemporaryFiles(destination, s.o.Now().Add(-staleTemporary))
-	deleted := prune(destination, int(schedule.RetentionCount))
+	deleted := s.prune(ctx, destination, int(schedule.RetentionCount))
+	if len(second.Missing) > 0 {
+		return nil, &backup.IncompleteError{Missing: second.Missing, File: finalPath}
+	}
 
 	var components any = []any{}
 	if c := prop(second.Manifest, "components"); branding.Truthy(c) {
@@ -587,9 +645,7 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 	done.Set("last_validation", validation)
 	done.Set("last_pruned", float64(len(deleted)))
 	done.Set("last_error", nil)
-	if err := s.saveStatus(ctx, done); err != nil {
-		return nil, err
-	}
+	s.endRun(ctx, done)
 	return &Result{Filename: finalPath, SHA256: digest, Validation: validation, Deleted: deleted}, nil
 }
 
@@ -597,7 +653,7 @@ func (s *Service) write(ctx context.Context, status *branding.Object) (*Result, 
 // manifest names and a dump with tables in it.
 func (s *Service) check(archive []byte) backup.Validation {
 	v := s.o.Backups.ValidateFullBackup(archive)
-	if !v.Valid {
+	if len(v.Errors) > 0 {
 		return v
 	}
 	parts, _ := prop(v.Manifest, "components").([]any)
@@ -606,52 +662,32 @@ func (s *Service) check(archive []byte) backup.Validation {
 			v.Errors = append(v.Errors, "Archive is missing "+name)
 		}
 	}
-	dump, _ := v.Files.Get("console/data.json")
-	if tables, err := backup.DumpTables(dump); err != nil || len(tables) == 0 {
+	if len(v.Tables) == 0 {
 		v.Errors = append(v.Errors, "Archive holds no tables of the database (console/data.json)")
 	}
-	v.Valid = len(v.Errors) == 0
 	return v
 }
 
-var archiveName = regexp.MustCompile(`^neodesk-backup-[^\n\r\x{2028}\x{2029}]*\.tar\.gz$`)
-
-// prune removes the archives beyond keep, newest first by modification
-// time, each with its .sha256. A file that cannot be removed stays and is
-// not counted; when the folder cannot be listed nothing is removed.
-func prune(dir string, keep int) []string {
-	deleted := []string{}
-	entries, err := os.ReadDir(dir)
+// prune is backup.Prune with what earlier runs read. The new archive is
+// there, so an error of it is logged and doesn't fail the run.
+func (s *Service) prune(ctx context.Context, dir string, keep int) []string {
+	known := map[string]backup.Checked{}
+	stored, err := s.getSetting(ctx, checkedKey)
+	if err == nil && stored.Valid {
+		_ = json.Unmarshal([]byte(stored.String), &known)
+	}
+	deleted, err := backup.Prune(ctx, s.o.Store, dir, keep, known)
 	if err != nil {
-		return deleted
+		logging.Logf("backup", "No old backup deleted: %s", err.Error())
 	}
-	type archive struct {
-		name string
-		path string
-		mod  time.Time
-		dir  bool
-	}
-	var list []archive
-	for _, e := range entries {
-		if !archiveName.MatchString(e.Name()) {
-			continue
+	text, _ := json.Marshal(known)
+	if string(text) != cmp.Or(stored.String, "{}") {
+		if err := s.setSetting(ctx, checkedKey, string(text)); err != nil {
+			logging.Logf("backup", "Checked backups not noted: %s", err.Error())
 		}
-		full := filepath.Join(dir, e.Name())
-		info, err := os.Stat(full)
-		if err != nil {
-			return deleted
-		}
-		list = append(list, archive{e.Name(), full, info.ModTime(), info.IsDir()})
 	}
-	sort.SliceStable(list, func(i, j int) bool { return list[i].mod.After(list[j].mod) })
-	if keep >= len(list) {
-		return deleted
-	}
-	for _, a := range list[keep:] {
-		if a.dir || !removeFile(a.path) || !removeFile(a.path+".sha256") {
-			continue
-		}
-		deleted = append(deleted, a.name)
+	if deleted == nil {
+		return []string{}
 	}
 	return deleted
 }
@@ -828,8 +864,15 @@ func (s *Service) Run(ctx context.Context) {
 				continue
 			}
 			skip, result, err := s.RunIfDue(ctx)
-			if result != nil && s.o.Audit != nil {
-				if auditErr := s.o.Audit.Write(ctx, 0, "backup_created", "Scheduled full backup created ("+filepath.Base(result.Filename)+")", ""); auditErr != nil {
+			entry := ""
+			var incomplete *backup.IncompleteError
+			if result != nil {
+				entry = "Scheduled full backup created (" + filepath.Base(result.Filename) + ")"
+			} else if errors.As(err, &incomplete) {
+				entry = "Scheduled full backup: " + incomplete.Error()
+			}
+			if entry != "" && s.o.Audit != nil {
+				if auditErr := s.o.Audit.Write(ctx, 0, "backup_created", entry, ""); auditErr != nil {
 					logging.Logf("backup", "Scheduled backup audit: %s", auditErr.Error())
 				}
 			}

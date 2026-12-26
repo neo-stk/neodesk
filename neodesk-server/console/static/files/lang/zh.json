@@ -1984,7 +1984,10 @@
     "updates_consequence": "新数量在下一次更新后生效。",
     "updates_title": "更新前",
     "where": "保存位置",
-    "where_help": "NeoDesk 数据文件夹，或您自己的文件夹。网络共享必须先由操作系统挂载。"
+    "where_help": "NeoDesk 数据文件夹，或您自己的文件夹。网络共享必须先由操作系统挂载。",
+    "incomplete_kept": "备份不完整。无法读取：{missing}。其余内容已保存在 {file}。",
+    "incomplete_download": "未下载：备份会不完整。无法读取：{missing}。“{button}”会将其余内容保存在服务器上。",
+    "incomplete_update": "未更新任何内容：更新前的备份会不完整。无法读取：{missing}。要在没有备份的情况下更新，请关闭“{option}”，或在服务器上运行 {command}。"
   },
   "branding": {
     "app_name": "应用名称",

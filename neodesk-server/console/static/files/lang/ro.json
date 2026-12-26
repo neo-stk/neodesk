@@ -2001,7 +2001,10 @@
     "updates_consequence": "Un număr nou se aplică după următoarea actualizare.",
     "updates_title": "Înainte de actualizări",
     "where": "Unde se salvează",
-    "where_help": "Dosarul de date NeoDesk sau un dosar propriu. O partajare de rețea trebuie montată mai întâi de sistemul de operare."
+    "where_help": "Dosarul de date NeoDesk sau un dosar propriu. O partajare de rețea trebuie montată mai întâi de sistemul de operare.",
+    "incomplete_kept": "Copia de rezervă este incompletă. Nu s-a putut citi: {missing}. Restul este salvat în {file}.",
+    "incomplete_download": "Nicio descărcare: copia de rezervă ar fi incompletă. Nu s-a putut citi: {missing}. „{button}” salvează restul pe server.",
+    "incomplete_update": "Nu s-a actualizat nimic: copia de rezervă dinaintea actualizării ar fi incompletă. Nu s-a putut citi: {missing}. Pentru a actualiza fără copie, dezactivați „{option}” sau rulați {command} pe server."
   },
   "branding": {
     "app_name": "Numele aplicației",

@@ -1990,7 +1990,10 @@
     "updates_consequence": "Yeni sayı bir sonraki güncellemeden sonra geçerli olur.",
     "updates_title": "Güncellemelerden önce",
     "where": "Nereye kaydedilsin",
-    "where_help": "NeoDesk veri klasörü veya kendi klasörünüz. Ağ paylaşımı önce işletim sistemi tarafından bağlanmalıdır."
+    "where_help": "NeoDesk veri klasörü veya kendi klasörünüz. Ağ paylaşımı önce işletim sistemi tarafından bağlanmalıdır.",
+    "incomplete_kept": "Yedek eksik. Şunlar okunamadı: {missing}. Geri kalanı {file} içine kaydedildi.",
+    "incomplete_download": "İndirme yok: yedek eksik olurdu. Şunlar okunamadı: {missing}. \"{button}\" geri kalanını sunucuya kaydeder.",
+    "incomplete_update": "Hiçbir şey güncellenmedi: güncellemeden önceki yedek eksik olurdu. Şunlar okunamadı: {missing}. Yedeksiz güncellemek için \"{option}\" seçeneğini kapatın veya sunucuda {command} komutunu çalıştırın."
   },
   "branding": {
     "app_name": "Uygulama Adı",

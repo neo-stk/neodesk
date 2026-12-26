@@ -1984,7 +1984,10 @@
     "updates_consequence": "Un número nuevo se aplica tras la próxima actualización.",
     "updates_title": "Antes de las actualizaciones",
     "where": "Dónde guardar",
-    "where_help": "La carpeta de datos de NeoDesk, o una carpeta propia. Un recurso compartido de red debe montarlo antes el sistema operativo."
+    "where_help": "La carpeta de datos de NeoDesk, o una carpeta propia. Un recurso compartido de red debe montarlo antes el sistema operativo.",
+    "incomplete_kept": "La copia de seguridad está incompleta. No se pudo leer: {missing}. El resto está guardado en {file}.",
+    "incomplete_download": "Sin descarga: la copia de seguridad estaría incompleta. No se pudo leer: {missing}. \"{button}\" guarda el resto en el servidor.",
+    "incomplete_update": "No se actualizó nada: la copia de seguridad previa a la actualización estaría incompleta. No se pudo leer: {missing}. Para actualizar sin copia, desactive \"{option}\" o ejecute {command} en el servidor."
   },
   "branding": {
     "app_name": "Nombre de la aplicación",

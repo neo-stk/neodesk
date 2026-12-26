@@ -1984,7 +1984,10 @@
     "updates_consequence": "Eine neue Anzahl gilt ab dem nächsten Update.",
     "updates_title": "Vor Updates",
     "where": "Wo speichern",
-    "where_help": "Der NeoDesk-Datenordner oder ein eigener Ordner. Eine Netzwerkfreigabe muss das Betriebssystem vorher einbinden."
+    "where_help": "Der NeoDesk-Datenordner oder ein eigener Ordner. Eine Netzwerkfreigabe muss das Betriebssystem vorher einbinden.",
+    "incomplete_kept": "Die Sicherung ist unvollständig. Das war nicht lesbar: {missing}. Der Rest ist in {file} gespeichert.",
+    "incomplete_download": "Kein Download: Die Sicherung wäre unvollständig. Das war nicht lesbar: {missing}. „{button}“ speichert den Rest auf dem Server.",
+    "incomplete_update": "Nichts wurde aktualisiert: Die Sicherung vor dem Update wäre unvollständig. Das war nicht lesbar: {missing}. Um ohne Sicherung zu aktualisieren, schalte „{option}“ aus oder führe {command} auf dem Server aus."
   },
   "branding": {
     "app_name": "Anwendungsname",

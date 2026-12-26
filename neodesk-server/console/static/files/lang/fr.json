@@ -1984,7 +1984,10 @@
     "updates_consequence": "Un nouveau nombre s'applique après la prochaine mise à jour.",
     "updates_title": "Avant les mises à jour",
     "where": "Où enregistrer",
-    "where_help": "Le dossier de données NeoDesk, ou un dossier à vous. Un partage réseau doit d'abord être monté par le système d'exploitation."
+    "where_help": "Le dossier de données NeoDesk, ou un dossier à vous. Un partage réseau doit d'abord être monté par le système d'exploitation.",
+    "incomplete_kept": "La sauvegarde est incomplète. Impossible de lire : {missing}. Le reste est enregistré dans {file}.",
+    "incomplete_download": "Pas de téléchargement : la sauvegarde serait incomplète. Impossible de lire : {missing}. « {button} » enregistre le reste sur le serveur.",
+    "incomplete_update": "Rien n'a été mis à jour : la sauvegarde avant la mise à jour serait incomplète. Impossible de lire : {missing}. Pour mettre à jour sans sauvegarde, désactivez « {option} » ou exécutez {command} sur le serveur."
   },
   "branding": {
     "app_name": "Nom de l'application",

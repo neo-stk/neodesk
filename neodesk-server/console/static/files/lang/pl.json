@@ -2006,7 +2006,10 @@
     "updates_consequence": "Nowa liczba działa od następnej aktualizacji.",
     "updates_title": "Przed aktualizacjami",
     "where": "Gdzie zapisywać",
-    "where_help": "Folder danych NeoDesk lub własny folder. Udział sieciowy musi najpierw zamontować system operacyjny."
+    "where_help": "Folder danych NeoDesk lub własny folder. Udział sieciowy musi najpierw zamontować system operacyjny.",
+    "incomplete_kept": "Kopia zapasowa jest niepełna. Nie udało się odczytać: {missing}. Reszta jest zapisana w {file}.",
+    "incomplete_download": "Brak pobierania: kopia zapasowa byłaby niepełna. Nie udało się odczytać: {missing}. „{button}” zapisuje resztę na serwerze.",
+    "incomplete_update": "Nic nie zaktualizowano: kopia zapasowa przed aktualizacją byłaby niepełna. Nie udało się odczytać: {missing}. Aby zaktualizować bez kopii, wyłącz „{option}” lub uruchom na serwerze {command}."
   },
   "branding": {
     "app_name": "Nazwa aplikacji",

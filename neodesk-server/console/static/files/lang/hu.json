@@ -1990,7 +1990,10 @@
     "updates_consequence": "Az új szám a következő frissítés után érvényes.",
     "updates_title": "Frissítések előtt",
     "where": "Hová mentsen",
-    "where_help": "A NeoDesk adatmappája vagy egy saját mappa. A hálózati megosztást előbb az operációs rendszernek csatolnia kell."
+    "where_help": "A NeoDesk adatmappája vagy egy saját mappa. A hálózati megosztást előbb az operációs rendszernek csatolnia kell.",
+    "incomplete_kept": "A biztonsági mentés hiányos. Ezt nem lehetett beolvasni: {missing}. A többi itt van mentve: {file}.",
+    "incomplete_download": "Nincs letöltés: a biztonsági mentés hiányos lenne. Ezt nem lehetett beolvasni: {missing}. A(z) „{button}” a többit a szerverre menti.",
+    "incomplete_update": "Semmi sem frissült: a frissítés előtti biztonsági mentés hiányos lenne. Ezt nem lehetett beolvasni: {missing}. Mentés nélküli frissítéshez kapcsolja ki ezt: „{option}”, vagy futtassa a szerveren: {command}."
   },
   "branding": {
     "app_name": "Alkalmazás neve",

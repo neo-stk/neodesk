@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/backup"
 	consoleconfig "github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/updater"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
@@ -117,10 +118,14 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 			if err := os.MkdirAll(applianceBackupDir, 0o700); err != nil {
 				return err
 			}
-			if _, err := writeBackup(ctx, os.Getenv, "", applianceBackupDir); err != nil {
+			_, err := writeBackup(ctx, os.Getenv, "", applianceBackupDir, applianceKeepBackups)
+			var incomplete *backup.IncompleteError
+			if errors.As(err, &incomplete) {
+				return fmt.Errorf("%w. Repair what it lacks, or restore a complete backup, before you update", err)
+			}
+			if err != nil {
 				return err
 			}
-			pruneApplianceBackups(applianceBackupDir, applianceKeepBackups)
 			return saveApplianceRollbackSnapshot(ctx, fromVersion, applianceBinary, dbPath)
 		},
 		Install: func(ctx context.Context, dir string) error {
@@ -417,39 +422,6 @@ func applianceSQLiteBytes(path string) int64 {
 		}
 	}
 	return n
-}
-
-func pruneApplianceBackups(dir string, keep int) {
-	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) <= keep {
-		return
-	}
-	type item struct {
-		name string
-		mod  time.Time
-	}
-	var list []item
-	for _, e := range entries {
-		if !e.Type().IsRegular() || !strings.HasSuffix(e.Name(), ".tar.gz") {
-			continue
-		}
-		if info, err := e.Info(); err == nil {
-			list = append(list, item{name: e.Name(), mod: info.ModTime()})
-		}
-	}
-	if len(list) <= keep {
-		return
-	}
-	for i := 0; i < len(list); i++ {
-		for j := i + 1; j < len(list); j++ {
-			if list[j].mod.After(list[i].mod) {
-				list[i], list[j] = list[j], list[i]
-			}
-		}
-	}
-	for _, old := range list[keep:] {
-		_ = os.Remove(filepath.Join(dir, old.name))
-	}
 }
 
 func binaryVersion(ctx context.Context, bin string) string {

@@ -1990,7 +1990,10 @@
     "updates_consequence": "Ett nytt antal gäller efter nästa uppdatering.",
     "updates_title": "Före uppdateringar",
     "where": "Var den ska sparas",
-    "where_help": "NeoDesks datamapp, eller en egen mapp. En nätverksresurs måste först monteras av operativsystemet."
+    "where_help": "NeoDesks datamapp, eller en egen mapp. En nätverksresurs måste först monteras av operativsystemet.",
+    "incomplete_kept": "Säkerhetskopian är ofullständig. Detta gick inte att läsa: {missing}. Resten är sparat i {file}.",
+    "incomplete_download": "Ingen nedladdning: säkerhetskopian skulle bli ofullständig. Detta gick inte att läsa: {missing}. ”{button}” sparar resten på servern.",
+    "incomplete_update": "Inget uppdaterades: säkerhetskopian före uppdateringen skulle bli ofullständig. Detta gick inte att läsa: {missing}. Stäng av ”{option}” eller kör {command} på servern för att uppdatera utan säkerhetskopia."
   },
   "branding": {
     "app_name": "Applikationsnamn",

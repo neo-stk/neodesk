@@ -1990,7 +1990,10 @@
     "updates_consequence": "Số mới áp dụng sau lần cập nhật tiếp theo.",
     "updates_title": "Trước khi cập nhật",
     "where": "Lưu ở đâu",
-    "where_help": "Thư mục dữ liệu NeoDesk, hoặc thư mục riêng của bạn. Thư mục chia sẻ mạng phải được hệ điều hành gắn trước."
+    "where_help": "Thư mục dữ liệu NeoDesk, hoặc thư mục riêng của bạn. Thư mục chia sẻ mạng phải được hệ điều hành gắn trước.",
+    "incomplete_kept": "Bản sao lưu không đầy đủ. Không đọc được: {missing}. Phần còn lại được lưu trong {file}.",
+    "incomplete_download": "Không tải xuống: bản sao lưu sẽ không đầy đủ. Không đọc được: {missing}. \"{button}\" lưu phần còn lại trên máy chủ.",
+    "incomplete_update": "Chưa cập nhật gì: bản sao lưu trước khi cập nhật sẽ không đầy đủ. Không đọc được: {missing}. Để cập nhật mà không sao lưu, hãy tắt \"{option}\" hoặc chạy {command} trên máy chủ."
   },
   "branding": {
     "app_name": "Tên ứng dụng",

@@ -1990,7 +1990,10 @@
     "updates_consequence": "Et nyt antal gælder efter næste opdatering.",
     "updates_title": "Før opdateringer",
     "where": "Hvor der skal gemmes",
-    "where_help": "NeoDesk-datamappen eller en mappe efter eget valg. Et netværksdrev skal først monteres af operativsystemet."
+    "where_help": "NeoDesk-datamappen eller en mappe efter eget valg. Et netværksdrev skal først monteres af operativsystemet.",
+    "incomplete_kept": "Sikkerhedskopien er ufuldstændig. Dette kunne ikke læses: {missing}. Resten er gemt i {file}.",
+    "incomplete_download": "Ingen download: sikkerhedskopien ville være ufuldstændig. Dette kunne ikke læses: {missing}. \"{button}\" gemmer resten på serveren.",
+    "incomplete_update": "Intet blev opdateret: sikkerhedskopien før opdateringen ville være ufuldstændig. Dette kunne ikke læses: {missing}. For at opdatere uden sikkerhedskopi skal du slå \"{option}\" fra eller køre {command} på serveren."
   },
   "branding": {
     "app_name": "Ansøgningsnavn",
