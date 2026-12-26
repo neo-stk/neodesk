@@ -43,6 +43,7 @@ func consoleAllowFrom(args []string, env Env, opts resetOptions) int {
 	getenv := consoleEnv(env.Getenv)
 	envList := strings.TrimSpace(getenv(allowfrom.EnvVar))
 	ctx := context.Background()
+	opts.stderr = env.Stderr
 	db, dialect, err := openServerDatabase(ctx, getenv, opts)
 	if err != nil {
 		fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))

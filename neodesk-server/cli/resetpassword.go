@@ -46,6 +46,9 @@ type resetOptions struct {
 	// files are the credentials files of the first password and
 	// /.dockerenv; nil means the real files.
 	files authn.FS
+	// stderr takes the warnings about the database settings; nil means
+	// standard error.
+	stderr io.Writer
 }
 
 // ResetPassword is "reset-password [username]", what reset-password.js
@@ -169,6 +172,7 @@ func resetPassword(args []string, env Env, opts resetOptions) (status int) {
 	// The database is the one the server opens, then the console's keys
 	dialect, dsn := "sqlite", ""
 	database := envvar.DatabaseFrom(getenv)
+	database.Warn(e)
 	dbType := strings.ToLower(orElse(getenv("DB_TYPE"), "sqlite"))
 	switch {
 	case database.Postgres:

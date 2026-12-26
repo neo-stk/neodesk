@@ -49,6 +49,9 @@ func runBackup(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 	if *offsite != "" {
 		return runOffsiteBackup(*offsite, *dsn, stdout, stderr)
 	}
+	if *dsn == "" {
+		envvar.DatabaseFrom(os.Getenv).Warn(stderr)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), backupTimeout)
 	defer cancel()
 	path, err := writeBackup(ctx, os.Getenv, *dsn, *out)

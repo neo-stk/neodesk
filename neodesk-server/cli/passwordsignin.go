@@ -53,6 +53,7 @@ func passwordSignIn(args []string, env Env, opts resetOptions) int {
 		return 1
 	}
 	ctx := context.Background()
+	opts.stderr = env.Stderr
 	db, dialect, err := openServerDatabase(ctx, consoleEnv(env.Getenv), opts)
 	if err != nil {
 		fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))
@@ -114,6 +115,10 @@ func passwordSignIn(args []string, env Env, opts resetOptions) int {
 // is an error that says where it looked.
 func openServerDatabase(ctx context.Context, getenv func(string) string, opts resetOptions) (*sql.DB, string, error) {
 	database := envvar.DatabaseFrom(getenv)
+	if opts.stderr == nil {
+		opts.stderr = os.Stderr
+	}
+	database.Warn(opts.stderr)
 	if database.Postgres {
 		u, err := url.Parse(database.DSN)
 		if err != nil || u.Scheme == "" {
