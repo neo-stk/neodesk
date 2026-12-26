@@ -9,11 +9,10 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/contract"
 )
 
-// The fleet routes pass every call on to the API server, which has no
-// fleet functions: a call that gets there comes back as 404 {"error":"not
-// found"}. The cases show who gets that far, what is refused before the
-// call (a parameter that cannot go into a path), and how the query of the
-// two list routes is read. The same routes answer under /api/nd.
+// The fleet routes pass every call on to the API server. The cases show
+// who gets that far, what is refused before the call (a parameter that
+// cannot go into a path), and how the query of the two list routes is
+// read. The same routes answer under /api/nd.
 func init() {
 	body := map[string]any{"name": "contract", "device_id": "900100001", "command": "echo"}
 	contract.Group("fleet", append([]contract.Case{

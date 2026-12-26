@@ -130,12 +130,6 @@ func init() {
 // The gateway switch with a value: it saves the setting and opens a
 // restart transaction. Each turn cancels the transaction it opened, which
 // also puts the setting back. Nothing is restarted.
-//
-// Reading and cancelling a transaction are routes of the settings group:
-// with CONTRACT_REQUIRE_GO these steps fail for as long as Node answers
-// them, which is why the cases are a group of their own. Their goldens
-// also show that the old console reads and undoes a transaction the Go
-// console wrote.
 func init() {
 	contract.Group("cdap-toggle",
 		contract.Case{

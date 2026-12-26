@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"encoding/hex"
 	"net/http"
 	"reflect"
 	"testing"
@@ -52,7 +53,7 @@ func TestDecodeFrames(t *testing.T) {
 	if !ok {
 		t.Fatal("frames not read")
 	}
-	want := `[{"11":{"3":2,"4":"203.0.113.7:21117"}},{"13":{"1":"hex:` + hexOf(key) + `"}},{"1":[7,8]}]`
+	want := `[{"11":{"3":2,"4":"203.0.113.7:21117"}},{"13":{"1":"hex:` + hex.EncodeToString(key) + `"}},{"1":[7,8]}]`
 	if text := string(encodeJSON(got)); text != want {
 		t.Errorf("frames\n got %s\nwant %s", text, want)
 	}
@@ -69,15 +70,6 @@ func TestDecodeFrames(t *testing.T) {
 			t.Errorf("%s: read as %s", name, encodeJSON(got))
 		}
 	}
-}
-
-func hexOf(b []byte) string {
-	const digits = "0123456789abcdef"
-	out := make([]byte, 0, 2*len(b))
-	for _, c := range b {
-		out = append(out, digits[c>>4], digits[c&15])
-	}
-	return string(out)
 }
 
 // The signal server's answer to a punch hole for an unknown device holds

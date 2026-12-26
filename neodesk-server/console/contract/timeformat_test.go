@@ -132,7 +132,7 @@ func timeProblem(field string, value any) string {
 		switch {
 		case isoMillis.MatchString(v):
 			return ""
-		case v == volatileText:
+		case v == volatilePlaceholder:
 			return ""
 		case named && strings.HasSuffix(lower, "_date") && dateOnly.MatchString(v):
 			return ""
@@ -152,9 +152,6 @@ func timeProblem(field string, value any) string {
 	}
 	return ""
 }
-
-// volatileText is what a golden holds where a value is volatile.
-const volatileText = "<volatile>"
 
 // markProblem says what is wrong with a volatile mark at a field: the
 // class its strings had in the recordings, or that they were numbers.

@@ -38,10 +38,7 @@ func init() {
 		{Name: "stats-head", Method: "HEAD", Path: "/api/stats", Roles: some},
 		{Name: "stats-other-spelling", Path: "/API/Stats/", Volatile: []string{"~data.hbbs.uptime_seconds"}, Roles: some},
 
-		// console_port is the port of the process that answers: the Node
-		// console listens on its own port behind the Go console in a test
-		// instance (DECISIONS A18). The matrix golden, recorded from the
-		// Node console alone, holds the value.
+		// The matrix golden holds the value of console_port
 		{Name: "server-status", Path: "/api/server/status", Volatile: []string{"~data.uptime_seconds", "~data.console_port"}},
 		{
 			Name: "server-status-not-modified", Path: "/api/server/status",

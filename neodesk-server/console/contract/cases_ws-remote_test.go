@@ -19,10 +19,6 @@ import (
 // device with viewers up to the limit. Every socket a step opens is closed
 // before the turn ends, so the next turn starts with an agent and no
 // viewer.
-//
-// A device id whose escapes are not UTF-8 (/ws/remote-agent/ab%E0%A4cd)
-// is left out: decodeURIComponent throws in the upgrade handler and the
-// Node process ends.
 func init() {
 	signedOut := contract.Roles("signed-out")
 	admin := contract.Roles("admin")

@@ -10,14 +10,11 @@ import (
 // saved reports. The seed saves four reports (devices, tickets,
 // inventory, activity) with the ids 1 to 4.
 //
-// The device and security reports read the console's peer table, which
-// only the Node console fills from the signal server's devices, inside
-// its own reads of the device list (BUGS.md RP9). What they find there
-// depends on which console answered last, so their device numbers, the
-// banned devices and the CSV made of them are marked by hand; the tests
-// of console/reports and console/routes/reports pin them to Node's. The
-// CSV of the banned devices alone is no case: it is empty when the table
-// is, and an empty answer is another kind of body.
+// The device numbers of the device and security reports, the banned
+// devices and the CSV made of them are marked by hand; the tests of
+// console/reports and console/routes/reports pin them. The CSV of the
+// banned devices alone is no case: it is empty when nothing is banned, and
+// an empty answer is another kind of body.
 //
 // The seed spreads activity over working hours and the audit log grows
 // with every sign-in, so the activity numbers, the audit entries and the

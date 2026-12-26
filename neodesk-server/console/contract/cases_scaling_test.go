@@ -23,26 +23,10 @@ func init() {
 	}
 	few := contract.Roles("signed-out", "viewer", "global_admin", "admin")
 	relay := func(changes map[string]any) map[string]any {
-		body := map[string]any{"name": "Contract relay", "address": "relay.contract.example:21117", "location": "Lab 2", "max_sessions": 10, "max_bandwidth_bps": 20000000}
-		for key, value := range changes {
-			if value == nil {
-				delete(body, key)
-			} else {
-				body[key] = value
-			}
-		}
-		return body
+		return changed(map[string]any{"name": "Contract relay", "address": "relay.contract.example:21117", "location": "Lab 2", "max_sessions": 10, "max_bandwidth_bps": 20000000}, changes)
 	}
 	rule := func(changes map[string]any) map[string]any {
-		body := map[string]any{"name": "Office", "match_type": "subnet", "match_value": "10.0.0.0/8", "target_relay": "r-1", "priority": 5}
-		for key, value := range changes {
-			if value == nil {
-				delete(body, key)
-			} else {
-				body[key] = value
-			}
-		}
-		return body
+		return changed(map[string]any{"name": "Office", "match_type": "subnet", "match_value": "10.0.0.0/8", "target_relay": "r-1", "priority": 5}, changes)
 	}
 
 	contract.Group("scaling",

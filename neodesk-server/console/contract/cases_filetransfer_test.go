@@ -181,9 +181,6 @@ func fileTransferDeviceCases() []contract.Case {
 		}
 		return c
 	}
-	chunk := func(index int, text string) map[string]any {
-		return map[string]any{"action": "chunk", "transfer_id": "{announced}", "chunk_index": index, "data": base64.StdEncoding.EncodeToString([]byte(text))}
-	}
 	browse := map[string]any{"action": "browse", "path": "C:\\Users"}
 	return []contract.Case{
 		asDevice(contract.Case{
@@ -196,13 +193,13 @@ func fileTransferDeviceCases() []contract.Case {
 		asDevice(contract.Case{Name: "device-read-unknown-transfer", Path: nd + "/file-transfer/no-such-transfer"}),
 		asDevice(contract.Case{Name: "device-read-without-token", Path: nd + "/file-transfer/{announced}", Headers: none}),
 		asDevice(contract.Case{Name: "device-read-unknown-token", Path: nd + "/file-transfer/{announced}", Headers: unknown}),
-		asDevice(contract.Case{Name: "device-chunk", Body: chunk(0, "hello ")}),
-		asDevice(contract.Case{Name: "device-chunk-rest", Body: chunk(1, "world")}),
+		asDevice(contract.Case{Name: "device-chunk", Body: chunk("announced", 0, "hello ")}),
+		asDevice(contract.Case{Name: "device-chunk-rest", Body: chunk("announced", 1, "world")}),
 		asDevice(contract.Case{Name: "device-read-completed", Path: nd + "/file-transfer/{announced}"}),
-		asDevice(contract.Case{Name: "other-device-writes", Body: chunk(2, "!"), Headers: other}),
+		asDevice(contract.Case{Name: "other-device-writes", Body: chunk("announced", 2, "!"), Headers: other}),
 		asDevice(contract.Case{Name: "other-device-cancels", Body: map[string]any{"action": "cancel", "transfer_id": "{announced}"}, Headers: other}),
 		asDevice(contract.Case{Name: "device-read-cancelled", Path: nd + "/file-transfer/{announced}"}),
-		asDevice(contract.Case{Name: "device-chunk-after-cancel", Body: chunk(3, "late")}),
+		asDevice(contract.Case{Name: "device-chunk-after-cancel", Body: chunk("announced", 3, "late")}),
 		asDevice(contract.Case{Name: "device-browse", Body: browse}),
 		asDevice(contract.Case{Name: "device-unknown-action", Body: map[string]any{"action": "nope"}}),
 		asDevice(contract.Case{Name: "device-names-other-device", Body: map[string]any{"action": "browse", "device_id": "900100002"}}),
@@ -227,17 +224,6 @@ func fileTransferDeviceCases() []contract.Case {
 // side: admin starts a transfer that the device reads, sends in two chunks
 // and admin downloads; the device announces a transfer that admin sees.
 // Both sides work on the one registry of the console (BUGS FT1).
-//
-// These cases need both sides in one console, which the Node console
-// behind the Go console never was: its device routes had their own
-// registry. They were recorded from Go with CONTRACT_RECORD_NEW=1, after
-// their answers had been checked against the Node console with both sides
-// in one process (routes/filetransfer/testdata/device_vectors.json, the
-// transfer for log.txt and the announced q3 report, with the same file
-// names, sizes and chunks): the same status, keys in the same order,
-// values of the same types, the same values apart from ids, times, the
-// device id, the folder of the file and the account, and the same
-// downloaded bytes.
 func fileTransferChainCases() []contract.Case {
 	const files = "/api/files"
 	const nd = "/api/nd"
@@ -251,9 +237,6 @@ func fileTransferChainCases() []contract.Case {
 			c.Method, c.Path = "POST", nd+"/file-transfer"
 		}
 		return c
-	}
-	chunk := func(transfer string, index int, text string) map[string]any {
-		return map[string]any{"action": "chunk", "transfer_id": "{" + transfer + "}", "chunk_index": index, "data": base64.StdEncoding.EncodeToString([]byte(text))}
 	}
 	return []contract.Case{
 		{
@@ -286,4 +269,10 @@ func fileTransferChainCases() []contract.Case {
 		},
 		{Name: "chain-announced-cancel", Method: "POST", Path: files + "/transfers/{announcedByDevice}/cancel", Body: map[string]any{}, As: "admin", Roles: once},
 	}
+}
+
+// chunk is the message a device sends a part of a file with; transfer names
+// the variable that holds the transfer's id.
+func chunk(transfer string, index int, text string) map[string]any {
+	return map[string]any{"action": "chunk", "transfer_id": "{" + transfer + "}", "chunk_index": index, "data": base64.StdEncoding.EncodeToString([]byte(text))}
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -57,16 +56,8 @@ func newMovedSuite(t *testing.T, mode RecordMode, goldenDir string, handler func
 	}))
 	t.Cleanup(srv.Close)
 
-	passwordFile := filepath.Join(t.TempDir(), "e2e_password")
-	if err := os.WriteFile(passwordFile, []byte("the-password\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	base, _ := url.Parse(srv.URL)
-	settings := &Settings{BaseURL: base, PasswordFile: passwordFile, Timeout: 2 * time.Second, Record: mode, GoldenDir: goldenDir}
-	client, err := NewClient(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
+	settings := &Settings{Timeout: 2 * time.Second, Record: mode, GoldenDir: goldenDir}
+	client := clientOf(t, srv, settings)
 	return &Suite{
 		Settings: settings, Client: client, Report: newReport(settings), Now: time.Now(),
 		sessions: map[Role]*Session{}, goldens: map[string]*Golden{},

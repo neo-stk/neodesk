@@ -149,10 +149,5 @@ func policiesDeviceCases() []contract.Case {
 			},
 		)
 	}
-	// Spelled in capitals only at the second mount. At the first,
-	// GET /API/ND/DEVICE-POLICY/ is answered by the inventory group's
-	// GET /api/nd/:id, whose check for the device mount compares the
-	// spelling of the address (BUGS DV8); that answer comes from Go only
-	// once the inventory group has moved.
 	return append(cases, contract.Case{Name: "second-mount-device-policy-other-spelling", Path: "/API/ND/API/ND/DEVICE-POLICY/", Headers: unknown})
 }

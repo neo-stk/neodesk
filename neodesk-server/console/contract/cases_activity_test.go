@@ -124,15 +124,7 @@ func init() {
 		}
 	}
 	report := func(changes map[string]any) map[string]any {
-		body := map[string]any{"device_id": "900100001", "sessions": []any{session(1), session(2)}, "idle_seconds": 120, "timestamp": "2011-03-04T10:00:00.000Z"}
-		for key, value := range changes {
-			if value == nil {
-				delete(body, key)
-				continue
-			}
-			body[key] = value
-		}
-		return body
+		return changed(map[string]any{"device_id": "900100001", "sessions": []any{session(1), session(2)}, "idle_seconds": 120, "timestamp": "2011-03-04T10:00:00.000Z"}, changes)
 	}
 	// asDevice sends a case the way a device does: no session, no cookies,
 	// no CSRF token, the device's token unless the case names other headers

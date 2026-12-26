@@ -25,11 +25,6 @@ import (
 // The automatic import's state (GET and PUT
 // /api/companion-releases/auto-import) came after the Node console; its
 // cases are recorded from the Go console.
-//
-// A download address with a "." or ".." segment is left out: the Go
-// console's route table matches no such address, so the Node console
-// answers it while it runs behind Go (see the tests of
-// console/routes/phase45).
 func init() {
 	some := contract.Roles("signed-out", "viewer", "admin")
 	writers := contract.Roles("global_admin", "admin")

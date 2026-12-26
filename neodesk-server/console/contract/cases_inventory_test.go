@@ -100,18 +100,6 @@ func init() {
 		}
 	}
 	software := map[string]any{"apps": []any{map[string]any{"name": "Contract Editor", "version": "1.0", "publisher": "Contract"}}}
-	// changed is a body with some members changed; a member set to nil is
-	// left out
-	changed := func(body, changes map[string]any) map[string]any {
-		for key, value := range changes {
-			if value == nil {
-				delete(body, key)
-				continue
-			}
-			body[key] = value
-		}
-		return body
-	}
 	report := func(changes map[string]any) map[string]any {
 		return changed(map[string]any{
 			"device_id": "900100001", "hardware": hardware(disks), "software": software, "collected_at": "2011-03-04T10:00:00.000Z",
@@ -230,4 +218,17 @@ func init() {
 		contract.Case{Name: "read-with-session-without-token", Path: nd + "/inventory/900100001"},
 		contract.Case{Name: "upload-with-session-without-token", Method: "POST", Path: nd + "/inventory", Body: report(nil)},
 	)
+}
+
+// changed is a body with some members changed; a member set to nil is
+// left out
+func changed(body, changes map[string]any) map[string]any {
+	for key, value := range changes {
+		if value == nil {
+			delete(body, key)
+			continue
+		}
+		body[key] = value
+	}
+	return body
 }
