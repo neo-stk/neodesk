@@ -2294,7 +2294,7 @@ function Update-GoInstall {
     $serverExe = Get-ServerBinaryPath
     $before = if (Test-Path $serverExe) { (Get-FileHash $serverExe -Algorithm SHA256).Hash } else { "" }
     Print-Info "Creating backup before update..."
-    Do-BackupSilent
+    if ((Do-BackupSilent) -eq $false) { return $false }
 
     # An installed binary without verify-release is older than the release
     # key, and its updater would take a release without checking the
@@ -4077,7 +4077,7 @@ function Do-Install {
                 return
             }
         }
-        Do-BackupSilent
+        if ((Do-BackupSilent) -eq $false) { Press-Enter; return $false }
     }
 
     Write-Host ""
@@ -4475,23 +4475,39 @@ function Do-Backup {
     Write-Host "========== BACKUP ==========" -ForegroundColor White
     Write-Host ""
     
-    Do-BackupSilent
+    if ((Do-BackupSilent) -eq $false) { Press-Enter; return }
     
     Print-Success "Backup completed!"
     Press-Enter
 }
 
+# Makes a backup and returns $false when it is not whole, and then the caller
+# must not go on. What was copied stays, as the zip or as its folder.
 function Do-BackupSilent {
     $backupName = "neodesk_backup_$(Get-Date -Format 'yyyyMMdd_HHmmss')"
     $backupPath = Join-Path $script:BACKUP_DIR $backupName
-    
+    try {
+        $whole = [bool](New-Backup | Select-Object -Last 1)
+        if (-not $whole) { Print-Error "The backup is not complete, so nothing else was done" }
+        return $whole
+    } catch {
+        Print-Error "The backup failed, so nothing else was done: $($_.Exception.Message)"
+        Remove-Item -Path "$backupPath.zip" -Force -ErrorAction SilentlyContinue
+        if (Test-Path $backupPath) { Print-Info "What was copied is in $backupPath" }
+        return $false
+    }
+}
+
+# Do-BackupSilent's work: copies into $backupPath, then the zip. Returns
+# $false when the server's own backup failed and the zip has the bare file.
+function New-Backup {
     if (-not (Test-Path $script:BACKUP_DIR)) {
         New-Item -ItemType Directory -Path $script:BACKUP_DIR -Force | Out-Null
     }
     # The backups hold the database, the keys and .env
     Protect-Folder -Path $script:BACKUP_DIR | Out-Null
 
-    New-Item -ItemType Directory -Path $backupPath -Force | Out-Null
+    New-Item -ItemType Directory -Path $backupPath -Force -ErrorAction Stop | Out-Null
     
     Print-Step "Creating backup: $backupName"
 
@@ -4500,20 +4516,22 @@ function Do-BackupSilent {
     # also while the server runs. An older binary has none: the SQLite file
     # is copied as it is
     $serverBackup = $false
-    if (Test-BinaryBacksUp) {
+    $backsUp = Test-BinaryBacksUp
+    if ($backsUp) {
         $serverBackup = ((Invoke-ServerCommand -Arguments @("backup", "--out", $backupPath)) -eq 0)
         if ($serverBackup) { Print-Info "  - Database, settings and the console's data" }
-        else { Print-Warning "neodesk-server backup failed (output above); the backup holds a copy of the database file instead" }
+        elseif (Test-PostgresUrl (Get-InstallDatabase)) { throw "neodesk-server backup failed (output above)" }
+        else { Print-Warning "neodesk-server backup failed (output above); the backup holds a copy of the database file instead, which can miss the last changes" }
     }
     if (-not $serverBackup -and (Test-Path $script:DB_PATH)) {
-        Copy-Item -Path $script:DB_PATH -Destination $backupPath
+        Copy-Item -Path $script:DB_PATH -Destination $backupPath -ErrorAction Stop
         Print-Info "  - Database"
     }
     
     # Backup keys
     $keyPath = Join-Path $script:RUSTDESK_PATH "id_ed25519"
     if (Test-Path $keyPath) {
-        Copy-Item -Path $keyPath -Destination $backupPath
+        Copy-Item -Path $keyPath -Destination $backupPath -ErrorAction Stop
         Copy-Item -Path "$keyPath.pub" -Destination $backupPath -ErrorAction SilentlyContinue
         Print-Info "  - Keys"
     }
@@ -4521,7 +4539,7 @@ function Do-BackupSilent {
     # Backup API key
     $apiKeyPath = Join-Path $script:RUSTDESK_PATH ".api_key"
     if (Test-Path $apiKeyPath) {
-        Copy-Item -Path $apiKeyPath -Destination $backupPath
+        Copy-Item -Path $apiKeyPath -Destination $backupPath -ErrorAction Stop
         Print-Info "  - API key"
     }
     
@@ -4529,19 +4547,22 @@ function Do-BackupSilent {
     $consoleCredPath = Join-Path $script:CONSOLE_PATH "data\.admin_credentials"
     $rustdeskCredPath = Join-Path $script:RUSTDESK_PATH ".admin_credentials"
     if (Test-Path $consoleCredPath) {
-        Copy-Item -Path $consoleCredPath -Destination $backupPath
+        Copy-Item -Path $consoleCredPath -Destination $backupPath -ErrorAction Stop
         Print-Info "  - Login credentials"
     } elseif (Test-Path $rustdeskCredPath) {
-        Copy-Item -Path $rustdeskCredPath -Destination $backupPath
+        Copy-Item -Path $rustdeskCredPath -Destination $backupPath -ErrorAction Stop
         Print-Info "  - Login credentials"
     }
     
     # Create zip archive
     $zipPath = "$backupPath.zip"
-    Compress-Archive -Path $backupPath -DestinationPath $zipPath -Force
+    # Compress-Archive takes no file over 2 GB
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+    [System.IO.Compression.ZipFile]::CreateFromDirectory((Get-Item $backupPath).FullName, $zipPath, 'Optimal', $true)
     Remove-Item -Path $backupPath -Recurse -Force
     
     Print-Success "Backup saved: $zipPath"
+    return ($serverBackup -or -not $backsUp)
 }
 
 #===============================================================================
@@ -4983,7 +5004,11 @@ function Do-Uninstall {
     }
     
     if ($script:AUTO_MODE -or (Confirm-Action "Create backup before uninstall?")) {
-        Do-BackupSilent
+        if ((Do-BackupSilent) -eq $false) {
+            Press-Enter
+            if ($script:AUTO_MODE -or $script:UNINSTALL_MODE) { exit 1 }
+            return
+        }
     }
     
     # The relay address goes from the service into .env, so an install on
@@ -5208,7 +5233,12 @@ function Do-RebuildGoServer {
     $ts = Get-Date -Format "yyyyMMdd_HHmmss"
     $backupPath = "${installedBinary}.backup.${ts}"
     if (Test-Path $installedBinary) {
-        Copy-Item -Path $installedBinary -Destination $backupPath -Force
+        Copy-Item -Path $installedBinary -Destination $backupPath -Force -ErrorVariable copyFailed
+        if ($copyFailed) {
+            Print-Error "The current binary could not be copied, so it stays installed."
+            Press-Enter
+            return
+        }
         Print-Info "Backup: $backupPath"
     } else {
         Print-Info "No existing binary to backup"
@@ -6148,6 +6178,7 @@ function Do-MigrateDatabase {
             & $migrateBin -mode backup -src $srcDb 2>&1 | ForEach-Object { Write-Host $_ }
             if ($script:MIGRATE_OVERWRITE -and (Test-Path -LiteralPath $dstDb)) {
                 & $migrateBin -mode backup -src $dstDb 2>&1 | ForEach-Object { Write-Host $_ }
+                if ($LASTEXITCODE -ne 0) { Print-Info "Nothing was copied."; Press-Enter; return }
             }
 
             Print-Step "Running Rust -> Go migration..."
@@ -6210,7 +6241,7 @@ function Do-MigrateDatabase {
                     return
                 }
                 $migrateArgs += "-overwrite"
-                Do-BackupSilent
+                if ((Do-BackupSilent) -eq $false) { Press-Enter; return }
             } elseif ($onPostgres) {
                 # Another address can still name the install's own database
                 # (localhost for 127.0.0.1, a host name for its address), so
@@ -6218,7 +6249,7 @@ function Do-MigrateDatabase {
                 # the typed word, and the install is backed up first
                 if (Confirm-ReplaceOtherDatabase -Database $pgUri -Live $live) {
                     $migrateArgs += "-overwrite"
-                    Do-BackupSilent
+                    if ((Do-BackupSilent) -eq $false) { Press-Enter; return }
                 }
             } elseif (Confirm-Action "If the PostgreSQL database already holds data, replace all of it?") { $migrateArgs += "-overwrite" }
 
@@ -6287,7 +6318,7 @@ function Do-MigrateDatabase {
                     return
                 }
                 $script:MIGRATE_OVERWRITE = "-overwrite"
-                Do-BackupSilent
+                if ((Do-BackupSilent) -eq $false) { Press-Enter; return }
             } elseif (-not (Confirm-MigrateOverwrite $dstDb)) {
                 Print-Info "Nothing was copied."
                 Write-InstallDatabase
@@ -6296,6 +6327,7 @@ function Do-MigrateDatabase {
             }
             if ($script:MIGRATE_OVERWRITE -and (Test-Path -LiteralPath $dstDb)) {
                 Backup-MigrationSource -MigrateBin $migrateBin -Source $dstDb
+                if ($LASTEXITCODE -ne 0) { Print-Info "Nothing was copied."; Press-Enter; return }
             }
 
             # The install's own database: the server stops for the copy and

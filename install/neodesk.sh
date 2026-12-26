@@ -4209,7 +4209,7 @@ migrate_sqlite_to_postgresql() {
         overwrite="-overwrite"
     fi
 
-    backup_migration_source "$migrate_bin" "$sqlite_db"
+    backup_migration_source "$migrate_bin" "$sqlite_db" || true
 
     print_step "Moving the SQLite install to PostgreSQL..."
     if with_postgres "$POSTGRESQL_URI" "$migrate_bin" -mode sqlite2pg -src "$sqlite_db" -dst {} ${overwrite:+"$overwrite"} 2>&1; then
@@ -5500,6 +5500,7 @@ backup_migration_source() {
     else
         [ -z "$out" ] || printf '%s\n' "$out"
         print_warning "No backup of $2 was made (output above)"
+        return 1
     fi
 }
 
@@ -9103,7 +9104,7 @@ do_migrate_database() {
             print_step "Creating backup before migration..."
             "$migrate_bin" -mode backup -src "$src_db" 2>&1 || true
             if [ -n "$MIGRATE_OVERWRITE" ] && [ -f "$dst_db" ]; then
-                "$migrate_bin" -mode backup -src "$dst_db" 2>&1 || true
+                "$migrate_bin" -mode backup -src "$dst_db" 2>&1 || { print_info "Nothing was copied."; press_enter; return; }
             fi
 
             print_step "Running Rust → Go migration..."
@@ -9178,7 +9179,7 @@ do_migrate_database() {
                 pg_overwrite="-overwrite"
             fi
 
-            backup_migration_source "$migrate_bin" "$src_db"
+            backup_migration_source "$migrate_bin" "$src_db" || true
 
             # The install's own database: the server stops for the copy and
             # starts again on the new database
@@ -9256,7 +9257,7 @@ do_migrate_database() {
                 return
             fi
             if [ -n "$MIGRATE_OVERWRITE" ] && [ -f "$dst_db" ]; then
-                backup_migration_source "$migrate_bin" "$dst_db"
+                backup_migration_source "$migrate_bin" "$dst_db" || { print_info "Nothing was copied."; press_enter; return; }
             fi
 
             # The install's own database: the server stops for the copy and
