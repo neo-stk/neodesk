@@ -495,17 +495,17 @@ FAKE_SERVER
         && grep -qx 'DB_URL=postgres://u@h/db' "$CONSOLE_PATH/.env" || fail "after the menu's move .env does not point at PostgreSQL: $(cat "$CONSOLE_PATH/.env")"
     grep -qx 'SESSION_SECRET=kept' "$CONSOLE_PATH/.env" || fail "the menu's move lost a line of .env"
     grep -q 'systemctl restart neodesk-server' "$calls" || fail "the server was not restarted after the move"
+    # Not when the file it replaces could not be backed up
+    touch "$temp_dir/no-backup"
+    run_menu 3 $'postgres://u@h/db\n\n\ny'
+    [ -z "$(migrations)" ] && grep -qx 'DB_TYPE=postgres' "$CONSOLE_PATH/.env" \
+        || fail "the move back went on without a backup: $(migrations) $(cat "$CONSOLE_PATH/.env")"
+    rm "$temp_dir/no-backup"
     run_menu 3 $'postgres://u@h/db\n\n\ny'
     grep -qx 'DB_TYPE=sqlite' "$CONSOLE_PATH/.env" && grep -qxF "DB_URL=$src" "$CONSOLE_PATH/.env" \
         || fail "after the menu's move back .env does not point at SQLite: $(cat "$CONSOLE_PATH/.env")"
     rm -f "$CONSOLE_PATH/.env"
     unset -f systemctl
-
-    # A file whose backup failed is not replaced
-    touch "$temp_dir/no-backup"
-    run_menu 3 $'postgres://u@h/db\n\n\ny'
-    [ -z "$(migrations)" ] || fail "pg2sqlite replaced a file without a backup: $(migrations)"
-    rm "$temp_dir/no-backup"
 
     # pg2sqlite into the existing default file: agreed, then declined
     run_menu 3 $'postgres://u@h/db\n\n\ny'
