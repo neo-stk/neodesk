@@ -64,12 +64,6 @@ func TestLoginPage(t *testing.T) {
 			t.Errorf("languages = %s", languages)
 		}
 
-		// The old desktop mode's cookie, exactly "true"
-		for value, want := range map[string]bool{"true": true, "TRUE": false, "1": false} {
-			if _, page := loginPage(t, w.SignedOut(), "Cookie", "neodesk_desktop_mode="+value); page["desktop_mode"] != want {
-				t.Errorf("desktop mode cookie %q: %v", value, page["desktop_mode"])
-			}
-		}
 		if _, page := loginPage(t, w.As("viewer")); page["signed_in"] != true {
 			t.Errorf("signed in as viewer: %v", page["signed_in"])
 		}

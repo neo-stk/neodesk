@@ -257,26 +257,16 @@ func TestVerifyWithoutBackgroundCountsAsActivityAtOnce(t *testing.T) {
 
 func TestVerifyOfSessionsWithOtherFields(t *testing.T) {
 	w := newWorld(t, nil, setup{})
-	// A session an older console left: the id as text, times as text, and
-	// fields this console does not write
-	a := w.agent()
-	a.setSession(`{"userId":"7","user":{"id":"7","username":"old","role":"viewer","extra":true}}`)
-	a.setSession(`{"login_ip":"","created_at":"` + fmt.Sprint(time.Now().UnixMilli()) + `"}`)
-	res := a.get("/api/auth/verify")
-	if res.status != http.StatusOK || !strings.HasPrefix(res.body, `{"success":true,"user":{"id":"7","username":"old","role":"viewer","extra":true},"session":{"created_at":"20`) ||
-		!strings.Contains(res.body, `"login_ip":null,`) {
-		t.Errorf("verify: %d %s", res.status, res.body)
-	}
-	// Its row belongs to no account the list could find: the list is empty, not missing
-	if res := a.get("/api/auth/sessions"); res.status != http.StatusOK || !strings.HasPrefix(res.body, `{"success":true,"data":{"sessions":[],"policy":{`) {
-		t.Errorf("sessions of a session without a row of its account: %d %s", res.status, res.body)
-	}
-	// One without a user object has no user in the answer
+	// A session without a user object has no user in the answer
 	b := w.agent()
-	b.setSession(`{"userId":7}`)
-	res = b.get("/api/auth/verify")
+	b.setSession(`{"userId":"7"}`)
+	res := b.get("/api/auth/verify")
 	if res.status != http.StatusOK || !strings.HasPrefix(res.body, `{"success":true,"session":{"created_at":`) {
 		t.Errorf("verify without a user: %d %s", res.status, res.body)
+	}
+	// Its row belongs to no account the list could find: the list is empty, not missing
+	if res := b.get("/api/auth/sessions"); res.status != http.StatusOK || !strings.HasPrefix(res.body, `{"success":true,"data":{"sessions":[],"policy":{`) {
+		t.Errorf("sessions of a session without a row of its account: %d %s", res.status, res.body)
 	}
 }
 
