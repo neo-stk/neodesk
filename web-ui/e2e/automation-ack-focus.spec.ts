@@ -8,22 +8,15 @@
  * (once a minute) to raise alerts for the seeded offline devices, and
  * deletes the rule and its alerts afterwards.
  */
-import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { test, expect, csrfHeaders } from './fixtures.ts';
 import { UI } from './roles.ts';
-
-async function headers(page: Page): Promise<Record<string, string>> {
-	const r = await page.request.get('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-	const { csrf_token: csrfToken } = (await r.json()) as { csrf_token: string };
-	return { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-}
 
 test.describe('acknowledging alerts with the keyboard', () => {
 	test.use({ role: 'admin' });
 
 	test('focus moves to the next alert after Acknowledge', async ({ page }) => {
 		test.setTimeout(240_000);
-		const h = await headers(page);
+		const h = await csrfHeaders(page);
 		const made = await page.request.post('/api/automation/rules', {
 			headers: h,
 			data: {

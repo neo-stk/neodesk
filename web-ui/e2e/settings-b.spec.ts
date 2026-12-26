@@ -16,7 +16,7 @@
  * console restart.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations, expectPlace } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, expectPlace, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
@@ -44,16 +44,6 @@ async function settled(page: Page): Promise<void> {
 	await expect(page.locator('main [role="status"]', { hasText: /^Loading/ })).toHaveCount(0, START);
 }
 
-async function permissions(page: Page): Promise<string[]> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		return ((await r.json()).permissions ?? []) as string[];
-	});
-}
-
 for (const role of ROLES) {
 	test.describe(`system settings as ${role}`, () => {
 		test.use({ role });
@@ -68,7 +58,7 @@ for (const role of ROLES) {
 			});
 			await page.goto(`${UI}/server/backups`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible(START);
-			const perms = await permissions(page);
+			const perms = (await boot(page)).permissions;
 			const allowed = CONFIG.includes(role);
 			expect(perms.includes('server.config') || role === 'admin' || role === 'super_admin').toBe(allowed);
 

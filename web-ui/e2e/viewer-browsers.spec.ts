@@ -8,27 +8,15 @@
  *
  * Needs the console with ND_DEV_MOCK_REMOTE=1; skipped without it.
  */
-import type { Page } from '@playwright/test';
 import { test, expect } from './local-origin.ts';
+import { streaming } from './mock-device.ts';
 import { UI } from './roles.ts';
-
-const MOCK_DEVICE = '900100012';
-
-async function streaming(page: Page): Promise<boolean> {
-	const r = await page.request.get(`/api/remote/viewer/${MOCK_DEVICE}?mock=1`);
-	if (!r.ok() || !(await r.json()).mock_remote) return false;
-	await page.goto(`${UI}/devices`);
-	await page.waitForLoadState('networkidle');
-	await page.goto(`${UI}/remote/${MOCK_DEVICE}?mock=1&standalone=1`);
-	await expect(page.locator('.session-panel.streaming')).toBeVisible({ timeout: 60_000 });
-	return true;
-}
 
 test('full screen: a browser without Keyboard Lock says which shortcuts stay with it', async ({
 	page,
 	browserName
 }) => {
-	test.skip(!(await streaming(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
+	test.skip(!(await streaming(page, '&standalone=1')), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 	const lock = await page.evaluate(
 		() => typeof (navigator as { keyboard?: { lock?: unknown } }).keyboard?.lock
 	);
@@ -45,7 +33,7 @@ test('full screen: a browser without Keyboard Lock says which shortcuts stay wit
 });
 
 test('Keyboard sends the Windows key and Alt+Tab', async ({ page }) => {
-	test.skip(!(await streaming(page)), 'the console runs without ND_DEV_MOCK_REMOTE=1');
+	test.skip(!(await streaming(page, '&standalone=1')), 'the console runs without ND_DEV_MOCK_REMOTE=1');
 	await page.locator('.session-canvas').focus();
 	await page.keyboard.press('F8');
 	const controls = page.getByRole('group', { name: 'Session controls' });

@@ -15,13 +15,9 @@
  * rule names the channel.
  */
 import type { APIResponse, Page } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { test, expect, csrfHeaders } from './fixtures.ts';
 import { UI } from './roles.ts';
 import { httpSink, mailSink, ownAddresses, unquote, until, type HttpSink, type MailSink } from './sinks.ts';
-
-interface Boot {
-	csrf_token: string;
-}
 
 interface Api {
 	get: (path: string) => Promise<APIResponse>;
@@ -29,9 +25,7 @@ interface Api {
 }
 
 async function api(page: Page): Promise<Api> {
-	const r = await page.request.get('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-	const boot = (await r.json()) as Boot;
-	const headers = { Accept: 'application/json', 'X-CSRF-Token': boot.csrf_token };
+	const headers = await csrfHeaders(page);
 	return {
 		get: (path) => page.request.get(path, { headers }),
 		send: (method, path, data) => page.request.fetch(path, { method, data: data ?? {}, headers })

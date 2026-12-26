@@ -7,18 +7,18 @@
  * admin creates a package and deletes it again.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, entryTab, expectNoAxeViolations, expectPlace, type Problems } from './fixtures.ts';
+import {
+	test,
+	expect,
+	entryTab,
+	expectNoAxeViolations,
+	expectPlace,
+	type Problems,
+	boot
+} from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-
-async function perms(page: Page): Promise<(p: string) => boolean> {
-	const boot = await page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-		return (await r.json()) as { permissions: string[]; is_super_admin: boolean };
-	});
-	return (p) => boot.is_super_admin || boot.permissions.includes(p);
-}
 
 /**
  * The admin run creates a package and deletes it again while the other
@@ -62,7 +62,7 @@ for (const role of ROLES) {
 			await page.goto(`${UI}/billing?tab=packages`);
 			// The console's start (session, strings) can take more than 5 s on a busy server
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
-			const can = await perms(page);
+			const { can } = await boot(page);
 			if (!can('billing.view')) {
 				await expect(page.locator('.package-new')).toHaveCount(0);
 				return;
@@ -131,7 +131,7 @@ for (const role of ROLES) {
 			await page.goto(`${UI}/commercialization?tab=sessions`);
 			await expect(page).toHaveURL(/\/billing\?tab=sessions$/, { timeout: 20_000 });
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
-			const can = await perms(page);
+			const { can } = await boot(page);
 			if (!can('billing.view')) return;
 			await expectPlace(page, 'Billing', 'Sessions');
 			await expect(entryTab(page, 'Sessions')).toHaveAttribute('aria-current', 'page');

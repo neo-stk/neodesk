@@ -7,26 +7,11 @@
  * dialogs. The flow a test saves is deleted again.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, boot, csrf } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
 const STUDIO_ROLES: Role[] = ['admin', 'super_admin', 'global_admin'];
-
-async function boot(page: Page): Promise<{ permissions: string[]; superAdmin: boolean; csrf: string }> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const b = await r.json();
-		return {
-			permissions: b.permissions as string[],
-			superAdmin: !!b.is_super_admin,
-			csrf: b.csrf_token as string
-		};
-	});
-}
 
 /** A request from the page with the session and CSRF token; resolves the status */
 async function call(page: Page, method: string, path: string, csrf: string, body?: unknown): Promise<number> {
@@ -67,10 +52,10 @@ for (const role of ROLES) {
 				await expect(page.getByRole('toolbar')).toHaveCount(0);
 				await expectNoAxeViolations(page);
 				// The page is hidden because the server refuses its writes
-				const { csrf } = await boot(page);
-				expect(await call(page, 'POST', '/api/cdap-studio/flows', csrf, { name: 'x', flow_json: '{}' })).toBe(
-					403
-				);
+				const token = await csrf(page);
+				expect(
+					await call(page, 'POST', '/api/cdap-studio/flows', token, { name: 'x', flow_json: '{}' })
+				).toBe(403);
 				return;
 			}
 			await expectNoAxeViolations(page);
@@ -121,8 +106,7 @@ for (const role of ROLES) {
 		test('fleet: needs org.manage_devices; forms open, a workflow is laid out', async ({ page }) => {
 			await page.goto(`${UI}/fleet`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			const p = await boot(page);
-			const allowed = p.superAdmin || p.permissions.includes('org.manage_devices');
+			const allowed = (await boot(page)).can('org.manage_devices');
 			if (!allowed) {
 				await expect(page.locator('.no-access')).toBeVisible();
 				await expectNoAxeViolations(page);

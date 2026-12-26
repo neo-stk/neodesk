@@ -7,28 +7,17 @@
  * dialogs are opened and cancelled.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations, expectPlace } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, expectPlace, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
 /** requireAdmin in middleware/auth.js */
 const ADMIN_ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin'];
 
-interface Boot {
-	permissions: string[];
-	is_super_admin: boolean;
-	csrf_token: string;
-}
-
-async function boot(page: Page): Promise<Boot> {
-	const r = await page.request.get('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-	return (await r.json()) as Boot;
-}
-
 /** A write the page hides, sent anyway: the server must refuse it (outside the page, so it is no page error) */
 async function refused(
 	page: Page,
-	b: Boot,
+	token: string,
 	method: 'post' | 'put',
 	path: string,
 	data: unknown
@@ -36,7 +25,7 @@ async function refused(
 	const r = await page.request.fetch(path, {
 		method,
 		data,
-		headers: { Accept: 'application/json', 'X-CSRF-Token': b.csrf_token }
+		headers: { Accept: 'application/json', 'X-CSRF-Token': token }
 	});
 	return r.status();
 }
@@ -61,7 +50,7 @@ for (const role of ROLES) {
 			if (!ADMIN_ROLES.includes(role)) {
 				await expect(forbidden(page)).toBeVisible();
 				await expectNoAxeViolations(page);
-				expect(await refused(page, b, 'put', '/api/panel/policies/x/connection', {})).toBe(403);
+				expect(await refused(page, b.csrf_token, 'put', '/api/panel/policies/x/connection', {})).toBe(403);
 				return;
 			}
 			await expectPlace(page, 'Policies & security', 'Policies');
@@ -78,7 +67,7 @@ for (const role of ROLES) {
 			const name = (await heading.innerText()).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 			// The tab title starts with the unread chat count when there is one (A242)
 			await expect(page).toHaveTitle(new RegExp(`^(\\(\\d+\\) )?${name} - `));
-			if (!(b.is_super_admin || b.permissions.includes('org.edit'))) {
+			if (!b.can('org.edit')) {
 				// A83: saving policies needs org.edit (server_admin reads them)
 				await expect(page.getByText('You can view this page but not change it.')).toBeVisible();
 				await expect(page.getByLabel('Longest session (minutes)', { exact: true })).toBeDisabled();
@@ -90,7 +79,9 @@ for (const role of ROLES) {
 				await expect(page.getByRole('button', { name: /^Remove all rules of / })).toHaveCount(0);
 				await expectNoAxeViolations(page);
 				const org = new URL(page.url()).pathname.split('/').pop() ?? 'x';
-				expect(await refused(page, b, 'put', `/api/panel/policies/${org}/connection`, {})).toBe(403);
+				expect(await refused(page, b.csrf_token, 'put', `/api/panel/policies/${org}/connection`, {})).toBe(
+					403
+				);
 				return;
 			}
 			// Nothing to save until something changes
@@ -114,7 +105,7 @@ for (const role of ROLES) {
 
 		test('alerts and automation', async ({ page }) => {
 			const b = await boot(page);
-			const allowed = b.is_super_admin || b.permissions.includes('server.config');
+			const allowed = b.can('server.config');
 			const automation: string[] = [];
 			page.on('request', (r) => {
 				if (new URL(r.url()).pathname.startsWith('/api/automation')) automation.push(r.url());
@@ -130,12 +121,18 @@ for (const role of ROLES) {
 				expect(await read('/api/automation/rules')).toBe(403);
 				expect(await read('/api/automation/alerts')).toBe(403);
 				expect(await read('/api/automation/commands')).toBe(403);
-				expect(await refused(page, b, 'post', '/api/automation/alerts/1/ack', {})).toBe(403);
+				expect(await refused(page, b.csrf_token, 'post', '/api/automation/alerts/1/ack', {})).toBe(403);
 				expect(
-					await refused(page, b, 'post', '/api/automation/rules', { name: 'x', condition_type: 'custom' })
+					await refused(page, b.csrf_token, 'post', '/api/automation/rules', {
+						name: 'x',
+						condition_type: 'custom'
+					})
 				).toBe(403);
 				expect(
-					await refused(page, b, 'post', '/api/automation/commands', { device_id: 'x', payload: 'x' })
+					await refused(page, b.csrf_token, 'post', '/api/automation/commands', {
+						device_id: 'x',
+						payload: 'x'
+					})
 				).toBe(403);
 				return;
 			}
@@ -152,12 +149,12 @@ for (const role of ROLES) {
 			await page.keyboard.press('Escape');
 			await expect(sheet).toBeHidden();
 			// The tab is in the address. A80: remote commands also need device.connect
-			if (b.is_super_admin || b.permissions.includes('device.connect')) {
+			if (b.can('device.connect')) {
 				await page.getByRole('tab', { name: 'Remote commands' }).click();
 				await expect(page).toHaveURL(/[?&]tab=commands/);
 				// Commands go out as fleet tasks (#856): sending them needs org.manage_devices too
 				const send = page.getByRole('button', { name: 'Send command' });
-				if (b.is_super_admin || b.permissions.includes('org.manage_devices')) {
+				if (b.can('org.manage_devices')) {
 					await expect(send).toBeEnabled();
 					await send.click();
 					const dialog = page.getByRole('dialog');
@@ -177,13 +174,19 @@ for (const role of ROLES) {
 						})
 					).toBeVisible();
 					expect(
-						await refused(page, b, 'post', '/api/automation/commands', { device_id: 'x', payload: 'x' })
+						await refused(page, b.csrf_token, 'post', '/api/automation/commands', {
+							device_id: 'x',
+							payload: 'x'
+						})
 					).toBe(403);
 				}
 			} else {
 				await expect(page.getByRole('tab', { name: 'Remote commands' })).toHaveCount(0);
 				expect(
-					await refused(page, b, 'post', '/api/automation/commands', { device_id: 'x', payload: 'x' })
+					await refused(page, b.csrf_token, 'post', '/api/automation/commands', {
+						device_id: 'x',
+						payload: 'x'
+					})
 				).toBe(403);
 			}
 			await page.getByRole('tab', { name: 'Alert history' }).click();
@@ -195,12 +198,12 @@ for (const role of ROLES) {
 
 		test('data loss prevention', async ({ page }) => {
 			const b = await boot(page);
-			const allowed = b.is_super_admin || b.permissions.includes('server.config');
+			const allowed = b.can('server.config');
 			await page.goto(`${UI}/dataguard`);
 			if (!allowed) {
 				await expect(forbidden(page)).toBeVisible();
 				await expectNoAxeViolations(page);
-				expect(await refused(page, b, 'post', '/api/dataguard/policies', { name: 'x' })).toBe(403);
+				expect(await refused(page, b.csrf_token, 'post', '/api/dataguard/policies', { name: 'x' })).toBe(403);
 				return;
 			}
 			await expectPlace(page, 'Policies & security', 'Data protection');
@@ -210,7 +213,7 @@ for (const role of ROLES) {
 			await expectNoAxeViolations(page);
 			await sheet.getByRole('button', { name: 'Cancel' }).click();
 			await expect(sheet).toBeHidden();
-			const events = b.is_super_admin || b.permissions.includes('audit.view');
+			const events = b.can('audit.view');
 			await expect(page.getByRole('tab', { name: 'Events' })).toHaveCount(events ? 1 : 0);
 			if (events) {
 				await page.getByRole('tab', { name: 'Events' }).click();
@@ -221,7 +224,7 @@ for (const role of ROLES) {
 
 		test('USB and drive access', async ({ page }) => {
 			const b = await boot(page);
-			const allowed = b.is_super_admin || b.permissions.includes('server.config');
+			const allowed = b.can('server.config');
 			await page.goto(`${UI}/resource-control`);
 			if (!allowed) {
 				await expect(forbidden(page)).toBeVisible();

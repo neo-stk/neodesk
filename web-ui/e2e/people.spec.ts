@@ -9,33 +9,18 @@
  * role) and for a user group it creates, and puts both back afterwards.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, entryTab, expectNoAxeViolations, expectOwnTitle, expectPlace } from './fixtures.ts';
+import {
+	test,
+	expect,
+	entryTab,
+	expectNoAxeViolations,
+	expectOwnTitle,
+	expectPlace,
+	boot
+} from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-
-interface Who {
-	role: string;
-	permissions: string[];
-	is_super_admin: boolean;
-	csrf: string;
-}
-
-async function who(page: Page): Promise<Who> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const b = await r.json();
-		return {
-			role: b.user.role,
-			permissions: b.permissions,
-			is_super_admin: b.is_super_admin,
-			csrf: b.csrf_token
-		};
-	});
-}
 
 /**
  * A write the page hides must fail on the server too. Sent through the
@@ -73,8 +58,8 @@ for (const role of ROLES) {
 			problems
 		}) => {
 			await page.goto(`${UI}/users`);
-			const me = await who(page);
-			const can = (p: string) => me.is_super_admin || me.permissions.includes(p);
+			const me = await boot(page);
+			const { can } = me;
 			if (!can('user.view')) {
 				await expect(noAccess(page)).toBeVisible();
 				await expectNoAxeViolations(page);
@@ -86,7 +71,7 @@ for (const role of ROLES) {
 			else await expectOwnTitle(page, 'People');
 			const rows = page.locator('.users-table tbody tr[data-index]');
 			await expect(rows.first()).toBeVisible();
-			const assigns = me.is_super_admin || me.role === 'global_admin';
+			const assigns = me.is_super_admin || me.user.role === 'global_admin';
 			await expect(page.locator('.page-actions .add-user')).toHaveCount(
 				can('user.create') && assigns ? 1 : 0
 			);
@@ -132,8 +117,9 @@ for (const role of ROLES) {
 			await expect(page.getByRole('searchbox', { name: 'Search users' })).toHaveValue('e2e_viewer');
 			await expect(rows).toHaveCount(1);
 
-			if (!can('user.create')) expect(await refused(page, me.csrf, 'POST', '/api/users')).toBe(403);
-			if (!can('user.edit')) expect(await refused(page, me.csrf, 'POST', '/api/panel/user-groups')).toBe(403);
+			if (!can('user.create')) expect(await refused(page, me.csrf_token, 'POST', '/api/users')).toBe(403);
+			if (!can('user.edit'))
+				expect(await refused(page, me.csrf_token, 'POST', '/api/panel/user-groups')).toBe(403);
 
 			await page.goto(`${UI}/users#user-groups`);
 			await expect(page.locator('#user-groups')).toBeInViewport();
@@ -143,13 +129,13 @@ for (const role of ROLES) {
 			page
 		}) => {
 			await page.goto(`${UI}/users`);
-			const me = await who(page);
-			const can = (p: string) => me.is_super_admin || me.permissions.includes(p);
+			const me = await boot(page);
+			const { can } = me;
 			if (!can('user.view')) {
 				await expect(noAccess(page)).toBeVisible();
 				await expect(page.locator('.access-sheet')).toHaveCount(0);
 				expect((await page.request.get('/api/panel/access/catalog')).status()).toBe(403);
-				expect(await refused(page, me.csrf, 'PUT', '/api/panel/access/users/1')).toBe(403);
+				expect(await refused(page, me.csrf_token, 'PUT', '/api/panel/access/users/1')).toBe(403);
 				return;
 			}
 			// The good practice card is gone (upstream dropped it)
@@ -184,12 +170,12 @@ for (const role of ROLES) {
 				await expectNoAxeViolations(page);
 				await page.keyboard.press('Escape');
 				await expect(sheet).toBeHidden();
-				expect(await refused(page, me.csrf, 'PUT', '/api/panel/access/users/1')).toBe(403);
+				expect(await refused(page, me.csrf_token, 'PUT', '/api/panel/access/users/1')).toBe(403);
 				return;
 			}
 
-			test.slow(me.role === 'admin', 'two save and reload round trips');
-			if (me.role !== 'admin') {
+			test.slow(me.user.role === 'admin', 'two save and reload round trips');
+			if (me.user.role !== 'admin') {
 				// Editable, but only the admin run saves, so parallel runs never write the same policy
 				await openFor('More actions for e2e_viewer');
 				await expect(section('group:core').getByRole('combobox')).toBeVisible();
@@ -233,7 +219,7 @@ for (const role of ROLES) {
 				await page.keyboard.press('Escape');
 				await expect(sheet).toBeHidden();
 			} finally {
-				const r = await send(page, me.csrf, 'PUT', userPath, {
+				const r = await send(page, me.csrf_token, 'PUT', userPath, {
 					sections: before.sections,
 					features: before.features
 				});
@@ -242,7 +228,7 @@ for (const role of ROLES) {
 
 			// A user group: a new one without members, removed afterwards
 			const name = `e2e access ${Date.now()}`;
-			const created = await send(page, me.csrf, 'POST', '/api/panel/user-groups', { name });
+			const created = await send(page, me.csrf_token, 'POST', '/api/panel/user-groups', { name });
 			expect(created.status()).toBe(200);
 			const guid = ((await created.json()).data.group as { guid: string }).guid;
 			try {
@@ -268,7 +254,9 @@ for (const role of ROLES) {
 				await expect(sheet).toBeHidden();
 			} finally {
 				// Deleting the group removes its policy too
-				expect((await send(page, me.csrf, 'DELETE', `/api/panel/user-groups/${guid}`)).status()).toBe(200);
+				expect((await send(page, me.csrf_token, 'DELETE', `/api/panel/user-groups/${guid}`)).status()).toBe(
+					200
+				);
 			}
 		});
 
@@ -276,8 +264,8 @@ for (const role of ROLES) {
 			page
 		}) => {
 			await page.goto(`${UI}/organizations`);
-			const me = await who(page);
-			const can = (p: string) => me.is_super_admin || me.permissions.includes(p);
+			const me = await boot(page);
+			const { can } = me;
 			if (!can('user.view')) {
 				// A39: reading organizations needs user.view
 				await expect(noAccess(page)).toBeVisible();
@@ -310,7 +298,7 @@ for (const role of ROLES) {
 				can('org.edit') || can('org.delete') ? 1 : 0
 			);
 			await expectNoAxeViolations(page);
-			if (!can('org.create')) expect(await refused(page, me.csrf, 'POST', '/api/panel/org')).toBe(403);
+			if (!can('org.create')) expect(await refused(page, me.csrf_token, 'POST', '/api/panel/org')).toBe(403);
 
 			// One click on the row opens the organization
 			await rows.first().locator('td').nth(1).click();
@@ -348,7 +336,7 @@ for (const role of ROLES) {
 			// Policies page, linked for the roles that may open it
 			await expect(page.locator('[data-setting="policy_connection"] .state')).toBeVisible();
 			await expect(page.getByRole('link', { name: 'Open this organization’s policies' })).toHaveCount(
-				['super_admin', 'admin', 'global_admin', 'server_admin'].includes(me.role) ? 1 : 0
+				['super_admin', 'admin', 'global_admin', 'server_admin'].includes(me.user.role) ? 1 : 0
 			);
 			await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0);
 			await expect(page.getByRole('button', { name: 'Delete organization…' })).toHaveCount(
@@ -363,10 +351,10 @@ for (const role of ROLES) {
 
 		test('permissions: super admins only, ?role= follows the picker', async ({ page }) => {
 			await page.goto(`${UI}/permissions?role=viewer`);
-			const me = await who(page);
+			const me = await boot(page);
 			if (!me.is_super_admin) {
 				await expect(noAccess(page)).toBeVisible();
-				expect(await refused(page, me.csrf, 'POST', '/api/panel/role-permissions')).toBe(403);
+				expect(await refused(page, me.csrf_token, 'POST', '/api/panel/role-permissions')).toBe(403);
 				return;
 			}
 			const picker = page.getByRole('radiogroup', { name: 'Role to change' });
@@ -382,8 +370,8 @@ for (const role of ROLES) {
 			page
 		}) => {
 			await page.goto(`${UI}/security-audit?tab=audit&q=login&type=signins&from=2026-11-01&to=2026-11-30`);
-			const me = await who(page);
-			const can = (p: string) => me.is_super_admin || me.permissions.includes(p);
+			const me = await boot(page);
+			const { can } = me;
 			if (!can('audit.view')) {
 				await expect(noAccess(page)).toBeVisible();
 				return;
@@ -415,8 +403,8 @@ for (const role of ROLES) {
 
 		test('app usage: audit.view', async ({ page }) => {
 			await page.goto(`${UI}/activity`);
-			const me = await who(page);
-			const can = (p: string) => me.is_super_admin || me.permissions.includes(p);
+			const me = await boot(page);
+			const { can } = me;
 			if (!can('audit.view')) {
 				await expect(noAccess(page)).toBeVisible();
 				return;
@@ -427,8 +415,8 @@ for (const role of ROLES) {
 
 		test('audit log check: audit.verify, the admin roles only', async ({ page }) => {
 			await page.goto(`${UI}/security-audit?tab=forwarding`);
-			const me = await who(page);
-			const can = (p: string) => me.is_super_admin || me.permissions.includes(p);
+			const me = await boot(page);
+			const { can } = me;
 			if (!can('audit.view')) {
 				await expect(noAccess(page)).toBeVisible();
 				return;
@@ -437,15 +425,15 @@ for (const role of ROLES) {
 			await expect(page.getByRole('button', { name: 'Check the audit log' })).toHaveCount(
 				can('audit.verify') ? 1 : 0
 			);
-			expect(await refused(page, me.csrf, 'POST', '/api/settings/audit/verify')).toBe(
+			expect(await refused(page, me.csrf_token, 'POST', '/api/settings/audit/verify')).toBe(
 				can('audit.verify') ? 200 : 403
 			);
 		});
 
 		test('reports: audit.view; save only for super_admin, admin and global_admin', async ({ page }) => {
 			await page.goto(`${UI}/reports`);
-			const me = await who(page);
-			const can = (p: string) => me.is_super_admin || me.permissions.includes(p);
+			const me = await boot(page);
+			const { can } = me;
 			if (!can('audit.view')) {
 				await expect(noAccess(page)).toBeVisible();
 				return;
@@ -465,10 +453,10 @@ for (const role of ROLES) {
 			expect(generated.ok()).toBe(true);
 			const preview = page.locator('.preview');
 			await expect(preview).toBeVisible();
-			const manages = ['admin', 'super_admin', 'global_admin'].includes(me.role);
+			const manages = ['admin', 'super_admin', 'global_admin'].includes(me.user.role);
 			await expect(preview.getByRole('button', { name: 'Save report' })).toHaveCount(manages ? 1 : 0);
 			await expectNoAxeViolations(page);
-			if (!manages) expect(await refused(page, me.csrf, 'POST', '/api/reports/save')).toBe(403);
+			if (!manages) expect(await refused(page, me.csrf_token, 'POST', '/api/reports/save')).toBe(403);
 		});
 	});
 }

@@ -9,7 +9,7 @@
  * nothing on the page or in its dialogs.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
@@ -73,14 +73,6 @@ async function mock(page: Page): Promise<Sent> {
 	return sent;
 }
 
-async function permissions(page: Page): Promise<(p: string) => boolean> {
-	const boot = await page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', { headers: { Accept: 'application/json' } });
-		return (await r.json()) as { permissions: string[]; is_super_admin: boolean };
-	});
-	return (p) => boot.is_super_admin || boot.permissions.includes(p);
-}
-
 const forbidden = (page: Page) =>
 	page.getByRole('heading', { level: 1, name: "You don't have access to this page" });
 
@@ -91,7 +83,7 @@ for (const role of ROLES) {
 		test('the list and the gateway switch follow the permissions', async ({ page }) => {
 			await mock(page);
 			await page.goto(`${UI}/cdap`);
-			const can = await permissions(page);
+			const { can } = await boot(page);
 			if (!can('cdap.view')) {
 				await expect(forbidden(page)).toBeVisible();
 				await expectNoAxeViolations(page);
@@ -120,7 +112,7 @@ for (const role of ROLES) {
 					};
 			});
 			await page.goto(`${UI}/cdap/devices/${ID}`);
-			const can = await permissions(page);
+			const { can } = await boot(page);
 			if (!can('cdap.view')) {
 				await expect(forbidden(page)).toBeVisible();
 				expect(sent.commands).toEqual([]);
@@ -186,7 +178,7 @@ for (const role of ROLES) {
 		test('an unknown device says so', async ({ page }) => {
 			await mock(page);
 			await page.goto(`${UI}/cdap/devices/CDAP-NOPE01`);
-			if (!(await permissions(page))('cdap.view')) {
+			if (!(await boot(page)).can('cdap.view')) {
 				await expect(forbidden(page)).toBeVisible();
 				return;
 			}

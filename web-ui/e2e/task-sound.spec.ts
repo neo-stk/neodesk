@@ -8,7 +8,7 @@
  * several organizations the page first asks which one, and keeps the
  * setting in the address.
  */
-import { test, expect } from './fixtures.ts';
+import { test, expect, tabTo } from './fixtures.ts';
 import { UI } from './roles.ts';
 
 test.use({ role: 'super_admin' });
@@ -38,9 +38,7 @@ test('the search finds the sound setting and its group says which apps turn soun
 	// isVisible does not wait: wait for the list or the setting, whichever the page shows
 	await expect(firstOrg.or(row)).toBeVisible({ timeout: 30_000 });
 	if (await firstOrg.isVisible()) {
-		for (let i = 0; i < 100 && !(await firstOrg.evaluate((el) => el === document.activeElement)); i++)
-			await page.keyboard.press('Tab');
-		await expect(firstOrg).toBeFocused();
+		await tabTo(page, firstOrg, { max: 100 });
 		await page.keyboard.press('Enter');
 	}
 	await expect(row).toBeVisible({ timeout: 30_000 });

@@ -9,22 +9,9 @@
  * remote.spec.ts (the viewer with the mock device), the client's own
  * tests and the lab walkthroughs (.ui-rework/go/part10/a11y).
  */
-import type { Locator, Page } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { test, expect, tabTo } from './fixtures.ts';
 import { UI } from './roles.ts';
-
-/** Press Tab (or Shift+Tab) until the target has focus; fails when it never gets it */
-async function tabTo(page: Page, target: Locator, { max = 120, back = false } = {}): Promise<void> {
-	await expect(target).toBeVisible({ timeout: 15_000 });
-	for (let i = 0; i < max; i++) {
-		if (await target.evaluate((el) => el === document.activeElement)) return;
-		await page.keyboard.press(back ? 'Shift+Tab' : 'Tab');
-	}
-	expect(
-		await target.evaluate((el) => el === document.activeElement),
-		`${target} reached with the keyboard`
-	).toBe(true);
-}
 
 /** What the screen reader heard last, politely or right away */
 function announced(page: Page) {

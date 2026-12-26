@@ -16,15 +16,11 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { MOCK_DEVICE, mockOn } from './mock-device.ts';
 import { UI } from './roles.ts';
 
-const A = '900100012';
+const A = MOCK_DEVICE;
 const B = '900100013';
-
-async function mockOn(page: Page): Promise<boolean> {
-	const r = await page.request.get(`/api/remote/viewer/${A}?mock=1`);
-	return r.ok() && !!(await r.json()).mock_remote;
-}
 
 /** A second session from New connection: the console stays loaded, the first one connected */
 async function addSession(page: Page, id: string): Promise<void> {

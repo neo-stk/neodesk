@@ -13,19 +13,12 @@
  */
 import type { Page } from '@playwright/test';
 import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { MOCK_DEVICE, mockOn } from './mock-device.ts';
 import { UI } from './roles.ts';
-
-const MOCK_DEVICE = '900100012';
 
 interface MockDevice {
 	streaming: number[];
 	press: { x: number; y: number; display: number } | null;
-}
-
-async function mockOn(page: Page): Promise<boolean> {
-	const r = await page.request.get(`/api/remote/viewer/${MOCK_DEVICE}?mock=1`);
-	if (!r.ok()) return false;
-	return !!(await r.json()).mock_remote;
 }
 
 /** What the mock device last received */

@@ -6,8 +6,8 @@
  * when. Once with the mouse and once by keyboard alone. Each test puts the
  * schedule back as it found it.
  */
-import type { Locator, Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations, expectPlace } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { test, expect, expectNoAxeViolations, expectPlace, csrfHeaders, tabTo } from './fixtures.ts';
 import { UI } from './roles.ts';
 
 const START = { timeout: 20000 };
@@ -28,34 +28,11 @@ async function schedule(page: Page): Promise<ScheduleAnswer> {
 }
 
 async function putSchedule(page: Page, body: unknown): Promise<number> {
-	return page.evaluate(async (body) => {
-		const boot = await (
-			await fetch('/api/console/bootstrap', {
-				credentials: 'same-origin',
-				headers: { Accept: 'application/json' }
-			})
-		).json();
-		const r = await fetch('/api/settings/backup/schedule', {
-			method: 'PUT',
-			credentials: 'same-origin',
-			headers: {
-				Accept: 'application/json',
-				'Content-Type': 'application/json',
-				'X-CSRF-Token': boot.csrf_token as string
-			},
-			body: JSON.stringify(body)
-		});
-		return r.status;
-	}, body);
-}
-
-/** Tab through the page until `target` has the focus */
-async function tabTo(page: Page, target: Locator, max = 80): Promise<void> {
-	for (let i = 0; i < max; i++) {
-		if (await target.evaluate((el) => el === document.activeElement)) return;
-		await page.keyboard.press('Tab');
-	}
-	throw new Error('Tab never reached the element');
+	const r = await page.request.put('/api/settings/backup/schedule', {
+		data: body,
+		headers: await csrfHeaders(page)
+	});
+	return r.status();
 }
 
 /** The schedule as saved: daily at 02:00, 14 kept, the next run at 02:00 within a day */

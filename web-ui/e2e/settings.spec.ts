@@ -5,21 +5,10 @@
  * branding.edit), and axe finds nothing at each step. Nothing is saved.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations, expectPlace } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, expectPlace, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-
-async function permissions(page: Page): Promise<string[]> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const boot = (await r.json()) as { permissions: string[]; is_super_admin: boolean };
-		return boot.is_super_admin ? ['server.config', 'branding.edit', ...boot.permissions] : boot.permissions;
-	});
-}
 
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 });
 
@@ -32,39 +21,15 @@ async function title(page: Page, inMenu: boolean, entry: string, tab: string) {
 	else await expect(h1(page)).toHaveText(tab);
 }
 
-/** Whether the server's menu gives the account a tab of Settings: technicians and viewers get none */
-async function settingsInMenu(page: Page): Promise<boolean> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const boot = (await r.json()) as { nav: { id: string; entries: { tabs: { page: string }[] }[] }[] };
-		return boot.nav.some((a) => a.id === 'settings');
-	});
-}
-
 /** Settings is no page of theirs: the no-access page, and no tab of it in the menu */
 async function noSettings(page: Page, role: Role): Promise<boolean> {
-	const shown = await settingsInMenu(page);
+	const shown = (await boot(page)).nav.some((a) => a.id === 'settings');
 	expect(shown).toBe(role !== 'operator' && role !== 'viewer');
 	if (shown) return false;
 	await expect(page.locator('.no-access')).toBeVisible();
 	await expect(page.locator('.settings-page')).toHaveCount(0);
 	await expectNoAxeViolations(page);
 	return true;
-}
-
-/** Whether the server shows its own branding (custom mode) or NeoDesk's */
-async function customBranding(page: Page): Promise<boolean> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const boot = (await r.json()) as { branding: { mode?: string } };
-		return boot.branding.mode === 'custom';
-	});
 }
 
 for (const role of ROLES) {
@@ -77,11 +42,11 @@ for (const role of ROLES) {
 			await page.goto(`${UI}/settings`);
 			await expect(h1(page)).toBeVisible();
 			if (await noSettings(page, role)) return;
-			const perms = await permissions(page);
-			const config = perms.includes('server.config');
-			const branding = perms.includes('branding.edit');
+			const { can, branding: look } = await boot(page);
+			const config = can('server.config');
+			const branding = can('branding.edit');
 			// In NeoDesk mode the hoster's own branding is hidden on both tabs
-			const custom = await customBranding(page);
+			const custom = look.mode === 'custom';
 			// General is for server.config and the admin roles, every role left here
 			await title(page, true, 'Server', 'General');
 
@@ -179,7 +144,7 @@ for (const role of ROLES) {
 			await page.goto(`${UI}/settings`);
 			await expect(h1(page)).toBeVisible();
 			if (await noSettings(page, role)) return;
-			const config = (await permissions(page)).includes('server.config');
+			const config = (await boot(page)).can('server.config');
 			const search = page.getByRole('searchbox', { name: 'Search all settings' });
 			await search.fill('ldap');
 			const results = page.locator('#settings-search-results .list-row');

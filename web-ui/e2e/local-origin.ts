@@ -8,7 +8,7 @@
  */
 import fs from 'node:fs';
 import net from 'node:net';
-import { test as base } from './fixtures.ts';
+import { skipWithoutSession, test as base } from './fixtures.ts';
 import { authFile } from './roles.ts';
 
 export const test = base.extend<object, { localOrigin: string }>({
@@ -35,10 +35,7 @@ export const test = base.extend<object, { localOrigin: string }>({
 	],
 	baseURL: async ({ localOrigin }, use) => use(localOrigin),
 	storageState: async ({ role, localOrigin }, use, info) => {
-		const available: string[] = fs.existsSync('e2e/.auth/available.json')
-			? JSON.parse(fs.readFileSync('e2e/.auth/available.json', 'utf8'))
-			: [];
-		info.skip(!available.includes(role), `no e2e session for ${role}`);
+		skipWithoutSession(role, info);
 		const state = JSON.parse(fs.readFileSync(authFile(role), 'utf8')) as {
 			cookies: { domain: string }[];
 			origins: unknown[];

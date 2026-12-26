@@ -10,6 +10,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures.ts';
 import { UI } from './roles.ts';
+import { parseColor, ratio } from '../tests/contrast.ts';
 
 const KEY = 'neodesk_accessibility';
 const DEFAULTS = {
@@ -220,36 +221,21 @@ test('the focus ring reaches 3:1 against every surface, in every palette', async
 			await page.goto(`${UI}/devices`);
 			await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 			await expect(page.locator('html')).toHaveAttribute('data-a11y-more-contrast', String(more));
-			const ratios = await page.evaluate(() => {
+			const colours = await page.evaluate(() => {
 				const probe = document.createElement('div');
 				document.body.append(probe);
-				const rgb = (token: string) => {
+				const out = ['--focus', '--bg', '--bg-subtle', '--bg-float'].map((token) => {
 					probe.style.color = `var(${token})`;
-					const [r, g, b] = getComputedStyle(probe)
-						.color.match(/\d+(\.\d+)?/g)!
-						.map(Number);
-					return [r!, g!, b!];
-				};
-				const lum = ([r, g, b]: number[]) => {
-					const c = [r!, g!, b!].map((v) => {
-						const s = v / 255;
-						return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-					});
-					return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-				};
-				const ratio = (a: number[], b: number[]) => {
-					const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-					return (x! + 0.05) / (y! + 0.05);
-				};
-				const focus = rgb('--focus');
-				const out = Object.fromEntries(
-					['--bg', '--bg-subtle', '--bg-float'].map((s) => [s, ratio(focus, rgb(s))])
-				);
+					return [token, getComputedStyle(probe).color] as const;
+				});
 				probe.remove();
 				return out;
 			});
-			for (const [surface, r] of Object.entries(ratios))
-				if (r < 3) results.push(`${theme}${more ? ' more contrast' : ''}: ${surface} ${r.toFixed(2)}`);
+			const [focus, ...surfaces] = colours.map(([token, c]) => ({ token, colour: parseColor(c)! }));
+			for (const { token, colour } of surfaces) {
+				const r = ratio(focus!.colour, colour);
+				if (r < 3) results.push(`${theme}${more ? ' more contrast' : ''}: ${token} ${r.toFixed(2)}`);
+			}
 		}
 	}
 	expect(results).toEqual([]);

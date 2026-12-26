@@ -6,32 +6,10 @@
  */
 import type { Page } from '@playwright/test';
 import { addTabs } from '../src/lib/devices-area/add-computers.ts';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, boot, csrfHeaders } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-
-interface Boot {
-	permissions: string[];
-	is_super_admin: boolean;
-	nav: { entries: { tabs: { page: string }[] }[] }[];
-}
-
-async function boot(page: Page): Promise<{ can: (p: string) => boolean; nav: Set<string> }> {
-	const b = await page.evaluate(
-		async () =>
-			(await (
-				await fetch('/api/console/bootstrap', {
-					credentials: 'same-origin',
-					headers: { Accept: 'application/json' }
-				})
-			).json()) as Boot
-	);
-	return {
-		can: (p: string) => b.is_super_admin || b.permissions.includes(p),
-		nav: new Set(b.nav.flatMap((a) => a.entries.flatMap((e) => e.tabs.map((x) => x.page))))
-	};
-}
 
 /** The page itself, without the shell (the menu and the row of tabs under the title have page links) */
 const main = (page: Page) => page.locator('#main-content > :not(.shell-entry-head)');
@@ -44,6 +22,7 @@ for (const role of ROLES) {
 			await page.goto(`${UI}/`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 			const { can, nav } = await boot(page);
+			const pages = nav.flatMap((a) => a.entries.flatMap((e) => e.tabs.map((x) => x.page)));
 			await expect(main(page).getByRole('heading', { name: /Client setup/ })).toBeVisible();
 			// Devices are found with the top bar's search; the page has none of its own
 			await expect(main(page).getByRole('search')).toHaveCount(0);
@@ -55,7 +34,7 @@ for (const role of ROLES) {
 				can('enrollment.approve') ? 1 : 0
 			);
 			await expect(main(page).getByRole('link', { name: 'Open Settings, Server, Status' })).toHaveCount(
-				nav.has('server-management:overview') ? 1 : 0
+				pages.includes('server-management:overview') ? 1 : 0
 			);
 			// The Companion and the server key are tabs of Manage › Install;
 			// each link shows when the role gets its tab (companion: the admin roles,
@@ -64,7 +43,7 @@ for (const role of ROLES) {
 			const tabs = addTabs({ can, role });
 			expect(tabs.includes('companion')).toBe(role !== 'operator' && role !== 'viewer');
 			expect(tabs.includes('manual')).toBe(role !== 'operator' && role !== 'viewer');
-			expect([...nav].some((p) => p.startsWith('devices-add:'))).toBe(tabs.length > 0);
+			expect(pages.some((p) => p.startsWith('devices-add:'))).toBe(tabs.length > 0);
 			const companion = main(page).getByRole('link', { name: /^NeoDesk Companion/ });
 			await expect(companion).toHaveCount(tabs.includes('companion') ? 1 : 0);
 			if (tabs.includes('companion'))
@@ -143,17 +122,9 @@ for (const role of ROLES) {
 				await expectNoAxeViolations(page);
 			} finally {
 				// The code is only for this test: revoke it again
-				await page.evaluate(async (id) => {
-					const boot = (await (
-						await fetch('/api/console/bootstrap', { headers: { Accept: 'application/json' } })
-					).json()) as {
-						csrf_token: string;
-					};
-					await fetch(`/api/panel/pairing/codes/${encodeURIComponent(String(id))}`, {
-						method: 'DELETE',
-						headers: { 'X-CSRF-Token': boot.csrf_token, Accept: 'application/json' }
-					});
-				}, answer.id);
+				await page.request.delete(`/api/panel/pairing/codes/${encodeURIComponent(String(answer.id))}`, {
+					headers: await csrfHeaders(page)
+				});
 			}
 
 			// The agent's QR code can still be read: the scanner replaces the dialog

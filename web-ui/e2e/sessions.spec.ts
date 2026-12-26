@@ -12,20 +12,8 @@
  * empty): with a limit of one it skips.
  */
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { test, expect, boot } from './fixtures.ts';
 import { UI } from './roles.ts';
-
-async function bootstrap(page: Page): Promise<{ csrf: string; maxSessions: number }> {
-	await page.goto(`${UI}/`);
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const b = await r.json();
-		return { csrf: b.csrf_token, maxSessions: b.session_policy?.max_sessions_per_user ?? 0 };
-	});
-}
 
 /**
  * A request with the admin page's session, outside the page. The console
@@ -82,8 +70,12 @@ test('one account on two browsers: both stay signed in, and each can be signed o
 	baseURL
 }) => {
 	test.setTimeout(90_000);
-	const { csrf, maxSessions } = await bootstrap(page);
-	test.skip(maxSessions === 1, 'the server allows one session per account (SESSION_MAX_PER_USER=1)');
+	await page.goto(`${UI}/`);
+	const { csrf_token: csrf, session_policy: policy } = await boot(page);
+	test.skip(
+		policy?.max_sessions_per_user === 1,
+		'the server allows one session per account (SESSION_MAX_PER_USER=1)'
+	);
 
 	const username = `e2e_sessions_${browserName}`;
 	const password = `Sess-${Math.random().toString(36).slice(2, 10)}!x7`;

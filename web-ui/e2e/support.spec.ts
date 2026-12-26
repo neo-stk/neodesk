@@ -6,30 +6,10 @@
  * deleted again); nothing else changes the demo data.
  */
 import type { Page } from '@playwright/test';
-import { test, expect, expectNoAxeViolations } from './fixtures.ts';
+import { test, expect, expectNoAxeViolations, boot } from './fixtures.ts';
 import { UI, type Role } from './roles.ts';
 
 const ROLES: Role[] = ['admin', 'super_admin', 'server_admin', 'global_admin', 'operator', 'viewer'];
-
-async function permissions(
-	page: Page
-): Promise<{ permissions: string[]; superAdmin: boolean; username: string }> {
-	return page.evaluate(async () => {
-		const r = await fetch('/api/console/bootstrap', {
-			credentials: 'same-origin',
-			headers: { Accept: 'application/json' }
-		});
-		const b = await r.json();
-		return {
-			permissions: b.permissions as string[],
-			superAdmin: !!b.is_super_admin,
-			username: b.user?.username ?? ''
-		};
-	});
-}
-
-const has = (p: { permissions: string[]; superAdmin: boolean }, perm: string) =>
-	p.superAdmin || p.permissions.includes(perm);
 
 const forbidden = (page: Page) =>
 	page.getByRole('heading', { level: 1, name: "You don't have access to this page" });
@@ -61,8 +41,8 @@ for (const role of ROLES) {
 		test('help requests: the list needs chat.support, actions follow the permissions', async ({ page }) => {
 			await page.goto(`${UI}/help-requests`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			const p = await permissions(page);
-			if (!has(p, 'chat.support')) {
+			const { can } = await boot(page);
+			if (!can('chat.support')) {
 				// P17: one sentence instead of a list whose API answers 403
 				await expect(page.locator('.notice')).toBeVisible();
 				await expect(page.locator('.hr-table')).toHaveCount(0);
@@ -73,7 +53,7 @@ for (const role of ROLES) {
 			await expect(page.locator('.hr-table tbody tr[data-key]').first()).toBeVisible();
 			await expectNoAxeViolations(page);
 			const connect = page.locator('.hr-connect .btn');
-			if (has(p, 'device.connect') && (await connect.count())) {
+			if (can('device.connect') && (await connect.count())) {
 				await connect.first().click();
 				await expect(page.getByRole('menu')).toBeVisible();
 				await expectNoAxeViolations(page);
@@ -83,8 +63,8 @@ for (const role of ROLES) {
 			}
 			// A click on a row opens the device panel (device.view)
 			await page.locator('.hr-table tbody tr[data-key] .row-open').first().click();
-			await expect(page.getByRole('dialog')).toHaveCount(has(p, 'device.view') ? 1 : 0);
-			if (has(p, 'device.view')) await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog')).toHaveCount(can('device.view') ? 1 : 0);
+			if (can('device.view')) await page.keyboard.press('Escape');
 		});
 
 		test('tickets: New, Edit and Delete only with device.edit; a ticket opens in a sheet', async ({
@@ -92,8 +72,8 @@ for (const role of ROLES) {
 		}) => {
 			await page.goto(`${UI}/tickets`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			const p = await permissions(page);
-			const canEdit = has(p, 'device.edit');
+			const { can } = await boot(page);
+			const canEdit = can('device.edit');
 			await expect(page.getByRole('button', { name: 'New ticket' })).toHaveCount(canEdit ? 1 : 0);
 			const rows = page.locator('.tickets-table tbody tr[data-key]');
 			await expect(rows.first().or(page.locator('.tickets-table .state-cell'))).toBeVisible();
@@ -140,8 +120,8 @@ for (const role of ROLES) {
 		}) => {
 			await page.goto(`${UI}/chat`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			const p = await permissions(page);
-			if (!has(p, 'chat.support') && !has(p, 'chat.team')) {
+			const { can } = await boot(page);
+			if (!can('chat.support') && !can('chat.team')) {
 				// The chat needs Support chat or Team chat, as its API does (PA4, A242)
 				await expect(forbidden(page)).toBeVisible();
 				await expect(page.getByRole('button', { name: 'New', exact: true })).toHaveCount(0);
@@ -155,7 +135,7 @@ for (const role of ROLES) {
 			await expect(page.getByRole('dialog')).toBeVisible();
 			await expectNoAxeViolations(page);
 			await page.keyboard.press('Escape');
-			if (has(p, 'chat.team') && has(p, 'chat.support')) {
+			if (can('chat.team') && can('chat.support')) {
 				await page
 					.getByRole('tablist', { name: 'Chat sections' })
 					.getByRole('tab', { name: /^Team/ })
@@ -171,8 +151,8 @@ for (const role of ROLES) {
 		}) => {
 			await page.goto(`${UI}/toolkit#crypto`);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			const p = await permissions(page);
-			if (!has(p, 'device.connect')) {
+			const { can } = await boot(page);
+			if (!can('device.connect')) {
 				// The toolkit section needs device.connect: server_admin keeps no network tools (A46)
 				await expect(forbidden(page)).toBeVisible();
 				await expectNoAxeViolations(page);
@@ -186,7 +166,7 @@ for (const role of ROLES) {
 			await expect(page).toHaveURL(/#network$/);
 			await expect(page.locator('#tool-ping')).toHaveCount(1);
 			await expect(page.locator('#tool-ssl')).toHaveCount(1);
-			await expect(page.getByRole('tab', { name: 'Server' })).toHaveCount(has(p, 'metrics.view') ? 1 : 0);
+			await expect(page.getByRole('tab', { name: 'Server' })).toHaveCount(can('metrics.view') ? 1 : 0);
 			await page.locator('#tool-ssl summary').click();
 			await expectNoAxeViolations(page);
 			// A hash runs on the server and comes back
