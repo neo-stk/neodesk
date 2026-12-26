@@ -168,9 +168,38 @@ func TestAFileThatCannotBeReadMakesTheBackupIncomplete(t *testing.T) {
 	if v := in.service(t, "x").ValidateFullBackup(archive); v.Files == nil || !v.Files.Has("console/uploads/zz-last") {
 		t.Error("the files after the one that can't be read are not in the archive")
 	}
-	s.o.HTTPS = true
-	if _, _, err := s.CreateFullBackup(t.Context()); !errors.As(err, &incomplete) || len(incomplete.Missing) != 3 {
-		t.Errorf("a key that can't be opened with HTTPS on: %v", err)
+}
+
+// What a working server can't read by design doesn't make its backup
+// incomplete: the system's own folder at the top of a disk that holds the
+// uploads, and a CA file in a folder the server doesn't get into, which the
+// console's HTTPS runs without.
+func TestWhatAServerRunsWithoutIsNotMissing(t *testing.T) {
+	if os.Geteuid() <= 0 {
+		t.Skip("needs a user whom file modes stop")
+	}
+	in := newInstall(t, "sqlite")
+	in.seed(t)
+	closed := t.TempDir()
+	for _, dir := range []string{filepath.Join(in.dataDir, "uploads", "lost+found"), closed} {
+		if err := errors.Join(os.MkdirAll(dir, 0o700), os.WriteFile(filepath.Join(dir, "ca.pem"), nil, 0o600), os.Chmod(dir, 0)); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	}
+	s := in.service(t, "x")
+	s.o.HTTPS, s.o.CAFile = true, filepath.Join(closed, "ca.pem")
+	if _, _, err := s.CreateFullBackup(t.Context()); err != nil {
+		t.Error(err)
+	}
+	// the console finds this one and can't open it: its HTTPS lacks it
+	s.o.KeyFile = filepath.Join(t.TempDir(), "key.pem")
+	if err := os.WriteFile(s.o.KeyFile, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	var incomplete *IncompleteError
+	if _, _, err := s.CreateFullBackup(t.Context()); !errors.As(err, &incomplete) || len(incomplete.Missing) != 1 {
+		t.Errorf("a key that can't be opened: %v", err)
 	}
 }
 

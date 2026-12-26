@@ -273,13 +273,6 @@ func (s *Service) BackupStats(ctx context.Context) (*goapi.Object, error) {
 // CreateFullBackup follows, so the answer and the archive agree.
 func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 	p := s.paths()
-	exists := func(path string) bool {
-		if path == "" {
-			return false
-		}
-		_, err := os.Stat(path)
-		return err == nil
-	}
 	uploads := 0
 	if exists(p.uploadsDir) {
 		walkFiles(p.uploadsDir, "", func(string, string) { uploads++ }, func(string, error) {})
@@ -307,7 +300,8 @@ func (s *Service) FullBackupStats(ctx context.Context) FullStats {
 // per folder, with each file's path relative to dir. An entry that can't be
 // read goes to unread, and the walk goes on; one that is gone, or a link to
 // nothing, is left out. A name that is not UTF-8 counts as unreadable: Node
-// read it as other text, which then named no file.
+// read it as other text, which then named no file. What the system keeps at
+// the top of a disk of its own (diskFolders) is left out.
 func walkFiles(dir, rel string, visit func(rel, abs string), unread func(rel string, err error)) {
 	entries, err := os.ReadDir(filepath.Join(dir, rel))
 	if err != nil {
@@ -317,6 +311,9 @@ func walkFiles(dir, rel string, visit func(rel, abs string), unread func(rel str
 		return
 	}
 	for _, e := range entries {
+		if rel == "" && e.IsDir() && diskFolders[e.Name()] {
+			continue
+		}
 		childRel := filepath.Join(rel, e.Name())
 		if name := nodeUTF8([]byte(e.Name())); name != e.Name() {
 			unread(filepath.Join(rel, name), errors.New("its name is not UTF-8"))
@@ -334,6 +331,19 @@ func walkFiles(dir, rel string, visit func(rel, abs string), unread func(rel str
 			visit(childRel, childAbs)
 		}
 	}
+}
+
+// diskFolders are the folders the system itself keeps at the top of a disk,
+// closed to everyone else: a folder of the backup can be a disk of its own.
+var diskFolders = map[string]bool{"lost+found": true, "System Volume Information": true, "$RECYCLE.BIN": true}
+
+// exists says that there is something at path, as far as this server can see.
+func exists(path string) bool {
+	if path == "" {
+		return false
+	}
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // ---- Full backup ----
@@ -378,8 +388,9 @@ type Manifest struct {
 //	goserver/node_control.crt/.key   the certificate relay nodes pin
 //	README.txt                       how to restore by hand
 //
-// A part whose file does not exist is left out, and so is a TLS file that
-// can't be read when HTTPS is off. Another table or file that is
+// A part whose file does not exist is left out, and so is a TLS file the
+// console runs without: any it can't read when HTTPS is off, and one it does
+// not even find (listen.ReadFiles), such as a CA file below /root. Another table or file that is
 // there and can't be read makes the backup incomplete: the archive holds
 // everything else, says in its manifest and its name (-incomplete before
 // .tar.gz) that it does, and comes with an *IncompleteError. When the
@@ -458,7 +469,7 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 		switch {
 		case e.folder:
 			addFolder(e.name, e.path)
-		case e.part != PartTLS || s.o.HTTPS || readableFile(e.path):
+		case e.part != PartTLS || s.o.HTTPS && exists(e.path) || readableFile(e.path):
 			addFile(e.name, e.path)
 		}
 	}

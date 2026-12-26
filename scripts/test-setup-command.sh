@@ -189,6 +189,17 @@ make_token() {
     rm -f "$WORK/token.json" "$jar"
 }
 
+# backup_complete WHEN: the server's own account can read all that a backup
+# holds, so Back up now in the console is complete and stops no update
+backup_complete() {
+    local dir
+    dir=$(mktemp -d)
+    chown neodesk:neodesk "$dir"
+    runuser -u neodesk -- env NEODESK_ENV_FILE=/opt/NeoDeskConsole/.env "$BIN" backup --out "$dir" > "$WORK/own-backup.log" 2>&1 \
+        || fail "$1 the server can't make a complete backup: $(tail -n 5 "$WORK/own-backup.log")"
+    rm -rf "$dir"
+}
+
 # ran_cleanly NAME LOG: LOG has no sign of a script that broke while it ran
 ran_cleanly() {
     if grep -nE 'syntax error|unexpected end of file|command not found|line [0-9]+: .*: No such file' "$2"; then
@@ -223,6 +234,7 @@ done
 curl -ksf -o /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:3375/health \
     || curl -ksf -o /dev/null https://127.0.0.1:5443/health || fail "a fresh install's console answers on neither 3375 nor 5443"
 if curl -ksf -o /dev/null --max-time 3 http://127.0.0.1:5000/health; then fail "a fresh install answers on 5000"; fi
+backup_complete "after a fresh install"
 grep -qx 'CONSOLE_PORT=3375' /opt/NeoDeskConsole/.env || fail "a fresh install's .env does not name 3375: $(grep PORT /opt/NeoDeskConsole/.env 2>&1)"
 
 echo "== the command line for every user"
@@ -289,6 +301,7 @@ grep -qE 'neodesk-server is up to date|Updated to' "$WORK/update.log" || fail "t
 new_layout "after neodesk --update" "$WORK/newest.sh"
 cmp -s "$CLI" "$WORK/neodesk-server-next" || fail "the update did not copy the new binary to $CLI"
 ls "$BACKUPS"/neodesk_backup_*.tar.gz >/dev/null 2>&1 || fail "the update left no backup in $BACKUPS"
+backup_complete "after neodesk --update"
 [ ! -e "$OLD_BACKUPS" ] || fail "$OLD_BACKUPS is there after a fresh install and an update"
 
 echo "== an update whose binary does not come up goes back"
@@ -340,6 +353,7 @@ ran_cleanly "the manual step" "$WORK/manual-step.log"
 grep -qxF /releases/download/v9.9.10/neodesk.sh "$WORK/served" || fail "the manual step did not take neodesk-setup from the release"
 hash -r
 new_layout "after the manual step" "$WORK/newest.sh"
+backup_complete "after the update from 3.6.0-rc.4"
 out=$(neodesk --check-permissions < /dev/null 2>&1) || fail "neodesk --check-permissions after the manual step: $out"
 case "$out" in *"management capabilities are ready"*) ;; *) fail "the first call after the manual step: $out" ;; esac
 # The old manager's backups moved, and nothing is left at the old place
