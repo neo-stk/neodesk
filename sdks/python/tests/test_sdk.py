@@ -8,6 +8,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import websockets
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from neodesk_cdap import CDAPBridge, gauge, toggle  # noqa: E402
@@ -146,6 +148,53 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual((sent[1]["payload"]["widget_id"], sent[1]["payload"]["value"]), ("heater", True))
         self.assertEqual(sent[2]["payload"]["status"], "error")
         self.assertEqual(sent[2]["payload"]["error_message"], "pump stuck")
+
+
+async def gateway(ws) -> None:
+    """Takes the sign-in and the registration, then only listens."""
+    async for raw in ws:
+        kind = json.loads(raw)["type"]
+        if kind == "auth":
+            await ws.send(json.dumps({"type": "auth_result", "payload": {"success": True}}))
+        elif kind == "register":
+            await ws.send(json.dumps({"type": "registered", "payload": {}}))
+
+
+class ConnectionTests(unittest.IsolatedAsyncioTestCase):
+    async def until(self, condition) -> None:
+        async def poll() -> None:
+            while not condition():
+                await asyncio.sleep(0.01)
+
+        await asyncio.wait_for(poll(), 5)
+
+    async def test_stop_ends_a_connection_and_the_wait_for_the_next(self) -> None:
+        async with websockets.serve(gateway, "127.0.0.1", 0, subprotocols=["cdap-v1"]) as server:
+            port = server.sockets[0].getsockname()[1]
+            bridge = CDAPBridge(f"ws://127.0.0.1:{port}/cdap", device_id="device-1")
+            running = asyncio.create_task(bridge.run_async())
+            await self.until(lambda: bridge._connected)
+            bridge.stop()
+            await asyncio.wait_for(running, 5)
+            self.assertFalse(bridge._connected)
+
+        # Nothing listens there now: the bridge waits a minute to try again
+        bridge.reconnect_seconds = 60
+        running = asyncio.create_task(bridge.run_async())
+        await self.until(lambda: bridge._reconnect_delay > 60)
+        bridge.stop()
+        await asyncio.wait_for(running, 5)
+
+    async def test_a_registration_sets_the_wait_back(self) -> None:
+        async with websockets.serve(gateway, "127.0.0.1", 0, subprotocols=["cdap-v1"]) as server:
+            port = server.sockets[0].getsockname()[1]
+            bridge = CDAPBridge(f"ws://127.0.0.1:{port}/cdap", device_id="device-1")
+            bridge._reconnect_delay = 300
+            connection = asyncio.create_task(bridge._connect_once())
+            await self.until(lambda: bridge._connected)
+            self.assertEqual(bridge._reconnect_delay, bridge.reconnect_seconds)
+            connection.cancel()
+            await asyncio.wait([connection])
 
 
 if __name__ == "__main__":

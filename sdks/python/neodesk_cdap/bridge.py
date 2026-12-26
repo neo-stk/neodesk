@@ -127,6 +127,8 @@ class CDAPBridge:
         self._role: str = ""
         self._running = False
         self._connected = False
+        self._task: asyncio.Task[None] | None = None
+        self._reconnect_delay: float = self.reconnect_seconds
 
     # ── Widget Registration ───────────────────────────────────────────
 
@@ -233,23 +235,30 @@ class CDAPBridge:
 
     async def _run_forever(self) -> None:
         self._running = True
-        delay = self.reconnect_seconds
+        self._task = asyncio.create_task(self._reconnect_loop())
+        try:
+            await self._task
+        except asyncio.CancelledError:
+            # stop() cancels the task; any other cancellation goes on
+            if self._running:
+                raise
+        finally:
+            self._task = None
 
-        while self._running:
+    async def _reconnect_loop(self) -> None:
+        self._reconnect_delay = self.reconnect_seconds
+
+        while True:
             try:
                 await self._connect_once()
-                delay = self.reconnect_seconds  # reset on success
             except Exception as exc:
                 logger.warning("Connection lost: %s", exc)
 
-            if not self._running:
-                break
-
-            jitter = random.uniform(0, delay * 0.25)
-            wait = delay + jitter
+            delay = self._reconnect_delay
+            wait = delay + random.uniform(0, delay * 0.25)
             logger.info("Reconnecting in %.1fs...", wait)
+            self._reconnect_delay = min(delay * 2, self.max_reconnect_seconds)
             await asyncio.sleep(wait)
-            delay = min(delay * 2, self.max_reconnect_seconds)
 
     async def _connect_once(self) -> None:
         logger.info("Connecting to %s...", self.server)
@@ -263,6 +272,7 @@ class CDAPBridge:
             await self._authenticate()
             await self._register()
             self._connected = True
+            self._reconnect_delay = self.reconnect_seconds
             logger.info(
                 "Connected as %r (device_id=%s, role=%s)",
                 self.device_name,
@@ -279,8 +289,12 @@ class CDAPBridge:
                 self._ws = None
 
     def stop(self) -> None:
-        """Signal the bridge to stop."""
+        """Closes the connection, or ends the wait for the next one, and lets
+        run() return. May be called from any thread."""
         self._running = False
+        task = self._task
+        if task is not None:
+            task.get_loop().call_soon_threadsafe(task.cancel)
 
     # ── Authentication ────────────────────────────────────────────────
 
