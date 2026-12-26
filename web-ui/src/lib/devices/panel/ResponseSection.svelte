@@ -19,6 +19,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
+	import States from '#lib/ui/States.svelte';
 	import Textarea from '#lib/ui/Textarea.svelte';
 	import * as responseApi from '#lib/api/response.ts';
 	import type { AllowEntry, ResponseInput, ResponseView } from '#lib/api/response.ts';
@@ -34,6 +35,7 @@
 	let { device }: Props = $props();
 
 	let view = $state<ResponseView | null>(null);
+	let loadError = $state('');
 	let busy = $state(false);
 	let messageOpen = $state(false);
 	let title = $state('');
@@ -48,8 +50,10 @@
 	async function load() {
 		try {
 			view = await responseApi.getResponse(device.id);
-		} catch {
-			view = null;
+			loadError = '';
+		} catch (err) {
+			// A state read before stays, and the regular requests go on
+			loadError = err instanceof Error && err.message ? err.message : t('errors.server_error');
 		}
 	}
 
@@ -424,6 +428,10 @@
 				{/each}
 			</ul>
 		{/if}
+	</PanelSection>
+{:else if loadError}
+	<PanelSection title={t('device_response.title')}>
+		<States kind="error" message={loadError} onretry={() => void load()} />
 	</PanelSection>
 {/if}
 
