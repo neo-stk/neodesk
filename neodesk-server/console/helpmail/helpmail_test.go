@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/mailtest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
@@ -252,27 +253,6 @@ func describe(s *string) string {
 	return *s
 }
 
-// transport is a mail server that keeps what it was given.
-type transport struct {
-	mu   sync.Mutex
-	sent []mail.Outgoing
-}
-
-func (t *transport) Send(_ context.Context, _ mail.Settings, m mail.Outgoing) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.sent = append(t.sent, m)
-	return nil
-}
-
-func (t *transport) Verify(context.Context, mail.Settings) error { return nil }
-
-func (t *transport) count() int {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return len(t.sent)
-}
-
 // TestRunMailsEachRequestOnce sends help request events over a real event
 // bus to the job with the real mail service: the alert address gets one
 // mail per request, a repeated event and the status change of a mailed
@@ -285,7 +265,7 @@ func TestRunMailsEachRequestOnce(t *testing.T) {
 		if err := setSetting(ctx, db, "smtp_config", `{"host":"127.0.0.1","port":1,"alert_email":" ops@example.com "}`); err != nil {
 			t.Fatal(err)
 		}
-		sink := &transport{}
+		sink := &mailtest.Outbox{}
 		mailer := mail.New(mail.Options{DB: db, Transport: sink, Logger: &lines{}})
 		bus := events.NewBus()
 		api := goapi.New(nil, goapi.WithEventBus(bus))
@@ -313,7 +293,7 @@ func TestRunMailsEachRequestOnce(t *testing.T) {
 		publish(map[string]string{"id": "7", "device_id": "900100001", "status": "acknowledged"})
 		bus.Publish(events.Event{Type: events.EventPeerOnline, Data: map[string]string{"id": "8", "device_id": "x"}})
 		publish(map[string]string{"id": "9", "device_id": "900100002"})
-		waitFor(t, func() bool { return sink.count() == 2 })
+		waitFor(t, func() bool { return len(sink.Sent()) == 2 })
 		time.Sleep(100 * time.Millisecond)
 		cancel()
 		select {
@@ -321,10 +301,10 @@ func TestRunMailsEachRequestOnce(t *testing.T) {
 		case <-time.After(15 * time.Second):
 			t.Fatal("the job did not end with its context")
 		}
-		if n := sink.count(); n != 2 {
+		if n := len(sink.Sent()); n != 2 {
 			t.Fatalf("%d mails, want 2", n)
 		}
-		first := sink.sent[0]
+		first := sink.Sent()[0]
 		if strings.Join(first.To, ",") != "ops@example.com" || first.Subject != "[Support] NeoDesk: reception asks for help" {
 			t.Errorf("first mail to %v, subject %q", first.To, first.Subject)
 		}

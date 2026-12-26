@@ -55,7 +55,7 @@ func TestTheNoticeMail(t *testing.T) {
 	}
 	start(t, w, "super_admin", idOperator)
 	time.Sleep(200 * time.Millisecond)
-	if n := len(box.all()); n != 1 {
+	if n := len(box.Sent()); n != 1 {
 		t.Fatalf("%d mails with the notice off", n)
 	}
 	if res := w.As("operator").Do("GET", "/api/settings/impersonation", ""); res.Status != 403 {

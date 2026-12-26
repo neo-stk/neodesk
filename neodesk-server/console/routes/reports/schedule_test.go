@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/mail"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/mail/mailtest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/reportschedule"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/reports"
@@ -22,48 +22,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
-// outbox stands in for the mail server: it keeps what was sent, or
-// refuses every mail.
-type outbox struct {
-	mu   sync.Mutex
-	sent []mail.Outgoing
-	fail bool
-}
-
-func (o *outbox) Send(_ context.Context, _ mail.Settings, m mail.Outgoing) error {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.fail {
-		return errors.New("connection refused")
-	}
-	o.sent = append(o.sent, m)
-	return nil
-}
-
-func (o *outbox) Verify(context.Context, mail.Settings) error { return nil }
-
-// take returns the mails sent since the last call, by recipient.
-func (o *outbox) take() map[string][]mail.Outgoing {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	out := map[string][]mail.Outgoing{}
-	for _, m := range o.sent {
-		to := strings.Join(m.To, ",")
-		out[to] = append(out[to], m)
-	}
-	o.sent = nil
-	return out
-}
-
-func (o *outbox) refuse(on bool) {
-	o.mu.Lock()
-	o.fail = on
-	o.mu.Unlock()
-}
-
 // scheduleWorld is a console with the real language files, a public
 // address and, with smtp, mail settings; its mails land in the outbox.
-func scheduleWorld(t *testing.T, db *store.DB, api *routetest.API, smtp bool) (*routetest.World, *outbox) {
+func scheduleWorld(t *testing.T, db *store.DB, api *routetest.API, smtp bool) (*routetest.World, *mailtest.Outbox) {
 	t.Helper()
 	lang, err := filepath.Abs(filepath.Join("..", "..", "static", "files", "lang"))
 	if err != nil {
@@ -75,7 +36,7 @@ func scheduleWorld(t *testing.T, db *store.DB, api *routetest.API, smtp bool) (*
 		o.API = api
 	}
 	w := routetest.New(t, o)
-	box := &outbox{}
+	box := &mailtest.Outbox{}
 	w.Server.Deps().Mail.UseTransport(box)
 	ctx := context.Background()
 	if smtp {
@@ -214,13 +175,13 @@ func TestScheduleSendsTheReportOfThePeriod(t *testing.T) {
 			t.Fatalf("saved schedule: %+v", state)
 		}
 
-		if ran := runDue(t, w, slot.Add(-time.Minute), loc); ran != 0 || len(box.take()) != 0 {
+		if ran := runDue(t, w, slot.Add(-time.Minute), loc); ran != 0 || len(box.Take()) != 0 {
 			t.Fatalf("%d runs before the first slot", ran)
 		}
 		if ran := runDue(t, w, slot, loc); ran != 1 {
 			t.Fatalf("%d runs at the slot", ran)
 		}
-		mails := box.take()
+		mails := box.Take()
 		if len(mails) != 2 || len(mails["viewer@example.test"]) != 1 || len(mails["extern@example.test"]) != 1 {
 			t.Fatalf("mails at the slot: %v", mails)
 		}
@@ -251,7 +212,7 @@ func TestScheduleSendsTheReportOfThePeriod(t *testing.T) {
 			t.Errorf("mail to the German account: %s\n%s", german.Lang, *german.Text)
 		}
 
-		if ran := runDue(t, w, slot.Add(time.Minute), loc); ran != 0 || len(box.take()) != 0 {
+		if ran := runDue(t, w, slot.Add(time.Minute), loc); ran != 0 || len(box.Take()) != 0 {
 			t.Fatalf("%d runs in the period that was sent", ran)
 		}
 		state = scheduleOf(t, admin, id)
@@ -301,7 +262,7 @@ func TestTwoInstancesSendAPeriodOnce(t *testing.T) {
 				}()
 			}
 			wg.Wait()
-			mails := box.take()
+			mails := box.Take()
 			if total != 1 || len(mails["viewer@example.test"]) != 1 || len(mails["extern@example.test"]) != 1 {
 				t.Fatalf("day %d: %d runs, mails %v", day, total, mails)
 			}
@@ -319,7 +280,7 @@ func TestScheduleCatchesUpOneRun(t *testing.T) {
 	loc := time.UTC
 	timing := reportschedule.Timing{Frequency: reportschedule.Daily, TimeOfDay: "08:00"}
 	slot := timing.NextSlot(time.Now(), loc)
-	if ran := runDue(t, w, slot, loc); ran != 1 || len(box.take()["extern@example.test"]) != 1 {
+	if ran := runDue(t, w, slot, loc); ran != 1 || len(box.Take()["extern@example.test"]) != 1 {
 		t.Fatalf("first run: %d", ran)
 	}
 
@@ -328,7 +289,7 @@ func TestScheduleCatchesUpOneRun(t *testing.T) {
 	if ran := runDue(t, w, back, loc); ran != 1 {
 		t.Fatalf("%d runs after the downtime", ran)
 	}
-	mails := box.take()["extern@example.test"]
+	mails := box.Take()["extern@example.test"]
 	if len(mails) != 1 {
 		t.Fatalf("%d mails after the downtime", len(mails))
 	}
@@ -337,11 +298,11 @@ func TestScheduleCatchesUpOneRun(t *testing.T) {
 		t.Errorf("the catch-up carries %+v, want %s", mails[0].Attachments, want)
 	}
 	for _, later := range []time.Duration{time.Minute, time.Hour, 17 * time.Hour} {
-		if ran := runDue(t, w, back.Add(later), loc); ran != 0 || len(box.take()) != 0 {
+		if ran := runDue(t, w, back.Add(later), loc); ran != 0 || len(box.Take()) != 0 {
 			t.Fatalf("%d more runs %v after the catch-up", ran, later)
 		}
 	}
-	if ran := runDue(t, w, slot.AddDate(0, 0, 6), loc); ran != 1 || len(box.take()["extern@example.test"]) != 1 {
+	if ran := runDue(t, w, slot.AddDate(0, 0, 6), loc); ran != 1 || len(box.Take()["extern@example.test"]) != 1 {
 		t.Fatalf("the next day's run: %d", ran)
 	}
 }
@@ -361,7 +322,7 @@ func TestMonthlyScheduleSendsTheLastFullMonth(t *testing.T) {
 	if ran := runDue(t, w, slot, loc); ran != 1 {
 		t.Fatalf("%d runs", ran)
 	}
-	mails := box.take()["extern@example.test"]
+	mails := box.Take()["extern@example.test"]
 	first := time.Date(slot.In(loc).Year(), slot.In(loc).Month()-1, 1, 0, 0, 0, 0, loc)
 	last := time.Date(slot.In(loc).Year(), slot.In(loc).Month(), 0, 0, 0, 0, 0, loc)
 	want := "tickets-report-" + first.Format(time.DateOnly) + "--" + last.Format(time.DateOnly) + ".csv"
@@ -379,7 +340,7 @@ func TestAFailedSendShowsWithItsReason(t *testing.T) {
 	setSchedule(t, admin, id, `{"frequency":"daily","time_of_day":"08:00","emails":["extern@example.test"]}`)
 	slot := reportschedule.Timing{Frequency: reportschedule.Daily, TimeOfDay: "08:00"}.NextSlot(time.Now(), time.UTC)
 
-	box.refuse(true)
+	box.Refuse(errors.New("connection refused"))
 	ran, err := reports.RunDue(context.Background(), w.Server.Deps(), slot, time.UTC)
 	if ran != 1 || err == nil {
 		t.Fatalf("refused run: %d %v", ran, err)
@@ -401,11 +362,11 @@ func TestAFailedSendShowsWithItsReason(t *testing.T) {
 		t.Errorf("send now while refused: %d %s", got.Status, got.Body)
 	}
 
-	box.refuse(false)
+	box.Refuse(nil)
 	if ran := runDue(t, w, slot.Add(time.Hour), time.UTC); ran != 0 {
 		t.Fatalf("the failed period ran again: %d", ran)
 	}
-	if ran := runDue(t, w, slot.AddDate(0, 0, 1), time.UTC); ran != 1 || len(box.take()["extern@example.test"]) != 1 {
+	if ran := runDue(t, w, slot.AddDate(0, 0, 1), time.UTC); ran != 1 || len(box.Take()["extern@example.test"]) != 1 {
 		t.Fatalf("the next period: %d", ran)
 	}
 	if state := scheduleOf(t, admin, id); state.Status.LastError != nil || state.Status.LastSuccessAt == nil {
@@ -433,16 +394,16 @@ func TestSendNow(t *testing.T) {
 	if got.Status != 200 || !strings.HasPrefix(got.Body, `{"ok":true,"sent":1,"from":"`) {
 		t.Fatalf("send now: %d %s", got.Status, got.Body)
 	}
-	if mails := box.take(); len(mails["extern@example.test"]) != 1 {
+	if mails := box.Take(); len(mails["extern@example.test"]) != 1 {
 		t.Fatalf("mails of send now: %v", mails)
 	}
 	setSchedule(t, admin, id, `{"frequency":"daily","time_of_day":"08:00","emails":["extern@example.test"]}`)
 	if got := admin.Do("POST", path+"/send", "{}"); got.Status != 200 {
 		t.Fatalf("send now: %d %s", got.Status, got.Body)
 	}
-	box.take()
+	box.Take()
 	slot = reportschedule.Timing{Frequency: reportschedule.Daily, TimeOfDay: "08:00"}.NextSlot(time.Now(), time.UTC)
-	if ran := runDue(t, w, slot, time.UTC); ran != 1 || len(box.take()["extern@example.test"]) != 1 {
+	if ran := runDue(t, w, slot, time.UTC); ran != 1 || len(box.Take()["extern@example.test"]) != 1 {
 		t.Fatalf("the period's run after send now: %d", ran)
 	}
 }
@@ -477,7 +438,7 @@ func schedulesNeedTheReportAdmins(t *testing.T, db *store.DB) {
 			}
 		}
 	}
-	if mails := box.take(); len(mails) != 0 {
+	if mails := box.Take(); len(mails) != 0 {
 		t.Fatalf("the refused requests sent %v", mails)
 	}
 	state := scheduleOf(t, admin, id)
@@ -572,7 +533,7 @@ func TestRecipientsGetWhatTheOwnerMaySee(t *testing.T) {
 		t.Fatalf("%d runs", ran)
 	}
 	total := map[string]string{}
-	for _, m := range box.take()["extern@example.test"] {
+	for _, m := range box.Take()["extern@example.test"] {
 		if len(m.Attachments) != 1 {
 			t.Fatalf("mail without its file: %s", m.Subject)
 		}
@@ -592,7 +553,7 @@ func TestRecipientsGetWhatTheOwnerMaySee(t *testing.T) {
 	if ran, err := reports.RunDue(ctx, w.Server.Deps(), slot.AddDate(0, 0, 1), time.UTC); ran != 2 || err == nil {
 		t.Fatalf("%d runs on the second day: %v", ran, err)
 	}
-	if mails := box.take()["extern@example.test"]; len(mails) != 1 || !strings.HasPrefix(mails[0].Subject, "Report Viewer's") {
+	if mails := box.Take()["extern@example.test"]; len(mails) != 1 || !strings.HasPrefix(mails[0].Subject, "Report Viewer's") {
 		t.Errorf("mails on the second day: %v", mails)
 	}
 	if state := scheduleOf(t, admin, 1); state.Schedule.Enabled || state.Status.Stopped != "owner_no_access" {
@@ -618,7 +579,7 @@ func TestScheduleStopsWithItsOwner(t *testing.T) {
 			id := savedReport(t, admin, "devices", "Fleet")
 			setSchedule(t, w.As("global_admin"), id, dailyAtEight)
 			slot := reportschedule.Timing{Frequency: reportschedule.Daily, TimeOfDay: "08:00"}.NextSlot(time.Now(), time.UTC)
-			if ran := runDue(t, w, slot, time.UTC); ran != 1 || len(box.take()) != 2 {
+			if ran := runDue(t, w, slot, time.UTC); ran != 1 || len(box.Take()) != 2 {
 				t.Fatalf("run as the owner: %d", ran)
 			}
 			if _, err := w.DB.Exec(context.Background(), c.statement); err != nil {
@@ -628,7 +589,7 @@ func TestScheduleStopsWithItsOwner(t *testing.T) {
 			if ran != 1 || err == nil {
 				t.Fatalf("run without the owner: %d %v", ran, err)
 			}
-			if mails := box.take(); len(mails) != 0 {
+			if mails := box.Take(); len(mails) != 0 {
 				t.Fatalf("mails without the owner: %v", mails)
 			}
 			state := scheduleOf(t, admin, id)
@@ -639,11 +600,11 @@ func TestScheduleStopsWithItsOwner(t *testing.T) {
 				t.Errorf("audit: %v", got)
 			}
 			// off for good: the days after send nothing either
-			if ran := runDue(t, w, slot.AddDate(0, 0, 2), time.UTC); ran != 0 || len(box.take()) != 0 {
+			if ran := runDue(t, w, slot.AddDate(0, 0, 2), time.UTC); ran != 0 || len(box.Take()) != 0 {
 				t.Fatalf("a stopped schedule ran: %d", ran)
 			}
 			// "Send now" is refused for the same reason
-			if got := admin.Do("POST", "/api/reports/saved/"+strconv.Itoa(id)+"/schedule/send", "{}"); got.Status != 400 || len(box.take()) != 0 {
+			if got := admin.Do("POST", "/api/reports/saved/"+strconv.Itoa(id)+"/schedule/send", "{}"); got.Status != 400 || len(box.Take()) != 0 {
 				t.Errorf("send now without the owner: %d %s", got.Status, got.Body)
 			}
 			setSchedule(t, admin, id, dailyAtEight)
@@ -652,7 +613,7 @@ func TestScheduleStopsWithItsOwner(t *testing.T) {
 				t.Errorf("saved again: %+v %+v", state.Schedule, state.Status)
 			}
 			next := reportschedule.Timing{Frequency: reportschedule.Daily, TimeOfDay: "08:00"}.NextSlot(time.Now(), time.UTC)
-			if ran := runDue(t, w, next.AddDate(0, 0, 3), time.UTC); ran != 1 || len(box.take()) != 2 {
+			if ran := runDue(t, w, next.AddDate(0, 0, 3), time.UTC); ran != 1 || len(box.Take()) != 2 {
 				t.Fatalf("run as the new owner: %d", ran)
 			}
 		})
@@ -675,7 +636,7 @@ func TestRecipientsThatCannotBeMailed(t *testing.T) {
 		t.Fatalf("run: %d %v", ran, err)
 	}
 	// the viewer's address is there twice and mailed once
-	mails := box.take()
+	mails := box.Take()
 	if len(mails) != 1 || len(mails["viewer@example.test"]) != 1 {
 		t.Fatalf("mails: %v", mails)
 	}
@@ -713,7 +674,7 @@ func TestScheduleSaveChecks(t *testing.T) {
 	}
 	// without mail settings a run fails and says so
 	setSchedule(t, admin, id, `{"frequency":"weekly","weekday":1,"time_of_day":"08:00","emails":["a@example.test"]}`)
-	if got := admin.Do("POST", path+"/send", "{}"); got.Status != 400 || got.Body != `{"error":"email is not set up"}` || len(box.take()) != 0 {
+	if got := admin.Do("POST", path+"/send", "{}"); got.Status != 400 || got.Body != `{"error":"email is not set up"}` || len(box.Take()) != 0 {
 		t.Errorf("send without mail settings: %d %s", got.Status, got.Body)
 	}
 	// deleting the report takes its schedule along
@@ -772,7 +733,7 @@ func TestScheduleRunsInTheServerZone(t *testing.T) {
 			t.Fatalf("%d runs at 00:15 in Auckland", ran)
 		}
 		day := slot.In(auckland).AddDate(0, 0, -1).Format(time.DateOnly)
-		mails := box.take()["extern@example.test"]
+		mails := box.Take()["extern@example.test"]
 		if len(mails) != 1 || len(mails[0].Attachments) != 1 || mails[0].Attachments[0].Filename != "devices-report-"+day+".csv" {
 			t.Errorf("mails %+v, want one with the report of %s", mails, day)
 		}
@@ -803,7 +764,7 @@ func TestScheduledReportFollowsTheRecipientsFormats(t *testing.T) {
 		if ran := runDue(t, w, slot, loc); ran != 1 {
 			t.Fatalf("%d runs at the slot", ran)
 		}
-		got := box.take()["viewer@example.test"]
+		got := box.Take()["viewer@example.test"]
 		day := slot.In(loc).AddDate(0, 0, -1)
 		want := day.Format("January 2, 2006")
 		if len(got) != 1 || !strings.Contains(*got[0].Text, want) {
