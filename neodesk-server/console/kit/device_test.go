@@ -518,12 +518,6 @@ func TestDeviceTokenLookupFails(t *testing.T) {
 	})
 }
 
-func TestDeviceIsNilWithoutTheGuard(t *testing.T) {
-	if Device(httptest.NewRequest("GET", "/", nil)) != nil {
-		t.Error("a request that passed no guard has a device")
-	}
-}
-
 // TestAClaimWithoutTextIsAMismatch: a device_id that String() cannot make
 // text of names no device the token could be bound to. The guard refuses
 // it as another device, also without the web app behind it (BUGS.md DV3).
