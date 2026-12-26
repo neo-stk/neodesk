@@ -202,6 +202,9 @@ MCowBQYDK2VwAyEAiwissiXvSjeFFsG8SdKEZq11uAtRLWCrD7Ky1vfY2n4=
 -----END PUBLIC KEY-----'
 # The project's own releases, whatever repository .env names
 OWN_RELEASES="https://github.com/neo-stk/neodesk/releases/download"
+# The SHA-256 of each server binary this installer put in or found in a
+# release's signed list, one a line, root's own (compare_installed_binary)
+KNOWN_BINARIES="/var/lib/neodesk-setup/known-binaries"
 
 # Relay server selection mode:
 #   auto   - detect public IP (default, best for internet-facing servers)
@@ -687,9 +690,10 @@ print_step() { say STEP "${BOLD}▶${NC}" "$1"; }
 # Management capabilities and allowlisted runtime configuration
 #===============================================================================
 
-# The server binary of this install.
+# The server binary of this install, or the one beside it that makes the
+# backup (SERVER_BINARY_AT).
 server_binary_path() {
-    printf '%s\n' "$RUSTDESK_PATH/neodesk-server"
+    printf '%s\n' "${SERVER_BINARY_AT:-$RUSTDESK_PATH/neodesk-server}"
 }
 
 # binary_says BIN TEXT: the program BIN has TEXT in it. What is no file, or
@@ -855,9 +859,13 @@ server_cmd() {
         NEODESK_PATH="$RUSTDESK_PATH" "$bin" "$@"
 }
 
-# installed_version: the line the installed binary answers to -version.
+# installed_version: the line the installed binary answers to -version, and
+# its exit status.
 installed_version() {
-    run_as_service_user timeout -k 5 10 "$(server_binary_path)" -version 2>/dev/null | head -n 1 | tr -dc '[:print:]'
+    local out rc=0
+    out=$(run_as_service_user timeout -k 5 10 "$(server_binary_path)" -version 2>/dev/null | tr -d '\000'; exit "${PIPESTATUS[0]}") || rc=$?
+    printf '%s\n' "$out" | head -n 1 | tr -dc '[:print:]'
+    return "$rc"
 }
 
 check_management_capabilities() {
@@ -5197,7 +5205,86 @@ install_staged_binary() {
         print_error "Could not install $bin"
         return 1
     fi
+    remember_binary "$(file_sum "$STAGED_SERVER_BINARY")"
     print_success "Installed $bin"
+}
+
+# remember_binary SUM: SUM is a line of KNOWN_BINARIES from now on. The VM
+# image's binary and a relay node's are root's own and need none.
+remember_binary() {
+    if on_appliance || [ "$RUSTDESK_PATH" = "$NODE_INSTALL_DIR" ]; then return 0; fi
+    grep -qxF "$1" "$KNOWN_BINARIES" 2>/dev/null && return 0
+    { mkdir -p "$(dirname "$KNOWN_BINARIES")" && printf '%s\n' "$1" >> "$KNOWN_BINARIES"; } 2>/dev/null || true
+}
+
+# compare_installed_binary SUM: compares the installed server binary, whose
+# SHA-256 is SUM, with the signed SHA256SUMS of the release it names, unless
+# it is a known one (KNOWN_BINARIES). Returns 1 when it is another file;
+# RELEASE_BASE_URL is the release to put in then, the newest stable one or
+# the one it names when that is newer. Returns 0 when it is that file, and
+# with a warning when it can't be compared: it gives no version or an error,
+# was built from source, is of the development channel (that lists its
+# newest build only), or there is no such release or no answer.
+compare_installed_binary() {
+    local sum="$1" line version owner repo asset tag base work code rc listed file why=""
+    local -a tags
+    [ -n "$sum" ] && ! on_appliance && ! grep -qxF "$sum" "$KNOWN_BINARIES" 2>/dev/null || return 0
+    line=$(installed_version) || line=""
+    version=$(printf '%s\n' "$line" | awk '{ print $2 }')
+    asset=$(release_asset_name) || why="there are no releases for $(uname -m)"
+    read_update_github_branch_from_env
+    owner="${UPDATE_GITHUB_OWNER_GIVEN:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_OWNER)}"
+    repo="${UPDATE_GITHUB_REPO_GIVEN:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_REPO)}"
+    tags=("v$version")
+    [ "$UPDATE_GITHUB_BRANCH" != dev ] || tags+=(dev)
+    [[ "$version" != *-dev* ]] || tags=(dev)
+    if [ -z "$line" ]; then
+        why="it gives no version, or ends with an error"
+    elif [[ "$line" == *"(built unknown"* ]]; then
+        why="it says it was built from source"
+    elif ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+        why="it names no release"
+    fi
+    [ -z "$why" ] || tags=()
+    for tag in "${tags[@]}"; do
+        base="https://github.com/${owner:-$UPDATE_GITHUB_OWNER}/${repo:-$UPDATE_GITHUB_REPO}/releases/download/$tag"
+        work=$(mktemp -d) || return 0
+        rc=0 listed=""
+        code=$(fetch_release_file "$base" SHA256SUMS "$work/SHA256SUMS")
+        if [ "$code" = 200 ]; then
+            # The signature is checked with a small file of the list
+            for file in SHA256SUMS.sig manifest.sig; do fetch_release_file "$base" "$file" "$work/$file" >/dev/null; done
+            verify_release_list "$work" manifest.sig || rc=$?
+            listed=$(listed_sum "$work/SHA256SUMS" "$asset")
+        fi
+        rm -rf -- "${work:?}"
+        case "$code $rc" in
+            "200 0")
+                if [ "$listed" = "$sum" ]; then
+                    remember_binary "$sum"
+                    return 0
+                fi
+                [ -n "$listed" ] || why="the release $tag has no $asset"
+                [ "$tag" != dev ] || why="the development channel lists its newest build only"
+                ;;
+            "200 2") why="there is no OpenSSL 3 here to check the list of $tag" ;;
+            200*) why="the list of $tag is not signed with the release key" ;;
+            404*) why="there is no release $tag" ;;
+            *) why="GitHub gave no list of $tag (HTTP $code)" ;;
+        esac
+    done
+    if [ -n "$why" ]; then
+        print_warning "The installed neodesk-server can't be compared with the signed list of its release: $why"
+        print_info "  If that is not your doing, put the release in: sudo $(basename "$MANAGER_COMMAND"), Repair installation, Repair binaries"
+        return 0
+    fi
+    print_warning "The installed neodesk-server is not the file of the release it names ($version)"
+    # Its list has the project's signature, so the project's release it is
+    RELEASE_BASE_URL="${OWN_RELEASES%/download}/latest/download"
+    if version_newer "$version" "$(UPDATE_GITHUB_OWNER=neo-stk UPDATE_GITHUB_REPO=neodesk latest_release_tag)"; then
+        RELEASE_BASE_URL="$OWN_RELEASES/v$version"
+    fi
+    return 1
 }
 
 install_binaries() {
@@ -6280,9 +6367,11 @@ server_update_args() {
 
 # The backup comes only before a new binary: an update that finds the
 # release installed already makes none, and when the unit and .env stay as
-# they were too, the running server is not restarted.
+# they were too, the running server is not restarted. A binary that is not
+# its release's file (compare_installed_binary) is asked nothing more: the
+# release makes the backup from beside it, and nothing puts the other back.
 update_go_install() {
-    local bin before after port_named=true env_before unit_before
+    local RELEASE_BASE_URL="${RELEASE_BASE_URL:-}" compared=0 given=false bin before after port_named=true env_before unit_before
     bin=$(server_binary_path)
     before=$(file_sum "$bin")
     # An update without a complete backup stops, so it leaves none either
@@ -6296,15 +6385,30 @@ update_go_install() {
     # An installed binary without verify-release is older than the release
     # key, and its updater would take a release without checking the
     # signature: this installer downloads and checks the release itself
-    if [ -n "$FROM_DIR" ] || [ -n "$SERVER_BINARY_FILE" ] || [ "$FROM_SOURCE" = true ] || [ -n "${RELEASE_BASE_URL:-}" ] \
-        || ! binary_verifies_releases "$bin"; then
+    if [ -n "$FROM_DIR" ] || [ -n "$SERVER_BINARY_FILE" ] || [ "$FROM_SOURCE" = true ] || [ -n "${RELEASE_BASE_URL:-}" ]; then
+        given=true
+    else
+        compare_installed_binary "$before" || compared=$?
+    fi
+    if [ "$given" = true ] || [ "$compared" != 0 ] || ! binary_verifies_releases "$bin"; then
+        local suffix=.prev
+        if [ "$compared" = 1 ]; then
+            suffix=.replaced
+            print_info "The newest release takes its place, and that file stays as neodesk-server.replaced"
+        fi
         obtain_server_binary || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
         if [ "$(file_sum "$STAGED_SERVER_BINARY")" != "$before" ]; then
             print_info "Creating backup before update..."
-            do_backup_silent || { print_error "Nothing was updated: the backup before the update failed"; rm -rf "$STAGED_SERVER_DIR"; return 1; }
+            # Another file than the release's isn't run: the release makes the backup
+            if [ "$compared" = 1 ]; then backup_with_staged_binary; else do_backup_silent; fi || {
+                print_error "Nothing was updated: the backup before the update failed"
+                [ "$compared" != 1 ] || print_info "  The other file is still in place. To put the release in: sudo $(basename "$MANAGER_COMMAND"), Repair installation, Repair binaries"
+                rm -rf "$STAGED_SERVER_DIR"
+                return 1
+            }
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
             wait_for_service_stop "$SERVER_SERVICE" 15 || true
-            install_staged_binary .prev || { rm -rf "$STAGED_SERVER_DIR"; systemctl start "$SERVER_SERVICE" || true; return 1; }
+            install_staged_binary "$suffix" || { rm -rf "$STAGED_SERVER_DIR"; systemctl start "$SERVER_SERVICE" || true; return 1; }
         fi
         rm -rf "$STAGED_SERVER_DIR"
     else
@@ -6362,7 +6466,7 @@ update_go_install() {
     if verify_go_install 90; then
         forget_first_admin_password
     else
-        if [ "$before" != "$after" ] && [ -f "$bin.prev" ]; then
+        if [ "$before" != "$after" ] && [ "$compared" != 1 ] && [ -f "$bin.prev" ]; then
             print_error "The new binary did not come up; putting the previous one back"
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
             as_binary_owner cp -aT --remove-destination "$bin.prev" "$bin"
@@ -7007,8 +7111,17 @@ do_repair() {
     )
     local _menu_returns=( 1 2 3 4 5 6 0 )
     menu_choose "Repair Installation" "Choose what to repair"
-    local repair_choice="$MENU_CHOICE"
-    
+    local repair_choice="$MENU_CHOICE" compared=0 RELEASE_BASE_URL="${RELEASE_BASE_URL:-}"
+    # 1 and 6 put the release in anyway
+    case "$repair_choice" in
+        [2-5]) compare_installed_binary "$(file_sum "$(server_binary_path)")" || compared=$? ;;
+    esac
+    if [ "$compared" = 1 ]; then
+        if ! has_terminal || confirm "Put the newest release in its place now? A backup is made first, and that file stays as neodesk-server.replaced."; then
+            repair_binaries .replaced || true
+        fi
+    fi
+
     case $repair_choice in
         1) repair_binaries ;;
         2) repair_database ;;
@@ -7029,19 +7142,43 @@ do_repair() {
     press_enter
 }
 
+# ask_release_repository: asks before a repair takes the release from a
+# repository of someone else that .env names; NeoDesk's own is the default.
+ask_release_repository() {
+    local name
+    [ -z "$FROM_DIR$SERVER_BINARY_FILE${RELEASE_BASE_URL:-}${UPDATE_GITHUB_OWNER_GIVEN:-}${UPDATE_GITHUB_REPO_GIVEN:-}" ] && [ "$FROM_SOURCE" != true ] || return 0
+    name=$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_OWNER | grep . || echo neo-stk)/$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_REPO | grep . || echo neodesk)
+    # neodeskapp is the organization's former name
+    case "$name" in neo-stk/neodesk|neodeskapp/neodesk) return 0 ;; esac
+    confirm "The settings name $(printf '%s' "$name" | tr -dc 'A-Za-z0-9._/-') for releases. Take the release from there and not from NeoDesk's own repository?" && return 0
+    read_update_github_branch_from_env
+    RELEASE_BASE_URL="${OWN_RELEASES%/download}/latest/download"
+    [ "$UPDATE_GITHUB_BRANCH" != dev ] || RELEASE_BASE_URL="$OWN_RELEASES/dev"
+}
+
+# repair_binaries [SUFFIX]: the release's server binary in place of the
+# installed one, which is kept as neodesk-server<SUFFIX> (.prev unless
+# given). The release makes a backup before it goes in.
 repair_binaries() {
+    local RELEASE_BASE_URL="${RELEASE_BASE_URL:-}"
     print_step "Repairing neodesk-server..."
     if is_node_era_install; then
         refuse_node_era_install
         return 1
     fi
+    ask_release_repository
     if ! obtain_server_binary; then
         rm -rf "${STAGED_SERVER_DIR:-}"
         print_error "Could not get a server binary"
         return 1
     fi
+    if ! backup_with_staged_binary && ! confirm "The backup failed. Go on without one?"; then
+        rm -rf "$STAGED_SERVER_DIR"
+        print_error "No backup, so the server binary stays as it was"
+        return 1
+    fi
     graceful_stop_services
-    install_staged_binary .prev || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
+    install_staged_binary "${1:-.prev}" || { rm -rf "$STAGED_SERVER_DIR"; return 1; }
     rm -rf "$STAGED_SERVER_DIR"
     if ! start_services_with_verification; then
         print_error "neodesk-server failed to start after the binary repair"
@@ -7504,6 +7641,18 @@ room_for_server_backup() {
     return 1
 }
 
+# backup_with_staged_binary: the backup, made by the server binary that is
+# about to go in. It lies beside the installed one for that long.
+backup_with_staged_binary() {
+    local beside="$RUSTDESK_PATH/neodesk-server.release" rc=0
+    # Whatever has its name goes, a folder too; a link is not followed
+    as_binary_owner rm -rf -- "$beside"
+    { put_service_file "$beside" 755 as_binary_owner < "$STAGED_SERVER_BINARY" \
+        && SERVER_BINARY_AT="$beside" do_backup_silent; } || rc=1
+    as_binary_owner rm -rf -- "$beside"
+    return "$rc"
+}
+
 # do_backup_silent: a backup of the install in BACKUP_DIR; not 0 when it
 # has no complete database or could not be written. Without room for the
 # server's own backup it keeps a copy of the database file, and with
@@ -7842,6 +7991,7 @@ do_rebuild_go_server() {
     # Step 4: Replace binary
     print_step "[4/5] Deploying new binary..."
     put_service_file "$installed_binary" 755 as_binary_owner < "$new_binary"
+    remember_binary "$(file_sum "$new_binary")"
     local size
     size=$(du -h "$installed_binary" | cut -f1)
     print_success "Deployed: $installed_binary ($size)"
@@ -8489,6 +8639,7 @@ do_uninstall() {
     # this installer placed, and the manager at its old place
     if [ "$PURGE_MODE" = true ]; then
         rm -f "$MANAGER_COMMAND"
+        rm -rf -- "$(dirname "$KNOWN_BINARIES")"
         if is_our_cli "$CLI_COMMAND"; then rm -f "$CLI_COMMAND"; fi
         if is_old_manager "$OLD_MANAGER_COMMAND"; then rm -f "$OLD_MANAGER_COMMAND"; fi
     fi
@@ -8514,6 +8665,7 @@ do_uninstall() {
         left+=("$(postgresql_left_behind "$database_url")")
     fi
     left+=("the firewall rules for the NeoDesk ports")
+    [ -f "$KNOWN_BINARIES" ] && left+=("$KNOWN_BINARIES: the SHA-256 of the server binaries put in here")
     [ -x "$MANAGER_COMMAND" ] && left+=("the command $MANAGER_COMMAND, to install again")
     is_our_cli "$CLI_COMMAND" && left+=("the command line $CLI_COMMAND")
     is_old_manager "$OLD_MANAGER_COMMAND" && left+=("the installer's older copy $OLD_MANAGER_COMMAND")

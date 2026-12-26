@@ -24,8 +24,11 @@ load() {
     RUSTDESK_PATH="$TEST_DIR/opt-neodesk"
     CONSOLE_PATH="$TEST_DIR/console"
     mkdir -p "$RUSTDESK_PATH" "$CONSOLE_PATH"
+    KNOWN_BINARIES="$TEST_DIR/setup/known-binaries"
     LOG_FILE=/dev/null
     print_info() { :; }
+    # The installed binary is its release's (test_installed_binary_is_compared_with_its_release)
+    compare_installed_binary() { :; }
     # No account is made on the machine that runs the tests
     prepare_service_account() { :; }
     ensure_service_user() { :; }
@@ -2719,6 +2722,240 @@ test_command_line_is_a_checked_binary() (
     rm -rf "$TEST_DIR"
 )
 
+# load_compare: load with the real comparison of the installed binary, and
+# a release v4.3.4 whose list the test signs.
+load_compare() {
+    load
+    # shellcheck disable=SC1091
+    eval "$(set --; source "$SCRIPT_ROOT/install/neodesk.sh"; declare -f compare_installed_binary)"
+    print_warning() { echo "$1"; }
+    print_info() { echo "$1"; }
+    print_error() { echo "$1"; }
+    print_step() { :; }
+    print_success() { :; }
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/key.pem" 2>/dev/null
+    openssl genpkey -algorithm ed25519 -out "$TEST_DIR/other.pem" 2>/dev/null
+    RELEASE_PUBLIC_KEY_PEM=$(openssl pkey -in "$TEST_DIR/key.pem" -pubout 2>/dev/null)
+    unset UPDATE_GITHUB_OWNER_GIVEN UPDATE_GITHUB_REPO_GIVEN UPDATE_GITHUB_BRANCH_GIVEN RELEASE_BASE_URL
+    UPDATE_GITHUB_OWNER=neo-stk UPDATE_GITHUB_REPO=neodesk UPDATE_GITHUB_BRANCH=main
+    REL="$TEST_DIR/releases"
+    BIN="$RUSTDESK_PATH/neodesk-server"
+    release_asset_name() { echo neodesk-server-linux-amd64; }
+    latest_release_tag() { echo v4.3.4; }
+    fetch_release_file() {
+        local from="$REL/${1##*/}/$2"
+        echo "$1/$2" >> "$TEST_DIR/fetched"
+        [ ! -e "$TEST_DIR/offline" ] || { echo 000; return 0; }
+        if [ -f "$from" ]; then cp "$from" "$3"; echo 200; else echo 404; fi
+    }
+}
+
+# release TAG VERSION KEY: a release with its binary, its list signed with KEY
+release() {
+    mkdir -p "$REL/$1"
+    printf '#!/bin/sh\n# upgrade-env --from FILE; verify-release --manifest FILE; %s\necho "neodesk-server %s (built 2026-12-26T00:00:00Z, commit abc)"\n' "$1" "$2" > "$REL/$1/neodesk-server-linux-amd64"
+    echo sig > "$REL/$1/manifest.sig"
+    chmod 755 "$REL/$1/neodesk-server-linux-amd64"
+    sign_files "$1" "$3"
+}
+
+# sign_files TAG KEY: SHA256SUMS of the release's files and its signature
+sign_files() {
+    (cd "$REL/$1" && rm -f SHA256SUMS* && sha256sum -- * > "$TEST_DIR/sums" && mv "$TEST_DIR/sums" SHA256SUMS)
+    { printf 'neodesk-release-files-v1\n'; cat "$REL/$1/SHA256SUMS"; } > "$TEST_DIR/payload"
+    openssl pkeyutl -sign -inkey "$2" -rawin -in "$TEST_DIR/payload" | base64 -w0 > "$REL/$1/SHA256SUMS.sig"
+}
+
+# The installed binary is compared with the signed list of the release it
+# names. Only one that differs from it is another file; where there is
+# nothing to compare with, a warning says why.
+test_installed_binary_is_compared_with_its_release() (
+    if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
+        echo "skipped: no OpenSSL 3"
+        exit 0
+    fi
+    load_compare
+    local out rc
+    # compared WANT TEXT WHAT: the comparison returns WANT and says TEXT (nothing when empty)
+    compared() {
+        : > "$TEST_DIR/fetched"
+        rc=0
+        out=$(compare_installed_binary "$(file_sum "$BIN")") || rc=$?
+        [ "$rc" = "$1" ] || fail "$3: returned $rc: $out"
+        case "$out" in *"$2"*) ;; *) fail "$3: says: $out" ;; esac
+        [ -n "$2" ] || [ -z "$out" ] || fail "$3: says: $out"
+        case "$1 $out" in "0 "|"1 "*|*"Repair installation, Repair binaries"*) ;; *) fail "$3: does not say what to do: $out" ;; esac
+    }
+    # other LINE: another file that answers LINE to -version
+    other() { printf '#!/bin/sh\necho "%s"\n' "$1" > "$BIN"; chmod 755 "$BIN"; rm -f "$KNOWN_BINARIES"; }
+    release v4.3.4 4.3.4 "$TEST_DIR/key.pem"
+    release dev 4.3.5-dev.9 "$TEST_DIR/key.pem"
+
+    cp -p "$REL/v4.3.4/neodesk-server-linux-amd64" "$BIN"
+    compared 0 "" "the release's file"
+    if grep -q neodesk-server-linux "$TEST_DIR/fetched"; then fail "the release's binary was downloaded to compare"; fi
+    compared 0 "" "the release's file a second time"
+    [ ! -s "$TEST_DIR/fetched" ] || fail "a known binary was looked up again"
+
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    compared 1 "is not the file of the release it names (4.3.4)" "another file"
+    other ""
+    compared 0 "gives no version" "a file without a version"
+    printf '#!/bin/sh\necho "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"\nexit 3\n' > "$BIN"
+    compared 0 "ends with an error" "a file that ends with an error"
+
+    other "neodesk-server 4.3.4 (built unknown, commit abc)"
+    compared 0 "built from source" "a build from source"
+    other "neodesk-server 4.3.5-dev.8 (built 2026-12-26T00:00:00Z, commit abc)"
+    compared 0 "development channel" "an older development build"
+    cp -p "$REL/dev/neodesk-server-linux-amd64" "$BIN"
+    compared 0 "" "the newest development build"
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    printf 'UPDATE_GITHUB_BRANCH=dev\n' > "$CONSOLE_PATH/.env"
+    compared 0 "development channel" "a build of the development channel at a release"
+    rm -f "$CONSOLE_PATH/.env"
+    UPDATE_GITHUB_BRANCH=main
+    other "neodesk-server 9.9.9 (built 2026-12-26T00:00:00Z, commit abc)"
+    compared 0 "there is no release v9.9.9" "a version without a release"
+
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    touch "$TEST_DIR/offline"
+    compared 0 "GitHub gave no list" "a machine without a network"
+    rm -f "$TEST_DIR/offline"
+    release_asset_name() { echo neodesk-server-linux-armv7; }
+    compared 0 "has no neodesk-server-linux-armv7" "a release without this architecture"
+    release_asset_name() { echo neodesk-server-linux-amd64; }
+    sign_files v4.3.4 "$TEST_DIR/other.pem"
+    compared 0 "not signed with the release key" "a list signed with another key"
+    remember_binary "$(file_sum "$BIN")"
+    compared 0 "" "a binary the installer put in"
+
+    # What goes in is the project's newest release, whatever .env names
+    release v4.3.4 4.3.4 "$TEST_DIR/key.pem"
+    other "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"
+    printf 'UPDATE_GITHUB_OWNER=another\n' > "$CONSOLE_PATH/.env"
+    compare_installed_binary "$(file_sum "$BIN")" > /dev/null && fail "another file than the release's went on"
+    [ "${RELEASE_BASE_URL:-}" = https://github.com/neo-stk/neodesk/releases/latest/download ] || fail "the release to put in is ${RELEASE_BASE_URL:-from .env}"
+    rm -f "$CONSOLE_PATH/.env"
+    unset RELEASE_BASE_URL
+    # A release newer than the newest stable one stays the release to put in
+    release v4.4.0-rc.1 4.4.0-rc.1 "$TEST_DIR/key.pem"
+    other "neodesk-server 4.4.0-rc.1 (built 2026-12-26T00:00:00Z, commit abc)"
+    compare_installed_binary "$(file_sum "$BIN")" > /dev/null && fail "another file than the release candidate's went on"
+    [ "${RELEASE_BASE_URL:-}" = https://github.com/neo-stk/neodesk/releases/download/v4.4.0-rc.1 ] || fail "the release to put in is ${RELEASE_BASE_URL:-the newest}"
+    rm -rf "$TEST_DIR"
+)
+
+# An update and a repair put the release in place of a binary that is not
+# its file, without another word from that binary; the release makes the
+# backup, and the file stays aside.
+test_other_binary_makes_way_for_the_release() (
+    if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
+        echo "skipped: no OpenSSL 3"
+        exit 0
+    fi
+    load_compare
+    local out
+    release v4.3.4 4.3.4 "$TEST_DIR/key.pem"
+    obtain_server_binary() {
+        STAGED_SERVER_DIR=$(mktemp -d "$TEST_DIR/staged.XXXXXX")
+        STAGED_SERVER_BINARY="$STAGED_SERVER_DIR/neodesk-server"
+        cp -p "$REL/v4.3.4/neodesk-server-linux-amd64" "$STAGED_SERVER_BINARY"
+    }
+    # The backup comes before the release goes in, and the release makes it
+    do_backup_silent() { file_sum "$(server_binary_path)" > "$TEST_DIR/backed-up-by"; file_sum "$BIN" >> "$TEST_DIR/backed-up-by"; }
+    local want
+    merge_console_env() { :; }
+    maybe_update_services() { :; }
+    install_manager_command() { :; }
+    note_console_port_move() { :; }
+    graceful_stop_services() { :; }
+    wait_for_service_stop() { :; }
+    systemctl() { return 1; }
+    verify_go_install() { :; }
+    start_services_with_verification() { :; }
+    other() {
+        printf '#!/bin/sh\n# upgrade-env --from FILE; verify-release --manifest FILE\necho "$1" >> "%s/asked"\n[ "$1" = -version ] || { echo "Already up to date"; exit 0; }\necho "neodesk-server 4.3.4 (built 2026-12-26T00:00:00Z, commit abc)"\n' "$TEST_DIR" > "$BIN"
+        chmod 755 "$BIN"
+        rm -f "$BIN.replaced" "$TEST_DIR/asked"
+        cp "$BIN" "$TEST_DIR/other"
+    }
+    # replaced WHAT: the release is in, the file is aside and was asked its version only
+    replaced() {
+        cmp -s "$BIN" "$REL/v4.3.4/neodesk-server-linux-amd64" || fail "$1 left the other binary in place: $out"
+        cmp -s "$BIN.replaced" "$TEST_DIR/other" || fail "$1 did not keep the file"
+        [ "$(sort -u "$TEST_DIR/asked")" = -version ] || fail "$1 asked it for: $(cat "$TEST_DIR/asked")"
+    }
+    other
+    want=$(file_sum "$REL/v4.3.4/neodesk-server-linux-amd64"; file_sum "$BIN")
+    printf 'an older one\n' > "$BIN.prev"
+    # Without a backup nothing changes
+    out=$(do_backup_silent() { return 1; }; systemctl() { fail "the update went on without a backup: systemctl $*"; }; update_go_install 2>&1) \
+        && fail "an update without a backup reported success: $out"
+    case "$out" in *"Nothing was updated: the backup before the update failed"*"Repair binaries"*) ;; *) fail "the update does not say why it stopped and what to do: $out" ;; esac
+    cmp -s "$BIN" "$TEST_DIR/other" && [ ! -e "$BIN.release" ] && [ ! -e "$BIN.replaced" ] || fail "an update without a backup changed the server's folder"
+    # A folder that has the name of the release's copy is not in the way
+    mkdir "$BIN.release" && touch "$BIN.release/x"
+    out=$(update_go_install 2>&1) || fail "the update failed: $out"
+    replaced "the update"
+    [ "$(cat "$TEST_DIR/backed-up-by")" = "$want" ] || fail "the update's backup was not made by the release before it went in"
+    [ ! -e "$BIN.release" ] || fail "the update left the release beside the binary"
+    # A release that does not start is not followed by the other file
+    other
+    if out=$(verify_go_install() { return 1; }; update_go_install 2>&1); then fail "an update that did not come up reported success"; fi
+    cmp -s "$BIN" "$REL/v4.3.4/neodesk-server-linux-amd64" || fail "another binary came back"
+
+    print_header() { :; }
+    print_status() { :; }
+    detect_installation() { :; }
+    check_management_capabilities() { :; }
+    preserve_database_config() { :; }
+    repair_permissions() { touch "$TEST_DIR/repaired"; }
+    menu_choose() { MENU_CHOICE=4; }
+    other
+    want=$(file_sum "$REL/v4.3.4/neodesk-server-linux-amd64"; file_sum "$BIN")
+    out=$(do_repair 2>&1 < /dev/null) || fail "the repair failed: $out"
+    replaced "the repair"
+    [ "$(cat "$TEST_DIR/backed-up-by")" = "$want" ] || fail "the backup was not made by the release before it went in"
+    [ ! -e "$BIN.release" ] || fail "the repair left the release beside the binary"
+    [ -e "$TEST_DIR/repaired" ] || fail "the repair that was chosen did not run"
+    # On a terminal it asks first
+    has_terminal() { return 0; }
+    confirm() { echo "asked: $1"; return "$answer"; }
+    local answer=1
+    other
+    out=$(do_repair 2>&1 < /dev/null)
+    cmp -s "$BIN" "$TEST_DIR/other" || fail "a no replaced the binary: $out"
+    case "$out" in *"asked: Put the newest release in"*) ;; *) fail "the repair did not ask: $out" ;; esac
+    answer=0
+    out=$(do_repair 2>&1 < /dev/null)
+    replaced "a yes at the repair"
+    # Repair binaries compares nothing
+    menu_choose() { MENU_CHOICE=1; }
+    printf '#!/bin/sh\necho "neodesk-server 4.3.4 (built unknown)"\n' > "$BIN"
+    out=$(do_repair 2>&1 < /dev/null)
+    cmp -s "$BIN" "$REL/v4.3.4/neodesk-server-linux-amd64" || fail "Repair binaries left the other binary in place: $out"
+    case "$out" in *compared*) fail "Repair binaries compared: $out" ;; esac
+    # and takes NeoDesk's own release unless the other repository is confirmed
+    printf 'UPDATE_GITHUB_OWNER=another\n' > "$CONSOLE_PATH/.env"
+    FROM_DIR="" SERVER_BINARY_FILE="" FROM_SOURCE=false
+    for answer in 1 0; do
+        out=$(obtain_server_binary() { echo "from ${RELEASE_BASE_URL:-.env}"; return 1; }; repair_binaries 2>&1) && fail "a repair without a release went on"
+        case "$answer $out" in
+            "1 "*"asked: "*another/neodesk*"from https://github.com/neo-stk/neodesk/releases/latest/download"*|"0 "*"asked: "*another/neodesk*"from .env"*) ;;
+            *) fail "with another repository in .env: $out" ;;
+        esac
+    done
+    rm -f "$CONSOLE_PATH/.env"
+    menu_choose() { MENU_CHOICE=4; }
+    # What the installer put in itself stays
+    other
+    remember_binary "$(file_sum "$BIN")"
+    out=$(do_repair 2>&1 < /dev/null)
+    cmp -s "$BIN" "$TEST_DIR/other" || fail "a binary the installer put in was replaced: $out"
+    rm -rf "$TEST_DIR"
+)
+
 # neodesk-setup and neodesk are placed after an update that failed too.
 test_failed_update_places_the_commands() (
     load
@@ -3194,6 +3431,8 @@ test_self_signed_keeps_the_client_api_on_http
 test_port_taken_by_another_program
 test_release_signature
 test_command_line_is_a_checked_binary
+test_installed_binary_is_compared_with_its_release
+test_other_binary_makes_way_for_the_release
 test_failed_update_places_the_commands
 test_server_binary_runs_as_the_service_account
 test_nothing_changes_without_the_service_account
