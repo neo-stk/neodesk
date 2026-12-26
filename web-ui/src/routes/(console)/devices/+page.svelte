@@ -223,14 +223,19 @@
 	let fieldDefs = $state.raw<FieldDef[]>([]);
 	let fieldsCanEdit = $state(false);
 	let fieldsLoaded = $state(false);
+	let fieldsError = $state<string | null>(null);
 	const loadFields = () =>
 		first('fields', () => listDeviceFields())
 			.then((list) => {
 				fieldDefs = seenFields(list.fields, list.sees_restricted);
 				fieldsCanEdit = list.can_edit;
+				fieldsLoaded = true;
+				fieldsError = null;
 			})
-			.catch(() => (fieldDefs = []))
-			.finally(() => (fieldsLoaded = true));
+			// The fields loaded before stay, and with them the filters, columns and sort that use them
+			.catch((err: unknown) => {
+				fieldsError = err instanceof Error && err.message ? err.message : t('errors.server_error');
+			});
 
 	// The list: now, every 60 s while the tab is visible, once when it is shown again
 	$effect(() => poll(loadDevices, { every: 60_000 }));
@@ -1252,9 +1257,12 @@
 					selectLabel={(d) => t('table.select_row', { name: deviceName(d) || d.id })}
 					onrowclick={(d) => openDevice(d.id)}
 					{rowClass}
-					loading={!loaded || fieldsPending}
-					error={loadError && !devices.length ? loadError : null}
-					onretry={() => void quiet(loadDevices())}
+					loading={!loaded || (fieldsPending && !fieldsError)}
+					error={loadError && !devices.length ? loadError : fieldsPending ? fieldsError : null}
+					onretry={() => {
+						void quiet(loadDevices());
+						if (!fieldsLoaded) void loadFields();
+					}}
 					emptyText={devices.length ? t('devices.empty_text') : t('devices.empty_none')}
 					emptyActions={devices.length || !can('enrollment.approve') ? undefined : firstSteps}
 					virtualThreshold={tightTable && osDetails ? Infinity : LONG}

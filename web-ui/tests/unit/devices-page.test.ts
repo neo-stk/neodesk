@@ -13,6 +13,7 @@ vi.mock('$app/paths', () => ({ resolve: (p: string) => '/app' + (p || '/'), asse
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceState: vi.fn() }));
 
 import Page from '../../src/routes/(console)/devices/+page.svelte';
+import { deviceChanges } from '../../src/lib/devices/actions.svelte.ts';
 import { session } from '../../src/lib/state/session.svelte.ts';
 import { dismissAll } from '#lib/ui/toasts.svelte.ts';
 import { setLivePaused } from '#lib/state/live-updates.svelte.ts';
@@ -236,6 +237,36 @@ describe('device fields in the list', () => {
 		await userEvent.click(screen.getByRole('button', { name: 'devices.columns' }));
 		expect(screen.getByRole('checkbox', { name: 'Seats' })).toBeInTheDocument();
 		expect(screen.queryByRole('checkbox', { name: 'Contract code' })).toBeNull();
+	});
+
+	const LINK = 'http://localhost/app/devices?f=seats:min:10';
+	const fieldLoads = () => requests.filter((r) => r === 'GET /api/device-fields').length;
+
+	test('a field filter stays when loading the fields again fails', async () => {
+		pageUrl.url = new URL(LINK);
+		fieldList = FIELDS;
+		devices = DEVICES;
+		render(Page, early());
+		await screen.findByText('desk-1');
+		fieldList = null;
+		devices = [...DEVICES, { id: 'PC4', hostname: 'desk-4', tags: [], fields: { seats: 30 } }];
+		deviceChanges.revision++;
+		await screen.findByText('desk-4');
+		await vi.waitFor(() => expect(fieldLoads()).toBe(2));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(screen.queryByText('desk-2')).toBeNull();
+	});
+
+	test('a filtered list shows no device while the fields could not be loaded, and Retry loads them', async () => {
+		pageUrl.url = new URL(LINK);
+		devices = DEVICES;
+		render(Page, early());
+		const retry = await screen.findByRole('button', { name: /retry/i });
+		expect(screen.queryByText('desk-2')).toBeNull();
+		fieldList = FIELDS;
+		await userEvent.click(retry);
+		await screen.findByText('desk-1');
+		expect(screen.queryByText('desk-2')).toBeNull();
 	});
 
 	test('the search finds text field values', async () => {

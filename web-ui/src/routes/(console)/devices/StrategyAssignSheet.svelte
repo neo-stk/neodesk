@@ -1,7 +1,8 @@
 <!--
   Where an access rule applies: devices, users and device groups (a side
   sheet; the pick lists are long). A long device list has a filter above
-  it; ticked devices stay ticked while they are filtered out. Saving puts
+  it; ticked devices stay ticked while they are filtered out. The filter
+  searches every device, the list draws the first 500 matches. Saving puts
   the rule on the newly ticked targets and takes it off the unticked ones.
 -->
 <script lang="ts">
@@ -14,6 +15,7 @@
 		type StrategyTargets
 	} from '#lib/api/strategies.ts';
 	import { listUsers, type UserRow } from '#lib/api/users.ts';
+	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -66,13 +68,14 @@
 		);
 	});
 
+	/** The most devices the list draws */
+	const DRAWN = 500;
 	const deviceItems = $derived(
-		devices.slice(0, 500).map((d) => ({ key: d.id, label: d.hostname ? `${d.id}, ${d.hostname}` : d.id }))
+		devices.map((d) => ({ key: d.id, label: d.hostname ? `${d.id}, ${d.hostname}` : d.id }))
 	);
 	const q = $derived(filter.trim().toLowerCase());
-	const shownDevices = $derived(
-		q ? deviceItems.filter((i) => i.label.toLowerCase().includes(q)) : deviceItems
-	);
+	const matches = $derived(q ? deviceItems.filter((i) => i.label.toLowerCase().includes(q)) : deviceItems);
+	const shownDevices = $derived(matches.slice(0, DRAWN));
 	const userItems = $derived(users.map((u) => u.username || String(u.id)).filter(Boolean));
 
 	function toggle(list: string[], key: string, on: boolean): string[] {
@@ -197,6 +200,14 @@
 					`${uid}-devices-title`
 				)}
 			</div>
+			{#if matches.length > shownDevices.length}
+				<p class="hint">
+					{t('devices.showing_count', {
+						shown: formatNumber(shownDevices.length),
+						total: formatNumber(matches.length)
+					})}
+				</p>
+			{/if}
 		</FormSection>
 		<FormSection title={t('devices.strategy_assign_users')} id="{uid}-users">
 			{@render picks(

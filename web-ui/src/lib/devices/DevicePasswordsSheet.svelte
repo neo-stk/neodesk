@@ -6,7 +6,6 @@
   counted.
 -->
 <script lang="ts">
-	import { ApiError } from '#lib/api/client.ts';
 	import { bulkSetPasswords, type PasswordTarget } from '#lib/api/devicePassword.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -18,6 +17,7 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import DevicePasswordPolicy from './DevicePasswordPolicy.svelte';
+	import { passwordRefusal } from './password-refusal.ts';
 
 	let {
 		targetType,
@@ -57,7 +57,7 @@
 			result = parts.join(' ');
 			toast.success(t('devices.device_password_bulk_done', { count: formatNumber(out.set) }));
 		} catch (err) {
-			error = err instanceof ApiError ? err.code || err.message : String(err);
+			error = passwordRefusal(err, t('devices.device_password_save_failed'));
 		} finally {
 			busy = false;
 		}

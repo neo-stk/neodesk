@@ -109,6 +109,12 @@ const int = (x: number | null, d: number) => {
 	return x !== null && Number.isFinite(n) && n >= 0 ? n : d;
 };
 
+/** A limit in the editor's unit as the API takes it: whole bits or bytes; only an empty field, 0 or less is no limit */
+const limitOut = (x: number | null, unit: number) => {
+	const n = Number(x);
+	return Number.isFinite(n) && n > 0 ? Math.max(1, Math.round(n * unit)) : 0;
+};
+
 /** What POST .../policies/:device/<category> gets (same fields as the old page) */
 export function rcBody(category: RcCategory, v: RcValues): Raw {
 	switch (category) {
@@ -138,8 +144,8 @@ export function rcBody(category: RcCategory, v: RcValues): Raw {
 			return {
 				cpu_limit_percent: int(v.quotas.cpu_limit_percent, 100),
 				ram_limit_percent: int(v.quotas.ram_limit_percent, 100),
-				bandwidth_limit_bps: int(v.quotas.bandwidth_limit_mbit, 0) * MBIT,
-				disk_quota_bytes: int(v.quotas.disk_quota_gb, 0) * GB,
+				bandwidth_limit_bps: limitOut(v.quotas.bandwidth_limit_mbit, MBIT),
+				disk_quota_bytes: limitOut(v.quotas.disk_quota_gb, GB),
 				process_whitelist: entries(v.quotas.process_whitelist)
 			};
 	}

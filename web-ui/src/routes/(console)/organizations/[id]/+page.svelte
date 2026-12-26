@@ -117,15 +117,6 @@
 		return () => window.removeEventListener('hashchange', onHash);
 	});
 
-	$effect(() => {
-		if (!jumpTo) return;
-		void tick().then(() =>
-			requestAnimationFrame(() =>
-				document.getElementById(`section-${jumpTo}`)?.scrollIntoView({ block: 'start' })
-			)
-		);
-	});
-
 	/* ── Data ── */
 
 	let org = $state.raw<Organization | null>(null);
@@ -244,6 +235,25 @@
 	$effect(() => {
 		setPageTitle(org?.name || t('organizations.detail'));
 		return () => setPageTitle(null);
+	});
+
+	// Once the lists above and in the section have answered, so nothing moves it afterwards
+	let jumped = false;
+	const jumpReady = $derived(
+		!!org &&
+			(jumpTo === 'invitations'
+				? (!canReadMembers || !!members || !!membersError) &&
+					(!canUsers || !!invitations || !!invitationsError)
+				: (!!devices || !!devicesError) && (!!deviceGroups || !!groupsError))
+	);
+	$effect(() => {
+		if (!jumpTo || jumped || !jumpReady) return;
+		jumped = true;
+		void tick().then(() =>
+			requestAnimationFrame(() =>
+				document.getElementById(`section-${jumpTo}`)?.scrollIntoView({ block: 'start' })
+			)
+		);
 	});
 
 	/* ── Side column ── */

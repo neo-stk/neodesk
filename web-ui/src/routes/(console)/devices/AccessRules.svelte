@@ -89,7 +89,7 @@
 							: t('devices.strategy_assign_none')
 					];
 				} catch {
-					return [r.guid, t('devices.strategy_assign_none')];
+					return [r.guid, t('commercialization.ui.error_assignments')];
 				}
 			})
 		);
@@ -158,7 +158,7 @@
 {#snippet settingsCell(r: Strategy)}{t('devices.strategy_permissions_count', {
 		count: formatNumber(Object.keys(r.permissions).length)
 	})}{/snippet}
-{#snippet appliedCell(r: Strategy)}{applied[r.guid] ?? t('devices.strategy_assign_none')}{/snippet}
+{#snippet appliedCell(r: Strategy)}{applied[r.guid] ?? t('common.loading')}{/snippet}
 {#snippet statusCell(r: Strategy)}<Status
 		tone={r.enabled ? 'good' : 'neutral'}
 		label={r.enabled ? t('devices.strategy_enabled') : t('devices.strategy_disabled')}
@@ -189,7 +189,7 @@
 			{:else if loadError}
 				<p class="state is-error">
 					{loadError}
-					<Button size="sm" icon={ICONS.refresh} onclick={() => void load()}>{t('actions.retry')}</Button>
+					<Button size="sm" icon={ICONS.refresh} onclick={() => void reload()}>{t('actions.retry')}</Button>
 				</p>
 			{:else if !rules.length}
 				<!-- The note above already says what a rule does -->

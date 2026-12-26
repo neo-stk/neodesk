@@ -175,13 +175,17 @@ describe('USB and drive access', () => {
 		});
 	});
 
-	test('numbers: empty or negative fall back, fractions are cut', () => {
+	test('numbers: empty or negative fall back, a fraction of a limit is kept', () => {
 		const v = rcValuesFrom(null);
 		v.monitors.max_count = null;
 		v.quotas.bandwidth_limit_mbit = -3;
 		v.quotas.disk_quota_gb = 2.7;
 		expect(rcBody('monitors', v).max_count).toBe(0);
-		expect(rcBody('quotas', v)).toMatchObject({ bandwidth_limit_bps: 0, disk_quota_bytes: 2_000_000_000 });
+		expect(rcBody('quotas', v)).toMatchObject({ bandwidth_limit_bps: 0, disk_quota_bytes: 2_700_000_000 });
+		// A small limit is never saved as 0, which means no limit
+		v.quotas.bandwidth_limit_mbit = 0.5;
+		v.quotas.disk_quota_gb = 1e-12;
+		expect(rcBody('quotas', v)).toMatchObject({ bandwidth_limit_bps: 500_000, disk_quota_bytes: 1 });
 	});
 
 	test('only changed kinds of rules are saved', () => {

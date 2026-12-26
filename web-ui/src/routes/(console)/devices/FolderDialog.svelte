@@ -55,6 +55,7 @@
 
 	let userGroups = $state.raw<UserGroup[]>([]);
 	let groupsLoaded = $state(false);
+	let groupsFailed = $state(false);
 	/** Who may see the folder is managing accounts: user.edit */
 	const editsAccess = can('user.edit');
 
@@ -68,7 +69,7 @@
 				userGroups = g;
 				groupsLoaded = true;
 			},
-			() => (groupsLoaded = true)
+			() => (groupsFailed = true)
 		);
 	});
 
@@ -193,6 +194,8 @@
 							{/each}
 						</ul>
 					</div>
+				{:else if groupsFailed}
+					<p class="error" role="alert">{t('users.groups_failed')}</p>
 				{:else if groupsLoaded}
 					<p class="hint">
 						{t('devices.no_user_groups')}
@@ -227,6 +230,11 @@
 	.hint {
 		margin: 0;
 		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
+	.error {
+		margin: 0;
+		color: var(--danger);
 		font-size: var(--text-sm);
 	}
 	.swatches {
