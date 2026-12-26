@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -363,6 +366,45 @@ func TestAComputersTicketIsChecked(t *testing.T) {
 			}
 			if title := decode(t, rec)["ticket"].(map[string]any)["title"]; title != want {
 				t.Errorf("title of %d characters stored as %v, want %q", len([]rune(sent)), title, want)
+			}
+		}
+	})
+}
+
+// A ticket or a reply whose files can't all be stored leaves nothing
+// behind, so the app's next try doesn't leave a second one.
+func TestATicketIsStoredWithItsFilesOrNotAtAll(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		g := newDeviceGroup(t, db)
+		id := g.openTicket()
+		left := func() string {
+			var tickets, comments, files int
+			if err := db.QueryRow(context.Background(), `SELECT (SELECT COUNT(*) FROM tickets), (SELECT COUNT(*) FROM ticket_comments), (SELECT COUNT(*) FROM ticket_attachments)`).
+				Scan(&tickets, &comments, &files); err != nil {
+				t.Fatal(err)
+			}
+			onDisk, err := os.ReadDir(g.h.uploads)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return fmt.Sprint(tickets, " tickets, ", comments, " comments, ", files, " files, ", len(onDisk), " on the disk")
+		}
+		before := left()
+		// The second file of each request can't be stored
+		random, calls := g.h.random, 0
+		g.h.random = func(b []byte) (int, error) {
+			if calls++; calls%2 == 0 {
+				return 0, errors.New("no space left on device")
+			}
+			return random(b)
+		}
+		files := `"files":[{"name":"a.txt","data_b64":"` + b64("a") + `"},{"name":"b.txt","data_b64":"` + b64("b") + `"}]`
+		for _, target := range []string{"/api/tickets/nd", "/api/tickets/nd/" + id + "/comments"} {
+			if rec := g.device(tokenA, "POST", target, `{"title":"Again","body":"Again",`+files+`}`); rec.Code != 500 {
+				t.Errorf("%s: %d %s", target, rec.Code, rec.Body.String())
+			}
+			if after := left(); after != before {
+				t.Errorf("%s left %s, before %s", target, after, before)
 			}
 		}
 	})

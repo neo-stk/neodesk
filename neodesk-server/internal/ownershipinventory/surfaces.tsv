@@ -1780,6 +1780,7 @@ job	LAN discovery	console/server	platform-job
 job	account life cycle	console/routes/users/routes	platform-job
 job	alert engine	console/server	tenant-job
 job	alert sweep	console/server	tenant-job
+job	approved names	console/routes/registration/routes	tenant-job
 job	audit chain	console/server	platform-job
 job	audit forwarding	console/server	tenant-job
 job	chat device credentials	console/server	tenant-job

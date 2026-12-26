@@ -1,6 +1,7 @@
 package registration
 
 import (
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -39,14 +40,19 @@ func (h *handlers) enrollmentHistory(w http.ResponseWriter, r *http.Request) {
 // folder and the device groups and the approval is audited. The answer is
 // the API client's, or 500 {success: false, error, data} when the folder
 // or the device groups could not be assigned. A sync_mode that is no
-// text, and group_guids that are no list of text, answer 400 before the
-// API server is asked.
+// text, and group_guids that are no list of text or name too many groups,
+// answer 400 before the API server is asked.
 func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 	body := jsreq.Body(r)
 	field := func(name string) any { return jsreq.Prop(body, name) }
 	syncMode, groupGUIDs := field("sync_mode"), field("group_guids")
 	mode, guids, problem := approvalFields(syncMode, groupGUIDs)
+	if problem == "" {
+		if _, err := groupGUIDList(groupGUIDs); err != nil {
+			problem = err.Error()
+		}
+	}
 	if problem != "" {
 		failure(w, r, http.StatusBadRequest, problem)
 		return
@@ -181,23 +187,29 @@ func (h *handlers) enrollmentClearRejection(w http.ResponseWriter, r *http.Reque
 
 var groupGUIDPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]+$`)
 
-// applyGroups is applyDeviceGroupMemberships: for a list of device group
-// guids (at most 100 good ones), the device becomes a stored member of
-// each manual group the account may see that the list names, and stops
-// being one of the others. Nothing happens for a device the API server
-// does not know or the account may not see. A guid that is not text is
-// read as String() made it; one String() throws on ends it all.
-func (h *handlers) applyGroups(r *http.Request, deviceID string, groupGUIDs any) error {
+// maxApprovalGroups is the most device groups an approval names.
+const maxApprovalGroups = 100
+
+var errGroupGUIDs = errors.New("Invalid group_guids")
+
+// groupGUIDList reads the device groups of an approval: the guids of the
+// right form, each once. A guid that is not text is read as String() made
+// it. It fails with errGroupGUIDs for a value that is no list, for an
+// entry String() throws on and for more than maxApprovalGroups guids.
+func groupGUIDList(groupGUIDs any) ([]string, error) {
+	if !goapi.Truthy(groupGUIDs) {
+		return nil, nil
+	}
 	list, ok := groupGUIDs.([]any)
-	if !ok || len(list) == 0 {
-		return nil
+	if !ok {
+		return nil, errGroupGUIDs
 	}
 	var guids []string
 	seen := map[string]bool{}
 	for _, item := range list {
 		s, err := text(item)
 		if err != nil {
-			return err
+			return nil, errGroupGUIDs
 		}
 		if s == "" || length(s) > 80 || !groupGUIDPattern.MatchString(s) || seen[s] {
 			continue
@@ -205,23 +217,46 @@ func (h *handlers) applyGroups(r *http.Request, deviceID string, groupGUIDs any)
 		seen[s] = true
 		guids = append(guids, s)
 	}
-	if len(guids) > 100 {
+	if len(guids) > maxApprovalGroups {
+		return nil, errGroupGUIDs
+	}
+	return guids, nil
+}
+
+// errDeviceHidden refuses device groups for a device the account may not
+// see.
+var errDeviceHidden = errors.New("the account may not see the device")
+
+// applyGroups is applyDeviceGroupMemberships: for a list of device group
+// guids (groupGUIDList), the device becomes a stored member of
+// each manual group the account may see that the list names, and stops
+// being one of the others. A device the API server does not have yet is a
+// member from its first connection on. It fails for a device the account
+// may not see and for one that can't be read.
+func (h *handlers) applyGroups(r *http.Request, deviceID string, groupGUIDs any) error {
+	if list, _ := groupGUIDs.([]any); len(list) == 0 {
 		return nil
 	}
-	ctx := r.Context()
-	device := h.d.Backend.GetDeviceByID(ctx, deviceID, false)
-	if device == nil {
-		return nil
-	}
-	all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
-	user := kit.User(r)
-	scoped := devicegroups.ScopeDevices([]*goapi.Object{device})
-	allowed, err := h.d.Access.UserCanAccessDevice(ctx, devicegroups.ScopeUser(user), &scoped[0], devicegroups.ScopeDevices(all))
+	guids, err := groupGUIDList(groupGUIDs)
 	if err != nil {
 		return err
 	}
-	if !allowed {
-		return nil
+	ctx := r.Context()
+	user := kit.User(r)
+	device, err := h.d.Backend.FindDevice(ctx, deviceID)
+	if err != nil {
+		return err
+	}
+	if device != nil {
+		all := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
+		scoped := devicegroups.ScopeDevices([]*goapi.Object{device})
+		allowed, err := h.d.Access.UserCanAccessDevice(ctx, devicegroups.ScopeUser(user), &scoped[0], devicegroups.ScopeDevices(all))
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return errDeviceHidden
+		}
 	}
 	groups, err := h.d.DeviceGroups.AllDeviceGroups(ctx)
 	if err != nil {

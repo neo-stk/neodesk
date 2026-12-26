@@ -237,7 +237,8 @@ the collation of the database on PostgreSQL.
 | Default favicon | `<console>/public/favicon.svg` | `FaviconFile` |
 
 An uploaded picture stays until something removes it: a new logo
-replaces the old file of its setting (`RemovePreviousPicture`), Delete in
+replaces the old file of its setting unless that is in use elsewhere
+(`RemovePreviousPicture`), Delete in
 the background library removes a background nothing uses
 (`DeleteBackground`), and Reset with "also delete uploaded pictures"
 removes every logo and background no saved profile uses

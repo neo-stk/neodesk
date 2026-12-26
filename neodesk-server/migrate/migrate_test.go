@@ -17,13 +17,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // execSQLite runs statements on the SQLite file at path, creating it in WAL
 // mode as the servers and the Node console do.
 func execSQLite(t *testing.T, path string, stmts ...string) {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=journal_mode(WAL)")
+	db, err := sql.Open("sqlite", sqliteuri.File(path, "_pragma=journal_mode(WAL)"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +40,7 @@ func execSQLite(t *testing.T, path string, stmts ...string) {
 // is opened as immutable, so a -wal next to it is not read.
 func countRows(t *testing.T, path, table string) int {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1")
+	db, err := sql.Open("sqlite", sqliteuri.File(path, "mode=ro&immutable=1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func exists(path string) bool {
 // tableExistsIn reports whether the SQLite file at path has the table.
 func tableExistsIn(t *testing.T, path, table string) bool {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1")
+	db, err := sql.Open("sqlite", sqliteuri.File(path, "mode=ro&immutable=1"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,6 +462,46 @@ func TestPG2SQLiteReplacesAnExistingDestinationOnlyWhenTheCopySucceeds(t *testin
 	if left := leftovers(t, dir, "db_v2.sqlite3"); len(left) != 0 {
 		t.Errorf("files left behind: %v", left)
 	}
+}
+
+// A path with characters that mean something in SQLite's addresses is the
+// file that is read, backed up and written.
+func TestPathsWithURICharacters(t *testing.T) {
+	odd := func(t *testing.T) string {
+		dir := filepath.Join(t.TempDir(), "neo#desk%41")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	t.Run("rust2go", func(t *testing.T) {
+		dir := odd(t)
+		src, dst := filepath.Join(dir, "db_v2.sqlite3"), filepath.Join(dir, "neodesk.sqlite3")
+		execSQLite(t, src, rustPeerTable,
+			`INSERT INTO peer (guid, id, uuid, pk, info) VALUES (x'01', '123456789', x'02', x'03', '{}')`)
+		if err := runRust2Go(src, dst, false); err != nil {
+			t.Fatal(err)
+		}
+		if n := countRows(t, dst, "peers"); n != 1 {
+			t.Errorf("%d peers in the new database, want 1", n)
+		}
+	})
+	t.Run("PostgreSQL and back", func(t *testing.T) {
+		file := filepath.Join(odd(t), "neodesk.sqlite3")
+		if err := runPG2SQLite(pgDSN(t, `INSERT INTO peers (id) VALUES ('123456789')`), file, moveOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if n := countRows(t, file, "peers"); n != 1 {
+			t.Errorf("%d peers in the SQLite file, want 1", n)
+		}
+		back := pgDSN(t)
+		if err := runSQLite2PG(file, back, moveOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if n := countPG(t, back, "peers"); n != 1 {
+			t.Errorf("%d peers back in PostgreSQL, want 1", n)
+		}
+	})
 }
 
 // countPG counts the rows of table in the PostgreSQL schema dsn names.

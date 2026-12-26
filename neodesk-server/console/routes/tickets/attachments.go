@@ -192,6 +192,7 @@ func (h *handlers) keepFile(ctx context.Context, t *ticket, name, mimetype strin
 		return jsbind.Cell{}, err
 	}
 	if err := os.WriteFile(storagePath, file, 0o666); err != nil {
+		_ = os.Remove(storagePath) // what fitted on a full disk
 		return jsbind.Cell{}, err
 	}
 	mediatype := "application/octet-stream"

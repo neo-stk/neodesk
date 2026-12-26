@@ -230,7 +230,12 @@ func (h *handlers) ownEmail(r *http.Request) string {
 
 // unsubscribedList answers GET /api/settings/email/unsubscribed.
 func (h *handlers) unsubscribedList(w http.ResponseWriter, r *http.Request) {
-	kit.JSON(w, r, http.StatusOK, map[string]any{"unsubscribed": h.d.Mail.UnsubscribedList(r.Context())})
+	list, err := h.d.Mail.UnsubscribedList(r.Context())
+	if err != nil {
+		h.serverError(w, r, "Read who turned mails off", err)
+		return
+	}
+	kit.JSON(w, r, http.StatusOK, map[string]any{"unsubscribed": list})
 }
 
 // resubscribe answers POST /api/settings/email/unsubscribed/resubscribe
@@ -245,11 +250,15 @@ func (h *handlers) resubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.d.Mail.SetUnsubscribed(r.Context(), body.Kind, body.Address, false); err != nil {
+		if !errors.Is(err, mail.ErrUnknownNotification) {
+			h.serverError(w, r, "Turn mails on again", err)
+			return
+		}
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.unknown_notification", nil), "invalid_kind")
 		return
 	}
 	_ = h.d.LogAction(r, "mail_resubscribed", "Turned "+body.Kind+" mails on again for an address")
-	kit.JSON(w, r, http.StatusOK, map[string]any{"unsubscribed": h.d.Mail.UnsubscribedList(r.Context())})
+	h.unsubscribedList(w, r)
 }
 
 // unsubscribePage answers GET /mail/unsubscribe?t=: what the link turns

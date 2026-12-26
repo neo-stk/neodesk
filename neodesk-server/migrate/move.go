@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/schema"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sqliteuri"
 )
 
 // moveOptions are the flags of sqlite2pg and pg2sqlite.
@@ -69,7 +70,7 @@ func runSQLite2PG(srcPath, dstDSN string, opts moveOptions) error {
 	log.Printf("Backup created: %s", bp)
 
 	ctx := context.Background()
-	src, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(5000)", srcPath))
+	src, err := sql.Open("sqlite", sqliteuri.File(srcPath, "mode=ro&_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return fmt.Errorf("open source: %w", err)
 	}
@@ -154,7 +155,7 @@ func runPG2SQLite(srcDSN, dstPath string, opts moveOptions) error {
 		if err := createSchema(ctx, path, consoleFirst); err != nil {
 			return 0, err
 		}
-		dst, err := sql.Open("sqlite", fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)", path))
+		dst, err := sql.Open("sqlite", sqliteuri.File(path, "_pragma=busy_timeout(5000)"))
 		if err != nil {
 			return 0, fmt.Errorf("open destination: %w", err)
 		}

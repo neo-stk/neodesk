@@ -33,6 +33,11 @@ func BackgroundTarget(target string) bool {
 // the sign-in page, custom CSS. The stored settings count in either
 // branding mode.
 func (s *Service) PicturesInUse(ctx context.Context) (map[string]bool, error) {
+	return s.picturesNamed(ctx, "")
+}
+
+// picturesNamed is PicturesInUse without what the setting except names.
+func (s *Service) picturesNamed(ctx context.Context, except string) (map[string]bool, error) {
 	rows, err := getBrandingConfig(ctx, s.opts.DB)
 	if err != nil {
 		return nil, wrap("read the branding settings", err)
@@ -43,7 +48,9 @@ func (s *Service) PicturesInUse(ctx context.Context) (map[string]bool, error) {
 	}
 	texts := profiles
 	for _, row := range rows {
-		texts = append(texts, row.value)
+		if row.key != except {
+			texts = append(texts, row.value)
+		}
 	}
 	used := map[string]bool{}
 	for _, text := range texts {

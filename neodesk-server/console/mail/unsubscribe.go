@@ -9,9 +9,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
-	"sync"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // The notifications a reader can turn off from the mail itself: each
@@ -36,30 +38,46 @@ const (
 // UnsubscribePath is the route of the links, below the console's address.
 const UnsubscribePath = "/mail/unsubscribe"
 
-var unsubscribeMu sync.Mutex
+var errNoDatabase = errors.New("no database")
 
 // unsubscribeKey is the signing key, made and stored when there is none.
+// The key is always the stored one: of two consoles that make one at the
+// same moment, both sign with the first.
 func (s *Service) unsubscribeKey(ctx context.Context) ([]byte, error) {
 	if s.opts.DB == nil {
-		return nil, errors.New("no database")
+		return nil, errNoDatabase
 	}
-	unsubscribeMu.Lock()
-	defer unsubscribeMu.Unlock()
-	raw, ok, err := getSetting(ctx, s.opts.DB, unsubscribeKeyRow)
+	raw, _, err := getSetting(ctx, s.opts.DB, unsubscribeKeyRow)
 	if err != nil {
 		return nil, err
 	}
-	if key, err := hex.DecodeString(raw); ok && err == nil && len(key) == 32 {
+	if key, ok := signingKey(raw); ok {
 		return key, nil
 	}
-	key := make([]byte, 32)
-	if _, err := rand.Read(key); err != nil {
+	fresh := make([]byte, 32)
+	if _, err := rand.Read(fresh); err != nil {
 		return nil, err
 	}
-	if err := setSetting(ctx, s.opts.DB, unsubscribeKeyRow, hex.EncodeToString(key)); err != nil {
+	// A value that is no key gives way, another console's key does not
+	if _, err := s.opts.DB.Exec(ctx, `INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE settings.value = ?`,
+		unsubscribeKeyRow, hex.EncodeToString(fresh), raw); err != nil {
+		return nil, fmt.Errorf("write setting %s: %w", unsubscribeKeyRow, err)
+	}
+	if raw, _, err = getSetting(ctx, s.opts.DB, unsubscribeKeyRow); err != nil {
 		return nil, err
+	}
+	key, ok := signingKey(raw)
+	if !ok {
+		return nil, fmt.Errorf("setting %s holds no key", unsubscribeKeyRow)
 	}
 	return key, nil
+}
+
+// signingKey reads a stored key; ok is false for a value that is none.
+func signingKey(raw string) (key []byte, ok bool) {
+	key, err := hex.DecodeString(raw)
+	return key, err == nil && len(key) == 32
 }
 
 func normalAddress(addr string) string { return strings.ToLower(strings.TrimSpace(addr)) }
@@ -74,7 +92,7 @@ func sign(key []byte, payload string) string {
 // the address: the kind and the address, signed.
 func (s *Service) UnsubscribeToken(ctx context.Context, kind, addr string) (string, error) {
 	if !notifyKinds[kind] {
-		return "", errors.New("unknown notification")
+		return "", ErrUnknownNotification
 	}
 	key, err := s.unsubscribeKey(ctx)
 	if err != nil {
@@ -120,54 +138,85 @@ func (s *Service) ReadUnsubscribeToken(ctx context.Context, token string) (kind,
 }
 
 // unsubscribed reads the addresses that turned each kind off.
-func (s *Service) unsubscribed(ctx context.Context) map[string][]string {
-	out := map[string][]string{}
+func (s *Service) unsubscribed(ctx context.Context) (map[string][]string, error) {
 	if s.opts.DB == nil {
-		return out
+		return map[string][]string{}, nil
 	}
 	raw, ok, err := getSetting(ctx, s.opts.DB, unsubscribedRow)
-	if err != nil || !ok {
-		return out
+	if err != nil {
+		return nil, err
 	}
-	_ = json.Unmarshal([]byte(raw), &out)
-	return out
+	if !ok {
+		return map[string][]string{}, nil
+	}
+	return parseUnsubscribed(raw)
 }
 
-// Unsubscribed reports whether the address turned the kind off.
-func (s *Service) Unsubscribed(ctx context.Context, kind, addr string) bool {
-	return slices.Contains(s.unsubscribed(ctx)[kind], normalAddress(addr))
+func parseUnsubscribed(raw string) (map[string][]string, error) {
+	out := map[string][]string{}
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, fmt.Errorf("read setting %s: %w", unsubscribedRow, err)
+	}
+	return out, nil
 }
+
+// Unsubscribed reports whether the address turned the kind off. The error
+// is a list that can't be read: nobody may be mailed on it.
+func (s *Service) Unsubscribed(ctx context.Context, kind, addr string) (bool, error) {
+	all, err := s.unsubscribed(ctx)
+	return slices.Contains(all[kind], normalAddress(addr)), err
+}
+
+// ErrUnknownNotification refuses a kind of notification there is none of.
+var ErrUnknownNotification = errors.New("unknown notification")
 
 // SetUnsubscribed turns the kind off (off true) or on again for the
-// address.
+// address. The list is read and written in one transaction that holds its
+// row, so of two changes at once, also on two consoles, none is lost.
 func (s *Service) SetUnsubscribed(ctx context.Context, kind, addr string, off bool) error {
-	if !notifyKinds[kind] || s.opts.DB == nil {
-		return errors.New("unknown notification")
+	if !notifyKinds[kind] {
+		return ErrUnknownNotification
 	}
-	unsubscribeMu.Lock()
-	defer unsubscribeMu.Unlock()
-	all := s.unsubscribed(ctx)
-	addr = normalAddress(addr)
-	list := slices.DeleteFunc(all[kind], func(a string) bool { return a == addr })
-	if off {
-		list = append(list, addr)
-		slices.Sort(list)
+	if s.opts.DB == nil {
+		return errNoDatabase
 	}
-	all[kind] = list
-	text, err := json.Marshal(all)
-	if err != nil {
-		return err
-	}
-	return setSetting(ctx, s.opts.DB, unsubscribedRow, string(text))
+	return s.opts.DB.InTx(ctx, func(tx *store.Tx) error {
+		if _, err := tx.Exec(ctx, "INSERT INTO settings (key, value) VALUES (?, '{}') ON CONFLICT(key) DO NOTHING", unsubscribedRow); err != nil {
+			return fmt.Errorf("write setting %s: %w", unsubscribedRow, err)
+		}
+		var raw string
+		if err := tx.QueryRow(ctx, "SELECT value FROM settings WHERE key = ?"+tx.Pick("", " FOR UPDATE"), unsubscribedRow).Scan(&raw); err != nil {
+			return fmt.Errorf("read setting %s: %w", unsubscribedRow, err)
+		}
+		all, err := parseUnsubscribed(raw)
+		if err != nil {
+			return err
+		}
+		addr := normalAddress(addr)
+		list := slices.DeleteFunc(all[kind], func(a string) bool { return a == addr })
+		if off {
+			list = append(list, addr)
+			slices.Sort(list)
+		}
+		all[kind] = list
+		text, err := json.Marshal(all)
+		if err != nil {
+			return err
+		}
+		return setSetting(ctx, tx, unsubscribedRow, string(text))
+	})
 }
 
 // UnsubscribedList is every address that turned a kind off, by kind.
-func (s *Service) UnsubscribedList(ctx context.Context) map[string][]string {
-	all := s.unsubscribed(ctx)
+func (s *Service) UnsubscribedList(ctx context.Context) (map[string][]string, error) {
+	all, err := s.unsubscribed(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for kind := range notifyKinds {
 		if all[kind] == nil {
 			all[kind] = []string{}
 		}
 	}
-	return all
+	return all, nil
 }

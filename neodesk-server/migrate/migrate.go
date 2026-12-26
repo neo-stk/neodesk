@@ -626,7 +626,7 @@ func createBackup(srcPath string) (string, error) {
 // writeBackup fills the empty file at backupPath with a snapshot of the
 // database at srcPath and gives it mode perm.
 func writeBackup(srcPath, backupPath string, perm os.FileMode) error {
-	src, err := sql.Open("sqlite", fmt.Sprintf("file:%s?mode=ro&_pragma=busy_timeout(5000)", srcPath))
+	src, err := sql.Open("sqlite", sqliteuri.File(srcPath, "mode=ro&_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return err
 	}
@@ -753,7 +753,7 @@ func writeSQLiteFile(dstPath string, overwrite bool, build func(tmpPath string) 
 // fill on it. The file stays in rollback-journal mode, so after Close it
 // is one file.
 func fillSQLite(path string, fill func(*sql.DB) (int, error)) (int, error) {
-	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)", path))
+	db, err := sql.Open("sqlite", sqliteuri.File(path, "_pragma=busy_timeout(5000)"))
 	if err != nil {
 		return 0, fmt.Errorf("open destination: %w", err)
 	}

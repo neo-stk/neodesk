@@ -302,7 +302,7 @@ func UpgradeEnv(args []string, env Env) int {
 	if err != nil {
 		return fail("keep the old file as %s: %v", backup, err)
 	}
-	if err := rewrite(path, []byte(plan.Text)); err != nil {
+	if err := serverinfo.WriteEnvFile(path, []byte(plan.Text)); err != nil {
 		return fail("write %s: %v (the old file is %s)", path, err, backup)
 	}
 	if kept {
@@ -332,22 +332,4 @@ func keepBackup(backup string, content []byte) (bool, error) {
 		return false, err
 	}
 	return true, f.Close()
-}
-
-// rewrite replaces a file's content in place, which keeps its owner, mode
-// and access rules.
-func rewrite(path string, content []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(content); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	return f.Close()
 }

@@ -67,7 +67,7 @@ func RetireEnvDefaults(path string) ([]string, error) {
 	if crlf {
 		text = strings.ReplaceAll(text, "\n", "\r\n")
 	}
-	if err := rewrite(path, []byte(text)); err != nil {
+	if err := serverinfo.WriteEnvFile(path, []byte(text)); err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return changed, nil
