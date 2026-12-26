@@ -2,8 +2,6 @@ package clientrelease
 
 import (
 	"context"
-	"crypto/ed25519"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -213,15 +211,7 @@ func (s *Service) readCompanionRelease(ctx context.Context, repo string) ([]byte
 // Companion's sku under either name, and a SHA-256 for each file.
 func (s *Service) checkedCompanionRelease(tag string, manifest, sig []byte) (*release, error) {
 	rel := &release{tag: tag, assets: map[string]asset{}, source: "github"}
-	settings := s.companionSettings()
-	keyText := strings.TrimSpace(settings.PublicKey)
-	if keyText == "" {
-		keyText = companionreleases.DefaultPublicKey
-	}
-	key, err := base64.StdEncoding.DecodeString(keyText)
-	signature, sigErr := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
-	if err != nil || sigErr != nil || len(key) != ed25519.PublicKeySize || len(signature) != ed25519.SignatureSize ||
-		!ed25519.Verify(ed25519.PublicKey(key), manifest, signature) {
+	if !companionreleases.VerifyManifest(s.companionSettings().PublicKey, manifest, sig) {
 		return nil, fmt.Errorf("the signature of the manifest of release %s does not verify", tag)
 	}
 	rel.verified = true

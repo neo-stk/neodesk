@@ -477,3 +477,14 @@ func TestFolderOffersTheNewestVersion(t *testing.T) {
 		t.Errorf("release %s, want 1.10.0", tag)
 	}
 }
+
+// The key without its last "=" works here as in the import.
+func TestCompanionKeyWithoutPadding(t *testing.T) {
+	pub, priv := newKey(t)
+	files := companionRelease(priv, "neodesk-companion", map[string][]byte{"NeoDesk-Companion-1.0.0-x64.exe": []byte("exe")})
+	env := map[string]string{"NEODESK_COMPANION_RELEASE_PUBLIC_KEY": base64.RawStdEncoding.EncodeToString(pub)}
+	s := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return env[k] }})
+	if _, err := s.checkedCompanionRelease("companion-v1.0.0", files["manifest.json"], files["manifest.sig"]); err != nil {
+		t.Fatal(err)
+	}
+}
