@@ -167,6 +167,42 @@ describe('CDAP transfers that wait for the device', () => {
 	});
 });
 
+describe('the end of a CDAP session', () => {
+	function streaming() {
+		const s = new g.CDAPSession(document.createElement('canvas'), { deviceId: 'cdap-1' });
+		const ends: unknown[] = [];
+		s.on('disconnected', (reason: unknown) => ends.push(reason));
+		void s.connect();
+		const desktops = () => FakeSocket.made.filter((w) => w.url.endsWith('/desktop'));
+		const ws = desktops()[0]!;
+		ws.open();
+		ws.message(JSON.stringify({ type: 'ready', session_id: 's1' }));
+		return { s, ends, desktops, ws };
+	}
+
+	test('is said once, by the end message, the close or Disconnect', () => {
+		const { s, ends, ws } = streaming();
+		ws.message(JSON.stringify({ type: 'end', reason: 'agent_shutdown' }));
+		ws.ended('agent_shutdown');
+		s.disconnect();
+		expect(ends).toEqual(['agent_shutdown']);
+	});
+
+	test('does not come when the session changes the video format: it connects again once the socket closed', () => {
+		const { s, ends, desktops, ws } = streaming();
+		s._handleCodecFailed('av1');
+		expect(desktops()).toHaveLength(1);
+		ws.ended('codec_fallback');
+		expect(desktops()).toHaveLength(2);
+		expect(s.state).toBe('connecting');
+		expect(ends).toEqual([]);
+		s.disconnect();
+		desktops()[1]!.ended();
+		expect(desktops()).toHaveLength(2);
+		expect(ends).toEqual(['user']);
+	});
+});
+
 describe('Map keyboard mode on Linux peers', () => {
 	test('Delete, Pause and the arrows send their own X11 key codes', () => {
 		const code = (c: string) => g.RDKeyboardScancode.codeToScancode(c, 'Linux');

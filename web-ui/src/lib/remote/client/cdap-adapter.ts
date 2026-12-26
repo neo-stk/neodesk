@@ -424,6 +424,7 @@ export class CDAPSession {
 	/** The encoding the agent is currently sending (from desktop_meta; MJPEG until then) */
 	_activeFormat: string;
 	_codecString: string | null;
+	/** The socket closes to reconnect with another codec */
 	_codecFallbackDone: boolean;
 	_videoRenderedFrames: number;
 	/** RDVideo instance (lazy) */
@@ -604,7 +605,10 @@ export class CDAPSession {
 			console.warn('[CDAP] socket error');
 			this._emit('log', 'CDAP socket error');
 		});
-		ws.addEventListener('close', (e) => this._handleClose(e));
+		// Once the end was reported, the socket's close has nothing to add
+		ws.addEventListener('close', (e) => {
+			if (this._ws === ws) this._handleClose(e);
+		});
 
 		this._connectChat();
 
@@ -656,6 +660,8 @@ export class CDAPSession {
 		}
 		this._ws = null;
 		this._connected = false;
+		// A session that already ended said so
+		if (this._state === 'disconnected') return;
 		this._setState('disconnected');
 		this._emit('disconnected', 'user');
 	}
@@ -1026,6 +1032,25 @@ export class CDAPSession {
 	}
 
 	_handleClose(e: CloseEvent): void {
+		const reason = (e && e.reason) || 'closed';
+		debugLog('[CDAP] socket closed', e && e.code, reason);
+		if (this._codecFallbackDone) {
+			this._stopConnection();
+			this.connect().catch(() => {});
+			return;
+		}
+		this._ended(reason);
+	}
+
+	/** The session is over: said once, by the device's end message or by the socket's close */
+	_ended(reason: unknown): void {
+		this._stopConnection();
+		this._setState('disconnected');
+		this._emit('disconnected', reason);
+	}
+
+	/** Lets go of the socket and of what runs with it */
+	_stopConnection(): void {
 		this._unbindInput();
 		this._stopPresencePing();
 		this._stopStats();
@@ -1035,10 +1060,9 @@ export class CDAPSession {
 			this._readyTimer = null;
 		}
 		this._connected = false;
-		const reason = (e && e.reason) || 'closed';
-		debugLog('[CDAP] socket closed', e && e.code, reason);
-		this._setState('disconnected');
-		this._emit('disconnected', reason);
+		const ws = this._ws;
+		this._ws = null;
+		ws?.close();
 	}
 
 	_handleMessage(event: MessageEvent<unknown>): void {
@@ -1165,13 +1189,8 @@ export class CDAPSession {
 				break;
 
 			case 'end':
-				if (this._readyTimer) {
-					clearTimeout(this._readyTimer);
-					this._readyTimer = null;
-				}
 				debugLog('[CDAP] end', msg);
-				this._setState('disconnected');
-				this._emit('disconnected', msg.reason || 'agent_end');
+				this._ended(msg.reason || 'agent_end');
 				break;
 
 			default:
@@ -1295,17 +1314,8 @@ export class CDAPSession {
 		this._closeVideoDecoder();
 		this._gotKeyframe = false;
 		this._emit('log', 'Codec ' + c.toUpperCase() + ' failed — reconnecting with VP9/H.264…');
-		const ws = this._ws;
-		try {
-			if (ws) ws.close(4002, 'codec_fallback');
-		} catch {
-			/* noop */
-		}
-		setTimeout(() => {
-			if (this._state === 'disconnected' || this._state === 'error') {
-				this.connect().catch(() => {});
-			}
-		}, 400);
+		// _handleClose reconnects once the server let go of this session
+		this._ws?.close(4002, 'codec_fallback');
 	}
 
 	/**
