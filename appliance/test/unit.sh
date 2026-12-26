@@ -142,6 +142,90 @@ else
 	fail "the screen's menu: $(menu_entries)"
 fi
 
+# whiptail gets the title by its option, then the text and the size
+# shellcheck disable=SC2329 # the sourced function calls the stubs
+box_arguments() {
+	(
+		# shellcheck disable=SC1090 # the function alone
+		. <(sed -n '/^box() {/,/^}/p' "$here/../rootfs/usr/lib/neodesk-appliance/neodesk-console")
+		t() { printf '%s' "$2"; }
+		whiptail() { printf '[%s]' "$@"; }
+		box msgbox "The title" "The text" 12 70
+	)
+}
+case $(box_arguments) in
+'[--title][The title]'*'[--msgbox][The text][12][70]') pass "the screen's dialogs have their title, text and size" ;;
+*) fail "the screen's dialogs: $(box_arguments)" ;;
+esac
+
+# A new password goes to an account that exists. For another name the screen
+# asks whether it is to be a new administrator, and does nothing without a yes
+cat >"$work/fake-server" <<'EOF'
+#!/bin/sh
+# reset-password: knows the account admin alone
+cat >/dev/null
+echo "$*" >>"$FAKE_LOG"
+case "$*" in "reset-password --existing admin" | "reset-password "[!-]*) exit 0 ;; *) exit 4 ;; esac
+EOF
+chmod +x "$work/fake-server"
+export FAKE_LOG=$work/fake-server.log
+new_password() { NEODESK_APPLIANCE_SERVER_BIN=$work/fake-server run new-password "$@" 2>&1; }
+if [[ $(new_password admin) == Nd!* ]]; then
+	pass "a new password for an account that exists"
+else
+	fail "a new password for admin: $(new_password admin)"
+fi
+status=0
+out=$(new_password rescue) || status=$?
+if [ "$status" = 4 ] && [[ $out == *"no account rescue"*--create* ]]; then
+	pass "an unknown name makes no account and says what does"
+else
+	fail "a new password for an unknown name: $status $out"
+fi
+if [[ $(new_password rescue --create) == Nd!* ]] && [ "$(tail -n 1 "$FAKE_LOG")" = "reset-password rescue" ]; then
+	pass "--create makes a new administrator"
+else
+	fail "--create: $(tail -n 1 "$FAKE_LOG")"
+fi
+refused "another option than --create" new-password admin --verbose
+# asked ANSWER: what the screen runs for the name rescue when the question
+# ends with ANSWER
+# shellcheck disable=SC2329,SC2034 # the sourced function calls the stubs and reads the names
+asked() {
+	: >"$work/agent.log"
+	(
+		# shellcheck disable=SC1090 # the function alone
+		. <(sed -n '/^password_menu() {/,/^}/p' "$here/../rootfs/usr/lib/neodesk-appliance/neodesk-console")
+		# shellcheck source=appliance/rootfs/usr/lib/neodesk-appliance/texts.sh
+		. "$here/../rootfs/usr/lib/neodesk-appliance/texts.sh"
+		answer=$1
+		box() {
+			[ "$1" = yesno ] || { echo rescue >&2 && return; }
+			printf '%s\n' "$*" >"$work/question"
+			return "$answer"
+		}
+		message() { :; }
+		agent() {
+			echo "$*" >>"$work/agent.log"
+			[ $# = 3 ] || return 4
+		}
+		AGENT=agent TITLE=NeoDesk
+		exec 4>&1
+		password_menu
+	) >/dev/null || true
+	paste -sd'|' "$work/agent.log"
+}
+if [ "$(asked 0)" = "new-password rescue|new-password rescue --create" ] && grep -q 'no account rescue.*--defaultno' "$work/question"; then
+	pass "the screen makes a new administrator after a yes, and No is the default"
+else
+	fail "after a yes: $(asked 0), asked $(cat "$work/question")"
+fi
+if [ "$(asked 1)" = "new-password rescue" ]; then
+	pass "and none after a no"
+else
+	fail "after a no: $(asked 1)"
+fi
+
 # Verify release-dist.sh and release-check.sh with a fake binary matching VERSION
 ver=$(tr -d '[:space:]' <"$repo/VERSION")
 fake_bin="$work/neodesk-server-linux-amd64"

@@ -129,11 +129,11 @@ function showReady(): void {
 	restartFlow.view = 'ready';
 }
 
-function showFailed(code: string | null | undefined): void {
+function showFailed(code: string | null | undefined, why = ''): void {
 	stopPolling();
 	restartFlow.restarting = false;
 	if (restartFlow.item) restartFlow.item = { ...restartFlow.item, phase: 'failed' };
-	restartFlow.reason = restartReason(code);
+	restartFlow.reason = [restartReason(code), why].filter(Boolean).join(' ');
 	restartFlow.status = '';
 	restartFlow.view = 'failed';
 	restartFlow.rolledBack = code === 'service_restart_failed_rolled_back';
@@ -147,16 +147,21 @@ function showFailed(code: string | null | undefined): void {
 
 /**
  * A confirm that failed, answered or thrown: the stored restart says how it
- * ended (a refused restart is rolled back on the server), else `code`.
+ * ended (a refused restart is rolled back on the server), else `code`. A
+ * refusal in words (what the unit lacks) goes with it; a bare code does not.
  */
 async function showFailedFromServer(code: string | null | undefined): Promise<void> {
+	let why = '';
 	try {
 		const stored = await getPendingRestart();
-		if (stored?.error) code = stored.error;
+		if (stored?.error && stored.error !== code) {
+			if (code?.includes(' ')) why = code;
+			code = stored.error;
+		}
 	} catch {
 		/* the answer's code is all there is */
 	}
-	showFailed(code);
+	showFailed(code, why);
 }
 
 function message(err: unknown, fallback: string): string {

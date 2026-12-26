@@ -23,12 +23,10 @@ import (
 
 // Config sets up an Agent.
 type Config struct {
-	Join         string // NODE_JOIN: the enrollment string, first start
-	DataDir      string // NODE_DATA_DIR: node.key and node.json
-	LanAddr      string // NODE_LAN_ADDR: relay TCP host:port on the LAN; the control connection's local address when empty
-	PublicAddr   string // NODE_PUBLIC_ADDR: relay TCP host:port clients outside dial
-	WSLanAddr    string // NODE_WS_LAN_ADDR: LanAddr's port + 2 when empty
-	WSPublicAddr string // NODE_WS_PUBLIC_ADDR: PublicAddr's port + 2 when empty
+	Join       string // NODE_JOIN: the enrollment string, first start
+	DataDir    string // NODE_DATA_DIR: node.key and node.json
+	LanAddr    string // NODE_LAN_ADDR: relay TCP host:port on the LAN; the control connection's local address when empty
+	PublicAddr string // NODE_PUBLIC_ADDR: relay TCP host:port clients outside dial
 	// LegPort is NODE_LEG_PORT: the TLS port other nodes of the
 	// organization dial for sessions between two sites (0: off).
 	// ConfigFromEnv sets wire.DefaultLegPort when it is unset.
@@ -109,8 +107,6 @@ func ConfigFromEnv(getenv func(string) string, relayCfg *config.Config) Config {
 		DataDir:           dataDir,
 		LanAddr:           getenv("NODE_LAN_ADDR"),
 		PublicAddr:        getenv("NODE_PUBLIC_ADDR"),
-		WSLanAddr:         getenv("NODE_WS_LAN_ADDR"),
-		WSPublicAddr:      getenv("NODE_WS_PUBLIC_ADDR"),
 		Relay:             relayCfg,
 	}
 }
@@ -200,16 +196,3 @@ func legAddrFor(set, relayAddr string, port int) string {
 // listenAddr is where a listener on port listens: every address, or
 // 127.0.0.1 in tests.
 func listenAddr(port int) string { return config.ListenAddr(port) }
-
-// plusTwo is addr with its port + 2 (the WebSocket relay), "" for "".
-func plusTwo(addr string) string {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return ""
-	}
-	n, err := strconv.Atoi(port)
-	if err != nil {
-		return ""
-	}
-	return net.JoinHostPort(host, strconv.Itoa(n+2))
-}

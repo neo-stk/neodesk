@@ -762,15 +762,12 @@ func (s *Server) startRelay(conn1, conn2 net.Conn, uuid string) {
 	ic1 := &idleTimeoutConn{Conn: conn1, timeout: idleTimeout}
 	ic2 := &idleTimeoutConn{Conn: conn2, timeout: idleTimeout}
 
-	// Set up readers/writers with optional bandwidth limiting
-	var r1 io.Reader = ic1
-	var r2 io.Reader = ic2
+	// The writers carry the bandwidth limit: each byte counts once
 	var w1 io.Writer = ic1
 	var w2 io.Writer = ic2
 
 	if s.bwLimiter != nil {
-		r1 = s.bwLimiter.WrapReader(ic1)
-		r2 = s.bwLimiter.WrapReader(ic2)
+		s.bwLimiter.SessionStarted()
 		w1 = s.bwLimiter.WrapWriter(ic1)
 		w2 = s.bwLimiter.WrapWriter(ic2)
 	}
@@ -778,8 +775,8 @@ func (s *Server) startRelay(conn1, conn2 net.Conn, uuid string) {
 	done := make(chan struct{})
 	var once sync.Once
 	from1, from2 := s.meters(nil, nil)
-	r1 = io.TeeReader(r1, from1)
-	r2 = io.TeeReader(r2, from2)
+	r1 := io.TeeReader(ic1, from1)
+	r2 := io.TeeReader(ic2, from2)
 
 	// Bidirectional copy — raw bytes, no protobuf parsing
 	go func() {
@@ -808,8 +805,6 @@ func (s *Server) startRelay(conn1, conn2 net.Conn, uuid string) {
 	conn2.Close()
 
 	if s.bwLimiter != nil {
-		// Two WrapReader calls = two sessions tracked
-		s.bwLimiter.SessionDone()
 		s.bwLimiter.SessionDone()
 	}
 

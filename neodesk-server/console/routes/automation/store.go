@@ -523,18 +523,37 @@ type newCommand struct {
 	CommandType string
 	Payload     string
 	CreatedBy   string
-	// FleetTaskID is the fleet task the command goes to its device as
-	FleetTaskID int64
 }
 
-// createCommand inserts a pending command and returns it as it is stored.
+// createCommand inserts a command that has no fleet task yet, as
+// not_delivered, and returns it as it is stored.
 func createCommand(ctx context.Context, db *store.DB, command newCommand) (*record, error) {
 	var q query
-	q.add(`INSERT INTO remote_commands (device_id, command_type, payload, status, created_by, fleet_task_id)
-                VALUES (?, ?, ?, 'pending', ?, ?)`,
-		command.DeviceID, jsbind.String(command.CommandType), jsbind.String(command.Payload), jsbind.String(command.CreatedBy),
-		jsbind.Number(float64(command.FleetTaskID)))
+	q.add(`INSERT INTO remote_commands (device_id, command_type, payload, status, created_by)
+                VALUES (?, ?, ?, 'not_delivered', ?)`,
+		command.DeviceID, jsbind.String(command.CommandType), jsbind.String(command.Payload), jsbind.String(command.CreatedBy))
 	return insertRow(ctx, db, &q, "remote_commands", "create remote command")
+}
+
+// sendWithTask makes a new command pending as the fleet task it goes to
+// its device as, and returns it as it is stored.
+func sendWithTask(ctx context.Context, db *store.DB, id jsbind.Value, task int64) (*record, error) {
+	var q query
+	q.add("UPDATE remote_commands SET status = 'pending', fleet_task_id = ? WHERE id = ?", jsbind.Number(float64(task)), id)
+	if err := q.exec(ctx, db, "send remote command "+id.ToString()); err != nil {
+		return nil, err
+	}
+	command, err := commandByID(ctx, db, id)
+	if err == nil && command == nil {
+		err = sql.ErrNoRows
+	}
+	return command, err
+}
+
+func deleteCommand(ctx context.Context, db *store.DB, id jsbind.Value) error {
+	var q query
+	q.add("DELETE FROM remote_commands WHERE id = ?", id)
+	return q.exec(ctx, db, "delete remote command "+id.ToString())
 }
 
 // commandFilter narrows the command list. A text that is

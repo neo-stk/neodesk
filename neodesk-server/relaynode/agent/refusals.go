@@ -94,14 +94,33 @@ func (r *refusals) take(now time.Time) []wire.Refused {
 	return out
 }
 
+// untake counts reports of take again that didn't go out, due at once.
+func (r *refusals) untake(unsent []wire.Refused) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, m := range unsent {
+		k := refusalKey{m.Addr, m.Reason}
+		c := r.counts[k]
+		if c == nil {
+			c = &refusalCount{}
+			r.counts[k] = c
+		}
+		c.n += m.Count
+		c.told = time.Time{}
+	}
+	r.sent = max(0, r.sent-len(unsent))
+}
+
 // reportRefusals sends the refused connections over c until done: new ones
 // at once, counted ones when their window has passed.
 func (a *Agent) reportRefusals(c *wire.Conn, done <-chan struct{}) {
 	t := time.NewTicker(a.cfg.StatsInterval)
 	defer t.Stop()
 	for {
-		for _, m := range a.refusals.take(time.Now()) {
+		reports := a.refusals.take(time.Now())
+		for i, m := range reports {
 			if c.Write(m, writeTimeout) != nil {
+				a.refusals.untake(reports[i:])
 				return
 			}
 		}

@@ -566,7 +566,8 @@ func FuzzStoredListAndBody(f *testing.F) {
 
 // Writes to the lists at the same time, at both addresses of the group,
 // lose no entry: each one reads the list, changes it and stores it back
-// while the others wait (BUGS RV50).
+// while the others wait, also in another server on the same database (BUGS
+// RV50).
 func TestWritesAtTheSameTimeKeepEveryEntry(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		s := newSite(t, db, Options{})

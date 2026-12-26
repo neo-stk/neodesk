@@ -47,11 +47,13 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 				return req, usagef("<%s> cannot be or hold %q", name, part)
 			}
 		}
+		// Each filled parameter leaves the pattern: the next is the first
+		param := paramRe.FindString(path)
 		escaped := url.PathEscape(value)
-		if strings.HasSuffix(paramAt(path, i), "...}") {
-			escaped = strings.ReplaceAll(url.PathEscape(value), "%2F", "/")
+		if strings.HasSuffix(param, "...}") {
+			escaped = strings.ReplaceAll(escaped, "%2F", "/")
 		}
-		path = strings.Replace(path, paramAt(path, i), escaped, 1)
+		path = strings.Replace(path, param, escaped, 1)
 	}
 	req.path = path
 
@@ -140,11 +142,6 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 		return req, usagef("%s takes no file", cmd.Name)
 	}
 	return req, nil
-}
-
-// paramAt is the i-th parameter of a pattern, with its braces.
-func paramAt(pattern string, i int) string {
-	return paramRe.FindAllString(pattern, -1)[i]
 }
 
 func readData(data string) ([]byte, error) {
@@ -267,7 +264,7 @@ func follow(env *Env, cmd *Command, o *options, c *conn, started *response) int 
 	// Each filled parameter leaves the pattern: the next is the first
 	for i := range pathParams(tmpl) {
 		if i < len(o.positional) {
-			path = strings.Replace(path, paramAt(path, 0), url.PathEscape(o.positional[i]), 1)
+			path = strings.Replace(path, paramRe.FindString(path), url.PathEscape(o.positional[i]), 1)
 		}
 	}
 	deadline := time.Now().Add(time.Duration(f.Seconds) * time.Second)

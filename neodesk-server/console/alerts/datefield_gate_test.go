@@ -193,3 +193,30 @@ func TestDateFieldJobSendsAHeldDateAfterTheWindow(t *testing.T) {
 		}
 	})
 }
+
+// A check that can't read the rules fails, so that the job tries again with
+// its next tick instead of the next day.
+func TestDateFieldCheckFailsWhenTheRulesCantBeRead(t *testing.T) {
+	eachDateWorld(t, func(t *testing.T, w *dateWorld) {
+		now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+		until := w.field(devicefields.Input{Key: ptrTo("until"), Label: ptrTo("Until"), Type: ptrTo("date")})
+		w.device("A")
+		w.set(until, "A", "2026-12-02")
+		w.rule("until", 5, nil)
+
+		exec := func(query string) {
+			t.Helper()
+			if _, err := w.db.Exec(context.Background(), query); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec("ALTER TABLE alert_rules RENAME COLUMN condition_type TO condition_gone")
+		if n, err := w.engine.CheckDateFieldsAt(context.Background(), now, ""); err == nil {
+			t.Fatalf("a check that can't read the rules: %d alerts and no error", n)
+		}
+		exec("ALTER TABLE alert_rules RENAME COLUMN condition_gone TO condition_type")
+		if n, err := w.engine.CheckDateFieldsAt(context.Background(), now.Add(time.Hour), ""); err != nil || n != 1 {
+			t.Fatalf("the next check: %d alerts, %v; want 1", n, err)
+		}
+	})
+}

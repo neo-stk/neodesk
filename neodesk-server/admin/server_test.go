@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -304,5 +306,27 @@ func TestAdminReportsAnEntryThatIsNotBlocked(t *testing.T) {
 	}
 	if n := srv.blocklist.Count(); n != 0 {
 		t.Errorf("%d entries, want none", n)
+	}
+}
+
+// An entry of the blocklist file would be back after a restart, so rm
+// leaves it and names the file.
+func TestAdminLeavesAnEntryOfTheBlocklistFile(t *testing.T) {
+	srv, _ := setupTestAdmin(t)
+	file := filepath.Join(t.TempDir(), "blocklist.txt")
+	if err := os.WriteFile(file, []byte("203.0.113.9\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.blocklist.LoadFromFile(file); err != nil {
+		t.Fatal(err)
+	}
+	client, server := net.Pipe()
+	go func() {
+		srv.cmdBlocklist(server, []string{"rm", "203.0.113.9"})
+		server.Close()
+	}()
+	out, err := io.ReadAll(client)
+	if err != nil || !strings.Contains(string(out), file) || !srv.blocklist.IsIPBlocked("203.0.113.9") {
+		t.Errorf("rm: %q (%v), want the file named and the address blocked", out, err)
 	}
 }

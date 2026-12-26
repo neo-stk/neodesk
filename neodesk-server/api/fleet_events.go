@@ -257,42 +257,31 @@ func (s *Server) StartEventWorkflows(ev WorkflowEvent) (WorkflowEventResult, err
 	return res, failed
 }
 
-// startEventRun claims and runs one trigger for one event. The run is
-// claimed first and counted after, against the runs claimed before it in
-// the database: two deliveries at once, in one process or two, never pass
-// a limit together.
+// startEventRun claims and runs one trigger for one event. The claim
+// counts the runs before it in the same step: two deliveries at once, in
+// one process or two, never pass a limit together, and a claim that fails
+// leaves nothing behind, so the console's queue tries the event again.
 func (s *Server) startEventRun(wf *db.FleetWorkflow, g *wfGraph, n *wfNode, ev WorkflowEvent) (started, limited bool, err error) {
 	fleet := s.db.Fleet()
 	actor := fleetSchedulePrefix + fleetAccount(wf.CreatedBy, wf.UpdatedBy)
 	run := &db.FleetWorkflowRun{WorkflowID: wf.ID, StartedBy: actor, TriggerID: n.ID, DeviceID: ev.DeviceID, EventID: ev.ID}
-	if err := fleet.ClaimFleetEventRun(run); err != nil {
-		if errors.Is(err, db.ErrFleetRunExists) {
-			return false, false, nil
+	err = fleet.ClaimFleetEventRun(run, s.now().Add(-time.Hour), func(device, all int) string {
+		why := ""
+		switch {
+		case device > eventRunsPerHour(n):
+			why = fmt.Sprintf("this trigger started %d runs for %s in the last hour, its limit", device-1, ev.DeviceID)
+		case all > eventRunsAllPerHour(n):
+			why = fmt.Sprintf("this trigger started %d runs in the last hour, its limit for all devices", all-1)
+		default:
+			return ""
 		}
-		return false, false, err
+		return fmt.Sprintf("%s: %s. Not started: %s.", stepName(n), eventWhat(ev), why)
+	})
+	if errors.Is(err, db.ErrFleetRunExists) {
+		return false, false, nil
 	}
-	since := s.now().Add(-time.Hour)
-	device, err := fleet.CountFleetEventRuns(wf.ID, n.ID, ev.DeviceID, since, run.ID)
-	if err != nil {
-		return false, false, err
-	}
-	all, err := fleet.CountFleetEventRuns(wf.ID, n.ID, "", since, run.ID)
-	if err != nil {
-		return false, false, err
-	}
-	why := ""
-	switch {
-	case device > eventRunsPerHour(n):
-		why = fmt.Sprintf("this trigger started %d runs for %s in the last hour, its limit", device-1, ev.DeviceID)
-	case all > eventRunsAllPerHour(n):
-		why = fmt.Sprintf("this trigger started %d runs in the last hour, its limit for all devices", all-1)
-	}
-	if why != "" {
-		run.Status, run.Output = "limited", fmt.Sprintf("%s: %s. Not started: %s.", stepName(n), eventWhat(ev), why)
-		if err := fleet.FinishFleetEventRun(run); err != nil {
-			return false, false, err
-		}
-		return false, true, nil
+	if err != nil || run.Status == "limited" {
+		return false, err == nil, err
 	}
 	e := ev
 	output, ids, problems := s.runWorkflowFor(nil, actor, wf, g, n.ID, false, &e)

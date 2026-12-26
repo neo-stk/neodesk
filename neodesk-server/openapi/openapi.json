@@ -63733,7 +63733,7 @@
       "$ref": "#/components/responses/ConsoleForbidden"
      },
      "409": {
-      "description": "The server's environment sets this address",
+      "description": "The server's environment sets this address, or sets one that is not valid; the error names its variable then",
       "content": {
        "application/json": {
         "schema": {

@@ -59,3 +59,29 @@ func TestRefusalReportsAreBounded(t *testing.T) {
 		t.Errorf("%d addresses still kept", len(r.counts))
 	}
 }
+
+// Reports that could not be sent come again with the next connection, with
+// what was refused in between.
+func TestUnsentRefusalReportsComeAgain(t *testing.T) {
+	r := newRefusals()
+	now := time.Now()
+	for i := range maxRefusalReports {
+		r.note(fmt.Sprintf("10.0.0.%d", i), "unknown_session")
+	}
+	reports := r.take(now)
+	if len(reports) != maxRefusalReports {
+		t.Fatalf("%d reports", len(reports))
+	}
+	r.untake(reports[1:])
+	r.note(reports[1].Addr, "unknown_session")
+	var told int64
+	for _, m := range r.take(now.Add(time.Second)) {
+		if m.Addr == reports[0].Addr {
+			t.Errorf("%s was told already", m.Addr)
+		}
+		told += m.Count
+	}
+	if told != maxRefusalReports {
+		t.Errorf("told %d after the reconnect, want the %d unsent and the new one", told, maxRefusalReports-1)
+	}
+}

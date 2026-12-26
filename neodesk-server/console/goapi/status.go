@@ -40,6 +40,19 @@ func (c *Client) GetOnlinePeers(ctx context.Context) []any {
 	return peers
 }
 
+// FindPeer is GetPeer for a check that must tell a device the API server
+// doesn't know (nil without an error) from a call that failed.
+func (c *Client) FindPeer(ctx context.Context, id string) (*Object, error) {
+	data, e := c.data(ctx, http.MethodGet, "/peers/"+seg(id))
+	if e != nil {
+		if e.Status() == http.StatusNotFound || e.PathRefused {
+			return nil, nil
+		}
+		return nil, e
+	}
+	return normalisePeer(data, c.now()), nil
+}
+
 // GetPeerStatus calls GET /api/peers/{id}/status. W or F1.
 func (c *Client) GetPeerStatus(ctx context.Context, id string) *Object {
 	return c.wrapped(ctx, f1, http.MethodGet, "/peers/"+seg(id)+"/status")

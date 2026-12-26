@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
@@ -187,7 +188,8 @@ func (e *Engine) failWork(ctx context.Context, it workItem, cause error) {
 	tries := it.tries + 1
 	msg := cause.Error()
 	if len(msg) > 300 {
-		msg = msg[:300]
+		// Cut between two characters: PostgreSQL refuses half a one
+		msg = strings.ToValidUTF8(msg[:300], "")
 	}
 	now := time.Now()
 	if tries >= workTries {
