@@ -112,3 +112,19 @@ func TestValidatedOIDCClientRejectsPrivateRedirect(t *testing.T) {
 		t.Fatal("expected private redirect to be rejected")
 	}
 }
+
+// An address is asked as it was entered, with its escaped characters.
+func TestBuildOIDCFetchURLKeepsThePath(t *testing.T) {
+	for _, raw := range []string{
+		"https://idp.example/realms/My%20Realm/.well-known/openid-configuration",
+		"https://idp.example/realms/a%2Fb?x=1",
+	} {
+		u, err := validateOIDCFetchURL(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := buildOIDCFetchURL(u); got != raw {
+			t.Errorf("%s is asked as %s", raw, got)
+		}
+	}
+}

@@ -175,7 +175,8 @@ func buildOIDCFetchURL(u *url.URL) string {
 	safe := &url.URL{
 		Scheme:   u.Scheme,
 		Host:     u.Host,
-		Path:     u.EscapedPath(),
+		Path:     u.Path,
+		RawPath:  u.RawPath,
 		RawQuery: u.RawQuery,
 		Fragment: "",
 	}
