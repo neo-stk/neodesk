@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -26,6 +27,18 @@ func TestSocketStepWaitsForTheGoldensMessages(t *testing.T) {
 		got := c.step.forGolden(c.messages)
 		if got.Expect != c.expect || got.Quiet != c.quiet {
 			t.Errorf("%s: expects %d, quiet %s; want %d, %s", c.name, got.Expect, got.Quiet, c.expect, c.quiet)
+		}
+	}
+}
+
+// A message with a secret nobody captured fails the step instead of
+// staying unsent.
+func TestSocketStepFailsForAMessageItCannotFill(t *testing.T) {
+	for _, message := range []any{"{secret:nobody}", map[string]any{"token": "{secret:nobody}"}} {
+		step := &Socket{Name: "events", Send: []any{"hello", message}}
+		_, err := (&Suite{}).socketAnswer(&turnSocket{}, step, newTurn(nil), "")
+		if err == nil || !strings.Contains(err.Error(), "socket events, message 2: secret nobody") {
+			t.Errorf("%v: error %v", message, err)
 		}
 	}
 }

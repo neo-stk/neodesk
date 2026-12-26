@@ -750,7 +750,10 @@ func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
 					start := time.Now()
 					var answer Answer
 					if c.Socket != nil {
-						answer = s.socketStep(sess, c, tn, request, s.expectedMessages(slots[i], role))
+						answer, err = s.socketStep(sess, c, tn, request, s.expectedMessages(slots[i], role))
+						if err != nil {
+							t.Fatalf("%s", s.redact(err.Error()))
+						}
 					} else {
 						answer = sess.Do(request)
 					}
