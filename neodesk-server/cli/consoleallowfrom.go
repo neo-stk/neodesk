@@ -60,7 +60,7 @@ func consoleAllowFrom(args []string, env Env, opts resetOptions) int {
 	}
 	var value string
 	err = db.QueryRowContext(ctx, bind(`SELECT value FROM server_config WHERE key = ?`), allowfrom.SettingKey).Scan(&value)
-	if err != nil && err != sql.ErrNoRows && !strings.Contains(err.Error(), "no such table") && !strings.Contains(err.Error(), "does not exist") {
+	if err != nil && err != sql.ErrNoRows {
 		fmt.Fprintf(e, "Error: %s\n", sqliteMessage(err))
 		return 1
 	}
