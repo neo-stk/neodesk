@@ -209,9 +209,9 @@ func TestWriteEntryStoresWhatNodeStores(t *testing.T) {
 		log := setup(t, db)
 		failures := 0
 		for _, c := range file.Cases {
-			want := fixedRow(c.SQLite, c.Go.Details)
+			want := c.SQLite
 			if db.IsPostgres() {
-				want = fixedRow(c.Postgres, c.Go.Details)
+				want = c.Postgres
 			}
 			if !db.IsPostgres() && want.Error == "" && !sqliteTime.MatchString(want.CreatedAt) {
 				t.Errorf("%s: Node's created_at is %q, want YYYY-MM-DD HH:MM:SS", c.Call, want.CreatedAt)

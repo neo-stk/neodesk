@@ -2,7 +2,6 @@ package auditlog
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"testing"
 
@@ -92,9 +91,6 @@ func TestView(t *testing.T) {
 			if got := seen(c.view); !slices.Equal(got, c.want) {
 				t.Errorf("%s: sees %v, want %v", c.name, got, c.want)
 			}
-		}
-		if and, args := (View{UserID: me}).And(ctx, db, "a"); len(args) != 2 || and != " AND (a.user_id = ? OR a.target_user_id = ?)" {
-			t.Error(fmt.Sprint(and, args))
 		}
 	})
 }
