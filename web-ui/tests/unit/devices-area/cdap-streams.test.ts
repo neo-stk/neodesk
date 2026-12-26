@@ -246,6 +246,14 @@ describe('desktop session', () => {
 		expect(ws.sent.at(-1)).toMatchObject({ deltaX: -1, deltaY: 0 });
 	});
 
+	test('a refusal keeps its reason when the socket closes after it', () => {
+		const { ws, states } = start();
+		ws.serverOpen();
+		ws.serverSend({ type: 'error', error: 'Failed to start desktop: no screen' });
+		ws.serverClose();
+		expect(states.at(-1)).toEqual(['error', 'Failed to start desktop: no screen']);
+	});
+
 	test('monitor list and selection', () => {
 		const mons: unknown[] = [];
 		const canvas = document.createElement('canvas');

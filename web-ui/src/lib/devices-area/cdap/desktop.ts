@@ -474,12 +474,12 @@ export class DesktopSession {
 				this.#o.events.onmonitors?.(monitors, typeof msg.active === 'number' ? msg.active : 0);
 				break;
 			}
-			case 'error':
-				this.#o.events.onstate(
-					this.#connected ? 'open' : 'error',
-					typeof msg.error === 'string' ? msg.error : undefined
-				);
+			case 'error': {
+				const error = typeof msg.error === 'string' ? msg.error : undefined;
+				if (this.#connected) this.#o.events.onstate('open', error);
+				else this.#ended('error', error);
 				break;
+			}
 			case 'end':
 				this.close();
 				break;
@@ -685,7 +685,7 @@ export class DesktopSession {
 		this.#prev = now;
 	}
 
-	#ended(state: 'closed' | 'error'): void {
+	#ended(state: 'closed' | 'error', message?: string): void {
 		if (this.#closed) return;
 		this.#closed = true;
 		this.#connected = false;
@@ -706,6 +706,6 @@ export class DesktopSession {
 			}
 		}
 		this.#o.events.oncursor?.('default');
-		this.#o.events.onstate(state);
+		this.#o.events.onstate(state, message);
 	}
 }
