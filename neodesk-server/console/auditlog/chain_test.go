@@ -296,6 +296,24 @@ func TestDeletingAnAccountKeepsTheChainButAnotherAccountBreaksIt(t *testing.T) {
 	})
 }
 
+// An account that can't be looked up is a check that didn't finish, not an
+// entry that was changed.
+func TestVerifyTellsAFailedLookupFromAChange(t *testing.T) {
+	eachChained(t, func(t *testing.T, db *store.DB, l *Log) {
+		ctx := context.Background()
+		mustExec(t, db, `INSERT INTO users (id, username, password_hash, role) VALUES (7, 'alice', 'x', 'admin')`)
+		if err := l.Write(ctx, 7, "login", "User logged in", "10.0.0.2"); err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, db, `DELETE FROM users WHERE id = 7`)
+		mustExec(t, db, `UPDATE audit_log SET user_id = NULL`)
+		mustExec(t, db, `ALTER TABLE users RENAME TO users_gone`)
+		if rep, err := Verify(ctx, db); err == nil || rep.OK || rep.Problem != nil {
+			t.Fatalf("a check whose account lookup fails: %+v %+v %v, want an error", rep, rep.Problem, err)
+		}
+	})
+}
+
 // Many writers at once, as several requests and cluster instances write:
 // every entry gets its own place and the chain verifies.
 func TestConcurrentWritersMakeOneChain(t *testing.T) {
