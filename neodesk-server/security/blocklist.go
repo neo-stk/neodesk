@@ -45,6 +45,7 @@ type Blocklist struct {
 	ids      map[string]*BlockEntry // Device ID matches
 	networks []*networkEntry        // CIDR network matches
 	filePath string                 // Path to blocklist file (optional)
+	inFile   map[string]bool        // keys of the entries the file holds (fileKey)
 	store    Store                  // Keeps the runtime additions (optional)
 	onChange func()                 // hears runtime changes (OnChange)
 	changes  uint64                 // counts the changes, for Reload
@@ -78,8 +79,9 @@ func ipKey(ip string) string {
 // NewBlocklist creates a new empty blocklist.
 func NewBlocklist() *Blocklist {
 	return &Blocklist{
-		ips: make(map[string]*BlockEntry),
-		ids: make(map[string]*BlockEntry),
+		ips:    make(map[string]*BlockEntry),
+		ids:    make(map[string]*BlockEntry),
+		inFile: make(map[string]bool),
 	}
 }
 
@@ -152,6 +154,7 @@ func (b *Blocklist) LoadFromFile(path string) error {
 			entry.Type = BlockIP
 			b.ips[ipKey(value)] = entry
 		}
+		b.inFile[fileKey(entry.Type, entry.Value)] = true
 		loaded++
 	}
 
@@ -159,6 +162,34 @@ func (b *Blocklist) LoadFromFile(path string) error {
 		log.Printf("[blocklist] Loaded %d entries from %s", loaded, path)
 	}
 	return scanner.Err()
+}
+
+// fileKey is the key of an entry in inFile: its type and its value in the
+// one spelling that names the same address or network.
+func fileKey(t BlockType, value string) string {
+	switch t {
+	case BlockIP:
+		value = ipKey(value)
+	case BlockNet:
+		if _, ipNet, err := net.ParseCIDR(value); err == nil {
+			value = ipNet.String()
+		}
+	}
+	return string(t) + " " + value
+}
+
+// File returns the path of the blocklist file when value, an address, a
+// network or a device ID, is an entry in it: unblocked at run time it would
+// be back after the next start or reload. "" when it is not.
+func (b *Blocklist) File(value string) string {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	for _, t := range []BlockType{BlockIP, BlockID, BlockNet} {
+		if b.inFile[fileKey(t, value)] {
+			return b.filePath
+		}
+	}
+	return ""
 }
 
 // UseStore adds the entries store keeps and from then on writes every
@@ -513,7 +544,7 @@ func (b *Blocklist) Reload() error {
 		b.mu.Lock()
 		current := b.changes == changes
 		if current {
-			b.ips, b.ids, b.networks = fresh.ips, fresh.ids, fresh.networks
+			b.ips, b.ids, b.networks, b.inFile = fresh.ips, fresh.ids, fresh.networks, fresh.inFile
 			b.changes++
 		}
 		b.mu.Unlock()
