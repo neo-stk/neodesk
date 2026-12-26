@@ -6,6 +6,7 @@ import asyncio
 import json
 import sys
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 import websockets
@@ -148,6 +149,41 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual((sent[1]["payload"]["widget_id"], sent[1]["payload"]["value"]), ("heater", True))
         self.assertEqual(sent[2]["payload"]["status"], "error")
         self.assertEqual(sent[2]["payload"]["error_message"], "pump stuck")
+
+    def test_a_value_that_cannot_be_sent_is_refused(self) -> None:
+        async def exercise() -> CDAPBridge:
+            bridge, _ = offline_bridge()
+            with self.assertRaisesRegex(TypeError, "seen"):
+                await bridge.update_state("seen", datetime.now())
+            with self.assertRaisesRegex(TypeError, "seen"):
+                await bridge.bulk_update({"temp": 21, "seen": datetime.now()})
+            return bridge
+
+        self.assertEqual(asyncio.run(exercise())._widget_values, {})
+
+    def test_nan_and_infinity_are_left_out(self) -> None:
+        async def exercise() -> tuple[CDAPBridge, list[dict]]:
+            bridge, sent = offline_bridge()
+            bridge._connected = True
+            await bridge.update_state("temp", float("nan"))
+            await bridge.bulk_update({"temp": float("inf"), "humidity": 40})
+            return bridge, sent
+
+        with self.assertLogs("neodesk_cdap", "WARNING"):
+            bridge, sent = asyncio.run(exercise())
+        self.assertEqual([m["payload"] for m in sent], [{"updates": [{"widget_id": "humidity", "value": 40}]}])
+        self.assertEqual(bridge._widget_values, {"humidity": 40})
+
+    def test_a_result_that_cannot_be_sent_is_answered_with_an_error(self) -> None:
+        bridge, sent = offline_bridge()
+
+        @bridge.on_command("clock")
+        def handle_clock(**kwargs):
+            return datetime.now()
+
+        asyncio.run(bridge._handle_command({"command_id": "command-1", "widget_id": "clock", "action": "trigger"}))
+        self.assertEqual(sent[0]["payload"]["status"], "error")
+        self.assertIn("datetime", sent[0]["payload"]["error_message"])
 
 
 async def gateway(ws) -> None:

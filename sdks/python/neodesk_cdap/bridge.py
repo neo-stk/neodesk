@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
 import random
 import re
@@ -57,6 +58,19 @@ logger = logging.getLogger("neodesk_cdap")
 DEVICE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 SEVERITIES = (SEVERITY_CRITICAL, SEVERITY_WARNING, SEVERITY_INFO)
+
+
+def _sendable(name: str, value: Any) -> bool:
+    """Refuses a value JSON has no form for, such as a datetime. NaN and
+    Infinity, which a sensor may give for a moment, are only left out."""
+    try:
+        json.dumps(value, allow_nan=False)
+    except TypeError as exc:
+        raise TypeError(f"{name}: the value cannot be sent: {exc}") from exc
+    except ValueError as exc:
+        logger.warning("%s: the value is left out: %s", name, exc)
+        return False
+    return True
 
 
 class CDAPBridge:
@@ -134,6 +148,8 @@ class CDAPBridge:
 
     def add_widget(self, widget: Widget) -> Widget:
         """Register a widget for the device manifest."""
+        if not _sendable(widget.id, widget.value):
+            widget.value = None
         self._widgets.append(widget)
         if widget.value is not None:
             self._widget_values[widget.id] = widget.value
@@ -186,6 +202,8 @@ class CDAPBridge:
 
     async def update_state(self, widget_id: str, value: Any) -> None:
         """Push a single widget state update to the server."""
+        if not _sendable(widget_id, value):
+            return
         self._widget_values[widget_id] = value
         if not self._connected:
             return
@@ -197,9 +215,9 @@ class CDAPBridge:
 
     async def bulk_update(self, updates: dict[str, Any]) -> None:
         """Push multiple widget state updates."""
-        for wid, val in updates.items():
-            self._widget_values[wid] = val
-        if not self._connected:
+        updates = {wid: val for wid, val in updates.items() if _sendable(wid, val)}
+        self._widget_values.update(updates)
+        if not self._connected or not updates:
             return
         await self._send("bulk_update", {
             "updates": [
@@ -218,7 +236,7 @@ class CDAPBridge:
         if not self._connected:
             return
         payload: dict[str, Any] = {"level": level, "message": message}
-        if context is not None:
+        if context is not None and _sendable("log context", context):
             payload["context"] = context
         await self._send("log", payload)
 
@@ -378,8 +396,8 @@ class CDAPBridge:
                 if self._widget_values:
                     payload["widget_values"] = dict(self._widget_values)
                 await self._send("heartbeat", payload)
-            except Exception:
-                return
+            except Exception as exc:
+                logger.error("Heartbeat not sent: %s", exc)
             await asyncio.sleep(self.heartbeat_seconds)
 
     # ── Message Loop ──────────────────────────────────────────────────
@@ -428,6 +446,7 @@ class CDAPBridge:
                 )
                 if inspect.isawaitable(result):
                     result = await result
+                json.dumps(result, allow_nan=False)
                 resp["status"] = "ok"
                 resp["result"] = result
             except Exception as exc:
