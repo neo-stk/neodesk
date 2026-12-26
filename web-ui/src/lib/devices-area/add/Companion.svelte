@@ -786,7 +786,7 @@
 					<div {@attach externalLinks}>
 						<RowList>
 							<ListRow
-								href="/portal"
+								href={link('/portal')}
 								title={t('companion.get_portal')}
 								sub={t('companion.portal_open_hint')}
 								chevron={false}

@@ -25,6 +25,7 @@ import {
 } from '#lib/api/restart.ts';
 import { ApiError } from '#lib/api/client.ts';
 import { tf } from '#lib/i18n/i18n.svelte.ts';
+import { link } from '#lib/nav.ts';
 import { toast } from '#lib/ui/toasts.svelte.ts';
 
 export type RestartView = 'hidden' | 'pending' | 'restarting' | 'ready' | 'failed';
@@ -292,7 +293,7 @@ export async function finishAndSignIn(
 	} finally {
 		clearTimeout(timer);
 	}
-	go('/login');
+	go(link('/login'));
 }
 
 /** After a failure: stop asking; the saved values stay unless the server already put the previous ones back */

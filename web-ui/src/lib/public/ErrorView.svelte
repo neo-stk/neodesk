@@ -10,6 +10,7 @@
 <script lang="ts">
 	import { clientMessages } from '#lib/api/client.ts';
 	import { has, t, tf } from '#lib/i18n/i18n.svelte.ts';
+	import { link } from '#lib/nav.ts';
 	import { customRole, customRoleFallback } from '#lib/state/custom-roles.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
@@ -90,7 +91,9 @@
 				{#if user}
 					<Button href={home} variant={canRetry ? 'secondary' : 'primary'}>{t('errors.go_home')}</Button>
 				{:else}
-					<Button href="/login" variant={canRetry ? 'secondary' : 'primary'}>{t('errors.go_sign_in')}</Button>
+					<Button href={link('/login')} variant={canRetry ? 'secondary' : 'primary'}
+						>{t('errors.go_sign_in')}</Button
+					>
 				{/if}
 			</div>
 		</div>
