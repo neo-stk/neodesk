@@ -8095,6 +8095,7 @@
     "filter_waiting": "Venter",
     "id_copied": "{id} kopiert.",
     "load_failed": "Kunne ikke laste inn enheter som venter på å bli med.",
+    "load_part_failed": "Kunne ikke laste inn noen av enhetene.",
     "loading": "Laster inn enheter som venter på å bli med…",
     "mode_admin_only": "En administrator kan endre dette under Legg til enheter, Tegn og koder.",
     "mode_link": "Endre registreringsmodus",

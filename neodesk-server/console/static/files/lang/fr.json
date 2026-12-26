@@ -8093,6 +8093,7 @@
     "filter_waiting": "En attente",
     "id_copied": "{id} copié.",
     "load_failed": "Impossible de charger les appareils en attente d'adhésion.",
+    "load_part_failed": "Impossible de charger une partie des appareils.",
     "loading": "Chargement des appareils en attente d'adhésion…",
     "mode_admin_only": "Un administrateur peut modifier ce réglage dans Ajouter des appareils, Jetons et codes.",
     "mode_link": "Modifier le mode d'enregistrement",

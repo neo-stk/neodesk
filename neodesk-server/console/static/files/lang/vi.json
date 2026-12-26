@@ -8095,6 +8095,7 @@
     "filter_waiting": "Đang chờ",
     "id_copied": "Đã sao chép {id}.",
     "load_failed": "Không thể tải các thiết bị đang chờ tham gia.",
+    "load_part_failed": "Không thể tải một số thiết bị.",
     "loading": "Đang tải các thiết bị đang chờ tham gia…",
     "mode_admin_only": "Quản trị viên có thể thay đổi mục này trong Thêm thiết bị, Token và mã.",
     "mode_link": "Thay đổi chế độ đăng ký",

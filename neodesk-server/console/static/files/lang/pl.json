@@ -8169,6 +8169,7 @@
     "filter_waiting": "Oczekujące",
     "id_copied": "Skopiowano {id}.",
     "load_failed": "Nie udało się wczytać urządzeń oczekujących na dołączenie.",
+    "load_part_failed": "Nie udało się wczytać części urządzeń.",
     "loading": "Wczytywanie urządzeń oczekujących na dołączenie…",
     "mode_admin_only": "Administrator może to zmienić w sekcji Dodaj urządzenia, Tokeny i kody.",
     "mode_link": "Zmień tryb dołączania",

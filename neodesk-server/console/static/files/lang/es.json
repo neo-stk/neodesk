@@ -8089,6 +8089,7 @@
     "filter_waiting": "En espera",
     "id_copied": "{id} copiado.",
     "load_failed": "No se pudieron cargar los dispositivos que esperan unirse.",
+    "load_part_failed": "No se pudieron cargar algunos de los dispositivos.",
     "loading": "Cargando los dispositivos que esperan unirse…",
     "mode_admin_only": "Un administrador puede cambiar esto en Añadir dispositivos, Tokens y códigos.",
     "mode_link": "Cambiar el modo de registro",

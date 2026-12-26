@@ -8095,6 +8095,7 @@
     "filter_waiting": "Bekleyen",
     "id_copied": "{id} kopyalandı.",
     "load_failed": "Katılmayı bekleyen cihazlar yüklenemedi.",
+    "load_part_failed": "Cihazların bir kısmı yüklenemedi.",
     "loading": "Katılmayı bekleyen cihazlar yükleniyor…",
     "mode_admin_only": "Bir yönetici bunu Cihaz ekle, Belirteçler ve kodlar altından değiştirebilir.",
     "mode_link": "Kayıt modunu değiştir",

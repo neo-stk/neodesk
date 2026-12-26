@@ -8093,6 +8093,7 @@
     "filter_waiting": "等待中",
     "id_copied": "已複製 {id}。",
     "load_failed": "無法載入等待加入的設備。",
+    "load_part_failed": "無法載入部分設備。",
     "loading": "正在載入等待加入的設備…",
     "mode_admin_only": "管理員可以在「新增裝置」、「權杖與代碼」中變更此項。",
     "mode_link": "變更註冊模式",

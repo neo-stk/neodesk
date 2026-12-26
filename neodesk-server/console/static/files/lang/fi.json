@@ -8095,6 +8095,7 @@
     "filter_waiting": "Odottaa",
     "id_copied": "{id} kopioitu.",
     "load_failed": "Liittymistä odottavia laitteita ei voitu ladata.",
+    "load_part_failed": "Osaa laitteista ei voitu ladata.",
     "loading": "Ladataan liittymistä odottavia laitteita…",
     "mode_admin_only": "Järjestelmänvalvoja voi muuttaa tämän kohdassa Lisää laitteita, Tunnisteet ja koodit.",
     "mode_link": "Muuta rekisteröintitilaa",

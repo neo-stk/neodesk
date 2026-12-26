@@ -8089,6 +8089,7 @@
         "filter_waiting": "Waiting",
         "id_copied": "Copied {id}.",
         "load_failed": "Could not load the devices waiting to join.",
+        "load_part_failed": "Some of the devices could not be loaded.",
         "loading": "Loading the devices waiting to join…",
         "mode_admin_only": "An administrator can change this under Add devices, Tokens & codes.",
         "mode_link": "Change the join mode",

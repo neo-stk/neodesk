@@ -8095,6 +8095,7 @@
     "filter_waiting": "Venter",
     "id_copied": "{id} kopieret.",
     "load_failed": "Enhederne, der venter på at deltage, kunne ikke indlæses.",
+    "load_part_failed": "Nogle af enhederne kunne ikke indlæses.",
     "loading": "Indlæser enheder, der venter på at deltage…",
     "mode_admin_only": "En administrator kan ændre dette under Tilføj enheder, Tokens og koder.",
     "mode_link": "Skift tilmeldingstilstand",

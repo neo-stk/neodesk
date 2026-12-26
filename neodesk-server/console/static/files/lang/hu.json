@@ -8095,6 +8095,7 @@
     "filter_waiting": "Várakozó",
     "id_copied": "{id} kimásolva.",
     "load_failed": "Nem sikerült betölteni a csatlakozásra váró eszközöket.",
+    "load_part_failed": "Az eszközök egy részét nem sikerült betölteni.",
     "loading": "Csatlakozásra váró eszközök betöltése…",
     "mode_admin_only": "Egy rendszergazda ezt itt módosíthatja: Eszközök hozzáadása, Tokenek és kódok.",
     "mode_link": "Regisztrációs mód módosítása",

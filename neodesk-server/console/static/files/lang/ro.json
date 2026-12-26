@@ -8135,6 +8135,7 @@
     "filter_waiting": "În așteptare",
     "id_copied": "{id} a fost copiat.",
     "load_failed": "Dispozitivele care așteaptă să se alăture nu au putut fi încărcate.",
+    "load_part_failed": "Unele dispozitive nu au putut fi încărcate.",
     "loading": "Se încarcă dispozitivele care așteaptă să se alăture…",
     "mode_admin_only": "Un administrator poate schimba acest lucru în Adaugă dispozitive, Tokenuri și coduri.",
     "mode_link": "Schimbați modul de înscriere",

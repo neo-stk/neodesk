@@ -8095,6 +8095,7 @@
     "filter_waiting": "Väntar",
     "id_copied": "{id} kopierat.",
     "load_failed": "Det gick inte att läsa in enheter som väntar på att ansluta.",
+    "load_part_failed": "Det gick inte att läsa in en del av enheterna.",
     "loading": "Läser in enheter som väntar på att ansluta…",
     "mode_admin_only": "En administratör kan ändra detta under Lägg till enheter, Token och koder.",
     "mode_link": "Ändra registreringsläge",

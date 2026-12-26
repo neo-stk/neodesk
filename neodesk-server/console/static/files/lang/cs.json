@@ -8129,6 +8129,7 @@
     "filter_waiting": "Čekající",
     "id_copied": "{id} zkopírováno.",
     "load_failed": "Zařízení, která čekají na připojení, se nepodařilo načíst.",
+    "load_part_failed": "Některá zařízení se nepodařilo načíst.",
     "loading": "Načítání zařízení, která čekají na připojení…",
     "mode_admin_only": "Správce to může změnit v části Přidat zařízení, Tokeny a kódy.",
     "mode_link": "Změnit režim registrace",

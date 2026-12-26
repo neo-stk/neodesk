@@ -8089,6 +8089,7 @@
     "filter_waiting": "等待中",
     "id_copied": "已复制 {id}。",
     "load_failed": "无法加载等待加入的设备。",
+    "load_part_failed": "无法加载部分设备。",
     "loading": "正在加载等待加入的设备…",
     "mode_admin_only": "管理员可以在“添加设备”、“令牌和代码”中更改此项。",
     "mode_link": "更改注册模式",

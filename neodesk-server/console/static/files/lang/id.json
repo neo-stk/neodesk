@@ -8095,6 +8095,7 @@
     "filter_waiting": "Menunggu",
     "id_copied": "{id} disalin.",
     "load_failed": "Perangkat yang menunggu bergabung tidak dapat dimuat.",
+    "load_part_failed": "Sebagian perangkat tidak dapat dimuat.",
     "loading": "Memuat perangkat yang menunggu bergabung…",
     "mode_admin_only": "Administrator dapat mengubah ini di Tambah perangkat, Token & kode.",
     "mode_link": "Ubah mode pendaftaran",

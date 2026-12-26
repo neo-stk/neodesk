@@ -8089,6 +8089,7 @@
     "filter_waiting": "Wachtend",
     "id_copied": "{id} gekopieerd.",
     "load_failed": "Apparaten die op toelating wachten, konden niet worden geladen.",
+    "load_part_failed": "Een deel van de apparaten kon niet worden geladen.",
     "loading": "Apparaten die op toelating wachten laden…",
     "mode_admin_only": "Een beheerder kan dit wijzigen onder Apparaten toevoegen, Tokens en codes.",
     "mode_link": "Registratiemodus wijzigen",

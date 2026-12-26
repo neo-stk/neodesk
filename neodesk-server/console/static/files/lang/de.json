@@ -8089,6 +8089,7 @@
     "filter_waiting": "Wartend",
     "id_copied": "{id} kopiert.",
     "load_failed": "Die Geräte, die auf den Beitritt warten, konnten nicht geladen werden.",
+    "load_part_failed": "Ein Teil der Geräte konnte nicht geladen werden.",
     "loading": "Geräte, die auf den Beitritt warten, werden geladen…",
     "mode_admin_only": "Ein Administrator kann das unter Geräte hinzufügen, Tokens und Codes ändern.",
     "mode_link": "Beitrittsmodus ändern",
