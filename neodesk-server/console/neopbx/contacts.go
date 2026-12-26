@@ -115,8 +115,10 @@ func PeopleByPhone(ctx context.Context, db *store.DB, e164 string) ([]Person, er
 // address holds q.
 func PeopleByText(ctx context.Context, db *store.DB, q string) ([]Person, error) {
 	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(q)) + "%"
-	all, err := scanPeople(ctx, db, `(LOWER(username) LIKE ? ESCAPE '\' OR LOWER(COALESCE(first_name, '')) LIKE ? ESCAPE '\'
-		OR LOWER(COALESCE(last_name, '')) LIKE ? ESCAPE '\' OR LOWER(COALESCE(email, '')) LIKE ? ESCAPE '\')`, like, like, like, like)
+	holds := func(column string) string {
+		return store.FoldCaseSQL(db.Dialect(), `COALESCE(`+column+`, '')`) + ` LIKE ? ESCAPE '\'`
+	}
+	all, err := scanPeople(ctx, db, "("+holds("username")+" OR "+holds("first_name")+" OR "+holds("last_name")+" OR "+holds("email")+")", like, like, like, like)
 	if err != nil {
 		return nil, err
 	}
