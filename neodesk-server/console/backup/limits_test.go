@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"archive/tar"
 	"bytes"
 	"math"
 	"strings"
@@ -60,10 +61,7 @@ func TestArchiveLimits(t *testing.T) {
 	}
 
 	// The header claims 4096 bytes and the archive ends after it
-	tar, err := buildTar([]Entry{{Name: "truncated.bin", Data: make([]byte, 4096)}}, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tar := buildTar([]Entry{{Name: "truncated.bin", Data: make([]byte, 4096)}}, 0)
 	if _, err := ExtractTarGz(gzipOf(t, tar[:blockSize]), Limits{}); err == nil || err.Error() != "Backup archive entry truncated.bin extends past the end of the archive" {
 		t.Errorf("entry past the end: %v", err)
 	}
@@ -80,10 +78,7 @@ func typed(t *testing.T, names []string, types string) []byte {
 	for _, name := range names {
 		entries = append(entries, Entry{Name: name})
 	}
-	tar, err := buildTar(entries, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tar := buildTar(entries, 1)
 	for i := range names {
 		h := tar[i*blockSize : (i+1)*blockSize]
 		h[156] = types[i]
@@ -180,5 +175,33 @@ func TestOddLimits(t *testing.T) {
 	}
 	if !strings.HasPrefix(numericSeparators("-4294967297"), "-4_294") {
 		t.Errorf("separators %s", numericSeparators("-4294967297"))
+	}
+}
+
+// Names that do not fit the ustar header come back whole, in this reader
+// and in the tar command's format.
+func TestLongNamesComeBack(t *testing.T) {
+	entries := []Entry{
+		{Name: "console/uploads/" + strings.Repeat("n", 150) + ".png", Data: []byte("long file name")},
+		{Name: "console/uploads/" + strings.Repeat("ü", 100) + "/logo.png", Data: []byte("long folder")},
+		{Name: "console/" + strings.Repeat("ä", 60) + "/" + strings.Repeat("ö", 40), Data: []byte("fits in bytes")},
+		{Name: "manifest.json", Data: []byte("{}")},
+	}
+	archive, err := CreateTarGz(entries, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := ExtractTarGz(archive, Limits{})
+	if err != nil || len(files.Names()) != len(entries) {
+		t.Fatalf("%v, names %q", err, files.Names())
+	}
+	std := tar.NewReader(bytes.NewReader(buildTar(entries, 1)))
+	for _, e := range entries {
+		if data, ok := files.Get(e.Name); !ok || !bytes.Equal(data, e.Data) {
+			t.Errorf("%q does not come back", e.Name)
+		}
+		if h, err := std.Next(); err != nil || h.Name != e.Name {
+			t.Errorf("archive/tar reads %v, %v for %q", h, err, e.Name)
+		}
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -293,17 +294,15 @@ func TestTarMatchesNodeByteForByte(t *testing.T) {
 			}
 			entries = append(entries, Entry{Name: e.Name, Data: unb64(t, e.Data), Mode: mode})
 		}
-		got, err := buildTar(entries, c.Mtime)
-		switch {
-		case c.Error != nil:
-			if err == nil || err.Error() != c.Error.Message {
-				t.Errorf("tar %d: want error %q, got %v", i, c.Error.Message, err)
-				failed++
-			}
-		case err != nil:
-			t.Errorf("tar %d: %v", i, err)
-			failed++
-		case !bytes.Equal(got, unb64(t, c.Tar)):
+		// The old service refused or cut a name that does not fit the ustar
+		// header; TestLongNamesComeBack has those.
+		if slices.ContainsFunc(entries, func(e Entry) bool {
+			_, _, ok := splitName(strings.TrimLeft(strings.ReplaceAll(e.Name, `\`, "/"), "/"))
+			return !ok
+		}) {
+			continue
+		}
+		if !bytes.Equal(buildTar(entries, c.Mtime), unb64(t, c.Tar)) {
 			t.Errorf("tar %d: bytes differ (names %q)", i, entries[0].Name)
 			failed++
 		}
