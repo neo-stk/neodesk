@@ -563,6 +563,8 @@ func deleteCommand(ctx context.Context, db *store.DB, id jsbind.Value) error {
 // "" does not filter.
 type commandFilter struct {
 	DeviceID, Status string
+	// Open keeps the list to the commands that have not ended
+	Open bool
 	// Limited keeps the list to the commands of Devices, the device scope
 	// of an account that has a limit
 	Limited bool
@@ -585,6 +587,9 @@ func listCommands(ctx context.Context, db *store.DB, filter commandFilter) ([]re
 	}
 	if filter.Status != "" {
 		q.add(" AND status = ?", jsbind.String(filter.Status))
+	}
+	if filter.Open {
+		q.add(" AND status IN ('pending', 'running')")
 	}
 	if filter.Limited {
 		q.add(" AND device_id IN (''")
