@@ -53,9 +53,15 @@ function Get-ServerProcessId {
 # stops at it
 function Test-BackupNow([string]$When) {
     $word = 'Aa1!' + [guid]::NewGuid().ToString('N')
+    # From a file: a pipe of PowerShell 5.1 starts with a byte order mark
+    # when the console is in UTF-8
+    $file = Join-Path $env:TEMP 'neodesk-password.txt'
+    [IO.File]::WriteAllText($file, "$word`n")
     $env:NEODESK_ENV_FILE = 'C:\NeoDeskConsole\.env'
-    $word | & $exe reset-password --existing admin 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Fail "$When the password could not be set"; return }
+    & cmd.exe /c "`"$exe`" reset-password --existing admin < `"$file`"" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail "$When the password could not be set" }
+    $env:NEODESK_ENV_FILE = $null
+    Remove-Item $file
     $console = @('https://127.0.0.1:5443', 'http://127.0.0.1:3375') | Where-Object { & curl.exe -ksf -o NUL --max-time 5 "$_/health"; $LASTEXITCODE -eq 0 } | Select-Object -First 1
     $jar = Join-Path $env:TEMP 'neodesk-cookies.txt'
     $body = Join-Path $env:TEMP 'neodesk-login.json'
@@ -64,8 +70,8 @@ function Test-BackupNow([string]$When) {
     $csrf = ''
     if ((Get-Content $jar -Raw) -match "\t__csrf\S*\t(\S+)") { $csrf = ($Matches[1] -split '%7C|\|')[0] }
     [IO.File]::WriteAllText($body, (@{ username = 'admin'; password = $word } | ConvertTo-Json -Compress))
-    & curl.exe -ksf -c $jar -b $jar -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data "@$body" -o NUL "$console/api/auth/login"
-    if ($LASTEXITCODE -ne 0) { Fail "$When the admin could not sign in at $console" }
+    $answer = (& curl.exe -ks -c $jar -b $jar -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data "@$body" "$console/api/auth/login") -join ''
+    if ($answer -notlike '*"success":true*') { Fail "$When the admin could not sign in at ${console}: $answer" }
     [IO.File]::WriteAllText($body, '{}')
     $answer = (& curl.exe -ks -c $jar -b $jar -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data "@$body" "$console/api/settings/backup/schedule/run") -join ''
     Remove-Item $jar, $body -ErrorAction SilentlyContinue
