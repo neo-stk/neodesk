@@ -104,6 +104,19 @@ func TestRolePermissionsFailWhenOverridesCannotBeRead(t *testing.T) {
 	}
 }
 
+// The list of overrides is an error too when a role's can't be read: without
+// them the role would seem to have its default permissions.
+func TestOverrideListFailsWhenItCannotBeRead(t *testing.T) {
+	database := testSetupDB(t)
+	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
+	database.Close()
+	rec := httptest.NewRecorder()
+	srv.handleListRolePermissionOverrides(rec, httptest.NewRequest(http.MethodGet, "/api/role-permissions", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("%d %s, want 500", rec.Code, rec.Body)
+	}
+}
+
 // PA7: guest_issuer takes overrides (auth.ValidRole), so the role list and
 // the override list show it.
 func TestRoleListsIncludeGuestIssuer(t *testing.T) {

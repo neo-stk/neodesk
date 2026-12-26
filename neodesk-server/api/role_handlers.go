@@ -175,7 +175,8 @@ func (s *Server) handleListRolePermissionOverrides(w http.ResponseWriter, r *htt
 		}
 		overrides, err := s.db.ListRolePermissions(role)
 		if err != nil {
-			continue
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to read role permissions"})
+			return
 		}
 		for _, o := range overrides {
 			result = append(result, override{
