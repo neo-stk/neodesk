@@ -912,10 +912,9 @@ func (s *Service) TestDestination(v any) (string, error) {
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}
+	_ = os.Remove(probe)
 	if werr != nil {
-		// The old service threw before it removed the probe.
 		return "", backup.NodeFSError(werr, "write", "")
 	}
-	_ = os.Remove(probe)
 	return destination, nil
 }
