@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -271,7 +272,7 @@ func TestResolve(t *testing.T) {
 			if len(asked) >= 2 && asked[0] > asked[1] && strings.HasPrefix(asked[1], "ip") {
 				asked[0], asked[1] = asked[1], asked[0]
 			}
-			if !sameStrings(asked, tc.asked) {
+			if !slices.Equal(asked, tc.asked) {
 				t.Errorf("lookups %q, want %q", asked, tc.asked)
 			}
 			switch {
@@ -576,9 +577,8 @@ func TestConnectionTimeout(t *testing.T) {
 				_, _ = io.Copy(io.Discard, conn)
 			}
 		}()
-		host, port, _ := net.SplitHostPort(listener.Addr().String())
-		opts := Options{Host: host, Secure: true, Hostname: testHostname, ConnectionTimeout: 150 * time.Millisecond}
-		opts.Port = mustAtoi(t, port)
+		port := listener.Addr().(*net.TCPAddr).Port
+		opts := Options{Host: "127.0.0.1", Port: port, Secure: true, Hostname: testHostname, ConnectionTimeout: 150 * time.Millisecond}
 		start := time.Now()
 		wantError(t, Verify(context.Background(), opts), "Connection timeout", "ETIMEDOUT")
 		if took := time.Since(start); took < 120*time.Millisecond || took > 2*time.Second {
@@ -596,18 +596,6 @@ func TestConnectionTimeout(t *testing.T) {
 			t.Errorf("took %v, want about 150ms", took)
 		}
 	})
-}
-
-func mustAtoi(t *testing.T, s string) int {
-	t.Helper()
-	n := 0
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			t.Fatalf("not a number: %q", s)
-		}
-		n = n*10 + int(c-'0')
-	}
-	return n
 }
 
 func TestContext(t *testing.T) {
@@ -732,9 +720,9 @@ func TestVerifyWaitsForQuitReply(t *testing.T) {
 		res.closedAfter = errors.Is(err, io.EOF)
 	}()
 	ctx, cancel := context.WithCancel(context.Background())
-	host, port, _ := net.SplitHostPort(listener.Addr().String())
+	port := listener.Addr().(*net.TCPAddr).Port
 	start := time.Now()
-	if err := Verify(ctx, Options{Host: host, Port: mustAtoi(t, port), Hostname: testHostname}); err != nil {
+	if err := Verify(ctx, Options{Host: "127.0.0.1", Port: port, Hostname: testHostname}); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(start); took > 300*time.Millisecond {
@@ -808,8 +796,8 @@ func TestTheWaitAfterQuitEnds(t *testing.T) {
 				}
 			}
 		}()
-		host, port, _ := net.SplitHostPort(listener.Addr().String())
-		return Options{Host: host, Port: mustAtoi(t, port), Hostname: testHostname}, closed
+		port := listener.Addr().(*net.TCPAddr).Port
+		return Options{Host: "127.0.0.1", Port: port, Hostname: testHostname}, closed
 	}
 
 	t.Run("the server sends empty lines after QUIT", func(t *testing.T) {
@@ -871,9 +859,9 @@ func bodyServer(t *testing.T, afterData func(conn *net.TCPConn, reader *bufio.Re
 		}
 		afterData(conn, reader)
 	}()
-	host, port, _ := net.SplitHostPort(listener.Addr().String())
+	port := listener.Addr().(*net.TCPAddr).Port
 	return Options{
-		Host: host, Port: mustAtoi(t, port), Hostname: testHostname,
+		Host: "127.0.0.1", Port: port, Hostname: testHostname,
 		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
 			var dialer net.Dialer
 			conn, err := dialer.DialContext(ctx, network, address)
