@@ -11575,7 +11575,7 @@
       "os_restart_since": "Omstart behövs sedan",
       "os_restart_switch": "Starta om VM:en i fönstret när en uppdatering behöver det",
       "os_restart_switch_hint": "Gäller endast under det inställda fönstret när en säkerhetsuppdatering kräver omstart.",
-      "os_restart_waiting": "VM:n startar om nu.",
+      "os_restart_waiting": "VM:n startar om nu, eller så snart en pågående uppdatering är klar.",
       "os_save": "Spara",
       "os_save_failed": "Uppdateringsfönstret ändrades inte.",
       "os_since": "Äldsta säkerhetsuppdatering väntar sedan",

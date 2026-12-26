@@ -11569,7 +11569,7 @@
       "os_restart_since": "需要重启的时间",
       "os_restart_switch": "更新需要时在时段内重启虚拟机",
       "os_restart_switch_hint": "仅当系统安全更新需要重启时，在设定的维护窗口内生效。",
-      "os_restart_waiting": "虚拟机正在重启。",
+      "os_restart_waiting": "虚拟机会立即重启，或在正在进行的更新完成后重启。",
       "os_save": "保存",
       "os_save_failed": "更新时段没有更改。",
       "os_since": "最早的安全更新自此等待",

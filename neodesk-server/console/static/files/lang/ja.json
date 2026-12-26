@@ -11569,7 +11569,7 @@
       "os_restart_since": "再起動が必要になった時刻",
       "os_restart_switch": "更新が必要とするときは時間帯内に VM を再起動する",
       "os_restart_switch_hint": "OSのセキュリティ更新で再起動が必要な場合のみ、設定した時間帯に適用されます。",
-      "os_restart_waiting": "VM を再起動しています。",
+      "os_restart_waiting": "VM は今すぐ、または実行中の更新が終わり次第、再起動します。",
       "os_save": "保存",
       "os_save_failed": "更新時間帯は変更されませんでした。",
       "os_since": "最も古いセキュリティ更新の待機開始",

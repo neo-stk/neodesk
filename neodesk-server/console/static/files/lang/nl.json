@@ -11569,7 +11569,7 @@
       "os_restart_since": "Herstart nodig sinds",
       "os_restart_switch": "De VM in het venster herstarten als een update dat nodig heeft",
       "os_restart_switch_hint": "Geldt alleen binnen het ingestelde venster wanneer een beveiligingsupdate een herstart vereist.",
-      "os_restart_waiting": "De VM start nu opnieuw op.",
+      "os_restart_waiting": "De VM start nu opnieuw op, of zodra een lopende update klaar is.",
       "os_save": "Opslaan",
       "os_save_failed": "Het updatevenster is niet gewijzigd.",
       "os_since": "Oudste beveiligingsupdate wacht sinds",

@@ -11569,7 +11569,7 @@
       "os_restart_since": "Reinicio necesario desde",
       "os_restart_switch": "Reiniciar la VM en la ventana cuando una actualización lo necesite",
       "os_restart_switch_hint": "Se aplica solo en la ventana configurada cuando una actualización de seguridad requiere reiniciar.",
-      "os_restart_waiting": "La VM se está reiniciando ahora.",
+      "os_restart_waiting": "La VM se reinicia ahora o en cuanto termine una actualización en curso.",
       "os_save": "Guardar",
       "os_save_failed": "La ventana de actualización no cambió.",
       "os_since": "La actualización de seguridad más antigua espera desde",

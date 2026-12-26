@@ -11573,7 +11573,7 @@
       "os_restart_since": "Redémarrage nécessaire depuis",
       "os_restart_switch": "Redémarrer la VM dans la plage quand une mise à jour le demande",
       "os_restart_switch_hint": "S'applique uniquement dans la fenêtre définie lorsqu'une mise à jour de sécurité exige un redémarrage.",
-      "os_restart_waiting": "La VM redémarre maintenant.",
+      "os_restart_waiting": "La VM redémarre maintenant, ou dès qu'une mise à jour en cours est terminée.",
       "os_save": "Enregistrer",
       "os_save_failed": "La plage de mise à jour n'a pas changé.",
       "os_since": "Plus ancienne mise à jour de sécurité en attente depuis",

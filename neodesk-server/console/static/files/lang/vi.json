@@ -11575,7 +11575,7 @@
       "os_restart_since": "Cần khởi động lại từ",
       "os_restart_switch": "Khởi động lại VM trong khung giờ khi bản cập nhật cần",
       "os_restart_switch_hint": "Chỉ áp dụng trong khung giờ đã đặt khi bản cập nhật bảo mật yêu cầu khởi động lại.",
-      "os_restart_waiting": "VM đang khởi động lại.",
+      "os_restart_waiting": "VM khởi động lại ngay bây giờ hoặc ngay khi bản cập nhật đang chạy hoàn tất.",
       "os_save": "Lưu",
       "os_save_failed": "Khung giờ cập nhật không đổi.",
       "os_since": "Bản cập nhật bảo mật cũ nhất chờ từ",

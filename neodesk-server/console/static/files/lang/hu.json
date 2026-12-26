@@ -11575,7 +11575,7 @@
       "os_restart_since": "Újraindítás szükséges ekkor óta",
       "os_restart_switch": "A VM újraindítása az ablakban, ha egy frissítés megkívánja",
       "os_restart_switch_hint": "Csak a beállított ablakban érvényes, amikor egy biztonsági frissítés újraindítást igényel.",
-      "os_restart_waiting": "A VM most újraindul.",
+      "os_restart_waiting": "A VM most újraindul, vagy amint egy folyamatban lévő frissítés befejeződik.",
       "os_save": "Mentés",
       "os_save_failed": "A frissítési ablak nem változott.",
       "os_since": "A legrégebbi biztonsági frissítés vár ekkor óta",

@@ -11613,7 +11613,7 @@
       "os_restart_since": "Restart potřeba od",
       "os_restart_switch": "Restartovat VM v okně, když to aktualizace potřebuje",
       "os_restart_switch_hint": "Platí pouze v nastaveném okně, když aktualizace zabezpečení systému vyžaduje restart.",
-      "os_restart_waiting": "VM se právě restartuje.",
+      "os_restart_waiting": "VM se restartuje nyní, nebo jakmile skončí probíhající aktualizace.",
       "os_save": "Uložit",
       "os_save_failed": "Okno aktualizací se nezměnilo.",
       "os_since": "Nejstarší bezpečnostní aktualizace čeká od",

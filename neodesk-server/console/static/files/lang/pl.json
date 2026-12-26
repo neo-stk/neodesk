@@ -11657,7 +11657,7 @@
       "os_restart_since": "Restart potrzebny od",
       "os_restart_switch": "Uruchom ponownie VM w oknie, gdy aktualizacja tego wymaga",
       "os_restart_switch_hint": "Dotyczy tylko ustawionego okna, gdy aktualizacja zabezpieczeń systemu wymaga ponownego uruchomienia.",
-      "os_restart_waiting": "VM właśnie uruchamia się ponownie.",
+      "os_restart_waiting": "VM uruchamia się ponownie teraz lub zaraz po zakończeniu trwającej aktualizacji.",
       "os_save": "Zapisz",
       "os_save_failed": "Okno aktualizacji się nie zmieniło.",
       "os_since": "Najstarsza aktualizacja bezpieczeństwa czeka od",

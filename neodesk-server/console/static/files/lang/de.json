@@ -11569,7 +11569,7 @@
       "os_restart_since": "Neustart nötig seit",
       "os_restart_switch": "VM im Fenster neu starten, wenn ein Update es braucht",
       "os_restart_switch_hint": "Gilt nur im eingestellten Fenster, wenn ein Sicherheitsupdate einen Neustart verlangt.",
-      "os_restart_waiting": "Die VM startet jetzt neu.",
+      "os_restart_waiting": "Die VM startet jetzt neu, oder sobald ein laufendes Update fertig ist.",
       "os_save": "Speichern",
       "os_save_failed": "Das Update-Fenster wurde nicht geändert.",
       "os_since": "Ältestes Sicherheitsupdate wartet seit",

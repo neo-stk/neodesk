@@ -11575,7 +11575,7 @@
       "os_restart_since": "Genstart nødvendig siden",
       "os_restart_switch": "Genstart VM'en i vinduet, når en opdatering kræver det",
       "os_restart_switch_hint": "Gælder kun i det valgte vindue, når en sikkerhedsopdatering kræver genstart.",
-      "os_restart_waiting": "VM'en genstarter nu.",
+      "os_restart_waiting": "VM'en genstarter nu, eller så snart en igangværende opdatering er færdig.",
       "os_save": "Gem",
       "os_save_failed": "Opdateringsvinduet blev ikke ændret.",
       "os_since": "Ældste sikkerhedsopdatering venter siden",

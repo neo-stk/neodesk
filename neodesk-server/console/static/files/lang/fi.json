@@ -11575,7 +11575,7 @@
       "os_restart_since": "Uudelleenkäynnistys tarpeen alkaen",
       "os_restart_switch": "Käynnistä VM uudelleen ikkunassa, kun päivitys sitä vaatii",
       "os_restart_switch_hint": "Koskee vain määritettyä aikaikkunaa, kun tietoturvapäivitys vaatii uudelleenkäynnistyksen.",
-      "os_restart_waiting": "Virtuaalikone käynnistyy nyt uudelleen.",
+      "os_restart_waiting": "Virtuaalikone käynnistyy uudelleen nyt tai heti, kun käynnissä oleva päivitys on valmis.",
       "os_save": "Tallenna",
       "os_save_failed": "Päivitysikkuna ei muuttunut.",
       "os_since": "Vanhin tietoturvapäivitys odottanut alkaen",

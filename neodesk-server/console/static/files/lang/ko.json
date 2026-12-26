@@ -11569,7 +11569,7 @@
       "os_restart_since": "재시작 필요 시점",
       "os_restart_switch": "업데이트에 필요하면 시간대 안에 VM 다시 시작",
       "os_restart_switch_hint": "OS 보안 업데이트에 재시작이 필요한 경우에만 설정된 시간대에 적용됩니다.",
-      "os_restart_waiting": "VM이 지금 다시 시작되고 있습니다.",
+      "os_restart_waiting": "VM이 지금 또는 진행 중인 업데이트가 끝나는 즉시 다시 시작됩니다.",
       "os_save": "저장",
       "os_save_failed": "업데이트 시간대가 바뀌지 않았습니다.",
       "os_since": "가장 오래된 보안 업데이트 대기 시작",

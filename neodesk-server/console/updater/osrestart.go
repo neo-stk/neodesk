@@ -2,6 +2,8 @@ package updater
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,8 +44,12 @@ type RestartOutcome string
 
 // RestartIfDue reboots the VM when /run/reboot-required exists, auto-restart
 // is enabled, the current local time is inside the configured update window,
-// and neither apt nor a NeoDesk appliance update is currently running.
+// and neither apt nor a NeoDesk appliance update is currently running. A
+// restart RestartNow kept is done whatever the settings and the window say.
 func (a OSAccess) RestartIfDue(ctx context.Context, ownDir, dataDir string) (RestartOutcome, error) {
+	if a.restartKept(dataDir) {
+		return a.RestartNow(ctx, ownDir, dataDir)
+	}
 	s := a.Settings(ctx)
 	flag, err := os.Stat(a.Root + osRebootFlag)
 	if err != nil || !s.Restart {
@@ -77,12 +83,35 @@ func (a OSAccess) RestartIfDue(ctx context.Context, ownDir, dataDir string) (Res
 
 // RestartNow triggers an immediate reboot requested from the web console, as
 // long as no apt upgrade or NeoDesk appliance update is currently running.
+// During one the request is kept, and RestartIfDue does it afterwards.
 func (a OSAccess) RestartNow(ctx context.Context, ownDir, dataDir string) (RestartOutcome, error) {
+	kept := filepath.Join(ApplianceDir(dataDir), osRestartKeptFile)
 	if h, why := a.restartHeld(ctx, dataDir); h != nil {
-		return why, nil
+		return why, writeJSONAtomic(kept, OSRestartRequest{At: a.now()}, 0o644)
+	}
+	// Without this the VM would restart again after every start
+	if err := os.Remove(kept); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "failed to clear the restart request", err
 	}
 	flag, _ := os.Stat(a.Root + osRebootFlag)
 	return a.doReboot(ctx, ownDir, flag, readOSRestartHold(ownDir))
+}
+
+// restartKept reports whether a requested restart waits for an update to
+// end. One from before the VM last started is done already and removed.
+func (a OSAccess) restartKept(dataDir string) bool {
+	kept := filepath.Join(ApplianceDir(dataDir), osRestartKeptFile)
+	var r OSRestartRequest
+	if err := readRegularJSON(ApplianceDir(dataDir), osRestartKeptFile, maxControlJSONBytes, &r); err != nil {
+		return false
+	}
+	b, _ := os.ReadFile(a.Root + "/proc/uptime")
+	up, _, _ := strings.Cut(string(b), " ")
+	if d, err := time.ParseDuration(up + "s"); err == nil && r.At.Before(a.now().Add(-d)) {
+		_ = os.Remove(kept)
+		return false
+	}
+	return true
 }
 
 func (a OSAccess) doReboot(ctx context.Context, ownDir string, flag os.FileInfo, prev *OSRestartHold) (RestartOutcome, error) {

@@ -11575,7 +11575,7 @@
       "os_restart_since": "Omstart nødvendig siden",
       "os_restart_switch": "Start VM-en på nytt i vinduet når en oppdatering trenger det",
       "os_restart_switch_hint": "Gjelder bare i det valgte vinduet når en sikkerhetsoppdatering krever omstart.",
-      "os_restart_waiting": "VM-en starter på nytt nå.",
+      "os_restart_waiting": "VM-en starter på nytt nå, eller så snart en pågående oppdatering er ferdig.",
       "os_save": "Lagre",
       "os_save_failed": "Oppdateringsvinduet ble ikke endret.",
       "os_since": "Eldste sikkerhetsoppdatering venter siden",
