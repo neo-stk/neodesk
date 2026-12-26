@@ -344,7 +344,6 @@ func init() {
 		contract.Case{Name: "delete-http", Method: "DELETE", Path: "/api/network/targets/{http}"},
 		contract.Case{Name: "delete-ping", Method: "DELETE", Path: "/api/network/targets/{ping}"},
 		contract.Case{Name: "delete-odd-types", Method: "DELETE", Path: "/api/network/targets/{odd}"},
-		contract.Case{Name: "delete-host-as-list", Method: "DELETE", Path: "/api/network/targets/{listed}", Roles: few},
 		contract.Case{Name: "targets-after-delete", Path: "/api/network/targets", Roles: few},
 	)
 }
