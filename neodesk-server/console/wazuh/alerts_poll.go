@@ -285,8 +285,8 @@ func (s *Service) PollAlertsNow(ctx context.Context, connID string) (*AlertPollR
 	if err != nil {
 		return nil, err
 	}
-	if !s.claimSyncFor(ctx, connID, SyncAlerts, token, alertPollClaim) {
-		return nil, ErrSyncRunning
+	if err := s.claimSyncFor(ctx, connID, SyncAlerts, token, alertPollClaim); err != nil {
+		return nil, err
 	}
 	base := context.WithoutCancel(ctx)
 	wazuhCtx, cancelWazuh := context.WithTimeout(base, alertPollDeadline-10*time.Second)

@@ -241,8 +241,8 @@ func (s *Service) SyncAgentsNow(ctx context.Context, connID string) (*SyncResult
 	if err != nil {
 		return nil, err
 	}
-	if !s.claimSync(ctx, connID, SyncAgents, token) {
-		return nil, ErrSyncRunning
+	if err := s.claimSyncFor(ctx, connID, SyncAgents, token, agentSyncClaim); err != nil {
+		return nil, err
 	}
 	// Wazuh gets the sync's time but a reserve; the database work after
 	// it has a context of its own
@@ -804,19 +804,18 @@ func (s *Service) ensureSyncRow(ctx context.Context, connID, kind string) {
 	_, _ = s.o.DB.Exec(ctx, `INSERT INTO wazuh_syncs (connection_id, kind) VALUES (?, ?) ON CONFLICT DO NOTHING`, connID, kind)
 }
 
-func (s *Service) claimSync(ctx context.Context, connID, kind, token string) bool {
-	return s.claimSyncFor(ctx, connID, kind, token, agentSyncClaim)
-}
-
 // claimSyncFor takes the claim of a connection's sync of a kind for d by
-// the database's clock, unless another run holds it.
-func (s *Service) claimSyncFor(ctx context.Context, connID, kind, token string, d time.Duration) bool {
+// the database's clock; ErrSyncRunning when another run holds it.
+func (s *Service) claimSyncFor(ctx context.Context, connID, kind, token string, d time.Duration) error {
 	s.ensureSyncRow(ctx, connID, kind)
 	db := s.o.DB
 	err := affected(db.Exec(ctx, `UPDATE wazuh_syncs SET claim_token = ?, claim_until_ms = `+dbNow(db)+` + ?
 		WHERE connection_id = ? AND kind = ? AND (claim_token = '' OR claim_until_ms < `+dbNow(db)+`)`,
 		token, d.Milliseconds(), connID, kind))
-	return err == nil
+	if errors.Is(err, ErrChanged) {
+		return ErrSyncRunning
+	}
+	return err
 }
 
 func (s *Service) releaseSync(ctx context.Context, connID, kind, token string) {

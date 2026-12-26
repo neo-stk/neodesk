@@ -563,7 +563,10 @@ func (s *Service) startPack(ctx context.Context, id, op string, who RunActor) (*
 	}
 	if err := claimSetup(ctx, s.o.DB, id, token, s.timing.claim()); err != nil {
 		letGo(false)
-		return nil, ErrBusy
+		if errors.Is(err, ErrChanged) {
+			err = ErrBusy
+		}
+		return nil, err
 	}
 	// The connection as the claim found it
 	if c, err = loadConnection(ctx, s.o.DB, id); err != nil {

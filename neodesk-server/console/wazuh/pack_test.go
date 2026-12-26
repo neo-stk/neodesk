@@ -1459,6 +1459,26 @@ func TestALeftSnapshotBlocksEveryConnection(t *testing.T) {
 	}
 }
 
+// A start another setup holds up is busy; one the database refuses says
+// what went wrong.
+func TestAPackStartTellsBusyFromADatabaseError(t *testing.T) {
+	_, _, s, c := packWorld(t, "4.14.11")
+	if err := claimSetup(t.Context(), s.o.DB, c.ID, "setup", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.StartPackInstall(t.Context(), c.ID, olga); !errors.Is(err, ErrBusy) {
+		t.Errorf("while a setup runs: %v", err)
+	}
+	releaseSetup(t.Context(), s.o.DB, c.ID, "setup")
+	if _, err := s.o.DB.Exec(t.Context(), `CREATE TRIGGER no_claim BEFORE UPDATE OF setup_claim_token ON wazuh_connections
+		BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.StartPackInstall(t.Context(), c.ID, olga); err == nil || !strings.Contains(err.Error(), "disk full") {
+		t.Errorf("a refused write: %v", err)
+	}
+}
+
 // An address change that read the row before a run left its snapshot is
 // refused by its own write; a setup and a deletion are refused by their
 // claim.
