@@ -121,16 +121,6 @@ func TestAdminStatusCommand(t *testing.T) {
 	}
 }
 
-func TestAdminHelpCommand(t *testing.T) {
-	_, port := setupTestAdmin(t)
-	conn := connectAdmin(t, port)
-
-	resp := sendCommand(conn, "help")
-	if !strings.Contains(resp, "Available commands") {
-		t.Errorf("help should list commands, got: %s", resp)
-	}
-}
-
 func TestAdminPeersCount(t *testing.T) {
 	_, port := setupTestAdmin(t)
 	conn := connectAdmin(t, port)

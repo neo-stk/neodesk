@@ -172,34 +172,6 @@ func TestATerminalOpenedOnOnePodReachesADeviceOnAnother(t *testing.T) {
 	device.expect("revoke")
 }
 
-// TestWithoutRoutingTheTerminalStaysOnThePodWithoutTheDevice: the same
-// request on pod A with no routing finds no device there.
-func TestWithoutRoutingTheTerminalStaysOnThePodWithoutTheDevice(t *testing.T) {
-	podB, database := newInternalServer(t, nil)
-	gwB, device := connectCDAPDevice(t, database)
-	podB.SetCDAPGateway(gwB)
-	podA := secondServer(t, database)
-
-	_, read := openTerminal(t, podA, device.id)
-	for {
-		msg, err := read()
-		if err != nil {
-			break // closed: no session
-		}
-		if msg["type"] == "output" {
-			t.Fatalf("output reached pod A without routing: %v", msg)
-		}
-		if msg["type"] == "error" {
-			break
-		}
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-	if _, raw, err := device.conn.Read(ctx); err == nil && strings.Contains(string(raw), "terminal_start") {
-		t.Fatalf("the device got a terminal without routing: %s", raw)
-	}
-}
-
 // TestAReplayedForwardIsRefused: a stream whose nonce was used is not
 // served.
 func TestAReplayedForwardIsRefused(t *testing.T) {

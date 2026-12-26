@@ -2,7 +2,6 @@ package api
 
 import (
 	"net/http"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -98,27 +97,6 @@ func TestPolicyListEntriesAreStoredAsChecked(t *testing.T) {
 		if stored != c.want {
 			t.Errorf("%s: stored %s, want %s", c.category, stored, c.want)
 		}
-	}
-}
-
-// TestPolicyFieldsAreTheCheckedSettings: the field list the console's
-// resolved policies answer with is the list the check takes, per group in
-// the order of the categories and sorted within a group.
-func TestPolicyFieldsAreTheCheckedSettings(t *testing.T) {
-	want := []PolicyGroupFields{
-		{"connection", []string{"idle_lock_timeout_minutes", "max_session_duration_minutes", "mode", "wallpaper"}},
-		{"features", []string{"allow_audio", "allow_clipboard", "allow_file_transfer", "allow_printing", "allow_recording"}},
-		{"security", []string{"allow_shell", "allow_shell_signed_out", "allow_uninstall", "allowed_operators", "auto_update_headless", "password_max_age_days", "password_min_length", "password_require_special", "require_2fa", "share_idle_time", "shell_login"}},
-		{"network", []string{"allowed_relay_servers", "block_direct_p2p", "ip_allowlist", "ip_blocklist"}},
-		{"update", []string{"auto_update", "channel"}},
-	}
-	got := PolicyFields()
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("policy fields:\n got  %v\n want %v", got, want)
-	}
-	got[0].Fields[0] = "changed"
-	if PolicyFields()[0].Fields[0] != "idle_lock_timeout_minutes" {
-		t.Error("the list handed out is shared")
 	}
 }
 

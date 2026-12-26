@@ -26,13 +26,8 @@ func TestComputeTOTP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ComputeTOTP: %v", err)
 	}
-	if len(code) != 6 {
-		t.Errorf("Expected 6-digit code, got %q", code)
-	}
-	// The code should be deterministic
-	code2, _ := ComputeTOTP(secret, testTime)
-	if code != code2 {
-		t.Error("Same time should produce same code")
+	if code != "287082" {
+		t.Errorf("code = %q, want 287082", code)
 	}
 }
 

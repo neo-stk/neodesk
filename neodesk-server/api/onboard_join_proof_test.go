@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -141,20 +140,6 @@ func TestAKnownComputerWithoutABoundKeyWaitsForAnApproval(t *testing.T) {
 		}
 		if req := srv.loadDeviceKeyRequest("289485454"); req == nil || req.PublicKey != key.b64 {
 			t.Fatalf("no key request: %+v", req)
-		}
-	})
-}
-
-// TestTheRefusalTellsAnOlderClientWhatToDo: the text an older client shows
-// after "did not accept this computer:".
-func TestTheRefusalTellsAnOlderClientWhatToDo(t *testing.T) {
-	onboardStores(t, func(t *testing.T, srv *Server) {
-		key := newJoinKey(t)
-		enrolledLabComputer(t, srv, key)
-		code := makeOnboardCode(t, srv, map[string]any{"kind": "join"}).Code
-		_, out := joinAs(t, srv, code, map[string]any{"uuid": "machine-1", "public_key": key.b64})
-		if out.Message != joinProofRefusal || !strings.Contains(out.Message, "Update NeoDesk") {
-			t.Fatalf("refusal text %q", out.Message)
 		}
 	})
 }

@@ -6,17 +6,29 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 )
 
-// slowLDAP is a directory that accepts everyone after a pause.
-func slowLDAP(pause time.Duration) *mockLDAPProvider {
+// slowLDAP is a directory that accepts everyone after a pause. It leaves
+// time to ask it within a deadline shorter than signInAnswerTime.
+func slowLDAP(t *testing.T, pause time.Duration) *mockLDAPProvider {
+	kept := signInAnswerTime
+	signInAnswerTime = 50 * time.Millisecond
+	var asked atomic.Bool
+	t.Cleanup(func() {
+		signInAnswerTime = kept
+		if !asked.Load() {
+			t.Error("the directory was never asked")
+		}
+	})
 	return &mockLDAPProvider{
 		enabled: true,
 		fn: func(username, _ string) (*auth.LDAPResult, error) {
+			asked.Store(true)
 			time.Sleep(pause)
 			return &auth.LDAPResult{Authenticated: true, Username: username, Role: auth.RoleOperator}, nil
 		},
@@ -45,7 +57,7 @@ func TestSlowDirectoryMakesNoAccount(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()
 	srv := newClientLoginTestServer(database)
-	srv.ldapProvider = slowLDAP(600 * time.Millisecond)
+	srv.ldapProvider = slowLDAP(t, 600*time.Millisecond)
 
 	status, answer := postLogin(srv, `{"username":"late.ad","password":"ad-pass"}`, 300*time.Millisecond)
 	if status != http.StatusGatewayTimeout || answer["code"] != "directory_timeout" {
@@ -132,7 +144,7 @@ func TestDirectoryCheckAnswersTheTimeout(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()
 	srv := newClientLoginTestServer(database)
-	srv.ldapProvider = slowLDAP(600 * time.Millisecond)
+	srv.ldapProvider = slowLDAP(t, 600*time.Millisecond)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
