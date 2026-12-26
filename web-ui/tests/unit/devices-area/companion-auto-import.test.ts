@@ -73,6 +73,8 @@ let state: State;
 let source: State;
 let putFails = false;
 let releases: unknown[] = [];
+/** The status of GET available, the versions the source offers */
+let availableStatus = 200;
 /** What POST sync answers, and the states GET auto-import answers after it, one per GET */
 let syncAnswer: () => Response;
 let after: State[] = [];
@@ -100,6 +102,7 @@ beforeEach(() => {
 	calls = [];
 	putFails = false;
 	releases = [];
+	availableStatus = 200;
 	state = { ...running };
 	source = {
 		success: true,
@@ -139,6 +142,10 @@ beforeEach(() => {
 			return answer;
 		}
 		if (url.pathname === '/api/companion-releases') return json(200, { success: true, releases });
+		if (url.pathname === '/api/companion-releases/available')
+			return availableStatus === 200
+				? json(200, { success: true, releases: [{ tag: 'companion-v0.0.16', version: '0.0.16' }] })
+				: json(availableStatus, { success: false });
 		if (url.pathname === '/api/companion-releases/source') return json(200, source);
 		if (url.pathname === '/api/companion-releases/rollout')
 			return json(200, {
@@ -191,6 +198,19 @@ test('the waiting-for-approval line shows without fetching the rollout', async (
 	expect(await screen.findByText(/0\.0\.16 waits for approval\./)).toBeVisible();
 	// The rollout walks every device, so the page must not fetch it to show this.
 	expect(calls.some((c) => c.path === '/api/companion-releases/rollout')).toBe(false);
+});
+
+test('opening Options again after a failed load of the versions loads them and clears the error', async () => {
+	availableStatus = 502;
+	render(Page);
+	const options = (await screen.findByText('Options')).closest('summary')!;
+	await userEvent.click(options);
+	expect(await screen.findByText('The request could not be completed.')).toBeInTheDocument();
+	availableStatus = 200;
+	await userEvent.click(options);
+	await userEvent.click(options);
+	expect(await screen.findByRole('option', { name: '0.0.16' })).toBeInTheDocument();
+	expect(screen.queryByText('The request could not be completed.')).toBeNull();
 });
 
 describe('Automatic updates on the NeoDesk Companion tab', () => {
