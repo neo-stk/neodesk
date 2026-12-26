@@ -49,7 +49,8 @@ var CTRL = '102938';
 
 var tunnels = {};
 var nextTunnelIndex = 1;
-var cmdChild = null;
+var commands = {}; // the running commands: a process nobody holds may be collected
+var nextCommandIndex = 1;
 var reconnectTimer = null; // held here: a timer nobody holds may be collected
 var rtcModule = null;
 
@@ -828,7 +829,6 @@ function openTunnel(data) {
 }
 
 function runCommands(data) {
-    if (cmdChild != null) return;
     var options = {};
     if (data.runAsUser > 0) {
         try { options.uid = require('user-sessions').consoleUid(); } catch (ex) { /* ignore */ }
@@ -836,7 +836,10 @@ function runCommands(data) {
     }
     if (data.runAsUser === 2 && options.uid == null) return;
 
+    var child;
+    var index = nextCommandIndex++;
     var replydata = '';
+    var onOutput = function (c) { if (data.reply) replydata += c.toString(); };
     var onExit = function () {
         if (data.reply) {
             mesh.SendCommand({
@@ -844,25 +847,26 @@ function runCommands(data) {
                 result: replydata, sessionid: data.sessionid, responseid: data.responseid
             });
         }
-        cmdChild = null;
+        delete commands[index];
     };
 
     if (process.platform === 'win32') {
         if (data.type === 2) {
             var ps = process.env.windir + '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
-            cmdChild = childProcess.execFile(ps, ['powershell', '-noprofile', '-nologo', '-command', '-'], options);
-            cmdChild.stdin.write(data.cmds + '\r\nexit\r\n');
+            child = childProcess.execFile(ps, ['powershell', '-noprofile', '-nologo', '-command', '-'], options);
+            child.stdin.write(data.cmds + '\r\nexit\r\n');
         } else {
-            cmdChild = childProcess.execFile(process.env.windir + '\\system32\\cmd.exe', ['cmd'], options);
-            cmdChild.stdin.write(data.cmds + '\r\nexit\r\n');
+            child = childProcess.execFile(process.env.windir + '\\system32\\cmd.exe', ['cmd'], options);
+            child.stdin.write(data.cmds + '\r\nexit\r\n');
         }
     } else {
-        cmdChild = childProcess.execFile('/bin/sh', ['sh'], options);
-        cmdChild.stdin.write(data.cmds.split('\r').join('') + '\nexit\n');
+        child = childProcess.execFile('/bin/sh', ['sh'], options);
+        child.stdin.write(data.cmds.split('\r').join('') + '\nexit\n');
     }
-    cmdChild.stdout.on('data', function (c) { replydata += c.toString(); });
-    cmdChild.stderr.on('data', function (c) { replydata += c.toString(); });
-    cmdChild.on('exit', onExit);
+    commands[index] = child;
+    child.stdout.on('data', onOutput);
+    child.stderr.on('data', onOutput);
+    child.on('exit', onExit);
 }
 
 function handleServerCommand(data) {
@@ -887,6 +891,10 @@ function handleServerConnection(state) {
     if (state !== 0) {
         meshCoreObj.value = 'NeoCore';
         meshCoreObjChanged();
+        // The hardware addresses, to wake the device by when it is off
+        try {
+            mesh.SendCommand({ action: 'netinfo', netif2: require('os').networkInterfaces() });
+        } catch (ex) { /* ignore */ }
     }
 }
 

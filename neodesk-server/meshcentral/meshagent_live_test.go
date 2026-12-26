@@ -105,6 +105,20 @@ func TestMeshAgentLiveConnect(t *testing.T) {
 		return ran()
 	})
 
+	// A command that still runs doesn't keep the next one from running: the
+	// first ends when the second has written its file
+	second := filepath.Join(dir, "second-ran")
+	if err := gw.SendRunCommand(req.DeviceID, "test", "while [ -d "+dir+" ] && [ ! -e "+second+" ]; do sleep 0.1; done", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.SendRunCommand(req.DeviceID, "test", "printf ok > "+second, true); err != nil {
+		t.Fatal(err)
+	}
+	wait("it ran a second command beside the first", func() bool { _, err := os.Stat(second); return err == nil })
+
+	// The agent names the address to wake it by
+	wait("it sent its network addresses", func() bool { return MeshMACFromPeerConfig(gw.db, req.DeviceID) != "" })
+
 	// The browser names the protocol of its tunnel and sends its window's
 	// size, as the console does: in a terminal tunnel a terminal of that size
 	// starts, in a desktop tunnel it ends the tunnel.

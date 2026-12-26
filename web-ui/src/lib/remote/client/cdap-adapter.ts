@@ -399,6 +399,8 @@ export class CDAPSession {
 	_connected: boolean;
 	_inputBound: boolean;
 	_pressedKeys: Set<string>;
+	/** The mouse buttons pressed on the device and not yet let go, and where */
+	_buttonsDown: Map<number, { x: number; y: number }>;
 	_presenceTimer: ReturnType<typeof setInterval> | null;
 	_statsTimer: ReturnType<typeof setInterval> | null;
 	_readyTimer: ReturnType<typeof setTimeout> | null;
@@ -460,7 +462,7 @@ export class CDAPSession {
 				/* keyboard/mouse are bound on connect */
 			},
 			stop: () => {
-				this._releaseAllKeys(false);
+				this._letGo();
 			},
 			resetKeyboard: () => {
 				this._releaseAllKeys(true);
@@ -481,6 +483,7 @@ export class CDAPSession {
 		this._connected = false;
 		this._inputBound = false;
 		this._pressedKeys = new Set();
+		this._buttonsDown = new Map();
 		this._presenceTimer = null;
 		this._statsTimer = null;
 		this._readyTimer = null;
@@ -1444,7 +1447,8 @@ export class CDAPSession {
 		if (this._inputBound) return;
 		const c = this.canvas;
 		c.addEventListener('mousedown', this._onMouseDown);
-		c.addEventListener('mouseup', this._onMouseUp);
+		// A button pressed on the picture may be let go anywhere
+		window.addEventListener('mouseup', this._onMouseUp);
 		c.addEventListener('mousemove', this._onMouseMove);
 		c.addEventListener('wheel', this._onWheel, { passive: false });
 		c.addEventListener('contextmenu', this._onContextMenu);
@@ -1460,10 +1464,10 @@ export class CDAPSession {
 
 	_unbindInput(): void {
 		if (!this._inputBound) return;
-		this._releaseAllKeys(false);
+		this._letGo();
 		const c = this.canvas;
 		c.removeEventListener('mousedown', this._onMouseDown);
-		c.removeEventListener('mouseup', this._onMouseUp);
+		window.removeEventListener('mouseup', this._onMouseUp);
 		c.removeEventListener('mousemove', this._onMouseMove);
 		c.removeEventListener('wheel', this._onWheel);
 		c.removeEventListener('contextmenu', this._onContextMenu);
@@ -1477,7 +1481,7 @@ export class CDAPSession {
 
 	_handleWindowBlur(): void {
 		if (this._inputBound && this._connected) {
-			this._releaseAllKeys(false);
+			this._letGo();
 		}
 	}
 
@@ -1488,8 +1492,15 @@ export class CDAPSession {
 			typeof document !== 'undefined' &&
 			document.visibilityState === 'hidden'
 		) {
-			this._releaseAllKeys(false);
+			this._letGo();
 		}
+	}
+
+	/** Let go of every key and mouse button still held on the device */
+	_letGo(): void {
+		this._releaseAllKeys(false);
+		if (this._connected) for (const [btn, at] of this._buttonsDown) this._sendMouseUp(btn, at);
+		this._buttonsDown.clear();
 	}
 
 	_releaseAllKeys(forceAllModifiers: boolean): void {
@@ -1537,9 +1548,11 @@ export class CDAPSession {
 
 	_coords(e: MouseEvent): { x: number; y: number } {
 		const rect = this.canvas.getBoundingClientRect();
+		const x = Math.round(((e.clientX - rect.left) / rect.width) * this.canvas.width);
+		const y = Math.round(((e.clientY - rect.top) / rect.height) * this.canvas.height);
 		return {
-			x: Math.round(((e.clientX - rect.left) / rect.width) * this.canvas.width),
-			y: Math.round(((e.clientY - rect.top) / rect.height) * this.canvas.height)
+			x: Math.max(0, Math.min(this.canvas.width - 1, x)),
+			y: Math.max(0, Math.min(this.canvas.height - 1, y))
 		};
 	}
 
@@ -1554,16 +1567,19 @@ export class CDAPSession {
 		if (!this._connected) return;
 		const { x, y } = this._coords(e);
 		const btn = this._mouseButton(e);
+		this._buttonsDown.set(btn, { x, y });
 		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE_TYPE_DOWN | (btn << 3) });
 		e.preventDefault();
 		this.canvas.focus();
 	}
 	_handleMouseUp(e: MouseEvent): void {
-		if (!this._connected) return;
-		const { x, y } = this._coords(e);
 		const btn = this._mouseButton(e);
-		this._send({ type: 'input', input_type: 'mouse', x, y, button: MOUSE_TYPE_UP | (btn << 3) });
-		e.preventDefault();
+		if (!this._buttonsDown.delete(btn) || !this._connected) return;
+		this._sendMouseUp(btn, this._coords(e));
+		if (e.target === this.canvas) e.preventDefault();
+	}
+	_sendMouseUp(btn: number, at: { x: number; y: number }): void {
+		this._send({ type: 'input', input_type: 'mouse', x: at.x, y: at.y, button: MOUSE_TYPE_UP | (btn << 3) });
 	}
 	_handleMouseMove(e: MouseEvent): void {
 		if (!this._connected) return;

@@ -382,6 +382,44 @@ describe('remote viewer with a mesh session', () => {
 		}
 	});
 
+	test.each([
+		['the window loses the focus', () => window.dispatchEvent(new Event('blur'))],
+		['another tab is opened', (nv: NeoViewer) => nv.setActive(false)],
+		['the session goes to view only', (nv: NeoViewer) => nv.setViewOnly(true)],
+		['the session ends', (nv: NeoViewer) => nv.disconnect()]
+	])('a held key and mouse button are let go on the device when %s', (_when, leave) => {
+		const nv = new g.NeoViewer(document.createElement('canvas'), {});
+		nv.canvas.width = nv.canvas.height = 100;
+		nv.canvas.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+		nv._onRelayReady();
+		const send = vi.spyOn(nv, '_sendRaw').mockImplementation(() => {});
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', keyCode: 18 }));
+		nv.canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 7, clientY: 9 }));
+		send.mockClear();
+		leave(nv);
+		expect(send.mock.calls.map(([packet]) => [...packet])).toEqual([
+			[0, 1, 0, 6, 1, 18],
+			[0, 2, 0, 10, 0, 4, 0, 7, 0, 9]
+		]);
+		nv.disconnect();
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	test('a mouse button let go outside the picture is let go on the device', () => {
+		const nv = new g.NeoViewer(document.createElement('canvas'), {});
+		nv.canvas.width = nv.canvas.height = 100;
+		nv.canvas.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+		nv._onRelayReady();
+		const mouse = vi.spyOn(nv, '_sendMouse');
+		// A click on the page beside the picture is none on the device
+		document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+		expect(mouse).not.toHaveBeenCalled();
+		nv.canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 50, clientY: 50 }));
+		document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: 300, clientY: 50 }));
+		expect(mouse).toHaveBeenLastCalledWith(2, 99, 50, 4);
+		nv.disconnect();
+	});
+
 	test('keys go only to the active tab, and closing a tab removes its key listeners', async () => {
 		const add = vi.spyOn(document, 'addEventListener');
 		const remove = vi.spyOn(document, 'removeEventListener');
@@ -463,6 +501,28 @@ describe('mesh file transfer', () => {
 		await expect(ft._ensureConnected()).rejects.toThrow('stop here');
 		const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
 		expect((init.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf-1');
+	});
+
+	test.each([
+		['a folder is opened', (ft: MeshFileTransfer) => ft.browseDir('/tmp')],
+		['a folder is made', (ft: MeshFileTransfer) => ft.createDir('/tmp/new')],
+		['a file is deleted', (ft: MeshFileTransfer) => ft.removeFile('/tmp/a.txt')],
+		['a folder is deleted', (ft: MeshFileTransfer) => ft.removeDir('/tmp/old', true)]
+	])('the file sheet says why the device is not reached when %s', async (_what, act) => {
+		vi.useFakeTimers();
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => ({ ok: false, json: async () => ({ error: 'mesh agent not connected' }) }))
+		);
+		const events: [string, unknown][] = [];
+		const ft = new f.MeshFileTransfer('mesh01', (ev: string, data: unknown) => events.push([ev, data]));
+		ft.enable();
+		act(ft);
+		// Past the time a folder's list may take: that message must not replace this one
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(events.filter(([ev]) => ev !== 'file_browsing')).toEqual([
+			['file_connect_error', { error: 'mesh agent not connected' }]
+		]);
 	});
 
 	test('an upload sends each chunk once, in order, then says it is done', async () => {

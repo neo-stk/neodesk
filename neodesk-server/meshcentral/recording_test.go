@@ -83,6 +83,23 @@ func TestFmtFilenameUsesTheServerZone(t *testing.T) {
 	}
 }
 
+// The recordings list names the whole device ID, also one with "_" in it.
+func TestRecordingsListNamesDeviceAndType(t *testing.T) {
+	dir := t.TempDir()
+	rec, _, err := openRelayRecorder(dir, "Mab_cd12", "relayid01", "kvm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.Close()
+	list, err := ListMeshRecordings(dir)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list %v, %v", list, err)
+	}
+	if list[0].PeerID != "Mab_cd12" || list[0].SessionType != "kvm" {
+		t.Errorf("device %q, type %q, want Mab_cd12 and kvm", list[0].PeerID, list[0].SessionType)
+	}
+}
+
 // TestABrowserHearsThatItsSessionIsNotRecorded: a session that asked for a
 // recording goes on without one when the file can't be made or written. Its
 // browser hears it, the agent doesn't, and the audit entry says why.

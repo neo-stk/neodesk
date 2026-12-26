@@ -47,14 +47,11 @@ func ListMeshRecordings(dataDir string) ([]MeshRecording, error) {
 			Filename:  e.Name(),
 			Size:      info.Size(),
 			Modified:  httpx.ISOTime(info.ModTime()),
+			PeerID:    RecordingDevice(e.Name()),
 			Transport: "mesh",
 		}
-		parts := strings.SplitN(e.Name(), "_", 3)
-		if len(parts) >= 1 {
-			rec.PeerID = strings.ReplaceAll(parts[0], "_", "")
-		}
-		if len(parts) >= 2 {
-			rec.SessionType = parts[1]
+		if rec.PeerID != "" {
+			rec.SessionType, _, _ = strings.Cut(strings.TrimPrefix(e.Name(), rec.PeerID+"_"), "_")
 		}
 		out = append(out, rec)
 	}

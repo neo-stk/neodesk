@@ -149,6 +149,14 @@ func (ac *AgentConn) handleJSON(ctx context.Context, data []byte) {
 		// ok
 	case "coreinfo":
 		ac.handleCoreInfo(msg)
+	case "netinfo":
+		// The addresses have their own entry: the next message must not
+		// replace them, they wake the device when it is off
+		if macs := wakeMACs(data); len(macs) > 0 {
+			ac.store("mesh_netinfo_", map[string]any{"macs": macs})
+			return
+		}
+		ac.store("mesh_last_msg_", msg)
 	default:
 		// telemetry / state — update peer metadata
 		ac.store("mesh_last_msg_", msg)

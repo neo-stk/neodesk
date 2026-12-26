@@ -1,8 +1,11 @@
 package meshcentral
 
 import (
+	"cmp"
 	"encoding/json"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -10,9 +13,47 @@ import (
 
 var macAddrRe = regexp.MustCompile(`(?i)(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}`)
 
+// wakeMACs lists the hardware addresses of an agent's netinfo message, the
+// one to wake the device by first: the network with a default gateway goes
+// before one without, such as Docker's bridges, and a cable before Wi-Fi.
+func wakeMACs(data []byte) []string {
+	var msg struct {
+		Netif2 map[string][]struct {
+			MAC     string `json:"mac"`
+			Type    string `json:"type"`
+			Gateway string `json:"gateway"`
+		} `json:"netif2"`
+	}
+	if json.Unmarshal(data, &msg) != nil {
+		return nil
+	}
+	ranks := map[string]int{}
+	for _, addresses := range msg.Netif2 {
+		for _, a := range addresses {
+			mac := normalizeMAC(a.MAC)
+			if macAddrRe.FindString(mac) != mac || mac == "" || mac == "00:00:00:00:00:00" {
+				continue
+			}
+			rank := 1
+			if a.Gateway != "" {
+				rank += 2
+			}
+			if a.Type != "wireless" {
+				rank++
+			}
+			ranks[mac] = max(ranks[mac], rank)
+		}
+	}
+	macs := slices.Collect(maps.Keys(ranks))
+	slices.SortFunc(macs, func(a, b string) int {
+		return cmp.Or(cmp.Compare(ranks[b], ranks[a]), cmp.Compare(a, b))
+	})
+	return macs
+}
+
 // MeshMACFromPeerConfig extracts the first MAC from stored mesh agent telemetry.
 func MeshMACFromPeerConfig(database db.Database, peerID string) string {
-	for _, key := range []string{"mesh_last_msg_" + peerID, "mesh_coreinfo_" + peerID} {
+	for _, key := range []string{"mesh_netinfo_" + peerID, "mesh_last_msg_" + peerID, "mesh_coreinfo_" + peerID} {
 		raw, _ := database.GetConfig(key)
 		if raw == "" {
 			continue
@@ -79,7 +120,7 @@ func PeersWithMAC(database db.Database, mac string) []string {
 	}
 	seen := map[string]bool{}
 	var out []string
-	for _, prefix := range []string{"mesh_last_msg_", "mesh_coreinfo_"} {
+	for _, prefix := range []string{"mesh_netinfo_", "mesh_last_msg_", "mesh_coreinfo_"} {
 		rows, err := database.ListConfigByPrefix(prefix)
 		if err != nil {
 			continue
@@ -89,9 +130,12 @@ func PeersWithMAC(database db.Database, mac string) []string {
 			if id == "" || seen[id] {
 				continue
 			}
-			if got := strings.ReplaceAll(macFromMeshJSON(row.Value), ":", ""); got == want {
-				seen[id] = true
-				out = append(out, id)
+			for _, mac := range macAddrRe.FindAllString(row.Value, -1) {
+				if strings.ReplaceAll(normalizeMAC(mac), ":", "") == want {
+					seen[id] = true
+					out = append(out, id)
+					break
+				}
 			}
 		}
 	}
