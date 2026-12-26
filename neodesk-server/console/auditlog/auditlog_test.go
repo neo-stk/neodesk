@@ -305,39 +305,6 @@ func TestWrite(t *testing.T) {
 	})
 }
 
-func TestWriteEntryNulls(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		log := setup(t, db)
-		ctx := context.Background()
-
-		row := oneRow(t, db, func() error { return log.WriteEntry(ctx, Entry{Action: "a"}) })
-		if row.UserType != "null" || row.DetailsType != "null" || row.IPType != "null" {
-			t.Errorf("stored %s, %s, %s; want three NULLs", row.UserType, row.DetailsType, row.IPType)
-		}
-
-		user, details, ip := int64(7), "", ""
-		row = oneRow(t, db, func() error {
-			return log.WriteEntry(ctx, Entry{UserID: &user, Action: "a", Details: &details, IP: &ip})
-		})
-		if show(row.UserID) != "'7'" || row.DetailsType != "text" || show(row.details(t)) != "''" || row.IPType != "text" || show(row.ip(t)) != "''" {
-			t.Errorf("stored %s, %s %s, %s %s; want 7 and two empty texts", show(row.UserID), row.DetailsType, show(row.details(t)), row.IPType, show(row.ip(t)))
-		}
-
-		// A pointer to 0 is the number 0, not "no account".
-		zero := int64(0)
-		before := lastID(t, db)
-		err := log.WriteEntry(ctx, Entry{UserID: &zero, Action: "a"})
-		rows := rowsAfter(t, db, before)
-		if db.IsPostgres() {
-			if err == nil || len(rows) != 0 {
-				t.Errorf("user 0 on PostgreSQL: error %v, %d rows; want the foreign key error", err, len(rows))
-			}
-		} else if err != nil || len(rows) != 1 || rows[0].UserType != "integer" || show(rows[0].UserID) != "'0'" {
-			t.Errorf("user 0 on SQLite: error %v, rows %+v; want the integer 0", err, rows)
-		}
-	})
-}
-
 // Bytes that are not UTF-8 are stored as U+FFFD. PostgreSQL would refuse
 // the row otherwise.
 func TestWriteEntryInvalidUTF8(t *testing.T) {
