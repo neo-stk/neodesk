@@ -441,6 +441,20 @@ func otherEmail(key, filter, sub string) bool {
 		(filter != "" && !workEmail.MatchString(filter) || sub != "" && !strings.EqualFold(sub, "value"))
 }
 
+// otherEmails reports whether every entry of an emails list names another
+// type than work and none is the primary address.
+func otherEmails(v any) bool {
+	list, _ := v.([]any)
+	for _, item := range list {
+		m, _ := item.(map[string]any)
+		typ, _ := textOf(m["type"])
+		if primary, _ := boolOf(m["primary"]); primary || typ == "" || strings.EqualFold(typ, "work") {
+			return false
+		}
+	}
+	return len(list) > 0
+}
+
 // UserPatch turns a PATCH into a user change.
 func UserPatch(p *Patch) (UserChange, error) {
 	var c UserChange
@@ -486,7 +500,9 @@ func UserPatch(p *Patch) (UserChange, error) {
 			empty := ""
 			switch strings.ToLower(key) {
 			case "emails":
-				c.Email = &empty
+				if !otherEmails(op.Value) {
+					c.Email = &empty
+				}
 			case "displayname":
 				c.DisplayName = &empty
 			case "name":

@@ -174,6 +174,8 @@ func TestPatchedOtherAddress(t *testing.T) {
 		`{"op":"replace","path":"emails[type eq \"work\"].value","value":"w@example.test"}`:   "w@example.test",
 		`{"op":"replace","path":"emails[primary eq true].value","value":"p@example.test"}`:    "p@example.test",
 		`{"op":"remove","path":"emails[type eq \"work\"]"}`:                                   "",
+		`{"op":"remove","path":"emails","value":[{"type":"home","value":"h@example.test"}]}`:  "<nil>",
+		`{"op":"remove","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`:  "",
 		`{"op":"replace","path":"emails","value":[{"type":"work","value":"w@example.test"}]}`: "w@example.test",
 	} {
 		if c := userPatch(t, ops); str(c.Email) != want {
