@@ -117,3 +117,31 @@ func TestChatGroupUpdateAndReadMarksCheckTheID(t *testing.T) {
 		t.Errorf("mark read for an unknown group: %d %s, want 404", status, body)
 	}
 }
+
+// TestChatGroupUpdateKeepsWhatTheBodyLeavesOut: a change of only the name
+// keeps the members, one of only the members keeps the name, and neither
+// can be emptied.
+func TestChatGroupUpdateKeepsWhatTheBodyLeavesOut(t *testing.T) {
+	srv := scopedFixture(t)
+	operator := map[string]string{"X-API-Key": testOperatorKey}
+	if err := srv.db.CreateChatGroup(&db.ChatGroup{ID: "group:own", Name: "team", Members: "PEERBBB2,operator:anna", CreatedBy: "apikey:operator-key"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		body          string
+		status        int
+		name, members string
+	}{
+		{`{"name":"night"}`, http.StatusOK, "night", "PEERBBB2,operator:anna"},
+		{`{"members":["PEERBBB2"]}`, http.StatusOK, "night", "PEERBBB2"},
+		{`{"name":"","members":["operator:anna"]}`, http.StatusBadRequest, "night", "PEERBBB2"},
+		{`{"name":"day","members":[]}`, http.StatusBadRequest, "night", "PEERBBB2"},
+	} {
+		if status, body := listenerCall(t, srv, http.MethodPut, "/api/chat/groups/group:own", c.body, operator); status != c.status {
+			t.Errorf("PUT %s: %d %s, want %d", c.body, status, body, c.status)
+		}
+		if g, err := srv.db.GetChatGroup("group:own"); err != nil || g.Name != c.name || g.Members != c.members {
+			t.Errorf("after %s: %+v %v, want %s with %s", c.body, g, err, c.name, c.members)
+		}
+	}
+}
