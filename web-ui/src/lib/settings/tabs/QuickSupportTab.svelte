@@ -20,6 +20,7 @@
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import { partsWithChanges, saveInParts } from '#lib/settings/general.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
@@ -64,6 +65,9 @@
 		const n = Array.isArray(v) ? v.length : 0;
 		return tn('quick_support_feedback.question_count_one', 'quick_support_feedback.question_count_many', n);
 	};
+
+	/** The fields each of the two requests saves */
+	const partFields = { form: ['enabled', 'questions'], companion: ['companion'] } as const;
 
 	const draft = new SettingsDraft<Values>(
 		{ enabled: false, questions: [], companion: true },
@@ -158,22 +162,32 @@
 			return;
 		}
 		const values = $state.snapshot(draft.values) as Values;
-		const formChanged = draft.isChanged('enabled') || draft.isChanged('questions');
-		const companionChanged = draft.isChanged('companion');
-		await saveAndConfirm(draft, async () => {
-			let saved = { enabled: draft.loaded.enabled, questions: draft.loaded.questions };
-			let companion = draft.loaded.companion;
-			if (formChanged)
-				saved = await saveFeedbackForm({ enabled: values.enabled, questions: values.questions });
-			if (companionChanged) companion = await saveCompanionOffer(values.companion);
-			// New questions get their ids from the server
-			draft.load({ enabled: saved.enabled, questions: saved.questions, companion });
-		});
+		await saveAndConfirm(draft, (changes) =>
+			saveInParts<keyof typeof partFields>(
+				partsWithChanges(changes, partFields, ['form', 'companion']),
+				partFields,
+				(part) => partTitles[part],
+				async (part) => {
+					if (part === 'companion') {
+						draft.set('companion', await saveCompanionOffer(values.companion));
+						return;
+					}
+					// New questions get their ids from the server
+					const saved = await saveFeedbackForm({ enabled: values.enabled, questions: values.questions });
+					draft.set('enabled', saved.enabled);
+					draft.set('questions', saved.questions);
+				}
+			)
+		);
 	}
 
+	const partTitles = $derived({
+		form: tf('quick_support_feedback.title', 'Feedback after quick support'),
+		companion: tf('quick_support_companion.title', 'Keep NeoDesk on the computer')
+	});
 	const sections = $derived([
-		{ id: 'qs-feedback-section', label: tf('quick_support_feedback.title', 'Feedback after quick support') },
-		{ id: 'qs-companion-section', label: tf('quick_support_companion.title', 'Keep NeoDesk on the computer') }
+		{ id: 'qs-feedback-section', label: partTitles.form },
+		{ id: 'qs-companion-section', label: partTitles.companion }
 	]);
 </script>
 
