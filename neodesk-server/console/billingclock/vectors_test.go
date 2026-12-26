@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -570,7 +571,7 @@ func TestWriteVectors(t *testing.T) {
 		}
 		if w.Before == nil && w.Mode != nil && readErr == nil {
 			info, _ := os.Stat(path)
-			if mode := int(info.Mode().Perm()); mode != *w.Mode && os.Getenv("GOOS") != "windows" {
+			if mode := int(info.Mode().Perm()); mode != *w.Mode && runtime.GOOS != "windows" {
 				t.Errorf("write %d: a new file has mode %o, Node %o", i, mode, *w.Mode)
 			}
 		}
