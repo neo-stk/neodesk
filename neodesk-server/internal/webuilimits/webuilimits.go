@@ -8,10 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sourcetree"
 )
 
 // Keys are the limits of limits.ts, each checked against its constant by
@@ -27,9 +28,11 @@ var entry = regexp.MustCompile(`(?m)^\t([A-Za-z]+): ([0-9_]+),?$`)
 // All are the limits of limits.ts by name.
 func All(t testing.TB) map[string]int64 {
 	t.Helper()
-	_, here, _, _ := runtime.Caller(0)
-	path := filepath.Join(filepath.Dir(here), "..", "..", "..", "web-ui", "src", "lib", "limits.ts")
-	data, err := os.ReadFile(path)
+	server, err := sourcetree.Server()
+	if err != nil {
+		t.Fatalf("the console's limits: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(server, "..", "web-ui", "src", "lib", "limits.ts"))
 	if err != nil {
 		t.Fatalf("the console's limits: %v", err)
 	}

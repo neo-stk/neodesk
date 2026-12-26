@@ -18,7 +18,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,6 +32,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/sourcetree"
 )
 
 // RoleIDs gives every test account its users row id. The account of a
@@ -93,6 +93,7 @@ var languages = map[string]string{
 var (
 	apiErrorsOnce sync.Once
 	apiErrors     map[string]string
+	apiErrorsErr  error
 )
 
 // apiErrorTexts are the api_errors sections of the console's English and
@@ -100,8 +101,12 @@ var (
 // JSON objects by language.
 func apiErrorTexts(t *testing.T) map[string]string {
 	apiErrorsOnce.Do(func() {
-		_, here, _, _ := runtime.Caller(0)
-		dir := filepath.Join(filepath.Dir(here), "..", "..", "..", "static", "files", "lang")
+		server, err := sourcetree.Server()
+		if err != nil {
+			apiErrorsErr = err
+			return
+		}
+		dir := filepath.Join(server, "console", "static", "files", "lang")
 		apiErrors = map[string]string{}
 		for code := range languages {
 			raw, err := os.ReadFile(filepath.Join(dir, code+".json"))
@@ -116,6 +121,9 @@ func apiErrorTexts(t *testing.T) map[string]string {
 			}
 		}
 	})
+	if apiErrorsErr != nil {
+		t.Fatalf("routetest: the console's language files: %v", apiErrorsErr)
+	}
 	if len(apiErrors) != len(languages) {
 		t.Fatal("routetest: the api_errors texts of the language files could not be read")
 	}

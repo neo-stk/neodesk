@@ -21,11 +21,13 @@ docker run --rm -v "$PWD/web-ui:/w" -v nd-webui-nm:/w/node_modules -w /w node:22
 docker run --rm -v "$PWD/web-ui:/w" -v nd-webui-nm:/w/node_modules -w /w node:22-bookworm npm run <script>
 ```
 
-Scripts: `build`, `check` (svelte-check, fails on warnings), `lint`
-(ESLint and Prettier), `format`, `test` (Vitest), `e2e` (Playwright),
-`dev` (Vite on :5173, proxies the API and the server's own addresses to
-the Go server's console on :5000; set `ND_BACKEND=http://host.docker.internal:5000` in a
-container).
+Scripts: `build`, `check` (svelte-check, fails on warnings), `check:fast`
+(the same check with TypeScript 7 and a cache in `.svelte-kit`,
+experimental), `lint` (ESLint and Prettier), `format`, `test` (Vitest),
+`e2e` (Playwright), `dev` (Vite on :5173, proxies the API and the server's
+own addresses to the Go server's console on :5000; set
+`ND_BACKEND=http://host.docker.internal:5000` in a container).
+`check:fast` is for local work; CI runs the full `check`.
 
 ## Layout
 
