@@ -667,6 +667,11 @@ export class RDFileConnection {
 				errLower.includes('totp') ||
 				errLower.includes('verification code')
 			) {
+				// A terminal and its files have no form for the code: the sign-in ends instead of waiting
+				if (!this._listeners['2fa_required']?.length) {
+					this._loginReject?.(new Error(tf('remote.2fa_required', 'Two-factor code required')));
+					return;
+				}
 				this._stopLoginTimeout();
 				this._emit('2fa_required');
 				return;

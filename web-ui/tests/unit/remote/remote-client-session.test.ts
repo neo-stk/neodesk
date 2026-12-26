@@ -918,6 +918,15 @@ describe('the file transfer session asks for a second factor', () => {
 		expect(t.outcome()).toBe('pending');
 	});
 
+	test('a session without a form for the code ends the login and says why', async () => {
+		const proto: Proto = (await client()).proto;
+		const f = new g.RDFileConnection({ deviceId: '900100012', proto });
+		f.conn.sendRelay = () => {};
+		const login = f._waitForLogin('pw');
+		f._handleLoginResponse(LoginResponse.fromObject({ error: '2FA Required' }));
+		await expect(login).rejects.toThrow('Two-factor code required');
+	});
+
 	test('a relay that closes while the operator types the code ends the login', async () => {
 		const proto: Proto = (await client()).proto;
 		const f = new g.RDFileConnection({ deviceId: '900100012', proto });
@@ -926,6 +935,8 @@ describe('the file transfer session asks for a second factor', () => {
 		vi.spyOn(RDConnection.prototype, 'sendRendezvous').mockImplementation(() => {});
 		vi.spyOn(RDConnection.prototype, 'sendRelay').mockImplementation(() => {});
 		vi.spyOn(f, '_waitForRendezvousResponse').mockResolvedValue({ uuid: 'u', relayServer: 'r' });
+		// The file sheet shows its form for the code
+		f.on('2fa_required', () => {});
 		const outcome = f.connect('pw').then(
 			() => 'signed in',
 			(e: Error) => e.message
