@@ -128,6 +128,23 @@ func TestWorkAddressFirst(t *testing.T) {
 	}
 }
 
+// An empty display name leaves the name to the name object, in whatever
+// order the attributes are read.
+func TestEmptyDisplayName(t *testing.T) {
+	var c UserChange
+	for _, attr := range []struct {
+		key string
+		v   any
+	}{{"displayName", ""}, {"name", map[string]any{"formatted": "Ada"}}, {"displayName", ""}} {
+		if err := setUserAttr(&c, attr.key, "", attr.v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if str(c.DisplayName) != "Ada" {
+		t.Errorf("name: %q", str(c.DisplayName))
+	}
+}
+
 // A first and a last name given one by one make the name, unless a
 // display name comes with them; one part alone never replaces the whole.
 func TestPatchedNameParts(t *testing.T) {

@@ -361,7 +361,7 @@ func setUserAttr(c *UserChange, key, sub string, v any) error {
 		s, _ := textOf(v)
 		switch strings.ToLower(sub) {
 		case "":
-			if s, ok := nameOf(v); ok && s != "" && c.DisplayName == nil {
+			if s, ok := nameOf(v); ok && s != "" && (c.DisplayName == nil || *c.DisplayName == "") {
 				c.DisplayName = &s
 			}
 		case "formatted":
