@@ -49,24 +49,30 @@
 	let chart = $state.raw<ChartData | null>(null);
 	let range = $state('');
 
+	let inflight: AbortController | null = null;
+
 	async function load() {
+		// Only the last request's answer counts
+		inflight?.abort();
+		const ctrl = new AbortController();
+		inflight = ctrl;
 		loaded = false;
 		loadError = null;
 		try {
-			const out = await listServerEvents({
-				limit: PAGE_SIZE,
-				offset: (pageNo - 1) * PAGE_SIZE,
-				action: filter || undefined
-			});
+			const out = await listServerEvents(
+				{ limit: PAGE_SIZE, offset: (pageNo - 1) * PAGE_SIZE, action: filter || undefined },
+				ctrl.signal
+			);
+			if (ctrl.signal.aborted) return;
 			events = out.events.map((e, i) => ({ ...e, key: `${pageNo}-${i}` }));
 			// The server counts the events of the filter
 			total = out.total;
 			limited = out.limited;
 		} catch {
+			if (ctrl.signal.aborted) return;
 			loadError = t('security_audit.events_load_failed');
-		} finally {
-			loaded = true;
 		}
+		loaded = true;
 	}
 
 	async function loadChart() {
