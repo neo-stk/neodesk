@@ -80,18 +80,30 @@
 	// A chosen file is read and checked
 	$effect(() => {
 		const file = files?.[0];
-		if (!file) return;
-		untrack(() => void read(file));
+		untrack(() => {
+			clear();
+			if (file) void read(file);
+		});
 	});
 
-	async function read(file: File) {
+	/** Nothing of the file before is left to import */
+	function clear() {
 		error = '';
+		csv = '';
+		preview = null;
+		selection = new Set();
+		phase = 'choose';
+	}
+
+	async function read(file: File) {
 		if (file.size > MAX_BYTES) {
 			error = t('users.import_too_large', { size: '1 MB' });
 			return;
 		}
 		try {
-			csv = await file.text();
+			const text = await file.text();
+			if (files?.[0] !== file) return;
+			csv = text;
 		} catch {
 			error = t('users.import_unreadable');
 			return;
@@ -102,12 +114,16 @@
 	async function check() {
 		phase = 'checking';
 		error = '';
+		const text = csv;
 		try {
-			const out = await previewImport(csv, mode);
+			const out = await previewImport(text, mode);
+			// Another file was chosen meanwhile
+			if (csv !== text) return;
 			preview = out;
 			selection = new Set(out.rows.filter((r) => !r.problems.length).map((r) => String(r.line)));
 			phase = 'preview';
 		} catch (err) {
+			if (csv !== text) return;
 			preview = null;
 			error = message(err);
 			phase = 'choose';
