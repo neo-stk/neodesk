@@ -2,6 +2,7 @@ package settings_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -70,5 +71,29 @@ func TestSecurityNoticeSwitches(t *testing.T) {
 	}
 	if res := s.As("operator").Do("GET", "/api/settings/security-notices", ""); res.Status != http.StatusForbidden {
 		t.Errorf("operator: %d", res.Status)
+	}
+}
+
+// A switch with a value of the wrong type is refused and nothing is saved.
+func TestSwitchesTakeOnlyBooleans(t *testing.T) {
+	s := newSite(t, nil, nil, nil)
+	admin := s.As("admin")
+	if res := admin.Do("PUT", "/api/settings/console-sessions", `{"single_session":true}`); res.Status != http.StatusOK {
+		t.Fatalf("on: %d %s", res.Status, res.Body)
+	}
+	s.API.On("PUT /api/config/require_two_factor", http.StatusOK, `{"status":"ok"}`)
+	s.API.Calls()
+	for _, value := range []string{`"true"`, `1`, `null`} {
+		for path, field := range map[string]string{"/api/settings/console-sessions": "single_session", "/api/settings/two-factor": "required"} {
+			if res := admin.Do("PUT", path, `{"`+field+`":`+value+`}`); res.Status != http.StatusBadRequest {
+				t.Errorf("%s with %s: %d %s, want 400", path, value, res.Status, res.Body)
+			}
+		}
+	}
+	if res := admin.Do("GET", "/api/settings/console-sessions", ""); !strings.Contains(res.Body, `"single_session":true`) {
+		t.Errorf("one session per account afterwards: %s, want it on", res.Body)
+	}
+	if calls := s.API.Calls(); len(calls) != 0 {
+		t.Errorf("two-factor sign-in was saved: %q", calls)
 	}
 }

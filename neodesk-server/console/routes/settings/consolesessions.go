@@ -20,6 +20,15 @@ type consoleSessionsData struct {
 	EnvValue      *string `json:"env_value"`
 }
 
+// switchOf is the on or off a body gives field. Anything else is answered
+// with 400: it must not count as off.
+func switchOf(w http.ResponseWriter, r *http.Request, body any, field string) (on, ok bool) {
+	if on, ok = jsreq.Prop(body, field).(bool); !ok {
+		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_body", nil), "invalid_value")
+	}
+	return on, ok
+}
+
 // getConsoleSessions answers GET /api/settings/console-sessions.
 func (g *general) getConsoleSessions(w http.ResponseWriter, r *http.Request) {
 	limit, err := g.d.Sessions.Limit(r.Context())
@@ -37,13 +46,17 @@ func (g *general) getConsoleSessions(w http.ResponseWriter, r *http.Request) {
 // setConsoleSessions answers PUT /api/settings/console-sessions with
 // {single_session}: true gives every account one session again, so a new
 // sign-in ends the account's other one. It applies from the next sign-in;
-// sessions open now stay. A body without the value is refused.
+// sessions open now stay. A body without the value, or with one that is no boolean, is
+// refused.
 func (g *general) setConsoleSessions(w http.ResponseWriter, r *http.Request) {
 	body := jsreq.Body(r)
 	if refuseNothingToSave(w, r, body, "single_session") {
 		return
 	}
-	on := jsreq.Prop(body, "single_session") == true
+	on, ok := switchOf(w, r, body, "single_session")
+	if !ok {
+		return
+	}
 	if err := g.d.Sessions.SetSingleSession(r.Context(), on); err != nil {
 		g.serverError(w, r, "Save console session settings error", err)
 		return
