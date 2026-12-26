@@ -294,6 +294,20 @@ func TestChanges(t *testing.T) {
 	}
 }
 
+// GitHub cuts the list at 300 files; the ones the answer leaves out count.
+func TestChangesCutByGitHub(t *testing.T) {
+	in := newInstall(t)
+	in.gh.serve(newTestRelease("3.6.0", newCommit, BranchStable))
+	files := strings.Repeat(`{"filename":"web-ui/a.ts"},`, 299) + `{"filename":"docs/a.md"}`
+	in.gh.on("GET https://api.github.com/repos/neo-stk/neodesk/compare/"+oldCommit+"..."+newCommit, func(*http.Request) *http.Response {
+		return respond(200, `{"files":[`+files+`]}`, nil)
+	})
+	got, err := in.svc.Changes(context.Background(), newCommit)
+	if err != nil || got.TotalFiles != 299 || !got.CompareTruncated {
+		t.Fatalf("%v, %d files, cut %t", err, got.TotalFiles, got.CompareTruncated)
+	}
+}
+
 // The old updater's path rules, by the cases its tests name. The folders
 // of the old Node.js console and agent library are other files.
 func TestClassifyAndExclude(t *testing.T) {
