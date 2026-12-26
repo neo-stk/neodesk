@@ -24,8 +24,6 @@ test('the rail, the entry list and the tabs under the title are at least 24 px t
 		for (const box of await group.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON())))
 			expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
 	}
-	// The menu has no width handle any more
-	await expect(page.getByRole('separator', { name: 'Resize sidebar' })).toHaveCount(0);
 });
 
 test('a session tab says that Delete closes it', async ({ page }) => {

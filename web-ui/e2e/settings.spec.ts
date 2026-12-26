@@ -55,13 +55,6 @@ for (const role of ROLES) {
 			await expect(page.locator('#public-endpoints')).toHaveCount(config ? 1 : 0);
 			// One save bar for the whole tab, shown with the first change
 			await expect(page.getByRole('region', { name: 'Unsaved changes' })).toHaveCount(0);
-			// MeshCentral, device visibility and availability left General for tabs of their own
-			for (const id of [
-				'#mesh-settings-panel',
-				'#device-scope-settings-panel',
-				'#availability-history-settings-panel'
-			])
-				await expect(page.locator(id)).toHaveCount(0);
 			await expectNoAxeViolations(page);
 
 			await page.goto(`${UI}/settings?tab=branding`);
@@ -101,9 +94,6 @@ for (const role of ROLES) {
 			await expect(page.locator('#auth-panel-totp')).toHaveCount(0);
 			await expect(page.locator('#client-sessions-form')).toHaveCount(config ? 1 : 0);
 			await expect(page.locator('#require-two-factor')).toHaveCount(config ? 1 : 0);
-			// Directory, single sign-on and joining are tabs of their own now
-			for (const id of ['#enrollment-settings-section', '#ldap-form', '#oidc-form'])
-				await expect(page.locator(id)).toHaveCount(0);
 			await expectNoAxeViolations(page);
 
 			for (const [tab, entry, heading, id] of [

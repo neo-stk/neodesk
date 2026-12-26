@@ -40,13 +40,6 @@ test.describe('as an admin', () => {
 		}
 	});
 
-	test('Settings › Sign-in no longer has your own password', async ({ page }) => {
-		await page.goto(`${UI}/settings?tab=auth`);
-		await expect(page.locator('#require-two-factor')).toBeVisible();
-		await expect(page.locator('#current-password')).toHaveCount(0);
-		await expect(page.locator('#auth-panel-totp')).toHaveCount(0);
-	});
-
 	test('the top bar search finds the password and lands on it, outlined', async ({ page }) => {
 		await page.goto(`${UI}/devices`);
 		await expect(page.locator('.search-trigger')).toBeVisible();

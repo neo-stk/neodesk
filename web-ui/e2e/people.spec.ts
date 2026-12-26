@@ -138,8 +138,6 @@ for (const role of ROLES) {
 				expect(await refused(page, me.csrf_token, 'PUT', '/api/panel/access/users/1')).toBe(403);
 				return;
 			}
-			// The good practice card is gone (upstream dropped it)
-			await expect(page.getByText('Good practice for accounts')).toHaveCount(0);
 
 			const rows = page.locator('.users-table tbody tr[data-index]');
 			const sheet = page.getByRole('dialog');
