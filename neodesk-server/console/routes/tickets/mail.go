@@ -118,7 +118,12 @@ func (m *Mail) Reply(ctx context.Context, r mailintake.Reply) (int64, bool, erro
 		return 0, false, errTicketGone
 	}
 	cell, err := addComment(ctx, h.db, t.id(), r.Author, r.Body, false, sourceMail)
+	if err == nil && r.Linked != nil {
+		err = r.Linked(ctx, idOf(cell))
+	}
 	if err != nil {
+		// The next poll writes the comment again: take this one back
+		_ = deleteComment(ctx, h.db, cell.Value(), t.id())
 		return 0, false, err
 	}
 	h.emitCtx(ctx, integrations.TicketCommented, t.id(), r.Origin, map[string]any{
