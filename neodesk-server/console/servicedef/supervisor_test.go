@@ -46,3 +46,15 @@ func TestWindowsCheckLeavesTheNativeServiceAlone(t *testing.T) {
 		}
 	}
 }
+
+// On Linux the unit is the installer's: a save changes nothing there and
+// reports no error.
+func TestLinuxCheckLeavesTheUnitAlone(t *testing.T) {
+	s := New(Options{Shell: func(_ context.Context, command string) (string, error) {
+		t.Errorf("ran %q", command)
+		return "", nil
+	}})
+	if result := s.Check(context.Background()); result.Error != nil || result.Changed || result.Changes == nil || result.NeedsRestart {
+		t.Errorf("result %+v", result)
+	}
+}

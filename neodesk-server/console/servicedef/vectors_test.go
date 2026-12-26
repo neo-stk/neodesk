@@ -60,8 +60,7 @@ func load(t *testing.T) vectors {
 	return v
 }
 
-// TestTextVectors replays the text helpers of the unit and of the
-// Windows environment block.
+// TestTextVectors replays the text helpers of a Windows service.
 func TestTextVectors(t *testing.T) {
 	v := load(t)
 	if len(v.Text) < 150 {
@@ -79,18 +78,15 @@ func TestTextVectors(t *testing.T) {
 		}
 		var got any
 		switch c.Fn {
+		case "ensureGoServerEnvironmentFile", "ensureGoServerSignalRelayPorts":
+			// The systemd unit is the installer's
+			continue
 		case "stripIncompatibleGoApiTLSArgs":
 			var compact bool
 			_ = json.Unmarshal(args[1], &compact)
 			got = StripIncompatibleGoAPITLSArgs(text(0), compact)
 		case "ensureMeshEnabledInServiceEnv":
 			s, changed := EnsureMeshEnabledInServiceEnv(text(0))
-			got = map[string]any{"text": s, "changed": changed}
-		case "ensureGoServerEnvironmentFile":
-			s, changed := EnsureGoServerEnvironmentFile(text(0), text(1))
-			got = map[string]any{"text": s, "changed": changed}
-		case "ensureGoServerSignalRelayPorts":
-			s, changed := EnsureGoServerSignalRelayPorts(text(0))
 			got = map[string]any{"text": s, "changed": changed}
 		case "mergeBillingEnvIntoWindowsServiceExtra":
 			var vars map[string]string
@@ -134,7 +130,7 @@ func (f fileInfo) ModTime() time.Time { return time.Time{} }
 func (f fileInfo) IsDir() bool        { return false }
 func (f fileInfo) Sys() any           { return nil }
 
-// TestFlowVectors replays whole checks on Linux and Windows with the
+// TestFlowVectors replays whole checks on Windows with the
 // commands, files and failures each vector scripts: the result, the
 // commands and writes in their order, and the files after.
 func TestFlowVectors(t *testing.T) {
@@ -143,6 +139,9 @@ func TestFlowVectors(t *testing.T) {
 		t.Fatalf("only %d flows", len(v.Flows))
 	}
 	for i, flow := range v.Flows {
+		if !flow.Windows {
+			continue
+		}
 		files := map[string]string{}
 		for name, content := range flow.Script.Files {
 			files[name] = content
@@ -150,9 +149,9 @@ func TestFlowVectors(t *testing.T) {
 		var log []logEntry
 		sc := flow.Script
 		s := New(Options{
-			Windows:        flow.Windows,
-			ServerService:  map[bool]string{true: "NeoDeskServer", false: "neodesk-server"}[flow.Windows],
-			ConsoleService: map[bool]string{true: "NeoDeskConsole", false: "neodesk-console"}[flow.Windows],
+			Windows:        true,
+			ServerService:  "NeoDeskServer",
+			ConsoleService: "NeoDeskConsole",
 			ConsoleEnvPath: "/opt/console/.env",
 			Shell: func(_ context.Context, command string) (string, error) {
 				log = append(log, logEntry{Shell: command})
@@ -177,13 +176,6 @@ func TestFlowVectors(t *testing.T) {
 				}
 				return nil
 			},
-			DaemonReload: func(context.Context) error {
-				log = append(log, logEntry{Privileged: "systemctl daemon-reload"})
-				if sc.ReloadFail != "" {
-					return errors.New(sc.ReloadFail)
-				}
-				return nil
-			},
 			Stat: func(name string) (os.FileInfo, error) {
 				if _, ok := files[name]; !ok {
 					return nil, fs.ErrNotExist
@@ -200,17 +192,9 @@ func TestFlowVectors(t *testing.T) {
 				}
 				return []byte(content), nil
 			},
-			WriteFile: func(name string, data []byte) error {
-				log = append(log, logEntry{Write: name, Data: string(data)})
-				if sc.WriteError != "" {
-					return &fs.PathError{Op: "open", Path: name, Err: syscall.EACCES}
-				}
-				files[name] = string(data)
-				return nil
-			},
 		})
 		result := s.Check(context.Background())
-		if !sameJSON(t, result, withUnitHint(flow.Result)) {
+		if !sameJSON(t, result, flow.Result) {
 			got, _ := json.Marshal(result)
 			t.Errorf("flow %d (windows %v): result\n got %s\nNode %s", i, flow.Windows, got, flow.Result)
 		}
