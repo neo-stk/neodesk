@@ -1,6 +1,7 @@
 package devicefields
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -174,8 +175,11 @@ func (h *handlers) tagConvert(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var created []*devicefields.Field
 	undo := func() {
+		// Also when the caller hung up, which ended ctx
 		for _, f := range created {
-			_, _, _ = h.fields.Delete(ctx, f.ID)
+			if _, _, err := h.fields.Delete(context.WithoutCancel(ctx), f.ID); err != nil {
+				h.d.Log.Error("Device fields error:", err.Error())
+			}
 		}
 	}
 	var sets []devicefields.Set
