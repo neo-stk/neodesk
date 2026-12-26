@@ -976,13 +976,13 @@ test_reset_password_can_reset_two_factor() (
     local out
     RESET_TWO_FACTOR=true
     out=$(do_reset_password 2>&1) || fail "the reset with --reset-two-factor failed: $out"
-    [ "$(cat "$TEST_DIR/args")" = "--as-service reset-password --reset-two-factor admin" ] \
+    [ "$(cat "$TEST_DIR/args")" = "reset-password --reset-two-factor admin" ] \
         || fail "the server's reset ran as: $(cat "$TEST_DIR/args")"
     case "$out" in *"Two-factor sign-in is off for admin"*) ;; *) fail "the reset does not say two-factor sign-in is off: $out" ;; esac
 
     RESET_TWO_FACTOR=false
     out=$(do_reset_password 2>&1) || fail "the reset failed: $out"
-    [ "$(cat "$TEST_DIR/args")" = "--as-service reset-password admin" ] || fail "a plain reset ran as: $(cat "$TEST_DIR/args")"
+    [ "$(cat "$TEST_DIR/args")" = "reset-password admin" ] || fail "a plain reset ran as: $(cat "$TEST_DIR/args")"
     case "$out" in *"--reset-password --reset-two-factor"*) ;; *) fail "a plain reset does not name --reset-two-factor: $out" ;; esac
 
     # An older binary does not have it
@@ -1057,11 +1057,19 @@ FAKE
     local out list
     out=$(do_backup_silent 2>&1) || fail "the backup failed: $out"
     [ "$(cut -d'|' -f2 "$TEST_DIR/args")" = "$CONSOLE_PATH/.env" ] || fail "the server's backup did not get the env file: $(cat "$TEST_DIR/args")"
-    case "$(cut -d'|' -f1 "$TEST_DIR/args")" in "backup --out $BACKUP_DIR/neodesk_backup_"*) ;; *) fail "the server's backup ran as: $(cat "$TEST_DIR/args")" ;; esac
+    case "$(cut -d'|' -f1 "$TEST_DIR/args")" in "backup --out $RUSTDESK_PATH/.backup."*) ;; *) fail "the server's backup ran as: $(cat "$TEST_DIR/args")" ;; esac
+    [ -z "$(find "$RUSTDESK_PATH" -name '.backup.*')" ] || fail "the backup left its folder: $(ls -A "$RUSTDESK_PATH")"
     list=$(tar -tzf "$BACKUP_DIR"/neodesk_backup_*.tar.gz)
     case "$list" in *neodesk-full-backup.zip*) ;; *) fail "the backup has no archive of the server: $list" ;; esac
     case "$list" in *id_ed25519*) ;; *) fail "the backup has no server key: $list" ;; esac
     case "$list" in *db_v2.sqlite3*) fail "the backup copied the live SQLite file beside the server's backup: $list" ;; esac
+
+    # Without room for it in the server's folder, what is missing is said
+    rm -f "$BACKUP_DIR"/*.tar.gz "$TEST_DIR/args"
+    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { [ "$1" = -Lc ] && echo 314572800; }; do_backup_silent 2>&1) \
+        && fail "a backup without room for the server's own counts as complete: $out"
+    case "$out" in *"up to 300 MB in $RUSTDESK_PATH and 100 MB are free: 200 MB are missing"*"no complete copy of the database"*) ;; *) fail "the missing room is not said: $out" ;; esac
+    [ ! -e "$TEST_DIR/args" ] || fail "the server's backup ran without room for it"
 
     rm -f "$BACKUP_DIR"/*.tar.gz
     touch "$TEST_DIR/backup-fails"
@@ -1080,6 +1088,13 @@ FAKE
     out=$(update_go_install 2>&1) && fail "an update without a backup reported success: $out"
     case "$out" in *"Nothing was updated: the backup before the update failed"*) ;; *) fail "the update does not say why it stopped: $out" ;; esac
     cmp -s "$TEST_DIR/before" "$RUSTDESK_PATH/neodesk-server" || fail "an update without a backup replaced the server"
+
+    # An update that stops for lack of room leaves no copy of the database
+    rm -f "$BACKUP_DIR"/*.tar.gz
+    out=$(df() { printf 'Filesystem 1M Used Available\n/dev/x 9 9 100\n'; }; stat() { [ "$1" = -Lc ] && echo 314572800; }; update_go_install 2>&1) \
+        && fail "an update without room for its backup reported success: $out"
+    case "$out" in *"200 MB are missing"*"Nothing was updated: the backup before the update failed"*) ;; *) fail "the update without room does not say why it stopped: $out" ;; esac
+    [ -z "$(ls -A "$BACKUP_DIR")" ] || fail "an update without room left something in the backup folder: $(ls -A "$BACKUP_DIR")"
     rm -rf "$TEST_DIR"
 )
 
@@ -2584,6 +2599,52 @@ FAKE
     rm -rf "$TEST_DIR"
 )
 
+# Every command of the installed binary runs as the service account, which
+# the binary belongs to.
+test_server_binary_runs_as_the_service_account() (
+    load
+    as_marked
+    print_step() { :; }
+    print_success() { :; }
+    print_warning() { :; }
+    BACKUP_DIR="$TEST_DIR/backups"
+    DB_PATH="$RUSTDESK_PATH/db_v2.sqlite3"
+    printf 'x' > "$DB_PATH"
+    cat > "$RUSTDESK_PATH/neodesk-server" <<FAKE
+#!/bin/bash
+# upgrade-env --from FILE, backup [--out DIR], cert --out DIR, migrate -mode sqlite2pg, verify-release --manifest FILE, --no-restart-hint
+printf '%s %s\n' "\${AS_SERVICE:-root}" "\$1" >> "$TEST_DIR/ran"
+case "\$1" in
+    -version) echo "neodesk-server 4.3.4" ;;
+    env) touch "\$4"; echo '{"success":true}' ;;
+    cert) touch "\$3/neodesk.crt" "\$3/neodesk.key" ;;
+    backup) touch "\$3/a.zip"; echo "\$3/a.zip" ;;
+    update) echo "Already up to date" ;;
+esac
+FAKE
+    chmod +x "$RUSTDESK_PATH/neodesk-server"
+    curl() { :; }
+    latest_release_tag() { :; }
+    get_public_ip() { echo 203.0.113.7; }
+    systemctl() { :; }
+    verify_go_install() { :; }
+    install_manager_command() { installer_release_base >/dev/null; }
+    printf '[Service]\nEnvironment=NEODESK_SUPERVISOR=systemd\nExecStart=%s -mode all\n' "$RUSTDESK_PATH/neodesk-server" > "$SERVER_UNIT"
+    USE_POSTGRESQL=false
+    generate_ssl_certificates >/dev/null 2>&1 || fail "the certificate failed"
+    merge_console_env true || fail "the settings failed"
+    do_backup_silent
+    server_migrate -mode backup -src "$DB_PATH"
+    find_binary_release "$DB_PATH" || true
+    update_go_install >/dev/null || fail "the update failed"
+    local command
+    for command in -version env upgrade-env cert backup migrate update; do
+        grep -qx "1 $command" "$TEST_DIR/ran" || fail "$command did not run: $(cat "$TEST_DIR/ran")"
+    done
+    if grep '^root ' "$TEST_DIR/ran"; then fail "a command of the installed binary did not run as the service account"; fi
+    rm -rf "$TEST_DIR"
+)
+
 # A machine that can't run programs as the service account, or not in the
 # server's folder, keeps everything as it is.
 test_nothing_changes_without_the_service_account() (
@@ -2996,6 +3057,7 @@ test_pg_uri_is_used_as_given
 test_self_signed_keeps_the_client_api_on_http
 test_port_taken_by_another_program
 test_release_signature
+test_server_binary_runs_as_the_service_account
 test_nothing_changes_without_the_service_account
 test_service_account_programs_are_waited_for
 test_files_are_written_as_the_service_account

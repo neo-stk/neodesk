@@ -845,28 +845,22 @@ CREDEOF
     fi
 }
 
-# server_cmd [--as-service] COMMAND ARGS...: a command of the installed
-# binary with the console's env file. --as-service runs it as the service
-# account.
+# server_cmd COMMAND ARGS...: a command of the installed binary with the
+# console's env file, as the service account, which the binary belongs to.
 server_cmd() {
-    local as_service=false
-    if [ "${1:-}" = "--as-service" ]; then
-        as_service=true
-        shift
-    fi
     local bin
     bin="$(server_binary_path)"
     if ! binary_has_subcommands "$bin"; then
         print_error "$bin is not a release with the console inside; update first"
         return 1
     fi
-    if [ "$as_service" = true ]; then
-        run_as_service_user env NEODESK_ENV_FILE="$CONSOLE_PATH/.env" NEODESK_CONSOLE_PATH="$CONSOLE_PATH" \
-            NEODESK_PATH="$RUSTDESK_PATH" "$bin" "$@"
-    else
-        NEODESK_ENV_FILE="$CONSOLE_PATH/.env" NEODESK_CONSOLE_PATH="$CONSOLE_PATH" \
-            NEODESK_PATH="$RUSTDESK_PATH" "$bin" "$@"
-    fi
+    run_as_service_user env NEODESK_ENV_FILE="$CONSOLE_PATH/.env" NEODESK_CONSOLE_PATH="$CONSOLE_PATH" \
+        NEODESK_PATH="$RUSTDESK_PATH" "$bin" "$@"
+}
+
+# installed_version: the line the installed binary answers to -version.
+installed_version() {
+    run_as_service_user timeout -k 5 10 "$(server_binary_path)" -version 2>/dev/null | head -n 1 | tr -dc '[:print:]'
 }
 
 check_management_capabilities() {
@@ -875,7 +869,7 @@ check_management_capabilities() {
         return 1
     fi
     print_step "Checking NeoDesk management capabilities..."
-    server_cmd --as-service config check || {
+    server_cmd config check || {
         print_warning "One or more management capabilities are blocked; see the report above"
         return 1
     }
@@ -909,8 +903,8 @@ apply_managed_config() {
     fi
     local out changed env_before
     env_before=$(sha256sum "$CONSOLE_PATH/.env" 2>/dev/null | awk '{ print $1 }')
-    if ! out=$(server_cmd --as-service config set "${MANAGED_CONFIG_CHANGES[@]}" 2>&1); then
-        printf '%s\n' "$out"
+    if ! out=$(server_cmd config set "${MANAGED_CONFIG_CHANGES[@]}" 2>&1); then
+        printf '%s\n' "$out" | plain_text
         print_error "The settings were not changed"
         return 1
     fi
@@ -1020,7 +1014,7 @@ installer_release_base() {
         printf '%s\n' "$releases/dev"
         return 0
     fi
-    version=$(timeout 10 "$(server_binary_path)" -version 2>/dev/null | awk 'NR == 1 { print $2 }')
+    version=$(installed_version | awk '{ print $2 }')
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || return 1
     printf '%s\n' "$releases/v$version"
 }
@@ -3081,7 +3075,7 @@ merge_console_env() {
         ND_SUBST_GUACD_ADDRESS="127.0.0.1:4822" \
         ND_SUBST_SSL_CERT_PATH="$ssl_dir/neodesk.crt" \
         ND_SUBST_SSL_KEY_PATH="$ssl_dir/neodesk.key" \
-        "$bin" "${merge_args[@]}" 2>&1) || ! printf '%s' "$merge_output" | grep -q '"success":true'; then
+        as_binary_owner "$bin" "${merge_args[@]}" 2>&1) || ! printf '%s' "$merge_output" | grep -q '"success":true'; then
         print_error "Failed to write .env (neodesk-server env merge)"
         [ -n "$merge_output" ] && print_info "$merge_output"
         return 1
@@ -3108,7 +3102,7 @@ merge_console_env() {
     # The update channel the installer was given, over the template's main
     save_given_update_channel
 
-    if ! NEODESK_ENV_FILE='' "$bin" upgrade-env --from "$env_file" --write --supervisor systemd >/dev/null; then
+    if ! NEODESK_ENV_FILE='' as_binary_owner "$bin" upgrade-env --from "$env_file" --write --supervisor systemd >/dev/null; then
         print_error "neodesk-server upgrade-env could not finish .env"
         return 1
     fi
@@ -4810,7 +4804,7 @@ binary_release_try() {
 # refuses the file or does not exist, 1 when no release looked at lists it
 # (BINARY_LOOKUP_NOTE says which were looked at and what failed).
 find_binary_release() {
-    local file="$1" sum releases tag base rc installed_version latest
+    local file="$1" sum releases tag base rc installed latest
     local -a tags=()
     BINARY_RELEASE_BASE="" BINARY_RELEASE_TAG="" BINARY_RELEASE_NAME="" BINARY_LOOKUP_NOTE=""
     [ -n "${UPDATE_GITHUB_OWNER_GIVEN:-}" ] || UPDATE_GITHUB_OWNER=$(env_file_value "${CONSOLE_PATH:-}/.env" UPDATE_GITHUB_OWNER | grep . || printf '%s\n' "$UPDATE_GITHUB_OWNER")
@@ -4852,8 +4846,8 @@ find_binary_release() {
     [[ "${NEODESK_BINARY_RELEASE_HINT:-}" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?|dev)$ ]] && tags+=("$NEODESK_BINARY_RELEASE_HINT")
     [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && tags+=("v$VERSION")
     if [ -x "$(server_binary_path)" ]; then
-        installed_version=$(timeout 10 "$(server_binary_path)" -version 2>/dev/null | awk 'NR == 1 { print $2 }' || true)
-        [[ "$installed_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && tags+=("v$installed_version")
+        installed=$(installed_version | awk '{ print $2 }')
+        [[ "$installed" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] && tags+=("v$installed")
     fi
     latest=$(latest_release_tag)
     [ -z "$latest" ] || tags+=("$latest")
@@ -5356,7 +5350,7 @@ generate_ssl_certificates() {
         [ -n "$relay_host" ] && cert_args+=(--host "$relay_host")
         cert_args+=(--host "$server_ip")
         [ -n "$lan_ip" ] && [ "$lan_ip" != "$server_ip" ] && cert_args+=(--host "$lan_ip")
-        if ! "$bin" "${cert_args[@]}" >/dev/null; then
+        if ! run_as_service_user "$bin" "${cert_args[@]}" >/dev/null; then
             print_error "Failed to generate self-signed certificate"
             return 1
         fi
@@ -5683,7 +5677,7 @@ backup_migration_source() {
         print_info "Backup of $2: $made"
         print_info "It holds the database only, not the key files .device_vault_key, .integrations_key and recordings.key; those stay where they are"
     else
-        [ -z "$out" ] || printf '%s\n' "$out"
+        [ -z "$out" ] || printf '%s\n' "$out" | plain_text
         print_warning "No backup of $2 was made (output above)"
         return 1
     fi
@@ -5703,9 +5697,20 @@ binary_backs_up() {
     [ -x "$bin" ] && grep -a -q -F 'backup [--out DIR]' "$bin" 2>/dev/null
 }
 
-# server_migrate ARGS...: the installed binary's migrate command.
+# server_migrate ARGS...: the installed binary's migrate command, as the
+# service account.
 server_migrate() {
-    "$(server_binary_path)" migrate "$@"
+    run_as_service_user "$(server_binary_path)" migrate "$@"
+}
+
+# migration_can_use r|w PATH: the service account may read or write PATH;
+# says so when it may not.
+migration_can_use() {
+    run_as_service_user test "-$1" "$2" && return 0
+    print_error "The account $SERVICE_USER, which the migration runs as, has no access to $2. Nothing was changed."
+    print_info "Use a path in $RUSTDESK_PATH"
+    press_enter
+    return 1
 }
 
 # binary_reads_database_url [BIN]: true when the binary takes its database
@@ -6181,6 +6186,8 @@ update_go_install() {
     local bin before after port_named=true env_before unit_before
     bin=$(server_binary_path)
     before=$(file_sum "$bin")
+    # An update without a complete backup stops, so it leaves none either
+    local BACKUP_NEEDS_ROOM=true
     # Before .env is merged: an install that names no port moves to the
     # new default port (note_console_port_move)
     console_port_named || port_named=false
@@ -6213,10 +6220,10 @@ update_go_install() {
         repo="${UPDATE_GITHUB_REPO_GIVEN:-$(env_file_value "$CONSOLE_PATH/.env" UPDATE_GITHUB_REPO)}"
         owner="${owner:-$UPDATE_GITHUB_OWNER}"
         repo="${repo:-$UPDATE_GITHUB_REPO}"
-        check_out=$(UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" server_cmd --as-service update --check 2>&1) || check_rc=$?
+        check_out=$(UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" server_cmd update --check 2>&1) || check_rc=$?
         log "neodesk-server update --check: $check_out"
         if [ "$check_rc" -ne 0 ]; then
-            [ -n "$check_out" ] && printf '%s\n' "$check_out"
+            [ -n "$check_out" ] && printf '%s\n' "$check_out" | plain_text
             print_error "neodesk-server update failed"
             return 1
         fi
@@ -6228,7 +6235,7 @@ update_go_install() {
                 local -a update_args
                 mapfile -t update_args < <(server_update_args)
                 if ! UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" \
-                    server_cmd --as-service update "${update_args[@]}"; then
+                    server_cmd update "${update_args[@]}"; then
                     print_error "neodesk-server update failed"
                     return 1
                 fi
@@ -6246,7 +6253,7 @@ update_go_install() {
     if [ "$before" = "$after" ] && [ "$env_before" = "$(file_sum "$CONSOLE_PATH/.env")" ] \
         && [ "$unit_before" = "$(file_sum "$SERVER_UNIT")" ] && systemctl is-active --quiet "$SERVER_SERVICE" 2>/dev/null; then
         forget_first_admin_password
-        print_success "neodesk-server is up to date: $(timeout 10 "$bin" -version 2>/dev/null); nothing changed, so it keeps running"
+        print_success "neodesk-server is up to date: $(installed_version); nothing changed, so it keeps running"
         install_manager_command
         note_console_port_move "$port_named"
         return 0
@@ -6270,9 +6277,9 @@ update_go_install() {
     fi
 
     if [ "$before" = "$after" ]; then
-        print_success "neodesk-server is up to date: $(timeout 10 "$bin" -version 2>/dev/null)"
+        print_success "neodesk-server is up to date: $(installed_version)"
     else
-        print_success "Updated to $(timeout 10 "$bin" -version 2>/dev/null)"
+        print_success "Updated to $(installed_version)"
     fi
     install_manager_command
     note_console_port_move "$port_named"
@@ -6959,7 +6966,7 @@ repair_database() {
         return 0
     fi
     local result
-    result=$(sqlite3 "$DB_PATH" "PRAGMA integrity_check;" 2>&1 | head -5)
+    result=$(run_as_service_user sqlite3 "$DB_PATH" "PRAGMA integrity_check;" 2>&1 | head -5)
     if [ "$result" = "ok" ]; then
         print_success "Database integrity: ok (neodesk-server migrates its tables at start)"
     else
@@ -7121,9 +7128,9 @@ do_validate() {
         
         # Check tables (Go uses 'peers', legacy uses 'peer')
         echo -n "    - Table peers: "
-        if sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peers LIMIT 1" 2>/dev/null; then
             echo -e "${GREEN}✓${NC}"
-        elif sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" 2>/dev/null; then
+        elif run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM peer LIMIT 1" 2>/dev/null; then
             echo -e "${YELLOW}! Legacy schema (peer)${NC}"
             warnings=$((warnings + 1))
         else
@@ -7132,7 +7139,7 @@ do_validate() {
         fi
         
         echo -n "    - Table users: "
-        if sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" 2>/dev/null; then
+        if run_as_service_user sqlite3 "$DB_PATH" "SELECT 1 FROM users LIMIT 1" 2>/dev/null; then
             echo -e "${GREEN}✓${NC}"
         else
             echo -e "${YELLOW}! Empty or not found (will be created on first start)${NC}"
@@ -7361,8 +7368,45 @@ prune_backups() {
     done < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*.tar.gz' | sort | head -n -"$keep")
 }
 
+# take_service_file FILE DIR: FILE of the server's folder, read as the
+# service account, into DIR, which is root's.
+take_service_file() {
+    run_as_service_user cat "$1" > "$2/${1##*/}"
+}
+
+# server_backup DIR: the server's own backup in DIR, which is root's. The
+# service account makes it in a folder of its own beside the database, and
+# its files come from there. Prints what the command prints, with DIR for
+# that folder, and returns its exit status.
+server_backup() {
+    local work out f rc=0
+    work=$(run_as_service_user sh -c 'rm -rf "$1"/.backup.*; mktemp -d "$1/.backup.XXXXXX"' sh "$RUSTDESK_PATH") || return 1
+    out=$(server_cmd backup --out "$work") || rc=$?
+    for f in "$work"/*; do
+        [ ! -f "$f" ] || take_service_file "$f" "$1" || rc=1
+    done
+    run_as_service_user rm -rf "$work"
+    [ -z "$out" ] || printf '%s\n' "${out//"$work"/$1}"
+    return "$rc"
+}
+
+# room_for_server_backup: the server's folder has room for the copy of the
+# database the server's backup writes there first; says what is missing
+# when it has not. The size of a PostgreSQL database isn't known here.
+room_for_server_backup() {
+    local need free
+    [ "$(env_database_type "$CONSOLE_PATH/.env")" = sqlite ] || return 0
+    need=$(($(stat -Lc %s "$DB_PATH" 2>/dev/null || echo 0) / 1048576))
+    free=$(df -Pm "$RUSTDESK_PATH" 2>/dev/null | awk 'NR == 2 { print $4 }')
+    [ "$need" -gt "${free:-$need}" ] || return 0
+    print_warning "The server's own backup needs up to $need MB in $RUSTDESK_PATH and $free MB are free: $((need - free)) MB are missing"
+    return 1
+}
+
 # do_backup_silent: a backup of the install in BACKUP_DIR; not 0 when it
-# has no complete database or could not be written.
+# has no complete database or could not be written. Without room for the
+# server's own backup it keeps a copy of the database file, and with
+# BACKUP_NEEDS_ROOM=true nothing.
 do_backup_silent() {
     local backup_name="neodesk_backup_$(date +%Y%m%d_%H%M%S)"
     local backup_path="$BACKUP_DIR/$backup_name"
@@ -7380,16 +7424,25 @@ do_backup_silent() {
     # PostgreSQL), the env file, the console's data and its certificates,
     # also while the server runs. An older binary has none: the SQLite file
     # is copied as it is
-    local archive="" complete=true
-    if binary_backs_up && archive=$(server_cmd backup --out "$backup_path" 2>>"$LOG_FILE"); then
+    local archive="" complete=true room=true
+    ! binary_backs_up || room_for_server_backup || room=false
+    if [ "$room" = false ] && [ "${BACKUP_NEEDS_ROOM:-}" = true ]; then
+        rm -rf "$backup_path"
+        umask "$old_umask"
+        return 1
+    fi
+    if [ "$room" = true ] && binary_backs_up && archive=$(server_backup "$backup_path" 2>>"$LOG_FILE"); then
         print_info "  - Database, settings and the console's data ($(basename "$archive"))"
     else
-        if binary_backs_up; then
-            print_warning "neodesk-server backup failed: $(tail -n 1 "$LOG_FILE" 2>/dev/null). This backup has no complete copy of the database"
+        if [ "$room" = false ]; then
+            print_warning "This backup has no complete copy of the database"
+            complete=false
+        elif binary_backs_up; then
+            print_warning "neodesk-server backup failed: $(tail -n 1 "$LOG_FILE" 2>/dev/null | plain_text). This backup has no complete copy of the database"
             complete=false
         fi
         if [ -f "$DB_PATH" ]; then
-            cp "$DB_PATH" "$backup_path/" || complete=false
+            take_service_file "$DB_PATH" "$backup_path" || complete=false
             print_info "  - Database"
         elif [ "$complete" = true ]; then
             print_warning "This backup has no database: the installed neodesk-server can't back one up"
@@ -7398,19 +7451,20 @@ do_backup_silent() {
     
     # Backup keys
     if [ -f "$RUSTDESK_PATH/id_ed25519" ]; then
-        cp "$RUSTDESK_PATH/id_ed25519"* "$backup_path/"
+        local f
+        for f in "$RUSTDESK_PATH/id_ed25519"*; do take_service_file "$f" "$backup_path"; done
         print_info "  - Keys"
     fi
     
     # Backup API key
     if [ -f "$RUSTDESK_PATH/.api_key" ]; then
-        cp "$RUSTDESK_PATH/.api_key" "$backup_path/"
+        take_service_file "$RUSTDESK_PATH/.api_key" "$backup_path"
         print_info "  - API key"
     fi
     
     # Backup credentials
     if [ -f "$RUSTDESK_PATH/.admin_credentials" ]; then
-        cp "$RUSTDESK_PATH/.admin_credentials" "$backup_path/"
+        dd if="$RUSTDESK_PATH/.admin_credentials" iflag=nofollow of="$backup_path/.admin_credentials" status=none || true
         print_info "  - Login credentials"
     fi
     
@@ -7510,11 +7564,11 @@ do_reset_password() {
     reset_args+=(admin)
 
     local success=false reset_out
-    if reset_out=$(printf '%s\n' "$new_password" | server_cmd --as-service "${reset_args[@]}" 2>&1); then
+    if reset_out=$(printf '%s\n' "$new_password" | server_cmd "${reset_args[@]}" 2>&1); then
         success=true
         log "neodesk-server reset-password: $reset_out"
     else
-        printf '%s\n' "$reset_out"
+        printf '%s\n' "$reset_out" | plain_text
     fi
 
     echo ""
@@ -8007,13 +8061,13 @@ do_diagnostics() {
         fi
     elif [ -f "$DB_PATH" ]; then
         local device_count online_count user_count
-        device_count=$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE is_deleted = 0" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE is_deleted = 0" 2>/dev/null || echo "0")
-        online_count=$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0 AND status = 'ONLINE'" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE status = 1 AND is_deleted = 0" 2>/dev/null || \
-                            sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE status = 1 AND is_deleted = 0" 2>/dev/null || echo "0")
-        user_count=$(sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM users" 2>/dev/null || echo "0")
+        device_count=$(run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE is_deleted = 0" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE is_deleted = 0" 2>/dev/null || echo "0")
+        online_count=$(run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE soft_deleted = 0 AND status = 'ONLINE'" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peers WHERE status = 1 AND is_deleted = 0" 2>/dev/null || \
+                            run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM peer WHERE status = 1 AND is_deleted = 0" 2>/dev/null || echo "0")
+        user_count=$(run_as_service_user sqlite3 "$DB_PATH" "SELECT COUNT(*) FROM users" 2>/dev/null || echo "0")
         
         echo -e "  Database type:     ${CYAN}SQLite${NC}"
         echo -e "  File:              ${DIM}$DB_PATH${NC}"
@@ -9249,10 +9303,12 @@ do_migrate_database() {
                 press_enter
                 return
             fi
+            migration_can_use r "$src_db" || return
 
             read -p "Destination (SQLite path, or postgres:// URI without the password) [new file next to source]: " dst_db
             dst_db=$(add_postgres_password "$dst_db")
             dst_db="${dst_db:-$(dirname "$src_db")/neodesk.sqlite3}"
+            is_postgres_url "$dst_db" || migration_can_use w "$(dirname "$dst_db")" || return
             if same_database "$(install_database)" "$dst_db"; then
                 print_error "$(describe_database "$dst_db") is the live database of this install: Rust → Go writes into a new database"
                 say_install_database
@@ -9307,6 +9363,7 @@ do_migrate_database() {
                 press_enter
                 return
             fi
+            migration_can_use r "$src_db" || return
 
             pg_uri=$(read_postgres_address "PostgreSQL connection URI without the password (postgres://user@host:5432/dbname): ")
             if [ -z "$pg_uri" ]; then
@@ -9398,6 +9455,7 @@ do_migrate_database() {
                 read -p "Destination SQLite file [$default_dst]: " dst_db
                 dst_db="${dst_db:-$default_dst}"
             fi
+            migration_can_use w "$(dirname "$dst_db")" || return
 
             print_info "Every table of the server and the console moves: devices, users, settings, tickets, groups, audit log and the rest."
             # The database the install runs on is replaced only after the
@@ -9462,6 +9520,7 @@ do_migrate_database() {
                 press_enter
                 return
             fi
+            migration_can_use r "$src_db" && migration_can_use w "$(dirname "$src_db")" || return
 
             print_step "Creating backup..."
             "$migrate_bin" -mode backup -src "$src_db" 2>&1
