@@ -436,6 +436,10 @@ test_migration_menus() (
 # Stands in for the binary: migrate -mode sqlite2pg|pg2sqlite (its commands)
 [ "\${1:-}" = migrate ] && shift
 printf '%s\n' "\$*" >> "$calls"
+if [[ "\$*" == *"-mode backup"* ]]; then
+    [ ! -f "$temp_dir/no-backup" ] || exit 1
+    echo "Backup created: \${*: -1}.backup"
+fi
 exit 0
 FAKE_SERVER
     chmod +x "$temp_dir/rustdesk/neodesk-server"
@@ -446,6 +450,7 @@ FAKE_SERVER
     SCRIPT_DIR="$temp_dir"
     RUSTDESK_PATH="$temp_dir/rustdesk"
     CONSOLE_PATH="$temp_dir/console"
+    BACKUP_DIR="$temp_dir/backups"
     LOG_FILE="$temp_dir/log"
     print_header() { :; }
     press_enter() { :; }
@@ -495,6 +500,12 @@ FAKE_SERVER
         || fail "after the menu's move back .env does not point at SQLite: $(cat "$CONSOLE_PATH/.env")"
     rm -f "$CONSOLE_PATH/.env"
     unset -f systemctl
+
+    # A file whose backup failed is not replaced
+    touch "$temp_dir/no-backup"
+    run_menu 3 $'postgres://u@h/db\n\n\ny'
+    [ -z "$(migrations)" ] || fail "pg2sqlite replaced a file without a backup: $(migrations)"
+    rm "$temp_dir/no-backup"
 
     # pg2sqlite into the existing default file: agreed, then declined
     run_menu 3 $'postgres://u@h/db\n\n\ny'
