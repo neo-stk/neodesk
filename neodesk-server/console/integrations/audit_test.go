@@ -245,21 +245,8 @@ func TestAuditEventsQueueInTheChainsOrderFromEveryInstance(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		rows, err := db.Query(ctx, `SELECT body FROM integration_events ORDER BY id`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
 		var got []string
-		for rows.Next() {
-			var body string
-			if err := rows.Scan(&body); err != nil {
-				t.Fatal(err)
-			}
-			ev, err := unmarshalEvent([]byte(body))
-			if err != nil {
-				t.Fatal(err)
-			}
+		for _, ev := range queuedEvents(t, db) {
 			if d := auditOf(t, ev).Details; d != nil {
 				got = append(got, *d)
 			}
@@ -293,18 +280,7 @@ func TestAuditEventsCarryTheirDeviceAndOrganization(t *testing.T) {
 			t.Fatal(err)
 		}
 		forward(t, s)
-		rows, err := db.Query(ctx, `SELECT body FROM integration_events ORDER BY id`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var evs []Event
-		for rows.Next() {
-			var body string
-			_ = rows.Scan(&body)
-			ev, _ := unmarshalEvent([]byte(body))
-			evs = append(evs, ev)
-		}
-		rows.Close()
+		evs := queuedEvents(t, db)
 		if len(evs) != 2 {
 			t.Fatalf("queued %d events", len(evs))
 		}
@@ -465,22 +441,14 @@ func TestEventsFromWazuhDataKeepTheirSource(t *testing.T) {
 		s.Emit(wz, Event{Type: TicketCreated, Subject: "from wazuh", Key: "t1"})
 		s.Emit(ctx, Event{Type: TicketCreated, Subject: "own", Key: "t2"})
 		forward(t, s)
-		rows, err := db.Query(ctx, `SELECT body FROM integration_events ORDER BY created_ms, id`)
-		if err != nil {
-			t.Fatal(err)
-		}
 		got := map[string]string{}
-		for rows.Next() {
-			var body string
-			_ = rows.Scan(&body)
-			ev, _ := unmarshalEvent([]byte(body))
+		for _, ev := range queuedEvents(t, db) {
 			name := ev.Subject
 			if IsAuditType(ev.Type) {
 				name = auditOf(t, ev).Action
 			}
 			got[name] = ev.Source
 		}
-		rows.Close()
 		want := map[string]string{"ticket_created": SourceWazuh, "settings_update": "", "from wazuh": SourceWazuh, "own": ""}
 		if len(got) != len(want) {
 			t.Fatalf("events %v", got)

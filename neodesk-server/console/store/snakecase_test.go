@@ -1,10 +1,7 @@
 package store_test
 
 import (
-	"bytes"
 	"context"
-	"log"
-	"os"
 	"strings"
 	"testing"
 
@@ -118,15 +115,9 @@ func TestMigrationNamesTheAccessibilitySettingsInSnakeCase(t *testing.T) {
 // logged: each snake_case step logs a line only when it wrote a row.
 func migrateWrites(t *testing.T, ctx context.Context, db *store.DB) []string {
 	t.Helper()
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	err := db.Migrate(ctx)
-	log.SetOutput(os.Stderr)
-	if err != nil {
-		t.Fatal(err)
-	}
+	logged := captureLog(t, func() { mustMigrate(t, db) })
 	var out []string
-	for _, line := range strings.Split(buf.String(), "\n") {
+	for _, line := range strings.Split(logged, "\n") {
 		if strings.Contains(line, "in snake_case") {
 			out = append(out, line)
 		}

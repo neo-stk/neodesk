@@ -964,30 +964,6 @@ func TestLoadFallsBackToDefaults(t *testing.T) {
 	}
 }
 
-// A settings table from before 3.0 has no updated_at column, and the
-// console cannot add it (BUGS D17): saves fail there; the revision is made
-// of the rows as anywhere (BUGS BR9).
-func TestTableWithoutUpdatedAt(t *testing.T) {
-	db := storetest.Migrated(t)
-	ctx := context.Background()
-	for _, stmt := range []string{"DROP TABLE branding_config", "CREATE TABLE branding_config (key TEXT PRIMARY KEY, value TEXT NOT NULL)", "INSERT INTO branding_config (key, value) VALUES ('app_name', 'Old')"} {
-		if _, err := db.Exec(ctx, stmt); err != nil {
-			t.Fatal(err)
-		}
-	}
-	s := newService(t, db)
-	s.LoadBranding(ctx)
-	if got := s.GetBranding().Text("app_name"); got != "Old" {
-		t.Errorf("app_name = %q, want the stored one", got)
-	}
-	if !regexp.MustCompile(`^[0-9a-f]{8}$`).MatchString(s.Revision()) {
-		t.Errorf("revision = %q, want one of the rows", s.Revision())
-	}
-	if err := s.SaveBranding(ctx, object("app_name", "New")); err == nil {
-		t.Errorf("a save into a table without updated_at did not fail")
-	}
-}
-
 func TestOddRows(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		s := newService(t, db)

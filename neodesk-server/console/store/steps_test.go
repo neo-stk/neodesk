@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -299,13 +298,7 @@ func TestMigrateMovesDeviceTokensOutOfAccessTokens(t *testing.T) {
 			name, kind, device string
 			revoked            bool
 		}{{"device-live", "device", "900100001", false}, {"device-revoked", "device", "900100002", true}, {"account-live", "account", "900100003", false}} {
-			var revoked any = row.revoked
-			if db.Dialect() == store.SQLite {
-				revoked = 0
-				if row.revoked {
-					revoked = 1
-				}
-			}
+			revoked := store.BoolArg(db.Shape().Table("access_tokens").Type("revoked"), row.revoked)
 			hash := store.HashAccessToken(row.name)
 			mustExec(t, db, insert, store.StoredAccessToken(hash), hash, user, row.device, expiry, revoked, row.kind)
 		}
@@ -364,13 +357,7 @@ func TestMigrateKeepsDeviceTokensWithoutAnExpiry(t *testing.T) {
 			name, kind string
 			revoked    bool
 		}{{"device-live", "device", false}, {"device-revoked", "device", true}, {"account-live", "account", false}} {
-			var revoked any = row.revoked
-			if db.Dialect() == store.SQLite {
-				revoked = 0
-				if row.revoked {
-					revoked = 1
-				}
-			}
+			revoked := store.BoolArg(db.Shape().Table("access_tokens").Type("revoked"), row.revoked)
 			mustExec(t, db, insert, store.StoredAccessToken(store.HashAccessToken(row.name)), store.HashAccessToken(row.name), user, "900100001", soon, revoked, row.kind)
 		}
 		for run := 1; run <= 2; run++ {
@@ -776,7 +763,7 @@ func TestSplitStatements(t *testing.T) {
 
 // schema.md lists every step, and no step that is gone.
 func TestSchemaDocListsEveryStep(t *testing.T) {
-	text := readFile(t, "schema.md")
+	text := readTestdata(t, "../schema.md")
 	inDoc := map[string]bool{}
 	for _, m := range regexp.MustCompile("(?m)^\\| *`([^`]+)` *\\|").FindAllStringSubmatch(text, -1) {
 		inDoc[m[1]] = true
@@ -800,11 +787,6 @@ func TestSchemaDocListsEveryStep(t *testing.T) {
 	if len(gone) > 0 {
 		t.Errorf("schema.md lists steps that Migrate does not run: %v", gone)
 	}
-}
-
-func readFile(t *testing.T, name string) string {
-	t.Helper()
-	return readTestdata(t, filepath.Join("..", name))
 }
 
 // A tolerated step that fails takes nothing else down with it: the tables

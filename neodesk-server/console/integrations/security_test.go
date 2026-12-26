@@ -24,17 +24,11 @@ func countType(t *testing.T, sdb *store.DB, ty Type) int {
 // ofType are the events of a type in the queue, in their order.
 func ofType(t *testing.T, sdb *store.DB, ty Type) []Event {
 	t.Helper()
-	rows, err := sdb.Query(context.Background(), `SELECT body FROM integration_events WHERE type = ? ORDER BY id`, string(ty))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
 	var out []Event
-	for rows.Next() {
-		var body string
-		_ = rows.Scan(&body)
-		ev, _ := unmarshalEvent([]byte(body))
-		out = append(out, ev)
+	for _, ev := range queuedEvents(t, sdb) {
+		if ev.Type == ty {
+			out = append(out, ev)
+		}
 	}
 	return out
 }

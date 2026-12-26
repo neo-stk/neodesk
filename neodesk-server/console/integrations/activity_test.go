@@ -2,7 +2,6 @@ package integrations
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -11,24 +10,34 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
 )
 
-// byType are the events in the queue by type, the last of each.
-func byType(t *testing.T, sdb *store.DB) map[Type]Event {
+// queuedEvents are the events in the queue, in their order.
+func queuedEvents(t *testing.T, sdb *store.DB) []Event {
 	t.Helper()
 	rows, err := sdb.Query(context.Background(), `SELECT body FROM integration_events ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	out := map[Type]Event{}
+	var out []Event
 	for rows.Next() {
 		var body string
 		if err := rows.Scan(&body); err != nil {
 			t.Fatal(err)
 		}
-		var ev Event
-		if err := json.Unmarshal([]byte(body), &ev); err != nil {
+		ev, err := unmarshalEvent([]byte(body))
+		if err != nil {
 			t.Fatal(err)
 		}
+		out = append(out, ev)
+	}
+	return out
+}
+
+// byType are the events in the queue by type, the last of each.
+func byType(t *testing.T, sdb *store.DB) map[Type]Event {
+	t.Helper()
+	out := map[Type]Event{}
+	for _, ev := range queuedEvents(t, sdb) {
 		out[ev.Type] = ev
 	}
 	return out

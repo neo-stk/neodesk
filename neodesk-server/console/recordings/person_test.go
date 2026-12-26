@@ -11,16 +11,7 @@ import (
 // ofAccount is a finished recording of a session the account ran.
 func ofAccount(t *testing.T, s *Service, user int64, name string) *Recording {
 	t.Helper()
-	ctx := context.Background()
-	r := begin(t, s, Start{DeviceID: "111", OrgID: "acme", UserID: &user, Username: name})
-	if _, err := s.AddPiece(ctx, r, 0, []byte("x"), 0); err != nil {
-		t.Fatal(err)
-	}
-	r, err := s.Finish(ctx, r, StateFinished, "closed", 1000)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
+	return finishedOf(t, s, Start{DeviceID: "111", OrgID: "acme", UserID: &user, Username: name})
 }
 
 // TestEraseAccountStopsAtHolds: a held recording of the account stops

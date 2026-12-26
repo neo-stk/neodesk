@@ -159,7 +159,7 @@ func TestNeoDeskModeShowsTheDefaults(t *testing.T) {
 		if got := s.SignInBranding(); got.Text("footer_text") != "" || got.Text("logo_type") != "default" {
 			t.Errorf("sign-in page in NeoDesk mode: %s", Stringify(got))
 		}
-		if css := mustCSS(t, s); css == customCSS || containsText(css, "outline:1px solid red") || containsText(css, "#c2410c") {
+		if css := mustCSS(t, s); css == customCSS || strings.Contains(css, "outline:1px solid red") || strings.Contains(css, "#c2410c") {
 			t.Errorf("the stylesheet of NeoDesk mode carries the hoster's colours or CSS")
 		}
 		if s.Revision() == customRevision {
@@ -193,15 +193,6 @@ func TestNeoDeskModeShowsTheDefaults(t *testing.T) {
 	})
 }
 
-func containsText(text, part string) bool {
-	for i := 0; i+len(part) <= len(text); i++ {
-		if text[i:i+len(part)] == part {
-			return true
-		}
-	}
-	return false
-}
-
 func TestSetModeRefusesOtherValues(t *testing.T) {
 	db := storetest.Migrated(t)
 	s := newModeService(t, db)
@@ -232,9 +223,7 @@ func TestSetModeMovesTheClientRevision(t *testing.T) {
 	}
 }
 
-// While the settings page has no control for the mode, a save that gives
-// the server a branding of its own puts it into custom mode, and a reset
-// back into NeoDesk mode.
+// A save and a reset leave the mode.
 func TestWritesLeaveTheMode(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Migrated(t)

@@ -82,13 +82,8 @@ func FuzzCommandOutput(f *testing.F) {
 		if math.IsNaN(float64(swap.Total)) {
 			t.Fatalf("swap %+v", swap)
 		}
-		run := func(out string) func() []Unit {
-			return func() []Unit {
-				s := New(Options{GOOS: "linux", Run: (&fakeRun{stdout: out}).run})
-				return s.ListServices(t.Context())
-			}
-		}
-		for _, u := range run(text)() {
+		s := New(Options{GOOS: "linux", Run: (&fakeRun{stdout: text}).run})
+		for _, u := range s.ListServices(t.Context()) {
 			if !AllowedServices[u.Name] {
 				t.Fatalf("listed %q", u.Name)
 			}

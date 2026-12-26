@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -121,8 +122,8 @@ func TestShapeOfEveryVariant(t *testing.T) {
 		}
 		tables := shape.Tables()
 		wantTables := map[storetest.Origin]int{storetest.ConsoleFirst: 55, storetest.NodeFirst: 56, storetest.GoServerFirst: 133}[origin] + len(goTables)
-		if len(tables) != wantTables || !sortedStrings(tables) {
-			t.Errorf("%d tables (sorted %v), want %d", len(tables), sortedStrings(tables), wantTables)
+		if len(tables) != wantTables || !slices.IsSorted(tables) {
+			t.Errorf("%d tables (sorted %v), want %d", len(tables), slices.IsSorted(tables), wantTables)
 		}
 
 		// What this means for JSON: the id of a new folder is a string where
@@ -146,15 +147,6 @@ func TestShapeOfEveryVariant(t *testing.T) {
 			t.Errorf("NewInt64String with the shape's type = %s, want %s", got, wantID)
 		}
 	})
-}
-
-func sortedStrings(s []string) bool {
-	for i := 1; i < len(s); i++ {
-		if s[i-1] > s[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // Shape is there after Migrate or Inspect and not before. Inspect picks up

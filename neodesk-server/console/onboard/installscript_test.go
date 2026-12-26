@@ -37,22 +37,11 @@ func runInstallScript(t *testing.T, manager, installed, offered string) string {
 	}
 	// The tools the script needs beside the stand-ins; nothing else of the
 	// system, so its own package manager is not found
-	for _, tool := range []string{"mktemp", "chmod", "rm", "cat", "grep"} {
-		path, err := exec.LookPath(tool)
-		if err != nil {
-			t.Skip("no " + tool)
-		}
-		if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	linkTools(t, bin, "mktemp", "chmod", "rm", "cat", "grep")
 	// down is what the stand-ins count as a downgrade: 1.5.0 to 1.5.0~rc.6
 	const down = `down() { [ -s "$STATE" ] && [ "$(cat "$STATE")" != "$OFFERED" ] && case "$OFFERED" in *~*) true ;; *) false ;; esac; }`
 	stub := func(name, body string) {
-		script := "#!/bin/sh\nLOG='" + logFile + "'\nSTATE='" + state + "'\nOFFERED='" + offered + "'\n" + down + "\n" + body + "\n"
-		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		standIn(t, bin)(name, "LOG='"+logFile+"'\nSTATE='"+state+"'\nOFFERED='"+offered+"'\n"+down+"\n"+body)
 	}
 	stub("id", `echo 0`)
 	stub("uname", `if [ "${1:-}" = -s ]; then echo Linux; else echo x86_64; fi`)
@@ -122,6 +111,30 @@ func TestTheInviteInstallsTheOfferedPackageWhateverIsThere(t *testing.T) {
 	}
 }
 
+// linkTools links tools of the system into bin.
+func linkTools(t *testing.T, bin string, tools ...string) {
+	t.Helper()
+	for _, tool := range tools {
+		path, err := exec.LookPath(tool)
+		if err != nil {
+			t.Skip("no " + tool)
+		}
+		if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// standIn writes a shell script into bin in place of a program.
+func standIn(t *testing.T, bin string) func(name, body string) {
+	return func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestInstallScriptDesktopLinux(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("needs a POSIX shell")
@@ -137,20 +150,8 @@ func TestInstallScriptDesktopLinux(t *testing.T) {
 		if err := os.Mkdir(bin, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		for _, tool := range []string{"mktemp", "chmod", "rm", "grep"} {
-			path, err := exec.LookPath(tool)
-			if err != nil {
-				t.Skip("no " + tool)
-			}
-			if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
-				t.Fatal(err)
-			}
-		}
-		stub := func(name, body string) {
-			if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-		}
+		linkTools(t, bin, "mktemp", "chmod", "rm", "grep")
+		stub := standIn(t, bin)
 		stub("id", `echo 0`)
 		stub("uname", `if [ "${1:-}" = -s ]; then echo Linux; else echo x86_64; fi`)
 		stub("curl", `out=""
@@ -197,15 +198,7 @@ func TestTheInviteInstallsTheAppOfTheDiskImage(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			for _, tool := range []string{"mktemp", "mkdir", "rm", "cp", "find", "head", "chmod"} {
-				path, err := exec.LookPath(tool)
-				if err != nil {
-					t.Skip("no " + tool)
-				}
-				if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
-					t.Fatal(err)
-				}
-			}
+			linkTools(t, bin, "mktemp", "mkdir", "rm", "cp", "find", "head", "chmod")
 			for tool, body := range map[string]string{
 				"uname": `if [ "${1:-}" = -s ]; then echo Darwin; else echo arm64; fi`,
 				"curl":  `echo "curl $*" >> '` + logFile + `'`,
@@ -216,9 +209,7 @@ mkdir -p "$app"
 printf '#!/bin/sh\necho "$0 $*" >> "` + logFile + `"\n' > "$app/` + name + `"
 chmod 755 "$app/` + name + `"`,
 			} {
-				if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
-					t.Fatal(err)
-				}
+				standIn(t, bin)(tool, body)
 			}
 			script := strings.ReplaceAll(InstallScriptForApp("https://desk.example.com", "ABCD2345", app, JoinServer{}), "/Applications/", dir+"/Applications/")
 			cmd := exec.Command(sh, "-c", script)
@@ -314,20 +305,8 @@ func TestTheRunScriptStartsEitherPackage(t *testing.T) {
 			if out, err := exec.Command(tarTool, "-czf", archive, "-C", pkg, ".").CombinedOutput(); err != nil {
 				t.Fatalf("tar: %v %s", err, out)
 			}
-			for _, tool := range []string{"tar", "gzip", "rm", "mkdir", "find", "head"} {
-				path, err := exec.LookPath(tool)
-				if err != nil {
-					t.Skip("no " + tool)
-				}
-				if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			stub := func(name, body string) {
-				if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
-					t.Fatal(err)
-				}
-			}
+			linkTools(t, bin, "tar", "gzip", "rm", "mkdir", "find", "head")
+			stub := standIn(t, bin)
 			stub("uname", `echo x86_64`)
 			cp, _ := exec.LookPath("cp")
 			stub("curl", `while [ $# -gt 1 ]; do [ "$1" = -o ] && "`+cp+`" '`+archive+`' "$2"; shift; done`)

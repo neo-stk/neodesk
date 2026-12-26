@@ -1386,29 +1386,24 @@ func TestParseUpload(t *testing.T) {
 	if err != nil || up.File != nil || up.Fields.Int("a", 0) != 1 {
 		t.Errorf("JSON request to an upload route: %v %+v", err, up)
 	}
-	for name, req := range map[string]*http.Request{
-		"no boundary":       post("/x", "multipart/form-data", "x"),
-		"multipart/mixed":   post("/x", "multipart/mixed; boundary=b", "--b--\r\n"),
-		"cut short":         post("/x", "multipart/form-data; boundary=b", "--b\r\n"+filePart("file", "a.png", "image/png", "x")),
-		"other boundary":    post("/x", "multipart/form-data; boundary=c", "--b\r\n"+textPart("a", "1")+"\r\n--b--\r\n"),
-		"spaces around =":   post("/x", "multipart/form-data; boundary = b", "--b--\r\n"),
-		"nothing at all":    post("/x", "multipart/form-data; boundary=b", ""),
-		"boundary is empty": post("/x", `multipart/form-data; boundary=""`, "--b--\r\n"),
+	for _, c := range []struct {
+		name string
+		req  *http.Request
+		want string // "" for any text
+	}{
+		{"no boundary", post("/x", "multipart/form-data", "x"), "Multipart: Boundary not found"},
+		{"multipart/mixed", post("/x", "multipart/mixed; boundary=b", "--b--\r\n"), "Unsupported content type: multipart/mixed; boundary=b"},
+		{"cut short", post("/x", "multipart/form-data; boundary=b", "--b\r\n"+filePart("file", "a.png", "image/png", "x")), "Unexpected end of form"},
+		{"other boundary", post("/x", "multipart/form-data; boundary=c", "--b\r\n"+textPart("a", "1")+"\r\n--b--\r\n"), ""},
+		{"spaces around =", post("/x", "multipart/form-data; boundary = b", "--b--\r\n"), "Malformed content type"},
+		{"nothing at all", post("/x", "multipart/form-data; boundary=b", ""), ""},
+		{"boundary is empty", post("/x", `multipart/form-data; boundary=""`, "--b--\r\n"), ""},
 	} {
-		if up, err := ParseUpload(req, UploadOptions{Field: "file", Dir: dir}); err == nil || up != nil || UploadErrorCode(err) != "" || left() != 0 {
-			t.Errorf("%s: err %v", name, err)
-		}
-	}
-	want := map[string]string{"no boundary": "Multipart: Boundary not found", "multipart/mixed": "Unsupported content type: multipart/mixed; boundary=b", "cut short": "Unexpected end of form", "spaces around =": "Malformed content type"}
-	for name, text := range want {
-		req := map[string]*http.Request{
-			"no boundary":     post("/x", "multipart/form-data", "x"),
-			"multipart/mixed": post("/x", "multipart/mixed; boundary=b", "--b--\r\n"),
-			"cut short":       post("/x", "multipart/form-data; boundary=b", "--b\r\n"+filePart("file", "a.png", "image/png", "x")),
-			"spaces around =": post("/x", "multipart/form-data; boundary = b", "--b--\r\n"),
-		}[name]
-		if _, err := ParseUpload(req, UploadOptions{Field: "file"}); err == nil || err.Error() != text {
-			t.Errorf("%s: %v, want %q", name, err, text)
+		up, err := ParseUpload(c.req, UploadOptions{Field: "file", Dir: dir})
+		if err == nil || up != nil || UploadErrorCode(err) != "" || left() != 0 {
+			t.Errorf("%s: err %v", c.name, err)
+		} else if c.want != "" && err.Error() != c.want {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
 }

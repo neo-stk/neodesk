@@ -14,13 +14,9 @@ import (
 func TestTeams(t *testing.T) {
 	each(t, func(t *testing.T, s *Store, _ *clock) {
 		ctx := context.Background()
-		for _, a := range []struct {
-			id   int64
-			name string
-		}{{5, "anna"}, {6, "ben"}, {8, "cleo"}, {9, "dora"}} {
-			if _, err := s.db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, 'x', 'operator')`, a.id, a.name); err != nil {
-				t.Fatal(err)
-			}
+		addAccounts(t, s)
+		if _, err := s.db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role) VALUES (9, 'dora', 'x', 'operator')`); err != nil {
+			t.Fatal(err)
 		}
 		if _, err := s.db.Exec(ctx, `INSERT INTO user_groups (guid, name) VALUES ('g-desk', 'Service desk')`); err != nil {
 			t.Fatal(err)

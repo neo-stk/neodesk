@@ -259,19 +259,13 @@ func schemaProblems(schema map[string]any, value any, where string) []string {
 
 func asList(v any) []string {
 	var out []string
-	for _, x := range toAnyList(v) {
+	list, _ := v.([]any)
+	for _, x := range list {
 		if s, ok := x.(string); ok {
 			out = append(out, s)
 		}
 	}
 	return out
-}
-
-func toAnyList(v any) []any {
-	if l, ok := v.([]any); ok {
-		return l
-	}
-	return nil
 }
 
 // typeFits reports whether value is of the schema type t (a name, a list

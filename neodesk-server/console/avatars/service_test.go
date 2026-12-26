@@ -350,12 +350,12 @@ func TestStartOIDCSync(t *testing.T) {
 func TestWaitForSyncEndsWithItsContext(t *testing.T) {
 	db := storetest.Migrated(t)
 	release := make(chan struct{})
-	transport := roundTripFunc(func(ctx context.Context) error {
+	transport := roundTripper(func(req *http.Request) (*http.Response, error) {
 		select {
 		case <-release:
-		case <-ctx.Done():
+		case <-req.Context().Done():
 		}
-		return errors.New("released")
+		return nil, errors.New("released")
 	})
 	svc, _ := newTestService(t, db, FetchOptions{Transport: transport})
 	user := addUser(t, db, "alice")

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -133,7 +134,7 @@ func TestLiveGotify(t *testing.T) {
 			Extras   map[string]map[string]any
 		}
 	}
-	raw := getJSON(t, as(http.MethodGet, "/application/"+itoa(app.ID)+"/message", ""), &list)
+	raw := getJSON(t, as(http.MethodGet, "/application/"+strconv.Itoa(app.ID)+"/message", ""), &list)
 	if len(list.Messages) != 1 {
 		t.Fatalf("messages: %s", raw)
 	}
@@ -158,9 +159,4 @@ func TestLiveGotify(t *testing.T) {
 	if res.StatusCode != http.StatusUnauthorized {
 		t.Errorf("a wrong token answered %d", res.StatusCode)
 	}
-}
-
-func itoa(n int) string {
-	b, _ := json.Marshal(n)
-	return string(b)
 }

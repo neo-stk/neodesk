@@ -35,10 +35,7 @@ func createGoTables(t *testing.T, db *store.DB) {
 // them on a database of db's dialect that the Node console set up.
 func (c catalog) withGoTables(t *testing.T, db *store.DB) catalog {
 	t.Helper()
-	ref := storetest.SQLite(t)
-	if db.IsPostgres() {
-		ref = storetest.Postgres(t)
-	}
+	ref := emptyLike(t, db)
 	storetest.NodeSchema(t, ref)
 	createGoTables(t, ref)
 	out := catalog{}

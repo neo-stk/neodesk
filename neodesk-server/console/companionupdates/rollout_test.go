@@ -5,11 +5,9 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -39,36 +37,11 @@ func TestCompanionRolloutPinsPromotesAndRollsBack(t *testing.T) {
 				t.Fatalf("want rollout conflict, got %v", err)
 			}
 		}
-		_, key, err := ed25519.GenerateKey(nil)
-		must(err)
-		data, artifacts := t.TempDir(), t.TempDir()
-		gen := generator.New(generator.Options{DB: db, DataDir: data, ArtifactDir: artifacts, Embedded: true,
-			Env: func() []string {
-				return []string{"NEODESK_CUSTOM_CLIENT_SIGNING_SEED=" + base64.StdEncoding.EncodeToString(key.Seed())}
-			}})
-		bundleID := "profile-1"
 		older, newer := "0.0.14", "0.0.15"
 		oldHash, newHash := strings.Repeat("a", 48), strings.Repeat("b", 48)
-		_, err = gen.CreateBundle(ctx, generator.NewBundle{BundleID: bundleID, Slug: bundleID,
-			Name: bundleID, Branding: "{}", BrandingHash: newHash, ProductType: generator.ProductCompanion})
-		must(err)
-		signedGeneration := func(version, generation string) []byte {
-			t.Helper()
-			artifact := "signed package " + version
-			name := generation + ".zip"
-			manifest, err := json.Marshal(generator.EmbeddedManifest{SchemaVersion: 1, SKU: generator.EmbeddedManifestSKU,
-				Kind: KindEmbedded, Version: version, Bundle: bundleID, Generation: generation,
-				Assets: []generator.ManifestAsset{{Name: name, Platform: "windows", Arch: "x64", Format: "portable",
-					SHA256: digest([]byte(artifact)), Size: int64(len(artifact))}}})
-			must(err)
-			dir := filepath.Join(artifacts, "companion-updates", generation)
-			write(t, filepath.Join(artifacts, name), artifact)
-			write(t, filepath.Join(dir, manifestName), string(manifest))
-			write(t, filepath.Join(dir, signatureName), base64.StdEncoding.EncodeToString(ed25519.Sign(key, manifest)))
-			return manifest
-		}
-		oldBody := signedGeneration(older, oldHash)
-		newBody := signedGeneration(newer, newHash)
+		gen, data, embedded := embeddedBundle(t, db, newHash)
+		oldBody := embedded(older, oldHash)
+		newBody := embedded(newer, newHash)
 		c := &clock{now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 		opts := Options{Store: db, Generator: gen, Releases: companionreleases.New(companionreleases.Options{DataDir: data}),
 			Now: c.Now, DataDir: data}

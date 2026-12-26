@@ -340,7 +340,7 @@ var _ = fixEngine("RP7", map[string]engineFix{
 	`fleet {"type":"inventory"}`: {dialect: "postgres", has: []string{`"total_inventoried":14,`}},
 })
 
-var _ = rewriteEngine("RP5", func(report string) string {
+var _ = rewriteEngineOn("", "RP5", func(report string) string {
 	parsed, err := goapi.Parse([]byte(report))
 	if err != nil {
 		return report
@@ -357,7 +357,7 @@ var _ = rewriteEngine("RP5", func(report string) string {
 
 // #392: the alert report counts the alerts that were not sent apart. The
 // recordings have no maintenance windows or quiet hours, so both are 0.
-var _ = rewriteEngine("#392", func(report string) string {
+var _ = rewriteEngineOn("", "#392", func(report string) string {
 	parsed, err := goapi.Parse([]byte(report))
 	if err != nil {
 		return report
@@ -375,7 +375,7 @@ var _ = rewriteEngine("#392", func(report string) string {
 	return string(Stringify(parsed))
 })
 
-// rewriteEngineOn is rewriteEngine for the recordings of one database.
+// rewriteEngineOn changes the recorded reports of one database, "" for both.
 func rewriteEngineOn(dialect, bug string, rewrite func(report string) string) bool {
 	engineRewrites = append(engineRewrites, engineRewrite{bug: bug, rewrite: rewrite, dialect: dialect})
 	return true
@@ -407,7 +407,7 @@ var unitCSVNames = strings.NewReplacer("total_active_secs", "total_active_second
 	"Chrome,browser,14299,4,4", "Chrome,browser,14299,4,3", "Chrome,browser,10700,3,3", "Chrome,browser,10700,3,2", // the rewrite "devices per app"
 	"audit_log_count\n100", "audit_log_count\n105") // the rewrite "audit count"
 
-var _ = rewriteEngine("formats units", unitReport)
+var _ = rewriteEngineOn("", "formats units", unitReport)
 
 // An app with sessions in two categories counts its device once. Node counted
 // it in each of the rows PostgreSQL gives; in the recordings that is Chrome.
@@ -418,7 +418,7 @@ var _ = rewriteEngineOn("postgres", "devices per app", strings.NewReplacer(
 
 // The security report counts every entry of the period, where Node counted
 // the 100 it read; the recordings hold 105.
-var _ = rewriteEngine("audit count", func(report string) string {
+var _ = rewriteEngineOn("", "audit count", func(report string) string {
 	return strings.Replace(report, `"audit_log_count":100,`, `"audit_log_count":105,`, 1)
 })
 
@@ -454,11 +454,6 @@ func maskCSVColumn(csv, name string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
-}
-
-func rewriteEngine(bug string, rewrite func(report string) string) bool {
-	engineRewrites = append(engineRewrites, engineRewrite{bug: bug, rewrite: rewrite})
-	return true
 }
 
 // badRange is the fix of a case whose from or to (name) is no time.

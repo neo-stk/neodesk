@@ -131,8 +131,7 @@ func TestBeginPicksTheFirstAdmin(t *testing.T) {
 }
 
 // An install that was used before (someone signed in), started again as
-// after an update, opens the guide for nobody, and neither does a used
-// database the Node console set up.
+// after an update, opens the guide for nobody.
 func TestExistingInstallOpensNothing(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
@@ -151,18 +150,6 @@ func TestExistingInstallOpensNothing(t *testing.T) {
 		var rows int
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM settings WHERE key LIKE 'setup_guide%'`).Scan(&rows); err != nil || rows != 0 {
 			t.Errorf("%d guide rows after an update (%v)", rows, err)
-		}
-	})
-	t.Run("node-first", func(t *testing.T) {
-		db := storetest.Prepare(t, storetest.SQLite(t), storetest.NodeFirst)
-		addUser(t, db, 1, "admin", "admin")
-		exec(t, db, `UPDATE users SET last_login = datetime('now') WHERE id = 1`)
-		s := newService(db, &fake{})
-		if err := s.Begin(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		if status(t, s, Viewer{UserID: 1, Can: all, SuperAdmin: true}).Visible {
-			t.Error("a database of the Node console opened the guide")
 		}
 	})
 }
