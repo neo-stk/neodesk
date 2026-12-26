@@ -18,9 +18,9 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/logging"
 )
 
-// Checked is what reading an archive made before 4.3.5 gave. Its manifest
-// lists no tables, so the whole dump is read, once: Prune's caller keeps
-// the results by file name.
+// Checked is what reading an archive whose manifest lists no tables gave.
+// The whole dump is read for it, once: Prune's caller keeps the results by
+// file name.
 type Checked struct {
 	Size     int64  `json:"size"`
 	Modified int64  `json:"modified"`
@@ -47,12 +47,12 @@ type folderArchive struct {
 // them for a keep of 0) and the newest incomplete one, which doesn't count
 // for keep.
 //
-// An archive made before 4.3.5 says nothing about what it lacks. It is read
-// and counts as complete when its dump holds the tables its server had: the
-// accounts, the devices, the audit log, and every table of db that an
-// archive of the same version or an older one in the folder holds. One that
-// doesn't, or is damaged, never makes a complete one go. The oldest of these
-// go while the folder holds more than keep, once it has a complete one.
+// An older archive says nothing about what it lacks. It is read and counts
+// as complete when its dump holds the tables its server had: the accounts,
+// the devices, the audit log, and every table of db that an archive of the
+// same version or an older one in the folder holds. One that doesn't, or is
+// damaged, never makes a complete one go. The oldest of these go while the
+// folder holds more than keep, once it has a complete one.
 //
 // known keeps what was read, by file name: Prune adds to it and drops the
 // archives that are gone. An archive that can't be read stays and doesn't

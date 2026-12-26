@@ -200,7 +200,7 @@ func TestGapsOfAnOlderArchive(t *testing.T) {
 	}
 }
 
-// unlistedArchive is an archive as versions before 4.3.5 made it.
+// unlistedArchive is an older archive, whose manifest lists no tables.
 func unlistedArchive(t *testing.T, created, version string, tables []string) []byte {
 	t.Helper()
 	archive, err := CreateTarGz([]Entry{

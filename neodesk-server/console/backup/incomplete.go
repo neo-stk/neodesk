@@ -64,7 +64,7 @@ func coreFirst(a, b string) int {
 func oneLine(err error) string { return strings.Join(strings.Fields(driverMessage(err)), " ") }
 
 // readManifest takes what a manifest says about the tables of its dump.
-// listed is false for an archive made before 4.3.5, which says nothing.
+// listed is false for an older archive, which says nothing.
 func readManifest(raw []byte) (m Manifest, listed bool) {
 	if json.Unmarshal(raw, &m) != nil {
 		return Manifest{}, false
