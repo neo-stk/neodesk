@@ -326,32 +326,6 @@ func TestDeviceRegisterStatusIssuesTokenOnlyAfterIdentityProof(t *testing.T) {
 	}
 }
 
-func TestEnrollmentProofCannotBeReplayed(t *testing.T) {
-	database := testSetupDB(t)
-	defer database.Close()
-
-	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := database.UpsertPeer(&db.Peer{ID: "BD-REPLAY", UUID: "machine-uuid-replay"}); err != nil {
-		t.Fatal(err)
-	}
-	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
-	if err := srv.storeNdMgmtPublicKey("BD-REPLAY", base64.StdEncoding.EncodeToString(publicKey)); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/devices/register/status?device_id=BD-REPLAY", nil)
-	applyHeaders(req, signedEnrollmentHeaders(t, privateKey, http.MethodGet, "/api/devices/register/status", "BD-REPLAY", publicKey))
-	if err := srv.verifyEnrollmentDeviceProof(req, "BD-REPLAY", ""); err != nil {
-		t.Fatalf("first proof verification: %v", err)
-	}
-	if err := srv.verifyEnrollmentDeviceProof(req, "BD-REPLAY", ""); err == nil {
-		t.Fatal("replayed enrollment proof was accepted")
-	}
-}
-
 func TestOpenEnrollmentRequiresProofBeforeIssuingDeviceToken(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()

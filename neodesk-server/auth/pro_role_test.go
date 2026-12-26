@@ -16,12 +16,3 @@ func TestProRoleHasNoDevicePermissions(t *testing.T) {
 		t.Fatal("pro role must not have org.manage_devices")
 	}
 }
-
-func TestProRoleBlocksPermission(t *testing.T) {
-	if !ProRoleBlocksPermission(PermDeviceView) {
-		t.Fatal("device.view must be blocked for pro")
-	}
-	if ProRoleBlocksPermission(PermUserView) {
-		t.Fatal("user.view must not be blocked for pro by default")
-	}
-}

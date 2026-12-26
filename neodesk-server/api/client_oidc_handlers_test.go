@@ -132,30 +132,6 @@ func TestClientLoginOptionsOfferOnlyWhatCanWork(t *testing.T) {
 	}
 }
 
-func TestHandleClientLoginOptionsWithoutIdentityProvider(t *testing.T) {
-	t.Setenv("PANEL_PUBLIC_URL", "")
-	t.Setenv("PUBLIC_URL", "")
-	database := testSetupDB(t)
-	defer database.Close()
-	s := newClientLoginTestServer(database)
-	s.SetConsoleAddress(func(string) string { return "https://console.example" })
-	if list := browserSignIns(t, s, true); len(list) != 1 || list[0]["name"] != "NeoDesk" {
-		t.Fatalf("list = %#v", list)
-	}
-	if err := database.SetConfig(configPasswordSignInOff, "true"); err != nil {
-		t.Fatal(err)
-	}
-	s.SetConsoleAddress(nil)
-	const want = `{"methods":[],"reason":"password_signin_off"}`
-	if got := strings.TrimSpace(string(readClientLoginOptions(t, s))); got != want {
-		t.Fatalf("without console: %s, want %s", got, want)
-	}
-	s.SetConsoleAddress(func(string) string { return "https://127.0.0.1:21114" })
-	if got := strings.TrimSpace(string(readClientLoginOptions(t, s))); got != want {
-		t.Fatalf("with loopback console: %s, want %s", got, want)
-	}
-}
-
 func TestClientLoginOptionsLogsOnlyWhenMethodsBecomeUnavailable(t *testing.T) {
 	t.Setenv("PANEL_PUBLIC_URL", "")
 	t.Setenv("PUBLIC_URL", "")

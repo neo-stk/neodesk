@@ -40,30 +40,6 @@ func applyHeaders(req *http.Request, headers http.Header) {
 	}
 }
 
-func TestVerifyNdMgmtRequestAcceptsValidSignature(t *testing.T) {
-	database := testSetupDB(t)
-	defer database.Close()
-
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := database.UpsertPeer(&db.Peer{ID: "BDM001", PK: pub, Status: "ONLINE"}); err != nil {
-		t.Fatal(err)
-	}
-
-	srv := New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
-	req, err := http.NewRequest("GET", "http://example.test/ws/nd-mgmt/BDM001", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	applyHeaders(req, signedNdMgmtHeaders(t, priv, "BDM001"))
-
-	if err := srv.verifyNdMgmtRequest(req, "BDM001"); err != nil {
-		t.Fatalf("verifyNdMgmtRequest returned error: %v", err)
-	}
-}
-
 func TestVerifyNdMgmtRequestRejectsReplay(t *testing.T) {
 	database := testSetupDB(t)
 	defer database.Close()

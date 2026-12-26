@@ -66,9 +66,6 @@ func TestValidateTOTPBadLength(t *testing.T) {
 
 func TestTOTPUri(t *testing.T) {
 	uri := TOTPUri("ABCDEFGH", "NeoDesk", "admin")
-	if uri == "" {
-		t.Error("URI should not be empty")
-	}
 	expected := "otpauth://totp/NeoDesk:admin?secret=ABCDEFGH&issuer=NeoDesk&digits=6&period=30"
 	if uri != expected {
 		t.Errorf("URI mismatch:\n  got:  %s\n  want: %s", uri, expected)

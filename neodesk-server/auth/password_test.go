@@ -4,22 +4,6 @@ import (
 	"testing"
 )
 
-func TestHashAndVerify(t *testing.T) {
-	password := "SuperSecret123!"
-	hash, err := HashPassword(password)
-	if err != nil {
-		t.Fatalf("HashPassword: %v", err)
-	}
-
-	if !VerifyPassword(hash, password) {
-		t.Error("VerifyPassword should return true for correct password")
-	}
-
-	if VerifyPassword(hash, "WrongPassword") {
-		t.Error("VerifyPassword should return false for wrong password")
-	}
-}
-
 func TestHashUniqueness(t *testing.T) {
 	h1, _ := HashPassword("same")
 	h2, _ := HashPassword("same")

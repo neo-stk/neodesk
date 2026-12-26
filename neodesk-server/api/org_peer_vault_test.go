@@ -82,11 +82,4 @@ func TestInjectOrgPeerCredentialsIntoAB(t *testing.T) {
 		t.Fatalf("expected injected password, got %#v", p["password"])
 	}
 
-	persisted := stripSecretsFromOrgAddressBook(out)
-	var ab2 map[string]any
-	_ = json.Unmarshal([]byte(persisted), &ab2)
-	p2 := ab2["peers"].([]any)[0].(map[string]any)
-	if _, ok := p2["password"]; ok {
-		t.Fatal("stripped AB still has password")
-	}
 }

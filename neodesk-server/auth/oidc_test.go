@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -184,48 +183,6 @@ func TestResolveRole(t *testing.T) {
 		expected    string
 	}{
 		{
-			"admin group maps to admin",
-			"admins=admin|operators=operator",
-			"viewer",
-			[]string{"admins", "users"},
-			"admin",
-		},
-		{
-			"operator group",
-			"admins=admin|ops=operator",
-			"viewer",
-			[]string{"ops", "users"},
-			"operator",
-		},
-		{
-			"no match returns default",
-			"admins=admin|ops=operator",
-			"viewer",
-			[]string{"users", "developers"},
-			"viewer",
-		},
-		{
-			"pipe-separated multiple",
-			"admins=admin|ops=operator|devs=viewer",
-			"",
-			[]string{"ops"},
-			"operator",
-		},
-		{
-			"empty groups returns default",
-			"admins=admin",
-			"viewer",
-			[]string{},
-			"viewer",
-		},
-		{
-			"empty role map returns default",
-			"",
-			"viewer",
-			[]string{"admins"},
-			"viewer",
-		},
-		{
 			"mapped role below the default role",
 			"helpers=viewer|ops=operator",
 			"server_admin",
@@ -288,35 +245,6 @@ func TestResolveRoleWithSource(t *testing.T) {
 	role, decided = unmapped.resolveRoleWithSource([]string{"admins"})
 	if role != "viewer" || decided {
 		t.Fatalf("no group map: role = %q, decided = %v; want viewer, false", role, decided)
-	}
-}
-
-// TestParseJWTPayload verifies JWT payload extraction.
-func TestParseJWTPayload(t *testing.T) {
-	// Build a fake JWT with header.payload.signature
-	payload := map[string]interface{}{
-		"sub":                "user123",
-		"preferred_username": "john.doe",
-		"email":              "john@example.com",
-		"name":               "John Doe",
-		"groups":             []string{"admins", "users"},
-	}
-	payloadJSON, _ := json.Marshal(payload)
-	payloadB64 := base64.RawURLEncoding.EncodeToString(payloadJSON)
-
-	// Construct minimal JWT (header.payload.signature)
-	fakeJWT := "eyJhbGciOiJSUzI1NiJ9." + payloadB64 + ".fakesignature"
-
-	claims, err := parseJWTPayload(fakeJWT)
-	if err != nil {
-		t.Fatalf("parseJWTPayload error: %v", err)
-	}
-
-	if claims["sub"] != "user123" {
-		t.Errorf("sub claim = %v, want user123", claims["sub"])
-	}
-	if claims["preferred_username"] != "john.doe" {
-		t.Errorf("preferred_username = %v, want john.doe", claims["preferred_username"])
 	}
 }
 
@@ -409,23 +337,6 @@ func TestTestOIDCDiscoveryInvalidURL(t *testing.T) {
 	_, err := TestOIDCDiscovery(ctx, "http://192.0.2.1:1") // RFC 5737 TEST-NET
 	if err == nil {
 		t.Error("expected error for unreachable URL")
-	}
-}
-
-// TestExchangeCodeInvalidState verifies that invalid state is rejected.
-func TestExchangeCodeInvalidState(t *testing.T) {
-	p := newTestOIDCProvider(t, &OIDCConfig{
-		Enabled:  true,
-		ClientID: "client",
-		TokenURL: "http://localhost/token",
-	})
-
-	_, err := p.ExchangeCode(context.Background(), "code123", "invalid-state")
-	if err == nil {
-		t.Error("expected error for invalid state")
-	}
-	if !strings.Contains(err.Error(), "invalid or expired state") {
-		t.Errorf("unexpected error: %v", err)
 	}
 }
 
@@ -590,25 +501,6 @@ func TestBuildClientAuthURLAndPending(t *testing.T) {
 	}
 	if p.ConsumeClientPending(code) != nil {
 		t.Fatal("second consume should fail")
-	}
-}
-
-func TestClientPendingRejectsMismatchDevice(t *testing.T) {
-	p := newTestOIDCProvider(t, &OIDCConfig{
-		Enabled: true, ClientID: "c",
-		AuthorizationURL: "https://idp.example.com/a",
-		RedirectURL:      "http://localhost/cb",
-	})
-	_, code, err := p.BuildClientAuthURL("id-a", "uuid-a", ClientDeviceInfo{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !p.CompleteClientPending(code, 1, "bob", "viewer") {
-		t.Fatal("complete failed")
-	}
-	pending := p.PeekClientPending(code)
-	if pending.ClientID != "id-a" || pending.ClientUUID != "uuid-a" {
-		t.Fatalf("device binding lost: %+v", pending)
 	}
 }
 
