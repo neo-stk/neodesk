@@ -60656,7 +60656,7 @@
       }
      },
      "400": {
-      "description": "No single_session in the body",
+      "description": "No single_session in the body, or a value that is not true or false",
       "content": {
        "application/json": {
         "schema": {
