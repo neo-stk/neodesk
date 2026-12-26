@@ -41,6 +41,8 @@ type fakeAgents struct {
 	info *Info
 	// reg is what the registration calls did (agent_rollout_test.go)
 	reg fakeRegistry
+	// hung are the agents that don't answer for their labels
+	hung map[string]bool
 	// up is the upgrade module (upgrades_test.go)
 	up fakeUpgrades
 }
@@ -126,6 +128,9 @@ func (f *fakeAgents) AgentLabels(ctx context.Context, id string) (map[string]str
 		if a.ID == id && a.Status != "active" {
 			return nil, ErrAgentNotActive
 		}
+	}
+	if f.hung[id] {
+		return nil, apiError(500, []byte(`{"title":"Wazuh Internal Error","error":3021}`))
 	}
 	return f.labels[id], nil
 }
@@ -991,6 +996,61 @@ func TestLabelReadsStayWithinTheBudget(t *testing.T) {
 		fl.now = fl.now.Add(LabelRecheck)
 		if res := fl.sync(c); res.LabelsRead != 9 {
 			t.Errorf("after the recheck time: %+v", res)
+		}
+	})
+}
+
+// An agent that doesn't answer for its labels holds Wazuh's API up for a
+// minute. The sync names it and is complete, the next one goes on with the
+// agents behind it, and that agent is asked again last, after growing
+// pauses, or at once when it was disconnected in between.
+func TestAnAgentThatHangsDoesNotStopTheOthers(t *testing.T) {
+	eachWithOrganizations(t, func(t *testing.T, db *store.DB) {
+		fl := newFleet(t, db)
+		c, f := fl.connection(ScopeServer, "", active("001", "pc-01", ""), active("002", "pc-02", ""), active("003", "pc-03", ""))
+		f.pageSize = 500
+		f.hung = map[string]bool{"001": true}
+		f.labels["001"], f.labels["003"] = map[string]string{LabelDeviceID: "one"}, map[string]string{LabelDeviceID: "three"}
+		step := func(what string, after time.Duration, asked string, read int) *SyncResult {
+			t.Helper()
+			fl.now = fl.now.Add(after)
+			f.reset()
+			res := fl.sync(c)
+			if got := strings.Join(f.labelReads, " "); got != asked || res.LabelsRead != read || !res.Complete || res.Error != "" {
+				t.Errorf("%s: asked %q, want %q; %+v", what, got, asked, res)
+			}
+			return res
+		}
+		res := step("the first sync", 0, "001", 0)
+		named := func(res *SyncResult) bool {
+			return len(res.Notes) == 1 && strings.HasPrefix(res.Notes[0], "Agent 001 (pc-01) is connected but didn't answer")
+		}
+		if !named(res) || res.LabelsLeft != 3 {
+			t.Errorf("the agent isn't named: %+v", res)
+		}
+		if res := step("the next one", AgentSyncEvery, "002 003", 2); !named(res) || res.LabelsLeft != 1 {
+			t.Errorf("the agent that waits isn't named: %+v", res)
+		}
+		if a := fl.agent(c, "003"); a.LabelDeviceID != "three" {
+			t.Errorf("agent 003 has the label %q", a.LabelDeviceID)
+		}
+		step("while it waits", 30*time.Minute, "", 0)
+		fl.exec(`UPDATE wazuh_agents SET label_read_ms = 0 WHERE agent_id = '002'`)
+		step("after an hour", time.Hour, "002 001", 1)
+		step("an hour later", time.Hour, "", 0)
+		step("after two hours", 2*time.Hour, "001", 0)
+		// Wazuh marks it disconnected, then it is back
+		gone := active("001", "pc-01", "")
+		gone.Status = "disconnected"
+		f.set(gone, active("002", "pc-02", ""), active("003", "pc-03", ""))
+		if res := step("disconnected", AgentSyncEvery, "", 0); len(res.Notes) != 0 {
+			t.Errorf("notes for an agent that is disconnected: %q", res.Notes)
+		}
+		f.set(active("001", "pc-01", ""), active("002", "pc-02", ""), active("003", "pc-03", ""))
+		f.hung = nil
+		step("back", AgentSyncEvery, "001", 1)
+		if a := fl.agent(c, "001"); a.LabelDeviceID != "one" {
+			t.Errorf("agent 001 has the label %q", a.LabelDeviceID)
 		}
 	})
 }
