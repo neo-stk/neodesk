@@ -8,12 +8,12 @@ import (
 	"net"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/listen"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/testlog"
 )
 
 // exchangeRaw writes text on a new connection to addr and reads until the
@@ -142,7 +142,7 @@ func TestConsoleListenerTimeLimits(t *testing.T) {
 // API path names the client's address as TRUST_PROXY gives it, not what
 // X-Forwarded-For claims (BUGS.md RV194).
 func TestNotFoundLogNamesTheTrustedAddress(t *testing.T) {
-	var logged syncBuffer
+	var logged testlog.Buffer
 	previous := log.Writer()
 	log.SetOutput(&logged)
 	defer log.SetOutput(previous)
@@ -154,24 +154,6 @@ func TestNotFoundLogNamesTheTrustedAddress(t *testing.T) {
 			t.Errorf("TRUST_PROXY %q: logged %q", c.trust, line)
 		}
 	}
-}
-
-// syncBuffer is a log output that tests read while the server writes.
-type syncBuffer struct {
-	mu  sync.Mutex
-	buf strings.Builder
-}
-
-func (b *syncBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *syncBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
 }
 
 // TestConsoleListenerHintsItsIdleTime: the console's answers say how long
