@@ -139,18 +139,17 @@ type logAnswer struct {
 	Lines  []jsText `json:"lines"`
 }
 
-// logFiles are read when the journal has nothing, but not on Windows.
-var logFiles = map[bool][]string{
-	true:  {"/opt/rustdesk/neodesk-server.log", "/opt/neodesk/server.log", "/var/log/neodesk-server.log"},
-	false: {"/opt/rustdesk/console.log", "/var/log/neodesk-console.log"},
-}
+// noJournal is what journalctl prints for a unit without entries.
+const noJournal = "-- No entries --"
 
 // logs answers GET /api/logs/recent?source=go|console&limit=50: the last
 // lines of the server's or the console's log, at most 200, from the
-// journal or else from the first log file that exists. A limit below 1 is
-// the default of 50. Any source but "go" is the console's log, and the
-// source goes back as it came. On Windows there are no lines. A limit that
-// cannot be read as text (limit[toString]=1) is answered with 500.
+// journal, on Windows from the service's log file, or else from what the
+// process logged since its start. The server and the console are one
+// process and share the last two. A limit below 1 is the default of 50.
+// Any source but "go" is the console's log, and the source goes back as it
+// came. A limit that cannot be read as text (limit[toString]=1) is
+// answered with 500.
 func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 	var source any = "console"
 	if given := queryValue(r.URL.RawQuery, "source"); given != nil && given != "" {
@@ -171,23 +170,20 @@ func (h *handlers) logs(w http.ResponseWriter, r *http.Request) {
 		if server {
 			command = "journalctl -u neodesk-server --no-pager -n " + n + " --output=short-iso 2>/dev/null || journalctl -u neodesk-go --no-pager -n " + n + " --output=short-iso 2>/dev/null"
 		}
-		if raw := h.run(r.Context(), command, shortTimeout); raw != "" {
+		if raw := h.run(r.Context(), command, shortTimeout); raw != "" && raw != noJournal {
 			lines = strings.Split(raw, "\n")
 		}
 	}
-	if len(lines) == 0 && !h.win {
-		for _, path := range logFiles[server] {
-			tail, err := h.tail(path, int(limit))
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				kit.JSON(w, r, http.StatusInternalServerError, plainError{"Failed to read logs"})
-				return
-			}
-			lines = lastLines(tail, limit)
-			break
+	if len(lines) == 0 && h.o.LogFile != "" {
+		tail, err := h.tail(h.o.LogFile, int(limit))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			kit.JSON(w, r, http.StatusInternalServerError, plainError{"Failed to read logs"})
+			return
 		}
+		lines = lastLines(tail, limit)
+	}
+	if len(lines) == 0 {
+		lines = h.o.RecentLog(int(limit))
 	}
 	answer := logAnswer{Source: source, Lines: []jsText{}}
 	if text, ok := source.(string); ok {

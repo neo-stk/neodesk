@@ -86,7 +86,7 @@ func linuxSite(t *testing.T, sh *shell, read func(string) ([]byte, error)) *site
 	if read == nil {
 		read = noFiles
 	}
-	return newSite(t, Options{Run: sh.run, Platform: "linux", Processes: sh.processes, Disks: sh.disks, OpenFile: opener(read), Process: fixedProcess})
+	return newSite(t, Options{Run: sh.run, Platform: "linux", Processes: sh.processes, Disks: sh.disks, OpenFile: opener(read), Process: fixedProcess, RecentLog: noLog})
 }
 
 func TestRoutesInTheOrderOfTheOldFile(t *testing.T) {
@@ -311,63 +311,61 @@ func TestLogs(t *testing.T) {
 	}
 }
 
-func TestLogsFromFiles(t *testing.T) {
-	files := map[string]string{
-		"/opt/neodesk/server.log":          "a\nb\n\nc\nd\n",
-		"/var/log/neodesk-server.log":      "never read: an earlier file exists",
-		"/var/log/neodesk-console.log":     "x\ny\nz",
-		"/opt/rustdesk/neodesk-go.log":     "not a file the route knows",
-		"/opt/rustdesk/console.log.broken": "",
-	}
-	var opened []string
+// TestLogsFromTheServiceFile: on Windows the log is the service's file,
+// for the server and for the console, which are one process.
+func TestLogsFromTheServiceFile(t *testing.T) {
+	const file = `C:\NeoDesk\logs\server.log`
 	read := func(path string) ([]byte, error) {
-		opened = append(opened, path)
-		if content, ok := files[path]; ok {
-			return []byte(content), nil
+		if path == file {
+			return []byte("a\nb\n\nc\nd\n"), nil
 		}
 		return nil, fs.ErrNotExist
 	}
 	sh := &shell{}
-	s := linuxSite(t, sh, read)
+	windows := func(read func(string) ([]byte, error)) *site {
+		return newSite(t, Options{Run: sh.run, Platform: "win32", LogFile: file, OpenFile: opener(read), Process: fixedProcess, RecentLog: noLog})
+	}
+	s := windows(read)
 	admin := s.signIn("server_admin")
 	for query, want := range map[string]string{
 		"?source=go":          `{"source":"go","lines":["a","b","c","d"]}`,
 		"?source=go&limit=3":  `{"source":"go","lines":["c","d"]}`,
 		"?source=go&limit=-1": `{"source":"go","lines":["a","b","c","d"]}`,
-		"?source=go&limit=-9": `{"source":"go","lines":["a","b","c","d"]}`,
-		"?limit=2":            `{"source":"console","lines":["y","z"]}`,
-		"?source=other":       `{"source":"other","lines":["x","y","z"]}`,
+		"?limit=2":            `{"source":"console","lines":["d"]}`,
+		"?source=other":       `{"source":"other","lines":["a","b","c","d"]}`,
 	} {
 		if rec := s.call(admin, "GET", "/api/logs/recent"+query, ""); rec.Code != 200 || rec.Body.String() != want {
 			t.Errorf("%s: %d %s, want %s", query, rec.Code, rec.Body.String(), want)
 		}
 	}
-	opened = nil
-	s.call(admin, "GET", "/api/logs/recent?source=go", "")
-	if strings.Join(opened, " ") != "/opt/rustdesk/neodesk-server.log /opt/neodesk/server.log" {
-		t.Errorf("files tried: %q", opened)
-	}
 
 	// A file that is there and cannot be read fails the request
-	denied := linuxSite(t, &shell{}, func(string) ([]byte, error) { return nil, fs.ErrPermission })
+	denied := windows(func(string) ([]byte, error) { return nil, fs.ErrPermission })
 	if rec := denied.call(denied.signIn("server_admin"), "GET", "/api/logs/recent", ""); rec.Code != 500 || rec.Body.String() != `{"error":"Failed to read logs"}` {
 		t.Errorf("unreadable file: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := denied.call(denied.signIn("server_admin"), "GET", "/api/logs/recent?limit[toString]=1", ""); rec.Code != 500 || rec.Body.String() != `{"error":"Failed to read logs"}` {
 		t.Errorf("a limit that is no text: %d %s", rec.Code, rec.Body.String())
 	}
-	// Nothing anywhere, and no journal on other systems
-	other := &shell{}
-	elsewhere := newSite(t, Options{Run: other.run, Platform: "darwin", OpenFile: opener(noFiles), Process: fixedProcess})
-	if rec := elsewhere.call(elsewhere.signIn("server_admin"), "GET", "/api/logs/recent?source=go", ""); rec.Body.String() != `{"source":"go","lines":[]}` || len(other.ran) != 0 {
-		t.Errorf("another system: %s, commands %q", rec.Body.String(), other.ran)
-	}
-	// The files have Linux names, so none is opened on Windows
-	elsewhere = newSite(t, Options{Run: other.run, Platform: "win32", OpenFile: opener(func(string) ([]byte, error) { return []byte("line\n"), nil }), Process: fixedProcess})
-	if rec := elsewhere.call(elsewhere.signIn("server_admin"), "GET", "/api/logs/recent?source=go", ""); rec.Body.String() != `{"source":"go","lines":[]}` || len(other.ran) != 0 {
-		t.Errorf("windows: %s, commands %q", rec.Body.String(), other.ran)
+	if len(sh.ran) != 0 {
+		t.Errorf("commands %q", sh.ran)
 	}
 }
+
+// TestLogsFromTheProcess: without a journal, as in a container, or for a
+// unit the journal doesn't know, the log is what the process wrote.
+func TestLogsFromTheProcess(t *testing.T) {
+	const console = "journalctl -u neodesk-console --no-pager -n 2 --output=short-iso 2>/dev/null"
+	for _, sh := range []*shell{{}, {outputs: map[string]string{console: "-- No entries --\n"}}} {
+		s := newSite(t, Options{Run: sh.run, Platform: "linux", OpenFile: opener(noFiles), Process: fixedProcess,
+			RecentLog: func(n int) []string { return []string{"one", "two", "three"}[3-n:] }})
+		if rec := s.call(s.signIn("server_admin"), "GET", "/api/logs/recent?limit=2", ""); rec.Body.String() != `{"source":"console","lines":["two","three"]}` {
+			t.Errorf("%v: %d %s", sh.outputs, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func noLog(int) []string { return nil }
 
 // countingFile is a file in memory that counts the bytes read from it.
 type countingFile struct {
@@ -393,12 +391,12 @@ func TestLogsReadOnlyTheEndOfALargeFile(t *testing.T) {
 	}
 	read := 0
 	open := func(path string) (io.ReadSeekCloser, error) {
-		if path != "/opt/rustdesk/neodesk-server.log" {
+		if path != "server.log" {
 			return nil, fs.ErrNotExist
 		}
 		return countingFile{bytes.NewReader([]byte(content.String())), &read}, nil
 	}
-	s := newSite(t, Options{Run: (&shell{}).run, Platform: "linux", OpenFile: open, Process: fixedProcess})
+	s := newSite(t, Options{Run: (&shell{}).run, Platform: "win32", LogFile: "server.log", OpenFile: open, Process: fixedProcess})
 	admin := s.signIn("server_admin")
 	// The line end at the end of the file counts as a line, as it did
 	for limit, first := range map[string]int{"3": 199998, "200": 199801, "": 199951} {

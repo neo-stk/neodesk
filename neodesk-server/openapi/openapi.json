@@ -30435,7 +30435,7 @@
    "get": {
     "operationId": "serverLogs",
     "summary": "Show the console's or the server's recent log lines",
-    "description": "Reads the systemd journal on Linux, else the first log file that exists. Not wrapped in success and data.",
+    "description": "Reads the systemd journal on Linux and the service's log file on Windows, else what the process logged since its start, as in a container. Not wrapped in success and data.",
     "tags": [
      "server"
     ],
