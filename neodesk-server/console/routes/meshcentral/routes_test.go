@@ -619,7 +619,7 @@ func TestDesktopWithALink(t *testing.T) {
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?view_only=1&guest=abc"},
 		{"a link that allows control keeps the caller's view_only", "", `{"valid":true,"view_only":false}`, "?t=abc&view_only=0", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?view_only=0&guest=abc"},
-		{"a guest link the API server refuses outright", "", `!403`, "?guest=abc", 403, badShare,
+		{"a guest link the API server refuses outright", "", `!403`, "?guest=abc", 403, badGuest,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1"},
 		{"another parameter that has no text is left out", "", `{"valid":true}`, "?guest=abc&x[toString]=1", 200, tunnel,
 			"GET /guest/access-links/validate?token=abc&peer_id=d+1\nPOST /mesh/devices/d%201/desktop?guest=abc"},
@@ -713,7 +713,7 @@ func TestDesktopTokenWithoutATextIsRefused(t *testing.T) {
 		t.Errorf("the API server got %s", got)
 	}
 	// A token of t is not looked at behind a guest text: the link is checked
-	expect(t, "t behind a guest text", w.do("", "POST", "/api/mesh/devices/d1/desktop?guest=abc&t[toString]=x", "{}"), 403, `{"error":"Invalid or expired share link"}`)
+	expect(t, "t behind a guest text", w.do("", "POST", "/api/mesh/devices/d1/desktop?guest=abc&t[toString]=x", "{}"), 403, `{"error":"Invalid or expired guest link"}`)
 	if got := w.sent(); got != "GET /guest/access-links/validate?token=abc&peer_id=d1" {
 		t.Errorf("t behind a guest text: the API server got %q", got)
 	}

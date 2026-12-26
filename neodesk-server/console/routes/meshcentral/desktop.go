@@ -67,7 +67,7 @@ func (h *handlers) desktop(w http.ResponseWriter, r *http.Request) {
 		token[0] = goapi.Query("token", guest)
 		resp, err := h.api.Get(r.Context(), "/guest/access-links/validate", token...)
 		if err != nil {
-			kit.JSON(w, r, http.StatusForbidden, apiFailure{Error: badShare})
+			kit.JSON(w, r, http.StatusForbidden, apiFailure{Error: badGuest})
 			return
 		}
 		grant := resp.Data()
