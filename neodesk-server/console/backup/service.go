@@ -347,8 +347,7 @@ type Manifest struct {
 	Backend        string   `json:"_backend"`
 	DBType         string   `json:"db_type"`
 	Components     []string `json:"components"`
-	// Tables are the tables of the dump. Archives made before 4.3.5 have
-	// no list.
+	// Tables are the tables of the dump. Older archives have no list.
 	Tables []string `json:"tables"`
 	// Missing is what the backup could not read. An archive with any is
 	// incomplete.
@@ -627,8 +626,8 @@ type Validation struct {
 	Files    *Files
 	// Tables are the tables of the dump, nil when it can't be read.
 	Tables []string
-	// Listed says the manifest lists the tables; an archive made before
-	// 4.3.5 has no list, so nobody knows what it should hold.
+	// Listed says the manifest lists the tables; an older archive has no
+	// list, so nobody knows what it should hold.
 	Listed bool
 	// Missing is what an archive with a list lacks.
 	Missing []Missing
@@ -697,9 +696,9 @@ type RestoreResult struct {
 
 // Gaps are what an archive lacks: Missing names its tables and parts, the
 // accounts, the devices and the audit log first. Incomplete says that the
-// backup could not read them. Otherwise the archive was made before 4.3.5
-// and Missing are the tables this server has and the archive has not, which
-// may have come with a newer version.
+// backup could not read them. Otherwise the archive has no list of its
+// tables, and Missing are the tables this server has and the archive has
+// not, which may have come with a newer version.
 type Gaps struct {
 	Missing    []string
 	Incomplete bool
@@ -758,8 +757,9 @@ func (e *ErrInvalidArchive) Error() string {
 
 // RestoreFullBackup puts an archive back (restoreFullBackup). The whole
 // archive is unpacked and checked first; an archive that fails the check
-// changes nothing, nor does one without the accounts (ErrNoAccounts). Then, in this order and each part on its own, so that
-// a part that fails leaves a warning and the next one still runs:
+// changes nothing, nor does one without the accounts (ErrNoAccounts). Then,
+// in this order and each part on its own, so that a part that fails leaves
+// a warning and the next one still runs:
 //
 //  1. the logical dump, table by table (ImportAllTables): with Database
 //     the console's tables, with GoDB the server's own (serverTables), so

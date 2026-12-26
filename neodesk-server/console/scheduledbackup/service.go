@@ -11,7 +11,7 @@
 //
 // Settings live in the settings table as JSON: scheduled_backup_config,
 // scheduled_backup_status and scheduled_backup_checked (what was read from
-// archives made before 4.3.5). A backup goes to a folder; a network share
+// archives whose manifest lists no tables). A backup goes to a folder; a network share
 // is mounted there by the operating system.
 package scheduledbackup
 
