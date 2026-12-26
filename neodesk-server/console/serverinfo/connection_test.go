@@ -333,6 +333,9 @@ func stageConnection(t testing.TB, root string, state serviceState) *connectionS
 			return "", nil
 		},
 		RunShell: func(_ context.Context, dir, command string) error {
+			if command == "systemctl daemon-reload" { // Node reloaded at the restart
+				return nil
+			}
 			st.shellCalls = append(st.shellCalls, command+" in "+dir)
 			if state.ShellError != nil {
 				return errors.New(*state.ShellError)
@@ -913,15 +916,36 @@ func TestFileErrorMessages(t *testing.T) {
 func TestAModeTheDropInSetsIsWrittenThere(t *testing.T) {
 	dir := t.TempDir()
 	unit, dropIn := filepath.Join(dir, "unit"), filepath.Join(dir, "drop-in")
-	for path, text := range map[string]string{unit: sampleSystemd, dropIn: "[Service]\nEnvironment=ALWAYS_USE_RELAY=N\n"} {
+	const dropInText = "[Service]\nEnvironment=ALWAYS_USE_RELAY=N\n"
+	for path, text := range map[string]string{unit: sampleSystemd, dropIn: dropInText} {
 		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	s := New(Options{SystemdUnit: unit, SystemdDropIn: dropIn, DockerEnvFile: filepath.Join(dir, "none"), Getenv: envMap(nil)})
-	write, err := s.SetConnectionMode(context.Background(), ConnectionInput{Mode: "relay_only", P2PFallbackMs: 2000.0})
+	var ran []string
+	refused := errors.New("Access denied")
+	s := New(Options{SystemdUnit: unit, SystemdDropIn: dropIn, DockerEnvFile: filepath.Join(dir, "none"), Getenv: envMap(nil),
+		RunShell: func(_ context.Context, _, command string) error {
+			ran = append(ran, command)
+			return refused
+		}})
+	input := ConnectionInput{Mode: "relay_only", P2PFallbackMs: 2000.0}
+
+	// systemd keeps the old mode when it can't load the file again
+	if _, err := s.SetConnectionMode(context.Background(), input); !errors.Is(err, refused) {
+		t.Fatalf("a refused reload: %v", err)
+	}
+	if got, _ := os.ReadFile(dropIn); string(got) != dropInText {
+		t.Errorf("a refused reload left\n%s", got)
+	}
+
+	refused, ran = nil, nil
+	write, err := s.SetConnectionMode(context.Background(), input)
 	if err != nil || write.Path != dropIn {
 		t.Fatalf("wrote %+v, %v", write, err)
+	}
+	if len(ran) != 1 || ran[0] != "systemctl daemon-reload" {
+		t.Errorf("ran %q", ran)
 	}
 	if mode, err := s.GetConnectionMode(context.Background()); err != nil || mode.Mode != ModeRelayOnly {
 		t.Errorf("after the save: %+v, %v", mode, err)

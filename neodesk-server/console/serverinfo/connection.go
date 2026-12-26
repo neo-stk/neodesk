@@ -3,6 +3,7 @@ package serverinfo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"math"
 	"path/filepath"
@@ -835,8 +836,8 @@ func (w *ConnectionWrite) Object() *goapi.Object {
 // API, which keeps them in its database and applies them at once. Otherwise it
 // writes the server's variables to the systemd drop-in through the
 // privileged helper, to the systemd unit itself when there is no helper,
-// or the drop-in where that sets them, or to the compose file; the server
-// reads them at its next start.
+// or the drop-in where that sets them, and has systemd load it, or to the
+// compose file; the server reads them at its next start.
 //
 // Errors: ErrNotConfigurable without a unit or compose file,
 // ErrComposeServerNotFound for a compose file without the server's
@@ -907,6 +908,14 @@ func (s *Service) writeSystemdSettings(ctx context.Context, vars EnvVars) (path,
 	}
 	if err := s.fs.WriteFile(unit, []byte(PatchSystemdEnvironment(content, vars)), 0o644); err != nil {
 		return "", "", systemdWriteError(unit, nodeError(err, "open", unit))
+	}
+	// systemd starts the server with the unit it has loaded, not with the file
+	if err := s.opts.RunShell(context.WithoutCancel(ctx), "/", "systemctl daemon-reload"); err != nil {
+		failed := fmt.Errorf("systemd didn't load the changed %s, so the connection mode wasn't saved: %w", unit, err)
+		if undo := s.fs.WriteFile(unit, []byte(content), 0o644); undo != nil {
+			failed = fmt.Errorf("systemd didn't load the changed %s, and the old text couldn't be put back (%w): %w", unit, undo, err)
+		}
+		return "", "", failed
 	}
 	return unit, "unit_direct", nil
 }
