@@ -44,11 +44,22 @@ export const Availability = v.looseObject({
 });
 export type Availability = v.InferOutput<typeof Availability>;
 
-/** Status changes on one day (YYYY-MM-DD in the browser's time zone) */
-export function getAvailability(id: string, day: string, signal?: AbortSignal): Promise<Availability> {
+/** Status changes on one day (YYYY-MM-DD), from its start to its end in the browser's time zone */
+export function getAvailability(
+	id: string,
+	day: string,
+	from: Date,
+	to: Date,
+	signal?: AbortSignal
+): Promise<Availability> {
 	return api(wrapped(Availability), `/api/devices/${enc(id)}/availability`, {
 		signal,
-		query: { day, tz_offset_minutes: new Date().getTimezoneOffset() }
+		query: {
+			day,
+			tz_offset_minutes: from.getTimezoneOffset(),
+			from: from.toISOString(),
+			to: to.toISOString()
+		}
 	});
 }
 

@@ -94,9 +94,9 @@ func (c *Client) telemetryCommand(ctx context.Context, path string, opts ...Call
 }
 
 // GetPeerAvailability calls GET /api/peers/{id}/availability with day when
-// it is given and tz_offset when it is neither nil nor "". W or F2.
-func (c *Client) GetPeerAvailability(ctx context.Context, id string, day, tzOffset any) *Object {
-	var opts []CallOption
+// it is given and tz_offset when it is neither nil nor "", and with opts.
+// W or F2.
+func (c *Client) GetPeerAvailability(ctx context.Context, id string, day, tzOffset any, opts ...CallOption) *Object {
 	if Truthy(day) {
 		opts = append(opts, Query("day", day))
 	}

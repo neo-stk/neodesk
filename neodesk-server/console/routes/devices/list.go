@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	fieldroutes "github.com/neodeskapp/neodesk/neodesk-server/console/routes/devicefields"
@@ -550,10 +551,11 @@ func viaAPI(w http.ResponseWriter, r *http.Request, result *goapi.Object) {
 	answer(w, r, http.StatusOK, withData{Success: true, Data: or(result.Get("data"), result)})
 }
 
-// availability answers GET /api/devices/{id}/availability?day=&tz_offset=:
-// the online and offline changes the server saw on one day. Without
-// tz_offset the offset of the server's time zone from UTC is sent, as
-// Date.getTimezoneOffset gives it.
+// availability answers GET /api/devices/{id}/availability?day=&from=&to=
+// or ?day=&tz_offset_minutes=: the online and offline changes the server
+// saw on one day. from and to are the day's start and end. Without them
+// and without tz_offset_minutes it is a day in the server's time zone, and
+// its offset from UTC is sent as Date.getTimezoneOffset gives it.
 func (h *handlers) availability(w http.ResponseWriter, r *http.Request) {
 	if refused := renamedfields.InQuery(renamedfields.Availability, r.URL.Query()); refused != "" {
 		kit.Fail(w, r, http.StatusBadRequest, refused)
@@ -566,12 +568,30 @@ func (h *handlers) availability(w http.ResponseWriter, r *http.Request) {
 	if s, ok := jsreq.Query(r, "day").(string); ok && s != "" {
 		day = s
 	}
+	var opts []goapi.CallOption
+	bounds := func(from, to string) {
+		opts = append(opts, goapi.Query("from", from), goapi.Query("to", to))
+	}
+	from, _ := jsreq.Query(r, "from").(string)
+	to, _ := jsreq.Query(r, "to").(string)
+	if from != "" || to != "" {
+		bounds(from, to)
+	}
 	tzOffset := jsreq.Query(r, "tz_offset_minutes")
 	if tzOffset == nil {
-		_, seconds := time.Now().In(serverzone.Location()).Zone()
+		start := time.Now().In(serverzone.Location())
+		text, _ := day.(string)
+		if at, err := time.ParseInLocation(time.DateOnly, text, serverzone.Location()); err == nil {
+			start = at
+			// A day the clocks change on
+			if end := at.AddDate(0, 0, 1); opts == nil && end.Sub(at) != 24*time.Hour {
+				bounds(httpx.ISOTime(at), httpx.ISOTime(end))
+			}
+		}
+		_, seconds := start.Zone()
 		tzOffset = float64(-seconds / 60)
 	}
-	viaAPI(w, r, h.api.GetPeerAvailability(r.Context(), r.PathValue("id"), day, tzOffset))
+	viaAPI(w, r, h.api.GetPeerAvailability(r.Context(), r.PathValue("id"), day, tzOffset, opts...))
 }
 
 // connectionSessions answers GET /api/devices/{id}/connection-sessions?limit=:

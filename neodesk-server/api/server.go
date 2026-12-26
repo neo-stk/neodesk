@@ -2396,6 +2396,8 @@ func (s *Server) handlePeerStatus(w http.ResponseWriter, r *http.Request) {
 
 // handlePeerAvailability returns server-observed status transitions for one local day.
 // GET /api/peers/{id}/availability?day=YYYY-MM-DD&tz_offset_minutes=<js getTimezoneOffset()>
+// from and to give the day's start and end themselves: a day the clocks
+// change on has 23 or 25 hours, which one offset can't say.
 func (s *Server) handlePeerAvailability(w http.ResponseWriter, r *http.Request) {
 	if refused := renamed.InQuery(renamed.Availability, r.URL.Query()); refused != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": refused})
@@ -2427,6 +2429,15 @@ func (s *Server) handlePeerAvailability(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid day; expected YYYY-MM-DD"})
 		return
+	}
+	if start, end := r.URL.Query().Get("from"), r.URL.Query().Get("to"); start != "" || end != "" {
+		var ferr, terr error
+		from, ferr = time.Parse(time.RFC3339, start)
+		to, terr = time.Parse(time.RFC3339, end)
+		if ferr != nil || terr != nil || !to.After(from) || to.Sub(from) > 48*time.Hour {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid from or to; expected the start and end of one day, like " + httpx.TimeExample})
+			return
+		}
 	}
 
 	events := []*db.PeerAvailabilityEvent{}

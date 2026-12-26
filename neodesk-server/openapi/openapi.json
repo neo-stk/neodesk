@@ -11334,6 +11334,24 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "description": "The start of the day, instead of the one tz_offset_minutes gives; goes with to",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "description": "The end of the day, at most 48 hours after from",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
      }
     ],
     "responses": {
@@ -103768,6 +103786,24 @@
       "schema": {
        "type": "integer",
        "default": 0
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "description": "The start of the day, instead of the one tz_offset_minutes gives; goes with to",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "description": "The end of the day, at most 48 hours after from",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
       }
      }
     ],
