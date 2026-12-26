@@ -220,7 +220,7 @@ describe('update install', () => {
 			.mockResolvedValue({ in_progress: false, local_sha: '1111111', last_result: null, pending: {} });
 		const run = new InstallRun(
 			deps({
-				install: vi.fn().mockRejectedValue({ status: 504 }),
+				install: vi.fn().mockRejectedValue({ status: 524 }),
 				status,
 				consoleVersion: vi.fn().mockResolvedValueOnce('v1').mockResolvedValue('v2')
 			})
