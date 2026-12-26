@@ -41,7 +41,7 @@ func ApplyEnvDefaults(path string) ([]string, error) {
 	if len(added) == 0 {
 		return nil, nil
 	}
-	if err := rewrite(path, []byte(content)); err != nil {
+	if err := serverinfo.WriteEnvFile(path, []byte(content)); err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	return added, nil

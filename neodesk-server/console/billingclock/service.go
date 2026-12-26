@@ -299,7 +299,7 @@ func (s *Service) writeEnv(settings Settings) error {
 	content = serverinfo.UpsertEnvKey(content, keyRequireSyncedClock, boolToEnv(settings.RequireSyncedClock))
 	content = serverinfo.UpsertEnvKey(content, keyTrustOSNTP, boolToEnv(settings.TrustOSNTP))
 	content = serverinfo.UpsertEnvKey(content, keyServerTimezone, settings.ServerTimezone)
-	if err := os.WriteFile(s.opts.EnvPath, []byte(content), 0o600); err != nil {
+	if err := serverinfo.WriteEnvFile(s.opts.EnvPath, []byte(content)); err != nil {
 		return openError(err, s.opts.EnvPath)
 	}
 	return nil

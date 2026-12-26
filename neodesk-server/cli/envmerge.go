@@ -143,9 +143,9 @@ func (t templateFiles) ReadFile(path string) ([]byte, error) {
 	return t.FS.ReadFile(path)
 }
 
-func (t templateFiles) WriteFile(path string, data []byte, perm fs.FileMode) error {
+func (t templateFiles) WriteFile(path string, data []byte, _ fs.FileMode) error {
 	if path == templatePath {
 		return &fs.PathError{Op: "open", Path: path, Err: fs.ErrPermission}
 	}
-	return t.FS.WriteFile(path, data, perm)
+	return serverinfo.WriteEnvFile(path, data)
 }
