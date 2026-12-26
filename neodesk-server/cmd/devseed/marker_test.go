@@ -79,7 +79,7 @@ func TestTheCommandsRefuseADatabaseWithoutTheMarker(t *testing.T) {
 				}
 			}
 			dir := t.TempDir()
-			for name, args := range commandsOn(t, testDSN(t, db), dir) {
+			for name, args := range commandsOn(t, storetest.DSN(t, db), dir) {
 				err := run(ctx, args, func(string) string { return "" }, io.Discard, io.Discard)
 				if err == nil || !strings.Contains(err.Error(), `refusing to seed`) || !strings.Contains(err.Error(), `server_config key "devseed_test_stack" with the value "1"`) {
 					t.Errorf("%s with the marker %q: %v", name, value, err)
@@ -97,7 +97,7 @@ func TestTheCommandsRefuseADatabaseWithoutTheMarker(t *testing.T) {
 func TestTheCommandsRefuseADatabaseWithoutServerConfig(t *testing.T) {
 	db := storetest.SQLite(t)
 	dir := t.TempDir()
-	for name, args := range commandsOn(t, testDSN(t, db), dir) {
+	for name, args := range commandsOn(t, storetest.DSN(t, db), dir) {
 		err := run(context.Background(), args, func(string) string { return "" }, io.Discard, io.Discard)
 		if err == nil || !strings.Contains(err.Error(), `cannot read the test stack marker (server_config key "devseed_test_stack")`) {
 			t.Errorf("%s: %v", name, err)
@@ -115,10 +115,10 @@ func TestDemoRefusesAnAuthDBWithoutTheMarker(t *testing.T) {
 	auth := storetest.SQLite(t)
 	storetest.Prepare(t, auth, storetest.ConsoleFirst)
 	dir := t.TempDir()
-	args := []string{"demo", "--go-db", testDSN(t, mainDB), "--auth-db", testDSN(t, auth), "--admin-password", "x",
+	args := []string{"demo", "--go-db", storetest.DSN(t, mainDB), "--auth-db", storetest.DSN(t, auth), "--admin-password", "x",
 		"--panel", "http://127.0.0.1:1", "--online-file", filepath.Join(dir, "online.json")}
 	err := run(context.Background(), args, func(string) string { return "" }, io.Discard, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "refusing to seed "+testDSN(t, auth)) {
+	if err == nil || !strings.Contains(err.Error(), "refusing to seed "+storetest.DSN(t, auth)) {
 		t.Fatalf("demo with an auth.db without the marker: %v", err)
 	}
 	if peers, _, _, _ := written(t, mainDB, dir); peers != 0 {

@@ -24,7 +24,7 @@ func TestManyDevicesAddsAndRemovesOnlyPerfDevices(t *testing.T) {
 		if _, err := db.Exec(ctx, `INSERT INTO peers (id, hostname) VALUES ('900100001', 'demo-reception-01'), ('960000000', 'not-perf')`); err != nil {
 			t.Fatal(err)
 		}
-		dsn := testDSN(t, db)
+		dsn := storetest.DSN(t, db)
 		var out bytes.Buffer
 		if err := run(ctx, []string{"many-devices", "--go-db", dsn, "--count", "250", "--now", "1795083630456"}, func(string) string { return "" }, &out, io.Discard); err != nil {
 			t.Fatal(err)
@@ -54,13 +54,6 @@ func TestManyDevicesAddsAndRemovesOnlyPerfDevices(t *testing.T) {
 			t.Errorf("%d devices left, output %q", n, out.String())
 		}
 	})
-}
-
-// testDSN is what devseed is given to reach a test database: the SQLite
-// file, or the PostgreSQL address with the test's database and schema.
-func testDSN(t *testing.T, db *store.DB) string {
-	t.Helper()
-	return storetest.DSN(t, db)
 }
 
 func TestRegisterPeerIsTheHandEncodedMessage(t *testing.T) {

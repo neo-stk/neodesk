@@ -22,5 +22,4 @@ ran against when it was recorded: good, for another host, expired,
 self-signed and without subject alternative names. The recorded lines name
 what these certificates hold (host names, expiry, self-signed), and
 `check_test.go` starts its servers with the same files. Keep them as they
-are. `gencerts` is the program that made them; don't run it again, since
-the recording can't be made again to match new certificates.
+are.

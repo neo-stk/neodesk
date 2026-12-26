@@ -4,13 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/api"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console"
-	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
 	"github.com/neodeskapp/neodesk/neodesk-server/signal"
 )
@@ -21,14 +19,7 @@ import (
 // knows it has no chat (L536).
 func TestAServerWithoutConsoleHasNoChat(t *testing.T) {
 	t.Setenv("CONSOLE_PORT", "0")
-	database, err := db.OpenSQLite(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := database.Migrate(); err != nil {
-		t.Fatal(err)
-	}
+	database := openMainTestDB(t)
 	apiSrv := api.New(config.DefaultConfig(), database, peer.NewMap(), nil, "test")
 	ask := func() int {
 		rec := httptest.NewRecorder()

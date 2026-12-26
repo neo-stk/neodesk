@@ -4,14 +4,8 @@ import (
 	"bytes"
 	"database/sql"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
 // console-allow-from clear empties the allowed networks saved in the
@@ -19,34 +13,7 @@ import (
 // in force; while CONSOLE_ALLOW_FROM sets the list, clear changes nothing
 // and says to edit the environment file.
 func TestConsoleAllowFrom(t *testing.T) {
-	root := t.TempDir()
-	file := filepath.Join(root, "db_v2.sqlite3")
-	startServerSchema(t, file)
-	open := func() *sql.DB {
-		d, err := sql.Open("sqlite", "file:"+file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return d
-	}
-	checkConsoleAllowFrom(t, "SQLite", map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}, root, open, "?")
-
-	dsn := os.Getenv(storetest.PostgresEnv)
-	if dsn == "" {
-		t.Logf("no %s: PostgreSQL is left out", storetest.PostgresEnv)
-		return
-	}
-	pgDSN, _, drop := freshSchema(t, dsn, "nd_console_allow_from")
-	defer drop()
-	startServerSchema(t, pgDSN)
-	openPG := func() *sql.DB {
-		cfg, err := pgx.ParseConfig(pgDSN)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return stdlib.OpenDB(*cfg)
-	}
-	checkConsoleAllowFrom(t, "PostgreSQL", map[string]string{"DB_TYPE": "postgres", "DATABASE_URL": pgDSN, "CONSOLE_DIR": root}, root, openPG, "$")
+	onBothDatabases(t, "nd_console_allow_from", checkConsoleAllowFrom)
 }
 
 func checkConsoleAllowFrom(t *testing.T, name string, env map[string]string, cwd string, open func() *sql.DB, mark string) {

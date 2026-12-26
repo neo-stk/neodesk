@@ -22,6 +22,16 @@ import (
 // mails the super admins from; status says how it is; on when it is on
 // already changes nothing.
 func TestPasswordSignIn(t *testing.T) {
+	onBothDatabases(t, "nd_password_signin", checkPasswordSignIn)
+}
+
+// onBothDatabases runs check on a SQLite file and, with a PostgreSQL to
+// test on, on a schema named after prefix, both as a server start makes
+// them. check gets the database's name, the environment and the folder the
+// command runs with, how to open the database and what its placeholders
+// begin with.
+func onBothDatabases(t *testing.T, prefix string, check func(t *testing.T, name string, env map[string]string, cwd string, open func() *sql.DB, mark string)) {
+	t.Helper()
 	root := t.TempDir()
 	file := filepath.Join(root, "db_v2.sqlite3")
 	startServerSchema(t, file)
@@ -32,14 +42,14 @@ func TestPasswordSignIn(t *testing.T) {
 		}
 		return d
 	}
-	checkPasswordSignIn(t, "SQLite", map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}, root, open, "?")
+	check(t, "SQLite", map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}, root, open, "?")
 
 	dsn := os.Getenv(storetest.PostgresEnv)
 	if dsn == "" {
 		t.Logf("no %s: PostgreSQL is left out", storetest.PostgresEnv)
 		return
 	}
-	pgDSN, _, drop := freshSchema(t, dsn, "nd_password_signin")
+	pgDSN, _, drop := freshSchema(t, dsn, prefix)
 	defer drop()
 	startServerSchema(t, pgDSN)
 	openPG := func() *sql.DB {
@@ -49,7 +59,7 @@ func TestPasswordSignIn(t *testing.T) {
 		}
 		return stdlib.OpenDB(*cfg)
 	}
-	checkPasswordSignIn(t, "PostgreSQL", map[string]string{"DB_TYPE": "postgres", "DATABASE_URL": pgDSN, "CONSOLE_DIR": root}, root, openPG, "$")
+	check(t, "PostgreSQL", map[string]string{"DB_TYPE": "postgres", "DATABASE_URL": pgDSN, "CONSOLE_DIR": root}, root, openPG, "$")
 }
 
 // In a shell without the server's settings the commands find no database, or

@@ -1,11 +1,7 @@
 package cli
 
 import (
-	"bytes"
-	"crypto/rand"
 	"database/sql"
-	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,11 +18,7 @@ func TestResetPasswordCanTurnOffTwoFactor(t *testing.T) {
 	env := map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}
 	run := func(args ...string) (int, string) {
 		t.Helper()
-		var out, errOut bytes.Buffer
-		e := Env{Stdin: strings.NewReader("Neu-Passw0rd\n"), Stdout: &out, Stderr: &errOut, Getenv: func(k string) string { return env[k] }}
-		status := resetPassword(args, e, resetOptions{random: rand.Reader, terminal: func(io.Reader) bool { return false },
-			exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: root})
-		return status, out.String() + errOut.String()
+		return callReset(env, root, args, "Neu-Passw0rd\n", false)
 	}
 	if status, out := run("admin"); status != 0 || out != "Created admin user: admin\n" {
 		t.Fatalf("first run: %d %q", status, out)
