@@ -213,3 +213,45 @@ func TestWindowsAgentSignature(t *testing.T) {
 		t.Error("a cut message is taken")
 	}
 }
+
+// Only a missing key file is made. One that is there is never written to: a
+// good one is read, and a damaged one is an error.
+func TestAgentKeyFileIsLeftAlone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "keys", "mesh_agent_server.pem")
+	made, err := LoadOrCreateAgentCredentials(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	good, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(made.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		file []byte
+		ok   bool
+	}{
+		"good":              {good, true},
+		"good, as PKCS #8":  {pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}), true},
+		"cut short":         {good[:len(good)/2], false},
+		"empty":             {nil, false},
+		"a damaged content": {pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: pkcs8[:40]}), false},
+	} {
+		if err := os.WriteFile(path, tc.file, 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := LoadOrCreateAgentCredentials(path)
+		if tc.ok && (err != nil || got.ServerID != made.ServerID) || !tc.ok && err == nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if after, err := os.ReadFile(path); err != nil || !bytes.Equal(after, tc.file) {
+			t.Errorf("%s: the file was written to (%v)", name, err)
+		}
+	}
+	if left, err := os.ReadDir(filepath.Dir(path)); err != nil || len(left) != 1 {
+		t.Errorf("files beside the key: %v, %v", left, err)
+	}
+}

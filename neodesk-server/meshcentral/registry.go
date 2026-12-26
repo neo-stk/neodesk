@@ -102,46 +102,60 @@ func meshPeerID(nodeID string) string {
 	return "M" + s
 }
 
-func (g *Gateway) ListGroups() []MeshGroup {
-	groups := g.loadGroupsRaw()
+// ListGroups returns the stored groups, each with its mesh id. A server
+// without the setting gets a default group. Groups that can't be read or
+// stored are an error: a mesh id made up instead would shut out every agent
+// that was set up with the stored one.
+func (g *Gateway) ListGroups() ([]MeshGroup, error) {
+	groups, err := g.loadGroupsRaw()
+	if err != nil {
+		return nil, err
+	}
 	groups, changed, err := ensureGroupMeshIDs(groups)
 	if err != nil {
-		log.Printf("[mesh] ensure group mesh ids: %v", err)
-		return groups
+		return nil, err
 	}
 	if changed {
 		if err := g.persistGroups(groups); err != nil {
-			log.Printf("[mesh] persist group mesh ids: %v", err)
+			return nil, fmt.Errorf("store the MeshCentral groups: %w", err)
 		}
 	}
-	return groups
+	return groups, nil
 }
 
 // knownMesh reports whether raw, the 48 bytes of mesh id an agent sends,
 // is the mesh id of a stored group: its bytes, then zeros.
-func (g *Gateway) knownMesh(raw []byte) bool {
-	for _, gr := range g.ListGroups() {
+func (g *Gateway) knownMesh(raw []byte) (bool, error) {
+	groups, err := g.ListGroups()
+	if err != nil {
+		return false, err
+	}
+	for _, gr := range groups {
 		id, err := hex.DecodeString(NormalizeMeshIDHex(gr.MeshID))
 		if err != nil || len(id) == 0 || len(id) > len(raw) {
 			continue
 		}
 		if subtle.ConstantTimeCompare(raw[:len(id)], id) == 1 && isZero(raw[len(id):]) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
-func (g *Gateway) loadGroupsRaw() []MeshGroup {
-	raw, _ := g.db.GetConfig("mesh_groups")
+// loadGroupsRaw reads the stored groups; none when the setting is missing.
+func (g *Gateway) loadGroupsRaw() ([]MeshGroup, error) {
+	raw, err := g.db.GetConfig("mesh_groups")
+	if err != nil {
+		return nil, fmt.Errorf("read the MeshCentral groups: %w", err)
+	}
 	if raw == "" {
-		return nil
+		return nil, nil
 	}
 	var groups []MeshGroup
 	if err := json.Unmarshal([]byte(raw), &groups); err != nil {
-		return nil
+		return nil, fmt.Errorf("the stored MeshCentral groups are damaged, restore mesh_groups in the table server_config from a backup: %w", err)
 	}
-	return groups
+	return groups, nil
 }
 
 func (g *Gateway) persistGroups(groups []MeshGroup) error {
@@ -155,8 +169,12 @@ func (g *Gateway) persistGroups(groups []MeshGroup) error {
 func (g *Gateway) SaveGroups(groups []MeshGroup) error {
 	// A group saved again without its MeshID keeps the one it has: a new
 	// one would orphan every .msh file handed out for it
+	before, err := g.ListGroups()
+	if err != nil {
+		return err
+	}
 	stored := map[string]string{}
-	for _, gr := range g.ListGroups() {
+	for _, gr := range before {
 		stored[gr.ID] = gr.MeshID
 	}
 	for i, gr := range groups {
@@ -164,37 +182,33 @@ func (g *Gateway) SaveGroups(groups []MeshGroup) error {
 			groups[i].MeshID = stored[gr.ID]
 		}
 	}
-	groups, _, err := ensureGroupMeshIDs(groups)
+	groups, _, err = ensureGroupMeshIDs(groups)
 	if err != nil {
 		return err
 	}
 	return g.persistGroups(groups)
 }
 
-// DefaultMeshIDHex returns the persisted 96-hex MeshID for the default group
-// (or the first group). Generates and stores one if missing.
-func (g *Gateway) DefaultMeshIDHex() string {
-	groups := g.ListGroups()
+// DefaultMeshIDHex returns the stored 96-hex MeshID of the default group, or
+// of the first group when there is no default one.
+func (g *Gateway) DefaultMeshIDHex() (string, error) {
+	groups, err := g.ListGroups()
+	if err != nil {
+		return "", err
+	}
 	for _, gr := range groups {
-		if gr.ID == "default" && IsValidMeshIDHex(gr.MeshID) {
-			return NormalizeMeshIDHex(gr.MeshID)
+		if gr.ID == "default" {
+			return NormalizeMeshIDHex(gr.MeshID), nil
 		}
 	}
-	if len(groups) > 0 && IsValidMeshIDHex(groups[0].MeshID) {
-		return NormalizeMeshIDHex(groups[0].MeshID)
-	}
-	id, err := NewMeshIDHex()
-	if err != nil {
-		return ""
-	}
-	return id
+	return NormalizeMeshIDHex(groups[0].MeshID), nil
 }
 
 // ResolveMeshIDHex picks a MeshAgent-valid MeshID: prefer explicit query value,
 // otherwise the default/first group. Never returns the legacy 40-char placeholder.
-func (g *Gateway) ResolveMeshIDHex(explicit string) string {
+func (g *Gateway) ResolveMeshIDHex(explicit string) (string, error) {
 	if IsValidMeshIDHex(explicit) {
-		return NormalizeMeshIDHex(explicit)
+		return NormalizeMeshIDHex(explicit), nil
 	}
 	return g.DefaultMeshIDHex()
 }
@@ -225,17 +239,15 @@ func mshValue(v string) string {
 	return v
 }
 
-func (g *Gateway) BuildMSH(meshName, meshIDHex, meshServerURL string) string {
-	meshName, meshServerURL = mshValue(meshName), mshValue(meshServerURL)
-	meshID := NormalizeMeshIDHex(meshIDHex)
-	if !IsValidMeshIDHex(meshID) {
-		meshID = g.ResolveMeshIDHex("")
+// BuildMSH returns the .msh file of the group with the mesh id, or of the
+// default group when meshIDHex is none.
+func (g *Gateway) BuildMSH(meshName, meshIDHex, meshServerURL string) (string, error) {
+	meshID, err := g.ResolveMeshIDHex(meshIDHex)
+	if err != nil {
+		return "", err
 	}
-	if !strings.HasPrefix(meshID, "0x") {
-		meshID = "0x" + meshID
-	}
-	return fmt.Sprintf("MeshName=%s\nMeshType=2\nMeshID=%s\nServerID=%s\nMeshServer=%s\n",
-		meshName, meshID, g.creds.ServerID, meshServerURL)
+	return fmt.Sprintf("MeshName=%s\nMeshType=2\nMeshID=0x%s\nServerID=%s\nMeshServer=%s\n",
+		mshValue(meshName), meshID, g.creds.ServerID, mshValue(meshServerURL)), nil
 }
 
 func (g *Gateway) CreateDesktopTunnel(ctx context.Context, peerID, userID, relayBase string, record, viewOnly bool) (string, string, error) {
