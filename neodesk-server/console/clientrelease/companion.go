@@ -61,7 +61,7 @@ var (
 // (support-v0.0.12 on; a name without macOS- or Linux- is Windows's).
 var (
 	genericName = regexp.MustCompile(`^neodesk-(?:companion|support)-generic-(windows|macos|linux)-(x86_64|aarch64)\.(exe|dmg|tar\.gz|msi|zip)$`)
-	versionName = regexp.MustCompile(`^NeoDesk-(?:Companion|Support)-[0-9][0-9A-Za-z.+_-]*?-(?:(macOS|Linux)-)?(x64|arm64)\.(exe|dmg|tar\.gz|msi|zip)$`)
+	versionName = regexp.MustCompile(`^NeoDesk-(?:Companion|Support)-([0-9][0-9A-Za-z.+_-]*?)-(?:(macOS|Linux)-)?(x64|arm64)\.(exe|dmg|tar\.gz|msi|zip)$`)
 )
 
 // manifestAsset is what a Companion release's manifest says about a file.
@@ -113,7 +113,8 @@ func extOf(name string) string {
 // (shared by join and support for windows/exe, macos/dmg and linux/tar.gz),
 // by the manifest's platform and arch where it has them (with the file's
 // extension, since the manifest calls the zip and both tar.gz "portable"),
-// else by the file's name. Its version is the release tag's.
+// else by the file's name. Its version is the release tag's, in a folder
+// (tag "local") the one in the file's name.
 func matchCompanionAsset(name, tag string, manifest map[string]manifestAsset) (Package, string, bool) {
 	ext := extOf(name)
 	if m, ok := manifest[name]; ok && m.Platform != "" && m.Arch != "" {
@@ -128,12 +129,15 @@ func matchCompanionAsset(name, tag string, manifest map[string]manifestAsset) (P
 		return p, companionVersion(tag), ok
 	}
 	if m := versionName.FindStringSubmatch(name); m != nil {
-		osName := m[1]
+		version, osName := companionVersion(tag), m[2]
+		if !companionTag(tag) {
+			version = m[1]
+		}
 		if osName == "" {
 			osName = "windows"
 		}
-		p, ok := companionPkg(KindSupport, osName, m[2], m[3])
-		return p, companionVersion(tag), ok
+		p, ok := companionPkg(KindSupport, osName, m[3], m[4])
+		return p, version, ok
 	}
 	return Package{}, "", false
 }

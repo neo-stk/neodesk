@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -443,5 +444,36 @@ func TestCompanionFileNames(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
+	}
+}
+
+// A folder with several versions gives each package's newest one, compared
+// as versions, and the Companion's files the version in their names.
+func TestFolderOffersTheNewestVersion(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{
+		"neodesk-1.9.0-linux-x86_64.deb",
+		"neodesk-1.10.0-linux-x86_64.deb",
+		"NeoDesk-Companion-1.9.0-x64.exe",
+		"NeoDesk-Companion-1.10.0-x64.exe",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := map[string]string{EnvLocalDir: dir}
+	s := New(Options{DataDir: t.TempDir(), Getenv: func(k string) string { return env[k] }})
+	offers, err := s.OffersForApp(context.Background(), KindJoin, AppCompanion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := offerList(offers), "windows/x64/exe@1.10.0 linux/x64/deb@1.10.0"; got != want {
+		t.Fatalf("offers %s, want %s", got, want)
+	}
+	if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "NeoDesk-Companion-1.10.0-x64.exe" {
+		t.Errorf("the exe is %s", got)
+	}
+	if tag := s.Status(context.Background()).Tag; tag != "1.10.0" {
+		t.Errorf("release %s, want 1.10.0", tag)
 	}
 }

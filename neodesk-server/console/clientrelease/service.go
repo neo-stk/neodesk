@@ -31,7 +31,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -843,14 +843,16 @@ func (s *Service) readFolder(dir string) (*release, error) {
 		if err != nil {
 			continue
 		}
+		if have, ok := rel.assets[pkg.key()]; ok && updater.CompareVersions(version, have.version) < 0 {
+			continue
+		}
 		rel.assets[pkg.key()] = asset{pkg: pkg, name: e.Name(), version: version, size: info.Size(), path: filepath.Join(dir, e.Name())}
 		versions = append(versions, version)
 	}
 	if len(rel.assets) == 0 {
 		return nil, fmt.Errorf("%s holds no client package", dir)
 	}
-	sort.Strings(versions)
-	rel.tag = versions[len(versions)-1]
+	rel.tag = slices.MaxFunc(versions, updater.CompareVersions)
 	return rel, nil
 }
 
