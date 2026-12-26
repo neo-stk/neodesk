@@ -465,6 +465,94 @@ func TestTheSetupMakesTheConnectionsOwnObjects(t *testing.T) {
 	}
 }
 
+// slowAnswer is what Wazuh answers to a request it gave up after its own
+// 10 seconds.
+const slowAnswer = `{"title":"Wazuh Internal Error","detail":"Timeout executing API request","error":3021}`
+
+// A Wazuh that is busy or has just started gives requests up. The setup
+// starts over then and takes over what it made, also an object whose
+// request Wazuh gave up and finished afterwards.
+func TestTheSetupStartsOverWhenWazuhIsBusy(t *testing.T) {
+	f, sec, s := setupWorld(t)
+	s.setupPause = time.Millisecond
+	c := connectFor(t, s, f)
+	gaveUp := map[string]int{}
+	sec.hook = func(r *http.Request) (int, string, bool) {
+		key := r.Method + " " + r.URL.Path
+		sec.mu.Lock()
+		defer sec.mu.Unlock()
+		switch {
+		case key == "GET /security/actions" && gaveUp[key] < 2:
+		case key == "POST /security/roles" && gaveUp[key] == 0:
+			// Given up, and done all the same
+			now, err := s.Connection(t.Context(), c.ID)
+			if err != nil {
+				t.Error(err)
+				return 0, "", false
+			}
+			sec.nextID++
+			sec.roles[ObjectName(now.SetupSuffix, "")] = &secRole{id: sec.nextID}
+		default:
+			return 0, "", false
+		}
+		gaveUp[key]++
+		return http.StatusInternalServerError, slowAnswer, true
+	}
+	mustSetUp(t, s, c.ID)
+	after, _ := s.Connection(t.Context(), c.ID)
+	name := ObjectName(after.SetupSuffix, "")
+	if gaveUp["GET /security/actions"] != 2 || gaveUp["POST /security/roles"] != 1 {
+		t.Errorf("given up: %v", gaveUp)
+	}
+	if len(sec.roles) != 1 || len(sec.users) != 1 || len(sec.policies) != len(v4Roles(after.SetupSuffix, V(4, 14, 11)).API.Policies) {
+		t.Errorf("%d roles, %d users, %d policies", len(sec.roles), len(sec.users), len(sec.policies))
+	}
+	if r := sec.roles[name]; r == nil || after.Owned.API.Role.ID != r.id || len(r.policies) != len(sec.policies) || len(sec.users[name].roles) != 1 {
+		t.Errorf("the role %+v isn't the connection's: %v", r, after.Owned.Names())
+	}
+
+	// One that stays busy: the setup ends, and says how to go on
+	sec.hook = func(r *http.Request) (int, string, bool) {
+		if r.URL.Path == "/security/policies" {
+			return http.StatusInternalServerError, slowAnswer, true
+		}
+		return 0, "", false
+	}
+	before := f.count("GET /security/policies")
+	res, err := s.SetUp(t.Context(), c.ID, admin)
+	if err != nil || res.OK || !strings.Contains(res.Error, "Wazuh error 3021") || !strings.Contains(res.Error, "tried 6 times. Run the setup again") {
+		t.Errorf("a Wazuh that stays busy: %+v %v", res, err)
+	}
+	if n := f.count("GET /security/policies") - before; n != setupTries {
+		t.Errorf("asked %d times", n)
+	}
+}
+
+// Which errors start a setup over: a Wazuh that leaves a request without an
+// answer counts, an address that doesn't even answer the sign-in doesn't.
+func TestWhenASetupStartsOver(t *testing.T) {
+	silent := &RequestError{Target: TargetAPI, Kind: KindUnreachable, Message: noAnswer}
+	for _, c := range []struct {
+		what string
+		err  error
+		step string
+		want bool
+	}{
+		{"given up by Wazuh", apiError(500, []byte(slowAnswer)), "policies", true},
+		{"given up at the sign-in", apiError(500, []byte(slowAnswer)), adminSignIn, true},
+		{"still starting", apiError(500, []byte(`{"error":1017}`)), "version", true},
+		{"no answer", silent, "policies", true},
+		{"no answer to the sign-in", silent, adminSignIn, false},
+		{"no answer of the indexer", &RequestError{Target: TargetIndexer, Kind: KindUnreachable, Message: noAnswer}, "role", false},
+		{"refused", apiError(403, []byte(`{"error":4000}`)), "policies", false},
+		{"done", nil, "policies", false},
+	} {
+		if got := wazuhBusy(c.err, []SetupStep{{What: c.step}}); got != c.want {
+			t.Errorf("%s: %v", c.what, got)
+		}
+	}
+}
+
 // Two connections to one Wazuh (one per organization, or two NeoDesk
 // servers) each get their own objects, and the setup of one leaves the
 // other's alone.

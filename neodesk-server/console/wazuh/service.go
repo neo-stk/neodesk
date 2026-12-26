@@ -107,6 +107,9 @@ type Service struct {
 	// labelWaits are the agents that didn't answer for their labels, by
 	// connection and agent
 	labelWaits map[string]labelWait
+	// setupPause is how long a setup waits before it starts over; tests
+	// shorten it
+	setupPause time.Duration
 	// beforeSettingsWrite runs in Update between reading the row and
 	// writing it (tests)
 	beforeSettingsWrite func()

@@ -36,6 +36,10 @@ const maxAnswer = 16 << 20
 // requestTimeout is how long one request may take.
 const requestTimeout = 30 * time.Second
 
+// noAnswer is what NeoDesk says when requestTimeout or a deadline ended a
+// request.
+const noAnswer = "no answer in time"
+
 // Kinds of a RequestError.
 const (
 	KindUnreachable = "unreachable" // no answer: network, TLS, timeout
@@ -364,7 +368,7 @@ func plainNetError(err error) string {
 	case errors.Is(err, context.Canceled):
 		return "the request was cancelled"
 	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
-		return "no answer in time"
+		return noAnswer
 	case errors.As(err, &dns):
 		return "the name can't be resolved"
 	case errors.Is(err, syscall.ECONNREFUSED):

@@ -660,7 +660,7 @@ func (s *Service) readLabels(wazuhCtx, dbCtx context.Context, c *Connection, run
 		}
 		if err != nil {
 			res.LabelsLeft = waiting + len(due) - i
-			if timedOut(err) {
+			if timedOut(err) && wazuhCtx.Err() == nil {
 				s.labelsWait(a, now)
 				silent = append(silent, a)
 			} else {
@@ -760,7 +760,8 @@ func (s *Service) labelsAnswered(connID, agentID string) {
 }
 
 // silentAgentsNote names the agents that didn't answer for their labels,
-// the first few of many.
+// the first few of many. It puts it as what Wazuh got: Wazuh gives up in the
+// same way when somebody else keeps its API busy at that moment.
 func silentAgentsNote(silent []*AgentRow) string {
 	const most = 5
 	names := make([]string, 0, most)
@@ -772,13 +773,13 @@ func silentAgentsNote(silent []*AgentRow) string {
 		names = append(names, name)
 	}
 	if len(silent) == 1 {
-		return "Agent " + names[0] + " is connected but didn't answer when Wazuh asked it for its labels. The other agents were synced. NeoDesk asks it again by itself, after a while and when it reconnects."
+		return "Wazuh got no answer in time when it asked agent " + names[0] + " for its labels. The other agents were synced. NeoDesk asks again by itself, after a while and when the agent reconnects."
 	}
 	list := strings.Join(names, ", ")
 	if n := len(silent) - most; n > 0 {
 		list += fmt.Sprintf(" and %d more", n)
 	}
-	return fmt.Sprintf("%d agents are connected but didn't answer when Wazuh asked them for their labels: %s. The other agents were synced. NeoDesk asks them again by itself, after a while and when they reconnect.", len(silent), list)
+	return fmt.Sprintf("Wazuh got no answer in time when it asked %d agents for their labels: %s. The other agents were synced. NeoDesk asks again by itself, after a while and when they reconnect.", len(silent), list)
 }
 
 // ---- the record of each sync
