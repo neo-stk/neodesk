@@ -16,6 +16,7 @@ import type {
 import {
 	formatDateTime,
 	formatDuration,
+	dayKey,
 	formatList,
 	formatNumber,
 	formatTime,
@@ -65,7 +66,7 @@ export type Fmt = (ms: number, timeOnly?: boolean) => string;
 export const fmtTime: Fmt = (ms, timeOnly) => (timeOnly ? formatTime(ms) : formatDateTime(ms));
 
 function sameDay(a: number, b: number): boolean {
-	return new Date(a).toDateString() === new Date(b).toDateString();
+	return dayKey(a) === dayKey(b);
 }
 
 /**

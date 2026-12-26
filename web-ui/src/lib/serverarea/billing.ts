@@ -6,7 +6,7 @@
  */
 
 import type { BillingPackage, BillingSession, Contract, ContractBody } from '#lib/api/billing.ts';
-import { dayKey, formatDuration, formatNumber, moneyInput, parseDate, parseMoney } from '#lib/i18n/format.ts';
+import { dayKey, formatDuration, formatNumber, moneyInput, parseMoney } from '#lib/i18n/format.ts';
 
 /* ── URL ── */
 
@@ -70,11 +70,10 @@ export const STATUS_TONE: Record<string, string> = {
 	suspended: 'neutral'
 };
 
-/** A session ended on the day it started: its end shows only the time */
+/** A session ended on the day it started, in the reader's time zone: its end shows only the time */
 export function sameDay(a: unknown, b: unknown): boolean {
-	const x = parseDate(a);
-	const y = parseDate(b);
-	return !!x && !!y && x.toDateString() === y.toDateString();
+	const day = dayKey(a);
+	return day !== '' && day === dayKey(b);
 }
 
 /* ── Packages ── */
