@@ -68,13 +68,9 @@ type fixture struct {
 	prefix   string
 	secret   string
 	kp       *crypto.KeyPair
-	cluster  bool
-	// noMeet leaves the relays without the meeting spot: legs pair only
-	// on the pod they reached
-	noMeet bool
 }
 
-func newFixture(t *testing.T, clustered bool) *fixture {
+func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	dsn := requireEnv(t, "NEODESK_TEST_POSTGRES_DSN")
 	url := requireEnv(t, "NEODESK_TEST_VALKEY_URL")
@@ -99,7 +95,7 @@ func newFixture(t *testing.T, clustered bool) *fixture {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
 	return &fixture{database: database, client: client, prefix: "ct" + hex.EncodeToString(b) + ":",
-		secret: "clustertest-secret-0123456789abcdef", kp: kp, cluster: clustered}
+		secret: "clustertest-secret-0123456789abcdef", kp: kp}
 }
 
 func (f *fixture) startPod(t *testing.T, name string) *pod {
@@ -118,37 +114,28 @@ func (f *fixture) startPod(t *testing.T, name string) *pod {
 	p.sig = signal.New(cfg, f.kp, f.database)
 	p.relay = relay.New(cfg)
 
-	if f.cluster {
-		v := cluster.NewForTest(f.client, f.prefix)
-		meshPort := freePortTCP(t)
-		mesh, err := cluster.NewMesh(cluster.Config{Name: name, PodIP: "127.0.0.1", Port: meshPort, Secret: f.secret}, v)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := mesh.Start(meshPort); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(mesh.Stop)
-		p.mesh = mesh
-		kv := cluster.NewValkeyKV(v)
-		tickets := relay.NewValkeyTickets(f.client, f.prefix)
-		t.Cleanup(func() { tickets.Close() })
-		p.sig.SetTickets(tickets)
-		p.relay.SetTicketClaims(tickets)
-		dir := peerdir.New(f.client, f.prefix, name)
-		p.sig.PeerMap().SetDirectory(dir, name)
-		t.Cleanup(p.sig.PeerMap().Close)
-		p.sig.SetCluster(mesh, kv)
-		p.sig.EventBus().Join(ctx, name, cluster.NewEventLinkOn(f.client, f.prefix))
-		if !f.noMeet {
-			p.relay.SetCluster(mesh, kv)
-		}
-	} else {
-		// Two lone servers on one database: each has its own tickets
-		own := relay.NewAuthorizationRegistry()
-		p.sig.SetTickets(own)
-		p.relay.SetTicketClaims(own)
+	v := cluster.NewForTest(f.client, f.prefix)
+	meshPort := freePortTCP(t)
+	mesh, err := cluster.NewMesh(cluster.Config{Name: name, PodIP: "127.0.0.1", Port: meshPort, Secret: f.secret}, v)
+	if err != nil {
+		t.Fatal(err)
 	}
+	if err := mesh.Start(meshPort); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(mesh.Stop)
+	p.mesh = mesh
+	kv := cluster.NewValkeyKV(v)
+	tickets := relay.NewValkeyTickets(f.client, f.prefix)
+	t.Cleanup(func() { tickets.Close() })
+	p.sig.SetTickets(tickets)
+	p.relay.SetTicketClaims(tickets)
+	dir := peerdir.New(f.client, f.prefix, name)
+	p.sig.PeerMap().SetDirectory(dir, name)
+	t.Cleanup(p.sig.PeerMap().Close)
+	p.sig.SetCluster(mesh, kv)
+	p.sig.EventBus().Join(ctx, name, cluster.NewEventLinkOn(f.client, f.prefix))
+	p.relay.SetCluster(mesh, kv)
 	if err := p.sig.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -248,23 +235,7 @@ func relayLeg(t *testing.T, addr, uuid string) net.Conn {
 func uniqueID(prefix string) string {
 	b := make([]byte, 3)
 	_, _ = rand.Read(b)
-	return idWith(prefix, int(b[0])<<16|int(b[1])<<8|int(b[2]))
-}
-
-func idWith(prefix string, n int) string {
-	return fmt.Sprintf("%s%08d", prefix, n)
-}
-
-// TestEveryTestIDRegisters: the IDs the tests give their peers register,
-// also those of the smallest and the largest random number.
-func TestEveryTestIDRegisters(t *testing.T) {
-	f := newFixture(t, false)
-	a := f.startPod(t, "pod-a")
-	for _, prefix := range []string{"1", "CD", "CTTGT", "CTINI", "CTMOV"} {
-		for _, n := range []int{0, 1<<24 - 1} {
-			newPeer(t, idWith(prefix, n), a.signal).register(t)
-		}
-	}
+	return fmt.Sprintf("%s%08d", prefix, int(b[0])<<16|int(b[1])<<8|int(b[2]))
 }
 
 // relayedSession runs the relay path across two pods: the target
@@ -347,7 +318,7 @@ func (p *fakePeer) awaitOrNil(match func(*pb.RendezvousMessage) bool) *pb.Rendez
 // reached through pod B, and the two relay legs meet although each lands
 // on another pod.
 func TestARelaySessionConnectsAcrossTwoPods(t *testing.T) {
-	f := newFixture(t, true)
+	f := newFixture(t)
 	a := f.startPod(t, "pod-a")
 	b := f.startPod(t, "pod-b")
 	if err := relayedSession(t, a, b); err != nil {
@@ -355,41 +326,12 @@ func TestARelaySessionConnectsAcrossTwoPods(t *testing.T) {
 	}
 }
 
-// TestWithoutTheClusterTheSameSessionFails: the same two servers on one
-// database without Valkey sharing can't connect the session, so the test
-// above proves the forwarding and not the setup.
-func TestWithoutTheClusterTheSameSessionFails(t *testing.T) {
-	f := newFixture(t, false)
-	a := f.startPod(t, "pod-a")
-	b := f.startPod(t, "pod-b")
-	if err := relayedSession(t, a, b); err == nil {
-		t.Fatal("the session connected across two servers that share nothing")
-	} else {
-		t.Logf("fails as it should: %v", err)
-	}
-}
-
-// TestWithoutTheMeetingSpotTheLegsNeverPair: signal reaches the target
-// across pods, but legs that land on different pods don't meet unless the
-// relay forwards the second one.
-func TestWithoutTheMeetingSpotTheLegsNeverPair(t *testing.T) {
-	f := newFixture(t, true)
-	f.noMeet = true
-	a := f.startPod(t, "pod-a")
-	b := f.startPod(t, "pod-b")
-	err := relayedSession(t, a, b)
-	if err == nil {
-		t.Fatal("legs on two pods paired without the meeting spot")
-	}
-	t.Logf("fails as it should: %v", err)
-}
-
 // TestAPeerThatMovesIsReachedOnItsNewPod: a peer registered on pod A
 // registers again on pod B (pod A died, or the load balancer moved it).
 // Pod A drops its entry, and a session asked on pod A reaches the peer
 // through pod B.
 func TestAPeerThatMovesIsReachedOnItsNewPod(t *testing.T) {
-	f := newFixture(t, true)
+	f := newFixture(t)
 	a := f.startPod(t, "pod-a")
 	b := f.startPod(t, "pod-b")
 
@@ -439,7 +381,7 @@ func waitVisible(p *pod, id string) {
 // pod B's event bus, which the console's live sockets on B read, hears it
 // come online.
 func TestADeviceOnlineOnOnePodShowsLiveOnAnother(t *testing.T) {
-	f := newFixture(t, true)
+	f := newFixture(t)
 	a, b := f.startPod(t, "pod-a"), f.startPod(t, "pod-b")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

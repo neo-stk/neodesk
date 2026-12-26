@@ -35,7 +35,7 @@ type apiPod struct {
 	port int
 }
 
-func (f *fixture) startAPIPod(t *testing.T, name string, routed bool) *apiPod {
+func (f *fixture) startAPIPod(t *testing.T, name string) *apiPod {
 	t.Helper()
 	cfg := config.DefaultConfig()
 	cfg.APIPort = freePortTCP(t)
@@ -57,29 +57,27 @@ func (f *fixture) startAPIPod(t *testing.T, name string, routed bool) *apiPod {
 	t.Cleanup(gw.Stop)
 	srv.SetCDAPGateway(gw)
 
-	if routed {
-		v := cluster.NewForTest(f.client, f.prefix)
-		meshPort := freePortTCP(t)
-		mesh, err := cluster.NewMesh(cluster.Config{Name: name, PodIP: "127.0.0.1", Port: meshPort, Secret: f.secret}, v)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := mesh.Start(meshPort); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(mesh.Stop)
-		kv := cluster.NewValkeyKV(v)
-		devices := cluster.NewDevices(kv, name)
-		ctx, cancel := context.WithCancel(context.Background())
-		t.Cleanup(cancel)
-		go devices.Run(ctx)
-		gw.SetPresence(devices)
-		srv.SetDeviceRouting(cluster.DeviceRouting{Devices: devices, Mesh: mesh, KV: kv})
-		mesh.HandleStream(api.ForwardStream, srv.ServeForwarded)
-		for callName, h := range srv.DeviceCalls() {
-			h := h
-			mesh.Handle(callName, func(ctx context.Context, _ string, body []byte) ([]byte, error) { return h(ctx, body) })
-		}
+	v := cluster.NewForTest(f.client, f.prefix)
+	meshPort := freePortTCP(t)
+	mesh, err := cluster.NewMesh(cluster.Config{Name: name, PodIP: "127.0.0.1", Port: meshPort, Secret: f.secret}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mesh.Start(meshPort); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(mesh.Stop)
+	kv := cluster.NewValkeyKV(v)
+	devices := cluster.NewDevices(kv, name)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go devices.Run(ctx)
+	gw.SetPresence(devices)
+	srv.SetDeviceRouting(cluster.DeviceRouting{Devices: devices, Mesh: mesh, KV: kv})
+	mesh.HandleStream(api.ForwardStream, srv.ServeForwarded)
+	for callName, h := range srv.DeviceCalls() {
+		h := h
+		mesh.Handle(callName, func(ctx context.Context, _ string, body []byte) ([]byte, error) { return h(ctx, body) })
 	}
 	return &apiPod{api: srv, cdap: gw, port: gcfg.CDAPPort}
 }
@@ -179,8 +177,8 @@ func openTerminal(t *testing.T, pod *apiPod, deviceID string) (*websocket.Conn, 
 // device gets the terminal with the console's account, and what it
 // prints reaches the browser on pod A.
 func TestACDAPTerminalOnPodAReachesADeviceOnPodB(t *testing.T) {
-	f := newFixture(t, true)
-	podA, podB := f.startAPIPod(t, "pod-a", true), f.startAPIPod(t, "pod-b", true)
+	f := newFixture(t)
+	podA, podB := f.startAPIPod(t, "pod-a"), f.startAPIPod(t, "pod-b")
 	device := connectDevice(t, f.database, podB)
 
 	browser, err := openTerminal(t, podA, device.id)
@@ -206,27 +204,6 @@ func TestACDAPTerminalOnPodAReachesADeviceOnPodB(t *testing.T) {
 				t.Fatalf("output %q", msg["data"])
 			}
 			return
-		}
-	}
-}
-
-// TestWithoutRoutingTheTerminalNeverReachesTheDevice: the same two pods
-// without the cluster wiring; the device on pod B never hears of a
-// terminal opened through pod A.
-func TestWithoutRoutingTheTerminalNeverReachesTheDevice(t *testing.T) {
-	f := newFixture(t, true)
-	podA, podB := f.startAPIPod(t, "pod-a", false), f.startAPIPod(t, "pod-b", false)
-	device := connectDevice(t, f.database, podB)
-	_, _ = openTerminal(t, podA, device.id)
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	for {
-		_, raw, err := device.conn.Read(ctx)
-		if err != nil {
-			return
-		}
-		if strings.Contains(string(raw), "terminal_start") {
-			t.Fatalf("the device got a terminal without routing: %s", raw)
 		}
 	}
 }

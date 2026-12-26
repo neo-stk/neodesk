@@ -253,18 +253,6 @@ func TestEntryIsExpired(t *testing.T) {
 	}
 }
 
-// Benchmark concurrent access
-func BenchmarkMapPutGet(b *testing.B) {
-	m := NewMap()
-	e := &Entry{ID: "BENCH", LastReg: time.Now()}
-	m.Put(e)
-	b.RunParallel(func(pb *testing.PB) {
-		for pb.Next() {
-			m.Get("BENCH")
-		}
-	})
-}
-
 func TestEntryComputeStatus(t *testing.T) {
 	tests := []struct {
 		name     string

@@ -28,9 +28,6 @@ func TestNativeLANExchangeReturnsPunchHoleResponse(t *testing.T) {
 	srv.cfg.P2PFallbackMs = 500
 	targetRecv, targetAddr := attachTestUDPPair(t, srv)
 	initiatorConn, initiatorAddr := openLANInitiator(t)
-	t.Cleanup(func() {
-		srv.cancelPendingLAN(pendingLANKey("LANTARGETSEC481", initiatorAddr))
-	})
 
 	putOnlinePeer(srv, "LANINIT481", initiatorAddr.IP.String(), initiatorAddr.Port, peer.ConnUDP)
 	putOnlinePeer(srv, "LANTARGET481", targetAddr.IP.String(), targetAddr.Port, peer.ConnUDP)

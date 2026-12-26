@@ -132,21 +132,6 @@ func TestEncodeDecodeMaxPort(t *testing.T) {
 	}
 }
 
-func BenchmarkEncodeIPv4(b *testing.B) {
-	addr := &net.UDPAddr{IP: net.ParseIP("192.168.1.1"), Port: 21116}
-	for i := 0; i < b.N; i++ {
-		EncodeAddr(addr)
-	}
-}
-
-func BenchmarkDecodeIPv4(b *testing.B) {
-	data := EncodeAddr(&net.UDPAddr{IP: net.ParseIP("192.168.1.1"), Port: 21116})
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		DecodeAddr(data)
-	}
-}
-
 func TestAddrMangleProtocolVectors(t *testing.T) {
 	vectors := []struct {
 		name      string

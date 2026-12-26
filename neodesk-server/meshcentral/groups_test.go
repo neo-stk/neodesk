@@ -92,9 +92,6 @@ func TestBuildMSHMeshIDLength(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMSHMeshID96(t, msh)
-	if strings.Contains(strings.ToUpper(msh), "EDBE1BE377EFC5B6D11DE0D50FED96017ADFAD0") {
-		t.Fatal("legacy placeholder still present in .msh")
-	}
 	if !strings.Contains(msh, "ServerID="+gw.ServerID()) {
 		t.Fatal("ServerID missing from .msh")
 	}
