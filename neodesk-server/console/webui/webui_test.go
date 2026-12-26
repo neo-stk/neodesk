@@ -25,8 +25,8 @@ func wantStatus(t *testing.T, a answer, what string, status int) {
 
 func wantRedirect(t *testing.T, a answer, what string, status int, location string) {
 	t.Helper()
-	if a.status != status || a.get("Location") != location {
-		t.Errorf("%s: %d to %q, want %d to %q", what, a.status, a.get("Location"), status, location)
+	if a.status != status || a.get("Location") != location || !a.handled {
+		t.Errorf("%s: %d to %q (handled %v), want %d to %q", what, a.status, a.get("Location"), a.handled, status, location)
 	}
 }
 

@@ -99,6 +99,7 @@ func TestHashedFileValidators(t *testing.T) {
 			"a forced reload":   {"If-None-Match": siteETagStart, "Cache-Control": "no-cache"},
 			"tag but old date":  {"If-None-Match": siteETagStart, "If-Modified-Since": "Sat, 01 Jan 2000 00:00:00 GMT"},
 			"If-Match holds":    {"If-Match": siteETagStart},
+			"If-Match, strong":  {"If-Match": strings.TrimPrefix(siteETagStart, "W/")},
 			"If-Match any":      {"If-Match": "*"},
 			"unmodified since":  {"If-Unmodified-Since": siteModified},
 			"not a date either": {"If-Unmodified-Since": "garbage"},

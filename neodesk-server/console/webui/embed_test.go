@@ -51,20 +51,6 @@ func embedBuild(t testing.TB, dir string) *embedfs.FS {
 	return build
 }
 
-// embeddedHost is a Host for the build in opts.Dir as the binary would
-// carry it; nobuild gives a binary built without the build step.
-func embeddedHost(t testing.TB, opts Options, nobuild bool) *Host {
-	t.Helper()
-	if nobuild {
-		empty, err := embedfs.New(fstest.MapFS{"dist/" + embedfs.Placeholder: {}}, "dist", time.Unix(0, 0))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return newEmbedded(opts, empty, nil)
-	}
-	return newEmbedded(opts, embedBuild(t, opts.Dir), nil)
-}
-
 // buildFiles lists the files of a build as slash-separated paths.
 func buildFiles(t testing.TB, dir string) []string {
 	t.Helper()
