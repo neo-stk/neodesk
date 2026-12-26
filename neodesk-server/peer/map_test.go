@@ -687,7 +687,27 @@ func TestFindAllByIP(t *testing.T) {
 	if got := m.FindAllByIP(nil); got != nil {
 		t.Fatalf("FindAllByIP(nil) = %+v, want nil", got)
 	}
+	// The lookups give copies: only the map's methods change an entry
+	c1 := &net.UDPAddr{IP: net.ParseIP("198.51.100.10"), Port: 51000}
+	for _, e := range append(m.FindAllByIP(c1.IP), m.FindByIP(c1.IP), m.FindByAddr(c1)) {
+		e.Banned = true
+	}
+	if m.Get("C1").Banned {
+		t.Error("a change to a looked up entry reached the map")
+	}
 	if m.CountByIP(net.ParseIP("203.0.113.44")) != 2 {
 		t.Fatalf("CountByIP should match FindAllByIP length")
+	}
+}
+
+// The uptime counts from the first registration on every way into the map.
+func TestFirstSeenOfEveryNewPeer(t *testing.T) {
+	m := NewMap()
+	m.RecordRegisterPk("KEYFIRST", nil, []byte("pk"), "203.0.113.44:50001")
+	m.Put(&Entry{ID: "WS1", ConnType: ConnWS, LastReg: time.Now()})
+	for _, id := range []string{"KEYFIRST", "WS1"} {
+		if m.Get(id).FirstSeen.IsZero() {
+			t.Errorf("%s has no first seen time", id)
+		}
 	}
 }

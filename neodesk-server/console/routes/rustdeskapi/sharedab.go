@@ -14,22 +14,12 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"sync"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 )
-
-// ownBookLocks serialises the entry changes of one account's own book,
-// which is stored whole and has no revision.
-var ownBookLocks sync.Map // user id -> *sync.Mutex
-
-func ownBookLock(id int64) *sync.Mutex {
-	m, _ := ownBookLocks.LoadOrStore(id, &sync.Mutex{})
-	return m.(*sync.Mutex)
-}
 
 type abError struct {
 	Error string `json:"error"`
@@ -272,9 +262,7 @@ func (h *handlers) changeBook(ctx context.Context, user *tokenUser, book abBook,
 	if !book.own {
 		return h.d.AddressBooks.Change(book.shared.GUID, change)
 	}
-	lock := ownBookLock(user.id())
-	lock.Lock()
-	defer lock.Unlock()
+	defer addressbooks.LockPersonal(user.Username)()
 	stored, _, err := h.d.DeviceGroups.AddressBook(ctx, user.id(), "legacy")
 	if err != nil {
 		return err

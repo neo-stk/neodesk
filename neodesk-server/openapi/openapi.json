@@ -109245,7 +109245,7 @@
    "put": {
     "operationId": "serverPutStrategiesGuidStatus",
     "summary": "Turn a strategy on or off",
-    "description": "The body is the bare JSON value true or false; anything but true turns the strategy off.",
+    "description": "The body is the bare JSON value true or false, or an object with enabled.",
     "tags": [
      "server strategies"
     ],
@@ -109265,7 +109265,22 @@
      "content": {
       "application/json": {
        "schema": {
-        "type": "boolean"
+        "oneOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "object",
+          "properties": {
+           "enabled": {
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "enabled"
+          ]
+         }
+        ]
        }
       }
      }
@@ -109287,7 +109302,7 @@
       }
      },
      "400": {
-      "description": "The body could not be read (invalid body)",
+      "description": "The body is neither true, false nor an object with enabled",
       "content": {
        "application/json": {
         "schema": {

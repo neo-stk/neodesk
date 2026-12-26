@@ -33,7 +33,6 @@ import (
 	"log"
 	"net/http"
 	"strings"
-	"sync"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
@@ -43,15 +42,6 @@ import (
 // sharedABBodyLimit is the largest request body of an entry or tag change:
 // 65,536 bytes, a cap the refusal ("Invalid request body") doesn't name.
 const sharedABBodyLimit = 64 << 10
-
-// personalABLocks serialises the entry changes of one account's own book,
-// which is stored whole and has no revision.
-var personalABLocks sync.Map // username -> *sync.Mutex
-
-func personalABLock(username string) *sync.Mutex {
-	m, _ := personalABLocks.LoadOrStore(username, &sync.Mutex{})
-	return m.(*sync.Mutex)
-}
 
 // sharedABCaller is the signed-in account of a request to the entry API;
 // it answers 401 and reports false when there is none.
@@ -258,9 +248,7 @@ func (s *Server) sharedABEntries(r *http.Request, username, role string, book *a
 // changePersonalAB edits the account's own stored book and copies the
 // tags of its entries to the devices, as POST /api/ab does.
 func (s *Server) changePersonalAB(r *http.Request, username string, change func(*addressbooks.Doc) error) error {
-	lock := personalABLock(username)
-	lock.Lock()
-	defer lock.Unlock()
+	defer addressbooks.LockPersonal(username)()
 	data, err := s.db.GetAddressBook(username, "legacy")
 	if err != nil {
 		return err

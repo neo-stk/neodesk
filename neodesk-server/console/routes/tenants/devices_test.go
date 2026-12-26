@@ -212,3 +212,19 @@ func TestEscapedTenantIDNamesNoTenant(t *testing.T) {
 		}
 	})
 }
+
+// A list of devices is assigned whole or not at all: a write that fails
+// after the first device leaves none assigned and no audit entry.
+func TestAssignDevicesAllOrNone(t *testing.T) {
+	w := newWorld(t, storetest.Migrated(t))
+	if got := w.Do(replay.Request{Role: "admin", Method: "POST", Path: "/api/tenants", Body: replay.Text(`{"name":"One"}`)}); got.Status != 201 {
+		t.Fatalf("create: %d %s", got.Status, got.Body)
+	}
+	w.Exec(`CREATE TRIGGER no_d2 BEFORE INSERT ON tenant_devices WHEN NEW.device_id = 'D2' BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END`, nil)
+	if got := w.Do(replay.Request{Role: "admin", Method: "POST", Path: "/api/tenants/1/devices", Body: replay.Text(`{"device_ids":["D1","D2"]}`)}); got.Status != 500 {
+		t.Errorf("assign: %d %s, want 500", got.Status, got.Body)
+	}
+	if rows := w.Rows("SELECT device_id FROM tenant_devices", nil); rows != "[]" {
+		t.Errorf("the failed request assigned %s", rows)
+	}
+}

@@ -2,9 +2,14 @@ package devicefields_test
 
 import (
 	"context"
+	"database/sql/driver"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"modernc.org/sqlite"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
@@ -166,5 +171,46 @@ func TestTagConversion(t *testing.T) {
 		if !strings.HasPrefix(c, "GET ") {
 			t.Errorf("the conversion called the server: %s", c)
 		}
+	}
+}
+
+// hangUp is called by the SQL function test_hang_up.
+var hangUp = func() {}
+
+func init() {
+	sqlite.MustRegisterScalarFunction("test_hang_up", 0, func(*sqlite.FunctionContext, []driver.Value) (driver.Value, error) {
+		hangUp()
+		return int64(0), nil
+	})
+}
+
+// A conversion whose caller hangs up while the values are written leaves no
+// field behind, so the next one can use the same key.
+func TestTagConversionBrokenOffLeavesNoField(t *testing.T) {
+	w, _ := tagWorld(t)
+	admin := w.As("super_admin")
+	var token map[string]string
+	if err := json.Unmarshal([]byte(admin.Do("GET", "/__test/token", "").Body), &token); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.DB.Exec(context.Background(), `CREATE TRIGGER hang_up BEFORE INSERT ON device_field_values BEGIN SELECT test_hang_up(); END`); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	hangUp = cancel
+	defer func() { hangUp = func() {} }()
+	r := httptest.NewRequest("POST", "/api/device-fields/tag-conversion", strings.NewReader(`{"fields":[{"name":"customer"},{"name":"room"}]}`)).WithContext(ctx)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-CSRF-Token", token["token"])
+	for _, name := range []string{"nd.sid", "__csrf_h"} {
+		r.AddCookie(&http.Cookie{Name: name, Value: admin.Cookie(name)})
+	}
+	rec := httptest.NewRecorder()
+	w.Server.ServeHTTP(rec, r)
+	if ctx.Err() == nil {
+		t.Fatalf("the conversion wrote no value: %d %s", rec.Code, rec.Body)
+	}
+	if ks := keys(t, mustDo(t, admin, 200, "GET", "/api/device-fields", "").Data); len(ks) != 0 {
+		t.Errorf("fields after the broken off conversion: %v", ks)
 	}
 }

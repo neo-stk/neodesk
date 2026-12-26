@@ -40,6 +40,21 @@ func TestSharedAddressBooksStoreMembersAndData(t *testing.T) {
 			t.Errorf("update of a missing book: %v", err)
 		}
 
+		// Letter case counts in no script
+		office := &SharedAddressBook{Name: "Büro Ä"}
+		if err := store.CreateSharedAddressBook(office); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.CreateSharedAddressBook(&SharedAddressBook{Name: "BÜRO ä"}); !errors.Is(err, ErrSharedAddressBookNameTaken) {
+			t.Errorf("second book named BÜRO ä: %v, want ErrSharedAddressBookNameTaken", err)
+		}
+		if got, err := store.GetSharedAddressBookByName("BÜRO Ä"); err != nil || got == nil || got.GUID != office.GUID {
+			t.Errorf("the book named BÜRO Ä: %+v %v, want Büro Ä", got, err)
+		}
+		if err := store.DeleteSharedAddressBook(office.GUID); err != nil {
+			t.Fatal(err)
+		}
+
 		// Data is written over the revision that was read only
 		if err := store.SaveSharedAddressBookData(team.GUID, `{"peers":[{"id":"1"}]}`, 0); err != nil {
 			t.Fatal(err)

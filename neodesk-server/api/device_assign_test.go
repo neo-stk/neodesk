@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -128,10 +129,50 @@ func TestStrategyRoutesTakeTheWholeGUID(t *testing.T) {
 	if rec := g.call(http.MethodPut, "/api/strategies/"+st.GUID+"/status", false); rec.Code != http.StatusOK {
 		t.Errorf("PUT /api/strategies/{guid}/status: %d %s", rec.Code, rec.Body.String())
 	}
+	for _, c := range []struct {
+		body    any
+		status  int
+		enabled bool
+	}{
+		{map[string]any{"enabled": true}, http.StatusOK, true},
+		{map[string]any{"enabled": false}, http.StatusOK, false},
+		{true, http.StatusOK, true},
+		{map[string]any{"on": false}, http.StatusBadRequest, true},
+		{map[string]any{"enabled": "no"}, http.StatusBadRequest, true},
+		{"off", http.StatusBadRequest, true},
+		{nil, http.StatusBadRequest, true},
+	} {
+		rec := g.call(http.MethodPut, "/api/strategies/"+st.GUID+"/status", c.body)
+		got, err := g.database.GetStrategy(st.GUID)
+		if err != nil || rec.Code != c.status || got.Enabled != c.enabled {
+			t.Errorf("status with the body %v: %d %s, on %t (%v); want %d and on %t", c.body, rec.Code, rec.Body.String(), got.Enabled, err, c.status, c.enabled)
+		}
+	}
 	if rec := g.call(http.MethodDelete, "/api/strategies/"+st.GUID, nil); rec.Code != http.StatusOK {
 		t.Errorf("DELETE /api/strategies/{guid}: %d %s", rec.Code, rec.Body.String())
 	}
 	if got, err := g.database.GetStrategy(st.GUID); err != nil || got != nil {
 		t.Errorf("strategy after DELETE: %+v, %v", got, err)
+	}
+}
+
+// TestDevicePagesFollowEachOther: a page holds at most 1000 devices, and
+// the next one starts where it ended, also when the caller asks for more.
+func TestDevicePagesFollowEachOther(t *testing.T) {
+	srv, database := fleetServer(t)
+	for i := range 1000 {
+		if err := database.UpsertPeer(&db.Peer{ID: fmt.Sprintf("PAGED%04d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seen := map[string]bool{}
+	for page := 1; page <= 2; page++ {
+		_, body := asConsole(t, srv, http.MethodGet, fmt.Sprintf("/api/devices?pageSize=2000&current=%d", page), "")
+		for _, d := range decode(t, body)["data"].([]any) {
+			seen[d.(map[string]any)["id"].(string)] = true
+		}
+	}
+	if len(seen) != 1003 {
+		t.Errorf("two pages name %d devices, want all 1003", len(seen))
 	}
 }

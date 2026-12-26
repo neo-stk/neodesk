@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -81,6 +82,18 @@ func CheckNote(note string) (string, error) {
 // ValidRule reports a rule a member may have.
 func ValidRule(rule int) bool {
 	return rule == RuleRead || rule == RuleReadWrite || rule == RuleFullControl
+}
+
+var personalLocks sync.Map // username -> *sync.Mutex
+
+// LockPersonal holds an account's own book until unlock: it is stored whole
+// and has no revision, so a change locks it from its read to its write. The
+// server's API and the console's client port share these locks.
+func LockPersonal(username string) (unlock func()) {
+	m, _ := personalLocks.LoadOrStore(username, &sync.Mutex{})
+	lock := m.(*sync.Mutex)
+	lock.Lock()
+	return lock.Unlock
 }
 
 // PersonalGUID is the GUID the apps get for an account's own book. It is
