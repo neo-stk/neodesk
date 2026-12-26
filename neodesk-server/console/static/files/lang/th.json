@@ -8378,7 +8378,8 @@
     "virtual_display": "จอแสดงผลเสมือน",
     "virtual_displays": "จอแสดงผลเสมือน",
     "windows_sessions": "เซสชัน Windows",
-    "zip_too_large": "โฟลเดอร์ใหญ่เกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {size})"
+    "zip_too_large": "โฟลเดอร์ใหญ่เกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {size})",
+    "zip_too_many": "โฟลเดอร์มีไฟล์มากเกินกว่าจะรวมเป็นไฟล์ ZIP เดียว (สูงสุด {count} ไฟล์)"
   },
   "remote_dashboard": {
     "all_devices": "อุปกรณ์ทั้งหมด",

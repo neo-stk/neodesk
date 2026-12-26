@@ -8372,7 +8372,8 @@
     "virtual_display": "仮想ディスプレイ",
     "virtual_displays": "仮想ディスプレイ",
     "windows_sessions": "Windows セッション",
-    "zip_too_large": "フォルダーが大きすぎて 1 つの ZIP アーカイブにまとめられません (最大 {size})。"
+    "zip_too_large": "フォルダーが大きすぎて 1 つの ZIP アーカイブにまとめられません (最大 {size})。",
+    "zip_too_many": "フォルダーのファイルが多すぎて 1 つの ZIP アーカイブにまとめられません (最大 {count} 個)。"
   },
   "remote_dashboard": {
     "all_devices": "すべてのデバイス",

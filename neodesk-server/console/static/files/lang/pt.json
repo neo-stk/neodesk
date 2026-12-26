@@ -8372,7 +8372,8 @@
     "virtual_display": "Tela virtual",
     "virtual_displays": "Telas virtuais",
     "windows_sessions": "Sessoes Windows",
-    "zip_too_large": "A pasta é demasiado grande para um arquivo ZIP (no máximo {size})."
+    "zip_too_large": "A pasta é demasiado grande para um arquivo ZIP (no máximo {size}).",
+    "zip_too_many": "A pasta tem arquivos demais para um arquivo ZIP (no máximo {count})."
   },
   "remote_dashboard": {
     "all_devices": "Todos os dispositivos",

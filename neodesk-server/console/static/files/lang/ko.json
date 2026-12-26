@@ -8372,7 +8372,8 @@
     "virtual_display": "가상 디스플레이",
     "virtual_displays": "가상 디스플레이",
     "windows_sessions": "Windows 세션",
-    "zip_too_large": "폴더가 너무 커서 ZIP 압축 파일 하나에 담을 수 없습니다(최대 {size})."
+    "zip_too_large": "폴더가 너무 커서 ZIP 압축 파일 하나에 담을 수 없습니다(최대 {size}).",
+    "zip_too_many": "폴더에 파일이 너무 많아서 ZIP 압축 파일 하나에 담을 수 없습니다(최대 {count}개)."
   },
   "remote_dashboard": {
     "all_devices": "모든 장치",

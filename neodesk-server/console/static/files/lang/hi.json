@@ -8378,7 +8378,8 @@
     "virtual_display": "वर्चुअल डिस्प्ले",
     "virtual_displays": "वर्चुअल डिस्प्ले",
     "windows_sessions": "Windows सत्र",
-    "zip_too_large": "फ़ोल्डर एक ZIP संग्रह के लिए बहुत बड़ा है (अधिकतम {size})।"
+    "zip_too_large": "फ़ोल्डर एक ZIP संग्रह के लिए बहुत बड़ा है (अधिकतम {size})।",
+    "zip_too_many": "फ़ोल्डर में एक ZIP संग्रह के लिए बहुत अधिक फ़ाइलें हैं (अधिकतम {count})।"
   },
   "remote_dashboard": {
     "all_devices": "सभी डिवाइस",
