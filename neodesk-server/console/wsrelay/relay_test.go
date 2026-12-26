@@ -150,6 +150,15 @@ type harness struct {
 
 func newHarness(t *testing.T, opts Options) *harness {
 	t.Helper()
+	// The console session of an upgrade is the header the test sets
+	return newHarnessWith(t, opts, ws.Options{Session: wstest.OracleSession, Permission: oraclePermission,
+		SessionID: func(r *http.Request) string { return r.Header.Get("X-Test-Session-Id") },
+		// An upgrade came over HTTPS when the test says so
+		Secure: func(r *http.Request) bool { return r.Header.Get("X-Test-HTTPS") == "1" }})
+}
+
+func newHarnessWith(t *testing.T, opts Options, wsOpts ws.Options) *harness {
+	t.Helper()
 	h := &harness{t: t, sig: newSink(t), api: &guestAPI{}}
 	opts.SignalHost, opts.SignalPort = "127.0.0.1", h.sig.port()
 	if opts.RelayHost == "" {
@@ -160,11 +169,7 @@ func newHarness(t *testing.T, opts Options) *harness {
 		opts.GoAPI = goapi.New(h.api)
 	}
 	h.svc = New(opts)
-	// The console session of an upgrade is the header the test sets
-	h.reg = ws.New(ws.Options{Session: wstest.OracleSession, Permission: oraclePermission,
-		SessionID: func(r *http.Request) string { return r.Header.Get("X-Test-Session-Id") },
-		// An upgrade came over HTTPS when the test says so
-		Secure: func(r *http.Request) bool { return r.Header.Get("X-Test-HTTPS") == "1" }})
+	h.reg = ws.New(wsOpts)
 	h.svc.Register(h.reg)
 	h.srv = httptest.NewServer(h.reg)
 	h.addr = strings.TrimPrefix(h.srv.URL, "http://")
@@ -204,15 +209,6 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-func framed(t *testing.T, payload []byte) []byte {
-	t.Helper()
-	b, err := EncodeRelayFrame(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
-}
-
 // rendezvousBytes encodes punch_hole_request{id} (field 8) or
 // request_relay{id} (field 18) by hand.
 func rendezvousBytes(field byte, id string) []byte {
@@ -236,8 +232,8 @@ func TestGuestFramesKeepTheirOrder(t *testing.T) {
 	h.api.hold = hold
 	h.api.mu.Unlock()
 	c := h.dial("/ws/rendezvous?guest=tok&peer_id=TARGET01&guest_session=s1", nil)
-	punch := framed(t, rendezvousBytes(8, "TARGET01"))
-	other := framed(t, []byte{0xd2, 0x01, 0x00}) // hc{}
+	punch := framedBytes(rendezvousBytes(8, "TARGET01"))
+	other := framedBytes([]byte{0xd2, 0x01, 0x00}) // hc{}
 	_ = c.Binary(punch)
 	_ = c.Binary(other)
 	time.Sleep(200 * time.Millisecond)
@@ -437,7 +433,7 @@ func TestOneofOrderDoesNotLetAGuestThrough(t *testing.T) {
 			defer h.close()
 			c := h.dial("/ws/rendezvous?guest=tok&peer_id=TARGET01&guest_session=s1", nil)
 			waitFor(t, "the signal server's connection", func() bool { h.sig.mu.Lock(); defer h.sig.mu.Unlock(); return len(h.sig.conns) == 1 })
-			_ = c.Binary(framed(t, payload))
+			_ = c.Binary(framedBytes(payload))
 			if !c.Wait(5*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
 				t.Fatal("the guest's bridge stays open")
 			}

@@ -112,14 +112,10 @@ func TestViewerEndsWithItsSession(t *testing.T) {
 				if _, code, reason := viewer.Closed(); code != 1008 || reason != "Session ended" {
 					t.Errorf("closed with %d %q, want 1008 \"Session ended\"", code, reason)
 				}
-				deadline := time.Now().Add(2 * time.Second)
-				for state := svc.SessionState("dev1"); state != nil && state.ViewerCount != 0; state = svc.SessionState("dev1") {
-					if time.Now().After(deadline) {
-						t.Errorf("the session still counts the viewer: %+v", state)
-						break
-					}
-					time.Sleep(10 * time.Millisecond)
-				}
+				waitUntil(t, "the session without the viewer", func() bool {
+					state := svc.SessionState("dev1")
+					return state == nil || state.ViewerCount == 0
+				})
 			} else {
 				viewer.Close(1000)
 			}

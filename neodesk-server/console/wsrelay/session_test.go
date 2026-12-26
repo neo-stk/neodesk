@@ -3,13 +3,10 @@ package wsrelay
 import (
 	"context"
 	"net/http"
-	"net/http/httptest"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ws/wstest"
 )
@@ -59,23 +56,11 @@ func TestSignedInBridgeEndsWithItsSession(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			check := wstest.Goroutines(t)
 			defer check()
-			sig := newSink(t)
-			defer sig.close()
 			sessions := &changingSessions{sessions: map[string]string{"s1": olga}}
-			svc := New(Options{
-				SignalHost: "127.0.0.1", SignalPort: sig.port(), RelayHost: "127.0.0.1", RelayPort: sig.port(),
-				Interfaces:   func() []InterfaceAddr { return nil },
-				GoAPI:        goapi.New(&guestAPI{}),
-				SessionCheck: 30 * time.Millisecond,
-			})
-			reg := ws.New(ws.Options{Session: sessions.session, Permission: sessions.permission})
-			svc.Register(reg)
-			srv := httptest.NewServer(reg)
-			defer func() { reg.Close(); srv.Close() }()
-			client, res, err := wstest.Dial(strings.TrimPrefix(srv.URL, "http://"), "/ws/rendezvous", http.Header{"X-Test-Session": {"s1"}})
-			if err != nil || client == nil {
-				t.Fatalf("refused: %v %v", res, err)
-			}
+			h := newHarnessWith(t, Options{SessionCheck: 30 * time.Millisecond}, ws.Options{Session: sessions.session, Permission: sessions.permission})
+			defer h.close()
+			sig, svc := h.sig, h.svc
+			client := h.dial("/ws/rendezvous", http.Header{"X-Test-Session": {"s1"}})
 			waitFor(t, "the server's connection", func() bool { sig.mu.Lock(); defer sig.mu.Unlock(); return len(sig.conns) == 1 })
 			time.Sleep(150 * time.Millisecond)
 			if closed, code, _ := client.Closed(); closed {

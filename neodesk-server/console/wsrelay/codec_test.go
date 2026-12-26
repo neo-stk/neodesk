@@ -233,14 +233,6 @@ func TestNodeRendezvousDecoding(t *testing.T) {
 // on as they are and decodes only what the browser sends.
 func TestSchemaIsNodes(t *testing.T) {
 	rec := loadCodec(t)
-	kinds := map[protoreflect.Kind]string{
-		protoreflect.BoolKind: "bool", protoreflect.Int32Kind: "int32", protoreflect.Uint32Kind: "uint32",
-		protoreflect.Int64Kind: "int64", protoreflect.Uint64Kind: "uint64", protoreflect.Sint32Kind: "sint32",
-		protoreflect.Sint64Kind: "sint64", protoreflect.Fixed32Kind: "fixed32", protoreflect.Fixed64Kind: "fixed64",
-		protoreflect.Sfixed32Kind: "sfixed32", protoreflect.Sfixed64Kind: "sfixed64", protoreflect.FloatKind: "float",
-		protoreflect.DoubleKind: "double", protoreflect.StringKind: "string", protoreflect.BytesKind: "bytes",
-		protoreflect.EnumKind: "enum",
-	}
 	got := map[string][]string{}
 	var walk func(md protoreflect.MessageDescriptor)
 	walk = func(md protoreflect.MessageDescriptor) {
@@ -256,7 +248,7 @@ func TestSchemaIsNodes(t *testing.T) {
 			if fd.Number() >= 1000 {
 				continue
 			}
-			typ := kinds[fd.Kind()]
+			typ := fd.Kind().String()
 			if fd.Kind() == protoreflect.MessageKind {
 				typ = "." + string(fd.Message().FullName())
 				walk(fd.Message())
