@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -379,6 +380,11 @@ func (r SyncResult) Object() *goapi.Object {
 func (s *Service) runCommand(ctx context.Context, name string, args []string, dir string, env []string) (Result, error) {
 	if env == nil {
 		env = s.childEnv(nil)
+	}
+	if s.opts.GOOS == "windows" {
+		if found, err := exec.LookPath(name); err == nil {
+			warn(found, "PATH")
+		}
 	}
 	res, err := s.opts.Run.Run(ctx, Command{Name: name, Args: args, Dir: dir, Env: env})
 	if err != nil {

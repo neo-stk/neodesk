@@ -193,13 +193,17 @@ func (s *Service) environ() map[string]string {
 
 var buildEnvLine = regexp.MustCompile(`^[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*([A-Z_][A-Z0-9_]*)[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*=[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*(.*?)[\t\n\v\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*$`)
 
-// loadBuildEnvironment reads the installer's build environment file:
+// loadBuildEnvironment reads the installer's build environment file
+// (NEODESK_BUILD_ENV_FILE, else /etc/neodesk/build.env, on Windows none):
 // NAME=value lines, of which only names the process environment lacks
 // are taken.
 func (s *Service) loadBuildEnvironment() map[string]string {
 	process := s.environ()
 	file, set := process["NEODESK_BUILD_ENV_FILE"]
 	if !set || file == "" {
+		if s.opts.GOOS == "windows" {
+			return map[string]string{}
+		}
 		file = "/etc/neodesk/build.env"
 	}
 	raw, err := os.ReadFile(file)
