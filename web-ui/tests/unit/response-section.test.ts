@@ -20,7 +20,7 @@ const api = vi.hoisted(() => ({
 	take: vi.fn(),
 	cancel: vi.fn(),
 	gets: 0,
-	fail: false
+	fail: null as Error | null
 }));
 const dialogs = vi.hoisted(() => ({
 	confirm: vi.fn(async (_o: unknown) => true),
@@ -31,7 +31,7 @@ vi.mock('../../src/lib/api/response.ts', async (orig) => ({
 	...(await orig<typeof import('../../src/lib/api/response.ts')>()),
 	getResponse: async () => {
 		api.gets++;
-		if (api.fail) throw new Error('no answer');
+		if (api.fail) throw api.fail;
 		return structuredClone(api.view);
 	},
 	takeResponse: api.take,
@@ -53,7 +53,7 @@ beforeEach(() => {
 	api.take.mockResolvedValue({ action: {} });
 	api.cancel.mockReset();
 	api.gets = 0;
-	api.fail = false;
+	api.fail = null;
 	dialogs.confirm.mockClear();
 	dialogs.confirmChecked.mockClear();
 });
@@ -179,7 +179,7 @@ describe('the Response section', () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		open(RESPONSE_VIEWS.pending);
 		expect(await screen.findByText('device_response.isolation_pending')).toBeTruthy();
-		api.fail = true;
+		api.fail = new Error('no answer');
 		await vi.advanceTimersByTimeAsync(15_000);
 		expect(api.gets).toBe(2);
 		expect(screen.getByText('device_response.isolation_pending')).toBeTruthy();
@@ -188,12 +188,22 @@ describe('the Response section', () => {
 	});
 
 	test('a failed first read says so and can be tried again', async () => {
-		api.fail = true;
+		api.fail = new Error('no answer');
 		open(RESPONSE_VIEWS.pending);
 		expect(await screen.findByText('no answer')).toBeTruthy();
-		api.fail = false;
+		api.fail = null;
 		await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 		expect(await screen.findByText('device_response.isolation_pending')).toBeTruthy();
+	});
+
+	test.each([
+		['device_not_found', enStrings.device_response.code_device_not_found],
+		['bad_answer', enStrings.errors.server_error]
+	])('a first read refused with %s says it in a sentence', async (code, sentence) => {
+		i18n.strings = enStrings;
+		api.fail = new ApiError(code, 502, { data: { error: code } });
+		open(RESPONSE_VIEWS.pending);
+		expect(await screen.findByText(sentence)).toBeTruthy();
 	});
 
 	test('reads the view again only while the device still has to answer', () => {

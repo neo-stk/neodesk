@@ -47,13 +47,21 @@
 	const mayIsolate = $derived(can('device.isolate'));
 	const label = $derived(deviceLabel(device));
 
+	/** The server answers a refused read with a code; one without a sentence is not shown */
+	function loadFailure(err: unknown): string {
+		const key = codeKey(responseApi.refusalOf(err).code);
+		if (has(key)) return t(key);
+		const message = err instanceof Error ? err.message : '';
+		return !message || /^[a-z0-9_]+$/.test(message) ? t('errors.server_error') : message;
+	}
+
 	async function load() {
 		try {
 			view = await responseApi.getResponse(device.id);
 			loadError = '';
 		} catch (err) {
 			// A state read before stays, and the regular requests go on
-			loadError = err instanceof Error && err.message ? err.message : t('errors.server_error');
+			loadError = loadFailure(err);
 		}
 	}
 
