@@ -29,10 +29,11 @@ unit_state() {
 # its standard output and answers on standard error, which is the journal here
 exec 4>&1
 
+# box KIND TITLE TEXT HEIGHT WIDTH...
 box() {
-	local kind=$1
-	shift
-	whiptail --ok-button "$(t button_ok "OK")" --cancel-button "$(t button_cancel "Cancel")" \
+	local kind=$1 title=$2
+	shift 2
+	whiptail --title "$title" --ok-button "$(t button_ok "OK")" --cancel-button "$(t button_cancel "Cancel")" \
 		--yes-button "$(t button_yes "Yes")" --no-button "$(t button_no "No")" "--$kind" "$@"
 }
 

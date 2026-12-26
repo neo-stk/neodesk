@@ -142,6 +142,22 @@ else
 	fail "the screen's menu: $(menu_entries)"
 fi
 
+# whiptail gets the title by its option, then the text and the size
+# shellcheck disable=SC2329 # the sourced function calls the stubs
+box_arguments() {
+	(
+		# shellcheck disable=SC1090 # the function alone
+		. <(sed -n '/^box() {/,/^}/p' "$here/../rootfs/usr/lib/neodesk-appliance/neodesk-console")
+		t() { printf '%s' "$2"; }
+		whiptail() { printf '[%s]' "$@"; }
+		box msgbox "The title" "The text" 12 70
+	)
+}
+case $(box_arguments) in
+'[--title][The title]'*'[--msgbox][The text][12][70]') pass "the screen's dialogs have their title, text and size" ;;
+*) fail "the screen's dialogs: $(box_arguments)" ;;
+esac
+
 # Verify release-dist.sh and release-check.sh with a fake binary matching VERSION
 ver=$(tr -d '[:space:]' <"$repo/VERSION")
 fake_bin="$work/neodesk-server-linux-amd64"
