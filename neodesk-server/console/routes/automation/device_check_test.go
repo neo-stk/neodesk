@@ -3,8 +3,8 @@ package automation_test
 import (
 	"net/http"
 	"strconv"
-	"sync/atomic"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/replay"
@@ -76,4 +76,17 @@ func TestACommandNeedsAKnownDevice(t *testing.T) {
 			t.Errorf("after the command for D1: %s", got)
 		}
 	})
+}
+
+// When the API server fails, a command says so instead of "Unknown device"
+// (400), which is only for a device it doesn't know.
+func TestAFailingAPIServerIsNoUnknownDevice(t *testing.T) {
+	db := storetest.Migrated(t)
+	w := replay.NewWorldWithAPI(t, db, nil, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	got := w.Do(replay.Request{Role: "admin", Method: "POST", Path: "/api/automation/commands", Body: replay.Text(`{"device_id":"D1","payload":"whoami"}`)})
+	if got.Status != http.StatusServiceUnavailable || got.Body != `{"error":"Go server unreachable"}` {
+		t.Errorf("%d %s, want 503", got.Status, got.Body)
+	}
 }
