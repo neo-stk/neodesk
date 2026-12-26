@@ -1591,6 +1591,12 @@ func TestTheSnapshotGoesOnlyAfterAValidation(t *testing.T) {
 	if run := record(t, s, c.ID); !run.Restored || connOf(t, s, c.ID).PackSnapshot != "" {
 		t.Fatalf("after the manager answered:%s", dump(run))
 	}
+	// However often the job tried, it was one run
+	for name, n := range gather(t, s.Collector()) {
+		if strings.HasPrefix(name, "neodesk_wazuh_pack_runs_total") && (n != 1 || !strings.Contains(name, `result="restored"`)) {
+			t.Errorf("%s = %v", name, n)
+		}
+	}
 }
 
 // While a failed terminal write is followed by putting files back, no
