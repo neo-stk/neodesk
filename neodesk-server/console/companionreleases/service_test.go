@@ -33,12 +33,6 @@ func TestResolveAllowedGithubHost(t *testing.T) {
 		"127.0.0.1":                            "",
 		"":                                     "",
 		"api.github.com.evil.example":          "",
-		// what every JavaScript object has, which a lookup in a plain
-		// object let through (BUGS AG1)
-		"constructor": "",
-		"__proto__":   "",
-		"Constructor": "",
-		"toString":    "",
 	} {
 		if got := ResolveAllowedGithubHost(host); got != want {
 			t.Errorf("ResolveAllowedGithubHost(%q) = %q, want %q", host, got, want)

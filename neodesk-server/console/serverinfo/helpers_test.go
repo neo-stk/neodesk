@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -80,20 +79,6 @@ func jsonText(t testing.TB, v any) string {
 		t.Fatal(err)
 	}
 	return strings.TrimSuffix(b.String(), "\n")
-}
-
-// sameJSON reports whether got encodes to the JSON value want holds,
-// whatever the order of object keys.
-func sameJSON(t testing.TB, got any, want json.RawMessage) bool {
-	t.Helper()
-	var a, b any
-	if err := json.Unmarshal([]byte(jsonText(t, got)), &a); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(want, &b); err != nil {
-		t.Fatal(err)
-	}
-	return reflect.DeepEqual(a, b)
 }
 
 // fileState is a file of a recorded case: nil for a missing one, a

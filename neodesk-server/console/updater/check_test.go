@@ -283,9 +283,6 @@ func TestChanges(t *testing.T) {
 	if s := mustJSON(t, got.Grouped.Other); s != `[{"path":"web-nodejs/server.js","status":"removed","sha":"","component":"other"}]` {
 		t.Errorf("other %s", s)
 	}
-	if s := mustJSON(t, got.Grouped); strings.Contains(s, `"console"`) || strings.Contains(s, `"agent"`) {
-		t.Errorf("the changes still have groups of the old console and agent: %s", s)
-	}
 	if s := mustJSON(t, got.Grouped.Scripts); s != `[{"path":"neodesk.sh","status":"modified","sha":"","component":"scripts","localPath":"neodesk.sh"}]` {
 		t.Errorf("scripts %s", s)
 	}

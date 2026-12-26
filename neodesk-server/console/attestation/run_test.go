@@ -588,13 +588,10 @@ type fixedRun struct {
 const fixedRunsFile = "runs_fixed.json"
 
 // loadFixedRuns reads testdata/runs_fixed.json: per database, per
-// scenario, the differences. No file means none.
+// scenario, the differences.
 func loadFixedRuns(t *testing.T) map[string]map[string]fixedRun {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", fixedRunsFile))
-	if os.IsNotExist(err) && len(runFixes) == 0 {
-		return map[string]map[string]fixedRun{}
-	}
 	if err != nil {
 		t.Fatalf("read %s: %v", fixedRunsFile, err)
 	}
@@ -605,17 +602,10 @@ func loadFixedRuns(t *testing.T) map[string]map[string]fixedRun {
 	return fixed
 }
 
-// writeFixedRuns writes testdata/runs_fixed.json, or removes it when no
-// scenario is listed.
+// writeFixedRuns writes testdata/runs_fixed.json.
 func writeFixedRuns(t *testing.T, fixed map[string]map[string]fixedRun) {
 	t.Helper()
 	path := filepath.Join("testdata", fixedRunsFile)
-	if len(runFixes) == 0 {
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
-		return
-	}
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)

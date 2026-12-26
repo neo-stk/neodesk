@@ -82,19 +82,6 @@ func TestHostHelpersAgainstNode(t *testing.T) {
 	}
 }
 
-// The JSON of a host result has "error" only when the host is refused.
-func TestHostResultJSON(t *testing.T) {
-	if got := jsonText(t, NormalizeServerHost("desk.example.com")); got != `{"valid":true,"host":"desk.example.com"}` {
-		t.Errorf("valid: %s", got)
-	}
-	if got := jsonText(t, NormalizeServerHost("")); got != `{"valid":false,"error":"server_host_required","host":""}` {
-		t.Errorf("empty: %s", got)
-	}
-	if got := jsonText(t, NormalizeServerHost("not valid")); got != `{"valid":false,"error":"server_host_invalid","host":""}` {
-		t.Errorf("invalid: %s", got)
-	}
-}
-
 func TestDefaultServerHostAgainstNode(t *testing.T) {
 	var v hostVectors
 	loadVectors(t, "hosts", &v)

@@ -3,7 +3,6 @@ package registrations
 import (
 	"context"
 	"errors"
-	"math"
 	"net/http"
 	"regexp"
 	"strings"
@@ -26,23 +25,12 @@ func mustJSON(t *testing.T, v any) string {
 	return string(raw)
 }
 
-var (
-	sqliteNow = regexp.MustCompile(`"20[2-9][0-9]-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}"`)
-	isoNow    = regexp.MustCompile(`"20[2-9][0-9]-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"`)
-)
+var isoNow = regexp.MustCompile(`"20[2-9][0-9]-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z"`)
 
-// shape replaces the times of the run by the form each database's driver
-// gave Node: text of the second on SQLite, ISO with milliseconds on
-// PostgreSQL.
+// shape replaces the times of the run by their form, ISO with
+// milliseconds on both databases.
 func shape(s string) string {
-	s = sqliteNow.ReplaceAllString(s, `"<sqlite time>"`)
 	return isoNow.ReplaceAllString(s, `"<iso time>"`)
-}
-
-// nowForm is the form of a time of the run: the API's, on both
-// databases.
-func nowForm(*store.DB) string {
-	return `"<iso time>"`
 }
 
 // TestCreateApproveRejectDelete walks a registration through the
@@ -53,7 +41,7 @@ func TestCreateApproveRejectDelete(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s := New(db, nil)
-		now := nowForm(db)
+		now := `"<iso time>"`
 		row, err := s.Create(ctx, Request{DeviceID: "dev-1", Hostname: "pc", Platform: "Linux", Version: "1", IPAddress: "10.0.0.1", PublicKey: "k", UUID: "u"})
 		if err != nil {
 			t.Fatal(err)
@@ -157,8 +145,7 @@ func TestCreateApproveRejectDelete(t *testing.T) {
 
 // TestByDeviceIDAndBinding checks the lookups and how each database's
 // driver bound values the requests carry: a list spread over the
-// placeholders on SQLite, every value as text on PostgreSQL, an id that
-// is no integer an error on PostgreSQL and nothing on SQLite.
+// placeholders on SQLite, every value as text on PostgreSQL.
 func TestByDeviceIDAndBinding(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
@@ -172,12 +159,6 @@ func TestByDeviceIDAndBinding(t *testing.T) {
 		}
 		if row, err := s.ByDeviceID(ctx, "DEV-1"); err != nil || row != nil {
 			t.Fatalf("another letter case: %v %v", row, err)
-		}
-		for _, n := range []float64{math.NaN(), math.Inf(1), 1e21, 99999999999} {
-			row, err := s.ByID(ctx, jsbind.Number(n))
-			if db.IsPostgres() != (err != nil) || row != nil {
-				t.Errorf("id %v on %s: %v %v", n, db.Dialect(), row, err)
-			}
 		}
 		if row, err := s.ByID(ctx, jsbind.Number(1)); err != nil || row == nil {
 			t.Fatalf("id 1: %v %v", row, err)

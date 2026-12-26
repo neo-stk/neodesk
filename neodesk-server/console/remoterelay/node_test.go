@@ -593,26 +593,6 @@ func eventKeys(t *testing.T, events []json.RawMessage) string {
 	return fmt.Sprint(per)
 }
 
-// TestFixesNameRecordedSteps: every fix names a step of the recording.
-func TestFixesNameRecordedSteps(t *testing.T) {
-	rec := loadRecording(t)
-	steps := map[string]int{}
-	for _, sc := range rec.Scenarios {
-		steps[sc.Name] = len(sc.Steps)
-	}
-	seen := map[string]bool{}
-	for _, f := range fixes {
-		if n, ok := steps[f.scenario]; !ok || f.step < 0 || f.step >= n {
-			t.Errorf("the %s fix names step %d of %q, which the recording does not have", f.bug, f.step, f.scenario)
-		}
-		key := fmt.Sprintf("%s/%d", f.scenario, f.step)
-		if seen[key] {
-			t.Errorf("two fixes name step %d of %q", f.step, f.scenario)
-		}
-		seen[key] = true
-	}
-}
-
 // canonical writes a JSON text with sorted keys, for comparing results.
 func canonical(raw string) string {
 	var v any

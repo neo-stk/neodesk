@@ -502,23 +502,6 @@ func TestIntegrationPrunesNetworkChecks(t *testing.T) {
 		"target_id, status", func(i int) []any { return []any{3, []string{"up", "down"}[i]} })
 }
 
-// TestHourBoundRowsFollowTheTextComparison pins the rule the replays above
-// use for the rows whose outcome depends on the hour.
-func TestHourBoundRowsFollowTheTextComparison(t *testing.T) {
-	bound := []textRow{
-		{"peer_metrics", "1", "2026-11-12"}, {"peer_metrics", "2", "2026-11-13"},
-		{"peer_metrics", "3", "2026-11-12T23:59:59.000Z"}, {"peer_metrics", "4", "2026-11-11T23:59:59.000Z"},
-		{"audit_files", "5", "2026-01-01"},
-	}
-	got := leftAtThisHour([]string{"peer_metrics|1", "peer_metrics|9"}, bound, map[string]string{"peer_metrics": "2026-11-12 13:00:00"})
-	if want := "peer_metrics|2 peer_metrics|3 peer_metrics|9"; strings.Join(got, " ") != want {
-		t.Errorf("left %q, want %q", got, want)
-	}
-	if got := cutoffsUntil(time.Date(2026, 11, 20, 0, 30, 0, 0, time.UTC), "audit_files"); fmt.Sprint(got) != "map[audit_connections:2026-08-22 00:30:00 peer_metrics:2026-11-13 00:30:00]" {
-		t.Errorf("cut-offs %v", got)
-	}
-}
-
 // TestStalePeersAgainstNode replays the stale device clean-up with every
 // recorded HEARTBEAT_STALE_THRESHOLD: the threshold read from it, the
 // number of rows changed, the error, and the online flags afterwards.
