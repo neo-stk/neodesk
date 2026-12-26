@@ -500,6 +500,7 @@ test_old_backup_restores() (
     grep -q '^run .*-v neodesk-data:/backup/neodesk:ro .*czf /out/neodesk-[0-9-]*\.tar\.gz -C /backup neodesk console' "$CALLS" \
         || fail "a backup does not hold the folders neodesk and console: $(grep '^run' "$CALLS")"
     : > "$CALLS"
+    tar czf "$NEODESK_DIR/backups/neodesk-20260101-000000.tar.gz" -C "$NEODESK_DIR" .env
     mgr "restore_volumes '$NEODESK_DIR/backups/neodesk-20260101-000000.tar.gz'" > /dev/null 2>&1 || fail "the restore failed"
     grep -q '^run .*-v neodesk-data:/backup/neodesk .*-v neodesk-console-data:/backup/console .*tar xzf' "$CALLS" \
         || fail "the restore does not put a backup's folder neodesk into the data volume: $(cat "$CALLS")"

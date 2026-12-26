@@ -528,6 +528,12 @@ env_get() {
     grep -E "^${1}=" "$file" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' || true
 }
 
+# env_not_written TMP: the new .env did not fit on the disk; the one there stays
+env_not_written() {
+    rm -f "$1"
+    die "$(env_file) could not be written; it stays as it is." "Is there free disk space? df -h $NEODESK_DIR"
+}
+
 # env_set KEY VALUE: one line KEY=VALUE in .env, other lines as they are
 env_set() {
     local file tmp
@@ -536,12 +542,11 @@ env_set() {
     (
         umask 077
         if [ -f "$file" ]; then
-            grep -vE "^${1}=" "$file" > "$tmp" || true
+            grep -vE "^${1}=" "$file" > "$tmp" || [ $? -eq 1 ]
         else
             printf '# NeoDesk settings: one KEY=value per line; every key reaches the server.\n' > "$tmp"
-        fi
-        printf '%s=%s\n' "$1" "$2" >> "$tmp"
-    )
+        fi && printf '%s=%s\n' "$1" "$2" >> "$tmp"
+    ) || env_not_written "$tmp"
     chmod 600 "$tmp"
     mv "$tmp" "$file"
 }
@@ -551,7 +556,7 @@ env_unset() {
     file=$(env_file)
     [ -f "$file" ] || return 0
     tmp="${file}.tmp.$$"
-    (umask 077; grep -vE "^${1}=" "$file" > "$tmp" || true)
+    (umask 077; grep -vE "^${1}=" "$file" > "$tmp" || [ $? -eq 1 ]) || env_not_written "$tmp"
     chmod 600 "$tmp"
     mv "$tmp" "$file"
 }
@@ -601,6 +606,9 @@ on_postgres() {
     esac
     return 1
 }
+
+# bundled_postgres: the database is the compose file's postgres service
+bundled_postgres() { [[ "$(env_get DATABASE_URL)" =~ @(neodesk-)?postgres[:/] ]]; }
 
 # traefik_on: the install runs Traefik in front of the console: it is
 # being turned on now, or .env has the profile and it is not being turned off
@@ -1452,7 +1460,7 @@ backup_dir() { printf '%s\n' "$NEODESK_DIR/backups"; }
 # it) or the install folder. Prints the file. The command line's sign-in
 # ($CLI_VOLUME) stays out: its token is no data to restore.
 backup_volumes() {
-    local dir name image old from="${1:-$NEODESK_DIR}"
+    local dir name image old from="${1:-$NEODESK_DIR}" pg_started=false dumped=true
     dir=$(backup_dir)
     mkdir -p "$dir"
     chmod 700 "$dir"
@@ -1462,13 +1470,29 @@ backup_volumes() {
     docker run --rm --entrypoint tar --user 0 \
         -v "$DATA_VOLUME:/backup/neodesk:ro" -v "$CONSOLE_VOLUME:/backup/console:ro" -v "$dir:/out" \
         "$image" czf "/out/$name.tar.gz" -C /backup neodesk console >/dev/null \
-        || die "The backup of the volumes failed; nothing was changed." "Is there free disk space? df -h $dir"
+        || { rm -f "$dir/$name.tar.gz"; die "The backup of the volumes failed; nothing was changed." "Is there free disk space? df -h $dir"; }
     cp -p "$from/docker-compose.yml" "$dir/$name.docker-compose.yml" 2>/dev/null || true
     cp -p "$from/docker-compose.override.yml" "$dir/$name.docker-compose.override.yml" 2>/dev/null || true
     cp -p "$from/.env" "$dir/$name.env" 2>/dev/null || true
-    if on_postgres && container_exists "$PG_CONTAINER"; then
+    if bundled_postgres && ! container_exists "$PG_CONTAINER" && docker volume inspect "$PG_VOLUME" >/dev/null 2>&1; then
+        # An uninstall took the container and left the database in its volume
+        pg_started=true
+        compose_quiet --profile postgres up -d postgres && wait_postgres || true
+    fi
+    if on_postgres && { [ "$pg_started" = true ] || container_exists "$PG_CONTAINER"; }; then
         compose exec -T postgres pg_dump --exclude-table-data '*.server_private' -U neodesk neodesk 2>/dev/null | gzip > "$dir/$name.postgres.sql.gz" \
-            || { rm -f "$dir/$name.postgres.sql.gz"; warn "The PostgreSQL dump failed; the volume backup is there."; }
+            || dumped=false
+        [ "$pg_started" = false ] || compose --profile postgres rm -sf postgres >/dev/null 2>&1 || true
+    fi
+    if [ "$dumped" = false ]; then
+        rm -f "$dir/$name.postgres.sql.gz"
+        # With a PostgreSQL server of your own this container is a leftover
+        if bundled_postgres; then
+            rm -f "$dir/$name".*
+            die "The backup of the PostgreSQL database failed; nothing was changed." \
+                "Does PostgreSQL run? cd $NEODESK_DIR && docker compose ps postgres" "Is there free disk space? df -h $dir"
+        fi
+        warn "The PostgreSQL dump failed; the volume backup is there."
     fi
     chmod 600 "$dir/$name".* 2>/dev/null || true
     # The last KEEP_BACKUPS stay
@@ -1485,31 +1509,67 @@ backup_volumes() {
 keep_settings() {
     local dir="$NEODESK_DIR/.before-update" f
     rm -rf "$dir"
-    (umask 077 && mkdir -p "$dir")
+    (umask 077 && mkdir -p "$dir") || die "$dir could not be made; nothing was changed."
     for f in "$(env_file)" "$(compose_file)" "$NEODESK_DIR/.compose.sha256" "$NEODESK_DIR/docker-compose.override.yml"; do
-        [ ! -f "$f" ] || cp -p "$f" "$dir/"
+        [ ! -f "$f" ] || cp -p "$f" "$dir/" \
+            || die "The settings could not be copied to $dir; nothing was changed." "Is there free disk space? df -h $NEODESK_DIR"
     done
     printf '%s\n' "$dir"
 }
 
 # put_settings_back FOLDER: .env, docker-compose.yml, its record and
 # docker-compose.override.yml as keep_settings kept them in FOLDER; one
-# that was not there goes
+# that was not there goes. When a copy fails, the kept ones move to a folder
+# that no later update clears.
 put_settings_back() {
-    local f
+    local f failed="" kept
     for f in .env docker-compose.yml .compose.sha256 docker-compose.override.yml; do
         if [ -f "$1/$f" ]; then
-            cp -p "$1/$f" "$NEODESK_DIR/$f"
+            cp -p "$1/$f" "$NEODESK_DIR/$f" || failed=1
         else
             rm -f "${NEODESK_DIR:?}/$f"
         fi
     done
+    [ -n "$failed" ] || return 0
+    kept="$1-$(date +%Y%m%d-%H%M%S)"
+    mv "$1" "$kept" || kept="$1"
+    die "The settings from before could not be put back. They are in $kept; copy them to $NEODESK_DIR." \
+        "Is there free disk space? df -h $NEODESK_DIR"
+}
+
+# restart_on_exit [FOLDER]: when the command ends before "trap - EXIT",
+# start_again runs. Called before NeoDesk stops for a backup.
+restart_on_exit() {
+    SETTINGS_BEFORE="${1:-}"
+    WAS_RUNNING=false
+    ! container_running || WAS_RUNNING=true
+    trap start_again EXIT
+}
+
+# start_again: the settings of restart_on_exit's FOLDER go back, and the
+# stopped container starts as it was (up could make it from a new image)
+start_again() {
+    trap - EXIT
+    if [ -n "$SETTINGS_BEFORE" ]; then
+        ( put_settings_back "$SETTINGS_BEFORE" && rm -rf "$SETTINGS_BEFORE" ) || true
+    fi
+    [ "$WAS_RUNNING" = true ] || return 0
+    step "Starting NeoDesk again as it was"
+    docker start "$CONTAINER" >/dev/null || warn "NeoDesk did not start. Start it: docker start $CONTAINER"
+}
+
+# whole_archive FILE: the backup is there and readable to its end
+whole_archive() {
+    [ -f "$1" ] && tar tzf "$1" >/dev/null 2>&1 && return 0
+    warn "The backup ${1:-of the volumes} is missing or damaged, so the data stays as it is now."
+    return 1
 }
 
 # restore_volumes FILE: the volumes as the backup has them. The data volume
 # is the archive's folder neodesk, or rustdesk in a backup of 3.6.0-rc.4 or
 # older: it is mounted under both names.
 restore_volumes() {
+    whole_archive "$1" || return 1
     docker run --rm --entrypoint sh --user 0 \
         -v "$DATA_VOLUME:/backup/neodesk" -v "$CONSOLE_VOLUME:/backup/console" \
         -v "$DATA_VOLUME:/backup/rustdesk" -v "$(dirname "$1"):/in:ro" \
@@ -1546,6 +1606,7 @@ restore_data() {
             warn "The backup has no dump of the PostgreSQL database, so the data stays as it is now."
             return 1
         fi
+        whole_archive "$1" || return 1
         if ! restore_postgres "$dump"; then
             warn "The PostgreSQL database could not be put back, so the data stays as it is now. Its dump: $dump"
             return 1
@@ -1966,7 +2027,7 @@ do_update() {
     local old_image old_ref new_image applied backup log before
     # The settings, the compose file and the image from before the update:
     # the backup takes these, and the way back puts them back
-    before=$(keep_settings)
+    before=$(keep_settings) || exit 1
     # An install on the old default port (its compose file published
     # 5000, its .env names no host port) moves to the new one
     local moved_port=false
@@ -2007,10 +2068,12 @@ do_update() {
     fi
 
     step "Stopping NeoDesk for the backup"
+    restart_on_exit "$before"
     compose stop -t 30 neodesk >/dev/null 2>&1 || true
-    backup=$(backup_volumes "$before")
+    backup=$(backup_volumes "$before") || exit 1
     ok "Backup: $backup"
     import_keys
+    trap - EXIT
     step "Starting $(image_ref)"
     compose_quiet up -d --remove-orphans || true
     if wait_healthy; then
@@ -2255,9 +2318,11 @@ do_backup() {
     container_running && was_running=true
     if [ "$was_running" = true ]; then
         step "Stopping NeoDesk for the backup"
+        restart_on_exit
         compose stop -t 30 neodesk >/dev/null
     fi
-    file=$(backup_volumes)
+    file=$(backup_volumes) || exit 1
+    trap - EXIT
     [ "$was_running" = false ] || compose start neodesk >/dev/null
     ok "Backup: $file"
 }
@@ -2294,7 +2359,6 @@ do_reset_password() {
 
 do_uninstall() {
     require_install
-    remove_host_updater
     local answer file
     if [ "$PURGE" = true ]; then
         if [ "$ASSUME_YES" != true ]; then
@@ -2304,14 +2368,18 @@ do_uninstall() {
         fi
         step "Backing up the data before it is deleted"
         # NeoDesk stops; the postgres service runs on for its dump
+        restart_on_exit
         compose stop -t 30 neodesk >/dev/null 2>&1 || true
-        file=$(backup_volumes)
+        file=$(backup_volumes) || exit 1
+        trap - EXIT
         ok "Backup: $file"
+        remove_host_updater
         compose_quiet --profile postgres --profile guacd --profile traefik down -v --remove-orphans
         docker volume rm "$DATA_VOLUME" "$CONSOLE_VOLUME" "$PG_VOLUME" "$TRAEFIK_VOLUME" "$CLI_VOLUME" >/dev/null 2>&1 || true
         ok "NeoDesk's containers and volumes are removed."
         sync_firewall none
     else
+        remove_host_updater
         compose_quiet --profile postgres --profile guacd --profile traefik down --remove-orphans
         ok "NeoDesk's containers are removed."
         sync_firewall none
@@ -2455,6 +2523,7 @@ back_to_sqlite() {
     env_unset DB_TYPE
     profile_off postgres
     compose --profile postgres stop -t 10 postgres >/dev/null 2>&1 || true
+    trap - EXIT
     compose_quiet up -d neodesk || true
     wait_healthy || warn "NeoDesk on SQLite did not answer either; its log: cd $NEODESK_DIR && docker compose logs neodesk"
     die "$@"
@@ -2497,9 +2566,10 @@ do_postgres() {
     env_set POSTGRES_PASSWORD "$pass"
 
     step "Stopping NeoDesk for the backup and the move"
+    restart_on_exit
     compose stop -t 30 neodesk >/dev/null 2>&1 || true
     local backup
-    backup=$(backup_volumes)
+    backup=$(backup_volumes) || exit 1
     ok "Backup: $backup"
 
     step "Starting PostgreSQL"
@@ -2524,6 +2594,7 @@ do_postgres() {
     step "Starting NeoDesk on PostgreSQL"
     profile_on postgres
     use_database "$(postgres_url "$pass")"
+    trap - EXIT
     compose_quiet up -d || true
     if ! wait_healthy; then
         local log
@@ -2784,6 +2855,9 @@ do_rollback() {
     fi
 
     step "Stopping NeoDesk for rollback"
+    local before
+    before=$(keep_settings) || exit 1
+    restart_on_exit "$before"
     compose stop -t 30 neodesk >/dev/null 2>&1 || true
 
     [ -f "$rdir/.env" ] && refuse_symlink "$rdir/.env" && cp -a "$rdir/.env" "$(env_file)"
@@ -2797,6 +2871,8 @@ do_rollback() {
         step "Putting the data back from $backup_file"
         restore_data "$backup_file" || true
     fi
+    trap - EXIT
+    rm -rf "$before"
 
     step "Starting previous NeoDesk image"
     compose_quiet up -d --force-recreate neodesk || die "docker compose up failed during rollback."
@@ -2851,7 +2927,11 @@ do_run_update_request() {
             NEODESK_IMAGE_TAG_SET="$ver"
             write_progress_json "install" "$ver" "download" "$started_at" || true
             local before old_image old_ref new_image backup
-            before=$(keep_settings)
+            before=$(keep_settings) || {
+                rm -f "$dir/progress.json"
+                write_result_json "$cur_v" "$ver" "failed" "Backup failed before update." || true
+                return 1
+            }
             old_image=$(container_image_id)
             old_ref=$(docker container inspect -f '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || true)
             if ! write_settings || ! write_compose_file || ! pull_image; then
@@ -2864,15 +2944,15 @@ do_run_update_request() {
             set_data_path
             new_image=$(image_id "$(image_ref)")
             write_progress_json "install" "$ver" "backup" "$started_at" || true
+            restart_on_exit "$before"
             compose stop -t 30 neodesk >/dev/null 2>&1 || true
             backup=$(backup_volumes "$before") || {
-                put_settings_back "$before"
-                rm -rf "$before"
-                compose_quiet up -d neodesk >/dev/null 2>&1 || true
+                start_again
                 rm -f "$dir/progress.json"
                 write_result_json "$cur_v" "$ver" "failed" "Backup failed before update." || true
                 return 1
             }
+            trap - EXIT
             write_progress_json "install" "$ver" "install" "$started_at" || true
             compose_quiet up -d --remove-orphans || true
             if wait_healthy; then
