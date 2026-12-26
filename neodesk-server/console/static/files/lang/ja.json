@@ -652,6 +652,7 @@
       "not_running": "停止中",
       "open": "ブラウザーで NeoDesk を開いてください:",
       "password_ask": "新しいパスワードを受け取るアカウントのユーザー名。そのセッションは終了します。",
+      "password_create_ask": "アカウント {user} はありません。この名前で新しい管理者を作成しますか?",
       "password_done": "{user} の新しいパスワード:\n\n    {password}\n\nこれでサインインし、すぐに変更してください。ここにだけ表示されます。",
       "password_title": "新しいパスワード",
       "press_enter": "Enter でメニューを開きます。",

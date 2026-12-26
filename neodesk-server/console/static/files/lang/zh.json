@@ -652,6 +652,7 @@
       "not_running": "未运行",
       "open": "在浏览器中打开 NeoDesk：",
       "password_ask": "获得新密码的账户的用户名。它的会话会结束。",
+      "password_create_ask": "没有账户 {user}。要用这个名称创建新的管理员吗？",
       "password_done": "{user} 的新密码：\n\n    {password}\n\n请用它登录并立即修改。它只在这里显示。",
       "password_title": "新密码",
       "press_enter": "按 Enter 打开菜单。",

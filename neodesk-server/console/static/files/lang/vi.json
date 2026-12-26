@@ -658,6 +658,7 @@
       "not_running": "không chạy",
       "open": "Mở NeoDesk trong trình duyệt:",
       "password_ask": "Tên người dùng của tài khoản nhận mật khẩu mới. Các phiên của tài khoản sẽ kết thúc.",
+      "password_create_ask": "Không có tài khoản {user}. Tạo quản trị viên mới với tên này?",
       "password_done": "Mật khẩu mới của {user}:\n\n    {password}\n\nĐăng nhập bằng mật khẩu này và đổi ngay. Mật khẩu chỉ hiện ở đây.",
       "password_title": "Mật khẩu mới",
       "press_enter": "Nhấn Enter để mở menu.",

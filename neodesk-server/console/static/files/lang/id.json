@@ -658,6 +658,7 @@
       "not_running": "tidak berjalan",
       "open": "Buka NeoDesk di peramban:",
       "password_ask": "Nama pengguna akun yang mendapat kata sandi baru. Sesinya berakhir.",
+      "password_create_ask": "Tidak ada akun {user}. Buat admin baru dengan nama ini?",
       "password_done": "Kata sandi baru {user}:\n\n    {password}\n\nMasuk dengannya lalu segera ubah. Kata sandi ini hanya ditampilkan di sini.",
       "password_title": "Kata sandi baru",
       "press_enter": "Tekan Enter untuk menu.",

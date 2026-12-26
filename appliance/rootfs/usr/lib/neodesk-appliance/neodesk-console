@@ -29,10 +29,11 @@ unit_state() {
 # its standard output and answers on standard error, which is the journal here
 exec 4>&1
 
+# box KIND TITLE TEXT HEIGHT WIDTH...
 box() {
-	local kind=$1
-	shift
-	whiptail --ok-button "$(t button_ok "OK")" --cancel-button "$(t button_cancel "Cancel")" \
+	local kind=$1 title=$2
+	shift 2
+	whiptail --title "$title" --ok-button "$(t button_ok "OK")" --cancel-button "$(t button_cancel "Cancel")" \
 		--yes-button "$(t button_yes "Yes")" --no-button "$(t button_no "No")" "--$kind" "$@"
 }
 
@@ -110,9 +111,16 @@ timezone_menu() {
 }
 
 password_menu() {
-	local user pw
+	local user pw status=0
 	user=$(box inputbox "$TITLE: $(t password_title "New password")" "$(t password_ask "User name of the account that gets a new password. Its sessions end.")" 10 70 admin 3>&1 1>&4 2>&3) || return
-	if pw=$("$AGENT" new-password "$user" 2>&1); then
+	pw=$("$AGENT" new-password "$user" 2>&1) || status=$?
+	# No such account: a new administrator only after a yes
+	if [ "$status" -eq 4 ]; then
+		box yesno "$TITLE: $(t password_title "New password")" "$(t password_create_ask "There is no account {user}. Make a new administrator with this name?" user="$user")" 10 60 --defaultno || return
+		status=0
+		pw=$("$AGENT" new-password "$user" --create 2>&1) || status=$?
+	fi
+	if [ "$status" -eq 0 ]; then
 		message "$(t password_done "The new password of {user}:\n\n    {password}\n\nSign in with it and change it at once. It is shown only here." user="$user" password="$pw")"
 	else
 		message "$pw"

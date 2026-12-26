@@ -652,6 +652,7 @@
       "not_running": "draait niet",
       "open": "Open NeoDesk in een browser:",
       "password_ask": "Gebruikersnaam van het account dat een nieuw wachtwoord krijgt. Zijn sessies eindigen.",
+      "password_create_ask": "Er is geen account {user}. Een nieuwe beheerder met deze naam maken?",
       "password_done": "Het nieuwe wachtwoord van {user}:\n\n    {password}\n\nMeld je ermee aan en wijzig het meteen. Het wordt alleen hier getoond.",
       "password_title": "Nieuw wachtwoord",
       "press_enter": "Druk op Enter voor het menu.",
