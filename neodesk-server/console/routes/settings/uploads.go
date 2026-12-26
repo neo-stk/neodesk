@@ -137,7 +137,7 @@ func (h *handlers) uploadLogo(w http.ResponseWriter, r *http.Request) {
 		failMessage(w, r, http.StatusBadRequest, err, "Upload failed")
 		return
 	}
-	b.RemovePreviousPicture(target, stored)
+	b.RemovePreviousPicture(r.Context(), target, stored)
 	details := "Uploaded logo: " + stored
 	if target != "logo_url" {
 		details += " (" + target + ")"

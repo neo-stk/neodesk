@@ -407,7 +407,7 @@ func (r *filesReplay) uploadLogo(mimeType string, content []byte, audit *[]any) 
 	if err != nil {
 		return failure(400, orText(Message(err), "Upload failed"))
 	}
-	r.s.RemovePreviousLogo(stored)
+	r.s.RemovePreviousLogo(context.Background(), stored)
 	*audit = append(*audit, []any{"branding_logo_upload", "Uploaded logo: " + stored})
 	return 200, Stringify(object("success", true, "url", "/uploads/"+stored))
 }

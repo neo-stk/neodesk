@@ -196,16 +196,15 @@ func AcceptPicture(target, mimeType string) bool {
 // when it is one this service stored (logo-<16 hex>.<picture type> under
 // /uploads/), is a regular file, and is not newFileName. Failures are
 // ignored. The logo upload calls it after StoreLogo.
-func (s *Service) RemovePreviousLogo(newFileName string) {
-	s.RemovePreviousPicture("logo_url", newFileName)
+func (s *Service) RemovePreviousLogo(ctx context.Context, newFileName string) {
+	s.RemovePreviousPicture(ctx, "logo_url", newFileName)
 }
 
 // RemovePreviousPicture is RemovePreviousLogo for any picture setting
-// (PictureSetting). A file that another picture setting points to too
-// stays.
-func (s *Service) RemovePreviousPicture(target, newFileName string) {
-	stored := s.StoredBranding()
-	logoURL := stored.Text(target)
+// (PictureSetting). A file that another setting or a saved profile names
+// too stays, and so does every file while they can't be read.
+func (s *Service) RemovePreviousPicture(ctx context.Context, target, newFileName string) {
+	logoURL := s.StoredBranding().Text(target)
 	if !PictureSetting(target) || !strings.HasPrefix(logoURL, "/uploads/") {
 		return
 	}
@@ -213,10 +212,8 @@ func (s *Service) RemovePreviousPicture(target, newFileName string) {
 	if !reManagedLogo.MatchString(base) || base == newFileName {
 		return
 	}
-	for other := range pictureTypes {
-		if other != target && stored.Text(other) == logoURL {
-			return
-		}
+	if used, err := s.picturesNamed(ctx, target); err != nil || used[base] {
+		return
 	}
 	previous := filepath.Join(s.opts.UploadsDir, base)
 	if !exists(previous) {

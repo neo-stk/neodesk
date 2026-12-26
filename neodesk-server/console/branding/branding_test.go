@@ -1263,9 +1263,41 @@ func TestRemovePreviousLogo(t *testing.T) {
 		if err := s.SaveBranding(ctx, object("logo_url", tc.logoURL)); err != nil {
 			t.Fatal(err)
 		}
-		s.RemovePreviousLogo(tc.newName)
+		s.RemovePreviousLogo(ctx, tc.newName)
 		if removed := !exists(path); removed != tc.removed {
 			t.Errorf("logo_url %q, new logo %q: removed = %v, want %v", tc.logoURL, tc.newName, removed, tc.removed)
+		}
+	}
+}
+
+// A new picture leaves the old one alone while a saved profile or another
+// setting still names it, and while that can't be read.
+func TestRemovePreviousPictureKeepsWhatIsInUse(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := newService(t, db)
+	ctx := context.Background()
+	const logo, inCSS, icon = "logo-00000000000000aa.png", "logo-00000000000000ab.png", "logo-00000000000000ac.png"
+	for _, name := range []string{logo, inCSS, icon} {
+		if err := os.WriteFile(filepath.Join(s.opts.UploadsDir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.CreateProfile(ctx, "Saved", "", object("type", "neodesk-theme", "branding", object("logo_url", "/uploads/"+logo))); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveBranding(ctx, object("logo_url", "/uploads/"+logo, "logo_dark_url", "/uploads/"+inCSS,
+		"custom_css", ".a{background:url(/uploads/"+inCSS+")}", "icon_url", "/uploads/"+icon)); err != nil {
+		t.Fatal(err)
+	}
+	s.RemovePreviousPicture(ctx, "logo_url", "logo-new.png")
+	s.RemovePreviousPicture(ctx, "logo_dark_url", "logo-new.png")
+	if _, err := db.Exec(ctx, "ALTER TABLE branding_profiles RENAME TO branding_profiles_away"); err != nil {
+		t.Fatal(err)
+	}
+	s.RemovePreviousPicture(ctx, "icon_url", "logo-new.png")
+	for _, name := range []string{logo, inCSS, icon} {
+		if !exists(filepath.Join(s.opts.UploadsDir, name)) {
+			t.Errorf("%s is gone", name)
 		}
 	}
 }
