@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -383,7 +384,7 @@ func (m *Monitor) CheckTarget(ctx context.Context, target *Target) CheckResult {
 			if checkType == "https" {
 				defaultPort = 443
 			}
-			rawURL = checkType + "://" + host + ":" + port.Or(defaultPort).String()
+			rawURL = checkType + "://" + net.JoinHostPort(strings.Trim(host, "[]"), port.Or(defaultPort).String())
 		}
 		result = m.probe.checkHTTP(checkCtx, rawURL, timeout)
 	default:
