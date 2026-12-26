@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -320,8 +321,28 @@ func (b *Blocklist) BlockCIDR(cidr, reason string) error {
 		return err
 	}
 	b.changes++
+	// The same network in another spelling is the same entry
+	for _, old := range b.takeNetwork(ipNet) {
+		if old.Value != cidr {
+			b.drop(BlockNet, old.Value)
+		}
+	}
 	b.networks = append(b.networks, &networkEntry{net: ipNet, entry: entry})
 	return nil
+}
+
+// takeNetwork removes every entry of ipNet from the list and returns them.
+// The caller holds b.mu.
+func (b *Blocklist) takeNetwork(ipNet *net.IPNet) []*BlockEntry {
+	var taken []*BlockEntry
+	b.networks = slices.DeleteFunc(b.networks, func(ne *networkEntry) bool {
+		if ne.net.String() != ipNet.String() {
+			return false
+		}
+		taken = append(taken, ne.entry)
+		return true
+	})
+	return taken
 }
 
 // UnblockIP removes an IP from the blocklist.
@@ -354,18 +375,22 @@ func (b *Blocklist) UnblockID(id string) bool {
 
 // UnblockCIDR removes a CIDR from the blocklist.
 func (b *Blocklist) UnblockCIDR(cidr string) bool {
+	_, ipNet, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return false
+	}
 	defer b.changed()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for i, ne := range b.networks {
-		if ne.entry.Value == cidr {
-			b.changes++
-			b.networks = append(b.networks[:i], b.networks[i+1:]...)
-			b.drop(BlockNet, cidr)
-			return true
-		}
+	taken := b.takeNetwork(ipNet)
+	for _, e := range taken {
+		b.drop(BlockNet, e.Value)
 	}
-	return false
+	if len(taken) == 0 {
+		return false
+	}
+	b.changes++
+	return true
 }
 
 // List returns all current blocklist entries.
