@@ -403,9 +403,17 @@ func unitReport(report string) string {
 
 // unitCSVNames names the columns of Node's CSV texts as the API does now.
 var unitCSVNames = strings.NewReplacer("total_active_secs", "total_active_seconds",
-	"total_idle_secs", "total_idle_seconds", "total_secs", "total_seconds", "avg_ram_mb", "avg_ram_bytes")
+	"total_idle_secs", "total_idle_seconds", "total_secs", "total_seconds", "avg_ram_mb", "avg_ram_bytes",
+	"Chrome,browser,14299,4,4", "Chrome,browser,14299,4,3", "Chrome,browser,10700,3,3", "Chrome,browser,10700,3,2") // the rewrite "devices per app"
 
 var _ = rewriteEngine("formats units", unitReport)
+
+// An app with sessions in two categories counts its device once. Node counted
+// it in each of the rows PostgreSQL gives; in the recordings that is Chrome.
+var _ = rewriteEngineOn("postgres", "devices per app", strings.NewReplacer(
+	`"name":"Chrome","category":"browser","total_seconds":14299,"sessions":4,"devices":4`, `"name":"Chrome","category":"browser","total_seconds":14299,"sessions":4,"devices":3`,
+	`"name":"Chrome","category":"browser","total_seconds":10700,"sessions":3,"devices":3`, `"name":"Chrome","category":"browser","total_seconds":10700,"sessions":3,"devices":2`,
+).Replace)
 
 // avgRAM is the average memory of an inventory report. Node rounded each
 // device to whole megabytes first, so the average in bytes is not Node's
@@ -681,6 +689,7 @@ func TestReportsReadBoundedRows(t *testing.T) {
 			"INSERT INTO activity_summaries (device_id, total_active_secs, idle_seconds, reported_at, received_at) VALUES " + strings.Join(summaries, ", ") +
 				", ('OLD', 1000, 100, '2024-01-01T00:00:00.000Z', '2024-01-01 00:00:00')",
 			"INSERT INTO activity_sessions (device_id, app_name, category, started_at, ended_at, duration_secs) VALUES " + strings.Join(sessions, ", ") +
+				", ('D01', 'App', 'mail', '2026-11-01T03:00:00.000Z', '2026-11-01T04:00:00.000Z', 5)" + // one device still
 				", ('OLD', 'Old app', 'work', '2024-01-01T01:00:00.000Z', '2024-01-01T02:00:00.000Z', 500)",
 			`INSERT INTO tickets (title, created_by, category, priority, created_at) VALUES
 				('a', 'x', 'network', 'high', '2026-11-03 10:00:00'), ('b', 'x', NULL, 'low', '2026-11-02 10:00:00'),
@@ -698,7 +707,7 @@ func TestReportsReadBoundedRows(t *testing.T) {
 		read := &statements{Querier: db}
 		e.query = read
 		recent := `"devices_with_activity":30,"daily_reports":30,"total_active_seconds":300,"total_idle_seconds":30,` +
-			`"top_applications":[{"name":"App","category":"work","total_seconds":150,"sessions":30,"devices":30}]`
+			`"top_applications":[{"name":"App","category":"work","total_seconds":155,"sessions":31,"devices":30}]`
 		for _, c := range []struct {
 			typ      string
 			from, to jsbind.Value

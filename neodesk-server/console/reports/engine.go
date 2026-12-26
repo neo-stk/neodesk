@@ -384,6 +384,8 @@ func (e *Engine) activity(ctx context.Context, f Filters) (*goapi.Object, error)
 	}
 	usage := goapi.NewObject()
 	for _, id := range devices {
+		// PostgreSQL gives an app a row per category
+		counted := map[string]bool{}
 		for _, app := range appsOf[e.clock.String(id)] {
 			name := or(app.Get("app_name"), true, "Unknown")
 			key := e.clock.String(name)
@@ -396,7 +398,10 @@ func (e *Engine) activity(ctx context.Context, f Filters) (*goapi.Object, error)
 			entry.totalSecs += e.numberOrZero(v, found)
 			v, found = prop(app, "session_count")
 			entry.sessions += e.numberOrZero(v, found)
-			entry.devices++
+			if !counted[key] {
+				counted[key] = true
+				entry.devices++
+			}
 		}
 	}
 	keys := usage.Keys()
