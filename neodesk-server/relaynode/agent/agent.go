@@ -347,17 +347,9 @@ func (a *Agent) hello(nodeID, token string, local net.Addr) wire.Hello {
 			}
 		}
 	}
-	wsLan := a.cfg.WSLanAddr
-	if wsLan == "" {
-		wsLan = plusTwo(lan)
-	}
-	wsPublic := a.cfg.WSPublicAddr
-	if wsPublic == "" {
-		wsPublic = plusTwo(a.cfg.PublicAddr)
-	}
 	h := wire.Hello{
 		NodeID: nodeID, Token: token, Version: a.cfg.Version,
-		LanAddr: lan, PublicAddr: a.cfg.PublicAddr, WSLanAddr: wsLan, WSPublicAddr: wsPublic,
+		LanAddr: lan, PublicAddr: a.cfg.PublicAddr,
 	}
 	// Named also with NODE_WAKE=N: the node then answers a wake with its
 	// refusal, so central can tell a node that won't from one too old to
