@@ -1,12 +1,15 @@
 package rustdeskapi_test
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/crypto/devicevault"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -135,5 +138,55 @@ func TestClientAPIServesSharedAddressBooks(t *testing.T) {
 	}
 	if status, _ := do("POST", "/api/ab/peers?ab="+own, "", viewer); status != 404 {
 		t.Errorf("another account reads the own book: %d, want 404", status)
+	}
+}
+
+// A change through the console's client port and one that holds the own
+// book as the server's API does are both kept when they come at the same
+// moment.
+func TestOwnBookKeepsChangesOfBothPorts(t *testing.T) {
+	w, _, _ := sharedBookWorld(t)
+	op := clientToken(t, w, "operator")
+	ctx, userID := context.Background(), routetest.RoleIDs["operator"]
+	books := devicegroups.New(devicegroups.Options{DB: w.DB})
+	const rounds = 20
+	done := make(chan error, 1)
+	go func() {
+		done <- func() error {
+			for i := range rounds {
+				unlock := addressbooks.LockPersonal("e2e_operator")
+				stored, _, err := books.AddressBook(ctx, userID, "legacy")
+				text, _ := stored.(string)
+				doc := addressbooks.Parse(text)
+				if err == nil {
+					err = doc.AddPeer(map[string]any{"id": fmt.Sprintf("SERVER%02d", i)})
+				}
+				if err == nil {
+					text, err = doc.String()
+				}
+				if err == nil {
+					err = books.SaveAddressBook(ctx, userID, "legacy", text)
+				}
+				unlock()
+				if err != nil {
+					return err
+				}
+			}
+			return nil
+		}()
+	}()
+	own := addressbooks.PersonalGUID("e2e_operator")
+	for i := range rounds {
+		if got := w.SignedOut().Do("POST", "/api/ab/peer/add/"+own, fmt.Sprintf(`{"id":"CONSOLE%02d"}`, i), op...); got.Status != 200 {
+			t.Errorf("add: %d %s", got.Status, got.Body)
+		}
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	stored, _, err := books.AddressBook(ctx, userID, "legacy")
+	text, _ := stored.(string)
+	if n := len(addressbooks.Parse(text).Peers()); err != nil || n != 2*rounds {
+		t.Errorf("%d entries (%v), want all %d", n, err, 2*rounds)
 	}
 }
