@@ -154,8 +154,10 @@
 		stopping = true;
 		try {
 			await stopTest();
-		} catch {
-			/* the next status read says how it ended */
+		} catch (err) {
+			// The test goes on and can be stopped again
+			stopping = false;
+			toast.error(err instanceof Error && err.message ? err.message : t('errors.server_error'));
 		}
 	}
 
