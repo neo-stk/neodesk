@@ -178,16 +178,6 @@ func TestTheTestNamesEachMissingPermissionAndUnreadableIndex(t *testing.T) {
 // version before 4.8 fails the version stage and skips the permissions
 // (Wazuh 5: TestConnectionTestOnWazuh5).
 func TestTheTestFollowsTheVersion(t *testing.T) {
-	root := func(version string) []byte {
-		var a struct {
-			Data  map[string]any `json:"data"`
-			Error int            `json:"error"`
-		}
-		_ = json.Unmarshal(load(t, "root").Body, &a)
-		a.Data["api_version"] = version
-		out, _ := json.Marshal(a)
-		return out
-	}
 	for _, tc := range []struct {
 		version string
 		ok      bool
@@ -200,7 +190,7 @@ func TestTheTestFollowsTheVersion(t *testing.T) {
 		f := newFake(t)
 		s := testService(t, nil)
 		c := connect(t, s, f)
-		body := root(tc.version)
+		body := rootAnswering(t, tc.version)
 		f.handle = func(w http.ResponseWriter, r *http.Request, _ []byte) bool {
 			if r.URL.Path == "/" {
 				f.reply(w, recorded{Status: 200, Body: body})

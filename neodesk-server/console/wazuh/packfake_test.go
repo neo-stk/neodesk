@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -340,7 +341,7 @@ func (m *manager) handle(w http.ResponseWriter, r *http.Request, body []byte) bo
 			m.json(w, 200, items(nil, []any{failedItem(1914, "Error reloading ruleset", "manager")}))
 			return true
 		}
-		m.loaded = copyFiles(m.files)
+		m.loaded = maps.Clone(m.files)
 		msg := "Ruleset reload request sent successfully."
 		if ws := m.warningsOf(m.files); len(ws) > 0 {
 			msg = strings.Join(ws, ", ")
@@ -359,7 +360,7 @@ func (m *manager) handle(w http.ResponseWriter, r *http.Request, body []byte) bo
 			// A new session loads the files on disk
 			m.nextTok++
 			req.Token = fmt.Sprintf("%08x", m.nextTok)
-			files = copyFiles(m.files)
+			files = maps.Clone(m.files)
 			m.sessions[req.Token] = files
 			for _, w := range m.warningsOf(files) {
 				messages = append(messages, "WARNING: "+w)
@@ -384,7 +385,7 @@ func (m *manager) handle(w http.ResponseWriter, r *http.Request, body []byte) bo
 func (m *manager) restartByAdmin() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.loaded = copyFiles(m.files)
+	m.loaded = maps.Clone(m.files)
 	m.started = time.Now().Add(time.Second)
 }
 
@@ -441,14 +442,6 @@ func listPaths(names []string) []string {
 	out := []string{}
 	for _, n := range names {
 		out = append(out, "etc/lists/"+n)
-	}
-	return out
-}
-
-func copyFiles(in map[string][]byte) map[string][]byte {
-	out := make(map[string][]byte, len(in))
-	for k, v := range in {
-		out[k] = v
 	}
 	return out
 }
@@ -586,7 +579,7 @@ func brokenPack(t *testing.T, edit func([]byte) []byte) func(int) (*pack.Pack, e
 		out := *p
 		out.Files = append([]pack.File(nil), p.Files...)
 		for i, f := range out.Files {
-			if f.Name == pack.RulesFile {
+			if f.Name == pack.RulesFile && edit != nil {
 				out.Files[i].Data = edit(append([]byte(nil), f.Data...))
 			}
 		}
@@ -598,22 +591,15 @@ func brokenPack(t *testing.T, edit func([]byte) []byte) func(int) (*pack.Pack, e
 // that uses it, as the correlation rules bring them.
 func listPack(t *testing.T, edit func([]byte) []byte) func(int) (*pack.Pack, error) {
 	return func(base int) (*pack.Pack, error) {
-		p, err := pack.Generate(pack.Options{Base: base})
+		out, err := brokenPack(t, edit)(base)
 		if err != nil {
 			return nil, err
-		}
-		out := *p
-		out.Files = append([]pack.File(nil), p.Files...)
-		for i, f := range out.Files {
-			if f.Name == pack.RulesFile && edit != nil {
-				out.Files[i].Data = edit(append([]byte(nil), f.Data...))
-			}
 		}
 		out.Files = append(out.Files,
 			pack.File{Name: "neodesk-test-list", Kind: "list", Dir: "etc/lists", Data: []byte("desk.example.com:server\n")},
 			pack.File{Name: "0013-neodesk_test.xml", Kind: "correlation", Dir: "etc/rules",
 				Data: []byte(pack.Marker + "\n<!--\n  NeoDesk content pack for Wazuh 4.x, version 6: correlation.\n  Rule ids 117000 to 117999.\n-->\n" +
 					"<group name=\"neodesk,\"><rule id=\"117990\" level=\"10\"><if_sid>117000</if_sid><list field=\"x\" lookup=\"match_key\">etc/lists/neodesk-test-list</list><description>NeoDesk: x</description></rule></group>\n")})
-		return &out, nil
+		return out, nil
 	}
 }
