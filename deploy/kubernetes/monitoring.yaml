@@ -11,7 +11,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.16"
+    app.kubernetes.io/version: "4.3.5-dev.17"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
     app.kubernetes.io/component: metrics
@@ -33,7 +33,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.16"
+    app.kubernetes.io/version: "4.3.5-dev.17"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
     release: kube-prometheus-stack
@@ -77,7 +77,7 @@ metadata:
   labels:
     app.kubernetes.io/name: neodesk
     app.kubernetes.io/instance: neodesk
-    app.kubernetes.io/version: "4.3.5-dev.16"
+    app.kubernetes.io/version: "4.3.5-dev.17"
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: neodesk-0.1.0
     release: kube-prometheus-stack
