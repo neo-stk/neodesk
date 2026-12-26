@@ -385,3 +385,51 @@ func TestFleetTaskStatus(t *testing.T) {
 		}
 	}
 }
+
+// countsFail is a fleetBackend whose counts fail while broken is set, as
+// on a connection that drops within a transaction.
+type countsFail struct {
+	fleetBackend
+	broken *bool
+}
+
+func (b countsFail) tx(fn func(fleetBackend) error) error {
+	return b.fleetBackend.tx(func(tx fleetBackend) error { return fn(countsFail{tx, b.broken}) })
+}
+
+func (b countsFail) insert(query string, args ...any) (int64, error) {
+	if *b.broken && strings.HasPrefix(query, "SELECT COUNT(*)") {
+		return 0, errors.New("connection lost")
+	}
+	return b.fleetBackend.insert(query, args...)
+}
+
+// A claim of an event's run that fails on the way leaves no run behind:
+// the next try of the same event claims it, and only a later one finds it
+// claimed.
+func TestAFailedClaimOfAnEventRunCanBeTriedAgain(t *testing.T) {
+	freshStores(t, func(t *testing.T, store Database) {
+		broken := true
+		fleet := *store.Fleet().(*fleetStore)
+		fleet.b = countsFail{fleet.b, &broken}
+		claim := func() error {
+			return fleet.ClaimFleetEventRun(&FleetWorkflowRun{WorkflowID: 1, TriggerID: "t1", DeviceID: "dev1", EventID: "evt_1"},
+				time.Now().Add(-time.Hour), func(device, all int) string {
+					if device != 1 || all != 1 {
+						t.Errorf("counted %d and %d runs, want this one", device, all)
+					}
+					return ""
+				})
+		}
+		if err := claim(); err == nil || errors.Is(err, ErrFleetRunExists) {
+			t.Fatalf("a claim whose count fails: %v", err)
+		}
+		broken = false
+		if err := claim(); err != nil {
+			t.Errorf("the next try: %v", err)
+		}
+		if err := claim(); !errors.Is(err, ErrFleetRunExists) {
+			t.Errorf("a third try: %v, want ErrFleetRunExists", err)
+		}
+	})
+}

@@ -28,6 +28,7 @@
 package integrations
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -323,17 +324,23 @@ func (h *handlers) allRuleChannels(w http.ResponseWriter, r *http.Request) {
 }
 
 // alertRule is the id and name of the rule the address names; false when
-// it answered 404.
+// it answered 404, or 500 when the database failed.
 func (h *handlers) alertRule(w http.ResponseWriter, r *http.Request, s *core.Service) (id, name string, ok bool) {
-	n, err := strconv.Atoi(r.PathValue("ruleId"))
-	if err == nil && n > 0 {
+	n, err := strconv.ParseInt(r.PathValue("ruleId"), 10, 32)
+	if err != nil || n <= 0 {
+		err = sql.ErrNoRows
+	} else {
 		err = s.DB().QueryRow(r.Context(), `SELECT name FROM alert_rules WHERE id = ?`, n).Scan(&name)
 	}
-	if err != nil || n <= 0 {
+	if errors.Is(err, sql.ErrNoRows) {
 		kit.Fail(w, r, http.StatusNotFound, kit.T(r, "api_errors.rule_not_found", nil))
 		return "", "", false
 	}
-	return strconv.Itoa(n), name, true
+	if err != nil {
+		h.fail(w, r, err)
+		return "", "", false
+	}
+	return strconv.FormatInt(n, 10), name, true
 }
 
 func (h *handlers) ruleChannels(w http.ResponseWriter, r *http.Request) {

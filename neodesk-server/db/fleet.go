@@ -301,16 +301,15 @@ type FleetStore interface {
 	ListFleetWorkflowRuns(workflowID int64, limit int) ([]*FleetWorkflowRun, error)
 	// ClaimFleetEventRun stores the run an event trigger starts before it
 	// runs, with the status "running": ErrFleetRunExists when the same
-	// workflow, trigger and event have one.
-	ClaimFleetEventRun(r *FleetWorkflowRun) error
+	// workflow, trigger and event have one. over gets the trigger's runs
+	// since a time with this one, for its device and for every device, those
+	// of the status "limited" left out: a text it answers stores the run as
+	// "limited" with that output instead. The claims of a workflow wait for
+	// each other, in every process, so the limit holds under parallel
+	// deliveries; an error stores nothing, and the event can be tried again.
+	ClaimFleetEventRun(r *FleetWorkflowRun, since time.Time, over func(device, all int) string) error
 	// FinishFleetEventRun stores a claimed run's status, output and tasks.
 	FinishFleetEventRun(r *FleetWorkflowRun) error
-	// CountFleetEventRuns counts the runs of a workflow's trigger since a
-	// time, for one device ("" for every device), up to and with the run
-	// upTo (0 for all), those of the status "limited" left out. A run
-	// claimed first and counted after counts every run claimed before it,
-	// in every process: the limit holds under parallel deliveries.
-	CountFleetEventRuns(workflowID int64, triggerID, deviceID string, since time.Time, upTo int64) (int, error)
 	// DeleteLimitedFleetRuns deletes the "limited" rows of event runs made
 	// before a time, and answers how many.
 	DeleteLimitedFleetRuns(before time.Time) (int64, error)
@@ -458,7 +457,7 @@ type fleetBackend interface {
 	// tx runs fn in one transaction: all of its statements or none.
 	tx(fn func(b fleetBackend) error) error
 	exec(query string, args ...any) (int64, error)
-	insert(query string, args ...any) (int64, error) // query ends in RETURNING id
+	insert(query string, args ...any) (int64, error) // query answers one number: RETURNING id, or a count
 	each(query string, args []any, row func(scan func(dest ...any) error) error) error
 	// openCommand is the condition on device_telemetry_commands c that
 	// the command still takes an answer.
@@ -1326,7 +1325,7 @@ func (f *fleetStore) AddFleetWorkflowRun(r *FleetWorkflowRun) error {
 // ClaimFleetEventRun stores an event run before it runs. The unique
 // index on workflow, trigger and event makes a second claim of the same
 // event fail, also from another instance of a cluster.
-func (f *fleetStore) ClaimFleetEventRun(r *FleetWorkflowRun) error {
+func (f *fleetStore) ClaimFleetEventRun(r *FleetWorkflowRun, since time.Time, over func(device, all int) string) error {
 	if r.EventID == "" || r.TriggerID == "" {
 		return errors.New("an event run names its trigger and event")
 	}
@@ -1334,44 +1333,51 @@ func (f *fleetStore) ClaimFleetEventRun(r *FleetWorkflowRun) error {
 	if r.TaskIDs == "" {
 		r.TaskIDs = "[]"
 	}
-	if r.Status == "" {
-		r.Status = "running"
-	}
-	id, err := f.b.insert(`INSERT INTO fleet_workflow_runs (workflow_id, dry_run, status, output, task_ids, started_by, created_at,
-		trigger_id, device_id, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`,
-		r.WorkflowID, boolInt(r.DryRun), r.Status, cutOutput(r.Output), r.TaskIDs, r.StartedBy, rfc3339Text(r.CreatedAt),
-		r.TriggerID, r.DeviceID, r.EventID)
-	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows) {
-		return ErrFleetRunExists
-	}
-	r.ID = id
-	return err
+	r.Status = "running"
+	return f.b.tx(func(b fleetBackend) error {
+		// The row's lock makes the claims wait for each other
+		if _, err := b.exec(`UPDATE fleet_workflows SET id = id WHERE id = ?`, r.WorkflowID); err != nil {
+			return err
+		}
+		id, err := b.insert(`INSERT INTO fleet_workflow_runs (workflow_id, dry_run, status, output, task_ids, started_by, created_at,
+			trigger_id, device_id, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id`,
+			r.WorkflowID, boolInt(r.DryRun), r.Status, cutOutput(r.Output), r.TaskIDs, r.StartedBy, rfc3339Text(r.CreatedAt),
+			r.TriggerID, r.DeviceID, r.EventID)
+		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows) {
+			return ErrFleetRunExists
+		}
+		if err != nil {
+			return err
+		}
+		r.ID = id
+		const count = `SELECT COUNT(*) FROM fleet_workflow_runs WHERE workflow_id = ? AND trigger_id = ? AND event_id <> ''
+			AND status <> 'limited' AND created_at >= ?`
+		from := since.UTC().Format(time.RFC3339)
+		device, err := b.insert(count+` AND device_id = ?`, r.WorkflowID, r.TriggerID, from, r.DeviceID)
+		if err != nil {
+			return err
+		}
+		all, err := b.insert(count, r.WorkflowID, r.TriggerID, from)
+		if err != nil {
+			return err
+		}
+		if why := over(int(device), int(all)); why != "" {
+			r.Status, r.Output = "limited", why
+			return f.finishEventRun(b, r)
+		}
+		return nil
+	})
 }
 
-func (f *fleetStore) FinishFleetEventRun(r *FleetWorkflowRun) error {
+func (f *fleetStore) FinishFleetEventRun(r *FleetWorkflowRun) error { return f.finishEventRun(f.b, r) }
+
+func (f *fleetStore) finishEventRun(b fleetBackend, r *FleetWorkflowRun) error {
 	if r.TaskIDs == "" {
 		r.TaskIDs = "[]"
 	}
-	_, err := f.b.exec(`UPDATE fleet_workflow_runs SET status = ?, output = ?, task_ids = ? WHERE id = ?`,
+	_, err := b.exec(`UPDATE fleet_workflow_runs SET status = ?, output = ?, task_ids = ? WHERE id = ?`,
 		r.Status, cutOutput(r.Output), r.TaskIDs, r.ID)
 	return err
-}
-
-func (f *fleetStore) CountFleetEventRuns(workflowID int64, triggerID, deviceID string, since time.Time, upTo int64) (int, error) {
-	q := `SELECT COUNT(*) FROM fleet_workflow_runs WHERE workflow_id = ? AND trigger_id = ? AND event_id <> ''
-		AND status <> 'limited' AND created_at >= ?`
-	args := []any{workflowID, triggerID, since.UTC().Format(time.RFC3339)}
-	if deviceID != "" {
-		q += ` AND device_id = ?`
-		args = append(args, deviceID)
-	}
-	if upTo > 0 {
-		q += ` AND id <= ?`
-		args = append(args, upTo)
-	}
-	n := 0
-	err := f.b.each(q, args, func(scan func(dest ...any) error) error { return scan(&n) })
-	return n, err
 }
 
 func (f *fleetStore) DeleteLimitedFleetRuns(before time.Time) (int64, error) {

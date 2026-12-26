@@ -134,7 +134,7 @@ func anonymise(ctx context.Context, q store.Querier, p person) (erased, []string
 	}
 	if p.Email != "" {
 		n, err := c.exec(ctx, "email_notification_log", []string{"recipient"},
-			`UPDATE email_notification_log SET recipient = ? WHERE LOWER(recipient) = LOWER(?)`, erasedName, p.Email)
+			`UPDATE email_notification_log SET recipient = ? WHERE `+store.FoldCaseSQL(q.Dialect(), `recipient`)+` = `+store.FoldCaseSQL(q.Dialect(), `?`), erasedName, p.Email)
 		if err != nil {
 			return out, nil, err
 		}
@@ -179,7 +179,7 @@ func anonymiseAudit(ctx context.Context, c *columns, p person) (int64, error) {
 	// Entries of others that name the person only in their details
 	for _, n := range []string{p.Username, p.Email} {
 		if len(n) >= 2 {
-			where = append(where, `LOWER(details) LIKE ? ESCAPE '\'`)
+			where = append(where, store.FoldCaseSQL(c.q.Dialect(), `details`)+` LIKE ? ESCAPE '\'`)
 			args = append(args, "%"+escapeLikeText(strings.ToLower(n))+"%")
 		}
 	}

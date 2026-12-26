@@ -296,6 +296,46 @@ func TestDeletingAnAccountKeepsTheChainButAnotherAccountBreaksIt(t *testing.T) {
 	})
 }
 
+// Entries the retention deletes while a check runs are no gap: the check
+// read where the chain starts before they went.
+func TestVerifyDuringRetentionFindsNoGap(t *testing.T) {
+	eachChained(t, func(t *testing.T, db *store.DB, l *Log) {
+		ctx := context.Background()
+		mustWrite(t, l, 6)
+		start, err := anchor(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, db, `UPDATE audit_log SET created_at = `+db.Pick("datetime('now', '-40 days')", "NOW() - INTERVAL '40 days'")+` WHERE chain_seq <= 3`)
+		reseal(t, db)
+		if n, err := Prune(ctx, db, 30); err != nil || n != 3 {
+			t.Fatalf("deleted %d entries (%v), want 3", n, err)
+		}
+		rep, err := verifyFrom(ctx, db, start)
+		if err != nil || !rep.OK || rep.First != 4 || rep.Checked != 3 {
+			t.Fatalf("a check that began before the retention: %+v %+v %v", rep, rep.Problem, err)
+		}
+	})
+}
+
+// An account that can't be looked up is a check that didn't finish, not an
+// entry that was changed.
+func TestVerifyTellsAFailedLookupFromAChange(t *testing.T) {
+	eachChained(t, func(t *testing.T, db *store.DB, l *Log) {
+		ctx := context.Background()
+		mustExec(t, db, `INSERT INTO users (id, username, password_hash, role) VALUES (7, 'alice', 'x', 'admin')`)
+		if err := l.Write(ctx, 7, "login", "User logged in", "10.0.0.2"); err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, db, `DELETE FROM users WHERE id = 7`)
+		mustExec(t, db, `UPDATE audit_log SET user_id = NULL`)
+		mustExec(t, db, `ALTER TABLE users RENAME TO users_gone`)
+		if rep, err := Verify(ctx, db); err == nil || rep.OK || rep.Problem != nil {
+			t.Fatalf("a check whose account lookup fails: %+v %+v %v, want an error", rep, rep.Problem, err)
+		}
+	})
+}
+
 // Many writers at once, as several requests and cluster instances write:
 // every entry gets its own place and the chain verifies.
 func TestConcurrentWritersMakeOneChain(t *testing.T) {
