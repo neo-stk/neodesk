@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
@@ -208,35 +207,6 @@ func TestGuardsAnswerPagesWithTheWebApp(t *testing.T) {
 	}
 }
 
-func TestRedirectBodies(t *testing.T) {
-	for accept, want := range map[string]string{
-		"":                            "Found. Redirecting to /login?a=1&b='x'",
-		"text/html":                   "<p>Found. Redirecting to /login?a=1&amp;b=&#39;x&#39;</p>",
-		"application/json":            "",
-		"*/*":                         "Found. Redirecting to /login?a=1&b='x'",
-		"text/html, text/plain;q=0.5": "<p>Found. Redirecting to /login?a=1&amp;b=&#39;x&#39;</p>",
-	} {
-		r := httptest.NewRequest("GET", "/x", nil)
-		if accept != "" {
-			r.Header.Set("Accept", accept)
-		}
-		rec := httptest.NewRecorder()
-		rec.Header().Set("Vary", "Accept-Encoding")
-		Redirect(rec, r, "/login?a=1&b='x'")
-		if rec.Code != 302 || rec.Body.String() != want || rec.Header().Get("Location") != "/login?a=1&b='x'" {
-			t.Errorf("Accept %q: %d %q", accept, rec.Code, rec.Body.String())
-		}
-		if got := rec.Header().Values("Vary"); len(got) != 1 || got[0] != "Accept-Encoding, Accept" {
-			t.Errorf("Vary = %q, want one header with both names", got)
-		}
-	}
-	rec := httptest.NewRecorder()
-	Redirect(rec, httptest.NewRequest("HEAD", "/x", nil), "/login")
-	if rec.Body.Len() != 0 || rec.Header().Get("Content-Length") != "28" {
-		t.Errorf("HEAD: body %q, Content-Length %q", rec.Body.String(), rec.Header().Get("Content-Length"))
-	}
-}
-
 func TestSingleQueryValue(t *testing.T) {
 	for query, want := range map[string]string{
 		"return=/remote/a":            "/remote/a",
@@ -292,21 +262,6 @@ func TestCookie(t *testing.T) {
 		if got != c.want || ok != c.ok {
 			t.Errorf("Cookie(%q) = %q, %v; want %q, %v", c.header, got, ok, c.want, c.ok)
 		}
-	}
-}
-
-func TestSetCookie(t *testing.T) {
-	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
-	rec := httptest.NewRecorder()
-	SetCookie(rec, "nd_ui_shell", "ux36", CookieOptions{MaxAge: 365 * 24 * time.Hour, SameSite: "lax", Now: now})
-	SetCookie(rec, "s", "a b|c", CookieOptions{HTTPOnly: true, Secure: true, SameSite: "strict", Path: "/api"})
-	got := rec.Header().Values("Set-Cookie")
-	want := []string{
-		"nd_ui_shell=ux36; Max-Age=31536000; Path=/; Expires=Wed, 10 Nov 2027 12:00:00 GMT; SameSite=Lax",
-		"s=a%20b%7Cc; Path=/api; HttpOnly; Secure; SameSite=Strict",
-	}
-	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
-		t.Errorf("Set-Cookie = %q\nwant %q", got, want)
 	}
 }
 

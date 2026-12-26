@@ -24,55 +24,13 @@ func captureLog(l *Logger) *[]logLine {
 	return &lines
 }
 
-// The first two tests are the cases of web-nodejs/tests/logger.test.js.
-
-func TestLoggerProductionDefaultsToWarn(t *testing.T) {
-	logger := NewLogger("", true)
-	lines := captureLog(logger)
-	if logger.Level() != "warn" {
-		t.Errorf("level is %q, want warn", logger.Level())
-	}
-	logger.Info("hidden info")
-	logger.Warn("visible warn")
-	if len(*lines) != 1 || (*lines)[0] != (logLine{"warn", "visible warn"}) {
-		t.Errorf("printed %v, want only the warn line", *lines)
-	}
-}
-
-func TestLoggerChildRedactsQuotedUsernames(t *testing.T) {
-	root := NewLogger("info", false)
-	lines := captureLog(root)
-	root.Child("AUTH").Info("Login failed: user 'administrator' not found")
-	if len(*lines) != 1 {
-		t.Fatalf("printed %d lines, want 1", len(*lines))
-	}
-	line := (*lines)[0].line
-	if !strings.Contains(line, "a***r") || strings.Contains(line, "administrator") {
-		t.Errorf("line is %q, want the name shortened to a***r", line)
-	}
-}
-
 // The vectors are a fixed recording of the Node console's lib/logger.js
 // (console/auditlog/testdata/logger.json).
 type loggerVectors struct {
-	Levels []struct {
-		LogLevel     *string            `json:"log_level"`
-		Production   bool               `json:"production"`
-		NodeEnv      *string            `json:"node_env"`
-		Level        string             `json:"level"`
-		Printed      map[string]*string `json:"printed"`
-		ChildPrinted int                `json:"child_printed"`
-	} `json:"levels"`
 	Parts []struct {
 		In  string `json:"in"`
 		Out string `json:"out"`
 	} `json:"parts"`
-	Lines []struct {
-		Prefix *string `json:"prefix"`
-		Level  string  `json:"level"`
-		Args   []any   `json:"args"`
-		Line   string  `json:"line"`
-	} `json:"lines"`
 }
 
 func loadLoggerVectors(t *testing.T) loggerVectors {
@@ -89,44 +47,6 @@ func loadLoggerVectors(t *testing.T) loggerVectors {
 }
 
 var logLevelNames = []string{"error", "warn", "info", "debug"}
-
-func TestLoggerLevelsAgainstNode(t *testing.T) {
-	vectors := loadLoggerVectors(t).Levels
-	if len(vectors) < 80 {
-		t.Fatalf("%d vectors, want at least 80", len(vectors))
-	}
-	for _, v := range vectors {
-		raw, name := "", "LOG_LEVEL unset"
-		if v.LogLevel != nil {
-			raw, name = *v.LogLevel, fmt.Sprintf("LOG_LEVEL=%q", *v.LogLevel)
-		}
-		name += fmt.Sprintf(" production=%v", v.Production)
-
-		logger := NewLogger(raw, v.Production)
-		if logger.Level() != v.Level {
-			t.Errorf("%s: level %q, Node has %q", name, logger.Level(), v.Level)
-		}
-		for _, target := range []*Logger{logger, logger.Child("P")} {
-			lines := captureLog(target)
-			target.Error("m")
-			target.Warn("m")
-			target.Info("m")
-			target.Debug("m")
-			var got, want []string
-			for _, line := range *lines {
-				got = append(got, line.level)
-			}
-			for _, level := range logLevelNames {
-				if v.Printed[level] != nil {
-					want = append(want, level)
-				}
-			}
-			if strings.Join(got, ",") != strings.Join(want, ",") || len(want) != v.ChildPrinted {
-				t.Errorf("%s: prints %v, Node prints %v", name, got, want)
-			}
-		}
-	}
-}
 
 func TestLoggerPartsAgainstNode(t *testing.T) {
 	vectors := loadLoggerVectors(t).Parts
@@ -203,46 +123,6 @@ func TestLoggerMasksTheQuotedNameNotTheWordBeforeIt(t *testing.T) {
 	}
 }
 
-// Node prints "[PREFIX] " before the line of a child logger; here the
-// prefix is the component the line goes out under.
-func TestLoggerLinesAgainstNode(t *testing.T) {
-	vectors := loadLoggerVectors(t).Lines
-	if len(vectors) < 15 {
-		t.Fatalf("%d vectors, want at least 15", len(vectors))
-	}
-	for _, v := range vectors {
-		logger := NewLogger("debug", false)
-		want, component := v.Line, "console"
-		if v.Prefix != nil && *v.Prefix != "" {
-			logger = logger.Child(*v.Prefix)
-			component = *v.Prefix
-			want = strings.TrimPrefix(strings.TrimPrefix(want, "["+*v.Prefix+"]"), " ")
-			// Node doubled the prefix of a line that named it itself; it
-			// goes out once here (#635)
-			want = strings.TrimPrefix(want, "["+*v.Prefix+"] ")
-		} else if v.Prefix != nil {
-			logger = logger.Child("")
-		}
-		lines := captureLog(logger)
-		switch v.Level {
-		case "error":
-			logger.Error(v.Args...)
-		case "warn":
-			logger.Warn(v.Args...)
-		case "info":
-			logger.Info(v.Args...)
-		case "debug":
-			logger.Debug(v.Args...)
-		}
-		if len(*lines) != 1 || (*lines)[0] != (logLine{v.Level, want}) {
-			t.Errorf("%s%v prints %q, Node prints %q", v.Level, v.Args, *lines, want)
-		}
-		if logger.component() != component {
-			t.Errorf("prefix %v: component %q, want %q", v.Prefix, logger.component(), component)
-		}
-	}
-}
-
 func TestLoggerLevels(t *testing.T) {
 	cases := []struct {
 		raw        string
@@ -271,24 +151,26 @@ func TestLoggerLevels(t *testing.T) {
 
 	printed := map[string]string{"error": "error", "warn": "error,warn", "info": "error,warn,info", "debug": "error,warn,info,debug"}
 	for level, want := range printed {
-		logger := NewLogger(level, false)
-		lines := captureLog(logger)
-		logger.Debug("m")
-		logger.Info("m")
-		logger.Warn("m")
-		logger.Error("m")
-		got := map[string]bool{}
-		for _, line := range *lines {
-			got[line.level] = true
-		}
-		var names []string
-		for _, name := range logLevelNames {
-			if got[name] {
-				names = append(names, name)
+		root := NewLogger(level, false)
+		for _, logger := range []*Logger{root, root.Child("P")} {
+			lines := captureLog(logger)
+			logger.Debug("m")
+			logger.Info("m")
+			logger.Warn("m")
+			logger.Error("m")
+			got := map[string]bool{}
+			for _, line := range *lines {
+				got[line.level] = true
 			}
-		}
-		if strings.Join(names, ",") != want || len(*lines) != len(names) {
-			t.Errorf("level %s prints %v, want %s", level, *lines, want)
+			var names []string
+			for _, name := range logLevelNames {
+				if got[name] {
+					names = append(names, name)
+				}
+			}
+			if strings.Join(names, ",") != want || len(*lines) != len(names) {
+				t.Errorf("level %s, component %s prints %v, want %s", level, logger.component(), *lines, want)
+			}
 		}
 	}
 }

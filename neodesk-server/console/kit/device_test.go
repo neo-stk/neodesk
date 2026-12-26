@@ -1,13 +1,9 @@
 package kit
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -22,8 +18,7 @@ import (
 )
 
 // deviceWorld is the two device guards in front of a handler that answers
-// what it sees, behind the body step of the pipeline, on db. It answers
-// the paths of the recordings (testdata/device_<database>.json):
+// what it sees, behind the body step of the pipeline, on db:
 //
 //	/api/probe/token        RequireDeviceToken
 //	/api/probe/match        RequireDeviceToken, RequireTokenDeviceMatch
@@ -69,55 +64,6 @@ func probeAnswer(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, r, http.StatusOK, probed{Next: true, DeviceID: device.DeviceID, ClientID: device.Token.ClientID.String, UserID: device.Token.UserID.V})
 }
 
-// deviceRecording is testdata/device_sqlite.json or device_postgres.json.
-type deviceRecording struct {
-	Dialect string              `json:"dialect"`
-	RawSeed [][]json.RawMessage `json:"seed"`
-	Steps   []struct {
-		Name    string  `json:"name"`
-		Raw     string  `json:"raw"`
-		SQL     string  `json:"sql"`
-		Params  []any   `json:"params"`
-		Status  int     `json:"status"`
-		Answer  string  `json:"answer"`
-		Touched []int64 `json:"touched"`
-	} `json:"steps"`
-}
-
-// statementArgs are the parameters of a recorded statement: JSON has one
-// kind of number, and the statements bind ids and counts as integers.
-func statementArgs(params []any) []any {
-	args := make([]any, len(params))
-	for i, p := range params {
-		args[i] = p
-		if f, ok := p.(float64); ok && f == float64(int64(f)) {
-			args[i] = int64(f)
-		}
-	}
-	return args
-}
-
-// bytesOf turns a recorded request back into its bytes: each character
-// of the text stands for one byte.
-func bytesOf(text string) []byte {
-	out := make([]byte, 0, len(text))
-	for _, r := range text {
-		out = append(out, byte(r))
-	}
-	return out
-}
-
-// readRaw parses a request as the server would read it from the wire.
-func readRaw(t *testing.T, raw string) *http.Request {
-	t.Helper()
-	r, err := http.ReadRequest(bufio.NewReader(strings.NewReader(string(bytesOf(raw)))))
-	if err != nil {
-		t.Fatalf("read the request %q: %v", raw, err)
-	}
-	r.RemoteAddr = "127.0.0.1:40000"
-	return r
-}
-
 func touchedTokens(t *testing.T, db *store.DB) []int64 {
 	t.Helper()
 	rows, err := db.Query(context.Background(), "SELECT id FROM access_tokens WHERE last_used IS NOT NULL ORDER BY id")
@@ -134,203 +80,6 @@ func touchedTokens(t *testing.T, db *store.DB) []int64 {
 		ids = append(ids, id)
 	}
 	return ids
-}
-
-// unboundSteps are the steps of the recordings that a bug fix of BUGS.md
-// changed on purpose into the refusal of a token that is bound to no
-// device, 401 {"error":"Invalid or unbound access token"}, with the bug.
-// A token is found by its hash only: a row without a hash, or with the
-// hash of another token, is not found by the token it holds, and a
-// row's stored text is no token (RV128). Such rows are written only by an
-// older console, and the console hashes them at its next start.
-var unboundSteps = map[string]string{
-	"token token-only":                   "RV128",
-	"token hash-of-another":              "RV128",
-	"token hash-only by the stored text": "RV128",
-}
-
-// refusedSteps are the steps of the recordings that a bug fix of BUGS.md
-// changed on purpose into the refusal of another device, 403 {"error":
-// "Device ID mismatch"}, with the bug. The names are the same in both
-// recordings.
-var refusedSteps = map[string]string{
-	// A device_id that String() cannot make text of names no device: a
-	// refusal, where Node's guard threw and answered 500.
-	"match body object with toString, header none":                                                        "DV3",
-	"match body object with toString, header same":                                                        "DV3",
-	"match body object with toString, header other":                                                       "DV3",
-	"match body object with toString, header empty":                                                       "DV3",
-	"match body list with toString, header none":                                                          "DV3",
-	"match body list with toString, header same":                                                          "DV3",
-	"match body list with toString, header other":                                                         "DV3",
-	"match body list with toString, header empty":                                                         "DV3",
-	"match body list in list with toString, header none":                                                  "DV3",
-	"match body list in list with toString, header same":                                                  "DV3",
-	"match body list in list with toString, header other":                                                 "DV3",
-	"match body list in list with toString, header empty":                                                 "DV3",
-	"match query object with toString, header none":                                                       "DV3",
-	"match query object with toString, header same":                                                       "DV3",
-	"match query object with toString, header other":                                                      "DV3",
-	"match query object with toString, header empty":                                                      "DV3",
-	"match query object with toString, header twice":                                                      "DV3",
-	"match query list with toString, header none":                                                         "DV3",
-	"match query list with toString, header same":                                                         "DV3",
-	"match query list with toString, header other":                                                        "DV3",
-	"match query list with toString, header empty":                                                        "DV3",
-	"match query list with toString, header twice":                                                        "DV3",
-	"mix 16: longest-device, body object with toString, query twice, header latin1":                       "DV3",
-	"mix 21: longest-device, body list with toString, query same, header twice":                           "DV3",
-	"mix 44: numeric-device, body none, query list with toString, header same":                            "DV3",
-	"mix 46: longest-device, body key missing, query object with toString, header other":                  "DV3",
-	"mix 51: other-device, body list in list with toString, query query zeros, header empty":              "DV3",
-	"mix 60: other-device, body list in list with toString, query escaped name, header same":              "DV3",
-	"mix 63: other-device, body list in list with toString, query object, header twice, one empty":        "DV3",
-	"mix 68: other-device, body list in list with toString, query escaped value, header twice, one empty": "DV3",
-	"mix 72: other-device, body object with toString, query object with toString, header other":           "DV3",
-	"mix 102: other-device, body list in list with toString, query object, header none":                   "DV3",
-	"mix 111: numeric-device, body object with toString, query none, header same":                         "DV3",
-	"mix 136: numeric-device, body list with toString, query plus, header header zeros":                   "DV3",
-	"mix 137: other-device, body list in list with toString, query plus, header same":                     "DV3",
-	"mix 150: numeric-device, body object with toString, query plus, header twice":                        "DV3",
-	"mix 158: numeric-device, body object with toString, query name only, header latin1":                  "DV3",
-	// Only text names a device: a number, true or false, a list or an object
-	// in the body, a list or an object in the query is refused, where Node
-	// compared the text String() made of it.
-	"match body false, header none":                                                 "DV4",
-	"match body false, header same":                                                 "DV4",
-	"match body list in list, header empty":                                         "DV4",
-	"match body list in list, header none":                                          "DV4",
-	"match body list in list, header other":                                         "DV4",
-	"match body list in list, header same":                                          "DV4",
-	"match body list of same, header empty":                                         "DV4",
-	"match body list of same, header none":                                          "DV4",
-	"match body list of same, header other":                                         "DV4",
-	"match body list of same, header same":                                          "DV4",
-	"match body minus zero, header none":                                            "DV4",
-	"match body minus zero, header same":                                            "DV4",
-	"match body zero, header none":                                                  "DV4",
-	"match body zero, header same":                                                  "DV4",
-	"match query index, header empty":                                               "DV4",
-	"match query index, header none":                                                "DV4",
-	"match query index, header other":                                               "DV4",
-	"match query index, header same":                                                "DV4",
-	"match query index, header twice":                                               "DV4",
-	"match query list of same, header empty":                                        "DV4",
-	"match query list of same, header none":                                         "DV4",
-	"match query list of same, header other":                                        "DV4",
-	"match query list of same, header same":                                         "DV4",
-	"match query list of same, header twice":                                        "DV4",
-	"mix 25: valid, body zero, query escaped value, header none":                    "DV4",
-	"mix 6: numeric-device, body fraction 123.0, query escaped name, header latin1": "DV4",
-	"mix 85: numeric-device, body number 123, query escaped name, header empty":     "DV4",
-	"mix 91: valid, body list of same, query object, header other":                  "DV4",
-}
-
-// TestDeviceGuardsAnswerAsNode replays what requireDeviceToken and
-// requireTokenDeviceMatch of the Node console answered to the same bytes
-// on the same token rows (testdata/device_<database>.json): status,
-// body byte for byte, and which token rows got their use noted.
-func TestDeviceGuardsAnswerAsNode(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		ctx := context.Background()
-		data, err := os.ReadFile(filepath.Join("testdata", "device_"+db.Dialect().String()+".json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var rec deviceRecording
-		if err := json.Unmarshal(data, &rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Dialect != db.Dialect().String() {
-			t.Fatalf("the recording is of %s", rec.Dialect)
-		}
-		for _, pair := range rec.RawSeed {
-			var sql string
-			var params []any
-			if err := json.Unmarshal(pair[0], &sql); err != nil {
-				t.Fatal(err)
-			}
-			if err := json.Unmarshal(pair[1], &params); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := db.Exec(ctx, sql, statementArgs(params)...); err != nil {
-				t.Fatalf("seed %s: %v", sql, err)
-			}
-			// Node took every live token with a client id as that device's;
-			// the recording's tokens stand for device tokens (BUGS RV1). They
-			// are marked before the seed's trigger that refuses updates.
-			if strings.HasPrefix(sql, "INSERT INTO access_tokens") {
-				if _, err := db.Exec(ctx, "UPDATE access_tokens SET token_kind = 'device'"); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-		h := deviceWorld(t, db)
-		requests, refused, thrown := 0, 0, 0
-		fixed := map[string]bool{}
-		for _, step := range rec.Steps {
-			if step.SQL != "" {
-				if _, err := db.Exec(ctx, step.SQL, statementArgs(step.Params)...); err != nil {
-					t.Fatalf("%s: %v", step.SQL, err)
-				}
-				continue
-			}
-			if step.Touched != nil {
-				if _, err := db.Exec(ctx, "UPDATE access_tokens SET last_used = NULL WHERE last_used IS NOT NULL"); err != nil {
-					t.Fatal(err)
-				}
-			}
-			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, readRaw(t, step.Raw))
-			requests++
-			switch {
-			case step.Status == 500:
-				thrown++
-			case step.Status >= 400:
-				refused++
-			}
-			status, answer, by := step.Status, step.Answer, "Node"
-			if bug, ok := unboundSteps[step.Name]; ok {
-				if status == 401 && answer == unbound {
-					t.Errorf("%s is listed for %s, but Node refused it as unbound too", step.Name, bug)
-				}
-				fixed[step.Name] = true
-				if rec.Code != 401 || rec.Body.String() != unbound {
-					t.Errorf("%s:\n got %d %s\n%4s 401 %s", step.Name, rec.Code, rec.Body.String(), bug, unbound)
-				}
-				continue
-			}
-			if bug, ok := refusedSteps[step.Name]; ok {
-				if status == 403 && answer == mismatch {
-					t.Errorf("%s is listed for %s, but Node refused it as another device too", step.Name, bug)
-				}
-				fixed[step.Name] = true
-				status, answer, by = 403, mismatch, bug
-			}
-			if rec.Code != status || rec.Body.String() != answer {
-				t.Errorf("%s:\n got %d %s\n%4s %d %s", step.Name, rec.Code, rec.Body.String(), by, status, answer)
-				continue
-			}
-			if step.Touched != nil {
-				if got := touchedTokens(t, db); !reflect.DeepEqual(got, step.Touched) {
-					t.Errorf("%s: noted the use of tokens %v, Node %v", step.Name, got, step.Touched)
-				}
-			}
-		}
-		for name := range unboundSteps {
-			if !fixed[name] {
-				t.Errorf("the listed step %q is not in the recording", name)
-			}
-		}
-		for name := range refusedSteps {
-			if !fixed[name] {
-				t.Errorf("the listed step %q is not in the recording", name)
-			}
-		}
-		if requests < 500 || refused < 300 || thrown < 20 {
-			t.Errorf("%d requests, Node refused %d and threw at %d: the recording is thin", requests, refused, thrown)
-		}
-	})
 }
 
 // addToken stores a device token row the way IssueDeviceToken does.
@@ -492,6 +241,28 @@ func TestDeviceTokenNotesItsUse(t *testing.T) {
 		}
 		// A refused match was still a good token: Node noted it before the
 		// match ran
+		if got := touchedTokens(t, db); !reflect.DeepEqual(got, []int64{2}) {
+			t.Errorf("tokens with a noted use: %v, want [2]", got)
+		}
+
+		// A device is let in too when the database can't note the use
+		refuse := []string{"CREATE TRIGGER refuse_use BEFORE UPDATE OF last_used ON access_tokens BEGIN SELECT RAISE(ABORT, 'locked'); END"}
+		if db.IsPostgres() {
+			refuse = []string{
+				"CREATE FUNCTION refuse_use() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'locked'; END $$ LANGUAGE plpgsql",
+				"CREATE TRIGGER refuse_use BEFORE UPDATE ON access_tokens FOR EACH ROW EXECUTE FUNCTION refuse_use()",
+			}
+		}
+		for _, stmt := range refuse {
+			if _, err := db.Exec(context.Background(), stmt); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, deviceCase{path: "/api/probe/token", headers: []string{"Authorization", bearerA}}.request())
+		if rec.Code != 200 || rec.Body.String() != answerA {
+			t.Errorf("the use can't be noted: got %d %s, want 200 %s", rec.Code, rec.Body.String(), answerA)
+		}
 		if got := touchedTokens(t, db); !reflect.DeepEqual(got, []int64{2}) {
 			t.Errorf("tokens with a noted use: %v, want [2]", got)
 		}

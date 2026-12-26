@@ -7,8 +7,7 @@
 // A group is one package under console/routes, named after the Node route
 // file it replaces, with a Register function. Register lists every route
 // with its guards in the order of the Node file, so the two read alike.
-// The group below is complete: copy it. The same code is compiled and run
-// in example_test.go.
+// The group below is complete: copy it.
 //
 //	// Package notes holds the notes people leave on a device.
 //	package notes
