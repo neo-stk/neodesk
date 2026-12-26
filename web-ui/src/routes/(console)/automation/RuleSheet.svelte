@@ -47,6 +47,7 @@
 	import {
 		DEFAULT_COOLDOWN_SECONDS,
 		offerWazuhType,
+		ruleNameText,
 		WAZUH_RULE_TYPE,
 		type WazuhRuleField
 	} from '#lib/integrations/wazuh/alerts.ts';
@@ -345,7 +346,7 @@
 					);
 				}
 			}
-			toast.success(t('automation.rule_saved', { name: check.body.name }));
+			toast.success(t('automation.rule_saved', { name: ruleNameText(check.body.name) }));
 			onsaved();
 		}
 	});
@@ -665,7 +666,7 @@
 
 {#if askTurnOff}
 	<SnoozeDialog
-		question={snoozeQuestion('turn_off', t, { rule: form.values.name || rule?.name || '' })}
+		question={snoozeQuestion('turn_off', t, { rule: ruleNameText(form.values.name || rule?.name || '') })}
 		onanswer={answerTurnOff}
 		onclose={() => (askTurnOff = false)}
 	/>
