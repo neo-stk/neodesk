@@ -140,6 +140,7 @@
 	// ── Turned off by the reader ──
 
 	let unsubscribed = $state.raw<Record<string, string[]>>({});
+	let unsubscribedError = $state('');
 	const UNSUB_KINDS = ['chat', 'alert', 'help'] as const;
 	const unsubLabel = (k: string) => t(`settings.email.unsubscribed_${k}`);
 	const anyUnsubscribed = $derived(UNSUB_KINDS.some((k) => (unsubscribed[k] ?? []).length > 0));
@@ -147,16 +148,17 @@
 	async function loadUnsubscribed() {
 		try {
 			unsubscribed = (await getUnsubscribed()).unsubscribed;
-		} catch {
-			unsubscribed = {};
+			unsubscribedError = '';
+		} catch (err) {
+			unsubscribedError = errorText(err, t('errors.server_error'));
 		}
 	}
 
 	async function turnOn(k: string, address: string) {
 		try {
 			unsubscribed = (await resubscribe(k, address)).unsubscribed;
-		} catch {
-			/* the list stays as it was */
+		} catch (err) {
+			unsubscribedError = errorText(err, t('errors.server_error'));
 		}
 	}
 
@@ -306,7 +308,9 @@
 	title={t('settings.email.unsubscribed_title')}
 	description={t('settings.email.unsubscribed_note')}
 >
-	{#if !anyUnsubscribed}
+	{#if unsubscribedError}
+		<States kind="error" message={unsubscribedError} onretry={() => void loadUnsubscribed()} />
+	{:else if !anyUnsubscribed}
 		<p class="hint">{t('settings.email.unsubscribed_none')}</p>
 	{:else}
 		<ul class="mails-unsub">

@@ -267,7 +267,13 @@ func (s *Service) sendBranded(ctx context.Context, m Email, unreadable error) (b
 	}
 	sent := false
 	for _, addr := range splitRecipients(m.To, m.ToList) {
-		if s.Unsubscribed(ctx, m.Mail.Unsubscribe, addr) {
+		off, err := s.Unsubscribed(ctx, m.Mail.Unsubscribe, addr)
+		if err != nil {
+			// Better a mail less than one to somebody who turned them off
+			s.log.Error("Not sent: who turned these mails off can't be read: " + err.Error())
+			break
+		}
+		if off {
 			s.log.Info("Not sent: the recipient turned these mails off")
 			continue
 		}

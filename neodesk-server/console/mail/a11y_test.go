@@ -2,9 +2,11 @@ package mail
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/i18n"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
@@ -310,4 +313,62 @@ func TestUnsubscribe(t *testing.T) {
 	if ok, _ := s.SendAlertEmail(ctx, testAlert, testRule("ops@example.org")); !ok {
 		t.Error("turned on again, still no mail")
 	}
+}
+
+// A list of unsubscribed addresses that can't be read is not written over,
+// and nobody is mailed meanwhile.
+func TestUnsubscribedListThatCannotBeRead(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.Migrated(t)
+	storeConfig(t, db, fullConfig)
+	s, transport, _ := newTestService(db, map[string]string{"PANEL_PUBLIC_URL": "https://console.example.org"}, Options{})
+	const broken = `{"alert":["a@example.org"`
+	if err := setSetting(ctx, db, unsubscribedRow, broken); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetUnsubscribed(ctx, NotifyAlert, "b@example.org", true); err == nil {
+		t.Error("an address was added to a list that can't be read")
+	}
+	if raw, _, err := getSetting(ctx, db, unsubscribedRow); err != nil || raw != broken {
+		t.Errorf("the list is now %q, %v", raw, err)
+	}
+	if ok, _ := s.SendAlertEmail(ctx, testAlert, testRule("a@example.org")); ok || len(transport.sends) != 0 {
+		t.Errorf("%d mails sent without knowing who turned them off", len(transport.sends))
+	}
+}
+
+// People who unsubscribe at the same moment are all on the list, and links
+// made at the same moment without a key all work.
+func TestUnsubscribesAtTheSameMoment(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		s, _, _ := newTestService(db, nil, Options{})
+		const people = 8
+		tokens := make([]string, people)
+		var wg sync.WaitGroup
+		for i := range people {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				addr := fmt.Sprintf("p%d@example.org", i)
+				var err error
+				if tokens[i], err = s.UnsubscribeToken(ctx, NotifyAlert, addr); err != nil {
+					t.Error(err)
+				}
+				if err := s.SetUnsubscribed(ctx, NotifyAlert, addr, true); err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		wg.Wait()
+		list, err := s.UnsubscribedList(ctx)
+		if err != nil || len(list[NotifyAlert]) != people {
+			t.Errorf("unsubscribed %v, %v, want %d addresses", list[NotifyAlert], err, people)
+		}
+		for i, token := range tokens {
+			if _, _, ok := s.ReadUnsubscribeToken(ctx, token); !ok {
+				t.Errorf("link %d does not work", i)
+			}
+		}
+	})
 }

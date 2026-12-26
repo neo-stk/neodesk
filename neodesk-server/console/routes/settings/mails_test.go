@@ -128,6 +128,14 @@ func TestUnsubscribeLink(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		off := func() bool {
+			t.Helper()
+			off, err := svc.Unsubscribed(ctx, mail.NotifyAlert, "ops@example.org")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return off
+		}
 		base := "http://" + w.Addr() + mail.UnsubscribePath + "?t=" + url.QueryEscape(token)
 		get, err := http.Get(base)
 		if err != nil {
@@ -135,7 +143,7 @@ func TestUnsubscribeLink(t *testing.T) {
 		}
 		page, _ := io.ReadAll(get.Body)
 		get.Body.Close()
-		if get.StatusCode != http.StatusOK || !strings.Contains(string(page), "<form method=\"post\"") || svc.Unsubscribed(ctx, mail.NotifyAlert, "ops@example.org") {
+		if get.StatusCode != http.StatusOK || !strings.Contains(string(page), "<form method=\"post\"") || off() {
 			t.Fatalf("open: %d %s", get.StatusCode, page)
 		}
 		bad, err := http.Post("http://"+w.Addr()+mail.UnsubscribePath+"?t="+url.QueryEscape(token+"x"), "application/x-www-form-urlencoded", strings.NewReader("List-Unsubscribe=One-Click"))
@@ -143,7 +151,7 @@ func TestUnsubscribeLink(t *testing.T) {
 			t.Fatal(err)
 		}
 		bad.Body.Close()
-		if bad.StatusCode != http.StatusNotFound || svc.Unsubscribed(ctx, mail.NotifyAlert, "ops@example.org") {
+		if bad.StatusCode != http.StatusNotFound || off() {
 			t.Errorf("a changed link: %d", bad.StatusCode)
 		}
 		post, err := http.Post(base, "application/x-www-form-urlencoded", strings.NewReader("List-Unsubscribe=One-Click"))
@@ -151,15 +159,28 @@ func TestUnsubscribeLink(t *testing.T) {
 			t.Fatal(err)
 		}
 		post.Body.Close()
-		if post.StatusCode != http.StatusOK || !svc.Unsubscribed(ctx, mail.NotifyAlert, "ops@example.org") {
+		if post.StatusCode != http.StatusOK || !off() {
 			t.Fatalf("one-click: %d", post.StatusCode)
 		}
 		admin := w.As("admin")
 		if res := admin.Do("GET", "/api/settings/email/unsubscribed", ""); !strings.Contains(res.Body, `"alert":["ops@example.org"]`) {
 			t.Errorf("list: %s", res.Body)
 		}
-		if res := admin.Do("POST", "/api/settings/email/unsubscribed/resubscribe", `{"kind":"alert","address":"ops@example.org"}`, "Content-Type", "application/json"); res.Status != http.StatusOK || svc.Unsubscribed(ctx, mail.NotifyAlert, "ops@example.org") {
+		if res := admin.Do("POST", "/api/settings/email/unsubscribed/resubscribe", `{"kind":"alert","address":"ops@example.org"}`, "Content-Type", "application/json"); res.Status != http.StatusOK || off() {
 			t.Errorf("resubscribe: %d %s", res.Status, res.Body)
+		}
+		// While the list can't be read, neither the link nor the admin is told it worked
+		exec(t, db, `UPDATE settings SET value = 'broken' WHERE key = 'mail_unsubscribed'`)
+		failed, err := http.Post(base, "application/x-www-form-urlencoded", strings.NewReader("List-Unsubscribe=One-Click"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		failed.Body.Close()
+		if failed.StatusCode != http.StatusInternalServerError {
+			t.Errorf("one-click on a list that can't be read: %d", failed.StatusCode)
+		}
+		if res := admin.Do("POST", "/api/settings/email/unsubscribed/resubscribe", `{"kind":"alert","address":"ops@example.org"}`, "Content-Type", "application/json"); res.Status != http.StatusInternalServerError {
+			t.Errorf("resubscribe on a list that can't be read: %d %s", res.Status, res.Body)
 		}
 	})
 }
