@@ -131,6 +131,17 @@ func TestShardRunsOnePerPartLongestFirst(t *testing.T) {
 	}
 }
 
+func TestPartsOfAPackageRunOneAfterTheOther(t *testing.T) {
+	parts := joinParts([]shardPart{
+		{pkg: "./a", seconds: 100},
+		{pkg: "./users", seconds: 150, split: true, test: "TestLong", names: []string{"sqlite"}},
+		{pkg: "./users", seconds: 50, split: true, rest: true, others: []string{"TestLong"}},
+	})
+	if got, want := packageQueues(parts), [][]int{{0, 2}, {1}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("queues %v, want %v", got, want)
+	}
+}
+
 func TestPoolRunsInOrderAndAtMostSlotsAtATime(t *testing.T) {
 	var mu sync.Mutex
 	running, most := 0, 0

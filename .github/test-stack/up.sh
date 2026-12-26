@@ -80,7 +80,7 @@ case "$cmd" in
         done
         ;;
     *)
-        sed -n '2,17p' "$0"
+        sed -n '2,18p' "$0"
         exit 2
         ;;
 esac

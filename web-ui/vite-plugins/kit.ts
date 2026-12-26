@@ -6,8 +6,8 @@
  *
  * In a git checkout the kit must also be at the commit the checkout pins: a
  * git pull moves the pin, not the kit. An older kit is brought there the same
- * way; a kit with commits of its own past the pin, or with changes, stops
- * the build with what to run. A folder that is no git checkout (the
+ * way; a kit with commits past the pin or on no remote branch, or with
+ * changes, stops the build with what to run. A folder that is no git checkout (the
  * release's source archive, a Docker build) is built with the kit it holds.
  */
 import { execFileSync } from 'node:child_process';
@@ -50,6 +50,8 @@ export function ensureKit(dir: string = KIT_DIR): void {
 		);
 	if (have && git(dir, 'merge-base', '--is-ancestor', pinned, have) !== null)
 		throw stop('the kit has commits past the pin');
+	if (have && !git(dir, 'branch', '--remotes', '--contains', have))
+		throw stop('the kit has commits that are on no remote branch');
 	if (git(dir, 'status', '--porcelain')) throw stop('the kit has changes');
 	git(parent, 'submodule', 'update', '--init', '--', name);
 	if (git(dir, 'rev-parse', 'HEAD') !== pinned) throw stop('fetching the pinned commit failed');

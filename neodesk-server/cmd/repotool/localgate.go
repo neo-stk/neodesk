@@ -122,12 +122,11 @@ func parseGateArgs(args []string, getenv func(string) string, root string) (gate
 		case "--preflight-only":
 			opts.preflightOnly = true
 		case "--report-dir":
-			value := ""
-			if i+1 < len(args) {
-				i++
-				value = args[i]
+			i++
+			if i >= len(args) || args[i] == "" {
+				return opts, errors.New("--report-dir needs a folder")
 			}
-			opts.reportDir = fromRoot(root, value)
+			opts.reportDir = fromRoot(root, args[i])
 		case "--help", "-h":
 			opts.help = true
 		default:
@@ -259,9 +258,11 @@ func (g *gate) run(opts gateOptions) *gateReport {
 	}()
 	if postgres.name != "" {
 		if docker := g.executable("docker"); docker != "" {
-			cmd := exec.Command(docker, "rm", "--force", postgres.name)
-			cmd.Dir = g.root
-			_ = cmd.Run()
+			for _, args := range [][]string{{"rm", "--force", postgres.name}, {"network", "rm", postgres.name}} {
+				cmd := exec.Command(docker, args...)
+				cmd.Dir = g.root
+				_ = cmd.Run()
+			}
 		}
 	}
 	finished := isoNow()
@@ -1000,7 +1001,7 @@ func (g *gate) runInstallerChecks(tools gateTools) {
 	}
 	slices.Sort(files)
 	files = slices.Compact(files)
-	g.runCheck("bash-syntax", "Parse Bash installers and local wrappers", tools["bash"], append([]string{"-n"}, files...), runOptions{timeout: time.Minute})
+	// ShellCheck parses every script too; bash -n would read only the first
 	g.runCheck("shellcheck", "Run ShellCheck on installers and wrappers", tools["shellcheck"], append([]string{"--severity=error"}, files...), runOptions{timeout: 2 * time.Minute})
 
 	for _, c := range [][3]string{
@@ -1026,11 +1027,7 @@ func (g *gate) runInstallerChecks(tools gateTools) {
 
 func (g *gate) runSecurityChecks(tools gateTools) {
 	g.runCheck("gitleaks", "Scan repository for secrets with gitleaks", tools["gitleaks"], []string{
-		"detect", "--source", ".", "--config", ".github/gitleaks.toml",
-		"--exclude", ".local-test-results/**",
-		"--exclude", "**/node_modules/**",
-		"--exclude", "**/*_old/**",
-		"--exclude", ".cargo-cache/**",
+		"detect", "--source", ".", "--no-git", "--redact", "--config", ".github/gitleaks.toml", "--exit-code", "1",
 	}, runOptions{cwd: g.root, timeout: securityTimeout})
 	g.runCheck("sensitive-paths", "Scan for operator-specific sensitive paths", tools["bash"],
 		[]string{"scripts/check-no-sensitive-paths.sh"}, runOptions{cwd: g.root, timeout: 2 * time.Minute})
@@ -1071,6 +1068,9 @@ func (g *gate) runComposeConfigChecks(tools gateTools) dockerBuilds {
 	return dockerBuilds{singleBuilt: single.Status == "PASS"}
 }
 
+// postgresInstance is the gate's PostgreSQL container, in a Docker network
+// with the same name. dsn reaches it from this machine, containerDSN from a
+// container in that network.
 type postgresInstance struct{ name, dsn, containerDSN string }
 
 var (
@@ -1080,9 +1080,15 @@ var (
 
 func (g *gate) startPostgres(tools gateTools) postgresInstance {
 	p := postgresInstance{name: fmt.Sprintf("neodesk-local-gate-postgres-%d-%d", os.Getpid(), time.Now().UnixMilli())}
+	network := g.runCheck("postgres-network", "Create a Docker network for PostgreSQL", tools["docker"],
+		[]string{"network", "create", "--label", "com.neodesk.local-gate=true", p.name}, runOptions{cwd: g.root})
+	if network.Status != "PASS" {
+		return p
+	}
 	start := g.runCheck("postgres-start", "Start isolated PostgreSQL container", tools["docker"], []string{
 		"run", "--detach",
 		"--name", p.name,
+		"--network", p.name,
 		"--label", "com.neodesk.local-gate=true",
 		"--publish", "127.0.0.1::5432",
 		"--env", "POSTGRES_USER=neodesk",
@@ -1116,7 +1122,7 @@ func (g *gate) startPostgres(tools gateTools) postgresInstance {
 		return p
 	}
 	p.dsn = "postgres://neodesk:" + postgresPassword + "@127.0.0.1:" + m[1] + "/neodesk?sslmode=disable"
-	p.containerDSN = "postgres://neodesk:" + postgresPassword + "@host.docker.internal:" + m[1] + "/neodesk?sslmode=disable"
+	p.containerDSN = "postgres://neodesk:" + postgresPassword + "@" + p.name + ":5432/neodesk?sslmode=disable"
 	g.addInternal("postgres-ready", "Wait for isolated PostgreSQL", "PASS", "PostgreSQL is ready on an ephemeral local port "+m[1], internalExtra{})
 	return p
 }
@@ -1130,7 +1136,7 @@ func (g *gate) runDockerRuntimeChecks(tools gateTools, p postgresInstance, build
 	g.runRepotool("docker-smoke-sqlite", "Smoke-test local Docker image with SQLite", []string{"docker-smoke", "--database-type", "sqlite"})
 	if p.containerDSN != "" {
 		g.runRepotool("docker-smoke-postgres", "Smoke-test local Docker image with PostgreSQL",
-			[]string{"docker-smoke", "--database-type", "postgres", "--database-url", p.containerDSN})
+			[]string{"docker-smoke", "--database-type", "postgres", "--database-url", p.containerDSN, "--network", p.name})
 	} else {
 		g.addInternal("docker-smoke-postgres", "Smoke-test local Docker image with PostgreSQL", "BLOCKED", "PostgreSQL container was not ready", internalExtra{})
 	}

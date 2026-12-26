@@ -20,6 +20,7 @@ useDefault = true
     '''docs/private/''',
     '''scripts/check-no-sensitive-paths\.sh''',
     '''\.cargo-cache/''',
+    '''\.local-test-results/''',
     '''node_modules/''',
     '''neodesk-agent-client/src-tauri/binaries/''',
     '''neodesk-agent-client/src-tauri/target/''',

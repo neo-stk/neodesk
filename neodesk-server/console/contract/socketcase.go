@@ -201,9 +201,10 @@ func (sk *Socket) forGolden(messages int) *Socket {
 	return &step
 }
 
-// socketStep runs a socket case for a browser and returns its answer.
+// socketStep runs a socket case for a browser and returns its answer. It
+// fails when a message of the step cannot be filled in.
 // messages is how many the golden has for the role (expectedMessages).
-func (s *Suite) socketStep(sess *Session, c *Case, tn *turn, request Request, messages int) Answer {
+func (s *Suite) socketStep(sess *Session, c *Case, tn *turn, request Request, messages int) (Answer, error) {
 	sk := c.Socket.forGolden(messages)
 	n := s.Client.norm()
 	ts := tn.sockets[sk.Name]
@@ -216,19 +217,19 @@ func (s *Suite) socketStep(sess *Session, c *Case, tn *turn, request Request, me
 			if errors.Is(err, context.DeadlineExceeded) {
 				failed = "timeout"
 			}
-			return Answer{Failed: failed, Body: Body{Kind: BodyEmpty}}
+			return Answer{Failed: failed, Body: Body{Kind: BodyEmpty}}, nil
 		}
 		ts = &turnSocket{conn: d.conn, status: d.status}
 		tn.sockets[sk.Name] = ts
 		if d.conn == nil {
 			answer := NewAnswer(d.status, d.header, d.body, false, n)
 			answer.raw = &rawAnswer{status: d.status, header: d.header.Clone(), body: d.body}
-			return answer
+			return answer, nil
 		}
 		return s.socketAnswer(ts, sk, tn, d.protocol)
 	}
 	if ts.conn == nil || ts.closeShown {
-		return socketNotOpen(ts.status, n)
+		return socketNotOpen(ts.status, n), nil
 	}
 	return s.socketAnswer(ts, sk, tn, "")
 }
@@ -277,34 +278,49 @@ func (sess *Session) socketHeaders(r Request, sk *Socket, c *Client) http.Header
 	return h
 }
 
-// socketAnswer sends the step's messages, collects what comes back and
-// builds the answer.
-func (s *Suite) socketAnswer(ts *turnSocket, sk *Socket, tn *turn, protocol string) Answer {
-	n := s.Client.norm()
-	for _, m := range sk.Send {
+// outgoing are the step's messages with their variables and secrets filled
+// in.
+func (sk *Socket) outgoing(tn *turn) ([]socketMessage, error) {
+	var out []socketMessage
+	for i, m := range sk.Send {
+		var data []byte
 		var err error
 		switch v := m.(type) {
 		case SocketBinary:
-			err = ts.conn.send(true, v)
+			data = v
 		case string:
-			text, ferr := tn.fill(v)
-			if ferr != nil {
-				err = ferr
-				break
-			}
-			err = ts.conn.send(false, []byte(text))
+			var text string
+			text, err = tn.fill(v)
+			data = []byte(text)
 		default:
-			value, ferr := decodeJSON(encodeJSON(v))
-			if ferr == nil {
-				value, ferr = tn.fillJSON(value)
+			var value any
+			if value, err = decodeJSON(encodeJSON(v)); err == nil {
+				value, err = tn.fillJSON(value)
 			}
-			if ferr != nil {
-				err = ferr
-				break
+			if err == nil {
+				data = encodeJSON(value)
 			}
-			err = ts.conn.send(false, encodeJSON(value))
 		}
 		if err != nil {
+			return nil, fmt.Errorf("socket %s, message %d: %w", sk.Name, i+1, err)
+		}
+		_, binary := m.(SocketBinary)
+		out = append(out, socketMessage{binary: binary, data: data})
+	}
+	return out, nil
+}
+
+// socketAnswer sends the step's messages, collects what comes back and
+// builds the answer.
+func (s *Suite) socketAnswer(ts *turnSocket, sk *Socket, tn *turn, protocol string) (Answer, error) {
+	messages, err := sk.outgoing(tn)
+	if err != nil {
+		return Answer{}, err
+	}
+	n := s.Client.norm()
+	for _, m := range messages {
+		// The console may close the socket first, which the answer shows
+		if ts.conn.send(m.binary, m.data) != nil {
 			break
 		}
 	}
@@ -363,7 +379,7 @@ func (s *Suite) socketAnswer(ts *turnSocket, sk *Socket, tn *turn, protocol stri
 	answer := NewAnswer(http.StatusSwitchingProtocols, http.Header{"Content-Type": {"application/json"}}, body, false, n)
 	delete(answer.Headers, "content-type")
 	answer.raw = &rawAnswer{status: http.StatusSwitchingProtocols, header: http.Header{"Content-Type": {"application/json"}}, body: body}
-	return answer
+	return answer, nil
 }
 
 // keeps reports whether a message passes the step's filter.

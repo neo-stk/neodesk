@@ -424,10 +424,11 @@ func (b versionBump) updateChangelog(old, next string, dryRun bool) (bool, error
 	content := string(data)
 	today := b.now().UTC().Format("2006-01-02")
 	const unreleased = "## [Unreleased]"
-	header := "## [" + next + "] — " + today
-	if strings.Contains(content, header) {
+	section := "## [" + next + "]"
+	if strings.Contains(content, section) {
 		return false, nil
 	}
+	header := section + " — " + today
 	if strings.Contains(content, unreleased) {
 		content = strings.Replace(content, unreleased, header, 1)
 	} else {

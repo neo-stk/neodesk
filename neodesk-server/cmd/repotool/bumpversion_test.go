@@ -271,6 +271,10 @@ func TestBumpVersionChangelog(t *testing.T) {
 			"## [Unreleased]\n\n## [3.5.271] — 2026-11-22\n",
 			"## [Unreleased]\n\n## [3.5.271] — 2026-11-22\n",
 		},
+		"the section exists with an earlier date": {
+			"## [Unreleased]\n\n## [3.5.271] — 2026-11-20\n",
+			"## [Unreleased]\n\n## [3.5.271] — 2026-11-20\n",
+		},
 		"the link exists, two unreleased sections": {
 			"## [Unreleased]\n\n- a\n\n## [Unreleased]\n\n[3.5.271]: https://example.test\n",
 			"## [Unreleased]\n\n### Changed\n- _(none yet)_\n\n---\n\n## [3.5.271] — 2026-11-22\n\n- a\n\n## [Unreleased]\n\n[3.5.271]: https://example.test\n",
