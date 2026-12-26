@@ -3669,6 +3669,7 @@
     "reset_message": "Vaše vlastní nástěnky se smažou a stránka Domů bude zase jako na začátku, se všemi sdílenými nástěnkami.",
     "reset_title": "Obnovit vaše nástěnky?",
     "saved": "Nástěnka uložena.",
+    "load_failed": "Vaše nástěnky se nepodařilo načíst.",
     "server_status": "Stav serveru",
     "server_uptime": "Webová konzole běží",
     "share": "Sdílet",

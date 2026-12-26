@@ -3650,6 +3650,7 @@
     "reset_message": "Le tue dashboard vengono eliminate e Home torna com'era all'inizio, con tutte le dashboard condivise visibili.",
     "reset_title": "Ripristinare le tue dashboard?",
     "saved": "Dashboard salvata.",
+    "load_failed": "Impossibile caricare le tue dashboard.",
     "server_status": "Stato del server",
     "server_uptime": "Console web attiva da",
     "share": "Condividi",

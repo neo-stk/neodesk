@@ -3656,6 +3656,7 @@
     "reset_message": "Dine egne dashbord slettes, og Hjem blir som den var fra start, med alle delte dashbord synlige.",
     "reset_title": "Tilbakestille dashbordene dine?",
     "saved": "Dashbordet er lagret.",
+    "load_failed": "Kunne ikke laste inn dashbordene dine.",
     "server_status": "Serverstatus",
     "server_uptime": "Nettkonsollen har kjørt i",
     "share": "Del",

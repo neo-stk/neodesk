@@ -3650,6 +3650,7 @@
     "reset_message": "你自己的儀表板會被刪除，「首頁」恢復為初始狀態，並顯示所有共用的儀表板。",
     "reset_title": "重設你的儀表板？",
     "saved": "儀表板已儲存。",
+    "load_failed": "無法載入你的儀表板。",
     "server_status": "服務器狀態",
     "server_uptime": "網頁主控台已執行",
     "share": "共用",

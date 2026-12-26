@@ -3656,6 +3656,7 @@
     "reset_message": "Dasbor milik Anda dihapus dan Beranda kembali seperti semula, dengan semua dasbor bersama ditampilkan.",
     "reset_title": "Atur ulang dasbor Anda?",
     "saved": "Dasbor disimpan.",
+    "load_failed": "Tidak dapat memuat dasbor Anda.",
     "server_status": "Status Server",
     "server_uptime": "Konsol web berjalan selama",
     "share": "Bagikan",

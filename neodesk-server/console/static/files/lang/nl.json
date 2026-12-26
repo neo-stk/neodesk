@@ -3650,6 +3650,7 @@
     "reset_message": "Je eigen dashboards worden verwijderd en Start is weer zoals het geleverd werd, met elk gedeeld dashboard zichtbaar.",
     "reset_title": "Je dashboards herstellen?",
     "saved": "Dashboard opgeslagen.",
+    "load_failed": "Je dashboards konden niet worden geladen.",
     "server_status": "Serverstatus",
     "server_uptime": "Webconsole draait al",
     "share": "Delen",

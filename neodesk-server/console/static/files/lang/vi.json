@@ -3656,6 +3656,7 @@
     "reset_message": "Các bảng thông tin riêng của bạn sẽ bị xóa và Trang chủ trở về như ban đầu, hiện mọi bảng thông tin được chia sẻ.",
     "reset_title": "Đặt lại bảng thông tin của bạn?",
     "saved": "Đã lưu bảng thông tin.",
+    "load_failed": "Không thể tải bảng thông tin của bạn.",
     "server_status": "Trạng thái máy chủ",
     "server_uptime": "Bảng điều khiển web đã chạy được",
     "share": "Chia sẻ",

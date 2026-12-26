@@ -3650,6 +3650,7 @@
     "reset_message": "你自己的仪表板将被删除，“主页”恢复为初始状态，并显示所有共享的仪表板。",
     "reset_title": "重置你的仪表板？",
     "saved": "仪表板已保存。",
+    "load_failed": "无法加载你的仪表板。",
     "server_status": "服务器状态",
     "server_uptime": "网页控制台已运行",
     "share": "共享",

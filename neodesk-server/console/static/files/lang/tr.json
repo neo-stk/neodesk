@@ -3656,6 +3656,7 @@
     "reset_message": "Kendi panolarınız silinir ve Ana sayfa, tüm paylaşılan panolar görünür şekilde ilk hâline döner.",
     "reset_title": "Panolarınız sıfırlansın mı?",
     "saved": "Pano kaydedildi.",
+    "load_failed": "Panolarınız yüklenemedi.",
     "server_status": "Sunucu Durumu",
     "server_uptime": "Web konsolu çalışma süresi",
     "share": "Paylaş",

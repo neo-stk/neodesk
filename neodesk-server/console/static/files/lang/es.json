@@ -3650,6 +3650,7 @@
     "reset_message": "Se eliminan tus propios paneles e Inicio vuelve a su estado original, con todos los paneles compartidos visibles.",
     "reset_title": "¿Restablecer tus paneles?",
     "saved": "Panel guardado.",
+    "load_failed": "No se pudieron cargar tus paneles.",
     "server_status": "Estado del servidor",
     "server_uptime": "La consola web lleva funcionando",
     "share": "Compartir",

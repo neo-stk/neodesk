@@ -44,6 +44,8 @@ export class Dashboards {
 	canPublish = $state(false);
 	loaded = $state(false);
 	failed = $state(false);
+	/** The account's own list is known. Until then nothing may be saved: a save replaces the whole list */
+	readonly ready = $derived(this.loaded && !this.failed);
 	/** The tab asked for in the address (?board=) */
 	asked = $state<string | null>(null);
 	editing = $state.raw<Editing | null>(null);
@@ -85,7 +87,7 @@ export class Dashboards {
 
 	/** Whether this account can change the open tab's widgets */
 	canEdit(tab: Tab | undefined = this.current): boolean {
-		return !!tab && (!tab.shared || this.canPublish);
+		return this.ready && !!tab && (!tab.shared || this.canPublish);
 	}
 
 	/* ── Own dashboards ── */

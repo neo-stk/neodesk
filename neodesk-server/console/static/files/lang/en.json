@@ -3650,6 +3650,7 @@
         "reset_message": "Your own dashboards are deleted and Home is back as it came, with every shared dashboard shown.",
         "reset_title": "Reset your dashboards?",
         "saved": "Dashboard saved.",
+        "load_failed": "Could not load your dashboards.",
         "server_status": "Server status",
         "server_uptime": "Web console running for",
         "share": "Share",
