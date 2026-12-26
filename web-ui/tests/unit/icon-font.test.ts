@@ -37,7 +37,10 @@ describe('the shipped icon font', () => {
 	}, 120_000);
 
 	test('draws one glyph for every icon name the console uses', () => {
-		const missing = [...scanned.keys()].filter((name) => glyphOf(name) === null);
+		// The missing names with the files that use them
+		const missing = [...scanned]
+			.filter(([name]) => glyphOf(name) === null)
+			.map(([name, files]) => [name, ...files]);
 		// Run `node scripts/update-material-symbols.ts` in web-ui when this fails
 		expect(missing).toEqual([]);
 		expect(scanned.size).toBeGreaterThan(100);

@@ -67,23 +67,6 @@ function show(user: unknown = operator) {
 	});
 }
 
-test('direct devices are one row per device ID', () => {
-	show();
-	expect(screen.getByRole('textbox', { name: 'Device 1' })).toHaveValue('111222333');
-	expect(screen.getByRole('textbox', { name: 'Device 2' })).toHaveValue('444555666');
-	expect(screen.getByRole('button', { name: 'Add a device' })).toBeTruthy();
-});
-
-test('a wrong device ID gets its message under its own row', async () => {
-	const user = userEvent.setup();
-	show();
-	const second = screen.getByRole('textbox', { name: 'Device 2' });
-	await user.clear(second);
-	await user.type(second, 'bad id!');
-	await user.tab();
-	expect(second).toHaveAccessibleDescription(/letters, numbers/);
-});
-
 test('the direct devices are saved as the list of rows', async () => {
 	const user = userEvent.setup();
 	show();

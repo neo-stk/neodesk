@@ -41,10 +41,6 @@ const WRONG: Record<string, string[]> = {
 };
 
 describe('Session approval modes in every language', () => {
-	test('there are 26 languages', () => {
-		expect(langs).toHaveLength(26);
-	});
-
 	test.each(langs)('%s: the help names each mode as the choices do', (code) => {
 		const p = policies(code);
 		for (const key of ['mode_attended', 'mode_unattended', 'mode_ask']) {

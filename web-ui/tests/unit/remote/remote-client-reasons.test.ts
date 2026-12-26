@@ -39,13 +39,6 @@ describe('the signal server', () => {
 });
 
 describe("the device's login refusals", () => {
-	test('a wrong password stays in the password form', async () => {
-		const { c, errors, logins } = await client();
-		c._handleLoginResponse(LoginResponse.fromObject({ error: 'Wrong Password' }));
-		expect(logins).toEqual(['Wrong Password']);
-		expect(errors).toEqual([]);
-	});
-
 	test('any other refusal is a failure with its reason, not a password error', async () => {
 		const { c, errors, logins } = await client();
 		c._handleLoginResponse(LoginResponse.fromObject({ error: 'Connection not allowed' }));

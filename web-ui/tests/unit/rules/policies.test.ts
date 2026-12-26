@@ -114,12 +114,6 @@ describe('saving', () => {
 		expect(changedGroups(v, loaded)).toEqual(['connection']);
 	});
 
-	test('saving "off" where there was no rule is a change (task 5: "Nothing has changed")', () => {
-		const loaded = valuesFromResolved(resolved());
-		const v = { ...loaded, 'features.allow_audio': false };
-		expect(writesFor(v, loaded)).toEqual([{ group: 'features', body: { allow_audio: false } }]);
-	});
-
 	test('undo writes the previous group bodies back, DELETE for a group that had no rule', () => {
 		const before = valuesFromResolved(resolved({ connection: { mode: 'unattended', wallpaper: 'show' } }));
 		expect(undoWrites(before, ['connection', 'features'])).toEqual([

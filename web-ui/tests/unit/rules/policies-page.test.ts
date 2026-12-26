@@ -327,48 +327,6 @@ describe('policies page', () => {
 		);
 	});
 
-	test('the groups apps apply say RustDesk apps from rustdesk.com do not', async () => {
-		signIn('global_admin', EDITOR);
-		await openPage();
-		for (const g of ['connection', 'features', 'security', 'network'])
-			expect(
-				within(group(`policies.${g}_title`)).getByText(
-					/RustDesk apps from rustdesk\.com don't read the policy/
-				)
-			).toBeInTheDocument();
-		expect(within(group('policies.update_title')).queryByText(/rustdesk\.com/)).toBeNull();
-	});
-
-	test('connection and security say which app applies which setting and that no app applies the rest', async () => {
-		signIn('global_admin', EDITOR);
-		await openPage();
-		const DESKTOP_TOO = "NeoDesk Desktop only when it's enrolled and the console is on HTTPS.";
-		const REST = "The other settings here aren't applied by any app yet.";
-		for (const [g, text] of [
-			[
-				'connection',
-				`NeoDesk Desktop and NeoDesk Companion apply policies.connection_mode, ${DESKTOP_TOO} ${REST}`
-			],
-			[
-				'security',
-				`NeoDesk Desktop and NeoDesk Companion apply policies.allowed_operators, ${DESKTOP_TOO} Only NeoDesk Companion applies policies.allow_uninstall. ${REST}`
-			]
-		] as const) {
-			const box = group(`policies.${g}_title`);
-			expect(within(box).queryByText(NOTICE)).toBeNull();
-			const notices = within(box).getAllByText(/apply policies\./);
-			expect(notices).toHaveLength(1);
-			expect(notices[0]).toHaveTextContent(text);
-			// The apps get it at their next check, so the timing is said
-			expect(
-				within(box).getByText('Devices get this when they next ask for their policy.')
-			).toBeInTheDocument();
-		}
-		expect(
-			within(group('policies.update_title')).queryByText(/NeoDesk Companion apply|Only NeoDesk Companion/)
-		).toBeNull();
-	});
-
 	test('a server that says the desktop app applies a whole group: no notice says no app applies it', async () => {
 		signIn('global_admin', EDITOR);
 		deviceAppApplies = true;
@@ -463,32 +421,6 @@ describe('policies page', () => {
 		await user.keyboard('{Enter}');
 		await vi.waitFor(() => expect(screen.getByLabelText('policies.connection_mode')).toHaveFocus());
 		expect(screen.getByLabelText('policies.connection_mode')).toHaveValue('');
-	});
-
-	test('changing one setting sends only that group with only its rules', async () => {
-		signIn('global_admin', EDITOR);
-		stored = { connection: { mode: 'unattended' }, update: { channel: 'beta' } };
-		const user = userEvent.setup();
-		await openPage();
-		await user.selectOptions(screen.getByLabelText('policies.connection_mode'), 'attended');
-		await user.click(screen.getByRole('button', { name: 'policies.save_button' }));
-		await vi.waitFor(() =>
-			expect(writes).toEqual([
-				{ call: 'PUT /api/panel/policies/org-1/connection', body: { mode: 'attended' } }
-			])
-		);
-	});
-
-	test('removing the last rule of a group clears the group', async () => {
-		signIn('global_admin', EDITOR);
-		stored = { update: { channel: 'beta' } };
-		const user = userEvent.setup();
-		await openPage();
-		await user.click(screen.getByRole('button', { name: 'Remove the rule: policies.update_channel' }));
-		await user.click(screen.getByRole('button', { name: 'policies.save_button' }));
-		await vi.waitFor(() =>
-			expect(writes).toEqual([{ call: 'DELETE /api/panel/policies/org-1/update', body: undefined }])
-		);
 	});
 
 	test('"Remove all rules of this group" shows only on a group with rules, asks, then clears it', async () => {

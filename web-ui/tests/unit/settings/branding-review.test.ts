@@ -139,6 +139,7 @@ describe('the console preview', () => {
 		cleanup();
 		await loaded(AppearanceTab);
 		expect(accent()).toBe('#7889b9');
+		expect(preview()).toHaveTextContent('Nordlicht IT');
 		cleanup();
 		// The same blue on the light theme
 		vi.mocked(settingsApi.getBranding).mockImplementation(async () =>
@@ -155,12 +156,6 @@ describe('the console preview', () => {
 		await loaded();
 		expect(accent()).toBe('#c2410c');
 		expect(preview().style.getPropertyValue('--pv-bg')).toBe('#fff7ed');
-	}, 20_000);
-
-	test('on the Appearance tab has the accent colour too', async () => {
-		await loaded(AppearanceTab);
-		expect(accent()).toBe('#c2410c');
-		expect(preview()).toHaveTextContent('Nordlicht IT');
 	}, 20_000);
 
 	test("on the Appearance tab is NeoDesk's own in NeoDesk mode, whatever is stored", async () => {

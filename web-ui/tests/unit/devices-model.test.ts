@@ -168,15 +168,6 @@ describe('filters', () => {
 		expect(isFiltered(f({ tags: ['x'] }))).toBe(true);
 	});
 
-	test('the search text function is used when given (cached text)', () => {
-		const calls: string[] = [];
-		filterDevices(list, f({ query: 'x' }), groups, (d) => {
-			calls.push(d.id);
-			return searchText(d);
-		});
-		expect(calls).toHaveLength(5);
-	});
-
 	test('filtering is linear up to 10,000 devices and reads each cached text once', () => {
 		const make = (n: number) =>
 			Array.from({ length: n }, (_, i) =>

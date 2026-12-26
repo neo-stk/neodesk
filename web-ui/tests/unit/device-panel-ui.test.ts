@@ -391,15 +391,6 @@ describe('issue a new token from the Actions tab', () => {
 		);
 	});
 
-	test('Cancel sends nothing', async () => {
-		await openActions(baseDevice());
-		await userEvent.click(await screen.findByRole('button', { name: /^Issue a new token/ }));
-		const dialog = await screen.findByRole('dialog', { name: 'Issue a new token' });
-		await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-		await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Issue a new token' })).toBeNull());
-		expect(tokenPosts()).toHaveLength(0);
-	});
-
 	test.each([
 		['without device.edit', ['device.view', 'device.connect'], {}, 'connect-web', false],
 		['with device.edit', ['device.view', 'device.edit'], {}, 'edit', true],

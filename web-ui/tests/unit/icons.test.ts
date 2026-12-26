@@ -4,22 +4,11 @@
  * the icon box is 1em wide and hides the text, so the button looks empty.
  * scripts/icon-names.ts finds the names (also the ones picked at run time),
  * scripts/update-material-symbols.ts builds the font from
- * them. The first block checks that the scan reads the ways the console
- * writes icon names; the last test checks the font against the scan.
+ * them. This checks that the scan reads the ways the console writes icon
+ * names; icon-font.test.ts checks the font against the scan.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { ICONS } from '#lib/util/icons.ts';
 import { collectCandidateIcons, iconNamesIn, readMeanings } from '../../scripts/icon-names.ts';
-
-const root = path.resolve(__dirname, '../..');
-
-function subset(): Set<string> {
-	const text = fs.readFileSync(path.join(root, 'static/fonts/MATERIAL_SYMBOLS_VERSION.txt'), 'utf8');
-	const lines = text.split(/\r?\n/);
-	const list = lines[lines.indexOf('Icons (alphabetical):') + 1] ?? '';
-	return new Set(list.split(',').filter(Boolean));
-}
 
 const scan = (text: string, file = 'src/lib/Example.svelte') => iconNamesIn(text, file).sort();
 
@@ -173,11 +162,6 @@ describe('icon font subset', () => {
 		scanned = collectCandidateIcons();
 	}, 120_000);
 
-	test('the subset list is readable', () => {
-		expect(subset().size).toBeGreaterThan(100);
-		expect(subset().has('devices')).toBe(true);
-	});
-
 	test('the scan turns meanings into glyphs with the same table as the Icon component', () => {
 		expect(readMeanings()).toEqual(ICONS);
 	});
@@ -187,13 +171,5 @@ describe('icon font subset', () => {
 		expect(files).toContain('src/lib/remote/client/file-modal.ts');
 		expect(files).toContain('src/lib/shell/Console.svelte');
 		expect(files).toContain('kit/src/lib/shell/NotificationsMenu.svelte');
-	});
-
-	test('has a glyph for every icon the console draws', () => {
-		const have = subset();
-		const missing: Record<string, string[]> = {};
-		for (const [name, files] of scanned) if (!have.has(name)) missing[name] = [...files];
-		// Run `node scripts/update-material-symbols.ts` in web-ui when this fails
-		expect(missing).toEqual({});
 	});
 });

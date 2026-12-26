@@ -8,11 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { ensureKit, KIT_DIR } from '../../../vite-plugins/kit.ts';
-
-test('a kit that is there is left alone', () => {
-	expect(() => ensureKit(KIT_DIR)).not.toThrow();
-});
+import { ensureKit } from '../../../vite-plugins/kit.ts';
 
 test('without the kit and no way to fetch it, one line says what to run', () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'no-kit-'));

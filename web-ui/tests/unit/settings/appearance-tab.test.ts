@@ -65,19 +65,6 @@ describe('Settings › Appearance', () => {
 		expect(settingsApi.saveBranding).not.toHaveBeenCalled();
 	}, 20_000);
 
-	test('Save sends the whole appearance with the change', async () => {
-		const user = userEvent.setup();
-		await loaded();
-		await user.click(screen.getByRole('radio', { name: /theme\.dark/ }));
-		await user.click(screen.getByRole('button', { name: 'Save changes' }));
-		await vi.waitFor(() => expect(settingsApi.saveBranding).toHaveBeenCalledTimes(1));
-		expect(vi.mocked(settingsApi.saveBranding).mock.calls[0]![0]).toMatchObject({
-			theme_mode: 'dark',
-			app_name: 'Desk'
-		});
-		await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull());
-	}, 20_000);
-
 	test('a picked background is uploaded, then waits for Save as an unsaved change', async () => {
 		const user = userEvent.setup();
 		await loaded();

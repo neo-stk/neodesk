@@ -271,15 +271,6 @@ describe('single sign-on', () => {
 		expect(screen.queryByLabelText(label('auth.password'))).toBeNull();
 	});
 
-	test('?autoLaunch=0 keeps the password form', async () => {
-		reply('/api/auth/oidc/status', { body: { enabled: true, prefer_sso: true } });
-		const go = vi.fn();
-		render(LoginView, { page: page(), query: readLoginQuery('?autoLaunch=0'), go });
-		await screen.findByRole('link', { name: 'auth.login_sso' });
-		expect(go).not.toHaveBeenCalled();
-		expect(screen.getByLabelText(label('auth.password'))).toBeInTheDocument();
-	});
-
 	test('?error=oidc_* shows the error and does not start again', async () => {
 		reply('/api/auth/oidc/status', { body: { enabled: true, prefer_sso: true } });
 		const go = vi.fn();

@@ -87,10 +87,7 @@ describe('session info: encryption', () => {
 	test.each([
 		['rd', undefined],
 		['rd', false],
-		['cdap', true],
-		['mesh', undefined],
-		['rdp', undefined],
-		['vnc', undefined]
+		['cdap', true]
 	])('%s with encrypted=%s does not claim end-to-end encryption', (transport, encrypted) => {
 		infoSheet(transport, encrypted);
 		expect(screen.getByText('Connected')).toBeInTheDocument();

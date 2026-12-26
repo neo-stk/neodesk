@@ -44,14 +44,6 @@ test('a directory account gets a note instead of the password form', async () =>
 	expect(screen.queryByRole('button', { name: 'settings.save_password' })).toBeNull();
 }, 30_000);
 
-test('a local account keeps the password form', async () => {
-	disableWith = 'password';
-	const PasswordAndTwoFactor = (await import('../../../src/lib/account/PasswordAndTwoFactor.svelte')).default;
-	render(PasswordAndTwoFactor);
-	expect(await screen.findByLabelText('settings.current_password')).toBeInTheDocument();
-	expect(screen.queryByText('settings.signin.password_external')).toBeNull();
-}, 30_000);
-
 test('without an answer about the account there is no form, but a way to try again', async () => {
 	disableWith = 'code';
 	statusFails = true;

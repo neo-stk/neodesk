@@ -1,7 +1,7 @@
 /**
  * The Material Symbols names the console draws, for the self-hosted font
  * subset in static/fonts. scripts/update-material-symbols.ts builds the
- * font from this list, and tests/unit/icons.test.ts checks that the font
+ * font from this list, and tests/unit/icon-font.test.ts checks that the font
  * has a glyph for every name. A name the font lacks draws nothing, so its
  * button looks empty.
  *

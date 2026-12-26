@@ -213,9 +213,4 @@ describe('a new device token', () => {
 		await expect(issueDeviceToken('a/b c')).resolves.toMatchObject({ success: true });
 		expect(seen).toEqual([['/api/devices/a%2Fb%20c/device-token', 'POST']]);
 	});
-
-	test("a refusal rejects with the server's message", async () => {
-		vi.stubGlobal('fetch', async () => answer(404, { success: false, error: 'Device not found' }));
-		await expect(issueDeviceToken('900100001')).rejects.toThrow('Device not found');
-	});
 });

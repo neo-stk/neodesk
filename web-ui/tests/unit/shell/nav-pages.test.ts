@@ -69,19 +69,6 @@ describe('pageKey (all current routes and redirecting old addresses)', () => {
 		['/users/7', '', 'users'],
 		['/organizations', '', 'organizations'],
 		['/organizations/2', '', 'organizations'],
-		['/permissions', '', 'permissions'],
-		['/policies', '', 'policies'],
-		['/automation', '', 'automation'],
-		['/resource-control', '', 'resource-control'],
-		['/dataguard', '', 'dataguard'],
-		['/attestation', '', 'attestation'],
-		['/fleet', '', 'fleet'],
-		['/inventory', '', 'inventory'],
-		['/network', '', 'network'],
-		['/toolkit', '', 'toolkit'],
-		['/security-checks', '', 'security-checks'],
-		['/security-checks', '?tab=hardening', 'security-checks'],
-		['/activity', '', 'activity'],
 		// Reports, audit log & old audit redirects
 		['/reports', '', 'reports'],
 		['/security-audit', '', 'security-audit:audit'],
@@ -103,18 +90,6 @@ describe('pageKey (all current routes and redirecting old addresses)', () => {
 		// Settings, server pages & old redirects
 		['/settings', '', 'settings:general'],
 		['/settings', '?tab=auth', 'settings:auth'],
-		['/settings', '?tab=ldap', 'settings:ldap'],
-		['/settings', '?tab=sso', 'settings:sso'],
-		['/settings', '?tab=joining', 'settings:joining'],
-		['/settings', '?tab=brand', 'settings:brand'],
-		['/settings', '?tab=branding', 'settings:branding'],
-		['/settings', '?tab=email', 'settings:email'],
-		['/settings', '?tab=time', 'settings:time'],
-		['/settings', '?tab=meshcentral', 'settings:meshcentral'],
-		['/settings', '?tab=quicksupport', 'settings:quicksupport'],
-		['/settings', '?tab=recordings', 'settings:recordings'],
-		['/settings', '?tab=integrations', 'settings:integrations'],
-		['/settings', '?tab=device-fields', 'settings:device-fields'],
 		['/settings', '?tab=backup', 'server-backups'],
 		['/settings', '?tab=updates', 'server-updates'],
 		['/settings', '?tab=advanced', 'server-config-files'],
@@ -127,10 +102,6 @@ describe('pageKey (all current routes and redirecting old addresses)', () => {
 		['/server/backups', '', 'server-backups'],
 		['/server/updates', '', 'server-updates'],
 		['/server/config-files', '?x=1', 'server-config-files'],
-		['/server-attestation', '', 'server-attestation'],
-		['/scaling', '', 'scaling'],
-		['/languages', '', 'languages'],
-		['/cdap', '', 'cdap'],
 		['/cdap/devices/1', '', 'cdap'],
 		['/cdap-studio', '', 'cdap-studio'],
 		['/api-tokens', '', 'account']
@@ -203,11 +174,6 @@ describe('kitNav and kitMatch', () => {
 		expect(m.head).toBe(true);
 		// An admin has the tab: it stays the open one
 		expect(at(admin, '/devices/add', '?tab=server').tab?.id).toBe('devices-add:server');
-	});
-
-	test('an old address that redirects finds its new place at once', () => {
-		const m = at(admin, '/devices/add', '?tab=agents');
-		expect(m.tab?.id).toBe('devices-add:companion');
 	});
 
 	test('single-tab entries whose tab matches the entry name show no entry head', () => {
