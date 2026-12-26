@@ -53,14 +53,19 @@
 
 	const uid = $props.id();
 	let userGroups = $state.raw<UserGroup[]>([]);
+	let groupsState = $state<'loading' | 'ready' | 'error'>('loading');
 	/** Who may see the group is managing accounts: user.edit. Without it the lists go back as they are */
 	const editsAccess = can('user.edit');
 
 	let fields = $state.raw<DeviceField[]>([]);
+	let fieldsState = $state<'loading' | 'ready' | 'error'>('loading');
 	$effect(() => {
 		listDeviceFields().then(
-			(f) => (fields = f),
-			() => (fields = [])
+			(f) => {
+				fields = f;
+				fieldsState = 'ready';
+			},
+			() => (fieldsState = 'error')
 		);
 	});
 	/** The filter names fields the account doesn't see: it stays as it is */
@@ -70,8 +75,11 @@
 	$effect(() => {
 		if (!editsAccess) return;
 		listUserGroups().then(
-			(g) => (userGroups = g),
-			() => (userGroups = [])
+			(g) => {
+				userGroups = g;
+				groupsState = 'ready';
+			},
+			() => (groupsState = 'error')
 		);
 	});
 
@@ -198,6 +206,10 @@
 					<p class="hint" id="{uid}-cond-hint">{t('customfields.group_conditions_hint')}</p>
 					{#if locked}
 						<Notice message={t('customfields.group_hidden_conditions', { count: formatNumber(hidden) })} />
+					{:else if fieldsState === 'loading'}
+						<p class="hint">{t('common.loading')}</p>
+					{:else if fieldsState === 'error'}
+						<p class="error" role="alert">{t('organizations.loading_failed')}</p>
 					{:else if !fields.length}
 						<p class="hint">{t('customfields.group_no_fields')}</p>
 					{/if}
@@ -240,6 +252,10 @@
 								{/each}
 							</ul>
 						</div>
+					{:else if groupsState === 'loading'}
+						<p class="hint">{t('common.loading')}</p>
+					{:else if groupsState === 'error'}
+						<p class="error" role="alert">{t('users.groups_failed')}</p>
 					{:else}
 						<p class="hint">{t('devices.no_user_groups')}</p>
 					{/if}
