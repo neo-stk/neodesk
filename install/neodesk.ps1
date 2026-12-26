@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-    NeoDesk Console Manager v4.3.5-dev.10 - All-in-One Interactive Tool for Windows
+    NeoDesk Console Manager v4.3.5-dev.11 - All-in-One Interactive Tool for Windows
 
 .DESCRIPTION
     Features:
@@ -237,7 +237,7 @@ $script:BOUND_PARAMETERS = @{} + $PSBoundParameters
 # Configuration
 #===============================================================================
 
-$script:VERSION = "4.3.5-dev.10"
+$script:VERSION = "4.3.5-dev.11"
 # Where people ask for help: the NeoDesk Discord
 $script:HELP_URL = "https://discord.gg/nwERSawufr"
 $script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -6581,15 +6581,10 @@ function Main {
             "8" { Do-Diagnostics }
             "9" { Do-Uninstall }
             "L" { Do-InstallMinimal | Out-Null }
-            "l" { Do-InstallMinimal | Out-Null }
             "C" { Do-ConfigureSSL }
-            "c" { Do-ConfigureSSL }
             "T" { Do-ToggleProtocol }
-            "t" { Do-ToggleProtocol }
             "M" { Do-MigrateDatabase }
-            "m" { Do-MigrateDatabase }
             "S" { Configure-Paths }
-            "s" { Configure-Paths }
             "P" {
                 Print-Header
                 Test-ManagementCapabilities | Out-Null
@@ -6601,11 +6596,6 @@ function Main {
                     $script:MANAGED_CONFIG_CHANGES = @($script:MANAGED_CONFIG_CHANGES -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
                     Set-ManagedConfiguration | Out-Null
                 }
-                Press-Enter
-            }
-            "p" {
-                Print-Header
-                Test-ManagementCapabilities | Out-Null
                 Press-Enter
             }
             "0" {

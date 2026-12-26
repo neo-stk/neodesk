@@ -386,6 +386,28 @@ func TestAnUploadIsStoredUnderTheTicketAndARandomName(t *testing.T) {
 	}
 }
 
+// A ticket the database does not delete keeps its comments and files.
+func TestATicketThatCannotBeDeletedKeepsItsFiles(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		g := newGroup(t, db)
+		g.want(g.do("admin", "POST", "/api/tickets", `{"title":"files"}`), 201, "")
+		g.want(g.do("admin", "POST", "/api/tickets/1/comments", `{"body":"kept"}`), 201, "")
+		g.want(g.do("admin", "POST", "/api/tickets/1/attachments", `{"filename":"a.txt","data":"aGVsbG8="}`), 201, "")
+		for _, q := range []string{`CREATE TABLE holds_ticket (ticket_id INTEGER REFERENCES tickets(id))`, `INSERT INTO holds_ticket VALUES (1)`} {
+			if _, err := db.Exec(t.Context(), q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		g.want(g.do("admin", "DELETE", "/api/tickets/1", ""), 500, `{"error":"Internal server error"}`)
+		if body := g.do("admin", "GET", "/api/tickets/1/comments", "").Body.String(); !strings.Contains(body, `"kept"`) {
+			t.Errorf("comments %s", body)
+		}
+		if rec := g.do("admin", "GET", "/api/tickets/attachments/1", ""); rec.Code != 200 || rec.Body.String() != "hello" {
+			t.Errorf("attachment: %d %q", rec.Code, rec.Body.String())
+		}
+	})
+}
+
 // File data is standard base64 with its padding; white space in it is
 // skipped, and anything else is no file (BUGS TK7).
 func TestFileBytes(t *testing.T) {

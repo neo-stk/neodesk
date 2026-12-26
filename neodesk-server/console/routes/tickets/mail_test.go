@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
@@ -105,9 +106,11 @@ func (o *outbox) take() []consolemail.Threaded {
 // integrations' queue that sends the mails about its tickets.
 type desk struct {
 	*group
-	in      *inbox
-	out     *outbox
-	intake  *mailintake.Service
+	in     *inbox
+	out    *outbox
+	intake *mailintake.Service
+	// serve makes intake anew, as a start of the console does
+	serve   func(mailintake.Tickets)
 	queue   *integrations.Service
 	mailbox *mailintake.Mailbox
 }
@@ -131,10 +134,13 @@ func newDesk(t *testing.T, db *store.DB) *desk {
 	d := &desk{group: g, in: newInbox(), out: &outbox{}}
 	d.queue = integrations.New(integrations.Options{DB: db, Box: box})
 	g.h.d.Integrations = d.queue
-	d.intake = mailintake.New(mailintake.Options{
-		DB: db, Box: box, Tickets: &Mail{h: g.h}, Mail: d.out,
-		Dial: func(context.Context, *mailintake.Mailbox, string) (mailintake.Session, error) { return d.in, nil },
-	})
+	d.serve = func(tickets mailintake.Tickets) {
+		d.intake = mailintake.New(mailintake.Options{
+			DB: db, Box: box, Tickets: tickets, Mail: d.out,
+			Dial: func(context.Context, *mailintake.Mailbox, string) (mailintake.Session, error) { return d.in, nil },
+		})
+	}
+	d.serve(&Mail{h: g.h})
 	d.queue.AddSink(d.intake.Sink())
 	text := func(s string) *string { return &s }
 	d.mailbox, err = d.intake.Create(ctx, mailintake.Input{
@@ -617,5 +623,80 @@ func TestTheSameMailTwiceOpensOneTicket(t *testing.T) {
 	d.in.add(mailFrom("anna.weber@example.org", "Second thing", "anna-2@example.org", "", "New."))
 	if res := d.poll(); res.Tickets != 1 {
 		t.Errorf("a new mail after the rebuild: %+v", res)
+	}
+}
+
+// stopping is the tickets of a console that is stopped as a mail opens one.
+type stopping struct {
+	*Mail
+	stop func()
+}
+
+func (s stopping) Open(ctx context.Context, n mailintake.NewTicket) (int64, error) {
+	s.stop()
+	return s.Mail.Open(ctx, n)
+}
+
+// A console that stops while it handles a mail loses nothing of it: one
+// ticket, whether the poll was cut short or the next one takes the mail.
+func TestAMailSurvivesAStopOfTheConsole(t *testing.T) {
+	d, _ := opened(t, storetest.Migrated(t))
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	d.serve(stopping{&Mail{h: d.h}, stop})
+	d.in.add(mailFrom("ben@example.org", "Second thing", "ben-1@example.org", "", "New."))
+	_, _ = d.intake.Poll(ctx, d.mailbox.ID)
+	if ctx.Err() == nil {
+		t.Fatal("the mail was not handled")
+	}
+	d.serve(&Mail{h: d.h})
+	d.poll()
+	if all := d.tickets(); len(all) != 2 || all[1].Title != "Second thing" {
+		t.Errorf("tickets %+v", all)
+	}
+}
+
+// A mail another poll still works on is neither marked as read nor passed
+// over; once that poll is taken for dead, the mail opens its ticket.
+func TestAMailInWorkIsNotPassedOver(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		d, _ := opened(t, db)
+		started := time.Now()
+		if _, err := db.Exec(t.Context(), `INSERT INTO mailintake_messages (id, mailbox_id, direction, message_id, outcome, created_ms)
+			VALUES ('msg_dead', ?, 'in', '<ben-1@example.org>', 'working', ?)`, d.mailbox.ID, started.UnixMilli()); err != nil {
+			t.Fatal(err)
+		}
+		d.in.add(mailFrom("ben@example.org", "Second thing", "ben-1@example.org", "", "New."))
+		if res := d.poll(); res != (mailintake.Result{}) || d.in.seen[2] {
+			t.Fatalf("while another poll works on it: %+v, marked read: %v", res, d.in.seen)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE mailintake_messages SET created_ms = ? WHERE id = 'msg_dead'`, started.Add(-time.Hour).UnixMilli()); err != nil {
+			t.Fatal(err)
+		}
+		if res := d.poll(); res.Tickets != 1 || !d.in.seen[2] {
+			t.Errorf("after that poll died: %+v, marked read: %v", res, d.in.seen)
+		}
+	})
+}
+
+// A reply whose outcome could not be written once is one comment after
+// the next poll.
+func TestAReplyIsOneCommentWhenItsOutcomeIsWrittenLate(t *testing.T) {
+	d, _ := opened(t, storetest.Migrated(t))
+	exec := func(query string) {
+		t.Helper()
+		if _, err := d.db.Exec(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`CREATE TRIGGER no_outcome BEFORE UPDATE ON mailintake_messages BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	d.in.add(mailFrom("anna.weber@example.org", "Re: Printer broken", "anna-2@example.org", "In-Reply-To: <anna-1@example.org>\n", "Still broken."))
+	if _, err := d.intake.Poll(t.Context(), d.mailbox.ID); err == nil {
+		t.Fatal("the outcome was written")
+	}
+	exec(`DROP TRIGGER no_outcome`)
+	res := d.poll()
+	if all := d.tickets(); res.Comments != 1 || len(all) != 1 || len(all[0].Comments) != 1 {
+		t.Errorf("%+v, tickets %+v", res, all)
 	}
 }
