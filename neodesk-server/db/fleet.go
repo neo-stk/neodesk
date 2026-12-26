@@ -216,6 +216,10 @@ type FleetWorkflowRun struct {
 // workflow, trigger and event.
 var ErrFleetRunExists = errors.New("this event started the trigger before")
 
+// ErrFleetTaskStarted is a task that was started, or deleted, since the
+// caller read it.
+var ErrFleetTaskStarted = errors.New("the task was started by somebody else at the same moment")
+
 // FleetCompliance is a device's last compliance scan.
 type FleetCompliance struct {
 	DeviceID string `json:"device_id"`
@@ -257,16 +261,16 @@ type FleetStore interface {
 	DeleteFleetTask(id int64) error
 	// ListDueFleetTasks are the tasks whose next run is at now or before.
 	ListDueFleetTasks(now time.Time) ([]*FleetTask, error)
-	// StartFleetTaskBatch counts a new run of the task and returns its
-	// number; nextRun is when the schedule runs it again ("" never).
-	StartFleetTaskBatch(id int64, nextRun string) (int, error)
 	// RefreshFleetTaskStatus sets the task's status from its last run and
 	// returns it.
 	RefreshFleetTaskStatus(id int64) (string, error)
 
-	// StartFleetRuns stores the runs of a batch and its start's event,
-	// all or none.
-	StartFleetRuns(runs []*FleetRun, started *FleetEvent) error
+	// StartFleetRuns starts the run batch of the task, the one after its
+	// last: it counts it, sets when the schedule runs the task again
+	// (nextRun, "" never) and stores its device runs and its start's event,
+	// all or none. ErrFleetTaskStarted when another start came first, in
+	// any process.
+	StartFleetRuns(taskID int64, batch int, nextRun string, runs []*FleetRun, started *FleetEvent) error
 	UpdateFleetRun(r *FleetRun) error
 	// FailFleetRun is UpdateFleetRun for an attempt that ends before its
 	// device hears of it, with the event of its end.
@@ -944,23 +948,6 @@ func (f *fleetStore) ListDueFleetTasks(now time.Time) ([]*FleetTask, error) {
 	return out, err
 }
 
-func (f *fleetStore) StartFleetTaskBatch(id int64, nextRun string) (int, error) {
-	now := f.stamp()
-	n, err := f.b.exec(`UPDATE fleet_tasks SET batch = batch + 1, last_run = ?, next_run = ?, status = 'pending', updated_at = ? WHERE id = ?`,
-		now, nextRun, now, id)
-	if err != nil {
-		return 0, err
-	}
-	if n == 0 {
-		return 0, ErrFleetNotFound
-	}
-	t, err := f.GetFleetTask(id)
-	if err != nil {
-		return 0, err
-	}
-	return t.Batch, nil
-}
-
 // FleetTaskStatus is a task's status from the states of its last run:
 // pending while no device has started or finished, running while some
 // device has not finished, cancelled when the run was cancelled, failed
@@ -1077,8 +1064,17 @@ func (f *fleetStore) DeleteFleetEvents(before time.Time) (int64, error) {
 	return f.b.exec(`DELETE FROM fleet_run_events WHERE created_at < ?`, before.UTC().Format(time.RFC3339Nano))
 }
 
-func (f *fleetStore) StartFleetRuns(runs []*FleetRun, started *FleetEvent) error {
+func (f *fleetStore) StartFleetRuns(taskID int64, batch int, nextRun string, runs []*FleetRun, started *FleetEvent) error {
 	return f.b.tx(func(b fleetBackend) error {
+		now := f.stamp()
+		n, err := b.exec(`UPDATE fleet_tasks SET batch = ?, last_run = ?, next_run = ?, status = 'pending', updated_at = ? WHERE id = ? AND batch = ?`,
+			int64(batch), now, nextRun, now, taskID, int64(batch-1))
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrFleetTaskStarted
+		}
 		if err := f.addEvent(b, started); err != nil {
 			return err
 		}
