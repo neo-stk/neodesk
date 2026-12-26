@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -395,6 +396,10 @@ func (h *handlers) saveAddressBook(abType string) http.HandlerFunc {
 				text = stringify(data)
 			}
 			ctx := r.Context()
+			if abType == "legacy" {
+				// A change of one entry has the book from its read to its write
+				defer addressbooks.LockPersonal(user.Username)()
+			}
 			if err := h.d.DeviceGroups.SaveAddressBook(ctx, user.id(), abType, text); err != nil {
 				h.ab.Error(fmt.Sprintf("Error saving %s address book:", abType), err.Error())
 				fail(w, r, http.StatusInternalServerError, msgServerError)
