@@ -1,6 +1,7 @@
 package scheduledbackup
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -29,6 +30,8 @@ type fakeBackups struct {
 	made    int
 	fail    error
 	corrupt bool
+	parts   string // the manifest's components, "" for the dump
+	dump    string // the dump, "" for one with a table
 	hold    chan struct{}
 	started chan struct{}
 }
@@ -46,11 +49,14 @@ func (f *fakeBackups) CreateFullBackup(context.Context) ([]byte, string, error) 
 		return nil, "", f.fail
 	}
 	f.made++
-	manifest := `{"_format":"neodesk-full-backup","_version":1,"components":["console/data.json"]}`
+	manifest := `{"_format":"neodesk-full-backup","_version":1,"components":[` + cmp.Or(f.parts, `"console/data.json"`) + `]}`
 	if f.corrupt {
 		manifest = `{"_format":"other","_version":1}`
 	}
-	archive, err := backup.CreateTarGz([]backup.Entry{{Name: "manifest.json", Data: []byte(manifest)}}, 1)
+	archive, err := backup.CreateTarGz([]backup.Entry{
+		{Name: "manifest.json", Data: []byte(manifest)},
+		{Name: "console/data.json", Data: []byte(cmp.Or(f.dump, `{"_engine":"sqlite","tables":{"users":[]}}`))},
+	}, 1)
 	if err != nil {
 		return nil, "", err
 	}
@@ -197,6 +203,16 @@ func TestFailedRunsAreRecorded(t *testing.T) {
 		t.Errorf("status %s", st)
 	}
 	fb.corrupt = false
+	fb.dump = `{"_engine":"sqlite","tables":{}}`
+	if _, err := s.CreateScheduledBackup(ctx); err == nil || err.Error() != "Generated backup failed validation: Archive holds no tables of the database (console/data.json)" {
+		t.Errorf("no tables: %v", err)
+	}
+	fb.dump = ""
+	fb.parts = `"console/data.json","goserver/db_v2.sqlite3"`
+	if _, err := s.CreateScheduledBackup(ctx); err == nil || err.Error() != "Generated backup failed validation: Archive is missing goserver/db_v2.sqlite3" {
+		t.Errorf("no database file: %v", err)
+	}
+	fb.parts = ""
 
 	fb.fail = errors.New("dump failed")
 	if _, err := s.CreateScheduledBackup(ctx); err == nil || err.Error() != "dump failed" {

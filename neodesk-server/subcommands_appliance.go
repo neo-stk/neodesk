@@ -118,7 +118,7 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 				return err
 			}
 			if _, err := writeBackup(ctx, os.Getenv, "", applianceBackupDir); err != nil {
-				logf("WARN: full archive backup failed (continuing with rollback snapshot): %v", err)
+				return err
 			}
 			pruneApplianceBackups(applianceBackupDir, applianceKeepBackups)
 			return saveApplianceRollbackSnapshot(fromVersion, applianceBinary, dbPath)

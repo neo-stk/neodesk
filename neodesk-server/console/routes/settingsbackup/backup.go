@@ -68,7 +68,7 @@ func (h *handlers) download(w http.ResponseWriter, r *http.Request) {
 	archive, filename, err := h.backups.CreateFullBackup(ctx)
 	if err != nil {
 		h.log.Error("Backup download error:", err)
-		h.serverError(w, r)
+		kit.Fail(w, r, http.StatusInternalServerError, errText(err))
 		return
 	}
 	size := humanize.System(time.UTC).Bytes(int64(len(archive)))

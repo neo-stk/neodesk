@@ -1004,8 +1004,8 @@ $hits"
 
 # L73: the installers' backup is the server's own (a consistent database
 # copy, PostgreSQL too, the env file, the console's data and certificates)
-# plus the server's keys; a binary without the backup command, or one whose
-# backup fails, gets a copy of the SQLite file as before.
+# plus the server's keys; a binary without the backup command gets a copy of
+# the SQLite file, and so does one whose backup fails, which stops an update.
 test_backup_uses_the_servers_backup() (
     load
     print_info() { echo "$1"; }
@@ -1036,12 +1036,21 @@ FAKE
 
     rm -f "$BACKUP_DIR"/*.tar.gz
     touch "$TEST_DIR/backup-fails"
-    out=$(do_backup_silent 2>&1) || fail "the backup with a failing server backup failed: $out"
-    case "$out" in *"neodesk-server backup failed"*) ;; *) fail "the failed server backup is not said: $out" ;; esac
+    LOG_FILE="$TEST_DIR/log"
+    out=$(do_backup_silent 2>&1) && fail "a backup without the server's backup counts as complete: $out"
+    case "$out" in *"neodesk-server backup failed: open PostgreSQL: refused"*) ;; *) fail "the failed server backup is not said: $out" ;; esac
     # Listed to a file first: grep -q stops at its first match, and with
     # pipefail tar's broken pipe would fail the check
     tar -tzf "$BACKUP_DIR"/neodesk_backup_*.tar.gz > "$TEST_DIR/backup.list" || fail "the backup can't be listed"
     grep -q 'db_v2.sqlite3$' "$TEST_DIR/backup.list" || fail "without the server's backup the database file is not in the backup"
+
+    cp "$RUSTDESK_PATH/neodesk-server" "$TEST_DIR/before"
+    SERVER_BINARY_FILE="$TEST_DIR/new"
+    obtain_server_binary() { STAGED_SERVER_DIR="$TEST_DIR/staged"; STAGED_SERVER_BINARY="$STAGED_SERVER_DIR/new"; }
+    systemctl() { fail "the update went on without a backup: systemctl $*"; }
+    out=$(update_go_install 2>&1) && fail "an update without a backup reported success: $out"
+    case "$out" in *"Nothing was updated: the backup before the update failed"*) ;; *) fail "the update does not say why it stopped: $out" ;; esac
+    cmp -s "$TEST_DIR/before" "$RUSTDESK_PATH/neodesk-server" || fail "an update without a backup replaced the server"
     rm -rf "$TEST_DIR"
 )
 

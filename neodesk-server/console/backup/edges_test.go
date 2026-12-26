@@ -207,3 +207,15 @@ func TestTablesWithOddNames(t *testing.T) {
 		t.Errorf("odd-name %q", rows)
 	}
 }
+
+// A table that cannot be read fails the backup, which names the table.
+func TestFullBackupFailsOnAnUnreadableTable(t *testing.T) {
+	in := newInstall(t, "sqlite")
+	mustExec(t, in.db, `CREATE TABLE unreadable (a TEXT)`)
+	mustExec(t, in.db, `INSERT INTO unreadable VALUES ('not json')`)
+	mustExec(t, in.db, `ALTER TABLE unreadable ADD COLUMN b TEXT AS (json(a))`)
+	archive, _, err := in.service(t, "x").CreateFullBackup(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "read table unreadable: ") || archive != nil {
+		t.Errorf("%d bytes, error %v", len(archive), err)
+	}
+}

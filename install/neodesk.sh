@@ -6010,7 +6010,7 @@ update_go_install() {
         obtain_server_binary || { rm -rf "${STAGED_SERVER_DIR:-}"; return 1; }
         if [ "$(file_sum "$STAGED_SERVER_BINARY")" != "$before" ]; then
             print_info "Creating backup before update..."
-            do_backup_silent
+            do_backup_silent || { print_error "Nothing was updated: the backup before the update failed"; rm -rf "$STAGED_SERVER_DIR"; return 1; }
             systemctl stop "$SERVER_SERVICE" 2>/dev/null || true
             wait_for_service_stop "$SERVER_SERVICE" 15 || true
             install_staged_binary .prev || { rm -rf "$STAGED_SERVER_DIR"; systemctl start "$SERVER_SERVICE" || true; return 1; }
@@ -6039,7 +6039,7 @@ update_go_install() {
             *"Already up to date"*) ;;
             *)
                 print_info "Creating backup before update..."
-                do_backup_silent
+                do_backup_silent || { print_error "Nothing was updated: the backup before the update failed"; return 1; }
                 local -a update_args
                 mapfile -t update_args < <(server_update_args)
                 if ! UPDATE_GITHUB_OWNER="$owner" UPDATE_GITHUB_REPO="$repo" \
@@ -6284,7 +6284,8 @@ do_install() {
                 return
             fi
         fi
-        do_backup_silent
+        # A reinstall keeps the data and can be what repairs the install
+        do_backup_silent || true
     fi
 
     echo ""
@@ -7122,9 +7123,11 @@ do_backup() {
     echo -e "${WHITE}${BOLD}══════════ BACKUP ══════════${NC}"
     echo ""
     
-    do_backup_silent
-    
-    print_success "Backup completed!"
+    if do_backup_silent; then
+        print_success "Backup completed!"
+    else
+        print_error "The backup is not complete"
+    fi
     press_enter
 }
 
@@ -7188,6 +7191,8 @@ prune_backups() {
     done < <(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'neodesk_backup_*.tar.gz' | sort | head -n -"$keep")
 }
 
+# do_backup_silent: a backup of the install in BACKUP_DIR; not 0 when it
+# has no complete database or could not be written.
 do_backup_silent() {
     local backup_name="neodesk_backup_$(date +%Y%m%d_%H%M%S)"
     local backup_path="$BACKUP_DIR/$backup_name"
@@ -7205,16 +7210,19 @@ do_backup_silent() {
     # PostgreSQL), the env file, the console's data and its certificates,
     # also while the server runs. An older binary has none: the SQLite file
     # is copied as it is
-    local archive=""
+    local archive="" complete=true
     if binary_backs_up && archive=$(server_cmd backup --out "$backup_path" 2>>"$LOG_FILE"); then
         print_info "  - Database, settings and the console's data ($(basename "$archive"))"
     else
         if binary_backs_up; then
-            print_warning "neodesk-server backup failed (its message is in $LOG_FILE); the backup holds a copy of the database file instead"
+            print_warning "neodesk-server backup failed: $(tail -n 1 "$LOG_FILE" 2>/dev/null). This backup has no complete copy of the database"
+            complete=false
         fi
         if [ -f "$DB_PATH" ]; then
-            cp "$DB_PATH" "$backup_path/"
+            cp "$DB_PATH" "$backup_path/" || complete=false
             print_info "  - Database"
+        elif [ "$complete" = true ]; then
+            print_warning "This backup has no database: the installed neodesk-server can't back one up"
         fi
     fi
     
@@ -7237,12 +7245,18 @@ do_backup_silent() {
     fi
     
     # Create archive
-    tar -C "$BACKUP_DIR" -czf "$BACKUP_DIR/$backup_name.tar.gz" "$backup_name"
+    if ! tar -C "$BACKUP_DIR" -czf "$BACKUP_DIR/$backup_name.tar.gz" "$backup_name"; then
+        print_error "The backup could not be written to $BACKUP_DIR"
+        rm -rf "$backup_path" "$BACKUP_DIR/$backup_name.tar.gz"
+        umask "$old_umask"
+        return 1
+    fi
     chmod 600 "$BACKUP_DIR/$backup_name.tar.gz" 2>/dev/null || true
     rm -rf "$backup_path"
     umask "$old_umask"
 
     print_success "Backup saved: $BACKUP_DIR/$backup_name.tar.gz (readable by root only)"
+    [ "$complete" = true ] || return 1
     prune_backups
 }
 
@@ -8105,7 +8119,7 @@ do_uninstall() {
     fi
 
     if [ "$remove_backups" != true ] && { [ "$AUTO_MODE" = true ] || confirm "Create backup before uninstall?"; }; then
-        do_backup_silent
+        do_backup_silent || { print_error "Nothing was removed: the backup before the uninstall failed. The menu's Uninstall can go on without one"; return 1; }
     fi
     # The database, read before the settings that name it go
     local database_url
@@ -9150,7 +9164,7 @@ do_migrate_database() {
                     return
                 fi
                 pg_overwrite="-overwrite"
-                do_backup_silent
+                do_backup_silent || { print_error "Nothing was copied: the backup before it failed"; say_install_database; press_enter; return; }
             elif [ "$on_postgres" = true ]; then
                 # Another address can still name the install's own database
                 # (localhost for 127.0.0.1, a host name for its address), so
@@ -9158,7 +9172,7 @@ do_migrate_database() {
                 # the typed word, and the install is backed up first
                 if confirm_replace_other_database "$pg_uri" "$live"; then
                     pg_overwrite="-overwrite"
-                    do_backup_silent
+                    do_backup_silent || { print_error "Nothing was copied: the backup before it failed"; say_install_database; press_enter; return; }
                 fi
             elif confirm "If the PostgreSQL database already holds data, replace all of it?"; then
                 pg_overwrite="-overwrite"
@@ -9234,7 +9248,7 @@ do_migrate_database() {
                     return
                 fi
                 MIGRATE_OVERWRITE="-overwrite"
-                do_backup_silent
+                do_backup_silent || { print_error "Nothing was copied: the backup before it failed"; say_install_database; press_enter; return; }
             elif ! migrate_dst_overwrite "$dst_db"; then
                 print_info "Nothing was copied."
                 say_install_database

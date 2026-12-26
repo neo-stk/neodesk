@@ -35,8 +35,8 @@ import (
 //	json, jsonb     the stored text           the parsed value
 //	boolean         -                         true, false
 //
-// A table whose name is no plain identifier is left out, and so is one
-// that cannot be read.
+// A table whose name is no plain identifier is left out. One that cannot
+// be read fails the dump.
 
 // safeIdent is lib/safeSqlIdent.js: letters, digits and underscores, not
 // starting with a digit.
@@ -65,8 +65,8 @@ func dumpAllTables(ctx context.Context, db store.Querier) ([]byte, error) {
 	query := `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`
 	if db.Dialect() == store.Postgres {
 		engine = "postgres"
-		query = `SELECT table_name FROM information_schema.tables
-			WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' ORDER BY table_name`
+		// information_schema.tables hides a table the server has no right on
+		query = `SELECT tablename FROM pg_tables WHERE schemaname = current_schema() ORDER BY tablename`
 	}
 	names, err := readStrings(ctx, db, query)
 	if err != nil {
@@ -79,9 +79,9 @@ func dumpAllTables(ctx context.Context, db store.Querier) ([]byte, error) {
 		if !isSafeIdent(name) || name == gosrvdb.PrivateTable {
 			continue
 		}
-		rows, err := dumpTableAlone(ctx, db, name)
+		rows, err := dumpTable(ctx, db, name)
 		if err != nil {
-			continue
+			return nil, fmt.Errorf("read table %s: %w", name, err)
 		}
 		if !first {
 			out.WriteByte(',')
@@ -110,27 +110,6 @@ func readStrings(ctx context.Context, q store.Querier, query string, args ...any
 		out = append(out, s)
 	}
 	return out, rows.Err()
-}
-
-// dumpTableAlone is dumpTable for one table of the snapshot. On
-// PostgreSQL it runs behind a savepoint, so a table that fails leaves the
-// transaction good for the next one, as each table stood alone before.
-func dumpTableAlone(ctx context.Context, db store.Querier, table string) ([]byte, error) {
-	if db.Dialect() != store.Postgres {
-		return dumpTable(ctx, db, table)
-	}
-	if _, err := db.Exec(ctx, `SAVEPOINT dump_table`); err != nil {
-		return nil, err
-	}
-	rows, err := dumpTable(ctx, db, table)
-	end := `RELEASE SAVEPOINT dump_table`
-	if err != nil {
-		end = `ROLLBACK TO SAVEPOINT dump_table`
-	}
-	if _, endErr := db.Exec(ctx, end); endErr != nil && err == nil {
-		err = endErr
-	}
-	return rows, err
 }
 
 // dumpTable returns the rows of one table as a JSON array.
