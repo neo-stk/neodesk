@@ -189,9 +189,10 @@ func (h *Hub) serveDevice(u *ws.Upgrade, device, name, token string) {
 	h.run(m)
 }
 
-// run reads the member's frames until its socket ends.
+// run reads the member's frames until its socket ends. A client that
+// answers no ping any more is dropped.
 func (h *Hub) run(m *member) {
-	m.conn.KeepAlive(PingInterval)
+	m.conn.Heartbeat(h.relay.opts.PingInterval)
 	budget := &frameBudget{}
 	for {
 		binary, data, err := m.conn.Read()
