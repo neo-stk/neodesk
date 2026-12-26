@@ -279,15 +279,15 @@ func textOf(v any) (string, bool) {
 	return strings.TrimSpace(s), ok
 }
 
-// emailOf takes the primary (or the first work, or the first) address of
-// an emails list.
+// emailOf takes the primary (else the first work, else the first) address
+// of an emails list.
 func emailOf(v any) (string, bool) {
 	list, ok := v.([]any)
 	if !ok {
 		return "", false
 	}
-	pick := ""
-	for i, item := range list {
+	first, work := "", ""
+	for _, item := range list {
 		m, ok := item.(map[string]any)
 		if !ok {
 			continue
@@ -295,14 +295,20 @@ func emailOf(v any) (string, bool) {
 		value, _ := textOf(m["value"])
 		primary, _ := boolOf(m["primary"])
 		typ, _ := textOf(m["type"])
-		if primary || (pick == "" && (typ == "work" || i == 0)) {
-			pick = value
-		}
 		if primary {
-			break
+			return value, true
+		}
+		if first == "" {
+			first = value
+		}
+		if work == "" && strings.EqualFold(typ, "work") {
+			work = value
 		}
 	}
-	return pick, true
+	if work != "" {
+		return work, true
+	}
+	return first, true
 }
 
 // nameOf takes name.formatted, else givenName and familyName.

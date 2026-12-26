@@ -112,6 +112,22 @@ func userPatch(t *testing.T, operations string) UserChange {
 	return c
 }
 
+// Without a primary address the work one counts, wherever it stands.
+func TestWorkAddressFirst(t *testing.T) {
+	home := map[string]any{"type": "home", "value": "h@example.test"}
+	work := map[string]any{"type": "work", "value": "w@example.test"}
+	primary := map[string]any{"type": "other", "value": "p@example.test", "primary": true}
+	for want, list := range map[string][]any{
+		"w@example.test": {home, work},
+		"h@example.test": {home},
+		"p@example.test": {home, work, primary},
+	} {
+		if got, ok := emailOf(list); !ok || got != want {
+			t.Errorf("%v: %q, want %q", list, got, want)
+		}
+	}
+}
+
 // A first and a last name given one by one make the name, unless a
 // display name comes with them; one part alone never replaces the whole.
 func TestPatchedNameParts(t *testing.T) {
