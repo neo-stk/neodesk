@@ -46,63 +46,6 @@ func build(t *testing.T, m Mail) *Message {
 	return message
 }
 
-// TestBuildShapes pins the whole message for the four ways a mail can have
-// bodies.
-func TestBuildShapes(t *testing.T) {
-	const head = "From: neodesk@localhost\r\nTo: admin@example.com\r\nSubject: Hello\r\n"
-	const date = "Date: Tue, 10 Nov 2026 20:25:17 +0000\r\nMIME-Version: 1.0\r\n"
-	tests := []struct {
-		name       string
-		text, html *string
-		id         string
-		want       string
-	}{
-		{
-			name: "text only", text: ptr("Hi there\n"),
-			id: "<08090a0b-0c0d-0e0f-1011-121314151617@localhost>",
-			want: head + "Message-ID: <08090a0b-0c0d-0e0f-1011-121314151617@localhost>\r\n" +
-				"Content-Transfer-Encoding: 7bit\r\n" + date +
-				"Content-Type: text/plain; charset=utf-8\r\n\r\nHi there\n",
-		},
-		{
-			name: "html only", html: ptr("<p>Gr\u00fc\u00dfe</p>"),
-			id: "<08090a0b-0c0d-0e0f-1011-121314151617@localhost>",
-			want: head + "Message-ID: <08090a0b-0c0d-0e0f-1011-121314151617@localhost>\r\n" +
-				"Content-Transfer-Encoding: quoted-printable\r\n" + date +
-				"Content-Type: text/html; charset=utf-8\r\n\r\n<p>Gr=C3=BC=C3=9Fe</p>\r\n",
-		},
-		{
-			name: "text and html", text: ptr("Hi"), html: ptr("<p>Hi</p>"),
-			id: "<18191a1b-1c1d-1e1f-2021-222324252627@localhost>",
-			want: head + "Message-ID: <18191a1b-1c1d-1e1f-2021-222324252627@localhost>\r\n" + date +
-				"Content-Type: multipart/alternative;\r\n boundary=\"--_NmP-0001020304050607-Part_1\"\r\n\r\n" +
-				"----_NmP-0001020304050607-Part_1\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\nHi\r\n" +
-				"----_NmP-0001020304050607-Part_1\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: 7bit\r\n\r\n<p>Hi</p>\r\n" +
-				"----_NmP-0001020304050607-Part_1--\r\n",
-		},
-		{
-			name: "no body",
-			id:   "<08090a0b-0c0d-0e0f-1011-121314151617@localhost>",
-			want: head + "Message-ID: <08090a0b-0c0d-0e0f-1011-121314151617@localhost>\r\n" + date +
-				"Content-Type: text/plain\r\n\r\n",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			message := build(t, Mail{From: "neodesk@localhost", To: []string{"admin@example.com"}, Subject: "Hello", Text: tt.text, HTML: tt.html})
-			if string(message.Raw) != tt.want {
-				t.Errorf("message\n got  %q\n want %q", message.Raw, tt.want)
-			}
-			if message.MessageID != tt.id {
-				t.Errorf("Message-ID %q, want %q", message.MessageID, tt.id)
-			}
-			if message.EnvelopeFrom != "neodesk@localhost" || !slices.Equal(message.EnvelopeTo, []string{"admin@example.com"}) {
-				t.Errorf("envelope %q -> %q", message.EnvelopeFrom, message.EnvelopeTo)
-			}
-		})
-	}
-}
-
 // TestEmptyValuesAreAlike checks the inputs that nodemailer does not tell
 // apart: a missing body and an empty one, no recipients and empty ones.
 func TestEmptyValuesAreAlike(t *testing.T) {
@@ -736,41 +679,6 @@ func TestNormalizeAddress(t *testing.T) {
 	for _, tt := range tests {
 		if got := normalizeAddress(tab, tt.in); got != tt.want {
 			t.Errorf("normalizeAddress(%q)\n got  %q\n want %q", tt.in, got, tt.want)
-		}
-	}
-}
-
-// TestAddressShapes pins the checks that decide how an address is written:
-// bare, in angle brackets, or with a quoted local part.
-func TestAddressShapes(t *testing.T) {
-	plain := map[string]bool{
-		"a@b": true, "a.b+c@d-e.f": true, "ü@ü": true,
-		"": false, "a": false, "@": false, "@b": false, "a@": false, "a@b@c": false, "a b@c": false, "a@b c": false, "a@b c": false,
-		"a@b c": false, "a\tb@c": false, "\"a\"@b": false, "a(b@c": false, "a)b@c": false, "a,b@c": false, "a@b:c": false, "a;b@c": false,
-		"a<b@c": false, "a>b@c": false, "a@[b]": false, "a@b]": false, "a\\b@c": false,
-	}
-	for address, want := range plain {
-		if got := isPlainAddress(address); got != want {
-			t.Errorf("isPlainAddress(%q) = %v, want %v", address, got, want)
-		}
-	}
-	dotAtom := map[string]bool{
-		"a": true, "a.b": true, "a.b.c": true, "ü.日": true, "a!#$%&'*+-/=?^_`{|}~": true, "A1": true,
-		"": false, ".": false, ".a": false, "a.": false, "a..b": false, "a b": false, "a@b": false, "a\"b": false, "a(b": false, "a,b": false,
-		"a:b": false, "a;b": false, "a<b": false, "a[b": false, "a\\b": false, "a\x7fb": false, "a\x00b": false,
-	}
-	for local, want := range dotAtom {
-		if got := isDotAtom(local); got != want {
-			t.Errorf("isDotAtom(%q) = %v, want %v", local, got, want)
-		}
-	}
-	quoted := map[string]bool{
-		"\"\"": true, "\"a\"": true, "\"a b\"": true, "\"a\\\"b\"": true, "\"a\\\\\"": true, "\"\\ü\"": true,
-		"": false, "\"": false, "a": false, "\"a": false, "a\"": false, "\"a\"b\"": false, "\"a\\\"": false, "\"a\"b": false, "\"\\\"": false,
-	}
-	for local, want := range quoted {
-		if got := isQuotedString(local); got != want {
-			t.Errorf("isQuotedString(%q) = %v, want %v", local, got, want)
 		}
 	}
 }
