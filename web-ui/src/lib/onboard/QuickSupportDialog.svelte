@@ -174,6 +174,7 @@
 	function again() {
 		made = null;
 		current = null;
+		unblocked = false;
 		void create();
 	}
 
