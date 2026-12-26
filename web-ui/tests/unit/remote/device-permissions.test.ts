@@ -7,48 +7,18 @@
  * file transfer, no restart without restart.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { FakeClient } from './fake-client.ts';
 
-type Listener = (...args: unknown[]) => void;
-
-class FakeClient {
-	static made: FakeClient[] = [];
-	listeners = new Map<string, Listener[]>();
-	viewOnly = false;
-	renderer = { resize: vi.fn() };
+class PermissionClient extends FakeClient {
 	fileTransfer = {};
-	_state = 'idle';
-	constructor(
-		public canvas: HTMLCanvasElement,
-		public opts: Record<string, unknown>
-	) {
-		FakeClient.made.push(this);
-	}
-	on(ev: string, fn: Listener) {
-		this.listeners.set(ev, [...(this.listeners.get(ev) ?? []), fn]);
-	}
-	emit(ev: string, ...args: unknown[]) {
-		for (const fn of this.listeners.get(ev) ?? []) fn(...args);
-	}
-	connect = vi.fn(async () => {});
-	disconnect = vi.fn();
-	setSessionActive = vi.fn();
-	setViewOnly = vi.fn((on: boolean) => {
-		this.viewOnly = on;
-	});
-	setDisableClipboard = vi.fn();
-	sendCtrlAltDel = vi.fn();
 	sendClipboard = vi.fn();
 	sendRestartRemoteDevice = vi.fn();
-	setAudioMuted = vi.fn();
-	setQualityPreset = vi.fn();
-	setScaleMode = vi.fn();
-	setCodec = vi.fn();
-	getMonitors = () => [];
 }
 
 const sheet = vi.hoisted(() => ({ open: false }));
 vi.mock('../../../src/lib/remote/viewer-client.ts', () => ({
-	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => new FakeClient(canvas, opts),
+	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) =>
+		new PermissionClient(canvas, opts),
 	fileSheet: () => ({
 		open: () => (sheet.open = true),
 		close: () => (sheet.open = false),
@@ -103,7 +73,7 @@ function streaming(capabilities: Record<string, unknown> = {}) {
 	v.open(d.device_id, d.device.name, d.device.platform);
 	const s = v.sessions[0]!;
 	v.attach(s, document.createElement('canvas'));
-	const c = FakeClient.made.at(-1)!;
+	const c = FakeClient.made.at(-1) as PermissionClient;
 	c.emit('session_start');
 	return { v, s, c };
 }

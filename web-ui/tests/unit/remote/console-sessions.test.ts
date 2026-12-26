@@ -8,30 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
-
-type Listener = (...args: unknown[]) => void;
-
-class FakeClient {
-	static made: FakeClient[] = [];
-	listeners = new Map<string, Listener[]>();
-	disconnect = vi.fn();
-	setSessionActive = vi.fn();
-	renderer = { resize: vi.fn() };
-	constructor(
-		public canvas: HTMLCanvasElement,
-		public opts: Record<string, unknown>
-	) {
-		FakeClient.made.push(this);
-	}
-	on(ev: string, fn: Listener) {
-		this.listeners.set(ev, [...(this.listeners.get(ev) ?? []), fn]);
-	}
-	emit(ev: string, ...args: unknown[]) {
-		for (const fn of this.listeners.get(ev) ?? []) fn(...args);
-	}
-	connect = vi.fn(async () => {});
-	authenticate = vi.fn();
-}
+import { FakeClient } from './fake-client.ts';
 
 const api = vi.hoisted(() => ({ viewerData: vi.fn(), loaded: vi.fn() }));
 

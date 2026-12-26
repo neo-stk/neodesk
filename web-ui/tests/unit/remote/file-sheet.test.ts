@@ -8,32 +8,7 @@ import { CDAPFileTransfer } from '../../../src/lib/remote/client/cdap-filetransf
 import { FileTransferModal, type FileSheetTransfer } from '../../../src/lib/remote/client/file-modal.ts';
 import { RDFileTransfer } from '../../../src/lib/remote/client/filetransfer.ts';
 import { MeshFileTransfer } from '../../../src/lib/remote/client/mesh-files.ts';
-
-type Listener = (...a: never[]) => void;
-
-/** A session's client: its listeners per event, and a file transfer with every method the sheet may call */
-function session(deviceId: string, transfer: Partial<FileSheetTransfer> = {}) {
-	const listeners = new Map<string, Listener[]>();
-	const fileTransfer: FileSheetTransfer = {
-		browseDir: vi.fn(),
-		browseParent: vi.fn(),
-		uploadFile: vi.fn(),
-		downloadFile: vi.fn(),
-		cancelTransfer: vi.fn(),
-		enabled: true,
-		currentPath: '',
-		...transfer
-	};
-	const client = {
-		on(ev: string, fn: Listener) {
-			listeners.set(ev, [...(listeners.get(ev) ?? []), fn]);
-		},
-		fileTransfer
-	};
-	const emit = (ev: string, ...a: unknown[]) =>
-		(listeners.get(ev) ?? []).forEach((fn) => fn(...(a as never[])));
-	return { deviceId, client, listeners, emit };
-}
+import { session } from './file-sheet-session.ts';
 
 const remotePath = (sheet: FileTransferModal) => sheet._el?.querySelector('.ft-remote-path')?.textContent;
 

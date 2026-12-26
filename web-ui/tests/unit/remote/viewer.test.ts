@@ -6,49 +6,21 @@
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { flushSync } from 'svelte';
+import { FakeClient } from './fake-client.ts';
 
-type Listener = (...args: unknown[]) => void;
-
-class FakeClient {
-	static made: FakeClient[] = [];
-	listeners = new Map<string, Listener[]>();
+class ViewerClient extends FakeClient {
 	disconnected = false;
 	viewOnly = false;
 	renderer = { resize: vi.fn(), canvasToRemote: vi.fn(() => ({ x: 0, y: 0 })) };
 	input = { sendMessage: vi.fn() };
 	sent: string[] = [];
-	_state = 'idle';
-	constructor(
-		public canvas: HTMLCanvasElement,
-		public opts: Record<string, unknown>
-	) {
-		FakeClient.made.push(this);
-	}
-	on(ev: string, fn: Listener) {
-		this.listeners.set(ev, [...(this.listeners.get(ev) ?? []), fn]);
-	}
-	emit(ev: string, ...args: unknown[]) {
-		for (const fn of this.listeners.get(ev) ?? []) fn(...args);
-	}
-	connect = vi.fn(async () => {});
-	disconnect = vi.fn(() => {
+	override disconnect = vi.fn(() => {
 		this.disconnected = true;
 	});
-	authenticate = vi.fn();
-	askWithoutPassword = vi.fn(async () => {});
 	submit2FA = vi.fn();
 	sendChat = vi.fn((t: string) => this.sent.push(t));
-	sendCtrlAltDel = vi.fn();
-	setAudioMuted = vi.fn();
-	setSessionActive = vi.fn();
-	setQualityPreset = vi.fn();
-	setScaleMode = vi.fn();
-	setCodec = vi.fn();
 	setBlockInput = vi.fn();
-	setViewOnly = vi.fn();
-	setDisableClipboard = vi.fn();
 	sendClipboard = vi.fn(async () => true);
-	getMonitors = () => [];
 	switchMonitor = vi.fn();
 	toggleVirtualDisplay = vi.fn();
 	selectWindowsSession = vi.fn();
@@ -65,7 +37,7 @@ vi.mock('../../../src/lib/remote/recording/provider.ts', () => ({
 const touchHook = vi.hoisted(() => ({ ctor: null as (new (...args: unknown[]) => unknown) | null }));
 const fileSheetHook = vi.hoisted(() => ({ sheet: null as Record<string, unknown> | null }));
 vi.mock('../../../src/lib/remote/viewer-client.ts', () => ({
-	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => new FakeClient(canvas, opts),
+	createClient: (canvas: HTMLCanvasElement, opts: Record<string, unknown>) => new ViewerClient(canvas, opts),
 	fileSheet: () => fileSheetHook.sheet,
 	touchInput: () => touchHook.ctor,
 	videoDecodingSupported: () => true
@@ -120,7 +92,7 @@ function setup(d = data()) {
 	v.open(d.device_id, d.device.name, d.device.platform);
 	const s = v.sessions[0]!;
 	v.attach(s, document.createElement('canvas'));
-	return { v, s, c: FakeClient.made.at(-1)!, leave };
+	return { v, s, c: FakeClient.made.at(-1) as ViewerClient, leave };
 }
 
 beforeEach(() => {
@@ -306,7 +278,7 @@ describe('remote viewer sessions', () => {
 		const { v, s, c } = setup();
 		c.emit('error', 'timeout');
 		v.reconnect(s);
-		const next = FakeClient.made.at(-1)!;
+		const next = FakeClient.made.at(-1) as ViewerClient;
 		expect(next).not.toBe(c);
 		expect(c.disconnected).toBe(true);
 		expect(s.view).toBe('connecting');
@@ -379,7 +351,7 @@ describe('remote viewer sessions', () => {
 		v.setToggle('disableClipboard', true);
 		expect(c.setDisableClipboard).toHaveBeenCalledWith(true);
 		v.reconnect(s);
-		const next = FakeClient.made.at(-1)!;
+		const next = FakeClient.made.at(-1) as ViewerClient;
 		expect(next).not.toBe(c);
 		expect(next.setDisableClipboard).toHaveBeenCalledWith(true);
 	});
@@ -465,7 +437,7 @@ describe('a session that must be recorded', () => {
 		expect(s.outcomeKind).toBe('recording_required');
 		v.reconnect(s);
 		await vi.advanceTimersByTimeAsync(0);
-		FakeClient.made.at(-1)!.emit('state', 'streaming');
+		(FakeClient.made.at(-1) as ViewerClient).emit('state', 'streaming');
 		expect(s.view).toBe('streaming');
 		v.closeAll();
 	});
@@ -652,7 +624,7 @@ describe('the clipboard of the active session', () => {
 		a.v.open('900100099');
 		const b = a.v.sessions[1]!;
 		a.v.attach(b, document.createElement('canvas'));
-		const other = FakeClient.made.at(-1)!;
+		const other = FakeClient.made.at(-1) as ViewerClient;
 		other.emit('state', 'streaming');
 		a.c.emit('clipboard_remote', { text: 'from the background tab', pngBlob: null });
 		await vi.runAllTimersAsync();
