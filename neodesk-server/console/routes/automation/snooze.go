@@ -162,8 +162,7 @@ func (h *handlers) muteRule(w http.ResponseWriter, r *http.Request) {
 	}
 	// A mute for a device the server doesn't know would count in "Muted
 	// for N devices" and hold nothing (#635)
-	if h.d.GoAPI.GetPeer(r.Context(), device) == nil {
-		fail(w, r, http.StatusBadRequest, "Unknown device")
+	if !h.deviceKnown(w, r, device) {
 		return
 	}
 	scope, err := h.deviceScope(r)
