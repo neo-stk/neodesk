@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -114,24 +113,6 @@ func startConsole(t *testing.T, sdb *store.DB) {
 		t.Fatalf("start the console: %v", err)
 	}
 	s.Stop()
-}
-
-// pgAddress returns the address of the PostgreSQL schema sdb works in.
-func pgAddress(t *testing.T, sdb *store.DB) string {
-	t.Helper()
-	var database, schema string
-	if err := sdb.QueryRow(testCtx(t), `SELECT current_database(), current_schema()`).Scan(&database, &schema); err != nil {
-		t.Fatal(err)
-	}
-	u, err := url.Parse(os.Getenv(storetest.PostgresEnv))
-	if err != nil {
-		t.Fatal(err)
-	}
-	u.Path = "/" + database
-	q := u.Query()
-	q.Set("search_path", schema)
-	u.RawQuery = q.Encode()
-	return u.String()
 }
 
 // sqliteFile opens a new SQLite database in a test folder.
@@ -699,12 +680,12 @@ func TestSQLite2PGMovesTheWholeInstall(t *testing.T) {
 			fill(t, src, shape, referenceOf(t, true, o))
 
 			dst := storetest.Postgres(t)
-			if err := runSQLite2PG(srcPath, pgAddress(t, dst), moveOptions{}); err != nil {
+			if err := runSQLite2PG(srcPath, storetest.DSN(t, dst), moveOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			requireSameRows(t, src, dst)
 			requireSequencesPastRows(t, dst)
-			requireServerReads(t, srcPath, pgAddress(t, dst))
+			requireServerReads(t, srcPath, storetest.DSN(t, dst))
 		})
 	}
 }
@@ -718,7 +699,7 @@ func TestPG2SQLiteMovesTheWholeInstall(t *testing.T) {
 			fill(t, src, shape, referenceOf(t, false, o))
 
 			dstPath := filepath.Join(t.TempDir(), "db_v2.sqlite3")
-			if err := runPG2SQLite(pgAddress(t, src), dstPath, moveOptions{}); err != nil {
+			if err := runPG2SQLite(storetest.DSN(t, src), dstPath, moveOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			for _, suffix := range []string{"-wal", "-shm", "-journal"} {
@@ -728,7 +709,7 @@ func TestPG2SQLiteMovesTheWholeInstall(t *testing.T) {
 			}
 			dst := openSQLiteStore(t, dstPath)
 			requireSameRows(t, src, dst)
-			requireServerReads(t, pgAddress(t, src), dstPath)
+			requireServerReads(t, storetest.DSN(t, src), dstPath)
 			if done, err := serverdb.SQLiteAuthConsolidated(dstPath); err != nil || !done {
 				t.Errorf("the new file does not say auth.db is imported: %v, %v", done, err)
 			}
@@ -745,11 +726,11 @@ func TestSQLiteToPostgresAndBackKeepsEveryRow(t *testing.T) {
 			fill(t, src, shape, referenceOf(t, true, o))
 
 			pg := storetest.Postgres(t)
-			if err := runSQLite2PG(srcPath, pgAddress(t, pg), moveOptions{}); err != nil {
+			if err := runSQLite2PG(srcPath, storetest.DSN(t, pg), moveOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			backPath := filepath.Join(t.TempDir(), "back.sqlite3")
-			if err := runPG2SQLite(pgAddress(t, pg), backPath, moveOptions{}); err != nil {
+			if err := runPG2SQLite(storetest.DSN(t, pg), backPath, moveOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			back := openSQLiteStore(t, backPath)

@@ -4,22 +4,6 @@ import (
 	"testing"
 )
 
-func dlpEventCount(t *testing.T, store Database, deviceID string) int {
-	t.Helper()
-	var n int
-	var err error
-	switch d := store.(type) {
-	case *SQLiteDB:
-		err = d.db.QueryRow(`SELECT COUNT(*) FROM dlp_events WHERE device_id = ?`, deviceID).Scan(&n)
-	case *PostgresDB:
-		err = d.pool.QueryRow(d.ctx, `SELECT COUNT(*) FROM dlp_events WHERE device_id = $1`, deviceID).Scan(&n)
-	}
-	if err != nil {
-		t.Fatalf("count the data guard events of %s: %v", deviceID, err)
-	}
-	return n
-}
-
 // TestHardDeleteRemovesDataGuardEvents: a hard delete removes the device's
 // data loss prevention events (the console's dlp_events), whether the
 // console or a client of the API port deletes it, the single delete and
@@ -48,16 +32,16 @@ func TestHardDeleteRemovesDataGuardEvents(t *testing.T) {
 		if err := store.DeletePeer("DLP1"); err != nil {
 			t.Fatal(err)
 		}
-		if n := dlpEventCount(t, store, "DLP1"); n != 2 {
+		if n := rowCount(t, store, "dlp_events", "device_id", "DLP1"); n != 2 {
 			t.Errorf("events of DLP1 after a soft delete: %d, want 2", n)
 		}
 		if err := store.HardDeletePeer("DLP1"); err != nil {
 			t.Fatal(err)
 		}
-		if n := dlpEventCount(t, store, "DLP1"); n != 0 {
+		if n := rowCount(t, store, "dlp_events", "device_id", "DLP1"); n != 0 {
 			t.Errorf("events of DLP1 after its hard delete: %d, want 0", n)
 		}
-		if n := dlpEventCount(t, store, "DLP2"); n != 1 {
+		if n := rowCount(t, store, "dlp_events", "device_id", "DLP2"); n != 1 {
 			t.Errorf("events of DLP2 after DLP1's hard delete: %d, want 1", n)
 		}
 	})

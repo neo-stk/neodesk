@@ -2,7 +2,6 @@ package db
 
 import (
 	"errors"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -13,19 +12,7 @@ import (
 func panelGroupStores(t *testing.T, test func(t *testing.T, store Database)) {
 	t.Run("sqlite", func(t *testing.T) { test(t, newTestDB(t)) })
 	t.Run("postgres", func(t *testing.T) {
-		dsn := os.Getenv("NEODESK_TEST_POSTGRES_DSN")
-		if dsn == "" {
-			t.Skip("NEODESK_TEST_POSTGRES_DSN is not set")
-		}
-		database, err := OpenPostgres(dsn)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { database.Close() })
-		if err := database.Migrate(); err != nil {
-			t.Fatal(err)
-		}
-		test(t, database)
+		test(t, openTestPostgres(t, pgTestDSN(t, "", nil)))
 	})
 }
 

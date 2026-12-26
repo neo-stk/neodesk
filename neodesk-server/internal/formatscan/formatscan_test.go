@@ -1,9 +1,6 @@
 package formatscan
 
 import (
-	"bufio"
-	"bytes"
-	"flag"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -12,13 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
 )
-
-var update = flag.Bool("formatscan.update", false, "rewrite testdata/baseline.txt with today's findings (the list may only shrink)")
 
 // The rules. Each finding names one.
 const (
@@ -134,8 +128,6 @@ type finding struct {
 	rule string
 	text string
 }
-
-func (f finding) key() string { return f.path + "\t" + f.rule }
 
 // scanFile finds the rule breaks in one Go source file. path is relative
 // to the server module, with slashes.
@@ -404,85 +396,14 @@ func scanTree(t *testing.T, root string) []finding {
 	return all
 }
 
-const baselinePath = "testdata/baseline.txt"
-
-const baselineHead = `# Files that broke the formats rules before the scan existed, with the
-# rule they break ("path<TAB>rule"). Part 5b of the formats work moves them
-# onto package humanize and deletes their lines; nothing is added here.
-`
-
-func readBaseline(t *testing.T) map[string]bool {
-	t.Helper()
-	f, err := os.Open(baselinePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	entries := map[string]bool{}
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := sc.Text()
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if entries[line] {
-			t.Errorf("baseline lists %q twice", line)
-		}
-		entries[line] = true
-	}
-	if err := sc.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return entries
-}
-
-// TestNoNewOffenders scans the server: every finding must be in the
-// baseline, and every baseline entry must still be a finding.
+// TestNoNewOffenders scans the server: it has no finding.
 func TestNoNewOffenders(t *testing.T) {
-	root := moduleRoot(t)
-	findings := scanTree(t, root)
-	found := map[string][]finding{}
-	for _, f := range findings {
-		found[f.key()] = append(found[f.key()], f)
-	}
-	if *update {
-		keys := make([]string, 0, len(found))
-		for k := range found {
-			keys = append(keys, k)
+	for _, f := range scanTree(t, moduleRoot(t)) {
+		fix := "format it with package humanize (or mark a machine value with a formatscan:ok comment)"
+		if f.rule == ruleTimeLocal {
+			fix = "use serverzone.Location() for the server's days and schedules, time.UTC for stored times"
 		}
-		sort.Strings(keys)
-		var b bytes.Buffer
-		b.WriteString(baselineHead)
-		for _, k := range keys {
-			b.WriteString(k + "\n")
-		}
-		if err := os.WriteFile(baselinePath, b.Bytes(), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	baseline := readBaseline(t)
-	keys := make([]string, 0, len(found))
-	for k := range found {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		if baseline[k] {
-			continue
-		}
-		for _, f := range found[k] {
-			fix := "format it with package humanize (or mark a machine value with a formatscan:ok comment)"
-			if f.rule == ruleTimeLocal {
-				fix = "use serverzone.Location() for the server's days and schedules, time.UTC for stored times"
-			}
-			t.Errorf("%s:%d: %s: %s\n\t%s", f.path, f.line, f.rule, f.text, fix)
-		}
-	}
-	for k := range baseline {
-		if _, still := found[k]; !still {
-			t.Errorf("baseline entry %q no longer offends: delete its line from %s", k, baselinePath)
-		}
+		t.Errorf("%s:%d: %s: %s\n\t%s", f.path, f.line, f.rule, f.text, fix)
 	}
 }
 

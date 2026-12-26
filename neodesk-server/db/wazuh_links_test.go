@@ -13,16 +13,38 @@ import (
 // $1 placeholders.
 func wazuhExec(t *testing.T, database Database, q string, args ...any) {
 	t.Helper()
-	var err error
-	switch d := database.(type) {
-	case *SQLiteDB:
-		_, err = d.db.Exec(sqlitePlaceholders(q), args...)
-	case *PostgresDB:
-		_, err = d.pool.Exec(d.ctx, q, args...)
+	if _, ok := database.(*SQLiteDB); ok {
+		q = sqlitePlaceholders(q)
 	}
-	if err != nil {
-		t.Fatalf("%s: %v", q, err)
+	rawExec(t, database, q, args...)
+}
+
+// wazuhSuffix tells the rows of a test from those of the others in a shared
+// test database.
+func wazuhSuffix(t *testing.T) string {
+	suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
+	if len(suffix) > 20 {
+		suffix = suffix[len(suffix)-20:]
 	}
+	return suffix
+}
+
+// wazuhAgentsTable and wazuhRolloutTables make tables of the console, which
+// this package can't import.
+const wazuhAgentsTable = `CREATE TABLE IF NOT EXISTS wazuh_agents (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, org_id TEXT,
+	device_id TEXT NOT NULL DEFAULT '', link_kind TEXT NOT NULL DEFAULT '', linked_ms BIGINT NOT NULL DEFAULT 0,
+	linked_by TEXT NOT NULL DEFAULT '', registered_device_id TEXT NOT NULL DEFAULT '', reported_device_id TEXT NOT NULL DEFAULT '',
+	label_device_id TEXT NOT NULL DEFAULT '', rev BIGINT NOT NULL DEFAULT 1, first_seen_ms BIGINT NOT NULL DEFAULT 0,
+	last_seen_ms BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (connection_id, agent_id))`
+
+var wazuhRolloutTables = []string{
+	`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
+	`CREATE TABLE IF NOT EXISTS wazuh_rollout_devices (connection_id TEXT NOT NULL, device_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (connection_id, device_id))`,
+	`CREATE TABLE IF NOT EXISTS wazuh_adoptions (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, device_id TEXT NOT NULL,
+		PRIMARY KEY (connection_id, agent_id))`,
+	`CREATE TABLE IF NOT EXISTS wazuh_upgrades (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, device_id TEXT NOT NULL DEFAULT '',
+		org_id TEXT, state TEXT NOT NULL DEFAULT '', PRIMARY KEY (connection_id, agent_id))`,
 }
 
 func wazuhRow(t *testing.T, database Database, q string, args ...any) string {
@@ -49,10 +71,7 @@ func wazuhRow(t *testing.T, database Database, q string, args ...any) string {
 // the console's Wazuh tables is left alone.
 func TestDeviceLifecycleActsOnWazuhLinks(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		dev := func(n string) string { return "wz" + n + suffix }
 		// Without the tables nothing fails
 		if err := database.UpsertPeer(&Peer{ID: dev("0"), UUID: "u0" + suffix}); err != nil {
@@ -62,11 +81,7 @@ func TestDeviceLifecycleActsOnWazuhLinks(t *testing.T) {
 			t.Fatalf("delete without the Wazuh tables: %v", err)
 		}
 		wazuhExec(t, database, `CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`)
-		wazuhExec(t, database, `CREATE TABLE IF NOT EXISTS wazuh_agents (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, org_id TEXT,
-			device_id TEXT NOT NULL DEFAULT '', link_kind TEXT NOT NULL DEFAULT '', linked_ms BIGINT NOT NULL DEFAULT 0,
-			linked_by TEXT NOT NULL DEFAULT '', registered_device_id TEXT NOT NULL DEFAULT '', reported_device_id TEXT NOT NULL DEFAULT '',
-			label_device_id TEXT NOT NULL DEFAULT '', rev BIGINT NOT NULL DEFAULT 1, first_seen_ms BIGINT NOT NULL DEFAULT 0,
-			last_seen_ms BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (connection_id, agent_id))`)
+		wazuhExec(t, database, wazuhAgentsTable)
 		wazuhExec(t, database, `CREATE TABLE IF NOT EXISTS wazuh_link_suggestions (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL,
 			device_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', PRIMARY KEY (connection_id, agent_id, device_id))`)
 		wazuhExec(t, database, `CREATE TABLE IF NOT EXISTS wazuh_device_state (
@@ -227,16 +242,9 @@ func TestDeviceLifecycleActsOnWazuhLinks(t *testing.T) {
 // connections take its new organization, or none when it leaves.
 func TestDeviceLifecycleActsOnWazuhAlerts(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		dev := func(n string) string { return "wa" + n + suffix }
-		wazuhExec(t, database, `CREATE TABLE IF NOT EXISTS wazuh_agents (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, org_id TEXT,
-			device_id TEXT NOT NULL DEFAULT '', link_kind TEXT NOT NULL DEFAULT '', linked_ms BIGINT NOT NULL DEFAULT 0,
-			linked_by TEXT NOT NULL DEFAULT '', registered_device_id TEXT NOT NULL DEFAULT '', reported_device_id TEXT NOT NULL DEFAULT '',
-			label_device_id TEXT NOT NULL DEFAULT '', rev BIGINT NOT NULL DEFAULT 1, first_seen_ms BIGINT NOT NULL DEFAULT 0,
-			last_seen_ms BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (connection_id, agent_id))`)
+		wazuhExec(t, database, wazuhAgentsTable)
 		wazuhExec(t, database, `CREATE TABLE IF NOT EXISTS wazuh_link_suggestions (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL,
 			device_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', PRIMARY KEY (connection_id, agent_id, device_id))`)
 		wazuhExec(t, database, `CREATE TABLE IF NOT EXISTS wazuh_alerts (connection_id TEXT NOT NULL, manager TEXT NOT NULL, alert_id TEXT NOT NULL,
@@ -313,10 +321,7 @@ func TestDeviceLifecycleActsOnWazuhAlerts(t *testing.T) {
 // is.
 func TestDeviceLifecycleEndsWazuhInstalls(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		dev := func(n string) string { return "wi" + n + suffix }
 		conn := "wzc_i" + suffix
 		for _, q := range []string{
@@ -450,20 +455,13 @@ func TestDeviceLifecycleEndsWazuhInstalls(t *testing.T) {
 // The adoptions of the device go, and follow a changed id.
 func TestDeletingADeviceRemovesItsAgentsWhenTheRolloutSaysSo(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		dev := func(n string) string { return "wr" + n + suffix }
 		on, off, idle := "wzc_on"+suffix, "wzc_off"+suffix, "wzc_idle"+suffix
 		_, pg := database.(*PostgresDB)
 		for _, q := range []string{
 			`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
-			`CREATE TABLE IF NOT EXISTS wazuh_agents (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, org_id TEXT,
-				device_id TEXT NOT NULL DEFAULT '', link_kind TEXT NOT NULL DEFAULT '', linked_ms BIGINT NOT NULL DEFAULT 0,
-				linked_by TEXT NOT NULL DEFAULT '', registered_device_id TEXT NOT NULL DEFAULT '', reported_device_id TEXT NOT NULL DEFAULT '',
-				label_device_id TEXT NOT NULL DEFAULT '', rev BIGINT NOT NULL DEFAULT 1, first_seen_ms BIGINT NOT NULL DEFAULT 0,
-				last_seen_ms BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (connection_id, agent_id))`,
+			wazuhAgentsTable,
 			`CREATE TABLE IF NOT EXISTS wazuh_rollouts (connection_id TEXT PRIMARY KEY, remove_on_delete INTEGER NOT NULL DEFAULT 0)`,
 			`CREATE TABLE IF NOT EXISTS wazuh_rollout_devices (connection_id TEXT NOT NULL, device_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT '',
 				PRIMARY KEY (connection_id, device_id))`,
@@ -577,19 +575,12 @@ func TestDeletingADeviceRemovesItsAgentsWhenTheRolloutSaysSo(t *testing.T) {
 // of the first's connection; leaving the second ends only the second's.
 func TestADeviceOfTwoOrganizationsKeepsEachOnesLinks(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		d, orgA, orgB := "wt1"+suffix, "wta"+suffix, "wtb"+suffix
 		connA, connB := "wzc_ta"+suffix, "wzc_tb"+suffix
 		for _, q := range []string{
 			`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
-			`CREATE TABLE IF NOT EXISTS wazuh_agents (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, org_id TEXT,
-				device_id TEXT NOT NULL DEFAULT '', link_kind TEXT NOT NULL DEFAULT '', linked_ms BIGINT NOT NULL DEFAULT 0,
-				linked_by TEXT NOT NULL DEFAULT '', registered_device_id TEXT NOT NULL DEFAULT '', reported_device_id TEXT NOT NULL DEFAULT '',
-				label_device_id TEXT NOT NULL DEFAULT '', rev BIGINT NOT NULL DEFAULT 1, first_seen_ms BIGINT NOT NULL DEFAULT 0,
-				last_seen_ms BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (connection_id, agent_id))`,
+			wazuhAgentsTable,
 		} {
 			wazuhExec(t, database, q)
 		}
@@ -639,18 +630,11 @@ func TestADeviceOfTwoOrganizationsKeepsEachOnesLinks(t *testing.T) {
 // device gets its first organization, and takes that organization (W98).
 func TestAServerLinkStaysWhenADeviceGetsItsFirstOrganization(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		d, org, conn := "wf1"+suffix, "wfo"+suffix, "wzc_f"+suffix
 		for _, q := range []string{
 			`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
-			`CREATE TABLE IF NOT EXISTS wazuh_agents (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, org_id TEXT,
-				device_id TEXT NOT NULL DEFAULT '', link_kind TEXT NOT NULL DEFAULT '', linked_ms BIGINT NOT NULL DEFAULT 0,
-				linked_by TEXT NOT NULL DEFAULT '', registered_device_id TEXT NOT NULL DEFAULT '', reported_device_id TEXT NOT NULL DEFAULT '',
-				label_device_id TEXT NOT NULL DEFAULT '', rev BIGINT NOT NULL DEFAULT 1, first_seen_ms BIGINT NOT NULL DEFAULT 0,
-				last_seen_ms BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (connection_id, agent_id))`,
+			wazuhAgentsTable,
 		} {
 			wazuhExec(t, database, q)
 		}
@@ -680,20 +664,9 @@ func TestAServerLinkStaysWhenADeviceGetsItsFirstOrganization(t *testing.T) {
 // longer names it; a device that stays keeps them.
 func TestDeviceMoveEndsWazuhRolloutRows(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		moved, stays, conn := "wm1"+suffix, "wm2"+suffix, "wzc_m"+suffix
-		for _, q := range []string{
-			`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
-			`CREATE TABLE IF NOT EXISTS wazuh_rollout_devices (connection_id TEXT NOT NULL, device_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT '',
-				PRIMARY KEY (connection_id, device_id))`,
-			`CREATE TABLE IF NOT EXISTS wazuh_adoptions (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, device_id TEXT NOT NULL,
-				PRIMARY KEY (connection_id, agent_id))`,
-			`CREATE TABLE IF NOT EXISTS wazuh_upgrades (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, device_id TEXT NOT NULL DEFAULT '',
-				org_id TEXT, state TEXT NOT NULL DEFAULT '', PRIMARY KEY (connection_id, agent_id))`,
-		} {
+		for _, q := range wazuhRolloutTables {
 			wazuhExec(t, database, q)
 		}
 		org := &Organization{ID: "wmo" + suffix, Name: "WM", Slug: "wmo" + suffix, Settings: "{}", CreatedAt: httpx.TimeOf(time.Now().UTC())}
@@ -747,20 +720,9 @@ func TestDeviceMoveEndsWazuhRolloutRows(t *testing.T) {
 // connection; the other organization's connection keeps them.
 func TestLeavingOneOrganizationEndsItsRolloutRows(t *testing.T) {
 	panelGroupStores(t, func(t *testing.T, database Database) {
-		suffix := strings.NewReplacer("/", "", "_", "").Replace(t.Name())
-		if len(suffix) > 20 {
-			suffix = suffix[len(suffix)-20:]
-		}
+		suffix := wazuhSuffix(t)
 		d := "wl1" + suffix
-		for _, q := range []string{
-			`CREATE TABLE IF NOT EXISTS wazuh_connections (id TEXT PRIMARY KEY, org_id TEXT)`,
-			`CREATE TABLE IF NOT EXISTS wazuh_rollout_devices (connection_id TEXT NOT NULL, device_id TEXT NOT NULL, state TEXT NOT NULL DEFAULT '',
-				PRIMARY KEY (connection_id, device_id))`,
-			`CREATE TABLE IF NOT EXISTS wazuh_adoptions (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, device_id TEXT NOT NULL,
-				PRIMARY KEY (connection_id, agent_id))`,
-			`CREATE TABLE IF NOT EXISTS wazuh_upgrades (connection_id TEXT NOT NULL, agent_id TEXT NOT NULL, device_id TEXT NOT NULL DEFAULT '',
-				org_id TEXT, state TEXT NOT NULL DEFAULT '', PRIMARY KEY (connection_id, agent_id))`,
-		} {
+		for _, q := range wazuhRolloutTables {
 			wazuhExec(t, database, q)
 		}
 		if err := database.UpsertPeer(&Peer{ID: d, UUID: "u" + d}); err != nil {
