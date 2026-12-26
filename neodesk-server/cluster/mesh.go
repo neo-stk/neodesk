@@ -30,12 +30,13 @@ import (
 // cluster port, signed with the cluster secret; pods find each other
 // through Valkey (pod:<name>).
 type Mesh struct {
-	self   string
-	addr   string // ip:port other pods dial
-	run    string // names this start of the pod (podsign:<name>)
-	secret []byte
-	rdb    redis.UniversalClient
-	prefix string
+	self    string
+	addr    string        // ip:port other pods dial
+	run     string        // names this start of the pod (podsign:<name>)
+	refresh time.Duration // how often the registration is written, podKeyRefresh
+	secret  []byte
+	rdb     redis.UniversalClient
+	prefix  string
 
 	mu      sync.RWMutex
 	calls   map[string]CallHandler
@@ -44,7 +45,7 @@ type Mesh struct {
 	client *http.Client
 	srv    *http.Server
 	ln     net.Listener
-	stop   context.CancelFunc
+	leave  func() // ends the registration and waits for its last write
 	wg     sync.WaitGroup
 
 	addrMu    sync.Mutex
@@ -120,6 +121,7 @@ func NewMesh(cfg Config, v *Valkey) (*Mesh, error) {
 		streams:   map[string]StreamHandler{},
 		addrCache: map[string]podEntry{},
 		run:       rand.Text(),
+		refresh:   podKeyRefresh,
 		seen:      map[string]time.Time{},
 		client: &http.Client{
 			Timeout: callTimeout,
@@ -163,17 +165,24 @@ func (m *Mesh) Start(listenPort int) error {
 	mux.HandleFunc("GET /v1/stream/{name}", m.serveStream)
 	m.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	ctx, stop := context.WithCancel(context.Background())
-	m.stop = stop
+	ended := make(chan struct{})
+	m.leave = func() {
+		stop()
+		<-ended
+	}
 	// Registered before Start returns, so calls work at once
 	m.writeRegistration(ctx)
-	m.wg.Add(2)
+	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		if err := m.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("[cluster] cluster port stopped: %v", err)
 		}
 	}()
-	go m.register(ctx)
+	go func() {
+		defer close(ended)
+		m.register(ctx)
+	}()
 	log.Printf("[cluster] Pod %s takes calls from other pods at %s", m.self, m.addr)
 	return nil
 }
@@ -181,6 +190,9 @@ func (m *Mesh) Start(listenPort int) error {
 // Leave unregisters this pod so others stop calling it; Stop closes the
 // port. Leave comes first on shutdown, Stop after the grace period.
 func (m *Mesh) Leave() {
+	if m.leave != nil {
+		m.leave()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_ = m.rdb.Del(ctx, m.prefix+"pod:"+m.self).Err()
@@ -188,9 +200,6 @@ func (m *Mesh) Leave() {
 
 // Stop closes the cluster port.
 func (m *Mesh) Stop() {
-	if m.stop != nil {
-		m.stop()
-	}
 	m.Leave()
 	if m.srv != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -216,16 +225,14 @@ func (m *Mesh) writeRegistration(ctx context.Context) {
 }
 
 func (m *Mesh) register(ctx context.Context) {
-	defer m.wg.Done()
-	write := func() { m.writeRegistration(ctx) }
-	t := time.NewTicker(podKeyRefresh)
+	t := time.NewTicker(m.refresh)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			write()
+			m.writeRegistration(ctx)
 		}
 	}
 }
