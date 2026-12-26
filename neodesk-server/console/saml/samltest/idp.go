@@ -27,14 +27,15 @@ type IdP struct {
 	IDP *crewjam.IdentityProvider
 	// Session is the person it signs in; tests change it.
 	Session *crewjam.Session
-	sp      *crewjam.EntityDescriptor
+	// SP is the console as Trust read it; tests change it.
+	SP *crewjam.EntityDescriptor
 }
 
 func (p *IdP) GetServiceProvider(_ *http.Request, id string) (*crewjam.EntityDescriptor, error) {
-	if p.sp == nil || id != p.sp.EntityID {
+	if p.SP == nil || id != p.SP.EntityID {
 		return nil, os.ErrNotExist
 	}
-	return p.sp, nil
+	return p.SP, nil
 }
 
 func (p *IdP) GetSession(_ http.ResponseWriter, _ *http.Request, _ *crewjam.IdpAuthnRequest) *crewjam.Session {
@@ -82,7 +83,7 @@ func (p *IdP) Trust(spMetadata []byte) error {
 	if err != nil {
 		return err
 	}
-	p.sp = ed
+	p.SP = ed
 	return nil
 }
 
