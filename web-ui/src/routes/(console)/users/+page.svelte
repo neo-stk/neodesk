@@ -215,8 +215,10 @@
 			users = list;
 			loadError = null;
 			loaded = true;
-			scopes.clear();
-			userOrgs.clear();
+			// What is known stays on screen until the new answers come in
+			const ids = new Set(list.map((u) => String(u.id)));
+			for (const known of [scopes, userOrgs])
+				for (const id of [...known.keys()]) if (!ids.has(id)) known.delete(id);
 			// The two extra columns, a few requests at a time
 			void eachLimited(list, 4, async (u) => {
 				if (ctrl.signal.aborted) return;
