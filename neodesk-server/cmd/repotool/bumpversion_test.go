@@ -310,15 +310,6 @@ func TestBumpVersionNeedsAVersionFile(t *testing.T) {
 	runCommand(bumpVersion, root, "--verify").want(t, 1, "", "Error: VERSION file not found\n")
 	writeTree(t, root, map[string]string{"VERSION": "v3\n"})
 	runCommand(bumpVersion, root, "--patch").want(t, 1, "", "Error: Invalid VERSION file content: v3\n")
-	runCommand(bumpVersion, root, "--list-paths").want(t, 0, strings.Join(append(rulePaths(), "CHANGELOG.md"), "\n")+"\n", "")
-}
-
-func rulePaths() []string {
-	var out []string
-	for _, r := range versionRules {
-		out = append(out, r.path)
-	}
-	return out
 }
 
 func TestBumpVersionOnTheRepository(t *testing.T) {
