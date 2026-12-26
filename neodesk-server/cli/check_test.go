@@ -176,6 +176,36 @@ func TestCertificateHostnameOfIPv6(t *testing.T) {
 	}
 }
 
+// On the HTTPS address the check chose itself, the certificate that is set
+// up passes although it names only the server's domain. Another certificate
+// there, and the same one on an address someone gave, still fail.
+func TestCheckTakesTheInstallsOwnCertificate(t *testing.T) {
+	ports := checkServers(t)
+	certs := filepath.Join("testdata", "certs")
+	domain := filepath.Join(certs, "wronghost.pem")
+	now := func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }
+	run := func(cert string, args ...string) (int, string) {
+		env, out, _ := testEnv(nil)
+		settings := map[string]string{
+			"API_PORT": "0", "CONSOLE_PORT": strconv.Itoa(ports["HTTP"]),
+			"HTTPS_ENABLED": "true", "HTTPS_PORT": strconv.Itoa(ports["WRONGHOST"]),
+			"SSL_CERT_PATH": cert, "SSL_KEY_PATH": "key.pem", "SSL_CA_PATH": filepath.Join(certs, "ca.pem"),
+		}
+		code := check(args, env, checkOptions{now: now, getenv: func(key string) string { return settings[key] }})
+		return code, out.String()
+	}
+	if code, out := run(domain); code != 0 {
+		t.Errorf("the certificate that is set up: exit %d\n%s", code, out)
+	}
+	if code, out := run(filepath.Join(certs, "good.pem")); code != 1 || !strings.Contains(out, "does not match certificate's altnames") {
+		t.Errorf("another certificate: exit %d\n%s", code, out)
+	}
+	given := "https://localhost:" + strconv.Itoa(ports["WRONGHOST"]) + "/health"
+	if code, out := run(domain, "--proxy", given); code != 1 || !strings.Contains(out, "FAIL "+given) {
+		t.Errorf("an address someone gave: exit %d\n%s", code, out)
+	}
+}
+
 // Node's check of the certificate's names, messages and all. A host in
 // Punycode or with letters beyond ASCII is not compared: Node maps it with
 // the IDNA tables, which the check does not carry.
