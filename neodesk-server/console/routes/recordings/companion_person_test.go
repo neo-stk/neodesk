@@ -13,10 +13,7 @@ import (
 func TestCompanionRecordingOfABrowserSessionNamesThePerson(t *testing.T) {
 	w := newWorld(t, nil)
 	addDeviceToken(t, w, "tok-pc1", "PC1")
-	if _, err := w.DB.Exec(context.Background(), `CREATE TABLE IF NOT EXISTS peer_connection_sessions (id INTEGER PRIMARY KEY, host_id TEXT NOT NULL,
-		peer_id TEXT NOT NULL DEFAULT '', username TEXT NOT NULL DEFAULT '', ended_at TEXT)`); err != nil {
-		t.Fatal(err)
-	}
+	addSessionTable(t, w)
 	if _, err := w.DB.Exec(context.Background(), `INSERT INTO peer_connection_sessions (id, host_id, peer_id, username) VALUES (300, 'PC1', 'panel-web-remote', 'web_remote')`); err != nil {
 		t.Fatal(err)
 	}

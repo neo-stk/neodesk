@@ -261,18 +261,16 @@ func TestOnlySuperAdminsOpenFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		for _, role := range []string{"server_admin"} {
-			cookie := s.signIn(role)
-			for _, path := range paths {
-				rec := s.call(cookie, "GET", "/api/server-management/files/read?path="+url.QueryEscape(path), "")
-				if rec.Code != 403 || strings.TrimSpace(rec.Body.String()) != `{"success":false,"error":"`+ReadRefusal+`"}` {
-					t.Errorf("%s reads %q: %d %s", role, path, rec.Code, rec.Body.String())
-				}
+		cookie := s.signIn("server_admin")
+		for _, path := range paths {
+			rec := s.call(cookie, "GET", "/api/server-management/files/read?path="+url.QueryEscape(path), "")
+			if rec.Code != 403 || strings.TrimSpace(rec.Body.String()) != `{"success":false,"error":"`+ReadRefusal+`"}` {
+				t.Errorf("server_admin reads %q: %d %s", path, rec.Code, rec.Body.String())
 			}
-			rec := s.call(cookie, "GET", "/api/server-management/files?path="+url.QueryEscape(server), "")
-			if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"name":".api_key"`) || strings.Contains(rec.Body.String(), "SECRET") {
-				t.Errorf("%s lists the server folder: %d %s", role, rec.Code, rec.Body.String())
-			}
+		}
+		rec := s.call(cookie, "GET", "/api/server-management/files?path="+url.QueryEscape(server), "")
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"name":".api_key"`) || strings.Contains(rec.Body.String(), "SECRET") {
+			t.Errorf("server_admin lists the server folder: %d %s", rec.Code, rec.Body.String())
 		}
 		got := audits(t, db)
 		if len(got) != len(paths) {

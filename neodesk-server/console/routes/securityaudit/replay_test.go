@@ -270,7 +270,7 @@ func TestRoutesMatchNode(t *testing.T) {
 func TestOverviewCountsWhatTheAPIServerReports(t *testing.T) {
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	var sc scenario
-	raw := `{"route":"overview","now":` + jsonInt(now.UnixMilli()) + `,"api":{
+	raw := `{"route":"overview","now":` + strconv.FormatInt(now.UnixMilli(), 10) + `,"api":{
 		"/api/health":{"status":200,"body":"{\"tls\":true}"},
 		"/api/keys":{"status":200,"body":"{\"keys\":[{\"created_at\":\"` + now.Add(-100*24*time.Hour).Format(time.RFC3339) + `\"}]}"},
 		"events":{"status":200,"body":"{\"events\":[{\"action\":\"auth_login_failed\",\"timestamp\":\"` + now.Format(time.RFC3339) + `\"}]}"},
@@ -319,7 +319,7 @@ func TestOverviewSkipsEntriesOfTheWrongKind(t *testing.T) {
 	overview := func(keys, events, blocklist string) (int, string) {
 		t.Helper()
 		var sc scenario
-		raw := `{"route":"overview","now":` + jsonInt(now.UnixMilli()) + `,"api":{
+		raw := `{"route":"overview","now":` + strconv.FormatInt(now.UnixMilli(), 10) + `,"api":{
 			"/api/health":{"status":200,"body":"{\"tls\":true}"},
 			"/api/keys":{"status":200,"body":` + strconv.Quote(keys) + `},
 			"events":{"status":200,"body":` + strconv.Quote(events) + `},
@@ -379,9 +379,4 @@ func TestKeyAgeIsReadAsUTC(t *testing.T) {
 			t.Errorf("a key created %s, now %s: %s, want %s", created, now.Format(time.DateTime), rec.Body.String(), c.old)
 		}
 	}
-}
-
-func jsonInt(n int64) string {
-	raw, _ := json.Marshal(n)
-	return string(raw)
 }

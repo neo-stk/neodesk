@@ -39,11 +39,7 @@ func (w *world) newManagedMac(t *testing.T, device, shellUser string) *loginWind
 	if err := w.gdb.SetConfig("device_service_key_"+device, string(record)); err != nil {
 		t.Fatal(err)
 	}
-	token, err := w.deps.Authn.IssueDeviceToken(context.Background(), device, "test")
-	if err != nil || token == "" {
-		t.Fatalf("device token: %q %v", token, err)
-	}
-	return &loginWindow{receiver: &receiver{w: w, device: device, token: token}, key: key}
+	return &loginWindow{receiver: &receiver{w: w, device: device, token: w.tokenOf(t, device)}, key: key}
 }
 
 func (m *loginWindow) send(session, kind, challenge, proof string) answer {

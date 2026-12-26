@@ -114,7 +114,7 @@ func (f *fakeSource) stored(_ context.Context, _ int64) ([]storedSession, error)
 			continue
 		}
 		answer, _ := f.parse(raw).(*goapi.Object)
-		rows, err := oldIterable(oldSessionList(answer))
+		rows, err := iterable(oldSessionList(answer))
 		if err != nil {
 			f.malformed = true
 			continue
@@ -158,9 +158,6 @@ func oldSessionList(r *goapi.Object) any {
 	inner, _ := rows.(*goapi.Object)
 	return inner.Get("sessions")
 }
-
-// oldIterable is iterable for the lists of sessions.
-func oldIterable(v any) ([]any, error) { return iterable(v) }
 
 // oldSessionKey named a session for the check against doubles: its id, or
 // its two devices and its start when it has none.

@@ -42,11 +42,7 @@ func newDeviceGroup(t *testing.T, db *store.DB) *deviceGroup {
 	t.Helper()
 	g := &deviceGroup{group: newGroup(t, db)}
 	ctx := context.Background()
-	for _, user := range testUsers {
-		if _, err := db.Exec(ctx, `INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, 'x', ?)`, user.ID, user.Username, user.Role); err != nil {
-			t.Fatal(err)
-		}
-	}
+	withUsers(t, db)
 	for device, token := range map[string]string{deviceA: tokenA, deviceB: tokenB} {
 		if _, err := db.Exec(ctx, `INSERT INTO access_tokens (token, token_hash, user_id, client_id, client_uuid, expires_at, token_kind) VALUES (?, ?, 1, ?, 'u', '2999-01-01 00:00:00', 'device')`,
 			store.StoredAccessToken(authn.HashAccessToken(token)), authn.HashAccessToken(token), device); err != nil {

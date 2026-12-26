@@ -87,14 +87,6 @@ func (s *site) signIn(role string) string {
 	return pair
 }
 
-// post sends a JSON body as the account of the cookie and returns status
-// and body.
-func (s *site) post(cookie, path, body string) (int, string) {
-	s.t.Helper()
-	rec := s.call(cookie, "POST", path, body)
-	return rec.Code, rec.Body.String()
-}
-
 // send sends a request with an optional JSON body as the account of the
 // cookie and returns status and body.
 func (s *site) send(cookie, method, path, body string) (int, string) {

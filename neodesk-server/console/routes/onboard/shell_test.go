@@ -26,11 +26,7 @@ func (w *world) newHeadless(t *testing.T, device, shellUser string) *receiver {
 		CollectedAt: httpx.TimeOf(time.Now()), Payload: identity}); err != nil {
 		t.Fatalf("identity: %v", err)
 	}
-	token, err := w.deps.Authn.IssueDeviceToken(context.Background(), device, "test")
-	if err != nil || token == "" {
-		t.Fatalf("device token: %q %v", token, err)
-	}
-	return &receiver{w: w, device: device, token: token}
+	return &receiver{w: w, device: device, token: w.tokenOf(t, device)}
 }
 
 // askShell is POST /api/nd/shell/caller over HTTPS for a kind.

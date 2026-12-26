@@ -17,6 +17,17 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
+// inserter stores hardware and software reports, each a second after the
+// one before.
+func inserter(w *replay.World) func(id, hardware, software string) {
+	second := 0
+	return func(id, hardware, software string) {
+		second++
+		w.Exec("INSERT INTO device_inventory (device_id, hardware, software, collected_at, received_at) VALUES (?, ?, ?, ?, ?)",
+			[]any{id, hardware, software, "2019-03-04T00:00:00.000Z", "2019-03-05 00:00:0" + string(rune('0'+second))})
+	}
+}
+
 // unreadable are the reports of testdata/node_*.json that the old list
 // could not read (BUGS AI1): each was put in alone and taken out again,
 // and while it was there the list answered 500 for every account. The Go
@@ -126,12 +137,7 @@ func unreadableListed(db *store.DB) (check replay.Check, done func(t *testing.T)
 func TestOneBadReportDoesNotFailTheList(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := replay.NewWorld(t, db, nil)
-		second := 0
-		insert := func(id, hardware, software string) {
-			second++
-			w.Exec("INSERT INTO device_inventory (device_id, hardware, software, collected_at, received_at) VALUES (?, ?, ?, ?, ?)",
-				[]any{id, hardware, software, "2019-03-04T00:00:00.000Z", "2019-03-05 00:00:0" + string(rune('0'+second))})
-		}
+		insert := inserter(w)
 		noJSON := db.Pick("not json", `"not json"`)
 		insert("NO-JSON-SOFTWARE", `{"hostname":"soft"}`, noJSON)
 		insert("NO-JSON", noJSON, `{}`)
@@ -315,12 +321,7 @@ func members(object json.RawMessage) ([]string, map[string]json.RawMessage) {
 func TestListMembersHaveTheirTypes(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := replay.NewWorld(t, db, nil)
-		second := 0
-		insert := func(id, hardware, software string) {
-			second++
-			w.Exec("INSERT INTO device_inventory (device_id, hardware, software, collected_at, received_at) VALUES (?, ?, ?, ?, ?)",
-				[]any{id, hardware, software, "2019-03-04T00:00:00.000Z", "2019-03-05 00:00:0" + string(rune('0'+second))})
-		}
+		insert := inserter(w)
 		insert("OTHER-TYPES", `{"hostname":["pc"],"os_name":{"name":"Linux"},"os_version":true,"cpu":{"brand":["Intel"],"logical_cores":"8","usage_percent":"5"},"disks":"abc"}`,
 			`{"apps":{"length":4}}`)
 		insert("NUMBERS", `{"hostname":42,"os_name":11,"os_version":"Pro","cpu":{"brand":7,"logical_cores":8,"usage_percent":12.5},"disks":[{},{}]}`, `{"apps":[1,2,3]}`)

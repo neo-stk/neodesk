@@ -265,17 +265,6 @@ func TestUnlock(t *testing.T) {
 	if err != nil || time.Until(until) < 10*time.Minute || time.Until(until) > 16*time.Minute {
 		t.Errorf("locked until %v %v", until, err)
 	}
-	_ = id
-}
-
-// Unlock ends the lock; the next sign-in works.
-func TestUnlockEndsTheLock(t *testing.T) {
-	w, _ := mailWorldEnv(t, true, lockEnv)
-	admin := w.As("admin")
-	id := makeAccount(t, w, admin, "erin", "")
-	for i := 0; i < 10; i++ {
-		signIn(w, "erin", "wrong-password")
-	}
 	expect(t, "unlock", admin.Do("POST", "/api/users/"+id+"/unlock", `{}`), 200, `{"success":true,"data":{"was_locked":true}}`)
 	if got := signIn(w, "erin", "Old-Pass-123!"); got.Status != http.StatusOK {
 		t.Errorf("still locked: %d %s", got.Status, got.Body)

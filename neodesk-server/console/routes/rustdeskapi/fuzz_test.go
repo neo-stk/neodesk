@@ -24,14 +24,6 @@ import (
 // The parsers of outside input: the address book a client stores, the
 // audit records it uploads and the body of a sign-in.
 
-// fuzzConsole is the client API on a SQLite database behind the body
-// parser, as a handler.
-func fuzzConsole(f *testing.F) http.Handler {
-	f.Helper()
-	h, _ := directConsole(f, http.NotFoundHandler())
-	return h
-}
-
 // directConsole is the client API on a SQLite database behind the body
 // parser, with apiServer as the API server of every service, also of the
 // sign-in.
@@ -150,7 +142,7 @@ func FuzzAuditUploads(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	h := fuzzConsole(f)
+	h, _ := directConsole(f, http.NotFoundHandler())
 	refusals := map[string]bool{
 		`{"error":"host_id is required"}`: true, `{"error":"Invalid conn_type"}`: true,
 		`{"error":"Invalid alarm_type (0-11)"}`: true, `{"error":"Server error"}`: true,
@@ -187,7 +179,7 @@ func FuzzLoginBody(f *testing.F) {
 	} {
 		f.Add(seed)
 	}
-	h := fuzzConsole(f)
+	h, _ := directConsole(f, http.NotFoundHandler())
 	allowed := map[int]bool{200: true, 400: true, 401: true, 403: true, 409: true, 429: true, 500: true}
 	f.Fuzz(func(t *testing.T, body string) {
 		w := post(h, "/api/login", []byte(body))

@@ -30,22 +30,24 @@ func (w *world) newReceiver(t *testing.T, device string) *receiver {
 	if err := w.gdb.SaveAccessPolicy(&db.AccessPolicy{PeerID: device, UnattendedEnabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	token, err := w.deps.Authn.IssueDeviceToken(context.Background(), device, "test")
-	if err != nil || token == "" {
-		t.Fatalf("device token: %q %v", token, err)
-	}
-	return &receiver{w: w, device: device, token: token}
+	return &receiver{w: w, device: device, token: w.tokenOf(t, device)}
 }
 
 // ask is POST /api/nd/unattended/caller over HTTPS (through the trusted
 // proxy) or plain HTTP.
 func (rc *receiver) ask(session string, https bool, header ...string) answer {
 	rc.w.t.Helper()
+	return rc.askAt("/api/nd/unattended/caller", session, https, header...)
+}
+
+// askAt asks path for the caller of a session with the device's token.
+func (rc *receiver) askAt(path, session string, https bool, header ...string) answer {
+	rc.w.t.Helper()
 	h := []string{"Authorization", "Bearer " + rc.token, "X-Device-Id", rc.device}
 	if https {
 		h = append(h, "X-Forwarded-Proto", "https")
 	}
-	return rc.w.app().do(http.MethodPost, "/api/nd/unattended/caller", callerBody(session), append(h, header...)...)
+	return rc.w.app().do(http.MethodPost, path, callerBody(session), append(h, header...)...)
 }
 
 // inOrg puts the device into an organization with policies.

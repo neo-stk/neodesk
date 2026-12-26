@@ -234,17 +234,15 @@ func TestTheRoutesOfTheGroup(t *testing.T) {
 		}
 	}
 	var want []string
-	for _, mount := range []string{"/api/automation"} {
-		for _, route := range []string{
-			"GET %s/rules", "POST %s/rules", "GET %s/rules/{id}", "PATCH %s/rules/{id}", "DELETE %s/rules/{id}",
-			"POST %s/rules/{id}/pause", "DELETE %s/rules/{id}/pause", "POST %s/rules/{id}/mute", "DELETE %s/rules/{id}/mute",
-			"GET %s/rules/{id}/quiet-hours", "PUT %s/rules/{id}/quiet-hours", "DELETE %s/rules/{id}/quiet-hours",
-			"GET %s/alerts", "POST %s/alerts/{id}/ack",
-			"POST %s/commands", "GET %s/commands", "GET %s/commands/{id}",
-			"GET %s/smtp", "PUT %s/smtp", "POST %s/smtp/test",
-		} {
-			want = append(want, strings.Replace(route, "%s", mount, 1))
-		}
+	for _, route := range []string{
+		"GET %s/rules", "POST %s/rules", "GET %s/rules/{id}", "PATCH %s/rules/{id}", "DELETE %s/rules/{id}",
+		"POST %s/rules/{id}/pause", "DELETE %s/rules/{id}/pause", "POST %s/rules/{id}/mute", "DELETE %s/rules/{id}/mute",
+		"GET %s/rules/{id}/quiet-hours", "PUT %s/rules/{id}/quiet-hours", "DELETE %s/rules/{id}/quiet-hours",
+		"GET %s/alerts", "POST %s/alerts/{id}/ack",
+		"POST %s/commands", "GET %s/commands", "GET %s/commands/{id}",
+		"GET %s/smtp", "PUT %s/smtp", "POST %s/smtp/test",
+	} {
+		want = append(want, strings.Replace(route, "%s", "/api/automation", 1))
 	}
 	if strings.Join(registered, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the routes in the order of the console:\n%s\nwant\n%s", strings.Join(registered, "\n"), strings.Join(want, "\n"))

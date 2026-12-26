@@ -45,6 +45,17 @@ func newWorld(t *testing.T, db *store.DB) *replay.World {
 	return replay.NewWorldWithAPI(t, db, nil, nil, knownDevices)
 }
 
+// asAdmin sends requests as admin; a body of "" is none.
+func asAdmin(w *replay.World) func(method, path, body string) replay.Answer {
+	return func(method, path, body string) replay.Answer {
+		req := replay.Request{Role: "admin", Method: method, Path: path}
+		if body != "" {
+			req.Body = replay.Text(body)
+		}
+		return w.Do(req)
+	}
+}
+
 // A command goes to a device the API server knows, named by its id as
 // text (BUGS AU8). Anything else is 400 and stores nothing, where the old
 // route stored any value that is not empty: the number 7 waited for the

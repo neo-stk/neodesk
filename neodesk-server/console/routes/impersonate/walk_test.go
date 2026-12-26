@@ -1,7 +1,6 @@
 package impersonate_test
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -159,5 +158,3 @@ func cut(s string) string {
 	}
 	return s
 }
-
-var _ = fmt.Sprintf

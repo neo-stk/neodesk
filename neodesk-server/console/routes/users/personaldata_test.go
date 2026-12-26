@@ -6,8 +6,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -173,7 +175,7 @@ func personalDataExport(t *testing.T, w *pdWorld) {
 	for name, parts := range want {
 		body, ok := files[name]
 		if !ok {
-			t.Errorf("the export has no %s: %v", name, keys(files))
+			t.Errorf("the export has no %s: %v", name, slices.Collect(maps.Keys(files)))
 			continue
 		}
 		for _, part := range parts {
@@ -189,7 +191,7 @@ func personalDataExport(t *testing.T, w *pdWorld) {
 	if err := w.DB.QueryRow(context.Background(), `SELECT token_hash FROM admin_tokens WHERE user_id = ?`, pdOperator).Scan(&tokenHash); err != nil {
 		t.Fatal(err)
 	}
-	all := strings.Join(values(files), "\n")
+	all := strings.Join(slices.Collect(maps.Values(files)), "\n")
 	for what, secret := range map[string]string{
 		"the password hash": w.hash, "the TOTP secret": pdTOTPSecret, "a recovery code": pdRecoveryCode,
 		"the API token": w.apiToken, "the API token's hash": tokenHash, "the client token": pdClientToken,
@@ -202,22 +204,6 @@ func personalDataExport(t *testing.T, w *pdWorld) {
 	if actor, target, details, found := auditAbout(t, w.World, "personal_data_exported"); !found || actor != 1 || target != pdOperator || details != "Exported the personal data of account 5" {
 		t.Errorf("audit: %v %d %d %q", found, actor, target, details)
 	}
-}
-
-func keys(m map[string]string) []string {
-	var out []string
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
-}
-
-func values(m map[string]string) []string {
-	var out []string
-	for _, v := range m {
-		out = append(out, v)
-	}
-	return out
 }
 
 // Erasing keeps the records with their text and takes the person out of
@@ -542,7 +528,7 @@ func TestPersonalDataExportHasPersonalFieldValues(t *testing.T) {
 		if v := byKey["home_phone"]; v["value"] != "+49 30 5550123" {
 			t.Errorf("home_phone %v", v)
 		}
-		all := strings.Join(values(files), "\n")
+		all := strings.Join(slices.Collect(maps.Values(files)), "\n")
 		for what, value := range map[string]string{"the field that is no personal data": "ASSET-4711", "another account's value": "B-9999"} {
 			if strings.Contains(all, value) {
 				t.Errorf("the export holds %s", what)

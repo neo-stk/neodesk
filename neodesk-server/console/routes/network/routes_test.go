@@ -191,6 +191,17 @@ func (w *world) do(as, method, target string, body *string, contentType string) 
 	return rec
 }
 
+// send is do for a JSON body ("" for none) and returns status and body.
+func (w *world) send(as, method, path, body string) (int, string) {
+	w.t.Helper()
+	var b *string
+	if body != "" {
+		b = &body
+	}
+	rec := w.do(as, method, path, b, "")
+	return rec.Code, rec.Body.String()
+}
+
 // checks counts the stored checks.
 func (w *world) checks() int {
 	w.t.Helper()

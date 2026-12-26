@@ -40,11 +40,10 @@ func (w *wire) Verify(context.Context, mail.Settings) error { return nil }
 
 // parsed is a message taken apart.
 type parsed struct {
-	header      netmail.Header
-	text, html  string
-	images      map[string]string // Content-ID -> type
-	related     bool
-	alternative bool
+	header     netmail.Header
+	text, html string
+	images     map[string]string // Content-ID -> type
+	related    bool
 }
 
 func parse(t *testing.T, raw []byte) parsed {
@@ -58,7 +57,6 @@ func parse(t *testing.T, raw []byte) parsed {
 	if mt != "multipart/alternative" {
 		t.Fatalf("root is %s", mt)
 	}
-	p.alternative = true
 	alt := multipart.NewReader(msg.Body, params["boundary"])
 	for {
 		part, err := alt.NextPart()

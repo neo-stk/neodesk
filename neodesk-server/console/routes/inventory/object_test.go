@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
@@ -60,7 +61,7 @@ func FuzzSpread(f *testing.F) {
 			value[key] = info.Get(key)
 		}
 		if _, ok := value["os"]; ok {
-			keys = deleted(keys, "os")
+			keys = slices.DeleteFunc(keys, func(k string) bool { return k == "os" })
 		}
 		for _, key := range []string{"hostname", "memory_mb"} {
 			if _, ok := value[key]; !ok {
@@ -79,14 +80,4 @@ func FuzzSpread(f *testing.F) {
 			}
 		}
 	})
-}
-
-func deleted(keys []string, key string) []string {
-	var out []string
-	for _, k := range keys {
-		if k != key {
-			out = append(out, k)
-		}
-	}
-	return out
 }
