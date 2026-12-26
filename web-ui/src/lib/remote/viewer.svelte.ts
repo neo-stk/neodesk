@@ -601,6 +601,10 @@ export class Viewer {
 		const existing = this.sessions.find((s) => s.deviceId === deviceId);
 		if (existing) {
 			this.switchTo(deviceId);
+			if (opts.filesOnConnect) {
+				if (existing.view !== 'streaming') this.openFilesOnConnect = true;
+				else if (this.sheet !== 'files') void tick().then(() => this.openSheet('files'));
+			}
 			return;
 		}
 		if (opts.filesOnConnect) this.openFilesOnConnect = true;

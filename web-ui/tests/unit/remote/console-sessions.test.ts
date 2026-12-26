@@ -7,6 +7,7 @@
  * the last session closes.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { tick } from 'svelte';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -113,6 +114,27 @@ describe('remote sessions in the console', () => {
 		expect(cs.viewer?.activeId).toBe('111111111');
 		expect(api.viewerData).toHaveBeenCalledTimes(2);
 		expect(cs.count).toBe(2);
+	});
+
+	test('files asked for on a device whose session is open: its file panel opens', async () => {
+		const cs = new ConsoleSessions();
+		cs.setShown(true);
+		await cs.open('111111111');
+		attachAll(cs);
+		const openSheet = vi.spyOn(cs.viewer!, 'openSheet').mockImplementation(() => {});
+		// Still connecting: the panel opens with the picture
+		await cs.open('111111111', '?panel=files');
+		expect(openSheet).not.toHaveBeenCalled();
+		FakeClient.made[0]!.emit('state', 'streaming');
+		FakeClient.made[0]!.emit('session_start');
+		await tick();
+		expect(openSheet).toHaveBeenCalledExactlyOnceWith('files');
+		await cs.open('111111111', '?panel=files');
+		await tick();
+		expect(openSheet).toHaveBeenCalledTimes(2);
+		await cs.open('111111111');
+		await tick();
+		expect(openSheet).toHaveBeenCalledTimes(2);
 	});
 
 	test('another page parks the sessions: still connected, no keyboard, mouse or clipboard; back on the page they take them again', async () => {
