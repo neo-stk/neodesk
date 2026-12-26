@@ -306,7 +306,7 @@
 								size="sm"
 								icon="refresh"
 								busy={loadingFile}
-								onclick={() => open && void openFile(open.id, true)}>{t('settings.advanced_reload')}</Button
+								onclick={() => open && void openFile(open.id)}>{t('settings.advanced_reload')}</Button
 							>
 							<Button
 								id="advanced-config-save"
