@@ -293,6 +293,9 @@ func (m *Map) Put(e *Entry) *Entry {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e.Owner = ""
+	if e.FirstSeen.IsZero() {
+		e.FirstSeen = time.Now()
+	}
 	old := m.entries[e.ID]
 	m.entries[e.ID] = e
 	if old == nil {
@@ -550,7 +553,7 @@ func (m *Map) RecordRegisterPk(id string, uuid, pk []byte, addr string) {
 	now := time.Now()
 	e, ok := m.entries[id]
 	if !ok {
-		e = &Entry{ID: id}
+		e = &Entry{ID: id, FirstSeen: now}
 		m.entries[id] = e
 		m.totalRegistrations.Add(1)
 	}

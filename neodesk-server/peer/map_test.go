@@ -691,3 +691,15 @@ func TestFindAllByIP(t *testing.T) {
 		t.Fatalf("CountByIP should match FindAllByIP length")
 	}
 }
+
+// The uptime counts from the first registration on every way into the map.
+func TestFirstSeenOfEveryNewPeer(t *testing.T) {
+	m := NewMap()
+	m.RecordRegisterPk("KEYFIRST", nil, []byte("pk"), "203.0.113.44:50001")
+	m.Put(&Entry{ID: "WS1", ConnType: ConnWS, LastReg: time.Now()})
+	for _, id := range []string{"KEYFIRST", "WS1"} {
+		if m.Get(id).FirstSeen.IsZero() {
+			t.Errorf("%s has no first seen time", id)
+		}
+	}
+}
