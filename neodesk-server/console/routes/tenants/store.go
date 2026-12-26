@@ -215,7 +215,7 @@ func tenantDevices(ctx context.Context, db *store.DB, tenantID jsbind.Value) ([]
 // assign inserts an assignment and reports whether it is new. A row that
 // is there already stays as it is, with its id and the time of the first
 // assignment.
-func assign(ctx context.Context, db *store.DB, table, column string, tenantID, other jsbind.Value) (bool, error) {
+func assign(ctx context.Context, db store.Querier, table, column string, tenantID, other jsbind.Value) (bool, error) {
 	doing := "assign to tenant " + tenantID.ToString()
 	args, err := jsbind.Args(db.Dialect(), 2, tenantID, other)
 	if err != nil {
@@ -232,10 +232,23 @@ func assign(ctx context.Context, db *store.DB, table, column string, tenantID, o
 	return n > 0, nil
 }
 
-// assignDevice assigns a device to a tenant and reports whether the
-// tenant did not have it before.
-func assignDevice(ctx context.Context, db *store.DB, tenantID jsbind.Value, deviceID string) (bool, error) {
-	return assign(ctx, db, "tenant_devices", "device_id", tenantID, jsbind.String(deviceID))
+// assignDevices assigns all of the devices to a tenant or, on an error,
+// none. It counts the ones the tenant did not have before.
+func assignDevices(ctx context.Context, db *store.DB, tenantID jsbind.Value, deviceIDs []string) (int, error) {
+	count := 0
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		for _, id := range deviceIDs {
+			added, err := assign(ctx, tx, "tenant_devices", "device_id", tenantID, jsbind.String(id))
+			if err != nil {
+				return err
+			}
+			if added {
+				count++
+			}
+		}
+		return nil
+	})
+	return count, err
 }
 
 // removeDevice takes a device from a tenant.

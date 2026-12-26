@@ -450,17 +450,11 @@ func (h *handlers) assignDevices(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	count := 0
-	for _, device := range ids {
-		added, err := assignDevice(r.Context(), h.db, id, device)
-		if err != nil {
-			h.log.Error("POST /:id/devices error:", err)
-			fail(w, r, http.StatusInternalServerError, "Failed to assign devices")
-			return
-		}
-		if added {
-			count++
-		}
+	count, err := assignDevices(r.Context(), h.db, id, ids)
+	if err != nil {
+		h.log.Error("POST /:id/devices error:", err)
+		fail(w, r, http.StatusInternalServerError, "Failed to assign devices")
+		return
 	}
 	if count > 0 {
 		logged := r
