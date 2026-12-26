@@ -54,7 +54,7 @@ describe('chat composer', () => {
 		expect(send).toBeDisabled();
 		await user.type(field(), 'Hello');
 		await user.click(send);
-		expect(sendMessage).toHaveBeenCalledWith('c1', 'Hello', { replyTo: undefined, attachments: [] });
+		expect(sendMessage).toHaveBeenCalledWith('c1', 'Hello', { replyTo: null, attachments: [] });
 		expect(onsend).toHaveBeenCalledTimes(1);
 		expect(field()).toHaveValue('');
 	});

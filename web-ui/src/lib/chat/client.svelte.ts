@@ -24,7 +24,16 @@ import {
 	withRead,
 	type Thread
 } from './logic.ts';
-import type { AccountSettings, Conversation, Message, Party, ReadMark, Summary } from './types.ts';
+import type {
+	AccountSettings,
+	Attachment,
+	Conversation,
+	Message,
+	Party,
+	ReadMark,
+	ReplyQuote,
+	Summary
+} from './types.ts';
 
 export type ChatStatus = 'idle' | 'connecting' | 'open' | 'closed';
 
@@ -179,18 +188,22 @@ class ChatClient {
 	}
 
 	/** Sends a message; it shows at once and is replaced when the server has it */
-	sendMessage(conv: string, text: string, opts: { replyTo?: string; attachments?: string[] } = {}): boolean {
+	sendMessage(
+		conv: string,
+		text: string,
+		opts: { replyTo?: ReplyQuote | null; attachments?: Attachment[] } = {}
+	): boolean {
 		if (!this.me) return false;
 		const cid = clientId();
 		const ok = this.send({
 			type: 'send',
 			conversation_id: conv,
 			text,
-			reply_to: opts.replyTo ?? '',
-			attachments: opts.attachments ?? [],
+			reply_to: opts.replyTo?.id ?? '',
+			attachments: (opts.attachments ?? []).map((a) => a.id),
 			client_id: cid
 		});
-		const pending = pendingMessage(conv, this.me, text, cid);
+		const pending = pendingMessage(conv, this.me, text, cid, opts);
 		if (!ok) pending.pending = 'failed';
 		this.setThread(conv, withMessage(this.thread(conv), pending));
 		return ok;

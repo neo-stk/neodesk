@@ -149,10 +149,26 @@
 		}
 		if (!canSend) return;
 		const ok = chat.sendMessage(conv, draft.trim(), {
-			replyTo: replyTo?.id,
-			attachments: files.filter((f) => f.state === 'done').map((f) => f.id)
+			replyTo: replyTo && {
+				id: replyTo.id,
+				from_name: replyTo.from.name,
+				preview: replyTo.text || (replyTo.attachments[0]?.name ?? '')
+			},
+			attachments: files
+				.filter((f) => f.state === 'done')
+				.map((f) => ({
+					id: f.id,
+					name: f.file.name,
+					type: f.file.type,
+					size_bytes: f.file.size,
+					url: `/api/chat/files/${f.id}`
+				}))
 		});
-		if (!ok) toast.error(t('chat.not_connected'));
+		if (!ok) {
+			toast.error(t('chat.not_connected'));
+			// Never connected yet: the thread holds no failed message to send again
+			if (!chat.me) return;
+		}
 		for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview);
 		files = [];
 		draft = '';

@@ -7,7 +7,7 @@
 
 import { dayKey, formatNumber, parseDate, shiftDay } from '#lib/i18n/format.ts';
 import { shownName } from '#lib/people/erased.ts';
-import type { LastMessage, Message, Party, ReadMark, SystemEvent } from './types.ts';
+import type { Attachment, LastMessage, Message, Party, ReadMark, ReplyQuote, SystemEvent } from './types.ts';
 
 /** One conversation as the browser holds it */
 export interface Thread {
@@ -222,15 +222,16 @@ export function pendingMessage(
 	conv: string,
 	me: { id: number; name: string },
 	text: string,
-	cid: string
+	cid: string,
+	opts: { replyTo?: ReplyQuote | null; attachments?: Attachment[] } = {}
 ): Message {
 	return {
 		id: cid,
 		conversation_id: conv,
 		from: { kind: 'user', id: String(me.id), name: me.name },
 		text,
-		reply_to: null,
-		attachments: [],
+		reply_to: opts.replyTo ?? null,
+		attachments: opts.attachments ?? [],
 		created_at: new Date().toISOString(),
 		edited_at: null,
 		deleted: false,

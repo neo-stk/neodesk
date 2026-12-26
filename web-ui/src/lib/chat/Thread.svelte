@@ -265,7 +265,7 @@
 	}
 
 	function retry(msg: Message) {
-		chat.sendMessage(conv, msg.text);
+		chat.sendMessage(conv, msg.text, { replyTo: msg.reply_to, attachments: msg.attachments });
 		chat.threads = {
 			...chat.threads,
 			[conv]: { ...thread, messages: thread.messages.filter((m) => m.id !== msg.id) }
