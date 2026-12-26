@@ -307,18 +307,18 @@ describe('video, files and audio sessions', () => {
 		const ws = sockets[0]!;
 		expect(ws.protocols).toEqual(['cdap-filebrowser']);
 		ws.serverOpen();
-		expect(ws.sent[0]).toEqual({ type: 'file_list', path: '/' });
+		expect(ws.sent[0]).toEqual({ type: 'file_list', data: { path: '/' } });
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'var', is_dir: true }] });
 		expect(lists[0]).toEqual(['/', [{ name: 'var', dir: true, size: null, modified: '' }]]);
 		f.enter('var');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/var' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/var' } });
 		ws.serverSend({ type: 'file_list_response', entries: [] });
 		expect(lists.at(-1)).toEqual(['/var', []]);
 		f.up();
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/' } });
 		ws.serverSend({ type: 'file_list_response', entries: [] });
 		f.download('a.txt');
-		const req = ws.sent.at(-1) as { request_id: string; path: string };
+		const { data: req } = ws.sent.at(-1) as { data: { request_id: string; path: string } };
 		expect(req.path).toBe('/a.txt');
 		// An answer to a request the page never made is ignored
 		ws.serverSend({ type: 'file_read_response', request_id: 'dl_forged', data: 'aGk=' });
@@ -326,10 +326,10 @@ describe('video, files and audio sessions', () => {
 		ws.serverSend({ type: 'file_read_response', request_id: req.request_id, data: 'aGk=' });
 		expect(downloads).toEqual([['a.txt', [104, 105]]]);
 		f.remove('a.txt');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', path: '/a.txt' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', data: { path: '/a.txt' } });
 		ws.serverSend({ type: 'file_delete_response', error: 'read-only' });
 		expect(errors).toEqual(['read-only']);
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/' } });
 	});
 
 	test('files: while a listing loads, actions stay in the folder shown and only the last listing asked for is shown', () => {
@@ -351,21 +351,21 @@ describe('video, files and audio sessions', () => {
 		ws.serverOpen();
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'a', is_dir: true }, { name: 'x' }] });
 		f.enter('a');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/a' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/a' } });
 		// The device has not answered: the page still shows / and x is in /
 		f.remove('x');
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', path: '/x' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_delete', data: { path: '/x' } });
 		// A second folder asked for before the first answer: it goes out after that answer, which is dropped
 		f.enter('b');
 		expect(ws.sent.filter((m) => (m as { type: string }).type === 'file_list')).toHaveLength(2);
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'in-a' }] });
 		expect(lists.at(-1)).toEqual(['/', ['a', 'x']]);
-		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', path: '/b' });
+		expect(ws.sent.at(-1)).toEqual({ type: 'file_list', data: { path: '/b' } });
 		ws.serverSend({ type: 'file_list_response', entries: [{ name: 'in-b' }] });
 		expect(lists.at(-1)).toEqual(['/b', ['in-b']]);
 		expect(f.path).toBe('/b');
 		f.download('in-b');
-		expect((ws.sent.at(-1) as { path: string }).path).toBe('/b/in-b');
+		expect(ws.sent.at(-1)).toMatchObject({ type: 'file_read', data: { path: '/b/in-b' } });
 	});
 
 	test('audio data: base64 checked, 16-bit PCM to floats, loudness', () => {
