@@ -101,6 +101,13 @@ type Entry struct {
 	lastUDPUntil time.Time
 }
 
+// clone is a copy for use outside the map's lock.
+func (e *Entry) clone() *Entry {
+	c := *e
+	c.IPHistory = append([]string(nil), e.IPHistory...)
+	return &c
+}
+
 // IsExpired returns true if the peer hasn't sent a heartbeat within timeout.
 func (e *Entry) IsExpired(timeout time.Duration) bool {
 	return time.Since(e.LastReg) > timeout
@@ -265,10 +272,9 @@ func (m *Map) Get(id string) *Entry {
 		}
 		return m.remote(ds, id)
 	}
-	c := *e
-	c.IPHistory = append([]string(nil), e.IPHistory...)
+	c := e.clone()
 	m.mu.RUnlock()
-	return &c
+	return c
 }
 
 // GetLocal is Get without the directory: a copy of the entry this pod
@@ -281,9 +287,7 @@ func (m *Map) GetLocal(id string) *Entry {
 	if !ok {
 		return nil
 	}
-	c := *e
-	c.IPHistory = append([]string(nil), e.IPHistory...)
-	return &c
+	return e.clone()
 }
 
 // Put adds or updates a peer entry. Returns the previous entry (nil if new).
@@ -736,14 +740,15 @@ func (m *Map) Remove(id string) *Entry {
 // peer this map holds, so the peers reconnect (on another pod when this
 // one drains). The entries stay.
 func (m *Map) CloseLocalConnections() {
-	m.mu.RLock()
-	entries := make([]*Entry, 0, len(m.entries))
+	m.mu.Lock()
+	open := make([]Entry, 0, len(m.entries))
 	for _, e := range m.entries {
-		entries = append(entries, e)
+		open = append(open, Entry{TCPConn: e.TCPConn, WSConn: e.WSConn})
+		e.TCPConn, e.WSConn = nil, nil
 	}
-	m.mu.RUnlock()
-	for _, e := range entries {
-		e.CloseConnections()
+	m.mu.Unlock()
+	for i := range open {
+		open[i].CloseConnections()
 	}
 }
 
@@ -1077,7 +1082,7 @@ func normalizePeerAddr(addr string) string {
 	return addr
 }
 
-// FindByAddr returns the peer whose registered endpoint matches addr exactly
+// FindByAddr returns a copy of the peer whose registered endpoint matches addr exactly
 // (ip:port). Used for outbound PunchHole/RequestRelay initiator authorization
 // so a pending client behind the same public NAT cannot inherit another peer's
 // identity (audit H2).
@@ -1089,12 +1094,14 @@ func (m *Map) FindByAddr(addr *net.UDPAddr) *Entry {
 	m.mu.RLock()
 	for _, e := range m.entries {
 		if e.UDPAddr != nil && normalizePeerAddr(e.UDPAddr.String()) == want {
+			c := e.clone()
 			m.mu.RUnlock()
-			return e
+			return c
 		}
 		if e.IP != "" && normalizePeerAddr(e.IP) == want {
+			c := e.clone()
 			m.mu.RUnlock()
-			return e
+			return c
 		}
 	}
 	ds := m.dir
@@ -1113,7 +1120,7 @@ func (m *Map) FindByAddr(addr *net.UDPAddr) *Entry {
 	return r
 }
 
-// FindByIP returns the first peer whose public IP matches.
+// FindByIP returns a copy of the first peer whose public IP matches.
 // Prefers peers with a UDPAddr; otherwise matches the host portion of entry.IP
 // (WebSocket/TCP peers store "ip:port" without UDPAddr). Used when forwarding
 // PunchHole/RelayResponse from a decoded socket_addr. If multiple peers share
@@ -1127,8 +1134,9 @@ func (m *Map) FindByIP(ip net.IP) *Entry {
 	}
 	m.mu.RLock()
 	if e := findByIP(m.entries, ip); e != nil {
+		c := e.clone()
 		m.mu.RUnlock()
-		return e
+		return c
 	}
 	ds := m.dir
 	m.mu.RUnlock()
@@ -1175,7 +1183,7 @@ func (m *Map) CountByIP(ip net.IP) int {
 	return len(m.FindAllByIP(ip))
 }
 
-// FindAllByIP returns every peer whose public IP matches (UDPAddr or IP host).
+// FindAllByIP returns copies of every peer whose public IP matches (UDPAddr or IP host).
 // Used for outbound initiator auth when exact ip:port is unavailable: a single
 // live match can authorize; multiple matches are ambiguous (same-NAT).
 func (m *Map) FindAllByIP(ip net.IP) []*Entry {
@@ -1186,7 +1194,7 @@ func (m *Map) FindAllByIP(ip net.IP) []*Entry {
 	var out []*Entry
 	for _, e := range m.entries {
 		if peerEntryMatchesIP(e, ip) {
-			out = append(out, e)
+			out = append(out, e.clone())
 		}
 	}
 	ds := m.dir
@@ -1197,7 +1205,7 @@ func (m *Map) FindAllByIP(ip net.IP) []*Entry {
 	return append(out, m.remoteByIP(ds, ip)...)
 }
 
-// FindWSByIP returns the first WebSocket peer whose public IP matches.
+// FindWSByIP returns a copy of the first WebSocket peer whose public IP matches.
 func (m *Map) FindWSByIP(ip net.IP) *Entry {
 	if ip == nil {
 		return nil
@@ -1209,7 +1217,7 @@ func (m *Map) FindWSByIP(ip net.IP) *Entry {
 			continue
 		}
 		if peerEntryMatchesIP(e, ip) {
-			return e
+			return e.clone()
 		}
 	}
 	return nil

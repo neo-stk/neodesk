@@ -687,6 +687,14 @@ func TestFindAllByIP(t *testing.T) {
 	if got := m.FindAllByIP(nil); got != nil {
 		t.Fatalf("FindAllByIP(nil) = %+v, want nil", got)
 	}
+	// The lookups give copies: only the map's methods change an entry
+	c1 := &net.UDPAddr{IP: net.ParseIP("198.51.100.10"), Port: 51000}
+	for _, e := range append(m.FindAllByIP(c1.IP), m.FindByIP(c1.IP), m.FindByAddr(c1)) {
+		e.Banned = true
+	}
+	if m.Get("C1").Banned {
+		t.Error("a change to a looked up entry reached the map")
+	}
 	if m.CountByIP(net.ParseIP("203.0.113.44")) != 2 {
 		t.Fatalf("CountByIP should match FindAllByIP length")
 	}
