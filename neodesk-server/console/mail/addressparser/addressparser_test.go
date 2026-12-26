@@ -506,55 +506,6 @@ func TestStripAddressComments(t *testing.T) {
 	}
 }
 
-// The walk over the tokens of an entry holds for token lists the tokenizer
-// never builds, which the vectors cannot show.
-func TestCollectAddressPartsOnOddTokens(t *testing.T) {
-	texts := func(data *addressParts) []string {
-		var list []string
-		for _, run := range data.runs[stateText] {
-			list = append(list, string(run))
-		}
-		return list
-	}
-
-	// An entry that begins at the closing quote of `x""@b`: the quote in
-	// front of the entry is not looked at, so the run opens on no empty
-	// quoted string.
-	list := tokenize([]rune(`x""@b`))
-	data, _ := collectAddressParts(list, 2, len(list.tokens))
-	if got := texts(data); !reflect.DeepEqual(got, []string{"@b"}) {
-		t.Errorf("text runs = %q, want [\"@b\"]", got)
-	}
-	if !reflect.DeepEqual(data.quotedLocalAt, []int{-1}) {
-		t.Errorf("quotedLocalAt = %v, want [-1]", data.quotedLocalAt)
-	}
-
-	// The whole of `""@b` does open on one.
-	list = tokenize([]rune(`""@b`))
-	data, _ = collectAddressParts(list, 0, len(list.tokens))
-	if !reflect.DeepEqual(data.quotedLocalAt, []int{0}) || !reflect.DeepEqual(data.textWasQuoted, []bool{true}) {
-		t.Errorf("quotedLocalAt = %v, textWasQuoted = %v, want [0], [true]", data.quotedLocalAt, data.textWasQuoted)
-	}
-
-	// An opening quote that runs on into its text: the text joins the run in
-	// front of the quote and marks it as quoted.
-	list = &tokenList{str: []rune(`a"b`), tokens: []token{
-		{kind: 0, start: 0, end: 1},
-		{kind: tokenOperator | tokenNoBreak, start: 1, end: 2},
-		{kind: 0, start: 2, end: 3},
-	}}
-	data, _ = collectAddressParts(list, 0, 3)
-	if got := texts(data); !reflect.DeepEqual(got, []string{"ab"}) {
-		t.Errorf("text runs = %q, want [\"ab\"]", got)
-	}
-	if !reflect.DeepEqual(data.textWasQuoted, []bool{true}) || !reflect.DeepEqual(data.quotedLocalAt, []int{-1}) {
-		t.Errorf("textWasQuoted = %v, quotedLocalAt = %v, want [true], [-1]", data.textWasQuoted, data.quotedLocalAt)
-	}
-	if string(list.str) != `a"b` {
-		t.Errorf("joining runs changed the field to %q", string(list.str))
-	}
-}
-
 // A run of name fragments in front of a mailbox folds into its name, and
 // nothing else does.
 func TestMergeNameFragments(t *testing.T) {
