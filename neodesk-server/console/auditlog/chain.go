@@ -523,11 +523,40 @@ func Verify(ctx context.Context, db *store.DB) (Report, error) {
 	if err != nil {
 		return rep, err
 	}
-	rep.Sealed = sealed
-	if rep.Anchor, err = anchor(ctx, db); err != nil {
+	start, err := anchor(ctx, db)
+	if err != nil {
 		return rep, err
 	}
-	prev := rep.Anchor
+	rep, err = verifyFrom(ctx, db, start)
+	rep.Sealed = sealed
+	return rep, err
+}
+
+// verifyFrom is walk from the anchor start, and again from the new anchor
+// when the walk finds a problem and the retention deleted entries
+// meanwhile: then the gap is its own.
+func verifyFrom(ctx context.Context, db *store.DB, start Link) (Report, error) {
+	for {
+		rep, err := walk(ctx, db, start)
+		if err != nil || rep.Problem == nil {
+			return rep, err
+		}
+		now, err := anchor(ctx, db)
+		if err != nil {
+			rep.Problem = nil
+			return rep, err
+		}
+		if now == start {
+			return rep, nil
+		}
+		start = now
+	}
+}
+
+// walk checks every entry after start, up to the first that doesn't fit.
+func walk(ctx context.Context, db *store.DB, start Link) (Report, error) {
+	rep := Report{Anchor: start}
+	prev := start
 	after := int64(-1 << 62)
 	for {
 		rows, err := db.Query(ctx, `SELECT `+storedColumns+` FROM audit_log WHERE chain_seq IS NOT NULL AND chain_seq > ? ORDER BY chain_seq LIMIT 1000`, after)

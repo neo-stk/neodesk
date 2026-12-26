@@ -296,6 +296,28 @@ func TestDeletingAnAccountKeepsTheChainButAnotherAccountBreaksIt(t *testing.T) {
 	})
 }
 
+// Entries the retention deletes while a check runs are no gap: the check
+// read where the chain starts before they went.
+func TestVerifyDuringRetentionFindsNoGap(t *testing.T) {
+	eachChained(t, func(t *testing.T, db *store.DB, l *Log) {
+		ctx := context.Background()
+		mustWrite(t, l, 6)
+		start, err := anchor(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustExec(t, db, `UPDATE audit_log SET created_at = `+db.Pick("datetime('now', '-40 days')", "NOW() - INTERVAL '40 days'")+` WHERE chain_seq <= 3`)
+		reseal(t, db)
+		if n, err := Prune(ctx, db, 30); err != nil || n != 3 {
+			t.Fatalf("deleted %d entries (%v), want 3", n, err)
+		}
+		rep, err := verifyFrom(ctx, db, start)
+		if err != nil || !rep.OK || rep.First != 4 || rep.Checked != 3 {
+			t.Fatalf("a check that began before the retention: %+v %+v %v", rep, rep.Problem, err)
+		}
+	})
+}
+
 // An account that can't be looked up is a check that didn't finish, not an
 // entry that was changed.
 func TestVerifyTellsAFailedLookupFromAChange(t *testing.T) {
