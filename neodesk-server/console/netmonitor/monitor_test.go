@@ -306,6 +306,22 @@ func TestCheckAll(t *testing.T) {
 		if results := m.CheckAll(ctx); len(results) != 5 {
 			t.Errorf("%d targets checked in the next call, want the 5 that were left", len(results))
 		}
+
+		// Once all are due again, the ones that waited longest come first
+		if _, err := db.Exec(ctx, "UPDATE network_targets SET last_check_at = ? WHERE name >= 'many 500'", ago(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(10 * time.Minute)
+		m.CheckAll(ctx)
+		late, err := ListTargets(ctx, db, TargetFilter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, target := range late[500:] {
+			if last := target.LastCheckAt.Text(); last != httpx.ISOTime(now) {
+				t.Errorf("%s waits since %s although it was due the longest", target.Name.String, last)
+			}
+		}
 	})
 }
 

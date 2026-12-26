@@ -993,6 +993,7 @@ var isoMillis = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$`)
 type logFunc func(line string)
 
 func (f logFunc) Info(args ...any)  { f(fmt.Sprint(args...)) }
+func (f logFunc) Warn(args ...any)  { f(fmt.Sprint(args...)) }
 func (f logFunc) Error(args ...any) { f(fmt.Sprint(args...)) }
 
 // refusing is a dialer that refuses one address and connects to the rest.
