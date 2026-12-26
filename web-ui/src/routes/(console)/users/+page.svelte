@@ -221,11 +221,20 @@
 			void eachLimited(list, 4, async (u) => {
 				if (ctrl.signal.aborted) return;
 				const id = String(u.id);
+				let gone = false;
 				const [scope, orgs] = await Promise.all([
-					getEffectiveScope(u.id, ctrl.signal).catch(() => 'error' as const),
+					getEffectiveScope(u.id, ctrl.signal).catch((err: unknown) => {
+						gone = err instanceof ApiError && err.status === 404;
+						return 'error' as const;
+					}),
 					listUserOrgs(u.id, ctrl.signal).catch(() => 'error' as const)
 				]);
 				if (gen !== generation || ctrl.signal.aborted) return;
+				// Deleted since the list was read
+				if (gone) {
+					users = users.filter((other) => other.id !== u.id);
+					return;
+				}
 				scopes.set(id, scope);
 				userOrgs.set(id, orgs);
 			});

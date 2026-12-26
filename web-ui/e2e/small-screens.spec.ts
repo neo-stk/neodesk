@@ -92,8 +92,13 @@ for (const lang of LANGS) {
 			test.use({ viewport: size });
 
 			// BUGS L316: the top bar was wider than the screen on every page
-			test('no page is wider than the screen', async ({ page, baseURL }) => {
+			test('no page is wider than the screen', async ({ page, baseURL, problems }) => {
 				test.setTimeout(120_000);
+				// Tests running beside this one delete people the list of people still asks about
+				problems.allow.push(
+					/http 404: GET .*\/api\/users\/\d+\/(effective-scope|organizations)$/,
+					/status of 404/
+				);
 				await useLanguage(page, lang, baseURL);
 				const wide: string[] = [];
 				for (const path of PAGES) {
