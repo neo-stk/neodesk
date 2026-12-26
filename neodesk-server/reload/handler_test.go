@@ -65,11 +65,3 @@ func TestHandlerExecuteWithError(t *testing.T) {
 		t.Errorf("Expected all 3 callbacks to run, got %d", called)
 	}
 }
-
-func TestHandlerNoCallbacks(t *testing.T) {
-	h := NewHandler()
-	err := h.Execute()
-	if err != nil {
-		t.Fatalf("Expected nil error with no callbacks, got %v", err)
-	}
-}

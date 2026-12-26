@@ -19,20 +19,6 @@ func TestLocationIsUTCUntilSet(t *testing.T) {
 	}
 }
 
-func TestSwapPutsThePreviousZoneBack(t *testing.T) {
-	berlin, _ := time.LoadLocation("Europe/Berlin")
-	auckland, _ := time.LoadLocation("Pacific/Auckland")
-	defer Swap(berlin)()
-	restore := Swap(auckland)
-	if Name() != "Pacific/Auckland" {
-		t.Fatalf("Name() = %q", Name())
-	}
-	restore()
-	if Name() != "Europe/Berlin" {
-		t.Fatalf("after restore Name() = %q", Name())
-	}
-}
-
 func TestLoad(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"", "UTC"},

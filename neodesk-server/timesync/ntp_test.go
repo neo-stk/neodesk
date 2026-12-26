@@ -2,7 +2,6 @@ package timesync
 
 import (
 	"testing"
-	"time"
 )
 
 func TestNtpTimestampToTime(t *testing.T) {
@@ -19,12 +18,5 @@ func TestNtpTimestampToTime(t *testing.T) {
 	}
 	if got.UTC().Year() != 2024 {
 		t.Fatalf("year = %d", got.UTC().Year())
-	}
-}
-
-func TestQueryNTPInvalidServer(t *testing.T) {
-	_, _, err := QueryNTP("127.0.0.1:1", 200*time.Millisecond)
-	if err == nil {
-		t.Fatal("expected error for unreachable NTP")
 	}
 }

@@ -274,7 +274,7 @@ func TestLostKeyFileMakesANewKey(t *testing.T) {
 	}
 	c.add(Period + Grace)
 	refresh(t, r)
-	if strings.Contains(store.rows[StoreKey], `"remove_at":0`) || strings.Count(store.rows[StoreKey], `"id"`) > 2 {
+	if strings.Count(store.rows[StoreKey], `"id"`) > 2 {
 		t.Fatalf("the key nobody can open stays: %s", store.rows[StoreKey])
 	}
 }

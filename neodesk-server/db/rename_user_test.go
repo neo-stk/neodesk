@@ -42,8 +42,8 @@ func TestRenameUserCascadesAddressBookAndAssignments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetAddressBook: %v", err)
 	}
-	if book == "" {
-		t.Fatal("address book did not follow the rename")
+	if book != `{"peers":["1"]}` {
+		t.Fatalf("address book did not follow the rename: %q", book)
 	}
 	if stale, err := database.GetAddressBook("oldadmin", "legacy"); err != nil {
 		t.Fatalf("GetAddressBook(old): %v", err)

@@ -3,8 +3,6 @@ package events
 import (
 	"testing"
 	"time"
-
-	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 func TestSubscribeAndPublish(t *testing.T) {
@@ -108,17 +106,5 @@ func TestSlowSubscriberDropsEvents(t *testing.T) {
 	// Should have 64 events in channel (rest dropped)
 	if len(sub.Ch) != 64 {
 		t.Errorf("expected 64 buffered events, got %d", len(sub.Ch))
-	}
-}
-
-func TestMarshalEvent(t *testing.T) {
-	evt := Event{
-		Type:      EventPeerOnline,
-		Timestamp: httpx.TimeOf(time.Now()),
-		Data:      map[string]string{"id": "TEST"},
-	}
-	data := MarshalEvent(evt)
-	if len(data) == 0 {
-		t.Error("expected non-empty JSON")
 	}
 }

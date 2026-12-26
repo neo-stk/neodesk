@@ -1,7 +1,6 @@
 package billing
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -87,9 +86,6 @@ func TestNormalizeContractTargetInvalid(t *testing.T) {
 	err := NormalizeContractTarget(&db.BillingContract{TargetType: "bad", TargetKey: "x"})
 	if err == nil {
 		t.Fatal("expected error for invalid target_type")
-	}
-	if !errors.Is(err, err) && err.Error() == "" {
-		t.Fatal("expected non-empty error")
 	}
 }
 
