@@ -397,10 +397,11 @@ func (h *handlers) saveAddressBook(abType string) http.HandlerFunc {
 			ctx := r.Context()
 			if err := h.d.DeviceGroups.SaveAddressBook(ctx, user.id(), abType, text); err != nil {
 				h.ab.Error(fmt.Sprintf("Error saving %s address book:", abType), err.Error())
-			} else {
-				h.syncTags(ctx, user, text, abType)
-				h.ab.Info(fmt.Sprintf("Saved %s address book for user %s (%d bytes)", abType, user.Username, utf16Len(text)))
+				fail(w, r, http.StatusInternalServerError, msgServerError)
+				return
 			}
+			h.syncTags(ctx, user, text, abType)
+			h.ab.Info(fmt.Sprintf("Saved %s address book for user %s (%d bytes)", abType, user.Username, utf16Len(text)))
 		}
 		kit.JSON(w, r, http.StatusOK, struct{}{})
 	}

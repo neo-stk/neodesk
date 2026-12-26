@@ -663,3 +663,28 @@ func TestStrategyWritesHideTheDatabasesText(t *testing.T) {
 		}
 	})
 }
+
+// An address book that can't be stored is an error for the app, which
+// then keeps its own entries. The stored book stays as it was.
+func TestAnAddressBookThatCantBeStoredIsAnError(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := routetest.New(t, routetest.Options{DB: db})
+		account := clientToken(t, w, "operator")
+		save := func(path, id string) routetest.Answer {
+			return w.SignedOut().Do("POST", path, `{"data":"{\"tags\":[],\"peers\":[{\"id\":\"`+id+`\"}]}"}`, account...)
+		}
+		for _, path := range []string{"/api/ab", "/api/ab/personal"} {
+			if got := save(path, "900100001"); got.Status != http.StatusOK {
+				t.Fatalf("%s: %d %s, want 200", path, got.Status, got.Body)
+			}
+			mustExec(t, db, `ALTER TABLE address_books RENAME TO address_books_away`)
+			if got := save(path, "900100002"); got.Status != http.StatusInternalServerError || got.Body != `{"error":"Server error"}` {
+				t.Errorf("%s with a failed write: %d %s, want the general error", path, got.Status, got.Body)
+			}
+			mustExec(t, db, `ALTER TABLE address_books_away RENAME TO address_books`)
+			if got := w.SignedOut().Do("GET", path, "", account...); !strings.Contains(got.Body, "900100001") || strings.Contains(got.Body, "900100002") {
+				t.Errorf("%s afterwards: %d %s, want the stored book", path, got.Status, got.Body)
+			}
+		}
+	})
+}
