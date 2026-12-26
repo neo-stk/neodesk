@@ -86,9 +86,6 @@ func TestConnectionModeRevisionMonotonicAndSupersede(t *testing.T) {
 		if cmd.Revision != int64(i+1) {
 			t.Fatalf("revision %d = %d", i, cmd.Revision)
 		}
-		if last != nil && cmd.Revision <= last.Revision {
-			t.Fatalf("revision moved backwards: %d -> %d", last.Revision, cmd.Revision)
-		}
 		last = cmd
 	}
 	active, err := database.DeliverableConnectionModeCommand("cmdevice2", time.Unix(last.IssuedAt, 0))

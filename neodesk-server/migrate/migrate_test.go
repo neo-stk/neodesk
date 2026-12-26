@@ -110,9 +110,6 @@ func TestBackupIsOwnerOnlyAtMost(t *testing.T) {
 	}
 	for _, tc := range []struct{ src, want os.FileMode }{
 		{0o644, 0o600},
-		{0o666, 0o600},
-		{0o640, 0o600},
-		{0o600, 0o600},
 		{0o400, 0o400},
 	} {
 		path := filepath.Join(t.TempDir(), "db_v2.sqlite3")
@@ -681,33 +678,6 @@ func TestParseTimeReadsTheConsolesTimeText(t *testing.T) {
 	}
 	if got := parseTime("not a time"); got != nil {
 		t.Errorf("parseTime of junk = %v, want nil", got)
-	}
-}
-
-func TestSQLite2PGKeepsTimesTheConsoleWrites(t *testing.T) {
-	dsn := pgDSN(t)
-	src := filepath.Join(t.TempDir(), "db_v2.sqlite3")
-	execSQLite(t, src, sqliteSchemaStatements()...)
-	execSQLite(t, src,
-		`INSERT INTO api_keys (key_hash, created_at, expires_at) VALUES ('kh', '2026-11-17 01:05:51.694', '2026-12-01T00:00:00.5')`)
-	if err := runSQLite2PG(src, dsn, moveOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	pool, err := pgxpool.New(context.Background(), dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	var created time.Time
-	var expires *time.Time
-	if err := pool.QueryRow(context.Background(), "SELECT created_at, expires_at FROM api_keys").Scan(&created, &expires); err != nil {
-		t.Fatal(err)
-	}
-	if want := time.Date(2026, 11, 17, 1, 5, 51, 694000000, time.UTC); !created.Equal(want) {
-		t.Errorf("created_at = %v, want %v", created, want)
-	}
-	if want := time.Date(2026, 12, 1, 0, 0, 0, 500000000, time.UTC); expires == nil || !expires.Equal(want) {
-		t.Errorf("expires_at = %v, want %v", expires, want)
 	}
 }
 

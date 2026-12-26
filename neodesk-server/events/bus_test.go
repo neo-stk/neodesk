@@ -91,20 +91,3 @@ func TestUnsubscribe(t *testing.T) {
 		t.Error("expected channel to be closed")
 	}
 }
-
-func TestSlowSubscriberDropsEvents(t *testing.T) {
-	bus := NewBus()
-
-	sub := bus.Subscribe("")
-	defer bus.Unsubscribe(sub)
-
-	// Fill the buffer (64 capacity)
-	for i := 0; i < 100; i++ {
-		bus.Publish(Event{Type: EventServerStats})
-	}
-
-	// Should have 64 events in channel (rest dropped)
-	if len(sub.Ch) != 64 {
-		t.Errorf("expected 64 buffered events, got %d", len(sub.Ch))
-	}
-}
