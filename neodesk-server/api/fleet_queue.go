@@ -241,7 +241,8 @@ func parseFleetTime(value string) (time.Time, error) {
 // nil resolves the task's text again, held to the task's organization.
 // Every run keeps to the device scope of the task's account
 // (fleetAccount): a device outside it gets a skipped run that says why,
-// and no command.
+// and no command. A task that was started since the caller read it runs
+// only once: the later start gets db.ErrFleetTaskStarted.
 func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, targets *fleetTargets) (queued int, skipped []string, err error) {
 	fleet := s.db.Fleet()
 	var holding []string
@@ -268,12 +269,14 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 			return 0, nil, fmt.Errorf("%s", terr.message)
 		}
 	}
-	batch, err := fleet.StartFleetTaskBatch(task.ID, nextRun)
+	s.fleet.mu.Lock()
+	defer s.fleet.mu.Unlock()
+	open, err := fleet.ListOpenFleetRuns(task.ID)
 	if err != nil {
 		return 0, nil, err
 	}
-	task.Batch = batch
-	open, _ := fleet.ListOpenFleetRuns(task.ID)
+	task.Batch++
+	batch := task.Batch
 	busy := map[string]bool{}
 	for _, r := range open {
 		busy[r.DeviceID] = true
@@ -281,8 +284,6 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 	skipped = append(skipped, targets.Skipped...)
 	devices, outside := splitByScope(targets.Devices, allowed)
 	var failed []*db.FleetRun
-	s.fleet.mu.Lock()
-	defer s.fleet.mu.Unlock()
 	var rows []*db.FleetRun
 	for _, device := range outside {
 		skipped = append(skipped, device)
@@ -301,7 +302,7 @@ func (s *Server) runFleetTask(actor string, task *db.FleetTask, nextRun string, 
 	// the start is stored with the runs, before any device can see a
 	// command of them, so no end comes before it
 	started := fleetStartedEvent(actor, task, len(planned), len(skipped))
-	if err := fleet.StartFleetRuns(rows, started); err != nil {
+	if err := fleet.StartFleetRuns(task.ID, batch, nextRun, rows, started); err != nil {
 		return queued, skipped, err
 	}
 	s.publishFleet(started)

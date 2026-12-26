@@ -964,6 +964,10 @@ func (s *Server) handleRunFleetTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	queued, skipped, err := s.runFleetTask(s.eventActor(r), task, task.NextRun, targets)
+	if errors.Is(err, db.ErrFleetTaskStarted) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "The task is still running"})
+		return
+	}
 	if err != nil {
 		writeInternalError(w, err, "run fleet task")
 		return

@@ -2,8 +2,10 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
@@ -80,6 +82,29 @@ func TestFleetTaskRunNowAndCancel(t *testing.T) {
 	}
 	if status, _ := asConsole(t, srv, http.MethodPost, "/api/fleet/tasks/999/run", "{}"); status != http.StatusNotFound {
 		t.Errorf("run now of a task that isn't there: %d", status)
+	}
+}
+
+// Run now pressed many times at once starts the task once: one request
+// starts it, the others hear that it is still running, and the device
+// gets one command.
+func TestRunNowAtOnceStartsOneRun(t *testing.T) {
+	srv, database := fleetServer(t)
+	_, out := createTask(t, srv, map[string]any{"name": "Weekly", "type": "script", "script": "id", "targets": "PEERAAA1",
+		"schedule_type": "cron", "schedule_value": "0 3 * * 0"})
+	path := "/api/fleet/tasks/" + strconv.FormatInt(int64(out["id"].(float64)), 10) + "/run"
+	var wg sync.WaitGroup
+	statuses := make([]int, 12)
+	for i := range statuses {
+		wg.Go(func() { statuses[i], _ = asConsole(t, srv, http.MethodPost, path, "{}") })
+	}
+	wg.Wait()
+	slices.Sort(statuses)
+	if statuses[0] != http.StatusOK || statuses[1] != http.StatusConflict || statuses[11] != http.StatusConflict {
+		t.Errorf("answers %v, want one 200 and the rest 409", statuses)
+	}
+	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 1 {
+		t.Errorf("the device got %d commands, want 1", len(got))
 	}
 }
 

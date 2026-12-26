@@ -122,17 +122,22 @@ func TestFleetTasksStore(t *testing.T) {
 		if err := fleet.CreateFleetTask(other); err != nil {
 			t.Fatal(err)
 		}
-		batch, err := fleet.StartFleetTaskBatch(task.ID, "")
-		if err != nil || batch != 1 {
-			t.Fatalf("first run: %d %v", batch, err)
-		}
 		runs := map[string]*FleetRun{}
+		var rows []*FleetRun
 		for i, device := range []string{"dev1", "dev2"} {
-			r := &FleetRun{TaskID: task.ID, Batch: batch, DeviceID: device, CommandID: int64(100 + i)}
-			if err := fleet.StartFleetRuns([]*FleetRun{r}, nil); err != nil {
-				t.Fatal(err)
-			}
-			runs[device] = r
+			r := &FleetRun{TaskID: task.ID, Batch: 1, DeviceID: device, CommandID: int64(100 + i)}
+			rows, runs[device] = append(rows, r), r
+		}
+		if err := fleet.StartFleetRuns(task.ID, 1, "", rows, nil); err != nil {
+			t.Fatalf("first run: %v", err)
+		}
+		// Somebody who read the task before that start starts nothing
+		late := &FleetRun{TaskID: task.ID, Batch: 1, DeviceID: "dev1", CommandID: 102}
+		if err := fleet.StartFleetRuns(task.ID, 1, "", []*FleetRun{late}, nil); !errors.Is(err, ErrFleetTaskStarted) {
+			t.Errorf("a second start of run 1: %v, want ErrFleetTaskStarted", err)
+		}
+		if l, _ := fleet.ListFleetRuns(task.ID, 1); len(l) != 2 {
+			t.Errorf("%d device runs after the refused start, want 2", len(l))
 		}
 		if status, _ := fleet.RefreshFleetTaskStatus(task.ID); status != FleetRunPending {
 			t.Errorf("no device started: %s, want pending", status)
@@ -179,9 +184,8 @@ func TestFleetTasksStore(t *testing.T) {
 		}
 
 		// A new run starts the status over
-		batch, _ = fleet.StartFleetTaskBatch(task.ID, "")
-		if batch != 2 {
-			t.Fatalf("second run %d", batch)
+		if err := fleet.StartFleetRuns(task.ID, 2, "", nil, nil); err != nil {
+			t.Fatalf("second run: %v", err)
 		}
 		if status, _ := fleet.RefreshFleetTaskStatus(task.ID); status != FleetRunPending {
 			t.Errorf("a new run without devices: %s", status)
@@ -222,17 +226,18 @@ func TestFleetRunsGoStale(t *testing.T) {
 		if err := fleet.CreateFleetTask(task); err != nil {
 			t.Fatal(err)
 		}
-		batch, _ := fleet.StartFleetTaskBatch(task.ID, "")
 		live := queueTestCommand(t, store, "d1", "fleet.run", time.Now().Add(time.Hour))
 		expired := queueTestCommand(t, store, "d2", "fleet.run", time.Now().Add(-time.Minute))
 		closed := queueTestCommand(t, store, "d3", "fleet.run", time.Now().Add(time.Hour))
 		if err := store.CompleteTelemetryCommand("d3", closed, "ok", `{}`); err != nil {
 			t.Fatal(err)
 		}
+		var runs []*FleetRun
 		for device, command := range map[string]int64{"d1": live, "d2": expired, "d3": closed, "d4": 999999} {
-			if err := fleet.StartFleetRuns([]*FleetRun{{TaskID: task.ID, Batch: batch, DeviceID: device, CommandID: command}}, nil); err != nil {
-				t.Fatal(err)
-			}
+			runs = append(runs, &FleetRun{TaskID: task.ID, Batch: 1, DeviceID: device, CommandID: command})
+		}
+		if err := fleet.StartFleetRuns(task.ID, 1, "", runs, nil); err != nil {
+			t.Fatal(err)
 		}
 		if open, err := fleet.ListOpenFleetRuns(task.ID); err != nil || len(open) != 4 {
 			t.Errorf("open runs: %d %v", len(open), err)
