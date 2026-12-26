@@ -50,6 +50,7 @@ func writes(api *routetest.API) string {
 
 func pend(t *testing.T, db *store.DB, device string) {
 	t.Helper()
+	storetest.GoServerMigrate(t, db)
 	for _, stmt := range []string{
 		"INSERT INTO pending_registrations (id, device_id, status) VALUES (1, '" + device + "', 'pending')",
 		"INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('dg-a', 'A', '', '', 'manual', '')",
@@ -58,6 +59,15 @@ func pend(t *testing.T, db *store.DB, device string) {
 			t.Fatalf("%s: %v", stmt, err)
 		}
 	}
+}
+
+// connect gives the server the device NEW.
+func connect(t *testing.T, db *store.DB, appeared *atomic.Bool) {
+	t.Helper()
+	if _, err := db.Exec(context.Background(), "INSERT INTO peers (id) VALUES ('NEW')"); err != nil {
+		t.Fatal(err)
+	}
+	appeared.Store(true)
 }
 
 const approval = `{"display_name":"Kiosk","tags":"a, b","group_guids":["dg-a"]}`
@@ -79,10 +89,14 @@ func TestApprovalOfANewDeviceKeepsItsFields(t *testing.T) {
 		if err := db.QueryRow(ctx, "SELECT COUNT(*) FROM device_group_members WHERE peer_id = 'NEW'").Scan(&members); err != nil || members != 1 {
 			t.Errorf("a member of %d groups, %v, want 1", members, err)
 		}
-		if err := registration.ApplyKept(ctx, d); err != nil || writes(api) != "" {
+		api.Calls()
+		if err := registration.ApplyKept(ctx, d); err != nil {
 			t.Errorf("before the device appeared: %v", err)
 		}
-		appeared.Store(true)
+		if calls := api.Calls(); len(calls) != 0 {
+			t.Errorf("asked the API server before the device appeared: %q", calls)
+		}
+		connect(t, db, &appeared)
 		broken.Store(true)
 		if err := registration.ApplyKept(ctx, d); err == nil {
 			t.Error("a failed write is no error")
@@ -117,7 +131,7 @@ func TestKeptFieldsLeaveWhatTheDeviceGotSince(t *testing.T) {
 	if got := w.As("admin").Do(http.MethodPut, "/api/registrations/1/approve", approval); got.Status != http.StatusOK {
 		t.Fatalf("approve: %d %s", got.Status, got.Body)
 	}
-	appeared.Store(true)
+	connect(t, db, &appeared)
 	api.Calls()
 	if err := registration.ApplyKept(context.Background(), w.Server.Deps()); err != nil {
 		t.Fatal(err)
