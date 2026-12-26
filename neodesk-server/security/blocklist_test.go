@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 func TestBlocklistIP(t *testing.T) {
@@ -230,5 +232,60 @@ func TestBlocklistIPSpellings(t *testing.T) {
 	}
 	if !fromFile.IsIPBlocked("2001:db8::5") {
 		t.Error("an address from the file in another spelling is not blocked")
+	}
+}
+
+// Loading the file again drops what was taken out of it and keeps what was
+// blocked at run time.
+func TestLoadingTheFileAgainDropsRemovedEntries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blocklist.txt")
+	write := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bl := NewBlocklist()
+	write("203.0.113.7\n203.0.113.8\n10.0.0.0/8\n")
+	if err := bl.LoadFromFile(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := bl.UseStore(&memStore{rows: map[[2]string]db.BlocklistEntry{}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := bl.BlockID("123456789", "revoked via panel"); err != nil {
+		t.Fatal(err)
+	}
+
+	write("203.0.113.8\n10.0.0.0/8\n")
+	if err := bl.LoadFromFile(path); err != nil {
+		t.Fatal(err)
+	}
+	if bl.IsIPBlocked("203.0.113.7") {
+		t.Error("an address taken out of the file is still blocked")
+	}
+	if !bl.IsIPBlocked("203.0.113.8") || !bl.IsIPBlocked("10.1.2.3") || !bl.IsIDBlocked("123456789") || bl.Count() != 3 {
+		t.Errorf("after the reload: %+v", bl.List())
+	}
+}
+
+// A network blocked twice, also in another spelling, is one entry, and one
+// unblock ends it here and in the store.
+func TestANetworkBlockedTwiceIsUnblockedOnce(t *testing.T) {
+	store := &memStore{rows: map[[2]string]db.BlocklistEntry{}}
+	bl := NewBlocklist()
+	if err := bl.UseStore(store); err != nil {
+		t.Fatal(err)
+	}
+	for _, cidr := range []string{"10.0.0.0/8", "10.0.0.0/8", "10.1.2.3/8"} {
+		if err := bl.BlockCIDR(cidr, "test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if bl.Count() != 1 || len(store.rows) != 1 {
+		t.Errorf("list %+v, stored %v, want one entry", bl.List(), store.rows)
+	}
+	if !bl.UnblockCIDR("10.0.0.0/8") || bl.IsIPBlocked("10.1.2.3") || len(store.rows) != 0 {
+		t.Errorf("still blocked: %+v, stored %v", bl.List(), store.rows)
 	}
 }

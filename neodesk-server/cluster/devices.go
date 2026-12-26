@@ -73,26 +73,44 @@ func (d *Devices) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			d.mu.Lock()
-			keys := make([]string, 0, len(d.held))
-			for k := range d.held {
-				keys = append(keys, k)
-			}
-			d.mu.Unlock()
-			for _, k := range keys {
+			for _, k := range d.keys() {
 				_ = d.kv.DelIf(context.Background(), "dev:"+k, d.self)
 			}
 			return
 		case <-t.C:
-			d.mu.Lock()
-			keys := make([]string, 0, len(d.held))
-			for k := range d.held {
-				keys = append(keys, k)
-			}
-			d.mu.Unlock()
-			for _, k := range keys {
-				_ = d.kv.Set(ctx, "dev:"+k, d.self, DeviceTTL)
+			for _, k := range d.keys() {
+				d.refresh(ctx, k)
 			}
 		}
+	}
+}
+
+func (d *Devices) keys() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	keys := make([]string, 0, len(d.held))
+	for k := range d.held {
+		keys = append(keys, k)
+	}
+	return keys
+}
+
+func (d *Devices) holds(k string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	_, ok := d.held[k]
+	return ok
+}
+
+// refresh renews the entry of k (kind:id) while the device is this pod's: a
+// device that reconnected to another pod stays with that one, and one
+// released meanwhile gets no entry back.
+func (d *Devices) refresh(ctx context.Context, k string) {
+	if !d.holds(k) {
+		return
+	}
+	_ = d.kv.SetIf(ctx, "dev:"+k, d.self, DeviceTTL)
+	if !d.holds(k) {
+		_ = d.kv.DelIf(ctx, "dev:"+k, d.self)
 	}
 }

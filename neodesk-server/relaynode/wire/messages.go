@@ -43,13 +43,11 @@ const (
 
 // Hello is the node's first frame. Token is set on the first start only.
 type Hello struct {
-	NodeID       string `json:"node_id,omitempty"`
-	Token        string `json:"token,omitempty"`
-	Version      string `json:"version"`
-	LanAddr      string `json:"lan_addr"`
-	PublicAddr   string `json:"public_addr"`
-	WSLanAddr    string `json:"ws_lan_addr"`
-	WSPublicAddr string `json:"ws_public_addr"`
+	NodeID     string `json:"node_id,omitempty"`
+	Token      string `json:"token,omitempty"`
+	Version    string `json:"version"`
+	LanAddr    string `json:"lan_addr"`
+	PublicAddr string `json:"public_addr"`
 	// LegLanAddr and LegPublicAddr are where other nodes reach this
 	// node's leg listener (NODE_LEG_PORT), "" when it has none there
 	LegLanAddr    string `json:"leg_lan_addr,omitempty"`

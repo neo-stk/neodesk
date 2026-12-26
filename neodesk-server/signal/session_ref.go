@@ -53,14 +53,16 @@ func (s *Server) attachRelay(attempt int64, relayUUID string) {
 
 // notePendingAttempt adds the attempt to the pending relay entry of a
 // punch request, so a relay the device answers with later is recorded on
-// it (attachRelay).
+// it (attachRelay), also on another server of the cluster.
 func (s *Server) notePendingAttempt(targetID string, correlationAddr *net.UDPAddr, attempt int64) {
 	if attempt <= 0 || correlationAddr == nil {
 		return
 	}
-	if v, ok := s.pendingRelayUUIDs.Load(pendingRelayKey(targetID, correlationAddr)); ok {
+	key := pendingRelayKey(targetID, correlationAddr)
+	if v, ok := s.pendingRelayUUIDs.Load(key); ok {
 		if e, ok := v.(*pendingUUID); ok && e != nil {
 			e.attempt.Store(attempt)
+			s.sharePending(key, e)
 		}
 	}
 }

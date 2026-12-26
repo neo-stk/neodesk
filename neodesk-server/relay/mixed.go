@@ -1,7 +1,6 @@
 package relay
 
 import (
-	"bytes"
 	"context"
 	"io"
 	"log"
@@ -37,8 +36,7 @@ func (s *Server) startMixedRelay(tcpConn net.Conn, ws *websocket.Conn, tcpAddr, 
 
 	var paceTCP, paceWS io.Writer
 	if s.bwLimiter != nil {
-		_ = s.bwLimiter.WrapReader(bytes.NewReader(nil))
-		_ = s.bwLimiter.WrapReader(bytes.NewReader(nil))
+		s.bwLimiter.SessionStarted()
 		paceTCP = s.bwLimiter.WrapWriter(io.Discard)
 		paceWS = s.bwLimiter.WrapWriter(io.Discard)
 	}
@@ -68,7 +66,6 @@ func (s *Server) startMixedRelay(tcpConn net.Conn, ws *websocket.Conn, tcpAddr, 
 	_ = ws.Close(websocket.StatusNormalClosure, "")
 
 	if s.bwLimiter != nil {
-		s.bwLimiter.SessionDone()
 		s.bwLimiter.SessionDone()
 	}
 

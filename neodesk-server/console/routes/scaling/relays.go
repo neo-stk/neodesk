@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -160,27 +161,19 @@ func (h *handlers) createRelay(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, problem)
 		return
 	}
-	listWrites.Lock()
-	defer listWrites.Unlock()
-	relays, err := h.load(r.Context(), keyRelays)
-	if err == nil && addressTaken(relays, text(body.Get("address"), ""), -1) {
-		fail(w, r, http.StatusConflict, "a relay with this address already exists")
-		return
-	}
-	if err == nil && len(relays) >= maxRelays {
-		fail(w, r, http.StatusBadRequest, "too many relay entries (max 100)")
-		return
-	}
 	var relay *object
-	if err == nil {
+	err := h.change(r.Context(), keyRelays, func(relays []any) (_ []any, err error) {
+		if addressTaken(relays, text(body.Get("address"), ""), -1) {
+			return nil, refused{http.StatusConflict, "a relay with this address already exists"}
+		}
+		if len(relays) >= maxRelays {
+			return nil, refused{http.StatusBadRequest, "too many relay entries (max 100)"}
+		}
 		relay, err = h.relayFrom(body, nil)
-	}
-	if err == nil {
-		err = h.save(r.Context(), keyRelays, append(relays, relay))
-	}
+		return append(relays, relay), err
+	})
 	if err != nil {
-		h.log.Error("[Scaling] create relay:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to save relay node")
+		h.failWrite(w, r, err, "create relay", "failed to save relay node")
 		return
 	}
 	kit.JSON(w, r, http.StatusCreated, dataAnswer{relay})
@@ -195,33 +188,22 @@ func (h *handlers) updateRelay(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, problem)
 		return
 	}
-	listWrites.Lock()
-	defer listWrites.Unlock()
-	relays, err := h.load(r.Context(), keyRelays)
-	i := -1
-	if err == nil {
-		i = find(relays, r.PathValue("nodeId"))
-	}
-	if err == nil && i < 0 {
-		fail(w, r, http.StatusNotFound, "not found")
-		return
-	}
-	if err == nil && addressTaken(relays, text(body.Get("address"), ""), i) {
-		fail(w, r, http.StatusConflict, "another relay already uses this address")
-		return
-	}
 	var relay *object
-	if err == nil {
+	err := h.change(r.Context(), keyRelays, func(relays []any) (_ []any, err error) {
+		i := find(relays, r.PathValue("nodeId"))
+		if i < 0 {
+			return nil, refused{http.StatusNotFound, "not found"}
+		}
+		if addressTaken(relays, text(body.Get("address"), ""), i) {
+			return nil, refused{http.StatusConflict, "another relay already uses this address"}
+		}
 		existing, _ := relays[i].(*object)
 		relay, err = h.relayFrom(body, existing)
-	}
-	if err == nil {
 		relays[i] = relay
-		err = h.save(r.Context(), keyRelays, relays)
-	}
+		return relays, err
+	})
 	if err != nil {
-		h.log.Error("[Scaling] update relay:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to update relay node")
+		h.failWrite(w, r, err, "update relay", "failed to update relay node")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, dataAnswer{relay})
@@ -230,26 +212,15 @@ func (h *handlers) updateRelay(w http.ResponseWriter, r *http.Request) {
 // remove answers a DELETE for an entry of a stored list: {"ok":true}, or
 // 404 when no entry has the id.
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request, key, id, failure string) {
-	listWrites.Lock()
-	defer listWrites.Unlock()
-	items, err := h.load(r.Context(), key)
-	if err == nil && find(items, id) < 0 {
-		// Every entry with the id goes, and without one nothing is stored
-		fail(w, r, http.StatusNotFound, "not found")
-		return
-	}
-	if err == nil {
-		kept := []any{}
-		for _, item := range items {
-			if member(item, "id") != id {
-				kept = append(kept, item)
-			}
+	err := h.change(r.Context(), key, func(items []any) ([]any, error) {
+		if find(items, id) < 0 {
+			return nil, refused{http.StatusNotFound, "not found"}
 		}
-		err = h.save(r.Context(), key, kept)
-	}
+		// Every entry with the id goes
+		return slices.DeleteFunc(items, func(item any) bool { return member(item, "id") == id }), nil
+	})
 	if err != nil {
-		h.log.Error("[Scaling] delete from "+key+":", err)
-		fail(w, r, http.StatusInternalServerError, failure)
+		h.failWrite(w, r, err, "delete from "+key, failure)
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, okAnswer{true})

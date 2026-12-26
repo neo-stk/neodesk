@@ -423,6 +423,10 @@ func (s *Server) cmdBlocklist(conn net.Conn, args []string) {
 			return
 		}
 		value := args[1]
+		if file := s.blocklist.File(value); file != "" {
+			fmt.Fprintf(conn, "%s is in the file %s. Take it out there, then run reload\r\n", value, file)
+			return
+		}
 		removed := s.blocklist.UnblockIP(value) || s.blocklist.UnblockID(value) || s.blocklist.UnblockCIDR(value)
 		if removed {
 			fmt.Fprintf(conn, "Removed %s from blocklist\r\n", value)

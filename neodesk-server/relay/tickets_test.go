@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/metrics"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
+	"github.com/neodeskapp/neodesk/neodesk-server/ratelimit"
 )
 
 func TestAuthorizeTicketRejectsReplayAndKeepsAShorterExpiry(t *testing.T) {
@@ -75,7 +76,8 @@ func (r *reports) RelayEnded(uuid string, stats SessionStats) {
 }
 
 // TestTheReporterHearsStartEndAndBytesOfATCPSession: the relay tells its
-// SessionReporter when a pair starts and ends, with what each side sent.
+// SessionReporter when a pair starts and ends, with what each side sent. The
+// bandwidth limiter counts one session and each byte once.
 func TestTheReporterHearsStartEndAndBytesOfATCPSession(t *testing.T) {
 	cfg := config.DefaultConfig()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -93,6 +95,8 @@ func TestTheReporterHearsStartEndAndBytesOfATCPSession(t *testing.T) {
 	srv.SetSessionReporter(rep)
 	mc := metrics.New(metrics.Settings{Relay: true})
 	srv.SetMetrics(mc.Relay())
+	bw := ratelimit.NewBandwidthLimiter(1<<20, 1<<20)
+	srv.SetBandwidthLimiter(bw)
 	if err := srv.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -136,6 +140,14 @@ func TestTheReporterHearsStartEndAndBytesOfATCPSession(t *testing.T) {
 	}
 	if _, err := io.ReadFull(first, make([]byte, len(fromSecond))); err != nil {
 		t.Fatalf("first side reads: %v", err)
+	}
+	sent := int64(len(fromFirst) + len(fromSecond))
+	// The last bytes are counted right after they went out
+	for end := time.Now().Add(3 * time.Second); bw.Stats().TransferredBytes < sent && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+	}
+	if st := bw.Stats(); st.TransferredBytes != sent || st.ActiveSessions != 1 {
+		t.Errorf("the limiter counted %d bytes and %d sessions, want %d and 1", st.TransferredBytes, st.ActiveSessions, sent)
 	}
 	first.Close()
 

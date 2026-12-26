@@ -81,23 +81,16 @@ func (h *handlers) createRule(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, problem)
 		return
 	}
-	listWrites.Lock()
-	defer listWrites.Unlock()
-	rules, err := h.load(r.Context(), keyRules)
-	if err == nil && len(rules) >= maxRules {
-		fail(w, r, http.StatusBadRequest, "too many rules (max 200)")
-		return
-	}
 	var rule *object
-	if err == nil {
+	err := h.change(r.Context(), keyRules, func(rules []any) (_ []any, err error) {
+		if len(rules) >= maxRules {
+			return nil, refused{http.StatusBadRequest, "too many rules (max 200)"}
+		}
 		rule, err = h.ruleFrom(body, nil)
-	}
-	if err == nil {
-		err = h.save(r.Context(), keyRules, append(rules, rule))
-	}
+		return append(rules, rule), err
+	})
 	if err != nil {
-		h.log.Error("[Scaling] create rule:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to save rule")
+		h.failWrite(w, r, err, "create rule", "failed to save rule")
 		return
 	}
 	kit.JSON(w, r, http.StatusCreated, dataAnswer{rule})
@@ -111,29 +104,19 @@ func (h *handlers) updateRule(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, problem)
 		return
 	}
-	listWrites.Lock()
-	defer listWrites.Unlock()
-	rules, err := h.load(r.Context(), keyRules)
-	i := -1
-	if err == nil {
-		i = find(rules, r.PathValue("ruleId"))
-	}
-	if err == nil && i < 0 {
-		fail(w, r, http.StatusNotFound, "not found")
-		return
-	}
 	var rule *object
-	if err == nil {
+	err := h.change(r.Context(), keyRules, func(rules []any) (_ []any, err error) {
+		i := find(rules, r.PathValue("ruleId"))
+		if i < 0 {
+			return nil, refused{http.StatusNotFound, "not found"}
+		}
 		existing, _ := rules[i].(*object)
 		rule, err = h.ruleFrom(body, existing)
-	}
-	if err == nil {
 		rules[i] = rule
-		err = h.save(r.Context(), keyRules, rules)
-	}
+		return rules, err
+	})
 	if err != nil {
-		h.log.Error("[Scaling] update rule:", err)
-		fail(w, r, http.StatusInternalServerError, "failed to update rule")
+		h.failWrite(w, r, err, "update rule", "failed to update rule")
 		return
 	}
 	kit.JSON(w, r, http.StatusOK, dataAnswer{rule})

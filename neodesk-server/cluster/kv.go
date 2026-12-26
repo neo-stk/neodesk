@@ -19,6 +19,9 @@ type KV interface {
 	// SetNX stores value under key for ttl only if key is free, and
 	// returns the value key holds afterwards and whether it was this one.
 	SetNX(ctx context.Context, key, value string, ttl time.Duration) (current string, set bool, err error)
+	// SetIf stores value under key for ttl if key is free or holds value
+	// already, and leaves another value alone.
+	SetIf(ctx context.Context, key, value string, ttl time.Duration) error
 	// Get returns the value of key; ok is false when there is none.
 	Get(ctx context.Context, key string) (value string, ok bool, err error)
 	// Del removes key.
@@ -86,6 +89,17 @@ func (m *MemKV) SetNX(_ context.Context, key, value string, ttl time.Duration) (
 	m.sweepLocked()
 	m.vals[key] = memVal{v: value, exp: m.now().Add(ttl)}
 	return value, true, nil
+}
+
+func (m *MemKV) SetIf(_ context.Context, key, value string, ttl time.Duration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if cur, ok := m.getLocked(key); ok && cur != value {
+		return nil
+	}
+	m.sweepLocked()
+	m.vals[key] = memVal{v: value, exp: m.now().Add(ttl)}
+	return nil
 }
 
 func (m *MemKV) Get(_ context.Context, key string) (string, bool, error) {
@@ -164,6 +178,18 @@ func (k *ValkeyKV) SetNX(ctx context.Context, key, value string, ttl time.Durati
 	cur, _ := res[0].(string)
 	set, _ := res[1].(int64)
 	return cur, set == 1, nil
+}
+
+var setIf = redis.NewScript(`
+local cur = redis.call('GET', KEYS[1])
+if not cur or cur == ARGV[1] then redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2]) end
+return 0
+`)
+
+func (k *ValkeyKV) SetIf(ctx context.Context, key, value string, ttl time.Duration) error {
+	ctx, cancel := withKVTimeout(ctx)
+	defer cancel()
+	return setIf.Run(ctx, k.rdb, []string{k.prefix + key}, value, ttl.Milliseconds()).Err()
 }
 
 func (k *ValkeyKV) Get(ctx context.Context, key string) (string, bool, error) {
