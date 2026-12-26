@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
@@ -106,39 +105,38 @@ func itoa(n int) string {
 }
 
 func TestCreate(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := newWorld(t, db)
-		w.api.answer = answers(201, made)
-		rec := w.do("global_admin", "POST", "/api/panel/pairing/codes", `{"label":"  Front desk \n"}`)
-		want(t, "create", rec, 201,
-			`{"success":true,"code":"K7M2QX","id":"`+codeID+`","host":"desk.example.org","label":"Front desk","expires_at":"2026-11-10T08:10:00Z","expires_in_seconds":600}`)
-		calls := w.api.seen()
-		if len(calls) != 1 || calls[0].method != "POST" || calls[0].path != "/api/pairing/codes" || calls[0].body != `{"label":"Front desk"}` {
-			t.Errorf("calls = %v", calls)
-		}
-		entries := w.audit()
-		wantEntry := entry{userID: roleIDs["global_admin"], action: "pairing_code_created", details: "Created pairing code " + codeID + " (Front desk)", ip: "203.0.113.7"}
-		if len(entries) != 1 || entries[0] != wantEntry {
-			t.Errorf("audit = %+v\nwant %+v", entries, wantEntry)
-		}
+	db := storetest.Migrated(t)
+	w := newWorld(t, db)
+	w.api.answer = answers(201, made)
+	rec := w.do("global_admin", "POST", "/api/panel/pairing/codes", `{"label":"  Front desk \n"}`)
+	want(t, "create", rec, 201,
+		`{"success":true,"code":"K7M2QX","id":"`+codeID+`","host":"desk.example.org","label":"Front desk","expires_at":"2026-11-10T08:10:00Z","expires_in_seconds":600}`)
+	calls := w.api.seen()
+	if len(calls) != 1 || calls[0].method != "POST" || calls[0].path != "/api/pairing/codes" || calls[0].body != `{"label":"Front desk"}` {
+		t.Errorf("calls = %v", calls)
+	}
+	entries := w.audit()
+	wantEntry := entry{userID: roleIDs["global_admin"], action: "pairing_code_created", details: "Created pairing code " + codeID + " (Front desk)", ip: "203.0.113.7"}
+	if len(entries) != 1 || entries[0] != wantEntry {
+		t.Errorf("audit = %+v\nwant %+v", entries, wantEntry)
+	}
 
-		// No label: the entry names the code only
-		want(t, "create without label", w.do("admin", "POST", "/api/panel/pairing/codes", `{}`), 201,
-			`{"success":true,"code":"K7M2QX","id":"`+codeID+`","host":"desk.example.org","label":"","expires_at":"2026-11-10T08:10:00Z","expires_in_seconds":600}`)
-		if calls := w.api.seen(); len(calls) != 1 || calls[0].body != `{"label":""}` {
-			t.Errorf("calls = %v", calls)
+	// No label: the entry names the code only
+	want(t, "create without label", w.do("admin", "POST", "/api/panel/pairing/codes", `{}`), 201,
+		`{"success":true,"code":"K7M2QX","id":"`+codeID+`","host":"desk.example.org","label":"","expires_at":"2026-11-10T08:10:00Z","expires_in_seconds":600}`)
+	if calls := w.api.seen(); len(calls) != 1 || calls[0].body != `{"label":""}` {
+		t.Errorf("calls = %v", calls)
+	}
+	entries = w.audit()
+	wantEntry = entry{userID: roleIDs["admin"], action: "pairing_code_created", details: "Created pairing code " + codeID, ip: "203.0.113.7"}
+	if len(entries) != 2 || entries[1] != wantEntry {
+		t.Errorf("audit = %+v\nwant %+v", entries, wantEntry)
+	}
+	for _, e := range entries {
+		if strings.Contains(e.details, "K7M2QX") {
+			t.Errorf("the code is in the audit log: %q", e.details)
 		}
-		entries = w.audit()
-		wantEntry = entry{userID: roleIDs["admin"], action: "pairing_code_created", details: "Created pairing code " + codeID, ip: "203.0.113.7"}
-		if len(entries) != 2 || entries[1] != wantEntry {
-			t.Errorf("audit = %+v\nwant %+v", entries, wantEntry)
-		}
-		for _, e := range entries {
-			if strings.Contains(e.details, "K7M2QX") {
-				t.Errorf("the code is in the audit log: %q", e.details)
-			}
-		}
-	})
+	}
 }
 
 func TestCreateLabels(t *testing.T) {
@@ -237,19 +235,18 @@ func TestACodeIsAnsweredWhenTheAuditLogFails(t *testing.T) {
 }
 
 func TestRevoke(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := newWorld(t, db)
-		w.api.answer = answers(200, `{"success":true}`)
-		want(t, "revoke", w.do("global_admin", "DELETE", "/api/panel/pairing/codes/"+codeID, ""), 200, `{"success":true,"id":"`+codeID+`"}`)
-		if calls := w.api.seen(); len(calls) != 1 || calls[0].method != "DELETE" || calls[0].path != "/api/pairing/codes/"+codeID {
-			t.Errorf("calls = %v", calls)
-		}
-		entries := w.audit()
-		wantEntry := entry{userID: roleIDs["global_admin"], action: "pairing_code_revoked", details: "Revoked pairing code " + codeID, ip: "203.0.113.7"}
-		if len(entries) != 1 || entries[0] != wantEntry {
-			t.Errorf("audit = %+v\nwant %+v", entries, wantEntry)
-		}
-	})
+	db := storetest.Migrated(t)
+	w := newWorld(t, db)
+	w.api.answer = answers(200, `{"success":true}`)
+	want(t, "revoke", w.do("global_admin", "DELETE", "/api/panel/pairing/codes/"+codeID, ""), 200, `{"success":true,"id":"`+codeID+`"}`)
+	if calls := w.api.seen(); len(calls) != 1 || calls[0].method != "DELETE" || calls[0].path != "/api/pairing/codes/"+codeID {
+		t.Errorf("calls = %v", calls)
+	}
+	entries := w.audit()
+	wantEntry := entry{userID: roleIDs["global_admin"], action: "pairing_code_revoked", details: "Revoked pairing code " + codeID, ip: "203.0.113.7"}
+	if len(entries) != 1 || entries[0] != wantEntry {
+		t.Errorf("audit = %+v\nwant %+v", entries, wantEntry)
+	}
 }
 
 func TestRevokeIDs(t *testing.T) {

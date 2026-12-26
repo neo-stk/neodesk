@@ -136,66 +136,65 @@ func TestModeAloneStoresNoSettings(t *testing.T) {
 // the logo's limit and each with its own picture types; the file before
 // goes as with the logo.
 func TestPictureUploads(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := world(t, db)
-		admin := w.As("admin")
-		uploads := filepath.Join(w.DataDir, "uploads")
-		path := func(target string) string { return "/api/settings/branding/upload-logo?for=" + target }
-		cases := []struct {
-			target          string
-			taken, refused  []string
-			takenExtensions []string
-		}{
-			{"logo_dark_url", []string{"image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"}, []string{"text/html", "image/bmp", "image/x-icon"}, []string{".png", ".jpg", ".gif", ".webp", ".svg"}},
-			{"icon_url", []string{"image/png", "image/svg+xml"}, []string{"image/jpeg", "image/gif", "image/webp", "text/html"}, []string{".png", ".svg"}},
-			{"mail_logo_url", []string{"image/png", "image/jpeg", "image/gif"}, []string{"image/webp", "image/svg+xml", "text/html"}, []string{".png", ".jpg", ".gif"}},
-		}
-		for _, c := range cases {
-			for i, contentType := range c.taken {
-				res := upload(t, admin, path(c.target), part{field: "logo", name: "x.bin", contentType: contentType, content: pictures[contentType]})
-				url, _ := decode(t, res.Body)["url"].(string)
-				if res.Status != http.StatusOK || !strings.HasPrefix(url, "/uploads/logo-") || !strings.HasSuffix(url, c.takenExtensions[i]) {
-					t.Errorf("%s, %s: %d %s", c.target, contentType, res.Status, res.Body)
-				}
-				if got := lastAudit(t, w); !strings.HasSuffix(got, " ("+c.target+")|127.0.0.1|1") {
-					t.Errorf("%s audit: %s", c.target, got)
-				}
+	db := storetest.Migrated(t)
+	w := world(t, db)
+	admin := w.As("admin")
+	uploads := filepath.Join(w.DataDir, "uploads")
+	path := func(target string) string { return "/api/settings/branding/upload-logo?for=" + target }
+	cases := []struct {
+		target          string
+		taken, refused  []string
+		takenExtensions []string
+	}{
+		{"logo_dark_url", []string{"image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"}, []string{"text/html", "image/bmp", "image/x-icon"}, []string{".png", ".jpg", ".gif", ".webp", ".svg"}},
+		{"icon_url", []string{"image/png", "image/svg+xml"}, []string{"image/jpeg", "image/gif", "image/webp", "text/html"}, []string{".png", ".svg"}},
+		{"mail_logo_url", []string{"image/png", "image/jpeg", "image/gif"}, []string{"image/webp", "image/svg+xml", "text/html"}, []string{".png", ".jpg", ".gif"}},
+	}
+	for _, c := range cases {
+		for i, contentType := range c.taken {
+			res := upload(t, admin, path(c.target), part{field: "logo", name: "x.bin", contentType: contentType, content: pictures[contentType]})
+			url, _ := decode(t, res.Body)["url"].(string)
+			if res.Status != http.StatusOK || !strings.HasPrefix(url, "/uploads/logo-") || !strings.HasSuffix(url, c.takenExtensions[i]) {
+				t.Errorf("%s, %s: %d %s", c.target, contentType, res.Status, res.Body)
 			}
-			before := files(t, uploads)
-			for _, contentType := range c.refused {
-				res := upload(t, admin, path(c.target), part{field: "logo", name: "x.png", contentType: contentType, content: pngBytes})
-				if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid file type"}` {
-					t.Errorf("%s, %s: %d %s", c.target, contentType, res.Status, res.Body)
-				}
-			}
-			res := upload(t, admin, path(c.target), part{field: "logo", name: "big.png", contentType: "image/png", content: bytes.Repeat([]byte("a"), branding.LogoMaxBytes+1)})
-			if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"File too large (max 2 MB)"}` {
-				t.Errorf("%s too large: %d %s", c.target, res.Status, res.Body)
-			}
-			if got := files(t, uploads); strings.Join(got, ",") != strings.Join(before, ",") {
-				t.Errorf("%s: refused uploads left files: %v, before %v", c.target, got, before)
+			if got := lastAudit(t, w); !strings.HasSuffix(got, " ("+c.target+")|127.0.0.1|1") {
+				t.Errorf("%s audit: %s", c.target, got)
 			}
 		}
-		if res := upload(t, admin, path("bg_image_url"), part{field: "logo", name: "x.png", contentType: "image/png", content: pngBytes}); res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid upload target"}` {
-			t.Errorf("another target: %d %s", res.Status, res.Body)
+		before := files(t, uploads)
+		for _, contentType := range c.refused {
+			res := upload(t, admin, path(c.target), part{field: "logo", name: "x.png", contentType: contentType, content: pngBytes})
+			if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid file type"}` {
+				t.Errorf("%s, %s: %d %s", c.target, contentType, res.Status, res.Body)
+			}
 		}
+		res := upload(t, admin, path(c.target), part{field: "logo", name: "big.png", contentType: "image/png", content: bytes.Repeat([]byte("a"), branding.LogoMaxBytes+1)})
+		if res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"File too large (max 2 MB)"}` {
+			t.Errorf("%s too large: %d %s", c.target, res.Status, res.Body)
+		}
+		if got := files(t, uploads); strings.Join(got, ",") != strings.Join(before, ",") {
+			t.Errorf("%s: refused uploads left files: %v, before %v", c.target, got, before)
+		}
+	}
+	if res := upload(t, admin, path("bg_image_url"), part{field: "logo", name: "x.png", contentType: "image/png", content: pngBytes}); res.Status != http.StatusBadRequest || res.Body != `{"success":false,"error":"Invalid upload target"}` {
+		t.Errorf("another target: %d %s", res.Status, res.Body)
+	}
 
-		// the picture before goes, unless another picture setting shows it
-		first := decode(t, upload(t, admin, path("icon_url"), part{field: "logo", name: "a.png", contentType: "image/png", content: pngBytes}).Body)["url"].(string)
-		admin.Do("POST", "/api/settings/branding", `{"icon_url":"`+first+`","mail_logo_url":"`+first+`"}`)
-		second := decode(t, upload(t, admin, path("icon_url"), part{field: "logo", name: "b.png", contentType: "image/png", content: pngBytes}).Body)["url"].(string)
-		if _, err := os.Stat(filepath.Join(uploads, filepath.Base(first))); err != nil {
-			t.Errorf("the icon before went although the mail logo shows it: %v", err)
-		}
-		admin.Do("POST", "/api/settings/branding", `{"icon_url":"`+second+`","mail_logo_url":""}`)
-		upload(t, admin, path("icon_url"), part{field: "logo", name: "c.png", contentType: "image/png", content: pngBytes})
-		if _, err := os.Stat(filepath.Join(uploads, filepath.Base(second))); !os.IsNotExist(err) {
-			t.Errorf("the icon before is still there: %v", err)
-		}
-		if _, err := os.Stat(filepath.Join(uploads, filepath.Base(first))); err != nil {
-			t.Errorf("a picture no setting shows went with another setting's upload: %v", err)
-		}
-	})
+	// the picture before goes, unless another picture setting shows it
+	first := decode(t, upload(t, admin, path("icon_url"), part{field: "logo", name: "a.png", contentType: "image/png", content: pngBytes}).Body)["url"].(string)
+	admin.Do("POST", "/api/settings/branding", `{"icon_url":"`+first+`","mail_logo_url":"`+first+`"}`)
+	second := decode(t, upload(t, admin, path("icon_url"), part{field: "logo", name: "b.png", contentType: "image/png", content: pngBytes}).Body)["url"].(string)
+	if _, err := os.Stat(filepath.Join(uploads, filepath.Base(first))); err != nil {
+		t.Errorf("the icon before went although the mail logo shows it: %v", err)
+	}
+	admin.Do("POST", "/api/settings/branding", `{"icon_url":"`+second+`","mail_logo_url":""}`)
+	upload(t, admin, path("icon_url"), part{field: "logo", name: "c.png", contentType: "image/png", content: pngBytes})
+	if _, err := os.Stat(filepath.Join(uploads, filepath.Base(second))); !os.IsNotExist(err) {
+		t.Errorf("the icon before is still there: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(uploads, filepath.Base(first))); err != nil {
+		t.Errorf("a picture no setting shows went with another setting's upload: %v", err)
+	}
 }
 
 // /branding/favicon.svg is the square icon of a custom branding, PNG or

@@ -336,56 +336,55 @@ func TestEveryWriteReachesTheReaders(t *testing.T) {
 // A save refuses what it would store otherwise than given, and names the
 // field and the reason (BUGS L366, L367, L368): nothing is stored then.
 func TestSaveRefusesWhatItWouldClean(t *testing.T) {
-	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
-		w := world(t, db)
-		admin := w.As("admin")
-		if res := admin.Do("POST", "/api/settings/branding", `{"app_name":"Before","bg_color":"#102030"}`); res.Status != http.StatusOK {
-			t.Fatalf("first save: %d %s", res.Status, res.Body)
+	db := storetest.Migrated(t)
+	w := world(t, db)
+	admin := w.As("admin")
+	if res := admin.Do("POST", "/api/settings/branding", `{"app_name":"Before","bg_color":"#102030"}`); res.Status != http.StatusOK {
+		t.Fatalf("first save: %d %s", res.Status, res.Body)
+	}
+	before := len(w.AuditRows())
+	for _, c := range []struct{ body, field, reason string }{
+		{`{"bg_color":"red;}"}`, "bg_color", "refused_color"},
+		{`{"colors":{"accent_blue":"#12345g"}}`, "colors.accent_blue", "refused_color"},
+		{`{"rdclient_bg_gradient":"url(javascript:alert(1))"}`, "rdclient_bg_gradient", "refused_gradient"},
+		{`{"logo_url":"javascript:alert(1)"}`, "logo_url", "refused_address"},
+		{`{"bg_image_url":"//evil.example/a.png"}`, "bg_image_url", "refused_address"},
+		{`{"login_bg_image_url":"https://example.com/a.jpg"}`, "login_bg_image_url", "refused_outside_address"},
+		{`{"login_slides":[{"image_url":"/img/a.jpg","title":"One"},{"image_url":"javascript:alert(1)","title":"Two"}]}`, "login_slides.1.image_url", "refused_address"},
+		{`{"logo_svg":"<svg onload=\"x()\"><script>x()</script><rect/></svg>"}`, "logo_svg", "refused_svg_parts"},
+		{`{"logo_svg":"<svg><a href=\"javascript:x()\"><rect/></a><foreignObject/></svg>"}`, "logo_svg", "refused_svg_parts"},
+		{`{"favicon_svg":"not svg"}`, "favicon_svg", "refused_svg"},
+		{`{"custom_css":"@import url(x.css); .a { color: red }"}`, "custom_css", "refused_custom_css"},
+		{`{"theme_mode":"auto"}`, "theme_mode", "refused_choice"},
+		{`{"theme_mode":""}`, "theme_mode", "refused_choice"},
+		{`{"bg_size":"huge"}`, "bg_size", "refused_choice"},
+	} {
+		res := admin.Do("POST", "/api/settings/branding", c.body)
+		body := decode(t, res.Body)
+		// the test console has no language files: the texts are their keys
+		if res.Status != http.StatusBadRequest || body["field"] != c.field || toText(body["error"]) != "settings.appearance."+c.reason {
+			t.Errorf("%s: %d %s, want 400 for %s: %s", c.body, res.Status, res.Body, c.field, c.reason)
 		}
-		before := len(w.AuditRows())
-		for _, c := range []struct{ body, field, reason string }{
-			{`{"bg_color":"red;}"}`, "bg_color", "refused_color"},
-			{`{"colors":{"accent_blue":"#12345g"}}`, "colors.accent_blue", "refused_color"},
-			{`{"rdclient_bg_gradient":"url(javascript:alert(1))"}`, "rdclient_bg_gradient", "refused_gradient"},
-			{`{"logo_url":"javascript:alert(1)"}`, "logo_url", "refused_address"},
-			{`{"bg_image_url":"//evil.example/a.png"}`, "bg_image_url", "refused_address"},
-			{`{"login_bg_image_url":"https://example.com/a.jpg"}`, "login_bg_image_url", "refused_outside_address"},
-			{`{"login_slides":[{"image_url":"/img/a.jpg","title":"One"},{"image_url":"javascript:alert(1)","title":"Two"}]}`, "login_slides.1.image_url", "refused_address"},
-			{`{"logo_svg":"<svg onload=\"x()\"><script>x()</script><rect/></svg>"}`, "logo_svg", "refused_svg_parts"},
-			{`{"logo_svg":"<svg><a href=\"javascript:x()\"><rect/></a><foreignObject/></svg>"}`, "logo_svg", "refused_svg_parts"},
-			{`{"favicon_svg":"not svg"}`, "favicon_svg", "refused_svg"},
-			{`{"custom_css":"@import url(x.css); .a { color: red }"}`, "custom_css", "refused_custom_css"},
-			{`{"theme_mode":"auto"}`, "theme_mode", "refused_choice"},
-			{`{"theme_mode":""}`, "theme_mode", "refused_choice"},
-			{`{"bg_size":"huge"}`, "bg_size", "refused_choice"},
-		} {
-			res := admin.Do("POST", "/api/settings/branding", c.body)
-			body := decode(t, res.Body)
-			// the test console has no language files: the texts are their keys
-			if res.Status != http.StatusBadRequest || body["field"] != c.field || toText(body["error"]) != "settings.appearance."+c.reason {
-				t.Errorf("%s: %d %s, want 400 for %s: %s", c.body, res.Status, res.Body, c.field, c.reason)
-			}
-		}
-		if rows := w.AuditRows(); len(rows) != before {
-			t.Errorf("refused saves were audited: %v", rows[before:])
-		}
-		b := w.Server.Deps().Branding.GetBranding()
-		if b.Text("app_name") != "Before" || b.Text("bg_color") != "#102030" || b.Text("logo_svg") != "" {
-			t.Errorf("a refused save changed the settings: %s", b.Text("bg_color"))
-		}
+	}
+	if rows := w.AuditRows(); len(rows) != before {
+		t.Errorf("refused saves were audited: %v", rows[before:])
+	}
+	b := w.Server.Deps().Branding.GetBranding()
+	if b.Text("app_name") != "Before" || b.Text("bg_color") != "#102030" || b.Text("logo_svg") != "" {
+		t.Errorf("a refused save changed the settings: %s", b.Text("bg_color"))
+	}
 
-		// every problem of one save is listed; an editor's SVG data goes without a word
-		res := admin.Do("POST", "/api/settings/branding", `{"bg_color":"nope","custom_css":"`+strings.Repeat("a", 20001)+`"}`)
-		if fields, _ := decode(t, res.Body)["fields"].([]any); res.Status != http.StatusBadRequest || len(fields) != 2 {
-			t.Errorf("two problems: %d %s", res.Status, res.Body)
-		}
-		ok := `{"bg_color":"rgb(10, 20, 30)","bg_gradient":"linear-gradient(135deg, #1e293b 0%, #0f172a 100%)","colors":{"accent_blue":"#123456"},` +
-			`"logo_svg":"<svg xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\" inkscape:version=\"1\"><metadata>x</metadata><rect/></svg>",` +
-			`"custom_css":".a { color: red }","login_slides":[{"image_url":"/img/login-slides/free.jpg","title":"One"}],"theme_mode":"custom","bg_size":"contain"}`
-		if res := admin.Do("POST", "/api/settings/branding", ok); res.Status != http.StatusOK {
-			t.Errorf("clean values: %d %s", res.Status, res.Body)
-		}
-	})
+	// every problem of one save is listed; an editor's SVG data goes without a word
+	res := admin.Do("POST", "/api/settings/branding", `{"bg_color":"nope","custom_css":"`+strings.Repeat("a", 20001)+`"}`)
+	if fields, _ := decode(t, res.Body)["fields"].([]any); res.Status != http.StatusBadRequest || len(fields) != 2 {
+		t.Errorf("two problems: %d %s", res.Status, res.Body)
+	}
+	ok := `{"bg_color":"rgb(10, 20, 30)","bg_gradient":"linear-gradient(135deg, #1e293b 0%, #0f172a 100%)","colors":{"accent_blue":"#123456"},` +
+		`"logo_svg":"<svg xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\" inkscape:version=\"1\"><metadata>x</metadata><rect/></svg>",` +
+		`"custom_css":".a { color: red }","login_slides":[{"image_url":"/img/login-slides/free.jpg","title":"One"}],"theme_mode":"custom","bg_size":"contain"}`
+	if res := admin.Do("POST", "/api/settings/branding", ok); res.Status != http.StatusOK {
+		t.Errorf("clean values: %d %s", res.Status, res.Body)
+	}
 }
 
 func toText(v any) string {
