@@ -121,7 +121,7 @@ func runApplianceUpdate(stdout, stderr io.Writer) int {
 				return err
 			}
 			pruneApplianceBackups(applianceBackupDir, applianceKeepBackups)
-			return saveApplianceRollbackSnapshot(fromVersion, applianceBinary, dbPath)
+			return saveApplianceRollbackSnapshot(ctx, fromVersion, applianceBinary, dbPath)
 		},
 		Install: func(ctx context.Context, dir string) error {
 			cmd := exec.CommandContext(ctx, "bash", filepath.Join(dir, "appliance", "apply.sh"), dir)
@@ -182,7 +182,7 @@ type rollbackSnapshotMeta struct {
 	CreatedAt       time.Time `json:"created_at"`
 }
 
-func saveApplianceRollbackSnapshot(fromVersion, binPath, dbPath string) error {
+func saveApplianceRollbackSnapshot(ctx context.Context, fromVersion, binPath, dbPath string) error {
 	tmp := applianceRollbackDir + ".new"
 	_ = os.RemoveAll(tmp)
 	if err := os.MkdirAll(filepath.Join(tmp, "rootfs"), 0o700); err != nil {
@@ -193,14 +193,9 @@ func saveApplianceRollbackSnapshot(fromVersion, binPath, dbPath string) error {
 		return fmt.Errorf("snapshot server binary: %w", err)
 	}
 	if dbPath != "" {
-		for _, suffix := range []string{"", "-wal", "-shm"} {
-			src := dbPath + suffix
-			if info, err := os.Stat(src); err == nil && info.Mode().IsRegular() {
-				if err := copyFileExact(src, filepath.Join(tmp, "db.sqlite3"+suffix), 0o600); err != nil {
-					_ = os.RemoveAll(tmp)
-					return fmt.Errorf("snapshot database %s: %w", src, err)
-				}
-			}
+		if err := snapshotApplianceDB(ctx, dbPath, filepath.Join(tmp, "db.sqlite3")); err != nil {
+			_ = os.RemoveAll(tmp)
+			return fmt.Errorf("snapshot database %s: %w", dbPath, err)
 		}
 	}
 	// Snapshot appliance rootfs scripts and units so Go back restores them too.
@@ -238,6 +233,21 @@ func saveApplianceRollbackSnapshot(fromVersion, binPath, dbPath string) error {
 	}
 	_ = os.RemoveAll(old)
 	return nil
+}
+
+// snapshotApplianceDB copies the SQLite database into the new file dest
+// with VACUUM INTO: the server still runs and writes. The copy holds every
+// table, also the private one a backup leaves out.
+func snapshotApplianceDB(ctx context.Context, dbPath, dest string) error {
+	db, closeDB, err := openBackupStore(ctx, dbPath)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	if err := db.CopySQLiteTo(ctx, dest); err != nil {
+		return err
+	}
+	return os.Chmod(dest, 0o600)
 }
 
 func restoreApplianceRollbackSnapshot(ctx context.Context, cfg *consoleconfig.Config, logf func(string, ...any)) error {
