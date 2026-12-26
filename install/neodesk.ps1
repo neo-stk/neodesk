@@ -6581,15 +6581,10 @@ function Main {
             "8" { Do-Diagnostics }
             "9" { Do-Uninstall }
             "L" { Do-InstallMinimal | Out-Null }
-            "l" { Do-InstallMinimal | Out-Null }
             "C" { Do-ConfigureSSL }
-            "c" { Do-ConfigureSSL }
             "T" { Do-ToggleProtocol }
-            "t" { Do-ToggleProtocol }
             "M" { Do-MigrateDatabase }
-            "m" { Do-MigrateDatabase }
             "S" { Configure-Paths }
-            "s" { Configure-Paths }
             "P" {
                 Print-Header
                 Test-ManagementCapabilities | Out-Null
@@ -6601,11 +6596,6 @@ function Main {
                     $script:MANAGED_CONFIG_CHANGES = @($script:MANAGED_CONFIG_CHANGES -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ })
                     Set-ManagedConfiguration | Out-Null
                 }
-                Press-Enter
-            }
-            "p" {
-                Print-Header
-                Test-ManagementCapabilities | Out-Null
                 Press-Enter
             }
             "0" {
