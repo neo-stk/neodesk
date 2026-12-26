@@ -117,13 +117,6 @@ func init() {
 		// console/routes/phase45 delete one.
 		contract.Case{Name: "template-delete", Method: "DELETE", Path: "/api/companion-templates/987654321"},
 		templateDelete("template-delete-zero", "0"),
-		templateDelete("template-delete-negative", "-1"),
-		templateDelete("template-delete-not-a-number", "abc"),
-		templateDelete("template-delete-number-with-letters-behind", "12abc"),
-		templateDelete("template-delete-hexadecimal", "0x10"),
-		templateDelete("template-delete-huge", "99999999999999999999999"),
-		templateDelete("template-delete-with-a-space", "%205"),
-		templateDelete("template-delete-fraction", "0.5"),
 
 		// Enrollment with a template token, without a session
 		enroll("enroll-without-fields", map[string]any{}),

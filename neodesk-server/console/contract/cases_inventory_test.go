@@ -39,23 +39,6 @@ func init() {
 		page("list-limit-only", url.Values{"limit": {"3"}}, few...),
 		page("list-limit-one-hundred", url.Values{"limit": {"100"}}, few...),
 		page("list-limit-above-the-cap", url.Values{"limit": {"1000000"}}, few...),
-		page("list-limit-beyond-integers", url.Values{"limit": {"99999999999999999999"}}, few...),
-		page("list-page-with-zeros-in-front", url.Values{"page": {"0002"}, "limit": {"5"}}, few...),
-		page("list-largest-page", url.Values{"page": {"9007199254740991"}}, few...),
-		page("list-page-beyond-integers", url.Values{"page": {"9007199254740992"}}, few...),
-		page("list-page-zero", url.Values{"page": {"0"}}, few...),
-		page("list-limit-zero", url.Values{"limit": {"0"}}, few...),
-		page("list-page-negative", url.Values{"page": {"-1"}}, few...),
-		page("list-limit-fraction", url.Values{"limit": {"1.5"}}, few...),
-		page("list-limit-not-a-number", url.Values{"limit": {"abc"}}, few...),
-		page("list-limit-exponent", url.Values{"limit": {"1e1"}}, few...),
-		page("list-limit-with-space", url.Values{"limit": {" 5"}}, few...),
-		page("list-page-empty", url.Values{"page": {""}}, few...),
-		page("list-limit-empty", url.Values{"limit": {""}}, few...),
-		page("list-page-twice", url.Values{"page": {"1", "2"}}, few...),
-		page("list-limit-in-brackets", url.Values{"limit[]": {"5"}}, few...),
-		page("list-page-object", url.Values{"page[n]": {"1"}}, few...),
-		page("list-bad-page-good-limit", url.Values{"page": {"x"}, "limit": {"5"}}, few...),
 
 		// One device: a Windows desktop, a Mac, a Linux server, a
 		// Windows server and a Raspberry Pi

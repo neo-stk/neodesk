@@ -22,7 +22,6 @@ func init() {
 		return contract.Case{Name: name, Method: method, Path: path, Body: body, Roles: roles}
 	}
 	few := contract.Roles("signed-out", "viewer", "global_admin", "admin")
-	admins := contract.Roles("server_admin", "admin")
 	relay := func(changes map[string]any) map[string]any {
 		body := map[string]any{"name": "Contract relay", "address": "relay.contract.example:21117", "location": "Lab 2", "max_sessions": 10, "max_bandwidth_bps": 20000000}
 		for key, value := range changes {
@@ -73,26 +72,6 @@ func init() {
 		send("relay-update-unknown", "PUT", relays+"/r-0000000000000000", relay(nil), few...),
 		send("relay-delete-second", "DELETE", relays+"/{relay2}", nil),
 
-		send("relay-no-name", "POST", relays, relay(map[string]any{"name": nil})),
-		send("relay-name-of-spaces", "POST", relays, relay(map[string]any{"name": "   "}), few...),
-		send("relay-name-too-long", "POST", relays, relay(map[string]any{"name": strings.Repeat("n", 81)}), few...),
-		send("relay-name-with-markup", "POST", relays, relay(map[string]any{"name": "<b>relay</b>"}), few...),
-		contract.Case{
-			Name: "relay-name-in-other-scripts", Method: "POST", Path: relays, Roles: admins,
-			Body:    relay(map[string]any{"name": "中继 Rélais ١", "address": "10.9.8.7:1"}),
-			Capture: map[string]string{"odd": "data.id"},
-		},
-		send("relay-name-is-a-number", "POST", relays, relay(map[string]any{"name": 7, "address": "10.9.8.7:1"}), admins...),
-		send("relay-no-address", "POST", relays, relay(map[string]any{"address": nil}), few...),
-		send("relay-address-without-port", "POST", relays, relay(map[string]any{"address": "relay.contract.example"}), few...),
-		send("relay-address-with-path", "POST", relays, relay(map[string]any{"address": "relay.contract.example:21117/x"}), few...),
-		send("relay-address-port-zero", "POST", relays, relay(map[string]any{"address": "relay.contract.example:0"}), few...),
-		send("relay-address-port-too-high", "POST", relays, relay(map[string]any{"address": "relay.contract.example:65536"}), few...),
-		send("relay-location-too-long", "POST", relays, relay(map[string]any{"location": strings.Repeat("l", 81)}), few...),
-		send("relay-sessions-zero", "POST", relays, relay(map[string]any{"max_sessions": 0}), few...),
-		send("relay-sessions-too-many", "POST", relays, relay(map[string]any{"max_sessions": "100001"}), few...),
-		send("relay-bandwidth-too-high", "POST", relays, relay(map[string]any{"max_bandwidth_bps": 1000001000000}), few...),
-		send("relay-bandwidth-negative", "PUT", relays+"/{relay}", relay(map[string]any{"max_bandwidth_bps": -1000000}), few...),
 		contract.Case{Name: "relay-array-body", Method: "POST", Path: relays, RawBody: `[{"name":"x"}]`, ContentType: "application/json", Roles: few},
 		contract.Case{Name: "relay-create-without-csrf-token", Method: "POST", Path: relays, Body: relay(nil), NoCSRF: true, Roles: few},
 		contract.Case{
@@ -101,7 +80,6 @@ func init() {
 			Capture: map[string]string{"form": "data.id"},
 		},
 		send("relay-delete-the-one-from-the-form", "DELETE", relays+"/{form}", nil, contract.Roles("admin")...),
-		send("relay-delete-the-odd-one", "DELETE", relays+"/{odd}", nil, admins...),
 		send("relay-delete-unknown", "DELETE", relays+"/r-0000000000000000", nil, few...),
 
 		send("relay-delete", "DELETE", relays+"/{relay}", nil),

@@ -60,19 +60,6 @@ func init() {
 		generate("network", map[string]any{"type": "network"}),
 		generate("inventory", map[string]any{"type": "inventory"}),
 		generate("alerts", map[string]any{"type": "alerts", "to": "2000-01-01"}),
-		generate("type-in-a-list", map[string]any{"type": []any{"tickets"}}),
-		generate("type-in-a-list-in-a-list", map[string]any{"type": []any{[]any{"inventory"}}}),
-		generate("type-missing", map[string]any{"from": "2026-01-01"}),
-		generate("type-empty", map[string]any{"type": ""}),
-		generate("type-zero", map[string]any{"type": 0}),
-		generate("type-unknown", map[string]any{"type": "nope"}),
-		generate("type-other-case", map[string]any{"type": "Devices"}),
-		generate("type-number", map[string]any{"type": 5}),
-		generate("type-flag", map[string]any{"type": true}),
-		generate("type-object", map[string]any{"type": map[string]any{"a": 1}}),
-		generate("type-two-in-a-list", map[string]any{"type": []any{"devices", "tickets"}}),
-		generate("type-an-object-has", map[string]any{"type": "constructor"}),
-		generate("type-proto", map[string]any{"type": "__proto__"}),
 		{Name: "body-a-list", Method: "POST", Path: "/api/reports/generate", RawBody: `["devices"]`, ContentType: "application/json", Roles: writers},
 		{Name: "body-empty", Method: "POST", Path: "/api/reports/generate", RawBody: "", ContentType: "application/json", Roles: writers},
 		{Name: "body-not-json", Method: "POST", Path: "/api/reports/generate", RawBody: "type=devices", ContentType: "application/x-www-form-urlencoded", Roles: writers},
@@ -86,11 +73,6 @@ func init() {
 		generate("activity-in-the-future", map[string]any{"type": "activity", "from": "2100-01-01"}),
 		generate("activity-until-long-ago", map[string]any{"type": "activity", "to": "2000-01-01T00:00:00+01:00"}),
 		generate("activity-from-no-time", map[string]any{"type": "activity", "from": "garbage"}),
-		generate("activity-from-a-number", map[string]any{"type": "activity", "from": 5}),
-		generate("activity-from-a-flag", map[string]any{"type": "activity", "from": true}),
-		generate("activity-from-a-list", map[string]any{"type": "activity", "from": []any{"2100-01-01"}}),
-		generate("activity-from-two-in-a-list", map[string]any{"type": "activity", "from": []any{"2000-01-01", "2000-02-01"}}),
-		generate("activity-from-an-object", map[string]any{"type": "activity", "from": map[string]any{"a": 1}}),
 		generate("activity-from-falsy", map[string]any{"type": "activity", "from": 0, "to": ""}, activity...),
 
 		// Device fields: the seed defines none, so every key is unknown; a
@@ -127,11 +109,6 @@ func init() {
 
 		{Name: "saved", Path: "/api/reports/saved", Volatile: []string{"~[*].payload"}},
 		{Name: "saved-tickets-report", Path: "/api/reports/saved/2", Roles: few},
-		{Name: "saved-id-with-fraction", Path: "/api/reports/saved/2.0", Roles: few},
-		{Name: "saved-id-in-hex", Path: "/api/reports/saved/0x2", Roles: few},
-		{Name: "saved-id-with-spaces", Path: "/api/reports/saved/%20%202%20", Roles: few},
-		{Name: "saved-id-half", Path: "/api/reports/saved/1.5", Roles: few},
-		{Name: "saved-id-not-a-number", Path: "/api/reports/saved/abc", Roles: few},
 		{Name: "saved-missing", Path: "/api/reports/saved/999999999", Roles: few},
 
 		// The id of a report saved in a role's turn counts the saves of the

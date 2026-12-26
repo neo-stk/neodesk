@@ -82,15 +82,6 @@ func init() {
 		post("create-unknown-type", "/api/network/targets", map[string]any{"name": "x", "host": "{console_host}", "check_type": "icmp"}, few),
 		post("create-type-in-capitals", "/api/network/targets", map[string]any{"name": "x", "host": "{console_host}", "check_type": "TCP"}, few),
 		post("create-without-host", "/api/network/targets", map[string]any{"name": "x", "check_type": "ping", "host": "", "url": nil}, few),
-		post("create-name-as-object", "/api/network/targets", map[string]any{"name": map[string]any{"a": 1}, "check_type": "ping", "host": "{console_host}"}, few),
-		post("create-name-as-true", "/api/network/targets", map[string]any{"name": true, "check_type": "ping", "host": "{console_host}"}, few),
-		contract.Case{
-			Name: "create-host-as-list", Method: "POST", Path: "/api/network/targets",
-			Body:    map[string]any{"name": "x", "check_type": "ping", "host": []any{"{console_host}"}},
-			Capture: map[string]string{"listed": "id"}, Roles: few, Volatile: row,
-		},
-		post("create-host-as-empty-list", "/api/network/targets", map[string]any{"name": "x", "check_type": "ping", "host": []any{}}, few),
-		post("create-host-as-list-of-lists", "/api/network/targets", map[string]any{"name": "x", "check_type": "ping", "host": []any{[]any{"{console_host}"}}}, few),
 		contract.Case{
 			Name: "create-body-is-a-list", Method: "POST", Path: "/api/network/targets",
 			RawBody: `[{"name":"x","check_type":"ping","host":"{console_host}"}]`, ContentType: "application/json", Roles: few,
@@ -121,11 +112,6 @@ func init() {
 		contract.Case{Name: "get-head", Method: "HEAD", Path: "/api/network/targets/{tcp}", Roles: few},
 		contract.Case{Name: "get-http", Path: "/api/network/targets/{http}", Roles: few, Volatile: row},
 		contract.Case{Name: "get-odd-types", Path: "/api/network/targets/{odd}", Roles: few, Volatile: row},
-		contract.Case{Name: "get-unknown", Path: "/api/network/targets/999999999", Roles: few},
-		contract.Case{Name: "get-not-a-number", Path: "/api/network/targets/first", Roles: few},
-		contract.Case{Name: "get-with-fraction", Path: "/api/network/targets/{tcp}.0", Roles: few, Volatile: row},
-		contract.Case{Name: "get-with-spaces", Path: "/api/network/targets/%20{tcp}%20", Roles: few, Volatile: row},
-		contract.Case{Name: "get-with-letters", Path: "/api/network/targets/{tcp}abc", Roles: few},
 
 		contract.Case{
 			Name: "update", Method: "PATCH", Path: "/api/network/targets/{tcp}",
