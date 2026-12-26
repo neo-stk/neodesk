@@ -310,6 +310,11 @@ func stripHostPort(value string) string {
 		}
 		return value
 	}
+	// An IPv6 address without brackets has no port; it gets the brackets,
+	// so a port can follow
+	if strings.Count(value, ":") > 1 {
+		return "[" + value + "]"
+	}
 	if i := strings.LastIndex(value, ":"); i > 0 {
 		if _, err := strconv.Atoi(value[i+1:]); err == nil {
 			return value[:i]
