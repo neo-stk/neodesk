@@ -690,7 +690,7 @@ example eight failures in ten minutes:
 ```xml
 <group name="local,">
   <rule id="117900" level="10" frequency="8" timeframe="600" overwrite="yes">
-    <if_sid>117071, 117072, 117075, 117227, 117228, 117229, 117439, 117440, 117664, 117666</if_sid>
+    <if_sid>117071, 117072, 117075, 117227, 117228, 117229, 117234, 117439, 117440, 117664, 117666</if_sid>
     <if_matched_group>authentication_failed</if_matched_group>
     <same_field>neodesk.actor.ip</same_field>
     <same_field>neodesk.server.instance</same_field>

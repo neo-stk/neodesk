@@ -249,6 +249,14 @@ func TestDeleteNamesCascadedDevices(t *testing.T) {
 	if got := admin.Do("DELETE", "/api/devices/A?cascade=true", ""); got.Status != http.StatusOK || got.Body != `{"success":true,"revoked":false,"hard":false,"cascaded":["X","Y"]}` {
 		t.Errorf("delete with cascade: %d %s", got.Status, got.Body)
 	}
+	// One the server could not delete is named as failed, here and in the audit log
+	api.On("DELETE /api/peers/A?cascade=true", 200, `{"status":"deleted","id":"A","revoked":false,"cascaded":["X"],"cascade_failed":["Y"]}`)
+	if got := admin.Do("DELETE", "/api/devices/A?cascade=true", ""); got.Status != http.StatusOK || got.Body != `{"success":true,"revoked":false,"hard":false,"cascaded":["X"],"cascade_failed":["Y"]}` {
+		t.Errorf("delete with cascade that failed for one: %d %s", got.Status, got.Body)
+	}
+	if rows := w.AuditRows(); len(rows) == 0 || !strings.HasPrefix(rows[len(rows)-1], "device_deleted|Device A deleted; linked devices that could not be deleted: Y|") {
+		t.Errorf("audit after a cascade that failed for one: %q", rows)
+	}
 	// The server leaves cascaded out when nothing was linked
 	api.On("DELETE /api/peers/A?cascade=true", 200, `{"status":"deleted","id":"A","revoked":false}`)
 	if got := admin.Do("DELETE", "/api/devices/A?cascade=true", ""); got.Status != http.StatusOK || got.Body != `{"success":true,"revoked":false,"hard":false,"cascaded":[]}` {
@@ -378,6 +386,54 @@ func TestBulkDeleteIsNoDeviceID(t *testing.T) {
 			t.Errorf("%s %s, a device outside the operator's scope: %d %s, want 403", c.method, c.path, got.Status, got.Body)
 		}
 	}
+}
+
+// A device stays in a tag group closed to the account: tags that take it out
+// are refused, and a rename or delete of the tag names the device as failed.
+func TestTagsKeepClosedTagGroups(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w, api := world(t, db, nil, nil)
+		const device = `{"id":"A","hostname":"a","tags":["Boss","x"]}`
+		api.On("GET /api/peers", http.StatusOK, `{"peers":[`+device+`]}`).On("GET /api/peers/A", http.StatusOK, device)
+		for _, q := range []string{
+			`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('g-boss', 'Boss', '', '', 'tag', 'boss')`,
+			`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT id, 6 FROM device_groups WHERE guid = 'g-boss'`,
+			`INSERT INTO user_peer_grants (user_id, peer_id) VALUES (5, 'A')`,
+		} {
+			if _, err := db.Exec(context.Background(), q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+		operator, admin := w.As("operator"), w.As("admin")
+		writes := func() int {
+			n := 0
+			for _, call := range api.Calls() {
+				if strings.HasPrefix(call, "PUT /api/peers/A/tags") {
+					n++
+				}
+			}
+			return n
+		}
+		for _, c := range []struct {
+			who                *routetest.Agent
+			method, path, body string
+			status, writes     int
+			want               string
+		}{
+			{operator, "PUT", "/api/devices/A/tags", `{"tags":["x"]}`, http.StatusForbidden, 0, ""},
+			{operator, "POST", "/api/tags/rename", `{"from":"boss","to":"y"}`, http.StatusOK, 0, `"failed_devices":["A"]`},
+			{operator, "POST", "/api/tags/delete", `{"tag":"boss"}`, http.StatusOK, 0, `"failed_devices":["A"]`},
+			{operator, "PUT", "/api/devices/A/tags", `{"tags":["BOSS","y"]}`, http.StatusOK, 1, ""},
+			{operator, "POST", "/api/tags/delete", `{"tag":"x"}`, http.StatusOK, 1, `"failed_devices":[]`},
+			{admin, "PUT", "/api/devices/A/tags", `{"tags":["x"]}`, http.StatusOK, 1, ""},
+		} {
+			writes()
+			got := c.who.Do(c.method, c.path, c.body)
+			if n := writes(); got.Status != c.status || n != c.writes || !strings.Contains(got.Body, c.want) {
+				t.Errorf("%s %s: %d %s with %d writes, want %d with %d and %s", c.path, c.body, got.Status, got.Body, n, c.status, c.writes, c.want)
+			}
+		}
+	})
 }
 
 // TestSetTagsKeepsWholeCharacters: a tag cut to 50 UTF-16 units stops

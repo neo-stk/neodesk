@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	serveraudit "github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/auditlog"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
@@ -20,8 +22,10 @@ import (
 // The server events feed is the audit feed's second half: the ID, relay
 // and API server log what they do and refuse to server_events, not to the
 // console's sealed audit log (package audit), and each of those rows goes
-// out as an audit.entry too. Such an entry has no place in the hash chain:
-// it carries neither seq nor hash, and "log" says server_events.
+// out as an audit.entry too, a failed sign-in at the API server as the
+// signin.* event of its reason (serverSignIn). Such an entry has no place
+// in the hash chain: it carries neither seq nor hash, and "log" says
+// server_events.
 //
 // A cursor of its own says how far the feed got, by the row's id: the
 // writers commit in the order of the ids (db.AddServerEvents). A feed on a
@@ -41,6 +45,35 @@ var CarriedServerEvents = map[string]Type{
 	"connection_denied":  SessionRefused,
 	"enrollment_pending": SecurityJoinRequestWaiting,
 	"fleet_task_started": FleetTaskStarted,
+}
+
+// serverEventTypes are the types ServerEventEntry gives.
+var serverEventTypes = []Type{AuditEntry, SignInFailed, SignInSecondFactorRequired, SignInSecondFactorFailed}
+
+// serverSignIn is the type of a server event and, for a failed sign-in at
+// the API server, how it happened. A failure the console has in its own
+// audit log stays an audit.entry: the audit feed sends its signin.failed.
+func serverSignIn(e ServerEvent) (Type, SignIn) {
+	if e.Action != "auth_login_failed" || e.Details["via"] == serveraudit.ViaConsole {
+		return AuditEntry, SignIn{}
+	}
+	in := SignIn{Method: "password", Channel: "client"}
+	switch e.Details["method"] {
+	case "ldap":
+		in.Method = "ldap"
+	case "oidc":
+		in.Method, in.Channel = "oidc", "console"
+	case "oidc_client":
+		in.Method = "oidc"
+	}
+	switch e.Details["reason"] {
+	case "2fa_required":
+		return SignInSecondFactorRequired, in
+	case "invalid_totp":
+		in.SecondFactor = "totp"
+		return SignInSecondFactorFailed, in
+	}
+	return SignInFailed, in
 }
 
 // ServerEvent is a row of server_events.
@@ -90,7 +123,7 @@ func (s *Service) ForwardServerEvents(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if !wanted[AuditEntry] {
+	if !slices.ContainsFunc(serverEventTypes, func(t Type) bool { return wanted[t] }) {
 		// as in ForwardAudit: only now and then, so the feed doesn't take
 		// SQLite's write lock after every event
 		if s.idleDue(&s.idleServerEvents) {
@@ -122,7 +155,8 @@ func (s *Service) ForwardServerEvents(ctx context.Context) (int, error) {
 	}
 	last := pos
 	for _, e := range list {
-		if _, carried := CarriedServerEvents[e.Action]; !carried {
+		ty, _ := serverSignIn(e)
+		if _, carried := CarriedServerEvents[e.Action]; !carried && wanted[ty] {
 			if _, err := s.emit(ctx, s.ServerEventEntry(ctx, e)); err != nil {
 				break
 			}
@@ -135,13 +169,14 @@ func (s *Service) ForwardServerEvents(ctx context.Context) (int, error) {
 	return len(list), move(last)
 }
 
-// ServerEventEntry is the audit.entry of a server event. The row names who
+// ServerEventEntry is the event of a server event. The row names who
 // acted and what it is about as plain texts; an account, a device and an
 // organization the database has are named as the audit feed names them.
 // The target is in the details too, so nothing is lost where it is none.
 func (s *Service) ServerEventEntry(ctx context.Context, e ServerEvent) Event {
 	at := e.At.UTC()
-	details := serverEventDetails(e)
+	ty, signInAs := serverSignIn(e)
+	details := serverEventDetails(e, ty)
 	data := AuditData{ID: e.ID, Log: ServerEventsLog, Action: e.Action, Details: &details, CreatedAt: at.Format("2006-01-02T15:04:05.000000Z")}
 	actor := strings.TrimSpace(e.Actor)
 	// a sign-in's row has the address as the actor and the account as the
@@ -172,8 +207,11 @@ func (s *Service) ServerEventEntry(ctx context.Context, e ServerEvent) Event {
 			data.OrgID = s.deviceOrg(ctx, data.DeviceID)
 		}
 	}
-	ev := Event{ID: "evt_" + serverEventID(at, e.ID), Type: AuditEntry, OccurredAt: httpx.TimeOf(at), Subject: e.Action, Link: ServerEventsLink(),
+	ev := Event{ID: "evt_" + serverEventID(at, e.ID), Type: ty, OccurredAt: httpx.TimeOf(at), Subject: auditSubject(ty, e.Action), Link: ServerEventsLink(),
 		Data: map[string]any{"audit": data}, Key: "server_event:" + strconv.FormatInt(e.ID, 10), OrganizationID: data.OrgID}
+	if ty != AuditEntry {
+		ev.Data["signin"] = signInAs
+	}
 	if data.DeviceID != "" {
 		ev.Device = &Device{ID: data.DeviceID}
 	}
@@ -224,8 +262,9 @@ func (s *Service) accountNamed(ctx context.Context, name string) (int64, bool) {
 
 // serverEventDetails is the row as the text of an entry's details: the
 // actor where it is no address, the target, then the details by name.
-// Values of secrets are masked, by their name and as in the audit log.
-func serverEventDetails(e ServerEvent) string {
+// Values of secrets are masked, by their name and as in the audit log, and
+// so is the name typed at a sign-in that goes out as a signin.* event.
+func serverEventDetails(e ServerEvent, ty Type) string {
 	var parts []string
 	add := func(k, v string) {
 		if v == "" {
@@ -239,7 +278,11 @@ func serverEventDetails(e ServerEvent) string {
 	if net.ParseIP(strings.TrimSpace(e.Actor)) == nil {
 		add("actor", e.Actor)
 	}
-	add("target", e.Target)
+	if ty == AuditEntry {
+		add("target", e.Target)
+	} else {
+		add("target", auditlog.RedactUsername(e.Target))
+	}
 	names := make([]string, 0, len(e.Details))
 	for k := range e.Details {
 		names = append(names, k)

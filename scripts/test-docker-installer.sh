@@ -96,7 +96,7 @@ docker() {
                 start) touch "$TEST_DIR/running" ;;
                 config) [ "${3:-}" = --hash ] && printf 'neodesk newhash\n' ;;
                 run)
-                    printf '%s\n' "${DATABASE_URL:-}" > "$TEST_DIR/run-env"
+                    printf '%s %s\n' "${DATABASE_URL:-}" "${PGPASSWORD:-}" > "$TEST_DIR/run-env"
                     if [ -f "$TEST_DIR/move-fails" ]; then printf 'ERROR: the move broke\n' >&2; return 1; fi
                     printf 'Migration complete: 12 rows in 30 tables moved to PostgreSQL\n' ;;
             esac
@@ -112,6 +112,7 @@ docker() {
                 *working_dir*) cat "$TEST_DIR/dir" 2>/dev/null || printf '%s\n' "$NEODESK_DIR" ;;
                 *config-hash*) printf 'oldhash\n' ;;
                 *Config.Image*) printf 'ghcr.io/neo-stk/neodesk:latest\n' ;;
+                *Config.Env*) cat "$TEST_DIR/container-env" 2>/dev/null || true ;;
                 *Image*) cat "$TEST_DIR/current-image" ;;
             esac
             return 0 ;;
@@ -797,8 +798,8 @@ test_help_lists_every_option() (
 
 # L43: the switch to PostgreSQL stops NeoDesk, backs the volumes up,
 # starts the postgres service, moves the data with the server's sqlite2pg
-# and starts NeoDesk on PostgreSQL. The database address reaches the
-# tool through the environment, never the command line.
+# and starts NeoDesk on PostgreSQL. The database's password reaches the
+# tool through the environment, never a command line.
 test_postgres_switch_moves_the_data() (
     load
     mgr 'COMMAND=install; do_install' > /dev/null 2>&1 || fail "the install failed"
@@ -816,9 +817,11 @@ test_postgres_switch_moves_the_data() (
         || fail "DATABASE_URL after the switch: $(env_get DATABASE_URL)"
     [ "$(env_get COMPOSE_PROFILES)" = guacd,postgres ] || fail "COMPOSE_PROFILES after the switch: $(env_get COMPOSE_PROFILES)"
     # L446: the SQLite file where the image keeps it (DB_PATH)
-    grep -qF 'compose run --rm --no-deps -T --user 10001:10001 --entrypoint sh neodesk -c exec /usr/local/bin/neodesk-server migrate -mode sqlite2pg -src "$DB_PATH"' "$CALLS" \
+    grep -qF 'compose run --rm --no-deps -T --user 10001:10001 -e PGPASSWORD --entrypoint sh neodesk -c exec /usr/local/bin/neodesk-server migrate -mode sqlite2pg -src "$DB_PATH"' "$CALLS" \
         || fail "the data was not moved with sqlite2pg: $(cat "$CALLS")"
-    [ "$(cat "$TEST_DIR/run-env")" = "$(env_get DATABASE_URL)" ] || fail "the tool did not get the address in its environment"
+    # The address is an argument of the tool; the password goes in beside it
+    [ "$(cat "$TEST_DIR/run-env")" = "postgres://neodesk@postgres:5432/neodesk?sslmode=disable $pass" ] \
+        || fail "the tool did not get the address and the password apart from each other in its environment"
     if grep -qF "$pass" "$CALLS"; then fail "the PostgreSQL password is on a command line"; fi
     if printf '%s' "$out" | grep -qF "$pass"; then fail "the PostgreSQL password was printed"; fi
     stop_line=$(grep -n 'compose stop -t 30 neodesk' "$CALLS" | head -n 1 | cut -d: -f1)
@@ -1676,6 +1679,28 @@ test_reset_password_two_factor() (
     rm -rf "$TEST_DIR"
 )
 
+# On PostgreSQL reset-password tells the server's command to go by
+# DATABASE_URL: older compose files name SQLite beside it, and the command
+# then made an admin in a file nobody uses. An install on SQLite is left as
+# it is, and the compose files name no type of their own any more.
+test_reset_password_finds_postgres() (
+    load
+    mgr 'COMMAND=install; do_install' > /dev/null 2>&1 || fail "the install failed"
+    printf 'DB_TYPE=sqlite\nDATABASE_URL=postgres://neodesk:x@postgres:5432/neodesk\n' > "$TEST_DIR/container-env"
+    : > "$CALLS"
+    mgr 'parse_args reset-password; do_reset_password' > /dev/null 2>&1 || fail "reset-password on PostgreSQL failed"
+    grep -qE '^exec .*-e DB_TYPE= .*reset-password admin$' "$CALLS" || fail "reset-password on PostgreSQL keeps DB_TYPE=sqlite: $(cat "$CALLS")"
+    printf 'DB_TYPE=sqlite\nDATABASE_URL=\n' > "$TEST_DIR/container-env"
+    : > "$CALLS"
+    mgr 'parse_args reset-password; do_reset_password' > /dev/null 2>&1 || fail "reset-password on SQLite failed"
+    if grep -q 'DB_TYPE' "$CALLS"; then fail "reset-password on SQLite changes the database type: $(cat "$CALLS")"; fi
+    local file
+    for file in docker-compose.quick.single.yml docker-compose.single.yml; do
+        grep -qxF '      - DB_TYPE=${DB_TYPE:-}' "$SCRIPT_ROOT/install/$file" || fail "$file names a database type beside DATABASE_URL"
+    done
+    rm -rf "$TEST_DIR"
+)
+
 # W113: --build brings the shared UI kit (web-ui/kit) to the commit the
 # checkout pins before docker build: in a clone without
 # --recurse-submodules, and after a git pull that moved the pin. A folder
@@ -1750,6 +1775,7 @@ test_firewall_with_traefik_and_old_rules
 test_firewall_left_alone
 test_import_keys
 test_reset_password_two_factor
+test_reset_password_finds_postgres
 test_traefik_with_letsencrypt
 test_traefik_errors_say_what_to_do
 test_install_sh_passes_the_domain

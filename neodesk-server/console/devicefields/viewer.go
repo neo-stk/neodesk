@@ -81,6 +81,11 @@ func Memberships(ctx context.Context, db *store.DB, userID int64, username strin
 	}
 	rows, err := db.Query(ctx, `SELECT org_id, role FROM org_users WHERE server_user_id = ? AND server_user_id > 0`, userID)
 	if err != nil {
+		// A name proves nothing while the accounts are linked: a read that
+		// failed for another reason than the missing column gives none
+		if linked, colErr := hasColumn(ctx, db, "org_users", "server_user_id"); colErr != nil || linked {
+			return orgs, managed
+		}
 		rows, err = db.Query(ctx, `SELECT org_id, role FROM org_users WHERE username = ?`, username)
 		if err != nil {
 			return orgs, managed
@@ -101,6 +106,14 @@ func Memberships(ctx context.Context, db *store.DB, userID int64, username strin
 		}
 	}
 	return orgs, managed
+}
+
+func hasColumn(ctx context.Context, db *store.DB, table, name string) (bool, error) {
+	var n int
+	err := db.QueryRow(ctx, db.Pick(
+		`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`,
+		`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?`), table, name).Scan(&n)
+	return n > 0, err
 }
 
 // DeviceOrgs reads the organizations of devices from org_devices: every

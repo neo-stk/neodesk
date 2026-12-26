@@ -12,6 +12,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import States from '#lib/ui/States.svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import { getShell, setShellUser, type ShellState } from '#lib/api/shell.ts';
 	import { formatList } from '#lib/i18n/format.ts';
@@ -24,15 +25,18 @@
 	let user = $state('');
 	let busy = $state(false);
 	let problem = $state('');
+	let unreadable = $state(false);
 
-	onMount(() => {
+	function load() {
+		unreadable = false;
 		getShell(device.id)
 			.then((st) => {
 				shell = st;
 				user = st.console_user;
 			})
-			.catch(() => (problem = tf('headless.shell_unreadable', 'Could not read the shell settings.')));
-	});
+			.catch(() => (unreadable = true));
+	}
+	onMount(load);
 
 	function refusal(err: unknown): string {
 		const code =
@@ -54,6 +58,8 @@
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
+		// An empty name removes the account: only what the stored one was changed to goes out
+		if (!shell) return;
 		busy = true;
 		problem = '';
 		try {
@@ -106,7 +112,14 @@
 				: tf('headless.shell_user_hint', 'Leave empty to use the account the computer was joined with.')}
 		>
 			{#snippet children(f)}
-				<Input {...f} bind:value={user} maxlength={64} autocomplete="off" spellcheck="false" />
+				<Input
+					{...f}
+					bind:value={user}
+					maxlength={64}
+					autocomplete="off"
+					spellcheck="false"
+					readonly={!shell}
+				/>
 			{/snippet}
 		</Field>
 		{#if shell?.signed_out && !shell.signed_out.allowed}
@@ -123,11 +136,20 @@
 						)}
 			</p>
 		{/if}
+		{#if unreadable}
+			<States
+				kind="error"
+				message={tf('headless.shell_unreadable', 'Could not read the shell settings.')}
+				onretry={load}
+			/>
+		{/if}
 		{#if problem}<Notice tone="danger">{problem}</Notice>{/if}
 	</form>
 	{#snippet footer()}
 		<Button onclick={() => settle(null)}>{tf('actions.cancel', 'Cancel')}</Button>
-		<Button variant="primary" type="submit" form={formId} {busy}>{tf('actions.save', 'Save')}</Button>
+		<Button variant="primary" type="submit" form={formId} {busy} disabled={!shell}
+			>{tf('actions.save', 'Save')}</Button
+		>
 	{/snippet}
 </Dialog>
 

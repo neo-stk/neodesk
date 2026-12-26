@@ -58,7 +58,7 @@ func (s *Service) ForwardFleetEvents(ctx context.Context) (int, error) {
 	for _, e := range due {
 		out, ok := s.translate(ctx, e.ev)
 		if ok {
-			out = s.prepare(ctx, out)
+			out = s.prepare(ctx, s.o.DB, out)
 		}
 		err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 			res, err := tx.Exec(ctx, `DELETE FROM fleet_run_events WHERE id = ?`, e.id)

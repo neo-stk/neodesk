@@ -936,6 +936,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		apiSrv.InitLDAP()
 		// OIDC/OAuth2 provider (loads config from DB, hot-reloadable via API)
 		apiSrv.InitOIDC()
+		apiSrv.LogSignOnWaiting()
 
 		// CDAP Gateway (optional — custom device automation protocol)
 		var cdapGw *cdap.Gateway
@@ -956,8 +957,11 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 		if cfg.MeshCentralEnabled {
 			meshGw, err = meshcentral.NewGateway(cfg, database, sig.PeerMap(), sig.EventBus(), jwtSecret)
 			if err != nil {
-				logging.Fatalf("Failed to init MeshCentral gateway: %v", err)
+				// The rest of the server does not need it
+				log.Printf("[mesh] ERROR: MeshCentral support is off, no MeshAgent can connect: %v", err)
 			}
+		}
+		if meshGw != nil {
 			meshGw.SetBlocklist(blocklist)
 			meshGw.SetAuditLogger(auditLogger)
 			meshGw.SetJWTManager(jwtManager)

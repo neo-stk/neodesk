@@ -755,6 +755,8 @@ type Database interface {
 	ListConfigByPrefix(prefix string) ([]ServerConfig, error)
 	// SetConfigContext is SetConfig that stops waiting when ctx ends.
 	SetConfigContext(ctx context.Context, key, value string) error
+	// SetConfigValues stores all of values, or none of them.
+	SetConfigValues(values map[string]string) error
 	// DeleteConfigKeys deletes the entries of keys in one statement and
 	// stops waiting when ctx ends.
 	DeleteConfigKeys(ctx context.Context, keys []string) error
@@ -791,6 +793,20 @@ type Database interface {
 	// directory or single sign-on gave at sign-in in the web console's
 	// profile columns; an empty value leaves its column as it is.
 	UpdateUserFromProvider(id int64, email, displayName string) error
+	// SignOnAddress is the email address a single sign-on account belongs
+	// to: one the provider vouched for, or one SCIM or an administrator
+	// gave. "" when none is known.
+	SignOnAddress(id int64) (string, error)
+	// SignOnAddresses is SignOnAddress of every account OpenID Connect
+	// signs in, by the account's name.
+	SignOnAddresses() (map[string]string, error)
+	// StoreSignOn is UpdateUserFromProvider for a single sign-on: verified
+	// says whether the provider vouched for the address, which only then
+	// becomes the one the account belongs to.
+	StoreSignOn(id int64, address string, verified bool, displayName string) error
+	// UsersNamed returns the accounts whose name is username in any letter
+	// case, the one with exactly that name first.
+	UsersNamed(username string) ([]*User, error)
 	UpdateUserLogin(id int64) error
 	UserCount() (int, error)
 

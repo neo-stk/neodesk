@@ -407,7 +407,7 @@ func (s *Service) syncVulnerabilityState(ctx context.Context, c *Connection, lim
 }
 
 func (s *Service) runDeviceState(ctx context.Context, c *Connection, kind string, read func(context.Context, Client, *syncRun, time.Time, *SyncResult) error) (*SyncResult, error) {
-	if !stateEnabled(c, kind) || s.orgMissing(ctx, c) {
+	if !stateEnabled(c, kind) || s.showsNothing(ctx, c) {
 		return nil, ErrSyncOff
 	}
 	cl, err := s.clientFor(c)

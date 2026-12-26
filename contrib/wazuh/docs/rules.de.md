@@ -108,7 +108,7 @@
 | 117231 | 8 | `signin.succeeded` | `api_login_success_totp_bypassed` | `neodesk`, `neodesk_signin`, `authentication_success`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `gdpr_IV_32.2`, `hipaa_164.312.b`, `hipaa_164.312.d`, `nist_800_53_AU.2`, `tsc_CC6.1` | – |
 | 117232 | 3 | `signin.second_factor_required` | `api_login_tfa_required` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_AU.2`, `tsc_CC6.1` | – |
 | 117233 | 3 | `audit.entry` | `api_logout` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `hipaa_164.312.b`, `nist_800_53_AC.12`, `tsc_CC6.1` | – |
-| 117234 | 5 | `audit.entry` | `api_tfa_failed` | `neodesk`, `neodesk_signin`, `neodesk_audit_chain` | `pci_dss_10.2.4`, `hipaa_164.308.a.5.ii.C`, `hipaa_164.312.b`, `nist_800_53_AC.7`, `tsc_CC6.1`, `tsc_CC7.2` | – |
+| 117234 | 5 | `signin.second_factor_failed` | `api_tfa_failed` | `neodesk`, `neodesk_signin`, `authentication_failed`, `neodesk_audit_chain` | `pci_dss_10.2.4`, `hipaa_164.308.a.5.ii.C`, `hipaa_164.312.b`, `nist_800_53_AC.7`, `tsc_CC6.1`, `tsc_CC7.2` | – |
 | 117235 | 7 | `audit.entry` | `api_token_created` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_IA.5`, `tsc_CC6.1` | – |
 | 117236 | 5 | `audit.entry` | `api_token_deleted` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_IA.5`, `tsc_CC6.1` | – |
 | 117237 | 3 | `audit.entry` | `api_token_expired` | `neodesk`, `neodesk_admin`, `neodesk_audit_chain` | `pci_dss_10.2.5`, `hipaa_164.312.d`, `nist_800_53_IA.5`, `tsc_CC6.1` | – |

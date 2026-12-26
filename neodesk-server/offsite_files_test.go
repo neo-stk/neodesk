@@ -62,3 +62,18 @@ func TestOffsiteStagesIntegrationsKey(t *testing.T) {
 		})
 	}
 }
+
+// PostgreSQL and its tools refuse the settings of the server's pool that a
+// database address may carry: the off-site backup leaves them out and
+// keeps the rest.
+func TestOffsiteAddressWithoutPoolSettings(t *testing.T) {
+	for dsn, want := range map[string]string{
+		"postgres://neodesk:p%40ss@db:5432/neodesk?pool_max_conns=20&sslmode=require": "postgres://neodesk:p%40ss@db:5432/neodesk?sslmode=require",
+		"postgres://neodesk@db/neodesk?pool_max_conns=20&pool_min_conns=2":            "postgres://neodesk@db/neodesk",
+		"postgres://neodesk@db/neodesk?sslmode=disable":                               "postgres://neodesk@db/neodesk?sslmode=disable",
+	} {
+		if got := withoutPoolSettings(dsn); got != want {
+			t.Errorf("%s: %s, want %s", dsn, got, want)
+		}
+	}
+}

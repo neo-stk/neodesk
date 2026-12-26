@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -338,6 +339,72 @@ func TestCancelWithdrawsAnOpenAction(t *testing.T) {
 	}
 	if code, out := callCancel(t, d.srv, d.id, b.ActionID, auth.RoleSuperAdmin); code != http.StatusConflict || out["error"] != "not_cancellable" {
 		t.Fatalf("cancel of a block: %d %v", code, out)
+	}
+}
+
+// lateCancel is a database whose response store does something else just
+// before an action is withdrawn.
+type lateCancel struct {
+	db.Database
+	before func(store db.ResponseStore, id string) error
+}
+
+type lateCancelStore struct {
+	db.ResponseStore
+	before func(store db.ResponseStore, id string) error
+}
+
+func (l lateCancel) Response() db.ResponseStore {
+	return lateCancelStore{l.Database.Response(), l.before}
+}
+
+func (l lateCancelStore) FinishResponseAction(id, status, code, message, result, at string) (bool, error) {
+	if err := l.before(l.ResponseStore, id); err != nil {
+		return false, err
+	}
+	return l.ResponseStore.FinishResponseAction(id, status, code, message, result, at)
+}
+
+// A cancel that comes too late, or that the database refuses, says so and
+// leaves no entry of a cancelled action.
+func TestCancelThatWithdrewNothingSaysSo(t *testing.T) {
+	for name, c := range map[string]struct {
+		before func(store db.ResponseStore, id string) error
+		status int
+		action string
+	}{
+		"ended meanwhile": {func(store db.ResponseStore, id string) error {
+			_, err := store.FinishResponseAction(id, db.ResponseDone, "", "", "", responseTime(time.Now()))
+			return err
+		}, http.StatusConflict, db.ResponseDone},
+		"database refuses": {func(db.ResponseStore, string) error { return errors.New("database is locked") }, http.StatusInternalServerError, db.ResponsePending},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newResponseDevice(t, CapResponseLockScreen)
+			a, err := d.srv.IssueResponse(ResponseRequest{DeviceID: d.id, Kind: db.ResponseLockScreen})
+			if err != nil {
+				t.Fatal(err)
+			}
+			audit := recordAudit(d.srv)
+			real := d.srv.db
+			d.srv.db = lateCancel{Database: real, before: c.before}
+			code, out := callCancel(t, d.srv, d.id, a.ActionID, auth.RoleSuperAdmin)
+			d.srv.db = real
+			if code != c.status || c.status == http.StatusConflict && out["error"] != "not_open" {
+				t.Errorf("cancel: %d %v, want %d", code, out, c.status)
+			}
+			if entries := audit.of("device_response_requested"); len(entries) != 0 {
+				t.Errorf("audit entries of the cancel: %+v", entries)
+			}
+			if got := action(t, d.srv, a.ActionID); got.Status != c.action {
+				t.Errorf("the action is %s, want %s", got.Status, c.action)
+			}
+			if c.action == db.ResponsePending {
+				if sealed := d.beat(t, nil); len(commandsOf(sealed, "response.lock_screen")) != 1 {
+					t.Error("the action is still open, but its command is gone")
+				}
+			}
+		})
 	}
 }
 

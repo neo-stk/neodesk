@@ -1,8 +1,10 @@
 package ndapi
 
 import (
+	"context"
 	"net/http"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
@@ -19,15 +21,17 @@ import (
 //     carried a key, the registration brings the same key;
 //  2. an enrollment token of an agent template (POST /api/nd/enroll), which
 //     admits one device: the first one that redeems it;
-//  3. an Ed25519 proof of possession of the key it registers (proof.go).
+//  3. in open enrollment mode, an Ed25519 proof of possession of the key it
+//     registers (proof.go), unless the id waits for approval or was
+//     rejected. The answer is 503 while the mode can't be read.
 //
 // Without one the registration is refused, unless ND_REGISTER_ALLOW_OPEN
 // is true, 1 or yes. A banned or removed device is always refused. A known
 // device registers again freely while its key and uuid stay; changing
 // either needs a proof made with the key it has. The first key of a device
 // the server knows without one (firstKey) needs the device's token, an
-// approval of that key or that the signal server has it, and so does an
-// enrollment token for a device the server knows. The first uuid of a
+// approval of that key or that the device was enrolled with it, and so does
+// an enrollment token for a device the server knows. The first uuid of a
 // known device is stored only when the request carries the device's token
 // or a proof made with its key, and is left out otherwise. While the
 // device has no key, its token also changes the uuid.
@@ -35,7 +39,9 @@ import (
 // A device admitted by a template or by the proof of its key gets its
 // device token in the answer (authn.IssueDeviceToken), and so does a
 // known device that proves its key and brings no device token of its own,
-// for example after "Issue a new token" ended its token. A device admitted
+// for example after "Issue a new token" ended its token. That holds for a
+// device somebody admitted (letIn), and for every one in open mode. Any other
+// is answered like a new one. A device admitted
 // by an approval gets its token from the registration's status
 // (register-status); an open registration gives none.
 
@@ -141,7 +147,7 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 	_ = updateOnlineStatus(ctx, h.d.Store, jsbind.String(effective))
 	answer := registered{Success: true, DeviceID: effective, ServerTime: httpx.TimeOf(h.now()), HeartbeatInterval: 15}
 	if policy.issue && !callerOf(r).byDeviceToken {
-		token, err := h.d.Authn.IssueDeviceToken(ctx, effective, "Issued at the device registration")
+		token, err := h.d.Authn.IssueDeviceToken(ctx, effective, authn.NoteRegistrationToken)
 		if err != nil {
 			h.serverError(w, r, "Register error:", err, "Registration failed")
 			return
@@ -210,7 +216,7 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 				}
 				if !first.proven {
 					return refuse(http.StatusForbidden, "identity_proof_required",
-						"The first key of a known device requires its device token, an approval of this key, or the key the ID server has"), nil
+						"The first key of a known device requires its device token, an approval of this key, or the key it was enrolled with"), nil
 				}
 			}
 			return policy{leaveUUID: storedUUID == "" && !byToken}, nil
@@ -220,16 +226,17 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 				return refuse(http.StatusForbidden, "identity_proof_required",
 					"Changing device identity requires proof of possession ("+reason+")"), nil
 			}
-			return policy{issue: true}, nil
+			return h.provenPolicy(r, id, storedKey, byToken)
 		}
 		// A known device that signs the request with its key proves it is
 		// that device.
-		signed := hasProofHeaders(r) && h.verifyProof(r, id, storedKey) == ""
-		return policy{issue: signed, leaveUUID: storedUUID == "" && !byToken && !signed}, nil
+		if hasProofHeaders(r) && h.verifyProof(r, id, storedKey) == "" {
+			return h.provenPolicy(r, id, storedKey, byToken)
+		}
+		return policy{leaveUUID: storedUUID == "" && !byToken}, nil
 	}
 
-	notAdmitted := refuse(http.StatusForbidden, "enrollment_proof_required",
-		"Registration requires operator approval, an enrollment token, or an Ed25519 proof of possession")
+	notAdmitted := notAdmittedPolicy()
 	first, err := h.firstKey(r, id, incomingKey)
 	if err != nil {
 		return policy{}, err
@@ -252,10 +259,63 @@ func (h *handlers) registerPolicy(r *http.Request, id string, uuid, publicKey an
 	if err != nil {
 		return policy{}, err
 	}
-	if admission == admittedNot && !signed && !h.allowOpenRegister() {
+	byProof := admission == admittedNot && signed
+	if byProof && !first.known {
+		if byProof, err = h.proofAdmits(ctx, id); err != nil && !h.allowOpenRegister() {
+			return h.uncheckedPolicy(id, err), nil
+		}
+	}
+	if admission == admittedNot && !byProof && !h.allowOpenRegister() {
 		return notAdmitted, nil
 	}
-	return policy{issue: admission == admittedByTemplate || admission == admittedNot && signed, leaveUUID: !fromDevice}, nil
+	return policy{issue: admission == admittedByTemplate || byProof, leaveUUID: !fromDevice}, nil
+}
+
+func notAdmittedPolicy() policy {
+	return refuse(http.StatusForbidden, "enrollment_proof_required",
+		"Registration requires operator approval, an enrollment token, or an Ed25519 proof of possession")
+}
+
+func (h *handlers) uncheckedPolicy(id string, err error) policy {
+	h.log.Error("Registration of "+id+" not checked:", err)
+	return refuse(http.StatusServiceUnavailable, "enrollment_unchecked", "The server could not check this device right now")
+}
+
+// provenPolicy decides about a known device that proved the key the console
+// has of it: it goes on, with a device token, when it brings its token, was
+// let in, brings an enrollment token or the mode is open.
+func (h *handlers) provenPolicy(r *http.Request, id, key string, byToken bool) (policy, error) {
+	ctx := r.Context()
+	if byToken {
+		return policy{issue: true}, nil
+	}
+	if in, err := letIn(ctx, h.d.Store, id, key); err != nil || in {
+		return policy{issue: in}, err
+	}
+	if admission, err := h.admitted(r, id, key, true); err != nil || admission == admittedByTemplate {
+		return policy{issue: true}, err
+	}
+	mode, err := h.d.GoAPI.EnrollmentMode(ctx)
+	switch {
+	case mode == "open":
+		return policy{issue: true}, nil
+	case h.allowOpenRegister():
+		return policy{}, nil
+	case err != nil:
+		return h.uncheckedPolicy(id, err), nil
+	}
+	return notAdmittedPolicy(), nil
+}
+
+// proofAdmits reports whether the proof of its key admits a new device: in
+// open mode, unless the id waits for approval or was rejected. An error says
+// that the server could not tell.
+func (h *handlers) proofAdmits(ctx context.Context, id string) (bool, error) {
+	if mode, err := h.d.GoAPI.EnrollmentMode(ctx); err != nil || mode != "open" {
+		return false, err
+	}
+	held, err := waitsOrRejected(ctx, h.d.Store, id)
+	return err == nil && !held, err
 }
 
 // carriesTokenOf reports whether the request carries a device token of the
@@ -273,7 +333,7 @@ type knownDevice struct {
 	// token
 	known bool
 	// proven: the request carries the device's token, or its key is the one
-	// the operator approved or the signal server has
+	// the operator approved or the device was enrolled with
 	proven bool
 	// approvedWithoutKey: the approved registration carried no key
 	approvedWithoutKey bool
@@ -294,12 +354,12 @@ func (h *handlers) firstKey(r *http.Request, id, key string) (knownDevice, error
 		d.known, d.approvedWithoutKey = true, !ok
 		d.proven = d.proven || ok && reviewed == key
 	}
-	onServer, serverKey, err := signalServerKey(ctx, h.d.Store, id)
+	onServer, enrolled, err := enrolledKey(ctx, h.d.Store, id)
 	if err != nil {
 		return d, err
 	}
 	if onServer {
-		has, ok := canonicalKey(serverKey)
+		has, ok := canonicalKey(enrolled)
 		d.known = true
 		d.proven = d.proven || ok && has == key
 	}

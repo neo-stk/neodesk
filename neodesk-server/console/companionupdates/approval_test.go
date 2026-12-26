@@ -23,6 +23,7 @@ import (
 // offered it. Turning approval off restores automatic updating.
 func TestApprovalGatesUngroupedDevices(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		storetest.OneConnection(t, db)
 		ctx := context.Background()
 		_, key, err := ed25519.GenerateKey(nil)
 		if err != nil {

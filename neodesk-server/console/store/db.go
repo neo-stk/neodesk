@@ -43,6 +43,8 @@ type DB struct {
 	write   *sql.DB
 	read    *sql.DB
 	dialect Dialect
+	// pool is what write and read run on, on PostgreSQL
+	pool *pgxpool.Pool
 	// sqliteDSN opens another connection on the SQLite file (CopySQLiteTo)
 	sqliteDSN string
 	// shape is what the tables looked like at the last Migrate or Inspect
@@ -80,7 +82,7 @@ func OpenSQLite(path string) (*DB, error) {
 // behind a handle a test already has; nothing may use d meanwhile.
 func (d *DB) TakeOver(from *DB) error {
 	err := d.Close()
-	d.write, d.read, d.dialect, d.sqliteDSN = from.write, from.read, from.dialect, from.sqliteDSN
+	d.write, d.read, d.dialect, d.pool, d.sqliteDSN = from.write, from.read, from.dialect, from.pool, from.sqliteDSN
 	d.CopyMigrated(from)
 	return err
 }
@@ -110,7 +112,7 @@ func openSQLiteHandle(dsn string, conns int) (*sql.DB, error) {
 // close the pool.
 func OpenPostgres(pool *pgxpool.Pool) *DB {
 	handle := stdlib.OpenDBFromPool(pool)
-	return &DB{write: handle, read: handle, dialect: Postgres}
+	return &DB{write: handle, read: handle, dialect: Postgres, pool: pool}
 }
 
 // Close releases the connections this DB opened.

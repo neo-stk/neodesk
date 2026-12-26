@@ -186,7 +186,8 @@ func hasConnectionModeCapability(capabilities []string) bool {
 	return false
 }
 
-func (s *Server) rememberVerifiedIdentity(deviceID string, body clientHeartbeatRequest) {
+func (s *Server) rememberVerifiedIdentity(device *db.Peer, body clientHeartbeatRequest) {
+	deviceID := device.ID
 	if body.ProductSKU == "" && body.ConnMode == "" && len(body.Capabilities) == 0 {
 		return
 	}
@@ -207,10 +208,11 @@ func (s *Server) rememberVerifiedIdentity(deviceID string, body clientHeartbeatR
 	}
 	s.saveTelemetrySnapshot(deviceID, "identity", "", "ok", "", payload)
 	s.saveTelemetrySnapshot(deviceID, db.VerifiedIdentityKind, "", "ok", "", payload)
-	s.classifyPeerFromClient(deviceID, body.ProductSKU, body.ConnMode, true)
+	s.classifyPeerFromClient(device, body.ProductSKU, body.ConnMode, true)
 }
 
-func (s *Server) rememberUnverifiedIdentity(deviceID string, body clientHeartbeatRequest) {
+func (s *Server) rememberUnverifiedIdentity(device *db.Peer, body clientHeartbeatRequest) {
+	deviceID := device.ID
 	if snap, err := s.db.GetTelemetrySnapshot(deviceID, db.VerifiedIdentityKind); err == nil && snap != nil {
 		return
 	}
@@ -227,12 +229,16 @@ func (s *Server) rememberUnverifiedIdentity(deviceID string, body clientHeartbea
 		return
 	}
 	s.saveTelemetrySnapshot(deviceID, "identity", "", "ok", "", payload)
-	s.classifyPeerFromClient(deviceID, body.ProductSKU, body.ConnMode, false)
+	s.classifyPeerFromClient(device, body.ProductSKU, body.ConnMode, false)
 }
 
-func (s *Server) classifyPeerFromClient(deviceID, productSKU, connMode string, trusted bool) {
+// classifyPeerFromClient types a device by what its app says it is. A quick
+// support session's temporary device keeps its type: the ID server and the end
+// of the session go by it.
+func (s *Server) classifyPeerFromClient(device *db.Peer, productSKU, connMode string, trusted bool) {
+	deviceID := device.ID
 	deviceType := classifyNeoDeskDevice(productSKU, connMode)
-	if deviceType == "" {
+	if deviceType == "" || device.DeviceType == onboardDeviceType {
 		return
 	}
 	if !trusted && deviceType == "neodesk-support" && s.verifiedIdentity(deviceID).ProductSKU == "neodesk-desktop" {

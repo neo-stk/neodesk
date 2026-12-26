@@ -9,6 +9,7 @@ import (
 	"regexp"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/lifecycle"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/passkeys"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -181,11 +182,21 @@ func deleteAccount(ctx context.Context, db *store.DB, id int64) error {
 		`DELETE FROM user_group_members WHERE user_id = ?`,
 		`DELETE FROM device_group_user_access WHERE user_id = ?`,
 		`DELETE FROM user_avatars WHERE user_id = ?`,
-		`DELETE FROM users WHERE id = ?`,
 	} {
 		if _, err := db.Exec(ctx, query, id); err != nil {
 			return fmt.Errorf("delete user %d: %w", id, err)
 		}
+	}
+	// The note on its address goes in the same step: SQLite may give the id
+	// to another account
+	if err := db.InTx(ctx, func(tx *store.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id = ?`, id); err != nil {
+			return err
+		}
+		_, err := lifecycle.ForgetSignOnAddress(ctx, tx, id)
+		return err
+	}); err != nil {
+		return fmt.Errorf("delete user %d: %w", id, err)
 	}
 	return passkeys.ForgetAccount(ctx, db, id)
 }

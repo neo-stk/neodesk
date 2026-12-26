@@ -110,6 +110,26 @@ func TestPartialDirectorySaveCheckedWithStoredSettings(t *testing.T) {
 			t.Errorf("PUT %s %s reached the server as %v", c.path, c.body, calls)
 		}
 	}
+	// The stored secrets stay with their server
+	s.API.On("GET /api/auth/ldap/config", http.StatusOK,
+		`{"enabled":false,"host":"ldap.example.org","port":389,"bind_dn":"cn=x","bind_password":"••••••••"}`)
+	s.API.Calls()
+	for _, c := range []struct {
+		method, path, body, field string
+		status                    int
+	}{
+		{"PUT", "/api/settings/ldap", `{"host":"other.example.org"}`, "bind_password", 400},
+		{"POST", "/api/settings/ldap/test", `{"host":"other.example.org","port":389,"bind_dn":"cn=x","bind_password":"••••••••"}`, "bind_password", 200},
+		{"PUT", "/api/settings/oidc", `{"issuer_url":"https://10.1.2.4"}`, "client_secret", 400},
+	} {
+		want := `{"success":false,"error":"settings.signin.check_` + c.field + `_again","field":"` + c.field + `"}`
+		if res := admin.Do(c.method, c.path, c.body); res.Status != c.status || res.Body != want {
+			t.Errorf("%s %s %s:\n got %d %s\nwant %d %s", c.method, c.path, c.body, res.Status, res.Body, c.status, want)
+		}
+	}
+	if calls := saves(s.API.Calls()); len(calls) != 0 {
+		t.Errorf("refused settings reached the server: %v", calls)
+	}
 	// A field the body changes is still checked
 	if res := admin.Do("PUT", "/api/settings/oidc", `{"redirect_url":"https://console.example.org/login"}`); res.Status != http.StatusBadRequest {
 		t.Errorf("wrong redirect with the stored switch on: %d %s", res.Status, res.Body)

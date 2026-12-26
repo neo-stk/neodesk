@@ -13,7 +13,7 @@ import (
 // it off; the settings show it (L114).
 func TestLDAPAutoCreateSwitch(t *testing.T) {
 	srv, _ := newInternalServer(t, nil)
-	if !srv.loadLDAPConfigFromDB().AllowSignup {
+	if !storedLDAP(t, srv).AllowSignup {
 		t.Fatal("a directory that was never saved does not create accounts")
 	}
 	for _, c := range []struct {
@@ -28,7 +28,7 @@ func TestLDAPAutoCreateSwitch(t *testing.T) {
 		if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/ldap/config", c.body); status != http.StatusOK {
 			t.Fatalf("save %s: %d %s", c.body, status, body)
 		}
-		if got := srv.loadLDAPConfigFromDB().AllowSignup; got != c.want {
+		if got := storedLDAP(t, srv).AllowSignup; got != c.want {
 			t.Errorf("auto-create after saving %s: %v, want %v", c.body, got, c.want)
 		}
 	}

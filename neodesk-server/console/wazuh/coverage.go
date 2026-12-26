@@ -72,11 +72,11 @@ func (s *Service) managerVersion(ctx context.Context, c *Connection) int64 {
 	return n
 }
 
+// managerAgentOf is the ID of the manager's own agent, which depends only
+// on the version the last test found. It reads nothing from the database:
+// links are written in transactions that ask for it.
 func (s *Service) managerAgentOf(c *Connection) string {
-	if cl, err := s.clientFor(c); err == nil {
-		return cl.ManagerAgent()
-	}
-	return newestClient().ManagerAgent()
+	return clientForVersion(storedVersion(c)).ManagerAgent()
 }
 
 func (s *Service) viewOf(a *AgentRow, managerNum int64, managerID, deviceName string) AgentView {
@@ -208,6 +208,9 @@ func (s *Service) Agents(ctx context.Context, connID string, f AgentFilter) (*Ag
 		out.Limit = 50
 	}
 	out.Limit = min(out.Limit, MaxAgentList)
+	if groupMissing(c) {
+		return out, nil
+	}
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM wazuh_agents WHERE `+cond, args...).Scan(&out.Total); err != nil {
 		return nil, err
 	}
@@ -234,6 +237,9 @@ func (s *Service) Agent(ctx context.Context, connID, agentID string) (*AgentView
 	c, err := loadConnection(ctx, s.o.DB, connID)
 	if err != nil {
 		return nil, err
+	}
+	if groupMissing(c) {
+		return nil, ErrAgentNotFound
 	}
 	a, err := loadAgent(ctx, s.o.DB, connID, agentID)
 	if err != nil {
@@ -272,8 +278,12 @@ type SuggestionList struct {
 	Limit       int              `json:"limit"`
 }
 
-// scopeSuggestions limits candidates to live devices in their current scope.
+// scopeSuggestions limits candidates to live devices in their current scope;
+// a connection without its group has none.
 func scopeSuggestions(db *store.DB, c *Connection, alias string) (string, []any) {
+	if groupMissing(c) {
+		return " AND 1 = 0 ", nil
+	}
 	cond, args := scopeCondition(c)
 	// a server connection's suggestion holds while its organization is
 	// none or still one of the device's (W98), like its links
@@ -455,6 +465,10 @@ func (s *Service) Coverage(ctx context.Context, connID string) (*Coverage, error
 		}
 		rows.Close()
 	}
+	shown := ""
+	if groupMissing(c) {
+		shown = " AND 1 = 0"
+	}
 	var arows *sql.Rows
 	arows, err = s.o.DB.Query(ctx, `SELECT COALESCE(org_id, ''), COUNT(*),
 			SUM(CASE WHEN device_id = '' AND agent_id <> ? THEN 1 ELSE 0 END),
@@ -464,7 +478,7 @@ func (s *Service) Coverage(ctx context.Context, connID string) (*Coverage, error
 			SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END),
 			SUM(CASE WHEN status = 'never_connected' THEN 1 ELSE 0 END),
 			SUM(CASE WHEN version_num > 0 AND version_num < ? THEN 1 ELSE 0 END)
-		FROM wazuh_agents WHERE connection_id = ? AND gone_ms = 0 GROUP BY COALESCE(org_id, '')`, out.ManagerAgentID, managerNum, c.ID)
+		FROM wazuh_agents WHERE connection_id = ? AND gone_ms = 0`+shown+` GROUP BY COALESCE(org_id, '')`, out.ManagerAgentID, managerNum, c.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -583,7 +597,7 @@ func (s *Service) DeviceAgents(ctx context.Context, deviceID string) ([]DeviceAg
 			conns[a.ConnectionID] = c
 		}
 		// An agent that left the connection's group is not shown (W94)
-		if s.orgMissing(ctx, c) || (c.AgentGroup != "" && a.Missed > 0) {
+		if s.showsNothing(ctx, c) || (c.AgentGroup != "" && a.Missed > 0) {
 			continue
 		}
 		// The link holds only while the device is one the connection sees

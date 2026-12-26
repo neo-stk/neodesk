@@ -17,6 +17,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool/pgpooltest"
 )
 
 // emptyLike returns a new empty database of the same kind as like.
@@ -624,6 +625,7 @@ func TestMigrateConcurrently(t *testing.T) {
 // On PostgreSQL Migrate waits for the advisory lock of its schema, so a
 // second process does nothing until the first is done.
 func TestMigrateWaitsForTheSchemaLock(t *testing.T) {
+	pgpooltest.NeedsTwo(t, "one session holds the schema lock, another waits for it")
 	db := storetest.Postgres(t)
 	ctx := testContext(t)
 	release := make(chan struct{})

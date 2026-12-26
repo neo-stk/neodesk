@@ -345,7 +345,7 @@ func (h *handlers) activate(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	if !waiting && !h.mayRename(w, r, deviceID) || folderID > 0 && !h.mayFill(w, r, folderID) {
+	if !waiting && !h.mayRename(w, r, deviceID) || folderID > 0 && !h.mayMove(w, r, deviceID, folderID) {
 		return
 	}
 	var result *goapi.Object
@@ -387,25 +387,29 @@ func (h *handlers) mayRename(w http.ResponseWriter, r *http.Request, deviceID st
 	return allowed
 }
 
-// mayFill reports whether the account may put a device into the folder:
-// one that is open to it (access.GroupRightsForUser). A refusal is
-// answered here.
-func (h *handlers) mayFill(w http.ResponseWriter, r *http.Request, folderID float64) bool {
+// mayMove reports whether the account may put the device into the folder:
+// one that is open to it (access.GroupRightsForUser), as the one the device
+// is in now. A refusal is answered here.
+func (h *handlers) mayMove(w http.ResponseWriter, r *http.Request, deviceID string, folderID float64) bool {
 	ctx := r.Context()
 	group, err := h.d.Access.DeviceGroupByGUID(ctx, access.FolderGroupGUID(int64(folderID)))
 	var rights access.GroupRights
 	if err == nil {
 		rights, err = h.d.Access.GroupRightsForUser(ctx, devicegroups.ScopeUser(kit.User(r)), group)
 	}
+	may := rights.Change
+	if err == nil && may {
+		may, err = h.d.DeviceGroups.MayTakeFromFolder(ctx, kit.User(r), deviceID)
+	}
 	if err != nil {
 		h.d.Log.Error("Agent activation scope error:", err.Error())
 		kit.Fail(w, r, http.StatusInternalServerError, kit.T(r, "errors.server_error", nil))
 		return false
 	}
-	if !rights.Change {
+	if !may {
 		kit.Fail(w, r, http.StatusForbidden, kit.T(r, "errors.no_permission", nil))
 	}
-	return rights.Change
+	return may
 }
 
 // download answers GET /downloads/companion/{tag}/{name}, and the same

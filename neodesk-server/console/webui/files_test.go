@@ -168,6 +168,23 @@ func TestFailedPreconditionAndRange(t *testing.T) {
 	}
 }
 
+// The error for a file is a plain text of its own: it carries neither the
+// encoding of the file's compressed copy nor the file's caching.
+func TestAnErrorForAFileIsNotEncodedOrCached(t *testing.T) {
+	bases(t, func(t *testing.T, h *Host, base, _ string) {
+		for _, target := range []string{base + startJS, base + "/licenses.txt"} {
+			for _, accept := range []string{"application/json", browser} {
+				for name, value := range map[string]string{"Range": "bytes=999999-", "If-Match": `"nope"`} {
+					a := serve(h, "GET", target, map[string]string{name: value, "Accept": accept, "Accept-Encoding": "br, gzip"})
+					if a.status < 400 || a.get("Content-Encoding") != "" || a.get("Cache-Control") != "no-store" {
+						t.Errorf("%s with %s, %s: %d, headers %v", target, name, accept, a.status, a.header)
+					}
+				}
+			}
+		}
+	})
+}
+
 func TestByteRanges(t *testing.T) {
 	bases(t, func(t *testing.T, h *Host, base, dir string) {
 		file := readSite(t, dir, "licenses.txt")

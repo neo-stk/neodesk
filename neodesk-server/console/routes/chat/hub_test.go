@@ -19,13 +19,8 @@ import (
 // admin every device.
 func hubRelay(t *testing.T, db *store.DB) (*testRelay, *chatstore.Store) {
 	t.Helper()
-	if err := chatstore.Ensure(context.Background(), db); err != nil {
-		t.Fatal(err)
-	}
-	st := chatstore.New(db, nil)
-	scope := realScope(t, db)
-	hub := NewHub(HubOptions{Store: st, Scope: scope, IsAdmin: func(role string) bool { return role == "admin" }})
-	return startRelay(t, RelayOptions{Scope: scope, Hub: hub}), st
+	hub, st := scopedHub(t, db, nil)
+	return startRelay(t, RelayOptions{Scope: hub.opts.Scope, Hub: hub}), st
 }
 
 // v3 opens a socket of version 3 and takes its welcome.

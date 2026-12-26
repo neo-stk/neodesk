@@ -2,6 +2,7 @@ package goapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 )
 
@@ -10,6 +11,25 @@ import (
 // GetEnrollmentMode calls GET /api/enrollment/mode. W or F3.
 func (c *Client) GetEnrollmentMode(ctx context.Context) *Object {
 	return c.wrapped(ctx, f3, http.MethodGet, "/enrollment/mode")
+}
+
+// EnrollmentMode is the server's enrollment mode: open, managed or locked. An
+// error says that it can't be told.
+func (c *Client) EnrollmentMode(ctx context.Context) (string, error) {
+	mode, _, err := c.EnrollmentModeSource(ctx)
+	return mode, err
+}
+
+// EnrollmentModeSource is EnrollmentMode with where the mode comes from
+// (config.EnrollmentSourceDatabase and its siblings).
+func (c *Client) EnrollmentModeSource(ctx context.Context) (mode, source string, err error) {
+	res := c.GetEnrollmentMode(ctx)
+	mode, _ = Dig(res, "data", "mode").(string)
+	if !Truthy(res.Get("success")) || res.Has("status") || mode == "" {
+		return "", "", fmt.Errorf("read the enrollment mode: %v", res.Get("error"))
+	}
+	source, _ = Dig(res, "data", "source").(string)
+	return mode, source, nil
 }
 
 // SetEnrollmentMode calls PUT /api/enrollment/mode with {mode}. W or F3.

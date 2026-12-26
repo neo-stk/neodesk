@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/audit"
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
@@ -56,6 +57,28 @@ func TestConsoleSignInsCountPerBrowser(t *testing.T) {
 			if refused := status == http.StatusTooManyRequests; refused != (i == 5) {
 				t.Errorf("%s as %q: %d; want only the sixth refused", path, name, status)
 			}
+		}
+	}
+}
+
+// A failed sign-in the console records itself says so in its server event;
+// any other doesn't.
+func TestAFailedSignInSaysThatTheConsoleRecordsIt(t *testing.T) {
+	srv, _ := newInternalServer(t, nil)
+	h := srv.InternalHandler()
+	for _, recorded := range []bool{true, false} {
+		req := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"username":"nobody","password":"wrong"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "127.0.0.1:0"
+		ctx := WithSignInAddress(WithIdentity(req.Context(), Identity{Username: "apikey:console-bridge", Role: auth.RoleAdmin}), "203.0.113.60")
+		want := ""
+		if recorded {
+			ctx, want = WithSignInRecorded(ctx), audit.ViaConsole
+		}
+		h.ServeHTTP(httptest.NewRecorder(), req.WithContext(ctx))
+		got := srv.auditLog.RecentByAction(audit.ActionAuthLoginFailed, 1)
+		if len(got) != 1 || got[0].Details["via"] != want || got[0].Actor != "203.0.113.60" {
+			t.Errorf("recorded by the console %v: %+v", recorded, got)
 		}
 	}
 }

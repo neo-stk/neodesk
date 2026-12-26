@@ -45,6 +45,10 @@ type deviceKeyRequest struct {
 	Version     string `json:"version"`
 	IP          string `json:"ip"`
 	RequestedAt string `json:"requested_at"`
+	// Source is "id_server" for a key the ID server refused and noted
+	// (signal requestKey), which takes it back once the device registers
+	// with the key the server has; "" for one a join brought.
+	Source string `json:"source,omitempty"`
 }
 
 // storeDeviceKeyRequest keeps the key of a computer an invite redeem
@@ -165,8 +169,8 @@ func (s *Server) handleApproveDeviceKey(w http.ResponseWriter, r *http.Request) 
 	}
 	if s.auditLog != nil {
 		raw, _ := base64.StdEncoding.DecodeString(req.PublicKey)
-		s.auditLog.Log("device_key_replaced", s.remoteIP(r), actor, map[string]string{
-			"device_id": id, "hostname": req.Hostname, "from_ip": req.IP, "fingerprint": keyFingerprint(raw),
+		s.auditLog.Log("device_key_replaced", actor, id, map[string]string{
+			"device_id": id, "hostname": req.Hostname, "from_ip": req.IP, "fingerprint": keyFingerprint(raw), "ip": s.remoteIP(r),
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true})

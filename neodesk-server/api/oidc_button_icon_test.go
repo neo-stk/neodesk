@@ -27,7 +27,7 @@ func TestOIDCButtonIconSave(t *testing.T) {
 	if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/oidc/config", `{"display_name":"IdP","button_icon":"`+sent+`"}`); status != http.StatusOK {
 		t.Fatalf("save with icon: %d %s", status, body)
 	}
-	if got := srv.loadOIDCConfigFromDB().ButtonIcon; got != icon {
+	if got := storedOIDC(t, srv).ButtonIcon; got != icon {
 		t.Fatalf("stored icon %.60q, want %.60q", got, icon)
 	}
 	status, body := asConsole(t, srv, http.MethodGet, "/api/auth/oidc/config", "")
@@ -40,7 +40,7 @@ func TestOIDCButtonIconSave(t *testing.T) {
 		if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/oidc/config", keep); status != http.StatusOK {
 			t.Fatalf("save %s: %d %s", keep, status, body)
 		}
-		if got := srv.loadOIDCConfigFromDB().ButtonIcon; got != icon {
+		if got := storedOIDC(t, srv).ButtonIcon; got != icon {
 			t.Errorf("save %s lost the icon: %.60q", keep, got)
 		}
 	}
@@ -50,14 +50,14 @@ func TestOIDCButtonIconSave(t *testing.T) {
 	if status != http.StatusBadRequest || !strings.Contains(body, `"field":"button_icon"`) {
 		t.Errorf("HTML as icon: %d %s", status, body)
 	}
-	if got := srv.loadOIDCConfigFromDB().ButtonIcon; got != icon {
+	if got := storedOIDC(t, srv).ButtonIcon; got != icon {
 		t.Errorf("a refused save changed the icon: %.60q", got)
 	}
 
 	if status, body := asConsole(t, srv, http.MethodPut, "/api/auth/oidc/config", `{"button_icon":""}`); status != http.StatusOK {
 		t.Fatalf("remove: %d %s", status, body)
 	}
-	if got := srv.loadOIDCConfigFromDB().ButtonIcon; got != "" {
+	if got := storedOIDC(t, srv).ButtonIcon; got != "" {
 		t.Errorf("icon after removal: %.60q", got)
 	}
 }

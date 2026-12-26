@@ -340,11 +340,15 @@ func (s *Service) selfTest(ctx context.Context, binary, version, commit string) 
 	return nil
 }
 
+// firstStartWait is how long a new binary has for its first start, which can
+// take half a minute on Windows.
+const firstStartWait = 2 * time.Minute
+
 // runVersion runs "<binary> -version" with only PATH (and on Windows
-// SystemRoot) in its environment, for at most 10 seconds, and returns
+// SystemRoot) in its environment, for at most firstStartWait, and returns
 // the first 4 KiB it printed.
 func runVersion(ctx context.Context, binary string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, firstStartWait)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, "-version")
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH")}
@@ -357,7 +361,7 @@ func runVersion(ctx context.Context, binary string) (string, error) {
 	cmd.Stderr = io.Discard
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return "", errors.New("it did not answer within 10 seconds")
+			return "", fmt.Errorf("it did not answer within %.0f minutes", firstStartWait.Minutes())
 		}
 		return "", err
 	}

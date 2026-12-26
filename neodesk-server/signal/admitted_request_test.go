@@ -33,10 +33,12 @@ func TestAdmittedComputerClosesItsQueuedRequest(t *testing.T) {
 			if err := database.SetConfig("pending_device_ADMITTED1", string(raw)); err != nil {
 				t.Fatal(err)
 			}
-			// The API admitted it by a token: a peer row with its uuid
+			// The API admitted it by a token: a peer row with its uuid, and
+			// its key beside it
 			if err := database.UpsertPeer(&db.Peer{ID: "ADMITTED1", UUID: "test-uuid-ADMITTED1", Status: "ONLINE"}); err != nil {
 				t.Fatal(err)
 			}
+			enrollWithKey(t, database, "ADMITTED1", newRegisterPk("ADMITTED1").Pk)
 			if got := registerPkResult(srv.processRegisterPk(newRegisterPk("ADMITTED1"), "198.51.100.7:40000")); got != pb.RegisterPkResponse_OK {
 				t.Fatalf("RegisterPk = %v, want OK", got)
 			}

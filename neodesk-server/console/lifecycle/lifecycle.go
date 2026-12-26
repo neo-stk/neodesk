@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // EmailChangeLifetime is how long a confirmation link works.
@@ -241,6 +242,28 @@ func (s *Store) Forget(ctx context.Context, userID int64) error {
 	return nil
 }
 
+// ForgetSignOnAddress removes the signal server's note on the address in
+// the account's profile (db.SignOnAddressKey), for a writer that sets the
+// address, which a single sign-on then compares with, and for the end of
+// the account. It reports whether there was one.
+func ForgetSignOnAddress(ctx context.Context, q store.Querier, userID int64) (bool, error) {
+	var n int
+	var gone int64
+	err := q.QueryRow(ctx, q.Pick(
+		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'server_config'`,
+		`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'server_config'`)).Scan(&n)
+	if err == nil && n > 0 {
+		var res sql.Result
+		if res, err = q.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, db.SignOnAddressKey(userID)); err == nil {
+			gone, err = res.RowsAffected()
+		}
+	}
+	if err != nil {
+		return false, fmt.Errorf("forget the sign-on address of %d: %w", userID, err)
+	}
+	return gone > 0, nil
+}
+
 // Expired reports whether the account's end date has passed, for the
 // sign-in. A database without the table has no end dates.
 func Expired(ctx context.Context, db *store.DB, userID int64, now time.Time) (bool, error) {
@@ -404,6 +427,9 @@ func (s *Store) ConfirmEmailChange(ctx context.Context, token string) (Change, e
 			return ErrUnusable
 		}
 		if _, err := tx.Exec(ctx, `UPDATE users SET email = ? WHERE id = ?`, c.Email, c.UserID); err != nil {
+			return err
+		}
+		if _, err := ForgetSignOnAddress(ctx, tx, c.UserID); err != nil {
 			return err
 		}
 		change = c

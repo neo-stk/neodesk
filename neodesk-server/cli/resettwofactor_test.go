@@ -73,6 +73,31 @@ func TestResetPasswordCanTurnOffTwoFactor(t *testing.T) {
 	if enabled, secret, codes := twoFactor(); enabled || secret != "" || codes.Valid {
 		t.Fatalf("two-factor sign-in after --reset-two-factor: enabled %v, secret %q, codes %v", enabled, secret, codes)
 	}
+
+	// An account of single sign-on gets no password: alone the command
+	// refuses, with the option it only turns two-factor sign-in off
+	hashOf := func() (hash string) {
+		t.Helper()
+		if err := db.QueryRow(`SELECT password_hash FROM users WHERE username = 'admin'`).Scan(&hash); err != nil {
+			t.Fatal(err)
+		}
+		return hash
+	}
+	if _, err := db.Exec(`UPDATE users SET auth_provider = 'oidc'`); err != nil {
+		t.Fatal(err)
+	}
+	turnOn()
+	before := hashOf()
+	if status, out := run("admin"); status != 1 || !strings.Contains(out, "reset-password rescue") || hashOf() != before {
+		t.Errorf("an account of single sign-on: %d %q", status, out)
+	}
+	if status, out := run("--reset-two-factor", "admin"); status != 0 || !strings.Contains(out, "no password was set") || hashOf() != before {
+		t.Errorf("an account of single sign-on with --reset-two-factor: %d %q", status, out)
+	}
+	if enabled, secret, _ := twoFactor(); enabled || secret != "" {
+		t.Error("two-factor sign-in of an account of single sign-on is still on")
+	}
+
 	var passkeys int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM passkey_credentials`).Scan(&passkeys); err != nil || passkeys != 0 {
 		t.Fatalf("%d passkeys left after --reset-two-factor: %v", passkeys, err)

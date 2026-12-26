@@ -129,12 +129,13 @@ func findFile(dir, id string) (string, error) {
 }
 
 // mayDownload reports whether the account may download file id: it
-// uploaded the file, it reads a conversation the file was shared into, or
-// it sees every device and the file went into no direct or group
-// conversation (the only way to a file without links, such as one
-// uploaded before links were kept). A direct or group conversation is
-// read by its members only, as members says; without members (a relay
-// without the chat of version 2) every chat user reads it, as before.
+// uploaded the file, it reads a conversation the file was shared into, as
+// members says (Hub.MayRead), or it sees every device and the file went
+// into no conversation members knows (the only way to a file without
+// links, such as one uploaded before links were kept, or one shared under
+// an id of version 1). Without members (a relay without the chat of
+// version 2) the device scope decides, and every chat user reads a direct,
+// group or team conversation, as before.
 func mayDownload(ctx context.Context, dir string, scope Scope, user *session.User, id string, members func(ctx context.Context, user *session.User, conv string) bool) (bool, error) {
 	if user == nil {
 		return false, nil
@@ -146,24 +147,24 @@ func mayDownload(ctx context.Context, dir string, scope Scope, user *session.Use
 	if links.owner != 0 && links.owner == user.ID {
 		return true, nil
 	}
-	private := false
+	known := false
 	for _, conversation := range links.conversations {
-		switch chatstore.KindOf(conversation) {
-		case chatstore.ConvDirect, chatstore.ConvGroup, chatstore.ConvTeam:
-			if members == nil {
-				return true, nil
-			}
-			private = true
+		kind := chatstore.KindOf(conversation)
+		switch {
+		case members != nil:
+			known = known || kind != chatstore.ConvLegacy
 			if members(ctx, user, conversation) {
 				return true, nil
 			}
+		case kind == chatstore.ConvDirect || kind == chatstore.ConvGroup || kind == chatstore.ConvTeam:
+			return true, nil
 		default:
 			if seen, _ := scope.sees(ctx, user, conversation); seen {
 				return true, nil
 			}
 		}
 	}
-	return !private && scope.unlimited(ctx, user), nil
+	return !known && scope.unlimited(ctx, user), nil
 }
 
 // shareFile notes that file id was shared into a conversation, when the

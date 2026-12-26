@@ -77,9 +77,11 @@ func newGate(a *Agent, reg *relay.AuthorizationRegistry) *gate {
 	return &gate{a: a, reg: reg, legs: make(map[string]*legTicket)}
 }
 
+// pruneLocked forgets the expired tickets nobody can use any more. One
+// whose leg was taken stays until its session ends, or until it is dead.
 func (g *gate) pruneLocked(now time.Time) {
 	for id, lt := range g.legs {
-		if !lt.expires.After(now) && !lt.leg {
+		if !lt.expires.After(now) && (!lt.leg || lt.dead) {
 			delete(g.legs, id)
 		}
 	}

@@ -88,27 +88,41 @@ func (s *Service) groupWaiting(ctx context.Context, connID, deviceID, agentID st
 // group and its agents (TestOnlyTheWaitingRegistrationsLeaveTheDefaultGroup). A refusal
 // is "not yet": the agent hasn't connected. A registration whose install
 // ended without the device taking it, or that waited longer than
-// groupWaitBound, is given up and listed for removal.
+// groupWaitBound, is given up and listed for removal. listed are the agents
+// of the group: one given up that an earlier sync put there is taken out
+// first.
 //
 // It answers the agents the sync must not store this time: the waiting
-// registrations not checked yet, and the agents taken out again.
-func (s *Service) moveWaitingRegistrations(wazuhCtx, dbCtx context.Context, cl Client, c *Connection, res *SyncResult) map[string]bool {
+// registrations not checked yet, and the agents taken out again. An error
+// means that nobody knows which those are, so the sync stores none.
+func (s *Service) moveWaitingRegistrations(wazuhCtx, dbCtx context.Context, cl Client, c *Connection, listed map[string]Agent, res *SyncResult) (map[string]bool, error) {
 	hold := map[string]bool{}
 	group := RoleGroup(c)
 	if group == "" {
-		return hold
+		return hold, nil
 	}
 	waiting, err := s.waitingRegistrations(dbCtx, c)
 	if err != nil {
-		return hold
+		return nil, fmt.Errorf("the agents waiting for the group %s can't be read: %w", group, err)
 	}
 	now := s.o.Now()
 	for _, w := range waiting {
-		if s.givenUp(dbCtx, c, w, now) {
+		_, inGroup := listed[w.agentID]
+		if s.givenUp(dbCtx, c, w, inGroup, now) {
+			hold[w.agentID] = true
+			note := "Agent " + w.agentID + " never connected to Wazuh: NeoDesk stopped waiting to put it into the group " + group + "."
+			if inGroup {
+				if err := cl.RemoveAgentGroup(wazuhCtx, w.agentID, group); err != nil {
+					// It stays waiting, so the next sync tries again
+					res.Notes = append(res.Notes, "Agent "+w.agentID+" couldn't be taken out of the group "+group+" yet: it isn't listed. "+err.Error())
+					continue
+				}
+				note = "Agent " + w.agentID + " was taken out of the group " + group + " again: its install ended, or its device left the organization."
+			}
 			s.dropWaiting(dbCtx, c, w)
 			s.noteRemoval(dbCtx, removal{conn: c.ID, agent: w.agentID, name: w.name, gen: c.InventoryGen, manager: c.ClusterName, device: w.deviceID, org: c.OrgID},
 				"group_never_joined")
-			res.Notes = append(res.Notes, "Agent "+w.agentID+" never connected to Wazuh: NeoDesk stopped waiting to put it into the group "+group+".")
+			res.Notes = append(res.Notes, note)
 			continue
 		}
 		// From here until the agent is in its group only, it is not stored
@@ -141,31 +155,28 @@ func (s *Service) moveWaitingRegistrations(wazuhCtx, dbCtx context.Context, cl C
 		}
 		// Wazuh gave the id to another agent meanwhile: out of the group
 		// again at once, never shown
-		undo := cl.RemoveAgentGroup(wazuhCtx, w.agentID, group)
-		s.dropWaiting(dbCtx, c, w)
-		outcome := "group_undone"
-		if undo != nil {
-			outcome = "group_undo_failed"
+		if err := cl.RemoveAgentGroup(wazuhCtx, w.agentID, group); err != nil {
+			// It stays waiting, so the next sync tries again and doesn't
+			// list it
+			res.Notes = append(res.Notes, "Agent "+w.agentID+" wasn't the agent NeoDesk registered for the device, and taking it out of the group "+group+" again failed: "+err.Error())
+			continue
 		}
+		s.dropWaiting(dbCtx, c, w)
 		if s.o.Audit != nil {
 			s.o.Audit(ConnectionRefs(dbCtx, c, w.deviceID), "wazuh_agent_install_finished",
-				fmt.Sprintf("%s: device %s, agent %s: %s", Label(c), w.deviceID, w.agentID, outcome))
+				fmt.Sprintf("%s: device %s, agent %s: group_undone", Label(c), w.deviceID, w.agentID))
 		}
-		msg := "Agent " + w.agentID + " wasn't the agent NeoDesk registered for the device: taken out of the group " + group + " again."
-		if undo != nil {
-			msg = "Agent " + w.agentID + " wasn't the agent NeoDesk registered for the device, and taking it out of the group " + group + " again failed: " + undo.Error()
-		}
-		res.Notes = append(res.Notes, msg)
+		res.Notes = append(res.Notes, "Agent "+w.agentID+" wasn't the agent NeoDesk registered for the device: taken out of the group "+group+" again.")
 	}
-	return hold
+	return hold, nil
 }
 
 // givenUp reports whether NeoDesk stops waiting for the registration:
 // the device's install for it ended without success, another install
 // replaced it, the device left the connection's organization, or it
-// waited longer than groupWaitBound.
-func (s *Service) givenUp(ctx context.Context, c *Connection, w waitingRegistration, now time.Time) bool {
-	if now.Sub(time.UnixMilli(w.answeredMS)) > groupWaitBound {
+// waited longer than groupWaitBound without joining the group.
+func (s *Service) givenUp(ctx context.Context, c *Connection, w waitingRegistration, inGroup bool, now time.Time) bool {
+	if !inGroup && now.Sub(time.UnixMilli(w.answeredMS)) > groupWaitBound {
 		return true
 	}
 	// (a failed read decides nothing: the next sync asks again)

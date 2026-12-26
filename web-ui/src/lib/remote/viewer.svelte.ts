@@ -781,6 +781,10 @@ export class Viewer {
 			this.showFailure(s, 'recording_failed');
 			return;
 		}
+		this.recordingStopped();
+	}
+
+	private recordingStopped(): void {
 		toast.error(
 			tf('recordings.upload_failed', 'The recording stopped: the server does not take it any more.')
 		);
@@ -1041,6 +1045,11 @@ export class Viewer {
 					: String(msg ?? '');
 			this.fail(s, text, meta);
 			if (meta?.cdapFallback) s.cdapFallback = true;
+		});
+		// The server recorded the MeshAgent session, and does not any more
+		on('recording_failed', () => {
+			s.meshServerRecord = false;
+			this.recordingStopped();
 		});
 		on('cdap_fallback_available', () => {
 			s.cdapFallback = true;

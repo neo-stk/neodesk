@@ -169,7 +169,9 @@ export const ServerStatus = v.looseObject({
 	console_port: Port,
 	appliance_health: v.optional(v.nullable(ApplianceHealth), null),
 	/** What is wrong with the server's .device_vault_key (said with server.config) */
-	key_file_problem: v.optional(v.picklist(['unreadable', 'differs']))
+	key_file_problem: v.optional(v.picklist(['unreadable', 'differs'])),
+	/** Accounts that need an email address before single sign-on signs them in (said with user.edit) */
+	signon_accounts_waiting_count: v.optional(v.number(), 0)
 });
 export type ServerStatus = v.InferOutput<typeof ServerStatus>;
 

@@ -11,7 +11,7 @@ strings and its file sizes `size_bytes`; everything else stayed. A socket
 that asks for `v=2` is refused (see "Refused upgrades"), so a NeoDesk
 Desktop that speaks version 2 needs an update to chat with this server.
 
-Version 1 (the frames of `relay.go` and `frames.go`) stays as it was for
+Version 1 (the frames of `relay.go` and `frames.go`) serves the
 sockets that don't ask for version 3. A message sent in one version
 reaches the sockets of the other (see "What older and other clients see").
 
@@ -577,6 +577,15 @@ see lines of the system and never see the console's other conversations.
   reactions don't reach them. An agent of version 1 never gets its own
   device's messages back, also not those the device sent through
   `/api/nd/chat/send`, CDAP or a remote session.
+- **Console sockets of version 1** read and write the conversations version
+  3 opens to the account: a computer's with Support chat (its room too),
+  a direct, group or team conversation with Team chat when it is in it,
+  `old:<id>` as an admin, who only reads it. Frames on any other
+  conversation are left alone. `panel` names the inbox's contacts and
+  groups and is no conversation; `operator` and `operator:<name>` are
+  nobody's, since their history moved (below). Groups are made through
+  `POST /api/chat/team/groups` only. The console's viewer for agents over
+  CDAP uses such a socket, in the room of its computer.
 - **CDAP agents** get a console user's message to their device as
   `chat_message` over CDAP, as before; their own `chat_message` lands in
   their device's conversation and reaches the console at once.

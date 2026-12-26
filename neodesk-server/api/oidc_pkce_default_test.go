@@ -15,7 +15,7 @@ func TestOIDCConfigUsesPKCEUnlessSavedOff(t *testing.T) {
 	defer database.Close()
 	s := newClientLoginTestServer(database)
 
-	if !s.loadOIDCConfigFromDB().UsePKCE {
+	if !storedOIDC(t, s).UsePKCE {
 		t.Fatal("a configuration that was never saved must use PKCE")
 	}
 	rec := httptest.NewRecorder()
@@ -35,7 +35,7 @@ func TestOIDCConfigUsesPKCEUnlessSavedOff(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("save: %d %s", rec.Code, rec.Body.String())
 		}
-		if got := s.loadOIDCConfigFromDB().UsePKCE; got != saved {
+		if got := storedOIDC(t, s).UsePKCE; got != saved {
 			t.Errorf("use_pkce saved as %v reads back as %v", saved, got)
 		}
 	}

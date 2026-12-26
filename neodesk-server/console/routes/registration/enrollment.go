@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
@@ -50,12 +51,24 @@ func (h *handlers) enrollmentApprove(w http.ResponseWriter, r *http.Request) {
 		failure(w, r, http.StatusBadRequest, problem)
 		return
 	}
-	if !h.folderOpen(w, r, field("folder_id")) {
+	if !h.folderOpen(w, r, deviceID, field("folder_id")) {
 		return
+	}
+	tags := tagList(field("tags"))
+	text, _ := tags.(string)
+	if user := kit.User(r); text != "" && user != nil && !access.IsAdminRole(user.Role) {
+		device, err := h.d.Backend.FindDevice(r.Context(), deviceID)
+		if err != nil {
+			h.serverError(w, r, "Approve enrollment error:", err)
+			return
+		}
+		if !h.tagsOpen(w, r, device, text) {
+			return
+		}
 	}
 	// The fingerprint of its background service's key, approved with it
 	serviceKey, _ := field("service_key").(string)
-	result := h.d.GoAPI.ApproveEnrollmentWith(r.Context(), deviceID, field("display_name"), syncMode, tagList(field("tags")), strings.TrimSpace(serviceKey))
+	result := h.d.GoAPI.ApproveEnrollmentWith(r.Context(), deviceID, field("display_name"), syncMode, tags, strings.TrimSpace(serviceKey))
 	var unassigned []string
 	if result.Bool("success") {
 		if err := h.assignFolder(r, deviceID, field("folder_id")); err != nil {

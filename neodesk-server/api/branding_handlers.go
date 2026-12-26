@@ -624,7 +624,9 @@ type EnrollmentRequest struct {
 	// mode without a join request.
 	Admission string `json:"admission,omitempty"`
 	// RendezvousPK is the key the peer row binds for the signal server, set
-	// only by a deploy (device_deploy.go), never from a request body.
+	// only by a deploy (device_deploy.go) and by the approval of a computer
+	// whose key registration the ID server noted (approvedIdentity), never
+	// from a request body.
 	RendezvousPK []byte `json:"-"`
 }
 
@@ -1448,12 +1450,18 @@ type pendingEnrollmentMeta struct {
 	ServiceKey string `json:"service_key,omitempty"`
 }
 
+// parsePendingEnrollmentMeta reads a waiting request. The type of a quick
+// support session's device counts as none, since the session makes that
+// device itself (admitOnboardDevice).
 func parsePendingEnrollmentMeta(raw string) pendingEnrollmentMeta {
 	var meta pendingEnrollmentMeta
 	if raw == "" {
 		return meta
 	}
 	_ = json.Unmarshal([]byte(raw), &meta)
+	if strings.EqualFold(strings.TrimSpace(meta.DeviceType), onboardDeviceType) {
+		meta.DeviceType = ""
+	}
 	return meta
 }
 
@@ -1712,9 +1720,24 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 	if pending.DeviceID == "" {
 		pending.DeviceID = deviceID
 	}
+	registeredKey, err := s.approvedIdentity(deviceID, pendingJSON, &pending)
+	if err != nil {
+		http.Error(w, "Failed to approve device", http.StatusInternalServerError)
+		return
+	}
 
 	if err := s.serviceKeyWithDevice(deviceID, req.ServiceKey, pending.PublicKey); err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+
+	// The tags of the approval, else the ones the device enrolled with
+	tags := normalizeEnrollmentTags(pending.Tags)
+	operatorTags := normalizeEnrollmentTags(req.Tags)
+	if operatorTags != "" {
+		tags = operatorTags
+	}
+	if tags != "" && !s.retagOpen(w, r, pending.DeviceID, tags) {
 		return
 	}
 
@@ -1726,15 +1749,16 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 		deviceType = "rustdesk"
 	}
 	enrollment := &EnrollmentRequest{
-		DeviceID:   pending.DeviceID,
-		UUID:       pending.UUID,
-		Hostname:   pending.Hostname,
-		Platform:   pending.Platform,
-		Version:    pending.Version,
-		DeviceType: deviceType,
-		BundleID:   pending.BundleID,
-		Tags:       pending.Tags,
-		PublicKey:  pending.PublicKey,
+		DeviceID:     pending.DeviceID,
+		UUID:         pending.UUID,
+		Hostname:     pending.Hostname,
+		Platform:     pending.Platform,
+		Version:      pending.Version,
+		DeviceType:   deviceType,
+		BundleID:     pending.BundleID,
+		Tags:         pending.Tags,
+		PublicKey:    pending.PublicKey,
+		RendezvousPK: registeredKey,
 	}
 	if err := s.createPeerFromEnrollment(enrollment, pending.IP, true); err != nil {
 		http.Error(w, "Failed to approve device", http.StatusInternalServerError)
@@ -1759,9 +1783,7 @@ func (s *Server) handleApproveDevice(w http.ResponseWriter, r *http.Request) {
 
 	// Preserve enrollment-provided tags unless the approving operator supplied
 	// an explicit replacement.
-	tags := normalizeEnrollmentTags(pending.Tags)
-	if operatorTags := normalizeEnrollmentTags(req.Tags); operatorTags != "" {
-		tags = operatorTags
+	if operatorTags != "" {
 		s.db.UpdatePeerFields(deviceID, map[string]string{"tags": tags})
 	}
 
@@ -2103,6 +2125,7 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 	if req == nil || req.DeviceID == "" {
 		return fmt.Errorf("device enrollment requires a device ID")
 	}
+	fresh := false
 	if resetSecureState {
 		state, err := s.db.GetPeerIDState(req.DeviceID)
 		if err != nil {
@@ -2110,6 +2133,7 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		}
 		switch state {
 		case db.PeerIDMissing:
+			fresh = true
 			// Only an authorized fresh enrollment may clear an orphaned
 			// sequence. Never infer key rotation from a PK mismatch.
 			if err := s.resetSecureDeviceState(req.DeviceID); err != nil {
@@ -2126,6 +2150,18 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 	}
 	tags := normalizeEnrollmentTags(req.Tags)
 
+	// The key goes first: the ID server refuses a device whose key it doesn't
+	// find here, while a try without a device can be made again. That one then
+	// replaces the key or, bringing none, removes it.
+	if req.PublicKey != "" {
+		if err := s.storeNdMgmtPublicKey(req.DeviceID, req.PublicKey); err != nil {
+			return fmt.Errorf("store the key of the device: %w", err)
+		}
+	} else if fresh {
+		if err := s.db.DeleteConfig(ndMgmtPublicKeyConfigPref + req.DeviceID); err != nil {
+			return fmt.Errorf("remove an earlier key of the device: %w", err)
+		}
+	}
 	if err := s.db.UpsertPeer(&db.Peer{
 		ID:         req.DeviceID,
 		UUID:       req.UUID,
@@ -2138,6 +2174,11 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		Tags:       tags,
 		Status:     "ONLINE",
 	}); err != nil {
+		if fresh && req.PublicKey != "" {
+			if derr := s.db.DeleteConfig(ndMgmtPublicKeyConfigPref + req.DeviceID); derr != nil {
+				log.Printf("[API] The key of %s stays although the device wasn't created: %v", req.DeviceID, derr)
+			}
+		}
 		return fmt.Errorf("create enrolled peer: %w", err)
 	}
 
@@ -2160,11 +2201,6 @@ func (s *Server) createPeerFromEnrollment(req *EnrollmentRequest, clientIP strin
 		}
 	}
 
-	if req.PublicKey != "" {
-		if err := s.storeNdMgmtPublicKey(req.DeviceID, req.PublicKey); err != nil {
-			log.Printf("[API] Failed to persist enrollment public key for %s: %v", req.DeviceID, err)
-		}
-	}
 	return nil
 }
 
@@ -2217,78 +2253,37 @@ var errWaitingUnread = errors.New("the waiting computers could not be read")
 // storePendingDevice keeps the first identity submission immutable. Otherwise
 // a later unauthenticated retry could replace the public key used to recover a
 // token after operator approval. Empty display metadata from an earlier signal
-// queue may be enriched when a later HTTP enrollment supplies hostname/os/version.
+// queue may be enriched when a later HTTP enrollment supplies hostname/os/version
+// (changePendingDevice).
 func (s *Server) storePendingDevice(req *EnrollmentRequest, clientIP string) error {
-	raw, err := s.db.GetConfig(pendingDevicePrefix + req.DeviceID)
-	if err != nil {
-		return fmt.Errorf("%w: %w", errWaitingUnread, err)
-	}
-	if raw != "" {
-		existing := parsePendingEnrollmentMeta(raw)
-		if existing.DeviceID == "" {
-			existing.DeviceID = req.DeviceID
+	// Written only over the request that was read: the ID server changes it
+	// too. The computer asks again when that fails.
+	for range 3 {
+		raw, err := s.db.GetConfig(pendingDevicePrefix + req.DeviceID)
+		if err != nil {
+			return fmt.Errorf("%w: %w", errWaitingUnread, err)
 		}
-		if existing.UUID != "" && req.UUID != "" && existing.UUID != req.UUID {
-			return fmt.Errorf("pending device UUID does not match")
+		if raw == "" {
+			return s.queuePendingDevice(req, clientIP)
 		}
-		if existing.PublicKey != "" && req.PublicKey != "" {
-			incoming, _ := canonicalizeDevicePublicKey(req.PublicKey)
-			stored, err := canonicalizeDevicePublicKey(existing.PublicKey)
-			if err != nil || incoming != stored {
-				return fmt.Errorf("pending device public key does not match")
-			}
+		data, changed, err := changePendingDevice(raw, req, clientIP)
+		if err != nil || !changed {
+			return err
 		}
-		if existing.BundleID != "" && req.BundleID != "" &&
-			normalizeEnrollmentBundleID(existing.BundleID) != normalizeEnrollmentBundleID(req.BundleID) {
-			return fmt.Errorf("pending device bundle ID does not match")
+		written, err := s.db.CompareAndSwapConfig(pendingDevicePrefix+req.DeviceID, raw, data)
+		if err != nil {
+			return fmt.Errorf("%w: %w", errWaitingUnread, err)
 		}
-		changed := false
-		if existing.Hostname == "" && req.Hostname != "" {
-			existing.Hostname = req.Hostname
-			changed = true
-		}
-		if existing.Platform == "" && req.Platform != "" {
-			existing.Platform = req.Platform
-			changed = true
-		}
-		if existing.Version == "" && req.Version != "" {
-			existing.Version = req.Version
-			changed = true
-		}
-		if existing.DeviceType == "" && strings.TrimSpace(req.DeviceType) != "" {
-			existing.DeviceType = strings.TrimSpace(req.DeviceType)
-			changed = true
-		}
-		if existing.BundleID == "" && normalizeEnrollmentBundleID(req.BundleID) != "" {
-			existing.BundleID = normalizeEnrollmentBundleID(req.BundleID)
-			changed = true
-		}
-		if existing.Tags == "" && normalizeEnrollmentTags(req.Tags) != "" {
-			existing.Tags = normalizeEnrollmentTags(req.Tags)
-			changed = true
-		}
-		if existing.PublicKey == "" && req.PublicKey != "" {
-			existing.PublicKey = req.PublicKey
-			changed = true
-		}
-		if existing.UUID == "" && req.UUID != "" {
-			existing.UUID = req.UUID
-			changed = true
-		}
-		if existing.IP == "" && clientIP != "" {
-			existing.IP = clientIP
-			changed = true
-		}
-		if !changed {
+		if written {
 			return nil
 		}
-		data, mErr := json.Marshal(existing)
-		if mErr != nil {
-			return mErr
-		}
-		return s.db.SetConfig(pendingDevicePrefix+req.DeviceID, string(data))
 	}
+	return errWaitingUnread
+}
 
+// queuePendingDevice makes the join request of a computer that doesn't wait
+// yet.
+func (s *Server) queuePendingDevice(req *EnrollmentRequest, clientIP string) error {
 	if queued, err := s.db.ListConfigByPrefix(pendingDevicePrefix); err != nil {
 		return fmt.Errorf("%w: %w", errWaitingUnread, err)
 	} else if len(queued) >= s.maxWaitingDevices {

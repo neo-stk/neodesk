@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsjson"
@@ -57,7 +58,9 @@ type RelayOptions struct {
 	FilesDir string
 	// Hub is the chat of version 2: the sockets that ask for v=2 go to
 	// it, and the messages of version 1 are stored in its store and
-	// handed to its sockets. nil keeps version 1 alone.
+	// handed to its sockets. It also says who reads which conversation
+	// (MayRead). nil keeps version 1 alone, whose accounts with a device
+	// scope read the chats of their devices only.
 	Hub *Hub
 }
 
@@ -206,10 +209,10 @@ func (r *Relay) deviceName(ctx context.Context, id string) string {
 
 // serveOperator is a console user's socket. Before the handshake: a
 // foreign origin 403, no signed-in session 401, the role without
-// chat.support and chat.team (or their lookup failing) 403, a room that is no device in
-// the account's device scope 404 (the inbox is open to every account),
-// MaxOperatorSockets of the account open 429. The operator's name is the
-// session's user name, "operator" without one.
+// chat.support for a device's room, or without it and chat.team for the
+// inbox (or their lookup failing) 403, a room that is no device in the
+// account's device scope 404, MaxOperatorSockets of the account open 429.
+// The operator's name is the session's user name, "operator" without one.
 func (r *Relay) serveOperator(u *ws.Upgrade) {
 	if !u.CheckOrigin("chat-operator " + u.Path) {
 		return
@@ -219,7 +222,11 @@ func (r *Relay) serveOperator(u *ws.Upgrade) {
 		u.Refuse(http.StatusUnauthorized)
 		return
 	}
-	if !anyChatPermission(u, session.UserRole()) {
+	needed := []string{permSupport}
+	if u.Param("id") == panelID {
+		needed = ChatPermissions
+	}
+	if !anyChatPermission(u, session.UserRole(), needed) {
 		u.Refuse(http.StatusForbidden)
 		return
 	}
@@ -262,10 +269,10 @@ func (r *Relay) serveOperator(u *ws.Upgrade) {
 	c.wait()
 }
 
-// anyChatPermission reports whether the role holds Support chat or Team
-// chat; a failed lookup holds neither.
-func anyChatPermission(u *ws.Upgrade, role string) bool {
-	for _, p := range ChatPermissions {
+// anyChatPermission reports whether the role holds one of the chat
+// permissions; a failed lookup holds none.
+func anyChatPermission(u *ws.Upgrade, role string, permissions []string) bool {
+	for _, p := range permissions {
 		if ok, err := u.RoleHasPermission(role, p); err == nil && ok {
 			return true
 		}
@@ -426,8 +433,8 @@ func (rm *room) hasOperator(c *ws.Conn) bool {
 	return false
 }
 
-// toPanel sends texts to the inbox's operators that see subject (the id
-// of the device or conversation they are about; "" is no device's),
+// toPanel sends texts to the inbox's operators that read subject (the id
+// of the device or conversation they are about; "" is about none),
 // except to one socket and to those in rm, which get them through their
 // room. The scope is checked outside the relay's lock.
 func (r *Relay) toPanel(ctx context.Context, subject string, except *ws.Conn, rm *room, texts ...string) {
@@ -457,9 +464,8 @@ func (r *Relay) toPanel(ctx context.Context, subject string, except *ws.Conn, rm
 	if len(targets) == 0 {
 		return
 	}
-	device, failed := r.opts.Scope.device(ctx, subject)
 	for _, op := range targets {
-		if seen, _ := r.opts.Scope.reaches(ctx, op.user, device, failed); !seen {
+		if subject != "" && !r.mayRead(ctx, op.user, subject) {
 			continue
 		}
 		for _, text := range texts {
@@ -613,7 +619,7 @@ func (r *Relay) operatorJoins(c *client) {
 		})
 		c.later(func(ctx context.Context) {
 			data, ok := loadGroups(ctx, r.opts.API, id)
-			r.sendGroups(c, data, ok)
+			r.sendGroups(ctx, c, data, ok)
 		})
 		return
 	}
@@ -654,28 +660,74 @@ func (r *Relay) operatorView(ctx context.Context, c *client) *view {
 	if c.operator == "" {
 		return nil
 	}
+	if h := r.opts.Hub; h != nil && (c.user == nil || !h.holds(ctx, c.user.Role, permSupport)) {
+		return &view{people: true}
+	}
 	return r.opts.Scope.viewOf(ctx, c.user)
 }
 
-// sees reports whether an operator sees the conversation or device id a
-// frame names: its text (String()), which cannot be one it does not see.
-func (r *Relay) sees(c *client, id jsjson.Value) bool {
-	if r.opts.Scope.Of == nil {
+// mayRead reports whether an account reads the conversation id, by the
+// rule of version 3 (Hub.MayRead): a device's chat with Support chat when
+// the device is in its scope, a direct, group or team conversation with
+// Team chat when it is in it, "old:<id>" as an admin. The other ids of
+// version 1 ("operator", "operator:<name>", "panel") are nobody's: their
+// messages went into those conversations when version 2 first started.
+// Without a hub nobody's membership is known, so an account with a scope
+// reads the chats of its devices only.
+func (r *Relay) mayRead(ctx context.Context, user *session.User, id string) bool {
+	switch {
+	case r.opts.Hub != nil:
+		return r.opts.Hub.MayRead(ctx, user, id)
+	case r.opts.Scope.Of == nil:
 		return true
 	}
-	text, err := id.Text()
-	if err != nil {
-		return false
-	}
-	seen, _ := r.opts.Scope.sees(c.conn.Context(), c.user, text)
-	return seen
+	seen, _ := r.opts.Scope.sees(ctx, user, id)
+	return seen && chatstore.KindOf(id) == chatstore.ConvSupport
 }
 
-// sendGroups sends the groups when the answer has some.
-func (r *Relay) sendGroups(c *client, data jsjson.Value, ok bool) {
-	if ok && data.Get("groups").Truthy() {
-		c.send(newObject().str("type", "groups").val("groups", data.Get("groups")))
+// reads reports whether an operator reads the conversation a frame names:
+// its text (String()), which cannot be one it does not read.
+func (r *Relay) reads(c *client, id jsjson.Value) bool {
+	text, err := id.Text()
+	if err != nil {
+		return r.opts.Hub == nil && r.opts.Scope.Of == nil
 	}
+	return r.mayRead(c.conn.Context(), c.user, text)
+}
+
+// writes reports whether an operator may say something in the conversation
+// a frame names: one it reads, besides the old messages, in which nobody
+// writes.
+func (r *Relay) writes(c *client, id jsjson.Value) bool {
+	return r.reads(c, id) && (r.opts.Hub == nil || chatstore.KindOf(subject(id)) != chatstore.ConvOld)
+}
+
+// lists reports whether an operator may ask for the contacts or groups of
+// an id: the inbox's, of which it gets what it sees, or those of a
+// conversation it reads.
+func (r *Relay) lists(c *client, id jsjson.Value) bool {
+	return subject(id) == panelID || r.reads(c, id)
+}
+
+// sendGroups sends the groups when the answer has some, without those the
+// operator is not in.
+func (r *Relay) sendGroups(ctx context.Context, c *client, data jsjson.Value, ok bool) {
+	groups := data.Get("groups")
+	if !ok || !groups.Truthy() {
+		return
+	}
+	if r.opts.Hub == nil {
+		c.send(newObject().str("type", "groups").val("groups", groups))
+		return
+	}
+	kept := [][]byte{}
+	for _, group := range groups.Items() {
+		if id := group.Get("id"); id.Kind() == jsjson.String && r.mayRead(ctx, c.user, id.Str()) {
+			b, _ := group.MarshalJSON()
+			kept = append(kept, b)
+		}
+	}
+	c.send(newObject().str("type", "groups").raw("groups", array(kept)))
 }
 
 // operatorLeaves takes the operator out of its room and the inbox.

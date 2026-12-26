@@ -142,7 +142,7 @@ func restoreRecoverySQLite(ctx context.Context, path, recordingsDir string, hasR
 }
 
 func restoreRecoveryPG(ctx context.Context, dsn, stage, dump, recordingsDir string, hasRecordings bool) error {
-	conn, err := pgx.Connect(ctx, dsn)
+	conn, err := pgx.Connect(ctx, withoutPoolSettings(dsn))
 	if err != nil {
 		return errors.New("could not connect to destination PostgreSQL database")
 	}
@@ -177,8 +177,26 @@ func restoreRecoveryPG(ctx context.Context, dsn, stage, dump, recordingsDir stri
 	return runRecoveryPG(ctx, dsn, "psql", args...)
 }
 
-func runRecoveryPG(ctx context.Context, dsn, tool string, args ...string) error {
+// withoutPoolSettings is a PostgreSQL URL without pool_max_conns and the
+// other settings of the server's pool. PostgreSQL refuses a connection that
+// names them, and so do its tools.
+func withoutPoolSettings(dsn string) string {
 	u, err := url.Parse(dsn)
+	if err != nil {
+		return dsn
+	}
+	query := u.Query()
+	for name := range query {
+		if strings.HasPrefix(name, "pool_") {
+			query.Del(name)
+		}
+	}
+	u.RawQuery = query.Encode()
+	return u.String()
+}
+
+func runRecoveryPG(ctx context.Context, dsn, tool string, args ...string) error {
+	u, err := url.Parse(withoutPoolSettings(dsn))
 	if err != nil || u.Host == "" {
 		return errors.New("invalid PostgreSQL destination or source URL")
 	}

@@ -13,6 +13,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import binascii
+import hashlib
+import hmac
 import json
 import logging
 import sys
@@ -44,6 +48,36 @@ def extract_path(data: Any, path: str) -> Any:
         if current is None:
             return None
     return current
+
+
+# ── Webhook sign-in ───────────────────────────────────────────────────
+
+
+def webhook_allowed(headers: Any, body: bytes, secret: str) -> bool:
+    """Whether a webhook proves that its sender knows the secret: as
+    ``Authorization: Bearer <secret>``, as the password of HTTP basic
+    authentication, or by signing the body with HMAC-SHA256 in
+    ``X-Hub-Signature-256: sha256=<hex>``, as GitHub does."""
+    key = secret.encode()
+    if not key:
+        return False
+
+    def same(given: str, want: bytes) -> bool:
+        return hmac.compare_digest(given.encode("utf-8", "surrogateescape"), want)
+
+    scheme, _, value = headers.get("Authorization", "").partition(" ")
+    value = value.strip()
+    if scheme.lower() == "bearer" and same(value, key):
+        return True
+    if scheme.lower() == "basic":
+        try:
+            _, _, password = base64.b64decode(value, validate=True).partition(b":")
+        except (binascii.Error, ValueError):
+            password = b""
+        if hmac.compare_digest(password, key):
+            return True
+    signature = "sha256=" + hmac.new(key, body, hashlib.sha256).hexdigest()
+    return same(headers.get("X-Hub-Signature-256", ""), signature.encode())
 
 
 # ── Bridge ────────────────────────────────────────────────────────────
@@ -196,8 +230,13 @@ class RESTBridge:
 
         port = self.hcfg.get("webhook_port", 8090)
         path = self.hcfg.get("webhook_path", "/webhook")
+        host = self.hcfg.get("webhook_host") or "127.0.0.1"
+        secret = self.hcfg["webhook_secret"]
 
         async def handle_webhook(request: web.Request) -> web.Response:
+            if not webhook_allowed(request.headers, await request.read(), secret):
+                logger.warning("Webhook from %s refused: wrong or missing secret", request.remote)
+                return web.Response(status=401, text="wrong or missing secret")
             try:
                 data = await request.json()
             except Exception:
@@ -219,9 +258,9 @@ class RESTBridge:
         app.router.add_post(path, handle_webhook)
         runner = web.AppRunner(app)
         await runner.setup()
-        site = web.TCPSite(runner, "0.0.0.0", port)
+        site = web.TCPSite(runner, host, port)
         await site.start()
-        logger.info("Webhook server listening on 0.0.0.0:%d%s", port, path)
+        logger.info("Webhook server listening on %s:%d%s", host, port, path)
 
     # ── Entry point ───────────────────────────────────────────────
 
@@ -274,6 +313,17 @@ def main() -> None:
     renamed = renamed_key(cfg)
     if renamed:
         logger.error("%s: %s", path, renamed)
+        sys.exit(1)
+
+    secret = cfg.get("http", {}).get("webhook_secret")
+    if cfg.get("webhooks") and (not isinstance(secret, str) or not secret):
+        logger.error(
+            "%s: webhooks need http.webhook_secret, which their senders give as a bearer token, "
+            "as the password of basic authentication or as a signature. Make one with: openssl rand -hex 32. "
+            "Senders on other machines also need http.webhook_host, for example 0.0.0.0: without it the "
+            "bridge listens on this machine only",
+            path,
+        )
         sys.exit(1)
 
     bridge = RESTBridge(cfg)

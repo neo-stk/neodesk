@@ -1,4 +1,26 @@
 {
+ "134 POST /api/ab/personal": {
+  "answer": {
+   "answer": "{}",
+   "extra": {
+    "calls": [
+     {
+      "method": "PUT",
+      "url": "/api/peers/900200001/tags",
+      "body": "{\"tags\":[\"office\",\"x\"]}"
+     },
+     {
+      "method": "PUT",
+      "url": "/api/peers/900200004/tags",
+      "body": "{\"tags\":[\"gone\"]}"
+     }
+    ],
+    "type": "application/json; charset=utf-8"
+   },
+   "status": 200
+  },
+  "bug": "scope"
+ },
  "370 POST /api/heartbeat": {
   "answer": {
    "answer": "{\"modified_at\":\"2026-11-21T13:32:02.564Z\"}",
@@ -768,6 +790,56 @@
    "status": 200
   },
   "bug": "RD3"
+ },
+ "74 POST /api/ab": {
+  "answer": {
+   "answer": "{}",
+   "extra": {
+    "calls": [
+     {
+      "method": "PUT",
+      "url": "/api/peers/900200001/tags",
+      "body": "{\"tags\":[\"office\",\"x\"]}"
+     },
+     {
+      "method": "PUT",
+      "url": "/api/peers/900200004/tags",
+      "body": "{\"tags\":[\"gone\"]}"
+     }
+    ],
+    "type": "application/json; charset=utf-8"
+   },
+   "status": 200
+  },
+  "bug": "scope"
+ },
+ "95 POST /api/ab": {
+  "answer": {
+   "answer": "{}",
+   "extra": {
+    "calls": [],
+    "type": "application/json; charset=utf-8"
+   },
+   "status": 200
+  },
+  "bug": "scope"
+ },
+ "98 POST /api/ab": {
+  "answer": {
+   "answer": "{}",
+   "extra": {
+    "calls": [
+     {
+      "method": "PUT",
+      "url": "/api/peers/900200001/tags",
+      "body": "{\"tags\":[\"[object Object]\",\"n\",\"true\",\"3.5\"]}"
+     }
+    ],
+    "type": "application/json; charset=utf-8"
+   },
+   "status": 200
+  },
+  "bug": "scope"
  },
  "the alarm records": {
   "answer": {

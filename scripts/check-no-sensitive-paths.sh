@@ -17,8 +17,6 @@ fi
 SCAN_PATHS=(
   docs/
   bridges/
-  neodesk-agent/
-  neodesk-agent-client/
   neodesk-server/
   sdks/
   scripts/
@@ -33,12 +31,19 @@ PATTERNS=(
 
 FAIL=0
 for pat in "${PATTERNS[@]}"; do
-  if matches=$("$RG_BIN" -n "$pat" "${SCAN_PATHS[@]}" \
+  # rg ends with 1 for no match and 2 for an error, also when it found something
+  status=0
+  matches=$("$RG_BIN" -n "$pat" "${SCAN_PATHS[@]}" \
     --glob '!docs/private/**' \
     --glob '!scripts/check-no-sensitive-paths.sh' \
-    --glob '!*.plan.md' 2>/dev/null); then
+    --glob '!.github/gitleaks.toml' \
+    --glob '!*.plan.md') || status=$?
+  if [[ -n "$matches" ]]; then
     echo "ERROR: sensitive pattern '$pat' found:" >&2
     echo "$matches" >&2
+    FAIL=1
+  elif [[ $status -ne 1 ]]; then
+    echo "ERROR: could not search for '$pat' (rg ended with $status)" >&2
     FAIL=1
   fi
 done

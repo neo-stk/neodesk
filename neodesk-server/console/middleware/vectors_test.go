@@ -766,6 +766,10 @@ func replay(t *testing.T, mode string, minimum int) {
 		_, file := wantHeaders["last-modified"]
 		if file && strings.HasPrefix(v.Name, "static ") {
 			wantHeaders["cache-control"] = fileCacheControl(v.Path, p.production)
+			if p.production && (want.Status == http.StatusPreconditionFailed || want.Status == http.StatusRequestedRangeNotSatisfiable) {
+				// The error isn't cached as the file is
+				wantHeaders["cache-control"] = "no-store"
+			}
 			fixedHeaders++
 		}
 		if _, _, uploads := httpx.StripMount(v.Path, "/uploads"); uploads && (file || clientFileError(v)) && strings.HasPrefix(v.Name, "static ") {

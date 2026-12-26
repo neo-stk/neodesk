@@ -518,6 +518,10 @@ func (s *Server) sweepStaleFleetRuns() {
 
 // ── Resources ──────────────────────────────────────────────────────────
 
+// plainApostrophes writes the typographic apostrophes of a resource's name as
+// the plain one, so a name has one spelling on every device.
+var plainApostrophes = strings.NewReplacer("\u2018", "'", "\u2019", "'", "\u201a", "'", "\u201b", "'")
+
 // fleetResourcesFor are the resources a device of orgID gets, of the
 // organization's resources: the active ones whose scope takes in the
 // device. The error is a group that can't be read.
@@ -532,7 +536,7 @@ func fleetResourcesFor(deviceID string, resources []*db.FleetResource, groups *f
 			return nil, err
 		}
 		if takes {
-			items = append(items, db.FleetResourceItem{ID: r.ID, Type: r.Type, Name: r.Name, Address: r.Address})
+			items = append(items, db.FleetResourceItem{ID: r.ID, Type: r.Type, Name: plainApostrophes.Replace(r.Name), Address: r.Address})
 		}
 	}
 	return items, nil
@@ -795,7 +799,7 @@ func (s *Server) scheduleFleetScans(now time.Time, onlyNew bool) int {
 	queued := 0
 	for _, device := range devices {
 		if c := records[device]; c != nil {
-			if onlyNew {
+			if onlyNew && c.RequestedAt.String() != "" {
 				continue
 			}
 			if last, err := time.Parse(time.RFC3339, c.LastScan); err == nil && now.Sub(last) < fleetComplianceEvery {

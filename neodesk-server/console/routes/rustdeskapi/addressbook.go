@@ -274,15 +274,32 @@ func iterate(v any) []any {
 }
 
 // syncTags is syncAddressBookTagsToConsole: for an account that may
-// change devices (by the built-in role map), the tags of every peer of the
-// book with a valid device id go to the device on the server.
+// change devices (canSyncDeviceTags), the tags of every peer of the
+// book with a valid device id go to the device on the server. A device the
+// account does not see keeps its tags, and so does one that would leave a tag
+// group closed to the account with them (devicegroups.MayRetag).
 func (h *handlers) syncTags(ctx context.Context, user *tokenUser, data, abType string) {
-	if !canSyncDeviceTags(user) {
+	if !h.canSyncDeviceTags(ctx, user) {
+		return
+	}
+	updates := devicegroups.CollectPeerTagUpdates(data)
+	if len(updates) == 0 {
+		return
+	}
+	mayTag, err := h.mayTag(ctx, user)
+	if err != nil {
+		h.ab.Error(fmt.Sprintf("Tags of the %s address book of %s not synced:", abType, user.Username), err.Error())
 		return
 	}
 	synced := 0
-	for _, update := range devicegroups.CollectPeerTagUpdates(data) {
+	for _, update := range updates {
 		if !isValidDeviceID(update.ID) {
+			continue
+		}
+		if may, err := mayTag(update); err != nil || !may {
+			if err != nil {
+				h.ab.Error(fmt.Sprintf("Tags of device %s not synced:", update.ID), err.Error())
+			}
 			continue
 		}
 		result := h.d.Backend.SetPeerTags(ctx, update.ID, update.Tags)
@@ -293,6 +310,34 @@ func (h *handlers) syncTags(ctx context.Context, user *tokenUser, data, abType s
 	if synced > 0 {
 		h.ab.Info(fmt.Sprintf("Synced %d peer tag set(s) from %s address book for user %s", synced, abType, user.Username))
 	}
+}
+
+// mayTag returns whether the account may give a device the tags of its
+// address book.
+func (h *handlers) mayTag(ctx context.Context, user *tokenUser) (func(devicegroups.PeerTags) (bool, error), error) {
+	if access.IsAdminRole(user.role()) {
+		return func(devicegroups.PeerTags) (bool, error) { return true, nil }, nil
+	}
+	devices := h.d.Backend.GetAllDevices(ctx, goapi.DeviceFilters{})
+	scope, err := h.d.DeviceGroups.DeviceScopeForUser(ctx, user.sessionUser(), devices)
+	if err != nil {
+		return nil, err
+	}
+	mayRetag, err := h.d.DeviceGroups.MayRetag(ctx, user.sessionUser())
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string]*goapi.Object, len(devices))
+	for _, device := range devices {
+		byID[deviceID(device)] = device
+	}
+	return func(update devicegroups.PeerTags) (bool, error) {
+		device := byID[update.ID]
+		if device == nil || !scope.Has(update.ID) {
+			return false, nil
+		}
+		return mayRetag(device, update.Tags)
+	}, nil
 }
 
 type legacyBook struct {

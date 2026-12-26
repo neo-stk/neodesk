@@ -47,30 +47,16 @@
     "admin"
    ],
    "status": 101,
-   "volatile": [
-    {
-     "path": "messages[*].json.groups[*].created_at",
-     "format": "9999-99-99A99:99:99.999A"
-    }
-   ],
    "body": {
     "kind": "json",
     "json": {
      "messages": [
       {
        "json": {
-        "groups": [
-         {
-          "created_at": "<volatile>",
-          "created_by": "admin",
-          "id": "group:demo0001",
-          "members": "panel,operator:admin,operator:demo_operator,operator:demo_serveradmin",
-          "name": "Demo on-call"
-         }
-        ],
+        "groups": [],
         "type": "groups"
        },
-       "order": "type groups[{id name members created_by created_at}]"
+       "order": "type groups[]"
       }
      ]
     }

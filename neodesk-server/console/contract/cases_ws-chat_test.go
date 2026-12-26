@@ -141,8 +141,9 @@ func init() {
 			Send: []any{map[string]any{"type": "message", "text": "contract from the panel", "conversation_id": "900100001"}}, Expect: 1})},
 		withChat(agentCase("agent-gets-panel-message", "agent", contract.Socket{Expect: 1, Filter: only("message")})),
 		contract.Case{Name: "operator-gets-panel-message", Path: room, Socket: sock("op", contract.Socket{Expect: 1})},
+		// None of the roles is in the group, as in those of panel-groups
 		contract.Case{Name: "panel-message-to-group", Path: panel, Socket: sock("panel", contract.Socket{
-			Send: []any{map[string]any{"type": "message", "text": "contract to a group", "conversation_id": "group:contract"}}, Expect: 1})},
+			Send: []any{map[string]any{"type": "message", "text": "contract to a group", "conversation_id": "group:contract"}}})},
 
 		// A second connection of the device replaces the first; text that
 		// is not UTF-8 ends it

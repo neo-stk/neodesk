@@ -188,6 +188,11 @@ func Check(fields []*Field, v *Viewer, conds []Condition) error {
 // Numbers and dates compare in the database as numbers (value_num), so
 // 9 is less than 10 and 2026-12-01 comes before 2027-01-01.
 func (s *Service) Match(ctx context.Context, v *Viewer, conds []Condition, candidates []string) ([]string, error) {
+	return s.matchWith(ctx, v, conds, candidates, nil)
+}
+
+// matchWith is Match as it answers once sets are written.
+func (s *Service) matchWith(ctx context.Context, v *Viewer, conds []Condition, candidates []string, sets []Set) ([]string, error) {
 	if len(conds) == 0 {
 		return candidates, nil
 	}
@@ -222,6 +227,16 @@ func (s *Service) Match(ctx context.Context, v *Viewer, conds []Condition, candi
 			match, withRow, err := s.matchOne(ctx, item.f, item.c, item.num)
 			if err != nil {
 				return nil, err
+			}
+			for _, set := range sets {
+				if set.Field.ID != item.f.ID {
+					continue
+				}
+				withRow[set.DeviceID] = !set.Value.Empty
+				// Judged as a default is, which has the same stored form
+				f := *item.f
+				f.stored = set.Value.Stored
+				match[set.DeviceID] = f.defaultMeets(item.c, item.num)
 			}
 			byDefault := item.f.defaultMeets(item.c, item.num)
 			for id := range keep {

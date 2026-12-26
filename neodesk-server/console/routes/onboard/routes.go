@@ -334,7 +334,14 @@ func (h *handlers) sweepLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			// Each instance stores what it couldn't store itself
+			if err := h.sessions.SaveAgain(ctx); err != nil {
+				h.log.Warn("Quick support sessions not stored:", err)
+			}
 			if !h.d.Held(kit.LeaseOnboardSweep) {
+				if err := h.sessions.Refresh(ctx); err != nil {
+					h.log.Warn("Quick support sessions of the other consoles:", err)
+				}
 				continue
 			}
 			h.sweep(ctx)

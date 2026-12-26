@@ -2,7 +2,8 @@
   Fleet > Resources: printers, network drives, DNS, VPN and proxy settings
   the devices of one organization receive. The organization (the first
   one at first) and a type filter; Add resource and a click on a row open
-  the form sheet; the row menu edits or deletes.
+  the form sheet; the row menu edits or deletes. An account with a device
+  scope sees the whole list and changes only what goes to its devices.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -64,6 +65,8 @@
 	/* ── Data ── */
 
 	let list = $state.raw<Resource[]>([]);
+	/** The account has a device scope */
+	let limited = $state(false);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let inflight: AbortController | null = null;
@@ -83,7 +86,8 @@
 		try {
 			const out = await listResources(org, ctrl.signal);
 			if (inflight !== ctrl) return;
-			list = out;
+			list = out.resources;
+			limited = out.limited;
 		} catch (err) {
 			if (err instanceof DOMException && err.name === 'AbortError') return;
 			if (inflight !== ctrl) return;
@@ -189,7 +193,7 @@
 			>{t('fleet.applied_count', { applied: Number(r.applied ?? 0), devices: Number(r.devices) })}</span
 		>{/if}{/snippet}
 
-{#snippet actionsCell(r: Resource)}{#if canEdit}<MenuButton
+{#snippet actionsCell(r: Resource)}{#if canEdit && r.can_edit}<MenuButton
 			kebab
 			label={t('fleet.actions_for', { name: r.name || r.id })}
 			bind:open={() => menuFor === r.id, (v) => (menuFor = v ? r.id : menuFor === r.id ? null : menuFor)}
@@ -228,7 +232,11 @@
 		{columns}
 		key={(r) => r.id}
 		label={t('fleet.tab_resources')}
-		onrowclick={canEdit ? (r) => (sheet = { resource: r }) : undefined}
+		onrowclick={canEdit
+			? (r) => {
+					if (r.can_edit) sheet = { resource: r };
+				}
+			: undefined}
 		loading={loading && !tableError}
 		loadingText={t('fleet.loading_resources')}
 		error={tableError}
@@ -243,6 +251,7 @@
 		{org}
 		{orgName}
 		{unavailable}
+		{limited}
 		onclose={() => (sheet = null)}
 		onsaved={() => {
 			sheet = null;

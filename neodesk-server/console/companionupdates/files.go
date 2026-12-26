@@ -78,7 +78,7 @@ func (s *Service) ServeEmbedded(w http.ResponseWriter, r *http.Request, bundle, 
 	// a rollout even as the profile is rebuilt.
 	release, ok, err := s.opts.Generator.EmbeddedUpdate(r.Context(), bundle)
 	if separator := strings.LastIndexByte(bundle, '.'); separator > 0 && !ok && err == nil {
-		release, ok, err = s.opts.Generator.EmbeddedUpdateGeneration(r.Context(), bundle[:separator], bundle[separator+1:])
+		release, ok, err = s.opts.Generator.EmbeddedUpdateGeneration(r.Context(), s.opts.Store, bundle[:separator], bundle[separator+1:])
 	}
 	if err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

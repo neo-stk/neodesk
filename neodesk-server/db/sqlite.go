@@ -2462,6 +2462,31 @@ func (s *SQLiteDB) SetConfigContext(ctx context.Context, key, value string) erro
 	return err
 }
 
+// SetConfigValues stores all of values in one transaction.
+func (s *SQLiteDB) SetConfigValues(values map[string]string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for key, value := range values {
+		if _, err := tx.Exec(
+			`INSERT INTO server_config (key, value) VALUES (?, ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if s.gate != nil {
+		s.gate.invalidate()
+	}
+	return nil
+}
+
 // DeleteConfigKeys deletes the entries of keys in one statement. The keys
 // go in as one JSON array, so their number isn't bound by SQLite's limit
 // of parameters in a statement.
@@ -2822,8 +2847,19 @@ func (s *SQLiteDB) DeleteUser(id int64) error {
 	if _, err := s.db.Exec(`DELETE FROM server_config WHERE key LIKE ? ESCAPE '\'`, tokenAccountNotes(id)); err != nil && !noRulesTable(err) {
 		return fmt.Errorf("db: DeleteUser token notes: %w", err)
 	}
-	_, err := s.db.Exec(`DELETE FROM users WHERE id=?`, id)
-	return err
+	// The account and the note on its address go together
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("db: DeleteUser: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM server_config WHERE key = ?`, SignOnAddressKey(id)); err != nil && !noRulesTable(err) {
+		return fmt.Errorf("db: DeleteUser address note: %w", err)
+	}
+	if _, err := tx.Exec(`DELETE FROM users WHERE id=?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // tokenAccountNotes is the LIKE pattern of the console's notes on the API

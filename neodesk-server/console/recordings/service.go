@@ -21,6 +21,7 @@
 package recordings
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -44,8 +45,13 @@ const MaxPiece = 16_000_000
 // maxStoredPiece is the largest object a piece becomes on the storage.
 const maxStoredPiece = MaxPiece + 1024
 
-// MaxHead is the largest head that replaces the start of a recording.
-const MaxHead = 1 << 20
+// MaxHead is the largest head that replaces the start of a recording: the
+// apps send the first 1024 bytes of their file.
+const MaxHead = 1024
+
+// headWait is how long after its last piece a recording the server ended
+// itself still takes the head the app closes its file with.
+const headWait = 24 * time.Hour
 
 // The states of a recording.
 const (
@@ -56,7 +62,15 @@ const (
 	// computer doesn't allow recording ("Allow recording session" off),
 	// which wins over the rules. The row keeps that on record.
 	StateUnrecorded = "unrecorded"
+	// stateDeleting: the recording is deleted for everyone, and its pieces
+	// are still on the storage. No list or read answers it, no hold can be
+	// set on it, and the sweep goes on until the pieces are gone. last_ms
+	// is when their removal was last tried.
+	stateDeleting = "deleting"
 )
+
+// notDeletingSQL selects the recordings that aren't deleted.
+const notDeletingSQL = `state <> '` + stateDeleting + `'`
 
 // The kinds of session a recording records.
 const (
@@ -209,8 +223,8 @@ type Service struct {
 	probeOK time.Time // when the storage last took a probe
 	locks   map[string]*sync.Mutex
 
-	// afterHoldCheck, when a test sets it, runs in EraseAccount between
-	// the hold check and the change
+	// afterHoldCheck, when a test sets it, runs in Delete and EraseAccount
+	// between the hold check and the change
 	afterHoldCheck func()
 }
 
@@ -499,7 +513,11 @@ func (s *Service) AddPiece(ctx context.Context, r *Recording, pos int64, data []
 // SetHead replaces the first `replaces` bytes of the recording with
 // data. The NeoDesk app rewrites the header of its file this way when the
 // recording ends (the RustDesk "tail"); data and replaces have the same
-// length there.
+// length there. A recording that has ended refuses it with ErrEnded, and
+// takes only the head it already has, sent again after a lost answer. One
+// the server ended itself because no piece came (StateInterrupted) takes
+// the head the app closes its file with once within headWait, unless it is
+// held.
 func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replaces int64) error {
 	if len(data) > MaxHead || replaces < 0 {
 		return ErrPieceSize
@@ -510,10 +528,44 @@ func (s *Service) SetHead(ctx context.Context, r *Recording, data []byte, replac
 	if err != nil {
 		return err
 	}
+	closes := cur.State == StateInterrupted && cur.Source == "client" && cur.headLen == 0 && !cur.Held &&
+		s.now().Sub(time.UnixMilli(int64(cur.LastMS))) <= headWait
+	if cur.State != StateRecording && !closes {
+		if same, err := s.hasHead(ctx, cur, data, replaces); err != nil || same {
+			return err
+		}
+		return ErrEnded
+	}
 	if replaces > cur.plain {
 		return ErrPieceOrder
 	}
 	return s.setHead(ctx, cur, data, replaces)
+}
+
+// hasHead reports whether data is the head the recording has, as it was
+// sent or with the length Finish wrote into it.
+func (s *Service) hasHead(ctx context.Context, cur *Recording, data []byte, replaces int64) (bool, error) {
+	if cur.headLen == 0 || cur.headReplaces != replaces {
+		return false, nil
+	}
+	st, err := s.storageOf(ctx, cur)
+	if err != nil {
+		return false, ErrStorageUnreachable
+	}
+	name := headName(cur.ID)
+	stored, err := st.Get(ctx, name)
+	if err != nil {
+		return false, ErrStorageUnreachable
+	}
+	head, err := s.open(cur, name, stored)
+	if err != nil {
+		return false, err
+	}
+	if bytes.Equal(head, data) {
+		return true, nil
+	}
+	stretched, ok := webmStretchedDuration(data, float64(cur.DurationMS))
+	return ok && bytes.Equal(head, stretched), nil
 }
 
 func (s *Service) setHead(ctx context.Context, cur *Recording, data []byte, replaces int64) error {
@@ -530,7 +582,7 @@ func (s *Service) setHead(ctx context.Context, cur *Recording, data []byte, repl
 		s.warn("Recording head not stored:", err.Error())
 		return ErrStorageUnreachable
 	}
-	_, err = s.db.Exec(ctx, `UPDATE recording_recordings SET head_len = ?, head_replaces = ?, last_ms = ? WHERE id = ?`,
+	_, err = s.db.Exec(ctx, `UPDATE recording_recordings SET head_len = ?, head_replaces = ?, last_ms = ? WHERE id = ? AND `+notDeletingSQL,
 		len(data), replaces, s.now().UnixMilli(), cur.ID)
 	return err
 }
@@ -753,7 +805,7 @@ func (s *Service) Get(ctx context.Context, id string) (*Recording, error) {
 	if !validID(id) {
 		return nil, ErrNotFound
 	}
-	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings WHERE id = ?`, id).Scan)
+	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings WHERE id = ? AND `+notDeletingSQL, id).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -763,11 +815,11 @@ func (s *Service) Get(ctx context.Context, id string) (*Recording, error) {
 	return r, nil
 }
 
-// ByClientFile is the open recording the app uploads under a file name,
-// for its device; ErrNotFound when there is none.
+// ByClientFile is the newest recording the app uploaded under a file name,
+// for its device, also one that has ended; ErrNotFound when there is none.
 func (s *Service) ByClientFile(ctx context.Context, deviceID, file string) (*Recording, error) {
 	r, err := scanRecording(s.db.QueryRow(ctx, `SELECT `+recordingColumns+` FROM recording_recordings
-		WHERE device_id = ? AND client_file = ? AND source = 'client' ORDER BY started_ms DESC LIMIT 1`, deviceID, file).Scan)
+		WHERE device_id = ? AND client_file = ? AND source = 'client' AND `+notDeletingSQL+` ORDER BY started_ms DESC LIMIT 1`, deviceID, file).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -799,7 +851,7 @@ type Filter struct {
 // List answers the recordings the filter matches, the newest first, and
 // how many match in all.
 func (s *Service) List(ctx context.Context, f Filter) ([]*Recording, int, error) {
-	var where []string
+	where := []string{notDeletingSQL}
 	var args []any
 	if f.DeviceIDs != nil {
 		if len(f.DeviceIDs) == 0 {
@@ -838,10 +890,7 @@ func (s *Service) List(ctx context.Context, f Filter) ([]*Recording, int, error)
 		where = append(where, `started_ms <= ?`)
 		args = append(args, f.ToMS)
 	}
-	clause := ""
-	if len(where) > 0 {
-		clause = ` WHERE ` + strings.Join(where, " AND ")
-	}
+	clause := ` WHERE ` + strings.Join(where, " AND ")
 	if f.Device != "" || f.Person != "" {
 		clause = strings.ReplaceAll(clause, "LIKE ?", `LIKE ? ESCAPE '\'`)
 	}
@@ -879,10 +928,12 @@ func escapeLike(s string) string {
 	return r.Replace(s)
 }
 
-// Delete removes a recording and its pieces. Pieces the storage can't
-// remove now are logged; the row goes in any case. A recording under a
-// legal hold is refused with ErrHeld, whatever r says: the hold is read
-// again under the recording's lock, which Hold takes too.
+// Delete removes a recording and its pieces. The recording is marked as
+// deleted first and is gone for everyone from then on; pieces the storage
+// can't remove now are logged and removed by a later sweep. A recording
+// under a legal hold is refused with ErrHeld, whatever r says: the mark
+// takes only a recording without a hold, also when another console on the
+// same database sets one at that moment.
 func (s *Service) Delete(ctx context.Context, r *Recording) error {
 	unlock := s.lock(r.ID)
 	defer unlock()
@@ -898,23 +949,69 @@ func (s *Service) deleteLocked(ctx context.Context, r *Recording) error {
 	if cur.Held {
 		return ErrHeld
 	}
-	if st, err := s.storageOf(ctx, r); err == nil {
-		if err := st.DeleteAll(ctx, r.ID); err != nil {
-			s.warn("Recording pieces not removed:", err.Error())
+	if s.afterHoldCheck != nil {
+		s.afterHoldCheck()
+	}
+	marked, err := s.markDeleting(ctx, s.db, cur.ID)
+	if err != nil {
+		return err
+	}
+	if !marked {
+		if _, err := s.Get(ctx, cur.ID); err != nil {
+			return err
 		}
+		return ErrHeld
+	}
+	s.removeDeleted(ctx, cur)
+	return nil
+}
+
+// markDeleting marks a recording without a hold as deleted. It answers
+// false for one that is held or already gone.
+func (s *Service) markDeleting(ctx context.Context, q store.Querier, id string) (bool, error) {
+	res, err := q.Exec(ctx, `UPDATE recording_recordings SET state = ?, last_ms = ? WHERE id = ? AND `+notDeletingSQL+` AND `+notHeldSQL,
+		stateDeleting, s.now().UnixMilli(), id)
+	if err != nil {
+		return false, fmt.Errorf("recordings: delete: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("recordings: delete: %w", err)
+	}
+	return n > 0, nil
+}
+
+// removeDeleted removes the pieces of a recording marked as deleted, then
+// its rows. While the storage keeps the pieces the rows stay, so a later
+// sweep finds them. It answers whether everything is gone.
+func (s *Service) removeDeleted(ctx context.Context, r *Recording) bool {
+	if err := s.removePieces(ctx, r); err != nil {
+		s.warn("Files of the deleted recording "+r.ID+" not removed, trying again later:", err.Error())
+		return false
+	}
+	return true
+}
+
+func (s *Service) removePieces(ctx context.Context, r *Recording) error {
+	st, err := s.storageOf(ctx, r)
+	if err != nil {
+		return err
+	}
+	if err := st.DeleteAll(ctx, r.ID); err != nil {
+		return err
 	}
 	return s.db.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM recording_pieces WHERE recording_id = ?`, r.ID); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM recording_recordings WHERE id = ? AND `+notHeldSQL, r.ID)
+		_, err := tx.Exec(ctx, `DELETE FROM recording_recordings WHERE id = ? AND state = ?`, r.ID, stateDeleting)
 		return err
 	})
 }
 
 func (s *Service) usedBytes(ctx context.Context) (int64, error) {
 	var n int64
-	if err := s.db.QueryRow(ctx, `SELECT COALESCE(SUM(stored), 0) FROM recording_recordings`).Scan(&n); err != nil {
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(SUM(stored), 0) FROM recording_recordings WHERE `+notDeletingSQL).Scan(&n); err != nil {
 		return 0, fmt.Errorf("recordings: usage: %w", err)
 	}
 	return n, nil
@@ -946,7 +1043,7 @@ func (s *Service) Usage(ctx context.Context, probe bool) (Usage, error) {
 		return Usage{}, err
 	}
 	u := Usage{CapBytes: set.CapBytes, WarnPercent: set.WarnPercent, Storage: set.Storage, Encrypt: set.Encrypt, KeyReadable: s.key != nil}
-	if err := s.db.QueryRow(ctx, `SELECT COALESCE(SUM(stored), 0), COUNT(*) FROM recording_recordings`).Scan(&u.Bytes, &u.Count); err != nil {
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(SUM(stored), 0), COUNT(*) FROM recording_recordings WHERE `+notDeletingSQL).Scan(&u.Bytes, &u.Count); err != nil {
 		return u, fmt.Errorf("recordings: usage: %w", err)
 	}
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM recording_recordings WHERE state = ?`, StateRecording).Scan(&u.Recording); err != nil {

@@ -202,12 +202,29 @@ func (g *general) saveLDAP(w http.ResponseWriter, r *http.Request) {
 	if refuseNothingToSave(w, r, jsreq.Body(r), ldapFields...) {
 		return
 	}
-	if err := checkLDAP(withStored(g.d.GoAPI.GetLDAPConfig(r.Context()), jsreq.Body(r)), false); err != nil {
+	stored := g.d.GoAPI.GetLDAPConfig(r.Context())
+	next := withStored(stored, jsreq.Body(r))
+	err := checkLDAP(next, false)
+	if err == nil {
+		err = keptBindPassword(stored, next)
+	}
+	if err != nil {
 		kit.JSON(w, r, http.StatusBadRequest, settingRefusal(r, err))
 		return
 	}
 	result := g.directoryCall(r, http.MethodPut, "/auth/ldap/config", jsreq.Body(r))
 	g.saved(w, r, result, "Failed to save LDAP config", "ldap_config_updated", "Updated LDAP configuration", "Save LDAP config error")
+}
+
+// keptBindPassword refuses settings that keep the stored bind password for
+// another server or account (auth.CheckKeptBindPassword). The server
+// refuses them too, also when the stored ones can't be read here.
+func keptBindPassword(stored *goapi.Object, next any) *auth.SettingError {
+	var was, will auth.LDAPConfig
+	if !decodeSettings(stored.Get("data"), &was) || !decodeSettings(next, &will) || will.BindPassword != auth.HiddenSecret {
+		return nil
+	}
+	return auth.CheckKeptBindPassword(&was, &will)
 }
 
 // testLDAP answers POST /api/settings/ldap/test: the server tries to
@@ -216,7 +233,11 @@ func (g *general) testLDAP(w http.ResponseWriter, r *http.Request) {
 	if refuseRenamedLDAP(w, r) {
 		return
 	}
-	if err := checkLDAP(jsreq.Body(r), true); err != nil {
+	err := checkLDAP(jsreq.Body(r), true)
+	if err == nil && jsreq.Prop(jsreq.Body(r), "bind_password") == auth.HiddenSecret {
+		err = keptBindPassword(g.d.GoAPI.GetLDAPConfig(r.Context()), jsreq.Body(r))
+	}
+	if err != nil {
 		kit.JSON(w, r, http.StatusOK, settingRefusal(r, err))
 		return
 	}
@@ -229,7 +250,8 @@ func (g *general) getOIDC(w http.ResponseWriter, r *http.Request) {
 }
 
 // saveOIDC answers PUT /api/settings/oidc with any of the settings; the
-// others stay as they are, the client secret too. Switched on, single
+// others stay as they are, the client secret too unless it would go to
+// another address (auth.CheckKeptClientSecret). Switched on, single
 // sign-on needs a Redirect URL with the path of the callback; a body with
 // none of the settings is refused.
 func (g *general) saveOIDC(w http.ResponseWriter, r *http.Request) {
@@ -237,7 +259,8 @@ func (g *general) saveOIDC(w http.ResponseWriter, r *http.Request) {
 	if refuseNothingToSave(w, r, body, oidcFields...) {
 		return
 	}
-	next := withStored(g.d.GoAPI.GetOIDCConfig(r.Context()), body)
+	stored := g.d.GoAPI.GetOIDCConfig(r.Context())
+	next := withStored(stored, body)
 	if goapi.Truthy(jsreq.Prop(next, "enabled")) {
 		redirect, _ := jsreq.Prop(next, "redirect_url").(string)
 		if !authn.IsValidOIDCRedirectURL(redirect) {
@@ -250,6 +273,13 @@ func (g *general) saveOIDC(w http.ResponseWriter, r *http.Request) {
 		if err := auth.CheckOIDCConfig(r.Context(), &cfg); err != nil {
 			kit.JSON(w, r, http.StatusBadRequest, settingRefusal(r, err))
 			return
+		}
+		var was auth.OIDCConfig
+		if cfg.ClientSecret == auth.HiddenSecret && decodeSettings(stored.Get("data"), &was) {
+			if err := auth.CheckKeptClientSecret(&was, &cfg); err != nil {
+				kit.JSON(w, r, http.StatusBadRequest, settingRefusal(r, err))
+				return
+			}
 		}
 	}
 	result := g.directoryCall(r, http.MethodPut, "/auth/oidc/config", body)

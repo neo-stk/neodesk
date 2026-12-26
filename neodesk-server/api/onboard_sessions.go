@@ -4,7 +4,8 @@ package api
 // and writes it here as JSON under support_session_<id>, so a session
 // outlives a restart and stays as history after it ended. The routes
 // answer only callers in the same process; they store what the console
-// sends and check nothing but the id and the size.
+// sends and check the id, the size and that a session that has ended stays
+// ended.
 
 import (
 	"encoding/json"
@@ -63,6 +64,11 @@ type supportSessionFields struct {
 	Status   string   `json:"status"`
 	DeviceID string   `json:"device_id"`
 	Grants   []string `json:"grants"`
+}
+
+// ended reports whether the session is over, however it came to that.
+func (f supportSessionFields) ended() bool {
+	return f.Status == "ended" || f.Status == "declined" || f.Status == "expired"
 }
 
 // open reports whether the session still runs on its device.
@@ -125,7 +131,9 @@ func (s *Server) idsSince(deviceID string) []string {
 	}
 }
 
-// handleSupportSessionPut stores a record as it is sent.
+// handleSupportSessionPut stores a record as it is sent. One that would
+// open an ended session again is refused with 409 session_ended and the
+// record that is stored.
 // PUT /api/onboard/sessions/{id}
 func (s *Server) handleSupportSessionPut(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
@@ -138,17 +146,31 @@ func (s *Server) handleSupportSessionPut(w http.ResponseWriter, r *http.Request)
 		onboardFail(w, http.StatusBadRequest, "invalid_record")
 		return
 	}
+	var rec supportSessionFields
+	if err := json.Unmarshal(data, &rec); err != nil {
+		onboardFail(w, http.StatusBadRequest, "invalid_record")
+		return
+	}
+	s.supportSessionMu.Lock()
+	defer s.supportSessionMu.Unlock()
+	raw, err := s.db.GetConfig(supportSessionPrefix + id)
+	if err != nil {
+		onboardFail(w, http.StatusInternalServerError, "store_failed")
+		return
+	}
+	var stored supportSessionFields
+	if raw != "" && json.Unmarshal([]byte(raw), &stored) == nil && stored.ended() && !rec.ended() {
+		writeJSON(w, http.StatusConflict, map[string]any{"success": false, "error": "session_ended", "session": json.RawMessage(raw)})
+		return
+	}
 	if err := s.db.SetConfig(supportSessionPrefix+id, string(data)); err != nil {
 		onboardFail(w, http.StatusInternalServerError, "store_failed")
 		return
 	}
-	var rec supportSessionFields
-	if json.Unmarshal(data, &rec) == nil {
-		if err := s.noteQuickSupportDevice(id, rec); err != nil {
-			log.Printf("[API] quick support session %s: its device %s couldn't be noted: %v", id, rec.DeviceID, err)
-			onboardFail(w, http.StatusInternalServerError, "store_failed")
-			return
-		}
+	if err := s.noteQuickSupportDevice(id, rec); err != nil {
+		log.Printf("[API] quick support session %s: its device %s couldn't be noted: %v", id, rec.DeviceID, err)
+		onboardFail(w, http.StatusInternalServerError, "store_failed")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true})
 }
@@ -161,6 +183,8 @@ func (s *Server) handleSupportSessionDelete(w http.ResponseWriter, r *http.Reque
 		onboardFail(w, http.StatusBadRequest, "invalid_id")
 		return
 	}
+	s.supportSessionMu.Lock()
+	defer s.supportSessionMu.Unlock()
 	if raw, err := s.db.GetConfig(supportSessionPrefix + id); err == nil && raw != "" {
 		var rec supportSessionFields
 		if json.Unmarshal([]byte(raw), &rec) == nil {

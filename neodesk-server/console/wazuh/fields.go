@@ -73,14 +73,15 @@ var ErrNoFields = errors.New("wazuh: device fields are not available")
 
 // Keeps reports whether a kept_by mark is a connection's that still keeps
 // its fields: the connection exists and its organization does. The
-// device fields ask it before refusing a change.
-func (s *Service) Keeps(ctx context.Context, keptBy string) bool {
+// device fields ask it before refusing a change, with the transaction of
+// the change.
+func (s *Service) Keeps(ctx context.Context, q store.Querier, keptBy string) bool {
 	id, ok := strings.CutPrefix(keptBy, keeperPrefix)
 	if !ok {
 		return false
 	}
-	c, err := loadConnection(ctx, s.o.DB, id)
-	return err == nil && !s.orgMissing(ctx, c)
+	c, err := loadConnection(ctx, q, id)
+	return err == nil && !orgMissing(ctx, q, c)
 }
 
 // FieldsView is what a connection keeps in device fields.
@@ -130,11 +131,11 @@ func (s *Service) ActivePresetFields(ctx context.Context, visible []*devicefield
 	return fields, rows.Err()
 }
 
-func (s *Service) fieldsOf(ctx context.Context, connID string) ([]*devicefields.Field, error) {
+func (s *Service) fieldsOf(ctx context.Context, q store.Querier, connID string) ([]*devicefields.Field, error) {
 	if s.o.Fields == nil {
 		return nil, ErrNoFields
 	}
-	return s.o.Fields.KeptFields(ctx, keeperOf(connID))
+	return devicefields.KeptFieldsIn(ctx, q, keeperOf(connID))
 }
 
 // Fields says which device fields a connection keeps.
@@ -142,7 +143,7 @@ func (s *Service) Fields(ctx context.Context, connID string) (*FieldsView, error
 	if _, err := loadConnection(ctx, s.o.DB, connID); err != nil {
 		return nil, err
 	}
-	fields, err := s.fieldsOf(ctx, connID)
+	fields, err := s.fieldsOf(ctx, s.o.DB, connID)
 	if err != nil {
 		return nil, err
 	}
@@ -361,7 +362,7 @@ func (s *Service) writeFields(ctx context.Context, c *Connection, run *syncRun) 
 	if s.o.Fields == nil {
 		return nil
 	}
-	fields, err := s.fieldsOf(ctx, c.ID)
+	fields, err := s.fieldsOf(ctx, s.o.DB, c.ID)
 	if err != nil || len(fields) == 0 {
 		return err
 	}
@@ -543,7 +544,7 @@ func (s *Service) clearFields(ctx context.Context, q store.Querier, connID strin
 	if s.o.Fields == nil {
 		return nil
 	}
-	fields, err := s.fieldsOf(ctx, connID)
+	fields, err := s.fieldsOf(ctx, q, connID)
 	if err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/pgpool"
 )
 
 // PostgresDB implements the Database interface using PostgreSQL via pgx/v5.
@@ -41,22 +43,22 @@ type PostgresDB struct {
 //
 //	postgres://user:pass@localhost:5432/neodesk?sslmode=prefer
 //
-// Connection pooling is built-in via pgxpool. Configure max connections
-// with the pool_max_conns query parameter:
+// The connections are a pool of pgpool.DefaultConns, 10 on most machines.
+// The pool_max_conns query parameter sets another size:
 //
-//	postgres://...?pool_max_conns=10
+//	postgres://...?pool_max_conns=20
+//
+// A cluster needs its servers' pools together to stay below PostgreSQL's
+// max_connections. Whoever finds no free connection waits for one up to
+// pgpool.WaitLimit.
 func OpenPostgres(dsn string) (*PostgresDB, error) {
 	ctx := context.Background()
 
-	config, err := pgxpool.ParseConfig(dsn)
+	config, err := pgpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("db: PostgreSQL parse config: %w", err)
 	}
 
-	// Sensible pool defaults if not specified in DSN
-	if config.MaxConns == 0 {
-		config.MaxConns = 10
-	}
 	config.MinConns = 1
 	// Every session runs in UTC, whatever the DSN or the server's own
 	// setting says: the API server and the console pass UTC times as text
@@ -66,6 +68,7 @@ func OpenPostgres(dsn string) (*PostgresDB, error) {
 	if m := queryMetrics.Load(); m != nil && config.ConnConfig.Tracer == nil {
 		config.ConnConfig.Tracer = pgTracer{m}
 	}
+	pgpool.LimitWait(config, pgpool.WaitLimit, pgpool.Late)
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
@@ -2196,6 +2199,31 @@ func (pg *PostgresDB) SetConfigContext(ctx context.Context, key, value string) e
 	return err
 }
 
+// SetConfigValues stores all of values in one transaction. The keys go in
+// sorted, so that two saves at once wait for each other instead of locking
+// each other out.
+func (pg *PostgresDB) SetConfigValues(values map[string]string) error {
+	tx, err := pg.pool.Begin(pg.ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(pg.ctx)
+	for _, key := range slices.Sorted(maps.Keys(values)) {
+		if _, err := tx.Exec(pg.ctx,
+			`INSERT INTO server_config (key, value) VALUES ($1, $2)
+			 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, key, values[key]); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(pg.ctx); err != nil {
+		return err
+	}
+	if pg.gate != nil {
+		pg.gate.invalidate()
+	}
+	return nil
+}
+
 // DeleteConfigKeys deletes the entries of keys in one statement.
 func (pg *PostgresDB) DeleteConfigKeys(ctx context.Context, keys []string) error {
 	if len(keys) == 0 {
@@ -2476,8 +2504,19 @@ func (pg *PostgresDB) DeleteUser(id int64) error {
 	if _, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key LIKE $1 ESCAPE '\'`, tokenAccountNotes(id)); err != nil && !noRulesTable(err) {
 		return fmt.Errorf("db: DeleteUser token notes: %w", err)
 	}
-	_, err := pg.pool.Exec(pg.ctx, `DELETE FROM users WHERE id = $1`, id)
-	return err
+	// The account and the note on its address go together
+	tx, err := pg.pool.Begin(pg.ctx)
+	if err != nil {
+		return fmt.Errorf("db: DeleteUser: %w", err)
+	}
+	defer func() { _ = tx.Rollback(pg.ctx) }()
+	if err := pgExecInSavepoint(pg.ctx, tx, `DELETE FROM server_config WHERE key = $1`, SignOnAddressKey(id)); err != nil && !noRulesTable(err) {
+		return fmt.Errorf("db: DeleteUser address note: %w", err)
+	}
+	if _, err := tx.Exec(pg.ctx, `DELETE FROM users WHERE id = $1`, id); err != nil {
+		return err
+	}
+	return tx.Commit(pg.ctx)
 }
 
 // UpdateUserFromProvider stores the email address and display name of a

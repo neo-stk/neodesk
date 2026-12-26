@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/chatstore"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -13,9 +14,10 @@ import (
 
 // Scope is the device scope of the device routes as the chat applies it.
 // A conversation whose id is a device's id is that device's chat: an
-// account sees it when the device is in its scope. Any other conversation
-// (between operators, of a group, the inbox's own) is no device's, and
-// every account with chat sees it. The zero Scope has no limits.
+// account sees it when the device is in its scope. An id that is no
+// device's is seen by the accounts without a limit only. Who reads the
+// conversations between people is the hub's rule (Hub.MayRead). The zero
+// Scope has no limits.
 type Scope struct {
 	// Device is the device of an id, deleted ones included; nil without an
 	// error when there is none (goapi.Backend.FindDevice).
@@ -51,11 +53,11 @@ func (s Scope) device(ctx context.Context, id string) (*goapi.Object, error) {
 }
 
 // reaches reports whether the account sees what device returned: a
-// device, nil for no device, which every account sees, or the error of a
-// lookup that failed, which only an account without a limit goes on after.
-// A failed check sees nothing and says so.
+// device, nil for no device, or the error of a lookup that failed. Only an
+// account without a limit goes on after the last two. A failed check sees
+// nothing and says so.
 func (s Scope) reaches(ctx context.Context, user *session.User, device *goapi.Object, failed error) (bool, error) {
-	if s.Of == nil || (device == nil && failed == nil) {
+	if s.Of == nil {
 		return true, nil
 	}
 	if user == nil {
@@ -71,13 +73,13 @@ func (s Scope) reaches(ctx context.Context, user *session.User, device *goapi.Ob
 		return false, err
 	case scope == nil:
 		return true, nil
-	case failed != nil:
+	case failed != nil || device == nil:
 		return false, failed
 	}
 	return scope.Has(devicegroups.ScopeDevices(devices)[0].ID), nil
 }
 
-// sees reports whether the account sees the conversation id. The error is
+// sees reports whether the account sees the device of the id. The error is
 // that of a check that could not be made; the answer is no then.
 func (s Scope) sees(ctx context.Context, user *session.User, id string) (bool, error) {
 	device, err := s.device(ctx, id)
@@ -120,6 +122,9 @@ type view struct {
 	// blind is a view whose check failed: it sees no device and keeps
 	// only what names none
 	blind bool
+	// people is the view of an account without Support chat: it sees no
+	// device and keeps the people
+	people bool
 }
 
 // viewOf is the account's view of the devices, nil when it sees every
@@ -153,6 +158,8 @@ func (v *view) hides(id string) bool {
 		return false
 	case v.blind:
 		return true
+	case v.people:
+		return chatstore.KindOf(id) == chatstore.ConvSupport
 	}
 	return v.known[id] && !v.scope.Has(id)
 }

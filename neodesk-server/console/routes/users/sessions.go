@@ -122,6 +122,6 @@ func (h *handlers) endUserSessions(w http.ResponseWriter, r *http.Request) {
 // auditEndedByAdmin notes who ended whose session: the entry belongs to
 // the caller and carries the caller's address.
 func (h *handlers) auditEndedByAdmin(r *http.Request, user *account, d session.Device) error {
-	return h.d.LogAction(r, "session_ended_by_admin",
+	return h.d.LogAccountAction(r, user.ID.V, "session_ended_by_admin",
 		fmt.Sprintf("Ended session %s (%s) of %s", d.Short(), d.Describe(), user.username()))
 }

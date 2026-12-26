@@ -118,6 +118,7 @@ var pagesWithBadge = map[string]string{
 	"console/routes/settings/mails.go": "the page of a mail's unsubscribe link",
 	"console/listen/redirect.go":       `the "use HTTPS" page of the plain port`,
 	"console/httpx/static.go":          "the page of a folder's redirect",
+	"api/client_oidc_confirm.go":       "the question and the answers of a desktop client's sign-in",
 	"api/client_oidc_handlers.go":      "the result page of a desktop client's sign-in",
 }
 

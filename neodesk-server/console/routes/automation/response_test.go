@@ -82,6 +82,7 @@ func TestResponseFenceRoute(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		// the log is the signal server's table in the shared database
 		db = storetest.Prepare(t, db, storetest.GoServerFirst)
+		storetest.OneConnection(t, db)
 		w := replay.NewWorldWithAPI(t, db, nil, nil, fieldDevices)
 		do := func(role, method, path, body string) replay.Answer {
 			req := replay.Request{Role: role, Method: method, Path: path}

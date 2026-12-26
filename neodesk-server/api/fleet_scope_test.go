@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
@@ -242,5 +243,211 @@ func TestFleetScheduleStopsForAnAccountWithoutFleet(t *testing.T) {
 	}
 	if got := commandsNamed(t, database, "PEERAAA1", fleetRunCommand); len(got) != 0 {
 		t.Errorf("the device got %d commands from accounts without Fleet", len(got))
+	}
+}
+
+// resourceCall sends a call about org-a's resources as the console does for
+// an account.
+func resourceCall(t *testing.T, srv *Server, account, method, id, body string) (int, string) {
+	t.Helper()
+	return callAs(t, srv, Identity{Username: consoleBridge.Username, Role: auth.RoleAdmin, Actor: account}, method, "/api/fleet/resources/org-a"+id, body)
+}
+
+// An account with a device scope gives resources to devices of its scope that
+// it names, and changes or deletes only resources no other device gets. The
+// list stays whole, resources without an account go on applying, and an
+// account that sees every device manages all of them.
+func TestFleetResourcesKeepToTheAccountsScope(t *testing.T) {
+	srv, database := fleetServer(t)
+	lab := &db.DeviceGroup{Name: "Lab", SourceType: "manual"}
+	if err := database.CreateDeviceGroup(lab); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.(db.PanelGroupStore).SetDeviceGroupPeers(lab.GUID, []string{"PEERAAA1"}); err != nil {
+		t.Fatal(err)
+	}
+	var stored []string
+	for _, scope := range []string{`"scope":"org"`, `"scope":"device","scope_value":"PEERBBB2"`} {
+		status, body := asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a", `{"name":"Office","type":"dns","address":"192.0.2.1",`+scope+`}`)
+		if status != http.StatusCreated {
+			t.Fatalf("store a resource: %d %s", status, body)
+		}
+		stored = append(stored, "/"+strconv.FormatInt(int64(decode(t, body)["id"].(float64)), 10))
+	}
+	var asked []string
+	srv.SetFleetScope(fakeFleetScope(&asked))
+	lists := func(device string) int { return len(commandsNamed(t, database, device, fleetResourcesCommand)) }
+	count := func() int {
+		t.Helper()
+		list, err := database.Fleet().ListFleetResources("org-a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	others := lists("PEERBBB2")
+
+	for _, scope := range []string{`"scope":"org"`, `"scope":""`, `"scope":"group","scope_value":"Lab"`, `"scope":"device","scope_value":"PEERBBB2"`, `"scope":"device","scope_value":"PEERAAA1, PEERBBB2"`} {
+		if status, body := resourceCall(t, srv, "alice", http.MethodPost, "", `{"name":"DNS","type":"dns","address":"192.0.2.2",`+scope+`}`); status != http.StatusForbidden {
+			t.Errorf("alice adds one with %s: %d %s, want 403", scope, status, body)
+		}
+	}
+	status, body := resourceCall(t, srv, "alice", http.MethodPost, "", `{"name":"DNS","type":"dns","address":"192.0.2.2","scope":"device","scope_value":"PEERAAA1"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("alice adds one for a device of the scope: %d %s", status, body)
+	}
+	own := "/" + strconv.FormatInt(int64(decode(t, body)["id"].(float64)), 10)
+	for _, change := range []string{`{"scope":"org"}`, `{"scope":"group","scope_value":"Lab"}`, `{"scope_value":"PEERBBB2"}`} {
+		if status, body := resourceCall(t, srv, "alice", http.MethodPut, own, change); status != http.StatusForbidden {
+			t.Errorf("alice changes the own one to %s: %d %s, want 403", change, status, body)
+		}
+	}
+	if status, body := resourceCall(t, srv, "alice", http.MethodPut, own, `{"address":"192.0.2.3"}`); status != http.StatusOK {
+		t.Errorf("alice changes the own one: %d %s", status, body)
+	}
+	for _, id := range stored {
+		if status, body := resourceCall(t, srv, "alice", http.MethodPut, id, `{"scope":"device","scope_value":"PEERAAA1"}`); status != http.StatusForbidden {
+			t.Errorf("alice changes one of other devices: %d %s, want 403", status, body)
+		}
+		if status, body := resourceCall(t, srv, "alice", http.MethodDelete, id, ""); status != http.StatusForbidden {
+			t.Errorf("alice deletes one of other devices: %d %s, want 403", status, body)
+		}
+	}
+	if got := lists("PEERBBB2"); got != others {
+		t.Errorf("the device outside the scope got %d lists, want still %d", got, others)
+	}
+	// The list is whole for everybody and says what the account may change
+	list := func(account, limited, want string) {
+		t.Helper()
+		status, body := resourceCall(t, srv, account, http.MethodGet, "", "")
+		out, got := decode(t, body), ""
+		for _, entry := range out["resources"].([]any) {
+			got += strconv.FormatBool(entry.(map[string]any)["can_edit"].(bool)) + " "
+		}
+		if status != http.StatusOK || got != want || strconv.FormatBool(out["limited"].(bool)) != limited {
+			t.Errorf("%s reads the list: %d %s, want limited %s and can_edit %s", account, status, body, limited, want)
+		}
+	}
+	list("alice", "true", "false false true ")
+	list("bob", "false", "true true true ")
+
+	srv.SetFleetScope(func(context.Context, string) (func(string) bool, error) { return nil, errUnreadable })
+	list("alice", "true", "false false false ")
+	for method, id := range map[string]string{http.MethodPost: "", http.MethodPut: own, http.MethodDelete: own} {
+		if status, body := resourceCall(t, srv, "alice", method, id, `{"name":"DNS","type":"dns","address":"192.0.2.4","scope":"device","scope_value":"PEERAAA1"}`); status != http.StatusInternalServerError {
+			t.Errorf("%s without a readable scope: %d %s, want 500", method, status, body)
+		}
+	}
+	if got := count(); got != 3 {
+		t.Errorf("%d resources are stored, want 3", got)
+	}
+
+	srv.SetFleetScope(fakeFleetScope(&asked))
+	if status, body := resourceCall(t, srv, "alice", http.MethodDelete, own, ""); status != http.StatusOK {
+		t.Errorf("alice deletes the own one: %d %s", status, body)
+	}
+	for _, id := range stored {
+		if status, body := resourceCall(t, srv, "bob", http.MethodDelete, id, ""); status != http.StatusOK {
+			t.Errorf("bob deletes one: %d %s", status, body)
+		}
+	}
+}
+
+// At the API port the caller's own device scope holds for resources.
+func TestFleetResourcesKeepToTheCallersScope(t *testing.T) {
+	srv := scopedFixture(t)
+	database := srv.db
+	if err := database.CreateOrganization(&db.Organization{ID: "org-a", Name: "Acme", Slug: "acme", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
+		t.Fatal(err)
+	}
+	user := &db.User{Username: "rv_op", PasswordHash: "x", Role: auth.RoleOperator}
+	if err := database.CreateUser(user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.LinkUserToOrg("org-a", user.ID, db.OrgRoleUser); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.SetRolePermission(auth.RoleOperator, auth.PermOrgManageDevices, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, device := range []string{"PEERAAA1", "PEERBBB2"} {
+		if err := database.AssignDeviceToOrg(&db.OrgDevice{OrgID: "org-a", DeviceID: device}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(id Identity, scope string) (int, string) {
+		t.Helper()
+		return callAs(t, srv, id, http.MethodPost, "/api/fleet/resources/org-a", `{"name":"DNS","type":"dns","address":"192.0.2.1",`+scope+`}`)
+	}
+	operator := Identity{Username: "rv_op", Role: auth.RoleOperator}
+	for scope, want := range map[string]int{
+		`"scope":"org"`: http.StatusForbidden,
+		`"scope":"device","scope_value":"PEERAAA1"`: http.StatusForbidden,
+		`"scope":"device","scope_value":"PEERBBB2"`: http.StatusCreated,
+	} {
+		if status, body := add(operator, scope); status != want {
+			t.Errorf("operator, %s: %d %s, want %d", scope, status, body, want)
+		}
+	}
+	if status, body := add(Identity{Username: "root", Role: auth.RoleSuperAdmin}, `"scope":"org"`); status != http.StatusCreated {
+		t.Errorf("super admin, the organization: %d %s, want 201", status, body)
+	}
+}
+
+// Names and addresses are taken with every character their type has a use
+// for. A stored text stays until it is changed, and devices get a name with
+// plain apostrophes.
+func TestFleetResourceTexts(t *testing.T) {
+	srv, database := fleetServer(t)
+	add := func(kind, name, address string) (int, string) {
+		t.Helper()
+		raw, err := json.Marshal(map[string]string{"name": name, "type": kind, "address": address, "scope": "device", "scope_value": "PEERAAA1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return asConsole(t, srv, http.MethodPost, "/api/fleet/resources/org-a", string(raw))
+	}
+	for _, c := range []struct {
+		kind, name, address string
+		want                int
+	}{
+		{"network_drive", "Z:", `\\srv\daten$`, 201},
+		{"network_drive", "Büro & Lager (2. OG)", `\\srv.example.com\Müller's files\O'Neill`, 201},
+		{"network_drive", "Web", `\\srv@SSL@8443\DavWWWRoot`, 201},
+		{"network_drive", "Slashes", `//srv/share`, 201},
+		{"printer", "Chef\u2019s printer", `\\srv\HP LaserJet, 1st floor`, 201},
+		{"printer", "Host", "print_srv-1.example.com", 201},
+		{"dns", "DNS", "192.0.2.1, 2001:db8::1;192.0.2.2", 201},
+		{"vpn", "VPN", "vpn.büro.example", 201},
+		{"proxy", "Proxy", "http://proxy.example.com:3128/", 201},
+		{"proxy", "Proxy 6", "[2001:db8::1]:3128", 201},
+		{"network_drive", "Pipe", `\\srv\share|x`, 400},
+		{"printer", "Quote", `\\srv\a"b`, 400},
+		{"printer", "Host", "print srv", 400},
+		{"dns", "DNS", "a'b", 400},
+		{"vpn", "VPN", "a;b", 400},
+		{"proxy", "Proxy", "a b", 400},
+		{"vpn", "Two\nlines", "vpn.example.com", 400},
+		{"vpn", "Two\u2028lines", "vpn.example.com", 400},
+	} {
+		if status, body := add(c.kind, c.name, c.address); status != c.want {
+			t.Errorf("%s %q at %q: %d %s, want %d", c.kind, c.name, c.address, status, body, c.want)
+		}
+	}
+	lists := commandsNamed(t, database, "PEERAAA1", fleetResourcesCommand)
+	if last := lists[len(lists)-1].Args; !strings.Contains(last, "Chef's printer") && !strings.Contains(last, `Chef\u0027s printer`) {
+		t.Errorf("the device's list: %s, want Chef's printer", last)
+	}
+
+	old := &db.FleetResource{OrgID: "org-a", Name: "Old\tname", Type: "printer", Address: "old printer", Scope: "org", Active: true}
+	if err := database.Fleet().CreateFleetResource(old); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/fleet/resources/org-a/" + strconv.FormatInt(old.ID, 10)
+	if status, body := asConsole(t, srv, http.MethodPut, path, `{"name":"Old\tname","type":"printer","address":"old printer","active":false}`); status != http.StatusOK {
+		t.Errorf("switch a stored resource off: %d %s, want 200", status, body)
+	}
+	if status, body := asConsole(t, srv, http.MethodPut, path, `{"address":"new printer"}`); status != http.StatusBadRequest {
+		t.Errorf("change its address: %d %s, want 400", status, body)
 	}
 }

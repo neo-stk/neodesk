@@ -63,6 +63,30 @@ func TestAddressBookKeepsToPermissionsAndScope(t *testing.T) {
 	}
 }
 
+// TestAddressBookTagsLeaveRemovedDevicesAlone: a removed device keeps the
+// tags it had, so it comes back with them when it is restored.
+func TestAddressBookTagsLeaveRemovedDevicesAlone(t *testing.T) {
+	srv := scopedFixture(t)
+	if err := srv.db.DeletePeer("PEERAAA1"); err != nil {
+		t.Fatal(err)
+	}
+	ab := `{"data":"{\"tags\":[\"synced\"],\"peers\":[{\"id\":\"PEERAAA1\",\"tags\":[\"synced\"]},{\"id\":\"PEERBBB2\",\"tags\":[\"synced\"]}]}"}`
+	if status, body := listenerCall(t, srv, http.MethodPost, "/api/ab", ab, map[string]string{"X-API-Key": testOperatorKey}); status != http.StatusOK {
+		t.Fatalf("POST /api/ab: %d %s", status, body)
+	}
+	peers, err := srv.db.ListPeers(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, p := range peers {
+		got[p.ID] = p.Tags
+	}
+	if got["PEERAAA1"] != "rv" || got["PEERBBB2"] != "synced" {
+		t.Errorf("tags: %v, want rv on the removed PEERAAA1 and synced on PEERBBB2", got)
+	}
+}
+
 // TestAddressBookPasswordsNeedConnect: the organization's stored connect
 // password lands in GET /api/ab only for a member that holds device.connect
 // (RV185).
