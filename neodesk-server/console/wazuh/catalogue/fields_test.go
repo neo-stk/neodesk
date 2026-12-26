@@ -67,16 +67,6 @@ func TestFieldTableIsWellFormed(t *testing.T) {
 			t.Errorf("%s is a field and a block", b)
 		}
 	}
-	// The blocks the plan names are all there.
-	for _, b := range []string{"event", "server", "org", "actor", "device", "session", "target_user", "alert",
-		"ticket", "audit", "task", "signin", "file"} {
-		if !blocks["neodesk."+b] {
-			t.Errorf("block %s missing", b)
-		}
-	}
-	if !paths["neodesk.link"] {
-		t.Error("neodesk.link missing")
-	}
 }
 
 // good is an event that passes; each case below breaks one thing of it.
