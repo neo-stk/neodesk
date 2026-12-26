@@ -1022,8 +1022,11 @@ func (s *Service) visibleDevice(ctx context.Context, c *Connection, id string) (
 	var addr string
 	err := s.o.DB.QueryRow(ctx, `SELECT p.id, COALESCE(p.hostname, ''), COALESCE(p.ip, ''), `+deviceOrg+`, `+deviceKey+` FROM peers p
 		WHERE p.id = ? AND `+peersAlive(s.o.DB)+cond, append([]any{id}, args...)...).Scan(&d.ID, &d.Host, &addr, &d.OrgID, &d.Key)
-	if err != nil {
+	if errors.Is(err, sql.ErrNoRows) {
 		return d, ErrDeviceNotVisible
+	}
+	if err != nil {
+		return d, err
 	}
 	d.Addr = normalAddr(addr)
 	if c.Scope == ScopeOrganization {
