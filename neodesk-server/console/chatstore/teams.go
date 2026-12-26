@@ -76,13 +76,13 @@ func (s *Store) SetTeam(ctx context.Context, id, title string, people []int64, g
 	if c.Kind != ConvTeam {
 		return c, ErrNotFound
 	}
-	if t := cutRunes(strings.TrimSpace(title), 120); t != "" {
-		c.Title = t
-	}
-	if err := s.save(ctx, c); err != nil {
-		return c, err
+	if title = cutRunes(strings.TrimSpace(title), 120); title != "" {
+		c.Title = title
 	}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := setTitle(ctx, tx, id, title); err != nil {
+			return err
+		}
 		if people != nil {
 			if _, err := tx.Exec(ctx, `DELETE FROM chat_members WHERE conversation_id = ?`, id); err != nil {
 				return err
@@ -102,15 +102,8 @@ func (s *Store) SetTeam(ctx context.Context, id, title string, people []int64, g
 }
 
 func setTeamMembers(ctx context.Context, tx *store.Tx, id string, people []int64, groups []string) error {
-	member := tx.Pick(`INSERT OR IGNORE INTO chat_members (conversation_id, account_id) VALUES (?, ?)`,
-		`INSERT INTO chat_members (conversation_id, account_id) VALUES (?, ?) ON CONFLICT DO NOTHING`)
-	for _, p := range people {
-		if p <= 0 {
-			continue
-		}
-		if _, err := tx.Exec(ctx, member, id, p); err != nil {
-			return err
-		}
+	if err := addMembers(ctx, tx, id, people); err != nil {
+		return err
 	}
 	group := tx.Pick(`INSERT OR IGNORE INTO chat_team_groups (conversation_id, group_guid) VALUES (?, ?)`,
 		`INSERT INTO chat_team_groups (conversation_id, group_guid) VALUES (?, ?) ON CONFLICT DO NOTHING`)
