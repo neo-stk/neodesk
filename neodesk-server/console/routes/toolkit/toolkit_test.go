@@ -122,6 +122,7 @@ func TestTextTools(t *testing.T) {
 	}{
 		{"hash", `{"text":"hello","algorithm":"md5"}`, 200, `{"success":true,"data":{"algorithm":"md5","hash":"5d41402abc4b2a76b9719d911017c592"}}`},
 		{"hash", `{"text":"hello","algorithm":"whirlpool"}`, 200, `{"success":true,"data":{"algorithm":"sha256","hash":"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"}}`},
+		{"hash", `{"text":"hello","algorithm":"MD5"}`, 200, `{"success":true,"data":{"algorithm":"sha256","hash":"2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"}}`},
 		{"hash", `{"text":7}`, 400, `{"success":false,"error":"Text is required"}`},
 		{"hash", `{"text":"` + strings.Repeat("x", maxText+1) + `"}`, 400, `{"success":false,"error":"Input too large (max 1 MB)"}`},
 		// 255 and 200 are thrown away: they would favour the first letters
