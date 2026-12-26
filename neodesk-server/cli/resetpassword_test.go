@@ -327,6 +327,12 @@ func resetFix(c *resetCase, start serverStart) []string {
 		c.Stdout = strings.Join(lines, "")
 		bugs = append(bugs, "DOCKER-QUICK-14")
 	}
+	// #1429: a warning names the settings behind the address that is no
+	// PostgreSQL one
+	if c.Stderr == "Error: Invalid URL\n" {
+		c.Stderr = "Warning: DB_TYPE=postgres but DATABASE_URL is no postgres:// address. Remove DB_TYPE, or give DATABASE_URL the PostgreSQL address\n" + c.Stderr
+		bugs = append(bugs, "#1429")
+	}
 	return bugs
 }
 
@@ -740,14 +746,17 @@ func TestResetPasswordUsesTheServersDatabase(t *testing.T) {
 	// and next to a DB_PATH
 	pgDSN, schema, drop := freshSchema(t, dsn, "nd_reset_url")
 	defer drop()
-	for _, env := range []map[string]string{
-		{"DATABASE_URL": pgDSN, "DB_URL": consoleFile},
-		{"DB_URL": pgDSN},
-		{"DB_URL": strings.Replace(pgDSN, "postgres://", "postgresql://", 1), "DB_PATH": consoleFile},
+	for _, tc := range []struct {
+		env     map[string]string
+		warning string
+	}{
+		{map[string]string{"DATABASE_URL": pgDSN, "DB_URL": consoleFile}, "Warning: DB_URL is not used: DATABASE_URL names the database\n"},
+		{map[string]string{"DB_URL": pgDSN}, ""},
+		{map[string]string{"DB_URL": strings.Replace(pgDSN, "postgres://", "postgresql://", 1), "DB_PATH": consoleFile}, ""},
 	} {
-		env["CONSOLE_DIR"] = root
-		if status, out := runReset(t, env, root); status != 0 || !strings.HasPrefix(out, "Auth database (PostgreSQL): ") {
-			t.Errorf("%v: %d %q", env, status, out)
+		tc.env["CONSOLE_DIR"] = root
+		if status, out := runReset(t, tc.env, root); status != 0 || !strings.HasPrefix(out, tc.warning+"Auth database (PostgreSQL): ") {
+			t.Errorf("%v: %d %q", tc.env, status, out)
 		}
 	}
 	cfg, err := pgx.ParseConfig(dsn)

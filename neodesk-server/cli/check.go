@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -39,6 +40,10 @@ type checkOptions struct {
 	getenv func(string) string
 	// readFile reads the install's certificate. Nil means os.ReadFile.
 	readFile func(string) ([]byte, error)
+	// own has the install's HTTPS addresses the check chose itself, each
+	// with the certificate that is set up for it. Served there, that
+	// certificate need not name 127.0.0.1.
+	own map[string]*x509.Certificate
 }
 
 // Check is "check", what scripts/installer-protocol-check.js did after an
@@ -52,16 +57,18 @@ type checkOptions struct {
 // --panel-url and --proxy-url, the script's names.
 //
 // Without --api and --panel the addresses are the install's: the client
-// API port (API_PORT), the console's port (CONSOLE_PORT, else PORT, else
+// API port (API_PORT, over HTTPS with TLS_API and a certificate), the console's port (CONSOLE_PORT, else PORT, else
 // 3375; none when it is 0) and, when HTTPS is on with a certificate, the
 // HTTPS port (HTTPS_PORT, else 5443), all on 127.0.0.1, read from the
 // environment and the env file NEODESK_ENV_FILE names (else the console's
 // .env).
 //
 // HTTPS is checked against the system's certificate authorities and the
-// install's own certificate (SSL_CERT_PATH, SSL_CA_PATH), so a
+// install's own certificates (SSL_CERT_PATH, SSL_CA_PATH, TLS_CERT), so a
 // self-signed certificate of the install passes; the script used Node's
-// own list and NODE_EXTRA_CA_CERTS. --insecure checks no certificate.
+// own list and NODE_EXTRA_CA_CERTS. On the HTTPS address the check chose
+// itself, the install's own certificate passes without naming 127.0.0.1:
+// it is made for the server's domain. --insecure checks no certificate.
 func Check(args []string, env Env) int {
 	return check(args, env, checkOptions{now: time.Now, getenv: consoleEnv(env.Getenv)})
 }
@@ -160,7 +167,15 @@ func useInstallAddresses(cfg *checkConfig, opts *checkOptions) {
 			urls = append(urls, cfg.api)
 		}
 	} else if port := orElse(value("API_PORT"), "21121"); port != "0" {
-		urls = append(urls, "http://"+net.JoinHostPort("127.0.0.1", port)+"/api/health")
+		address := net.JoinHostPort("127.0.0.1", port) + "/api/health"
+		cert, key := value("TLS_CERT"), value("TLS_KEY")
+		if envvar.SwitchOr(value("TLS_API"), false) && cert != "" && key != "" {
+			address = "https://" + address
+			trustInstallCertificates(opts, address, cert, "")
+		} else {
+			address = "http://" + address
+		}
+		urls = append(urls, address)
 	}
 	if cfg.panelGiven {
 		if cfg.hasPanel && cfg.panel != "" {
@@ -172,9 +187,9 @@ func useInstallAddresses(cfg *checkConfig, opts *checkOptions) {
 			urls = append(urls, "http://"+net.JoinHostPort("127.0.0.1", port)+"/health")
 			cert, key := value("SSL_CERT_PATH"), value("SSL_KEY_PATH")
 			if envvar.SwitchOr(value("HTTPS_ENABLED"), false) && cert != "" && key != "" {
-				https := orElse(value("HTTPS_PORT"), "5443")
-				urls = append(urls, "https://"+net.JoinHostPort("127.0.0.1", https)+"/health")
-				trustInstallCertificates(opts, cert, value("SSL_CA_PATH"))
+				address := "https://" + net.JoinHostPort("127.0.0.1", orElse(value("HTTPS_PORT"), "5443")) + "/health"
+				urls = append(urls, address)
+				trustInstallCertificates(opts, address, cert, value("SSL_CA_PATH"))
 			}
 		}
 	}
@@ -186,8 +201,9 @@ func useInstallAddresses(cfg *checkConfig, opts *checkOptions) {
 
 // trustInstallCertificates adds the install's certificate and its CA
 // bundle to the authorities HTTPS is checked against (the system's when
-// none were set). A file that cannot be read adds nothing.
-func trustInstallCertificates(opts *checkOptions, files ...string) {
+// none were set), and keeps the certificate as the own one of address. A
+// file that cannot be read adds nothing.
+func trustInstallCertificates(opts *checkOptions, address, cert, ca string) {
 	read := opts.readFile
 	if read == nil {
 		read = os.ReadFile
@@ -199,14 +215,34 @@ func trustInstallCertificates(opts *checkOptions, files ...string) {
 			opts.roots = x509.NewCertPool()
 		}
 	}
-	for _, file := range files {
-		if file == "" {
-			continue
+	if data, err := read(cert); err == nil {
+		opts.roots.AppendCertsFromPEM(data)
+		if opts.own == nil {
+			opts.own = map[string]*x509.Certificate{}
 		}
-		if pem, err := read(file); err == nil {
-			opts.roots.AppendCertsFromPEM(pem)
+		opts.own[address] = firstCertificate(data)
+	}
+	if ca == "" {
+		return
+	}
+	if data, err := read(ca); err == nil {
+		opts.roots.AppendCertsFromPEM(data)
+	}
+}
+
+// firstCertificate is the first certificate of a PEM file, the server's own
+// in a chain, or nil.
+func firstCertificate(data []byte) *x509.Certificate {
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		if block.Type == "CERTIFICATE" {
+			cert, err := x509.ParseCertificate(block.Bytes)
+			if err != nil {
+				return nil
+			}
+			return cert
 		}
 	}
+	return nil
 }
 
 type checkResult struct {
@@ -307,6 +343,11 @@ func checkEndpoint(raw string, cfg checkConfig, opts checkOptions) (checkResult,
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.timeout)
 	defer cancel()
 	var peer []*x509.Certificate
+	// own: the install's address answered with the install's certificate
+	own := func() bool {
+		cert := opts.own[raw]
+		return cert != nil && len(peer) > 0 && peer[0].Equal(cert)
+	}
 	transport := &http.Transport{
 		Proxy:              nil,
 		DisableKeepAlives:  true,
@@ -322,7 +363,10 @@ func checkEndpoint(raw string, cfg checkConfig, opts checkOptions) (checkResult,
 				if cfg.insecure {
 					return nil
 				}
-				return verifyLikeNode(state.PeerCertificates, strings.ToLower(target.Hostname()), opts)
+				if err := verifyChain(peer, opts); err != nil || own() {
+					return err
+				}
+				return verifyHost(peer[0], strings.ToLower(target.Hostname()))
 			},
 		},
 	}
@@ -353,7 +397,7 @@ func checkEndpoint(raw string, cfg checkConfig, opts checkOptions) (checkResult,
 		result.ok = res.Header.Get("Location") != ""
 	}
 	if target.Scheme == "https" && !cfg.insecure {
-		result.ok = result.ok && len(peer) > 0 && certificateHostname(subjectAltName(peer[0]), hostname)
+		result.ok = result.ok && len(peer) > 0 && (own() || certificateHostname(subjectAltName(peer[0]), hostname))
 	}
 	return result, nil
 }
@@ -365,15 +409,16 @@ var sanPrefix = regexp.MustCompile(`(?i)^(?:DNS|IP Address|IP):`)
 // is one of the names, or matches a "*.name" by its end. hostname is the
 // URL's host name, with the brackets of an IPv6 address or without them:
 // an address is compared as an address, in the form the TLS check uses,
-// so [::1] is the certificate's 0:0:0:0:0:0:0:1.
+// so [::1] is the certificate's 0:0:0:0:0:0:0:1. Capitals in either do
+// not matter.
 func certificateHostname(subjectAltName, hostname string) bool {
-	hostname = strings.TrimSuffix(strings.TrimPrefix(hostname, "["), "]")
+	hostname = strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(hostname, "["), "]"))
 	if hostname == "" {
 		return false
 	}
 	ip := canonicalIP(hostname)
 	for _, name := range strings.Split(subjectAltName, ",") {
-		name = sanPrefix.ReplaceAllString(jsbind.Trim(name), "")
+		name = strings.ToLower(sanPrefix.ReplaceAllString(jsbind.Trim(name), ""))
 		if name == "" {
 			continue
 		}
@@ -574,10 +619,10 @@ type verifyError struct{ message string }
 
 func (e *verifyError) Error() string { return e.message }
 
-// verifyLikeNode checks a server's certificate as Node's TLS client did
-// with rejectUnauthorized: the chain first (OpenSSL's messages), then the
-// host (tls.checkServerIdentity).
-func verifyLikeNode(chain []*x509.Certificate, host string, opts checkOptions) error {
+// verifyChain checks a server's certificate chain as Node's TLS client did
+// with rejectUnauthorized, with OpenSSL's messages. The host is checked
+// after it (verifyHost).
+func verifyChain(chain []*x509.Certificate, opts checkOptions) error {
 	if len(chain) == 0 {
 		return &verifyError{"unable to verify the first certificate"}
 	}
@@ -620,6 +665,12 @@ func verifyLikeNode(chain []*x509.Certificate, host string, opts checkOptions) e
 		}
 		return &verifyError{err.Error()}
 	}
+	return nil
+}
+
+// verifyHost checks that a certificate is for the host
+// (tls.checkServerIdentity).
+func verifyHost(leaf *x509.Certificate, host string) error {
 	if reason := serverIdentity(host, subjectAltName(leaf), leaf.Subject.CommonName); reason != "" {
 		return &verifyError{"Hostname/IP does not match certificate's altnames: " + reason}
 	}

@@ -1,6 +1,10 @@
 package envvar
 
-import "strings"
+import (
+	"fmt"
+	"io"
+	"strings"
+)
 
 // Database is the database the environment names for the server, the
 // console and reset-password.
@@ -14,6 +18,14 @@ type Database struct {
 	// Warnings name the variables that are set but not used, for the log.
 	// They hold no values, so no password reaches a log.
 	Warnings []string
+}
+
+// Warn prints the warnings, for a command: the server writes them to its
+// log.
+func (d Database) Warn(w io.Writer) {
+	for _, warning := range d.Warnings {
+		fmt.Fprintf(w, "Warning: %s\n", warning)
+	}
 }
 
 // DatabaseFrom reads the database from DATABASE_URL, whose scheme gives

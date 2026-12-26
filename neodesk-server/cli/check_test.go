@@ -121,6 +121,14 @@ var ipv6Matches = map[string]string{
 	"::ffff:127.0.0.1": "IP Address:0:0:0:0:0:FFFF:7F00:1",
 }
 
+// capitalMatches are hosts with the certificate entry that is the same
+// name in other letter case. The script compared the case, although its
+// TLS check before had let the name pass.
+var capitalMatches = map[string]string{
+	"LOCALHOST":          "DNS:localhost",
+	"panel.example.test": "DNS:PANEL.Example.Test",
+}
+
 func TestCertificateHostnameLikeNode(t *testing.T) {
 	v := loadCheckVectors(t)
 	changed := 0
@@ -129,6 +137,9 @@ func TestCertificateHostnameLikeNode(t *testing.T) {
 		if entry, ok := ipv6Matches[c.Host]; ok && strings.Contains(c.SAN, entry) {
 			want = true
 			changed++
+		}
+		if entry, ok := capitalMatches[c.Host]; ok && strings.Contains(c.SAN, entry) {
+			want = true
 		}
 		if got := certificateHostname(c.SAN, c.Host); got != want {
 			t.Errorf("%q for %q: %v, want %v (Node %v)", c.SAN, c.Host, got, want, c.Match)
@@ -162,6 +173,47 @@ func TestCertificateHostnameOfIPv6(t *testing.T) {
 		if got := certificateHostname(c.san, c.host); got != c.want {
 			t.Errorf("%q for %q: %v, want %v", c.san, c.host, got, c.want)
 		}
+	}
+}
+
+// On the HTTPS address the check chose itself, the certificate that is set
+// up passes although it names only the server's domain. Another certificate
+// there, and the same one on an address someone gave, still fail.
+func TestCheckTakesTheInstallsOwnCertificate(t *testing.T) {
+	ports := checkServers(t)
+	certs := filepath.Join("testdata", "certs")
+	domain := filepath.Join(certs, "wronghost.pem")
+	now := func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) }
+	run := func(cert string, args ...string) (int, string) {
+		env, out, _ := testEnv(nil)
+		settings := map[string]string{
+			"API_PORT": "0", "CONSOLE_PORT": strconv.Itoa(ports["HTTP"]),
+			"HTTPS_ENABLED": "true", "HTTPS_PORT": strconv.Itoa(ports["WRONGHOST"]),
+			"SSL_CERT_PATH": cert, "SSL_KEY_PATH": "key.pem", "SSL_CA_PATH": filepath.Join(certs, "ca.pem"),
+		}
+		code := check(args, env, checkOptions{now: now, getenv: func(key string) string { return settings[key] }})
+		return code, out.String()
+	}
+	if code, out := run(domain); code != 0 {
+		t.Errorf("the certificate that is set up: exit %d\n%s", code, out)
+	}
+	if code, out := run(filepath.Join(certs, "good.pem")); code != 1 || !strings.Contains(out, "does not match certificate's altnames") {
+		t.Errorf("another certificate: exit %d\n%s", code, out)
+	}
+
+	// The API port with TLS_API speaks HTTPS alone
+	settings := map[string]string{
+		"API_PORT": strconv.Itoa(ports["WRONGHOST"]), "TLS_API": "Y", "TLS_CERT": domain, "TLS_KEY": "key.pem",
+		"CONSOLE_PORT": "0", "SSL_CA_PATH": filepath.Join(certs, "ca.pem"),
+	}
+	env, out, _ := testEnv(nil)
+	if code := check(nil, env, checkOptions{now: now, getenv: func(key string) string { return settings[key] }}); code != 0 || !strings.Contains(out.String(), "PASS https://") {
+		t.Errorf("the API with TLS_API: exit %d\n%s", code, out.String())
+	}
+
+	given := "https://localhost:" + strconv.Itoa(ports["WRONGHOST"]) + "/health"
+	if code, out := run(domain, "--proxy", given); code != 1 || !strings.Contains(out, "FAIL "+given) {
+		t.Errorf("an address someone gave: exit %d\n%s", code, out)
 	}
 }
 

@@ -2,11 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"crypto/rand"
 	"database/sql"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -47,6 +50,61 @@ func TestPasswordSignIn(t *testing.T) {
 		return stdlib.OpenDB(*cfg)
 	}
 	checkPasswordSignIn(t, "PostgreSQL", map[string]string{"DB_TYPE": "postgres", "DATABASE_URL": pgDSN, "CONSOLE_DIR": root}, root, openPG, "$")
+}
+
+// In a shell without the server's settings the commands find no database, or
+// one that is not the server's: they say where they looked, change nothing
+// and leave no file behind.
+func TestSettingsCommandsNeedTheServersDatabase(t *testing.T) {
+	root := t.TempDir()
+	missing, other := filepath.Join(root, "missing.sqlite3"), filepath.Join(root, "other.sqlite3")
+	d, err := sql.Open("sqlite", "file:"+other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`CREATE TABLE notes (id INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = d.Close()
+	opts := resetOptions{exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: root}
+	for _, file := range []string{missing, other} {
+		env := map[string]string{"DB_PATH": file, "CONSOLE_DIR": root}
+		for name, run := range map[string]func(Env) int{
+			"password-sign-in on":      func(e Env) int { return passwordSignIn([]string{"on"}, e, opts) },
+			"console-allow-from clear": func(e Env) int { return consoleAllowFrom([]string{"clear"}, e, opts) },
+		} {
+			var out bytes.Buffer
+			status := run(Env{Stdout: &out, Stderr: &out, Getenv: func(k string) string { return env[k] }})
+			if status != 1 || !strings.Contains(out.String(), file) {
+				t.Errorf("%s with %s: %d %q", name, filepath.Base(file), status, out.String())
+			}
+		}
+	}
+	if _, err := os.Stat(missing); !os.IsNotExist(err) {
+		t.Errorf("a database was made at the missing path: %v", err)
+	}
+}
+
+// A command that works on another database than DATABASE_URL names says so.
+func TestCommandsWarnAboutTheDatabaseSettings(t *testing.T) {
+	root := t.TempDir()
+	env := map[string]string{"DATABASE_URL": "postgres://neodesk@db.example/neodesk", "DB_TYPE": "sqlite", "DB_PATH": filepath.Join(root, "db.sqlite3"), "CONSOLE_DIR": root}
+	opts := resetOptions{exists: func(p string) bool { _, err := os.Stat(p); return err == nil }, cwd: root,
+		random: rand.Reader, terminal: func(io.Reader) bool { return false }}
+	for name, run := range map[string]func(Env) int{
+		"password-sign-in":   func(e Env) int { return passwordSignIn([]string{"status"}, e, opts) },
+		"console-allow-from": func(e Env) int { return consoleAllowFrom([]string{"status"}, e, opts) },
+		"reset-password":     func(e Env) int { return resetPassword([]string{"admin"}, e, opts) },
+	} {
+		var out, stderr bytes.Buffer
+		run(Env{Stdin: strings.NewReader("a-long-new-password-77\n"), Stdout: &out, Stderr: &stderr, Now: time.Now, GOOS: "linux", Getenv: func(k string) string { return env[k] }})
+		if n := strings.Count(stderr.String(), "Warning: DATABASE_URL names a PostgreSQL database but DB_TYPE=sqlite"); n != 1 {
+			t.Errorf("%s: %d warnings on standard error: %q", name, n, stderr.String())
+		}
+		if strings.Contains(out.String(), "Warning") {
+			t.Errorf("%s: a warning on standard output: %q", name, out.String())
+		}
+	}
 }
 
 func checkPasswordSignIn(t *testing.T, name string, env map[string]string, cwd string, open func() *sql.DB, mark string) {
