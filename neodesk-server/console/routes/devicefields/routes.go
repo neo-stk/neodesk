@@ -35,6 +35,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -43,6 +44,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 )
 
 type handlers struct {
@@ -137,7 +139,8 @@ func (h *handlers) refuse(w http.ResponseWriter, r *http.Request, err error) {
 func Refuse(d *kit.Deps, w http.ResponseWriter, r *http.Request, err error) {
 	if ref := devicefields.IsRefusal(err); ref != nil {
 		key := "customfields.err_" + ref.Code
-		text := kit.T(r, key, kit.Vars("count", ref.Count, "key", ref.Key, "max", devicefields.MaxFields))
+		text := kit.T(r, key, kit.Vars("count", ref.Count, "key", ref.Key, "max", devicefields.MaxFields,
+			"size", humanize.System(time.UTC).Bytes(devicefields.MaxImportBytes)))
 		if text == key || text == "" {
 			text = ref.English
 		}

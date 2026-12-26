@@ -295,7 +295,8 @@ func TestExportIsSafeInSpreadsheetsAndImportsBack(t *testing.T) {
 		}
 	}
 	big := "id,note\n" + strings.Repeat("PC1,"+strings.Repeat("x", 100)+"\n", 21000)
-	if got := admin.Do("POST", "/api/device-fields/import?dry_run=true", big, "Content-Type", "text/csv"); got.Status != 413 || read(t, got).Code != "device_field_import_too_large" {
+	got = admin.Do("POST", "/api/device-fields/import?dry_run=true", big, "Content-Type", "text/csv")
+	if a := read(t, got); got.Status != 413 || a.Code != "device_field_import_too_large" || a.Error != "The file is larger than 2 MB." || a.Count != 0 {
 		t.Errorf("a file over the limit: %d %.200s", got.Status, got.Body)
 	}
 }

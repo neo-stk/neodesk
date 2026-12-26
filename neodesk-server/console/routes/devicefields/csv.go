@@ -192,7 +192,7 @@ func readImport(r *http.Request) (*importInput, error) {
 
 func tooLarge() error {
 	return &devicefields.Refusal{Status: http.StatusRequestEntityTooLarge, Code: "import_too_large",
-		Count: devicefields.MaxImportBytes >> 20, English: "The file is larger than " + humanize.System(time.UTC).Bytes(devicefields.MaxImportBytes)}
+		English: "The file is larger than " + humanize.System(time.UTC).Bytes(devicefields.MaxImportBytes)}
 }
 
 // importProblem is a problem of the plan as the answer gives it, with the
