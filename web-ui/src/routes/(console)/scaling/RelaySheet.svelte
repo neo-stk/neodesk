@@ -38,7 +38,7 @@
 				address: v.address.trim(),
 				location: v.location.trim(),
 				max_sessions: parseInt(v.maxSessions, 10) || 50,
-				max_bandwidth_bps: (parseInt(v.maxBandwidth, 10) || 100) * 1e6
+				max_bandwidth_bps: Math.round((Number(v.maxBandwidth) || 100) * 1e6)
 			};
 			try {
 				await saveRelay(relay?.id ?? null, body);
