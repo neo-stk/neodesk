@@ -235,6 +235,40 @@ func TestBlocklistIPSpellings(t *testing.T) {
 	}
 }
 
+// Loading the file again drops what was taken out of it and keeps what was
+// blocked at run time.
+func TestLoadingTheFileAgainDropsRemovedEntries(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blocklist.txt")
+	write := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bl := NewBlocklist()
+	write("203.0.113.7\n203.0.113.8\n10.0.0.0/8\n")
+	if err := bl.LoadFromFile(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := bl.UseStore(&memStore{rows: map[[2]string]db.BlocklistEntry{}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := bl.BlockID("123456789", "revoked via panel"); err != nil {
+		t.Fatal(err)
+	}
+
+	write("203.0.113.8\n10.0.0.0/8\n")
+	if err := bl.LoadFromFile(path); err != nil {
+		t.Fatal(err)
+	}
+	if bl.IsIPBlocked("203.0.113.7") {
+		t.Error("an address taken out of the file is still blocked")
+	}
+	if !bl.IsIPBlocked("203.0.113.8") || !bl.IsIPBlocked("10.1.2.3") || !bl.IsIDBlocked("123456789") || bl.Count() != 3 {
+		t.Errorf("after the reload: %+v", bl.List())
+	}
+}
+
 // A network blocked twice, also in another spelling, is one entry, and one
 // unblock ends it here and in the store.
 func TestANetworkBlockedTwiceIsUnblockedOnce(t *testing.T) {

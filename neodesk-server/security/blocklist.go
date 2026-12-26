@@ -87,7 +87,15 @@ func NewBlocklist() *Blocklist {
 // File format: one entry per line, lines starting with # are comments.
 // Lines can be: bare IPs, CIDR notation, or device IDs prefixed with "id:".
 // Optional reason after a comma: "192.168.1.1,brute force attempt"
+// A file loaded before is read again like Reload, so an entry taken out of
+// it goes too.
 func (b *Blocklist) LoadFromFile(path string) error {
+	b.mu.RLock()
+	again := path != "" && b.filePath == path
+	b.mu.RUnlock()
+	if again {
+		return b.Reload()
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
