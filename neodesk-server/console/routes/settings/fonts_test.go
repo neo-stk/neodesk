@@ -104,9 +104,9 @@ func TestDownloadFont(t *testing.T) {
 			`{"family":""}`:                        `400 {"success":false,"error":"Font family is required"}`,
 			`{"family":12}`:                        `400 {"success":false,"error":"Font family is required"}`,
 			`["Inter"]`:                            `400 {"success":false,"error":"Font family is required"}`,
-			`{"family":"Inter","weights":"400"}`:   `500 {"success":false,"error":"weights.filter is not a function"}`,
-			`{"family":"Other","weights":{"a":1}}`: `500 {"success":false,"error":"weights.filter is not a function"}`,
-			`{"family":"你好"}`:                      `500 {"success":false,"error":"Invalid font family name"}`,
+			`{"family":"Inter","weights":"400"}`:   `400 {"success":false,"error":"weights must be a list such as [\"400\",\"700\"]"}`,
+			`{"family":"Other","weights":{"a":1}}`: `400 {"success":false,"error":"weights must be a list such as [\"400\",\"700\"]"}`,
+			`{"family":"你好"}`:                      `400 {"success":false,"error":"Invalid font family name"}`,
 		} {
 			res := admin.Do("POST", "/api/settings/fonts/download", body)
 			if strconv.Itoa(res.Status)+" "+res.Body != want {

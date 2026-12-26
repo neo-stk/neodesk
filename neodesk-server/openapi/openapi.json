@@ -62309,7 +62309,7 @@
       }
      },
      "400": {
-      "description": "No family (\"Font family is required\")",
+      "description": "No family (\"Font family is required\"), a family without a letter or digit, or weights that are no list",
       "content": {
        "application/json": {
         "schema": {
