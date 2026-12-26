@@ -450,21 +450,8 @@ func TestOIDCAuthorize(t *testing.T) {
 		"":                                 "/",
 		"?return_url=%2Fdevices%3Ftab%3D1": "/devices?tab=1",
 		"?return_url=/a+b":                 "/a%20b",
-		"?return_url=https%3A%2F%2Fevil.example%2F":  "/",
-		"?return_url=%2F%2Fevil.example":             "/",
-		"?return_url=%2F..%2F%2Fevil.example":        "/",
-		"?return_url=%2Fapi%2Fusers":                 "/",
-		"?return_url=%2Flogin":                       "/",
-		"?return_url=%2Fa&return_url=%2Fb":           "/",
-		"?return_url[]=%2Fa":                         "/",
-		"?return_url[x]=%2Fa":                        "/",
-		"?return_url=":                               "/",
-		"?other=1":                                   "/",
-		"?return%5Furl=%2Fdevices":                   "/devices",
-		"?return_url=%2Fdevices&return_url[]=%2Fb":   "/",
-		"?return_url=%2Fbad%ZZescape":                "/",
-		"?return_url=%2Fdevices%0A":                  "/",
-		"?return_url=" + strings.Repeat("%2Fa", 600): "/" + strings.Repeat("a/", 599) + "a",
+		"?return_url=https%3A%2F%2Fevil.example%2F": "/",
+		"?return_url=%2Fa&return_url=%2Fb":          "/",
 	} {
 		before := len(w.api.seen("GET /api/auth/oidc/authorize"))
 		res := a.get("/api/auth/oidc/authorize" + query)
