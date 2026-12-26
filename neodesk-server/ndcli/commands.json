@@ -15235,6 +15235,10 @@
    "reason": "The RustDesk client API: desktop clients call it with their own sign-in."
   },
   {
+   "route": "GET /api/peers/{id}",
+   "reason": "The client API: the apps call it with their own sign-in."
+  },
+  {
    "route": "GET /api/public/server-attestation",
    "reason": "Used by the person who got a link or the device that joins with it, not by an admin."
   },

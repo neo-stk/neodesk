@@ -1647,6 +1647,10 @@ func (s *Server) handleClientPeersList(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetPeer(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
+	if atClientPort(r) {
+		s.handleClientPeer(w, r, id)
+		return
+	}
 
 	// Org scope check: org-scoped users can only access devices in their org.
 	if !s.deviceInScope(w, r, id) {

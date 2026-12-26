@@ -106,6 +106,15 @@ var wanPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^/api/companion-update/(generic|embedded)/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}/[A-Za-z0-9_-][A-Za-z0-9._-]{0,199}$`),
 }
 
+// PeerPath reports the path of one device by a plain device ID, which takes
+// GET only and is answered from the account's /api/peers. "online" is a list
+// of the server's API, which this port doesn't have.
+func PeerPath(p string) bool {
+	return wanPeer.MatchString(p) && p != "/api/peers/online"
+}
+
+var wanPeer = regexp.MustCompile(`^/api/peers/[A-Za-z0-9_-]{6,16}$`)
+
 // wanAssignPath is the app's --assign, with up to a dozen names and a note
 // the administrator writes.
 var wanAssignPath = regexp.MustCompile(`^/api/devices/[A-Za-z0-9_-]{1,36}/assign$`)
@@ -971,13 +980,11 @@ func wanPathStatus(p, method string) int {
 				return 0
 			}
 		}
-		for _, pattern := range wanPatterns {
-			if pattern.MatchString(p) {
-				if method != http.MethodGet && method != http.MethodOptions {
-					return http.StatusMethodNotAllowed
-				}
-				return 0
+		if PeerPath(p) || slices.ContainsFunc(wanPatterns, func(pattern *regexp.Regexp) bool { return pattern.MatchString(p) }) {
+			if method != http.MethodGet && method != http.MethodOptions {
+				return http.StatusMethodNotAllowed
 			}
+			return 0
 		}
 		return http.StatusNotFound
 	}

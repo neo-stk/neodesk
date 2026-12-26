@@ -50,6 +50,7 @@ client-http	GET /api/login-options	console/routes/rustdeskapi/routes.go	identity
 client-http	GET /api/nd/register-status	console/routes/registration/routes.go	credential
 client-http	GET /api/peer-key/{id}	console/routes/rustdeskapi/routes.go	tenant-resource
 client-http	GET /api/peers	console/routes/rustdeskapi/routes.go	device
+client-http	GET /api/peers/{id}	console/routes/rustdeskapi/routes.go	device
 client-http	GET /api/server-key	console/routes/rustdeskapi/routes.go	public
 client-http	GET /api/server-key/fingerprint	console/routes/rustdeskapi/routes.go	public
 client-http	GET /api/software	console/routes/rustdeskapi/routes.go	public
@@ -119,6 +120,7 @@ console-early	GET /api/nd/operator/sessions	console/routes/ndapi/routes.go	tenan
 console-early	GET /api/nd/server-info	console/routes/ndapi/routes.go	tenant-resource
 console-early	GET /api/peer-key/{id}	console/routes/rustdeskapi/routes.go	tenant-resource
 console-early	GET /api/peers	console/routes/rustdeskapi/routes.go	device
+console-early	GET /api/peers/{id}	console/routes/rustdeskapi/routes.go	device
 console-early	GET /api/server-key	console/routes/rustdeskapi/routes.go	public
 console-early	GET /api/server-key/fingerprint	console/routes/rustdeskapi/routes.go	public
 console-early	GET /api/software	console/routes/rustdeskapi/routes.go	public

@@ -829,6 +829,17 @@ func TestClientAPIPathList(t *testing.T) {
 		{"GET", "/api/peer-key/abc_DEF-123", 200},
 		{"POST", "/api/peer-key/abc", 405},
 		{"GET", "/api/peer-key/" + strings.Repeat("a", 33), 404},
+		// one device by its plain ID, and nothing below it
+		{"GET", "/api/peers/123456789", 200},
+		{"GET", "/api/peers/office_pc-2", 200},
+		{"POST", "/api/peers/123456789", 405},
+		{"DELETE", "/api/peers/123456789", 405},
+		{"GET", "/api/peers/123456789/", 404},
+		{"GET", "/api/peers/123456789/status", 404},
+		{"GET", "/api/peers/12345%36789", 404},
+		{"GET", "/api/peers/12345", 404},
+		{"GET", "/api/peers/" + strings.Repeat("1", 17), 404},
+		{"GET", "/api/peers/online", 404},
 		// a strategy takes the methods its routes serve: GET and DELETE,
 		// and a PUT of its status (RustDesk's strategies.py, #649)
 		{"GET", "/api/strategies/01234567-89AB-cdef-0123-456789abcdef", 200},

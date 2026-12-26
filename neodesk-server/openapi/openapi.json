@@ -103387,7 +103387,7 @@
    "get": {
     "operationId": "serverGetPeersId",
     "summary": "Show one device with its live status",
-    "description": "An account limited to an organization or to device groups gets 403 for a device outside them.",
+    "description": "An account limited to an organization or to device groups gets 403 for a device outside them. The client API port (21121), which callers outside the server get on port 21114 too, answers the apps with the device as GET /peers/list shows it to the account, and with 404 for every other device. The temporary computer of a quick support session is there while the session is open.",
     "tags": [
      "server devices"
     ],

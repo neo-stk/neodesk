@@ -55,21 +55,47 @@ func (s *Server) loadRustDeskPeerByID(username, role string) (peerByID map[strin
 
 // buildRustDeskPeerList mirrors web-nodejs getRustDeskPeerList (folders, groups, tags, ACL).
 func (s *Server) buildRustDeskPeerList(r *http.Request) ([]map[string]any, int) {
+	params := parseRustDeskPeerListParams(r)
+	result := s.rustDeskPeers(r, params)
+	total := len(result)
+	page := params.page
+	pageSize := params.pageSize
+	if pageSize > 0 && total > pageSize {
+		start := (page - 1) * pageSize
+		if start < 0 {
+			start = 0
+		}
+		end := start + pageSize
+		if end > total {
+			end = total
+		}
+		if start >= total {
+			result = []map[string]any{}
+		} else {
+			result = result[start:end]
+		}
+	}
+
+	return result, total
+}
+
+// rustDeskPeers is buildRustDeskPeerList before its pages.
+func (s *Server) rustDeskPeers(r *http.Request, params rustDeskPeerListParams) []map[string]any {
 	username := getUsernameFromCtx(r)
 	role := getRoleFromCtx(r)
 	if username == "" || role == auth.RolePro || !s.roleHolds(role, auth.PermDeviceView) {
-		return nil, 0
+		return nil
 	}
 
 	user := s.rustDeskUserForGroups(r, username, role)
 	if user == nil {
-		return nil, 0
+		return nil
 	}
 
 	var allowedIDs map[string]bool
 	peerByID, allowedIDs := s.loadRustDeskPeerByID(username, role)
 	if !s.canBrowseRustDeskInventory(role) && len(allowedIDs) == 0 {
-		return nil, 0
+		return nil
 	}
 
 	folderAssignments := map[string]int64{}
@@ -95,7 +121,7 @@ func (s *Server) buildRustDeskPeerList(r *http.Request) ([]map[string]any, int) 
 	visiblePeer, err := s.rustDeskVisiblePeerSet(user, role, peerByID)
 	if err != nil {
 		log.Printf("[api] No devices for %s: %v", username, err)
-		return nil, 0
+		return nil
 	}
 	if !s.canBrowseRustDeskInventory(role) {
 		filtered := make(map[string]*db.Peer, len(allowedIDs))
@@ -117,7 +143,6 @@ func (s *Server) buildRustDeskPeerList(r *http.Request) ([]map[string]any, int) 
 		peerByID = filtered
 	}
 
-	params := parseRustDeskPeerListParams(r)
 	peerByID = filterPeersByRustDeskParams(s, peerByID, folderAssignments, params, user, role)
 
 	deviceGroups := s.buildRustDeskDeviceGroupsFromContext(user, role, peerByID, folderAssignments)
@@ -129,27 +154,7 @@ func (s *Server) buildRustDeskPeerList(r *http.Request) ([]map[string]any, int) 
 	for _, p := range peerByID {
 		result = append(result, rustDeskPeerPayload(s, p, folderAssignments, folderNames, manualGroupNames, sysinfoMap, abPeerMap))
 	}
-
-	total := len(result)
-	page := params.page
-	pageSize := params.pageSize
-	if pageSize > 0 && total > pageSize {
-		start := (page - 1) * pageSize
-		if start < 0 {
-			start = 0
-		}
-		end := start + pageSize
-		if end > total {
-			end = total
-		}
-		if start >= total {
-			result = []map[string]any{}
-		} else {
-			result = result[start:end]
-		}
-	}
-
-	return result, total
+	return result
 }
 
 func (s *Server) canBrowseRustDeskInventory(role string) bool {
@@ -204,6 +209,8 @@ type rustDeskPeerListParams struct {
 	folderID *int64
 	groupRef string
 	tags     []string
+	// id names the one device that is asked for
+	id string
 }
 
 func parseRustDeskPeerListParams(r *http.Request) rustDeskPeerListParams {
@@ -316,6 +323,12 @@ func filterPeersByRustDeskParams(
 	user *db.User,
 	role string,
 ) map[string]*db.Peer {
+	if params.id != "" {
+		if p := peerByID[params.id]; p != nil {
+			return map[string]*db.Peer{params.id: p}
+		}
+		return nil
+	}
 	if params.folderID != nil {
 		out := make(map[string]*db.Peer)
 		for id, p := range peerByID {

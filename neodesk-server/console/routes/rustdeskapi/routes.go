@@ -126,6 +126,7 @@ func Register(d *kit.Deps) {
 	r.Get("/api/users", h.users, unlessBearer)
 	r.Get("/api/peers", h.peers, unlessBearer)
 	r.All("/api/peers/list", h.peersList, auth)
+	r.Get("/api/peers/{id}", h.peer, auth)
 	r.Get("/api/device-group/accessible", h.sendDeviceGroups(true), auth)
 	r.Get("/api/group", h.sendDeviceGroups(false), auth)
 	r.Get("/api/group/get", h.sendDeviceGroups(false), auth)

@@ -106,7 +106,7 @@ type Options struct {
 	// (api.Server.InternalHandler).
 	API http.Handler
 	// APIListener is what the API server's listener serves
-	// (api.Server.ListenerHandler). The client API port in proxy mode
+	// (api.Server.ClientPortHandler). The client API port in proxy mode
 	// passes its clients' requests to it, each with the client's address.
 	// nil sends them to the API's address over a connection.
 	APIListener http.Handler
