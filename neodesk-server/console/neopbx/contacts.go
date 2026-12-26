@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/people"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
@@ -115,10 +116,10 @@ func PeopleByPhone(ctx context.Context, db *store.DB, e164 string) ([]Person, er
 // address holds q.
 func PeopleByText(ctx context.Context, db *store.DB, q string) ([]Person, error) {
 	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(q)) + "%"
-	holds := func(column string) string {
-		return store.FoldCaseSQL(db.Dialect(), `COALESCE(`+column+`, '')`) + ` LIKE ? ESCAPE '\'`
+	holds := func(expr string) string {
+		return store.FoldCaseSQL(db.Dialect(), `COALESCE(`+expr+`, '')`) + ` LIKE ? ESCAPE '\'`
 	}
-	all, err := scanPeople(ctx, db, "("+holds("username")+" OR "+holds("first_name")+" OR "+holds("last_name")+" OR "+holds("email")+")", like, like, like, like)
+	all, err := scanPeople(ctx, db, "("+holds("username")+" OR "+holds(people.FullNameSQL("users"))+" OR "+holds("email")+")", like, like, like)
 	if err != nil {
 		return nil, err
 	}
