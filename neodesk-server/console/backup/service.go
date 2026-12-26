@@ -404,7 +404,7 @@ func (s *Service) CreateFullBackup(ctx context.Context) ([]byte, string, error) 
 	// console/auth.db, which no restore reads.
 	var sqliteCopy []byte
 	if p.consoleDB != "" {
-		if sqliteCopy, err = copySQLite(ctx, s.o.Store); err != nil {
+		if sqliteCopy, err = copySQLite(ctx, s.o.Store, p.consoleDB); err != nil {
 			return nil, "", fmt.Errorf("back up the database: %w", err)
 		}
 	}

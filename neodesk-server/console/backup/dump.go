@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -59,6 +60,50 @@ func DumpAllTables(ctx context.Context, db *store.DB) ([]byte, error) {
 	})
 	return dump, err
 }
+
+// DumpTables returns the names of the tables in a dump. It reads over the
+// rows without keeping them, since a dump can be large, and fails when the
+// text breaks off.
+func DumpTables(dump []byte) ([]string, error) {
+	var names []string
+	depth, inTables, next := 0, false, false
+	for i := 0; i < len(dump); i++ {
+		switch dump[i] {
+		case '{', '[':
+			depth++
+			inTables = inTables || next && depth == 2
+			next = false
+		case '}', ']':
+			depth--
+			inTables = inTables && depth >= 2
+		case '"':
+			start := i + 1
+			for i++; i < len(dump) && dump[i] != '"'; i++ {
+				if dump[i] == '\\' {
+					i++
+				}
+			}
+			if i >= len(dump) {
+				return nil, errDumpBrokenOff
+			}
+			if i+1 < len(dump) && dump[i+1] == ':' {
+				key := dump[start:i]
+				switch {
+				case depth == 1:
+					next = string(key) == "tables"
+				case depth == 2 && inTables:
+					names = append(names, string(key))
+				}
+			}
+		}
+	}
+	if depth != 0 || len(dump) == 0 {
+		return nil, errDumpBrokenOff
+	}
+	return names, nil
+}
+
+var errDumpBrokenOff = errors.New("the dump of the database breaks off")
 
 func dumpAllTables(ctx context.Context, db store.Querier) ([]byte, error) {
 	engine := "sqlite"

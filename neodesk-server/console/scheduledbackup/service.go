@@ -17,7 +17,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -607,9 +606,8 @@ func (s *Service) check(archive []byte) backup.Validation {
 			v.Errors = append(v.Errors, "Archive is missing "+name)
 		}
 	}
-	var dump struct{ Tables map[string]json.RawMessage }
-	data, _ := v.Files.Get("console/data.json")
-	if err := json.Unmarshal(data, &dump); err != nil || len(dump.Tables) == 0 {
+	dump, _ := v.Files.Get("console/data.json")
+	if tables, err := backup.DumpTables(dump); err != nil || len(tables) == 0 {
 		v.Errors = append(v.Errors, "Archive holds no tables of the database (console/data.json)")
 	}
 	v.Valid = len(v.Errors) == 0
