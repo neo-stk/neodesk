@@ -182,8 +182,7 @@ func noticeRecipients(ctx context.Context, d *kit.Deps, target sweepAccount, acc
 }
 
 // expiryNotice tells the admins once that an account ends within a week.
-// Without mail settings nothing is sent and nothing noted, so the notice
-// goes out once mail works.
+// Until a mail went out nothing is noted, so the next run tries again.
 func expiryNotice(ctx context.Context, d *kit.Deps, life *lifecycle.Store, a sweepAccount, st lifecycle.State, accounts []sweepAccount, now time.Time) error {
 	if !accountmail.Ready(ctx, d) {
 		return nil
@@ -193,11 +192,17 @@ func expiryNotice(ctx context.Context, d *kit.Deps, life *lifecycle.Store, a swe
 		return err
 	}
 	base := accountmail.Base(d, "")
+	told := false
 	for _, admin := range admins {
 		t, lang, zone := securitymail.ReaderOf(ctx, d, admin.ID)
-		if _, err := accountmail.Send(ctx, d, admin.Email, ExpiryMail(t, lang, zone, base, a.Username, st.ExpiresAt)); err != nil {
+		sent, err := accountmail.Send(ctx, d, admin.Email, ExpiryMail(t, lang, zone, base, a.Username, st.ExpiresAt))
+		if err != nil {
 			d.Log.Error("Expiry notice error:", err.Error())
 		}
+		told = told || sent && err == nil
+	}
+	if !told {
+		return nil
 	}
 	return life.Update(ctx, a.ID, func(s *lifecycle.State) { s.ExpiryNoticeAt = now.UTC() })
 }

@@ -192,6 +192,28 @@ func TestEndDateNotice(t *testing.T) {
 	}
 }
 
+// A notice no mail server took is tried again at the next run.
+func TestEndDateNoticeIsTriedAgain(t *testing.T) {
+	w, box := mailWorld(t, true)
+	setColumn(t, w, routetest.RoleIDs["admin"], "email", "admin@example.test")
+	end := time.Now().Add(3 * 24 * time.Hour).UTC().Truncate(time.Second)
+	expect(t, "set", w.As("admin").Do("PATCH", "/api/users/5", `{"expires_at":"`+end.Format(time.RFC3339)+`"}`), 200, "")
+	for _, run := range []struct {
+		down bool
+		want int
+	}{{true, 0}, {false, 1}, {false, 1}} {
+		box.mu.Lock()
+		box.fail = run.down
+		box.mu.Unlock()
+		if err := users.Sweep(context.Background(), w.Server.Deps(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(box.mailTo("admin@example.test")); n != run.want {
+			t.Fatalf("mail server down %v: %d notices, want %d", run.down, n, run.want)
+		}
+	}
+}
+
 // The last Super admin that can sign in is never deleted, disabled,
 // demoted or given an end date, and the job never disables it: a disabled
 // Super admin does not count.
