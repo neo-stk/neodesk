@@ -78816,6 +78816,16 @@
         }
        }
       }
+     },
+     "500": {
+      "description": "The address book could not be saved",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "security": [
@@ -78950,6 +78960,16 @@
      },
      "413": {
       "description": "The address book is larger than 512 kB",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
+     },
+     "500": {
+      "description": "The address book could not be saved",
       "content": {
        "application/json": {
         "schema": {
@@ -102517,6 +102537,16 @@
      },
      "403": {
       "$ref": "#/components/responses/ServerForbidden"
+     },
+     "500": {
+      "description": "The access policy could not be read",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerError"
+        }
+       }
+      }
      }
     },
     "x-permission": "device.view",

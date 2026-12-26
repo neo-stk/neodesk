@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
@@ -188,5 +189,35 @@ func TestOwnBookKeepsChangesOfBothPorts(t *testing.T) {
 	text, _ := stored.(string)
 	if n := len(addressbooks.Parse(text).Peers()); err != nil || n != 2*rounds {
 		t.Errorf("%d entries (%v), want all %d", n, err, 2*rounds)
+	}
+}
+
+// An app that stores its whole book while an entry changes waits for that
+// change and is not overwritten by it.
+func TestWholeOwnBookIsKeptBesideAnEntryChange(t *testing.T) {
+	w, _, _ := sharedBookWorld(t)
+	op := clientToken(t, w, "operator")
+	ctx, userID := context.Background(), routetest.RoleIDs["operator"]
+	books := devicegroups.New(devicegroups.Options{DB: w.DB})
+	unlock := addressbooks.LockPersonal("e2e_operator")
+	saved := make(chan routetest.Answer, 1)
+	go func() {
+		saved <- w.SignedOut().Do("POST", "/api/ab", `{"data":"{\"peers\":[{\"id\":\"WHOLE01\"}]}"}`, op...)
+	}()
+	select {
+	case got := <-saved:
+		t.Errorf("stored during the change of an entry: %d %s", got.Status, got.Body)
+		saved <- got
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := books.SaveAddressBook(ctx, userID, "legacy", `{"peers":[{"id":"ENTRY01"}]}`); err != nil {
+		t.Error(err)
+	}
+	unlock()
+	if got := <-saved; got.Status != 200 {
+		t.Errorf("save: %d %s", got.Status, got.Body)
+	}
+	if stored, _, err := books.AddressBook(ctx, userID, "legacy"); err != nil || !strings.Contains(fmt.Sprint(stored), "WHOLE01") {
+		t.Errorf("stored book: %v (%v), want the one the app saved", stored, err)
 	}
 }

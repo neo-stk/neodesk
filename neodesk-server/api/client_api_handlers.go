@@ -663,6 +663,8 @@ func (s *Server) handleClientAddressBook(w http.ResponseWriter, r *http.Request)
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "Address book too large"})
 			return
 		}
+		// A change of one entry has the book from its read to its write
+		defer addressbooks.LockPersonal(username)()
 		if err := s.db.SaveAddressBook(username, "legacy", dataStr); err != nil {
 			log.Printf("[api] SaveAddressBook error for %s: %v", username, err)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal error"})

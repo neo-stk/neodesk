@@ -49,6 +49,9 @@ type Reply struct {
 	Author, Email string
 	Body          string
 	Origin        string
+	// Linked is called with the new comment's number before its event is
+	// emitted; when it fails, the comment is taken back.
+	Linked func(ctx context.Context, id int64) error
 }
 
 // Tickets is the door into the tickets (routes/tickets implements it).
@@ -677,7 +680,12 @@ func (s *Service) poll(ctx context.Context, m *Mailbox) (Result, error) {
 				return res, err
 			}
 			if err == nil {
-				if err := s.take(ctx, m, l.UID, raw, &res); err != nil {
+				err := s.take(ctx, m, l.UID, raw, &res)
+				if errors.Is(err, errInWork) {
+					s.logInfo("Mailbox " + m.Name + ": a mail is still being worked on, reading on at the next poll")
+					return res, nil
+				}
+				if err != nil {
 					return res, err
 				}
 				seen = append(seen, l.UID)
@@ -718,9 +726,13 @@ func (s *Service) take(ctx context.Context, m *Mailbox, uid uint32, raw []byte, 
 		return err
 	}
 	if !mine {
-		// read before (the folder was rebuilt), or another instance has it
+		// read before (the folder was rebuilt)
 		return nil
 	}
+	// A mail once started is handled to its end, also when the console
+	// stops meanwhile, but not past the time another poll takes it over
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), workingStale)
+	defer cancel()
 	ignore := func(reason string) error {
 		row.Outcome, row.Reason = OutcomeIgnored, reason
 		res.Ignored++
@@ -761,15 +773,19 @@ func (s *Service) take(ctx context.Context, m *Mailbox, uid uint32, raw []byte, 
 			body = s.say("mailintake.no_text", "(no text)", nil)
 		}
 		body = s.withDropped(body, p)
-		comment, _, err := s.o.Tickets.Reply(ctx, Reply{TicketID: t.ID, Author: name, Email: p.FromAddr, Body: body, Origin: Origin(m.ID)})
+		comment, _, err := s.o.Tickets.Reply(ctx, Reply{TicketID: t.ID, Author: name, Email: p.FromAddr, Body: body, Origin: Origin(m.ID),
+			Linked: func(ctx context.Context, id int64) error {
+				row.Outcome, row.TicketID, row.CommentID = OutcomeComment, t.ID, id
+				return finish(ctx, s.o.DB, row)
+			},
+		})
 		if err != nil {
 			release(ctx, s.o.DB, row)
 			return err
 		}
 		s.attach(ctx, t.ID, comment, name, p)
-		row.Outcome, row.TicketID, row.CommentID = OutcomeComment, t.ID, comment
 		res.Comments++
-		return finish(ctx, s.o.DB, row)
+		return nil
 	}
 
 	title := Title(p.Subject, p.Text)
