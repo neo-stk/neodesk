@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
 
 // DeviceCoverage counts devices by their Wazuh agent, over the
@@ -158,7 +160,7 @@ func (s *Service) DevicesWithoutAgent(ctx context.Context, connID, search string
 	const name = `COALESCE(NULLIF(p.display_name, ''), p.hostname, '')`
 	if q := strings.ToLower(strings.TrimSpace(search)); q != "" {
 		like := "%" + likeEscape(q) + "%"
-		where += ` AND (LOWER(p.id) LIKE ? ESCAPE '\' OR LOWER(` + name + `) LIKE ? ESCAPE '\')`
+		where += ` AND (LOWER(p.id) LIKE ? ESCAPE '\' OR ` + store.FoldCaseSQL(s.o.DB.Dialect(), name) + ` LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	out := &DeviceWithoutAgentList{Devices: []DeviceWithoutAgent{}, Offset: max(offset, 0), Limit: limit}
