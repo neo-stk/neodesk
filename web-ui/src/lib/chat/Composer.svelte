@@ -8,7 +8,7 @@
   emoji button inserts an emoji (not on touch screens, whose keyboard has
   them), the canned replies button a reply's text. After a new message
   went out (not after an edit) it calls onsend. A draft stays with its
-  conversation while another one is open.
+  conversation while another one is open or a message is being edited.
 -->
 <script lang="ts" module>
 	/** Drafts by conversation, for this tab */
@@ -74,13 +74,15 @@
 	let draft = $state('');
 	let lastConv = '';
 	$effect.pre(() => {
-		// Another conversation: keep this draft, take that one's
+		// Another conversation: take its draft
 		if (conv !== lastConv) {
-			if (lastConv) drafts.set(lastConv, draft);
 			draft = drafts.get(conv) ?? '';
 			files = [];
 			lastConv = conv;
 		}
+	});
+	$effect(() => {
+		if (!editing) drafts.set(conv, draft);
 	});
 	$effect(() => {
 		if (editing) {
@@ -139,12 +141,20 @@
 	const uploading = $derived(files.some((f) => f.state === 'uploading'));
 	const canSend = $derived(!uploading && (draft.trim() !== '' || files.some((f) => f.state === 'done')));
 
+	/** Leaves the edit or the reply; after an edit the draft from before it is back */
+	function cancel() {
+		if (editing) draft = drafts.get(conv) ?? '';
+		oncancel();
+	}
+
 	function send() {
 		if (editing) {
 			const text = draft.trim();
-			if (text && text !== editing.text) chat.edit(editing.id, text);
-			draft = '';
-			oncancel();
+			if (text && text !== editing.text && !chat.edit(editing.id, text)) {
+				toast.error(t('chat.not_connected'));
+				return;
+			}
+			cancel();
 			return;
 		}
 		if (!canSend) return;
@@ -172,7 +182,6 @@
 		for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview);
 		files = [];
 		draft = '';
-		drafts.delete(conv);
 		if (replyTo) oncancel();
 		if (ok) onsend?.();
 	}
@@ -185,8 +194,7 @@
 		}
 		if (e.key === 'Escape' && (replyTo || editing)) {
 			e.preventDefault();
-			if (editing) draft = '';
-			oncancel();
+			cancel();
 			return;
 		}
 		chat.typingIn(conv);
@@ -246,14 +254,7 @@
 					<span class="composer-quote">{replyTo.text || replyTo.attachments[0]?.name || ''}</span>
 				{/if}
 			</span>
-			<IconButton
-				icon="close"
-				label={t('chat.cancel_reply')}
-				onclick={() => {
-					if (editing) draft = '';
-					oncancel();
-				}}
-			/>
+			<IconButton icon="close" label={t('chat.cancel_reply')} onclick={cancel} />
 		</div>
 	{/if}
 	{#if files.length}
