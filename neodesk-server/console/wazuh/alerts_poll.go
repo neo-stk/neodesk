@@ -278,8 +278,8 @@ func (s *Service) PollAlertsNow(ctx context.Context, connID string) (*AlertPollR
 	if !alertImportOn(c) {
 		return nil, ErrAlertsOff
 	}
-	if s.orgMissing(ctx, c) {
-		return nil, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return nil, err
 	}
 	token, err := newToken()
 	if err != nil {

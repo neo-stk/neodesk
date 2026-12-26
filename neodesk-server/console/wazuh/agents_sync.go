@@ -234,8 +234,8 @@ func (s *Service) SyncAgentsNow(ctx context.Context, connID string) (*SyncResult
 	if !c.Enabled || !c.Sync.Agents {
 		return nil, ErrSyncOff
 	}
-	if s.orgMissing(ctx, c) {
-		return nil, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return nil, err
 	}
 	token, err := newToken()
 	if err != nil {

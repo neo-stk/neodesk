@@ -1498,6 +1498,9 @@ func TestAnOrphanedConnectionIsRecovered(t *testing.T) {
 	s.crashAt = ""
 	// A day later: the organization is gone, and the stopped run's claim
 	// ran out long ago
+	if _, err := s.o.DB.Exec(t.Context(), `CREATE TABLE IF NOT EXISTS organizations (id TEXT PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
 	long := s.o.Now().Add(-48 * time.Hour).UnixMilli()
 	if _, err := s.o.DB.Exec(t.Context(), `UPDATE wazuh_connections SET scope = ?, org_id = 'gone', org_missing_since_ms = ?, setup_claim_until_ms = 0 WHERE id = ?`,
 		ScopeOrganization, long, c.ID); err != nil {

@@ -74,14 +74,17 @@ var ErrNoFields = errors.New("wazuh: device fields are not available")
 // Keeps reports whether a kept_by mark is a connection's that still keeps
 // its fields: the connection exists and its organization does. The
 // device fields ask it before refusing a change, with the transaction of
-// the change.
+// the change. When it can't be read the fields stay kept.
 func (s *Service) Keeps(ctx context.Context, q store.Querier, keptBy string) bool {
 	id, ok := strings.CutPrefix(keptBy, keeperPrefix)
 	if !ok {
 		return false
 	}
 	c, err := loadConnection(ctx, q, id)
-	return err == nil && !orgMissing(ctx, q, c)
+	if err == nil {
+		err = orgGone(ctx, q, c)
+	}
+	return !errors.Is(err, ErrNotFound) && !errors.Is(err, errOrgGone)
 }
 
 // FieldsView is what a connection keeps in device fields.

@@ -516,8 +516,8 @@ func (s *Service) startPack(ctx context.Context, id, op string, who RunActor) (*
 	if err != nil {
 		return nil, err
 	}
-	if s.orgMissing(ctx, c) {
-		return nil, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return nil, err
 	}
 	token, err := newToken()
 	if err != nil {

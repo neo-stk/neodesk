@@ -77,8 +77,8 @@ func (s *Service) SetUp(ctx context.Context, id string, admin AdminLogin) (*Setu
 	case admin.IndexerUser != "" && c.IndexerURL == "":
 		return nil, invalid("indexer_url", "The connection has no indexer address.")
 	}
-	if s.orgMissing(ctx, c) {
-		return nil, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return nil, err
 	}
 	// Without its group the role would reach every agent of the manager
 	if groupMissing(c) {

@@ -996,8 +996,8 @@ func (s *Service) usableConnection(ctx context.Context, connID string) (*Connect
 	if err != nil {
 		return nil, err
 	}
-	if s.orgMissing(ctx, c) {
-		return nil, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return nil, err
 	}
 	return c, nil
 }

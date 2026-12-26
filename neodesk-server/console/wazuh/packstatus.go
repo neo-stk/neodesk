@@ -118,8 +118,8 @@ func (s *Service) PackStatus(ctx context.Context, id string, live bool) (*PackSt
 	if err != nil {
 		return nil, err
 	}
-	if s.orgMissing(ctx, c) {
-		return nil, errOrgGone
+	if err := orgGone(ctx, s.o.DB, c); err != nil {
+		return nil, err
 	}
 	p, err := s.packOf(c.PackBase)
 	if err != nil {

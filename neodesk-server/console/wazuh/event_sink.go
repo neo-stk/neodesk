@@ -84,8 +84,17 @@ func (k *eventSink) Targets(ctx context.Context, ev integrations.Event) ([]strin
 	}
 	var out []string
 	for _, c := range candidates {
-		if c.scope == ScopeOrganization && (!OrganizationReceives(ev) || s.orgMissing(ctx, &Connection{Scope: c.scope, OrgID: c.org})) {
-			continue
+		if c.scope == ScopeOrganization {
+			if !OrganizationReceives(ev) {
+				continue
+			}
+			err := orgGone(ctx, s.o.DB, &Connection{Scope: c.scope, OrgID: c.org})
+			if errors.Is(err, errOrgGone) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
 		st, err := readEventSettings(c.raw)
 		if err != nil {
