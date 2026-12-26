@@ -128,7 +128,6 @@ type relayRecording struct {
 	} `json:"hosts"`
 	Scenarios []struct {
 		Name         string `json:"name"`
-		Differs      bool   `json:"differs"`
 		SignalClosed bool   `json:"signalClosed"`
 		Steps        []struct {
 			Step   relayStep         `json:"step"`
@@ -714,9 +713,6 @@ func TestNodeScenarios(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sc := range rec.Scenarios {
-		if sc.Differs {
-			continue
-		}
 		t.Run(sc.Name, func(t *testing.T) {
 			check := wstest.Goroutines(t)
 			clock := &fakeClock{now: time.UnixMilli(rec.Start)}

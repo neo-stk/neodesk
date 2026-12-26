@@ -27,7 +27,6 @@ type nodeCommands struct {
 	} `json:"services"`
 	Control []struct {
 		Platform string `json:"platform"`
-		Broker   bool   `json:"broker"`
 		Name     string `json:"name"`
 		Action   string `json:"action"`
 		Answer   string `json:"answer"`
@@ -174,16 +173,11 @@ func TestNodeServiceList(t *testing.T) {
 // TestNodeServiceControl replays every name and action the oracle sent to
 // controlService on Linux, Windows and another system: the refusals, the
 // command line, the time limit, and the result for a command that
-// succeeds, fails, prints a lot, ends by a signal or hangs. The recordings
-// with the privileged helper are not replayed: the Go console has none
-// (spec updater-installers 4.6).
+// succeeds, fails, prints a lot, ends by a signal or hangs.
 func TestNodeServiceControl(t *testing.T) {
 	rec := loadNodeCommands(t)
 	n := 0
 	for i, v := range rec.Control {
-		if v.Broker {
-			continue
-		}
 		n++
 		f := &fakeRun{}
 		switch v.Answer {
