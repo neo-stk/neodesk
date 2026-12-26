@@ -115,9 +115,11 @@ cat > "$HBA_FILE" <<'EOF'
 local   all             postgres                                peer
 EOF
 rm -f "$STATE_DIR/reloaded"
+before="$(sha256sum "$HBA_FILE")"
 run_hba_setup db.example.test
+after="$(sha256sum "$HBA_FILE")"
 
-if [ -s "$HBA_FILE" ] && [ "$(wc -l < "$HBA_FILE")" -ne 1 ]; then
+if [ "$before" != "$after" ]; then
     printf 'Expected remote PostgreSQL setup to leave pg_hba.conf unchanged.\n' >&2
     exit 1
 fi
