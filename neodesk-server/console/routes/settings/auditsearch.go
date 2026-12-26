@@ -146,7 +146,7 @@ func (f auditFilter) where(ctx context.Context, db *store.DB, view auditlog.View
 	}
 	like := func(expr, pattern string) string {
 		args = append(args, pattern)
-		return "LOWER(" + expr + `) LIKE ? ESCAPE '\'`
+		return store.FoldCaseSQL(db.Dialect(), expr) + ` LIKE ? ESCAPE '\'`
 	}
 	if f.q != "" {
 		pattern := "%" + store.EscapeLike(strings.ToLower(f.q)) + "%"
@@ -169,7 +169,9 @@ func (f auditFilter) where(ctx context.Context, db *store.DB, view auditlog.View
 	if patterns := auditKinds[f.kind]; len(patterns) > 0 {
 		kind := make([]string, len(patterns))
 		for i, p := range patterns {
-			kind[i] = like("a.action", p)
+			// The codes are A to Z, so the database's own LOWER does
+			kind[i] = `LOWER(a.action) LIKE ? ESCAPE '\'`
+			args = append(args, p)
 		}
 		conds = append(conds, "("+strings.Join(kind, " OR ")+")")
 	}

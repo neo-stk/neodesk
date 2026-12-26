@@ -153,6 +153,21 @@ func TestAuditSearchCoversTheWholeLog(t *testing.T) {
 	})
 }
 
+// TestAuditSearchFindsCapitalUmlauts: any case also covers letters SQLite's
+// own LOWER leaves as they are.
+func TestAuditSearchFindsCapitalUmlauts(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		s := newSite(t, db, nil, nil)
+		exec(t, db, `UPDATE users SET first_name = 'Änne', last_name = 'Öztürk' WHERE username = 'e2e_operator'`)
+		exec(t, db, `INSERT INTO audit_log (user_id, action, details) VALUES (5, 'login', 'Ülzen')`)
+		for _, q := range []string{"Änne", "öztürk", "ülzen"} {
+			if got := search(t, s, url.Values{"q": {q}}); !reflect.DeepEqual(actions(got), []string{"login"}) {
+				t.Errorf("%s: %q", q, actions(got))
+			}
+		}
+	})
+}
+
 // TestAuditExportWritesTheFilteredEntries: the export has every entry the
 // filters keep, newest first, and texts a spreadsheet would run as a
 // formula stay text.
