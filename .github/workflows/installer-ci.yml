@@ -21,6 +21,8 @@ on:
       - 'scripts/check-supervisor-env.sh'
       - 'scripts/test-windows-installer.ps1'
       - 'scripts/test-windows-service.ps1'
+      - 'scripts/install-build-toolchain.ps1'
+      - 'scripts/test-build-toolchain.ps1'
       - 'neodesk-server/main.go'
       - 'neodesk-server/winservice*.go'
       - 'neodesk-server/logging/**'
@@ -62,6 +64,8 @@ on:
       - 'scripts/check-supervisor-env.sh'
       - 'scripts/test-windows-installer.ps1'
       - 'scripts/test-windows-service.ps1'
+      - 'scripts/install-build-toolchain.ps1'
+      - 'scripts/test-build-toolchain.ps1'
       - 'neodesk-server/main.go'
       - 'neodesk-server/winservice*.go'
       - 'neodesk-server/logging/**'
@@ -186,7 +190,9 @@ jobs:
           $files = @(
             "install/neodesk.ps1",
             "scripts/test-windows-installer.ps1",
-            "scripts/test-windows-service.ps1"
+            "scripts/test-windows-service.ps1",
+            "scripts/install-build-toolchain.ps1",
+            "scripts/test-build-toolchain.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -201,6 +207,9 @@ jobs:
               throw "$file failed to parse: $($messages -join '; ')"
             }
           }
+      - name: Test who may change the build toolchain's folder
+        shell: powershell
+        run: .\scripts\test-build-toolchain.ps1
 
   windows-service:
     name: Windows service on a real install
