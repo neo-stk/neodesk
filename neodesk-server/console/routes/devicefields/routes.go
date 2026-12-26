@@ -687,10 +687,11 @@ const MaxBulk = 10000
 // clear: true): one field is set or cleared on every device of the list.
 // Every device must be one the account sees (else 404
 // device_field_device_not_found naming it); devices outside the field's
-// organization are skipped and listed.
+// organization are skipped and listed. A body with neither value nor
+// clear: true is refused.
 func (h *handlers) bulk(w http.ResponseWriter, r *http.Request) {
 	var b bulkBody
-	if err := kit.Bind(r, &b); err != nil || len(b.Devices) == 0 || b.Key == "" {
+	if err := kit.Bind(r, &b); err != nil || len(b.Devices) == 0 || b.Key == "" || (!b.Clear && !kit.Body(r).Has("value")) {
 		h.refuse(w, r, refusal(http.StatusBadRequest, "bad_body", "The body must name devices, a key and a value (or clear: true)"))
 		return
 	}

@@ -309,6 +309,10 @@ func TestTypeChangeAndDelete(t *testing.T) {
 	admin := w.As("super_admin")
 	asset := createField(t, admin, `{"key":"asset","label":"Asset number","type":"text"}`)
 	mustDo(t, admin, 200, "POST", "/api/device-fields/bulk", `{"devices":["PC1","PC2"],"key":"asset","value":"AX-1"}`)
+	// Without a value and without clear nothing says the values may go
+	if got := mustDo(t, admin, 400, "POST", "/api/device-fields/bulk", `{"devices":["PC1","PC2"],"key":"asset"}`); got.Code != "device_field_bad_body" {
+		t.Errorf("a bulk change without a value: %+v, want device_field_bad_body", got)
+	}
 	mustDo(t, admin, 200, "PUT", "/api/devices/PC3/fields", `{"values":{"asset":"42"}}`)
 
 	path := "/api/device-fields/" + itoa(asset.ID)
