@@ -1,9 +1,6 @@
 package i18n
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -47,39 +44,12 @@ var theyNotYou = []struct{ key, words, reason string }{
 	{"users.import_none_next", "Sie können sich noch nicht anmelden", "the imported accounts"},
 }
 
-// germanTexts reads the console's German language file as key to text.
-func germanTexts(t *testing.T) map[string]string {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(realLangDir, "de.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tree map[string]any
-	if err := json.Unmarshal(raw, &tree); err != nil {
-		t.Fatal(err)
-	}
-	texts := map[string]string{}
-	var walk func(prefix string, v any)
-	walk = func(prefix string, v any) {
-		switch x := v.(type) {
-		case map[string]any:
-			for k, inner := range x {
-				walk(prefix+k+".", inner)
-			}
-		case string:
-			texts[strings.TrimSuffix(prefix, ".")] = x
-		}
-	}
-	walk("", tree)
-	return texts
-}
-
 // The German texts of the console and of the mails the server sends say
 // du, like the desktop client and the website (BUGS.md L303). A Sie that
 // means they is listed in theyNotYou; an entry whose words are gone or
 // hold no Sie any more fails, so the list stays true.
 func TestGermanSaysDu(t *testing.T) {
-	texts := germanTexts(t)
+	texts := langTexts(t, "de.json")
 	allowed := map[string][]string{}
 	for _, a := range theyNotYou {
 		text, ok := texts[a.key]
