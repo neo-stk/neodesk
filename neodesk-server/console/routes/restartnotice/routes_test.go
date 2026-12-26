@@ -353,7 +353,7 @@ func TestDesktopWithATokenOfTheServersAPI(t *testing.T) {
 	}
 	// A disabled account's token of the API is refused
 	if _, err := w.DB.Exec(context.Background(), `UPDATE users SET disabled = 1 WHERE username = 'e2e_operator'`); err != nil {
-		t.Skip("no disabled column:", err)
+		t.Fatal(err)
 	}
 	if res := desktop.Do(http.MethodPost, "/api/restart-notice", good, "Authorization", "Bearer "+apiToken); res.Status != http.StatusUnauthorized {
 		t.Errorf("a disabled account: %d %s", res.Status, res.Body)
