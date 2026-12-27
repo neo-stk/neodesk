@@ -1408,6 +1408,17 @@ func (pg *PostgresDB) UpdatePeerStatus(id string, status string, ip string, sour
 
 // BatchUpdatePeerStatus sets status for many peers in one query.
 func (pg *PostgresDB) BatchUpdatePeerStatus(ids []string, status string, source string) error {
+	return pg.batchPeerStatus(ids, status, source, "")
+}
+
+// MarkPeersOffline sets peers offline that were silent for that long.
+func (pg *PostgresDB) MarkPeersOffline(ids []string, silent time.Duration, source string) error {
+	return pg.batchPeerStatus(ids, "OFFLINE", source,
+		`, last_online = GREATEST(last_online, NOW() - $3::float8 * INTERVAL '1 second')`, silent.Seconds())
+}
+
+// batchPeerStatus sets the status and what set adds for many peers.
+func (pg *PostgresDB) batchPeerStatus(ids []string, status, source, set string, setArgs ...any) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -1430,8 +1441,8 @@ func (pg *PostgresDB) BatchUpdatePeerStatus(ids []string, status string, source 
 	}
 
 	_, err := pg.pool.Exec(ctx,
-		`UPDATE peers SET status = $1, last_online = NOW() WHERE soft_deleted = FALSE AND id = ANY($2)`,
-		status, ids)
+		`UPDATE peers SET status = $1`+set+` WHERE soft_deleted = FALSE AND id = ANY($2)`,
+		append([]any{status, ids}, setArgs...)...)
 	if err != nil {
 		return err
 	}

@@ -1258,7 +1258,7 @@ func (s *Server) markOffline(expired []string) {
 	if len(expired) == 0 {
 		return
 	}
-	if err := s.db.BatchUpdatePeerStatus(expired, "OFFLINE", "signal"); err != nil {
+	if err := s.db.MarkPeersOffline(expired, config.RegTimeout, "signal"); err != nil {
 		log.Printf("[signal] Failed to mark %d peers offline: %v", len(expired), err)
 	}
 	// A device that went offline has no connection left; a direct one has

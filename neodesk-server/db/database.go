@@ -657,7 +657,13 @@ type Database interface {
 	// Transitions are recorded to peer_availability_events only when the feature
 	// is enabled in server_config and from_status != to_status.
 	UpdatePeerStatus(id string, status string, ip string, source string) error
+	// BatchUpdatePeerStatus leaves last_online alone: a computer that misses
+	// its heartbeats was not seen.
 	BatchUpdatePeerStatus(ids []string, status string, source string) error
+	// MarkPeersOffline stores OFFLINE for peers nobody heard from for silent.
+	// last_online can be a minute behind their last heartbeat, so it moves up
+	// to that long ago, and never back.
+	MarkPeersOffline(ids []string, silent time.Duration, source string) error
 	UpdatePeerSysinfo(id, hostname, os, version string) error
 	// SetAllOffline marks every peer OFFLINE at process start. It intentionally
 	// does NOT write availability events (avoids restart downtime floods).
