@@ -1,0 +1,53 @@
+# The line for Linux under Add a computer, on clean systems with the
+# released NeoDesk Companion: scripts/test-one-line-install.sh. Pull requests
+# run it when the script or what the server offers changes. The archive comes
+# from another repository, so it also runs every night.
+name: One-line install
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'neodesk-server/console/onboard/scripts.go'
+      - 'neodesk-server/console/routes/onboard/public.go'
+      - 'neodesk-server/console/clientrelease/**'
+      - 'neodesk-server/console/companionreleases/**'
+      - 'install/docker-compose.quick.single.yml'
+      - 'scripts/build-test-image.sh'
+      - 'scripts/test-one-line-install.sh'
+      - '.github/workflows/one-line-install.yml'
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: one-line-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Companion on clean Linux systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: neodesk-server/go.mod
+          cache-dependency-path: neodesk-server/go.sum
+      - name: Run ShellCheck
+        run: shellcheck --severity=error scripts/test-one-line-install.sh
+      - name: Build the image of this checkout
+        run: |
+          set -euo pipefail
+          (cd neodesk-server && CGO_ENABLED=0 go build -o "$RUNNER_TEMP/neodesk-server" .)
+          NEODESK_TEST_BINARY="$RUNNER_TEMP/neodesk-server" bash scripts/build-test-image.sh local
+      # The token only reads: it raises GitHub's limit for the runner's
+      # address, which other jobs share
+      - name: Install, join and see the computers in the console
+        env:
+          NEODESK_GITHUB_TOKEN: ${{ github.token }}
+        run: NEODESK_IMAGE_TAG=local bash scripts/test-one-line-install.sh
