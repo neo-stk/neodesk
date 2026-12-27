@@ -46,7 +46,9 @@ func peerPaused(p *db.Peer) bool {
 
 // heartbeatSaysOnline reports whether the computer's last heartbeat makes
 // it online without a live signal entry: one within the registration
-// timeout that was not a paused one.
+// timeout that was not a paused one. OFFLINE is no heartbeat either: a
+// MeshCentral or CDAP agent that disconnects stores it with the current
+// time, and the next heartbeat stores ONLINE again.
 func heartbeatSaysOnline(p *db.Peer) bool {
-	return p.Status != peerStatusPaused && !p.LastOnline.IsZero() && time.Since(p.LastOnline.Time) <= config.RegTimeout
+	return p.Status != peerStatusPaused && p.Status != "OFFLINE" && !p.LastOnline.IsZero() && time.Since(p.LastOnline.Time) <= config.RegTimeout
 }
