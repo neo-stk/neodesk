@@ -37,7 +37,7 @@ func runInstallScript(t *testing.T, manager, installed, offered string) string {
 	}
 	// The tools the script needs beside the stand-ins; nothing else of the
 	// system, so its own package manager is not found
-	for _, tool := range []string{"mktemp", "chmod", "rm", "cat"} {
+	for _, tool := range []string{"mktemp", "chmod", "rm", "cat", "grep"} {
 		path, err := exec.LookPath(tool)
 		if err != nil {
 			t.Skip("no " + tool)
@@ -69,6 +69,7 @@ esac`)
 	switch manager {
 	case "apt-get":
 		stub("apt-get", `echo "apt-get $*" >> "$LOG"
+[ "$1" != update ] || exit 0
 case " $* " in *" --allow-downgrades "*) ;; *) down && { echo "downgrade refused" >> "$LOG"; exit 100; } ;; esac
 case " $* " in *" --reinstall "*) ;; *) [ "$(cat "$STATE")" = "$OFFERED" ] && { echo "already the newest version" >> "$LOG"; exit 0; } ;; esac
 printf '%s' "$OFFERED" > "$STATE"`)
@@ -135,7 +136,7 @@ func TestInstallScriptDesktopLinux(t *testing.T) {
 		if err := os.Mkdir(bin, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		for _, tool := range []string{"mktemp", "chmod", "rm"} {
+		for _, tool := range []string{"mktemp", "chmod", "rm", "grep"} {
 			path, err := exec.LookPath(tool)
 			if err != nil {
 				t.Skip("no " + tool)
@@ -182,8 +183,6 @@ func TestInstallScriptMacOS(t *testing.T) {
 		"Darwin)",
 		"os=macos&arch=$arch&format=dmg$APP_QUERY",
 		`hdiutil attach -nobrowse -quiet -mountpoint "$mnt" "$dmg"`,
-		"NeoDesk Companion.app",
-		"NeoDesk.app",
 		`/Applications/$bundle`,
 		`hdiutil detach -quiet "$mnt"`,
 		`"$bin" --join "$BASE/join/$CODE"`,
@@ -195,6 +194,62 @@ func TestInstallScriptMacOS(t *testing.T) {
 	desktop := InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop")
 	if !strings.Contains(desktop, "APP='desktop'") || !strings.Contains(desktop, "APP_QUERY='&app=desktop'") {
 		t.Errorf("desktop script lacks desktop app query")
+	}
+}
+
+// The Mac's line installs the app the disk image has, under its own name:
+// Companion, Desktop, or Desktop as it was called in older releases.
+func TestTheInviteInstallsTheAppOfTheDiskImage(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	for name, app := range map[string]string{"NeoDesk Companion": "", "NeoDesk Desktop": "desktop", "NeoDesk": "desktop"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			bin, logFile := filepath.Join(dir, "bin"), filepath.Join(dir, "log")
+			for _, d := range []string{bin, filepath.Join(dir, "Applications")} {
+				if err := os.Mkdir(d, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, tool := range []string{"mktemp", "mkdir", "rm", "cp", "find", "head", "chmod"} {
+				path, err := exec.LookPath(tool)
+				if err != nil {
+					t.Skip("no " + tool)
+				}
+				if err := os.Symlink(path, filepath.Join(bin, tool)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for tool, body := range map[string]string{
+				"uname": `if [ "${1:-}" = -s ]; then echo Darwin; else echo arm64; fi`,
+				"curl":  `echo "curl $*" >> '` + logFile + `'`,
+				// attach puts the app where the script mounts the image
+				"hdiutil": `[ "$1" = attach ] || exit 0
+app="$5/` + name + `.app/Contents/MacOS"
+mkdir -p "$app"
+printf '#!/bin/sh\necho "$0 $*" >> "` + logFile + `"\n' > "$app/` + name + `"
+chmod 755 "$app/` + name + `"`,
+			} {
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			script := strings.ReplaceAll(InstallScriptForApp("https://desk.example.com", "ABCD2345", app), "/Applications/", dir+"/Applications/")
+			cmd := exec.Command(sh, "-c", script)
+			cmd.Env = []string{"PATH=" + bin, "HOME=" + dir}
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			log, _ := os.ReadFile(logFile)
+			if want := dir + "/Applications/" + name + ".app/Contents/MacOS/" + name + " --join https://desk.example.com/join/ABCD2345\n"; !strings.HasSuffix(string(log), want) {
+				t.Errorf("want %q in:\n%s", want, log)
+			}
+		})
 	}
 }
 
@@ -461,6 +516,41 @@ func TestTheInviteInstallsTheCompanionOnANewComputer(t *testing.T) {
 				t.Errorf("Desktop's package was fetched too:\n%s", log)
 			}
 		})
+	}
+}
+
+// A new Debian or Ubuntu has no package lists and may be fetching them
+// itself: Desktop's line waits for that, fetches them and then installs
+// (#1480). When the install fails, it says which source did not answer.
+func TestTheInviteInstallsDesktopWithoutPackageLists(t *testing.T) {
+	s := newCompanionSystem(t, "")
+	s.app = "desktop"
+	s.stub("neodesk", `echo "neodesk $*" >> "$LOG"`)
+	s.stub("sleep", `echo "sleep $*" >> "$LOG"`)
+	s.stub("apt-get", `echo "apt-get $1" >> "$LOG"
+cat > /dev/null
+if [ "$1" = update ]; then
+	if [ ! -e "$ROOT/busy" ]; then
+		: > "$ROOT/busy"
+		echo "E: Could not get lock /var/lib/apt/lists/lock. It is held by process 7 (apt-get)"
+		exit 100
+	fi
+	if [ -n "${REFUSE:-}" ]; then echo "W: Failed to fetch http://deb.example.com/InRelease"; exit 0; fi
+	: > "$ROOT/lists"
+	exit 0
+fi
+[ -e "$ROOT/lists" ] || { echo "none of the choices are installable"; exit 100; }`)
+	s.env = []string{"REFUSE=1"}
+	if out, log, code := s.run(); code != 100 || !strings.Contains(out, "W: Failed to fetch http://deb.example.com/InRelease") || strings.Contains(log, "--join") {
+		t.Errorf("a source that does not answer: exit code %d\n%s%s", code, out, log)
+	}
+	if err := os.Remove(s.path("busy")); err != nil {
+		t.Fatal(err)
+	}
+	s.env = nil
+	out, log, code := s.run()
+	if code != 0 || !strings.HasSuffix(log, "apt-get update\nsleep 5\napt-get update\napt-get install\n"+companionJoin+"\n") {
+		t.Errorf("exit code %d\n%s%s", code, out, log)
 	}
 }
 
