@@ -324,10 +324,10 @@ func (h *handlers) webhook(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			kit.Fail(w, r, http.StatusRequestEntityTooLarge, "webhook payload too large")
+			kit.Fail(w, r, http.StatusRequestEntityTooLarge, kit.T(r, "api_errors.input_too_large", kit.Vars("size", "2 MB")))
 			return
 		}
-		kit.Fail(w, r, http.StatusBadRequest, "could not read webhook payload")
+		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.invalid_request_body", nil))
 		return
 	}
 	res, err := s.HandleWebhook(r.Context(), r.PathValue("id"), core.WebhookRequest{
