@@ -2082,7 +2082,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	['integrations', 'channels-section', 'channels.ui.title', '', ['channels.ui.description'], 'server.config'],
 	['integrations', 'ticketsync-section', 'ticketsync.title', '', ['ticketsync.description'], 'server.config'],
-	['integrations', 'ticketsync-add', 'ticketsync.add', 'ticketsync.title', ['ticketsync.description'], 'server.config'],
+	[
+		'integrations',
+		'ticketsync-add',
+		'ticketsync.add',
+		'ticketsync.title',
+		['ticketsync.description'],
+		'server.config'
+	],
 	[
 		'integrations',
 		'wazuh-section',

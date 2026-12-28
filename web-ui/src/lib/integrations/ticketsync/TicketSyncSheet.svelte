@@ -63,6 +63,11 @@
 		ondelete?: (() => void) | undefined;
 	} = $props();
 
+	const URL_EXAMPLE = 'https://zammad.example.com';
+	const EMAIL_EXAMPLE = 'helpdesk@example.com';
+	const STATE_EXAMPLE = 'open';
+	const PRIORITY_EXAMPLE = '2 normal';
+
 	const uid = $props.id();
 	const editId = $derived(connection?.id ?? '');
 	const creating = $derived(!editId);
@@ -126,8 +131,6 @@
 			}
 		}
 	});
-
-	const v = $derived(form.values);
 
 	const localStatusOptions = $derived([
 		{ value: '', label: '–' },
@@ -249,9 +252,7 @@
 </script>
 
 <Sheet
-	title={creating
-		? t('ticketsync.add')
-		: t('ticketsync.edit_title', { name: connection?.name ?? '' })}
+	title={creating ? t('ticketsync.add') : t('ticketsync.edit_title', { name: connection?.name ?? '' })}
 	subtitle={t('ticketsync.description')}
 	status={form.status.message}
 	statusTone={form.status.state === 'error' ? 'error' : 'neutral'}
@@ -266,12 +267,7 @@
 					<Input {...f} maxlength={100} required autocomplete="off" bind:value={form.values.name} />
 				{/snippet}
 			</Field>
-			<Field
-				id="ts-url"
-				label={t('ticketsync.url')}
-				hint={t('ticketsync.url_hint')}
-				error={form.errors.url}
-			>
+			<Field id="ts-url" label={t('ticketsync.url')} hint={t('ticketsync.url_hint')} error={form.errors.url}>
 				{#snippet children(f)}
 					<Input
 						{...f}
@@ -281,7 +277,7 @@
 						required
 						autocomplete="off"
 						spellcheck={false}
-						placeholder="https://zammad.example.com"
+						placeholder={URL_EXAMPLE}
 						bind:value={form.values.url}
 					/>
 				{/snippet}
@@ -413,7 +409,7 @@
 						{...f}
 						type="email"
 						autocomplete="off"
-						placeholder="helpdesk@example.com"
+						placeholder={EMAIL_EXAMPLE}
 						bind:value={form.values.default_customer}
 					/>
 				{/snippet}
@@ -452,11 +448,7 @@
 				label={t('ticketsync.sync_attachments')}
 				bind:checked={form.values.sync_attachments}
 			/>
-			<Checkbox
-				id="ts-import-new"
-				label={t('ticketsync.import_new')}
-				bind:checked={form.values.import_new}
-			/>
+			<Checkbox id="ts-import-new" label={t('ticketsync.import_new')} bind:checked={form.values.import_new} />
 		</FormSection>
 
 		<FormSection title={t('ticketsync.section_mapping')}>
@@ -491,23 +483,16 @@
 						<Input
 							aria-label={t('ticketsync.status_from_remote')}
 							list={discovered?.states.length ? `${uid}-states` : undefined}
-							placeholder="open"
+							placeholder={STATE_EXAMPLE}
 							autocomplete="off"
 							bind:value={row.key}
 						/>
-						<Select
-							aria-label={t('tickets.status')}
-							options={localStatusOptions}
-							bind:value={row.value}
-						/>
-						<IconButton
-							icon={ICONS.delete}
-							label={t('actions.delete')}
-							onclick={() => removeStatusRow(i)}
-						/>
+						<Select aria-label={t('tickets.status')} options={localStatusOptions} bind:value={row.value} />
+						<IconButton icon={ICONS.delete} label={t('actions.delete')} onclick={() => removeStatusRow(i)} />
 					</div>
 				{/each}
-				<Button flush size="sm" icon={ICONS.add} onclick={addStatusRow}>{t('ticketsync.assignee_add')}</Button>
+				<Button flush size="sm" icon={ICONS.add} onclick={addStatusRow}>{t('ticketsync.assignee_add')}</Button
+				>
 			</div>
 
 			<div class="map-block">
@@ -535,7 +520,7 @@
 						<Input
 							aria-label={t('ticketsync.priority_from_remote')}
 							list={discovered?.priorities.length ? `${uid}-priorities` : undefined}
-							placeholder="2 normal"
+							placeholder={PRIORITY_EXAMPLE}
 							autocomplete="off"
 							bind:value={row.key}
 						/>
@@ -595,15 +580,12 @@
 		<FormSection title={t('ticketsync.section_webhook')}>
 			{#if !creating && connection}
 				<Field id="ts-webhook-url" label={t('ticketsync.webhook_url')}>
-					{#snippet children()}
-						<ValueField value={connection.webhook_url} label={t('ticketsync.webhook_url')} />
-					{/snippet}
+					<ValueField value={connection.webhook_url} label={t('ticketsync.webhook_url')} />
 				</Field>
 				<p class="section-hint">{t('ticketsync.webhook_steps')}</p>
 				{#if onrotate}
 					<div>
-						<Button size="sm" icon={ICONS.password} onclick={onrotate}
-							>{t('ticketsync.action_rotate')}</Button
+						<Button size="sm" icon={ICONS.password} onclick={onrotate}>{t('ticketsync.action_rotate')}</Button
 						>
 					</div>
 				{/if}

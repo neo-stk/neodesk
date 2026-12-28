@@ -3,12 +3,7 @@
  * state, safe external link checks, mapping defaults and form payloads.
  */
 
-import {
-	MASK,
-	type Mapping,
-	type TicketSyncConnection,
-	type TicketSyncInput
-} from '#lib/api/ticket-sync.ts';
+import { MASK, type Mapping, type TicketSyncConnection, type TicketSyncInput } from '#lib/api/ticket-sync.ts';
 import type { ScopeType } from '../webhooks.ts';
 
 export const KIND_ZAMMAD = 'zammad';
@@ -18,7 +13,9 @@ export const INTERNAL_MODES = ['internal', 'public', 'off'] as const;
 
 export type ConnectionState = 'on' | 'off' | 'error' | 'failures' | 'gone';
 
-export function connectionState(c: Pick<TicketSyncConnection, 'enabled' | 'notice' | 'disabled_reason' | 'last_error'>): ConnectionState {
+export function connectionState(
+	c: Pick<TicketSyncConnection, 'enabled' | 'notice' | 'disabled_reason' | 'last_error'>
+): ConnectionState {
 	if (!c.enabled) {
 		const why = c.notice || c.disabled_reason;
 		if (why === 'gone' || why === 'failures') return why;

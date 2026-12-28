@@ -131606,13 +131606,15 @@
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "format": "date-time"
      },
      "last_ok_at": {
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "format": "date-time"
      },
      "last_error": {
       "type": "string"
@@ -131621,7 +131623,8 @@
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "format": "date-time"
      },
      "created_by": {
       "type": "string"
@@ -131630,13 +131633,15 @@
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "format": "date-time"
      },
      "updated_at": {
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "format": "date-time"
      }
     },
     "required": [
@@ -131710,7 +131715,8 @@
       "type": "string"
      },
      "at": {
-      "type": "string"
+      "type": "string",
+      "format": "date-time"
      }
     },
     "required": [

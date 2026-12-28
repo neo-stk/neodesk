@@ -114,9 +114,7 @@
 		try {
 			put(await updateTicketSyncConnection(c.id, { enabled: on }));
 			toast.success(
-				on
-					? t('ticketsync.switched_on', { name: c.name })
-					: t('ticketsync.switched_off', { name: c.name })
+				on ? t('ticketsync.switched_on', { name: c.name }) : t('ticketsync.switched_off', { name: c.name })
 			);
 		} catch (err) {
 			toast.error(errText(err));
@@ -247,9 +245,7 @@
 			>{t('ticketsync.action_run')}</MenuItem
 		>
 		<MenuItem icon={ICONS.history} onselect={() => (logOf = c)}>{t('ticketsync.action_log')}</MenuItem>
-		<MenuItem icon={ICONS.password} onselect={() => void rotate(c)}
-			>{t('ticketsync.action_rotate')}</MenuItem
-		>
+		<MenuItem icon={ICONS.password} onselect={() => void rotate(c)}>{t('ticketsync.action_rotate')}</MenuItem>
 		{#if c.enabled}
 			<MenuItem icon={ICONS.disable} onselect={() => void setEnabled(c, false)}
 				>{tf('webhooks.switch_off', 'Switch off')}</MenuItem
@@ -262,7 +258,11 @@
 		<MenuItem icon={ICONS.delete} danger onselect={() => void remove(c)}>{t('actions.delete')}</MenuItem>
 	</MenuButton>{/snippet}
 
-<SettingsGroup id="ticketsync-section" title={t('ticketsync.title')} description={t('ticketsync.description')}>
+<SettingsGroup
+	id="ticketsync-section"
+	title={t('ticketsync.title')}
+	description={t('ticketsync.description')}
+>
 	{#snippet actions()}
 		<Button size="sm" icon={ICONS.add} id="ticketsync-add" onclick={() => (editing = { conn: null })}
 			>{t('ticketsync.add')}</Button

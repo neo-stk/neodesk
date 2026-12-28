@@ -5,12 +5,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import {
-		getDelivery,
-		redeliver,
-		type Delivery,
-		type DeliveryDetail
-	} from '#lib/api/integrations.ts';
+	import { getDelivery, redeliver, type Delivery, type DeliveryDetail } from '#lib/api/integrations.ts';
 	import {
 		listTicketSyncDeliveries,
 		listTicketSyncLog,
@@ -156,7 +151,10 @@
 		: e.remote_id
 			? `#${e.remote_id}`
 			: '–'}{/snippet}
-{#snippet outcomeCell(e: LogEntry)}<Status tone={outcomeTone(e.outcome)} label={outcomeLabel(e.outcome)} />{/snippet}
+{#snippet outcomeCell(e: LogEntry)}<Status
+		tone={outcomeTone(e.outcome)}
+		label={outcomeLabel(e.outcome)}
+	/>{/snippet}
 {#snippet detailCell(e: LogEntry)}{e.detail || '–'}{/snippet}
 
 {#snippet statusCell(d: Delivery)}<Status
