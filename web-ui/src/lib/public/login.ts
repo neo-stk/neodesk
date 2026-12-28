@@ -122,10 +122,16 @@ export function autoStartsSso(status: OidcStatus, query: LoginQuery): boolean {
 /**
  * The sentence for ?error=: its own when the strings have one, the general
  * one otherwise. A name taken by another account has a sentence of its own
- * for single sign-on (the password sign-in's speaks of the local password).
+ * for single sign-on (the password sign-in's speaks of the local password),
+ * and one linked to another person needs the administrator like one without
+ * a confirmed address.
  */
 export function oidcErrorText(code: string): string {
-	const key = code === 'username_collision' ? 'auth.sso_username_collision' : `auth.${code}`;
+	const own: Record<string, string> = {
+		username_collision: 'auth.sso_username_collision',
+		sso_linked: 'auth.oidc_address'
+	};
+	const key = own[code] ?? `auth.${code}`;
 	return has(key) ? t(key) : t('auth.oidc_error');
 }
 

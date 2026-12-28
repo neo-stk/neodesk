@@ -340,6 +340,9 @@ and does not have the column. Existing rows get the column's default.
 | `add audit_alarms.record_id` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the id the app gave its report, unique per computer, so a repeat is stored once however late it comes; NULL for a report without one (stock RustDesk). The signal server adds it too |
 | `add audit_alarms.received_at` | `TEXT DEFAULT NULL` | `TIMESTAMPTZ DEFAULT NULL` | last step | last step | not in Node: when a report came that the app held back, `created_at` is when it happened then; NULL for a report that came at once |
 | `add audit_connections.account` | `TEXT NOT NULL DEFAULT ''` | same | last step | last step | not in Node: the account that made the connection, as its session names it, so an account limited to some devices finds its own connections; '' when no session does. The signal server adds it too |
+| `add users.sso_issuer` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the provider of the person a single sign-on account belongs to (`db.SignOnLink`); NULL until the account's next single sign-on. The signal server adds it too |
+| `add users.sso_subject` | `TEXT DEFAULT NULL` | same | last step | last step | not in Node: the provider's own id of that person; NULL with `sso_issuer`. The signal server adds it too |
+| `index users.sso_subject` | `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_sso ON users(sso_issuer, sso_subject)` | same | last step | last step | not in Node: one account per person. The signal server adds it too |
 
 `users.disabled` marks an account that may not sign in and whose tokens are
 refused; the row and its history stay. Every account that is there when the

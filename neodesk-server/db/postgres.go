@@ -188,7 +188,9 @@ func (pg *PostgresDB) Migrate() error {
 			created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 			last_login           TIMESTAMPTZ,
 			credentials_changed_at BIGINT,
-			disabled             BOOLEAN NOT NULL DEFAULT FALSE
+			disabled             BOOLEAN NOT NULL DEFAULT FALSE,
+			sso_issuer           TEXT DEFAULT NULL,
+			sso_subject          TEXT DEFAULT NULL
 		)`,
 
 		`CREATE TABLE IF NOT EXISTS api_keys (
@@ -917,6 +919,11 @@ func (pg *PostgresDB) Migrate() error {
 		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS device TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS account TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE server_events ADD COLUMN IF NOT EXISTS by_account TEXT NOT NULL DEFAULT ''`,
+		// users: the person at the provider a single sign-on account belongs
+		// to (SignOnLink; the console adds them too)
+		`ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_issuer TEXT DEFAULT NULL`,
+		`ALTER TABLE users ADD COLUMN IF NOT EXISTS sso_subject TEXT DEFAULT NULL`,
+		signOnLinkIndex,
 		`ALTER TABLE peer_metrics ALTER COLUMN cpu_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN memory_usage DROP NOT NULL`,
 		`ALTER TABLE peer_metrics ALTER COLUMN disk_usage DROP NOT NULL`,
@@ -2305,7 +2312,7 @@ func scanUser(row pgx.Row) (*User, error) {
 
 	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role,
 		&u.TOTPSecret, &u.TOTPEnabled, &createdAt, &lastLogin, &u.IsServerAdmin, &recoveryCodes, &authProvider,
-		&u.CredentialsChangedAt, &u.Disabled)
+		&u.CredentialsChangedAt, &u.Disabled, &u.Link.Provider, &u.Link.Subject)
 	if err != nil {
 		return nil, err
 	}
@@ -2334,7 +2341,8 @@ func scanUser(row pgx.Row) (*User, error) {
 // GET /api/users, which in turn triggered mirrorCreate retry loops.
 const userSelectColsPG = `id, username, password_hash, role, COALESCE(totp_secret, ''), totp_enabled,
 		        created_at, last_login, COALESCE(is_server_admin, FALSE), totp_recovery_codes, COALESCE(auth_provider, 'local'),
-		        COALESCE(credentials_changed_at, 0), COALESCE(disabled, FALSE)`
+		        COALESCE(credentials_changed_at, 0), COALESCE(disabled, FALSE),
+		        COALESCE(sso_issuer, ''), COALESCE(sso_subject, '')`
 
 // GetUser returns a user by username, or nil if not found.
 func (pg *PostgresDB) GetUser(username string) (*User, error) {

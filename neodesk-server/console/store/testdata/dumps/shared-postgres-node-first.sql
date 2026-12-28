@@ -4,6 +4,7 @@
 -- Do not edit: regenerate (see data.md, section "How the schema dumps were produced").
 -- users.credentials_changed_at and the trigger users_credentials_changed (with its function on PostgreSQL) added on 2026-11-21 in the text the signal server's Migrate creates since RV181, at the place a regenerated dump has them; the Node console's part is unchanged.
 -- users.disabled added on 2026-11-22 where the signal server's Migrate (its CREATE TABLE) or the console's (its last step) puts it since L107.
+-- users.sso_issuer and users.sso_subject added on 2026-12-26 where the signal server's Migrate (its CREATE TABLE) or the console's (its last steps) puts them.
 
 --
 -- PostgreSQL database dump
@@ -2490,6 +2491,8 @@ CREATE TABLE public.users (
     role_display text DEFAULT ''::text,
     avatar_url text DEFAULT ''::text,
     disabled boolean DEFAULT false NOT NULL,
+    sso_issuer text,
+    sso_subject text,
     is_server_admin boolean DEFAULT false NOT NULL,
     credentials_changed_at bigint
 );

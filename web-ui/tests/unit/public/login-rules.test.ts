@@ -152,10 +152,12 @@ describe('messages', () => {
 			auth: {
 				oidc_error: 'SSO failed.',
 				username_collision: 'Use your local password.',
-				sso_username_collision: 'The name belongs to another account.'
+				sso_username_collision: 'The name belongs to another account.',
+				oidc_address: 'An administrator has to confirm it.'
 			}
 		});
 		expect(oidcErrorText('username_collision')).toBe('The name belongs to another account.');
+		expect(oidcErrorText('sso_linked')).toBe('An administrator has to confirm it.');
 	});
 
 	test('too many attempts, no server, and the server message', () => {

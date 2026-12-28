@@ -40,20 +40,28 @@ const (
 	samlFailed    = "/login?error=saml_failed"
 	samlCollision = "/login?error=username_collision"
 	samlDisabled  = "/login?error=account_disabled"
+	samlLinked    = "/login?error=sso_linked"
 	samlNoAccount = "/login?error=saml_no_account"
 )
 
-// consoleBase is the console's address for SAML: the address an admin
-// set (Console address in Single sign-on, PANEL_PUBLIC_URL, PUBLIC_URL,
-// PANEL_PUBLIC_HOST), else the address of the request.
-func (h *handlers) samlBase(r *http.Request) string {
-	if v, _ := h.authn.ServerConfig(r.Context(), "oidc.panel_url"); strings.TrimSpace(v) != "" {
+// setAddress is the console's address an admin set (Console address in
+// Single sign-on, PANEL_PUBLIC_URL, PUBLIC_URL, PANEL_PUBLIC_HOST), "" when
+// none is.
+func (h *handlers) setAddress(ctx context.Context) string {
+	if v, _ := h.authn.ServerConfig(ctx, "oidc.panel_url"); strings.TrimSpace(v) != "" {
 		return strings.TrimRight(strings.TrimSpace(v), "/")
 	}
 	if h.d.Mail != nil {
-		if base := strings.TrimRight(h.d.Mail.GetPanelBaseURL(), "/"); base != "" {
-			return base
-		}
+		return strings.TrimRight(h.d.Mail.GetPanelBaseURL(), "/")
+	}
+	return ""
+}
+
+// samlBase is the console's address for SAML: setAddress, else the address
+// of the request.
+func (h *handlers) samlBase(r *http.Request) string {
+	if base := h.setAddress(r.Context()); base != "" {
+		return base
 	}
 	host := r.Header.Get("X-Forwarded-Host")
 	if host == "" {
@@ -220,11 +228,15 @@ func (h *handlers) samlACS(w http.ResponseWriter, r *http.Request) {
 		kit.Redirect(w, r, samlFailed)
 		return
 	}
-	user, err := h.authn.SAMLUser(ctx, id.Username, id.Role, id.RoleFromMap, c.AllowSignup)
+	user, err := h.authn.SAMLUser(ctx, id.Username, id.Role, id.RoleFromMap, c.AllowSignup, id.Link(h.setAddress(ctx)))
 	switch {
 	case errors.Is(err, authn.ErrUsernameCollision):
 		h.auditRefused(r, "SAML username collision: "+auditlog.RedactUsername(id.Username)+client)
 		kit.Redirect(w, r, samlCollision)
+		return
+	case errors.Is(err, authn.ErrLinkedToAnother):
+		h.auditRefused(r, "Account linked to another id at the provider (SAML): "+auditlog.RedactUsername(id.Username)+client)
+		kit.Redirect(w, r, samlLinked)
 		return
 	case errors.Is(err, authn.ErrAccountDisabled):
 		h.auditRefused(r, "Account disabled (SAML): "+auditlog.RedactUsername(id.Username)+client)

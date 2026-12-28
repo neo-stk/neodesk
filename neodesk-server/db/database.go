@@ -104,6 +104,9 @@ type User struct {
 	// the account and its history stay. UpdateUser leaves it as it is:
 	// SetUserDisabled changes it.
 	Disabled bool `json:"-"`
+	// Link is the person at the provider a single sign-on account belongs
+	// to. UpdateUser leaves it as it is: LinkSignOn changes it.
+	Link SignOnLink `json:"-"`
 }
 
 // RolePermission represents a custom permission override for a role.
@@ -807,6 +810,13 @@ type Database interface {
 	// says whether the provider vouched for the address, which only then
 	// becomes the one the account belongs to.
 	StoreSignOn(id int64, address string, verified bool, displayName string) error
+	// UserBySignOn returns the account of the person, nil when none is
+	// linked to them.
+	UserBySignOn(link SignOnLink) (*User, error)
+	// LinkSignOn gives the account the link (the zero one takes it away) in
+	// place of was, the one it was read with, and reports whether it still
+	// had that one.
+	LinkSignOn(id int64, was, link SignOnLink) (bool, error)
 	// UsersNamed returns the accounts whose name is username in any letter
 	// case, the one with exactly that name first.
 	UsersNamed(username string) ([]*User, error)

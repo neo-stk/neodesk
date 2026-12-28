@@ -7,6 +7,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
+	serverdb "github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // No account is made next to one whose name differs only in letter case,
@@ -32,7 +33,7 @@ func TestNoAccountNextToANameInAnotherCase(t *testing.T) {
 		if user, err := s.OIDCUser(ctx, "Ada", "viewer"); !errors.Is(err, ErrUsernameCollision) || user != nil {
 			t.Errorf("OIDCUser: %+v %v, want ErrUsernameCollision", user, err)
 		}
-		if _, err := s.SAMLUser(ctx, "aDa", "viewer", false, true); !errors.Is(err, ErrUsernameCollision) {
+		if _, err := s.SAMLUser(ctx, "aDa", "viewer", false, true, serverdb.SignOnLink{}); !errors.Is(err, ErrUsernameCollision) {
 			t.Errorf("SAMLUser: %v, want ErrUsernameCollision", err)
 		}
 		if _, err := s.SCIMUser(ctx, "ADA", "viewer"); !errors.Is(err, ErrUsernameCollision) {

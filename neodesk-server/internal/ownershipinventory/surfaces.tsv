@@ -281,6 +281,7 @@ console-http	DELETE /api/users/{id}/email-change	console/routes/users/routes.go	
 console-http	DELETE /api/users/{id}/invite	console/routes/users/routes.go	identity
 console-http	DELETE /api/users/{id}/password-reset-link	console/routes/users/routes.go	identity
 console-http	DELETE /api/users/{id}/sessions/{sessionId}	console/routes/users/routes.go	identity
+console-http	DELETE /api/users/{id}/signon-link	console/routes/users/routes.go	identity
 console-http	DELETE /scim/v2/Groups/{id}	console/routes/scim/routes.go	tenant-resource
 console-http	DELETE /scim/v2/Users/{id}	console/routes/scim/routes.go	tenant-resource
 console-http	GET /api/accessibility	console/routes/accessibility/routes.go	tenant-resource

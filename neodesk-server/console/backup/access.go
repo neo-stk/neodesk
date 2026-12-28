@@ -306,10 +306,15 @@ func idText(v any) string {
 // keepAccount makes a restore of a backup made here leave the account id
 // as it is, with its passkeys and its expiry date: the person who restores
 // signs in as before. An account of the backup that has its name under
-// another number is left out.
+// another number is left out, and so is one linked to the same person at the
+// single sign-on's provider (db.SignOnLink): a person has one account.
 func keepAccount(ctx context.Context, db *store.DB, jobs []*tableJob, id int64) error {
 	names, err := readStrings(ctx, db, `SELECT username FROM users WHERE id = ?`, id)
 	if err != nil || len(names) != 1 {
+		return err
+	}
+	links, err := readStrings(ctx, db, `SELECT sso_issuer || CAST(? AS TEXT) || sso_subject FROM users WHERE id = ? AND sso_issuer IS NOT NULL AND sso_subject IS NOT NULL`, "\n", id)
+	if err != nil {
 		return err
 	}
 	number := fmt.Sprint(id)
@@ -328,7 +333,8 @@ func keepAccount(ctx context.Context, db *store.DB, jobs []*tableJob, id int64) 
 			j.keptNote = gosrvdb.SignOnAddressKey(id)
 		}
 		j.skip = func(row any) bool {
-			return idText(prop(row, column)) == number || column == "id" && idText(prop(row, "username")) == names[0]
+			return idText(prop(row, column)) == number || column == "id" && (idText(prop(row, "username")) == names[0] ||
+				slices.Contains(links, idText(prop(row, "sso_issuer"))+"\n"+idText(prop(row, "sso_subject"))))
 		}
 	}
 	return nil

@@ -7,6 +7,7 @@
 
 import { base } from '#lib/nav.ts';
 import {
+	clearSignOnLink,
 	invalidateRecoveryCodes,
 	requirePasswordChange,
 	resendInvite,
@@ -197,6 +198,23 @@ export async function runUserAction(id: UserActionId, u: Person): Promise<Change
 				await invalidateRecoveryCodes(u.id);
 				toast.success(t('users.codes_invalidated_named', named));
 				return null;
+			} catch (err) {
+				failed(err);
+				return null;
+			}
+		}
+		case 'clear_link': {
+			const ok = await confirm({
+				title: t('users.clear_link_title', named),
+				message: t('users.clear_link_confirm', named),
+				confirmLabel: t('users.clear_link_button'),
+				danger: true
+			});
+			if (!ok) return null;
+			try {
+				await clearSignOnLink(u.id);
+				toast.success(t('users.clear_link_done', named));
+				return 'user';
 			} catch (err) {
 				failed(err);
 				return null;

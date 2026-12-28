@@ -271,7 +271,8 @@
 			? userActionGroups(user, rights, {
 					mailReady,
 					invited: !!user.invite,
-					teamChat: user.team_chat
+					teamChat: user.team_chat,
+					signOnLinked: user.signon_linked
 				})
 			: []
 	);

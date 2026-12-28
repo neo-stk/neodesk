@@ -264,6 +264,31 @@ func ForgetSignOnAddress(ctx context.Context, q store.Querier, userID int64) (bo
 	return gone > 0, nil
 }
 
+// LinkCleared is the audit action of a cleared link (ClearSignOnLink).
+const LinkCleared = "signon_link_cleared"
+
+// LinkClearedByAddress is the details of its entry when a new address did it.
+func LinkClearedByAddress(username string) string {
+	return "Cleared the single sign-on link of user: " + username + " (new email address)"
+}
+
+// ClearSignOnLink takes the link of an account to its person at the
+// provider away (db.SignOnLink): the next single sign-on its name or
+// address fits gets the account. It reports whether there was one. An
+// address an administrator enters clears it too, as that says whose account
+// it is; one SCIM or the provider gives does not.
+func ClearSignOnLink(ctx context.Context, q store.Querier, userID int64) (bool, error) {
+	res, err := q.Exec(ctx, `UPDATE users SET sso_issuer = NULL, sso_subject = NULL WHERE id = ? AND sso_issuer IS NOT NULL`, userID)
+	var n int64
+	if err == nil {
+		n, err = res.RowsAffected()
+	}
+	if err != nil {
+		return false, fmt.Errorf("clear the single sign-on link of %d: %w", userID, err)
+	}
+	return n > 0, nil
+}
+
 // Expired reports whether the account's end date has passed, for the
 // sign-in. A database without the table has no end dates.
 func Expired(ctx context.Context, db *store.DB, userID int64, now time.Time) (bool, error) {
@@ -296,6 +321,9 @@ type Change struct {
 	Email     string
 	ExpiresAt time.Time
 	Expired   bool
+	// Unlinked: the confirmed address cleared the account's link to its
+	// person at the single sign-on's provider
+	Unlinked bool
 }
 
 func hash(token string) string {
@@ -430,6 +458,9 @@ func (s *Store) ConfirmEmailChange(ctx context.Context, token string) (Change, e
 			return err
 		}
 		if _, err := ForgetSignOnAddress(ctx, tx, c.UserID); err != nil {
+			return err
+		}
+		if c.Unlinked, err = ClearSignOnLink(ctx, tx, c.UserID); err != nil {
 			return err
 		}
 		change = c

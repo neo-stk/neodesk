@@ -172,7 +172,9 @@ func (s *SQLiteDB) migrateSchema() error {
 			created_at TEXT DEFAULT (datetime('now')),
 			last_login TEXT DEFAULT '',
 			credentials_changed_at INTEGER DEFAULT NULL,
-			disabled INTEGER NOT NULL DEFAULT 0
+			disabled INTEGER NOT NULL DEFAULT 0,
+			sso_issuer TEXT DEFAULT NULL,
+			sso_subject TEXT DEFAULT NULL
 		)`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)`,
 
@@ -829,6 +831,10 @@ func (s *SQLiteDB) migrateSchema() error {
 		{"server_events", "device", `ALTER TABLE server_events ADD COLUMN device TEXT NOT NULL DEFAULT ''`},
 		{"server_events", "account", `ALTER TABLE server_events ADD COLUMN account TEXT NOT NULL DEFAULT ''`},
 		{"server_events", "by_account", `ALTER TABLE server_events ADD COLUMN by_account TEXT NOT NULL DEFAULT ''`},
+		// users: the person at the provider a single sign-on account belongs
+		// to (SignOnLink; the console adds them too)
+		{"users", "sso_issuer", `ALTER TABLE users ADD COLUMN sso_issuer TEXT DEFAULT NULL`},
+		{"users", "sso_subject", `ALTER TABLE users ADD COLUMN sso_subject TEXT DEFAULT NULL`},
 	}
 
 	for _, m := range columnMigrations {
@@ -867,6 +873,7 @@ func (s *SQLiteDB) migrateSchema() error {
 		`CREATE INDEX IF NOT EXISTS idx_peer_conn_sess_due ON peer_connection_sessions(reported, started_at) WHERE reported < 2`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_fleet_workflow_runs_event ON fleet_workflow_runs(workflow_id, trigger_id, event_id) WHERE event_id <> ''`,
 		`CREATE INDEX IF NOT EXISTS idx_fleet_workflow_runs_device ON fleet_workflow_runs(workflow_id, trigger_id, device_id, created_at) WHERE event_id <> ''`,
+		signOnLinkIndex,
 	}
 	for _, idx := range slices.Concat(deferredIndexes, auditRecordIndexes, auditViewIndexes) {
 		if _, err := s.db.Exec(idx); err != nil {
@@ -2653,7 +2660,15 @@ func formatTime(t time.Time) string {
 const userSelectCols = `id, username, password_hash, role, COALESCE(is_server_admin, 0),
 		COALESCE(auth_provider, 'local'), COALESCE(totp_secret, ''), totp_enabled, COALESCE(totp_recovery_codes, ''),
 		COALESCE(created_at, datetime('now')), COALESCE(last_login, ''), COALESCE(credentials_changed_at, 0),
-		COALESCE(disabled, 0)`
+		COALESCE(disabled, 0), COALESCE(sso_issuer, ''), COALESCE(sso_subject, '')`
+
+// scanUserSQLite reads a row of userSelectCols.
+func scanUserSQLite(row interface{ Scan(...any) error }) (*User, error) {
+	u := &User{}
+	return u, row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.IsServerAdmin,
+		&u.AuthProvider, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPRecoveryCodes, &u.CreatedAt, &u.LastLogin, &u.CredentialsChangedAt,
+		&u.Disabled, &u.Link.Provider, &u.Link.Subject)
+}
 
 // CreateUser inserts a new user. A name another account has in another
 // letter case is ErrUsernameTaken; the same name is the unique index's
@@ -2685,10 +2700,7 @@ func (s *SQLiteDB) CreateUser(u *User) error {
 func (s *SQLiteDB) GetUser(username string) (*User, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	u := &User{}
-	err := s.db.QueryRow(`SELECT `+userSelectCols+` FROM users WHERE username = ?`, username).Scan(
-		&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.IsServerAdmin,
-		&u.AuthProvider, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPRecoveryCodes, &u.CreatedAt, &u.LastLogin, &u.CredentialsChangedAt, &u.Disabled)
+	u, err := scanUserSQLite(s.db.QueryRow(`SELECT `+userSelectCols+` FROM users WHERE username = ?`, username))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -2699,10 +2711,7 @@ func (s *SQLiteDB) GetUser(username string) (*User, error) {
 func (s *SQLiteDB) GetUserByID(id int64) (*User, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	u := &User{}
-	err := s.db.QueryRow(`SELECT `+userSelectCols+` FROM users WHERE id = ?`, id).Scan(
-		&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.IsServerAdmin,
-		&u.AuthProvider, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPRecoveryCodes, &u.CreatedAt, &u.LastLogin, &u.CredentialsChangedAt, &u.Disabled)
+	u, err := scanUserSQLite(s.db.QueryRow(`SELECT `+userSelectCols+` FROM users WHERE id = ?`, id))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -2720,9 +2729,8 @@ func (s *SQLiteDB) ListUsers() ([]*User, error) {
 	defer rows.Close()
 	var users []*User
 	for rows.Next() {
-		u := &User{}
-		if err := rows.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.IsServerAdmin,
-			&u.AuthProvider, &u.TOTPSecret, &u.TOTPEnabled, &u.TOTPRecoveryCodes, &u.CreatedAt, &u.LastLogin, &u.CredentialsChangedAt, &u.Disabled); err != nil {
+		u, err := scanUserSQLite(rows)
+		if err != nil {
 			return nil, err
 		}
 		users = append(users, u)

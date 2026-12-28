@@ -304,6 +304,10 @@ var laterColumns = []laterColumn{
 		`type=timestamp with time zone notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
 	{"audit_connections", "account", "type=TEXT notnull=1 default='' pk=0", "account TEXT NOT NULL DEFAULT ''",
 		`type=text notnull=true default=''::text identity="" generated=""`, "", "", ""},
+	{"users", "sso_issuer", "type=TEXT notnull=0 default=NULL pk=0", "sso_issuer TEXT DEFAULT NULL",
+		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
+	{"users", "sso_subject", "type=TEXT notnull=0 default=NULL pk=0", "sso_subject TEXT DEFAULT NULL",
+		`type=text notnull=false default=<none> identity="" generated=""`, "NULL", "NULL", ""},
 }
 
 // withLaterRows is a snapshot's rows as Migrate leaves them: every row of
@@ -344,6 +348,9 @@ var laterIndexes = []struct{ key, sqlite, postgres string }{
 	{"audit_alarms.idx_audit_alarms_record",
 		"unique=1 origin=c partial=1 columns=(host_id,record_id) sql=CREATE UNIQUE INDEX idx_audit_alarms_record ON audit_alarms(host_id, record_id) WHERE record_id IS NOT NULL",
 		"CREATE UNIQUE INDEX idx_audit_alarms_record ON audit_alarms USING btree (host_id, record_id) WHERE (record_id IS NOT NULL)"},
+	{"users.idx_users_sso",
+		"unique=1 origin=c partial=0 columns=(sso_issuer,sso_subject) sql=CREATE UNIQUE INDEX idx_users_sso ON users(sso_issuer, sso_subject)",
+		"CREATE UNIQUE INDEX idx_users_sso ON users USING btree (sso_issuer, sso_subject)"},
 }
 
 // withLater is the catalog of a database as the Go console leaves it with

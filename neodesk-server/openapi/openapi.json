@@ -76869,7 +76869,7 @@
    "patch": {
     "operationId": "usersUpdate",
     "summary": "Change an account: name, role, email, groups, disabled. Give only what changes",
-    "description": "Only an account whose role you could give, or your own. A new name or role ends every session of the account and revokes its access tokens; a new password does too, but keeps your own session when you change your own. Disabling ends its sessions and access tokens; turning off two-factor sign-in deletes its secret and recovery codes. Your own groups, folders, devices and strategy you can change only when you could give your own role. A new email address waits for its confirmation; accounts from LDAP or SAML keep the address their provider gives. You can change the address of an account OpenID Connect or SCIM made, but not your own; giving the address it has confirms it. When the mail server refuses the confirmation mail, the other fields are saved all the same and the answer is the error.",
+    "description": "Only an account whose role you could give, or your own. A new name or role ends every session of the account and revokes its access tokens; a new password does too, but keeps your own session when you change your own. Disabling ends its sessions and access tokens; turning off two-factor sign-in deletes its secret and recovery codes. Your own groups, folders, devices and strategy you can change only when you could give your own role. A new email address waits for its confirmation; accounts from LDAP or SAML keep the address their provider gives. You can change the address of an account OpenID Connect or SCIM made, but not your own: whoever has the new address at the provider gets the account, also when somebody else signed in to it before. Giving the address it has confirms it. When the mail server refuses the confirmation mail, the other fields are saved all the same and the answer is the error.",
     "tags": [
      "users"
     ],
@@ -79456,6 +79456,64 @@
     ],
     "x-permission": "user.security",
     "x-command": "neodesk users require-two-factor"
+   }
+  },
+  "/api/users/{id}/signon-link": {
+   "delete": {
+    "operationId": "usersClearSignonLink",
+    "summary": "Clear the link between a single sign-on account and its person at the provider",
+    "description": "A single sign-on account belongs to one person at the identity provider, by the provider's own id of them. This takes that away, for a person the provider made anew: the next one the account's name or email address fits gets the account. The account's sessions end and its access tokens are revoked. An account without a link stays as it is.",
+    "tags": [
+     "users"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "The account ID (see users list)",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleSuccess"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "security": [
+     {
+      "apiToken": []
+     },
+     {
+      "consoleSession": [],
+      "csrfToken": []
+     }
+    ],
+    "x-permission": "user.security",
+    "x-command": "neodesk users clear-signon-link",
+    "x-destructive": true
    }
   },
   "/api/users/{id}/two-factor/reset": {
@@ -121409,7 +121467,8 @@
           "two_factor_requirement_removed",
           "passkey_added",
           "passkey_removed",
-          "passkey_removed_by_admin"
+          "passkey_removed_by_admin",
+          "signon_link_cleared"
          ]
         },
         "at": {
@@ -124461,6 +124520,10 @@
        "last_super_admin": {
         "type": "boolean",
         "description": "It is the last Super admin that can sign in"
+       },
+       "signon_linked": {
+        "type": "boolean",
+        "description": "The account belongs to one person at the single sign-on's provider; left out when it does not"
        },
        "created_with_token": {
         "type": "object",

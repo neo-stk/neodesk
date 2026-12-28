@@ -85,6 +85,7 @@ func Register(d *kit.Deps) {
 	r.Post("/api/users/{id}/two-factor/reset", h.resetTwoFactor, d.RequireAuth, security)
 	r.Get("/api/users/{id}/passkeys", h.userPasskeys, d.RequireAuth, d.RequirePermission("user.view"))
 	r.Post("/api/users/{id}/recovery-codes/invalidate", h.invalidateRecoveryCodes, d.RequireAuth, security)
+	r.Delete("/api/users/{id}/signon-link", h.clearSignOnLink, d.RequireAuth, security)
 	// Before the routes of /api/users/{id}, which would take "me" for an id.
 	// The signed-in account's own address (Your account); API tokens are
 	// kept from writes to /api/users/me

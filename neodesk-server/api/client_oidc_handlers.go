@@ -228,6 +228,9 @@ func (s *Server) ensureOIDCUser(result *auth.OIDCResult, cfg *auth.OIDCConfig) (
 			return nil, "oidc_error"
 		}
 		log.Printf("[OIDC] Auto-provisioned user %s with role %s", username, role)
+		if errCode := s.linkSignOn(user, result); errCode != "" {
+			return nil, errCode
+		}
 		if err := s.storeSignOn(user, result); err != nil && result.NameFromAddress {
 			// The next sign-in could not find the account without its address
 			if err := s.db.DeleteUser(user.ID); err != nil {
@@ -248,6 +251,9 @@ func (s *Server) ensureOIDCUser(result *auth.OIDCResult, cfg *auth.OIDCConfig) (
 	if user.Disabled {
 		log.Printf("[OIDC] Refused sign-on as %q: the account is disabled", username)
 		return nil, "account_disabled"
+	}
+	if errCode := s.linkSignOn(user, result); errCode != "" {
+		return nil, errCode
 	}
 
 	changed := false
@@ -312,7 +318,7 @@ func clientOIDCErrorMessage(code string) string {
 		return "OIDC authentication failed. Check client secret and redirect URL."
 	case "oidc_no_account":
 		return "Your account was not found and auto-provisioning is disabled."
-	case errSignOnAddress:
+	case errSignOnAddress, errSignOnLinked:
 		return "An administrator has to confirm your account before you can sign in."
 	case "username_collision":
 		return "An account with this name exists and does not sign in through SSO."

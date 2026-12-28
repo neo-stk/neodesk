@@ -48,6 +48,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/db"
 )
 
 // The keys of server_config.
@@ -470,6 +471,19 @@ type Identity struct {
 	RoleFromMap bool                `json:"role_from_map"`
 	Attributes  map[string][]string `json:"attributes"`
 	Issuer      string              `json:"issuer"`
+
+	// Person is the identity provider's own id of the person, for good: a
+	// persistent NameID, which stays when the name and the address change.
+	// It is "" for a NameID of another format.
+	Person string `json:"-"`
+}
+
+// Link is the person at the identity provider. console is the console's
+// address as it is set, "" when it isn't: the provider makes a persistent
+// NameID for the two of them. The address of a request doesn't count, as a
+// console can be open at several.
+func (id *Identity) Link(console string) db.SignOnLink {
+	return db.SignOnLink{Provider: "saml " + id.Issuer + " " + console, Subject: id.Person}
 }
 
 // Finish checks the identity provider's response (the POST to the ACS
@@ -507,7 +521,14 @@ func (s *Service) Finish(ctx context.Context, base string, form url.Values, kept
 	if assertion.Signature == nil {
 		return nil, ErrUnsignedAssertion
 	}
-	return identityOf(assertion, c)
+	id, err := identityOf(assertion, c)
+	if err != nil {
+		return id, err
+	}
+	if s := assertion.Subject; s != nil && s.NameID != nil && s.NameID.Format == string(crewjam.PersistentNameIDFormat) {
+		id.Person = id.NameID
+	}
+	return id, nil
 }
 
 // identityOf maps an assertion with the settings.

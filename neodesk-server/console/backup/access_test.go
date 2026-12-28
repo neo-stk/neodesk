@@ -410,6 +410,67 @@ func TestSignOnNotesGoWithTheirAccounts(t *testing.T) {
 	})
 }
 
+// The person who restores was made anew since the backup, under another name
+// and with the same link to the single sign-on's provider: their account
+// stays the only one with it. Without a link of theirs the account of the
+// backup comes back with its own.
+func TestRestoreKeepsOneAccountPerPerson(t *testing.T) {
+	dialects(t, func(t *testing.T, dialect string) {
+		ctx := context.Background()
+		link := func(in *install, id int64, subject string) {
+			mustExec(t, in.db, `UPDATE users SET sso_issuer = 'idp', sso_subject = ? WHERE id = ?`, subject, id)
+		}
+		src := newInstall(t, dialect)
+		src.withAccess(t, "here")
+		link(src, 10, "r")
+		link(src, 11, "h")
+		archive := fullBackup(t, src)
+		made, err := src.snapshotService(t).CreateBackup(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := SnapshotJSON(made)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, c := range map[string]struct {
+			full bool
+			// subject is the link of the person who restores, "" for none
+			subject, want string
+		}{
+			"a full backup":                 {true, "h", "leaver= newer=h root=r"},
+			"a settings file":               {false, "h", "leaver= newer=h root=r"},
+			"a full backup, not linked":     {true, "", "helper=h leaver= newer= root=r"},
+			"a settings file, not linked":   {false, "", "helper=h leaver= newer= root=r"},
+			"a full backup, another person": {true, "n", "helper=h leaver= newer=n root=r"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				in := newInstall(t, dialect)
+				in.withAccess(t, "here")
+				mustExec(t, in.db, `DELETE FROM users WHERE id = 11`)
+				mustExec(t, in.db, `INSERT INTO users (id, username, password_hash, role) VALUES (20, 'newer', ?, 'super_admin')`, longHash("newer"))
+				if c.subject != "" {
+					link(in, 20, c.subject)
+				}
+				if c.full {
+					if res, err := in.service(t, "x").RestoreFullBackup(ctx, archive, RestoreOptions{Database: true, GoDB: true, Account: 20}); err != nil || len(res.Warnings) != 0 {
+						t.Fatalf("restore: %+v %v", res, err)
+					}
+				} else if res := in.snapshotService(t).RestoreBackup(ctx, parsedJSON(t, string(file)), SnapshotOptions{Users: true, Account: 20}); len(res.Warnings) != 0 {
+					t.Fatalf("restore: %+v", res)
+				}
+				rows, err := readStrings(ctx, in.db, `SELECT username || '=' || COALESCE(sso_subject, '') FROM users WHERE id >= 10 ORDER BY username`)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := strings.Join(rows, " "); got != c.want {
+					t.Errorf("accounts %q, want %q", got, c.want)
+				}
+			})
+		}
+	})
+}
+
 // The accounts of a settings file end the sign-ins and stay disabled the
 // same way.
 func TestSnapshotRestoreLeavesDisabledAccountsDisabled(t *testing.T) {

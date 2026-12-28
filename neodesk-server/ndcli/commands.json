@@ -11946,6 +11946,20 @@
    ]
   },
   {
+   "name": "users clear-signon-link",
+   "summary": "Clear the link between a single sign-on account and its person at the provider.",
+   "description": "For a person the identity provider made anew and single sign-on has refused since. The next one the account's name or email address fits gets the account. The account's sessions end.",
+   "route": "DELETE /api/users/{id}/signon-link",
+   "args": [
+    {
+     "name": "id",
+     "help": "The account ID"
+    }
+   ],
+   "permission": "user.security",
+   "destructive": true
+  },
+  {
    "name": "users reset-two-factor",
    "summary": "Clear an account's two-factor sign-in; where it is required, the person sets it up again at the next sign-in.",
    "route": "POST /api/users/{id}/two-factor/reset",
@@ -12128,7 +12142,7 @@
     "neodesk users update 7 --disabled true",
     "neodesk users update 7 --expires-at 2026-12-31"
    ],
-   "description": "A new email address waits for its confirmation: see users resend-email-change and users cancel-email-change. Accounts from LDAP or SAML keep the address their provider gives. For an account OpenID Connect or SCIM made, give the address the person signs in with; giving the one it has confirms it."
+   "description": "A new email address waits for its confirmation: see users resend-email-change and users cancel-email-change. Accounts from LDAP or SAML keep the address their provider gives. For an account OpenID Connect or SCIM made, give the address the person signs in with: whoever has it at the provider gets the account, also when somebody else signed in to it before. Giving the one it has confirms it."
   },
   {
    "name": "users show",
