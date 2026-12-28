@@ -184,8 +184,8 @@ func TestSecondStepChecksTheLockout(t *testing.T) {
 		code := func(w *replay.World, secret, code string) replay.Answer {
 			return w.Do(replay.Request{Method: "POST", Path: "/api/login", Body: replay.Text(`{"tfaCode":"` + code + `","secret":"` + secret + `"}`)})
 		}
-		pending := func(w *replay.World) string {
-			first := w.Do(replay.Request{Method: "POST", Path: "/api/login", Body: replay.Text(`{"username":"e2e_viewer","password":"Rd-Test-1!x","id":"cl-1","uuid":"u1"}`)})
+		pending := func(w *replay.World, name string) string {
+			first := w.Do(replay.Request{Method: "POST", Path: "/api/login", Body: replay.Text(`{"username":"` + name + `","password":"Rd-Test-1!x","id":"cl-1","uuid":"u1"}`)})
 			m := secretField.FindStringSubmatch(first.Body)
 			if first.Status != http.StatusOK || m == nil {
 				t.Fatalf("password step: %d %s", first.Status, first.Body)
@@ -200,9 +200,9 @@ func TestSecondStepChecksTheLockout(t *testing.T) {
 			return got.Status == http.StatusTooManyRequests && json.Unmarshal([]byte(got.Body), &body) == nil &&
 				body.Error == reason && body.RetryAfter != nil && *body.RetryAfter > 0
 		}
-		tokens := func() int {
+		tokens := func(id int) int {
 			var n int
-			if err := db.QueryRow(ctx, "SELECT COUNT(*) FROM access_tokens WHERE user_id = 6 AND client_id = 'cl-1'").Scan(&n); err != nil {
+			if err := db.QueryRow(ctx, "SELECT COUNT(*) FROM access_tokens WHERE user_id = ? AND client_id = 'cl-1'", id).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			return n
@@ -212,7 +212,7 @@ func TestSecondStepChecksTheLockout(t *testing.T) {
 		setTOTP(t, w, db)
 
 		t.Run("account", func(t *testing.T) {
-			secret := pending(w)
+			secret := pending(w, "e2e_viewer")
 			for i := 1; i <= 10; i++ {
 				if got := code(w, secret, wrongCode(t, totpSecret)); got.Status != http.StatusUnauthorized || got.Body != `{"error":"Invalid verification code"}` {
 					t.Fatalf("wrong code %d: %d %s", i, got.Status, got.Body)
@@ -224,7 +224,7 @@ func TestSecondStepChecksTheLockout(t *testing.T) {
 			if got := code(w, secret, currentCode(t, totpSecret)); !refused(got, "Account temporarily locked due to too many failed attempts") {
 				t.Errorf("the right code on a locked account: %d %s", got.Status, got.Body)
 			}
-			if n := tokens(); n != 0 {
+			if n := tokens(6); n != 0 {
 				t.Errorf("%d tokens issued to a locked account", n)
 			}
 			var action, details string
@@ -241,7 +241,9 @@ func TestSecondStepChecksTheLockout(t *testing.T) {
 			if _, err := db.Exec(ctx, "DELETE FROM account_lockouts"); err != nil {
 				t.Fatal(err)
 			}
-			secret := pending(w)
+			// Another account: e2e_viewer has given as many wrong codes as
+			// an account may
+			secret := pending(w, "e2e_operator")
 			if got := code(w, secret, wrongCode(t, totpSecret)); got.Status != http.StatusUnauthorized {
 				t.Fatalf("wrong code: %d %s", got.Status, got.Body)
 			}
@@ -261,7 +263,7 @@ func TestSecondStepChecksTheLockout(t *testing.T) {
 			if got := code(w, secret, currentCode(t, totpSecret)); !refused(got, "Too many failed attempts from this IP address") {
 				t.Errorf("the right code from a blocked address: %d %s", got.Status, got.Body)
 			}
-			if n := tokens(); n != 0 {
+			if n := tokens(5); n != 0 {
 				t.Errorf("%d tokens issued from a blocked address", n)
 			}
 		})
@@ -281,7 +283,7 @@ func setTOTP(t *testing.T, w *replay.World, db *store.DB) {
 	if db.IsPostgres() {
 		enabled = true
 	}
-	w.Exec("UPDATE users SET password_hash = ?, totp_enabled = ?, totp_secret = ? WHERE id = 6", []any{hash, enabled, totpSecret})
+	w.Exec("UPDATE users SET password_hash = ?, totp_enabled = ?, totp_secret = ? WHERE id IN (5, 6)", []any{hash, enabled, totpSecret})
 }
 
 // totpAt is the code of a base32 secret for the step of 30 seconds that
@@ -414,7 +416,8 @@ func useAPI(w *replay.World, api http.Handler) {
 }
 
 // GET /api/telemetry/key is the API server's answer: its status, headers
-// and body, without the console's cache header and ETag.
+// and body, without the console's cache header and ETag. The API gets the
+// client's address from the console.
 func TestTheTelemetryKeyIsTheAPIServersAnswer(t *testing.T) {
 	db := storetest.Migrated(t)
 	w := world(t, db, nil)
@@ -430,7 +433,7 @@ func TestTheTelemetryKeyIsTheAPIServersAnswer(t *testing.T) {
 		_, _ = io.WriteString(w, `{"key_id":"k","version":1}`)
 	}}
 	useAPI(w, api)
-	got := w.Do(replay.Request{Path: "/api/telemetry/key?v=1"})
+	got := w.Do(replay.Request{Path: "/api/telemetry/key?v=1", Headers: map[string]string{"X-Forwarded-For": "192.0.2.1", "X-Real-Ip": "192.0.2.1"}})
 	if got.Status != http.StatusCreated || got.Body != `{"key_id":"k","version":1}` || got.Header.Get("X-Key-Version") != "1" ||
 		got.Header.Get("Cache-Control") != "no-store" || got.Header.Get("ETag") != "" {
 		t.Errorf("telemetry key: %d %v %s", got.Status, got.Header, got.Body)

@@ -1026,7 +1026,7 @@ func serverMain(stop <-chan struct{}) (exitCode int) {
 
 		// HttpProxyRequest from clients without an API server setting: the
 		// API port's handler, the console's client API when it runs
-		sig.SetAPIProxy(apiSrv.ListenerHandler())
+		sig.SetAPIProxy(apiSrv.PortHandler())
 		unlockStart()
 		stopConsole := withoutConsoleOnError(startConsole(ctx, cfg, database, apiSrv, sig.EventBus(), sig.PanelProofForBrowser, sig.SetControllerFeatures, sig.SetAPIProxy,
 			console.ClientSockets{Signal: sig.WSHandler(), Relay: relaySrv.WSHandler()}, requestRestart, clusterRT))

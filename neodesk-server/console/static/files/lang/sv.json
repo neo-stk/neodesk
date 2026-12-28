@@ -525,6 +525,7 @@
     "you_cannot_write_person": "Du kan inte skriva till den personen",
     "wazuh_pack_nothing_waits": "Ingen ändring av innehållspaketet väntar på att laddas i ett kluster.",
     "detection_threshold_range": "{field} är inte ett heltal inom sitt intervall.",
+    "only_super_admin_change_settings": "Bara en superadministratör kan ändra de här inställningarna.",
     "ticket_sync_not_available_server": "Ärendesynk är inte tillgängligt på den här servern.",
     "ticket_sync_invalid_body": "Förfrågan innehåller inte en giltig anslutning för ärendesynk.",
     "ticket_sync_busy": "Den här anslutningen synkroniseras redan.",
@@ -1636,6 +1637,8 @@
     "totp_enter_recovery": "Ange en återställningskod",
     "totp_invalid_code": "Ogiltig verifieringskod. Försök igen.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "För många felaktiga koder. Koder fungerar igen {time}. Använd en nyckel till dess, eller en återställningskod för att logga in. Ett nytt lösenord avslutar väntetiden.",
+    "too_many_codes_external": "För många felaktiga koder. Koder fungerar igen {time}. Använd en nyckel till dess, eller en återställningskod för att logga in. En administratör kan avsluta väntetiden.",
     "totp_rate_limited": "För många försök. Försök igen senare.",
     "totp_recovery_code": "Återställningskod",
     "totp_session_expired": "Sessionen har löpt ut. Logga in igen.",
@@ -10685,7 +10688,8 @@
       "tools_ready": "Kan byggas här",
       "tools_system": "Installerade på servern"
     },
-    "inactive_docs": "Konton som lämnas orörda"
+    "inactive_docs": "Konton som lämnas orörda",
+    "saml_needs_address": "Fyll i och spara ”{setting}” under OpenID Connect ovan innan du slår på SAML."
   },
   "settings_ui": {
     "changed": "Ändrat, inte sparat",

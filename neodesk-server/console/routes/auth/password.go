@@ -18,6 +18,7 @@ var refusalKeys = map[authn.Refusal]string{
 	authn.ErrPasswordTooShort: "auth.password_min_length",
 	authn.ErrPasswordTooLong:  "auth.password_max_length",
 	authn.ErrTOTPNotSetUp:     "auth.totp_not_set_up",
+	authn.ErrTOTPAlreadyOn:    "auth.totp_already_enabled",
 	authn.ErrInvalidTOTPCode:  "auth.totp_code_invalid",
 	authn.ErrSamePassword:     "auth.password_same",
 }

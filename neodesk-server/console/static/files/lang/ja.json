@@ -519,6 +519,7 @@
     "you_cannot_write_person": "このユーザーにはメッセージを送れません",
     "wazuh_pack_nothing_waits": "クラスターでの読み込みを待っているコンテンツパックの変更はありません。",
     "detection_threshold_range": "{field} は範囲内の整数ではありません。",
+    "only_super_admin_change_settings": "これらの設定を変更できるのはスーパー管理者だけです。",
     "ticket_sync_not_available_server": "このサーバーではチケット同期を利用できません。",
     "ticket_sync_invalid_body": "リクエストの内容がチケット同期接続として無効です。",
     "ticket_sync_busy": "この接続はすでに同期中です。",
@@ -1630,6 +1631,8 @@
     "totp_enter_recovery": "リカバリーコードを入力してください",
     "totp_invalid_code": "無効な認証コードです。もう一度お試しください。",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "間違ったコードが多すぎます。コードは {time} から再び使えます。それまではパスキーを使うか、リカバリーコードでサインインしてください。パスワードを変更すると待ち時間は終わります。",
+    "too_many_codes_external": "間違ったコードが多すぎます。コードは {time} から再び使えます。それまではパスキーを使うか、リカバリーコードでサインインしてください。管理者は待ち時間を終わらせることができます。",
     "totp_rate_limited": "試行回数が多すぎます。後でもう一度試してください。",
     "totp_recovery_code": "リカバリーコード",
     "totp_session_expired": "セッションの有効期限が切れました。再度ログインしてください。",
@@ -10679,7 +10682,8 @@
       "tools_ready": "ここでビルドできます",
       "tools_system": "サーバーにインストール済み"
     },
-    "inactive_docs": "対象外のアカウント"
+    "inactive_docs": "対象外のアカウント",
+    "saml_needs_address": "SAML をオンにする前に、上の OpenID Connect の「{setting}」を入力して保存してください。"
   },
   "settings_ui": {
     "changed": "変更あり、未保存",

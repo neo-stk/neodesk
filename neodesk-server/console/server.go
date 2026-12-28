@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/addressbooks"
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/clientaudit"
 	"github.com/neodeskapp/neodesk/neodesk-server/cluster"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
@@ -175,6 +176,9 @@ type Options struct {
 	// API server's own (api.Server.AuditNonces), so a retry that reaches
 	// the other listener isn't stored twice. nil keeps one of its own.
 	AuditNonces *clientaudit.Nonces
+	// WrongCodes caps the wrong two-factor codes of an account on both
+	// ports together, the API server's own (api.Server.WrongCodes)
+	WrongCodes *auth.WrongCodes
 	// Data is the server's database, for what the console reads and writes
 	// there without a store of its own: sites and relay nodes
 	// (kit.Deps.Sites). nil leaves those routes without data.
@@ -238,6 +242,8 @@ type Server struct {
 	impersonation *impersonation.Service
 	// proxyHint logs once that a proxy TRUST_PROXY ignores is in front
 	proxyHint untrustedProxyHint
+	// clientAPIHint says so for the client API's port
+	clientAPIHint untrustedProxyHint
 	// metrics and metricsAccess are Options.Metrics and
 	// Options.MetricsAccess (metrics.go)
 	metrics       *metrics.Collector
@@ -420,13 +426,15 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		Access:      access.New(opts.Store, access.NewDBRoleSource(opts.Roles), access.Options{DeviceScopeDefault: cfg.DeviceScopeDefault}),
 		CustomRoles: customRoleStore(opts.Roles),
 		Limits: limits.NewSet(limits.Options{
-			ClientIP: cfg.TrustProxy.ClientIP,
+			// The address the request was begun with: the client API's port
+			// has a rule of its own (clientAPITrust)
+			ClientIP: kit.ClientIP,
 			UserKey:  userKey,
 			Getenv:   getenv,
 			// s.deps is made by now when a request comes
 			MayRecord: func(r *http.Request) bool { return s.deps.MayRecord(r) },
 			Refused: func(r *http.Request, limiter string) {
-				s.deps.RateRefusals.Note(cfg.TrustProxy.ClientIP(r), limiter)
+				s.deps.RateRefusals.Note(kit.ClientIP(r), limiter)
 			},
 		}),
 		I18n:  languages,
@@ -782,8 +790,9 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 		QR: func(text string) (string, error) {
 			return qr.PNGDataURL(text, qr.Options{Width: 256, Margin: 2})
 		},
-		Log: s.deps.Log.Child("AUTH"),
-		KV:  opts.KV,
+		Log:        s.deps.Log.Child("AUTH"),
+		KV:         opts.KV,
+		WrongCodes: opts.WrongCodes,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("sign-in service: %w", err)

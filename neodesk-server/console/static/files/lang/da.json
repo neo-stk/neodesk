@@ -525,6 +525,7 @@
     "you_cannot_write_person": "Du kan ikke skrive til den person",
     "wazuh_pack_nothing_waits": "Ingen ændring af indholdspakken venter på at blive indlæst på en klynge.",
     "detection_threshold_range": "{field} er ikke et helt tal i sit interval.",
+    "only_super_admin_change_settings": "Kun en superadministrator kan ændre disse indstillinger.",
     "ticket_sync_not_available_server": "Sagssynkronisering er ikke tilgængelig på denne server.",
     "ticket_sync_invalid_body": "Anmodningen er ikke en gyldig forbindelse til sagssynkronisering.",
     "ticket_sync_busy": "Denne forbindelse synkroniseres allerede.",
@@ -1636,6 +1637,8 @@
     "totp_enter_recovery": "Indtast venligst en gendannelseskode",
     "totp_invalid_code": "Ugyldig bekræftelseskode. Prøv venligst igen.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "For mange forkerte koder. Koder virker igen {time}. Brug indtil da en adgangsnøgle, eller en gendannelseskode til at logge ind. En ny adgangskode afslutter ventetiden.",
+    "too_many_codes_external": "For mange forkerte koder. Koder virker igen {time}. Brug indtil da en adgangsnøgle, eller en gendannelseskode til at logge ind. En administrator kan afslutte ventetiden.",
     "totp_rate_limited": "For mange forsøg. Prøv venligst igen senere.",
     "totp_recovery_code": "Gendannelseskode",
     "totp_session_expired": "Session udløb. Log venligst ind igen.",
@@ -10685,7 +10688,8 @@
       "tools_ready": "Kan bygges her",
       "tools_system": "Installeret på serveren"
     },
-    "inactive_docs": "Konti, der ikke berøres"
+    "inactive_docs": "Konti, der ikke berøres",
+    "saml_needs_address": "Udfyld og gem “{setting}” under OpenID Connect ovenfor, før du slår SAML til."
   },
   "settings_ui": {
     "changed": "Ændret, ikke gemt",

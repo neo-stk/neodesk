@@ -519,6 +519,7 @@
     "you_cannot_write_person": "Du kannst dieser Person nicht schreiben",
     "wazuh_pack_nothing_waits": "Es wartet keine Änderung des Inhaltspakets darauf, dass ein Cluster sie lädt.",
     "detection_threshold_range": "{field} ist keine ganze Zahl im erlaubten Bereich.",
+    "only_super_admin_change_settings": "Nur ein Super-Admin kann diese Einstellungen ändern.",
     "ticket_sync_not_available_server": "Ticket-Sync ist auf diesem Server nicht verfügbar.",
     "ticket_sync_invalid_body": "Der Anfrageinhalt ist keine gültige Ticket-Sync-Verbindung.",
     "ticket_sync_busy": "Diese Verbindung synchronisiert gerade.",
@@ -1630,6 +1631,8 @@
     "totp_enter_recovery": "Bitte gib einen Wiederherstellungscode ein",
     "totp_invalid_code": "Ungültiger Bestätigungscode. Bitte versuche es erneut.",
     "totp_not_set_up": "Die Zwei-Faktor-Anmeldung ist nicht eingerichtet.",
+    "too_many_codes": "Zu viele falsche Codes. Codes gehen wieder ab {time}. Nimm bis dahin einen Passkey, oder zum Anmelden einen Wiederherstellungscode. Ein neues Passwort beendet die Wartezeit.",
+    "too_many_codes_external": "Zu viele falsche Codes. Codes gehen wieder ab {time}. Nimm bis dahin einen Passkey, oder zum Anmelden einen Wiederherstellungscode. Ein Admin kann die Wartezeit beenden.",
     "totp_rate_limited": "Zu viele Versuche. Bitte versuche es später erneut.",
     "totp_recovery_code": "Wiederherstellungscode",
     "totp_session_expired": "Sitzung abgelaufen. Melde dich erneut an.",
@@ -10679,7 +10682,8 @@
       "tools_ready": "Kann hier gebaut werden",
       "tools_system": "Auf dem Server installiert"
     },
-    "inactive_docs": "Ausgenommene Konten"
+    "inactive_docs": "Ausgenommene Konten",
+    "saml_needs_address": "Trage oben bei OpenID Connect „{setting}“ ein und speichere, bevor du SAML einschaltest."
   },
   "settings_ui": {
     "changed": "Geändert, nicht gespeichert",

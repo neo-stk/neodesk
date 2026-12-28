@@ -22,16 +22,14 @@ func TestOldAPIOrganizationReadsAskTheConsolesChecks(t *testing.T) {
 	if err := database.CreateOrganization(&db.Organization{ID: "org-a", Name: "Acme", Slug: "acme", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.CreateOrgUser(&db.OrgUser{ID: "ou-1", OrgID: "org-a", Username: "apikey:operator-key", Role: db.OrgRoleAdmin, PasswordHash: "x", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
-		t.Fatal(err)
-	}
+	technician := orgCaller(t, srv, database, "org-a", db.OrgRoleAdmin)
 	reads := []string{
 		"/api/org", "/api/org/org-a", "/api/org/org-a/users", "/api/org/org-a/devices", "/api/org/org-a/settings",
 		"/api/org/org-a/address-book", "/api/org/org-a/peer-credentials", "/api/org/org-a/policy",
 		"/api/org/org-a/policy/effective/PEERAAA1", "/api/org/org-a/policy/audit",
 	}
 	for _, path := range reads {
-		if status, body := listenerCall(t, srv, http.MethodGet, path, "", map[string]string{"X-API-Key": testOperatorKey}); status != http.StatusForbidden {
+		if status, body := listenerCall(t, srv, http.MethodGet, path, "", technician); status != http.StatusForbidden {
 			t.Errorf("GET %s as a technician who administers the organization: %d %s, want 403", path, status, body)
 		}
 		if status, body := listenerCall(t, srv, http.MethodGet, path, "", map[string]string{"X-API-Key": globalKey}); status == http.StatusForbidden || status == http.StatusUnauthorized {
@@ -43,7 +41,7 @@ func TestOldAPIOrganizationReadsAskTheConsolesChecks(t *testing.T) {
 	if err := database.SetRolePermission(auth.RoleOperator, auth.PermOrgManageDevices, true); err != nil {
 		t.Fatal(err)
 	}
-	if status, body := listenerCall(t, srv, http.MethodGet, "/api/org/org-a/peer-credentials", "", map[string]string{"X-API-Key": testOperatorKey}); status != http.StatusOK {
+	if status, body := listenerCall(t, srv, http.MethodGet, "/api/org/org-a/peer-credentials", "", technician); status != http.StatusOK {
 		t.Errorf("peer credentials with org.manage_devices: %d %s, want 200", status, body)
 	}
 	for _, path := range []string{"/api/cdap/devices/PEERAAA1/video", "/api/cdap/devices/PEERAAA1/audio"} {

@@ -26,7 +26,7 @@ import (
 // The SMTP cases come last, because saved SMTP settings cannot be removed
 // either. They point at 127.0.0.1 port 1, where nothing listens, so the
 // test button fails at once and no mail can leave. The first role that may
-// save (server_admin) still sees an instance without settings; the turns
+// save (super_admin) still sees an instance without settings; the turns
 // after it see what the turn before left.
 func init() {
 	few := contract.Roles("signed-out", "guest_issuer", "viewer", "global_admin", "admin")

@@ -166,14 +166,51 @@ func (c *Command) ReadOnly() bool { return c.Method() == "GET" }
 
 // changesAccess matches the routes whose writes change who may do what:
 // accounts, roles, panel access, organization, tenant and address book
-// members, the sign-in settings, a device's access policy and guest links.
-var changesAccess = regexp.MustCompile(`^/api/(users|panel/(user-groups|access|role-permissions|roles)|panel/org/[^/]+/(users|members|invite|invitations)|tenants/[^/]+/users|settings/(ldap|oidc|saml|two-factor|passkeys|password-signin|inactive-accounts|impersonation|console-allow-from|console-sessions|device-scope|client-sessions|enrollment)|guest/access-links|address-books/[^/]+/members|devices/[^/]+/access-policy)(/|$)`)
+// members and devices, the sign-in settings, guest and share links; the
+// folder, groups and site a device is in; what lets a computer or a relay
+// in (approvals, invites, pairing codes, enrollment and device tokens, a
+// ban lifted); a device's ID, passwords, sign-in, access policy,
+// connection mode and response actions; and the policies and strategies
+// pushed to devices.
+var changesAccess = regexp.MustCompile(`^/api/(` + strings.Join([]string{
+	`users`, `panel/(user-groups|access|role-permissions|roles|tokens|pairing|enrollment|policies|strategies|resource-control|scaling/relays)`,
+	`panel/org/[^/]+/(users|members|invite|invitations|devices|peer-credentials|settings)`, `tenants/[^/]+/(users|devices)`,
+	`settings/(ldap|oidc|saml|two-factor|passkeys|password-signin|inactive-accounts|impersonation|console-allow-from|console-sessions|device-scope|client-sessions|enrollment)`,
+	`guest/access-links`, `mesh/devices/[^/]+/(share|group)`, `address-books/[^/]+/members`,
+	`enrollment/approve`, `registrations/[^/]+/approve`, `companion-pairing/activate`, `sites/[^/]+/enrollment-tokens`,
+	`onboard/(invites|service-keys/approve|devices/[^/]+/approve-key)`, `device-passwords`, `device-password-policies`,
+	`devices/[^/]+/(access-policy|change-id|connection-mode|device-token|folder|groups|password|response|shell-user|signin|site|unban|unblock)`,
+	`device-groups`, `folders/[^/]+/(devices|site)`, `dataguard/policies`, `automation/response/fence`,
+}, `|`) + `)(/|$)`)
+
+// changesTrust matches the routes whose writes change where the server
+// sends its mail, reports, alerts, data and stored passwords, which
+// addresses and keys the apps go by, and which code it and the apps run: a
+// wrong one hands things to somebody else without any access changing.
+var changesTrust = regexp.MustCompile(`^/api/(` + strings.Join([]string{
+	`settings/(email/smtp|management/config|public-endpoints|connection-mode|server-key-check|key-exchange|security-notices|backup/schedule)`,
+	`settings/updates/(install|install-go|channel|server-binary/rebuild)`, `automation/(smtp|rules(/[^/]+)?)`, `reports/saved/[^/]+/schedule`,
+	`companion-releases/(source|rollout)`, `generator/module/install(-local)?`, `cdap/toggle`,
+	`integrations/(targets(/[^/]+)?|neopbx|mail-intake/mailboxes(/[^/]+)?|ticket-sync/connections(/[^/]+(/webhook-secret)?)?|wazuh/connections(/[^/]+(/setup|/pack/(install|uninstall))?)?)`, `recordings/storage`,
+	`remote-targets(/[^/]+(/credentials|/certificate/accept)?)?`,
+}, `|`) + `)$`)
+
+// changesUpkeep matches the writes that change what the server keeps and
+// watches for, and those that restart it.
+var changesUpkeep = regexp.MustCompile(`^(DELETE /api/recordings/[^/]+/hold|[A-Z]+ /api/(` + strings.Join([]string{
+	`settings/(audit/(retention|detections)|availability-history|backup/retention)`, `recordings/rules`,
+	`settings/(restart/confirm|advanced/restart|connection-mode/restart)`,
+}, `|`) + `))$`)
 
 // AsksFirst reports whether an AI agent needs the person's yes before
 // the command runs (confirm: true in MCP): it deletes or ends something,
-// runs something on a device or the server, or changes who may do what.
+// runs something on a device or the server, changes who may do what, where
+// the server sends its data, what it trusts or what it keeps, or restarts
+// it. The writes that run without a question are listed in
+// testdata/no-question.txt.
 func (c *Command) AsksFirst() bool {
-	return c.Destructive || c.Exec || !c.ReadOnly() && changesAccess.MatchString(c.Path())
+	return c.Destructive || c.Exec || !c.ReadOnly() &&
+		(changesAccess.MatchString(c.Path()) || changesTrust.MatchString(c.Path()) || changesUpkeep.MatchString(c.Route))
 }
 
 var (

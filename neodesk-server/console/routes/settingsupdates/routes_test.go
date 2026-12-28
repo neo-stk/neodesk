@@ -377,6 +377,15 @@ func TestInstallEndsTheProcessUnderASupervisor(t *testing.T) {
 	}
 	name := backups[0].(map[string]any)["name"].(string)
 
+	// server.config lists the backups, a super admin puts one back
+	server := w.As("server_admin")
+	if list := server.Do("GET", "/api/settings/updates/backups", ""); list.Status != 200 || !strings.Contains(list.Body, name) {
+		t.Errorf("list as server_admin: %d %s", list.Status, list.Body)
+	}
+	if res := server.Do("POST", "/api/settings/updates/restore", `{"backup_name":"`+name+`"}`); res.Status != 403 || *w.exits != 1 {
+		t.Errorf("restore as server_admin: %d %s exits %d, want 403", res.Status, res.Body, *w.exits)
+	}
+
 	// The restore of that backup puts 3.5.0 back and ends the process.
 	res = admin.Do("POST", "/api/settings/updates/restore", `{"backup_name":"`+name+`"}`)
 	if res.Status != 200 || !strings.Contains(res.Body, `"version":"3.5.0"`) || *w.exits != 2 {
@@ -488,6 +497,17 @@ func TestManagementConfig(t *testing.T) {
 	}
 	if text, _ := os.ReadFile(env); !strings.Contains(string(text), "PORT=5000") {
 		t.Error("a dry run wrote")
+	}
+	// server.config reads the settings, a super admin changes them
+	server := w.As("server_admin")
+	if res := server.Do("GET", "/api/settings/management/config", ""); res.Status != 200 {
+		t.Errorf("read as server_admin: %d %s", res.Status, res.Body)
+	}
+	if res := server.Do("PUT", "/api/settings/management/config", `{"changes":{"API_ALLOW_FROM":"192.0.2.1"}}`); res.Status != 403 {
+		t.Errorf("save as server_admin: %d %s, want 403", res.Status, res.Body)
+	}
+	if text, _ := os.ReadFile(env); strings.Contains(string(text), "API_ALLOW_FROM") {
+		t.Error("a refused save wrote")
 	}
 	// dryRun, the name before 4.0.0, is refused: it would write for real
 	old := admin.Do("PUT", "/api/settings/management/config", `{"changes":{"PORT":5001},"dryRun":true}`)

@@ -9,6 +9,8 @@
 //	CONSOLE_DEBUG_ROUTING    (off)                 On adds GET /__nd/routing for the contract suite.
 //	TRUST_PROXY              (off)                 Which proxies may speak for the client: off, on (one hop), a hop count,
 //	                                               loopback, linklocal, uniquelocal, addresses or ranges.
+//	TRUSTED_PROXIES          (none)                The proxies' addresses: with them, on or a hop count in TRUST_PROXY
+//	                                               counts only for connections from one of them.
 //	NODE_ENV                 development           "production" hides error detail and reads the web app's files once.
 //	DOCKER                   (off)                 On, or a /.dockerenv file, means a container: default folders
 //	                                               are /app and /app/data.

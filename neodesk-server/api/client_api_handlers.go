@@ -451,6 +451,13 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 		return
 	}
 
+	try, err := s.wrongCodes.Try(context.Background(), user.ID)
+	if err != nil {
+		// The code wasn't checked, so the waiting sign-in goes on
+		s.clientTFASessions.put(secret, sess)
+		s.writeCodeNotChecked(w, clientIP, user.Username, err)
+		return
+	}
 	if !auth.ValidateTOTP(user.TOTPSecret, totpCode) {
 		if s.auditLog != nil {
 			s.auditLog.Log(audit.ActionAuthLoginFailed, clientIP, sess.username,
@@ -461,6 +468,8 @@ func (s *Server) handleClientTFAVerify(w http.ResponseWriter, clientIP, totpCode
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid verification code"})
 		return
 	}
+
+	try.Right(context.Background())
 
 	token, err := s.issueClientSession(user, sess.clientID, sess.clientUUID, clientIP)
 	if err != nil {

@@ -519,6 +519,7 @@
     "you_cannot_write_person": "Nie możesz pisać do tej osoby",
     "wazuh_pack_nothing_waits": "Żadna zmiana pakietu treści nie czeka na wczytanie w klastrze.",
     "detection_threshold_range": "{field} nie jest liczbą całkowitą z dozwolonego zakresu.",
+    "only_super_admin_change_settings": "Tylko superadministrator może zmieniać te ustawienia.",
     "ticket_sync_not_available_server": "Synchronizacja zgłoszeń nie jest dostępna na tym serwerze.",
     "ticket_sync_invalid_body": "Treść żądania nie jest prawidłowym połączeniem synchronizacji.",
     "ticket_sync_busy": "To połączenie jest już synchronizowane.",
@@ -1646,6 +1647,8 @@
     "totp_enter_recovery": "Wprowadź kod odzyskiwania",
     "totp_invalid_code": "Nieprawidłowy kod weryfikacyjny. Spróbuj ponownie.",
     "totp_not_set_up": "Logowanie dwuskładnikowe nie jest skonfigurowane",
+    "too_many_codes": "Zbyt wiele błędnych kodów. Kody zadziałają ponownie {time}. Do tego czasu użyj klucza dostępu albo zaloguj się kodem odzyskiwania. Nowe hasło kończy oczekiwanie.",
+    "too_many_codes_external": "Zbyt wiele błędnych kodów. Kody zadziałają ponownie {time}. Do tego czasu użyj klucza dostępu albo zaloguj się kodem odzyskiwania. Administrator może zakończyć oczekiwanie.",
     "totp_rate_limited": "Zbyt wiele prób. Spróbuj ponownie później.",
     "totp_recovery_code": "Kod odzyskiwania",
     "totp_session_expired": "Sesja wygasła. Zaloguj się ponownie.",
@@ -10763,7 +10766,8 @@
       "tools_ready": "Można zbudować tutaj",
       "tools_system": "Zainstalowane na serwerze"
     },
-    "inactive_docs": "Konta, których to nie dotyczy"
+    "inactive_docs": "Konta, których to nie dotyczy",
+    "saml_needs_address": "Wypełnij i zapisz „{setting}” w OpenID Connect powyżej przed włączeniem SAML."
   },
   "settings_ui": {
     "changed": "Zmienione, niezapisane",

@@ -79,7 +79,7 @@ func Register(d *kit.Deps) {
 	r.Get("/commands/{id}", h.command, append([]kit.Middleware{id}, commands...)...)
 
 	r.Get("/smtp", h.smtp, d.RequireAuth, canConfigure)
-	r.Put("/smtp", h.saveSMTP, d.RequireAuth, canConfigure)
+	r.Put("/smtp", h.saveSMTP, d.RequireAuth, canConfigure, kit.RequireSuperAdmin)
 	r.Post("/smtp/test", h.testSMTP, d.RequireAuth, canConfigure)
 }
 

@@ -69,7 +69,7 @@ var configKeyRegexp = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,64}$`)
 func configKeyIsSecret(key string) bool {
 	k := strings.ToLower(key)
 	switch k {
-	case "jwt_secret", "api_key", telemetrykeys.LegacyKey:
+	case "jwt_secret", "api_key", "saml.sp_key", telemetrykeys.LegacyKey:
 		return true
 	}
 	for _, prefix := range []string{"device_totp_secret_", "signon_address_", ndMgmtPublicKeyConfigPref, pairingCodePrefix, supportSessionPrefix, "mesh_share_"} {
@@ -151,6 +151,9 @@ type Server struct {
 	metricsSrv      *http.Server // the METRICS_LISTEN listener, nil without one
 	jwtManager      *auth.JWTManager
 	loginLimiter    *ratelimit.IPLimiter
+	// wrongCodes caps the wrong two-factor codes of an account, the
+	// console's sign-ins included (WrongCodes)
+	wrongCodes auth.WrongCodes
 	// heartbeatLimiter is the ceiling per source address of the client
 	// API's heartbeat and sysinfo calls, heartbeatDeviceLimiter the one per
 	// device (L498); see heartbeatsPerAddress.
@@ -346,6 +349,9 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		now:               time.Now,
 	}
 	s.fleet.init()
+	if database != nil {
+		s.wrongCodes.Keep(codeLog{database})
+	}
 	return s
 }
 
@@ -717,8 +723,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /api/ws/events", s.requirePermission(auth.PermAuditView, s.handleWSEvents))
 
 	// Config (server.config permission)
-	mux.HandleFunc("GET /api/config/{key}", s.requirePermission(auth.PermServerConfig, s.handleGetConfig))
-	mux.HandleFunc("PUT /api/config/{key}", s.broadcasts(eventsModule.SettingsConfig, s.requirePermission(auth.PermServerConfig, s.handleSetConfig)))
+	mux.HandleFunc("GET /api/config/{key}", s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleGetConfig)))
+	mux.HandleFunc("PUT /api/config/{key}", s.broadcasts(eventsModule.SettingsConfig, s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleSetConfig))))
 	mux.HandleFunc("GET /api/connection/config", s.requirePermission(auth.PermServerConfig, s.handleGetConnectionConfig))
 	mux.HandleFunc("PUT /api/connection/config", s.broadcasts(eventsModule.SettingsConfig, s.requirePermission(auth.PermServerConfig, s.handleSetConnectionConfig)))
 
@@ -911,13 +917,13 @@ func (s *Server) routes() *http.ServeMux {
 
 	// LDAP configuration (server.config permission)
 	mux.HandleFunc("GET /api/auth/ldap/config", s.requirePermission(auth.PermServerConfig, s.handleGetLDAPConfig))
-	mux.HandleFunc("PUT /api/auth/ldap/config", s.broadcasts(eventsModule.SettingsLDAP, s.requirePermission(auth.PermServerConfig, s.handleSaveLDAPConfig)))
+	mux.HandleFunc("PUT /api/auth/ldap/config", s.broadcasts(eventsModule.SettingsLDAP, s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleSaveLDAPConfig))))
 	mux.HandleFunc("POST /api/auth/ldap/test", s.requirePermission(auth.PermServerConfig, s.handleTestLDAPConnection))
 	mux.HandleFunc("POST /api/auth/ldap/verify", s.requireConsoleCaller(s.handleLDAPVerifyCredentials))
 
 	// OIDC/OAuth2 configuration (server.config permission)
 	mux.HandleFunc("GET /api/auth/oidc/config", s.requirePermission(auth.PermServerConfig, s.handleGetOIDCConfig))
-	mux.HandleFunc("PUT /api/auth/oidc/config", s.broadcasts(eventsModule.SettingsOIDC, s.requirePermission(auth.PermServerConfig, s.handleSaveOIDCConfig)))
+	mux.HandleFunc("PUT /api/auth/oidc/config", s.broadcasts(eventsModule.SettingsOIDC, s.requirePermission(auth.PermServerConfig, requireSuperAdmin(s.handleSaveOIDCConfig))))
 	mux.HandleFunc("POST /api/auth/oidc/test", s.requirePermission(auth.PermServerConfig, s.handleTestOIDCDiscovery))
 	// OIDC public endpoints (no auth — used by login page and IdP callback)
 	mux.HandleFunc("GET /api/auth/oidc/status", s.handleOIDCLoginStatus)
@@ -1077,6 +1083,14 @@ func (s *Server) ListenerHandler() http.Handler {
 	return s.deviceChatGate(s.secureEnvelopeMiddleware(s.authMiddleware(metrics.RecordPattern(s.mux.get(s)))))
 }
 
+// PortHandler is what the API port answers: ListenerHandler behind the
+// rule for callers outside this machine (outside.go). The signal server
+// answers its clients' HttpProxyRequest with it while the console, whose
+// client API takes over then, isn't up.
+func (s *Server) PortHandler() http.Handler {
+	return s.outsideGate(s.ListenerHandler())
+}
+
 // routePattern is the route table's pattern for r, for the route label of
 // a request a middleware answered before the table saw it.
 func (s *Server) routePattern(r *http.Request) string {
@@ -1092,7 +1106,7 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 	s.httpSrv = &http.Server{
 		Addr:        addr,
-		Handler:     s.metrics.HTTP().MiddlewareWithLookup(s.outsideGate(s.ListenerHandler()), s.routePattern),
+		Handler:     s.metrics.HTTP().MiddlewareWithLookup(s.PortHandler(), s.routePattern),
 		ReadTimeout: 10 * time.Second,
 		// No WriteTimeout — WebSocket connections need unlimited write time.
 		// Individual REST handlers are responsible for their own deadlines.

@@ -525,6 +525,7 @@
     "you_cannot_write_person": "Ennek a személynek nem írhatsz",
     "wazuh_pack_nothing_waits": "A tartalomcsomagnak nincs fürtön betöltésre váró módosítása.",
     "detection_threshold_range": "A(z) {field} nem a tartományába eső egész szám.",
+    "only_super_admin_change_settings": "Ezeket a beállításokat csak szuperadmin módosíthatja.",
     "ticket_sync_not_available_server": "A jegy-szinkronizáció nem érhető el ezen a szerveren.",
     "ticket_sync_invalid_body": "A kérés törzse nem érvényes jegy-szinkronizációs kapcsolat.",
     "ticket_sync_busy": "Ez a kapcsolat már szinkronizál.",
@@ -1636,6 +1637,8 @@
     "totp_enter_recovery": "Adjon meg egy helyreállítási kódot",
     "totp_invalid_code": "Érvénytelen ellenőrző kód. Kérjük, próbálja újra.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Túl sok hibás kód. A kódok ekkor működnek újra: {time}. Addig használj jelkulcsot, vagy a bejelentkezéshez helyreállítási kódot. Az új jelszó véget vet a várakozásnak.",
+    "too_many_codes_external": "Túl sok hibás kód. A kódok ekkor működnek újra: {time}. Addig használj jelkulcsot, vagy a bejelentkezéshez helyreállítási kódot. Egy rendszergazda véget vethet a várakozásnak.",
     "totp_rate_limited": "Túl sok próbálkozás. Kérjük, próbálja újra később.",
     "totp_recovery_code": "Helyreállítási kód",
     "totp_session_expired": "A munkamenet lejárt. Kérjük, jelentkezzen be újra.",
@@ -10685,7 +10688,8 @@
       "tools_ready": "Itt lefordítható",
       "tools_system": "A szerverre telepítve"
     },
-    "inactive_docs": "Kivételt képező fiókok"
+    "inactive_docs": "Kivételt képező fiókok",
+    "saml_needs_address": "A SAML bekapcsolása előtt töltsd ki és mentsd a fenti OpenID Connect „{setting}” beállítását."
   },
   "settings_ui": {
     "changed": "Módosítva, nincs mentve",

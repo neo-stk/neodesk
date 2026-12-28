@@ -751,6 +751,9 @@ type Database interface {
 	GetConfig(key string) (string, error)
 	SetConfig(key, value string) error
 	CompareAndSwapConfig(key, expected, replacement string) (bool, error)
+	// AddConfig stores a value for a key that isn't there yet, and reports
+	// whether it did.
+	AddConfig(key, value string) (bool, error)
 	DeleteConfig(key string) error
 	ListConfigByPrefix(prefix string) ([]ServerConfig, error)
 	// SetConfigContext is SetConfig that stops waiting when ctx ends.

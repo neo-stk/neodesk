@@ -65,8 +65,15 @@ func TestSMTPSettings(t *testing.T) {
 				}
 			}
 		}
+		// server.config reads and tests them, a super admin saves them
+		if got := do("server_admin", "GET", "/api/automation/smtp", ""); got.Status != http.StatusOK {
+			t.Errorf("read as server_admin: %d %s, want 200", got.Status, got.Body)
+		}
+		if got := do("server_admin", "PUT", "/api/automation/smtp", `{"host":"127.0.0.1"}`); got.Status != http.StatusForbidden {
+			t.Errorf("save as server_admin: %d %s, want 403", got.Status, got.Body)
+		}
 		if rows := stored(); rows != "[]" {
-			t.Errorf("a role without server.config stored %s", rows)
+			t.Errorf("a role that may not save stored %s", rows)
 		}
 
 		// A save, read back with the password masked

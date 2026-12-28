@@ -60,6 +60,10 @@ type ClientAPIOptions struct {
 	InsecureAPI bool
 	// TrustProxy decides the client's address, as TRUST_PROXY did there.
 	TrustProxy httpx.TrustProxy
+	// TrustFor, when set, is the rule for one request, in place of
+	// TrustProxy: the port and the console's own port, which answers the
+	// client API too, stand behind different proxies.
+	TrustFor func(r *http.Request) httpx.TrustProxy
 	// ClientIP, when set, is the client's address for the rate limits and
 	// the address the API gets, in place of TrustProxy's rule.
 	ClientIP func(r *http.Request) string
@@ -100,9 +104,13 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 		c.writeStall = clientWriteStall
 	}
 	d := *opts.Deps
+	trustFor := opts.TrustFor
+	if trustFor == nil {
+		trustFor = func(*http.Request) httpx.TrustProxy { return opts.TrustProxy }
+	}
 	clientIP := opts.ClientIP
 	if clientIP == nil {
-		clientIP = opts.TrustProxy.ClientIP
+		clientIP = func(r *http.Request) string { return trustFor(r).ClientIP(r) }
 	}
 	d.Early = c.router
 	d.Router = kit.NewRouter()
@@ -119,12 +127,11 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 		c.forward.api = opts.API
 	}
 	var bundle = d.I18n
-	trust := opts.TrustProxy
 	routes := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if bundle != nil {
-			r = kit.Begin(r, trust, bundle.Bundle)
+			r = kit.Begin(r, trustFor(r), bundle.Bundle)
 		} else {
-			r = kit.Begin(r, trust, nil)
+			r = kit.Begin(r, trustFor(r), nil)
 		}
 		if c.router.Serve(w, r) {
 			return
@@ -158,7 +165,7 @@ func NewClientAPI(opts ClientAPIOptions) *ClientAPI {
 		wan.LiveToken = d.LiveDeviceToken
 		wan.UploadToken = func(w http.ResponseWriter, r *http.Request) (device string, ok bool) {
 			d.RequireDeviceToken(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { device, ok = kit.Device(r).DeviceID, true })).
-				ServeHTTP(w, kit.Begin(r, trust, nil))
+				ServeHTTP(w, kit.Begin(r, trustFor(r), nil))
 			return device, ok
 		}
 	}

@@ -234,6 +234,10 @@ type Options struct {
 	// instances of an installation share, so a code works once on all of
 	// them. Nil keeps them in memory.
 	KV cluster.KV
+	// WrongCodes caps the wrong two-factor codes of an account, together
+	// with the API server's sign-ins (api.Server.WrongCodes). Nil counts
+	// the console's alone.
+	WrongCodes *auth.WrongCodes
 }
 
 // Service is the console's sign-in service. It is safe for concurrent use.
@@ -280,7 +284,8 @@ type Service struct {
 	forceUsed bool
 	// kv holds per account the steps of the codes that signed it in
 	// (useTOTPStep)
-	kv cluster.KV
+	kv         cluster.KV
+	wrongCodes *auth.WrongCodes
 }
 
 // New returns a service. DB and GoAPI are required.
@@ -310,6 +315,10 @@ func New(opts Options) (*Service, error) {
 	}
 	if s.kv == nil {
 		s.kv = cluster.NewMemKV()
+	}
+	if s.wrongCodes = opts.WrongCodes; s.wrongCodes == nil {
+		s.wrongCodes = new(auth.WrongCodes)
+		s.wrongCodes.Share(s.kv)
 	}
 	s.tokenDays.Store(int64(s.set.TokenExpiryDays))
 	if s.log == nil {

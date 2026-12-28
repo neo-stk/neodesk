@@ -519,6 +519,7 @@
     "you_cannot_write_person": "你无法给该用户发消息",
     "wazuh_pack_nothing_waits": "没有内容包更改等待在集群上加载。",
     "detection_threshold_range": "{field} 不是允许范围内的整数。",
+    "only_super_admin_change_settings": "只有超级管理员可以更改这些设置。",
     "ticket_sync_not_available_server": "此服务器不可用工单同步。",
     "ticket_sync_invalid_body": "请求体不是有效的工单同步连接。",
     "ticket_sync_busy": "此连接正在同步中。",
@@ -1630,6 +1631,8 @@
     "totp_enter_recovery": "请输入恢复码",
     "totp_invalid_code": "验证码无效，请重试。",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "错误的验证码过多。验证码将于 {time} 恢复可用。在此之前请使用通行密钥，或使用恢复码登录。设置新密码可结束等待。",
+    "too_many_codes_external": "错误的验证码过多。验证码将于 {time} 恢复可用。在此之前请使用通行密钥，或使用恢复码登录。管理员可以结束等待。",
     "totp_rate_limited": "尝试次数过多，请稍后再试。",
     "totp_recovery_code": "恢复码",
     "totp_session_expired": "会话已过期，请重新登录。",
@@ -10679,7 +10682,8 @@
       "tools_ready": "可在此构建",
       "tools_system": "已安装在服务器上"
     },
-    "inactive_docs": "不受影响的账户"
+    "inactive_docs": "不受影响的账户",
+    "saml_needs_address": "开启 SAML 前，请先填写并保存上方 OpenID Connect 的“{setting}”。"
   },
   "settings_ui": {
     "changed": "已更改，未保存",

@@ -101,6 +101,39 @@ func TestChangingAccessAsksFirst(t *testing.T) {
 	}
 }
 
+// Every command that changes something either asks first or is listed in
+// testdata/no-question.txt, so whoever adds one decides: give its route to
+// one of the changes... patterns, mark it exec or destructive, or list it
+// there when an agent may run it on its own.
+func TestEveryWriteAsksFirstOrIsListed(t *testing.T) {
+	tab, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("testdata/no-question.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, name := range strings.Split(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
+		if name != "" && !strings.HasPrefix(name, "#") {
+			listed[name] = true
+		}
+	}
+	for _, c := range tab.Commands {
+		switch asks := c.ReadOnly() || c.AsksFirst(); {
+		case !asks && !listed[c.Name]:
+			t.Errorf("%s (%s) runs without a question and is not listed", c.Name, c.Route)
+		case asks && listed[c.Name]:
+			t.Errorf("%s is listed, but it reads only or asks first", c.Name)
+		}
+		delete(listed, c.Name)
+	}
+	for name := range listed {
+		t.Errorf("%s is listed, but there is no such command", name)
+	}
+}
+
 func TestTheTableIsValidAndCoversItsGroups(t *testing.T) {
 	tab, err := Load()
 	if err != nil {

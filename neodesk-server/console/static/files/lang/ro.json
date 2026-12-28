@@ -525,6 +525,7 @@
     "you_cannot_write_person": "Nu poți scrie acestei persoane",
     "wazuh_pack_nothing_waits": "Nicio modificare a pachetului de conținut nu așteaptă să fie încărcată pe un cluster.",
     "detection_threshold_range": "{field} nu este un număr întreg din intervalul permis.",
+    "only_super_admin_change_settings": "Doar un super administrator poate modifica aceste setări.",
     "ticket_sync_not_available_server": "Sincronizarea tichetelor nu este disponibilă pe acest server.",
     "ticket_sync_invalid_body": "Corpul cererii nu este o conexiune validă de sincronizare.",
     "ticket_sync_busy": "Această conexiune se sincronizează deja.",
@@ -1644,6 +1645,8 @@
     "totp_enter_recovery": "Vă rugăm să introduceți un cod de recuperare",
     "totp_invalid_code": "Cod de verificare nevalid. Vă rugăm să încercați din nou.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Prea multe coduri greșite. Codurile funcționează din nou la {time}. Până atunci folosește o cheie de acces sau un cod de recuperare pentru conectare. O parolă nouă încheie așteptarea.",
+    "too_many_codes_external": "Prea multe coduri greșite. Codurile funcționează din nou la {time}. Până atunci folosește o cheie de acces sau un cod de recuperare pentru conectare. Un administrator poate încheia așteptarea.",
     "totp_rate_limited": "Prea multe încercări. Vă rugăm să încercați din nou mai târziu.",
     "totp_recovery_code": "Cod de recuperare",
     "totp_session_expired": "Sesiunea a expirat. Vă rugăm să vă conectați din nou.",
@@ -10727,7 +10730,8 @@
       "tools_ready": "Poate fi compilat aici",
       "tools_system": "Instalate pe server"
     },
-    "inactive_docs": "Conturi care nu sunt atinse"
+    "inactive_docs": "Conturi care nu sunt atinse",
+    "saml_needs_address": "Completează „{setting}” la OpenID Connect, mai sus, și salvează înainte de a porni SAML."
   },
   "settings_ui": {
     "changed": "Modificat, nesalvat",

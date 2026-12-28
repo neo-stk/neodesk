@@ -1002,6 +1002,7 @@
   {
    "name": "automation smtp-set",
    "summary": "Set the mail settings for alerts.",
+   "description": "Only a super admin may save these settings.",
    "route": "PUT /api/automation/smtp",
    "flags": [
     {
@@ -2047,7 +2048,8 @@
      "help": "The reply's ID"
     }
    ],
-   "permission": "chat.support or chat.team"
+   "permission": "chat.support or chat.team",
+   "destructive": true
   },
   {
    "name": "chat canned-set",
@@ -2225,7 +2227,8 @@
      "help": "The team's conversation id, team:<id>"
     }
    ],
-   "permission": "chat.team and chat.teams_manage"
+   "permission": "chat.team and chat.teams_manage",
+   "destructive": true
   },
   {
    "name": "chat team-set",
@@ -4063,6 +4066,7 @@
    ],
    "description": "The device needs a NeoDesk client that lists wazuh_agent_v1, runs on Linux or Windows with full rights and takes fleet tasks, and the connection's agents sync must be on (agents_sync_off otherwise). With the connection's sca_policy on, the task carries NeoDesk's policy for the NeoDesk client. The task waits a day for the device; devices wazuh shows its state under agent_states.",
    "permission": "device.security_view and org.manage_devices",
+   "exec": true,
    "examples": [
     "neodesk devices wazuh-install 123456789 --connection wzc_0f6c…"
    ]
@@ -4088,7 +4092,8 @@
     }
    ],
    "description": "The agent must be linked to the device and the device must report it. The device adds NeoDesk's block (the labels neodesk.device_id, neodesk.url and neodesk.org, enrolment through port 1515 off, the device audit file) to the agent's configuration and restarts it; its key and registration stay. Upgrades and removal then apply to it.",
-   "permission": "device.security_view and org.manage_devices"
+   "permission": "device.security_view and org.manage_devices",
+   "exec": true
   },
   {
    "name": "devices wazuh-remove",
@@ -4111,7 +4116,8 @@
     }
    ],
    "description": "Only for an agent NeoDesk installed, registered or manages, on a device whose NeoDesk client lists wazuh_agent_v2. The agent rollout leaves the device alone afterwards until someone installs the agent again.",
-   "permission": "device.security_view and org.manage_devices"
+   "permission": "device.security_view and org.manage_devices",
+   "exec": true
   },
   {
    "name": "devices wazuh-upgrade",
@@ -4134,7 +4140,8 @@
     }
    ],
    "description": "Wazuh's upgrade module sends the agent its package; the agent must be connected and NeoDesk must manage it. devices wazuh shows the upgrade under agent_states.",
-   "permission": "device.security_view and org.manage_devices"
+   "permission": "device.security_view and org.manage_devices",
+   "exec": true
   },
   {
    "name": "devices wazuh-inventory",
@@ -4294,6 +4301,7 @@
     }
    ],
    "permission": "device.isolate and device.security_view",
+   "exec": true,
    "examples": [
     "neodesk devices wazuh-active-response-run 123456789 --command firewall-drop --fields '{\"srcip\":\"198.51.100.7\"}' --confirm"
    ]
@@ -4576,7 +4584,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet resource-create",
@@ -4667,7 +4676,8 @@
    "summary": "Make a fleet task.",
    "route": "POST /api/panel/fleet/tasks",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet task-delete",
@@ -4705,7 +4715,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet task-run",
@@ -4718,7 +4729,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet task-cancel",
@@ -4744,7 +4756,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet tasks",
@@ -4769,7 +4782,8 @@
    "summary": "Make a workflow.",
    "route": "POST /api/panel/fleet/workflows",
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet workflow-delete",
@@ -4821,7 +4835,8 @@
     }
    ],
    "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing.",
-   "permission": "org.manage_devices"
+   "permission": "org.manage_devices",
+   "exec": true
   },
   {
    "name": "fleet workflows",
@@ -9030,7 +9045,7 @@
    "examples": [
     "neodesk settings ldap-set --data @ldap.json"
    ],
-   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing. Only a super admin may save these settings."
   },
   {
    "name": "settings ldap-test",
@@ -9050,7 +9065,7 @@
    "summary": "Set the single sign-on (OIDC) settings (give them as --data JSON).",
    "route": "PUT /api/settings/oidc",
    "permission": "server.config",
-   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing."
+   "description": "Give the request body with -f key=value (text), -F key=json (numbers, true or false, lists) or --data JSON (or --data @file.json). The answer to a wrong body names what is missing. Only a super admin may save these settings."
   },
   {
    "name": "settings oidc-test",
@@ -9110,6 +9125,7 @@
   {
    "name": "settings server-config-set",
    "summary": "Change server settings from the allowed list (some need a restart).",
+   "description": "Only a super admin may save these settings.",
    "route": "PUT /api/settings/management/config",
    "flags": [
     {
@@ -9138,6 +9154,7 @@
   {
    "name": "settings smtp-set",
    "summary": "Set the mail server the console sends mail with.",
+   "description": "Only a super admin may save these settings.",
    "route": "PUT /api/settings/email/smtp",
    "flags": [
     {
@@ -11028,6 +11045,7 @@
   {
    "name": "updates rollback",
    "summary": "Go back to the version before an update, from its backup.",
+   "description": "Only a super admin may do this.",
    "route": "POST /api/settings/updates/restore",
    "flags": [
     {
@@ -12299,7 +12317,7 @@
   {
    "name": "settings saml-set",
    "summary": "Set the SAML single sign-on settings and import the identity provider's metadata.",
-   "description": "--metadata-url fetches the metadata now; for a metadata file, give --data '{\"metadata_xml\": \"...\"}' or --data @body.json. Assertions must be signed by the identity provider. Groups map to roles as for OIDC: Group=role|Group=role. Needs a full token.",
+   "description": "--metadata-url fetches the metadata now; for a metadata file, give --data '{\"metadata_xml\": \"...\"}' or --data @body.json. Assertions must be signed by the identity provider. Groups map to roles as for OIDC: Group=role|Group=role. Needs a full token. Only a super admin may save these settings.",
    "route": "PUT /api/settings/saml",
    "flags": [
     {
@@ -14231,6 +14249,7 @@
    ],
    "description": "A rollout needs the connection's agent sync. Every 15 minutes it queues the agent job for the devices in scope that differ, at most 50 at a time and only for devices that are online; it stops when more than a tenth of the devices' first installs failed, or when the account it runs as can no longer manage devices. Writes wazuh_rollout_changed to the audit log.",
    "permission": "server.config or wazuh.manage, and org.manage_devices",
+   "exec": true,
    "examples": [
     "neodesk wazuh rollout-set wzc_0f6c… --enabled --scope organization --org-id acme"
    ]
@@ -14246,7 +14265,8 @@
     }
    ],
    "description": "Clears the stop; the next run, within a minute, judges its installs afresh and tries the devices that waited after a failure. Writes wazuh_rollout_resumed to the audit log.",
-   "permission": "server.config or wazuh.manage, and org.manage_devices"
+   "permission": "server.config or wazuh.manage, and org.manage_devices",
+   "exec": true
   },
   {
    "name": "wazuh rollout-dry-run",

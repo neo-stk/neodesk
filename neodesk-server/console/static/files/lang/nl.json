@@ -519,6 +519,7 @@
     "you_cannot_write_person": "Je kunt die persoon geen bericht sturen",
     "wazuh_pack_nothing_waits": "Er wacht geen wijziging van het contentpakket om op een cluster te worden geladen.",
     "detection_threshold_range": "{field} is geen geheel getal binnen het bereik.",
+    "only_super_admin_change_settings": "Alleen een superbeheerder kan deze instellingen wijzigen.",
     "ticket_sync_not_available_server": "Ticketsynchronisatie is niet beschikbaar op deze server.",
     "ticket_sync_invalid_body": "De aanvraagtekst is geen geldige ticketsynchronisatieverbinding.",
     "ticket_sync_busy": "Deze verbinding is al aan het synchroniseren.",
@@ -1630,6 +1631,8 @@
     "totp_enter_recovery": "Voer een herstelcode in",
     "totp_invalid_code": "Ongeldige verificatiecode. Probeer het opnieuw.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Te veel verkeerde codes. Codes werken weer op {time}. Gebruik tot die tijd een passkey, of een herstelcode om je aan te melden. Een nieuw wachtwoord beëindigt de wachttijd.",
+    "too_many_codes_external": "Te veel verkeerde codes. Codes werken weer op {time}. Gebruik tot die tijd een passkey, of een herstelcode om je aan te melden. Een beheerder kan de wachttijd beëindigen.",
     "totp_rate_limited": "Te veel pogingen. Probeer het later opnieuw.",
     "totp_recovery_code": "Herstelcode",
     "totp_session_expired": "Sessie verlopen. Log opnieuw in.",
@@ -10679,7 +10682,8 @@
       "tools_ready": "Kan hier worden gebouwd",
       "tools_system": "Geïnstalleerd op de server"
     },
-    "inactive_docs": "Accounts die ongemoeid blijven"
+    "inactive_docs": "Accounts die ongemoeid blijven",
+    "saml_needs_address": "Vul ‘{setting}’ bij OpenID Connect hierboven in en sla het op voordat je SAML aanzet."
   },
   "settings_ui": {
     "changed": "Gewijzigd, niet opgeslagen",

@@ -525,6 +525,7 @@
     "you_cannot_write_person": "Kamu tidak bisa mengirim pesan ke orang tersebut",
     "wazuh_pack_nothing_waits": "Tidak ada perubahan paket konten yang menunggu dimuat di klaster.",
     "detection_threshold_range": "{field} bukan bilangan bulat dalam rentangnya.",
+    "only_super_admin_change_settings": "Hanya super admin yang dapat mengubah pengaturan ini.",
     "ticket_sync_not_available_server": "Sinkronisasi tiket tidak tersedia di server ini.",
     "ticket_sync_invalid_body": "Isi permintaan bukan koneksi sinkronisasi tiket yang valid.",
     "ticket_sync_busy": "Koneksi ini sedang disinkronkan.",
@@ -1636,6 +1637,8 @@
     "totp_enter_recovery": "Silakan masukkan kode pemulihan",
     "totp_invalid_code": "Kode verifikasi tidak valid. Silakan coba lagi.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Terlalu banyak kode yang salah. Kode berfungsi lagi pada {time}. Sampai saat itu gunakan passkey, atau kode pemulihan untuk masuk. Kata sandi baru mengakhiri waktu tunggu.",
+    "too_many_codes_external": "Terlalu banyak kode yang salah. Kode berfungsi lagi pada {time}. Sampai saat itu gunakan passkey, atau kode pemulihan untuk masuk. Administrator dapat mengakhiri waktu tunggu.",
     "totp_rate_limited": "Terlalu banyak upaya. Silakan coba lagi nanti.",
     "totp_recovery_code": "Kode Pemulihan",
     "totp_session_expired": "Sesi berakhir. Silakan masuk lagi.",
@@ -10685,7 +10688,8 @@
       "tools_ready": "Bisa dibangun di sini",
       "tools_system": "Terpasang di server"
     },
-    "inactive_docs": "Akun yang dikecualikan"
+    "inactive_docs": "Akun yang dikecualikan",
+    "saml_needs_address": "Isi dan simpan “{setting}” di OpenID Connect di atas sebelum menyalakan SAML."
   },
   "settings_ui": {
     "changed": "Diubah, belum disimpan",

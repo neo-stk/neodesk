@@ -74,7 +74,8 @@
 			code_required: t('devices.device_password_error_proof'),
 			wrong_password: t('devices.device_password_error_proof'),
 			wrong_code: t('devices.device_password_error_proof'),
-			account_locked: t('auth.too_many_attempts')
+			account_locked: t('auth.too_many_attempts'),
+			too_many_codes: err instanceof Error ? err.message : ''
 		};
 		return known[c] ?? (c || t('devices.device_password_save_failed'));
 	}

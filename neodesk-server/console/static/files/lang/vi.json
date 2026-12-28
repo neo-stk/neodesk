@@ -525,6 +525,7 @@
     "you_cannot_write_person": "Bạn không thể nhắn tin cho người đó",
     "wazuh_pack_nothing_waits": "Không có thay đổi nào của gói nội dung đang chờ nạp trên cụm.",
     "detection_threshold_range": "{field} không phải là số nguyên trong phạm vi cho phép.",
+    "only_super_admin_change_settings": "Chỉ siêu quản trị viên mới thay đổi được các cài đặt này.",
     "ticket_sync_not_available_server": "Đồng bộ phiếu không khả dụng trên máy chủ này.",
     "ticket_sync_invalid_body": "Nội dung yêu cầu không phải kết nối đồng bộ phiếu hợp lệ.",
     "ticket_sync_busy": "Kết nối này đang đồng bộ.",
@@ -1636,6 +1637,8 @@
     "totp_enter_recovery": "Vui lòng nhập mã khôi phục",
     "totp_invalid_code": "Mã xác minh không hợp lệ. Vui lòng thử lại.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Quá nhiều mã sai. Mã sẽ dùng lại được vào {time}. Cho đến lúc đó hãy dùng khóa truy cập, hoặc mã khôi phục để đăng nhập. Mật khẩu mới sẽ kết thúc thời gian chờ.",
+    "too_many_codes_external": "Quá nhiều mã sai. Mã sẽ dùng lại được vào {time}. Cho đến lúc đó hãy dùng khóa truy cập, hoặc mã khôi phục để đăng nhập. Quản trị viên có thể kết thúc thời gian chờ.",
     "totp_rate_limited": "Quá nhiều nỗ lực. Vui lòng thử lại sau.",
     "totp_recovery_code": "Mã khôi phục",
     "totp_session_expired": "Phiên đã hết hạn. Vui lòng đăng nhập lại.",
@@ -10685,7 +10688,8 @@
       "tools_ready": "Có thể build tại đây",
       "tools_system": "Đã cài trên máy chủ"
     },
-    "inactive_docs": "Tài khoản không bị ảnh hưởng"
+    "inactive_docs": "Tài khoản không bị ảnh hưởng",
+    "saml_needs_address": "Hãy điền và lưu “{setting}” trong OpenID Connect ở trên trước khi bật SAML."
   },
   "settings_ui": {
     "changed": "Đã đổi, chưa lưu",

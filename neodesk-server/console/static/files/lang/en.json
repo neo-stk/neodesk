@@ -519,6 +519,7 @@
         "you_cannot_write_person": "You can't write to that person",
         "wazuh_pack_nothing_waits": "No change of the content pack waits to be loaded on a cluster.",
         "detection_threshold_range": "{field} is not a whole number in its range.",
+        "only_super_admin_change_settings": "Only a super admin can change these settings.",
         "ticket_sync_not_available_server": "Ticket sync is not available on this server.",
         "ticket_sync_invalid_body": "The request body is not a valid ticket sync connection.",
         "ticket_sync_busy": "This connection is already syncing.",
@@ -1630,6 +1631,8 @@
         "totp_enter_recovery": "Please enter a recovery code",
         "totp_invalid_code": "Invalid verification code. Please try again.",
         "totp_not_set_up": "Two-factor sign-in is not set up",
+        "too_many_codes": "Too many wrong codes. Codes work again on {time}. Until then use a passkey, or a recovery code to sign in. A new password ends the wait.",
+        "too_many_codes_external": "Too many wrong codes. Codes work again on {time}. Until then use a passkey, or a recovery code to sign in. An administrator can end the wait.",
         "totp_rate_limited": "Too many attempts. Please try again later.",
         "totp_recovery_code": "Recovery code",
         "totp_session_expired": "Session expired. Sign in again.",
@@ -10679,7 +10682,8 @@
             "tools_ready": "Can be built here",
             "tools_system": "Installed on the server"
         },
-        "inactive_docs": "Accounts this leaves alone"
+        "inactive_docs": "Accounts this leaves alone",
+        "saml_needs_address": "Fill in “{setting}” under OpenID Connect above and save it before you turn SAML on."
     },
     "settings_ui": {
         "changed": "Changed, not saved",

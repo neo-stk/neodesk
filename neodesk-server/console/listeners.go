@@ -149,7 +149,7 @@ func (s *Server) newClientAPI() {
 		APIOrigin:   origin,
 		API:         s.apiListener,
 		InsecureAPI: cfg.AllowSelfSignedCerts,
-		TrustProxy:  cfg.TrustProxy,
+		TrustFor:    s.clientAPITrust,
 	})
 	if cfg.APIEnabled {
 		s.net.clientAPI = s.net.pathAPI

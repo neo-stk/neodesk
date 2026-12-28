@@ -1,6 +1,7 @@
 package settingsupdates_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -140,31 +141,36 @@ func TestApplianceGuardsAndFlows(t *testing.T) {
 		t.Fatalf("garbage upload: got %d %s, want 400", badTar.Status, badTar.Body)
 	}
 
-	stage := t.TempDir()
-	for rel, content := range map[string]string{
-		"install/neodesk.sh":                     "#!/bin/sh\n",
-		"dist/neodesk-server-4.2.0-linux-amd64":  "binary",
-		"appliance/apply.sh":                     "#!/bin/sh\n",
-	} {
-		full := filepath.Join(stage, filepath.FromSlash(rel))
-		_ = os.MkdirAll(filepath.Dir(full), 0o755)
-		_ = os.WriteFile(full, []byte(content), 0o644)
+	bundle := func(version string) string {
+		stage := t.TempDir()
+		for rel, content := range map[string]string{
+			"install/neodesk.sh":                              "#!/bin/sh\n",
+			"dist/neodesk-server-" + version + "-linux-amd64": "binary",
+			"appliance/apply.sh":                              "#!/bin/sh\n",
+		} {
+			full := filepath.Join(stage, filepath.FromSlash(rel))
+			_ = os.MkdirAll(filepath.Dir(full), 0o755)
+			_ = os.WriteFile(full, []byte(content), 0o644)
+		}
+		var out bytes.Buffer
+		if err := updater.WriteBundle(&out, stage, updater.BundleManifestData{Version: version, Arch: "amd64", Commit: newCommit}, priv); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
 	}
-	tarPath := filepath.Join(t.TempDir(), "bundle.tar")
-	f, err := os.Create(tarPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := updater.WriteBundle(f, stage, updater.BundleManifestData{
-		Version: "4.2.0", Arch: "amd64", Commit: newCommit,
-	}, priv); err != nil {
-		f.Close()
-		t.Fatal(err)
-	}
-	f.Close()
-	tarBytes, _ := os.ReadFile(tarPath)
 
-	goodTar := admin.Do("POST", "/api/settings/updates/appliance/upload", string(tarBytes),
+	// Neither an upload nor an install by version goes back to an older one
+	for what, res := range map[string]routetest.Answer{
+		"upload": admin.Do("POST", "/api/settings/updates/appliance/upload", bundle("3.4.0"),
+			"Content-Type", "application/x-tar", "X-Confirm-Password", applianceTestPassword),
+		"install": admin.Do("POST", "/api/settings/updates/appliance/install", `{"version":"3.4.0","password":"`+applianceTestPassword+`"}`),
+	} {
+		if res.Status != http.StatusConflict || !strings.Contains(res.Body, `"code":"not_newer"`) || updater.ApplianceRequestWaits(w.DataDir) {
+			t.Errorf("%s of an older version: %d %s, want 409 and no request", what, res.Status, res.Body)
+		}
+	}
+
+	goodTar := admin.Do("POST", "/api/settings/updates/appliance/upload", bundle("4.2.0"),
 		"Content-Type", "application/x-tar", "X-Confirm-Password", applianceTestPassword)
 	if goodTar.Status != http.StatusAccepted {
 		t.Fatalf("valid bundle upload: got %d %s, want 202", goodTar.Status, goodTar.Body)
@@ -202,6 +208,25 @@ func TestDockerHelperApplianceViewAndGoBack(t *testing.T) {
 	}
 	if parsed.Data.Appliance || !parsed.Data.DockerHelper || parsed.Data.PreviousVersion != "3.4.0" {
 		t.Fatalf("unexpected docker helper view: %+v", parsed.Data)
+	}
+
+	// An install by version is no way back
+	if res := admin.Do("POST", "/api/settings/updates/appliance/install", `{"version":"3.4.0","password":"`+applianceTestPassword+`"}`); res.Status != http.StatusBadRequest ||
+		!strings.Contains(res.Body, "older than the running version") {
+		t.Errorf("install of an older version: %d %s, want 400", res.Status, res.Body)
+	}
+
+	// server.config sees the version before, a super admin goes back to it
+	server := w.As("server_admin")
+	if res := server.Do("GET", "/api/settings/updates/appliance", ""); res.Status != http.StatusOK || !strings.Contains(res.Body, "3.4.0") {
+		t.Errorf("view as server_admin: %d %s", res.Status, res.Body)
+	}
+	if res := server.Do("POST", "/api/settings/updates/appliance/go-back", `{"password":"`+applianceTestPassword+`"}`); res.Status != http.StatusForbidden ||
+		!strings.Contains(res.Body, "Only a super admin") {
+		t.Errorf("go-back as server_admin: %d %s, want 403", res.Status, res.Body)
+	}
+	if _, err := os.Stat(filepath.Join(helperDir, "request.json")); err == nil {
+		t.Error("a refused go-back left a request")
 	}
 
 	gb := admin.Do("POST", "/api/settings/updates/appliance/go-back", `{"password":"`+applianceTestPassword+`"}`)

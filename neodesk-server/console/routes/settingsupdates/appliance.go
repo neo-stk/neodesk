@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -240,11 +239,7 @@ func (h *handlers) requireApplianceStepUp(w http.ResponseWriter, r *http.Request
 		return nil, false
 	}
 	if !res.OK {
-		status, key := stepup.RefusalOf(res)
-		if res.Reason == stepup.Locked {
-			w.Header().Set("Retry-After", strconv.FormatInt(res.RetryAfter, 10))
-		}
-		kit.FailCode(w, r, status, kit.T(r, key, nil), res.Reason)
+		stepup.Refuse(w, r, h.d.Authn, acct, res)
 		return nil, false
 	}
 	return acct, true

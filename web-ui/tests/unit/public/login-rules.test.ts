@@ -163,6 +163,12 @@ describe('messages', () => {
 		expect(signInErrorText(new ApiError('Too many login attempts', 429), 'auth.login_failed')).toBe(
 			'Too many.'
 		);
+		expect(
+			signInErrorText(
+				new ApiError('Codes work again on Friday.', 429, { code: 'too_many_codes' }),
+				'auth.totp_invalid_code'
+			)
+		).toBe('Codes work again on Friday.');
 		expect(signInErrorText(new ApiError('x', 0), 'auth.login_failed')).toBe(clientMessages.network);
 		expect(signInErrorText(new ApiError('Invalid username or password.', 401), 'auth.login_failed')).toBe(
 			'Invalid username or password.'

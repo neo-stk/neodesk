@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"crypto/tls"
+	"net"
 	"net/http"
 	"testing"
 )
@@ -49,6 +50,44 @@ func TestClientIP(t *testing.T) {
 				t.Errorf("ClientIP = %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// A hop count with the proxies' addresses (TRUSTED_PROXIES) counts only for
+// connections from one of them, for the address, the scheme and the host. On
+// a port open to everybody it counts for nobody without them.
+func TestHopCountFromTheProxiesAddresses(t *testing.T) {
+	_, proxy, _ := net.ParseCIDR("10.0.0.2/32")
+	parse := func(setting string) TrustProxy {
+		tp, err := ParseTrustProxy(setting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tp
+	}
+	from := []*net.IPNet{proxy}
+	sent := map[string]string{"X-Forwarded-For": "192.0.2.1", "X-Forwarded-Proto": "https", "X-Forwarded-Host": "other.test"}
+	for _, c := range []struct {
+		name, remote string
+		trust        TrustProxy
+		believed     bool
+	}{
+		{"the proxy", "10.0.0.2:4000", parse("1").From(from), true},
+		{"the proxy, IPv4 in IPv6", "[::ffff:10.0.0.2]:4000", parse("1").From(from), true},
+		{"another host", "10.0.0.9:4000", parse("1").From(from), false},
+		{"no addresses given, the console's port", "10.0.0.9:4000", parse("1").From(nil), true},
+		{"no addresses given, an open port", "10.0.0.9:4000", parse("1").From(nil).OnlyFrom(), false},
+		{"the proxy at an open port", "10.0.0.2:4000", parse("1").From(from).OnlyFrom(), true},
+		{"a list of addresses at an open port", "10.0.0.2:4000", parse("10.0.0.2").OnlyFrom(), true},
+	} {
+		r := request(c.remote, sent)
+		wantIP, wantScheme, wantHost := SocketIP(r), "http", "console.test"
+		if c.believed {
+			wantIP, wantScheme, wantHost = "192.0.2.1", "https", "other.test"
+		}
+		if ip, scheme, host := c.trust.ClientIP(r), c.trust.Scheme(r), c.trust.Host(r); ip != wantIP || scheme != wantScheme || host != wantHost {
+			t.Errorf("%s: %s %s %s, want %s %s %s", c.name, ip, scheme, host, wantIP, wantScheme, wantHost)
+		}
 	}
 }
 

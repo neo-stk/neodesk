@@ -519,6 +519,7 @@
     "you_cannot_write_person": "Você não pode escrever para essa pessoa",
     "wazuh_pack_nothing_waits": "Nenhuma alteração do pacote de conteúdo espera ser carregada num cluster.",
     "detection_threshold_range": "{field} não é um número inteiro dentro do intervalo permitido.",
+    "only_super_admin_change_settings": "Só um superadministrador pode alterar estas definições.",
     "ticket_sync_not_available_server": "A sincronização de tickets não está disponível neste servidor.",
     "ticket_sync_invalid_body": "O corpo da requisição não é uma conexão de sincronização válida.",
     "ticket_sync_busy": "Esta conexão já está sincronizando.",
@@ -1630,6 +1631,8 @@
     "totp_enter_recovery": "Insira um código de recuperação",
     "totp_invalid_code": "Código de verificação inválido. Tente novamente.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Demasiados códigos errados. Os códigos voltam a funcionar em {time}. Até lá usa uma chave de acesso, ou um código de recuperação para iniciar sessão. Uma nova palavra-passe termina a espera.",
+    "too_many_codes_external": "Demasiados códigos errados. Os códigos voltam a funcionar em {time}. Até lá usa uma chave de acesso, ou um código de recuperação para iniciar sessão. Um administrador pode terminar a espera.",
     "totp_rate_limited": "Muitas tentativas. Tente novamente mais tarde.",
     "totp_recovery_code": "Código de recuperação",
     "totp_session_expired": "Sessão expirada. Por favor, inicie sessão novamente.",
@@ -10679,7 +10682,8 @@
       "tools_ready": "Pode ser compilado aqui",
       "tools_system": "Instaladas no servidor"
     },
-    "inactive_docs": "Contas não afetadas"
+    "inactive_docs": "Contas não afetadas",
+    "saml_needs_address": "Preenche «{setting}» em OpenID Connect, acima, e guarda antes de ligar o SAML."
   },
   "settings_ui": {
     "changed": "Alterado, não guardado",

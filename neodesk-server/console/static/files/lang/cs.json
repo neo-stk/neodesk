@@ -519,6 +519,7 @@
     "you_cannot_write_person": "Této osobě nemůžeš psát",
     "wazuh_pack_nothing_waits": "Na načtení v clusteru nečeká žádná změna balíčku obsahu.",
     "detection_threshold_range": "{field} není celé číslo v povoleném rozsahu.",
+    "only_super_admin_change_settings": "Tato nastavení může měnit jen super správce.",
     "ticket_sync_not_available_server": "Synchronizace tiketů není na tomto serveru dostupná.",
     "ticket_sync_invalid_body": "Tělo požadavku není platné připojení synchronizace tiketů.",
     "ticket_sync_busy": "Toto připojení se právě synchronizuje.",
@@ -1638,6 +1639,8 @@
     "totp_enter_recovery": "Zadejte prosím záchranný kód",
     "totp_invalid_code": "Neplatný ověřovací kód. Zkuste to prosím znovu.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Příliš mnoho nesprávných kódů. Kódy budou znovu fungovat {time}. Do té doby použijte přístupový klíč, nebo k přihlášení záchranný kód. Nové heslo čekání ukončí.",
+    "too_many_codes_external": "Příliš mnoho nesprávných kódů. Kódy budou znovu fungovat {time}. Do té doby použijte přístupový klíč, nebo k přihlášení záchranný kód. Čekání může ukončit správce.",
     "totp_rate_limited": "Příliš mnoho pokusů. Zkuste to prosím později.",
     "totp_recovery_code": "Záchranný kód",
     "totp_session_expired": "Relace vypršela. Přihlaste se prosím znovu.",
@@ -10721,7 +10724,8 @@
       "tools_ready": "Lze sestavit zde",
       "tools_system": "Nainstalováno na serveru"
     },
-    "inactive_docs": "Účty, kterých se to netýká"
+    "inactive_docs": "Účty, kterých se to netýká",
+    "saml_needs_address": "Před zapnutím SAML vyplňte a uložte nastavení „{setting}“ u OpenID Connect výše."
   },
   "settings_ui": {
     "changed": "Změněno, neuloženo",

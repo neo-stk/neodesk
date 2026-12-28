@@ -12,8 +12,8 @@ import (
 
 // Options are what the limiters need from the rest of the console.
 type Options struct {
-	// ClientIP is the client's address: req.ip of the Node console, which
-	// is httpx.TrustProxy.ClientIP with the console's TRUST_PROXY.
+	// ClientIP is the client's address (kit.ClientIP): req.ip of the Node
+	// console, under the rule of the port the request came to.
 	ClientIP func(r *http.Request) string
 	// UserKey is the id of the signed-in user as text (session.userId,
 	// else session.user.id), "" when nobody is signed in.

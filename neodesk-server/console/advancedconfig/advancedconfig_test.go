@@ -575,6 +575,43 @@ func TestTheAuditLogIsReadOnly(t *testing.T) {
 	}
 }
 
+// The files the host runs its programs by are shown, to super admins, and
+// changed on the host. A save an older version made still goes back.
+func TestTheHostsProgramFilesAreNotWritten(t *testing.T) {
+	s, root := testService(t, nil)
+	path := filepath.Join(root, "docker-compose.yml")
+	const text = "services: {}\n"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"systemd-console", "systemd-server", "docker-supervisord", "docker-compose"} {
+		if _, err := s.WriteFile(id, "other\n"); !errors.Is(err, ErrHostOnlyFile) {
+			t.Errorf("write %s: %v, want ErrHostOnlyFile", id, err)
+		}
+		if !s.HoldsSecrets(id) {
+			t.Errorf("%s opens for accounts that are no super admin", id)
+		}
+	}
+	for _, f := range s.ListFiles() {
+		if f.ID == "docker-compose" && (!f.Exists || f.Writable) {
+			t.Errorf("listed as existing %v, writable %v", f.Exists, f.Writable)
+		}
+	}
+	if content, err := s.ReadFile("docker-compose"); err != nil || string(content.Content) != text {
+		t.Errorf("read: %+v %v", content, err)
+	}
+	backup := resolve(path) + ".bak.2026-12-01T00-00-00-000Z"
+	if err := os.WriteFile(backup, []byte("services: {old: {}}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RestoreBackup("docker-compose", backup, false); err != nil {
+		t.Errorf("restore: %v", err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != "services: {old: {}}\n" {
+		t.Errorf("after the restore: %q", got)
+	}
+}
+
 // TestAMissingFileIsWritableOnlyWhereItCanBeMade: a file that is not there
 // is listed as one that saving creates only when the nearest folder of it
 // that is there may be written, so the editor no longer offers

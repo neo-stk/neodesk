@@ -240,3 +240,18 @@ describe('a mail server that is not set up', () => {
 		expect(api.saveSmtp).not.toHaveBeenCalled();
 	});
 });
+
+test('an administrator who is no super admin reads the mail server and changes nothing', async () => {
+	session.isSuperAdmin = false;
+	session.permissions = ['server.config'];
+	try {
+		await setup();
+		expect(screen.getByLabelText('settings.email.host_label')).toBeDisabled();
+		expect(screen.getByLabelText('settings.email.smtp_pass')).toBeDisabled();
+		expect(screen.getByText('api_errors.only_super_admin_change_settings')).toBeVisible();
+		// The connection test stays
+		expect(screen.getByRole('button', { name: 'settings.email.smtp_test' })).toBeEnabled();
+	} finally {
+		session.permissions = [];
+	}
+});

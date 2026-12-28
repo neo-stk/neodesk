@@ -478,15 +478,7 @@ func (s *Server) fleetOrgAllowed(r *http.Request, orgID string) bool {
 	if auth.IsSuperAdminRole(role) || role == auth.RoleGlobalAdmin {
 		return true
 	}
-	if own := getOrgIDFromCtx(r); own != "" {
-		return own == orgID
-	}
-	if username := getUsernameFromCtx(r); username != "" {
-		if u, err := s.db.GetOrgUserByUsername(orgID, username); err == nil && u != nil {
-			return true
-		}
-	}
-	return false
+	return s.inOrg(r, orgID)
 }
 
 // fleetOrgDevices are the device ids of the organizations: one, or every

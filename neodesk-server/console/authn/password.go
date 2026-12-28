@@ -119,6 +119,7 @@ const (
 	ErrPasswordTooShort Refusal = "Password must be at least 8 characters"
 	ErrPasswordTooLong  Refusal = "Password must be at most 128 characters"
 	ErrTOTPNotSetUp     Refusal = "TOTP not set up"
+	ErrTOTPAlreadyOn    Refusal = "Two-factor sign-in is already on"
 	ErrInvalidTOTPCode  Refusal = "Invalid verification code"
 )
 

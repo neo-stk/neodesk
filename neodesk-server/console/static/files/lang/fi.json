@@ -525,6 +525,7 @@
     "you_cannot_write_person": "Et voi kirjoittaa tälle henkilölle",
     "wazuh_pack_nothing_waits": "Mikään sisältöpaketin muutos ei odota lataamista klusterissa.",
     "detection_threshold_range": "{field} ei ole sallitulla välillä oleva kokonaisluku.",
+    "only_super_admin_change_settings": "Vain pääylläpitäjä voi muuttaa näitä asetuksia.",
     "ticket_sync_not_available_server": "Tikettisynkronointi ei ole käytettävissä tällä palvelimella.",
     "ticket_sync_invalid_body": "Pyynnön runko ei ole kelvollinen tikettisynkronointiyhteys.",
     "ticket_sync_busy": "Tämä yhteys synkronoi jo.",
@@ -1636,6 +1637,8 @@
     "totp_enter_recovery": "Anna palautuskoodi",
     "totp_invalid_code": "Virheellinen vahvistuskoodi. Yritä uudelleen.",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "Liian monta väärää koodia. Koodit toimivat taas {time}. Käytä siihen asti pääsyavainta tai kirjaudu palautuskoodilla. Uusi salasana lopettaa odotuksen.",
+    "too_many_codes_external": "Liian monta väärää koodia. Koodit toimivat taas {time}. Käytä siihen asti pääsyavainta tai kirjaudu palautuskoodilla. Ylläpitäjä voi lopettaa odotuksen.",
     "totp_rate_limited": "Liikaa yrityksiä. Yritä myöhemmin uudelleen.",
     "totp_recovery_code": "Palautuskoodi",
     "totp_session_expired": "Istunto vanhentunut. Kirjaudu uudelleen sisään.",
@@ -10685,7 +10688,8 @@
       "tools_ready": "Voidaan koota täällä",
       "tools_system": "Asennettu palvelimelle"
     },
-    "inactive_docs": "Tilit, joita tämä ei koske"
+    "inactive_docs": "Tilit, joita tämä ei koske",
+    "saml_needs_address": "Täytä ja tallenna yllä oleva OpenID Connectin asetus ”{setting}” ennen kuin otat SAML:n käyttöön."
   },
   "settings_ui": {
     "changed": "Muutettu, ei tallennettu",

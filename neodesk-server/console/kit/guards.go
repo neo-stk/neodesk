@@ -66,6 +66,22 @@ func (d *Deps) RequirePermission(permission string) Middleware {
 	}
 }
 
+// RequireSuperAdmin lets the roles through that hold every permission
+// (access.IsSuperAdminRole) and answers the others 403. It guards saving
+// what decides over every account: who signs in and with which role, the
+// mail server, and the server's environment.
+// It goes behind RequirePermission, whose permission the route table
+// keeps.
+func RequireSuperAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !access.IsSuperAdminRole(Access(r).Role) {
+			Fail(w, r, http.StatusForbidden, T(r, "api_errors.only_super_admin_change_settings", nil))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // RequireAnyPermission lets an account through that has one of the
 // permissions. It answers JSON on every path and does not look at the
 // session, so RequireAuth goes in front of it.

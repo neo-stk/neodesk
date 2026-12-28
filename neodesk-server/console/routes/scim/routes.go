@@ -560,6 +560,35 @@ func (h *handlers) mayEditGroups(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// membersChange checks a change of a group's members against the token's
+// account (users.Provisioning.MayChangeMembers), for the accounts that
+// join or leave only. note names them for the audit entry. It answers and
+// returns false when the change is refused.
+func (h *handlers) membersChange(w http.ResponseWriter, r *http.Request, joined, left []int64) (note string, ok bool) {
+	for _, part := range []struct {
+		what string
+		ids  []int64
+	}{{"joined", joined}, {"left", left}} {
+		names, err := h.prov.MayChangeMembers(r, part.ids)
+		if err != nil {
+			h.failErr(w, r, err)
+			return "", false
+		}
+		if len(names) == 0 {
+			continue
+		}
+		more := ""
+		if n := len(names) - membersNamed; n > 0 {
+			names, more = names[:membersNamed], fmt.Sprintf(" and %d more", n)
+		}
+		note += "; " + part.what + ": " + strings.Join(names, ", ") + more
+	}
+	return note, true
+}
+
+// membersNamed is how many accounts an audit entry of a group names.
+const membersNamed = 20
+
 func (h *handlers) createGroup(w http.ResponseWriter, r *http.Request) {
 	body, err := readObject(r)
 	if err != nil {
@@ -582,12 +611,21 @@ func (h *handlers) createGroup(w http.ResponseWriter, r *http.Request) {
 		fail(w, &scim.Error{Status: http.StatusConflict, ScimType: "uniqueness", Detail: "A user group with this displayName exists"})
 		return
 	}
+	joined, _, err := h.store.MembershipChange(ctx, 0, change)
+	if err != nil {
+		h.failErr(w, r, err)
+		return
+	}
+	note, ok := h.membersChange(w, r, joined, nil)
+	if !ok {
+		return
+	}
 	id, err := h.store.CreateGroup(ctx, change)
 	if err != nil {
 		h.failErr(w, r, err)
 		return
 	}
-	if err := h.d.LogAction(r, "scim_group_created", "SCIM made user group "+*change.DisplayName); err != nil {
+	if err := h.d.LogAction(r, "scim_group_created", "SCIM made user group "+*change.DisplayName+note); err != nil {
 		h.failErr(w, r, err)
 		return
 	}
@@ -617,11 +655,20 @@ func (h *handlers) changeGroup(w http.ResponseWriter, r *http.Request, id int64,
 			return
 		}
 	}
+	joined, left, err := h.store.MembershipChange(ctx, id, c)
+	if err != nil {
+		h.failErr(w, r, err)
+		return
+	}
+	note, ok := h.membersChange(w, r, joined, left)
+	if !ok {
+		return
+	}
 	if err := h.store.ChangeGroup(ctx, id, c); err != nil {
 		h.failErr(w, r, err)
 		return
 	}
-	if err := h.d.LogAction(r, "scim_group_updated", "SCIM changed user group "+g.DisplayName); err != nil {
+	if err := h.d.LogAction(r, "scim_group_updated", "SCIM changed user group "+g.DisplayName+note); err != nil {
 		h.failErr(w, r, err)
 		return
 	}
@@ -691,6 +738,20 @@ func (h *handlers) deleteGroup(w http.ResponseWriter, r *http.Request) {
 	if !h.mayEditGroups(w, r) {
 		return
 	}
+	// Deleting the group takes everybody out, also who SCIM doesn't see
+	members, err := h.d.Access.UserGroupMembers(ctx, id)
+	if err != nil {
+		h.failErr(w, r, err)
+		return
+	}
+	left := make([]int64, len(members))
+	for i, member := range members {
+		left[i] = member.ID
+	}
+	note, ok := h.membersChange(w, r, nil, left)
+	if !ok {
+		return
+	}
 	guid, err := h.store.GroupGUID(ctx, id)
 	if err != nil {
 		h.failErr(w, r, err)
@@ -712,7 +773,7 @@ func (h *handlers) deleteGroup(w http.ResponseWriter, r *http.Request) {
 		h.failErr(w, r, err)
 		return
 	}
-	if err := h.d.LogAction(r, "scim_group_deleted", "SCIM deleted user group "+g.DisplayName); err != nil {
+	if err := h.d.LogAction(r, "scim_group_deleted", "SCIM deleted user group "+g.DisplayName+note); err != nil {
 		h.failErr(w, r, err)
 		return
 	}

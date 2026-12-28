@@ -1,7 +1,7 @@
 <!--
   VM appliance and Docker Compose host-updater controls on Server > Updates.
   Shows live update progress surviving restarts, disk space (on VM appliance),
-  last update outcome, Go back to previous version, and offline .tar bundle
+  last update outcome, Go back to previous version (for super admins), and offline .tar bundle
   upload (on VM appliance). Sensitive actions confirm the signed-in admin's
   password (and second factor if enabled) in a Dialog before submitting.
 -->
@@ -25,6 +25,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
+	import { session } from '#lib/state/session.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
 	interface Props {
@@ -241,7 +242,7 @@
 				</Button>
 			{/if}
 
-			{#if appliance.previous_version}
+			{#if appliance.previous_version && session.isSuperAdmin}
 				{@const prev = appliance.previous_version}
 				<Button
 					id="appliance-go-back-btn"

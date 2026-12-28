@@ -2180,6 +2180,15 @@ func (pg *PostgresDB) CompareAndSwapConfig(key, expected, replacement string) (b
 	return result.RowsAffected() == 1, nil
 }
 
+// AddConfig stores a configuration value for a key that isn't there yet.
+func (pg *PostgresDB) AddConfig(key, value string) (bool, error) {
+	result, err := pg.pool.Exec(pg.ctx, `INSERT INTO server_config (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`, key, value)
+	if err != nil {
+		return false, err
+	}
+	return result.RowsAffected() == 1, nil
+}
+
 // DeleteConfig removes a configuration key.
 func (pg *PostgresDB) DeleteConfig(key string) error {
 	_, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key = $1`, key)
@@ -2503,6 +2512,9 @@ func (pg *PostgresDB) DeleteUser(id int64) error {
 	// The console's notes of the API token that created the account
 	if _, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key LIKE $1 ESCAPE '\'`, tokenAccountNotes(id)); err != nil && !noRulesTable(err) {
 		return fmt.Errorf("db: DeleteUser token notes: %w", err)
+	}
+	if _, err := pg.pool.Exec(pg.ctx, `DELETE FROM server_config WHERE key = $1`, WrongCodesKey(id)); err != nil && !noRulesTable(err) {
+		return fmt.Errorf("db: DeleteUser wrong codes: %w", err)
 	}
 	// The account and the note on its address go together
 	tx, err := pg.pool.Begin(pg.ctx)

@@ -18,12 +18,13 @@ const testServerAdminKey = "srvadmin-api-key-12345"
 // of a write names the key without its value (RV169).
 func TestConfigRoutesKeepSecrets(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
-	addTestAPIKey(t, database, testServerAdminKey, "srvadmin-key", auth.RoleServerAdmin)
-	key := map[string]string{"X-API-Key": testServerAdminKey}
+	const adminKey = "admin-api-key-1234567890"
+	addTestAPIKey(t, database, adminKey, "admin-key", auth.RoleAdmin)
+	key := map[string]string{"X-API-Key": adminKey}
 	secrets := []string{
 		"jwt_secret", "api_key", "telemetry_x25519_private", "ldap.bind_password",
 		"oidc.client_secret", "device_totp_secret_PEERAAA1", "device_public_key_PEERAAA1",
-		"pairing_code_abc", "mesh_share_abc", "custom.private_pem", "smtp.Password",
+		"pairing_code_abc", "mesh_share_abc", "custom.private_pem", "smtp.Password", "saml.sp_key",
 	}
 	for _, k := range secrets {
 		if err := database.SetConfig(k, "stored-"+k); err != nil {

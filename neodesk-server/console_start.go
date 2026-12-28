@@ -110,6 +110,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		Settings:       rt.settingsBus(),
 		KV:             sharedKV,
 		AuditNonces:    apiSrv.AuditNonces(),
+		WrongCodes:     apiSrv.WrongCodes(),
 		Data:           database,
 		DeviceVault:    apiSrv.DeviceVault(),
 		ClientSession:  apiSrv.ClientSessionUser,
@@ -275,7 +276,7 @@ func startConsole(ctx context.Context, cfg *config.Config, database db.Database,
 		apiSrv.SetCompanionUpdateFiles(nil)
 		apiSrv.SetDeviceChat(nil)
 		apiSrv.SetOutsideHandler(nil)
-		setAPIProxy(apiSrv.ListenerHandler())
+		setAPIProxy(apiSrv.PortHandler())
 		setFeatures(nil)
 		srv.Stop()
 		_ = sdb.Close()

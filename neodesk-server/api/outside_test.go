@@ -147,6 +147,13 @@ func TestOutsideCallersWhileTheConsoleIsNotUp(t *testing.T) {
 		t.Fatalf("without a console: %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
 	}
 
+	// What the signal server answers its clients with goes through the gate too
+	rec = httptest.NewRecorder()
+	s.PortHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("the API port's handler without a console: %d, want 503", rec.Code)
+	}
+
 	if got := gateResult(t, s, "GET", "/api/keys", "127.0.0.1:40000", nil); got != "api" {
 		t.Errorf("this machine without a console answered by %q, want the whole API", got)
 	}

@@ -400,6 +400,9 @@ func (h *handlers) proven(w http.ResponseWriter, r *http.Request, caller *authn.
 		w.Header().Set("Retry-After", strconv.FormatInt(res.RetryAfter, 10))
 		answer(w, r, http.StatusTooManyRequests, pdFailure{Error: kit.T(r, "auth.too_many_attempts", nil), Code: "account_locked"})
 		return false
+	case stepup.TooManyCodes:
+		stepup.Refuse(w, r, h.d.Authn, caller, res)
+		return false
 	default:
 		why = &pdRefusal{http.StatusBadRequest, res.Reason, "", res.Reason}
 	}

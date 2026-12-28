@@ -1,9 +1,12 @@
 package console
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // ClientAPIPath is where the console's own port answers the client API
@@ -14,6 +17,23 @@ import (
 // this, one host name in front of the console carries both, and clients
 // get "https://<host>/client-api" as their API address.
 const ClientAPIPath = "/client-api"
+
+// viaClientAPIPath marks a request that came to ClientAPIPath.
+type viaClientAPIPath struct{}
+
+// clientAPITrust says whose word counts for a client's address at the
+// client API. Under ClientAPIPath that is the console's rule, whose port
+// the reverse proxy stands before. The client API port, and the server's
+// API port for outside callers, are open to everybody: there a forwarded
+// address counts only from a proxy in TRUSTED_PROXIES, as in deviceapi.go.
+func (s *Server) clientAPITrust(r *http.Request) httpx.TrustProxy {
+	if via, _ := r.Context().Value(viaClientAPIPath{}).(bool); via {
+		return s.cfg.TrustProxy
+	}
+	port := s.cfg.TrustProxy.OnlyFrom()
+	s.clientAPIHint.noteClientAPI(r, s.cfg.TrustProxy, port)
+	return port
+}
 
 // serveClientAPIPath answers a request under ClientAPIPath as the client
 // API port does, the prefix cut from its path. It also does so when the
@@ -36,7 +56,7 @@ func (s *Server) serveClientAPIPath(w http.ResponseWriter, r *http.Request) bool
 	if err != nil {
 		return false
 	}
-	inner := r.WithContext(r.Context())
+	inner := r.WithContext(context.WithValue(r.Context(), viaClientAPIPath{}, true))
 	clean := *r.URL
 	clean.Path, clean.RawPath, clean.RawQuery, clean.ForceQuery = u.Path, u.RawPath, u.RawQuery, u.ForceQuery
 	inner.URL, inner.RequestURI = &clean, rest

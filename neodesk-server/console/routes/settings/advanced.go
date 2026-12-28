@@ -34,6 +34,7 @@ var fileRefusals = []struct {
 	{advancedconfig.ErrWeakSecret, "settings.advanced_error_weak_secret", http.StatusBadRequest},
 	{advancedconfig.ErrHostOnlyKey, "settings.advanced_error_host_only_key", http.StatusBadRequest},
 	{advancedconfig.ErrReadOnly, "settings.advanced_error_read_only", http.StatusBadRequest},
+	{advancedconfig.ErrHostOnlyFile, "settings.advanced_tab.status_readonly", http.StatusBadRequest},
 }
 
 // refuseFile answers a refusal of the editor and reports whether err was

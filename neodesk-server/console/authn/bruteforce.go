@@ -28,6 +28,8 @@ type BruteForce struct {
 	Reason string
 	// RetryAfter is the number of seconds to wait, at least 1.
 	RetryAfter int64
+	// Until is when the next code is checked, for TooManyCodes alone.
+	Until time.Time
 	// RetryUnknown is set when the end of the lockout could not be read
 	// as a time. The JSON then has "retryAfter": null.
 	RetryUnknown bool

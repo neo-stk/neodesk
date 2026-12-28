@@ -132,11 +132,12 @@ export function oidcErrorText(code: string): string {
 /**
  * Why a sign-in request failed, in the page's language: too many attempts
  * and an unreachable server get their own sentence; otherwise the server's
- * (translated) message, or `fallbackKey`.
+ * (translated) message, or `fallbackKey`. After too many wrong codes the
+ * server's says when codes work again and what helps until then.
  */
 export function signInErrorText(err: unknown, fallbackKey: string): string {
 	if (err instanceof ApiError) {
-		if (err.status === 429) return t('auth.totp_rate_limited');
+		if (err.status === 429 && err.code !== 'too_many_codes') return t('auth.totp_rate_limited');
 		if (err.status === 0) return clientMessages.network;
 		if (err.status === 200) return t(fallbackKey);
 		return err.message || t(fallbackKey);

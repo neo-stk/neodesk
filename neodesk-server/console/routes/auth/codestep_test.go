@@ -1,11 +1,17 @@
 package auth_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
+	"github.com/neodeskapp/neodesk/neodesk-server/humanize"
 )
 
 // waitingSince is the session field that says when the password step of a
@@ -85,4 +91,86 @@ func TestPendingSecondFactorExpires(t *testing.T) {
 	a.post("/api/auth/login", login("alice", password))
 	a.setSession(`{` + waitingSince(time.Now().Add(-5*time.Minute-time.Second)) + `}`)
 	want(t, "a password step over five minutes ago", a.post("/api/auth/totp/verify", fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret))), http.StatusBadRequest, noPendingSignIn)
+}
+
+// Wrong codes of an account count over all addresses, apart from wrong
+// passwords: after auth.MaxWrongCodes no further code is checked, and a
+// recovery code still signs in.
+func TestWrongCodesOfAnAccountCountOverAllAddresses(t *testing.T) {
+	eachWorld(t, setup{trustProxy: "1"}, func(t *testing.T, w *world) {
+		plain, stored := recoveryCodesFor(t)
+		w.addUser(user{name: "alice", totpEnabled: true, totpSecret: totpSecret, recoveryCodes: stored})
+		var a *agent
+		for i := range auth.MaxWrongCodes {
+			// Four codes from each address: no address reaches a limit of its own
+			if i%4 == 0 {
+				a = w.agent("X-Forwarded-For", fmt.Sprintf("192.0.2.%d", i+1))
+				want(t, "password step", a.post("/api/auth/login", login("alice", password)), http.StatusOK, secondFactorDue)
+			}
+			want(t, fmt.Sprintf("wrong code %d", i+1), a.post("/api/auth/totp/verify", fmt.Sprintf(`{"code":%q}`, wrongCode(t, totpSecret))), http.StatusUnauthorized, invalidCode)
+		}
+		b := w.agent("X-Forwarded-For", "192.0.2.200")
+		want(t, "password step", b.post("/api/auth/login", login("alice", password)), http.StatusOK, secondFactorDue)
+		res := b.post("/api/auth/totp/verify", fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret)))
+		if res.status != http.StatusTooManyRequests || !strings.Contains(res.body, `"code":"too_many_codes"`) || res.header.Get("Retry-After") == "" {
+			t.Errorf("a code after %d wrong ones: %d %s, want 429", auth.MaxWrongCodes, res.status, res.body)
+		}
+		if res := b.post("/api/auth/totp/verify", fmt.Sprintf(`{"recovery_code":%q}`, plain)); res.status != http.StatusOK {
+			t.Errorf("a recovery code: %d %s, want 200", res.status, res.body)
+		}
+	})
+}
+
+// The answer to an account whose codes are not checked says when they are
+// again, in the account's time zone, and what helps until then: at the
+// sign-in, and where a signed-in person confirms with a code. An account of
+// a directory has no password here that would end the wait.
+func TestTheAnswerAfterTooManyWrongCodesSaysWhen(t *testing.T) {
+	eachWorld(t, setup{}, func(t *testing.T, w *world) {
+		plain, stored := recoveryCodesFor(t)
+		alice := w.addUser(user{name: "alice", totpEnabled: true, totpSecret: totpSecret, recoveryCodes: stored})
+		w.exec(`INSERT INTO account_profile (user_id, time_zone) VALUES (?, 'Asia/Tokyo')`, alice)
+		a := w.agent()
+		want(t, "password step", a.post("/api/auth/login", login("alice", password)), http.StatusOK, secondFactorDue)
+		tokyo := humanize.ForAccount(humanize.Account{Language: "en", TimeZone: "Asia/Tokyo"})
+		before := time.Now()
+		for i := range auth.MaxWrongCodes {
+			if ok, err := w.s.Deps().Authn.VerifyTOTPCode(context.Background(), alice, wrongCode(t, totpSecret)); ok || err != nil {
+				t.Fatalf("wrong code %d: %v %v", i+1, ok, err)
+			}
+		}
+		says := func(what string, res answer, end string) {
+			t.Helper()
+			for _, first := range []time.Time{before, time.Now()} {
+				text := "Too many wrong codes. Codes work again on " + tokyo.DateTimeZone(first.Add(auth.WrongCodeWindow)) +
+					". Until then use a passkey, or a recovery code to sign in. " + end
+				if res.status == http.StatusTooManyRequests && strings.Contains(res.body, `"error":"`+text+`","code":"too_many_codes"`) {
+					return
+				}
+			}
+			t.Errorf("%s: %d %s, want the time in Tokyo and %q", what, res.status, res.body, end)
+		}
+		code := func() string { return fmt.Sprintf(`{"code":%q}`, currentCode(t, totpSecret)) }
+		says("at the sign-in", a.post("/api/auth/totp/verify", code()), "A new password ends the wait.")
+		if res := a.post("/api/auth/totp/verify", fmt.Sprintf(`{"recovery_code":%q}`, plain)); res.status != http.StatusOK {
+			t.Fatalf("a recovery code: %d %s, want 200", res.status, res.body)
+		}
+		says("new recovery codes", a.post("/api/auth/totp/recovery-codes", code()), "A new password ends the wait.")
+		w.exec(`UPDATE users SET auth_provider = 'ldap' WHERE id = ?`, alice)
+		says("turning it off, account of a directory", a.post("/api/auth/totp/disable", code()), "An administrator can end the wait.")
+	})
+}
+
+// recoveryCodesFor is a recovery code and the stored list it is in.
+func recoveryCodesFor(t *testing.T) (plain, stored string) {
+	t.Helper()
+	codes, err := auth.GenerateRecoveryCodes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err = auth.HashRecoveryCodesCost(codes, bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return codes[0], stored
 }

@@ -1,11 +1,14 @@
 package console
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/config"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 )
 
 // TestClientAPIPathOnTheConsolePort: the console's port hands a request
@@ -58,6 +61,58 @@ func TestClientAPIPathOnTheConsolePort(t *testing.T) {
 		if got := reached(); got != "" {
 			t.Errorf("%s reached the client API as %q", target, got)
 		}
+	}
+}
+
+// Behind a proxy that TRUST_PROXY names by a hop count alone, the client's
+// address under /client-api is the one the proxy forwards, as for the
+// console's pages. The client API's port is open to everybody, so there it
+// is the connection's.
+func TestClientAddressAtTheClientAPI(t *testing.T) {
+	var seen string
+	trust, err := httpx.ParseTrustProxy("1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newWorld(t, setup{
+		listener: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen = httpx.SocketIP(r) }),
+		configure: func(cfg *config.Config) {
+			cfg.APIEnabled, cfg.ClientAPIProxy, cfg.APIHost, cfg.TrustProxy = true, true, "127.0.0.1:1", trust
+		},
+	})
+	for _, c := range []struct {
+		name, target string
+		handler      http.Handler
+		want         string
+	}{
+		{"the console's port", "/client-api/api/health", w.s, "192.0.2.1"},
+		{"the client API's port", "/api/health", w.s.ClientAPIHandler(), "203.0.113.9"},
+	} {
+		seen = ""
+		r := httptest.NewRequest(http.MethodGet, c.target, nil)
+		r.RemoteAddr = "203.0.113.9:40000"
+		r.Header.Set("X-Forwarded-For", "192.0.2.1")
+		c.handler.ServeHTTP(httptest.NewRecorder(), r)
+		if seen != c.want {
+			t.Errorf("%s: the client is %q, want %q", c.name, seen, c.want)
+		}
+	}
+
+	// The limits count by the same address
+	port, status := w.s.ClientAPIHandler(), 0
+	for i := range w.s.Deps().Limits.Register.Max() + 1 {
+		r := httptest.NewRequest(http.MethodPost, "/api/nd/register-request", strings.NewReader(fmt.Sprintf(`{"device_id":"limit-%d"}`, i)))
+		r.Header.Set("Content-Type", "application/json")
+		r.RemoteAddr = "203.0.113.9:40000"
+		r.Header.Set("X-Forwarded-For", fmt.Sprintf("192.0.2.%d", i+1))
+		rec := httptest.NewRecorder()
+		port.ServeHTTP(rec, r)
+		if status = rec.Code; status != http.StatusOK {
+			break
+		}
+	}
+	if status != http.StatusTooManyRequests {
+		t.Errorf("one connection past the limit of registrations: %d, want 429", status)
 	}
 }
 

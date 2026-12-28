@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	serverconfig "github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/static"
 	"github.com/neodeskapp/neodesk/neodesk-server/internal/envvar"
@@ -31,7 +32,7 @@ type Config struct {
 	PortUnset bool
 
 	// TrustProxy says which reverse proxies may speak for the client
-	// (TRUST_PROXY).
+	// (TRUST_PROXY and TRUSTED_PROXIES).
 	TrustProxy httpx.TrustProxy
 
 	// DebugRouting adds GET /__nd/routing, where the contract suite asks
@@ -299,6 +300,11 @@ func load(getenv func(string) string, p probe) (*Config, error) {
 	trust, err := httpx.ParseTrustProxy(getenv("TRUST_PROXY"))
 	if err != nil {
 		return nil, fmt.Errorf("TRUST_PROXY: %w", err)
+	}
+	// A list that can't be read leaves TRUST_PROXY alone; the server's
+	// configuration names it in the log
+	if proxies, err := serverconfig.ParseTrustedProxies(getenv("TRUSTED_PROXIES")); err == nil {
+		trust = trust.From(proxies)
 	}
 	cfg.TrustProxy = trust
 

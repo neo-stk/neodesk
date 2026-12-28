@@ -2437,6 +2437,19 @@ func (s *SQLiteDB) CompareAndSwapConfig(key, expected, replacement string) (bool
 	return n == 1, err
 }
 
+// AddConfig stores a configuration value for a key that isn't there yet.
+func (s *SQLiteDB) AddConfig(key, value string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	result, err := s.db.Exec(`INSERT INTO server_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING`, key, value)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n == 1, err
+}
+
 // DeleteConfig removes a configuration key.
 func (s *SQLiteDB) DeleteConfig(key string) error {
 	s.mu.Lock()
@@ -2847,6 +2860,9 @@ func (s *SQLiteDB) DeleteUser(id int64) error {
 	if _, err := s.db.Exec(`DELETE FROM server_config WHERE key LIKE ? ESCAPE '\'`, tokenAccountNotes(id)); err != nil && !noRulesTable(err) {
 		return fmt.Errorf("db: DeleteUser token notes: %w", err)
 	}
+	if _, err := s.db.Exec(`DELETE FROM server_config WHERE key = ?`, WrongCodesKey(id)); err != nil && !noRulesTable(err) {
+		return fmt.Errorf("db: DeleteUser wrong codes: %w", err)
+	}
 	// The account and the note on its address go together
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -2860,6 +2876,13 @@ func (s *SQLiteDB) DeleteUser(id int64) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// WrongCodesKey is the server_config key of the times of the account's
+// wrong two-factor codes (auth.WrongCodes). It goes with the account, whose
+// id SQLite can hand out again.
+func WrongCodesKey(userID int64) string {
+	return "wrong_codes_" + strconv.FormatInt(userID, 10)
 }
 
 // tokenAccountNotes is the LIKE pattern of the console's notes on the API

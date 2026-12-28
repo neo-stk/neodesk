@@ -519,6 +519,7 @@
     "you_cannot_write_person": "你無法傳訊息給該使用者",
     "wazuh_pack_nothing_waits": "沒有內容套件變更等待在叢集上載入。",
     "detection_threshold_range": "{field} 不是允許範圍內的整數。",
+    "only_super_admin_change_settings": "只有超級管理員可以變更這些設定。",
     "ticket_sync_not_available_server": "此伺服器不支援工單同步。",
     "ticket_sync_invalid_body": "請求內容不是有效的工單同步連線。",
     "ticket_sync_busy": "此連線正在同步中。",
@@ -1630,6 +1631,8 @@
     "totp_enter_recovery": "請輸入恢復碼",
     "totp_invalid_code": "驗證碼無效，請重試。",
     "totp_not_set_up": "TOTP not set up",
+    "too_many_codes": "錯誤的驗證碼過多。驗證碼將於 {time} 恢復可用。在此之前請使用通行金鑰，或使用恢復碼登入。設定新密碼可結束等待。",
+    "too_many_codes_external": "錯誤的驗證碼過多。驗證碼將於 {time} 恢復可用。在此之前請使用通行金鑰，或使用恢復碼登入。管理員可以結束等待。",
     "totp_rate_limited": "嘗試次數過多，請稍後再試。",
     "totp_recovery_code": "恢復碼",
     "totp_session_expired": "會話已過期，請重新登錄。",
@@ -10683,7 +10686,8 @@
       "tools_ready": "可在此建置",
       "tools_system": "已安裝在伺服器上"
     },
-    "inactive_docs": "不受影響的帳戶"
+    "inactive_docs": "不受影響的帳戶",
+    "saml_needs_address": "開啟 SAML 前，請先填寫並儲存上方 OpenID Connect 的「{setting}」。"
   },
   "settings_ui": {
     "changed": "已變更，未儲存",

@@ -111,7 +111,7 @@ func TestTrustProxyWithoutListSaysWhatItMeans(t *testing.T) {
 	cfg.TrustProxy = true
 	cfg.WarnProxyTrustMisconfig()
 	out := buf.String()
-	for _, want := range []string{"TRUST_PROXY=1 without TRUSTED_PROXIES", "the console trusts its proxy", "21114, 21118, 21119"} {
+	for _, want := range []string{"TRUST_PROXY=1 without TRUSTED_PROXIES", "let only your reverse proxy reach it", "21114, 21118, 21119"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log %q, want %q in it", out, want)
 		}

@@ -20,20 +20,11 @@ import (
 // (RV182).
 func TestRoutesAskAPermission(t *testing.T) {
 	srv, database := newInternalServer(t, nil)
-	const proKey, issuerKey, orgAdminKey = "pro-role-api-key-12345", "guest-issuer-api-key-123", "org-admin-api-key-12345"
+	const proKey, issuerKey = "pro-role-api-key-12345", "guest-issuer-api-key-123"
 	addTestAPIKey(t, database, proKey, "pro-key", auth.RolePro)
 	addTestAPIKey(t, database, issuerKey, "issuer-key", auth.RoleGuestIssuer)
-	addTestAPIKey(t, database, orgAdminKey, "org-admin-key", auth.RoleOperator)
 	if err := database.CreateOrganization(&db.Organization{ID: "org-a", Name: "Acme", Slug: "acme", CreatedAt: httpx.TimeOf(time.Now().UTC())}); err != nil {
 		t.Fatal(err)
-	}
-	for _, u := range []*db.OrgUser{
-		{ID: "ou-1", OrgID: "org-a", Username: "apikey:operator-key", Role: db.OrgRoleUser, PasswordHash: "x", CreatedAt: httpx.TimeOf(time.Now().UTC())},
-		{ID: "ou-2", OrgID: "org-a", Username: "apikey:org-admin-key", Role: db.OrgRoleAdmin, PasswordHash: "x", CreatedAt: httpx.TimeOf(time.Now().UTC())},
-	} {
-		if err := database.CreateOrgUser(u); err != nil {
-			t.Fatal(err)
-		}
 	}
 
 	refused := map[string][]string{
@@ -54,7 +45,6 @@ func TestRoutesAskAPermission(t *testing.T) {
 	}
 	allowed := map[string][]string{
 		testViewerKey: {"/api/server/stats", "/api/health/detail", "/metrics", "/api/strategies"},
-		orgAdminKey:   {"/api/org/org-a/invitations"},
 	}
 	for key, paths := range allowed {
 		for _, path := range paths {
@@ -62,6 +52,21 @@ func TestRoutesAskAPermission(t *testing.T) {
 				t.Errorf("GET %s with %s: %d %s, want 200", path, key[:8], status, body)
 			}
 		}
+	}
+
+	// The invitations are for an organization's admins, not for a member
+	member := orgCaller(t, srv, database, "org-a", db.OrgRoleUser)
+	const invitations = "/api/org/org-a/invitations"
+	if status, body := listenerCall(t, srv, http.MethodGet, invitations, "", member); status != http.StatusForbidden {
+		t.Errorf("GET %s as a member: %d %s, want 403", invitations, status, body)
+	}
+	if u, err := database.GetUser("person_" + auth.RoleOperator); err != nil || u == nil {
+		t.Fatal(err)
+	} else if _, err := database.SetOrgMemberRole("org-a", u.ID, db.OrgRoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	if status, body := listenerCall(t, srv, http.MethodGet, invitations, "", member); status != http.StatusOK {
+		t.Errorf("GET %s as the organization's admin: %d %s, want 200", invitations, status, body)
 	}
 
 	verify := `{"username":"alice","password":"secret"}`

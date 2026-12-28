@@ -3134,7 +3134,7 @@
    "put": {
     "operationId": "automationSmtpSet",
     "summary": "Set the mail settings for alerts",
-    "description": "Replaces the SMTP settings. A missing, empty or masked (\"********\") password keeps the stored one, but only for the same host, port and user and while the certificate check stays on; otherwise the request is refused.",
+    "description": "Replaces the SMTP settings. A missing, empty or masked (\"********\") password keeps the stored one, but only for the same host, port and user and while the certificate check stays on; otherwise the request is refused. Only a super admin may change them.",
     "tags": [
      "automation"
     ],
@@ -56442,7 +56442,7 @@
    "get": {
     "operationId": "settingsFile",
     "summary": "Show an advanced settings file",
-    "description": "Files that hold the server's secrets (the env files and the session secret) open for a super admin only; a refusal goes into the audit log.",
+    "description": "Files that hold the server's secrets (the env files and the session secret) and those the host runs programs by (the service units, supervisord.conf and docker-compose.yml) open for a super admin only; a refusal goes into the audit log.",
     "tags": [
      "settings"
     ],
@@ -56566,7 +56566,7 @@
    "put": {
     "operationId": "settingsFileSet",
     "summary": "Replace an advanced settings file (may need a restart)",
-    "description": "Backs up the file and replaces it, and logs it in the audit log. Files that hold the server's secrets save for a super admin only. A file the server or the console reads at its start goes into your restart transaction (restartRequired) and is written only once the transaction takes it; POST /api/settings/advanced/restart applies it.",
+    "description": "Backs up the file and replaces it, and logs it in the audit log. Files that hold the server's secrets save for a super admin only. The service units, supervisord.conf and docker-compose.yml are read only: change them on the host. A file the server or the console reads at its start goes into your restart transaction (restartRequired) and is written only once the transaction takes it; POST /api/settings/advanced/restart applies it.",
     "tags": [
      "settings"
     ],
@@ -61205,7 +61205,7 @@
    "put": {
     "operationId": "settingsSmtpSet",
     "summary": "Set the mail server the console sends mail with",
-    "description": "A member left out keeps its saved value; host and from are required when none is saved. A missing or masked (********) password keeps the saved one, but only while host, port and user stay and the certificate check stays on; else the password must be given. Logs the change in the audit log.",
+    "description": "A member left out keeps its saved value; host and from are required when none is saved. A missing or masked (********) password keeps the saved one, but only while host, port and user stay and the certificate check stays on; else the password must be given. Logs the change in the audit log. Only a super admin may change them.",
     "tags": [
      "settings"
     ],
@@ -62866,7 +62866,7 @@
    "put": {
     "operationId": "settingsLdapSet",
     "summary": "Set the LDAP sign-in settings (give them as --data JSON)",
-    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked bind password keeps the stored one; an empty one clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Switched on, the settings must be usable for a sign-in. Logs the change in the audit log.",
+    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked bind password keeps the stored one; an empty one clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Switched on, the settings must be usable for a sign-in. Logs the change in the audit log. Only a super admin may change them.",
     "tags": [
      "settings"
     ],
@@ -63325,7 +63325,7 @@
    "put": {
     "operationId": "settingsServerConfigSet",
     "summary": "Change server settings from the allowed list (some need a restart)",
-    "description": "Checks the keys against the allowed list and writes them to the env file with a backup. The change goes into your restart transaction (pendingRestart): confirm it with POST /api/settings/restart/confirm. With dryRun the changes are only checked and answered, secrets masked. Logs the change in the audit log.",
+    "description": "Checks the keys against the allowed list and writes them to the env file with a backup. The change goes into your restart transaction (pendingRestart): confirm it with POST /api/settings/restart/confirm. With dryRun the changes are only checked and answered, secrets masked. Logs the change in the audit log. Only a super admin may change them.",
     "tags": [
      "settings"
     ],
@@ -63774,7 +63774,7 @@
    "put": {
     "operationId": "settingsOidcSet",
     "summary": "Set the single sign-on (OIDC) settings (give them as --data JSON)",
-    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked client_secret keeps the stored one; an empty one clears it. Another issuer_url or token_url needs the secret again: 400 with the field client_secret. Switched on, it needs a redirect_url with the path of the callback, and settings a sign-in can use. Logs the change in the audit log.",
+    "description": "Passes the settings on to the server API, which changes only the settings the body names: a setting left out keeps its stored value. A missing or masked client_secret keeps the stored one; an empty one clears it. Another issuer_url or token_url needs the secret again: 400 with the field client_secret. Switched on, it needs a redirect_url with the path of the callback, and settings a sign-in can use. Logs the change in the audit log. Only a super admin may change them.",
     "tags": [
      "settings"
     ],
@@ -65384,7 +65384,7 @@
    "put": {
     "operationId": "settingsSamlSet",
     "summary": "Set the SAML single sign-on settings and import the identity provider's metadata",
-    "description": "Give the fields to change; the others keep their value. metadata_xml takes a metadata file's text, metadata_url fetches the metadata now (http or https, not this machine or a cloud metadata address, no redirects, in 10 seconds); with both, metadata_xml wins. Both given empty remove the metadata and turn SAML off. SAML can be on only with metadata, and assertions must be signed by the identity provider. Logs the change in the audit log.",
+    "description": "Give the fields to change; the others keep their value. metadata_xml takes a metadata file's text, metadata_url fetches the metadata now (http or https, not this machine or a cloud metadata address, no redirects, in 10 seconds); with both, metadata_xml wins. Both given empty remove the metadata and turn SAML off. SAML can be on only with metadata, and assertions must be signed by the identity provider. Logs the change in the audit log. Only a super admin may change them.",
     "tags": [
      "settings"
     ],
@@ -65467,7 +65467,7 @@
       }
      },
      "400": {
-      "description": "No field of the settings is in the body, a value has the wrong type or is too long, default_role is not a role (code invalid_value), the metadata does not pass or could not be fetched (code metadata_invalid), or enabled is true without metadata (code metadata_required)",
+      "description": "No field of the settings is in the body, a value has the wrong type or is too long, default_role is not a role (code invalid_value), the metadata does not pass or could not be fetched (code metadata_invalid), enabled is true without metadata (code metadata_required), or SAML is turned on while no console address is set (code address_required)",
       "content": {
        "application/json": {
         "schema": {
@@ -66233,7 +66233,7 @@
    "post": {
     "operationId": "updatesApplianceGoBack",
     "summary": "Roll back the VM appliance or Docker Compose install to the previous version",
-    "description": "Requests a rollback to the previous version and pre-update backup. Requires password or second-factor confirmation in a browser session.",
+    "description": "Requests a rollback to the previous version and pre-update backup. Requires password or second-factor confirmation in a browser session. Only for super admins.",
     "tags": [
      "updates"
     ],
@@ -67966,7 +67966,7 @@
    "post": {
     "operationId": "updatesRollback",
     "summary": "Go back to the version before an update, from its backup",
-    "description": "Puts the binary from the backup back in place and logs it in the audit log. Under a supervisor the console exits two seconds after the answer, so that it starts again on the new binary.",
+    "description": "Puts the binary from the backup back in place and logs it in the audit log. Under a supervisor the console exits two seconds after the answer, so that it starts again on the new binary. Only for super admins.",
     "tags": [
      "updates"
     ],
@@ -77776,7 +77776,7 @@
       }
      },
      "429": {
-      "description": "Too many wrong confirmations: the account is locked for the seconds in Retry-After (code account_locked)",
+      "description": "Too many wrong confirmations: the account is locked for the seconds in Retry-After (code account_locked), or its codes are not checked for that long (code too_many_codes)",
       "content": {
        "application/json": {
         "schema": {
@@ -78616,7 +78616,7 @@
       "$ref": "#/components/responses/ConsoleNotFound"
      },
      "429": {
-      "description": "Too many wrong confirmations: the account is locked for the seconds in Retry-After (code account_locked)",
+      "description": "Too many wrong confirmations: the account is locked for the seconds in Retry-After (code account_locked), or its codes are not checked for that long (code too_many_codes)",
       "content": {
        "application/json": {
         "schema": {
@@ -81954,7 +81954,7 @@
    "put": {
     "operationId": "serverPutAuthLdapConfig",
     "summary": "Save the LDAP settings",
-    "description": "The body replaces the settings. Without bind_password, or with the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022, the stored password stays; \"\" clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Without allow_signup it stays as it is. Settings that are on are checked first: a broken filter or role map line is refused with its field.",
+    "description": "The body replaces the settings. Without bind_password, or with the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022, the stored password stays; \"\" clears it. A new host, port or bind_dn, and a connection that checks the server less than before, need the password again: 400 with the field bind_password. When the new settings send no password, the stored one is cleared. Without allow_signup it stays as it is. Settings that are on are checked first: a broken filter or role map line is refused with its field. Only a super admin may change them.",
     "tags": [
      "server single sign-on"
     ],
@@ -82826,7 +82826,7 @@
    "put": {
     "operationId": "serverPutAuthOidcConfig",
     "summary": "Save the single sign-on (OpenID Connect) settings",
-    "description": "The body replaces the settings: a field left out is cleared, the client secret too unless the body has the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022. An issuer that is no address or that the server may not reach, missing endpoints without auto_discovery and unknown roles are refused with their field. Another issuer_url or token_url needs the secret again: 400 with the field client_secret.",
+    "description": "The body replaces the settings: a field left out is cleared, the client secret too unless the body has the mask \u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022. An issuer that is no address or that the server may not reach, missing endpoints without auto_discovery and unknown roles are refused with their field. Another issuer_url or token_url needs the secret again: 400 with the field client_secret. Only a super admin may change them.",
     "tags": [
      "server single sign-on"
     ],
@@ -87878,7 +87878,7 @@
    "get": {
     "operationId": "serverGetConfigKey",
     "summary": "Read one stored server setting by its key",
-    "description": "Reads the key from the server_config table. A key that isn't stored answers an empty value. Keys that hold a secret (the token signing secret, the API key, private keys, and keys containing password, secret or private) answer 403.",
+    "description": "Reads the key from the server_config table. A key that isn't stored answers an empty value. Keys that hold a secret (the token signing secret, the API key, private keys, and keys containing password, secret or private) answer 403. Only for super admins and API keys with that role.",
     "tags": [
      "server settings"
     ],
@@ -87947,7 +87947,7 @@
    "put": {
     "operationId": "serverPutConfigKey",
     "summary": "Store one server setting by its key",
-    "description": "Writes the value to the server_config table as it is, with no check of the key's meaning, and logs the change in the audit log. Keys that hold a secret answer 403. The ldap. and oidc. settings answer 400: /auth/ldap/config and /auth/oidc/config store them. A setting takes effect only where the server reads it again.",
+    "description": "Writes the value to the server_config table as it is, with no check of the key's meaning, and logs the change in the audit log. Keys that hold a secret answer 403. The ldap. and oidc. settings answer 400: /auth/ldap/config and /auth/oidc/config store them. A setting takes effect only where the server reads it again. Only for super admins and API keys with that role.",
     "tags": [
      "server settings"
     ],
@@ -133531,7 +133531,7 @@
      },
      "code": {
       "type": "string",
-      "description": "personal_data_token, personal_data_impersonating, personal_data_needs_two_factor, personal_data_role_above_own, personal_data_self, personal_data_last_admin, personal_data_held, personal_data_recordings_choice, personal_data_password_required, personal_data_code_required, personal_data_wrong_password, personal_data_wrong_code or account_locked"
+      "description": "personal_data_token, personal_data_impersonating, personal_data_needs_two_factor, personal_data_role_above_own, personal_data_self, personal_data_last_admin, personal_data_held, personal_data_recordings_choice, personal_data_password_required, personal_data_code_required, personal_data_wrong_password, personal_data_wrong_code, account_locked or too_many_codes"
      },
      "held": {
       "type": "array",

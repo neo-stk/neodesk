@@ -132,11 +132,12 @@ func (c *Config) ShouldHonorForwardedHeaders(remoteAddr string) bool {
 }
 
 // WarnProxyTrustMisconfig says once at the start what TRUST_PROXY without
-// TRUSTED_PROXIES means: the console trusts its proxy by TRUST_PROXY alone,
-// while the server's own HTTP ports (the API and the WebSocket ports of
-// the ID server and the relay) take forwarded headers only from the
-// addresses in TRUSTED_PROXIES. That is right for a proxy in front of the
-// console only, as the installer sets up.
+// TRUSTED_PROXIES means: the console takes the client's address from
+// whoever reaches its port, while the ports for the apps (the API, the
+// client API and the WebSocket ports of the ID server and the relay) take
+// it only from the addresses in TRUSTED_PROXIES. That is right for a proxy
+// in front of the console only, with the console's port closed to
+// everybody else.
 func (c *Config) WarnProxyTrustMisconfig() {
 	if c == nil || !c.TrustProxy || len(c.TrustedProxies) != 0 {
 		return
@@ -145,6 +146,6 @@ func (c *Config) WarnProxyTrustMisconfig() {
 	if v := strings.TrimSpace(os.Getenv("TRUST_PROXY")); v != "" {
 		setting = "TRUST_PROXY=" + v
 	}
-	log.Printf("[config] %s without TRUSTED_PROXIES: the console trusts its proxy; the server's API and WebSocket ports (%d, %d, %d) ignore forwarded headers. Set TRUSTED_PROXIES only when a proxy sits in front of those ports",
+	log.Printf("[config] %s without TRUSTED_PROXIES: the console believes whoever reaches its port about the client's address, so let only your reverse proxy reach it or set TRUSTED_PROXIES to the proxy's address. The API and WebSocket ports (%d, %d, %d) ignore forwarded headers without TRUSTED_PROXIES: a proxy in front of them needs it, or all its clients count as one",
 		setting, c.APIPort, c.WSSignalPort(), c.WSRelayPort())
 }

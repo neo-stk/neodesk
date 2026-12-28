@@ -62,6 +62,34 @@ func (p *Provisioning) MayChange(r *http.Request, id int64) error {
 	return err
 }
 
+// MayChangeMembers answers ErrNotYours unless the token's account may
+// change every one of the accounts, as the user groups page asks for the
+// members of a group: a membership brings and lifts limits and opens
+// folders, so nobody changes their own or that of an account of a role
+// they may not give. The check runs without the token, as in load. An id
+// without an account is left to SCIM's own check. names are the accounts'
+// names, for the audit log.
+func (p *Provisioning) MayChangeMembers(r *http.Request, ids []int64) (names []string, err error) {
+	for _, id := range ids {
+		user, err := accountByID(r.Context(), p.h.d.Store, float64(id))
+		if err != nil {
+			return nil, err
+		}
+		if user == nil {
+			continue
+		}
+		ok, err := p.h.d.Access.MayGiveRole(context.Background(), callerRole(r), user.role())
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, ErrNotYours
+		}
+		names = append(names, user.username())
+	}
+	return names, nil
+}
+
 // SetActive enables or disables the account as Disable account does:
 // disabling ends its console sessions and client sign-ins at once, and
 // here also revokes its API tokens, so an account the provider turned

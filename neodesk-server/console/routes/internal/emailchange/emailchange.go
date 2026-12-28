@@ -130,8 +130,8 @@ func (c *Changer) reconfirm(r *http.Request, t Target) error {
 	if err != nil || res.OK {
 		return err
 	}
-	status, key := stepup.RefusalOf(res)
-	return &Refusal{Status: status, Code: res.Reason, Key: key}
+	status, key, again := stepup.RefusalOf(r, c.D.Authn, acct, res)
+	return &Refusal{Status: status, Code: res.Reason, Key: key, Vars: map[string]any{"time": again}}
 }
 
 // External reports whether the account signs in with a directory or

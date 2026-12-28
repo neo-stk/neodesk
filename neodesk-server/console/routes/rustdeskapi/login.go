@@ -345,6 +345,12 @@ func (h *handlers) secondStep(w http.ResponseWriter, r *http.Request, ip string,
 	}
 	code, _ := or(member(body, "tfaCode"), member(body, "verificationCode")).(string)
 	verified, err := h.d.Authn.VerifyTOTPCode(ctx, pending.userID, code)
+	if limit := authn.TooManyCodes(err); limit.Blocked {
+		if err := h.refuseBlocked(w, r, pending.username, ip, limit); err != nil {
+			serverError(err)
+		}
+		return
+	}
 	if err != nil {
 		serverError(err)
 		return

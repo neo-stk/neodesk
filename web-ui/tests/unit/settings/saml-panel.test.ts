@@ -55,6 +55,7 @@ const IDP = {
 
 beforeEach(() => {
 	session.permissions = ['server.config'];
+	session.isSuperAdmin = true;
 	dialogs.confirm.mockClear();
 });
 
@@ -62,6 +63,7 @@ afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
 	session.permissions = [];
+	session.isSuperAdmin = false;
 });
 
 describe('SAML', () => {

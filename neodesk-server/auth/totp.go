@@ -49,6 +49,10 @@ func ComputeTOTP(secret string, t time.Time) (string, error) {
 	return fmt.Sprintf("%0*d", totpDigits, code), nil
 }
 
+// IsTOTPCode reports whether code has the length of a TOTP code; a recovery
+// code is longer.
+func IsTOTPCode(code string) bool { return len(code) == totpDigits }
+
 // ValidateTOTP checks a TOTP code against the secret, allowing ±1 time step.
 // Uses constant-time comparison per step to prevent timing attacks.
 func ValidateTOTP(secret, code string) bool {
