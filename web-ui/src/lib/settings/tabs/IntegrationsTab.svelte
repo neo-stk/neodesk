@@ -26,6 +26,7 @@
 	import { IntegrationTargets } from '#lib/integrations/targets.svelte.ts';
 	import { switchedOff } from '#lib/integrations/webhooks.ts';
 	import NeoPBXSection from '#lib/integrations/neopbx/NeoPBXSection.svelte';
+	import TicketSyncSection from '#lib/integrations/ticketsync/TicketSyncSection.svelte';
 	import WazuhSection from '#lib/integrations/wazuh/WazuhSection.svelte';
 	import WebhooksSection from '#lib/integrations/WebhooksSection.svelte';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -54,9 +55,10 @@
 			: [
 					{ id: 'webhooks-section', label: tf('webhooks.title', 'Webhooks') },
 					{ id: 'channels-section', label: tf('channels.ui.title', 'Notification channels') },
+					{ id: 'ticketsync-section', label: t('ticketsync.title') },
 					{ id: 'wazuh-section', label: t('wazuh.title') },
 					{ id: 'neopbx-section', label: t('neopbx.title') }
-					// part 3 and 4 add their section's link here
+					// part 4 adds its section's link here
 				]
 	);
 </script>
@@ -103,7 +105,7 @@
 		{:else}
 			<WebhooksSection {targets} />
 			<ChannelsSection {targets} />
-			<!-- part 3: <TicketSyncSection /> and <MailIntakeSection /> -->
+			<TicketSyncSection orgs={targets.orgs} groups={targets.groups} />
 			<!-- part 4: <InventorySyncSection /> -->
 		{/if}
 		<WazuhSection />

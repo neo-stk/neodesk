@@ -428,6 +428,10 @@
    "description": "Tickets by mail: the mailboxes the server reads, their test and their log"
   },
   {
+   "name": "ticket-sync",
+   "description": "Two-way ticket synchronization with external ticket systems such as Zammad"
+  },
+  {
    "name": "recordings",
    "description": "Session recordings kept on the server: list, download, delete, legal holds, rules and storage"
   },
@@ -21332,6 +21336,804 @@
     },
     "x-permission": "server.config",
     "x-command": "neodesk integrations events"
+   }
+  },
+  "/api/integrations/ticket-sync/connectors": {
+   "get": {
+    "operationId": "ticketSyncConnectors",
+    "summary": "List supported ticket sync connectors",
+    "tags": [
+     "ticket-sync"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "connectors": {
+             "type": "array",
+             "items": {
+              "type": "object"
+             }
+            }
+           },
+           "required": [
+            "connectors"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync connectors"
+   }
+  },
+  "/api/integrations/ticket-sync/connections": {
+   "get": {
+    "operationId": "ticketSyncList",
+    "summary": "List ticket sync connections",
+    "tags": [
+     "ticket-sync"
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "connections": {
+             "type": "array",
+             "items": {
+              "$ref": "#/components/schemas/TicketSyncConnection"
+             }
+            }
+           },
+           "required": [
+            "connections"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync connections"
+   },
+   "post": {
+    "operationId": "ticketSyncCreate",
+    "summary": "Create a ticket sync connection",
+    "description": "Creates a ticket sync connection and returns the generated webhook signing secret once. Writes ticket_sync_created to the audit log.",
+    "tags": [
+     "ticket-sync"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TicketSyncConnectionInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/TicketSyncConnection"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync create"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}": {
+   "get": {
+    "operationId": "ticketSyncShow",
+    "summary": "Show one ticket sync connection",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/TicketSyncConnection"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync show"
+   },
+   "patch": {
+    "operationId": "ticketSyncUpdate",
+    "summary": "Update a ticket sync connection",
+    "description": "Updates fields of a connection. Masked secret values stay unchanged unless the server origin changes or TLS verification is turned off.",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TicketSyncConnectionInput"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/TicketSyncConnection"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync update"
+   },
+   "delete": {
+    "operationId": "ticketSyncDelete",
+    "summary": "Delete a ticket sync connection",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "deleted": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "deleted"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync delete"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}/test": {
+   "post": {
+    "operationId": "ticketSyncTest",
+    "summary": "Test a ticket sync connection",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync test"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}/discover": {
+   "post": {
+    "operationId": "ticketSyncDiscover",
+    "summary": "Load groups, states, priorities and agents from the ticket system",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     },
+     "502": {
+      "description": "Remote ticket system error"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync discover"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}/run": {
+   "post": {
+    "operationId": "ticketSyncRun",
+    "summary": "Poll a ticket sync connection now",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     },
+     "409": {
+      "description": "Poll already running"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync run"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}/webhook-secret": {
+   "post": {
+    "operationId": "ticketSyncRotateSecret",
+    "summary": "Rotate the incoming webhook signing secret",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "webhook_secret": {
+             "type": "string"
+            }
+           },
+           "required": [
+            "webhook_secret"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync rotate-secret"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}/deliveries": {
+   "get": {
+    "operationId": "ticketSyncDeliveries",
+    "summary": "List outgoing deliveries for a ticket sync connection",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200,
+       "default": 50
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "deliveries": {
+             "type": "array",
+             "items": {
+              "type": "object"
+             }
+            }
+           },
+           "required": [
+            "deliveries"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync deliveries"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}/log": {
+   "get": {
+    "operationId": "ticketSyncLog",
+    "summary": "List sync activity log entries for a connection",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 500,
+       "default": 100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "type": "object",
+           "properties": {
+            "entries": {
+             "type": "array",
+             "items": {
+              "$ref": "#/components/schemas/TicketSyncLogEntry"
+             }
+            }
+           },
+           "required": [
+            "entries"
+           ]
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync log"
+   }
+  },
+  "/api/integrations/ticket-sync/connections/{id}/sync-ticket/{ticketId}": {
+   "post": {
+    "operationId": "ticketSyncPush",
+    "summary": "Push one NeoDesk ticket to a ticket sync connection",
+    "tags": [
+     "ticket-sync"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The connection ID (see ticket-sync connections)"
+     },
+     {
+      "name": "ticketId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      },
+      "description": "The NeoDesk ticket number"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "success": {
+           "const": true
+          },
+          "data": {
+           "$ref": "#/components/schemas/ExternalTicketLink"
+          }
+         },
+         "required": [
+          "success",
+          "data"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/ConsoleUnauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/ConsoleForbidden"
+     },
+     "400": {
+      "$ref": "#/components/responses/ConsoleBadRequest"
+     },
+     "404": {
+      "$ref": "#/components/responses/ConsoleNotFound"
+     },
+     "502": {
+      "description": "Remote ticket system error"
+     }
+    },
+    "x-permission": "server.config",
+    "x-command": "neodesk ticket-sync push"
    }
   },
   "/api/integrations/mail-intake/mailboxes": {
@@ -71874,6 +72676,12 @@
              "type": "array",
              "items": {
               "$ref": "#/components/schemas/TicketAttachment"
+             }
+            },
+            "external_links": {
+             "type": "array",
+             "items": {
+              "$ref": "#/components/schemas/ExternalTicketLink"
              }
             }
            },
@@ -130714,6 +131522,205 @@
     "required": [
      "id",
      "type"
+    ]
+   },
+   "ExternalTicketLink": {
+    "type": "object",
+    "properties": {
+     "connection_id": {
+      "type": "string"
+     },
+     "connection_name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "remote_id": {
+      "type": "string"
+     },
+     "remote_number": {
+      "type": "string"
+     },
+     "remote_url": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "connection_id",
+     "connection_name",
+     "kind",
+     "remote_id",
+     "remote_url"
+    ]
+   },
+   "TicketSyncConnection": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "scope_type": {
+      "type": "string"
+     },
+     "scope_id": {
+      "type": "string"
+     },
+     "settings": {
+      "type": "object"
+     },
+     "mapping": {
+      "type": "object"
+     },
+     "secrets": {
+      "type": "object"
+     },
+     "webhook_url": {
+      "type": "string"
+     },
+     "webhook_secret": {
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "disabled_reason": {
+      "type": "string"
+     },
+     "notice": {
+      "type": "string"
+     },
+     "failures": {
+      "type": "integer"
+     },
+     "last_sync_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "last_ok_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "last_error": {
+      "type": "string"
+     },
+     "last_poll_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "created_by": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "updated_at": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "name",
+     "url",
+     "enabled"
+    ]
+   },
+   "TicketSyncConnectionInput": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "scope_type": {
+      "type": "string"
+     },
+     "scope_id": {
+      "type": "string"
+     },
+     "settings": {
+      "type": "object"
+     },
+     "mapping": {
+      "type": "object"
+     },
+     "secrets": {
+      "type": "object"
+     },
+     "enabled": {
+      "type": "boolean"
+     }
+    }
+   },
+   "TicketSyncLogEntry": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "connection_id": {
+      "type": "string"
+     },
+     "direction": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "action": {
+      "type": "string"
+     },
+     "ticket_id": {
+      "type": "integer"
+     },
+     "remote_id": {
+      "type": "string"
+     },
+     "outcome": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "at": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "connection_id",
+     "direction",
+     "source",
+     "action",
+     "outcome",
+     "at"
     ]
    },
    "MailIntakeMailbox": {

@@ -30,7 +30,7 @@ export const TAB_TERMS: Readonly<Record<string, string>> = {
 	recordings:
 		'recording recordings record video session playback retention s3 minio bucket aufzeichnung aufzeichnungen aufnahme aufbewahrung speicher',
 	integrations:
-		'integrations integrationen webhook webhooks http post callback events ereignisse signature signatur hmac notification channels benachrichtigung kanäle slack teams discord ntfy gotify pushover',
+		'integrations integrationen webhook webhooks http post callback events ereignisse signature signatur hmac notification channels benachrichtigung kanäle slack teams discord ntfy gotify pushover zammad ticket sync ticketsync ticketsynchronisation helpdesk',
 	'device-fields':
 		'device fields custom fields customer contract warranty asset number inventory tags gerätefelder felder eigene felder kunde vertrag garantie inventarnummer',
 	'server-config-files': 'server advanced erweitert expert config konfiguration dateien',
@@ -178,5 +178,8 @@ export const TERMS: Readonly<Record<string, string>> = {
 	'time-clock-require-sync': 'billing abrechnung',
 	'time-clock-max-skew': 'skew drift abweichung',
 	// Advanced
-	'advanced-config': 'restart reboot neustart neu starten'
+	'advanced-config': 'restart reboot neustart neu starten',
+	// Integrations
+	'ticketsync-section': 'zammad ticket sync ticketsync ticketsynchronisation helpdesk two-way zwei-wege',
+	'ticketsync-add': 'zammad ticket sync add hinzufügen verbindung connection'
 };

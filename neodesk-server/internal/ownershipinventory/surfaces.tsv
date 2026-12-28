@@ -212,6 +212,7 @@ console-http	DELETE /api/guest/access-links/{id}	console/routes/guest/routes.go	
 console-http	DELETE /api/i18n/{code}	console/routes/i18n/routes.go	public
 console-http	DELETE /api/integrations/mail-intake/mailboxes/{id}	console/routes/mailintake/routes.go	tenant-resource
 console-http	DELETE /api/integrations/targets/{id}	console/routes/integrations/routes.go	tenant-resource
+console-http	DELETE /api/integrations/ticket-sync/connections/{id}	console/routes/ticketsync/routes.go	tenant-resource
 console-http	DELETE /api/integrations/wazuh/connections/{id}	console/routes/wazuh/routes.go	tenant-resource
 console-http	DELETE /api/integrations/wazuh/connections/{id}/agents/{agent}/link	console/routes/wazuh/agents.go	tenant-resource
 console-http	DELETE /api/integrations/wazuh/connections/{id}/fields	console/routes/wazuh/agents.go	tenant-resource
@@ -434,6 +435,11 @@ console-http	GET /api/integrations/rule-channels/{ruleId}	console/routes/integra
 console-http	GET /api/integrations/targets	console/routes/integrations/routes.go	tenant-resource
 console-http	GET /api/integrations/targets/{id}	console/routes/integrations/routes.go	tenant-resource
 console-http	GET /api/integrations/targets/{id}/deliveries	console/routes/integrations/routes.go	tenant-resource
+console-http	GET /api/integrations/ticket-sync/connections	console/routes/ticketsync/routes.go	tenant-resource
+console-http	GET /api/integrations/ticket-sync/connections/{id}	console/routes/ticketsync/routes.go	tenant-resource
+console-http	GET /api/integrations/ticket-sync/connections/{id}/deliveries	console/routes/ticketsync/routes.go	tenant-resource
+console-http	GET /api/integrations/ticket-sync/connections/{id}/log	console/routes/ticketsync/routes.go	tenant-resource
+console-http	GET /api/integrations/ticket-sync/connectors	console/routes/ticketsync/routes.go	tenant-resource
 console-http	GET /api/integrations/wazuh/alert-levels	console/routes/wazuh/alerts.go	device
 console-http	GET /api/integrations/wazuh/alerts	console/routes/wazuh/alerts.go	tenant-resource
 console-http	GET /api/integrations/wazuh/connections	console/routes/wazuh/routes.go	tenant-resource
@@ -819,6 +825,7 @@ console-http	PATCH /api/folders/{id}	console/routes/folders/routes.go	tenant-res
 console-http	PATCH /api/folders/{id}/site	console/routes/sites/routes.go	tenant-resource
 console-http	PATCH /api/integrations/mail-intake/mailboxes/{id}	console/routes/mailintake/routes.go	tenant-resource
 console-http	PATCH /api/integrations/targets/{id}	console/routes/integrations/routes.go	tenant-resource
+console-http	PATCH /api/integrations/ticket-sync/connections/{id}	console/routes/ticketsync/routes.go	tenant-resource
 console-http	PATCH /api/integrations/wazuh/connections/{id}	console/routes/wazuh/routes.go	tenant-resource
 console-http	PATCH /api/integrations/wazuh/connections/{id}/alert-import	console/routes/wazuh/alerts.go	tenant-resource
 console-http	PATCH /api/integrations/wazuh/connections/{id}/events	console/routes/wazuh/routes.go	tenant-resource
@@ -968,6 +975,13 @@ console-http	POST /api/integrations/neopbx/test	console/routes/neopbx/routes.go	
 console-http	POST /api/integrations/targets	console/routes/integrations/routes.go	tenant-resource
 console-http	POST /api/integrations/targets/{id}/secret	console/routes/integrations/routes.go	tenant-resource
 console-http	POST /api/integrations/targets/{id}/test	console/routes/integrations/routes.go	tenant-resource
+console-http	POST /api/integrations/ticket-sync/connections	console/routes/ticketsync/routes.go	tenant-resource
+console-http	POST /api/integrations/ticket-sync/connections/{id}/discover	console/routes/ticketsync/routes.go	tenant-resource
+console-http	POST /api/integrations/ticket-sync/connections/{id}/run	console/routes/ticketsync/routes.go	tenant-resource
+console-http	POST /api/integrations/ticket-sync/connections/{id}/sync-ticket/{ticketId}	console/routes/ticketsync/routes.go	tenant-resource
+console-http	POST /api/integrations/ticket-sync/connections/{id}/test	console/routes/ticketsync/routes.go	tenant-resource
+console-http	POST /api/integrations/ticket-sync/connections/{id}/webhook-secret	console/routes/ticketsync/routes.go	tenant-resource
+console-http	POST /api/integrations/ticket-sync/webhook/{id}	console/routes/ticketsync/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections	console/routes/wazuh/routes.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/alert-import/poll	console/routes/wazuh/alerts.go	tenant-resource
 console-http	POST /api/integrations/wazuh/connections/{id}/events/test	console/routes/wazuh/routes.go	tenant-resource
@@ -1216,7 +1230,6 @@ console-http	POST /register-request	console/routes/registration/routes.go	creden
 console-http	POST /scim/v2/Groups	console/routes/scim/routes.go	tenant-resource
 console-http	POST /scim/v2/Users	console/routes/scim/routes.go	tenant-resource
 console-http	PUT /api/accessibility	console/routes/accessibility/routes.go	tenant-resource
-console-http	PUT /api/panel/org/{id}/members/{userId}/role	console/routes/organizations/routes.go	organization
 console-http	PUT /api/address-books/{guid}/members	console/routes/addressbooks/routes.go	tenant-resource
 console-http	PUT /api/automation/response/fence	console/routes/automation/routes.go	tenant-resource
 console-http	PUT /api/automation/rules/{id}/quiet-hours	console/routes/automation/routes.go	tenant-resource
@@ -1268,6 +1281,7 @@ console-http	PUT /api/panel/fleet/tasks/{taskId}	console/routes/fleet/routes.go	
 console-http	PUT /api/panel/fleet/workflows/{workflowId}	console/routes/fleet/routes.go	tenant-resource
 console-http	PUT /api/panel/org/{id}	console/routes/organizations/routes.go	organization
 console-http	PUT /api/panel/org/{id}/address-book	console/routes/organizations/routes.go	organization
+console-http	PUT /api/panel/org/{id}/members/{userId}/role	console/routes/organizations/routes.go	organization
 console-http	PUT /api/panel/org/{id}/peer-credentials/{peerId}	console/routes/organizations/routes.go	organization
 console-http	PUT /api/panel/org/{id}/settings	console/routes/organizations/routes.go	organization
 console-http	PUT /api/panel/org/{id}/users/{uid}	console/routes/organizations/routes.go	organization
@@ -1653,7 +1667,6 @@ direct-http	POST /api/org/login	api/org_handlers	organization
 direct-http	POST /api/org/{id}/devices	api/org_handlers	organization
 direct-http	POST /api/org/{id}/invite	api/org_handlers	organization
 direct-http	POST /api/org/{id}/members	api/org_handlers	organization
-direct-http	PUT /api/org/{id}/members/{userId}/role	api/org_handlers	organization
 direct-http	POST /api/org/{id}/users	api/org_handlers	organization
 direct-http	POST /api/pairing/codes	api/pairing_handlers	credential
 direct-http	POST /api/pairing/config	api/pairing_handlers	credential
@@ -1720,6 +1733,7 @@ direct-http	PUT /api/onboard/sessions/{id}	api/onboard_sessions	credential
 direct-http	PUT /api/org/default/resource-policy	api/resource_control	organization
 direct-http	PUT /api/org/{id}	api/org_handlers	organization
 direct-http	PUT /api/org/{id}/address-book	api/org_handlers	organization
+direct-http	PUT /api/org/{id}/members/{userId}/role	api/org_handlers	organization
 direct-http	PUT /api/org/{id}/peer-credentials/{peerId}	api/org_peer_vault	organization
 direct-http	PUT /api/org/{id}/policy/{category}	api/org_handlers	organization
 direct-http	PUT /api/org/{id}/settings	api/org_handlers	organization
@@ -1819,6 +1833,7 @@ job	server attestation runs	console/routes/serverattestation/routes	platform-job
 job	session cleanup	console/server	platform-job
 job	session events	console/server	tenant-job
 job	sign-in housekeeping	console/routes/auth/routes	platform-job
+job	ticket sync	console/server	tenant-job
 job	wazuh agents	console/server	tenant-job
 job	wazuh alert retention	console/server	tenant-job
 job	wazuh alert work	console/server	tenant-job
@@ -2060,6 +2075,11 @@ table	tenants	console/store	legacy
 table	ticket_attachments	console/store	tenant-file
 table	ticket_comments	console/store	tenant-resource
 table	tickets	console/store	tenant-resource
+table	ticketsync_attachments	console/ticketsync/store	tenant-resource
+table	ticketsync_comments	console/ticketsync/store	tenant-resource
+table	ticketsync_connections	console/ticketsync/store	tenant-resource
+table	ticketsync_links	console/ticketsync/store	tenant-resource
+table	ticketsync_log	console/ticketsync/store	tenant-resource
 table	user_avatars	console/store	identity
 table	user_dashboards	console/store	identity
 table	user_group_members	console/store	identity

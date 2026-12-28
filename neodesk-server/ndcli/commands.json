@@ -249,6 +249,10 @@
    "summary": "Tenants with their devices and users"
   },
   {
+   "name": "ticket-sync",
+   "summary": "Two-way ticket synchronization with external systems such as Zammad"
+  },
+  {
    "name": "tickets",
    "summary": "Tickets with comments and attachments"
   },
@@ -10133,6 +10137,173 @@
    ]
   },
   {
+   "name": "ticket-sync connections",
+   "summary": "List configured ticket sync connections, with secrets masked.",
+   "route": "GET /api/integrations/ticket-sync/connections",
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync connectors",
+   "summary": "List supported external ticket sync connectors and their default mappings.",
+   "route": "GET /api/integrations/ticket-sync/connectors",
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync create",
+   "summary": "Create a ticket sync connection. The answer includes the webhook signing secret once.",
+   "route": "POST /api/integrations/ticket-sync/connections",
+   "examples": [
+    "neodesk ticket-sync create -f kind=zammad -f name=Zammad -f url=https://zammad.example.com -F 'settings={\"group\":\"Users\"}' -F 'secrets={\"api_token\":\"...\"}'"
+   ],
+   "description": "Give the request body with -f key=value (text), -F key=json (objects, numbers, true or false) or --data JSON. Fields: kind (zammad), name, url, scope_type (empty, organization or device_group), scope_id, settings (group, default_customer, link_field, sync_attachments, import_new, poll_interval_seconds, tls_verify), mapping (status_to_remote, status_from_remote, priority_to_remote, priority_from_remote, assignee_map, match_assignee_by_email, internal_notes), secrets (api_token, optional webhook_secret) and enabled.",
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync delete",
+   "summary": "Delete a ticket sync connection and its link records. Tickets on both sides stay.",
+   "route": "DELETE /api/integrations/ticket-sync/connections/{id}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config",
+   "destructive": true
+  },
+  {
+   "name": "ticket-sync deliveries",
+   "summary": "List outgoing delivery attempts for a ticket sync connection.",
+   "route": "GET /api/integrations/ticket-sync/connections/{id}/deliveries",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "flags": [
+    {
+     "name": "limit",
+     "in": "query",
+     "type": "int",
+     "help": "how many, at most 200 (default 50)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync discover",
+   "summary": "Load groups, states, priorities and agents from the connected ticket system.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/discover",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync log",
+   "summary": "List incoming, outgoing and skipped sync log entries for a connection.",
+   "route": "GET /api/integrations/ticket-sync/connections/{id}/log",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "flags": [
+    {
+     "name": "limit",
+     "in": "query",
+     "type": "int",
+     "help": "how many, at most 500 (default 100)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync push",
+   "summary": "Create or push one NeoDesk ticket to a ticket sync connection now.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/sync-ticket/{ticketId}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    },
+    {
+     "name": "ticketId",
+     "help": "The NeoDesk ticket number"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync rotate-secret",
+   "summary": "Generate a new incoming webhook signing secret for a connection, shown once.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/webhook-secret",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync run",
+   "summary": "Poll a ticket sync connection for external changes right now.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/run",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync show",
+   "summary": "Show one ticket sync connection, with secrets masked.",
+   "route": "GET /api/integrations/ticket-sync/connections/{id}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync test",
+   "summary": "Test a ticket sync connection's credentials and target group.",
+   "route": "POST /api/integrations/ticket-sync/connections/{id}/test",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "permission": "server.config"
+  },
+  {
+   "name": "ticket-sync update",
+   "summary": "Change a ticket sync connection. A secret sent as ******** stays as it is.",
+   "route": "PATCH /api/integrations/ticket-sync/connections/{id}",
+   "args": [
+    {
+     "name": "id",
+     "help": "The connection ID (see ticket-sync connections)"
+    }
+   ],
+   "examples": [
+    "neodesk ticket-sync update <id> -F enabled=false"
+   ],
+   "description": "Give the request body with -f key=value (text), -F key=json (objects, numbers, true or false) or --data JSON. Changing url origin or turning off tls_verify requires entering api_token again.",
+   "permission": "server.config"
+  },
+  {
    "name": "tickets attach",
    "summary": "Attach a file to a ticket.",
    "route": "POST /api/tickets/{id}/attachments",
@@ -16028,6 +16199,10 @@
   {
    "route": "PUT /api/settings/updates/appliance/ssh",
    "reason": "Switches VM appliance SSH access on or off in a browser session after confirming the signed-in admin's password."
+  },
+  {
+   "route": "POST /api/integrations/ticket-sync/webhook/{id}",
+   "reason": "Public webhook receiver called by external ticket systems (e.g. Zammad) and authenticated by HMAC signature over the raw body."
   },
   {
    "route": "POST /api/settings/updates/appliance/os/restart",

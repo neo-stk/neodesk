@@ -19,6 +19,8 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations/channels"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/mailintake"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/recordings"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync/zammad"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/wazuh"
 	"io/fs"
 	"net/http"
@@ -814,6 +816,21 @@ func New(ctx context.Context, opts Options) (*Server, error) {
 	})
 	s.deps.Integrations.AddSink(s.deps.MailIntake.Sink())
 	s.jobs.Add("mail intake", s.deps.MailIntake.Run)
+	// Two-way ticket sync with external ticket systems (Zammad, etc.)
+	zammad.Register()
+	s.deps.TicketSync = ticketsync.New(ticketsync.Options{
+		DB:      opts.Store,
+		Box:     s.deps.Integrations.Box(),
+		Guard:   s.deps.Integrations.Guard,
+		Tickets: tickets.NewSync(s.deps, chat.HubOf(s.deps).ToDevice),
+		Queue:   s.deps.Integrations,
+		BaseURL: s.deps.Mail.GetPanelBaseURL,
+		Lease:   lease(kit.LeaseTicketSync),
+		Audit:   func(ctx context.Context, action, details string) { _ = s.serverAudit(ctx, action, details) },
+		Logger:  s.deps.Log.Child("TICKETSYNC"),
+	})
+	s.deps.Integrations.AddSink(s.deps.TicketSync.Sink())
+	s.jobs.Add("ticket sync", s.deps.TicketSync.Run)
 	// The connections to Wazuh servers, through the integrations' Box and
 	// Guard
 	s.deps.Wazuh = wazuh.New(wazuh.Options{DB: opts.Store, Box: s.deps.Integrations.Box(), Guard: s.deps.Integrations.Guard,

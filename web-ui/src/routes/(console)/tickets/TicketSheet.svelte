@@ -36,6 +36,7 @@
 	import { formatBytes, formatDateTime } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { openDevice } from '#lib/state/devicePanel.svelte.ts';
+	import { safeExternalUrl } from '#lib/integrations/ticketsync/model.ts';
 	import { can, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -428,6 +429,21 @@
 									class="sla-overdue">{t('tickets.sla_overdue')}</span
 								>{/if}{:else}<Empty />{/if}
 					</dd>
+					{#if ticket.external_links.length}
+						<dt>{t('ticketsync.linked_tickets')}</dt>
+						<dd class="external-links">
+							{#each ticket.external_links as ext (`${ext.connection_id}:${ext.remote_id}`)}
+								{@const href = safeExternalUrl(ext.remote_url)}
+								{@const text = `${ext.connection_name} #${ext.remote_number || ext.remote_id}`}
+								{#if href}
+									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+									<a {href} target="_blank" rel="noopener noreferrer">{text}</a>
+								{:else}
+									<span>{text}</span>
+								{/if}
+							{/each}
+						</dd>
+					{/if}
 				</dl>
 
 				{#if canEdit}
@@ -514,6 +530,8 @@
 												>{#if c.from === 'device' || byComputer(c.author)}{@render atComputer(
 														ticket.reporter
 													)}{:else if c.from === 'mail'}<span class="by-mail">{mailName(c.author)}</span
+													>{:else if c.from === 'sync'}<span class="by-sync"
+														>{c.author || t('ticketsync.title')} ({t('ticketsync.comment_synced')})</span
 													>{:else}<User
 														user={c.author ? { username: c.author } : null}
 														avatar
@@ -750,6 +768,11 @@
 	}
 	.mail-address {
 		overflow-wrap: anywhere;
+	}
+	.external-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
 	}
 	.ticket-composer :global(textarea) {
 		min-height: calc(2 * var(--control-h));

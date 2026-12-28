@@ -2081,6 +2081,8 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'server.config'
 	],
 	['integrations', 'channels-section', 'channels.ui.title', '', ['channels.ui.description'], 'server.config'],
+	['integrations', 'ticketsync-section', 'ticketsync.title', '', ['ticketsync.description'], 'server.config'],
+	['integrations', 'ticketsync-add', 'ticketsync.add', 'ticketsync.title', ['ticketsync.description'], 'server.config'],
 	[
 		'integrations',
 		'wazuh-section',
@@ -2195,7 +2197,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	recordings:
 		'rec-cap rec-check rec-encrypt rec-folder rec-rule-add rec-rules-list rec-rules-section rec-s3 rec-s3-access-key rec-s3-bucket rec-s3-endpoint rec-s3-path-style rec-s3-prefix rec-s3-region rec-s3-secret rec-storage-kind rec-storage-section rec-usage rec-warn',
 	integrations:
-		'channels-add channels-section integrations-notice neopbx-change neopbx-section neopbx-test wazuh-add wazuh-section webhooks-add webhooks-section',
+		'channels-add channels-section integrations-notice neopbx-change neopbx-section neopbx-test ticketsync-add ticketsync-section wazuh-add wazuh-section webhooks-add webhooks-section',
 	'device-fields': 'device-fields-server device-fields-server-add device-fields-tags',
 	permissions: PERMISSION_ROWS.map((r) => r[1]).join(' '),
 	'server-config-files':

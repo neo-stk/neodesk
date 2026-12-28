@@ -166,6 +166,15 @@ func (m *Mail) Attach(ctx context.Context, ticket, comment int64, by string, f m
 	if comment > 0 {
 		commentID = idValue(comment)
 	}
-	_, err = m.h.keepFile(ctx, t, safeName(f.Name), f.Type, f.Data, by, commentID)
+	name := safeName(f.Name)
+	cell, err := m.h.keepFile(ctx, t, name, f.Type, f.Data, by, commentID)
+	if err == nil {
+		m.h.emitCtx(ctx, integrations.TicketChanged, t.id(), "mail", map[string]any{
+			"changed": []string{"attachments"},
+			"attachment": map[string]any{
+				"id": number(cell), "filename": name, "mimetype": f.Type, "size_bytes": len(f.Data), "uploaded_by": by,
+			},
+		})
+	}
 	return err
 }

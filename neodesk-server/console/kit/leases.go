@@ -58,6 +58,8 @@ const (
 	// LeaseMailIntake: reading the mailboxes of the mail intake
 	// (mailintake.Service.Run)
 	LeaseMailIntake = "mail-intake"
+	// LeaseTicketSync: polling external ticket systems (ticketsync.Service.Run)
+	LeaseTicketSync = "ticket-sync"
 	// LeaseWazuhOrganizations: marking and, after a day, deleting the
 	// Wazuh connections of deleted organizations (wazuh.Service.Run)
 	LeaseWazuhOrganizations = "wazuh-organizations"

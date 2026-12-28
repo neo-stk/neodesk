@@ -30,6 +30,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -485,8 +486,9 @@ func dueTime(v jsbind.Value) (string, bool) {
 
 type ticketDetail struct {
 	ticket
-	Comments    []comment    `json:"comments"`
-	Attachments []attachment `json:"attachments"`
+	Comments      []comment                 `json:"comments"`
+	Attachments   []attachment              `json:"attachments"`
+	ExternalLinks []ticketsync.ExternalLink `json:"external_links,omitempty"`
 }
 
 // visible drops the internal comments for an account without
@@ -525,7 +527,13 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	nameDevices(r.Context(), h.db, t)
-	kit.JSON(w, r, http.StatusOK, ticketDetail{ticket: *t, Comments: visible(r, comments), Attachments: attachments})
+	var links []ticketsync.ExternalLink
+	if h.d.TicketSync != nil {
+		if got, lerr := h.d.TicketSync.LinksForTicket(r.Context(), idOf(t.ID)); lerr == nil && len(got) > 0 {
+			links = got
+		}
+	}
+	kit.JSON(w, r, http.StatusOK, ticketDetail{ticket: *t, Comments: visible(r, comments), Attachments: attachments, ExternalLinks: links})
 }
 
 // update answers PATCH /api/tickets/{id}: every member of the body that
@@ -723,6 +731,9 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, a := range attachments {
 		h.removeFile(a.StoragePath)
+	}
+	if h.d.TicketSync != nil {
+		h.d.TicketSync.ForgetTicket(r.Context(), idOf(t.ID))
 	}
 	h.audit(kit.ForDevice(r, t.DeviceID.String), "ticket_deleted", "Ticket #"+number(t.ID)+": "+t.Title)
 	h.log.Info("#" + number(t.ID) + " deleted by " + kit.User(r).Username)
