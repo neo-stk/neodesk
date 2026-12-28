@@ -5,8 +5,8 @@ Polls Modbus registers/coils at a configurable interval and pushes values
 to NeoDesk via CDAP.  Incoming commands (toggle, slider set) are written
 back to the Modbus target.
 
-Usage:
-    pip install neodesk-cdap pymodbus
+Usage, in this folder of the repository:
+    pip install ../../sdks/python -r requirements.txt
     python bridge_modbus.py --config config.json
 """
 

@@ -75,7 +75,8 @@ services:
         required: false
     environment:
       - NODE_ENV=production
-      # Set TRUST_PROXY=1 when the console is behind one reverse proxy.
+      # Set TRUST_PROXY=1 when the console is behind one reverse proxy, and
+      # TRUSTED_PROXIES to the proxy's address or its Docker network.
       - TRUST_PROXY=${TRUST_PROXY:-}
       - CONSOLE_PORT=3375
       - HOST=0.0.0.0

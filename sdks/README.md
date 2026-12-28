@@ -38,6 +38,11 @@ python bridge_modbus.py -c config.json
 
 ### Node.js Bridge
 
+```bash
+(cd sdks/nodejs && npm ci && npm run build)
+npm install ./sdks/nodejs
+```
+
 ```js
 const { CDAPBridge, gauge } = require('neodesk-cdap');
 

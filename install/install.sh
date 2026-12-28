@@ -488,8 +488,9 @@ sums_signature_verifies() {
 # as DEST, from where this installer takes its files (see NEODESK_BRANCH
 # above). A release's file is checked against the release's SHA256SUMS,
 # whose signature (SHA256SUMS.sig) must verify against the release key
-# (with --skip-verify, or without OpenSSL 3, the SHA-256 only); while this installer's own release is not out (a checkout ahead of the
-# releases), the newest release's is taken.
+# (with --skip-verify the SHA-256 only); while this installer's own release
+# is not out (a checkout ahead of the releases), the newest release's is
+# taken.
 fetch_manager() {
     local name="$1" dest="$2" base sums expected newest rc=0
     mkdir -p "$(dirname "$dest")"
@@ -519,7 +520,10 @@ fetch_manager() {
             sums_signature_verifies "$sums" "$sums.sig" || rc=$?
             rm -f "$sums.sig"
             if [ "$rc" = 2 ]; then
-                warn "The signature of the release's $name cannot be checked here (no OpenSSL 3), only its SHA-256"
+                rm -f "$sums"
+                die "This machine cannot check the signature of NeoDesk's releases (that takes OpenSSL 3), so nothing was changed." \
+                    "Take the release's files by their SHA-256 alone, with your other options behind it:\n    curl -fsSL https://neode.sk/install.sh | sudo bash -s -- --skip-verify\n " \
+                    "Or install OpenSSL 3. An install that is there checks its updates itself: sudo neodesk-setup --update, or neodesk-docker.sh in its folder."
             elif [ "$rc" != 0 ]; then
                 rm -f "$sums"
                 die "The SHA256SUMS of the release at $base is not signed with the release key, so its $name is not used; nothing was changed (a fork's release: --skip-verify)"

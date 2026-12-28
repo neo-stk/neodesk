@@ -187,6 +187,77 @@ func TestApplianceRunInstallRollbackAndSpace(t *testing.T) {
 	}
 }
 
+// A key that may not sign in yet waits until the request the screen showed is
+// confirmed there; until then SSH stays as it is. Keys that may sign in already
+// and switching off need no confirmation.
+func TestSSHNewKeysWaitForTheScreen(t *testing.T) {
+	line := func() string {
+		pub, _, _ := ed25519.GenerateKey(rand.Reader)
+		key, _ := ssh.NewPublicKey(pub)
+		return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
+	}
+	first, second := line(), line()
+	var cmds []string
+	root := t.TempDir()
+	access := SSHAccess{Root: root, Run: func(_ context.Context, name string, args ...string) (string, error) {
+		cmds = append(cmds, name+" "+strings.Join(args, " "))
+		// Windows, where this test runs too, renames nothing onto a read-only file
+		_ = os.Chmod(root+SSHSudoers, 0o600)
+		return "", nil
+	}}
+	ctx := context.Background()
+	submit := func(keys ...string) SSHStatus {
+		return access.Submit(ctx, SSHRequest{Enabled: len(keys) > 0, Keys: keys, By: "admin"})
+	}
+	confirm := func() SSHStatus {
+		t.Helper()
+		id, _, _, err := access.Pending()
+		if err != nil {
+			t.Fatal(err)
+		}
+		st, err := access.Confirm(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+
+	if st := submit(first); st.Enabled || len(st.Confirm) != 1 || st.Error != "" || len(cmds) != 0 || len(access.allowed()) != 0 {
+		t.Fatalf("a new key: %+v, ran %q", st, cmds)
+	}
+	shown, keys, _, err := access.Pending()
+	if err != nil || len(keys) != 1 {
+		t.Fatalf("waiting: %v %v", keys, err)
+	}
+	submit(second)
+	if _, err := access.Confirm(ctx, shown); !errors.Is(err, ErrSSHNotWaiting) || len(access.allowed()) != 0 {
+		t.Fatalf("a request that was replaced: %v, %v may sign in", err, access.allowed())
+	}
+	submit(first)
+	if st := confirm(); !st.Enabled || len(st.Keys) != 1 || len(st.Confirm) != 0 || len(access.allowed()) != 1 {
+		t.Fatalf("after the yes: %+v", st)
+	}
+	if st := submit(first); !st.Enabled || len(st.Confirm) != 0 {
+		t.Fatalf("a key that may sign in already: %+v", st)
+	}
+	if st := submit(first, second); !st.Enabled || len(st.Keys) != 1 || len(st.Confirm) != 2 || len(access.allowed()) != 1 {
+		t.Fatalf("a second key: %+v", st)
+	}
+	if st, err := access.Refuse("screen"); err != nil || !st.Enabled || len(st.Keys) != 1 {
+		t.Fatalf("after a no: %+v %v", st, err)
+	}
+	if _, _, _, err := access.Pending(); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("still waiting after a no: %v", err)
+	}
+	submit(second)
+	if st := submit(); st.Enabled || st.Error != "" || len(access.allowed()) != 0 {
+		t.Fatalf("switched off: %+v", st)
+	}
+	if _, _, _, err := access.Pending(); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("still waiting after switching off: %v", err)
+	}
+}
+
 func TestParseSSHKeysAndAccess(t *testing.T) {
 	edPub, _, _ := ed25519.GenerateKey(rand.Reader)
 	sshPub, _ := ssh.NewPublicKey(edPub)

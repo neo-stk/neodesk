@@ -727,6 +727,8 @@ export const ApplianceSSH = v.looseObject({
 	enabled: BoolLike,
 	user: Text,
 	keys: v.optional(v.array(ApplianceSSHKey), []),
+	// Keys that wait for a yes on the VM's screen
+	confirm: v.optional(v.array(ApplianceSSHKey), []),
 	waiting: BoolLike,
 	changed_at: NullableText,
 	changed_by: Text,

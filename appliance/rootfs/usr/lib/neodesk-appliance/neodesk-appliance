@@ -13,6 +13,8 @@
 #                                         random password for USER, printed once; exit 4 when there
 #                                         is no such account, which --create makes as an administrator
 #   neodesk-appliance ssh show|off        report SSH state (on/off); switch it off
+#   neodesk-appliance ssh pending         the request with a new key that waits: its ID, then the keys
+#   neodesk-appliance ssh confirm ID|refuse
 
 set -Eeuo pipefail
 
@@ -44,7 +46,7 @@ refuse() {
 }
 
 usage() {
-	sed -n '3,16s/^# \{0,1\}//p' "$0"
+	sed -n '3,18s/^# \{0,1\}//p' "$0"
 	exit 2
 }
 
@@ -347,6 +349,12 @@ cmd_ssh() {
 			systemctl disable --now ssh.service 2>/dev/null || true
 		fi
 		;;
+	pending) NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" appliance ssh-pending ;;
+	confirm)
+		[ $# -eq 2 ] || usage
+		NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" appliance ssh-confirm "$2"
+		;;
+	refuse) NEODESK_ENV_FILE="$ENV_FILE" "$SERVER_BIN" appliance ssh-refuse ;;
 	*) usage ;;
 	esac
 }

@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	applianceUsage       = "appliance update|ssh|ssh-off|os-apply|os-status|os-restart   run root appliance maintenance tasks"
+	applianceUsage       = "appliance update|ssh|ssh-off|ssh-pending|ssh-confirm|ssh-refuse|os-apply|os-status|os-restart   run root appliance maintenance tasks"
 	applianceWorkDir     = "/var/lib/neodesk-appliance/update"
 	applianceOSDir       = "/var/lib/neodesk-appliance/os"
 	applianceRollbackDir = "/var/lib/neodesk-appliance/rollback"
@@ -51,6 +51,12 @@ func runAppliance(args []string, _ io.Reader, stdout, stderr io.Writer) int {
 			return 2
 		}
 		return runApplianceSSH(sub == "ssh-off", stdout, stderr)
+	case "ssh-pending", "ssh-confirm", "ssh-refuse":
+		if want := map[string]int{"ssh-confirm": 2}[sub]; len(args) != max(want, 1) {
+			fmt.Fprintln(stderr, "neodesk-server: usage: neodesk-server appliance ssh-pending|ssh-confirm ID|ssh-refuse")
+			return 2
+		}
+		return runApplianceSSHAnswer(args, stdout, stderr)
 	case "os-apply", "os-status":
 		if len(args) != 1 {
 			fmt.Fprintln(stderr, "neodesk-server: usage: neodesk-server appliance os-apply|os-status")
@@ -488,7 +494,51 @@ func runApplianceSSH(off bool, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	access := updater.SSHAccess{
+	return recordSSH(cfg.DataDir, applianceSSHAccess().Submit(ctx, req), stdout, stderr)
+}
+
+// runApplianceSSHAnswer is the VM's screen: ssh-pending prints the ID of the
+// request that waits and its keys' fingerprints, ssh-confirm ID carries that one
+// out and ssh-refuse drops it.
+func runApplianceSSHAnswer(args []string, stdout, stderr io.Writer) int {
+	access := applianceSSHAccess()
+	if args[0] == "ssh-pending" {
+		id, keys, _, err := access.Pending()
+		if errors.Is(err, fs.ErrNotExist) {
+			return 0
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "neodesk-server: SSH request: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(stdout, id)
+		for _, k := range keys {
+			fmt.Fprintln(stdout, k.Type, k.Fingerprint)
+		}
+		return 0
+	}
+	cfg, err := consoleconfig.Load(os.Getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "neodesk-server: configuration: %v\n", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	var st updater.SSHStatus
+	if args[0] == "ssh-confirm" {
+		st, err = access.Confirm(ctx, args[1])
+	} else {
+		st, err = access.Refuse("VM console")
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "neodesk-server: SSH request: %v\n", err)
+		return 1
+	}
+	return recordSSH(cfg.DataDir, st, stdout, stderr)
+}
+
+func applianceSSHAccess() updater.SSHAccess {
+	return updater.SSHAccess{
 		Run: func(ctx context.Context, name string, args ...string) (string, error) {
 			out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 			if err != nil {
@@ -497,14 +547,19 @@ func runApplianceSSH(off bool, stdout, stderr io.Writer) int {
 			return string(out), nil
 		},
 	}
-	st := access.Apply(ctx, req)
-	if err := updater.WriteSSHStatus(cfg.DataDir, st); err != nil {
+}
+
+// recordSSH writes st for the console and says it.
+func recordSSH(dataDir string, st updater.SSHStatus, stdout, stderr io.Writer) int {
+	if err := updater.WriteSSHStatus(dataDir, st); err != nil {
 		fmt.Fprintf(stderr, "neodesk-server: record SSH status: %v\n", err)
 	}
 	switch {
 	case st.Error != "":
 		fmt.Fprintf(stderr, "neodesk-server: SSH: %s\n", st.Error)
 		return 1
+	case len(st.Confirm) > 0:
+		fmt.Fprintf(stdout, "%d SSH key(s) wait for a confirmation on the VM's screen.\n", len(st.Confirm))
 	case st.Enabled:
 		fmt.Fprintf(stdout, "SSH enabled for %s with %d key(s).\n", st.User, len(st.Keys))
 	default:

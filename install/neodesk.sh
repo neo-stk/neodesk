@@ -412,7 +412,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --check-permissions  Report console/update/config/restart capabilities"
             echo "  --repair-permissions Repair NeoDesk ownership and service access"
             echo "  --set-config K=V Apply an allowlisted .env setting (repeatable)"
-            echo "  --skip-verify    Skip the SHA-256 and signature checks of a downloaded binary or one given with --binary"
+            echo "  --skip-verify    Take a downloaded binary by its SHA-256 alone, without the release's signature,"
+            echo "                   and one given with --binary without any check"
             echo "  --minimal        Install the server with its web console off"
             echo "  --postgresql     Use PostgreSQL instead of SQLite"
             echo "  --pg-uri URI     PostgreSQL connection URI (implies --postgresql)"
@@ -946,8 +947,7 @@ fetch_release_installer() {
     else
         verify_release_list "$work" neodesk.sh || rc=$?
         if [ "$rc" = 2 ]; then
-            print_warning "The signature of the release's neodesk.sh cannot be checked here (no OpenSSL 3), only its SHA-256"
-            rc=0
+            print_warning "The signature of the release's neodesk.sh cannot be checked here (no OpenSSL 3)"
         elif [ "$rc" != 0 ]; then
             rc=2
         fi
@@ -2209,6 +2209,29 @@ clear_go_server_signal_relay_tls() {
     systemctl daemon-reload 2>/dev/null || true
 }
 
+# proxy_addresses TEXT: the reverse proxies' addresses as TRUSTED_PROXIES
+# takes them, IP addresses or networks (192.168.1.5, 10.0.0.0/24, fd00::5)
+# with commas between them; fails when TEXT holds anything else or nothing.
+proxy_addresses() {
+    local part bits list=()
+    IFS=', ' read -r -a list <<< "$1"
+    [ "${#list[@]}" -gt 0 ] || return 1
+    for part in "${list[@]}"; do
+        [ -n "$part" ] || return 1
+        bits=32
+        if [[ "${part%%/*}" == *:* ]]; then
+            [[ "${part%%/*}" =~ ^[0-9A-Fa-f:]{2,39}$ && "$part" != *:::* && "$part" != *::*::* ]] || return 1
+            bits=128
+        else
+            [[ "${part%%/*}" =~ ^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.|$)){4}$ && "${part%%/*}" != *. ]] || return 1
+        fi
+        if [[ "$part" == */* ]]; then
+            [[ "${part#*/}" =~ ^[1-9][0-9]{0,2}$ ]] && [ "${part#*/}" -le "$bits" ] || return 1
+        fi
+    done
+    (IFS=,; printf '%s\n' "${list[*]}")
+}
+
 # Enable or disable Go server reverse-proxy trust.
 # Optional 2nd arg: TRUSTED_PROXIES CIDR list. Omitted → loopback default.
 # Empty string → enable TRUST_PROXY but do not write TRUSTED_PROXIES (remote proxy).
@@ -2245,6 +2268,7 @@ apply_console_reverse_proxy_mode() {
     local server_id="${2:-}"
     local ws_origins="${3:-}"
     local panel_bind="${4:-127.0.0.1}"
+    local remote_proxies="${5:-}"
     local env_file="${CONSOLE_PATH}/.env"
     local go_port="${GO_API_PORT:-21114}"
 
@@ -2253,13 +2277,18 @@ apply_console_reverse_proxy_mode() {
 
     _upsert_env_line "$env_file" HOST "$panel_bind"
     _upsert_env_line "$env_file" TRUST_PROXY Y
-    # Same-host proxy: loopback. Remote proxy (HOST=0.0.0.0): operator must set the proxy CIDR.
-    local trusted_cidrs="127.0.0.1/32,::1/128"
+    # Same-host proxy: loopback. Remote proxy (HOST=0.0.0.0): the address given
+    # for it. Without one the setting stays as it is, but for the loopback
+    # addresses of a proxy that was on this machine before.
+    local loopback="127.0.0.1/32,::1/128" trusted_cidrs
+    trusted_cidrs="$loopback"
     if [ "$panel_bind" = "0.0.0.0" ]; then
-        trusted_cidrs=""
+        trusted_cidrs="$remote_proxies"
     fi
     if [ -n "$trusted_cidrs" ]; then
         _upsert_env_line "$env_file" TRUSTED_PROXIES "$trusted_cidrs"
+    elif [ "$(env_file_value "$env_file" TRUSTED_PROXIES)" = "$loopback" ]; then
+        _remove_env_line "$env_file" TRUSTED_PROXIES
     fi
     _upsert_env_line "$env_file" HTTP_REDIRECT_HTTPS false
     _upsert_env_line "$env_file" HBBS_API_URL "http://localhost:${go_port}/api"
@@ -2298,6 +2327,7 @@ generate_reverse_proxy_config() {
     local server_id="${4:-}"
     local panel_bind="${5:-}"
     local upstream_addr="${6:-}"
+    local trusted_proxies="" answer
 
     if [ -z "$panel_host" ]; then
         read -p "Public console hostname (e.g., console.example.com): " panel_host
@@ -2323,6 +2353,15 @@ generate_reverse_proxy_config() {
                 return 1
             fi
             print_warning "Console will listen on 0.0.0.0:$(resolve_panel_http_port) — restrict firewall to your proxy host"
+            echo ""
+            echo "NeoDesk takes a client's address only from the proxies it knows. Without your"
+            echo "proxy's address, all apps behind it count as one client."
+            while :; do
+                read -r -p "Address of the proxy, IP or network, several with commas (Enter: set it later): " answer || answer=""
+                [ -n "$answer" ] || break
+                if trusted_proxies=$(proxy_addresses "$answer"); then break; fi
+                print_error "$answer is no IP address or network, such as 192.168.1.5 or 10.0.0.0/24"
+            done
         fi
     fi
     [ -z "$upstream_addr" ] && upstream_addr="$panel_bind"
@@ -2368,7 +2407,9 @@ HOST=${panel_bind}
 HTTPS_ENABLED=false
 HTTP_REDIRECT_HTTPS=false
 TRUST_PROXY=Y
-TRUSTED_PROXIES=127.0.0.1/32,::1/128
+$(if [ "$panel_bind" != 0.0.0.0 ]; then echo "TRUSTED_PROXIES=127.0.0.1/32,::1/128"
+elif [ -n "$trusted_proxies" ]; then echo "TRUSTED_PROXIES=$trusted_proxies"
+else echo "# TRUSTED_PROXIES=<your proxy's address>"; fi)
 CONSOLE_PORT=$(resolve_panel_http_port)
 PORT=$(resolve_panel_http_port)
 PANEL_PUBLIC_HOST=${panel_host}
@@ -2573,6 +2614,7 @@ VERIFYEOF
     REVERSE_PROXY_GENERATED_SERVER_ID="$server_id"
     REVERSE_PROXY_GENERATED_WS_ORIGINS="$ws_origins"
     REVERSE_PROXY_PANEL_BIND="$panel_bind"
+    REVERSE_PROXY_TRUSTED="$trusted_proxies"
     REVERSE_PROXY_UPSTREAM_ADDR="$upstream_addr"
 }
 
@@ -2599,7 +2641,7 @@ do_configure_reverse_proxy() {
     ws_origins="${REVERSE_PROXY_GENERATED_WS_ORIGINS:-https://${panel_host}}"
     panel_bind="${REVERSE_PROXY_PANEL_BIND:-127.0.0.1}"
 
-    apply_console_reverse_proxy_mode "$panel_host" "$server_id" "$ws_origins" "$panel_bind"
+    apply_console_reverse_proxy_mode "$panel_host" "$server_id" "$ws_origins" "$panel_bind" "${REVERSE_PROXY_TRUSTED:-}"
     # A proxy on another machine still needs the console's port
     [ "$panel_bind" = "0.0.0.0" ] || close_console_firewall_ports
 
@@ -2613,8 +2655,10 @@ do_configure_reverse_proxy() {
     fi
     print_info "  Console (public): https://${panel_host}/"
     print_info "  TRUST_PROXY:    Y (console + Go server)"
-    if [ "$panel_bind" = "0.0.0.0" ]; then
-        print_info "  TRUSTED_PROXIES: set to your reverse-proxy IP/CIDR in .env (required for Go WSS)"
+    if [ "$panel_bind" = "0.0.0.0" ] && [ -n "${REVERSE_PROXY_TRUSTED:-}" ]; then
+        print_info "  TRUSTED_PROXIES: $REVERSE_PROXY_TRUSTED"
+    elif [ "$panel_bind" = "0.0.0.0" ]; then
+        print_warning "  TRUSTED_PROXIES: set it to your proxy's address in $CONSOLE_PATH/.env, then: sudo systemctl restart neodesk-server"
     else
         print_info "  TRUSTED_PROXIES: 127.0.0.1/32,::1/128 (same-host)"
     fi
@@ -4381,13 +4425,15 @@ download_release_binary() {
     fi
     expected=$(awk -v name="$asset" '$2 == name || $2 == "*" name { print tolower($1); exit }' "$dir/SHA256SUMS")
     actual=$(sha256sum "$dir/$asset" | awk '{ print $1 }')
-    if [ "$SKIP_VERIFY" = true ]; then
+    if [ -n "$expected" ] && [ "$actual" != "$expected" ]; then
+        print_error "SHA-256 of $asset does not match the release's SHA256SUMS"
+        return 1
+    elif [ "$SKIP_VERIFY" = true ] && [ -n "$expected" ]; then
+        print_warning "The release's signature is not checked (--skip-verify), only the SHA-256 of $asset"
+    elif [ "$SKIP_VERIFY" = true ]; then
         print_warning "SHA-256 and signature checks skipped (--skip-verify)"
     elif [ -z "$expected" ]; then
         print_error "SHA256SUMS of the release does not list $asset"
-        return 1
-    elif [ "$actual" != "$expected" ]; then
-        print_error "SHA-256 of $asset does not match the release's SHA256SUMS"
         return 1
     else
         print_success "SHA-256 of $asset matches the release"
@@ -4406,9 +4452,10 @@ download_release_binary() {
         case "$rc" in
             0) ;;
             2)
-                print_warning "The release signature cannot be checked on this machine: $RELEASE_CHECK_PROBLEM."
-                print_warning "The binary is checked by its SHA-256 over HTTPS only. From the next update on,"
-                print_warning "the installed neodesk-server checks the signature itself."
+                print_error "The release signature cannot be checked on this machine: $RELEASE_CHECK_PROBLEM."
+                print_info "Nothing was installed. Run this again with --skip-verify to take the release by its SHA-256"
+                print_info "alone, or install OpenSSL 3. Later updates are checked by the installed neodesk-server."
+                return 1
                 ;;
             *)
                 print_info "Nothing was installed. A release signed with another key (a fork's) installs with --skip-verify"

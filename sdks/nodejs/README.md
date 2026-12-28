@@ -6,11 +6,13 @@ that expose widgets and handle commands through the NeoDesk web panel.
 
 ## Installation
 
+The SDK isn't on npm. Clone the repository, build the SDK and install it from
+its folder:
+
 ```bash
-npm install neodesk-cdap
-# or from local path: build it first
-(cd sdks/nodejs && npm ci && npm run build)
-npm install ./sdks/nodejs
+git clone https://github.com/neo-stk/neodesk.git
+(cd neodesk/sdks/nodejs && npm ci && npm run build)
+npm install ./neodesk/sdks/nodejs
 ```
 
 The SDK is written in TypeScript (`src/`) and ships the compiled JavaScript

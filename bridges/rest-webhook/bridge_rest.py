@@ -4,8 +4,8 @@
 Polls HTTP endpoints and/or listens for incoming webhooks.  Pushes values
 to NeoDesk via CDAP, and writes back to REST APIs on command.
 
-Usage:
-    pip install neodesk-cdap aiohttp
+Usage, in this folder of the repository:
+    pip install ../../sdks/python -r requirements.txt
     python bridge_rest.py --config config.json
 """
 

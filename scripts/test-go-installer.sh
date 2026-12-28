@@ -1142,6 +1142,29 @@ workflow_step() {
     ' "$SCRIPT_ROOT/.github/workflows/release-go.yml"
 }
 
+# release-go.yml, which signs, runs on main and on v* tags that sit on a
+# commit of main, and stops anywhere else.
+test_releases_come_from_main() (
+    local dir check
+    dir=$(mktemp -d)
+    check=$(workflow_step 'name: Check where this run comes from')
+    [ -n "$check" ] || fail "release-go.yml does not check where a run comes from"
+    export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@localhost GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@localhost
+    git init -q -b main "$dir/origin"
+    git -C "$dir/origin" commit -q --allow-empty -m one
+    git -C "$dir/origin" commit -q --allow-empty -m two
+    git clone -q "$dir/origin" "$dir/run"
+    git -C "$dir/run" checkout -q --detach main~1
+    git -C "$dir/run" commit -q --allow-empty -m side
+    # from REF COMMIT: a run on REF at COMMIT goes on
+    from() { (cd "$dir/run" && GITHUB_REF="$1" GITHUB_SHA=$(git rev-parse "$2") bash -c "$check" > /dev/null 2>&1); }
+    from refs/heads/main origin/main || fail "a run on main stops"
+    from refs/tags/v9.9.9 origin/main~1 || fail "a tag on a commit of main stops"
+    if from refs/tags/v9.9.9 HEAD; then fail "a tag beside main goes on"; fi
+    if from refs/heads/feature origin/main; then fail "a run on another branch goes on"; fi
+    rm -rf "$dir"
+)
+
 # L210 (A183): release-go.yml publishes a v* tag with a suffix
 # (v3.6.0-rc.1) as a GitHub pre-release, never the latest release; a
 # version without one is the latest release.
@@ -2210,6 +2233,38 @@ Environment=NEODESK_SUPERVISOR=systemd
     rm -rf "$TEST_DIR"
 )
 
+# A reverse proxy on another machine: the set-up asks for its address, takes
+# addresses and networks only, and writes them for the server and into the
+# snippet. Enter leaves it for later and says so; then a proxy that was on
+# this machine before is not named any more.
+test_remote_proxy_address_is_asked() (
+    load
+    command -v env_file_value > /dev/null || fail "neodesk.sh has no env_file_value"
+    printf '[Service]\nEnvironment=NEODESK_SUPERVISOR=systemd\nExecStart=/opt/neodesk/neodesk-server -mode all\n' > "$SERVER_UNIT"
+    ip() { :; }
+    hostname() { echo 192.168.1.20; }
+    systemctl() { :; }
+    print_info() { echo "$1"; }
+    # setup ADDRESS...: the answers: host name, not this machine, its LAN
+    # address, the proxy's, Caddy, no WSS, the same name for the apps
+    setup() {
+        printf 'CONSOLE_PORT=3375\nTRUSTED_PROXIES=127.0.0.1/32,::1/128\n' > "$CONSOLE_PATH/.env"
+        out=$({ printf 'console.example.com\nn\n192.168.1.20\n'; printf '%s\n' "$@"; printf '1\nn\nn\n'; } | do_configure_reverse_proxy 2>&1) \
+            || fail "the reverse proxy set-up failed: $out"
+    }
+    local out
+    setup proxy.local 192.168.1.500 0.0.0.0/0 "192.168.1.5, fd00::/64"
+    grep -qx 'TRUSTED_PROXIES=192.168.1.5,fd00::/64' "$CONSOLE_PATH/.env" || fail "the proxy's address is not in .env: $(cat "$CONSOLE_PATH/.env") $out"
+    grep -qx 'Environment=TRUSTED_PROXIES=192.168.1.5,fd00::/64' "$SERVER_UNIT" || fail "the proxy's address is not in the unit: $(cat "$SERVER_UNIT")"
+    grep -qx 'TRUSTED_PROXIES=192.168.1.5,fd00::/64' "$RUSTDESK_PATH/reverse-proxy/neodesk.env.snippet" || fail "the snippet names another proxy"
+    [ "$(printf '%s\n' "$out" | grep -c 'is no IP address or network')" = 3 ] || fail "wrong addresses are not refused: $out"
+    setup ""
+    if grep -q '^TRUSTED_PROXIES=' "$CONSOLE_PATH/.env"; then fail "without an address .env names $(grep '^TRUSTED' "$CONSOLE_PATH/.env")"; fi
+    if grep -q 'TRUSTED_PROXIES' "$SERVER_UNIT"; then fail "without an address the unit names a proxy: $(cat "$SERVER_UNIT")"; fi
+    printf '%s' "$out" | grep -q 'TRUSTED_PROXIES: set it to' || fail "the address left out is not said: $out"
+    rm -rf "$TEST_DIR"
+)
+
 # L307: an installed ufw that is off is no active firewall: neodesk.sh
 # writes no rules into it (they would go live with the next "ufw enable")
 # and its diagnostics do not report it as active
@@ -2419,7 +2474,7 @@ sign_release() {
 # carries a valid signature of the release key and names that binary for
 # the channel. The installed neodesk-server checks it when it has
 # verify-release, else openssl with the key in the script; an openssl that
-# cannot check ed25519 is said plainly and the SHA-256 check stays.
+# cannot check ed25519 is said plainly.
 test_release_signature() (
     load
     if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
@@ -2501,7 +2556,8 @@ FAKE
 )
 
 # A152: the download checks SHA256SUMS and the signature, installs nothing
-# when one fails and says so; --skip-verify skips both.
+# when one fails or can't be checked and says so; --skip-verify takes a
+# release without the signature, by its SHA-256.
 test_download_checks_the_signature() (
     load
     if ! command -v openssl >/dev/null || ! openssl pkeyutl -help 2>&1 | grep -q -- -rawin; then
@@ -2530,6 +2586,14 @@ test_download_checks_the_signature() (
     [ -f "$TEST_DIR/stage/neodesk-server" ] || fail "the checked binary is not staged"
     case "$out" in *"SHA-256"*"signature checked"*) ;; *) fail "the download does not say what it checked: $out" ;; esac
 
+    # OpenSSL 1.1 checks no ed25519 signature
+    rm -rf "$TEST_DIR/stage" && mkdir -p "$TEST_DIR/stage"
+    if out=$(openssl() { echo "OpenSSL 1.1.1w  11 Sep 2023"; }; download_release_binary "$TEST_DIR/stage" 2>&1); then
+        fail "a release whose signature can't be checked was installed: $out"
+    fi
+    [ ! -f "$TEST_DIR/stage/neodesk-server" ] || fail "a binary whose signature can't be checked is staged"
+    case "$out" in *"OpenSSL 1.1.1w"*"--skip-verify"*) ;; *) fail "the refusal does not say what to do: $out" ;; esac
+
     rm -rf "$TEST_DIR/stage" && mkdir -p "$TEST_DIR/stage"
     rm -f "$rel/manifest.sig"
     if out=$(download_release_binary "$TEST_DIR/stage" 2>&1); then fail "a release without a signature was installed: $out"; fi
@@ -2537,7 +2601,10 @@ test_download_checks_the_signature() (
     case "$out" in *"no signed manifest"*"--skip-verify"*) ;; *) fail "the refusal does not say what to do: $out" ;; esac
     SKIP_VERIFY=true
     out=$(download_release_binary "$TEST_DIR/stage" 2>&1) || fail "--skip-verify did not install: $out"
-    case "$out" in *"checks skipped (--skip-verify)"*) ;; *) fail "--skip-verify does not say what it skipped: $out" ;; esac
+    case "$out" in *"signature is not checked (--skip-verify)"*) ;; *) fail "--skip-verify does not say what it skipped: $out" ;; esac
+    rm -rf "$TEST_DIR/stage" && mkdir -p "$TEST_DIR/stage"
+    printf 'another server\n' > "$rel/neodesk-server-linux-amd64"
+    if out=$(download_release_binary "$TEST_DIR/stage" 2>&1); then fail "--skip-verify took a file SHA256SUMS does not list: $out"; fi
     rm -rf "$TEST_DIR"
 )
 
@@ -2631,6 +2698,7 @@ test_reset_password_can_reset_two_factor
 test_backup_uses_the_servers_backup
 test_backups_are_for_root_only
 test_old_backups_are_pruned
+test_releases_come_from_main
 test_release_workflow_publishes_candidates_as_prereleases
 test_release_workflow_takes_the_notes_file
 test_no_stable_release_installs_the_newest_prerelease
@@ -2655,6 +2723,7 @@ test_update_without_a_new_release_changes_nothing
 test_update_asks_the_fork
 test_firewall_ports
 test_reverse_proxy_closes_the_console_ports
+test_remote_proxy_address_is_asked
 test_inactive_ufw_is_left_alone
 test_switched_off_firewall_gets_no_iptables_rules
 test_pg_uri_is_used_as_given

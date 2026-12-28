@@ -4,10 +4,11 @@ Build CDAP device bridges in Python for IoT sensors, industrial equipment, and a
 
 ## Installation
 
+The SDK isn't on PyPI. Clone the repository and install it from its folder:
+
 ```bash
-pip install neodesk-cdap
-# or from source
-pip install -e sdks/python/
+git clone https://github.com/neo-stk/neodesk.git
+pip install ./neodesk/sdks/python
 ```
 
 ## What a device needs

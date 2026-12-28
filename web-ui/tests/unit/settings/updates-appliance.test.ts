@@ -162,6 +162,7 @@ describe('UpdatesTab in Docker helper, raw Docker, and VM appliance modes', () =
 				user: 'admin',
 				keys: [],
 				waiting: false,
+				confirm: [],
 				changed_at: null,
 				changed_by: '',
 				error: ''
