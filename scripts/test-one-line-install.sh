@@ -83,13 +83,11 @@ OLD_SHA256=41be1506a5153a18074d6a7d5602f8fadf4b44995c14871feb615b0230a2b890
 # someone is, or a login screen is up; a container has neither.
 sign_in() {
     docker exec "$1" sh -c 'id person >/dev/null 2>&1 || useradd -m person
-        for _ in 1 2 3 4 5 6 7 8 9 10; do
-            systemctl is-active --quiet person.service || { systemctl reset-failed person.service; systemd-run --quiet --unit=person -p PAMName=login -p User=person sleep infinity; } 2>/dev/null
-            # A new account can still be unknown for a moment
-            sleep 2
-            systemctl is-active --quiet person.service && exit 0
-        done
-        exit 1'
+        # On Fedora nobody may read it, and AppArmor on an Ubuntu host holds root to that
+        chmod u+r /etc/shadow
+        systemctl is-active --quiet person.service || systemd-run --quiet --unit=person -p PAMName=login -p User=person sleep infinity
+        sleep 2
+        systemctl is-active --quiet person.service'
 }
 
 # online NAME: the computer is in the console, and online
