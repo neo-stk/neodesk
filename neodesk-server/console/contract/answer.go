@@ -326,8 +326,11 @@ func newBody(mediaType string, body []byte, n *Normalizer) Body {
 	b := Body{Kind: BodyBytes, Type: mediaType}
 	if isTextType(mediaType) {
 		body = []byte(n.Text(string(body)))
-		if mediaType == "text/html" {
+		switch mediaType {
+		case "text/html":
 			body = []byte(stablePage(string(body)))
+		case "text/x-shellscript":
+			body = serverKeyLine.ReplaceAll(body, []byte("KEY='<key>'"))
 		}
 		head := body
 		if len(head) > headBytes {
@@ -340,6 +343,10 @@ func newBody(mediaType string, body []byte, n *Normalizer) Body {
 	b.SHA256 = hex.EncodeToString(sum[:])
 	return b
 }
+
+// serverKeyLine is the line of an install script with the server's key, which
+// every instance makes for itself.
+var serverKeyLine = regexp.MustCompile(`(?m)^KEY='[A-Za-z0-9+/]{43}='$`)
 
 func mediaTypeOf(contentType string) string {
 	if contentType == "" {

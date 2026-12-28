@@ -294,7 +294,7 @@ func (h *handlers) installScript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.script(w, r, onboard.KindJoin, func(base, code string) string {
-		return onboard.InstallScriptForApp(base, code, app)
+		return onboard.InstallScriptForApp(base, code, app, h.joinServer(r))
 	})
 }
 

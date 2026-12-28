@@ -86,8 +86,9 @@ case " $* " in *" --oldpackage "*) ;; *) down && exit 1 ;; esac
 case " $* " in *" --force "*) ;; *) [ "$(cat "$STATE")" = "$OFFERED" ] && exit 0 ;; esac
 printf '%s' "$OFFERED" > "$STATE"`)
 	}
+	const key, api = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "http://192.168.1.5:21121"
 	// A NeoDesk on the machine that runs the test stays out of it
-	script := systemPath.ReplaceAllString(InstallScript("http://10.10.10.74:5000", "ABCD2345"), "${1}"+dir+"${2}")
+	script := systemPath.ReplaceAllString(InstallScriptForApp("http://10.10.10.74:5000", "ABCD2345", "", JoinServer{Key: key, API: api}), "${1}"+dir+"${2}")
 	cmd := exec.Command(sh, "-c", script)
 	cmd.Env = []string{"PATH=" + bin, "HOME=" + dir}
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -98,7 +99,7 @@ printf '%s' "$OFFERED" > "$STATE"`)
 		t.Errorf("%s from %q to %q: %q is installed", manager, installed, offered, got)
 	}
 	log, _ := os.ReadFile(logFile)
-	if !strings.Contains(string(log), "neodesk --join http://10.10.10.74:5000/join/ABCD2345") {
+	if !strings.Contains(string(log), "neodesk --join http://10.10.10.74:5000/join/ABCD2345 --key "+key+" --api "+api+"\n") {
 		t.Errorf("%s: the computer did not join:\n%s", manager, log)
 	}
 	return string(log)
@@ -164,7 +165,7 @@ echo "curl $url" >> '`+logFile+`'
 		stub("apt-get", `echo "apt-get $*" >> '`+logFile+`'`)
 		stub("neodesk", `echo "neodesk $*" >> '`+logFile+`'`)
 
-		cmd := exec.Command(sh, "-c", InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop"))
+		cmd := exec.Command(sh, "-c", InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop", JoinServer{}))
 		cmd.Env = []string{"PATH=" + bin, "HOME=" + dir}
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("install desktop linux: %v\n%s", err, out)
@@ -191,7 +192,7 @@ func TestInstallScriptMacOS(t *testing.T) {
 			t.Errorf("macOS script lacks %q", want)
 		}
 	}
-	desktop := InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop")
+	desktop := InstallScriptForApp("https://desk.example.com", "ABCD2345", "desktop", JoinServer{})
 	if !strings.Contains(desktop, "APP='desktop'") || !strings.Contains(desktop, "APP_QUERY='&app=desktop'") {
 		t.Errorf("desktop script lacks desktop app query")
 	}
@@ -239,7 +240,7 @@ chmod 755 "$app/` + name + `"`,
 					t.Fatal(err)
 				}
 			}
-			script := strings.ReplaceAll(InstallScriptForApp("https://desk.example.com", "ABCD2345", app), "/Applications/", dir+"/Applications/")
+			script := strings.ReplaceAll(InstallScriptForApp("https://desk.example.com", "ABCD2345", app, JoinServer{}), "/Applications/", dir+"/Applications/")
 			cmd := exec.Command(sh, "-c", script)
 			cmd.Env = []string{"PATH=" + bin, "HOME=" + dir}
 			if out, err := cmd.CombinedOutput(); err != nil {
@@ -469,7 +470,7 @@ func (c *linuxSystem) run() (out, log string, code int) {
 		c.t.Skip("no sh")
 	}
 	_ = os.Remove(c.log)
-	script := systemPath.ReplaceAllString(InstallScriptForApp("https://desk.example.com", "ABCD2345", c.app), "${1}"+c.root+"${2}")
+	script := systemPath.ReplaceAllString(InstallScriptForApp("https://desk.example.com", "ABCD2345", c.app, JoinServer{}), "${1}"+c.root+"${2}")
 	cmd := exec.Command(sh)
 	cmd.Stdin = strings.NewReader(script)
 	cmd.Env = append([]string{"PATH=" + c.bin, "HOME=" + c.root, "LOG=" + c.log, "ROOT=" + c.root}, c.env...)

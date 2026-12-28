@@ -5,18 +5,19 @@ import "strings"
 // The install and run scripts of a code. base is the console's address
 // (Console.Base: a scheme, a host name or address and a port, nothing a
 // shell reads as code) and code a normalized code, so both go into single
-// quotes as they are. app is normalized to "desktop" or "companion".
+// quotes as they are, and so do the key and the API address of a JoinServer. app
+// is normalized to "desktop" or "companion".
 
 // InstallScript installs NeoDesk for an invite and joins the server with
 // --join <link>: on Linux NeoDesk Desktop from its package, on macOS NeoDesk
 // Companion (falling back to Desktop).
 func InstallScript(base, code string) string {
-	return InstallScriptForApp(base, code, "")
+	return InstallScriptForApp(base, code, "", JoinServer{})
 }
 
 // InstallScriptForApp is InstallScript for an app: "desktop" installs NeoDesk
 // Desktop on macOS too.
-func InstallScriptForApp(base, code, app string) string {
+func InstallScriptForApp(base, code, app string, server JoinServer) string {
 	scriptApp := "companion"
 	appQuery := ""
 	if app == "desktop" {
@@ -26,6 +27,8 @@ func InstallScriptForApp(base, code, app string) string {
 	return strings.NewReplacer(
 		"@BASE@", base,
 		"@CODE@", code,
+		"@KEY@", server.Key,
+		"@API@", server.API,
 		"@APP@", scriptApp,
 		"@APP_QUERY@", appQuery,
 	).Replace(installScript)
@@ -86,6 +89,8 @@ set -eu
 
 BASE='@BASE@'
 CODE='@CODE@'
+KEY='@KEY@'
+API='@API@'
 APP='@APP@'
 APP_QUERY='@APP_QUERY@'
 
@@ -203,7 +208,7 @@ apt_problems() { grep "^[EW]:" "$dir/update" | tail -n 3; }
 if [ -f /usr/bin/neodesk ] && [ ! -L /usr/bin/neodesk ]; then
 	echo "NeoDesk Headless is already installed on this computer. It stays, and NeoDesk Desktop is not installed."
 	echo "Joining $BASE..."
-	/usr/bin/neodesk --join "$BASE/join/$CODE" </dev/null
+	/usr/bin/neodesk --join "$BASE/join/$CODE" ${KEY:+--key "$KEY"} ${API:+--api "$API"} </dev/null
 	exit 0
 fi
 
@@ -217,7 +222,7 @@ elif command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then
 elif [ -x /usr/share/neodesk/neodesk ]; then
 	echo "NeoDesk is already installed on this computer. It stays as it is: there is no NeoDesk package for this system to update it with."
 	echo "Joining $BASE..."
-	/usr/share/neodesk/neodesk --join "$BASE/join/$CODE" </dev/null
+	/usr/share/neodesk/neodesk --join "$BASE/join/$CODE" ${KEY:+--key "$KEY"} ${API:+--api "$API"} </dev/null
 	exit 0
 else
 	echo "NeoDesk was not installed: this needs apt-get, dnf, yum or zypper, and this system has none of them." >&2
@@ -279,7 +284,7 @@ if [ -n "$unpacked" ]; then
 fi
 
 echo "Joining $BASE..."
-neodesk --join "$BASE/join/$CODE" </dev/null
+neodesk --join "$BASE/join/$CODE" ${KEY:+--key "$KEY"} ${API:+--api "$API"} </dev/null
 `
 
 const windowsInstallScript = `$ErrorActionPreference = 'Stop'

@@ -105,7 +105,14 @@ const Created = {
 	mail_error: Text
 };
 
-export const NewInvite = v.object({ invite: Invite, ...Created });
+export const NewInvite = v.object({
+	invite: Invite,
+	...Created,
+	/** The --key of a join command with an http link, "" with an https one */
+	key: Text,
+	/** Its --api, "" when the API address is on the link's host */
+	api_server: Text
+});
 export type NewInvite = v.InferOutput<typeof NewInvite>;
 
 export const NewSession = v.object({ session: SupportSession, ...Created });

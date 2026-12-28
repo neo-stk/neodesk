@@ -243,8 +243,12 @@ type createdAnswer struct {
 	DisplayCode string          `json:"display_code"`
 	Link        string          `json:"link"`
 	DeepLink    string          `json:"deep_link"`
-	Mailed      bool            `json:"mailed"`
-	MailError   string          `json:"mail_error,omitempty"`
+	// Key and APIServer are the --key and --api of a join command with the
+	// link (Console.JoinServer)
+	Key       string `json:"key,omitempty"`
+	APIServer string `json:"api_server,omitempty"`
+	Mailed    bool   `json:"mailed"`
+	MailError string `json:"mail_error,omitempty"`
 }
 
 // createCodeFor makes a code of the kind for the signed-in account and
@@ -310,11 +314,12 @@ func (h *handlers) createInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "invite_created", details)
 
-	c := h.consoleOf(r)
+	c, server := h.consoleOf(r), h.joinServer(r)
 	inv := h.inviteOf(r.Context(), code)
 	out := createdAnswer{
 		Success: true, Invite: &inv, Code: onboard.Normalize(text), DisplayCode: onboard.Display(text),
 		Link: c.JoinLink(text), DeepLink: c.DeepLink(onboard.KindJoin, text),
+		Key: server.Key, APIServer: server.API,
 	}
 	if req.SendEmail {
 		out.Mailed, out.MailError = h.sendCodeMail(r, code, text, req.Email)

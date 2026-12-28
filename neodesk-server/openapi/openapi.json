@@ -33485,6 +33485,14 @@
            "type": "string",
            "description": "The link that opens the client"
           },
+          "key": {
+           "type": "string",
+           "description": "The server's public key, the --key of a join command with an http link; left out with an https one"
+          },
+          "api_server": {
+           "type": "string",
+           "description": "The server's API address, the --api of a join command with an http link; left out when it is on the link's host"
+          },
           "mailed": {
            "type": "boolean"
           },
