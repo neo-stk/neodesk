@@ -6817,7 +6817,7 @@
             "open_app": "Open NeoDesk Companion",
             "open_in_companion": "Open in NeoDesk Companion",
             "other_systems": "Other systems",
-            "phone_lead_join": "{server} invited you to add a computer. NeoDesk Companion runs on Windows, Mac and Linux, not on phones.",
+            "phone_lead_join": "{server} invited you to add a computer. NeoDesk runs on Windows, Mac and Linux, not on phones.",
             "phone_lead_support": "NeoDesk Companion runs on Windows, Mac and Linux, not on phones.",
             "phone_title_join": "Open this link on the computer you want to set up",
             "phone_title_support": "Open this link on the computer you need help with",

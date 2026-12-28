@@ -133,7 +133,7 @@ func packages() map[string][]byte {
 		"neodesk-1.4.6-dev.3-linux-x86_64-portable.tar.gz":   []byte("portable tar"),
 		"neodesk-1.4.6-dev.3-macos-aarch64.dmg":              []byte("disk image"),
 		"neodesk-1.4.6-dev.3-windows-x86_64.msi":             []byte("not handed out"),
-		"neodesk-1.4.6-dev.3-linux-x86_64-suse.rpm":          []byte("not handed out either"),
+		"neodesk-1.4.6-dev.3-linux-x86_64-suse.rpm":          []byte("suse rpm"),
 		"generator-templates-1.4.6-dev.3.tar.gz":             []byte("templates"),
 		"neodesk-1.4.6-dev.3-macos-aarch64-portable.zip":     []byte("app zip"),
 		"neodesk-1.4.6-dev.3-linux-aarch64.rpm":              []byte("arm rpm"),
@@ -194,7 +194,7 @@ func TestSignedReleaseIsOfferedAndEachPackageDownloadedOnce(t *testing.T) {
 	for _, o := range join {
 		got = append(got, o.OS+"/"+o.Arch+"/"+o.Format+"@"+o.Version)
 	}
-	want := "windows/x64/exe@1.4.6-dev.3 macos/arm64/dmg@1.4.6-dev.3 linux/x64/deb@1.4.6-dev.3 linux/x64/tar.gz@1.4.6-dev.3 linux/arm64/rpm@1.4.6-dev.3"
+	want := "windows/x64/exe@1.4.6-dev.3 macos/arm64/dmg@1.4.6-dev.3 linux/x64/deb@1.4.6-dev.3 linux/x64/suse.rpm@1.4.6-dev.3 linux/x64/tar.gz@1.4.6-dev.3 linux/arm64/rpm@1.4.6-dev.3"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("join offers %v, want %s", got, want)
 	}

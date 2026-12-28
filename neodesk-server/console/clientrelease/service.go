@@ -388,7 +388,7 @@ func (s *Service) OpenForApp(ctx context.Context, kind, app, osName, arch, forma
 	if !ok {
 		return nil, Offer{}, ErrNoPackage
 	}
-	if app != AppDesktop && (kind == KindSupport || kind == KindJoin) && s.companion != nil {
+	if app != AppDesktop && companionFor(kind, osName) && s.companion != nil {
 		if path, offer, ok := s.companionPackage(ctx, pkg); ok {
 			f, err := os.Open(path)
 			if err != nil {

@@ -169,8 +169,8 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 			if got := openText(t, s, KindJoin, "windows", "x64", "exe"); got != "companion exe" {
 				t.Errorf("invite package for Windows: %q, want the Companion's", got)
 			}
-			if got := openText(t, s, KindJoin, "linux", "x64", "tar.gz"); got != "companion tar" {
-				t.Errorf("invite package for Linux tar.gz: %q, want the Companion's", got)
+			if got := openText(t, s, KindJoin, "linux", "x64", "tar.gz"); got != "desktop tar" {
+				t.Errorf("invite package for Linux tar.gz: %q, want Desktop's", got)
 			}
 			if got := openText(t, s, KindJoin, "macos", "arm64", "dmg"); got != "desktop dmg" {
 				t.Errorf("invite package for macOS: %q, want Desktop's while the Companion has no dmg", got)
@@ -179,7 +179,7 @@ func TestQuickSupportHandsOutTheCompanion(t *testing.T) {
 				t.Errorf("invite package for Linux deb: %q, want Desktop's", got)
 			}
 			join, _ := s.Offers(context.Background(), KindJoin)
-			wantJoin := "windows/x64/exe@" + version + " macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@" + version
+			wantJoin := "windows/x64/exe@" + version + " macos/arm64/dmg@1.5.0 linux/x64/deb@1.5.0 linux/x64/tar.gz@1.5.0"
 			if got := offerList(join); got != wantJoin {
 				t.Errorf("join offers %s, want %s", got, wantJoin)
 			}
@@ -366,15 +366,20 @@ func TestQuickSupportFromACompanionRelease(t *testing.T) {
 		if got := openText(t, s, KindSupport, c[0], c[1], c[2]); got != c[3] {
 			t.Errorf("%s/%s/%s: %q, want %q", c[0], c[1], c[2], got, c[3])
 		}
-		if got := openText(t, s, KindJoin, c[0], c[1], c[2]); got != c[3] {
-			t.Errorf("join %s/%s/%s: %q, want %q", c[0], c[1], c[2], got, c[3])
+		// An invite installs Desktop on Linux
+		want := c[3]
+		if c[0] == "linux" {
+			want = "desktop tar"
+		}
+		if got := openText(t, s, KindJoin, c[0], c[1], c[2]); got != want {
+			t.Errorf("join %s/%s/%s: %q, want %q", c[0], c[1], c[2], got, want)
 		}
 	}
 	join, err := s.Offers(context.Background(), KindJoin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := offerList(join), "windows/x64/exe@0.0.13 windows/arm64/exe@0.0.13 macos/arm64/dmg@0.0.13 linux/x64/deb@1.5.0 linux/x64/tar.gz@0.0.13"; got != want {
+	if got, want := offerList(join), "windows/x64/exe@0.0.13 windows/arm64/exe@0.0.13 macos/arm64/dmg@0.0.13 linux/x64/deb@1.5.0 linux/x64/tar.gz@1.5.0"; got != want {
 		t.Fatalf("join offers %s, want %s", got, want)
 	}
 	f, _, err := s.OpenForApp(context.Background(), KindJoin, AppDesktop, "macos", "arm64", "dmg")

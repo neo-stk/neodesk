@@ -6821,7 +6821,7 @@
       "open_app": "開啟 NeoDesk Companion",
       "open_in_companion": "在 NeoDesk Companion 中開啟",
       "other_systems": "其他系統",
-      "phone_lead_join": "{server} 邀請您新增一台電腦。NeoDesk Companion 可在 Windows、Mac 和 Linux 上執行，不能在手機上執行。",
+      "phone_lead_join": "{server} 邀請您新增一台電腦。NeoDesk 可在 Windows、Mac 和 Linux 上執行，不能在手機上執行。",
       "phone_lead_support": "NeoDesk Companion 可在 Windows、Mac 和 Linux 上執行，不能在手機上執行。",
       "phone_title_join": "請在要設定的電腦上開啟此連結",
       "phone_title_support": "請在需要協助的電腦上開啟此連結",

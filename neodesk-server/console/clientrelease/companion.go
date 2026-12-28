@@ -26,6 +26,9 @@ import (
 // package of NeoDesk Desktop's release, as before, and so does every
 // system while no Companion release can be used. Callers can pass
 // AppDesktop to request NeoDesk Desktop directly.
+//
+// On Linux an invite installs NeoDesk Desktop from its package, and the
+// Companion is for quick support only (companionFor).
 
 // App tracks accepted by OffersForApp and OpenForApp.
 const (
@@ -250,6 +253,12 @@ func (s *Service) checkedTrackRelease(tag string, meta, sig []byte) (*release, e
 	return s.checkedRelease(tag, meta, sig, true)
 }
 
+// companionFor reports whether codes of the kind get NeoDesk Companion on the
+// system: an invite installs NeoDesk Desktop on Linux, from its package.
+func companionFor(kind, osName string) bool {
+	return kind == KindSupport || kind == KindJoin && osName != "linux"
+}
+
 // companionOffers are the packages for kind preferring the Companion's
 // release where it has one, falling back to Desktop's for the others.
 func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, error) {
@@ -263,7 +272,7 @@ func (s *Service) companionOffers(ctx context.Context, kind string) ([]Offer, er
 		if !p.For(kind) {
 			continue
 		}
-		if companion != nil {
+		if companion != nil && companionFor(kind, p.OS) {
 			if a, ok := companion.assets[p.key()]; ok {
 				out = append(out, Offer{Package: p, App: AppCompanion, Version: a.version, Size: a.size})
 				continue
