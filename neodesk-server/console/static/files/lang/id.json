@@ -13507,6 +13507,7 @@
     "section_webhook": "Webhook masuk",
     "url": "URL Zammad",
     "url_hint": "Alamat dasar, misalnya https://zammad.example.com",
+    "url_http_hint": "Tanpa https, token API dan tiket dikirim tanpa enkripsi.",
     "api_token": "Token API",
     "api_token_hint": "Token akses pribadi dengan izin ticket.agent.",
     "api_token_masked": "Tersimpan. Biarkan seperti adanya untuk menyimpannya.",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "Prioritas: Zammad ke NeoDesk",
     "internal_notes": "Catatan internal",
     "internal_internal": "Tetap internal",
-    "internal_public": "Bagikan ke publik",
     "internal_off": "Jangan sinkronkan",
     "match_by_email": "Cocokkan penanggung jawab lewat email",
     "assignee_map": "Pemetaan penanggung jawab manual",
@@ -13565,6 +13565,8 @@
     "source_poll": "Polling",
     "source_manual": "Manual",
     "switched_on": "{name} diaktifkan.",
-    "switched_off": "{name} dinonaktifkan."
+    "switched_off": "{name} dinonaktifkan.",
+    "import_scope": "Koneksi ini tidak mengimpor tiket dari Zammad. Hanya koneksi untuk semua perangkat yang melakukannya, karena tiket yang diimpor tidak punya perangkat.",
+    "poll_off_hint": "Hanya webhook. Perubahan yang webhook-nya hilang tidak diambil lagi nanti."
   }
 }

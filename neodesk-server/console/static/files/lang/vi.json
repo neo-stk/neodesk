@@ -13507,6 +13507,7 @@
     "section_webhook": "Webhook đến",
     "url": "URL Zammad",
     "url_hint": "Địa chỉ gốc, ví dụ https://zammad.example.com",
+    "url_http_hint": "Không có https, mã API và các phiếu được truyền đi không mã hóa.",
     "api_token": "Mã API",
     "api_token_hint": "Mã truy cập cá nhân có quyền ticket.agent.",
     "api_token_masked": "Đã lưu. Để nguyên để giữ lại.",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "Mức ưu tiên: Zammad → NeoDesk",
     "internal_notes": "Ghi chú nội bộ",
     "internal_internal": "Giữ nội bộ",
-    "internal_public": "Chia sẻ công khai",
     "internal_off": "Không đồng bộ",
     "match_by_email": "Khớp người phụ trách theo email",
     "assignee_map": "Ánh xạ người phụ trách thủ công",
@@ -13565,6 +13565,8 @@
     "source_poll": "Kiểm tra",
     "source_manual": "Thủ công",
     "switched_on": "Đã bật {name}.",
-    "switched_off": "Đã tắt {name}."
+    "switched_off": "Đã tắt {name}.",
+    "import_scope": "Kết nối này không nhập phiếu từ Zammad. Chỉ kết nối dành cho mọi thiết bị mới nhập, vì phiếu được nhập không có thiết bị.",
+    "poll_off_hint": "Chỉ dùng webhook. Những thay đổi bị mất webhook sẽ không được lấy lại sau."
   }
 }

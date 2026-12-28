@@ -13507,6 +13507,7 @@
     "section_webhook": "Gelen webhook",
     "url": "Zammad URL",
     "url_hint": "Temel adres, örneğin https://zammad.example.com",
+    "url_http_hint": "https olmadan API belirteci ve talepler şifrelenmeden iletilir.",
     "api_token": "API belirteci",
     "api_token_hint": "ticket.agent izinli kişisel erişim belirteci.",
     "api_token_masked": "Kaydedildi. Korumak için olduğu gibi bırakın.",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "Öncelik: Zammad → NeoDesk",
     "internal_notes": "Dahili notlar",
     "internal_internal": "Dahili tut",
-    "internal_public": "Herkese açık paylaş",
     "internal_off": "Eşitleme",
     "match_by_email": "Atananları e-posta adresine göre eşleştir",
     "assignee_map": "Manuel atanan eşleme",
@@ -13565,6 +13565,8 @@
     "source_poll": "Sorgu",
     "source_manual": "Elle",
     "switched_on": "{name} açıldı.",
-    "switched_off": "{name} kapatıldı."
+    "switched_off": "{name} kapatıldı.",
+    "import_scope": "Bu bağlantı Zammad'dan talep içe aktarmaz. İçe aktarılan talebin cihazı olmadığı için bunu yalnızca tüm cihazlara yönelik bağlantı yapar.",
+    "poll_off_hint": "Yalnızca webhook. Webhook'u kaybolan değişiklikler sonradan alınmaz."
   }
 }

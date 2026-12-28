@@ -9,7 +9,7 @@ import type { ScopeType } from '../webhooks.ts';
 export const KIND_ZAMMAD = 'zammad';
 export const LOCAL_STATUSES = ['open', 'in_progress', 'resolved', 'closed'] as const;
 export const LOCAL_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
-export const INTERNAL_MODES = ['internal', 'public', 'off'] as const;
+export const INTERNAL_MODES = ['internal', 'off'] as const;
 
 export type ConnectionState = 'on' | 'off' | 'error' | 'failures' | 'gone';
 
@@ -151,7 +151,7 @@ export function formValuesOf(c: TicketSyncConnection | null): TicketSyncFormValu
 		import_new: boolSetting(s, 'import_new', false),
 		poll_interval_seconds: String(numSetting(s, 'poll_interval_seconds', 300)),
 		match_assignee_by_email: m.match_assignee_by_email ?? true,
-		internal_notes: m.internal_notes || 'internal',
+		internal_notes: m.internal_notes === 'off' ? 'off' : 'internal',
 		status_to_remote: { ...m.status_to_remote },
 		priority_to_remote: { ...m.priority_to_remote },
 		status_from_remote: recordToRows(m.status_from_remote),
@@ -189,7 +189,8 @@ export function buildPayload(v: TicketSyncFormValues, creating: boolean): Ticket
 			default_customer: v.default_customer.trim(),
 			link_field: v.link_field.trim(),
 			sync_attachments: v.sync_attachments,
-			import_new: v.import_new,
+			// Only a connection for everything imports: an imported ticket has no device
+			import_new: v.import_new && !v.scope_type,
 			poll_interval_seconds: Number.isFinite(poll) ? Math.trunc(poll) : 300,
 			tls_verify: v.tls_verify
 		},
@@ -199,6 +200,16 @@ export function buildPayload(v: TicketSyncFormValues, creating: boolean): Ticket
 	};
 	if (creating) payload.kind = KIND_ZAMMAD;
 	return payload;
+}
+
+/** Whether an interval switches the polls off, so that only webhooks bring changes. */
+export function pollsOff(interval: string): boolean {
+	return interval.trim() !== '' && Number(interval) === 0;
+}
+
+/** Whether the address is one without encryption (http://). */
+export function plainHttp(raw: string): boolean {
+	return /^http:\/\//i.test(raw.trim());
 }
 
 export function urlOrigin(raw: string): string {

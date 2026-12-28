@@ -14,6 +14,10 @@ import (
 // direction: 25 MB, matching the tickets package limit.
 const MaxAttachmentSize = 25_000_000
 
+// MaxDeliveryFiles is how large the files sent with one ticket or comment
+// are together: 30 MB, what a computer or a mail brings at once.
+const MaxDeliveryFiles = 30_000_000
+
 // ErrWebhookUnauthorized reports a missing, invalid or unknown webhook
 // signature.
 var ErrWebhookUnauthorized = errors.New("ticketsync: webhook signature invalid or missing")
@@ -35,22 +39,43 @@ type ErrPermanent struct {
 	Message string
 	Excerpt string
 	Disable bool
+	// TooLarge marks an answer larger than the connector reads.
+	TooLarge bool
 }
 
 func (e *ErrPermanent) Error() string { return e.Message }
+
+// ofTheSystem reports whether an error may say something about the external
+// system or the token and not about the one ticket or file asked for: no
+// answer, 429, 5xx, 401, 403 and 410.
+func ofTheSystem(err error) bool {
+	var later *ErrRetryable
+	if errors.As(err, &later) {
+		return true
+	}
+	var refused *ErrPermanent
+	if !errors.As(err, &refused) {
+		return false
+	}
+	switch refused.Status {
+	case 0, http.StatusUnauthorized, http.StatusForbidden, http.StatusProxyAuthRequired, http.StatusRequestTimeout, http.StatusGone:
+		return true
+	}
+	return false
+}
 
 // Valid local ticket values used when validating reverse mappings.
 var (
 	LocalStatuses   = []string{"open", "in_progress", "resolved", "closed"}
 	LocalPriorities = []string{"low", "medium", "high", "critical"}
-	InternalModes   = []string{"internal", "public", "off"}
+	InternalModes   = []string{InternalKeep, InternalOff}
 )
 
-// Internal note modes.
+// Internal note modes: an internal note stays internal on the other side, or
+// isn't sent and taken at all. No mode makes one public.
 const (
-	InternalKeep   = "internal"
-	InternalPublic = "public"
-	InternalOff    = "off"
+	InternalKeep = "internal"
+	InternalOff  = "off"
 )
 
 // Mapping translates statuses, priorities, assignees and internal notes
@@ -242,7 +267,6 @@ type RemoteTicket struct {
 	Priority               string
 	Owner                  string
 	Title                  string
-	UpdatedAt              string
 	Attachments            []SyncedAttachmentRef
 }
 
@@ -264,10 +288,13 @@ type UpdateTicketRequest struct {
 
 // RemoteTicketState reports the remote state values after an update.
 type RemoteTicketState struct {
-	State     string
-	Priority  string
-	Owner     string
-	Title     string
+	State    string
+	Priority string
+	// Owner is the owner that was set; "" when the external system has no
+	// agent for the one asked for, and its owner stayed
+	Owner string
+	Title string
+	// UpdatedAt is the ticket's time after the change
 	UpdatedAt string
 }
 
@@ -288,6 +315,8 @@ type RemoteComment struct {
 // AddAttachmentRequest attaches a file to a linked remote ticket.
 type AddAttachmentRequest struct {
 	UploadedBy string
+	// Internal keeps the file from the customer
+	Internal   bool
 	Attachment AttachmentData
 }
 
@@ -311,31 +340,81 @@ type RemoteCommentChange struct {
 	Author          string
 	Body            string
 	Internal        bool
-	Attachments     []RemoteAttachmentMeta
+	// FromAgent says an agent of the external system wrote it. A comment
+	// whose sender is a customer, the system or unknown has false.
+	FromAgent bool
+	// ByMail says the comment is a mail, and MailedTo whom it went to
+	ByMail   bool
+	MailedTo []string
+	// CreatedAt is when it was written, by the external system's clock
+	CreatedAt   string
+	Attachments []RemoteAttachmentMeta
 }
 
 // RemoteChange is a ticket snapshot and any articles received via webhook
 // or polling.
 type RemoteChange struct {
-	RemoteID       string
-	RemoteNumber   string
-	RemoteURL      string
-	Title          string
-	Description    string
-	Group          string
-	State          string
-	Priority       string
-	Owner          string
-	CustomerName   string
-	CustomerEmail  string
-	UpdatedAt      string
+	RemoteID     string
+	RemoteNumber string
+	RemoteURL    string
+	Title        string
+	// Description is the text of the first public article; "" without one
+	Description   string
+	Group         string
+	State         string
+	Priority      string
+	Owner         string
+	CustomerName  string
+	CustomerEmail string
+	CreatedAt     string
+	UpdatedAt     string
+	// Whole says that every article is there, not only the one of an event
+	Whole          bool
 	HasState       bool
 	HasPriority    bool
 	HasOwner       bool
 	HasTitle       bool
 	HasAttachments bool
-	Comments       []RemoteCommentChange
+	// ReadWhole says an event brought a comment without all that says who may
+	// see it: the ticket has to be read instead.
+	ReadWhole bool
+	// TooLarge says the ticket's comments are missing here, because
+	// together they are larger than the connector reads.
+	TooLarge bool
+	Comments []RemoteCommentChange
 }
+
+// PollRequest asks for a page of the tickets that changed, the oldest change
+// first.
+type PollRequest struct {
+	// Cursor is where the page before ended, "" for the very first one, which
+	// starts at Since. First marks the first page of a poll: it goes back a
+	// little, for a change that was saved late.
+	Cursor string
+	Since  time.Time
+	First  bool
+	// Links are the linked tickets by their ID in the external system
+	Links map[string]Link
+	// Waiting are tickets whose next try isn't due: one that didn't change
+	// since the cursor is left out
+	Waiting map[string]bool
+	// ImportNew also asks for tickets that aren't linked and were created
+	// after ImportSince
+	ImportNew   bool
+	ImportSince time.Time
+}
+
+// PollPage is what a page brought.
+type PollPage struct {
+	Changes []RemoteChange
+	// Failed are tickets whose articles couldn't be read, with the reason
+	Failed map[string]error
+	Cursor string
+	More   bool
+}
+
+// ErrRemoteGone reports a ticket that the external system no longer has.
+var ErrRemoteGone = errors.New("the ticket was deleted in the external system")
 
 // WebhookRequest holds the exact raw wire body and headers of an incoming webhook.
 type WebhookRequest struct {
@@ -358,10 +437,27 @@ type Connector interface {
 	UpdateTicket(ctx context.Context, c ClientContext, remoteID string, req UpdateTicketRequest) (RemoteTicketState, error)
 	AddComment(ctx context.Context, c ClientContext, remoteID string, req AddCommentRequest) (RemoteComment, error)
 	AddAttachment(ctx context.Context, c ClientContext, remoteID string, req AddAttachmentRequest) (RemoteAttachment, error)
-	PollChanges(ctx context.Context, c ClientContext, links []Link, since time.Time) ([]RemoteChange, error)
+	// VerifyWebhook checks a delivery's signature and nothing else;
+	// ErrWebhookUnauthorized when it is missing or wrong.
+	VerifyWebhook(c ClientContext, req WebhookRequest) error
+	PollChanges(ctx context.Context, c ClientContext, req PollRequest) (PollPage, error)
+	// FetchTicket reads one ticket with all its articles; ErrRemoteGone when
+	// there is none.
+	FetchTicket(ctx context.Context, c ClientContext, remoteID string) (RemoteChange, error)
 	ParseWebhook(ctx context.Context, c ClientContext, req WebhookRequest) ([]RemoteChange, error)
+	// MadeByNeoDesk reports whether CreateTicket made the ticket, through
+	// this connection or another one.
+	MadeByNeoDesk(ctx context.Context, c ClientContext, remoteID string) (bool, error)
 	DownloadAttachment(ctx context.Context, c ClientContext, remoteTicketID, remoteCommentID, remoteAttachmentID string) (AttachmentData, error)
 	TicketURL(c *Connection, remoteID string) string
+	// FindTicket looks for the external ticket an earlier CreateTicket made
+	// without its answer arriving; nil when there is none.
+	FindTicket(ctx context.Context, c ClientContext, req CreateTicketRequest) (*RemoteTicket, error)
+	// The texts of the articles the calls above write: an article with such a
+	// text is NeoDesk's own.
+	TicketText(req CreateTicketRequest) string
+	CommentText(req AddCommentRequest) string
+	AttachmentText(req AddAttachmentRequest) string
 }
 
 var (
@@ -458,8 +554,17 @@ type NewLocalComment struct {
 	Author   string
 	Body     string
 	Internal bool
-	Origin   string
-	Linked   func(ctx context.Context, id int64) error
+	// FromAgent says an agent of the external system wrote it: the app on
+	// the ticket's computer lists the public ones of agents only.
+	FromAgent bool
+	// ForRequester says it goes on to the person who asked: by mail, or to
+	// the computer the ticket came from.
+	ForRequester bool
+	// Mailed says the external system mailed it to them already: it is shown
+	// to them and not mailed again.
+	Mailed bool
+	Origin string
+	Linked func(ctx context.Context, id int64) error
 }
 
 // LocalAttachmentMeta describes an attachment stored on a NeoDesk ticket.
@@ -470,6 +575,9 @@ type LocalAttachmentMeta struct {
 	Mimetype   string
 	SizeBytes  int64
 	UploadedBy string
+	// Internal is a file the requester doesn't get to see in NeoDesk: one
+	// staff put on the ticket itself, or one of an internal note
+	Internal bool
 }
 
 // LocalAttachment holds an attachment's metadata and bytes.
@@ -484,7 +592,7 @@ type Tickets interface {
 	Open(ctx context.Context, req NewLocalTicket) (int64, error)
 	Update(ctx context.Context, id int64, patch LocalTicketPatch, origin string) error
 	AddComment(ctx context.Context, req NewLocalComment) (int64, error)
-	Attach(ctx context.Context, ticketID, commentID int64, by string, f AttachmentData, origin string) (int64, error)
+	Attach(ctx context.Context, ticketID, commentID int64, by string, f AttachmentData, origin string, linked func(ctx context.Context, id int64) error) (int64, error)
 	ReadAttachment(ctx context.Context, attachmentID int64) (*LocalAttachment, error)
 	TicketAttachments(ctx context.Context, ticketID int64) ([]LocalAttachmentMeta, error)
 	UserByEmail(ctx context.Context, email string) (string, error)

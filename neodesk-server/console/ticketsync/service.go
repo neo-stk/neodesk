@@ -5,8 +5,10 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +30,17 @@ const (
 	maxPollInterval     = 86400
 	keepLogDuration     = 30 * 24 * time.Hour
 	httpTimeout         = 30 * time.Second
+	// maxPollPages bounds one poll; the next one goes on where it ended
+	maxPollPages = 50
+	// maxFetches bounds how many failed tickets one poll reads again,
+	// maxFetchTries how often one is tried
+	maxFetches = 50
+	// webhookTime bounds the work of one webhook
+	webhookTime   = 5 * time.Minute
+	maxFetchTries = 20
+	// minFetchTime is how long a failed ticket is tried at least, longer than
+	// a weekend
+	minFetchTime = 3 * 24 * time.Hour
 )
 
 // Logger receives the service's log lines.
@@ -50,6 +63,9 @@ type Options struct {
 	Logger  Logger
 	Now     func() time.Time
 	Tick    time.Duration
+	// PerHour is what one connection takes in within an hour; a zero
+	// member has its default (DefaultPerHour).
+	PerHour PerHour
 }
 
 // Service manages ticket sync connections, outbound delivery, polling and
@@ -60,6 +76,42 @@ type Service struct {
 	mu      sync.Mutex
 	polling map[string]bool
 	locks   map[string]*refLock
+	// noted is when firstInHour last said yes, by what and connection
+	noted map[string]time.Time
+	// downloads are the files taken in within the last hour, by connection
+	downloads map[string][]download
+	// pauses are the connections whose last polls failed on this instance
+	pauses map[string]pause
+}
+
+// pause is how often in a row the polls of a connection failed, and when the
+// timer tries again.
+type pause struct {
+	failed int
+	began  time.Time
+	until  time.Time
+}
+
+// maxPause is the longest pause between polls that fail, for an interval that
+// isn't longer itself.
+const maxPause = time.Hour
+
+// polled notes how a poll went. After each failed one in a row the timer waits
+// twice as long.
+func (s *Service) polled(c *Connection, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil {
+		delete(s.pauses, c.ID)
+		return
+	}
+	p := s.pauses[c.ID]
+	every := time.Duration(settingInt(c.Settings, "poll_interval_seconds", defaultPollInterval)) * time.Second
+	if every <= 0 {
+		every = defaultPollInterval * time.Second
+	}
+	wait := max(min(every<<min(p.failed, 10), maxPause), every)
+	s.pauses[c.ID] = pause{failed: p.failed + 1, began: s.o.Now(), until: s.o.Now().Add(wait)}
 }
 
 type refLock struct {
@@ -75,6 +127,12 @@ func New(o Options) *Service {
 	if o.Tick <= 0 {
 		o.Tick = time.Minute
 	}
+	if o.PerHour.Tickets <= 0 {
+		o.PerHour.Tickets = DefaultPerHour.Tickets
+	}
+	if o.PerHour.Bytes <= 0 {
+		o.PerHour.Bytes = DefaultPerHour.Bytes
+	}
 	if o.BaseURL == nil {
 		o.BaseURL = func() string { return "" }
 	}
@@ -82,6 +140,10 @@ func New(o Options) *Service {
 		o:       o,
 		polling: map[string]bool{},
 		locks:   map[string]*refLock{},
+		noted:   map[string]time.Time{},
+
+		downloads: map[string][]download{},
+		pauses:    map[string]pause{},
 	}
 }
 
@@ -111,6 +173,35 @@ func (s *Service) logError(args ...any) {
 	if s.o.Logger != nil {
 		s.o.Logger.Error(args...)
 	}
+}
+
+// refusedHook logs a delivery without a right signature, once an hour for
+// each connection: the log says that it happens, not how often or from
+// where.
+func (s *Service) refusedHook(c *Connection) {
+	if s.o.Logger != nil && s.firstInHour("signature", c.ID) {
+		s.o.Logger.Warn("Ticket sync " + c.Name + " (" + c.ID + "): refused a webhook with a missing or wrong signature. More of them are not logged for an hour.")
+	}
+}
+
+// firstInHour reports whether what happened to a connection for the first
+// time within an hour, on this instance.
+func (s *Service) firstInHour(what, connID string) bool { return s.firstIn(time.Hour, what, connID) }
+
+// firstIn is firstInHour for another time.
+func (s *Service) firstIn(period time.Duration, what, connID string) bool {
+	now := s.o.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := what + ":" + connID
+	if last, ok := s.noted[key]; ok && now.Sub(last) < period {
+		return false
+	}
+	if len(s.noted) > 5000 {
+		maps.DeleteFunc(s.noted, func(_ string, at time.Time) bool { return now.Sub(at) >= 24*time.Hour })
+	}
+	s.noted[key] = now
+	return true
 }
 
 func (s *Service) logInfo(args ...any) {
@@ -244,6 +335,10 @@ func (s *Service) ViewOf(c *Connection) View {
 	}
 }
 
+// unreadableSecrets is what a connection says whose credentials this server's
+// key doesn't open.
+const unreadableSecrets = "The stored credentials cannot be read. Enter the API token again and create a new webhook secret."
+
 func (s *Service) openSecrets(c *Connection) (map[string]string, error) {
 	if c.SecretsSealed == "" {
 		return map[string]string{}, nil
@@ -308,7 +403,7 @@ func (s *Service) httpClient(c *Connection) *http.Client {
 func (s *Service) clientContext(c *Connection) (ClientContext, error) {
 	secrets, err := s.openSecrets(c)
 	if err != nil {
-		return ClientContext{}, err
+		return ClientContext{}, &ErrPermanent{Message: unreadableSecrets}
 	}
 	return ClientContext{
 		Connection: c,
@@ -377,8 +472,19 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (*Connection,
 		return nil, nil, Invalid("kind", "Unknown ticket sync connector.")
 	}
 	secrets, err := s.openSecrets(c)
+	sealed := ""
 	if err != nil {
-		return nil, nil, err
+		// The key of the server that sealed them is gone (a restore on a new
+		// server). A new token makes the connection work again and keeps its
+		// links; switching it off needs none.
+		secrets = map[string]string{}
+		if in.Secrets == nil || keeps((*in.Secrets)["api_token"]) || strings.TrimSpace((*in.Secrets)["api_token"]) == "" {
+			if in.Enabled == nil || *in.Enabled {
+				return nil, nil, Invalid("secrets.api_token", unreadableSecrets)
+			}
+			sealed = c.SecretsSealed
+			secrets["api_token"] = integrations.Mask // stands for the kept one
+		}
 	}
 	old := *c
 	changed, err := s.apply(ctx, c, in, secrets, conn, false)
@@ -394,12 +500,20 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (*Connection,
 	if err := s.sealSecrets(c, secrets); err != nil {
 		return nil, nil, err
 	}
+	if sealed != "" {
+		c.SecretsSealed = sealed
+	}
 	if len(changed) == 0 {
 		return c, nil, nil
 	}
 	c.UpdatedMS = s.o.Now().UnixMilli()
 	if err := updateConnection(ctx, s.o.DB, c); err != nil {
 		return nil, nil, err
+	}
+	// What was changed may be what it needed
+	s.polled(c, nil)
+	if err := retryNow(ctx, s.o.DB, c.ID, c.UpdatedMS); err != nil {
+		s.logError("Reading failed tickets of "+c.Name+" again:", err)
 	}
 	if !c.Enabled && old.Enabled && s.o.Queue != nil {
 		s.cancelPending(ctx, c.ID)
@@ -416,7 +530,7 @@ func (s *Service) RotateWebhookSecret(ctx context.Context, id string) (string, e
 	}
 	secrets, err := s.openSecrets(c)
 	if err != nil {
-		return "", err
+		return "", Invalid("secrets.api_token", unreadableSecrets)
 	}
 	next := integrations.RandomSecret()
 	secrets[SecretWebhook] = next
@@ -441,6 +555,7 @@ func (s *Service) Delete(ctx context.Context, id string) (*Connection, error) {
 			`DELETE FROM ticketsync_attachments WHERE connection_id = ?`,
 			`DELETE FROM ticketsync_comments WHERE connection_id = ?`,
 			`DELETE FROM ticketsync_links WHERE connection_id = ?`,
+			`DELETE FROM ticketsync_pending WHERE connection_id = ?`,
 			`DELETE FROM ticketsync_connections WHERE id = ?`,
 		} {
 			if _, err := tx.Exec(ctx, q, id); err != nil {
@@ -455,14 +570,15 @@ func (s *Service) Delete(ctx context.Context, id string) (*Connection, error) {
 	return c, nil
 }
 
-// ForgetTicket removes sync links and ledgers for a deleted NeoDesk ticket.
+// ForgetTicket drops what the sync knows of a deleted NeoDesk ticket. The link
+// stays as a marker, so the external ticket isn't imported as a new one.
 func (s *Service) ForgetTicket(ctx context.Context, ticketID int64) {
 	if s == nil || ticketID <= 0 {
 		return
 	}
-	_, _ = s.o.DB.Exec(ctx, `DELETE FROM ticketsync_attachments WHERE ticket_id = ?`, ticketID)
-	_, _ = s.o.DB.Exec(ctx, `DELETE FROM ticketsync_comments WHERE ticket_id = ?`, ticketID)
-	_, _ = s.o.DB.Exec(ctx, `DELETE FROM ticketsync_links WHERE ticket_id = ?`, ticketID)
+	if err := forgetTicket(context.WithoutCancel(ctx), s.o.DB, ticketID); err != nil {
+		s.logError("Forgetting deleted ticket #"+strconv.FormatInt(ticketID, 10)+":", err)
+	}
 }
 
 // LinksForTicket returns external links for a NeoDesk ticket (nil when empty
@@ -512,6 +628,13 @@ func (s *Service) recordLog(ctx context.Context, connID, direction, source, acti
 	}
 }
 
+// keeps reports whether a secret sent in a change is the mask, also one with
+// white space around it or with other dots, as a form or a person copies it.
+func keeps(sent string) bool {
+	sent = strings.TrimSpace(sent)
+	return integrations.Keep(sent) || sent != "" && strings.Trim(sent, "*•●") == ""
+}
+
 func (s *Service) apply(ctx context.Context, c *Connection, in Input, secrets map[string]string, conn Connector, isNew bool) ([]string, error) {
 	var changed []string
 	oldOrigin := originOf(c.URL)
@@ -539,6 +662,10 @@ func (s *Service) apply(ctx context.Context, c *Connection, in Input, secrets ma
 		u, err := s.guard().CheckURL(raw)
 		if err != nil {
 			return nil, Invalid("url", err.Error())
+		}
+		// The API's paths are put behind the address
+		if strings.ContainsAny(raw, "?#") {
+			return nil, Invalid("url", "Enter the address without ? or # and what follows them.")
 		}
 		norm := strings.TrimRight(u.String(), "/")
 		if norm != c.URL {
@@ -581,9 +708,19 @@ func (s *Service) apply(ctx context.Context, c *Connection, in Input, secrets ma
 	}
 
 	if in.Settings != nil {
+		if v, given := (*in.Settings)["tls_verify"]; given {
+			if _, ok := v.(bool); !ok {
+				return nil, Invalid("settings.tls_verify", "Certificate verification is true or false.")
+			}
+		}
 		merged := cloneAnyMap(c.Settings)
 		for k, v := range *in.Settings {
-			merged[k] = v
+			if k != importSinceKey {
+				merged[k] = v
+			}
+		}
+		if settingBool(merged, "import_new", false) && (isNew || !settingBool(c.Settings, "import_new", false)) {
+			merged[importSinceKey] = s.o.Now().UnixMilli()
 		}
 		beforeJSON, _ := json.Marshal(c.Settings)
 		afterJSON, _ := json.Marshal(merged)
@@ -628,7 +765,7 @@ func (s *Service) apply(ctx context.Context, c *Connection, in Input, secrets ma
 			if !allowed[k] {
 				continue
 			}
-			if integrations.Keep(v) {
+			if keeps(v) {
 				continue
 			}
 			trimmed := strings.TrimSpace(v)
@@ -654,6 +791,14 @@ func (s *Service) apply(ctx context.Context, c *Connection, in Input, secrets ma
 
 	newOrigin := originOf(c.URL)
 	newVerify := settingBool(c.Settings, "tls_verify", true)
+	if oldVerify != newVerify {
+		// For the audit entry, next to "settings"
+		word := "certificate verification on"
+		if !newVerify {
+			word = "certificate verification off"
+		}
+		changed = append(changed, word)
+	}
 	if !isNew && hadToken && !tokenReplaced {
 		if newOrigin != oldOrigin {
 			return nil, Invalid("secrets.api_token", "The address leads to another server: enter the API token again.")
@@ -668,15 +813,47 @@ func (s *Service) apply(ctx context.Context, c *Connection, in Input, secrets ma
 		changed = append(changed, "enabled")
 	}
 
+	// An imported ticket has no device, so it belongs to no organization and
+	// no group: every account that sees tickets without a device would see it
+	// (importsNew). One stored with both can still be changed and switched off.
+	asked := containsString(changed, "scope")
+	if in.Settings != nil {
+		asked = asked || settingBool(*in.Settings, "import_new", false)
+	}
+	if asked && settingBool(c.Settings, "import_new", false) && !importsInScope(c) {
+		return nil, Invalid("settings.import_new", "Only a connection for all devices can import tickets: an imported ticket has no device and belongs to no organization.")
+	}
+
 	if err := conn.Validate(c, secrets); err != nil {
 		return nil, err
 	}
 	return changed, nil
 }
 
+// importSinceKey is the setting that says when importing was switched on: only
+// tickets created after it are new. The server sets it.
+const importSinceKey = "import_since_ms"
+
+func importSince(c *Connection) time.Time {
+	if v, ok := c.Settings[importSinceKey].(float64); ok {
+		return time.UnixMilli(int64(v))
+	}
+	if v, ok := c.Settings[importSinceKey].(int64); ok {
+		return time.UnixMilli(v)
+	}
+	return time.UnixMilli(c.CreatedMS)
+}
+
+func importsInScope(c *Connection) bool { return c.ScopeType == integrations.ScopeAll }
+
+// importsNew reports whether new external tickets open in NeoDesk.
+func importsNew(c *Connection) bool {
+	return settingBool(c.Settings, "import_new", false) && importsInScope(c)
+}
+
 func validateMapping(m Mapping) error {
 	if !containsString(InternalModes, m.InternalNotes) {
-		return Invalid("mapping.internal_notes", "Internal notes must be internal, public or off.")
+		return Invalid("mapping.internal_notes", "Internal notes must be internal or off.")
 	}
 	for remote, local := range m.StatusFromRemote {
 		if local != "" && !containsString(LocalStatuses, local) {
@@ -764,7 +941,7 @@ func (s *Service) Test(ctx context.Context, id string) (TestResult, error) {
 	}
 	secrets, err := s.openSecrets(c)
 	if err != nil {
-		return TestResult{Error: "The stored credentials cannot be read. Enter them again."}, nil
+		return TestResult{Error: unreadableSecrets}, nil
 	}
 	return conn.Test(ctx, c, secrets, s.httpClient(c))
 }
@@ -817,15 +994,30 @@ func (s *Service) pollDue(ctx context.Context) {
 		return
 	}
 	now := s.o.Now().UnixMilli()
+	// A tick comes a little early or late: without the slack an interval as
+	// long as a tick would take two
+	slack := min(s.o.Tick, 10*time.Second) / 2
 	for _, c := range conns {
 		if !c.Enabled {
 			continue
 		}
-		interval := settingInt(c.Settings, "poll_interval_seconds", defaultPollInterval)
-		if interval <= 0 {
+		s.mu.Lock()
+		p := s.pauses[c.ID]
+		s.mu.Unlock()
+		// What worked since, on any instance, or a change of the connection
+		// ends the pause
+		if s.o.Now().Add(slack).Before(p.until) && max(c.LastOKMS, c.UpdatedMS) <= p.began.UnixMilli() {
 			continue
 		}
-		if c.LastPollMS > 0 && now-c.LastPollMS < int64(interval)*1000 {
+		interval := settingInt(c.Settings, "poll_interval_seconds", defaultPollInterval)
+		if interval <= 0 {
+			// Webhooks only; what one of them couldn't finish is still read
+			if refs, err := pendingFetches(ctx, s.o.DB, c.ID, false, 1, now); err == nil && len(refs) > 0 {
+				s.fetchAgain(ctx, c)
+			}
+			continue
+		}
+		if c.LastPollMS > 0 && now-c.LastPollMS+slack.Milliseconds() < int64(interval)*1000 {
 			continue
 		}
 		if _, err := s.PollNow(ctx, c.ID); err != nil && !errors.Is(err, ErrBusy) {

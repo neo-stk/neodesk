@@ -451,6 +451,16 @@ func (s *Service) InScope(ctx context.Context, scopeType, scopeID string, ev Eve
 	return false
 }
 
+// TicketInScope is InScope for the events of a ticket about the device, ""
+// for a ticket without one.
+func (s *Service) TicketInScope(ctx context.Context, scopeType, scopeID, deviceID string) bool {
+	ev := Event{Type: TicketChanged}
+	if deviceID != "" {
+		ev.Device = &Device{ID: deviceID}
+	}
+	return s.InScope(ctx, scopeType, scopeID, s.prepare(ctx, s.o.DB, ev))
+}
+
 // Run hands out and delivers events until ctx ends. Every instance of a
 // cluster runs it: rows are claimed in the database, so each event is
 // handed out once and each attempt made once.
@@ -555,6 +565,9 @@ func (s *Service) FanOut(ctx context.Context) (int, error) {
 		for _, k := range s.allSinks() {
 			if ev.Type == WebhookTest || ev.Type == IntegrationHeartbeat {
 				break // a test is queued for its own target
+			}
+			if ev.Only != "" && ev.Only != k.Name() {
+				continue
 			}
 			ids, err := k.Targets(ctx, ev)
 			if err != nil {

@@ -145,7 +145,6 @@ tags rename
 tenants create
 tenants update
 ticket-sync discover
-ticket-sync push
 ticket-sync run
 ticket-sync test
 tickets attach

@@ -13678,6 +13678,7 @@
     "section_webhook": "Вхідний вебхук",
     "url": "URL Zammad",
     "url_hint": "Базова адреса, наприклад https://zammad.example.com",
+    "url_http_hint": "Без https API-токен і тікети передаються незашифрованими.",
     "api_token": "API-токен",
     "api_token_hint": "Особистий токен доступу з правом ticket.agent.",
     "api_token_masked": "Збережено. Залиште без змін, щоб зберегти.",
@@ -13699,7 +13700,6 @@
     "priority_from_remote": "Пріоритет: Zammad → NeoDesk",
     "internal_notes": "Внутрішні нотатки",
     "internal_internal": "Залишити внутрішньою",
-    "internal_public": "Поділитися публічно",
     "internal_off": "Не синхронізувати",
     "match_by_email": "Зіставляти виконавців за електронною поштою",
     "assignee_map": "Ручне зіставлення виконавців",
@@ -13736,6 +13736,8 @@
     "source_poll": "Опитування",
     "source_manual": "Вручну",
     "switched_on": "{name} увімкнено.",
-    "switched_off": "{name} вимкнено."
+    "switched_off": "{name} вимкнено.",
+    "import_scope": "Це підключення не імпортує тікети з Zammad. Це робить лише підключення для всіх пристроїв, бо імпортований тікет не має пристрою.",
+    "poll_off_hint": "Лише вебхуки. Зміни, вебхук яких втрачено, пізніше не завантажуються."
   }
 }

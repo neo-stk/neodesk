@@ -13501,6 +13501,7 @@
     "section_webhook": "Webhook in entrata",
     "url": "URL Zammad",
     "url_hint": "Indirizzo base, ad esempio https://zammad.example.com",
+    "url_http_hint": "Senza https, il token API e i ticket viaggiano in chiaro.",
     "api_token": "Token API",
     "api_token_hint": "Token personale con permesso ticket.agent.",
     "api_token_masked": "Salvato. Lascialo così per mantenerlo.",
@@ -13522,7 +13523,6 @@
     "priority_from_remote": "Priorità: Zammad → NeoDesk",
     "internal_notes": "Note interne",
     "internal_internal": "Mantieni interna",
-    "internal_public": "Condividi pubblicamente",
     "internal_off": "Non sincronizzare",
     "match_by_email": "Abbina assegnatari per email",
     "assignee_map": "Mappatura manuale assegnatari",
@@ -13559,6 +13559,8 @@
     "source_poll": "Polling",
     "source_manual": "Manuale",
     "switched_on": "{name} attivata.",
-    "switched_off": "{name} disattivata."
+    "switched_off": "{name} disattivata.",
+    "import_scope": "Questa connessione non importa ticket da Zammad. Lo fa solo una per tutti i dispositivi, perché un ticket importato non ha un dispositivo.",
+    "poll_off_hint": "Solo webhook. Le modifiche il cui webhook va perso non vengono recuperate in seguito."
   }
 }

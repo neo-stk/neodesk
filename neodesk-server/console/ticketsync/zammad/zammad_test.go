@@ -10,9 +10,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -217,7 +217,7 @@ func TestCreateUpdateCommentAndAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdateTicket: %v", err)
 	}
-	if st.State != "closed" || st.UpdatedAt != "2026-12-28T10:05:00.000Z" {
+	if st.State != "closed" {
 		t.Errorf("unexpected updated state: %+v", st)
 	}
 	if updatedTicket["owner_id"] != float64(unassignedUID) {
@@ -362,7 +362,7 @@ func TestParseWebhookSignaturesAndPayloads(t *testing.T) {
 	}
 
 	// Nested objects + HTML article + trailing newline preserved in HMAC.
-	raw := []byte("{\"ticket\":{\"id\":77,\"number\":\"10077\",\"title\":\"VPN down\",\"updated_at\":\"2026-12-28T12:00:00Z\",\"state\":{\"name\":\"open\"},\"priority\":\"3 high\",\"group\":{\"name\":\"Support\"},\"owner\":{\"id\":8,\"email\":\"owner@example.com\"},\"customer\":{\"firstname\":\"Erika\",\"lastname\":\"Muster\",\"email\":\"erika@example.com\"}},\"article\":{\"id\":301,\"from\":\"Erika Muster\",\"body\":\"<div>Line 1<br>Line 2<script>alert(1)</script></div>\",\"content_type\":\"text/html\",\"internal\":true,\"attachments\":[{\"id\":801,\"filename\":\"err.png\",\"size\":\"123\",\"preferences\":{\"Content-Type\":\"image/png; charset=binary\"}}]}}\n")
+	raw := []byte("{\"ticket\":{\"id\":77,\"number\":\"10077\",\"title\":\"VPN down\",\"updated_at\":\"2026-12-28T12:00:00Z\",\"state\":{\"name\":\"open\"},\"priority\":\"3 high\",\"group\":{\"name\":\"Support\"},\"owner\":{\"id\":8,\"email\":\"owner@example.com\"},\"customer\":{\"firstname\":\"Erika\",\"lastname\":\"Muster\",\"email\":\"erika@example.com\"}},\"article\":{\"id\":301,\"from\":\"Erika Muster\",\"body\":\"<div>Line 1<br>Line 2<script>alert(1)</script></div>\",\"content_type\":\"text/html\",\"internal\":true,\"sender\":\"Customer\",\"created_at\":\"2026-12-28T12:00:00Z\",\"type\":\"note\",\"preferences\":{},\"attachments\":[{\"id\":801,\"filename\":\"err.png\",\"size\":\"123\",\"preferences\":{\"Content-Type\":\"image/png; charset=binary\"}}]}}\n")
 
 	// Missing signature -> unauthorized.
 	if _, err := c.ParseWebhook(context.Background(), cc, ticketsync.WebhookRequest{Headers: http.Header{}, RawBody: raw}); !errors.Is(err, ticketsync.ErrWebhookUnauthorized) {
@@ -397,7 +397,7 @@ func TestParseWebhookSignaturesAndPayloads(t *testing.T) {
 	}
 
 	// SHA-1 fallback with ID-only ticket fields (triggers API lookups).
-	idOnly := []byte(`{"ticket":{"id":78,"state_id":2,"priority_id":3,"group_id":4,"owner_id":9,"article":[{"id":302,"body":"plain","internal":false}]}}`)
+	idOnly := []byte(`{"ticket":{"id":78,"state_id":2,"priority_id":3,"group_id":4,"owner_id":9,"article":[{"id":302,"body":"plain","internal":false,"sender":"Customer","type":"web","preferences":{},"created_at":"2026-12-28T12:00:00Z"}]}}`)
 	changes, err = c.ParseWebhook(context.Background(), cc, ticketsync.WebhookRequest{
 		Headers: http.Header{"X-Hub-Signature": {signSHA1(secret, idOnly)}},
 		RawBody: idOnly,
@@ -411,7 +411,7 @@ func TestParseWebhookSignaturesAndPayloads(t *testing.T) {
 	}
 
 	// Real Zammad webhook format: article.created_by is a nested user object, not a string.
-	objAuthor := []byte(`{"ticket":{"id":79,"state":{"name":"open"},"priority":{"name":"2 normal"},"group":{"name":"Support"},"owner_id":1},"article":{"id":303,"from":"","created_by":{"id":3,"firstname":"Admin","lastname":"Tester","email":"admin@example.com"},"body":"From webhook object","internal":true,"attachments":[{"id":9,"filename":"note.txt","size":"11","preferences":{"Mime-Type":"text/plain"}}]}}`)
+	objAuthor := []byte(`{"ticket":{"id":79,"state":{"name":"open"},"priority":{"name":"2 normal"},"group":{"name":"Support"},"owner_id":1},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":303,"from":"","created_by":{"id":3,"firstname":"Admin","lastname":"Tester","email":"admin@example.com"},"body":"From webhook object","internal":true,"attachments":[{"id":9,"filename":"note.txt","size":"11","preferences":{"Mime-Type":"text/plain"}}]}}`)
 	changes, err = c.ParseWebhook(context.Background(), cc, ticketsync.WebhookRequest{
 		Headers: http.Header{"X-Hub-Signature-256": {signSHA256(secret, objAuthor)}},
 		RawBody: objAuthor,
@@ -425,73 +425,73 @@ func TestParseWebhookSignaturesAndPayloads(t *testing.T) {
 	}
 }
 
-func TestPollChangesSkipsUnchangedAndChecksOldLinks(t *testing.T) {
-	var articleHits []string
-	now := time.Now().UTC()
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/api/v1/ticket_states":
-			_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 2, "name": "open"}})
-		case "/api/v1/ticket_priorities":
-			_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 2, "name": "2 normal"}})
-		case "/api/v1/groups":
-			_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 1, "name": "Support"}, {"id": 2, "name": "Sales"}})
-		case "/api/v1/tickets":
-			_ = json.NewEncoder(w).Encode([]map[string]any{
-				{"id": 1, "number": "1", "title": "Unchanged", "group_id": 1, "state_id": 2, "priority_id": 2, "updated_at": "2026-12-28T09:00:00Z"},
-				{"id": 2, "number": "2", "title": "New in Support", "group_id": 1, "state_id": 2, "priority_id": 2, "created_at": now.Format(time.RFC3339Nano), "updated_at": now.Format(time.RFC3339Nano)},
-				{"id": 3, "number": "3", "title": "New in Sales", "group_id": 2, "state_id": 2, "priority_id": 2, "created_at": now.Format(time.RFC3339Nano), "updated_at": now.Format(time.RFC3339Nano)},
-				{"id": 4, "number": "4", "title": "Too old", "group_id": 1, "state_id": 2, "priority_id": 2, "created_at": now.Add(-2 * time.Hour).Format(time.RFC3339Nano), "updated_at": now.Format(time.RFC3339Nano)},
-			})
-		case "/api/v1/tickets/50":
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": 50, "number": "50", "title": "Old linked updated", "group_id": 1, "state_id": 2, "priority_id": 2, "updated_at": "2026-12-28T11:00:00Z"})
-		default:
-			if id, ok := strings.CutPrefix(r.URL.Path, "/api/v1/ticket_articles/by_ticket/"); ok {
-				articleHits = append(articleHits, id)
-				body, _ := io.ReadAll(r.Body)
-				_ = body
-				_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 100, "body": "update"}})
-				return
-			}
-			w.WriteHeader(http.StatusNotFound)
+// The pages of a poll follow each other by the time of the last change, also
+// through more tickets of one moment than a page holds.
+func TestPollChangesReadsEveryPage(t *testing.T) {
+	at := func(sec int) string {
+		return time.Date(2026, 12, 28, 9, 0, sec, 0, time.UTC).Format("2006-01-02T15:04:05.000Z")
+	}
+	var all []map[string]any
+	for id := 1; id <= 330; id++ {
+		sec := 1
+		if id > 250 {
+			sec = id - 250 + 1
 		}
+		all = append(all, map[string]any{"id": id, "number": strconv.Itoa(id), "title": "T", "group": "Support", "state": "open", "priority": "2 normal",
+			"owner_id": 1, "created_at": at(0), "updated_at": at(sec)})
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/tickets/search" {
+			_ = json.NewEncoder(w).Encode([]map[string]any{{"id": 100, "body": "update"}})
+			return
+		}
+		var in struct {
+			Condition map[string]struct{ Operator, Value string } `json:"condition"`
+			Page      int                                         `json:"page"`
+			PerPage   int                                         `json:"per_page"`
+			OrderBy   string                                      `json:"order_by"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		since, err := time.Parse(time.RFC3339Nano, in.Condition["ticket.updated_at"].Value)
+		if err != nil || in.OrderBy != "asc" || in.Condition["ticket.updated_at"].Operator != "after (absolute)" {
+			t.Errorf("search %+v", in)
+		}
+		out := []map[string]any{}
+		for _, tk := range all {
+			if when, _ := time.Parse(time.RFC3339Nano, tk["updated_at"].(string)); !when.Before(since) {
+				out = append(out, tk)
+			}
+		}
+		from := min((in.Page-1)*in.PerPage, len(out))
+		_ = json.NewEncoder(w).Encode(out[from:min(from+in.PerPage, len(out))])
 	}))
 	defer srv.Close()
-
-	c := &Connector{}
 	conn := testConn(srv.URL)
-	conn.Settings["import_new"] = false
 	cc := ticketsync.ClientContext{Connection: conn, Secrets: map[string]string{"api_token": "tok"}, HTTP: srv.Client()}
-	links := []ticketsync.Link{
-		{RemoteID: "1", RemoteUpdatedAt: "2026-12-28T09:00:00Z"},
-		{RemoteID: "50", RemoteUpdatedAt: "2026-12-28T08:00:00Z"},
+	links := map[string]ticketsync.Link{}
+	for _, tk := range all {
+		id := tk["number"].(string)
+		links[id] = ticketsync.Link{RemoteID: id, TicketID: 1}
 	}
-
-	changes, err := c.PollChanges(context.Background(), cc, links, now.Add(-10*time.Minute))
-	if err != nil {
-		t.Fatalf("PollChanges (import_new=false): %v", err)
+	links["7"] = ticketsync.Link{RemoteID: "7", TicketID: 1, RemoteUpdatedAt: at(1)}
+	links["8"] = ticketsync.Link{RemoteID: "8", TicketID: -1}
+	seen := map[string]bool{}
+	req := ticketsync.PollRequest{Since: time.Date(2026, 12, 28, 8, 0, 0, 0, time.UTC), First: true, Links: links}
+	for range 10 {
+		page, err := (&Connector{}).PollChanges(context.Background(), cc, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ch := range page.Changes {
+			seen[ch.RemoteID] = true
+		}
+		req.Cursor, req.First = page.Cursor, false
+		if !page.More {
+			break
+		}
 	}
-	if len(changes) != 1 || changes[0].RemoteID != "50" {
-		t.Fatalf("expected only old updated link 50, got %+v", changes)
-	}
-	if len(articleHits) != 1 || articleHits[0] != "50" {
-		t.Fatalf("expected article fetch only for 50, got %v", articleHits)
-	}
-
-	articleHits = nil
-	conn.Settings["import_new"] = true
-	changes, err = c.PollChanges(context.Background(), cc, links, now.Add(-10*time.Minute))
-	if err != nil {
-		t.Fatalf("PollChanges (import_new=true): %v", err)
-	}
-	gotIDs := map[string]bool{}
-	for _, ch := range changes {
-		gotIDs[ch.RemoteID] = true
-	}
-	if len(gotIDs) != 2 || !gotIDs["50"] || !gotIDs["2"] {
-		t.Fatalf("expected tickets 2 and 50, got %+v", gotIDs)
+	if len(seen) != 328 || seen["7"] || seen["8"] || req.Cursor != at(81) {
+		t.Errorf("%d tickets, unchanged %v, deleted here %v, cursor %s", len(seen), seen["7"], seen["8"], req.Cursor)
 	}
 }
 

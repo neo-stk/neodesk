@@ -38,6 +38,8 @@
 		LOCAL_PRIORITIES,
 		LOCAL_STATUSES,
 		needsNewToken,
+		plainHttp,
+		pollsOff,
 		type TicketSyncFormValues
 	} from './model.ts';
 
@@ -142,7 +144,6 @@
 	]);
 	const internalOptions = $derived([
 		{ value: 'internal', label: t('ticketsync.internal_internal') },
-		{ value: 'public', label: t('ticketsync.internal_public') },
 		{ value: 'off', label: t('ticketsync.internal_off') }
 	]);
 
@@ -267,7 +268,12 @@
 					<Input {...f} maxlength={100} required autocomplete="off" bind:value={form.values.name} />
 				{/snippet}
 			</Field>
-			<Field id="ts-url" label={t('ticketsync.url')} hint={t('ticketsync.url_hint')} error={form.errors.url}>
+			<Field
+				id="ts-url"
+				label={t('ticketsync.url')}
+				hint={plainHttp(form.values.url) ? t('ticketsync.url_http_hint') : t('ticketsync.url_hint')}
+				error={form.errors.url}
+			>
 				{#snippet children(f)}
 					<Input
 						{...f}
@@ -435,7 +441,9 @@
 			<Field
 				id="ts-poll"
 				label={t('ticketsync.poll_interval')}
-				hint={t('ticketsync.poll_interval_hint')}
+				hint={pollsOff(form.values.poll_interval_seconds)
+					? t('ticketsync.poll_off_hint')
+					: t('ticketsync.poll_interval_hint')}
 				error={form.errors.poll_interval_seconds}
 				width="short"
 			>
@@ -448,7 +456,15 @@
 				label={t('ticketsync.sync_attachments')}
 				bind:checked={form.values.sync_attachments}
 			/>
-			<Checkbox id="ts-import-new" label={t('ticketsync.import_new')} bind:checked={form.values.import_new} />
+			{#if form.values.scope_type}
+				<p class="section-hint">{t('ticketsync.import_scope')}</p>
+			{:else}
+				<Checkbox
+					id="ts-import-new"
+					label={t('ticketsync.import_new')}
+					bind:checked={form.values.import_new}
+				/>
+			{/if}
 		</FormSection>
 
 		<FormSection title={t('ticketsync.section_mapping')}>

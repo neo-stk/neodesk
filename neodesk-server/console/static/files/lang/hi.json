@@ -13507,6 +13507,7 @@
     "section_webhook": "इनकमिंग वेबहुक",
     "url": "Zammad URL",
     "url_hint": "बेस पता, उदाहरण https://zammad.example.com",
+    "url_http_hint": "https के बिना API टोकन और टिकट बिना एन्क्रिप्शन के भेजे जाते हैं।",
     "api_token": "API टोकन",
     "api_token_hint": "ticket.agent अनुमति वाला व्यक्तिगत एक्सेस टोकन।",
     "api_token_masked": "सहेजा गया। बनाए रखने के लिए ऐसे ही रहने दें।",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "प्राथमिकता: Zammad से NeoDesk",
     "internal_notes": "आंतरिक नोट्स",
     "internal_internal": "आंतरिक रखें",
-    "internal_public": "सार्वजनिक साझा करें",
     "internal_off": "सिंक न करें",
     "match_by_email": "ईमेल पते से असाइनी मिलाएं",
     "assignee_map": "मैन्युअल असाइनी मैपिंग",
@@ -13565,6 +13565,8 @@
     "source_poll": "पोल",
     "source_manual": "मैन्युअल",
     "switched_on": "{name} चालू किया गया।",
-    "switched_off": "{name} बंद किया गया।"
+    "switched_off": "{name} बंद किया गया।",
+    "import_scope": "यह कनेक्शन Zammad से टिकट आयात नहीं करता। केवल सभी डिवाइसों वाला कनेक्शन ऐसा करता है, क्योंकि आयातित टिकट का कोई डिवाइस नहीं होता।",
+    "poll_off_hint": "केवल वेबहुक। जिन बदलावों का वेबहुक खो जाता है, वे बाद में नहीं लाए जाते।"
   }
 }

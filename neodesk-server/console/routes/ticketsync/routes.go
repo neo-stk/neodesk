@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/integrations"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/middleware"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/tickets"
 	core "github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 )
 
@@ -118,7 +119,11 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if h.refused(w, r, err) {
 		return
 	}
-	_ = h.d.LogAction(r, "ticket_sync_created", label(c))
+	details := label(c)
+	if verify, ok := c.Settings["tls_verify"].(bool); ok && !verify {
+		details += ": certificate verification off"
+	}
+	_ = h.d.LogAction(r, "ticket_sync_created", details)
 	v := s.ViewOf(c)
 	if secret != "" {
 		v.WebhookSecret = secret // shown once
@@ -228,7 +233,7 @@ func (h *handlers) run(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res, err := s.PollNow(r.Context(), c.ID)
+	res, err := s.SyncNow(r.Context(), c.ID)
 	if errors.Is(err, core.ErrBusy) {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.ticket_sync_busy", nil), "busy")
 		return
@@ -296,7 +301,21 @@ func (h *handlers) syncTicket(w http.ResponseWriter, r *http.Request) {
 		kit.Fail(w, r, http.StatusBadRequest, kit.T(r, "api_errors.ticket_sync_invalid_body", nil))
 		return
 	}
+	readable, err := tickets.MayRead(h.d, r, tid)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if !readable {
+		kit.Fail(w, r, http.StatusNotFound, kit.T(r, "api_errors.ticket_not_found", nil))
+		return
+	}
 	link, err := s.SyncTicket(r.Context(), c.ID, tid)
+	outcome := ""
+	if err != nil {
+		outcome = ", failed"
+	}
+	_ = h.d.LogAction(r, "ticket_sync_run", label(c)+": ticket #"+strconv.FormatInt(tid, 10)+outcome)
 	if err != nil {
 		var retryErr *core.ErrRetryable
 		var permErr *core.ErrPermanent

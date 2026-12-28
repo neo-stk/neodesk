@@ -13576,6 +13576,7 @@
     "section_webhook": "Příchozí webhook",
     "url": "URL Zammadu",
     "url_hint": "Základní adresa, např. https://zammad.example.com",
+    "url_http_hint": "Bez https se API token a tikety přenášejí nešifrovaně.",
     "api_token": "API token",
     "api_token_hint": "Osobní token s oprávněním ticket.agent.",
     "api_token_masked": "Uloženo. Ponechte jej beze změny.",
@@ -13597,7 +13598,6 @@
     "priority_from_remote": "Priorita: Zammad → NeoDesk",
     "internal_notes": "Interní poznámky",
     "internal_internal": "Ponechat interní",
-    "internal_public": "Sdílet veřejně",
     "internal_off": "Nesynchronizovat",
     "match_by_email": "Párovat řešitele podle e-mailu",
     "assignee_map": "Ruční mapování řešitelů",
@@ -13634,6 +13634,8 @@
     "source_poll": "Dotazování",
     "source_manual": "Ručně",
     "switched_on": "Připojení {name} zapnuto.",
-    "switched_off": "Připojení {name} vypnuto."
+    "switched_off": "Připojení {name} vypnuto.",
+    "import_scope": "Toto připojení neimportuje tikety ze Zammadu. Dělá to jen připojení pro všechna zařízení, protože importovaný tiket nemá zařízení.",
+    "poll_off_hint": "Pouze webhooky. Změny, jejichž webhook se ztratí, se později nenačtou."
   }
 }

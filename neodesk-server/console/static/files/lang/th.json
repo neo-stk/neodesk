@@ -13507,6 +13507,7 @@
     "section_webhook": "เว็บฮุคขาเข้า",
     "url": "URL ของ Zammad",
     "url_hint": "ที่อยู่หลัก เช่น https://zammad.example.com",
+    "url_http_hint": "หากไม่ใช้ https โทเค็น API และตั๋วจะถูกส่งโดยไม่เข้ารหัส",
     "api_token": "โทเค็น API",
     "api_token_hint": "โทเค็นส่วนบุคคลที่มีสิทธิ์ ticket.agent",
     "api_token_masked": "บันทึกแล้ว เว้นไว้ตามเดิมเพื่อเก็บไว้",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "ความสำคัญ: Zammad → NeoDesk",
     "internal_notes": "บันทึกภายใน",
     "internal_internal": "เก็บไว้ภายใน",
-    "internal_public": "แชร์สาธารณะ",
     "internal_off": "ไม่ซิงค์",
     "match_by_email": "จับคู่ผู้รับผิดชอบด้วยอีเมล",
     "assignee_map": "จับคู่ผู้รับผิดชอบด้วยตนเอง",
@@ -13565,6 +13565,8 @@
     "source_poll": "ตรวจสอบ",
     "source_manual": "ด้วยตนเอง",
     "switched_on": "เปิด {name} แล้ว",
-    "switched_off": "ปิด {name} แล้ว"
+    "switched_off": "ปิด {name} แล้ว",
+    "import_scope": "การเชื่อมต่อนี้ไม่นำเข้าตั๋วจาก Zammad เฉพาะการเชื่อมต่อสำหรับอุปกรณ์ทั้งหมดเท่านั้นที่นำเข้า เพราะตั๋วที่นำเข้าไม่มีอุปกรณ์",
+    "poll_off_hint": "ใช้เว็บฮุคเท่านั้น การเปลี่ยนแปลงที่เว็บฮุคสูญหายจะไม่ถูกดึงมาภายหลัง"
   }
 }

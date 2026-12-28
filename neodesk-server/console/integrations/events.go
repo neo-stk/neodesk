@@ -155,6 +155,9 @@ type Event struct {
 	// raised as a NeoDesk alert). The Wazuh target never sends an event of
 	// SourceWazuh back, so nothing loops between the two.
 	Source string `json:"source,omitempty"`
+	// Only names the one sink the event is for ("" for all): what only the
+	// ticket sync has to know.
+	Only string `json:"only,omitempty"`
 
 	// Key, when set, makes Emit keep only the first event with this key
 	// (a session row the signal server reports twice).

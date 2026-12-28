@@ -13642,6 +13642,7 @@
     "section_webhook": "Przychodzący webhook",
     "url": "URL Zammad",
     "url_hint": "Adres bazowy, np. https://zammad.example.com",
+    "url_http_hint": "Bez https token API i zgłoszenia są przesyłane bez szyfrowania.",
     "api_token": "Token API",
     "api_token_hint": "Token dostępu z uprawnieniem ticket.agent.",
     "api_token_masked": "Zapisane. Pozostaw bez zmian, aby zachować.",
@@ -13663,7 +13664,6 @@
     "priority_from_remote": "Priorytet: Zammad → NeoDesk",
     "internal_notes": "Notatki wewnętrzne",
     "internal_internal": "Zachowaj jako wewnętrzną",
-    "internal_public": "Udostępnij publicznie",
     "internal_off": "Nie synchronizuj",
     "match_by_email": "Dopasuj przypisanych po adresie e-mail",
     "assignee_map": "Ręczne mapowanie przypisań",
@@ -13700,6 +13700,8 @@
     "source_poll": "Odpytywanie",
     "source_manual": "Ręcznie",
     "switched_on": "Włączono {name}.",
-    "switched_off": "Wyłączono {name}."
+    "switched_off": "Wyłączono {name}.",
+    "import_scope": "To połączenie nie importuje zgłoszeń z Zammad. Robi to tylko połączenie dla wszystkich urządzeń, bo zaimportowane zgłoszenie nie ma urządzenia.",
+    "poll_off_hint": "Tylko webhooki. Zmiany, których webhook zaginie, nie są później pobierane."
   }
 }

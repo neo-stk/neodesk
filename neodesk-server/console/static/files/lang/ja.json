@@ -13501,6 +13501,7 @@
     "section_webhook": "受信 Webhook",
     "url": "Zammad URL",
     "url_hint": "ベースアドレス（例: https://zammad.example.com）",
+    "url_http_hint": "https を使わない場合、API トークンとチケットは暗号化されずに送信されます。",
     "api_token": "API トークン",
     "api_token_hint": "ticket.agent 権限のある個人アクセストークン。",
     "api_token_masked": "保存済みです。そのままにすると保持されます。",
@@ -13522,7 +13523,6 @@
     "priority_from_remote": "優先度: Zammad → NeoDesk",
     "internal_notes": "内部メモ",
     "internal_internal": "内部メモのまま",
-    "internal_public": "公開する",
     "internal_off": "同期しない",
     "match_by_email": "担当者をメールアドレスで一致",
     "assignee_map": "担当者の手動マッピング",
@@ -13559,6 +13559,8 @@
     "source_poll": "ポーリング",
     "source_manual": "手動",
     "switched_on": "{name} を有効にしました。",
-    "switched_off": "{name} を無効にしました。"
+    "switched_off": "{name} を無効にしました。",
+    "import_scope": "この接続は Zammad からチケットを取り込みません。取り込んだチケットにはデバイスがないため、すべてのデバイスを対象とする接続だけが取り込みます。",
+    "poll_off_hint": "Webhook のみ。Webhook が失われた変更は、後から取得されません。"
   }
 }

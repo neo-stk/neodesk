@@ -13507,6 +13507,7 @@
     "section_webhook": "Bejövő webhook",
     "url": "Zammad URL",
     "url_hint": "Alapcím, például https://zammad.example.com",
+    "url_http_hint": "https nélkül az API token és a jegyek titkosítás nélkül közlekednek.",
     "api_token": "API token",
     "api_token_hint": "Személyes token ticket.agent jogosultsággal.",
     "api_token_masked": "Mentve. Hagyd változatlanul a megtartáshoz.",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "Prioritás: Zammad → NeoDesk",
     "internal_notes": "Belső megjegyzések",
     "internal_internal": "Maradjon belső",
-    "internal_public": "Nyilvános megosztás",
     "internal_off": "Ne szinkronizáld",
     "match_by_email": "Felelősök párosítása e-mail alapján",
     "assignee_map": "Kézi felelős-leképezés",
@@ -13565,6 +13565,8 @@
     "source_poll": "Lekérdezés",
     "source_manual": "Kézi",
     "switched_on": "{name} bekapcsolva.",
-    "switched_off": "{name} kikapcsolva."
+    "switched_off": "{name} kikapcsolva.",
+    "import_scope": "Ez a kapcsolat nem importál jegyeket a Zammadból. Csak a minden eszközre érvényes kapcsolat teszi ezt, mert az importált jegyhez nem tartozik eszköz.",
+    "poll_off_hint": "Csak webhookok. Az elveszett webhookok változásait a rendszer később nem kéri le."
   }
 }

@@ -13501,6 +13501,7 @@
     "section_webhook": "수신 웹훅",
     "url": "Zammad URL",
     "url_hint": "기본 주소(예: https://zammad.example.com)",
+    "url_http_hint": "https를 사용하지 않으면 API 토큰과 티켓이 암호화되지 않은 상태로 전송됩니다.",
     "api_token": "API 토큰",
     "api_token_hint": "ticket.agent 권한이 있는 개인 액세스 토큰.",
     "api_token_masked": "저장됨. 유지하려면 그대로 두세요.",
@@ -13522,7 +13523,6 @@
     "priority_from_remote": "우선순위: Zammad → NeoDesk",
     "internal_notes": "내부 메모",
     "internal_internal": "내부용 유지",
-    "internal_public": "공개로 공유",
     "internal_off": "동기화 안 함",
     "match_by_email": "이메일 주소로 담당자 일치",
     "assignee_map": "수동 담당자 매핑",
@@ -13559,6 +13559,8 @@
     "source_poll": "폴링",
     "source_manual": "수동",
     "switched_on": "{name}을(를) 켰습니다.",
-    "switched_off": "{name}을(를) 껐습니다."
+    "switched_off": "{name}을(를) 껐습니다.",
+    "import_scope": "이 연결은 Zammad에서 티켓을 가져오지 않습니다. 가져온 티켓에는 기기가 없으므로 모든 기기용 연결만 가져옵니다.",
+    "poll_off_hint": "웹훅만 사용합니다. 웹훅이 유실된 변경 사항은 나중에 가져오지 않습니다."
   }
 }

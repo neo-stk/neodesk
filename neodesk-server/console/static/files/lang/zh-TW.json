@@ -13505,6 +13505,7 @@
     "section_webhook": "傳入 Webhook",
     "url": "Zammad 位址",
     "url_hint": "基礎位址，例如 https://zammad.example.com",
+    "url_http_hint": "不使用 https 時，API 權杖和工單會以未加密方式傳輸。",
     "api_token": "API 權杖",
     "api_token_hint": "具備 ticket.agent 權限的個人存取權杖。",
     "api_token_masked": "已儲存。保持不變即可保留。",
@@ -13526,7 +13527,6 @@
     "priority_from_remote": "優先權：Zammad 至 NeoDesk",
     "internal_notes": "內部備註",
     "internal_internal": "保持內部",
-    "internal_public": "公開分享",
     "internal_off": "不同步",
     "match_by_email": "依電子郵件比對負責人",
     "assignee_map": "手動負責人對應",
@@ -13563,6 +13563,8 @@
     "source_poll": "輪詢",
     "source_manual": "手動",
     "switched_on": "已啟用 {name}。",
-    "switched_off": "已停用 {name}。"
+    "switched_off": "已停用 {name}。",
+    "import_scope": "此連線不會從 Zammad 匯入工單。只有適用於所有裝置的連線才會匯入，因為匯入的工單沒有對應的裝置。",
+    "poll_off_hint": "僅使用 Webhook。Webhook 遺失的變更之後不會補抓。"
   }
 }

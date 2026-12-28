@@ -36,6 +36,36 @@
 // triggered by an outgoing write waits until the link and ID ledger rows
 // are committed.
 //
+// # What comes in
+//
+// A public comment an agent wrote in the external system goes on to the
+// person who asked, by mail or to the computer, while the ticket is open
+// (NewLocalComment.ForRequester). One the external system mailed to them is not
+// mailed again (NewLocalComment.Mailed). A mail that came in there under an agent's
+// address doesn't.
+// Comments of others are for the console only. Texts are cut to a mail's
+// length, and a connection takes in so many tickets and bytes of files an
+// hour (PerHour); the rest waits for a later poll. A change older than the
+// stored state (Link.RemoteUpdatedAt) brings only its new comments. With
+// "import new tickets" on, tickets of the target group are imported,
+// except those with the tag NeoDesk sets on its own.
+//
+// An imported ticket has no device: who reads it follows the setting for
+// tickets without a device (access.TicketReach). So only a connection for
+// all devices imports, and only tickets made after that was switched on.
+//
+// # What failed and what is under way
+//
+// A poll reads the tickets changed since its cursor, page by page, and the
+// cursor only moves past what was read. A ticket that couldn't be taken over
+// whole is read again (ticketsync_pending, kind "fetch"). What is sent is
+// noted before the request, so an attempt whose answer got lost, or another
+// instance, finds the article that is there instead of writing a second one
+// (pending.go).
+//
+// A ticket deleted here keeps its link as a marker and isn't imported again.
+// One deleted there is marked on the link and gets no more pushes.
+//
 // # Secrets and outgoing addresses
 //
 // API tokens and webhook signing secrets are sealed with the integrations

@@ -13507,6 +13507,7 @@
     "section_webhook": "Inkommande webhook",
     "url": "Zammad-URL",
     "url_hint": "Basadress, till exempel https://zammad.example.com",
+    "url_http_hint": "Utan https skickas API-token och ärenden okrypterat.",
     "api_token": "API-token",
     "api_token_hint": "Personlig åtkomsttoken med ticket.agent.",
     "api_token_masked": "Sparad. Lämna oförändrad för att behålla den.",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "Prioritet: Zammad till NeoDesk",
     "internal_notes": "Interna anteckningar",
     "internal_internal": "Behåll intern",
-    "internal_public": "Dela offentligt",
     "internal_off": "Synka inte",
     "match_by_email": "Matcha handläggare via e-post",
     "assignee_map": "Manuell handläggarmappning",
@@ -13565,6 +13565,8 @@
     "source_poll": "Hämtning",
     "source_manual": "Manuell",
     "switched_on": "{name} påslagen.",
-    "switched_off": "{name} avstängd."
+    "switched_off": "{name} avstängd.",
+    "import_scope": "Den här anslutningen importerar inga ärenden från Zammad. Bara en för alla enheter gör det, eftersom ett importerat ärende inte har någon enhet.",
+    "poll_off_hint": "Endast webhooks. Ändringar vars webhook går förlorad hämtas inte senare."
   }
 }

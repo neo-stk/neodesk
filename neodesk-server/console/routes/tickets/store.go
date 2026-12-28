@@ -80,6 +80,10 @@ const (
 	sourceMail = "mail"
 	// sourceSync: an external ticket system synced via console/ticketsync
 	sourceSync = "sync"
+	// sourceSyncOther is from_kind of a synced comment no agent of that
+	// system wrote: the console shows it, the app on the computer doesn't.
+	// Read back, it is "sync" with consoleOnly.
+	sourceSyncOther = "sync_other"
 )
 
 // id is the ticket's id as a statement parameter.
@@ -388,7 +392,12 @@ type comment struct {
 	// EditedAt is when its author last changed the text, null while it
 	// was never edited
 	EditedAt store.Time `json:"edited_at"`
+	// consoleOnly keeps a public comment from the ticket's computer
+	consoleOnly bool
 }
+
+// forComputer reports whether the app on the ticket's computer gets it.
+func (c comment) forComputer() bool { return !c.IsInternal.True() && !c.consoleOnly }
 
 // ticketComments lists a ticket's comments, oldest first.
 func ticketComments(ctx context.Context, db *store.DB, ticketID jsbind.Value) ([]comment, error) {
@@ -408,6 +417,9 @@ func ticketComments(ctx context.Context, db *store.DB, ticketID jsbind.Value) ([
 		if err := rows.Scan(&c.ID, &c.TicketID, &c.Author, &c.Body, &c.IsInternal, &c.CreatedAt, &c.From, &c.EditedAt); err != nil {
 			return nil, fmt.Errorf("%s: %w", doing, err)
 		}
+		if c.From == sourceSyncOther {
+			c.From, c.consoleOnly = sourceSync, true
+		}
 		comments = append(comments, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -417,8 +429,8 @@ func ticketComments(ctx context.Context, db *store.DB, ticketID jsbind.Value) ([
 }
 
 // addComment inserts a comment, moves the ticket's time of change and
-// returns the comment's id. from is sourceStaff, sourceDevice or
-// sourceMail.
+// returns the comment's id. from is sourceStaff, sourceDevice, sourceMail,
+// sourceSync or sourceSyncOther.
 func addComment(ctx context.Context, db *store.DB, ticketID jsbind.Value, author, body string, internal bool, from string) (jsbind.Cell, error) {
 	flag := jsbind.Bool(internal)
 	if !db.IsPostgres() {
@@ -429,7 +441,7 @@ func addComment(ctx context.Context, db *store.DB, ticketID jsbind.Value, author
 	}
 	insert := "INSERT INTO ticket_comments (ticket_id, author, body, is_internal) VALUES (?, ?, ?, ?)"
 	values := []jsbind.Value{ticketID, jsbind.String(author), jsbind.String(body), flag}
-	if from == sourceDevice || from == sourceMail || from == sourceSync {
+	if from != sourceStaff {
 		insert = "INSERT INTO ticket_comments (ticket_id, author, body, is_internal, from_kind) VALUES (?, ?, ?, ?, ?)"
 		values = append(values, jsbind.String(from))
 	}
@@ -491,6 +503,15 @@ func editComment(ctx context.Context, db *store.DB, id, ticketID jsbind.Value, b
 		return fmt.Errorf("edit comment %s: %w", id.ToString(), err)
 	}
 	return touchTicket(ctx, db, ticketID)
+}
+
+// deleteAttachment removes the row of an attachment, not its file.
+func deleteAttachment(ctx context.Context, db *store.DB, id jsbind.Value) error {
+	args, err := jsbind.Args(db.Dialect(), 1, id)
+	if err == nil {
+		_, err = db.Exec(ctx, "DELETE FROM ticket_attachments WHERE id = ?", args...)
+	}
+	return err
 }
 
 // deleteComment removes a comment and moves its ticket's time of change.

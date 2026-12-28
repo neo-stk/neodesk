@@ -13507,6 +13507,7 @@
     "section_webhook": "Saapuva webhook",
     "url": "Zammad-osoite",
     "url_hint": "Perusosoite, esimerkiksi https://zammad.example.com",
+    "url_http_hint": "Ilman https-yhteyttä API-tunnus ja tiketit kulkevat salaamattomina.",
     "api_token": "API-tunnus",
     "api_token_hint": "Henkilökohtainen tunnus ticket.agent-oikeudella.",
     "api_token_masked": "Tallennettu. Jätä ennalleen säilyttääksesi sen.",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "Kiireellisyys: Zammad → NeoDesk",
     "internal_notes": "Sisäiset muistiinpanot",
     "internal_internal": "Pidä sisäisenä",
-    "internal_public": "Jaa julkisesti",
     "internal_off": "Älä synkronoi",
     "match_by_email": "Yhdistä vastuuhenkilöt sähköpostilla",
     "assignee_map": "Vastuuhenkilöiden manuaalinen yhdistäminen",
@@ -13565,6 +13565,8 @@
     "source_poll": "Haku",
     "source_manual": "Manuaalinen",
     "switched_on": "{name} otettu käyttöön.",
-    "switched_off": "{name} poistettu käytöstä."
+    "switched_off": "{name} poistettu käytöstä.",
+    "import_scope": "Tämä yhteys ei tuo tikettejä Zammadista. Vain kaikkien laitteiden yhteys tuo niitä, koska tuodulla tiketillä ei ole laitetta.",
+    "poll_off_hint": "Vain webhookit. Muutoksia, joiden webhook katoaa, ei haeta myöhemmin."
   }
 }

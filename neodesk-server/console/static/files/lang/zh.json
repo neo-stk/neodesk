@@ -13501,6 +13501,7 @@
     "section_webhook": "入站 Webhook",
     "url": "Zammad 地址",
     "url_hint": "基础地址，例如 https://zammad.example.com",
+    "url_http_hint": "不使用 https 时，API 令牌和工单将以未加密方式传输。",
     "api_token": "API 令牌",
     "api_token_hint": "具有 ticket.agent 权限的个人访问令牌。",
     "api_token_masked": "已保存。保持不变即可保留。",
@@ -13522,7 +13523,6 @@
     "priority_from_remote": "优先级：Zammad 到 NeoDesk",
     "internal_notes": "内部备注",
     "internal_internal": "保持内部",
-    "internal_public": "公开共享",
     "internal_off": "不同步",
     "match_by_email": "按电子邮箱匹配经办人",
     "assignee_map": "手动经办人映射",
@@ -13559,6 +13559,8 @@
     "source_poll": "轮询",
     "source_manual": "手动",
     "switched_on": "已启用 {name}。",
-    "switched_off": "已停用 {name}。"
+    "switched_off": "已停用 {name}。",
+    "import_scope": "此连接不从 Zammad 导入工单。只有面向所有设备的连接才会导入，因为导入的工单没有对应的设备。",
+    "poll_off_hint": "仅使用 Webhook。Webhook 丢失的更改之后不会补取。"
   }
 }

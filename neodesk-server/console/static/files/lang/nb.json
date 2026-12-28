@@ -13507,6 +13507,7 @@
     "section_webhook": "Innkommende webhook",
     "url": "Zammad-URL",
     "url_hint": "Basisadresse, for eksempel https://zammad.example.com",
+    "url_http_hint": "Uten https sendes API-tokenet og sakene ukryptert.",
     "api_token": "API-token",
     "api_token_hint": "Personlig tilgangstoken med ticket.agent.",
     "api_token_masked": "Lagret. La det stå for å beholde det.",
@@ -13528,7 +13529,6 @@
     "priority_from_remote": "Prioritet: Zammad til NeoDesk",
     "internal_notes": "Interne notater",
     "internal_internal": "Hold intern",
-    "internal_public": "Del offentlig",
     "internal_off": "Ikke synkroniser",
     "match_by_email": "Match ansvarlige på e-post",
     "assignee_map": "Manuell tilordning av ansvarlige",
@@ -13565,6 +13565,8 @@
     "source_poll": "Henting",
     "source_manual": "Manuell",
     "switched_on": "{name} slått på.",
-    "switched_off": "{name} slått av."
+    "switched_off": "{name} slått av.",
+    "import_scope": "Denne tilkoblingen importerer ingen saker fra Zammad. Bare en for alle enheter gjør det, fordi en importert sak ikke har noen enhet.",
+    "poll_off_hint": "Kun webhooks. Endringer der webhooken går tapt, hentes ikke senere."
   }
 }

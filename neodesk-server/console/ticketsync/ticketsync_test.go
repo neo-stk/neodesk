@@ -1,6 +1,7 @@
 package ticketsync_test
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -145,7 +147,7 @@ func (f *fakeTickets) AddComment(ctx context.Context, req ticketsync.NewLocalCom
 	return id, nil
 }
 
-func (f *fakeTickets) Attach(_ context.Context, ticketID, commentID int64, by string, d ticketsync.AttachmentData, origin string) (int64, error) {
+func (f *fakeTickets) Attach(ctx context.Context, ticketID, commentID int64, by string, d ticketsync.AttachmentData, origin string, linked func(ctx context.Context, id int64) error) (int64, error) {
 	f.mu.Lock()
 	id := f.nextAtt
 	f.nextAtt++
@@ -161,6 +163,12 @@ func (f *fakeTickets) Attach(_ context.Context, ticketID, commentID int64, by st
 		Data: append([]byte(nil), d.Data...),
 	}
 	f.mu.Unlock()
+	if err := linked(ctx, id); err != nil {
+		f.mu.Lock()
+		delete(f.attachments, id)
+		f.mu.Unlock()
+		return 0, err
+	}
 	f.emit(integrations.Event{
 		Type: integrations.TicketChanged,
 		Data: map[string]any{
@@ -186,6 +194,7 @@ func (f *fakeTickets) TicketAttachments(_ context.Context, _ int64) ([]ticketsyn
 	for _, a := range f.attachments {
 		out = append(out, a.LocalAttachmentMeta)
 	}
+	slices.SortFunc(out, func(a, b ticketsync.LocalAttachmentMeta) int { return cmp.Compare(a.ID, b.ID) })
 	return out, nil
 }
 
@@ -220,13 +229,15 @@ func (f *fakeTickets) emit(ev integrations.Event) {
 
 func strPtr(s string) *string { return &s }
 
+func itoa(n int) string { return strconv.Itoa(n) }
+
 func sign(secret string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
-func newTestService(t *testing.T, db *store.DB, ft *fakeTickets, nowFn func() time.Time) *ticketsync.Service {
+func newTestService(t *testing.T, db *store.DB, ft *fakeTickets, nowFn func() time.Time, change ...func(*ticketsync.Options)) *ticketsync.Service {
 	t.Helper()
 	zammad.Register()
 	if err := integrations.Ensure(t.Context(), db); err != nil {
@@ -243,15 +254,18 @@ func newTestService(t *testing.T, db *store.DB, ft *fakeTickets, nowFn func() ti
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := ticketsync.New(ticketsync.Options{
+	options := ticketsync.Options{
 		DB:      db,
 		Box:     box,
 		Guard:   func() *integrations.Guard { return &integrations.Guard{AllowLoopback: true} },
 		Tickets: ft,
 		BaseURL: func() string { return "https://nd.example.com" },
 		Now:     nowFn,
-	})
-	return svc
+	}
+	for _, c := range change {
+		c(&options)
+	}
+	return ticketsync.New(options)
 }
 
 func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
@@ -279,6 +293,8 @@ func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
 				})
 			case r.Method == http.MethodPost && r.URL.Path == "/api/v1/tags/add":
 				_ = json.NewEncoder(w).Encode(map[string]any{"success": true})
+			case r.Method == http.MethodGet && r.URL.Path == "/api/v1/tags" && r.URL.Query().Get("o_id") == "201":
+				_ = json.NewEncoder(w).Encode(map[string]any{"tags": []string{"neodesk"}})
 			case r.Method == http.MethodPut && r.URL.Path == "/api/v1/tickets/200":
 				updateHits++
 				_ = json.NewEncoder(w).Encode(map[string]any{
@@ -298,9 +314,9 @@ func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
 			case r.Method == http.MethodGet && r.URL.Path == "/api/v1/ticket_attachment/200/703/88":
 				w.Header().Set("Content-Type", "text/plain")
 				_, _ = w.Write([]byte("trace"))
-			case r.Method == http.MethodGet && r.URL.Path == "/api/v1/tickets":
+			case r.Method == http.MethodPost && r.URL.Path == "/api/v1/tickets/search":
 				_ = json.NewEncoder(w).Encode([]map[string]any{
-					{"id": 200, "number": "90200", "title": "Router down", "group_id": 1, "state_id": 4, "priority_id": 3, "updated_at": "2026-12-28T10:10:00Z"},
+					{"id": 200, "number": "90200", "title": "Router down", "group": "Support", "state": "closed", "priority": "3 high", "owner_id": 9, "owner": "alice@example.com", "updated_at": "2026-12-28T10:10:00Z"},
 				})
 			}
 		}))
@@ -349,7 +365,7 @@ func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
 
 		// Echo webhook for the exact ticket & initial article #700 we just created:
 		// Layer 2 (article ledger) + Layer 3 (LastRemote*) must drop it without updates/comments.
-		echo := []byte(`{"ticket":{"id":200,"number":"90200","title":"Router down","state":{"name":"open"},"priority":{"name":"2 normal"},"group":{"name":"Support"},"owner":{"email":"alice@example.com"},"updated_at":"2026-12-28T10:00:00Z"},"article":{"id":700,"body":"Initial"}}`)
+		echo := []byte(`{"ticket":{"id":200,"number":"90200","title":"Router down","state":{"name":"open"},"priority":{"name":"2 normal"},"group":{"name":"Support"},"owner":{"email":"alice@example.com"},"updated_at":"2026-12-28T10:00:00Z"},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":700,"body":"Initial"}}`)
 		res, err := svc.HandleWebhook(t.Context(), conn.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(whSecret, echo)}},
 			RawBody: echo,
@@ -365,7 +381,7 @@ func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
 		}
 
 		// Real Zammad update: state closed, priority 3 high, owner bob, new internal comment + attachment.
-		remoteChange := []byte(`{"ticket":{"id":200,"number":"90200","title":"Router down","state":{"name":"closed"},"priority":{"name":"3 high"},"group":{"name":"Support"},"owner":{"email":"bob@example.com"},"updated_at":"2026-12-28T10:05:00Z"},"article":{"id":703,"from":"Bob Tech","body":"Replaced SFP","internal":true,"attachments":[{"id":88,"filename":"trace.txt","size":5,"preferences":{"Content-Type":"text/plain"}}]}}`)
+		remoteChange := []byte(`{"ticket":{"id":200,"number":"90200","title":"Router down","state":{"name":"closed"},"priority":{"name":"3 high"},"group":{"name":"Support"},"owner":{"email":"bob@example.com"},"updated_at":"2026-12-28T10:05:00Z"},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":703,"from":"Bob Tech","body":"Replaced SFP","internal":true,"attachments":[{"id":88,"filename":"trace.txt","size":5,"preferences":{"Content-Type":"text/plain"}}]}}`)
 		res, err = svc.HandleWebhook(t.Context(), conn.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(whSecret, remoteChange)}},
 			RawBody: remoteChange,
@@ -385,7 +401,7 @@ func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
 		}
 
 		// Reopen from remote via webhook with the same updated_at as the next poll:
-		// webhooks must not advance link.RemoteUpdatedAt (they only carry one article).
+		// webhooks must not hide the ticket from the poll (they only carry one article).
 		reopen := []byte(`{"ticket":{"id":200,"number":"90200","title":"Router down","state":{"name":"open"},"priority":{"name":"3 high"},"group":{"name":"Support"},"owner":{"email":"bob@example.com"},"updated_at":"2026-12-28T10:10:00Z"}}`)
 		if _, err := svc.HandleWebhook(t.Context(), conn.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(whSecret, reopen)}},
@@ -397,8 +413,8 @@ func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
 			t.Fatalf("expected reopened status 'open', got %q", ft.tickets[1].Status)
 		}
 
-		// import_new skips tickets containing "NeoDesk ticket #" and mismatched groups.
-		selfOriginated := []byte(`{"ticket":{"id":201,"title":"Loop","group":{"name":"Support"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"id":710,"body":"Body\nNeoDesk ticket #99: https://nd.example.com"}}`)
+		// import_new skips tickets NeoDesk made and mismatched groups.
+		selfOriginated := []byte(`{"ticket":{"id":201,"title":"Loop","group":{"name":"Support"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":710,"body":"Body"}}`)
 		res, err = svc.HandleWebhook(t.Context(), conn.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(whSecret, selfOriginated)}},
 			RawBody: selfOriginated,
@@ -406,7 +422,7 @@ func TestTwoWaySyncAndThreeLayerLoopGuard(t *testing.T) {
 		if err != nil || res.Imported != 0 || res.Skipped != 1 {
 			t.Fatalf("self-originated import should skip: %+v %v", res, err)
 		}
-		otherGroup := []byte(`{"ticket":{"id":202,"title":"Sales lead","group":{"name":"Sales"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"id":711,"body":"Hello"}}`)
+		otherGroup := []byte(`{"ticket":{"id":202,"title":"Sales lead","group":{"name":"Sales"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":711,"body":"Hello"}}`)
 		res, err = svc.HandleWebhook(t.Context(), conn.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(whSecret, otherGroup)}},
 			RawBody: otherGroup,
@@ -443,6 +459,17 @@ func TestInternalNoteModesAndAutoDisable(t *testing.T) {
 		statusCode := http.StatusGone
 
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v1/tags":
+				_, _ = w.Write([]byte(`{"tags":[]}`))
+				return
+			case "/api/v1/tickets/301":
+				_, _ = w.Write([]byte(`{"id":301,"number":"301","title":"Note mode","group":"Users","state":"open","priority":"2 normal","owner_id":1}`))
+				return
+			case "/api/v1/ticket_articles/by_ticket/301":
+				_, _ = w.Write([]byte(`[{"id":901,"from":"A","body":"Hello","internal":false}]`))
+				return
+			}
 			w.WriteHeader(statusCode)
 			_, _ = w.Write([]byte(`{"error":"gone"}`))
 		}))
@@ -494,12 +521,11 @@ func TestInternalNoteModesAndAutoDisable(t *testing.T) {
 			t.Fatalf("expected 20 failures over 6h to disable with 'failures', got enabled=%v reason=%q", got.Enabled, got.DisabledReason)
 		}
 
-		// 3. Internal note modes: "public" posts as public; "off" skips.
+		// 3. Internal note modes: "internal" stays internal; "off" skips.
 		mapping := (&zammad.Connector{}).DefaultMapping()
-		mapping.InternalNotes = ticketsync.InternalPublic
 		c3, wh3, err := svc.Create(t.Context(), ticketsync.Input{
 			Kind:    zammad.Kind,
-			Name:    strPtr("PublicNotes"),
+			Name:    strPtr("Notes"),
 			URL:     strPtr(srv.URL),
 			Mapping: &mapping,
 			Secrets: &map[string]string{"api_token": "tok"},
@@ -515,29 +541,29 @@ func TestInternalNoteModesAndAutoDisable(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		payload := []byte(`{"ticket":{"id":301,"number":"301","title":"Note mode","group":{"name":"Users"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"id":901,"from":"A","body":"Hello","internal":false}}`)
+		payload := []byte(`{"ticket":{"id":301,"number":"301","title":"Note mode","group":{"name":"Users"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":901,"from":"A","body":"Hello","internal":false}}`)
 		if _, err := svc.HandleWebhook(t.Context(), c3.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(wh3, payload)}},
 			RawBody: payload,
 		}); err != nil {
 			t.Fatal(err)
 		}
-		internalMsg := []byte(`{"ticket":{"id":301,"number":"301","title":"Note mode","group":{"name":"Users"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"id":902,"from":"A","body":"Secret note","internal":true}}`)
+		internalMsg := []byte(`{"ticket":{"id":301,"number":"301","title":"Note mode","group":{"name":"Users"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":902,"from":"A","body":"Secret note","internal":true}}`)
 		if _, err := svc.HandleWebhook(t.Context(), c3.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(wh3, internalMsg)}},
 			RawBody: internalMsg,
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if len(ft.comments[2]) != 1 || ft.comments[2][0].Internal {
-			t.Fatalf("expected internal note converted to public, got %+v", ft.comments[2])
+		if len(ft.comments[2]) != 1 || !ft.comments[2][0].Internal {
+			t.Fatalf("expected the internal note to stay internal, got %+v", ft.comments[2])
 		}
 		// Switch mode to "off": next internal article is skipped.
 		mapping.InternalNotes = ticketsync.InternalOff
 		if _, _, err := svc.Update(t.Context(), c3.ID, ticketsync.Input{Mapping: &mapping}); err != nil {
 			t.Fatal(err)
 		}
-		internalOff := []byte(`{"ticket":{"id":301,"number":"301","title":"Note mode","group":{"name":"Users"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"id":903,"from":"A","body":"Hidden","internal":true}}`)
+		internalOff := []byte(`{"ticket":{"id":301,"number":"301","title":"Note mode","group":{"name":"Users"},"state":{"name":"open"},"priority":{"name":"2 normal"}},"article":{"created_at":"2026-12-28T12:00:00Z","sender":"Customer","type":"note","internal":false,"preferences":{},"id":903,"from":"A","body":"Hidden","internal":true}}`)
 		res, err := svc.HandleWebhook(t.Context(), c3.ID, ticketsync.WebhookRequest{
 			Headers: http.Header{"X-Hub-Signature-256": {sign(wh3, internalOff)}},
 			RawBody: internalOff,

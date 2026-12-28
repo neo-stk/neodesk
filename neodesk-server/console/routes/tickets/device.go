@@ -410,7 +410,7 @@ func (h *handlers) deviceDetail(ctx context.Context, t *ticket) (deviceDetail, e
 	detail := deviceDetail{Ticket: rows[0], Comments: []deviceComment{}, Attachments: []deviceFile{}}
 	public := map[string]bool{}
 	for _, c := range comments {
-		if c.IsInternal.True() {
+		if !c.forComputer() {
 			continue
 		}
 		public[number(c.ID)] = true
@@ -446,9 +446,12 @@ func deviceFileOf(a attachment) deviceFile {
 // deviceCommentOf is a public comment as the computer gets it.
 func (h *handlers) deviceCommentOf(ctx context.Context, t *ticket, c comment) deviceComment {
 	out := deviceComment{ID: c.ID, From: c.From, Body: c.Body, CreatedAt: c.CreatedAt, EditedAt: c.EditedAt}
-	if c.From == sourceDevice {
+	switch c.From {
+	case sourceDevice:
 		out.AuthorName = t.Reporter.String
-	} else {
+	case sourceSync:
+		out.AuthorName = c.Author
+	default:
 		out.AuthorName = h.staffName(ctx, c.Author)
 	}
 	return out
@@ -544,7 +547,7 @@ func (h *handlers) downloadForAgent(w http.ResponseWriter, r *http.Request) {
 			comments, err = ticketComments(r.Context(), h.db, t.id())
 			public := map[string]bool{}
 			for _, c := range comments {
-				if !c.IsInternal.True() {
+				if c.forComputer() {
 					public[number(c.ID)] = true
 				}
 			}

@@ -84,6 +84,7 @@ beforeEach(() => {
 			section_webhook: 'Incoming webhook',
 			url: 'Zammad URL',
 			url_hint: 'Base address',
+			url_http_hint: 'Unencrypted without https.',
 			api_token: 'API token',
 			api_token_hint: 'Personal access token',
 			api_token_masked: 'Saved.',
@@ -101,6 +102,7 @@ beforeEach(() => {
 			import_new: 'Import new tickets',
 			poll_interval: 'Poll interval (seconds)',
 			poll_interval_hint: '0 or 60-86400',
+			poll_off_hint: 'Webhooks only, lost ones stay lost',
 			internal_notes: 'Internal notes',
 			internal_internal: 'Keep internal',
 			internal_public: 'Share publicly',
@@ -199,6 +201,33 @@ describe('TicketSyncSection', () => {
 		});
 		const secretDialog = await screen.findByRole('dialog', { name: 'Copy the webhook signing secret' });
 		expect(secretDialog).toHaveTextContent('whsec_once_shown_secret');
+	});
+
+	test('shows why a connection fails, and what an interval of 0 means', async () => {
+		const settings = { ...baseConn.settings, poll_interval_seconds: 0 };
+		serve({
+			[`GET ${BASE}/connections`]: {
+				connections: [{ ...baseConn, settings, last_error: 'Poll: Zammad answered HTTP 502' }]
+			}
+		});
+		render(TicketSyncSection, { orgs: [], groups: [] });
+		expect(await screen.findByText('Poll: Zammad answered HTTP 502')).toBeTruthy();
+		await userEvent.setup().click(screen.getByText('Fernhill Zammad'));
+		expect(await screen.findByText('Webhooks only, lost ones stay lost')).toBeTruthy();
+	});
+
+	test('says that an http address is not encrypted', async () => {
+		serve({ [`GET ${BASE}/connections`]: { connections: [] } });
+		const user = userEvent.setup();
+		render(TicketSyncSection, { orgs: [], groups: [] });
+		await user.click(await screen.findByRole('button', { name: 'Add connection' }));
+		const sheet = await screen.findByRole('dialog', { name: 'Add connection' });
+		const url = within(sheet).getByLabelText(/Zammad URL/);
+		await user.type(url, 'https://10.0.0.5');
+		expect(within(sheet).getByText('Base address')).toBeTruthy();
+		await user.clear(url);
+		await user.type(url, 'http://10.0.0.5');
+		expect(within(sheet).getByText('Unencrypted without https.')).toBeTruthy();
 	});
 
 	test('refuses masked token when origin changes and supports discover, test, run and log', async () => {

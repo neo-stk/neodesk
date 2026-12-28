@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/ticketsync"
 )
@@ -38,11 +39,19 @@ func verifySignature(secret string, headers http.Header, rawBody []byte) bool {
 	return false
 }
 
+// VerifyWebhook checks the HMAC signature of a delivery.
+func (c *Connector) VerifyWebhook(cc ticketsync.ClientContext, req ticketsync.WebhookRequest) error {
+	if !verifySignature(cc.Secrets[ticketsync.SecretWebhook], req.Headers, req.RawBody) {
+		return ticketsync.ErrWebhookUnauthorized
+	}
+	return nil
+}
+
 // ParseWebhook verifies the HMAC signature and extracts a RemoteChange from
 // Zammad's default webhook JSON payload.
 func (c *Connector) ParseWebhook(ctx context.Context, cc ticketsync.ClientContext, req ticketsync.WebhookRequest) ([]ticketsync.RemoteChange, error) {
-	if !verifySignature(cc.Secrets[ticketsync.SecretWebhook], req.Headers, req.RawBody) {
-		return nil, ticketsync.ErrWebhookUnauthorized
+	if err := c.VerifyWebhook(cc, req); err != nil {
+		return nil, err
 	}
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal(req.RawBody, &root); err != nil {
@@ -127,21 +136,69 @@ func (c *Connector) ParseWebhook(ctx context.Context, cc ticketsync.ClientContex
 
 	// Articles may be nested under ticket.article or top-level article, as
 	// an object or array.
-	articles := parseArticles(tk["article"])
-	if len(articles) == 0 {
-		articles = parseArticles(root["article"])
+	raw := tk["article"]
+	if !hasArticle(raw) {
+		raw = root["article"]
 	}
-	for i, art := range articles {
+	if hasArticle(raw) && !judgeable(raw) {
+		ch.ReadWhole = true
+		return []ticketsync.RemoteChange{ch}, nil
+	}
+	articles := parseArticles(raw)
+	described := false
+	for _, art := range articles {
 		if art.ID == 0 {
 			continue
 		}
 		body := articlePlainText(art)
-		if i == 0 && ch.Description == "" {
-			ch.Description = body
+		if !described && !art.Internal {
+			ch.Description, described = body, true
 		}
 		ch.Comments = append(ch.Comments, toCommentChange(art, body))
 	}
 	return []ticketsync.RemoteChange{ch}, nil
+}
+
+// hasArticle reports whether a payload's article member holds something.
+func hasArticle(raw json.RawMessage) bool {
+	switch strings.Join(strings.Fields(string(raw)), "") {
+	case "", "null", "{}", "[]", `""`:
+		return false
+	}
+	return true
+}
+
+// judgeable reports whether every article of a payload says who may see it and
+// who wrote it. Zammad's own payload does; one an administrator wrote may leave
+// something out, and what is missing isn't guessed.
+func judgeable(raw json.RawMessage) bool {
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) != nil {
+		list = []json.RawMessage{raw}
+	}
+	for _, one := range list {
+		var art struct {
+			ID          int64           `json:"id"`
+			Internal    *bool           `json:"internal"`
+			Sender      string          `json:"sender"`
+			Type        string          `json:"type"`
+			CreatedAt   time.Time       `json:"created_at"`
+			To          json.RawMessage `json:"to"`
+			Cc          json.RawMessage `json:"cc"`
+			Preferences map[string]any  `json:"preferences"`
+		}
+		var whole zArticle
+		if json.Unmarshal(one, &art) != nil || json.Unmarshal(one, &whole) != nil {
+			return false
+		}
+		if art.ID == 0 || art.CreatedAt.IsZero() || art.Internal == nil || strings.TrimSpace(art.Sender) == "" || strings.TrimSpace(art.Type) == "" || art.Preferences == nil {
+			return false
+		}
+		if strings.EqualFold(strings.TrimSpace(art.Type), "email") && (len(art.To) == 0 || len(art.Cc) == 0) {
+			return false
+		}
+	}
+	return true
 }
 
 func parseArticles(raw json.RawMessage) []zArticle {

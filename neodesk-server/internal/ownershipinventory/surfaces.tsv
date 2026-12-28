@@ -2075,6 +2075,7 @@ table	ticketsync_comments	console/ticketsync/store	tenant-resource
 table	ticketsync_connections	console/ticketsync/store	tenant-resource
 table	ticketsync_links	console/ticketsync/store	tenant-resource
 table	ticketsync_log	console/ticketsync/store	tenant-resource
+table	ticketsync_pending	console/ticketsync/store	tenant-resource
 table	user_avatars	console/store	identity
 table	user_dashboards	console/store	identity
 table	user_group_members	console/store	identity

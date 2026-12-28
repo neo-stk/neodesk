@@ -174,10 +174,20 @@ func Parse(raw []byte) (*Parsed, error) {
 	p.Report = strings.EqualFold(mediatype, "multipart/report")
 	text := w.part(partHeader(m.Header), m.Body, 0)
 	p.Text = strings.TrimSpace(clean(text))
-	if n := []rune(p.Text); len(n) > MaxText {
-		p.Text = strings.TrimSpace(string(n[:MaxText])) + "\n[…]"
-	}
+	p.Text = CutText(p.Text)
 	return p, nil
+}
+
+// CutText keeps a text another system sent within MaxText; a longer one
+// ends in "[…]".
+func CutText(s string) string {
+	if len(s) <= MaxText {
+		return s
+	}
+	if n := []rune(s); len(n) > MaxText {
+		return strings.TrimSpace(string(n[:MaxText])) + "\n[…]"
+	}
+	return s
 }
 
 // partHeader gives a header's values by name, for the message and for a

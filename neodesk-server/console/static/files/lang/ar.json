@@ -13754,6 +13754,7 @@
     "section_webhook": "ويب هوك وارد",
     "url": "عنوان Zammad",
     "url_hint": "العنوان الأساسي، مثل https://zammad.example.com",
+    "url_http_hint": "من دون https يُنقل رمز API والتذاكر بلا تشفير.",
     "api_token": "رمز API",
     "api_token_hint": "رمز وصول شخصي بصلاحية ticket.agent.",
     "api_token_masked": "محفوظ. اتركه كما هو للاحتفاظ به.",
@@ -13775,7 +13776,6 @@
     "priority_from_remote": "الأولوية: Zammad إلى NeoDesk",
     "internal_notes": "الملاحظات الداخلية",
     "internal_internal": "إبقاء داخلية",
-    "internal_public": "مشاركة علنية",
     "internal_off": "عدم المزامنة",
     "match_by_email": "مطابقة المكلّفين حسب البريد الإلكتروني",
     "assignee_map": "تعيين المكلّفين يدويًا",
@@ -13812,6 +13812,8 @@
     "source_poll": "استطلاع",
     "source_manual": "يدوي",
     "switched_on": "تم تشغيل {name}.",
-    "switched_off": "تم إيقاف {name}."
+    "switched_off": "تم إيقاف {name}.",
+    "import_scope": "لا يستورد هذا الاتصال تذاكر من Zammad. وحده الاتصال الخاص بجميع الأجهزة يفعل ذلك، لأن التذكرة المستوردة ليس لها جهاز.",
+    "poll_off_hint": "ويب هوك فقط. التغييرات التي يضيع الويب هوك الخاص بها لا تُجلب لاحقًا."
   }
 }

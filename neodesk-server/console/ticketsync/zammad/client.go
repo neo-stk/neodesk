@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ const (
 	userAgent     = "NeoDesk-TicketSync/1"
 	maxJSONBytes  = 8 << 20
 	unassignedUID = 1 // Zammad built-in unassigned system user ("-")
+	ownTag        = "neodesk"
 )
 
 type apiClient struct {
@@ -70,6 +72,9 @@ func (a *apiClient) doJSON(ctx context.Context, method, path string, body any, o
 		return sanitizeNetError(err)
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		if out != nil && len(data) > maxJSONBytes {
+			return &ticketsync.ErrPermanent{Status: resp.StatusCode, Message: "Zammad's answer is too large (more than 8 MB)", TooLarge: true}
+		}
 		if out == nil || len(bytes.TrimSpace(data)) == 0 {
 			return nil
 		}
@@ -78,7 +83,7 @@ func (a *apiClient) doJSON(ctx context.Context, method, path string, body any, o
 		}
 		return nil
 	}
-	return classifyHTTPError(resp, data)
+	return a.httpError(resp, data)
 }
 
 func (a *apiClient) download(ctx context.Context, path string) ([]byte, string, error) {
@@ -95,7 +100,7 @@ func (a *apiClient) download(ctx context.Context, path string) ([]byte, string, 
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return nil, "", classifyHTTPError(resp, data)
+		return nil, "", a.httpError(resp, data)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, ticketsync.MaxAttachmentSize+1))
 	if err != nil {
@@ -117,6 +122,15 @@ func sanitizeNetError(err error) error {
 		return &ticketsync.ErrRetryable{Message: "Zammad connection failed: " + ue.Err.Error()}
 	}
 	return &ticketsync.ErrRetryable{Message: "Zammad connection failed: " + err.Error()}
+}
+
+// httpError is the error of an answer that isn't 2xx. Its text is shown and
+// logged, so the token is taken out of it: a server may repeat the request.
+func (a *apiClient) httpError(resp *http.Response, body []byte) error {
+	if a.token != "" {
+		body = bytes.ReplaceAll(body, []byte(a.token), []byte("…"))
+	}
+	return classifyHTTPError(resp, body)
 }
 
 func classifyHTTPError(resp *http.Response, body []byte) error {
@@ -209,10 +223,10 @@ type zRole struct {
 }
 
 type zAttachment struct {
-	ID          int64             `json:"id"`
-	Filename    string            `json:"filename"`
-	Size        json.RawMessage   `json:"size"`
-	Preferences map[string]any    `json:"preferences"`
+	ID          int64           `json:"id"`
+	Filename    string          `json:"filename"`
+	Size        json.RawMessage `json:"size"`
+	Preferences map[string]any  `json:"preferences"`
 }
 
 func (a zAttachment) sizeBytes() int64 {
@@ -238,13 +252,17 @@ type zArticle struct {
 	TicketID    int64           `json:"ticket_id"`
 	Sender      string          `json:"sender"`
 	Type        string          `json:"type"`
+	CreatedAt   string          `json:"created_at"`
 	From        string          `json:"from"`
+	To          string          `json:"to"`
+	Cc          string          `json:"cc"`
 	Subject     string          `json:"subject"`
 	Body        string          `json:"body"`
 	ContentType string          `json:"content_type"`
 	Internal    bool            `json:"internal"`
 	CreatedBy   json.RawMessage `json:"created_by"`
 	Attachments []zAttachment   `json:"attachments"`
+	Preferences json.RawMessage `json:"preferences"`
 }
 
 func (a zArticle) createdByName() string {
@@ -269,14 +287,20 @@ func (a zArticle) createdByName() string {
 }
 
 type zTicket struct {
-	ID         int64   `json:"id"`
-	Number     string  `json:"number"`
-	Title      string  `json:"title"`
-	GroupID    int64   `json:"group_id"`
-	StateID    int64   `json:"state_id"`
-	PriorityID int64   `json:"priority_id"`
-	OwnerID    int64   `json:"owner_id"`
-	CustomerID int64   `json:"customer_id"`
+	ID         int64  `json:"id"`
+	Number     string `json:"number"`
+	Title      string `json:"title"`
+	GroupID    int64  `json:"group_id"`
+	StateID    int64  `json:"state_id"`
+	PriorityID int64  `json:"priority_id"`
+	OwnerID    int64  `json:"owner_id"`
+	CustomerID int64  `json:"customer_id"`
+	// The names come with expand=true: a login for the people
+	Group      string  `json:"group"`
+	State      string  `json:"state"`
+	Priority   string  `json:"priority"`
+	Owner      string  `json:"owner"`
+	Customer   string  `json:"customer"`
 	ArticleIDs []int64 `json:"article_ids"`
 	UpdatedAt  string  `json:"updated_at"`
 	CreatedAt  string  `json:"created_at"`
@@ -485,6 +509,62 @@ func encodeAttachments(atts []ticketsync.AttachmentData) []map[string]any {
 	return out
 }
 
+// TicketText is the first article of a ticket NeoDesk makes.
+func (c *Connector) TicketText(req ticketsync.CreateTicketRequest) string {
+	return formatInitialBody(req)
+}
+
+// CommentText is the article of a comment, with who wrote it.
+func (c *Connector) CommentText(req ticketsync.AddCommentRequest) string {
+	if req.Author == "" {
+		return req.Body
+	}
+	return req.Author + ":\n" + req.Body
+}
+
+// AttachmentText is the article of a file.
+func (c *Connector) AttachmentText(req ticketsync.AddAttachmentRequest) string {
+	body := "Attached file: " + req.Attachment.Name
+	if req.UploadedBy != "" {
+		body += " (" + req.UploadedBy + ")"
+	}
+	return body
+}
+
+// FindTicket looks among the newest tickets of the title for the one whose
+// first article is the one CreateTicket writes.
+func (c *Connector) FindTicket(ctx context.Context, cc ticketsync.ClientContext, req ticketsync.CreateTicketRequest) (*ticketsync.RemoteTicket, error) {
+	api := newClient(cc.Connection.URL, cc.Secrets["api_token"], cc.HTTP)
+	var tickets []zTicket
+	if err := api.doJSON(ctx, http.MethodPost, "/api/v1/tickets/search?expand=true", map[string]any{
+		"condition": map[string]any{"ticket.title": map[string]any{"operator": "is", "value": req.Title}},
+		"sort_by":   "created_at", "order_by": "desc", "per_page": 20, "page": 1,
+	}, &tickets); err != nil {
+		return nil, err
+	}
+	want := strings.Join(strings.Fields(c.TicketText(req)), " ")
+	for _, tk := range tickets {
+		id := strconv.FormatInt(tk.ID, 10)
+		var articles []zArticle
+		if err := api.doJSON(ctx, http.MethodGet, "/api/v1/ticket_articles/by_ticket/"+id, nil, &articles); err != nil {
+			return nil, err
+		}
+		if len(articles) == 0 || strings.Join(strings.Fields(articlePlainText(articles[0])), " ") != want {
+			continue
+		}
+		owner := ""
+		if tk.OwnerID > unassignedUID {
+			owner = tk.Owner
+		}
+		return &ticketsync.RemoteTicket{
+			RemoteID: id, RemoteNumber: tk.Number, RemoteURL: c.TicketURL(cc.Connection, id),
+			InitialRemoteCommentID: strconv.FormatInt(articles[0].ID, 10), State: tk.State, Priority: tk.Priority, Owner: owner, Title: tk.Title,
+			Attachments: matchAttachmentRefs(req.Attachments, articles[0].Attachments),
+		}, nil
+	}
+	return nil, nil
+}
+
 func (c *Connector) CreateTicket(ctx context.Context, cc ticketsync.ClientContext, req ticketsync.CreateTicketRequest) (ticketsync.RemoteTicket, error) {
 	api := newClient(cc.Connection.URL, cc.Secrets["api_token"], cc.HTTP)
 	group := settingString(cc.Connection.Settings, "group")
@@ -511,6 +591,8 @@ func (c *Connector) CreateTicket(ctx context.Context, cc ticketsync.ClientContex
 		"title":   req.Title,
 		"group":   group,
 		"article": article,
+		// Set with the ticket, so its first webhook finds the tag
+		"tags": ownTag,
 	}
 	if req.Status != "" {
 		payload["state"] = req.Status
@@ -550,7 +632,6 @@ func (c *Connector) CreateTicket(ctx context.Context, cc ticketsync.ClientContex
 		Priority:     req.Priority,
 		Owner:        ownerEmail,
 		Title:        created.Title,
-		UpdatedAt:    created.UpdatedAt,
 	}
 	if len(created.ArticleIDs) > 0 {
 		rt.InitialRemoteCommentID = strconv.FormatInt(created.ArticleIDs[0], 10)
@@ -564,13 +645,31 @@ func (c *Connector) CreateTicket(ctx context.Context, cc ticketsync.ClientContex
 			rt.Attachments = matchAttachmentRefs(req.Attachments, first.Attachments)
 		}
 	}
-	// Best-effort tag so Zammad agents can filter synced tickets.
+	// The tag again, for a Zammad that doesn't take it with the ticket.
+	// Agents filter synced tickets by it and MadeByNeoDesk reads it.
 	_ = api.doJSON(ctx, http.MethodPost, "/api/v1/tags/add", map[string]any{
-		"item":   "neodesk",
+		"item":   ownTag,
 		"object": "Ticket",
 		"o_id":   created.ID,
 	}, nil)
 	return rt, nil
+}
+
+// MadeByNeoDesk reports whether the ticket has the tag CreateTicket sets.
+func (c *Connector) MadeByNeoDesk(ctx context.Context, cc ticketsync.ClientContext, remoteID string) (bool, error) {
+	api := newClient(cc.Connection.URL, cc.Secrets["api_token"], cc.HTTP)
+	var found struct {
+		Tags []string `json:"tags"`
+	}
+	if err := api.doJSON(ctx, http.MethodGet, "/api/v1/tags?object=Ticket&o_id="+url.QueryEscape(remoteID), nil, &found); err != nil {
+		return false, err
+	}
+	for _, tag := range found.Tags {
+		if strings.EqualFold(strings.TrimSpace(tag), ownTag) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func matchAttachmentRefs(local []ticketsync.AttachmentData, remote []zAttachment) []ticketsync.SyncedAttachmentRef {
@@ -651,13 +750,9 @@ func (c *Connector) AddComment(ctx context.Context, cc ticketsync.ClientContext,
 	if err != nil {
 		return ticketsync.RemoteComment{}, &ticketsync.ErrPermanent{Message: "invalid Zammad ticket ID"}
 	}
-	body := req.Body
-	if req.Author != "" {
-		body = req.Author + ":\n" + body
-	}
 	payload := map[string]any{
 		"ticket_id":    tid,
-		"body":         body,
+		"body":         c.CommentText(req),
 		"content_type": "text/plain",
 		"type":         "note",
 		"internal":     req.Internal,
@@ -681,16 +776,12 @@ func (c *Connector) AddAttachment(ctx context.Context, cc ticketsync.ClientConte
 	if err != nil {
 		return ticketsync.RemoteAttachment{}, &ticketsync.ErrPermanent{Message: "invalid Zammad ticket ID"}
 	}
-	body := "Attached file: " + req.Attachment.Name
-	if req.UploadedBy != "" {
-		body += " (" + req.UploadedBy + ")"
-	}
 	payload := map[string]any{
 		"ticket_id":    tid,
-		"body":         body,
+		"body":         c.AttachmentText(req),
 		"content_type": "text/plain",
 		"type":         "note",
-		"internal":     false,
+		"internal":     req.Internal,
 		"attachments":  encodeAttachments([]ticketsync.AttachmentData{req.Attachment}),
 	}
 	var created zArticle
@@ -722,110 +813,179 @@ func (c *Connector) DownloadAttachment(ctx context.Context, cc ticketsync.Client
 	}, nil
 }
 
-func (c *Connector) PollChanges(ctx context.Context, cc ticketsync.ClientContext, links []ticketsync.Link, since time.Time) ([]ticketsync.RemoteChange, error) {
+const (
+	// pollPageSize is how many tickets one search gives
+	pollPageSize = 100
+	// pollOverlap is how far a poll goes back behind the last one: a change
+	// gets its time before Zammad saves it
+	pollOverlap = 2 * time.Minute
+)
+
+// PollChanges reads one page of the tickets changed since the cursor, the oldest
+// change first. The plain ticket list doesn't do: Zammad ignores a sorting there
+// and gives the oldest tickets (7.3). A search with a condition reads the
+// database and needs no Elasticsearch.
+//
+// The cursor is the time of the last ticket seen, so a page doesn't lose one when
+// an earlier ticket changes and moves to the end. Tickets that changed in the
+// same moment and fill a whole page are read on by page number ("time#page").
+func (c *Connector) PollChanges(ctx context.Context, cc ticketsync.ClientContext, req ticketsync.PollRequest) (ticketsync.PollPage, error) {
 	api := newClient(cc.Connection.URL, cc.Secrets["api_token"], cc.HTTP)
-	importNew := settingBool(cc.Connection.Settings, "import_new", false)
-	if len(links) == 0 && !importNew {
-		return nil, nil
-	}
-	states, prios, groups, err := api.loadRefs(ctx)
+	from, number, _ := strings.Cut(req.Cursor, "#")
+	page, _ := strconv.Atoi(number)
+	page = max(page, 1)
+	since, err := time.Parse(time.RFC3339Nano, from)
 	if err != nil {
-		return nil, err
+		since, page = req.Since, 1
+	}
+	if req.First {
+		since, page = since.Add(-pollOverlap), 1
+	}
+	out := ticketsync.PollPage{Cursor: req.Cursor, Failed: map[string]error{}}
+	var tickets []zTicket
+	if err := api.doJSON(ctx, http.MethodPost, "/api/v1/tickets/search?expand=true", map[string]any{
+		"condition": map[string]any{"ticket.updated_at": map[string]any{"operator": "after (absolute)", "value": since.UTC().Format(time.RFC3339Nano)}},
+		"sort_by":   "updated_at", "order_by": "asc", "per_page": pollPageSize, "page": page,
+	}, &tickets); err != nil {
+		return out, err
 	}
 	targetGroup := settingString(cc.Connection.Settings, "group")
-	linkByID := make(map[string]ticketsync.Link, len(links))
-	for _, l := range links {
-		linkByID[l.RemoteID] = l
-	}
-
-	ticketsMap := map[string]zTicket{}
-	var recent []zTicket
-	if err := api.doJSON(ctx, http.MethodGet, "/api/v1/tickets?per_page=100&sort_by=updated_at&order_by=desc", nil, &recent); err != nil {
-		return nil, err
-	}
-	for _, tk := range recent {
-		ticketsMap[strconv.FormatInt(tk.ID, 10)] = tk
-	}
-	// Ensure any linked ticket outside the newest 100 is still checked.
-	for id := range linkByID {
-		if _, ok := ticketsMap[id]; ok {
-			continue
+	users := map[int64]zUser{}
+	seen, seenErr := time.Parse(time.RFC3339Nano, from)
+	for _, tk := range tickets {
+		id := strconv.FormatInt(tk.ID, 10)
+		if req.Waiting[id] && seenErr == nil {
+			if at, err := time.Parse(time.RFC3339Nano, tk.UpdatedAt); err == nil && !at.After(seen) {
+				continue
+			}
 		}
-		var tk zTicket
-		if err := api.doJSON(ctx, http.MethodGet, "/api/v1/tickets/"+url.PathEscape(id), nil, &tk); err == nil && tk.ID > 0 {
-			ticketsMap[id] = tk
-		}
-	}
-
-	userCache := map[int64]zUser{}
-	lookupUser := func(id int64) zUser {
-		if id <= 0 || id == unassignedUID {
-			return zUser{}
-		}
-		if u, ok := userCache[id]; ok {
-			return u
-		}
-		var u zUser
-		if err := api.doJSON(ctx, http.MethodGet, "/api/v1/users/"+strconv.FormatInt(id, 10), nil, &u); err == nil {
-			userCache[id] = u
-		}
-		return u
-	}
-
-	var out []ticketsync.RemoteChange
-	for id, tk := range ticketsMap {
-		link, linked := linkByID[id]
+		link, linked := req.Links[id]
 		if linked {
-			if tk.UpdatedAt != "" && tk.UpdatedAt == link.RemoteUpdatedAt {
+			if link.Deleted() || !link.RemoteGone && tk.UpdatedAt != "" && tk.UpdatedAt == link.RemoteUpdatedAt {
 				continue
 			}
 		} else {
-			if !importNew {
+			if !req.ImportNew || !strings.EqualFold(tk.Group, targetGroup) {
 				continue
 			}
-			if !strings.EqualFold(groups[tk.GroupID], targetGroup) {
-				continue
-			}
-			if createdAt, err := time.Parse(time.RFC3339Nano, tk.CreatedAt); err == nil && !since.IsZero() && createdAt.Before(since) {
+			if created, err := time.Parse(time.RFC3339Nano, tk.CreatedAt); err == nil && created.Before(req.ImportSince) {
 				continue
 			}
 		}
-		var articles []zArticle
-		if err := api.doJSON(ctx, http.MethodGet, "/api/v1/ticket_articles/by_ticket/"+url.PathEscape(id), nil, &articles); err != nil {
-			return nil, err
-		}
-		ch := ticketsync.RemoteChange{
-			RemoteID:     id,
-			RemoteNumber: tk.Number,
-			RemoteURL:    c.TicketURL(cc.Connection, id),
-			Title:        tk.Title,
-			Group:        groups[tk.GroupID],
-			State:        states[tk.StateID],
-			Priority:     prios[tk.PriorityID],
-			UpdatedAt:    tk.UpdatedAt,
-			HasState:     states[tk.StateID] != "",
-			HasPriority:  prios[tk.PriorityID] != "",
-			HasOwner:     true,
-			HasTitle:     tk.Title != "",
-		}
-		if tk.OwnerID > 0 && tk.OwnerID != unassignedUID {
-			ch.Owner = lookupUser(tk.OwnerID).identifier()
-		}
-		if !linked && tk.CustomerID > 0 {
-			cu := lookupUser(tk.CustomerID)
-			ch.CustomerName = cu.displayName()
-			ch.CustomerEmail = cu.Email
-		}
-		for i, art := range articles {
-			body := articlePlainText(art)
-			if i == 0 && !linked {
-				ch.Description = body
+		ch, err := c.readTicket(ctx, api, cc.Connection, tk, users)
+		if err != nil {
+			if ctx.Err() != nil {
+				return out, ctx.Err()
 			}
-			ch.Comments = append(ch.Comments, toCommentChange(art, body))
+			out.Failed[id] = err
+			var retryable *ticketsync.ErrRetryable
+			if errors.As(err, &retryable) && len(out.Failed) >= 3 && len(out.Changes) == 0 {
+				// Zammad is away, not three of its tickets
+				return out, err
+			}
+			continue
 		}
-		out = append(out, ch)
+		out.Changes = append(out.Changes, ch)
+	}
+	if len(tickets) > 0 {
+		last := tickets[len(tickets)-1].UpdatedAt
+		out.Cursor = last
+		if out.More = len(tickets) == pollPageSize; out.More && tickets[0].UpdatedAt == last {
+			out.Cursor = last + "#1"
+			if at, err := time.Parse(time.RFC3339Nano, last); err == nil && at.Equal(since) {
+				out.Cursor = last + "#" + strconv.Itoa(page+1)
+			}
+		}
 	}
 	return out, nil
+}
+
+// FetchTicket reads one ticket with all its articles.
+func (c *Connector) FetchTicket(ctx context.Context, cc ticketsync.ClientContext, remoteID string) (ticketsync.RemoteChange, error) {
+	api := newClient(cc.Connection.URL, cc.Secrets["api_token"], cc.HTTP)
+	var tk zTicket
+	if err := api.doJSON(ctx, http.MethodGet, "/api/v1/tickets/"+url.PathEscape(remoteID)+"?expand=true", nil, &tk); err != nil {
+		var perm *ticketsync.ErrPermanent
+		if errors.As(err, &perm) && perm.Status == http.StatusNotFound {
+			return ticketsync.RemoteChange{}, ticketsync.ErrRemoteGone
+		}
+		return ticketsync.RemoteChange{}, err
+	}
+	if strconv.FormatInt(tk.ID, 10) != remoteID {
+		return ticketsync.RemoteChange{}, &ticketsync.ErrRetryable{Status: http.StatusOK, Message: "Zammad answered without the ticket"}
+	}
+	return c.readTicket(ctx, api, cc.Connection, tk, map[int64]zUser{})
+}
+
+// readTicket makes the change of a ticket read with expand=true, with every
+// article it has.
+func (c *Connector) readTicket(ctx context.Context, api *apiClient, conn *ticketsync.Connection, tk zTicket, users map[int64]zUser) (ticketsync.RemoteChange, error) {
+	id := strconv.FormatInt(tk.ID, 10)
+	var articles []zArticle
+	tooLarge := false
+	if err := api.doJSON(ctx, http.MethodGet, "/api/v1/ticket_articles/by_ticket/"+id, nil, &articles); err != nil {
+		var permanent *ticketsync.ErrPermanent
+		if tooLarge = errors.As(err, &permanent) && permanent.TooLarge; !tooLarge {
+			return ticketsync.RemoteChange{}, err
+		}
+		articles = nil
+	}
+	// A token without the right to read people gets a login only
+	person := func(id int64, login string) zUser {
+		if u, ok := users[id]; ok {
+			return u
+		}
+		u := zUser{Login: login}
+		if err := api.doJSON(ctx, http.MethodGet, "/api/v1/users/"+strconv.FormatInt(id, 10), nil, &u); err != nil || u.identifier() == "" {
+			u = zUser{Login: login}
+		}
+		if u.Email == "" && strings.Contains(login, "@") {
+			u.Email = login
+		}
+		users[id] = u
+		return u
+	}
+	ch := ticketsync.RemoteChange{
+		RemoteID:     id,
+		RemoteNumber: tk.Number,
+		RemoteURL:    c.TicketURL(conn, id),
+		Title:        tk.Title,
+		Group:        tk.Group,
+		State:        tk.State,
+		Priority:     tk.Priority,
+		CreatedAt:    tk.CreatedAt,
+		UpdatedAt:    tk.UpdatedAt,
+		Whole:        true,
+		TooLarge:     tooLarge,
+		HasState:     tk.State != "",
+		HasPriority:  tk.Priority != "",
+		HasTitle:     tk.Title != "",
+	}
+	switch {
+	case tk.OwnerID == unassignedUID:
+		ch.HasOwner = true
+	case tk.OwnerID > unassignedUID:
+		owner := tk.Owner
+		if !strings.Contains(owner, "@") {
+			owner = person(tk.OwnerID, owner).identifier()
+		}
+		// Not knowing who it is isn't "nobody"
+		ch.Owner, ch.HasOwner = owner, owner != ""
+	}
+	if tk.CustomerID > 0 {
+		cu := person(tk.CustomerID, tk.Customer)
+		ch.CustomerName = cu.displayName()
+		ch.CustomerEmail = cu.Email
+	}
+	described := false
+	for _, art := range articles {
+		body := articlePlainText(art)
+		if !described && !art.Internal {
+			ch.Description, described = body, true
+		}
+		ch.Comments = append(ch.Comments, toCommentChange(art, body))
+	}
+	return ch, nil
 }
 
 func articlePlainText(art zArticle) string {
@@ -833,6 +993,43 @@ func articlePlainText(art zArticle) string {
 		return stripHTML(art.Body)
 	}
 	return strings.TrimSpace(art.Body)
+}
+
+// byAgent reports whether an agent wrote the article in Zammad. The sender
+// (Agent, Customer or System) alone doesn't say: Zammad goes by the From line,
+// so a mail that comes in under an agent's address counts as an agent's too.
+// Every mail that comes in has the auto-response marks in its preferences, and
+// one sent from Zammad has the address it went out from (7.3).
+func (art zArticle) byAgent() bool {
+	if !strings.EqualFold(strings.TrimSpace(art.Sender), "Agent") {
+		return false
+	}
+	var marks map[string]json.RawMessage
+	_ = json.Unmarshal(art.Preferences, &marks)
+	for _, incoming := range []string{"send-auto-response", "is-auto-response"} {
+		if _, ok := marks[incoming]; ok {
+			return false
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(art.Type)) {
+	case "":
+		return false
+	case "email":
+		_, ok := marks["email_address_id"]
+		return ok
+	}
+	return true
+}
+
+// addresses are the mail addresses of a To or Cc line, none when it can't be
+// read.
+func addresses(line string) []string {
+	list, _ := mail.ParseAddressList(line)
+	out := make([]string, 0, len(list))
+	for _, a := range list {
+		out = append(out, a.Address)
+	}
+	return out
 }
 
 func toCommentChange(art zArticle, body string) ticketsync.RemoteCommentChange {
@@ -845,6 +1042,10 @@ func toCommentChange(art zArticle, body string) ticketsync.RemoteCommentChange {
 		Author:          author,
 		Body:            body,
 		Internal:        art.Internal,
+		FromAgent:       art.byAgent(),
+		ByMail:          strings.EqualFold(strings.TrimSpace(art.Type), "email"),
+		CreatedAt:       art.CreatedAt,
+		MailedTo:        append(addresses(art.To), addresses(art.Cc)...),
 	}
 	for _, a := range art.Attachments {
 		cm.Attachments = append(cm.Attachments, ticketsync.RemoteAttachmentMeta{

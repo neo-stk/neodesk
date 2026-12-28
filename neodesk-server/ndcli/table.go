@@ -191,7 +191,7 @@ var changesTrust = regexp.MustCompile(`^/api/(` + strings.Join([]string{
 	`settings/(email/smtp|management/config|public-endpoints|connection-mode|server-key-check|key-exchange|security-notices|backup/schedule)`,
 	`settings/updates/(install|install-go|channel|server-binary/rebuild)`, `automation/(smtp|rules(/[^/]+)?)`, `reports/saved/[^/]+/schedule`,
 	`companion-releases/(source|rollout)`, `generator/module/install(-local)?`, `cdap/toggle`,
-	`integrations/(targets(/[^/]+)?|neopbx|mail-intake/mailboxes(/[^/]+)?|ticket-sync/connections(/[^/]+(/webhook-secret)?)?|wazuh/connections(/[^/]+(/setup|/pack/(install|uninstall))?)?)`, `recordings/storage`,
+	`integrations/(targets(/[^/]+)?|neopbx|mail-intake/mailboxes(/[^/]+)?|ticket-sync/connections(/[^/]+(/webhook-secret|/sync-ticket/[^/]+)?)?|wazuh/connections(/[^/]+(/setup|/pack/(install|uninstall))?)?)`, `recordings/storage`,
 	`remote-targets(/[^/]+(/credentials|/certificate/accept)?)?`,
 }, `|`) + `)$`)
 

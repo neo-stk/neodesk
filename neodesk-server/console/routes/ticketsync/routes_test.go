@@ -75,6 +75,14 @@ func TestTicketSyncRoutesPermissionsSecretsAndBinding(t *testing.T) {
 			}
 		}
 
+		// Neither a query nor a fragment belongs to the address.
+		for _, more := range []string{"/desk?x=", "/desk?", "/desk#part"} {
+			res := a.Do("POST", base+"/connections", `{"kind":"zammad","name":"More","url":"https://192.168.10.20`+more+`","secrets":{"api_token":"`+token+`"}}`)
+			if res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"invalid_url"`) {
+				t.Errorf("address with %s: %d %s", more, res.Status, res.Body)
+			}
+		}
+
 		var made ticketsync.View
 		data(t, a.Do("POST", base+"/connections", `{"kind":"zammad","name":"Zammad LAN","url":"https://192.168.10.20","settings":{"group":"Support"},"secrets":{"api_token":"`+token+`"}}`), &made)
 		if !strings.HasPrefix(made.ID, "tsy_") || made.Secrets["api_token"] != integrations.Mask || made.WebhookSecret == "" {
@@ -100,6 +108,16 @@ func TestTicketSyncRoutesPermissionsSecretsAndBinding(t *testing.T) {
 			if res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"invalid_secrets.api_token"`) {
 				t.Errorf("expected binding refusal for %s, got %d %s", body, res.Status, res.Body)
 			}
+		}
+		// Certificate checking is on or off, and the audit log says which.
+		if res := a.Do("PATCH", base+"/connections/"+made.ID, `{"settings":{"tls_verify":"false"}}`); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"invalid_settings.tls_verify"`) {
+			t.Errorf("tls_verify as text: %d %s", res.Status, res.Body)
+		}
+		for _, verify := range []string{"false", "true"} {
+			data(t, a.Do("PATCH", base+"/connections/"+made.ID, `{"settings":{"tls_verify":`+verify+`},"secrets":{"api_token":"`+token+`"}}`), nil)
+		}
+		if rows := strings.Join(w.AuditRows(), "\n"); !strings.Contains(rows, ", certificate verification off") || !strings.Contains(rows, ", certificate verification on") {
+			t.Errorf("audit log:\n%s", rows)
 		}
 		// Sending mask with unchanged origin succeeds.
 		data(t, a.Do("PATCH", base+"/connections/"+made.ID, `{"name":"Zammad HQ","secrets":{"api_token":"********"}}`), &got)
@@ -238,6 +256,61 @@ func TestTicketExternalLinksAndCleanup(t *testing.T) {
 		var count int
 		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM ticketsync_links WHERE ticket_id = ?`, created.Ticket.ID).Scan(&count); err != nil || count != 0 {
 			t.Fatalf("expected 0 remaining links after delete, got %d (%v)", count, err)
+		}
+	})
+}
+
+// Sending one ticket is for accounts that may read it, takes tickets of
+// the connection's scope only and is in the audit log.
+func TestSendingOneTicketFollowsReadersAndScope(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := routetest.New(t, routetest.Options{DB: db, Roles: routetest.Overrides{"viewer": {"server.config": true}}})
+		a := w.As("admin")
+		created := 0
+		zSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method == http.MethodPost && r.URL.Path == "/api/v1/tickets" {
+				created++
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": 55, "number": "90055", "title": "Need mouse", "article_ids": []int64{701}})
+		}))
+		defer zSrv.Close()
+		w.Server.Deps().Integrations.Guard().AllowLoopback = true
+		if _, err := db.Exec(t.Context(), `INSERT INTO device_groups (guid, name) VALUES ('g-1', 'Fernhill')`); err != nil {
+			t.Fatal(err)
+		}
+		if res := a.Do("POST", "/api/tickets", `{"title":"Need mouse"}`); res.Status != http.StatusCreated {
+			t.Fatalf("create ticket: %d %s", res.Status, res.Body)
+		}
+		connect := func(scope string) string {
+			var conn ticketsync.View
+			data(t, a.Do("POST", base+"/connections", `{"kind":"zammad","name":"Zammad","url":"`+zSrv.URL+`","secrets":{"api_token":"tok"}`+scope+`}`), &conn)
+			return base + "/connections/" + conn.ID + "/sync-ticket/"
+		}
+		all, group := connect(""), connect(`,"scope_type":"device_group","scope_id":"1"`)
+
+		if res := w.As("viewer").Do("POST", all+"1", "{}"); res.Status != http.StatusNotFound {
+			t.Errorf("an account that may not read the ticket: %d %s", res.Status, res.Body)
+		}
+		if res := a.Do("POST", all+"99", "{}"); res.Status != http.StatusNotFound {
+			t.Errorf("no such ticket: %d %s", res.Status, res.Body)
+		}
+		if res := a.Do("POST", group+"1", "{}"); res.Status != http.StatusBadRequest || !strings.Contains(res.Body, `"invalid_ticket"`) {
+			t.Errorf("a ticket outside the scope: %d %s", res.Status, res.Body)
+		}
+		if created != 0 {
+			t.Fatalf("%d tickets sent", created)
+		}
+		data(t, a.Do("POST", all+"1", "{}"), nil)
+		if created != 1 {
+			t.Errorf("%d tickets sent", created)
+		}
+		found := false
+		for _, row := range w.AuditRows() {
+			found = found || strings.Contains(row, "ticket_sync_run|") && strings.HasSuffix(strings.Split(row, "|")[1], ": ticket #1")
+		}
+		if !found {
+			t.Errorf("audit log %q", w.AuditRows())
 		}
 	})
 }

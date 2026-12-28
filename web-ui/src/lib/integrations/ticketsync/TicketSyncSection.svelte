@@ -219,11 +219,11 @@
 
 {#snippet systemCell(c: TicketSyncConnection)}{kindLabel(c.kind)}{/snippet}
 
-{#snippet stateCell(c: TicketSyncConnection)}{@const s = connectionState(c)}<Status
-		tone={connectionTone(s)}
-		label={stateLabel(s)}
-		title={c.last_error || undefined}
-	/>{/snippet}
+{#snippet stateCell(c: TicketSyncConnection)}{@const s = connectionState(c)}<span class="cell-stack"
+		><Status tone={connectionTone(s)} label={stateLabel(s)} />{#if s !== 'on' && c.last_error}<span
+				class="cell-sub">{c.last_error}</span
+			>{/if}</span
+	>{/snippet}
 
 {#snippet lastSyncCell(c: TicketSyncConnection)}<Time
 		value={c.last_ok_at || c.last_sync_at || c.last_poll_at}

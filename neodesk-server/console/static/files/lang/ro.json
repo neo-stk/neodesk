@@ -13583,6 +13583,7 @@
     "section_webhook": "Webhook de intrare",
     "url": "URL Zammad",
     "url_hint": "Adresa de bază, de exemplu https://zammad.example.com",
+    "url_http_hint": "Fără https, tokenul API și tichetele sunt transmise necriptat.",
     "api_token": "Token API",
     "api_token_hint": "Token personal cu permisiunea ticket.agent.",
     "api_token_masked": "Salvat. Lasă-l neschimbat pentru a-l păstra.",
@@ -13604,7 +13605,6 @@
     "priority_from_remote": "Prioritate: Zammad → NeoDesk",
     "internal_notes": "Note interne",
     "internal_internal": "Păstrează internă",
-    "internal_public": "Distribuie public",
     "internal_off": "Nu sincroniza",
     "match_by_email": "Potrivește responsabilii după email",
     "assignee_map": "Mapare manuală responsabili",
@@ -13641,6 +13641,8 @@
     "source_poll": "Interogare",
     "source_manual": "Manual",
     "switched_on": "{name} pornită.",
-    "switched_off": "{name} oprită."
+    "switched_off": "{name} oprită.",
+    "import_scope": "Această conexiune nu importă tichete din Zammad. Doar una pentru toate dispozitivele o face, deoarece un tichet importat nu are dispozitiv.",
+    "poll_off_hint": "Doar webhook-uri. Modificările al căror webhook se pierde nu sunt preluate ulterior."
   }
 }
