@@ -92,7 +92,7 @@ func (h *handlers) filterDevices(ctx context.Context, user *tokenUser, filters g
 // inAddressBooks keeps every device for an account that may browse the
 // inventory, and for any other only the devices of its address books.
 func (h *handlers) inAddressBooks(ctx context.Context, user *tokenUser, devices []*goapi.Object) []*goapi.Object {
-	if canBrowseDeviceInventory(user) {
+	if h.canBrowseDeviceInventory(ctx, user) {
 		return devices
 	}
 	allowed := h.addressBookPeerIDs(ctx, user)
@@ -123,7 +123,7 @@ func (h *handlers) deviceLimit(ctx context.Context, user *tokenUser) ([]*goapi.O
 
 // limitOf is deviceLimit for devices and a scope read before.
 func (h *handlers) limitOf(ctx context.Context, user *tokenUser, devices []*goapi.Object, scope *access.DeviceScope) map[string]bool {
-	if scope.Unlimited() && canBrowseDeviceInventory(user) {
+	if scope.Unlimited() && h.canBrowseDeviceInventory(ctx, user) {
 		return nil
 	}
 	keep := map[string]bool{}

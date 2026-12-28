@@ -33000,7 +33000,7 @@
    "post": {
     "operationId": "invitesApproveKey",
     "summary": "Accept the new key of a computer that joined with an invite and was reinstalled",
-    "description": "A reinstall or reset gives a computer a new key, and its join with the invite is refused until someone accepts the key. The computer then joins again with the same invite; its old tokens and sessions end.",
+    "description": "A reinstall or reset gives a computer a new key, and its join with the invite is refused until someone accepts the key. The request names the key by its hash, as the device (key_request.key_hash) and the invite (refused.new_key.key_hash) give it, so an approval is for the key somebody looked at. The computer then joins again with the same invite; its old tokens and sessions end.",
     "tags": [
      "invites"
     ],
@@ -33016,16 +33016,24 @@
      }
     ],
     "requestBody": {
+     "required": true,
      "content": {
       "application/json": {
        "schema": {
         "type": "object",
         "properties": {
+         "key": {
+          "type": "string",
+          "description": "The key_hash of the new key"
+         },
          "service_key": {
           "type": "string",
           "description": "The fingerprint of the key its background service waits with, to approve that as well"
          }
-        }
+        },
+        "required": [
+         "key"
+        ]
        }
       }
      }
@@ -33049,6 +33057,16 @@
        }
       }
      },
+     "400": {
+      "description": "key_required: the request names no key_hash",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConsoleError"
+        }
+       }
+      }
+     },
      "401": {
       "$ref": "#/components/responses/ConsoleUnauthorized"
      },
@@ -33066,7 +33084,7 @@
       }
      },
      "409": {
-      "description": "service_key_changed: another key than the one with this fingerprint is there by now",
+      "description": "key_replaced: another key than the one with this key_hash waits by now. service_key_changed: the background service waits with another key than service_key",
       "content": {
        "application/json": {
         "schema": {
@@ -33714,6 +33732,51 @@
             "key_request": {
              "type": "boolean",
              "description": "Whether the computer's new key waits for approval (see onboard devices approve-key)"
+            },
+            "new_key": {
+             "type": [
+              "object",
+              "null"
+             ],
+             "description": "The new key that waits, null for none",
+             "properties": {
+              "hostname": {
+               "type": "string"
+              },
+              "platform": {
+               "type": "string"
+              },
+              "ip": {
+               "type": "string",
+               "description": "The address it came from"
+              },
+              "requested_at": {
+               "type": [
+                "string",
+                "null"
+               ],
+               "format": "date-time"
+              },
+              "fingerprint": {
+               "type": "string",
+               "description": "The start of the key, for people to compare"
+              },
+              "key_hash": {
+               "type": "string",
+               "description": "The SHA-256 of the whole key in hex. An approval names the key by it"
+              },
+              "earlier_ip": {
+               "type": "string",
+               "description": "The address of another key that waited before this one, empty for none"
+              },
+              "earlier_at": {
+               "type": [
+                "string",
+                "null"
+               ],
+               "format": "date-time"
+              }
+             }
             }
            }
           }
@@ -39482,7 +39545,7 @@
    "post": {
     "operationId": "fleetTaskRetry",
     "summary": "Run a fleet task again on the devices where it failed",
-    "description": "Sends the task again to the devices whose run failed or timed out, NeoDesk Companion devices left out.",
+    "description": "Sends the task again to the devices whose run failed or timed out. NeoDesk Companion devices and devices outside the device scope of the task's account or of the caller are left out; the answer is 403 when that leaves none.",
     "tags": [
      "fleet"
     ],
@@ -65109,7 +65172,7 @@
    "post": {
     "operationId": "backupsRestore",
     "summary": "Restore a backup file. Replaces the current data",
-    "description": "Only a super admin may restore. Takes a multipart form with the file in the field backup, at most 200 MB, and the parts to restore as text fields \"true\" or \"false\". A gzip file is a full backup: restore_database and restore_uploads are on unless \"false\", restore_secrets, restore_env and restore_go_db off unless \"true\". Anything else is read as a settings snapshot: restore_users is off unless \"true\", the other parts on unless \"false\". The restore runs to its end even when the caller goes away, for at most 30 minutes, and goes into the audit log.",
+    "description": "Only a super admin may restore. Takes a multipart form with the file in the field backup, at most 200 MB, and the parts to restore as text fields \"true\" or \"false\". A gzip file is a full backup: restore_database and restore_uploads are on unless \"false\", restore_secrets, restore_env and restore_go_db off unless \"true\". Anything else is read as a settings snapshot: restore_users is off unless \"true\", the other parts on unless \"false\". The restore runs to its end even when the caller goes away, for at most 30 minutes, and goes into the audit log. A restore of the database (restore_database, restore_go_db), of the secrets or of the accounts of a snapshot (restore_users) ends every sign-in and removes the links to set a password. What this server knows as revoked, disabled or used stays so: API tokens, API keys, device tokens, invites, relay nodes, blocked device IDs and, in a backup made on this server, accounts and passkeys. The account of the caller then stays as it is.",
     "tags": [
      "backups"
     ],
@@ -65264,13 +65327,43 @@
             "backup_version": {
              "type": "string",
              "description": "Settings snapshots only: the console version that made it"
+            },
+            "signed_out": {
+              "type": "boolean",
+              "description": "Every sign-in ended, the caller's too"
+            },
+            "compared": {
+              "type": "boolean",
+              "description": "With signed_out: whether the backup was made on this server, so that what was revoked, disabled or used since stays so"
+            },
+            "accounts_back": {
+              "type": "array",
+              "description": "With signed_out: accounts that had been deleted on this server. They are back, disabled",
+              "items": {
+                "type": "string"
+              }
+            },
+            "accounts_back_enabled": {
+              "type": "array",
+              "description": "With signed_out: accounts that had been deleted on this server and are back enabled, as no administrator is left who could enable them",
+              "items": {
+                "type": "string"
+              }
+            },
+            "org_accounts_back": {
+              "type": "array",
+              "description": "With signed_out: accounts of organizations that had been deleted on this server, each with its organization in brackets. They are back without a password",
+              "items": {
+                "type": "string"
+              }
             }
            },
            "required": [
             "type",
             "restored",
             "skipped",
-            "warnings"
+            "warnings",
+            "signed_out"
            ]
           }
          },
@@ -92137,7 +92230,7 @@
    "post": {
     "operationId": "serverPostFleetTasksTaskIdRetry",
     "summary": "Run a fleet task again on the devices where it failed",
-    "description": "Sends the task again to the devices whose run failed or timed out, NeoDesk Companion devices left out.",
+    "description": "Sends the task again to the devices whose run failed or timed out. NeoDesk Companion devices and devices outside the device scope of the task's account or of the caller are left out; the answer is 403 when that leaves none.",
     "tags": [
      "server fleet"
     ],
@@ -103131,7 +103224,7 @@
            "properties": {
             "key_request": {
              "type": "object",
-             "description": "Only when set: a new key the device brought to an invite, for an administrator to approve"
+             "description": "Only when set: a new key the device brought to an invite, for an administrator to approve, who names it by its key_hash"
             }
            }
           }
@@ -125468,7 +125561,7 @@
      },
      "key_request": {
       "type": "object",
-      "description": "Only when set: a new key the device brought to an invite, for an administrator to approve"
+      "description": "Only when set: a new key the device brought to an invite, for an administrator to approve, who names it by its key_hash"
      },
      "service_key": {
       "$ref": "#/components/schemas/DeviceServiceKey"

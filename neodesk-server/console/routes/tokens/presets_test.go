@@ -32,6 +32,10 @@ func presetWorld(t *testing.T) (*routetest.World, *routetest.API) {
 	if _, err := db.Exec(context.Background(), `INSERT INTO organizations (id, name, slug) VALUES ('acme', 'Acme', 'acme'), ('globex', 'Globex', 'globex')`); err != nil {
 		t.Fatal(err)
 	}
+	// The operator is a member of Acme, whose tokens it manages
+	if _, err := db.Exec(context.Background(), `INSERT INTO org_users (id, org_id, username, password_hash, server_user_id) VALUES ('m', 'acme', 'operator', 'x', ?)`, routetest.RoleIDs["operator"]); err != nil {
+		t.Fatal(err)
+	}
 	admin := w.As("super_admin")
 	for _, body := range []string{
 		`{"key":"customer","label":"Customer","type":"text"}`,

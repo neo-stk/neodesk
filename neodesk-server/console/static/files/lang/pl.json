@@ -2021,7 +2021,15 @@
     "updates_consequence": "Nowa liczba działa od następnej aktualizacji.",
     "updates_title": "Przed aktualizacjami",
     "where": "Gdzie zapisywać",
-    "where_help": "Folder danych NeoDesk lub własny folder. Udział sieciowy musi najpierw zamontować system operacyjny."
+    "where_help": "Folder danych NeoDesk lub własny folder. Udział sieciowy musi najpierw zamontować system operacyjny.",
+    "confirm_signed_out": "Wszyscy zostaną wylogowani. To, co ten serwer zna jako cofnięte, wyłączone lub użyte, takie pozostaje: tokeny API, konta, zaproszenia i tokeny urządzeń. Linki do ustawienia hasła trzeba wysłać ponownie.",
+    "confirm_accounts": "Potem zaloguj się kontem i hasłem z kopii zapasowej. Jeśli kopia powstała na tym serwerze, twoje własne konto pozostaje takie, jakie jest teraz.",
+    "restored_signed_out": "Wszyscy zostali wylogowani. Zaloguj się ponownie, aby kontynuować.",
+    "restored_accounts": "Te konta były usunięte na tym serwerze. Wróciły, ale są wyłączone, i możesz je włączyć: {names}",
+    "restored_unknown": "Ten serwer nie wie, co cofnięto lub wyłączono po utworzeniu kopii zapasowej. Sprawdź tokeny API, konta, zaproszenia i tokeny urządzeń.",
+    "restored_org_accounts": "Te konta organizacji były usunięte na tym serwerze. Wróciły bez hasła. Aby konto mogło się zalogować, ustaw nowe za pomocą neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Jeśli żadnym kontem z kopii zapasowej nie da się zalogować, ustaw nowe hasło na samym serwerze: neodesk-server reset-password",
+    "restored_accounts_enabled": "Te konta były usunięte na tym serwerze. Wróciły i mogą się logować: {names}"
   },
   "branding": {
     "app_name": "Nazwa aplikacji",
@@ -4137,7 +4145,9 @@
     "app_missing_title": "Aplikacja usunięta",
     "app_missing_line": "Aplikacja została usunięta z tego Maca. Jej usługa w tle nadal działa.",
     "app_missing_since": "Zauważono {date}.",
-    "app_missing_install": "Jak zainstalować ją ponownie"
+    "app_missing_install": "Jak zainstalować ją ponownie",
+    "key_request_earlier": "Wcześniej przyszedł inny klucz z {ip} dnia {date}. Zatwierdź tylko, jeśli wiesz, który należy do komputera.",
+    "approve_key_signin": "Zapisane dane logowania tego urządzenia zostaną usunięte i trzeba je wpisać ponownie."
   },
   "device_response": {
     "allow": "Zezwól na nowe sesje",
@@ -6774,7 +6784,9 @@
       "rate_limited": "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
       "server_error": "Coś poszło nie tak na serwerze. Spróbuj ponownie.",
       "smtp_not_configured": "E-mail nie jest skonfigurowany na tym serwerze (Ustawienia, Integracje i poczta, E-mail).",
-      "too_many_codes": "Jest 500 otwartych linków. Unieważnij część, zanim utworzysz kolejne."
+      "too_many_codes": "Jest 500 otwartych linków. Unieważnij część, zanim utworzysz kolejne.",
+      "key_required": "Podaj klucz, który zatwierdzasz: wyślij jego key_hash, tak jak widnieje przy urządzeniu.",
+      "key_replaced": "Czeka teraz inny klucz. Najpierw go obejrzyj, a potem zatwierdź."
     },
     "guide": {
       "approve_key": "Zatwierdź nowy klucz",
@@ -10899,7 +10911,8 @@
       "server_error": "Coś poszło nie tak na serwerze. Spróbuj ponownie.",
       "token_full": "Dołączyły już wszystkie komputery, na które pozwala ten token wdrożeniowy. Zwiększ jego limit w sekcji Dodaj urządzenia, Tokeny i kody albo utwórz nowy.",
       "token_unknown": "Ten token nie istnieje, został odwołany lub wygasł.",
-      "token_used": "Z tym tokenem dołączył już komputer. Utwórz nowy albo token wdrożeniowy dla wielu komputerów."
+      "token_used": "Z tym tokenem dołączył już komputer. Utwórz nowy albo token wdrożeniowy dla wielu komputerów.",
+      "folder_forbidden": "Nie możesz dodawać komputerów do tego folderu."
     },
     "folder_hint": "Używany, gdy token nie ma własnego folderu.",
     "generate_rollout": "Wygeneruj polecenie wdrożenia i instalator",

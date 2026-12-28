@@ -96,6 +96,28 @@ func proofHeaders(r *http.Request) (timestamp, nonce, signature string) {
 		trim(headerText(r, "X-Nd-Enrollment-Signature"))
 }
 
+// Proofs checks the key proof of a device's request for the routes of
+// another package.
+type Proofs struct{ h *handlers }
+
+// NewProofs returns the check. The nonces are kept in kv, the one the
+// routes of this package use (kit.Deps.KV).
+func NewProofs(kv cluster.KV, now func() time.Time) *Proofs {
+	return &Proofs{&handlers{nonces: newNonces(kv), now: now}}
+}
+
+// Provable reports whether publicKey is a key a device can prove.
+func (p *Proofs) Provable(publicKey any) bool {
+	_, ok := canonicalKey(publicKey)
+	return ok
+}
+
+// Good reports whether the request carries a proof of the device's public
+// key.
+func (p *Proofs) Good(r *http.Request, deviceID string, publicKey any) bool {
+	return p.h.verifyProof(r, deviceID, publicKey) == ""
+}
+
 // verifyProof checks the proof of a request for a device and a public
 // key. It returns "" for a good proof and the reason otherwise, in the
 // order the old module checked.

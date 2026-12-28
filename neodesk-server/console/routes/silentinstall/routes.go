@@ -34,6 +34,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/serverinfo"
 )
 
@@ -221,6 +222,7 @@ func (h *handlers) checkToken(ctx context.Context, token string) error {
 //	token missing or of the wrong form         400 invalid_token
 //	token no new computer can join with        400 token_unknown, token_used, token_full
 //	group that names no folder                 400 invalid_group
+//	group that is closed to the account        403 folder_forbidden
 //	no imported release with an MSI for arch   409 no_release
 func (h *handlers) installer(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -241,6 +243,16 @@ func (h *handlers) installer(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		fail(w, r, http.StatusBadRequest, "invalid_group")
 		return
+	}
+	if group > 0 && h.d.DeviceGroups != nil && h.d.Access != nil {
+		if _, open, err := placement.Folder(r.Context(), h.d, kit.User(r), group); err != nil {
+			h.log.Error("Read the folder of the installer:", err)
+			fail(w, r, http.StatusInternalServerError, "server_error")
+			return
+		} else if !open {
+			fail(w, r, http.StatusForbidden, "folder_forbidden")
+			return
+		}
 	}
 	arch := body.Arch
 	if arch == "" {

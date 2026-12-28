@@ -220,6 +220,14 @@ export function restoreNeedsRestart(kind: FileKind, picked: ReadonlySet<RestoreP
 	return kind === 'archive' && RESTORE_PARTS.some((p) => p.restart && picked.has(p.field));
 }
 
+/** The parts that end every sign-in: the accounts, the server's own data and its keys */
+export function restoreSignsOut(kind: FileKind, picked: ReadonlySet<RestorePart['field']>): boolean {
+	return (
+		kind === 'archive' &&
+		(picked.has('restore_database') || picked.has('restore_go_db') || picked.has('restore_secrets'))
+	);
+}
+
 export type NextBackup = { kind: 'unknown' } | { kind: 'off' } | { kind: 'soon' } | { kind: 'at'; at: Date };
 
 /**

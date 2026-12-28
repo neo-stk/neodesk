@@ -2005,7 +2005,15 @@
     "updates_consequence": "Số mới áp dụng sau lần cập nhật tiếp theo.",
     "updates_title": "Trước khi cập nhật",
     "where": "Lưu ở đâu",
-    "where_help": "Thư mục dữ liệu NeoDesk, hoặc thư mục riêng của bạn. Thư mục chia sẻ mạng phải được hệ điều hành gắn trước."
+    "where_help": "Thư mục dữ liệu NeoDesk, hoặc thư mục riêng của bạn. Thư mục chia sẻ mạng phải được hệ điều hành gắn trước.",
+    "confirm_signed_out": "Mọi người đều bị đăng xuất. Những gì máy chủ này biết là đã thu hồi, đã tắt hoặc đã dùng vẫn giữ nguyên: token API, tài khoản, lời mời và token thiết bị. Liên kết đặt mật khẩu phải được gửi lại.",
+    "confirm_accounts": "Sau đó hãy đăng nhập bằng một tài khoản và mật khẩu trong bản sao lưu. Nếu bản sao lưu được tạo trên máy chủ này, tài khoản của bạn vẫn giữ nguyên như hiện tại.",
+    "restored_signed_out": "Mọi người đã bị đăng xuất. Đăng nhập lại để tiếp tục.",
+    "restored_accounts": "Các tài khoản này đã bị xóa trên máy chủ này. Chúng đã trở lại nhưng bị tắt, và bạn có thể bật lại: {names}",
+    "restored_unknown": "Máy chủ này không biết những gì đã bị thu hồi hoặc tắt sau khi tạo bản sao lưu. Hãy kiểm tra token API, tài khoản, lời mời và token thiết bị.",
+    "restored_org_accounts": "Các tài khoản tổ chức này đã bị xóa trên máy chủ này. Chúng đã trở lại nhưng không có mật khẩu. Để một tài khoản có thể đăng nhập, hãy đặt mật khẩu mới bằng neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Nếu không tài khoản nào trong bản sao lưu đăng nhập được, hãy đặt mật khẩu mới ngay trên máy chủ: neodesk-server reset-password",
+    "restored_accounts_enabled": "Các tài khoản này đã bị xóa trên máy chủ này. Chúng đã trở lại và có thể đăng nhập: {names}"
   },
   "branding": {
     "app_name": "Tên ứng dụng",
@@ -4099,7 +4107,9 @@
     "app_missing_title": "Ứng dụng đã bị xóa",
     "app_missing_line": "Ứng dụng đã bị xóa khỏi máy Mac này. Dịch vụ nền của nó vẫn đang chạy.",
     "app_missing_since": "Phát hiện {date}.",
-    "app_missing_install": "Cách cài đặt lại"
+    "app_missing_install": "Cách cài đặt lại",
+    "key_request_earlier": "Trước khóa này có một khóa khác đến từ {ip} vào {date}. Chỉ phê duyệt nếu bạn biết khóa nào là của máy tính.",
+    "approve_key_signin": "Thông tin đăng nhập đã lưu của thiết bị sẽ bị xóa và phải nhập lại."
   },
   "device_response": {
     "allow": "Cho phép phiên mới",
@@ -6712,7 +6722,9 @@
       "rate_limited": "Thử quá nhiều lần. Hãy đợi một phút rồi thử lại.",
       "server_error": "Đã xảy ra lỗi trên máy chủ. Hãy thử lại.",
       "smtp_not_configured": "Chưa thiết lập email trên máy chủ này (Cài đặt, Tích hợp và email, Email).",
-      "too_many_codes": "Đang có 500 liên kết mở. Hãy thu hồi bớt trước khi tạo thêm."
+      "too_many_codes": "Đang có 500 liên kết mở. Hãy thu hồi bớt trước khi tạo thêm.",
+      "key_required": "Nêu khóa bạn phê duyệt: gửi key_hash của khóa như ghi ở thiết bị.",
+      "key_replaced": "Hiện có một khóa khác đang chờ. Hãy xem khóa đó trước rồi mới phê duyệt."
     },
     "guide": {
       "approve_key": "Phê duyệt khóa mới",
@@ -10819,7 +10831,8 @@
       "server_error": "Đã xảy ra sự cố trên máy chủ. Hãy thử lại.",
       "token_full": "Tất cả máy tính mà mã triển khai này cho phép đã tham gia. Hãy tăng giới hạn trong Thêm thiết bị, Token và mã hoặc tạo mã mới.",
       "token_unknown": "Mã thông báo này không tồn tại, đã bị thu hồi hoặc đã hết hạn.",
-      "token_used": "Đã có một máy tính tham gia bằng mã này. Hãy tạo mã mới, hoặc mã triển khai cho nhiều máy tính."
+      "token_used": "Đã có một máy tính tham gia bằng mã này. Hãy tạo mã mới, hoặc mã triển khai cho nhiều máy tính.",
+      "folder_forbidden": "Bạn không được thêm máy tính vào thư mục đó."
     },
     "folder_hint": "Dùng khi mã không có thư mục riêng.",
     "generate_rollout": "Tạo lệnh triển khai và bộ cài đặt",

@@ -22,6 +22,7 @@ import (
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/registrations"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/ndapi"
 )
 
 // Routes is the group with what its mounts share.
@@ -43,6 +44,8 @@ type handlers struct {
 	// limit is the limit of device registrations a request that adds a
 	// registration counts against; nil without limiters.
 	limit kit.Middleware
+	// proofs checks that a device holds the key of its registration
+	proofs *ndapi.Proofs
 }
 
 func newHandlers(d *kit.Deps, actors *helpActors) *handlers {
@@ -53,6 +56,7 @@ func newHandlers(d *kit.Deps, actors *helpActors) *handlers {
 		log:    d.Log.Child("REGISTRATION"),
 		now:    time.Now,
 		limit:  registerLimit(d),
+		proofs: ndapi.NewProofs(d.KV, time.Now),
 	}
 }
 

@@ -1999,7 +1999,15 @@
     "updates_consequence": "新數量在下一次更新後生效。",
     "updates_title": "更新前",
     "where": "儲存位置",
-    "where_help": "NeoDesk 資料資料夾，或您自己的資料夾。網路共用必須先由作業系統掛載。"
+    "where_help": "NeoDesk 資料資料夾，或您自己的資料夾。網路共用必須先由作業系統掛載。",
+    "confirm_signed_out": "所有人都會被登出。此伺服器已知為已撤銷、已停用或已使用的項目維持不變：API 權杖、帳戶、邀請和裝置權杖。設定密碼的連結必須重新傳送。",
+    "confirm_accounts": "之後請使用備份中的帳戶和密碼登入。如果備份是在此伺服器上建立的，您自己的帳戶會維持現狀。",
+    "restored_signed_out": "所有人都已登出。請重新登入以繼續。",
+    "restored_accounts": "這些帳號先前已在此伺服器上刪除。它們已復原但處於停用狀態，您可以啟用它們：{names}",
+    "restored_unknown": "此伺服器不知道建立備份後有哪些項目被撤銷或停用。請檢查 API 權杖、帳戶、邀請和裝置權杖。",
+    "restored_org_accounts": "這些組織帳號先前已在此伺服器上刪除。它們已復原但沒有密碼。若要讓某個帳號登入，請使用 neodesk organizations user-set ORG-ID USER-ID -f password=... 設定新密碼：{names}",
+    "restored_no_way_in": "如果備份中沒有任何帳號可以登入，請直接在伺服器上設定新密碼：neodesk-server reset-password",
+    "restored_accounts_enabled": "這些帳號先前已在此伺服器上刪除。它們已復原並且可以登入：{names}"
   },
   "branding": {
     "app_name": "應用名稱",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "應用程式已刪除",
     "app_missing_line": "此 Mac 上的應用程式已刪除。其背景服務仍在執行。",
     "app_missing_since": "於 {date} 發現。",
-    "app_missing_install": "如何重新安裝"
+    "app_missing_install": "如何重新安裝",
+    "key_request_earlier": "在此之前，{date} 有另一把金鑰來自 {ip}。只有在您知道哪一把屬於該電腦時才核准。",
+    "approve_key_signin": "為此裝置儲存的登入資料會被刪除，必須重新輸入。"
   },
   "device_response": {
     "allow": "允許新的工作階段",
@@ -6710,7 +6720,9 @@
       "rate_limited": "嘗試次數過多。請等一分鐘後再試一次。",
       "server_error": "伺服器發生錯誤。請再試一次。",
       "smtp_not_configured": "此伺服器未設定電子郵件（「設置」、「整合與郵件」、「電子郵件」）。",
-      "too_many_codes": "已有 500 個未使用的連結。請先撤銷一些再建立。"
+      "too_many_codes": "已有 500 個未使用的連結。請先撤銷一些再建立。",
+      "key_required": "請指明您要核准的金鑰：傳送裝置上所列的 key_hash。",
+      "key_replaced": "現在等待的是另一把金鑰。請先查看，再核准。"
     },
     "guide": {
       "approve_key": "核准新金鑰",
@@ -10817,7 +10829,8 @@
       "server_error": "伺服器發生錯誤。請再試一次。",
       "token_full": "此大量部署令牌允許的電腦都已加入。請在「新增裝置」、「權杖與代碼」中提高上限，或建立新令牌。",
       "token_unknown": "此令牌不存在、已被撤銷或已過期。",
-      "token_used": "已有一台電腦以此令牌加入。請建立新令牌，或為多台電腦建立大量部署令牌。"
+      "token_used": "已有一台電腦以此令牌加入。請建立新令牌，或為多台電腦建立大量部署令牌。",
+      "folder_forbidden": "您不能向該資料夾新增電腦。"
     },
     "folder_hint": "在令牌沒有自己的資料夾時使用。",
     "generate_rollout": "產生部署指令與安裝程式",

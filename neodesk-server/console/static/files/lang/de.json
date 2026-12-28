@@ -1999,7 +1999,15 @@
     "updates_consequence": "Eine neue Anzahl gilt ab dem nächsten Update.",
     "updates_title": "Vor Updates",
     "where": "Wo speichern",
-    "where_help": "Der NeoDesk-Datenordner oder ein eigener Ordner. Eine Netzwerkfreigabe muss das Betriebssystem vorher einbinden."
+    "where_help": "Der NeoDesk-Datenordner oder ein eigener Ordner. Eine Netzwerkfreigabe muss das Betriebssystem vorher einbinden.",
+    "confirm_signed_out": "Alle werden abgemeldet. Was dieser Server als widerrufen, deaktiviert oder benutzt kennt, bleibt so: API-Tokens, Konten, Einladungen und Gerätetokens. Links zum Setzen eines Passworts müssen neu verschickt werden.",
+    "confirm_accounts": "Melde dich danach mit einem Konto und Passwort aus der Sicherung an. Wurde die Sicherung auf diesem Server gemacht, bleibt dein eigenes Konto, wie es jetzt ist.",
+    "restored_signed_out": "Alle sind abgemeldet. Melde dich wieder an, um weiterzumachen.",
+    "restored_accounts": "Diese Konten waren auf diesem Server gelöscht und sind jetzt wieder da, aber deaktiviert. Du kannst sie aktivieren: {names}",
+    "restored_unknown": "Dieser Server weiß nicht, was nach der Sicherung widerrufen oder deaktiviert wurde. Prüfe API-Tokens, Konten, Einladungen und Gerätetokens.",
+    "restored_org_accounts": "Diese Konten von Organisationen waren auf diesem Server gelöscht und sind ohne Passwort wieder da. Setze mit neodesk organizations user-set ORG-ID USER-ID -f password=... ein neues, damit sich eines anmelden kann: {names}",
+    "restored_no_way_in": "Kommst du mit keinem Konto aus der Sicherung hinein, setze auf dem Server selbst ein neues Passwort: neodesk-server reset-password",
+    "restored_accounts_enabled": "Diese Konten waren auf diesem Server gelöscht und sind jetzt wieder da. Anmelden ist mit ihnen möglich: {names}"
   },
   "branding": {
     "app_name": "Anwendungsname",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "App gelöscht",
     "app_missing_line": "Die App wurde von diesem Mac gelöscht. Der Hintergrunddienst läuft weiter.",
     "app_missing_since": "Bemerkt am {date}.",
-    "app_missing_install": "So installierst du sie wieder"
+    "app_missing_install": "So installierst du sie wieder",
+    "key_request_earlier": "Davor kam ein anderer Schlüssel von {ip} am {date}. Genehmige nur, wenn du weißt, welcher zum Computer gehört.",
+    "approve_key_signin": "Gespeicherte Anmeldedaten des Geräts werden gelöscht und müssen neu eingegeben werden."
   },
   "device_response": {
     "allow": "Neue Sitzungen zulassen",
@@ -6706,7 +6716,9 @@
       "rate_limited": "Zu viele Versuche. Warte eine Minute und versuche es noch einmal.",
       "server_error": "Auf dem Server ist etwas schiefgegangen. Versuche es noch einmal.",
       "smtp_not_configured": "Auf diesem Server ist keine E-Mail eingerichtet (Einstellungen, Integrationen und E-Mail, E-Mail).",
-      "too_many_codes": "Es gibt 500 offene Links. Widerrufe einige, bevor du weitere erstellst."
+      "too_many_codes": "Es gibt 500 offene Links. Widerrufe einige, bevor du weitere erstellst.",
+      "key_required": "Nenne den Schlüssel, den du genehmigst: Schicke seinen key_hash mit, wie er beim Gerät steht.",
+      "key_replaced": "Inzwischen wartet ein anderer Schlüssel. Sieh ihn dir erst an und genehmige ihn dann."
     },
     "guide": {
       "approve_key": "Neuen Schlüssel genehmigen",
@@ -10813,7 +10825,8 @@
       "server_error": "Auf dem Server ist etwas schiefgegangen. Versuche es noch einmal.",
       "token_full": "Alle Computer, die dieses Rollout-Token erlaubt, sind beigetreten. Erhöhe die Grenze unter Geräte hinzufügen, Tokens und Codes oder erstelle ein neues.",
       "token_unknown": "Dieses Token gibt es nicht, es wurde widerrufen oder ist abgelaufen.",
-      "token_used": "Mit diesem Token ist schon ein Computer beigetreten. Erstelle ein neues oder ein Rollout-Token für viele Computer."
+      "token_used": "Mit diesem Token ist schon ein Computer beigetreten. Erstelle ein neues oder ein Rollout-Token für viele Computer.",
+      "folder_forbidden": "Du darfst diesem Ordner keine Computer hinzufügen."
     },
     "folder_hint": "Gilt, wenn das Token keinen eigenen Ordner hat.",
     "generate_rollout": "Verteilungsbefehl und Installer erstellen",

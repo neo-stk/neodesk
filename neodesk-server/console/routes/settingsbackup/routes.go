@@ -84,6 +84,9 @@ func NewBackups(d *kit.Deps, serverDB string) *backup.Service {
 			d.ResetAttestationCache()
 		}
 	}
+	if d.Sessions != nil {
+		o.SessionsEnded = d.Sessions.Ended
+	}
 	o.Limits = archiveLimits(cfg.Getenv, d.Log.Child("SETTINGS").Warn)
 	return backup.New(o)
 }

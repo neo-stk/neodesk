@@ -5,10 +5,10 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/auth"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicefields"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapi"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/goapipath"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
 )
 
@@ -24,17 +24,7 @@ const notMember = "Not a member of this organization"
 // mayReach is the check of memberOf: whether the account may reach the
 // organization's resources.
 func (h *handlers) mayReach(ctx context.Context, user *session.User, orgID string) bool {
-	if user == nil {
-		return false
-	}
-	if auth.IsSuperAdminRole(user.Role) || user.Role == auth.RoleGlobalAdmin {
-		return true
-	}
-	var orgs map[string]bool
-	if h.d != nil && h.d.Store != nil {
-		orgs, _ = devicefields.Memberships(ctx, h.d.Store, user.ID, user.Username)
-	}
-	return orgs[orgID]
+	return placement.Organization(ctx, h.d, user, orgID)
 }
 
 // organizations answers GET /api/panel/fleet/organizations: the API

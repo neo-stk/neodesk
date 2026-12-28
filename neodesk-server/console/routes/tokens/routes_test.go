@@ -28,7 +28,7 @@ var routes = []struct{ method, target, body string }{
 
 func TestGuards(t *testing.T) {
 	api := routetest.NewAPI()
-	for _, request := range []string{"GET /api/tokens", "POST /api/tokens", "POST /api/tokens/generate-bulk", "PUT /api/tokens/7",
+	for _, request := range []string{"GET /api/tokens", "POST /api/tokens", "POST /api/tokens/generate-bulk", "GET /api/tokens/7", "PUT /api/tokens/7",
 		"DELETE /api/tokens/7", "POST /api/tokens/7/bind", "GET /api/enrollment/mode", "PUT /api/enrollment/mode"} {
 		api.On(request, 200, `{}`)
 	}
@@ -51,8 +51,14 @@ func TestGuards(t *testing.T) {
 				t.Errorf("%s as %s: %d %s", name, role, got.Status, got.Body)
 			}
 		}
-		if calls := api.Calls(); len(calls) != 4 {
-			t.Errorf("%s: %d calls for four accounts that may: %v", name, len(calls), calls)
+		// A server admin is asked about the token's folder and organization
+		// first
+		want := 4
+		if strings.Contains(route.target, "/tokens/7") {
+			want = 5
+		}
+		if calls := api.Calls(); len(calls) != want {
+			t.Errorf("%s: %d calls for four accounts that may, want %d: %v", name, len(calls), want, calls)
 		}
 	}
 }

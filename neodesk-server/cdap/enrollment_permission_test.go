@@ -118,3 +118,52 @@ func TestPasswordAndKeyRegistrationNeedEnrollmentApprove(t *testing.T) {
 	w.g.SetPermissionChecker(nil)
 	refused("an API key without a permission check", AuthPayload{Method: "api_key", Key: "apikey-operator-0123456789abcdef", DeviceID: "plc-5"})
 }
+
+// TestManifestSetsUpOnlyANewDevice: tags, type, linked device and owner of
+// the manifest count when the device is new. A known device keeps what the
+// server has; the stored manifest shows what the device says.
+func TestManifestSetsUpOnlyANewDevice(t *testing.T) {
+	w := newCDAPWorld(t)
+	createAPIKey(t, w.db, "apikey-global-0123456789abcdef", "ga", auth.RoleGlobalAdmin, "")
+	register := func(id, typ, linked, version string, tags ...string) *db.Peer {
+		t.Helper()
+		c := w.dial(t)
+		if m := c.authWith("apikey-global-0123456789abcdef", id); m.Type != "auth_result" {
+			t.Fatalf("auth: %s %s", m.Type, m.Payload)
+		}
+		c.send("register", map[string]any{"manifest": map[string]any{
+			"device":  map[string]any{"name": "PLC", "type": typ, "tags": tags, "linked_peer_id": linked},
+			"bridge":  map[string]any{"protocol": "modbus", "version": version},
+			"widgets": []any{},
+		}})
+		if m := c.read(); m.Type != "registered" {
+			t.Fatalf("register: %s %s", m.Type, m.Payload)
+		}
+		p, err := w.db.GetPeer(id)
+		if err != nil || p == nil {
+			t.Fatalf("device: %+v %v", p, err)
+		}
+		if manifest, _ := w.db.GetConfig("cdap_manifest_" + id); len(tags) > 0 && !strings.Contains(manifest, tags[0]) {
+			t.Errorf("the stored manifest: %s", manifest)
+		}
+		c.conn.CloseNow()
+		w.settle(t, 0)
+		return p
+	}
+	state := func(p *db.Peer) string {
+		return strings.Join([]string{p.DeviceType, p.Tags, p.LinkedPeerID, p.User, p.Version}, "|")
+	}
+	if got := state(register("plc-1", "scada", "PC1", "1", "line-1")); got != "scada|line-1|PC1|apikey:ga|1" {
+		t.Errorf("a new device: %s", got)
+	}
+	if got := state(register("plc-1", "custom", "PC2", "2", "prod", "line-1")); got != "scada|line-1|PC1|apikey:ga|2" {
+		t.Errorf("a known device: %s", got)
+	}
+	// One that enrolled without a type gets it from its manifest, no tags
+	if err := w.db.UpsertPeer(&db.Peer{ID: "plc-2", DeviceType: "neodesk", User: "apikey:ga", Status: "OFFLINE"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(register("plc-2", "iot", "PC2", "1", "prod")); got != "iot|||apikey:ga|1" {
+		t.Errorf("an enrolled device: %s", got)
+	}
+}

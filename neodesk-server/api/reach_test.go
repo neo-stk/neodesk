@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/auth"
 	"github.com/neodeskapp/neodesk/neodesk-server/config"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/peer"
@@ -101,5 +103,43 @@ func TestUnblockTakesTheIDOffTheBlocklist(t *testing.T) {
 	}
 	if status, raw := asConsole(t, srv, http.MethodPost, "/api/peers/828416401/unblock", "{}"); status != http.StatusNotFound {
 		t.Fatalf("unblock again: %d %s, want 404", status, raw)
+	}
+}
+
+// An ID no device has says nothing to an account that doesn't see every
+// device, and stays blocked: nobody can tell whose computer it was. A
+// device in its scope it still unblocks.
+func TestReachAndUnblockOfAnIDWithoutADeviceNeedEveryDevice(t *testing.T) {
+	srv := scopedFixture(t)
+	if err := srv.db.SetRolePermission(auth.RoleOperator, auth.PermDeviceDelete, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"PEERAAA1", "PEERBBB2", "700000009"} {
+		if err := srv.blocklist.BlockID(id, "revoked via panel"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := map[string]string{"X-API-Key": testOperatorKey}
+	for _, c := range []struct {
+		id, reach string
+		status    int
+		unblock   int
+	}{
+		{"700000009", "device_unknown", http.StatusOK, http.StatusNotFound},
+		{"PEERAAA1", "", http.StatusForbidden, http.StatusForbidden},
+		{"PEERBBB2", "device_revoked", http.StatusOK, http.StatusOK},
+	} {
+		if status, body := listenerCall(t, srv, http.MethodGet, "/api/peers/"+c.id+"/reach", "", key); status != c.status || !strings.Contains(body, c.reach) {
+			t.Errorf("reach of %s: %d %s, want %d %s", c.id, status, body, c.status, c.reach)
+		}
+		if status, body := listenerCall(t, srv, http.MethodPost, "/api/peers/"+c.id+"/unblock", "{}", key); status != c.unblock {
+			t.Errorf("unblock %s: %d %s, want %d", c.id, status, body, c.unblock)
+		}
+		if blocked := srv.blocklist.IsIDBlocked(c.id); blocked != (c.unblock != http.StatusOK) {
+			t.Errorf("%s is blocked: %v", c.id, blocked)
+		}
+	}
+	if status, body := asConsole(t, srv, http.MethodPost, "/api/peers/700000009/unblock", "{}"); status != http.StatusOK {
+		t.Errorf("an account that sees every device: %d %s", status, body)
 	}
 }

@@ -82,6 +82,7 @@ func TestServerTerminalIsGone(t *testing.T) {
 // timers stop, and nothing the console started is left.
 func TestStopEndsOpenSockets(t *testing.T) {
 	db := storetest.Migrated(t)
+	storetest.GoServerMigrate(t, db)
 	check := wstest.Goroutines(t)
 	cfg := &config.Config{
 		Host: "127.0.0.1", DataDir: t.TempDir(), UploadsDir: t.TempDir(),
@@ -97,9 +98,12 @@ func TestStopEndsOpenSockets(t *testing.T) {
 	if err := s.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	id, token, _ := s.Deps().Relay.CreateRelaySession("dev2", "dev1")
-	q := url.Values{"session": {id}, "token": {token}, "role": {"initiator"}}
-	c, _, err := wstest.Dial(s.Addr(), "/ws/nd-relay?"+q.Encode(), nil)
+	token, err := s.Deps().Authn.IssueDeviceToken(ctx, "dev1", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := url.Values{"device_id": {"dev1"}, "token": {token}}
+	c, _, err := wstest.Dial(s.Addr(), "/ws/nd-signal?"+q.Encode(), nil)
 	if err != nil || c == nil {
 		t.Fatalf("dial: %v", err)
 	}

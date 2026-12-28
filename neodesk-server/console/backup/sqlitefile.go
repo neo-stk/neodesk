@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -181,10 +182,9 @@ func checkSQLite(ctx context.Context, path string) error {
 // swapped is false when no restore left a file. When the swap fails,
 // dbPath and its -wal and -shm files are as they were.
 //
-// Before the swap, the accounts of the restored file get their sign-in
-// token times against the accounts of dbPath, with the time of the swap
-// (endReplacedCredentialsInFile): a token issued before the start for
-// credentials the restored file replaces does not work after it.
+// Before the swap every sign-in in the restored file ends, and what dbPath
+// knows as revoked, disabled or used becomes so in it too
+// (endAccessInFile).
 func SwapInRestoredDatabase(dbPath string) (swapped bool, err error) {
 	restored := dbPath + RestoredSuffix
 	info, err := os.Stat(restored)
@@ -196,7 +196,7 @@ func SwapInRestoredDatabase(dbPath string) (swapped bool, err error) {
 	if !info.Mode().IsRegular() {
 		return false, fmt.Errorf("%s is no file", filepath.Base(restored))
 	}
-	if err := endReplacedCredentialsInFile(context.Background(), restored, dbPath, time.Now().Unix()); err != nil {
+	if err := endAccessInFile(context.Background(), restored, dbPath, time.Now()); err != nil {
 		return false, err
 	}
 	keep := dbPath + BeforeRestoreSuffix
@@ -232,14 +232,13 @@ func SwapInRestoredDatabase(dbPath string) (swapped bool, err error) {
 	return true, nil
 }
 
-// endReplacedCredentialsInFile sets credentials_changed_at of the accounts
-// in the SQLite file restored against those of the file current
-// (endReplacedCredentials). current is read from a copy and stays as it
-// is; when it cannot be read, every account of restored counts as
-// replaced. A users table without the column gets it
-// as the server's migration adds it. A file that is no SQLite database
-// or has no users table is left alone.
-func endReplacedCredentialsInFile(ctx context.Context, restored, current string, now int64) error {
+// endAccessInFile does for the SQLite file restored what a restore of the
+// dump does in the database (access.go), against the file current. That
+// one is read from a copy and stays as it is; when it can't be read it
+// knows nothing. A users table without credentials_changed_at gets it as
+// the server's migration adds it. A file that is no SQLite database or has
+// no users table is left alone.
+func endAccessInFile(ctx context.Context, restored, current string, now time.Time) error {
 	f, err := os.Open(restored)
 	if err != nil {
 		return fmt.Errorf("open the restored database: %w", err)
@@ -250,45 +249,91 @@ func endReplacedCredentialsInFile(ctx context.Context, restored, current string,
 	if err != nil || string(header) != sqliteHeader {
 		return nil
 	}
-	before := credentialsOfFile(ctx, current)
-
 	db, err := sql.Open("sqlite", sqliteuri.File(restored, ""))
 	if err != nil {
 		return fmt.Errorf("open the restored database: %w", err)
 	}
+	// one connection: the attached file and the temporary tables are its own
+	db.SetMaxOpenConns(1)
+	copied, remove := copyForReading(current)
+	defer remove()
+	if copied != "" {
+		if _, err := db.ExecContext(ctx, `ATTACH DATABASE ? AS prior`, copied); err != nil {
+			copied = ""
+		}
+	}
 	err = func() error {
-		hasUsers, hasTime, err := usersTableColumns(ctx, db)
-		if err != nil || !hasUsers {
+		columns, err := fileColumns(ctx, db, "main")
+		if err != nil || columns["users"] == nil {
 			return err
+		}
+		var prior map[string]map[string]bool
+		if copied != "" {
+			if prior, err = fileColumns(ctx, db, "prior"); err != nil {
+				prior = nil
+			}
 		}
 		tx, err := db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = tx.Rollback() }()
-		if !hasTime {
-			if _, err := tx.ExecContext(ctx, `ALTER TABLE users ADD COLUMN `+credentialsChangedColumn+` INTEGER DEFAULT NULL`); err != nil {
+		q := sqlRunner{query: tx.QueryContext, exec: tx.ExecContext}
+		if !columns["users"][credentialsChangedColumn] {
+			if err := q.run(ctx, `ALTER TABLE users ADD COLUMN `+credentialsChangedColumn+` INTEGER DEFAULT NULL`); err != nil {
 				return err
 			}
 		}
-		if err := endReplacedCredentials(ctx, tx.QueryContext, tx.ExecContext, before, now); err != nil {
+		read := func(from string, columns map[string]map[string]bool) func(i int) []string {
+			return func(i int) []string {
+				if !hasColumns(columns[origins[i].table], origins[i].columns) {
+					return nil
+				}
+				values, _ := q.texts(ctx, originQuery(i, from))
+				return values
+			}
+		}
+		here := originOf(read("prior.", prior), read("main.", columns))
+		for _, r := range accessRules {
+			if !hasColumns(columns[r.table], r.columns()) || !hasColumns(prior[r.table], r.columns()) {
+				continue
+			}
+			if err := r.note(ctx, q, "prior."); err != nil {
+				continue // it can't be read
+			}
+			err := r.apply(ctx, q, here.of(r.table))
+			if err == nil && here.of(r.table) && hasAccounts(r.table) {
+				_, _, err = accountsBack(ctx, q, r.table)
+			}
+			if err != nil {
+				return fmt.Errorf("%s: %w", r.table, err)
+			}
+		}
+		// nothing runs on this file yet, so no row has to stay
+		if columns["panel_sessions"] != nil {
+			if err := q.run(ctx, `DELETE FROM panel_sessions`); err != nil {
+				return err
+			}
+		}
+		if _, err := endSignIns(ctx, q, func(table string) bool {
+			return table != "panel_sessions" && columns[table] != nil && (table != "access_tokens" || columns[table]["token_kind"])
+		}, now, false); err != nil {
 			return err
 		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-		_, err = db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
-		return err
+		return tx.Commit()
 	}()
+	if err == nil {
+		_, err = db.ExecContext(ctx, `PRAGMA main.wal_checkpoint(TRUNCATE)`)
+	}
 	if cerr := db.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		return fmt.Errorf("the restored database's accounts: %w", err)
+		return fmt.Errorf("the sign-ins of the restored database: %w", err)
 	}
 	// what a -wal file still held would not go with the file
 	if info, err := os.Stat(restored + "-wal"); err == nil && info.Size() > 0 {
-		return fmt.Errorf("the restored database's accounts: %s keeps writes", filepath.Base(restored)+"-wal")
+		return fmt.Errorf("the sign-ins of the restored database: %s keeps writes", filepath.Base(restored)+"-wal")
 	}
 	for _, side := range []string{restored + "-wal", restored + "-shm"} {
 		if err := os.Remove(side); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -298,40 +343,26 @@ func endReplacedCredentialsInFile(ctx context.Context, restored, current string,
 	return nil
 }
 
-// credentialsOfFile reads the accounts of the SQLite file at path from a
-// copy of it and its -wal file, so that the file and its -wal and -shm
-// files stay as they are; none when it has no users table or cannot be
-// read.
-func credentialsOfFile(ctx context.Context, path string) map[string]credential {
-	none := map[string]credential{}
+// copyForReading copies the SQLite file at path with its -wal file into a
+// folder of its own, so that the file and its -wal and -shm files stay as
+// they are. The copy is "" when there is no file or it can't be copied.
+func copyForReading(path string) (copied string, remove func()) {
+	none := func() {}
 	if _, err := os.Stat(path); err != nil {
-		return none
+		return "", none
 	}
 	dir, err := os.MkdirTemp(filepath.Dir(path), ".restore-accounts-")
 	if err != nil {
-		return none
+		return "", none
 	}
-	defer os.RemoveAll(dir)
-	copyPath := filepath.Join(dir, "db.sqlite3")
+	remove = func() { _ = os.RemoveAll(dir) }
+	copied = filepath.Join(dir, "db.sqlite3")
 	for _, side := range []string{"", "-wal"} {
-		if err := copyFile(path+side, copyPath+side); err != nil && (side == "" || !errors.Is(err, fs.ErrNotExist)) {
-			return none
+		if err := copyFile(path+side, copied+side); err != nil && (side == "" || !errors.Is(err, fs.ErrNotExist)) {
+			return "", remove
 		}
 	}
-	db, err := sql.Open("sqlite", sqliteuri.File(copyPath, ""))
-	if err != nil {
-		return none
-	}
-	defer db.Close()
-	hasUsers, hasTime, err := usersTableColumns(ctx, db)
-	if err != nil || !hasUsers {
-		return none
-	}
-	before, err := readCredentials(ctx, db.QueryContext, hasTime)
-	if err != nil {
-		return none
-	}
-	return before
+	return copied, remove
 }
 
 // copyFile copies the file from to the new file to.
@@ -352,21 +383,28 @@ func copyFile(from, to string) error {
 	return out.Close()
 }
 
-// usersTableColumns says whether the SQLite database has a users table
-// and whether it has credentials_changed_at.
-func usersTableColumns(ctx context.Context, db *sql.DB) (hasUsers, hasTime bool, err error) {
-	rows, err := db.QueryContext(ctx, `SELECT name FROM pragma_table_info('users')`)
+// fileColumns are the columns of every table of an attached SQLite
+// database.
+func fileColumns(ctx context.Context, db *sql.DB, schema string) (map[string]map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT t.name, c.name FROM `+schema+`.sqlite_master t, pragma_table_info(t.name, ?) c WHERE t.type = 'table'`, schema)
 	if err != nil {
-		return false, false, err
+		return nil, err
 	}
 	defer rows.Close()
+	out := map[string]map[string]bool{}
 	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return false, false, err
+		var table, column string
+		if err := rows.Scan(&table, &column); err != nil {
+			return nil, err
 		}
-		hasUsers = true
-		hasTime = hasTime || name == credentialsChangedColumn
+		if out[table] == nil {
+			out[table] = map[string]bool{}
+		}
+		out[table][column] = true
 	}
-	return hasUsers, hasTime, rows.Err()
+	return out, rows.Err()
+}
+
+func hasColumns(have map[string]bool, want []string) bool {
+	return !slices.ContainsFunc(want, func(c string) bool { return !have[c] })
 }

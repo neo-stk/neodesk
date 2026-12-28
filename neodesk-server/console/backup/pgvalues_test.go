@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/console/branding"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/session"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store/storetest"
 )
 
@@ -54,28 +54,37 @@ func TestValuesTakeTheirPostgresColumnsType(t *testing.T) {
 	}
 }
 
-// A SQLite archive's console sessions restore into PostgreSQL (#1083):
-// their times are milliseconds, which a timestamp column refused, and the
-// whole table was lost with a warning.
-func TestSessionsOfASQLiteArchiveRestoreIntoPostgres(t *testing.T) {
+// oldTimes makes a table with the times and flags the console's sessions
+// have, which a restore leaves out themselves.
+func oldTimes(t *testing.T, db *store.DB) {
+	t.Helper()
+	mustExec(t, db, db.Pick(`CREATE TABLE old_times (sid TEXT PRIMARY KEY, session_json TEXT NOT NULL, expires_at INTEGER NOT NULL,
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')), user_id INTEGER, username TEXT, created_at INTEGER, last_activity_at INTEGER,
+			ended_at INTEGER, end_reason TEXT, is_active INTEGER NOT NULL DEFAULT 1, remembered INTEGER NOT NULL DEFAULT 0)`,
+		`CREATE TABLE old_times (sid TEXT PRIMARY KEY, session_json TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL,
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), user_id INTEGER, username TEXT, created_at BIGINT, last_activity_at BIGINT,
+			ended_at BIGINT, end_reason TEXT, is_active BOOLEAN NOT NULL DEFAULT TRUE, remembered BOOLEAN NOT NULL DEFAULT FALSE)`))
+}
+
+// Times a SQLite archive keeps as milliseconds restore into PostgreSQL's
+// timestamp columns (#1083).
+func TestTimesOfASQLiteArchiveRestoreIntoPostgres(t *testing.T) {
 	dialects(t, func(t *testing.T, dialect string) {
 		ctx := context.Background()
 		in := newInstall(t, dialect)
-		if err := session.EnsureSchema(ctx, in.db); err != nil {
-			t.Fatal(err)
-		}
-		dump, err := branding.ParseJSON([]byte(`{"tables":{"panel_sessions":[{"sid":"s1","session_json":"{}",` +
+		oldTimes(t, in.db)
+		dump, err := branding.ParseJSON([]byte(`{"tables":{"old_times":[{"sid":"s1","session_json":"{}",` +
 			`"expires_at":1796875806423,"updated_at":"","user_id":41,"username":"old-admin","created_at":1796875000000,` +
 			`"last_activity_at":1796875800000,"ended_at":null,"end_reason":null,"is_active":1,"remembered":0}]}}`))
 		if err != nil {
 			t.Fatal(err)
 		}
 		res, err := ImportAllTables(ctx, in.db, dump)
-		if err != nil || len(res.Warnings) != 0 || !containsAll(res.Restored, "panel_sessions") {
+		if err != nil || len(res.Warnings) != 0 || !containsAll(res.Restored, "old_times") {
 			t.Fatalf("restore: %+v %v", res, err)
 		}
-		expires := in.db.Pick(`SELECT expires_at FROM panel_sessions WHERE sid = 's1'`,
-			`SELECT CAST(EXTRACT(EPOCH FROM expires_at) * 1000 AS BIGINT) FROM panel_sessions WHERE sid = 's1'`)
+		expires := in.db.Pick(`SELECT expires_at FROM old_times WHERE sid = 's1'`,
+			`SELECT CAST(EXTRACT(EPOCH FROM expires_at) * 1000 AS BIGINT) FROM old_times WHERE sid = 's1'`)
 		var ms int64
 		if err := in.db.QueryRow(ctx, expires).Scan(&ms); err != nil {
 			t.Fatal(err)
@@ -84,7 +93,7 @@ func TestSessionsOfASQLiteArchiveRestoreIntoPostgres(t *testing.T) {
 			t.Errorf("expires_at %d, want 1796875806423", ms)
 		}
 		var updated string
-		if err := in.db.QueryRow(ctx, `SELECT CAST(updated_at AS TEXT) FROM panel_sessions WHERE sid = 's1'`).Scan(&updated); err != nil {
+		if err := in.db.QueryRow(ctx, `SELECT CAST(updated_at AS TEXT) FROM old_times WHERE sid = 's1'`).Scan(&updated); err != nil {
 			t.Fatal(err)
 		}
 		if dialect == "postgres" && updated == "" {
@@ -103,10 +112,8 @@ func TestAPostgresDumpRestoresIntoSQLite(t *testing.T) {
 	ctx := context.Background()
 	from := newInstall(t, "postgres")
 	from.seed(t)
-	if err := session.EnsureSchema(ctx, from.db); err != nil {
-		t.Fatal(err)
-	}
-	mustExec(t, from.db, `INSERT INTO panel_sessions (sid, session_json, expires_at, user_id, is_active, remembered)
+	oldTimes(t, from.db)
+	mustExec(t, from.db, `INSERT INTO old_times (sid, session_json, expires_at, user_id, is_active, remembered)
 		VALUES ('s1', '{}', to_timestamp(1796875806.423), 50, TRUE, FALSE)`)
 	raw, err := DumpAllTables(ctx, from.db)
 	if err != nil {
@@ -117,9 +124,7 @@ func TestAPostgresDumpRestoresIntoSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	to := newInstall(t, "sqlite")
-	if err := session.EnsureSchema(ctx, to.db); err != nil {
-		t.Fatal(err)
-	}
+	oldTimes(t, to.db)
 	res, err := ImportAllTables(ctx, to.db, dump)
 	if err != nil || len(res.Warnings) != 0 {
 		t.Fatalf("restore: %+v %v", res, err)
@@ -133,7 +138,7 @@ func TestAPostgresDumpRestoresIntoSQLite(t *testing.T) {
 		t.Errorf("the account: totp_enabled %d, created_at %q", totp, created)
 	}
 	var expires int64
-	if err := to.db.QueryRow(ctx, `SELECT expires_at, is_active FROM panel_sessions WHERE sid = 's1'`).Scan(&expires, &active); err != nil {
+	if err := to.db.QueryRow(ctx, `SELECT expires_at, is_active FROM old_times WHERE sid = 's1'`).Scan(&expires, &active); err != nil {
 		t.Fatalf("the session: %v", err)
 	}
 	if expires != 1796875806423 || active != 1 {
@@ -148,22 +153,20 @@ func TestARowWithoutARequiredTimeIsLeftOutOnPostgres(t *testing.T) {
 	needPostgres(t)
 	ctx := context.Background()
 	in := newInstall(t, "postgres")
-	if err := session.EnsureSchema(ctx, in.db); err != nil {
-		t.Fatal(err)
-	}
-	dump, err := branding.ParseJSON([]byte(`{"tables":{"panel_sessions":[` +
+	oldTimes(t, in.db)
+	dump, err := branding.ParseJSON([]byte(`{"tables":{"old_times":[` +
 		`{"sid":"kept","session_json":"{}","expires_at":1796875806423},` +
 		`{"sid":"no-expiry","session_json":"{}","expires_at":""}]}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	res, err := ImportAllTables(ctx, in.db, dump)
-	if err != nil || !containsAll(res.Restored, "panel_sessions") || len(res.Warnings) != 1 ||
-		res.Warnings[0] != "Table panel_sessions: 1 rows without a value for expires_at left out" {
+	if err != nil || !containsAll(res.Restored, "old_times") || len(res.Warnings) != 1 ||
+		res.Warnings[0] != "Table old_times: 1 rows without a value for expires_at left out" {
 		t.Fatalf("restore: %+v %v", res, err)
 	}
 	var sids string
-	if err := in.db.QueryRow(ctx, `SELECT string_agg(sid, ',') FROM panel_sessions`).Scan(&sids); err != nil {
+	if err := in.db.QueryRow(ctx, `SELECT string_agg(sid, ',') FROM old_times`).Scan(&sids); err != nil {
 		t.Fatal(err)
 	}
 	if sids != "kept" {

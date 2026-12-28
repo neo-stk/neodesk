@@ -840,7 +840,7 @@ func TestTheGuardsOfTheWrites(t *testing.T) {
 		if got := w.Do(replay.Request{Method: "POST", Path: path, Body: replay.Text(`{}`)}); got.Status != 401 || got.Body != `{"error":"Authorization required"}` {
 			t.Errorf("%s without a token: %d %s", path, got.Status, got.Body)
 		}
-		if got := w.Do(replay.Request{Method: "POST", Path: path, Body: replay.Text(`{}`), Headers: bearer(viewerToken)}); got.Status != 403 || got.Body != `{"error":"Admin privileges required"}` {
+		if got := w.Do(replay.Request{Method: "POST", Path: path, Body: replay.Text(`{}`), Headers: bearer(viewerToken)}); got.Status != 403 || got.Body != `{"error":"Insufficient permissions"}` {
 			t.Errorf("%s as a viewer: %d %s", path, got.Status, got.Body)
 		}
 	}
@@ -849,6 +849,56 @@ func TestTheGuardsOfTheWrites(t *testing.T) {
 			t.Errorf("%s %s as a viewer: %d %s", c.method, c.path, got.Status, got.Body)
 		}
 	}
+}
+
+// Device groups, user groups and strategies are written by super admins, the
+// legacy admin and global admins, as on the API server's port. A server
+// admin reads them.
+func TestGroupsAndStrategiesAreWrittenByPanelAdmins(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := world(t, db, nil)
+		tokenFor(w, db, 1, adminToken)
+		tokenFor(w, db, 3, serverAdminToken)
+		tokenFor(w, db, 4, globalAdminToken)
+		mustExec(t, db, `CREATE TABLE IF NOT EXISTS peers (id TEXT PRIMARY KEY, uuid TEXT, guid TEXT)`)
+		mustExec(t, db, `INSERT INTO peers (id, uuid, guid) VALUES (?, '', ?)`, assignDevice, assignDeviceGUID)
+		strategy := createStrategy(t, w, `{"name":"Front desk"}`)
+		rows := func() string {
+			t.Helper()
+			var groups, userGroups, strategies, assignments int
+			for table, n := range map[string]*int{"device_groups": &groups, "user_groups": &userGroups, "strategies": &strategies, "strategy_assignments": &assignments} {
+				if err := db.QueryRow(context.Background(), "SELECT COUNT(*) FROM "+table).Scan(n); err != nil {
+					t.Fatalf("count %s: %v", table, err)
+				}
+			}
+			return fmt.Sprintf("%d device groups, %d user groups, %d strategies, %d assignments, enabled %v", groups, userGroups, strategies, assignments, enabledOf(t, w, strategy))
+		}
+		writes := []struct{ method, path, body string }{
+			{"POST", "/api/device-group", `{"name":"Branch"}`},
+			{"POST", "/api/user-groups", `{"name":"Helpdesk"}`},
+			{"POST", "/api/strategies", `{"name":"Back office"}`},
+			{"POST", "/api/strategies/assign", `{"strategy":"` + strategy + `","peers":["` + assignDevice + `"]}`},
+			{"PUT", "/api/strategies/" + strategy + "/status", `{"enabled":false}`},
+			{"DELETE", "/api/strategies/" + strategy, ""},
+		}
+		write := func(token string, i int) replay.Answer {
+			return w.Do(replay.Request{Method: writes[i].method, Path: writes[i].path, Headers: bearer(token), Body: replay.Text(writes[i].body)})
+		}
+		before := rows()
+		for i, c := range writes {
+			if got := write(serverAdminToken, i); got.Status != http.StatusForbidden || got.Body != `{"error":"Insufficient permissions"}` {
+				t.Errorf("%s %s as a server admin: %d %s", c.method, c.path, got.Status, got.Body)
+			}
+		}
+		if after := rows(); after != before {
+			t.Errorf("after the server admin's writes: %s, want %s", after, before)
+		}
+		for i, c := range writes {
+			if got := write(globalAdminToken, i); got.Status != http.StatusOK {
+				t.Errorf("%s %s as a global admin: %d %s", c.method, c.path, got.Status, got.Body)
+			}
+		}
+	})
 }
 
 // GET /api/devices answers one page: at most pageSize devices (50 when it

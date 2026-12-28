@@ -4120,7 +4120,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Admin privileges required"
+     "error": "Insufficient permissions"
     }
    }
   }
@@ -4231,7 +4231,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Admin privileges required"
+     "error": "Insufficient permissions"
     }
    }
   }
@@ -4333,7 +4333,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Admin privileges required"
+     "error": "Insufficient permissions"
     }
    }
   }
@@ -5666,7 +5666,7 @@
    "body": {
     "kind": "json",
     "json": {
-     "error": "Admin privileges required"
+     "error": "Insufficient permissions"
     }
    }
   }

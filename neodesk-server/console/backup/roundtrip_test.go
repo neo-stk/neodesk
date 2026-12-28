@@ -577,6 +577,8 @@ var fixtureTables = map[string]map[string][]string{
 		// audit_log.target_user_id, the account an entry is about, came
 		// after the Node console: its entries come back without one
 		"audit_log": {`1|50|'login'|'tab\there'|'127.0.0.1'|'2026-11-18 14:58:36'|NULL`},
+		// when the restore ended the organizations' sign-ins
+		"server_config": {`'sign_ins_ended_at'|'1795000000'`},
 	},
 	"postgres": {
 		// BK8: Node's restore refused dlp_policies
@@ -587,7 +589,8 @@ var fixtureTables = map[string]map[string][]string{
 			`(51,second,pbkdf2-sha256$600000$s$h,viewer,local,"",f,,"2026-11-18 14:58:46.491+00",,1795000000,f,f,"",,"","","","","","")`,
 		},
 		// audit_log.target_user_id, as on SQLite
-		"audit_log": {`(1,50,login,"tab\\there",127.0.0.1,"2026-11-18 14:58:46.652+00",)`},
+		"audit_log":     {`(1,50,login,"tab\\there",127.0.0.1,"2026-11-18 14:58:46.652+00",)`},
+		"server_config": {`(sign_ins_ended_at,1795000000)`},
 	},
 }
 

@@ -2005,7 +2005,15 @@
     "updates_consequence": "Az új szám a következő frissítés után érvényes.",
     "updates_title": "Frissítések előtt",
     "where": "Hová mentsen",
-    "where_help": "A NeoDesk adatmappája vagy egy saját mappa. A hálózati megosztást előbb az operációs rendszernek csatolnia kell."
+    "where_help": "A NeoDesk adatmappája vagy egy saját mappa. A hálózati megosztást előbb az operációs rendszernek csatolnia kell.",
+    "confirm_signed_out": "Mindenki kijelentkezik. Amit ez a szerver visszavontként, letiltottként vagy felhasználtként ismer, az így is marad: API-tokenek, fiókok, meghívók és eszköztokenek. A jelszó beállítására szolgáló hivatkozásokat újra el kell küldeni.",
+    "confirm_accounts": "Utána a biztonsági mentésben lévő fiókkal és jelszóval jelentkezz be. Ha a mentés ezen a szerveren készült, a saját fiókod olyan marad, amilyen most.",
+    "restored_signed_out": "Mindenki ki van jelentkeztetve. A folytatáshoz jelentkezz be újra.",
+    "restored_accounts": "Ezeket a fiókokat törölték ezen a kiszolgálón. Visszakerültek, de letiltva, és engedélyezheti őket: {names}",
+    "restored_unknown": "Ez a szerver nem tudja, mit vontak vissza vagy tiltottak le a biztonsági mentés óta. Ellenőrizd az API-tokeneket, a fiókokat, a meghívókat és az eszköztokeneket.",
+    "restored_org_accounts": "Ezeket a szervezeti fiókokat törölték ezen a kiszolgálón. Jelszó nélkül kerültek vissza. Ahhoz, hogy egy fiók bejelentkezhessen, állítson be újat ezzel: neodesk organizations user-set ORG-ID USER-ID -f password=... Fiókok: {names}",
+    "restored_no_way_in": "Ha a biztonsági mentés egyik fiókjával sem lehet bejelentkezni, állítson be új jelszót magán a kiszolgálón: neodesk-server reset-password",
+    "restored_accounts_enabled": "Ezeket a fiókokat törölték ezen a kiszolgálón. Visszakerültek, és be lehet velük jelentkezni: {names}"
   },
   "branding": {
     "app_name": "Alkalmazás neve",
@@ -4099,7 +4107,9 @@
     "app_missing_title": "Alkalmazás törölve",
     "app_missing_line": "Az alkalmazást törölték erről a Macről. A háttérszolgáltatása még fut.",
     "app_missing_since": "Észlelve: {date}.",
-    "app_missing_install": "Hogyan telepítsd újra"
+    "app_missing_install": "Hogyan telepítsd újra",
+    "key_request_earlier": "Ez előtt egy másik kulcs érkezett innen: {ip}, ekkor: {date}. Csak akkor hagyd jóvá, ha tudod, melyik a számítógépé.",
+    "approve_key_signin": "Az eszközhöz mentett bejelentkezési adatok törlődnek, és újra meg kell adni őket."
   },
   "device_response": {
     "allow": "Új munkamenetek engedélyezése",
@@ -6712,7 +6722,9 @@
       "rate_limited": "Túl sok próbálkozás. Várjon egy percet, és próbálja újra.",
       "server_error": "Hiba történt a szerveren. Próbálja újra.",
       "smtp_not_configured": "Az e-mail nincs beállítva ezen a szerveren (Beállítások, Integrációk és e-mail, Email).",
-      "too_many_codes": "500 nyitott link van. Vonjon vissza néhányat, mielőtt újakat hoz létre."
+      "too_many_codes": "500 nyitott link van. Vonjon vissza néhányat, mielőtt újakat hoz létre.",
+      "key_required": "Nevezze meg a jóváhagyott kulcsot: küldje el a key_hash értékét, ahogy az eszköznél szerepel.",
+      "key_replaced": "Most már egy másik kulcs várakozik. Előbb nézd meg, aztán hagyd jóvá."
     },
     "guide": {
       "approve_key": "Új kulcs jóváhagyása",
@@ -10819,7 +10831,8 @@
       "server_error": "Hiba történt a szerveren. Próbálja újra.",
       "token_full": "Ennek a telepítési tokennek minden engedélyezett számítógépe csatlakozott. Emelje a korlátját a(z) Eszközök hozzáadása, Tokenek és kódok alatt, vagy hozzon létre újat.",
       "token_unknown": "Ez a token nem létezik, visszavonták vagy lejárt.",
-      "token_used": "Ezzel a tokennel már csatlakozott egy számítógép. Hozzon létre újat, vagy telepítési tokent sok számítógéphez."
+      "token_used": "Ezzel a tokennel már csatlakozott egy számítógép. Hozzon létre újat, vagy telepítési tokent sok számítógéphez.",
+      "folder_forbidden": "Ebbe a mappába nem adhat hozzá számítógépeket."
     },
     "folder_hint": "Akkor használatos, ha a tokennek nincs saját mappája.",
     "generate_rollout": "Telepítési parancs és telepítő létrehozása",

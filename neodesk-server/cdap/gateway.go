@@ -45,6 +45,11 @@ type Gateway struct {
 	// signins counts failed password sign-ins per account ("user:<name>")
 	// and per address ("ip:<address>").
 	signins *ratelimit.IPLimiter
+	// passwordSignIn checks password sign-ins (SetPasswordSignIn)
+	passwordSignIn PasswordSignIn
+	// helpRequests and chatMessages count what each device sends, by its ID
+	// (SetHelpRequestLimit)
+	helpRequests, chatMessages *ratelimit.WindowCounter
 	// sessionGrantSigner binds passive Support Agent sessions to the
 	// authenticated CDAP operator and target device.
 	sessionGrantSigner *sessiongrant.Signer
@@ -131,14 +136,16 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, eventBus *
 		rateLimit = 30
 	}
 	return &Gateway{
-		cfg:         cfg,
-		db:          database,
-		peerMap:     peerMap,
-		eventBus:    eventBus,
-		limiter:     ratelimit.NewIPLimiter(rateLimit, 1*time.Minute, 5*time.Minute),
-		signins:     ratelimit.NewIPLimiter(maxFailedSignIns, failedSignInWindow, 10*time.Minute),
-		alertEngine: NewAlertEngine(eventBus),
-		delegations: NewDelegationStore(),
+		cfg:          cfg,
+		db:           database,
+		peerMap:      peerMap,
+		eventBus:     eventBus,
+		limiter:      ratelimit.NewIPLimiter(rateLimit, 1*time.Minute, 5*time.Minute),
+		signins:      ratelimit.NewIPLimiter(maxFailedSignIns, failedSignInWindow, 10*time.Minute),
+		helpRequests: ratelimit.NewWindowCounter(MaxHelpRequests, time.Minute),
+		chatMessages: ratelimit.NewWindowCounter(maxChatMessages, time.Minute),
+		alertEngine:  NewAlertEngine(eventBus),
+		delegations:  NewDelegationStore(),
 	}
 }
 
@@ -150,6 +157,26 @@ func (g *Gateway) SetAuditLogger(al *audit.Logger) { g.auditLog = al }
 
 // SetJWTManager sets the JWT manager.
 func (g *Gateway) SetJWTManager(jm *auth.JWTManager) { g.jwt = jm }
+
+// PasswordSignIn checks an account's name, password and authenticator code.
+// wrong says the credentials were wrong; the error tells the device why the
+// sign-in is refused.
+type PasswordSignIn func(ctx context.Context, username, password, code, clientIP string) (user *db.User, wrong bool, err error)
+
+// SetPasswordSignIn sets who checks password sign-ins. Without one the
+// port refuses them.
+func (g *Gateway) SetPasswordSignIn(fn PasswordSignIn) { g.passwordSignIn = fn }
+
+// MaxHelpRequests and maxChatMessages are how many of each a device can
+// send in a minute. Both are stored and shown to the operators at once.
+const (
+	MaxHelpRequests = 5
+	maxChatMessages = 30
+)
+
+// SetHelpRequestLimit makes the gateway count help requests together with
+// the API's routes for them.
+func (g *Gateway) SetHelpRequestLimit(c *ratelimit.WindowCounter) { g.helpRequests = c }
 
 // SetSessionGrantPrivateKey enables signed passive-session grants for Support
 // Agent devices. It must receive the server identity key whose public half is
@@ -635,14 +662,22 @@ func (g *Gateway) SendChatToDevice(ctx context.Context, deviceID, fromID, fromNa
 	})
 }
 
-// ResolvePendingCommand resolves a pending command by ID.
-// Returns the PendingCommand and true if found, nil and false otherwise.
-func (g *Gateway) ResolvePendingCommand(commandID string) (*PendingCommand, bool) {
-	val, ok := g.pendingCommands.LoadAndDelete(commandID)
+// ResolvePendingCommand resolves the pending command with the ID that was
+// sent to the device: it returns it and takes it off the list, or nil when no
+// command with that ID waits (a slow device answers after it ran out). foreign
+// says that one waits for another device; it goes on waiting.
+func (g *Gateway) ResolvePendingCommand(commandID, deviceID string) (pc *PendingCommand, foreign bool) {
+	val, ok := g.pendingCommands.Load(commandID)
 	if !ok {
 		return nil, false
 	}
-	return val.(*PendingCommand), true
+	if pc = val.(*PendingCommand); pc.DeviceID != deviceID {
+		return nil, true
+	}
+	if !g.pendingCommands.CompareAndDelete(commandID, val) {
+		return nil, false
+	}
+	return pc, false
 }
 
 // SendRevoke sends a revocation message to a connected CDAP device

@@ -229,9 +229,7 @@ func (p *replayer) run() {
 		if step.Name == firstSessionHistory {
 			p.sameSecond()
 		}
-		// GET /api/nd/branding and /api/nd/appearance are gone since 4.0.0:
-		// nothing called them
-		if step.Method == http.MethodGet && (step.Path == "/api/nd/branding" || step.Path == "/api/nd/appearance") {
+		if goneRoute(step.Method, step.Path) {
 			if status, _, _ := p.send(step); status != http.StatusNotFound {
 				report("step %d %q: %d, want 404 for a route that is gone", i, step.Name, status)
 			}
@@ -280,6 +278,21 @@ func (p *replayer) run() {
 	}
 }
 
+// goneRoute reports whether the recording's request is for a route the
+// console no longer has, as nothing called it: GET /api/nd/branding and
+// /api/nd/appearance, the relay between two agents and the lists of the
+// agents online.
+func goneRoute(method, path string) bool {
+	path, _, _ = strings.Cut(path, "?")
+	switch path {
+	case "/api/nd/branding", "/api/nd/appearance", "/api/nd/peers":
+		return method == http.MethodGet
+	case "/api/nd/connect":
+		return method == http.MethodPost
+	}
+	return strings.HasPrefix(path, "/api/nd/peer/") || strings.HasPrefix(path, "/api/nd/session/") && path != "/api/nd/session/caller"
+}
+
 // outcome is what a step gave: its status, the answer's headers that the
 // recording names, the answer, the rows a query read and the API
 // server's calls.
@@ -293,16 +306,8 @@ type outcome struct {
 
 // outcomeOf is what Node gave for the step.
 func outcomeOf(step recordedStep) outcome {
-	answer := step.Answer
-	if strings.Contains(step.Path, "/api/nd/session/") {
-		answer = sessionNames.Replace(answer)
-	}
-	return outcome{Status: step.Status, Header: step.Header, Answer: answer, Rows: step.Rows, Calls: step.Calls}
+	return outcome{Status: step.Status, Header: step.Header, Answer: step.Answer, Rows: step.Rows, Calls: step.Calls}
 }
-
-// sessionNames are the members of a relay session as Node named them,
-// under their names now (docs/api-renames-4.0.0.md).
-var sessionNames = strings.NewReplacer(`"sessionId":`, `"session_id":`, `"initiatorId":`, `"initiator_id":`, `"targetId":`, `"target_id":`, `"createdAt":`, `"created_at":`)
 
 // play runs a step and returns what the Go console gave. want is what the
 // step should give, for the headers to read.
@@ -476,9 +481,8 @@ var fixes = []fix{
 		`{"id":"NEWID1","hostname":"","platform":"","online":true,"last_online":"2026-11-18 17:40:53"}`,
 		`{"id":"NEWID1","hostname":"","platform":"","online":false,"last_online":""}`,
 	}},
-	// A banned device is no target, and the lookup says it is banned
-	{bug: "BD4", steps: []string{"87 banned target POST /api/nd/connect"}, status: http.StatusForbidden, answer: `{"error":"Target device is banned"}`},
-	{bug: "BD4", steps: []string{"101 GET /api/nd/peer/BANNED1"}, edits: []string{`"banned":false`, `"banned":true`}},
+	// The console has no relay between two agents, so none waits
+	{bug: "no relay", steps: []string{"91 target sees it POST /api/nd/heartbeat"}, answer: `{"success":true,"server_time":"<now>","pending_connections":[]}`},
 	// A key stored as bytes, as PostgreSQL keeps every key, is the
 	// device's key: a key or uuid change needs the proof there too
 	{bug: "BD6", dialect: "postgres", like: "sqlite", steps: []string{

@@ -2005,7 +2005,15 @@
     "updates_consequence": "Uusi määrä tulee voimaan seuraavan päivityksen jälkeen.",
     "updates_title": "Ennen päivityksiä",
     "where": "Mihin tallennetaan",
-    "where_help": "NeoDeskin datakansio tai oma kansio. Käyttöjärjestelmän on ensin liitettävä verkkojako."
+    "where_help": "NeoDeskin datakansio tai oma kansio. Käyttöjärjestelmän on ensin liitettävä verkkojako.",
+    "confirm_signed_out": "Kaikki kirjataan ulos. Se, minkä tämä palvelin tietää perutuksi, poistetuksi käytöstä tai käytetyksi, pysyy sellaisena: API-tunnukset, tilit, kutsut ja laitetunnukset. Linkit salasanan asettamiseen on lähetettävä uudelleen.",
+    "confirm_accounts": "Kirjaudu sen jälkeen varmuuskopion tilillä ja salasanalla. Jos varmuuskopio on tehty tällä palvelimella, oma tilisi pysyy sellaisena kuin se on nyt.",
+    "restored_signed_out": "Kaikki on kirjattu ulos. Jatka kirjautumalla uudelleen sisään.",
+    "restored_accounts": "Nämä tilit oli poistettu tältä palvelimelta. Ne ovat palanneet, mutta poissa käytöstä, ja voit ottaa ne käyttöön: {names}",
+    "restored_unknown": "Tämä palvelin ei tiedä, mitä on peruttu tai poistettu käytöstä varmuuskopion tekemisen jälkeen. Tarkista API-tunnukset, tilit, kutsut ja laitetunnukset.",
+    "restored_org_accounts": "Nämä organisaatioiden tilit oli poistettu tältä palvelimelta. Ne ovat palanneet ilman salasanaa. Aseta uusi komennolla neodesk organizations user-set ORG-ID USER-ID -f password=..., jotta tilillä voi kirjautua: {names}",
+    "restored_no_way_in": "Jos millään varmuuskopion tilillä ei voi kirjautua, aseta uusi salasana itse palvelimella: neodesk-server reset-password",
+    "restored_accounts_enabled": "Nämä tilit oli poistettu tältä palvelimelta. Ne ovat palanneet, ja niillä voi kirjautua: {names}"
   },
   "branding": {
     "app_name": "Sovelluksen nimi",
@@ -4099,7 +4107,9 @@
     "app_missing_title": "Sovellus poistettu",
     "app_missing_line": "Sovellus poistettiin tästä Macista. Sen taustapalvelu on yhä käynnissä.",
     "app_missing_since": "Havaittu {date}.",
-    "app_missing_install": "Näin asennat sen uudelleen"
+    "app_missing_install": "Näin asennat sen uudelleen",
+    "key_request_earlier": "Ennen tätä tuli toinen avain osoitteesta {ip} {date}. Hyväksy vain, jos tiedät, kumpi on tietokoneen.",
+    "approve_key_signin": "Laitteen tallennetut kirjautumistiedot poistetaan, ja ne on annettava uudelleen."
   },
   "device_response": {
     "allow": "Salli uudet istunnot",
@@ -6712,7 +6722,9 @@
       "rate_limited": "Liian monta yritystä. Odota minuutti ja yritä uudelleen.",
       "server_error": "Palvelimella tapahtui virhe. Yritä uudelleen.",
       "smtp_not_configured": "Sähköpostia ei ole määritetty tällä palvelimella (Asetukset, Integraatiot ja sähköposti, Email).",
-      "too_many_codes": "Avoimia linkkejä on 500. Mitätöi joitakin ennen kuin luot lisää."
+      "too_many_codes": "Avoimia linkkejä on 500. Mitätöi joitakin ennen kuin luot lisää.",
+      "key_required": "Ilmoita hyväksymäsi avain: lähetä sen key_hash sellaisena kuin se on laitteen tiedoissa.",
+      "key_replaced": "Nyt odottaa toinen avain. Katso se ensin ja hyväksy sitten."
     },
     "guide": {
       "approve_key": "Hyväksy uusi avain",
@@ -10819,7 +10831,8 @@
       "server_error": "Palvelimella meni jokin pieleen. Yritä uudelleen.",
       "token_full": "Kaikki tämän käyttöönottotunnuksen sallimat tietokoneet ovat liittyneet. Nosta rajaa Lisää laitteita, Tunnisteet ja koodit -sivulla tai luo uusi.",
       "token_unknown": "Tätä tunnusta ei ole, se on peruttu tai vanhentunut.",
-      "token_used": "Tällä tunnuksella on jo liittynyt tietokone. Luo uusi tai käyttöönottotunnus monille tietokoneille."
+      "token_used": "Tällä tunnuksella on jo liittynyt tietokone. Luo uusi tai käyttöönottotunnus monille tietokoneille.",
+      "folder_forbidden": "Et saa lisätä tietokoneita tähän kansioon."
     },
     "folder_hint": "Käytetään, kun tunnuksella ei ole omaa kansiota.",
     "generate_rollout": "Luo käyttöönottokomento ja asennin",

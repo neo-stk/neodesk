@@ -1999,7 +1999,15 @@
     "updates_consequence": "Um novo número aplica-se depois da próxima atualização.",
     "updates_title": "Antes das atualizações",
     "where": "Onde guardar",
-    "where_help": "A pasta de dados do NeoDesk, ou uma pasta sua. Uma partilha de rede tem de ser montada primeiro pelo sistema operativo."
+    "where_help": "A pasta de dados do NeoDesk, ou uma pasta sua. Uma partilha de rede tem de ser montada primeiro pelo sistema operativo.",
+    "confirm_signed_out": "Todos são desconectados. O que este servidor conhece como revogado, desativado ou usado continua assim: tokens de API, contas, convites e tokens de dispositivos. Os links para definir uma senha têm de ser enviados de novo.",
+    "confirm_accounts": "Depois, inicie sessão com uma conta e uma senha do backup. Se o backup foi feito neste servidor, a sua própria conta fica como está agora.",
+    "restored_signed_out": "Todos foram desconectados. Inicie sessão de novo para continuar.",
+    "restored_accounts": "Estas contas tinham sido excluídas neste servidor. Estão de volta, mas desativadas, e pode ativá-las: {names}",
+    "restored_unknown": "Este servidor não sabe o que foi revogado ou desativado depois de o backup ser feito. Verifique os tokens de API, as contas, os convites e os tokens de dispositivos.",
+    "restored_org_accounts": "Estas contas de organizações tinham sido excluídas neste servidor. Estão de volta sem senha. Para que uma possa iniciar sessão, defina uma nova com neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Se nenhuma conta da cópia de segurança conseguir iniciar sessão, defina uma nova senha no próprio servidor: neodesk-server reset-password",
+    "restored_accounts_enabled": "Estas contas tinham sido excluídas neste servidor. Estão de volta e podem iniciar sessão: {names}"
   },
   "branding": {
     "app_name": "Nome da aplicação",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "App excluído",
     "app_missing_line": "O app foi excluído deste Mac. Seu serviço em segundo plano continua em execução.",
     "app_missing_since": "Detectado em {date}.",
-    "app_missing_install": "Como instalá-lo novamente"
+    "app_missing_install": "Como instalá-lo novamente",
+    "key_request_earlier": "Antes desta chegou outra chave de {ip} em {date}. Aprove só se souber qual é a do computador.",
+    "approve_key_signin": "Os dados de início de sessão guardados para o dispositivo são excluídos e têm de ser introduzidos de novo."
   },
   "device_response": {
     "allow": "Permitir novas sessões",
@@ -6706,7 +6716,9 @@
       "rate_limited": "Demasiadas tentativas. Aguarde um minuto e tente de novo.",
       "server_error": "Algo correu mal no servidor. Tente de novo.",
       "smtp_not_configured": "O email não está configurado neste servidor (Configurações, Integrações e e-mail, Email).",
-      "too_many_codes": "Há 500 ligações abertas. Revogue algumas antes de criar mais."
+      "too_many_codes": "Há 500 ligações abertas. Revogue algumas antes de criar mais.",
+      "key_required": "Indique a chave que aprova: envie o respetivo key_hash tal como consta no dispositivo.",
+      "key_replaced": "Agora outra chave aguarda. Veja-a primeiro e depois aprove-a."
     },
     "guide": {
       "approve_key": "Aprovar nova chave",
@@ -10813,7 +10825,8 @@
       "server_error": "Algo correu mal no servidor. Tente novamente.",
       "token_full": "Já se juntaram todos os computadores que este token de implementação permite. Aumente o limite em Adicionar dispositivos, Tokens e códigos ou crie um novo.",
       "token_unknown": "Este token não existe, foi revogado ou expirou.",
-      "token_used": "Já se juntou um computador com este token. Crie um novo, ou um token de implementação para muitos computadores."
+      "token_used": "Já se juntou um computador com este token. Crie um novo, ou um token de implementação para muitos computadores.",
+      "folder_forbidden": "Não pode adicionar computadores a essa pasta."
     },
     "folder_hint": "Usada quando o token não tem pasta própria.",
     "generate_rollout": "Gerar comando de implantação e instalador",

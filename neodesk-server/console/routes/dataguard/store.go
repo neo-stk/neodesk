@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/store"
 )
@@ -363,13 +364,25 @@ type eventFilter struct {
 	DeviceID, EventSource, EventType string
 	From, To                         window
 	Limit                            int
+	// Scope is the device scope of the account, nil for every device
+	Scope *access.DeviceScope
+}
+
+// inScope is the condition that keeps the events of the devices in the
+// scope, and its parameter; nothing for an account that sees every device.
+func inScope(db *store.DB, scope *access.DeviceScope) (condition string, args []any) {
+	if scope.Unlimited() {
+		return "", nil
+	}
+	condition, arg := db.InList("device_id", scope.IDs())
+	return " AND " + condition, []any{arg}
 }
 
 // listEvents returns the events that pass the filter, newest first, with
 // their details parsed.
 func listEvents(ctx context.Context, db *store.DB, f eventFilter) ([]row, error) {
-	query := "SELECT * FROM dlp_events WHERE 1=1"
-	var args []any
+	scoped, args := inScope(db, f.Scope)
+	query := "SELECT * FROM dlp_events WHERE 1=1" + scoped
 	for _, condition := range []struct {
 		sql   string
 		value string
@@ -429,8 +442,9 @@ type eventStats struct {
 	ByPolicy   map[string]int64 `json:"by_policy"`
 }
 
-func countEvents(ctx context.Context, db *store.DB) (eventStats, error) {
+func countEvents(ctx context.Context, db *store.DB, scope *access.DeviceScope) (eventStats, error) {
 	var s eventStats
+	scoped, args := inScope(db, scope)
 	err := db.QueryRow(ctx, db.Pick(`
 		SELECT
 			COUNT(*) AS total,
@@ -438,18 +452,18 @@ func countEvents(ctx context.Context, db *store.DB) (eventStats, error) {
 			COALESCE(SUM(CASE WHEN action = 'log' THEN 1 ELSE 0 END), 0) AS logged,
 			COALESCE(SUM(CASE WHEN event_source = 'usb' THEN 1 ELSE 0 END), 0) AS usb_events,
 			COALESCE(SUM(CASE WHEN event_source = 'file' THEN 1 ELSE 0 END), 0) AS file_events
-		FROM dlp_events`, `
+		FROM dlp_events WHERE 1=1`, `
 		SELECT
 			COUNT(*)::INTEGER AS total,
 			COUNT(*) FILTER (WHERE action = 'block')::INTEGER AS blocked,
 			COUNT(*) FILTER (WHERE action = 'log')::INTEGER AS logged,
 			COUNT(*) FILTER (WHERE event_source = 'usb')::INTEGER AS usb_events,
 			COUNT(*) FILTER (WHERE event_source = 'file')::INTEGER AS file_events
-		FROM dlp_events`)).Scan(&s.Total, &s.Blocked, &s.Logged, &s.USBEvents, &s.FileEvents)
+		FROM dlp_events WHERE 1=1`)+scoped, args...).Scan(&s.Total, &s.Blocked, &s.Logged, &s.USBEvents, &s.FileEvents)
 	if err != nil {
 		return s, fmt.Errorf("count events: %w", err)
 	}
-	if s.ByPolicy, err = countEventsPerPolicy(ctx, db); err != nil {
+	if s.ByPolicy, err = countEventsPerPolicy(ctx, db, scope); err != nil {
 		return s, err
 	}
 	return s, nil
@@ -457,8 +471,9 @@ func countEvents(ctx context.Context, db *store.DB) (eventStats, error) {
 
 // countEventsPerPolicy is the number of events of each policy, by the
 // policy's id as text.
-func countEventsPerPolicy(ctx context.Context, db *store.DB) (map[string]int64, error) {
-	rows, err := db.Query(ctx, `SELECT CAST(policy_id AS TEXT), COUNT(*) FROM dlp_events WHERE policy_id IS NOT NULL GROUP BY CAST(policy_id AS TEXT)`)
+func countEventsPerPolicy(ctx context.Context, db *store.DB, scope *access.DeviceScope) (map[string]int64, error) {
+	scoped, args := inScope(db, scope)
+	rows, err := db.Query(ctx, `SELECT CAST(policy_id AS TEXT), COUNT(*) FROM dlp_events WHERE policy_id IS NOT NULL`+scoped+` GROUP BY CAST(policy_id AS TEXT)`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("count events per policy: %w", err)
 	}
@@ -489,6 +504,27 @@ type activePolicy struct {
 	Action     string          `json:"action"`
 	Scope      string          `json:"scope"`
 	Rules      json.RawMessage `json:"rules"`
+}
+
+// cutPolicy is a stored policy as an account with a device scope sees it:
+// its devices without the ones outside the scope. ok is false when it is for
+// none of the account's devices.
+func cutPolicy(policy row, scope *access.DeviceScope) (ok bool) {
+	var devices string
+	_ = json.Unmarshal(policy.value("scope"), &devices)
+	devices = strings.TrimSpace(devices)
+	if scope.Unlimited() || devices == "" || strings.EqualFold(devices, "all") {
+		return true
+	}
+	var mine []string
+	for _, id := range strings.Split(devices, ",") {
+		if id = strings.TrimSpace(id); scope.Has(id) {
+			mine = append(mine, id)
+		}
+	}
+	text, _ := json.Marshal(strings.Join(mine, ","))
+	policy.set("scope", text)
+	return len(mine) > 0
 }
 
 // appliesTo reports whether a policy's scope takes in the device: an empty

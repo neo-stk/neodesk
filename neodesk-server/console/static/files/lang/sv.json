@@ -2005,7 +2005,15 @@
     "updates_consequence": "Ett nytt antal gäller efter nästa uppdatering.",
     "updates_title": "Före uppdateringar",
     "where": "Var den ska sparas",
-    "where_help": "NeoDesks datamapp, eller en egen mapp. En nätverksresurs måste först monteras av operativsystemet."
+    "where_help": "NeoDesks datamapp, eller en egen mapp. En nätverksresurs måste först monteras av operativsystemet.",
+    "confirm_signed_out": "Alla loggas ut. Det som den här servern känner som återkallat, inaktiverat eller använt förblir så: API-token, konton, inbjudningar och enhetstoken. Länkar för att välja lösenord måste skickas igen.",
+    "confirm_accounts": "Logga sedan in med ett konto och lösenord från säkerhetskopian. Om den gjordes på den här servern förblir ditt eget konto som det är nu.",
+    "restored_signed_out": "Alla är utloggade. Logga in igen för att fortsätta.",
+    "restored_accounts": "De här kontona hade tagits bort på den här servern. De är tillbaka, men inaktiverade, och du kan aktivera dem: {names}",
+    "restored_unknown": "Den här servern vet inte vad som återkallades eller inaktiverades efter att säkerhetskopian gjordes. Kontrollera API-token, konton, inbjudningar och enhetstoken.",
+    "restored_org_accounts": "De här organisationskontona hade tagits bort på den här servern. De är tillbaka utan lösenord. Ange ett nytt med neodesk organizations user-set ORG-ID USER-ID -f password=... för att ett konto ska kunna logga in: {names}",
+    "restored_no_way_in": "Om inget konto från säkerhetskopian kan logga in anger du ett nytt lösenord på själva servern: neodesk-server reset-password",
+    "restored_accounts_enabled": "De här kontona hade tagits bort på den här servern. De är tillbaka och kan logga in: {names}"
   },
   "branding": {
     "app_name": "Applikationsnamn",
@@ -4099,7 +4107,9 @@
     "app_missing_title": "Appen borttagen",
     "app_missing_line": "Appen togs bort från den här Mac-datorn. Dess bakgrundstjänst körs fortfarande.",
     "app_missing_since": "Upptäckt {date}.",
-    "app_missing_install": "Så installerar du den igen"
+    "app_missing_install": "Så installerar du den igen",
+    "key_request_earlier": "Före den här kom en annan nyckel från {ip} den {date}. Godkänn bara om du vet vilken som är datorns.",
+    "approve_key_signin": "Sparade inloggningsuppgifter för enheten tas bort och måste anges igen."
   },
   "device_response": {
     "allow": "Tillåt nya sessioner",
@@ -6712,7 +6722,9 @@
       "rate_limited": "För många försök. Vänta en minut och försök igen.",
       "server_error": "Något gick fel på servern. Försök igen.",
       "smtp_not_configured": "E-post är inte konfigurerad på den här servern (Inställningar, Integrationer och e-post, Email).",
-      "too_many_codes": "Det finns 500 öppna länkar. Återkalla några innan du skapar fler."
+      "too_many_codes": "Det finns 500 öppna länkar. Återkalla några innan du skapar fler.",
+      "key_required": "Ange nyckeln du godkänner: skicka dess key_hash så som den står vid enheten.",
+      "key_replaced": "En annan nyckel väntar nu. Titta på den först och godkänn den sedan."
     },
     "guide": {
       "approve_key": "Godkänn ny nyckel",
@@ -10819,7 +10831,8 @@
       "server_error": "Något gick fel på servern. Försök igen.",
       "token_full": "Alla datorer som den här utrullningstoken tillåter har anslutit. Höj gränsen under Lägg till enheter, Token och koder eller skapa en ny.",
       "token_unknown": "Den här token finns inte, har återkallats eller har gått ut.",
-      "token_used": "En dator har redan anslutit med den här token. Skapa en ny, eller en utrullningstoken för många datorer."
+      "token_used": "En dator har redan anslutit med den här token. Skapa en ny, eller en utrullningstoken för många datorer.",
+      "folder_forbidden": "Du får inte lägga till datorer i den mappen."
     },
     "folder_hint": "Används när token inte har en egen mapp.",
     "generate_rollout": "Skapa utrullningskommando och installationsprogram",

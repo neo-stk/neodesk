@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -41,28 +42,29 @@ func (g *Gateway) handleAuth(ctx context.Context, conn *websocket.Conn, clientIP
 	}
 
 	var username, role string
+	var signedIn func() (string, error)
 
 	switch payload.Method {
 	case "user_password":
-		u, r, authErr := g.authUserPassword(payload, clientIP)
+		u, r, authErr := g.authUserPassword(ctx, payload, clientIP)
 		if authErr != nil {
 			return nil, authErr
 		}
-		username, role = u, r
+		username, role, signedIn = u, r, g.accountSignedIn(u, time.Now())
 
 	case "api_key":
 		u, r, authErr := g.authAPIKey(payload, clientIP)
 		if authErr != nil {
 			return nil, authErr
 		}
-		username, role = u, r
+		username, role, signedIn = u, r, g.keySignedIn(payload.Key)
 
 	case "device_token":
 		u, r, authErr := g.authDeviceToken(payload, clientIP)
 		if authErr != nil {
 			return nil, authErr
 		}
-		username, role = u, r
+		username, role, signedIn = u, r, g.tokenSignedIn(payload.Token, payload.DeviceID)
 
 	default:
 		return nil, fmt.Errorf("unsupported auth method: %s", payload.Method)
@@ -85,8 +87,9 @@ func (g *Gateway) handleAuth(ctx context.Context, conn *websocket.Conn, clientIP
 	// Generate session token
 	sessionID, _ := auth.GenerateRandomString(16)
 
-	// Generate JWT for the device
-	token, err := g.jwt.Generate(username, role)
+	// The token of this connection, for its token_refresh. It is no sign-in
+	// to the API.
+	token, err := g.jwt.GenerateCDAP(username, role)
 	if err != nil {
 		return nil, fmt.Errorf("generate token: %w", err)
 	}
@@ -100,6 +103,7 @@ func (g *Gateway) handleAuth(ctx context.Context, conn *websocket.Conn, clientIP
 		Token:             token,
 		TokenExpiry:       time.Now().Add(g.jwt.Expiry()),
 		SessionID:         sessionID,
+		signedIn:          signedIn,
 		ConnectedAt:       time.Now(),
 		LastHeartbeat:     time.Now(),
 		HeartbeatInterval: 15, // default, updated after manifest registration
@@ -130,21 +134,22 @@ func (g *Gateway) handleAuth(ctx context.Context, conn *websocket.Conn, clientIP
 	return dc, nil
 }
 
+var errNoEnroll = errors.New("registering a device with this sign-in needs the enrollment.approve permission")
+
 // mayEnroll refuses a role that does not hold enrollment.approve, as the
 // permission check decides it; no check or a failed lookup refuses.
 func (g *Gateway) mayEnroll(role string) error {
-	refused := fmt.Errorf("registering a device with this sign-in needs the enrollment.approve permission")
 	pc := g.perms.Load()
 	if pc == nil {
-		return refused
+		return errNoEnroll
 	}
 	ok, err := pc.RoleHasPermission(role, auth.PermEnrollmentApprove)
 	if err != nil {
 		log.Printf("[cdap] permission lookup for role %q failed: %v", role, err)
-		return refused
+		return errNoEnroll
 	}
 	if !ok {
-		return refused
+		return errNoEnroll
 	}
 	return nil
 }
@@ -157,8 +162,9 @@ const (
 	failedSignInWindow = 5 * time.Minute
 )
 
-// authUserPassword verifies username/password credentials.
-func (g *Gateway) authUserPassword(p AuthPayload, clientIP string) (string, string, error) {
+// authUserPassword signs an account in with its password, by the API's rules
+// (SetPasswordSignIn).
+func (g *Gateway) authUserPassword(ctx context.Context, p AuthPayload, clientIP string) (string, string, error) {
 	if p.Username == "" || p.Password == "" {
 		return "", "", fmt.Errorf("username and password required")
 	}
@@ -170,55 +176,78 @@ func (g *Gateway) authUserPassword(p AuthPayload, clientIP string) (string, stri
 		})
 		return "", "", fmt.Errorf("too many failed sign-ins, try again later")
 	}
-	failed := func() {
-		g.signins.Allow(account)
-		g.signins.Allow(address)
+	signIn := g.passwordSignIn
+	if signIn == nil {
+		return "", "", fmt.Errorf("password sign-in is not available on this port")
 	}
-
-	user, err := g.db.GetUser(p.Username)
-	if err != nil || user == nil {
-		// Timing-safe: always call VerifyPassword even for non-existent users
-		auth.VerifyPassword("dummy:hash", p.Password)
-		failed()
-		g.auditAction("cdap_auth_failed", clientIP, map[string]string{
-			"username": p.Username,
-			"reason":   "invalid credentials",
-		})
-		return "", "", fmt.Errorf("invalid credentials")
-	}
-
-	if !auth.VerifyPassword(user.PasswordHash, p.Password) {
-		failed()
-		g.auditAction("cdap_auth_failed", clientIP, map[string]string{
-			"username": p.Username,
-			"reason":   "invalid password",
-		})
-		return "", "", fmt.Errorf("invalid credentials")
-	}
-	if user.Disabled {
-		g.auditAction("cdap_auth_failed", clientIP, map[string]string{
-			"username": p.Username,
-			"reason":   "account_disabled",
-		})
-		return "", "", fmt.Errorf("this account is disabled")
-	}
-
-	// Check 2FA if enabled
-	if user.TOTPEnabled {
-		if p.TOTPCode == "" {
-			return "", "", fmt.Errorf("2fa_required")
+	user, wrong, err := signIn(ctx, p.Username, p.Password, p.TOTPCode, clientIP)
+	if err != nil {
+		if wrong {
+			g.signins.Allow(account)
+			g.signins.Allow(address)
 		}
-		if !auth.ValidateTOTP(user.TOTPSecret, p.TOTPCode) {
-			failed()
-			g.auditAction("cdap_auth_failed", clientIP, map[string]string{
-				"username": p.Username,
-				"reason":   "invalid 2fa code",
-			})
-			return "", "", fmt.Errorf("invalid 2FA code")
-		}
+		g.auditAction("cdap_auth_failed", clientIP, map[string]string{
+			"username": p.Username,
+			"reason":   err.Error(),
+		})
+		return "", "", err
 	}
-
 	return user.Username, user.Role, nil
+}
+
+// errSignedOut is a credential that no longer signs in.
+var errSignedOut = errors.New("the sign-in of this connection has ended")
+
+// accountSignedIn is DeviceConn.signedIn for an account's password: the
+// account still exists, isn't disabled and has the credentials it had at
+// since, the end of the sign-in (which may store the password's hash anew).
+func (g *Gateway) accountSignedIn(username string, since time.Time) func() (string, error) {
+	return func() (string, error) {
+		user, err := g.db.GetUser(username)
+		if err != nil {
+			return "", err
+		}
+		if user == nil || user.Disabled || since.Unix() < user.CredentialsChangedAt {
+			return "", errSignedOut
+		}
+		return user.Role, g.mayEnroll(user.Role)
+	}
+}
+
+// keySignedIn is DeviceConn.signedIn for an API key.
+func (g *Gateway) keySignedIn(key string) func() (string, error) {
+	hash := hashCredential(key)
+	return func() (string, error) {
+		apiKey, err := g.db.GetAPIKeyByHash(hash)
+		if err != nil {
+			return "", err
+		}
+		if apiKey == nil || !apiKey.ExpiresAt.IsZero() && apiKey.ExpiresAt.Before(time.Now()) {
+			return "", errSignedOut
+		}
+		return apiKey.Role, g.mayEnroll(apiKey.Role)
+	}
+}
+
+// tokenSignedIn is DeviceConn.signedIn for a device token.
+func (g *Gateway) tokenSignedIn(token, deviceID string) func() (string, error) {
+	hash := hashCredential(token)
+	return func() (string, error) {
+		dt, err := g.db.GetDeviceTokenByHash(hash)
+		if err != nil {
+			return "", err
+		}
+		if dt == nil || dt.Status != db.TokenStatusActive || dt.PeerID != deviceID ||
+			!dt.ExpiresAt.IsZero() && dt.ExpiresAt.Before(time.Now()) {
+			return "", errSignedOut
+		}
+		return auth.RoleDevice, nil
+	}
+}
+
+func hashCredential(value string) string {
+	h := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(h[:])
 }
 
 // authAPIKey verifies an API key.

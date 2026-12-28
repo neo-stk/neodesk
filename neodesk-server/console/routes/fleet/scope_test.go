@@ -51,7 +51,7 @@ func (a *scopeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/fleet/targets/resolve":
 		var body struct{ Targets string }
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		devices := map[string]string{"D1": `["D1"]`, "D2": `["D2"]`, "tag:lab": `["D1","D2"]`}[body.Targets]
+		devices := map[string]string{"D1": `["D1"]`, "D2": `["D2"]`, "tag:lab": `["D1","D2"]`, "tag:empty": `[]`}[body.Targets]
 		if devices == "" {
 			write(400, `{"error":"Unknown devices or groups: `+body.Targets+`","code":"unknown_targets"}`)
 			return
@@ -64,6 +64,11 @@ func (a *scopeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		write(201, `{"success":true,"id":3}`)
 	case strings.HasPrefix(path, "/fleet/tasks/1"):
 		write(200, `{"success":true,"task":{"id":1,"targets":"D1"},"runs":[],"output":"[D1] pending"}`)
+	case strings.HasPrefix(path, "/fleet/tasks/4"):
+		// on D1 now, its last run was on D2 too
+		write(200, `{"success":true,"task":{"id":4,"targets":"D1"},"runs":[{"device_id":"D1"},{"device_id":"D2"}],"output":"[D2] secret output"}`)
+	case strings.HasPrefix(path, "/fleet/tasks/5"):
+		write(200, `{"success":true,"task":{"id":5,"targets":"tag:empty"},"runs":[]}`)
 	case strings.HasPrefix(path, "/fleet/tasks/2"):
 		write(200, `{"success":true,"task":{"id":2,"targets":"tag:lab"},"runs":[],"output":"[D2] secret output"}`)
 	case path == "/fleet/workflows" && r.Method == http.MethodGet:
@@ -135,6 +140,9 @@ func TestFleetKeepsToTheDeviceScope(t *testing.T) {
 			{"POST", "/api/panel/fleet/tasks/2/retry", "{}"},
 			{"POST", "/api/panel/fleet/tasks/2/run", "{}"},
 			{"POST", "/api/panel/fleet/tasks/2/cancel", "{}"},
+			{"GET", "/api/panel/fleet/tasks/4/output", ""},
+			{"POST", "/api/panel/fleet/tasks/4/retry", "{}"},
+			{"PUT", "/api/panel/fleet/tasks/5", `{"name":"x"}`},
 		} {
 			if got := do("operator", c.method, c.path, c.body); got.Status != 404 || got.Body != `{"error":"Task not found"}` {
 				t.Errorf("%s %s as the operator: %d %s, want 404", c.method, c.path, got.Status, got.Body)
@@ -143,7 +151,7 @@ func TestFleetKeepsToTheDeviceScope(t *testing.T) {
 		if got := do("operator", "GET", "/api/panel/fleet/tasks/1/output", ""); got.Status != 200 {
 			t.Errorf("the output of the operator's own task: %d %s", got.Status, got.Body)
 		}
-		for _, targets := range []string{"D2", "tag:lab"} {
+		for _, targets := range []string{"D2", "tag:lab", "tag:empty"} {
 			if got := do("operator", "POST", "/api/panel/fleet/tasks", `{"name":"x","type":"script","script":"id","targets":"`+targets+`"}`); got.Status != 403 || got.Body != outside {
 				t.Errorf("the operator's task on %s: %d %s, want 403", targets, got.Status, got.Body)
 			}

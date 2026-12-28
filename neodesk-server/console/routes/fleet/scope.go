@@ -61,6 +61,19 @@ func (h *handlers) covers(ctx context.Context, scope *access.DeviceScope, target
 			return false
 		}
 	}
+	return len(devices) > 0
+}
+
+// coversRuns reports whether every device of a task's last run is in the
+// scope: the runs keep the devices the task named when it started.
+func coversRuns(scope *access.DeviceScope, runs any) bool {
+	list, _ := runs.([]any)
+	for _, item := range list {
+		run, _ := item.(*goapi.Object)
+		if run == nil || !scope.Has(run.Str("device_id")) {
+			return false
+		}
+	}
 	return true
 }
 
@@ -178,17 +191,19 @@ func (h *handlers) load(ctx context.Context, path string) *goapi.Object {
 }
 
 // ownTask lets a route of one task on when the task names only devices
-// in the scope, else answers 404 as for a task that is not there.
+// in the scope, now and in its last run, whose output the routes show and
+// run again. Else it answers 404 as for a task that is not there.
 func (h *handlers) ownTask(next http.HandlerFunc) http.HandlerFunc {
 	return h.limited(next, func(w http.ResponseWriter, r *http.Request, scope *access.DeviceScope) bool {
 		path, err := goapipath.PathOf(r, "/fleet/tasks/{taskId}")()
 		var task *goapi.Object
+		var runs any
 		if err == nil {
 			if obj := h.load(r.Context(), path); obj != nil {
-				task = obj.Object("task")
+				task, runs = obj.Object("task"), obj.Get("runs")
 			}
 		}
-		if task == nil || !h.covers(r.Context(), scope, task.Str("targets")) {
+		if task == nil || !coversRuns(scope, runs) || !h.covers(r.Context(), scope, task.Str("targets")) {
 			fail(w, r, http.StatusNotFound, "Task not found")
 			return false
 		}

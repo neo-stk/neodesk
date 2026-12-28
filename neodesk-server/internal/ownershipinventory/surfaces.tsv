@@ -95,7 +95,6 @@ console-early	ALL /api/peers/list	console/routes/rustdeskapi/routes.go	device
 console-early	DELETE /api/ab/peer/{guid}	console/routes/rustdeskapi/routes.go	tenant-resource
 console-early	DELETE /api/ab/tag/{guid}	console/routes/rustdeskapi/routes.go	tenant-resource
 console-early	DELETE /api/nd/help-requests/{id}	console/routes/ndapi/routes.go	tenant-resource
-console-early	DELETE /api/nd/session/{id}	console/routes/ndapi/routes.go	tenant-resource
 console-early	DELETE /api/strategies/{guid}	console/routes/rustdeskapi/routes.go	tenant-resource
 console-early	GET /api/ab	console/routes/rustdeskapi/routes.go	tenant-resource
 console-early	GET /api/ab/personal	console/routes/rustdeskapi/routes.go	tenant-resource
@@ -117,10 +116,7 @@ console-early	GET /api/nd/help-requests	console/routes/ndapi/routes.go	tenant-re
 console-early	GET /api/nd/notifications	console/routes/ndapi/routes.go	tenant-resource
 console-early	GET /api/nd/operator/devices	console/routes/ndapi/routes.go	tenant-resource
 console-early	GET /api/nd/operator/sessions	console/routes/ndapi/routes.go	tenant-resource
-console-early	GET /api/nd/peer/{id}	console/routes/ndapi/routes.go	tenant-resource
-console-early	GET /api/nd/peers	console/routes/ndapi/routes.go	tenant-resource
 console-early	GET /api/nd/server-info	console/routes/ndapi/routes.go	tenant-resource
-console-early	GET /api/nd/session/{id}	console/routes/ndapi/routes.go	tenant-resource
 console-early	GET /api/peer-key/{id}	console/routes/rustdeskapi/routes.go	tenant-resource
 console-early	GET /api/peers	console/routes/rustdeskapi/routes.go	device
 console-early	GET /api/server-key	console/routes/rustdeskapi/routes.go	public
@@ -157,7 +153,6 @@ console-early	POST /api/heartbeat	console/routes/rustdeskapi/routes.go	device
 console-early	POST /api/login	console/routes/rustdeskapi/routes.go	identity
 console-early	POST /api/logout	console/routes/rustdeskapi/routes.go	identity
 console-early	POST /api/nd/chat/send	console/routes/ndapi/routes.go	tenant-resource
-console-early	POST /api/nd/connect	console/routes/ndapi/routes.go	tenant-resource
 console-early	POST /api/nd/heartbeat	console/routes/ndapi/routes.go	tenant-resource
 console-early	POST /api/nd/help-request	console/routes/ndapi/routes.go	tenant-resource
 console-early	POST /api/nd/help-requests/{id}/accept	console/routes/ndapi/routes.go	tenant-resource
@@ -1351,7 +1346,6 @@ console-ws	/meshrelay.ashx	console/meshproxy	transport
 console-ws	/ws/chat-operator/{id}	console/chat	transport
 console-ws	/ws/chat/{id}	console/chat	transport
 console-ws	/ws/device-status	console/statuspush	transport
-console-ws	/ws/nd-relay	console/ndrelay	transport
 console-ws	/ws/nd-signal	console/ndrelay	transport
 console-ws	/ws/panel-events	console/statuspush	transport
 console-ws	/ws/relay	console/wsrelay	transport

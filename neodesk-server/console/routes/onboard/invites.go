@@ -10,15 +10,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/brandmail"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/devicegroups"
-	"github.com/neodeskapp/neodesk/neodesk-server/console/jsbind"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
 	consolemail "github.com/neodeskapp/neodesk/neodesk-server/console/mail"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/onboard"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/jsreq"
+	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/placement"
 	"github.com/neodeskapp/neodesk/neodesk-server/serverzone"
 )
 
@@ -187,23 +185,9 @@ func validEmail(s string) bool {
 	return err == nil && addr.Name == "" && addr.Address == s && strings.Contains(s, "@")
 }
 
-// folderRights reads whether the folder is there and whether it is open
-// to the account for putting devices into it (access.GroupRightsForUser).
+// folderRights is placement.Folder for the signed-in account.
 func (h *handlers) folderRights(r *http.Request, folderID int64) (exists, open bool, err error) {
-	ctx := r.Context()
-	folder, err := h.d.DeviceGroups.FolderByID(ctx, jsbind.Number(float64(folderID)))
-	if err != nil || folder == nil {
-		return false, false, err
-	}
-	group, err := h.d.Access.DeviceGroupByGUID(ctx, access.FolderGroupGUID(folderID))
-	var rights access.GroupRights
-	if err == nil {
-		rights, err = h.d.Access.GroupRightsForUser(ctx, devicegroups.ScopeUser(kit.User(r)), group)
-	}
-	if err != nil {
-		return true, false, err
-	}
-	return true, rights.Change, nil
+	return placement.Folder(r.Context(), h.d, kit.User(r), folderID)
 }
 
 // mayUseFolder checks that the folder exists and is open to the account
@@ -499,19 +483,26 @@ func flatten(vars map[string]any) []any {
 // approveKey answers POST /api/onboard/devices/{id}/approve-key: the new
 // key an enrolled computer brought to an invite becomes its key (a
 // reinstall or reset makes a new key). The computer then rejoins with the
-// same invite; its old tokens and sessions end.
+// same invite; its old tokens and sessions end. The body names the key by
+// its key_hash ("key"), which the device and the invite have beside its
+// fingerprint.
 func (h *handlers) approveKey(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(r.PathValue("id"))
 	if !authn.IsDeviceID(id) {
 		fail(w, r, http.StatusNotFound, onboard.ErrNoKeyRequest.Error())
 		return
 	}
-	serviceKey, _ := jsreq.Prop(jsreq.Body(r), "service_key").(string)
-	if err := h.codes.ApproveKey(r.Context(), id, strings.TrimSpace(serviceKey), actorOf(r)); errors.Is(err, onboard.ErrNoKeyRequest) {
+	body := jsreq.Body(r)
+	key, _ := jsreq.Prop(body, "key").(string)
+	serviceKey, _ := jsreq.Prop(body, "service_key").(string)
+	if err := h.codes.ApproveKey(r.Context(), id, strings.TrimSpace(key), strings.TrimSpace(serviceKey), actorOf(r)); errors.Is(err, onboard.ErrNoKeyRequest) {
 		fail(w, r, http.StatusNotFound, onboard.ErrNoKeyRequest.Error())
 		return
-	} else if errors.Is(err, onboard.ErrServiceKeyChanged) {
-		fail(w, r, http.StatusConflict, onboard.ErrServiceKeyChanged.Error())
+	} else if errors.Is(err, onboard.ErrKeyRequired) {
+		fail(w, r, http.StatusBadRequest, onboard.ErrKeyRequired.Error())
+		return
+	} else if errors.Is(err, onboard.ErrKeyReplaced) || errors.Is(err, onboard.ErrServiceKeyChanged) {
+		fail(w, r, http.StatusConflict, err.Error())
 		return
 	} else if err != nil {
 		h.serverError(w, r, "Approve device key:", err)

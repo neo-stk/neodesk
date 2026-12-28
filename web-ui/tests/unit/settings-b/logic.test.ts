@@ -23,6 +23,7 @@ import {
 	restoreHint,
 	restoreNeedsRestart,
 	restoreOutcome,
+	restoreSignsOut,
 	restoredPartLabel
 } from '../../../src/lib/settings-b/backup.ts';
 import {
@@ -197,6 +198,14 @@ describe('backup', () => {
 		expect(restoreNeedsRestart('archive', new Set(['restore_database', 'restore_uploads']))).toBe(false);
 		expect(restoreNeedsRestart('archive', new Set(['restore_go_db']))).toBe(true);
 		expect(restoreNeedsRestart('json', new Set(['restore_secrets']))).toBe(false);
+	});
+
+	test('the accounts, the server database and the keys sign everyone out', () => {
+		expect(restoreSignsOut('archive', new Set(['restore_uploads', 'restore_env']))).toBe(false);
+		for (const part of ['restore_database', 'restore_go_db', 'restore_secrets'] as const) {
+			expect(restoreSignsOut('archive', new Set([part]))).toBe(true);
+		}
+		expect(restoreSignsOut('json', new Set(['restore_database']))).toBe(false);
 	});
 
 	test('next scheduled backup', () => {

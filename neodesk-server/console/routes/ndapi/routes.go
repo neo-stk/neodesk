@@ -1,8 +1,7 @@
 // Package ndapi is the device API of the console under /api/nd
 // (routes/bd-api.routes.js): the routes the NeoDesk agent and
-// NeoDesk Desktop call. Devices register and send heartbeats, ask for
-// relay sessions to another device and look at the devices online, raise
-// help requests and chat; NeoDesk Desktop in operator mode lists the
+// NeoDesk Desktop call. Devices register and send heartbeats, raise help
+// requests and chat; NeoDesk Desktop in operator mode lists the
 // devices, the help requests and its own sessions; the web app's
 // notification bell lists help requests and registrations to approve.
 //
@@ -12,8 +11,8 @@
 // access token bound to their id (d.RequireDeviceToken); the operator
 // routes take any live access token of an admin or operator account; the
 // registration takes a token or the header X-Device-Id and decides by the
-// admission rules in register.go. The relay sessions and the agents'
-// signal sockets are d.Relay (package ndrelay).
+// admission rules in register.go. The agents' signal sockets are d.Relay
+// (package ndrelay).
 //
 // POST /api/nd/remote-agent-token is in the remote group, beside the
 // socket that takes its tokens.
@@ -63,11 +62,6 @@ func Register(d *kit.Deps) {
 	r.Get("/server-info", h.serverInfo)
 	r.Post("/register", h.register, d.Limits.Register.Middleware, h.identifyDevice)
 	r.Post("/heartbeat", h.heartbeat, device...)
-	r.Post("/connect", h.connect, h.requireDeviceAuth)
-	r.Get("/session/{id}", h.session, d.RequireDeviceToken)
-	r.Delete("/session/{id}", h.endSession, d.RequireDeviceToken)
-	r.Get("/peers", h.peers, d.RequireDeviceToken)
-	r.Get("/peer/{id}", h.peer, d.RequireDeviceToken)
 	r.Post("/help-request", h.helpRequest, device...)
 	r.Post("/chat/send", h.chatSend, device...)
 	r.Get("/chat/history", h.chatHistory, device...)

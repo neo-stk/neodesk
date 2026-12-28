@@ -1216,6 +1216,9 @@ func (pg *PostgresDB) SetPeerKey(id string, pk []byte) error {
 	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("no device %s", id)
 	}
+	if _, err := tx.Exec(pg.ctx, `DELETE FROM device_signin WHERE device_id = $1`, id); err != nil {
+		return err
+	}
 	if err := pgWazuh(pg.ctx, tx, wazuhDeviceRekeyed, id); err != nil {
 		return err
 	}

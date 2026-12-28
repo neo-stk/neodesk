@@ -1999,7 +1999,15 @@
         "updates_consequence": "A new number applies after the next update.",
         "updates_title": "Before updates",
         "where": "Where to save",
-        "where_help": "The NeoDesk data folder, or a folder of your own. A network share must be mounted by the operating system first."
+        "where_help": "The NeoDesk data folder, or a folder of your own. A network share must be mounted by the operating system first.",
+        "confirm_signed_out": "Everyone is signed out. What this server knows as revoked, disabled or used stays that way: API tokens, accounts, invites and device tokens. Links to set a password have to be sent again.",
+        "confirm_accounts": "Sign in afterwards with an account and password from the backup. If the backup was made on this server, your own account stays as it is now.",
+        "restored_signed_out": "Everyone is signed out. Sign in again to go on.",
+        "restored_accounts": "These accounts had been deleted on this server. They are back, but disabled, and you can enable them: {names}",
+        "restored_unknown": "This server does not know what was revoked or disabled after the backup was made. Check the API tokens, accounts, invites and device tokens.",
+        "restored_org_accounts": "These accounts of organizations had been deleted on this server. They are back without a password. To let one sign in, set a new one with neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+        "restored_no_way_in": "If no account from the backup can sign in, set a new password on the server itself: neodesk-server reset-password",
+        "restored_accounts_enabled": "These accounts had been deleted on this server. They are back and can sign in: {names}"
     },
     "branding": {
         "app_name": "Application name",
@@ -4093,7 +4101,9 @@
         "app_missing_title": "App deleted",
         "app_missing_line": "The app was deleted from this Mac. Its background service still runs.",
         "app_missing_since": "Noticed {date}.",
-        "app_missing_install": "How to install it again"
+        "app_missing_install": "How to install it again",
+        "key_request_earlier": "Another key came before this one, from {ip} on {date}. Approve only if you know which one is the computer's.",
+        "approve_key_signin": "Sign-in details saved for the device are deleted and have to be entered again."
     },
     "device_response": {
         "allow": "Allow new sessions",
@@ -6706,7 +6716,9 @@
             "rate_limited": "Too many tries. Wait a minute and try again.",
             "server_error": "Something went wrong on the server. Try again.",
             "smtp_not_configured": "Email is not set up on this server (Settings, Integrations & mail, Email).",
-            "too_many_codes": "There are 500 open links. Revoke some before you make more."
+            "too_many_codes": "There are 500 open links. Revoke some before you make more.",
+            "key_required": "Name the key you approve: send its key_hash as the device has it.",
+            "key_replaced": "Another key waits by now. Look at it first, then approve it."
         },
         "guide": {
             "approve_key": "Approve new key",
@@ -10813,7 +10825,8 @@
             "server_error": "Something went wrong on the server. Try again.",
             "token_full": "All the computers this rollout token allows have joined. Raise its limit under Add devices, Tokens & codes or create a new one.",
             "token_unknown": "This token does not exist, was revoked or has expired.",
-            "token_used": "A computer has already joined with this token. Create a new one, or a rollout token for many computers."
+            "token_used": "A computer has already joined with this token. Create a new one, or a rollout token for many computers.",
+            "folder_forbidden": "You may not add computers to that folder."
         },
         "folder_hint": "Used when the token has no folder of its own.",
         "generate_rollout": "Generate rollout command & installer",

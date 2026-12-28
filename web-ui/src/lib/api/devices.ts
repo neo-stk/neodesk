@@ -7,6 +7,7 @@
 import * as v from 'valibot';
 import { collatorFor } from '#lib/i18n/format.ts';
 import { api, request, wrapped, BoolLike, Text, Ok, ApiError, clientMessages } from './client.ts';
+import { KeyRequest } from './key-request.ts';
 import { DeviceServiceKey } from './service-keys.ts';
 import { SiteRef } from './sites.ts';
 
@@ -166,16 +167,6 @@ export async function listDevices(q: ListQuery = {}, signal?: AbortSignal): Prom
 	return (await getDevicesList(q, signal)).devices;
 }
 
-/** A new key an enrolled computer brought to an invite (a reinstall or a reset makes one) */
-export const KeyRequest = v.object({
-	hostname: Str,
-	platform: Str,
-	ip: Str,
-	requested_at: Str,
-	fingerprint: Str
-});
-export type KeyRequest = v.InferOutput<typeof KeyRequest>;
-
 export const DeviceDetail = v.looseObject({
 	...Device.entries,
 	agent_sync_enabled: v.optional(v.boolean()),
@@ -266,9 +257,16 @@ export function changeDeviceId(id: string, newId: string) {
 	});
 }
 
-/** The computer's new key becomes its key; it rejoins with its invite, its old tokens end */
-export function approveDeviceKey(id: string) {
-	return api(Ok, `/api/onboard/devices/${encodeURIComponent(id)}/approve-key`, { method: 'POST' });
+/**
+ * The computer's new key becomes its key; it rejoins with its invite, its
+ * old tokens end. `keyHash` is the key that was shown: the server refuses
+ * when another one waits by now.
+ */
+export function approveDeviceKey(id: string, keyHash: string) {
+	return api(Ok, `/api/onboard/devices/${encodeURIComponent(id)}/approve-key`, {
+		method: 'POST',
+		body: { key: keyHash }
+	});
 }
 
 /** Ends every device token of the device; it gets a new one the next time it checks in */

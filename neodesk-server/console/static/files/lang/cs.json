@@ -2010,7 +2010,15 @@
     "updates_consequence": "Nový počet platí po příští aktualizaci.",
     "updates_title": "Před aktualizacemi",
     "where": "Kam ukládat",
-    "where_help": "Datová složka NeoDesk, nebo vlastní složka. Síťové sdílení musí nejdřív připojit operační systém."
+    "where_help": "Datová složka NeoDesk, nebo vlastní složka. Síťové sdílení musí nejdřív připojit operační systém.",
+    "confirm_signed_out": "Všichni budou odhlášeni. Co tento server zná jako odvolané, vypnuté nebo použité, tak zůstane: tokeny API, účty, pozvánky a tokeny zařízení. Odkazy pro nastavení hesla je třeba poslat znovu.",
+    "confirm_accounts": "Potom se přihlaste účtem a heslem ze zálohy. Pokud záloha vznikla na tomto serveru, váš vlastní účet zůstane tak, jak je teď.",
+    "restored_signed_out": "Všichni jsou odhlášeni. Pro pokračování se znovu přihlaste.",
+    "restored_accounts": "Tyto účty byly na tomto serveru smazané. Jsou zpět, ale zakázané, a můžete je povolit: {names}",
+    "restored_unknown": "Tento server neví, co bylo po vytvoření zálohy odvoláno nebo vypnuto. Zkontrolujte tokeny API, účty, pozvánky a tokeny zařízení.",
+    "restored_org_accounts": "Tyto účty organizací byly na tomto serveru smazané. Jsou zpět bez hesla. Aby se některý mohl přihlásit, nastavte nové pomocí neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Pokud se nelze přihlásit žádným účtem ze zálohy, nastavte nové heslo přímo na serveru: neodesk-server reset-password",
+    "restored_accounts_enabled": "Tyto účty byly na tomto serveru smazané. Jsou zpět a mohou se přihlásit: {names}"
   },
   "branding": {
     "app_name": "Název aplikace",
@@ -4115,7 +4123,9 @@
     "app_missing_title": "Aplikace smazána",
     "app_missing_line": "Aplikace byla z tohoto Macu smazána. Její služba na pozadí stále běží.",
     "app_missing_since": "Zjištěno {date}.",
-    "app_missing_install": "Jak ji nainstalovat znovu"
+    "app_missing_install": "Jak ji nainstalovat znovu",
+    "key_request_earlier": "Předtím přišel jiný klíč z {ip} dne {date}. Schvalte ho, jen když víte, který patří počítači.",
+    "approve_key_signin": "Uložené přihlašovací údaje tohoto zařízení se smažou a je třeba je zadat znovu."
   },
   "device_response": {
     "allow": "Povolit nové relace",
@@ -6740,7 +6750,9 @@
       "rate_limited": "Příliš mnoho pokusů. Počkejte minutu a zkuste to znovu.",
       "server_error": "Na serveru se něco pokazilo. Zkuste to znovu.",
       "smtp_not_configured": "E-mail na tomto serveru není nastavený (Nastavení, Integrace a pošta, Email).",
-      "too_many_codes": "Otevřených odkazů je 500. Než vytvoříte další, některé odvolejte."
+      "too_many_codes": "Otevřených odkazů je 500. Než vytvoříte další, některé odvolejte.",
+      "key_required": "Uveďte klíč, který schvalujete: pošlete jeho key_hash, jak je uveden u zařízení.",
+      "key_replaced": "Mezitím čeká jiný klíč. Nejdřív si ho prohlédněte a potom ho schvalte."
     },
     "guide": {
       "approve_key": "Schválit nový klíč",
@@ -10856,7 +10868,8 @@
       "server_error": "Na serveru se něco pokazilo. Zkuste to znovu.",
       "token_full": "Připojily se už všechny počítače, které tento token pro hromadné nasazení povoluje. Zvyšte jeho limit v části Přidat zařízení, Tokeny a kódy nebo vytvořte nový.",
       "token_unknown": "Tento token neexistuje, byl zrušen nebo vypršel.",
-      "token_used": "S tímto tokenem se už připojil jeden počítač. Vytvořte nový, nebo token pro hromadné nasazení pro více počítačů."
+      "token_used": "S tímto tokenem se už připojil jeden počítač. Vytvořte nový, nebo token pro hromadné nasazení pro více počítačů.",
+      "folder_forbidden": "Do této složky nesmíte přidávat počítače."
     },
     "folder_hint": "Použije se, když token nemá vlastní složku.",
     "generate_rollout": "Vygenerovat příkaz nasazení a instalátor",

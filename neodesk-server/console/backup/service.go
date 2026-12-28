@@ -66,12 +66,15 @@ type GoServer interface {
 // Options are the settings of a Service. The paths are those of the old
 // console's config.js; the lead's wiring fills them from config.Config.
 type Options struct {
-	Store    *store.DB
-	Branding Branding
-	Groups   Groups
+	Store            *store.DB
+	Branding         Branding
+	Groups           Groups
 	GoAPI            GoServer
 	Avatars          Avatars
 	ResetAttestation func()
+	// SessionsEnded closes the open sockets of console sessions a restore
+	// ended, by session id (session.Manager.Ended).
+	SessionsEnded func(sids []string)
 
 	// DataDir is DATA_DIR: .session_secret and uploads/ are below it.
 	DataDir string
@@ -549,6 +552,9 @@ func recoveryReadme(m Manifest) string {
 		"     goserver/node_control.crt -> <keysPath>/node_control.crt",
 		"     goserver/node_control.key -> <keysPath>/node_control.key",
 		"     goserver/db_v2.sqlite3  -> DB_PATH (SQLite only)",
+		"A restore by hand also brings back the tokens, invites, sign-ins and",
+		"accounts that were revoked, used or disabled since. The console's",
+		"Restore signs everyone out and keeps what its server knows as ended.",
 		"On Docker <dataDir> and <keysPath> are /app/data and /opt/neodesk/data.",
 		"With PostgreSQL the dump in console/data.json goes back only through",
 		"the console's Restore.",
@@ -641,6 +647,9 @@ type RestoreOptions struct {
 	Secrets  bool // session secret, server keys, API key, mesh certificate; default off
 	Env      bool // the .env; default off
 	GoDB     bool // the SQLite file of the server; default off
+	// Account is the account of the person who restores: a restore of a
+	// backup made on this server leaves it as it is. 0 for none.
+	Account int64
 }
 
 // RestoreResult is what Restore did.
@@ -649,6 +658,7 @@ type RestoreResult struct {
 	Skipped         []string
 	Warnings        []string
 	RequiresRestart bool
+	Access          AccessResult
 }
 
 // ErrInvalidArchive is the error of a restore that the check refused
@@ -683,6 +693,9 @@ func (e *ErrInvalidArchive) Error() string {
 //     (SwapInRestoredDatabase). A file that fails the check is a warning
 //     and is not written.
 //
+// A restore of the database or of the secrets ends every sign-in, and what
+// was revoked, disabled or used on this server stays so (access.go).
+//
 // The server's tables and parts 3 to 5 take effect at the next start. A
 // file is written over the old one in place; a new file gets the mode of
 // its part.
@@ -716,7 +729,7 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 			}
 			return o.Database
 		}
-		if err := s.importDump(ctx, dump, keep, &res); err != nil {
+		if err := s.importDump(ctx, dump, keep, o.Account, &res); err != nil {
 			res.Warnings = append(res.Warnings, "Database restore failed: "+driverMessage(err))
 		}
 	}
@@ -775,6 +788,11 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 		if restoredAny {
 			res.Restored = append(res.Restored, "secrets/keys")
 			res.RequiresRestart = true
+			if !res.Access.SignedOut {
+				if err := s.signEveryoneOut(ctx, &res); err != nil {
+					res.Warnings = append(res.Warnings, "Signing everyone out failed: "+driverMessage(err))
+				}
+			}
 		} else {
 			res.Skipped = append(res.Skipped, "secrets/keys")
 		}
@@ -816,8 +834,10 @@ func (s *Service) RestoreFullBackup(ctx context.Context, buf []byte, o RestoreOp
 // importDump puts back the tables of the dump that keep takes. The
 // console's tables are listed as "database (<n> tables)", the server's
 // own as "goserver-db", which takes effect at the next start.
-func (s *Service) importDump(ctx context.Context, dump any, keep func(string) bool, res *RestoreResult) error {
-	r, err := importAllTables(ctx, s.o.Store, dump, s.o.Now, keep)
+func (s *Service) importDump(ctx context.Context, dump any, keep func(string) bool, account int64, res *RestoreResult) error {
+	r, err := importAllTables(ctx, s.o.Store, dump, s.o.Now, keep, account)
+	res.Access = r.Access
+	s.sessionsEnded(r.Access.Sessions)
 	if err != nil {
 		return err
 	}
@@ -860,6 +880,32 @@ func (s *Service) importDump(ctx context.Context, dump any, keep func(string) bo
 	}
 	res.Warnings = append(res.Warnings, r.Warnings...)
 	return nil
+}
+
+// signEveryoneOut ends every sign-in for a restore that brought no
+// accounts.
+func (s *Service) signEveryoneOut(ctx context.Context, res *RestoreResult) error {
+	live, err := liveTables(ctx, s.o.Store)
+	if err != nil {
+		return err
+	}
+	has := hasSignIns(ctx, s.o.Store, live)
+	err = s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+		res.Access.Sessions, err = endSignIns(ctx, runnerOf(tx), has, s.o.Now(), false)
+		return err
+	})
+	if err == nil {
+		res.Access.SignedOut, res.Access.Compared = true, true
+		s.sessionsEnded(res.Access.Sessions)
+	}
+	return err
+}
+
+// sessionsEnded closes what the ended console sessions have open.
+func (s *Service) sessionsEnded(sids []string) {
+	if s.o.SessionsEnded != nil && len(sids) > 0 {
+		s.o.SessionsEnded(sids)
+	}
 }
 
 // serverTables are the server's own tables: what the signal server

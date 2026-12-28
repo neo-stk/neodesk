@@ -227,11 +227,11 @@ func TestRestore(t *testing.T) {
 				`{"success":false,"error":"settings.backup_tab.not_archive"}`},
 			{"snapshot, nothing chosen", post("backup", "b.json", []byte(`{"_format":"neodesk-backup","_version":1,"_created":null,"console":{}}`),
 				map[string]string{"restore_settings": "false", "restore_branding": "false", "restore_folders": "false", "restore_groups": "false", "restore_address_books": "false"}), 200,
-				`{"success":true,"data":{"type":"config","restored":[],"skipped":["settings","branding","users","folders","groups","address_books"],"warnings":[],"backed_up_at":null}}`},
+				`{"success":true,"data":{"type":"config","restored":[],"skipped":["settings","branding","users","folders","groups","address_books"],"warnings":[],"backed_up_at":null,"signed_out":false}}`},
 			// the time the file names is answered as an API time
 			{"snapshot with its time", post("backup", "b.json", []byte(`{"_format":"neodesk-backup","_version":1,"_created":"2026-12-02T14:03:05Z","console":{}}`),
 				map[string]string{"restore_settings": "false", "restore_branding": "false", "restore_folders": "false", "restore_groups": "false", "restore_address_books": "false"}), 200,
-				`{"success":true,"data":{"type":"config","restored":[],"skipped":["settings","branding","users","folders","groups","address_books"],"warnings":[],"backed_up_at":"2026-12-02T14:03:05.000Z"}}`},
+				`{"success":true,"data":{"type":"config","restored":[],"skipped":["settings","branding","users","folders","groups","address_books"],"warnings":[],"backed_up_at":"2026-12-02T14:03:05.000Z","signed_out":false}}`},
 		} {
 			if c.res.Status != c.status || (c.body != "" && c.res.Body != c.body) {
 				t.Errorf("%s: %d %s", c.name, c.res.Status, c.res.Body)
@@ -257,11 +257,15 @@ func TestRestore(t *testing.T) {
 				Skipped         []string `json:"skipped"`
 				Warnings        []string `json:"warnings"`
 				RequiresRestart bool     `json:"requires_restart"`
+				SignedOut       bool     `json:"signed_out"`
+				Compared        bool     `json:"compared"`
+				AccountsBack    []string `json:"accounts_back"`
 			} `json:"data"`
 		}
 		if err := json.Unmarshal([]byte(res.Body), &out); err != nil || res.Status != 200 || out.Data.Type != "full" ||
 			len(out.Data.Restored) != 1 || !strings.HasPrefix(out.Data.Restored[0], "database (") || len(out.Data.Warnings) != 0 ||
-			strings.Join(out.Data.Skipped, ",") != "uploads,secrets/keys,.env,goserver-db" || out.Data.RequiresRestart {
+			strings.Join(out.Data.Skipped, ",") != "uploads,secrets/keys,.env,goserver-db" || out.Data.RequiresRestart ||
+			!out.Data.SignedOut || !out.Data.Compared || out.Data.AccountsBack == nil || len(out.Data.AccountsBack) != 0 {
 			t.Fatalf("restore: %d %s", res.Status, res.Body)
 		}
 		if !strings.Contains(res.Body, `"data":{"type":"full","restored":[`) {
@@ -273,11 +277,12 @@ func TestRestore(t *testing.T) {
 		// the audit log came back with the database, then got the restore
 		rows := w.AuditRows()
 		last := rows[len(rows)-1]
-		if !strings.HasPrefix(last, "backup_restored|Full restore | Restored: database (") || !strings.HasSuffix(last, " | Skipped: uploads, secrets/keys, .env, goserver-db|127.0.0.1|1") {
+		if !strings.HasPrefix(last, "backup_restored|Full restore | Restored: database (") || !strings.HasSuffix(last, " | Skipped: uploads, secrets/keys, .env, goserver-db | Everyone signed out|127.0.0.1|1") {
 			t.Errorf("audit %q", rows)
 		}
-		// the session of the account that restored is still there
-		if res := admin.Do("GET", "/api/settings/backup/retention", ""); res.Status != 200 {
+		// everybody is signed out, the account that restored too, and the
+		// answer of the restore didn't bring its session back
+		if res := admin.Do("GET", "/api/settings/backup/retention", ""); res.Status != 401 {
 			t.Errorf("after the restore: %d", res.Status)
 		}
 	})
@@ -310,8 +315,9 @@ func TestRestoreAnswersWhenTheAuditFails(t *testing.T) {
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM folders WHERE name = 'after the backup'`).Scan(&folders); err != nil || folders != 0 {
 			t.Errorf("the restore did not run: %d %v", folders, err)
 		}
+		admin = w.As("admin") // the restore signed everyone out
 		res = post("b.json", []byte(`{"_format":"neodesk-backup","_version":1,"_created":"2026-11-10T08:00:00.000Z","console":{"folders":[{"name":"from the snapshot"}]}}`))
-		if res.Status != 200 || res.Body != `{"success":true,"data":{"type":"config","restored":["folders","groups"],"skipped":["settings","branding","users","address_books"],"warnings":[],"backed_up_at":"2026-11-10T08:00:00.000Z"}}` {
+		if res.Status != 200 || res.Body != `{"success":true,"data":{"type":"config","restored":["folders","groups"],"skipped":["settings","branding","users","address_books"],"warnings":[],"backed_up_at":"2026-11-10T08:00:00.000Z","signed_out":false}}` {
 			t.Errorf("snapshot restore: %d %s", res.Status, res.Body)
 		}
 		for _, q := range []string{"", "?format=json"} {

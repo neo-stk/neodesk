@@ -5417,7 +5417,7 @@
    "name": "invites approve-key",
    "summary": "Accept the new key of a computer that joined with an invite and was reinstalled.",
    "route": "POST /api/onboard/devices/{id}/approve-key",
-   "description": "The computer then rejoins with the same invite. Its old tokens and sessions end.",
+   "description": "Name the key by its key_hash: devices show has it under key_request, invites show under refused.new_key. Compare its address and time with the computer first. The computer then rejoins with the same invite. Its old tokens and sessions end.",
    "args": [
     {
      "name": "id",
@@ -5426,9 +5426,16 @@
    ],
    "permission": "enrollment.approve",
    "examples": [
-    "neodesk invites approve-key 123456789"
+    "neodesk invites approve-key 123456789 --key 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
    ],
    "flags": [
+    {
+     "name": "key",
+     "in": "body",
+     "type": "string",
+     "required": true,
+     "help": "the key_hash of the new key"
+    },
     {
      "name": "service-key",
      "in": "body",
@@ -14741,10 +14748,6 @@
    "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
   },
   {
-   "route": "DELETE /api/nd/session/{id}",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
    "route": "DELETE /api/strategies/{guid}",
    "reason": "The RustDesk client API: desktop clients call it with their own sign-in."
   },
@@ -15077,14 +15080,6 @@
    "reason": "Called by NeoDesk agents and clients with a device token, not by people."
   },
   {
-   "route": "GET /api/nd/peer/{id}",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
-   "route": "GET /api/nd/peers",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
    "route": "GET /api/nd/policies",
    "reason": "The same route at the /api/nd address the old console also served; the command line uses the main address."
   },
@@ -15106,10 +15101,6 @@
   },
   {
    "route": "GET /api/nd/server-info",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
-   "route": "GET /api/nd/session/{id}",
    "reason": "Called by NeoDesk agents and clients with a device token, not by people."
   },
   {
@@ -15654,10 +15645,6 @@
   },
   {
    "route": "POST /api/nd/chat/send",
-   "reason": "Called by NeoDesk agents and clients with a device token, not by people."
-  },
-  {
-   "route": "POST /api/nd/connect",
    "reason": "Called by NeoDesk agents and clients with a device token, not by people."
   },
   {

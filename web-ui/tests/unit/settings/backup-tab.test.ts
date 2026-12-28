@@ -34,6 +34,7 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 			{ id: 'env', included: false, reason: 'docker', files: 0, secret: true }
 		]
 	})),
+	restoreBackup: vi.fn(),
 	getBackupSchedule: vi.fn(async () => {
 		if (schedule.resolve === null) {
 			await new Promise<void>((r) => (schedule.resolve = r));
@@ -60,6 +61,7 @@ vi.mock('#lib/api/settings-system.ts', async (orig) => ({
 import * as api from '../../../src/lib/api/settings-system.ts';
 import BackupTab from '../../../src/lib/settings/tabs/BackupTab.svelte';
 import { formatDateTime } from '#lib/i18n/format.ts';
+import { goLogin } from '../../../src/lib/shell/session-guard.svelte.ts';
 import { session } from '../../../src/lib/state/session.svelte.ts';
 
 const requests: string[] = [];
@@ -263,6 +265,54 @@ describe('Backups page', () => {
 			'btn-danger'
 		);
 		expect(steps[2]).toHaveAttribute('aria-current', 'step');
+	});
+
+	test('restore: signs everyone out, and its result waits for the sign-in page', async () => {
+		const user = userEvent.setup();
+		const assign = vi.fn();
+		vi.stubGlobal('location', { pathname: '/server/backups', search: '', assign });
+		vi.mocked(api.restoreBackup).mockImplementationOnce(async () => {
+			// another request of the page finds its session gone while the restore runs
+			goLogin('session_revoked');
+			return {
+				type: 'full',
+				restored: ['database (90 tables)'],
+				skipped: [],
+				warnings: [],
+				requires_restart: false,
+				backed_up_at: null,
+				signed_out: true,
+				compared: true,
+				accounts_back: ['leaver'],
+				accounts_back_enabled: [],
+				org_accounts_back: ['guest (Acme)']
+			};
+		});
+		render(BackupTab);
+		await ready();
+		const input = screen.getByLabelText('settings.backup_tab.restore_file') as HTMLInputElement;
+		const archive = new File([new Uint8Array([0x1f, 0x8b])], 'neodesk-backup.tar.gz');
+		Object.defineProperty(input, 'files', {
+			value: { 0: archive, length: 1, item: () => archive },
+			writable: true,
+			configurable: true
+		});
+		await fireEvent.change(input);
+		await user.click(screen.getByRole('checkbox', { name: /settings.backup_tab.opt_database/ }));
+		await user.click(screen.getByRole('button', { name: 'Review and restore…' }));
+		const asks = await screen.findByRole('dialog');
+		expect(asks).toHaveTextContent(/Everyone is signed out\..*Sign in afterwards with an account/);
+		await user.click(within(asks).getByRole('button', { name: 'settings.backup_tab.confirm_button' }));
+
+		const result = await screen.findByRole('dialog', { name: 'settings.backup_tab.restore_title' });
+		expect(result).toHaveTextContent('you can enable them: leaver');
+		expect(result).toHaveTextContent('password=...: guest (Acme)');
+		expect(result).not.toHaveTextContent('does not know what was revoked');
+		expect(result).not.toHaveTextContent('reset-password');
+		expect(assign).not.toHaveBeenCalled();
+		await user.click(within(result).getByRole('button', { name: 'auth.login' }));
+		expect(assign).toHaveBeenCalledTimes(1);
+		expect(assign.mock.calls[0]?.[0]).toMatch(/^\/login\?/);
 	});
 
 	test("says when the next backup runs in the server's time zone, with its name", async () => {

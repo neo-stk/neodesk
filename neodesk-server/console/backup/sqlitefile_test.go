@@ -118,7 +118,7 @@ func TestRestoredDatabaseFileWaitsForTheStart(t *testing.T) {
 	if swapped, err := SwapInRestoredDatabase(dst.dbPath); err != nil || !swapped {
 		t.Fatalf("swap: %v %v", swapped, err)
 	}
-	if data, _ := os.ReadFile(dst.dbPath); !bytes.Equal(data, fromArchive) {
+	if data, _ := os.ReadFile(dst.dbPath); !bytes.Contains(data, []byte("from the archive")) {
 		t.Error("the database is not the restored file")
 	}
 	keep := dst.dbPath + BeforeRestoreSuffix

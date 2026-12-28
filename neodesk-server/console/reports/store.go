@@ -2,7 +2,6 @@ package reports
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -36,14 +35,8 @@ func (e *Engine) inScope(scope *access.DeviceScope, column string) (condition st
 	if scope.Unlimited() {
 		return "", nil, false
 	}
-	ids, err := json.Marshal(scope.IDs())
-	if err != nil {
-		panic(err)
-	}
-	return column + e.db.Pick(
-		" IN (SELECT value FROM json_each(?))",
-		" IN (SELECT jsonb_array_elements_text(?::jsonb))",
-	), string(ids), true
+	condition, arg = e.db.InList(column, scope.IDs())
+	return condition, arg, true
 }
 
 // andInScope is inScope as a condition to add to a WHERE clause, and the

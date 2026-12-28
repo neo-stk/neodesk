@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
 	"github.com/neodeskapp/neodesk/neodesk-server/events"
@@ -75,6 +76,17 @@ func (s *Server) handleListHelpRequests(w http.ResponseWriter, r *http.Request) 
 	json.NewEncoder(w).Encode(map[string]any{"requests": reqs})
 }
 
+// helpRequestAllowed counts a help request of the device. Past the limit,
+// the same as on the CDAP port, it answers 429 and reports false.
+func (s *Server) helpRequestAllowed(w http.ResponseWriter, deviceID string) bool {
+	ok, wait := s.helpRequests.Allow(deviceID, time.Now())
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Too many help requests from this device. Try again in a minute."})
+	}
+	return ok
+}
+
 // handleCreateHelpRequest creates a help request on behalf of a device.
 // POST /api/help/requests   Body: { device_id, hostname, message }
 //
@@ -112,6 +124,9 @@ func (s *Server) handleCreateHelpRequest(w http.ResponseWriter, r *http.Request)
 	}
 	if len(body.Message) > 2048 {
 		body.Message = body.Message[:2048]
+	}
+	if !s.helpRequestAllowed(w, body.DeviceID) {
+		return
 	}
 
 	req := &db.HelpRequest{Hostname: body.Hostname, Message: body.Message, Status: db.HelpStatusPending}
@@ -176,6 +191,9 @@ func (s *Server) handleDeviceSelfHelpRequest(w http.ResponseWriter, r *http.Requ
 	}
 	if len(message) > 2048 {
 		message = message[:2048]
+	}
+	if !s.helpRequestAllowed(w, body.DeviceID) {
+		return
 	}
 
 	req := &db.HelpRequest{Hostname: body.Hostname, Message: message, Status: db.HelpStatusPending}

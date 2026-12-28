@@ -1999,7 +1999,15 @@
     "updates_consequence": "Un nuovo numero si applica dopo il prossimo aggiornamento.",
     "updates_title": "Prima degli aggiornamenti",
     "where": "Dove salvare",
-    "where_help": "La cartella dati di NeoDesk, o una cartella tua. Una condivisione di rete deve prima essere montata dal sistema operativo."
+    "where_help": "La cartella dati di NeoDesk, o una cartella tua. Una condivisione di rete deve prima essere montata dal sistema operativo.",
+    "confirm_signed_out": "Tutti vengono disconnessi. Ciò che questo server conosce come revocato, disattivato o usato resta tale: token API, account, inviti e token dei dispositivi. I link per impostare una password vanno inviati di nuovo.",
+    "confirm_accounts": "Dopo, accedi con un account e una password del backup. Se il backup è stato fatto su questo server, il tuo account resta com'è ora.",
+    "restored_signed_out": "Tutti sono stati disconnessi. Accedi di nuovo per continuare.",
+    "restored_accounts": "Questi account erano stati eliminati su questo server. Sono tornati, ma disattivati, e puoi attivarli: {names}",
+    "restored_unknown": "Questo server non sa che cosa è stato revocato o disattivato dopo il backup. Controlla token API, account, inviti e token dei dispositivi.",
+    "restored_org_accounts": "Questi account di organizzazioni erano stati eliminati su questo server. Sono tornati senza password. Per consentire l'accesso a uno di essi, impostane una nuova con neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Se nessun account del backup riesce ad accedere, imposta una nuova password sul server stesso: neodesk-server reset-password",
+    "restored_accounts_enabled": "Questi account erano stati eliminati su questo server. Sono tornati e possono accedere: {names}"
   },
   "branding": {
     "app_name": "Nome applicazione",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "App eliminata",
     "app_missing_line": "L'app è stata eliminata da questo Mac. Il suo servizio in background è ancora in esecuzione.",
     "app_missing_since": "Rilevato il {date}.",
-    "app_missing_install": "Come reinstallarla"
+    "app_missing_install": "Come reinstallarla",
+    "key_request_earlier": "Prima di questa è arrivata un'altra chiave da {ip} il {date}. Approva solo se sai qual è quella del computer.",
+    "approve_key_signin": "I dati di accesso salvati per il dispositivo vengono eliminati e vanno inseriti di nuovo."
   },
   "device_response": {
     "allow": "Consenti nuove sessioni",
@@ -6706,7 +6716,9 @@
       "rate_limited": "Troppi tentativi. Aspetta un minuto e riprova.",
       "server_error": "Qualcosa è andato storto sul server. Riprova.",
       "smtp_not_configured": "L'email non è configurata su questo server (Impostazioni, Integrazioni ed e-mail, Email).",
-      "too_many_codes": "Ci sono 500 link aperti. Revocane alcuni prima di crearne altri."
+      "too_many_codes": "Ci sono 500 link aperti. Revocane alcuni prima di crearne altri.",
+      "key_required": "Indica la chiave che approvi: invia il suo key_hash come riportato per il dispositivo.",
+      "key_replaced": "Ora è in attesa un'altra chiave. Guardala prima, poi approvala."
     },
     "guide": {
       "approve_key": "Approva nuova chiave",
@@ -10813,7 +10825,8 @@
       "server_error": "Qualcosa è andato storto sul server. Riprova.",
       "token_full": "Si sono uniti tutti i computer consentiti da questo token di distribuzione. Aumenta il limite in Aggiungi dispositivi, Token e codici o creane uno nuovo.",
       "token_unknown": "Questo token non esiste, è stato revocato o è scaduto.",
-      "token_used": "Un computer si è già unito con questo token. Creane uno nuovo, oppure un token di distribuzione per molti computer."
+      "token_used": "Un computer si è già unito con questo token. Creane uno nuovo, oppure un token di distribuzione per molti computer.",
+      "folder_forbidden": "Non puoi aggiungere computer a quella cartella."
     },
     "folder_hint": "Usata quando il token non ha una cartella propria.",
     "generate_rollout": "Genera comando di distribuzione e installer",

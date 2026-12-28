@@ -36,7 +36,7 @@
 		type ScheduleStatus,
 		type UpdateBackup
 	} from '#lib/api/settings-system.ts';
-	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatList, formatNumber } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import {
 		INTERVALS,
@@ -53,6 +53,7 @@
 		restoreHint,
 		restoreNeedsRestart,
 		restoreOutcome,
+		restoreSignsOut,
 		restoreStep,
 		restoredPartLabel,
 		savePlan,
@@ -70,6 +71,7 @@
 	import IdFacts, { type IdFact } from '#lib/settings-b/IdFacts.svelte';
 	import UpdateBackups from '#lib/settings-b/UpdateBackups.svelte';
 	import { onRefresh } from '#lib/shell/page.svelte.ts';
+	import { goLogin, holdSignIn } from '#lib/shell/session-guard.svelte.ts';
 	import { can, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -418,12 +420,15 @@
 		if (!file || !startable) return;
 		restoring = true;
 		restoreLine = NONE;
+		// The restore ends this session too: its result shows before the sign-in page
+		const letGo = holdSignIn();
 		try {
 			result = await restoreBackup(file, restoreFields(kind === 'archive' ? picked : new Set()));
 			const outcome = restoreOutcome(result, kind === 'archive' ? picked : new Set());
+			if (result.signed_out) signInAgain = letGo;
 			restoreLine =
 				outcome === 'ok'
-					? ok(t('backup.restore_success'))
+					? ok(t(result.signed_out ? 'backup.restored' : 'backup.restore_success'))
 					: {
 							message:
 								outcome === 'none'
@@ -435,8 +440,12 @@
 			restoreLine = fail(err);
 		} finally {
 			restoring = false;
+			if (!signInAgain) letGo();
 		}
 	}
+
+	/** Set once a restore signed everyone out: its result waits for "Sign in" */
+	let signInAgain = $state.raw<(() => void) | null>(null);
 
 	// ── Summary: what a backup holds now ──
 	let stats = $state.raw<BackupStats | null>(null);
@@ -875,33 +884,8 @@
 					</div>
 				</li>
 			</ol>
-			{#if result}
-				<div class="restore-result group-pad" id="restore-result">
-					{#if result.restored.length || result.skipped.length || result.backed_up_at}
-						<dl class="facts">
-							{#if result.restored.length}
-								<dt>{t('backup.restored')}</dt>
-								<dd>{result.restored.map((p) => restoredPartLabel(p, t)).join(', ')}</dd>
-							{/if}
-							{#if result.skipped.length}
-								<dt>{t('backup.skipped')}</dt>
-								<dd>{result.skipped.map((p) => restoredPartLabel(p, t)).join(', ')}</dd>
-							{/if}
-							{#if result.backed_up_at}
-								<dt>{t('backup.backup_date')}</dt>
-								<dd><Time value={result.backed_up_at} relative={false} /></dd>
-							{/if}
-						</dl>
-					{/if}
-					{#if result.warnings.length}
-						<Notice tone="warning">
-							{#each result.warnings as w, i (i)}<p>{w}</p>{/each}
-						</Notice>
-					{/if}
-					{#if result.requires_restart}
-						<Notice tone="warning" message={t('backup.restart_required')} />
-					{/if}
-				</div>
+			{#if result && !signInAgain}
+				<div class="group-pad">{@render restoreFacts(result)}</div>
 			{/if}
 		</SettingsGroup>
 	{/if}
@@ -972,6 +956,99 @@
 	{#snippet bar()}<ChangesBar {draft} onsave={save} />{/snippet}
 </SettingsPage>
 
+{#snippet restoreFacts(result: RestoreResult)}
+	<div class="restore-result" id="restore-result">
+		{#if result.restored.length || result.skipped.length || result.backed_up_at}
+			<dl class="facts">
+				{#if result.restored.length}
+					<dt>{t('backup.restored')}</dt>
+					<dd>{result.restored.map((p) => restoredPartLabel(p, t)).join(', ')}</dd>
+				{/if}
+				{#if result.skipped.length}
+					<dt>{t('backup.skipped')}</dt>
+					<dd>{result.skipped.map((p) => restoredPartLabel(p, t)).join(', ')}</dd>
+				{/if}
+				{#if result.backed_up_at}
+					<dt>{t('backup.backup_date')}</dt>
+					<dd><Time value={result.backed_up_at} relative={false} /></dd>
+				{/if}
+			</dl>
+		{/if}
+		{#if result.warnings.length}
+			<Notice tone="warning">
+				{#each result.warnings as w, i (i)}<p>{w}</p>{/each}
+			</Notice>
+		{/if}
+		{#if result.requires_restart}
+			<Notice tone="warning" message={t('backup.restart_required')} />
+		{/if}
+	</div>
+{/snippet}
+
+{#if result && signInAgain}
+	<Dialog title={t('settings.backup_tab.restore_title')} blocking>
+		{#if restoreLine.tone === 'error'}<p>{restoreLine.message}</p>{/if}
+		{@render restoreFacts(result)}
+		{#if result.accounts_back.length}
+			<Notice
+				tone="warning"
+				message={tf(
+					'backups_page.restored_accounts',
+					'These accounts had been deleted on this server. They are back, but disabled, and you can enable them: {names}',
+					{ names: formatList(result.accounts_back) }
+				)}
+			/>
+		{/if}
+		{#if result.accounts_back_enabled.length}
+			<Notice
+				tone="warning"
+				message={tf(
+					'backups_page.restored_accounts_enabled',
+					'These accounts had been deleted on this server. They are back and can sign in: {names}',
+					{ names: formatList(result.accounts_back_enabled) }
+				)}
+			/>
+		{/if}
+		{#if result.org_accounts_back.length}
+			<Notice
+				tone="warning"
+				message={tf(
+					'backups_page.restored_org_accounts',
+					'These accounts of organizations had been deleted on this server. They are back without a password. To let one sign in, set a new one with neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}',
+					{ names: formatList(result.org_accounts_back) }
+				)}
+			/>
+		{/if}
+		{#if !result.compared}
+			<Notice
+				tone="warning"
+				message={tf(
+					'backups_page.restored_unknown',
+					'This server does not know what was revoked or disabled after the backup was made. Check the API tokens, accounts, invites and device tokens.'
+				)}
+			/>
+		{/if}
+		<p>{tf('backups_page.restored_signed_out', 'Everyone is signed out. Sign in again to go on.')}</p>
+		{#if !result.compared}
+			<p>
+				{tf(
+					'backups_page.restored_no_way_in',
+					'If no account from the backup can sign in, set a new password on the server itself: neodesk-server reset-password'
+				)}
+			</p>
+		{/if}
+		{#snippet footer()}
+			<Button
+				variant="primary"
+				onclick={() => {
+					signInAgain?.();
+					goLogin(null);
+				}}>{t('auth.login')}</Button
+			>
+		{/snippet}
+	</Dialog>
+{/if}
+
 {#if confirming && file}
 	<Dialog title={t('settings.backup_tab.confirm_title')} onclose={() => (confirming = false)}>
 		<p>{t('settings.backup_tab.confirm_intro', { file: file.name })}</p>
@@ -984,6 +1061,22 @@
 				'What is on this server now in these parts and not in the backup is lost, for example accounts or settings added since the backup was made.'
 			)}
 		</p>
+		{#if restoreSignsOut(kind, picked)}
+			<p>
+				{tf(
+					'backups_page.confirm_signed_out',
+					'Everyone is signed out. What this server knows as revoked, disabled or used stays that way: API tokens, accounts, invites and device tokens. Links to set a password have to be sent again.'
+				)}
+			</p>
+			{#if picked.has('restore_database')}
+				<p>
+					{tf(
+						'backups_page.confirm_accounts',
+						'Sign in afterwards with an account and password from the backup. If the backup was made on this server, your own account stays as it is now.'
+					)}
+				</p>
+			{/if}
+		{/if}
 		<p>{t('settings.backup_tab.confirm_undo')}</p>
 		{#if restoreNeedsRestart(kind, picked)}
 			<Notice tone="warning" message={t('backup.restart_required')} />

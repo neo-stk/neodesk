@@ -134,7 +134,17 @@ export const RestoreResult = v.looseObject({
 	skipped: v.optional(v.array(v.string()), []),
 	warnings: v.optional(v.array(v.string()), []),
 	requires_restart: BoolLike,
-	backed_up_at: NullableText
+	backed_up_at: NullableText,
+	/** Every sign-in ended, this one too */
+	signed_out: BoolLike,
+	/** With signed_out: false when the server had nothing to compare the backup's tokens and accounts with */
+	compared: v.optional(v.boolean(), true),
+	/** Accounts that had been deleted here: they are back, disabled */
+	accounts_back: v.optional(v.array(v.string()), []),
+	/** The same when they are back enabled, as no administrator was left to enable them */
+	accounts_back_enabled: v.optional(v.array(v.string()), []),
+	/** The same for accounts of organizations: they are back without a password */
+	org_accounts_back: v.optional(v.array(v.string()), [])
 });
 export type RestoreResult = v.InferOutput<typeof RestoreResult>;
 

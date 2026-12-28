@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/routes/internal/routetest"
 	"github.com/neodeskapp/neodesk/neodesk-server/db"
+	"github.com/neodeskapp/neodesk/neodesk-server/internal/rolegrant"
 	pb "github.com/neodeskapp/neodesk/neodesk-server/proto"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/agent"
 	"github.com/neodeskapp/neodesk/neodesk-server/relaynode/central"
@@ -508,6 +509,29 @@ func TestPins(t *testing.T) {
 	}
 	want(t, "pin no folder", admin.Do("PATCH", "/api/folders/9/site", `{"site_id":"`+office.ID+`"}`), 404, `{"success":false,"error":"Folder not found"}`)
 	want(t, "pin a folder id that is no number", admin.Do("PATCH", "/api/folders/x/site", `{"site_id":""}`), 404, `{"success":false,"error":"Folder not found"}`)
+	// A folder with an access list is pinned only by an account on it
+	rolegrant.Grant(t, "operator", "device.edit")
+	operator := w.As("operator")
+	north := create(t, admin, `{"name":"North","org_id":"org-north"}`)
+	for _, q := range []string{
+		`INSERT INTO folders (id, name) VALUES (2, 'Closed'), (3, 'Open')`,
+		`INSERT INTO device_groups (guid, name, note, team_id, source_type, tag_filter) VALUES ('folder_2', 'Closed', '', '', 'manual', '')`,
+		`INSERT INTO device_group_user_access (device_group_id, user_id) SELECT g.id, u.id FROM device_groups g, users u WHERE g.guid = 'folder_2' AND u.username = 'e2e_viewer'`,
+	} {
+		if _, err := w.DB.Exec(context.Background(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.data.SetSitePin(db.SitePinFolder, "2", office.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, site := range []string{north.ID, ""} {
+		wantStatus(t, "pin a closed folder", operator.Do("PATCH", "/api/folders/2/site", `{"site_id":"`+site+`"}`), 403)
+	}
+	if pin, _ := w.data.GetSitePin(db.SitePinFolder, "2"); pin != office.ID {
+		t.Errorf("the closed folder's pin: %q, want %q", pin, office.ID)
+	}
+	wantStatus(t, "pin an open folder", operator.Do("PATCH", "/api/folders/3/site", `{"site_id":"`+north.ID+`"}`), 200)
 	want(t, "unpin the folder", admin.Do("PATCH", "/api/folders/1/site", `{"site_id":null}`), 200, `{"success":true,"data":{"pin":null}}`)
 	if pin, _ := w.data.GetSitePin(db.SitePinFolder, "1"); pin != "" {
 		t.Errorf("folder pin after unpin: %q", pin)

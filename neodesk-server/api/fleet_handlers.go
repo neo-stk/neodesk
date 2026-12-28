@@ -903,21 +903,39 @@ func (s *Server) handleFleetTaskOutput(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleRetryFleetTask runs the failed and timed out runs of a task's last
+// run again, with what the task sends now. It keeps to the device scope of
+// the task's account, as every run does, and to the caller's: a device
+// outside one of them keeps its failed run.
 func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 	task := s.fleetTaskFor(w, r)
 	if task == nil || refuseWazuhAgentTask(w, task) {
 		return
 	}
+	allowed, _, err := s.fleetOutsideScope(fleetAccount(task.CreatedBy, task.UpdatedBy))
+	if err != nil {
+		writeInternalError(w, err, "retry fleet task")
+		return
+	}
+	callers, err := s.fleetResourceScope(r)
+	if err != nil {
+		writeInternalError(w, err, "retry fleet task")
+		return
+	}
 	fleet := s.db.Fleet()
 	s.fleet.mu.Lock()
 	runs, err := fleet.ListFleetRuns(task.ID, 0)
-	queued := 0
+	queued, outside := 0, 0
 	if err == nil {
 		for _, run := range runs {
 			if run.Status != db.FleetRunFailed && run.Status != db.FleetRunTimeout {
 				continue
 			}
 			if s.fleetRestriction(run.DeviceID) != "" {
+				continue
+			}
+			if allowed != nil && !allowed(run.DeviceID) || callers != nil && !callers(run.DeviceID) {
+				outside++
 				continue
 			}
 			if s.retryFleetRun(s.eventActor(r), task, run) == nil {
@@ -928,6 +946,10 @@ func (s *Server) handleRetryFleetTask(w http.ResponseWriter, r *http.Request) {
 	s.fleet.mu.Unlock()
 	if err != nil {
 		writeInternalError(w, err, "retry fleet task")
+		return
+	}
+	if queued == 0 && outside > 0 {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "The devices to try again are outside the device scope of the task's account or of yours"})
 		return
 	}
 	if queued == 0 {

@@ -158,18 +158,20 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 			Secrets:  isTrue("restore_secrets"),
 			Env:      isTrue("restore_env"),
 			GoDB:     isTrue("restore_go_db"),
+			Account:  kit.ActorID(r),
 		})
 		if err != nil {
 			kit.Fail(w, r, http.StatusBadRequest, errText(err))
 			return
 		}
-		h.audit(r, "Full restore | Restored: "+strings.Join(result.Restored, ", ")+" | Skipped: "+strings.Join(result.Skipped, ", "))
+		h.audit(r, "Full restore | Restored: "+strings.Join(result.Restored, ", ")+" | Skipped: "+strings.Join(result.Skipped, ", ")+accessNote(result.Access))
 		data := branding.NewObject()
 		data.Set("type", "full")
 		data.Set("restored", strings2any(result.Restored))
 		data.Set("skipped", strings2any(result.Skipped))
 		data.Set("warnings", strings2any(result.Warnings))
 		data.Set("requires_restart", result.RequiresRestart)
+		setAccess(data, result.Access)
 		writeData(w, r, branding.Stringify(data))
 		return
 	}
@@ -191,8 +193,9 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 		Folders:      notFalse("restore_folders"),
 		Groups:       notFalse("restore_groups"),
 		AddressBooks: notFalse("restore_address_books"),
+		Account:      kit.ActorID(r),
 	})
-	h.audit(r, "Config restore | Restored: "+strings.Join(result.Restored, ", ")+" | Skipped: "+strings.Join(result.Skipped, ", "))
+	h.audit(r, "Config restore | Restored: "+strings.Join(result.Restored, ", ")+" | Skipped: "+strings.Join(result.Skipped, ", ")+accessNote(result.Access))
 	data := branding.NewObject()
 	data.Set("type", "config")
 	data.Set("restored", strings2any(result.Restored))
@@ -200,7 +203,43 @@ func (h *handlers) restore(w http.ResponseWriter, r *http.Request) {
 	data.Set("warnings", strings2any(result.Warnings))
 	data.Set("backed_up_at", backupTime(member(parsed, "_created")))
 	data.Set("backup_version", member(parsed, "_console_version"))
+	setAccess(data, result.Access)
 	writeData(w, r, branding.Stringify(data))
+}
+
+// setAccess puts what a restore did with the access into its answer:
+// signed_out, whether every sign-in ended; compared, whether the backup was
+// made on this server, so that what was revoked, disabled or used since
+// stays so; accounts_back, the accounts that had been deleted here and are
+// back, disabled; accounts_back_enabled, the same when they can sign in, as
+// no administrator is left who could enable them; org_accounts_back, those of
+// organizations, which are back without a password.
+func setAccess(data *branding.Object, access backup.AccessResult) {
+	data.Set("signed_out", access.SignedOut)
+	if access.SignedOut {
+		data.Set("compared", access.Compared)
+		data.Set("accounts_back", strings2any(access.Back))
+		data.Set("accounts_back_enabled", strings2any(access.BackOn))
+		data.Set("org_accounts_back", strings2any(access.OrgBack))
+	}
+}
+
+// accessNote is setAccess for the audit entry.
+func accessNote(access backup.AccessResult) string {
+	note := ""
+	if access.SignedOut {
+		note = " | Everyone signed out"
+	}
+	if len(access.Back) > 0 {
+		note += " | Accounts back, disabled: " + strings.Join(access.Back, ", ")
+	}
+	if len(access.BackOn) > 0 {
+		note += " | Accounts back, enabled: " + strings.Join(access.BackOn, ", ")
+	}
+	if len(access.OrgBack) > 0 {
+		note += " | Organization accounts back, without a password: " + strings.Join(access.OrgBack, ", ")
+	}
+	return note
 }
 
 // backupTime is the time a backup file says it was made as an API time,

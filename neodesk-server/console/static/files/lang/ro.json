@@ -2016,7 +2016,15 @@
     "updates_consequence": "Un număr nou se aplică după următoarea actualizare.",
     "updates_title": "Înainte de actualizări",
     "where": "Unde se salvează",
-    "where_help": "Dosarul de date NeoDesk sau un dosar propriu. O partajare de rețea trebuie montată mai întâi de sistemul de operare."
+    "where_help": "Dosarul de date NeoDesk sau un dosar propriu. O partajare de rețea trebuie montată mai întâi de sistemul de operare.",
+    "confirm_signed_out": "Toată lumea este deconectată. Ce știe acest server ca revocat, dezactivat sau folosit rămâne așa: tokenuri API, conturi, invitații și tokenuri de dispozitiv. Linkurile pentru setarea unei parole trebuie trimise din nou.",
+    "confirm_accounts": "După aceea, conectează-te cu un cont și o parolă din backup. Dacă backupul a fost făcut pe acest server, contul tău rămâne așa cum este acum.",
+    "restored_signed_out": "Toată lumea este deconectată. Conectează-te din nou pentru a continua.",
+    "restored_accounts": "Aceste conturi fuseseră șterse pe acest server. Au revenit, dar sunt dezactivate, și le puteți activa: {names}",
+    "restored_unknown": "Acest server nu știe ce a fost revocat sau dezactivat după crearea backupului. Verifică tokenurile API, conturile, invitațiile și tokenurile de dispozitiv.",
+    "restored_org_accounts": "Aceste conturi ale organizațiilor fuseseră șterse pe acest server. Au revenit fără parolă. Pentru ca un cont să se poată conecta, setați una nouă cu neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Dacă niciun cont din copia de rezervă nu se poate conecta, setați o parolă nouă chiar pe server: neodesk-server reset-password",
+    "restored_accounts_enabled": "Aceste conturi fuseseră șterse pe acest server. Au revenit și se pot conecta: {names}"
   },
   "branding": {
     "app_name": "Numele aplicației",
@@ -4121,7 +4129,9 @@
     "app_missing_title": "Aplicație ștearsă",
     "app_missing_line": "Aplicația a fost ștearsă de pe acest Mac. Serviciul său din fundal rulează în continuare.",
     "app_missing_since": "Observat la {date}.",
-    "app_missing_install": "Cum să o reinstalezi"
+    "app_missing_install": "Cum să o reinstalezi",
+    "key_request_earlier": "Înaintea ei a venit o altă cheie de la {ip} pe {date}. Aprobă doar dacă știi care este a computerului.",
+    "approve_key_signin": "Datele de conectare salvate pentru dispozitiv se șterg și trebuie introduse din nou."
   },
   "device_response": {
     "allow": "Permite sesiunile noi",
@@ -6746,7 +6756,9 @@
       "rate_limited": "Prea multe încercări. Așteptați un minut și încercați din nou.",
       "server_error": "Ceva nu a funcționat pe server. Încercați din nou.",
       "smtp_not_configured": "E-mailul nu este configurat pe acest server (Setări, Integrări și e-mail, Email).",
-      "too_many_codes": "Există 500 de linkuri deschise. Revocați câteva înainte să creați altele."
+      "too_many_codes": "Există 500 de linkuri deschise. Revocați câteva înainte să creați altele.",
+      "key_required": "Indicați cheia pe care o aprobați: trimiteți valoarea key_hash așa cum apare la dispozitiv.",
+      "key_replaced": "Acum așteaptă o altă cheie. Uită-te întâi la ea, apoi aprob-o."
     },
     "guide": {
       "approve_key": "Aprobați cheia nouă",
@@ -10862,7 +10874,8 @@
       "server_error": "Ceva nu a mers pe server. Încercați din nou.",
       "token_full": "S-au alăturat toate computerele permise de acest jeton de implementare. Măriți-i limita în Adaugă dispozitive, Tokenuri și coduri sau creați unul nou.",
       "token_unknown": "Acest jeton nu există, a fost revocat sau a expirat.",
-      "token_used": "Un computer s-a alăturat deja cu acest jeton. Creați unul nou sau un jeton de implementare pentru multe computere."
+      "token_used": "Un computer s-a alăturat deja cu acest jeton. Creați unul nou sau un jeton de implementare pentru multe computere.",
+      "folder_forbidden": "Nu aveți voie să adăugați computere în acel folder."
     },
     "folder_hint": "Folosit când jetonul nu are un folder propriu.",
     "generate_rollout": "Generează comanda de implementare și instalatorul",

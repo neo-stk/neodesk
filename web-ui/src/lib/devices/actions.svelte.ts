@@ -713,26 +713,33 @@ export function toggleBan(d: DeviceLike): Promise<boolean> {
  * The new key a reinstalled or reset computer brought to an invite becomes
  * its key: it can rejoin with the invite, its old tokens and sessions end.
  */
-export async function approveNewKey(d: DeviceLike): Promise<boolean> {
+export async function approveNewKey(d: DeviceLike, key: { key_hash?: string | null }): Promise<boolean> {
 	if (!can('enrollment.approve')) return false;
+	const effect = tf(
+		'device_detail.approve_key_effect',
+		'{device} can then rejoin with its invite. Its old device tokens and sessions end. Approve only a key you expect, such as after a reinstall.',
+		{ device: deviceLabel(d) }
+	);
+	const signin = tf(
+		'device_detail.approve_key_signin',
+		'Sign-in details saved for the device are deleted and have to be entered again.'
+	);
 	const ok = await confirm({
 		title: tf('device_detail.approve_key_title', 'Approve new key?'),
-		message: tf(
-			'device_detail.approve_key_effect',
-			'{device} can then rejoin with its invite. Its old device tokens and sessions end. Approve only a key you expect, such as after a reinstall.',
-			{ device: deviceLabel(d) }
-		),
+		message: `${effect} ${signin}`,
 		confirmLabel: tf('device_detail.approve_key', 'Approve new key')
 	});
 	if (!ok) return false;
 	try {
-		await devicesApi.approveDeviceKey(d.id);
+		await devicesApi.approveDeviceKey(d.id, key.key_hash ?? '');
 		toast.success(
 			tf('device_detail.approve_key_done', 'New key approved. The computer can rejoin with its invite now.')
 		);
 		devicesChanged(d.id);
 		return true;
 	} catch (err) {
+		// Another key may wait by now: show that one
+		devicesChanged(d.id);
 		return fail(err, 'errors.server_error');
 	}
 }

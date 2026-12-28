@@ -1542,6 +1542,11 @@ func (s *Server) orgTokenPrincipal(claims *auth.Claims) (username, role string, 
 	if u, err := s.db.GetOrgUserByUsername(claims.OrgID, claims.Sub); err != nil || u == nil {
 		return "", "", false, unread(err)
 	}
+	// A restore of a backup ends every sign-in before it
+	ended, err := s.db.GetConfig(db.SignInsEndedKey)
+	if at, _ := strconv.ParseInt(ended, 10, 64); err != nil || claims.Iat < at {
+		return "", "", false, unread(err)
+	}
 	return orgTokenSubject(claims.OrgID, claims.Sub), orgTokenRole, true, nil
 }
 

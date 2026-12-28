@@ -203,6 +203,8 @@ type SnapshotOptions struct {
 	Folders      bool // on
 	Groups       bool // on
 	AddressBooks bool // on
+	// Account is as in RestoreOptions
+	Account int64
 }
 
 // RestoreBackup puts a validated snapshot back (restoreBackup). Each part
@@ -216,9 +218,8 @@ type SnapshotOptions struct {
 //     the file came from, are left out;
 //   - branding: through the branding service, which cleans the values;
 //   - users (only when asked, and only a non-empty list): every account is
-//     replaced (restore_users), the sign-in tokens of the accounts whose
-//     credentials it replaced end, and the list of who has a picture is
-//     dropped;
+//     replaced (restore_users), every sign-in ends, disabled accounts stay
+//     disabled (access.go), and the list of who has a picture is dropped;
 //   - folders: those whose name is not taken yet are added;
 //   - groups: user groups, device groups and rules whose guid is not taken
 //     yet are added, one that fails leaves a warning that names it;
@@ -271,10 +272,13 @@ func (s *Service) RestoreBackup(ctx context.Context, data any, o SnapshotOptions
 	}
 
 	if users, isList := prop(cons, "users").([]any); o.Users && isList && len(users) > 0 {
-		if err := restoreUsers(ctx, db, users, s.o.Now); err != nil {
+		access, err := restoreUsers(ctx, db, users, s.o.Now, o.Account)
+		if err != nil {
 			res.Warnings = append(res.Warnings, "Users restore failed: "+driverMessage(err))
 		} else {
 			res.Restored = append(res.Restored, "users")
+			res.Access = access
+			s.sessionsEnded(access.Sessions)
 			s.forgetPictures()
 		}
 	} else {

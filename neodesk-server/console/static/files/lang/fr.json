@@ -1999,7 +1999,15 @@
     "updates_consequence": "Un nouveau nombre s'applique après la prochaine mise à jour.",
     "updates_title": "Avant les mises à jour",
     "where": "Où enregistrer",
-    "where_help": "Le dossier de données NeoDesk, ou un dossier à vous. Un partage réseau doit d'abord être monté par le système d'exploitation."
+    "where_help": "Le dossier de données NeoDesk, ou un dossier à vous. Un partage réseau doit d'abord être monté par le système d'exploitation.",
+    "confirm_signed_out": "Tout le monde est déconnecté. Ce que ce serveur connaît comme révoqué, désactivé ou utilisé le reste : jetons d'API, comptes, invitations et jetons d'appareil. Les liens pour définir un mot de passe doivent être renvoyés.",
+    "confirm_accounts": "Connectez-vous ensuite avec un compte et un mot de passe de la sauvegarde. Si la sauvegarde a été faite sur ce serveur, votre propre compte reste tel qu'il est.",
+    "restored_signed_out": "Tout le monde est déconnecté. Reconnectez-vous pour continuer.",
+    "restored_accounts": "Ces comptes avaient été supprimés sur ce serveur. Ils sont de retour, mais désactivés, et vous pouvez les activer : {names}",
+    "restored_unknown": "Ce serveur ne sait pas ce qui a été révoqué ou désactivé après la sauvegarde. Vérifiez les jetons d'API, les comptes, les invitations et les jetons d'appareil.",
+    "restored_org_accounts": "Ces comptes d'organisations avaient été supprimés sur ce serveur. Ils sont de retour sans mot de passe. Pour qu'un compte puisse se connecter, définissez-en un nouveau avec neodesk organizations user-set ORG-ID USER-ID -f password=... : {names}",
+    "restored_no_way_in": "Si aucun compte de la sauvegarde ne peut se connecter, définissez un nouveau mot de passe sur le serveur lui-même : neodesk-server reset-password",
+    "restored_accounts_enabled": "Ces comptes avaient été supprimés sur ce serveur. Ils sont de retour et peuvent se connecter : {names}"
   },
   "branding": {
     "app_name": "Nom de l'application",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "Application supprimée",
     "app_missing_line": "L'application a été supprimée de ce Mac. Son service en arrière-plan fonctionne toujours.",
     "app_missing_since": "Détecté le {date}.",
-    "app_missing_install": "Comment la réinstaller"
+    "app_missing_install": "Comment la réinstaller",
+    "key_request_earlier": "Une autre clé est arrivée avant celle-ci, depuis {ip} le {date}. N'approuvez que si vous savez laquelle est celle de l'ordinateur.",
+    "approve_key_signin": "Les identifiants enregistrés pour l'appareil sont supprimés et doivent être saisis à nouveau."
   },
   "device_response": {
     "allow": "Autoriser les nouvelles sessions",
@@ -6710,7 +6720,9 @@
       "rate_limited": "Trop de tentatives. Attendez une minute et réessayez.",
       "server_error": "Une erreur s'est produite sur le serveur. Réessayez.",
       "smtp_not_configured": "L'e-mail n'est pas configuré sur ce serveur (Paramètres, Intégrations et e-mail, E-mail).",
-      "too_many_codes": "Il y a 500 liens ouverts. Révoquez-en quelques-uns avant d'en créer d'autres."
+      "too_many_codes": "Il y a 500 liens ouverts. Révoquez-en quelques-uns avant d'en créer d'autres.",
+      "key_required": "Indiquez la clé que vous approuvez : envoyez son key_hash tel qu'il figure sur l'appareil.",
+      "key_replaced": "Une autre clé attend maintenant. Regardez-la d'abord, puis approuvez-la."
     },
     "guide": {
       "approve_key": "Approuver la nouvelle clé",
@@ -10817,7 +10829,8 @@
       "server_error": "Un problème est survenu sur le serveur. Réessayez.",
       "token_full": "Tous les ordinateurs autorisés par ce token de déploiement ont rejoint le serveur. Augmentez sa limite dans Ajouter des appareils, Jetons et codes ou créez-en un nouveau.",
       "token_unknown": "Ce token n'existe pas, a été révoqué ou a expiré.",
-      "token_used": "Un ordinateur a déjà rejoint le serveur avec ce token. Créez-en un nouveau, ou un token de déploiement pour de nombreux ordinateurs."
+      "token_used": "Un ordinateur a déjà rejoint le serveur avec ce token. Créez-en un nouveau, ou un token de déploiement pour de nombreux ordinateurs.",
+      "folder_forbidden": "Vous ne pouvez pas ajouter d'ordinateurs à ce dossier."
     },
     "folder_hint": "Utilisé quand le token n'a pas de dossier à lui.",
     "generate_rollout": "Générer la commande de déploiement et l'installateur",

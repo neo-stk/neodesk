@@ -3,6 +3,7 @@ package cdap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -41,6 +42,18 @@ func newCDAPWorld(t *testing.T) *cdapWorld {
 	// Keys and accounts register devices with enrollment.approve, which the
 	// tests' keys of role global_admin hold.
 	g.SetPermissionChecker(dbPermissions{database})
+	// The API checks passwords (package api, TestCDAPPasswordSignIn); here
+	// the hash and the account's state do
+	g.SetPasswordSignIn(func(_ context.Context, username, password, _, _ string) (*db.User, bool, error) {
+		user, err := database.GetUser(username)
+		if err != nil || user == nil || !auth.VerifyPassword(user.PasswordHash, password) {
+			return nil, true, errors.New("invalid credentials")
+		}
+		if user.Disabled {
+			return nil, false, errors.New("this account is disabled")
+		}
+		return user, false, nil
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	g.ctx, g.cancel = ctx, cancel
 	srv := httptest.NewServer(http.HandlerFunc(g.handleWebSocket))

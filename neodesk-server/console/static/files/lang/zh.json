@@ -1999,7 +1999,15 @@
     "updates_consequence": "新数量在下一次更新后生效。",
     "updates_title": "更新前",
     "where": "保存位置",
-    "where_help": "NeoDesk 数据文件夹，或您自己的文件夹。网络共享必须先由操作系统挂载。"
+    "where_help": "NeoDesk 数据文件夹，或您自己的文件夹。网络共享必须先由操作系统挂载。",
+    "confirm_signed_out": "所有人都会被注销。此服务器已知为已撤销、已停用或已使用的内容保持不变：API 令牌、账户、邀请和设备令牌。设置密码的链接需要重新发送。",
+    "confirm_accounts": "之后请使用备份中的账户和密码登录。如果备份是在此服务器上创建的，您自己的账户保持现状。",
+    "restored_signed_out": "所有人都已注销。请重新登录以继续。",
+    "restored_accounts": "这些账号之前已在此服务器上删除。它们已恢复但处于禁用状态，您可以启用它们：{names}",
+    "restored_unknown": "此服务器不知道创建备份后有哪些内容被撤销或停用。请检查 API 令牌、账户、邀请和设备令牌。",
+    "restored_org_accounts": "这些组织账号之前已在此服务器上删除。它们已恢复但没有密码。若要让某个账号登录，请使用 neodesk organizations user-set ORG-ID USER-ID -f password=... 设置新密码：{names}",
+    "restored_no_way_in": "如果备份中没有任何账号可以登录，请直接在服务器上设置新密码：neodesk-server reset-password",
+    "restored_accounts_enabled": "这些账号之前已在此服务器上删除。它们已恢复并且可以登录：{names}"
   },
   "branding": {
     "app_name": "应用名称",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "应用已删除",
     "app_missing_line": "该应用已从这台 Mac 上删除。其后台服务仍在运行。",
     "app_missing_since": "于 {date} 发现。",
-    "app_missing_install": "如何重新安装"
+    "app_missing_install": "如何重新安装",
+    "key_request_earlier": "在此之前，{date} 有另一个密钥来自 {ip}。只有在您知道哪一个属于该电脑时才批准。",
+    "approve_key_signin": "为此设备保存的登录信息会被删除，需要重新输入。"
   },
   "device_response": {
     "allow": "允许新会话",
@@ -6706,7 +6716,9 @@
       "rate_limited": "尝试次数过多。请等一分钟后重试。",
       "server_error": "服务器出错了。请重试。",
       "smtp_not_configured": "此服务器未设置电子邮件（“设置”、“集成与邮件”、“电子邮件”）。",
-      "too_many_codes": "已有 500 个未使用的链接。请先撤销一些再创建。"
+      "too_many_codes": "已有 500 个未使用的链接。请先撤销一些再创建。",
+      "key_required": "请指明您要批准的密钥：发送设备上所列的 key_hash。",
+      "key_replaced": "现在等待的是另一个密钥。请先查看，再批准。"
     },
     "guide": {
       "approve_key": "批准新密钥",
@@ -10813,7 +10825,8 @@
       "server_error": "服务器出错了。请重试。",
       "token_full": "此批量部署令牌允许的电脑都已加入。请在“添加设备”、“令牌和代码”中提高上限，或创建新令牌。",
       "token_unknown": "此令牌不存在、已被撤销或已过期。",
-      "token_used": "已有一台电脑用此令牌加入。请创建新令牌，或为多台电脑创建批量部署令牌。"
+      "token_used": "已有一台电脑用此令牌加入。请创建新令牌，或为多台电脑创建批量部署令牌。",
+      "folder_forbidden": "您不能向该文件夹添加电脑。"
     },
     "folder_hint": "在令牌没有自己的文件夹时使用。",
     "generate_rollout": "生成部署命令和安装程序",

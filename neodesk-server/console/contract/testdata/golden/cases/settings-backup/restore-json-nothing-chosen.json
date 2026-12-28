@@ -137,6 +137,7 @@
       "backed_up_at": "2026-01-02T03:04:05.000Z",
       "backup_version": "3.5.0",
       "restored": [],
+      "signed_out": false,
       "skipped": [
        "settings",
        "branding",

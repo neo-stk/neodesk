@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -132,6 +133,16 @@ func TestOrgTokenIsNoServerRole(t *testing.T) {
 	status, body = listenerCall(t, srv, http.MethodGet, "/api/org", "", bearer(boss))
 	if status != http.StatusOK || !strings.Contains(body, `"org-a"`) || strings.Contains(body, `"org-b"`) {
 		t.Errorf("org list with an org token: %d %s, want org-a only", status, body)
+	}
+
+	// A restore of a backup ends the sign-ins before it, not the ones after
+	for at, want := range map[int64]int{time.Now().Unix() + 60: http.StatusUnauthorized, time.Now().Unix() - 60: http.StatusOK} {
+		if err := database.SetConfig(db.SignInsEndedKey, strconv.FormatInt(at, 10)); err != nil {
+			t.Fatal(err)
+		}
+		if status, body := listenerCall(t, srv, http.MethodGet, "/api/org/org-a", "", bearer(boss)); status != want {
+			t.Errorf("an org token when the sign-ins ended at %d: %d %s, want %d", at, status, body, want)
+		}
 	}
 
 	if err := database.DeleteOrgUser("ou-1"); err != nil {

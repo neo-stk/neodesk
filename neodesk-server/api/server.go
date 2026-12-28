@@ -304,6 +304,9 @@ type Server struct {
 	kxBook *kxseen.Book
 	// eventViews is what the accounts with an events socket may see
 	eventViews eventViews
+	// helpRequests counts the help requests of each device, here and on the
+	// CDAP port
+	helpRequests *ratelimit.WindowCounter
 }
 
 // SetPanelStore attaches the panel data source for RustDesk group/folder sync.
@@ -328,6 +331,7 @@ func New(cfg *config.Config, database db.Database, peerMap *peer.Map, relaySrv *
 		heartbeatLimiter:       ratelimit.NewWindowCounter(heartbeatsPerAddress, time.Minute),
 		heartbeatDeviceLimiter: ratelimit.NewWindowCounter(heartbeatsPerDevice, time.Minute),
 		rootUnauthLimiter:      ratelimit.NewWindowCounter(rootRequestsUnauth, time.Minute),
+		helpRequests:           ratelimit.NewWindowCounter(cdap.MaxHelpRequests, time.Minute),
 		heartbeatDropLog:       make(map[string]time.Time),
 		maxWaitingDevices:      defaultMaxWaitingDevices,
 		enrollmentLimiter:      ratelimit.NewIPLimiter(20, 1*time.Minute, 5*time.Minute), // M-07: 20/min per IP, 5-min block
@@ -511,11 +515,13 @@ func (s *Server) SetKeyPair(kp *crypto.KeyPair) {
 
 // SetCDAPGateway sets the CDAP gateway for serving CDAP REST endpoints and
 // gives it the API's permission check for registrations with a password or
-// an API key.
+// an API key, and the API's password sign-in.
 func (s *Server) SetCDAPGateway(gw *cdap.Gateway) {
 	s.cdapGw = gw
 	if gw != nil {
 		gw.SetPermissionChecker(s)
+		gw.SetPasswordSignIn(s.cdapPasswordSignIn)
+		gw.SetHelpRequestLimit(s.helpRequests)
 	}
 }
 

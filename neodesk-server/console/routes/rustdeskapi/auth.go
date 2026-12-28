@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neodeskapp/neodesk/neodesk-server/console/access"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/authn"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/httpx"
 	"github.com/neodeskapp/neodesk/neodesk-server/console/kit"
@@ -15,14 +14,13 @@ import (
 
 // The answers of the token checks.
 const (
-	msgAuthRequired  = "Authorization required"
-	msgInvalidToken  = "Invalid or expired token"
-	msgAdminRequired = "Admin privileges required"
-	msgServerError   = "Server error"
+	msgAuthRequired = "Authorization required"
+	msgInvalidToken = "Invalid or expired token"
+	msgServerError  = "Server error"
 )
 
-// adminRoles are the roles ADMIN_ROLES of the client API lets write groups
-// and strategies, and that it reports as is_admin.
+// adminRoles are the roles the client API reports as is_admin. Writing groups
+// and strategies takes more (requirePanelAdmin).
 var adminRoles = map[string]bool{"admin": true, "super_admin": true, "server_admin": true, "global_admin": true}
 
 type errorBody struct {
@@ -116,18 +114,6 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 	})
 }
 
-// requireAdmin is the route file's requireAdmin: one of the four admin
-// roles, else 403 {"error":"Admin privileges required"}.
-func requireAdmin(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u := authUser(r); u == nil || !adminRoles[u.role()] {
-			fail(w, r, http.StatusForbidden, msgAdminRequired)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 // unlessBearer is fallthroughUnlessBearer: without a bearer token the
 // route steps aside for the console route of the same address.
 func unlessBearer(next http.Handler) http.Handler {
@@ -156,21 +142,24 @@ func (h *handlers) tokenOrFail(w http.ResponseWriter, r *http.Request) *tokenUse
 	return user
 }
 
-// The checks of the route file that ask the built-in role map
-// (canSyncDeviceInventory, canBrowseDeviceInventory; spec/data.md).
-
-// canBrowseDeviceInventory: not pro, and device.view by the built-in map.
-func canBrowseDeviceInventory(u *tokenUser) bool {
-	return u != nil && !u.isPro() && access.RoleHasPermission(u.role(), "device.view")
+// canBrowseDeviceInventory: not pro, and device.view (holds).
+func (h *handlers) canBrowseDeviceInventory(ctx context.Context, u *tokenUser) bool {
+	return h.holds(ctx, u, "device.view")
 }
 
-// canSyncDeviceTags: not pro, and device.edit with the role's overrides, as
-// on the API server's port. A role that can't be read holds nothing.
+// canSyncDeviceTags: not pro, and device.edit (holds).
 func (h *handlers) canSyncDeviceTags(ctx context.Context, u *tokenUser) bool {
+	return h.holds(ctx, u, "device.edit")
+}
+
+// holds reports whether an account that is not pro has the permission, with
+// the role's overrides, as on the API server's port. A role that can't be
+// read holds nothing.
+func (h *handlers) holds(ctx context.Context, u *tokenUser, permission string) bool {
 	if u == nil || u.isPro() {
 		return false
 	}
-	allowed, err := h.d.Access.RoleHasEffectivePermission(ctx, u.role(), "device.edit")
+	allowed, err := h.d.Access.RoleHasEffectivePermission(ctx, u.role(), permission)
 	if err != nil {
 		h.ab.Warn(fmt.Sprintf("Failed to read the permissions of %s:", u.Username), err.Error())
 	}

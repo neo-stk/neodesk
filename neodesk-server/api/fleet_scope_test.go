@@ -3,7 +3,10 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -123,6 +126,89 @@ func TestFleetScheduleKeepsToTheAccountsScope(t *testing.T) {
 			t.Errorf("%s got %d commands, want still 1", device, len(got))
 		}
 	}
+}
+
+// A failed run goes again, by hand or by the task's retries, only on
+// devices the task's account and the caller may still reach.
+func TestFleetRetryKeepsToTheScope(t *testing.T) {
+	srv, database := fleetServer(t)
+	allowed := map[string]map[string]bool{
+		"alice": {"PEERAAA1": true, "PEERBBB2": true},
+		"bob":   {"PEERAAA1": true},
+	}
+	srv.SetFleetScope(func(_ context.Context, account string) (func(string) bool, error) {
+		devices, ok := allowed[account]
+		if !ok {
+			return nil, errors.New("the scope can't be read")
+		}
+		return func(id string) bool { return devices[id] }, nil
+	})
+	// start makes a task of alice's on both devices, which fail it
+	start := func(retries int) (path string, id int64) {
+		t.Helper()
+		status, out := createTask(t, srv, map[string]any{"name": "Fails", "type": "script", "script": "exit 1",
+			"targets": "PEERAAA1,PEERBBB2", "retries": retries, "created_by": "alice"})
+		if status != http.StatusCreated {
+			t.Fatalf("create: %d %v", status, out)
+		}
+		id = int64(out["id"].(float64))
+		return "/api/fleet/tasks/" + strconv.FormatInt(id, 10) + "/retry", id
+	}
+	fail := func(device string) {
+		t.Helper()
+		commands := commandsNamed(t, database, device, fleetRunCommand)
+		deviceAnswers(t, srv, device, map[string]any{"id": commands[len(commands)-1].ID, "status": "ok", "result": map[string]any{"exit_code": 1}})
+	}
+	retry := func(path, actor string) int {
+		t.Helper()
+		status, _ := callAs(t, srv, Identity{Username: consoleBridge.Username, Role: auth.RoleAdmin, Actor: actor}, http.MethodPost, path, "{}")
+		return status
+	}
+	// state is the runs of a task: device, status and attempt
+	state := func(id int64) string {
+		t.Helper()
+		runs, err := database.Fleet().ListFleetRuns(id, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, run := range runs {
+			out = append(out, fmt.Sprintf("%s %s %d", run.DeviceID, run.Status, run.Attempt))
+		}
+		sort.Strings(out)
+		return strings.Join(out, ", ")
+	}
+	want := func(what string, id int64, want string) {
+		t.Helper()
+		if got := state(id); got != want {
+			t.Errorf("%s: %s, want %s", what, got, want)
+		}
+	}
+
+	path, id := start(0)
+	fail("PEERAAA1")
+	fail("PEERBBB2")
+	if status := retry(path, "nobody"); status != http.StatusInternalServerError {
+		t.Errorf("a retry while the caller's scope can't be read: %d", status)
+	}
+	want("then", id, "PEERAAA1 failed 1, PEERBBB2 failed 1")
+	if status := retry(path, "bob"); status != http.StatusOK {
+		t.Errorf("bob's retry: %d", status)
+	}
+	want("bob's retry", id, "PEERAAA1 pending 2, PEERBBB2 failed 1")
+	allowed["alice"]["PEERBBB2"] = false
+	if status := retry(path, "alice"); status != http.StatusForbidden {
+		t.Errorf("alice's retry on a device that left the scope: %d, want 403", status)
+	}
+	want("alice's retry", id, "PEERAAA1 pending 2, PEERBBB2 failed 1")
+	fail("PEERAAA1")
+
+	allowed["alice"]["PEERBBB2"] = true
+	_, id = start(3)
+	allowed["alice"]["PEERBBB2"] = false
+	fail("PEERAAA1")
+	fail("PEERBBB2")
+	want("the task's own retries", id, "PEERAAA1 pending 2, PEERBBB2 failed 1")
 }
 
 // A workflow's schedule keeps to the device scope of its account too, and

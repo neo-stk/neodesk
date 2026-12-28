@@ -157,9 +157,11 @@ func (h *handlers) publish(event *goapi.Object) {
 
 // registerStatus answers GET /register-status?device_id=: the status of
 // the device's registration, with the server configuration once it is
-// approved and the reason once it is rejected. The first answer after
-// the approval carries the device's device token in access_token, which
-// the device routes take; later answers carry "" there (deviceToken).
+// approved and the reason once it is rejected. The device's device token,
+// which the device routes take, comes in access_token once after the
+// approval, to a request with a proof of the key the device registered with
+// (public_key; package ndapi, proof.go). While the token waits for that,
+// message says so.
 func (h *handlers) registerStatus(w http.ResponseWriter, r *http.Request) {
 	deviceID := statusDeviceID(r)
 	if deviceID == "" {
@@ -179,28 +181,46 @@ func (h *handlers) registerStatus(w http.ResponseWriter, r *http.Request) {
 	answer := goapi.NewObject("success", true, "status", reg.Get("status"), "id", reg.Get("id"))
 	switch reg.Get("status") {
 	case "approved":
+		token, message := h.deviceToken(r, deviceID, reg)
 		answer.Set("config", goapi.NewObject(
 			"console_url", orValue(reg.Get("console_url"), ""),
 			"server_address", orValue(reg.Get("server_address"), ""),
 			"server_key", orValue(reg.Get("server_key"), ""),
-			"access_token", h.deviceToken(r, deviceID, reg.Get("access_token")),
+			"access_token", token,
 		))
+		if message != "" {
+			answer.Set("message", message)
+		}
 	case "rejected":
 		answer.Set("reason", orValue(reg.Get("rejected_reason"), ""))
 	}
 	kit.JSON(w, r, http.StatusOK, answer)
 }
 
+// The messages of a status whose device token waits.
+const (
+	messageNeedsProof = "Device identity proof is required to issue a device token"
+	messageNeedsKey   = "This registration has no public key, so it gets no device token. Ask an administrator to delete it, then register again with a public_key"
+)
+
 // deviceToken is the access token of an approved registration's status:
 // a device token issued now for the device when the registration's token
-// is due (registrations.DeliverToken), else what
-// registrations.DeliveredToken shows for the stored value. The token is
-// held by no account, so the approver's account may be gone. A token that
-// cannot be issued (the id is no device id) is logged and stays due; the
-// answer then carries "".
-func (h *handlers) deviceToken(r *http.Request, deviceID string, stored any) string {
+// is due (registrations.DeliverToken) and the request proves the
+// registration's key, else what registrations.DeliveredToken shows for the
+// stored value. A due token stays due without the proof, and message says
+// what is missing. The token is held by no account, so the approver's account
+// may be gone. A token that cannot be issued (the id is no device id) is
+// logged and stays due; the answer then carries "".
+func (h *handlers) deviceToken(r *http.Request, deviceID string, reg *goapi.Object) (token, message string) {
+	stored := reg.Get("access_token")
 	if !registrations.TokenDue(stored) {
-		return registrations.DeliveredToken(stored)
+		return registrations.DeliveredToken(stored), ""
+	}
+	if !h.proofs.Provable(reg.Get("public_key")) {
+		return "", messageNeedsKey
+	}
+	if !h.proofs.Good(r, deviceID, reg.Get("public_key")) {
+		return "", messageNeedsProof
 	}
 	token, err := h.regs.DeliverToken(r.Context(), deviceID, func(ctx context.Context, _ string) (string, error) {
 		return h.d.Authn.IssueDeviceToken(ctx, deviceID, "Issued at the approval of its registration")
@@ -208,8 +228,5 @@ func (h *handlers) deviceToken(r *http.Request, deviceID string, stored any) str
 	if err != nil {
 		h.log.Error("Register status error:", err)
 	}
-	if token != "" {
-		return token
-	}
-	return registrations.DeliveredToken(stored)
+	return token, ""
 }

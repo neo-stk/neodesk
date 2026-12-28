@@ -1999,7 +1999,15 @@
     "updates_consequence": "Un número nuevo se aplica tras la próxima actualización.",
     "updates_title": "Antes de las actualizaciones",
     "where": "Dónde guardar",
-    "where_help": "La carpeta de datos de NeoDesk, o una carpeta propia. Un recurso compartido de red debe montarlo antes el sistema operativo."
+    "where_help": "La carpeta de datos de NeoDesk, o una carpeta propia. Un recurso compartido de red debe montarlo antes el sistema operativo.",
+    "confirm_signed_out": "Se cierra la sesión de todos. Lo que este servidor conoce como revocado, desactivado o usado sigue así: tokens de API, cuentas, invitaciones y tokens de dispositivos. Los enlaces para establecer una contraseña se tienen que enviar de nuevo.",
+    "confirm_accounts": "Después, inicia sesión con una cuenta y una contraseña de la copia de seguridad. Si la copia se hizo en este servidor, tu propia cuenta se queda como está ahora.",
+    "restored_signed_out": "Se ha cerrado la sesión de todos. Inicia sesión de nuevo para continuar.",
+    "restored_accounts": "Estas cuentas se habían eliminado en este servidor. Vuelven a estar, pero desactivadas, y puedes activarlas: {names}",
+    "restored_unknown": "Este servidor no sabe qué se revocó o desactivó después de hacer la copia de seguridad. Revisa los tokens de API, las cuentas, las invitaciones y los tokens de dispositivos.",
+    "restored_org_accounts": "Estas cuentas de organizaciones se habían eliminado en este servidor. Vuelven a estar, pero sin contraseña. Para que una pueda iniciar sesión, define una nueva con neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Si ninguna cuenta de la copia de seguridad puede iniciar sesión, define una contraseña nueva en el propio servidor: neodesk-server reset-password",
+    "restored_accounts_enabled": "Estas cuentas se habían eliminado en este servidor. Vuelven a estar y pueden iniciar sesión: {names}"
   },
   "branding": {
     "app_name": "Nombre de la aplicación",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "App eliminada",
     "app_missing_line": "La app se eliminó de este Mac. Su servicio en segundo plano sigue funcionando.",
     "app_missing_since": "Detectado el {date}.",
-    "app_missing_install": "Cómo volver a instalarla"
+    "app_missing_install": "Cómo volver a instalarla",
+    "key_request_earlier": "Antes llegó otra clave desde {ip} el {date}. Apruébala solo si sabes cuál es la del equipo.",
+    "approve_key_signin": "Los datos de inicio de sesión guardados del dispositivo se eliminan y hay que introducirlos de nuevo."
   },
   "device_response": {
     "allow": "Permitir sesiones nuevas",
@@ -6706,7 +6716,9 @@
       "rate_limited": "Demasiados intentos. Espere un minuto e inténtelo de nuevo.",
       "server_error": "Algo falló en el servidor. Inténtelo de nuevo.",
       "smtp_not_configured": "El correo no está configurado en este servidor (Configuración, Integraciones y correo, Correo).",
-      "too_many_codes": "Hay 500 enlaces abiertos. Revoque algunos antes de crear más."
+      "too_many_codes": "Hay 500 enlaces abiertos. Revoque algunos antes de crear más.",
+      "key_required": "Indica la clave que apruebas: envía su key_hash tal como figura en el dispositivo.",
+      "key_replaced": "Ahora espera otra clave. Mírala primero y después apruébala."
     },
     "guide": {
       "approve_key": "Aprobar clave nueva",
@@ -10813,7 +10825,8 @@
       "server_error": "Algo salió mal en el servidor. Inténtelo de nuevo.",
       "token_full": "Ya se unieron todos los equipos que permite este token de despliegue. Aumente su límite en Añadir dispositivos, Tokens y códigos o cree uno nuevo.",
       "token_unknown": "Este token no existe, se revocó o ha caducado.",
-      "token_used": "Ya se unió un equipo con este token. Cree uno nuevo, o un token de despliegue para muchos equipos."
+      "token_used": "Ya se unió un equipo con este token. Cree uno nuevo, o un token de despliegue para muchos equipos.",
+      "folder_forbidden": "No puede añadir equipos a esa carpeta."
     },
     "folder_hint": "Se usa cuando el token no tiene carpeta propia.",
     "generate_rollout": "Generar comando de despliegue e instalador",

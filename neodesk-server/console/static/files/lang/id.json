@@ -2005,7 +2005,15 @@
     "updates_consequence": "Jumlah baru berlaku setelah pembaruan berikutnya.",
     "updates_title": "Sebelum pembaruan",
     "where": "Tempat menyimpan",
-    "where_help": "Folder data NeoDesk, atau folder Anda sendiri. Berbagi jaringan harus dipasang dulu oleh sistem operasi."
+    "where_help": "Folder data NeoDesk, atau folder Anda sendiri. Berbagi jaringan harus dipasang dulu oleh sistem operasi.",
+    "confirm_signed_out": "Semua orang dikeluarkan. Yang diketahui server ini sebagai dicabut, dinonaktifkan, atau sudah dipakai tetap demikian: token API, akun, undangan, dan token perangkat. Tautan untuk mengatur kata sandi harus dikirim lagi.",
+    "confirm_accounts": "Setelah itu, masuk dengan akun dan kata sandi dari cadangan. Jika cadangan dibuat di server ini, akun Anda sendiri tetap seperti sekarang.",
+    "restored_signed_out": "Semua orang sudah dikeluarkan. Masuk lagi untuk melanjutkan.",
+    "restored_accounts": "Akun-akun ini telah dihapus di server ini. Akun ini kembali, tetapi dinonaktifkan, dan Anda dapat mengaktifkannya: {names}",
+    "restored_unknown": "Server ini tidak tahu apa yang dicabut atau dinonaktifkan setelah cadangan dibuat. Periksa token API, akun, undangan, dan token perangkat.",
+    "restored_org_accounts": "Akun organisasi ini telah dihapus di server ini. Akun ini kembali tanpa kata sandi. Agar akun dapat masuk, tetapkan yang baru dengan neodesk organizations user-set ORG-ID USER-ID -f password=...: {names}",
+    "restored_no_way_in": "Jika tidak ada akun dari cadangan yang dapat masuk, tetapkan kata sandi baru di server itu sendiri: neodesk-server reset-password",
+    "restored_accounts_enabled": "Akun-akun ini telah dihapus di server ini. Akun ini kembali dan dapat masuk: {names}"
   },
   "branding": {
     "app_name": "Nama Aplikasi",
@@ -4099,7 +4107,9 @@
     "app_missing_title": "Aplikasi dihapus",
     "app_missing_line": "Aplikasi dihapus dari Mac ini. Layanan latar belakangnya masih berjalan.",
     "app_missing_since": "Terdeteksi {date}.",
-    "app_missing_install": "Cara memasangnya lagi"
+    "app_missing_install": "Cara memasangnya lagi",
+    "key_request_earlier": "Sebelum ini ada kunci lain dari {ip} pada {date}. Setujui hanya jika Anda tahu mana milik komputer itu.",
+    "approve_key_signin": "Detail masuk yang disimpan untuk perangkat ini dihapus dan harus dimasukkan lagi."
   },
   "device_response": {
     "allow": "Izinkan sesi baru",
@@ -6712,7 +6722,9 @@
       "rate_limited": "Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.",
       "server_error": "Terjadi kesalahan di server. Coba lagi.",
       "smtp_not_configured": "Email belum diatur di server ini (Pengaturan, Integrasi & email, Email).",
-      "too_many_codes": "Ada 500 tautan terbuka. Cabut beberapa sebelum membuat lagi."
+      "too_many_codes": "Ada 500 tautan terbuka. Cabut beberapa sebelum membuat lagi.",
+      "key_required": "Sebutkan kunci yang Anda setujui: kirim key_hash-nya seperti yang tertera pada perangkat.",
+      "key_replaced": "Sekarang ada kunci lain yang menunggu. Lihat dulu, lalu setujui."
     },
     "guide": {
       "approve_key": "Setujui kunci baru",
@@ -10819,7 +10831,8 @@
       "server_error": "Terjadi masalah di server. Coba lagi.",
       "token_full": "Semua komputer yang diizinkan token peluncuran ini sudah bergabung. Naikkan batasnya di Tambah perangkat, Token & kode atau buat yang baru.",
       "token_unknown": "Token ini tidak ada, sudah dicabut, atau sudah kedaluwarsa.",
-      "token_used": "Sebuah komputer sudah bergabung dengan token ini. Buat token baru, atau token peluncuran untuk banyak komputer."
+      "token_used": "Sebuah komputer sudah bergabung dengan token ini. Buat token baru, atau token peluncuran untuk banyak komputer.",
+      "folder_forbidden": "Anda tidak boleh menambahkan komputer ke folder itu."
     },
     "folder_hint": "Dipakai jika token tidak punya folder sendiri.",
     "generate_rollout": "Buat perintah penerapan & penginstal",

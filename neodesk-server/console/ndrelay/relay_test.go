@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -63,12 +62,9 @@ func TestAddressLimitCountsTheTrustedAddress(t *testing.T) {
 		name      string
 		clientIP  func(*http.Request) string
 		otherGets bool
-		// relayCode is the close of a relay socket that says it is
-		// 10.0.0.2 and names no session: the limit (4429) is checked first
-		relayCode int
 	}{
-		{"trust nobody", nil, false, 4429},
-		{"trust loopback", loopback.ClientIP, true, 4404},
+		{"trust nobody", nil, false},
+		{"trust loopback", loopback.ClientIP, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			svc := New(Options{VerifyDevice: oracleVerify})
@@ -98,123 +94,7 @@ func TestAddressLimitCountsTheTrustedAddress(t *testing.T) {
 			if ok != c.otherGets {
 				t.Errorf("a socket that says it is 10.0.0.2: welcomed %v (closed with %d), want %v", ok, code, c.otherGets)
 			}
-			relay, _, err := wstest.Dial(addr, "/ws/nd-relay?session=none&token=x&role=initiator", from("10.0.0.2"))
-			if err != nil || relay == nil {
-				t.Fatalf("dial: %v", err)
-			}
-			defer relay.Drop()
-			if !relay.Wait(3*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
-				t.Fatal("the relay socket stayed open")
-			}
-			if _, code, _ := relay.Closed(); code != c.relayCode {
-				t.Errorf("a relay socket that says it is 10.0.0.2 closed with %d, want %d", code, c.relayCode)
-			}
 		})
-	}
-}
-
-// TestTokenOfAnotherLength: a relay token of another length is refused
-// with 4403 "Invalid token" like a wrong one (GHSA-98mc-f6p7-gj85: Node's
-// compare threw on it and the process ended), the session stays, and the
-// right token still joins.
-func TestTokenOfAnotherLength(t *testing.T) {
-	// Checked after the server of the test has stopped
-	t.Cleanup(wstest.Goroutines(t))
-	svc, addr := newRelay(t)
-	id, initiatorToken, _ := svc.CreateRelaySession("dev2", "dev1")
-	for _, token := range []string{"x", initiatorToken[:63], initiatorToken + "0", initiatorToken + initiatorToken, strings.Repeat("é", 32)} {
-		q := url.Values{"session": {id}, "token": {token}, "role": {"initiator"}}
-		c, _, err := wstest.Dial(addr, "/ws/nd-relay?"+q.Encode(), nil)
-		if err != nil || c == nil {
-			t.Fatalf("dial: %v", err)
-		}
-		if !c.Wait(3*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
-			t.Fatalf("token of %d bytes: the connection stayed open", len(token))
-		}
-		if _, code, reason := c.Closed(); code != 4403 || reason != "Invalid token" {
-			t.Errorf("token of %d bytes: closed with %d %q, want 4403 Invalid token", len(token), code, reason)
-		}
-		c.Drop()
-	}
-	if svc.GetRelaySession(id) == nil {
-		t.Fatal("the session is gone")
-	}
-	q := url.Values{"session": {id}, "token": {initiatorToken}, "role": {"initiator"}}
-	good, _, err := wstest.Dial(addr, "/ws/nd-relay?"+q.Encode(), nil)
-	if err != nil || good == nil {
-		t.Fatalf("dial: %v", err)
-	}
-	time.Sleep(50 * time.Millisecond)
-	if closed, code, reason := good.Closed(); closed {
-		t.Errorf("the right token was closed with %d %q", code, reason)
-	}
-	good.Close(1000)
-}
-
-// TestTokensMatch is the comparison of tests/bdRelay.tokenCompare.test.js:
-// the exact token matches; a wrong token of the same length, a shorter or
-// longer one, and an empty one on either side (also two empty ones) do
-// not.
-func TestTokensMatch(t *testing.T) {
-	right := strings.Repeat("0123456789abcdef", 4)
-	wrong := strings.Repeat("fedcba9876543210", 4)
-	for _, c := range []struct {
-		provided, expected string
-		want               bool
-	}{
-		{right, right, true},
-		{wrong, right, false},
-		{"x", right, false},
-		{right + right, right, false},
-		{right[:63], right, false},
-		{"", right, false},
-		{right, "", false},
-		{"", "", false},
-	} {
-		if got := tokensMatch(c.provided, c.expected); got != c.want {
-			t.Errorf("tokensMatch(%q, %q) = %v, want %v", c.provided, c.expected, got, c.want)
-		}
-	}
-}
-
-// TestSlotTakenIsNotCounted: a socket refused with 4409 "Slot already
-// taken" is counted for its address only while it is refused, so ten of
-// them do not use up the address's limit and the other side still joins.
-func TestSlotTakenIsNotCounted(t *testing.T) {
-	t.Cleanup(wstest.Goroutines(t))
-	svc, addr := newRelay(t)
-	id, initiatorToken, targetToken := svc.CreateRelaySession("dev2", "dev1")
-	join := func(role, token string) *wstest.Client {
-		q := url.Values{"session": {id}, "token": {token}, "role": {role}}
-		c, _, err := wstest.Dial(addr, "/ws/nd-relay?"+q.Encode(), nil)
-		if err != nil || c == nil {
-			t.Fatalf("dial: %v", err)
-		}
-		return c
-	}
-	first := join("initiator", initiatorToken)
-	defer first.Close(1000)
-	time.Sleep(50 * time.Millisecond)
-	for range MaxRelayPerIP {
-		again := join("initiator", initiatorToken)
-		if !again.Wait(3*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
-			t.Fatal("the second initiator stayed open")
-		}
-		if _, code, reason := again.Closed(); code != 4409 {
-			t.Fatalf("second initiator closed with %d %q", code, reason)
-		}
-		again.Drop()
-	}
-	target := join("target", targetToken)
-	defer target.Close(1000)
-	if !target.Wait(3*time.Second, func(f []wstest.Frame, closed bool) bool { return closed || len(f) > 0 }) {
-		t.Fatal("the target got nothing")
-	}
-	if closed, code, reason := target.Closed(); closed {
-		t.Fatalf("the target was closed with %d %q", code, reason)
-	}
-	if f := target.Frames(); len(f) == 0 || !strings.Contains(f[0].Text(), `"paired"`) {
-		t.Errorf("target frames %v", f)
 	}
 }
 
@@ -239,11 +119,11 @@ func TestRequestEndsWithItsCaller(t *testing.T) {
 	if err := <-done; err != context.Canceled {
 		t.Errorf("err %v", err)
 	}
-	if _, _, pending := svc.Counts(); pending != 1 {
+	if _, pending := svc.Counts(); pending != 1 {
 		t.Errorf("pending %d", pending)
 	}
 	time.Sleep(1200 * time.Millisecond)
-	if _, _, pending := svc.Counts(); pending != 0 {
+	if _, pending := svc.Counts(); pending != 0 {
 		t.Errorf("pending after the timeout %d", pending)
 	}
 }
@@ -331,45 +211,19 @@ func TestNothingIsTakenBeforeTheTokenCheck(t *testing.T) {
 	}
 }
 
-// TestSweepWaitsTwiceTheTTL: the sweep ends a pending session once it is
-// more than twice SessionTTL old (Node: now - createdAt > SESSION_TTL_MS *
-// 2), not at the TTL a join checks.
-func TestSweepWaitsTwiceTheTTL(t *testing.T) {
-	clock := &fakeClock{now: time.UnixMilli(1_700_000_000_000)}
-	svc := New(Options{VerifyDevice: oracleVerify, Clock: clock})
-	id, _, _ := svc.CreateRelaySession("dev2", "dev1")
-	clock.Advance(SessionTTL + time.Millisecond)
-	svc.Cleanup()
-	if svc.GetRelaySession(id) == nil {
-		t.Fatal("ended just after the TTL")
-	}
-	clock.Advance(SessionTTL - time.Millisecond)
-	svc.Cleanup()
-	if svc.GetRelaySession(id) == nil {
-		t.Fatal("ended at twice the TTL")
-	}
-	clock.Advance(time.Millisecond)
-	svc.Cleanup()
-	if svc.GetRelaySession(id) != nil {
-		t.Fatal("still there after twice the TTL")
-	}
-}
-
 // FuzzSignalMessage feeds agent messages to the signal handler: nothing
-// panics, and only a heartbeat or an accepted relay request is answered.
+// panics, and only a heartbeat is answered.
 func FuzzSignalMessage(f *testing.F) {
-	for _, s := range []string{`{"type":"heartbeat"}`, `{"type":"relay_accept","session_id":"s"}`, `{"type":"relay_reject","session_id":"s"}`,
+	for _, s := range []string{`{"type":"heartbeat"}`, `{"type":"relay_accept","session_id":"s"}`,
 		`{"type":"command_response","request_id":"r","ok":true,"data":[1]}`, `null`, `[]`, `"x"`, `{"type":5}`, "\xff{", `{"type":"command_response","request_id":"r","error":{"a":[null]}}`} {
 		f.Add([]byte(s), false)
 	}
 	svc := New(Options{VerifyDevice: oracleVerify})
-	id, _, _ := svc.CreateRelaySession("dev2", "dev1")
 	f.Fuzz(func(t *testing.T, data []byte, binary bool) {
-		text := strings.ReplaceAll(string(data), `"s"`, `"`+id+`"`)
 		svc.pending["r"] = &pendingRequest{done: make(chan requestResult, 1), timer: realClock{}.AfterFunc(time.Hour, func() {})}
-		reply := svc.signalMessage("dev1", binary, []byte(text))
-		if reply != "" && !strings.HasPrefix(reply, `{"type":"heartbeat_ack","at":`) && !strings.HasPrefix(reply, `{"type":"relay_ready","session_id":"`+id+`",`) {
-			t.Fatalf("%q answered %q", text, reply)
+		reply := svc.signalMessage(binary, data)
+		if reply != "" && !strings.HasPrefix(reply, `{"type":"heartbeat_ack","at":`) {
+			t.Fatalf("%q answered %q", data, reply)
 		}
 		if p := svc.pending["r"]; p != nil {
 			p.timer.Stop()
@@ -397,8 +251,7 @@ func waitCount(t *testing.T, svc *Service, want int) {
 
 // TestAnErrorCountsDownOnce: a socket that ends with a protocol error (a
 // message over the limit) is counted down once for its address, like any
-// other end, on the signal socket and on both sides of a relay, so the
-// address cannot hold more than MaxRelayPerIP sockets afterwards.
+// other end, so the address cannot hold more than MaxRelayPerIP sockets afterwards.
 func TestAnErrorCountsDownOnce(t *testing.T) {
 	t.Cleanup(wstest.Goroutines(t))
 	t.Run("signal", func(t *testing.T) {
@@ -427,46 +280,6 @@ func TestAnErrorCountsDownOnce(t *testing.T) {
 			t.Errorf("an eleventh socket: welcomed %v, closed with %d", ok, code)
 		}
 		for _, c := range append(open, again, over) {
-			c.Drop()
-		}
-	})
-	t.Run("relay", func(t *testing.T) {
-		svc, addr := newRelay(t)
-		// Two signal sockets of the same address stay open throughout
-		var open []*wstest.Client
-		for i := range 2 {
-			c, ok, code := openSignal(t, addr, fmt.Sprintf("dev%d", i), nil)
-			if !ok {
-				t.Fatalf("signal socket %d closed with %d", i, code)
-			}
-			open = append(open, c)
-		}
-		id, initiatorToken, targetToken := svc.CreateRelaySession("dev2", "dev1")
-		join := func(role, token string) *wstest.Client {
-			q := url.Values{"session": {id}, "token": {token}, "role": {role}}
-			c, _, err := wstest.Dial(addr, "/ws/nd-relay?"+q.Encode(), nil)
-			if err != nil || c == nil {
-				t.Fatalf("dial: %v", err)
-			}
-			return c
-		}
-		initiator := join("initiator", initiatorToken)
-		target := join("target", targetToken)
-		if !target.Wait(3*time.Second, func(f []wstest.Frame, closed bool) bool { return closed || len(f) > 0 }) {
-			t.Fatal("the target was not paired")
-		}
-		waitCount(t, svc, 4)
-		if err := initiator.Binary(make([]byte, MaxFrameBytes+1)); err != nil {
-			t.Fatal(err)
-		}
-		if !target.Wait(5*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
-			t.Fatal("the other side stayed open")
-		}
-		if _, code, reason := target.Closed(); code != 1011 || reason != "WebSocket error" {
-			t.Errorf("the other side closed with %d %q, want 1011 WebSocket error", code, reason)
-		}
-		waitCount(t, svc, 2)
-		for _, c := range append(open, initiator, target) {
 			c.Drop()
 		}
 	})
@@ -513,7 +326,7 @@ func TestSignalEndedDuringTheCheckIsNotCounted(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	close(release)
 	waitCount(t, svc, 1)
-	if online := svc.OnlineDeviceIDs(); len(online) != 1 || online[0] != "dev0" {
+	if online := svc.onlineIDs(); len(online) != 1 || online[0] != "dev0" {
 		t.Errorf("online %v, want [dev0]", online)
 	}
 	if closed, code, reason := first.Closed(); closed {
@@ -529,58 +342,6 @@ func TestSignalEndedDuringTheCheckIsNotCounted(t *testing.T) {
 	}
 	for _, c := range open {
 		c.Close(1000)
-	}
-}
-
-// TestDeleteSessionClosesTheJoinedSides: deleting a session (DELETE
-// /api/nd/session/<id>) ends it: a side that already joined is closed with
-// 1000 "Session deleted" instead of waiting with nothing to end it, and its
-// address is counted down.
-func TestDeleteSessionClosesTheJoinedSides(t *testing.T) {
-	t.Cleanup(wstest.Goroutines(t))
-	svc, addr := newRelay(t)
-	join := func(id, role, token string) *wstest.Client {
-		q := url.Values{"session": {id}, "token": {token}, "role": {role}}
-		c, _, err := wstest.Dial(addr, "/ws/nd-relay?"+q.Encode(), nil)
-		if err != nil || c == nil {
-			t.Fatalf("dial: %v", err)
-		}
-		return c
-	}
-	closedWith := func(c *wstest.Client, name string) {
-		t.Helper()
-		if !c.Wait(3*time.Second, func(_ []wstest.Frame, closed bool) bool { return closed }) {
-			t.Fatalf("the %s stayed open", name)
-		}
-		if _, code, reason := c.Closed(); code != 1000 || reason != "Session deleted" {
-			t.Errorf("the %s closed with %d %q, want 1000 Session deleted", name, code, reason)
-		}
-		c.Drop()
-	}
-
-	waiting, initiatorToken, _ := svc.CreateRelaySession("dev2", "dev1")
-	alone := join(waiting, "initiator", initiatorToken)
-	waitCount(t, svc, 1)
-	if !svc.DeleteSession(waiting) {
-		t.Fatal("DeleteSession found no session")
-	}
-	closedWith(alone, "side that waited")
-
-	paired, initiatorToken, targetToken := svc.CreateRelaySession("dev2", "dev1")
-	initiator := join(paired, "initiator", initiatorToken)
-	target := join(paired, "target", targetToken)
-	if !target.Wait(3*time.Second, func(f []wstest.Frame, _ bool) bool { return len(f) > 0 }) {
-		t.Fatal("not paired")
-	}
-	svc.DeleteSession(paired)
-	closedWith(initiator, "initiator")
-	closedWith(target, "target")
-	waitCount(t, svc, 0)
-	if svc.GetRelaySession(waiting) != nil || svc.GetRelaySession(paired) != nil {
-		t.Error("a deleted session is still there")
-	}
-	if svc.DeleteSession(paired) {
-		t.Error("a second delete found the session")
 	}
 }
 
@@ -634,7 +395,7 @@ func TestRequestOfAClosedSocketSettlesAtOnce(t *testing.T) {
 		t.Fatalf("the second socket closed with %d", code)
 	}
 	settled(done, "replaced socket")
-	if _, _, pending := svc.Counts(); pending != 0 {
+	if _, pending := svc.Counts(); pending != 0 {
 		t.Errorf("%d requests still listed", pending)
 	}
 	first.Drop()
@@ -666,7 +427,7 @@ func TestAgentThatStopsAnsweringIsDropped(t *testing.T) {
 		t.Fatalf("%q %v", head, err)
 	}
 	deadline := time.Now().Add(2 * time.Second)
-	for online, _ := svc.IsDeviceOnline("dev1"); !online; online, _ = svc.IsDeviceOnline("dev1") {
+	for online, _ := svc.isOnline("dev1"); !online; online, _ = svc.isOnline("dev1") {
 		if time.Now().After(deadline) {
 			t.Fatal("the agent never came online")
 		}
@@ -685,7 +446,7 @@ func TestAgentThatStopsAnsweringIsDropped(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("the request still waits: the agent was not dropped")
 	}
-	if online, _ := svc.IsDeviceOnline("dev1"); online {
+	if online, _ := svc.isOnline("dev1"); online {
 		t.Error("the agent is still online")
 	}
 	waitCount(t, svc, 0)

@@ -46,6 +46,11 @@ func TestUnblockLiftsTheBlockAndWritesTheAudit(t *testing.T) {
 	if got.Status != http.StatusNotFound || strings.Contains(got.Body, "not_blocked") || !strings.Contains(got.Body, "is not blocked") {
 		t.Fatalf("not blocked: %d %s", got.Status, got.Body)
 	}
+	// The API server decides by the account's scope: its refusal stays one
+	api.On("POST /api/peers/B/unblock", 403, `{"error":"Device not in your scope"}`)
+	if got := admin.Do("POST", "/api/devices/B/unblock", "{}"); got.Status != http.StatusForbidden {
+		t.Fatalf("a refusal of the API server: %d %s", got.Status, got.Body)
+	}
 	if got := w.As("viewer").Do("POST", "/api/devices/C/unblock", "{}"); got.Status != http.StatusForbidden {
 		t.Fatalf("a viewer unblocked: %d %s", got.Status, got.Body)
 	}

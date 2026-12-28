@@ -1999,7 +1999,15 @@
     "updates_consequence": "Een nieuw aantal geldt na de volgende update.",
     "updates_title": "Vóór updates",
     "where": "Waar opslaan",
-    "where_help": "De NeoDesk-gegevensmap, of een eigen map. Een netwerkshare moet eerst door het besturingssysteem worden gekoppeld."
+    "where_help": "De NeoDesk-gegevensmap, of een eigen map. Een netwerkshare moet eerst door het besturingssysteem worden gekoppeld.",
+    "confirm_signed_out": "Iedereen wordt afgemeld. Wat deze server kent als ingetrokken, uitgeschakeld of gebruikt, blijft zo: API-tokens, accounts, uitnodigingen en apparaattokens. Links om een wachtwoord in te stellen moeten opnieuw worden verstuurd.",
+    "confirm_accounts": "Meld je daarna aan met een account en wachtwoord uit de back-up. Als de back-up op deze server is gemaakt, blijft je eigen account zoals het nu is.",
+    "restored_signed_out": "Iedereen is afgemeld. Meld je opnieuw aan om verder te gaan.",
+    "restored_accounts": "Deze accounts waren op deze server verwijderd. Ze zijn terug, maar uitgeschakeld, en je kunt ze inschakelen: {names}",
+    "restored_unknown": "Deze server weet niet wat er na het maken van de back-up is ingetrokken of uitgeschakeld. Controleer de API-tokens, accounts, uitnodigingen en apparaattokens.",
+    "restored_org_accounts": "Deze accounts van organisaties waren op deze server verwijderd. Ze zijn terug zonder wachtwoord. Stel met neodesk organizations user-set ORG-ID USER-ID -f password=... een nieuw in om een account te laten aanmelden: {names}",
+    "restored_no_way_in": "Kun je met geen enkel account uit de back-up aanmelden, stel dan op de server zelf een nieuw wachtwoord in: neodesk-server reset-password",
+    "restored_accounts_enabled": "Deze accounts waren op deze server verwijderd. Ze zijn terug en kunnen zich aanmelden: {names}"
   },
   "branding": {
     "app_name": "Applicatienaam",
@@ -4093,7 +4101,9 @@
     "app_missing_title": "App verwijderd",
     "app_missing_line": "De app is van deze Mac verwijderd. De achtergrondservice draait nog.",
     "app_missing_since": "Opgemerkt op {date}.",
-    "app_missing_install": "Zo installeer je de app opnieuw"
+    "app_missing_install": "Zo installeer je de app opnieuw",
+    "key_request_earlier": "Hiervoor kwam een andere sleutel van {ip} op {date}. Keur alleen goed als je weet welke van de computer is.",
+    "approve_key_signin": "Opgeslagen aanmeldgegevens van het apparaat worden verwijderd en moeten opnieuw worden ingevoerd."
   },
   "device_response": {
     "allow": "Nieuwe sessies toestaan",
@@ -6706,7 +6716,9 @@
       "rate_limited": "Te veel pogingen. Wacht een minuut en probeer het opnieuw.",
       "server_error": "Er ging iets mis op de server. Probeer het opnieuw.",
       "smtp_not_configured": "E-mail is op deze server niet ingesteld (Instellingen, Integraties en e-mail, Email).",
-      "too_many_codes": "Er staan 500 links open. Trek er een paar in voordat u meer maakt."
+      "too_many_codes": "Er staan 500 links open. Trek er een paar in voordat u meer maakt.",
+      "key_required": "Noem de sleutel die je goedkeurt: stuur de key_hash mee zoals die bij het apparaat staat.",
+      "key_replaced": "Er wacht nu een andere sleutel. Bekijk die eerst en keur hem dan goed."
     },
     "guide": {
       "approve_key": "Nieuwe sleutel goedkeuren",
@@ -10813,7 +10825,8 @@
       "server_error": "Er ging iets mis op de server. Probeer het opnieuw.",
       "token_full": "Alle computers die dit uitroltoken toestaat, hebben zich aangesloten. Verhoog de limiet onder Apparaten toevoegen, Tokens en codes of maak een nieuw token.",
       "token_unknown": "Dit token bestaat niet, is ingetrokken of is verlopen.",
-      "token_used": "Er heeft zich al een computer met dit token aangesloten. Maak een nieuw token, of een uitroltoken voor veel computers."
+      "token_used": "Er heeft zich al een computer met dit token aangesloten. Maak een nieuw token, of een uitroltoken voor veel computers.",
+      "folder_forbidden": "U mag geen computers aan die map toevoegen."
     },
     "folder_hint": "Gebruikt als het token geen eigen map heeft.",
     "generate_rollout": "Uitrolcommando en installatieprogramma maken",

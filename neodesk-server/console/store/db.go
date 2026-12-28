@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -203,6 +204,16 @@ func Exists(ctx context.Context, q Querier, query string, args ...any) (bool, er
 // it always did.
 func (d *DB) WorthWriting(ctx context.Context, query string, args ...any) (bool, error) {
 	return WorthWriting(ctx, d, query, args...)
+}
+
+// InList is the condition that column holds one of the texts, and its
+// parameter: the texts as one JSON list, which holds any number of them.
+func (d *DB) InList(column string, texts []string) (condition string, arg any) {
+	if texts == nil {
+		texts = []string{}
+	}
+	list, _ := json.Marshal(texts) // texts always marshal
+	return column + d.Pick(" IN (SELECT value FROM json_each(?))", " IN (SELECT jsonb_array_elements_text(?::jsonb))"), string(list)
 }
 
 // WorthWriting is DB.WorthWriting for a Querier.

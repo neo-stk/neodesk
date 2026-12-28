@@ -2005,7 +2005,15 @@
     "updates_consequence": "Et nytt antall gjelder etter neste oppdatering.",
     "updates_title": "Før oppdateringer",
     "where": "Hvor det skal lagres",
-    "where_help": "NeoDesk-datamappen eller en egen mappe. En nettverksressurs må først monteres av operativsystemet."
+    "where_help": "NeoDesk-datamappen eller en egen mappe. En nettverksressurs må først monteres av operativsystemet.",
+    "confirm_signed_out": "Alle blir logget ut. Det denne serveren kjenner som tilbakekalt, deaktivert eller brukt, forblir slik: API-tokener, kontoer, invitasjoner og enhetstokener. Lenker for å velge passord må sendes på nytt.",
+    "confirm_accounts": "Logg deretter inn med en konto og et passord fra sikkerhetskopien. Hvis den ble laget på denne serveren, forblir din egen konto som den er nå.",
+    "restored_signed_out": "Alle er logget ut. Logg inn igjen for å fortsette.",
+    "restored_accounts": "Disse kontoene var slettet på denne serveren. De er tilbake, men deaktivert, og du kan aktivere dem: {names}",
+    "restored_unknown": "Denne serveren vet ikke hva som ble tilbakekalt eller deaktivert etter at sikkerhetskopien ble laget. Sjekk API-tokener, kontoer, invitasjoner og enhetstokener.",
+    "restored_org_accounts": "Disse organisasjonskontoene var slettet på denne serveren. De er tilbake uten passord. Angi et nytt med neodesk organizations user-set ORG-ID USER-ID -f password=... for at en konto skal kunne logge på: {names}",
+    "restored_no_way_in": "Hvis ingen konto fra sikkerhetskopien kan logge på, angir du et nytt passord på selve serveren: neodesk-server reset-password",
+    "restored_accounts_enabled": "Disse kontoene var slettet på denne serveren. De er tilbake og kan logge på: {names}"
   },
   "branding": {
     "app_name": "Søknadsnavn",
@@ -4099,7 +4107,9 @@
     "app_missing_title": "Appen slettet",
     "app_missing_line": "Appen ble slettet fra denne Mac-en. Bakgrunnstjenesten kjører fortsatt.",
     "app_missing_since": "Oppdaget {date}.",
-    "app_missing_install": "Slik installerer du den på nytt"
+    "app_missing_install": "Slik installerer du den på nytt",
+    "key_request_earlier": "Før denne kom en annen nøkkel fra {ip} den {date}. Godkjenn bare hvis du vet hvilken som er datamaskinens.",
+    "approve_key_signin": "Lagrede påloggingsopplysninger for enheten slettes og må skrives inn på nytt."
   },
   "device_response": {
     "allow": "Tillat nye økter",
@@ -6712,7 +6722,9 @@
       "rate_limited": "For mange forsøk. Vent et minutt og prøv igjen.",
       "server_error": "Noe gikk galt på serveren. Prøv igjen.",
       "smtp_not_configured": "E-post er ikke satt opp på denne serveren (Innstillinger, Integrasjoner og e-post, Email).",
-      "too_many_codes": "Det finnes 500 åpne lenker. Tilbakekall noen før du lager flere."
+      "too_many_codes": "Det finnes 500 åpne lenker. Tilbakekall noen før du lager flere.",
+      "key_required": "Oppgi nøkkelen du godkjenner: Send key_hash slik den står på enheten.",
+      "key_replaced": "En annen nøkkel venter nå. Se på den først, og godkjenn så."
     },
     "guide": {
       "approve_key": "Godkjenn ny nøkkel",
@@ -10819,7 +10831,8 @@
       "server_error": "Noe gikk galt på serveren. Prøv igjen.",
       "token_full": "Alle datamaskinene dette utrullingstokenet tillater, har blitt med. Øk grensen under Legg til enheter, Tegn og koder eller opprett et nytt.",
       "token_unknown": "Dette tokenet finnes ikke, er tilbakekalt eller har utløpt.",
-      "token_used": "En datamaskin har allerede blitt med med dette tokenet. Opprett et nytt, eller et utrullingstoken for mange datamaskiner."
+      "token_used": "En datamaskin har allerede blitt med med dette tokenet. Opprett et nytt, eller et utrullingstoken for mange datamaskiner.",
+      "folder_forbidden": "Du kan ikke legge til datamaskiner i den mappen."
     },
     "folder_hint": "Brukes når tokenet ikke har en egen mappe.",
     "generate_rollout": "Generer utrullingskommando og installasjonsprogram",

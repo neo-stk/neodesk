@@ -895,6 +895,12 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		place, err := s.enrollmentPlaceOf(nil, &req)
+		if err != nil {
+			enrollmentUnchecked(w, req.DeviceID, err)
+			return
+		}
+		req.Tags = place.tags
 		// Auto-approve: create peer immediately
 		if err := s.createPeerFromEnrollment(&req, clientIP, true); err != nil {
 			http.Error(w, "Failed to enroll device", http.StatusInternalServerError)
@@ -918,9 +924,9 @@ func (s *Server) handleDeviceRegister(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(resp)
 
 		if s.auditLog != nil {
-			s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, map[string]string{
+			s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, place.note(map[string]string{
 				"mode": "open", "hostname": req.Hostname,
-			})
+			}))
 		}
 
 	case "managed":
@@ -1091,16 +1097,17 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 	if tok.PeerID != "" && tok.PeerID != req.DeviceID {
 		return false, "", ""
 	}
-	if waits, err := s.anotherComputerWaits(req, tok); err != nil {
+	if waits, err := s.anotherComputerWaits(req, tokenName(tok)); err != nil {
 		return false, "", enrollmentUncheckedCode
 	} else if waits {
 		return false, "", enrollmentIDTaken
 	}
-	folder, err := s.enrollmentFolder(tok, req.Group)
+	place, err := s.enrollmentPlaceOf(tok, req)
 	if err != nil {
-		log.Printf("[API] Folder %q for %s: %v", req.Group, req.DeviceID, err)
+		log.Printf("[API] Folder %q and tags %q for %s: %v", req.Group, req.Tags, req.DeviceID, err)
 		return false, "", enrollmentUncheckedCode
 	}
+	req.Tags = place.tags
 	if tok.Status == db.TokenStatusPending {
 		// Of two devices with one new token at once, only the one the token
 		// now names goes on
@@ -1120,7 +1127,7 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 	// Counted once the device is there: a token for one use still works for
 	// its device after a failed try
 	_ = s.db.IncrementTokenUse(tok.TokenHash)
-	s.placeEnrolledDevice(tok, req.DeviceID, folder)
+	s.placeEnrolledDevice(tok, req.DeviceID, place.folder)
 	s.closeAdmittedRequest(req, clientIP, "token:"+tok.Name)
 	deviceToken, err := s.issueEnrollmentDeviceToken(req.DeviceID)
 	if err != nil {
@@ -1130,9 +1137,9 @@ func (s *Server) admitByEnrollmentToken(req *EnrollmentRequest, rawToken, client
 		deviceToken = rawToken
 	}
 	if s.auditLog != nil {
-		s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, map[string]string{
+		s.auditLog.Log("device_enrolled", clientIP, req.DeviceID, place.note(map[string]string{
 			"mode": mode, "method": "token", "hostname": req.Hostname,
-		})
+		}))
 	}
 	return true, deviceToken, ""
 }

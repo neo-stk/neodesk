@@ -8,6 +8,7 @@
 
 import * as v from 'valibot';
 import { api, request } from './client.ts';
+import { KeyRequest } from './key-request.ts';
 
 /** Text the server may leave out or send as null */
 const Text = v.optional(
@@ -160,7 +161,16 @@ export const InviteDetail = v.object({
 	devices: v.optional(v.array(InviteDevice), []),
 	/** The last computer the invite turned away: key_changed (its ID is enrolled with another key) or refused */
 	refused: v.optional(
-		v.nullable(v.object({ device_id: Text, reason: Text, at: Text, key_request: Bool })),
+		v.nullable(
+			v.object({
+				device_id: Text,
+				reason: Text,
+				at: Text,
+				key_request: Bool,
+				/** The key that waits */
+				new_key: v.optional(v.nullable(KeyRequest), null)
+			})
+		),
 		null
 	)
 });
